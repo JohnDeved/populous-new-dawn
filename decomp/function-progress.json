@@ -1989,6 +1989,22 @@
       "limits": "The same centered, wrapped and collinear controls enter the clear-palette branch at index 23 and alpha 1. Positive winding on either test and hidden or empty cells do not draw. This does not establish native Direct3D, palette reset, other draw branches or browser pixels."
     },
     {
+      "address": "0042d940",
+      "status": "partial",
+      "scope": "Seed the wrapped overview globe mesh detail square with the original +10 horizontal and -10 vertical tile biases.",
+      "sources": [
+        "app/globe.ts",
+        "app/globe-renderer.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0042d940.c",
+        "decomp/generated/0042ea10.c",
+        "scripts/check-native-globe.py",
+        "tests/globe.test.mjs"
+      ],
+      "limits": "Two original 320x200 software mesh fingerprints from the ordinary overview path match the current production mesh, at centers (0,0) and (65535,65535). Reversing only the horizontal bias changes both ordered projected and shaded fingerprints despite unchanged triangle counts. No separate claim for the vertical bias sensitivity, coarse stride, perimeter scheduling, mask clearing or lifecycle, native globals, parent recursion, or rendered pixel parity."
+    },
+    {
       "address": "0042daa0",
       "status": "implemented",
       "scope": "Test point visibility in the wrapped globe projection",
@@ -3827,6 +3843,23 @@
         "scripts/check-native-hud-selection.py"
       ],
       "limits": "The native HUD command reaches this priority query, and the browser uses the nearby bands with a global fallback. The browser helper does not expose the original immediate-global branch selected by a nonzero third argument, and the live roster is supplied by an adapter. The 1,024 authored HUD calls compare composed decisions, not all native entry modes."
+    },
+    {
+      "address": "00451ac0",
+      "status": "partial",
+      "scope": "Exempt the Shaman from the nearby radius in the subsequent follower-task focus cycle.",
+      "sources": [
+        "app/hud-tasks.ts",
+        "app/scene-input-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00451ac0.c",
+        "decomp/generated/004de810.c",
+        "decomp/research/follower-task-panel.md",
+        "scripts/check-native-followers-panel.py",
+        "tests/follower-tasks.test.mjs"
+      ],
+      "limits": "The retained original nearby follow-up cycle executes this predicate after initial nearest acquisition: near Brave, out-of-radius Shaman, near Brave; the same exact focused portable case observes the browser predicate used by ordinary right focus. Initial nearest still uses radius for the Shaman. No exact distance/centering or coordinate-width boundary, category/reserved and owner semantics, original object-chain/camera rendering, or full focus parity."
     },
     {
       "address": "0045efd0",
@@ -10220,6 +10253,22 @@
         "scripts/check-native-mission3-convert-target.py"
       ],
       "limits": "Original initial point then first 24 spiral candidates and native collision predicate represented; live terrain/actor admission adapters and no full original area ownership parity."
+    },
+    {
+      "address": "004f5ed0",
+      "status": "partial",
+      "scope": "Request Matak’s first ordinary Mission 11 Hut at its established Tower site once at least two workers are available.",
+      "sources": [
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f5ed0.c",
+        "scripts/check-native-mission11-housing.py",
+        "scripts/check-native-mission11-growth.py",
+        "tests/mission11-growth.test.mjs",
+        "tests/mission11-opening.test.mjs"
+      ],
+      "limits": "The retained native worker-count control supplies counts, not the original classifier. The current authored host-124 branch requests the phase-0 model-1 Hut at packed origin 0xda7a; controlled actual turns deny counts 0 and 1 and preserve the same request at counts 2 and 3. Not general siting, task execution or all gates."
     },
     {
       "address": "004f6020",
