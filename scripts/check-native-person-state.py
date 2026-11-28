@@ -52,7 +52,7 @@ fields={'model':(0x2b,'B'),'state':(0x2c,'B'),'substate':(0x2d,'B'),'x':(0x3d,'H
  'timer':(0x70,'h'),'target':(0x72,'h'),'reservationNext':(0x85,'H'),'formationCell':(0x80,'H'),
  'cargo':(0x78,'H'),'animationMode':(0xa8,'B'),'vehicle':(0x9f,'H'),'angle':(0x26,'H'),'turnAngle':(0x57,'H'),
  'motionTimer':(0x61,'H'),'motionMode':(0x66,'B'),'destinationX':(0x53,'H'),'destinationY':(0x55,'H'),
- 'savedVehicle':(0xa1,'H'),'commandPhase':(0xaa,'B'),'commandAux':(0xa9,'B'),'orderDelay':(0xab,'B')}
+ 'savedVehicle':(0xa1,'H'),'commandPhase':(0xaa,'B'),'commandAux':(0xa9,'B'),'formationDelay':(0xab,'B')}
 
 def fixture(c):
     global actions

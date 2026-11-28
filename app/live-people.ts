@@ -149,7 +149,6 @@ export type LivePerson = StatefulPerson &
     disguise: number
     savedVehicle: number
     formationDelay: number
-    orderDelay: number
     damageAttacker: number
     burnTrail: number
     marchCooldown: number
@@ -257,7 +256,6 @@ export function createLivePerson(w: World, u: Unit, pos = nativePosition(w, u)):
     disguise: model === 5 ? (tribeForTeam(u.team) << 6) & 255 : 0,
     savedVehicle: 0,
     formationDelay: 0,
-    orderDelay: 0,
     damageAttacker: 255,
     burnTrail: u.burnTrail ?? 0,
     marchCooldown: 0,
