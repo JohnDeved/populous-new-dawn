@@ -245,7 +245,7 @@ test('fresh supplied-focus Balloon tower attack is intercepted before Tower dama
 // This hash-verified c44dadfc campaign checkpoint uses supplied spell-focus setup.
 // It is historical input, not a promise of the old outcome. Its Red marker patrol
 // now cycles from turn 2308, so the shared RNG differs; Warrior11 still intercepts
-// first, but the Green patrol group (10/11/12) joins and kills the Shaman.
+// first, and Green patrol Warriors 10/11 later kill the Shaman.
 // In both historical cases, the seated Shaman's (55, 121) move arms the native
 // 8-turn formation countdown (0x5016f0) instead of keeping the checkpoint's stale
 // value, so its seated recruitment moves from turn 2213 and later timing shifts.
@@ -287,8 +287,11 @@ test('historical c44 supplied-focus Balloon checkpoint retains Warrior11 interce
     cancel: 3253,
     cancelRest: [16128, 32512],
     departure: 3520,
-    // Preacher17 now engages between Warrior11's interception and the patrol
-    // Warriors 10/11 that kill the Shaman.
+    // Warrior11's interception is now non-lethal. The Shaman then lingers beside
+    // Tower 105 (state 10, Tower order live, no Tower damage) for about 900 turns,
+    // including a Preacher17 duel, before patrol Warriors 10/11 kill her. This
+    // slow approach is existing port movement exposed by the later death, not a
+    // native timing claim.
     fight: 3527,
     opponent: 11,
     targetHp: 260,
