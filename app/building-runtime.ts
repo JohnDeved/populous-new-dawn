@@ -125,7 +125,7 @@ export function stepBuildingGroundResponse(w: World, b: Building) {
     eject: () => evacuateBuilding(w, b),
     destroy: reason => {
       if (reason === 1) {
-        emitBuildingDebris(w, b, -1, w)
+        if (b.kind !== 'prison') emitBuildingDebris(w, b, -1, w)
         emitBlastWave(w, b, b.team, true)
       } else if (reason === 2) {
         const fx = effect(w, 'sinking', b)
