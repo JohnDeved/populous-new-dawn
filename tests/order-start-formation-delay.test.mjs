@@ -29,6 +29,10 @@ test('M1 order start arms the countdown that live formation recruitment consumes
     tick(w, 1 / 12)
     assert.deepEqual(delays(w), ids.map(() => 8 - turn), `recruitment countdown at turn ${turn}`)
   }
+  // On foot, the fresh route also reset recoveryCounter, whose > 23 gate still
+  // holds recruitment here, so this countdown alone does not move these Braves.
+  assert.equal(w.marching.length, 0)
+  for (const p of movers(w)) assert.ok(p.recoveryCounter <= 23)
   while (w.turn < 24) tick(w, 1 / 12)
   assert.equal(w.marching.length, 1, 'recruitment still waits for the recovery gate')
   assert.deepEqual(w.marching[0].members.slice(0, 6), [13, 18, 15, 17, 16, 14])
@@ -43,8 +47,8 @@ test('a replacement M1 order re-arms every mover, including the recruited leader
   assert.equal(command(w, { x: 9, z: 25 }), true)
   for (const p of movers(w)) assert.equal(currentPersonOrder(w.buildingOrders, p)?.model, 3)
   assert.deepEqual(delays(w), [8, 8, 8, 8, 8, 8])
-  // Leaving the old formation (0x501000) writes 24 to the same byte before this
-  // turn's recruitment visit decrements it.
+  // In the port's tick order, leaving the old formation (0x501000) writes 24 to
+  // the same byte before this turn's recruitment visit decrements it.
   tick(w, 1 / 12)
   assert.deepEqual(delays(w), [23, 23, 23, 23, 23, 23])
 })
