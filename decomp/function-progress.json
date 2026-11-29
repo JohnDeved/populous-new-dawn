@@ -6247,6 +6247,21 @@
       "limits": "Live fill and capacity flash use the original frame mask through a scene-updated CSS value. This bounded port does not establish the original alternate tribe statistics pointer branch, native control visibility or resolution-dependent UI sizing."
     },
     {
+      "address": "004a0e70",
+      "status": "partial",
+      "scope": "Choose the enabled Idle Braves silhouette and switch numeral style for Nearby mode.",
+      "sources": [
+        "app/follower-tasks-view.tsx",
+        "app/follower-tasks-runtime.ts",
+        "app/hud-tasks.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a0e70.c",
+        "decomp/research/follower-task-panel.md"
+      ],
+      "limits": "Retained executed original draw requests use adapted lookups, synthetic counters and raster consumers. The exact authored Mission 1 remake CPU World-to-view probe records silhouette 1085 and a normal global count request of 6 versus an alternate Nearby count request of 0. Only silhouette and numeral-style selection are compared; no native bank contents or equal population, disabled branch, positions, numeral raster, or browser pixels."
+    },
+    {
       "address": "004a0f00",
       "status": "partial",
       "scope": "Dispatch native-style per-class left-click follower actions",
@@ -10185,6 +10200,20 @@
       "limits": "The authored Mission 6 Shaman is registered after 100 ordinary turns, with Blast stock deliberately supplied. A rejected out-of-range click spends no charge and creates no projectile; an accepted ground command spends one charge without mana debit and starts one projectile at the centered target. No native allocation failure, native parameter/memory layouts, subsequent hit behavior, or DOM dispatch is asserted."
     },
     {
+      "address": "004f5280",
+      "status": "partial",
+      "scope": "Set the authored Mission 11 Matak startup coordinate latch for opcode 1069.",
+      "sources": [
+        "app/campaign-command-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f5280.c",
+        "decomp/generated/0048cc60.c",
+        "scripts/check-native-mission11-settlement.py"
+      ],
+      "limits": "The historically reported native settlement check in PR #1150 asserts flag bit 0x20 and packed latch 0xd878 after the Matak startup command 1069 [120,216]. The authored remake at turn zero matches; reversing the two coordinate bytes in the handler fails that assertion. No fresh native run, other missions or coordinates, complete flag-word parity, or downstream use."
+    },
+    {
       "address": "004f55d0",
       "status": "partial",
       "scope": "Admit a defending candidate at the wrapped radius boundary only for eligible busy and command state",
@@ -10253,6 +10282,20 @@
         "scripts/check-native-mission3-convert-target.py"
       ],
       "limits": "Original initial point then first 24 spiral candidates and native collision predicate represented; live terrain/actor admission adapters and no full original area ownership parity."
+    },
+    {
+      "address": "004f5e80",
+      "status": "partial",
+      "scope": "Queue Matak’s first ordinary Mission 11 Tower request at the supplied Shaman origin.",
+      "sources": [
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f5e80.c",
+        "decomp/generated/004e5580.c",
+        "scripts/check-native-mission11-settlement.py"
+      ],
+      "limits": "The historically reported Mission 11 native settlement probe pass in PR #1150 uses the unchanged checker and requires an unhooked phase-0 model-4 Tower request at packed origin 0xce76. The live authored remake CPU replay matches from host turn 60 to snapshot 61. Original available-worker count and no-base/Shaman context were supplied. No fresh native execution, worker classification, all origin-selection modes or rejection paths, other models, or later placement and construction."
     },
     {
       "address": "004f5ed0",
