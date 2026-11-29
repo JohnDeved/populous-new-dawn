@@ -4595,6 +4595,23 @@
       "limits": "Native body interpolation for integer cases is exact and saved fractional cases within one native unit; original native primitive queue is not the browser renderer."
     },
     {
+      "address": "0046f290",
+      "status": "partial",
+      "scope": "Submit the ordered visible Swamp samples and select bubble and plant frames.",
+      "sources": [
+        "app/scene-effects.ts",
+        "app/scene-swamp.ts",
+        "app/swamp-presentation.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0046f290.c",
+        "decomp/research/swamp-presentation.md",
+        "scripts/check-native-swamp-presentation.py",
+        "tests/swamp-presentation.test.mjs"
+      ],
+      "limits": "PR #701 records 256 original CPU queue cases with projection supplied. An exact remake Mission 6 cast with supplied stock then exercised the scene draw consumer: nine bubble frames advance one step while five plant frames stay fixed, with 14 terrain-based projection inputs per visit. This covers the supported sample and frame requests, not native projection or camera clipping, palette and painter adaptation, display cadence, browser pixel parity, or the gameplay controller."
+    },
+    {
       "address": "0046f850",
       "status": "partial",
       "scope": "Interpolate ground-shadow anchor and carry original depth/screen offsets",
@@ -10329,6 +10346,21 @@
       "limits": "Application covers the supported Mission 3 context and falls back to a reconstructed live Shaman position elsewhere. Native callers may hook the address; complete base-or-origin choice is not identical."
     },
     {
+      "address": "004f6440",
+      "status": "partial",
+      "scope": "Release the defense selection lock only for its owning task.",
+      "sources": [
+        "app/computer.ts",
+        "app/computer-defense.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f6440.c",
+        "decomp/research/mission3-defense-task.md",
+        "scripts/check-native-mission3-defense-task.py"
+      ],
+      "limits": "PR #178 reports the original-byte lifecycle pass including the directly invoked lock release case. A controlled Mission 3 World defense dispatch clears the matching owner's lock bit and resets its owner to 10, while preserving a foreign owner's lock. This covers ownership-checked release, not phase timing, lock acquisition, or other cleanup paths."
+    },
+    {
       "address": "004f6730",
       "status": "partial",
       "scope": "Count state-10 or state-33 people with an active model-6 housing command",
@@ -11027,6 +11059,21 @@
       "limits": "Three real Mission 6 world visits yield radius 2 to 4 to 5 and retire the wave on turn 111; a supplied mode keeps radius 2. The witness does not establish complete native mixed-class visit order, damage, panic or all target interactions."
     },
     {
+      "address": "0050bcd0",
+      "status": "partial",
+      "scope": "Floor an ordinary reincarnation wave's initial height at current ground before phase-specific quantization.",
+      "sources": [
+        "app/reincarnation-wave-runtime.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0050bcd0.c",
+        "decomp/research/reincarnation-site-wave.md",
+        "scripts/check-native-reincarnation-wave.py"
+      ],
+      "limits": "The historical original wave checker executes composed initialization and distinguishes a current-ground lower bound from downstream rounding. In live Mission 1 with controlled death and terrain, ordinary turns create a wave with a distinct lower-bound result when saved height is below current ground. This covers the input floor, not generic effect initialization, indexing, flags, or full wave behavior."
+    },
+    {
       "address": "0050bd70",
       "status": "partial",
       "scope": "Transition a live model-3 spark through its first expiry using the signed palette boundary",
@@ -11321,6 +11368,21 @@
       "limits": "Tracked native cell-order and victim eligibility witness. Exact registered person owners are projected into linked order, but browser unregistered or ambiguous candidates retain a fallback, not full native cell traversal."
     },
     {
+      "address": "00512240",
+      "status": "partial",
+      "scope": "Create an Angel for the casting tribe at the requested location after a linked cast.",
+      "sources": [
+        "app/world-turn.ts",
+        "app/world-effects.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00512240.c",
+        "decomp/research/mission14-linked-angel.md",
+        "scripts/check-native-mission14-rewards.py"
+      ],
+      "limits": "The original checker supplies retirement of the separate presentation before observing Angel creation. The exact remake Mission 14 public cast with supplied charge produces the same owner and target position. This does not match the original pre-spawn presentation cue, the wait, separate handles, lifetime, retirement policy, or the gift route."
+    },
+    {
       "address": "00512700",
       "status": "partial",
       "scope": "Interpolate authored terrain on the first ordinary Mission 21 Flatten processing turn",
@@ -11350,6 +11412,21 @@
         "tests/live-authored-spell-trail-splash.test.mjs"
       ],
       "limits": "The ordinary world tick visits a supplied Mission 6 reincarnation phase, producing draw 44/HFX1304 and morph 0xd3, a cue 44 request, and normal expiry at the water site; the supported-site control makes no splash or cue. This does not establish naturally drowning/respawning the Shaman, audible playback, all effect origins, or native class initialization."
+    },
+    {
+      "address": "00514410",
+      "status": "partial",
+      "scope": "Apply a nonlethal hit from the marked Firewarrior projectile.",
+      "sources": [
+        "app/firewarrior.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00514410.c",
+        "decomp/research/firewarrior.md",
+        "scripts/probe-native-firewarrior.py"
+      ],
+      "limits": "The retained original probe directly compares damage and separately advances only the marked projectile through the movement wrapper, observing a nonlethal hit and a deletion request for that shot. The controlled remake Mission 1 attack exercises the marked hit and retires its marked shot. This does not establish matching damage amounts, movement, both projectiles retiring in the original, lethality, or range."
     },
     {
       "address": "00515180",
