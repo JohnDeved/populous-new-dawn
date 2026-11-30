@@ -45,6 +45,9 @@ const stepUntil = (w, done, limit) => {
 // Preparation supplies only the existing mana-focus mask adapter.
 // Historical pins belong to the complete original3566 input. Its later idle
 // combat outcome is covered by the independent complete3916 predeath witness.
+// Seated order starts in both inputs arm the native 8-turn formation countdown
+// (0x5016f0) instead of keeping stale values, so seated recruitment and its speed
+// changes move; here only the successor's final model27 retirement shifts (-4).
 const historicalPins = {
   input: [3566, 238],
   waypointCounters: [44, 124],
@@ -57,7 +60,7 @@ const historicalPins = {
     events: [3881, 3886, 17],
   },
   successor: {
-    references: [[3625, [1, 2]], [3628, [0, 2]], [3683, [0, 1]], [3878, [0, 0]]],
+    references: [[3625, [1, 2]], [3628, [0, 2]], [3683, [0, 1]], [3874, [0, 0]]],
     firstRetirementTurn: 3625,
     firstRetirementCounters: [41, 112],
     firstRetirementModels: [3, 27],
@@ -73,6 +76,9 @@ const historicalPins = {
 // Cycling computer marker patrols (0x4366b0) advance the shared RNG, so fresh
 // acquisition reaches this flight point 6 turns later; the idle Ctrl28 target,
 // Preacher17, now patrols with the Green group, so the transport follows it longer.
+// The native 8-turn formation countdown on seated orders (see historicalPins)
+// shifts the idle craft's first step, makes Preacher17 the first idle opponent,
+// and moves the successor's final retirement (+4).
 const freshPins = {
   input: [3561, 233],
   waypointCounters: [36, 112],
@@ -81,12 +87,12 @@ const freshPins = {
     acquisitionOnly: false,
     turn: 3646,
     settledPose: [16640, 32512, 36],
-    firstX: 16609,
-    events: [4014, 4017, 12, 4047],
-    retainedLife: 307, // Qualified browser-owned lethal damage retains last positive native life.
+    firstX: 16608,
+    events: [4006, 4007, 17, 4052],
+    retainedLife: 244, // Qualified browser-owned lethal damage retains last positive native life.
   },
   successor: {
-    references: [[3620, [1, 2]], [3621, [0, 2]], [3675, [0, 1]], [3866, [0, 0]]],
+    references: [[3620, [1, 2]], [3621, [0, 2]], [3675, [0, 1]], [3870, [0, 0]]],
     firstRetirementTurn: 3620,
     firstRetirementCounters: [36, 107],
     firstRetirementModels: [27, 3],

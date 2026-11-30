@@ -67,7 +67,7 @@ fields = {
     'motionTimer': (0x61, 'H'), 'motionMode': (0x66, 'B'),
     'assignment': (0x76, 'H'), 'workTarget': (0x89, 'H'),
     'commandStatus': (0xa7, 'B'), 'animationMode': (0xa8, 'B'),
-    'commandAux': (0xa9, 'B'), 'orderDelay': (0xab, 'B'),
+    'commandAux': (0xa9, 'B'), 'formationDelay': (0xab, 'B'),
 }
 cases = []
 for model in [15, 16]:
