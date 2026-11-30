@@ -170,7 +170,7 @@ function activeFixture(createGameStore) {
   shaman.native ??= createLivePerson(world, shaman)
   registerLivePerson(world, shaman.native)
   Object.assign(world, { turn: 707, time: 707 / 12, paused: true, unlockedTemple: true })
-  Object.assign(person, { flags3: 0, savedVehicle: 0, orderDelay: 0 })
+  Object.assign(person, { flags3: 0, savedVehicle: 0, formationDelay: 0 })
   // Supply the training state without overwriting unrelated authored owners.
   const order = allocatePersonOrder(world.buildingOrders)
   Object.assign(world.buildingOrders.records[order], {
