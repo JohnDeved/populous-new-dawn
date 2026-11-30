@@ -643,15 +643,22 @@ export default function Home() {
   }, [world, update, store, startup, measureWorshipHud])
   useEffect(() => {
     const modal = startupDialog.current
+    let resumeResult: ReturnType<typeof store.getWorld> | undefined
     if (((startup === 'choice' && startupCampaign) || selectorOpen) && modal && !modal.open) {
       if (selectorOpen)
         store.change(w => {
+          // Playing worlds return to the pause menu; a running result resumes.
+          if (w.status !== 'playing' && !w.paused) resumeResult = w
           w.paused = true
         })
       modal.showModal()
     }
     return () => {
       if (modal?.open) modal.close()
+      if (resumeResult && store.getWorld() === resumeResult)
+        store.change(w => {
+          w.paused = false
+        })
     }
   }, [startup, startupCampaign, selectorOpen, store])
   useEffect(() => {
@@ -671,6 +678,7 @@ export default function Home() {
     const key = (e: KeyboardEvent) => {
       if (
         !ready ||
+        store.getWorld() !== world ||
         menu ||
         cheatsOpen ||
         (e.key === 'Escape' && e.repeat) ||
@@ -804,6 +812,8 @@ export default function Home() {
         })
       }
       if (e.code === 'Space' && !(e.target as HTMLElement).closest('button')) {
+        // The visible result owns the foreground; its battlefield keeps running.
+        if (world.status !== 'playing' && !world.outcome.cameraPlaying) return
         e.preventDefault()
         if (!e.repeat) {
           store.change(w => {
@@ -1385,9 +1395,16 @@ export default function Home() {
                   else messageDetails.current.delete(message!.serial)
                 }}
                 onToggle={event => {
+                  const details = event.currentTarget
+                  // A queued native toggle may arrive after this slot or element retired.
+                  if (
+                    store.getWorld() !== world ||
+                    world.messages.slots[slot] !== message ||
+                    messageDetails.current.get(message!.serial) !== details
+                  )
+                    return
                   // A user-opened box replaces the open one, like a new 004af440 call.
-                  if (event.currentTarget.open)
-                    showMessageBox(messageDetails.current.values(), event.currentTarget)
+                  if (details.open) showMessageBox(messageDetails.current.values(), details)
                   syncMessageModal()
                 }}
                 data-lower={top > Math.trunc(messageViewportHeight / 2) || undefined}
