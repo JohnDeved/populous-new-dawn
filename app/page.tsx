@@ -174,6 +174,12 @@ function createHudPreferenceStore() {
   }
 }
 
+const HUD_TAB_SHORTCUTS = {
+  buildings: { code: 'Insert', label: 'Insert' },
+  spells: { code: 'Home', label: 'Home' },
+  followers: { code: 'PageUp', label: 'Page Up' },
+} as const
+
 export default function Home() {
   const [store] = useState(createGameStore)
   useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
@@ -637,15 +643,22 @@ export default function Home() {
   }, [world, update, store, startup, measureWorshipHud])
   useEffect(() => {
     const modal = startupDialog.current
+    let resumeResult: ReturnType<typeof store.getWorld> | undefined
     if (((startup === 'choice' && startupCampaign) || selectorOpen) && modal && !modal.open) {
       if (selectorOpen)
         store.change(w => {
+          // Playing worlds return to the pause menu; a running result resumes.
+          if (w.status !== 'playing' && !w.paused) resumeResult = w
           w.paused = true
         })
       modal.showModal()
     }
     return () => {
       if (modal?.open) modal.close()
+      if (resumeResult && store.getWorld() === resumeResult)
+        store.change(w => {
+          w.paused = false
+        })
     }
   }, [startup, startupCampaign, selectorOpen, store])
   useEffect(() => {
@@ -665,6 +678,7 @@ export default function Home() {
     const key = (e: KeyboardEvent) => {
       if (
         !ready ||
+        store.getWorld() !== world ||
         menu ||
         cheatsOpen ||
         (e.key === 'Escape' && e.repeat) ||
@@ -708,6 +722,38 @@ export default function Home() {
         }
         return
       }
+      let nextTab: 'buildings' | 'spells' | 'followers' | null = null
+      switch (e.code) {
+        case 'Insert':
+          nextTab = 'buildings'
+          break
+        case 'Home':
+          nextTab = 'spells'
+          break
+        case 'PageUp':
+          nextTab = 'followers'
+          break
+      }
+      if (nextTab) {
+        if (
+          e.defaultPrevented ||
+          e.repeat ||
+          e.shiftKey ||
+          selectorOpen ||
+          world.status !== 'playing' ||
+          store.getWorld() !== world ||
+          engine.current?.world !== world ||
+          (e.target as HTMLElement).closest('textarea,select,a,[contenteditable]')
+        )
+          return
+        e.preventDefault()
+        setTab(nextTab)
+        store.change(w => {
+          w.mode = null
+        })
+        setHover(null)
+        return
+      }
       const s =
         !e.code.startsWith('Numpad') &&
         SPELLS.find(s => s.key === e.key && spellHudVisibility(world, s) === 'visible')
@@ -738,7 +784,8 @@ export default function Home() {
         store.change(cancelInteraction)
         return
       }
-      if (e.key.toLowerCase() === 'g') guardShaman(world)
+      // Default G (005d6220) is a fresh press with no modifiers.
+      if (e.key.toLowerCase() === 'g' && !e.repeat && !e.shiftKey) guardShaman(world)
       const quickCamera = quickCameraAction(e)
       if (quickCamera !== null) {
         e.preventDefault()
@@ -765,9 +812,13 @@ export default function Home() {
         })
       }
       if (e.code === 'Space' && !(e.target as HTMLElement).closest('button')) {
+        // The visible result owns the foreground; its battlefield keeps running.
+        if (world.status !== 'playing' && !world.outcome.cameraPlaying) return
         e.preventDefault()
         if (!e.repeat) {
           store.change(w => {
+            // Native placement rotation (005d64cc) requires unmodified Space.
+            if (e.shiftKey && w.mode && Object.hasOwn(w.buildingDirections, w.mode)) return
             if (rotateBuildingPlan(w)) audio.current?.cue(0x26)
             else w.paused = !w.paused
           })
@@ -796,6 +847,7 @@ export default function Home() {
         selectorOpen ||
         store.getWorld() !== world ||
         world.inputMask ||
+        messageBoxRequested(world.messages) ||
         [...messageDetails.current.values()].some(details => details.open) ||
         (e.target as HTMLElement).closest('input,dialog')
       )
@@ -1343,9 +1395,16 @@ export default function Home() {
                   else messageDetails.current.delete(message!.serial)
                 }}
                 onToggle={event => {
+                  const details = event.currentTarget
+                  // A queued native toggle may arrive after this slot or element retired.
+                  if (
+                    store.getWorld() !== world ||
+                    world.messages.slots[slot] !== message ||
+                    messageDetails.current.get(message!.serial) !== details
+                  )
+                    return
                   // A user-opened box replaces the open one, like a new 004af440 call.
-                  if (event.currentTarget.open)
-                    showMessageBox(messageDetails.current.values(), event.currentTarget)
+                  if (details.open) showMessageBox(messageDetails.current.values(), details)
                   syncMessageModal()
                 }}
                 data-lower={top > Math.trunc(messageViewportHeight / 2) || undefined}
@@ -1468,7 +1527,8 @@ export default function Home() {
             <button
               key={t}
               aria-label={t === 'buildings' ? 'buildings B' : t}
-              title={t}
+              title={`${t} · ${HUD_TAB_SHORTCUTS[t].label}`}
+              aria-keyshortcuts={HUD_TAB_SHORTCUTS[t].code}
               aria-pressed={tab === t}
               className={tab === t ? 'active' : ''}
               onClick={() => {

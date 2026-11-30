@@ -1,6 +1,40 @@
-# Populous · The Journey Begins
+# Populous New Dawn
 
-The original first mission, rebuilt for desktop browsers with original-game visual styling and a spherical world. Terrain and initial objects come from the user-supplied game; behavior is being reconstructed and compared against its executable. Spell-head work and delayed gifts are CPU-compared; follower eligibility and world scheduling remain approximate.
+A work-in-progress recreation of **Populous: The Beginning** for modern desktop
+browsers, using original-game artwork and a spherical world. Terrain, objects and
+assets come from the user-supplied game; behavior is being reconstructed and
+compared against its executable. This is a browser remake, not an emulator.
+
+## Try the browser build
+
+[Open Populous New Dawn](https://populous-new-dawn.webtorrent.workers.dev/)
+
+Use a desktop browser with WebGL 2, a keyboard and mouse. Start with Mission 1;
+the [first-mission walkthrough below](#play-mission-1) covers worship, Land Bridge,
+training and combat. The music-note button enables voices, spells and combat
+sounds. This is a development build, not a finished release; the hosted version
+can lag behind the repository.
+
+## What is implemented?
+
+- **Early campaign:** construction, timber collection, training, spells, combat,
+  victory/defeat and campaign continuation. Ordinary Mission 2 and Mission 3
+  victories and the transition between them have retained acceptance evidence.
+- **Later campaign work:** playable portions include Boats and Balloons, Spy
+  disguise and sabotage, Prison rescue, Bloodlust and Armageddon. The source
+  registers Missions 1–23 and a tutorial, but imported mission data does **not**
+  mean every mission is complete or completable.
+- **Still unfinished:** full campaign AI and objectives, movement/combat fidelity,
+  audio and other parity work. Later missions have different levels of support.
+  Multiplayer is outside the current single-player release scope.
+
+See [the current feature scope and remaining work](GOAL.md) for mission-by-mission
+limits and [verified parity coverage](PARITY.md) for evidence-backed progress.
+Neither passing unit tests nor the number of imported levels is a full-game claim.
+
+See [original function progress](FUNCTION-PROGRESS.md) for the known native
+function count, port status, and changes between Git revisions. Function counts
+are separate from gameplay parity.
 
 ## Run
 
@@ -37,7 +71,7 @@ network. Use a fresh/private `node_modules`, never another checkout's install.
 See [shared storage setup and its measured limits](engineering/shared-worktrees.md#current-pnpm-shared-storage-setup)
 for frozen-lock identity, safe reuse, package-cache repair behavior, and asset views.
 
-## Play
+## Play Mission 1
 
 The first mission opens with its original camera tour. Press Escape/Space or click **Skip introduction** to return to play; pause also freezes the tour.
 
@@ -47,9 +81,14 @@ The first mission opens with its original camera tour. Press Escape/Space or cli
 4. Place a Warrior Training Hut near your settlement. Free braves fetch eight logs and build it. Select braves and click the completed hut to train them.
 5. Bridge from the central island to the Dakini. Defeat their followers; Lightning is particularly useful against their shaman.
 
-Click to select/order; drag to select groups; Shift adds followers. Up/down arrows move forward/back; left/right arrows rotate, Ctrl+left/right pan sideways, and Shift speeds up panning. The outer screen edges scroll, including beside the sidebar. W/A/S pan (D is the original scatter key), Q/E or right drag rotates, middle drag pans, scroll or = / − switches view, and the minimap moves smoothly to a place on its surface. Focus commands preserve rotation and zoom; panning or dragging takes over from an active journey. Enter or ◎ shows the planet overview.
+Click to select/order; drag to select groups. Ctrl-click toggles a follower, and Ctrl-drag adds to the selection. Up/down arrows move forward/back; left/right arrows rotate, Ctrl+left/right pan sideways, and Shift speeds up panning. The outer screen edges scroll, including beside the sidebar. W/A/S pan (D is the original scatter key), Q/E or right drag rotates, middle drag pans, scroll or = / − switches view, and the minimap moves smoothly to a place on its surface. Focus commands preserve rotation and zoom; panning or dragging takes over from an active journey. Enter or ◎ shows the planet overview.
 
-`1–3`: Blast / Land Bridge / Lightning. `B`: buildings. `H`: shaman. `F`: focus. `G`: guard shaman. `D`: scatter selected followers (selection and queued orders are kept). `Space`: pause. `F8`: toggle the optional performance overlay (also in battlefield menu); `?fps` enables it on load. `Esc`: cancel targeting. Hold the apostrophe/Quote key to show damaged friendly followers’ health. Right-click Blast's card to toggle charging and redirect mana to training.
+Open the **Spells** tab to choose Blast, Land Bridge or Lightning. The number row
+`1–6` recalls follower groups; hold Shift to assign the current selection. The browser
+adds `7` for Firestorm, `8` for Earthquake, `9` for Tornado and `0` for Magical Shield
+when those spells are available.
+
+`B`: buildings. `.`: focus the shaman. `H`: focus the reincarnation site. `F`: focus the selection. `G`: guard shaman. `D`: scatter selected followers (selection and queued orders are kept). `Space`: pause. `F8`: toggle the optional performance overlay (also in battlefield menu); `?fps` enables it on load. `Esc`: cancel targeting. Hold the apostrophe/Quote key to show damaged friendly followers’ health. Right-click Blast's card to toggle charging and redirect mana to training.
 
 Send braves inside huts to increase mana flow and breeding. Builders collect actual timber; there is no automatic global wood income. Buildings need a dry, level footprint near the settlement. Followers drown in water, and Blast can knock them off a shore. A shaman reincarnates while followers survive.
 
@@ -76,9 +115,9 @@ explicit `--record` operation after reviewing native comparisons, not part of te
 
 Tests cover the original setup, closed island crossings, worship/discoveries, timber delivery, explicit training, mana allocation, complete mission victory, defeat, reincarnation and spherical foundation geometry. Playwright exercises the visible mission controls, construction, training, audio, pause, planet rotation and restart.
 
-`app/model.ts` owns simulation; `app/scene.ts` owns Three.js/input/camera; `app/page.tsx` owns the HUD. `app/level-one.ts` is generated by `scripts/import-level.py`. Original building/tree meshes, their texture coordinates, layered 2D unit animations, HUD icons and level-one landscape textures are imported by `scripts/import-original.py`. Original voices and sound effects are decoded by `scripts/import-sound.py`. Adaptive music is not implemented; original executable binaries are not shipped. See [native asset formats and provenance](references/native-assets.md).
+`app/model.ts` owns simulation; `app/scene.ts` owns Three.js/input/camera; `app/page.tsx` owns the HUD. `app/level-one.ts` is generated by `scripts/import-level.py`. Original building/tree meshes, their texture coordinates, layered 2D unit animations, HUD icons and level-one landscape textures are imported by `scripts/import-original.py`. Original voices and sound effects are decoded by `scripts/import-sound.py`. Audio parity remains incomplete; original executable binaries are not shipped. See [native asset formats and provenance](references/native-assets.md).
 
-See [level-one research and implementation limits](references/level-one.md) and [art, audio and stack references](references/README.md). Combat, timing and enemy AI remain adaptations; this is the first mission, not a full campaign or an emulator.
+See [level-one research and implementation limits](references/level-one.md) and [art, audio and stack references](references/README.md). Combat, timing and enemy AI remain adaptations. The walkthrough above covers Mission 1; broader campaign work is partial, as described in the feature scope above.
 
 Full parity remains an [active goal](GOAL.md). The project includes a [reproducible decompilation workflow](decomp/README.md) and [debug-symbol/upstream assessment](decomp/upstreams.md).
 

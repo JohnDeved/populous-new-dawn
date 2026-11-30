@@ -95,7 +95,8 @@ export function campaignCommand(
   w: World,
   opcode: number,
   args: number[],
-  script: PopScript = missionScript(w.outcome.level, campaignTribe(w))
+  script: PopScript = missionScript(w.outcome.level, campaignTribe(w)),
+  openingMessageRng?: { randomState: number }
 ) {
   const level = missionData(w.outcome.level).level
   const arity = (
@@ -658,7 +659,15 @@ export function campaignCommand(
   if (opcode === 1174) {
     const message = read(args[0])
     if (!(w.manaWorld.levelFlags & 0x1000000)) {
-      w.lastMessage = addMessage(w.messages, messageStringId(message), () => random(w), 480, 1)
+      // The newly restored startup callers can select the native presentation
+      // stream (0x89bc72). Leave prior callers on their existing compatibility path.
+      w.lastMessage = addMessage(
+        w.messages,
+        messageStringId(message),
+        () => random(openingMessageRng ?? w),
+        480,
+        1
+      )
       if (w.lastMessage >= 0) sound(w, 0xe3, campaignPosition(w, 'blue'))
     }
     return
@@ -676,6 +685,7 @@ export function campaignCommand(
     return
   }
   if (opcode === 1180 || opcode === 1187) {
+    if (w.manaWorld.levelFlags & 0x1000000) return
     const message = w.messages.slots[w.lastMessage]
     if (message) message.flags |= opcode === 1180 ? 0x200 : 0x20000
     return
@@ -864,7 +874,9 @@ export function campaignRules(w: World) {
                       ? [
                           12,
                           1003,
-                          ...script.codes.slice(254, 259),
+                          // Turn-zero message commands run in world initialization, not each turn.
+                          // Chumara's EVERY255/offset132 spell cadence precedes settlement.
+                          ...script.codes.slice(298, 447),
                           // Chumara's original EVERY255 settlement and training targets.
                           // Later tower, patrol, raid and message branches remain unbound.
                           ...script.codes.slice(447, 595),
@@ -889,15 +901,11 @@ export function campaignRules(w: World) {
                           ? [
                               12,
                               1003,
-                              // Native EVERY-255 wrapper plus only its first BUILD_AT branch.
+                              // Native EVERY-255 wrapper around the four authored BUILD_AT phases.
                               1005,
                               70,
                               1003,
-                              ...script.codes.slice(599, 625),
-                              // Close the two IFs, EVERY block, and bounded top-level block.
-                              1002,
-                              1004,
-                              1002,
+                              ...script.codes.slice(599, 705),
                               1004,
                               1004,
                               1019,
@@ -915,6 +923,8 @@ export function campaignRules(w: World) {
                               ? [
                                   12,
                                   1003,
+                                  // Chumara's EVERY255/offset132 mana aid and spell intervals.
+                                  ...script.codes.slice(331, 495),
                                   // Native turn-6 one-shot flyby, including its EVERY and variable-11 latch.
                                   ...script.codes.slice(1655, 1808),
                                   1004,
@@ -957,8 +967,8 @@ export function campaignRules(w: World) {
                                       ? [
                                           12,
                                           1003,
-                                          // First authored fault: terrain seal check, warning, deadline, and eruption.
-                                          ...script.codes.slice(797, 957),
+                                          // All three authored faults: terrain seal checks, warnings, deadlines, and eruptions.
+                                          ...script.codes.slice(797, 1139),
                                           1004,
                                           1004,
                                           1019,
@@ -975,15 +985,42 @@ export function campaignRules(w: World) {
     // Later patrol, guard and expansion siblings remain outside this projection.
     boundCampaignScript.codes = [12, 1003, ...script.codes.slice(570, 613), 1004, 1004, 1019]
   }
+  if (w.outcome.level === 16 && tribe === 3) {
+    boundCampaignScript.codes = [
+      12,
+      1003,
+      // Matak's ordered six Tower sites; close EVERY before unrelated training.
+      ...script.codes.slice(557, 722),
+      1004,
+      // Authored Firewarrior staffing and both marker routes, excluding expansion.
+      ...script.codes.slice(756, 830),
+      1004,
+      1004,
+      1019,
+    ]
+  }
   if (w.outcome.level === 18 && tribe === 1) {
     // Complete first patrol/Preacher block and the following original kill-count
     // guard transition. Later attack phases never reopen its zero-valued gate.
     boundCampaignScript.codes = [12, 1003, ...script.codes.slice(624, 663), 1004, 1004, 1019]
   }
+  if (w.outcome.level === 13 && tribe === 3) {
+    // Matak's separate original EVERY255/offset132 mana aid and spell intervals.
+    boundCampaignScript.codes = [12, 1003, ...script.codes.slice(323, 487), 1004, 1019]
+  }
   if (w.outcome.level === 22 && tribe === 1) {
     // Authored EVERY255 Tower staffing followed by marker-route staffing.
     // The later conditional emergency sibling remains unbound.
-    boundCampaignScript.codes = [12, 1003, ...script.codes.slice(227, 241), 1004, 1004, 1019]
+    boundCampaignScript.codes = [
+      12,
+      1003,
+      ...script.codes.slice(227, 241),
+      1004,
+      // Original EVERY255/offset132 refreshes Red spell intervals by Red population.
+      ...script.codes.slice(256, 405),
+      1004,
+      1019,
+    ]
   }
   // ponytail: bind reviewed statements with their original enclosing conditions and real hosts.
   runScript(boundCampaignScript, w.ai, {

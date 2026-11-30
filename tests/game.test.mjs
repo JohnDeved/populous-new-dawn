@@ -554,6 +554,7 @@ test('mission-one ordinary marker guard patrols and answers nearby enemies',asyn
  const w=createWorld();until(w,()=>!w.ai.tasks.some(t=>t.flags&1&&t.type===24),2);
  for(const u of w.units)if(u.kind!=='shaman')u.hp=0;
  tick(w,1/12);const chosen=addUnit(w,'red','warrior',{x:10,z:-37});
+ const initial={x:chosen.x,z:chosen.z},markerPoint=nativeCellPoint(level.markers[0]);
  w.turn=39;tick(w,1/12);
  const task=w.ai.tasks.find(t=>t.flags&1&&t.type===24);
  assert.deepEqual(task&&{extra:task.extra,route:task.route[0]},{extra:0,route:{marker:0,secondary:-1,quotas:[0,1,0,0]}});
@@ -561,6 +562,8 @@ test('mission-one ordinary marker guard patrols and answers nearby enemies',asyn
  const p=chosen.native,orders=()=>p.commands.filter(Boolean).map(id=>w.buildingOrders.records[id]);
  assert.deepEqual(orders().map(o=>[o.model,o.a,o.b]),[[3,2176,4736],[11,level.markers[0],0x606]]);
  until(w,()=>currentPersonOrder(w.buildingOrders,p)?.model===11&&p.commandAux===1,10);
+ assert.notDeepEqual({x:chosen.x,z:chosen.z},initial,'the selected guard must actually walk before reaching the guard phase');
+ assert.ok(Math.hypot(chosen.x-markerPoint.x,chosen.z-markerPoint.z)<Math.hypot(initial.x-markerPoint.x,initial.z-markerPoint.z),'the ordinary single-marker task must move the guard closer to its marker');
  const marker=nativeCellPoint(level.markers[0]),building=addBuilding(w,'blue','hut',{x:marker.x+4,z:marker.z+4},true);
  const outside=addUnit(w,'blue','warrior',{x:marker.x+8,z:marker.z});p.counter=1;tick(w,1/12);
  assert.deepEqual([p.commandAux,p.substate,p.workTarget],[1,0,0],'buildings and the outer cell do not wake the guard');
@@ -1452,7 +1455,7 @@ test('training order startup uses configured speed and preserves only a compatib
   commandStatus:0,workTarget:0,tribe:0,previousState:14,physics:2,renderFlags:0,statusFlags:0,
   workFlags:0,stateObject:0,speed:0,timer:0,target:0,reservationNext:0,formationCell:0,cargo:0,
   animationMode:0,vehicle:0,angle:0,turnAngle:0,motionTimer:123,motionMode:3,destinationX:0,
-  destinationY:0,savedVehicle:0,commandPhase:4,commandAux:3,orderDelay:0};
+  destinationY:0,savedVehicle:0,commandPhase:4,commandAux:3,formationDelay:0};
  const w={randomState:1,instantFacing:false,levelFlags:0,orders:{records:Array.from({length:800},emptyPersonOrder),cursor:3,active:2},
   tribes:[{x:0,y:0,angle:0,selectedCount:0,flags:0,vehicleMode:0}]};
  Object.assign(w.orders.records[1],{model:8,references:1,a:100});
@@ -1462,7 +1465,7 @@ test('training order startup uses configured speed and preserves only a compatib
   allowVehicleOrder:unexpected,initializeCommand:unexpected,adjacentBuilding:()=>100,canStayForTarget:unexpected,
   leaveBuilding:()=>events.push('leave'),resetVehicleMovement:unexpected,leaveSelectedVehicle:unexpected,initializeState:unexpected};
  startPersonOrders(w,p,effects);
- assert.equal(p.target,100);assert.equal(p.commandStatus,8);assert.equal(p.orderDelay,8);
+ assert.equal(p.target,100);assert.equal(p.commandStatus,8);assert.equal(p.formationDelay,8);
  assert.ok(p.speed>=70&&p.speed<=86,'shipped BRAVE_SPEED is 70, overriding the executable default of 64');
  assert.equal(p.assignment&32,0);assert.equal(p.commandPhase,0);assert.equal(p.commandAux,0);
  assert.deepEqual(events,['animation'],'a compatible training occupant stays inside');
