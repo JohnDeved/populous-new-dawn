@@ -25,7 +25,7 @@ import { lineQuad } from './lightning.ts'
 // The world view has its own flat terrain and markers; ordinary models, waves
 // and people sprites belong to the ground renderer.
 export class GlobeRenderer extends THREE.Group {
-  map = new THREE.DataTexture(new Uint8Array(1024 * 1024 * 4), 1024, 1024)
+  map = new THREE.DataTexture(new Uint8Array(4), 1, 1)
   land = new THREE.Mesh(
     new THREE.BufferGeometry(),
     new THREE.ShaderMaterial({
@@ -101,6 +101,8 @@ export class GlobeRenderer extends THREE.Group {
       object.renderOrder = 10000 + i
     })
     this.visible = false
+    // Until the real atlas is ready, never submit (and upload) the placeholder.
+    this.land.visible = false
   }
   // Drag parallax uses clamped velocity, even when the map moves farther.
   moveStars(position: { x: number; y: number }, delta?: { x: number; y: number }) {
@@ -116,12 +118,17 @@ export class GlobeRenderer extends THREE.Group {
   update(view: GlobeView, world: World, textures: TerrainTextures) {
     this.moveStars(view)
     if (
+      !this.atlas ||
       this.version !== world.landVersion ||
       !world.land.shadows.every((v, i) => v === this.shadows[i])
     ) {
-      this.atlas = terrainAtlas(world.land, textures, this.atlas, 8)
+      const previous = this.atlas
+      this.atlas = terrainAtlas(world.land, textures, previous, 8)
       if (this.atlas.updated) {
-        this.map.image.data = this.atlas.pixels
+        if (!previous) {
+          this.map.image = { data: this.atlas.pixels, width: 1024, height: 1024 }
+          this.land.visible = true
+        }
         this.map.needsUpdate = true
       }
       this.version = world.landVersion
@@ -404,7 +411,10 @@ export class GlobeRenderer extends THREE.Group {
   }
 
   dispose() {
+    this.land.visible = false
     this.map.dispose()
+    this.map.image = { data: new Uint8Array(0), width: 0, height: 0 }
+    this.atlas = undefined
     this.markers.material.map!.dispose()
     for (const object of [this.land, this.stars, this.markers]) {
       object.geometry.dispose()

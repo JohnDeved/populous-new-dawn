@@ -92,7 +92,7 @@ import { residentPerson, retainHutResident } from './building-resident.ts'
 import { unitKindFromModel } from './unit-kinds.ts'
 import { stepTowerFirewarrior } from './firewarrior.ts'
 
-type EntryPerson = LivePerson & { savedVehicle: number; orderDelay: number }
+type EntryPerson = LivePerson & { savedVehicle: number }
 export interface BuildingEntry {
   person: EntryPerson
   orders: OrderPool
@@ -103,7 +103,7 @@ function unsupported(): never {
   throw new Error('Building entry reached an unported world consumer')
 }
 const person = (w: World, u: Unit): EntryPerson =>
-  Object.assign(createLivePerson(w, u), { savedVehicle: 0, orderDelay: 0 })
+  Object.assign(createLivePerson(w, u), { savedVehicle: 0 })
 
 function begin(w: World, u: Unit, b: Building): BuildingEntry | undefined {
   const p = u.native ?? person(w, u),

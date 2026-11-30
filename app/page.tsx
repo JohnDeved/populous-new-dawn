@@ -763,9 +763,13 @@ export default function Home() {
         })
         setTab('spells')
       }
+      // The visible result owns the foreground just as it does for Pause.
+      const resultVisible = world.status !== 'playing' && !world.outcome.cameraPlaying
       // A listener left over from a replaced world must not drive the new scene.
       const camera =
-        store.getWorld() === world && engine.current?.world === world ? engine.current : null
+        !resultVisible && store.getWorld() === world && engine.current?.world === world
+          ? engine.current
+          : null
       if (overviewKey && !(e.target as HTMLElement).closest('button')) camera?.overview(overviewKey)
       if (e.key === 'Escape') {
         const current = store.getWorld()
@@ -787,7 +791,7 @@ export default function Home() {
       // Default G (005d6220) is a fresh press with no modifiers.
       if (e.key.toLowerCase() === 'g' && !e.repeat && !e.shiftKey) guardShaman(world)
       const quickCamera = quickCameraAction(e)
-      if (quickCamera !== null) {
+      if (quickCamera !== null && !resultVisible) {
         e.preventDefault()
         const target = quickCameraTarget(world, quickCamera)
         if (target) camera?.focus(target, { animate: true })
@@ -1395,9 +1399,16 @@ export default function Home() {
                   else messageDetails.current.delete(message!.serial)
                 }}
                 onToggle={event => {
+                  const details = event.currentTarget
+                  // A queued native toggle may arrive after this slot or element retired.
+                  if (
+                    store.getWorld() !== world ||
+                    world.messages.slots[slot] !== message ||
+                    messageDetails.current.get(message!.serial) !== details
+                  )
+                    return
                   // A user-opened box replaces the open one, like a new 004af440 call.
-                  if (event.currentTarget.open)
-                    showMessageBox(messageDetails.current.values(), event.currentTarget)
+                  if (details.open) showMessageBox(messageDetails.current.values(), details)
                   syncMessageModal()
                 }}
                 data-lower={top > Math.trunc(messageViewportHeight / 2) || undefined}
