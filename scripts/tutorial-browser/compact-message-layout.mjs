@@ -6,7 +6,6 @@ import {
   m2DiagnosticLayout,
   m2RectanglesOverlap,
   openM2AuthoredMessage,
-  closeM2AuthoredMessage,
 } from './m2-pointer-f8.mjs'
 
 export const compactMessageCases = Object.freeze([
@@ -55,16 +54,22 @@ export const diagnosticMetricIds = Object.freeze([
 // Read real text fragments, including wrapping, rather than only an outer box.
 // This function is serialized into the page and never changes DOM or game state.
 export function compactMessageWitness() {
+  // A witness is synchronous and read-only. Never retain styles across captures.
+  const styles = new Map()
+  const styleOf = node => {
+    if (!styles.has(node)) styles.set(node, getComputedStyle(node))
+    return styles.get(node)
+  }
   const rect = node => {
     const r = node.getBoundingClientRect()
     return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
   }
   const visible = node =>
-    node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden'
+    node.getClientRects().length && styleOf(node).visibility !== 'hidden'
   const clips = node => {
     const result = []
     for (let parent = node; parent; parent = parent.parentElement) {
-      const style = getComputedStyle(parent)
+      const style = styleOf(parent)
       const paint = /\b(paint|content|strict)\b/.test(style.contain)
       const clipX = paint || /^(hidden|clip|scroll|auto)$/.test(style.overflowX)
       const clipY = paint || /^(hidden|clip|scroll|auto)$/.test(style.overflowY)
@@ -106,7 +111,7 @@ export function compactMessageWitness() {
   }
   const text = node => {
     const bounds = rect(node),
-      style = getComputedStyle(node),
+      style = styleOf(node),
       fragments = textRuns(node).flatMap(run => run.fragments)
     return {
       ...bounds,
@@ -122,7 +127,7 @@ export function compactMessageWitness() {
   }
   return {
     preference: localStorage.getItem('hud-size'),
-    scale: getComputedStyle(document.querySelector('.game-shell')).getPropertyValue('--hud-scale'),
+    scale: styleOf(document.querySelector('.game-shell')).getPropertyValue('--hud-scale'),
     viewport: [innerWidth, innerHeight],
     worldMessages: [...document.querySelectorAll('.world-message')].filter(visible).map(text),
     campaignText: [...document.querySelectorAll('.campaign-messages details[open]>div p')]
@@ -138,7 +143,7 @@ export function compactMessageWitness() {
     overflow:
       document.documentElement.scrollWidth > innerWidth ||
       document.documentElement.scrollHeight > innerHeight,
-    statusLayout: getComputedStyle(document.querySelector('.game-status')).display,
+    statusLayout: styleOf(document.querySelector('.game-status')).display,
   }
 }
 
@@ -233,9 +238,27 @@ export function assertCompactMessageWitness(layout, witness, width, height) {
 
 // Input controls must run outside modal ownership. Reopen the same authored
 // message for layout witnesses; never mutate message/pause state in the page.
-async function closeCampaignForInput(page) {
-  await closeM2AuthoredMessage(page)
-  await page.waitForFunction(() => !window.testSceneRef.current.messageModal && window.testStore.getWorld().paused)
+export async function closeCampaignForInput(page) {
+  if (await page.locator('.campaign-messages details[open]').count())
+    await page.keyboard.press('Enter')
+  await page.waitForFunction(() => {
+    const scene = window.testSceneRef.current, world = window.testStore.getWorld()
+    return !!scene && scene === window.testScene && scene.world === world && world.paused &&
+      !scene.messageModal && !document.querySelector('.campaign-messages details[open]')
+  })
+}
+
+// Same two paint opportunities as before, but collect both restored observations
+// in the second frame instead of three separate Playwright round trips.
+export function readRestoredCompactFrame(page) {
+  return page.evaluate(`new Promise((resolve, reject) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      try {
+        const restored = (${compactMessageWitness.toString()})()
+        resolve({ restored, turn: window.testStore.getWorld().turn })
+      } catch (error) { reject(error) }
+    }))
+  })`)
 }
 
 async function selectHudPreference(page, preference) {
@@ -313,8 +336,7 @@ export async function checkCompactMessages({ page, output, stage, report }) {
       await page.keyboard.press('F8')
       await graph.waitFor({ state: 'hidden' })
       await openM2AuthoredMessage(page)
-      await settle()
-      const restored = await page.evaluate(compactMessageWitness)
+      const { restored, turn } = await readRestoredCompactFrame(page)
       sample.restored = restored
       assert.deepEqual(
         restored,
@@ -322,7 +344,7 @@ export async function checkCompactMessages({ page, output, stage, report }) {
         'F8 off must restore ordinary text, geometry and typography'
       )
       assert.equal(
-        await page.evaluate(() => window.testStore.getWorld().turn),
+        turn,
         baseline.world,
         'Public settings and diagnostics preserve the paused world'
       )
