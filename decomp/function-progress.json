@@ -1989,6 +1989,22 @@
       "limits": "The same centered, wrapped and collinear controls enter the clear-palette branch at index 23 and alpha 1. Positive winding on either test and hidden or empty cells do not draw. This does not establish native Direct3D, palette reset, other draw branches or browser pixels."
     },
     {
+      "address": "0042d940",
+      "status": "partial",
+      "scope": "Seed the wrapped overview globe mesh detail square with the original +10 horizontal and -10 vertical tile biases.",
+      "sources": [
+        "app/globe.ts",
+        "app/globe-renderer.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0042d940.c",
+        "decomp/generated/0042ea10.c",
+        "scripts/check-native-globe.py",
+        "tests/globe.test.mjs"
+      ],
+      "limits": "Two original 320x200 software mesh fingerprints from the ordinary overview path match the current production mesh, at centers (0,0) and (65535,65535). Reversing only the horizontal bias changes both ordered projected and shaded fingerprints despite unchanged triangle counts. No separate claim for the vertical bias sensitivity, coarse stride, perimeter scheduling, mask clearing or lifecycle, native globals, parent recursion, or rendered pixel parity."
+    },
+    {
       "address": "0042daa0",
       "status": "implemented",
       "scope": "Test point visibility in the wrapped globe projection",
@@ -3829,6 +3845,23 @@
       "limits": "The native HUD command reaches this priority query, and the browser uses the nearby bands with a global fallback. The browser helper does not expose the original immediate-global branch selected by a nonzero third argument, and the live roster is supplied by an adapter. The 1,024 authored HUD calls compare composed decisions, not all native entry modes."
     },
     {
+      "address": "00451ac0",
+      "status": "partial",
+      "scope": "Exempt the Shaman from the nearby radius in the subsequent follower-task focus cycle.",
+      "sources": [
+        "app/hud-tasks.ts",
+        "app/scene-input-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00451ac0.c",
+        "decomp/generated/004de810.c",
+        "decomp/research/follower-task-panel.md",
+        "scripts/check-native-followers-panel.py",
+        "tests/follower-tasks.test.mjs"
+      ],
+      "limits": "The retained original nearby follow-up cycle executes this predicate after initial nearest acquisition: near Brave, out-of-radius Shaman, near Brave; the same exact focused portable case observes the browser predicate used by ordinary right focus. Initial nearest still uses radius for the Shaman. No exact distance/centering or coordinate-width boundary, category/reserved and owner semantics, original object-chain/camera rendering, or full focus parity."
+    },
+    {
       "address": "0045efd0",
       "status": "partial",
       "scope": "Choose and position unowned native-style live sprite layers",
@@ -4560,6 +4593,23 @@
         "scripts/check-native-unit-interpolation.py"
       ],
       "limits": "Native body interpolation for integer cases is exact and saved fractional cases within one native unit; original native primitive queue is not the browser renderer."
+    },
+    {
+      "address": "0046f290",
+      "status": "partial",
+      "scope": "Submit the ordered visible Swamp samples and select bubble and plant frames.",
+      "sources": [
+        "app/scene-effects.ts",
+        "app/scene-swamp.ts",
+        "app/swamp-presentation.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0046f290.c",
+        "decomp/research/swamp-presentation.md",
+        "scripts/check-native-swamp-presentation.py",
+        "tests/swamp-presentation.test.mjs"
+      ],
+      "limits": "PR #701 records 256 original CPU queue cases with projection supplied. An exact remake Mission 6 cast with supplied stock then exercised the scene draw consumer: nine bubble frames advance one step while five plant frames stay fixed, with 14 terrain-based projection inputs per visit. This covers the supported sample and frame requests, not native projection or camera clipping, palette and painter adaptation, display cadence, browser pixel parity, or the gameplay controller."
     },
     {
       "address": "0046f850",
@@ -6212,6 +6262,21 @@
         "scripts/check-browser-hud-population.mjs"
       ],
       "limits": "Live fill and capacity flash use the original frame mask through a scene-updated CSS value. This bounded port does not establish the original alternate tribe statistics pointer branch, native control visibility or resolution-dependent UI sizing."
+    },
+    {
+      "address": "004a0e70",
+      "status": "partial",
+      "scope": "Choose the enabled Idle Braves silhouette and switch numeral style for Nearby mode.",
+      "sources": [
+        "app/follower-tasks-view.tsx",
+        "app/follower-tasks-runtime.ts",
+        "app/hud-tasks.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a0e70.c",
+        "decomp/research/follower-task-panel.md"
+      ],
+      "limits": "Retained executed original draw requests use adapted lookups, synthetic counters and raster consumers. The exact authored Mission 1 remake CPU World-to-view probe records silhouette 1085 and a normal global count request of 6 versus an alternate Nearby count request of 0. Only silhouette and numeral-style selection are compared; no native bank contents or equal population, disabled branch, positions, numeral raster, or browser pixels."
     },
     {
       "address": "004a0f00",
@@ -10152,6 +10217,20 @@
       "limits": "The authored Mission 6 Shaman is registered after 100 ordinary turns, with Blast stock deliberately supplied. A rejected out-of-range click spends no charge and creates no projectile; an accepted ground command spends one charge without mana debit and starts one projectile at the centered target. No native allocation failure, native parameter/memory layouts, subsequent hit behavior, or DOM dispatch is asserted."
     },
     {
+      "address": "004f5280",
+      "status": "partial",
+      "scope": "Set the authored Mission 11 Matak startup coordinate latch for opcode 1069.",
+      "sources": [
+        "app/campaign-command-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f5280.c",
+        "decomp/generated/0048cc60.c",
+        "scripts/check-native-mission11-settlement.py"
+      ],
+      "limits": "The historically reported native settlement check in PR #1150 asserts flag bit 0x20 and packed latch 0xd878 after the Matak startup command 1069 [120,216]. The authored remake at turn zero matches; reversing the two coordinate bytes in the handler fails that assertion. No fresh native run, other missions or coordinates, complete flag-word parity, or downstream use."
+    },
+    {
       "address": "004f55d0",
       "status": "partial",
       "scope": "Admit a defending candidate at the wrapped radius boundary only for eligible busy and command state",
@@ -10222,6 +10301,36 @@
       "limits": "Original initial point then first 24 spiral candidates and native collision predicate represented; live terrain/actor admission adapters and no full original area ownership parity."
     },
     {
+      "address": "004f5e80",
+      "status": "partial",
+      "scope": "Queue Matak’s first ordinary Mission 11 Tower request at the supplied Shaman origin.",
+      "sources": [
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f5e80.c",
+        "decomp/generated/004e5580.c",
+        "scripts/check-native-mission11-settlement.py"
+      ],
+      "limits": "The historically reported Mission 11 native settlement probe pass in PR #1150 uses the unchanged checker and requires an unhooked phase-0 model-4 Tower request at packed origin 0xce76. The live authored remake CPU replay matches from host turn 60 to snapshot 61. Original available-worker count and no-base/Shaman context were supplied. No fresh native execution, worker classification, all origin-selection modes or rejection paths, other models, or later placement and construction."
+    },
+    {
+      "address": "004f5ed0",
+      "status": "partial",
+      "scope": "Request Matak’s first ordinary Mission 11 Hut at its established Tower site once at least two workers are available.",
+      "sources": [
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f5ed0.c",
+        "scripts/check-native-mission11-housing.py",
+        "scripts/check-native-mission11-growth.py",
+        "tests/mission11-growth.test.mjs",
+        "tests/mission11-opening.test.mjs"
+      ],
+      "limits": "The retained native worker-count control supplies counts, not the original classifier. The current authored host-124 branch requests the phase-0 model-1 Hut at packed origin 0xda7a; controlled actual turns deny counts 0 and 1 and preserve the same request at counts 2 and 3. Not general siting, task execution or all gates."
+    },
+    {
       "address": "004f6020",
       "status": "partial",
       "scope": "Choose retained authored shaman origin when construction base is absent",
@@ -10235,6 +10344,21 @@
         "scripts/check-native-computer-attack.py"
       ],
       "limits": "Application covers the supported Mission 3 context and falls back to a reconstructed live Shaman position elsewhere. Native callers may hook the address; complete base-or-origin choice is not identical."
+    },
+    {
+      "address": "004f6440",
+      "status": "partial",
+      "scope": "Release the defense selection lock only for its owning task.",
+      "sources": [
+        "app/computer.ts",
+        "app/computer-defense.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f6440.c",
+        "decomp/research/mission3-defense-task.md",
+        "scripts/check-native-mission3-defense-task.py"
+      ],
+      "limits": "PR #178 reports the original-byte lifecycle pass including the directly invoked lock release case. A controlled Mission 3 World defense dispatch clears the matching owner's lock bit and resets its owner to 10, while preserving a foreign owner's lock. This covers ownership-checked release, not phase timing, lock acquisition, or other cleanup paths."
     },
     {
       "address": "004f6730",
@@ -10935,6 +11059,21 @@
       "limits": "Three real Mission 6 world visits yield radius 2 to 4 to 5 and retire the wave on turn 111; a supplied mode keeps radius 2. The witness does not establish complete native mixed-class visit order, damage, panic or all target interactions."
     },
     {
+      "address": "0050bcd0",
+      "status": "partial",
+      "scope": "Floor an ordinary reincarnation wave's initial height at current ground before phase-specific quantization.",
+      "sources": [
+        "app/reincarnation-wave-runtime.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0050bcd0.c",
+        "decomp/research/reincarnation-site-wave.md",
+        "scripts/check-native-reincarnation-wave.py"
+      ],
+      "limits": "The historical original wave checker executes composed initialization and distinguishes a current-ground lower bound from downstream rounding. In live Mission 1 with controlled death and terrain, ordinary turns create a wave with a distinct lower-bound result when saved height is below current ground. This covers the input floor, not generic effect initialization, indexing, flags, or full wave behavior."
+    },
+    {
       "address": "0050bd70",
       "status": "partial",
       "scope": "Transition a live model-3 spark through its first expiry using the signed palette boundary",
@@ -11229,6 +11368,21 @@
       "limits": "Tracked native cell-order and victim eligibility witness. Exact registered person owners are projected into linked order, but browser unregistered or ambiguous candidates retain a fallback, not full native cell traversal."
     },
     {
+      "address": "00512240",
+      "status": "partial",
+      "scope": "Create an Angel for the casting tribe at the requested location after a linked cast.",
+      "sources": [
+        "app/world-turn.ts",
+        "app/world-effects.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00512240.c",
+        "decomp/research/mission14-linked-angel.md",
+        "scripts/check-native-mission14-rewards.py"
+      ],
+      "limits": "The original checker supplies retirement of the separate presentation before observing Angel creation. The exact remake Mission 14 public cast with supplied charge produces the same owner and target position. This does not match the original pre-spawn presentation cue, the wait, separate handles, lifetime, retirement policy, or the gift route."
+    },
+    {
       "address": "00512700",
       "status": "partial",
       "scope": "Interpolate authored terrain on the first ordinary Mission 21 Flatten processing turn",
@@ -11258,6 +11412,21 @@
         "tests/live-authored-spell-trail-splash.test.mjs"
       ],
       "limits": "The ordinary world tick visits a supplied Mission 6 reincarnation phase, producing draw 44/HFX1304 and morph 0xd3, a cue 44 request, and normal expiry at the water site; the supported-site control makes no splash or cue. This does not establish naturally drowning/respawning the Shaman, audible playback, all effect origins, or native class initialization."
+    },
+    {
+      "address": "00514410",
+      "status": "partial",
+      "scope": "Apply a nonlethal hit from the marked Firewarrior projectile.",
+      "sources": [
+        "app/firewarrior.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00514410.c",
+        "decomp/research/firewarrior.md",
+        "scripts/probe-native-firewarrior.py"
+      ],
+      "limits": "The retained original probe directly compares damage and separately advances only the marked projectile through the movement wrapper, observing a nonlethal hit and a deletion request for that shot. The controlled remake Mission 1 attack exercises the marked hit and retires its marked shot. This does not establish matching damage amounts, movement, both projectiles retiring in the original, lethality, or range."
     },
     {
       "address": "00515180",
