@@ -74,7 +74,11 @@ import { personStepCollision } from './person-collision.ts'
 // until the complete native person/plan command ownership is connected.
 
 export function completeBuildingConstruction(w: World, b: Building) {
-  if (!b.upgrading && !b.damageState) w.stats.built++
+  if (!b.upgrading && !b.damageState) {
+    w.stats.built++
+    // 0x4049d0 requests the positional bell when model 13 enters completed state.
+    if (b.kind === 'boatHouse') sound(w, 0xd7, b)
+  }
   b.upgrading = false
   if (b.kind === 'hut') b.timer = short(breedingWork(w, b) - 54)
 }
@@ -570,7 +574,7 @@ function harvestResolvedTree(
   destination?: Point,
   queued = false
 ) {
-  if (u.tree === null || u.cargo || u.fight || u.native?.immediateCommand) return false
+  if (u.tree === null || (!queued && u.cargo) || u.fight || u.native?.immediateCommand) return false
   if (!tree) {
     u.tree = null
     u.harvest = undefined
@@ -620,7 +624,6 @@ export function stepQueuedTreeOrder(
   u: Unit,
   order: { a: number; b: number; flags: number }
 ) {
-  if (u.cargo) return 1
   let owned = u.tree === null ? undefined : w.trees.find(tree => tree.id === u.tree)
   if (u.tree !== null && (!owned || !(owned.logs > 0))) {
     // Native phases 2/3 schedule reacquisition for the next visit. Ordinary

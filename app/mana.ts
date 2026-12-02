@@ -130,7 +130,8 @@ export function manaPeople(w: World) {
         model: nativePersonModel(u),
         state: 10,
         flags2: u.inside !== null ? 0x800000 : 0,
-        flags4: u.hp > 0 ? 0x20000000 : 0,
+        // Entry retains the original person while the ordinary native owner is absent.
+        flags4: (u.hp > 0 ? 0x20000000 : 0) | ((u.entry?.person.flags4 ?? 0) & 0x800),
         assignment: 0,
         commandStatus: u.work !== null || u.path.length > 0 || u.target !== null || u.guard ? 1 : 0,
         commands: [],
