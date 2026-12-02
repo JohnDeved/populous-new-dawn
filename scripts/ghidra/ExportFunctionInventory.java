@@ -1,5 +1,6 @@
 import ghidra.app.util.headless.HeadlessScript;
 import ghidra.framework.Application;
+import ghidra.framework.options.OptionType;
 import ghidra.framework.options.Options;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.listing.FunctionIterator;
@@ -96,9 +97,20 @@ public class ExportFunctionInventory extends HeadlessScript {
         TreeMap<String, String> values = new TreeMap<>();
         for (String name : options.getOptionNames()) {
             monitor.checkCancelled();
-            String value = options.getValueAsString(name);
-            if (value == null) throw new IllegalStateException("Cannot record analyzer option " + name);
-            values.put(name, value);
+            OptionType type = options.getType(name);
+            boolean analyzerArchivePath = type == OptionType.FILE_TYPE
+                || (type == OptionType.STRING_TYPE && name.equals("Apply Data Archives.User Project Archive Path"));
+            if (analyzerArchivePath) {
+                // Admit only unset default analyzer archive paths to this receipt.
+                // The v1 receipt represents those unset values as empty strings.
+                if (!options.isDefaultValue(name) || options.getObject(name, null) != null)
+                    throw new IllegalStateException("Analyzer archive path is set: " + name);
+                values.put(name, "");
+            } else {
+                String value = options.getValueAsString(name);
+                if (value == null) throw new IllegalStateException("Cannot record analyzer option " + name);
+                values.put(name, value);
+            }
         }
 
         StringBuilder out = new StringBuilder("pnd-ghidra-function-inventory\t1\n");
