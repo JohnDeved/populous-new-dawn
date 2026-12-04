@@ -443,6 +443,7 @@ import {
   stepWorship,
   stepWorshipHead,
   countWorshippers,
+  shamanOnlyWorshipWork,
   worshipProgress,
   type WorshipState,
 } from './worship.ts'
@@ -962,16 +963,17 @@ function stepTurn(w: World, metrics?: { steps: number }) {
     } else {
       // The trigger still uses world-turn phase until native mixed-class scheduling.
       if (shrine.enabled && !(w.turn & 3)) {
-        const counts = countWorshippers(
-          { ...worshipHeadPose(w, shrine), range: shrine.range },
-          w.buildingOrders,
-          cell => {
-            const people = objectsInCell(w.objectCells, cell) as Iterable<LivePerson>
-            return shrine.mode === 3
-              ? Array.from(people).filter(person => person.model === 7)
-              : people
-          }
-        )
+        const requiresShaman = shamanOnlyWorshipWork(shrine),
+          counts = countWorshippers(
+            { ...worshipHeadPose(w, shrine), range: shrine.range },
+            w.buildingOrders,
+            cell => {
+              const people = objectsInCell(w.objectCells, cell) as Iterable<LivePerson>
+              return requiresShaman
+                ? Array.from(people).filter(person => person.model === 7)
+                : people
+            }
+          )
         recordWorshipPanelActivity(shrine, w.turn, counts[w.manaWorld.playerTribe])
         const recipient =
           shrine.kind === 'mana' || shrine.rewardMana !== undefined
