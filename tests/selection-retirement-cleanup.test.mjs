@@ -15,7 +15,9 @@ test('cleanup retains strict ID membership, selection order and duplicate entrie
     removeMissingSelectedPeople(world)
     assert.deepEqual(world.selected, expected)
     assert.deepEqual(selected, original)
-    assert.notEqual(world.selected, selected)
+    if (!selected.length || expected.length !== selected.length)
+      assert.notEqual(world.selected, selected)
+    else assert.equal(world.selected, selected)
     comparisons++
   }
   check([])

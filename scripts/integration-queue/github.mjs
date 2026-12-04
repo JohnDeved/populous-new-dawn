@@ -24,14 +24,15 @@ const sha = value => /^[0-9a-f]{40}$/.test(value ?? '')
 const ensure = (condition, message) => {
   if (!condition) throw new Error(message)
 }
-const run = (file, args, cwd) => {
+export const BROWSER_REPORT_JOB_LOG_LIMIT = 1024 * 1024
+const run = (file, args, cwd, maxBuffer = 16 * 1024 * 1024) => {
   try {
     return execFileSync(file, args, {
       cwd,
       encoding: 'utf8',
       stdio: 'pipe',
       timeout: 30_000,
-      maxBuffer: 16 * 1024 * 1024,
+      maxBuffer,
       env: { ...process.env, GH_PROMPT_DISABLED: '1', GH_PAGER: 'cat' },
     })
   } catch (error) {
@@ -61,6 +62,17 @@ export class GitHubReader {
     }
     const raw = this.execute('gh', args, this.cwd)
     return text ? raw : JSON.parse(raw)
+  }
+  // Plain numeric log read for the standalone report observation. Do not pass
+  // --allow-escape-sequences: older supported gh (e.g. 2.46) rejects that flag.
+  // This deliberately does not change the existing evidence-log gate transport.
+  browserReportJobLog(id) {
+    ensure(Number.isSafeInteger(id) && id > 0, 'Invalid numeric browser report job ID')
+    const text = this.execute('gh', ['api', '--hostname', 'github.com', '--method', 'GET',
+      `repos/${REPO}/actions/jobs/${id}/logs`], this.cwd, BROWSER_REPORT_JOB_LOG_LIMIT)
+    ensure(typeof text === 'string' && Buffer.byteLength(text) <= BROWSER_REPORT_JOB_LOG_LIMIT,
+      'Missing/oversized browser report job log')
+    return text
   }
   artifactArchive(id) {
     ensure(Number.isSafeInteger(id) && id > 0, 'Invalid numeric artifact ID')

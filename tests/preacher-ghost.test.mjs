@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createWorld, addUnit, HOME, tick, random, cast } from '../app/model.ts'
+import { createWorld, addUnit, HOME, tick, random, cast, browserPosition } from '../app/model.ts'
 import { stepLiveConversionVictim } from '../app/live-movement.ts'
 import { objectsInCell } from '../app/object-cells.ts'
 import { migrateCheckpoint } from '../app/game-store.ts'
@@ -66,18 +66,38 @@ test('successful ghost conversion enters existing removal cleanup without corpse
   assert.ok(!w.effects.some(fx => fx.corpse || fx.kind === 'death'))
 })
 
-test('ordinary replacement retains allocation and four success-path RNG draws', () => {
+test('ordinary replacement owns the first ID and its one linked flash owns the following ID', () => {
   const { w, victim } = listener(false)
   forceSuccess(w)
-  const seed = w.randomState, nextId = w.nextId
+  const seed = w.randomState, nextId = w.nextId, effectCounter = w.effectCounter
+  const serial = w.soundSerial, turn = w.turn, owner = victim.id
+  const victimPoint = browserPosition(victim.native)
+  const previousEffects = new Set(w.effects.map(effect => effect.id))
   stepLiveConversionVictim(w, victim)
-  assert.equal(w.nextId, nextId + 1)
+
   assert.equal(w.randomState, afterDraws(seed, 4))
   assert.ok(!w.units.includes(victim))
+  assert.equal(w.objectCells.objects.has(owner), false)
   const newborn = w.units.find(u => u.id === nextId)
+  assert.ok(newborn?.native)
+  assert.equal(w.objectCells.objects.get(nextId), newborn.native)
   assert.equal(newborn.team, 'blue')
   assert.equal(newborn.hp, 50)
   assert.ok(!newborn.ghost)
+
+  const added = w.effects.filter(effect => !previousEffects.has(effect.id))
+  assert.deepEqual(added.map(effect => ({
+    id: effect.id, link: effect.startConversionLink, sequence: effect.sprite?.sequence,
+    animation: effect.animation?.object, draw: effect.animation?.draw, turns: effect.turnsRemaining,
+    x: effect.x, z: effect.z,
+  })), [{
+    id: nextId + 1, link: nextId, sequence: 'startConversion',
+    animation: 1240, draw: 45, turns: 8, ...victimPoint,
+  }])
+  assert.equal(w.nextId, nextId + 2)
+  assert.equal(w.effectCounter, (effectCounter + 1) & 255)
+  assert.deepEqual(w.sounds.filter(event => event.serial > serial && event.cue === 5 && event.owner === owner),
+    [{ serial: serial + 1, cue: 5, ...victimPoint, turn, owner }])
 })
 
 for (const failure of ['dead', 'missing']) test(`ghost survives cancelled conversion with ${failure} preacher`, () => {

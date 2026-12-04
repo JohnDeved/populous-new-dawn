@@ -15,7 +15,9 @@ export type StartingPerson = StatefulPerson & {
   savedVehicle: number
   commandPhase: number
   commandAux: number
-  orderDelay: number
+  // Native person byte +0xab: 0x5016f0 arms it here and 0x5018c0 recruitment
+  // consumes the same countdown (see marching-formations.ts).
+  formationDelay: number
 }
 export type OrderStartWorld = PersonStateWorld & {
   tribes: (PersonStateWorld['tribes'][number] & { vehicleMode: number })[]
@@ -81,7 +83,7 @@ export function configurePersonOrder(
       p.assignment &= ~32
       recoverPersonMovement(w, p, effects.setAnimation)
     }
-    p.orderDelay = 8
+    p.formationDelay = 8 // 0x5016f0
     p.assignment = descriptor(order.model).flags & 16 ? p.assignment | 8 : p.assignment & ~8
   }
   if (!p.savedVehicle && p.vehicle && w.tribes[p.tribe].vehicleMode === 2)

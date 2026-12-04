@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { writeFileSync } from 'node:fs'
-import { showAllMissions, bindGame } from '../browser-game.mjs'
+import { showAllMissions, bindGame, settleOpeningMessages } from '../browser-game.mjs'
 import { verifyHeldEnter } from '../globe-held-enter-witness.mjs'
 import { m2StartupReady } from './m2-pointer-f8.mjs'
 
@@ -36,6 +36,9 @@ export default async function runGlobeHeldEnter({ page, url, output, source }) {
     assert.equal(report.startup.level, 1)
     if (report.startup.action === 'skip')
       await page.getByRole('button', { name: /^Skip introduction/ }).click()
+    // Mission 1 message 611 can pause the flyby and swallow the visible Skip.
+    // Close it via its public control before requiring the flyby to release input.
+    await settleOpeningMessages(page)
     await page.waitForFunction(() => !window.testStore.getWorld().inputMask)
     await page.waitForFunction(() => window.testSceneRef.current?.world === window.testStore.getWorld())
     await page.evaluate(() => { window.testScene = window.testSceneRef.current })

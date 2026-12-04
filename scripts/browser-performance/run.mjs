@@ -8,6 +8,7 @@ import { chromium } from '@playwright/test'
 import capture from './snapshot-capture.mjs'
 import { readerDependencyManifest, readerBundleManifest, readerBuildProvenance, readerSourceEvidence, readerDependencyPolicy, commonDependencyInputsEqual } from './reader-build.mjs'
 import { inspectDragSource } from './snapshot-drag-contract.mjs'
+import { observeCheckoutAllocation } from './checkout-allocation.mjs'
 import { createSnapshotFixture } from './snapshot-setup.mjs'
 import { benchmarkBrowser, createFileSha256, fileSha256 } from './browser-runtime.mjs'
 import { browserConfiguration } from '../tutorial-browser/browser-config.mjs'
@@ -68,6 +69,9 @@ export async function runBenchmark({ pinned = false } = {}) {
     assert.equal(git(base, 'rev-parse', 'HEAD'), identity.baseSha)
     assert.equal(git(head, 'rev-parse', 'HEAD'), identity.headSha)
     for (const [side, source] of Object.entries(sources)) { assert.equal(git(source, 'status', '--porcelain', '--untracked-files=no'), ''); fingerprints[side] = fingerprint(source) }
+    // Optional provenance only: leave the qualification report and its hashes unchanged.
+    try { receipt.checkoutAllocation = observeCheckoutAllocation(resolve(root, '..')) }
+    catch { receipt.checkoutAllocation = { status: 'unavailable', reason: 'observer-failed' } }
     // Different dependency graphs cannot be represented by one common trusted install.
     if (!commonDependencyInputsEqual(base, head)) {
       report.status = 'incompatible-dependencies'; save(); throw Error('Dependency changes need a separately reviewed protocol')
@@ -129,7 +133,9 @@ export async function runBenchmark({ pinned = false } = {}) {
         await capture({ page, url: 'http://127.0.0.1:5199', output, expectedRevision: run.revision, fixture, shard, dragSource: dragSources[side], readerSource: readerSources[side], readerProvenance: readerProvenance[side], allowDragFailure: true, getErrorCount: () => session.errors.length })
         const recording = JSON.parse(readFileSync(resolve(output, 'snapshot-frames.json')))
         if (recording.readers) run.readers = recording.readers
-        if (recording.status !== 'passed-with-incomplete-drag') { assert.equal(session.timedOut, undefined); assert.deepEqual(session.errors, []) }
+        // An incomplete drag can tolerate its own browser diagnostics, not a timed-out arm.
+        assert.equal(session.timedOut, undefined, 'Snapshot arm exceeded its watchdog')
+        if (recording.status !== 'passed-with-incomplete-drag') assert.deepEqual(session.errors, [])
         for (const name of shards[shard]) {
           const admission = appendSnapshotPhase(report, run, name, () => {
             const phase = recording.phases.find(phase => phase.name === name)
