@@ -925,6 +925,36 @@ export function command(
       'boatHouse',
       'balloonHut',
     ].includes(context.building.kind)
+  // 0x444f60 finalizes a plain ground Dismantle click in the same shared
+  // pool as staged clicks. Admit ordinary completed Huts without migrating
+  // resident, busy, transport or other building owners here.
+  const plainHutDismantle =
+    model === 10 &&
+    !modifiers.ctrlKey &&
+    !modifiers.shiftKey &&
+    !modifiers.altKey &&
+    !w.orderCursor &&
+    context.building?.team === 'blue' &&
+    context.building.kind === 'hut' &&
+    context.building.progress === 1 &&
+    w.units.every(
+      u =>
+        !w.selected.includes(u.id) ||
+        !canOrder(u) ||
+        u.kind !== 'brave' ||
+        (u.inside === null &&
+          u.work === null &&
+          u.target === null &&
+          u.tree === null &&
+          !u.entry &&
+          !u.builder &&
+          !u.native?.vehicle &&
+          !u.guard &&
+          !u.flight &&
+          !u.lift &&
+          !u.fight &&
+          !u.casting)
+    )
   const queuedTree =
     model === 7 && context.tree && !!(rules.sceneryResourceFlags[context.tree.model] & 4)
   if (
@@ -963,6 +993,7 @@ export function command(
     model === 19 ||
     model === 30 ||
     model === 33 ||
+    plainHutDismantle ||
     sharedBoarding ||
     sharedVehicleMovement ||
     ((model === 3 || model === 27 || model === 28 || queuedBuilding || queuedTree) &&
@@ -1028,7 +1059,9 @@ export function command(
       w,
       result.accepted
         ? result.count
-          ? 'Your followers are on the move.'
+          ? plainHutDismantle
+            ? 'Braves assigned to dismantle the building and recover timber.'
+            : 'Your followers are on the move.'
           : 'No followers can take this order.'
         : 'No command slots available.'
     )
