@@ -109,9 +109,13 @@ export function canOrder(u: Unit) {
 // policy; retain order/duplicates and the previous strict numeric-ID equality.
 export function removeMissingSelectedPeople(w: World) {
   let people: Set<number> | undefined
-  w.selected = w.selected.filter(
+  const selected = w.selected
+  const retained = selected.filter(
     id => !Number.isNaN(id) && (people ??= new Set(w.units.map(unit => unit.id))).has(id)
   )
+  // Holding a pointer across a world turn must not revoke an unchanged, nonempty
+  // selection owner. Actual retirement and explicit selection still replace it.
+  if (!selected.length || retained.length !== selected.length) w.selected = retained
 }
 
 export function select(w: World, kind: UnitKind | 'all') {

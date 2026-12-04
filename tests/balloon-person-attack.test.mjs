@@ -164,12 +164,17 @@ test('supplied-focus current Mission22 queued person target moves its transport 
   }
   assert.equal(departures, 1)
   // Preacher17 now cycles with the Green marker patrol (0x4366b0) instead of idling,
-  // so the transport follows a moving target before the grounded departure.
-  assert.equal(departure, 4040)
-  assert.equal(firstFight, 4042)
+  // so the transport follows a moving target before the grounded departure. The
+  // seated (55, 121) balloon move arms the native 8-turn formation countdown
+  // (0x5016f0) rather than a stale value, moving seated recruitment from turn 2518
+  // to 2523; the later chronology, including the guard reinforcements, follows.
+  assert.equal(departure, 3912)
+  assert.equal(firstFight, 3913)
   assert.deepEqual(encounters, [
-    [4042, 17],
-    [4077, 10],
+    [3913, 17],
+    [3931, 12],
+    [3939, 10],
+    [3943, 11],
   ])
   assert.equal(firstOpponent, 17)
   assert.equal(firstOpponentTeam, 'green')
@@ -178,7 +183,7 @@ test('supplied-focus current Mission22 queued person target moves its transport 
   // The existing mode1 grounded attack adapter remains;
   // observed death retires command 28 while the selected Preacher 17 survives.
   // This is a browser outcome, not a native damage/landing parity claim.
-  assert.equal(death, 4089)
+  assert.equal(death, 3951)
   assert.equal(targetDeath, 0)
   assert.equal(shaman.hp, 0)
   assert.equal(world.units.includes(shaman), false)
