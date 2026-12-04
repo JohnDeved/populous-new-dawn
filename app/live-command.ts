@@ -65,7 +65,7 @@ import {
 } from './construction-runtime.ts'
 import { assignBuilder, BuilderTask } from './building-workers.ts'
 import { worshipHeadPose, worshipOrder } from './live-worship.ts'
-import { worshipApproach } from './worship.ts'
+import { shamanOnlyWorshipWork, worshipApproach } from './worship.ts'
 import { canShamanCast, spellInRange, beginCast, landBridgeTargetAllowed } from './spell-casting.ts'
 import { unitAnimationSource } from './unit-animation-source.ts'
 import { blastPersonPosition, blastPersonTargeting } from './blast-targeting.ts'
@@ -1227,6 +1227,8 @@ function dispatchCommand(
       let requirement: string
       if (shrine.kind === 'vault') requirement = 'Only your shaman can learn its secrets.'
       else if (shrine.mode === 3) requirement = 'Only your shaman can worship here.'
+      else if (shamanOnlyWorshipWork(shrine))
+        requirement = 'Only your shaman can fill the worship meter.'
       else if (shrine.required === 1) requirement = 'One follower is enough.'
       else requirement = `${shrine.required} followers are required.`
       message = `Worshipping ${shrine.name}. ${requirement}`
