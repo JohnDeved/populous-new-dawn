@@ -244,6 +244,7 @@ import { relocateFight } from './melee-placement.ts'
 import { chooseMeleeAttack, meleeDuration, type MeleeAttack } from './melee.ts'
 import { stepPersonFireTrail } from './person-panic.ts'
 import { BuilderTask } from './building-workers.ts'
+import { supportedFetchSlide } from './building-fetch-slide.ts'
 import { stepBuildingWork, stepBuildingDeparture, stepBuildingApproach } from './building-work.ts'
 import { stepBuildingFetch } from './building-fetch.ts'
 import { stepBuildingLevel } from './building-preparation.ts'
@@ -1697,17 +1698,31 @@ function stepTurn(w: World, metrics?: { steps: number }) {
           u.heading = Math.PI - (angle * Math.PI) / 1024
           if (u.builder?.person) u.builder.person.heading = u.builder.person.angle = angle
         }
-        const p =
-          Math.hypot(dx, dz) <= length
+        let reached = Math.hypot(dx, dz) <= length
+        let p =
+          reached
             ? { x: Math.round(next.x * 256) / 256, z: Math.round(next.z * 256) / 256 }
             : nativeStep(u, angle, length)
         if (!supportsFollower(w, p)) {
-          clearLivePath(w, u)
-          continue
+          // A route waypoint can be dry while the diagonal step clips a coastal mask.
+          // Slide only a loaded fetcher on its own registered route to this plan's door.
+          const motion = w.pathfinding.people.get(u.id)
+          const door = work && 'hp' in work && work.id === u.work && work.team === u.team &&
+            work.builders?.includes(u.id) && buildingOutsidePoint(buildingPose(work))
+          const slide = door && motion && motion.goalX === (door.x & 65535) &&
+            motion.goalY === (door.y & 65535) && u.builder?.task === BuilderTask.Fetch &&
+            u.builder.phase === 1 && u.cargo > 0 &&
+            supportedFetchSlide(u, p, next, point => supportsFollower(w, point))
+          if (!slide) {
+            clearLivePath(w, u)
+            continue
+          }
+          p = slide
+          reached = wrappedDistance(slide, next) === 0
         }
         u.x = p.x
         u.z = p.z
-        if (Math.hypot(dx, dz) <= length) u.path.shift()
+        if (reached) u.path.shift()
         stepLiveRoute(w, u)
       } else if (
         (u.builder?.task === BuilderTask.Leave ||

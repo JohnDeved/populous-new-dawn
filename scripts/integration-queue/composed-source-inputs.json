@@ -17,6 +17,7 @@
   "app/building-damage.ts",
   "app/building-debris.ts",
   "app/building-dismantle.ts",
+  "app/building-fetch-slide.ts",
   "app/building-fetch.ts",
   "app/building-icon.tsx",
   "app/building-occupants.ts",
