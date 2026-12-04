@@ -16,7 +16,7 @@ import { createMission1VaultInput } from '../scripts/local-render/mission1-vault
 import { findEntityInput, inspectEntityPoint } from '../qa/erosion-ordinary/input.mjs'
 import { followerGroupShortcut } from '../app/follower-groups.ts'
 import { overviewShortcut } from '../app/quick-camera-shortcuts.ts'
-import { messageBoxBindings } from './support/follower-nearby-page.mjs'
+import { messageBoxBindings, staySelectedKeyboardBindings } from './support/follower-nearby-page.mjs'
 import {
   assertTempleTrainInput,
   assertTempleFreshRequest,
@@ -87,6 +87,7 @@ function pageEscape({ world, scene, api }, menu = false, cheatsOpen = false,
     'messageBoxKey',
     'syncMessageModal',
     'messageBoxRequested',
+    ...Object.keys(staySelectedKeyboardBindings),
     `return ${code}`
   )(
     true,
@@ -108,7 +109,8 @@ function pageEscape({ world, scene, api }, menu = false, cheatsOpen = false,
     messageBoxBindings.openMessageBox,
     messageBoxBindings.messageBoxKey,
     messageBoxBindings.syncMessageModal,
-    messageBoxBindings.messageBoxRequested
+    messageBoxBindings.messageBoxRequested,
+    ...Object.values(staySelectedKeyboardBindings)
   )
 }
 async function fixture(t, mode = 'expiry', options = {}) {
