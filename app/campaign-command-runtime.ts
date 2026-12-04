@@ -1009,8 +1009,15 @@ export function campaignRules(w: World) {
     boundCampaignScript.codes = [12, 1003, ...script.codes.slice(323, 487), 1004, 1019]
   }
   if (w.outcome.level === 20 && tribe === 1) {
-    // Dakini's authored recovery intervals; the other recurring blocks remain unbound.
-    boundCampaignScript.codes = [12, 1003, ...script.codes.slice(314, 463), 1004, 1019]
+    // Dakini's authored recovery intervals followed by the last-stand attack.
+    boundCampaignScript.codes = [
+      12,
+      1003,
+      ...script.codes.slice(314, 463),
+      ...script.codes.slice(1970, 2005),
+      1004,
+      1019,
+    ]
   }
   if (w.outcome.level === 22 && tribe === 1) {
     // Authored EVERY255 Tower staffing followed by marker-route staffing.

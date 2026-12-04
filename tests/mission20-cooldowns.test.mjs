@@ -147,5 +147,11 @@ test('M20 has separate exact boundary controls for 79 and 80 active Dakini', () 
     step(game)
     assert.deepEqual(profile(game), expected)
     assert.deepEqual(sideEffects(game), unchanged)
+
+    // A changed interval distinguishes no refresh from reapplying the same profile.
+    game.castingTribes[red].spells[17].interval = 253
+    step(game)
+    assert.equal(game.turn, 125)
+    assert.equal(game.castingTribes[red].spells[17].interval, 253)
   }
 })
