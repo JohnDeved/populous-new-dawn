@@ -247,6 +247,37 @@
       "limits": "Native original objects and four orientations in direct probe; browser returns terrain-independent height offset and live effects/props apply terrain separately. No claim about actor entry state."
     },
     {
+      "address": "004047b0",
+      "status": "partial",
+      "scope": "Apply the nonzero model-orientation socket correction to live tower admission",
+      "sources": [
+        "app/building-shapes.ts",
+        "app/original-shapes.json",
+        "app/live-building-entry.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004047b0.c",
+        "decomp/generated/00404540.c",
+        "scripts/check-native-building-sockets.py",
+        "tests/tower-entry.test.mjs"
+      ],
+      "limits": "The original socket probe executes the native correction leaf with the original decoded smoke table supplied. A controlled Red tower reaches real state-21 admission at the corrected socket. Not original file-loader, all live socket contexts, actor input or rendered geometry."
+    },
+    {
+      "address": "004049d0",
+      "status": "partial",
+      "scope": "Queue one positional cue on authored model-13 Boat House completion",
+      "sources": [
+        "app/live-construction-runtime.ts",
+        "app/world-effects.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004049d0.c",
+        "tests/live-boat-house-completion-cue.test.mjs"
+      ],
+      "limits": "Live Mission 20 completion queues cue 0xd7 once. An authored model-15 completion and already-complete Mission 10 loads do not queue it. Other original construction branches and model 14 are not assessed; mocked sound dispatch does not prove browser playback."
+    },
+    {
       "address": "00404c80",
       "status": "partial",
       "scope": "Drive hut birth clocks, birth placement, and cues",
@@ -260,6 +291,22 @@
         "scripts/check-native-hut-birth.py"
       ],
       "limits": "Live spawn, sockets, redirect, flash and human cue; world turn retains browser route adapter for newborn home/state ownership, so not full native lifecycle."
+    },
+    {
+      "address": "00405050",
+      "status": "partial",
+      "scope": "Read the packed land cell used by an authored hut newborn’s exit",
+      "sources": [
+        "app/world-turn.ts",
+        "app/hut-birth.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00405050.c",
+        "decomp/generated/00404c80.c",
+        "tests/fixtures/hut-birth.json",
+        "tests/live-hut-birth-neighbor-cell.test.mjs"
+      ],
+      "limits": "The actual Mission 2 birth resolves only the flagged exit cell, and low owner bits redirect through a supplied camp record; adjacent and unflagged controls leave the route unchanged. This is not native memory layout, the later center snap, other callers or browser rendering."
     },
     {
       "address": "00405090",
@@ -994,6 +1041,21 @@
       "limits": "Live step triggers before this turn's object work; native rule and outcome cases are covered but browser alive/population/camera effects are supplied by adapters."
     },
     {
+      "address": "00419480",
+      "status": "partial",
+      "scope": "Gate the scheduled player-tribe territory refresh at a signed defeat timer of 97",
+      "sources": [
+        "app/tribe-turns.ts",
+        "app/world-turn.ts",
+        "app/territory.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00419480.c",
+        "tests/live-tribe-defeat-territory.test.mjs"
+      ],
+      "limits": "A Mission 1 fixture sets the scheduler to turn 111, then an ordinary tick refreshes the Blue territory at signed timers 0, -1 and 96, but not for an inactive tribe or at timer 97. Changing only the comparison alters the timer-97 search tag and sampled Blue region bit. Natural time to defeat, other flags, complete masks and native execution are not assessed."
+    },
+    {
       "address": "00419790",
       "status": "partial",
       "scope": "Seed the campaign camera from the Shaman's map cell",
@@ -1091,6 +1153,22 @@
         "scripts/check-native-occupants.py"
       ],
       "limits": "Direct native fixture compares arithmetic output, not the original affordability return. Browser calculates the signed cost and live conversion checks its stored, capped cost in a separate caller rather than returning original affordability from this routine."
+    },
+    {
+      "address": "0041b180",
+      "status": "partial",
+      "scope": "Restore the selected Preacher in the authored Mission 3 type-8 defense movement branch before the general area-order commit.",
+      "sources": [
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0041b180.c",
+        "decomp/generated/004c5f70.c",
+        "scripts/check-native-mission3-defense-task.py",
+        "decomp/research/mission3-defense-task.md",
+        "tests/mission3-defense-task.test.mjs"
+      ],
+      "limits": "Original executes real phase-5 dispatcher with animation supplied; ordinary chosen Preacher exits state14 to state10 and retains model3 movement while Warrior receives area19. Ordinary current Temple acquisition and intruder prove selected state14 and movement/model3 phase6. Not the generic all-model restore, motion under protected flags, terrain acceptance, or queue allocation."
     },
     {
       "address": "0041b240",
@@ -1711,6 +1789,20 @@
       "limits": "Live sky profile maps admitted successful original assets; original OS palette open failures, filename fallback and unsupported banks are not reproduced."
     },
     {
+      "address": "0042af10",
+      "status": "partial",
+      "scope": "Map normalized corner orientations for the CPU ground-overlay UV table",
+      "sources": [
+        "app/ground-overlay.ts",
+        "app/scene-input-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0042af10.c",
+        "tests/live-native-connected-plan-overlay.test.mjs"
+      ],
+      "limits": "The four static orientation patterns match the retained native zero/positive endpoint topology. For an authored Mission 1 Hut, changing one orientation record moves one sampled UV scalar in valid, invalid, and placed modes without changing the connected tile. Original endpoint magnitudes, resource loading and GPU/browser output are not established."
+    },
+    {
       "address": "0042b230",
       "status": "partial",
       "scope": "Run fresh level opening-order setup without restarting it on checkpoint Load",
@@ -1740,6 +1832,34 @@
         "decomp/research/demo131-entry.md"
       ],
       "limits": "Original level loader performs broad palette, terrain and command setup. Only the live path-budget defaults are mapped for this address."
+    },
+    {
+      "address": "0042b660",
+      "status": "partial",
+      "scope": "Initialize the cast-ownership bit for human versus computer roles during ordinary world startup.",
+      "sources": [
+        "app/world-state.ts",
+        "app/spell-casting.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0042b660.c",
+        "scripts/check-native-cast-cooldowns.py"
+      ],
+      "limits": "Exact retained original clears bit 0x20 for the local human and sets it for each of three computers when no special terrain mode is active; current ordinary startup yields [0,32,32,32]. No general tribe-clear, special flags, gameplay arrays, or duplicated 00461d70 defaults."
+    },
+    {
+      "address": "0042bde0",
+      "status": "partial",
+      "scope": "Choose the F00T bank for the ordinary English Pause label by total screen area",
+      "sources": [
+        "app/pause-status-layout.ts",
+        "app/original-pause-status.tsx"
+      ],
+      "evidence": [
+        "decomp/generated/0042bde0.c",
+        "tests/native-pause-startup-status.test.mjs"
+      ],
+      "limits": "Uses F00T4 below 307,200 and F00T3 at or above it, including equal-area controls across different dimensions. This bounded bank choice does not establish original table-wide mutation, exact native pause slot ownership, localization or browser pixel parity."
     },
     {
       "address": "0042c210",
@@ -1839,6 +1959,50 @@
         "scripts/check-native-globe.py"
       ],
       "limits": "Native release clears drag state only and composed motion fixtures verify retained velocity. The browser matches ordinary pointer-up with overview buttons released; cancellation or teardown deliberately resets more state."
+    },
+    {
+      "address": "0042d390",
+      "status": "partial",
+      "scope": "Submit a signed-winding-tested translucent overview quad for a revealed Blue plan on an even turn",
+      "sources": [
+        "app/globe.ts",
+        "app/globe-renderer.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0042d390.c",
+        "tests/live-overview-cell-quads.test.mjs"
+      ],
+      "limits": "Centered, wrapped and collinear samples reach the Canvas sink at palette index 220 and alpha 48/255. Positive winding on either test and hidden or empty cells do not draw. This observes geometry and Canvas submission, not native Direct3D, dynamic palette memory, other plan classes or browser pixels."
+    },
+    {
+      "address": "0042d5b0",
+      "status": "partial",
+      "scope": "Submit a signed-winding-tested opaque overview quad for the same revealed Blue plan on an odd turn",
+      "sources": [
+        "app/globe.ts",
+        "app/globe-renderer.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0042d5b0.c",
+        "tests/live-overview-cell-quads.test.mjs"
+      ],
+      "limits": "The same centered, wrapped and collinear controls enter the clear-palette branch at index 23 and alpha 1. Positive winding on either test and hidden or empty cells do not draw. This does not establish native Direct3D, palette reset, other draw branches or browser pixels."
+    },
+    {
+      "address": "0042d940",
+      "status": "partial",
+      "scope": "Seed the wrapped overview globe mesh detail square with the original +10 horizontal and -10 vertical tile biases.",
+      "sources": [
+        "app/globe.ts",
+        "app/globe-renderer.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0042d940.c",
+        "decomp/generated/0042ea10.c",
+        "scripts/check-native-globe.py",
+        "tests/globe.test.mjs"
+      ],
+      "limits": "Two original 320x200 software mesh fingerprints from the ordinary overview path match the current production mesh, at centers (0,0) and (65535,65535). Reversing only the horizontal bias changes both ordered projected and shaded fingerprints despite unchanged triangle counts. No separate claim for the vertical bias sensitivity, coarse stride, perimeter scheduling, mask clearing or lifecycle, native globals, parent recursion, or rendered pixel parity."
     },
     {
       "address": "0042daa0",
@@ -1945,6 +2109,40 @@
       "limits": "Native harness compares submitted draw streams and palette; browser batches its own geometry/material consumers and does not establish complete original effects dispatch."
     },
     {
+      "address": "0042f980",
+      "status": "partial",
+      "scope": "Decode ordinary indexed texels in the shipped bank-C object atlas",
+      "sources": [
+        "app/world-environment.ts",
+        "app/scene-assets.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0042f980.c",
+        "scripts/check-native-scenery-fire.py",
+        "scripts/check-native-texture-edges.py",
+        "tests/live-model-atlas-filter-init.test.mjs",
+        "scripts/import-original.py"
+      ],
+      "limits": "Retained original callers compare whole atlas texels; scope is only the ordinary keyed-zero path across 198 tiles. No arbitrary keys, alternate formats, other banks, device/cache, filtering, edge preparation or frame parity."
+    },
+    {
+      "address": "0042fb30",
+      "status": "partial",
+      "scope": "Decode AL-selected texels in the shipped bank-C object atlas",
+      "sources": [
+        "app/world-environment.ts",
+        "app/scene-assets.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0042fb30.c",
+        "scripts/check-native-scenery-fire.py",
+        "scripts/check-native-texture-edges.py",
+        "tests/live-model-atlas-filter-init.test.mjs",
+        "scripts/import-original.py"
+      ],
+      "limits": "Retained original callers compare whole atlas texels; scope is low-nibble opacity and AL-selected palette color across the 58 keyed-zero tiles. No arbitrary keys, alternate formats, other banks, filtering, edge preparation or frame parity."
+    },
+    {
       "address": "00430bd0",
       "status": "partial",
       "scope": "Allocate supported live campaign message slots with eviction",
@@ -1971,6 +2169,38 @@
         "scripts/check-native-messages.py"
       ],
       "limits": "Exact original two writes set flag 0x10 and store the 16-bit string payload; browser combines them during live slot creation. Original descriptor and emitter scheduling separate."
+    },
+    {
+      "address": "00430e60",
+      "status": "partial",
+      "scope": "Store the packed target cell and separate payload for an authored positioned message",
+      "sources": [
+        "app/campaign-command-runtime.ts",
+        "app/messages.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00430e60.c",
+        "decomp/research/mission2-positioned-message.md",
+        "tests/game.test.mjs"
+      ],
+      "limits": "The ordinary Mission 2 message carries target 0x60cc and payload 308; the neighboring text-only message is distinct. No native camera origin or angle, all input descriptors, state layout, or rendered parity."
+    },
+    {
+      "address": "00430f30",
+      "status": "partial",
+      "scope": "Assign the low 16 bits of the lifetime to the eligible last message in the authored Mission 4 opcode-1179 contexts.",
+      "sources": [
+        "app/campaign-command-runtime.ts",
+        "app/messages.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00430f30.c",
+        "decomp/generated/0048cc60.c",
+        "decomp/research/mission4.md",
+        "scripts/check-native-messages.py",
+        "tests/mission4-opening.test.mjs"
+      ],
+      "limits": "Original script execution reaches the unhooked descriptor-bit-conditioned leaf and establishes a 16-bit write. The current maintained authored Mission 4 test supplies turns 253, 509, and 765 and controlled player follower readiness, then observes lifetime 256 on the real script ticks. The browser interprets the value as signed and admits its supported type via a packed flag; no equivalent native signed consumer, general descriptor table/ABI, unrelated notification class, or natural progression is claimed."
     },
     {
       "address": "00430fe0",
@@ -2147,6 +2377,24 @@
         "scripts/check-native-orders.py"
       ],
       "limits": "Native harness compares 1,120 encodings. Ordinary supported payloads use the writer; four browser object-reference models intentionally retain safe-integer identities rather than applying native 16-bit coercion. Does not claim command body parity."
+    },
+    {
+      "address": "004358f0",
+      "status": "partial",
+      "scope": "Advance the ground-patrol planning cursor by one for each accepted Ctrl+Alt staged point before the terminal slot.",
+      "sources": [
+        "app/person-orders.ts",
+        "app/live-command.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004358f0.c",
+        "scripts/check-native-orders.py",
+        "decomp/research/player-patrol.md",
+        "tests/fixtures/ground-order-input.json",
+        "tests/player-orders.test.mjs",
+        "tests/player-patrol.test.mjs"
+      ],
+      "limits": "Retained original calls the unhooked frontend cursor routine before applying the checked packet; matching fixture filters staged points and current game state records three consecutive Ctrl+Alt points. Only cursor advance, not native reservation flags/graphics, packet-held consumers or final clearing credited to adjacent routines."
     },
     {
       "address": "004359b0",
@@ -2647,6 +2895,21 @@
       "limits": "Authored recurrence and linked task behavior are compared, but current caller adapts queue ownership, destination and person lifetime."
     },
     {
+      "address": "0043b540",
+      "status": "partial",
+      "scope": "Retarget a supported Mission 3 phase-6 defender with a fresh model-19 area order",
+      "sources": [
+        "app/computer-runtime.ts",
+        "app/person-orders.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0043b540.c",
+        "decomp/research/mission3-defense-task.md",
+        "scripts/check-native-mission3-defense-task.py"
+      ],
+      "limits": "The original lifecycle comparison executes the retarget with animation presentation supplied. Controlled live dispatcher cases send 0x0404, preserve current state and RNG, and leave the old order on fixed-pool exhaustion. Not native pool layout or all possible order owners."
+    },
+    {
       "address": "0043bb60",
       "status": "partial",
       "scope": "Check live on-foot arrival for an ordinary raw-point order",
@@ -2822,6 +3085,22 @@
       "limits": "The live drag adapter calls the reconstructed native fixed-point axis transform; the tracked mixed-axis sequences compare the exact native entry, but the browser caller does not expose the original momentum/scale settings."
     },
     {
+      "address": "00443b40",
+      "status": "partial",
+      "scope": "Create and replace a default-retain Guard-to-Shaman order for an ordinary selected on-foot follower",
+      "sources": [
+        "app/live-command.ts",
+        "app/shaman-guard.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00443b40.c",
+        "tests/fixtures/shaman-guard-native.json",
+        "tests/shaman-guard-native.test.mjs",
+        "tests/shaman-guard-keyboard.test.mjs"
+      ],
+      "limits": "Executable-bound order accounting and actual Mission 1 G-key order creation and replacement are covered. Not Stay Selected Off, vehicles, list ordering, complete native eligibility or keyboard parity, or the 004f3280 continuation."
+    },
+    {
       "address": "00443d30",
       "status": "partial",
       "scope": "Drag gesture endpoint clamp and command packing",
@@ -2969,6 +3248,24 @@
       "limits": "The ordinary M3 authored start sets the input mask; the flight controller holds the starting pose for six samples. Removing only warmup preserves the mask but makes the camera move early. Does not establish other guards, modal/reset behavior or rendered frames."
     },
     {
+      "address": "00449060",
+      "status": "partial",
+      "scope": "Set interruptible flyby flag 0x10 on the authored true opcode-1208 opening path.",
+      "sources": [
+        "app/campaign-command-runtime.ts",
+        "app/flyby.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00449060.c",
+        "decomp/generated/0048cc60.c",
+        "scripts/check-native-flyby.py",
+        "decomp/research/mission13-opening.md",
+        "tests/mission13-opening.test.mjs",
+        "decomp/README.md"
+      ],
+      "limits": "Original first-mission opcode1208(true) reaches the unhooked bit setter in the retained independent flyby timeline; ordinary current Mission 13 Yellow tick reaches flags 0x15 including bit0x10. This credits only the true branch's bit, not the false opcode case, OS input mask/early release, camera rendering, notification side effects, or the full flyby lifecycle."
+    },
+    {
       "address": "00449080",
       "status": "partial",
       "scope": "Interrupt the authored opening flyby and blend to its endpoint",
@@ -3099,6 +3396,21 @@
       "limits": "Live kind 3 left-shifts and stores the queued short and plans signed zoom delta from current view, as composed against the native authored opening. This scoped assessment does not establish equivalent host zoom ownership or duration handling outside the authored timeline."
     },
     {
+      "address": "00449b30",
+      "status": "partial",
+      "scope": "Accumulate biased signed zoom during an active authored flyby and hand it to the view",
+      "sources": [
+        "app/flyby.ts",
+        "app/scene-camera-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00449b30.c",
+        "scripts/check-native-flyby.py",
+        "tests/live-authored-flyby-profile-and-zoom.test.mjs"
+      ],
+      "limits": "Retained original comparison directly executes zoom updates with the renderer setter supplied. Actual authored Mission 3 exercises biased zoom and stored velocity. No native setter, endpoints, early release, absolute cadence or pixels."
+    },
+    {
       "address": "0044a030",
       "status": "partial",
       "scope": "Route an authored flyby tooltip's flags, value and duration into live display",
@@ -3115,6 +3427,37 @@
       "limits": "Committed native timeline observes actual flags, packed value and signed duration at the downstream 0044d7f0 boundary but skips that UI operation. Live kind 5 resolves flags/value into an object and passes duration to scene tooltip ownership, not to original global storage."
     },
     {
+      "address": "0044a070",
+      "status": "partial",
+      "scope": "Carry prior X velocity into the next active authored flyby profile",
+      "sources": [
+        "app/flyby.ts",
+        "app/scene-camera-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0044a070.c",
+        "scripts/check-native-flyby.py",
+        "tests/live-authored-flyby-profile-and-zoom.test.mjs"
+      ],
+      "limits": "The original scalar planner is differentially exercised; actual authored Mission 3 checks the second X profile and resulting camera position. No alternate modes, fault inputs, complete flyby ownership, platform precision or visual claim."
+    },
+    {
+      "address": "0044a1f0",
+      "status": "partial",
+      "scope": "Convert positive viewport width for the ordinary campaign message strip",
+      "sources": [
+        "app/page.tsx",
+        "app/globals.css"
+      ],
+      "evidence": [
+        "decomp/generated/0044a1f0.c",
+        "decomp/research/campaign-message-presentation.md",
+        "tests/fixtures/hud-scale.json",
+        "tests/live-campaign-message-strip-width.test.mjs"
+      ],
+      "limits": "The native width leaf and strip caller support truncated scaling and odd-width correction. The CPU Home resize callback separates width from height and HUD preference; no other consumers, native height/overflow, browser layout or visual parity."
+    },
+    {
       "address": "0044a210",
       "status": "partial",
       "scope": "Scale the live campaign message height for its parity adjustment",
@@ -3127,6 +3470,22 @@
         "scripts/check-native-followers-panel.py"
       ],
       "limits": "Live admission calculates the original signed multiply/bias/truncate scalar but consumes only its parity, with shipping commands passing 480. The native followers-panel harness calls the original full-coordinate function in a different consumer, not the browser message decision. Desktop screen globals and general layout are not matched."
+    },
+    {
+      "address": "0044a2f0",
+      "status": "partial",
+      "scope": "Lay out the ordinary English object-tooltip bitmap glyphs",
+      "sources": [
+        "app/scene-input-runtime.ts",
+        "app/tooltip-layout.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0044a2f0.c",
+        "scripts/check-native-tooltip-layout.py",
+        "tests/fixtures/tooltip-layout.json",
+        "tests/hud.test.mjs"
+      ],
+      "limits": "Retained original glyph submissions with supplied sprite banks and captured sinks match the tested layout. Not scrolling, other languages, pixels, ownership, string generation or lifetime."
     },
     {
       "address": "0044d7f0",
@@ -3456,6 +3815,22 @@
       "limits": "Some live states require active-owner adapters; missing/dormant users are deliberately not treated as proven original idle/busy classification."
     },
     {
+      "address": "004514f0",
+      "status": "partial",
+      "scope": "Choose an occupied Boat by idle-driver preference and matching passenger distance",
+      "sources": [
+        "app/hud-transports.ts",
+        "app/follower-transports-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004514f0.c",
+        "decomp/research/follower-task-panel.md",
+        "scripts/check-native-followers-panel.py",
+        "tests/live-swamp-init-and-panel-context.test.mjs"
+      ],
+      "limits": "Retained original vehicle searches execute the active class and two-pass policy. Real current follower-transport selection in controlled Mission 22 selects the idle driver first, then ranks eligible Brave passenger position when both are busy. Not all variants, nearby lookup, pointer routing, linked-list ties or selection of other occupants."
+    },
+    {
       "address": "00451720",
       "status": "partial",
       "scope": "Pick the next eligible HUD follower from nearby priority bands or globally",
@@ -3468,6 +3843,23 @@
         "scripts/check-native-hud-selection.py"
       ],
       "limits": "The native HUD command reaches this priority query, and the browser uses the nearby bands with a global fallback. The browser helper does not expose the original immediate-global branch selected by a nonzero third argument, and the live roster is supplied by an adapter. The 1,024 authored HUD calls compare composed decisions, not all native entry modes."
+    },
+    {
+      "address": "00451ac0",
+      "status": "partial",
+      "scope": "Exempt the Shaman from the nearby radius in the subsequent follower-task focus cycle.",
+      "sources": [
+        "app/hud-tasks.ts",
+        "app/scene-input-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00451ac0.c",
+        "decomp/generated/004de810.c",
+        "decomp/research/follower-task-panel.md",
+        "scripts/check-native-followers-panel.py",
+        "tests/follower-tasks.test.mjs"
+      ],
+      "limits": "The retained original nearby follow-up cycle executes this predicate after initial nearest acquisition: near Brave, out-of-radius Shaman, near Brave; the same exact focused portable case observes the browser predicate used by ordinary right focus. Initial nearest still uses radius for the Shaman. No exact distance/centering or coordinate-width boundary, category/reserved and owner semantics, original object-chain/camera rendering, or full focus parity."
     },
     {
       "address": "0045efd0",
@@ -3669,6 +4061,19 @@
       "status": "partial"
     },
     {
+      "address": "00462e60",
+      "status": "partial",
+      "scope": "Use the native low-set-bit rank values in the CPU adaptive globe mesh",
+      "sources": [
+        "app/globe.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00462e60.c",
+        "tests/live-native-globe-parent-closure.test.mjs"
+      ],
+      "limits": "The browser computes the native lookup values on demand. A separate adverse that uses the highest set bit leaves the coarse control unchanged but removes both sampled tile subdivisions. The native lookup table storage, initialization dispatch, isolated zero sentinel behavior and GPU output are not established."
+    },
+    {
       "address": "00462ea0",
       "status": "partial",
       "scope": "Close adaptive subdivisions over ancestor tiles in the CPU overview",
@@ -3856,6 +4261,20 @@
       "limits": "Supported registered vehicle and physics models, using native coordinate units and rule tables; 1,024 direct native predicate comparisons. Does not claim transport movement, landing or board-order parity."
     },
     {
+      "address": "004657d0",
+      "status": "partial",
+      "scope": "Claim the first vacant Boat seat for a registered passenger during ordinary nearby boarding",
+      "sources": [
+        "app/live-vehicles.ts",
+        "app/live-movement.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004657d0.c",
+        "tests/cross-vehicle-boarding.test.mjs"
+      ],
+      "limits": "Two authored Mission 15 Boats exercise open and occupied leading seats, active owner, backlink and count through transfer and restoration. No all-full rejection, raw count or route-owner layout, general vehicle dispatch, native animation or browser parity."
+    },
+    {
       "address": "004659d0",
       "status": "partial",
       "scope": "Launch a seated Boat or Balloon passenger on verified voluntary exit",
@@ -3988,6 +4407,22 @@
       "limits": "Native traversal membership across 1,048,576 decisions is checked, but the original rendering dispatcher and browser culling/additional viewport margin are not identical."
     },
     {
+      "address": "004673b0",
+      "status": "partial",
+      "scope": "Emit the ordinary direction-zero selection edge as two tile-23 triangles",
+      "sources": [
+        "app/drag-border.ts",
+        "app/drag-overlay.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004673b0.c",
+        "scripts/check-native-drag-border.py",
+        "tests/fixtures/drag-border.json",
+        "tests/live-selection-native-edge.test.mjs"
+      ],
+      "limits": "The retained original polygon dispatcher emits type 0x1c edge vertices with a supplied cache. The actual browser overlay CPU adapter reproduces one compared lower-half tile-23 edge after normalized clip/atlas transforms, with the clipped triangle and camera supplied. Not raw drag input, mesh generation, corners, other renderer classes, ordering, GPU output or full raster dispatch."
+    },
+    {
       "address": "0046c340",
       "status": "partial",
       "scope": "Numeric terrain/water vertex-light channels: diffuse threshold and capped warm highlight",
@@ -4002,6 +4437,20 @@
       "limits": "Ordinary updateWater writes RGB light/highlight attributes for supplied samples corresponding to numeric 16/32/33/84. The native C separate packed ARGB path is not exercised through this typed caller; no native XY copying, alpha packing or raster output claim."
     },
     {
+      "address": "0046cb90",
+      "status": "partial",
+      "scope": "Update height and diffuse color of authored wet coastal vertices from two wrapped wave samples",
+      "sources": [
+        "app/water.ts",
+        "app/scene-terrain-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0046cb90.c",
+        "tests/water-animation-callers.test.mjs"
+      ],
+      "limits": "Ordinary scene updates for Missions 1, 2 and 3 observe the phase 0-to-23 change and 256-phase wrap with shared coincident vertices and unchanged UVs. Other native row categories, descriptor traversal, Direct3D output and texture regeneration are not assessed."
+    },
+    {
       "address": "0046cfc0",
       "status": "partial",
       "scope": "Evaluate a live water vertex’s native shore-category predicate",
@@ -4014,6 +4463,20 @@
         "scripts/check-native-water.py"
       ],
       "limits": "Exact native flags 1/0x3c and category mask 0x80 select the live dry branch. Browser normalizes native 1 vs 0x80 to boolean; wave sampling is 0x46cb90 caller, not this function."
+    },
+    {
+      "address": "0046d070",
+      "status": "partial",
+      "scope": "Enqueue admitted object commands before land faces in a common ordinary land cell",
+      "sources": [
+        "app/painter.ts",
+        "app/render-view.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0046d070.c",
+        "tests/live-painter-cell-submissions.test.mjs"
+      ],
+      "limits": "Visible supplied model and two terrain faces preserve model-before-land insertion stamps despite opposite scene insertion; adjacent cell and hidden-model controls stay distinct. No final bucket or visual draw order, full mesh traversal, native pools or clipping equivalence."
     },
     {
       "address": "0046d970",
@@ -4104,6 +4567,20 @@
       "limits": "Actual emitted commands cover depths 0/4, representative baseline/raised/excluded-flag buckets, and cap 3584. No fog, native polygon pool, polygon lifetime or full queue parity."
     },
     {
+      "address": "0046ec80",
+      "status": "partial",
+      "scope": "Enable ambient tree presence from admitted visible scaled tree models",
+      "sources": [
+        "app/painter.ts",
+        "app/ambient-sound.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0046ec80.c",
+        "tests/live-painter-cell-submissions.test.mjs"
+      ],
+      "limits": "The ordinary CPU painter submits supplied eligible models 1 and 6 and sets a boolean, excluding other model types, hidden or unscaled meshes, and excluded distances. No native count, object-list ownership, standalone distance-helper credit or audio playback parity."
+    },
+    {
       "address": "0046f080",
       "status": "partial",
       "scope": "Interpolate preceding native render position with retained unit displacement",
@@ -4118,6 +4595,23 @@
       "limits": "Native body interpolation for integer cases is exact and saved fractional cases within one native unit; original native primitive queue is not the browser renderer."
     },
     {
+      "address": "0046f290",
+      "status": "partial",
+      "scope": "Submit the ordered visible Swamp samples and select bubble and plant frames.",
+      "sources": [
+        "app/scene-effects.ts",
+        "app/scene-swamp.ts",
+        "app/swamp-presentation.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0046f290.c",
+        "decomp/research/swamp-presentation.md",
+        "scripts/check-native-swamp-presentation.py",
+        "tests/swamp-presentation.test.mjs"
+      ],
+      "limits": "PR #701 records 256 original CPU queue cases with projection supplied. An exact remake Mission 6 cast with supplied stock then exercised the scene draw consumer: nine bubble frames advance one step while five plant frames stay fixed, with 14 terrain-based projection inputs per visit. This covers the supported sample and frame requests, not native projection or camera clipping, palette and painter adaptation, display cadence, browser pixel parity, or the gameplay controller."
+    },
+    {
       "address": "0046f850",
       "status": "partial",
       "scope": "Interpolate ground-shadow anchor and carry original depth/screen offsets",
@@ -4130,6 +4624,23 @@
         "scripts/check-native-unit-interpolation.py"
       ],
       "limits": "Native body/shadow numerical anchors are compared, but browser adapts queue, surface and viewport submission."
+    },
+    {
+      "address": "004708d0",
+      "status": "partial",
+      "scope": "Admit only front-wound completed object faces in the ordinary CPU painter",
+      "sources": [
+        "app/painter.ts",
+        "app/scene-assets.ts",
+        "app/scene-entities.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004708d0.c",
+        "scripts/check-native-model-facing.py",
+        "tests/fixtures/model-facing.json",
+        "tests/live-model-stage-face-submissions.test.mjs"
+      ],
+      "limits": "The actual nativeModel factory and CPU painter replay supplied original completed faces with both windings, not authored building creation. No terrain clipping, native pool or depth buckets, production model topology, lighting or GPU output."
     },
     {
       "address": "00471490",
@@ -4147,6 +4658,21 @@
       "limits": "Native comparison captures the called projection boundary; actor face material, native texture and device submission are separate browser owners."
     },
     {
+      "address": "004718c0",
+      "status": "partial",
+      "scope": "Derive a three-vertex model paint bucket from projected depths and signed face bias",
+      "sources": [
+        "app/painter-order.ts",
+        "app/painter.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004718c0.c",
+        "tests/painter-order.test.mjs",
+        "tests/fixtures/painter-order.json"
+      ],
+      "limits": "Retained original model cases cover signed bias and both saturation bounds. This is CPU bucket selection only, not the native submission payload, pool, terrain bias, painter visibility or Direct3D/WebGL output."
+    },
+    {
       "address": "00471a80",
       "status": "partial",
       "scope": "Map owner-offset texture IDs in live Boat and Balloon meshes",
@@ -4159,6 +4685,23 @@
         "scripts/check-native-vehicle-materials.py"
       ],
       "limits": "The native vehicle materials harness runs ten full vehicle draws and compares the live texture-ID mapping for four tribes and neutral. Browser applies this via retained tile/UV mappings, not the original general polygon queue, projection or clipping."
+    },
+    {
+      "address": "00471c40",
+      "status": "partial",
+      "scope": "Admit both face windings for construction stages zero through three",
+      "sources": [
+        "app/painter.ts",
+        "app/scene-assets.ts",
+        "app/scene-entities.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00471c40.c",
+        "scripts/check-native-model-facing.py",
+        "tests/fixtures/model-facing.json",
+        "tests/live-model-stage-face-submissions.test.mjs"
+      ],
+      "limits": "Actual nativeModel stage material and CPU painter accept 32 supplied original staged probes with both directions, not authored building creation. No cap UV helper, native allocation, full stage transition, materials, lighting or GPU output."
     },
     {
       "address": "00474ba0",
@@ -4396,6 +4939,37 @@
       "limits": "Scoped to the group-mode transition. Native selection harness hooks the surrounding controller, and its general UI opcode switch is larger."
     },
     {
+      "address": "0047b1d0",
+      "status": "partial",
+      "scope": "Queue manual discovery when ordinary right inspection admits an enemy Spy with a completed player-colour disguise",
+      "sources": [
+        "app/scene-input-runtime.ts",
+        "app/live-spy-discovery.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0047b1d0.c",
+        "scripts/check-native-spy-discovery.py",
+        "decomp/research/spy-manual-discovery.md",
+        "tests/spy-discovery.test.mjs"
+      ],
+      "limits": "Retained original executes 576 supplied enemy-person admission probes. Actual pointer caller receives a supplied visible hit. Not other inspection branches, shared command ring, consumer, picking, occlusion or pixels."
+    },
+    {
+      "address": "0047b460",
+      "status": "partial",
+      "scope": "Focus an ordinary displayed Move order and submit its ground destination marker",
+      "sources": [
+        "app/object-panels.ts",
+        "app/person-panel.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0047b460.c",
+        "scripts/check-native-order-focus.py",
+        "tests/live-person-panel-order-marker.test.mjs"
+      ],
+      "limits": "Original class-1 panel input ran with its terminal outputs captured. Authored Mission 6 creates a real Move record, then its displayed icon ID drives the actual panel action and marker. Not the original physical-slot bug, raw pointer admission, audio or camera timing, target-object focus, other panel classes, or rendering."
+    },
+    {
       "address": "0047c350",
       "status": "partial",
       "scope": "Map native-style live follower group actions from keyboard",
@@ -4409,6 +4983,35 @@
         "decomp/research/follower-groups.md"
       ],
       "limits": "Original key and command bindings researched; live rebinding/overlay group ownership differ from native list and input device dispatch."
+    },
+    {
+      "address": "0047c7e0",
+      "status": "partial",
+      "scope": "Assign successively nearer depth by submission rank for ordinary opaque model faces",
+      "sources": [
+        "app/painter.ts",
+        "app/painter-order.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0047c7e0.c",
+        "scripts/check-native-painter-order.py",
+        "tests/live-painter-rank-depth.test.mjs"
+      ],
+      "limits": "Retained original routine has supplied cache/receiver; current CPU Painter uses supplied opaque triangles. Not native linked-list order, triangle emission, deferred alpha, cache, capacity, authored scene or GPU output."
+    },
+    {
+      "address": "0047cc60",
+      "status": "partial",
+      "scope": "Initialize both sampler filters for a loaded ordinary model atlas",
+      "sources": [
+        "app/scene-assets.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0047cc60.c",
+        "scripts/check-native-texture-filter.py",
+        "tests/live-model-atlas-filter-init.test.mjs"
+      ],
+      "limits": "Retained original initialization captures D3D state calls. Actual model atlas initializes linear min/mag with loader IO supplied. Not global/per-batch controls, complete setup, alternative configurations or GPU output."
     },
     {
       "address": "0047ce50",
@@ -4470,6 +5073,36 @@
         "decomp/research/stone-head-orientation.md"
       ],
       "limits": "Native post-load walker links triggers/gifts/scenery and initializes effects; the browser indexes first authored model-9 scenery by wrapped cell for heading and does not traverse the original runtime trigger links. The native animation harness reaches the loader on a supplied authored case."
+    },
+    {
+      "address": "00485b00",
+      "status": "partial",
+      "scope": "Retain the unique authored Shaman cell for the first Chumara raid",
+      "sources": [
+        "app/computer-runtime.ts",
+        "app/campaign-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00485b00.c",
+        "tests/mission6-raid-origin.test.mjs"
+      ],
+      "limits": "Ordinary Mission 6 dispatch stages the first Chumara raid at the unique authored Shaman cell 0xd094, not the different defence cell. The test verifies the packed model-3 orders for four living members. Other loader branches, duplicate Shaman writer order and native memory effects are not established."
+    },
+    {
+      "address": "00486160",
+      "status": "partial",
+      "scope": "Load authored initial player-zero building availability for represented Camp and Temple bits",
+      "sources": [
+        "app/world-state.ts",
+        "app/mission-data.ts",
+        "app/live-command.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00486160.c",
+        "decomp/research/help-building-discovery.md",
+        "tests/live-opening-building-mask.test.mjs"
+      ],
+      "limits": "Uses the little-endian legacy header building mask: the ordinary Mission 1 placement refuses Camp, while Mission 3 allows Camp and independently refuses Temple. This is not the full native record copy, other owners, spell or CPATR setup, runtime unlocks, or UI parity."
     },
     {
       "address": "004895c0",
@@ -4579,6 +5212,19 @@
       "status": "partial"
     },
     {
+      "address": "0048c230",
+      "status": "partial",
+      "scope": "Choose steady-state percussion sections for quiet, combat and release in available sample banks",
+      "sources": [
+        "app/music.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0048c230.c",
+        "tests/background-audio.test.mjs"
+      ],
+      "limits": "Retained original section cases and the current scheduler observe the release sequence and fourth-bar variation only when a fourth section is available. Original driver startup or ownership, browser playback and audio timing parity are not assessed."
+    },
+    {
       "address": "0048c6b0",
       "evidence": [
         "decomp/generated/0048c6b0.c",
@@ -4607,6 +5253,20 @@
         "app/popscript.ts"
       ],
       "status": "partial"
+    },
+    {
+      "address": "0048cc60",
+      "status": "partial",
+      "scope": "Enable combat mode in the authored Mission 1 opening through opcode 1204",
+      "sources": [
+        "app/campaign-command-runtime.ts",
+        "app/original-script.json"
+      ],
+      "evidence": [
+        "decomp/generated/0048cc60.c",
+        "tests/game.test.mjs"
+      ],
+      "limits": "Native case 0xb0 with operand 1023 sets bit 0x40. Actual opening state and supplied ON/OFF command controls separate neighboring bits and the earlier 1109 opcode. No native script pointer, authored OFF case, later combat outcomes or whole interpreter parity."
     },
     {
       "address": "0048ea80",
@@ -4715,6 +5375,20 @@
         "app/popscript.ts"
       ],
       "status": "partial"
+    },
+    {
+      "address": "0048f350",
+      "status": "partial",
+      "scope": "Resolve the current script tribe’s population for an authored cooldown condition",
+      "sources": [
+        "app/campaign-runtime.ts",
+        "app/campaign-command-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0048f350.c",
+        "tests/mission22-red-cooldowns.test.mjs"
+      ],
+      "limits": "Mission 22 uses the calling Red tribe for kind 2, ID 1. Ordinary ticks exercise the condition with explicit 72/73 Red fixture populations; only 73 selects the shorter sampled cooldowns. Other value-accessor arms, scheduler and natural arrival at that population are not assessed."
     },
     {
       "address": "0048ff60",
@@ -4960,6 +5634,21 @@
         "tests/live-damage-marker-idle-gesture.test.mjs"
       ],
       "limits": "The actual command writes one script variable using authored Mission 16 marker 1 and synthetic signed off-viewport native heights; coordinate helper separately masks odd bits. In-viewport conversion/interpolation and native script pointer/height storage are not established by this witness. No native execution or browser claim."
+    },
+    {
+      "address": "00492c30",
+      "status": "partial",
+      "scope": "Resolve and pack the authored Mission 6 opening defence position for active computer tribes",
+      "sources": [
+        "app/campaign-command-runtime.ts",
+        "app/campaign-runtime.ts",
+        "app/world-initialization.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00492c30.c",
+        "tests/live-campaign-defence-position.test.mjs"
+      ],
+      "limits": "Chumara and Matak enable both sampled control bits and retain their packed positions through the first ordinary tick. The scripted but absent owner remains absent. The OFF branch, other operand modes, native layout or original execution are not assessed."
     },
     {
       "address": "004935c0",
@@ -5303,6 +5992,21 @@
       "limits": "Current damage code obtains the browser repair plan and moves unprotected state 2 to 1. Original additionally allocates class 9/model 1 when the linked plan is absent and binds reverse handles; live uses an inline plan and does not allocate that native record."
     },
     {
+      "address": "00499960",
+      "status": "partial",
+      "scope": "Query whether the authored Mission 15 Prison survives during the rescue objective",
+      "sources": [
+        "app/campaign-command-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00499960.c",
+        "scripts/check-native-mission15-prison.py",
+        "decomp/research/mission15-prison.md",
+        "tests/live-mission15-prison-exists.test.mjs"
+      ],
+      "limits": "Retained original executes null/non-null global pointer probes. Actual mission query observes an intact Prison versus real destruction after supplied prior damage. Not native pointer lifetime, timer or cadence parity, or combat."
+    },
+    {
       "address": "00499d90",
       "status": "partial",
       "scope": "Request the supported transient route-recovery tooltip",
@@ -5560,6 +6264,21 @@
       "limits": "Live fill and capacity flash use the original frame mask through a scene-updated CSS value. This bounded port does not establish the original alternate tribe statistics pointer branch, native control visibility or resolution-dependent UI sizing."
     },
     {
+      "address": "004a0e70",
+      "status": "partial",
+      "scope": "Choose the enabled Idle Braves silhouette and switch numeral style for Nearby mode.",
+      "sources": [
+        "app/follower-tasks-view.tsx",
+        "app/follower-tasks-runtime.ts",
+        "app/hud-tasks.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a0e70.c",
+        "decomp/research/follower-task-panel.md"
+      ],
+      "limits": "Retained executed original draw requests use adapted lookups, synthetic counters and raster consumers. The exact authored Mission 1 remake CPU World-to-view probe records silhouette 1085 and a normal global count request of 6 versus an alternate Nearby count request of 0. Only silhouette and numeral-style selection are compared; no native bank contents or equal population, disabled branch, positions, numeral raster, or browser pixels."
+    },
+    {
       "address": "004a0f00",
       "status": "partial",
       "scope": "Dispatch native-style per-class left-click follower actions",
@@ -5740,6 +6459,21 @@
       "limits": "Original selects one row/class count and calls its draw helper, not whole panel composition. Live renders row.counts[model] via FollowerNumber with nearby alternate styling; exact native draw metrics, preset positioning and renderer variant are outside the claim."
     },
     {
+      "address": "004a1f50",
+      "status": "partial",
+      "scope": "Draw the selected minimap frame’s repeated and clipped HFX edge pieces before corners",
+      "sources": [
+        "app/minimap-frame.ts",
+        "app/minimap-frame-view.tsx"
+      ],
+      "evidence": [
+        "decomp/generated/004a1f50.c",
+        "scripts/check-native-minimap-frame.py",
+        "tests/minimap-frame.test.mjs"
+      ],
+      "limits": "The retained original and current Canvas cases cover positive gaps, partial tiles and no center draw for these exact edge sprites. Excludes upstream descriptor selection, generic UV and Direct3D behavior, native screen scaling and input or browser parity."
+    },
+    {
       "address": "004a3920",
       "status": "partial",
       "scope": "Clear the active melee assignment and set recovery without discarding orders",
@@ -5751,6 +6485,53 @@
         "tests/live-native-control-primitives.test.mjs"
       ],
       "limits": "The real live group split allocation-failure path clears work fields on the last member of each tribe and sets recovery, with stable command arrays; only that caller and selected fields are tested. No native structure ABI or full recovery sequence."
+    },
+    {
+      "address": "004a39c0",
+      "status": "partial",
+      "scope": "Compute reciprocal melee damage from health before either hit",
+      "sources": [
+        "app/combat-runtime.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a39c0.c",
+        "tests/game.test.mjs"
+      ],
+      "limits": "A deliberately prepared ready duel through the live world tick samples ordinary simultaneous damage: actor/target health 90/50 becomes 87/32. Moving the counter calculation after the first hit gives actor health 88.1. Authored contact, native executable behavior and full damage, death or effect ordering are not established."
+    },
+    {
+      "address": "004a4450",
+      "status": "partial",
+      "scope": "Keep ordinary gameplay draw visits separate from the paused simulation clock",
+      "sources": [
+        "app/game-clock.ts",
+        "app/scene-effects.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a4450.c",
+        "decomp/generated/004a4960.c",
+        "decomp/generated/004ee770.c",
+        "tests/live-clock-paused-draw-visit.test.mjs"
+      ],
+      "limits": "An authored Mission 1 world with a supplied visible bolt still dispatches the real CPU draw callback while paused; only cosmetic RNG changes. No original cadence or platform event loop, full draw dispatcher, sprite traversal or visual parity."
+    },
+    {
+      "address": "004a4960",
+      "status": "partial",
+      "scope": "Preserve the pre-advance Shaman death pose for the ordinary presentation visit",
+      "sources": [
+        "app/game-clock.ts",
+        "app/live-people.ts",
+        "app/shaman-death-vfx.ts",
+        "app/scene-effects.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a4960.c",
+        "decomp/research/shaman-death-vfx.md",
+        "tests/shaman-death-cadence.test.mjs"
+      ],
+      "limits": "The original draw-before-animation call order is source-derived, not executed here. Natural Mission 2 death displays the pre-step snapshot in phases 0 and 2. No equivalent literal renderer call order, pixels, full dispatcher, phase controller or absolute timing."
     },
     {
       "address": "004a5590",
@@ -5766,6 +6547,51 @@
         "scripts/check-native-tribe-turns.py"
       ],
       "limits": "Live native-order pre-turn gates and pause predicates are retained; original global active object list/time/interruption ownership is not fully reproduced."
+    },
+    {
+      "address": "004a5d20",
+      "status": "partial",
+      "scope": "Arm the ordinary Mission 15 campaign countdown with its authored turn budget",
+      "sources": [
+        "app/campaign-command-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a5d20.c",
+        "scripts/check-native-mission15-prison.py",
+        "decomp/research/mission15-prison.md",
+        "tests/mission15-prison.test.mjs"
+      ],
+      "limits": "The retained native setter receives a preconverted 5,400-turn budget for 450 seconds at 12 Hz; the authored browser world starts and checkpoints at 5,400 turns. Not native flag storage, decrement configuration, cancellation, tick or expiry query."
+    },
+    {
+      "address": "004a5d40",
+      "status": "partial",
+      "scope": "Count down an armed positive Mission 15 timer by one per admitted simulation turn",
+      "sources": [
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a5d40.c",
+        "scripts/check-native-mission15-prison.py",
+        "scripts/check-native-mission10-opening.py",
+        "tests/mission15-captive-lightning.test.mjs"
+      ],
+      "limits": "Retained actual original 5399 + 1 visits and current ordinary Mission 15 natural expiry. Not arbitrary decrement, native pause/configuration, exact post-expiry timing, timer setup, query or cancellation."
+    },
+    {
+      "address": "004a5ec0",
+      "status": "partial",
+      "scope": "Return expiry for the enabled authored Mission 15 countdown only at zero, not while positive or after cancellation.",
+      "sources": [
+        "app/campaign-command-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a5ec0.c",
+        "scripts/check-native-mission15-prison.py",
+        "decomp/research/mission15-prison.md",
+        "tests/mission15-prison.test.mjs"
+      ],
+      "limits": "Original executes the actual query with positive, expired, and cancelled countdowns. The live ordinary authored opcode-1202 poll projects active zero/positive/null into script variable 9; this does not claim native flags storage, decrement, cadence parity, or independently credit mask-clearing routines."
     },
     {
       "address": "004a6480",
@@ -6194,6 +7020,22 @@
       "limits": "Live camera code uses imported bank fixtures to choose the type-one fallback or supported layer textures. Native 004b60d0 reacts to success/failure of texture loads and capability flags, and initializes native device surfaces; bank filename selection itself belongs upstream."
     },
     {
+      "address": "004b6e60",
+      "status": "partial",
+      "scope": "Prepare transparent edge RGB inside each ordinary object-atlas tile without changing alpha",
+      "sources": [
+        "app/scene-assets.ts",
+        "app/world-environment.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004b6e60.c",
+        "scripts/import-original.py",
+        "scripts/check-native-texture-edges.py",
+        "tests/fixtures/texture-edges.json"
+      ],
+      "limits": "Retained native ARGB4444 comparison covers the 32-pixel horizontal and vertical passes for the ordinary atlas; exact current importer reproduces the hash-bound prepared RGB and alpha. No DirectDraw cache, allocation, pixel format selection, other banks, runtime upload or GPU claim."
+    },
+    {
       "address": "004b7de0",
       "status": "partial",
       "scope": "Initialize native-style live lightning texture inputs",
@@ -6599,6 +7441,20 @@
       "limits": "Direct original probe checks four stains, wrapped coordinates, saturation and ring replacement. Native-backed person animation passes the live cursor position; ordinary browser fallback emission and atlas uploads are separate."
     },
     {
+      "address": "004bf740",
+      "status": "partial",
+      "scope": "Replace a full footprint cell ring entry and update affected cell counts",
+      "sources": [
+        "app/footprints.ts",
+        "app/live-people.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004bf740.c",
+        "tests/footprints.test.mjs"
+      ],
+      "limits": "The CPU footprint test matches retained native checkpoints for wrap and replacement; ordinary walking on the fixture uses the ring, while pause and disabled trails do not stamp. Natural saturation during gameplay, native cache fields and GPU/browser parity are not established."
+    },
+    {
       "address": "004bf860",
       "status": "implemented",
       "scope": "Generate the original indexed ground surface tile for live atlas",
@@ -6928,6 +7784,37 @@
       "limits": "1,024 direct full native calls compare allocation requests and overrides; live AI admits enemies and allocates actual effects through browser adapters. In a controlled live shoreline fixture, the owned raid reserve rejects equality and allows a real Blast one mana above it; this is not new aim-search or authored mission evidence."
     },
     {
+      "address": "004c6da0",
+      "status": "partial",
+      "scope": "Return an incomplete authored Mission 6 construction task to phase 4 after sixteen deficient phase-8 builder visits.",
+      "sources": [
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004c6da0.c",
+        "scripts/check-native-mission6-economy.py",
+        "decomp/research/mission6-economy.md",
+        "tests/mission6.test.mjs"
+      ],
+      "limits": "Retained native runs the actual phase-8 retry with only unrelated progress helper intercepted; browser dispatch retains 16 retries and transitions 8→4 on the next visit after supplied worker loss. Not a claim for native retained builder byte, full construction state machine, or phase-8 behavior with all roster/plan combinations."
+    },
+    {
+      "address": "004c7370",
+      "status": "partial",
+      "scope": "Advance supported phase-8 Convert Wild decisions and timeout in the Mission 3 type-2 task",
+      "sources": [
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004c7370.c",
+        "scripts/check-native-mission3-convert-task.py",
+        "decomp/research/mission3-convert-task.md",
+        "tests/mission3-convert-task.test.mjs",
+        "tests/mission3-convert-wild.test.mjs"
+      ],
+      "limits": "Original bounded decision probes supply dependencies; original timeout probes execute unhooked with supplied initial state. Actual Mission 3 confirms activity, not exact timing. Not full task, other missions, native scheduling, route/transport or rendering."
+    },
+    {
       "address": "004c8490",
       "status": "partial",
       "scope": "Mark eligible live trainee in AI selection reservation",
@@ -7183,6 +8070,22 @@
         "scripts/check-native-person-update.py"
       ],
       "limits": "4,096 direct tracked native comparisons and actual live ground/physics preparation dispatch. The comparison supplies animation, initialization and destination consumers; only preparation-owned writes and ordered requests are credited."
+    },
+    {
+      "address": "004d43a0",
+      "status": "partial",
+      "scope": "Regenerate ordinary living Brave health on the eight-turn cadence and synchronize the low-life indicator",
+      "sources": [
+        "app/world-turn.ts",
+        "app/live-people.ts",
+        "app/person-update.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004d43a0.c",
+        "scripts/check-native-person-update.py",
+        "tests/live-brave-health-regeneration.test.mjs"
+      ],
+      "limits": "Retained original health comparator supplies state initialization and unrelated leaves. Actual Mission 1 Braves use supplied prior injury. Not drowning, death, health marker, other models, invulnerability or the complete dispatcher."
     },
     {
       "address": "004d44e0",
@@ -7749,6 +8652,23 @@
       "limits": "Native exact query includes cancelled immediate and queued priority; live mana inputs still include some reconstructed adapters rather than original class records."
     },
     {
+      "address": "004df1c0",
+      "status": "partial",
+      "scope": "Recognize a live standing person’s active guard or patrol order during building-site clearance",
+      "sources": [
+        "app/building-clearing.ts",
+        "app/live-construction-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004df1c0.c",
+        "decomp/generated/00496220.c",
+        "scripts/check-native-building-clearing.py",
+        "tests/fixtures/building-people.json",
+        "tests/building-clearing.test.mjs"
+      ],
+      "limits": "Retained original task-4 cases execute the guard predicate with downstream order effects supplied. Current clearance preserves active model-11/25 recognition and cancellation in the supported state-10 path. Not the whole predicate, state-33-specific classification or the native AI count caller."
+    },
+    {
       "address": "004df220",
       "evidence": [
         "decomp/generated/004df220.c",
@@ -7774,6 +8694,20 @@
         "scripts/check-native-person-recovery.py"
       ],
       "limits": "Native direct state cases isolate pose and movement result; browser supplies independent vehicle exit and object allocator effects."
+    },
+    {
+      "address": "004e0a30",
+      "status": "partial",
+      "scope": "Apply life-relative Angel impact damage and conditional attacker attribution at the terminal strike",
+      "sources": [
+        "app/world-turn.ts",
+        "app/person-update.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004e0a30.c",
+        "tests/angel-impact.test.mjs"
+      ],
+      "limits": "A supplied flat-field fixture exercises a real cast and tick, with ordinary and Shield deaths, reduced Bloodlust damage, global immunity and attribution-only supplied neutral controls. Native dispatcher layout, death flags, animation and browser visuals are not assessed."
     },
     {
       "address": "004e0af0",
@@ -7864,6 +8798,22 @@
       "limits": "Live recall and drag reject flags4&128. Native also rejects flags4&0x800 unless its caller permits ghosts; browser does not map that branch in these helpers."
     },
     {
+      "address": "004e5530",
+      "status": "partial",
+      "scope": "Allocate Matak’s first authored Mission 11 BUILD_AT Tower task with the packed origin and exact-coordinate selector.",
+      "sources": [
+        "app/campaign-command-runtime.ts",
+        "app/computer.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004e5530.c",
+        "scripts/check-native-mission11-build-at.py",
+        "decomp/research/mission11-exact-tower.md",
+        "tests/mission11-matak-tower-sequence.test.mjs"
+      ],
+      "limits": "Retained native script/probe executes the first eligible and ineligible request with construction count supplied, maintaining exact first-slot payload and RNG. Live authored phase 0 proves packed 0xa678, model 4, extra 1 and queue phase 0. Not a claim for general task pool headroom, raw RNG representation, subsequent placement, or later towers."
+    },
+    {
       "address": "004e5580",
       "status": "partial",
       "scope": "Produce the first authored Mission 12 Red Tower construction request",
@@ -7904,6 +8854,24 @@
         "tests/live-mission12-ai-production.test.mjs"
       ],
       "limits": "The authored Red camp passes the ordinary live training gate. Blocking the observed in-turn comparison of 7 available people against capacity 5 prevents its packet. Equality, all eligibility filters, RNG ordering and other models are not established."
+    },
+    {
+      "address": "004e5b60",
+      "status": "partial",
+      "scope": "Allocate the pre-table phase-0 type-9 scan for supported authored early-mission AI",
+      "sources": [
+        "app/computer.ts",
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004e5b60.c",
+        "decomp/research/early-mission-producer-schedule.md",
+        "scripts/check-native-ai-producer-schedule.py",
+        "scripts/check-native-ai-response-task.py",
+        "tests/ai-response-task.test.mjs",
+        "tests/mission3-defense-task.test.mjs"
+      ],
+      "limits": "Original direct and scheduler probes execute the early allocator; ordinary Mission 1–3 worlds allocate an actual phase-0 type-9 task before the table. Native marker/base/radius payload is not carried and other probe/controller behaviors are separate."
     },
     {
       "address": "004e6550",
@@ -8544,6 +9512,23 @@
       "limits": "2,048 tracked direct native cases cover zero route ID and simultaneous endpoint matches, clearing only matching timer words. Live person recovery invokes it; no claim about every native failure-cache producer."
     },
     {
+      "address": "004ec6f0",
+      "status": "partial",
+      "scope": "Visit tribe-grouped formations ahead of ordinary moving people and advance their visit byte once on admitted turns",
+      "sources": [
+        "app/world-turn.ts",
+        "app/live-movement.ts",
+        "app/live-people.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004ec6f0.c",
+        "scripts/check-native-formation-phase.py",
+        "tests/fixtures/formation-phase.json",
+        "tests/formation-phase.test.mjs"
+      ],
+      "limits": "Original traversal runs with supplied downstream processors. Live tests use inert formation records with real moving-person physics, plus genuine recruitment as a separate control. Not encounter/secondary lists, full object scheduling, native link ownership or browser rendering."
+    },
+    {
       "address": "004ecac0",
       "status": "partial",
       "scope": "Sum registered non-ghost follower mana on the ordinary world generation pulse",
@@ -8556,6 +9541,21 @@
         "tests/live-mana-and-training-request.test.mjs"
       ],
       "limits": "Mission 17 world ticks with its authored Blue Shaman and supplied living Brave or ghost Brave. The real world registers each supplied Brave; rate stays zero through turn 3, then commits 37 for the Shaman or registered ghost arm, 42 for the living addition, and holds through turn 7. This does not establish all census lists, human and computer scaling variants, alternate-game gating, overflow or original binary execution."
+    },
+    {
+      "address": "004ed700",
+      "status": "partial",
+      "scope": "Stamp an eligible ordinary person after its logical visit so its owned animation can advance",
+      "sources": [
+        "app/game-clock.ts",
+        "app/live-people.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004ed700.c",
+        "decomp/research/sprite-logical-visits.md",
+        "tests/logical-animation-clock.test.mjs"
+      ],
+      "limits": "Retained actual native class-1 dispatcher timelines supply the processor body to isolate its post-body stamp. Live elapsed-time adapter stamps the active person after the turn with its turn number, not the native draw counter. Not all dispatch classes, special visits, complete person processing or rendering."
     },
     {
       "address": "004edae0",
@@ -8599,6 +9599,21 @@
         "tests/boat-reward-lifecycle.test.mjs"
       ],
       "limits": "Controlled Mission 5 grant preserves the new Boat position, allocation phase and fresh identity. A supplied copy verifies disjoint passenger lists; not the complete native record, selective raw flag preservation, or occupied reward lifecycle."
+    },
+    {
+      "address": "004edf50",
+      "status": "partial",
+      "scope": "Keep the authored Mission 3 linked Erosion template dormant on startup and before completing the shrine.",
+      "sources": [
+        "app/world-initialization.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004edf50.c",
+        "decomp/research/erosion-activation.md",
+        "tests/erosion-shrine-activation.test.mjs"
+      ],
+      "limits": "Accepted original startup trace retains authored model 23 at [63744,35072], state 0 and countdown 64 with unchanged terrain before activation. Live mission retains same linked authored location as recipe data, does not schedule an Erosion before completion and schedules one through the actual ordinary head path after controlled completion. Not native physical record, raw flags, chain unlinking, renderer or first activation timing credit."
     },
     {
       "address": "004ee190",
@@ -8828,6 +9843,20 @@
         "decomp/generated/004f1280.c"
       ],
       "limits": "Globe visibility invokes a building-specific equivalent of fog/concealment flags. The original native eligibility routine also checks enemy people linked as passengers and the model-5 passenger suppression; the live globe building adapter excludes that branch."
+    },
+    {
+      "address": "004f20b0",
+      "status": "partial",
+      "scope": "Read the selected AI spell's recovery byte and scale it by 64 on the ordinary successful charge accounting path.",
+      "sources": [
+        "app/spell-casting.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f20b0.c",
+        "scripts/check-native-cast-cooldowns.py",
+        "tests/mission7-yellow-cooldowns.test.mjs"
+      ],
+      "limits": "Retained direct original Mission 3 query returns 512 from slot 17 containing 8, and the maintained checker compares the current authored consumer. Ordinary current Mission 7 successful casts test 4096/2048 on authored intervals 64/32. No timer scheduler, counter ownership or allocation claim."
     },
     {
       "address": "004f20d0",
@@ -9070,6 +10099,21 @@
       "limits": "Three authored Mission 10 Warriors receive supplied orders and a supplied base; the live AI adapter replaces only the unflagged eligible guard order with movement, releases that reference, and preserves state. Flagged and wrong-state holders are unchanged. Does not cover naturally issued opcode 1103, shaman fallback selection, allocation failure or all original linked-list storage."
     },
     {
+      "address": "004f39f0",
+      "status": "partial",
+      "scope": "Admit the observed raid settlement release for a living state-33 substate-3 member",
+      "sources": [
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f39f0.c",
+        "tests/fixtures/raid-state33-release-provenance.json",
+        "tests/fixtures/raid-state33-release.bin",
+        "tests/raid-state33-release.test.mjs"
+      ],
+      "limits": "One retained composed original phase-6 visit executed the predicate unhooked and returned both branches. Current replay uses the captured Mission 2 owner; substate-2 boundary is controlled portable/source evidence only. Not whole original raid play, all admission owners or all cleanup."
+    },
+    {
       "address": "004f3f20",
       "status": "implemented",
       "scope": "Detect an existing live nearby active defense response",
@@ -9173,6 +10217,20 @@
       "limits": "The authored Mission 6 Shaman is registered after 100 ordinary turns, with Blast stock deliberately supplied. A rejected out-of-range click spends no charge and creates no projectile; an accepted ground command spends one charge without mana debit and starts one projectile at the centered target. No native allocation failure, native parameter/memory layouts, subsequent hit behavior, or DOM dispatch is asserted."
     },
     {
+      "address": "004f5280",
+      "status": "partial",
+      "scope": "Set the authored Mission 11 Matak startup coordinate latch for opcode 1069.",
+      "sources": [
+        "app/campaign-command-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f5280.c",
+        "decomp/generated/0048cc60.c",
+        "scripts/check-native-mission11-settlement.py"
+      ],
+      "limits": "The historically reported native settlement check in PR #1150 asserts flag bit 0x20 and packed latch 0xd878 after the Matak startup command 1069 [120,216]. The authored remake at turn zero matches; reversing the two coordinate bytes in the handler fails that assertion. No fresh native run, other missions or coordinates, complete flag-word parity, or downstream use."
+    },
+    {
       "address": "004f55d0",
       "status": "partial",
       "scope": "Admit a defending candidate at the wrapped radius boundary only for eligible busy and command state",
@@ -9243,6 +10301,36 @@
       "limits": "Original initial point then first 24 spiral candidates and native collision predicate represented; live terrain/actor admission adapters and no full original area ownership parity."
     },
     {
+      "address": "004f5e80",
+      "status": "partial",
+      "scope": "Queue Matak’s first ordinary Mission 11 Tower request at the supplied Shaman origin.",
+      "sources": [
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f5e80.c",
+        "decomp/generated/004e5580.c",
+        "scripts/check-native-mission11-settlement.py"
+      ],
+      "limits": "The historically reported Mission 11 native settlement probe pass in PR #1150 uses the unchanged checker and requires an unhooked phase-0 model-4 Tower request at packed origin 0xce76. The live authored remake CPU replay matches from host turn 60 to snapshot 61. Original available-worker count and no-base/Shaman context were supplied. No fresh native execution, worker classification, all origin-selection modes or rejection paths, other models, or later placement and construction."
+    },
+    {
+      "address": "004f5ed0",
+      "status": "partial",
+      "scope": "Request Matak’s first ordinary Mission 11 Hut at its established Tower site once at least two workers are available.",
+      "sources": [
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f5ed0.c",
+        "scripts/check-native-mission11-housing.py",
+        "scripts/check-native-mission11-growth.py",
+        "tests/mission11-growth.test.mjs",
+        "tests/mission11-opening.test.mjs"
+      ],
+      "limits": "The retained native worker-count control supplies counts, not the original classifier. The current authored host-124 branch requests the phase-0 model-1 Hut at packed origin 0xda7a; controlled actual turns deny counts 0 and 1 and preserve the same request at counts 2 and 3. Not general siting, task execution or all gates."
+    },
+    {
       "address": "004f6020",
       "status": "partial",
       "scope": "Choose retained authored shaman origin when construction base is absent",
@@ -9256,6 +10344,21 @@
         "scripts/check-native-computer-attack.py"
       ],
       "limits": "Application covers the supported Mission 3 context and falls back to a reconstructed live Shaman position elsewhere. Native callers may hook the address; complete base-or-origin choice is not identical."
+    },
+    {
+      "address": "004f6440",
+      "status": "partial",
+      "scope": "Release the defense selection lock only for its owning task.",
+      "sources": [
+        "app/computer.ts",
+        "app/computer-defense.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f6440.c",
+        "decomp/research/mission3-defense-task.md",
+        "scripts/check-native-mission3-defense-task.py"
+      ],
+      "limits": "PR #178 reports the original-byte lifecycle pass including the directly invoked lock release case. A controlled Mission 3 World defense dispatch clears the matching owner's lock bit and resets its owner to 10, while preserving a foreign owner's lock. This covers ownership-checked release, not phase timing, lock acquisition, or other cleanup paths."
     },
     {
       "address": "004f6730",
@@ -9298,6 +10401,21 @@
         "decomp/generated/004f8e10.c"
       ],
       "limits": "Live 0x4f5950-style scan excludes either -1 (native 0xff) wildcard, equal tribe or an asserted alliance bit. The original standalone predicate also returns the raw alliance mask for allied non-identical tribes; the live branch does not expose that result or reproduce other callers."
+    },
+    {
+      "address": "004f6840",
+      "status": "partial",
+      "scope": "Reset motion and idle anchor for a cancelled authored Mission 3 type-11 selection even when protection blocks the chosen person's state transition.",
+      "sources": [
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f6840.c",
+        "scripts/check-native-mission3-preacher-task.py",
+        "decomp/research/mission3-person-task.md",
+        "tests/mission3-preacher-task.test.mjs"
+      ],
+      "limits": "Unhooked native cleanup with state14 and flag0x100000 leaves state and active route/goal unchanged, clears motion timer/mode and sets anchor to its cell-centered point with flags zero. Current maintained owned task cancellation matches exact before/after values. Does not credit general releaseSelection, unrelated task types, or borrowed routine address 00418ce0."
     },
     {
       "address": "004f6c20",
@@ -9429,6 +10547,21 @@
       "limits": "Live shrine visitors advance worship and execute bounded linked Boat and knowledge/spell payload effects; native general class-6 visitors also manage registered object chains and additional models."
     },
     {
+      "address": "004faaf0",
+      "status": "partial",
+      "scope": "Place the authored Mission 7 Vault's reward marker at occupied socket 1",
+      "sources": [
+        "app/vault-appearance.ts",
+        "app/scene-entities.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004faaf0.c",
+        "scripts/check-native-vault-appearance.py",
+        "tests/live-mission7-vault-socket.test.mjs"
+      ],
+      "limits": "Original occupied model-18 constructor and socket run at the authored Mission 7 coordinates, with terrain and bookkeeping consumers supplied. Actual current Mission 7 marker creation matches XY and the 1072 height offset. Not reward record ownership, native cell search, frame or palette, grant timing, alternate Vaults or rendered pixels."
+    },
+    {
       "address": "004facf0",
       "status": "partial",
       "scope": "Dispatch retained live worship-grant payload families",
@@ -9469,6 +10602,21 @@
         "scripts/check-native-vault.py"
       ],
       "limits": "Current script force path invokes live head/payload; original linked shrine and ownership/effect state not fully reproduced."
+    },
+    {
+      "address": "004feed0",
+      "status": "partial",
+      "scope": "Allow ordinary right-button person inspection only from neutral interaction mode",
+      "sources": [
+        "app/scene-input-runtime.ts",
+        "app/object-panels.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004feed0.c",
+        "scripts/check-native-person-panel.py",
+        "tests/live-swamp-init-and-panel-context.test.mjs"
+      ],
+      "limits": "Original directly checks its picking flag and mode. With a controlled hit and ordinary-play context on authored Mission 1, current pointer admission opens a real person panel only in neutral mode, not with Blast armed. Not all mode or picker states, native flag ownership, modifier table, hit resolution or rendered output."
     },
     {
       "address": "00500a30",
@@ -9808,6 +10956,22 @@
       "limits": "Only native panel kinds 1 and 2 are mapped here. Native draw submissions and sizes are compared; not the complete original multi-kind panel dispatcher."
     },
     {
+      "address": "00509000",
+      "status": "partial",
+      "scope": "Use the original fixed Boat and Balloon mesh heights for live panel anchoring",
+      "sources": [
+        "app/object-panels.ts",
+        "app/original-models.json"
+      ],
+      "evidence": [
+        "decomp/generated/00509000.c",
+        "decomp/research/vehicle-panel.md",
+        "scripts/check-native-vehicle-panel.py",
+        "tests/live-swamp-init-and-panel-context.test.mjs"
+      ],
+      "limits": "Original directly derives offsets for original meshes 143 and 144 from supplied source records. Current actual Mission 22 panel creation stores 373 or 678 from the imported meshes. Not arbitrary meshes, other panel classes, variant height formulas, screen projection or pixels."
+    },
+    {
       "address": "00509290",
       "status": "partial",
       "scope": "Latch an automatic training panel only after admission by the active owner",
@@ -9893,6 +11057,21 @@
         "tests/live-authored-blast-wave.test.mjs"
       ],
       "limits": "Three real Mission 6 world visits yield radius 2 to 4 to 5 and retire the wave on turn 111; a supplied mode keeps radius 2. The witness does not establish complete native mixed-class visit order, damage, panic or all target interactions."
+    },
+    {
+      "address": "0050bcd0",
+      "status": "partial",
+      "scope": "Floor an ordinary reincarnation wave's initial height at current ground before phase-specific quantization.",
+      "sources": [
+        "app/reincarnation-wave-runtime.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0050bcd0.c",
+        "decomp/research/reincarnation-site-wave.md",
+        "scripts/check-native-reincarnation-wave.py"
+      ],
+      "limits": "The historical original wave checker executes composed initialization and distinguishes a current-ground lower bound from downstream rounding. In live Mission 1 with controlled death and terrain, ordinary turns create a wave with a distinct lower-bound result when saved height is below current ground. This covers the input floor, not generic effect initialization, indexing, flags, or full wave behavior."
     },
     {
       "address": "0050bd70",
@@ -10098,6 +11277,22 @@
       "limits": "Original complete Land Bridge comparisons cover ordered terrain/trails; app maps supported signed geometry while keeping whole effect owner/producers separate."
     },
     {
+      "address": "00511340",
+      "status": "partial",
+      "scope": "Initialize the live Swamp impact lifetime and one gameplay-random appearance variant",
+      "sources": [
+        "app/swamp.ts",
+        "app/spell-effects-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00511340.c",
+        "scripts/check-native-swamp.py",
+        "tests/swamp.test.mjs",
+        "tests/live-swamp-init-and-panel-context.test.mjs"
+      ],
+      "limits": "Retained original initialization cases execute the state and RNG logic with an effect owner supplied. Current Swamp command and real flying impact in an authored world initialize 32000 and the variant from one gameplay draw after two distinct projectile trail draws. Not natural flight reach, art, initial flags, eviction policy or complete original class allocation."
+    },
+    {
       "address": "00511800",
       "status": "partial",
       "scope": "Compose dry-ground Firestorm impact fire, panic wave and building ignition",
@@ -10173,6 +11368,21 @@
       "limits": "Tracked native cell-order and victim eligibility witness. Exact registered person owners are projected into linked order, but browser unregistered or ambiguous candidates retain a fallback, not full native cell traversal."
     },
     {
+      "address": "00512240",
+      "status": "partial",
+      "scope": "Create an Angel for the casting tribe at the requested location after a linked cast.",
+      "sources": [
+        "app/world-turn.ts",
+        "app/world-effects.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00512240.c",
+        "decomp/research/mission14-linked-angel.md",
+        "scripts/check-native-mission14-rewards.py"
+      ],
+      "limits": "The original checker supplies retirement of the separate presentation before observing Angel creation. The exact remake Mission 14 public cast with supplied charge produces the same owner and target position. This does not match the original pre-spawn presentation cue, the wait, separate handles, lifetime, retirement policy, or the gift route."
+    },
+    {
       "address": "00512700",
       "status": "partial",
       "scope": "Interpolate authored terrain on the first ordinary Mission 21 Flatten processing turn",
@@ -10202,6 +11412,21 @@
         "tests/live-authored-spell-trail-splash.test.mjs"
       ],
       "limits": "The ordinary world tick visits a supplied Mission 6 reincarnation phase, producing draw 44/HFX1304 and morph 0xd3, a cue 44 request, and normal expiry at the water site; the supported-site control makes no splash or cue. This does not establish naturally drowning/respawning the Shaman, audible playback, all effect origins, or native class initialization."
+    },
+    {
+      "address": "00514410",
+      "status": "partial",
+      "scope": "Apply a nonlethal hit from the marked Firewarrior projectile.",
+      "sources": [
+        "app/firewarrior.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00514410.c",
+        "decomp/research/firewarrior.md",
+        "scripts/probe-native-firewarrior.py"
+      ],
+      "limits": "The retained original probe directly compares damage and separately advances only the marked projectile through the movement wrapper, observing a nonlethal hit and a deletion request for that shot. The controlled remake Mission 1 attack exercises the marked hit and retires its marked shot. This does not establish matching damage amounts, movement, both projectiles retiring in the original, lethality, or range."
     },
     {
       "address": "00515180",
@@ -10346,6 +11571,38 @@
       "limits": "Sky-lens geometry is compared; browser uses Three.js meshes and shader state rather than the original D3D commands or complete blend-call sequence."
     },
     {
+      "address": "00517630",
+      "status": "partial",
+      "scope": "Submit the ordinary type-2 sky backdrop horizon and two cloud layers",
+      "sources": [
+        "app/scene-camera-runtime.ts",
+        "app/sky.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00517630.c",
+        "scripts/check-native-clouds.py",
+        "tests/fixtures/sky-horizon.json",
+        "tests/live-sky-native-commands.test.mjs"
+      ],
+      "limits": "Retained actual native sky dispatcher captures type-2 backdrop and cloud commands. The authored Mission 1 CPU scene matches two layers of vertex XY/fade and the backdrop horizon in one captured view; zero horizon hides the collapsed clouds. Not type 0/1, native queue/flags, texture sampling and UVs, fill below horizon, full camera/view coverage or GPU pixels."
+    },
+    {
+      "address": "00517830",
+      "status": "partial",
+      "scope": "Submit the ordinary defeat sky quad's uniform color and visible extent",
+      "sources": [
+        "app/scene-camera-runtime.ts",
+        "app/sky.ts",
+        "app/original-sky.json"
+      ],
+      "evidence": [
+        "decomp/generated/00517830.c",
+        "scripts/check-native-sky.py",
+        "tests/live-sky-native-commands.test.mjs"
+      ],
+      "limits": "Retained native defeat branch executes the actual quad allocation. The authored Mission 1 CPU scene submits a tribe-2 flash at two supplied counter phases and viewport bounds; counter zero hides it. Not other callers, native render flags/offsets, live palette changes, defeat progression or GPU pixels."
+    },
+    {
       "address": "005178d0",
       "status": "partial",
       "scope": "Classify per-step person collision with original return codes",
@@ -10434,6 +11691,22 @@
       "limits": "Actual Mission 10 encounter controller and both living people, supplied rival and admission. Three preceding strike timer visits keep defender waiting, timer two immediately enters knockback, and expiration emits cue 13 and reapproach. No native execution, browser, other encounter states, or damage claim."
     },
     {
+      "address": "00518fb0",
+      "status": "partial",
+      "scope": "Retire an ordinary terminal fight group and count its surviving tribe's win",
+      "sources": [
+        "app/combat-runtime.ts",
+        "app/melee-groups.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00518fb0.c",
+        "scripts/check-native-fight-cleanup.py",
+        "tests/fixtures/fight-cleanup.json",
+        "tests/live-combat-terminal-and-retry.test.mjs"
+      ],
+      "limits": "Retained original terminal group dispatch runs with object release observed as a supplied sink. Controlled group on authored Mission 3 uses real current owned scheduler cleanup, clears the surviving Yellow fighter's reservation and increments the winner once. Not full melee action/recoil or death, native allocator cleanup, group creation, other winner cases or rendering."
+    },
+    {
       "address": "005199f0",
       "status": "partial",
       "scope": "Select the center member of a reinforced live melee group",
@@ -10474,6 +11747,23 @@
         "tests/live-melee-encounter-and-site.test.mjs"
       ],
       "limits": "Actual Mission 10 battle formed with a supplied rival, admission and level flag. Supplied blocked site and turns 127/128; owned runtime retains roster and chooses a physical adjacent terrain cell only on its due visit. Does not cover building escape, exhausted search or original mixed-class schedule."
+    },
+    {
+      "address": "0051a2a0",
+      "status": "partial",
+      "scope": "Expire the ordinary live command-19 retry from substate 7 back to target search",
+      "sources": [
+        "app/combat-approach.ts",
+        "app/combat-order-search.ts",
+        "app/live-building-combat.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0051a2a0.c",
+        "scripts/check-native-fight-approach.py",
+        "tests/fixtures/fight-approach.json",
+        "tests/live-combat-terminal-and-retry.test.mjs"
+      ],
+      "limits": "Retained native retry visits run the actual parent through pursuit/idle helpers with terminal consumers supplied. A controlled retry state on an authored Mission 1 Brave uses the actual area-order owner, counting 2 to 1 then 1 to 0 and keeping the order. Not first-entry setup, routing, target selection, other phases, RNG/pose parity or browser input."
     },
     {
       "address": "0051bf10",
@@ -10636,6 +11926,21 @@
       "status": "partial"
     },
     {
+      "address": "0051e3d0",
+      "status": "partial",
+      "scope": "Position the outer participant of an ordinary two-person melee 180 native units from its center.",
+      "sources": [
+        "app/combat-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0051e3d0.c",
+        "scripts/check-native-melee-approach.py",
+        "scripts/check-native-melee-decisions.py",
+        "tests/melee.test.mjs"
+      ],
+      "limits": "Retained original executes the actual slot routine and associated native approach/decision probes; exact maintained browser CPU tick arrives at the literal 180/256 endpoint from eight directions. Scope excludes three/four-way layout and quantization differences, allocators and combat outcomes."
+    },
+    {
       "address": "0051e4b0",
       "status": "partial",
       "scope": "Reject an otherwise valid active fight center carrying exclusion flag 2",
@@ -10678,6 +11983,23 @@
         "tests/live-authored-combat-reservation.test.mjs"
       ],
       "limits": "The ordinary Mission 10 turn scan emits command 21 at turn 104 for a supplied rival, while the same supplied friendly people do not trigger it. This tests one routed person threat and the friendly control, not water, disguise, reserved fights, structures, all tribes or the full native search."
+    },
+    {
+      "address": "0051f470",
+      "status": "partial",
+      "scope": "Admit ordinary hostile world-person targets to the state-21 tower Firewarrior scan and reject the tested ineligible single-target cases.",
+      "sources": [
+        "app/live-combat.ts",
+        "app/combat-targets.ts",
+        "app/firewarrior.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0051f470.c",
+        "scripts/probe-native-firewarrior-tower.py",
+        "decomp/research/firewarrior.md",
+        "tests/firewarrior-cooldown.test.mjs"
+      ],
+      "limits": "Direct retained original returns person selection 2 vs no target for dead, same-tribe, raw 0x10000/0x800000, hidden and state-23 cases. Controlled actual Tower scan issues a paired shot only for the eligible person. No competing-target rank, special filter, class-10/building/vehicle mix, native queued ownership, exact damage or natural acquisition credit."
     },
     {
       "address": "0051f750",

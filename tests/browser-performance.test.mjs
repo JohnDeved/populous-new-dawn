@@ -161,6 +161,9 @@ function apiFixture(reports = [fixture(), fixture('recovery')]) {
     calls.push({ path, ...options })
     if (options.method) return { id: 99 }
     if (path.endsWith('/actions/runs/1234')) return run
+    if (path.endsWith('/actions/runs/1234/attempts/1/jobs?per_page=100')) return state.producerJobs
+    if (path.endsWith('/actions/runs/1234/attempts/1')) return state.ownAttempt ?? run
+    if (path.endsWith('/actions/runs/1233/attempts/2')) return state.olderRetry
     if (path.includes('/actions/workflows/44/runs?')) return state.completedRuns ?? { total_count: 1, workflow_runs: [run] }
     if (path.endsWith('/actions/workflows/44')) return { path: workflowPath, name: 'Browser performance comparison' }
     if (path.endsWith('/pulls/42')) { state.currentChecks++; if (state.changeBeforeWrite && state.currentChecks === 2) return { ...pr, state: 'closed' }; return pr }
@@ -1057,4 +1060,183 @@ test('synchronous trigger emission failure preserves the ordinary outcome and or
   const failed = await runReporterMain(rejected, triggerEvent(), { failTrigger: true })
   assert.strictEqual(failed.error, failure)
   assert.deepEqual(failed.logs, []); assert.deepEqual(failed.downloads, []); assert.equal(failed.summary, '')
+})
+
+function attestationReporterMock(reports = quietReports(2), version = 2) {
+  const mock = version === 2 ? productionReporterMock(reports) : reportMock(version, reports)
+  mock.state.pr.labels = [{ name: `bpatt-v1:${identity.headSha}` }]
+  mock.state.run.conclusion = 'success'
+  mock.state.run.run_started_at = '2026-11-30T17:00:00Z'
+  mock.state.producerJobs = { total_count: 2, jobs: ['world', 'recovery'].map((shard, i) => ({
+    id: 80 + i, run_id: identity.runId, run_attempt: identity.runAttempt, name: `Informational browser performance (${shard})`,
+    status: 'completed', conclusion: 'success',
+    steps: ['Check out trusted exact base and common harness', 'Check out exact unmerged PR head as build input only',
+      'Run sequential paired fresh browsers on this runner', 'Retain bounded reporter input separately from raw evidence']
+      .map(name => ({ name, status: 'completed', conclusion: 'success' })),
+  })) }
+  for (const artifact of mock.state.artifacts) {
+    artifact.digest = `sha256:${sha256(mock.state.archives.get(artifact.id))}`
+    artifact.workflow_run.head_sha = identity.headSha
+  }
+  mock.arguments.eventRunAttempt = identity.runAttempt
+  return mock
+}
+
+test('production main attests only the opted-in current exact v2 pair, without quiet PR writes', { concurrency: false }, async () => {
+  const reports = quietReports(2, 'noisy')
+  reports[0].runs[1].phases[2] = { name: 'native-view-drag-warm', unsupported: 'capture-incomplete' }
+  const mock = attestationReporterMock(reports)
+  const actual = await runReporterMain(mock, triggerEvent())
+  assert.equal(actual.error, undefined)
+  assert.deepEqual(actual.downloads, [50, 51]); assert.equal(actual.logs.length, 3)
+  const { sha256: receiptHash, attestation } = JSON.parse(actual.logs[1])
+  assert.equal(receiptHash, sha256(JSON.stringify(attestation)))
+  assert.equal(attestation.kind, 'populous-browser-performance-report-attestation')
+  assert.equal(attestation.scope, 'bounded-report-pair-only')
+  assert.deepEqual(attestation.identity, identity)
+  assert.equal(attestation.runStartedAt, mock.state.run.run_started_at)
+  assert.equal(attestation.benchmarkWorkflowSha256, sha256(mock.arguments.trustedWorkflow))
+  assert.match(attestation.checkedHarnessFilesSha256, /^[a-f0-9]{64}$/)
+  assert.equal(attestation.protocolSha256, snapshot.protocolHash())
+  assert.equal(attestation.snapshotSha256, reports[0].snapshotSha256)
+  assert.deepEqual(attestation.producerJobs, [{ shard: 'world', jobId: 80 }, { shard: 'recovery', jobId: 81 }])
+  for (const [i, input] of attestation.inputs.entries()) {
+    const metadata = mock.state.artifacts[i], archive = mock.state.archives.get(metadata.id)
+    assert.deepEqual(input, { shard: reports[i].shard, artifactId: metadata.id, name: metadata.name,
+      size: archive.length, archiveSha256: sha256(archive), reportSha256: sha256(JSON.stringify(reports[i])),
+      runtimeSha256: reports[i].runtimeSha256 })
+  }
+  const expected = snapshot.compareReports(reports, identity).rows.map(row =>
+    [row.shard, row.phase, row.stratum, row.metric, row.p50.status, row.p95.status])
+  assert.deepEqual(attestation.classifications, expected)
+  assert.ok(expected.some(row => row.includes('incomplete-cohort')))
+  assert.ok(expected.some(row => row.includes('noisy')))
+  assert.match(actual.summary, /Bounded browser report-pair attestation/)
+  assert.ok(actual.summary.includes(receiptHash))
+  assert.deepEqual(JSON.parse(actual.logs[2]), { status: 'skipped-no-signal', complete: true, missing: [] })
+  assert.equal(mock.state.calls.some(call => call.method), false)
+})
+
+test('opted-in production main fails closed for absent, altered, ambiguous, invalid or stale reports', { concurrency: false }, async () => {
+  for (const [proof, alter, expected] of [
+    ['missing', state => state.artifacts.pop(), /complete v2 report pair/],
+    ['expired', state => { state.artifacts[0].expired = true }, /complete v2 report pair/],
+    ['invalid metadata', state => { delete state.artifacts[0].digest }, /Invalid attestation artifact metadata/],
+    ['wrong digest', state => { state.artifacts[0].digest = 'sha256:' + '0'.repeat(64) }, /archive digest mismatch/],
+    ['wrong size', state => { state.artifacts[0].size_in_bytes++ }, /archive size mismatch/],
+    ['duplicate shard', state => state.artifacts.push({ ...state.artifacts[0] }), /Duplicate artifact/],
+    ['duplicate ID', state => { state.artifacts[1].id = state.artifacts[0].id }, /distinct artifact IDs/],
+    ['wrong run', state => { state.artifacts[0].workflow_run.id++ }, /Expected values/],
+    ['wrong artifact head', state => { state.artifacts[0].workflow_run.head_sha = 'e'.repeat(40) }, /artifact head missing or mismatched/],
+    ['missing artifact head', state => { delete state.artifacts[0].workflow_run.head_sha }, /artifact head missing or mismatched/],
+    ['incomplete producer inventory', state => state.producerJobs.jobs.pop(), /exactly two producer jobs/],
+    ['missing shard producer', state => { state.producerJobs.jobs[1].name = state.producerJobs.jobs[0].name }, /one producer job per shard/],
+    ['duplicate producer ID', state => { state.producerJobs.jobs[1].id = state.producerJobs.jobs[0].id }, /distinct producer job IDs/],
+    ['wrong producer attempt', state => { state.producerJobs.jobs[0].run_attempt++ }, /producer job identity or result mismatch/],
+    ['wrong producer run', state => { state.producerJobs.jobs[0].run_id++ }, /producer job identity or result mismatch/],
+    ['failed producer', state => { state.producerJobs.jobs[0].conclusion = 'failure' }, /producer job identity or result mismatch/],
+    ['skipped report upload', state => { state.producerJobs.jobs[0].steps[3].conclusion = 'skipped' }, /each trusted producer step to succeed/],
+    ['missing benchmark step', state => state.producerJobs.jobs[0].steps.splice(2, 1), /each trusted producer step to succeed/],
+    ['malformed JSON with valid ZIP hash', state => {
+      const bytes = zip('{not JSON}')
+      state.archives.set(50, bytes)
+      Object.assign(state.artifacts[0], { size_in_bytes: bytes.length, digest: 'sha256:' + sha256(bytes) })
+    }, /JSON|property name/],
+    ['already unsuccessful', state => { state.run.conclusion = 'failure' }, /successful source run/],
+    ['superseded by in-progress', state => {
+      state.completedRuns = { total_count: 2, workflow_runs: [state.run, { ...state.run, id: 1235, status: 'in_progress' }] }
+    }, /source run superseded/],
+    ['not present in inventory', state => { state.completedRuns = { total_count: 1, workflow_runs: [{ ...state.run, id: 1233 }] } }, /source run absent/],
+  ]) {
+    const mock = attestationReporterMock()
+    alter(mock.state)
+    const actual = await runReporterMain(mock, triggerEvent())
+    assert.match(actual.error?.message ?? '', expected, proof)
+    assert.equal(actual.logs.length, 1, proof)
+    assert.doesNotMatch(actual.summary, /Bounded browser report-pair attestation/)
+    assert.equal(mock.state.calls.some(call => call.method), false)
+  }
+})
+
+test('opted-in production main freshly checks source run, trigger attempt, base, head, label and harness before attesting', { concurrency: false }, async () => {
+  for (const variant of ['event-attempt', 'source-attempt', 'source-base', 'current-base', 'current-head', 'label', 'harness']) {
+    const mock = attestationReporterMock()
+    const frozen = mock.arguments.api
+    mock.arguments.api = async (path, options) => {
+      const result = await frozen(path, options)
+      if (path.endsWith('/actions/runs/1234') && variant === 'source-attempt' &&
+          mock.state.calls.filter(call => call.path === path).length > 1) return { ...result, run_attempt: 2 }
+      if (path.endsWith('/pulls/42') && mock.state.currentChecks === 2) {
+        if (variant === 'current-base') return { ...result, base: { ...result.base, sha: 'e'.repeat(40) } }
+        if (variant === 'current-head') return { ...result, head: { sha: 'e'.repeat(40) } }
+        if (variant === 'label') return { ...result, labels: [{ name: 'bpatt-v1:' + 'e'.repeat(40) }] }
+      }
+      if (variant === 'harness' && path.endsWith(`/contents/app/scene.ts?ref=${identity.headSha}`))
+        return { ...result, size: 7, content: Buffer.from('changed').toString('base64') }
+      return result
+    }
+    if (variant === 'source-base') {
+      const report = quietReports(2)[0]
+      report.identity.baseSha = report.identity.harnessSha = 'e'.repeat(40)
+      for (const run of report.runs) if (run.side === 'base') run.revision = report.identity.baseSha
+      const bytes = zip(JSON.stringify(report))
+      mock.state.archives.set(50, bytes)
+      Object.assign(mock.state.artifacts[0], { size_in_bytes: bytes.length, digest: 'sha256:' + sha256(bytes) })
+    }
+    const result = await runReporterMain(mock, triggerEvent(variant === 'event-attempt' ? { run_attempt: 2 } : {}))
+    assert.ok(result.error, variant)
+    assert.equal(result.logs.length, 1, variant)
+    assert.doesNotMatch(result.summary, /Bounded browser report-pair attestation/)
+    assert.equal(mock.state.calls.some(call => call.method), false)
+  }
+})
+
+test('a label for a different head and v1 input leave ordinary reporter behavior in place', { concurrency: false }, async () => {
+  const mock = attestationReporterMock()
+  mock.state.pr.labels[0].name = 'bpatt-v1:' + 'e'.repeat(40)
+  delete mock.state.artifacts[0].digest
+  const actual = await runReporterMain(mock, triggerEvent())
+  assert.equal(actual.error, undefined); assert.equal(actual.logs.length, 2)
+  assert.equal(mock.state.calls.some(call => call.path.includes('/workflows/44/runs?')), false)
+  assert.doesNotMatch(actual.summary, /Bounded browser report-pair attestation/)
+  const legacy = attestationReporterMock(quietReports(1), 1)
+  assert.equal((await reportRun(legacy.arguments)).status, 'skipped-no-signal')
+  assert.equal(legacy.state.calls.some(call => call.path.includes('/workflows/44/runs?')), false)
+})
+
+
+test('production main withholds a receipt for a newer or ambiguous rerun of an older numeric run', { concurrency: false }, async () => {
+  for (const [mode, listedTime, exactTime, status] of [
+    ['later', '2026-11-30T17:04:00Z', '2026-11-30T17:04:00Z', 'completed'],
+    ['equal', '2026-11-30T17:00:00Z', '2026-11-30T17:00:00Z', 'completed'],
+    ['missing', undefined, '2026-11-30T16:55:00Z', 'completed'],
+    ['invalid', '2026-02-30T16:55:00Z', '2026-02-30T16:55:00Z', 'completed'],
+    ['exact conflicts', '2026-11-30T16:55:00Z', '2026-11-30T17:04:00Z', 'completed'],
+    ['queued', '2026-11-30T16:55:00Z', '2026-11-30T16:55:00Z', 'queued'],
+    ['confirmed earlier', '2026-11-30T16:55:00Z', '2026-11-30T16:55:00Z', 'completed'],
+  ]) {
+    const mock = attestationReporterMock()
+    const older = { ...mock.state.run, id: 1233, run_attempt: 2, run_started_at: listedTime, status }
+    mock.state.completedRuns = { total_count: 2, workflow_runs: [mock.state.run, older] }
+    mock.state.olderRetry = { ...older, run_started_at: exactTime }
+    const actual = await runReporterMain(mock, triggerEvent())
+    if (mode === 'confirmed earlier') {
+      assert.equal(actual.error, undefined)
+      assert.match(actual.summary, /Bounded browser report-pair attestation/)
+    } else {
+      assert.match(actual.error?.message ?? '', /source run superseded|chronology is ambiguous|trusted source attempt start|valid source attempt start/, mode)
+      assert.equal(actual.logs.length, 1, mode)
+      assert.doesNotMatch(actual.summary, /Bounded browser report-pair attestation/)
+    }
+    assert.equal(mock.state.calls.some(call => call.method), false)
+  }
+})
+
+test('production reporter refuses to attest when its own exact attempt timestamp differs from the run inventory', { concurrency: false }, async () => {
+  const mock = attestationReporterMock()
+  mock.state.ownAttempt = { ...mock.state.run, run_started_at: '2026-11-30T17:08:00Z' }
+  const actual = await runReporterMain(mock, triggerEvent())
+  assert.match(actual.error?.message ?? '', /source attempt chronology is ambiguous/)
+  assert.equal(actual.logs.length, 1)
+  assert.doesNotMatch(actual.summary, /Bounded browser report-pair attestation/)
 })

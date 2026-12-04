@@ -356,6 +356,43 @@ source trusted and re-review any expansion of that permission/action boundary.
 References: [GitHub workflow_run security warning](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run),
 [secure use of Actions](https://docs.github.com/en/actions/reference/security/secure-use).
 
+### Opt-in report-pair attestation
+
+Once this reporter is on the trusted default branch, a maintainer can apply
+`bpatt-v1:<40-character PR head SHA>` before the ordinary benchmark triggers.
+The label requests the diagnostic attestation; it does not start a workflow,
+approve a PR or relax any gate. No label for the measured head means the
+reporter behaves as before.
+
+For the opted-in v2 path the existing trusted reporter requires a successful
+current source attempt, both named matrix jobs and their successful exact base
+and head checkout, benchmark and report-upload steps. It checks the exact
+benchmark workflow at base and head against its trusted checkout and binds the
+existing explicit set of harness files after byte-for-byte comparison. Each
+bounded archive must match the SHA-256 and size in the authenticated GitHub
+artifact inventory, including the same source run and head, before the existing
+ZIP, UTF-8, schema and protocol checks run. Attestation requires a complete world/recovery report pair with the same
+snapshot. Just before emission the reporter verifies that no newer source run
+or attempt supersedes it and that the open PR still has the same head, base
+and opt-in. This checks actual source attempt start times as well as run IDs:
+an older numeric run can retry later. An older retry is accepted as earlier
+only when its exact authenticated attempt verifies the strictly earlier start. Missing, malformed, stale or ambiguous evidence produces no
+positive attestation.
+
+The reporter job summary shows the digest and measured base/head; its log
+includes one JSON envelope containing `attestation` and its `sha256` (hash of
+the UTF-8 `JSON.stringify(attestation)`). The payload binds the exact source
+run/attempt/start, producer job IDs, workflow and checked harness-file digests,
+protocol/snapshot, archive names/IDs/sizes/hashes, decompressed raw
+`report.json` hashes and the reporter's existing per-cell p50/p95
+classifications. Each classification is
+`[shard, phase, stratum, metric, p50 status, p95 status]`; incomplete optional
+cohorts, mismatches and noisy measurements keep their actual statuses.
+The head is the measured PR head, never the synthetic merge candidate. This
+receipt validates and identifies the bounded reports; it does not inspect raw
+browser capture artifacts, prove output/traces independently, certify a
+performance pass, or substitute for any required evidence or check.
+
 ## Candidate-only hosted functional admission
 
 The Tutorial-browser matrix includes one `snapshot-protocol` case, capped at six

@@ -28,7 +28,8 @@ import { buildingOutsidePoint, buildingPose } from './building-shapes.ts'
 import { terrainPointHeight } from './native-terrain.ts'
 import { browserPosition } from './world-coordinates.ts'
 import { EncounterPhase } from './melee-encounter.ts'
-import { release, clearFightAssignment } from './world-tasks.ts'
+import { release, clearFightAssignment, clearRetiredPersonOrders } from './world-tasks.ts'
+import { currentPersonOrder } from './person-orders.ts'
 import { stopPersonMovement, setPersonAnimationRow } from './person-state.ts'
 import {
   type MeleeGroup,
@@ -206,8 +207,29 @@ export function joinBattle(
       [u, target, EncounterPhase.Approach],
       [target, u, EncounterPhase.Wait],
     ] as const) {
+      const builder = person.builder?.person
+      const construction = builder && currentPersonOrder(w.buildingOrders, builder)
+      const abandonConstruction =
+        construction?.model === 6 && construction.a === person.work
       const motion = enterLiveCombat(w, person, 29)
       release(w, person, true)
+      // A detached builder can remain briefly indexed in its old cell; the
+      // normal cell update replaces that spatial alias, not its construction queue.
+      // Release the builder's slots without moving either body or touching the
+      // shared order's remaining workers.
+      if (
+        abandonConstruction &&
+        builder &&
+        builder.id === person.id &&
+        builder !== motion &&
+        builder !== person.native &&
+        builder !== person.flight &&
+        builder !== person.entry?.person &&
+        builder !== person.builder?.person &&
+        builder !== person.fight?.motion &&
+        builder !== w.pathfinding.people.get(builder.id)
+      )
+        clearRetiredPersonOrders(w, [builder])
       if (person.native === motion) person.native = null
       motion.substate =
         mode === 1

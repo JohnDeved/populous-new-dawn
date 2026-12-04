@@ -1455,7 +1455,7 @@ test('training order startup uses configured speed and preserves only a compatib
   commandStatus:0,workTarget:0,tribe:0,previousState:14,physics:2,renderFlags:0,statusFlags:0,
   workFlags:0,stateObject:0,speed:0,timer:0,target:0,reservationNext:0,formationCell:0,cargo:0,
   animationMode:0,vehicle:0,angle:0,turnAngle:0,motionTimer:123,motionMode:3,destinationX:0,
-  destinationY:0,savedVehicle:0,commandPhase:4,commandAux:3,orderDelay:0};
+  destinationY:0,savedVehicle:0,commandPhase:4,commandAux:3,formationDelay:0};
  const w={randomState:1,instantFacing:false,levelFlags:0,orders:{records:Array.from({length:800},emptyPersonOrder),cursor:3,active:2},
   tribes:[{x:0,y:0,angle:0,selectedCount:0,flags:0,vehicleMode:0}]};
  Object.assign(w.orders.records[1],{model:8,references:1,a:100});
@@ -1465,7 +1465,7 @@ test('training order startup uses configured speed and preserves only a compatib
   allowVehicleOrder:unexpected,initializeCommand:unexpected,adjacentBuilding:()=>100,canStayForTarget:unexpected,
   leaveBuilding:()=>events.push('leave'),resetVehicleMovement:unexpected,leaveSelectedVehicle:unexpected,initializeState:unexpected};
  startPersonOrders(w,p,effects);
- assert.equal(p.target,100);assert.equal(p.commandStatus,8);assert.equal(p.orderDelay,8);
+ assert.equal(p.target,100);assert.equal(p.commandStatus,8);assert.equal(p.formationDelay,8);
  assert.ok(p.speed>=70&&p.speed<=86,'shipped BRAVE_SPEED is 70, overriding the executable default of 64');
  assert.equal(p.assignment&32,0);assert.equal(p.commandPhase,0);assert.equal(p.commandAux,0);
  assert.deepEqual(events,['animation'],'a compatible training occupant stays inside');

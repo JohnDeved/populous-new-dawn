@@ -596,3 +596,42 @@ writer, round-robin Full planner and external trusted pins unchanged. The parent
 must review the complete diff/import closure before separately selecting any
 read-only trusted pins. Passing synthetic fixtures establish reader behavior,
 not hosted browser acceptance, native parity, activation, Ready or merge approval.
+
+### Read-only browser report-pair observation
+
+The informational browser-performance reporter can attest its two bounded JSON
+reports for a PR labeled `bpatt-v1:<exact-head>`. After a normal qualifying
+source/reporter run, inspect its authenticated Actions receipt from a trusted
+checkout with:
+
+```sh
+node scripts/integration-queue/browser-report-attestation.mjs \
+  --pr PR --source-run COMPARISON_RUN_ID --reporter-run REPORTER_RUN_ID
+```
+
+This uses hostname-pinned read-only GitHub requests. The numeric report-job log
+read uses standard gh api arguments (including with gh 2.46.0), a 1 MiB limit,
+and no archive fallback. It checks current main and PR
+head/base/label, source run and attempt chronology (including older numeric
+runs that reran later), validates PR associations before excluding unrelated
+runs, checks both producer jobs and artifact metadata, and verifies the
+reporter's exact checked-out workflow and code from reviewed main. It checks the
+statement, producer workflow and harness digests and the reviewed snapshot
+protocol. It neither runs the workflows nor downloads either report or raw
+archives. Missing, stale or ambiguous proof exits nonzero with `withheld`.
+
+By default the reporter-authenticated common snapshot is observed, not
+independently reproduced. Pass `--snapshot-sha256 HASH` to check an externally
+obtained expected snapshot hash; the CLI does not verify that hash's provenance.
+`snapshotMatchesSuppliedPin` is true after a match and null if no pin was supplied.
+A mismatch is withheld. Optionally pass
+`--candidate-sha SHA` to require exact current base/head parents and identical
+source trees for the measured head and the candidate. It never credits a
+synthetic candidate with browser execution.
+
+An authenticated report observation preserves the real classifications, including
+noise, incomparable cells and observation-only metrics. It is not a pass or
+approval, and cannot replace any required browser execution, raw evidence,
+checks, reviews or merge policy. The trusted reporter graph and protocol pins
+must be independently refreshed after a reviewed change; do not replace them
+with candidate-supplied values.

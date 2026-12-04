@@ -31,10 +31,10 @@ function preservedAngelState(world, angel) {
   }
 }
 
-test('Mission 5 Angel head delivers its linked hostile summon through live worship', () => {
+function stageAngelWorship(kind) {
   const world = createWorld(5),
     head = world.shrines.find(shrine => shrine.kind === 'angel'),
-    follower = world.units.find(unit => unit.team === 'blue' && unit.kind === 'warrior')
+    follower = world.units.find(unit => unit.team === 'blue' && unit.kind === kind)
   assert.deepEqual(
     {
       x: head.x,
@@ -55,6 +55,35 @@ test('Mission 5 Angel head delivers its linked hostile summon through live worsh
   syncLivePersonCells(world)
   world.selected = [follower.id]
   assert.equal(command(world, head), true)
+  return { world, head, follower }
+}
+
+test('Mission 5 Angel head admits a Warrior without counting its worship', () => {
+  const { world, head, follower } = stageAngelWorship('warrior')
+  const arrived = []
+  for (let turn = 0; turn < 80; turn++) {
+    tick(world, 1 / 12)
+    if (
+      !(world.turn & 3) &&
+      follower.native?.commandStatus === 27 &&
+      follower.native.substate &&
+      !follower.native.speed
+    )
+      arrived.push({ followers: head.followers, work: head.work })
+  }
+  assert.ok(arrived.length >= 5, 'the admitted Warrior is present over multiple worship samples')
+  for (const sample of arrived) assert.deepEqual(sample, { followers: 0, work: 0 })
+  assert.equal(head.uses, 0)
+  assert.ok(head.active)
+  assert.ok(!world.effects.some(effect => effect.angel))
+  assert.equal(
+    world.message,
+    `Worshipping ${head.name}. Only your shaman can fill the worship meter.`
+  )
+})
+
+test('Mission 5 Angel head delivers its linked hostile summon through live worship', () => {
+  const { world, head } = stageAngelWorship('shaman')
 
   for (let turn = 0; turn < 120 && !world.effects.some(effect => effect.angel); turn++)
     tick(world, 1 / 12)

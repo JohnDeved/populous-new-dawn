@@ -13,14 +13,13 @@ const stage = (name, data) => { report.stages.push({ name, data }); console.log(
 const MODEL157_SHA256 = 'b7504236b474eef4157b0cc7e4060f9a893d82ef632e3468df80f896c7f39070'
 const ATLAS_SHA256 = 'fdb5c2af7ca43debb5d943036969df29949773b6b94c0b7ce99ffc5d946b27b0'
 
-async function selectWarriors(page) {
-  // Shift adds to the current selection; clear the initially selected Shaman
-  // through the shipped UI before asserting exactly the four authored warriors.
+async function selectWorshippers(page, kind) {
+  // Clear the previous selection before selecting the authored worshippers.
   await page.locator('.world-viewport canvas.battlefield').focus()
   await page.keyboard.press('Escape')
   assert.equal(await page.evaluate(() => globalThis.testScene.world.selected.length), 0)
   await page
-    .getByRole('button', { name: 'Select warrior', exact: true })
+    .getByRole('button', { name: `Select ${kind}`, exact: true })
     .click({ modifiers: ['Shift'] })
   const selected = await page.evaluate(() => {
     const world = globalThis.testScene.world
@@ -28,8 +27,9 @@ async function selectWarriors(page) {
       .filter(unit => world.selected.includes(unit.id))
       .map(unit => ({ id: unit.id, team: unit.team, kind: unit.kind }))
   })
-  assert.equal(selected.length, 4)
-  assert.ok(selected.every(unit => unit.team === 'blue' && unit.kind === 'warrior'))
+  assert.equal(selected.length, kind === 'shaman' ? 1 : 4)
+  assert.ok(selected.every(unit => unit.team === 'blue' && unit.kind === kind))
+  if (kind === 'shaman') assert.equal(selected[0].id, 111)
 }
 
 async function headPoint(page, id) {
@@ -54,15 +54,15 @@ async function headPoint(page, id) {
   }, id)
 }
 
-async function commandHead(page, id) {
-  await selectWarriors(page)
+async function commandHead(page, id, kind = 'warrior') {
+  await selectWorshippers(page, kind)
   const point = await headPoint(page, id)
   await page.mouse.click(point.x, point.y)
-  const result = await page.evaluate(headId => {
+  const result = await page.evaluate(({ headId, kind }) => {
     const world = globalThis.testScene.world,
       head = world.shrines.find(shrine => shrine.id === headId),
       ordered = world.units
-        .filter(unit => unit.team === 'blue' && unit.kind === 'warrior')
+        .filter(unit => unit.team === 'blue' && unit.kind === kind)
         .filter(unit => unit.native?.commandStatus === 27 && unit.work === headId)
         .map(unit => unit.id)
     return {
@@ -70,8 +70,9 @@ async function commandHead(page, id) {
       ordered,
       head: { id: head.id, active: head.active, uses: head.uses },
     }
-  }, id)
+  }, { headId: id, kind })
   assert.ok(result.ordered.length > 0, JSON.stringify(result))
+  if (kind === 'shaman') assert.deepEqual(result.ordered, [111])
   return result
 }
 
@@ -244,7 +245,7 @@ try {
   assert.deepEqual(afterCheckpoint, beforeCheckpoint)
   stage('static157 assets and checkpoint', afterCheckpoint)
 
-  await commandHead(page, authored.angel.id)
+  await commandHead(page, authored.angel.id, 'shaman')
   const reward = await page.evaluate(
     async ({ headId, maxTurns }) => {
       const scene = globalThis.testScene,
@@ -466,7 +467,7 @@ try {
   await page.screenshot({ path: resolve(artifactDir, 'mission5-static157.png') })
   assert.deepEqual(errors, [])
   console.log(
-    `PASS: Mission 5 authored bridges ${firstBridge.turns}+${secondBridge.turns} turns, checkpointed model157 ${MODEL157_SHA256.slice(0, 12)}, normal warrior worship, linked Angel reward, ${pixels} Angel GPU pixels; no stock/reward/position injection; inherited bounded expiry fixture after natural combat`
+    `PASS: Mission 5 authored bridges ${firstBridge.turns}+${secondBridge.turns} turns, checkpointed model157 ${MODEL157_SHA256.slice(0, 12)}, normal Shaman worship, linked Angel reward, ${pixels} Angel GPU pixels; no stock/reward/position injection; inherited bounded expiry fixture after natural combat`
   )
   report.status = 'PASS'
 } catch (error) {

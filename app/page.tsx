@@ -6,6 +6,7 @@ import { QueryControlArt } from './query-control.tsx'
 
 import { FullscreenControl } from './fullscreen-control'
 import { OriginalOptions } from './original-options'
+import { isStaySelectedShortcut } from './stay-selected-shortcut'
 import { BrowserHelpTips } from './browser-help-tips'
 import { prepareFrontendAssets, type FrontendAssets } from './frontend-assets'
 import { OriginalLoadingScreen } from './original-loading-screen'
@@ -197,6 +198,13 @@ export default function Home() {
   const { volume, musicVolume } = audioPreferences
   const [gamePreferences, setGamePreferences] = useState<GamePreferences>(DEFAULT_GAME_PREFERENCES)
   const gamePreferencesRef = useRef(gamePreferences)
+  // Keep the current default and use a page-session choice only; no saved format change.
+  const [staySelected, setStaySelected] = useState(true)
+  const staySelectedRef = useRef(true)
+  const toggleStaySelected = useCallback(() => {
+    staySelectedRef.current = !staySelectedRef.current
+    setStaySelected(staySelectedRef.current)
+  }, [])
   const [gameStorageNotice, setGameStorageNotice] = useState('')
   const [soundPending, setSoundPending] = useState(false)
   const [hudPreference] = useState(createHudPreferenceStore)
@@ -613,6 +621,7 @@ export default function Home() {
         // Import and terrain startup can outlive a setting change. Use the
         // latest page-owned choices without recreating the scene on each toggle.
         created.gamePreferences = gamePreferencesRef.current
+        created.staySelectedOrdinaryMove = () => staySelectedRef.current
         scene = created
         engine.current = created
         if (messageSession.current?.world === world) created.setMessageModal(true)
@@ -643,15 +652,22 @@ export default function Home() {
   }, [world, update, store, startup, measureWorshipHud])
   useEffect(() => {
     const modal = startupDialog.current
+    let resumeResult: ReturnType<typeof store.getWorld> | undefined
     if (((startup === 'choice' && startupCampaign) || selectorOpen) && modal && !modal.open) {
       if (selectorOpen)
         store.change(w => {
+          // Playing worlds return to the pause menu; a running result resumes.
+          if (w.status !== 'playing' && !w.paused) resumeResult = w
           w.paused = true
         })
       modal.showModal()
     }
     return () => {
       if (modal?.open) modal.close()
+      if (resumeResult && store.getWorld() === resumeResult)
+        store.change(w => {
+          w.paused = false
+        })
     }
   }, [startup, startupCampaign, selectorOpen, store])
   useEffect(() => {
@@ -669,8 +685,16 @@ export default function Home() {
   }, [ready, startup, menu, selectorOpen, world, cheatsOpen, cancelNearbyInput])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      const stayShortcut = isStaySelectedShortcut(e)
+      if (
+        stayShortcut &&
+        (!(e.target instanceof Element) ||
+          e.target.closest('input,textarea,select,dialog,a,[contenteditable], [role="textbox"]'))
+      )
+        return
       if (
         !ready ||
+        store.getWorld() !== world ||
         menu ||
         cheatsOpen ||
         (e.key === 'Escape' && e.repeat) ||
@@ -711,6 +735,20 @@ export default function Home() {
         if ((e.code === 'Space' || e.key === 'Escape') && world.flyby.flags & 1) {
           e.preventDefault()
           engine.current?.skipIntroduction()
+        }
+        return
+      }
+      if (stayShortcut) {
+        if (
+          !selectorOpen &&
+          world.status === 'playing' &&
+          store.getWorld() === world &&
+          engine.current?.world === world &&
+          e.isTrusted &&
+          !e.defaultPrevented
+        ) {
+          e.preventDefault()
+          toggleStaySelected()
         }
         return
       }
@@ -755,9 +793,13 @@ export default function Home() {
         })
         setTab('spells')
       }
+      // The visible result owns the foreground just as it does for Pause.
+      const resultVisible = world.status !== 'playing' && !world.outcome.cameraPlaying
       // A listener left over from a replaced world must not drive the new scene.
       const camera =
-        store.getWorld() === world && engine.current?.world === world ? engine.current : null
+        !resultVisible && store.getWorld() === world && engine.current?.world === world
+          ? engine.current
+          : null
       if (overviewKey && !(e.target as HTMLElement).closest('button')) camera?.overview(overviewKey)
       if (e.key === 'Escape') {
         const current = store.getWorld()
@@ -779,7 +821,7 @@ export default function Home() {
       // Default G (005d6220) is a fresh press with no modifiers.
       if (e.key.toLowerCase() === 'g' && !e.repeat && !e.shiftKey) guardShaman(world)
       const quickCamera = quickCameraAction(e)
-      if (quickCamera !== null) {
+      if (quickCamera !== null && !resultVisible) {
         e.preventDefault()
         const target = quickCameraTarget(world, quickCamera)
         if (target) camera?.focus(target, { animate: true })
@@ -804,6 +846,8 @@ export default function Home() {
         })
       }
       if (e.code === 'Space' && !(e.target as HTMLElement).closest('button')) {
+        // The visible result owns the foreground; its battlefield keeps running.
+        if (world.status !== 'playing' && !world.outcome.cameraPlaying) return
         e.preventDefault()
         if (!e.repeat) {
           store.change(w => {
@@ -818,7 +862,7 @@ export default function Home() {
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [world, update, store, ready, openMenu, menu, cheatsOpen, selectorOpen, syncMessageModal])
+  }, [world, update, store, ready, openMenu, menu, cheatsOpen, selectorOpen, syncMessageModal, toggleStaySelected])
   useEffect(() => {
     // N (default record 005d6208: plain press, exact modifier mask 0) issues
     // tribe command 0x68: patrols and area guards continue with their next
@@ -1385,9 +1429,16 @@ export default function Home() {
                   else messageDetails.current.delete(message!.serial)
                 }}
                 onToggle={event => {
+                  const details = event.currentTarget
+                  // A queued native toggle may arrive after this slot or element retired.
+                  if (
+                    store.getWorld() !== world ||
+                    world.messages.slots[slot] !== message ||
+                    messageDetails.current.get(message!.serial) !== details
+                  )
+                    return
                   // A user-opened box replaces the open one, like a new 004af440 call.
-                  if (event.currentTarget.open)
-                    showMessageBox(messageDetails.current.values(), event.currentTarget)
+                  if (details.open) showMessageBox(messageDetails.current.values(), details)
                   syncMessageModal()
                 }}
                 data-lower={top > Math.trunc(messageViewportHeight / 2) || undefined}
@@ -1843,6 +1894,8 @@ export default function Home() {
               storageNotice={audioStorageNotice}
               gamePreferences={gamePreferences}
               onGamePreferences={changeGamePreferences}
+              staySelected={staySelected}
+              onToggleStaySelected={toggleStaySelected}
               gameStorageNotice={gameStorageNotice}
               onVolume={nextVolume =>
                 changeAudioPreferences({ ...audioPreferences, volume: nextVolume })
@@ -1950,6 +2003,8 @@ export default function Home() {
               storageNotice={audioStorageNotice}
               gamePreferences={gamePreferences}
               onGamePreferences={changeGamePreferences}
+              staySelected={staySelected}
+              onToggleStaySelected={toggleStaySelected}
               gameStorageNotice={gameStorageNotice}
               onVolume={nextVolume =>
                 changeAudioPreferences({ ...audioPreferences, volume: nextVolume })

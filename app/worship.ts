@@ -16,6 +16,11 @@ export interface WorshipState {
   active: boolean
 }
 
+// 0x4fb270 counts only Shamans in modes 3 and 5 for positive work.
+export function shamanOnlyWorshipWork(head: { mode?: number; target: number }) {
+  return head.mode === 3 || (head.mode === 5 && head.target > 0)
+}
+
 export function createWorship(settings: number[]): WorshipState {
   if (settings.length !== 32) throw new Error('Invalid worship settings')
   const short = (i: number) => ((settings[i] | (settings[i + 1] << 8)) << 16) >> 16

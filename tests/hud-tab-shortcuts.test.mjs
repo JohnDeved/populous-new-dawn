@@ -5,6 +5,7 @@ import { stripTypeScriptTypes } from 'node:module'
 import { followerGroupShortcut } from '../app/follower-groups.ts'
 import { overviewShortcut, quickCameraAction } from '../app/quick-camera-shortcuts.ts'
 import { messageBoxKey, messageBoxRequested, openMessageBox } from '../app/campaign-message-modal.ts'
+import { staySelectedKeyboardBindings } from './support/follower-nearby-page.mjs'
 
 // Execute the actual Home keyboard owner with supplied event/store/Scene ports.
 // This is not browser event delivery or an original-game execution witness.
@@ -37,7 +38,7 @@ function fixture(options = {}) {
     skipIntroduction() { throw Error('Unexpected introduction skip') } } }
   let tab = 'followers', hover = 'spell', handler, changes = 0, removed = false
   const bindings = {
-    HUD_TAB_SHORTCUTS, followerGroupShortcut, overviewShortcut, quickCameraAction,
+    ...staySelectedKeyboardBindings, HUD_TAB_SHORTCUTS, followerGroupShortcut, overviewShortcut, quickCameraAction,
     messageBoxKey, messageBoxRequested, openMessageBox, world, engine, ready: true, menu: false, cheatsOpen: false, selectorOpen: false,
     messageDetails: { current: new Map() }, SPELLS: [],
     store: { getWorld: () => current, change: action => { changes++; action(current) } },
