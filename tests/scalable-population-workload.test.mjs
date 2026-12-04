@@ -78,10 +78,30 @@ test('live Preacher replacement observes the selected population policy above 20
       { prepare() {}, stopWork() {}, releaseSpell() {}, deleteObject() {}, releaseFight() {} })
     assert.equal(population(world, 'blue'), 201)
     const nextId = world.nextId
+    const unitIds = new Set(world.units.map(unit => unit.id))
+    const effectIds = new Set(world.effects.map(effect => effect.id))
     stepLiveConversionVictim(world, victim)
     assert.equal(world.units.includes(victim), mode === 'classic')
-    assert.equal(world.nextId, nextId + Number(mode === 'scalable'))
     assert.equal(population(world, 'blue'), mode === 'classic' ? 201 : 202)
+    const addedUnits = world.units.filter(unit => !unitIds.has(unit.id))
+    const addedEffects = world.effects.filter(effect => !effectIds.has(effect.id))
+    if (mode === 'classic') {
+      assert.equal(world.nextId, nextId)
+      assert.deepEqual(addedUnits, [])
+      assert.deepEqual(addedEffects, [])
+    } else {
+      assert.equal(world.nextId, nextId + 2, 'one registered person and one linked effect')
+      assert.equal(world.objectCells.objects.get(victim.id), undefined)
+      assert.equal(addedUnits.length, 1)
+      const [replacement] = addedUnits
+      assert.equal(replacement.id, nextId)
+      assert.equal(replacement.team, 'blue')
+      assert.equal(replacement.kind, 'brave')
+      assert.equal(world.objectCells.objects.get(replacement.id), replacement.native)
+      assert.equal(addedEffects.length, 1)
+      assert.equal(addedEffects[0].id, nextId + 1)
+      assert.equal(addedEffects[0].startConversionLink, replacement.id)
+    }
   }
 })
 
@@ -112,3 +132,4 @@ test('256 commanded active followers advance and survive real store checkpoint c
   assert.equal(world.capacityPolicy.mode, 'scalable')
   assert.doesNotThrow(() => migrateCheckpoint(structuredClone(world)))
 })
+
