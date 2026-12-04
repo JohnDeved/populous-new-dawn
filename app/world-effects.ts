@@ -32,6 +32,7 @@ import {
 } from './scenery-fire.ts'
 import { createBuildingSmoke } from './building-smoke.ts'
 import { replantDelay, stepReplant, findReplantSite, stepTreeGrowth } from './tree-growth.ts'
+import { guardPostLandIndex } from './guard-posts.ts'
 import { stepTimberReservations } from './timber.ts'
 import { campaignPosition, campaignShamanTeams } from './campaign-runtime.ts'
 import { levelStartStoneExists, reincarnationStones } from './reincarnation.ts'
@@ -337,12 +338,13 @@ export function stepScenery(w: World) {
     request =>
       !stepReplant(request, () => {
         const occupied = new Map<number, { class: number; model: number }[]>()
-        const add = (p: NativePoint, model: number) => {
-          const cell = ((p.y & 65535) >> 9) * 128 + ((p.x & 65535) >> 9)
+        const addCell = (cell: number, objectClass: number, model: number) => {
           const row = occupied.get(cell) ?? []
-          row.push({ class: 5, model })
+          row.push({ class: objectClass, model })
           occupied.set(cell, row)
         }
+        const add = (p: NativePoint, model: number) =>
+          addCell(((p.y & 65535) >> 9) * 128 + ((p.x & 65535) >> 9), 5, model)
         for (const tree of w.trees) if (tree.logs > 0) add(nativePosition(w, tree), tree.model)
         for (const shrine of w.shrines) add(nativePosition(w, shrine), 9)
         for (const team of campaignShamanTeams(w)) {
@@ -354,6 +356,11 @@ export function stepScenery(w: World) {
             if (levelStartStoneExists(w.levelStart, tribeForTeam(team), index)) add(stone, 12)
         }
         for (const fx of w.effects) if (fx.fire) add(fx.fire, 10)
+        // 004a8440 scans the same land-cell chain for class 10/model 16.
+        for (const slot of w.secondaryEffects.order) {
+          const post = w.secondaryEffects.slots[slot]
+          if (post?.kind === 'guardPost') addCell(guardPostLandIndex(post.cell), 10, 16)
+        }
         const point = findReplantSite(
           w.land,
           w.indexedSearch,
