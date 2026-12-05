@@ -1,0 +1,117 @@
+name: Reviewed capture diagnostic 1174
+on:
+  workflow_dispatch:
+    inputs:
+      diagnostic_pr:
+        description: Open DRAFT control PR, not the feature PR
+        required: true
+        type: string
+permissions: {}
+jobs:
+  diagnostic:
+    permissions:
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        shard: [world, recovery]
+    env:
+      PR_NUMBER: ${{ inputs.diagnostic_pr }}
+      PR_BASE_SHA: bcd99d2642964e4ffcfac88df492117c2e5ad297
+      PR_HEAD_SHA: 05598b602b520f8b13da83cef5f68c0b35022d53
+      BENCHMARK_SHARD: ${{ matrix.shard }}
+      CI: 'true'
+      NODE_OPTIONS: ''
+      NODE_PATH: ''
+      NODE_COMPILE_CACHE: ''
+      NODE_V8_COVERAGE: ''
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - name: Require this repository's protected main dispatch
+        env:
+          REF_PROTECTED: ${{ github.ref_protected }}
+        run: |
+          test "$GITHUB_REPOSITORY" = JohnDeved/populous-new-dawn
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_REF" = refs/heads/main
+          test "$REF_PROTECTED" = true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: policy
+          persist-credentials: false
+      - name: Admit exactly the real diagnostic PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -I policy/scripts/browser-performance/diagnostic-1174.py number
+          set -o pipefail
+          gh api "repos/JohnDeved/populous-new-dawn/pulls/$PR_NUMBER" | python3 -I policy/scripts/browser-performance/diagnostic-1174.py meta > diagnostic-identity.json
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.PR_BASE_SHA }}
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.PR_HEAD_SHA }}
+          path: candidate
+          persist-credentials: false
+      - name: Verify the two exact clean trees before any harness execution
+        run: python3 -I policy/scripts/browser-performance/diagnostic-1174.py trees
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.19.0'
+          architecture: x64
+          package-manager-cache: false
+      - name: Install common locked base dependencies
+        working-directory: harness
+        run: |
+          manager="$(node --input-type=module -e 'import fs from "node:fs"; const manager = JSON.parse(fs.readFileSync("package.json", "utf8")).packageManager ?? "npm@11.9.0"; if (!["npm@11.9.0", "pnpm@11.25.0"].includes(manager)) throw Error("Unsupported source package-manager policy"); console.log(manager)')"
+          case "$manager" in
+            pnpm@11.25.0)
+              test -f pnpm-lock.yaml && test -f pnpm-workspace.yaml
+              npm install --global --ignore-scripts --no-audit --no-fund pnpm@11.25.0
+              pnpm install --frozen-lockfile --ignore-scripts
+              ;;
+            npm@11.9.0)
+              npm install --global --ignore-scripts --no-audit --no-fund npm@11.9.0
+              npm ci --ignore-scripts --no-audit --no-fund
+              ;;
+          esac
+          printf 'Candidate package manager: %s\n' "$manager"
+          printf 'PND_PACKAGE_MANAGER=%s\n' "${manager%@*}" >> "$GITHUB_ENV"
+          node scripts/browser-performance/install-browser.mjs
+          test -f scripts/browser-performance/run.mjs
+      - name: Run sequential paired fresh browsers on this runner
+        working-directory: harness
+        run: node scripts/browser-performance/run-pinned.mjs
+      - name: Recheck open control PR and observe strict build-capture result
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          gh api "repos/JohnDeved/populous-new-dawn/pulls/$PR_NUMBER" | python3 -I policy/scripts/browser-performance/diagnostic-1174.py meta
+          python3 -I policy/scripts/browser-performance/diagnostic-1174.py receipt > diagnostic-result.json
+      - name: Preserve diagnostic input and unaltered raw results, including failures
+        if: ${{ always() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: capture-diagnostic-1174-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
+          path: |
+            diagnostic-identity.json
+            diagnostic-result.json
+            harness/outputs/browser-runtime/receipt.json
+            harness/outputs/browser-runtime/install.log
+            harness/outputs/browser-performance/${{ matrix.shard }}/report.json
+            harness/outputs/browser-performance/${{ matrix.shard }}/receipt.json
+            harness/outputs/browser-performance/${{ matrix.shard }}/*.log
+            harness/outputs/browser-performance/${{ matrix.shard }}/session-*/*.json
+            harness/outputs/browser-performance/${{ matrix.shard }}/session-*/*.png
+          if-no-files-found: warn
+          retention-days: 7
