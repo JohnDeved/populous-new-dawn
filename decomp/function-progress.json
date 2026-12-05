@@ -146,6 +146,22 @@
       "limits": "Tracked direct original comparison stops before damage processing, and the browser splits building phases across turn/render runtime. Complete controller not established."
     },
     {
+      "address": "00403610",
+      "status": "partial",
+      "scope": "Snap both coordinates of an ordinary building plan to the native ground anchor",
+      "sources": [
+        "app/construction-runtime.ts",
+        "app/building-shapes.ts",
+        "app/live-command.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00403610.c",
+        "tests/live-anchor-and-target-leaves.test.mjs",
+        "decomp/research/2026-12-05-live-anchor-target-assessments.md"
+      ],
+      "limits": "All packed values per axis match the 0xfe00 mask, and actual local placement saves the snapped anchor. Native map insertion, flags and wider building initialization are not covered."
+    },
+    {
       "address": "00403a00",
       "status": "partial",
       "scope": "Apply occupied-cell building footprint map writes",
@@ -10159,6 +10175,21 @@
       "limits": "One retained composed original phase-6 visit executed the predicate unhooked and returned both branches. Current replay uses the captured Mission 2 owner; substate-2 boundary is controlled portable/source evidence only. Not whole original raid play, all admission owners or all cleanup."
     },
     {
+      "address": "004f3ef0",
+      "status": "partial",
+      "scope": "Check the acting tribe territory bit while filtering AI spell targets",
+      "sources": [
+        "app/computer-spells.ts",
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f3ef0.c",
+        "tests/live-anchor-and-target-leaves.test.mjs",
+        "decomp/research/2026-12-05-live-anchor-target-assessments.md"
+      ],
+      "limits": "Six controlled calls use the live region buffer layout and coordinate snapping to distinguish own, foreign and unclaimed ground. Other native callers and actual spell allocation are unverified."
+    },
+    {
       "address": "004f3f20",
       "status": "implemented",
       "scope": "Detect an existing live nearby active defense response",
@@ -10404,6 +10435,20 @@
         "scripts/check-native-mission3-defense-task.py"
       ],
       "limits": "PR #178 reports the original-byte lifecycle pass including the directly invoked lock release case. A controlled Mission 3 World defense dispatch clears the matching owner's lock bit and resets its owner to 10, while preserving a foreign owner's lock. This covers ownership-checked release, not phase timing, lock acquisition, or other cleanup paths."
+    },
+    {
+      "address": "004f6480",
+      "status": "partial",
+      "scope": "Gate the ordinary Mission 4 Matak Tower request on the absent-model branch",
+      "sources": [
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f6480.c",
+        "tests/live-anchor-and-target-leaves.test.mjs",
+        "decomp/research/2026-12-05-live-anchor-target-assessments.md"
+      ],
+      "limits": "The live mission requests a Tower from an empty matching roster and task list. The native leaf counts several classes of existing and pending records; browser has a boolean and a no-base exception."
     },
     {
       "address": "004f6730",
@@ -11808,6 +11853,21 @@
         "tests/live-melee-encounter-and-site.test.mjs"
       ],
       "limits": "Actual Mission 10 battle formed with a supplied rival, admission and level flag. Supplied blocked site and turns 127/128; owned runtime retains roster and chooses a physical adjacent terrain cell only on its due visit. Does not cover building escape, exhausted search or original mixed-class schedule."
+    },
+    {
+      "address": "00519f10",
+      "status": "partial",
+      "scope": "Run the initial Guard area-completion handoff without retiring its command",
+      "sources": [
+        "app/live-building-combat.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00519f10.c",
+        "tests/live-anchor-and-target-leaves.test.mjs",
+        "decomp/research/2026-12-05-live-anchor-target-assessments.md"
+      ],
+      "limits": "Controlled World shows waiting and pursuit retain the same order and reference. Other native entry flags, target choices and guard-object creation are outside this scope."
     },
     {
       "address": "0051a2a0",
