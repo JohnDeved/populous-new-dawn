@@ -130,6 +130,22 @@
       "limits": "Original order completion reaches the centering leaf. Two unseeded M2 command-3 visits center both target axes and clear the flags when the exact reference retires; shooting, vehicle, building-entrance and other native call paths are not established."
     },
     {
+      "address": "004030c0",
+      "status": "partial",
+      "scope": "Delegate completed building state without an unconditional generic message",
+      "sources": [
+        "app/world-turn.ts",
+        "app/live-construction-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004030c0.c",
+        "tests/building-completion-feedback.test.mjs",
+        "tests/live-boat-house-completion-cue.test.mjs",
+        "decomp/research/2026-12-05-live-world-animation-and-dispatch-assessments.md"
+      ],
+      "limits": "Controlled Hut and Temple completion preserve existing notice and expiration. Boat House cue belongs to the already assessed callee; other native wrapper states and cleanup excluded."
+    },
+    {
       "address": "00403280",
       "status": "partial",
       "scope": "Advance active building entry clocks, defense checks and shaking",
@@ -3808,6 +3824,41 @@
       "limits": "4,096 direct native cases compare the exact nonzero support bit for the original category/coast table and coordinate domain. Does not claim broader collision or route policy."
     },
     {
+      "address": "0044fbd0",
+      "status": "partial",
+      "scope": "Advance the supported shared Temple tile selector",
+      "sources": [
+        "app/shared-anibl.ts",
+        "app/game-clock.ts",
+        "app/temple-art.ts",
+        "app/scene-entities.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0044fbd0.c",
+        "tests/shared-anibl-store.test.mjs",
+        "tests/temple-acquisition-material.test.mjs",
+        "decomp/research/2026-12-05-live-world-animation-and-dispatch-assessments.md"
+      ],
+      "limits": "Nine retained phases drive both exact port material consumers. Generic pointers, alias writes, archive records and native no-catch-up scheduling are not established."
+    },
+    {
+      "address": "0044fc40",
+      "status": "partial",
+      "scope": "Initialize the modeled shared Temple animation phase",
+      "sources": [
+        "app/shared-anibl.ts",
+        "app/game-store.ts",
+        "app/temple-art.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0044fc40.c",
+        "tests/shared-anibl-store.test.mjs",
+        "tests/temple-acquisition-material.test.mjs",
+        "decomp/research/2026-12-05-live-world-animation-and-dispatch-assessments.md"
+      ],
+      "limits": "First phase, new asset owner, restore and stable restart have dedicated live store checks. Native 500-byte input gates, sentinel table and resource pointer snapshot are not reproduced."
+    },
+    {
       "address": "0044fcb0",
       "status": "partial",
       "scope": "Derive the wrapped level-start terrain rectangle from coarse native coordinates",
@@ -5196,6 +5247,22 @@
         "scripts/check-native-projection.py"
       ],
       "limits": "Three logical axes are checked over supplied original-width matrices; shape drawing and higher-level camera timing are excluded."
+    },
+    {
+      "address": "00484a10",
+      "status": "partial",
+      "scope": "Preserve authored slot identity for ordinary loaded shrine reward links",
+      "sources": [
+        "app/world-initialization.ts",
+        "app/worship-acquisition-source.ts",
+        "app/game-store.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00484a10.c",
+        "tests/worship-acquisition-source.test.mjs",
+        "decomp/research/2026-12-05-live-world-animation-and-dispatch-assessments.md"
+      ],
+      "limits": "Three authored links in Missions 1 and 2 resolve the same source ordinal and retain provenance. Original allocator, binary save layout and broad loader validation not established."
     },
     {
       "address": "004851e0",
@@ -7036,6 +7103,21 @@
         "scripts/check-native-scenery-fire.py"
       ],
       "limits": "Direct native setter cases include short and full-size starts and original init/lifetime; actual captured live fire creation uses the narrow setter."
+    },
+    {
+      "address": "004a8e10",
+      "status": "partial",
+      "scope": "Reject timber candidates carrying the reservation bit",
+      "sources": [
+        "app/timber-search.ts",
+        "app/live-construction-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a8e10.c",
+        "tests/live-timber-reservation-selection.test.mjs",
+        "decomp/research/2026-12-05-live-world-animation-and-dispatch-assessments.md"
+      ],
+      "limits": "Four controlled M1 World arms show primary or fallback reservation and ignore an unrelated bit. Natural saturation, neighboring stock count and full search order excluded."
     },
     {
       "address": "004a8e20",
@@ -10388,6 +10470,21 @@
       "limits": "Six actual controlled producer paths distinguish finished own Camp, stale or wrong inputs and replacement target. Original ordering among multiple ready schools is unknown."
     },
     {
+      "address": "004f3880",
+      "status": "partial",
+      "scope": "Count existing active marker orders toward the initial roster quota",
+      "sources": [
+        "app/computer-runtime.ts",
+        "app/computer.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f3880.c",
+        "tests/live-marker-existing-order-count.test.mjs",
+        "decomp/research/2026-12-05-live-world-animation-and-dispatch-assessments.md"
+      ],
+      "limits": "Nine controlled M3 phases distinguish packed primary and coarse coordinate matches, active state and immediate precedence. Later movement, route and RNG are not asserted."
+    },
+    {
       "address": "004f39d0",
       "status": "partial",
       "scope": "Include eligible active redirect orders during AI training recruitment",
@@ -10604,6 +10701,20 @@
         "decomp/research/mixed-raid-target-exhaustion/README.md"
       ],
       "limits": "Original selection-lock span and type-20 phase behavior inform the live queue, but task scheduling and record ownership are reconstructed."
+    },
+    {
+      "address": "004f5d10",
+      "status": "partial",
+      "scope": "Advance Tower staffing from phase four to phase five",
+      "sources": [
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f5d10.c",
+        "tests/live-tower-staffing-phase-write.test.mjs",
+        "decomp/research/2026-12-05-live-world-animation-and-dispatch-assessments.md"
+      ],
+      "limits": "Three actual task slots change only the phase plus the separate scheduler cursor. Other generic arguments, recruitment and broader staffing lifecycle excluded."
     },
     {
       "address": "004f5d30",
