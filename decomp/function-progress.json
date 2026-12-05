@@ -2839,6 +2839,22 @@
       "limits": "The real builder adapter on Mission 7 is supplied its worker, plan, approach phase and visit poses. An authored timber record displaced after route publication does not move the first goal. The tested positive-axis goal boundary is 111 accepted on an even visit, 112 excluded and 111 excluded on odd visits. The test does not establish world-tick kinematics for this path, target-loss handling, stock transfer or full task parity."
     },
     {
+      "address": "004393d0",
+      "status": "partial",
+      "scope": "Retreat from cleared scenery for five work updates",
+      "sources": [
+        "app/building-clearing.ts",
+        "app/live-construction-runtime.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004393d0.c",
+        "tests/live-building-scenery-retreat.test.mjs",
+        "decomp/research/2026-12-05-live-camera-construction-and-ai-assessments.md"
+      ],
+      "limits": "Supplied removable scenery yields five real retreat visits with backward flag and stop. Authored removable object admission and full native route or heading parity are not shown."
+    },
+    {
       "address": "00439480",
       "status": "implemented",
       "scope": "Combat approach to an already assigned strike point",
@@ -5228,6 +5244,21 @@
       "limits": "Uses the little-endian legacy header building mask: the ordinary Mission 1 placement refuses Camp, while Mission 3 allows Camp and independently refuses Temple. This is not the full native record copy, other owners, spell or CPATR setup, runtime unlocks, or UI parity."
     },
     {
+      "address": "00489470",
+      "status": "partial",
+      "scope": "Match default camera binding press and exact modifiers",
+      "sources": [
+        "app/quick-camera-shortcuts.ts",
+        "app/page.tsx"
+      ],
+      "evidence": [
+        "decomp/generated/00489470.c",
+        "tests/live-native-camera-binding-match.test.mjs",
+        "decomp/research/2026-12-05-live-camera-construction-and-ai-assessments.md"
+      ],
+      "limits": "Default camera press and exact modifiers compared with five original records. Configurable conflict routing, native repeat, other actions and browser event handling are unverified."
+    },
+    {
       "address": "004895c0",
       "evidence": [
         "decomp/generated/004895c0.c",
@@ -6113,6 +6144,21 @@
         "scripts/check-native-building-fire.py"
       ],
       "limits": "Current damage code obtains the browser repair plan and moves unprotected state 2 to 1. Original additionally allocates class 9/model 1 when the linked plan is absent and binds reverse handles; live uses an inline plan and does not allocate that native record."
+    },
+    {
+      "address": "004982e0",
+      "status": "partial",
+      "scope": "Jitter the empty worker approach around a construction site",
+      "sources": [
+        "app/building-work.ts",
+        "app/live-construction-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004982e0.c",
+        "tests/live-build-approach-jitter.test.mjs",
+        "decomp/research/2026-12-05-live-camera-construction-and-ai-assessments.md"
+      ],
+      "limits": "Eighteen actual supplied builder visits compare packed approach point and RNG for empty versus cargo. Other full-radius leaf consumers and full native lifecycle excluded."
     },
     {
       "address": "00499960",
@@ -10140,6 +10186,20 @@
       "limits": "Authored scalable Mission 6 phase 3 to 4 stamps five registered state-14 Matak recruits with slot plus one. That witness covers the routed live assignment byte, not other original callers or the native +0x7f byte where browser actors do not carry it."
     },
     {
+      "address": "004f2460",
+      "status": "partial",
+      "scope": "Compare exact defense member owner before recentering",
+      "sources": [
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f2460.c",
+        "tests/live-defense-owner-equality.test.mjs",
+        "decomp/research/2026-12-05-live-camera-construction-and-ai-assessments.md"
+      ],
+      "limits": "Controlled Mission 3 defense phase verifies only matching owner reaches recenter and eventual fallback. Intermediate return-order handling and native chains are not promoted."
+    },
+    {
       "address": "004f2490",
       "status": "partial",
       "scope": "Read the vehicle reservation byte for computer boarding admission",
@@ -10312,6 +10372,20 @@
         "tests/live-authored-ai-preaching-and-return.test.mjs"
       ],
       "limits": "Three authored Mission 10 Warriors receive supplied orders and a supplied base; the live AI adapter replaces only the unflagged eligible guard order with movement, releases that reference, and preserves state. Flagged and wrong-state holders are unchanged. Does not cover naturally issued opcode 1103, shaman fallback selection, allocation failure or all original linked-list storage."
+    },
+    {
+      "address": "004f36d0",
+      "status": "partial",
+      "scope": "Find a finished same-model school for AI training",
+      "sources": [
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f36d0.c",
+        "tests/live-school-readiness-leaf.test.mjs",
+        "decomp/research/2026-12-05-live-camera-construction-and-ai-assessments.md"
+      ],
+      "limits": "Six actual controlled producer paths distinguish finished own Camp, stale or wrong inputs and replacement target. Original ordering among multiple ready schools is unknown."
     },
     {
       "address": "004f39d0",
@@ -10650,6 +10724,20 @@
         "decomp/research/2026-12-05-live-anchor-target-assessments.md"
       ],
       "limits": "The live mission requests a Tower from an empty matching roster and task list. The native leaf counts several classes of existing and pending records; browser has a boolean and a no-base exception."
+    },
+    {
+      "address": "004f6520",
+      "status": "partial",
+      "scope": "Request housing only below the eligible capacity threshold",
+      "sources": [
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f6520.c",
+        "tests/live-housing-capacity-leaf.test.mjs",
+        "decomp/research/2026-12-05-live-camera-construction-and-ai-assessments.md"
+      ],
+      "limits": "Eighteen actual producer requests verify strict threshold and normal model and owner terms. Native allocated class-9 record and prepared-plan chain membership are not established."
     },
     {
       "address": "004f6720",
@@ -11277,6 +11365,20 @@
         "scripts/check-native-person-panel.py"
       ],
       "limits": "Native lifetime state transitions are compared with movement/render/deletion leaves supplied; browser uses an elapsed presentation clock rather than the complete native dispatcher."
+    },
+    {
+      "address": "00504b70",
+      "status": "partial",
+      "scope": "Resolve the current building handle for painting its panel",
+      "sources": [
+        "app/building-panels.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00504b70.c",
+        "tests/building-panel-identity.test.mjs",
+        "decomp/research/2026-12-05-live-camera-construction-and-ai-assessments.md"
+      ],
+      "limits": "Current or recycled live handle resolved through actual panel paint and controls. Native readiness ordinal, drawing, projection and exact visibility policy are not mapped."
     },
     {
       "address": "00504bc0",
