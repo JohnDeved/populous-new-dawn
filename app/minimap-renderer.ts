@@ -7,7 +7,7 @@ import {
   minimapMarkers,
 } from './minimap.ts'
 import { terrainBrightness, type TerrainTextures } from './terrain-texture.ts'
-import hud from './original-hud.json'
+import hud from './original-hud.json' with { type: 'json' }
 import { nativeUnitModel } from './unit-kinds.ts'
 import { tribeForTeam } from './world-types.ts'
 
@@ -87,6 +87,14 @@ export class MinimapRenderer {
         ...nativePosition(world, s),
         category: 6,
         model: s.model,
+        tribe: -1,
+        hidden: false,
+        visible: true,
+      })),
+      ...world.fights.map(fight => ({
+        ...nativePosition(world, fight),
+        category: 10,
+        model: fight.encounter ? 9 : 8,
         tribe: -1,
         hidden: false,
         visible: true,
