@@ -4381,6 +4381,21 @@
       "status": "partial"
     },
     {
+      "address": "00462750",
+      "status": "partial",
+      "scope": "Count active AI task slots for the Convert Wild phase-8 timer",
+      "sources": [
+        "app/computer-runtime.ts",
+        "app/computer-convert.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00462750.c",
+        "tests/native-convert-active-slots.test.mjs",
+        "decomp/research/2026-12-05-native-convert-and-occupied-footprint.md"
+      ],
+      "limits": "Controlled Mission 3 dispatcher probes cover flags, all ten slots, the 601 boundary and 16-bit wrapping. Other native callers, including construction, are outside this scope."
+    },
+    {
       "address": "00462770",
       "status": "partial",
       "scope": "Clear active and secondary flags of supported browser AI tasks",
@@ -6474,6 +6489,35 @@
       "limits": "Live requestTutorial accepts only flags 0x200000/message 603 and stores routeNotice. Native also dispatches unhandled modes and can allocate a message slot; popups are not credited here."
     },
     {
+      "address": "0049a1c0",
+      "status": "implemented",
+      "scope": "Set the force-win latch on the current player tribe",
+      "sources": [
+        "app/campaign-command-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0049a1c0.c",
+        "tests/native-campaign-outcome-latches.test.mjs",
+        "tests/mission5-victory-latch.test.mjs",
+        "decomp/research/2026-12-05-native-convert-and-occupied-footprint.md"
+      ],
+      "limits": "Exact opcode 1170 leaf for valid supported player tribes; preserves all other bits and does not resolve the mission. Separate result consumption and rendering are not credited here."
+    },
+    {
+      "address": "0049a1f0",
+      "status": "implemented",
+      "scope": "Set the force-loss latch on the current player tribe",
+      "sources": [
+        "app/campaign-command-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0049a1f0.c",
+        "tests/native-campaign-outcome-latches.test.mjs",
+        "decomp/research/2026-12-05-native-convert-and-occupied-footprint.md"
+      ],
+      "limits": "Exact opcode 1169 leaf for valid supported player tribes; preserves all other bits and does not resolve the mission. No complete natural Mission 10 or result-screen claim."
+    },
+    {
       "address": "0049a2f0",
       "status": "implemented",
       "scope": "Allocate and initialize a shared indexed XY search slot",
@@ -7664,6 +7708,21 @@
         "tests/building-workers.test.mjs"
       ],
       "limits": "Representable nonzero 16-bit person IDs and descriptor-sized slots; comparison assumes the native starting count equals occupied slots, which the browser derives. Admission alone does not establish worker eligibility or construction scheduling."
+    },
+    {
+      "address": "004b9d50",
+      "status": "partial",
+      "scope": "Enumerate occupied building footprint tiles in native order",
+      "sources": [
+        "app/building-shapes.ts",
+        "app/construction-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004b9d50.c",
+        "tests/native-occupied-footprint.test.mjs",
+        "decomp/research/2026-12-05-native-convert-and-occupied-footprint.md"
+      ],
+      "limits": "The live placement consumer receives ordered cell indices and full masks; 3,160 cases reproduce the original bit-1 walk. Raw packed pointers and record ABI are not replicated."
     },
     {
       "address": "004b9e20",
