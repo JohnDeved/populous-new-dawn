@@ -955,13 +955,17 @@ function produceMissionBuilding(w: World, tribe: number) {
               ? ((position.x >>> 8) & 254) | (position.y & 0xfe00)
               : 0
   if (missionEightHousing) {
-    // cpscr016 starts with Towers disabled and every school target zero.
-    // Bind only 0x4e5580's housing tail; later school/Tower production stays separate.
-    return (
-      !!(w.ai.flags & 0x400) &&
-      housing < w.ai.attributes[10] &&
-      requestConstruction(w.ai, 1, origin)
+    // 0x4e5580 attempts the ordinary Tower before falling through to housing.
+    const pendingTower = w.ai.tasks.some(
+      task => task.flags & 1 && task.type === 0 && task.requested === 4
     )
+    if (
+      !(w.ai.flags & 0x400) &&
+      (!has(4) || (w.ai.constructionBase === undefined && !pendingTower)) &&
+      requestConstruction(w.ai, 4, origin)
+    )
+      return true
+    return housing < w.ai.attributes[10] && requestConstruction(w.ai, 1, origin)
   }
   if (missionFourTower) {
     // 0x4e5580's Tower prefix only. Its later school/housing branches remain
