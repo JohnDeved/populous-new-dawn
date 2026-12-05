@@ -1,3 +1,4 @@
+import { clearanceDecorations, clearanceRefsInCell } from './removable-clearance.ts'
 import { liveBuildingShape } from './live-building-shapes.ts'
 import { timberPhaseObjects } from './timber-phase-index.ts'
 import {
@@ -249,6 +250,15 @@ export function processBuilderWork(w: World, u: Unit, b: Building) {
       model: tree.model,
       flags2: 0,
     }))
+    const decorations = clearanceDecorations(w)
+    for (const d of decorations)
+      scenery.push({
+        ...nativePosition(w, d),
+        id: d.id,
+        model: d.model,
+        class: d.status === 'retired' ? 0 : 5,
+        flags2: 0,
+      })
     const target = (id: number) => scenery.find(tree => tree.id === id)
     const cells = buildingFootprintCells(pose)
     finished = stepBuildingScenery(
@@ -261,10 +271,18 @@ export function processBuilderWork(w: World, u: Unit, b: Building) {
         target,
         scenery: () =>
           cells.flatMap(i =>
-            scenery.filter(
-              object =>
-                object.class && ((object.y & 65535) >> 9) * 128 + ((object.x & 65535) >> 9) === i
-            )
+            scenery
+              .filter(
+                object =>
+                  object.id >= 0 &&
+                  object.class &&
+                  ((object.y & 65535) >> 9) * 128 + ((object.x & 65535) >> 9) === i
+              )
+              .concat(
+                clearanceRefsInCell(w, i)
+                  .map(id => target(id)!)
+                  .filter(o => o?.class)
+              )
           ),
       },
       {
@@ -286,6 +304,12 @@ export function processBuilderWork(w: World, u: Unit, b: Building) {
           if (amount && tree.logs < 1) depleteTree(w, tree, w.manaTribes[p.tribe].playerType === 1)
         },
         remove: id => {
+          const decoration = decorations.find(d => d.id === id)
+          if (decoration) {
+            // Repeated requests leave the original eligible-visit sequence intact.
+            if (decoration.status === 'active') decoration.status = 'burn-requested'
+            return
+          }
           const tree = w.trees.find(t => t.id === id)!
           // State 5 starts a 76-turn fire; timber depletion can remove it sooner.
           tree.burn ??= {

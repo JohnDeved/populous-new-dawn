@@ -1,3 +1,4 @@
+import type { ClearanceState } from './removable-clearance.ts'
 import type { ScenerySource, SceneryBirth } from './scenery-provenance.ts'
 import type { AngelPresentation } from './angel-presentation.ts'
 import type { SecondaryEffects } from './secondary-effects.ts'
@@ -459,6 +460,7 @@ export type CampaignAI = ScriptState &
   }
 
 export type World = {
+  clearance?: ClearanceState
   scenerySource?: ScenerySource
   capacityPolicy: CapacityPolicy
   objectCells: ObjectCells

@@ -1,3 +1,4 @@
+import { admitDecoration } from './removable-clearance.ts'
 import { assignVehicleAllocationCounter } from './vehicle-allocation.ts'
 import { createCapacityPolicy, type CapacityMode } from './capacity-policy.ts'
 import { createMotionRoutes } from './person-routes.ts'
@@ -133,6 +134,7 @@ export function createWorld(missionNumber = 1, capacityMode: CapacityMode = 'cla
     }
   }
   for (const o of level.objects) {
+    admitDecoration(w, o)
     // Authored effects are primary allocations even when a linked head later
     // deactivates them. Preserve their seed contribution in the researched
     // early levels; this does not complete the later class-7 allocation stream.

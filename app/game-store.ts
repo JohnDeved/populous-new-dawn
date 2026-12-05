@@ -1,3 +1,9 @@
+import {
+  checkEnvelope,
+  encodeCheckpoint,
+  rebuildCheckpointClearance,
+  type Envelope,
+} from './clearance-checkpoint-codec.ts'
 import { validSceneryProvenance } from './scenery-provenance.ts'
 import { validAngelPresentation } from './angel-presentation.ts'
 import { validTornadoAppearance } from './tornado-appearance.ts'
@@ -145,10 +151,10 @@ function openCheckpointDatabase() {
   return pending
 }
 
-async function readStoredState() {
+async function readStoredState(mode: 'legacy' | 'envelope' = 'legacy') {
   const database = await openCheckpointDatabase()
   if (!database) return null
-  return new Promise<{ checkpoint: World | null; completed: number[]; incompatible: boolean }>(
+  return new Promise<{ checkpoint: unknown; completed: number[]; incompatible: boolean }>(
     (resolve, reject) => {
       const transaction = database.transaction(CHECKPOINT_STORE),
         store = transaction.objectStore(CHECKPOINT_STORE),
@@ -157,21 +163,13 @@ async function readStoredState() {
       transaction.addEventListener('complete', () => {
         const saved = checkpointRequest.result as { version?: number; world?: World } | undefined,
           profile = profileRequest.result as { version?: number; completed?: unknown } | undefined
+        const compatibleLegacy =
+          saved?.version === CHECKPOINT_VERSION &&
+          saved?.world?.capacityPolicy?.version === 1 &&
+          saved.world.capacityPolicy.mode === 'scalable'
         resolve({
-          checkpoint:
-            saved?.world &&
-            saved.version === CHECKPOINT_VERSION &&
-            saved.world.capacityPolicy?.version === 1 &&
-            saved.world.capacityPolicy.mode === 'scalable'
-              ? saved.world
-              : null,
-          incompatible:
-            saved !== undefined &&
-            !(
-              saved?.version === CHECKPOINT_VERSION &&
-              saved.world?.capacityPolicy?.version === 1 &&
-              saved.world.capacityPolicy.mode === 'scalable'
-            ),
+          checkpoint: mode === 'envelope' ? saved : compatibleLegacy ? saved.world : null,
+          incompatible: mode === 'legacy' && saved !== undefined && !compatibleLegacy,
           completed:
             profile?.version === PROFILE_VERSION && Array.isArray(profile.completed)
               ? profile.completed.filter(
@@ -249,13 +247,15 @@ async function writeCompletedMissions(completed: number[]) {
 
 // The simulation owns its mutable world. React subscribes to published revisions
 // instead of treating that world as immutable component state.
-export function createGameStore() {
+export function createGameStore(
+  io = { read: () => readStoredState('envelope'), write: writeStoredValue }
+) {
   let cheatsUsed = false
   let checkpointReadStatus: CheckpointReadStatus = 'idle'
   let checkpointRestore: Promise<boolean> | null = null
   let committedCheckpointRevision = 0
   let world = createWorld(1, 'scalable'),
-    checkpoint: World | null = null,
+    checkpoint: Envelope | null = null,
     observedCompletion = world.outcome.completedLevel,
     revision = 0
   const presentation = createSharedAniblResource()
@@ -338,12 +338,13 @@ export function createGameStore() {
       const readRevision = committedCheckpointRevision
       checkpointRestore = (async () => {
         try {
-          const saved = await readStoredState()
+          const saved = await io.read()
           if (saved) {
-            if (!checkpoint && saved.checkpoint) {
+            if (!checkpoint && saved.checkpoint !== undefined) {
               try {
-                requireCurrentCheckpoint(saved.checkpoint)
-                checkpoint = migrateCheckpoint(structuredClone(saved.checkpoint))
+                const envelope = structuredClone(checkEnvelope(saved.checkpoint))
+                requireCurrentCheckpoint(envelope.world)
+                checkpoint = envelope
               } catch {
                 saved.incompatible = true
                 // Invalid saves do not suppress the independent campaign profile.
@@ -372,17 +373,17 @@ export function createGameStore() {
     },
     saveCheckpoint: async (paused = world.paused) => {
       if (cheatsUsed) throw new Error(CHEAT_SAVE_NOTICE)
+      // Validate on a detached snapshot before touching live lists. For valid
+      // saves, preserve synchronous publication of the normalized live world.
+      requireCurrentCheckpoint(encodeCheckpoint(world).world)
       requireCurrentCheckpoint(world)
       rebuildSecondaryLists(world.secondaryEffects)
-      const saved = structuredClone(world)
-      saved.paused = paused
-      checkpoint = saved
+      const snapshot = encodeCheckpoint(world)
+      snapshot.world.paused = paused
+      checkpoint = snapshot
       update()
       try {
-        const written = await writeStoredValue('latest', {
-          version: CHECKPOINT_VERSION,
-          world: saved,
-        })
+        const written = await io.write('latest', structuredClone(snapshot))
         if (written) {
           committedCheckpointRevision++
           checkpointReadStatus = 'read'
@@ -395,8 +396,11 @@ export function createGameStore() {
     },
     loadCheckpoint: () => {
       if (!checkpoint) return false
-      requireCurrentCheckpoint(checkpoint)
-      replaceWorld(migrateCheckpoint(structuredClone(checkpoint)))
+      const copy = structuredClone(checkEnvelope(checkpoint))
+      requireCurrentCheckpoint(copy.world)
+      const next = migrateCheckpoint(copy.world)
+      rebuildCheckpointClearance(next, copy)
+      replaceWorld(next)
       return true
     },
     restart: () => {

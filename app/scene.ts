@@ -163,6 +163,7 @@ import {
   updateTerrainTexture,
   updateWater,
 } from './scene-terrain-runtime.ts'
+import { updateClearanceDecorations } from './scene-clearance-decorations.ts'
 
 export class GameScene {
   world: World
@@ -318,7 +319,8 @@ export class GameScene {
   hudTransportFocus = Array<number>(16).fill(0)
   buildingPanels = new Map<number, HTMLDivElement>()
   down = { x: 0, y: 0, button: 0, unit: undefined as number | undefined, extend: false }
-  pointerGesture: { pointerId: number
+  pointerGesture: {
+    pointerId: number
     button: number
     moved?: boolean
     owner?: import('./stay-selected-move-owner.ts').OrdinaryMoveOwner
@@ -1107,6 +1109,7 @@ export class GameScene {
   }
 
   private updateUnitsFrame() {
+    updateClearanceDecorations(this)
     stepFollowerGroupDisplay(this.groupDisplay, performance.now() / 1000)
     updateUnitsFrame(this)
   }
