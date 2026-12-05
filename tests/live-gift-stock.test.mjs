@@ -71,7 +71,7 @@ test('live gift payout advances active and historical nibbles independently at f
   for (const before of [0, 15]) {
     const w = withGift()
     w.giftStocks.bridge = before
-    w.gifts.push(createGift(w, 'bridge', caster(w)))
+    createGift(w, 'bridge', caster(w))
     for (let i = 0; i < 82; i++) tick(w, 1 / 12)
     assert.equal(w.giftCounts.bridge, 2)
     assert.equal(w.giftStocks.bridge, Math.min(15, before + 1))
