@@ -1217,6 +1217,20 @@
       "limits": "One naturally occupied mature hut in Mission 2 reaches cost 695 using the active band and publishes one newborn. This does not establish native weighted census inputs, all bands or other building models."
     },
     {
+      "address": "0041b550",
+      "status": "partial",
+      "scope": "Credit the sole surviving tribe in a terminal ordinary group battle",
+      "sources": [
+        "app/combat-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0041b550.c",
+        "tests/live-ground-combat-stat-leaves.test.mjs",
+        "decomp/research/2026-12-05-live-combat-worship-collapse-assessments.md"
+      ],
+      "limits": "Controlled terminal warrior rosters credit only the surviving tribe once, including signed wrap; no winner leaves all counters intact. Native winner selection and other callers and stats are not assessed."
+    },
+    {
       "address": "0041b610",
       "status": "partial",
       "scope": "Start a result-camera request and capture the previous view once",
@@ -4393,6 +4407,21 @@
         "decomp/generated/00466920.c"
       ],
       "limits": "Live planner passes min/max and a current vehicle roster to nearestLiveBoat. Native linked list, exact reservation and CPU ownership providers are separately implemented, not equivalent by this evidence."
+    },
+    {
+      "address": "00466c80",
+      "status": "partial",
+      "scope": "Try a voluntary vehicle exit for a mounted follower near a worship goal",
+      "sources": [
+        "app/person-worship.ts",
+        "app/live-worship.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00466c80.c",
+        "tests/balloon-worship.test.mjs",
+        "decomp/research/2026-12-05-live-combat-worship-collapse-assessments.md"
+      ],
+      "limits": "A blocked exit retains vehicle ownership, occupant count and pose; an authored Mission 22 flow with supplied focus masks exits and receives its reward across Save/Load. Forced exits and other vehicle handling are outside scope."
     },
     {
       "address": "00466d90",
@@ -9619,6 +9648,21 @@
       "limits": "Retained actual native class-1 dispatcher timelines supply the processor body to isolate its post-body stamp. Live elapsed-time adapter stamps the active person after the turn with its turn number, not the native draw counter. Not all dispatch classes, special visits, complete person processing or rendering."
     },
     {
+      "address": "004ed8a0",
+      "status": "partial",
+      "scope": "Assign and advance the shared class-4 allocation byte when loading authored vehicles",
+      "sources": [
+        "app/world-initialization.ts",
+        "app/vehicle-allocation.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004ed8a0.c",
+        "tests/live-authored-vehicle-class-allocation.test.mjs",
+        "decomp/research/2026-12-05-live-combat-worship-collapse-assessments.md"
+      ],
+      "limits": "A Mission 22 balloon and boat get sequential counters despite distinct models and nonconsecutive IDs. Ordinary ticks and migration do not advance the allocation seed. Caps, pools and other classes are outside scope."
+    },
+    {
       "address": "004edae0",
       "status": "partial",
       "scope": "Check secondary pool admission and reserve capacity",
@@ -11150,6 +11194,21 @@
       "limits": "A Mission 6 cast allocates a grounded default wave and requests one impact-local cue 0xa1; supplying the original load bit exercises the shorter force tuple. No native object-class allocation, state/flag update, failure path, browser audio or physical playback is tested."
     },
     {
+      "address": "0050b6f0",
+      "status": "partial",
+      "scope": "Configure the blast wave emitted when a Hut finishes its terrain-collapse path",
+      "sources": [
+        "app/building-runtime.ts",
+        "app/spell-effects-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0050b6f0.c",
+        "tests/live-collapse-wave-leaf.test.mjs",
+        "decomp/research/2026-12-05-live-combat-worship-collapse-assessments.md"
+      ],
+      "limits": "The controlled ground response checks nine wave fields in ordinary and special load modes; sinking produces no wave. Other native callers, how the Hut reaches this phase and subsequent wave damage are outside scope."
+    },
+    {
       "address": "0050b740",
       "status": "partial",
       "scope": "Advance and retire a live Blast wave with a capped radius",
@@ -11767,6 +11826,21 @@
         "tests/live-authored-ground-route.test.mjs"
       ],
       "limits": "Two authored Mission 2 land points separate the ordinary low-result walk-mask branch: missing quarters deny the command, and a complete mask admits it. Coastal and building flags, other native return codes and high result bits are outside scope."
+    },
+    {
+      "address": "005184e0",
+      "status": "partial",
+      "scope": "Initialize grounded combat state 25 after an ordinary warrior enters combat",
+      "sources": [
+        "app/live-people.ts",
+        "app/person-state.ts"
+      ],
+      "evidence": [
+        "decomp/generated/005184e0.c",
+        "tests/live-ground-combat-stat-leaves.test.mjs",
+        "decomp/research/2026-12-05-live-combat-worship-collapse-assessments.md"
+      ],
+      "limits": "An actual grounded warrior entry samples terrain, clears the corresponding 0x400 bit, sets the 0x40200200 flags and resets substate. Special branch and wider combat setup are not assessed."
     },
     {
       "address": "00518560",
