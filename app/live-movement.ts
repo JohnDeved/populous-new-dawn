@@ -527,6 +527,32 @@ export function returnLivePerson(
   return true
 }
 
+// 0x435cb0 attaches the replacement to the selected person. The 0x444f60
+// tail does not reinitialize state 29. Keep the published combat-flight body
+// and let it resume its queue through the normal physics/state handoff.
+export function replaceCombatFlightMove(w: World, u: Unit, id: number) {
+  const p = u.flight
+  if (
+    !p ||
+    p.id !== u.id ||
+    p.class !== 1 ||
+    p.model !== 6 ||
+    p.state !== 29 ||
+    !(p.selectionFlags & 128) ||
+    p.vehicle ||
+    u.lift ||
+    !(p.flags2 & 0x80000) ||
+    p.flags2 & 1 ||
+    w.objectCells.objects.get(u.id) !== p ||
+    (u.native && u.native !== p)
+  )
+    return false
+  const effects = orderEffects(w)
+  clearPersonOrders(w.buildingOrders, p, effects)
+  attachPersonOrder(w.buildingOrders, p, id, 0, effects)
+  return true
+}
+
 export function startLiveOrder(w: World, u: Unit, id: number) {
   const p = u.native ?? createLivePerson(w, u)
   delete u.resident
