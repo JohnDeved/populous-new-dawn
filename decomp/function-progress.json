@@ -2338,6 +2338,21 @@
       "limits": "Actual queue changes invoke native-style configure/recovery and RNG; native loops supply command motion, order effects and actor adapters."
     },
     {
+      "address": "004324c0",
+      "status": "partial",
+      "scope": "Resolve the low-11-bit wrapped direction to an assigned builder approach",
+      "sources": [
+        "app/building-work.ts",
+        "app/live-construction-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004324c0.c",
+        "tests/live-builder-wrapped-heading.test.mjs",
+        "decomp/research/2026-12-05-live-builder-heading-and-population-color.md"
+      ],
+      "limits": "Nineteen controlled timber-carrying visits check the internal heading and signed seam tie. No credit for the octant primitive, heading setter, visible rotation, other native callers, or natural scheduling."
+    },
+    {
       "address": "00432590",
       "status": "partial",
       "scope": "Advance a person's live command and arrival lifecycle",
@@ -4051,6 +4066,22 @@
         "tests/follower-tasks.test.mjs"
       ],
       "limits": "The retained original nearby follow-up cycle executes this predicate after initial nearest acquisition: near Brave, out-of-radius Shaman, near Brave; the same exact focused portable case observes the browser predicate used by ordinary right focus. Initial nearest still uses radius for the Shaman. No exact distance/centering or coordinate-width boundary, category/reserved and owner semantics, original object-chain/camera rendering, or full focus parity."
+    },
+    {
+      "address": "004525d0",
+      "status": "partial",
+      "scope": "Resolve an opaque PAL0-C color for the ordinary population HUD fill",
+      "sources": [
+        "app/hud.tsx",
+        "app/scene-hud-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004525d0.c",
+        "scripts/check-native-hud-population.py",
+        "tests/live-hud-palette-color.test.mjs",
+        "decomp/research/2026-12-05-live-builder-heading-and-population-color.md"
+      ],
+      "limits": "Original fixture colors match the fixed palette, with live population component and frame-updater controls. Dynamic native palette state, other clients, geometry, blink timing and final browser pixels are excluded."
     },
     {
       "address": "00459d00",
