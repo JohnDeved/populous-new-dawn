@@ -25,8 +25,12 @@ export const messageText = (stringId: number) =>
   stringId === PAUSED_MANA_HINT_STRING_ID
     ? native.pausedManaHint.text
     : (Object.values(native.messages).find(m => m.stringId === stringId)?.text ?? '')
-export const messageIcon = (message: CampaignMessage) =>
-  message.flags & 1 ? '/original/message.png' : '/original/message-type1.png'
+export function messageIcon(message: CampaignMessage) {
+  // 0x499e31 creates the Mana reminder with profile 3, then clears replacement flag 1.
+  // 0x49fe22 draws profile 3's sprite 174 regardless. Its saved identifiers survive that flag edit.
+  const manaReminder = message.stringId === PAUSED_MANA_HINT_STRING_ID && message.nativeId === -255
+  return message.flags & 1 || manaReminder ? '/original/message.png' : '/original/message-type1.png'
+}
 export const messageViewPoint = (message: CampaignMessage) =>
   message.view
     ? browserPosition({
