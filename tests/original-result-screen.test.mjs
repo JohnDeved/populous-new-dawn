@@ -13,18 +13,31 @@ const source = readFileSync(new URL('../app/original-result-screen.tsx', import.
 const emitted = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
 }).outputText
-const component = { exports: {} }
-new Function('require', 'module', 'exports', emitted)(name => {
-  if (name === './original-result-ui.json') return { default: native }
-  if (name === './original-result-layout') return layout
-  if (name === './original-result-screen.module.css') return { default: new Proxy({}, { get: (_, key) => key }) }
-  if (name === 'react' || name === 'react/jsx-runtime') return require(name)
-  throw Error(`Unexpected component dependency: ${name}`)
-}, component, component.exports)
-const render = props => renderToStaticMarkup(createElement(component.exports.OriginalResultScreen, {
-  status: 'won', level: 1, player: 1, time: 125, primaryLabel: 'Continue to Mission 2',
-  onPrimary() {}, onSelectLevel() {}, ...props,
-}))
+function loadResult(fontReady = false) {
+  const component = { exports: {} }
+  let stateIndex = 0
+  new Function('require', 'module', 'exports', emitted)(name => {
+    if (name === './original-result-ui.json') return { default: native }
+    if (name === './original-result-layout') return layout
+    if (name === './original-result-screen.module.css') return { default: new Proxy({}, { get: (_, key) => key }) }
+    if (name === 'react/jsx-runtime') return require(name)
+    if (name === 'react') {
+      const react = require(name)
+      if (!fontReady) return react
+      return { ...react, useState: initial => react.useState(stateIndex++ === 1 ? true : initial) }
+    }
+    throw Error(`Unexpected component dependency: ${name}`)
+  }, component, component.exports)
+  return props => {
+    stateIndex = 0
+    return renderToStaticMarkup(createElement(component.exports.OriginalResultScreen, {
+      status: 'won', level: 1, player: 1, time: 125, primaryLabel: 'Continue to Mission 2',
+      onPrimary() {}, onSelectLevel() {}, ...props,
+    }))
+  }
+}
+
+const render = loadResult()
 
 test('result time is a pure live-clock formatter with hours and no wrapping or mutation', () => {
   assert.equal(layout.resultTime(125.9), '00:02:05')
@@ -95,4 +108,24 @@ test('source panel metadata retains independently checked native geometry and gl
     assert.ok(glyph.x >= 0 && glyph.y >= 0 && glyph.x + glyph.w <= native.font.width && glyph.y + glyph.h <= native.font.height)
     assert.equal(glyph.advance,glyph.w)
   }
+})
+
+test('bitmap-ready result headings use the sum of rendered glyph advances', () => {
+  const bitmapRender = loadResult(true)
+  let checked = 0
+  const { headingY, playerY, statusY, contentInset, contentWidth } = native.layout640
+  for (const status of ['won', 'lost']) for (const level of [1, 8, 15, 23, 79, 123]) for (const player of [1, 4]) {
+    const html = bitmapRender({ status, level, player })
+    assert.match(html, /data-font-ready="true"/)
+    for (const [, style, content] of html.matchAll(/<span class="line" style="([^"]*)" role="img" aria-label="[^"]*">(<span class="text"[^>]*>.*?<\/span>)/g)) {
+      const top = Number(style.match(/top:(\d+)px/)?.[1])
+      if (![headingY, playerY, statusY].includes(top)) continue
+      const widths = [...content.matchAll(/<i class="glyph" style="width:(\d+)px/g)].map(match => Number(match[1]))
+      assert.ok(widths.length)
+      const left = Number(style.match(/left:(\d+)px/)?.[1])
+      assert.equal(left, contentInset[0] + Math.trunc((contentWidth - widths.reduce((a, b) => a + b, 0)) / 2))
+      checked++
+    }
+  }
+  assert.equal(checked, 72)
 })
