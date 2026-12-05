@@ -804,6 +804,21 @@
       "limits": "Native case set compares socket selection and later effect states; production separates coordinate/entropy and render lifecycle into browser-owned allocation."
     },
     {
+      "address": "0040b6d0",
+      "status": "partial",
+      "scope": "Clear the dock terrain bit at a live Boat House grounding marker",
+      "sources": [
+        "app/construction-runtime.ts",
+        "app/building-shapes.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0040b6d0.c",
+        "tests/grounded-dock-clear.test.mjs",
+        "decomp/research/2026-12-05-guard-repair-and-dock-leaves.md"
+      ],
+      "limits": "On controlled M20 water, three model-13 orientations preserve unrelated bits and a same-site Guard Tower does not clear the marker. Native full 69-cell search, partner model 14 and prelaunch clear are not verified by this port path."
+    },
+    {
       "address": "0040bbe0",
       "status": "implemented",
       "scope": "Reprice live training from native occupancy and cost rules",
@@ -2740,6 +2755,22 @@
         "scripts/check-native-orders.py"
       ],
       "limits": "Native proof covers queued and immediate attachments; scoped to valid person and read/write slot rights, not model-specific action effects."
+    },
+    {
+      "address": "00436ff0",
+      "status": "partial",
+      "scope": "Reset the staged player patrol cursor without retiring assigned orders",
+      "sources": [
+        "app/person-orders.ts",
+        "app/live-command.ts",
+        "app/selection-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00436ff0.c",
+        "tests/player-patrol.test.mjs",
+        "decomp/research/2026-12-05-guard-repair-and-dock-leaves.md"
+      ],
+      "limits": "Logical cursor finalization and cancellation only; eighth point commits eight orders, subsequent action replaces the route, cancellation leaves movement running. Full 82-byte representation, other callers and arrival logic are separate."
     },
     {
       "address": "00437010",
@@ -7674,6 +7705,21 @@
         "tests/building-workers.test.mjs"
       ],
       "limits": "Slot pruning matches 512 oracle calls with a supplied native eligibility predicate. Live construction uses browser work-order eligibility instead."
+    },
+    {
+      "address": "004ba260",
+      "status": "partial",
+      "scope": "Select eligible idle repair crew in slot order before dispatch",
+      "sources": [
+        "app/building-workers.ts",
+        "app/construction-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004ba260.c",
+        "tests/repair-ready-crew.test.mjs",
+        "decomp/research/2026-12-05-guard-repair-and-dock-leaves.md"
+      ],
+      "limits": "Controlled scheduled versus unscheduled and delay arms skip busy slots, preserve order and respect an existing fetch. Native state-byte gate, entire task histogram and other callers remain outside scope."
     },
     {
       "address": "004ba2c0",
