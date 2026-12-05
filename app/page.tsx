@@ -5,6 +5,7 @@ import { BuildingIcon, GuardPostIcon } from './building-icon'
 import { QueryControlArt } from './query-control.tsx'
 
 import { FullscreenControl } from './fullscreen-control'
+import { ClearanceArtOption } from './clearance-art-option'
 import { OriginalOptions } from './original-options'
 import { isStaySelectedShortcut } from './stay-selected-shortcut'
 import { BrowserHelpTips } from './browser-help-tips'
@@ -862,7 +863,18 @@ export default function Home() {
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [world, update, store, ready, openMenu, menu, cheatsOpen, selectorOpen, syncMessageModal, toggleStaySelected])
+  }, [
+    world,
+    update,
+    store,
+    ready,
+    openMenu,
+    menu,
+    cheatsOpen,
+    selectorOpen,
+    syncMessageModal,
+    toggleStaySelected,
+  ])
   useEffect(() => {
     // N (default record 005d6208: plain press, exact modifier mask 0) issues
     // tribe command 0x68: patrols and area guards continue with their next
@@ -2014,6 +2026,9 @@ export default function Home() {
               }
               compatibility={
                 <>
+                  {engine.current && [18, 19, 22].includes(world.outcome.level) && (
+                    <ClearanceArtOption scene={engine.current} />
+                  )}
                   <p>
                     {world.outcome.level === tutorialLevel
                       ? 'Leave the World View with Return, then learn to move and rotate the camera.'
