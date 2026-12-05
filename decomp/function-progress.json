@@ -6489,6 +6489,35 @@
       "limits": "Live requestTutorial accepts only flags 0x200000/message 603 and stores routeNotice. Native also dispatches unhandled modes and can allocate a message slot; popups are not credited here."
     },
     {
+      "address": "0049a1c0",
+      "status": "implemented",
+      "scope": "Set the force-win latch on the current player tribe",
+      "sources": [
+        "app/campaign-command-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0049a1c0.c",
+        "tests/native-campaign-outcome-latches.test.mjs",
+        "tests/mission5-victory-latch.test.mjs",
+        "decomp/research/2026-12-05-native-convert-and-occupied-footprint.md"
+      ],
+      "limits": "Exact opcode 1170 leaf for valid supported player tribes; preserves all other bits and does not resolve the mission. Separate result consumption and rendering are not credited here."
+    },
+    {
+      "address": "0049a1f0",
+      "status": "implemented",
+      "scope": "Set the force-loss latch on the current player tribe",
+      "sources": [
+        "app/campaign-command-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0049a1f0.c",
+        "tests/native-campaign-outcome-latches.test.mjs",
+        "decomp/research/2026-12-05-native-convert-and-occupied-footprint.md"
+      ],
+      "limits": "Exact opcode 1169 leaf for valid supported player tribes; preserves all other bits and does not resolve the mission. No complete natural Mission 10 or result-screen claim."
+    },
+    {
       "address": "0049a2f0",
       "status": "implemented",
       "scope": "Allocate and initialize a shared indexed XY search slot",
