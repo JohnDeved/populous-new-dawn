@@ -43,6 +43,7 @@ import {
   cancelLiveOrder,
   movementOrder,
   orderEffects,
+  replaceCombatFlightMove,
   replaceLiveTrainingOrders,
   startLiveConstructionOrder,
   startLiveOrder,
@@ -1097,14 +1098,25 @@ function dispatchCommand(
   }
   // Staged and vehicle Move paths were handled earlier. Limit this to
   // ordinary clean ground and do not alter their existing behavior.
-  const to = finalizeOrdinaryMove && model === 3 && !w.orderCursor
-    ? nativePosition(w, p)
-    : undefined
+  const plainMove =
+    model === 3 && !w.orderCursor && !modifiers.ctrlKey && !modifiers.altKey && !modifiers.shiftKey
+  const combatFlightMove =
+    plainMove && w.units.some(u => u.flight?.state === 29 && w.selected.includes(u.id))
+  const to =
+    model === 3 && !w.orderCursor && (finalizeOrdinaryMove || combatFlightMove)
+      ? nativePosition(w, p)
+      : undefined
   const index = to ? ((to.y & 65535) >> 9) * 128 + ((to.x & 65535) >> 9) : -1
-  const ownsOrdinaryMove = to && isStaySelectedDryTarget(
-    p.id, context, { flags: w.land.flags[index], category: w.land.categories[index] },
-    w.land.walkMasks[0], to
-  )
+  const ownsOrdinaryMove =
+    to &&
+    isStaySelectedDryTarget(
+      p.id,
+      context,
+      { flags: w.land.flags[index], category: w.land.categories[index] },
+      w.land.walkMasks[0],
+      to
+    )
+  const plainDryMove = combatFlightMove && ownsOrdinaryMove
   // Non-ground commands retain their existing controller until mixed queues are live.
   w.orderCursor = 0
   const shrine = model === 27 || model === 33 ? context.shrine : undefined
@@ -1182,6 +1194,10 @@ function dispatchCommand(
       continue
     }
     if (friendly && friendly.progress < 1 && !dismantling) assignBuilder(friendly.builders!, u.id)
+    if (plainDryMove && moveOrder && replaceCombatFlightMove(w, u, moveOrder)) {
+      count++
+      continue
+    }
     releaseForPlayerOrder(w, u)
     if (order) {
       if (path) releasePersonRoute(w.motionRoutes, path)
