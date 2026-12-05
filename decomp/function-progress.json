@@ -1826,6 +1826,21 @@
       "limits": "Live overlay composes native-style mesh; harness explicitly permits a browser repair for the original overwritten last triangle on seven-vertex clips."
     },
     {
+      "address": "00423700",
+      "status": "partial",
+      "scope": "Reuse wrapped corner and center points in the selection mesh",
+      "sources": [
+        "app/selection-mesh.ts",
+        "app/drag-overlay.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00423700.c",
+        "tests/selection-native-point-reuse.test.mjs",
+        "decomp/research/2026-12-05-selection-point-and-sector.md"
+      ],
+      "limits": "Live grid reuse merges boundary flags and preserves reference identity; mixed offsets do not share. Scope excludes native pool capacity, sentinel, height ownership and other modes."
+    },
+    {
       "address": "00423900",
       "status": "partial",
       "scope": "Build the native-style drag selection draw queue",
@@ -3391,6 +3406,21 @@
         "scripts/check-native-drag-selection.py"
       ],
       "limits": "The eight-unit low-edge margin and wrapped end cells, compared in 1,024 direct native cases; live selection uses these bounds. Does not imply native cell traversal ordering."
+    },
+    {
+      "address": "004443f0",
+      "status": "partial",
+      "scope": "Classify the live drag overlay angle sector",
+      "sources": [
+        "app/scene-input-runtime.ts",
+        "app/drag-overlay.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004443f0.c",
+        "tests/selection-native-sector.test.mjs",
+        "decomp/research/2026-12-05-selection-point-and-sector.md"
+      ],
+      "limits": "Actual production expression matched all 4,194,304 masked direction and view pairs. Covers the normalized sector only, not unmasked inputs, hit testing, camera rotation or rendered output."
     },
     {
       "address": "00444430",
