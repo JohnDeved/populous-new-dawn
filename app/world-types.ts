@@ -484,6 +484,8 @@ export type World = {
   killCredits: number[][]
   gifts: Gift[]
   giftCounts: Record<Spell, number>
+  // Active native gift markers; absence preserves pre-split checkpoint behavior.
+  giftStocks?: Partial<Record<Spell, number>>
   land: NativeTerrain & Territory
   landVersion: number
   lights: TerrainLights
