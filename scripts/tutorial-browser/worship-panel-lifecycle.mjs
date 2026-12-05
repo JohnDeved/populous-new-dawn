@@ -59,6 +59,16 @@ export default async function worshipPanelLifecycle({ browser, url, output }) {
       finally { audioDiagnosticPending = false }
     }, 250)
     await page.locator('[data-worship-audio-probe]').click()
+    // Capture the terminal audio result while the independent panel checks proceed.
+    // CDP returns this promise by value; no handle or second page read is needed.
+    const acquisition = page.evaluate(async () => {
+      const probe = window.__pndWorshipAudioProbe
+      if (!probe) throw Error('Trusted audio click did not create its probe')
+      while (!probe.result.done || probe.sound.context?.state !== 'closed')
+        await new Promise(resolve => setTimeout(resolve, 25))
+      return { ...probe.result, contextClosed: probe.sound.context.state === 'closed' }
+    }).then(result => ({ result }), error => ({ error }))
+
     await page.mouse.move(10, 10)
     report.setup = await page.evaluate(() => {
       const h = window.worshipLifecycle = window.__pndWorshipPanelFixture.prepare(window.testSceneRef.current)
@@ -133,11 +143,15 @@ export default async function worshipPanelLifecycle({ browser, url, output }) {
       } finally { h.scene.focus = h.focusOriginal; h.scene.onSound = h.soundOriginal; h.scene.onChange = h.changeOriginal }
     })
     assert.equal(report.stale.length, 5); assert.ok(report.stale.every(x => x.unchanged))
-    await page.waitForFunction(() => window.__pndWorshipAudioProbe?.result.done && window.__pndWorshipAudioProbe.sound.context?.state === 'closed')
-    report.acquisitionAudio = await page.evaluate(() => ({
-      ...window.__pndWorshipAudioProbe.result,
-      contextClosed: window.__pndWorshipAudioProbe.sound.context.state === 'closed',
-    }))
+    // Keep the original ten-second post-panel wait as well as the episode's hard deadline.
+    let waitTimer
+    try {
+      const captured = await Promise.race([acquisition, new Promise((_, reject) => {
+        waitTimer = setTimeout(() => reject(Error('Worship audio did not finish and close within 10 seconds after panel checks')), 10000)
+      })])
+      if (captured.error) throw captured.error
+      report.acquisitionAudio = captured.result
+    } finally { clearTimeout(waitTimer) }
     assertWorshipAudio(report.acquisitionAudio)
   } catch (error) {
     failure = error

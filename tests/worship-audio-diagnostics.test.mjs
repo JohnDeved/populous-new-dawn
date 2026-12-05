@@ -32,16 +32,54 @@ test('diagnostics retain cap, terminal assertions and no retry', () => {
   assert.match(source, /assert.equal\(report.status, 'passed'/)
 })
 
-test('audio starts after pause and before panel work but completion remains after every stale assertion', () => {
+test('audio capture begins once before panel work but validation remains after every stale assertion', () => {
   const source = readFileSync(new URL('../scripts/tutorial-browser/worship-panel-lifecycle.mjs', import.meta.url), 'utf8')
-  const pause = source.indexOf("await button('Pause game').click()")
-  const start = source.indexOf('await page.evaluate(installWorshipAudioProbe)')
-  const click = source.indexOf("await page.locator('[data-worship-audio-probe]').click()")
-  const setup = source.indexOf('report.setup = await page.evaluate')
-  const stale = source.indexOf('assert.equal(report.stale.length, 5)')
-  const complete = source.indexOf('await page.waitForFunction(() => window.__pndWorshipAudioProbe')
-  const assertion = source.indexOf('assertWorshipAudio(report.acquisitionAudio)')
-  assert.ok(pause < start && start < click && click < setup && setup < stale && stale < complete && complete < assertion)
+  const ordered = [
+    "await button('Pause game').click()",
+    'await page.evaluate(installWorshipAudioProbe)',
+    "await page.locator('[data-worship-audio-probe]').click()",
+    'const acquisition = page.evaluate',
+    'report.setup = await page.evaluate',
+    'assert.equal(report.stale.length, 5)',
+    'assert.ok(report.stale.every(x => x.unchanged))',
+    'const captured = await Promise.race([acquisition',
+    'if (captured.error) throw captured.error',
+    'report.acquisitionAudio = captured.result',
+    'assertWorshipAudio(report.acquisitionAudio)',
+  ].map(text => source.indexOf(text))
+  assert.ok(ordered.every((offset, index) => offset >= 0 && (index === 0 || ordered[index - 1] < offset)))
   assert.equal(source.match(/page.evaluate\(installWorshipAudioProbe\)/g).length, 1)
   assert.equal(source.match(/data-worship-audio-probe.*click\(\)/g).length, 1)
+  assert.equal(source.match(/const acquisition = page.evaluate/g).length, 1)
+  assert.match(source, /Worship audio did not finish and close within 10 seconds after panel checks'\)\), 10000/)
+  assert.match(source, /clearTimeout\(waitTimer\)/)
+})
+
+test('the actual capture waits for both terminal result and closed AudioContext, and returns unmodified evidence', async () => {
+  const source = readFileSync(new URL('../scripts/tutorial-browser/worship-panel-lifecycle.mjs', import.meta.url), 'utf8')
+  const body = source.match(/const acquisition = page\.evaluate\((async \(\) => \{[\s\S]*?\n    \})\)\.then/)
+  assert.ok(body, 'exact browser capture must resolve by value in a single evaluation')
+  const waiting = []
+  const probe = {
+    result: { trusted: true, enabled: true, matchingSources: 1, done: false },
+    sound: { context: { state: 'running' } },
+  }
+  const evaluate = window => vm.runInNewContext(`(${body[1]})()`, {
+    window,
+    setTimeout: resolve => waiting.push(resolve),
+  })
+  let captured
+  const result = evaluate({ __pndWorshipAudioProbe: probe }).then(value => { captured = value })
+  assert.equal(waiting.length, 1)
+  probe.result.done = true
+  waiting.shift()()
+  await Promise.resolve()
+  assert.equal(waiting.length, 1, 'a terminal probe with a live context is not ready')
+  assert.equal(captured, undefined)
+  probe.sound.context.state = 'closed'
+  waiting.shift()()
+  await result
+  assert.deepEqual({ ...captured }, { ...probe.result, contextClosed: true })
+  assert.equal(probe.result.contextClosed, undefined)
+  await assert.rejects(evaluate({}), /Trusted audio click did not create its probe/)
 })
