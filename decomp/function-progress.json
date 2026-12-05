@@ -1218,6 +1218,22 @@
       "limits": "Authored Mission 3 Blue is above its ordinary housing limit at the sampled hut visit; the clock clears and no birth occurs. The original weighted tribe census, alternate allowance, global flags and hard cap are not established."
     },
     {
+      "address": "0041b330",
+      "status": "partial",
+      "scope": "Calculate housing capacity used by the classic player population meter",
+      "sources": [
+        "app/world-state.ts",
+        "app/page.tsx",
+        "app/capacity-policy.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0041b330.c",
+        "tests/live-player-hud-housing-capacity.test.mjs",
+        "decomp/research/2026-12-05-live-housing-selection-and-repair-assessments.md"
+      ],
+      "limits": "Authored M1 to M3 match static original formula with six base spaces and weighted Hut tiers. Port controls cover ownership, completion and cap. Native transient counters and scalable mode are not established."
+    },
+    {
       "address": "0041b3f0",
       "status": "partial",
       "scope": "Use the active breeding-band cost on a live mature-hut birth",
@@ -7537,6 +7553,38 @@
       "limits": "1,024 direct original work/stage cases with explicitly provided building/overlay and moves; current construction and damage call same arithmetic and stage logic, object ownership outside scope."
     },
     {
+      "address": "004ba590",
+      "status": "partial",
+      "scope": "Reset repair delay at ordinary building damage threshold",
+      "sources": [
+        "app/world-turn.ts",
+        "app/building-runtime.ts",
+        "app/building-damage.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004ba590.c",
+        "tests/live-repair-plan-delay.test.mjs",
+        "decomp/research/2026-12-05-live-housing-selection-and-repair-assessments.md"
+      ],
+      "limits": "Controlled authored Hut tick resets delay to 1200 at threshold, matching the checked-in managed original oracle. Entire native startup and burn caller are not verified."
+    },
+    {
+      "address": "004ba5b0",
+      "status": "partial",
+      "scope": "Preserve the previous repair-plan attacker when the new attacker is unknown",
+      "sources": [
+        "app/world-turn.ts",
+        "app/building-runtime.ts",
+        "app/building-damage.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004ba5b0.c",
+        "tests/live-repair-plan-attacker.test.mjs",
+        "decomp/research/2026-12-05-live-housing-selection-and-repair-assessments.md"
+      ],
+      "limits": "Eight controlled Hut cases distinguish the FF sentinel and threshold timing. Natural attack input, other callbacks and full repair lifecycle not established."
+    },
+    {
       "address": "004ba600",
       "status": "implemented",
       "scope": "Quantize native startup and reincarnation terrain target heights",
@@ -10440,6 +10488,21 @@
         "scripts/check-native-spell-casting.py"
       ],
       "limits": "Range arithmetic and live dispatch are present, but the native spell-range adapter still reconstructs occupancy or flags for some live caster inputs; no complete native range-input ownership claim."
+    },
+    {
+      "address": "004f3200",
+      "status": "partial",
+      "scope": "Veto a marker recruit occupying a mapped Tower",
+      "sources": [
+        "app/computer-runtime.ts",
+        "app/computer-selection.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f3200.c",
+        "tests/live-marker-tower-occupancy-veto.test.mjs",
+        "decomp/research/2026-12-05-live-housing-selection-and-repair-assessments.md"
+      ],
+      "limits": "Five controlled M3 phase-three cases vary inside state and mapped class/model. Native leaf does not check building owner or health. No claim for stale map membership or later route progression."
     },
     {
       "address": "004f3280",
