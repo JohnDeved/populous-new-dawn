@@ -23,6 +23,7 @@ import {
   buildingModel,
   buildingObject,
   buildingSmokePoint,
+  buildingShapeCells,
 } from './building-shapes.ts'
 import { collapseBuildingFaces } from './building-debris.ts'
 import { effect, stepDebrisEffect, moveVisual, sound, depleteTree } from './world-effects.ts'
@@ -37,7 +38,10 @@ import {
 } from './building-damage.ts'
 import { stepBuildingTerrain, stepTerrainCollapse } from './building-terrain.ts'
 import { release } from './world-tasks.ts'
-import { initializeLivePanic } from './live-people.ts'
+import { changeLivePersonState, initializeLivePanic } from './live-people.ts'
+import { objectsInCell } from './object-cells.ts'
+import { clearPersonOrders } from './person-orders.ts'
+import { orderEffects } from './live-movement.ts'
 import { createBuildingSmoke, type BuildingSmoke } from './building-smoke.ts'
 import { random, short } from './native-math.ts'
 import { buildingHp } from './world-rules.ts'
@@ -302,6 +306,30 @@ export function stepBurningBuilding(w: World, b: Building) {
   })
 }
 
+// 00403860 -> 0040c3a0. All nonempty shape cells, including the perimeter.
+function releasePrisonAttackers(w: World, b: Building) {
+  for (const { index } of buildingShapeCells(buildingPose(b))) {
+    const cell = ((index & 127) << 1) | ((index >> 7) << 9)
+    for (const object of objectsInCell(w.objectCells, cell)) {
+      const u = w.units.find(unit => unit.id === object.id)
+      const p = u?.native
+      if (
+        !u ||
+        !p ||
+        p !== object ||
+        p.class !== 1 ||
+        p.state !== 10 ||
+        p.commandStatus !== 19 ||
+        p.workTarget !== b.id
+      )
+        continue
+      clearPersonOrders(w.buildingOrders, p, orderEffects(w))
+      changeLivePersonState(w, u, 41, p) // Honors native reinitialization lock after queue release.
+      p.flags4 = (p.flags4 & ~128) >>> 0
+    }
+  }
+}
+
 export function stepDamagedBuilding(w: World, b: Building) {
   const state = b.damageState!
   state.counter = b.counter
@@ -334,6 +362,12 @@ export function stepDamagedBuilding(w: World, b: Building) {
     notify: () => {},
     removeBuilding: () => {
       if (b.attackTaskMember !== undefined) creditCampaignAttackTask(w, b.attackTaskMember, 1)
+      if (b.kind === 'prison') {
+        // Keep initializer RNG in the same stream as preceding smoke/debris.
+        w.randomState = context.randomState
+        releasePrisonAttackers(w, b)
+        context.randomState = w.randomState
+      }
       b.hp = 0
     },
     sound: () => sound(w, 0x34, b),
