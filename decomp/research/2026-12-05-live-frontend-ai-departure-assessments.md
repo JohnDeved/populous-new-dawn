@@ -44,4 +44,3 @@ Native construction task 9 dispatch subtracts 2 from worker phase at 00497704, c
 Existing parent oracle source scripts/check-native-building-work.py --departure supplies engine boundaries, including animation submission; new test is not a rerun of native instructions. New source calls real final animation adapter. Keep promotions scoped; conservative Partial proposed, with any stronger leaf status requiring explicit decision about delegated side effects. No duplicate game implementation credit.
 
 The checked-in task-9 native reference fixture (1,024 expected cases) was independently replayed by the existing tests/building-work.test.mjs against this same app, not regenerated. It includes 76, 72 and 74 non-restart examples for phases 6, 18 and 19 respectively. Combined focused and adjacent suite 8/8 green, including completed-Hut departure in all four orientations. That last existing test is separate from the supplied-Boat-House trace.
-
