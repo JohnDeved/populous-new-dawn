@@ -2809,6 +2809,22 @@
       "limits": "The actual explicit wait route performs entry and ordinary visits with no random facing on phase zero, retaining eligibility until exact zero. Native struct and other callers are not established."
     },
     {
+      "address": "00439270",
+      "status": "partial",
+      "scope": "Advance the departing worker turn countdown",
+      "sources": [
+        "app/building-work.ts",
+        "app/live-construction-runtime.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00439270.c",
+        "tests/live-builder-departure-leaves.test.mjs",
+        "decomp/research/2026-12-05-live-frontend-ai-departure-assessments.md"
+      ],
+      "limits": "Controlled M7 verifies signed countdown, entry speed and handoff through actual ticks. Other mounted and carried animation states are not established."
+    },
+    {
       "address": "004392a0",
       "status": "partial",
       "scope": "Retain the published timber approach goal and enter harvest on an even near visit",
@@ -2853,6 +2869,38 @@
         "scripts/check-native-building-fetch.py"
       ],
       "limits": "Live task performs the signed decrement even on successful arrival via the common approach helper. Evidence is composed task coverage, not a direct exact original call for this leaf."
+    },
+    {
+      "address": "00439550",
+      "status": "partial",
+      "scope": "Stop an entering Ready construction worker",
+      "sources": [
+        "app/building-work.ts",
+        "app/live-construction-runtime.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00439550.c",
+        "tests/live-builder-departure-leaves.test.mjs",
+        "decomp/research/2026-12-05-live-frontend-ai-departure-assessments.md"
+      ],
+      "limits": "Twenty-four real adapter visits distinguish entry and idle revisit, cargo art and the separate caller vacancy check. Native object identity and special animation states are excluded."
+    },
+    {
+      "address": "00439580",
+      "status": "partial",
+      "scope": "Initialize randomized clear-site departure and check periodic vacancy",
+      "sources": [
+        "app/building-work.ts",
+        "app/live-construction-runtime.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00439580.c",
+        "tests/live-builder-departure-leaves.test.mjs",
+        "decomp/research/2026-12-05-live-frontend-ai-departure-assessments.md"
+      ],
+      "limits": "Twenty-four adapter cases cover Temple and Boat House bearing, RNG, entry and four-turn vacancy. Active routes, other orientations and live model 14 are excluded."
     },
     {
       "address": "00439740",
@@ -3905,6 +3953,21 @@
         "tests/follower-tasks.test.mjs"
       ],
       "limits": "The retained original nearby follow-up cycle executes this predicate after initial nearest acquisition: near Brave, out-of-radius Shaman, near Brave; the same exact focused portable case observes the browser predicate used by ordinary right focus. Initial nearest still uses radius for the Shaman. No exact distance/centering or coordinate-width boundary, category/reserved and owner semantics, original object-chain/camera rendering, or full focus parity."
+    },
+    {
+      "address": "00459d00",
+      "status": "partial",
+      "scope": "Place English main-menu glyph shadows relative to the pointer",
+      "sources": [
+        "app/original-main-menu.tsx",
+        "app/frontend-composition.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00459d00.c",
+        "tests/live-frontend-shadow-parallax.test.mjs",
+        "decomp/research/2026-12-05-live-frontend-ai-departure-assessments.md"
+      ],
+      "limits": "Six full RGBA CPU compositor cases match an independent signed floor reference with real masks. Native clipping, global sprite state and running original or browser pixels are not established."
     },
     {
       "address": "0045efd0",
@@ -10251,6 +10314,21 @@
       "limits": "Three authored Mission 10 Warriors receive supplied orders and a supplied base; the live AI adapter replaces only the unflagged eligible guard order with movement, releases that reference, and preserves state. Flagged and wrong-state holders are unchanged. Does not cover naturally issued opcode 1103, shaman fallback selection, allocation failure or all original linked-list storage."
     },
     {
+      "address": "004f39d0",
+      "status": "partial",
+      "scope": "Include eligible active redirect orders during AI training recruitment",
+      "sources": [
+        "app/computer-selection.ts",
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f39d0.c",
+        "tests/live-training-selector-redirect.test.mjs",
+        "decomp/research/2026-12-05-live-frontend-ai-departure-assessments.md"
+      ],
+      "limits": "Nine controlled training visits distinguish models 11 and 25, disabled orders, rejected states and the separate order-6 route. No natural training or other native callers established."
+    },
+    {
       "address": "004f39f0",
       "status": "partial",
       "scope": "Admit the observed raid settlement release for a living state-33 substate-3 member",
@@ -10513,6 +10591,38 @@
       "limits": "Application covers the supported Mission 3 context and falls back to a reconstructed live Shaman position elsewhere. Native callers may hook the address; complete base-or-origin choice is not identical."
     },
     {
+      "address": "004f61f0",
+      "status": "partial",
+      "scope": "Veto a Preacher in a full flagged production building",
+      "sources": [
+        "app/computer-selection.ts",
+        "app/computer-runtime.ts",
+        "app/campaign-command-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f61f0.c",
+        "tests/live-preacher-selection-leaves.test.mjs",
+        "decomp/research/2026-12-05-live-frontend-ai-departure-assessments.md"
+      ],
+      "limits": "Actual task requests cover Boat House capacity, signed occupancy, masked IDs and ordinary Hut control. Native stale records, every model and natural occupancy are excluded."
+    },
+    {
+      "address": "004f62c0",
+      "status": "partial",
+      "scope": "Include an assigned Preacher with eligible active order model 6",
+      "sources": [
+        "app/computer-selection.ts",
+        "app/computer-runtime.ts",
+        "app/campaign-command-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f62c0.c",
+        "tests/live-preacher-selection-leaves.test.mjs",
+        "decomp/research/2026-12-05-live-frontend-ai-departure-assessments.md"
+      ],
+      "limits": "Forty-five controlled actual task requests cover states, immediate precedence, cursor, matching and disabled commands. Other model parameters and native record pointers are not established."
+    },
+    {
       "address": "004f6440",
       "status": "partial",
       "scope": "Release the defense selection lock only for its owning task.",
@@ -10540,6 +10650,22 @@
         "decomp/research/2026-12-05-live-anchor-target-assessments.md"
       ],
       "limits": "The live mission requests a Tower from an empty matching roster and task list. The native leaf counts several classes of existing and pending records; browser has a boolean and a no-base exception."
+    },
+    {
+      "address": "004f6720",
+      "status": "implemented",
+      "scope": "Read bit zero for AI last-resort Preacher eligibility",
+      "sources": [
+        "app/computer-selection.ts",
+        "app/computer-runtime.ts",
+        "app/campaign-command-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f6720.c",
+        "tests/live-preacher-selection-leaves.test.mjs",
+        "decomp/research/2026-12-05-live-frontend-ai-departure-assessments.md"
+      ],
+      "limits": "All four instructions of the pure bit getter are mapped. Ten controlled real requests separate bit zero from unrelated word bits. The wider selector and other callers are not promoted."
     },
     {
       "address": "004f6730",
@@ -10783,6 +10909,21 @@
         "scripts/check-native-vault.py"
       ],
       "limits": "Current script force path invokes live head/payload; original linked shrine and ownership/effect state not fully reproduced."
+    },
+    {
+      "address": "004fe070",
+      "status": "partial",
+      "scope": "Render ordinary English main-menu glyphs using the shadow bank and per-glyph advance",
+      "sources": [
+        "app/original-main-menu.tsx",
+        "app/frontend-composition.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004fe070.c",
+        "tests/live-frontend-shadow-parallax.test.mjs",
+        "decomp/research/2026-12-05-live-frontend-ai-departure-assessments.md"
+      ],
+      "limits": "Production backdrop matches six full CPU frames across all nine labels; removing advance or text is detected. General queue lifecycle, translated banks and foreground/browser appearance are excluded."
     },
     {
       "address": "004feed0",
