@@ -112,6 +112,7 @@ export function createWorldState(missionNumber = 1, capacityMode: CapacityMode =
     spellCasts: Array.from({ length: 4 }, () => Array(22).fill(0)),
     killCredits: Array.from({ length: 4 }, () => Array(4).fill(0)),
     gifts: [],
+    giftStocks: {},
     giftCounts: {
       blast: 0,
       convertWild: 0,

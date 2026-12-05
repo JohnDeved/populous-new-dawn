@@ -1693,7 +1693,9 @@ export default function Home() {
                       hovered: !undiscovered && hover === s.id,
                       selected: interactive && world.mode === s.id,
                       stock: world.shots[s.id],
-                      gifts: world.giftCounts[s.id],
+                      gifts: world.giftStocks
+                        ? (world.giftStocks[s.id] ?? 0)
+                        : world.giftCounts[s.id],
                       progress: world.manaTribes[player].spellProgress[s.model],
                     })
                   const chooseSpell = () => {
