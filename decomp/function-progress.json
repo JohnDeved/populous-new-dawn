@@ -234,6 +234,21 @@
       "limits": "Live committed site grading writes the four vertices of occupied tiles, follows native minimum/average gates and dock edge lowering, and requests an affected-cell refresh; native imported models/rules within tested shape domain."
     },
     {
+      "address": "004043f0",
+      "status": "partial",
+      "scope": "Resolve the terrain height for a builder’s assigned grading strike",
+      "sources": [
+        "app/building-preparation.ts",
+        "app/live-construction-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004043f0.c",
+        "tests/live-builder-grade-target.test.mjs",
+        "decomp/research/2026-12-05-live-grade-and-tooltip-assessments.md"
+      ],
+      "limits": "Ten controlled builder strikes cover signed target heights and the edge override for both Dock variants. Model 14 is supplied; normal phase assignment, placement, and the second plan-check caller are outside the evidence."
+    },
+    {
       "address": "00404420",
       "status": "implemented",
       "scope": "Calculate the wrapped inside building entrance point",
@@ -3615,7 +3630,7 @@
     {
       "address": "0044a2f0",
       "status": "partial",
-      "scope": "Lay out the ordinary English object-tooltip bitmap glyphs",
+      "scope": "Lay out the ordinary English object-tooltip box and submit its positioned bitmap glyphs",
       "sources": [
         "app/scene-input-runtime.ts",
         "app/tooltip-layout.ts"
@@ -4051,6 +4066,23 @@
         "decomp/research/2026-12-05-live-frontend-ai-departure-assessments.md"
       ],
       "limits": "Six full RGBA CPU compositor cases match an independent signed floor reference with real masks. Native clipping, global sprite state and running original or browser pixels are not established."
+    },
+    {
+      "address": "0045ec10",
+      "status": "partial",
+      "scope": "Partition ordinary English tooltip glyphs at a permitted break and resume the next line",
+      "sources": [
+        "app/tooltip-layout.ts",
+        "app/scene-input-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0045ec10.c",
+        "scripts/check-native-tooltip-layout.py",
+        "tests/fixtures/tooltip-layout.json",
+        "tests/tooltip-wrap-progress.test.mjs",
+        "decomp/research/2026-12-05-live-grade-and-tooltip-assessments.md"
+      ],
+      "limits": "Existing English desktop glyph rows and delimiter or leading-space controls cover continuation. Native buffer and pointer ABI, other languages, narrow widths, and parent submission and framing are excluded."
     },
     {
       "address": "0045efd0",
