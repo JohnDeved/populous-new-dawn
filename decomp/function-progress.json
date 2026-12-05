@@ -2353,6 +2353,21 @@
       "limits": "Nineteen controlled timber-carrying visits check the internal heading and signed seam tie. No credit for the octant primitive, heading setter, visible rotation, other native callers, or natural scheduling."
     },
     {
+      "address": "00432520",
+      "status": "partial",
+      "scope": "Redirect a tested live resting anchor through the marked containing-cell building",
+      "sources": [
+        "app/live-movement.ts",
+        "app/live-construction-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00432520.c",
+        "tests/live-occupied-rest-anchor.test.mjs",
+        "decomp/research/2026-12-05-live-occupied-anchor-and-hud-nearest.md"
+      ],
+      "limits": "Forty controlled calls cover exact occupancy, low-ten-bit reference, wrapping and shape orientation in guard rest and builder restart. The tested builder work goal remains unchanged. Native record ABI, other callers, ordinary scheduling and browser behavior are not established."
+    },
+    {
       "address": "00432590",
       "status": "partial",
       "scope": "Advance a person's live command and arrival lifecycle",
@@ -4049,6 +4064,21 @@
         "scripts/check-native-hud-selection.py"
       ],
       "limits": "The native HUD command reaches this priority query, and the browser uses the nearby bands with a global fallback. The browser helper does not expose the original immediate-global branch selected by a nonzero third argument, and the live roster is supplied by an adapter. The 1,024 authored HUD calls compare composed decisions, not all native entry modes."
+    },
+    {
+      "address": "004518c0",
+      "status": "partial",
+      "scope": "Choose the nearest eligible follower through the ordinary single-person task HUD",
+      "sources": [
+        "app/scene-input-runtime.ts",
+        "app/follower-tasks-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004518c0.c",
+        "tests/live-hud-task-nearest.test.mjs",
+        "decomp/research/2026-12-05-live-occupied-anchor-and-hud-nearest.md"
+      ],
+      "limits": "Twelve controlled Mission 1 HUD-command cases cover strict ties, truncated wrapped distance, cell-center snap, exclusive nearby boundary and eligibility. Native list lifecycle, other parameters, the enclosing HUD caller and browser interaction are not established."
     },
     {
       "address": "00451ac0",
