@@ -1,3 +1,4 @@
+import { stepClearanceLifecycle } from './removable-clearance.ts'
 import { requestAngelStrikePresentation } from './angel-presentation.ts'
 import { processSpyDiscovery } from './live-spy-discovery.ts'
 import { grantLinkedBoatReward } from './vehicle-reward.ts'
@@ -597,6 +598,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
   }
   w.gifts = w.gifts.filter(g => g.remaining > 0)
   stepScenery(w)
+  stepClearanceLifecycle(w)
   // New effects are inserted before the current native list cursor. Their next
   // scheduled visit is on the following turn; a producer can also process immediately.
   const effectCount = w.effects.length,
@@ -1702,19 +1704,28 @@ function stepTurn(w: World, metrics?: { steps: number }) {
           if (u.builder?.person) u.builder.person.heading = u.builder.person.angle = angle
         }
         let reached = Math.hypot(dx, dz) <= length
-        let p =
-          reached
-            ? { x: Math.round(next.x * 256) / 256, z: Math.round(next.z * 256) / 256 }
-            : nativeStep(u, angle, length)
+        let p = reached
+          ? { x: Math.round(next.x * 256) / 256, z: Math.round(next.z * 256) / 256 }
+          : nativeStep(u, angle, length)
         if (!supportsFollower(w, p)) {
           // A route waypoint can be dry while the diagonal step clips a coastal mask.
           // Slide only a loaded fetcher on its own registered route to this plan's door.
           const motion = w.pathfinding.people.get(u.id)
-          const door = work && 'hp' in work && work.id === u.work && work.team === u.team &&
-            work.builders?.includes(u.id) && buildingOutsidePoint(buildingPose(work))
-          const slide = door && motion && motion.goalX === (door.x & 65535) &&
-            motion.goalY === (door.y & 65535) && u.builder?.task === BuilderTask.Fetch &&
-            u.builder.phase === 1 && u.cargo > 0 &&
+          const door =
+            work &&
+            'hp' in work &&
+            work.id === u.work &&
+            work.team === u.team &&
+            work.builders?.includes(u.id) &&
+            buildingOutsidePoint(buildingPose(work))
+          const slide =
+            door &&
+            motion &&
+            motion.goalX === (door.x & 65535) &&
+            motion.goalY === (door.y & 65535) &&
+            u.builder?.task === BuilderTask.Fetch &&
+            u.builder.phase === 1 &&
+            u.cargo > 0 &&
             supportedFetchSlide(u, p, next, point => supportsFollower(w, point))
           if (!slide) {
             clearLivePath(w, u)

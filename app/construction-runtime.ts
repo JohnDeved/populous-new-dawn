@@ -1,3 +1,4 @@
+import { clearanceDecorations } from './removable-clearance.ts'
 import {
   tribeForTeam,
   type World,
@@ -338,7 +339,9 @@ export function prepareBuildingSite(w: World, b: Building, workers: Unit[]) {
         grade: buildingGradeVertices(pose).some(
           v => Math.abs(w.land.heights[v.index] - plan.height) > 1
         ),
-        scenery: scenery.length,
+        scenery:
+          scenery.length +
+          clearanceDecorations(w).filter(d => d.status !== 'retired' && onSite(d)).length,
         friendly: people.filter(u => u.team === b.team && u.work !== b.id).length,
         enemies: people.filter(u => u.team !== b.team).length,
         vehicles: 0,

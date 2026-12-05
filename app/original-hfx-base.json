@@ -1,0 +1,31 @@
+{
+  "width": 64,
+  "height": 32,
+  "source": "hfx0-0.dat",
+  "palette": "pal0-0.dat",
+  "frames": [
+    {
+      "model": 7,
+      "sourceFrame": 2,
+      "x": 1,
+      "y": 1,
+      "w": 20,
+      "h": 15,
+      "anchorX": 10,
+      "anchorY": 15,
+      "rgbaSha256": "2a6411deb1d2f3f5d342e9a278bb8587b0c83a43b5189ff1b7cebcbc7b3e8a02"
+    },
+    {
+      "model": 8,
+      "sourceFrame": 3,
+      "x": 33,
+      "y": 1,
+      "w": 25,
+      "h": 22,
+      "anchorX": 12,
+      "anchorY": 22,
+      "rgbaSha256": "2cbe2c12ad6b90c22d0998e7ebbf0bce894f5e7d04bafbad8a3409cf02373241"
+    }
+  ],
+  "rgbaSha256": "6619354d44926ca7f242f152581cedb187aef4aba5245ea6428280101bf2bd56"
+}
