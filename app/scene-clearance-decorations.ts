@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { hfxBaseDraw } from './hfx-base-draw.ts'
-import art from './original-hfx-base.json'
+import art from './original-hfx-base.json' with { type: 'json' }
 import { spriteBucket, spriteCoordinate } from './projection.ts'
 import { clearanceDecorations } from './removable-clearance.ts'
 import type { GameScene } from './scene.ts'

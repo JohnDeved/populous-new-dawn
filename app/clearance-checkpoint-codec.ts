@@ -72,7 +72,17 @@ export function rebuildCheckpointClearance(world: World, e: Envelope) {
     version: 1,
     decorations: canonical(world.outcome.level).map(s => {
       const { slot, model, status, visit, budget } = rows.get(s.index)!
-      return { slot, model, status, visit, budget, id: -1 - slot, x: s.x, z: s.z, angle: s.angle }
+      return {
+        slot,
+        model,
+        status,
+        ...(visit === undefined ? {} : { visit }),
+        ...(budget === undefined ? {} : { budget }),
+        id: -1 - slot,
+        x: s.x,
+        z: s.z,
+        angle: s.angle,
+      }
     }),
   }
   rebuildClearanceIndex(world)

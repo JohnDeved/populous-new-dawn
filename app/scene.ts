@@ -1051,7 +1051,6 @@ export class GameScene {
       if (this.disposed) return
       if (!flying) this.updateView()
     }
-    updateClearanceDecorations(this)
     this.updateUnitsFrame()
     updateVehiclesFrame(this)
     this.updateBuildingsFrame()
@@ -1110,6 +1109,7 @@ export class GameScene {
   }
 
   private updateUnitsFrame() {
+    updateClearanceDecorations(this)
     stepFollowerGroupDisplay(this.groupDisplay, performance.now() / 1000)
     updateUnitsFrame(this)
   }
