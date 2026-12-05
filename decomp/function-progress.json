@@ -6713,6 +6713,21 @@
       "limits": "Native initializer is entered directly with supplied allocation. Browser owns original model-5/initial animation arithmetic, but does not execute the original pending descriptor stack/linked insertion, terrain flag effects, or light owner."
     },
     {
+      "address": "004a6cc0",
+      "status": "partial",
+      "scope": "Center and jitter packed coordinates of loose logs emitted by live celebration",
+      "sources": [
+        "app/live-people.ts",
+        "app/world-coordinates.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a6cc0.c",
+        "tests/live-celebration-log-jitter.test.mjs",
+        "decomp/research/2026-12-05-live-celebration-training-encounter-assessments.md"
+      ],
+      "limits": "Nine World cases match the two draws at the same packed cell and RNG state, including both seam coordinates and zero cargo. Native site selection, allocator failure, relocation and regrowth are excluded."
+    },
+    {
       "address": "004a6f40",
       "status": "implemented",
       "scope": "Advance the native scheduled per-object tree growth phase",
@@ -10131,6 +10146,38 @@
       "limits": "Live command uses same coarse wrapped location and remaining field; original restricts class6/type6 and visits linked cells, while browser searches its own shrine list."
     },
     {
+      "address": "004f2ac0",
+      "status": "partial",
+      "scope": "Count committed training when an ordinary AI task requests zero trainees",
+      "sources": [
+        "app/computer-runtime.ts",
+        "app/person-orders.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f2ac0.c",
+        "tests/live-training-reservation-count.test.mjs",
+        "decomp/research/2026-12-05-live-celebration-training-encounter-assessments.md"
+      ],
+      "limits": "Controlled M3 production and dispatch compare sibling phases and real command-8 contributions with ineligible controls. Native pointer lifetimes, traversal and natural campaign timing are not established."
+    },
+    {
+      "address": "004f2e20",
+      "status": "implemented",
+      "scope": "Clear the AI Tower suppression bit for campaign opcode 1110",
+      "sources": [
+        "app/campaign-command-runtime.ts",
+        "app/computer-runtime.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f2e20.c",
+        "tests/live-ai-clear-tower-latch.test.mjs",
+        "decomp/research/2026-12-05-live-celebration-training-encounter-assessments.md"
+      ],
+      "limits": "The entire single-write leaf is matched. An authored Mission 8 branch clears only bit 0x400 and the real producer requests a Tower. Other interpreter opcodes and broader campaign timing are not assessed.",
+      "implementationRevision": "7d9a554e35b66a80d4d63923560b523a3c736caa"
+    },
+    {
       "address": "004f2e30",
       "status": "implemented",
       "scope": "Set AI mode flag 0x400 without changing any other mode bit",
@@ -11826,6 +11873,22 @@
         "tests/live-authored-ground-route.test.mjs"
       ],
       "limits": "Two authored Mission 2 land points separate the ordinary low-result walk-mask branch: missing quarters deny the command, and a complete mask admits it. Coastal and building flags, other native return codes and high result bits are outside scope."
+    },
+    {
+      "address": "00518480",
+      "status": "partial",
+      "scope": "Ground ordinary outdoor state-29 encounter participants and reveal a participating spy",
+      "sources": [
+        "app/combat-runtime.ts",
+        "app/live-people.ts",
+        "app/person-state.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00518480.c",
+        "tests/live-encounter-entry-grounding.test.mjs",
+        "decomp/research/2026-12-05-live-celebration-training-encounter-assessments.md"
+      ],
+      "limits": "Both participants ground and the spy returns to its own tribe disguise; a nonparticipant stays unchanged. Direct entry also resets substate. Excludes later progression, mounted encounters and state-25 group battles."
     },
     {
       "address": "005184e0",
