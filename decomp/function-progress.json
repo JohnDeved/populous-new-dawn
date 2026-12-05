@@ -675,6 +675,21 @@
       "limits": "Live training calls active indexed/tail branches; native probe includes invalid-tail handling. Only queue query, not world membership."
     },
     {
+      "address": "00409d40",
+      "status": "partial",
+      "scope": "School reservation cleanup during live person-state initialization",
+      "sources": [
+        "app/person-state.ts",
+        "app/live-building-entry.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00409d40.c",
+        "tests/live-school-reservation-cleanup.test.mjs",
+        "decomp/research/2026-12-05-school-release-and-secondary-expiry.md"
+      ],
+      "limits": "Controlled school reservation through real initializer: new state 1 rebuilds queue/status and state 14 preserves; no-reservation negative. Native state 10, literal pool bytes and ordinary selection not established."
+    },
+    {
       "address": "00409ed0",
       "status": "partial",
       "scope": "Resolve an eligible building occupant's departure owner",
@@ -10010,6 +10025,22 @@
       "limits": "Mission 17 world ticks with its authored Blue Shaman and supplied living Brave or ghost Brave. The real world registers each supplied Brave; rate stays zero through turn 3, then commits 37 for the Shaman or registered ghost arm, 42 for the living addition, and holds through turn 7. This does not establish all census lists, human and computer scaling variants, alternate-game gating, overflow or original binary execution."
     },
     {
+      "address": "004ed530",
+      "status": "partial",
+      "scope": "Release and immediately reuse a naturally expired hut-smoke child slot",
+      "sources": [
+        "app/secondary-effects.ts",
+        "app/hut-smoke-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004ed530.c",
+        "tests/secondary-hut-smoke.test.mjs",
+        "scripts/check-native-secondary-pool.py",
+        "decomp/research/2026-12-05-school-release-and-secondary-expiry.md"
+      ],
+      "limits": "Ordinary model-75 expiry and logical head reuse only. Native pointer ABI, cell/light removal, and campaign opcode 1199 excluded."
+    },
+    {
       "address": "004ed700",
       "status": "partial",
       "scope": "Stamp an eligible ordinary person after its logical visit so its owned animation can advance",
@@ -11881,6 +11912,21 @@
         "tests/live-authored-spell-trail-phases.test.mjs"
       ],
       "limits": "The real burst child preserves object 314, draw 1, state 3 and model-3 flags through the caller override. The caller replaces initial speed and lifetime; RNG, model-55 behavior and pool allocation are not established."
+    },
+    {
+      "address": "0050c260",
+      "status": "partial",
+      "scope": "Decrement positive lifetime of an ordinary flagged hut-smoke child",
+      "sources": [
+        "app/hut-smoke-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0050c260.c",
+        "tests/secondary-hut-smoke.test.mjs",
+        "scripts/check-native-secondary-pool.py",
+        "decomp/research/2026-12-05-school-release-and-secondary-expiry.md"
+      ],
+      "limits": "Positive child budgets 1–16 and zero-transition release without RNG only. Nonpositive timers diverge; native idle and restart branches are not equivalent."
     },
     {
       "address": "0050c380",
