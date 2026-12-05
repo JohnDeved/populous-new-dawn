@@ -299,3 +299,52 @@ test('browser capture retains the same live puff across ordinary Pause latency',
   scene.hutSmokePuffs = new Map([[child.serial, {}]])
   assert.equal(observe({ ids, mode: 'puff' }).ready, false, 'an expired child is never accepted')
 })
+
+test('004ed530: a child expires before its root and its slot can be reused in that same visit', () => {
+  const w = rootWorld()
+  stepSecondaryEffects(w)
+  const owner = w.secondaryEffects
+  const root = owner.roots[4].slot
+  const child = owner.order.find(slot => owner.slots[slot]?.kind === 'hutPuff')
+  assert.notEqual(child, undefined)
+  const serial = owner.slots[child].serial
+  for (let visit = 1; visit <= 16; visit++) {
+    w.turn++
+    stepSecondaryEffects(w)
+    assert.equal(owner.slots[child]?.serial === serial, visit < 16)
+  }
+  assert.equal(owner.slots[root].kind, 'hutRoot')
+  assert.equal(owner.slots[child]?.kind, 'hutPuff')
+  assert.notEqual(owner.slots[child].serial, serial)
+  assert.equal(owner.slots[child].lifetime, 16)
+  assert.deepEqual(owner.order, [child, root])
+  assert.equal(owner.free.includes(child), false)
+})
+
+test('0050c260: ordinary child budgets 1 through 16 decrement without spending either RNG', () => {
+  const w = rootWorld()
+  const owner = (w.secondaryEffects = createSecondaryEffects())
+  const rng = [w.randomState, w.cosmeticRandom.randomState]
+  const animation = owner.animationFrame
+  const turn = w.turn
+  const slots = Array.from({ length: 16 }, (_, index) =>
+    allocateSecondaryEffect(owner, {
+      kind: 'hutPuff',
+      counter: 35,
+      position: { x: 0, y: 0, h: 0 },
+      lifetime: index + 1,
+      frameStart: animation,
+    })
+  )
+  assert.equal(new Set(slots).size, 16)
+  stepSecondaryEffects(w)
+  assert.equal(owner.slots[slots[0]], null)
+  for (let index = 1; index < slots.length; index++) {
+    const child = owner.slots[slots[index]]
+    assert.equal(child.lifetime, index)
+    assert.equal(child.frameStart, animation)
+  }
+  assert.deepEqual([w.randomState, w.cosmeticRandom.randomState], rng)
+  assert.equal(owner.animationFrame, animation)
+  assert.equal(w.turn, turn)
+})
