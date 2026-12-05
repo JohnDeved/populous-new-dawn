@@ -2275,6 +2275,21 @@
       "limits": "Tracked comparison exercises native dispatcher and leaves; live implementation supplies movement/transport ownership and callback paths, not equivalence of every model."
     },
     {
+      "address": "00432da0",
+      "status": "partial",
+      "scope": "Stop command 29 within the ordinary two-axis combined radius",
+      "sources": [
+        "app/person-order-update.ts",
+        "app/person-motion.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00432da0.c",
+        "tests/live-order-leaf-audit.test.mjs",
+        "decomp/research/2026-12-05-live-leaf-assessments.md"
+      ],
+      "limits": "Live even visits agree inside the boundary and reject equality. At the signed coordinate seam the port wraps distance, unlike the original. Other callers and natural seam reachability are not covered."
+    },
+    {
       "address": "00432df0",
       "status": "partial",
       "scope": "Configure per-command live approach and actor state",
@@ -6068,6 +6083,21 @@
       "limits": "Valid allocated slot IDs only. Implemented for established live resting and idle approaches."
     },
     {
+      "address": "0049a630",
+      "status": "partial",
+      "scope": "Measure bitmap-backed result headings from glyph advances",
+      "sources": [
+        "app/original-result-screen.tsx",
+        "app/original-result-ui.json"
+      ],
+      "evidence": [
+        "decomp/generated/0049a630.c",
+        "tests/original-result-screen.test.mjs",
+        "decomp/research/2026-12-05-live-leaf-assessments.md"
+      ],
+      "limits": "Actual bitmap-ready component output matches the sum of rendered Western advances in 72 checks. The native alternate font provider and NUL-terminated UTF-16 loop are not reproduced; not a browser font decode test."
+    },
+    {
       "address": "0049bb20",
       "status": "implemented",
       "scope": "Convert native 32-segment polar samples into live range-ring coordinate deltas",
@@ -6607,6 +6637,21 @@
         "decomp/research/mission23-gifts.md"
       ],
       "limits": "Native broad class5 dispatcher extends beyond the two identified branches; live owns only these scoped scenery moves and cadence."
+    },
+    {
+      "address": "004a66c0",
+      "status": "partial",
+      "scope": "Choose the authored model-45 scenery animation object and descriptor",
+      "sources": [
+        "app/stone-head-animation.ts",
+        "app/animation.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a66c0.c",
+        "tests/stone-head-animation.test.mjs",
+        "decomp/research/2026-12-05-live-leaf-assessments.md"
+      ],
+      "limits": "The actual Mission 1 Bridge head chooses draw 4 and model 45. The native scenery wrapper also sets render flag 0x80, which the port omits. No visual impact or other scenery model equivalence is established."
     },
     {
       "address": "004a6b20",
@@ -10674,6 +10719,22 @@
         "tests/marching-formations.test.mjs"
       ],
       "limits": "Formation logic has tracked native controller comparisons with explicit destination/removal/animation boundaries. Live wrapper supplies browser person ownership and separate pose RNG; no full controller scheduling claim."
+    },
+    {
+      "address": "005016f0",
+      "status": "implemented",
+      "scope": "Arm the live person’s eight-visit marching recruitment delay for an active order",
+      "sources": [
+        "app/person-order-start.ts",
+        "app/live-movement.ts",
+        "app/marching-formations.ts"
+      ],
+      "evidence": [
+        "decomp/generated/005016f0.c",
+        "tests/live-order-leaf-audit.test.mjs",
+        "decomp/research/2026-12-05-live-leaf-assessments.md"
+      ],
+      "limits": "Immediate and queued orders, cancelled and absent entries, and all eight countdown visits are checked. The leaf is only the delay reset, not recruitment or the enclosing order initializer."
     },
     {
       "address": "00501700",

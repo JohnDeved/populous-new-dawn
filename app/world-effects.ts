@@ -1,3 +1,4 @@
+import { addMessage, findMessageSlot, PAUSED_MANA_HINT_STRING_ID } from './messages.ts'
 import { buildingAcquisitionSource } from './building-acquisition-source.ts'
 import { registerSecondaryMarker } from './hut-smoke-runtime.ts'
 import {
@@ -19,7 +20,7 @@ import { SPELLS, TURNS_PER_SECOND } from './world-rules.ts'
 import { nativePosition } from './world-terrain-runtime.ts'
 import { browserPosition } from './world-coordinates.ts'
 import { terrainPointHeight } from './native-terrain.ts'
-import { short } from './native-math.ts'
+import { random, short } from './native-math.ts'
 import { setAnimationObject } from './animation.ts'
 import { addTerrainLight, updateTerrainLights } from './terrain-light.ts'
 import { createSpellTrail } from './spell-trails.ts'
@@ -64,6 +65,22 @@ export function sound(w: World, cue: number, p: Point, owner?: number) {
   return event
 }
 export function requestTutorial(w: World, flags: number, message: number) {
+  if (flags === 0x4000000 && message === PAUSED_MANA_HINT_STRING_ID) {
+    // 0x499dcc / 0x499e15: independent tutorial-category history, before the slot attempt.
+    const history = w.messages.tutorialHistory ?? 0
+    if (history & flags) return
+    w.messages.tutorialHistory = history | flags
+    // The original leaves the replacement index undefined if no aged standard slot exists.
+    // Fail closed; the caller has already consumed the level opportunity.
+    if (findMessageSlot(w.messages) < 0) return
+    const slot = addMessage(w.messages, message, () => random(w.cosmeticRandom))
+    const hint = w.messages.slots[slot]!
+    // 0x499e98–0x499f10: format a normal type-3 slot, then apply the hint profile.
+    hint.flags = (hint.flags & ~0x201) | 0x20000
+    hint.nativeId = -255
+    sound(w, 0xe3, campaignPosition(w, 'blue'))
+    return
+  }
   // 0x499f40 mode 9: a single transient tooltip, not tutorial history.
   if (flags === 0x200000 && message === 603)
     w.routeNotice = { flags, message, serial: (w.routeNotice?.serial ?? 0) + 1 }

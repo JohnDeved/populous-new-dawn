@@ -37,6 +37,7 @@ test('only reward-derived model45 sources are initialized; unrelated head famili
   const w = createWorld(1), head = w.shrines.find(s => s.kind === 'bridge')
   assert.deepEqual(originalStoneHeadSource(1, head), source)
   assert.equal(head.stoneHead.family, 45)
+  assert.deepEqual([head.stoneHead.draw, head.stoneHead.object], [4, 45])
   assert.equal(head.stoneHead.enabled, true)
   assert.equal(w.shrines.find(s => s.kind === 'vault').stoneHead, undefined)
   assert.ok(createWorld(22).shrines.every(s => !s.stoneHead), 'Mode3 does not masquerade as45')

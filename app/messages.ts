@@ -5,6 +5,8 @@ export type CampaignMessage = {
   age: number
   position: number
   serial: number
+  /** Separate script-visible override of the native 16-bit slot serial. */
+  nativeId?: number
   stringId: number
   flags: number
   height: number
@@ -12,10 +14,17 @@ export type CampaignMessage = {
   lifetime: number
   view?: { cell: number; payload: number }
 }
-export type MessageState = { slots: (CampaignMessage | null)[]; nextSerial: number }
+export type MessageState = {
+  slots: (CampaignMessage | null)[]
+  nextSerial: number
+  tutorialHistory?: number
+}
 export const createMessages = (): MessageState => ({ slots: Array(32).fill(null), nextSerial: 0 })
+export const PAUSED_MANA_HINT_STRING_ID = 1187
 export const messageText = (stringId: number) =>
-  Object.values(native.messages).find(m => m.stringId === stringId)?.text ?? ''
+  stringId === PAUSED_MANA_HINT_STRING_ID
+    ? native.pausedManaHint.text
+    : (Object.values(native.messages).find(m => m.stringId === stringId)?.text ?? '')
 export const messageIcon = (message: CampaignMessage) =>
   message.flags & 1 ? '/original/message.png' : '/original/message-type1.png'
 export const messageViewPoint = (message: CampaignMessage) =>
@@ -31,14 +40,8 @@ export function messageStringId(number: number) {
   return message.stringId
 }
 
-// 0x430bd0 / 0x430e40, imported type-3 and Mission 2 type-1 profiles.
-export function addMessage(
-  state: MessageState,
-  stringId: number,
-  drawRandom: () => number,
-  screenHeight = 480,
-  type: 1 | 3 = 3
-) {
+// Slot search is shared with callers that fail closed on saturation.
+export function findMessageSlot(state: MessageState) {
   let slot = state.slots.indexOf(null)
   if (slot < 0) {
     let oldest = 0
@@ -49,9 +52,20 @@ export function addMessage(
         slot = i
       }
     }
-    // Native selection is uninitialized if every occupied slot has age zero.
-    if (slot < 0) throw new Error('No aged notification can be replaced')
   }
+  return slot
+}
+
+// 0x430bd0 / 0x430e40, imported type-3 and Mission 2 type-1 profiles.
+export function addMessage(
+  state: MessageState,
+  stringId: number,
+  drawRandom: () => number,
+  screenHeight = 480,
+  type: 1 | 3 = 3
+) {
+  const slot = findMessageSlot(state)
+  if (slot < 0) throw new Error('No aged notification can be replaced')
   if (type === 1) {
     const prior = state.slots.findIndex(message => message && !(message.flags & 1))
     if (prior >= 0) state.slots[prior] = null
