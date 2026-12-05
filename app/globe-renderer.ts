@@ -22,6 +22,20 @@ import hud from './original-hud.json'
 import effects from './original-effects.json'
 import { lineQuad } from './lightning.ts'
 
+// 0x5168e0: draw the four one-pixel strips inside the rectangle.
+function outlineMarkerRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+) {
+  ctx.fillRect(x, y, w, 1)
+  ctx.fillRect(x + w - 1, y, 1, h)
+  ctx.fillRect(x, y + h - 1, w, 1)
+  ctx.fillRect(x, y, 1, h)
+}
+
 // The world view has its own flat terrain and markers; ordinary models, waves
 // and people sprites belong to the ground renderer.
 export class GlobeRenderer extends THREE.Group {
@@ -290,7 +304,20 @@ export class GlobeRenderer extends THREE.Group {
       if (u.kind === 'shaman' && u.team === 'blue')
         polygon([x - 4, y + 4, x, y - 4, x + 4, y + 4], fill)
       else if (u.kind === 'warrior') polygon([x - 3, y, x, y - 3, x + 3, y, x, y + 3], fill)
-      else {
+      else if (u.kind === 'preacher' || u.kind === 'firewarrior') {
+        // 0x41f680, models 4 and 6. Paint both cross arms before either outline.
+        const cross = u.kind === 'preacher'
+        ctx.fillStyle = fill
+        if (cross) {
+          ctx.fillRect(x - 4, y - 2, 8, 4)
+          ctx.fillRect(x - 2, y - 4, 4, 8)
+        } else ctx.fillRect(x - 4, y - 4, 8, 8)
+        ctx.fillStyle = color(globePalette.outline)
+        if (cross) {
+          outlineMarkerRect(ctx, x - 4, y - 2, 8, 4)
+          outlineMarkerRect(ctx, x - 2, y - 4, 4, 8)
+        } else outlineMarkerRect(ctx, x - 4, y - 4, 8, 8)
+      } else {
         ctx.beginPath()
         ctx.arc(x, y, 3, 0, Math.PI * 2)
         ctx.fillStyle = fill
