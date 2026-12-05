@@ -1321,8 +1321,10 @@ export function computerMarkerOrderCount(
 
 // 0x492090 / 0x4f3720: marker-entry arguments identify guards, not entries to erase.
 export function recallComputerMarkerGuards(w: World, tribe: number, indices: number[]) {
+  const team = campaignTeam(w, tribe)
+  if (team === 'wild') throw new RangeError('Invalid computer tribe')
   // 0x4f6020: a chosen construction base overrides the stored tribe origin.
-  const origin = nativePosition(w, campaignPosition(w, campaignTeam(w, tribe))),
+  const origin = nativePosition(w, campaignPosition(w, team)),
     cell = w.ai.constructionBase ?? ((origin.x >>> 8) & 254) | (origin.y & 0xfe00),
     point = { x: (cell & 254) << 8, y: cell & 0xfe00 }
   for (const index of indices) {
