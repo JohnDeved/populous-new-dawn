@@ -11010,6 +11010,20 @@
       "limits": "Three actual task slots change only the phase plus the separate scheduler cursor. Other generic arguments, recruitment and broader staffing lifecycle excluded."
     },
     {
+      "address": "004f5d20",
+      "status": "partial",
+      "scope": "Use a two-worker recruitment quota and live construction crew minimum",
+      "sources": [
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f5d20.c",
+        "tests/native-ai-construction-leaves.test.mjs",
+        "decomp/research/2026-12-05-native-ai-construction-leaves.md"
+      ],
+      "limits": "Authored Mission 4 requests two ordinary Braves; seven controlled phase-8 cases match the count boundary and retries. Native auxiliary tasks and context writes are excluded."
+    },
+    {
       "address": "004f5d30",
       "status": "partial",
       "scope": "Choose a standable tile for a live CPU Convert target",
@@ -11142,6 +11156,20 @@
         "decomp/research/2026-12-05-live-camera-construction-and-ai-assessments.md"
       ],
       "limits": "Eighteen actual producer requests verify strict threshold and normal model and owner terms. Native allocated class-9 record and prepared-plan chain membership are not established."
+    },
+    {
+      "address": "004f65e0",
+      "status": "partial",
+      "scope": "Release an unprotected assigned Brave when the construction target is gone",
+      "sources": [
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f65e0.c",
+        "tests/native-ai-construction-leaves.test.mjs",
+        "decomp/research/2026-12-05-native-ai-construction-leaves.md"
+      ],
+      "limits": "Controlled phase-7 cancellation returns an assigned, unprotected Brave from state 14 to the same fallback 10. Tribe-wide scan, prior order cleanup, other models, reanchoring and phase-9 continuation remain unverified."
     },
     {
       "address": "004f6720",
