@@ -591,6 +591,8 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         w.shots[gift.reward]++
       // 0x4c2aa0: the separate gift counter increases even at full stock.
       w.giftCounts[gift.reward] = Math.min(15, w.giftCounts[gift.reward] + 1)
+      if (w.giftStocks)
+        w.giftStocks[gift.reward] = Math.min(15, (w.giftStocks[gift.reward] ?? 0) + 1)
       // Proven M1/M2 ordinary rewards already use the native acquisition presentation.
       if (!gift.ordinaryWorship)
         tell(w, `${spell.name} received. ${w.shots[gift.reward]} shots ready.`)

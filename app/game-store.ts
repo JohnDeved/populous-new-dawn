@@ -12,7 +12,7 @@ import { worldEnvironment } from './world-environment.ts'
 import { restoreCapacityPolicy } from './capacity-policy.ts'
 import { rebuildSecondaryLists } from './secondary-effects.ts'
 import { restoreSecondaryEffects } from './hut-smoke-runtime.ts'
-import { createWorld, syncLandscapeObjects, type World } from './model.ts'
+import { createWorld, SPELLS, syncLandscapeObjects, type World } from './model.ts'
 import { missionNumbers } from './mission-data.ts'
 import { initializeVaultKnowledge } from './vault-appearance.ts'
 import { discardInvalidResidents } from './building-resident.ts'
@@ -86,6 +86,16 @@ function requireCurrentCheckpoint(world: World) {
     buildingIds.add(id)
   }
   if (
+    (world.giftStocks !== undefined &&
+      (world.giftStocks === null ||
+        Object.getPrototypeOf(world.giftStocks) !== Object.prototype ||
+        !Object.entries(world.giftStocks).every(
+          ([spell, count]) =>
+            SPELLS.some(spec => spec.id === spell) &&
+            Number.isInteger(count) &&
+            count >= 0 &&
+            count <= 15
+        ))) ||
     !validSceneryProvenance(world) ||
     !(world.objectCells.heads instanceof Float64Array) ||
     !world.secondaryEffects ||

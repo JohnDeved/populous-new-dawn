@@ -119,7 +119,9 @@ export function SpellTestMenu({
               hovered: false,
               selected: world.mode === spell.id,
               stock,
-              gifts: world.giftCounts[spell.id],
+              gifts: world.giftStocks
+                ? (world.giftStocks[spell.id] ?? 0)
+                : world.giftCounts[spell.id],
               progress: 0,
             })
           return (

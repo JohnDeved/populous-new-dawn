@@ -806,7 +806,13 @@ export function cast(w: World, spell: Spell, p: Point, personId?: number, retain
   release(w, shaman)
   // Releasing a browser fight/task must not discard its native animation phase.
   if (person) shaman.native = person
+  const stockBefore = w.shots[spell] & 15
   beginCast(w, shaman, spell, p, direct ? personId : undefined)
+  // Player stock command 0x51 also spends its active gift marker.
+  if (w.giftStocks && (w.shots[spell] & 15) === stockBefore - 1) {
+    const active = w.giftStocks[spell] ?? 0
+    if (active > 0) w.giftStocks[spell] = active - 1
+  }
   if (!retain) w.mode = null
   return true
 }
