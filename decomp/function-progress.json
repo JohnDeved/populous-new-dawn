@@ -6352,6 +6352,21 @@
       "limits": "Retained original executes null/non-null global pointer probes. Actual mission query observes an intact Prison versus real destruction after supplied prior damage. Not native pointer lifetime, timer or cadence parity, or combat."
     },
     {
+      "address": "00499970",
+      "status": "implemented",
+      "scope": "Gate the unused-mana tutorial reminder to original levels 6–10 while its level flag is clear",
+      "sources": [
+        "app/world-turn.ts",
+        "app/mana.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00499970.c",
+        "tests/native-full-mana-hint-gate.test.mjs",
+        "decomp/research/2026-12-05-unused-mana-hint-gate.md"
+      ],
+      "limits": "Only the signed level interval and suppression flag predicate. No assessment of the enclosing mana distribution, message rendering or unrelated tutorial paths."
+    },
+    {
       "address": "00499d90",
       "status": "partial",
       "scope": "Request the supported transient route-recovery tooltip",
