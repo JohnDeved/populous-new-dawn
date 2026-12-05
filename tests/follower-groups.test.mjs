@@ -147,7 +147,7 @@ test('scene owner gates masks/transitions, keeps native recall predicate and foc
   const scene = {
     world, overviewStage: null, overviewActive: false, groupDisplay: createFollowerGroupDisplay(),
     focus: (point, options) => calls.push(['focus', point, options]),
-    objectPanels: { open: id => calls.push(['panel', id]) },
+    objectPanels: { open: (id, immediate = false) => calls.push(['panel', id, immediate]) },
     onChange: () => calls.push(['change']),
   }
   world.selected = [ids[2], ids[3]]
@@ -167,10 +167,19 @@ test('scene owner gates masks/transitions, keeps native recall predicate and foc
   people[2].native.flags4 |= 128
   assert.equal(followerGroup(scene, { slot: 1, action: 'recall', additive: false, focus: true }), true)
   assert.deepEqual(calls.map(call => call[0]), ['focus', 'panel', 'change'])
-  assert.deepEqual(calls[1], ['panel', ids[2]], 'camera target ignores availability')
+  assert.deepEqual(calls[1], ['panel', ids[2], true], 'Alt opens the outdoor member panel immediately even when recall excludes that member')
   assert.deepEqual(calls[0][2], { animate: true })
   assert.deepEqual(world.selected, [ids[3]])
   assert.deepEqual([...scene.groupDisplay.timers], [6, 0, 0, 0, 0, 0], 'an accepted group key shows its numbers')
+  // Indoor focus can resolve a different native panel. Do not fast-open the
+  // fallback person panel just because its browser and native owners disagree.
+  for (const [inside, flags2] of [[77, 0], [null, 0x800000]]) {
+    people[2].inside = inside
+    people[2].native.flags2 = flags2
+    calls.length = 0
+    assert.equal(followerGroup(scene, { slot: 1, action: 'recall', additive: false, focus: true }), true)
+    assert.deepEqual(calls[1], ['panel', ids[2], false])
+  }
   // Globe overview: like HUD selection, plain recall waits; Alt focus may leave it.
   scene.overviewActive = true
   world.selected = []
