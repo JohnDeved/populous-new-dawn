@@ -120,6 +120,7 @@ export function campaignCommand(
       1102: 1,
       1108: 6,
       1109: 0,
+      1110: 0,
       1112: 0,
       1117: 0,
       1196: 1,
@@ -585,6 +586,10 @@ export function campaignCommand(
     w.ai.flags = (w.ai.flags | 0x400) >>> 0
     return
   }
+  if (opcode === 1110) {
+    w.ai.flags = (w.ai.flags & ~0x400) >>> 0
+    return
+  }
   if (opcode === 1204) {
     if (args[0] === 1022) w.manaWorld.gameFlags = (w.manaWorld.gameFlags & ~0x40) >>> 0
     else if (args[0] === 1023) w.manaWorld.gameFlags = (w.manaWorld.gameFlags | 0x40) >>> 0
@@ -1032,6 +1037,11 @@ export function campaignRules(w: World) {
       1004,
       1019,
     ]
+  }
+  if (w.outcome.level === 8 && tribe === 1) {
+    // Dakini's nonzero-turn EVERY511 group, including the completed-Hut gate.
+    if (!w.turn) return
+    boundCampaignScript.codes = [12, 1003, ...script.codes.slice(621, 706), 1004, 1019]
   }
   // ponytail: bind reviewed statements with their original enclosing conditions and real hosts.
   runScript(boundCampaignScript, w.ai, {
