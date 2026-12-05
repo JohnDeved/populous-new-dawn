@@ -19,6 +19,10 @@
     "flags": 64,
     "icon": 171
   },
+  "pausedManaHint": {
+    "stringId": 1187,
+    "text": "Shaman, you are wasting Mana that you could use to charge up other spells. Right-click on a spell's icon to begin charging it."
+  },
   "messages": {
     "140": {
       "stringId": 1220,

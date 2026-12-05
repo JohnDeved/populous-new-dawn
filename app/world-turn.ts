@@ -1146,7 +1146,8 @@ function stepTurn(w: World, metrics?: { steps: number }) {
     const buildings = schools.map(b => buildingAdmission(w, b))
     distributeMana(w.manaWorld, tribe, buildings, {
       // 0x499970 only permits its tutorial reminder on original levels 6–10.
-      shouldNotifyFull: () => false,
+      shouldNotifyFull: () =>
+        w.outcome.level >= 6 && w.outcome.level <= 10 && !(w.manaWorld.levelFlags & 0x1000000),
       notify: (flags, message) => requestTutorial(w, flags, message),
     })
     buildings.forEach((b, i) => {
