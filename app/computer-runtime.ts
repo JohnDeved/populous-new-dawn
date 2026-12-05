@@ -1272,11 +1272,12 @@ function stepComputerConstruction(w: World, tribe: number, index: number) {
   }
 }
 
-export function computerMarkerOrderCount(
+function scanComputerMarkerOrders(
   w: World,
   tribe: number,
   marker: number,
-  secondary: number
+  secondary: number,
+  visit?: (u: Unit, p: LivePerson) => void
 ) {
   const level = missionData(w.outcome.level).level
   const team = campaignTeam(w, tribe),
@@ -1301,10 +1302,55 @@ export function computerMarkerOrderCount(
       flags & 0x800
         ? matches(position, primary)
         : flags & 1 && (matches(position, primary) || matches(position, alternate))
-    )
+    ) {
       count++
+      visit?.(u, p)
+    }
   }
   return count
+}
+
+export function computerMarkerOrderCount(
+  w: World,
+  tribe: number,
+  marker: number,
+  secondary: number
+) {
+  return scanComputerMarkerOrders(w, tribe, marker, secondary)
+}
+
+// 0x492090 / 0x4f3720: marker-entry arguments identify guards, not entries to erase.
+export function recallComputerMarkerGuards(w: World, tribe: number, indices: number[]) {
+  const team = campaignTeam(w, tribe)
+  if (team === 'wild') throw new RangeError('Invalid computer tribe')
+  // 0x4f6020: a chosen construction base overrides the stored tribe origin.
+  const origin = nativePosition(w, campaignPosition(w, team)),
+    cell = w.ai.constructionBase ?? ((origin.x >>> 8) & 254) | (origin.y & 0xfe00),
+    point = { x: (cell & 254) << 8, y: cell & 0xfe00 }
+  for (const index of indices) {
+    if (index === -1) continue
+    const entry = w.ai.markerEntries[index]
+    if (!entry) throw new RangeError('Invalid computer marker entry')
+    if (entry.marker === -1) continue
+    scanComputerMarkerOrders(w, tribe, entry.marker, entry.secondary, (u, p) => {
+      // 0x43b2a0 allocates before touching the guard, then replaces all orders.
+      const id = allocatePersonOrder(w.buildingOrders)
+      if (!id) return
+      prepareMovementOrder(w.buildingOrders.records[id], point, 0, w.land, buildingId =>
+        buildingOutsidePoint(buildingPose(w.buildings.find(b => b.id === buildingId)!))
+      )
+      p.flags2 = (p.flags2 | 0x10) >>> 0
+      p.commandCursor = 0
+      const effects = orderEffects(w)
+      for (let slot = 0; slot < 8; slot++)
+        if (p.commands[slot]) removePersonOrder(w.buildingOrders, p, slot, effects)
+      if (p.immediateCommand) removePersonOrder(w.buildingOrders, p, -1, effects)
+      p.flags2 = (p.flags2 & ~0x8000000) >>> 0
+      p.flags3 = (p.flags3 & ~0x200) >>> 0
+      attachPersonOrder(w.buildingOrders, p, id, 0, effects)
+      adoptLiveOrders(w, u, p)
+    })
+  }
 }
 
 function allocateComputerSpell(w: World, u: Unit, model: number, cell: number) {
