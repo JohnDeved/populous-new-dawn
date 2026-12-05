@@ -92,7 +92,7 @@ import { residentPerson, retainHutResident } from './building-resident.ts'
 import { unitKindFromModel } from './unit-kinds.ts'
 import { stepTowerFirewarrior } from './firewarrior.ts'
 
-type EntryPerson = LivePerson & { savedVehicle: number; orderDelay: number }
+type EntryPerson = LivePerson & { savedVehicle: number }
 export interface BuildingEntry {
   person: EntryPerson
   orders: OrderPool
@@ -103,7 +103,7 @@ function unsupported(): never {
   throw new Error('Building entry reached an unported world consumer')
 }
 const person = (w: World, u: Unit): EntryPerson =>
-  Object.assign(createLivePerson(w, u), { savedVehicle: 0, orderDelay: 0 })
+  Object.assign(createLivePerson(w, u), { savedVehicle: 0 })
 
 function begin(w: World, u: Unit, b: Building): BuildingEntry | undefined {
   const p = u.native ?? person(w, u),
@@ -743,6 +743,9 @@ export function stepLiveTraining(w: World, b: Building) {
   for (const u of created) {
     if (u.hp <= 0) continue
     const p = u.entry!.person
+    // Conversion marks ghost replacements on the native person record. Publish
+    // that identity before browser census, orders, and rendering consume it.
+    if (p.flags4 & 0x800) u.ghost = true
     adoptLiveOrders(w, u, p)
     registerLivePerson(w, p)
     // Conversion sets flag 16: the first person visit initializes the inherited

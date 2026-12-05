@@ -31,6 +31,12 @@ import {
   type Point,
 } from './model'
 import { command, guardPostClick, removeHoveredGuardPost } from './live-command.ts'
+import {
+  leaveOrdinaryMoveOwner,
+  observeOrdinaryMoveOwner,
+  startOrdinaryMoveOwner,
+} from './stay-selected-move-owner.ts'
+import { dispatchOrdinarySceneRelease } from './stay-selected-scene-command.ts'
 import { removeOwnedSwamp } from './swamp-removal.ts'
 import { requestSpyDiscovery } from './live-spy-discovery.ts'
 import { focusHudPerson } from './hud-selection.ts'
@@ -192,7 +198,11 @@ export function pick(
   return pickRuntimeTerrain(scene, metrics)?.point ?? null
 }
 
-export function pickWorldObject(scene: GameScene, event: { clientX: number; clientY: number }) {
+export function pickWorldObject(
+  scene: GameScene,
+  event: { clientX: number; clientY: number },
+  purpose?: 'inspection'
+) {
   const rect = scene.renderer.domElement.getBoundingClientRect()
   if (scene.overviewActive) {
     return (
@@ -213,6 +223,11 @@ export function pickWorldObject(scene: GameScene, event: { clientX: number; clie
     )
   }
   const id = scene.picking.pick(event)
+  // A direct shrine hit should not open a nearby transport's panel.
+  if (purpose === 'inspection') {
+    const shrine = scene.world.shrines.find(s => s.id === id)
+    if (shrine) return shrine
+  }
   const nearbyVehicle = scene.world.vehicles.find(v => {
       const g = scene.vehicleMeshes.get(v.id)
       if (!v.active || !g?.visible) return false
@@ -233,10 +248,29 @@ export function pickWorldObject(scene: GameScene, event: { clientX: number; clie
   )
 }
 
+function ordinaryMoveContext(scene: GameScene) {
+  const world = scene.world
+  return {
+    scene,
+    world,
+    canvas: scene.renderer.domElement,
+    readCanvasBounds: () => scene.renderer.domElement.getBoundingClientRect(),
+    selected: world.selected,
+    ordinary: scene.isCurrent() && !scene.modalSuspended && !scene.messageModal &&
+      !scene.overviewActive && !scene.overviewStage && !world.mode &&
+      !world.inputMask && !world.paused && world.status === 'playing',
+  }
+}
+
 export function pointerDown(scene: GameScene, event: PointerEvent) {
   // 004aa1c0: an open message box only takes a left release on the box itself.
   if (scene.modalSuspended || scene.messageModal) return
-  scene.pointerGesture = { pointerId: event.pointerId, button: event.button, moved: false }
+  // A second physical pointer cannot take over an already captured gesture.
+  if (scene.pointerGesture && scene.pointerGesture.pointerId !== event.pointerId) return
+  const owner = scene.staySelectedOrdinaryMove
+    ? startOrdinaryMoveOwner(ordinaryMoveContext(scene), event)
+    : undefined
+  scene.pointerGesture = { pointerId: event.pointerId, button: event.button, moved: false, owner }
   scene.pointerButtons = event.buttons
   if (
     event.button === 2 &&
@@ -248,7 +282,7 @@ export function pointerDown(scene: GameScene, event: PointerEvent) {
   ) {
     if (event.currentTarget === scene.renderer.domElement)
       requestSpyDiscovery(scene.world, scene.picking.pickPerson(event))
-    const object = scene.pickUnit(event) ?? scene.pickWorldObject(event)
+    const object = scene.pickUnit(event) ?? scene.pickWorldObject(event, 'inspection')
     const vehicle = scene.world.vehicles.find(v => v.id === object?.id && v.active)
     if (
       object &&
@@ -315,7 +349,9 @@ export function pointerDown(scene: GameScene, event: PointerEvent) {
 
 export function pointerMove(scene: GameScene, event: PointerEvent) {
   if (scene.modalSuspended) return
+  if (scene.pointerGesture && scene.pointerGesture.pointerId !== event.pointerId) return
   scene.pointerButtons = event.buttons
+  if (scene.pointerGesture?.owner) observeOrdinaryMoveOwner(scene.pointerGesture.owner, event)
   scene.pointerScreen = { clientX: event.clientX, clientY: event.clientY }
   if (
     !scene.world.inputMask &&
@@ -401,11 +437,13 @@ export function pointerUp(scene: GameScene, event: PointerEvent) {
   queueBuildingInspection(scene, event, 'up')
   scene.pointerButtons = event.buttons
   if (!(event.buttons & 6)) scene.globeMotion.dragging = false
-  if (scene.world.inputMask || scene.overviewStage) return
-  if (event.button === 0) scene.updateDrag(event)
+  const blocked = scene.world.inputMask || scene.overviewStage
+  if (!blocked && event.button === 0) scene.updateDrag(event)
   const drag = scene.drag
   scene.drag = null
   scene.dragActive.value = false
+  if (drag) scene.selectionOverlay.visible = false
+  if (blocked || (event.button === 0 && drag && scene.overviewActive)) return
   if (event.button === 0 && drag?.active && !scene.world.mode) {
     selectArea(
       scene.world,
@@ -528,7 +566,18 @@ export function pointerUp(scene: GameScene, event: PointerEvent) {
       selectUnit(scene.world, clickedUnit.id, scene.down.extend)
     } else if (scene.world.selected.length) {
       const selected = scene.world.selected.slice()
-      if (command(scene.world, p, event)) {
+      const accepted = gesture.owner
+        ? dispatchOrdinarySceneRelease(
+            gesture.owner,
+            () => ordinaryMoveContext(scene),
+            event,
+            p,
+            !picked && !pickedId && modelId == null && !clickedUnit && !('id' in p),
+            scene.staySelectedOrdinaryMove,
+            () => scene.world
+          )
+        : command(scene.world, p, event)
+      if (accepted) {
         const marker = commandMarkerPoint(nativePosition(scene.world, p), picked?.id ?? 0)
         if (marker) effect(scene.world, 'orderMarker', browserPosition(marker))
         scene.acknowledgePointer(picked?.id ?? 0)
@@ -587,6 +636,8 @@ export function keyDown(scene: GameScene, event: KeyboardEvent) {
   if (event.ctrlKey) scene.keys.add('control')
   if (event.shiftKey) scene.keys.add('shift')
   if (bookmark >= 0) {
+    // Buffered native bookmark bindings consume press edges, not held repeats.
+    if (event.repeat) return
     cameraBookmark(scene, bookmark, event.shiftKey)
     event.preventDefault()
     return
@@ -623,12 +674,16 @@ export function cancelPointerGesture(scene: GameScene, pointerId?: number) {
 export function installInputListeners(scene: GameScene, minimap: HTMLCanvasElement) {
   scene.listen(scene.renderer.domElement, 'pointerdown', scene.pointerDown)
   scene.listen(scene.renderer.domElement, 'pointermove', scene.pointerMove)
-  scene.listen(scene.renderer.domElement, 'pointerleave', () => {
+  scene.listen(scene.renderer.domElement, 'pointerleave', e => {
+    scene.pointerGesture?.owner && leaveOrdinaryMoveOwner(scene.pointerGesture.owner, e as PointerEvent)
     scene.hoveredObject = null
     scene.pointerScreen = null
     scene.pointer = null
     scene.pointerState = ''
   })
+  scene.listen(scene.renderer.domElement, 'lostpointercapture', e =>
+    scene.pointerGesture?.owner && leaveOrdinaryMoveOwner(scene.pointerGesture.owner, e as PointerEvent)
+  )
   scene.listen(scene.renderer.domElement, 'pointerup', scene.pointerUp)
   scene.listen(scene.renderer.domElement, 'pointercancel', e =>
     cancelPointerGesture(scene, (e as PointerEvent).pointerId)
@@ -841,10 +896,17 @@ export function acknowledgePointer(scene: GameScene, target: number) {
 export function renderTooltip(scene: GameScene, metrics?: PointerFrameMetrics) {
   const start = metrics ? performance.now() : 0
   try {
-    const output = scene.tooltipController?.output,
+    const owner = scene.tooltipController,
+      output = owner?.output,
       state = output ?? scene.tooltip,
       ordinary = output?.kind === 'object',
-      pointer = ordinary ? output.pointer : null,
+      sample = scene.tooltipInput,
+      // A repaint can change the picked surface before the next controller visit.
+      // Suppress stale drawing without consuming the original owner's dwell.
+      pointer =
+        ordinary && sample?.route === 'world' && sample.picked === owner?.key
+          ? output.pointer
+          : null,
       object = ordinary ? null : worldTooltipObject(scene.world, state.target),
       element = scene.tooltipElement
     element.hidden =

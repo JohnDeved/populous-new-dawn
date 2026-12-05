@@ -22,10 +22,24 @@ import hud from './original-hud.json'
 import effects from './original-effects.json'
 import { lineQuad } from './lightning.ts'
 
+// 0x5168e0: draw the four one-pixel strips inside the rectangle.
+function outlineMarkerRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+) {
+  ctx.fillRect(x, y, w, 1)
+  ctx.fillRect(x + w - 1, y, 1, h)
+  ctx.fillRect(x, y + h - 1, w, 1)
+  ctx.fillRect(x, y, 1, h)
+}
+
 // The world view has its own flat terrain and markers; ordinary models, waves
 // and people sprites belong to the ground renderer.
 export class GlobeRenderer extends THREE.Group {
-  map = new THREE.DataTexture(new Uint8Array(1024 * 1024 * 4), 1024, 1024)
+  map = new THREE.DataTexture(new Uint8Array(4), 1, 1)
   land = new THREE.Mesh(
     new THREE.BufferGeometry(),
     new THREE.ShaderMaterial({
@@ -101,6 +115,8 @@ export class GlobeRenderer extends THREE.Group {
       object.renderOrder = 10000 + i
     })
     this.visible = false
+    // Until the real atlas is ready, never submit (and upload) the placeholder.
+    this.land.visible = false
   }
   // Drag parallax uses clamped velocity, even when the map moves farther.
   moveStars(position: { x: number; y: number }, delta?: { x: number; y: number }) {
@@ -116,12 +132,17 @@ export class GlobeRenderer extends THREE.Group {
   update(view: GlobeView, world: World, textures: TerrainTextures) {
     this.moveStars(view)
     if (
+      !this.atlas ||
       this.version !== world.landVersion ||
       !world.land.shadows.every((v, i) => v === this.shadows[i])
     ) {
-      this.atlas = terrainAtlas(world.land, textures, this.atlas, 8)
+      const previous = this.atlas
+      this.atlas = terrainAtlas(world.land, textures, previous, 8)
       if (this.atlas.updated) {
-        this.map.image.data = this.atlas.pixels
+        if (!previous) {
+          this.map.image = { data: this.atlas.pixels, width: 1024, height: 1024 }
+          this.land.visible = true
+        }
         this.map.needsUpdate = true
       }
       this.version = world.landVersion
@@ -283,7 +304,20 @@ export class GlobeRenderer extends THREE.Group {
       if (u.kind === 'shaman' && u.team === 'blue')
         polygon([x - 4, y + 4, x, y - 4, x + 4, y + 4], fill)
       else if (u.kind === 'warrior') polygon([x - 3, y, x, y - 3, x + 3, y, x, y + 3], fill)
-      else {
+      else if (u.kind === 'preacher' || u.kind === 'firewarrior') {
+        // 0x41f680, models 4 and 6. Paint both cross arms before either outline.
+        const cross = u.kind === 'preacher'
+        ctx.fillStyle = fill
+        if (cross) {
+          ctx.fillRect(x - 4, y - 2, 8, 4)
+          ctx.fillRect(x - 2, y - 4, 4, 8)
+        } else ctx.fillRect(x - 4, y - 4, 8, 8)
+        ctx.fillStyle = color(globePalette.outline)
+        if (cross) {
+          outlineMarkerRect(ctx, x - 4, y - 2, 8, 4)
+          outlineMarkerRect(ctx, x - 2, y - 4, 4, 8)
+        } else outlineMarkerRect(ctx, x - 4, y - 4, 8, 8)
+      } else {
         ctx.beginPath()
         ctx.arc(x, y, 3, 0, Math.PI * 2)
         ctx.fillStyle = fill
@@ -404,7 +438,10 @@ export class GlobeRenderer extends THREE.Group {
   }
 
   dispose() {
+    this.land.visible = false
     this.map.dispose()
+    this.map.image = { data: new Uint8Array(0), width: 0, height: 0 }
+    this.atlas = undefined
     this.markers.material.map!.dispose()
     for (const object of [this.land, this.stars, this.markers]) {
       object.geometry.dispose()

@@ -292,8 +292,7 @@ test('Mission 6 Chumara converts Blue and retires its first mixed raid by return
   assert.deepEqual(originalMembers, [367, 368, 449, 425])
   const personOf = u => u && (u.flight ?? u.fight?.motion ?? u.native ?? u.entry?.person ?? u.builder?.person)
   const conversions = new Map([
-    [8097, [289, 549]], [8191, [290, 572]],
-    [8193, [282, 575]], [8246, [291, 595]],
+    [8097, 289], [8191, 290], [8193, 282], [8246, 291],
   ])
   let convertedCount = 0, firstAnchors = 0, emptyRetries = 0
   while (raiding.turn < 8371) {
@@ -301,8 +300,9 @@ test('Mission 6 Chumara converts Blue and retires its first mixed raid by return
       beforeBlue = raiding.units.filter(u => u.team === 'blue').map(u => u.id),
       priorRetries = restoredAttack.retries, priorTarget = restoredAttack.target,
       shamanBeforeHp = beforeUnits.get(95)?.hp,
-      nextConversion = conversions.get(raiding.turn + 1),
-      victim = nextConversion && beforeUnits.get(nextConversion[0]),
+      oldId = conversions.get(raiding.turn + 1),
+      previousSerial = raiding.soundSerial,
+      victim = beforeUnits.get(oldId),
       victimBefore = victim && { hp: victim.hp, state: personOf(victim)?.state }
     tick(raiding, 1 / 12)
     assert.deepEqual(restoredAttack.members, originalMembers)
@@ -318,9 +318,20 @@ test('Mission 6 Chumara converts Blue and retires its first mixed raid by return
       assert.ok(orders.every(order => order === orders[0]))
       assert.deepEqual([orders[0].model, orders[0].a, orders[0].b, orders[0].references], [19, 13882, 0x0808, 3])
     }
-    if (nextConversion) {
-      const [oldId, newId] = nextConversion,
-        replacement = raiding.units.find(u => u.id === newId), p = personOf(replacement)
+    if (oldId !== undefined) {
+      // Identify the replacement independently of the flash. Earlier conversions
+      // legitimately consume IDs in the shared allocator before this raid.
+      const born = raiding.units.filter(u => !beforeUnits.has(u.id) && u.team === 'yellow' &&
+        u.kind === 'brave' && (personOf(u)?.flags4 & 0x40000))
+      assert.equal(born.length, 1)
+      const [replacement] = born, newId = replacement.id, p = personOf(replacement)
+      const flashes = raiding.effects.filter(e => e.startConversionLink === newId)
+      assert.equal(flashes.length, 1)
+      assert.deepEqual([flashes[0].id, flashes[0].turnsRemaining, flashes[0].animation.draw],
+        [newId + 1, 8, 45])
+      const cues = raiding.sounds.filter(sound => sound.serial > previousSerial &&
+        sound.owner === oldId && sound.cue === 5 && sound.turn === raiding.turn)
+      assert.equal(cues.length, 1)
       assert.deepEqual(victimBefore, { hp: 50, state: 23 })
       assert.equal(victim.hp, 0)
       assert.equal(raiding.units.includes(victim), false)
@@ -333,7 +344,7 @@ test('Mission 6 Chumara converts Blue and retires its first mixed raid by return
       convertedCount++
     }
     const removedBlue = beforeBlue.filter(id => !raiding.units.some(u => u.id === id))
-    assert.deepEqual(removedBlue, nextConversion ? [nextConversion[0]] : raiding.turn === 8269 ? [95] : [])
+    assert.deepEqual(removedBlue, oldId !== undefined ? [oldId] : raiding.turn === 8269 ? [95] : [])
     if (raiding.turn === 8269) {
       const shaman = beforeUnits.get(95)
       assert.equal(shamanBeforeHp, 13.35)

@@ -43,6 +43,7 @@ import {
   cancelLiveOrder,
   movementOrder,
   orderEffects,
+  replaceCombatFlightMove,
   replaceLiveTrainingOrders,
   startLiveConstructionOrder,
   startLiveOrder,
@@ -55,6 +56,7 @@ import {
   selectionPeople,
 } from './selection-runtime.ts'
 import { release } from './world-tasks.ts'
+import { isStaySelectedDryTarget } from './stay-selected-dry-target.ts'
 import { releasePersonRoute } from './person-routes.ts'
 import {
   addBuilding,
@@ -64,7 +66,7 @@ import {
 } from './construction-runtime.ts'
 import { assignBuilder, BuilderTask } from './building-workers.ts'
 import { worshipHeadPose, worshipOrder } from './live-worship.ts'
-import { worshipApproach } from './worship.ts'
+import { shamanOnlyWorshipWork, worshipApproach } from './worship.ts'
 import { canShamanCast, spellInRange, beginCast, landBridgeTargetAllowed } from './spell-casting.ts'
 import { unitAnimationSource } from './unit-animation-source.ts'
 import { blastPersonPosition, blastPersonTargeting } from './blast-targeting.ts'
@@ -829,11 +831,38 @@ export function entrance(w: World, b: Point, radius = 4) {
   )
 }
 
+type CommandPoint = Point & { id?: number }
+type CommandModifiers = { ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean }
+
 // Input acceptance is separate from later route/allocation success.
-export function command(
+export function command(w: World, p: CommandPoint, modifiers: CommandModifiers = {}) {
+  return dispatchCommand(w, p, modifiers)
+}
+
+type OrdinaryMoveRelease =
+  | { kind: 'cancelled' }
+  | { kind: 'owned-unmodified-release'; point: CommandPoint }
+
+// Private opt-in seam. Its caller must establish current-world/pointer
+// ownership, an unmodified canvas release and actual cancellation.
+export function commandWithOrdinaryMoveSelection(
+  w: World, release: OrdinaryMoveRelease, keepSelected: boolean
+) {
+  if (release.kind === 'cancelled' || w.mode || w.inputMask || !w.selected.length)
+    return { accepted: false, finalized: false }
+  let finalized = false
+  const accepted = dispatchCommand(w, release.point, {}, () => {
+    finalized = true
+    if (!keepSelected) cancelInteraction(w)
+  })
+  return { accepted, finalized }
+}
+
+function dispatchCommand(
   w: World,
-  p: Point & { id?: number },
-  modifiers: { ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean } = {}
+  p: CommandPoint,
+  modifiers: CommandModifiers,
+  finalizeOrdinaryMove?: () => void
 ) {
   if (w.paused || w.status !== 'playing') return false
   syncNativeTerrain(w)
@@ -925,6 +954,36 @@ export function command(
       'boatHouse',
       'balloonHut',
     ].includes(context.building.kind)
+  // 0x444f60 finalizes a plain ground Dismantle click in the same shared
+  // pool as staged clicks. Admit ordinary completed Huts without migrating
+  // resident, busy, transport or other building owners here.
+  const plainHutDismantle =
+    model === 10 &&
+    !modifiers.ctrlKey &&
+    !modifiers.shiftKey &&
+    !modifiers.altKey &&
+    !w.orderCursor &&
+    context.building?.team === 'blue' &&
+    context.building.kind === 'hut' &&
+    context.building.progress === 1 &&
+    w.units.every(
+      u =>
+        !w.selected.includes(u.id) ||
+        !canOrder(u) ||
+        u.kind !== 'brave' ||
+        (u.inside === null &&
+          u.work === null &&
+          u.target === null &&
+          u.tree === null &&
+          !u.entry &&
+          !u.builder &&
+          !u.native?.vehicle &&
+          !u.guard &&
+          !u.flight &&
+          !u.lift &&
+          !u.fight &&
+          !u.casting)
+    )
   const queuedTree =
     model === 7 && context.tree && !!(rules.sceneryResourceFlags[context.tree.model] & 4)
   if (
@@ -963,6 +1022,7 @@ export function command(
     model === 19 ||
     model === 30 ||
     model === 33 ||
+    plainHutDismantle ||
     sharedBoarding ||
     sharedVehicleMovement ||
     ((model === 3 || model === 27 || model === 28 || queuedBuilding || queuedTree) &&
@@ -1028,12 +1088,35 @@ export function command(
       w,
       result.accepted
         ? result.count
-          ? 'Your followers are on the move.'
+          ? plainHutDismantle
+            ? 'Braves assigned to dismantle the building and recover timber.'
+            : 'Your followers are on the move.'
           : 'No followers can take this order.'
         : 'No command slots available.'
     )
     return true
   }
+  // Staged and vehicle Move paths were handled earlier. Limit this to
+  // ordinary clean ground and do not alter their existing behavior.
+  const plainMove =
+    model === 3 && !w.orderCursor && !modifiers.ctrlKey && !modifiers.altKey && !modifiers.shiftKey
+  const combatFlightMove =
+    plainMove && w.units.some(u => u.flight?.state === 29 && w.selected.includes(u.id))
+  const to =
+    model === 3 && !w.orderCursor && (finalizeOrdinaryMove || combatFlightMove)
+      ? nativePosition(w, p)
+      : undefined
+  const index = to ? ((to.y & 65535) >> 9) * 128 + ((to.x & 65535) >> 9) : -1
+  const ownsOrdinaryMove =
+    to &&
+    isStaySelectedDryTarget(
+      p.id,
+      context,
+      { flags: w.land.flags[index], category: w.land.categories[index] },
+      w.land.walkMasks[0],
+      to
+    )
+  const plainDryMove = combatFlightMove && ownsOrdinaryMove
   // Non-ground commands retain their existing controller until mixed queues are live.
   w.orderCursor = 0
   const shrine = model === 27 || model === 33 ? context.shrine : undefined
@@ -1111,6 +1194,10 @@ export function command(
       continue
     }
     if (friendly && friendly.progress < 1 && !dismantling) assignBuilder(friendly.builders!, u.id)
+    if (plainDryMove && moveOrder && replaceCombatFlightMove(w, u, moveOrder)) {
+      count++
+      continue
+    }
     releaseForPlayerOrder(w, u)
     if (order) {
       if (path) releasePersonRoute(w.motionRoutes, path)
@@ -1145,6 +1232,9 @@ export function command(
         u.native.selectionFlags = (u.native.selectionFlags & ~1) | (u.native.selectionFlags >>> 7)
     if (input.deselect) cancelInteraction(w)
   }
+  // A sent packet finalizes outside the recipient loop. A packet that
+  // never allocated (early return above) has no proven browser-side send.
+  if (ownsOrdinaryMove && moveOrder) finalizeOrdinaryMove?.()
   let message = 'No land route. Bring your shaman to the shore and make a Land Bridge.'
   if (count) {
     message = 'Your followers are on the move.'
@@ -1153,6 +1243,8 @@ export function command(
       let requirement: string
       if (shrine.kind === 'vault') requirement = 'Only your shaman can learn its secrets.'
       else if (shrine.mode === 3) requirement = 'Only your shaman can worship here.'
+      else if (shamanOnlyWorshipWork(shrine))
+        requirement = 'Only your shaman can fill the worship meter.'
       else if (shrine.required === 1) requirement = 'One follower is enough.'
       else requirement = `${shrine.required} followers are required.`
       message = `Worshipping ${shrine.name}. ${requirement}`

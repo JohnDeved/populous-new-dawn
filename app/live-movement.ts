@@ -1,3 +1,5 @@
+import { animatedSiteEffect } from './site-wave-effects.ts'
+import { terrainPointHeight } from './native-terrain.ts'
 import { guardPostCell, guardPostCellObjects } from './guard-posts.ts'
 import { departVehiclePerson } from './vehicle-unload.ts'
 import { populationCeiling } from './capacity-policy.ts'
@@ -525,6 +527,32 @@ export function returnLivePerson(
   return true
 }
 
+// 0x435cb0 attaches the replacement to the selected person. The 0x444f60
+// tail does not reinitialize state 29. Keep the published combat-flight body
+// and let it resume its queue through the normal physics/state handoff.
+export function replaceCombatFlightMove(w: World, u: Unit, id: number) {
+  const p = u.flight
+  if (
+    !p ||
+    p.id !== u.id ||
+    p.class !== 1 ||
+    p.model !== 6 ||
+    p.state !== 29 ||
+    !(p.selectionFlags & 128) ||
+    p.vehicle ||
+    u.lift ||
+    !(p.flags2 & 0x80000) ||
+    p.flags2 & 1 ||
+    w.objectCells.objects.get(u.id) !== p ||
+    (u.native && u.native !== p)
+  )
+    return false
+  const effects = orderEffects(w)
+  clearPersonOrders(w.buildingOrders, p, effects)
+  attachPersonOrder(w.buildingOrders, p, id, 0, effects)
+  return true
+}
+
 export function startLiveOrder(w: World, u: Unit, id: number) {
   const p = u.native ?? createLivePerson(w, u)
   delete u.resident
@@ -665,6 +693,18 @@ function replaceConvertedVictim(w: World, u: Unit, preacher: LivePerson) {
   replacement.native.flags4 = (replacement.native.flags4 | 0x40000) >>> 0
   replacement.native.flags3 = (replacement.native.flags3 | 0x1000000) >>> 0
   registerLivePerson(w, replacement.native)
+  // 004d83b0: only a created neutral effect58 requests the positional
+  // conversion cue on the retiring victim and links to the replacement.
+  const flash = animatedSiteEffect(
+    w,
+    { x: victim.x, y: victim.y, h: terrainPointHeight(w.land, victim) },
+    'startConversion',
+    1240,
+    45,
+    8
+  )
+  sound(w, 5, browserPosition(victim), oldId)
+  flash.startConversionLink = replacement.id
 }
 
 export function stepLiveConversionVictim(w: World, u: Unit) {

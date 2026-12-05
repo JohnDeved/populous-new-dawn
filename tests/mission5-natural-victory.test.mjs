@@ -210,11 +210,30 @@ test('fresh Mission5 victory persists across stores and the source-bound Continu
       assert.ok(command(state, { ...angelHead, id: angelHead.id }))
     }
     assert.deepEqual(restored, world)
-    assert.ok(five.some(id => orderFor(id)?.a === angelHead.id))
+    assert.equal(orderFor(111)?.a, angelHead.id)
+    // The raid intercepts the Shaman near the far bank. Blast the actual
+    // opponent, then issue a new Shaman worship order after the cast.
+    while (world.turn < 3755) step()
+    for (const state of [world, restored]) {
+      const shaman = state.units.find(unit => unit.id === 111)
+      const attacker = state.units.find(unit => unit.id === shaman.fight?.opponent)
+      assert.equal(attacker?.id, 57)
+      assert.equal(attacker.team, 'red')
+      assert.ok(cast(state, 'blast', attacker, attacker.id))
+    }
+    assert.deepEqual(restored, world)
+    while (world.turn < 3771) step()
+    for (const state of [world, restored]) {
+      selectUnit(state, 111, false)
+      assert.ok(command(state, { ...angelHead, id: angelHead.id }))
+    }
+    assert.deepEqual(restored, world)
+    assert.equal(orderFor(111)?.a, angelHead.id)
     while (!world.effects.some(e => e.angel) && world.turn < 5700) step()
     const angel = world.effects.find(e => e.angel)
     assert.ok(angel)
-    assert.deepEqual([world.turn, angel.id, angel.team], [3856, referenceId(6034), 'blue'])
+    assert.deepEqual([world.turn, angel.id, angel.team], [3888, referenceId(6075), 'blue'])
+    assert.ok(world.units.find(unit => unit.id === 111)?.hp > 0)
     let conditionTurn
     const latch = []
     while (world.status === 'playing' && world.effects.includes(angel) && world.turn < 6500) {
@@ -236,15 +255,15 @@ test('fresh Mission5 victory persists across stores and the source-bound Continu
       }
     }
     assert.equal(world.status, 'won')
-    assert.equal(world.turn, 4448)
-    assert.equal(world.outcome.completedLevel, 4)
+    assert.equal(world.turn, 4352)
+    assert.equal(conditionTurn, 4208)
     assert.deepEqual(
       latch.map(e => e.var13),
       [1, 2, 3, 4, 9]
     )
+    assert.equal(world.units.filter(unit => unit.team === 'red' && unit.hp > 0).length, 27)
+    assert.equal(world.outcome.completedLevel, 4)
     assert.deepEqual(store.getCompletedMissions(), [5])
-    assert.equal(conditionTurn, 4311)
-    assert.equal(world.units.filter(unit => unit.team === 'red' && unit.hp > 0).length, 26)
     assert.ok(
       world.effects.includes(angel),
       'the live Blue Angel and absent Red Shaman trigger the authored override'

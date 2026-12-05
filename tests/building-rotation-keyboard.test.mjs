@@ -11,7 +11,7 @@ import {
   noOp,
   messageBoxBindings,
 } from './support/follower-nearby-page.mjs'
-import { guardShaman, SPELLS, rotateBuildingPlan, resetGuardPostChain } from '../app/model.ts'
+import { guardShaman, SPELLS, rotateBuildingPlan, resetGuardPostChain, tick } from '../app/model.ts'
 import { interruptFlyby } from '../app/flyby.ts'
 import { spellHudVisibility } from '../app/spell-visibility.ts'
 import { followerGroupShortcut } from '../app/follower-groups.ts'
@@ -34,7 +34,14 @@ const skipIntroduction = evaluatePage(source.slice(start, end).replace('export '
 function keyboard({ plan = true, flyby = false } = {}) {
   const world = createStartedWorld(1),
     listeners = new Map()
-  const scene = { world, flybyCamera: { x: 0, y: 0, angle: 0, zoom: 0 }, onChange: noOp }
+  const cameraCalls = []
+  const scene = {
+    world,
+    flybyCamera: { x: 0, y: 0, angle: 0, zoom: 0 },
+    onChange: noOp,
+    focus: (...args) => cameraCalls.push(['focus', ...args]),
+    overview: options => cameraCalls.push(['overview', options]),
+  }
   scene.skipIntroduction = () => skipIntroduction(scene)
   if (!flyby) scene.skipIntroduction()
   const store = { getWorld: () => world, change: action => action(world) },
@@ -87,6 +94,7 @@ function keyboard({ plan = true, flyby = false } = {}) {
   return {
     world,
     sounds,
+    cameraCalls,
     cleanup,
     key(extra = {}) {
       listeners.get('keydown')({
@@ -162,4 +170,69 @@ test('Shift+Space still reaches the existing introductory flyby skip before rota
   assert.deepEqual(k.world.buildingDirections, directions)
   assert.deepEqual(k.sounds, [])
   k.cleanup()
+})
+
+test('bare Space does not freeze the visible victory result background', () => {
+  const k = keyboard({ plan: false })
+  try {
+    // Supply the authored outcome condition; ordinary tick publishes victory.
+    k.world.land.landFlags |= 0x2000000
+    tick(k.world, 1 / 12)
+    assert.equal(k.world.status, 'won')
+    assert.equal(k.world.outcome.cameraPlaying, false)
+    let prevented = false
+    k.key({ preventDefault: () => { prevented = true } })
+    const turn = k.world.turn
+    tick(k.world, 1 / 12)
+    assert.equal(k.world.turn, turn + 1, 'bare Space must not freeze the result background')
+    assert.equal(k.world.paused, false)
+    assert.equal(prevented, false)
+  } finally {
+    k.cleanup()
+  }
+})
+
+test('Space still toggles Pause while victory camera keeps the result hidden', () => {
+  const k = keyboard({ plan: false })
+  try {
+    k.world.land.landFlags |= 0x2000000
+    tick(k.world, 1 / 12)
+    assert.equal(k.world.status, 'won')
+    k.world.outcome.cameraPlaying = true
+    k.key()
+    assert.equal(k.world.paused, true)
+    k.key()
+    assert.equal(k.world.paused, false)
+  } finally {
+    k.cleanup()
+  }
+})
+
+
+test('visible victory owns the foreground before quick-camera and overview shortcuts', () => {
+  const k = keyboard({ plan: false })
+  try {
+    const press = () => {
+      k.key({ key: 'h', code: 'KeyH' })
+      k.key({ key: 'f', code: 'KeyF' })
+      k.key({ key: 'Enter', code: 'Enter', shiftKey: true })
+    }
+    press()
+    assert.deepEqual(k.cameraCalls.map(call => call[0]), ['focus', 'focus', 'overview'])
+    k.cameraCalls.length = 0
+
+    k.world.land.landFlags |= 0x2000000
+    tick(k.world, 1 / 12)
+    assert.equal(k.world.status, 'won')
+    assert.equal(k.world.outcome.cameraPlaying, false)
+    press()
+    assert.deepEqual(k.cameraCalls, [])
+
+    // A result that is still hidden for its camera sequence isn't the overlay.
+    k.world.outcome.cameraPlaying = true
+    press()
+    assert.deepEqual(k.cameraCalls.map(call => call[0]), ['focus', 'focus', 'overview'])
+  } finally {
+    k.cleanup()
+  }
 })

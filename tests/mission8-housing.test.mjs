@@ -53,11 +53,9 @@ for (const gate of [
   'zeroHousing',
   'oneWorker',
   'wrongCadence',
-  'towerEnabled',
 ])
   test(`M8 housing respects ${gate} gate`, () => {
     const w = fixture()
-    if (gate === 'towerEnabled') w.ai.flags &= ~0x400
     if (gate === 'disabled') w.ai.states &= ~1
     if (gate === 'limit') w.ai.attributes[9] = 0
     if (gate === 'full') for (const t of w.ai.tasks) Object.assign(t, { flags: 1, type: 1 })
@@ -73,6 +71,22 @@ for (const gate of [
     stepComputerTasks(w, 1)
     assert.equal(active(w).length, 0)
   })
+
+test('M8 enabled Tower branch requests a Tower before considering housing', () => {
+  const w = fixture()
+  w.ai.flags &= ~0x400
+  stepComputerTasks(w, 1)
+  assert.deepEqual(active(w).map(t => [t.requested, t.origin, t.phase]), [[4, 0x18f6, 0]])
+})
+
+test('M8 with an established Tower still falls through to housing', () => {
+  const w = fixture()
+  w.ai.flags &= ~0x400
+  w.ai.constructionBase = 0x18f6
+  addBuilding(w, 'red', 'tower', { x: 0, z: 0 }, true)
+  stepComputerTasks(w, 1)
+  assert.deepEqual(active(w).map(t => [t.requested, t.origin, t.phase]), [[1, 0x18f6, 0]])
+})
 
 for (const mode of ['completed', 'plan', 'underConstruction', 'damagedCompleted', 'otherTribe'])
   test(`M8 housing capacity uses ${mode} owner`, () => {

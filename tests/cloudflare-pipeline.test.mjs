@@ -1,13 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, readdirSync, rmSync, mkdirSync, writeFileSync } from 'node:fs'
+import fs, { existsSync, linkSync, mkdtempSync, readFileSync, readdirSync,
+  rmSync, mkdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { deflateRawSync } from 'node:zlib'
 import { repository, buildPath, publishPath, marker, branchAlias, publisherSource,
   currentPreview, buildIdentityPath, fixedConfig, materializeBuild, uploadedVersion, renderComment, commentTimestamp } from '../scripts/cloudflare/protocol.mjs'
-import { report, prepare, route, currentSource, productionGate, oneArtifact, ensureCurrent, bodyBytes } from '../scripts/cloudflare/control.mjs'
+import { report, prepare, route, currentSource, productionGate, oneArtifact, ensureCurrent, bodyBytes, prepareHandoff, githubClient } from '../scripts/cloudflare/control.mjs'
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const root = new URL('../', import.meta.url), prefix = `/repos/${repository}`
@@ -303,6 +305,14 @@ test('workflow trust boundary stays separate and action dependencies stay pinned
   assert.match(publish, /environment: cloudflare-worker/); assert.match(publish, /ref: \$\{\{ github.sha \}\}/)
   assert.match(publish, /workingDirectory: .cloudflare-publisher/); assert.match(publish, /--no-bundle/)
   assert.match(publish, /wranglerVersion: '4\.136\.1'/)
+  // Upload and promotion rely on GitHub's implicit success() condition. Only
+  // preserving the already-ordered receipt may use always().
+  const steps = publish.split(/\n      - name: /)
+  const publishGate = "        if: ${{ steps.prepare.outputs.publish == 'true' }}"
+  for (const name of ['Upload version without changing production traffic', 'Validate returned version URLs and promote only eligible main']) {
+    const step = steps.find(value => value.startsWith(name + '\n'))
+    assert.ok(step?.split('\n').includes(publishGate), name)
+  }
   assert.doesNotMatch(publish, /continue-on-error|WRANGLER_API_BASE_URL|CLOUDFLARE_API_BASE_URL/)
   assert.doesNotMatch(publish, /pull_request_target|pnpm run|npm ci|pull-requests: write/)
   assert.match(reporter, /workflows: \[Cloudflare build, Cloudflare publish\]/)
@@ -342,6 +352,100 @@ test('production admits only the exact successful tested merge tree', async () =
   const f = productionFixture()
   assert.deepEqual(await productionGate(f.api, f.download, f.state.source), { pr: 7, gate: 500, tree: 'c'.repeat(40) })
 })
+test('only the exact production gate artifact storage 503 gets one fresh locator', async t => {
+  for (const [label, status, second, failure, expectedCalls] of [
+    ['valid retry', 503, 'valid', null, 4],
+    ['wrong retried digest', 503, 'invalid', /Artifact SHA-256 mismatch/, 4],
+    ['second 503 is terminal', 503, 503, /Request failed \(503\)/, 4],
+    ['403 is terminal', 403, 'valid', /Request failed \(403\)/, 2],
+    ['transport failure is terminal', 'transport', 'valid', /transport control/, 2]
+  ]) await t.test(label, async t => {
+    const fixture = productionFixture(), quality = await fixture.download(600)
+    const hops = []
+    let cancels = 0, deadline
+    const body = () => new ReadableStream({ cancel() { cancels++ } })
+    t.mock.method(globalThis, 'fetch', async (url, options) => {
+      const i = hops.length
+      hops.push(String(url))
+      assert.ok(options.signal instanceof AbortSignal)
+      if (i === 0) deadline = options.signal
+      assert.equal(options.signal, deadline)
+      if (i === 0 || i === 2) {
+        assert.equal(String(url), `https://api.github.com${prefix}/actions/artifacts/600/zip`)
+        assert.equal(options.redirect, 'manual')
+        assert.equal(options.headers.Authorization, 'Bearer fixture-token')
+        if (i === 2) assert.equal(cancels, 1, 'release first storage body before fresh locator')
+        return new Response(null, { status: 302, headers: { location: `https://storage.invalid/fresh-${i}` } })
+      }
+      assert.equal(String(url), `https://storage.invalid/fresh-${i-1}`)
+      assert.equal(options.redirect, 'error')
+      assert.equal(options.headers, undefined, 'token or any GitHub headers sent to storage')
+      const reply = i === 1 ? status : second
+      if (reply === 'transport') throw new Error('transport control')
+      if (typeof reply === 'number') return new Response(body(), { status: reply })
+      return new Response(reply === 'valid' ? quality : Buffer.from('wrong stable response'))
+    })
+    const { download } = githubClient('fixture-token')
+    const run = productionGate(fixture.api, download, fixture.state.source)
+    if (failure) await assert.rejects(run, failure)
+    else assert.deepEqual(await run, { pr: 7, gate: 500, tree: 'c'.repeat(40) })
+    assert.equal(hops.length, expectedCalls)
+    assert.equal(cancels, status === 503 ? 1 : 0)
+  })
+})
+
+test('gate 503 cancellation shares a bounded deadline; locator and ordinary artifacts do not retry', async t => {
+  await t.test('the first body cancellation cannot outwait deadline', async t => {
+    const gate = productionFixture(), timer = new AbortController()
+    let calls = 0, cancels = 0, timers = 0
+    t.mock.method(AbortSignal, 'timeout', ms => {
+      assert.equal(ms, 15000); timers++
+      return timer.signal
+    })
+    t.mock.method(globalThis, 'fetch', async (url, options) => {
+      assert.equal(options.signal, timer.signal)
+      if (++calls === 1) {
+        assert.equal(options.headers.Authorization, 'Bearer fixture-token')
+        return new Response(null, { status: 302, headers: { location: 'https://storage.invalid/mock' } })
+      }
+      assert.equal(calls, 2)
+      const body = new ReadableStream({ cancel() {
+        cancels++
+        queueMicrotask(() => timer.abort(new Error('bounded deadline control')))
+        return new Promise(() => {})
+      } })
+      return new Response(body, { status: 503 })
+    })
+    const { download } = githubClient('fixture-token')
+    await assert.rejects(productionGate(gate.api, download, gate.state.source), /bounded deadline control/)
+    assert.equal(calls, 2); assert.equal(cancels, 1); assert.equal(timers, 1)
+  })
+  await t.test('authenticated locator 503 is not eligible', async t => {
+    const gate = productionFixture()
+    let calls = 0
+    t.mock.method(globalThis, 'fetch', async () => { calls++; return new Response(null, { status: 503 }) })
+    const { download } = githubClient('fixture-token')
+    await assert.rejects(productionGate(gate.api, download, gate.state.source), /Expected GitHub artifact redirect/)
+    assert.equal(calls, 1)
+  })
+  await t.test('ordinary artifact storage 503 is not eligible', async t => {
+    let calls = 0
+    t.mock.method(globalThis, 'fetch', async (url, options) => {
+      assert.equal(options.signal, undefined)
+      if (++calls === 1) return new Response(null, { status: 302, headers: { location: 'https://storage.invalid/mock' } })
+      return new Response(null, { status: 503 })
+    })
+    const { download } = githubClient('fixture-token')
+    for (const [name, id, exactSize] of [['cloudflare-dist-500-1', 601, true], ['cloudflare-result-500-1', 602, false]]) {
+      calls = 0
+      const api = async () => ({ total_count: 1, artifacts: [{ id, name, expired: false,
+        workflow_run: { id: 500 }, size_in_bytes: 1, digest: `sha256:${'0'.repeat(64)}` }] })
+      await assert.rejects(oneArtifact(api, download, { id: 500 }, name, 1000, false, { exactSize }), /Request failed \(503\)/)
+      assert.equal(calls, 2)
+    }
+  })
+})
+
 test('production rejects mismatched merged PR, workflow, gate and receipt provenance', async () => {
   const mutations = [
     s => { s.associated = [] }, s => { s.associated.push({ ...s.pr, number: 8 }) },
@@ -596,5 +700,164 @@ test('prepare requires explicit ownership before enforcing the owned Buffer cont
       assert.equal((await result).sha, f.state.run.head_sha)
       assert.equal(readFileSync(join(destination, 'client', 'index.html'), 'utf8'), 'client')
     }
+  }
+})
+
+function handoffPaths(t) {
+  const directory = mkdtempSync(join(tmpdir(), 'cloudflare-prepare-handoff-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  return { outputFile: join(directory, 'set_output_test'),
+    receiptFile: join(directory, 'cloudflare-result.json'), destination: join(directory, '.cloudflare-publisher') }
+}
+
+test('publisher handoff preserves fixed artifact and receipt paths and emits publish last', async t => {
+  const paths = handoffPaths(t)
+  writeFileSync(paths.outputFile, '')
+  const f = fixture(), original = f.api
+  const zip = archive([['server/index.js', 'worker'], ['client/index.html', 'client']])
+  f.api = async path => path === `${prefix}/actions/runs/100/artifacts?per_page=100`
+    ? { total_count: 1, artifacts: [{ id: 401, name: 'cloudflare-dist-100-1', expired: false,
+      size_in_bytes: zip.length, workflow_run: { id: 100 }, digest: `sha256:${hash(zip)}` }] }
+    : original(path)
+  f.download = async () => zip
+  await prepareHandoff({ ...paths, prepareSource: async () => {
+    const state = await prepare({ ...f, runId: 100, destination: paths.destination, ownsDownloadedArchive: true })
+    assert.equal(readFileSync(paths.outputFile, 'utf8'), '')
+    assert.equal(existsSync(paths.receiptFile), false)
+    return state
+  } })
+  assert.equal(readFileSync(join(paths.destination, 'client', 'index.html'), 'utf8'), 'client')
+  assert.equal(readFileSync(join(paths.destination, 'client', buildIdentityPath), 'utf8'), `schema=1\nsource_sha=${digest}\n`)
+  assert.equal(statSync(paths.receiptFile).mode & 0o777, 0o600)
+  assert.deepEqual(JSON.parse(readFileSync(paths.receiptFile, 'utf8')),
+    { version: 1, source: 100, sourceAttempt: 1, sha: digest, pr: 7, alias, gate: null, status: 'prepared' })
+  assert.equal(readFileSync(paths.outputFile, 'utf8'), `sha=${digest}\naliasArgument=--preview-alias ${alias}\npublish=true\n`)
+})
+
+test('publisher handoff preserves disabled and production output contracts', async t => {
+  const disabled = handoffPaths(t), production = handoffPaths(t)
+  writeFileSync(disabled.outputFile, '')
+  await prepareHandoff({ ...disabled, prepareSource: async () => null })
+  assert.equal(readFileSync(disabled.outputFile, 'utf8'), 'publish=false\n')
+  assert.equal(existsSync(disabled.receiptFile), false)
+  writeFileSync(production.outputFile, '')
+  await prepareHandoff({ ...production, prepareSource: async () => ({ status: 'prepared', alias: null, sha: digest }) })
+  assert.equal(readFileSync(production.outputFile, 'utf8'), `sha=${digest}\naliasArgument=\npublish=true\n`)
+})
+
+test('publisher handoff rejects missing, nonempty and linked output before preparing', async t => {
+  const paths = handoffPaths(t)
+  let prepares = 0
+  const call = () => prepareHandoff({ ...paths, prepareSource: async () => { prepares++; return null } })
+  await assert.rejects(call(), { code: 'ENOENT' })
+  writeFileSync(paths.outputFile, 'reserved\n')
+  await assert.rejects(call(), /fresh runner-owned output/)
+  assert.equal(readFileSync(paths.outputFile, 'utf8'), 'reserved\n')
+  rmSync(paths.outputFile)
+  writeFileSync(paths.receiptFile, '')
+  symlinkSync(paths.receiptFile, paths.outputFile)
+  await assert.rejects(call(), { code: 'ELOOP' })
+  rmSync(paths.outputFile)
+  linkSync(paths.receiptFile, paths.outputFile)
+  await assert.rejects(call(), /fresh runner-owned output/)
+  assert.equal(prepares, 0)
+  assert.equal(readFileSync(paths.receiptFile, 'utf8'), '')
+})
+
+test('publisher handoff never emits publish for failing stage, malformed output or existing receipt', async t => {
+  const paths = handoffPaths(t)
+  writeFileSync(paths.outputFile, '')
+  const prepared = { status: 'prepared', alias, sha: digest }
+  const call = prepareSource => prepareHandoff({ ...paths, prepareSource })
+  await assert.rejects(call(async () => { throw Error('test-stage failure') }), /test-stage failure/)
+  for (const [bad, message] of [
+    [{ ...prepared, sha: `${digest}\n` }, /source SHA/],
+    [{ ...prepared, alias: `${alias}\n` }, /preview alias/],
+  ]) await assert.rejects(call(async () => bad), message)
+  assert.equal(existsSync(paths.receiptFile), false)
+  writeFileSync(paths.receiptFile, 'keep-existing-receipt')
+  await assert.rejects(call(async () => prepared), { code: 'EEXIST' })
+  assert.equal(readFileSync(paths.receiptFile, 'utf8'), 'keep-existing-receipt')
+  assert.equal(readFileSync(paths.outputFile, 'utf8'), '')
+})
+
+test('publisher handoff propagates auxiliary and final output write or close failures without rollback', async t => {
+  const originalWrite = fs.writeFileSync, originalClose = fs.closeSync
+  for (const failure of ['receipt', 'auxiliary', 'final', 'close']) {
+    const paths = handoffPaths(t)
+    writeFileSync(paths.outputFile, '')
+    const prepared = { status: 'prepared', alias, sha: digest }
+    let liveOutputFd
+    fs.writeFileSync = (file, data, options) => {
+      if (typeof file === 'number') liveOutputFd = file
+      const matched = (failure === 'receipt' && file === paths.receiptFile) ||
+        (failure === 'auxiliary' && typeof file === 'number' && data.startsWith('sha=')) ||
+        (failure === 'final' && typeof file === 'number' && data === 'publish=true\n')
+      if (!matched) return originalWrite(file, data, options)
+      // Write through the real descriptor before surfacing failure: an
+      // incomplete terminal write can already leave a parseable output line.
+      originalWrite(file, data.slice(0, -1), options)
+      throw Error('injected handoff failure: ' + failure)
+    }
+    fs.closeSync = file => {
+      originalClose(file)
+      if (failure === 'close' && file === liveOutputFd) throw Error('injected handoff failure: close')
+    }
+    syncBuiltinESMExports()
+    try {
+      await assert.rejects(prepareHandoff({ ...paths, prepareSource: async () => prepared }),
+        new RegExp('injected handoff failure: ' + failure))
+    } finally {
+      fs.writeFileSync = originalWrite; fs.closeSync = originalClose
+      syncBuiltinESMExports()
+    }
+    const output = readFileSync(paths.outputFile, 'utf8')
+    const retained = readFileSync(paths.receiptFile, 'utf8')
+    if (failure === 'receipt') {
+      assert.equal(output, '')
+      assert.throws(() => JSON.parse(retained))
+    } else {
+      assert.deepEqual(JSON.parse(retained), prepared)
+      assert.equal(output.split('\n').includes('publish=true'), ['final', 'close'].includes(failure))
+    }
+  }
+})
+
+test('publisher handoff preserves the exact primary failure when output close also fails', async t => {
+  const originalWrite = fs.writeFileSync, originalClose = fs.closeSync, originalOpen = fs.openSync
+  for (const failure of ['stage', 'receipt', 'auxiliary', 'final']) {
+    const paths = handoffPaths(t)
+    writeFileSync(paths.outputFile, '')
+    const prepared = { status: 'prepared', alias, sha: digest }
+    const primary = new Error('primary ' + failure), closing = new Error('secondary close')
+    let closed = 0, outputFd
+    fs.openSync = (path, ...args) => {
+      const fd = originalOpen(path, ...args)
+      if (path === paths.outputFile) outputFd = fd
+      return fd
+    }
+    fs.writeFileSync = (file, data, options) => {
+      const matched = (failure === 'receipt' && file === paths.receiptFile) ||
+        (failure === 'auxiliary' && typeof file === 'number' && data.startsWith('sha=')) ||
+        (failure === 'final' && typeof file === 'number' && data === 'publish=true\n')
+      if (matched) throw primary
+      return originalWrite(file, data, options)
+    }
+    fs.closeSync = file => {
+      originalClose(file)
+      if (file === outputFd) { closed++; throw closing }
+    }
+    syncBuiltinESMExports()
+    try {
+      await assert.rejects(prepareHandoff({ ...paths, prepareSource: async () => {
+        if (failure === 'stage') throw primary
+        return prepared
+      } }), error => error === primary, failure)
+    } finally {
+      fs.writeFileSync = originalWrite; fs.closeSync = originalClose; fs.openSync = originalOpen
+      syncBuiltinESMExports()
+    }
+    assert.equal(closed, 1)
+    assert.doesNotMatch(readFileSync(paths.outputFile, 'utf8'), /publish=true/)
   }
 })

@@ -8,6 +8,57 @@ import { checkpointCodec } from './checkpoint-codec.mjs'
 import originalMessages from '../../app/original-messages.json' with { type: 'json' }
 
 export const m2FunctionalLimitMs = 45000
+
+// Compact startup includes real checkpoint admission, modal ownership and guard
+// feedback. On successful hosted runs it took 20–24 s; a slower attempt took
+// 31 s, leaving only 14 s for four complete viewport capture/restore witnesses.
+export const compactBudgetMs = Object.freeze({ startup: 40000, exercise: 25000 })
+
+export function startCompactBudget({
+  report, stage, close, started, now = () => performance.now(),
+  set = setTimeout, clear = clearTimeout,
+}) {
+  let phase = 'startup', phaseStart = started, timer, expired = false
+  let deadline = started + compactBudgetMs.startup
+  const budget = report.phaseBudget = { phases: [{ phase, enteredMs: 0, deadlineMs: compactBudgetMs.startup }] }
+  const expire = () => {
+    if (expired) return
+    expired = true
+    const lastCompletedStage = report.stages.at(-1)?.name ?? null
+    budget.expired = { phase, lastCompletedStage, elapsedMs: now() - started, phaseElapsedMs: now() - phaseStart }
+    report.timedOut = true
+    stage('deadline')
+    void close().catch(() => {})
+  }
+  const assertOnTime = at => {
+    if (expired || at >= deadline) {
+      expire()
+      throw Error(`Compact ${phase} deadline exceeded after ${budget.expired.lastCompletedStage}`)
+    }
+  }
+  timer = set(expire, compactBudgetMs.startup)
+  return {
+    enterExercise() {
+      const at = now()
+      assertOnTime(at)
+      assert.equal(phase, 'startup', 'Compact budget transitions once, at the verified paused baseline')
+      clear(timer)
+      phase = 'exercise'
+      phaseStart = at
+      deadline = phaseStart + compactBudgetMs.exercise
+      budget.phases.push({ phase, enteredMs: phaseStart - started, deadlineMs: deadline - started })
+      timer = set(expire, compactBudgetMs.exercise)
+    },
+    finish() {
+      assertOnTime(now())
+      assert.equal(phase, 'exercise')
+    },
+    recordFailure() {
+      budget.failure ??= { phase, lastCompletedStage: budget.expired?.lastCompletedStage ?? report.stages.at(-1)?.name ?? null }
+    },
+    stop() { clear(timer) },
+  }
+}
 export function assertM2Input(before, after) {
   assert.equal(after.level, 2)
   assert.equal(after.sameScene, true)
@@ -158,8 +209,8 @@ export async function closeM2AuthoredMessage(page) {
   await page.waitForFunction(() => !window.testScene.messageModal && !document.querySelector('.campaign-messages details[open]'))
 }
 
-// Keep the legacy compact episode within its original deadline. The expanded
-// readout has its own fresh context and deadline inside the existing job cap.
+// Compact and expanded each use a fresh context. Only the compact episode
+// separates startup from exercise; the shared browser cap is unchanged.
 export async function runCompactDiagnosticEpisodes({ report, ...options }, runEpisode = runM2Functional) {
   report.compactMessageLayout = await runEpisode({ ...options, compactMessages: true })
   report.pickingPathReadout = await runEpisode({ ...options, pickingPaths: true })
@@ -204,11 +255,16 @@ export default async function runM2Functional({ browser, url, output, fixture, c
   const started = performance.now()
   const stage = name => report.stages.push({ name, elapsedMs: performance.now() - started })
   stage('start')
-  timer = setTimeout(() => {
-    stage('deadline')
-    report.timedOut = true
-    void context.close().catch(() => {})
-  }, m2FunctionalLimitMs)
+  const compactBudget = compactMessages
+    ? startCompactBudget({ report, stage, close: () => context.close(), started })
+    : null
+  if (!compactBudget) {
+    timer = setTimeout(() => {
+      stage('deadline')
+      report.timedOut = true
+      void context.close().catch(() => {})
+    }, m2FunctionalLimitMs)
+  }
   try {
     // Only test setup writes storage. This context is new, has no user data/profile,
     // and closes at termination. The identical codec preserves structured values.
@@ -384,13 +440,18 @@ export default async function runM2Functional({ browser, url, output, fixture, c
         }
       })
     if (compactMessages) {
-      await prepareCompactFeedback(page, observe)
+      report.guardKeyFeedback = {}
+      await prepareCompactFeedback(page, observe, report.guardKeyFeedback)
       stage('public-feedback-ready')
     }
     report.before = await observe()
     stage('paused-baseline')
     assert.equal(report.before.level, 2)
     assert.match(report.before.webgl, /WebGL 2/)
+    if (compactBudget) {
+      assert.equal(report.before.paused, true, 'Compact layout exercise must begin from a real paused baseline')
+      compactBudget.enterExercise()
+    }
     if (campaignCallbacks) {
       const { checkCampaignMessageOwnership } = await import('./campaign-message-ownership.mjs')
       report.campaignMessageOwnership = {}
@@ -403,6 +464,7 @@ export default async function runM2Functional({ browser, url, output, fixture, c
       const { checkCompactMessages } = await import('./compact-message-layout.mjs')
       report.compactMessages = { cases: [] }
       await checkCompactMessages({ page, output, stage, report: report.compactMessages })
+      compactBudget.finish()
     } else {
       const graph = page.locator('.fps-graph')
       await graph.waitFor({ state: 'hidden' })
@@ -548,6 +610,7 @@ export default async function runM2Functional({ browser, url, output, fixture, c
     }
   } catch (error) {
     failure = error
+    compactBudget?.recordFailure()
     try {
       report.failureState = await page.evaluate(() => {
         const w = window.testStore?.getWorld(),
@@ -585,6 +648,7 @@ export default async function runM2Functional({ browser, url, output, fixture, c
       // A closed deadline context may prevent capture; preserve the original failure.
     }
   } finally {
+    compactBudget?.stop()
     clearTimeout(timer)
   }
   return finishM2Functional({
@@ -600,7 +664,7 @@ export default async function runM2Functional({ browser, url, output, fixture, c
 // them through public summaries, issue G with only the default Shaman selected
 // (or no selection) and no existing guards, then
 // restore the same authored panels before establishing the scenario baseline.
-export async function prepareCompactFeedback(page, observe) {
+export async function prepareCompactFeedback(page, observe, guardKeyFeedback) {
   const panels = []
   for (const panel of await page.locator('.campaign-messages details[open]').all()) {
     const serial = await panel.getAttribute('data-message-serial')
@@ -626,6 +690,7 @@ export async function prepareCompactFeedback(page, observe) {
     unit => unit.team === 'blue' && unit.native?.state === 10 && unit.native.commandStatus === 30
   )), false, 'Feedback setup must not release existing guard orders')
   assert.equal(await page.evaluate(() => window.testStore.getWorld().paused), true)
+  if (guardKeyFeedback) await checkIgnoredGuardKeys(page, guardKeyFeedback)
   await page.keyboard.press('g')
   await page.waitForFunction(() => {
     const world = window.testStore.getWorld()
@@ -634,12 +699,74 @@ export async function prepareCompactFeedback(page, observe) {
         .some(node => node.textContent.includes(world.message))
   })
   assert.deepEqual(await observe(), beforeFeedback, 'Public feedback setup preserves world orders and the paused scene')
+  if (guardKeyFeedback) guardKeyFeedback.freshFeedback = 'Your followers stop guarding your shaman.'
   for (const [index, panel] of panels.entries()) {
     await panel.locator('summary').click()
     assert.notEqual(await panel.getAttribute('open'), null)
     assert.equal(await panel.locator('div > p').textContent(), texts[index])
   }
   assert.equal(await page.locator('.campaign-messages details[open]').count(), panels.length)
+}
+
+// The same paused authored M2 and public feedback path already used by the
+// compact job distinguish accepted G from denied Shift/held events. No guard
+// recipient/order is supplied here; the dedicated producer tests cover those.
+async function checkIgnoredGuardKeys(page, report) {
+  const feedback = 'Your followers stop guarding your shaman.'
+  const observer = await page.evaluateHandle(() => {
+    const events = []
+    const read = () => {
+      const w = window.testStore.getWorld(), scene = window.testSceneRef.current
+      return {
+        current: scene?.world === w, paused: w.paused, level: w.outcome.level,
+        message: w.message, messageUntil: w.messageUntil, selected: [...w.selected],
+        guardOrders: w.units.filter(unit => unit.team === 'blue').map(unit => {
+          const p = unit.native
+          return [unit.id, p?.immediateCommand ?? 0, [...(p?.commands ?? [])], p?.commandStatus ?? 0]
+        }),
+      }
+    }
+    const observe = e => {
+      if (e.code === 'KeyG') events.push({
+        type: e.type, code: e.code, key: e.key, trusted: e.isTrusted, shift: e.shiftKey, repeat: e.repeat,
+      })
+    }
+    window.addEventListener('keydown', observe, true)
+    window.addEventListener('keyup', observe, true)
+    return { read, events, close() {
+      window.removeEventListener('keydown', observe, true)
+      window.removeEventListener('keyup', observe, true)
+    } }
+  })
+  const read = () => observer.evaluate(({ read }) => read())
+  try {
+    const before = await read()
+    assert.equal(before.current && before.paused && before.level === 2, true)
+    assert.notEqual(before.message, feedback, 'Fresh authored feedback must not be pre-existing')
+    await page.keyboard.down('Shift')
+    try {
+      try { await page.keyboard.down('g') }
+      finally { await page.keyboard.up('Shift') }
+      const afterShift = await read()
+      // G is still down: second down is browser autorepeat, not a second press.
+      await page.keyboard.down('g')
+      const afterRepeat = await read()
+      Object.assign(report, { before, afterShift, afterRepeat })
+    } finally {
+      await page.keyboard.up('g')
+    }
+    report.events = await observer.evaluate(({ events }) => events)
+    assert.deepEqual(report.events.map(e => [e.type, e.code, e.key.toLowerCase(), e.trusted, e.shift, e.repeat]), [
+      ['keydown', 'KeyG', 'g', true, true, false],
+      ['keydown', 'KeyG', 'g', true, false, true],
+      ['keyup', 'KeyG', 'g', true, false, false],
+    ])
+    assert.deepEqual(report.afterShift, before, 'Shift+G must not dispatch guard or feedback')
+    assert.deepEqual(report.afterRepeat, before, 'Held unmodified G must not dispatch guard or feedback')
+  } finally {
+    try { await observer.evaluate(({ close }) => close()) }
+    finally { await observer.dispose() }
+  }
 }
 
 // Shared read-only DOM witness for pointer and compact-preference episodes.

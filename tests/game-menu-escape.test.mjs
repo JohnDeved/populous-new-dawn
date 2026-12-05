@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import { followerGroupShortcut } from '../app/follower-groups.ts'
 import { overviewShortcut } from '../app/quick-camera-shortcuts.ts'
-import { messageBoxBindings } from './support/follower-nearby-page.mjs'
+import { messageBoxBindings, staySelectedKeyboardBindings } from './support/follower-nearby-page.mjs'
 
 // Execute complete actual Home owners with supplied event/store/Scene ports.
 // No React, JSX, browser event dispatch or whole selection module is evaluated.
@@ -29,8 +29,16 @@ const cancellationSource = namedFunction('../app/selection-runtime.ts', 'cancelI
 const { cancelInteraction } = new Function(stripTypeScriptTypes(cancellationSource) + '\nreturn { cancelInteraction }')()
 const compile = (text, bindings) => new Function(...Object.keys(bindings), text)(...Object.values(bindings))
 
+class KeyboardTarget {
+  constructor(owner) { this.owner = owner }
+  closest(selectors) {
+    return selectors.split(',').some(selector => selector.trim() === this.owner) ? this : null
+  }
+}
+
 function fixture({ level = 2, paused = false, mode = null, selected = [], inputMask = 0,
-  flyby = false, menuOpen = false, cheatsOpen = false, popupOpen = false, selectorOpen = false, ready = true } = {}) {
+  flyby = false, menuOpen = false, cheatsOpen = false, popupOpen = false, selectorOpen = false, ready = true,
+  toggleStaySelected = staySelectedKeyboardBindings.toggleStaySelected } = {}) {
   let current = {
     status: 'playing', paused, mode, selected, orderCursor: 7, units: [], inputMask,
     outcome: { level }, flyby: { flags: Number(flyby) }, manaWorld: { gameFlags: 0 },
@@ -55,6 +63,7 @@ function fixture({ level = 2, paused = false, mode = null, selected = [], inputM
   const disposeEffect = compile('return (' + stripTypeScriptTypes(effectSource) + ')', {
     ...bindings, ...page, ready, menu: menuOpen, cheatsOpen, selectorOpen,
     messageDetails: { current: new Map([[0, { open: popupOpen }]]) }, ...messageBoxBindings, SPELLS: [], tutorialLevel: 79, followerGroupShortcut, overviewShortcut,
+    ...staySelectedKeyboardBindings, toggleStaySelected, Element: KeyboardTarget,
     cancelInteraction, update() {}, window: events, globalThis: events,
   })()
   function escape(overrides = {}) {
@@ -183,5 +192,24 @@ test('selection cancellation preserves the actual retained person cleanup before
     assert.deepEqual(unselected, { selectionFlags: 0, flags3: 0 })
     assert.deepEqual(f.escape(), { prevented: 1, stopped: 1 })
     assert.equal(f.menu, true)
+  } finally { f.dispose() }
+})
+
+test('the actual Page keyboard handler toggles Stay Selected only for an admitted trusted Shift+L', () => {
+  let toggles = 0
+  const f = fixture({ toggleStaySelected: () => toggles++ })
+  const press = overrides => f.escape({
+    key: 'L', code: 'KeyL', shiftKey: true, isTrusted: true, target: new KeyboardTarget(), ...overrides,
+  })
+  const before = structuredClone(f.world)
+  try {
+    assert.deepEqual(press({ isTrusted: false }), { prevented: 0, stopped: 0 })
+    assert.deepEqual(press({ defaultPrevented: true }), { prevented: 0, stopped: 0 })
+    assert.deepEqual(press({ target: new KeyboardTarget('[role="textbox"]') }), { prevented: 0, stopped: 0 })
+    assert.equal(toggles, 0)
+    assert.deepEqual(press(), { prevented: 1, stopped: 0 })
+    assert.equal(toggles, 1)
+    assert.deepEqual(f.world, before)
+    assert.equal(f.menu, false)
   } finally { f.dispose() }
 })

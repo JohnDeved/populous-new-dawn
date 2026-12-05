@@ -105,7 +105,14 @@ export function recallFollowerGroup(w: World, slot: number, additive: boolean) {
 export function followerGroupFocus(w: World, slot: number) {
   const bit = 1 << slot,
     unit = w.units.find(u => playerPerson(u) && (u.groups ?? 0) & bit)
-  return unit ? hudPeople(w, false).find(p => p.id === unit.id) : undefined
+  if (!unit) return
+  const person = hudPeople(w, false).find(p => p.id === unit.id)
+  return (
+    person && {
+      ...person,
+      outdoors: unit.inside === null && !((person.source?.flags2 ?? 0) & 0x800000),
+    }
+  )
 }
 
 type GroupScene = {
@@ -114,7 +121,7 @@ type GroupScene = {
   overviewStage: unknown
   overviewActive: boolean
   focus(point: Point, options: { animate: boolean }): void
-  objectPanels: { open(id: number): void }
+  objectPanels: { open(id: number, immediate?: boolean): void }
   onChange(): void
 }
 
@@ -137,7 +144,9 @@ export function followerGroup(scene: GroupScene, shortcut: FollowerGroupShortcut
   const target = shortcut.focus ? followerGroupFocus(w, shortcut.slot) : undefined
   if (target) {
     scene.focus(browserPosition(target), { animate: true })
-    scene.objectPanels.open(target.id)
+    // 00504590 enters the held phase immediately. Indoors it may redirect
+    // to the object in the map cell; keep that separate from this person path.
+    scene.objectPanels.open(target.id, target.outdoors)
   }
   recallFollowerGroup(w, shortcut.slot, shortcut.additive)
   showFollowerGroup(scene.groupDisplay, shortcut.slot)

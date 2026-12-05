@@ -224,26 +224,31 @@ async function assertTowerContinuation({ store, world, shaman, balloon }, expect
 
 // Fresh physical Boat acquisition retains its actual failed direct-attack chronology.
 // Computer marker patrols cycle and advance the shared RNG, so the Shaman's walks
-// draw other speeds (+6 turns) and patrol Warrior12 is the first interceptor.
+// draw other speeds (+6 turns). Its seated balloon move order arms the native
+// 8-turn formation countdown (0x5016f0) rather than a stale value, so seated
+// recruitment moves from turn 2518 to 2523 and patrol Warrior11 intercepts first.
 test('fresh supplied-focus Balloon tower attack is intercepted before Tower damage and cleans up through Save/Load', async () => {
   await assertTowerContinuation(prepareEarnedFlight(), {
     inputPhase: [3541, 213],
     cancel: 3561,
     cancelRest: [16128, 32512],
     departure: 3828,
-    fight: 3842,
-    opponent: 12,
+    fight: 3898,
+    opponent: 11,
     targetHp: 260,
     targetDeath: 0,
-    retired: 3927,
-    death: 3927,
+    retired: 3950,
+    death: 3950,
   })
 })
 
 // This hash-verified c44dadfc campaign checkpoint uses supplied spell-focus setup.
 // It is historical input, not a promise of the old outcome. Its Red marker patrol
 // now cycles from turn 2308, so the shared RNG differs; Warrior11 still intercepts
-// first, but the Green patrol group (10/11/12) joins and kills the Shaman.
+// first, and Green patrol Warriors 10/11 later kill the Shaman.
+// In both historical cases, the seated Shaman's (55, 121) move arms the native
+// 8-turn formation countdown (0x5016f0) instead of keeping the checkpoint's stale
+// value, so its seated recruitment moves from turn 2213 and later timing shifts.
 // Same historical input with the Green marker patrol guard (current order 25)
 // retired through its ownership cleanup: a supplied fixture that keeps the
 // Tower-destruction, target-death retirement and local Shaman rest branch
@@ -266,13 +271,13 @@ test('historical c44 Balloon checkpoint without the Green patrol guard destroys 
     cancelRest: [16128, 32512],
     departure: 3520,
     // Without Warrior11's guard, the nearby Preacher17 is the first opponent.
-    fight: 3538,
+    fight: 3529,
     opponent: 17,
     opponentKind: 'preacher',
-    targetDeath: 4905,
-    retired: 4906,
+    targetDeath: 5077,
+    retired: 5078,
     death: 0,
-    survivor: { hp: 101.5, x: 29, z: 120.75, state: 19, anchorX: 9472, anchorY: 32576 },
+    survivor: { hp: 100.4, x: 29, z: 120.75, state: 19, anchorX: 9472, anchorY: 32576 },
   })
 })
 
@@ -282,12 +287,17 @@ test('historical c44 supplied-focus Balloon checkpoint retains Warrior11 interce
     cancel: 3253,
     cancelRest: [16128, 32512],
     departure: 3520,
-    fight: 3528,
+    // Warrior11's interception is now non-lethal. The Shaman then lingers beside
+    // Tower 105 (state 10, Tower order live, no Tower damage) for about 900 turns,
+    // including a Preacher17 duel, before patrol Warriors 10/11 kill her. This
+    // slow approach is existing port movement exposed by the later death, not a
+    // native timing claim.
+    fight: 3527,
     opponent: 11,
     targetHp: 260,
     targetDeath: 0,
-    retired: 3557,
-    death: 3557,
+    retired: 4462,
+    death: 4462,
   })
 })
 

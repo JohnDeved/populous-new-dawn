@@ -72,13 +72,24 @@ function requireCurrentCheckpoint(world: World) {
   if (world.capacityPolicy?.version !== 1 || world.capacityPolicy.mode !== 'scalable')
     throw new RangeError('Checkpoint is incompatible with this development version')
   restoreCapacityPolicy(world)
+  // Persisted checkpoints cannot disagree between first-match building lookup
+  // and footprint reconciliation. Internal normalization still supports first-match rosters.
+  const buildingIds = new Set<number>()
+  for (const { id } of world.buildings) {
+    if (buildingIds.has(id)) throw new RangeError('Duplicate scalable checkpoint building ID')
+    buildingIds.add(id)
+  }
   if (
     !validSceneryProvenance(world) ||
     !(world.objectCells.heads instanceof Float64Array) ||
     !world.secondaryEffects ||
     !Array.isArray(world.guardPostChain) ||
     world.guardPostChain.length !== 4 ||
-    !world.guardPostChain.every(n => Number.isInteger(n) && n >= 0 && n <= 255) ||
+    ![0, 1, 2, 3].every(index => {
+      if (!Object.hasOwn(world.guardPostChain, index)) return false
+      const n = world.guardPostChain[index]
+      return typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 255
+    }) ||
     !world.worshipAcquisition ||
     !(
       world.spyDiscovery === null ||
@@ -95,6 +106,7 @@ function requireCurrentCheckpoint(world: World) {
     !Array.isArray(world.respawns) ||
     !Array.isArray(world.respawnPoints) ||
     !Number.isInteger(world.outcome.level) ||
+    (world.status !== 'playing' && world.status !== 'won' && world.status !== 'lost') ||
     world.effects.some(
       effect =>
         (effect.tornado && !effect.tornado.particles.every(validTornadoAppearance)) ||

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import ts from 'typescript'
+import { isStaySelectedShortcut } from '../../app/stay-selected-shortcut.ts'
 import { messageBoxKey, messageBoxRequested, openMessageBox } from '../../app/campaign-message-modal.ts'
 
 export const pageSource = ts.createSourceFile('page.tsx', readFileSync(new URL('../../app/page.tsx', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
@@ -24,7 +25,10 @@ export function evaluatePage(expression, bindings) {
 }
 export function pageEffect(contains, bindings) {
   const call = pageNode(node => ts.isCallExpression(node) && node.expression.getText(pageSource) === 'useEffect' && node.arguments[0]?.getText(pageSource).includes(contains))
-  return evaluatePage(call.arguments[0].getText(pageSource), bindings)
+  const callback = call.arguments[0].getText(pageSource)
+  return evaluatePage(callback, callback.includes('isStaySelectedShortcut(')
+    ? { ...staySelectedKeyboardBindings, ...bindings }
+    : bindings)
 }
 export function pageNearby(scene, overrides = {}) {
   let pressed = false
@@ -53,6 +57,11 @@ export function pageNearby(scene, overrides = {}) {
   }
 }
 export const noOp = () => {}
+// Detached Page callbacks cannot see module imports or the session setter.
+export const staySelectedKeyboardBindings = {
+  isStaySelectedShortcut,
+  toggleStaySelected: () => assert.fail('Unexpected Stay Selected toggle in a keyboard fixture'),
+}
 // Leaves the Page keyboard handler evaluates for the campaign message box.
 // Fixture worlds without a message state have no pending box request.
 export const messageBoxBindings = { openMessageBox, messageBoxKey, syncMessageModal: noOp,
