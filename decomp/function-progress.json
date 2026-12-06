@@ -3033,6 +3033,20 @@
       "limits": "Ready and nonready controls share the authored Mission 22 Balloon, nearby supplied living people and admitted explicit order. Nonready keeps the acting Warrior aboard; ready dispatches and dismounts. Does not cover Firewarrior, area radius, pack/unpack semantics or browser input."
     },
     {
+      "address": "00438ca0",
+      "status": "partial",
+      "scope": "Apply the wrapped construction movement arrival guard on even ticks",
+      "sources": [
+        "app/building-work.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00438ca0.c",
+        "scripts/check-native-building-work.py",
+        "tests/live-building-arrival-gate.test.mjs"
+      ],
+      "limits": "Sampled task-two travel transitions use their distinct radii; both axis differences between signed 16-bit coordinates must fall strictly below radius plus 56 on an even tick. Initial target selection, heading and full control flow are excluded."
+    },
+    {
       "address": "00438db0",
       "status": "partial",
       "scope": "Approach an attackable building plan with the original plan collision mask",
@@ -5290,7 +5304,8 @@
       ],
       "evidence": [
         "decomp/generated/00471490.c",
-        "scripts/check-native-projection.py"
+        "scripts/check-native-projection.py",
+        "tests/live-native-projection-basis.test.mjs"
       ],
       "limits": "Native comparison captures the called projection boundary; actor face material, native texture and device submission are separate browser owners."
     },
@@ -5679,6 +5694,19 @@
         "scripts/check-native-projection.py"
       ],
       "limits": "Configured native camera angles and handedness; broader render globals not compared."
+    },
+    {
+      "address": "0047f750",
+      "status": "partial",
+      "scope": "Compute signed low-word row products for separate projection-basis buffers",
+      "sources": [
+        "app/projection.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0047f750.c",
+        "tests/live-native-projection-basis.test.mjs"
+      ],
+      "limits": "24,576 row outputs compare with independent signed 32-bit arithmetic including overflow. Native shift belongs to the caller. Aliasing, full camera projection and pixel output are excluded."
     },
     {
       "address": "0047f7b0",
@@ -13087,6 +13115,19 @@
       "limits": "The original export's radius-380 interpolation and controller phases identify Flatten despite its inherited symbol. An ordinary M21 worship activation changes four exact vertices on the first processing turn. No general placement, later phases, effect allocation or rendering parity is established."
     },
     {
+      "address": "005137c0",
+      "status": "partial",
+      "scope": "Start the separate dust effect at the first authored Mission 2 reincarnation stone arrival",
+      "sources": [
+        "app/level-start-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/005137c0.c",
+        "tests/live-reincarnation-stone-dust.test.mjs"
+      ],
+      "limits": "Normal turns 36 to 37 register slot seven and start one model/draw/palette/lifetime-matched dust witness at sampled ground minus 112. Stone registration and the separate particle burst have other owners; no raster, expiry or whole-mode parity."
+    },
+    {
       "address": "00513830",
       "status": "partial",
       "scope": "Initialize the grounded model-65 splash with its animation, cue request and sixteen-turn lifetime",
@@ -14001,6 +14042,48 @@
         "tests/original-result-screen.test.mjs"
       ],
       "limits": "The actual bitmap-ready component emits successive glyphs using their imported advance values in the ordinary headings, independently of label choice and layout. The native callback, multiline handling, arbitrary characters and rendered pixels are outside scope."
+    },
+    {
+      "address": "005753d0",
+      "status": "partial",
+      "scope": "Address populated sound-bank data entries by one-based ID",
+      "sources": [
+        "app/original-sound.json"
+      ],
+      "evidence": [
+        "decomp/generated/005753d0.c",
+        "scripts/check-native-sound-bank-projection.py",
+        "scripts/import-sound.py"
+      ],
+      "limits": "Two independently verified original banks supply 532 matched generated WAVs. Only valid populated IDs and sampled table addressing are compared, not index zero, absent entries, optional callbacks or runtime device behavior."
+    },
+    {
+      "address": "00577680",
+      "status": "partial",
+      "scope": "Project static sound-bank PCM metadata and payload to generated WAVs",
+      "sources": [
+        "app/original-sound.json",
+        "app/audio.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00577680.c",
+        "scripts/check-native-sound-bank-projection.py",
+        "scripts/import-sound.py"
+      ],
+      "limits": "532 matching PCM payloads and format fields from two verified banks include 52 stereo entries and two 44.1 kHz mono entries. Browser fetch/decode code is a separate boundary; this does not establish playback, device initialization, lifecycle or failure behavior."
+    },
+    {
+      "address": "00586000",
+      "status": "partial",
+      "scope": "Truncate square roots for sampled squared wrapped position distances",
+      "sources": [
+        "app/native-math.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00586000.c",
+        "tests/live-native-position-distance.test.mjs"
+      ],
+      "limits": "The actual wrapped distance path agrees for 344,321 coordinate pairs with the statically reconstructed native integer calculation. The checked-in test uses integer floor bounds without an original table. General signed input and original CPU execution of this leaf are excluded."
     },
     {
       "address": "00586074",
