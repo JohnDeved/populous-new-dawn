@@ -123,6 +123,18 @@ export function cleanupDefeatedTribe(w: World, id: number) {
     reveal: () => {},
     remove: () => {},
   })
+  // 0041b8b0 removes this tribe's internal Shaman reincarnation controller.
+  // Leave the permanent site and all surviving tribes' countdowns alone.
+  w.respawns[id] = 0
+  w.respawnPoints[id] = undefined
+  if (id === 0) {
+    w.respawn = 0
+    delete w.respawnPoint
+  } else if (id === 1) {
+    w.redRespawn = 0
+    delete w.redRespawnPoint
+  }
+  for (const f of w.effects) if (f.reincarnation?.team === team) f.duration = f.age
   w.outcome.skyCounter = context.skyCounter
   for (const p of units)
     if (p.tribe === id) {
