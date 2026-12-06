@@ -7073,6 +7073,21 @@
       "limits": "The live component renders the measured palette and fill arithmetic. Native hidden-control and per-resolution renderer branches are not implemented by the same DOM visibility and sizing mechanism."
     },
     {
+      "address": "004a0200",
+      "status": "partial",
+      "scope": "Render the ordinary total follower task cells from global or nearby counts",
+      "sources": [
+        "app/follower-tasks-view.tsx",
+        "app/hud-tasks.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a0200.c",
+        "tests/follower-task-presentation.test.mjs",
+        "decomp/research/follower-task-panel.md"
+      ],
+      "limits": "Exact component markup distinguishes two global idle followers from one nearby, preserves normal and pressed icons, and emits numeric glyphs only for positive counts. Native layout, localization, clipping and rendered pixels are outside this scope."
+    },
+    {
       "address": "004a0510",
       "status": "partial",
       "scope": "Format original active follower counts and frames",
@@ -7104,6 +7119,21 @@
         "scripts/check-browser-hud-population.mjs"
       ],
       "limits": "Live fill and capacity flash use the original frame mask through a scene-updated CSS value. This bounded port does not establish the original alternate tribe statistics pointer branch, native control visibility or resolution-dependent UI sizing."
+    },
+    {
+      "address": "004a0bf0",
+      "status": "partial",
+      "scope": "Keep the disabled silhouette in an ordinary empty class follower task cell",
+      "sources": [
+        "app/follower-tasks-view.tsx",
+        "app/globals.css"
+      ],
+      "evidence": [
+        "decomp/generated/004a0bf0.c",
+        "tests/follower-task-presentation.test.mjs",
+        "decomp/research/follower-task-panel.md"
+      ],
+      "limits": "Actual panel markup preserves the disabled Spy silhouette and frame with no zero glyph alongside a positive Warrior control. Native geometry, painter ordering and special transport or task phases are excluded."
     },
     {
       "address": "004a0e70",
@@ -7314,6 +7344,21 @@
         "tests/minimap-frame.test.mjs"
       ],
       "limits": "The retained original and current Canvas cases cover positive gaps, partial tiles and no center draw for these exact edge sprites. Excludes upstream descriptor selection, generic UV and Direct3D behavior, native screen scaling and input or browser parity."
+    },
+    {
+      "address": "004a32d0",
+      "status": "partial",
+      "scope": "Retain the two enabled reserved palette colors used in baked loading artwork",
+      "sources": [
+        "app/original-loading-art.json",
+        "app/original-loading-screen.tsx"
+      ],
+      "evidence": [
+        "decomp/generated/004a32d0.c",
+        "scripts/import-loading-label.py",
+        "tests/original-loading-screen.test.mjs"
+      ],
+      "limits": "The tracked importer and actual display consume baked reserved gray and white values. This does not implement native runtime palette reset, black-fill mode, or palette side effects."
     },
     {
       "address": "004a3920",
@@ -8334,6 +8379,21 @@
       "limits": "Live point branch implements signed nonwrapping arrival window, native 0x200 travel step, terrain floor and trail/cue behavior. Full actor-target, impacts and native shot record lifecycle remain separate."
     },
     {
+      "address": "004bd230",
+      "status": "partial",
+      "scope": "Load original water displacement data for ordinary campaign terrain",
+      "sources": [
+        "app/scene-terrain-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004bd230.c",
+        "decomp/generated/0042a500.c",
+        "scripts/import-original.py",
+        "tests/water-animation-callers.test.mjs"
+      ],
+      "limits": "The ordinary importer byte-copies the 65,536-byte water table; the port fetches it and the sampled authored terrain animates coastline height and diffuse data while leaving the mapped sea texture fixed. No exact native load lifecycle, secondary load mode or cache equivalence is established."
+    },
+    {
       "address": "004bd700",
       "status": "partial",
       "scope": "Use the native terrain displacement amplitude ranges in atlas sampling",
@@ -8559,6 +8619,22 @@
         "tests/live-reward-counters-and-idle-cell.test.mjs"
       ],
       "limits": "After a constructed ordinary Bridge gift is added through the live producer, turn 82 increments counters 13 and 14 and saturates 15; already-capped shot stock is preserved. Remake uses a separate per-spell field, not the original packed byte or tribe-record ABI. No native execution or browser claim."
+    },
+    {
+      "address": "004c2ae0",
+      "status": "partial",
+      "scope": "Read active gifted spell stock separately from total stock in the player HUD",
+      "sources": [
+        "app/page.tsx",
+        "app/spell-button.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004c2ae0.c",
+        "decomp/generated/0049daf0.c",
+        "tests/live-gift-stock.test.mjs",
+        "tests/spell-icon-states.test.mjs"
+      ],
+      "limits": "The actual HUD chooses different glyphs for gifted and ordinary slots using active gifted balances. Packed byte layout, alternate callers, level gates and payout or debit routines are outside this leaf."
     },
     {
       "address": "004c2b40",
@@ -9470,6 +9546,21 @@
       "limits": "Native 512 direct emissions include timer, sound, copied motion and allocation failure. Live effect allocation/rendering and unsupported actor owners separate."
     },
     {
+      "address": "004d92b0",
+      "status": "partial",
+      "scope": "Clear Hypnotise return state early when the original tribe is defeated",
+      "sources": [
+        "app/spell-effects-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004d92b0.c",
+        "tests/hypnotise-defeat.test.mjs",
+        "tests/hypnotise-building-expiry.test.mjs",
+        "decomp/research/hypnotise-defeat-status.md"
+      ],
+      "limits": "Defeat controls span ordinary, near-expiry and boundary counter values plus the actual last-Brave case. Raw storage layout and the rest of Hypnotise expiry and conversion are not credited."
+    },
+    {
       "address": "004d9580",
       "status": "partial",
       "scope": "Set up route recovery without discarding the current order",
@@ -9540,6 +9631,35 @@
         "app/combat-building.ts"
       ],
       "status": "partial"
+    },
+    {
+      "address": "004db980",
+      "status": "partial",
+      "scope": "Schedule the ordinary Angel attack impact at the sampled strike phase",
+      "sources": [
+        "app/angel.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004db980.c",
+        "tests/angel-impact.test.mjs",
+        "decomp/research/mission5-angel.md"
+      ],
+      "limits": "The ordinary strike enters the 28-count timer and produces the impact at eight for sampled normal and Shield victims. Other native phases, target acquisition, Angel duels, actual flight and split behavior are excluded."
+    },
+    {
+      "address": "004ddb30",
+      "status": "partial",
+      "scope": "Choose object 62 for the ordinary Angel strike presentation",
+      "sources": [
+        "app/angel-presentation.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004ddb30.c",
+        "tests/angel-strike-presentation.test.mjs",
+        "decomp/research/angel-presentation/strike.md"
+      ],
+      "limits": "The ordinary strike selector requests object 62 through the actual presentation bridge; separate phase timing, owner ordinals, native model traversal, movement modes and roll or tilt are excluded."
     },
     {
       "address": "004de610",
@@ -10881,6 +11001,20 @@
       "limits": "Globe visibility invokes a building-specific equivalent of fog/concealment flags. The original native eligibility routine also checks enemy people linked as passengers and the model-5 passenger suppression; the live globe building adapter excludes that branch."
     },
     {
+      "address": "004f1fe0",
+      "status": "partial",
+      "scope": "Apply the scoped wrapped square to eligible model-one campaign people",
+      "sources": [
+        "app/campaign-command-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f1fe0.c",
+        "tests/live-campaign-brave-square.test.mjs",
+        "tests/mission12-opening.test.mjs"
+      ],
+      "limits": "The live command matches an independently enumerated wrapped square for sampled seam, odd-center, radius-zero and boundary locations, preserves unrelated bits and excludes other models. No claim about channel decoding, native cell chains, duplicate visits or extreme radii."
+    },
+    {
       "address": "004f20b0",
       "status": "partial",
       "scope": "Read the selected AI spell's recovery byte and scale it by 64 on the ordinary successful charge accounting path.",
@@ -11849,6 +11983,51 @@
       "limits": "The port allocates one rank per submitted triangle and all three shader invocations fetch that rank. CPU rank reassignment and shader indexing do not establish native depth magnitudes, index-buffer ABI, batching, GPU readback or full draw parity."
     },
     {
+      "address": "004f95a0",
+      "status": "partial",
+      "scope": "Apply the sampled native ghost alpha to the persistent disabled tribe follower border",
+      "sources": [
+        "app/page.tsx",
+        "app/globals.css"
+      ],
+      "evidence": [
+        "decomp/generated/004f95a0.c",
+        "scripts/check-native-follower-frame-alpha.py",
+        "decomp/research/follower-frame-alpha.md"
+      ],
+      "limits": "The disabled control uses 85/255 versus ordinary opaque presentation, matching the sampled original flag-eight queue initializer. Historical browser crop tests cover this border only; current review does not credit the original vertex queue, other modes or fresh browser evidence."
+    },
+    {
+      "address": "004f98a0",
+      "status": "partial",
+      "scope": "Scale the sampled worship artwork crop and dimensions for the live body presenter",
+      "sources": [
+        "app/scene-worship-acquisition.ts",
+        "app/original-worship-acquisition.json"
+      ],
+      "evidence": [
+        "decomp/generated/004f98a0.c",
+        "tests/live-worship-body-geometry.test.mjs",
+        "decomp/research/worship-acquisition-body-raster.md"
+      ],
+      "limits": "Actual draw calls agree on decoded source-frame crop and scaled dimensions for three authored HFX frames and sampled scales. Recording Canvas sink only; no native vertex cache, UV interpolation, browser pixels or GPU claim."
+    },
+    {
+      "address": "004f9bc0",
+      "status": "partial",
+      "scope": "Place unrotated and rotated worship-body quads using the sampled origin rules",
+      "sources": [
+        "app/scene-worship-acquisition.ts",
+        "app/original-worship-acquisition.json"
+      ],
+      "evidence": [
+        "decomp/generated/004f9bc0.c",
+        "tests/live-worship-body-geometry.test.mjs",
+        "decomp/research/worship-acquisition-body-raster.md"
+      ],
+      "limits": "Actual draw calls distinguish unrotated top-left placement from rotated half-centered placement across sampled scales, frames and signed angles. Native half-pixel or UV behavior, clipping, and actual browser pixels are excluded."
+    },
+    {
       "address": "004fa8f0",
       "status": "partial",
       "scope": "Advance supported live reward and knowledge-head visits",
@@ -12564,6 +12743,21 @@
         "decomp/generated/0050c510.c"
       ],
       "limits": "Live wave invokes the cell-local burn adapter and applies scenery bit 0x20 eligibility before normal burning-tree operations. Original walks mixed linked objects, has separate per-object exclusions and retiring its original event object; browser uses live trees and its own callbacks."
+    },
+    {
+      "address": "0050c690",
+      "status": "partial",
+      "scope": "Register the first authored Mission 2 reincarnation stone arrival and retire its carrier",
+      "sources": [
+        "app/level-start-runtime.ts",
+        "app/scene-terrain-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0050c690.c",
+        "tests/live-opening-wave-burst.test.mjs",
+        "tests/level-start.test.mjs"
+      ],
+      "limits": "Ordinary play reaches slot seven at turn 37, then the live renderer uses that registration for the stone. Native class-five allocation, occupied slots, allocation failure and the distinct model-nine burst are not assessed."
     },
     {
       "address": "0050c780",
