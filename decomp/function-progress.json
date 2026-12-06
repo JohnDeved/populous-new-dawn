@@ -178,6 +178,22 @@
       "limits": "All packed values per axis match the 0xfe00 mask, and actual local placement saves the snapped anchor. Native map insertion, flags and wider building initialization are not covered."
     },
     {
+      "address": "00403860",
+      "status": "partial",
+      "scope": "Choose the owner territory radius when a completed Hut finishes sinking",
+      "sources": [
+        "app/building-runtime.ts",
+        "app/world-turn.ts",
+        "app/territory.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00403860.c",
+        "tests/building-retirement-territory-owner.test.mjs",
+        "decomp/research/2026-12-06-hut-recruitment-and-retirement-assessment.md"
+      ],
+      "limits": "Six controlled Mission 1 arms isolate terminal removal after the countdown and radius selection: AI 7/5 changes 102/71 cells; human fallback 11 changes 227. Living and pre-terminal controls clear none. No resident drain or complete teardown claim."
+    },
+    {
       "address": "00403a00",
       "status": "partial",
       "scope": "Apply occupied-cell building footprint map writes",
@@ -384,6 +400,19 @@
         "scripts/check-native-hut-upgrade.py"
       ],
       "limits": "Direct oracle covers signed clocks and wood query decisions; live fetch work, state changes, and upgrade scheduling still go through browser actor adapters."
+    },
+    {
+      "address": "004055f0",
+      "status": "missing",
+      "scope": "Apply the original flag and building-local phase gates to ordinary autonomous Hut recruitment",
+      "sources": [
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004055f0.c",
+        "decomp/research/2026-12-06-hut-recruitment-and-retirement-assessment.md"
+      ],
+      "limits": "Port ordinary Mission 1 volunteers start on a world-turn multiple and enter even with original flag 8 set or the target Hut clock off phase. Controlled flags and clock, not a naturally disabled mission or general lack of auto-housing."
     },
     {
       "address": "00405b80",
@@ -1812,6 +1841,23 @@
       "limits": "Direct original cases compare marker geometry and rule ordering; browser constructs live objects/fog filters and renders through Canvas/atlas instead of the native effects pipeline."
     },
     {
+      "address": "004206d0",
+      "status": "partial",
+      "scope": "Invalidate and repaint the terrain minimap after an ordinary Erosion height update",
+      "sources": [
+        "app/erosion.ts",
+        "app/scene-terrain-runtime.ts",
+        "app/scene.ts",
+        "app/minimap-renderer.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004206d0.c",
+        "tests/erosion-minimap-redraw.test.mjs",
+        "decomp/research/2026-12-06-erosion-minimap-and-tooltip-assessment.md"
+      ],
+      "limits": "Actual Mission 3 Erosion writes four new land versions and each submits one distinct terrain surface; no-command control submits none after opening. CPU compositor and instrumented Canvas boundary, not a native process, GPU readback, dirty-bit-layout or all-producer claim."
+    },
+    {
       "address": "004206e0",
       "status": "implemented",
       "scope": "Compute minimap terrain color indices from the native height/light lookup",
@@ -2243,6 +2289,22 @@
         "scripts/check-native-resting-slots.py"
       ],
       "limits": "Live resting runtime uses imported 44 startup positions plus default alias policy; original native startup harness checks those geometry outputs."
+    },
+    {
+      "address": "0042c320",
+      "status": "partial",
+      "scope": "Pass the imported original frame count to the live mode-2 person clock",
+      "sources": [
+        "app/animation.ts",
+        "app/game-clock.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0042c320.c",
+        "tests/original-animation-count-handoff.test.mjs",
+        "decomp/research/2026-12-06-original-animation-and-live-order-assessments.md",
+        "scripts/import-original.py"
+      ],
+      "limits": "All 792 original count bytes match the import. Authored M1 Brave #13 wraps object 48 at six versus five frames when only its count changes. Controlled state; no original loader ABI, allocation or presentation claim."
     },
     {
       "address": "0042d060",
@@ -3360,6 +3422,21 @@
       "limits": "Retained phase-four no-replay and next aftermath entry scope; not a claim about full generic building ignition or collapse."
     },
     {
+      "address": "0043a4d0",
+      "status": "partial",
+      "scope": "Enter sermon retirement at the ordinary five-listener timer threshold",
+      "sources": [
+        "app/live-movement.ts",
+        "app/preacher-conversion.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0043a4d0.c",
+        "tests/preacher-terminal-turning-live.test.mjs",
+        "decomp/research/2026-12-06-original-animation-and-live-order-assessments.md"
+      ],
+      "limits": "In controlled live visits at the same person counter, 838 becomes 839 and stays in substate 3, while 839 becomes 840 and enters substate 4. No naturally completed 840-turn sermon or whole-handler claim."
+    },
+    {
       "address": "0043b010",
       "status": "implemented",
       "scope": "Coalesce the first native run of route commands including intervening empty slots",
@@ -3490,6 +3567,21 @@
         "tests/live-native-vault-arrival.test.mjs"
       ],
       "limits": "An ordinary authored Mission 3 order reaches active prayer; controlled same-cell x displacement at goal +11 retains phase 2 and +12 re-enters phase 1 with entering bit and same registered actor/order target. No natural displacement, other phases, inventory, panel, scheduling or full native quest parity."
+    },
+    {
+      "address": "0043d0e0",
+      "status": "missing",
+      "scope": "Reissue a compatible saved friendly Hut entry when the ordinary Brave queue empties",
+      "sources": [
+        "app/live-movement.ts",
+        "app/person-orders.ts",
+        "app/building-damage.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0043d0e0.c",
+        "decomp/research/2026-12-06-saved-hut-resume-assessment.md"
+      ],
+      "limits": "Controlled Mission 2 queue-end case satisfies applicable native command-8 conditions, but the live port goes idle with no replacement. Friendly, enemy, and no-location arms verified; saved location and terminating order supplied, not a natural work-history replay or all resumption behavior."
     },
     {
       "address": "0043d510",
@@ -12356,6 +12448,22 @@
       "limits": "Actual draw calls distinguish unrotated top-left placement from rotated half-centered placement across sampled scales, frames and signed angles. Native half-pixel or UV behavior, clipping, and actual browser pixels are excluded."
     },
     {
+      "address": "004fa530",
+      "status": "missing",
+      "scope": "Initialize and expose the separate prelaunch workpiece for a working two-resident Boat House",
+      "sources": [
+        "app/world-turn.ts",
+        "app/scene-entities.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004fa530.c",
+        "decomp/generated/00406600.c",
+        "scripts/check-native-workshop-marker.py",
+        "decomp/research/2026-12-06-boat-house-workpiece-assessment.md"
+      ],
+      "limits": "Two separate original CPU boundaries verify allocation request and initialized descriptor; actual Mission 15 two-resident port has no prelaunch object or submitted mesh, but launches and submits the finished boat. No native world join, pixels, alternate workpiece or all class-6 construction claim."
+    },
+    {
       "address": "004fa8f0",
       "status": "partial",
       "scope": "Advance supported live reward and knowledge-head visits",
@@ -13499,6 +13607,22 @@
         "tests/fixtures/hud-mana.json"
       ],
       "limits": "Sandboxed Chromium controlled DOM at 640x480 matches 44 native half-open rectangles in each of three arms and zero when suppressed; no gameplay, screenshot pixels, input scaling or generic fill pipeline claim."
+    },
+    {
+      "address": "00516a00",
+      "status": "partial",
+      "scope": "Paint the ordinary English Tree tooltip's solid window rectangle",
+      "sources": [
+        "app/page.tsx",
+        "app/globals.css",
+        "app/tooltip-layout.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00516a00.c",
+        "decomp/research/2026-12-06-erosion-minimap-and-tooltip-assessment.md",
+        "scripts/check-native-tooltip-fill.py"
+      ],
+      "limits": "Original x86 emits a single 268 by 46 untextured quad with RGB 191,111,23; real Mission 1 pointer hover at the same viewport has the same box size and painted interior RGB. No glyph, border artwork, absolute position, edge raster or complete screenshot parity claim."
     },
     {
       "address": "00517290",
