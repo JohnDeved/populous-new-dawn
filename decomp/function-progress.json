@@ -588,6 +588,21 @@
       "limits": "Live spell and attack call exact protected/already-burning gates before starting socket effects. Limited to ignition transition, not complete fire spread."
     },
     {
+      "address": "00408d00",
+      "status": "missing",
+      "scope": "Record a known attacker on the guarded terrain-to-building notification",
+      "sources": [
+        "app/world-turn.ts",
+        "app/world-terrain-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00408d00.c",
+        "decomp/generated/0044f2f0.c",
+        "engineering/function-audit-p47.md"
+      ],
+      "limits": "Original owned lava child reaches the guarded attribution write. Controlled terrain notification on real occupied Hut state dirties the port building but leaves prior attacker for owned and anonymous arms. No natural scheduling, original runtime or scoring parity claim."
+    },
+    {
       "address": "00408d20",
       "status": "implemented",
       "scope": "Count training conversion weight of eligible live occupants",
@@ -5017,6 +5032,19 @@
       "limits": "Authored vehicle expiry, exact zero and occupied refresh are witnessed; the native routine also manages additional movement/state/flag branches."
     },
     {
+      "address": "00463e80",
+      "status": "missing",
+      "scope": "Retain the post-match Boat departure delay on an eligible later visit",
+      "sources": [
+        "app/live-vehicles.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00463e80.c",
+        "engineering/function-audit-p47.md"
+      ],
+      "limits": "Normal native resting parent/helper visit decrements the armed timer from 20 to 18 and does not hand off to motion. Controlled exact port releases immediately after a previously matching pending rider changes route. Per-visit scan and native full motion are outside scope."
+    },
+    {
       "address": "004641d0",
       "status": "partial",
       "scope": "Stop a centered Balloon moving below speed two with an idle driver",
@@ -7800,6 +7828,20 @@
       "limits": "The retained original and current Canvas cases cover positive gaps, partial tiles and no center draw for these exact edge sprites. Excludes upstream descriptor selection, generic UV and Direct3D behavior, native screen scaling and input or browser parity."
     },
     {
+      "address": "004a24c0",
+      "status": "partial",
+      "scope": "Frame an enabled ordinary Tree tooltip with the original border footprint",
+      "sources": [
+        "app/globals.css",
+        "app/scene-input-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a24c0.c",
+        "engineering/function-audit-p47.md"
+      ],
+      "limits": "Original wrapper adds four pixels per side. The port uses a four-pixel repeated frame; all 144 source alpha positions match the original tiles. No original palette, raster parity, other tooltip branches or solid fill claim."
+    },
+    {
       "address": "004a32d0",
       "status": "partial",
       "scope": "Retain the two enabled reserved palette colors used in baked loading artwork",
@@ -8948,6 +8990,20 @@
         "scripts/check-native-terrain-texture.py"
       ],
       "limits": "Tracked native harness intentionally stops after the lighting block; browser consumes the result in atlas updates, not the original entire texture setup path."
+    },
+    {
+      "address": "004bdff0",
+      "status": "partial",
+      "scope": "Place eight-pixel terrain tiles for the normal non-fog globe",
+      "sources": [
+        "app/globe-renderer.ts",
+        "app/terrain-texture.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004bdff0.c",
+        "engineering/function-audit-p47.md"
+      ],
+      "limits": "Original wrapped visits cover every 128×128 cell. Actual port atlas matches all reindexed port-tile samples in the controlled pass. This does not compare native shading, fog, world or UV orientation, paging or dirty state."
     },
     {
       "address": "004bee20",
@@ -12709,6 +12765,21 @@
         "decomp/research/2026-12-05-live-frontend-ai-departure-assessments.md"
       ],
       "limits": "Production backdrop matches six full CPU frames across all nine labels; removing advance or text is detected. General queue lifecycle, translated banks and foreground/browser appearance are excluded."
+    },
+    {
+      "address": "004fe270",
+      "status": "partial",
+      "scope": "Choose the English main-menu shadow glyph and return its matching advance",
+      "sources": [
+        "app/frontend-composition.ts",
+        "app/original-main-menu.tsx"
+      ],
+      "evidence": [
+        "decomp/generated/004fe270.c",
+        "tests/live-frontend-shadow-parallax.test.mjs",
+        "engineering/function-audit-p47.md"
+      ],
+      "limits": "Actual composition matches native ordinary code-minus-32 mask selection and glyph width. Full-frame CPU test and wrong-index/advance controls exercise this branch. Out-of-range clamping, other banks and native foreground are outside scope."
     },
     {
       "address": "004feed0",
