@@ -974,6 +974,21 @@
       "limits": "Live camera preset uses the validated bound table; original routine also changes native renderer configuration and is not claimed whole."
     },
     {
+      "address": "00417000",
+      "status": "partial",
+      "scope": "Apply the post-load shaman-scale override to the camera preset table",
+      "sources": [
+        "app/projection.ts",
+        "app/scene-camera-runtime.ts",
+        "app/original-camera.json"
+      ],
+      "evidence": [
+        "decomp/generated/00417000.c",
+        "scripts/import-camera.py"
+      ],
+      "limits": "The imported table forces the same scale of 280 across all 50 rows, consumed by live scene camera projections. Port CPU controls vary the scale directly; native file resolution, header validation and optional-load failure behavior are not established."
+    },
+    {
       "address": "004171f0",
       "status": "implemented",
       "scope": "Choose nearest legacy view configuration with the signed-product rule",
@@ -987,6 +1002,20 @@
         "scripts/check-native-projection.py"
       ],
       "limits": "Live view and preset code use exact match and original signed ranking over ten supported resolution entries. Browser layout remains separate."
+    },
+    {
+      "address": "00417310",
+      "status": "partial",
+      "scope": "Select and copy the active camera preset by bank and slot",
+      "sources": [
+        "app/projection.ts",
+        "app/scene-camera-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00417310.c",
+        "scripts/import-camera.py"
+      ],
+      "limits": "The port independently materializes the indexed row; a CPU comparison covers all 50 imported rows and mutation isolation. Not a byte-exact native struct copy and no parity claim for viewport flags, camera-global writes, mesh setup or renderer side effects."
     },
     {
       "address": "004174b0",
@@ -3438,6 +3467,20 @@
       "limits": "Output XY corners for legal bounded rectangles, not arbitrary overwide polygons or the original unused wide-structure fields. Live selection and overlay consume it."
     },
     {
+      "address": "00444530",
+      "status": "partial",
+      "scope": "Unwrap ordinary drag-selection perimeter endpoints over the map seam",
+      "sources": [
+        "app/selection-mesh.ts",
+        "app/drag-selection.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00444530.c",
+        "decomp/generated/00424320.c"
+      ],
+      "limits": "Endpoint and small rectangle edge controls preserve the half-period tie and match the native wrap distance. Oversized synthetic multi-edge inputs diverge and the port does not produce native per-axis flags or endpoint record format."
+    },
+    {
       "address": "004445d0",
       "status": "implemented",
       "scope": "Inclusive drag rectangle point membership",
@@ -5617,6 +5660,19 @@
       "limits": "Live sound emits cue and position (optional owner), and audio runtime consumes browser events. Native suppression gates, cue selection, handles and backend queue are not equivalent."
     },
     {
+      "address": "0048ad50",
+      "status": "partial",
+      "scope": "Retire a cue without clearing a live unit owner sound bit while another cue remains",
+      "sources": [
+        "app/audio.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0048ad50.c",
+        "tests/owned-sound-retirement.test.mjs"
+      ],
+      "limits": "Port per-owner finish tokens preserve bit 0x10 until the last current voice completes. Controlled WebAudio and CPU cases cover out-of-order completion, missing buffers and stop-restart; native queue ordering, per-cue counters, allocator and full retirement parity are not claimed."
+    },
+    {
       "address": "0048b100",
       "evidence": [
         "decomp/generated/0048b100.c",
@@ -7422,6 +7478,20 @@
         "decomp/research/campaign-message-keyboard.md"
       ],
       "limits": "Live page handles modal keys before ordinary input. Original general keyboard dispatcher owns DirectInput keys/modifier state and other modal paths; credit is limited to the message-dialog key branch."
+    },
+    {
+      "address": "004aa1c0",
+      "status": "partial",
+      "scope": "Suppress underlying HUD and world gestures while a campaign message is modal",
+      "sources": [
+        "app/page.tsx",
+        "app/scene-input-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004aa1c0.c",
+        "tests/campaign-message-modal.test.mjs"
+      ],
+      "limits": "The port capture guard and scene-input gate suppress underlying input while the message is active. The matched native early diversion and port control do not establish cursor dispatch, exact button/release mapping or every modal-state branch."
     },
     {
       "address": "004aa4e0",
@@ -11304,6 +11374,19 @@
       "limits": "Unhooked native cleanup with state14 and flag0x100000 leaves state and active route/goal unchanged, clears motion timer/mode and sets anchor to its cell-centered point with flags zero. Current maintained owned task cancellation matches exact before/after values. Does not credit general releaseSelection, unrelated task types, or borrowed routine address 00418ce0."
     },
     {
+      "address": "004f6af0",
+      "status": "partial",
+      "scope": "Combine signed vehicle-model census buckets for the Convert phase-2 route gate",
+      "sources": [
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f6af0.c",
+        "decomp/generated/004c7370.c"
+      ],
+      "limits": "Exact port Convert phase 2 counts active own models 1 through 4 with signed 16-bit bucket conversion and bypasses a route probe for a nonzero combined sum. Verified ordinary branch and synthetic width controls do not establish native counter lifecycle, other callers or selector-default parity."
+    },
+    {
       "address": "004f6c20",
       "status": "partial",
       "scope": "Stagger tribe territory refresh and advance the shared native search tag",
@@ -11417,6 +11500,20 @@
         "scripts/check-native-ai-response-task.py"
       ],
       "limits": "Direct/composed tracked task comparison for authored early cases; live dispatch and route/fight owner adapters are not original wider behavior."
+    },
+    {
+      "address": "004f9380",
+      "status": "partial",
+      "scope": "Share one depth value across the three submitted corners of a triangle",
+      "sources": [
+        "app/painter.ts",
+        "app/render-view.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f9380.c",
+        "tests/live-painter-rank-depth.test.mjs"
+      ],
+      "limits": "The port allocates one rank per submitted triangle and all three shader invocations fetch that rank. CPU rank reassignment and shader indexing do not establish native depth magnitudes, index-buffer ABI, batching, GPU readback or full draw parity."
     },
     {
       "address": "004fa8f0",
