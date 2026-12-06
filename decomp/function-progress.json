@@ -862,6 +862,22 @@
       "limits": "Current campaign command iterates live owned buildings and performs the tower/eligible defender action. Original entry only walks the linked tribe roster and delegates to 0040bd20; browser filters its reconstructed roster before applying that supported delegate."
     },
     {
+      "address": "0040c3a0",
+      "status": "partial",
+      "scope": "Release matching person attackers from their orders when the live Mission 15 Prison collapses",
+      "sources": [
+        "app/building-runtime.ts",
+        "app/person-state.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0040c3a0.c",
+        "decomp/research/mission15-prison.md",
+        "tests/prison-attacker-release.test.mjs",
+        "tests/live-mission15-prison-terrain-collapse.test.mjs"
+      ],
+      "limits": "Controlled destruction matches class, state, attack status and exact target, including an initialization lock and shared-order cleanup; no original footprint construction or natural rescue path is claimed."
+    },
+    {
       "address": "0040c4e0",
       "status": "partial",
       "scope": "Reconcile timed hut-occupancy smoke root in the live scene",
@@ -5521,6 +5537,19 @@
       "limits": "Current controller uses native 24 by 24 terrain shape and signed interpolation over the latter 64 turns. Native rebuild/setup branches and original terrain dirty effects not all mapped."
     },
     {
+      "address": "004780e0",
+      "status": "partial",
+      "scope": "Gate ordinary Armageddon follower staging to every fourth live turn after preparation",
+      "sources": [
+        "app/armageddon.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004780e0.c",
+        "tests/mission17-armageddon.test.mjs"
+      ],
+      "limits": "Controlled Mission 17 cast verifies pending and accepted state 39 staging across eight ticks; the original linked roster, per-tribe batch limits and completion flags are not established."
+    },
+    {
       "address": "004783a0",
       "status": "partial",
       "scope": "Place special-battle ranks from tribe-relative native formation geometry",
@@ -6250,6 +6279,20 @@
       "limits": "The native opening executes three 1213 events and compares emitted tooltip parameter signals; live queue preserves packed coordinates, widths and zero/one flag remapping. Native UI downstream is stubbed; no tooltip renderer parity claim."
     },
     {
+      "address": "00490a10",
+      "status": "missing",
+      "scope": "Remove class-1 people in the authored Tutorial script region through command 1216",
+      "sources": [
+        "app/campaign-command-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00490a10.c",
+        "decomp/research/tutorial-scripted-region-clear-gap.md",
+        "tests/tutorial.test.mjs"
+      ],
+      "limits": "Direct command replay on fresh authored Tutorial actors throws in the port; the bound Tutorial slices omit it. No naturally reached lesson or full original run is claimed."
+    },
+    {
       "address": "00490ab0",
       "status": "implemented",
       "scope": "Store command-specified flyby end coordinates, angle, zoom and pending bit",
@@ -6443,6 +6486,22 @@
         "tests/live-campaign-defence-position.test.mjs"
       ],
       "limits": "Chumara and Matak enable both sampled control bits and retain their packed positions through the first ordinary tick. The scripted but absent owner remains absent. The OFF branch, other operand modes, native layout or original execution are not assessed."
+    },
+    {
+      "address": "00493560",
+      "status": "missing",
+      "scope": "Veto a mature occupied Hut timber-fetch order until its native outside stock is available",
+      "sources": [
+        "app/world-turn.ts",
+        "app/live-construction-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00493560.c",
+        "decomp/generated/004050c0.c",
+        "decomp/research/mature-hut-outside-stock-veto-gap.md",
+        "tests/hut-upgrade.test.mjs"
+      ],
+      "limits": "Controlled Mission 1 reproduces the threshold and cache flag controls; only this mature-Hut outside-stock veto is missing, not other cache leaves, ordinary plan timber or natural economy progression."
     },
     {
       "address": "004935c0",
@@ -7487,6 +7546,21 @@
         "tests/live-native-control-primitives.test.mjs"
       ],
       "limits": "The real live group split allocation-failure path clears work fields on the last member of each tribe and sets recovery, with stable command arrays; only that caller and selected fields are tested. No native structure ABI or full recovery sequence."
+    },
+    {
+      "address": "004a3940",
+      "status": "partial",
+      "scope": "Clear the two live follower work words only when the destination state permits reset",
+      "sources": [
+        "app/person-state.ts",
+        "app/live-people.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a3940.c",
+        "decomp/generated/004d2740.c",
+        "tests/live-work-reset.test.mjs"
+      ],
+      "limits": "Controlled live Brave transitions from an authored Mission 1 world show both reset and retention at destination flag 0x10; does not establish order retirement, caller parity or the full native state scheduler."
     },
     {
       "address": "004a39c0",
@@ -11135,6 +11209,22 @@
       "limits": "The guard-post path directly frees the slot; original native routine releases additional effect kinds and invokes kind-specific flows, not established here."
     },
     {
+      "address": "004f0f60",
+      "status": "missing",
+      "scope": "Advance and wrap the placed Guard Post's per-record animation counter during its live visit",
+      "sources": [
+        "app/guard-posts.ts",
+        "app/scene-entities.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f0f60.c",
+        "decomp/generated/00502eb0.c",
+        "decomp/research/guard-posts.md",
+        "decomp/research/guard-post-frame-counter-gap.md"
+      ],
+      "limits": "Scoped to class 10 model 16 state-15 visits; original table loads bound 9, while the port advances distinct age and visit counters only. No native visible pixel difference or other callers are claimed."
+    },
+    {
       "address": "004f0f90",
       "status": "partial",
       "scope": "Select native tooltip string IDs for imported object names and shrine states",
@@ -13271,6 +13361,23 @@
       "limits": "A live Mission 6 cast with supplied stock and rivals replaces five admitted, registered units in reverse linked-cell discovery order and excludes two beyond the scanned square. Does not establish the native general-purpose helper, nearest-cap and tie behavior for this fixture, arbitrary callbacks, the legacy fallback, or native temporary-field cleanup."
     },
     {
+      "address": "00516270",
+      "status": "partial",
+      "scope": "Map selected original Tornado column palettes to live particle material RGB",
+      "sources": [
+        "app/scene-tornado.ts",
+        "app/tornado-appearance.ts",
+        "app/tornado-material.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00516270.c",
+        "decomp/research/tornado-appearance.md",
+        "tests/live-tornado-column-palette.test.mjs",
+        "tests/fixtures/tornado-original.json"
+      ],
+      "limits": "Five controlled signed selections exercise real material writes, not generic native palette ownership, the reset-to-white path, full landscape palettes or GPU pixel parity."
+    },
+    {
       "address": "00516500",
       "status": "partial",
       "scope": "Lightning segment quad corners: ceil rounding with reversed endpoints",
@@ -13283,6 +13390,22 @@
         "tests/live-native-lightning-draw.test.mjs"
       ],
       "limits": "A supplied parent-only diagonal and reversed endpoints write the expected CPU position attributes (four corners represented by six triangle vertices). No RNG equivalence claim; the unchanged cosmetic seed isolates geometry. No native color/texture submission/material/pool or rendered-pixel parity."
+    },
+    {
+      "address": "00516810",
+      "status": "partial",
+      "scope": "Lay out the supported Mana Meter's inclusive one-pixel vertical fill stripes",
+      "sources": [
+        "app/hud.tsx",
+        "app/globals.css"
+      ],
+      "evidence": [
+        "decomp/generated/00516810.c",
+        "scripts/check-native-hud-mana.py",
+        "scripts/check-mana-meter-stripe-geometry.mjs",
+        "tests/fixtures/hud-mana.json"
+      ],
+      "limits": "Sandboxed Chromium controlled DOM at 640x480 matches 44 native half-open rectangles in each of three arms and zero when suppressed; no gameplay, screenshot pixels, input scaling or generic fill pipeline claim."
     },
     {
       "address": "00517290",
