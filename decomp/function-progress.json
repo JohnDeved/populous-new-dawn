@@ -888,6 +888,19 @@
       "limits": "Tracked native loader relocates all 64 shape records and importer/raw asset bytes match; browser consumes tables without executing the original file/memory loader."
     },
     {
+      "address": "0040cc30",
+      "status": "partial",
+      "scope": "Start the Angel animation override with explicit source and target keys",
+      "sources": [
+        "app/angel-presentation.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0040cc30.c",
+        "tests/angel-strike-presentation.test.mjs"
+      ],
+      "limits": "Matched Angel caller controls reset its interpolation timer, record keys and duration and mark the modeled render state. Other native callers and the general setter ABI are outside scope."
+    },
+    {
       "address": "0040cc60",
       "status": "partial",
       "scope": "Morph point interpolation",
@@ -930,6 +943,20 @@
         "tests/live-native-model-cap.test.mjs"
       ],
       "limits": "CPU nativeModel for model 79 proves the sampled cap UV endpoint subtracts two fixed-point units, with its completed-face UVs as a control. Native pointer handling, other materials and GPU upload are not assessed."
+    },
+    {
+      "address": "0040ce30",
+      "status": "partial",
+      "scope": "Materialize and consume the six wrapped Angel model 69 morph segments",
+      "sources": [
+        "app/angel-presentation.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0040ce30.c",
+        "scripts/import-angel-presentation.py",
+        "tests/angel-strike-presentation.test.mjs"
+      ],
+      "limits": "The importer bakes six successive two-frame spans, and the live port selects the expected keys and fractional positions for all twelve fixed-point frames. Dynamic arbitrary model tables, zero rows, object side effects and rendering are excluded."
     },
     {
       "address": "00415f70",
@@ -1105,6 +1132,19 @@
       "limits": "Original parameter/anchor and transition family compared; browser DOM input, camera gating and view-plane handoff remain separately routed."
     },
     {
+      "address": "00418950",
+      "status": "partial",
+      "scope": "Advance the animated overview transition at completion boundaries and restore the saved view",
+      "sources": [
+        "app/scene-camera-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00418950.c",
+        "decomp/research/instant-overview.md"
+      ],
+      "limits": "Controlled port sequencing returns to the saved preset and bearing and waits for view and globe completion. Exact native phase ordering, counter timings, draw effects, audio, rendering and instantaneous overview are outside this scope."
+    },
+    {
       "address": "00418ce0",
       "evidence": [
         "decomp/generated/00418ce0.c",
@@ -1217,6 +1257,22 @@
         "decomp/research/level-start-sequence.md"
       ],
       "limits": "In live world creation the retained Missions 1–3 branch allocates and attaches command 18 then initializes the shaman. Other native adjacent-object, protected actor and pool/tribe outcomes are outside this scope."
+    },
+    {
+      "address": "0041a4f0",
+      "status": "partial",
+      "scope": "Credit stored training mana to the active tribe accumulator",
+      "sources": [
+        "app/live-building-entry.ts",
+        "app/training-conversion.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0041a4f0.c",
+        "decomp/generated/00405b80.c",
+        "scripts/check-native-mana.py"
+      ],
+      "limits": "The comparable training path applies the type and non-ghost guards, adds the stored integer delta with 32-bit wrapping to available mana and clears the stored amount. Callback controls preserve neighboring tribes; census and startup callers, organic overflow and full conversion are unproved."
     },
     {
       "address": "0041a590",
@@ -3526,6 +3582,22 @@
       "limits": "Native packet/cursor oracle supplies downstream actions; browser implements scoped packet adapters, not every original packet kind or world dispatch effect."
     },
     {
+      "address": "00445750",
+      "status": "partial",
+      "scope": "Propagate occupied-vehicle selection flags to live crew within passenger capacity",
+      "sources": [
+        "app/selection-runtime.ts",
+        "app/person-selection.ts",
+        "app/follower-groups.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00445750.c",
+        "tests/hud-passenger-selection.test.mjs",
+        "tests/follower-groups.test.mjs"
+      ],
+      "limits": "Actual port HUD and group controls exercise mixed crews and valid active route owners without reapplying crew acquisition filters. Native option-mask behavior, binary passenger slot validation and focus state are excluded; no native or browser execution claimed."
+    },
+    {
       "address": "004458d0",
       "status": "partial",
       "scope": "Set or clear local person selection bits",
@@ -3553,6 +3625,20 @@
       "limits": "The app's world-effect allocator adds grounded Blast visuals at two supplied nearby coordinates on authored Mission 5 terrain (native heights 87 and 100); raised Lightning is a distinct adapter control with the same terrain baseline plus 1024. This does not witness casting, native flag clearing, unrelated callers, or rendering."
     },
     {
+      "address": "00448ec0",
+      "status": "partial",
+      "scope": "Reset modeled flyby commands, tracks and timers on script command 1205",
+      "sources": [
+        "app/campaign-command-runtime.ts",
+        "app/flyby.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00448ec0.c",
+        "decomp/generated/0048cc60.c"
+      ],
+      "limits": "The port command resets modeled state, enables flag 0x10 and preserves averageRate in dirty-state controls. It does not claim the original packed 444-byte layout or every reset side effect."
+    },
+    {
       "address": "00448ee0",
       "status": "partial",
       "scope": "Hold the authored starting camera through six flyby warmup samples",
@@ -3566,6 +3652,21 @@
         "tests/live-authored-flyby-start.test.mjs"
       ],
       "limits": "The ordinary M3 authored start sets the input mask; the flight controller holds the starting pose for six samples. Removing only warmup preserves the mask but makes the camera move early. Does not establish other guards, modal/reset behavior or rendered frames."
+    },
+    {
+      "address": "00449000",
+      "status": "partial",
+      "scope": "Stop flyby and release ordinary input lock on script command 1207",
+      "sources": [
+        "app/campaign-command-runtime.ts",
+        "app/flyby.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00449000.c",
+        "decomp/generated/0048cc60.c",
+        "decomp/generated/004af1c0.c"
+      ],
+      "limits": "With an ordinary gate-open lock, stop clears the active bit and requests input unlock regardless of previous activity. Port controls cover active and inactive start states. The native unlock helper has its own global gate; optional UI callbacks and the separate conditional stop are excluded."
     },
     {
       "address": "00449060",
@@ -5490,6 +5591,20 @@
         "scripts/check-native-projection.py"
       ],
       "limits": "Configured native camera angles and handedness; broader render globals not compared."
+    },
+    {
+      "address": "0047f7b0",
+      "status": "partial",
+      "scope": "Combine signed Q14 rotations for the vehicle help preview",
+      "sources": [
+        "app/help-preview-object.ts",
+        "app/help-preview-vehicle-canvas.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0047f7b0.c",
+        "tests/help-preview-object.test.mjs"
+      ],
+      "limits": "The live help preview composes the pitch and yaw bases with wrapped signed dot products and arithmetic shift by 14. CPU controls cover 64 headings and both modeled vehicles; arbitrary matrices, pointer aliasing, native execution and rendering are excluded."
     },
     {
       "address": "0047fab0",
