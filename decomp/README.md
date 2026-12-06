@@ -1,5 +1,9 @@
 # Static decompilation workspace
 
+[Original PE32 discovery inventory](research/exe-discovery-2026-12-06/README.md)
+records an independently reviewed static search index without changing the
+selected-export progress denominator.
+
 [Native Query and Encyclopaedia](research/native-help/README.md) records the
 inactive article, discovery, preview and input staging. The current-main
 composition preserves live Menu/Query behavior; source assembly does not establish
