@@ -401,6 +401,20 @@
       "limits": "Instrumented native entry compares randomized occupant and queue state, commit, rollback, mana and shared-order effects. Original allocation/deletion and panel integration are supplied boundaries, and live uses browser object and panel ownership. A controlled live camp conversion also verifies that the replacement publishes the ghost mark to the World without marking an ordinary trainee."
     },
     {
+      "address": "00406600",
+      "status": "partial",
+      "scope": "Launch the sampled completed Boat House boat through the ordinary turn",
+      "sources": [
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00406600.c",
+        "scripts/check-native-boat-house.py",
+        "tests/boat-house-launch.test.mjs"
+      ],
+      "limits": "The timed ordinary launch uses the modeled exit cell and distinguishes the sampled computer ejection and retained human passengers. Native allocations, rotated-flow completeness and occupancy edges are excluded."
+    },
+    {
       "address": "00406f40",
       "status": "partial",
       "scope": "Visit timer phases of live terrain-induced building collapse",
@@ -886,6 +900,21 @@
         "scripts/check-native-building-shapes.py"
       ],
       "limits": "Tracked native loader relocates all 64 shape records and importer/raw asset bytes match; browser consumes tables without executing the original file/memory loader."
+    },
+    {
+      "address": "0040c9f0",
+      "status": "partial",
+      "scope": "Resolve the ordinary animated Stone Head key interval and endpoint positions",
+      "sources": [
+        "app/stone-head-animation.ts",
+        "app/scene-entities.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0040c9f0.c",
+        "scripts/check-native-models.py",
+        "tests/stone-head-animation.test.mjs"
+      ],
+      "limits": "The live Stone Head consumer resolves the modeled keyframe interval in the sampled eighteen-frame cycle and produces its base-model point positions. This is separate from the interpolation arithmetic leaf; arbitrary hold or transition flags, native mutable model state and GPU output are not credited."
     },
     {
       "address": "0040cc30",
@@ -2097,6 +2126,20 @@
         "tests/native-pause-startup-status.test.mjs"
       ],
       "limits": "Uses F00T4 below 307,200 and F00T3 at or above it, including equal-area controls across different dimensions. This bounded bank choice does not establish original table-wide mutation, exact native pause slot ownership, localization or browser pixel parity."
+    },
+    {
+      "address": "0042c150",
+      "status": "partial",
+      "scope": "Initialize the four canonical mana tribe identities independently of activity",
+      "sources": [
+        "app/world-state.ts",
+        "app/mana.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0042c150.c",
+        "tests/live-canonical-tribe-slots.test.mjs"
+      ],
+      "limits": "Five authored missions retain four indexed ids and spell owners through the first live tick, including inactive holes below active owners. Scope is numeric identities only; native initialization order, memory layout and mana payouts are excluded."
     },
     {
       "address": "0042c210",
@@ -3922,6 +3965,21 @@
         "tests/hud.test.mjs"
       ],
       "limits": "Retained original glyph submissions with supplied sprite banks and captured sinks match the tested layout. Not scrolling, other languages, pixels, ownership, string generation or lifetime."
+    },
+    {
+      "address": "0044c650",
+      "status": "partial",
+      "scope": "Construct the logical controls for the ordinary follower-panel transport variants",
+      "sources": [
+        "app/follower-tasks-view.tsx",
+        "app/hud-transports.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0044c650.c",
+        "decomp/research/follower-task-panel.md",
+        "tests/follower-task-panel-constructor.test.mjs"
+      ],
+      "limits": "The actual component's logical React button elements match the sampled descriptor positions and 24, 30, or 36 control counts with neither, one, or both transport modes. Native pointer chains, cache or reopen semantics, callback addresses, glyph rendering and framebuffer output are excluded."
     },
     {
       "address": "0044d7f0",
@@ -7511,6 +7569,20 @@
       "limits": "The actual Mission 1 Bridge head chooses draw 4 and model 45. The native scenery wrapper also sets render flag 0x80, which the port omits. No visual impact or other scenery model equivalence is established."
     },
     {
+      "address": "004a67d0",
+      "status": "partial",
+      "scope": "Use the imported per-model shadow object and flag for ordinary terrain trees",
+      "sources": [
+        "app/original-rules.json",
+        "app/world-terrain-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a67d0.c",
+        "tests/live-native-tree-shadow-gate.test.mjs"
+      ],
+      "limits": "All twenty source object and flag pairs match the recorded original initializer table; actual Mission 4 tree registration exercises independent sampled object and shape anchors and the disabled log control. No all-scenery raw memory, generic setter or GPU claim."
+    },
+    {
       "address": "004a6b20",
       "status": "partial",
       "scope": "Initialize the supported scenery fire model and visual fields",
@@ -7994,6 +8066,37 @@
         "scripts/check-native-lightning.py"
       ],
       "limits": "Actual browser style uses native-derived small texture. Full original resource lifetime, device allocation and generation path not preserved."
+    },
+    {
+      "address": "004b8150",
+      "status": "partial",
+      "scope": "Initialize preparation height for the ordinary new building plan",
+      "sources": [
+        "app/live-command.ts",
+        "app/construction-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004b8150.c",
+        "decomp/generated/004b8220.c",
+        "tests/live-native-building-shape-turn.test.mjs"
+      ],
+      "limits": "The real Mission 1 Hut placement from a public command creates a plan with height matching the independent quantized grade mean at its actual vertices. Native subtype-two setup and general allocator behavior are excluded."
+    },
+    {
+      "address": "004b81e0",
+      "status": "partial",
+      "scope": "Dispatch the ordinary plan preparation and active construction on a live building turn",
+      "sources": [
+        "app/world-turn.ts",
+        "app/construction-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004b81e0.c",
+        "decomp/generated/004b8470.c",
+        "decomp/generated/004b8bb0.c",
+        "tests/live-native-building-shape-turn.test.mjs"
+      ],
+      "limits": "The active turn sends the sampled pending plan and incomplete structure through separate preparation/crew paths; completed control does neither. Raw class-nine layout, common flag timers, arbitrary subtype routing and original execution are excluded."
     },
     {
       "address": "004b8220",
@@ -13782,6 +13885,19 @@
       "limits": "Live player and CPU responses use the shared order write. Original recipient task and allocation owner observed in selected tower/encounter conditions, not blanket matching."
     },
     {
+      "address": "005221e0",
+      "status": "partial",
+      "scope": "Apply source-over RGB blend factors in the vehicle help preview",
+      "sources": [
+        "app/help-preview-vehicle-canvas.ts"
+      ],
+      "evidence": [
+        "decomp/generated/005221e0.c",
+        "tests/help-preview-vehicle.test.mjs"
+      ],
+      "limits": "The actual preview submits the matching source-alpha and inverse-source-alpha RGB factors to the recording WebGL boundary. Native defaults, separate alpha/depth/texture state, other render consumers and hardware pixels are excluded."
+    },
+    {
       "address": "00523720",
       "status": "implemented",
       "scope": "Fill the native 26-row rotated sky sample grid",
@@ -13810,6 +13926,22 @@
         "scripts/check-native-clouds.py"
       ],
       "limits": "Discrete helper is compared and used to initialize the sky, then continuous browser motion owns live presentation; not original per-visit timing."
+    },
+    {
+      "address": "00523fa0",
+      "status": "partial",
+      "scope": "Compose the standard English result heading and statistic-row layout",
+      "sources": [
+        "app/original-result-screen.tsx",
+        "app/original-result-ui.json"
+      ],
+      "evidence": [
+        "decomp/generated/00523fa0.c",
+        "decomp/research/original-result-ui.md",
+        "tests/original-result-screen.test.mjs",
+        "tests/result-statistics-source.test.mjs"
+      ],
+      "limits": "Actual server-rendered result screens expose the bounded labels and logical row anchors. Ten unavailable statistic counters are not treated as computed, and video, timing, outcome gates and native framebuffer are excluded."
     },
     {
       "address": "00524a30",
@@ -13855,6 +13987,20 @@
         "tests/unit-health.test.mjs"
       ],
       "limits": "For eligible browser followers, the fixed 6x26 bar geometry and bounded fill are compared with native draw submissions and implemented through a precomputed atlas. Pose-scaled anchor setup, dynamic palette state and native D3D device ownership are not claimed."
+    },
+    {
+      "address": "00527960",
+      "status": "partial",
+      "scope": "Advance successive bitmap glyphs in the sampled English result labels",
+      "sources": [
+        "app/original-result-screen.tsx"
+      ],
+      "evidence": [
+        "decomp/generated/00527960.c",
+        "decomp/research/original-result-ui.md",
+        "tests/original-result-screen.test.mjs"
+      ],
+      "limits": "The actual bitmap-ready component emits successive glyphs using their imported advance values in the ordinary headings, independently of label choice and layout. The native callback, multiline handling, arbitrary characters and rendered pixels are outside scope."
     },
     {
       "address": "00586074",
