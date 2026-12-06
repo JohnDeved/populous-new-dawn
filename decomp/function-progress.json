@@ -847,6 +847,22 @@
       "limits": "Native case set compares socket selection and later effect states; production separates coordinate/entropy and render lifecycle into browser-owned allocation."
     },
     {
+      "address": "0040b4f0",
+      "status": "partial",
+      "scope": "Gate a completed occupied Hut upgrade on next-model wood at the entrance",
+      "sources": [
+        "app/world-turn.ts",
+        "app/live-construction-runtime.ts",
+        "app/hut-upgrade.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0040b4f0.c",
+        "decomp/research/2026-12-06-live-hut-boat-person-and-followers-assessment.md",
+        "tests/live-hut-upgrade-wood-deficit.test.mjs"
+      ],
+      "limits": "Actual occupied M1 Hut with controlled maturity and wood. Matched native caller only; fetch selection and other callers are unverified."
+    },
+    {
       "address": "0040b6d0",
       "status": "partial",
       "scope": "Clear the dock terrain bit at a live Boat House grounding marker",
@@ -5107,6 +5123,21 @@
       "limits": "Prepared live exits preserve seat position at launch, produce the upward impulse and expected flags, and clear passenger ownership while surviving checkpoint continuation. Native animation, raw position scheduling, arbitrary seat models and naturally authored browser exits are unverified."
     },
     {
+      "address": "00465c50",
+      "status": "partial",
+      "scope": "Hold a moving Boat for a matching same-tribe pending passenger route cell",
+      "sources": [
+        "app/live-vehicles.ts",
+        "app/person-routes.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00465c50.c",
+        "decomp/research/2026-12-06-live-hut-boat-person-and-followers-assessment.md",
+        "tests/live-boat-pending-passenger-wait.test.mjs"
+      ],
+      "limits": "Authored M5 Boat and occupants, controlled route record. Per-visit wait only; native retained delay, ally handling and naturally generated routes are not proven."
+    },
+    {
       "address": "00465ea0",
       "status": "partial",
       "scope": "Synchronize the settled live Boat and Balloon passenger poses",
@@ -7657,6 +7688,20 @@
       "limits": "Original selects one row/class count and calls its draw helper, not whole panel composition. Live renders row.counts[model] via FollowerNumber with nearby alternate styling; exact native draw metrics, preset positioning and renderer variant are outside the claim."
     },
     {
+      "address": "004a1720",
+      "status": "partial",
+      "scope": "Display the ordinary Followers pane background at its normalized root size",
+      "sources": [
+        "app/globals.css",
+        "app/page.tsx"
+      ],
+      "evidence": [
+        "decomp/generated/004a1720.c",
+        "decomp/research/2026-12-06-live-hut-boat-person-and-followers-assessment.md"
+      ],
+      "limits": "Real native registration and draw submission and ordinary sandboxed browser tab switch. No claim for pixel parity, framing, absolute coordinates or native input."
+    },
+    {
       "address": "004a1f50",
       "status": "partial",
       "scope": "Draw the selected minimap frame’s repeated and clipped HFX edge pieces before corners",
@@ -9747,6 +9792,22 @@
       "limits": "Live construction and building-entry adapters allocate/register a loose log and cue on success; helper preserves cargo on allocation failure and clamps overdraw. Implemented scope is original registration-enabled branch; optional unregistered allocation and native pool ownership excluded."
     },
     {
+      "address": "004d5b60",
+      "status": "missing",
+      "scope": "Keep an unsupported ordinary Brave alive during the initial state-2 underwater descent",
+      "sources": [
+        "app/person-update.ts",
+        "app/live-people.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004d5b60.c",
+        "decomp/research/2026-12-06-live-hut-boat-person-and-followers-assessment.md",
+        "scripts/acceptance/p44/live-drowning-state2-gap.mjs",
+        "scripts/acceptance/p44/p44-drowning-initial-state.mjs"
+      ],
+      "limits": "Native static ordinary model-2 path and controlled wet/dry live M1 arms. Port removes the Brave on the first visit; no native CPU, other models or generic corpse claim."
+    },
+    {
       "address": "004d5c70",
       "status": "partial",
       "scope": "Queue the original player-Shaman state-3 death cue on the authored Mission 15 captive-Lightning path",
@@ -10034,6 +10095,23 @@
         "app/combat-building.ts"
       ],
       "status": "partial"
+    },
+    {
+      "address": "004da5b0",
+      "status": "missing",
+      "scope": "Restart a zero-auxiliary workshop command-8 upon substate 11",
+      "sources": [
+        "app/training.ts",
+        "app/live-building-entry.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004da5b0.c",
+        "decomp/research/2026-12-06-live-hut-boat-person-and-followers-assessment.md",
+        "scripts/acceptance/p44/workshop.mjs",
+        "scripts/acceptance/p44/public-m15.mjs"
+      ],
+      "limits": "Controlled M10 substate 11 did not restart; separate ordinary M15 admission stayed at 10 until exit. Original branch statically checked; no whole-workshop or soldier-training parity claim."
     },
     {
       "address": "004db980",
