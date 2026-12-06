@@ -1466,6 +1466,21 @@
       "limits": "Live render configuration uses directly compared integer interpolation and endpoints; native rendering/game flags, surface-memory offsets and zero-zoom transform-matrix work remain browser-owned rather than original behavior."
     },
     {
+      "address": "0041ce00",
+      "status": "partial",
+      "scope": "Initialize an idle duration-six globe morph with zero center",
+      "sources": [
+        "app/scene.ts",
+        "app/camera-view.ts",
+        "app/scene-camera-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0041ce00.c",
+        "decomp/generated/0041d410.c"
+      ],
+      "limits": "The exact scene initializer seeds inactive state, duration six and zero center, consumed by the ordinary overview morph path. This is the duration parameter, not six render calls; native tail initialization, reuse lifecycle and visuals are excluded."
+    },
+    {
       "address": "0041d1e0",
       "status": "partial",
       "scope": "Project original flat globe points with 20-unit scale during transition",
@@ -4213,6 +4228,21 @@
       "limits": "2,048 direct native cases compare unsigned-word toroidal differences and truncated distance; browser normal inputs use native coordinate units. Does not claim spell range policy."
     },
     {
+      "address": "00450520",
+      "status": "partial",
+      "scope": "Measure wrapped XYZ distance for ordinary Firewarrior point-shot arrival",
+      "sources": [
+        "app/firewarrior-point.ts",
+        "app/world-coordinates.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00450520.c",
+        "decomp/generated/004bbf30.c",
+        "tests/firewarrior-celebration.test.mjs"
+      ],
+      "limits": "The normal arrival call guards signed raw per-axis deltas and scales the wrapped distance by 15/16 nearby. Port controls cover both seam signs; native DWORD overflow at large deltas, approximate square-root behavior on arbitrary inputs, and all other callers are excluded."
+    },
+    {
       "address": "00450590",
       "status": "partial",
       "scope": "Use squared toroidal packed-cell distance to retire a moved boarding target",
@@ -6151,6 +6181,20 @@
         "decomp/research/mission2-positioned-message.md"
       ],
       "limits": "Native compares Mission2 positioned binding, target, payload, lifetime and flags. Browser opcode updates its own message storage and presentation rather than original script scratch/pointer owners."
+    },
+    {
+      "address": "00491350",
+      "status": "partial",
+      "scope": "Set the model-one person flag in the authored Mission 12 command 1190 square",
+      "sources": [
+        "app/campaign-command-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00491350.c",
+        "decomp/research/mission12-opening.md",
+        "tests/mission12-opening.test.mjs"
+      ],
+      "limits": "The port command resolves the authored square and sets bit 2 only for active model-one people. This evidence is limited to the authored membership and flag write; complete native cell-list iteration, absolute argument edge cases and downstream behavior are not established."
     },
     {
       "address": "00491c30",
@@ -8372,6 +8416,20 @@
       "limits": "Tracked 1,024 direct native mapping/payment tests; used by ordinary begin-cast payment and AI checks. Spending, allocation and failure routing separate."
     },
     {
+      "address": "004c2a50",
+      "status": "partial",
+      "scope": "Decrement active gifted stock when the human cast spends one stock shot",
+      "sources": [
+        "app/live-command.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004c2a50.c",
+        "decomp/generated/0043e8e0.c",
+        "tests/live-gift-stock.test.mjs"
+      ],
+      "limits": "The native command 0x51 decrements the active high nibble without changing other bits in this helper. The port verifies a real lower-stock debit before decrementing the separate positive active count, preserves history, and excludes the generic caster and native packed layout."
+    },
+    {
       "address": "004c2aa0",
       "status": "partial",
       "scope": "Saturate the separate live spell gift counter without consuming stock",
@@ -8632,6 +8690,20 @@
         "scripts/check-native-training.py"
       ],
       "limits": "Direct phase helper and evidence of reservation bit; browser uses its own live trainee/cache scheduling and omits complete original task lifecycle."
+    },
+    {
+      "address": "004c8910",
+      "status": "partial",
+      "scope": "Issue the Tower staffing entry order and retire the ordinary type-seven task",
+      "sources": [
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004c8910.c",
+        "decomp/research/mission22-tower-staffing.md",
+        "tests/mission22-tower-staffing.test.mjs"
+      ],
+      "limits": "The authored Mission 22 regression observes model-eight entry, actual Firewarrior admission to Tower 90, then task retirement and checkpoint continuity. This does not claim matching phase-four leaf behavior, model defaults, selection internals, all cancellation or ejection branches, or native completion timing."
     },
     {
       "address": "004c8c50",
@@ -9538,6 +9610,20 @@
         "scripts/check-native-celebration.py"
       ],
       "limits": "Direct 256 native chain-action comparisons and live leader/follower caller. Terrain and effect-callback execution outside narrow selection/update scope."
+    },
+    {
+      "address": "004e2770",
+      "status": "partial",
+      "scope": "Initialize the authored Mission 15 captive Shaman link to the Prison",
+      "sources": [
+        "app/world-initialization.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004e2770.c",
+        "decomp/research/mission15-prison.md",
+        "tests/mission15-prison.test.mjs"
+      ],
+      "limits": "The native state-42 captive stores the current Prison object reference; the port binds the authored Blue Shaman inside that Prison. Adjacency lookup, target-cell selection, flag writes, native occupation and rescue behavior are not established."
     },
     {
       "address": "004e2fe0",
