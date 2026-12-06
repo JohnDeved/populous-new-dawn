@@ -14,7 +14,7 @@ Original caller chain 00463780 → 00463e80 → 00465c50 checks pending non-wate
 
 The prior isolated native replay registered the real pane through 0044c650(4), invoked the real renderer and coordinate scaler, and observed submission of the background using HFX 712 (32 × 32). At 640 × 480 the root fill spans 100 × 277; at 1280 × 960 it spans 200 × 554. The original sprite metadata was decoded from private assets; this replay observes the quad, not final rasterization. Its original standalone probe Git blob was 0b0fff1de876178333e35008a62877e5bba71fe6.
 
-Independently repeated in a sandboxed browser at the exact app tree: from ordinary Mission 1, Spells loads the normal command background, Followers switches to the decoded follower panel at 100 × 277 logical pixels (150 × 415.5 displayed), and switching back restores the original background and dimensions. The browser observer only reads the scene to wait for input gates. No match is claimed for absolute placement, frame styling, native input, general rendering or pixel equality.
+Independently repeated in a sandboxed browser at the exact app tree: from ordinary Mission 1, Spells loads the normal command background, Followers switches to the decoded follower panel at 100 × 277 logical pixels (150 × 415.5 displayed), and switching back restores the original background and dimensions. A second run reproduced all three arms using only public UI, with no scene observer or page errors. To repeat against a running local app, use `POPULOUS_URL=http://127.0.0.1:3000 node scripts/check-followers-root-browser.mjs`. No match is claimed for absolute placement, frame styling, native input, general rendering or pixel equality.
 
 ## 004d5b60: missing ordinary Brave underwater descent step
 
