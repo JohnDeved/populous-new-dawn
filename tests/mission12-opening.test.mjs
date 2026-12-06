@@ -3,8 +3,10 @@ import assert from 'node:assert/strict'
 import { createWorld } from '../app/world-initialization.ts'
 import { tick } from '../app/model.ts'
 import { messageText } from '../app/messages.ts'
-import { missionComputerTribes } from '../app/mission-data.ts'
+import { missionComputerTribes, missionScript } from '../app/mission-data.ts'
 import { migrateCheckpoint } from '../app/game-store.ts'
+import { campaignCommand } from '../app/campaign-command-runtime.ts'
+import { distributeMana } from '../app/mana.ts'
 
 test('Mission 12 opens with all three enemy tribes and original knowledge', () => {
   const world = createWorld(12)
@@ -33,7 +35,8 @@ test('Mission 12 opens with all three enemy tribes and original knowledge', () =
     world.buildings.some(building => building.team === 'yellow' && building.kind === 'spyHut')
   )
   assert.equal(world.unlockedSpyHut, false)
-  assert.equal(world.manaTribes[1].mana, 300_000)
+  assert.equal(world.manaTribes[1].mana, 0)
+  assert.equal(world.manaTribes[1].available, 330_000)
   assert.equal(world.campaignAIs[1].variables[16], 447)
   assert.equal(world.campaignAIs[1].variables[18], 0)
   assert.deepEqual(
@@ -163,4 +166,35 @@ test('Mission 12 opening remains deterministic through checkpoint migration', ()
   }
   assert.deepEqual(restored, uninterrupted)
   assert.equal(restored.status, 'playing')
+})
+
+test('Mission 12 scripted mana is available to active training before entering reserves', () => {
+  const world = createWorld(12)
+  const tribe = world.manaTribes[1]
+  const script = missionScript(12, 1)
+  const [opcode, ...args] = script.codes.slice(318, 321)
+  assert.deepEqual([opcode, ...args], [1138, 1119, 94])
+  tribe.mana = 100
+  tribe.available = 0
+
+  campaignCommand(world, opcode, args, script)
+  assert.equal(tribe.mana, 100)
+  assert.equal(tribe.available, 300_000)
+
+  const school = {
+    id: 1,
+    model: 5,
+    activity: 128,
+    storedMana: 0,
+    trainingCost: 3200,
+    flags3: 0,
+    manaNext: 0,
+  }
+  distributeMana(world.manaWorld, tribe, [school], {
+    shouldNotifyFull: () => false,
+    notify: () => {},
+  })
+  assert.equal(school.storedMana, 100)
+  assert.equal(tribe.mana, 300_000)
+  assert.equal(tribe.available, 0)
 })
