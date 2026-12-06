@@ -6197,6 +6197,21 @@
       "limits": "The port command resolves the authored square and sets bit 2 only for active model-one people. This evidence is limited to the authored membership and flag write; complete native cell-list iteration, absolute argument edge cases and downstream behavior are not established."
     },
     {
+      "address": "004919e0",
+      "status": "partial",
+      "scope": "Resolve the tribe and credit the incoming pool on campaign opcode 1138",
+      "sources": [
+        "app/campaign-command-runtime.ts",
+        "app/mana.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004919e0.c",
+        "decomp/generated/0041a4f0.c",
+        "tests/mission12-opening.test.mjs"
+      ],
+      "limits": "The corrected port targets the incoming pool rather than reserves; authored Mission 12 and a controlled active-school comparison exercise actual distribution. Native script storage, full argument decoding and all native training or spell effects are excluded."
+    },
+    {
       "address": "00491c30",
       "status": "partial",
       "scope": "Return signed Stone Head remaining counter or zero to script destination",
@@ -6285,6 +6300,19 @@
         "tests/live-damage-marker-idle-gesture.test.mjs"
       ],
       "limits": "The actual command writes one script variable using authored Mission 16 marker 1 and synthetic signed off-viewport native heights; coordinate helper separately masks odd bits. In-viewport conversion/interpolation and native script pointer/height storage are not established by this witness. No native execution or browser claim."
+    },
+    {
+      "address": "00492b40",
+      "status": "partial",
+      "scope": "Resolve and dispatch the three operands of the authored Mission 15 Yellow Lightning command",
+      "sources": [
+        "app/campaign-command-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00492b40.c",
+        "decomp/research/mission15-prison.md"
+      ],
+      "limits": "Controlled dispatch of the exact authored model-three, marker-eight and zero-target arm starts Yellow Lightning at the expected marker. The port casts directly; native type-fourteen allocation, mana gates, deadline timing and other opcode cases are not established."
     },
     {
       "address": "00492c30",
@@ -6527,6 +6555,21 @@
       "limits": "The two subtask codes are supplied separately to an already registered builder in an authored Mission 1 placement. The same assignment returns to work. Natural reachability, other tasks, registration and fallback order ownership are not established."
     },
     {
+      "address": "004958d0",
+      "status": "partial",
+      "scope": "Arm and consume phase-fifteen movement recovery on construction approach",
+      "sources": [
+        "app/building-work.ts",
+        "app/live-construction-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004958d0.c",
+        "decomp/generated/00495520.c",
+        "tests/building-work.test.mjs"
+      ],
+      "limits": "The active builder approach sets the modeled phase and assignment bit then consumes it in the same visit before recovery. Controls cover restart and non-restart inputs; other native callers, state fourteen and raw storage layout are excluded."
+    },
+    {
       "address": "004958f0",
       "status": "partial",
       "scope": "Advance task-2 construction movement and work",
@@ -6688,6 +6731,51 @@
       "limits": "Only the signed level interval and suppression flag predicate. No assessment of the enclosing mana distribution, message rendering or unrelated tutorial paths."
     },
     {
+      "address": "004999a0",
+      "status": "partial",
+      "scope": "Supply the live alternate rotation mapping preference to camera commands",
+      "sources": [
+        "app/scene-input-runtime.ts",
+        "app/camera-input.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004999a0.c",
+        "decomp/generated/004ae200.c",
+        "tests/game-preferences-navigation.test.mjs"
+      ],
+      "limits": "The live preference feeds the distinct remap parameter, preserving its composition with Ctrl and the fixed aliases. Not a native packed-mask or settings-persistence implementation; existing camera dispatcher coverage is not new gameplay implementation."
+    },
+    {
+      "address": "004999d0",
+      "status": "partial",
+      "scope": "Read the default-on Stay Selected preference on an ordinary owned move release",
+      "sources": [
+        "app/page.tsx",
+        "app/scene-input-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004999d0.c",
+        "decomp/generated/004aab80.c",
+        "tests/stay-selected-scene-composition.test.mjs"
+      ],
+      "limits": "The port default and live toggle feed the ordinary move retention predicate. Native packed flag return, modifier inversion, patrol or tribe-command branches and all persistence behavior are not claimed."
+    },
+    {
+      "address": "00499a10",
+      "status": "partial",
+      "scope": "Supply the live turn-direction flip preference to camera commands",
+      "sources": [
+        "app/scene-input-runtime.ts",
+        "app/camera-input.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00499a10.c",
+        "decomp/generated/004ae200.c",
+        "tests/game-preferences-navigation.test.mjs"
+      ],
+      "limits": "The live preference feeds the separate flip parameter, reverses ordinary turn directions and leaves overview mappings unchanged. Native packed flags and settings persistence are excluded; the already assessed dispatcher is not counted as new gameplay."
+    },
+    {
       "address": "00499d90",
       "status": "partial",
       "scope": "Request the supported transient route-recovery tooltip",
@@ -6807,6 +6895,21 @@
       "limits": "Live globeCircle produces i*64 signed fixed-point sine/cosine samples for the native 32-segment caller; signed wrapping and projection are the consumer. Variable divisor/non-ring call domains are outside this static scope."
     },
     {
+      "address": "0049c1a0",
+      "status": "partial",
+      "scope": "Import selected native constant declarations and consume the baked values in world rules",
+      "sources": [
+        "app/original-constants.json",
+        "app/world-rules.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0049c1a0.c",
+        "scripts/import-original.py",
+        "decomp/research/mission14-linked-angel.md"
+      ],
+      "limits": "The importer follows the encoded header and declaration extraction for the historically hash-pinned asset; exact port CPU checks consume Brave speed and life. This is not a fresh full asset reimport or proof of native runtime descriptor writes, defaults, fallbacks or derived tables."
+    },
+    {
       "address": "0049c720",
       "status": "implemented",
       "scope": "Compute native wrapped squared coarse-cell distance",
@@ -6848,6 +6951,20 @@
         "scripts/check-native-spell-targets.py"
       ],
       "limits": "4,096 direct oracle cases cover the live 16-bit index domain, ring boundaries, coordinate wrapping and rotation behavior; not a spell-targeting parity claim."
+    },
+    {
+      "address": "0049c9f0",
+      "status": "partial",
+      "scope": "Feed ordinary elapsed frame time into the live globe phase increment",
+      "sources": [
+        "app/scene.ts",
+        "app/scene-camera-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0049c9f0.c",
+        "decomp/generated/0041ebf0.c"
+      ],
+      "limits": "Ordinary positive elapsed time contributes delta times 64 and drives the globe phase by the shifted value. The exact CPU sink also exposes the missing original cap on a long delta; skip flags, FPS sampling, the separate native camera consumer and rendering are excluded."
     },
     {
       "address": "0049d070",
@@ -11443,6 +11560,21 @@
         "decomp/research/2026-12-05-live-frontend-ai-departure-assessments.md"
       ],
       "limits": "Forty-five controlled actual task requests cover states, immediate precedence, cursor, matching and disabled commands. Other model parameters and native record pointers are not established."
+    },
+    {
+      "address": "004f63a0",
+      "status": "partial",
+      "scope": "Return the Boolean selection-acquire result to the type-eleven Preacher dispatcher",
+      "sources": [
+        "app/computer.ts",
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f63a0.c",
+        "decomp/generated/004c8c50.c",
+        "tests/mission3-preacher-task.test.mjs"
+      ],
+      "limits": "Exact authored and controlled phase-four paths exercise free, owned, conflicting and reserved lock branches. Phase and delay writes are caller consequences, not writes by this helper; other call sites and separate phase-writing and reservation routines are excluded."
     },
     {
       "address": "004f6440",
