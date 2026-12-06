@@ -188,3 +188,20 @@ test('real five-listener preaching caller preserves the original terminal turnin
     saveReport(report)
   }
 })
+
+test('only the sermon reaching 840 enters retirement with the same five listeners and visit counter', () => {
+  const observe = timer => {
+    const { w, p, preacher } = setup()
+    w.turn = 4246
+    p.counter = 15
+    p.timer = timer
+    const order = currentPersonOrder(w.buildingOrders, p)
+    stepLivePreaching(w, preacher)
+    assert.equal(currentPersonOrder(w.buildingOrders, p), order)
+    assert.equal(p.assignment & 64, 64)
+    assert.equal(w.units.filter(u => u.native.workTarget === p.id).length, 5)
+    return [p.counter, p.timer, p.substate, Boolean(p.flags2 & 0x40000000)]
+  }
+  assert.deepEqual(observe(838), [16, 839, 3, false])
+  assert.deepEqual(observe(839), [16, 840, 4, true])
+})
