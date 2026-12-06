@@ -458,6 +458,22 @@
       "limits": "Supported collapse phase timer and ejection/emission adapters only. The original entry's allocation/owner transitions are not all mapped."
     },
     {
+      "address": "00407060",
+      "status": "missing",
+      "scope": "Sink and retire a used Temple Vault after its closing morph",
+      "sources": [
+        "app/vault.ts",
+        "app/scene-entities.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00407060.c",
+        "decomp/generated/0043c7a0.c",
+        "decomp/generated/00403280.c",
+        "engineering/function-audit-p51.md"
+      ],
+      "limits": "Authored M3 Vault 92 remains in the world 600 turns after closing; Temple unlock still succeeds. No native execution, mesh measurement or browser pixel comparison."
+    },
+    {
       "address": "00407150",
       "status": "partial",
       "scope": "Admit an eligible person to first free live building slot",
@@ -1730,6 +1746,22 @@
       "limits": "The exact scene initializer seeds inactive state, duration six and zero center, consumed by the ordinary overview morph path. This is the duration parameter, not six render calls; native tail initialization, reuse lifecycle and visuals are excluded."
     },
     {
+      "address": "0041cee0",
+      "status": "partial",
+      "scope": "Compose the stars and landscape in ordinary globe overview mode",
+      "sources": [
+        "app/scene-camera-runtime.ts",
+        "app/globe-renderer.ts",
+        "app/globe.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0041cee0.c",
+        "decomp/generated/00522570.c",
+        "engineering/function-audit-p51.md"
+      ],
+      "limits": "Overview selects the actual globe mesh and projected star attributes after terrain textures are ready. No exact native viewport, graphics pipeline, cache timing or visible star count."
+    },
+    {
       "address": "0041d1e0",
       "status": "partial",
       "scope": "Project original flat globe points with 20-unit scale during transition",
@@ -1842,6 +1874,22 @@
         "scripts/check-native-globe-effects.py"
       ],
       "limits": "Native effect-cell tests check final 512 queue/painter cases. Live adapts owner lists, imported flags and Canvas overlay rather than complete native object dispatch."
+    },
+    {
+      "address": "0041e3d0",
+      "status": "partial",
+      "scope": "Admit living authored tree markers in globe overview",
+      "sources": [
+        "app/globe-renderer.ts",
+        "app/globe.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0041e3d0.c",
+        "decomp/generated/0041deb0.c",
+        "decomp/generated/0041e5b0.c",
+        "engineering/function-audit-p51.md"
+      ],
+      "limits": "Authored M1 and M10 trees each emit six marker vertices; absent, exhausted and off-rim controls emit none. No native cell queue, width-specific path or pixel parity."
     },
     {
       "address": "0041e5b0",
@@ -4037,6 +4085,20 @@
         "tests/live-authored-flyby-start.test.mjs"
       ],
       "limits": "The ordinary M3 authored start sets the input mask; the flight controller holds the starting pose for six samples. Removing only warmup preserves the mask but makes the camera move early. Does not establish other guards, modal/reset behavior or rendered frames."
+    },
+    {
+      "address": "00448fa0",
+      "status": "partial",
+      "scope": "Stop an active opening flyby on ordinary loss result entry",
+      "sources": [
+        "app/scene-camera-runtime.ts",
+        "app/tribe-turns.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00448fa0.c",
+        "engineering/function-audit-p51.md"
+      ],
+      "limits": "M3 active loss clears the flyby bit; inactive loss and active no-loss controls distinguish the specific guard. No full result camera, UI unlock or native render parity."
     },
     {
       "address": "00449000",
@@ -6267,6 +6329,20 @@
         "tests/mission6-raid-origin.test.mjs"
       ],
       "limits": "Ordinary Mission 6 dispatch stages the first Chumara raid at the unique authored Shaman cell 0xd094, not the different defence cell. The test verifies the packed model-3 orders for four living members. Other loader branches, duplicate Shaman writer order and native memory effects are not established."
+    },
+    {
+      "address": "004860c0",
+      "status": "partial",
+      "scope": "Publish the completed mission into its indexed campaign record",
+      "sources": [
+        "app/tribe-turns.ts",
+        "app/game-store.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004860c0.c",
+        "engineering/function-audit-p51.md"
+      ],
+      "limits": "Controlled M6 actual win records mission 6 once, M2 adds mission 2, M6 loss and ordinary continuation write no completion. Native storage bytes, statistics and actual IndexedDB durability not established."
     },
     {
       "address": "00486160",
@@ -8637,6 +8713,19 @@
         "scripts/check-native-pointer-brackets.py"
       ],
       "limits": "Native expiry step compared at exact routine; pointer events and frame schedule are browser-owned instead of original client timer dispatch."
+    },
+    {
+      "address": "004b0870",
+      "status": "partial",
+      "scope": "Distinguish held Escape from a fresh press in frontend navigation",
+      "sources": [
+        "app/original-main-menu.tsx"
+      ],
+      "evidence": [
+        "decomp/generated/004b0870.c",
+        "engineering/function-audit-p51.md"
+      ],
+      "limits": "Same-tree browser passed two episodes and six trusted repeats. No full window procedure, general key mapping or proof the original Help panel consumed this native edge byte."
     },
     {
       "address": "004b60d0",
@@ -13780,6 +13869,20 @@
         "scripts/check-native-building-smoke.py"
       ],
       "limits": "Live smoke users consume the original RNG and descriptor/scale initialization, but the native entry also conditionally changes state to 0x3e and invokes object cleanup/class initialization that the oracle supplies. Height comes from the browser allocation adapter, not from this native entry."
+    },
+    {
+      "address": "00511a60",
+      "status": "partial",
+      "scope": "Clamp Lightning segment-origin height to terrain only when below it",
+      "sources": [
+        "app/lightning.ts",
+        "app/world-effects.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00511a60.c",
+        "engineering/function-audit-p51.md"
+      ],
+      "limits": "Signed below, equal and above terrain cases match the narrow height floor. No original runtime, allocation, lifetime, other segment geometry or visuals."
     },
     {
       "address": "00511ae0",
