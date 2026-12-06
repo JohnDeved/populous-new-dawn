@@ -37,4 +37,3 @@ for(const target of [2,72,0]){
  console.log({target,c,addr,left,state,after:p.orderLocation,active:w.buildingOrders.active})
 }
 ```
-

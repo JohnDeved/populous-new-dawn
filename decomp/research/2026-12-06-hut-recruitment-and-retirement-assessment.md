@@ -25,4 +25,3 @@ for (const [label,clock,flags] of [['ordinary',143,64],['offset',144,64],['bit8'
   console.log({label,start,entry});
 }
 ```
-
