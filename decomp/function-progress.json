@@ -4356,6 +4356,21 @@
       "limits": "Retained original glyph submissions with supplied sprite banks and captured sinks match the tested layout. Not scrolling, other languages, pixels, ownership, string generation or lifetime."
     },
     {
+      "address": "0044ac00",
+      "status": "partial",
+      "scope": "Draw active HUD spell children independently of input enable",
+      "sources": [
+        "app/page.tsx",
+        "app/spell-visibility.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0044ac00.c",
+        "decomp/generated/00522570.c",
+        "engineering/function-audit-p52.md"
+      ],
+      "limits": "M1 and M16 active child draw counts return after tab change; undiscovered cards render and reject selection. No generic native dispatch, off-roster suppression, or pixel parity."
+    },
+    {
       "address": "0044c650",
       "status": "partial",
       "scope": "Construct the logical controls for the ordinary follower-panel transport variants",
@@ -7007,6 +7022,20 @@
       "limits": "Chumara and Matak enable both sampled control bits and retain their packed positions through the first ordinary tick. The scripted but absent owner remains absent. The OFF branch, other operand modes, native layout or original execution are not assessed."
     },
     {
+      "address": "00492d20",
+      "status": "missing",
+      "scope": "Select the requested original tutorial interface record",
+      "sources": [
+        "app/campaign-command-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00492d20.c",
+        "decomp/generated/0048cc60.c",
+        "engineering/function-audit-p52.md"
+      ],
+      "limits": "Ordinary Tutorial accepts argument 2 but writes no selector state. Stage progression and the authored welcome message work. No visible prompt or native execution claim."
+    },
+    {
       "address": "00493560",
       "status": "missing",
       "scope": "Veto a mature occupied Hut timber-fetch order until its native outside stock is available",
@@ -8229,6 +8258,22 @@
         "tests/mission15-prison.test.mjs"
       ],
       "limits": "Original executes the actual query with positive, expired, and cancelled countdowns. The live ordinary authored opcode-1202 poll projects active zero/positive/null into script variable 9; this does not claim native flags storage, decrement, cadence parity, or independently credit mask-clearing routines."
+    },
+    {
+      "address": "004a6210",
+      "status": "partial",
+      "scope": "Initialize the default duration of ordinary Lightning tree ignition",
+      "sources": [
+        "app/spell-effects-runtime.ts",
+        "app/scenery-fire.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a6210.c",
+        "decomp/generated/004a7b60.c",
+        "decomp/generated/00511ae0.c",
+        "engineering/function-audit-p52.md"
+      ],
+      "limits": "Naturally earned M6 Lightning gives authored tree 186 timer 76 and then 75, while other trees stay unlit. No explicit override, native state dispatch, flags, sampled height or visual claim."
     },
     {
       "address": "004a6480",
@@ -10836,6 +10881,21 @@
         "scripts/check-native-mission3-population-state.py"
       ],
       "limits": "Direct original authored population gate supported, output through reconstructed live AI task queue and bounded mission-owned inputs."
+    },
+    {
+      "address": "004e5950",
+      "status": "missing",
+      "scope": "Allocate a type-3 AI task at an eligible producer ID 5 visit",
+      "sources": [
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004e5950.c",
+        "decomp/generated/004627f0.c",
+        "decomp/generated/00462790.c",
+        "engineering/function-audit-p52.md"
+      ],
+      "limits": "Authored M1 visits producer 5 with bit 3, free slots and an eligible person, but creates no type-3 record. Negative gate arms isolated; no native scheduler or downstream parity claim."
     },
     {
       "address": "004e59a0",
@@ -14709,6 +14769,20 @@
         "app/firewarrior-point.ts"
       ],
       "status": "partial"
+    },
+    {
+      "address": "0051fcd0",
+      "status": "partial",
+      "scope": "Gate ordinary on-foot Firewarrior acquisition on readiness",
+      "sources": [
+        "app/melee-engagement.ts",
+        "app/live-building-combat.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0051fcd0.c",
+        "engineering/function-audit-p52.md"
+      ],
+      "limits": "M10 authored Firewarrior shoots in ready arm but not cooling twin at identical controlled target. No reload-duration attribution, other caller, native execution or browser claim."
     },
     {
       "address": "0051fce0",
