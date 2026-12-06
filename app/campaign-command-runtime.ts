@@ -545,7 +545,7 @@ export function campaignCommand(
     const tribe = args[0] >= 1118 && args[0] <= 1121 ? args[0] - 1118 : read(args[0]),
       target = w.manaTribes[tribe]
     if (!target) throw new RangeError('Invalid campaign mana tribe')
-    target.mana = (target.mana + read(args[1])) | 0
+    target.available = (target.available + read(args[1])) | 0
     return
   }
 
