@@ -862,6 +862,22 @@
       "limits": "Live create/plan use signed tribe index, original variant family rules, and matching RNG draw in hut branch. Native cases span all 20 model rows."
     },
     {
+      "address": "0040b230",
+      "status": "missing",
+      "scope": "Lock the original grade-vertex cliffs when ordinary building repair damage becomes terminal",
+      "sources": [
+        "app/building-damage.ts",
+        "app/building-shapes.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004092a0.c",
+        "decomp/generated/0040b230.c",
+        "engineering/function-audit-p48.md"
+      ],
+      "limits": "Controlled real Hut teardown omits the paired cliff-byte and lock write at all 16 grade vertices. Repair remainder one survives with terrain unchanged; no teardown, smoke, or original-runtime parity claim."
+    },
+    {
       "address": "0040b320",
       "status": "partial",
       "scope": "Choose and spawn repair smoke using original shape sockets",
@@ -5296,6 +5312,22 @@
       "limits": "Live planner passes min/max and a current vehicle roster to nearestLiveBoat. Native linked list, exact reservation and CPU ownership providers are separately implemented, not equivalent by this evidence."
     },
     {
+      "address": "00466be0",
+      "status": "missing",
+      "scope": "Raise the craft processing flag after successful ordinary voluntary Boat unload",
+      "sources": [
+        "app/live-vehicles.ts",
+        "app/vehicle-panel-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00466be0.c",
+        "decomp/generated/00463780.c",
+        "tests/vehicle-panel-runtime.test.mjs",
+        "engineering/function-audit-p48.md"
+      ],
+      "limits": "Successful port unload releases the seat, but the live Boat never gains the original phase flag in the measured visits. No-request and speed-rejection controls retain the rider; native net height, splash and other ejection routes are unassessed."
+    },
+    {
       "address": "00466c80",
       "status": "partial",
       "scope": "Try a voluntary vehicle exit for a mounted follower near a worship goal",
@@ -5832,6 +5864,21 @@
       "limits": "Independent native cases compare the returned point and RNG state for signed ranks; rank zero is used by live Shaman staging and the person initialization path supplies linked ranks. That latter path passes a copied randomState object and does not write back the negative-rank RNG advance, unlike the native entry."
     },
     {
+      "address": "00478610",
+      "status": "partial",
+      "scope": "Decrement and renew the post-delay Armageddon battle interval",
+      "sources": [
+        "app/armageddon.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004772e0.c",
+        "decomp/generated/00478610.c",
+        "engineering/function-audit-p48.md"
+      ],
+      "limits": "Actual M17 cast reaches the post-delay phase; intervals one and two renew to the predicted 60 or decrement to one. Shaman protection, early delay, target allocation and full native RNG scheduling are excluded."
+    },
+    {
       "address": "00478820",
       "status": "implemented",
       "scope": "Enforce native squared wrap-distance boundary for an active special battle",
@@ -5898,6 +5945,20 @@
         "scripts/check-native-person-selection.py"
       ],
       "limits": "Scoped to the group-mode transition. Native selection harness hooks the surrounding controller, and its general UI opcode switch is larger."
+    },
+    {
+      "address": "0047ae00",
+      "status": "partial",
+      "scope": "Emit explicit feedback after attempting ordinary local Temple inspection",
+      "sources": [
+        "app/scene-tooltip-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0047ae00.c",
+        "tests/temple-manual-inspection.test.mjs",
+        "engineering/function-audit-p48.md"
+      ],
+      "limits": "Actual held input emits feedback even when all inspection slots are occupied, matching the independently guarded native immediate feedback branch. Fallback, exact native marker coordinates and sound are outside scope."
     },
     {
       "address": "0047b1d0",
@@ -12750,6 +12811,19 @@
         "scripts/check-native-vault.py"
       ],
       "limits": "Current script force path invokes live head/payload; original linked shrine and ownership/effect state not fully reproduced."
+    },
+    {
+      "address": "004fdbc0",
+      "status": "partial",
+      "scope": "Project settled ordinary English menu text using foreground glyph banks",
+      "sources": [
+        "app/original-main-menu.tsx"
+      ],
+      "evidence": [
+        "decomp/generated/004fdbc0.c",
+        "engineering/function-audit-p48.md"
+      ],
+      "limits": "Six ordinary production VNode cases verify banks, source rectangles, order and centering; art-not-ready is a negative control. Native queue lifecycle, native geometry or raster, transitions and localization are not covered."
     },
     {
       "address": "004fe070",
