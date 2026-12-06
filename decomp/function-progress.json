@@ -1304,6 +1304,19 @@
       "limits": "The comparable training path applies the type and non-ghost guards, adds the stored integer delta with 32-bit wrapping to available mana and clears the stored amount. Callback controls preserve neighboring tribes; census and startup callers, organic overflow and full conversion are unproved."
     },
     {
+      "address": "0041a550",
+      "status": "partial",
+      "scope": "Gate ordinary mana distribution by active tribe and clear defeat timer",
+      "sources": [
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0041a550.c",
+        "tests/live-defeated-tribe-mana.test.mjs"
+      ],
+      "limits": "Three controlled Mission 12 states separate living active distribution from inactive and defeated preservation. The original loop visits four fixed records; the port bounds the loop by authored tribe count. Raw record layout and the distinct inner distribution are not covered."
+    },
+    {
       "address": "0041a590",
       "status": "partial",
       "scope": "Distribute tribe mana to live recipients",
@@ -6281,6 +6294,22 @@
         "tests/mission12-opening.test.mjs"
       ],
       "limits": "The port command resolves the authored square and sets bit 2 only for active model-one people. This evidence is limited to the authored membership and flag write; complete native cell-list iteration, absolute argument edge cases and downstream behavior are not established."
+    },
+    {
+      "address": "00491810",
+      "status": "missing",
+      "scope": "Set or clear the Tutorial command's script-controlled HUD highlight selection",
+      "sources": [
+        "app/campaign-command-runtime.ts",
+        "app/page.tsx",
+        "app/scene-hud-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00491810.c",
+        "decomp/generated/0044ac00.c",
+        "decomp/research/tutorial-scripted-hud-highlight-gap.md"
+      ],
+      "limits": "Authored selector 16 ON and OFF validate in the remake but leave state unchanged; the portrait has no equivalent script-driven selection state. Tutorial text and ordinary selection work. Original raster output and generic selectors are not assessed."
     },
     {
       "address": "004919e0",
@@ -11980,7 +12009,8 @@
       ],
       "evidence": [
         "decomp/generated/004f6af0.c",
-        "decomp/generated/004c7370.c"
+        "decomp/generated/004c7370.c",
+        "tests/live-convert-owned-vehicle-route-gate.test.mjs"
       ],
       "limits": "Exact port Convert phase 2 counts active own models 1 through 4 with signed 16-bit bucket conversion and bypasses a route probe for a nonzero combined sum. Verified ordinary branch and synthetic width controls do not establish native counter lifecycle, other callers or selector-default parity."
     },
@@ -14028,6 +14058,23 @@
         "tests/unit-health.test.mjs"
       ],
       "limits": "For eligible browser followers, the fixed 6x26 bar geometry and bounded fill are compared with native draw submissions and implemented through a precomputed atlas. Pose-scaled anchor setup, dynamic palette state and native D3D device ownership are not claimed."
+    },
+    {
+      "address": "005255b0",
+      "status": "partial",
+      "scope": "Select and submit the two atlas bands for the ordinary minimap shaman ring",
+      "sources": [
+        "app/minimap.ts",
+        "app/minimap-renderer.ts"
+      ],
+      "evidence": [
+        "decomp/generated/005255b0.c",
+        "decomp/generated/004202d0.c",
+        "scripts/check-native-minimap.py",
+        "tests/minimap.test.mjs",
+        "tests/minimap-renderer-shaman-rings.test.mjs"
+      ],
+      "limits": "Original caller samples cover radii one through three and paired placement. A Canvas-command witness checks distinct atlas crops and tint isolation at one ordinary radius. General clamp, dynamic transforms, native palette pipeline and raster output are excluded."
     },
     {
       "address": "00527960",
