@@ -747,6 +747,20 @@
       "limits": "Native direct tests cover the nonzero terrain-index fallback rule; live routes to browser-owned occupant lists and ejection state."
     },
     {
+      "address": "00409f90",
+      "status": "missing",
+      "scope": "Emit the model-relative workshop approach in the reached work substate",
+      "sources": [
+        "app/building-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00409f90.c",
+        "decomp/generated/004da5b0.c",
+        "engineering/function-audit-p46.md"
+      ],
+      "limits": "Original command 8 substate 11 mode 0x2f calls the distinct position helper and writes movement destinations. Controlled actual port entry preserves all three sentinel pairs and reentry bit. Not natural ingress, other models or a second separate gameplay bug."
+    },
+    {
       "address": "0040a0c0",
       "status": "partial",
       "scope": "Toggle dismantling and initialize reassigned person orders",
@@ -876,6 +890,19 @@
         "decomp/research/2026-12-05-guard-repair-and-dock-leaves.md"
       ],
       "limits": "On controlled M20 water, three model-13 orientations preserve unrelated bits and a same-site Guard Tower does not clear the marker. Native full 69-cell search, partner model 14 and prelaunch clear are not verified by this port path."
+    },
+    {
+      "address": "0040b860",
+      "status": "missing",
+      "scope": "Use the blocked dock lane predicate to request the live Boat House warning",
+      "sources": [
+        "app/building-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0040b860.c",
+        "engineering/function-audit-p46.md"
+      ],
+      "limits": "Standalone predicate exists; shipped callback is empty. Actual port terrain-response fixture produces no warning while original requests class 7 model 83. Phase-skipped control requests none on either side. Other native callers and visuals are not assessed."
     },
     {
       "address": "0040bbe0",
@@ -4527,6 +4554,20 @@
       "limits": "Direct wrapped two-axis and nine-versus-ten distance boundaries match the boarding predicate; the actual Mission 5 movement dispatcher retains the nine-byte request and removes the ten-byte request and its reference for a supplied active boat. This does not cover other native distance consumers, UI-earned boarding, or the full route/transfer lifecycle."
     },
     {
+      "address": "00450610",
+      "status": "partial",
+      "scope": "Reveal all packed land cells in the ordinary defeat mode",
+      "sources": [
+        "app/tribe-turns.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00450610.c",
+        "decomp/generated/00418e30.c",
+        "engineering/function-audit-p46.md"
+      ],
+      "limits": "Controlled Mission 1 outcome step reveals 16,384 cells only on active zero Blue with flag 8. Three controls retain 5,462; every unrelated packed bit is preserved. No renderer, other modes or complete defeat playthrough."
+    },
+    {
       "address": "00450d50",
       "status": "implemented",
       "scope": "Native per-cell building shade",
@@ -5181,6 +5222,21 @@
         "scripts/check-native-vehicle-routing.py"
       ],
       "limits": "The 1,024 direct comparison cases cover cell order, signed passenger count, readiness, first passenger tribe and reservation checks; live uses active vehicle list order and derives or supplies boat availability rather than the original global."
+    },
+    {
+      "address": "004664c0",
+      "status": "missing",
+      "scope": "Select an airborne craft on an already-reached alternate route boarding branch",
+      "sources": [
+        "app/route-advance.ts",
+        "app/live-pathfinding.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004664c0.c",
+        "decomp/generated/004eadc0.c",
+        "engineering/function-audit-p46.md"
+      ],
+      "limits": "The port drops the airborne selector and boards the same eligible Boat for kinds 2 and 3. Controlled authored Balloon arm does not board. Native campaign defaults and ordinary branch reachability are not established."
     },
     {
       "address": "004665c0",
@@ -5961,6 +6017,19 @@
         "scripts/check-native-projection.py"
       ],
       "limits": "Three logical axes are checked over supplied original-width matrices; shape drawing and higher-level camera timing are excluded."
+    },
+    {
+      "address": "00480ea0",
+      "status": "partial",
+      "scope": "Advance the isolated normal worship acknowledgement pulse",
+      "sources": [
+        "app/worship-acquisition.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00480ea0.c",
+        "engineering/function-audit-p46.md"
+      ],
+      "limits": "Bounded native data-only and actual port replays emit 1293, 1288, then no draw, with matching frame and remaining counts. No whole dispatcher, native pause behavior, palette, pixels or real original process."
     },
     {
       "address": "00484a10",
@@ -7700,6 +7769,20 @@
         "decomp/research/2026-12-06-live-hut-boat-person-and-followers-assessment.md"
       ],
       "limits": "Real native registration and draw submission and ordinary sandboxed browser tab switch. No claim for pixel parity, framing, absolute coordinates or native input."
+    },
+    {
+      "address": "004a1dd0",
+      "status": "partial",
+      "scope": "Select the normal spell-button border frame with hover priority",
+      "sources": [
+        "app/spell-button.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a1dd0.c",
+        "tests/spell-button.test.mjs",
+        "engineering/function-audit-p46.md"
+      ],
+      "limits": "Native intermediate selection and the live port helper agree on hover before selected before default for ordinary enabled permanent and gift spell buttons. 763 cases matched, including 168 overlaps. No other callers, resizing, blending or browser pixels."
     },
     {
       "address": "004a1f50",
@@ -13303,6 +13386,20 @@
         "decomp/research/reincarnation-site-wave.md"
       ],
       "limits": "Native first-use latch, snapped height and cue are known, while live worlds adapt owner record creation and duplicate deletion."
+    },
+    {
+      "address": "0050c820",
+      "status": "partial",
+      "scope": "Select neutral Wildman conversion for the ordinary opening wave",
+      "sources": [
+        "app/level-start-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0050c820.c",
+        "tests/live-opening-wave-burst.test.mjs",
+        "engineering/function-audit-p46.md"
+      ],
+      "limits": "Native command 18 marks the successfully allocated wave with mode bit 1; the live port selects a conversion callback. Controlled Mission 2 converts eight neutral actors; same-location mode 2 and removed-wave controls convert none. Packed mode bits and other native producers are not covered."
     },
     {
       "address": "0050c830",
