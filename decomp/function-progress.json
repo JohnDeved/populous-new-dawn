@@ -933,6 +933,36 @@
       "limits": "The live Stone Head consumer resolves the modeled keyframe interval in the sampled eighteen-frame cycle and produces its base-model point positions. This is separate from the interpolation arithmetic leaf; arbitrary hold or transition flags, native mutable model state and GPU output are not credited."
     },
     {
+      "address": "0040cbd0",
+      "status": "partial",
+      "scope": "Set the ordinary-clock hold bit and clear the override bit when a live mode-4 Angel animation completes",
+      "sources": [
+        "app/animation.ts",
+        "app/angel-presentation.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0040cbd0.c",
+        "decomp/generated/004ee7b0.c",
+        "tests/live-morph-completion-flags.test.mjs"
+      ],
+      "limits": "Controlled Angel override visits retain flags before the deadline and change only bits 0x400 and 0x800 on completion; no rendering, full morph lifecycle or generic caller claim."
+    },
+    {
+      "address": "0040cc10",
+      "status": "partial",
+      "scope": "Hold the live mode-4 stone-head animation clock only when bit 0x400 is set and bit 0x800 is clear",
+      "sources": [
+        "app/animation.ts",
+        "app/stone-head-animation.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0040cc10.c",
+        "decomp/generated/004ee7b0.c",
+        "tests/live-morph-completion-flags.test.mjs"
+      ],
+      "limits": "Four controlled Mission 1 Lightning-head flag arms verify the ordinary clock predicate. Does not cover the separate native head-sound caller, other models or rendered output."
+    },
+    {
       "address": "0040cc30",
       "status": "partial",
       "scope": "Start the Angel animation override with explicit source and target keys",
@@ -1466,6 +1496,20 @@
       "limits": "Controlled terminal warrior rosters credit only the surviving tribe once, including signed wrap; no winner leaves all counters intact. Native winner selection and other callers and stats are not assessed."
     },
     {
+      "address": "0041b5e0",
+      "status": "partial",
+      "scope": "Count active undefeated tribe records for the live follower queue-end celebration decision",
+      "sources": [
+        "app/live-movement.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0041b5e0.c",
+        "decomp/generated/004e32a0.c",
+        "tests/live-surviving-tribe-leaf.test.mjs"
+      ],
+      "limits": "Twelve controlled Mission 1 queue-end cases establish the active and zero-timer filter through its consumer. Native fixed four-record layout, other callers and a normal match conclusion are outside scope."
+    },
+    {
       "address": "0041b610",
       "status": "partial",
       "scope": "Start a result-camera request and capture the previous view once",
@@ -1694,6 +1738,22 @@
         "scripts/check-native-globe-footprints.py"
       ],
       "limits": "Native oracle covers class/ownership/concealment/fog/rim decisions; browser supplies reconstructed building flags and does not use the original object pool."
+    },
+    {
+      "address": "0041efb0",
+      "status": "missing",
+      "scope": "Draw the original filled globe overlay for a visible non-player Tower",
+      "sources": [
+        "app/globe-renderer.ts",
+        "app/globe.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0041efb0.c",
+        "decomp/generated/0041d730.c",
+        "decomp/research/globe-nonplayer-tower-fill-gap.md",
+        "tests/world-globe.test.mjs"
+      ],
+      "limits": "Controlled authored Mission 2 submits the Tower icon and footprint but not the native 32-wedge fan. Not a missing Tower marker, browser-pixel measurement, native renderer execution or arbitrary mode claim."
     },
     {
       "address": "0041f370",
@@ -9766,6 +9826,23 @@
       "limits": "Original state-24 branch retained for supported carry/throw flags; live target IDs, physics and release belong to browser adapters."
     },
     {
+      "address": "004d8fc0",
+      "status": "partial",
+      "scope": "Initialize ordinary live person state 31 after Volcano disruption",
+      "sources": [
+        "app/live-people.ts",
+        "app/person-update.ts",
+        "app/person-state.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004d8fc0.c",
+        "decomp/generated/004d2740.c",
+        "tests/live-volcano-state31-entry.test.mjs"
+      ],
+      "limits": "Controlled authored Brave uses the real disturbance entry, matching countdown, speed, flags and steering RNG. Excludes native retirement guard, animation pose, route or list ABI, later damage visits and natural Volcano playthrough."
+    },
+    {
       "address": "004d9200",
       "status": "partial",
       "scope": "Emit live person burn trails during the native countdown",
@@ -12378,6 +12455,22 @@
         "tests/live-swamp-init-and-panel-context.test.mjs"
       ],
       "limits": "Original directly checks its picking flag and mode. With a controlled hit and ordinary-play context on authored Mission 1, current pointer admission opens a real person panel only in neutral mode, not with Blast armed. Not all mode or picker states, native flag ownership, modifier table, hit resolution or rendered output."
+    },
+    {
+      "address": "004ff150",
+      "status": "missing",
+      "scope": "Dispatch the default ordinary Shift-primary press to release the first resident from an owned occupied Hut",
+      "sources": [
+        "app/scene-input-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004ff150.c",
+        "decomp/generated/0046e250.c",
+        "decomp/generated/00407490.c",
+        "scripts/native-input-bindings.py",
+        "decomp/research/owned-hut-shift-eject-gap.md"
+      ],
+      "limits": "Two controlled real pointer-handler fixtures retain the admitted resident despite a supplied owned-Hut hit. Original binding and dispatch proved statically; no browser hit test, special mode, release binding or generic exit claim."
     },
     {
       "address": "00500a30",
