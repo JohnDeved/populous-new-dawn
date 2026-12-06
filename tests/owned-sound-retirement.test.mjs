@@ -34,7 +34,7 @@ test('a late ended callback cannot remove a newer same-owner stop handle or flag
   f.emit(); f.emit()
   const [old, current] = f.voices
   old.finished()
-  assert.equal(f.scene.ownedSounds.get(f.owner), current.stop)
+  assert.equal(f.scene.ownedSounds.has(f.owner), true)
   assert.deepEqual(f.flags(), [true, true, 48, 48])
   current.finished()
   assert.equal(f.scene.ownedSounds.has(f.owner), false)
@@ -55,7 +55,7 @@ test('out-of-order retirement of multiple voices preserves the latest owner', ()
   const f = fixture()
   f.emit(); f.emit(); f.emit()
   f.voices[1].finished(); f.voices[0].finished()
-  assert.equal(f.scene.ownedSounds.get(f.owner), f.voices[2].stop)
+  assert.equal(f.scene.ownedSounds.has(f.owner), true)
 })
 
 test('ordinary owner completion clears only its voice and sound-playing bit', () => {
@@ -95,7 +95,7 @@ test('replaying an already-consumed sound list does not start duplicate voices',
   assert.equal(f.scene.soundSerial, 1)
 })
 
-test('actual playSample stop handles survive a delayed ended event from a replaced source', () => {
+function soundscapeFixture() {
   const playSample = Soundscape.prototype.playSample
   assert.equal(typeof playSample, 'function')
   const nodes = [], noop = () => {}
@@ -116,6 +116,11 @@ test('actual playSample stop handles survive a delayed ended event from a replac
   const f = fixture()
   f.scene.onSound = (_cue, attenuation, pan, finished) =>
     playSample.call(sound, { key: 'sample', pitch: 1, volume: 1 }, attenuation, pan, finished)?.stop
+  return { ...f, nodes, sound }
+}
+
+test('actual playSample stop handles survive a delayed ended event from a replaced source', () => {
+  const f = soundscapeFixture(), { nodes, sound } = f
   f.emit(); f.emit({ stop: true }); f.emit()
   nodes[0].ended()
   assert.deepEqual(f.flags(), [true, true, 48, 48])
@@ -161,7 +166,7 @@ for (const destination of ['entry', 'builder', 'fight', 'resident']) {
     f.emit()
     f.voices[0].finished()
     assert.equal(person.flags4, 48)
-    assert.equal(f.scene.ownedSounds.get(f.owner), f.voices[1].stop)
+    assert.equal(f.scene.ownedSounds.has(f.owner), true)
     f.voices[1].finished()
     assert.equal(person.flags4, 32)
   })
@@ -185,4 +190,80 @@ test('completion after person retirement does not mutate the detached record', (
   f.voices[0].finished()
   assert.equal(person.flags4, 48)
   assert.equal(f.scene.ownedSounds.size, 0)
+})
+
+test('ending the newer voice first leaves the older owner and its stop handle', () => {
+  const f = fixture()
+  f.emit({ cue: 82 }); f.emit({ cue: 0x35 })
+  const [older, newer] = f.voices
+  newer.finished()
+  assert.deepEqual(f.flags(), [true, true, 48, 48])
+  f.emit({ stop: true }); f.emit({ stop: true })
+  assert.equal(older.stops, 1)
+  assert.equal(newer.stops, 0)
+  older.finished()
+  assert.deepEqual(f.flags(), [false, false, 32, 32])
+  assert.equal(f.scene.ownedSounds.size, 0)
+})
+
+test('an inaudible successor cannot retire an outstanding same-owner voice', () => {
+  const f = fixture()
+  f.emit({ cue: 82 })
+  f.scene.onSound = (_cue, _attenuation, _pan, finished) => { finished() }
+  f.emit({ cue: 0x35 })
+  assert.deepEqual(f.flags(), [true, true, 48, 48])
+  f.voices[0].finished()
+  assert.deepEqual(f.flags(), [false, false, 32, 32])
+})
+
+test('an owner ID reused by a different unit does not inherit the obsolete callback', () => {
+  const f = fixture()
+  f.emit()
+  const original = f.scene.world.units[0].native
+  const replacement = { id: f.owner, native: { flags4: 0x70 } }
+  f.scene.world.units = [replacement]
+  f.emit()
+  assert.equal(f.voices[0].stops, 1)
+  f.voices[0].finished()
+  assert.equal(original.flags4, 0x30)
+  assert.equal(replacement.native.flags4, 0x70)
+  f.voices[1].finished()
+  assert.equal(replacement.native.flags4, 0x60)
+})
+
+test('scene disposal stops all associated voices once and ignores delayed retirements', () => {
+  const f = fixture()
+  f.emit(); f.emit()
+  f.scene.disposed = true
+  for (const stop of f.scene.ownedSounds.values()) stop()
+  f.scene.ownedSounds.clear()
+  f.voices[1].finished(); f.voices[0].finished()
+  assert.deepEqual(f.voices.map(voice => voice.stops), [1, 1])
+  assert.deepEqual(f.flags(), [true, true, 48, 48])
+})
+
+test('simultaneous voices for different owners retain unrelated flags', () => {
+  const f = fixture()
+  f.emit()
+  const other = { id: 21, native: { flags4: 0x50 } }
+  f.scene.world.units.push(other)
+  f.emit({ owner: other.id })
+  f.voices[0].finished()
+  assert.equal(other.native.flags4, 0x50)
+  f.voices[1].finished()
+  assert.equal(other.native.flags4, 0x40)
+})
+
+test('voice-cap eviction with delayed ended retires only that owner token', () => {
+  const f = soundscapeFixture(), { nodes, sound } = f
+  f.emit()
+  for (let i = 0; i < 63; i++) f.emit({ owner: undefined })
+  f.emit()
+  assert.equal(sound.active.size, 64)
+  assert.equal(nodes[0].stops, 1)
+  nodes[64].ended()
+  assert.deepEqual(f.flags(), [true, true, 48, 48])
+  nodes[0].ended()
+  assert.deepEqual(f.flags(), [false, false, 32, 32])
+  assert.equal(sound.active.size, 63)
 })

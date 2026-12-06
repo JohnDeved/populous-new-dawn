@@ -163,13 +163,100 @@ export function orderSound(scene: GameScene, selected = scene.world.selected) {
   if (cue !== undefined) scene.onSound(cue)
 }
 
+type StopSound = () => void
+
+function liveSoundOwner(world: GameScene['world'], id: number) {
+  return {
+    fire: world.effects.find(effect => effect.id === id)?.fire,
+    burn: world.buildings.find(building => building.id === id)?.burn,
+    unit: world.units.find(unit => unit.id === id),
+  }
+}
+
+function trackOwnedSound(
+  scene: GameScene,
+  id: number,
+  play: (finish: StopSound) => StopSound | void
+) {
+  const owner = liveSoundOwner(scene.world, id)
+  const world = scene.world
+  const previous = scene.ownedSounds.get(id)
+  let stopAll = previous
+  let group = previous && ownedVoiceGroups.get(previous)
+  if (
+    !group ||
+    group.world !== world ||
+    group.fire !== owner.fire ||
+    group.burn !== owner.burn ||
+    group.unit !== owner.unit
+  ) {
+    // A replacement may have the same numeric ID. Its predecessor must not
+    // clear the replacement's flags, even if stop dispatches ended immediately.
+    scene.ownedSounds.delete(id)
+    previous?.()
+    const voices = new Set<{ stop?: StopSound; requested?: boolean }>()
+    group = { world, ...owner, voices }
+    stopAll = () => {
+      for (const voice of voices) {
+        if (voice.requested) continue
+        voice.requested = true
+        voice.stop?.()
+      }
+    }
+    ownedVoiceGroups.set(stopAll, group)
+    scene.ownedSounds.set(id, stopAll)
+  }
+  const voices = group.voices
+  const voice: { stop?: StopSound; requested?: boolean } = {}
+  voices.add(voice)
+  const finish = () => {
+    // 0x48ad50: remove only this voice; the last voice releases the owner bit.
+    if (!voices.delete(voice) || voices.size || scene.ownedSounds.get(id) !== stopAll) return
+    scene.ownedSounds.delete(id)
+    if (scene.disposed || scene.world !== world) return
+    const retained = liveSoundOwner(world, id)
+    if (owner.fire && retained.fire === owner.fire) owner.fire.soundPlaying = false
+    if (owner.burn && retained.burn === owner.burn) owner.burn.soundPlaying = false
+    const unit = owner.unit
+    if (unit && retained.unit === unit)
+      for (const person of new Set([
+        unit.native,
+        unit.flight,
+        unit.entry?.person,
+        unit.builder?.person,
+        unit.fight?.motion,
+        residentPerson(world, unit),
+      ]))
+        if (person) person.flags4 &= ~16
+  }
+  let stop
+  try {
+    stop = play(finish)
+  } catch (error) {
+    finish()
+    throw error
+  }
+  if (!stop) finish()
+  else if (voices.has(voice)) {
+    voice.stop = stop
+    if (voice.requested) stop()
+  }
+}
+
+const ownedVoiceGroups = new WeakMap<
+  StopSound,
+  ReturnType<typeof liveSoundOwner> & {
+    world: GameScene['world']
+    voices: Set<{ stop?: StopSound; requested?: boolean }>
+  }
+>()
+
 export function playWorldSounds(scene: GameScene) {
   for (const event of scene.world.sounds)
     if (event.serial > scene.soundSerial) {
       scene.soundSerial = event.serial
       if (event.stop && event.owner !== undefined) {
         scene.ownedSounds.get(event.owner)?.()
-        scene.ownedSounds.delete(event.owner)
         continue
       }
       if (
@@ -187,38 +274,12 @@ export function playWorldSounds(scene: GameScene) {
         dz = short(Math.round((event.z - scene.viewPoint.z) * 256))
       const screen = scene.screen(event)
       // Native distance curve and projected pan; the full native mixer is still unported.
-      let stop: ReturnType<GameScene['onSound']>
-      stop = scene.onSound(
-        event.cue,
-        soundAttenuation(dx * dx + dz * dz),
-        screen.x,
-        event.owner === undefined
-          ? undefined
-          : () => {
-              // WebAudio ended callbacks can arrive after a same-owner restart.
-              const current = scene.ownedSounds.get(event.owner!)
-              if (stop && current && current !== stop) return
-              const fire = scene.world.effects.find(f => f.id === event.owner)?.fire
-              if (fire) fire.soundPlaying = false
-              const burn = scene.world.buildings.find(b => b.id === event.owner)?.burn
-              if (burn) burn.soundPlaying = false
-              const person = scene.world.units.find(u => u.id === event.owner)
-              // The live person can move to work, combat or resident storage
-              // while this voice is playing. Only clear its still-retained owners.
-              if (person)
-                for (const p of new Set([
-                  person.native,
-                  person.flight,
-                  person.entry?.person,
-                  person.builder?.person,
-                  person.fight?.motion,
-                  residentPerson(scene.world, person),
-                ]))
-                  if (p) p.flags4 &= ~16
-              scene.ownedSounds.delete(event.owner!)
-            }
-      )
-      if (event.owner !== undefined && stop) scene.ownedSounds.set(event.owner, stop)
+      const attenuation = soundAttenuation(dx * dx + dz * dz)
+      if (event.owner === undefined) scene.onSound(event.cue, attenuation, screen.x)
+      else
+        trackOwnedSound(scene, event.owner, finish =>
+          scene.onSound(event.cue, attenuation, screen.x, finish)
+        )
     }
 }
 
