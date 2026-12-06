@@ -157,3 +157,10 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,s
 .followers-dock .follower-list{margin:0 2px}
 
 .fps-export{pointer-events:auto;font:inherit;color:#f4f7f8;background:#24534d;border:1px solid #65e3ce80;border-radius:3px;padding:4px 8px;cursor:pointer}.fps-export:focus-visible{outline:2px solid #65e3ce;outline-offset:2px}
+
+/* The optional diagnostics panel starts below the timed mission's top-right HUD strip. */
+.game-shell:has(>[data-campaign-countdown]) { --countdown-strip: calc(26px * var(--hud-scale)); }
+.game-shell:has(>[data-campaign-countdown]) .fps-graph { top: max(12px, var(--countdown-strip)); }
+.game-shell:has(>[data-campaign-countdown]) .fps-graph:has(.fps-picking-toggle[aria-expanded=true]) {
+  max-height: calc(100dvh - max(12px, var(--countdown-strip)) - 12px);
+}

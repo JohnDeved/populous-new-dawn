@@ -5,6 +5,7 @@ import { BuildingIcon, GuardPostIcon } from './building-icon'
 import { QueryControlArt } from './query-control.tsx'
 
 import { FullscreenControl } from './fullscreen-control'
+import { CampaignCountdown } from './campaign-countdown'
 import { ClearanceArtOption } from './clearance-art-option'
 import { OriginalOptions } from './original-options'
 import { isStaySelectedShortcut } from './stay-selected-shortcut'
@@ -1483,6 +1484,7 @@ export default function Home() {
             )
           })}
       </aside>
+      {ready && <CampaignCountdown turns={world.campaignTimer} />}
       {ready && !!(world.flyby.flags & 1) && (
         <button className="skip-introduction" onClick={() => engine.current?.skipIntroduction()}>
           Skip introduction <kbd>ESC</kbd>
