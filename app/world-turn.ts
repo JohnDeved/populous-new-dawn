@@ -1136,7 +1136,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
   for (const [tribeId, team] of TRIBE_TEAMS.entries()) {
     if (tribeId >= w.tribeCount) break
     const tribe = w.manaTribes[tribeId]
-    if (!tribe.active) continue
+    if (!tribe.active || tribe.defeatTimer) continue
     const schools = w.buildings.filter(
       b =>
         b.team === team &&
