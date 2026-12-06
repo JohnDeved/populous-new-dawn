@@ -618,6 +618,21 @@
       "limits": "Live training repricing uses slot and model-weight aggregation. Native direct probe evaluates original occupants; bounded to supported admitted slot records, not full conversion."
     },
     {
+      "address": "00408ed0",
+      "status": "missing",
+      "scope": "Clear an assaulted Hut flag on the empty-footprint four-turn sweep",
+      "sources": [
+        "app/building-damage.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00408ed0.c",
+        "decomp/generated/00403280.c",
+        "engineering/function-audit-p49.md"
+      ],
+      "limits": "Actual attack then withdrawal leaves all nine footprint chains empty but retains the flag on counters 24 and 28. Untouched control is zero. No general hostile filtering claim."
+    },
+    {
       "address": "00409140",
       "status": "implemented",
       "scope": "Accumulate a supported person's native structural attack damage",
@@ -746,6 +761,20 @@
         "decomp/research/2026-12-05-school-release-and-secondary-expiry.md"
       ],
       "limits": "Controlled school reservation through real initializer: new state 1 rebuilds queue/status and state 14 preserves; no-reservation negative. Native state 10, literal pool bytes and ordinary selection not established."
+    },
+    {
+      "address": "00409dd0",
+      "status": "partial",
+      "scope": "Offset the ordinary Task1 construction approach before correcting and storing the anchor",
+      "sources": [
+        "app/building-work.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00409dd0.c",
+        "decomp/generated/00495520.c",
+        "engineering/function-audit-p49.md"
+      ],
+      "limits": "146 source-derived restart probes and a wrong-rotation control distinguish the raw offset. Six actual M1 workers match the zero-heading stored anchor. Other target classes and live nonzero plan headings are unassessed."
     },
     {
       "address": "00409ed0",
@@ -1570,6 +1599,21 @@
       "limits": "Authored M1 to M3 match static original formula with six base spaces and weighted Hut tiers. Port controls cover ownership, completion and cap. Native transient counters and scalable mode are not established."
     },
     {
+      "address": "0041b380",
+      "status": "partial",
+      "scope": "Supply the ordinary HUD population numerator under the shipped follower weights",
+      "sources": [
+        "app/world-state.ts",
+        "app/hud-population.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0041b380.c",
+        "decomp/generated/004a0800.c",
+        "engineering/function-audit-p49.md"
+      ],
+      "limits": "Exact mixed-roster and dead-Warrior controls match shipped weights, not the raw default table. All-Brave control agrees either way. No configurable weighting or whole HUD claim."
+    },
+    {
       "address": "0041b3f0",
       "status": "partial",
       "scope": "Use the active breeding-band cost on a live mature-hut birth",
@@ -1857,6 +1901,20 @@
         "tests/world-globe.test.mjs"
       ],
       "limits": "Controlled authored Mission 2 submits the Tower icon and footprint but not the native 32-wedge fan. Not a missing Tower marker, browser-pixel measurement, native renderer execution or arbitrary mode claim."
+    },
+    {
+      "address": "0041f160",
+      "status": "missing",
+      "scope": "Emit the local Preacher-occupied Tower range outline in globe overview",
+      "sources": [
+        "app/globe-renderer.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0041f160.c",
+        "decomp/generated/0041d730.c",
+        "engineering/function-audit-p49.md"
+      ],
+      "limits": "Actual M10 command fills Tower slot zero and changes the icon, but controlled marker rendering omits the range quads. Separate painter control emits 32. No native pixels, missing icon or enemy fan claim."
     },
     {
       "address": "0041f370",
@@ -5810,6 +5868,21 @@
       "limits": "Retained 128 preparation and 24 staging setup recur in the live controller. Native timer/global branches, allocation order, stop behavior and ownership differ."
     },
     {
+      "address": "00477780",
+      "status": "partial",
+      "scope": "Clear the active Armageddon flags on the guarded post-victory exit",
+      "sources": [
+        "app/armageddon.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00477780.c",
+        "decomp/generated/004772e0.c",
+        "engineering/function-audit-p49.md"
+      ],
+      "limits": "Exact M17 winning arm clears native masks and preserves unrelated bits; no-outcome arm keeps them. No claim about loss, camera, natural outcome or exact effect teardown."
+    },
+    {
       "address": "00477890",
       "status": "partial",
       "scope": "Scale the supported live Armageddon participant roster to the original cap",
@@ -5821,6 +5894,21 @@
         "decomp/generated/00477890.c"
       ],
       "limits": "Current initialization bounds the largest census near 120 using 0x78000/max and a minimum surviving count of one. Native preserves/deletes existing actor and owner records, while browser rebuilds its roster."
+    },
+    {
+      "address": "00477b90",
+      "status": "partial",
+      "scope": "Retain the ordinary authored trees and remove a loose log as Armageddon opens",
+      "sources": [
+        "app/armageddon.ts",
+        "app/original-rules.json"
+      ],
+      "evidence": [
+        "decomp/generated/00477b90.c",
+        "decomp/generated/00477060.c",
+        "engineering/function-audit-p49.md"
+      ],
+      "limits": "Admitted live cast removes only the damage-generated loose log. No cast preserves the log; plain cast preserves all authored trees. Native model exceptions and full object pool cleanup are unassessed."
     },
     {
       "address": "00477d50",
@@ -5847,6 +5935,20 @@
         "tests/mission17-armageddon.test.mjs"
       ],
       "limits": "Controlled Mission 17 cast verifies pending and accepted state 39 staging across eight ticks; the original linked roster, per-tribe batch limits and completion flags are not established."
+    },
+    {
+      "address": "004782d0",
+      "status": "partial",
+      "scope": "Assign ordinary Armageddon participant rank blocks per tribe",
+      "sources": [
+        "app/armageddon.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004782d0.c",
+        "decomp/generated/00477890.c",
+        "engineering/function-audit-p49.md"
+      ],
+      "limits": "Two exact M17 supplied roster permutations retain the same model blocks and a warrior-absent control shifts later ranks. Other tribe restarts separately. Staging time, within-model identity order and geometry are excluded."
     },
     {
       "address": "004783a0",
