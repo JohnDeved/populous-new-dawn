@@ -119,3 +119,32 @@ test('Armageddon uses generic victory and defeat outcomes and restores control',
     )
   }
 })
+
+test('Armageddon follower staging uses every fourth turn after the phase-1 gate', () => {
+  const world = createWorld(17), effect = castArmageddon(world, 24)
+  const arena = effect.armageddon
+  for (let n = 0; n < 1000 && (arena.phase === 0 || arena.gate); n++) tick(world, 1 / 12)
+  assert.ok(!arena.gate)
+  assert.equal(arena.phase, 1)
+  const id = arena.participants[0][arena.staged[0]]
+  const follower = world.units.find(unit => unit.id === id)
+  assert.ok(follower && follower.kind !== 'shaman')
+  let skipped = 0, accepted = 0
+  for (let n = 0; n < 8; n++) {
+    const index = arena.staged[0]
+    const pending = world.units.find(unit => unit.id === arena.participants[0][index])
+    assert.ok(pending && pending.native?.state !== 39)
+    tick(world, 1 / 12)
+    if (world.turn & 3) {
+      assert.equal(arena.staged[0], index)
+      assert.notEqual(pending.native?.state, 39)
+      skipped++
+    } else {
+      assert.equal(arena.staged[0], index + 1)
+      assert.equal(pending.native?.state, 39)
+      accepted++
+    }
+  }
+  assert.deepEqual([skipped, accepted], [6, 2])
+  assert.equal(follower.native?.state, 39)
+})
