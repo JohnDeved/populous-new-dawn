@@ -1082,6 +1082,21 @@
       "limits": "All 256 native bank selections are compared to the importer; shipped browser reads extracted assets rather than executing original dynamic bank-loading control."
     },
     {
+      "address": "0040c690",
+      "status": "partial",
+      "scope": "Load the active scenery object bank and reuse supported resources",
+      "sources": [
+        "app/scene-assets.ts",
+        "app/world-environment.ts",
+        "app/game-store.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0040c690.c",
+        "engineering/function-audit-p57.md"
+      ],
+      "limits": "Native header byte 97 reaches the bank loader through 0040c670; unchanged bank returns early, changed bank validates and replaces resident objects. Exact Page-to-Scene mission sequence 1/2/3/3/1 loads banks 2/2/6/6/2, live tree mesh triangles 81/81/29/29/81. Port caches several banks, including same-bank atlas change and returning-bank reuse. No native file-validation or unload parity."
+    },
+    {
       "address": "0040c880",
       "status": "partial",
       "scope": "Consume the imported original building shape record table",
@@ -2399,6 +2414,20 @@
       "limits": "A Brave given an ordinary model-27 order reaches the first exact stationary slot on foot. This checks one authored head and slot, not all offsets, rotations, occupancy fallback or rendered panel behavior."
     },
     {
+      "address": "00429c70",
+      "status": "partial",
+      "scope": "Install selected landscape palette and fade tables",
+      "sources": [
+        "app/scene-terrain-runtime.ts",
+        "app/scene-assets.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00429c70.c",
+        "engineering/function-audit-p57.md"
+      ],
+      "limits": "Native changed-selector call 0042a531 reads palette and fade tables, then native ghost/LUT side data. Exact Page and actual scene CPU texture initialization for M1/M2/M3/M1 gives three distinct hashes and byte-identical M1 return; truncated p bank rejects without publishing tables, texture version or bytes. No native rejection or GPU raster proof."
+    },
+    {
       "address": "00429f90",
       "status": "partial",
       "scope": "Present native-style ground-view sky and viewport flash",
@@ -2425,6 +2454,21 @@
         "scripts/check-native-early-mission-skies.py"
       ],
       "limits": "Live sky profile maps admitted successful original assets; original OS palette open failures, filename fallback and unsupported banks are not reproduced."
+    },
+    {
+      "address": "0042a500",
+      "status": "partial",
+      "scope": "Select landscape assets on level load and handle repeated selector",
+      "sources": [
+        "app/scene-assets.ts",
+        "app/world-environment.ts",
+        "app/game-store.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0042a500.c",
+        "engineering/function-audit-p57.md"
+      ],
+      "limits": "Original 00426f49 forwards header byte 96; same selector returns, changed selector stores and loads applicable assets. Exact Page and store M1/M3/M3/M1 produce 12/25/25/12 and the expected asset families; repeated M3 reuses its atlas but re-fetches terrain. Different resource policy on repeat/return, no native palette or water equivalence from this test."
     },
     {
       "address": "0042af10",
@@ -2898,6 +2942,20 @@
         "scripts/check-native-messages.py"
       ],
       "limits": "Live message dismisses its slot and original oracle verifies ordinary removal/survivors; TS helper does not implement other native message deletion-history variants."
+    },
+    {
+      "address": "00431110",
+      "status": "partial",
+      "scope": "Visit active campaign notices for overlay draw",
+      "sources": [
+        "app/page.tsx",
+        "app/campaign-command-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00431110.c",
+        "engineering/function-audit-p57.md"
+      ],
+      "limits": "Native 00522750 caller checks land flag and live count before following the notice chain. Exact Page JSX backed by real M3 and actual script notice insertions renders serials 0/1/2; middle retirement renders only 0/2, empty queue no cards. Headless React SSR; no native ordering, land-flag parity, per-notice renderer claim or browser raster."
     },
     {
       "address": "004314c0",
@@ -6144,6 +6202,19 @@
       "limits": "Controlled Mission 17 cast verifies pending and accepted state 39 staging across eight ticks; the original linked roster, per-tribe batch limits and completion flags are not established."
     },
     {
+      "address": "004781d0",
+      "status": "missing",
+      "scope": "Request a per-eligible-tribe effect during Armageddon preparation",
+      "sources": [
+        "app/armageddon.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004781d0.c",
+        "engineering/function-audit-p57.md"
+      ],
+      "limits": "Native phase-zero caller ordinarily tests active tribe, signed defeatTimer below 97 and casting bit16 clear, then requests class7/model77 per owner. Controlled public M17 cast T7–12 qualifies four tribes; Blue bit16 control qualifies three. Exact port creates one arena effect in both, no distinct per-owner preparation effects. Arena, phase-two release and rendering excluded."
+    },
+    {
       "address": "004782d0",
       "status": "partial",
       "scope": "Assign ordinary Armageddon participant rank blocks per tribe",
@@ -7087,6 +7158,21 @@
         "decomp/generated/004492f0.c"
       ],
       "limits": "The unchanged native opening executes 1214; independent comparison observes the pending flag and later authored interruption target through resulting frames. This is the opcode wrapper, distinct from the already separately reviewed native endpoint setter 004492f0; invalid native VM storage behavior excluded."
+    },
+    {
+      "address": "00490ba0",
+      "status": "missing",
+      "scope": "Apply authored regional retirement of selected special map objects",
+      "sources": [
+        "app/campaign-command-runtime.ts",
+        "app/world-initialization.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00490ba0.c",
+        "engineering/function-audit-p57.md",
+        "tests/mission21.test.mjs"
+      ],
+      "limits": "Original case 0xab consumes three operands and dispatches wrapped class7 model66/75/79/85 retirement; static model85 clears class and sets retirement state. Both genuine M21 Red script PC931 paths reach [36,126,5] (sealed T1215, unsealed T1983); port reads arguments and makes no world mutation. Nearby template records are provenance, not live actors or evidence of any original removal count. No claim about the existing eruption."
     },
     {
       "address": "00491040",
@@ -8516,6 +8602,22 @@
         "tests/mission15-captive-lightning.test.mjs"
       ],
       "limits": "Retained actual original 5399 + 1 visits and current ordinary Mission 15 natural expiry. Not arbitrary decrement, native pause/configuration, exact post-expiry timing, timer setup, query or cancellation."
+    },
+    {
+      "address": "004a5d70",
+      "status": "partial",
+      "scope": "Display the ordinary authored campaign countdown in the HUD",
+      "sources": [
+        "app/page.tsx",
+        "app/campaign-countdown.tsx",
+        "app/campaign-command-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a5d70.c",
+        "engineering/function-audit-p57.md",
+        "tests/campaign-countdown.test.mjs"
+      ],
+      "limits": "Native final overlay calls timed formatter with independent display gate and right-aligned font. Exact actual M15 world and rendered component tests display 07:30 falling to 07:29 and 07:28, pause holds, zero displays 00:00 and controlled rescue poll later hides. M1 remains absent. No full native tick-rate, suppression bits, font/pixel parity, or natural rescue."
     },
     {
       "address": "004a5ec0",
@@ -11081,6 +11183,36 @@
         "scripts/check-native-person-recovery.py"
       ],
       "limits": "Native direct state cases isolate pose and movement result; browser supplies independent vehicle exit and object allocator effects."
+    },
+    {
+      "address": "004e0270",
+      "status": "missing",
+      "scope": "Admit the idle nearby-follower reaction from the Shaman prepass",
+      "sources": [
+        "app/person-idle.ts",
+        "app/person-state.ts",
+        "app/model.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004e0270.c",
+        "engineering/function-audit-p57.md"
+      ],
+      "limits": "Native recurring person prepass from 004d333e checks model7 and local counter cadence, scans neighboring owned idle people and requests substate9. Exact untouched M1 Shaman 30 at T18/T26 visits cadence with six nearby authored eligible Braves; persistent cell-chain first match 18, none transition. Supplied substate9 positive runs the downstream pose. Narrow admission gap, not missing pose."
+    },
+    {
+      "address": "004e05e0",
+      "status": "missing",
+      "scope": "Initialize the struck Angel target lock before applying damage",
+      "sources": [
+        "app/angel.ts",
+        "app/person-state.ts",
+        "app/model.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004e05e0.c",
+        "engineering/function-audit-p57.md"
+      ],
+      "limits": "Original attacker phase assigns victim state40 and invokes its target-lock initialization before damage. Exact controlled public M1 stock cast targets opposing Brave 1025 at T9; Brave stays state19 and HP50 through T28, ordinary Angel damage takes HP to zero T29. Nearby allied and distant hostile controls do not enter strike at T9. Scope excludes Angel attack/damage and unrelated M5 local proxy."
     },
     {
       "address": "004e0a30",
