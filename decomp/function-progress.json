@@ -5233,6 +5233,21 @@
       "limits": "Tracked original selection/mirroring tests and live render call; view/sprite admission and retained shadow differences prevent full original routine claim."
     },
     {
+      "address": "0045ff30",
+      "status": "missing",
+      "scope": "Issue the authored Green Shaman defense fallback when no eligible tower is present",
+      "sources": [
+        "app/campaign-command-runtime.ts",
+        "app/computer-runtime.ts",
+        "app/live-pathfinding.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0045ff30.c",
+        "engineering/function-audit-p64.md"
+      ],
+      "limits": "Authored Mission 4 enables defense and has an eligible idle Shaman plus a routable target in a stock control, but no fallback order through turn 240. No original runtime, exact phase timing, path, or tower entry claim."
+    },
+    {
       "address": "00461510",
       "status": "partial",
       "scope": "Per-turn tribe cast cooldown and work dispatch",
@@ -8837,6 +8852,21 @@
         "tests/campaign-countdown.test.mjs"
       ],
       "limits": "The exact HUD component suppresses markup after controlled authored cancellation, unlike the intact and active-zero controls. No independent visibility state, hide-only behavior, pixels or natural rescue."
+    },
+    {
+      "address": "004a5ef0",
+      "status": "partial",
+      "scope": "Initialize the logical animation clock flag for the Mission 1 model-9 Stone Head",
+      "sources": [
+        "app/world-initialization.ts",
+        "app/stone-head-animation.ts",
+        "app/game-clock.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a5ef0.c",
+        "engineering/function-audit-p64.md"
+      ],
+      "limits": "Authored Stone Head sets the flag and consumes normal logical visits; clear-bit and Vault controls distinguish its role. Excludes other initializer writes, linked orientation, original cadence and visuals."
     },
     {
       "address": "004a6210",
@@ -12812,6 +12842,19 @@
         "decomp/generated/004f1280.c"
       ],
       "limits": "Globe visibility invokes a building-specific equivalent of fog/concealment flags. The original native eligibility routine also checks enemy people linked as passengers and the model-5 passenger suppression; the live globe building adapter excludes that branch."
+    },
+    {
+      "address": "004f14b0",
+      "status": "partial",
+      "scope": "Launch the authored Mission 3 Vault opening and closing morphs",
+      "sources": [
+        "app/vault.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f14b0.c",
+        "engineering/function-audit-p64.md"
+      ],
+      "limits": "The ordinary prayer route matches the immediate shape, from and to keys and duration at both launches. Uncommanded control does not morph. No descriptor, timing parity, final close-frame or visual claim."
     },
     {
       "address": "004f1fe0",
