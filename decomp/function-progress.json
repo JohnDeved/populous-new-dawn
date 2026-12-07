@@ -6688,6 +6688,57 @@
       "limits": "The live help preview composes the pitch and yaw bases with wrapped signed dot products and arithmetic shift by 14. CPU controls cover 64 headings and both modeled vehicles; arbitrary matrices, pointer aliasing, native execution and rendering are excluded."
     },
     {
+      "address": "0047f930",
+      "status": "partial",
+      "scope": "Isolated X tilt component of a sinking building",
+      "sources": [
+        "app/scene-effects.ts",
+        "app/projection.ts",
+        "app/painter.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0047f930.c",
+        "decomp/generated/004708d0.c",
+        "decomp/generated/00471c40.c",
+        "engineering/function-audit-p73.md"
+      ],
+      "limits": "Two actual tilt angles with zero heading and roll reproduce the fixed-point transform for 498 stage vertices each. Controlled retirement and CPU points only; no mixed basis, original runtime or browser."
+    },
+    {
+      "address": "0047f9b0",
+      "status": "partial",
+      "scope": "Cardinal heading component of a sinking building",
+      "sources": [
+        "app/scene-effects.ts",
+        "app/projection.ts",
+        "app/painter.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0047f9b0.c",
+        "decomp/generated/004708d0.c",
+        "decomp/generated/00471c40.c",
+        "engineering/function-audit-p73.md"
+      ],
+      "limits": "The isolated heading transforms match cardinal stage vertices in two authored building retirement fixtures. Noncardinal rounding and multi-axis composition differ; no original runtime or browser parity."
+    },
+    {
+      "address": "0047fa30",
+      "status": "partial",
+      "scope": "Signed XY roll block of a sinking building",
+      "sources": [
+        "app/scene-effects.ts",
+        "app/projection.ts",
+        "app/painter.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0047fa30.c",
+        "decomp/generated/004708d0.c",
+        "decomp/generated/00471c40.c",
+        "engineering/function-audit-p73.md"
+      ],
+      "limits": "After isolating a fixed cardinal heading, the native signed XY roll block and Z scale agree for two actual roll tags. Native multiply order differs; this is not full basis composition, original runtime, or browser parity."
+    },
+    {
       "address": "0047fab0",
       "status": "implemented",
       "scope": "Rotate and renormalize a native fixed-point matrix about its current basis row",
@@ -16098,6 +16149,21 @@
       "limits": "The actual preview submits the matching source-alpha and inverse-source-alpha RGB factors to the recording WebGL boundary. Native defaults, separate alpha/depth/texture state, other render consumers and hardware pixels are excluded."
     },
     {
+      "address": "00522570",
+      "status": "partial",
+      "scope": "Mutually exclusive ground and globe foreground dispatch",
+      "sources": [
+        "app/scene-camera-runtime.ts",
+        "app/scene.ts",
+        "app/painter.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00522570.c",
+        "engineering/function-audit-p73.md"
+      ],
+      "limits": "Real overview transition and Painter entry expose only their correct stage group in a CPU recording fixture, then return to land. No original execution, browser pixels, actual shared passes or broader frame ABI."
+    },
+    {
       "address": "00523720",
       "status": "implemented",
       "scope": "Fill the native 26-row rotated sky sample grid",
@@ -16235,6 +16301,24 @@
         "tests/original-result-screen.test.mjs"
       ],
       "limits": "The actual bitmap-ready component emits successive glyphs using their imported advance values in the ordinary headings, independently of label choice and layout. The native callback, multiline handling, arbitrary characters and rendered pixels are outside scope."
+    },
+    {
+      "address": "00527a30",
+      "status": "partial",
+      "scope": "English result statistics glyph extents on one native branch",
+      "sources": [
+        "app/original-result-screen.tsx",
+        "app/original-result-ui.json",
+        "app/page.tsx"
+      ],
+      "evidence": [
+        "decomp/generated/00527a30.c",
+        "decomp/generated/00516d30.c",
+        "decomp/generated/00527b10.c",
+        "decomp/generated/00527b40.c",
+        "engineering/function-audit-p73.md"
+      ],
+      "limits": "English stock F00T3 glyph extents and actual result-component CPU markup match the verified branch. Native renderer default and broader font ABI, DOM pixels, and native execution are unverified."
     },
     {
       "address": "0056db50",
