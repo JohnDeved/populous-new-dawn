@@ -835,6 +835,21 @@
       "limits": "Original command 8 substate 11 mode 0x2f calls the distinct position helper and writes movement destinations. Controlled actual port entry preserves all three sentinel pairs and reentry bit. Not natural ingress, other models or a second separate gameplay bug."
     },
     {
+      "address": "0040a0a0",
+      "status": "missing",
+      "scope": "Initialize the support height of a newly admitted Boat House worker from the model table",
+      "sources": [
+        "app/live-building-entry.ts",
+        "app/person-physics.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0040a0a0.c",
+        "engineering/function-audit-p59.md"
+      ],
+      "limits": "Native workshop admission initializes the support word through this model lookup; original model 13 returns 70. Exact M15 accepted public staffing order puts Brave 76 in Boat House 120 at T138 through T737, but its support height is zero. Supplying only the existing support field with 70 at admission persists during staffing. Both commanded arms produce a vehicle at T738; no-command control stays in Hut 119. Scope covers initialization only, not missing data, production, exit or visuals."
+    },
+    {
       "address": "0040a0c0",
       "status": "partial",
       "scope": "Toggle dismantling and initialize reassigned person orders",
@@ -6384,6 +6399,21 @@
       "limits": "Scoped to the group-mode transition. Native selection harness hooks the surrounding controller, and its general UI opcode switch is larger."
     },
     {
+      "address": "0047a930",
+      "status": "partial",
+      "scope": "Publish ground and overview draw modes to the ordinary Tutorial query",
+      "sources": [
+        "app/scene-camera-runtime.ts",
+        "app/camera-view.ts",
+        "app/campaign-command-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0047a930.c",
+        "engineering/function-audit-p59.md"
+      ],
+      "limits": "Native overview entry calls this setter with mode 2, and the terminal ground-return morph calls it with 0 when a return is pending. Opcode 1139 observes whether draw mode is 2. A headless exact Scene fixture uses unchanged transition functions and real view and morph math and evaluates the unchanged opcode branch on the same world: entry publishes 2 at step 18, return 0 at step 7, no-toggle control remains 0. No mounted key path, authored-stage dispatch, texture or surface updates, mode 1, scheduler parity or raster."
+    },
+    {
       "address": "0047ae00",
       "status": "partial",
       "scope": "Emit explicit feedback after attempting ordinary local Temple inspection",
@@ -7884,6 +7914,20 @@
         "tests/game-preferences-navigation.test.mjs"
       ],
       "limits": "The live preference feeds the separate flip parameter, reverses ordinary turn directions and leaves overview mappings unchanged. Native packed flags and settings persistence are excluded; the already assessed dispatcher is not counted as new gameplay."
+    },
+    {
+      "address": "00499aa0",
+      "status": "partial",
+      "scope": "Set the authored startup mark on the in-region model-1 followers",
+      "sources": [
+        "app/world-initialization.ts",
+        "app/campaign-command-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00499aa0.c",
+        "engineering/function-audit-p59.md"
+      ],
+      "limits": "Native 004f2066 calls this bit-set leaf from the model-1 regional filter for M12 opcode 1190 at word 332. Exact ordinary M12 startup sets bit 2 on precisely 20 model-1 source followers, leaving 72 other Braves and all four Shamans untouched. Ordinary M11 and M13 controls produce no marks. No native cell-chain order, downstream bit meaning or reward-payment claim."
     },
     {
       "address": "00499d90",
@@ -12223,6 +12267,35 @@
       "limits": "Ordinary model-75 expiry and logical head reuse only. Native pointer ABI, cell/light removal, and campaign opcode 1199 excluded."
     },
     {
+      "address": "004ed580",
+      "status": "partial",
+      "scope": "Dispatch authored neutral person and timber records to different class initializers",
+      "sources": [
+        "app/world-initialization.ts",
+        "app/world-state.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004ed580.c",
+        "engineering/function-audit-p59.md"
+      ],
+      "limits": "Native allocator call 004edaa5 dispatches by original record class, class 1 to person and class 5 to scenery. Exact M1 authored slot 3 class 5 model 1 owner 255 creates neutral timber at (-7,-31), with four logs and no wild person there. Changing only that source record class to 1 as a controlled input gives one Wild Brave and no timber at the same coordinates. Exact authored M1 through M6 neutral person counts agree with the source records. Scope excludes shared flags and descriptor side effects, other class branches and the whole loader."
+    },
+    {
+      "address": "004ed640",
+      "status": "partial",
+      "scope": "Dispatch a class-1 initializer for the campaign victory celebration",
+      "sources": [
+        "app/tribe-turns.ts",
+        "app/live-people.ts",
+        "app/person-state.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004ed640.c",
+        "engineering/function-audit-p59.md"
+      ],
+      "limits": "Native victory controller 00418e30 sets person state 0x29 and calls this class dispatcher, whose class-1 route initializes celebration. Exact controlled M8 final-population fixture removes only opponents before the genuine T32 outcome tick: won flag set and all seven Blue people become state 41 through T34, while the untouched twin remains playing in state 19. Port uses a specialized initializer. No natural win, full eleven-class dispatcher, original state preservation or animation parity."
+    },
+    {
       "address": "004ed700",
       "status": "partial",
       "scope": "Stamp an eligible ordinary person after its logical visit so its owned animation can advance",
@@ -14125,6 +14198,21 @@
         "engineering/function-audit-p58.md"
       ],
       "limits": "Original Alt-focus caller 0047c350 calls this leaf to open a valid outdoor person panel and latch held phase 1 with a duration. Exact port digit shortcut with Alt opens the real panel for outdoor member 39 with phase 1 and duration 20 while selecting member 40. Plain digit also selects 40 without a panel; inhibition flag 32 suppresses both. Minimal DOM and camera stubs, no indoor or class-2 resolution, full timing, or render parity."
+    },
+    {
+      "address": "00504660",
+      "status": "partial",
+      "scope": "Retire an open object information panel after the inspected vehicle retires",
+      "sources": [
+        "app/object-panels.ts",
+        "app/scene-input-runtime.ts",
+        "app/live-vehicles.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00504660.c",
+        "engineering/function-audit-p59.md"
+      ],
+      "limits": "Original ordinary world visit 004ec98d reaches this panel sweep; an invalid target retires the record and secondary object. Exact M10 public secondary pointer inspection opens the panel for Boat 62 and retains it through life 1; 5,000 vehicle subsystem visits and 24 further sinking visits retire the boat. The first actual panel update after retirement removes its record and releases the reservation. Stub DOM and picking; no claim to full world-turn timing, original slot cleanup, building retarget or raster."
     },
     {
       "address": "00504920",
