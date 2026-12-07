@@ -981,6 +981,21 @@
       "limits": "Standalone predicate exists; shipped callback is empty. Actual port terrain-response fixture produces no warning while original requests class 7 model 83. Phase-skipped control requests none on either side. Other native callers and visuals are not assessed."
     },
     {
+      "address": "0040bac0",
+      "status": "partial",
+      "scope": "Gate a hovered foreign building using access flag bit 4",
+      "sources": [
+        "app/model-lighting.ts",
+        "app/scene-entities.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0040bac0.c",
+        "scripts/check-native-model-highlight.py",
+        "engineering/function-audit-p53.md"
+      ],
+      "limits": "Exact render uniform in controlled normal and construction contexts, with missing, neighboring bits and wrong hover controls; not picking, occupancy or pixels."
+    },
+    {
       "address": "0040bbe0",
       "status": "implemented",
       "scope": "Reprice live training from native occupancy and cost rules",
@@ -3794,6 +3809,21 @@
       "limits": "Original command and native pointer semantics are tracked; browser cancels model-specific commands through a separately owned queue/selection adapter. A controlled live command-adapter test releases two simultaneously eligible unselected owners of one shared area guard into their queued Move in one call, retaining both next-order references. It does not establish original traversal order or physical keyboard delivery."
     },
     {
+      "address": "0043d7d0",
+      "status": "missing",
+      "scope": "Flag a building footprint challenged by an eligible enemy on foot",
+      "sources": [
+        "app/live-command.ts",
+        "app/command-context.ts",
+        "app/object-cells.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0043d7d0.c",
+        "engineering/function-audit-p53.md"
+      ],
+      "limits": "Controlled authored Mission 1 Hut with hostile corner-cell witness, outside and allied controls. Ground and direct selection miss the challenged bit although the context chooser consumes it. Not full command or combat parity."
+    },
+    {
       "address": "0043e8e0",
       "status": "partial",
       "scope": "Dispatch the selected ordinary follower scatter command and reject the native protection flag",
@@ -6467,6 +6497,20 @@
       "limits": "Live sound emits cue and position (optional owner), and audio runtime consumes browser events. Native suppression gates, cue selection, handles and backend queue are not equivalent."
     },
     {
+      "address": "0048a900",
+      "status": "missing",
+      "scope": "Refresh position-based gain and pan for a surviving owned audio voice",
+      "sources": [
+        "app/audio.ts",
+        "app/live-building-combat.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0048a900.c",
+        "engineering/function-audit-p53.md"
+      ],
+      "limits": "Controlled real Spy training, disguise and sabotage with held WebAudio test doubles. A new serial uses the changed listener distance, but the live old voice is not refreshed. Not hardware playback or the already-assessed retirement and initial attenuation."
+    },
+    {
       "address": "0048ad50",
       "status": "partial",
       "scope": "Retire a cue without clearing a live unit owner sound bit while another cue remains",
@@ -6478,6 +6522,21 @@
         "tests/owned-sound-retirement.test.mjs"
       ],
       "limits": "Port per-owner finish tokens preserve bit 0x10 until the last current voice completes. Controlled WebAudio and CPU cases cover out-of-order completion, missing buffers and stop-restart; native queue ordering, per-cue counters, allocator and full retirement parity are not claimed."
+    },
+    {
+      "address": "0048ae00",
+      "status": "partial",
+      "scope": "Start an admitted owned sample when a playback source is available",
+      "sources": [
+        "app/audio.ts",
+        "app/scene.ts",
+        "app/live-building-combat.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0048ae00.c",
+        "engineering/function-audit-p53.md"
+      ],
+      "limits": "Actual port sabotage emitter with fake audio backend: one start and owner handle when buffered, none otherwise. Not original backend, precise timing, audio output, positional refresh or retirement."
     },
     {
       "address": "0048b100",
@@ -9190,6 +9249,20 @@
       "limits": "Direct 15 native carrier lifetimes compare movement, gameplay RNG and terminal jitter emission; browser trail allocation/graphics owned separately."
     },
     {
+      "address": "004bb350",
+      "status": "partial",
+      "scope": "Initialize the ordinary Blast projectile and its four visible tail samples",
+      "sources": [
+        "app/spell-effects-runtime.ts",
+        "app/world-effects.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004bb350.c",
+        "engineering/function-audit-p53.md"
+      ],
+      "limits": "Exact M6 accepted, out-of-range and separate Convert controls; only initial launch and tail behavior, not original allocation or projection."
+    },
+    {
       "address": "004bb440",
       "status": "partial",
       "scope": "Advance the Firestorm child projectile and Blast-style trail",
@@ -9230,6 +9303,21 @@
         "decomp/generated/004bbf30.c"
       ],
       "limits": "Live point branch implements signed nonwrapping arrival window, native 0x200 travel step, terrain floor and trail/cue behavior. Full actor-target, impacts and native shot record lifecycle remain separate."
+    },
+    {
+      "address": "004bc660",
+      "status": "missing",
+      "scope": "Advance and trail the airborne volcanic model-7 and model-8 fireballs",
+      "sources": [
+        "app/volcano.ts",
+        "app/world-turn.ts",
+        "app/world-effects.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004bc660.c",
+        "engineering/function-audit-p53.md"
+      ],
+      "limits": "Controlled public Volcano cast produces both scenery fire sizes instead, linked to changing ground but horizontally static. Only the child flight and trail mechanism are missing, not cast launch or parent terrain effects."
     },
     {
       "address": "004bd230",
@@ -10929,6 +11017,20 @@
         "tests/mission3-defense-task.test.mjs"
       ],
       "limits": "Original direct and scheduler probes execute the early allocator; ordinary Mission 1–3 worlds allocate an actual phase-0 type-9 task before the table. Native marker/base/radius payload is not carried and other probe/controller behaviors are separate."
+    },
+    {
+      "address": "004e5bf0",
+      "status": "missing",
+      "scope": "Propose a type-7 staffing task for an eligible owned Guard Tower",
+      "sources": [
+        "app/computer-runtime.ts",
+        "app/live-building-entry.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004e5bf0.c",
+        "engineering/function-audit-p53.md"
+      ],
+      "limits": "Ordinary M2 Green producer visits with an eligible vacant tower and no type-7 task; downstream type-7 dispatch already exists. Original scheduling and actual occupancy are not measured."
     },
     {
       "address": "004e6550",
