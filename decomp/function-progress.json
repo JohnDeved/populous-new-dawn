@@ -6570,6 +6570,49 @@
       "status": "partial"
     },
     {
+      "address": "0048b3e0",
+      "status": "partial",
+      "scope": "Retire existing voices on an admitted ordinary level transition",
+      "sources": [
+        "app/page.tsx",
+        "app/audio.ts",
+        "app/music.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0048b3e0.c",
+        "engineering/function-audit-p54.md"
+      ],
+      "limits": "Exact level request retires resident effects and resets clocks, while absent checkpoint returns early. Supplied UI, store and audio boundaries; not native fade or hardware."
+    },
+    {
+      "address": "0048b500",
+      "status": "partial",
+      "scope": "Choose the normal gameplay drone and drum bank at music startup",
+      "sources": [
+        "app/audio.ts",
+        "app/music.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0048b500.c",
+        "engineering/function-audit-p54.md"
+      ],
+      "limits": "Four seeds, two RNG words, and bank request controls; no special native interface override, shared random stream or steady percussion timing."
+    },
+    {
+      "address": "0048b950",
+      "status": "partial",
+      "scope": "Initialize the gameplay sound mixer and load effect sample banks",
+      "sources": [
+        "app/page.tsx",
+        "app/audio.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0048b950.c",
+        "engineering/function-audit-p54.md"
+      ],
+      "limits": "Normal port enable fetches both groups before allowing cues; forced fight-bank error keeps audio disabled. Native device, bank format and fallback are not established."
+    },
+    {
       "address": "0048c230",
       "status": "partial",
       "scope": "Choose steady-state percussion sections for quiet, combat and release in available sample banks",
@@ -8552,6 +8595,20 @@
         "scripts/check-native-level-start.py"
       ],
       "limits": "Direct original eight visits check lifetime/dust/sound; live animation and effects are modeled but no complete owner or rendering parity."
+    },
+    {
+      "address": "004a80b0",
+      "status": "partial",
+      "scope": "Resample the height of a dirty ordinary supported-ground tree",
+      "sources": [
+        "app/scene.ts",
+        "app/scene-terrain-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a80b0.c",
+        "engineering/function-audit-p54.md"
+      ],
+      "limits": "Actual headless GameScene terrain rebuild reprojects affected authored M6 tree, distant control constant. Native flags, flood handling, retirement and browser presentation not established."
     },
     {
       "address": "004a8370",
@@ -10621,6 +10678,21 @@
       "status": "partial"
     },
     {
+      "address": "004da1d0",
+      "status": "partial",
+      "scope": "Gate release of the current fight reservation during order removal",
+      "sources": [
+        "app/person-orders.ts",
+        "app/live-movement.ts",
+        "app/live-building-combat.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004da1d0.c",
+        "engineering/function-audit-p54.md"
+      ],
+      "limits": "Actual clustered M10 fight from an ordinary attack on one supplied opponent and 384 controlled comparisons. Excludes already-rated parent cleanup, release mutation itself, and native runtime or live state 33."
+    },
+    {
       "address": "004da5b0",
       "status": "missing",
       "scope": "Restart a zero-auxiliary workshop command-8 upon substate 11",
@@ -10955,6 +11027,21 @@
         "tests/live-mission12-ai-production.test.mjs"
       ],
       "limits": "Ordinary Mission 12 turns first create a model-4 construction task, then resolve its target. The later scheduler, other building branches and complete native placement policy are separate."
+    },
+    {
+      "address": "004e58b0",
+      "status": "missing",
+      "scope": "Propose the type-5 AI task when an owned converted person is marked",
+      "sources": [
+        "app/computer-runtime.ts",
+        "app/computer.ts",
+        "app/spell-effects-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004e58b0.c",
+        "engineering/function-audit-p54.md"
+      ],
+      "limits": "Actual M3 Yellow producer visit with marked followers and free slots no type 5; bit, mark, duplicate and slot controls. Not native scheduler timing or downstream processing."
     },
     {
       "address": "004e5900",
@@ -12437,6 +12524,21 @@
         "tests/raid-state33-release.test.mjs"
       ],
       "limits": "One retained composed original phase-6 visit executed the predicate unhooked and returned both branches. Current replay uses the captured Mission 2 owner; substate-2 boundary is controlled portable/source evidence only. Not whole original raid play, all admission owners or all cleanup."
+    },
+    {
+      "address": "004f3a70",
+      "status": "partial",
+      "scope": "Wrap ordinary Convert-route lookup and clear the failed route flag",
+      "sources": [
+        "app/computer-runtime.ts",
+        "app/live-pathfinding.ts",
+        "app/person-routes.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f3a70.c",
+        "engineering/function-audit-p54.md"
+      ],
+      "limits": "Actual M3 normal route plus controlled failed cache, off-by-one cell and owned-boat bypass. Does not reassess path construction or assert exact original IDs/timing."
     },
     {
       "address": "004f3ef0",
@@ -14799,6 +14901,20 @@
         "app/live-combat.ts"
       ],
       "status": "partial"
+    },
+    {
+      "address": "0051e7b0",
+      "status": "partial",
+      "scope": "Publish the moving Preacher's immediate point-sermon fallback order",
+      "sources": [
+        "app/live-combat.ts",
+        "app/person-orders.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0051e7b0.c",
+        "engineering/function-audit-p54.md"
+      ],
+      "limits": "Natural trained Preacher admits own-coordinate model32 while retaining queued movement. Excludes primary shared order, all target gates and full native campaign parity."
     },
     {
       "address": "0051eab0",
