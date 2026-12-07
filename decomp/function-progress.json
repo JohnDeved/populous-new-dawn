@@ -2456,6 +2456,22 @@
       "limits": "Direct oracle covers shared vertices, bucket depth and border commands; browser uses its own overlay adapter and admission, not all original rendering submissions."
     },
     {
+      "address": "00423e80",
+      "status": "partial",
+      "scope": "Suppress duplicate points before clipped selection-face insertion",
+      "sources": [
+        "app/selection-mesh.ts",
+        "app/drag-overlay.ts",
+        "app/scene-input-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00423e80.c",
+        "decomp/generated/00422fc0.c",
+        "engineering/function-audit-p75.md"
+      ],
+      "limits": "Actual M1 SelectionOverlay emits 26 triangles with no repeated corner versus 184 with 154 repeated-corner triangles when only dedup is disabled in memory. Controlled CPU fixture, not original execution, physical pointer, pool or full mesh parity."
+    },
+    {
       "address": "00424320",
       "status": "implemented",
       "scope": "Split live selection perimeter on cell sides and native diagonals",
@@ -6000,6 +6016,21 @@
       "limits": "Supplied ground-command cases cover common bottom/left/right rejection and reversed winding. No native sentinel, near-Z or other model branches."
     },
     {
+      "address": "0046daa0",
+      "status": "partial",
+      "scope": "Reject selection triangles wholly outside shared screen edges",
+      "sources": [
+        "app/selection-raster.ts",
+        "app/drag-overlay.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0046daa0.c",
+        "decomp/generated/00423900.c",
+        "engineering/function-audit-p75.md"
+      ],
+      "limits": "Production CPU selectionDraws at 100×100 matches six positional controls, including asymmetric third right edge and no top rejection. Supplied coordinates only; not allocation, clipping all pixels, original runtime or the unrelated world triangle path."
+    },
+    {
       "address": "0046dbe0",
       "status": "implemented",
       "scope": "Project signed native camera-relative coordinates with clip flags",
@@ -6101,6 +6132,22 @@
         "tests/live-native-painter-commands.test.mjs"
       ],
       "limits": "Actual emitted commands cover depths 0/4, representative baseline/raised/excluded-flag buckets, and cap 3584. No fog, native polygon pool, polygon lifetime or full queue parity."
+    },
+    {
+      "address": "0046eb80",
+      "status": "partial",
+      "scope": "Transfer regular ground-overlay triangle corner UVs",
+      "sources": [
+        "app/ground-overlay.ts",
+        "app/scene-input-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0046eb80.c",
+        "decomp/generated/00474ba0.c",
+        "decomp/generated/0042af10.c",
+        "engineering/function-audit-p75.md"
+      ],
+      "limits": "An authored M1 Hut plan preserves tile63 while split-bit A/B/A flips the two triangles across all four expected corner orientations. Actual CPU geometry; not fixed-point encoding parity, native pool, arrow branch, browser or GPU."
     },
     {
       "address": "0046ec80",
@@ -9141,6 +9188,24 @@
         "scripts/check-native-scenery-fire.py"
       ],
       "limits": "Tracked native fire snapshots and owner motion; live sprite visibility, facing, recipient and allocator callbacks remain browser adapters."
+    },
+    {
+      "address": "004a73d0",
+      "status": "missing",
+      "scope": "Update unsupported non-exempt loose-log state",
+      "sources": [
+        "app/live-people.ts",
+        "app/world-effects.ts",
+        "app/world-turn.ts",
+        "app/person-collision.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a73d0.c",
+        "decomp/generated/004a6480.c",
+        "decomp/generated/004a6cc0.c",
+        "engineering/function-audit-p75.md"
+      ],
+      "limits": "Controlled M3 celebration loose log persists unchanged through T303 after Earthquake removes support; no-charge control keeps ground. Original static branch sets state2 only under model and attachment gates, not a claim about original runtime or all scenery."
     },
     {
       "address": "004a74e0",
@@ -15405,6 +15470,19 @@
         "engineering/function-audit-p72.md"
       ],
       "limits": "A controlled normal fight submits the centered default-color atlas rectangle with matching turn and encounter controls. Not pixel/browser verification, natural campaign combat, native x86, clipping, tint paths or the generic queue ABI."
+    },
+    {
+      "address": "00516430",
+      "status": "partial",
+      "scope": "Pass explicit rectangle size for selected-person arrow",
+      "sources": [
+        "app/scene-entities.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00516430.c",
+        "engineering/function-audit-p75.md"
+      ],
+      "limits": "CPU M1 Shaman fixture draws only when selected, with depth-controlled size 7×5 or 9×7. Supplied depth and texture fixture; no pointer, draw backend, palette, original runtime or GPU parity."
     },
     {
       "address": "00516500",
