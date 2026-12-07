@@ -1384,6 +1384,20 @@
       "limits": "Oracle compares 13 rendered fields across the ten preset resolutions; bound to discrete browser steps, not interpolated presentation or renderer frame scheduling."
     },
     {
+      "address": "00417b70",
+      "evidence": [
+        "decomp/generated/00417b70.c",
+        "engineering/function-audit-p63.md"
+      ],
+      "limits": "Actual zoom-out scene runtime matches heading steps and target snap across 36,234 controlled ticks starting at 2,013 bearings. The probe does not cross the wrap seam within a path. No zero-increment, original cadence, visual or dirty-state parity.",
+      "scope": "Advance a finite heading transition by a nonzero step and snap to its target",
+      "sources": [
+        "app/scene-camera-runtime.ts",
+        "app/camera-view.ts"
+      ],
+      "status": "partial"
+    },
+    {
       "address": "00417ca0",
       "status": "implemented",
       "scope": "Request a live focus camera move and preserve duplicate/retarget handling",
@@ -2034,6 +2048,20 @@
         "scripts/check-native-globe-footprints.py"
       ],
       "limits": "Native oracle covers class/ownership/concealment/fog/rim decisions; browser supplies reconstructed building flags and does not use the original object pool."
+    },
+    {
+      "address": "0041ef30",
+      "evidence": [
+        "decomp/generated/0041ef30.c",
+        "engineering/function-audit-p63.md"
+      ],
+      "limits": "Actual overview frame updates the logical center separately from packed camera coordinates, including seam and zero-input controls in 2,448 cases. No native setter storage, keyboard decoding, drag/glide or rendering claim.",
+      "scope": "Accumulate the overview logical globe center from supplied panning deltas",
+      "sources": [
+        "app/scene-camera-runtime.ts",
+        "app/camera-input.ts"
+      ],
+      "status": "partial"
     },
     {
       "address": "0041efb0",
