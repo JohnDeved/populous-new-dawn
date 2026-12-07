@@ -14176,6 +14176,23 @@
       "limits": "Exact controlled M10 pointer pair with an unchanged selected Brave issues Area Guard only without spell focus. No claim for mode 16, submode, binding traversal, dragging, mounted input or spell execution."
     },
     {
+      "address": "004ff570",
+      "status": "partial",
+      "scope": "In-game Options slider frame order and dimensions",
+      "sources": [
+        "app/frontend-assets.ts",
+        "app/original-options-art.json",
+        "app/original-options.module.css"
+      ],
+      "evidence": [
+        "decomp/generated/004ff570.c",
+        "decomp/research/options-menu-static/palette/setup.txt",
+        "engineering/function-audit-p72.md",
+        "scripts/import-options.py"
+      ],
+      "limits": "Stock Options importer and loader preserve the three ordered in-game slider frame dimensions. This does not cover original bank allocation, bounds calculation, error policy, texture/cache behavior, browser draw, or other banks."
+    },
+    {
       "address": "00500a30",
       "status": "partial",
       "scope": "Initialize supported live model-16 guard post state",
@@ -15260,6 +15277,23 @@
       "limits": "Five controlled signed selections exercise real material writes, not generic native palette ownership, the reset-to-white path, full landscape palettes or GPU pixel parity."
     },
     {
+      "address": "005162e0",
+      "status": "partial",
+      "scope": "Centered regular-fight minimap atlas rectangle",
+      "sources": [
+        "app/minimap-renderer.ts",
+        "app/minimap.ts",
+        "app/original-hud.json"
+      ],
+      "evidence": [
+        "decomp/generated/004202d0.c",
+        "decomp/generated/005162e0.c",
+        "decomp/generated/0047dc50.c",
+        "engineering/function-audit-p72.md"
+      ],
+      "limits": "A controlled normal fight submits the centered default-color atlas rectangle with matching turn and encounter controls. Not pixel/browser verification, natural campaign combat, native x86, clipping, tint paths or the generic queue ABI."
+    },
+    {
       "address": "00516500",
       "status": "partial",
       "scope": "Lightning segment quad corners: ceil rounding with reversed endpoints",
@@ -15992,6 +16026,24 @@
       "status": "partial"
     },
     {
+      "address": "005200f0",
+      "status": "missing",
+      "scope": "Fixed model-6 circle length for command-19 area arrival",
+      "sources": [
+        "app/combat-pursuit.ts",
+        "app/live-building-combat.ts",
+        "app/melee-engagement.ts",
+        "app/original-constants.json"
+      ],
+      "evidence": [
+        "decomp/generated/005200f0.c",
+        "decomp/generated/00438af0.c",
+        "scripts/decomp.py",
+        "engineering/function-audit-p72.md"
+      ],
+      "limits": "An injected command-19 area around an actual M10 Firewarrior uses generic length 7 in production instead of the native fixed-base policy. The 1,935 packed-distance arm stays assigned despite falling inside the native threshold. No natural issuance, original execution, universal range-parity, or UI claim."
+    },
+    {
       "address": "00520250",
       "status": "partial",
       "scope": "Emit march arrival cue below distance 1536 and defer a row shifted during removal",
@@ -16152,6 +16204,23 @@
         "tests/minimap-renderer-shaman-rings.test.mjs"
       ],
       "limits": "Original caller samples cover radii one through three and paired placement. A Canvas-command witness checks distinct atlas crops and tint isolation at one ordinary radius. General clamp, dynamic transforms, native palette pipeline and raster output are excluded."
+    },
+    {
+      "address": "00527380",
+      "status": "partial",
+      "scope": "Successful English title art load",
+      "sources": [
+        "app/frontend-assets.ts",
+        "app/frontend-composition.ts",
+        "app/original-main-menu.tsx"
+      ],
+      "evidence": [
+        "decomp/generated/00527380.c",
+        "decomp/research/frontend-menu-static/0x459b70.txt",
+        "engineering/function-audit-p72.md",
+        "scripts/import-frontend.py"
+      ],
+      "limits": "Two stock atlas frames and the shadow mask match original data, and the stock loader and CPU composition consume the successful title state. No native file-handle or failure semantics, original runtime, browser rendering, or generic sprite claim."
     },
     {
       "address": "00527960",
