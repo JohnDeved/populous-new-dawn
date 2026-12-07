@@ -102,6 +102,20 @@
       "limits": "Live renderer consumes cached first table and oracle compares 33 inputs; original second table and rotating live sunlight state are not in this mapping."
     },
     {
+      "address": "00401ae0",
+      "status": "partial",
+      "scope": "Assign working-person heading with copy and reversed-facing flag handling",
+      "sources": [
+        "app/building-work.ts",
+        "app/live-construction-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00401ae0.c",
+        "engineering/function-audit-p58.md"
+      ],
+      "limits": "Native authored builder task 1 calls the heading leaf at 004957d0 before phase 15. Exact ordinary M1 Hut command at (-2,32) reaches phase 15 for Brave 18 at T121 with heading and angle 1615. The same port helper under flags 0, 0x80, 0x8000, and both produces (heading, turnAngle, angle) of (256,173,256), (256,256,256), (256,173,1280), and (256,256,1280). The copy and reversal arms are controlled inputs; the native state-33 caller and other facing paths are not verified."
+    },
+    {
       "address": "00402e30",
       "status": "implemented",
       "scope": "Default next state for a person model",
@@ -4835,6 +4849,21 @@
       "limits": "Retained source distance check and signed step appear in live grade/terrain helpers; notification and secondary adjacent-terrain side effects are browser-owned or not established."
     },
     {
+      "address": "0044ff80",
+      "status": "missing",
+      "scope": "Mark eligible land cells when the authored starting reincarnation site is reinstated",
+      "sources": [
+        "app/level-start-runtime.ts",
+        "app/level-start.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0044ff80.c",
+        "engineering/function-audit-p58.md"
+      ],
+      "limits": "Native command-18 case 3 in 00433a10 clears the old site and calls this helper with the new site, tribe and enable bit. The helper expands the wrapped radius-three visit and writes owner plus flag 0x10000 to cells without a building ID. Exact ordinary M18 command-18 passes state 3 at T35 to T36 and completes at T52; none of 77 eligible footprint cells took Blue ownership or that flag through T60. A cell outside the footprint remained unchanged. This tests the site mark only, not stone creation, broader territory or spell legality."
+    },
+    {
       "address": "004503f0",
       "status": "implemented",
       "scope": "Toroidal integer distance between native points",
@@ -8738,6 +8767,21 @@
       "limits": "Direct native growth phases compare wood, capacity and rate writes. Live shipped animated trees use original rules and their own counter, not whole scenery ownership."
     },
     {
+      "address": "004a6fd0",
+      "status": "missing",
+      "scope": "Enter and advance ordinary unsupported model-3 scenery descent and retirement",
+      "sources": [
+        "app/world-terrain-runtime.ts",
+        "app/world-turn.ts",
+        "app/world-effects.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a6fd0.c",
+        "engineering/function-audit-p58.md"
+      ],
+      "limits": "Original Earthquake supplies dirty terrain bit 4; unsupported ordinary model 3 can enter state 2 and its dispatcher descends by 16 to a -500 cutoff. Exact M3 single supplied charge through the public Earthquake command at (25,79) takes authored tree 4 from support 1, height 97 to support 0, height 0 at T68. It remains at T200 with four logs and no state-2 lifecycle; nearby supported controls and the no-charge twin remain supported. Native attachment flags are statically inferred for this neutral tree, not read from a running original. Scope excludes terrain notification, other models, or natural charge availability."
+    },
+    {
       "address": "004a7170",
       "status": "partial",
       "scope": "Advance scenery fire growth, decay and emission through the live scene",
@@ -9505,6 +9549,21 @@
       "limits": "Eight controlled Hut cases distinguish the FF sentinel and threshold timing. Natural attack input, other callbacks and full repair lifecycle not established."
     },
     {
+      "address": "004ba5d0",
+      "status": "partial",
+      "scope": "Clear the active Guard Post placement preview on secondary release",
+      "sources": [
+        "app/scene-input-runtime.ts",
+        "app/scene-entities.ts",
+        "app/pointer-interaction-context.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004ba5d0.c",
+        "engineering/function-audit-p58.md"
+      ],
+      "limits": "Original secondary-release action 0x7c calls this leaf, which retires the transient class-10 model-16 preview record and clears its pointer. Exact port pointer-up and the actual placement frame from a prearmed valid preview clear guardPost mode, visibility, and the sole preview reservation. Wrong pointer, wrong input mask, and an eight-pixel move preserve the armed mode. Port mesh remains cached; no native memory retirement, all-mode cancellation, or browser claim."
+    },
+    {
       "address": "004ba600",
       "status": "implemented",
       "scope": "Quantize native startup and reincarnation terrain target heights",
@@ -9733,6 +9792,20 @@
         "engineering/function-audit-p47.md"
       ],
       "limits": "Original wrapped visits cover every 128×128 cell. Actual port atlas matches all reindexed port-tile samples in the controlled pass. This does not compare native shading, fog, world or UV orientation, paging or dirty state."
+    },
+    {
+      "address": "004be330",
+      "status": "partial",
+      "scope": "Generate and publish changed landscape surface tiles for rendering",
+      "sources": [
+        "app/scene-terrain-runtime.ts",
+        "app/terrain-texture.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004be330.c",
+        "engineering/function-audit-p58.md"
+      ],
+      "limits": "Native masked dispatch at 00467338 reaches a visible-land polygon scheduler that publishes eligible 16px or 32px ready slots. Exact M3 CPU scene trace with one supplied charge and public Earthquake reconstructs 167 atlas cells after T67 to T68, requests one bounded upload, preserves its backing buffer, and matches a full atlas reconstruction byte for byte. Steady calls before and after request no upload. Port eager atlas differs from native visible-slot LRU, quota and LOD; GPU upload is stubbed, and no original bytes or raster parity are claimed."
     },
     {
       "address": "004bee20",
@@ -12623,6 +12696,21 @@
       "limits": "Controlled Mission 3 defense phase verifies only matching owner reaches recenter and eventual fallback. Intermediate return-order handling and native chains are not promoted."
     },
     {
+      "address": "004f2480",
+      "status": "missing",
+      "scope": "Read the AI reservation byte when deciding whether idle state 19 may advance its counter",
+      "sources": [
+        "app/live-resting.ts",
+        "app/person-idle.ts",
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f2480.c",
+        "engineering/function-audit-p58.md"
+      ],
+      "limits": "Native idle-state caller 004d73f2 reads person +0xaf through this selected leaf and skips its 16-bit counter increment if reserved. Exact ordinary M6 Yellow Warrior 347 reaches state 19 holding assignment 99 at T7, yet the counter advances to 1, 2 and 3. Clearing only the assignment gives the same trace; setting the separate 0x800 suppressor holds the counter at zero. The port idle adapter supplies false despite the assigned byte. Other reservation consumers and original Mission 6 timing are outside scope."
+    },
+    {
       "address": "004f2490",
       "status": "partial",
       "scope": "Read the vehicle reservation byte for computer boarding admission",
@@ -14025,6 +14113,20 @@
       "limits": "Only the selected same-class retirement/admission behavior is mapped. Browser owns maps, record IDs and capacity rather than the native secondary-object dispatcher."
     },
     {
+      "address": "00504590",
+      "status": "partial",
+      "scope": "Open and latch a held object-information panel for Alt group focus",
+      "sources": [
+        "app/follower-groups.ts",
+        "app/object-panels.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00504590.c",
+        "engineering/function-audit-p58.md"
+      ],
+      "limits": "Original Alt-focus caller 0047c350 calls this leaf to open a valid outdoor person panel and latch held phase 1 with a duration. Exact port digit shortcut with Alt opens the real panel for outdoor member 39 with phase 1 and duration 20 while selecting member 40. Plain digit also selects 40 without a panel; inhibition flag 32 suppresses both. Minimal DOM and camera stubs, no indoor or class-2 resolution, full timing, or render parity."
+    },
+    {
       "address": "00504920",
       "status": "partial",
       "scope": "Advance person inspection panel lifetime through three stages",
@@ -14068,6 +14170,20 @@
       "limits": "Only native panel kinds 1 and 2 are mapped here. Native draw submissions and sizes are compared; not the complete original multi-kind panel dispatcher."
     },
     {
+      "address": "00508f70",
+      "status": "partial",
+      "scope": "Resolve a local Vault trigger during approach and prayer cleanup",
+      "sources": [
+        "app/vault.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00508f70.c",
+        "engineering/function-audit-p58.md"
+      ],
+      "limits": "Original Vault caller 0043c7a0 uses this wrapped cell-chain query to look up class-6 model-6 triggers. Exact authored M3 slot 91 supplies that trigger for Vault 92. A public Shaman order retains the task and work 92 at T76 and T94; after admission, flipping only the port active flag clears both. This is a behavioral proxy, not the native lookup, chain order, sinking, or real trigger retirement."
+    },
+    {
       "address": "00509000",
       "status": "partial",
       "scope": "Use the original fixed Boat and Balloon mesh heights for live panel anchoring",
@@ -14082,6 +14198,21 @@
         "tests/live-swamp-init-and-panel-context.test.mjs"
       ],
       "limits": "Original directly derives offsets for original meshes 143 and 144 from supplied source records. Current actual Mission 22 panel creation stores 373 or 678 from the imported meshes. Not arbitrary meshes, other panel classes, variant height formulas, screen projection or pixels."
+    },
+    {
+      "address": "005090f0",
+      "status": "partial",
+      "scope": "Position a live prayer panel on the completed Vault model socket",
+      "sources": [
+        "app/object-panels.ts",
+        "app/vault-geometry.ts",
+        "app/scene.ts"
+      ],
+      "evidence": [
+        "decomp/generated/005090f0.c",
+        "engineering/function-audit-p58.md"
+      ],
+      "limits": "Native active panel dispatch 00504983 calls this position helper before rendering, and the original model-18 descriptor selects socket 0. Exact public M3 prayer opens phase 1; actual panel update and scene projection use XY (58112,32000) and terrain 229 plus socket 480, then follow a 64-unit terrain change without reopening. Exact M1 quarter-turn and non-Vault controls pass; the separate reward socket uses 1072. No native raster, zero-socket fallback, construction scaling or class-9 linked-object claim."
     },
     {
       "address": "00509290",
