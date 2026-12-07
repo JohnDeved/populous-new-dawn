@@ -1,0 +1,18 @@
+# Function audit P56: startup, campaign control and live presentation
+
+Exact base `a0c98a201871532e0354ce6a10a53bc9c5c15327` and application tree
+`013f44646219ec77e48c571316060fea56bb007e` (unchanged across evidence pins).
+Original PE SHA-256 `3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f`.
+Original data/static reading, port runtime and controlled fixtures are separate evidence. No runtime or inventory changes.
+
+| Address | Evidence and limits |
+| --- | --- |
+| `0040bae0` | Exact controlled M1 public and automatic attacks both mark the supplied hostile Hut at T77 with HP170 unchanged. HP first falls at T154 and T155 respectively. Allied control stays clear through T260. Original generic OR helper and separate actual callers established, not exact calling animation phase or all building classes. |
+| `00410d00` | Native copies header byte 88 and passes requested selectors to load_level_3. Actual startMission matches original count and selector metadata in 24 authored loads; original-header SHA matches. M1 inert owner-3 object alone changes port count 2 to 4, exposing different authority. Unsupported mission retains prior world. No full environment, UI, replay or network parity. |
+| `0041f680` | Original ordinary caller dispatches model 4 cross and model 6 square. Real port headless canvas draws both with outline for authored M5 Preacher 56 and M10 Firewarrior 9 at 640×480 and 321×241. Hidden and offscreen controls suppress both; M1 Brave remains circular. No browser pixels or other marker cases. |
+| `0042bfa0` | Native level-load entry sets both words to 0x09d78afe. Port passive constructor observer sees both seeds 1 before authored draws, and exact M1/M3/M17 restart restores published baseline. M1 save at T80 and Load restore the live streams while Restart resets them. No original seed or stream parity, or full global cleanup. |
+| `00450f30` | Native regular branch packs modes 0, 5 and 1 to 0x7d, 0x72 and 0x53. Real port chooser on authored M1 selects 1/5/6 Braves for ordinary/Ctrl/Shift; both modifiers select six. Mask, overview and flag-32 controls suppress callback. No packet, native draw mode, or downstream nearest parity; separate from transport dispatch. |
+| `00479840` | Original authored M5 trigger97 resolves local model91 and separate remote model88. Native state76 startup initializes its class1/model8 local proxy. Exact public Shaman prayer with staged position activates at T52, the remote Angel appears, and there is no local proxy or unit addition. Warrior control does not award. Scope excludes Angel reward. |
+| `00485660` | Native M16 HDR profiles 25/26/27 select 144-byte records, clear first 12 dwords and load scripts. Exact port public M16 start binds original-hash-verified scripts, passive observer 3×48 zeros before commands, and reload after dirty values 211 restores same three outputs. No raw native record retention or dynamic file I/O parity. |
+| `004a9030` | Original loader resets counter and links each earlier tree before the later model9 enters mode-zero 3×3 ignition. Original authored M9 slots 158/164 before 173 and M18 slot 290 before 477. Exact normal port leaves all three unburned over 32 turns; separately matched lightning arms ignite all three and drain their logs. Scope only authored startup contact. |
+| `004e5ee0` | Native ID6 scans the normal owner list for recovery state33, substate2 animation above 4 or substate3, then assigns type17. Exact M1 Red Warrior 33 receives a staged normal shared Move and enters recovery naturally. Actual T63 ID6 attempt meets threshold with free slots but no type17; delayed order pre-visit animation4, same-cell, no-order and disabled-bit controls. No unmodified campaign admission asserted. |
