@@ -9870,6 +9870,20 @@
       "limits": "Direct 15 native carrier lifetimes compare movement, gameplay RNG and terminal jitter emission; browser trail allocation/graphics owned separately."
     },
     {
+      "address": "004bb290",
+      "status": "partial",
+      "scope": "Deliver each authored level-start carrier payload to its own destination and slot",
+      "sources": [
+        "app/level-start-runtime.ts",
+        "app/reincarnation.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004bb290.c",
+        "engineering/function-audit-p69.md"
+      ],
+      "limits": "No-input Missions 1–3 delivered 32 distinct slot arrivals across four tribe/site combinations. The port fuses delivery and consumption; original payload words, returned object ABI, orientation, generalized contact and rendering are not verified."
+    },
+    {
       "address": "004bb350",
       "status": "partial",
       "scope": "Initialize the ordinary Blast projectile and its four visible tail samples",
@@ -12857,6 +12871,19 @@
       "limits": "The ordinary prayer route matches the immediate shape, from and to keys and duration at both launches. Uncommanded control does not morph. No descriptor, timing parity, final close-frame or visual claim."
     },
     {
+      "address": "004f1ed0",
+      "status": "missing",
+      "scope": "Retire eligible class-7 regional effects when the authored Mission 21 cleanup command dispatches",
+      "sources": [
+        "app/campaign-command-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f1ed0.c",
+        "engineering/function-audit-p69.md"
+      ],
+      "limits": "Unmodified Mission 21 dispatched opcode 1199 at turn 1983 with (36,126,5); port validates operands only. Matching authored records are not instantiated as live effects in the port. No actual survivor, original runtime, rendering, or entire fault-lifecycle claim."
+    },
+    {
       "address": "004f1fe0",
       "status": "partial",
       "scope": "Apply the scoped wrapped square to eligible model-one campaign people",
@@ -14014,6 +14041,21 @@
         "scripts/check-native-vault.py"
       ],
       "limits": "Current script force path invokes live head/payload; original linked shrine and ownership/effect state not fully reproduced."
+    },
+    {
+      "address": "004fd7c0",
+      "status": "partial",
+      "scope": "Prepare the three named English frontend font resources for menu use",
+      "sources": [
+        "app/frontend-assets.ts",
+        "app/page.tsx",
+        "app/original-main-menu.tsx"
+      ],
+      "evidence": [
+        "decomp/generated/004fd7c0.c",
+        "engineering/function-audit-p69.md"
+      ],
+      "limits": "The port prepared and retained the normal, high and low English font atlases with controlled image failures. No all-bank, locale-selection, allocation, glyph rendering, browser or native execution claim."
     },
     {
       "address": "004fdbc0",
@@ -16095,6 +16137,19 @@
         "tests/original-result-screen.test.mjs"
       ],
       "limits": "The actual bitmap-ready component emits successive glyphs using their imported advance values in the ordinary headings, independently of label choice and layout. The native callback, multiline handling, arbitrary characters and rendered pixels are outside scope."
+    },
+    {
+      "address": "0056db50",
+      "status": "partial",
+      "scope": "Submit changed gain to an already playing ambient voice",
+      "sources": [
+        "app/audio.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0056db50.c",
+        "engineering/function-audit-p69.md"
+      ],
+      "limits": "Production Soundscape submitted 8/127 then zero to the same admitted land voice; paused control wrote nothing. Instrumented Web Audio boundaries, not proven scaling equivalence, audibility, Windows ABI or settings persistence."
     },
     {
       "address": "005753d0",
