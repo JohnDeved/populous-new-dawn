@@ -1570,6 +1570,19 @@
       "limits": "In live world creation the retained Missions 1–3 branch allocates and attaches command 18 then initializes the shaman. Other native adjacent-object, protected actor and pool/tribe outcomes are outside this scope."
     },
     {
+      "address": "00419a60",
+      "evidence": [
+        "decomp/generated/00419a60.c",
+        "engineering/function-audit-p62.md"
+      ],
+      "limits": "The original stock key reaches a mode-3 request and a native consumer. The actual port key handler ignores it with positive ordinary zoom and modal suppression controls. No exact native trajectory, rebinding or regular zoom claim.",
+      "scope": "Request the original mode-3 camera transition on ordinary Backslash",
+      "sources": [
+        "app/scene-input-runtime.ts"
+      ],
+      "status": "missing"
+    },
+    {
       "address": "0041a4f0",
       "status": "partial",
       "scope": "Credit stored training mana to the active tribe accumulator",
@@ -5006,6 +5019,20 @@
         "engineering/function-audit-p55.md"
       ],
       "limits": "Actual transport chooser dispatches single, five and all, and suppresses dispatch under both controlled vetoes. No boarding, occupancy or original packed order parity."
+    },
+    {
+      "address": "00451370",
+      "evidence": [
+        "decomp/generated/00451370.c",
+        "engineering/function-audit-p62.md"
+      ],
+      "limits": "The native panel-2 check claims contextual Escape before Game Menu. The exact port tests neutral Escape; the isolated Help owner has no shipped call site. No generic getter, mounted browser or other Escape modes.",
+      "scope": "Preempt ordinary Game Menu Escape with the active contextual Help panel",
+      "sources": [
+        "app/page.tsx",
+        "app/help-input.ts"
+      ],
+      "status": "missing"
     },
     {
       "address": "004513e0",
@@ -11683,6 +11710,19 @@
         "engineering/function-audit-p53.md"
       ],
       "limits": "Ordinary M2 Green producer visits with an eligible vacant tower and no type-7 task; downstream type-7 dispatch already exists. Original scheduling and actual occupancy are not measured."
+    },
+    {
+      "address": "004e5ca0",
+      "evidence": [
+        "decomp/generated/004e5ca0.c",
+        "engineering/function-audit-p62.md"
+      ],
+      "limits": "The normal port run retained enablement and the authored dock but emitted no type-16 request over 15 port-side producer opportunities; the dispatch lane is absent. Native same-turn quota/availability, actual construction and other workshops are not established.",
+      "scope": "Request a vehicle from Red’s existing Boat House in authored Mission 19",
+      "sources": [
+        "app/computer-runtime.ts"
+      ],
+      "status": "missing"
     },
     {
       "address": "004e5ee0",
