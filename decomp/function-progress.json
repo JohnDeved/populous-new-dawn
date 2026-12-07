@@ -5738,6 +5738,21 @@
       "limits": "A supplied detached Boat reward at phase 32 clears nonzero speed before any centering, or moves and corrects the heading in bounded steps when stopped. Native bobbing and refresh, occupied craft and arbitrary steady-state motion are not established."
     },
     {
+      "address": "00466e90",
+      "evidence": [
+        "decomp/generated/00466e90.c",
+        "engineering/function-audit-p61.md"
+      ],
+      "limits": "Controlled authored M22 Balloon settles and clears its navigation marker without refreshing a supplied valid passenger. An explicit real animation setter changes the same passenger and clears the seeded flag. Static original caller and slot evidence; not natural boarding, original raw map-state parity, rendered pose or all vehicle motion.",
+      "scope": "Refresh seated Brave animation on centered legal Balloon rest entry",
+      "sources": [
+        "app/live-vehicles.ts",
+        "app/live-people.ts",
+        "app/person-state.ts"
+      ],
+      "status": "missing"
+    },
+    {
       "address": "00466f00",
       "status": "partial",
       "scope": "Gate and subtract signed damage on live vehicles during Blast",
@@ -6691,6 +6706,21 @@
         "tests/live-opening-building-mask.test.mjs"
       ],
       "limits": "Uses the little-endian legacy header building mask: the ordinary Mission 1 placement refuses Camp, while Mission 3 allows Camp and independently refuses Temple. This is not the full native record copy, other owners, spell or CPATR setup, runtime unlocks, or UI parity."
+    },
+    {
+      "address": "00488ad0",
+      "evidence": [
+        "decomp/generated/00488ad0.c",
+        "engineering/function-audit-p61.md"
+      ],
+      "limits": "Keyboard and storage controls on the unchanged exact port still accept only the two default forward keys; Options has no binding capture. Scope excludes default registration, other controls and exact native storage format.",
+      "scope": "Replace an ordinary forward camera key through interactive binding capture",
+      "sources": [
+        "app/original-options.tsx",
+        "app/game-preferences.ts",
+        "app/scene-input-runtime.ts"
+      ],
+      "status": "missing"
     },
     {
       "address": "00489470",
@@ -9308,6 +9338,19 @@
         "engineering/function-audit-p51.md"
       ],
       "limits": "Same-tree browser passed two episodes and six trusted repeats. No full window procedure, general key mapping or proof the original Help panel consumed this native edge byte."
+    },
+    {
+      "address": "004b43f0",
+      "evidence": [
+        "decomp/generated/004b43f0.c",
+        "engineering/function-audit-p61.md"
+      ],
+      "limits": "The original stock menu and replay path apply a staged camera; the exact port menu makes Rolling Demo unavailable and its click leaves panel and focus unchanged. No general replay, capture or ordinary camera claim.",
+      "scope": "Apply stock Rolling Demo staged playback camera",
+      "sources": [
+        "app/original-main-menu.tsx"
+      ],
+      "status": "missing"
     },
     {
       "address": "004b60d0",
