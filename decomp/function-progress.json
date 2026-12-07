@@ -2527,6 +2527,21 @@
       "limits": "Native type-2 dispatch includes cloud and backdrop geometry; browser clamps the flash to the viewport but uses its own scene rasterization and asset path."
     },
     {
+      "address": "0042a070",
+      "status": "partial",
+      "scope": "Q14 identity seed in the camera matrix builder",
+      "sources": [
+        "app/projection.ts",
+        "app/render-view.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0042a070.c",
+        "decomp/generated/0047f480.c",
+        "engineering/function-audit-p74.md"
+      ],
+      "limits": "The actual RenderView projection and basis uniform reset all nine values after a controlled quarter-turn. Camera seed only; original execution, other native callers and GPU output are unverified."
+    },
+    {
       "address": "0042a140",
       "status": "partial",
       "scope": "Choose imported successful sky profiles for landscape banks",
@@ -3816,6 +3831,24 @@
         "app/person-routes.ts"
       ],
       "status": "partial"
+    },
+    {
+      "address": "00439a00",
+      "status": "missing",
+      "scope": "Command-13 Spy action on eligible living trees",
+      "sources": [
+        "app/command-context.ts",
+        "app/live-command.ts",
+        "app/person-order-update.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00432590.c",
+        "decomp/generated/00439a00.c",
+        "decomp/generated/004a7730.c",
+        "decomp/generated/004a7b60.c",
+        "engineering/function-audit-p74.md"
+      ],
+      "limits": "A supplied Spy in authored M10 accepts a public eligible tree click as command 13 but queues only the same ground move as its negative control. A Brave at the same point retains target 108 and gathers wood. No natural playthrough, browser or native execution."
     },
     {
       "address": "00439d30",
@@ -5996,6 +6029,20 @@
       "limits": "Live terrain painter explicitly calls clip=false. Native raster and final renderer remain separate."
     },
     {
+      "address": "0046e030",
+      "status": "partial",
+      "scope": "Per-frame clearing of obsolete land polygon submission",
+      "sources": [
+        "app/painter.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0046e030.c",
+        "decomp/generated/00467130.c",
+        "engineering/function-audit-p74.md"
+      ],
+      "limits": "CPU Painter command, source and depth no longer expose a culled triangle when the same mesh and buffers are reused; reversing back restores submission. Not native linked-list or bucket-global parity, real GPU output, or original execution."
+    },
+    {
       "address": "0046e450",
       "status": "implemented",
       "scope": "Create half-open circular native landscape traversal bounds",
@@ -6025,6 +6072,21 @@
         "scripts/check-native-visible-cells.py"
       ],
       "limits": "Native cases use configured 16-bit quadrilaterals; live uses the unmodified input at native-width views, and separately widens it in viewport-bounds.ts for wider presentation. This does not verify widened input or renderer submission."
+    },
+    {
+      "address": "0046e700",
+      "status": "partial",
+      "scope": "Render screen dimensions and signed center offset",
+      "sources": [
+        "app/render-view.ts",
+        "app/projection.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0046e700.c",
+        "decomp/generated/00522570.c",
+        "engineering/function-audit-p74.md"
+      ],
+      "limits": "Production RenderView at 641×513 transfers signed offsets to its screen uniform and projection; camera-relative coordinates are stable. Positive integer dimensions only; no other render globals, minimap, GPU or original execution."
     },
     {
       "address": "0046e930",
