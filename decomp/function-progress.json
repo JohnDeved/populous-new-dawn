@@ -996,6 +996,20 @@
       "limits": "Exact render uniform in controlled normal and construction contexts, with missing, neighboring bits and wrong hover controls; not picking, occupancy or pixels."
     },
     {
+      "address": "0040bae0",
+      "status": "partial",
+      "scope": "Set the hostile building attack marker before damage",
+      "sources": [
+        "app/combat-building.ts",
+        "app/building-damage.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0040bae0.c",
+        "engineering/function-audit-p56.md"
+      ],
+      "limits": "Exact controlled M1 public and automatic attacks both mark the supplied hostile Hut at T77 with HP170 unchanged. HP first falls at T154 and T155 respectively. Allied control stays clear through T260. Original generic OR helper and separate actual callers established, not exact calling animation phase or all building classes."
+    },
+    {
       "address": "0040bbe0",
       "status": "implemented",
       "scope": "Reprice live training from native occupancy and cost rules",
@@ -1195,6 +1209,21 @@
         "tests/angel-strike-presentation.test.mjs"
       ],
       "limits": "The importer bakes six successive two-frame spans, and the live port selects the expected keys and fractional positions for all twelve fixed-point frames. Dynamic arbitrary model tables, zero rows, object side effects and rendering are excluded."
+    },
+    {
+      "address": "00410d00",
+      "status": "partial",
+      "scope": "Propagate authored tribe count and environment selectors at level entry",
+      "sources": [
+        "app/game-store.ts",
+        "app/world-initialization.ts",
+        "app/world-environment.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00410d00.c",
+        "engineering/function-audit-p56.md"
+      ],
+      "limits": "Native copies header byte 88 and passes requested selectors to load_level_3. Actual startMission matches original count and selector metadata in 24 authored loads; original-header SHA matches. M1 inert owner-3 object alone changes port count 2 to 4, exposing different authority. Unsupported mission retains prior world. No full environment, UI, replay or network parity."
     },
     {
       "address": "00415f70",
@@ -1994,6 +2023,19 @@
       "limits": "Live 32-segment ring and native color/phase input are compared; browser consumes segments rather than native D3D strip/painter dispatch."
     },
     {
+      "address": "0041f680",
+      "status": "partial",
+      "scope": "Paint original Preacher and Firewarrior globe marker shapes",
+      "sources": [
+        "app/globe-renderer.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0041f680.c",
+        "engineering/function-audit-p56.md"
+      ],
+      "limits": "Original ordinary caller dispatches model 4 cross and model 6 square. Real port headless canvas draws both with outline for authored M5 Preacher 56 and M10 Firewarrior 9 at 640×480 and 321×241. Hidden and offscreen controls suppress both; M1 Brave remains circular. No browser pixels or other marker cases."
+    },
+    {
       "address": "0041fce0",
       "status": "partial",
       "scope": "Map minimap pixels through the original heading transform",
@@ -2456,6 +2498,21 @@
         "tests/native-pause-startup-status.test.mjs"
       ],
       "limits": "Uses F00T4 below 307,200 and F00T3 at or above it, including equal-area controls across different dimensions. This bounded bank choice does not establish original table-wide mutation, exact native pause slot ownership, localization or browser pixel parity."
+    },
+    {
+      "address": "0042bfa0",
+      "status": "partial",
+      "scope": "Reset both level-global RNG streams on new starts",
+      "sources": [
+        "app/world-state.ts",
+        "app/world-initialization.ts",
+        "app/game-store.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0042bfa0.c",
+        "engineering/function-audit-p56.md"
+      ],
+      "limits": "Native level-load entry sets both words to 0x09d78afe. Port passive constructor observer sees both seeds 1 before authored draws, and exact M1/M3/M17 restart restores published baseline. M1 save at T80 and Load restore the live streams while Restart resets them. No original seed or stream parity, or full global cleanup."
     },
     {
       "address": "0042c150",
@@ -4807,6 +4864,20 @@
       "limits": "Fixed anchor, native frame selection and original layer submissions are compared for tracked Shaman cases; presentational composition uses Canvas, with non-Shaman native variants not established."
     },
     {
+      "address": "00450f30",
+      "status": "partial",
+      "scope": "Dispatch mode-specific follower HUD selection and veto",
+      "sources": [
+        "app/page.tsx",
+        "app/scene-input-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00450f30.c",
+        "engineering/function-audit-p56.md"
+      ],
+      "limits": "Native regular branch packs modes 0, 5 and 1 to 0x7d, 0x72 and 0x53. Real port chooser on authored M1 selects 1/5/6 Braves for ordinary/Ctrl/Shift; both modifiers select six. Mask, overview and flag-32 controls suppress callback. No packet, native draw mode, or downstream nearest parity; separate from transport dispatch."
+    },
+    {
       "address": "00451080",
       "status": "partial",
       "scope": "Mode-specific transport HUD selection dispatch and veto",
@@ -6157,6 +6228,21 @@
       "limits": "Live staged model 7 uses the rank-zero wrapped placement and clears motion/render pose fields, but it rebuilds the arena roster rather than using the original per-tribe Shaman pointer and allocate-if-absent loop."
     },
     {
+      "address": "00479840",
+      "status": "missing",
+      "scope": "Initialize the head-local model 91 statue controller before its local proxy",
+      "sources": [
+        "app/live-worship.ts",
+        "app/world-initialization.ts",
+        "app/model.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00479840.c",
+        "engineering/function-audit-p56.md"
+      ],
+      "limits": "Original authored M5 trigger97 resolves local model91 and separate remote model88. Native state76 startup initializes its class1/model8 local proxy. Exact public Shaman prayer with staged position activates at T52, the remote Angel appears, and there is no local proxy or unit addition. Warrior control does not award. Scope excludes Angel reward."
+    },
+    {
       "address": "00479dd0",
       "status": "partial",
       "scope": "Merge native type-2 pan bits and set fast pan on repeated direction",
@@ -6402,6 +6488,21 @@
         "decomp/research/stone-head-orientation.md"
       ],
       "limits": "Native post-load walker links triggers/gifts/scenery and initializes effects; the browser indexes first authored model-9 scenery by wrapped cell for heading and does not traverse the original runtime trigger links. The native animation harness reaches the loader on a supplied authored case."
+    },
+    {
+      "address": "00485660",
+      "status": "partial",
+      "scope": "Reset AI attribute blocks before applying level-selected profiles",
+      "sources": [
+        "app/game-store.ts",
+        "app/world-initialization.ts",
+        "app/computer.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00485660.c",
+        "engineering/function-audit-p56.md"
+      ],
+      "limits": "Native M16 HDR profiles 25/26/27 select 144-byte records, clear first 12 dwords and load scripts. Exact port public M16 start binds original-hash-verified scripts, passive observer 3×48 zeros before commands, and reload after dirty values 211 restores same three outputs. No raw native record retention or dynamic file I/O parity."
     },
     {
       "address": "00485b00",
@@ -8779,6 +8880,20 @@
         "scripts/check-native-worship-place.py"
       ],
       "limits": "Snapped unsigned cell centers, opposite-facing quarter and 512-unit native step match retained source; ordinary live worship command consumes it. Native composed place query verifies endpoint handling; no fresh native execution."
+    },
+    {
+      "address": "004a9030",
+      "status": "missing",
+      "scope": "Ignite earlier authored trees beside startup model 9 scenery",
+      "sources": [
+        "app/world-initialization.ts",
+        "app/scenery-fire.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a9030.c",
+        "engineering/function-audit-p56.md"
+      ],
+      "limits": "Original loader resets counter and links each earlier tree before the later model9 enters mode-zero 3×3 ignition. Original authored M9 slots 158/164 before 173 and M18 slot 290 before 477. Exact normal port leaves all three unburned over 32 turns; separately matched lightning arms ignite all three and drain their logs. Scope only authored startup contact."
     },
     {
       "address": "004a9d90",
@@ -11202,6 +11317,20 @@
         "engineering/function-audit-p53.md"
       ],
       "limits": "Ordinary M2 Green producer visits with an eligible vacant tower and no type-7 task; downstream type-7 dispatch already exists. Original scheduling and actual occupancy are not measured."
+    },
+    {
+      "address": "004e5ee0",
+      "status": "missing",
+      "scope": "Create the type-17 task for an eligible recovering owned person",
+      "sources": [
+        "app/computer-runtime.ts",
+        "app/model.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004e5ee0.c",
+        "engineering/function-audit-p56.md"
+      ],
+      "limits": "Native ID6 scans the normal owner list for recovery state33, substate2 animation above 4 or substate3, then assigns type17. Exact M1 Red Warrior 33 receives a staged normal shared Move and enters recovery naturally. Actual T63 ID6 attempt meets threshold with free slots but no type17; delayed order pre-visit animation4, same-cell, no-order and disabled-bit controls. No unmodified campaign admission asserted."
     },
     {
       "address": "004e6550",
