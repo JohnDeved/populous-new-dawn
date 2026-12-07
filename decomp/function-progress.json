@@ -4401,6 +4401,21 @@
       "limits": "M1 and M16 active child draw counts return after tab change; undiscovered cards render and reject selection. No generic native dispatch, off-roster suppression, or pixel parity."
     },
     {
+      "address": "0044b100",
+      "status": "missing",
+      "scope": "Immediate tooltip reset after ordinary secondary release",
+      "sources": [
+        "app/scene-input-runtime.ts",
+        "app/scene-tooltip-runtime.ts",
+        "app/tooltip-controller.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0044b100.c",
+        "engineering/function-audit-p55.md"
+      ],
+      "limits": "Actual matching right release cancels Blast and notifies once but retains the tooltip category, key and dwell. Does not measure any subsequent painted frame."
+    },
+    {
       "address": "0044c650",
       "status": "partial",
       "scope": "Construct the logical controls for the ordinary follower-panel transport variants",
@@ -4790,6 +4805,20 @@
         "scripts/check-native-hud-portrait.py"
       ],
       "limits": "Fixed anchor, native frame selection and original layer submissions are compared for tracked Shaman cases; presentational composition uses Canvas, with non-Shaman native variants not established."
+    },
+    {
+      "address": "00451080",
+      "status": "partial",
+      "scope": "Mode-specific transport HUD selection dispatch and veto",
+      "sources": [
+        "app/scene-input-runtime.ts",
+        "app/follower-transports-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00451080.c",
+        "engineering/function-audit-p55.md"
+      ],
+      "limits": "Actual transport chooser dispatches single, five and all, and suppresses dispatch under both controlled vetoes. No boarding, occupancy or original packed order parity."
     },
     {
       "address": "004513e0",
@@ -6073,6 +6102,19 @@
       "limits": "Independent native cases compare the returned point and RNG state for signed ranks; rank zero is used by live Shaman staging and the person initialization path supplies linked ranks. That latter path passes a copied randomState object and does not write back the negative-rank RNG advance, unlike the native entry."
     },
     {
+      "address": "00478500",
+      "status": "partial",
+      "scope": "Armageddon release into initial live combat",
+      "sources": [
+        "app/armageddon.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00478500.c",
+        "engineering/function-audit-p55.md"
+      ],
+      "limits": "Controlled M17 public cast starts live combat after 38 phase-two turns. No original per-tribe cue 48 or verified equivalent shared attack record."
+    },
+    {
       "address": "00478610",
       "status": "partial",
       "scope": "Decrement and renew the post-delay Armageddon battle interval",
@@ -7136,6 +7178,34 @@
         "engineering/function-audit-p52.md"
       ],
       "limits": "Ordinary Tutorial accepts argument 2 but writes no selector state. Stage progression and the authored welcome message work. No visible prompt or native execution claim."
+    },
+    {
+      "address": "00493230",
+      "status": "partial",
+      "scope": "Classify the current Western tooltip glyph as a wrapping separator",
+      "sources": [
+        "app/tooltip-layout.ts",
+        "app/scene-input-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00493230.c",
+        "engineering/function-audit-p55.md"
+      ],
+      "limits": "Exact F00T tooltip draw plan wraps on six Western separators, but not tested ordinary nonseparators. Alternate-locale and other original callers not covered."
+    },
+    {
+      "address": "004933a0",
+      "status": "partial",
+      "scope": "Trim one trailing western space from a wrapped tooltip line",
+      "sources": [
+        "app/tooltip-layout.ts",
+        "app/scene-input-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004933a0.c",
+        "engineering/function-audit-p55.md"
+      ],
+      "limits": "Glyph draw plan removes one separator space on overflow and retains terminal spaces on a nonwrapped line. Distinct from advancing the next line or classifying punctuation; other locales not verified."
     },
     {
       "address": "00493560",
@@ -10416,6 +10486,20 @@
       "limits": "Live ordered death handling maintains per-tribe timers, death presentation and allowed reincarnation for surviving tribes. Native trigger packets, shared counters and original record removal are not fully equivalent."
     },
     {
+      "address": "004d60d0",
+      "status": "missing",
+      "scope": "Ordinary state-eight Wildman conditional idle sound",
+      "sources": [
+        "app/person-idle.ts",
+        "app/model.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004d60d0.c",
+        "engineering/function-audit-p55.md"
+      ],
+      "limits": "Authored M21 Wildman 64 stays alive but has no native person handle or cue 22 through 256 ordinary turns. Original RNG gate is static, not synchronized to the port."
+    },
+    {
       "address": "004d6660",
       "status": "implemented",
       "scope": "Draw live person speed from native physics and Bloodlust flags",
@@ -12993,6 +13077,20 @@
       "limits": "Unhooked native cleanup with state14 and flag0x100000 leaves state and active route/goal unchanged, clears motion timer/mode and sets anchor to its cell-centered point with flags zero. Current maintained owned task cancellation matches exact before/after values. Does not credit general releaseSelection, unrelated task types, or borrowed routine address 00418ce0."
     },
     {
+      "address": "004f6a10",
+      "status": "missing",
+      "scope": "Admit and assign a type-14 AI spell task",
+      "sources": [
+        "app/computer-runtime.ts",
+        "app/campaign-command-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004f6a10.c",
+        "engineering/function-audit-p55.md"
+      ],
+      "limits": "Authored M15 timer starts Lightning without a type-14 slot. A controlled below-threshold, no-stock arm still casts. Not a claim that Lightning itself is absent."
+    },
+    {
       "address": "004f6af0",
       "status": "partial",
       "scope": "Combine signed vehicle-model census buckets for the Convert phase-2 route gate",
@@ -14903,6 +15001,20 @@
       "status": "partial"
     },
     {
+      "address": "0051e6f0",
+      "status": "missing",
+      "scope": "Immediate special engagement order against eligible Shaman or ghost",
+      "sources": [
+        "app/live-combat.ts",
+        "app/melee-engagement.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0051e6f0.c",
+        "engineering/function-audit-p55.md"
+      ],
+      "limits": "Controlled public Ghost Army encounter reaches special scan at turn 16 and allocates no immediate order. Scope excludes adjacent Preacher and normal combat paths."
+    },
+    {
       "address": "0051e7b0",
       "status": "partial",
       "scope": "Publish the moving Preacher's immediate point-sermon fallback order",
@@ -14915,6 +15027,20 @@
         "engineering/function-audit-p54.md"
       ],
       "limits": "Natural trained Preacher admits own-coordinate model32 while retaining queued movement. Excludes primary shared order, all target gates and full native campaign parity."
+    },
+    {
+      "address": "0051e9a0",
+      "status": "partial",
+      "scope": "Allocate the automatic Firewarrior engagement record",
+      "sources": [
+        "app/live-combat.ts",
+        "app/melee-engagement.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0051e9a0.c",
+        "engineering/function-audit-p55.md"
+      ],
+      "limits": "An authored M10 Firewarrior acquires model 21 flags 32 without an attack command; allied and untouched controls do not. Conditional model 34 and original peer sharing are not verified."
     },
     {
       "address": "0051eab0",
