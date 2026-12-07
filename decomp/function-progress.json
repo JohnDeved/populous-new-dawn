@@ -4545,6 +4545,20 @@
       "limits": "M1 and M16 active child draw counts return after tab change; undiscovered cards render and reject selection. No generic native dispatch, off-roster suppression, or pixel parity."
     },
     {
+      "address": "0044b060",
+      "status": "partial",
+      "scope": "Gate the ordinary world tooltip visit while a HUD control owns the pointer",
+      "sources": [
+        "app/scene-tooltip-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0044b060.c",
+        "engineering/function-audit-p60.md",
+        "tests/support/tooltip-scene.mjs"
+      ],
+      "limits": "Controlled HUD hit suppresses the ordinary route at the same real Mission 1 pick and removing the hit restores it. No other callers, native storage, live DOM or pixels."
+    },
+    {
       "address": "0044b100",
       "status": "missing",
       "scope": "Immediate tooltip reset after ordinary secondary release",
@@ -8693,6 +8707,22 @@
       "limits": "Native final overlay calls timed formatter with independent display gate and right-aligned font. Exact actual M15 world and rendered component tests display 07:30 falling to 07:29 and 07:28, pause holds, zero displays 00:00 and controlled rescue poll later hides. M1 remains absent. No full native tick-rate, suppression bits, font/pixel parity, or natural rescue."
     },
     {
+      "address": "004a5eb0",
+      "status": "partial",
+      "scope": "Stop the active authored Mission 15 countdown during cancellation",
+      "sources": [
+        "app/campaign-command-runtime.ts",
+        "app/world-turn.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a5eb0.c",
+        "engineering/function-audit-p60.md",
+        "tests/live-mission15-prison-exists.test.mjs",
+        "tests/campaign-countdown.test.mjs"
+      ],
+      "limits": "Controlled authored rescue poll stops the active countdown, unlike the intact control and active zero. Only combined cancellation outcome; no independent enable bit, stop-only state or natural rescue."
+    },
+    {
       "address": "004a5ec0",
       "status": "partial",
       "scope": "Return expiry for the enabled authored Mission 15 countdown only at zero, not while positive or after cancellation.",
@@ -8706,6 +8736,22 @@
         "tests/mission15-prison.test.mjs"
       ],
       "limits": "Original executes the actual query with positive, expired, and cancelled countdowns. The live ordinary authored opcode-1202 poll projects active zero/positive/null into script variable 9; this does not claim native flags storage, decrement, cadence parity, or independently credit mask-clearing routines."
+    },
+    {
+      "address": "004a5ee0",
+      "status": "partial",
+      "scope": "Hide the authored Mission 15 countdown overlay during cancellation",
+      "sources": [
+        "app/campaign-command-runtime.ts",
+        "app/campaign-countdown.tsx"
+      ],
+      "evidence": [
+        "decomp/generated/004a5ee0.c",
+        "engineering/function-audit-p60.md",
+        "tests/live-mission15-prison-exists.test.mjs",
+        "tests/campaign-countdown.test.mjs"
+      ],
+      "limits": "The exact HUD component suppresses markup after controlled authored cancellation, unlike the intact and active-zero controls. No independent visibility state, hide-only behavior, pixels or natural rescue."
     },
     {
       "address": "004a6210",
@@ -10238,6 +10284,20 @@
       "status": "partial"
     },
     {
+      "address": "004c6760",
+      "status": "missing",
+      "scope": "Issue the model-3-to-small-hut resident transfer in the authored Mission 12 green tribe case",
+      "sources": [
+        "app/world-initialization.ts",
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004c6760.c",
+        "engineering/function-audit-p60.md"
+      ],
+      "limits": "Two ordinary qualified cadence gates retain both residents and do not send the original-path request or mark. Only this selected donor and receiver branch; no original trace, arrival or whole housing AI."
+    },
+    {
       "address": "004c6a20",
       "status": "partial",
       "scope": "Select and submit native-style AI shoreline Blast attempts",
@@ -11475,6 +11535,20 @@
         "tests/live-mission12-ai-production.test.mjs"
       ],
       "limits": "Ordinary Mission 12 turns first create a model-4 construction task, then resolve its target. The later scheduler, other building branches and complete native placement policy are separate."
+    },
+    {
+      "address": "004e5810",
+      "status": "missing",
+      "scope": "Produce the alternate type-1 Matak request enabled by the authored Mission 9 script",
+      "sources": [
+        "app/world-initialization.ts",
+        "app/computer-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004e5810.c",
+        "engineering/function-audit-p60.md"
+      ],
+      "limits": "Observed authored startup remains pending with ten free slots and no row-11 attempts through T130. No original timing, priority, terrain rejection, final construction or broad producer claim."
     },
     {
       "address": "004e58b0",
@@ -13860,6 +13934,21 @@
         "decomp/research/owned-hut-shift-eject-gap.md"
       ],
       "limits": "Two controlled real pointer-handler fixtures retain the admitted resident despite a supplied owned-Hut hit. Original binding and dispatch proved statically; no browser hit test, special mode, release binding or generic exit claim."
+    },
+    {
+      "address": "004ff480",
+      "status": "partial",
+      "scope": "Admit ordinary follower release but not spell-focused release through the shared mode predicate",
+      "sources": [
+        "app/scene-input-runtime.ts",
+        "app/page.tsx"
+      ],
+      "evidence": [
+        "decomp/generated/004ff480.c",
+        "engineering/function-audit-p60.md",
+        "tests/tree-command-pointer.test.mjs"
+      ],
+      "limits": "Exact controlled M10 pointer pair with an unchanged selected Brave issues Area Guard only without spell focus. No claim for mode 16, submode, binding traversal, dragging, mounted input or spell execution."
     },
     {
       "address": "00500a30",
