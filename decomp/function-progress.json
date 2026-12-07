@@ -2007,6 +2007,21 @@
       "limits": "Authored M1 and M10 trees each emit six marker vertices; absent, exhausted and off-rim controls emit none. No native cell queue, width-specific path or pixel parity."
     },
     {
+      "address": "0041e560",
+      "status": "partial",
+      "scope": "Project live class-7/model-3 Blast trail XY for the globe stamp",
+      "sources": [
+        "app/globe-renderer.ts",
+        "app/globe.ts",
+        "app/world-terrain-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0041e560.c",
+        "engineering/function-audit-p71.md"
+      ],
+      "limits": "Stock Mission 1 cast emitted two effects at distinct full-coordinate Canvas stamp positions; matched no-cast control emitted none. Instrumented receiver, not native projection math, height, queue ABI, browser or GPU parity."
+    },
+    {
       "address": "0041e5b0",
       "status": "partial",
       "scope": "Present native-style overview effect-cell queues and HFX frames",
@@ -2627,6 +2642,20 @@
         "engineering/function-audit-p56.md"
       ],
       "limits": "Native level-load entry sets both words to 0x09d78afe. Port passive constructor observer sees both seeds 1 before authored draws, and exact M1/M3/M17 restart restores published baseline. M1 save at T80 and Load restore the live streams while Restart resets them. No original seed or stream parity, or full global cleanup."
+    },
+    {
+      "address": "0042c130",
+      "status": "partial",
+      "scope": "Start level setup with zero category bits in all cells",
+      "sources": [
+        "app/native-terrain.ts",
+        "app/world-initialization.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0042c130.c",
+        "engineering/function-audit-p71.md"
+      ],
+      "limits": "Two stock Mission 1 allocations began with all 16,384 category entries zero; a dirty first world was isolated. Fresh allocation rather than in-place clear; upper bits and complete native material seeding remain unverified."
     },
     {
       "address": "0042c150",
