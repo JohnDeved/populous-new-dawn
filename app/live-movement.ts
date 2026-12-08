@@ -969,6 +969,21 @@ export function stepLiveMovement(
   ownerContext?: MovementOwner
 ) {
   const p = u.native!
+  const enteredOnFoot = !ownerContext && !p.vehicle && !p.immediateCommand
+  let completedFootMove = false
+  const resumeFootMove = () => {
+    // 0x4366b0 -> 0x43d2f0: only witnessed for final on-foot Move.
+    // Present targets need the still-unported native reboarding checks.
+    const saved = p.savedVehicle
+    if (
+      completedFootMove &&
+      Number.isSafeInteger(saved) &&
+      saved > 0 &&
+      !w.vehicles.some(v => v.id === saved)
+    )
+      p.savedVehicle = 0
+    return false
+  }
   // 0x4d32b0 prepares and visits physics before vehicle/order dispatch too.
   // Seated physics is frozen by 0x4000, but its clock/reaction still advance.
   stepLivePhysics(w, u, p, ownerContext?.initialize)
@@ -977,10 +992,15 @@ export function stepLiveMovement(
   if (!p.vehicle || driver) stepLiveRoute(w, u)
   else if (!boarding && currentPersonOrder(w.buildingOrders, p)?.model !== 3) return
   if (p.state !== 10 || (p.guardInputPending && p.flags2 & 16)) return
-  const next = stepLiveOrderQueue(w, u, p, {
+  const movementCommands: OrderUpdateEffects['commands'] = {
     // 0x4336c0 arrival and 0x432590 per-person departure apply to both craft models.
-    3: order =>
-      Number(stepMovementOrder(p, order, w.land.categories, id => liveVehicles(w).get(id)!)),
+    3: order => {
+      const completed = stepMovementOrder(p, order, w.land.categories, id =>
+        liveVehicles(w).get(id)!
+      )
+      completedFootMove = enteredOnFoot && order.model === 3 && !!completed
+      return Number(completed)
+    },
     22: order => {
       const vehicle = w.vehicles.find(v => v.id === order.a && v.active)
       const complete = () => {
@@ -1067,7 +1087,8 @@ export function stepLiveMovement(
         destination: point => replanLivePath(w, u, p, point),
       }),
     ...commands,
-  })
+  }
+  const next = stepLiveOrderQueue(w, u, p, movementCommands, resumeFootMove)
   if (next) {
     if (p.commandStatus === 27) u.work = null
     clearLivePath(w, u)
@@ -1126,7 +1147,8 @@ export function stepLiveOrderQueue(
   w: World,
   u: Unit,
   p: LivePerson,
-  commands: OrderUpdateEffects['commands']
+  commands: OrderUpdateEffects['commands'],
+  resumeVehicle: () => boolean = () => false
 ) {
   const remove = (slot: number) => removePersonOrder(w.buildingOrders, p, slot, orderEffects(w))
   return stepPersonOrders(
@@ -1182,7 +1204,7 @@ export function stepLiveOrderQueue(
       advance: () =>
         advancePersonOrder(w.buildingOrders, p, {
           remove,
-          resumeVehicle: () => false,
+          resumeVehicle,
           resumeBuilding: () => false,
           // 0x436870 only rewrites command 31; ground/head queues do not use it.
           prepareNext: () => {
