@@ -1,3 +1,4 @@
+import type { SpyTowerCoverage } from './spy-tower-markers.ts'
 import type { ClearanceState } from './removable-clearance.ts'
 import type { ScenerySource, SceneryBirth } from './scenery-provenance.ts'
 import type { AngelPresentation } from './angel-presentation.ts'
@@ -231,6 +232,7 @@ export type Building = Point & {
   attackReservation?: AttackReservation
   admission?: BuildingAdmission
   dismantled?: boolean
+  dismantlingCompletedTower?: true
   id: number
   anchor?: { x: number; y: number }
   object?: number
@@ -460,6 +462,9 @@ export type CampaignAI = ScriptState &
   }
 
 export type World = {
+  // Persist owned low-bit coverage so an ejection just after a restore can clear it.
+  spyTowerDirtyTribes?: number
+  spyTowerMarkers?: SpyTowerCoverage[]
   clearance?: ClearanceState
   scenerySource?: ScenerySource
   capacityPolicy: CapacityPolicy

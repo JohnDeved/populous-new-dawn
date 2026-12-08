@@ -458,6 +458,7 @@ import {
 } from './vault.ts'
 import rules from './original-rules.json' with { type: 'json' }
 import type { UnitKind } from './unit-kinds.ts'
+import { refreshSpyTowerMarkers } from './spy-tower-markers.ts'
 import { stepArmageddon } from './armageddon.ts'
 
 export interface TurnObserver {
@@ -1930,7 +1931,15 @@ function stepTurn(w: World, metrics?: { steps: number }) {
     }
   w.units = w.units.filter(u => u.hp > 0 || u.flight || u.native?.state === 44)
   removeMissingVehiclePassengers(w)
-  w.buildings = w.buildings.filter(b => b.hp > 0)
+  w.buildings = w.buildings.filter(b => {
+    if (b.hp > 0) return true
+    // A canceled salvage order can leave a completed Tower below full progress.
+    if (b.kind === 'tower' && (b.progress >= 1 || b.dismantlingCompletedTower)) {
+      w.spyTowerDirtyTribes = (w.spyTowerDirtyTribes ?? 0) | (1 << tribeForTeam(b.team))
+      delete b.dismantlingCompletedTower
+    }
+    return false
+  })
   // The next tribe visit observes this completed object turn's membership.
   rebuildConstructionBuildings(w)
   removeMissingSelectedPeople(w)
@@ -1978,6 +1987,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
     }
   }
   stepSecondaryEffects(w)
+  refreshSpyTowerMarkers(w)
   refreshTerrainLights(w) // 0x4ec6f0: lighting follows the completed object turn.
   ageFailedRoutes(w.motionRoutes) // 0x4ec6f0: after object and terrain work.
   // The result overlay remains while followers continue their native celebration.
