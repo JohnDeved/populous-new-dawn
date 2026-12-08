@@ -2663,6 +2663,20 @@
       "limits": "Original 00426f49 forwards header byte 96; same selector returns, changed selector stores and loads applicable assets. Exact Page and store M1/M3/M3/M1 produce 12/25/25/12 and the expected asset families; repeated M3 reuses its atlas but re-fetches terrain. Different resource policy on repeat/return, no native palette or water equivalence from this test."
     },
     {
+      "address": "0042adc0",
+      "status": "partial",
+      "scope": "Use the original stock opening globe marker palette triplet",
+      "sources": [
+        "app/globe-renderer.ts",
+        "app/globe.ts"
+      ],
+      "limits": "Three exact authored marker colors match native nearest indices on the stock opening palette; changing the palette deliberately breaks dynamic equivalence. No general palette reset, search or transition claim.",
+      "evidence": [
+        "decomp/generated/0042adc0.c",
+        "engineering/function-audit-p90.md"
+      ]
+    },
+    {
       "address": "0042af10",
       "status": "partial",
       "scope": "Map normalized corner orientations for the CPU ground-overlay UV table",
@@ -3024,6 +3038,20 @@
         "scripts/check-native-globe-transition.py"
       ],
       "limits": "Direct 2,048 native inverse picks and related transition cases, leaving the outside disc unselectable. Pointer event source separate."
+    },
+    {
+      "address": "0042df80",
+      "status": "partial",
+      "scope": "Inset maximum-axis texture coordinates in the default globe triangle mode",
+      "sources": [
+        "app/globe-renderer.ts",
+        "app/world-globe-mesh.ts"
+      ],
+      "limits": "Actual authored port frame CPU UVs match default local edge insets, including seam and same-vertex controls. Alternate shifts, cache, subdivision, culling and GPU output excluded.",
+      "evidence": [
+        "decomp/generated/0042df80.c",
+        "engineering/function-audit-p90.md"
+      ]
     },
     {
       "address": "0042ea10",
@@ -5389,6 +5417,20 @@
       "limits": "Existing English desktop glyph rows and delimiter or leading-space controls cover continuation. Native buffer and pointer ABI, other languages, narrow widths, and parent submission and framing are excluded."
     },
     {
+      "address": "0045ef70",
+      "status": "missing",
+      "scope": "Select the first eligible sprite layer for same-frame person panel anchor height",
+      "sources": [
+        "app/object-panels.ts",
+        "app/sprite-layers.ts"
+      ],
+      "limits": "Native raw layer height gives 248 for original frame 2554; exact port M2 Shaman panel stores 264 from the header. Equal-height controls match. No blanket panel or original runtime claim.",
+      "evidence": [
+        "decomp/generated/0045ef70.c",
+        "engineering/function-audit-p90.md"
+      ]
+    },
+    {
       "address": "0045efd0",
       "status": "partial",
       "scope": "Choose and position unowned native-style live sprite layers",
@@ -6345,6 +6387,20 @@
         "scripts/check-native-unit-interpolation.py"
       ],
       "limits": "Native body/shadow numerical anchors are compared, but browser adapts queue, surface and viewport submission."
+    },
+    {
+      "address": "0046f9e0",
+      "status": "partial",
+      "scope": "Carry each Tornado sprite scale into unscaled draw bounds and anchor",
+      "sources": [
+        "app/scene-tornado.ts",
+        "app/tornado-appearance.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0046f9e0.c",
+        "engineering/function-audit-p90.md"
+      ],
+      "limits": "Actual controlled M1 cast produces 16 exact child sprite dimensions and per-child independent change control. Native queue allocation, ordering, projection, palette, carry and GPU output excluded."
     },
     {
       "address": "004708d0",
@@ -9834,6 +9890,19 @@
         "engineering/function-audit-p51.md"
       ],
       "limits": "Same-tree browser passed two episodes and six trusted repeats. No full window procedure, general key mapping or proof the original Help panel consumed this native edge byte."
+    },
+    {
+      "address": "004b30e0",
+      "status": "missing",
+      "scope": "Read the stock Rolling Demo manifest and select its scripted sequence",
+      "sources": [
+        "app/original-main-menu.tsx"
+      ],
+      "limits": "Original installer ships populated RDMN001.DAT and exact active menu reader. Exact port menu disables the feature and has no corresponding reader. Replay camera and playback stages excluded.",
+      "evidence": [
+        "decomp/generated/004b30e0.c",
+        "engineering/function-audit-p90.md"
+      ]
     },
     {
       "address": "004b43f0",
@@ -14471,6 +14540,20 @@
         "decomp/generated/004facf0.c"
       ],
       "limits": "Actual completion path dispatches supported reward/gift payloads and presentation from live shrines and vaults. Native request sequence, object identity and unsupported families remain separate."
+    },
+    {
+      "address": "004fb1d0",
+      "status": "partial",
+      "scope": "Initialize the authored Mission 1 bridge head with a pending work reset",
+      "sources": [
+        "app/world-environment.ts",
+        "app/worship.ts"
+      ],
+      "limits": "Matched authored DAT head and four paired ordinary first-tick work sentinels. Uses the first-tick observer for initialization only; runtime reset, payment, gifts, other building types and visuals excluded.",
+      "evidence": [
+        "decomp/generated/004fb1d0.c",
+        "engineering/function-audit-p90.md"
+      ]
     },
     {
       "address": "004fb270",
