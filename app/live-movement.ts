@@ -1182,7 +1182,14 @@ export function stepLiveOrderQueue(
       advance: () =>
         advancePersonOrder(w.buildingOrders, p, {
           remove,
-          resumeVehicle: () => false,
+          resumeVehicle: () => {
+            // 0x43d2f0: consume an absent saved target only after nonrepeating queue exhaustion.
+            // A present vehicle still needs the unported reboarding checks and order allocation.
+            const saved = p.savedVehicle
+            if (Number.isSafeInteger(saved) && saved > 0 && !w.vehicles.some(v => v.id === saved))
+              p.savedVehicle = 0
+            return false
+          },
           resumeBuilding: () => false,
           // 0x436870 only rewrites command 31; ground/head queues do not use it.
           prepareNext: () => {
