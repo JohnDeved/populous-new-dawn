@@ -1,5 +1,6 @@
 [
   "app/ambient-sound.ts",
+  "app/angel-camera.ts",
   "app/angel-presentation.ts",
   "app/angel.ts",
   "app/animation.ts",

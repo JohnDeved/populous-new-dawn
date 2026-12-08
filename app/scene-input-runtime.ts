@@ -363,6 +363,7 @@ export function pointerMove(scene: GameScene, event: PointerEvent) {
       Math.hypot(event.clientX - scene.down.x, event.clientY - scene.down.y) > 7
     const dx = event.clientX - scene.dragLast.x,
       dy = event.clientY - scene.dragLast.y
+    scene.trackedAngelId = null
     scene.cameraMotion.active = 0
     scene.captureCamera()
     if (event.buttons === 4) {

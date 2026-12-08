@@ -30,6 +30,7 @@ import {
 import { stepGlobeMotion } from './globe.ts'
 import { teamForTribe, type TribeTeam } from './world-types.ts'
 import { missionData } from './mission-data.ts'
+import { angelCameraPosition, nearestCameraAngel, trackedCameraAngel } from './angel-camera.ts'
 
 export function makeSky(scene: GameScene) {
   const environment = skyEnvironment(missionData(scene.world.outcome.level).level.landscapeBank)
@@ -256,6 +257,7 @@ export function updateCameraMotion(scene: GameScene, dt: number) {
     }
   }
   if (scene.resultRequest !== w.outcome.cameraRequest) {
+    scene.trackedAngelId = null
     scene.resultRequest = w.outcome.cameraRequest
     if (!s.active) {
       scene.cancelOverview()
@@ -283,6 +285,7 @@ export function updateCameraMotion(scene: GameScene, dt: number) {
     zoomTransition === scene.viewTransition &&
     zoomTransition.time + 1e-9 >= 1 / 24
   let active = !!(s.active || motion.active)
+  if (buttons || w.status !== 'playing') scene.trackedAngelId = null
   if (!active) scene.captureCamera()
   if (buttons & 15) {
     motion.active = 0
@@ -305,6 +308,7 @@ export function updateCameraMotion(scene: GameScene, dt: number) {
         if (beforeCamera) continue
       } else if (!zoomTransition) scene.stepViewChange()
       buttons = scene.navigationButtons()
+      if (buttons) scene.trackedAngelId = null
       if (!w.inputMask && !scene.overviewStage && !document.querySelector('dialog[open]')) {
         if (buttons || Object.values(scene.cameraVelocity).some(Boolean)) {
           if (buttons & 15) {
@@ -368,6 +372,26 @@ export function updateCameraMotion(scene: GameScene, dt: number) {
         rotate: () => {},
         globe: () => {},
       })
+      if (typeof scene.trackedAngelId === 'number') {
+        const angel = trackedCameraAngel(w, scene.trackedAngelId)
+        if (!angel) scene.trackedAngelId = null
+        else if (
+          !w.paused &&
+          !(w.land.landFlags & 2) &&
+          !w.inputMask &&
+          !scene.messageModal &&
+          !scene.modalSuspended &&
+          !scene.overviewActive &&
+          !scene.overviewStage &&
+          !s.active &&
+          !motion.active &&
+          !(w.flyby.flags & 1) &&
+          !document.querySelector('dialog[open]')
+        ) {
+          Object.assign(scene.cameraPosition, angelCameraPosition(angel))
+          active = true
+        }
+      }
       scene.cameraTime = Math.max(0, scene.cameraTime - 1 / 24)
       if (!(w.flyby.flags & 1)) scene.commitSky(scene.cameraPosition, scene.cameraTime)
     }
@@ -478,8 +502,17 @@ export function cancelOverview(scene: GameScene) {
   scene.globeMorph.active = false
 }
 
+export function startAngelTracking(scene: GameScene) {
+  const angel = nearestCameraAngel(scene.world, scene.cameraPosition)
+  if (!angel) return
+  scene.trackedAngelId = angel.id
+  scene.cameraMotion.active = 0
+  scene.cameraPreviewButtons = null
+}
+
 export function focus(scene: GameScene, p: Point = HOME, { animate = false } = {}) {
   if (animate && scene.world.inputMask) return
+  scene.trackedAngelId = null
   scene.cancelOverview()
   scene.captureCamera()
   requestCameraFocus(
@@ -508,6 +541,7 @@ export function cameraBookmark(scene: GameScene, slot: number, set: boolean) {
   }
   const target = scene.cameraBookmarks[slot]
   if (!target) return
+  scene.trackedAngelId = null
   scene.cancelOverview()
   scene.captureCamera()
   scene.onSound(222)
