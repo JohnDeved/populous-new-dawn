@@ -15,7 +15,10 @@ test('Move exhaustion prunes only a missing saved vehicle ID', () => {
     const boat = world.vehicles.find(v => v.id === 95)
     assert.ok(boat.active)
     assert.equal(boat.passengerCount, 0)
-    assert.equal(world.vehicles.some(v => v.id === 65534), false)
+    assert.equal(
+      world.vehicles.some(v => v.id === 65534),
+      false
+    )
     const shaman = world.units.find(unit => unit.id === 89)
     selectUnit(world, shaman.id, false)
     assert.equal(command(world, { x: shaman.x + 2, z: shaman.z }), true)
@@ -78,14 +81,42 @@ test('Repeating guard-post orders never prune the saved vehicle ID', () => {
   until(world, 430)
   const brave = world.units.find(unit => unit.id === 278)
   selectUnit(world, brave.id, false)
-  for (const [x, z] of [[-107, -99], [-105, -99], [-103, -98]])
+  for (const [x, z] of [
+    [-107, -99],
+    [-105, -99],
+    [-103, -98],
+  ])
     assert.equal(guardPostClick(world, { x, z }), 'placed')
   const person = brave.native
   person.savedVehicle = 65534
-  for (const [turn, id] of [[432, 18], [436, 19], [440, 17], [448, 18]]) {
+  for (const [turn, id] of [
+    [432, 18],
+    [436, 19],
+    [440, 17],
+    [448, 18],
+  ]) {
     until(world, turn)
     assert.equal(person.commands[person.commandCursor], id)
     assert.equal(person.savedVehicle, 65534)
     assert.equal(person.vehicle, 0)
   }
+})
+
+test('A cancelled final ground Move is not an observed arrival, even when its queue empties', () => {
+  const world = createWorld(22)
+  until(world, 60)
+  const unit = world.units.find(unit => unit.id === 89)
+  selectUnit(world, unit.id, false)
+  assert.equal(command(world, { x: unit.x + 2, z: unit.z }), true)
+  const p = unit.native
+  until(world, 67)
+  const order = world.buildingOrders.records[p.commands[p.commandCursor]]
+  assert.equal(order.model, 3)
+  assert.equal(p.vehicle, 0)
+  assert.equal(p.immediateCommand, 0)
+  p.savedVehicle = 65534
+  order.flags |= 1
+  until(world, 68)
+  assert.ok(p.commands.every(id => !id))
+  assert.equal(p.savedVehicle, 65534)
 })
