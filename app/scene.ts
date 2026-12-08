@@ -104,6 +104,7 @@ import {
   previewCamera,
   skipIntroduction,
   startGroundView,
+  startAngelTracking,
   stepViewChange,
   updateCameraMotion,
   updateEnvironmentFrame,
@@ -298,6 +299,7 @@ export class GameScene {
   cameraMotion = createCameraMotion()
   cameraVelocity = { turn: 0, forward: 0, side: 0 }
   cameraPosition = { x: 0, y: 0, angle: 0 }
+  trackedAngelId: number | null = null
   cameraBookmarks: ({ x: number; y: number; angle: number } | null)[] = Array(4).fill(null)
   resultRequest = 0
   cameraTime = 0
@@ -887,9 +889,15 @@ export class GameScene {
   startGroundView(preset: number, bearing?: number) {
     startGroundView(this, preset, bearing)
   }
+  trackAngel() {
+    startAngelTracking(this)
+  }
   overview(options?: { instant?: boolean }) {
+    const active = this.overviewActive,
+      stage = this.overviewStage
     if (options?.instant) instantOverview(this)
     else overview(this)
+    if (active !== this.overviewActive || stage !== this.overviewStage) this.trackedAngelId = null
   }
   leaveOverview(preset: number) {
     leaveOverview(this, preset)

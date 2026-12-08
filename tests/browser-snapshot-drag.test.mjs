@@ -36,9 +36,17 @@ const historicalTerrain = readFileSync(resolve(root,
   'tests/fixtures/snapshot-drag-pre-atlas-terrain-runtime.ts.txt'), 'utf8')
 assert.equal(createHash('sha256').update(historicalTerrain).digest('hex'),
   '1deea6f19952acbc62e064a4b40c8ba21e85ef677b5e72062b8a3d310fdec012')
+// Exact pre-Angel camera producer from 65e36654. Historical profiles keep
+// their original source hashes; current-live admission still reads the real file.
+const historicalCameraPath = 'app/scene-camera-runtime.ts'
+const historicalCamera = readFileSync(resolve(root,
+  'tests/fixtures/snapshot-drag-pre-angel-camera-runtime.ts.txt'), 'utf8')
+assert.equal(createHash('sha256').update(historicalCamera).digest('hex'),
+  '458fa0be8df6e0ab718c1006b0f54f4b703e877850afd2896249544b9dcddad8')
 function liveRead(path) {
   let source = path === historicalInputPath ? historicalInput
-    : path === historicalTerrainPath ? historicalTerrain : readFileSync(resolve(root, path), 'utf8')
+    : path === historicalTerrainPath ? historicalTerrain
+    : path === historicalCameraPath ? historicalCamera : readFileSync(resolve(root, path), 'utf8')
   for (const [owner, current, previous] of swampDragLatchDeltas) if (path === owner) {
     assert.equal(source.split(current).length, 2, 'exact reviewed drag-latch inverse boundary')
     source = source.replace(current, previous)

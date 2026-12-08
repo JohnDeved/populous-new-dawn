@@ -57,6 +57,7 @@ import {
 } from './model'
 import { createGameStore } from './game-store'
 import { overviewShortcut, quickCameraAction, quickCameraTarget } from './quick-camera-shortcuts'
+import { isAngelCameraShortcut } from './angel-camera.ts'
 import { WorldSelector } from './world-selector'
 import { OriginalMainMenu } from './original-main-menu'
 import { OriginalPauseMenu } from './original-pause-menu'
@@ -822,6 +823,27 @@ export default function Home() {
       }
       // Default G (005d6220) is a fresh press with no modifiers.
       if (e.key.toLowerCase() === 'g' && !e.repeat && !e.shiftKey) guardShaman(world)
+      if (e.code === 'Backslash' && e.shiftKey && isAngelCameraShortcut(e)) {
+        if (
+          camera &&
+          e.isTrusted &&
+          world.status === 'playing' &&
+          !world.paused &&
+          !(world.land.landFlags & 2) &&
+          !world.inputMask &&
+          !selectorOpen &&
+          !camera.messageModal &&
+          !camera.modalSuspended &&
+          !camera.overviewActive &&
+          !camera.overviewStage &&
+          e.target instanceof Element &&
+          !e.target.closest('textarea,select,a,[contenteditable],[role="textbox"]')
+        ) {
+          e.preventDefault()
+          camera.trackAngel()
+        }
+        return
+      }
       const quickCamera = quickCameraAction(e)
       if (quickCamera !== null && !resultVisible) {
         e.preventDefault()
