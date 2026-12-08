@@ -6803,6 +6803,22 @@
       "limits": "Configured native camera angles and handedness; broader render globals not compared."
     },
     {
+      "address": "0047f510",
+      "status": "missing",
+      "scope": "Apply temporary request-driven Earthquake shake to the ordinary player view",
+      "sources": [
+        "app/earthquake.ts",
+        "app/world-turn.ts",
+        "app/scene-camera-runtime.ts",
+        "app/render-view.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0047f510.c",
+        "engineering/function-audit-p78.md"
+      ],
+      "limits": "A supplied-charge public M3 cast creates and advances the controller with nonzero shake requests. The production callback drops the requests and the ordinary CPU orientation remains identical to a rejected zero-charge control. No general camera, RNG or damage claim."
+    },
+    {
       "address": "0047f750",
       "status": "partial",
       "scope": "Compute signed low-word row products for separate projection-basis buffers",
@@ -7790,6 +7806,23 @@
       "limits": "Glyph draw plan removes one separator space on overflow and retains terminal spaces on a nonwrapped line. Distinct from advancing the next line or classifying punctuation; other locales not verified."
     },
     {
+      "address": "00493540",
+      "status": "missing",
+      "scope": "Gate a mature Hut upgrade timber fetch on the cache having no unchecked candidates",
+      "sources": [
+        "app/world-turn.ts",
+        "app/live-construction-runtime.ts",
+        "app/timber-search.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00493540.c",
+        "decomp/generated/004050c0.c",
+        "decomp/generated/00493910.c",
+        "engineering/function-audit-p78.md"
+      ],
+      "limits": "Actual mature-Hut fetch chose the same tree regardless of supplied unchecked cache count; under-threshold controls never fetched. The availability and maturation flags were supplied to isolate this branch. No generic cache or natural-campaign claim."
+    },
+    {
       "address": "00493560",
       "status": "missing",
       "scope": "Veto a mature occupied Hut timber-fetch order until its native outside stock is available",
@@ -7804,6 +7837,22 @@
         "tests/hut-upgrade.test.mjs"
       ],
       "limits": "Controlled Mission 1 reproduces the threshold and cache flag controls; only this mature-Hut outside-stock veto is missing, not other cache leaves, ordinary plan timber or natural economy progression."
+    },
+    {
+      "address": "004935a0",
+      "status": "missing",
+      "scope": "Reset the registered cache idle counter at mature Hut upgrade timber fetch",
+      "sources": [
+        "app/world-turn.ts",
+        "app/live-construction-runtime.ts",
+        "app/timber-search.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004935a0.c",
+        "decomp/generated/004050c0.c",
+        "engineering/function-audit-p78.md"
+      ],
+      "limits": "The live fetch in controlled mature M1 Hut branches did not reset the real seeded cache idle value; it advanced exactly as immature no-fetch controls. General search cache reset in other consumers is out of scope."
     },
     {
       "address": "004935c0",
@@ -9398,6 +9447,23 @@
         "decomp/generated/004a8440.c"
       ],
       "limits": "Live tree replant uses the indexed search and exact known masks/coordinates, but synthesizes scenery occupancy from tree/shrine/stone/effect arrays instead of native ordered class/model cell links. No standalone native oracle located."
+    },
+    {
+      "address": "004a8950",
+      "status": "missing",
+      "scope": "Begin the authored M23 successor Stone Head below its surface position",
+      "sources": [
+        "app/scenery-provenance.ts",
+        "app/world-turn.ts",
+        "app/scene-entities.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a8950.c",
+        "decomp/generated/004a8860.c",
+        "decomp/research/mission23-gifts.md",
+        "engineering/function-audit-p78.md"
+      ],
+      "limits": "With a supplied dry platform and authored Brave, public Pray activates the successor and draws its mesh at surface height immediately and through T930. No-Pray control does not activate it. Original static state-b chain yields a negative vertical offset; no state-c or downstream ignition claim."
     },
     {
       "address": "004a8b00",
@@ -15595,6 +15661,23 @@
       "limits": "A supplied parent-only diagonal and reversed endpoints write the expected CPU position attributes (four corners represented by six triangle vertices). No RNG equivalence claim; the unchanged cosmetic seed isolates geometry. No native color/texture submission/material/pool or rendered-pixel parity."
     },
     {
+      "address": "005166c0",
+      "status": "partial",
+      "scope": "Submit the ordinary person panel bevel segments with their endpoints and colors",
+      "sources": [
+        "app/person-panel.ts",
+        "app/training-panel.ts"
+      ],
+      "evidence": [
+        "decomp/generated/005166c0.c",
+        "decomp/generated/00504bc0.c",
+        "scripts/check-native-person-panel.py",
+        "tests/fixtures/person-panel.json",
+        "engineering/function-audit-p78.md"
+      ],
+      "limits": "64 original call-entry oracles and a live M6 Move row exercised the line endpoints/colors. Does not establish native packing, clip behavior, other backends or final pixel rendering."
+    },
+    {
       "address": "00516810",
       "status": "partial",
       "scope": "Lay out the supported Mana Meter's inclusive one-pixel vertical fill stripes",
@@ -16555,6 +16638,20 @@
         "engineering/function-audit-p73.md"
       ],
       "limits": "English stock F00T3 glyph extents and actual result-component CPU markup match the verified branch. Native renderer default and broader font ABI, DOM pixels, and native execution are unverified."
+    },
+    {
+      "address": "0056d9d0",
+      "status": "partial",
+      "scope": "Acquire and configure a playback source for the selected percussion clip",
+      "sources": [
+        "app/music.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0056d9d0.c",
+        "decomp/generated/0048c230.c",
+        "engineering/function-audit-p78.md"
+      ],
+      "limits": "Stock Music created and configured a source for a selected nonnull clip across 256 deterministic CPU seeds using an instrumented audio boundary. Native driver flags, handle reuse, failures, scheduling, browser sound and disposal are not established."
     },
     {
       "address": "0056db50",
