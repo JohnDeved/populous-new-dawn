@@ -6514,7 +6514,7 @@
       "scope": "Submit the centered Swarm child sprite",
       "sources": [
         "app/swarm.ts",
-        "app/scene-secondary-effects.ts"
+        "app/scene-effects.ts"
       ],
       "evidence": [
         "decomp/generated/00474080.c",
@@ -8740,7 +8740,8 @@
       "status": "partial",
       "scope": "Select a 24-update target for the active authored M3 flyby",
       "sources": [
-        "app/flyby.ts"
+        "app/flyby.ts",
+        "app/scene-camera-runtime.ts"
       ],
       "evidence": [
         "decomp/generated/0049cfe0.c",
@@ -15866,7 +15867,7 @@
         "decomp/generated/005149f0.c",
         "engineering/function-audit-p109.md"
       ],
-      "limits": "The tested summons leaves terrain heights unchanged rather than applying the original model-69 ring phase. This excludes general Angel behavior, visual waves, timing and native runtime."
+      "limits": "The tested summon leaves terrain heights unchanged rather than applying the original model-69 ring phase. This excludes general Angel behavior, visual waves, timing and native runtime."
     },
     {
       "address": "00515180",

@@ -72,7 +72,7 @@ Ordinary unmasked release only. Escape, native mode 16, previous-group restorati
 
 Native 005150c4–d3 gates model 69 creation at 005150e2; the state-56 route reaches 005149f0. At elapsed zero, radius 1/amplitude 64 becomes radius 2/amplitude 56. Applied to authored M14 terrain, the static rule predicts +56 on eight records around cell (49,12), not center or distant controls. A controlled Shaman 258 cast at (+91,−33) actually spawned Angel 339 at T107 and cues 217/219. All 169 sampled heights were unchanged from T101–130 in cast and no-cast arms.
 
-The tested summons leaves terrain heights unchanged rather than applying the original model-69 ring phase. This excludes general Angel behavior, visual waves, timing and native runtime.
+The tested summon leaves terrain heights unchanged rather than applying the original model-69 ring phase. This excludes general Angel behavior, visual waves, timing and native runtime.
 
 ## 00516370 · Partial · Submit the occupied building-slot shadow at the base sprite offset (+1,+1)
 
