@@ -1171,6 +1171,22 @@
       "limits": "Tracked native loader relocates all 64 shape records and importer/raw asset bytes match; browser consumes tables without executing the original file/memory loader."
     },
     {
+      "address": "0040c920",
+      "status": "partial",
+      "scope": "Resolve effective Bank 2 face and point spans for two ordinary authored tree meshes",
+      "sources": [
+        "app/scene-terrain-runtime.ts",
+        "app/model-resources.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0040c920.c",
+        "decomp/generated/0040c690.c",
+        "scripts/import-original.py",
+        "engineering/function-audit-p81.md"
+      ],
+      "limits": "Both exact stock Mission 1 meshes match independently decoded half-open raw face/point spans and reject each other’s spans. The port uses pre-imported geometry; native pointer writes, loaded state, malformed input, bank switching and GPU behavior are unverified."
+    },
+    {
       "address": "0040c9f0",
       "status": "partial",
       "scope": "Resolve the ordinary animated Stone Head key interval and endpoint positions",
@@ -2459,6 +2475,20 @@
       "limits": "Live overlay composes native-style mesh; harness explicitly permits a browser repair for the original overwritten last triangle on seven-vertex clips."
     },
     {
+      "address": "00423390",
+      "status": "partial",
+      "scope": "Scan inclusive wrapped selection bounds with paired corner and center probes",
+      "sources": [
+        "app/selection-mesh.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00423390.c",
+        "decomp/generated/00422fc0.c",
+        "engineering/function-audit-p81.md"
+      ],
+      "limits": "Production CPU outputs matched ordinary and translated seam controls, with 32 probes for 4×4 and 48 for 6×4 and exact +256/+256 paired offset. No native allocation, sample admission, triangulation or raster parity."
+    },
+    {
       "address": "00423700",
       "status": "partial",
       "scope": "Reuse wrapped corner and center points in the selection mesh",
@@ -2531,6 +2561,20 @@
         "scripts/check-native-selection-mesh.py"
       ],
       "limits": "Composed native drag-selection witness and live clipping; browser intentionally repairs the overwritten final triangle for seven vertices rather than matching original mutation."
+    },
+    {
+      "address": "00425060",
+      "status": "partial",
+      "scope": "Rotate the ordinary selection corner and edge masks by sector",
+      "sources": [
+        "app/selection-mesh.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00425060.c",
+        "decomp/generated/00422fc0.c",
+        "engineering/function-audit-p81.md"
+      ],
+      "limits": "The stock CPU fixture matched an independent native rotation oracle in all four sectors, including 16 corner and 104 edge controls. Sector derivation, clipping internals, allocation and painting are not established."
     },
     {
       "address": "00429ad0",
@@ -6108,6 +6152,21 @@
         "engineering/function-audit-p75.md"
       ],
       "limits": "Production CPU selectionDraws at 100×100 matches six positional controls, including asymmetric third right edge and no top rejection. Supplied coordinates only; not allocation, clipping all pixels, original runtime or the unrelated world triangle path."
+    },
+    {
+      "address": "0046dbb0",
+      "status": "partial",
+      "scope": "Evaluate finite projected triangle facing for selection fills",
+      "sources": [
+        "app/selection-raster.ts",
+        "app/selection-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0046dbb0.c",
+        "decomp/generated/00423900.c",
+        "engineering/function-audit-p81.md"
+      ],
+      "limits": "Actual CPU selection fills matched independent orientation in 128 in-viewport cases including six collinear controls. Native flag layout, exact x87 precision, clipping and pixels are unverified."
     },
     {
       "address": "0046dbe0",
