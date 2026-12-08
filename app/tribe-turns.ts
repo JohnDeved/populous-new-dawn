@@ -236,6 +236,16 @@ export function stepOutcome(w: World) {
     initPerson: p => initializeLiveCelebration(w, p.unit),
     networkResult: () => {},
   })
+  // 0x4e4f40: Mission 13's LEVLSPC2 slot 1 enables building model 15
+  // when OBJECTIV row 1 sees the Yellow tribe's registered population reach zero.
+  if (
+    context.level === 13 &&
+    !(context.landFlags & 8) &&
+    context.turn > 16 &&
+    !(context.turn & 15) &&
+    tribes[2].population === 0
+  )
+    w.unlockedBalloonHut = true
   w.land.landFlags = context.landFlags
   w.outcome.progressFlags = context.progressFlags
   w.outcome.lastDefeated = context.lastDefeated
