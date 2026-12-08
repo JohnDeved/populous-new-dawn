@@ -406,6 +406,7 @@
   "app/spell-trails.ts",
   "app/spell-visibility.ts",
   "app/sprite-layers.ts",
+  "app/spy-tower-markers.ts",
   "app/startup-logo.module.css",
   "app/startup-logo.tsx",
   "app/stay-selected-dry-target.ts",
