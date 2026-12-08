@@ -3000,6 +3000,23 @@
       "limits": "Retained original callers compare whole atlas texels; scope is low-nibble opacity and AL-selected palette color across the 58 keyed-zero tiles. No arbitrary keys, alternate formats, other banks, filtering, edge preparation or frame parity."
     },
     {
+      "address": "004306d0",
+      "status": "partial",
+      "scope": "Prepare 4×4 integer RGB block averages for the bank-g sky",
+      "sources": [
+        "app/scene-camera-runtime.ts",
+        "app/sky-environment.ts",
+        "app/scene-assets.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004306d0.c",
+        "decomp/generated/004b60d0.c",
+        "scripts/import-original.py",
+        "engineering/function-audit-p77.md"
+      ],
+      "limits": "Actual M18 sky bound the shipped asset matching all 16,384 original-palette integer block averages; other levels served as restoration controls. This verifies baked 2+2 output, not arbitrary shifts, surface allocation, GPU or native execution."
+    },
+    {
       "address": "00430bd0",
       "status": "partial",
       "scope": "Allocate supported live campaign message slots with eviction",
@@ -4040,6 +4057,22 @@
         "decomp/research/2026-12-06-saved-hut-resume-assessment.md"
       ],
       "limits": "Controlled Mission 2 queue-end case satisfies applicable native command-8 conditions, but the live port goes idle with no replacement. Friendly, enemy, and no-location arms verified; saved location and terminating order supplied, not a natural work-history replay or all resumption behavior."
+    },
+    {
+      "address": "0043d2f0",
+      "status": "missing",
+      "scope": "Consume a saved vehicle reference when a nonrepeating order queue runs out",
+      "sources": [
+        "app/person-orders.ts",
+        "app/live-movement.ts",
+        "app/person-order-start.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0043d2f0.c",
+        "decomp/generated/004366b0.c",
+        "engineering/function-audit-p77.md"
+      ],
+      "limits": "In controlled M22, a public Move exhausted the queue and reached the live callback, but retained nonzero seeded references that the original leaf clears. No natural acquisition or automatic reboarding was verified."
     },
     {
       "address": "0043d510",
@@ -10036,6 +10069,22 @@
       "limits": "Live assignGuardPostFollowers uses chain lengths below 8, clears on slot zero, emits command 11 with 0x0606 and appends its chosen shared slot. Object-based command-6 branch and model/selection roster parity excluded."
     },
     {
+      "address": "004baab0",
+      "status": "partial",
+      "scope": "Gate an ordinary hostile building plan in combat scans",
+      "sources": [
+        "app/combat-targets.ts",
+        "app/live-combat.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004baab0.c",
+        "decomp/generated/0051eab0.c",
+        "decomp/generated/0051c4c0.c",
+        "engineering/function-audit-p77.md"
+      ],
+      "limits": "Production CPU M1 exercised threat and target selection for a real Hut plan under supplied player-type and occupancy controls. Special plan kind was only a projected control; finished buildings and full targeting parity are out of scope."
+    },
+    {
       "address": "004baaf0",
       "status": "partial",
       "scope": "Allow a foreign unbuilt tower plan in the live placement candidate predicate",
@@ -10160,6 +10209,21 @@
         "engineering/function-audit-p53.md"
       ],
       "limits": "Controlled public Volcano cast produces both scenery fire sizes instead, linked to changing ground but horizontally static. Only the child flight and trail mechanism are missing, not cast launch or parent terrain effects."
+    },
+    {
+      "address": "004bd170",
+      "status": "partial",
+      "scope": "Load the original water displacement asset in terrain initialization",
+      "sources": [
+        "app/scene-terrain-runtime.ts",
+        "app/world-environment.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004bd170.c",
+        "scripts/import-original.py",
+        "engineering/function-audit-p77.md"
+      ],
+      "limits": "Actual M1 and M2 scene initialization retained the exact 65,536 original bytes; a truncated port control was rejected before installation. No native caching, allocation, freeing, device, or original failure-path parity."
     },
     {
       "address": "004bd230",
@@ -14562,6 +14626,21 @@
       "limits": "Live finds the first zero among the twelve retained slots or stores 12 if full; invoked on casualty and column compaction. Native counters and other behavior remain with the surrounding caller."
     },
     {
+      "address": "00502090",
+      "status": "missing",
+      "scope": "Mark nearby terrain with the lower tribe bit for an occupied Spy tower",
+      "sources": [
+        "app/building-occupants.ts",
+        "app/live-building-entry.ts",
+        "app/territory.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00502090.c",
+        "engineering/function-audit-p77.md"
+      ],
+      "limits": "Controlled M1 public entry and ejection with supplied tower and units never set the lower Blue bit over 16,384 cells. Ordinary high territory bits are separate. No downstream Spy detection, native stencil size or complete rebuild claim."
+    },
+    {
       "address": "00502460",
       "status": "partial",
       "scope": "Seed building-collapse fragment travel and spin",
@@ -15436,6 +15515,23 @@
         "tests/live-authored-spell-dispatch.test.mjs"
       ],
       "limits": "A live Mission 6 cast with supplied stock and rivals replaces five admitted, registered units in reverse linked-cell discovery order and excludes two beyond the scanned square. Does not establish the native general-purpose helper, nearest-cap and tie behavior for this fixture, arbitrary callbacks, the legacy fallback, or native temporary-field cleanup."
+    },
+    {
+      "address": "00516170",
+      "status": "partial",
+      "scope": "Resolve the original HFX bank and index for tested spell-control art",
+      "sources": [
+        "app/spell-visibility.ts",
+        "app/page.tsx",
+        "app/hud.tsx"
+      ],
+      "evidence": [
+        "decomp/generated/00516170.c",
+        "decomp/generated/00516430.c",
+        "decomp/generated/0049daf0.c",
+        "engineering/function-audit-p77.md"
+      ],
+      "limits": "Production server-rendered M1 controls selected four atlas crops byte-identical to independently decoded HFX frames. Other source banks, device dispatch, native execution, browser events and framebuffer were not verified."
     },
     {
       "address": "00516270",
