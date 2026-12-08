@@ -144,6 +144,21 @@
       "limits": "Original order completion reaches the centering leaf. Two unseeded M2 command-3 visits center both target axes and clear the flags when the exact reference retires; shooting, vehicle, building-entrance and other native call paths are not established."
     },
     {
+      "address": "00402ec0",
+      "status": "partial",
+      "scope": "Select the initial closed Vault body mesh for class-2 model 18",
+      "sources": [
+        "app/world-initialization.ts",
+        "app/scene-entities.ts",
+        "app/vault-appearance.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00402ec0.c",
+        "engineering/function-audit-p79.md"
+      ],
+      "limits": "Stock M7 adjacent authored Vault and trigger yielded body 154; same-frame non-Vault yielded 45. This is body identity only, not structure/trigger positions, draw type, raw fields, Prison or native initialization."
+    },
+    {
       "address": "004030c0",
       "status": "partial",
       "scope": "Delegate completed building state without an unconditional generic message",
@@ -322,6 +337,23 @@
         "scripts/check-native-building-sockets.py"
       ],
       "limits": "Native original objects and four orientations in direct probe; browser returns terrain-independent height offset and live effects/props apply terrain separately. No claim about actor entry state."
+    },
+    {
+      "address": "00404640",
+      "status": "partial",
+      "scope": "Use original table socket offsets for ordinary Tower entry",
+      "sources": [
+        "app/building-shapes.ts",
+        "app/live-building-entry.ts",
+        "app/original-shapes.json"
+      ],
+      "evidence": [
+        "decomp/generated/00404640.c",
+        "decomp/generated/004047b0.c",
+        "scripts/import-original.py",
+        "engineering/function-audit-p79.md"
+      ],
+      "limits": "Sixteen controlled Tower admissions matched the original table and raw shape geometry, including twelve nonzero offsets. The port pre-imports the table; native loader behavior, asset I/O, error paths and damage smoke are not verified."
     },
     {
       "address": "004047b0",
@@ -2731,6 +2763,20 @@
         "scripts/import-original.py"
       ],
       "limits": "All 792 original count bytes match the import. Authored M1 Brave #13 wraps object 48 at six versus five frames when only its count changes. Controlled state; no original loader ABI, allocation or presentation claim."
+    },
+    {
+      "address": "0042c790",
+      "status": "partial",
+      "scope": "Project the authored tribe count at ordinary campaign initialization",
+      "sources": [
+        "app/world-initialization.ts",
+        "app/world-types.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0042c790.c",
+        "engineering/function-audit-p79.md"
+      ],
+      "limits": "Both stock port count fields matched five hash-pinned original headers (2/4/3/4/4). The port infers IDs and has an M6 override; arbitrary header parsing and the wider loader are unverified."
     },
     {
       "address": "0042d060",
@@ -11985,6 +12031,22 @@
         "decomp/research/follower-groups.md"
       ],
       "limits": "Live recall and drag reject flags4&128. Native also rejects flags4&0x800 unless its caller permits ghosts; browser does not map that branch in these helpers."
+    },
+    {
+      "address": "004e3bc0",
+      "status": "partial",
+      "scope": "Submit ordinary World Selector globe mesh from adaptive screen-space rings",
+      "sources": [
+        "app/world-selector-geometry.ts",
+        "app/world-selector-renderer.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004e3bc0.c",
+        "decomp/research/world-selector-globes.md",
+        "decomp/research/world-selector-globe-evidence/scene-findings.md",
+        "engineering/function-audit-p79.md"
+      ],
+      "limits": "The actual selector CPU submission matched independent native ring triangle counts at two radii and its own indexed-to-flat positions. Native x87 coordinate parity, GPU/raster behavior and camera setup are unverified."
     },
     {
       "address": "004e5530",
