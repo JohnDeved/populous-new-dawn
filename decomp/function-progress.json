@@ -2563,6 +2563,19 @@
       "limits": "Composed native drag-selection witness and live clipping; browser intentionally repairs the overwritten final triangle for seven vertices rather than matching original mutation."
     },
     {
+      "address": "00424ab0",
+      "status": "partial",
+      "scope": "Order admitted clipped-selection polygon rows by angle",
+      "sources": [
+        "app/selection-mesh.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00424ab0.c",
+        "engineering/function-audit-p116.md"
+      ],
+      "limits": "Exact clipped-row inputs and delegated sorting matched native centroid/delta arithmetic and strict ordering for all 60 observed rows, including 12 native wraps. Synthetic asymmetric wrap diverges. No clipping, projection, admission, fan output, or shared angle parity."
+    },
+    {
       "address": "00425060",
       "status": "partial",
       "scope": "Rotate the ordinary selection corner and edge masks by sector",
@@ -4734,6 +4747,32 @@
         "tests/live-authored-flyby-profile-and-zoom.test.mjs"
       ],
       "limits": "Retained original comparison directly executes zoom updates with the renderer setter supplied. Actual authored Mission 3 exercises biased zoom and stored velocity. No native setter, endpoints, early release, absolute cadence or pixels."
+    },
+    {
+      "address": "00449c40",
+      "status": "missing",
+      "scope": "Initialize the kind-4 flyby interest-point track",
+      "sources": [
+        "app/flyby.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00449c40.c",
+        "engineering/function-audit-p116.md"
+      ],
+      "limits": "Native kind 4 packs the target and initializes the ramp. Real stepFlyby rejects supplied 1212 at frame 6 with unchanged heading and inactive track; 1210 advances and rotates. No native dynamic capture."
+    },
+    {
+      "address": "00449d80",
+      "status": "missing",
+      "scope": "Step the active kind-4 flyby interest-point track",
+      "sources": [
+        "app/flyby.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00449d80.c",
+        "engineering/function-audit-p116.md"
+      ],
+      "limits": "Native midpoint retarget, heading, dirty update and retirement require an active track; the exact port rejects 1212 before activation. Valid kind-2 positive exercises the scheduler, not native kind-4 dynamics."
     },
     {
       "address": "0044a030",
@@ -15049,18 +15088,20 @@
     },
     {
       "address": "00502090",
-      "status": "missing",
+      "status": "partial",
       "scope": "Mark nearby terrain with the lower tribe bit for an occupied Spy tower",
       "sources": [
         "app/building-occupants.ts",
         "app/live-building-entry.ts",
-        "app/territory.ts"
+        "app/spy-tower-markers.ts",
+        "app/territory.ts",
+        "app/armageddon.ts"
       ],
       "evidence": [
         "decomp/generated/00502090.c",
-        "engineering/function-audit-p77.md"
+        "engineering/function-audit-p116.md"
       ],
-      "limits": "Controlled M1 public entry and ejection with supplied tower and units never set the lower Blue bit over 16,384 cells. Ordinary high territory bits are separate. No downstream Spy detection, native stencil size or complete rebuild claim."
+      "limits": "Only the player/first eligible Spy low channel and wrapped tracked-span/dirty allocation subset. Deployed M1 trusted enter/eject exercised 0→109→0; supplied-model cast and control teardown are CPU evidence. No native stencil size, other channels, downstream visibility, or full rebuild parity."
     },
     {
       "address": "00502460",
