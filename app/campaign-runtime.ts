@@ -12,7 +12,7 @@ import { short, random } from './native-math.ts'
 import { nativePersonModel } from './live-combat.ts'
 import { buildingModel, buildingPose, buildingPosition } from './building-shapes.ts'
 import { createComputerQueue, creditAttackTask, type AttackTarget } from './computer.ts'
-import { runScript, scriptState } from './popscript.ts'
+import { runScript, scriptState, scriptValue } from './popscript.ts'
 import constants from './original-constants.json' with { type: 'json' }
 import { missionData, missionEnemyTribe, missionPosition, missionScript } from './mission-data.ts'
 import type { PopScript } from './popscript.ts'
@@ -188,15 +188,16 @@ export function missionAI(script: PopScript = missionScript(1), tribe = 1) {
   }
   // ponytail: turn-zero setup only; bind the remaining commands and live reads before recurring execution.
   ai.attributes[43] = 12 // 0x461d70: attribute 43 before the turn-zero script.
+  const readInternal = (id: number) => {
+    if (id === 0) return 0
+    if (id >= 1050 && id <= 1065) return spellMana(id - 1048)
+    if (id >= 1184 && id <= 1199) return id - 1183
+    throw new Error(`Unbound initial script read ${id}`)
+  }
   runScript(script, ai, {
     turn: 0,
     tribe,
-    readInternal: id => {
-      if (id === 0) return 0
-      if (id >= 1050 && id <= 1065) return spellMana(id - 1048)
-      if (id >= 1184 && id <= 1199) return id - 1183
-      throw new Error(`Unbound initial script read ${id}`)
-    },
+    readInternal,
     command: (opcode, args) => {
       // 0x48cc60: native state bits, and SET_REINCARNATION's disable flag at tribe+0x93d.
       if (opcode >= 1028 && opcode <= 1051 && opcode !== 1038 && opcode !== 1049) {
@@ -205,8 +206,8 @@ export function missionAI(script: PopScript = missionScript(1), tribe = 1) {
         else if (args[0] === 1023) ai.states &= ~bit
       } else if (opcode === 1066) {
         ai.flags |= 0x10
-        ai.task9a = args[0] & 255
-      } else if (opcode === 1067) ai.task9b = args[0] & 255
+        ai.task9a = scriptValue(script, ai, args[0], readInternal) & 255
+      } else if (opcode === 1067) ai.task9b = scriptValue(script, ai, args[0], readInternal) & 255
       else if (opcode === 1123) ai.flags |= 0x2000
       else if (opcode === 1125) ai.flags |= 0x4000
       else if (opcode === 1127) ai.flags |= 0x8000
