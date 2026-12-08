@@ -178,3 +178,10 @@ export const messageHeight = (message: CampaignMessage) =>
 export function removeMessage(state: MessageState, slot: number) {
   state.slots[slot] = null
 }
+
+export function removePausedManaReminder(state: MessageState) {
+  for (const [slot, message] of state.slots.entries()) {
+    if (message?.nativeId === -255 && message.stringId === PAUSED_MANA_HINT_STRING_ID)
+      removeMessage(state, slot)
+  }
+}

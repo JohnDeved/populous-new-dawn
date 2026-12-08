@@ -1,4 +1,5 @@
 import type { ManaTribe, ManaWorld } from './mana.ts'
+import { removePausedManaReminder } from './messages.ts'
 import { SPELLS } from './world-rules.ts'
 import { spellHudCanCharge, spellHudPermanent } from './spell-visibility.ts'
 import type { World } from './world-types.ts'
@@ -83,12 +84,14 @@ export function applySpellChargingCommand(
 
 // Shipped spell-card right-click: producer, then the player's command consumer.
 export function rightClickSpellCharging(
-  world: ChargingWorld,
+  world: ChargingWorld & Pick<World, 'messages'>,
   spell: SpellDescriptor,
   modifiers: { ctrlKey: boolean; shiftKey: boolean }
 ) {
   const request = spellChargingCommand(world, spell, modifiers)
   if (!request) return false
+  if (request.command === SpellChargingCommand.Toggle && request.enable)
+    removePausedManaReminder(world.messages)
   const tribe = world.manaTribes[world.manaWorld.playerTribe]
   applySpellChargingCommand(world.manaWorld, tribe, request.command, request.model, request.enable)
   // The turn reconciles player Blast (bit 1) from this legacy flag.
