@@ -4309,6 +4309,19 @@
       "limits": "The live drag adapter calls the reconstructed native fixed-point axis transform; the tracked mixed-axis sequences compare the exact native entry, but the browser caller does not expose the original momentum/scale settings."
     },
     {
+      "address": "00443260",
+      "status": "missing",
+      "scope": "Clear selection after a successful game load",
+      "sources": [
+        "app/game-store.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00443260.c",
+        "engineering/function-audit-p109.md"
+      ],
+      "limits": "The original clears selection bits across rebuilt tribe lists before rebuilding the group. The port restores the selected Shaman instead. This is not a general save/load or movement assessment."
+    },
+    {
       "address": "00443b40",
       "status": "partial",
       "scope": "Create and replace a default-retain Guard-to-Shaman order for an ordinary selected on-foot follower",
@@ -6403,6 +6416,20 @@
       "limits": "Actual controlled M1 cast produces 16 exact child sprite dimensions and per-child independent change control. Native queue allocation, ordering, projection, palette, carry and GPU output excluded."
     },
     {
+      "address": "0046fc30",
+      "status": "partial",
+      "scope": "Gate lightning submission on the unsigned start flag and retain segment endpoints",
+      "sources": [
+        "app/lightning.ts",
+        "app/scene-effects.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0046fc30.c",
+        "engineering/function-audit-p109.md"
+      ],
+      "limits": "Only the start-endpoint threshold and submitted endpoint coordinates agree. The port projects both ends eagerly. No credit for projection call count, beam width, RNG, buckets or pixels."
+    },
+    {
       "address": "004708d0",
       "status": "partial",
       "scope": "Admit only front-wound completed object faces in the ordinary CPU painter",
@@ -6480,6 +6507,20 @@
         "tests/live-model-stage-face-submissions.test.mjs"
       ],
       "limits": "Actual nativeModel stage material and CPU painter accept 32 supplied original staged probes with both directions, not authored building creation. No cap UV helper, native allocation, full stage transition, materials, lighting or GPU output."
+    },
+    {
+      "address": "00474080",
+      "status": "partial",
+      "scope": "Submit the centered Swarm child sprite",
+      "sources": [
+        "app/swarm.ts",
+        "app/scene-effects.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00474080.c",
+        "engineering/function-audit-p109.md"
+      ],
+      "limits": "Only the center submission is supported. Five original offset submissions have no equivalent in the tested route; original visible sprite count and rasterization are unknown."
     },
     {
       "address": "00474ba0",
@@ -8566,6 +8607,20 @@
       "limits": "Valid allocated slot IDs only. Implemented for established live resting and idle approaches."
     },
     {
+      "address": "0049a5f0",
+      "status": "partial",
+      "scope": "Provide MWSEARCH table bytes to an authored search consumer",
+      "sources": [
+        "app/original-search.json",
+        "app/indexed-search.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0049a5f0.c",
+        "engineering/function-audit-p109.md"
+      ],
+      "limits": "All 8,320 bytes of the original table are represented and the M3 consumer uses the mapped rows. This is not file-loader, error-path or neighboring search-kernel credit."
+    },
+    {
       "address": "0049a630",
       "status": "partial",
       "scope": "Measure bitmap-backed result headings from glyph advances",
@@ -8593,6 +8648,20 @@
         "scripts/check-native-globe-effects.py"
       ],
       "limits": "Live globeCircle produces i*64 signed fixed-point sine/cosine samples for the native 32-segment caller; signed wrapping and projection are the consumer. Variable divisor/non-ring call domains are outside this static scope."
+    },
+    {
+      "address": "0049beb0",
+      "status": "partial",
+      "scope": "Provide the original loading mask to the loading screen",
+      "sources": [
+        "app/original-loading-screen.tsx",
+        "app/original-loading-art.json"
+      ],
+      "evidence": [
+        "decomp/generated/0049beb0.c",
+        "engineering/function-audit-p109.md"
+      ],
+      "limits": "Only the loadlog2.dat mask data and transparency geometry are covered. File I/O, native drawing, GPU output and resource release are excluded."
     },
     {
       "address": "0049c1a0",
@@ -8665,6 +8734,20 @@
         "decomp/generated/0041ebf0.c"
       ],
       "limits": "Ordinary positive elapsed time contributes delta times 64 and drives the globe phase by the shifted value. The exact CPU sink also exposes the missing original cap on a long delta; skip flags, FPS sampling, the separate native camera consumer and rendering are excluded."
+    },
+    {
+      "address": "0049cfe0",
+      "status": "partial",
+      "scope": "Select a 24-update target for the active authored M3 flyby",
+      "sources": [
+        "app/flyby.ts",
+        "app/scene-camera-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0049cfe0.c",
+        "engineering/function-audit-p109.md"
+      ],
+      "limits": "Only the admitted M3 target of 24 is supported. No native busy-wait, other rate flags, callback interval, or pre-admission pose credit."
     },
     {
       "address": "0049d070",
@@ -9581,6 +9664,20 @@
         "engineering/function-audit-p54.md"
       ],
       "limits": "Actual headless GameScene terrain rebuild reprojects affected authored M6 tree, distant control constant. Native flags, flood handling, retirement and browser presentation not established."
+    },
+    {
+      "address": "004a8220",
+      "status": "missing",
+      "scope": "Apply the linked Whirlwind debris phase after source-preserving collapse",
+      "sources": [
+        "app/building-debris.ts",
+        "app/tornado-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004a8220.c",
+        "engineering/function-audit-p109.md"
+      ],
+      "limits": "Controlled Whirlwind destruction produces free-flight fragments, without the original source backlink and guarded phase. Ordinary collapse and native spiral visuals are excluded."
     },
     {
       "address": "004a8370",
@@ -14657,6 +14754,20 @@
       "limits": "Original directly checks its picking flag and mode. With a controlled hit and ordinary-play context on authored Mission 1, current pointer admission opens a real person panel only in neutral mode, not with Blast armed. Not all mode or picker states, native flag ownership, modifier table, hit resolution or rendered output."
     },
     {
+      "address": "004fefa0",
+      "status": "partial",
+      "scope": "Finish an ordinary drag selection on matching primary release",
+      "sources": [
+        "app/drag-selection.ts",
+        "app/scene-input-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004fefa0.c",
+        "engineering/function-audit-p109.md"
+      ],
+      "limits": "Ordinary release only. Supplied terrain bounds are not evidence of native hit testing, queue/ABI equivalence, mode 15, selection rendering or neighboring placement action 0x77."
+    },
+    {
       "address": "004ff150",
       "status": "missing",
       "scope": "Dispatch the default ordinary Shift-primary press to release the first resident from an owned occupied Hut",
@@ -14671,6 +14782,47 @@
         "decomp/research/owned-hut-shift-eject-gap.md"
       ],
       "limits": "Two controlled real pointer-handler fixtures retain the admitted resident despite a supplied owned-Hut hit. Original binding and dispatch proved statically; no browser hit test, special mode, release binding or generic exit claim."
+    },
+    {
+      "address": "004ff1d0",
+      "status": "missing",
+      "scope": "Unload an occupied vehicle on Shift+primary release with no selection",
+      "sources": [
+        "app/scene-input-runtime.ts",
+        "app/vehicle-panel.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004ff1d0.c",
+        "engineering/function-audit-p109.md"
+      ],
+      "limits": "The port’s no-selection release does not pick or unload the occupied vehicle; panel unload is a positive control, not an equivalent binding. No native execution, landing, multi-seat or general unload claim."
+    },
+    {
+      "address": "004ff3f0",
+      "status": "partial",
+      "scope": "Retain the inspected vehicle across a matching release and clear the owner off-target",
+      "sources": [
+        "app/scene-input-runtime.ts",
+        "app/object-panels.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004ff3f0.c",
+        "engineering/function-audit-p109.md"
+      ],
+      "limits": "Tested on an authored empty Boat with supplied picks. The persistent panel record is distinct from inspected ownership. No hit detection, native flags, original execution or panel timing claim."
+    },
+    {
+      "address": "004ff460",
+      "status": "partial",
+      "scope": "Deselect on an ordinary right-button release",
+      "sources": [
+        "app/scene-input-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004ff460.c",
+        "engineering/function-audit-p109.md"
+      ],
+      "limits": "Ordinary unmasked release only. Escape, native mode 16, previous-group restoration, command routing and queue ABI are not credited."
     },
     {
       "address": "004ff480",
@@ -15704,6 +15856,20 @@
       "limits": "The retained original probe directly compares damage and separately advances only the marked projectile through the movement wrapper, observing a nonlethal hit and a deletion request for that shot. The controlled remake Mission 1 attack exercises the marked hit and retires its marked shot. This does not establish matching damage amounts, movement, both projectiles retiring in the original, lethality, or range."
     },
     {
+      "address": "005149f0",
+      "status": "missing",
+      "scope": "Deform the terrain during ordinary Angel summoning",
+      "sources": [
+        "app/angel.ts",
+        "app/angel-presentation.ts"
+      ],
+      "evidence": [
+        "decomp/generated/005149f0.c",
+        "engineering/function-audit-p109.md"
+      ],
+      "limits": "The tested summon leaves terrain heights unchanged rather than applying the original model-69 ring phase. This excludes general Angel behavior, visual waves, timing and native runtime."
+    },
+    {
       "address": "00515180",
       "status": "partial",
       "scope": "Visit the Teleport controller and relocate the tribe Shaman in the lowest nonnegative band",
@@ -15838,6 +16004,20 @@
       "limits": "A controlled normal fight submits the centered default-color atlas rectangle with matching turn and encounter controls. Not pixel/browser verification, natural campaign combat, native x86, clipping, tint paths or the generic queue ABI."
     },
     {
+      "address": "00516370",
+      "status": "partial",
+      "scope": "Submit the occupied building-slot shadow at the base sprite offset (+1,+1)",
+      "sources": [
+        "app/building-panels.ts",
+        "app/object-panels.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00516370.c",
+        "engineering/function-audit-p109.md"
+      ],
+      "limits": "Geometry and atlas identity only. No credit for tint pixels, clipping, native palette setup, other panel states, or browser picking."
+    },
+    {
       "address": "00516430",
       "status": "partial",
       "scope": "Pass explicit rectangle size for selected-person arrow",
@@ -15912,6 +16092,20 @@
         "scripts/check-native-tooltip-fill.py"
       ],
       "limits": "Original x86 emits a single 268 by 46 untextured quad with RGB 191,111,23; real Mission 1 pointer hover at the same viewport has the same box size and painted interior RGB. No glyph, border artwork, absolute position, edge raster or complete screenshot parity claim."
+    },
+    {
+      "address": "00516b80",
+      "status": "partial",
+      "scope": "Read both bitmap glyph dimensions on the gated English tooltip route",
+      "sources": [
+        "app/hud-font.ts",
+        "app/tooltip-layout.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00516b80.c",
+        "engineering/function-audit-p109.md"
+      ],
+      "limits": "Two-word glyph dimensions only on the alternate selector branch. Default backend, other locales, tooltip placement, text ABI and rendered pixels are outside scope."
     },
     {
       "address": "00517290",
