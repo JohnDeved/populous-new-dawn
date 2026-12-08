@@ -2055,6 +2055,37 @@
       "limits": "Authored M1 and M10 trees each emit six marker vertices; absent, exhausted and off-rim controls emit none. No native cell queue, width-specific path or pixel parity."
     },
     {
+      "address": "0041e460",
+      "status": "missing",
+      "scope": "Submit an ordinarily initialized regular fight marker to the globe draw queue",
+      "sources": [
+        "app/combat-runtime.ts",
+        "app/globe-renderer.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0041e460.c",
+        "decomp/generated/0041deb0.c",
+        "engineering/function-audit-p132.md"
+      ],
+      "limits": "The original class-10/model-8 initializer sets the special globe admission flag. Actual port fight allocation under supplied M10 combat admission yields no change in globe Canvas submission, with seen and unseen controls. No native execution, natural encounter, or pixel claim."
+    },
+    {
+      "address": "0041e4e0",
+      "status": "missing",
+      "scope": "Submit admitted Swarm particle offsets to the globe draw queue",
+      "sources": [
+        "app/world-effects.ts",
+        "app/globe-renderer.ts",
+        "app/scene-camera-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0041e4e0.c",
+        "decomp/generated/0041deb0.c",
+        "engineering/function-audit-p132.md"
+      ],
+      "limits": "Actual supplied M1 Swarm cast yields 60 children and no overview submission; a nearby spell trail is a positive control. The separate ground-view effect is hidden in overview. No claim about native pixel or offset equivalence."
+    },
+    {
       "address": "0041e560",
       "status": "partial",
       "scope": "Project live class-7/model-3 Blast trail XY for the globe stamp",
@@ -4791,6 +4822,23 @@
       "limits": "Committed native timeline observes actual flags, packed value and signed duration at the downstream 0044d7f0 boundary but skips that UI operation. Live kind 5 resolves flags/value into an object and passes duration to scene tooltip ownership, not to original global storage."
     },
     {
+      "address": "0044a050",
+      "status": "missing",
+      "scope": "Dispatch the dedicated dialog request for a supplied kind-6 flyby ordinal",
+      "sources": [
+        "app/flyby.ts",
+        "app/campaign-runtime.ts",
+        "app/campaign-message-modal.ts",
+        "app/page.tsx"
+      ],
+      "evidence": [
+        "decomp/generated/0044a050.c",
+        "decomp/generated/00449240.c",
+        "engineering/function-audit-p132.md"
+      ],
+      "limits": "Exact port consumes a supplied kind-6 value without a dedicated dialog request, while the paired kind-5 tooltip control emits. No authored opcode-1215 trigger, browser screenshot, or native execution."
+    },
+    {
       "address": "0044a070",
       "status": "partial",
       "scope": "Carry prior X velocity into the next active authored flyby profile",
@@ -4804,6 +4852,20 @@
         "tests/live-authored-flyby-profile-and-zoom.test.mjs"
       ],
       "limits": "The original scalar planner is differentially exercised; actual authored Mission 3 checks the second X profile and resulting camera position. No alternate modes, fault inputs, complete flyby ownership, platform precision or visual claim."
+    },
+    {
+      "address": "0044a1e0",
+      "status": "partial",
+      "scope": "Retire a kind-5 or kind-6 flyby on its first active visit and advance its counter once",
+      "sources": [
+        "app/flyby.ts"
+      ],
+      "evidence": [
+        "decomp/generated/0044a1e0.c",
+        "decomp/generated/00449320.c",
+        "engineering/function-audit-p132.md"
+      ],
+      "limits": "Exact stepFlyby retires the active track and increments once; inactive, sibling, and later-visit controls stay unchanged. No claim about native visual, initialization, or modal behavior."
     },
     {
       "address": "0044a1f0",
