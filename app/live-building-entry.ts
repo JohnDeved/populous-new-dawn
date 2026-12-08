@@ -312,7 +312,12 @@ function context(w: World) {
     buildings,
     tribes,
     orders: w.buildingOrders,
-    towerTribes: 0,
+    get towerTribes() {
+      return w.spyTowerDirtyTribes ?? 0
+    },
+    set towerTribes(mask: number) {
+      w.spyTowerDirtyTribes = mask
+    },
     turn: w.turn,
     playerTribe: w.manaWorld.playerTribe,
     buildingAt: (cell: number) =>
@@ -415,8 +420,13 @@ export function isDismantling(w: World, u: Unit) {
 export function dismantleBuilding(w: World, b: Building) {
   if (w.inputMask || w.land.landFlags & 0x800 || b.team !== 'blue' || b.hp <= 0) return
   const admission = buildingAdmission(w, b),
-    ctx = context(w)
-  toggleDismantling(w.buildingOrders, ctx.people, admission, !(admission.activity & 0x8000), {
+    ctx = context(w),
+    enabled = !(admission.activity & 0x8000)
+  // Salvage reduces progress, and a canceled order can resume after doing so.
+  // Remember that this carrier was complete until the terminal callback consumes it.
+  if (enabled && admission.model === 4 && b.progress >= 1 && !b.preparation)
+    b.dismantlingCompletedTower = true
+  toggleDismantling(w.buildingOrders, ctx.people, admission, enabled, {
     buildingAt: ctx.buildingAt,
     assign: (id, order) => {
       const u = w.units.find(u => u.id === id)!,
@@ -634,6 +644,9 @@ export function stepBuildingEntry(w: World, u: Unit, b?: Building) {
             },
             removePlan: () => {}, // The live damage plan is owned by the building object.
             removeBuilding: () => {
+              if (state.model === 4 && b.dismantlingCompletedTower)
+                ctx.towerTribes |= 1 << (state.tribe & 31)
+              delete b.dismantlingCompletedTower
               b.hp = 0
               b.dismantled = true
             },

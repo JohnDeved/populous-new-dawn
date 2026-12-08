@@ -13,7 +13,7 @@ import {
 import { moveObjectInCells } from './object-cells.ts'
 import { positionDistance, random } from './native-math.ts'
 import type { UnitKind } from './unit-kinds.ts'
-import { teamForTribe, type Effect, type Unit, type World } from './world-types.ts'
+import { teamForTribe, tribeForTeam, type Effect, type Unit, type World } from './world-types.ts'
 import rules from './original-rules.json' with { type: 'json' }
 
 const followerKinds: UnitKind[] = ['warrior', 'brave', 'preacher', 'spy', 'firewarrior']
@@ -82,6 +82,13 @@ function rebuildParticipants(w: World, fx: Effect, tribes: number[]) {
 export function startArmageddon(w: World, fx: Effect) {
   const tribes = activeTribes(w)
   if (w.land.landFlags & 0x06000000 || tribes.length < 2) return false
+  // The participant rebuild drops residents; publish their successful Tower
+  // eviction through the normal owner-mask epilogue before replacing the lists.
+  for (const b of w.buildings) {
+    if (b.kind !== 'tower' || b.hp <= 0 || b.progress < 1 || !b.admission?.inside) continue
+    const tribe = tribeForTeam(b.team)
+    if (tribe >= 0 && tribe < 4) w.spyTowerDirtyTribes = (w.spyTowerDirtyTribes ?? 0) | (1 << tribe)
+  }
   const center = nativePosition(w, fx)
   center.x = (center.x & 0xfe00) + 0x100
   center.y = (center.y & 0xfe00) + 0x100
