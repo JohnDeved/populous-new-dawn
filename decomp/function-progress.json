@@ -4297,6 +4297,20 @@
       "limits": "Only original dispatcher case 0x7e. At authored Mission 10 turn 130 the ordinary scatter entry acts on one of two selected registered player Warriors while the supplied flags2 protection bit keeps the other out, and an unselected Warrior retains state. The browser also has additional owner guards. No native state layouts, other dispatcher cases, keyboard DOM, or scatter continuation parity."
     },
     {
+      "address": "00442480",
+      "status": "partial",
+      "scope": "End active Angel follow on admitted ordinary Shaman portrait selection",
+      "sources": [
+        "app/scene-input-runtime.ts"
+      ],
+      "evidence": [
+        "decomp/generated/00442480.c",
+        "tests/shaman-portrait-angel-follow.test.mjs",
+        "decomp/research/2026-12-09-portrait-and-m13-objective.md"
+      ],
+      "limits": "Mission 5 supplied shrine approach, then an ordinary command summons the Angel. An ordinary Shaman portrait click clears follow without moving the camera, including if the Shaman is already selected. Shift, other portrait, blocked and unarmed controls are separate. Native registry and flag writes, equal registry target, other callers and native runtime are not established."
+    },
+    {
       "address": "004424b0",
       "status": "partial",
       "scope": "Camera keyboard movement and decay",
@@ -12373,6 +12387,20 @@
         "engineering/function-audit-p79.md"
       ],
       "limits": "The actual selector CPU submission matched independent native ring triangle counts at two radii and its own indexed-to-flat positions. Native x87 coordinate parity, GPU/raster behavior and camera setup are unverified."
+    },
+    {
+      "address": "004e4f40",
+      "status": "partial",
+      "scope": "Grant Mission 13’s alternate Balloon Hut unlock when registered Yellow population reaches zero at the eligible objective check",
+      "sources": [
+        "app/tribe-turns.ts"
+      ],
+      "evidence": [
+        "decomp/generated/004e4f40.c",
+        "tests/mission13-objective-balloon-hut.test.mjs",
+        "decomp/research/2026-12-09-portrait-and-m13-objective.md"
+      ],
+      "limits": "Controlled defeat of the seven authored Yellow people unlocks valid placement at turn 32 after the turn-31 restore, with Green still present. Untouched and land flag 8 controls remain locked, and turn-48 saves retain the result. Generic objectives, the native pending-bit protocol, the Vault path, native runtime and browser save persistence are excluded."
     },
     {
       "address": "004e5530",
