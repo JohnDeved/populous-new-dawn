@@ -843,7 +843,18 @@ export function chooseFollowers(
     if (modifiers.shiftKey) mode = 'all'
     else if (modifiers.ctrlKey && model !== 7) mode = 'five'
     if (category) selectFollowerTask(w, model, category, scene.cameraPosition, mode)
-    else selectFollowers(w, model, scene.cameraPosition, mode)
+    else {
+      const tracked = scene.trackedAngelId
+      // Ordinary Shaman selection (0x7d → 0x442480) replaces a different
+      // tracking target. Use the same admission as the single HUD selector.
+      const shaman =
+        typeof tracked === 'number' && model === 7 && mode === 'single'
+          ? hudPeople(w).find(p => p.model === 7 && !(p.flags4 & 0x880))
+          : undefined
+      selectFollowers(w, model, scene.cameraPosition, mode)
+      if (shaman && shaman.id !== tracked && w.selected.includes(shaman.id))
+        scene.trackedAngelId = null
+    }
   }
   scene.onChange()
 }
