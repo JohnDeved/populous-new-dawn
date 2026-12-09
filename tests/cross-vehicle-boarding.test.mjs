@@ -70,6 +70,29 @@ test('ordinary nearby cross-craft boarding preserves the person and cleans later
   assert.equal(active.references, 0)
   assert.equal(following.references, 0)
   assert.ok(person.commands.every(id => !id))
+  // Moving the driver out leaves a vacancy: the passenger takes slot zero,
+  // and its former slot clears without shrinking the physical seat array.
+  const driverTransfer = structuredClone(w),
+    untouched = structuredClone(w),
+    destination = driverTransfer.vehicles.find(v => v.id === first.id),
+    source = driverTransfer.vehicles.find(v => v.id === second.id),
+    unchanged = untouched.vehicles.find(v => v.id === second.id)
+  assert.ok(destination && source && unchanged)
+  const driver = source.passengers[0]
+  assert.equal(driver, 76)
+  cancelInteraction(driverTransfer)
+  selectUnit(driverTransfer, driver)
+  assert.ok(command(driverTransfer, { ...browserPosition(destination), id: destination.id }))
+  assert.deepEqual(source.passengers, [76, 71], 'the command has not yet changed the seats')
+  tick(driverTransfer, 1 / 12)
+  tick(untouched, 1 / 12)
+  assert.deepEqual(destination.passengers, [76])
+  assert.equal(destination.passengerCount, 1)
+  assert.deepEqual(source.passengers, [71, 0])
+  assert.equal(source.passengerCount, 1)
+  assert.deepEqual(unchanged.passengers, [76, 71])
+  assert.equal(unchanged.passengerCount, 2)
+
   // The same real passenger can transfer back while not driving its current craft.
   cancelInteraction(w)
   selectUnit(w, unit.id)
