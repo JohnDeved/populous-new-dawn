@@ -130,3 +130,23 @@ and the adjacent raw static packet. That packet's `/tmp` paths describe the
 research run; its reconstruction PNGs are source-art previews, not game captures.
 No native process was executed. Existing campaign, profile, checkpoint, mission
 loading/retry and menu ownership are unchanged.
+
+## Western English title widths (`00527b10`)
+
+In the native static call chain the selector at `0047e951` invokes the
+Western descriptor at `0059c328`, leading to `004296b0`. Decoding the verified
+Western `Felo20we.spr` and English `LANG00` inputs yields widths of
+200, 139 and 170 pixels for title IDs 610, 640 and 647. A deliberately
+off-by-one glyph-index control instead gives 188, 133 and 144.
+
+The shipped PNG dimensions and runtime title metadata match the three
+expected widths. `SelectorTitle` in `app/world-selector-text.tsx` uses that
+metadata for the displayed width. The existing
+`tests/world-selector-text.test.mjs` checks the metadata and PNG dimensions.
+The source SHA-256 values for the sprite and English text bank, respectively:
+`9179950e0b53e1d27a6864ef5848af5fff95883c531b328ae3ba2889111f11ee` and
+`e826c478746d666a3ea9ea36cb7804d1d226d5f83084230987b1de293066cf7d`.
+
+Credit is limited to these three precomposed widths. It does not cover
+native execution or dynamic dispatch, arbitrary strings, other languages,
+pixel centering or results-screen statistics.
