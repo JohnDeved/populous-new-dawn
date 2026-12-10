@@ -740,20 +740,36 @@ export function installInputListeners(scene: GameScene, minimap: HTMLCanvasEleme
     if (document.hidden) pause()
   })
   scene.listen(minimap, 'pointerdown', e => {
-    if ((e as PointerEvent).button !== 0 || scene.world.inputMask || scene.messageModal) return
-    const p = e as PointerEvent,
-      rect = minimap.getBoundingClientRect()
+    const p = e as PointerEvent
+    if (p.button !== 0 || scene.world.inputMask || scene.messageModal) return
+    const rect = minimap.getBoundingClientRect(),
+      { width, height } = scene.mini
+    if (
+      !Number.isFinite(rect.width) ||
+      !Number.isFinite(rect.height) ||
+      rect.width <= 0 ||
+      rect.height <= 0 ||
+      width <= 0 ||
+      height <= 0
+    )
+      return
+    const point = {
+      x: ((p.clientX - rect.left) / rect.width) * width,
+      y: ((p.clientY - rect.top) / rect.height) * height,
+    }
+    // The original Scanner Map accepts an inclusive circle in its local coordinates.
+    const centerX = Math.trunc(width / 2) - 2,
+      centerY = Math.trunc(height / 2) - 2,
+      radius = Math.max(centerX, centerY)
+    if (!((point.x - centerX) ** 2 + (point.y - centerY) ** 2 <= radius ** 2)) return
     scene.focus(
       browserPosition(
         minimapPick(
-          scene.mini.width,
-          scene.mini.height,
+          width,
+          height,
           nativePosition(scene.world, scene.viewPoint),
           Math.round((scene.cameraBearing * 1024) / Math.PI),
-          {
-            x: ((p.clientX - rect.left) / rect.width) * scene.mini.width,
-            y: ((p.clientY - rect.top) / rect.height) * scene.mini.height,
-          }
+          point
         )
       ),
       { animate: true }
