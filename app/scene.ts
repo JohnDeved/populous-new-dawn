@@ -565,7 +565,7 @@ export class GameScene {
     this.renderer.setClearColor(0x172c36, 0)
     this.renderer.domElement.setAttribute(
       'aria-label',
-      'Island battlefield. Click to select, right-click to move, drag to select a group.'
+      'Island battlefield. Click to select or move; right-click to deselect or cancel; drag to select a group.'
     )
     this.renderer.domElement.tabIndex = 0
     this.renderer.domElement.className = 'battlefield'
