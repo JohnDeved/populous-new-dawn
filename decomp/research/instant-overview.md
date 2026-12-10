@@ -151,3 +151,30 @@ angle saved at entry, and the reverse also holds.
 
 Evidence type: static disassembly. This is not an original-game execution witness,
 browser acceptance or parity claim.
+
+## Plain Enter while a right-button drag is held
+
+This check concerns the animated exit, not the Shift/Ctrl chord described above.
+Native comparison is static against `D3DPopTB.exe` SHA-256
+`3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f`.
+The ordinary Enter action (0x15) reaches `00418890` on the checked mode-2 path
+and calls `0041fb10`. That wrapper loads the globe object and tail-jumps to
+`0042d380`, which clears the drag latch at globe offset `+0x4c`.
+This does not assess the alternate caller or the separate pointer-up path.
+
+The checked browser app tree was `e9eae7a5156e90f3b04028ce0ea5c5d75e2685fd`.
+On stock Mission 1, after dismissing the initial message and skipping the
+introduction, a trusted right press on the map disc and eight pointer moves
+produced a live drag (velocity 64,64). A trusted unmodified Enter then started
+exit and cleared dragging (velocity 0,0) while the recorded mouse buttons still
+equaled 2, before the release. Ground view returned after exit. With the same
+input sequence off the disc, the right press did not acquire a drag; Enter
+still exited. The off-disc run controls drag acquisition, not exit.
+
+The page's shortcut handler delegates to the scene's animated overview path;
+`leaveOverview` in `app/scene-camera-runtime.ts` clears the drag before the
+morph. The pointer-up clear in `app/scene-input-runtime.ts` is separate.
+The port's velocity observation does not establish native inertia, timing or
+pixels. Browser witness SHA-256 (harness, then stdout):
+`180d01f00a44dbeb596d7ca3f6031ab08b2aa8f2a10dacec3604d1ac021533d4`,
+`3f4a39b0b7d80130123d965f4507a165eac01fd1bdd63b61bc3cea776d071d36`.
