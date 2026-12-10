@@ -8,7 +8,7 @@ try {
   await page.evaluate(() => { const s=window.testScene;s.world.speed=0;s.focus({x:2,z:30}) })
   // The opening campaign message owns gameplay keys (1, f); collapse it publicly first.
   await collapseCampaignMessages(page)
-  const canvas=page.getByLabel('Island battlefield. Click to select, right-click to move, drag to select a group.',{exact:true})
+  const canvas=page.getByLabel('Island battlefield. Click to select or move; right-click to deselect or cancel; drag to select a group.',{exact:true})
   await canvas.hover()
   await page.keyboard.down('q');await page.waitForTimeout(180);await page.keyboard.up('q')
   await page.mouse.wheel(0,-240)
