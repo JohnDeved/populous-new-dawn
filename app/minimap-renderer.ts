@@ -17,6 +17,7 @@ export class MinimapRenderer {
   art = new Image()
   tinted = new Map<string, HTMLCanvasElement>()
   revision: unknown
+  private visibilityRevision?: number
   fog = false
 
   constructor() {
@@ -31,7 +32,8 @@ export class MinimapRenderer {
     textures: TerrainTextures,
     center: { x: number; y: number },
     heading: number,
-    revision: unknown
+    revision: unknown,
+    visibilityRevision?: number
   ) {
     const bounds = canvas.getBoundingClientRect(),
       width = Math.max(1, Math.trunc(bounds.width)),
@@ -44,7 +46,11 @@ export class MinimapRenderer {
       }
       this.revision = undefined
     }
-    if (this.revision !== revision || this.fog !== fog) {
+    if (
+      this.revision !== revision ||
+      this.fog !== fog ||
+      (fog && this.visibilityRevision !== visibilityRevision)
+    ) {
       const brightness = Uint8Array.from(world.land.heights, (_, i) =>
           terrainBrightness(world.land, i, [147, 147, 147])
         ),
@@ -53,6 +59,7 @@ export class MinimapRenderer {
       this.terrain.getContext('2d')!.putImageData(new ImageData(pixels, width, height), 0, 0)
       this.revision = revision
       this.fog = fog
+      this.visibilityRevision = visibilityRevision
     }
     const source = this.source.getContext('2d')!,
       ctx = canvas.getContext('2d')!,

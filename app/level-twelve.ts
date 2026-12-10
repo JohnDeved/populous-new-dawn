@@ -2,6 +2,7 @@
 export default {
   sourceSha256: '9e59947f8e4c9cbdbed386f432f4fca8f080f64c197bd99a5dc569beae05114b',
   headerSha256: 'd9d72fb5ee6e8bfbf1a19a6396e8d44b3caea928346622c2b398073c138a2184',
+  authoredFogOfWar: false,
   header: [
     237, 24, 194, 255, 179, 33, 252, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 225, 255, 0, 0,

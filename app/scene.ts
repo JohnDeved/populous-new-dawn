@@ -39,6 +39,7 @@ import {
   type WorshipHudBridge,
 } from './scene-worship-acquisition.ts'
 import { MinimapRenderer } from './minimap-renderer.ts'
+import { terrainVisibilityRevision } from './terrain-exploration.ts'
 import {
   HOME,
   SPELLS,
@@ -937,7 +938,8 @@ export class GameScene {
         this.terrainTextures,
         nativePosition(this.world, this.viewPoint),
         Math.round((this.cameraBearing * 1024) / Math.PI),
-        this.terrainAtlasState
+        this.terrainAtlasState,
+        terrainVisibilityRevision(this.world.land.flags)
       )
   }
   soundEnvironment(): SoundEnvironment {
