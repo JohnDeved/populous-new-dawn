@@ -723,12 +723,25 @@ export function placeBuilding(w: World, kind: BuildingKind, p: Point, retain = f
   return true
 }
 
+// A reincarnated Shaman can stand on the Prison cell without being its captive.
+// This gate is only for ordinary Blast; the earned Volcano path remains intact.
+export function ordinaryCaptiveBlastBlocked(w: World, spell: Spell, shaman?: Unit) {
+  if (spell !== 'blast' || w.manaWorld.gameFlags & 32) return false
+  const caster = shaman ?? w.units.find(u => u.team === 'blue' && canOrder(u) && isShaman(u))
+  return (
+    caster?.inside != null &&
+    w.buildings.some(b => b.id === caster.inside && b.hp > 0 && b.kind === 'prison')
+  )
+}
+
 // Shared browser target adapter: cursor feedback and click rejection must agree.
 export function spellTargetError(w: World, spell: Spell, p: Point) {
   const spec = SPELLS.find(s => s.id === spell),
     shaman = w.units.find(u => u.team === 'blue' && canOrder(u) && isShaman(u))
   if (!spec) return { code: -1, message: '' }
   if (!shaman) return { code: -1, message: 'Your shaman is reincarnating.' }
+  if (ordinaryCaptiveBlastBlocked(w, spell, shaman))
+    return { code: -1, message: 'Your shaman must escape the Prison before casting Blast.' }
   if (
     shaman.lift > 0 ||
     shaman.casting ||
