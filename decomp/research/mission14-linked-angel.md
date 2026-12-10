@@ -69,7 +69,9 @@ Successful cast allocation is class 11/model 13, owner Blue/0, at the target cel
 
 After six native `FUN_004c1d10` (`0x004c1d10`) visits, the class-11 cast object allocates a class 8/model 1 projectile owner Blue/0 at the shaman's `[16384,16384,320]`, then raises its launch point to `[16384,16384,416]` (`+96`) and aims at `[8448,8448,0]`.
 
-The checked-in `FUN_004dd700` movement export establishes up to 20 movement steps at 70 native units per visit with arrival when each coordinate is within 108; the probe did not run that transit loop. On impact, the native chain demonstrated:
+The checked-in exports route the class-8/model-1 projectile through state 1 of [`004bae30`](../generated/004bae30.c) to [`004baf00`](../generated/004baf00.c). The initializer [`004bab10`](../generated/004bab10.c) sets a limit of 20 substeps per processing visit and a movement budget of 1,400 native units. The mover derives a magnitude of 70 per substep and checks for arrival before advancing: the absolute difference on each of the three axes must be strictly less than 108. [`004dd700`](../generated/004dd700.c) instead creates a class-1/model-8 Angel split child.
+
+The Mission 14 checker did not replay projectile transit or split activation. It supplied projectile loss, then observed the native effect-allocation chain:
 
 1. class 7/model 19 effect, owner Blue/0, exact cast target;
 2. `FUN_00512240` (`0x00512240`) creates class 7/model 72 presentation, same owner/position, and requests cue `0xd9` (217);
