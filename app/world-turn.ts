@@ -331,6 +331,7 @@ import {
   leaveLiveBuilding,
   beginLivePersonPass,
   stepLivePerson,
+  stepLiveWildShore,
   stepOwnedLiveImpulse,
   resumeLiveSeatedFlight,
   registerLivePerson,
@@ -606,6 +607,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
   // scheduled visit is on the following turn; a producer can also process immediately.
   const effectCount = w.effects.length,
     terrainCenters: { cell: number; radius: number }[] = []
+  let wildShoreEntries: Set<LivePerson> | undefined
   const queueErosionTerrain = (cell: number) => {
     queueTerrain(w.land, cell, 6, 1, terrainTextures)
     terrainCenters.push({ cell, radius: 6 })
@@ -765,7 +767,14 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       })
       if (!alive) fx.duration = fx.age
     }
-    if (fx.convertWild && !stepLiveConvertWild(w, fx)) fx.duration = fx.age
+    if (
+      fx.convertWild &&
+      !stepLiveConvertWild(w, fx, p => {
+        wildShoreEntries ??= new Set()
+        wildShoreEntries.add(p)
+      })
+    )
+      fx.duration = fx.age
     if (fx.volcano) {
       const cellOf = (p: Point) => {
         const position = nativePosition(w, p)
@@ -1410,6 +1419,11 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         u.hp = 0
         continue
       }
+      if (
+        u.team === 'wild' &&
+        stepLiveWildShore(w, u, !!u.native && !!wildShoreEntries?.has(u.native))
+      )
+        continue
       if (u.native?.state === 30) {
         const next = stateAfterTransportRest(u.native, w.manaWorld.gameFlags)
         if (next) changeLivePersonState(w, u, next)
