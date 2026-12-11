@@ -1,6 +1,8 @@
 """From repo root: python -B THIS.py EXE --trace NEW.json.
 Run native harvest phase 3 through cue enqueue, frame gating and playback request.
 Supply a reached tree, animation list, UI/audio settings, listener and device replies.
+Arrival controls start at the phase 2 goal with 100 timber and intercept footprint writes.
+The scheduler order is supplied, as are the initial frames and counters.
 Supply the listed alternative frames, object changes and owner invalidation separately.
 No Windows, physical device, real-time cadence, route solver or full world loop.
 """
@@ -73,7 +75,7 @@ def probe(name, initial=0, seed=123):
             raise
         assert cpu.reg_read(UC_X86_REG_EIP) == STOP
     steps, events, allocated = [], [], {}
-    # Observe original calls in place. Only allocator, clock and device calls return early.
+    # Observe original calls in place. Footprints, allocator, clock and device calls return early.
     observers = {0x4d50d0:0, 0x4d4040:2, 0x4ee700:3, 0x48a050:3,
                  0x48abb0:0, 0x48b100:0, 0x48ae00:1, 0x48ad50:1, 0x48c0c0:0,
                  0x48be50:0, 0x4ee7b0:1}
@@ -86,7 +88,9 @@ def probe(name, initial=0, seed=123):
             events.append([hex(a)] + params(observers[a]))
             return
         result, pop = 0, 0
-        if a == 0x55aca0:
+        if a == 0x4bf630:
+            events.append(['footprint',params(1)[0]])
+        elif a == 0x55aca0:
             length, = params(1)
             result = 0x2010000 + 0x100 * len(allocated)
             assert length <= 256
@@ -118,7 +122,7 @@ def probe(name, initial=0, seed=123):
         c.reg_write(UC_X86_REG_EAX, result)
         c.reg_write(UC_X86_REG_EIP, read(sp))
         c.reg_write(UC_X86_REG_ESP, sp + 4 + pop)
-    for a in [*observers, 0x55aca0, 0x55ad50, STUB, *(STUB+i for i in slots)]:
+    for a in [*observers, 0x4bf630, 0x55aca0, 0x55ad50, STUB, *(STUB+i for i in slots)]:
         cpu.hook_add(unicorn.UC_HOOK_CODE, hook, begin=a, end=a)
     write(0xd0c784, 'I', STUB)
     write(0x89ce71, 'I', DEVICE)
@@ -199,7 +203,7 @@ def probe(name, initial=0, seed=123):
             assert s['events'][5][3]['sample'] == 16 + r % 5
         else:
             r = before['rng'][0]
-        assert s['rng'] == [r,789]
+        assert s['rng'] == [r,saved_game_rng]
         if expected in ('cancel','retire','reject'):
             assert 'cue' not in s and s['count'] == 0 and not read(HEAD)
             if name not in ('owner-dead','owner-empty'):
@@ -212,9 +216,30 @@ def probe(name, initial=0, seed=123):
                 assert s['flags'] == '0x118'
         return s
 
+    # A reached carry route advances once between the arrival and work visits.
+    # The movement initializer consumes one game RNG draw before audio begins.
+    if name.startswith('arrival'):
+        write(P+0x2d,'BB',2,10)
+        write(P+0xc,'I',0)
+        write(P+0x4f,'HH',7936,3328)
+        call(0x4d4f40,P)
+        first = snap('carry')
+        assert first['obj'] == 72 and first['f2'] == initial, first
+        call(0x4340a0,P,ORDER)
+        assert read(P+0x2d,'B')==3 and read(P+0xc)&0x40000000
+        assert not read(HEAD)
+        snap('at tree')
+        call(0x48a900)
+        call(0x4ee770)
+        mid=snap('between visits')
+        assert mid['events']==[['0x4ee7b0',P],['footprint',P]], mid
+        initial=(initial+1)%4
+        assert mid['f2']==initial and mid['obj']==72,mid
+        write(P+0x2e,'B',11)
     snap('supplied')
     call(0x4340a0, P, ORDER)
     s = snap('harvest')
+    saved_game_rng = rng(789) if name.startswith('arrival') else 789
     assert s['timer'] == 19 and s['obj'] == 88 and s['f2'] == initial, s
     assert ['0x48a050', P, 1, 16] in s['events']
     assert s["events"][:4] == [["0x4d50d0"],["0x4d4040",P,27],["0x4ee700",P+0x33,14,88],["0x48a050",P,1,16]]
@@ -222,7 +247,7 @@ def probe(name, initial=0, seed=123):
         assert not read(HEAD) and s['count'] == s['ownerFlag'] == 0 and s['rng'] == [seed,789]
         return steps
     assert (s['owner'],s['cue'],s['bound'],s['flags']) == (120,1,88,'0x118')
-    assert s['rng'] == [rng(seed),789] and s['sample'] == 16 + rng(seed) % 5
+    assert s['rng'] == [rng(seed),saved_game_rng] and s['sample'] == 16 + rng(seed) % 5
     # 004a4960 invokes audio before conditional animation. Drive both explicitly.
     assert counts[88] == 4
     if name in ('owner-dead','owner-empty'):
@@ -275,6 +300,8 @@ def probe(name, initial=0, seed=123):
     return steps
 
 cases = {'frame'+str(i):probe('frame'+str(i), initial=i) for i in range(4)}
+for i in range(4):
+    cases['arrival'+str(i)] = probe('arrival'+str(i), initial=i)
 for key in ('disabled','owner-dead','owner-empty','changed','restore','reject','repeat','finished-changed'):
     cases[key] = probe(key)
 for seed in (0,1,3,5,11):
