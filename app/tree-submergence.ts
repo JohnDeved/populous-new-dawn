@@ -5,7 +5,7 @@ import { terrainSupportsPerson } from './person-collision.ts'
 import type { Tree } from './world-types.ts'
 import rules from './original-rules.json' with { type: 'json' }
 
-export type TreeSubmergence = {
+export interface TreeSubmergence {
   state: 1 | 2
   h: number
   dirty: boolean
@@ -13,9 +13,14 @@ export type TreeSubmergence = {
   roll: number
 }
 type Ground = Pick<NativeTerrain, 'categories' | 'flags' | 'heights'>
-type Position = { x: number; y: number }
+interface Position {
+  x: number
+  y: number
+}
 const category = (ground: Ground, point: Position) =>
   ground.categories[((point.y & 65535) >>> 9) * 128 + ((point.x & 65535) >>> 9)] & 15
+const validTip = (n: number) =>
+  Number.isInteger(n) && n >= 0 && n <= 2047 && (n <= 625 || n >= 1422)
 
 export function createTreeSubmergence(h: number): TreeSubmergence {
   return { state: 1, h, dirty: false, tilt: 0, roll: 0 }
@@ -24,7 +29,6 @@ export function createTreeSubmergence(h: number): TreeSubmergence {
 export function validTreeSubmergence(tree: Pick<Tree, 'model' | 'logs' | 'burn' | 'submergence'>) {
   const s = tree.submergence
   if (s === undefined) return true
-  const angle = (n: number) => Number.isInteger(n) && n >= 0 && n <= 2047 && (n <= 625 || n >= 1422)
   return (
     tree.model === 3 &&
     Number.isFinite(tree.logs) &&
@@ -36,8 +40,8 @@ export function validTreeSubmergence(tree: Pick<Tree, 'model' | 'logs' | 'burn' 
     s.h >= -32768 &&
     s.h <= 32767 &&
     typeof s.dirty === 'boolean' &&
-    angle(s.tilt) &&
-    angle(s.roll)
+    validTip(s.tilt) &&
+    validTip(s.roll)
   )
 }
 
@@ -50,7 +54,8 @@ export function stepModel3Submergence(ground: Ground, point: Position, tree: Tre
     tree.h = terrainPointHeight(ground, point)
     if (!terrainSupportsPerson(category(ground, point), point)) {
       tree.state = 2
-      tree.tilt = tree.roll = 0
+      tree.tilt = 0
+      tree.roll = 0
     }
     return false
   }
