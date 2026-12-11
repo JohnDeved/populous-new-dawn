@@ -115,6 +115,12 @@ export function stepSinkingBuilding(land: Pick<NativeTerrain, 'categories'>, b: 
     b.spin = clamp(b.spin, 56)
     b.angle = (b.angle + b.spin * b.spinDirection) & 2047
   }
+  tipTowardSector(b, b.direction >> 8)
+  return true
+}
+
+// 0x503e60 updates two 11-bit angles after choosing the first wet sector.
+export function tipTowardSector(b: { tilt: number; roll: number }, sector: number) {
   const [pitch, roll] = [
     [2, 0],
     [1, -1],
@@ -124,12 +130,11 @@ export function stepSinkingBuilding(land: Pick<NativeTerrain, 'categories'>, b: 
     [-1, 1],
     [0, 2],
     [1, 1],
-  ][b.direction >> 8]
+  ][sector]
   const tip = (n: number) => {
     n &= 2047
     return n < 1025 ? Math.min(625, n) : Math.max(1422, n)
   }
   b.tilt = tip(b.tilt + pitch * 8)
   b.roll = tip(b.roll + roll * 8)
-  return true
 }

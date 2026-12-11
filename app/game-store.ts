@@ -6,6 +6,7 @@ import {
 } from './clearance-checkpoint-codec.ts'
 import { validSceneryProvenance } from './scenery-provenance.ts'
 import { validTimberAge } from './timber.ts'
+import { validTreeSubmergence } from './tree-submergence.ts'
 import { validAngelPresentation } from './angel-presentation.ts'
 import { validTimberMotion } from './tornado-timber.ts'
 import { validTornadoAppearance } from './tornado-appearance.ts'
@@ -101,6 +102,7 @@ function requireCurrentCheckpoint(world: World) {
         ))) ||
     !validSceneryProvenance(world) ||
     !world.trees.every(validTimberAge) ||
+    !world.trees.every(validTreeSubmergence) ||
     !(world.objectCells.heads instanceof Float64Array) ||
     !world.secondaryEffects ||
     !world.trees.every(validTimberMotion) ||

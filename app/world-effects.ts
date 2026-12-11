@@ -18,6 +18,7 @@ import rules from './original-rules.json' with { type: 'json' }
 import modelAssets from './original-models.json' with { type: 'json' }
 import { SPELLS, TURNS_PER_SECOND } from './world-rules.ts'
 import { nativePosition } from './world-terrain-runtime.ts'
+import { createTreeSubmergence, stepModel3Submergence } from './tree-submergence.ts'
 import { browserPosition } from './world-coordinates.ts'
 import { terrainPointHeight } from './native-terrain.ts'
 import { random, short } from './native-math.ts'
@@ -364,6 +365,7 @@ export function depleteTree(w: World, tree: Tree, computer = false) {
     w.trees = w.trees.filter(current => current !== tree)
     return
   }
+  delete tree.submergence
   const remaining = replantDelay(tree.model, computer)
   if (remaining) w.replants.push({ ...nativePosition(w, tree), model: tree.model, remaining })
 }
@@ -422,6 +424,43 @@ export function stepScenery(w: World) {
   // Snapshot before tree/fire callbacks allocate this turn's new scenery.
   const fires = w.effects.filter(fx => fx.fire)
   let timberExpired = false
+  let newestQuake = 0
+  for (const fx of w.effects)
+    if (fx.earthquake?.remaining === 61) newestQuake = Math.max(newestQuake, fx.id)
+  const pending: Tree[] = []
+  let retired: Set<Tree> | undefined
+  function visitIntactTree(tree: Tree) {
+    if (tree.model === 3) {
+      const previous = tree.submergence
+      if (!previous || previous.dirty || previous.state === 2 || previous.h === 0) {
+        const point = nativePosition(w, tree)
+        const state = (tree.submergence ??= createTreeSubmergence(point.h))
+        const sinking = state.state === 2
+        if (stepModel3Submergence(w.land, point, state)) {
+          tree.logs = 0
+          retired ??= new Set()
+          retired.add(tree)
+        }
+        if (sinking) return
+      }
+    }
+    const state = {
+      model: tree.model,
+      counter: tree.counter!,
+      wood: Math.round(tree.logs * 100),
+      growth: tree.growth ?? rules.sceneryGrowth[tree.model],
+    }
+    stepTreeGrowth(state)
+    tree.logs = state.wood / 100
+    tree.growth = state.growth
+  }
+  function unlinkRetired() {
+    if (retired) {
+      const removed = retired
+      w.trees = w.trees.filter(tree => !removed.has(tree))
+      retired = undefined
+    }
+  }
   for (const tree of w.trees) {
     if (
       tree.model === 11 &&
@@ -441,15 +480,8 @@ export function stepScenery(w: World) {
       }
     }
     if (!tree.burn) {
-      const state = {
-        model: tree.model,
-        counter: tree.counter,
-        wood: Math.round(tree.logs * 100),
-        growth: tree.growth ?? rules.sceneryGrowth[tree.model],
-      }
-      stepTreeGrowth(state)
-      tree.logs = state.wood / 100
-      tree.growth = state.growth
+      if (tree.model === 3 && tree.id < newestQuake) pending.push(tree)
+      else visitIntactTree(tree)
       continue
     }
     tree.burn.wood = Math.round(tree.logs * 100)
@@ -467,6 +499,7 @@ export function stepScenery(w: World) {
     w.trees = w.trees.filter(
       tree => tree.model !== 11 || (tree.timberAge ?? 0) < LOOSE_TIMBER_LIFETIME
     )
+  unlinkRetired()
   for (const fx of fires) {
     const fire = fx.fire!
     if (fx.groundVersion !== w.landVersion) fire.groundDirty = true
@@ -495,7 +528,20 @@ export function stepScenery(w: World) {
     moveVisual(fx, fire)
     if (!alive) fx.duration = fx.age
   }
-  return timberVisits
+  if (pending.length) {
+    // 004ec898 visits later allocations first. An older tree can observe new
+    // vertex heights while terrain support still reflects the queued cell.
+    pending.sort((a, b) => a.id - b.id)
+    const visitTreesBefore = (nextEffectId: number) => {
+      while (pending.length && pending[pending.length - 1].id > nextEffectId) {
+        const tree = pending.pop()!
+        if (!tree.burn && tree.logs > 0) visitIntactTree(tree)
+      }
+      unlinkRetired()
+    }
+    return { timberVisits, visitTreesBefore }
+  }
+  return { timberVisits }
 }
 function lightPosition(w: World, f: Effect) {
   if (f.fire) return f.fire

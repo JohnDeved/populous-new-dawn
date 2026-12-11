@@ -9613,18 +9613,26 @@
     },
     {
       "address": "004a6fd0",
-      "status": "missing",
-      "scope": "Enter and advance ordinary unsupported model-3 scenery descent and retirement",
+      "status": "partial",
+      "scope": "Descend, recover or retire an ordinary detached model-3 tree after loss of terrain support",
       "sources": [
+        "app/tree-submergence.ts",
         "app/world-terrain-runtime.ts",
         "app/world-turn.ts",
-        "app/world-effects.ts"
+        "app/world-effects.ts",
+        "app/scene-terrain-runtime.ts",
+        "app/game-store.ts"
       ],
       "evidence": [
         "decomp/generated/004a6fd0.c",
-        "engineering/function-audit-p58.md"
+        "engineering/function-audit-p58.md",
+        "scripts/check-native-submerged-tree.py",
+        "scripts/check-native-quake-tree-order.py",
+        "tests/tree-submergence.test.mjs",
+        "scripts/local-render/mission14-submerged-tree.mjs",
+        "decomp/research/ordinary-tree-submergence.md"
       ],
-      "limits": "Original Earthquake supplies dirty terrain bit 4; unsupported ordinary model 3 can enter state 2 and its dispatcher descends by 16 to a -500 cutoff. Exact M3 single supplied charge through the public Earthquake command at (25,79) takes authored tree 4 from support 1, height 97 to support 0, height 0 at T68. It remains at T200 with four logs and no state-2 lifecycle; nearby supported controls and the no-charge twin remain supported. Native attachment flags are statically inferred for this neutral tree, not read from a running original. Scope excludes terrain notification, other models, or natural charge availability."
+      "limits": "The original allocator and dispatcher establish 45 visits including recovery to 96 and retirement at −512. A separate original Earthquake and allocated-list trace establishes the one-turn support delay. Stock Mission 14 spends an earned charge, retains four logs through −496, retires the tree on turn 1694 and reproduces 29 states through menu Save/Load. Burning, attached scenery, other models, full native campaign scheduling and original display output remain open."
     },
     {
       "address": "004a7170",
@@ -9782,19 +9790,23 @@
     {
       "address": "004a80b0",
       "status": "partial",
-      "scope": "Resample dirty trees and initialize recovered model-11 timber on restored ground",
+      "scope": "Resample dirty trees, admit ordinary model-3 submergence and initialize recovered loose timber",
       "sources": [
         "app/scene.ts",
         "app/scene-terrain-runtime.ts",
-        "app/tornado-timber-recovery.ts"
+        "app/tornado-timber-recovery.ts",
+        "app/tree-submergence.ts",
+        "app/world-terrain-runtime.ts"
       ],
       "evidence": [
         "decomp/generated/004a80b0.c",
         "engineering/function-audit-p54.md",
         "tests/tornado-timber-recovery.test.mjs",
-        "decomp/research/tornado-loose-timber.md"
+        "decomp/research/tornado-loose-timber.md",
+        "scripts/check-native-quake-tree-order.py",
+        "decomp/research/ordinary-tree-submergence.md"
       ],
-      "limits": "The Mission 6 terrain rebuild reprojects an authored tree. Restored model-11 timber matches three original continuations through settling and retirement. Other submerged scenery and player-triggered terrain recovery remain open."
+      "limits": "Mission 6 keeps the supported-ground projection witness. Mission 14 proves the ordinary model-3 admission after an earned Earthquake. Restored model-11 timber matches three original continuations through settling and retirement. Other models, attachments, burning-state transitions and player-triggered terrain recovery for loose timber remain open."
     },
     {
       "address": "004a8220",
