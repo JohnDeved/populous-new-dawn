@@ -84,7 +84,8 @@ export function stepLiveTornado(w: World, fx: Effect) {
         browserPosition(p)
       )
     },
-    damage: candidate => damageTornadoBuilding(w, buildings.get(candidate.id)!, tornado.tribe),
+    damage: candidate =>
+      damageTornadoBuilding(w, buildings.get(candidate.id)!, tornado.tribe, undefined, fx),
     damageScenery: candidate => damageTornadoTree(w, trees.get(candidate.id)!),
     sound: stop => {
       const event = sound(w, 163, fx, fx.id)

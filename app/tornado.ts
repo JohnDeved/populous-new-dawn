@@ -182,6 +182,35 @@ export function stepTornado(
   return true
 }
 
+// 0x49bcf0 samples the controller's current position. Each caller owns its phase advance.
+export function placeInTornado(
+  rng: { randomState: number },
+  p: Point,
+  parent: Point,
+  phase: number
+) {
+  const angle = (323 * phase) & 2047,
+    vertical = (19402 * phase) >> 8,
+    jitter = (random(rng) % 19402) >> 8,
+    radius = Math.trunc((vertical * 255) / 1440)
+  p.x = (parent.x + (Math.imul(rules.sine[(angle + 512) & 2047], radius) >> 16)) & 65535
+  p.y = (parent.y + (Math.imul(rules.sine[angle], radius) >> 16)) & 65535
+  p.h = Math.max(p.h, short(parent.h + vertical + jitter - 37))
+}
+
+export function throwFromTornado(
+  land: Pick<NativeTerrain, 'heights' | 'flags'>,
+  rng: { randomState: number },
+  p: Point & Pick<TornadoPerson, 'flags2' | 'velocity'>
+) {
+  p.flags2 = ((p.flags2 | 0x82000) & ~0x4000) >>> 0
+  const direction = random(rng) & 2047
+  p.velocity.x = p.velocity.z = 0
+  groundVelocity(p.velocity, p, 192, direction, (x, y) => terrainPointHeight(land, { x, y }))
+  p.velocity.y = 230
+  return direction
+}
+
 // 0x4d8e40: state-24 Whirlwind carry and throw.
 export function stepTornadoPerson(
   w: TornadoWorld,
@@ -191,23 +220,11 @@ export function stepTornadoPerson(
 ) {
   if (tornado?.phase === 0 && ++person.substate < 19) {
     person.flags2 = (person.flags2 | 0x4000) >>> 0
-    const angle = (323 * person.substate) & 2047,
-      vertical = (19402 * person.substate) >> 8,
-      jitter = (random(w) % 19402) >> 8,
-      radius = Math.trunc((vertical * 255) / 1440)
-    person.x = (tornado.x + (Math.imul(rules.sine[(angle + 512) & 2047], radius) >> 16)) & 65535
-    person.y = (tornado.y + (Math.imul(rules.sine[angle], radius) >> 16)) & 65535
-    person.h = Math.max(person.h, tornado.h + vertical + jitter - 37)
+    placeInTornado(w, person, tornado, person.substate)
     return true
   }
   person.flags4 = (person.flags4 | 0x400) >>> 0
-  person.flags2 = ((person.flags2 | 0x82000) & ~0x4000) >>> 0
-  person.heading = random(w) & 2047
-  person.velocity.x = person.velocity.z = 0
-  groundVelocity(person.velocity, person, 192, person.heading, (x, y) =>
-    terrainPointHeight(w.land, { x, y })
-  )
-  person.velocity.y = 230
+  person.heading = throwFromTornado(w.land, w, person)
   if (tornado) person.damageAttacker = tornado.tribe
   person.previousState = person.state
   person.state =

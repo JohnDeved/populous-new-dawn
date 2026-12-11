@@ -86,6 +86,22 @@ export type SettleEffects = {
   readyToFight: () => boolean
 }
 
+export function canSettleMotion(
+  land: Ground,
+  to: Position,
+  physics: number,
+  flags4: number,
+  v: Velocity,
+  mask = 0
+) {
+  if (flags4 & 0x400 || unsupportedGround(land, to, physics, mask)) return false
+  const speed = short(rules.personSpeeds[physics])
+  return (
+    ((Math.imul(v.x, v.x) + Math.imul(v.z, v.z)) | 0) <=
+    ((Math.imul(speed, speed) + Math.trunc(speed / 4)) | 0)
+  )
+}
+
 // 0x4e9160: leave airborne motion, restore the correct state or resume a fight.
 // State release/initialization, fight consumers and the class-3 consumer are
 // explicit boundaries; this routine does not stand in for the whole physics loop.
@@ -98,14 +114,7 @@ export function settlePerson(
   effects: SettleEffects,
   mask = 0
 ) {
-  let settle = false
-  if (!(p.flags4 & 0x400) && !unsupportedGround(land, to, p.physics, mask)) {
-    const speed = short(rules.personSpeeds[p.physics]),
-      v = p.velocity
-    settle =
-      ((Math.imul(v.x, v.x) + Math.imul(v.z, v.z)) | 0) <=
-      ((Math.imul(speed, speed) + Math.trunc(speed / 4)) | 0)
-  }
+  let settle = canSettleMotion(land, to, p.physics, p.flags4, p.velocity, mask)
   if (!settle && p.flags3 & 0x8000000)
     settle = hasNonLand(land, ((to.x >>> 8) & 254) | (to.y & 0xfe00), 1)
   if (!settle) return
@@ -165,8 +174,17 @@ export function bouncePerson(
     (p.flags4 & 0x10007 && cell.flags & 0x200 && !buildingBlocksPerson(w, p, cell))
   )
     return
-  const dx = p.velocity.x > 0 ? -8 : 8,
-    dy = p.velocity.z > 0 ? -8 : 8
+  leaveBlockedCell(to, p.velocity, reflect, point => w.cell(point).flags)
+}
+
+export function leaveBlockedCell(
+  to: Position,
+  velocity: Velocity,
+  reflect: boolean,
+  flagsAt: (point: Position) => number
+) {
+  const dx = velocity.x > 0 ? -8 : 8,
+    dy = velocity.z > 0 ? -8 : 8
   let x = to.x,
     y = to.y,
     previousX = x,
@@ -178,10 +196,10 @@ export function bouncePerson(
     previousX = x
     x = (x + dx) & 65535
     y = (y + dy) & 65535
-  } while (w.cell({ x, y }).flags & 0x80200)
+  } while (flagsAt({ x, y }) & 0x80200)
   if (reflect) {
     const axis = (previousX & 0xfe00) === (x & 0xfe00) ? 'z' : 'x'
-    p.velocity[axis] = short(-p.velocity[axis])
+    velocity[axis] = short(-velocity[axis])
   }
   to.x = x
   to.y = y

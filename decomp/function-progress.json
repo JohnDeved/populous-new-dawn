@@ -589,7 +589,7 @@
         "decomp/generated/00407860.c",
         "scripts/check-native-building-debris.py"
       ],
-      "limits": "Original native collapse proof and browser generator preserve per-face allocation ordering; live effect allocation and the downstream rendered/physics ownership remain browser adapters."
+      "limits": "Staged damage, terrain collapse and the Tornado caller preserve the selected-face loop and immediate visits. The Tornado keeps the strong launch and links each allocated face. The browser uses its own IDs; original pool exhaustion and mixed-class ordering remain open."
     },
     {
       "address": "00408080",
@@ -9785,17 +9785,19 @@
     },
     {
       "address": "004a8220",
-      "status": "missing",
-      "scope": "Apply the linked Whirlwind debris phase after source-preserving collapse",
+      "status": "partial",
+      "scope": "Carry and release Tornado-linked building faces",
       "sources": [
         "app/building-debris.ts",
         "app/tornado-runtime.ts"
       ],
       "evidence": [
         "decomp/generated/004a8220.c",
-        "engineering/function-audit-p109.md"
+        "scripts/check-native-building-debris.py",
+        "scripts/local-render/mission2-tornado-fragments.mjs",
+        "decomp/research/tornado-linked-building-faces.md"
       ],
-      "limits": "Controlled Whirlwind destruction produces free-flight fragments, without the original source backlink and guarded phase. Ordinary collapse and native spiral visuals are excluded."
+      "limits": "Compared moving-parent updates, phase-19 release and invalid-parent release through removal. The Mission 2 cast links real building faces. The separate class-5 scenery consumer at 004a73d0 and original slot allocation remain open."
     },
     {
       "address": "004a8370",
@@ -12730,7 +12732,7 @@
     {
       "address": "004e7a80",
       "status": "partial",
-      "scope": "Advance the directed-motion branch of live spell trails and detached faces",
+      "scope": "Advance directed spell trails, building faces and released Tornado debris",
       "sources": [
         "app/effect-motion.ts",
         "app/spell-trails.ts",
@@ -12738,9 +12740,10 @@
       ],
       "evidence": [
         "decomp/generated/004e7a80.c",
-        "tests/fixtures/startup-burst-native.json"
+        "tests/fixtures/startup-burst-native.json",
+        "scripts/check-native-building-debris.py"
       ],
-      "limits": "Source explicitly rejects unported free-motion/impulse flags. Verified mapped fixed-point direction and live call chains do not establish full original effect motion."
+      "limits": "Released class-10/model-7 faces compare impulse integration, airborne travel, blocked cells, settlement and the subsequent directed branch for physics index 0. Other undirected effects and physics indices remain open."
     },
     {
       "address": "004e9050",
@@ -15213,7 +15216,7 @@
     {
       "address": "00502660",
       "status": "partial",
-      "scope": "Move and spin unattached building-collapse fragments and handle bounce",
+      "scope": "Advance attached and detached building faces through carry, spin, flight and impact",
       "sources": [
         "app/building-debris.ts",
         "app/world-effects.ts",
@@ -15223,7 +15226,7 @@
         "decomp/generated/00502660.c",
         "scripts/check-native-building-debris.py"
       ],
-      "limits": "Native movement on unattached physics-0 collapse fragments is compared with supplied impact boundaries; attached fragment paths and complete native impact allocation are not established."
+      "limits": "Original attached and ordinary visits compare position, velocity, flags, phase, spin, impacts and RNG. Native cell linkage, effect allocation, sound dispatch and full mixed-class scheduling are supplied boundaries."
     },
     {
       "address": "00502eb0",

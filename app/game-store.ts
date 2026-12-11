@@ -7,6 +7,7 @@ import {
 import { validSceneryProvenance } from './scenery-provenance.ts'
 import { validAngelPresentation } from './angel-presentation.ts'
 import { validTornadoAppearance } from './tornado-appearance.ts'
+import { validDebrisAttachment } from './building-debris.ts'
 import { applySpellTestCheat, CHEAT_SAVE_NOTICE, type SpellTestCheat } from './spell-test-cheats.ts'
 import { worldEnvironment } from './world-environment.ts'
 import { restoreCapacityPolicy } from './capacity-policy.ts'
@@ -126,6 +127,7 @@ function requireCurrentCheckpoint(world: World) {
     world.effects.some(
       effect =>
         (effect.tornado && !effect.tornado.particles.every(validTornadoAppearance)) ||
+        (effect.debris && !validDebrisAttachment(effect.debris)) ||
         (effect.angel &&
           'presentation' in effect.angel &&
           !validAngelPresentation(effect.angel.presentation))

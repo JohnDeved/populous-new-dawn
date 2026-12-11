@@ -4,6 +4,8 @@ import { addBuilding, browserPosition, createWorld, nativePosition, tick } from 
 import { ensureBuildingDamage } from '../app/building-damage.ts'
 import { damageTornadoBuilding } from '../app/building-runtime.ts'
 import { stepLiveTornado } from '../app/tornado-runtime.ts'
+import { stepDebrisEffect } from '../app/world-effects.ts'
+import { createGameStore } from '../app/game-store.ts'
 import { buildingStage, syncLandscapeObjects } from '../app/world-terrain-runtime.ts'
 import rules from '../app/original-rules.json' with { type: 'json' }
 
@@ -20,12 +22,12 @@ function setup() {
   return { world, building }
 }
 
-function hit(world, building, seed = 0) {
+function hit(world, building, seed = 0, id = 99999) {
   const position = nativePosition(world, building)
   // Empty particles and a stationary controller isolate the actual class-2
   // admission draw. No production damage callback is replaced.
   const effect = {
-    id: 99999,
+    id,
     kind: 'tornado',
     x: building.x,
     z: building.z,
@@ -50,7 +52,67 @@ function hit(world, building, seed = 0) {
   }
   world.randomState = seed
   assert.equal(stepLiveTornado(world, effect), true)
+  return effect
 }
+
+test('a Tornado hit carries each lost Hut face, then releases it across Save and Load', async () => {
+  const store = createGameStore()
+  const world = store.getWorld()
+  const building = addBuilding(world, 'red', 'hut', { x: 0, z: 8 })
+  syncLandscapeObjects(world)
+  const controller = hit(world, building, 0, world.nextId++)
+  world.effects.push(controller)
+  const fragments = world.effects.filter(fx => fx.debris)
+  assert.ok(fragments.length > 1)
+  for (const fx of fragments) {
+    assert.equal(fx.debris.tornadoId, controller.id)
+    assert.equal(fx.debris.tornadoPhase, (fx.id & 7) + 1)
+    assert.equal(fx.debris.flags2 & 0x4000, 0x4000)
+  }
+  const child = fragments[0]
+  await store.saveCheckpoint()
+  assert.equal(store.loadCheckpoint(), true)
+  const restored = store.getWorld()
+  const restoredChild = restored.effects.find(fx => fx.id === child.id)
+  const restoredController = restored.effects.find(fx => fx.id === controller.id)
+  function throughRelease(w, fx, parent) {
+    const piece = fx.debris
+    // Keep the controller alive in its decay phase and move its native center across the seam.
+    Object.assign(parent.tornado, { x: 65520, y: 8, h: 2700, phase: 1 })
+    const phase = piece.tornadoPhase
+    assert.equal(stepDebrisEffect(w, fx, w), true)
+    const angle = (323 * phase) & 2047
+    const radius = Math.trunc((((19402 * phase) >> 8) * 255) / 1440)
+    assert.equal(
+      piece.x,
+      (65520 + (Math.imul(rules.sine[(angle + 512) & 2047], radius) >> 16)) & 65535
+    )
+    assert.equal(piece.y, (8 + (Math.imul(rules.sine[angle], radius) >> 16)) & 65535)
+    assert.deepEqual({ x: fx.x, z: fx.z }, browserPosition(piece))
+    for (let i = phase + 1; i < 19; i++) assert.equal(stepDebrisEffect(w, fx, w), true)
+    const anchor = [piece.x, piece.y, piece.h]
+    assert.equal(stepDebrisEffect(w, fx, w), true)
+    assert.deepEqual([piece.x, piece.y, piece.h], anchor)
+    assert.equal(piece.tornadoId, undefined)
+    assert.equal(piece.tornadoPhase, 20)
+    assert.equal(piece.flags2 & 0x86000, 0x82000)
+    assert.equal(piece.velocity.y, 230)
+    assert.equal(stepDebrisEffect(w, fx, w), true)
+    assert.notDeepEqual([piece.x, piece.y, piece.h], anchor)
+    return { piece, rng: w.randomState }
+  }
+  assert.deepEqual(
+    throughRelease(restored, restoredChild, restoredController),
+    throughRelease(world, child, controller)
+  )
+  restoredChild.debris.tornadoId = restoredController.id
+  await assert.rejects(store.saveCheckpoint(), /incompatible/)
+  assert.equal(store.loadCheckpoint(), true)
+  assert.equal(
+    store.getWorld().effects.find(fx => fx.id === child.id).debris.tornadoPhase,
+    (child.id & 7) + 1
+  )
+})
 
 test('live Tornado releases one loose log at the damaged building before debris allocation', () => {
   const { world, building } = setup()
@@ -64,7 +126,14 @@ test('live Tornado releases one loose log at the damaged building before debris 
 
   assert.deepEqual(world.trees, [
     untouched,
-    { id: beforeId, ...position, logs: 1, model: 11, authoredSlot: null, sceneryBirth: 'loose-log' },
+    {
+      id: beforeId,
+      ...position,
+      logs: 1,
+      model: 11,
+      authoredSlot: null,
+      sceneryBirth: 'loose-log',
+    },
   ])
   assert.equal(untouched.logs, 2)
   assert.ok(world.nextId >= beforeId + 1, 'Debris may allocate later effect IDs')
@@ -111,7 +180,10 @@ test('live Tornado reuses plan work and retires exhausted buildings through norm
   tick(world, 1 / 12)
   assert.equal(world.buildings.includes(building), false)
   assert.ok(occupied.every(index => (world.land.buildingIds[index] & 1023) !== building.id))
-  assert.equal(Array.from(world.land.buildingIds).some(id => (id & 1023) === building.id), false)
+  assert.equal(
+    Array.from(world.land.buildingIds).some(id => (id & 1023) === building.id),
+    false
+  )
 })
 
 test('live Tornado leaves protected, rejected, unactivated and retired buildings alone', () => {
@@ -188,13 +260,25 @@ test('Tornado compares final stage with the saved stage before emitting debris',
   damageTornadoBuilding(world, building, 0, () => false)
   assert.equal(state.stage, 2)
   assert.equal(state.plan.remaining, 300)
-  const before = { id: world.nextId, random: world.randomState, effects: world.effects.length,
-    sounds: world.sounds.length }
+  const before = {
+    id: world.nextId,
+    random: world.randomState,
+    effects: world.effects.length,
+    sounds: world.sounds.length,
+  }
   damageTornadoBuilding(world, building, 0)
   assert.equal(state.stage, 2)
   assert.equal(state.plan.remaining, 200)
-  assert.deepEqual(world.trees, [{ id: before.id, ...browserPosition(nativePosition(world, building)),
-    logs: 1, model: 11, authoredSlot: null, sceneryBirth: 'loose-log' }])
+  assert.deepEqual(world.trees, [
+    {
+      id: before.id,
+      ...browserPosition(nativePosition(world, building)),
+      logs: 1,
+      model: 11,
+      authoredSlot: null,
+      sceneryBirth: 'loose-log',
+    },
+  ])
   assert.equal(world.nextId, before.id + 1)
   assert.equal(world.randomState, before.random)
   assert.equal(world.effects.length, before.effects)

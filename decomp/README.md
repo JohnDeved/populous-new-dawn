@@ -2070,7 +2070,7 @@ imports HFX 1466–1477, shadow 70 and AL0-derived tint; the browser check is
 `node scripts/check-browser-spell-halo.mjs`. Native timer and complete painter
 ownership remain open.
 
-### Detached building faces
+### Building faces
 
 `app/building-debris.ts` reconstructs `00407860`'s collapse caller mode,
 `00502460` initialization and `00502660` unattached-fragment updates. Shared
@@ -2080,8 +2080,11 @@ the browser reuses its existing model transforms. `00513830` supplies water
 impact animation and cue initialization. See the reverse-engineering log for
 remaining lighting, scheduling, allocation and attachment boundaries.
 
-Run `python scripts/check-native-building-debris.py EXE` for 300 native collapse
-calls (9,755 faces), 8,192 flight snapshots and 128 splash initializations.
+The Tornado caller supplies its live parent to each lost face. The probe compares
+1,260 native collapse calls (44,284 faces), 8,192 ordinary flight snapshots, 128
+splash initializations and seven additional carry, release and control cases.
+See [Tornado-linked building faces](research/tornado-linked-building-faces.md)
+for the native replay, ordinary Mission 2 cast, and remaining allocator boundaries.
 Run `node scripts/check-browser-building-debris.mjs` against the dev server for
 live collapse, visible textured geometry, rotation, impact cues and removal.
 

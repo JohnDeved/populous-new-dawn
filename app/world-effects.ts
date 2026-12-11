@@ -305,17 +305,32 @@ export function emitGroundSpark(w: World, position: NativePoint) {
   return trail
 }
 
-export function stepDebrisEffect(w: World, fx: Effect, rng: { randomState: number }) {
+export function stepDebrisEffect(
+  w: World,
+  fx: Effect,
+  rng: { randomState: number },
+  parent?: NativePoint
+) {
   const fragment = fx.debris!
-  const alive = stepBuildingDebris(w.land, fragment, rng, water => {
-    const position = browserPosition(fragment)
-    if (water) {
-      effect(w, 'splash', position)
-    } else {
-      emitGroundSpark(w, fragment)
-      sound(w, 0x13, position)
-    }
-  })
+  if (!parent && fragment.tornadoId !== undefined)
+    parent = w.effects.find(
+      effect => effect.id === fragment.tornadoId && effect.age < effect.duration
+    )?.tornado
+  const alive = stepBuildingDebris(
+    w.land,
+    fragment,
+    rng,
+    water => {
+      const position = browserPosition(fragment)
+      if (water) {
+        effect(w, 'splash', position)
+      } else {
+        emitGroundSpark(w, fragment)
+        sound(w, 0x13, position)
+      }
+    },
+    parent
+  )
   moveVisual(fx, fragment)
   return alive
 }
