@@ -17,6 +17,7 @@ import {
   computerTrainingBuilding,
   requestComputerPreacher,
   returnComputerGuards,
+  recallComputerMarkerGuards,
 } from './computer-runtime.ts'
 import { availableTrainingPeople } from './computer-selection.ts'
 import {
@@ -113,6 +114,7 @@ export function campaignCommand(
       1082: 2,
       1091: 7,
       1092: 4,
+      1093: 4,
       1074: 1,
       1103: 0,
       1095: 2,
@@ -295,6 +297,10 @@ export function campaignCommand(
   }
   if (opcode === 1103) {
     returnComputerGuards(w, campaignTribe(w))
+    return
+  }
+  if (opcode === 1093) {
+    recallComputerMarkerGuards(w, campaignTribe(w), args.map(read))
     return
   }
   if (opcode === 1092) {
@@ -941,6 +947,7 @@ export function campaignRules(w: World) {
                                     1003,
                                     // Native timer-expiry gate, input lock, enemy Lightning task, and flyby.
                                     ...script.codes.slice(552, 622),
+                                    ...script.codes.slice(636, 678),
                                     // Native EVERY-15 Prison-exists query and timer cancellation.
                                     ...script.codes.slice(770, 789),
                                     ...script.codes.slice(795, 800),
