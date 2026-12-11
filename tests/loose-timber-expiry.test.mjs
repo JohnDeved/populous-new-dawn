@@ -101,7 +101,8 @@ test('ordinary Mission 1 timber expires on scenery visit 10,800 and preserves yo
     const actor = run.units.find(unit => unit.id === brave.id)
     for (let i = 0; i < 60 && !actor.cargo; i++) visit(run)
     assert.equal(actor.cargo, 1)
-    assert.equal(run.trees.find(item => item.id === younger.id).logs, 0)
+    assert.equal(run.trees.some(item => item.id === younger.id), false)
+    assert.equal(liveCommandContext(run, younger), null)
   }
 })
 

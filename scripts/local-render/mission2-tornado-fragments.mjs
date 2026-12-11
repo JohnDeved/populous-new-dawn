@@ -142,8 +142,16 @@ export default async function missionTwoTornadoFragments({ page, output }) {
           w = s.world,
           control = window.tornadoNoCast
         const { tick } = await import('/app/model.ts')
+        const { ensureBuildingDamage } = await import('/app/building-damage.ts')
+        const newLogIds = (world, first) => world.trees
+          .filter(t => t.id >= first && t.model === 11 && t.sceneryBirth === 'loose-log' && t.logs === 1)
+          .map(t => t.id)
         for (let i = 0; i < 350; i++) {
-          const firstId = w.nextId
+          const firstId = w.nextId, controlFirst = control.nextId
+          const targetBefore = w.buildings.find(b => b.id === building.id)
+          const workBefore = phase === 'impact' && targetBefore
+            ? (targetBefore.damageState ?? ensureBuildingDamage({ ...targetBefore })).plan.remaining
+            : null
           const source = prior?.owner && w.effects.find(f => f.id === prior.owner)?.tornado
           const center = source ? [source.x, source.y, source.h] : null
           tick(w, 1 / 12)
@@ -198,15 +206,12 @@ export default async function missionTwoTornadoFragments({ page, output }) {
             position: [d.x, d.y, d.h],
             centerBeforeTurn: center,
             velocity: d.velocity,
-            wood: w.trees
-              .filter(
-                tree =>
-                  tree.id >= firstId &&
-                  tree.model === 11 &&
-                  tree.logs === 1 &&
-                  Math.hypot(tree.x - building.x, tree.z - building.z) < 0.01
-              )
-              .map(tree => tree.id),
+            wood: newLogIds(w, firstId),
+            controlWood: newLogIds(control, controlFirst),
+            firstFace: w.effects.filter(f => f.id >= firstId && f.debris)
+              .reduce((first, f) => Math.min(first, f.id), Infinity),
+            workBefore,
+            workAfter: hut?.damageState?.plan.remaining,
             hp: hut?.hp ?? 0,
             controlHp: unhit.hp,
             controlTurn: control.turn,
@@ -233,6 +238,11 @@ export default async function missionTwoTornadoFragments({ page, output }) {
   )
   assert.ok(impact.owner, 'The first lost Hut face must link to the casting Tornado')
   assert.equal(impact.wood.length, 1)
+  assert.deepEqual(impact.controlWood, [])
+  assert.equal(impact.firstFace, impact.wood[0] + 1)
+  assert.ok(impact.id >= impact.firstFace)
+  assert.equal(impact.workBefore - impact.workAfter, 100)
+  assert.ok(impact.hp < impact.controlHp)
   assert.equal(impact.phaseValue, (impact.id & 7) + 1)
   const carried = await advance('carried', impact)
   assert.equal(carried.owner, impact.owner)
