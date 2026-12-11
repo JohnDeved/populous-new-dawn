@@ -105,3 +105,5 @@ full/unavailable-Boat retry remain open.
 
 Full Mission 10 AI, command 1093, the Shaman-loss branch, natural endgame victory,
 and exact model-90/model-26 terrain equivalence remain open.
+
+The later [stock island and notice comparison](stock-island-and-notice.md) follows the first Totem through the model-90 receiver window and identifies the next native observation.
