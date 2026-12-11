@@ -7,7 +7,8 @@ import {
 import { tribeForTeam } from './world-types.ts'
 import type { GameScene } from './scene.ts'
 import * as THREE from 'three'
-import { nativeModel } from './scene-assets.ts'
+import { effectFrame, nativeModel } from './scene-assets.ts'
+import originalEffects from './original-effects.json'
 import {
   readTerrainTextures,
   terrainAtlas,
@@ -316,13 +317,14 @@ export function makeDecorations(scene: GameScene) {
       const f: Effect = {
         ...tree,
         kind: 'trail',
-        sprite: { sequence: 'log', frame: 0 },
+        sprite: { sequence: 'log', frame: (tree.timberMotion?.object ?? 23) - 23 },
         age: 0,
         duration: 1,
       }
       const g = scene.makeFx(f)
       scene.animateFx(g, f)
-      scene.locate(g, tree)
+      g.userData.timberObject = tree.timberMotion?.object ?? 23
+      scene.locate(g, tree, tree.timberMotion && tree.timberMotion.h / 45)
       g.userData.point = tree
       scene.decorations.add(g)
       continue
@@ -349,6 +351,7 @@ export function makeDecorations(scene: GameScene) {
       scene.decorations.add(group)
     }
   }
+  scene.decorationTrees = scene.world.trees
 }
 
 export function updateTerrainFrame(scene: GameScene) {
@@ -360,7 +363,7 @@ export function updateTerrainFrame(scene: GameScene) {
 
 export function updateDecorationsFrame(scene: GameScene) {
   const trees = scene.world.trees.map(t => (t.logs >= 1 ? '1' : '0')).join('')
-  if (trees !== scene.treeSignature) {
+  if (trees !== scene.treeSignature || scene.decorationTrees !== scene.world.trees) {
     scene.treeSignature = trees
     scene.releaseGroup(scene.decorations)
     scene.decorations.clear()
@@ -369,6 +372,14 @@ export function updateDecorationsFrame(scene: GameScene) {
   for (const group of scene.decorations.children) {
     if (group.userData.groundPoint) placeReincarnationStone(scene, group)
     const tree = group.userData.point as Tree | undefined
+    if (tree?.model === 11 && tree.timberMotion) {
+      scene.locate(group, tree, tree.timberMotion.h / 45)
+      const object = tree.timberMotion.object ?? 23
+      if (group.userData.timberObject !== object) {
+        effectFrame(group.userData.sprite, originalEffects.animations.log[object - 23])
+        group.userData.timberObject = object
+      }
+    }
     if (tree && tree.model !== 11) {
       updateWaveShake(
         group as THREE.Group,

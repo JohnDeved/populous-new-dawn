@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as THREE from 'three'
+import effects from '../app/original-effects.json' with { type: 'json' }
 import { loadSceneFixture, makeSceneFixture } from './support/bloodlust-scene.mjs'
 
 const nop = () => {}
@@ -107,6 +108,49 @@ test('tree and scenery decoration rebuilds re-pick the stationary pointer', asyn
   assert.deepEqual(frame(update), repicked, 'tree recreated by the decoration rebuild')
   assert.ok(treeGroup() && scene.decorations.children.length === before + 1)
   assert.deepEqual(frame(update), held, 'recreated tree kept')
+})
+
+test('loose timber uses its original frame and keeps its rendered pick target through load', async t => {
+  const { world, scene } = await pickScene(t, 2)
+  const tree = {
+    id: world.nextId++,
+    model: 11,
+    logs: 1,
+    x: 8,
+    z: 8,
+    timberMotion: { h: 187, object: 25 },
+  }
+  world.trees.push(tree)
+  const decoration = () => scene.decorations.children.find(g => g.userData.point?.id === tree.id)
+  const expected = [
+    [23, 17, 11],
+    [24, 13, 24],
+    [25, 18, 24],
+    [26, 22, 24],
+  ]
+  assert.deepEqual(
+    effects.animations.log.map(f => [f.source, f.w, f.h]),
+    expected
+  )
+  for (const object of [25, 26, 24, 23]) {
+    tree.timberMotion.object = object
+    scene.updateDecorationsFrame()
+    const frame = effects.animations.log[object - 23],
+      group = decoration()
+    assert.equal(group.userData.point, tree)
+    assert.deepEqual(group.position.toArray(), [tree.x, 187 / 128, tree.z])
+    assert.deepEqual(group.userData.sprite.scale.toArray(), [frame.w, frame.h, 1])
+    assert.deepEqual(group.userData.sprite.userData.atlasTransform.toArray(), [
+      frame.w / effects.width,
+      frame.h / effects.height,
+      ((frame.index % 8) * 256) / effects.width,
+      1 - (Math.floor(frame.index / 8) * 256 + frame.h) / effects.height,
+    ])
+  }
+  world.trees = structuredClone(world.trees)
+  scene.updateDecorationsFrame()
+  assert.equal(decoration().userData.point, world.trees.at(-1))
+  assert.notEqual(decoration().userData.point, tree)
 })
 
 test('vehicle model changes re-pick the stationary pointer', async t => {

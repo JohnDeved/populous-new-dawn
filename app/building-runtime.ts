@@ -30,6 +30,7 @@ import { collapseBuildingFaces } from './building-debris.ts'
 import { effect, stepDebrisEffect, moveVisual, sound, depleteTree } from './world-effects.ts'
 import { emitBlastWave } from './spell-effects-runtime.ts'
 import { browserPosition } from './world-coordinates.ts'
+import { looseTimberPosition } from './loose-timber-placement.ts'
 import {
   ensureBuildingDamage,
   stepBuildingBurn,
@@ -228,7 +229,7 @@ export function damageTornadoBuilding(
     w.trees.push({
       ...(w.scenerySource ? { authoredSlot: null, sceneryBirth: 'loose-log' as const } : {}),
       id: w.nextId++,
-      ...browserPosition(point),
+      ...browserPosition(looseTimberPosition(w, point)),
       logs: 1,
       model: 11,
     })

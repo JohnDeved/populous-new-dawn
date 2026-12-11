@@ -305,7 +305,7 @@ import { createErosion, stepErosion, type Erosion } from './erosion.ts'
 import { createFirestorm, stepFirestorm, type Firestorm } from './firestorm.ts'
 import { createEarthquake, stepEarthquake, type Earthquake } from './earthquake.ts'
 import { createVolcano, stepVolcano, type Volcano } from './volcano.ts'
-import { stepLiveTornado, stepLiveTornadoPerson } from './tornado-runtime.ts'
+import { stepLiveTornado, stepLiveTornadoPerson, stepTornadoTimber } from './tornado-runtime.ts'
 import {
   probeLivePathCost,
   clearLivePath,
@@ -600,7 +600,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
     }
   }
   w.gifts = w.gifts.filter(g => g.remaining > 0)
-  stepScenery(w)
+  const timberVisits = stepScenery(w).sort((a, b) => a.id - b.id)
   stepClearanceLifecycle(w)
   // New effects are inserted before the current native list cursor. Their next
   // scheduled visit is on the following turn; a producer can also process immediately.
@@ -621,9 +621,17 @@ function stepTurn(w: World, metrics?: { steps: number }) {
     })
     if (!alive) fx.duration = fx.age
   }
+  // A dropped log visits before its older Tornado. A pre-existing log visits after a newer cast.
+  let retiredTimber = false
+  const visitTimberBefore = (id: number) => {
+    while (timberVisits.length && timberVisits[timberVisits.length - 1].id > id) {
+      if (stepTornadoTimber(w, timberVisits.pop()!)) retiredTimber = true
+    }
+  }
   // Native allocated-object order is newest first; terrain and RNG effects are noncommutative.
   for (let index = effectCount - 1; index >= 0; index--) {
     const fx = w.effects[index]
+    visitTimberBefore(fx.id)
     if (fx.kind === 'orderMarker' || (fx.swamp && fx.age >= fx.duration)) continue
     fx.age += dt
     if (fx.reincarnationWave) stepReincarnationWave(w, fx)
@@ -909,6 +917,8 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       if (!alive) fx.duration = fx.age
     }
   }
+  visitTimberBefore(-1)
+  if (retiredTimber) w.trees = w.trees.filter(t => !(t.timberMotion && t.logs === 0))
   if (terrainCenters.length) {
     processTerrain(w.land, terrainTextures)
     for (const { cell, radius } of terrainCenters) updateWalkMasks(w.land, cell, radius)

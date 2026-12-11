@@ -1,6 +1,7 @@
 import type { SpyTowerCoverage } from './spy-tower-markers.ts'
 import type { ClearanceState } from './removable-clearance.ts'
 import type { ScenerySource, SceneryBirth } from './scenery-provenance.ts'
+import type { TimberMotion } from './tornado-timber.ts'
 import type { AngelPresentation } from './angel-presentation.ts'
 import type { SecondaryEffects } from './secondary-effects.ts'
 import type { CapacityPolicy } from './capacity-policy.ts'
@@ -338,6 +339,7 @@ export type Shrine = Point &
 export type Tree = Point & {
   authoredSlot?: number | null
   sceneryBirth?: SceneryBirth
+  timberMotion?: TimberMotion
   id: number
   logs: number
   model: number

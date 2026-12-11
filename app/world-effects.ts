@@ -360,11 +360,17 @@ export function createFire(
 
 export function depleteTree(w: World, tree: Tree, computer = false) {
   tree.logs = 0
+  if (tree.model === 11) {
+    w.trees = w.trees.filter(current => current !== tree)
+    return
+  }
   const remaining = replantDelay(tree.model, computer)
   if (remaining) w.replants.push({ ...nativePosition(w, tree), model: tree.model, remaining })
 }
 
 export function stepScenery(w: World) {
+  const scanningTimber = w.effects.some(fx => fx.tornado)
+  const timberVisits: Tree[] = []
   // Snapshot requests before this turn's fire/harvesting can create new ones.
   w.replants = w.replants.filter(
     request =>
@@ -416,6 +422,12 @@ export function stepScenery(w: World) {
   // Snapshot before tree/fire callbacks allocate this turn's new scenery.
   const fires = w.effects.filter(fx => fx.fire)
   for (const tree of w.trees) {
+    if (
+      tree.model === 11 &&
+      tree.logs > 0 &&
+      (tree.sceneryBirth === 'loose-log' || tree.timberMotion || scanningTimber)
+    )
+      timberVisits.push(tree)
     stepTimberReservations(tree)
     tree.counter = ((tree.counter ?? 0) + 1) & 255
     if (tree.logs <= 0) continue
@@ -470,6 +482,7 @@ export function stepScenery(w: World) {
     moveVisual(fx, fire)
     if (!alive) fx.duration = fx.age
   }
+  return timberVisits
 }
 function lightPosition(w: World, f: Effect) {
   if (f.fire) return f.fire

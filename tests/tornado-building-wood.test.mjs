@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { addBuilding, browserPosition, createWorld, nativePosition, tick } from '../app/model.ts'
 import { ensureBuildingDamage } from '../app/building-damage.ts'
+import { random } from '../app/native-math.ts'
 import { damageTornadoBuilding } from '../app/building-runtime.ts'
 import { stepLiveTornado } from '../app/tornado-runtime.ts'
 import { stepDebrisEffect } from '../app/world-effects.ts'
@@ -140,7 +141,7 @@ test('live Tornado releases one loose log at the damaged building before debris 
   const untouched = { id: world.nextId++, x: 40, z: 40, model: 11, logs: 2 }
   world.trees.push(untouched)
   const beforeId = world.nextId
-  const position = browserPosition(nativePosition(world, building))
+  const position = placedLog(0, true).point
   const beforeHp = building.hp
 
   hit(world, building)
@@ -185,7 +186,7 @@ test('live Tornado reuses plan work and retires exhausted buildings through norm
     assert.equal(world.trees.length, beforeTrees + 1)
     assert.deepEqual(world.trees.at(-1), {
       id: beforeId,
-      ...browserPosition(nativePosition(world, building)),
+      ...placedLog(0, true).point,
       logs: 1,
       model: 11,
       authoredSlot: null,
@@ -290,10 +291,11 @@ test('Tornado compares final stage with the saved stage before emitting debris',
   damageTornadoBuilding(world, building, 0)
   assert.equal(state.stage, 2)
   assert.equal(state.plan.remaining, 200)
+  const expected = placedLog(before.random, false)
   assert.deepEqual(world.trees, [
     {
       id: before.id,
-      ...browserPosition(nativePosition(world, building)),
+      ...expected.point,
       logs: 1,
       model: 11,
       authoredSlot: null,
@@ -301,7 +303,7 @@ test('Tornado compares final stage with the saved stage before emitting debris',
     },
   ])
   assert.equal(world.nextId, before.id + 1)
-  assert.equal(world.randomState, before.random)
+  assert.equal(world.randomState, expected.randomState)
   assert.equal(world.effects.length, before.effects)
   assert.equal(world.sounds.length, before.sounds)
 })
@@ -326,3 +328,12 @@ test('Tornado exhausted work retires without allocation or post-retirement plan 
     assert.equal(world.sounds.filter(sound => sound.cue === 18).length, 1)
   }
 })
+
+// The first open tile outside this registered Hut is centered at (0x900, 0xf500).
+function placedLog(seed, admission) {
+  const rng = { randomState: seed }
+  if (admission) random(rng)
+  const x = 0x900 + 32 - (random(rng) & 63)
+  const y = 0xf500 + 32 - (random(rng) & 63)
+  return { point: browserPosition({ x, y }), randomState: rng.randomState }
+}

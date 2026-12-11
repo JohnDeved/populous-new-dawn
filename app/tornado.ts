@@ -104,6 +104,7 @@ export function stepTornado(
     capture: (person: TornadoPerson) => void
     damage: (building: TornadoBuilding) => void
     damageScenery: (scenery: TornadoScenery) => void
+    captureTimber: (timber: TornadoScenery) => void
     sound: (stop: boolean) => void
   }
 ) {
@@ -132,7 +133,9 @@ export function stepTornado(
     }
   }
   if (!tornado.phase) {
-    const cell = ((tornado.y & 0xfe00) | ((tornado.x >>> 8) & 254)) >>> 0
+    // 0x50f629 reuses the position accumulated while placing the last particle.
+    const contact = tornado.particles.at(-1) ?? tornado,
+      cell = (contact.y & 0xfe00) | ((contact.x >>> 8) & 254)
     for (const person of effects.people(cell))
       if (
         !(person.flags3 & 0x800) &&
@@ -145,9 +148,11 @@ export function stepTornado(
     for (const building of effects.buildings(cell))
       if (!(rules.buildingFlags[building.model] & 0x8000) && (random(w) & 7) < 2)
         effects.damage(building)
-    for (const scenery of effects.scenery(cell))
+    for (const scenery of effects.scenery(cell)) {
       if (scenery.model >= 1 && scenery.model <= 6 && (random(w) & 7) < 4)
         effects.damageScenery(scenery)
+      else if (scenery.model === 11) effects.captureTimber(scenery)
+    }
   }
   if (--tornado.headingTimer <= 0) {
     if (tornado.steering) {

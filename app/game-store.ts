@@ -6,6 +6,7 @@ import {
 } from './clearance-checkpoint-codec.ts'
 import { validSceneryProvenance } from './scenery-provenance.ts'
 import { validAngelPresentation } from './angel-presentation.ts'
+import { validTimberMotion } from './tornado-timber.ts'
 import { validTornadoAppearance } from './tornado-appearance.ts'
 import { validDebrisAttachment } from './building-debris.ts'
 import { applySpellTestCheat, CHEAT_SAVE_NOTICE, type SpellTestCheat } from './spell-test-cheats.ts'
@@ -100,6 +101,7 @@ function requireCurrentCheckpoint(world: World) {
     !validSceneryProvenance(world) ||
     !(world.objectCells.heads instanceof Float64Array) ||
     !world.secondaryEffects ||
+    !world.trees.every(validTimberMotion) ||
     !Array.isArray(world.guardPostChain) ||
     world.guardPostChain.length !== 4 ||
     ![0, 1, 2, 3].every(index => {

@@ -433,6 +433,7 @@ export class GameScene {
   worshipPresentation: WorshipAcquisitionPresentation
   terrainVersion = -1
   treeSignature = ''
+  decorationTrees?: World['trees']
   onChange: () => void
   onSound: (
     cue: number,
