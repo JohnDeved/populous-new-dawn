@@ -38,18 +38,23 @@ export function probeMission10Island(world) {
         const [cx, cy] = cell(tree)
         return cx === x && cy === y && tree.logs > 0
       })
-      .map(({ id, model, logs }) => ({ id, model, logs }))
+      .map(({ id, model, logs, authoredSlot }) => ({ id, model, logs, authoredSlot }))
   }
-  const observe = () => ({
-    turn: world.turn,
-    uses: totem.uses,
-    receiver: corners(1, 32),
-    source: corners(64, 4),
-    sourceTree: world.trees.find(t => t.authoredSlot === 90 && t.logs > 0)?.id,
-    receiverTrees: treesAt(1, 32),
-    earthquakes: world.effects.filter(f => f.kind === 'earthquake').map(f => [f.id, f.x, f.z]),
-    nextHead: world.shrines.some(s => s.name === 'Erosion Totem Pole'),
-  })
+  function observe() {
+    const sourceTrees = treesAt(64, 4)
+    return {
+      turn: world.turn,
+      uses: totem.uses,
+      receiver: corners(1, 32),
+      source: corners(64, 4),
+      sourceTrees,
+      sourceTree:
+        sourceTrees.find(tree => tree.authoredSlot === 90 && tree.model === 1)?.id ?? null,
+      receiverTrees: treesAt(1, 32),
+      earthquakes: world.effects.filter(f => f.kind === 'earthquake').map(f => [f.id, f.x, f.z]),
+      nextHead: world.shrines.some(s => s.name === 'Erosion Totem Pole'),
+    }
+  }
   visit()
   const before = observe()
   const rally = { x: 27, z: -27 }

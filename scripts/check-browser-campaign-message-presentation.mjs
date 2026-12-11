@@ -177,8 +177,15 @@ async function assertComposedRect(page, stringId, width, height) {
   return { details, message, layout, expected }
 }
 
-async function closeMenu(page) {
-  await page.getByRole('button', { name: 'Close menu', exact: true }).click()
+async function setHudSize(page, choice) {
+  const button = name => page.getByRole('button', { name, exact: true })
+  await button('Game settings').click()
+  await button('Options').click()
+  await button('Browser compatibility and help').click()
+  await page.getByRole('combobox', { name: 'HUD size', exact: true }).selectOption(choice)
+  await button('Back to Options').click()
+  await button('Back').click()
+  await button('Continue Game').click()
 }
 
 async function freezePresentation(page) {
@@ -396,9 +403,7 @@ try {
       .evaluate(node => node.getBoundingClientRect().width)
   assert.equal(automatic1440.layout.summary.left, hudAutomatic1440)
 
-  await page.getByRole('button', { name: 'Menu', exact: true }).click()
-  await page.getByRole('combobox', { name: 'HUD size', exact: true }).selectOption('1')
-  await closeMenu(page)
+  await setHudSize(page, '1')
   await page.waitForFunction(
     width => document.querySelector('.native-hud').getBoundingClientRect().width === width,
     100
@@ -435,9 +440,7 @@ try {
   const hud1003440 = await assertComposedRect(page, 641, 3440, 1440)
   assert.equal(hud1003440.layout.summary.left, 100)
 
-  await page.getByRole('button', { name: 'Menu', exact: true }).click()
-  await page.getByRole('combobox', { name: 'HUD size', exact: true }).selectOption('auto')
-  await closeMenu(page)
+  await setHudSize(page, 'auto')
   await page.waitForFunction(
     width => document.querySelector('.native-hud').getBoundingClientRect().width === width,
     250
@@ -466,10 +469,15 @@ try {
   // A consumed record stays closed when the user closes it and after a real checkpoint reload.
   await opening.locator('summary').click()
   assert.equal(await opening.evaluate(node => node.open), false)
-  await page.getByRole('button', { name: 'Menu', exact: true }).click()
-  await page.getByRole('button', { name: 'Save checkpoint', exact: true }).click()
+  const button = name => page.getByRole('button', { name, exact: true })
+  await button('Game settings').click()
+  await button('Save Game').click()
+  await button('Save checkpoint').click()
+  await page.getByRole('status').filter({ hasText: 'Checkpoint saved in this browser.' }).waitFor()
   await page.waitForFunction(() => window.testStore.hasCheckpoint())
-  await page.getByRole('button', { name: 'Load checkpoint', exact: true }).click()
+  await button('Back').click()
+  await button('Load Game').click()
+  await button('Load checkpoint').click()
   await bindGame(page)
   await page.waitForFunction(
     () => window.testSceneRef.current?.world === window.testStore.getWorld()

@@ -6,7 +6,7 @@ Both comparisons use the campaign and original inputs from main `7bf950ba54e78c8
 
 The deterministic World run boards Blue Boat 62 on turn 122, takes the party across the water, fights the defenders with earned Blast and directs the surviving Warriors to worship on turn 282. The first Totem completes on turn 548. Its two Earthquake effects have distinct IDs 1232 and 1233 at `(23,-133)` and `(73,-65)`. The Erosion Totem appears. The boat is authored slot 109. Its [cold-start preparation](mission10-boat-prepared-state.md) moves it to native `(9586,6002)`.
 
-The probe reads the four native terrain corners and the live scenery in receiver cell `(1,32)`. It records the first change across all 281 samples from activation through turn 828, including visit 275 at turn 823. All four heights stay zero and the cell contains no tree. At source cell `(64,4)`, authored tree slot 90 (World ID 44) survives and all four heights stay `[90,90,85,65]`. The probe prints changes if a later implementation moves the terrain or scenery.
+The probe reads the four native terrain corners and the live scenery in receiver cell `(1,32)`. It records the first change across all 281 samples from activation through turn 828, including visit 275 at turn 823. All four heights stay zero and the cell contains no tree. At each sample the probe finds authored tree slot 90 (World ID 44, model 1) among the live trees in source cell `(64,4)`. All four source heights stay `[90,90,85,65]`. The probe prints changes if a later implementation moves the terrain or scenery.
 
 ```sh
 node scripts/probe-mission10-rising-island.mjs
@@ -32,7 +32,7 @@ for slot in range(2000):
         rows.append((dy, dx, slot, cls, model))
 print(len(rows), sum(row[:2] <= (10,12) for row in rows), [row for row in rows if row[:2] == (10,12)])
 PY
-llvm-objdump --disassemble --start-address=0x478c60 --stop-address=0x478ee0 "$GAME/d3dpoptb.exe"
+xcrun llvm-objdump --disassemble --start-address=0x478c60 --stop-address=0x478ee0 "$GAME/d3dpoptb.exe"
 ```
 
 The count is 49 authored records, 24 through the candidate cell, whose only raw occupant is `(10,12,90,5,1)`. At `00478d25` the original reads the **live** cell head, resolves the object at `00478d29`, then filters by runtime flags and the 50-template limit. `00478d5d` writes an admitted row. `00478e5e` zeroes the source terrain after capture. The unresolved observation for [#1448](https://github.com/JohnDeved/populous-new-dawn/issues/1448) is the source object's actual admission during stock play. Record its live ID, flags and six-byte template, then the model-90 allocation result, state-13 link at +0x95 and the same object's standing handoff through `004f1590`. The existing [receiver export](../generated/00478ee0.c) describes those branches. An authored slot count cannot establish admission or successful allocation.
