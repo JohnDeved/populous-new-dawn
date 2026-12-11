@@ -72,8 +72,8 @@ export function unitAnimation(
     return u.cargo ? 'carryIdle' : 'idle'
   }
   if (u.path.length) return u.cargo ? 'carry' : 'walk'
-  if (u.cargo) return 'carryIdle'
   if (u.harvest) return 'work'
+  if (u.cargo) return 'carryIdle'
   let shrines: readonly Shrine[] | undefined
   if (shrinesById === undefined) {
     const { shrines: liveShrines } = w
