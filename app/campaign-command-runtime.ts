@@ -1043,6 +1043,11 @@ export function campaignRules(w: World) {
     if (!w.turn) return
     boundCampaignScript.codes = [12, 1003, ...script.codes.slice(621, 706), 1004, 1019]
   }
+  if (w.outcome.level === 17 && tribe >= 1 && tribe <= 3) {
+    // Original EVERY63/offset54 last stand, including its authored hut-sum variable.
+    const start = tribe === 1 ? 1493 : tribe === 2 ? 1467 : 1474
+    boundCampaignScript.codes.splice(2, 0, ...script.codes.slice(start, start + 35))
+  }
   // ponytail: bind reviewed statements with their original enclosing conditions and real hosts.
   runScript(boundCampaignScript, w.ai, {
     turn: w.turn,
