@@ -686,9 +686,7 @@ export function stepQueuedTreeOrder(
   }
   if (u.tree === null) {
     const p = u.native!
-    // Current live scenery is stationary, appended on birth/activation and
-    // stable-filtered on removal. Zero is retired; positive fractions stay live.
-    // Rebuild this acquisition-local projection; no retained/save index is added.
+    // Rebuild from current positions and insertion order when the worker seeks a new target.
     interface Resource {
       id: number
       class: number

@@ -2,7 +2,7 @@
 
 Usage: python scripts/check-native-tornado-timber.py EXE --trace FRESH.json
 Supplies flat terrain, a carrier with cargo, controller heading, visit order, and
-explicit parent-loss/harvest controls. Only sound playback is intercepted.
+explicit parent-loss/harvest controls. Sound playback and footprint-display leaves are intercepted.
 """
 import argparse
 import ctypes
@@ -224,14 +224,274 @@ for name in ('dry', 'water', 'occupied', 'retired-link', 'empty-class-link', 'lo
             assert after['state'] == (2 if name == 'water' else 4), (name, sample)
             assert [7, 3] in allocations, (name, allocations)
             if name == 'water':
+                water_landing_checkpoint = bytes(cpu.mem_read(data_start, data_end - data_start))
                 call(0x4ed700, log)
                 result['nextWaterVisit'] = snapshot(log)
                 assert read(log + 0x2a, 'B') == 0, (name, result)
             break
     else:
         raise AssertionError(f'{name} failed to settle within 80 visits')
+# Recreate an already occupied Hut and linked repair plan with original bank-2
+# shapes. Registration, log creation, source-work debit and cell insertion run
+# natively. Construction history and resident placement precede this fixture.
+shapes = (args.exe.parent / 'objects/shapes.dat').read_bytes()
+inputs['objects/shapes.dat'] = hashlib.sha256(shapes).hexdigest()
+assert inputs['objects/shapes.dat'] == 'ae1188129d84c266d91a1e9e75d960e99e80cdfd573f85d524742e970a0b2849'
+shape_base = 0x2020000
+cpu.mem_write(shape_base, shapes)
+for n in range(64):
+    addr = shape_base + n * 48 + 44
+    write(addr, 'I', shape_base + 3072 + read(addr, 'I'))
+
+
+def skip_footprint_display(c, address, size, data):
+    sp = c.reg_read(UC_X86_REG_ESP)
+    c.reg_write(UC_X86_REG_EAX, 0)
+    c.reg_write(UC_X86_REG_EIP, read(sp, 'I'))
+    c.reg_write(UC_X86_REG_ESP, sp + 4)
+
+
+def fixture_unit(kind, model):
+    # Native loader's existing skip-init flag gives a real pool record and ID.
+    # Supply the previously established resident/building/plan state below.
+    write(0x89ce37, 'B', 1)
+    unit = call(0x4ed8a0, kind, model, 1, POINT)
+    assert unit and read(unit + 0x2a, 'B') == kind
+    return unit
+
+
+def next_rng(state):
+    value = (state * 0x24a1 + 0x24df) & 0xffffffff
+    return ((value >> 13) | (value << 19)) & 0xffffffff
+
+
+def placement_step(c, address, size, phase):
+    sp = c.reg_read(UC_X86_REG_ESP)
+    if phase == 'return':
+        unit = c.reg_read(UC_X86_REG_EAX)
+    elif phase == 'search':
+        unit = read(sp + 4, 'I') - 0x3d
+    elif phase == 'entrance':
+        unit = read(sp + 4, 'I') - 0x3d
+    else:
+        unit = initialized_logs[-1]
+    placement[phase] = {**position(unit), 'rng': read(RNG, 'I')}
+
+
+building_results = []
+display_hooks = [cpu.hook_add(UC_HOOK_CODE, skip_footprint_display, begin=a, end=a)
+                 for a in (0x450d50, 0x4bdd40)]
+place_hooks = [cpu.hook_add(UC_HOOK_CODE, placement_step, user_data=label, begin=address, end=address)
+               for address, label in [(0x4a8660, 'search'), (0x4a8ce0, 'entrance'),
+                                      (0x4a6d00, 'jitter'), (0x498100, 'return')]]
+for angle in (0, 512, 1024, 1536):
+    cpu.mem_write(data_start, checkpoint)
+    write(0x59df3c, 'I', shape_base)
+    anchor = 0x6000
+    write(POINT, 'HHh', anchor + 256, anchor + 256, 100)
+    hut, plan, resident = [fixture_unit(kind, model) for kind, model in ((2, 1), (9, 1), (1, 2))]
+    write(hut + 0x33, 'H', 107)
+    write(hut + 0x26, 'H', angle)
+    write(hut + 0x7a, 'HH', anchor, anchor)
+    write(hut + 0x2c, 'B', 1)
+    write(hut + 0x78, 'B', 3)
+    write(hut + 0x86, 'H', read(resident + 0x24, 'H'))
+    write(hut + 0x82, 'H', read(plan + 0x24, 'H'))
+    write(plan + 0x92, 'H', read(hut + 0x24, 'H'))
+    write(plan + 0x96, 'h', 300)
+    call(0x4ee470, hut, hut + 0x3d)
+    call(0x403a00, hut, 1)
+    source_cell = cell(position(hut))
+    assert read(LAND + 16 * source_cell, 'I') & 0x200
+    assert (read(LAND + 16 * source_cell + 8, 'H') & 1023) == read(hut + 0x24, 'H')
+    call(0x4044b0, hut, POINT)
+    outside = list(struct.unpack('<HH', cpu.mem_read(POINT, 4)))
+    seed = 0x4980a0
+    write(RNG, 'I', seed)
+    placement = {}
+    initialized_logs.clear()
+    call(0x4980a0, hut, 1)
+    assert len(initialized_logs) == 1 and read(plan + 0x96, 'h') == 200
+    created = snapshot(initialized_logs[0])
+    source, centered, adjusted = (placement[k] for k in ('search', 'entrance', 'jitter'))
+    assert cell(centered) != cell(source) and centered['rng'] == adjusted['rng'] == seed, placement
+    assert cell(centered) == cell(adjusted) and source['x'] == position(hut)['x']
+    assert read(LAND + cell(centered) * 16, 'I') & 0x606 == 0
+    r1, r2 = next_rng(seed), next_rng(next_rng(seed))
+    for k, r in [('x', r1), ('y', r2)]:
+        assert created[k] == placement['return'][k] == (adjusted[k] + 32 - (r & 63)) & 65535
+    assert created['rng'] == r2 and created['wood'] == 100
+    building_results.append(dict(angle=angle, anchor=anchor, outside=outside,
+                                 placement=placement, created=created))
+assert any(c['placement']['jitter']['y'] != c['placement']['entrance']['y'] or
+           c['placement']['jitter']['x'] != c['placement']['entrance']['x'] for c in building_results)
+for handle in display_hooks + place_hooks:
+    cpu.hook_del(handle)
+
+
+def reach_cell(effect, target):
+    # Supply contact in the chosen phase. All 16 particles move normally, and
+    # the original scan must reach the target's actual linked landscape cell.
+    write(POINT, 'HHh', (target['x'] & 0xfe00) + 256, (target['y'] & 0xfe00) + 256, 100)
+    if effect is None:
+        effect = call(0x4ed8a0, 7, 20, 1, POINT)
+    else:
+        call(0x4ee580, effect, POINT)
+    write(effect + 0x5f, 'h', 0)
+    write(effect + 0x76, 'h', 10)
+    write(RNG, 'I', 0x4a8220)
+    call(0x50f490, effect)
+    assert scan['cell'] == cell(target), (target, scan)
+    return effect
+
+
+recaptures = []
+for timing in ['during-carry', 'descending', 'landed']:
+    cpu.mem_write(data_start, checkpoint)
+    call(0x50f490, tornado)
+    assert read(log + 0x91, 'H') == parent_slot
+    for _ in range(80):
+        call(0x4ed700, log)
+        before = snapshot(log)
+        if ((timing == 'during-carry' and before['phase'] == 6) or
+            (timing == 'descending' and not before['backlink'] and before['flags4'] & 0x400 and
+             before['velocity']['y'] < 0) or
+            (timing == 'landed' and not before['backlink'] and not before['flags4'] & 0x400)):
+            break
+    else:
+        raise AssertionError(timing)
+    second = reach_cell(None, before)
+    second_slot = read(second + 0x24, 'H')
+    assert second_slot != parent_slot
+    captured = snapshot(log)
+    assert captured['phase'] == before['phase'] and captured['velocity'] == before['velocity']
+    assert captured['backlink'] == (parent_slot if timing == 'during-carry' else second_slot)
+    visits = []
+    for _ in range(40):
+        call(0x4ed700, log)
+        v = snapshot(log)
+        visits.append(v)
+        if timing == 'descending':
+            if not v['flags4'] & 0x400:
+                assert v['phase'] == 0 and v['backlink'] == second_slot
+                reach_cell(tornado, v)
+                assert read(log + 0x91, 'H') == second_slot and not read(log + 0x10, 'I') & 0x400
+                call(0x4ed700, log)
+                assert position(log) == {k: v[k] for k in ('x', 'y', 'h')}
+                break
+            assert v['phase'] == 20 and v['backlink'] == second_slot and not v['flags2'] & 0x4000
+        elif timing == 'landed':
+            assert visits[0]['phase'] == 1 and visits[0]['flags2'] & 0x4000
+            if not v['backlink']:
+                assert v['phase'] == 20 and v['heading'] == (captured['heading'] + 147) & 2047
+                break
+        else:
+            assert v['backlink'] == parent_slot and v['phase'] == 7
+            break
+    else:
+        raise AssertionError((timing, visits))
+    recaptures.append(dict(timing=timing, first=parent_slot, second=second_slot, before=before,
+                           captured=captured, visits=visits, final=snapshot(log)))
+
+def scenery_sample():
+    return dict(snapshot(log), object=read(log + 0x33, 'H'),
+                renderFlags=read(log + 0x35, 'H'), draw=read(log + 0x3a, 'B'),
+                speed=read(log + 0x5f, 'h'), countdown=read(log + 0x7c, 'h'),
+                counter=read(log + 0x2e, 'B'), terrainSupport=call(0x44f980, log + 0x3d) & 255)
+
+
+raised_support = []
+for timing in ('no-second-controller', 'state7', 'settled-state1'):
+    cpu.mem_write(data_start, water_landing_checkpoint)
+    before = scenery_sample()
+    assert before['class'] == 5 and before['state'] == 2 and not before['terrainSupport'], before
+    # Change only the input landscape and the normal walk map between processor visits.
+    # Preserve the unit chains and the original motion/impulse fields in their entirety.
+    terrain = bytearray(cpu.mem_read(LAND, 16 * 16384))
+    terrain[4::16] = bytes([100]) * 16384
+    terrain[5::16] = bytes(16384)
+    terrain[12::16] = bytes(16384)
+    cpu.mem_write(LAND, bytes(terrain))
+    cpu.mem_write(0x96aaba, bytes([255]) * 8192)
+    raised = scenery_sample()
+    assert raised['terrainSupport'] and raised['state'] == 2 and raised['h'] == 0, raised
+    case = dict(timing=timing, before=before, raised=raised, visits=[])
+    raised_support.append(case)
+    saw_seven = False
+    settled = False
+    prev = raised
+    for _ in range(384):
+        if 'contact' not in case and ((timing == 'state7' and prev['state'] == 7) or
+                                        (timing == 'settled-state1' and settled)):
+            second = reach_cell(None, prev)
+            second_slot = read(second + 0x24, 'H')
+            contact = scenery_sample()
+            assert contact['backlink'] == second_slot and contact['flags4'] & 0x400, (prev, contact)
+            assert contact['state'] == prev['state'] and contact['phase'] == prev['phase'], contact
+            case['contact'] = dict(secondSlot=second_slot, scan=dict(scan), object=contact,
+                                   afterVisits=len(case['visits']))
+        physics_visits.clear()
+        call(0x4ed700, log)
+        current = scenery_sample()
+        case['visits'].append(current)
+        assert current['timer'] == prev['timer'] + 1 and not physics_visits, (timing, prev, current)
+        if current['class'] == 0:
+            assert settled and prev['state'] == 1 and prev['countdown'] == 1, (timing, prev, current)
+            break
+        if prev['state'] == 2:
+            assert current['state'] == 1 and current['h'] == 100 and not current['phase'], current
+            assert not current['flags3'] & 0x200000, current
+        if current['state'] == 7:
+            saw_seven = True
+            if prev['state'] == 7:
+                assert current['object'] == 23 + (((current['x'] >> 6) + (current['y'] >> 6)) & 3), current
+        if prev['state'] == 7 and current['state'] == 1:
+            settled = True
+            assert current['countdown'] == 128 and current['object'] == 23, current
+        if 'contact' in case:
+            assert current['backlink'] == case['contact']['secondSlot'] and not current['phase'], current
+        prev = current
+    else:
+        raise AssertionError((timing, 'did not retire within 384 visits', prev))
+    assert saw_seven and settled and ('contact' in case) == (timing != 'no-second-controller'), case
+
+
+
+# Detached model 11, produced by the real loaded carrier. No Tornado visit,
+# supplied motion flags or scenery state writes occur during these two controls.
+fresh_support = []
+for flooded in (False, True):
+    cpu.mem_write(data_start, checkpoint)
+    fresh = drop(0x4100)
+    initial = snapshot(fresh)
+    assert initial['flags2'] == 0x20000 and not initial['flags4'] & 0x400
+    assert initial['backlink'] == 0 and initial['state'] == 4 and initial['h'] == 100
+    tile = cell(initial)
+    assert call(0x44f980, fresh + 0x3d) & 255
+    assert call(0x4a77d0, fresh + 0x3d) == 100
+    if flooded:
+        # Supply the four final vertex heights and water-category nibble for
+        # this tile. Landscape object IDs, flags and cell chains stay intact.
+        for dx, dy in ((0,0), (1,0), (0,1), (1,1)):
+            vertex = (((tile >> 7) + dy) & 127) * 128 + (((tile & 127) + dx) & 127)
+            write(LAND + vertex * 16 + 4, 'h', 0)
+        category = LAND + tile * 16 + 12
+        write(category, 'B', (read(category, 'B') & 0xf0) | 1)
+    support = call(0x44f980, fresh + 0x3d) & 255
+    assert bool(support) == (not flooded)
+    visits = []
+    for _ in range(2):
+        call(0x4ed700, fresh)
+        visits.append(dict(unit=snapshot(fresh), cellWood=call(0x4a77d0, fresh + 0x3d)))
+    first, last = (v['unit'] for v in visits)
+    assert first['state'] == (2 if flooded else 4) and first['class'] == 5
+    assert first['h'] == (0 if flooded else 100) and first['backlink'] == 0
+    assert last['class'] == (0 if flooded else 5) and last['timer'] == 2, visits
+    assert [v['cellWood'] for v in visits] == ([100, 0] if flooded else [100, 100]), visits
+    fresh_support.append(dict(flooded=flooded, initial=initial, tile=tile, support=support, visits=visits))
+
 print(json.dumps({r['name']: len(r['visits']) for r in results}))
 if args.trace:
     with args.trace.open('x') as out:
-        json.dump(dict(executableSha256=identity['sha256'], inputs=inputs, cases=results), out)
+        json.dump(dict(executableSha256=identity['sha256'], inputs=inputs, cases=results, buildingCases=building_results, recaptures=recaptures, raisedSupport=raised_support, freshSupport=fresh_support), out)
         out.write('\n')

@@ -7,6 +7,7 @@ import {
   type LivePerson,
 } from './live-people.ts'
 import { moveObjectInCells } from './object-cells.ts'
+import { attachTornadoTimber } from './tornado-timber.ts'
 import { personAnimationObject } from './person-state.ts'
 import {
   stepTornado,
@@ -51,7 +52,7 @@ export function stepLiveTornado(w: World, fx: Effect) {
     buildingCells.set(cell, row)
   }
   for (const tree of w.trees) {
-    if (tree.logs <= 0 || tree.model < 1 || tree.model > 6) continue
+    if (tree.logs <= 0 || (tree.model !== 11 && (tree.model < 1 || tree.model > 6))) continue
     const p = nativePosition(w, tree),
       cell = ((p.y & 0xfe00) | ((p.x >>> 8) & 254)) >>> 0,
       row = sceneryCells.get(cell) ?? [],
@@ -86,6 +87,7 @@ export function stepLiveTornado(w: World, fx: Effect) {
     },
     damage: candidate => damageTornadoBuilding(w, buildings.get(candidate.id)!, tornado.tribe),
     damageScenery: candidate => damageTornadoTree(w, trees.get(candidate.id)!),
+    captureTimber: candidate => attachTornadoTimber(w, trees.get(candidate.id)!, fx.id),
     sound: stop => {
       const event = sound(w, 163, fx, fx.id)
       if (stop) event.stop = true

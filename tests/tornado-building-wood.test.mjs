@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { addBuilding, browserPosition, createWorld, nativePosition, tick } from '../app/model.ts'
 import { ensureBuildingDamage } from '../app/building-damage.ts'
+import { random } from '../app/native-math.ts'
 import { damageTornadoBuilding } from '../app/building-runtime.ts'
 import { stepLiveTornado } from '../app/tornado-runtime.ts'
 import { buildingStage, syncLandscapeObjects } from '../app/world-terrain-runtime.ts'
@@ -52,19 +53,35 @@ function hit(world, building, seed = 0) {
   assert.equal(stepLiveTornado(world, effect), true)
 }
 
-test('live Tornado releases one loose log at the damaged building before debris allocation', () => {
+// The first open tile outside this registered Hut is centered at (0x900, 0xf500).
+function placedLog(seed, admission) {
+  const rng = { randomState: seed }
+  if (admission) random(rng)
+  const x = 0x900 + 32 - (random(rng) & 63)
+  const y = 0xf500 + 32 - (random(rng) & 63)
+  return { point: browserPosition({ x, y }), randomState: rng.randomState }
+}
+
+test('live Tornado releases one loose log beside the damaged building before debris allocation', () => {
   const { world, building } = setup()
   const untouched = { id: world.nextId++, x: 40, z: 40, model: 11, logs: 2 }
   world.trees.push(untouched)
   const beforeId = world.nextId
-  const position = browserPosition(nativePosition(world, building))
+  const position = placedLog(0, true).point
   const beforeHp = building.hp
 
   hit(world, building)
 
   assert.deepEqual(world.trees, [
     untouched,
-    { id: beforeId, ...position, logs: 1, model: 11, authoredSlot: null, sceneryBirth: 'loose-log' },
+    {
+      id: beforeId,
+      ...position,
+      logs: 1,
+      model: 11,
+      authoredSlot: null,
+      sceneryBirth: 'loose-log',
+    },
   ])
   assert.equal(untouched.logs, 2)
   assert.ok(world.nextId >= beforeId + 1, 'Debris may allocate later effect IDs')
@@ -95,7 +112,7 @@ test('live Tornado reuses plan work and retires exhausted buildings through norm
     assert.equal(world.trees.length, beforeTrees + 1)
     assert.deepEqual(world.trees.at(-1), {
       id: beforeId,
-      ...browserPosition(nativePosition(world, building)),
+      ...placedLog(0, true).point,
       logs: 1,
       model: 11,
       authoredSlot: null,
@@ -111,7 +128,10 @@ test('live Tornado reuses plan work and retires exhausted buildings through norm
   tick(world, 1 / 12)
   assert.equal(world.buildings.includes(building), false)
   assert.ok(occupied.every(index => (world.land.buildingIds[index] & 1023) !== building.id))
-  assert.equal(Array.from(world.land.buildingIds).some(id => (id & 1023) === building.id), false)
+  assert.equal(
+    Array.from(world.land.buildingIds).some(id => (id & 1023) === building.id),
+    false
+  )
 })
 
 test('live Tornado leaves protected, rejected, unactivated and retired buildings alone', () => {
@@ -188,15 +208,28 @@ test('Tornado compares final stage with the saved stage before emitting debris',
   damageTornadoBuilding(world, building, 0, () => false)
   assert.equal(state.stage, 2)
   assert.equal(state.plan.remaining, 300)
-  const before = { id: world.nextId, random: world.randomState, effects: world.effects.length,
-    sounds: world.sounds.length }
+  const before = {
+    id: world.nextId,
+    random: world.randomState,
+    effects: world.effects.length,
+    sounds: world.sounds.length,
+  }
   damageTornadoBuilding(world, building, 0)
   assert.equal(state.stage, 2)
   assert.equal(state.plan.remaining, 200)
-  assert.deepEqual(world.trees, [{ id: before.id, ...browserPosition(nativePosition(world, building)),
-    logs: 1, model: 11, authoredSlot: null, sceneryBirth: 'loose-log' }])
+  const expected = placedLog(before.random, false)
+  assert.deepEqual(world.trees, [
+    {
+      id: before.id,
+      ...expected.point,
+      logs: 1,
+      model: 11,
+      authoredSlot: null,
+      sceneryBirth: 'loose-log',
+    },
+  ])
   assert.equal(world.nextId, before.id + 1)
-  assert.equal(world.randomState, before.random)
+  assert.equal(world.randomState, expected.randomState)
   assert.equal(world.effects.length, before.effects)
   assert.equal(world.sounds.length, before.sounds)
 })

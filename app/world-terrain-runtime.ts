@@ -1,4 +1,5 @@
 import { worldEnvironment } from './world-environment.ts'
+import type { TimberMotion } from './tornado-timber.ts'
 import { nativeModelResource } from './model-resources.ts'
 import {
   tribeForTeam,
@@ -238,7 +239,12 @@ export function notifyHeightChanges(w: World, changes: Iterable<{ cell: number; 
     objects.set(i, row)
   }
   w.units.filter(u => u.hp > 0 && u.inside === null).forEach(add)
-  w.trees.filter(t => t.logs > 0).forEach(add)
+  const movingTimber = new Map<number, TimberMotion>()
+  for (const tree of w.trees) {
+    if (tree.logs <= 0) continue
+    add(tree)
+    if (tree.timberMotion) movingTimber.set(tree.id, tree.timberMotion)
+  }
   w.effects.forEach(add)
   for (const { cell, radius } of changes) {
     notifyTerrainObjects(
@@ -258,6 +264,8 @@ export function notifyHeightChanges(w: World, changes: Iterable<{ cell: number; 
         if (u?.native) u.native.flags2 |= 4
         if (u?.flight) u.flight.flags2 |= 4
         if (u?.builder?.person) u.builder.person.flags2 |= 4
+        const timber = movingTimber.get(id)
+        if (timber) timber.flags2 |= 4
         const fx = w.effects.find(fx => fx.id === id)
         if (fx?.fire) fx.fire.groundDirty = true
         if (fx?.smoke) fx.smoke.flags2 |= 4
