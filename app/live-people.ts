@@ -1,7 +1,7 @@
 import { revealExploredLand } from './terrain-exploration.ts'
 import { launchFirewarriorPoint } from './firewarrior-point.ts'
 import { timberDrawFrames, unitRenderAnimationSource } from './unit-animation-source.ts'
-import { prepareResidentPeople, residentPerson } from './building-resident.ts'
+import { prepareResidentPeople } from './building-resident.ts'
 import { deselectLiveVehiclePassengers } from './live-vehicles.ts'
 import { latchShamanDeathFrame } from './shaman-death-vfx.ts'
 import { latchFollowerCorpseFrame } from './follower-corpse-animation.ts'

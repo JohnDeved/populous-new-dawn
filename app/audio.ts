@@ -306,8 +306,8 @@ export class TimberSounds {
       }
       if (voice.state === 'playing') continue
       if (voice.state === 'ended') {
-        if (p.object !== 88) this.voices.delete(u)
-        else voice.state = 'waiting'
+        if (p.object === 88) voice.state = 'waiting'
+        else this.voices.delete(u)
         continue
       }
       if (p.f2 !== native.cues[1].frameGate) continue
@@ -437,7 +437,8 @@ export class Soundscape {
       const variant = cueVariant(cue, this.randomState)
       if (!variant) continue
       this.randomState = variant.state
-      let voice: ReturnType<Soundscape['playSample']>
+      // A missing buffer completes synchronously, before playSample returns.
+      let voice: ReturnType<Soundscape['playSample']> = undefined
       voice = this.playSample(variant, 1, 0, () => {
         // An ended callback from before reset/mute must not remove its successor.
         if (this.ambientVoices.get(cue) === voice) this.ambientVoices.delete(cue)

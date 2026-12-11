@@ -16,7 +16,7 @@ export default async function audioTiming({ page, output }) {
     { timeout: 30000 }
   )
   await page.evaluate(async () => {
-    const s = testScene,
+    const s = window.testScene,
       w = s.world,
       u = w.units.find(u => u.id === 120)
     const { default: audio } = await import('/app/original-sound.json')
@@ -113,7 +113,7 @@ export default async function audioTiming({ page, output }) {
         trace.rendered.push(row)
         if (row.order === trace.orderIds[1] && row.workIndex >= 0) {
           const images = (window.workImages ??= [])
-          if (images.length < 3 && images.at(-1)?.index !== row.workIndex)
+          if (images.length < 4 && images.at(-1)?.index !== row.workIndex)
             images.push({
               turn: row.turn,
               index: row.workIndex,
@@ -137,7 +137,7 @@ export default async function audioTiming({ page, output }) {
     const queued = await queueMission10Trees(page)
     orders = queued.orders
     await page.waitForFunction(
-      id => m10Trace.rendered.some(row => row.order === id && row.remaining <= 3),
+      id => window.m10Trace.rendered.some(row => row.order === id && row.remaining <= 3),
       orders[1].id,
       { timeout: 85000 }
     )
@@ -148,7 +148,7 @@ export default async function audioTiming({ page, output }) {
   const second = orders[1].id,
     rows = t.rendered.filter(row => row.order === second)
   const images = await page.evaluate(() => window.workImages ?? [])
-  assert.equal(images.length, 3)
+  assert.equal(images.length, 4)
   for (const { turn, index, png } of images)
     writeFileSync(
       join(output, `work-${turn}-frame-${index}.png`),
