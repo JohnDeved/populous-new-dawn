@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createWorld, distance, tick } from '../app/model.ts'
+import { createGameStore } from '../app/game-store.ts'
+import { command, createWorld, distance, selectUnit, tick } from '../app/model.ts'
 import { currentPersonOrder } from '../app/person-orders.ts'
 
 const blueShaman = world => world.units.find(unit => unit.team === 'blue' && unit.kind === 'shaman')
@@ -36,6 +37,45 @@ test('Mission 18 fresh start hands the authored Blue Shaman exactly one opening 
   const recruits = world.units.filter(unit => unit.team === 'blue' && !initialBlue.has(unit.id))
   assert.equal(recruits.length, 6)
   assert.ok(recruits.every(unit => unit.kind === 'brave'))
+})
+
+test('moving during the Mission 18 opening can be saved, loaded and continued', async () => {
+  let checkpoint
+  const io = {
+    write: async (_, value) => {
+      checkpoint = structuredClone(value)
+      return true
+    },
+    read: async () => ({ checkpoint, completed: [], incompatible: false }),
+  }
+  const store = createGameStore(io)
+  store.startMission(18)
+  const world = store.getWorld()
+  for (let i = 0; i < 25; i++) tick(world, 1 / 12)
+  const shaman = blueShaman(world)
+  assert.equal(openingCommand(world, shaman), 18)
+  selectUnit(world, shaman.id, false)
+  assert.equal(command(world, { x: -41, z: -1 }), true)
+  assert.equal(openingCommand(world, shaman), 3)
+  assert.equal(await store.saveCheckpoint(), true)
+
+  const fresh = createGameStore(io)
+  assert.equal(await fresh.restoreCheckpoint(), true)
+  assert.equal(fresh.loadCheckpoint(), true)
+  const loaded = fresh.getWorld(),
+    traveler = blueShaman(loaded)
+  assert.equal(loaded.turn, world.turn)
+  assert.equal(openingCommand(loaded, traveler), 3)
+  const start = { x: traveler.x, z: traveler.z }
+  for (let i = 0; i < 120; i++) {
+    tick(world, 1 / 12)
+    tick(loaded, 1 / 12)
+  }
+  assert.ok(distance(traveler, start) > 5)
+  assert.deepEqual([traveler.x, traveler.z], [shaman.x, shaman.z])
+  assert.equal(loaded.levelStart[0].phase, 4)
+  fresh.restart()
+  assert.equal(openingCommand(fresh.getWorld(), blueShaman(fresh.getWorld())), 18)
 })
 
 test('a new Mission 18 factory start does not retain or duplicate finished opening state', () => {
