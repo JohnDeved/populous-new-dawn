@@ -31,7 +31,8 @@ function assertInstruction(sample) {
   assert.equal(sample.notices.length, 1)
   const [notice] = sample.notices
   assert.equal(notice.stringId, 642)
-  assert.equal(notice.flags, 0x2d1)
+  // Rendered presentation sets the two vertical-motion flags between simulation turns.
+  assert.equal(notice.flags & ~0xc0000, 0x2d1)
   assert.equal(notice.lifetime, 0)
   return notice
 }
@@ -65,7 +66,8 @@ export default async function missionTwoNotice({ page, observeCheckpoint, output
     )
     await settleOpeningMessages(page)
     if (await button('Resume game').isVisible()) await button('Resume game').click()
-    const { earnedPoll } = await page.evaluate(earnTornadoNotice)
+    const { earnedPoll, instruction: created } = await page.evaluate(earnTornadoNotice)
+    assert.equal(created.flags, 0x2d1)
     const earned = await live(),
       notice = assertInstruction(earned)
     await closedBadge(notice.serial, 'earned-unread-642.png')
@@ -130,6 +132,7 @@ export default async function missionTwoNotice({ page, observeCheckpoint, output
   const boundary = await page.evaluate(() => window.missionTwoLoadBoundary)
   assert.deepEqual(boundary, disk)
   await bindGame(page)
+  await closedBadge(savedNotice.serial, 'first-resumed-unread-642.png')
   const polls = await page.evaluate(async turn => {
     const world = window.testStore.getWorld(),
       { tick } = await import('/app/model.ts')
