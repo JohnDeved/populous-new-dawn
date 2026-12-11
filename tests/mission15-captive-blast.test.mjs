@@ -64,3 +64,38 @@ test('a free Mission 1 Shaman can still cast Blast', () => {
   assert.equal(cast(world, 'blast', shaman), true)
   assert.equal(world.shots.blast, stock - 1)
 })
+
+test('loading a current checkpoint disarms only ordinary captive Blast and preserves the save', async () => {
+  for (const [mission, mode, alternate, restoredMode] of [
+    [15, 'blast', false, null],
+    [1, 'blast', false, 'blast'],
+    [15, 'blast', true, 'blast'],
+    [15, 'volcano', false, 'volcano'],
+  ]) {
+    let saved
+    const writer = createGameStore({
+      write: async (_, envelope) => {
+        saved = envelope
+        return true
+      },
+    })
+    writer.startMission(mission)
+    const world = writer.getWorld()
+    // Earlier current-format builds could save this HUD selection while captive.
+    world.mode = mode
+    if (alternate) world.manaWorld.gameFlags |= 32
+    assert.equal(await writer.saveCheckpoint(), true)
+    const original = structuredClone(saved)
+    const reader = createGameStore({
+      read: async () => ({ checkpoint: saved, completed: [] }),
+      write: () => assert.fail('Loading a checkpoint must not write to storage'),
+    })
+    assert.equal(await reader.restoreCheckpoint(), true)
+    assert.equal(reader.loadCheckpoint(), true)
+    const restored = reader.getWorld()
+    assert.equal(restored.mode, restoredMode)
+    assert.equal(restored.shots.blast, world.shots.blast)
+    assert.equal(livingShaman(restored).inside, livingShaman(world).inside)
+    assert.deepEqual(saved, original)
+  }
+})

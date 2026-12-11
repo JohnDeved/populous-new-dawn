@@ -12,7 +12,13 @@ import { worldEnvironment } from './world-environment.ts'
 import { restoreCapacityPolicy } from './capacity-policy.ts'
 import { rebuildSecondaryLists } from './secondary-effects.ts'
 import { restoreSecondaryEffects } from './hut-smoke-runtime.ts'
-import { createWorld, SPELLS, syncLandscapeObjects, type World } from './model.ts'
+import {
+  createWorld,
+  ordinaryCaptiveBlastBlocked,
+  SPELLS,
+  syncLandscapeObjects,
+  type World,
+} from './model.ts'
 import { missionNumbers } from './mission-data.ts'
 import { initializeVaultKnowledge } from './vault-appearance.ts'
 import { discardInvalidResidents } from './building-resident.ts'
@@ -409,6 +415,7 @@ export function createGameStore(
       const copy = structuredClone(checkEnvelope(checkpoint))
       requireCurrentCheckpoint(copy.world)
       const next = migrateCheckpoint(copy.world)
+      if (next.mode === 'blast' && ordinaryCaptiveBlastBlocked(next, next.mode)) next.mode = null
       rebuildCheckpointClearance(next, copy)
       replaceWorld(next)
       return true
