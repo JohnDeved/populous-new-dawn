@@ -1,6 +1,10 @@
 import { cursorRosterSelected } from './neutral-cursor.ts'
 import { templeWorldMaterial } from './temple-art.ts'
-import { unitRenderAnimationSource } from './unit-animation-source.ts'
+import {
+  queuedTimberPerson,
+  timberDrawFrames,
+  unitRenderAnimationSource,
+} from './unit-animation-source.ts'
 import { hutSmokeState } from './hut-smoke-runtime.ts'
 import type { SecondaryEffect } from './secondary-effects.ts'
 import type { GameScene } from './scene.ts'
@@ -728,13 +732,16 @@ export function updateUnitsFrame(scene: GameScene) {
     const layers = g.userData.layers as THREE.Sprite[]
     let submitted = 0
     for (let i = 0; i < layers.length; i++) if (layers[i].visible) submitted |= 1 << i
+    let frameNumber = nativeDirections ? animationSource!.f2 : undefined
+    if (frameNumber !== undefined && animationSource === u.native && queuedTimberPerson(u))
+      frameNumber = timberDrawFrames.get(u.native!) ?? frameNumber
     scene.animatePerson(
       g,
       u.heading,
       directions,
       nativeDirections ? 0 : scene.world.time - (u.fight ? u.fight.started / 12 : g.userData.since),
       !nativeDirections && !!u.fight && ['attack', 'strike', 'special', 'recoil'].includes(state),
-      nativeDirections ? animationSource!.f2 : undefined,
+      frameNumber,
       selectedIds
     )
     for (let i = layers.length - 1; i >= 0; i--)

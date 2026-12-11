@@ -62,6 +62,7 @@ import {
   type TimberSite,
 } from './timber.ts'
 import { depleteTree, sound } from './world-effects.ts'
+import { queuedTimberPerson } from './unit-animation-source.ts'
 import { changeBuildingWork } from './building-damage.ts'
 import {
   stepBuildingPeople,
@@ -649,13 +650,28 @@ function harvestResolvedTree(
   }
   if (u.path.length) return false
   if (distance(u, tree) >= 1) {
-    if (queued) replanLivePath(w, u, u.native!, nativePosition(w, tree))
-    else route(w, u, tree)
+    if (queued) {
+      // Reacquiring after a tree disappears during work must restart the
+      // stopped worker (004340a0 phase 2), without rerolling a moving Brave.
+      const p = queuedTimberPerson(u)
+      if (p && !p.speed && p.object === 88) {
+        u.harvest = undefined
+        recoverPersonMovement(w, p, (_, object) => setLivePersonAnimation(w, p, object))
+      }
+      replanLivePath(w, u, u.native!, nativePosition(w, tree))
+    } else route(w, u, tree)
     return false
   }
   if (!u.harvest) {
     u.harvest = startTimberHarvest(2, tree.model)
-    sound(w, 1, u)
+    const worker = queued && queuedTimberPerson(u)
+    if (worker) {
+      // 004340a0 -> 004d50d0. Row 6 inherits the approach frame.
+      worker.speed = 0
+      setPersonAnimationRow(worker, 6, (_, object) => setLivePersonAnimation(w, worker, object))
+    }
+    const request = sound(w, 1, u)
+    if (worker) request.timberWorker = u.id
   }
   if (!stepTimberHarvest(u.harvest)) {
     if (tree.model === 11) sound(w, 10, u)

@@ -3171,6 +3171,9 @@ and motion-group side effects remain outside the shared live harvesting adapter.
 The timber checkpoint stays partial; direct command scheduling and all consumers
 must be integrated before claiming complete economy parity.
 
+For queued command 7, see the [work animation and sound probe](research/queued-timber-sound.md)
+for the inherited approach frame and the point at which the mixer submits cue 1.
+
 ## Tree growth and delayed replanting — 2026-09-09
 
 `004a6f40` samples growth on each scenery object's byte counter (`counter & 15`),

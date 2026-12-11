@@ -1,7 +1,7 @@
 import { revealExploredLand } from './terrain-exploration.ts'
 import { launchFirewarriorPoint } from './firewarrior-point.ts'
-import { unitRenderAnimationSource } from './unit-animation-source.ts'
-import { prepareResidentPeople, residentPerson } from './building-resident.ts'
+import { timberDrawFrames, unitRenderAnimationSource } from './unit-animation-source.ts'
+import { prepareResidentPeople } from './building-resident.ts'
 import { deselectLiveVehiclePassengers } from './live-vehicles.ts'
 import { latchShamanDeathFrame } from './shaman-death-vfx.ts'
 import { latchFollowerCorpseFrame } from './follower-corpse-animation.ts'
@@ -1675,6 +1675,7 @@ export function animateLiveObjects(w: World, phase: 'logical' | 'presentation' =
       )
         continue
       if (logical) source.stamp = w.turn
+      if (source === p && p.commandStatus === 7) timberDrawFrames.set(p, p.f2)
       stepObjectAnimation(
         source,
         { counter: logical ? w.turn : 0, levelFlags: 0, levelFlags2: w.levelFlags2 },

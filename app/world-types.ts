@@ -360,6 +360,7 @@ export type SoundEvent = Point & {
   cue: number
   turn: number
   owner?: number
+  timberWorker?: number
   stop?: boolean
 }
 export type Effect = Point & {
