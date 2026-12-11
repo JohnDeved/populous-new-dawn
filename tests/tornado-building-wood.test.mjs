@@ -114,6 +114,27 @@ test('a Tornado hit carries each lost Hut face, then releases it across Save and
   )
 })
 
+test('a released face cannot regain a saved backlink when its parent disappears early', async () => {
+  const store = createGameStore()
+  const world = store.getWorld()
+  const hut = addBuilding(world, 'red', 'hut', { x: 0, z: 8 })
+  syncLandscapeObjects(world)
+  // The initial hit receives the live controller. It is absent from the next world visit.
+  const parent = hit(world, hut, 0, world.nextId++)
+  const child = world.effects.find(fx => fx.debris?.tornadoId === parent.id)
+  assert.ok(child)
+  assert.equal(stepDebrisEffect(world, child, world), true)
+  const released = structuredClone(child.debris)
+  assert.equal(released.tornadoId, undefined)
+  assert.ok(released.tornadoPhase >= 1 && released.tornadoPhase <= 8)
+  assert.equal(released.flags2 & 0x86000, 0x82000)
+  await store.saveCheckpoint()
+  child.debris.tornadoId = parent.id
+  await assert.rejects(store.saveCheckpoint(), /incompatible/)
+  assert.equal(store.loadCheckpoint(), true)
+  assert.deepEqual(store.getWorld().effects.find(fx => fx.id === child.id).debris, released)
+})
+
 test('live Tornado releases one loose log at the damaged building before debris allocation', () => {
   const { world, building } = setup()
   const untouched = { id: world.nextId++, x: 40, z: 40, model: 11, logs: 2 }

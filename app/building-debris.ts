@@ -24,20 +24,16 @@ export interface BuildingDebris extends DirectedEffect {
 const short = (n: number) => (n << 16) >> 16
 
 export function validDebrisAttachment(p: BuildingDebris) {
-  const phase = p.tornadoPhase
+  const phase = p.tornadoPhase,
+    motion = p.flags2 & 0x86000
+  if (phase === undefined) return p.tornadoId === undefined && motion === 0
+  if (!Number.isInteger(phase)) return false
   if (p.tornadoId === undefined)
-    return (
-      !(p.flags2 & 0x4000) &&
-      (phase === undefined ||
-        (!!(p.flags2 & 0x2000) &&
-          Number.isInteger(phase) &&
-          ((phase >= 1 && phase <= 8) || phase === 20)))
-    )
+    return (motion === 0x2000 || motion === 0x82000) && ((phase >= 1 && phase <= 8) || phase === 20)
   return (
+    motion === 0x4000 &&
     Number.isSafeInteger(p.tornadoId) &&
     p.tornadoId > 0 &&
-    phase !== undefined &&
-    Number.isInteger(phase) &&
     phase >= 0 &&
     phase <= 19
   )
