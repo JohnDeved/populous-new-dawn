@@ -7,8 +7,9 @@ import {
 import { tribeForTeam } from './world-types.ts'
 import type { GameScene } from './scene.ts'
 import * as THREE from 'three'
-import { effectFrame, nativeModel } from './scene-assets.ts'
+import { effectFrame, nativeModel, texture } from './scene-assets.ts'
 import originalEffects from './original-effects.json'
+import rollingTimber from './original-loose-timber.json'
 import {
   readTerrainTextures,
   terrainAtlas,
@@ -310,6 +311,23 @@ export function updateWater(scene: GameScene, metrics?: WaterUpdateMetrics) {
   pos.needsUpdate = true
 }
 
+function setTimberFrame(sprite: THREE.Sprite, object: number) {
+  if (object === 23) {
+    sprite.material.map = texture('effects')
+    effectFrame(sprite, originalEffects.animations.log[0])
+    return
+  }
+  const frame = rollingTimber.frames[object - 24]
+  sprite.material.map = texture('loose-timber')
+  sprite.userData.atlasTransform.set(
+    frame.w / rollingTimber.width,
+    frame.h / rollingTimber.height,
+    frame.x / rollingTimber.width,
+    1 - frame.h / rollingTimber.height
+  )
+  sprite.scale.set(frame.w, frame.h, 1)
+}
+
 export function makeDecorations(scene: GameScene) {
   for (const tree of scene.world.trees) {
     if (tree.logs < 1) continue
@@ -317,13 +335,14 @@ export function makeDecorations(scene: GameScene) {
       const f: Effect = {
         ...tree,
         kind: 'trail',
-        sprite: { sequence: 'log', frame: (tree.timberMotion?.object ?? 23) - 23 },
+        sprite: { sequence: 'log', frame: 0 },
         age: 0,
         duration: 1,
       }
       const g = scene.makeFx(f)
       scene.animateFx(g, f)
       g.userData.timberObject = tree.timberMotion?.object ?? 23
+      if (g.userData.timberObject !== 23) setTimberFrame(g.userData.sprite, g.userData.timberObject)
       scene.locate(g, tree, tree.timberMotion && tree.timberMotion.h / 45)
       g.userData.point = tree
       scene.decorations.add(g)
@@ -376,7 +395,7 @@ export function updateDecorationsFrame(scene: GameScene) {
       scene.locate(group, tree, tree.timberMotion.h / 45)
       const object = tree.timberMotion.object ?? 23
       if (group.userData.timberObject !== object) {
-        effectFrame(group.userData.sprite, originalEffects.animations.log[object - 23])
+        setTimberFrame(group.userData.sprite, object)
         group.userData.timberObject = object
       }
     }

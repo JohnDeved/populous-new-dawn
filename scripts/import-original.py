@@ -1,5 +1,5 @@
 """Decode the supplied Populous assets; never execute the Windows installer.
-Usage: python3 scripts/import-original.py /path/to/extracted/game [--units-only | --vehicles-only | --training-huts-only | --balloon-huts-only | --hut-smoke-only | --level-start-effects-only | --loose-timber-effects-only]
+Usage: python3 scripts/import-original.py /path/to/extracted/game [--units-only | --vehicles-only | --training-huts-only | --balloon-huts-only | --hut-smoke-only]
 --units-only appends original person-table, Shaman, Firewarrior and Preacher artwork and writes only
 app/original-units.json, public/original/unit-layers.png and provenance.json.
 --vehicles-only appends original mesh143/144 to original-models.json and its
@@ -743,56 +743,8 @@ def append_level_start_effects(source, project):
     print(f'Appended 28 original startup-effect frames; preserved all {width}x{old_height} old atlas pixels and indices.')
 
 
-def append_loose_timber_frames(source, project):
-    """Append HFX 24–26 for class-5 state 7 and verify all four timber frames."""
-    output = project / 'public/original'
-    metadata_path = project / 'app/original-effects.json'
-    atlas_path = output / 'effects.png'
-    hashes = json.loads((output / 'provenance.json').read_text())['sha256']
-    inputs = []
-    for path in ('data/hfx0-0.dat', 'data/pal0-c.dat'):
-        data = (source / path).read_bytes()
-        if hashlib.sha256(data).hexdigest() != hashes[path]:
-            raise ValueError('Original timber sprite input differs: ' + path)
-        inputs.append(data)
-    bank = sprites(*inputs)
-    metadata = json.loads(metadata_path.read_text())
-    frames = metadata['animations']['log']
-    width, height, pixels = read_owned_rgba_png(atlas_path)
-    assert width == metadata['width'] == 2048 and height == metadata['height'] and height % 256 == 0
-    sources = [f['source'] for f in frames]
-    assert sources in ([23], [23, 24, 25, 26])
-    for frame in frames:
-        w, h, rgba = bank[frame['source']]
-        assert (w, h) == (frame['w'], frame['h'])
-        x, y = (frame['index'] % 8) * 256, (frame['index'] // 8) * 256
-        assert all(pixels[((y+r)*width+x)*4:((y+r)*width+x+w)*4] == rgba[r*w*4:(r+1)*w*4]
-                   for r in range(h))
-    if len(frames) == 4:
-        print('Verified four original loose-timber atlas frames.')
-        return
-    extended = bytearray(pixels)
-    extended.extend(bytes(width * 256 * 4))
-    for i, original in enumerate((24, 25, 26)):
-        w, h, rgba = bank[original]
-        assert 0 < w <= 256 and 0 < h <= 256
-        for r in range(h):
-            start = ((height + r) * width + i * 256) * 4
-            extended[start:start + w*4] = rgba[r*w*4:(r+1)*w*4]
-        frames.append({'index': height // 256 * 8 + i, 'w': w, 'h': h, 'source': original})
-    metadata['height'] = height + 256
-    png(atlas_path, width, height + 256, extended)
-    metadata_path.write_text(json.dumps(metadata, separators=(',', ':')))
-    print('Appended three original loose-timber frames below the existing effects atlas.')
-
-
 def main():
     source = Path(sys.argv[1]); project = Path(__file__).resolve().parents[1]
-    if '--loose-timber-effects-only' in sys.argv[2:]:
-        if sys.argv[2:] != ['--loose-timber-effects-only']:
-            raise ValueError('Usage: import-original.py GAME_ROOT --loose-timber-effects-only')
-        append_loose_timber_frames(source, project)
-        return
     if '--level-start-effects-only' in sys.argv[2:]:
         if sys.argv[2:] != ['--level-start-effects-only']:
             raise ValueError('Usage: import-original.py GAME_ROOT --level-start-effects-only')
@@ -1036,7 +988,6 @@ def main():
     (output/'provenance.json').write_text(json.dumps({'landscapeBank':12,'requestedObjectBank':requested_bank,'objectBank':object_bank,'modelIds':selected,'sourceFrames':len(bank),'animationFrames':len(rendered),'spritePieces':len(pieces),'unitAtlasSha256':unit_atlas_hash,'sha256':hashes},indent=2)+'\n')
     append_unit_families(source, project)
     append_vehicle_models(source, project)
-    append_loose_timber_frames(source, project)
     print(f'Validated {len(models)} models, {len(bank)} sprites, {len(rendered)} layered animation frames, {len(icons)} UI tiles and level-one landscape bank c.')
 
 if __name__=='__main__':main()
