@@ -190,7 +190,7 @@ test('reject a broken dock work clock before it can strand the worker', async ()
       (b, u) => (u.cargo = '0'),
       (b, u) => (u.entry.person.timer = '1'),
       (b, u) => (u.entry.person.timer = NaN),
-      (b, u) => (u.entry.person.timer = -1),
+      (b, u) => (u.entry.person.timer = -32769),
       (b, u) => (u.entry.person.timer = 32768),
       (b, u) => (u.entry.workshop.remaining = 0),
       (b, u) => delete u.entry.workshop,
@@ -243,4 +243,43 @@ test('current Mission 15 checkpoints resume dock work, both handoffs and a funde
   }
   assert.deepEqual([...pending.keys()], [])
   assert.deepEqual(w.vehicles[0]?.passengers, [76])
+})
+
+test('a second worker can keep working through the signed dock timer boundary and reload', async () => {
+  let disk
+  const { store, w, house, worker, until } = await staff({
+    write: async (_key, value) => {
+      disk = structuredClone(value)
+      return true
+    },
+  })
+  const other = w.units.find(u => u.id === 71)
+  w.trees.length = 0
+  cancelInteraction(w)
+  selectUnit(w, other.id)
+  assert.ok(command(w, { ...house, id: house.id }))
+  const pair = [worker, other]
+  until(
+    () =>
+      pair.some(u => u.entry?.workshop?.fetching) &&
+      pair.some(u => u.entry?.workshop?.phase === 49 && u.entry.workshop.remaining > 1)
+  )
+  assert.equal(house.admission.inside, 2)
+  const working = pair.find(u => u.entry.workshop.phase === 49)
+  // Supply only the clock boundary. Native 004da5b0 increments a signed word at +0x70.
+  working.entry.person.timer = 32767
+  tick(w, 1 / 12)
+  assert.equal(working.entry.person.timer, -32768)
+  assert.ok(await store.saveCheckpoint())
+  const next = createGameStore({
+    read: async () => ({ checkpoint: structuredClone(disk), completed: [], incompatible: false }),
+  })
+  assert.ok(await next.restoreCheckpoint())
+  assert.ok(next.loadCheckpoint())
+  const restored = next.getWorld()
+  assert.deepEqual(restored, w)
+  tick(w, 1 / 12)
+  tick(restored, 1 / 12)
+  assert.equal(working.entry.person.timer, -32767)
+  assert.deepEqual(restored, w)
 })

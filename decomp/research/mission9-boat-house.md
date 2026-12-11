@@ -122,7 +122,9 @@ was unchanged, or that a full native mission followed this route.
 The completed Boat House turn now checks the first working occupant in
 physical slot order. With one worker it requests a fetch after 80 work
 visits. With more workers it requests a fetch when fewer than half are
-already fetching, rounded up. The admission slot belongs to that person
+already fetching, rounded up. With one fetcher and a second worker supplied
+in phase 49, two worker and producer visits advance the signed dock clock
+at +0x70 from 32767 to -32768 and -32767. The admission slot belongs to that person
 during travel. The worker starts with model 13 support height 70, clears
 support for the fetch and uses the existing building fetch phases. Stock
 belongs to the workshop and does not change construction logs. A tagged

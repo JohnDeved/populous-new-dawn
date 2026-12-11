@@ -135,6 +135,25 @@ def delivery(stock, cargo, model=13):
     return result
 
 
+def dock_clock():
+    # First worker is fetching. Supply the second worker's dock phase and
+    # last positive tick without advancing a whole campaign to this point.
+    run("dock-clock", 0, working=False, occupant_count=2, player_type=2, worker_ticks=32767)
+    dock = fixture["workers"][1]
+    write(building + 0x24, "H", 61)
+    write(0x890390 + 61 * 4, "I", building)
+    write(dock + 0x89, "H", 61)
+    write(dock + 0xA8, "BBB", 49, 0, 3)
+    ticks = [read(dock + 0x70, "h")]
+    for remaining in (2, 1):
+        call(0x4DA5B0, dock)
+        call(0x406600, building)
+        assert read(dock + 0xA8, "B") == 49 and read(dock + 0xAA, "B") == remaining
+        ticks.append(read(dock + 0x70, "h"))
+    assert ticks == [32767, -32768, -32767]
+    return ticks
+
+
 def scheduled(supply, initial=300, fresh=False, tree=0):
     # Compare near-dispatch controls and newly staffed, empty workshops.
     r = run("fresh" if fresh else "worker-79", initial, player_type=2, worker_ticks=0 if fresh else 79)
@@ -255,7 +274,7 @@ controls = [delivery(stock, cargo) for stock, cargo in
 controls.extend(delivery(stock, 100, model) for model, stock in ((15, 250), (16, 950)))
 print(json.dumps(dict(executableSha256=fixture["identity"]["sha256"],
                       constantsSha256=balance, raw=raw, configured=configured, launches=launches,
-                      tables=tables,
+                      tables=tables, dockClock=dock_clock(),
                       stepFields=["visit", "phase", "fetching", "timer", "support", "source", "cargo", "stock"],
                       scheduled=[scheduled(0), scheduled(1)] + [scheduled(n, 0, True) for n in (0, 3, 4)],
                       trees=[scheduled(0, 0, True, tree) for tree in (300, 400)],

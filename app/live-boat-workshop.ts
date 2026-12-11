@@ -62,7 +62,7 @@ export function validBoatWork(w: World) {
       p.substate !== 11 ||
       entry.orders !== w.buildingOrders ||
       !Number.isInteger(p.timer) ||
-      p.timer < 0 ||
+      p.timer < -32768 ||
       p.timer > 32767 ||
       !Number.isFinite(u.cargo) ||
       !Number.isInteger(p.cargo) ||
@@ -157,7 +157,7 @@ export function stepBoatWorker(w: World, u: Unit, b: Building, entry: BuildingEn
         setPersonAnimationRow(p, 6, animation)
         task.remaining = (random(w) & 31) + 16
       }
-      p.timer++
+      p.timer = short(p.timer + 1)
       if (!--task.remaining) {
         task.phase = 47
         p.assignment |= 16
