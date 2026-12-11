@@ -107,6 +107,13 @@ test('tree and scenery decoration rebuilds re-pick the stationary pointer', asyn
   assert.deepEqual(frame(update), repicked, 'tree recreated by the decoration rebuild')
   assert.ok(treeGroup() && scene.decorations.children.length === before + 1)
   assert.deepEqual(frame(update), held, 'recreated tree kept')
+
+  const replacement = { ...tree, id: world.nextId++ }
+  world.trees = world.trees.map(item => (item === tree ? replacement : item))
+  assert.deepEqual(frame(update), repicked, 'retirement and birth between rendered frames')
+  assert.equal(treeGroup(), undefined)
+  assert.ok(scene.decorations.children.some(group => group.userData.point === replacement))
+  assert.deepEqual(frame(update), held, 'replacement kept')
 })
 
 test('vehicle model changes re-pick the stationary pointer', async t => {

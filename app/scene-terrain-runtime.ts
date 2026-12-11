@@ -360,8 +360,9 @@ export function updateTerrainFrame(scene: GameScene) {
 
 export function updateDecorationsFrame(scene: GameScene) {
   const trees = scene.world.trees.map(t => (t.logs >= 1 ? '1' : '0')).join('')
-  if (trees !== scene.treeSignature) {
+  if (trees !== scene.treeSignature || scene.decorationTrees !== scene.world.trees) {
     scene.treeSignature = trees
+    scene.decorationTrees = scene.world.trees
     scene.releaseGroup(scene.decorations)
     scene.decorations.clear()
     scene.makeDecorations()

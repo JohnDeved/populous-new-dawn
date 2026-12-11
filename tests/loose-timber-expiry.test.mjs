@@ -86,6 +86,11 @@ test('ordinary Mission 1 timber expires on scenery visit 10,800 and preserves yo
       visit(run)
       assert.equal(run.turn - birth, age)
       assert.ok(supportsFollower(run, first))
+      assert.equal(
+        run.trees.some(item => item.id === first.id),
+        false,
+        'retire the log from the live scenery roster'
+      )
       assert.equal(liveCommandContext(run, first), null, 'the expired ID cannot be harvested')
       assert.equal(run.trees.find(item => item.id === younger.id).logs, 1)
       assert.equal(woodAt(run, first), before - 100)
@@ -95,6 +100,7 @@ test('ordinary Mission 1 timber expires on scenery visit 10,800 and preserves yo
     assert.equal(command(run, younger), true)
     const actor = run.units.find(unit => unit.id === brave.id)
     for (let i = 0; i < 60 && !actor.cargo; i++) visit(run)
+    assert.equal(actor.cargo, 1)
     assert.equal(run.trees.find(item => item.id === younger.id).logs, 0)
   }
 })

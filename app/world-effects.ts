@@ -400,6 +400,7 @@ export function stepScenery(w: World) {
   )
   // Snapshot before tree/fire callbacks allocate this turn's new scenery.
   const fires = w.effects.filter(fx => fx.fire)
+  let timberExpired = false
   for (const tree of w.trees) {
     stepTimberReservations(tree)
     tree.counter = ((tree.counter ?? 0) + 1) & 255
@@ -408,6 +409,7 @@ export function stepScenery(w: World) {
       tree.timberAge = (tree.timberAge ?? 0) + 1
       if (tree.timberAge >= LOOSE_TIMBER_LIFETIME) {
         tree.logs = 0
+        timberExpired = true
         continue
       }
     }
@@ -434,6 +436,10 @@ export function stepScenery(w: World) {
     else if (tree.burn.remaining >= 0 && tree.burn.wood < 100) depleteTree(w, tree)
     else tree.logs = 0 // 0x4a7bd0's expiry removal does not allocate a replant request.
   }
+  if (timberExpired)
+    w.trees = w.trees.filter(
+      tree => tree.model !== 11 || (tree.timberAge ?? 0) < LOOSE_TIMBER_LIFETIME
+    )
   for (const fx of fires) {
     const fire = fx.fire!
     if (fx.groundVersion !== w.landVersion) fire.groundDirty = true

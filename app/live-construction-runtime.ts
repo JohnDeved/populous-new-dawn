@@ -627,7 +627,7 @@ function harvestResolvedTree(
   queued = false
 ) {
   if (u.tree === null || (!queued && u.cargo) || u.fight || u.native?.immediateCommand) return false
-  if (!tree || tree.logs <= 0) {
+  if (!tree) {
     u.tree = null
     u.harvest = undefined
     return true

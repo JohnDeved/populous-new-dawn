@@ -92,6 +92,7 @@ export default async function timberExpiry({ page, output }) {
         s.animate(performance.now())
         return {
           turn: s.world.turn,
+          present: !!tree,
           logs: tree?.logs ?? 0,
           visible: s.decorations.children.some(g => g.visible && g.userData.point?.id === id),
           status: s.world.status,
@@ -100,10 +101,22 @@ export default async function timberExpiry({ page, output }) {
       { visits, id: log.id }
     )
   const before = await observe(10799)
-  assert.deepEqual(before, { turn: log.birth + 10799, logs: 1, visible: true, status: 'playing' })
+  assert.deepEqual(before, {
+    turn: log.birth + 10799,
+    present: true,
+    logs: 1,
+    visible: true,
+    status: 'playing',
+  })
   await page.screenshot({ path: resolve(output, 'last-active.png') })
   const after = await observe(1)
-  assert.deepEqual(after, { turn: log.birth + 10800, logs: 0, visible: false, status: 'playing' })
+  assert.deepEqual(after, {
+    turn: log.birth + 10800,
+    present: false,
+    logs: 0,
+    visible: false,
+    status: 'playing',
+  })
   await page.screenshot({ path: resolve(output, 'retired.png') })
   return {
     brave,
