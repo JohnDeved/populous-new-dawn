@@ -1,6 +1,7 @@
 import {
   tribeForTeam,
   type Building,
+  type Effect,
   type NativePoint,
   type Tree,
   type World,
@@ -29,6 +30,7 @@ import { collapseBuildingFaces } from './building-debris.ts'
 import { effect, stepDebrisEffect, moveVisual, sound, depleteTree } from './world-effects.ts'
 import { emitBlastWave } from './spell-effects-runtime.ts'
 import { browserPosition } from './world-coordinates.ts'
+import { looseTimberPosition } from './loose-timber-placement.ts'
 import {
   ensureBuildingDamage,
   stepBuildingBurn,
@@ -61,7 +63,13 @@ export function changedBuildingGround(w: World, index: number) {
   refreshTerrainSurface(w)
 }
 
-function emitBuildingDebris(w: World, b: Building, stage: number, rng: { randomState: number }) {
+function emitBuildingDebris(
+  w: World,
+  b: Building,
+  stage: number,
+  rng: { randomState: number },
+  tornado?: Effect
+) {
   const model =
     debrisModels[buildingObject(b)] ?? debrisModels[rules.buildingObjects[buildingModel(b)]]
   const source = {
@@ -72,11 +80,23 @@ function emitBuildingDebris(w: World, b: Building, stage: number, rng: { randomS
     tribe: tribeForTeam(b.team),
     stage: buildingStage(b),
   }
-  for (const fragment of collapseBuildingFaces(w.land, model, source, stage, rng)) {
+  for (const fragment of collapseBuildingFaces(
+    w.land,
+    model,
+    source,
+    stage,
+    rng,
+    stage >= 0 && !tornado
+  )) {
     const fx = effect(w, 'debris', browserPosition(fragment))
+    if (tornado) {
+      fragment.tornadoId = tornado.id
+      fragment.tornadoPhase = fx.id & 7
+      fragment.flags4 |= 0x400
+    }
     fx.debris = fragment
     fx.duration = Infinity
-    if (!stepDebrisEffect(w, fx, rng)) w.effects.splice(w.effects.indexOf(fx), 1)
+    if (!stepDebrisEffect(w, fx, rng, tornado?.tornado)) w.effects.splice(w.effects.indexOf(fx), 1)
   }
 }
 
@@ -209,12 +229,13 @@ export function damageTornadoBuilding(
     w.trees.push({
       ...(w.scenerySource ? { authoredSlot: null, sceneryBirth: 'loose-log' as const } : {}),
       id: w.nextId++,
-      ...browserPosition(point),
+      ...browserPosition(looseTimberPosition(w, point)),
       logs: 1,
       model: 11,
     })
     return true // ponytail: existing unbounded scenery adapter; native pool exhaustion remains open.
-  }
+  },
+  tornado?: Effect
 ) {
   const state = ensureBuildingDamage(b),
     { plan } = state,
@@ -239,7 +260,7 @@ export function damageTornadoBuilding(
     if ((attacker & 255) !== 255) plan.attacker = attacker & 255
   }
   if (retired || state.stage !== oldStage) {
-    emitBuildingDebris(w, b, oldStage, w)
+    emitBuildingDebris(w, b, oldStage, w, tornado)
     sound(w, 0x12, b)
   }
   b.progress = Math.max(0, plan.remaining) / rules.buildingLife[state.model]

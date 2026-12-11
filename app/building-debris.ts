@@ -1,8 +1,9 @@
 import { modelCapUV, modelTextureUV, type NativeModel } from './model-faces.ts'
 import { modelMatrix, modelPoint } from './projection.ts'
-import { moveDirectedEffect, type DirectedEffect } from './effect-motion.ts'
+import { moveDirectedEffect, moveThrownFragment, type DirectedEffect } from './effect-motion.ts'
 import { terrainPointHeight, type NativeTerrain } from './native-terrain.ts'
 import { random } from './native-math.ts'
+import { placeInTornado, throwFromTornado } from './tornado.ts'
 import rules from './original-rules.json' with { type: 'json' }
 
 type Ground = Pick<NativeTerrain, 'heights' | 'flags' | 'categories'>
@@ -17,8 +18,26 @@ export interface BuildingDebris extends DirectedEffect {
   roll: number
   spin: number[]
   bounce: number
+  tornadoId?: number
+  tornadoPhase?: number
 }
 const short = (n: number) => (n << 16) >> 16
+
+export function validDebrisAttachment(p: BuildingDebris) {
+  const phase = p.tornadoPhase,
+    motion = p.flags2 & 0x86000
+  if (phase === undefined) return p.tornadoId === undefined && motion === 0
+  if (!Number.isInteger(phase)) return false
+  if (p.tornadoId === undefined)
+    return (motion === 0x2000 || motion === 0x82000) && ((phase >= 1 && phase <= 8) || phase === 20)
+  return (
+    motion === 0x4000 &&
+    Number.isSafeInteger(p.tornadoId) &&
+    p.tornadoId > 0 &&
+    phase >= 0 &&
+    phase <= 19
+  )
+}
 
 // 0x407860's collapse mode: null retains the face; boolean selects its texture.
 function lostFace(flags: number, stage: number, sourceStage = 4): boolean | null {
@@ -51,7 +70,8 @@ export function* collapseBuildingFaces(
     stage?: number
   },
   oldStage: number,
-  rng: { randomState: number }
+  rng: { randomState: number },
+  weakLaunch = oldStage >= 0
 ): Generator<BuildingDebris> {
   const basis = modelMatrix(source.angle)
   let vertex = 0
@@ -88,7 +108,7 @@ export function* collapseBuildingFaces(
       upward = (random(rng) & 127) + 128,
       bounce = upward,
       spin = Array.from({ length: 3 }, () => (random(rng) % 170) + 22)
-    if (oldStage >= 0) {
+    if (weakLaunch) {
       speed = 32
       upward = (random(rng) & 31) + 64
       bounce = 24
@@ -131,14 +151,27 @@ export function* collapseBuildingFaces(
   }
 }
 
-// 0x502660, unattached fragment path. Native collapse fragments use physics 0.
+// 0x502660 calls 0x4a8220 while a backlink exists, including on the release visit.
 export function stepBuildingDebris(
-  land: Ground,
+  land: Ground & Pick<NativeTerrain, 'walkMasks'>,
   p: BuildingDebris,
   rng: { randomState: number },
-  impact: (water: boolean) => void
+  impact: (water: boolean) => void,
+  parent?: { x: number; y: number; h: number }
 ) {
-  moveDirectedEffect(land, p, 0)
+  if (p.tornadoId !== undefined) {
+    const phase = p.tornadoPhase!
+    if (parent && phase < 19) {
+      p.flags2 = (p.flags2 | 0x4000) >>> 0
+      placeInTornado(rng, p, parent, phase)
+      p.tornadoPhase = phase + 1
+    } else if (!parent || phase === 19) {
+      p.tornadoPhase = (parent ? phase : random(rng) & 7) + 1
+      throwFromTornado(land, rng, p)
+      delete p.tornadoId
+    }
+  } else if (p.flags2 & 0x2000) moveThrownFragment(land, p)
+  else moveDirectedEffect(land, p, 0)
   p.heading = (p.heading + p.spin[0]) & 2047
   p.tilt = (p.tilt + p.spin[1]) & 2047
   p.roll = (p.roll + p.spin[2]) & 2047

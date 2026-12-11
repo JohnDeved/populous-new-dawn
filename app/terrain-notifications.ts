@@ -12,14 +12,14 @@ export function notifyTerrainObjects(
   center: number,
   radius: number,
   cellObjects: (index: number) => Iterable<number>,
-  changed: (id: number) => void
+  changed: (id: number, kind: 'object' | 'building') => void
 ) {
   if (!Number.isInteger(radius) || radius < 0 || radius > 32767)
     throw new RangeError('Invalid terrain notification radius')
   for (let y = -radius; y <= radius; y++)
     for (let x = -radius; x <= radius; x++) {
       const cell = offset(center, x, y)
-      for (const id of cellObjects(indexOf(cell))) changed(id)
+      for (const id of cellObjects(indexOf(cell))) changed(id, 'object')
       for (const [dx, dy] of [
         [0, 0],
         [0, -1],
@@ -30,7 +30,7 @@ export function notifyTerrainObjects(
           id = land.buildingIds[i] & 1023
         if (!id) continue
         if (land.flags[i] & 512) land.flags[i] |= 0x20000
-        changed(id)
+        changed(id, 'building')
       }
     }
 }

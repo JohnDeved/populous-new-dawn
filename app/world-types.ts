@@ -1,6 +1,7 @@
 import type { SpyTowerCoverage } from './spy-tower-markers.ts'
 import type { ClearanceState } from './removable-clearance.ts'
 import type { ScenerySource, SceneryBirth } from './scenery-provenance.ts'
+import type { TimberMotion } from './tornado-timber.ts'
 import type { AngelPresentation } from './angel-presentation.ts'
 import type { SecondaryEffects } from './secondary-effects.ts'
 import type { CapacityPolicy } from './capacity-policy.ts'
@@ -42,6 +43,7 @@ import type { TribeTurnState, OutcomeWorld } from './tribe-turns.ts'
 import type { RegisteredBuilding, SceneryShapePose } from './building-shapes.ts'
 import type { BuildingTerrain } from './building-terrain.ts'
 import type { SinkingBuilding } from './building-sinking.ts'
+import type { TreeSubmergence } from './tree-submergence.ts'
 import type { BuildingBurn, DamageBuilding, BuildingPlan } from './building-damage.ts'
 import type { ManaWorld, ManaTribe } from './mana.ts'
 import type { TribeCasting } from './spell-casting.ts'
@@ -338,6 +340,7 @@ export type Shrine = Point &
 export type Tree = Point & {
   authoredSlot?: number | null
   sceneryBirth?: SceneryBirth
+  timberMotion?: TimberMotion
   id: number
   logs: number
   model: number
@@ -345,7 +348,9 @@ export type Tree = Point & {
   reservations?: number
   reservationTimer?: number
   burn?: BurningTree
+  submergence?: TreeSubmergence
   counter?: number
+  timberAge?: number
   growth?: number
   shake?: number
   shakeOrigin?: number

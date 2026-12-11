@@ -181,7 +181,7 @@ test('actual effect-pass and renderer reconciliation retire only the cancelled t
   assert.ok(first>=0 && last>first)
   const effectPass=stripTypeScriptTypes(`function pass(w: World, dt: number) {\n${turnSource.slice(first,last)}\n}`)
   const events=[],live=liveWrapper(events)
-  const pass=new Function('stepLiveSwamp',`${effectPass}; return pass`)(live)
+  const pass=new Function('stepLiveSwamp','timberVisits',`${effectPass}; return pass`)(live,[])
   const w=fixture();w.units=[];w.manaWorld.gameFlags=2
   const cancelled=w.effects[0]
   const survivor={id:2,kind:'swamp',age:0,duration:Infinity,swamp:trap(1)}

@@ -543,13 +543,15 @@ export function igniteLightningScenery(w: World, target: NativePoint, tribe: num
       (p.y & 0xfe00) === (target.y & 0xfe00)
     )
   })
-  for (const tree of trees)
+  for (const tree of trees) {
+    delete tree.submergence
     tree.burn = {
       remaining: 76,
       started: false,
       wood: Math.round(tree.logs * 100),
       scale: debrisModels[tree.model + 12].scale,
     }
+  }
   const fires = w.effects.filter(
     ({ fire }) =>
       fire &&

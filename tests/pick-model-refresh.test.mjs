@@ -8,6 +8,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as THREE from 'three'
+import effects from '../app/original-effects.json' with { type: 'json' }
+import rollingTimber from '../app/original-loose-timber.json' with { type: 'json' }
 import { loadSceneFixture, makeSceneFixture } from './support/bloodlust-scene.mjs'
 
 const nop = () => {}
@@ -107,6 +109,54 @@ test('tree and scenery decoration rebuilds re-pick the stationary pointer', asyn
   assert.deepEqual(frame(update), repicked, 'tree recreated by the decoration rebuild')
   assert.ok(treeGroup() && scene.decorations.children.length === before + 1)
   assert.deepEqual(frame(update), held, 'recreated tree kept')
+
+  const replacement = { ...tree, id: world.nextId++ }
+  world.trees = world.trees.map(item => (item === tree ? replacement : item))
+  assert.deepEqual(frame(update), repicked, 'retirement and birth between rendered frames')
+  assert.equal(treeGroup(), undefined)
+  assert.ok(scene.decorations.children.some(group => group.userData.point === replacement))
+  assert.deepEqual(frame(update), held, 'replacement kept')
+})
+
+test('loose timber uses its original frame and keeps its rendered pick target through load', async t => {
+  const { world, scene } = await pickScene(t, 2)
+  const tree = {
+    id: world.nextId++,
+    model: 11,
+    logs: 1,
+    x: 8,
+    z: 8,
+    timberMotion: { h: 187, object: 25 },
+  }
+  world.trees.push(tree)
+  const decoration = () => scene.decorations.children.find(g => g.userData.point?.id === tree.id)
+  assert.deepEqual(rollingTimber.frames.map(f => f.source), [24, 25, 26])
+  const [resting] = effects.animations.log
+  assert.equal(resting.source, 23)
+  for (const [object, w, h, x, y, atlas] of [
+    [25, 18, 24, 13, 0, 'loose-timber'],
+    [26, 22, 24, 31, 0, 'loose-timber'],
+    [24, 13, 24, 0, 0, 'loose-timber'],
+    [23, 17, 11, (resting.index % 8) * 256, Math.floor(resting.index / 8) * 256, 'effects'],
+  ]) {
+    tree.timberMotion.object = object
+    scene.updateDecorationsFrame()
+    const group = decoration(),
+      sprite = group.userData.sprite,
+      size = atlas === 'effects' ? effects : rollingTimber
+    assert.equal(group.userData.point, tree)
+    assert.deepEqual(group.position.toArray(), [tree.x, 187 / 128, tree.z])
+    assert.equal(sprite.material.map.image.src, `/original/${atlas}.png`)
+    assert.equal(sprite.material.map.magFilter, THREE.NearestFilter)
+    assert.deepEqual(sprite.scale.toArray(), [w, h, 1])
+    assert.deepEqual(sprite.userData.atlasTransform.toArray(), [
+      w / size.width, h / size.height, x / size.width, 1 - (y + h) / size.height,
+    ])
+  }
+  world.trees = structuredClone(world.trees)
+  scene.updateDecorationsFrame()
+  assert.equal(decoration().userData.point, world.trees.at(-1))
+  assert.notEqual(decoration().userData.point, tree)
 })
 
 test('vehicle model changes re-pick the stationary pointer', async t => {

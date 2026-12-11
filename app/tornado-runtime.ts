@@ -1,12 +1,14 @@
 import { damageTornadoBuilding, damageTornadoTree } from './building-runtime.ts'
 import { buildingModel } from './building-shapes.ts'
 import {
+  collisionWorld,
   createLivePerson,
   registerLivePerson,
   setLivePersonAnimation,
   type LivePerson,
 } from './live-people.ts'
 import { moveObjectInCells } from './object-cells.ts'
+import { attachTornadoTimber, visitTornadoTimber } from './tornado-timber.ts'
 import { personAnimationObject } from './person-state.ts'
 import {
   stepTornado,
@@ -16,10 +18,16 @@ import {
   type TornadoScenery,
 } from './tornado.ts'
 import { browserPosition } from './world-coordinates.ts'
-import { moveVisual, sound } from './world-effects.ts'
+import { emitGroundSpark, moveVisual, sound } from './world-effects.ts'
 import { release, releaseTasks } from './world-tasks.ts'
 import { nativePosition } from './world-terrain-runtime.ts'
 import type { Building, Effect, Tree, Unit, World } from './world-types.ts'
+
+const timberEffects = { collision: collisionWorld, spark: emitGroundSpark, sound }
+
+export function stepTornadoTimber(w: World, tree: Tree) {
+  return visitTornadoTimber(w, tree, timberEffects)
+}
 
 export function stepLiveTornado(w: World, fx: Effect) {
   const tornado = fx.tornado!,
@@ -51,7 +59,7 @@ export function stepLiveTornado(w: World, fx: Effect) {
     buildingCells.set(cell, row)
   }
   for (const tree of w.trees) {
-    if (tree.logs <= 0 || tree.model < 1 || tree.model > 6) continue
+    if (tree.logs <= 0 || (tree.model !== 11 && (tree.model < 1 || tree.model > 6))) continue
     const p = nativePosition(w, tree),
       cell = ((p.y & 0xfe00) | ((p.x >>> 8) & 254)) >>> 0,
       row = sceneryCells.get(cell) ?? [],
@@ -84,8 +92,10 @@ export function stepLiveTornado(w: World, fx: Effect) {
         browserPosition(p)
       )
     },
-    damage: candidate => damageTornadoBuilding(w, buildings.get(candidate.id)!, tornado.tribe),
+    damage: candidate =>
+      damageTornadoBuilding(w, buildings.get(candidate.id)!, tornado.tribe, undefined, fx),
     damageScenery: candidate => damageTornadoTree(w, trees.get(candidate.id)!),
+    captureTimber: candidate => attachTornadoTimber(w, trees.get(candidate.id)!, fx.id),
     sound: stop => {
       const event = sound(w, 163, fx, fx.id)
       if (stop) event.stop = true

@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { bindGame, openGame } from './browser-game.mjs'
+import { earnTornadoNotice } from './mission2-tornado-route.mjs'
 
 const projectRoot = process.cwd(),
   requireFromProject = createRequire(resolve(projectRoot, 'package.json')),
@@ -176,8 +177,15 @@ async function assertComposedRect(page, stringId, width, height) {
   return { details, message, layout, expected }
 }
 
-async function closeMenu(page) {
-  await page.getByRole('button', { name: 'Close menu', exact: true }).click()
+async function setHudSize(page, choice) {
+  const button = name => page.getByRole('button', { name, exact: true })
+  await button('Game settings').click()
+  await button('Options').click()
+  await button('Browser compatibility and help').click()
+  await page.getByRole('combobox', { name: 'HUD size', exact: true }).selectOption(choice)
+  await button('Back to Options').click()
+  await button('Back').click()
+  await button('Continue Game').click()
 }
 
 async function freezePresentation(page) {
@@ -395,9 +403,7 @@ try {
       .evaluate(node => node.getBoundingClientRect().width)
   assert.equal(automatic1440.layout.summary.left, hudAutomatic1440)
 
-  await page.getByRole('button', { name: 'Menu', exact: true }).click()
-  await page.getByRole('combobox', { name: 'HUD size', exact: true }).selectOption('1')
-  await closeMenu(page)
+  await setHudSize(page, '1')
   await page.waitForFunction(
     width => document.querySelector('.native-hud').getBoundingClientRect().width === width,
     100
@@ -434,9 +440,7 @@ try {
   const hud1003440 = await assertComposedRect(page, 641, 3440, 1440)
   assert.equal(hud1003440.layout.summary.left, 100)
 
-  await page.getByRole('button', { name: 'Menu', exact: true }).click()
-  await page.getByRole('combobox', { name: 'HUD size', exact: true }).selectOption('auto')
-  await closeMenu(page)
+  await setHudSize(page, 'auto')
   await page.waitForFunction(
     width => document.querySelector('.native-hud').getBoundingClientRect().width === width,
     250
@@ -465,10 +469,15 @@ try {
   // A consumed record stays closed when the user closes it and after a real checkpoint reload.
   await opening.locator('summary').click()
   assert.equal(await opening.evaluate(node => node.open), false)
-  await page.getByRole('button', { name: 'Menu', exact: true }).click()
-  await page.getByRole('button', { name: 'Save checkpoint', exact: true }).click()
+  const button = name => page.getByRole('button', { name, exact: true })
+  await button('Game settings').click()
+  await button('Save Game').click()
+  await button('Save checkpoint').click()
+  await page.getByRole('status').filter({ hasText: 'Checkpoint saved in this browser.' }).waitFor()
   await page.waitForFunction(() => window.testStore.hasCheckpoint())
-  await page.getByRole('button', { name: 'Load checkpoint', exact: true }).click()
+  await button('Back').click()
+  await button('Load Game').click()
+  await button('Load checkpoint').click()
   await bindGame(page)
   await page.waitForFunction(
     () => window.testSceneRef.current?.world === window.testStore.getWorld()
@@ -487,72 +496,7 @@ try {
   assert.equal(restoredState.flags & 2, 0)
 
   // Continue the same authored Mission 2 route used by the checkpoint checker to messages 644/642.
-  const route = await page.evaluate(async () => {
-    const world = window.testStore.getWorld(),
-      { command, placeBuilding, select, setSelection, tick } = await import('/app/model.ts'),
-      bridge = world.shrines.find(shrine => shrine.kind === 'bridgeEffect'),
-      tornado = world.shrines.find(shrine => shrine.kind === 'tornado')
-    const until = (ready, limit, label) => {
-      for (let i = 0; i < limit && !ready(); i++) tick(world, 1 / 12)
-      if (!ready()) throw new Error(`${label} timed out at turn ${world.turn}`)
-    }
-    until(() => world.turn >= 122, 200, 'Mission 2 opening state')
-    select(world, 'brave')
-    if (!placeBuilding(world, 'camp', { x: -99, z: -105 }))
-      throw new Error('Mission 2 warrior camp placement failed')
-    const camp = world.buildings.find(
-      building => building.team === 'blue' && building.kind === 'camp'
-    )
-    until(() => camp.progress === 1, 3000, 'Mission 2 warrior camp construction')
-    until(() => !world.units.some(unit => unit.builder), 1000, 'Mission 2 builders')
-    setSelection(
-      world,
-      world.units
-        .filter(unit => unit.team === 'blue' && unit.kind === 'brave' && unit.hp > 0)
-        .slice(0, 8)
-        .map(unit => unit.id)
-    )
-    if (!command(world, camp)) throw new Error('Mission 2 warrior training command failed')
-    until(
-      () =>
-        world.units.filter(unit => unit.team === 'blue' && unit.kind === 'warrior' && unit.hp > 0)
-          .length >= 8,
-      10000,
-      'Mission 2 warrior training'
-    )
-    select(world, 'shaman')
-    if (!command(world, bridge)) throw new Error('Mission 2 Land Bridge worship command failed')
-    until(() => bridge.uses === 1, 10000, 'Mission 2 Land Bridge worship')
-    until(
-      () => !world.effects.some(effect => effect.kind === 'bridge'),
-      5000,
-      'Mission 2 Land Bridge effect'
-    )
-    select(world, 'shaman')
-    if (!command(world, tornado)) throw new Error('Mission 2 Tornado worship command failed')
-    until(
-      () => world.messages.slots.some(message => message?.stringId === 644),
-      10000,
-      'Mission 2 positioned message'
-    )
-    select(world, 'brave')
-    if (!command(world, tornado))
-      throw new Error('Mission 2 follower Tornado worship command failed')
-    until(
-      () => world.messages.slots.some(message => message?.stringId === 642),
-      10000,
-      'Mission 2 Tornado instruction'
-    )
-    world.speed = 0
-    window.testStore.update()
-    const guidance = world.messages.slots.find(message => message?.stringId === 644),
-      instruction = world.messages.slots.find(message => message?.stringId === 642)
-    return {
-      guidance: structuredClone(guidance),
-      instruction: structuredClone(instruction),
-      rng: world.randomState,
-    }
-  })
+  const route = await page.evaluate(earnTornadoNotice)
   assert.deepEqual(
     { flags: route.guidance.flags, lifetime: route.guidance.lifetime, view: route.guidance.view },
     { flags: 0x36f1, lifetime: 3000, view: { cell: 0x60cc, payload: 308 } }
