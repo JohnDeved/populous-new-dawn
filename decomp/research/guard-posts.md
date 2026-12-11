@@ -44,7 +44,7 @@ New exports (hashes in `decomp/exports.json`): `0043d6e0`, `00443b40`, `004999d0
 
 | Input (default record) | Action → effect |
 | --- | --- |
-| Building-panel button `0049d9b0` (9 records from `005cc465`, stride `0x42`) | select type; unless Shift latch `0098e908 & 0x400`, `set_tribe_command(player, 0x7a)` → `tribe+0xc5c = 0` (chain reset, `00441600`) |
+| Building-panel button `0049d9b0` (9 records from `005cc465`, stride `0x42`) | Shift latch `0098e908 & 0x400` returns before selection. Ordinary unmodified press selects the type and issues `set_tribe_command(player, 0x7a)` → `tribe+0xc5c = 0` (chain reset, `00441600`) |
 | Left release `005d649c` → `0x77`; Ctrl/Alt+left `005d64a8/b4` → `0x78` | `process_cmd` menu-model-17 branch (below) |
 | Shift+right release `005d64e4` → `0x7a`, predicate `004ff360` | mode 0/12 and hovered object is 10/16 → local `004ef180` (no tribe command) |
 | Right release (any modifiers, earlier record `005d64c0`) / Escape → `0x7c`, predicate `004ff3c0` (mode 7) | `004b9150`, `004ba5d0` (preview delete), leave mode. So Shift+right removal works outside placement mode only |
@@ -220,11 +220,68 @@ native toroidal distance
 approximation used for all-zero-age eviction, and post hover tooltips. Hovered-post
 lookup uses the pointed ground cell, not the object picker.
 
+## Mission 12 Buildings-panel draw and input
+
+Compared original mapped x86 with port commit
+`6bf07a1fbc5d580e854ba5550213a3646354d5c7`, app tree
+`e9eae7a5156e90f3b04028ce0ea5c5d75e2685fd`. The original nine building
+descriptors at `005cc458` use renderer `0049d690`. Spell buttons have a
+separate renderer, `0049daf0`.
+
+The [native probe](../../scripts/check-native-m12-guard-post-hud.py) verifies the
+EXE, M12 header, CPATR 060/061/062 and HFX bank. It supplies the file buffers
+at their post-read boundary, then runs the tribe-count and fresh-profile branch
+at `0042c7a6..0042c7f7` with `00486160`. Before the separate startup grant
+(`0042ca00`), the player building mask is `fffc21b3`, and the three enemy masks
+are `0001fffe`. Afterwards the masks are `fffe21b3` and `0003fffe`
+respectively. Model 17 is present in all four.
+
+At 640×480 with ordinary mode flags, the native HUD initializer `0044a280`
+opens the default panels. The probe supplies pixel coordinates and the left-button
+sample to `0044b130`. Pressing (14,94) opens Buildings through its tab callback
+and constructor `0044c650`. On the first subsequent HUD paint, `0044ac00`
+dispatches the child renderer `0049d690`, which submits HFX 1036 at (8,427),
+35×43. At (25,448) the pointer resolves the model-17 child, whose refresh
+`0049da40` set `+0x08` (enabled), `+0x10` (drawable) and `+0x5f` (icon)
+to 1. The left press calls `0049d9b0`, selects model 17, enters placement
+mode 7 and requests tribe command `(0,0x7a,0,0)` once. Release adds no request.
+
+| Control with the same M12 inputs | Native observation |
+| --- | --- |
+| Click (75,448) outside the post | Icon drawn. No child hit, selection or command. |
+| Omit `0042ca00` after profile replay | Drawable child hit at (25,448), disabled, no icon, selection or command. |
+| Supply the Tutorial load bit `0x04000000` **after** the grant | Model-17 grant survives. `0040ab50` rejects model 17 and the same child is disabled with no icon or command. This isolates the flag on M12 inputs. |
+| Hold Shift at the granted post | Child enabled and icon drawn. `0049d9b0` returns at the Shift gate before selection. Mode stays 0. |
+
+The [port CPU witness](guard-post-hud/port.mjs) starts Mission 12 through
+`createGameStore().startMission(12)` and evaluates the shipped Home tab and
+Guard Post JSX owners. The Buildings tab's enabled button uses the 35×43
+original icon and a plain click selects `guardPost`. A Shift-click on this
+fresh tool also selects `guardPost` on this revision, differing from the native
+press. The port witnesses use extracted callbacks and logical React elements.
+
+Run from the checkout root with Unicorn 2.1.4 and the adjacent original files:
+
+```sh
+python -B scripts/check-native-m12-guard-post-hud.py "$POPULOUS_EXE"
+python -B scripts/import-guard-post.py "$(dirname "$POPULOUS_EXE")" --check
+node decomp/research/guard-post-hud/port.mjs
+```
+
+The importer verifies the decoded PNG against the original HFX pixels. The
+x86 probe observes native sprite submissions and executes the original model
+selection and command-request routines. It supplies the host clock and HFX
+directory, intercepts the border, sprite and cursor-screen sinks, and skips
+unrelated HUD painters. World initialization, scripts, intervening campaign
+scheduling, OS input and framebuffer presentation are outside this run.
+The first displayed frame of a booted M12 and a browser-mounted M12 control
+remain unverified by these probes.
+
 ## Open questions
 
 - Visit cadence of class-10 secondary updates (turns per age tick) and the meaning of
   `+0x2e` used by the smoke gate.
-- Exact event (left/right/hover) for panel callbacks `0049d9b0/0049da00/0049da20`, and
+- Right-click camera cycling and keyboard entry still need observed input coverage, including
   whether a keyboard path into menu mode 7 skips the `0x7a` reset.
 - `tribe+0x931` semantics (inferred selected count) and the `004ecac0` tribe counter.
 - Command 11 extents from the context path come from `00895e04/05[slot]`; their default
