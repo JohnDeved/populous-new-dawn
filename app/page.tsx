@@ -624,6 +624,7 @@ export default function Home() {
         // Import and terrain startup can outlive a setting change. Use the
         // latest page-owned choices without recreating the scene on each toggle.
         created.gamePreferences = gamePreferencesRef.current
+        created.soundscape = () => audio.current
         created.staySelectedOrdinaryMove = () => staySelectedRef.current
         scene = created
         engine.current = created
@@ -886,7 +887,18 @@ export default function Home() {
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [world, update, store, ready, openMenu, menu, cheatsOpen, selectorOpen, syncMessageModal, toggleStaySelected])
+  }, [
+    world,
+    update,
+    store,
+    ready,
+    openMenu,
+    menu,
+    cheatsOpen,
+    selectorOpen,
+    syncMessageModal,
+    toggleStaySelected,
+  ])
   useEffect(() => {
     // N (default record 005d6208: plain press, exact modifier mask 0) issues
     // tribe command 0x68: patrols and area guards continue with their next

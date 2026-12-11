@@ -1,6 +1,10 @@
 import { cursorRosterSelected } from './neutral-cursor.ts'
 import { templeWorldMaterial } from './temple-art.ts'
-import { unitRenderAnimationSource } from './unit-animation-source.ts'
+import {
+  queuedTimberPerson,
+  timberDrawFrames,
+  unitRenderAnimationSource,
+} from './unit-animation-source.ts'
 import { hutSmokeState } from './hut-smoke-runtime.ts'
 import type { SecondaryEffect } from './secondary-effects.ts'
 import type { GameScene } from './scene.ts'
@@ -734,7 +738,11 @@ export function updateUnitsFrame(scene: GameScene) {
       directions,
       nativeDirections ? 0 : scene.world.time - (u.fight ? u.fight.started / 12 : g.userData.since),
       !nativeDirections && !!u.fight && ['attack', 'strike', 'special', 'recoil'].includes(state),
-      nativeDirections ? animationSource!.f2 : undefined,
+      nativeDirections
+        ? animationSource === u.native && queuedTimberPerson(u)
+          ? (timberDrawFrames.get(u.native!) ?? animationSource!.f2)
+          : animationSource!.f2
+        : undefined,
       selectedIds
     )
     for (let i = layers.length - 1; i >= 0; i--)

@@ -32,9 +32,39 @@ export function unitAnimationSource(u: Unit) {
     : null
 }
 
+export function queuedTimberPerson(u: Unit) {
+  const p = u.native
+  return p?.commandStatus === 7 &&
+    p.state === 10 &&
+    p.model === 2 &&
+    p.substate < 4 &&
+    !p.vehicle &&
+    !(p.flags2 & 0x80000) &&
+    !p.immediateCommand &&
+    !u.flight &&
+    !u.fight &&
+    !u.fighting &&
+    !u.casting &&
+    !u.lift
+    ? p
+    : null
+}
+
+// 004a4960 reads the same frame for audio and drawing, then advances it.
+// The browser draws after the logical visits, including on catch-up frames.
+export const timberDrawFrames = new WeakMap<NonNullable<Unit['native']>, number>()
+
 // Fight artwork owns a native phase without changing AI, command or selection
 // queries that still use the existing gameplay adapter above.
 export function unitRenderAnimationSource(u: Unit) {
+  const worker = queuedTimberPerson(u)
+  if (
+    worker &&
+    (u.harvest
+      ? worker.object === 88
+      : u.path.length && (worker.object === 40 || worker.object === 72))
+  )
+    return worker
   if (
     !u.flight &&
     u.fight?.motion &&

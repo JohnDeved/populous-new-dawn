@@ -13,6 +13,8 @@ import {
   type SoundEnvironment,
 } from './ambient-sound.ts'
 import type { GameScene } from './scene.ts'
+import { queuedTimberPerson } from './unit-animation-source.ts'
+import type { Unit } from './world-types.ts'
 // Load the live cue samples before enabling playback so gameplay never waits on a fetch.
 export const AUDIO_CUES = [
   ...SELECTION_CUES,
@@ -251,10 +253,84 @@ const ownedVoiceGroups = new WeakMap<
   }
 >()
 
+// 0048a050 binds cue 1 to the work object. 0048a900 tests its frame
+// before animation, including the first visit. Keep device state local to
+// the scene so loading a checkpoint cannot replay a historical request.
+export class TimberSounds {
+  private lastTurn = -1
+  private voices = new Map<
+    Unit,
+    {
+      person: NonNullable<Unit['native']>
+      harvest: Unit['harvest']
+      generation: number
+      state: 'waiting' | 'playing' | 'ended'
+    }
+  >()
+
+  visit(scene: GameScene, audio: Soundscape | null) {
+    if (scene.world.turn === this.lastTurn || scene.world.land.landFlags & 2) return
+    this.lastTurn = scene.world.turn
+    if (!audio?.enabled || !audio.context || !audio.master || scene.disposed) {
+      this.voices.clear()
+      return
+    }
+    const { sounds, turn, units } = scene.world
+    for (let i = sounds.length - 1; i >= 0 && sounds[i].turn === turn; i--) {
+      const event = sounds[i]
+      if (event.timberWorker === undefined) continue
+      const u = units.find(unit => unit.id === event.timberWorker)
+      if (!u?.harvest || !u.native) continue
+      // The mixer selects once on allocation and again on each submission.
+      audio.randomState = cueVariant(1, audio.randomState)!.state
+      this.voices.set(u, {
+        person: u.native,
+        harvest: u.harvest,
+        generation: audio.generation,
+        state: 'waiting',
+      })
+    }
+    for (const [u, voice] of this.voices) {
+      const p = voice.person
+      if (
+        voice.generation !== audio.generation ||
+        u.hp <= 0 ||
+        p.class !== 1 ||
+        p.flags2 & 1 ||
+        voice.harvest !== u.harvest ||
+        queuedTimberPerson(u) !== p ||
+        !units.includes(u)
+      ) {
+        this.voices.delete(u)
+        continue
+      }
+      if (voice.state === 'playing') continue
+      if (voice.state === 'ended') {
+        if (p.object !== 88) this.voices.delete(u)
+        else voice.state = 'waiting'
+        continue
+      }
+      if (p.f2 !== native.cues[1].frameGate) continue
+      if (p.object !== 88) {
+        this.voices.delete(u)
+        continue
+      }
+      const dx = short(Math.round((u.x - scene.viewPoint.x) * 256)),
+        dz = short(Math.round((u.z - scene.viewPoint.z) * 256))
+      voice.state = 'playing'
+      const stop = scene.onSound(1, soundAttenuation(dx * dx + dz * dz), scene.screen(u).x, () => {
+        voice.state = 'ended'
+      })
+      if (!stop) this.voices.delete(u)
+    }
+  }
+}
+
 export function playWorldSounds(scene: GameScene) {
   for (const event of scene.world.sounds)
     if (event.serial > scene.soundSerial) {
       scene.soundSerial = event.serial
+      if (event.timberWorker !== undefined) continue
       if (event.stop && event.owner !== undefined) {
         scene.ownedSounds.get(event.owner)?.()
         continue

@@ -28,6 +28,7 @@ export default async function audioTiming({ page, output }) {
     const trace = (window.m10Trace = {
       orderIds: [],
       requests: [],
+      visits: [],
       rendered: [],
       events: [],
       workObject,
@@ -62,6 +63,7 @@ export default async function audioTiming({ page, output }) {
       active,
       stopped = false
     s.gameClock.afterTurn = () => {
+      if (u.harvest || (u.native.commandStatus === 7 && u.native.cargo)) trace.visits.push(sample())
       after()
       for (const event of w.sounds)
         if (
@@ -74,7 +76,8 @@ export default async function audioTiming({ page, output }) {
     }
     s.onSound = function (cue, ...args) {
       if (cue !== 1 || !u.harvest) return Reflect.apply(onSound, this, [cue, ...args])
-      active = { ...sample(), serial: s.soundSerial, cue, gain: args[0], starts: [] }
+      const event = w.sounds.findLast(e => e.timberWorker === u.id)
+      active = { ...sample(), serial: event?.serial, cue, gain: args[0], starts: [] }
       trace.requests.push(active)
       try {
         return Reflect.apply(onSound, this, [cue, ...args])
@@ -84,18 +87,40 @@ export default async function audioTiming({ page, output }) {
     }
     AudioBufferSourceNode.prototype.start = function (...args) {
       const result = Reflect.apply(start, this, args)
-      if (active)
+      if (active) {
+        const request = active
+        this.addEventListener(
+          'ended',
+          () => {
+            request.ended = w.turn
+          },
+          { once: true }
+        )
         active.starts.push({
+          sample: [...s.soundscape().buffers].find(([, b]) => b === this.buffer)?.[0],
           sampleRate: this.buffer?.sampleRate,
           length: this.buffer?.length,
           state: this.context.state,
           contextTime: this.context.currentTime,
         })
+      }
       return result
     }
     function frame() {
       if (stopped) return
-      if (u.harvest && trace.rendered.at(-1)?.turn !== w.turn) trace.rendered.push(sample())
+      if (u.harvest && trace.rendered.at(-1)?.turn !== w.turn) {
+        const row = sample()
+        trace.rendered.push(row)
+        if (row.order === trace.orderIds[1] && row.workIndex >= 0) {
+          const images = (window.workImages ??= [])
+          if (images.length < 3 && images.at(-1)?.index !== row.workIndex)
+            images.push({
+              turn: row.turn,
+              index: row.workIndex,
+              png: s.renderer.domElement.toDataURL('image/png'),
+            })
+        }
+      }
       requestAnimationFrame(frame)
     }
     requestAnimationFrame(frame)
@@ -122,29 +147,58 @@ export default async function audioTiming({ page, output }) {
   }
   const second = orders[1].id,
     rows = t.rendered.filter(row => row.order === second)
+  const images = await page.evaluate(() => window.workImages ?? [])
+  assert.equal(images.length, 3)
+  for (const { turn, index, png } of images)
+    writeFileSync(
+      join(output, `work-${turn}-frame-${index}.png`),
+      Buffer.from(png.split(',')[1], 'base64')
+    )
   const events = t.events.filter(
     row => row.order === second && row.tree === 109 && row.cargo === 100
   )
   assert.equal(events.length, 1)
   const [event] = events
+  const arrival = t.visits.find(row => row.turn === event.turn - 1)
+  assert.equal(arrival.nativeObject, 72)
+  assert.equal(event.nativeF2, (arrival.nativeF2 + 1) % 4)
   const requests = t.requests.filter(row => row.serial === event.event.serial)
-  assert.equal(requests.length, 1)
+  assert.equal(event.event.timberWorker, 120)
+  assert.ok(requests.length >= 2, 'expected completion and another submission')
   const [request] = requests
-  assert.equal(request.order, second)
-  assert.equal(request.starts.length, 1)
-  assert.ok(request.gain > 0 && request.starts[0].length > 0)
-  assert.equal(request.starts[0].state, 'running')
+  for (const play of requests) {
+    assert.equal(play.order, second)
+    assert.equal(play.nativeObject, t.workSource)
+    assert.equal(play.nativeF2, t.frameGate)
+    assert.equal(play.starts.length, 1)
+    assert.ok(play.gain > 0 && play.starts[0].length > 0)
+    assert.equal(play.starts[0].state, 'running')
+    assert.match(play.starts[0].sample, /^sound-(1[6-9]|20)$/)
+  }
+  assert.equal(new Set(requests.map(r => r.turn)).size, requests.length)
+  for (let i = 1; i < requests.length; i++) assert.ok(requests[i - 1].ended < requests[i].turn)
+  assert.equal(request.turn - event.turn, (t.frameGate - event.nativeF2 + 4) % 4)
   assert.equal(t.workSource, 88)
   assert.equal(t.frameGate, 1)
   const first = rows.find(row => row.state === 'work' && row.workIndex >= 0)
   const match = rows.find(row => row.state === 'work' && row.workIndex === t.frameGate)
   assert.ok(first && match)
+  for (const row of rows) {
+    const visit = t.visits.find(v => v.turn === row.turn)
+    assert.equal(visit.nativeObject, t.workSource)
+    assert.equal(row.workIndex, visit.nativeF2)
+  }
+  assert.ok(
+    requests.some(r => rows.some(row => row.turn === r.turn && row.workIndex === t.frameGate))
+  )
   return {
     before,
     orders,
     gate: t.frameGate,
+    arrival,
     event,
     request,
+    submissions: requests.map(r => r.turn),
     first,
     match,
     submissionRelativeToFirstObservedGate: request.turn - match.turn,
