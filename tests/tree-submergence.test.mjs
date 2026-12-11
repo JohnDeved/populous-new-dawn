@@ -5,6 +5,7 @@ import test from 'node:test'
 import mission from '../app/level-fourteen.ts'
 import { createWorld, effect, tick } from '../app/model.ts'
 import { createEarthquake } from '../app/earthquake.ts'
+import { createLandBridge } from '../app/land-bridge.ts'
 import { liveCommandContext } from '../app/live-command.ts'
 import { createGameStore } from '../app/game-store.ts'
 import { nativePosition, notifyHeightChanges } from '../app/world-terrain-runtime.ts'
@@ -177,6 +178,39 @@ test('a remote low-ten-bit building reference cannot notify an unrelated tree', 
   assert.equal(tree.submergence.dirty, false)
   notifyHeightChanges(world, [{ cell: packed, radius: 0 }])
   assert.equal(tree.submergence.dirty, true)
+})
+
+test('a tree between a younger Earthquake and an older Land Bridge visits before the bridge flush', () => {
+  const world = createWorld(14)
+  tick(world, 1 / 12)
+  const source = world.trees.find(t => t.id === 43)
+  const bridge = effect(world, 'bridge', { x: -8, z: -8 })
+  bridge.bridge = createLandBridge({ x: 0, y: 0 }, { x: 1024, y: 0 })
+  bridge.duration = Infinity
+  tick(world, 1 / 12)
+  assert.equal(bridge.bridge.turn, 1)
+  const tree = {
+    ...structuredClone(source),
+    id: world.nextId++,
+    authoredSlot: null,
+    sceneryBirth: 'replant',
+  }
+  world.trees.push(tree)
+  const quake = effect(world, 'earthquake', tree)
+  quake.earthquake = {
+    ...createEarthquake(nativePosition(world, tree), 0, world),
+    remaining: 61,
+    orientation: 2,
+  }
+  quake.duration = Infinity
+  assert.ok(bridge.id < tree.id && tree.id < quake.id)
+  const oldHeight = world.land.heights[0]
+  tick(world, 1 / 12)
+  assert.equal(bridge.bridge.turn, 2)
+  assert.notEqual(world.land.heights[0], oldHeight)
+  assert.deepEqual(tree.submergence, { state: 1, h: 0, dirty: false, tilt: 0, roll: 0 })
+  tick(world, 1 / 12)
+  assert.deepEqual(tree.submergence, { state: 2, h: 0, dirty: false, tilt: 0, roll: 0 })
 })
 
 test('current saves initialize an older tree record and preserve the last valid checkpoint on rejection', async () => {

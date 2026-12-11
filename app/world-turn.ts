@@ -625,6 +625,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
   // Native allocated-object order is newest first; terrain and RNG effects are noncommutative.
   for (let index = effectCount - 1; index >= 0; index--) {
     const fx = w.effects[index]
+    if (quakeTerrain.length) visitTreesBefore?.(fx.id)
     if (fx.kind === 'orderMarker' || (fx.swamp && fx.age >= fx.duration)) continue
     fx.age += dt
     if (fx.reincarnationWave) stepReincarnationWave(w, fx)
@@ -739,7 +740,6 @@ function stepTurn(w: World, metrics?: { steps: number }) {
     }
     if (fx.erosion) advanceErosion(fx, fx.erosion)
     if (fx.earthquake) {
-      if (fx.earthquake.remaining === 61) visitTreesBefore?.(fx.id)
       const alive = stepEarthquake(w.land, fx.earthquake, w, {
         sound: cue => sound(w, cue, fx),
         shake: () => {},
