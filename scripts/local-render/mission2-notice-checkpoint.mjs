@@ -12,6 +12,7 @@ function installObserver() {
   window.observeMissionTwoNotice = world => ({
     level: world.outcome.level,
     turn: world.turn,
+    speed: world.speed,
     latch: world.ai.variables[11],
     notices: world.messages.slots
       .filter(message => message?.stringId === 642)
@@ -27,6 +28,7 @@ function installObserver() {
 
 function assertInstruction(sample) {
   assert.equal(sample.level, 2)
+  assert.equal(sample.speed, 1)
   assert.equal(sample.latch, 1)
   assert.equal(sample.notices.length, 1)
   const [notice] = sample.notices

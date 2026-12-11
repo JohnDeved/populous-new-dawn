@@ -66,7 +66,6 @@ export async function earnTornadoNotice() {
     10000,
     'Mission 2 Tornado instruction'
   )
-  world.speed = 0
   window.testStore.update()
   const guidance = world.messages.slots.find(message => message?.stringId === 644),
     instruction = world.messages.slots.find(message => message?.stringId === 642)
