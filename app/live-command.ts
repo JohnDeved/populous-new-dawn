@@ -728,9 +728,11 @@ export function placeBuilding(w: World, kind: BuildingKind, p: Point, retain = f
 export function ordinaryCaptiveBlastBlocked(w: World, spell: Spell, shaman?: Unit) {
   if (spell !== 'blast' || w.manaWorld.gameFlags & 32) return false
   const caster = shaman ?? w.units.find(u => u.team === 'blue' && canOrder(u) && isShaman(u))
+  const prisonId = caster?.inside
   return (
-    caster?.inside != null &&
-    w.buildings.some(b => b.id === caster.inside && b.hp > 0 && b.kind === 'prison')
+    prisonId !== undefined &&
+    prisonId !== null &&
+    w.buildings.some(b => b.id === prisonId && b.hp > 0 && b.kind === 'prison')
   )
 }
 
