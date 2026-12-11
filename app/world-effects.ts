@@ -34,7 +34,7 @@ import {
 import { createBuildingSmoke } from './building-smoke.ts'
 import { replantDelay, stepReplant, findReplantSite, stepTreeGrowth } from './tree-growth.ts'
 import { guardPostLandIndex } from './guard-posts.ts'
-import { stepTimberReservations } from './timber.ts'
+import { LOOSE_TIMBER_LIFETIME, stepTimberReservations } from './timber.ts'
 import { campaignPosition, campaignShamanTeams } from './campaign-runtime.ts'
 import { levelStartStoneExists, reincarnationStones } from './reincarnation.ts'
 import { terrainSupportsPerson } from './person-collision.ts'
@@ -404,6 +404,13 @@ export function stepScenery(w: World) {
     stepTimberReservations(tree)
     tree.counter = ((tree.counter ?? 0) + 1) & 255
     if (tree.logs <= 0) continue
+    if (tree.model === 11) {
+      tree.timberAge = (tree.timberAge ?? 0) + 1
+      if (tree.timberAge >= LOOSE_TIMBER_LIFETIME) {
+        tree.logs = 0
+        continue
+      }
+    }
     if (!tree.burn) {
       const state = {
         model: tree.model,

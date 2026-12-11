@@ -9520,7 +9520,7 @@
     {
       "address": "004a6480",
       "status": "partial",
-      "scope": "Visit supported scenery timber reservation and stone behavior",
+      "scope": "Visit supported timber reservations, loose-log expiry and stone behavior",
       "sources": [
         "app/timber.ts",
         "app/reincarnation.ts",
@@ -9528,9 +9528,11 @@
       ],
       "evidence": [
         "decomp/generated/004a6480.c",
-        "decomp/research/mission23-gifts.md"
+        "decomp/research/mission23-gifts.md",
+        "scripts/check-native-loose-timber-expiry.py",
+        "tests/loose-timber-expiry.test.mjs"
       ],
-      "limits": "Native broad class5 dispatcher extends beyond the two identified branches; live owns only these scoped scenery moves and cadence."
+      "limits": "The dry model-11 drop survives 10,799 visits and retires on visit 10,800. Underwater support changes, complete class-5 state dispatch and other scenery cleanup remain open."
     },
     {
       "address": "004a66c0",

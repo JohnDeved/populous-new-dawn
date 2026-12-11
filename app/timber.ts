@@ -1,4 +1,19 @@
 import rules from './original-rules.json' with { type: 'json' }
+import type { Tree } from './world-types.ts'
+
+export const LOOSE_TIMBER_LIFETIME = 10_800
+
+export function validTimberAge(tree: Tree) {
+  if (tree.model !== 11 || tree.logs <= 0) return true
+  // A newly dropped log has never been visited. A byte counter alone loses whole 256-turn cycles.
+  if (tree.timberAge === undefined) return tree.counter === undefined
+  return (
+    Number.isInteger(tree.timberAge) &&
+    tree.timberAge > 0 &&
+    tree.timberAge < LOOSE_TIMBER_LIFETIME &&
+    (tree.timberAge & 255) === tree.counter
+  )
+}
 
 // 0x4a8e20: starting an approach reserves a timber share and resets its 64-turn timer.
 export function reserveTimber(
