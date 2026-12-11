@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as THREE from 'three'
 import effects from '../app/original-effects.json' with { type: 'json' }
+import rollingTimber from '../app/original-loose-timber.json' with { type: 'json' }
 import { loadSceneFixture, makeSceneFixture } from './support/bloodlust-scene.mjs'
 
 const nop = () => {}
@@ -122,29 +123,27 @@ test('loose timber uses its original frame and keeps its rendered pick target th
   }
   world.trees.push(tree)
   const decoration = () => scene.decorations.children.find(g => g.userData.point?.id === tree.id)
-  const expected = [
-    [23, 17, 11],
-    [24, 13, 24],
-    [25, 18, 24],
-    [26, 22, 24],
-  ]
-  assert.deepEqual(
-    effects.animations.log.map(f => [f.source, f.w, f.h]),
-    expected
-  )
-  for (const object of [25, 26, 24, 23]) {
+  assert.deepEqual(rollingTimber.frames.map(f => f.source), [24, 25, 26])
+  const [resting] = effects.animations.log
+  assert.equal(resting.source, 23)
+  for (const [object, w, h, x, y, atlas] of [
+    [25, 18, 24, 13, 0, 'loose-timber'],
+    [26, 22, 24, 31, 0, 'loose-timber'],
+    [24, 13, 24, 0, 0, 'loose-timber'],
+    [23, 17, 11, (resting.index % 8) * 256, Math.floor(resting.index / 8) * 256, 'effects'],
+  ]) {
     tree.timberMotion.object = object
     scene.updateDecorationsFrame()
-    const frame = effects.animations.log[object - 23],
-      group = decoration()
+    const group = decoration(),
+      sprite = group.userData.sprite,
+      size = atlas === 'effects' ? effects : rollingTimber
     assert.equal(group.userData.point, tree)
     assert.deepEqual(group.position.toArray(), [tree.x, 187 / 128, tree.z])
-    assert.deepEqual(group.userData.sprite.scale.toArray(), [frame.w, frame.h, 1])
-    assert.deepEqual(group.userData.sprite.userData.atlasTransform.toArray(), [
-      frame.w / effects.width,
-      frame.h / effects.height,
-      ((frame.index % 8) * 256) / effects.width,
-      1 - (Math.floor(frame.index / 8) * 256 + frame.h) / effects.height,
+    assert.equal(sprite.material.map.image.src, `/original/${atlas}.png`)
+    assert.equal(sprite.material.map.magFilter, THREE.NearestFilter)
+    assert.deepEqual(sprite.scale.toArray(), [w, h, 1])
+    assert.deepEqual(sprite.userData.atlasTransform.toArray(), [
+      w / size.width, h / size.height, x / size.width, 1 - (y + h) / size.height,
     ])
   }
   world.trees = structuredClone(world.trees)

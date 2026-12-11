@@ -79,6 +79,9 @@ test('Mission 3 naturally grows both tribes and recruits the authored three-Brav
   assert.ok(members.every(unit => unit?.team === 'yellow' && unit.kind === 'brave'))
   assert.ok(members.some(unit => unit.native && currentPersonOrder(w.buildingOrders, unit.native)?.model === 3))
   const killsBefore = w.killCredits[0][2]
+  // Intercept on the dry approach so all three raiders reach the melee credit path.
+  setSelection(w, living('blue').filter(unit => unit.kind === 'warrior').map(unit => unit.id))
+  assert.ok(command(w, { x: 24, z: 98 }))
   until(() => members.some(unit => unit.fight || unit.fighting || unit.hp < 50), 4000)
   // Native casting now changes the global combat RNG. Do not assume idle
   // defenders happen to kill every raider; use the actually trained Warriors

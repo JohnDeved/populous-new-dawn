@@ -27,6 +27,8 @@ Two freshly dropped logs at (16669, 12571, 100) started in state 4, with no cont
 
 Restoring dry ground at height 100 before retirement of a thrown log produced states 2 → 1 → 7 → 1. In state 7, `004e7a80` moves the log and the dispatcher selects HFX `23 + (((x >> 6) + (y >> 6)) & 3)`. The type-1 draw uses the opaque original palette. The settled log returns to HFX 23 and retires 128 visits later. All 440 scenery visits and both second-controller contacts matched the browser simulation across position, velocity, flags, phase, facing, owner, sprite, countdown, RNG and retirement.
 
+The resting frame uses HFX 23 from the shared effects sheet. The importer decodes the three rolling poses, HFX 24–26, into a 53 × 24 texture. Its read-only check compares the PNG and frame coordinates with the original sprite bank and palette.
+
 | Second-controller contact | Visit returning from 7 to 1 | Visits to retirement | Final X, Y, H | Original `+0x99` age / backlink |
 | --- | ---: | ---: | --- | --- |
 | None | 16 | 144 | 2934, 8574, 100 | 174 / 0 |
@@ -50,7 +52,7 @@ out=$(mktemp -d)
 python -B scripts/check-native-tornado-timber.py "$POPULOUS_EXE" --trace "$out/native.json"
 node scripts/compare-tornado-timber.mjs "$out/native.json"
 PND_TIMBER_RECOVERY_TRACE="$out/native.json" node --test tests/tornado-timber-recovery.test.mjs tests/loose-timber-placement.test.mjs
-python -B scripts/import-original.py "$(dirname "$POPULOUS_EXE")" --loose-timber-effects-only
+python -B scripts/import-loose-timber.py "$(dirname "$POPULOUS_EXE")" --check
 node scripts/local-render/harness.mjs --mission 2 --port 4231 --timeout 180000 \
   --scenario scripts/local-render/mission2-tornado-timber.mjs --output "$out/browser" --browser "$POPULOUS_BROWSER"
 ```
@@ -69,6 +71,6 @@ The native trace SHA-256 was `d12ec38241c60efc25e2db92e148991473fc97c892b1f17ad8
 
 ## Remaining evidence
 
-- Ordinary model-3 submergence at `004a80b0 → 004a6fd0 → 004a6e20` is the next candidate. On Mission 3 a supplied Earthquake at (25,79) took authored tree 4 from height 97 to unsupported at height zero on turn 68. It still provided four logs on turn 200. Establish an available player terrain edit and execute the original model-3 descent by 16, −500 cutoff and cell-resource removal. [Mission 3 audit](../../engineering/function-audit-p58.md)
+- Ordinary model-3 submergence at `004a80b0 → 004a6fd0 → 004a6e20` is tracked in #1458. On Mission 3 a supplied Earthquake at (25,79) took authored tree 4 from height 97 to unsupported at height zero on turn 68. It still provided four logs on turn 200. Mission 14 pairs an authored model-3 tree with an Earthquake reward at Stone Head 47. [Mission 3 audit](../../engineering/function-audit-p58.md) · [Mission 14 investigation](https://github.com/JohnDeved/populous-new-dawn/issues/1458)
 - Native-model-11 water controls cover detached and thrown timber. A stock campaign terrain change under a newly dropped, never-captured log and the timing of raised ground remain open. The original constructor’s special plan-kind-10 exits, other timber producers and native allocation limits also remain open. [Detached-log audit](../../engineering/function-audit-p75.md)
 - The separate 10,800-visit loose-timber age limit and the class-10 building-face carry path have their own evidence. [Timber expiry](https://github.com/JohnDeved/populous-new-dawn/pull/1453) · [Building fragments](https://github.com/JohnDeved/populous-new-dawn/pull/1455)

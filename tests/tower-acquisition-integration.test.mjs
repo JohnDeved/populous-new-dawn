@@ -121,8 +121,9 @@ test('M4 creation, six gift visits and 82-visit grant retain independent UI owne
   assert.equal(gift.remaining, 82)
   const turn = read('world-turn.ts')
   const from = turn.indexOf('  for (const gift of w.gifts) {')
-  const to = turn.indexOf('\n  stepScenery(w)', from)
-  assert.ok(from >= 0 && to > from)
+  const prune = turn.indexOf('  w.gifts = w.gifts.filter(', from)
+  const to = turn.indexOf('\n', prune)
+  assert.ok(from >= 0 && prune > from && to > prune)
   const effects = [], notices = []
   const visitGifts = runInNewContext(
     stripTypeScriptTypes(`(function (w) { ${turn.slice(from, to)} })`),
