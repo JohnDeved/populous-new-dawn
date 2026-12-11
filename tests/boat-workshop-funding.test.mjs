@@ -1,0 +1,174 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createGameStore } from '../app/game-store.ts'
+import { command, tick, selectUnit, cancelInteraction } from '../app/model.ts'
+import { currentPersonOrder } from '../app/person-orders.ts'
+import { loadSceneFixture } from './support/bloodlust-scene.mjs'
+
+async function staff(io) {
+  await loadSceneFixture()
+  const { skipIntroduction } = await import('../app/scene-camera-runtime.ts')
+  const store = createGameStore(io)
+  store.startMission(15)
+  const w = store.getWorld()
+  const house = w.buildings.find(b => b.id === 120)
+  const worker = w.units.find(u => u.id === 76)
+  assert.equal(house.boatTimber, 0)
+  for (let i = 0; i < 82; i++) {
+    tick(w, 1 / 12)
+    if (w.flyby.flags & 1 && w.flyby.warmup > 0)
+      skipIntroduction({ world: w, flybyCamera: { x: 0, y: 0, angle: 0, zoom: 0 }, onChange() {} })
+  }
+  cancelInteraction(w)
+  selectUnit(w, worker.id)
+  assert.ok(command(w, { ...house, id: house.id }))
+  const until = predicate => {
+    while (!predicate() && w.turn < 2400) tick(w, 1 / 12)
+    assert.ok(predicate(), 'workshop did not reach ' + predicate)
+  }
+  until(() => worker.inside === house.id)
+  return { store, w, house, worker, until }
+}
+
+test('Mission 15 collects four loads with one worker, including a durable mid-trip checkpoint', async () => {
+  let disk
+  const { store, w, house, worker } = await staff({
+    write: async (key, value) => {
+      assert.equal(key, 'latest')
+      disk = structuredClone(value)
+      return true
+    },
+  })
+  const entry = worker.entry,
+    p = entry.person
+  const order = currentPersonOrder(w.buildingOrders, p)
+  assert.equal(order.model, 8)
+  const pickups = [],
+    deposits = []
+  let restored
+  while (!w.vehicles.length && w.turn < 2400) {
+    const target = w.trees.find(t => t.id === p.target)
+    const stock = target?.logs,
+      cargo = p.cargo,
+      held = house.boatTimber
+    tick(w, 1 / 12)
+    if (restored) {
+      tick(restored, 1 / 12)
+      if (w.vehicles.length || p.cargo !== cargo || house.boatTimber !== held)
+        assert.deepEqual(restored, w)
+    }
+    if (w.vehicles.length) break
+    assert.equal(worker.entry, entry)
+    assert.equal(worker.inside, 120)
+    assert.equal(house.logs, 5)
+    assert.equal(house.timer, 0)
+    if (p.cargo > cargo) {
+      assert.equal(p.cargo - cargo, 100)
+      assert.equal(Math.round(target.logs * 100), stock < 2 ? 0 : Math.round(stock * 100) - 100)
+      assert.equal(house.boatTimber, held)
+      pickups.push(target.id)
+    }
+    if (house.boatTimber > held) {
+      assert.equal(cargo - p.cargo, 100)
+      deposits.push(house.boatTimber)
+    }
+    if (!restored && held === 100 && p.cargo === 100 && p.motionGroup) {
+      assert.ok(await store.saveCheckpoint())
+      const next = createGameStore({
+        read: async () => ({
+          checkpoint: structuredClone(disk),
+          completed: [],
+          incompatible: false,
+        }),
+      })
+      assert.ok(await next.restoreCheckpoint())
+      assert.ok(next.loadCheckpoint())
+      restored = next.getWorld()
+      assert.deepEqual(restored, w)
+    }
+  }
+  assert.ok(restored)
+  assert.equal(pickups.length, 4)
+  assert.deepEqual(deposits, [100, 200, 300, 400])
+  assert.equal(house.boatTimber, 0)
+  assert.deepEqual(w.vehicles[0]?.passengers, [76])
+  assert.equal(worker.inside, null)
+  assert.equal(worker.native.supportHeight, 0)
+  assert.equal(order.references, 0)
+  store.restart()
+  assert.equal(store.getWorld().buildings.find(b => b.id === 120).boatTimber, 0)
+})
+
+test('elapsed time cannot launch a staffed Boat House without timber', async () => {
+  const { w, house, worker, until } = await staff()
+  // Explicit no-supply control, after real admission. No replenishment.
+  w.trees.length = 0
+  until(() => w.turn >= 1500)
+  assert.equal(worker.inside, house.id)
+  assert.equal(house.boatTimber, 0)
+  assert.equal(house.woodUnavailable, true)
+  assert.equal(house.logs, 5)
+  assert.equal(w.vehicles.length, 0)
+})
+
+test('redirecting a worker with a load leaves deposited stock at the workshop', async () => {
+  const { w, house, worker, until } = await staff()
+  until(() => house.boatTimber === 100 && worker.entry?.person.cargo === 100)
+  const order = currentPersonOrder(w.buildingOrders, worker.entry.person)
+  cancelInteraction(w)
+  selectUnit(w, worker.id)
+  assert.ok(command(w, { x: -35, z: -25 }))
+  tick(w, 1 / 12)
+  assert.equal(worker.inside, null)
+  assert.equal(worker.entry, undefined)
+  assert.equal(worker.cargo, 1)
+  assert.equal(order.references, 0)
+  assert.equal(house.boatTimber, 100)
+  assert.equal(house.admission.inside, 0)
+  assert.equal(w.vehicles.length, 0)
+})
+
+test('reject invalid Boat House stock or worker state without modifying a stored checkpoint', async () => {
+  let saved
+  const { store, house, worker, until } = await staff({
+    write: async (_key, value) => {
+      saved = structuredClone(value)
+      return true
+    },
+  })
+  until(() => house.boatTimber === 100 && worker.entry?.person.cargo === 100)
+  assert.ok(await store.saveCheckpoint())
+  for (const damage of [
+    b => delete b.boatTimber,
+    b => (b.boatTimber = -1),
+    b => (b.boatTimber = 401),
+    b => (b.boatTimber = 1.5),
+    (b, u) => (u.entry.workshop.phase = 99),
+    (b, u) => (u.entry.workshop.fetching = false),
+    (b, u) => (u.entry.person.workTarget = b.id + 1),
+    (b, u) => delete u.entry.workshop,
+  ]) {
+    const disk = structuredClone(saved)
+    damage(
+      disk.world.buildings.find(b => b.id === 120),
+      disk.world.units.find(u => u.id === 76)
+    )
+    const before = structuredClone(disk)
+    let writes = 0
+    const reader = createGameStore({
+      read: async () => ({ checkpoint: disk, completed: [1], incompatible: false }),
+      write: async () => {
+        writes++
+        return true
+      },
+    })
+    const active = reader.getWorld()
+    assert.equal(await reader.restoreCheckpoint(), false, String(damage))
+    assert.equal(reader.getCheckpointReadStatus(), 'incompatible')
+    assert.equal(reader.loadCheckpoint(), false)
+    assert.equal(reader.getWorld(), active)
+    assert.deepEqual(reader.getCompletedMissions(), [1])
+    assert.equal(writes, 0)
+    assert.deepEqual(disk, before)
+  }
+})

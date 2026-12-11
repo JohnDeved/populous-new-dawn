@@ -106,7 +106,8 @@ stock, preview and occupant. At a tagged cell, stock is already zero at
 allocator entry. Failed allocation leaves the preview and worker intact.
 Success requests preview deletion before boarding.
 
-For the browser observation, run the local render harness with
+For the original browser observation at research checkpoint `62c77e4c`,
+run the local render harness with
 `--mission 15 --scenario scripts/local-render/mission15-workshop.mjs`.
 It opens All Missions, focuses the camera to find real picks and clicks
 an authored Blue Brave and completed Boat House 120. At baseline
@@ -115,3 +116,33 @@ Observed cargo stayed zero, the worker had no tree assignment, and
 construction logs stayed at five. This is a timed observation of the
 browser's current behavior. It does not assert that every timber source
 was unchanged, or that a full native mission followed this route.
+
+## Live Boat House funding
+
+The completed Boat House turn now checks the first working occupant in
+physical slot order. With one worker it requests a fetch after 80 work
+visits. With more workers it requests a fetch when fewer than half are
+already fetching, rounded up. The admission slot belongs to that person
+during travel. The worker starts with model 13 support height 70, clears
+support for the fetch and uses the existing building fetch phases. Stock
+belongs to the workshop and does not change construction logs. A tagged
+dock and a working occupant are required to spend 400 stock and launch.
+The browser vehicle allocator has no failure path. The native failed
+allocation case remains a separate probe.
+
+The kind 6 branch in `00504bc0` divides both signed stock and the vehicle
+descriptor by 100. The configured Boat House shows four blocks. The raw
+six-block profile remains covered separately. Balloon production and
+its panel retain their existing behavior pending separate scheduler evidence.
+
+Run `node scripts/check-browser-boat-house-menu.mjs` for Mission 9. The
+scenario supplies the Shaman's Vault approach and accelerates simulation.
+It uses real input for the unlock, placement, staffing, worker selection,
+partial stock panel, launch observation and retained-occupant selection.
+The Mission 15 local render scenario above now checks four pickups, stock
+through launch, and the ordinary Save Game and Load Game controls. The
+comparison after loading advances the restored world directly. The new
+Node tests separately exercise an empty timber grid, a changed order,
+durable reload in a fresh store and rejection of incompatible saves.
+These checks do not establish original campaign path durations, a full
+native Mission 9 playthrough, or class 6 preview rendering.

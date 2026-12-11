@@ -3,8 +3,8 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { showAllMissions, bindGame, settleOpeningMessages } from '../browser-game.mjs'
 
-// Observe the authored workshop without injecting a worker, supplying stock,
-// accelerating turns or changing the world. Camera focus assists real picks.
+// Real clicks and camera-assisted picks on the authored workshop. Only the
+// comparison replay advances the loaded world in a loop.
 export default async function workshop({ page, output }) {
   await showAllMissions(page)
   await page.getByRole('button', { name: 'Mission 15', exact: true }).click()
@@ -66,14 +66,22 @@ export default async function workshop({ page, output }) {
         window.staffInput = { trusted: e.isTrusted, turn: w.turn, tag: e.target.tagName }
       }
       document.addEventListener('pointerup', input, { once: true, capture: true })
-      s.gameClock.afterTurn = () => {
-        after()
+      window.sampleWorkshop = w => {
+        const u = w.units.find(o => o.id === unit.id)
+        const b = w.buildings.find(o => o.id === building.id)
         const v = w.vehicles.find(v => v.active && v.team === 'blue' && v.passengers.includes(u.id))
         const p = u.entry?.person ?? u.native
-        rows.push({
+        return {
           turn: w.turn,
           inside: u.inside,
-          cargo: u.cargo,
+          cargo: p?.cargo,
+          stock: b.boatTimber,
+          phase: u.entry?.workshop?.phase,
+          fetching: u.entry?.workshop?.fetching,
+          x: p?.x,
+          y: p?.y,
+          target: p?.target,
+          wood: w.trees.find(t => t.id === p?.target)?.logs,
           timer: b.timer,
           constructionLogs: b.logs,
           support: p?.supportHeight,
@@ -81,7 +89,11 @@ export default async function workshop({ page, output }) {
           vehicle: v?.id,
           passengers: v?.passengers.slice(),
           model: v?.model,
-        })
+        }
+      }
+      s.gameClock.afterTurn = () => {
+        after()
+        rows.push(window.sampleWorkshop(w))
       }
       window.stopWorkshop = () => {
         s.gameClock.afterTurn = after
@@ -93,6 +105,7 @@ export default async function workshop({ page, output }) {
         kind: b.kind,
         team: b.team,
         progress: b.progress,
+        stock: b.boatTimber,
         timer: b.timer,
         inside: u.inside,
         cargo: u.cargo,
@@ -107,15 +120,31 @@ export default async function workshop({ page, output }) {
   assert.equal(before.inside, null)
   assert.equal(before.cargo, 0)
   assert.equal(before.blueVehicles, 0)
-  let trace
+  assert.equal(before.stock, 0)
+  const menu = page.locator('dialog[data-original-pause-menu]')
+  const row = name => menu.getByRole('button', { name, exact: true })
+  const settings = page.getByRole('button', { name: 'Game settings', exact: true })
+  let trace, saved
   try {
     await page.mouse.click(building.x, building.y)
     await page.waitForFunction(id => window.workshopRows.some(r => r.inside === id), building.id, {
       timeout: 35000,
     })
     await page.screenshot({ path: join(output, 'staffed.png') })
+    await page.waitForFunction(() => window.workshopRows.some(r => r.stock >= 100), null, {
+      timeout: 85000,
+    })
+    await page.screenshot({ path: join(output, 'partial.png') })
+    await settings.click()
+    saved = await page.evaluate(() => window.sampleWorkshop(window.testScene.world))
+    assert.ok(saved.stock >= 100 && saved.stock < 400)
+    await row('Save Game').click()
+    await row('Save checkpoint').click()
+    await menu.getByText('Checkpoint saved in this browser.', { exact: true }).waitFor()
+    await row('Back').click()
+    await row('Continue Game').click()
     await page.waitForFunction(
-      () => window.workshopRows.some(r => r.vehicle) || window.workshopRows.length >= 1200,
+      () => window.workshopRows.some(r => r.vehicle) || window.workshopRows.length >= 1800,
       null,
       { timeout: 145000 }
     )
@@ -132,15 +161,60 @@ export default async function workshop({ page, output }) {
   const staff = trace.rows.filter(r => r.inside === building.id)
   assert.ok(staff.length)
   const launch = trace.rows.find(r => r.vehicle)
-  if (launch) {
-    assert.equal(launch.model, 1)
-    assert.deepEqual(launch.passengers, [unit.id])
+  assert.ok(launch)
+  assert.equal(launch.model, 1)
+  assert.deepEqual(launch.passengers, [unit.id])
+  assert.equal(launch.stock, 0)
+  assert.deepEqual([...new Set(staff.map(r => r.stock))], [0, 100, 200, 300, 400])
+  assert.ok(staff.every(r => r.timer === 0 && r.constructionLogs === 5))
+  const pickups = staff.filter((r, i) => i && r.cargo === 100 && staff[i - 1].cargo === 0)
+  assert.equal(pickups.length, 4)
+  for (const pickup of pickups) {
+    const prior = staff.find(r => r.turn === pickup.turn - 1)
+    assert.equal(pickup.target, prior.target)
+    assert.ok(prior.wood >= 1)
+    // A sub-log remainder retires the tree in the same visit (004a79f0).
+    assert.equal(
+      Math.round((pickup.wood ?? 0) * 100),
+      prior.wood < 2 ? 0 : Math.round(prior.wood * 100) - 100
+    )
   }
+  const expected = trace.rows.filter(r => r.turn >= saved.turn && r.turn <= launch.turn)
+  assert.deepEqual(expected[0], saved)
+  await page.evaluate(async count => {
+    const { tick } = await import('/app/model.ts')
+    const old = window.testStore.getWorld()
+    const unsubscribe = window.testStore.subscribe(() => {
+      const w = window.testStore.getWorld()
+      if (w === old) return
+      unsubscribe()
+      queueMicrotask(() => {
+        const rows = [window.sampleWorkshop(w)]
+        if (w.paused) throw Error('Loaded workshop is paused')
+        while (rows.length < count) {
+          tick(w, 1 / 12)
+          rows.push(window.sampleWorkshop(w))
+        }
+        window.replayedWorkshop = rows
+      })
+    })
+  }, expected.length)
+  await settings.click()
+  await row('Load Game').click()
+  await row('Load checkpoint').click()
+  await page.waitForFunction(() => window.replayedWorkshop)
+  const replayed = await page.evaluate(() => window.replayedWorkshop)
+  writeFileSync(join(output, 'replayed.json'), JSON.stringify(replayed))
+  assert.equal(replayed.length, expected.length)
+  for (let i = 0; i < expected.length; i++) assert.deepEqual(replayed[i], expected[i])
   return {
     unit,
     building,
     before,
     input: trace.input,
+    saved,
+    compared: expected.length,
+    pickups: pickups.map(r => [r.turn, r.target, r.wood]),
     first: staff[0],
     last: staff.at(-1),
     staffed: staff.length,

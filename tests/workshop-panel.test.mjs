@@ -15,6 +15,7 @@ import {
   boatHousePanel,
   boatHousePanelControls,
   boatHouseWorkBlocks,
+  configuredBoatPanel,
   workshopPanel,
   workshopPanelControls,
   workshopWorkBlocks,
@@ -52,7 +53,33 @@ test('native models 13 and 15 route only completed vehicle workshops into kind 6
     assert.equal(buildingOccupantPanelProfile({ kind, level: 1, progress: 0.99 }), null)
 })
 
-test('Boat House kind-6 panel uses native 136x82 rows and hit targets', () => {
+test('configured Boat House draws four delivery blocks and four worker controls', () => {
+  const profile = configuredBoatPanel
+  assert.equal(profile.workBlocks, 4)
+  assert.deepEqual(workshopPanelControls(profile), {
+    people: [3, 20, 37, 54].map(x => ({ x, y: 1 })),
+    control: { x: 74, y: 0 },
+  })
+  for (const [progress, filled] of [
+    [0, 0],
+    [99, 0],
+    [100, 1],
+    [299, 2],
+    [399, 3],
+    [400, 4],
+  ]) {
+    const panel = workshopPanel(state({ progress }), profile)
+    assert.deepEqual([panel.width, panel.height], [104, 82])
+    const work = panel.events.filter(e => e[0] === 'sprite' && e[1] === 40)
+    assert.deepEqual(
+      work.map(e => e[2]),
+      [4, 21, 38, 55]
+    )
+    assert.equal(work.filter(e => e[4] === -1).length, filled)
+  }
+})
+
+test('raw Boat House descriptor uses native 136x82 rows and hit targets', () => {
   const panel = boatHousePanel(state()),
     controls = boatHousePanelControls()
   assert.deepEqual([panel.width, panel.height], [136, 82])

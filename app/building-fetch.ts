@@ -28,7 +28,7 @@ interface TimberTarget extends Point {
   model: number
   flags2: number
 }
-interface FetchSite {
+export interface FetchSite {
   id: number
   class: number
   building: number
@@ -39,7 +39,7 @@ interface FetchSite {
   outside: Point
   occupied: number
 }
-interface FetchEffects {
+export interface FetchEffects {
   animation: PersonStateEffects['setAnimation']
   destination: (point: Point) => void
   directDestination: (point: Point) => void
@@ -119,7 +119,7 @@ function leaveDoor(
 export function stepBuildingFetch(
   rng: { randomState: number },
   p: Worker,
-  task: Builder,
+  task: Pick<Builder, 'phase' | 'restart'>,
   site: FetchSite,
   effects: FetchEffects
 ) {
