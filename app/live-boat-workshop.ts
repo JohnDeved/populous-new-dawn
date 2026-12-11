@@ -4,6 +4,7 @@ import { stepBuildingFetch } from './building-fetch.ts'
 import { buildingInsidePoint, buildingOutsidePoint, buildingPose } from './building-shapes.ts'
 import { timberCell } from './construction-runtime.ts'
 import type { BuildingEntry } from './live-building-entry.ts'
+import { nativePersonModel } from './live-combat.ts'
 import { collectTimber, liveTimberWorld, timberFetchSource } from './live-construction-runtime.ts'
 import { acceptLivePath, clearLivePath, planLivePath } from './live-pathfinding.ts'
 import { setLivePersonAnimation } from './live-people.ts'
@@ -38,7 +39,10 @@ export function validBoatWork(w: World) {
     const entry = u.entry
     const task = entry?.workshop
     const b = u.inside === null ? undefined : houses.get(u.inside)
-    if (!entry) continue
+    if (!entry) {
+      if (b && u.hp > 0) return false
+      continue
+    }
     const p = entry.person
     if (!task) {
       if (
@@ -53,9 +57,14 @@ export function validBoatWork(w: World) {
       !b.admission?.occupants.includes(u.id) ||
       u.work !== b.id ||
       p.id !== u.id ||
+      p.model !== nativePersonModel(u) ||
       p.workTarget !== b.id ||
       p.substate !== 11 ||
       entry.orders !== w.buildingOrders ||
+      !Number.isInteger(p.timer) ||
+      p.timer < 0 ||
+      p.timer > 32767 ||
+      !Number.isFinite(u.cargo) ||
       !Number.isInteger(p.cargo) ||
       p.cargo < 0 ||
       p.cargo > rules.personWood[p.model] ||

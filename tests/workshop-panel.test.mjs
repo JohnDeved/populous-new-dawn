@@ -72,10 +72,16 @@ test('configured Boat House draws four delivery blocks and four worker controls'
     assert.deepEqual([panel.width, panel.height], [104, 82])
     const work = panel.events.filter(e => e[0] === 'sprite' && e[1] === 40)
     assert.deepEqual(
-      work.map(e => e[2]),
-      [4, 21, 38, 55]
+      work,
+      [4, 21, 38, 55].flatMap((x, index) =>
+        index < filled
+          ? [
+              ['sprite', 40, x + 1, 31, 172, false],
+              ['sprite', 40, x, 30, -1, false],
+            ]
+          : [['sprite', 40, x, 30, 172, true]]
+      )
     )
-    assert.equal(work.filter(e => e[4] === -1).length, filled)
   }
 })
 

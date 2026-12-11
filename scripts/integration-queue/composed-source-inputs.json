@@ -184,6 +184,7 @@
   "app/level-twenty.ts",
   "app/level-two.ts",
   "app/lightning.ts",
+  "app/live-boat-workshop.ts",
   "app/live-building-combat.ts",
   "app/live-building-entry.ts",
   "app/live-building-shapes.ts",

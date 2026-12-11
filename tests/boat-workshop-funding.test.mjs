@@ -128,7 +128,7 @@ test('redirecting a worker with a load leaves deposited stock at the workshop', 
   assert.equal(w.vehicles.length, 0)
 })
 
-test('reject invalid Boat House stock or worker state without modifying a stored checkpoint', async () => {
+async function rejectCorrupt(predicate, damages) {
   let saved
   const { store, house, worker, until } = await staff({
     write: async (_key, value) => {
@@ -136,18 +136,9 @@ test('reject invalid Boat House stock or worker state without modifying a stored
       return true
     },
   })
-  until(() => house.boatTimber === 100 && worker.entry?.person.cargo === 100)
+  until(() => predicate(house, worker))
   assert.ok(await store.saveCheckpoint())
-  for (const damage of [
-    b => delete b.boatTimber,
-    b => (b.boatTimber = -1),
-    b => (b.boatTimber = 401),
-    b => (b.boatTimber = 1.5),
-    (b, u) => (u.entry.workshop.phase = 99),
-    (b, u) => (u.entry.workshop.fetching = false),
-    (b, u) => (u.entry.person.workTarget = b.id + 1),
-    (b, u) => delete u.entry.workshop,
-  ]) {
+  for (const damage of damages) {
     const disk = structuredClone(saved)
     damage(
       disk.world.buildings.find(b => b.id === 120),
@@ -171,4 +162,85 @@ test('reject invalid Boat House stock or worker state without modifying a stored
     assert.equal(writes, 0)
     assert.deepEqual(disk, before)
   }
+}
+
+test('reject invalid Boat House stock or worker state without modifying a stored checkpoint', async () => {
+  await rejectCorrupt(
+    (b, u) => b.boatTimber === 100 && u.entry?.person.cargo === 100,
+    [
+      (b, u) => delete u.entry,
+      b => delete b.boatTimber,
+      b => (b.boatTimber = -1),
+      b => (b.boatTimber = 401),
+      b => (b.boatTimber = 1.5),
+      (b, u) => (u.entry.workshop.phase = 99),
+      (b, u) => (u.entry.workshop.fetching = false),
+      (b, u) => (u.entry.person.workTarget = b.id + 1),
+      (b, u) => delete u.entry.workshop,
+    ]
+  )
+})
+
+test('reject a broken dock work clock before it can strand the worker', async () => {
+  await rejectCorrupt(
+    (b, u) => u.entry?.workshop?.phase === 49 && u.entry.workshop.remaining > 0,
+    [
+      (b, u) => delete u.entry.person.timer,
+      (b, u) => (u.entry.person.model = 0),
+      (b, u) => (u.cargo = '0'),
+      (b, u) => (u.entry.person.timer = '1'),
+      (b, u) => (u.entry.person.timer = NaN),
+      (b, u) => (u.entry.person.timer = -1),
+      (b, u) => (u.entry.person.timer = 32768),
+      (b, u) => (u.entry.workshop.remaining = 0),
+      (b, u) => delete u.entry.workshop,
+      (b, u) => (b.admission.occupants[b.admission.occupants.indexOf(u.id)] = 0),
+    ]
+  )
+})
+
+test('current Mission 15 checkpoints resume dock work, both handoffs and a funded launch', async () => {
+  let disk
+  const { store, w, house, worker } = await staff({
+    write: async (_key, value) => {
+      disk = structuredClone(value)
+      return true
+    },
+  })
+  const pending = new Map([
+    ['working', t => t.phase === 49 && t.remaining > 0],
+    ['outbound', (t, p) => t.phase === 31 && t.fetching && p.assignment & 256],
+    ['approach', t => t.phase === 24],
+    ['returning', (t, p) => t.phase === 5 && !t.fetching && p.assignment & 256],
+    ['funded', () => house.boatTimber === 400],
+  ])
+  while (!w.vehicles.length && w.turn < 2400) {
+    const task = worker.entry?.workshop
+    let restored
+    if (task) {
+      for (const [name, reached] of pending) {
+        if (!reached(task, worker.entry.person)) continue
+        pending.delete(name)
+        assert.ok(await store.saveCheckpoint(), name)
+        const next = createGameStore({
+          read: async () => ({
+            checkpoint: structuredClone(disk),
+            completed: [],
+            incompatible: false,
+          }),
+        })
+        assert.ok(await next.restoreCheckpoint(), name)
+        assert.ok(next.loadCheckpoint(), name)
+        restored = next.getWorld()
+        assert.deepEqual(restored, w)
+      }
+    }
+    tick(w, 1 / 12)
+    if (restored) {
+      tick(restored, 1 / 12)
+      assert.deepEqual(restored, w)
+    }
+  }
+  assert.deepEqual([...pending.keys()], [])
+  assert.deepEqual(w.vehicles[0]?.passengers, [76])
 })
