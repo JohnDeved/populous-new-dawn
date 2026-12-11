@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { earnTornadoNotice } from './mission2-tornado-route.mjs'
 import { mkdirSync, openSync, renameSync, writeFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
@@ -487,72 +488,7 @@ try {
   assert.equal(restoredState.flags & 2, 0)
 
   // Continue the same authored Mission 2 route used by the checkpoint checker to messages 644/642.
-  const route = await page.evaluate(async () => {
-    const world = window.testStore.getWorld(),
-      { command, placeBuilding, select, setSelection, tick } = await import('/app/model.ts'),
-      bridge = world.shrines.find(shrine => shrine.kind === 'bridgeEffect'),
-      tornado = world.shrines.find(shrine => shrine.kind === 'tornado')
-    const until = (ready, limit, label) => {
-      for (let i = 0; i < limit && !ready(); i++) tick(world, 1 / 12)
-      if (!ready()) throw new Error(`${label} timed out at turn ${world.turn}`)
-    }
-    until(() => world.turn >= 122, 200, 'Mission 2 opening state')
-    select(world, 'brave')
-    if (!placeBuilding(world, 'camp', { x: -99, z: -105 }))
-      throw new Error('Mission 2 warrior camp placement failed')
-    const camp = world.buildings.find(
-      building => building.team === 'blue' && building.kind === 'camp'
-    )
-    until(() => camp.progress === 1, 3000, 'Mission 2 warrior camp construction')
-    until(() => !world.units.some(unit => unit.builder), 1000, 'Mission 2 builders')
-    setSelection(
-      world,
-      world.units
-        .filter(unit => unit.team === 'blue' && unit.kind === 'brave' && unit.hp > 0)
-        .slice(0, 8)
-        .map(unit => unit.id)
-    )
-    if (!command(world, camp)) throw new Error('Mission 2 warrior training command failed')
-    until(
-      () =>
-        world.units.filter(unit => unit.team === 'blue' && unit.kind === 'warrior' && unit.hp > 0)
-          .length >= 8,
-      10000,
-      'Mission 2 warrior training'
-    )
-    select(world, 'shaman')
-    if (!command(world, bridge)) throw new Error('Mission 2 Land Bridge worship command failed')
-    until(() => bridge.uses === 1, 10000, 'Mission 2 Land Bridge worship')
-    until(
-      () => !world.effects.some(effect => effect.kind === 'bridge'),
-      5000,
-      'Mission 2 Land Bridge effect'
-    )
-    select(world, 'shaman')
-    if (!command(world, tornado)) throw new Error('Mission 2 Tornado worship command failed')
-    until(
-      () => world.messages.slots.some(message => message?.stringId === 644),
-      10000,
-      'Mission 2 positioned message'
-    )
-    select(world, 'brave')
-    if (!command(world, tornado))
-      throw new Error('Mission 2 follower Tornado worship command failed')
-    until(
-      () => world.messages.slots.some(message => message?.stringId === 642),
-      10000,
-      'Mission 2 Tornado instruction'
-    )
-    world.speed = 0
-    window.testStore.update()
-    const guidance = world.messages.slots.find(message => message?.stringId === 644),
-      instruction = world.messages.slots.find(message => message?.stringId === 642)
-    return {
-      guidance: structuredClone(guidance),
-      instruction: structuredClone(instruction),
-      rng: world.randomState,
-    }
-  })
+  const route = await page.evaluate(earnTornadoNotice)
   assert.deepEqual(
     { flags: route.guidance.flags, lifetime: route.guidance.lifetime, view: route.guidance.view },
     { flags: 0x36f1, lifetime: 3000, view: { cell: 0x60cc, payload: 308 } }

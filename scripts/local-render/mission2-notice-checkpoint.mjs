@@ -1,68 +1,11 @@
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { bindGame, showAllMissions, settleOpeningMessages } from '../browser-game.mjs'
+import { waitForCheckpointReadback } from '../checkpoint-readback.mjs'
+import { earnTornadoNotice } from '../mission2-tornado-route.mjs'
 
 const instruction =
   'Use the Tornado Spell to destroy the Enemy and their buildings before they have a chance to react.'
-
-// Browser-evaluated. The route issues public commands and advances ordinary simulation turns.
-async function earnInstruction() {
-  const world = window.testStore.getWorld(),
-    { command, placeBuilding, select, setSelection, tick } = await import('/app/model.ts'),
-    bridge = world.shrines.find(shrine => shrine.kind === 'bridgeEffect'),
-    tornado = world.shrines.find(shrine => shrine.kind === 'tornado')
-  const until = (ready, limit, label) => {
-    for (let i = 0; i < limit && !ready(); i++) tick(world, 1 / 12)
-    if (!ready()) throw new Error(`${label} timed out at turn ${world.turn}`)
-  }
-  until(() => world.turn >= 122, 200, 'Mission 2 opening state')
-  select(world, 'brave')
-  if (!placeBuilding(world, 'camp', { x: -99, z: -105 }))
-    throw new Error('Mission 2 warrior camp placement failed')
-  const camp = world.buildings.find(
-    building => building.team === 'blue' && building.kind === 'camp'
-  )
-  until(() => camp.progress === 1, 3000, 'Mission 2 warrior camp construction')
-  until(() => !world.units.some(unit => unit.builder), 1000, 'Mission 2 builders')
-  setSelection(
-    world,
-    world.units
-      .filter(unit => unit.team === 'blue' && unit.kind === 'brave' && unit.hp > 0)
-      .slice(0, 8)
-      .map(unit => unit.id)
-  )
-  if (!command(world, camp)) throw new Error('Mission 2 warrior training command failed')
-  until(
-    () =>
-      world.units.filter(unit => unit.team === 'blue' && unit.kind === 'warrior' && unit.hp > 0)
-        .length >= 8,
-    10000,
-    'Mission 2 warrior training'
-  )
-  select(world, 'shaman')
-  if (!command(world, bridge)) throw new Error('Mission 2 Land Bridge worship command failed')
-  until(() => bridge.uses === 1, 10000, 'Mission 2 Land Bridge worship')
-  until(
-    () => !world.effects.some(effect => effect.kind === 'bridge'),
-    5000,
-    'Mission 2 Land Bridge effect'
-  )
-  select(world, 'shaman')
-  if (!command(world, tornado)) throw new Error('Mission 2 Tornado worship command failed')
-  until(
-    () => world.messages.slots.some(message => message?.stringId === 644),
-    10000,
-    'Mission 2 positioned message'
-  )
-  select(world, 'brave')
-  if (!command(world, tornado)) throw new Error('Mission 2 follower Tornado worship command failed')
-  until(
-    () => world.messages.slots.some(message => message?.stringId === 642),
-    10000,
-    'Mission 2 Tornado instruction'
-  )
-  window.testStore.update()
-}
 
 // Browser-evaluated. Snapshot scalar fields so subsequent turns cannot mutate the observation.
 function installObserver() {
@@ -93,18 +36,8 @@ function assertInstruction(sample) {
   return notice
 }
 
-export default async function missionTwoNotice({
-  page,
-  openMission,
-  observeCheckpoint,
-  root,
-  output,
-  receipt,
-}) {
+export default async function missionTwoNotice({ page, observeCheckpoint, output, receipt }) {
   assert.ok(receipt.profile, 'Use the same owned profile and port for both runs')
-  const moduleAt = path => import(pathToFileURL(resolve(root, path)).href)
-  const { bindGame, settleOpeningMessages } = await moduleAt('scripts/browser-game.mjs')
-  const { waitForCheckpointReadback } = await moduleAt('scripts/checkpoint-readback.mjs')
   // Playwright evaluates the function in the page for both the live and stored World.
   await page.evaluate(installObserver)
   const live = () =>
@@ -124,10 +57,15 @@ export default async function missionTwoNotice({
   }
   if (receipt.profile.mode === 'created') {
     assert.equal(receipt.profile.checkpointAtStart, null)
-    await openMission(2)
+    await showAllMissions(page)
+    await button('Mission 2').click()
+    await bindGame(page)
+    await page.waitForFunction(
+      () => window.testScene.world.flyby.flags & 1 || !window.testScene.world.inputMask
+    )
     await settleOpeningMessages(page)
     if (await button('Resume game').isVisible()) await button('Resume game').click()
-    await page.evaluate(earnInstruction)
+    const { earnedPoll } = await page.evaluate(earnTornadoNotice)
     const earned = await live(),
       notice = assertInstruction(earned)
     await closedBadge(notice.serial, 'earned-unread-642.png')
@@ -143,7 +81,7 @@ export default async function missionTwoNotice({
         return row.checkpoint?.level === 2 && row.checkpoint.turn === saved.turn
       })
     )
-    return { phase: 'save', earned, saved }
+    return { phase: 'save', earnedPoll, earned, saved }
   }
   assert.ok(receipt.profile.previousRun.cleanupVerified)
   const disk = await page.evaluate(async () => {
