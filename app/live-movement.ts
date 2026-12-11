@@ -95,6 +95,7 @@ import {
   vehicleExitTarget,
   vehicleExit,
 } from './live-vehicles.ts'
+import { mayActivateSpyOrder } from './spy-tree-order-policy.ts'
 import { vehicleReady } from './vehicle-routing.ts'
 import { restingCellCollision } from './person-collision.ts'
 import {
@@ -150,7 +151,7 @@ function orderContext(w: World, p: LivePerson, rng: { randomState: number }) {
   const order = currentPersonOrder(w.buildingOrders, p)
   if (
     !order ||
-    ![3, 6, 7, 8, 10, 11, 15, 16, 17, 18, 19, 21, 22, 25, 27, 28, 30, 31, 32, 33].includes(
+    ![3, 6, 7, 8, 10, 11, 13, 15, 16, 17, 18, 19, 21, 22, 25, 27, 28, 30, 31, 32, 33].includes(
       order.model
     )
   )
@@ -252,6 +253,7 @@ function orderContext(w: World, p: LivePerson, rng: { randomState: number }) {
 export function startLiveOrders(w: World, p: LivePerson, rng: { randomState: number }) {
   // 0x432260 returns before touching fields/RNG when the current slot is empty.
   if (!p.commands[p.commandCursor] && !p.immediateCommand) return
+  if (!mayActivateSpyOrder(w, p, currentPersonOrder(w.buildingOrders, p))) return
   const { state, effects } = orderContext(w, p, rng)
   startPersonOrders(state, p, effects)
   rng.randomState = state.randomState
@@ -393,6 +395,7 @@ function issueLiveOrders(
         if (
           model === 6 ||
           model === 7 ||
+          model === 13 ||
           model === 15 ||
           model === 16 ||
           model === 17 ||
@@ -566,7 +569,7 @@ export function cancelLiveOrder(w: World, u: Unit) {
   const p = u.native ?? u.flight ?? u.fight?.motion ?? u.builder?.person
   if (p) delete p.guardInputPending
   const model = p && currentPersonOrder(w.buildingOrders, p)?.model
-  if (!p || !model || ![3, 6, 7, 15, 16, 17, 22, 27, 28, 30, 31, 32, 33].includes(model)) return
+  if (!p || !model || ![3, 6, 7, 13, 15, 16, 17, 22, 27, 28, 30, 31, 32, 33].includes(model)) return
   if ([17, 31, 32].includes(model)) releasePreacherVictims(w, p, p.commandAux || 3)
   clearPersonOrders(w.buildingOrders, p, orderEffects(w))
   releasePersonRoute(w.motionRoutes, p)
@@ -1117,7 +1120,13 @@ export function stopLivePatrols(w: World, tribe: number) {
     for (let slot = p.commandCursor; slot < 8; slot++) {
       const id = p.commands[slot],
         order = id ? w.buildingOrders.records[id] : undefined
-      if (!order || order.flags & 1 || [11, 25].includes(order.model)) continue
+      if (
+        !order ||
+        order.flags & 1 ||
+        [11, 25].includes(order.model) ||
+        !mayActivateSpyOrder(w, p, order)
+      )
+        continue
       found = slot
       break
     }
@@ -1204,6 +1213,7 @@ export function stepLiveOrderQueue(
       advance: () =>
         advancePersonOrder(w.buildingOrders, p, {
           remove,
+          canConfigure: order => mayActivateSpyOrder(w, p, order),
           resumeVehicle,
           resumeBuilding: () => false,
           // 0x436870 only rewrites command 31; ground/head queues do not use it.

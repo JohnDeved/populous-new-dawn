@@ -68,6 +68,7 @@ import { assignBuilder, BuilderTask } from './building-workers.ts'
 import { worshipHeadPose, worshipOrder } from './live-worship.ts'
 import { shamanOnlyWorshipWork, worshipApproach } from './worship.ts'
 import { canShamanCast, spellInRange, beginCast, landBridgeTargetAllowed } from './spell-casting.ts'
+import { hasSpyTransportSeat } from './spy-tree-order-policy.ts'
 import { unitAnimationSource } from './unit-animation-source.ts'
 import { blastPersonPosition, blastPersonTargeting } from './blast-targeting.ts'
 import { BUILDINGS, isShaman, SPELLS } from './world-rules.ts'
@@ -87,6 +88,31 @@ import {
   removeGuardPost,
   removeGuardPostsInCell,
 } from './guard-posts.ts'
+
+// The scenery-sabotage controller owns a grounded Spy only, never a transport
+// passenger's registered person. Do not detach other actors in a mixed selection.
+function acceptsGroundSpySabotage(w: World, u: Unit) {
+  const person = combatPerson(u),
+    owner = u.native ?? u.entry?.person ?? u.builder?.person
+  // A staged packet can be issued on land but activate after its preceding boat
+  // order has taken the seat. A fresh replacement (cursor zero) may cancel it.
+  const behindBoarding =
+    w.orderCursor &&
+    owner &&
+    [owner.immediateCommand, ...owner.commands].some(
+      id =>
+        id && w.buildingOrders.records[id].model === 22 && !(w.buildingOrders.records[id].flags & 1)
+    )
+  return (
+    !behindBoarding &&
+    canOrder(u) &&
+    acceptsPersonOrder(person, 13) &&
+    u.inside === null &&
+    !u.lift &&
+    !u.flight &&
+    !hasSpyTransportSeat(w, person)
+  )
+}
 
 // 0x437010's ordinary people/building/head context. Registration is synchronized
 // by the caller once per group order, before any member plans a route.
@@ -210,13 +236,15 @@ export function liveCommandContext(
   const enabled =
     model === 11
       ? !!(flags & Context.AreaGuardPoint)
-      : model !== 3 ||
-        moveCommandAllowed(
-          { flags: w.land.flags[index], category: w.land.categories[index] },
-          w.land.walkMasks[0],
-          nativePosition(w, point),
-          tribeFlags
-        )
+      : model === 13
+        ? selected.some(u => acceptsGroundSpySabotage(w, u))
+        : model !== 3 ||
+          moveCommandAllowed(
+            { flags: w.land.flags[index], category: w.land.categories[index] },
+            w.land.walkMasks[0],
+            nativePosition(w, point),
+            tribeFlags
+          )
   return {
     model,
     enabled,
@@ -585,7 +613,7 @@ function assignGuardPostFollowers(w: World, tribe: number, cell: number) {
       active = person ? (currentPersonOrder(w.buildingOrders, person)?.model ?? 0) : 0
     if ([17, 31, 32].includes(active)) continue
     if (!chain) releaseForPlayerOrder(w, u)
-    else if (!person || ![3, 6, 7, 8, 10, 11, 15, 19, 22, 25, 27, 28, 30].includes(active))
+    else if (!person || ![3, 6, 7, 8, 10, 11, 13, 15, 19, 22, 25, 27, 28, 30].includes(active))
       release(w, u)
   }
   const order = emptyPersonOrder()
@@ -852,7 +880,9 @@ type OrdinaryMoveRelease =
 // Private opt-in seam. Its caller must establish current-world/pointer
 // ownership, an unmodified canvas release and actual cancellation.
 export function commandWithOrdinaryMoveSelection(
-  w: World, release: OrdinaryMoveRelease, keepSelected: boolean
+  w: World,
+  release: OrdinaryMoveRelease,
+  keepSelected: boolean
 ) {
   if (release.kind === 'cancelled' || w.mode || w.inputMask || !w.selected.length)
     return { accepted: false, finalized: false }
@@ -1024,6 +1054,7 @@ function dispatchCommand(
   }
   if (
     model === 11 ||
+    model === 13 ||
     model === 15 ||
     model === 19 ||
     model === 30 ||
@@ -1043,7 +1074,11 @@ function dispatchCommand(
       modifiers.altKey
     )
     const units = w.units.filter(
-      u => canOrder(u) && w.selected.includes(u.id) && acceptsPersonOrder(combatPerson(u), model)
+      u =>
+        w.selected.includes(u.id) &&
+        (model === 13
+          ? acceptsGroundSpySabotage(w, u)
+          : canOrder(u) && acceptsPersonOrder(combatPerson(u), model))
     )
     if (!units.length) {
       tell(w, 'No selected followers can take this order.')
@@ -1056,7 +1091,7 @@ function dispatchCommand(
         active = person ? (currentPersonOrder(w.buildingOrders, person)?.model ?? 0) : 0
       if (
         ![17, 31, 32].includes(active) &&
-        (!slot || !person || ![3, 6, 7, 8, 10, 11, 15, 19, 22, 25, 27, 28, 30].includes(active))
+        (!slot || !person || ![3, 6, 7, 8, 10, 11, 13, 15, 19, 22, 25, 27, 28, 30].includes(active))
       ) {
         release(w, u, model === 33)
         if (model === 33 && person) u.native = person
@@ -1086,7 +1121,7 @@ function dispatchCommand(
         u.target = context.person!.id
         route(w, u, context.person!, true)
       }
-    for (const p of selectionPeople(w))
+    for (const p of selectionPeople(w, model === 13 ? units : w.units))
       p.selectionFlags = (p.selectionFlags & ~1) | (p.selectionFlags >>> 7)
     w.orderCursor = input.nextCursor
     if (input.deselect) cancelInteraction(w)

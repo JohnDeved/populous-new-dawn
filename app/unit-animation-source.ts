@@ -23,7 +23,7 @@ export function unitAnimationSource(u: Unit) {
     u.native &&
     (u.native.guardInputPending ||
       u.native.state !== 10 ||
-      [3, 6, 15, 16, 17, 18, 19, 21, 25, 27, 30, 31, 32, 33].includes(u.native.commandStatus))
+      [3, 6, 13, 15, 16, 17, 18, 19, 21, 25, 27, 30, 31, 32, 33].includes(u.native.commandStatus))
   )
     return u.native
   if (u.entry) return u.entry.person

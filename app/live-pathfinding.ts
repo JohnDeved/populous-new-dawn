@@ -45,6 +45,7 @@ import {
   liveVehicles,
   nearestLiveBoat,
 } from './live-vehicles.ts'
+import { isSpyTreeOrder } from './spy-tree-order-policy.ts'
 import { searchPersonPath, collectSearchPath } from './path-search.ts'
 import { solvePersonPath } from './path-solver.ts'
 import {
@@ -133,15 +134,18 @@ export function replanLivePath(w: World, u: Unit, p: LivePerson, goal: { x: numb
   u.path = liveRoutePoints(w, p)
 }
 
-function routeContext(w: World, u: Unit, p: LivePerson, searchOption = 0) {
+function routeContext(w: World, u: Unit, p: LivePerson, searchOption = 0, groundOnly = false) {
   const r = w.pathfinding,
     { state, path, geometry: g, solver } = r,
     collision = collisionWorld(w)
-  const boats = w.vehicles.some(v => v.active && !(rules.vehicleRestFlags[v.model] & 1))
+  const boats =
+    !groundOnly && w.vehicles.some(v => v.active && !(rules.vehicleRestFlags[v.model] & 1))
   const tribes = w.manaTribes.map((t, i) => ({
     playerType: t.playerType,
     requests: (solver.tribeRequests[i] << 16) >> 16,
-    flags: w.castingTribes[i].flags | (boats ? 32 : 0),
+    flags: groundOnly
+      ? w.castingTribes[i].flags & ~32
+      : w.castingTribes[i].flags | (boats ? 32 : 0),
     active: t.active,
     defeatTimer: t.defeatTimer,
   }))
@@ -256,6 +260,7 @@ function routeContext(w: World, u: Unit, p: LivePerson, searchOption = 0) {
       }
     )
   const routeEffects: RouteEffects = {
+    groundOnly,
     outside: id => {
       const shape = liveBuildingShape(w, id)
       if (!shape) throw new Error(`Missing native route building ${id}`)
@@ -278,6 +283,8 @@ function routeContext(w: World, u: Unit, p: LivePerson, searchOption = 0) {
     advance: () => advanceLiveRoute(w, p),
     build: (_, from, to) =>
       buildPersonRoute(w.motionRoutes, p, from, to, searchOption, tribes[p.tribe], {
+        // A constrained miss must not poison the normal all-transport failure cache.
+        failedSearches: groundOnly ? w.motionRoutes.failedSearches.slice() : undefined,
         findVehicle: (_, center, minimum, maximum) =>
           nearestLiveBoat(w, p, center, minimum, maximum, people) ?? null,
         search: (_, _person, a, b, option, vehicles) => search(p, a, b, option, vehicles),
@@ -304,7 +311,7 @@ export function probeLivePathCost(w: World, u: Unit, source: LivePerson, from: n
 // 0x4ea920: recovery corrects copied endpoints, then builds with its current
 // search option. The caller owns release/cache clearing/reserved attachment.
 export function buildLiveRecoveryRoute(w: World, u: Unit, p: LivePerson, option: number) {
-  const { planner, routeEffects } = routeContext(w, u, p, option)
+  const { planner, routeEffects } = routeContext(w, u, p, option, isSpyTreeOrder(w, p))
   const from = { x: p.x >>> 8, y: p.y >>> 8 },
     to = { x: p.goalX >>> 8, y: p.goalY >>> 8 }
   correctRouteEndpoints(planner, p, from, to, routeEffects)
@@ -333,7 +340,7 @@ function planDestination(
   goal: { x: number; y: number },
   probeOnly = false
 ) {
-  const { planner, routeEffects } = routeContext(w, u, p)
+  const { planner, routeEffects } = routeContext(w, u, p, 0, isSpyTreeOrder(w, p))
   if (probeOnly) {
     const from = { x: p.x >> 8, y: p.y >> 8 },
       to = { x: (goal.x >> 8) & 255, y: (goal.y >> 8) & 255 }
@@ -384,6 +391,16 @@ export function acceptLivePath(w: World, u: Unit, p: LivePerson | null) {
 }
 
 function advanceLiveRoute(w: World, p: LivePerson) {
+  if (isSpyTreeOrder(w, p)) {
+    if (p.vehicle) return
+    if (p.motionGroup && w.motionRoutes.records[p.motionGroup * 109 + 2] & 3) {
+      // Stale/shared mixed route: drop just this person's route reference before
+      // the generic advance callback can reserve or board the boat.
+      releasePersonRoute(w.motionRoutes, p)
+      p.flags2 = (p.flags2 | 0x80000000) >>> 0
+      return
+    }
+  }
   const vehicles = liveVehicles(w),
     boats = [...vehicles.values()].some(v => !(rules.vehicleRestFlags[v.model] & 1)),
     vehicleWorld = {

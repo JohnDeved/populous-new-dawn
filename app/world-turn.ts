@@ -1449,7 +1449,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       if (
         u.native &&
         u.native.state !== 22 &&
-        [11, 15, 19, 21].includes(currentPersonOrder(w.buildingOrders, u.native)?.model ?? 0)
+        [11, 13, 15, 19, 21].includes(currentPersonOrder(w.buildingOrders, u.native)?.model ?? 0)
       ) {
         stepLiveBuildingAttack(w, u)
         continue
