@@ -47,6 +47,8 @@ import {
   initializePersonState,
   stateAfterFight,
   personAnimationObject,
+  recoverPersonMovement,
+  stopPersonMovement,
   stepElectrocution,
   type StatefulPerson,
 } from './person-state.ts'
@@ -99,6 +101,7 @@ import {
 } from './building-occupants.ts'
 import {
   personStepCollision,
+  restingCellCollision,
   buildingBlocksPerson,
   type CollisionWorld,
   type CollisionObject,
@@ -1550,6 +1553,84 @@ export function moveLivePerson(w: World, u: Unit, p: LivePerson) {
     Object.assign(u, browserPosition(next))
   }
   stepLiveRoute(w, u) // Native routes advance after position, before the state controller.
+}
+
+// Bounded 0x4d60d0 substate 3 visit for the ordinary, authoritative ground owner.
+// An unresolved cold visit never becomes eligible merely because its clock changes.
+export function stepLiveWildShore(w: World, u: Unit, enteredThisTurn: boolean) {
+  const p = u.native
+  if (
+    !p ||
+    p.class !== 1 ||
+    p.model !== 1 ||
+    p.state !== 8 ||
+    p.substate !== 3 ||
+    u.inside !== null ||
+    u.flight ||
+    u.fight ||
+    u.entry ||
+    u.builder ||
+    u.lift ||
+    u.casting ||
+    p.vehicle ||
+    p.immediateCommand ||
+    p.commands.some(Boolean) ||
+    p.flags2 & 0x886015 ||
+    w.objectCells.objects.get(u.id) !== p ||
+    p.h !== terrainPointHeight(w.land, p)
+  )
+    return false
+
+  const route = w.pathfinding.people.get(u.id)
+  if (route ? route !== p : !!(p.motionGroup || u.path.length)) return false
+
+  const entering = !!(p.flags2 & 0x40000000),
+    counter = (p.counter + 1) & 255
+  // 0x4d6167: an unevidenced first phase-zero visit can transition to state 5/6.
+  // After the first owned substate-3 visit, both cooldown bytes were set to 16;
+  // the largest subsequent pre-switch decrement is one, so they cannot preempt.
+  if (entering ? !enteredThisTurn || !(counter & 15) : p.timer < 0 || p.timer >= 64)
+    return false
+
+  p.counter = counter
+  const animation = (_person: StatefulPerson, object: number) => setLivePersonAnimation(w, p, object)
+  preparePersonTurn(p, w.manaWorld.gameFlags, {
+    initialize: () => changeLivePersonState(w, u),
+    animation: () => {
+      const object = personAnimationObject(p)
+      if (object !== -1) animation(p, object)
+    },
+    destination: to => replanLivePath(w, u, p, to),
+  })
+  stepPersonReaction(p)
+  moveLivePerson(w, u, p)
+
+  if (entering) {
+    p.flags2 = (p.flags2 & ~0x40000000) >>> 0
+    p.timer = 64
+  }
+  if (entering || !(p.counter & 3)) {
+    const cell = ((p.y & 65535) >> 9) * 128 + ((p.x & 65535) >> 9),
+      category = w.land.categories[cell]
+    if (restingCellCollision({ flags: w.land.flags[cell], category }, w.land.walkMasks[0], p) === 4) {
+      p.timer = 64
+      const direction = rules.terrainCategoryDirections[category & 15],
+        heading = direction < 0 ? 0 : ((direction + 4) & 7) << 8
+      if (w.pathfinding.people.get(u.id) === p) clearLivePath(w, u)
+      else releasePersonRoute(w.motionRoutes, p)
+      p.turnAngle = p.heading = heading
+      p.flags2 = (p.flags2 | 0x1080) >>> 0
+      p.angle = p.flags2 & 0x8000 ? (heading + 1024) & 2047 : heading
+      recoverPersonMovement(w, p, animation)
+    } else stopPersonMovement(p, animation)
+  }
+  p.timer = short(p.timer - 1)
+  if (p.timer < 0) {
+    p.substate = 0
+    p.flags2 = (p.flags2 | 0x40000000) >>> 0
+  }
+  u.heading = Math.PI - (p.angle * Math.PI) / 1024
+  return true
 }
 
 export function stepLivePerson(w: World, u: Unit) {

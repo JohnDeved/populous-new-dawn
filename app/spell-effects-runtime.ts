@@ -1108,7 +1108,11 @@ export function stepLiveSwamp(w: World, swamp: Swamp) {
   })
 }
 
-export function stepLiveConvertWild(w: World, fx: Effect) {
+export function stepLiveConvertWild(
+  w: World,
+  fx: Effect,
+  onNewShoreEntry?: (person: LivePerson) => void
+) {
   const spell = fx.convertWild!,
     team = teamForTribe(spell.tribe),
     units = new Map<number, Unit>(),
@@ -1141,10 +1145,15 @@ export function stepLiveConvertWild(w: World, fx: Effect) {
       const u = units.get(p.id)
       if (!u) return
       const person = u.native!
-      person.previousState = person.state
-      person.state = 8
+      // 0x5124aa: a repeat scan must not reinitialize an existing shoreline visit.
+      if (person.state === 8 && person.substate === 3) return
+      if (person.state !== 8 && !(person.flags2 & 0x100000)) {
+        person.previousState = person.state
+        person.state = 8
+      }
       person.substate = 3
       person.flags2 = (person.flags2 | 0x40000000) >>> 0
+      if (person.state === 8) onNewShoreEntry?.(person)
     },
     suppressed: () => !!(w.manaTribes[spell.tribe].flags2 & 64),
     convert: p => {
