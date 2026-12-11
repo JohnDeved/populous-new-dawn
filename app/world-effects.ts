@@ -343,6 +343,17 @@ export function createFire(
   if (options.light !== false) registerTerrainLight(w, fx, 3)
 }
 
+// 0x4a7b60: repeated requests keep the original fire visit and lifetime.
+export function requestTreeFire(tree: Tree, replantOnExpiry = false) {
+  tree.burn ??= {
+    remaining: 76,
+    started: false,
+    wood: Math.round(tree.logs * 100),
+    scale: debrisModels[tree.model + 12]?.scale ?? 0,
+  }
+  if (replantOnExpiry) tree.burn.replantOnExpiry = true
+}
+
 export function depleteTree(w: World, tree: Tree, computer = false) {
   tree.logs = 0
   const remaining = replantDelay(tree.model, computer)
@@ -425,7 +436,9 @@ export function stepScenery(w: World) {
     )
     if (alive) tree.logs = tree.burn.wood / 100
     else if (tree.burn.remaining >= 0 && tree.burn.wood < 100) depleteTree(w, tree)
-    else tree.logs = 0 // 0x4a7bd0's expiry removal does not allocate a replant request.
+    else if (tree.burn.replantOnExpiry && rules.sceneryResourceFlags[tree.model] & 5)
+      depleteTree(w, tree)
+    else tree.logs = 0 // Ordinary expiry does not schedule a replant.
   }
   for (const fx of fires) {
     const fire = fx.fire!

@@ -13,7 +13,7 @@ import { buildingHp, unitSpeed } from './world-rules.ts'
 import { breedingWork } from './world-state.ts'
 import { short, positionDistance } from './native-math.ts'
 import rules from './original-rules.json' with { type: 'json' }
-import { changedBuildingGround, debrisModels } from './building-runtime.ts'
+import { changedBuildingGround } from './building-runtime.ts'
 import { timberCell } from './construction-runtime.ts'
 import {
   buildingFootprintCells,
@@ -56,7 +56,7 @@ import {
   stepTimberHarvest,
   timberTransfer,
 } from './timber.ts'
-import { depleteTree, sound } from './world-effects.ts'
+import { depleteTree, requestTreeFire, sound } from './world-effects.ts'
 import { changeBuildingWork } from './building-damage.ts'
 import {
   stepBuildingPeople,
@@ -312,12 +312,7 @@ export function processBuilderWork(w: World, u: Unit, b: Building) {
           }
           const tree = w.trees.find(t => t.id === id)!
           // State 5 starts a 76-turn fire; timber depletion can remove it sooner.
-          tree.burn ??= {
-            remaining: 76,
-            started: false,
-            wood: Math.round(tree.logs * 100),
-            scale: debrisModels[tree.model + 12]?.scale ?? 0,
-          }
+          requestTreeFire(tree)
         },
         dropTimber: () => dropCarriedTimber(p, allocateLog, () => sound(w, 11, u)),
       }

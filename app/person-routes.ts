@@ -258,9 +258,15 @@ export function reusablePersonRoute(
   w: MotionRoutes,
   p: Pick<RoutedPerson, 'motionGroup' | 'vehicle'>,
   from: Point,
-  to: Point
+  to: Point,
+  groundOnly = false
 ) {
-  if (p.motionGroup && w.records[p.motionGroup * 109 + 2] & 4) return p.motionGroup
+  if (
+    p.motionGroup &&
+    w.records[p.motionGroup * 109 + 2] & 4 &&
+    !(groundOnly && w.records[p.motionGroup * 109 + 2] & 3)
+  )
+    return p.motionGroup
   const v = view(w),
     end = w.references ? motionRouteCapacity(w) + 1 : 400
   let id = w.last
@@ -275,6 +281,7 @@ export function reusablePersonRoute(
     if (
       !(w.references ? w.references[id] : v.getInt16(a, true)) ||
       flags & 4 ||
+      (groundOnly && flags & 3) ||
       id === p.motionGroup
     )
       continue
@@ -318,6 +325,7 @@ export interface RouteWorld {
   vehicles: ReadonlyMap<number, Point>
 }
 export interface RouteEffects {
+  groundOnly?: boolean
   outside: (id: number) => Point
   buildingBlocks: (cell: number) => boolean
   coastDirection: (to: Point) => number
@@ -428,7 +436,7 @@ export function planPersonDestination(w: RouteWorld, p: RoutedPerson, to: Point,
       }
       const a = { x: from.x >> 8, y: from.y >> 8 },
         b = { x: target.x >> 8, y: target.y >> 8 }
-      let id = reusablePersonRoute(w.routes, p, a, b)
+      let id = reusablePersonRoute(w.routes, p, a, b, e.groundOnly)
       if (!id) {
         const built = e.build(p, a, b)
         id = w.routes.references ? built : short(built)
@@ -448,7 +456,11 @@ export function planPersonDestination(w: RouteWorld, p: RoutedPerson, to: Point,
       }
     }
   }
-  if (p.motionGroup && !(w.routes.records[p.motionGroup * 109 + 2] & 4))
+  if (
+    p.motionGroup &&
+    (!(w.routes.records[p.motionGroup * 109 + 2] & 4) ||
+      (e.groundOnly && w.routes.records[p.motionGroup * 109 + 2] & 3))
+  )
     releasePersonRoute(w.routes, p)
   p.destinationX = p.goalX
   p.destinationY = p.goalY
@@ -473,6 +485,7 @@ export function setPlannedPersonDestination(
 
 type RouteBuildPerson = RoutedPerson & { flags3: number }
 interface RouteBuildEffects {
+  failedSearches?: Uint8Array
   findVehicle: (
     p: RouteBuildPerson,
     center: Point,
@@ -530,7 +543,7 @@ export function buildPersonRoute(
   e: RouteBuildEffects
 ) {
   p.flags4 = (p.flags4 & ~0x10000000) >>> 0
-  const cache = w.failedSearches,
+  const cache = e.failedSearches ?? w.failedSearches,
     cv = new DataView(cache.buffer, cache.byteOffset, cache.byteLength)
   for (let a = 0; a < 80; a += 10)
     if (cv.getInt16(a, true) && failedRouteMatches(cache, a, from, to)) {
