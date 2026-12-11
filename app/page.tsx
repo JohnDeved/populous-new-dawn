@@ -624,6 +624,7 @@ export default function Home() {
         // Import and terrain startup can outlive a setting change. Use the
         // latest page-owned choices without recreating the scene on each toggle.
         created.gamePreferences = gamePreferencesRef.current
+        created.soundscape = () => audio.current
         created.staySelectedOrdinaryMove = () => staySelectedRef.current
         scene = created
         engine.current = created

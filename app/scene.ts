@@ -19,7 +19,13 @@ import { messageBoxRequested } from './campaign-message-modal.ts'
 import { syncSecondaryReservations } from './scene-secondary-effects.ts'
 import * as THREE from 'three'
 import type { SoundEnvironment } from './ambient-sound.ts'
-import { orderSound, playWorldSounds, soundEnvironment } from './audio'
+import {
+  orderSound,
+  playWorldSounds,
+  soundEnvironment,
+  TimberSounds,
+  type Soundscape,
+} from './audio'
 import { residentPerson } from './building-resident.ts'
 import { renderBuildingPanels } from './building-panels.ts'
 import { createCameraMotion, createResultCamera } from './camera-motion.ts'
@@ -404,6 +410,8 @@ export class GameScene {
   uiTimer = 0
   unitMotion = new UnitMotion()
   projectileMotion = new ProjectileMotion()
+  timberSounds = new TimberSounds()
+  soundscape: () => Soundscape | null = () => null
   gameClock = {
     animationTime: 0,
     animationFrame: 0,
@@ -415,6 +423,7 @@ export class GameScene {
       this.unitMotion.afterTurn(this.world)
       this.projectileMotion.afterTurn(this.world)
       this.worshipPresentation.handoffs()
+      this.timberSounds.visit(this, this.soundscape())
     },
     worshipVisit: () => {
       if (this.presentationBinding && !this.presentationBinding.isCurrent()) return

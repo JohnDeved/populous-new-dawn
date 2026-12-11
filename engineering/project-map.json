@@ -694,6 +694,7 @@
         { "path": "decomp/README.md", "heading": "Construction command wrapper" },
         { "path": "decomp/research/building-completion-feedback.md", "heading": "Building-completion feedback ownership" },
         { "path": "decomp/README.md", "heading": "Construction timber hauling" },
+        { "path": "decomp/research/queued-timber-sound.md", "heading": "Queued timber work sound" },
         { "path": "decomp/README.md", "heading": "Shared construction resource searches" },
         { "path": "decomp/research/mission9-boat-house.md", "heading": "Mission 9 Boat House production" },
         { "path": "decomp/research/rejected-adapter-candidates.md", "heading": "Terrain changes do not invalidate active person routes" },
