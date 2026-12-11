@@ -42,6 +42,7 @@ import type { TribeTurnState, OutcomeWorld } from './tribe-turns.ts'
 import type { RegisteredBuilding, SceneryShapePose } from './building-shapes.ts'
 import type { BuildingTerrain } from './building-terrain.ts'
 import type { SinkingBuilding } from './building-sinking.ts'
+import type { TreeSubmergence } from './tree-submergence.ts'
 import type { BuildingBurn, DamageBuilding, BuildingPlan } from './building-damage.ts'
 import type { ManaWorld, ManaTribe } from './mana.ts'
 import type { TribeCasting } from './spell-casting.ts'
@@ -345,6 +346,7 @@ export type Tree = Point & {
   reservations?: number
   reservationTimer?: number
   burn?: BurningTree
+  submergence?: TreeSubmergence
   counter?: number
   growth?: number
   shake?: number

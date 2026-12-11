@@ -58,7 +58,7 @@ export default async function earnedSubmergedTree({ page, output }) {
   assert.deepEqual(route.braves, [50, 51, 52, 53, 54, 55])
   assert.deepEqual(route.shaman, [258])
   const setup = await page.evaluate(async () => {
-    const { cast, spellTargetError, tick } = await import('/app/model.ts')
+    const { spellTargetError } = await import('/app/model.ts')
     const { nativePosition, supportsFollower } = await import('/app/world-terrain-runtime.ts')
     const s = window.testScene,
       w = s.world
@@ -76,54 +76,33 @@ export default async function earnedSubmergedTree({ page, output }) {
         logs: t.logs,
         ground: p.h,
         support: supportsFollower(world, t),
+        motion: t.submergence ? { ...t.submergence } : null,
         corners: [0, 1, 128, 129].map(d => world.land.heights[index + d]),
       }
     }
-    const rect = s.renderer.domElement.getBoundingClientRect(),
-      probes = []
-    for (const aim of [
-      { x: 91, z: -67 },
-      { x: 91, z: -71 },
-      { x: 95, z: -67 },
-    ]) {
-      const projected = s.screen(aim),
-        cx = Math.round(rect.left + ((projected.x + 1) * rect.width) / 2),
-        cy = Math.round(rect.top + ((1 - projected.y) * rect.height) / 2),
-        candidates = []
-      for (let dy = -4; dy <= 4; dy++)
-        for (let dx = -4; dx <= 4; dx++) {
-          const x = cx + dx,
-            y = cy + dy,
-            p = s.pick({ clientX: x, clientY: y })
-          if (
-            !p ||
-            document.elementFromPoint(x, y) !== s.renderer.domElement ||
-            spellTargetError(w, 'earthquake', p)
-          )
-            continue
-          const delta = Math.hypot(p.x - aim.x, p.z - aim.z)
-          if (delta < 0.7) candidates.push({ x, y, point: { x: p.x, z: p.z }, delta })
-        }
-      const pointer = candidates.sort((a, b) => a.delta - b.delta)[0]
-      if (!pointer) continue
-      // Forecast only the aim on an isolated copy using its genuinely earned charge.
-      // The playable world is still uncast when this helper returns.
-      const probe = structuredClone(w)
-      if (!cast(probe, 'earthquake', pointer.point)) continue
-      let orientation
-      for (let i = 0; i < 100; i++) {
-        tick(probe, 1 / 12)
-        orientation ??= probe.effects.find(f => f.earthquake)?.earthquake.orientation
-        const t = probe.trees.find(t => t.id === 43)
-        if (t && !supportsFollower(probe, t)) {
-          const control = probe.trees.find(t => t.id === 72)
-          if (control && supportsFollower(probe, control))
-            return { aim, pointer, orientation, forecastLoss: probe.turn, priorProbes: probes }
-        }
+    const aim = { x: 91, z: -67 }
+    const rect = s.renderer.domElement.getBoundingClientRect()
+    const projected = s.screen(aim)
+    const cx = Math.round(rect.left + ((projected.x + 1) * rect.width) / 2)
+    const cy = Math.round(rect.top + ((1 - projected.y) * rect.height) / 2)
+    const candidates = []
+    for (let dy = -4; dy <= 4; dy++)
+      for (let dx = -4; dx <= 4; dx++) {
+        const x = cx + dx,
+          y = cy + dy
+        const point = s.pick({ clientX: x, clientY: y })
+        if (
+          !point ||
+          document.elementFromPoint(x, y) !== s.renderer.domElement ||
+          spellTargetError(w, 'earthquake', point)
+        )
+          continue
+        const delta = Math.hypot(point.x - aim.x, point.z - aim.z)
+        if (delta < 0.7) candidates.push({ x, y, point: { x: point.x, z: point.z }, delta })
       }
-      probes.push({ aim, pointer, orientation })
-    }
-    throw Error('No earned legal pointer cast submerges target 43: ' + JSON.stringify(probes))
+    const pointer = candidates.sort((a, b) => a.delta - b.delta)[0]
+    if (!pointer) throw Error('No castable point on the authored tree cell')
+    return { aim, pointer }
   })
   const image = async name => {
     const row = await page.evaluate(() => {
@@ -132,8 +111,19 @@ export default async function earnedSubmergedTree({ page, output }) {
         tree = w.trees.find(t => t.id === 43)
       s.animate(s.previous)
       cancelAnimationFrame(s.frame)
-      const g = s.decorations.children.find(g => g.userData.point === tree)
-      if (!g?.visible) throw Error('Tree 43 has no visible scene group')
+      const g = s.decorations.children.find(g => g.userData.point?.id === 43)
+      if (!tree) {
+        if (g) throw Error('Retired tree still has a rendered target')
+        return { turn: w.turn, groupId: null, pixels: 0 }
+      }
+      if (!g?.visible || g.userData.point !== tree)
+        throw Error('Live tree 43 has no matching scene group')
+      if (
+        g.position.y !== tree.submergence.h / 128 ||
+        g.userData.nativeTilt !== tree.submergence.tilt ||
+        g.userData.nativeRoll !== tree.submergence.roll
+      )
+        throw Error('Rendered tree pose differs from the original scenery state')
       const gl = s.renderer.getContext(),
         info = gl.getExtension('WEBGL_debug_renderer_info'),
         width = gl.drawingBufferWidth,
@@ -194,7 +184,7 @@ export default async function earnedSubmergedTree({ page, output }) {
   assert.equal(prior.tree.logs, 4)
   assert.equal(prior.neighbor.support, true)
   await page.mouse.click(setup.pointer.x, setup.pointer.y)
-  const result = await page.evaluate(async prior => {
+  const admission = await page.evaluate(async prior => {
     const { tick } = await import('/app/model.ts')
     const w = window.testStore.getWorld(),
       c = window.noEarthquake
@@ -210,49 +200,153 @@ export default async function earnedSubmergedTree({ page, output }) {
       accepted.shots !== prior.shots - 1 ||
       accepted.projectiles.length !== 1
     )
-      throw Error('Trusted pointer did not spend the earned charge: ' + JSON.stringify(accepted))
-    let loss, orientation, previousSupported
-    for (let i = 0; i < 180; i++) {
-      tick(w, 1 / 12)
-      tick(c, 1 / 12)
-      const actual = window.treeRow(w, 43),
-        control = window.treeRow(c, 43),
-        neighbor = window.treeRow(w, 72)
-      if (
-        w.turn !== c.turn ||
-        c.stats.cast !== prior.casts ||
-        c.shots.earthquake !== prior.shots ||
-        !control?.support ||
-        control.logs !== 4 ||
-        !neighbor?.support ||
-        neighbor.logs !== prior.neighbor.logs
-      )
-        throw Error('Control divergence at ' + w.turn)
-      orientation ??= w.effects.find(f => f.earthquake)?.earthquake.orientation
-      if (!actual || actual.slot !== 44 || actual.model !== 3 || actual.logs !== 4)
-        throw Error('Baseline no longer retains the four-log authored tree at ' + w.turn)
-      if (!actual.support) {
-        loss ??= { turn: w.turn, actual, control, neighbor }
-        if (w.turn - loss.turn >= 40)
-          return {
-            accepted,
-            orientation,
-            previousSupported,
-            loss,
-            after: { turn: w.turn, actual, control, neighbor },
-          }
-      } else {
-        if (loss) throw Error('Tree regained support before forty visits')
-        previousSupported = { turn: w.turn, actual }
+      throw Error('The live click did not spend the earned charge')
+    window.sampleSubmergence = world => ({
+      turn: world.turn,
+      tree: window.treeRow(world, 43),
+      neighbor: window.treeRow(world, 72),
+      shadow: world.sceneryShadows.has(43),
+      shots: world.shots.earthquake,
+      casts: world.stats.cast,
+    })
+    window.visitSubmergence = (world, withControl) => {
+      tick(world, 1 / 12)
+      if (withControl) {
+        tick(c, 1 / 12)
+        const control = window.treeRow(c, 43)
+        const neighbor = window.treeRow(world, 72)
+        if (
+          world.turn !== c.turn ||
+          c.stats.cast !== prior.casts ||
+          c.shots.earthquake !== prior.shots ||
+          !control?.support ||
+          control.ground !== 23 ||
+          control.logs !== 4 ||
+          !neighbor?.support ||
+          neighbor.logs !== 4
+        )
+          throw Error('Control divergence at ' + world.turn)
       }
+      return window.sampleSubmergence(world)
     }
-    throw Error('Live cast did not produce the 40-visit submerged-tree witness')
+    let loss, orientation
+    const descent = []
+    for (let i = 0; i < 160; i++) {
+      const row = window.visitSubmergence(w, true)
+      orientation ??= w.effects.find(f => f.earthquake)?.earthquake.orientation
+      if (!row.tree?.support && !loss) loss = row
+      if (row.tree?.motion?.state !== 2) continue
+      descent.push(row)
+      if (row.tree.motion.h === -64) return { accepted, orientation, loss, descent }
+    }
+    throw Error('The unsupported model-3 tree never descended to height −64')
   }, prior)
-  assert.equal(result.orientation, setup.orientation)
-  assert.equal(result.after.actual.ground, 0)
-  assert.equal(result.loss.turn, result.previousSupported.turn + 1)
-  const after = await image('unsupported-tree-43-plus-40')
-  const report = { route, setup, prior, result, images: { before, after } }
+  assert.equal(admission.orientation, 2)
+  assert.equal(admission.loss.tree.ground, 0)
+  assert.deepEqual(admission.loss.tree.motion, { state: 1, h: 0, dirty: false, tilt: 0, roll: 0 })
+  assert.deepEqual(admission.loss.tree.corners, [0, 0, 0, 0])
+  assert.deepEqual(
+    admission.descent.map(row => row.tree.motion.h),
+    [0, -16, -32, -48, -64]
+  )
+  assert.equal(admission.descent[0].turn, admission.loss.turn + 1)
+  assert.equal(admission.descent[1].tree.motion.tilt, 16)
+  assert.equal(admission.descent[1].tree.motion.roll, 0)
+  assert.ok(admission.descent.every(row => row.tree.logs === 4 && !row.tree.support))
+  const sinking = await image('sinking-tree-43')
+  assert.ok(before.pixels > 0 && sinking.pixels > 0)
+  const saved = admission.descent.at(-1)
+  const settings = page.getByRole('button', { name: 'Game settings', exact: true })
+  const menu = page.locator('dialog[data-original-pause-menu]')
+  const button = name => menu.getByRole('button', { name, exact: true })
+  await settings.click()
+  await button('Save Game').click()
+  await button('Save checkpoint').click()
+  await menu.getByText('Checkpoint saved in this browser.', { exact: true }).waitFor()
+  const disk = await page.evaluate(async () => {
+    const db = await new Promise((ok, fail) => {
+      const request = indexedDB.open('populous-new-dawn')
+      request.onsuccess = () => ok(request.result)
+      request.onerror = () => fail(request.error)
+    })
+    try {
+      const tx = db.transaction('checkpoints', 'readonly')
+      const request = tx.objectStore('checkpoints').get('latest')
+      const record = await new Promise((ok, fail) => {
+        tx.oncomplete = () => ok(request.result)
+        tx.onabort = () => fail(tx.error)
+      })
+      return window.sampleSubmergence(record.world)
+    } finally {
+      db.close()
+    }
+  })
+  assert.deepEqual(disk, saved)
+  await button('Back').click()
+  await button('Continue Game').click()
+  const continuation = await page.evaluate(() => {
+    const w = window.testStore.getWorld(),
+      rows = []
+    for (let i = 0; i < 40; i++) {
+      const row = window.visitSubmergence(w, true)
+      rows.push(row)
+      if (!row.tree) return rows
+    }
+    throw Error('Tree did not retire at the native cutoff')
+  })
+  const live = [...admission.descent, ...continuation.slice(0, -1)]
+  assert.deepEqual(
+    live.map(row => row.tree.motion.h),
+    Array.from({ length: 32 }, (_, i) => 0 - 16 * i)
+  )
+  assert.ok(live.every(row => row.tree.id === 43 && row.tree.slot === 44 && row.tree.logs === 4))
+  const retired = continuation.at(-1)
+  assert.equal(retired.turn, live[0].turn + 32)
+  assert.equal(retired.shadow, false)
+  const after = await image('retired-tree-43')
+  assert.equal(after.groupId, null)
+  const expected = [saved, ...continuation]
+  await page.evaluate(length => {
+    const store = window.testStore,
+      before = store.getWorld()
+    const unsubscribe = store.subscribe(() => {
+      const loaded = store.getWorld()
+      if (loaded === before) return
+      unsubscribe()
+      const rows = [window.sampleSubmergence(loaded)]
+      queueMicrotask(() => {
+        try {
+          if (loaded.paused) throw Error('Loaded game did not resume')
+          while (rows.length < length) rows.push(window.visitSubmergence(loaded, false))
+          window.treeReload = { rows }
+        } catch (error) {
+          window.treeReload = { error: String(error) }
+        }
+      })
+    })
+  }, expected.length)
+  await settings.click()
+  await button('Load Game').click()
+  await button('Load checkpoint').click()
+  await page.waitForFunction(() => window.treeReload)
+  const loaded = await page.evaluate(() => window.treeReload)
+  assert.equal(loaded.error, undefined)
+  assert.deepEqual(loaded.rows, expected)
+  const control = await page.evaluate(() => window.treeRow(window.noEarthquake, 43))
+  assert.equal(control.logs, 4)
+  assert.equal(control.support, true)
+  const report = {
+    route,
+    setup,
+    prior,
+    admission,
+    saved,
+    disk,
+    continuation,
+    loaded,
+    control,
+    images: { before, sinking, after },
+  }
   writeFileSync(resolve(output, 'earned-earthquake.json'), JSON.stringify(report, null, 2))
   return report
 }

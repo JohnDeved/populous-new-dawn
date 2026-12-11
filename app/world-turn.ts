@@ -600,12 +600,13 @@ function stepTurn(w: World, metrics?: { steps: number }) {
     }
   }
   w.gifts = w.gifts.filter(g => g.remaining > 0)
-  stepScenery(w)
+  const visitTreesBefore = stepScenery(w)
   stepClearanceLifecycle(w)
   // New effects are inserted before the current native list cursor. Their next
   // scheduled visit is on the following turn; a producer can also process immediately.
   const effectCount = w.effects.length,
     terrainCenters: { cell: number; radius: number }[] = []
+  const quakeTerrain: { cell: number; radius: number }[] = []
   const queueErosionTerrain = (cell: number) => {
     queueTerrain(w.land, cell, 6, 1, terrainTextures)
     terrainCenters.push({ cell, radius: 6 })
@@ -738,6 +739,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
     }
     if (fx.erosion) advanceErosion(fx, fx.erosion)
     if (fx.earthquake) {
+      if (fx.earthquake.remaining === 61) visitTreesBefore?.(fx.id)
       const alive = stepEarthquake(w.land, fx.earthquake, w, {
         sound: cue => sound(w, cue, fx),
         shake: () => {},
@@ -757,10 +759,8 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         fissure: () => {},
         terrain: (anchor, radius) => {
           queueTerrain(w.land, anchor, radius, 1, terrainTextures)
-          processTerrain(w.land, terrainTextures)
-          updateWalkMasks(w.land, anchor, radius)
           notifyHeightChanges(w, [{ cell: anchor, radius }])
-          refreshTerrainSurface(w)
+          quakeTerrain.push({ cell: anchor, radius })
         },
       })
       if (!alive) fx.duration = fx.age
@@ -909,10 +909,12 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       if (!alive) fx.duration = fx.age
     }
   }
-  if (terrainCenters.length) {
+  if (quakeTerrain.length) visitTreesBefore?.(-1)
+  if (terrainCenters.length || quakeTerrain.length) {
     processTerrain(w.land, terrainTextures)
     for (const { cell, radius } of terrainCenters) updateWalkMasks(w.land, cell, radius)
-    notifyHeightChanges(w, terrainCenters)
+    for (const { cell, radius } of quakeTerrain) updateWalkMasks(w.land, cell, radius)
+    if (terrainCenters.length) notifyHeightChanges(w, terrainCenters)
     refreshTerrainSurface(w)
   }
   terrainCenters.length = 0

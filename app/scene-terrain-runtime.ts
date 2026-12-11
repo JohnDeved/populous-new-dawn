@@ -329,7 +329,7 @@ export function makeDecorations(scene: GameScene) {
     }
     const g = new THREE.Group()
     g.add(nativeModel(rules.sceneryObjects[tree.model], 2, 4, false, scene.environment))
-    scene.locate(g, tree)
+    scene.locate(g, tree, tree.submergence && tree.submergence.h / 45)
     g.userData.point = tree
     scene.decorations.add(g)
   }
@@ -349,6 +349,7 @@ export function makeDecorations(scene: GameScene) {
       scene.decorations.add(group)
     }
   }
+  scene.decorationTrees = scene.world.trees
 }
 
 export function updateTerrainFrame(scene: GameScene) {
@@ -360,7 +361,7 @@ export function updateTerrainFrame(scene: GameScene) {
 
 export function updateDecorationsFrame(scene: GameScene) {
   const trees = scene.world.trees.map(t => (t.logs >= 1 ? '1' : '0')).join('')
-  if (trees !== scene.treeSignature) {
+  if (trees !== scene.treeSignature || scene.decorationTrees !== scene.world.trees) {
     scene.treeSignature = trees
     scene.releaseGroup(scene.decorations)
     scene.decorations.clear()
@@ -370,6 +371,15 @@ export function updateDecorationsFrame(scene: GameScene) {
     if (group.userData.groundPoint) placeReincarnationStone(scene, group)
     const tree = group.userData.point as Tree | undefined
     if (tree && tree.model !== 11) {
+      if (tree.submergence) {
+        group.position.y = tree.submergence.h / 128
+        group.userData.nativeTilt = tree.submergence.tilt
+        group.userData.nativeRoll = tree.submergence.roll
+      } else if (group.userData.nativeTilt !== undefined) {
+        scene.locate(group, tree)
+        delete group.userData.nativeTilt
+        delete group.userData.nativeRoll
+      }
       updateWaveShake(
         group as THREE.Group,
         tree,

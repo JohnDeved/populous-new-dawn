@@ -5,6 +5,7 @@ import {
   type Envelope,
 } from './clearance-checkpoint-codec.ts'
 import { validSceneryProvenance } from './scenery-provenance.ts'
+import { validTreeSubmergence } from './tree-submergence.ts'
 import { validAngelPresentation } from './angel-presentation.ts'
 import { validTornadoAppearance } from './tornado-appearance.ts'
 import { applySpellTestCheat, CHEAT_SAVE_NOTICE, type SpellTestCheat } from './spell-test-cheats.ts'
@@ -97,6 +98,7 @@ function requireCurrentCheckpoint(world: World) {
             count <= 15
         ))) ||
     !validSceneryProvenance(world) ||
+    !world.trees.every(validTreeSubmergence) ||
     !(world.objectCells.heads instanceof Float64Array) ||
     !world.secondaryEffects ||
     !Array.isArray(world.guardPostChain) ||
