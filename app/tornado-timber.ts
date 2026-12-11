@@ -1,16 +1,20 @@
-import { collisionWorld } from './live-people.ts'
 import { random } from './native-math.ts'
 import { stepRecoveredTimber } from './tornado-timber-recovery.ts'
-import { terrainSupportsPerson } from './person-collision.ts'
+import { terrainSupportsPerson, type CollisionWorld } from './person-collision.ts'
 import { stepOwnedPersonPhysics } from './person-physics.ts'
 import { damagePerson } from './person-update.ts'
 import { placeInTornado, throwFromTornado } from './tornado.ts'
 import { browserPosition } from './world-coordinates.ts'
-import { emitGroundSpark, sound } from './world-effects.ts'
 import { nativePosition } from './world-terrain-runtime.ts'
-import type { NativePoint, Tree, World } from './world-types.ts'
+import type { NativePoint, Point, Tree, World } from './world-types.ts'
 
-export type TimberMotion = {
+interface TimberEffects {
+  collision: (world: World) => CollisionWorld
+  spark: (world: World, point: NativePoint) => void
+  sound: (world: World, cue: number, point: Point) => void
+}
+
+export interface TimberMotion {
   speed?: number
   countdown?: number
   object?: number
@@ -44,7 +48,8 @@ function initialMotion(h: number): TimberMotion {
 
 // 0x50f9da changes only the backlink and airborne flag, even on an already falling log.
 export function attachTornadoTimber(w: World, tree: Tree, tornadoId: number) {
-  const motion = (tree.timberMotion ??= initialMotion(nativePosition(w, tree).h))
+  tree.timberMotion ??= initialMotion(nativePosition(w, tree).h)
+  const motion = tree.timberMotion
   if (liveParent(w, motion.tornadoId)) return
   motion.tornadoId = tornadoId
   tree.flags4 = ((tree.flags4 ?? 0) | 0x20000400) >>> 0
@@ -80,7 +85,7 @@ function insertTimber(w: World, tree: Tree, p: NativePoint, to: NativePoint) {
   const moved = !!(((p.x ^ to.x) | (p.y ^ to.y)) & 0xfe00)
   if (moved && w.trees.at(-1) !== tree) {
     const index = w.trees.indexOf(tree)
-    if (index >= 0) {
+    if (index !== -1) {
       w.trees.splice(index, 1)
       w.trees.push(tree)
     }
@@ -89,7 +94,13 @@ function insertTimber(w: World, tree: Tree, p: NativePoint, to: NativePoint) {
   return moved
 }
 
-function moveThrownTimber(w: World, tree: Tree, p: NativePoint, motion: TimberMotion) {
+function moveThrownTimber(
+  w: World,
+  tree: Tree,
+  p: NativePoint,
+  motion: TimberMotion,
+  effects: TimberEffects
+) {
   const body = {
     ...timberBody,
     ...motion,
@@ -101,7 +112,7 @@ function moveThrownTimber(w: World, tree: Tree, p: NativePoint, motion: TimberMo
   stepOwnedPersonPhysics(
     {
       land: w.land,
-      collision: collisionWorld(w),
+      collision: effects.collision(w),
       gameFlags: w.manaWorld.gameFlags,
       levelFlags: w.manaWorld.levelFlags,
       playerTribe: w.manaWorld.playerTribe,
@@ -111,13 +122,9 @@ function moveThrownTimber(w: World, tree: Tree, p: NativePoint, motion: TimberMo
     body,
     {
       insert: to => insertTimber(w, tree, body, to),
-      allocate: (_unitClass, _model, _tribe, to) => {
-        emitGroundSpark(w, to)
-      },
+      allocate: (_unitClass, _model, _tribe, to) => effects.spark(w, to),
       damage: (attacker, amount, mode) => damagePerson(body, w.levelFlags2, attacker, amount, mode),
-      sound: cue => {
-        sound(w, cue, browserPosition(body))
-      },
+      sound: cue => effects.sound(w, cue, browserPosition(body)),
       animation: unused,
       release: unused,
       initialize: unused,
@@ -137,7 +144,7 @@ function moveThrownTimber(w: World, tree: Tree, p: NativePoint, motion: TimberMo
 }
 
 // 0x4a73d0 executes the carry helper and then 0x4e6d00 during the same scenery visit.
-export function stepTornadoTimber(w: World, tree: Tree) {
+export function visitTornadoTimber(w: World, tree: Tree, effects: TimberEffects) {
   if (tree.logs <= 0) return
   const ground = nativePosition(w, tree),
     p = { x: ground.x & 65535, y: ground.y & 65535, h: tree.timberMotion?.h ?? ground.h },
@@ -145,7 +152,8 @@ export function stepTornadoTimber(w: World, tree: Tree) {
   let motion = tree.timberMotion
   if (!motion) {
     if (tree.sceneryBirth !== 'loose-log' || supported()) return
-    motion = tree.timberMotion = initialMotion(p.h)
+    motion = initialMotion(p.h)
+    tree.timberMotion = motion
     tree.flags4 = ((tree.flags4 ?? 0) | 0x20000000) >>> 0
   }
   if (motion.state === 2) {
@@ -161,7 +169,9 @@ export function stepTornadoTimber(w: World, tree: Tree) {
     return
   }
   if (motion.state === 1 || motion.state === 7)
-    return stepRecoveredTimber(w, tree, motion, p, to => insertTimber(w, tree, p, to))
+    return stepRecoveredTimber(w, tree, motion, p, effects.collision, to =>
+      insertTimber(w, tree, p, to)
+    )
   if (tree.flags4! & 0x400) {
     if (motion.tornadoId !== undefined) {
       const parent = liveParent(w, motion.tornadoId)
@@ -179,7 +189,7 @@ export function stepTornadoTimber(w: World, tree: Tree) {
         delete motion.tornadoId
       }
     }
-    if (!(motion.flags2 & 0x4000)) moveThrownTimber(w, tree, p, motion)
+    if (!(motion.flags2 & 0x4000)) moveThrownTimber(w, tree, p, motion, effects)
     if (!(tree.flags4! & 0x400)) motion.phase = 0
     Object.assign(tree, browserPosition(p))
     motion.h = p.h
@@ -192,26 +202,28 @@ export function stepTornadoTimber(w: World, tree: Tree) {
   }
   if (!(tree.flags4! & 0x400) && !(motion.flags2 & 0x100000) && !supported()) {
     motion.state = 2
-    motion.phase = motion.life = 0
+    motion.phase = 0
+    motion.life = 0
     motion.h = nativePosition(w, tree).h
   }
 }
 
+const signedWord = (n: number) => Number.isInteger(n) && n >= -32768 && n <= 32767
+
 export function validTimberMotion(tree: Tree) {
   const motion = tree.timberMotion
   if (motion === undefined) return !((tree.flags4 ?? 0) & 0x400) || tree.model !== 11
-  const short = (n: number) => Number.isInteger(n) && n >= -32768 && n <= 32767
   return (
     tree.model === 11 &&
     motion !== null &&
     [1, 2, 4, 7].includes(motion.state) &&
     (motion.speed === undefined
       ? motion.state !== 7
-      : short(motion.speed) && motion.speed >= 0 && motion.speed <= 255) &&
+      : signedWord(motion.speed) && motion.speed >= 0 && motion.speed <= 255) &&
     (motion.countdown === undefined ||
-      (short(motion.countdown) && motion.countdown >= 0 && motion.countdown <= 128)) &&
+      (signedWord(motion.countdown) && motion.countdown >= 0 && motion.countdown <= 128)) &&
     (motion.object === undefined ||
-      (short(motion.object) && motion.object >= 23 && motion.object <= 26)) &&
+      (signedWord(motion.object) && motion.object >= 23 && motion.object <= 26)) &&
     Number.isInteger(motion.phase) &&
     motion.phase >= 0 &&
     motion.phase <= 255 &&
@@ -223,8 +235,8 @@ export function validTimberMotion(tree: Tree) {
         motion.tornadoId !== undefined &&
         motion.phase >= 1 &&
         motion.phase <= 19)) &&
-    short(motion.h) &&
-    short(motion.life) &&
+    signedWord(motion.h) &&
+    signedWord(motion.life) &&
     Number.isInteger(motion.heading) &&
     motion.heading >= 0 &&
     motion.heading < 2048 &&
@@ -232,7 +244,8 @@ export function validTimberMotion(tree: Tree) {
     tree.flags4! >>> 0 === tree.flags4 &&
     Number.isInteger(motion.flags2) &&
     motion.flags2 >>> 0 === motion.flags2 &&
-    motion.velocity != null &&
-    [motion.velocity.x, motion.velocity.y, motion.velocity.z].every(short)
+    typeof motion.velocity === 'object' &&
+    motion.velocity !== null &&
+    [motion.velocity.x, motion.velocity.y, motion.velocity.z].every(signedWord)
   )
 }

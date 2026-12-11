@@ -3,7 +3,8 @@ import test from 'node:test'
 import { createGameStore } from '../app/game-store.ts'
 import { harvestAssignedTree } from '../app/live-construction-runtime.ts'
 import { browserPosition, createWorld } from '../app/model.ts'
-import { attachTornadoTimber, stepTornadoTimber } from '../app/tornado-timber.ts'
+import { attachTornadoTimber } from '../app/tornado-timber.ts'
+import { stepTornadoTimber } from '../app/tornado-runtime.ts'
 import { seamPickup, timberSample } from './support/tornado-timber.mjs'
 
 test('the last particle selects the western log across the seam; the released timber moves on visit 20', () => {

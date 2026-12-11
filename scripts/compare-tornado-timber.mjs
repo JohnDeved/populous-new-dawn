@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { stepTornadoTimber } from '../app/tornado-timber.ts'
 import { createTornado } from '../app/tornado.ts'
-import { stepLiveTornado } from '../app/tornado-runtime.ts'
+import { stepLiveTornado, stepTornadoTimber } from '../app/tornado-runtime.ts'
 import { browserPosition } from '../app/world-coordinates.ts'
 import { seamPickup, timberSample } from '../tests/support/tornado-timber.mjs'
 

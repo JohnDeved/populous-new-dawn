@@ -5,8 +5,7 @@ import test from 'node:test'
 import { createNativeTerrain } from '../app/native-terrain.ts'
 import { browserPosition, createWorld, nativePosition, tick } from '../app/model.ts'
 import { createTornado } from '../app/tornado.ts'
-import { stepLiveTornado } from '../app/tornado-runtime.ts'
-import { stepTornadoTimber } from '../app/tornado-timber.ts'
+import { stepLiveTornado, stepTornadoTimber } from '../app/tornado-runtime.ts'
 
 // SHA-256 of the sampled fields at each original 004ed700 visit and 0050f490
 // contact. Set PND_TIMBER_RECOVERY_TRACE to compare fields against the full raw trace.

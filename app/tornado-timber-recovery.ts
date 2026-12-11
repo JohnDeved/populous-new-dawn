@@ -1,15 +1,15 @@
 import { moveDirectedEffect } from './effect-motion.ts'
-import { collisionWorld } from './live-people.ts'
 import { random, short } from './native-math.ts'
 import { terrainDrift, terrainPointHeight } from './native-terrain.ts'
 import rules from './original-rules.json' with { type: 'json' }
-import { terrainSupportsPerson } from './person-collision.ts'
+import { terrainSupportsPerson, type CollisionWorld } from './person-collision.ts'
 import { bouncePerson, limitPersonVelocity, settlePerson } from './person-physics.ts'
 import { browserPosition, shotAngles } from './world-coordinates.ts'
 import type { NativePoint, Tree, World } from './world-types.ts'
 import type { TimberMotion } from './tornado-timber.ts'
 
-type Insert = (to: NativePoint) => unknown
+type Insert = (to: NativePoint) => void
+type Collision = (world: World) => CollisionWorld
 
 const zeroTarget = { x: 0, y: 0, h: 0 }
 const scenery = {
@@ -38,7 +38,13 @@ const drag = (v: number, amount: number) => short(v - Math.sign(v) * Math.min(Ma
 
 // 0x4e7a80's free-motion branch. State 1 has consumed the impulse request
 // before entering state 7. A second Tornado can still set the airborne bit.
-function moveRecoveredTimber(w: World, tree: Tree, m: TimberMotion, p: NativePoint) {
+function moveRecoveredTimber(
+  w: World,
+  tree: Tree,
+  m: TimberMotion,
+  p: NativePoint,
+  collision: Collision
+) {
   const to = { ...p }
   if (m.flags2 & 0x4000) return to
   if (!(m.flags2 & 0x80000)) {
@@ -86,7 +92,7 @@ function moveRecoveredTimber(w: World, tree: Tree, m: TimberMotion, p: NativePoi
   to.x = (p.x + v.x) & 65535
   to.y = (p.y + v.z) & 65535
   to.h = short(p.h + v.y)
-  bouncePerson(collisionWorld(w), body, to, true)
+  bouncePerson(collision(w), body, to, true)
   settlePerson(w.land, body, to, w.manaWorld.gameFlags, noTargets, settleEffects)
   to.h = Math.max(to.h, terrainPointHeight(w.land, to))
   m.flags2 = body.flags2
@@ -100,11 +106,12 @@ export function stepRecoveredTimber(
   tree: Tree,
   m: TimberMotion,
   p: NativePoint,
+  collision: Collision,
   insert: Insert
 ) {
   if (m.state === 7) {
     tree.flags4 = (tree.flags4! | 0x2000) >>> 0
-    const to = moveRecoveredTimber(w, tree, m, p)
+    const to = moveRecoveredTimber(w, tree, m, p, collision)
     insert(to)
     Object.assign(tree, browserPosition(to))
     m.h = to.h
@@ -140,7 +147,8 @@ export function stepRecoveredTimber(
       !terrainSupportsPerson(w.land.categories[(p.y >>> 9) * 128 + (p.x >>> 9)], p)
     ) {
       m.state = 2
-      m.phase = m.life = 0
+      m.phase = 0
+      m.life = 0
       m.h = terrainPointHeight(w.land, p)
     }
   }

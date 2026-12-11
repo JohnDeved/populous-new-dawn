@@ -1,13 +1,14 @@
 import { damageTornadoBuilding, damageTornadoTree } from './building-runtime.ts'
 import { buildingModel } from './building-shapes.ts'
 import {
+  collisionWorld,
   createLivePerson,
   registerLivePerson,
   setLivePersonAnimation,
   type LivePerson,
 } from './live-people.ts'
 import { moveObjectInCells } from './object-cells.ts'
-import { attachTornadoTimber } from './tornado-timber.ts'
+import { attachTornadoTimber, visitTornadoTimber } from './tornado-timber.ts'
 import { personAnimationObject } from './person-state.ts'
 import {
   stepTornado,
@@ -17,10 +18,16 @@ import {
   type TornadoScenery,
 } from './tornado.ts'
 import { browserPosition } from './world-coordinates.ts'
-import { moveVisual, sound } from './world-effects.ts'
+import { emitGroundSpark, moveVisual, sound } from './world-effects.ts'
 import { release, releaseTasks } from './world-tasks.ts'
 import { nativePosition } from './world-terrain-runtime.ts'
 import type { Building, Effect, Tree, Unit, World } from './world-types.ts'
+
+const timberEffects = { collision: collisionWorld, spark: emitGroundSpark, sound }
+
+export function stepTornadoTimber(w: World, tree: Tree) {
+  return visitTornadoTimber(w, tree, timberEffects)
+}
 
 export function stepLiveTornado(w: World, fx: Effect) {
   const tornado = fx.tornado!,

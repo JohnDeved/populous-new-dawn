@@ -305,8 +305,7 @@ import { createErosion, stepErosion, type Erosion } from './erosion.ts'
 import { createFirestorm, stepFirestorm, type Firestorm } from './firestorm.ts'
 import { createEarthquake, stepEarthquake, type Earthquake } from './earthquake.ts'
 import { createVolcano, stepVolcano, type Volcano } from './volcano.ts'
-import { stepLiveTornado, stepLiveTornadoPerson } from './tornado-runtime.ts'
-import { stepTornadoTimber } from './tornado-timber.ts'
+import { stepLiveTornado, stepLiveTornadoPerson, stepTornadoTimber } from './tornado-runtime.ts'
 import {
   probeLivePathCost,
   clearLivePath,
