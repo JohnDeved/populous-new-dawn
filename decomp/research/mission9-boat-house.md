@@ -84,10 +84,22 @@ support height 70 to fetch. With zero or three logs of 100, no launch occurs
 in 700 paired visits. Four logs supply stock on visits 112, 228, 340 and
 450. The fourth delivery reaches 400, clears stock and requests boarding
 of that same worker. These visit numbers describe this fixture alone.
-Worker then producer order, arrival on the next visit, fallback search misses,
-spent-log unlinking after a delete request, setup and the reported leaves
-are supplied. Natural travel, tree selection, elapsed time, the campaign
-loop and save continuation remain open.
+
+The tree controls start with an empty native cache and no entrance logs.
+The probe loads the shipped `data/mwsearch.dat` and checks its SHA-256
+alongside the two geometry files in the output. The original search
+scheduler (`00493af0`), refresh (`004935c0`) and query (`00493910`)
+locate a supplied model 1 tree away from the door. With 300 timber, three
+loads reach the workshop and no boat launches through visit 700. With 400,
+the worker picks up 100 on visits 126, 262, 398 and 534. The corresponding
+deliveries occur on 138, 274, 410 and 546. Memory writes show the tree
+debit before the cargo increase and the cargo debit before the stock increase.
+
+Each visit calls the worker, producer and search scheduler in that supplied
+order. The probe accepts the candidate cost at `00494d10`, supplies arrival
+on the next visit and unlinks depleted scenery after a delete request.
+The grid and objects are supplied. Natural travel, competing sources, elapsed
+time, the campaign loop and save continuation remain open.
 
 At both raw and configured thresholds, a cell without the dock tag retains
 stock, preview and occupant. At a tagged cell, stock is already zero at

@@ -5,10 +5,19 @@ height, shore heading, routing, boarding, motion, and removal consumers are supp
 so the probe can inspect only the producer's gates and writes without launching the
 Windows game or recording fixtures.
 """
+import ctypes
 import json
 import struct
 import sys
 from pathlib import Path
+
+if sys.platform == "darwin":
+    line = ctypes.c_size_t()
+    size = ctypes.c_size_t(ctypes.sizeof(line))
+    if ctypes.CDLL(None, use_errno=True).sysctlbyname(
+        b"hw.cachelinesize", ctypes.byref(line), ctypes.byref(size), None, 0
+    ) or not line.value:
+        raise SystemExit("Native probe blocked: hw.cachelinesize unavailable to this Python process")
 
 from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_INVALID, UcError
 from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP
