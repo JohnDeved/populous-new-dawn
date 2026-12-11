@@ -314,7 +314,7 @@ export function stepDebrisEffect(
   const fragment = fx.debris!
   if (!parent && fragment.tornadoId !== undefined)
     parent = w.effects.find(
-      effect => effect.id === fragment.tornadoId && effect.age < effect.duration
+      candidate => candidate.id === fragment.tornadoId && candidate.age < candidate.duration
     )?.tornado
   const alive = stepBuildingDebris(
     w.land,

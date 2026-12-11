@@ -63,6 +63,10 @@ function moveAlongDirection(
   if (!(p.flags2 & 2)) p.h = Math.max(p.h, ground)
 }
 
+function fragmentCell(point: { x: number; y: number }) {
+  return ((point.y & 65535) >> 9) * 128 + ((point.x & 65535) >> 9)
+}
+
 // 0x4e7a80 runs the impulse displacement first, then airborne or directed travel.
 // Class 10/model 7 uses physics 0 and has no building-entry or fighting state.
 export function moveThrownFragment(
@@ -70,16 +74,14 @@ export function moveThrownFragment(
   p: DirectedEffect
 ) {
   const v = p.velocity
-  const cell = (point: { x: number; y: number }) =>
-    ((point.y & 65535) >> 9) * 128 + ((point.x & 65535) >> 9)
   const move = () => {
     p.x = (p.x + v.x) & 65535
     p.y = (p.y + v.z) & 65535
     p.h = short(p.h + v.y)
   }
   const bounce = (reflect: boolean) => {
-    if (land.flags[cell(p)] & 0x80200)
-      leaveBlockedCell(p, v, reflect, point => land.flags[cell(point)])
+    if (land.flags[fragmentCell(p)] & 0x80200)
+      leaveBlockedCell(p, v, reflect, point => land.flags[fragmentCell(point)])
   }
   limitPersonVelocity(0, v, true)
   move()
@@ -99,7 +101,7 @@ export function moveThrownFragment(
     if (p.flags4 & 0x400 && v.y < -64) v.y = -v.y >> 2
     p.flags4 &= ~0x400
     const drift = terrainDrift(land, p)
-    const category = rules.terrainCategoryFlags[land.categories[cell(p)] & 15]
+    const category = rules.terrainCategoryFlags[land.categories[fragmentCell(p)] & 15]
     const friction = rules.personFriction[0][category & 0x3e ? 1 : 0]
     v.x = drag(short(v.x + drift.x), friction)
     v.y = short(v.y + drift.y)
