@@ -16,8 +16,8 @@ import {
 import { buildingModel, buildingPose, buildingOutsidePoint } from '../app/building-shapes.ts'
 import { entranceWood } from '../app/live-construction-runtime.ts'
 
-function stagedHut(withWaypoint = false) {
-  const store = createGameStore()
+function stagedHut(withWaypoint = false, io) {
+  const store = createGameStore(io)
   store.startMission(10)
   const world = store.getWorld()
   const gatherer = world.units.find(u => u.id === 120)
@@ -67,8 +67,43 @@ function stagedHut(withWaypoint = false) {
     assert.ok(condition(), 'timed out waiting for queued delivery')
   }
   until(() => gatherer.tree === target.id && gatherer.harvest)
-  return { world, gatherer, target, second, current, plan, p, order, stock, step, until }
+  return { store, world, gatherer, target, second, current, plan, p, order, stock, step, until }
 }
+
+test('stored sparse and future timber recipients are rejected without replacing the game or writing back', async () => {
+  let saved
+  const { store, second, order, until } = stagedHut(false, {
+    write: async (key, value) => {
+      assert.equal(key, 'latest')
+      saved = structuredClone(value)
+      return true
+    },
+  })
+  until(() => order.timberRecipients?.length)
+  assert.equal(await store.saveCheckpoint(), true)
+  const [slot] = saved.world.buildingOrders.records[second].timberRecipients
+  for (const bad of [Array(1), [{ ...slot, id: saved.world.nextId }]]) {
+    const disk = structuredClone(saved)
+    disk.world.buildingOrders.records[second].timberRecipients = bad
+    const before = structuredClone(disk)
+    let writes = 0
+    const reader = createGameStore({
+      read: async () => ({ checkpoint: disk, completed: [1], incompatible: false }),
+      write: async () => {
+        writes++
+        return true
+      },
+    })
+    const active = reader.getWorld()
+    assert.equal(await reader.restoreCheckpoint(), false)
+    assert.equal(reader.getCheckpointReadStatus(), 'incompatible')
+    assert.equal(reader.loadCheckpoint(), false)
+    assert.equal(reader.getWorld(), active)
+    assert.deepEqual(reader.getCompletedMissions(), [1])
+    assert.equal(writes, 0)
+    assert.deepEqual(disk, before)
+  }
+})
 
 test('a third waypoint takes priority over a delivery to a nearby Hut', () => {
   const { world, plan, current, second, order, p, until } = stagedHut(true)

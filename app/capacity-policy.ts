@@ -56,11 +56,13 @@ export function restoreCapacityPolicy(world: World) {
         !order.references ||
         !Array.isArray(slots) ||
         slots.length > 16 ||
-        slots.some(
+        // Structured cloning preserves sparse arrays. Visit missing slots too.
+        Array.from(slots).some(
           slot =>
             !slot ||
             !Number.isSafeInteger(slot.id) ||
             slot.id <= 0 ||
+            slot.id >= world.nextId ||
             !Number.isInteger(slot.quota) ||
             slot.quota < 0 ||
             slot.quota > 2 ||
