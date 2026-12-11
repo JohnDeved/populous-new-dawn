@@ -96,6 +96,7 @@ export function loadTexture(kind: string) {
   if (
     kind === nativeUnits.atlas ||
     kind === 'effects' ||
+    kind === 'loose-timber' ||
     kind === 'tornado' ||
     kind === templeArt.sparkleAtlas ||
     kind === 'vault-knowledge' ||

@@ -35,6 +35,12 @@ separates completed geometry/audio/terrain/timer work from the removed generic
 status toast. Other reward/reincarnation decisions and original campaign feedback
 remain separate.
 
+## Tornado and loose timber
+
+A Mission 2 cast picks up wood dropped by a damaged Hut. The original processor
+comparisons cover pickup, shared flight physics, harvest, wet retirement, and
+recovery when ground returns. [Original traces and reproduction](research/tornado-loose-timber.md)
+
 ## Hypnotise artwork
 
 [Hypnotise source artwork and cell-center origin](research/hypnotise-artwork.md)
@@ -2070,7 +2076,7 @@ imports HFX 1466–1477, shadow 70 and AL0-derived tint; the browser check is
 `node scripts/check-browser-spell-halo.mjs`. Native timer and complete painter
 ownership remain open.
 
-### Detached building faces
+### Building faces
 
 `app/building-debris.ts` reconstructs `00407860`'s collapse caller mode,
 `00502460` initialization and `00502660` unattached-fragment updates. Shared
@@ -2080,8 +2086,11 @@ the browser reuses its existing model transforms. `00513830` supplies water
 impact animation and cue initialization. See the reverse-engineering log for
 remaining lighting, scheduling, allocation and attachment boundaries.
 
-Run `python scripts/check-native-building-debris.py EXE` for 300 native collapse
-calls (9,755 faces), 8,192 flight snapshots and 128 splash initializations.
+The Tornado caller supplies its live parent to each lost face. The probe compares
+1,260 native collapse calls (44,284 faces), 8,192 ordinary flight snapshots, 128
+splash initializations and seven additional carry, release and control cases.
+See [Tornado-linked building faces](research/tornado-linked-building-faces.md)
+for the native replay, ordinary Mission 2 cast, and remaining allocator boundaries.
 Run `node scripts/check-browser-building-debris.mjs` against the dev server for
 live collapse, visible textured geometry, rotation, impact cues and removal.
 
@@ -3121,6 +3130,19 @@ sets scale to `(modelScale - trunc(modelScale/6))*wood/capacity + trunc(modelSca
 Rendering now applies this size to harvested trees as well as burning trees; both
 share one calculation. Original delayed replant allocations, source ownership,
 non-person transfer consumers and precise tree lifecycle remain open.
+
+Dry loose timber has a separate lifetime. `004d58c0` drops model 11 in state 4.
+After each dispatch, `004a6480` increments its full-width age at +0x99. On visit
+10,800 it calls `004a6e20 → 004edcf0`. The retiring log leaves the active list
+and its land cell. A younger log in the same cell still supplies 100 wood through
+`004a77d0`. The probe below supplies a dry walkable landscape, carried wood and
+controller visits to the original executable. Only the drop sound is intercepted.
+The Mission 1 regression uses an actual Brave, regrown tree and second harvest.
+
+```sh
+python scripts/check-native-loose-timber-expiry.py /path/to/d3dpoptb.exe
+node --test tests/loose-timber-expiry.test.mjs
+```
 
 ```sh
 python scripts/check-native-timber.py /path/to/d3dpoptb.exe

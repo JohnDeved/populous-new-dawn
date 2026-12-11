@@ -3,7 +3,7 @@ import test from 'node:test'
 import { clearLivePath } from '../app/live-pathfinding.ts'
 import { cancelInteraction, command, tick } from '../app/model.ts'
 import { currentPersonOrder } from '../app/person-orders.ts'
-import { setSelection } from '../app/selection-runtime.ts'
+import { setSelection, unitAnimation } from '../app/selection-runtime.ts'
 import { nativePosition } from '../app/world-terrain-runtime.ts'
 import { createStartedWorld } from './level-start-fixture.mjs'
 
@@ -60,7 +60,10 @@ for (const carried of [100, 40]) {
       if (brave.tree !== null) {
         assert.equal(brave.tree, second.id)
         if (brave.native.motionGroup) routeAt ??= world.turn
-        if (brave.harvest) workAt ??= world.turn
+        if (brave.harvest) {
+          workAt ??= world.turn
+          assert.equal(unitAnimation(world, brave), 'work')
+        }
       }
       assert.equal(newLogs().length, 0)
     }
@@ -70,6 +73,7 @@ for (const carried of [100, 40]) {
     assert.equal(secondOrder.references, 0)
     assert.equal(brave.native.cargo, 100)
     assert.equal(brave.cargo, 1)
+    assert.equal(unitAnimation(world, brave), 'carryIdle')
     assert.equal(Math.round((stock - second.logs) * 100), 100 - carried)
     if (carried !== 100) {
       assert.ok(second.reservationTimer > 1)

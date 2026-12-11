@@ -7,7 +7,9 @@ import {
 import { tribeForTeam } from './world-types.ts'
 import type { GameScene } from './scene.ts'
 import * as THREE from 'three'
-import { nativeModel } from './scene-assets.ts'
+import { effectFrame, nativeModel, texture } from './scene-assets.ts'
+import originalEffects from './original-effects.json'
+import rollingTimber from './original-loose-timber.json'
 import {
   readTerrainTextures,
   terrainAtlas,
@@ -309,6 +311,23 @@ export function updateWater(scene: GameScene, metrics?: WaterUpdateMetrics) {
   pos.needsUpdate = true
 }
 
+function setTimberFrame(sprite: THREE.Sprite, object: number) {
+  if (object === 23) {
+    sprite.material.map = texture('effects')
+    effectFrame(sprite, originalEffects.animations.log[0])
+    return
+  }
+  const frame = rollingTimber.frames[object - 24]
+  sprite.material.map = texture('loose-timber')
+  sprite.userData.atlasTransform.set(
+    frame.w / rollingTimber.width,
+    frame.h / rollingTimber.height,
+    frame.x / rollingTimber.width,
+    1 - frame.h / rollingTimber.height
+  )
+  sprite.scale.set(frame.w, frame.h, 1)
+}
+
 export function makeDecorations(scene: GameScene) {
   for (const tree of scene.world.trees) {
     if (tree.logs < 1) continue
@@ -322,14 +341,16 @@ export function makeDecorations(scene: GameScene) {
       }
       const g = scene.makeFx(f)
       scene.animateFx(g, f)
-      scene.locate(g, tree)
+      g.userData.timberObject = tree.timberMotion?.object ?? 23
+      if (g.userData.timberObject !== 23) setTimberFrame(g.userData.sprite, g.userData.timberObject)
+      scene.locate(g, tree, tree.timberMotion && tree.timberMotion.h / 45)
       g.userData.point = tree
       scene.decorations.add(g)
       continue
     }
     const g = new THREE.Group()
     g.add(nativeModel(rules.sceneryObjects[tree.model], 2, 4, false, scene.environment))
-    scene.locate(g, tree)
+    scene.locate(g, tree, tree.submergence && tree.submergence.h / 45)
     g.userData.point = tree
     scene.decorations.add(g)
   }
@@ -349,6 +370,7 @@ export function makeDecorations(scene: GameScene) {
       scene.decorations.add(group)
     }
   }
+  scene.decorationTrees = scene.world.trees
 }
 
 export function updateTerrainFrame(scene: GameScene) {
@@ -360,7 +382,7 @@ export function updateTerrainFrame(scene: GameScene) {
 
 export function updateDecorationsFrame(scene: GameScene) {
   const trees = scene.world.trees.map(t => (t.logs >= 1 ? '1' : '0')).join('')
-  if (trees !== scene.treeSignature) {
+  if (trees !== scene.treeSignature || scene.decorationTrees !== scene.world.trees) {
     scene.treeSignature = trees
     scene.releaseGroup(scene.decorations)
     scene.decorations.clear()
@@ -369,7 +391,24 @@ export function updateDecorationsFrame(scene: GameScene) {
   for (const group of scene.decorations.children) {
     if (group.userData.groundPoint) placeReincarnationStone(scene, group)
     const tree = group.userData.point as Tree | undefined
+    if (tree?.model === 11 && tree.timberMotion) {
+      scene.locate(group, tree, tree.timberMotion.h / 45)
+      const object = tree.timberMotion.object ?? 23
+      if (group.userData.timberObject !== object) {
+        setTimberFrame(group.userData.sprite, object)
+        group.userData.timberObject = object
+      }
+    }
     if (tree && tree.model !== 11) {
+      if (tree.submergence) {
+        group.position.y = tree.submergence.h / 128
+        group.userData.nativeTilt = tree.submergence.tilt
+        group.userData.nativeRoll = tree.submergence.roll
+      } else if (group.userData.nativeTilt !== undefined) {
+        scene.locate(group, tree)
+        delete group.userData.nativeTilt
+        delete group.userData.nativeRoll
+      }
       updateWaveShake(
         group as THREE.Group,
         tree,

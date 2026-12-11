@@ -1,4 +1,5 @@
 import { worldEnvironment } from './world-environment.ts'
+import type { TimberMotion } from './tornado-timber.ts'
 import { nativeModelResource } from './model-resources.ts'
 import {
   tribeForTeam,
@@ -6,7 +7,9 @@ import {
   type Point,
   type NativePoint,
   type Building,
+  type Tree,
 } from './world-types.ts'
+import { createTreeSubmergence } from './tree-submergence.ts'
 import { GRID } from './world-rules.ts'
 import { height, nativeTerrainHeight } from './world-coordinates.ts'
 import { resampleTerrainSurface } from './terrain-surface.ts'
@@ -238,7 +241,14 @@ export function notifyHeightChanges(w: World, changes: Iterable<{ cell: number; 
     objects.set(i, row)
   }
   w.units.filter(u => u.hp > 0 && u.inside === null).forEach(add)
-  w.trees.filter(t => t.logs > 0).forEach(add)
+  const ordinaryTrees = new Map<number, Tree>()
+  const movingTimber = new Map<number, TimberMotion>()
+  for (const tree of w.trees) {
+    if (tree.logs <= 0) continue
+    add(tree)
+    if (tree.timberMotion) movingTimber.set(tree.id, tree.timberMotion)
+    if (tree.model === 3 && !tree.burn) ordinaryTrees.set(tree.id, tree)
+  }
   w.effects.forEach(add)
   for (const { cell, radius } of changes) {
     notifyTerrainObjects(
@@ -246,7 +256,12 @@ export function notifyHeightChanges(w: World, changes: Iterable<{ cell: number; 
       cell,
       radius,
       i => objects.get(i) ?? [],
-      id => {
+      (id, kind) => {
+        const tree = kind === 'object' ? ordinaryTrees.get(id) : undefined
+        if (tree) {
+          tree.submergence ??= createTreeSubmergence(nativePosition(w, tree).h)
+          tree.submergence.dirty = true
+        }
         const b = w.buildings.find(b => (b.id & 1023) === id)
         if (b?.preparation) b.preparation.revalidate = true
         else if (b && b.hp > 0) {
@@ -258,11 +273,11 @@ export function notifyHeightChanges(w: World, changes: Iterable<{ cell: number; 
         if (u?.native) u.native.flags2 |= 4
         if (u?.flight) u.flight.flags2 |= 4
         if (u?.builder?.person) u.builder.person.flags2 |= 4
+        const timber = movingTimber.get(id)
+        if (timber) timber.flags2 |= 4
         const fx = w.effects.find(fx => fx.id === id)
         if (fx?.fire) fx.fire.groundDirty = true
         if (fx?.smoke) fx.smoke.flags2 |= 4
-        // Rendered tree heights already follow landVersion. Active person-route
-        // invalidation remains with the native command/movement integration.
       }
     )
     invalidateTimberRoutes(w.timberSearches, cell, radius)

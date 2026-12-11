@@ -589,7 +589,7 @@
         "decomp/generated/00407860.c",
         "scripts/check-native-building-debris.py"
       ],
-      "limits": "Original native collapse proof and browser generator preserve per-face allocation ordering; live effect allocation and the downstream rendered/physics ownership remain browser adapters."
+      "limits": "Staged damage, terrain collapse and the Tornado caller preserve the selected-face loop and immediate visits. The Tornado keeps the strong launch and links each allocated face. The browser uses its own IDs; original pool exhaustion and mixed-class ordering remain open."
     },
     {
       "address": "00408080",
@@ -9520,7 +9520,7 @@
     {
       "address": "004a6480",
       "status": "partial",
-      "scope": "Visit supported scenery timber reservation and stone behavior",
+      "scope": "Visit supported timber reservations, loose-log expiry and stone behavior",
       "sources": [
         "app/timber.ts",
         "app/reincarnation.ts",
@@ -9528,9 +9528,11 @@
       ],
       "evidence": [
         "decomp/generated/004a6480.c",
-        "decomp/research/mission23-gifts.md"
+        "decomp/research/mission23-gifts.md",
+        "scripts/check-native-loose-timber-expiry.py",
+        "tests/loose-timber-expiry.test.mjs"
       ],
-      "limits": "Native broad class5 dispatcher extends beyond the two identified branches; live owns only these scoped scenery moves and cadence."
+      "limits": "The dry model-11 drop survives 10,799 visits and retires on visit 10,800. Underwater support changes, complete class-5 state dispatch and other scenery cleanup remain open."
     },
     {
       "address": "004a66c0",
@@ -9578,17 +9580,22 @@
     {
       "address": "004a6cc0",
       "status": "partial",
-      "scope": "Center and jitter packed coordinates of loose logs emitted by live celebration",
+      "scope": "Place loose celebration logs and timber released by damaged occupied Huts",
       "sources": [
         "app/live-people.ts",
-        "app/world-coordinates.ts"
+        "app/world-coordinates.ts",
+        "app/loose-timber-placement.ts",
+        "app/building-runtime.ts"
       ],
       "evidence": [
         "decomp/generated/004a6cc0.c",
         "tests/live-celebration-log-jitter.test.mjs",
-        "decomp/research/2026-12-05-live-celebration-training-encounter-assessments.md"
+        "decomp/research/2026-12-05-live-celebration-training-encounter-assessments.md",
+        "scripts/check-native-tornado-timber.py",
+        "tests/loose-timber-placement.test.mjs",
+        "decomp/research/tornado-loose-timber.md"
       ],
-      "limits": "Nine World cases match the two draws at the same packed cell and RNG state, including both seam coordinates and zero cargo. Native site selection, allocator failure, relocation and regrowth are excluded."
+      "limits": "Nine celebration jitter cases and four native occupied Hut orientations cover two draws, shared indexed search and the rotated entrance adjustment. Special plan-kind-10 exits, other producers and native allocation limits remain open."
     },
     {
       "address": "004a6f40",
@@ -9606,18 +9613,26 @@
     },
     {
       "address": "004a6fd0",
-      "status": "missing",
-      "scope": "Enter and advance ordinary unsupported model-3 scenery descent and retirement",
+      "status": "partial",
+      "scope": "Descend, recover or retire an ordinary detached model-3 tree after loss of terrain support",
       "sources": [
+        "app/tree-submergence.ts",
         "app/world-terrain-runtime.ts",
         "app/world-turn.ts",
-        "app/world-effects.ts"
+        "app/world-effects.ts",
+        "app/scene-terrain-runtime.ts",
+        "app/game-store.ts"
       ],
       "evidence": [
         "decomp/generated/004a6fd0.c",
-        "engineering/function-audit-p58.md"
+        "engineering/function-audit-p58.md",
+        "scripts/check-native-submerged-tree.py",
+        "scripts/check-native-quake-tree-order.py",
+        "tests/tree-submergence.test.mjs",
+        "scripts/local-render/mission14-submerged-tree.mjs",
+        "decomp/research/ordinary-tree-submergence.md"
       ],
-      "limits": "Original Earthquake supplies dirty terrain bit 4; unsupported ordinary model 3 can enter state 2 and its dispatcher descends by 16 to a -500 cutoff. Exact M3 single supplied charge through the public Earthquake command at (25,79) takes authored tree 4 from support 1, height 97 to support 0, height 0 at T68. It remains at T200 with four logs and no state-2 lifecycle; nearby supported controls and the no-charge twin remain supported. Native attachment flags are statically inferred for this neutral tree, not read from a running original. Scope excludes terrain notification, other models, or natural charge availability."
+      "limits": "The original allocator and dispatcher establish 45 visits including recovery to 96 and retirement at −512. A separate original Earthquake and allocated-list trace establishes the one-turn support delay. Stock Mission 14 spends an earned charge, retains four logs through −496, retires the tree on turn 1694 and reproduces 29 states through menu Save/Load. Burning, attached scenery, other models, full native campaign scheduling and original display output remain open."
     },
     {
       "address": "004a7170",
@@ -9635,21 +9650,24 @@
     },
     {
       "address": "004a73d0",
-      "status": "missing",
-      "scope": "Update unsupported non-exempt loose-log state",
+      "status": "partial",
+      "scope": "Carry, release and land model-11 loose timber and enter state 2 on loss of support",
       "sources": [
-        "app/live-people.ts",
-        "app/world-effects.ts",
+        "app/tornado-runtime.ts",
+        "app/tornado-timber.ts",
+        "app/tornado-timber-recovery.ts",
         "app/world-turn.ts",
-        "app/person-collision.ts"
+        "app/world-effects.ts"
       ],
       "evidence": [
         "decomp/generated/004a73d0.c",
-        "decomp/generated/004a6480.c",
-        "decomp/generated/004a6cc0.c",
-        "engineering/function-audit-p75.md"
+        "decomp/generated/004a8220.c",
+        "scripts/check-native-tornado-timber.py",
+        "scripts/compare-tornado-timber.mjs",
+        "scripts/local-render/mission2-tornado-timber.mjs",
+        "decomp/research/tornado-loose-timber.md"
       ],
-      "limits": "Controlled M3 celebration loose log persists unchanged through T303 after Earthquake removes support; no-charge control keeps ground. Original static branch sets state2 only under model and attachment gates, not a claim about original runtime or all scenery."
+      "limits": "Mission 2 earned casts and pause-menu continuation verify the player path through dry landing. The original processor compares invalid and competing parents, wet landing, fresh unsupported timber, harvest and recovery after terrain returns. Other scenery, original campaign timing and wet campaign presentation remain open."
     },
     {
       "address": "004a74e0",
@@ -9772,30 +9790,39 @@
     {
       "address": "004a80b0",
       "status": "partial",
-      "scope": "Resample the height of a dirty ordinary supported-ground tree",
+      "scope": "Resample dirty trees, admit ordinary model-3 submergence and initialize recovered loose timber",
       "sources": [
         "app/scene.ts",
-        "app/scene-terrain-runtime.ts"
+        "app/scene-terrain-runtime.ts",
+        "app/tornado-timber-recovery.ts",
+        "app/tree-submergence.ts",
+        "app/world-terrain-runtime.ts"
       ],
       "evidence": [
         "decomp/generated/004a80b0.c",
-        "engineering/function-audit-p54.md"
+        "engineering/function-audit-p54.md",
+        "tests/tornado-timber-recovery.test.mjs",
+        "decomp/research/tornado-loose-timber.md",
+        "scripts/check-native-quake-tree-order.py",
+        "decomp/research/ordinary-tree-submergence.md"
       ],
-      "limits": "Actual headless GameScene terrain rebuild reprojects affected authored M6 tree, distant control constant. Native flags, flood handling, retirement and browser presentation not established."
+      "limits": "Mission 6 keeps the supported-ground projection witness. Mission 14 proves the ordinary model-3 admission after an earned Earthquake. Restored model-11 timber matches three original continuations through settling and retirement. Other models, attachments, burning-state transitions and player-triggered terrain recovery for loose timber remain open."
     },
     {
       "address": "004a8220",
-      "status": "missing",
-      "scope": "Apply the linked Whirlwind debris phase after source-preserving collapse",
+      "status": "partial",
+      "scope": "Carry and release Tornado-linked building faces",
       "sources": [
         "app/building-debris.ts",
         "app/tornado-runtime.ts"
       ],
       "evidence": [
         "decomp/generated/004a8220.c",
-        "engineering/function-audit-p109.md"
+        "scripts/check-native-building-debris.py",
+        "scripts/local-render/mission2-tornado-fragments.mjs",
+        "decomp/research/tornado-linked-building-faces.md"
       ],
-      "limits": "Controlled Whirlwind destruction produces free-flight fragments, without the original source backlink and guarded phase. Ordinary collapse and native spiral visuals are excluded."
+      "limits": "Compared moving-parent updates, phase-19 release and invalid-parent release through removal. The Mission 2 cast links real building faces. The separate class-5 scenery consumer at 004a73d0 and original slot allocation remain open."
     },
     {
       "address": "004a8370",
@@ -12730,7 +12757,7 @@
     {
       "address": "004e7a80",
       "status": "partial",
-      "scope": "Advance the directed-motion branch of live spell trails and detached faces",
+      "scope": "Advance directed spell trails, building faces and released Tornado debris",
       "sources": [
         "app/effect-motion.ts",
         "app/spell-trails.ts",
@@ -12738,9 +12765,10 @@
       ],
       "evidence": [
         "decomp/generated/004e7a80.c",
-        "tests/fixtures/startup-burst-native.json"
+        "tests/fixtures/startup-burst-native.json",
+        "scripts/check-native-building-debris.py"
       ],
-      "limits": "Source explicitly rejects unported free-motion/impulse flags. Verified mapped fixed-point direction and live call chains do not establish full original effect motion."
+      "limits": "Released class-10/model-7 faces compare impulse integration, airborne travel, blocked cells, settlement and the subsequent directed branch for physics index 0. Other undirected effects and physics indices remain open."
     },
     {
       "address": "004e9050",
@@ -15213,7 +15241,7 @@
     {
       "address": "00502660",
       "status": "partial",
-      "scope": "Move and spin unattached building-collapse fragments and handle bounce",
+      "scope": "Advance attached and detached building faces through carry, spin, flight and impact",
       "sources": [
         "app/building-debris.ts",
         "app/world-effects.ts",
@@ -15223,7 +15251,7 @@
         "decomp/generated/00502660.c",
         "scripts/check-native-building-debris.py"
       ],
-      "limits": "Native movement on unattached physics-0 collapse fragments is compared with supplied impact boundaries; attached fragment paths and complete native impact allocation are not established."
+      "limits": "Original attached and ordinary visits compare position, velocity, flags, phase, spin, impacts and RNG. Native cell linkage, effect allocation, sound dispatch and full mixed-class scheduling are supplied boundaries."
     },
     {
       "address": "00502eb0",

@@ -305,7 +305,7 @@ import { createErosion, stepErosion, type Erosion } from './erosion.ts'
 import { createFirestorm, stepFirestorm, type Firestorm } from './firestorm.ts'
 import { createEarthquake, stepEarthquake, type Earthquake } from './earthquake.ts'
 import { createVolcano, stepVolcano, type Volcano } from './volcano.ts'
-import { stepLiveTornado, stepLiveTornadoPerson } from './tornado-runtime.ts'
+import { stepLiveTornado, stepLiveTornadoPerson, stepTornadoTimber } from './tornado-runtime.ts'
 import {
   probeLivePathCost,
   clearLivePath,
@@ -600,12 +600,14 @@ function stepTurn(w: World, metrics?: { steps: number }) {
     }
   }
   w.gifts = w.gifts.filter(g => g.remaining > 0)
-  stepScenery(w)
+  const { timberVisits, visitTreesBefore } = stepScenery(w)
+  timberVisits.sort((a, b) => a.id - b.id)
   stepClearanceLifecycle(w)
   // New effects are inserted before the current native list cursor. Their next
   // scheduled visit is on the following turn; a producer can also process immediately.
   const effectCount = w.effects.length,
     terrainCenters: { cell: number; radius: number }[] = []
+  const quakeTerrain: { cell: number; radius: number }[] = []
   const queueErosionTerrain = (cell: number) => {
     queueTerrain(w.land, cell, 6, 1, terrainTextures)
     terrainCenters.push({ cell, radius: 6 })
@@ -621,9 +623,18 @@ function stepTurn(w: World, metrics?: { steps: number }) {
     })
     if (!alive) fx.duration = fx.age
   }
+  // A dropped log visits before its older Tornado. A pre-existing log visits after a newer cast.
+  let retiredTimber = false
+  const visitTimberBefore = (id: number) => {
+    while (timberVisits.length && timberVisits[timberVisits.length - 1].id > id) {
+      if (stepTornadoTimber(w, timberVisits.pop()!)) retiredTimber = true
+    }
+  }
   // Native allocated-object order is newest first; terrain and RNG effects are noncommutative.
   for (let index = effectCount - 1; index >= 0; index--) {
     const fx = w.effects[index]
+    visitTimberBefore(fx.id)
+    if (quakeTerrain.length) visitTreesBefore?.(fx.id)
     if (fx.kind === 'orderMarker' || (fx.swamp && fx.age >= fx.duration)) continue
     fx.age += dt
     if (fx.reincarnationWave) stepReincarnationWave(w, fx)
@@ -757,10 +768,8 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         fissure: () => {},
         terrain: (anchor, radius) => {
           queueTerrain(w.land, anchor, radius, 1, terrainTextures)
-          processTerrain(w.land, terrainTextures)
-          updateWalkMasks(w.land, anchor, radius)
           notifyHeightChanges(w, [{ cell: anchor, radius }])
-          refreshTerrainSurface(w)
+          quakeTerrain.push({ cell: anchor, radius })
         },
       })
       if (!alive) fx.duration = fx.age
@@ -909,10 +918,14 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       if (!alive) fx.duration = fx.age
     }
   }
-  if (terrainCenters.length) {
+  visitTimberBefore(-1)
+  if (retiredTimber) w.trees = w.trees.filter(t => !(t.timberMotion && t.logs === 0))
+  if (quakeTerrain.length) visitTreesBefore?.(-1)
+  if (terrainCenters.length || quakeTerrain.length) {
     processTerrain(w.land, terrainTextures)
     for (const { cell, radius } of terrainCenters) updateWalkMasks(w.land, cell, radius)
-    notifyHeightChanges(w, terrainCenters)
+    for (const { cell, radius } of quakeTerrain) updateWalkMasks(w.land, cell, radius)
+    if (terrainCenters.length) notifyHeightChanges(w, terrainCenters)
     refreshTerrainSurface(w)
   }
   terrainCenters.length = 0
