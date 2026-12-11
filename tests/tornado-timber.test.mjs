@@ -115,8 +115,14 @@ test('a current checkpoint keeps loose timber motion and rejects malformed repla
   }
   w.trees.push(tree)
   attachTornadoTimber(w, tree, w.nextId++)
+  // The retired parent still has a backlink. Its next visit must perform the lost-parent release.
+  tree.timberMotion.flags2 |= 0x4000
+  tree.timberMotion.phase = 4
   await store.saveCheckpoint()
   const valid = structuredClone(tree)
+  delete tree.timberMotion.tornadoId
+  await assert.rejects(store.saveCheckpoint(), /incompatible/i)
+  tree.timberMotion.tornadoId = valid.timberMotion.tornadoId
   tree.timberMotion.velocity.z = NaN
   await assert.rejects(store.saveCheckpoint(), /incompatible/i)
   assert.equal(store.loadCheckpoint(), true)
@@ -124,6 +130,12 @@ test('a current checkpoint keeps loose timber motion and rejects malformed repla
     store.getWorld().trees.find(t => t.id === tree.id),
     valid
   )
+  const loaded = store.getWorld()
+  const carried = loaded.trees.find(t => t.id === tree.id)
+  stepTornadoTimber(loaded, carried)
+  assert.equal(carried.timberMotion.tornadoId, undefined)
+  assert.equal(carried.timberMotion.flags2 & 0x4000, 0)
+  assert.notDeepEqual(carried.timberMotion.velocity, valid.timberMotion.velocity)
   store.restart()
   assert.ok(store.getWorld().trees.every(t => !t.timberMotion))
 })

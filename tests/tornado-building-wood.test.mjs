@@ -53,16 +53,7 @@ function hit(world, building, seed = 0) {
   assert.equal(stepLiveTornado(world, effect), true)
 }
 
-// The first open tile outside this registered Hut is centered at (0x900, 0xf500).
-function placedLog(seed, admission) {
-  const rng = { randomState: seed }
-  if (admission) random(rng)
-  const x = 0x900 + 32 - (random(rng) & 63)
-  const y = 0xf500 + 32 - (random(rng) & 63)
-  return { point: browserPosition({ x, y }), randomState: rng.randomState }
-}
-
-test('live Tornado releases one loose log beside the damaged building before debris allocation', () => {
+test('live Tornado releases one loose log at the damaged building before debris allocation', () => {
   const { world, building } = setup()
   const untouched = { id: world.nextId++, x: 40, z: 40, model: 11, logs: 2 }
   world.trees.push(untouched)
@@ -254,3 +245,12 @@ test('Tornado exhausted work retires without allocation or post-retirement plan 
     assert.equal(world.sounds.filter(sound => sound.cue === 18).length, 1)
   }
 })
+
+// The first open tile outside this registered Hut is centered at (0x900, 0xf500).
+function placedLog(seed, admission) {
+  const rng = { randomState: seed }
+  if (admission) random(rng)
+  const x = 0x900 + 32 - (random(rng) & 63)
+  const y = 0xf500 + 32 - (random(rng) & 63)
+  return { point: browserPosition({ x, y }), randomState: rng.randomState }
+}

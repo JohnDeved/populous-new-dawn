@@ -9578,17 +9578,22 @@
     {
       "address": "004a6cc0",
       "status": "partial",
-      "scope": "Center and jitter packed coordinates of loose logs emitted by live celebration",
+      "scope": "Place loose celebration logs and timber released by damaged occupied Huts",
       "sources": [
         "app/live-people.ts",
-        "app/world-coordinates.ts"
+        "app/world-coordinates.ts",
+        "app/loose-timber-placement.ts",
+        "app/building-runtime.ts"
       ],
       "evidence": [
         "decomp/generated/004a6cc0.c",
         "tests/live-celebration-log-jitter.test.mjs",
-        "decomp/research/2026-12-05-live-celebration-training-encounter-assessments.md"
+        "decomp/research/2026-12-05-live-celebration-training-encounter-assessments.md",
+        "scripts/check-native-tornado-timber.py",
+        "tests/loose-timber-placement.test.mjs",
+        "decomp/research/tornado-loose-timber.md"
       ],
-      "limits": "Nine World cases match the two draws at the same packed cell and RNG state, including both seam coordinates and zero cargo. Native site selection, allocator failure, relocation and regrowth are excluded."
+      "limits": "Nine celebration jitter cases and four native occupied Hut orientations cover two draws, shared indexed search and the rotated entrance adjustment. Special plan-kind-10 exits, other producers and native allocation limits remain open."
     },
     {
       "address": "004a6f40",
@@ -9635,21 +9640,24 @@
     },
     {
       "address": "004a73d0",
-      "status": "missing",
-      "scope": "Update unsupported non-exempt loose-log state",
+      "status": "partial",
+      "scope": "Carry, release and land model-11 loose timber and enter state 2 on loss of support",
       "sources": [
-        "app/live-people.ts",
-        "app/world-effects.ts",
+        "app/tornado-runtime.ts",
+        "app/tornado-timber.ts",
+        "app/tornado-timber-recovery.ts",
         "app/world-turn.ts",
-        "app/person-collision.ts"
+        "app/world-effects.ts"
       ],
       "evidence": [
         "decomp/generated/004a73d0.c",
-        "decomp/generated/004a6480.c",
-        "decomp/generated/004a6cc0.c",
-        "engineering/function-audit-p75.md"
+        "decomp/generated/004a8220.c",
+        "scripts/check-native-tornado-timber.py",
+        "scripts/compare-tornado-timber.mjs",
+        "scripts/local-render/mission2-tornado-timber.mjs",
+        "decomp/research/tornado-loose-timber.md"
       ],
-      "limits": "Controlled M3 celebration loose log persists unchanged through T303 after Earthquake removes support; no-charge control keeps ground. Original static branch sets state2 only under model and attachment gates, not a claim about original runtime or all scenery."
+      "limits": "Mission 2 earned casts and pause-menu continuation verify the player path through dry landing. The original processor compares invalid and competing parents, wet landing, fresh unsupported timber, harvest and recovery after terrain returns. Other scenery, original campaign timing and wet campaign presentation remain open."
     },
     {
       "address": "004a74e0",
@@ -9772,16 +9780,19 @@
     {
       "address": "004a80b0",
       "status": "partial",
-      "scope": "Resample the height of a dirty ordinary supported-ground tree",
+      "scope": "Resample dirty trees and initialize recovered model-11 timber on restored ground",
       "sources": [
         "app/scene.ts",
-        "app/scene-terrain-runtime.ts"
+        "app/scene-terrain-runtime.ts",
+        "app/tornado-timber-recovery.ts"
       ],
       "evidence": [
         "decomp/generated/004a80b0.c",
-        "engineering/function-audit-p54.md"
+        "engineering/function-audit-p54.md",
+        "tests/tornado-timber-recovery.test.mjs",
+        "decomp/research/tornado-loose-timber.md"
       ],
-      "limits": "Actual headless GameScene terrain rebuild reprojects affected authored M6 tree, distant control constant. Native flags, flood handling, retirement and browser presentation not established."
+      "limits": "The Mission 6 terrain rebuild reprojects an authored tree. Restored model-11 timber matches three original continuations through settling and retirement. Other submerged scenery and player-triggered terrain recovery remain open."
     },
     {
       "address": "004a8220",

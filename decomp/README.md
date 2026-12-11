@@ -35,6 +35,12 @@ separates completed geometry/audio/terrain/timer work from the removed generic
 status toast. Other reward/reincarnation decisions and original campaign feedback
 remain separate.
 
+## Tornado and loose timber
+
+A Mission 2 cast picks up wood dropped by a damaged Hut. The original processor
+comparisons cover pickup, shared flight physics, harvest, wet retirement, and
+recovery when ground returns. [Original traces and reproduction](research/tornado-loose-timber.md)
+
 ## Hypnotise artwork
 
 [Hypnotise source artwork and cell-center origin](research/hypnotise-artwork.md)

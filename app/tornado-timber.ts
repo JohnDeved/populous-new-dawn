@@ -217,6 +217,12 @@ export function validTimberMotion(tree: Tree) {
     motion.phase <= 255 &&
     (motion.tornadoId === undefined ||
       (Number.isSafeInteger(motion.tornadoId) && motion.tornadoId > 0)) &&
+    (!(motion.flags2 & 0x4000) ||
+      (motion.state === 4 &&
+        !!(tree.flags4! & 0x400) &&
+        motion.tornadoId !== undefined &&
+        motion.phase >= 1 &&
+        motion.phase <= 19)) &&
     short(motion.h) &&
     short(motion.life) &&
     Number.isInteger(motion.heading) &&
