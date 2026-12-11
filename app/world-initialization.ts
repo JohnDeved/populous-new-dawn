@@ -4,6 +4,7 @@ import { createCapacityPolicy, type CapacityMode } from './capacity-policy.ts'
 import { createMotionRoutes } from './person-routes.ts'
 import { initializeAuthoredBoat } from './vehicle-initialization.ts'
 import { initializeLevelStart } from './level-start-runtime.ts'
+import { revealExploredLand } from './terrain-exploration.ts'
 import type { Point, Shrine, Vehicle, World } from './world-types.ts'
 import { addBuilding } from './construction-runtime.ts'
 import {
@@ -537,6 +538,14 @@ export function createWorld(missionNumber = 1, capacityMode: CapacityMode = 'cla
     initializeVaultKnowledge(shrine, missionNumber)
   }
   initializeLevelStart(w)
+  // 0x419810 → 0x44ff80: reveal around the local authored Shaman's
+  // registered start cell. Checkpoint loads do not re-enter this initializer.
+  if (level.authoredFogOfWar) {
+    w.manaWorld.levelFlags |= 4
+    const site = w.reincarnationSites[w.manaWorld.playerTribe]
+    if (site)
+      revealExploredLand(w.land.flags, w.indexedSearch, (site.x >>> 8) | (site.y & 0xff00), 7)
+  }
   // 0x461d70 reset and 0x42b230's initial rebuild, for the authored early owners.
   if ([1, 2, 3].includes(missionNumber))
     for (const ai of w.campaignAIs) if (ai) ai.constructionRadius = 0

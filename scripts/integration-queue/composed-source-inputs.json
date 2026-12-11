@@ -423,6 +423,7 @@
   "app/swarm.ts",
   "app/temple-art.ts",
   "app/terrain-ambience.ts",
+  "app/terrain-exploration.ts",
   "app/terrain-light.ts",
   "app/terrain-notifications.ts",
   "app/terrain-submission-owner.ts",
