@@ -49,6 +49,27 @@ export function restoreCapacityPolicy(world: World) {
   for (const order of pool.records) {
     if (!order || !Number.isSafeInteger(order.references) || order.references < 0)
       throw new RangeError('Invalid scalable checkpoint order count')
+    const slots = order.timberRecipients
+    if (
+      slots !== undefined &&
+      (order.model !== 7 ||
+        !order.references ||
+        !Array.isArray(slots) ||
+        slots.length > 16 ||
+        slots.some(
+          slot =>
+            !slot ||
+            !Number.isSafeInteger(slot.id) ||
+            slot.id <= 0 ||
+            !Number.isInteger(slot.quota) ||
+            slot.quota < 0 ||
+            slot.quota > 2 ||
+            !Number.isInteger(slot.assigned) ||
+            slot.assigned < -128 ||
+            slot.assigned > 127
+        ))
+    )
+      throw new RangeError('Invalid checkpoint timber recipients')
     if (order.references) active++
   }
   if (active !== pool.active) throw new RangeError('Invalid scalable checkpoint active-order count')

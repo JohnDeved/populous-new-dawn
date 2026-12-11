@@ -67,6 +67,44 @@ export function dropCarriedTimber(
   person.cargo = Math.max(0, cargo)
 }
 
+export type TimberRecipient = { id: number; quota: number; assigned: number }
+export type TimberSite = { id: number; distance: number; capacity: number; credited: number }
+
+// 0x5032a0 narrows the timber amount before rounding. For example, 200
+// becomes -56 and yields zero reserved trips, while 300 yields one.
+const timberShares = (wood: number) => Math.trunc((((wood << 24) >> 24) + 99) / 100) || 0
+
+export function timberRecipients(sites: TimberSite[]) {
+  const ranked = sites.slice(0, 64).sort((a, b) => a.distance - b.distance)
+  const slots: TimberRecipient[] = []
+  for (const { id, capacity, credited } of ranked) {
+    if (capacity > credited)
+      slots.push({ id, quota: timberShares(capacity - credited), assigned: 0 })
+  }
+  // The fallback pass starts at the head again, even if a site already
+  // appeared in the first pass. Only the original candidate count is visible.
+  for (const { id, credited } of ranked) {
+    if (slots.length >= ranked.length || slots.length >= 16) break
+    slots.push({ id, quota: 0, assigned: timberShares(credited) })
+  }
+  return slots.slice(0, 16)
+}
+
+// 0x5034e0. All carriers on the same queued command share these counts.
+export function assignTimberRecipient(slots: TimberRecipient[]) {
+  if (!slots.length) return
+  let choice = slots[0]
+  for (const slot of slots) {
+    if (slot.quota > slot.assigned) {
+      choice = slot
+      break
+    }
+    if (slot.assigned < choice.assigned) choice = slot
+  }
+  choice.assigned = ((choice.assigned + 1) << 24) >> 24
+  return choice.id
+}
+
 // 0x4340a0's harvesting phase. Routing and follow-up orders belong to its caller.
 export function startTimberHarvest(personModel: number, sceneryModel: number) {
   return { remaining: sceneryModel === 11 ? 3 : rules.personHarvestTurns[personModel] }

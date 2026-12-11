@@ -54,9 +54,15 @@ for (const carried of [100, 40]) {
       Object.assign(second, { flags4: (second.flags4 ?? 0) | 0x100000, reservations: 4, reservationTimer: 64 })
     }
     const stock = second.logs
-    let routeAt, workAt
+    let routeAt, workAt, transferAt
     for (let i = 0; i < 170 && current() === secondOrder; i++) {
       step()
+      if (brave.native.substate === 4) {
+        assert.ok(brave.native.flags2 & 0x40000000)
+        assert.equal(current(), secondOrder)
+        assert.equal(secondOrder.references, 1)
+        transferAt = world.turn
+      }
       if (brave.tree !== null) {
         assert.equal(brave.tree, second.id)
         if (brave.native.motionGroup) routeAt ??= world.turn
@@ -69,6 +75,7 @@ for (const carried of [100, 40]) {
     }
 
     assert.ok(routeAt < workAt && workAt < world.turn, 'native route, work and release occur in order')
+    assert.equal(transferAt + 1, world.turn, 'empty recipient search releases on the next visit')
     assert.equal(current(), undefined)
     assert.equal(secondOrder.references, 0)
     assert.equal(brave.native.cargo, 100)
