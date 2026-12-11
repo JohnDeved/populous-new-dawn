@@ -51,17 +51,19 @@ def hook(c, address, _size, _user):
     sp = c.reg_read(UC_X86_REG_ESP)
     args = lambda n: struct.unpack("<" + "I" * n, c.mem_read(sp + 4, 4 * n))
     value = 0
-    if address == 0x4B9EF0:  # supplied shape enumeration: one dock-tagged cell
+    if address == 0x4B9EF0:  # supplied shape enumeration: one candidate cell
         _shape, _origin, output, count = args(4)
         packed = case["dock_cell_x"] | (case["dock_cell_y"] << 8)
         write(output + 4, "H", packed)
-        write(output + 6, "H", 0x10)
+        write(output + 6, "H", case["mask"])
         write(count, "i", 1)
-        events.append(["shape", packed, 0x10])
+        events.append(["shape", packed, case["mask"]])
     elif address == 0x4ED8A0:  # supplied allocator
         cls, model, tribe, location = args(4)
         events.append(["allocate", cls, model, tribe & 0xFF, point(location)])
         if cls == 4:
+            case["stockAtAllocation"] = read(building + 0xA4, "h")
+        if cls == 4 and case["allocate"]:
             cpu.mem_write(boat, bytes(256))
             write(boat + 0x24, "H", 2)
             write(boat + 0x2A, "BBB", cls, model, 1)
@@ -161,7 +163,8 @@ def call(address, *args):
     assert cpu.reg_read(UC_X86_REG_EIP) == stop
 
 
-def run(name, timer, occupant=True, working=True, model=13, player_type=1, occupant_count=None):
+def run(name, timer, occupant=True, working=True, model=13, player_type=1, occupant_count=None,
+        *, mask=0x10, allocate=True, preview=False, worker_ticks=80):
     global case, events
     case = {
         "name": name,
@@ -170,6 +173,8 @@ def run(name, timer, occupant=True, working=True, model=13, player_type=1, occup
         "initial_heading": 0x155,
         "shore_heading": 0x300,
         "height": 77,
+        "mask": mask,
+        "allocate": allocate,
     }
     events = []
     for address in (building, *workers, boat):
@@ -183,6 +188,13 @@ def run(name, timer, occupant=True, working=True, model=13, player_type=1, occup
     write(building + 0x7A, "HH", 0x4000, 0x6000)
     write(building + 0x9C, "H", 0x20)
     write(building + 0xA4, "h", timer)
+    if preview:
+        marker = 0x2015000
+        cpu.mem_write(marker, bytes(256))
+        write(marker + 0x24, "H", 49)
+        write(marker + 0x2A, "BBB", 6, 7, 6)
+        write(0x890390 + 49 * 4, "I", marker)
+        write(building + 0x84, "H", 49)
     write(0x892443, "I", 0x2013000)
     count = (1 if occupant else 0) if occupant_count is None else occupant_count
     assert 0 <= count <= 4
@@ -194,7 +206,7 @@ def run(name, timer, occupant=True, working=True, model=13, player_type=1, occup
         write(address + 0x24, "H", index)
         write(address + 0x2A, "BBB", 1, 2, 1)
         write(address + 0x2F, "B", 2)
-        write(address + 0x70, "h", 80)
+        write(address + 0x70, "h", worker_ticks)
         write(address + 0xA9, "B", 0 if working or index > 1 else 1)
     write(0x89D1C8 + 2 * 0xC65 + 0xC1F, "B", player_type)
     call(0x406600, building)
@@ -204,7 +216,9 @@ def run(name, timer, occupant=True, working=True, model=13, player_type=1, occup
         "timerBefore": timer,
         "playerType": player_type,
         "occupantsBefore": count,
-        "launched": bool(allocations),
+        "launched": read(boat + 0x2A, "B") == 4,
+        "stockAtAllocation": case.get("stockAtAllocation"),
+        "previewAfter": read(building + 0x84, "H"),
         "allocation": allocations[0] if allocations else None,
         "boat": {
             "class": read(boat + 0x2A, "B"),
@@ -215,7 +229,7 @@ def run(name, timer, occupant=True, working=True, model=13, player_type=1, occup
             "turnHeading": read(boat + 0x5D, "H"),
             "navigationFlags": read(boat + 0x92, "I"),
         }
-        if allocations
+        if read(boat + 0x2A, "B") == 4
         else None,
         "building": {
             "class": read(building + 0x2A, "B"),
@@ -271,6 +285,30 @@ assert type2["building"]["occupants"] == 3, type2
 assert type2["building"]["occupantSlots"] == [0, 2, 3, 4, 0, 0], type2
 assert [event[1] for event in type2["events"] if event[0] == "remove"] == [1], type2
 
+def launch_controls(stock=600):
+    # Keep a live preview and a human occupant in all three arms. Supplying
+    # no dock tag differs from a tagged cell with failed class-4 allocation.
+    cases = [
+        run("no-launch-cell", stock, player_type=2, preview=True, mask=8),
+        run("allocation-failed", stock, player_type=2, preview=True, allocate=False),
+        run("allocation-succeeded", stock, player_type=2, preview=True),
+    ]
+    for r, remaining, at_alloc, preview, occupants in zip(
+        cases, [stock, 0, 0], [None, 0, 0], [49, 49, 0], [1, 1, 0]
+    ):
+        assert r["building"]["timer"] == remaining and r["stockAtAllocation"] == at_alloc, r
+        assert r["building"]["occupants"] == occupants and r["previewAfter"] == preview, r
+        assert r["launched"] == (occupants == 0), r
+        names = [e[0] for e in r["events"]]
+        assert names.count("allocate") == int(at_alloc is not None)
+        if occupants:
+            assert not set(names).intersection({"delete", "remove", "board", "insert"}), r
+        else:
+            assert names.index("allocate") < names.index("delete") < names.index("board")
+            assert ["delete", 0x2015000] in r["events"]
+    return cases
+
+
 report = {
     "executableSha256": identity["sha256"],
     "routine": "0x00406600",
@@ -303,5 +341,6 @@ report = {
     },
     "cases": results,
     "multiOccupantCases": multi,
+    "launchControls": launch_controls(),
 }
 print(json.dumps(report, indent=2))
