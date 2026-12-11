@@ -1,3 +1,4 @@
+import { revealExploredLand } from './terrain-exploration.ts'
 import { launchFirewarriorPoint } from './firewarrior-point.ts'
 import { unitRenderAnimationSource } from './unit-animation-source.ts'
 import { prepareResidentPeople, residentPerson } from './building-resident.ts'
@@ -1294,8 +1295,10 @@ function stepLivePhysicsImpl(
         if (unitClass !== 7 || model !== 3) throw new Error('Unsupported airborne allocation')
         emitGroundSpark(w, to)
       },
-      // Reveal, path-group and fight-resumption ownership remain open.
-      reveal: () => {},
+      // Path-group and fight-resumption ownership remain open.
+      reveal: (mode, cell) => {
+        if (mode === 2) revealExploredLand(w.land.flags, w.indexedSearch, cell)
+      },
       path: () => {},
       class3: () => {},
       canFight: () => false,

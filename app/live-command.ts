@@ -228,12 +228,12 @@ export function liveCommandContext(
   }
 }
 
-// Player replacement (0x435c40) clears each selected person's whole queue. The
-// shared cancellation keeps route command 25 for AI marker guards, so player
-// producers release a current route here before the ordinary task release.
+// Player replacement (0x435c40) also cancels the level-start and marker-guard
+// orders that ordinary task handoffs preserve.
 function releaseForPlayerOrder(w: World, u: Unit) {
   const p = u.native
-  if (p && currentPersonOrder(w.buildingOrders, p)?.model === 25) {
+  const model = p && currentPersonOrder(w.buildingOrders, p)?.model
+  if (p && (model === 18 || model === 25)) {
     clearPersonOrders(w.buildingOrders, p, orderEffects(w))
     releasePersonRoute(w.motionRoutes, p)
   }

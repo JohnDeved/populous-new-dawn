@@ -8899,17 +8899,19 @@
     {
       "address": "0049d690",
       "status": "partial",
-      "scope": "Present live spell HUD icons using matched original atlas data",
+      "scope": "Draw the available Guard Post icon in the Buildings panel",
       "sources": [
-        "app/spell-button.ts",
-        "app/spell-visibility.ts",
-        "app/page.tsx"
+        "app/page.tsx",
+        "app/building-icon.tsx",
+        "app/world-state.ts"
       ],
       "evidence": [
         "decomp/generated/0049d690.c",
-        "decomp/research/spell-hud-icons.md"
+        "decomp/research/guard-posts.md",
+        "scripts/check-native-m12-guard-post-hud.py",
+        "decomp/research/guard-post-hud/port.mjs"
       ],
-      "limits": "Native bounded dimensions/art influence live grid, but RGBA sprite atlas and UI state are reconstructive instead of original object renderer dispatch."
+      "limits": "Mapped x86 with stock M12 profiles submits HFX 1036 at (8,427), 35×43, on the first Buildings paint after the tab press. The port’s enabled logical button uses the verified normal artwork and selects placement. Host video and browser composition, other visual states and the full campaign startup are unverified."
     },
     {
       "address": "0049daf0",

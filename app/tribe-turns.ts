@@ -4,6 +4,7 @@ import { nativePersonModel } from './live-combat.ts'
 import { createLivePerson, initializeLiveCelebration } from './live-people.ts'
 import { releaseTasks } from './world-tasks.ts'
 import { cleanupDefeatedTribe } from './campaign-runtime.ts'
+import { revealAllExploredLand } from './terrain-exploration.ts'
 
 export type TribeTurnState = {
   active: boolean
@@ -220,7 +221,7 @@ export function stepOutcome(w: World) {
       w.mode = null
     },
     reveal: () => {
-      for (let i = 0; i < w.land.flags.length; i++) w.land.flags[i] |= 8
+      revealAllExploredLand(w.land.flags)
     },
     releasePerson: p => {
       const person = p.unit.native ?? createLivePerson(w, p.unit)
