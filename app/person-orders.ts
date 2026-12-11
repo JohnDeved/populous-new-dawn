@@ -1,5 +1,6 @@
 import { movePosition } from './native-math.ts'
 import { positionsOverlap } from './person-motion.ts'
+import type { TimberRecipient } from './timber.ts'
 import rules from './original-rules.json' with { type: 'json' }
 
 // Original ten-byte command record: model/flags, reference count, object, payload.
@@ -10,6 +11,8 @@ export type PersonOrder = {
   object: number
   a: number
   b: number
+  // Browser representation of the shared model-18 helper on command 7.
+  timberRecipients?: TimberRecipient[]
 }
 export type OrderPool = {
   records: PersonOrder[]
@@ -93,6 +96,7 @@ export function releasePersonOrderReference(pool: OrderPool, order: PersonOrder)
   const references = changedOrderCount(pool, order.references, -1),
     active = references ? pool.active : changedOrderCount(pool, pool.active, -1)
   order.references = references
+  if (!references && order.timberRecipients) delete order.timberRecipients
   pool.active = active
   return references === 0
 }

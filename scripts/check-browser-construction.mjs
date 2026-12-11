@@ -149,7 +149,26 @@ try{
     return b.builders
   })
   assert.equal(initial.filter(Boolean).length,6,'the first mission assigns all six braves')
-  await crewPage.mouse.click(site.x,site.y)
+  // Placement targets the ground. Later orders must hit the plan footprint
+  // without a follower intercepting the click, even before a mesh exists.
+  const planPoint=await crewPage.evaluate(async site=>{
+    const s=window.testScene,b=window.building
+    const {liveCommandContext}=await import('/app/live-command.ts')
+    for(let radius=0;radius<=32;radius++)for(let i=0;i<16;i++){
+      const x=Math.round(site.x+radius*Math.sin(i*Math.PI/8))
+      const y=Math.round(site.y+radius*Math.cos(i*Math.PI/8))
+      const event={clientX:x,clientY:y}
+      if(document.elementFromPoint(x,y)!==s.renderer.domElement||s.pickUnit(event))continue
+      const point=s.pick(event),hit=s.picking.pick(event)
+      if(!point||(hit!=null&&hit!==b.id))continue
+      const order=liveCommandContext(s.world,point)
+      if(order?.building===b&&order.model===6)return {x,y}
+    }
+    throw Error('No unobstructed construction order point on Hut plan '+b.id)
+  },site)
+  await crewPage.mouse.move(planPoint.x,planPoint.y)
+  await crewPage.mouse.click(planPoint.x,planPoint.y)
+  assert.equal(await crewPage.evaluate(()=>window.testScene.world.message),'Braves assigned to construction.')
   assert.deepEqual(await crewPage.evaluate(()=>window.building.builders),initial)
   assert.equal(await crewPage.evaluate(()=>window.spare.work),null,'full crew rejects a seventh worker')
   await crewPage.evaluate(()=>{
@@ -157,7 +176,7 @@ try{
     w.units.find(u=>u.id===window.building.builders[1]).hp=0
     w.selected=[window.spare.id]
   })
-  await crewPage.mouse.click(site.x,site.y)
+  await crewPage.mouse.click(planPoint.x,planPoint.y)
   const replacement=await crewPage.evaluate(()=>({building:window.building.id,builders:window.building.builders,spare:{id:window.spare.id,work:window.spare.work},selected:window.testScene.world.selected}))
   assert.equal(replacement.builders[1]===replacement.spare.id&&replacement.spare.work===replacement.building,true,JSON.stringify(replacement))
   await crewPage.evaluate(()=>{window.testScene.world.speed=4})

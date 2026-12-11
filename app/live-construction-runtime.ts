@@ -25,7 +25,9 @@ import {
 } from './building-shapes.ts'
 import { collisionWorld, createLivePerson, setLivePersonAnimation } from './live-people.ts'
 import { nativePersonModel } from './live-combat.ts'
-import { currentPersonOrder } from './person-orders.ts'
+import { currentPersonOrder, hasFollowingPersonOrder, type PersonOrder } from './person-orders.ts'
+import { buildingExitPoint } from './building-occupants.ts'
+import { looseTimberPosition } from './loose-timber-placement.ts'
 import { deleteCellObject, removeObjectFromCell } from './object-cells.ts'
 import { turnPerson } from './person-motion.ts'
 import {
@@ -49,12 +51,15 @@ import {
   type TimberSearchWorld,
 } from './timber-search.ts'
 import {
+  assignTimberRecipient,
   dropCarriedTimber,
   releaseTimberReservation,
   reserveTimber,
   startTimberHarvest,
   stepTimberHarvest,
+  timberRecipients,
   timberTransfer,
+  type TimberSite,
 } from './timber.ts'
 import { depleteTree, sound } from './world-effects.ts'
 import { changeBuildingWork } from './building-damage.ts'
@@ -66,8 +71,13 @@ import {
 import { restingCellAvailable } from './resting-slots.ts'
 import { release } from './world-tasks.ts'
 import { stepBuildingLevel } from './building-preparation.ts'
-import { stepBuildingApproach, stepBuildingDeparture, stepBuildingWork } from './building-work.ts'
-import { faceTribe } from './person-state.ts'
+import {
+  nearBuildingPoint,
+  stepBuildingApproach,
+  stepBuildingDeparture,
+  stepBuildingWork,
+} from './building-work.ts'
+import { faceTribe, recoverPersonMovement, setPersonAnimationRow } from './person-state.ts'
 import { looseWoodInCell } from './hut-upgrade.ts'
 import { nativePosition } from './world-terrain-runtime.ts'
 import { personStepCollision } from './person-collision.ts'
@@ -585,12 +595,17 @@ export function findBuildingWood(w: World, u: Unit, b: Building) {
     .find(t => findPath(w, u, t).length)
 }
 
-export function needsDirectTimber(w: World, u: Unit, b: Building) {
-  if (b.team !== u.team || b.hp <= 0 || b.progress >= 1) return false
+function timberCredit(w: World, b: Building) {
   const model = buildingModel(b),
     life = rules.buildingLife[model],
     work = b.damageState?.plan.remaining ?? b.preparation?.work ?? Math.round(b.progress * life)
-  return life - work - entranceWood(w, b) > 0
+  return { capacity: life, credited: work + entranceWood(w, b) }
+}
+
+export function needsDirectTimber(w: World, u: Unit, b: Building) {
+  if (b.team !== u.team || b.hp <= 0 || b.progress >= 1) return false
+  const { capacity, credited } = timberCredit(w, b)
+  return capacity > credited
 }
 
 export function directTimberDestination(w: World, u: Unit) {
@@ -671,11 +686,94 @@ function harvestResolvedTree(
   return true
 }
 
-export function stepQueuedTreeOrder(
-  w: World,
-  u: Unit,
-  order: { a: number; b: number; flags: number }
-) {
+type QueuedTreeOrder = Pick<PersonOrder, 'a' | 'b' | 'flags' | 'timberRecipients'>
+
+// 004340a0 phases 4/5 keep command 7 current until the carrier has left the door.
+function stepQueuedTimberDelivery(w: World, u: Unit, order: QueuedTreeOrder) {
+  const p = u.native!
+  const entering = p.flags2 & 0x40000000
+  const arrived = () => !(p.counter & 1) && nearBuildingPoint(p, { x: p.goalX, y: p.goalY }, 112)
+  const animation = (_: unknown, object: number) => setLivePersonAnimation(w, p, object)
+  if (p.substate === 4) {
+    if (entering) {
+      p.flags2 = (p.flags2 & ~0x40000000) >>> 0
+      order.timberRecipients ??= queuedTimberRecipients(w, u, order)
+      const id = assignTimberRecipient(order.timberRecipients)
+      const building = w.buildings.find(b => b.id === id && b.team === u.team && b.hp > 0)
+      if (!building && id !== undefined) {
+        delete order.timberRecipients
+        p.flags2 = (p.flags2 | 0x40000000) >>> 0
+        return 0
+      }
+      if (!building) return 1
+      p.target = building.id
+      recoverPersonMovement(w, p, animation)
+      replanLivePath(w, u, p, buildingOutsidePoint(buildingPose(building)))
+    }
+    const target = w.buildings.find(b => b.id === p.target && b.hp > 0)
+    if (
+      !target ||
+      target.team !== u.team ||
+      (!(p.counter & 15) && !needsDirectTimber(w, u, target))
+    ) {
+      delete order.timberRecipients
+      p.flags2 = (p.flags2 | 0x40000000) >>> 0
+    } else if (arrived()) {
+      p.substate = 5
+      p.flags2 = (p.flags2 | 0x40000000) >>> 0
+    }
+    return 0
+  }
+  if (entering) {
+    p.flags2 = (p.flags2 & ~0x40000000) >>> 0
+    dropCarriedTimber(
+      p,
+      () => {
+        w.trees.push({
+          ...(w.scenerySource ? { authoredSlot: null, sceneryBirth: 'loose-log' as const } : {}),
+          id: w.nextId++,
+          ...browserPosition(looseTimberPosition(w, p)),
+          logs: 1,
+          model: 11,
+        })
+        return true
+      },
+      () => sound(w, 11, u)
+    )
+    u.cargo = p.cargo / 100
+    setPersonAnimationRow(p, p.cargo ? 5 : 1, animation)
+    const target = w.buildings.find(b => b.id === p.target && b.hp > 0)
+    if (target) replanLivePath(w, u, p, buildingExitPoint(buildingPose(target)))
+  }
+  return Number(arrived())
+}
+
+function queuedTimberRecipients(w: World, u: Unit, order: QueuedTreeOrder) {
+  const origin = { x: order.a, y: order.b }
+  const sites: TimberSite[] = []
+  // Class 9 plans precede class 2 construction. Use newest-first within
+  // each browser list to break distance ties.
+  for (const plan of [true, false]) {
+    for (let i = w.buildings.length - 1; i >= 0 && sites.length < 64; i--) {
+      const b = w.buildings[i]
+      if (Boolean(b.preparation) !== plan || b.team !== u.team || b.hp <= 0 || b.progress >= 1)
+        continue
+      const pose = buildingPose(b)
+      const position = plan
+        ? { x: pose.anchorX + 256, y: pose.anchorY + 256 }
+        : nativePosition(w, b)
+      const distance = positionDistance(origin, position)
+      if (distance > 0x2800) continue
+      const credit = timberCredit(w, b)
+      if (credit.capacity) sites.push({ id: b.id, distance, ...credit })
+    }
+  }
+  return timberRecipients(sites)
+}
+
+export function stepQueuedTreeOrder(w: World, u: Unit, order: QueuedTreeOrder) {
+  const person = u.native!
+  if (person.substate === 4 || person.substate === 5) return stepQueuedTimberDelivery(w, u, order)
   let owned = u.tree === null ? undefined : w.trees.find(tree => tree.id === u.tree)
   if (u.tree !== null && (!owned || !(owned.logs > 0))) {
     // Native phases 2/3 schedule reacquisition for the next visit. Ordinary
@@ -742,7 +840,11 @@ export function stepQueuedTreeOrder(
     u.tree = tree.id
     owned = tree.tree
   }
-  return Number(harvestResolvedTree(w, u, owned, undefined, true))
+  if (!harvestResolvedTree(w, u, owned, undefined, true)) return 0
+  if (hasFollowingPersonOrder(w.buildingOrders, person)) return 1
+  person.substate = 4
+  person.flags2 = (person.flags2 | 0x40000000) >>> 0
+  return 0
 }
 
 export function haulBuildingWood(w: World, b: Building, workers: Unit[]) {
