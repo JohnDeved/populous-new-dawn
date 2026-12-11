@@ -757,10 +757,10 @@ export function installInputListeners(scene: GameScene, minimap: HTMLCanvasEleme
       x: ((p.clientX - rect.left) / rect.width) * width,
       y: ((p.clientY - rect.top) / rect.height) * height,
     }
-    // The original Scanner Map accepts an inclusive circle in its local coordinates.
+    // 004511a5 uses the smaller half-extent for the inclusive Scanner Map circle.
     const centerX = Math.trunc(width / 2) - 2,
       centerY = Math.trunc(height / 2) - 2,
-      radius = Math.max(centerX, centerY)
+      radius = Math.min(centerX, centerY)
     if (!((point.x - centerX) ** 2 + (point.y - centerY) ** 2 <= radius ** 2)) return
     scene.focus(
       browserPosition(
