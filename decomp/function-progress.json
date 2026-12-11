@@ -7349,21 +7349,6 @@
       "limits": "Uses the little-endian legacy header building mask: the ordinary Mission 1 placement refuses Camp, while Mission 3 allows Camp and independently refuses Temple. This is not the full native record copy, other owners, spell or CPATR setup, runtime unlocks, or UI parity."
     },
     {
-      "address": "00488ad0",
-      "evidence": [
-        "decomp/generated/00488ad0.c",
-        "engineering/function-audit-p61.md"
-      ],
-      "limits": "Keyboard and storage controls on the unchanged exact port still accept only the two default forward keys; Options has no binding capture. Scope excludes default registration, other controls and exact native storage format.",
-      "scope": "Replace an ordinary forward camera key through interactive binding capture",
-      "sources": [
-        "app/original-options.tsx",
-        "app/game-preferences.ts",
-        "app/scene-input-runtime.ts"
-      ],
-      "status": "missing"
-    },
-    {
       "address": "00489470",
       "status": "partial",
       "scope": "Match default camera binding press and exact modifiers",
