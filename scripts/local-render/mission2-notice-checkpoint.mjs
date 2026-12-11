@@ -108,7 +108,19 @@ export default async function missionTwoNotice({ page, observeCheckpoint, output
   })
   const savedNotice = assertInstruction(disk)
   assert.equal(disk.turn, receipt.profile.checkpointAtStart.turn)
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
+    const { GameScene } = await import('/app/scene.ts')
+    // Hold the first real render while the closed badge is captured. Leave the saved World at 1x.
+    const start = GameScene.prototype.start
+    GameScene.prototype.start = function () {
+      GameScene.prototype.start = start
+      if (!start.call(this)) return false
+      cancelAnimationFrame(this.frame)
+      this.animate(performance.now())
+      cancelAnimationFrame(this.frame)
+      this.frame = 0
+      return true
+    }
     const main = document.querySelector('main')
     let fiber = main[Object.keys(main).find(key => key.startsWith('__reactFiber'))],
       store
@@ -134,22 +146,27 @@ export default async function missionTwoNotice({ page, observeCheckpoint, output
   const boundary = await page.evaluate(() => window.missionTwoLoadBoundary)
   assert.deepEqual(boundary, disk)
   await bindGame(page)
+  assert.equal((await live()).turn, disk.turn)
   await closedBadge(savedNotice.serial, 'first-resumed-unread-642.png')
-  const polls = await page.evaluate(async turn => {
-    const world = window.testStore.getWorld(),
-      { tick } = await import('/app/model.ts')
-    const next = turn + ((49 - (turn % 64) + 64) % 64)
-    if (world.turn > next || world.paused)
-      throw Error('Missed first eligible post-load poll: ' + world.turn)
-    const result = []
-    for (const old of [next, next + 64]) {
-      while (world.turn < old) tick(world, 1 / 12)
-      tick(world, 1 / 12)
-      result.push(window.observeMissionTwoNotice(world))
+  await page.evaluate(turn => {
+    const scene = window.testScene,
+      world = scene.world,
+      clock = scene.gameClock,
+      afterTurn = clock.afterTurn,
+      first = turn + ((49 - (turn % 64) + 64) % 64) + 1
+    window.missionTwoPolls = []
+    clock.afterTurn = () => {
+      afterTurn()
+      if (world.turn === first || world.turn === first + 64) {
+        window.missionTwoPolls.push(window.observeMissionTwoNotice(world))
+        if (world.turn === first + 64) clock.afterTurn = afterTurn
+      }
     }
-    window.testStore.update()
-    return result
+    scene.previous = null
+    scene.frame = requestAnimationFrame(scene.animate)
   }, disk.turn)
+  await page.waitForFunction(() => window.missionTwoPolls.length === 2, null, { timeout: 60000 })
+  const polls = await page.evaluate(() => window.missionTwoPolls)
   for (const sample of polls) {
     const notice = assertInstruction(sample)
     assert.equal(notice.serial, savedNotice.serial)

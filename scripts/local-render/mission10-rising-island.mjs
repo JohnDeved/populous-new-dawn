@@ -9,13 +9,21 @@ export default async function mission10Island({ page, output }) {
     () => window.testScene.world.flyby.flags & 1 || !window.testScene.world.inputMask
   )
   await settleOpeningMessages(page)
-  const framing = await page.evaluate(() => {
+  const framing = await page.evaluate(async () => {
+    const { tick } = await import('/app/model.ts')
     const scene = window.testScene
-    scene.world.speed = 0
+    const world = scene.world
+    const setupTurn = 120
+    if (world.turn > setupTurn) throw Error('Missed Mission 10 rally setup at turn ' + world.turn)
+    // Keep the first rally order on the same simulation turn across renderers.
+    tick(world, (setupTurn - world.turn) / 12)
+    if (world.turn !== setupTurn) throw Error('Mission 10 did not reach the rally setup turn')
+    world.speed = 0
     scene.focus({ x: -5, z: -73 })
     const gl = scene.renderer.getContext(),
       info = gl.getExtension('WEBGL_debug_renderer_info')
     return {
+      rallySetupTurn: world.turn,
       viewport: [innerWidth, innerHeight],
       renderer: gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),
     }
