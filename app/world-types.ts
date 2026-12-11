@@ -348,6 +348,7 @@ export type Tree = Point & {
   reservationTimer?: number
   burn?: BurningTree
   counter?: number
+  timberAge?: number
   growth?: number
   shake?: number
   shakeOrigin?: number

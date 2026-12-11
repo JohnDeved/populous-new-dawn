@@ -3131,6 +3131,19 @@ Rendering now applies this size to harvested trees as well as burning trees; bot
 share one calculation. Original delayed replant allocations, source ownership,
 non-person transfer consumers and precise tree lifecycle remain open.
 
+Dry loose timber has a separate lifetime. `004d58c0` drops model 11 in state 4.
+After each dispatch, `004a6480` increments its full-width age at +0x99. On visit
+10,800 it calls `004a6e20 → 004edcf0`. The retiring log leaves the active list
+and its land cell. A younger log in the same cell still supplies 100 wood through
+`004a77d0`. The probe below supplies a dry walkable landscape, carried wood and
+controller visits to the original executable. Only the drop sound is intercepted.
+The Mission 1 regression uses an actual Brave, regrown tree and second harvest.
+
+```sh
+python scripts/check-native-loose-timber-expiry.py /path/to/d3dpoptb.exe
+node --test tests/loose-timber-expiry.test.mjs
+```
+
 ```sh
 python scripts/check-native-timber.py /path/to/d3dpoptb.exe
 python scripts/check-native-timber.py /path/to/d3dpoptb.exe --record
