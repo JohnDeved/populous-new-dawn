@@ -36,12 +36,13 @@ inputs = {
     'levels/constant.dat': 'e905e513c798171d5540082565b8addc9f54e5851006b56e8d1976687ba42f24',
     'levels/levl2010.dat': '0b0e073e0214597db814d3b69ba565127ea3df58cf5f46e6796466b7059c9f5d',
     'levels/levl2010.hdr': '2576ff6cddb23ff12afe86c9fc5b8680a035947f1f1e583568c95ea8be4f7bbb',
-    'objects/objs0-0.dat': 'aa0f296cac5515814702d41c8253844495376ba885ac21475dfffd105b486d4b',
+    'objects/objs0-2.dat': 'e1af6bdf050608d7c1832700826bece72ca592abdff3ee9c2138c50ed8a8607d',
 }
 for path, digest in inputs.items():
     source = exe if path == 'd3dpoptb.exe' else exe.parent / path
     assert hashlib.sha256(source.read_bytes()).hexdigest() == digest, path
 level = (exe.parent / 'levels/levl2010.dat').read_bytes()
+# 0040c670 maps Mission 10's requested bank 0 to object bank 2.
 assert (exe.parent / 'levels/levl2010.hdr').read_bytes()[97] == 0
 record = struct.unpack_from('<BBBHH', level, 0x14043 + 161 * 55)
 assert record == (2, 5, 255, 7936, 3328), record
@@ -77,7 +78,7 @@ def run(cargo, third):
                     secondRef=read(order(SECOND) + 2, 'H'), thirdRef=read(order(THIRD) + 2, 'H'),
                     helper=read(order(SECOND) + 4, 'H'))
 
-    cpu.mem_write(OBJECTS, (exe.parent / 'objects/objs0-0.dat').read_bytes())
+    cpu.mem_write(OBJECTS, (exe.parent / 'objects/objs0-2.dat').read_bytes())
     write(0x895ec1, 'I', OBJECTS)
     write(THING_POOL + 4 * 109, 'I', TREE)
     write(THING_POOL + 4 * 120, 'I', P)
