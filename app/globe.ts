@@ -1,4 +1,5 @@
 import { multiplyShift16 } from './projection.ts'
+import constants from './original-constants.json' with { type: 'json' }
 import rules from './original-rules.json' with { type: 'json' }
 import type { Animation } from './animation.ts'
 
@@ -184,7 +185,17 @@ function circlePoints(origin: Point, radius: number) {
 
 // 0040b450 reads the model byte at 005a7082 + 50 * model. The Tower
 // has one slot. 0041f160 substitutes two cells for a zero result.
-const towerRanges = [0, 0, 4, 7, 5, 5, 8, 3, 0]
+const towerRanges = [
+  0,
+  0,
+  constants.BRAVE_DT_RADIUS,
+  constants.WARRIOR_DT_RADIUS,
+  constants.RELIGIOUS_DT_RADIUS,
+  constants.SPY_DT_RADIUS,
+  constants.SUPER_WARRIOR_DT_RADIUS,
+  constants.MEDICINE_MAN_DT_RADIUS,
+  0,
+]
 export function globeTowerRadius(model: number, height: number) {
   const base = towerRanges[model] ?? 0
   return (base + ((short(height) * 32 * base) >> 16) || 2) << 9
