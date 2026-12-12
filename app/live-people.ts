@@ -45,6 +45,7 @@ import {
 } from './model.ts'
 import {
   initializePersonState,
+  faceTribe,
   stateAfterFight,
   personAnimationObject,
   stepElectrocution,
@@ -53,6 +54,8 @@ import {
 import {
   consumePersonDisruption,
   damagePerson,
+  personIsDrowning,
+  stepDrowningPerson,
   regeneratePersonHealth,
   preparePersonTurn,
   stepPersonReaction,
@@ -680,6 +683,10 @@ function initializeLivePerson(w: World, u: Unit, ctx: ReturnType<typeof context>
     throw new Error('Legacy handoff contains an unowned native assignment')
   }
   initializePersonState(initWorld, p, {
+    drowning: () => {
+      sound(w, 0x11, u, p.id)
+      effect(w, 'splash', u)
+    },
     casting: () =>
       initializePersonCasting(p, !!castingCellObject(w, p), (person, object) =>
         setLivePersonAnimation(w, person as LivePerson, object)
@@ -1412,9 +1419,54 @@ export function stepOwnedLiveImpulse(w: World, u: Unit) {
 function stepLiveImpulseImpl(w: World, u: Unit, owned = false) {
   const p = u.flight!
   stepLivePhysicsImpl(w, u, p, owned)
+  // Keep the impulse owner through state 2 so rendering and checkpoint
+  // continuation use the same signed native height until recovery or death.
+  if (p.state === 2 && p.flags2 & 0x100000) {
+    // Use the same tribe view as initializeLivePerson. The simulation
+    // does not yet publish the player's actual camera to these fields.
+    faceTribe(
+      { instantFacing: false, tribes: w.manaTribes.map(() => ({ x: 0, y: 0, angle: 0 })) },
+      p,
+      {
+        releaseMotion: () => releasePersonRoute(w.motionRoutes, p),
+      }
+    )
+    const next = stepDrowningPerson(w.land, p, w.manaWorld.gameFlags, to =>
+      moveObjectInCells(w.objectCells, p, to)
+    )
+    Object.assign(u, browserPosition(p))
+    if (!next) return
+    p.flags2 = (p.flags2 & ~0x100000) >>> 0
+    if (next === 3) {
+      p.previousState = p.state
+      p.state = next
+      p.life = 0
+      u.hp = 0
+    } else changeLivePersonState(w, u, next, p)
+    p.flags2 = (p.flags2 & ~2) >>> 0
+    u.flight = undefined
+    u.lift = 0
+    return
+  }
   // Voluntary vehicle exits can be airborne through the live impulse flag
   // without destruction's forced-airborne bit. Keep their physics owner to landing.
   if (!(p.flags2 & 0x80000) && !(p.flags4 & 0x400) && u.fight?.action !== 'push') {
+    // Detached resting passengers with no retained command. A destroyed
+    // vehicle, queued route, or spell owns its own handoff.
+    if (
+      p.state === 30 &&
+      !p.vehicle &&
+      u.native === p &&
+      p.life > 0 &&
+      p.flags4 & 0x1000000 &&
+      !(p.flags4 & 0x800) &&
+      !(p.flags2 & 0x100000) &&
+      !currentPersonOrder(w.buildingOrders, p) &&
+      personIsDrowning(w.land, p)
+    ) {
+      changeLivePersonState(w, u, 2, p)
+      return
+    }
     u.flight = undefined
     if (
       u.native === p &&

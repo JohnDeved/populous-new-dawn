@@ -63,20 +63,29 @@ test('supplied passengers retain actual prepared Mission22 unload trajectories u
    assert.deepEqual(retained.velocity,{x:-118,y:60,z:-109})
   }
   let turns=0
-  for(;u.flight&&turns<200;turns++)stepLiveImpulse(w,u)
+  for(;u.flight&&turns<200;turns++){
+   stepLiveImpulse(w,u)
+   if(model===1&&turns===3){
+    assert.deepEqual([retained.x,retained.y,retained.h],[9878,5761,0])
+    assert.equal(supportsFollower(w,u),false)
+    assert.equal(retained.life,1000)
+    assert.equal(retained.state,2)
+    assert.equal(u.hp,50)
+    assert.equal(u.flight,retained)
+   }
+  }
   assert.ok(turns>1,`model${model}: impulse must not be discarded on its first tick`)
   assert.equal(u.flight,undefined)
   assert.equal(retained.flags4&0x400,0)
-  assert.equal(retained.life,1000)
   if(model===1) {
-   // The prepared seat launches toward a valid exit, but this supplied direct
-   // unload settles in water first. The existing adapter clears browser HP;
-   // native life remains positive. This is not native death parity.
-   assert.equal(turns,4)
-   assert.deepEqual([retained.x,retained.y,retained.h],[9878,5761,0])
+   assert.equal(turns,20)
+   assert.deepEqual([retained.x,retained.y,retained.h],[10290,6233,-256])
+   assert.equal(retained.state,3)
+   assert.equal(retained.life,0)
    assert.equal(supportsFollower(w,u),false)
    assert.equal(u.hp,0)
   } else {
+   assert.equal(retained.life,1000)
    assert.equal(turns,5)
    assert.deepEqual([retained.x,retained.y,retained.h],[46336,15298,931])
    assert.equal(supportsFollower(w,u),true)
