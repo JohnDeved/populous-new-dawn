@@ -1442,7 +1442,7 @@ export function stepLiveFallingRest(w: World, u: Unit): boolean {
     u.tree !== null ||
     u.work !== null ||
     u.inside !== null ||
-    u.target != null ||
+    (u.target !== undefined && u.target !== null) ||
     u.team === 'wild' ||
     currentPersonOrder(w.buildingOrders, p) ||
     // A return to the anchor (19 → 17) still needs motion on level ground.
