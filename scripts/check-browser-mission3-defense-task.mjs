@@ -53,7 +53,9 @@ const receipt = await runLocalBrowser(options, async ({ page, openMission, outpu
       window.defenseSlot = slot
       window.defenderId = defender.id
     }
-    scene.focus({ x: -17, z: -108 })
+    // The defender is recruited outside the intruder's view. In a historical
+    // before capture, use the matching recruitment location without an actor.
+    scene.focus(defender ?? { x: -52.921875, z: -93.39453125 })
     window.testStore.update()
     scene.animate(scene.previous)
     cancelAnimationFrame(scene.frame)
@@ -106,7 +108,7 @@ const receipt = await runLocalBrowser(options, async ({ page, openMission, outpu
         if (defender.x !== start.x || defender.z !== start.z) moved = true
       }
       if (!ordered || !moved) throw Error('Defender failed to issue original movement and move')
-      scene.focus({ x: -17, z: -108 })
+      scene.focus(defender)
       window.testStore.update()
       scene.animate(scene.previous)
       cancelAnimationFrame(scene.frame)
