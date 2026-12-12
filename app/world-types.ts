@@ -469,6 +469,7 @@ export type CampaignAI = ScriptState &
     spellEntries: { model: number; mana: number; range: number; people: number; mode: number }[]
     reincarnation: boolean
     includeIncompleteBuildings: boolean
+    timberSearch?: { inner: number; outer: number; center: number }
     pendingCommands: { opcode: number; args: number[] }[]
     trainingSelections: number[][]
     // Previous completed object turn's class-2 membership; retain object aliases.

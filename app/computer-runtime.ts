@@ -93,7 +93,8 @@ import {
   nativeSpellRange,
   reservedSpellMana,
 } from './spell-casting.ts'
-import { clearLivePath, planLivePath } from './live-pathfinding.ts'
+import { restingCellCollision } from './person-collision.ts'
+import { buildLiveResourceRoute, clearLivePath, planLivePath } from './live-pathfinding.ts'
 import { nativeCellPoint, browserPosition } from './world-coordinates.ts'
 import {
   requestConvertTask,
@@ -2024,9 +2025,9 @@ function availableForHousing(u: Unit) {
   )
 }
 
-// 004e5950 / 004f8cb0. Mission 1 Red's first pass over ordinary
+// 004e5950 / 004f8cb0. Mission 1 Red and Mission 9 Yellow's first pass over ordinary
 // followers. The separate search for already housed people is unbound.
-function requestMission1Housing(w: World, tribe: number) {
+function requestHousing(w: World, tribe: number) {
   const { ai } = w
   if (!(ai.states & 8) || ai.tasks.some(t => t.flags & 1 && t.type === 3)) return false
   const free = ai.tasks.filter(t => !(t.flags & 1))
@@ -2064,7 +2065,7 @@ function requestMission1Housing(w: World, tribe: number) {
 
 // 004f8b30. Prefer a nearby small or medium Hut with one vacancy,
 // then the nearest within ten cells, then the last eligible home.
-function mission1Home(w: World, origin: number) {
+function findVacantHome(w: World, origin: number) {
   let last = 0,
     nearest = 0,
     best = 100,
@@ -2095,7 +2096,7 @@ function mission1Home(w: World, origin: number) {
 }
 
 // 004c81a0. The order and entry controller own travel and admission.
-function stepMission1Housing(w: World, tribe: number, index: number) {
+function stepHousing(w: World, tribe: number, index: number) {
   const { ai } = w,
     task = ai.tasks[index]
   if (task.flags & 2 || task.phase === 3) {
@@ -2114,7 +2115,7 @@ function stepMission1Housing(w: World, tribe: number, index: number) {
       return
     }
     task.origin = ((p.x >>> 8) & 254) | (p.y & 0xfe00)
-    task.target = mission1Home(w, task.origin)
+    task.target = findVacantHome(w, task.origin)
     task.phase = task.target ? 4 : 3
   } else if (task.phase === 4) {
     if (acquireSelection(ai, index)) task.phase = 5
@@ -2166,9 +2167,150 @@ function stepMission1Housing(w: World, tribe: number, index: number) {
   }
 }
 
+// 004e5810. The fallback is the loaded tribe origin until a base exists.
+function matakOrigin(w: World) {
+  const p = nativePosition(w, campaignPosition(w, 'yellow'))
+  return w.ai.constructionBase ?? ((p.x >>> 8) & 254) | (p.y & 0xfe00)
+}
+
+function requestMatakTimber(w: World, slot: number) {
+  const { ai } = w,
+    search = ai.timberSearch
+  if (
+    !search ||
+    !(ai.flags & 0x20000) ||
+    !(ai.states & 2) ||
+    ai.tasks.filter(t => t.flags & 1 && t.type === 1).length >= 2
+  )
+    return false
+  const { inner, outer, center } = search
+  const start = 4 * (inner - 1) * inner
+  Object.assign(ai.tasks[slot], {
+    type: 1,
+    flags: ((ai.tasks[slot].flags & ~2) | 1) >>> 0,
+    phase: 0,
+    origin: center || matakOrigin(w),
+    target: 0,
+    members: [],
+    // The limit is compared directly to the running index, once per visit.
+    requested: start & 65535,
+    remaining: (4 * (outer + 1) * outer - start - 1) & 65535,
+  })
+  return true
+}
+
+// 004c7a60 / 004f89d0. Opening scenery branch only. An already-loaded
+// carrier and a building at the return point have different native paths.
+function stepMatakTimber(w: World, tribe: number, index: number) {
+  const { ai } = w,
+    task = ai.tasks[index]
+  const release = () => {
+    restoreComputerSelection(w, index)
+    releaseSelection(ai, index)
+    task.members.length = 0
+    task.phase = 3
+  }
+  if (task.flags & 2 || task.phase === 3) {
+    release()
+    task.flags &= ~3
+    return
+  }
+  if (!task.phase) task.phase = 2
+  if (task.phase === 2) {
+    if (task.requested > task.remaining) {
+      task.phase = 3
+      return
+    }
+    const cells = new Map<number, ReturnType<typeof nativePosition>[]>()
+    for (const tree of w.trees) {
+      if (!(rules.sceneryResourceFlags[tree.model] & 4) || tree.logs <= 0) continue
+      const p = nativePosition(w, tree)
+      const cell = ((p.x >>> 8) & 254) | (p.y & 0xfe00)
+      const list = cells.get(cell)
+      if (list) list.push(p)
+      else cells.set(cell, [p])
+    }
+    for (let i = 0; i < 40; i++) {
+      const cell = spiralCell(task.origin, task.requested++, 0)
+      const targets = cells.get(cell)
+      if (!targets) continue
+      const k = nativeCellIndex(cell)
+      const category = w.land.categories[k] & 15,
+        flags = w.land.flags[k]
+      if (
+        !(rules.terrainCategoryFlags[category] & 1) ||
+        !targets.some(p => !restingCellCollision({ category, flags }, w.land.walkMasks[0], p, true))
+      )
+        continue
+      task.target = cell
+      task.phase = 4
+      break
+    }
+    return
+  }
+  if (task.phase === 4) {
+    if (acquireSelection(ai, index)) task.phase = 7
+    return
+  }
+  if (task.phase === 7) {
+    // At most two attempts. Reaching two on the second attempt leaves the
+    // phase change for the next dispatch. One worker may proceed alone.
+    const selection = computerSelectionWorld(w, tribe, true)
+    for (let i = 0; i < 2; i++) {
+      const id =
+        task.members.length < 2
+          ? selectComputerPerson(selection.world, 2, 2, -1, 1, task.origin, 0x20)
+          : null
+      if (id === null) {
+        if (!task.members.length) return release()
+        ai.commandDelay = 20
+        task.phase = 6
+        return
+      }
+      selection.world.people = selection.world.people.filter(p => p.id !== id)
+      const u = w.units.find(u => u.id === id)
+      const p = u?.native
+      if (!u || !p || u.inside !== null || u.entry || task.members.includes(id)) continue
+      p.flags3 = selection.world.units.get(id)!.flags3
+      const target = { x: ((task.target & 254) + 1) << 8, y: (task.target & 0xfe00) + 256 }
+      if (!buildLiveResourceRoute(w, u, p, target)) {
+        p.flags4 = (p.flags4 & ~0x10000000) >>> 0
+        continue
+      }
+      changeLivePersonState(w, u, 14)
+      task.members.push(id)
+      ai.trainingSelections[index].push(id)
+    }
+    if (!task.members.length) release()
+    return
+  }
+  if (task.phase === 6) {
+    task.phase = 8
+    return
+  }
+  if (task.phase === 8) {
+    const team = computerAttackUnits(w, index).filter(u => u.native?.state === 14)
+    if (team.length) {
+      const home = matakOrigin(w)
+      for (const [model, cell] of [
+        [7, task.target],
+        [3, home],
+        [9, home],
+      ]) {
+        const order = emptyPersonOrder()
+        writePersonOrder(order, model, 0, cell, 0)
+        appendLiveOrders(w, team, order, model === 7)
+      }
+    }
+    release()
+  }
+}
+
 export function stepComputerTasks(w: World, tribe: number) {
   const level = missionData(w.outcome.level).level
-  const earlyResponse = w.outcome.level >= 1 && w.outcome.level <= 3
+  const matakTimber = w.outcome.level === 9 && tribe === 2 && !!w.ai.timberSearch
+  const housing = matakTimber || (w.outcome.level === 1 && tribe === 1)
+  const earlyResponse = matakTimber || (w.outcome.level >= 1 && w.outcome.level <= 3)
   if (earlyResponse) {
     //0x461f90 invalidates targets even when another task gets this turn's visit.
     for (const task of w.ai.tasks) {
@@ -2232,8 +2374,8 @@ export function stepComputerTasks(w: World, tribe: number) {
             return requestMission2Tower(w, tribe)
           if (id === 3) return produceMissionTraining(w, tribe)
           if (id === 4 && redWorkshop) return requestMission19Boat(w, tribe)
-          if (id === 5 && w.outcome.level === 1 && tribe === 1)
-            return requestMission1Housing(w, tribe)
+          if (id === 11 && matakTimber) return requestMatakTimber(w, slot)
+          if (id === 5 && housing) return requestHousing(w, tribe)
           // Other producer bodies remain
           // unbound. Count unsuccessful adapter visits without inventing tasks.
           return false
@@ -2249,8 +2391,8 @@ export function stepComputerTasks(w: World, tribe: number) {
   if (phase !== 'dispatch') return
   dispatchComputerTask(w.ai, index => {
     const task = w.ai.tasks[index]
-    if (w.outcome.level === 1 && tribe === 1 && task.type === 3)
-      return stepMission1Housing(w, tribe, index)
+    if (matakTimber && task.type === 1) return stepMatakTimber(w, tribe, index)
+    if (housing && task.type === 3) return stepHousing(w, tribe, index)
     if (task.type === 16) return stepBoatStaffing(w, tribe, index)
     if (earlyResponse && task.type === 9) {
       const cleanup = stepEarlyResponseTask(w.ai, index, {

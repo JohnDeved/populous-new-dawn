@@ -1751,7 +1751,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       if (
         u.native &&
         (u.native.guardInputPending ||
-          [3, 6, 7, 16, 22, 27, 30, 33].includes(activeOrder?.model ?? 0) ||
+          [3, 6, 7, 9, 16, 22, 27, 30, 33].includes(activeOrder?.model ?? 0) ||
           // Command 25 (a route of 2+ area-guard points) shares the command-3
           // movement body and repeats (0x4366b0) for every tribe, including
           // computer marker patrols normalized by 0x43b010.
