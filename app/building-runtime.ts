@@ -414,14 +414,32 @@ function releasePrisonAttackers(w: World, b: Building) {
 }
 
 // 00408ed0 visits the footprint after the shake clock and before damage.
-// An empty footprint cannot contain an eligible attacker. Leave occupied
-// footprints alone until the full hostility and state filters are connected.
+// A registered person of the Hut’s own tribe cannot sustain the assault.
 export function stepHutAssault(w: World, b: Building) {
   const state = b.damageState
   if (b.kind !== 'hut' || !state || !(state.buildingFlags & 16) || b.counter & 3) return
   if (state.buildingFlags & 2 && !(random(w.cosmeticRandom) & 3)) sound(w, 0x34, b)
   const cells = buildingFootprintCells(buildingPose(b))
-  if (cells.some(i => w.objectCells.heads[i])) return
+  for (const cell of cells) {
+    let previous = 0
+    for (let id = w.objectCells.heads[cell]; id; ) {
+      if (w.capacityPolicy?.mode !== 'scalable') return
+      const object = w.objectCells.objects.get(id)
+      if (!object || object.id !== id || object.cellPrevious !== previous) return
+      const unit = w.units.find(u => u.id === id)
+      if (!unit || unit.team !== b.team) return
+      const person = unit.native === object ? unit.native : unit.fight?.motion
+      if (
+        !person ||
+        person !== object ||
+        person.class !== 1 ||
+        person.tribe !== tribeForTeam(b.team)
+      )
+        return
+      previous = id
+      id = object.cellNext
+    }
+  }
   // Followers without an active native controller may lack a cell link.
   for (const u of w.units) {
     if (u.hp <= 0 || u.inside !== null || w.objectCells.objects.has(u.id)) continue
