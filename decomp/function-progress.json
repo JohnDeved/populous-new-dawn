@@ -867,32 +867,43 @@
     },
     {
       "address": "00409f90",
-      "status": "missing",
+      "status": "partial",
       "scope": "Emit the model-relative workshop approach in the reached work substate",
       "sources": [
-        "app/building-runtime.ts"
+        "app/training.ts",
+        "app/live-building-entry.ts",
+        "app/live-boat-workshop.ts",
+        "app/building-shapes.ts",
+        "app/person-routes.ts"
       ],
       "evidence": [
         "decomp/generated/00409f90.c",
-        "decomp/generated/004da5b0.c",
-        "engineering/function-audit-p46.md"
+        "decomp/generated/00434610.c",
+        "decomp/research/mission9-boat-house.md",
+        "scripts/check-native-workshop-funding.py",
+        "tests/boat-workshop-funding.test.mjs",
+        "scripts/local-render/mission15-workshop.mjs"
       ],
-      "limits": "Original command 8 substate 11 mode 0x2f calls the distinct position helper and writes movement destinations. Controlled actual port entry preserves all three sentinel pairs and reentry bit. Not natural ingress, other models or a second separate gameplay bug."
+      "limits": "Model 13 only. Original command 8 writes all three movement pairs for four supplied rotations. Mission 15 building 120 reaches (52992,5888) at angle 1536 on the first work visit. Other models, random work offsets and original travel remain open."
     },
     {
       "address": "0040a0a0",
-      "status": "missing",
+      "status": "partial",
       "scope": "Initialize the support height of a newly admitted Boat House worker from the model table",
       "sources": [
+        "app/training.ts",
         "app/live-building-entry.ts",
-        "app/person-physics.ts",
-        "app/world-turn.ts"
+        "app/live-boat-workshop.ts"
       ],
       "evidence": [
         "decomp/generated/0040a0a0.c",
-        "engineering/function-audit-p59.md"
+        "decomp/generated/00434610.c",
+        "decomp/research/mission9-boat-house.md",
+        "scripts/check-native-workshop-funding.py",
+        "tests/boat-workshop-funding.test.mjs",
+        "scripts/local-render/mission15-workshop.mjs"
       ],
-      "limits": "Native workshop admission initializes the support word through this model lookup; original model 13 returns 70. Exact M15 accepted public staffing order puts Brave 76 in Boat House 120 at T138 through T737, but its support height is zero. Supplying only the existing support field with 70 at admission persists during staffing. Both commanded arms produce a vehicle at T738; no-command control stays in Hut 119. Scope covers initialization only, not missing data, production, exit or visuals."
+      "limits": "Mission 15 model 13. Admission leaves support zero in substate 10. The next command visit sets 70 in substate 11. The native fixture supplies arrival and intercepts pose output. No other models, full physics or rendered height claim."
     },
     {
       "address": "0040a0c0",
@@ -12234,20 +12245,22 @@
     },
     {
       "address": "004da5b0",
-      "status": "missing",
+      "status": "partial",
       "scope": "Restart a zero-auxiliary workshop command-8 upon substate 11",
       "sources": [
         "app/training.ts",
         "app/live-building-entry.ts",
-        "app/world-turn.ts"
+        "app/live-boat-workshop.ts"
       ],
       "evidence": [
         "decomp/generated/004da5b0.c",
-        "decomp/research/2026-12-06-live-hut-boat-person-and-followers-assessment.md",
-        "scripts/acceptance/p44/workshop.mjs",
-        "scripts/acceptance/p44/public-m15.mjs"
+        "decomp/generated/00434610.c",
+        "decomp/research/mission9-boat-house.md",
+        "scripts/check-native-workshop-funding.py",
+        "tests/boat-workshop-funding.test.mjs",
+        "scripts/local-render/mission15-workshop.mjs"
       ],
-      "limits": "Controlled M10 substate 11 did not restart; separate ordinary M15 admission stayed at 10 until exit. Original branch statically checked; no whole-workshop or soldier-training parity claim."
+      "limits": "Mission 15 Boat House only. Command 8 clears the fetch byte, resets the timer, targets the dock in phase 47 and advances to 48 on the next even visit. Original arrival is supplied. Whole workshop scheduling, Balloon Huts and original campaign timing remain open."
     },
     {
       "address": "004db980",

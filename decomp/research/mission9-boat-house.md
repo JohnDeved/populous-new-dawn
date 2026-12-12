@@ -148,3 +148,35 @@ Node tests separately exercise an empty timber grid, a changed order,
 durable reload in a fresh store and rejection of incompatible saves.
 These checks do not establish original campaign path durations, a full
 native Mission 9 playthrough, or class 6 preview rendering.
+
+## First work visit in Mission 15
+
+The funding change in [#1466](https://github.com/JohnDeved/populous-new-dawn/pull/1466)
+also connected three previously missing workshop behaviors. The initial
+admission and the first work visit are separate. Moving the height write
+one turn earlier would disagree with the original.
+
+Run the funding probe above and inspect `admissionFields` and `admission`.
+For the port, run
+`node --experimental-strip-types --test tests/boat-workshop-funding.test.mjs`.
+The first case selects Brave 76 on turn 82 and commands Boat House 120.
+Its pose is object 83, angle 1536, anchor (53248,5632).
+
+| Visit | Original command 8 and game store |
+| --- | --- |
+| 138 | Enter the first slot in substate 10 with support 0 and timer 256. The entrance goal is (53504,5888). |
+| 139 | Enter substate 11, reset the timer and start phase 47 with support 70. All three destination pairs become (52992,5888). |
+| 140 | Keep support 70 and advance to phase 48 with bit 0x10 set. |
+
+The probe supplies the final arrival at the entrance and the three counter
+values. [00434610](../generated/00434610.c) runs the admission and dispatches
+[004da5b0](../generated/004da5b0.c). The stale fetch byte and phase in the
+fixture check the reset. Three rotated controls also begin without the restart
+bit. The model lookup, shape offset and direct movement writes execute in the
+original. The shared fixture intercepts animation output at 004d4040.
+These inputs do not establish original travel time or original pixels.
+
+The Mission 15 rendered scenario uses camera-assisted clicks on an available
+Blue Brave and the same Boat House. It checks the first two staffed visits
+relative to the click, then compares the saved stock, goals, support and
+other sampled fields through boarding. The clicked worker and turns can vary.

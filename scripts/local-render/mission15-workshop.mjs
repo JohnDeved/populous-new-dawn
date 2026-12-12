@@ -11,9 +11,12 @@ export default async function workshop({ page, output }) {
   await bindGame(page)
   await settleOpeningMessages(page)
   const resume = page.getByRole('button', { name: 'Resume game', exact: true })
-  if (await resume.isVisible()) await resume.click()
+  // The unassigned Braves go indoors while the camera is framing candidates.
+  // Use the player's pause control so the clicked worker stays under the pointer.
+  if (!(await resume.isVisible()))
+    await page.getByRole('button', { name: 'Pause game', exact: true }).click()
   await page.waitForFunction(
-    () => !window.testScene.world.paused && !window.testScene.world.inputMask
+    () => window.testScene.world.paused && !window.testScene.world.inputMask
   )
   const pick = async person =>
     page.evaluate(async person => {
@@ -31,8 +34,21 @@ export default async function workshop({ page, output }) {
       for (const obj of candidates.slice(0, 12)) {
         s.focus(obj)
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-        const rect = s.renderer.domElement.getBoundingClientRect(),
-          p = s.screen(obj)
+        const rect = s.renderer.domElement.getBoundingClientRect()
+        if (person) {
+          // Aim at the drawn sprite, then let the live picker reject occluded Braves.
+          const bounds = s.picking.personBounds(obj.id, rect)
+          if (!bounds) continue
+          const x = rect.left + bounds.x + bounds.width / 2
+          const y = rect.top + bounds.y + bounds.height / 2
+          if (
+            document.elementFromPoint(x, y) === s.renderer.domElement &&
+            s.pickUnit({ clientX: x, clientY: y })?.id === obj.id
+          )
+            return { id: obj.id, x, y, turn: w.turn }
+          continue
+        }
+        const p = s.screen(obj)
         for (let radius = 0; radius < 85; radius += 3)
           for (let k = 0; k < 24; k++) {
             const x = Math.round(
@@ -44,7 +60,7 @@ export default async function workshop({ page, output }) {
             const e = { clientX: x, clientY: y }
             if (document.elementFromPoint(x, y) !== s.renderer.domElement) continue
             const hit = s.pickUnit(e)
-            if (person ? hit?.id === obj.id : !hit && s.pickWorldObject(e)?.id === obj.id)
+            if (!hit && s.pickWorldObject(e)?.id === obj.id)
               return { id: obj.id, x, y, turn: w.turn }
           }
       }
@@ -52,6 +68,11 @@ export default async function workshop({ page, output }) {
     }, person)
   const unit = await pick(true)
   await page.mouse.click(unit.x, unit.y)
+  assert.deepEqual(await page.evaluate(() => window.testScene.world.selected), [unit.id])
+  await resume.click()
+  await page.waitForFunction(
+    () => !window.testScene.world.paused && window.testScene.world.turn >= 26
+  )
   assert.deepEqual(await page.evaluate(() => window.testScene.world.selected), [unit.id])
   const building = await pick(false)
   const before = await page.evaluate(
@@ -84,7 +105,9 @@ export default async function workshop({ page, output }) {
           wood: w.trees.find(t => t.id === p?.target)?.logs,
           timer: b.timer,
           constructionLogs: b.logs,
+          substate: p?.substate,
           support: p?.supportHeight,
+          goal: [p?.goalX, p?.goalY],
           workerTree: u.tree,
           vehicle: v?.id,
           passengers: v?.passengers.slice(),
@@ -159,7 +182,15 @@ export default async function workshop({ page, output }) {
   assert.ok(trace.input.trusted && trace.input.tag === 'CANVAS')
   assert.ok(trace.rows.every((row, i, rows) => !i || row.turn === rows[i - 1].turn + 1))
   const staff = trace.rows.filter(r => r.inside === building.id)
-  assert.ok(staff.length)
+  assert.ok(staff.length >= 2)
+  const [admitted, started] = staff
+  assert.equal(admitted.substate, 10)
+  assert.equal(admitted.support, 0)
+  assert.deepEqual(admitted.goal, [53504, 5888])
+  assert.equal(started.substate, 11)
+  assert.equal(started.phase, 47)
+  assert.equal(started.support, 70)
+  assert.deepEqual(started.goal, [52992, 5888])
   const launch = trace.rows.find(r => r.vehicle)
   assert.ok(launch)
   assert.equal(launch.model, 1)
