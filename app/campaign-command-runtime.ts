@@ -189,15 +189,16 @@ export function campaignCommand(
   }
   if (opcode === 1142) {
     const record = read(args[0])
-    // Native highlights UI record 41 for Tutorial operand 16. The browser has no
-    // separate record; its existing Shaman box and direct selection remain live.
+    // 00491810 maps Tutorial operand 16 to the Shaman portrait (record 41).
     if (
-      w.outcome.level === tutorialLevel &&
-      record === 16 &&
-      (args[1] === 1022 || args[1] === 1023)
+      w.outcome.level !== tutorialLevel ||
+      record !== 16 ||
+      (args[1] !== 1022 && args[1] !== 1023)
     )
-      return
-    throw new RangeError('Unsupported tutorial interface highlight')
+      throw new RangeError('Unsupported tutorial interface highlight')
+    if (args[1] === 1022) w.tutorialHighlight = 41
+    else delete w.tutorialHighlight
+    return
   }
   if (opcode === 1143) {
     if (w.outcome.level === tutorialLevel && read(args[0]) === 2) return

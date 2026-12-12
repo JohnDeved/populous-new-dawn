@@ -55,7 +55,9 @@ async function modalState(page) {
       turn: world.turn,
       selected: [...world.selected],
       camera: { ...scene.cameraPosition, zoom: scene.viewZoom, preset: scene.viewPreset },
-      focused: document.activeElement?.closest?.('.campaign-messages details')?.dataset.messageSerial ?? null,
+      focused:
+        document.activeElement?.closest?.('.campaign-messages details')?.dataset.messageSerial ??
+        null,
     }
   })
 }
@@ -76,6 +78,23 @@ async function waitForOpenBox(page, pattern) {
   )
   return state
 }
+// Sample the four left edges on the live logical portrait canvas. This
+// distinguishes the authored cue from ordinary hover and selection paint.
+async function checkPortraitHighlight(page, active) {
+  const { frame, record, alpha } = await page.evaluate(() => {
+    const scene = window.testScene,
+      ctx = scene.portrait.getContext('2d')
+    return {
+      frame: scene.gameClock.animationFrame,
+      record: scene.world.tutorialHighlight,
+      alpha: [28, 29, 30, 31].map(x => ctx.getImageData(x, 125, 1, 1).data[3]),
+    }
+  })
+  const peak = (9 + Math.abs((frame % 12) - 6)) * 16
+  assert.equal(record, active ? 41 : undefined)
+  assert.deepEqual(alpha, active ? [peak - 144, peak - 96, peak - 48, peak] : [0, 0, 0, 0])
+}
+
 async function screenshot(page, name) {
   if (artifacts) await page.screenshot({ path: `${artifacts}/${name}.png` })
 }
@@ -104,7 +123,9 @@ try {
       drawMode: window.testScene.world.drawMode,
       overview: window.testScene.overviewActive,
       stage: window.testScene.world.ai.variables[9],
-      rendered: window.testScene.world.units.every(unit => window.testScene.unitMeshes.has(unit.id)),
+      rendered: window.testScene.world.units.every(unit =>
+        window.testScene.unitMeshes.has(unit.id)
+      ),
     })),
     { level: 79, drawMode: 2, overview: true, stage: 1, rendered: true }
   )
@@ -122,7 +143,10 @@ try {
   const welcome = await closeOpenMessagesWithEnter(page)
   assert.deepEqual(welcome.after, { drawMode: 2, overview: true, overviewStage: null, stage: 1 })
   assert.deepEqual(
-    await page.evaluate(() => ({ paused: window.testScene.world.paused, modal: window.testScene.messageModal })),
+    await page.evaluate(() => ({
+      paused: window.testScene.world.paused,
+      modal: window.testScene.messageModal,
+    })),
     { paused: false, modal: false },
     'closing the box resumes the game'
   )
@@ -211,11 +235,17 @@ try {
   // Focus edge case: the new box opened while the old summary held focus. Enter
   // must close the new box, not reopen the old message.
   const shamanBox = await waitForOpenBox(page, /Left-click on the Shaman directly/)
+  await checkPortraitHighlight(page, true)
+  await screenshot(page, 'tutorial-portrait-highlight')
   assert.equal(shamanBox.focused, null, 'the stale summary no longer holds focus')
   await page.keyboard.press('Enter')
   const afterShamanBox = await modalState(page)
   assert.deepEqual(
-    { open: afterShamanBox.open, paused: afterShamanBox.paused, modal: afterShamanBox.messageModal },
+    {
+      open: afterShamanBox.open,
+      paused: afterShamanBox.paused,
+      modal: afterShamanBox.messageModal,
+    },
     { open: [], paused: false, modal: false },
     'Enter closes the new box and does not reopen the old message'
   )
@@ -291,6 +321,7 @@ try {
     () => document.querySelectorAll('.campaign-messages details[open]').length === 1
   )
   const switched = await waitForOpenBox(page, /Left-click on the Shaman directly/)
+  await checkPortraitHighlight(page, false)
   await screenshot(page, 'tutorial-single-box-after-switch')
   await page.keyboard.press('Enter')
   await page.waitForFunction(() => !window.testScene.messageModal && !window.testScene.world.paused)
@@ -352,7 +383,9 @@ try {
   const menu = page.getByRole('dialog', { name: 'Game menu', exact: true })
   await menu.waitFor()
   assert.deepEqual(
-    await menu.locator('nav button').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label'))),
+    await menu
+      .locator('nav button')
+      .evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label'))),
     ['Continue Game', 'Options', 'Quit Game', 'Back']
   )
   await menu.getByRole('button', { name: 'Quit Game', exact: true }).click()
@@ -360,8 +393,17 @@ try {
   await page.getByRole('dialog', { name: 'Main menu', exact: true }).waitFor()
   assert.equal(await page.locator('.world-viewport canvas').count(), 0)
   assert.deepEqual(errors, [])
-  console.log('Closed with Enter:', JSON.stringify({ welcome: welcome.closed, lesson: lesson.closed, beforeExit: beforeExit.closed }))
-  console.log('PASS: Tutorial modal lesson boxes (pause, refused input, focus edge, one box), Enter-closes-lesson, camera, Shaman selection, Obelisk worship, and normal exit')
+  console.log(
+    'Closed with Enter:',
+    JSON.stringify({
+      welcome: welcome.closed,
+      lesson: lesson.closed,
+      beforeExit: beforeExit.closed,
+    })
+  )
+  console.log(
+    'PASS: Tutorial modal lesson boxes (pause, refused input, focus edge, one box), Enter-closes-lesson, camera, Shaman selection, Obelisk worship, and normal exit'
+  )
 } finally {
   await browser.close()
 }
