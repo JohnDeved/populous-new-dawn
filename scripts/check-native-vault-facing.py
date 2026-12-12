@@ -66,14 +66,11 @@ write(0x890394, 'II', b, trigger)
 write(trigger + 0x2a, 'BB', 6, 6)
 write(trigger + 0x9a, 'i', 100)
 cases, expected = [], []
-for phase, angle, anchor, offset, flags in itertools.product(
+for phase, angle, anchor, offset, flags, prior in itertools.product(
     (2, 8), range(0, 2048, 512), [(57856, 31744), (0, 0), (65024, 65024)],
-    [(253, -767), (255, -770), (-11, 0), (256, 256)], (0, 128, 0x8000, 0x8080)
+    [(253, -767), (255, -770), (-11, 0), (256, 256)], (0, 128, 0x8000, 0x8080), (0, 0x10000)
 ):
-    # Supply the phase-7 ownership bit which 0043c7a0 also writes on
-    # phase 8. This compares facing, not the separate selection lifecycle.
-    if phase == 8:
-        flags |= 0x10000
+    flags |= prior
     cpu.mem_write(p, bytes(256))
     cpu.mem_write(b, bytes(256))
     x, y = [(a + d) & 65535 for a, d in zip(anchor, offset)]

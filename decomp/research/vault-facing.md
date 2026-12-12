@@ -37,13 +37,13 @@ speed and faces the wrapped building interior. The prayer visit requests
 row 3 of the model table, object 744 for the Shaman. Closing stops movement,
 selects the standing object and turns toward the interior again.
 
-The 384 cases supply first visits, goals, bank poses, direction flags, an
+The 768 cases supply first visits, goals, bank poses, direction flags, an
 unreferenced classic route and frame zero. No animation clock or complete
 original campaign is executed. A separate difference surfaced when starting
 phase 8 without flags2 bit 0x10000. The original applies this bit and flags4
-selection changes in phases 4–8. Here the bit is supplied as it would be
-after phase 7. Selection, interruption while inside, and native visibility
-flags require a separate caller comparison.
+selection changes in phases 4–8. The expanded check covers both
+values of the bit on entry. See [the selection follow-up](vault-selection.md)
+for the separate phase and selection comparison.
 
 ## Timing
 
