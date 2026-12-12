@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
+import { setCampaignViewport } from '../scripts/tutorial-browser/m2-pointer-f8.mjs'
 import { assertDelayedCampaignCallbacks } from '../scripts/tutorial-browser/campaign-message-ownership.mjs'
 
 const checks = { summaryRejected: true, summaryPreserved: true, dismissPreserved: true, togglePreserved: true, oldSlotPreserved: true, currentSlotPreserved: true }
@@ -135,4 +136,34 @@ test('toggle replay uses the captured handler and witnesses a closed live modal 
     assert.equal(receipt.preserved, !mutate)
     if (mutate) assert.throws(() => assertDelayedCampaignCallbacks({ ...checks, togglePreserved: receipt.preserved }))
   }
+})
+test('only the two introductions use the smaller callback viewport and actual dimensions are checked', async () => {
+  const full = { width: 1440, height: 1000 }
+  let viewport
+  const page = {
+    async setViewportSize(size) { viewport = size },
+    async evaluate(read) {
+      return { ...runInNewContext(`(${read.toString()})()`, { innerWidth: viewport.width, innerHeight: viewport.height }) }
+    },
+  }
+  assert.deepEqual(await setCampaignViewport(page), { width: 960, height: 540 })
+  assert.deepEqual(await setCampaignViewport(page, full), full)
+  page.setViewportSize = async () => {}
+  await assert.rejects(setCampaignViewport(page), assert.AssertionError)
+
+  const first = readFileSync(new URL('../scripts/tutorial-browser/m2-pointer-f8.mjs', import.meta.url), 'utf8')
+  const second = readFileSync(new URL('../scripts/tutorial-browser/campaign-message-ownership.mjs', import.meta.url), 'utf8')
+  const ordered = (source, steps) => {
+    let index = -1
+    for (const step of steps) {
+      index = source.indexOf(step, index + 1)
+      assert.notEqual(index, -1, step)
+    }
+  }
+  ordered(first, ['await load.click()', 'if (campaignCallbacks) report.introViewport = await setCampaignViewport(page)',
+    'await settleOpeningMessages(page)', 'await page.setViewportSize(admissionViewport)', 'await openM2AuthoredMessage(page)',
+    'assert.deepEqual(report.before.viewport, [admissionViewport.width, admissionViewport.height])', 'await checkCampaignMessageOwnership('])
+  ordered(second, ['report.captured =', "name: 'Load checkpoint'", 'await bindGame(page)', 'await setCampaignViewport(page)',
+    'await settleOpeningMessages(page)', 'await setCampaignViewport(page, admissionViewport)', 'await openM2AuthoredMessage(page)',
+    'await detail.locator(\'summary\').click()', "name: 'Dismiss campaign message'", 'await page.screenshot('])
 })
