@@ -45,3 +45,20 @@ and the cache. Native linked orders 7, 8 and 6, full Windows mission timing
 and a stale index in an exhausted pool remain outside the comparison. The
 browser declines to dispatch on failed allocation and retains its existing
 tree trip and loose-log handling after an accepted query.
+
+## Neighbor stock on the first pass
+
+On 9357435c the three-Hut opening in `tests/mission2-rebuilding.test.mjs`
+stalled at population 26 through turn 51334. Residents of 1022 and 1021
+repeatedly hauled the neighboring Hut's loose stock back and forth. The
+existing search protected zero wood at completed buildings.
+
+[00494490](../generated/00494490.c) adds the required cost and subtracts
+work using two outputs of [0040b4f0](../generated/0040b4f0.c). For a finished
+Hut with a successor those outputs are the successor's life and zero.
+The cell's loose stock is compared against that difference only once.
+The probe runs both functions with a single supplied map neighbor, four
+orientations and a loose pile of 1, 299, 300 or 301 units. The first two
+levels protect up to 300 inclusive. Level three protects none. The second
+search pass can still use protected stock. The same Mission 2 test now
+reaches 30 people and completes the Tower destruction and rebuild.

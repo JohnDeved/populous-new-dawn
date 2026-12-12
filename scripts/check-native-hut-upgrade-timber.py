@@ -30,6 +30,42 @@ def read(address, fmt):
     return struct.unpack('<' + fmt, cpu.mem_read(address, struct.calcsize('<' + fmt)))[0]
 
 
+# 00494490 must count the next Hut's full cost exactly once. Supply one
+# adjacent map reference and one loose pile at the actual outside point.
+def invoke(address, *args):
+    write(stack, 'I' * (1 + len(args)), stop, *args)
+    cpu.reg_write(UC_X86_REG_ESP, stack)
+    cpu.emu_start(address, stop, count=100000)
+    assert cpu.reg_read(UC_X86_REG_EIP) == stop
+    return cpu.reg_read(UC_X86_REG_EAX)
+
+
+pile = 0x2013000
+write(0x890390, 'III', 0, hut, pile)
+write(pile + 0x2A, 'BB', 5, 11)
+write(0x89C661, 'I', 8)
+neighbors = 0
+for level, angle, stock in product((1, 2, 3), range(0, 2048, 512), (1, 299, 300, 301)):
+    cpu.mem_write(0x8A03E4, bytes(16384 * 16))
+    cpu.mem_write(hut, bytes(256))
+    write(hut + 0x26, 'H', angle)
+    write(hut + 0x2A, 'BBB', 2, level, 2)
+    write(hut + 0x33, 'h', 130 + level)
+    write(hut + 0x7A, 'HH', 32768, 32768)
+    invoke(0x4044B0, hut, record)
+    cell = ((read(record, 'H') >> 8) | (read(record + 2, 'H') & 0xFF00)) & 0xFEFE
+    base = 0x8A03E4 + ((cell & 255) * 2 + (cell & 0xFF00)) * 4
+    write(base + 16 + 8, 'H', 1)
+    write(base + 6, 'H', 2)
+    write(pile + 0x84, 'h', stock)
+    protected = invoke(0x494490, cell, 0) & 255
+    assert protected == (level < 3 and stock <= 300), (level, angle, stock, protected)
+    neighbors += 1
+print(f'PASS: {neighbors} neighbor stock decisions through 00494490 and 0040b4f0')
+write(0x890390 + 8, 'I', 0)
+cpu.mem_write(0x8A03E4, bytes(16384 * 16))
+
+
 def leaf(c, addr, size, data):
     sp = c.reg_read(UC_X86_REG_ESP)
     value = 0

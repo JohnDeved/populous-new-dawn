@@ -563,7 +563,12 @@ export function liveTimberWorld(w: World): TimberSearchWorld {
         class: b.preparation ? 9 : 2,
         flags2: b.hp > 0 ? 0 : 1,
         outside: timberCell(buildingOutsidePoint(buildingPose(b))) & 0xfefe,
-        needed: Math.max(0, life - work),
+        // 00494490 uses the two output arguments of 0040b4f0. Completed
+        // Huts need the next model's full cost before counting door stock.
+        needed:
+          b.kind === 'hut' && b.progress === 1 && b.level < 3
+            ? rules.buildingLife[model + 1]
+            : Math.max(0, life - work),
       }
     },
   }
