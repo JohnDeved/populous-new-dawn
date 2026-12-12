@@ -1,4 +1,4 @@
-import { createStartedWorld, retainFixtureUnits } from './level-start-fixture.mjs'
+import { createStartedWorld, startWithoutRedHousing, retainFixtureUnits } from './level-start-fixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { addBuilding, addUnit, command, tick, buildingPose } from '../app/model.ts'
@@ -15,8 +15,7 @@ function until(w, ready, limit = 300) {
   for (let i = 0; i < limit && !ready(); i++) tick(w, 1 / 12)
   assert.ok(ready())
 }
-function scenario(team = 'blue', direction = 2, kind = 'brave', count = 1) {
-  const w = createStartedWorld()
+function scenario(team = 'blue', direction = 2, kind = 'brave', count = 1, w = createStartedWorld()) {
   w.inputMask = 0
   w.manaWorld.gameFlags = 32
   retainFixtureUnits(w, u => u.kind === 'shaman')
@@ -138,7 +137,7 @@ for (const targetHp of [25, 50]) test(`a tower Firewarrior owns one impact per v
     w,
     b,
     people: [guard],
-  } = scenario('blue', 2, 'firewarrior')
+  } = scenario('blue', 2, 'firewarrior', 1, startWithoutRedHousing())
   until(w, () => guard.inside === b.id)
   retainFixtureUnits(w, u => u === guard)
   w.effects = []

@@ -5,7 +5,7 @@ import { addBuilding, addUnit, cast, command, ensureBuildingDamage, tick } from 
 import { dismantleBuilding } from '../app/live-building-entry.ts'
 import { encodeCheckpoint } from '../app/clearance-checkpoint-codec.ts'
 import { markBuildingTerritory } from '../app/territory.ts'
-import { createStartedWorld, retainFixtureUnits } from './level-start-fixture.mjs'
+import { createStartedWorld, startWithoutRedHousing, retainFixtureUnits } from './level-start-fixture.mjs'
 
 const digest = cells => createHash('sha256').update(cells.join(',')).digest('hex')
 // 00502090 with shipped settings at x=127/3, y=108. The native probe
@@ -18,8 +18,7 @@ const expected = [
 const blue = w => Array.from(w.land.regions.keys()).filter(index => w.land.regions[index] & 1)
 const independent = w => w.land.regions.map(value => value & 0xfe)
 
-function fixture(kind = 'spy') {
-  const w = createStartedWorld()
+function fixture(kind = 'spy', w = createStartedWorld()) {
   w.inputMask = 0
   w.manaWorld.gameFlags = 32
   retainFixtureUnits(w, u => u.kind === 'shaman')
@@ -151,7 +150,7 @@ for (const nearTerminal of [false, true]) {
     const {
       w,
       actors: [a, b],
-    } = fixture()
+    } = nearTerminal ? fixture() : fixture('spy', startWithoutRedHousing())
     eject(w, b.u.id)
     const brave = addUnit(w, 'blue', 'brave', { x: 7, z: 33 })
     w.selected = [brave.id]
@@ -202,7 +201,7 @@ test('sinking retires a completed Tower after partially dismantling and cancelin
   const {
     w,
     actors: [a, b],
-  } = fixture()
+  } = fixture('spy', startWithoutRedHousing())
   eject(w, b.u.id)
   const brave = addUnit(w, 'blue', 'brave', { x: 7, z: 33 })
   w.selected = [brave.id]

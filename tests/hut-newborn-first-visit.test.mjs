@@ -6,7 +6,11 @@ import { hutBirthPoints } from '../app/hut-birth.ts'
 import { withStorage } from './support/profile-storage.mjs'
 import { createLivePerson, stepLivePersonHealth } from '../app/live-people.ts'
 
-function reachNaturalBirth(w) {
+// Disabling Red's housing gate keeps all three births simultaneous.
+// The ordinary schedule now gives Red a resident before the Blue births.
+function reachSimultaneousBirth(w) {
+  tick(w, 1 / 12)
+  w.ai.states &= ~8
   for (let i = 0; i < 200; i++) {
     const previous = new Set(w.units.map(u => u.id))
     tick(w, 1 / 12)
@@ -21,7 +25,7 @@ function reachNaturalBirth(w) {
   assert.fail('ordinary authored hut clocks must produce a birth')
 }
 
-function assertAllocationTurn(w, newborns, huts) {
+function assertAllocationTurn(w, newborns, huts, older = 0) {
   for (let i = 0; i < newborns.length; i++) {
     const u = newborns[i], b = huts[i]
     const inside = browserPosition(hutBirthPoints(buildingPose(b), () => undefined).inside)
@@ -36,28 +40,59 @@ function assertAllocationTurn(w, newborns, huts) {
     assert.ok(u.path.length, 'birth still initializes the exit route immediately')
   }
   const flashes = w.effects.filter(f => f.kind === 'birth')
-  assert.equal(flashes.length, newborns.length)
-  for (const flash of flashes) {
+  assert.equal(flashes.length, newborns.length + older)
+  assert.equal(flashes.filter(f => f.turnsRemaining === 12).length, older)
+  const fresh = flashes.filter(f => f.turnsRemaining !== 12)
+  assert.equal(fresh.length, newborns.length)
+  for (const flash of fresh) {
     assert.equal(flash.animation.object, 1441)
     assert.equal(flash.turnsRemaining, 16)
   }
-  assert.ok(w.sounds.some(s => s.cue === 40), 'Blue birth feedback is immediate')
+  assert.equal(w.sounds.some(s => s.cue === 40), huts.some(b => b.team === 'blue'),
+    'Blue birth feedback is immediate and does not play for Red')
 }
 
-test('natural simultaneous hut newborns retain allocation pose and start their scheduled movement next turn', () => {
+for (const [turn, ids, homes] of [[104, [2169], [1]], [108, [2171, 2173], [36, 37]]]) {
+  test('stock Red housing: newborn allocation and Save/Load at turn ' + turn, async () => {
+    await withStorage({}, async ({ freshStore }) => {
+      const store = await freshStore()
+      store.startMission(1)
+      const w = store.getWorld()
+      tick(w, (turn - 1) / 12)
+      const existing = new Set(w.units.map(u => u.id))
+      tick(w, 1 / 12)
+      const newborns = w.units.filter(u => !existing.has(u.id))
+      const huts = w.buildings.filter(b => b.kind === 'hut' && b.timer === 0)
+      assert.deepEqual(newborns.map(u => u.id), ids)
+      assert.deepEqual(huts.map(b => b.id), homes)
+      assertAllocationTurn(w, newborns, huts, turn === 108 ? 1 : 0)
+      const origins = newborns.map(u => [u.x, u.z])
+      assert.ok(await store.saveCheckpoint())
+      assert.ok(store.loadCheckpoint())
+      const loaded = store.getWorld()
+      assert.deepEqual(loaded, w)
+      tick(w, 1 / 12)
+      tick(loaded, 1 / 12)
+      assert.deepEqual(loaded, w)
+      newborns.forEach((u, i) => assert.notDeepEqual([u.x, u.z], origins[i]))
+    })
+  })
+}
+
+test('housing gate off: simultaneous hut newborns retain allocation pose and start their scheduled movement next turn', () => {
   const w = createWorld()
-  const { newborns, huts } = reachNaturalBirth(w)
+  const { newborns, huts } = reachSimultaneousBirth(w)
   assertAllocationTurn(w, newborns, huts)
   const origins = newborns.map(u => ({ x: u.x, z: u.z }))
   tick(w, 1 / 12)
   newborns.forEach((u, i) => assert.notDeepEqual({ x: u.x, z: u.z }, origins[i], 'next turn must visit every newborn without a second deferral'))
 })
 
-test('public Save/Load at the natural birth boundary does not defer the next visit again', async () => {
+test('housing gate off: public Save/Load at the natural birth boundary does not defer the next visit again', async () => {
   await withStorage({}, async ({ freshStore }) => {
     const store = await freshStore()
     store.startMission(1)
-    const w = store.getWorld(), { newborns, huts } = reachNaturalBirth(w)
+    const w = store.getWorld(), { newborns, huts } = reachSimultaneousBirth(w)
     assertAllocationTurn(w, newborns, huts)
     const ids = newborns.map(u => u.id), origins = newborns.map(u => ({ x: u.x, z: u.z }))
     assert.ok(await store.saveCheckpoint())
@@ -76,7 +111,9 @@ test('public Save/Load at the natural birth boundary does not defer the next vis
 
 test('synthetic allocation-hook control defers newborn fire and cooldown tails while existing actors still run', () => {
   const w = createWorld()
-  for (let i = 0; i < 107; i++) tick(w, 1 / 12)
+  tick(w, 1 / 12)
+  w.ai.states &= ~8
+  for (let i = 1; i < 107; i++) tick(w, 1 / 12)
   const decorate = u => {
     u.burnTrail = 4
     u.native = createLivePerson(w, u)
