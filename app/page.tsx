@@ -824,7 +824,10 @@ export default function Home() {
       }
       // Default G (005d6220) is a fresh press with no modifiers.
       if (e.key.toLowerCase() === 'g' && !e.repeat && !e.shiftKey) guardShaman(world)
-      if (e.code === 'Backslash' && e.shiftKey && isAngelCameraShortcut(e)) {
+      if (
+        e.code === 'Backslash' &&
+        (e.shiftKey ? isAngelCameraShortcut(e) : !e.repeat && !e.defaultPrevented)
+      ) {
         if (
           camera &&
           e.isTrusted &&
@@ -840,8 +843,10 @@ export default function Home() {
           e.target instanceof Element &&
           !e.target.closest('textarea,select,a,[contenteditable],[role="textbox"]')
         ) {
-          e.preventDefault()
-          camera.trackAngel()
+          if (e.shiftKey) {
+            e.preventDefault()
+            camera.trackAngel()
+          } else if (camera.trackPortrait()) e.preventDefault()
         }
         return
       }

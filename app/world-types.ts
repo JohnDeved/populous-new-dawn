@@ -333,6 +333,7 @@ export type Shrine = Point &
     mode?: number
     model: number
     morph: ModelMorph | null
+    descent?: { height: number; wait: number }
     // Undefined legacy saves lazily derive only an authored model45 family; null is unsupported.
     stoneHead?: StoneHeadAnimation | null
     knowledgeGlow?: AnimatedUnit & { displayedFrame: number }

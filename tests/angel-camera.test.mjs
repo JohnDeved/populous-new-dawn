@@ -88,6 +88,13 @@ test('the shipped Page key handler arms only the current active, unblocked scene
   }
   for (const [label, change, accepted] of [
     ['live', noOp, true],
+    ...['repeat', 'altKey', 'metaKey', 'ctrlKey', 'defaultPrevented'].map(key => [
+      key,
+      f => {
+        f.event[key] = true
+      },
+      false,
+    ]),
     [
       'browser pause',
       f => {
@@ -161,7 +168,8 @@ test('the shipped Page key handler arms only the current active, unblocked scene
   ]) {
     const world = { status: 'playing', land: { landFlags: 0 }, outcome: {}, inputMask: 0 },
       listeners = new Map()
-    let tracked = 0,
+    let portrait = 0,
+      tracked = 0,
       prevented = false
     const event = {
       ...key(),
@@ -173,6 +181,10 @@ test('the shipped Page key handler arms only the current active, unblocked scene
     }
     const camera = {
       world,
+      trackPortrait: () => {
+        portrait++
+        return true
+      },
       trackAngel: () => {
         tracked++
       },
@@ -181,6 +193,7 @@ test('the shipped Page key handler arms only the current active, unblocked scene
       Element,
       world,
       ready: true,
+      update: noOp,
       menu: false,
       cheatsOpen: false,
       selectorOpen: false,
@@ -203,6 +216,14 @@ test('the shipped Page key handler arms only the current active, unblocked scene
     const cleanup = pageEffect("window.addEventListener('keydown', key)", bindings)()
     listeners.get('keydown')(event)
     assert.equal(tracked, Number(accepted), label)
+    assert.equal(prevented, accepted, label)
+    assert.equal(portrait, 0)
+    prevented = false
+    event.shiftKey = false
+    event.key = '\\'
+    listeners.get('keydown')(event)
+    assert.equal(tracked, Number(accepted), label)
+    assert.equal(portrait, Number(accepted), label)
     assert.equal(prevented, accepted, label)
     cleanup()
   }

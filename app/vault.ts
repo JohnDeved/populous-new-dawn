@@ -8,11 +8,80 @@ import { sound } from './world-effects.ts'
 import { currentPersonOrder } from './person-orders.ts'
 import { samePersonCell } from './person-idle.ts'
 import { unitAnimationSource } from './unit-animation-source.ts'
-import { vaultAtPersonCell, vaultPoints } from './vault-geometry.ts'
+import { vaultAtPersonCell, vaultPoints, vaultShapePose } from './vault-geometry.ts'
 import { setDirectPersonDestination } from './person-routes.ts'
 import { setPersonAnchor } from './person-order-update.ts'
 import { liveBuildingShape } from './live-building-shapes.ts'
-import { buildingOutsidePoint } from './building-shapes.ts'
+import { buildingOutsidePoint, buildingPosition, buildingShapeCells } from './building-shapes.ts'
+import { terrainPointHeight } from './native-terrain.ts'
+
+// 0043c7a0 case 8 starts the closing morph. The spent trigger must stay
+// available for reward provenance after its class-2 body retires.
+export function stepVaultDescent(w: World, shrine: Shrine) {
+  const fall = shrine.descent
+  if (!fall) {
+    const morph = shrine.morph
+    if (
+      shrine.model !== 152 ||
+      morph?.to !== 155 ||
+      (w.turn - morph.started) >>> 0 < morph.duration
+    )
+      return
+    shrine.model = 155
+    shrine.morph = null
+    const origin = buildingPosition(vaultShapePose(shrine))
+    shrine.descent = { height: terrainPointHeight(w.land, origin), wait: 64 }
+    return
+  }
+  // 00407060 -> 0040baf0 marks every nonempty cell one visit before
+  // descent. The nine occupied cells stay registered until retirement.
+  if (fall.wait) {
+    if (--fall.wait === 0)
+      for (const { index } of buildingShapeCells(vaultShapePose(shrine)))
+        w.land.flags[index] |= 0x100000
+    return
+  }
+  // Authored buildings currently share the port's zero-based turn clock.
+  if (!(w.turn & 31)) sound(w, 0x9f, shrine)
+  fall.height = short(fall.height - 6)
+  if (fall.height < -799) {
+    shrine.model = 0
+    delete shrine.descent
+  }
+}
+
+export function validVaultDescent(world: World) {
+  return world.shrines.every(shrine => {
+    const fall = shrine.descent
+    if (shrine.kind !== 'vault') return fall === undefined
+    if (shrine.model !== 155) {
+      if (fall !== undefined) return false
+      const morph = shrine.morph
+      if (!morph || (morph.to !== 155 && morph.from !== 153)) return true
+      return (
+        shrine.model === 152 &&
+        morph.from === 153 &&
+        morph.to === 155 &&
+        morph.duration === 40 &&
+        Number.isInteger(morph.started) &&
+        morph.started >= 0 &&
+        morph.started <= 0xffffffff &&
+        (world.turn - morph.started) >>> 0 < 40
+      )
+    }
+    return (
+      !shrine.active &&
+      !shrine.morph &&
+      !!fall &&
+      Number.isInteger(fall.wait) &&
+      fall.wait >= 0 &&
+      fall.wait <= 64 &&
+      Number.isInteger(fall.height) &&
+      fall.height >= -799 &&
+      fall.height <= 32767
+    )
+  })
+}
 
 export function vaultWorkEligible(w: World, shaman: Unit | undefined, head: Shrine) {
   if (!shaman || shaman.hp <= 0 || shaman.lift || shaman.fight || shaman.casting) return false

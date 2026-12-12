@@ -30,6 +30,7 @@ import {
 import { globePick, globeRecenterDelta, stepGlobeMotion } from './globe.ts'
 import { teamForTribe, type TribeTeam } from './world-types.ts'
 import { missionData } from './mission-data.ts'
+import { restingPortraitTarget, stepPortraitCamera } from './portrait-camera.ts'
 import { angelCameraPosition, nearestCameraAngel, trackedCameraAngel } from './angel-camera.ts'
 
 export function makeSky(scene: GameScene) {
@@ -285,7 +286,10 @@ export function updateCameraMotion(scene: GameScene, dt: number) {
     zoomTransition === scene.viewTransition &&
     zoomTransition.time + 1e-9 >= 1 / 24
   let active = !!(s.active || motion.active)
-  if (buttons || w.status !== 'playing') scene.trackedAngelId = null
+  if (buttons || w.status !== 'playing') {
+    scene.trackedAngelId = null
+    scene.trackingPortrait = false
+  }
   if (!active) scene.captureCamera()
   if (buttons & 15) {
     motion.active = 0
@@ -379,6 +383,41 @@ export function updateCameraMotion(scene: GameScene, dt: number) {
           scene.globe.moveStars(scene.cameraPosition)
         },
       })
+      if (scene.trackingPortrait) {
+        const follow = scene.portraitCamera
+        const person = restingPortraitTarget(w, scene.portraitSubject)
+        if (
+          !person ||
+          buttons ||
+          s.active ||
+          motion.active ||
+          scene.overviewActive ||
+          scene.overviewStage ||
+          scene.viewTransition ||
+          w.status !== 'playing' ||
+          w.inputMask ||
+          w.flyby.flags & 1
+        )
+          scene.trackingPortrait = false
+        else if (
+          !w.paused &&
+          !(w.land.landFlags & 2) &&
+          !scene.messageModal &&
+          !scene.modalSuspended &&
+          !document.querySelector('dialog[open]')
+        ) {
+          if (stepPortraitCamera(follow, scene.cameraPosition, person, w.land)) active = true
+          else {
+            scene.trackingPortrait = false
+            if (follow.distant)
+              requestCameraFocus(motion, scene.cameraPosition, {
+                x: person.x,
+                y: person.y,
+                angle: -1,
+              })
+          }
+        }
+      }
       if (typeof scene.trackedAngelId === 'number') {
         const angel = trackedCameraAngel(w, scene.trackedAngelId)
         if (!angel) scene.trackedAngelId = null
@@ -545,6 +584,8 @@ export function cancelOverview(scene: GameScene) {
 export function startAngelTracking(scene: GameScene) {
   const angel = nearestCameraAngel(scene.world, scene.cameraPosition)
   if (!angel) return
+  scene.portraitSubject = null
+  scene.trackingPortrait = false
   scene.trackedAngelId = angel.id
   scene.cameraMotion.active = 0
   scene.cameraPreviewButtons = null
@@ -553,6 +594,7 @@ export function startAngelTracking(scene: GameScene) {
 export function focus(scene: GameScene, p: Point = HOME, { animate = false } = {}) {
   if (animate && scene.world.inputMask) return
   scene.trackedAngelId = null
+  scene.trackingPortrait = false
   scene.cancelOverview()
   scene.captureCamera()
   requestCameraFocus(
@@ -582,6 +624,7 @@ export function cameraBookmark(scene: GameScene, slot: number, set: boolean) {
   const target = scene.cameraBookmarks[slot]
   if (!target) return
   scene.trackedAngelId = null
+  scene.trackingPortrait = false
   // A settled globe consumes the same bookmark command as the ground
   // camera. Only an interrupted transition needs to restore the preset.
   if (!scene.overviewActive || scene.overviewStage) scene.cancelOverview()

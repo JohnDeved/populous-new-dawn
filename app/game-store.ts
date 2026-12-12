@@ -19,6 +19,7 @@ import { rebuildSecondaryLists } from './secondary-effects.ts'
 import { restoreSecondaryEffects } from './hut-smoke-runtime.ts'
 import { createWorld, SPELLS, syncLandscapeObjects, type World } from './model.ts'
 import { missionNumbers } from './mission-data.ts'
+import { validVaultDescent } from './vault.ts'
 import { initializeVaultKnowledge } from './vault-appearance.ts'
 import { discardInvalidResidents } from './building-resident.ts'
 import { initializeVaultKnowledgeGift } from './world-effects.ts'
@@ -102,6 +103,7 @@ function requireCurrentCheckpoint(world: World) {
             count <= 15
         ))) ||
     !validBoatWork(world) ||
+    !validVaultDescent(world) ||
     !validSceneryProvenance(world) ||
     !world.trees.every(validTimberAge) ||
     !world.trees.every(validTreeSubmergence) ||

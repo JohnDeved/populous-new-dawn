@@ -366,6 +366,7 @@ export function pointerMove(scene: GameScene, event: PointerEvent) {
     const dx = event.clientX - scene.dragLast.x,
       dy = event.clientY - scene.dragLast.y
     scene.trackedAngelId = null
+    scene.trackingPortrait = false
     scene.cameraMotion.active = 0
     scene.captureCamera()
     if (event.buttons === 4) {
@@ -876,16 +877,18 @@ export function chooseFollowers(
     else if (modifiers.ctrlKey && model !== 7) mode = 'five'
     if (category) selectFollowerTask(w, model, category, scene.cameraPosition, mode)
     else {
-      const tracked = scene.trackedAngelId
-      // Ordinary Shaman selection (0x7d → 0x442480) replaces a different
-      // tracking target. Use the same admission as the single HUD selector.
+      // Ordinary Shaman selection (0x7d → 0x442480) registers the
+      // tracking target even when no camera is following it yet.
       const shaman =
-        typeof tracked === 'number' && model === 7 && mode === 'single'
+        model === 7 && mode === 'single'
           ? hudPeople(w).find(p => p.model === 7 && !(p.flags4 & 0x880))
           : undefined
       selectFollowers(w, model, scene.cameraPosition, mode)
-      if (shaman && shaman.id !== tracked && w.selected.includes(shaman.id))
-        scene.trackedAngelId = null
+      if (shaman && w.selected.includes(shaman.id)) {
+        if (scene.portraitSubject !== shaman.id) scene.trackingPortrait = false
+        scene.portraitSubject = shaman.id
+        if (scene.trackedAngelId !== shaman.id) scene.trackedAngelId = null
+      }
     }
   }
   scene.onChange()
