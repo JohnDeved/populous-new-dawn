@@ -27,11 +27,18 @@ export function validBoatWork(w: World) {
   const houses = new Map<number, Building>()
   for (const b of w.buildings) {
     if (b.kind !== 'boatHouse') {
-      if (b.boatTimber !== undefined) return false
+      if (b.boatTimber !== undefined || b.dockLaneStart !== undefined) return false
       continue
     }
     const stock = b.boatTimber
     if (stock === undefined || !Number.isInteger(stock) || stock < 0 || stock > boatTimberCost)
+      return false
+    // Null means idle. Unsigned subtraction also accepts a turn-counter wrap.
+    const start = b.dockLaneStart
+    if (
+      start !== null &&
+      (start === undefined || start >>> 0 !== start || (w.turn - start) >>> 0 > 0x7fffffff)
+    )
       return false
     houses.set(b.id, b)
   }

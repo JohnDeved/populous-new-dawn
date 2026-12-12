@@ -86,16 +86,7 @@ function requireCurrentCheckpoint(world: World) {
   // Persisted checkpoints cannot disagree between first-match building lookup
   // and footprint reconciliation. Internal normalization still supports first-match rosters.
   const buildingIds = new Set<number>()
-  for (const { id, kind, dockLaneStart } of world.buildings) {
-    if (
-      kind === 'boatHouse'
-        ? dockLaneStart !== null &&
-          (dockLaneStart === undefined ||
-            dockLaneStart >>> 0 !== dockLaneStart ||
-            (world.turn - dockLaneStart) >>> 0 > 0x7fffffff)
-        : dockLaneStart !== undefined
-    )
-      throw new RangeError('Invalid Boat House lane checkpoint')
+  for (const { id } of world.buildings) {
     if (buildingIds.has(id)) throw new RangeError('Duplicate scalable checkpoint building ID')
     buildingIds.add(id)
   }

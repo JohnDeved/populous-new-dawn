@@ -80,6 +80,7 @@ export default async function grade({ page, output }) {
   const first = await page.evaluate(async target => {
     const { buildingPose, buildingGradeVertices, buildingFootprintCells } =
       await import('/app/building-shapes.ts')
+    const { dockLaneClear } = await import('/app/building-terrain.ts')
     const { nativePosition } = await import('/app/world-terrain-runtime.ts')
     const s = window.testScene,
       w = s.world
@@ -96,6 +97,8 @@ export default async function grade({ page, output }) {
       const workers = w.units.filter(u => u.work === b.id)
       return {
         turn: w.turn,
+        laneClear: dockLaneClear(w.land.heights, pose),
+        shore: [w.land.heights[2301], w.land.heights[2302]],
         shots: w.shots.convertWild,
         wild: w.units.find(u => u.id === 242)?.team ?? null,
         casts: w.spellCasts[0][17],
@@ -196,6 +199,16 @@ export default async function grade({ page, output }) {
   )
   writeFileSync(join(output, 'cast.json'), JSON.stringify({ castInput, point }))
   await page.screenshot({ path: join(output, 'late.png') })
+  // #1469. Follow the completed building for the same interval as the blocked control.
+  await page.waitForFunction(
+    () => {
+      const completed = window.gradeTrace.rows.find(r => r.progress === 1)
+      return completed && window.testScene.world.turn >= completed.turn + 200
+    },
+    null,
+    { timeout: 85000 }
+  )
+  await page.screenshot({ path: join(output, 'lane.png') })
   const rows = await page.evaluate(() => window.gradeTrace.rows)
   writeFileSync(join(output, 'site.json'), JSON.stringify({ target, first, rows }))
   const water = rows.map(r => r.heights.find(v => v[0] === 2301)?.[2])
@@ -220,6 +233,13 @@ export default async function grade({ page, output }) {
   )
   assert.equal(rows.at(-1).progress, 1)
   assert.ok(rows.some(r => r.casts > 0))
+  const finished = rows.slice(rows.findIndex(r => r.progress === 1))
+  assert.ok(finished.length >= 201)
+  assert.ok(finished.every(r => r.present && r.progress === 1))
+  for (const [visit, row] of finished.entries()) {
+    assert.equal(row.laneClear, visit >= 6, 'lane at turn ' + row.turn)
+    assert.deepEqual(row.shore, visit >= 6 ? [0, 0] : [1, 2])
+  }
   return {
     input: first.input,
     id: first.id,
@@ -232,6 +252,8 @@ export default async function grade({ page, output }) {
     cast: castInput.turn,
     cleared: cleared.turn,
     allocated: allocated.turn,
-    complete: rows.find(r => r.progress === 1).turn,
+    complete: finished[0].turn,
+    laneClear: finished.find(r => r.laneClear).turn,
+    last: finished.at(-1).turn,
   }
 }
