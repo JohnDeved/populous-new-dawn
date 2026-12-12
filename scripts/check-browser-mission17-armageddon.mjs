@@ -1,7 +1,6 @@
-import { showAllMissions } from './browser-game.mjs'
+import { bindGame, settleOpeningMessages, showAllMissions } from './browser-game.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
-import { bindGame } from './browser-game.mjs'
 
 const browser = await chromium.launch({ headless: !process.argv.includes('--headed') })
 try {
@@ -18,19 +17,32 @@ try {
   await bindGame(page)
   await page.waitForFunction(() => !globalThis.testScene.world.inputMask)
   await page.getByText(/great struggle ahead/).waitFor()
-  await page.getByText(/Find Armageddon and prepare every tribe/).waitFor()
+  await settleOpeningMessages(page)
+  const menu = page.getByRole('dialog', { name: 'Game menu', exact: true })
+  const press = name => menu.getByRole('button', { name, exact: true }).click()
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  await press('Options')
+  await press('Browser compatibility and help')
+  await menu
+    .getByText('Claim Armageddon and survive the final arena battle against every tribe.', {
+      exact: true,
+    })
+    .waitFor()
+  await press('Back to Options')
+  await press('Back')
+  await press('Continue Game')
 
+  // Supply worshippers and accelerate the final prayer. This exercises the
+  // reward and arena controller without requiring an unassisted campaign win.
   const acquisition = await page.evaluate(async () => {
     const scene = globalThis.testScene,
       world = scene.world,
-      { addUnit, browserPosition, command, nativePosition, tick } = await import('/app/model.ts'),
+      { addUnit, browserPosition, command, tick } = await import('/app/model.ts'),
       { syncLivePersonCells } = await import('/app/live-people.ts'),
+      { worshipHeadPose } = await import('/app/live-worship.ts'),
       { worshipPositions } = await import('/app/worship.ts'),
       head = world.shrines.find(shrine => shrine.reward === 'armageddon'),
-      slots = worshipPositions({
-        ...nativePosition(world, head),
-        angle: Math.round((head.angle * 1024) / Math.PI) & 2047,
-      }),
+      slots = worshipPositions(worshipHeadPose(world, head)),
       followers = Array.from({ length: head.required }, (_, index) =>
         addUnit(world, 'blue', 'brave', browserPosition(slots[index]))
       )
@@ -77,7 +89,7 @@ try {
     throw new Error('No exposed Armageddon cast target')
   })
   const button = page.getByRole('button', { name: 'Armageddon, 1 shots', exact: true })
-  await button.waitFor()
+  await page.getByRole('button', { name: 'spells', exact: true }).click()
   await button.click()
   await page.mouse.click(castPoint.clientX, castPoint.clientY)
 
@@ -91,6 +103,7 @@ try {
     if (!effect) throw new Error('HUD cast did not start Armageddon')
     return {
       id: effect.id,
+      remaining: effect.armageddon.terrainRemaining,
       stock: world.shots.armageddon,
       input: world.inputMask,
       special: world.manaWorld.gameFlags & 2,
@@ -102,21 +115,32 @@ try {
   assert.equal(cast.special, 2)
   assert.equal(cast.phase, 0)
 
-  assert.equal(await page.evaluate(() => globalThis.testStore.saveCheckpoint()), true)
-  const restored = await page.evaluate(async effectId => {
-    const store = globalThis.testStore
-    store.getWorld().effects.find(effect => effect.id === effectId).armageddon.terrainRemaining = 1
-    if (!store.loadCheckpoint()) throw new Error('Armageddon checkpoint did not load')
-    return store.getWorld().effects.find(effect => effect.id === effectId).armageddon
-      .terrainRemaining
+  // Armageddon locks ordinary HUD orders. The settings button stays available.
+  await page.getByRole('button', { name: 'Game settings', exact: true }).click()
+  await press('Save Game')
+  await press('Save checkpoint')
+  await page.waitForFunction(() => globalThis.testStore.hasCheckpoint())
+  await press('Back')
+  await press('Continue Game')
+  const advanced = await page.evaluate(async effectId => {
+    const world = globalThis.testScene.world,
+      { tick } = await import('/app/model.ts')
+    tick(world, 1 / 12)
+    return world.effects.find(effect => effect.id === effectId).armageddon.terrainRemaining
+  }, cast.id)
+  assert.equal(advanced, cast.remaining - 1)
+  await page.getByRole('button', { name: 'Game settings', exact: true }).click()
+  await press('Load Game')
+  await press('Load checkpoint')
+  await menu.waitFor({ state: 'hidden' })
+  await bindGame(page)
+  const restored = await page.evaluate(effectId => {
+    const scene = globalThis.testScene
+    cancelAnimationFrame(scene.frame)
+    return scene.world.effects.find(effect => effect.id === effectId).armageddon.terrainRemaining
   }, cast.id)
   assert.ok(restored > 1)
-  await page.waitForFunction(
-    () => globalThis.testSceneRef.current?.world === globalThis.testStore.getWorld()
-  )
-  await page.evaluate(() => {
-    globalThis.testScene = globalThis.testSceneRef.current
-  })
+  assert.equal(restored, cast.remaining)
 
   const arena = await page.evaluate(async effectId => {
     const scene = globalThis.testScene,
@@ -124,7 +148,7 @@ try {
       { nativePosition, tick } = await import('/app/model.ts'),
       { specialBattlePosition } = await import('/app/special-battle.ts'),
       effect = world.effects.find(item => item.id === effectId)
-    while (effect.armageddon.phase === 0) tick(world, 1 / 12)
+    for (let turn = 0; turn < 128 && effect.armageddon.phase === 0; turn++) tick(world, 1 / 12)
     scene.onChange()
     scene.animate(scene.previous)
     cancelAnimationFrame(scene.frame)
@@ -169,11 +193,21 @@ try {
       effect = world.effects.find(item => item.id === effectId)
     for (let turn = 0; turn < 1000 && effect.armageddon.phase < 2; turn++) tick(world, 1 / 12)
     for (let turn = 0; turn < 38 && effect.armageddon.commandDelay; turn++) tick(world, 1 / 12)
+    // Observe automatic targets before forcing victory. The arena locks player
+    // orders, so direct Firewarrior admission must not extend these shots.
+    const outside = world.units.filter(unit => {
+      if (unit.team !== 'blue' || unit.kind !== 'firewarrior' || unit.target === null) return false
+      const target = world.units.find(enemy => enemy.id === unit.target)
+      return target && Math.hypot(unit.x - target.x, unit.z - target.z) >= 11
+    })
+    const earlyShots = outside.filter(unit => unit.fighting || unit.directFire).length
     const engaged = world.units.filter(unit => unit.target !== null || unit.fight).length
     for (const unit of world.units) if (unit.team !== 'blue') unit.hp = 0
     for (let turn = 0; turn < 32 && world.status === 'playing'; turn++) tick(world, 1 / 12)
     scene.onChange()
     return {
+      outside: outside.length,
+      earlyShots,
       engaged,
       status: world.status,
       input: world.inputMask,
@@ -181,18 +215,28 @@ try {
       controller: world.effects.some(item => item.armageddon),
     }
   }, cast.id)
+  assert.ok(result.outside > 0, 'expected an automatic Firewarrior target outside radius 11')
   assert.ok(result.engaged > 0)
   assert.deepEqual(result, {
+    outside: result.outside,
+    earlyShots: 0,
     engaged: result.engaged,
     status: 'won',
     input: 0,
     special: 0,
     controller: false,
   })
-  await page.getByText('A world united.').waitFor()
+  await page.evaluate(() => {
+    const scene = globalThis.testScene
+    scene.world.speed = 1
+    scene.animate(performance.now())
+  })
+  const stats = page.getByRole('region', { name: 'Level statistics' })
+  await stats.getByRole('img', { name: 'Level Status: Completed', exact: true }).waitFor()
+  await stats.getByRole('heading', { name: 'Level Won', exact: true }).waitFor()
   assert.deepEqual(errors, [])
   console.log(
-    'PASS: Mission 17 reward, HUD cast, checkpoint, visible staged arena, live battle order, and victory teardown'
+    `PASS: Mission 17 reward, HUD cast, checkpoint ${restored}, ${arena.meshes} staged meshes, ${result.outside} out-of-range automatic targets without shots, and victory teardown`
   )
 } finally {
   await browser.close()
