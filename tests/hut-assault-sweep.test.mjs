@@ -25,13 +25,26 @@ test('Mission 2 clears an abandoned Hut assault on the next local four-turn swee
   assert.equal(hut.counter, 200)
   assert.ok(cells.some(i => w.objectCells.heads[i]))
   assert.equal(hut.damageState.buildingFlags & 16, 16)
+  // The responders returning to Hut 71 change the combat timeline. At the
+  // former clear turn Brave 1226 is still attacking on Hut 3's footprint.
   tick(w, 3 / 12)
+  assert.ok(cells.some(i => w.objectCells.heads[i] === 1226))
+  tick(w, 1 / 12)
+  assert.deepEqual([hut.counter, hut.damageState.buildingFlags, hut.hp], [204, 22, 170])
+  tick(w, 64 / 12)
+  assert.equal(hut.counter, 12)
+  assert.ok(cells.some(i => w.objectCells.heads[i] === 18))
+  assert.equal(hut.damageState.buildingFlags, 20)
+  tick(w, 1 / 12)
+  assert.ok(cells.every(i => !w.objectCells.heads[i]))
+  assert.equal(hut.damageState.buildingFlags, 20)
+  tick(w, 2 / 12)
   assert.ok(cells.every(i => !w.objectCells.heads[i]))
   assert.equal(hut.damageState.buildingFlags, 20)
   for (const world of [w, migrateCheckpoint(structuredClone(w))]) {
     const b = world.buildings.find(o => o.id === hut.id)
     tick(world, 1 / 12)
-    assert.deepEqual([b.counter, b.damageState.buildingFlags, b.hp], [204, 4, 170])
+    assert.deepEqual([b.counter, b.damageState.buildingFlags, b.hp], [16, 4, 170])
     tick(world, 4 / 12)
     assert.equal(b.damageState.buildingFlags, 4)
   }

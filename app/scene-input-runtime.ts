@@ -3,10 +3,11 @@ import { capturePointerInteraction } from './pointer-interaction-context.ts'
 import { measurePointerQuery, type PointerFrameMetrics } from './pointer-frame-metrics.ts'
 import { hudTransports, selectFollowerTransport } from './follower-transports-runtime.ts'
 import { focusTransport, type TransportKind } from './hud-transports.ts'
-import { liveVehiclePassengers } from './vehicle-panel-runtime.ts'
+import { liveVehiclePassengers, releaseVehicleDriver } from './vehicle-panel-runtime.ts'
 import { hudTaskPeople, selectFollowerTask } from './follower-tasks-runtime.ts'
 import { focusTaskFollower, type FollowerTask } from './hud-tasks.ts'
 import { syncSecondaryReservations } from './scene-secondary-effects.ts'
+import { releaseFirstHutResident } from './live-building-entry.ts'
 import { retainedBuildingPanel } from './building-panels.ts'
 import type { GameScene } from './scene.ts'
 import * as THREE from 'three'
@@ -257,9 +258,16 @@ function ordinaryMoveContext(scene: GameScene) {
     canvas: scene.renderer.domElement,
     readCanvasBounds: () => scene.renderer.domElement.getBoundingClientRect(),
     selected: world.selected,
-    ordinary: scene.isCurrent() && !scene.modalSuspended && !scene.messageModal &&
-      !scene.overviewActive && !scene.overviewStage && !world.mode &&
-      !world.inputMask && !world.paused && world.status === 'playing',
+    ordinary:
+      scene.isCurrent() &&
+      !scene.modalSuspended &&
+      !scene.messageModal &&
+      !scene.overviewActive &&
+      !scene.overviewStage &&
+      !world.mode &&
+      !world.inputMask &&
+      !world.paused &&
+      world.status === 'playing',
   }
 }
 
@@ -308,6 +316,7 @@ export function pointerDown(scene: GameScene, event: PointerEvent) {
     !(scene.world.selected.length && (event.shiftKey || (event.altKey && event.ctrlKey)))
       ? scene.pickUnit(event)?.id
       : undefined
+  scene.dragLast = { x: event.clientX, y: event.clientY }
   scene.down = {
     x: event.clientX,
     y: event.clientY,
@@ -317,6 +326,31 @@ export function pointerDown(scene: GameScene, event: PointerEvent) {
   }
   scene.drag = null
   scene.dragActive.value = false
+  if (
+    event.button === 0 &&
+    event.shiftKey &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !event.metaKey &&
+    unit === undefined &&
+    !scene.world.selected.length &&
+    !scene.world.mode &&
+    !scene.world.inputMask &&
+    !scene.world.paused &&
+    scene.world.status === 'playing' &&
+    !scene.overviewActive &&
+    !scene.overviewStage
+  ) {
+    const hit = scene.pickWorldObject(event)
+    if (hit && releaseFirstHutResident(scene.world, hit.id)) {
+      scene.pointerGesture.hutPress = true
+      scene.renderer.domElement.setPointerCapture(event.pointerId)
+      scene.acknowledgePointer(hit.id)
+      scene.onSound(0x6a)
+      scene.onChange()
+      return
+    }
+  }
   if (event.button === 0 && !scene.world.mode && !scene.world.inputMask && !scene.overviewActive) {
     const origin = scene.world.units.find(u => u.id === unit) ?? scene.pick(event)
     if (origin) {
@@ -332,7 +366,6 @@ export function pointerDown(scene: GameScene, event: PointerEvent) {
     scene.acknowledgePointer(unit)
     scene.onSound(0x6a)
   }
-  scene.dragLast = { x: event.clientX, y: event.clientY }
   if (
     scene.overviewActive &&
     !scene.overviewStage &&
@@ -441,6 +474,7 @@ export function pointerUp(scene: GameScene, event: PointerEvent) {
   queueBuildingInspection(scene, event, 'up')
   scene.pointerButtons = event.buttons
   if (!(event.buttons & 6)) scene.globeMotion.dragging = false
+  if (gesture.hutPress) return
   const blocked = scene.world.inputMask || scene.overviewStage
   if (!blocked && event.button === 0) scene.updateDrag(event)
   const drag = scene.drag
@@ -448,6 +482,32 @@ export function pointerUp(scene: GameScene, event: PointerEvent) {
   scene.dragActive.value = false
   if (drag) scene.selectionOverlay.visible = false
   if (blocked || (event.button === 0 && drag && scene.overviewActive)) return
+  // With no selection even a stationary press starts an area gesture.
+  // Resolve the direct vehicle hit on release before committing that area.
+  if (
+    event.button === 0 &&
+    event.shiftKey &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !event.metaKey &&
+    !scene.overviewActive &&
+    !scene.world.mode &&
+    !scene.world.paused &&
+    scene.world.status === 'playing' &&
+    !scene.world.selected.length &&
+    scene.down.unit === undefined &&
+    (!drag || !dragMoved(drag.start, drag.end)) &&
+    Math.hypot(event.clientX - scene.down.x, event.clientY - scene.down.y) <= 7 &&
+    !scene.picking.pickPerson(event)
+  ) {
+    const id = scene.picking.pick(event)
+    if (id && releaseVehicleDriver(scene.world, id)) {
+      scene.acknowledgePointer(id)
+      scene.onSound(0x6a)
+      scene.onChange()
+      return
+    }
+  }
   if (event.button === 0 && drag?.active && !scene.world.mode) {
     selectArea(
       scene.world,
@@ -701,14 +761,19 @@ export function installInputListeners(scene: GameScene, minimap: HTMLCanvasEleme
   scene.listen(scene.renderer.domElement, 'pointerdown', scene.pointerDown)
   scene.listen(scene.renderer.domElement, 'pointermove', scene.pointerMove)
   scene.listen(scene.renderer.domElement, 'pointerleave', e => {
-    scene.pointerGesture?.owner && leaveOrdinaryMoveOwner(scene.pointerGesture.owner, e as PointerEvent)
+    if (scene.pointerGesture?.owner)
+      leaveOrdinaryMoveOwner(scene.pointerGesture.owner, e as PointerEvent)
     scene.hoveredObject = null
     scene.pointerScreen = null
     scene.pointer = null
     scene.pointerState = ''
   })
-  scene.listen(scene.renderer.domElement, 'lostpointercapture', e =>
-    scene.pointerGesture?.owner && leaveOrdinaryMoveOwner(scene.pointerGesture.owner, e as PointerEvent)
+  scene.listen(
+    scene.renderer.domElement,
+    'lostpointercapture',
+    e =>
+      scene.pointerGesture?.owner &&
+      leaveOrdinaryMoveOwner(scene.pointerGesture.owner, e as PointerEvent)
   )
   scene.listen(scene.renderer.domElement, 'pointerup', scene.pointerUp)
   scene.listen(scene.renderer.domElement, 'pointercancel', e =>

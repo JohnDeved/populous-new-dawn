@@ -195,41 +195,70 @@ export function adjustVehicleDestination(
   endIndexedSearch(slots.search, handle)
 }
 
-// Complete 0x464ce0 for Boats. Balloon state 4 reuses the bounded search with its
-// distinct disembark predicate; the initial point remains exact, alternatives center.
+// 004eadc0 pairs the approach check with 00464ce0, including its initial
+// success result. The stopping controller chooses its own search below.
+export function findBoatLanding(
+  w: VehicleLand,
+  search: Uint8Array,
+  v: Pick<RoutingVehicle, 'id'>,
+  to: Point
+) {
+  return searchLanding(search, to, p => vehicleCanApproach(w, v, p), true)
+}
+
+// 00466fc0 chooses 004651b0 for airborne craft. Unlike plain disembarkation,
+// an empty Balloon needs a suitable terrain category even at the initial point.
 export function findVehicleLanding(
   w: VehicleLand,
   search: Uint8Array,
-  v: Pick<RoutingVehicle, 'id' | 'model'>,
+  v: Pick<RoutingVehicle, 'id' | 'model' | 'passengerCount'>,
   to: Point
 ) {
+  if (!(rules.vehicleRestFlags[v.model] & 1)) return findBoatLanding(w, search, v, to)
+  return searchLanding(search, to, p => canRestBalloon(w, v, p), false)
+}
+
+export function canRestBalloon(
+  w: VehicleLand,
+  v: Pick<RoutingVehicle, 'id' | 'model' | 'passengerCount'>,
+  p: Point
+) {
+  return (
+    vehicleCanDisembark(w, v, p) &&
+    (!!v.passengerCount || !!(rules.terrainCategoryFlags[w.categories[index(cell(p))] & 15] & 61))
+  )
+}
+
+function searchLanding(
+  search: Uint8Array,
+  to: Point,
+  canLand: (candidate: Point) => boolean,
+  reportInitial: boolean
+) {
+  // 004651b0 returns a separate byte indicating an alternative was found.
+  // An acceptable input still short-circuits without touching the search.
+  if (canLand(to)) return { found: reportInitial, point: { ...to } }
   let point = { ...to },
-    canLand = (candidate: Point) =>
-      rules.vehicleRestFlags[v.model] & 1
-        ? vehicleCanDisembark(w, v, candidate)
-        : vehicleCanApproach(w, v, candidate),
-    found = canLand(to)
-  if (!found) {
-    const handle = startIndexedSearch(search, 2, 0, 0, 16),
-      center = cell(to)
-    if (handle) {
-      for (
-        let offset = nextIndexedSearch(search, handle);
-        offset;
-        offset = nextIndexedSearch(search, handle)
-      ) {
-        const candidate = {
-          x: ((((center & 255) + offset.x * 2) & 255) + 1) * 256,
-          y: ((((center >> 8) + offset.y * 2) & 255) + 1) * 256,
-        }
-        if (canLand(candidate)) {
-          point = candidate
-          found = true
-          break
-        }
+    found = false
+  const handle = startIndexedSearch(search, 2, 0, 0, 16),
+    center = cell(to)
+  if (handle) {
+    for (
+      let offset = nextIndexedSearch(search, handle);
+      offset;
+      offset = nextIndexedSearch(search, handle)
+    ) {
+      const candidate = {
+        x: ((((center & 255) + offset.x * 2) & 255) + 1) * 256,
+        y: ((((center >> 8) + offset.y * 2) & 255) + 1) * 256,
       }
-      endIndexedSearch(search, handle)
+      if (canLand(candidate)) {
+        point = candidate
+        found = true
+        break
+      }
     }
+    endIndexedSearch(search, handle)
   }
   return { found, point }
 }
