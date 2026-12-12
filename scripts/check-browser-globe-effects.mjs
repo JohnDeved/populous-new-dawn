@@ -1,9 +1,13 @@
 // npm run dev, then node scripts/check-browser-globe-effects.mjs.
 import assert from 'node:assert/strict'
+import { mkdirSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { chromium } from '@playwright/test'
 import { openGame, settleView, chooseSpell } from './browser-game.mjs'
 import { globeCircle } from '../app/globe.ts'
 import { lineQuad } from '../app/lightning.ts'
+const output = resolve(process.env.POPULOUS_GLOBE_ARTIFACTS ?? 'work/browser-globe-effects')
+mkdirSync(output, { recursive: true })
 const browser = await chromium.launch({ headless: true })
 try {
   const { page, errors } = await openGame(browser)
@@ -56,6 +60,12 @@ try {
   assert.equal(pulsed.phase,(initial.phase+512)|0)
   assert.notEqual(pulsed.fills[0].alpha,initial.fills[0].alpha)
   assert.equal(pulsed.groundAngle,initial.groundAngle,'Overview must not advance the ground sprite halo')
+  // Mission 1 hides unstocked Lightning. Supply the hover control only.
+  await page.evaluate(() => {
+    const s = window.testScene
+    s.world.shots.lightning = 1
+    s.onChange()
+  })
   await chooseSpell(page,'Blast')
   await page.getByRole('button',{name:/^Lightning, \d+ shots$/}).hover()
   await frame();assert.equal((await range()).model,2,'Selected spell overrides hovered preview')
@@ -64,7 +74,7 @@ try {
   await frame();assert.equal((await range()).range,null)
   await page.evaluate(()=>{window.testScene.world.inputMask=0;window.testScene.world.paused=false})
   await page.mouse.move(820,600);await chooseSpell(page,'Blast');await frame()
-  await page.screenshot({path:'/private/tmp/populous-globe-range-v106.png'})
+  await page.screenshot({path:resolve(output, 'globe-range.png')})
   // Cast through the live globe picker and advance real simulation turns.
   const target=await page.evaluate(()=>{const s=window.testScene,q=s.screen({x:19,z:33}),r=s.container.getBoundingClientRect();s.world.speed=1;return {x:r.left+(q.x+1)*r.width/2,y:r.top+(1-q.y)*r.height/2}})
   await page.mouse.click(target.x,target.y)
@@ -86,7 +96,7 @@ try {
   })
   assert.ok(effectState.calls>4);assert.ok(effectState.tinted>0)
   assert.ok(effectState.teams.every(t=>t==='blue'),'Projectile trails preserve the casting tribe')
-  await page.screenshot({path:'/private/tmp/populous-globe-trails-v106.png'})
+  await page.screenshot({path:resolve(output, 'globe-trails.png')})
   const gates=await page.evaluate(()=>{
     const s=window.testScene,w=s.world,g=s.globe,f=window.globeTrail,ctx=g.canvas.getContext('2d'),original=ctx.drawImage,saved=w.effects
     const x=Math.round((f.x+8)*256)&65535,y=Math.round((-f.z-8)*256)&65535,cell=(y>>9)*128+(x>>9),oldFlags=w.land.flags[cell],oldLevel=w.manaWorld.levelFlags,flags=f.animation.renderFlags
@@ -101,7 +111,7 @@ try {
   assert.deepEqual(gates,{visible:1,hidden:0,owned:1,enemy:0})
   for(let i=0;i<30;i++)await frame(80)
   assert.equal(await page.evaluate(()=>window.testScene.world.effects.some(f=>f.sprite)),false,'Expired projectile art must leave the overview')
-  await page.keyboard.press('=');await settleView(page);await chooseSpell(page,'Blast');await frame()
+  await page.keyboard.press('Enter');await settleView(page);await chooseSpell(page,'Blast');await frame()
   assert.equal(await page.evaluate(()=>window.testScene.range.visible&&window.testScene.range.children.length===85),true)
   assert.deepEqual(errors,[])
   console.log(`PASS: native 32-strip overview range (${rangePixels} GPU pixels), paused pulse, hover/selection/input gates; real Blast trails (${effectPixels} GPU pixels), AL tint, tribe/fog/hidden gates, expiry and ground-halo return`)
