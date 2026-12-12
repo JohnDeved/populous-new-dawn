@@ -1,4 +1,5 @@
 import { multiplyShift16 } from './projection.ts'
+import constants from './original-constants.json' with { type: 'json' }
 import rules from './original-rules.json' with { type: 'json' }
 import type { Animation } from './animation.ts'
 
@@ -182,12 +183,30 @@ function circlePoints(origin: Point, radius: number) {
   }))
 }
 
-// 0041efb0 includes the entire fan when the center is visible. At the
+// 0040b450 reads the model byte at 005a7082 + 50 * model. The Tower
+// has one slot. 0041f160 substitutes two cells for a zero result.
+const towerRanges = [
+  0,
+  0,
+  constants.BRAVE_DT_RADIUS,
+  constants.WARRIOR_DT_RADIUS,
+  constants.RELIGIOUS_DT_RADIUS,
+  constants.SPY_DT_RADIUS,
+  constants.SUPER_WARRIOR_DT_RADIUS,
+  constants.MEDICINE_MAN_DT_RADIUS,
+  0,
+]
+export function globeTowerRadius(model: number, height: number) {
+  const base = towerRanges[model] ?? 0
+  return (base + ((short(height) * 32 * base) >> 16) || 2) << 9
+}
+
+// 0041f160 and 0041efb0 include the entire fan when the center is visible. At the
 // rim an endpoint may still admit a wedge even with its center outside.
-export function globeTowerFill(view: GlobeView, origin: Point, tribe: number) {
+export function globeTowerFill(view: GlobeView, origin: Point, tribe: number, radius = 0x400) {
   const center = globePoint(view, origin.x, origin.y)
   const visible = globeVisible(view, origin.x, origin.y)
-  const ring = circlePoints(origin, 0x400)
+  const ring = circlePoints(origin, radius)
   const projected = ring.map(p => globePoint(view, p.x, p.y))
   const wedges: [Point, Point][] = []
   for (let i = 0; i < ring.length; i++) {

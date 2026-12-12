@@ -16,16 +16,20 @@ test('Mission 10 Preacher in the first Tower slot outlines its range before spel
   const expected = globeCircle(view, origin, 0x500, null).map(lineQuad)
   assert.equal(expected.length, 32)
   const draws = []
-  let path = []
+  let path = [],
+    wedges = []
   const ctx = {
     globalAlpha: 1,
     clearRect() {},
     fillRect() {},
     stroke() {},
     arc() {},
-    closePath() {},
+    closePath() {
+      if (path.length === 6 && path[0] === 619 && path[1] === 500) wedges.push(path)
+    },
     beginPath() {
       path = []
+      wedges = []
     },
     moveTo(x, y) {
       path = [x, y]
@@ -34,6 +38,7 @@ test('Mission 10 Preacher in the first Tower slot outlines its range before spel
       path.push(x, y)
     },
     fill() {
+      if (wedges.length) draws.push([this.fillStyle, this.globalAlpha, wedges])
       if (
         this.fillStyle === 'rgb(51,63,203)' &&
         path.length === 8 &&
@@ -61,7 +66,14 @@ test('Mission 10 Preacher in the first Tower slot outlines its range before spel
     return draws.slice()
   }
   const icon = ['icon', 1]
-  assert.deepEqual(draw(), [icon])
+  const fill = radius => [
+    'rgb(51,63,203)',
+    48 / 255,
+    globeCircle(view, origin, radius, null).map(l => [619, 500, l.x1, l.y1, l.x2, l.y2]),
+  ]
+  const empty = fill(0x400),
+    occupied = fill(0xa00)
+  assert.deepEqual(draw(), [empty, icon])
   selectUnit(world, 115)
   assert.ok(command(world, tower))
   for (let i = 0; i < 30; i++) tick(world, 1 / 12)
@@ -69,21 +81,35 @@ test('Mission 10 Preacher in the first Tower slot outlines its range before spel
   const person = world.objectCells.objects.get(115)
   assert.equal(person.model, 4)
   const outline = expected.map(q => [1, q])
-  assert.deepEqual(draw(), [...outline, icon])
+  assert.deepEqual(draw(), [occupied, ...outline, icon])
   renderer.spellRange = { ...origin, radius: 0x500, tribe: 0 }
-  assert.deepEqual(draw(), [...outline, ...expected.map(q => [128 / 255, q]), icon])
+  assert.deepEqual(draw(), [occupied, ...outline, ...expected.map(q => [128 / 255, q]), icon])
   renderer.spellRange = null
   person.flags2 |= 1
-  assert.deepEqual(draw(), [icon])
+  assert.deepEqual(draw(), [empty, icon])
   person.flags2 &= ~1
-  person.model = 3
-  assert.deepEqual(draw(), [icon])
+  for (const [model, cells] of [
+    [2, 5],
+    [3, 8],
+    [5, 10],
+    [7, 5],
+  ]) {
+    person.model = model
+    assert.deepEqual(draw(), [fill(cells * 512), icon])
+  }
   person.model = 4
+  const initialHeight = tower.foundation
+  tower.foundation = 410 / 45
+  assert.deepEqual(draw(), [fill(6 * 512), ...outline, icon])
+  tower.foundation = initialHeight
+  tower.admission.inside = 0
+  assert.deepEqual(draw(), [empty, ...outline, icon])
+  tower.admission.inside = 1
   tower.admission.occupants[1] = 115
   tower.admission.occupants[0] = 0
-  assert.deepEqual(draw(), [icon])
+  assert.deepEqual(draw(), [empty, icon])
   tower.admission.occupants[0] = 115
   tower.admission.occupants[1] = 0
   world.manaWorld.playerTribe = 3
-  assert.deepEqual(draw(), [icon])
+  assert.deepEqual(draw(), [empty, icon])
 })
