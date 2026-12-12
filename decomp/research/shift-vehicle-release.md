@@ -45,12 +45,19 @@ left Shaman 89 aboard from turn 1036 through 1078. On the corrected route
 she remains aboard on press, launches on release and is alive outside the
 Boat 42 turns later. Exact turns vary with the opening.
 
-At the **first** boarding point, immediate unloading removes the Shaman
-four turns later with zero HP. Comparing the shortcut with the existing
-panel on the same captured craft gave identical positions, health and
-membership over 42 relative turns. The original probe cannot establish
-whether that outcome matches the original game. Do not infer survival
-from the exit helper finding a point.
+At the **first** boarding point the original port witness in #1531 lost
+the Shaman at +4 with zero HP on both input paths. The subsequent
+[pier fix](boat-pier.md) in #1534 keeps her alive at water contact.
+With no new support she reaches depth −256 and leaves the roster at +20.
+The binding probe ends at launch. A separate original person dispatch
+probe starts from the observed launch fields.
+
+Run `node --test tests/boat-pier.test.mjs` to compare each of the 20
+visits. This regression supplies the boarding setup and screen hit.
+It sends Shift through the scene handlers and uses the panel's unload
+command as the control. Only the Shift path saves and reloads at +12.
+Both paths have one passenger here. With two passengers the panel
+requests both exits and Shift requests just the first.
 
 Run `node --test tests/shift-vehicle-release.test.mjs tests/shift-hut-release.test.mjs`.
 The two-person Boat and Balloon checks use supplied coastal setups, actual
