@@ -34,7 +34,7 @@ import {
 } from './model'
 import { campaignShamanTeams } from './campaign-runtime.ts'
 import { vertexLighting } from './projection.ts'
-import { reincarnationStoneRise, reincarnationStones } from './reincarnation.ts'
+import { reincarnationStoneRise, reincarnationStones, sinkingStoneHeight } from './reincarnation.ts'
 import { timberScale } from './timber.ts'
 import { updateWaveShake } from './scene-entities.ts'
 import rules from './original-rules.json'
@@ -119,7 +119,16 @@ function placeReincarnationStone(scene: GameScene, group: THREE.Object3D) {
   const point = group.userData.groundPoint as Point,
     site = scene.world.levelStart?.find(site => site.tribe === group.userData.startTribe),
     born = site?.stoneTurns[group.userData.startStone as number]
-  group.visible = !site || born != null
+  const sinking = sinkingStoneHeight(
+    scene.world,
+    group.userData.startTribe,
+    group.userData.startStone
+  )
+  group.visible = sinking !== null && (!site || born != null)
+  if (typeof sinking === 'number') {
+    group.position.y = sinking / 128
+    return
+  }
   if (!group.visible) return
   group.position.y =
     (terrainPointHeight(scene.world.land, nativePosition(scene.world, point)) +

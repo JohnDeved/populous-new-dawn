@@ -79,6 +79,7 @@ export const AUDIO_CUES = [
   0x8d,
   0x96,
   0x9f,
+  0xc5, // Armageddon reincarnation stone descent.
   0xa1,
   0xa2,
   0xb2,
