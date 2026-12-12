@@ -9,7 +9,7 @@ const RISE_PER_VISIT = 3
 /** Native relative elevation of a rising Stone Head at `turn`. Returns 0 when not rising or once clamped. */
 export function shrineRiseOffset(shrine: Shrine, turn: number): number {
   const start = shrine.riseStartTurn
-  if (start == null) return 0
+  if (start === undefined || start === null) return 0
   const visit = ((turn - start) >>> 0) + 1 // unsigned 32-bit turn clock
   return Math.min(0, START_ELEVATION + RISE_PER_VISIT * visit)
 }
