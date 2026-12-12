@@ -92,3 +92,15 @@ test('the first search pass protects up to the next upgrade cost at a neighborin
     }
   }
 })
+
+test('Mission 22 Yellow Hut 66 still dispatches its resident without a player search', () => {
+  const w = createWorld(22, 'scalable')
+  tick(w, 2815 / 12)
+  const hut = w.buildings.find(o => o.id === 66)
+  const resident = w.units.find(u => u.id === 1054)
+  assert.deepEqual([hut.team, resident.inside, resident.tree], ['yellow', 66, null])
+  tick(w, 1 / 12)
+  assert.deepEqual([resident.inside, resident.work, resident.tree], [null, 66, 31])
+  assert.equal(hut.timberSearch, undefined)
+  assert.equal(hut.woodUnavailable, false)
+})

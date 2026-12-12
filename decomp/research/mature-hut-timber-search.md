@@ -62,3 +62,15 @@ orientations and a loose pile of 1, 299, 300 or 301 units. The first two
 levels protect up to 300 inclusive. Level three protects none. The second
 search pass can still use protected stock. The same Mission 2 test now
 reaches 30 people and completes the Tower destruction and rebuild.
+
+## Computer-controlled Huts
+
+The new dispatch path is limited to the player's tribe. On ea2451f8,
+applying the same change to the computer also shifted Mission 22 patrol
+interception from Warrior 11 to Warrior 10. The historical Balloon replay
+first diverged from 8bdfd1b1 at turn 2816 in Yellow Hut 66. Resident 128
+stayed inside pending a search instead of leaving for tree 31. The first
+observed random state difference was turn 2885. A fresh scalable Mission
+22 opening uses resident 1054 in that slot. Keep the existing computer
+dispatch until the linked orders and the original patrol timing are
+verified together in [#1513](https://github.com/JohnDeved/populous-new-dawn/issues/1513).

@@ -627,6 +627,20 @@ export function stepLiveTimberSearches(w: World) {
 export function findHutUpgradeWood(w: World, u: Unit, b: Building) {
   const pose = buildingPose(b),
     door = buildingOutsidePoint(pose)
+  // Keep the computer's existing nearest reachable source until its linked
+  // orders and patrol timing are verified together (#1513).
+  if (tribeForTeam(b.team) !== w.manaWorld.playerTribe) {
+    const tree = w.trees
+      .filter(t => {
+        if (t.logs < 1) return false
+        const p = nativePosition(w, t)
+        return !!(((p.x ^ door.x) | (p.y ^ door.y)) & 0xfe00)
+      })
+      .toSorted((a, c) => distance(a, u) - distance(c, u))
+      .find(t => findPath(w, u, t).length)
+    if (!tree) b.woodUnavailable = true
+    return tree
+  }
   const owner = { searchIndex: b.timberSearch ?? -1 }
   const index = refreshTimberSearch(
     w.timberSearches,
