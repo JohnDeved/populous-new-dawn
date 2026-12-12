@@ -72,17 +72,27 @@
     {
       "id": "legacy-unit/firewarrior-initial-wait",
       "group": "people",
-      "family": "Firewarrior initial command 28 cooldown before the first direct volley",
-      "browserRule": "Legacy punch at draw 18 while waiting for an earlier shot to reload",
-      "browserFps": 6,
-      "nativeRule": "Phase 45 retains the incoming pose. The preceding approach determines its rate.",
-      "nativeEvidence": "decomp/research/animation-cadence.md#direct-firewarrior-volleys-in-mission-10-214",
-      "status": "unknown",
-      "note": "Wrong artwork observed in Mission 10. The full incoming native pose and handoff remain unverified.",
+      "family": "Firewarrior initial command 28 cooldown after walking into range",
+      "browserRule": "Idle object 48 after walk object 40. Retain the walk frame and advance immediately after the first visible visit.",
+      "browserPerVisit": 0.5,
+      "browserVisits": "logical",
+      "nativeRule": "00520300 stops the approach. Phase 45 holds draw 18 with mode 2 step 1 on stamped visits.",
+      "nativePerVisit": 0.5,
+      "nativeVisits": "logical",
+      "nativeEvidence": "decomp/research/animation-cadence.md#replacing-a-direct-order-during-cooldown",
+      "note": "Player on foot without Bloodlust. Other incoming poses and the retry schedule remain unverified.",
       "anchors": [
         {
-          "file": "app/selection-runtime.ts",
-          "pattern": "if \\(u\\.fighting\\) return 'attack'"
+          "file": "app/world-turn.ts",
+          "pattern": "u\\.directWait = \\{"
+        },
+        {
+          "file": "app/unit-animation-source.ts",
+          "pattern": "wait\\.frame \\+ Math\\.ceil\\(age / 2\\)"
+        },
+        {
+          "file": "app/scene-entities.ts",
+          "pattern": "directWaitFrame\\(scene\\.world, u\\.directWait\\)"
         }
       ]
     },

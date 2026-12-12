@@ -2,6 +2,7 @@ import { cursorRosterSelected } from './neutral-cursor.ts'
 import { templeWorldMaterial } from './temple-art.ts'
 import {
   directFireFrame,
+  directWaitFrame,
   queuedTimberPerson,
   timberDrawFrames,
   unitRenderAnimationSource,
@@ -708,17 +709,15 @@ export function updateUnitsFrame(scene: GameScene) {
     ]
     let state = unitAnimation(scene.world, u, selectedIds, buildingsById, shrineBuckets)
     let firingFrame: number | undefined
-    if (
-      !animationSource &&
-      state === 'attack' &&
-      !u.fight &&
-      u.kind === 'firewarrior' &&
-      u.directFire &&
-      u.directFire.target === u.target
-    ) {
-      firingFrame = directFireFrame(scene.world, u.directFire)
-      state = firingFrame === undefined ? 'idle' : 'firing'
-      if (firingFrame !== undefined) g.userData.draw = 13
+    if (!animationSource && state === 'attack' && !u.fight && u.kind === 'firewarrior') {
+      if (u.directFire && u.directFire.target === u.target) {
+        firingFrame = directFireFrame(scene.world, u.directFire)
+        state = firingFrame === undefined ? 'idle' : 'firing'
+        if (firingFrame !== undefined) g.userData.draw = 13
+      } else if (u.directWait && u.directWait.target === u.target) {
+        firingFrame = directWaitFrame(scene.world, u.directWait)
+        state = 'idle'
+      }
     }
     if (g.userData.state !== state) {
       g.userData.state = state

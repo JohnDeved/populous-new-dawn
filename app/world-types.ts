@@ -224,6 +224,7 @@ export type Unit = Point & {
   idleTurns: number
   heading: number
   fighting: boolean
+  directWait?: { target: number; turn: number; frame: number }
   directFire?: { target: number; projectile: number; turn: number }
   fight: Fight | null
   casting: { spell: Spell; point: Point; remaining: number } | null
@@ -543,6 +544,7 @@ export type World = {
   fights: Battle[]
   levelStart: LevelStartSite[]
   levelStartStoneSound: number
+  stoneDescent?: { tribe: number; firstTurn: number; heights: (number | null)[] }[]
   reincarnationSites: (StartPoint | null)[]
   sounds: SoundEvent[]
   soundSerial: number

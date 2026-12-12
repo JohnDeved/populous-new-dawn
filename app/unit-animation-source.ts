@@ -32,6 +32,13 @@ export function unitAnimationSource(u: Unit) {
     : null
 }
 
+// 00520300 stops the approach before phase 45. Draw 18 starts with
+// f1 = 0, so 004ee7b0 advances immediately after the first visible frame.
+export function directWaitFrame(w: World, wait: NonNullable<Unit['directWait']>) {
+  const age = (w.turn - wait.turn) >>> 0
+  return (wait.frame + Math.ceil(age / 2)) % 6
+}
+
 // 0051a2a0 phases 44 and 40. Draw precedes 004ee7b0, so f1=1
 // holds the first frame twice. Recovery freezes frame zero until the
 // tracked shot disappears or the sixth recovery visit completes.

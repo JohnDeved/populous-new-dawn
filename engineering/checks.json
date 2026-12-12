@@ -3668,6 +3668,40 @@
       "expected": { "exitCode": 0, "artifacts": [] }
     },
     {
+      "id": "armageddon-stones-native",
+      "kind": "native",
+      "automation": "safe",
+      "purpose": "Trace Armageddon preparation through the original allocator and stone descent.",
+      "coveredBehavior": [
+        "Owner gates, first visit and class counter wrap",
+        "Eight reverse slots per eligible tribe, descent height, removal, dust and sound requests"
+      ],
+      "knownLimits": [
+        "Supplied phase-zero arena, stones, flat land and pool. Other processor calls, art, sound playback and final removal are intercepted."
+      ],
+      "executable": ".tools/decomp/oracle/bin/python",
+      "args": ["scripts/check-native-armageddon-stones.py", "$POPULOUS_EXE"],
+      "cwd": ".",
+      "env": ["POPULOUS_EXE"],
+      "inputs": [
+        "scripts/check-native-armageddon-stones.py",
+        "decomp/research/mission17-armageddon.md",
+        "decomp/generated/004781d0.c",
+        "decomp/generated/00509c10.c",
+        "decomp/generated/0050a750.c",
+        "decomp/generated/004a7eb0.c",
+        "decomp/requirements.txt",
+        "decomp/sections.tsv"
+      ],
+      "prerequisites": [
+        "Documented Unicorn Python environment",
+        "Hash-verified user-supplied executable"
+      ],
+      "sideEffects": [],
+      "resources": ["External executable is read-only"],
+      "expected": { "exitCode": 0, "artifacts": [] }
+    },
+    {
       "id": "mission17-armageddon-portable",
       "kind": "portable",
       "automation": "safe",
@@ -3683,11 +3717,14 @@
         "Exact native camera interpolation, audio, and Shaman automatic spell choices remain presentation/controller limits."
       ],
       "executable": "node",
-      "args": ["--experimental-strip-types", "--test", "tests/mission17-armageddon.test.mjs"],
+      "args": ["--experimental-strip-types", "--test", "tests/mission17-armageddon.test.mjs", "tests/armageddon-stones.test.mjs"],
       "cwd": ".",
       "env": [],
       "inputs": [
         "tests/mission17-armageddon.test.mjs",
+        "tests/armageddon-stones.test.mjs",
+        "app/reincarnation.ts",
+        "app/audio.ts",
         "app/armageddon.ts",
         "app/game-store.ts",
         "app/level-seventeen.ts",

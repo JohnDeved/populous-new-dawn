@@ -19,6 +19,7 @@ import { rebuildSecondaryLists } from './secondary-effects.ts'
 import { restoreSecondaryEffects } from './hut-smoke-runtime.ts'
 import { createWorld, SPELLS, syncLandscapeObjects, type World } from './model.ts'
 import { missionNumbers } from './mission-data.ts'
+import { validStoneDescent } from './reincarnation.ts'
 import { validVaultDescent } from './vault.ts'
 import { initializeVaultKnowledge } from './vault-appearance.ts'
 import { discardInvalidResidents } from './building-resident.ts'
@@ -106,6 +107,21 @@ function requireCurrentCheckpoint(world: World) {
             count >= 0 &&
             count <= 15
         ))) ||
+    !world.units.every(
+      ({ directWait: wait }) =>
+        wait === undefined ||
+        (wait !== null &&
+          typeof wait === 'object' &&
+          Object.getPrototypeOf(wait) === Object.prototype &&
+          Number.isSafeInteger(wait.target) &&
+          wait.target > 0 &&
+          Number.isInteger(wait.turn) &&
+          wait.turn >= 0 &&
+          wait.turn <= 0xffffffff &&
+          Number.isInteger(wait.frame) &&
+          wait.frame >= 0 &&
+          wait.frame < 4)
+    ) ||
     !validBoatWork(world) ||
     !world.fights.every(
       ({ markerCounter }) =>
@@ -138,6 +154,7 @@ function requireCurrentCheckpoint(world: World) {
     !Array.isArray(world.campaignAIs) ||
     !Array.isArray(world.vehicles) ||
     !Array.isArray(world.levelStart) ||
+    !validStoneDescent(world) ||
     !Array.isArray(world.spellScans) ||
     !Array.isArray(world.respawns) ||
     !Array.isArray(world.respawnPoints) ||

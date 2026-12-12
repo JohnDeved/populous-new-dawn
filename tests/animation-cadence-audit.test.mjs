@@ -141,7 +141,9 @@ test('the shipped audit has no stale anchors and every row has a known status', 
   assert.deepEqual(firewarrior.filter(row => row.status !== 'matched').map(row => row.id), [])
   // The firing pose advances on logical visits. Melee retains the draw-18 fallback.
   const shooting = report.rows.find(row => row.id === 'legacy-unit/firewarrior-shooting')
-  assert.equal(report.rows.find(row => row.id === 'legacy-unit/firewarrior-initial-wait').status, 'unknown')
+  const waiting = report.rows.find(row => row.id === 'legacy-unit/firewarrior-initial-wait')
+  assert.equal(waiting.status, 'matched')
+  assert.equal(waiting.browser.fps, 6)
   assert.equal(shooting.status, 'matched')
   assert.equal(shooting.browser.fps, 12)
   const { fallbackFramesPerSecond } = await import('../app/animation.ts')

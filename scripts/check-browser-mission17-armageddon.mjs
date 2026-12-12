@@ -116,12 +116,29 @@ try {
   assert.equal(cast.phase, 0)
 
   // Armageddon locks ordinary HUD orders. The settings button stays available.
-  await page.getByRole('button', { name: 'Game settings', exact: true }).click()
-  await press('Save Game')
-  await press('Save checkpoint')
-  await page.waitForFunction(() => globalThis.testStore.hasCheckpoint())
-  await press('Back')
-  await press('Continue Game')
+  const settings = page.getByRole('button', { name: 'Game settings', exact: true })
+  async function saveArena() {
+    await settings.click()
+    await press('Save Game')
+    await press('Save checkpoint')
+    await menu.getByText('Checkpoint saved in this browser.', { exact: true }).waitFor()
+    await page.waitForFunction(() => globalThis.testStore.hasCheckpoint())
+    await press('Back')
+    await press('Continue Game')
+  }
+  async function loadArena() {
+    await settings.click()
+    await press('Load Game')
+    await press('Load checkpoint')
+    await menu.waitFor({ state: 'hidden' })
+    await bindGame(page)
+    return page.evaluate(effectId => {
+      const scene = globalThis.testScene
+      cancelAnimationFrame(scene.frame)
+      return scene.world.effects.find(effect => effect.id === effectId).armageddon.terrainRemaining
+    }, cast.id)
+  }
+  await saveArena()
   const advanced = await page.evaluate(async effectId => {
     const world = globalThis.testScene.world,
       { tick } = await import('/app/model.ts')
@@ -129,18 +146,58 @@ try {
     return world.effects.find(effect => effect.id === effectId).armageddon.terrainRemaining
   }, cast.id)
   assert.equal(advanced, cast.remaining - 1)
-  await page.getByRole('button', { name: 'Game settings', exact: true }).click()
-  await press('Load Game')
-  await press('Load checkpoint')
-  await menu.waitFor({ state: 'hidden' })
-  await bindGame(page)
-  const restored = await page.evaluate(effectId => {
-    const scene = globalThis.testScene
-    cancelAnimationFrame(scene.frame)
-    return scene.world.effects.find(effect => effect.id === effectId).armageddon.terrainRemaining
-  }, cast.id)
+  const restored = await loadArena()
   assert.ok(restored > 1)
   assert.equal(restored, cast.remaining)
+
+  async function stones(turns) {
+    return page.evaluate(async turns => {
+      const scene = globalThis.testScene,
+        world = scene.world,
+        { tick, nativePosition } = await import('/app/model.ts'),
+        { campaignPosition } = await import('/app/campaign-runtime.ts'),
+        { terrainPointHeight } = await import('/app/native-terrain.ts')
+      for (let t = 0; t < turns; t++) tick(world, 1 / 12)
+      scene.focus(campaignPosition(world, 'blue'))
+      scene.onChange()
+      scene.animate(scene.previous)
+      cancelAnimationFrame(scene.frame)
+      const visible = scene.decorations.children.filter(
+        g => g.name === 'reincarnation-stone' && g.visible
+      )
+      return {
+        turn: world.turn,
+        stones: visible.map(g => [
+          g.userData.startTribe,
+          g.userData.startStone,
+          128 * g.position.y -
+            terrainPointHeight(world.land, nativePosition(world, g.userData.groundPoint)),
+        ]),
+        sounds: world.sounds.filter(s => s.cue === 197).map(s => [s.turn, s.x, s.z]),
+        dust: world.effects
+          .filter(f => f.sprite?.sequence === 'startStoneDust')
+          .map(f => [f.x, f.z, f.turnsRemaining]),
+      }
+    }, turns)
+  }
+  const initial = await stones(0)
+  assert.equal(initial.stones.length, 32)
+  assert.ok(initial.stones.every(([, , height]) => height === 0))
+  const falling = await stones(18)
+  assert.equal(falling.stones.length, 32)
+  assert.ok(falling.stones.some(([, index, height]) => index === 7 && height < 0))
+  assert.ok(falling.stones.every(([, index, height]) => index >= 5 || height === 0))
+  assert.equal(falling.sounds.length, falling.dust.length)
+  assert.ok(falling.sounds.length >= 8)
+  await saveArena()
+  const later = await stones(21)
+  assert.ok(later.stones.length < 32)
+  assert.equal(await loadArena(), cast.remaining - 18)
+  assert.deepEqual(await stones(0), falling)
+  assert.deepEqual(await stones(21), later)
+  const cleared = await stones(58)
+  assert.deepEqual(cleared.stones, [])
+  assert.equal(cleared.sounds.length, 32)
 
   const arena = await page.evaluate(async effectId => {
     const scene = globalThis.testScene,

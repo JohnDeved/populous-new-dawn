@@ -1,6 +1,7 @@
 import { changeLivePersonState, createLivePerson, registerLivePerson } from './live-people.ts'
 import { nativePosition, refreshTerrainSurface } from './world-terrain-runtime.ts'
 import { browserPosition } from './world-coordinates.ts'
+import { levelStartStoneExists } from './reincarnation.ts'
 import { addUnit } from './world-state.ts'
 import { releaseTasks } from './world-tasks.ts'
 import { enforceSpecialBattleBoundary, specialBattlePosition } from './special-battle.ts'
@@ -218,13 +219,39 @@ export function finishArmageddon(w: World, fx: Effect) {
   fx.duration = fx.age
 }
 
-export function stepArmageddon(w: World, fx: Effect) {
+type LowerStone = (w: World, tribe: number, index: number) => number
+
+// 004781d0 allocates one model 77 per eligible tribe. Its state is 63,
+// so 00515110 sees the next object pass, then every eighth counter value.
+function lowerReincarnationStones(w: World, remaining: number, lowerStone: LowerStone) {
+  if (remaining === 128) {
+    w.stoneDescent = []
+    for (const [tribe, state] of w.manaTribes.entries()) {
+      if (!state.active || (state.defeatTimer | 0) >= 97 || w.castingTribes[tribe].flags & 0x10000)
+        continue
+      const firstTurn = (w.turn + 8 - (w.effectCounter & 7)) >>> 0
+      w.effectCounter = (w.effectCounter + 1) & 255
+      w.stoneDescent.push({ tribe, firstTurn, heights: Array(8).fill(null) })
+    }
+    return
+  }
+  for (const { tribe, firstTurn, heights } of w.stoneDescent ?? []) {
+    const elapsed = (w.turn - firstTurn) >>> 0
+    if (elapsed >= 64 || elapsed % 8) continue
+    const index = 7 - elapsed / 8
+    if (!levelStartStoneExists(w.levelStart, tribe, index)) continue
+    heights[index] = lowerStone(w, tribe, index)
+  }
+}
+
+export function stepArmageddon(w: World, fx: Effect, lowerStone: LowerStone) {
   const arena = fx.armageddon!
   if (w.land.landFlags & 0x06000000) {
     finishArmageddon(w, fx)
     return
   }
   if (arena.phase === 0) {
+    lowerReincarnationStones(w, arena.terrainRemaining, lowerStone)
     if (arena.terrainRemaining <= 64) reshapeArena(w, fx, arena.terrainRemaining)
     if (--arena.terrainRemaining === 0) {
       arena.phase = 1

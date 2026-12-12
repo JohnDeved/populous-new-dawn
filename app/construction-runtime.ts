@@ -52,7 +52,7 @@ import {
 import { invalidateTimberSearch } from './timber-search.ts'
 import { invalidateTimberRoutes } from './timber-search.ts'
 import { buildingCellValid } from './building-validity.ts'
-import { levelStartStoneExists, reincarnationStones } from './reincarnation.ts'
+import { liveStoneExists, reincarnationStones } from './reincarnation.ts'
 import { campaignPosition, campaignShamanTeams } from './campaign-runtime.ts'
 import { browserPosition, distance, wrappedDistance } from './world-coordinates.ts'
 import { BUILDINGS, buildingHp } from './world-rules.ts'
@@ -114,7 +114,7 @@ export function prepareBuildingSiteCheck(w: World, team: Team) {
   for (const team of campaignShamanTeams(w)) {
     const center = campaignPosition(w, team)
     for (const [index, stone] of reincarnationStones(land, nativePosition(w, center)).entries())
-      if (levelStartStoneExists(w.levelStart, tribeForTeam(team), index)) add(stone, 12)
+      if (liveStoneExists(w, tribeForTeam(team), index)) add(stone, 12)
   }
   const world = {
     land,
