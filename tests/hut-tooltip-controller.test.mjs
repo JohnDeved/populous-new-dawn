@@ -550,7 +550,7 @@ test('ordinary Hut tooltip yields to a newly intercepting panel before the next 
   scene.picking.pick = pick
 })
 
-test('ordinary right release cancels targeting and resets the tooltip before notification', async t => {
+test('right release resets hover on placement cancellation only, before notification', async t => {
   const { scene, world, hut, frame, point } = await callerFixture(t)
   const { pointerDown, pointerUp } = await import('../app/scene-input-runtime.ts')
   const owner = scene.tooltipController
@@ -568,7 +568,7 @@ test('ordinary right release cancels targeting and resets the tooltip before not
   const read = () => [world.mode, owner.category, owner.key, owner.dwell, scene.tooltip.text]
   const notifications = []
   scene.onChange = () => notifications.push(read())
-  world.mode = 'blast'
+  world.mode = 'hut'
   const before = read()
   pointerDown(scene, event)
   pointerUp(scene, { ...up, pointerId: 5 })
@@ -579,6 +579,13 @@ test('ordinary right release cancels targeting and resets the tooltip before not
   assert.deepEqual(read(), before)
   assert.deepEqual(notifications, [])
   world.inputMask = 0
+  for (const mode of [null, 'blast']) {
+    world.mode = mode
+    pointerDown(scene, event)
+    pointerUp(scene, up)
+    assert.deepEqual(notifications.splice(0), [[null, ...before.slice(1)]])
+  }
+  world.mode = 'hut'
   pointerDown(scene, event)
   const { draw, hold, scroll } = scene.tooltip
   const { output, session, owners } = structuredClone(owner)
@@ -626,10 +633,15 @@ test('camera drags and held chords preserve the current tooltip timer', async t 
     [true, 0, 0],
     [false, 1, 0],
   ]) {
-    world.mode = 'blast'
+    world.mode = 'guardPost'
     pointerDown(scene, down)
     scene.pointerGesture.moved = moved // A drag may return to its starting point.
     pointerUp(scene, { ...down, buttons, clientX: down.clientX + dx })
     assert.deepEqual(read(), before)
   }
+  world.mode = 'guardPost'
+  pointerDown(scene, down)
+  pointerUp(scene, { ...down, buttons: 0, shiftKey: true })
+  assert.equal(world.mode, null)
+  assert.deepEqual(read(), ['none', null, 0, ''])
 })

@@ -1,8 +1,8 @@
-"""Exercise action 0x7c and both visits to the original tree tooltip.
+"""Exercise right release from original input lookup through tooltip reset.
 
 Usage: python -B scripts/check-native-tooltip-release.py EXE
-Supplies a valid tree and the dispatcher action. Formatting and first-display
-feedback are intercepted. The release handlers execute unmodified.
+Supplies a tree, mode, flags and empty keyboard character table. Intercepts
+node allocation, 004fca00 UI feedback, formatting and first-display feedback.
 """
 import ctypes
 import json
@@ -19,7 +19,7 @@ if sys.platform == "darwin":
         raise SystemExit("Native probe blocked: hw.cachelinesize unavailable to this Python process")
 
 from unicorn import UC_HOOK_CODE
-from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP, UC_X86_REG_EAX
+from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP, UC_X86_REG_EAX, UC_X86_REG_ECX
 from decomp import native_cpu
 
 
@@ -27,7 +27,7 @@ cpu, identity = native_cpu(Path(sys.argv[1]))
 assert identity["sha256"] == "3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f"
 tree, stack, stop = 0x2000000, 0x202d000, 0x202f000
 cpu.mem_map(tree, 0x30000)
-route = (0x4ace71, 0x4b9150, 0x4ba5d0, 0x47a550, 0x44b100)
+route = (0x4ace71, 0x4b9150, 0x4ba5d0, 0x47a550, 0x4b9150, 0x4ba5d0, 0x44b100)
 events, strings = [], []
 
 
@@ -40,15 +40,18 @@ def write(addr, fmt, *values):
     cpu.mem_write(addr, struct.pack("<" + fmt, *values))
 
 
-def call(addr, arg):
-    write(stack, "II", stop, arg)
+def call(addr, *args):
+    write(stack, "I" * (len(args) + 1), stop, *args)
+    cpu.reg_write(UC_X86_REG_ECX, owner)
     cpu.reg_write(UC_X86_REG_ESP, stack)
     cpu.emu_start(addr, stop, count=200000)
     assert cpu.reg_read(UC_X86_REG_EIP) == stop
+    return cpu.reg_read(UC_X86_REG_EAX)
 
 
 def observe(machine, addr, size, data):
-    events.append(addr)
+    if addr != 0x4fca00:
+        events.append(addr)
     if addr in route:
         return
     sp = machine.reg_read(UC_X86_REG_ESP)
@@ -86,7 +89,7 @@ def hover():
     return samples
 
 
-for address in (*route, 0x55b5c0, 0x508fe0):
+for address in (*set(route), 0x4fca00, 0x55b5c0, 0x508fe0):
     cpu.hook_add(UC_HOOK_CODE, observe, begin=address, end=address)
 for index in range(1000):
     write(0x972ba8 + 4 * index, "I", index)
@@ -97,6 +100,42 @@ write(0x684218, "I", 1)
 write(0x5ca850, "I", 12)
 write(0x5cae90, "I", 0)
 
+
+# Construct the actual default binding list. Only operator new is supplied here.
+owner, translation, heap = 0x2001000, 0x2002000, 0x2003000
+allocations = []
+
+
+def allocate(machine, addr, size, data):
+    sp = machine.reg_read(UC_X86_REG_ESP)
+    assert read(sp + 4) == 15
+    pointer = heap + len(allocations) * 16
+    assert pointer < heap + 4096
+    allocations.append(pointer)
+    machine.reg_write(UC_X86_REG_EAX, pointer)
+    machine.reg_write(UC_X86_REG_EIP, read(sp))
+    machine.reg_write(UC_X86_REG_ESP, sp + 4)
+
+
+write(0x5f0550, "I", translation)
+hook = cpu.hook_add(UC_HOOK_CODE, allocate, begin=0x55aca0, end=0x55aca0)
+assert call(0x489300, 0x5d5de8) == owner
+cpu.hook_del(hook)
+assert len(allocations) == 188
+
+
+def release(mode, latch=0x40, modifiers=0):
+    write(0x89c6e7, "B", mode)
+    write(0x98e908, "H", latch)
+    write(0x89c661, "I", 0)
+    write(0x894cf5, "I", 0)
+    write(0x894cff, "I", 0)
+    write(0x89d17c, "B", 0)
+    write(0x87cabc, "B", 1 if mode == 13 else 0)
+    return call(0x489470, 0xf1, modifiers, 4)
+
+assert release(0, latch=0) == 0
+assert all(release(7, modifiers=m) == 0x7c for m in range(8))
 initial = hover()
 # Also exercise the forced fields that are zero during ordinary tree hover.
 write(0x68c6c0, "B", 77)
@@ -106,7 +145,17 @@ before, keep = reset_fields(), retained()
 assert all(before.values()) and all(keep.values())
 call(0x4aab80, 0)
 assert not events and reset_fields() == before and retained() == keep
-call(0x4aab80, 0x7c)
+for mode, action, expected in ((0, 0x73, []), (13, 0x6c, [0x47a550])):
+    mapped = release(mode)
+    assert mapped == action
+    call(0x4aab80, mapped)
+    assert events == expected and reset_fields() == before and retained() == keep
+    events.clear()
+
+mapped = release(7)
+assert mapped == 0x7c
+call(0x4aab80, mapped)
+assert read(0x89c6e7, "B") == 0
 assert tuple(events) == route
 events.clear()
 after = reset_fields()
@@ -114,5 +163,5 @@ assert not any(after.values()) and retained() == keep
 repeat = hover()
 assert repeat == initial and strings == [835, 835]
 print(json.dumps(dict(identity=identity["sha256"], route=list(map(hex, route)),
-                      before=before, after=after, retained=keep,
+                      mapped=mapped, before=before, after=after, retained=keep,
                       strings=strings, reacquisition=repeat)))

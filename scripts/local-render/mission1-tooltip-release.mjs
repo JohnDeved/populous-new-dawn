@@ -49,11 +49,39 @@ export default async function ({ page, output, receipt }) {
     return s.tooltipController.key === id && !s.tooltipElement.hidden
   }, hit.id)
   await page.screenshot({ path: join(output, 'hover.png') })
+  // A right click with no tool is a control. The timer belongs to the same tree.
+  await page.mouse.click(hit.x, hit.y, { button: 'right' })
+  await page.evaluate(
+    () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))
+  )
+  const control = await page.evaluate(() => {
+    const s = window.testScene,
+      c = s.tooltipController
+    return {
+      mode: s.world.mode,
+      key: c.key,
+      dwell: c.dwell,
+      threshold: c.session.threshold,
+      visible: !s.tooltipElement.hidden,
+    }
+  })
+  assert.equal(control.mode, null)
+  assert.equal(control.key, hit.id)
+  assert.equal(control.dwell, control.threshold + 1)
+  assert.equal(control.visible, true)
+  await page.keyboard.press('Shift+Insert')
+  const hut = page.getByRole('button', { name: 'Hut, 3 wood', exact: true })
+  await hut.click()
+  await page.waitForFunction(() => window.testScene.world.mode === 'hut')
+  await page.mouse.move(hit.x, hit.y)
+  await page.waitForFunction(x => window.testScene.pointerScreen?.clientX === x, hit.x)
+  await page.screenshot({ path: join(output, 'plan.png') })
   await page.evaluate(() => {
     const s = window.testScene,
       c = s.tooltipController,
       canvas = s.renderer.domElement
     const read = () => ({
+      mode: s.world.mode,
       category: c.category,
       key: c.key,
       dwell: c.dwell,
@@ -98,11 +126,14 @@ export default async function ({ page, output, receipt }) {
     delete window.testScene.renderTooltip
     return window.releaseTrace
   })
-  writeFileSync(join(output, 'release.json'), JSON.stringify({ hit, ...trace }))
+  writeFileSync(join(output, 'release.json'), JSON.stringify({ hit, control, ...trace }))
   assert.deepEqual(receipt.errors, [])
   assert.deepEqual(trace.event, { button: 2, buttons: 0, trusted: true })
   assert.equal(trace.before.key, hit.id)
-  assert.equal(trace.before.visible, true)
+  assert.equal(trace.before.mode, 'hut')
+  assert.equal(trace.before.visible, false)
+  assert.equal(trace.before.dwell, trace.before.threshold + 1)
+  assert.equal(trace.after.mode, null)
   const { before, after, updates, paints } = trace
   assert.equal(after.category, 'none')
   assert.equal(after.key, null)
@@ -123,5 +154,13 @@ export default async function ({ page, output, receipt }) {
   assert.ok(
     paints.some(p => p.visible && p.key === hit.id && p.visits >= updates[firstDraw].visits)
   )
-  return { hit, before, after, first: updates[0], hidden: paints[0], redisplay: updates[firstDraw] }
+  return {
+    hit,
+    control,
+    before,
+    after,
+    first: updates[0],
+    hidden: paints[0],
+    redisplay: updates[firstDraw],
+  }
 }

@@ -512,10 +512,18 @@ export function pointerUp(scene: GameScene, event: PointerEvent) {
         }
       }
     }
+    // 005d64c0 maps placement (mode 7) to action 0x7c. Its final
+    // 0044b100 reset is absent from spell cancel and idle inspection.
+    const mode = scene.world.mode
     cancelInteraction(scene.world)
-    // 004ace71 ends action 0x7c with 0044b100. Keep queued inspection
-    // events and let the next tooltip visit handle drawing and reacquisition.
-    if (!scene.overviewActive && !gesture.moved && !event.buttons && scene.tooltipController)
+    if (
+      scene.tooltipController &&
+      mode &&
+      !SPELLS.some(s => s.id === mode) &&
+      !scene.overviewActive &&
+      !gesture.moved &&
+      !event.buttons
+    )
       resetTooltipController(scene.tooltipController, scene.tooltip)
     scene.onChange()
     return
