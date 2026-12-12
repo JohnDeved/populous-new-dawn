@@ -145,6 +145,38 @@ The knockback sample needs a note:
 - This field belongs to the person record, so it was left unchanged here. It needs
   its own owner review.
 
+## Water height and light visits (#214)
+
+[004ec6f0](../generated/004ec6f0.c) increments the simulation counter
+at 0089d188 once per unpaused logical visit. Both row branches of
+[0046cb90](../generated/0046cb90.c) read its low byte, scaled by 257,
+for the two wrapped water samples. The indexed texture generator uses
+the separate counter at 0089d184. This finding concerns only the
+height and diffuse contribution of wet vertices.
+
+Run `node --test tests/water-animation-callers.test.mjs tests/animation-cadence-audit.test.mjs`.
+At 12, 30, 60 and 144 Hz, the ordinary Mission 1 game clock advances
+the scene's water attributes twelve times in one second at 1×. Another
+second paused produces no additional uploads. The earlier Mission 1–3
+controls still check the 256-turn wrap and stationary texture coordinates.
+
+With the local renderer running, use
+`POPULOUS_URL=http://127.0.0.1:4358 node scripts/check-browser-water-clock.mjs OUTPUT`,
+then `python -B scripts/check-native-water.py EXE --clock OUTPUT`.
+The browser enters Mission 1 through All missions. It samples 16 distinct
+wet vertices on 32 draws, including a repeated time and six paused draws
+using Space. The browser supplies the starting turn, fractional turn,
+elapsed intervals, pause input and terrain fields. The probe schedules
+the original pause gate and counter increment at the port's logical rate,
+skips other simulation work at 004ec709, then calls the original mesh row
+generator. It changes 0089d184 independently on every sample.
+
+All 512 wet heights and light samples matched. The comparison intercepts
+projection at 0046de00 and converts the original numeric light using
+the port's grayscale rule. The original outer wall clock, camera,
+terrain history, projection, framebuffer and water texture refresh
+schedule remain outside this check.
+
 ## Effect repairs
 
 This follow-up moves five rows from mismatched to matched and adds a Flatten
@@ -268,6 +300,38 @@ frames of 12×34, followed by an 81×68 sprite.
   check valid.
 - Limit: the tribe effect palette that `special-battle.ts` writes is still not
   rendered.
+
+## Fire texture visits (#214)
+
+The original [main loop](../generated/004ec6f0.c) skips the primary object
+pass while paused. During a pass the traversal saves the next pointer,
+increments each active record's class counter, then dispatches
+[004ed700](../generated/004ed700.c). Class 5 state 3 enters
+[004a7170](../generated/004a7170.c). The low three counter bits gate
+camera facing only. [004f0f60](../generated/004f0f60.c) advances byte
+`+0x39` on every visit, wrapping at ANIBL record 1's bound of nine.
+
+Run `python -B scripts/check-native-startup-tree-ignition.py EXE`.
+In addition to the [isolated controls](startup-tree-ignition.md), each
+mission now has a fresh list with the same trees and their ignition
+source. Execute the primary loop from 004ec898 to 004ec8cb exclusive
+33 times. The allocator links the new fires ahead of the saved cursor
+on pass one. Each fire then advances 32 times. The three fires together
+produce 96 increments and 12 camera calls. This run executes child
+allocations and primary dispatch. It supplies the three or two initial
+records, terrain heights, empty pools and pass boundaries. Camera, sound,
+texture and walk mask updates are intercepted. The outer scheduler,
+unrelated mission objects and actual original drawing remain outside it.
+
+Run `node --test tests/animation-cadence-effects.test.mjs tests/animation-cadence-audit.test.mjs`
+for running and paused redraws at 12, 30, 60 and 144 Hz.
+`POPULOUS_URL=http://127.0.0.1:4356 node scripts/check-browser-startup-tree-ignition.mjs OUTPUT`
+also checks the first vertex of each real fire mesh in the All missions
+route. The first UV pair selects tiles 92–95, 100–103 and 108. Mission 9
+turn 20 shows 100 and 108, then 101 and 92 on turn 21. The menu replay
+retains these phases. The rate comparison uses each fire's own starting
+phase. Initial cosmetic seed alignment, camera-facing phase, exact wall
+time and original pixels remain unverified. No runtime change.
 
 ## Boundaries
 

@@ -240,10 +240,15 @@
       "browserRule": "frame = (frame + 1) % 9 frames per world turn (stepSceneryFire)",
       "browserPerVisit": 1,
       "browserVisits": "logical",
-      "nativeRule": "class-5 fire object scheduling not integrated; per-object stagger unknown",
-      "nativeEvidence": "app/scene-effects.ts comment (class-5 scheduling)",
-      "status": "unknown",
+      "nativeRule": "004ec898 primary list visits class 5 state 3 once per turn, 004a7170 calls 004f0f60 unconditionally and wraps at nine",
+      "nativePerVisit": 1,
+      "nativeVisits": "logical",
+      "nativeEvidence": "decomp/research/animation-cadence.md#fire-texture-visits-214",
       "anchors": [
+        {
+          "file": "app/scene-effects.ts",
+          "pattern": "uv\\.array\\.set\\(fireUV\\(f\\.fire\\.frame\\)\\)"
+        },
         {
           "file": "app/scenery-fire.ts",
           "pattern": "fire\\.frame = \\(fire\\.frame \\+ 1\\) % artwork\\.frames\\.length"
@@ -422,11 +427,18 @@
       "browserRule": "phase = (turn & 255) x 257 per world turn",
       "browserPerVisit": 1,
       "browserVisits": "logical",
-      "nativeRule": "not traced",
+      "nativeRule": "004ec6f0 increments 0089d188 once per unpaused turn and 0046cb90 uses its low byte for both wave samples",
+      "nativePerVisit": 1,
+      "nativeVisits": "logical",
+      "nativeEvidence": "decomp/research/animation-cadence.md#water-height-and-light-visits-214",
       "anchors": [
         {
+          "file": "app/scene-terrain-runtime.ts",
+          "pattern": "waterPoint\\(w\\.land, i, w\\.turn, scene\\.waves\\)"
+        },
+        {
           "file": "app/water.ts",
-          "pattern": "257"
+          "pattern": "phase = \\(turn & 255\\) \\* 257"
         }
       ]
     },
@@ -471,13 +483,16 @@
       "id": "frontend-menu-glow",
       "group": "ui",
       "family": "main menu glow",
-      "browserRule": "(f + 1) % 8 per setInterval(101 ms), about 9.9 fps wall",
-      "browserFps": 9.9,
-      "nativeRule": "not traced",
+      "browserRule": "one pointer glow step when elapsed > 100 ms, at most 1000/101 Hz",
+      "browserFps": 9.900990099009901,
+      "nativeRule": "004591dd gates on pointer mode, 004591fd holds through 100 ms and increments once after",
+      "nativeFps": 9.900990099009901,
+      "nativeEvidence": "decomp/research/frontend-menu-static/README.md",
+      "note": "Nominal maximum at integer clock samples. Actual draw timing and initial phase are separate.",
       "anchors": [
         {
           "file": "app/original-main-menu.tsx",
-          "pattern": "101"
+          "pattern": "time > last \\+ 100"
         }
       ]
     },
