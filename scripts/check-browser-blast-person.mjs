@@ -297,14 +297,19 @@ try {
   await button(menu, 'Save checkpoint').click()
   await page.waitForFunction(() => window.testStore.hasCheckpoint())
   await button(menu, 'Back').click()
-  await button(menu, 'Continue Game').click()
+  // Match presentation state as well as simulation state. Continuing after
+  // Save can retain a different sprite extent than loading that same turn.
+  const load = async () => {
+    await button(menu, 'Load Game').click()
+    await button(menu, 'Load checkpoint').click()
+    await menu.waitFor({ state: 'hidden' })
+    await bindGame(page)
+    await page.evaluate(() => cancelAnimationFrame(window.testScene.frame))
+  }
+  await load()
   const person = await cast(page, true)
   await button(page, 'Menu').click()
-  await button(menu, 'Load Game').click()
-  await button(menu, 'Load checkpoint').click()
-  await menu.waitFor({ state: 'hidden' })
-  await bindGame(page)
-  await page.evaluate(() => cancelAnimationFrame(window.testScene.frame))
+  await load()
   const ground = await cast(page, false)
   writeFileSync(join(output, 'trace.json'), JSON.stringify({ person, ground, errors }))
   assert.deepEqual(errors, [])
