@@ -1,7 +1,6 @@
-import { showAllMissions } from './browser-game.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
-import { bindGame } from './browser-game.mjs'
+import { bindGame, settleOpeningMessages, showAllMissions } from './browser-game.mjs'
 
 const browser = await chromium.launch({ headless: !process.argv.includes('--headed') })
 try {
@@ -18,10 +17,19 @@ try {
   await bindGame(page)
   await page.waitForFunction(() => !globalThis.testScene.world.inputMask)
   await page.getByText(/Dakini are the mightiest/).waitFor()
+  await settleOpeningMessages(page)
+  const button = name => page.getByRole('button', { name, exact: true })
+  await button('Game settings').click()
+  await button('Options').click()
+  await button('Browser compatibility and help').click()
   await page
-    .getByRole('status')
-    .filter({ hasText: /seek Armageddon/ })
+    .getByRole('dialog', { name: 'Game menu', exact: true })
+    .getByText(/seek Armageddon/)
     .waitFor()
+  await button('Back to Options').click()
+  await button('Back').click()
+  await button('Continue Game').click()
+  await page.waitForFunction(() => window.testScene.world.levelStart[0].phase === 4)
   await page.waitForFunction(
     () => globalThis.testScene.skyClouds[0].material.uniforms.map.value.image?.complete
   )
@@ -85,16 +93,14 @@ try {
   const rewards = await page.evaluate(async () => {
     const scene = globalThis.testScene,
       world = scene.world,
-      { addUnit, browserPosition, command, nativePosition, tick } = await import('/app/model.ts'),
+      { addUnit, browserPosition, command, tick } = await import('/app/model.ts'),
       { syncLivePersonCells } = await import('/app/live-people.ts'),
-      { worshipPositions } = await import('/app/worship.ts')
+      { worshipPositions } = await import('/app/worship.ts'),
+      { worshipHeadPose } = await import('/app/live-worship.ts')
     for (const head of world.shrines.filter(shrine =>
       ['armageddon', 'volcano'].includes(shrine.reward)
     )) {
-      const slots = worshipPositions({
-          ...nativePosition(world, head),
-          angle: Math.round((head.angle * 1024) / Math.PI) & 2047,
-        }),
+      const slots = worshipPositions(worshipHeadPose(world, head)),
         followers = Array.from({ length: head.required }, (_, index) =>
           addUnit(world, 'blue', 'brave', browserPosition(slots[index]))
         )
@@ -104,6 +110,7 @@ try {
       for (let turn = 0; turn < 8; turn++) tick(world, 1 / 12)
       head.work = head.target * head.required ** 2 - 1
       for (let turn = 0; turn < 8 && !head.uses; turn++) tick(world, 1 / 12)
+      if (head.uses !== 1) throw Error('Missing completed head ' + head.id)
       for (let turn = 0; turn < 82 && world.gifts.length; turn++) tick(world, 1 / 12)
     }
     scene.onChange()
