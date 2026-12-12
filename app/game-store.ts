@@ -106,6 +106,21 @@ function requireCurrentCheckpoint(world: World) {
             count >= 0 &&
             count <= 15
         ))) ||
+    !world.units.every(
+      ({ directWait: wait }) =>
+        wait === undefined ||
+        (wait !== null &&
+          typeof wait === 'object' &&
+          Object.getPrototypeOf(wait) === Object.prototype &&
+          Number.isSafeInteger(wait.target) &&
+          wait.target > 0 &&
+          Number.isInteger(wait.turn) &&
+          wait.turn >= 0 &&
+          wait.turn <= 0xffffffff &&
+          Number.isInteger(wait.frame) &&
+          wait.frame >= 0 &&
+          wait.frame < 4)
+    ) ||
     !validBoatWork(world) ||
     !world.fights.every(
       ({ markerCounter }) =>

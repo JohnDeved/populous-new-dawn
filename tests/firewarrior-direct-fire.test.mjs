@@ -26,6 +26,57 @@ function train() {
   return { w, u, enemy, shooter }
 }
 
+async function verifyWaitCheckpoint(world, id) {
+  let saved,
+    writes = 0
+  const io = {
+    read: async () => ({ checkpoint: structuredClone(saved), completed: [] }),
+    write: async (_, value) => {
+      saved = value
+      writes++
+      return true
+    },
+  }
+  const store = createGameStore(io)
+  store.change(current => Object.assign(current, structuredClone(world)))
+  assert.ok(await store.saveCheckpoint())
+  const reader = createGameStore(io)
+  assert.ok(await reader.restoreCheckpoint())
+  assert.ok(reader.loadCheckpoint())
+  const restored = reader.getWorld()
+  const shooter = restored.units.find(u => u.id === id)
+  const stored = saved.world.units.find(u => u.id === id)
+  const wait = stored.directWait
+  assert.deepEqual(shooter.directWait, wait)
+  setSelection(restored, [id])
+  assert.ok(command(restored, { x: 21, z: -7 }))
+  assert.ok(command(restored, { x: 19, z: -1 }))
+  assert.equal(shooter.native.commandStatus, 3)
+  assert.equal(shooter.directWait, undefined)
+
+  const missing = { ...wait }
+  delete missing.frame
+  for (const bad of [
+    missing,
+    null,
+    { ...wait, frame: 4 },
+    { ...wait, frame: -1 },
+    { ...wait, frame: 0.5 },
+    { ...wait, turn: -1 },
+    { ...wait, turn: 2 ** 32 },
+    { ...wait, target: NaN },
+    { ...wait, target: 0 },
+  ]) {
+    stored.directWait = bad
+    const fresh = createGameStore(io)
+    assert.equal(await fresh.restoreCheckpoint(), false)
+    assert.equal(fresh.getCheckpointReadStatus(), 'incompatible')
+    assert.equal(fresh.loadCheckpoint(), false)
+    assert.deepEqual(stored.directWait, bad)
+    assert.equal(writes, 1)
+  }
+}
+
 test('Mission 10 direct order from the low bank cannot fire across the cliff', () => {
   const { w, u, enemy } = train()
   setSelection(w, [u.id])
@@ -146,6 +197,7 @@ test('Mission 10 training and Ctrl-click fire twice after Land Bridge, with a mi
     assert.equal(person.directFire, undefined)
     assert.deepEqual(shots(branch), [])
     assert.ok(person.directWait)
+    if (i === 3) await verifyWaitCheckpoint(branch, person.id)
     framesBeforeLaunch.push(directWaitFrame(branch, person.directWait))
   }
   assert.deepEqual(framesBeforeLaunch, [0, 1, 1, 2, 2, 3, 3, 4, 4, 5])
