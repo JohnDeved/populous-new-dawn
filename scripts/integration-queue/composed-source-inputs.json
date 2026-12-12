@@ -352,6 +352,7 @@
   "app/pointer-frame-metrics.ts",
   "app/pointer-interaction-context.ts",
   "app/popscript.ts",
+  "app/portrait-camera.ts",
   "app/preacher-conversion.ts",
   "app/projectile-motion.ts",
   "app/projection.ts",
