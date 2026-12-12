@@ -1,8 +1,7 @@
-import { openCampaignFromMainMenu } from './browser-new-game.mjs'
 import assert from 'node:assert/strict'
 import {resolve} from 'node:path'
 import {writeFileSync} from 'node:fs'
-import {bindGame} from './browser-game.mjs'
+import {bindGame,showAllMissions,settleOpeningMessages,clearSelectionWithEscape} from './browser-game.mjs'
 import {waitForCheckpointReadback} from './checkpoint-readback.mjs'
 import {readCommittedCheckpoint} from './local-render/checkpoint-observer.mjs'
 import {vehiclePanel as nativePairedLayout} from '../app/vehicle-panel.ts'
@@ -67,6 +66,7 @@ async function restore(page) {
  await page.getByRole('button',{name:'Menu',exact:true}).click();await page.getByRole('button',{name:'Load Game',exact:true}).click();await page.getByRole('button',{name:'Load checkpoint',exact:true}).click();await bindGame(page)
  await page.waitForFunction(()=>window.testSceneRef.current?.world===window.testStore.getWorld())
  await page.evaluate(()=>{const s=window.testSceneRef.current;s.world.speed=0;cancelAnimationFrame(s.frame)})
+ assert.deepEqual(await selection(page), [])
 }
 const rosterState=(page,id,roster)=>page.evaluate(async({id,roster})=>{
  const {vehicleRosterSnapshot}=await import('/scripts/browser-vehicle-fixture.mjs'),w=window.testSceneRef.current.world
@@ -97,8 +97,9 @@ async function sourcePixels(panel,model,people,ready,output,name,hover=-1,presse
 }
 export default async function vehiclePanels({browser,page,openMission,output,receipt,url}){
  await openMission(22)
+ await settleOpeningMessages(page)
  const ids=await page.evaluate(()=>{const s=window.testSceneRef.current;s.world.speed=0;cancelAnimationFrame(s.frame);return s.world.vehicles.map(v=>({id:v.id,model:v.model}))})
- await page.keyboard.press('Escape')
+ await clearSelectionWithEscape(page)
  const graphics=await page.evaluate(()=>{const gl=window.testSceneRef.current.renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');return{renderer:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER),devicePixelRatio,turn:window.testSceneRef.current.world.turn}})
  const result={graphics,method:'Authored Mission22 craft identities and shipped mesh/panel controls. Supplied Boat relocation to documented coast 6912/11520 on unchanged terrain, mixed-class crew at supported vehicleExit, and bounded direct ticks. No natural Mission22 voyage/acquisition, native execution or hardware-performance claim.',vehicles:[],layouts:[],pixels:[],checkpoints:[],diagnostics:[]}
  const retain=(phase,state)=>{result.diagnostics.push({phase,state});writeFileSync(resolve(output,'vehicle-panel-results.json'),JSON.stringify(result,null,2)+'\n');return state}
@@ -134,7 +135,7 @@ export default async function vehiclePanels({browser,page,openMission,output,rec
   assert.equal(boarded.count,2,JSON.stringify(boarded))
   assert.deepEqual(boarded.ids,roster)
   assert.ok(boarded.people.every(p=>p.present&&p.hp>0&&p.vehicle===id),JSON.stringify(boarded))
-  await page.keyboard.press('Escape')
+  await clearSelectionWithEscape(page)
   const focusPoint=await vehiclePoint(page,id);await page.mouse.click(focusPoint.x,focusPoint.y,{button:'right'});await render(page)
   await panel.waitFor({state:'visible'});assert.equal(await panel.getByRole('button',{name:'Unload all passengers',exact:true}).isEnabled(),true)
   await page.mouse.move(900,400);await render(page)
@@ -172,7 +173,7 @@ export default async function vehiclePanels({browser,page,openMission,output,rec
   result.checkpoints.push({model,phase:'occupied',...await save(page,id,crew,false,retain)});await restore(page)
   const occupied=retain(`model${model}: restored occupied`,await rosterState(page,id,crew));assert.deepEqual(occupied.errors,[],JSON.stringify(occupied));assert.deepEqual(occupied.vehicle.ids,roster)
   assert.equal(await page.evaluate(id=>window.testSceneRef.current.world.vehicles.find(v=>v.id===id).passengerCount,id),2)
-  await page.keyboard.press('Escape');let point=await vehiclePoint(page,id);await page.mouse.click(point.x,point.y,{button:'right'});await render(page)
+  await clearSelectionWithEscape(page);let point=await vehiclePoint(page,id);await page.mouse.click(point.x,point.y,{button:'right'});await render(page)
   await panel.waitFor({state:'visible'});await panel.screenshot({path:resolve(output,`vehicle-${model}-checkpoint.png`)})
   const unload=panel.getByRole('button',{name:'Unload all passengers',exact:true})
   await unload.click({button:'right'});assert.equal(await page.evaluate(id=>window.testSceneRef.current.world.vehicles.find(v=>v.id===id).passengerCount,id),2)
@@ -191,7 +192,7 @@ export default async function vehiclePanels({browser,page,openMission,output,rec
   const landed=retain(`model${model}: bounded landing`,await progressRoster(page,id,crew,'landing'))
   assert.deepEqual(landed.errors,[],JSON.stringify(landed))
   assert.ok(landed.turns>1,JSON.stringify(landed));assert.ok(landed.people.every(p=>p.present&&p.hp>0&&!p.flight&&!p.vehicle&&p.supported),JSON.stringify(landed))
-  await page.keyboard.press('Escape');point=await vehiclePoint(page,id);await page.mouse.click(point.x,point.y,{button:'right'});await render(page)
+  await clearSelectionWithEscape(page);point=await vehiclePoint(page,id);await page.mouse.click(point.x,point.y,{button:'right'});await render(page)
   await panel.waitFor({state:'visible'});assert.equal(await unload.isDisabled(),true)
   await page.evaluate(()=>{window.testSceneRef.current.world.inputMask=1});await render(page);assert.equal(await panel.isVisible(),false)
   await page.evaluate(()=>{window.testSceneRef.current.world.inputMask=0});await render(page);assert.equal(await panel.isVisible(),true)
@@ -201,12 +202,13 @@ export default async function vehiclePanels({browser,page,openMission,output,rec
  }
  const dpr=await browser.newContext({viewport:{width:1280,height:720},deviceScaleFactor:2}),dp=await dpr.newPage()
  dp.setDefaultTimeout(45000);dp.on('pageerror',error=>receipt.errors.push(String(error)))
- await dp.goto(url,{waitUntil:'domcontentloaded'});await openCampaignFromMainMenu(dp)
- await dp.getByRole('button',{name:'All missions',exact:true}).click();await dp.getByRole('button',{name:'Mission 22',exact:true}).focus();await dp.keyboard.press('Enter');await bindGame(dp)
+ await dp.goto(url,{waitUntil:'domcontentloaded'});await showAllMissions(dp)
+ await dp.getByRole('button',{name:'Mission 22',exact:true}).focus();await dp.keyboard.press('Enter');await bindGame(dp)
  const skip=dp.locator('.skip-introduction');await skip.waitFor({state:'visible',timeout:45000}).catch(()=>{});if(await skip.isVisible())await skip.click()
  await dp.waitForFunction(()=>!window.testStore.getWorld().inputMask)
+ await settleOpeningMessages(dp)
  const did=await dp.evaluate(()=>{const s=window.testSceneRef.current;s.world.speed=0;cancelAnimationFrame(s.frame);return s.world.vehicles.find(v=>v.model===1).id})
- await dp.keyboard.press('Escape');const dpoint=await vehiclePoint(dp,did);await dp.mouse.click(dpoint.x,dpoint.y,{button:'right'});await render(dp)
+ await clearSelectionWithEscape(dp);const dpoint=await vehiclePoint(dp,did);await dp.mouse.click(dpoint.x,dpoint.y,{button:'right'});await render(dp)
  const dpanel=dp.getByRole('group',{name:/^Boat: 0 passengers$/});await dpanel.waitFor({state:'visible'});await dp.mouse.move(900,400);await render(dp)
  assert.equal(await dp.evaluate(()=>devicePixelRatio),2);result.pixels.push(await sourcePixels(dpanel,1,[],false,output,'vehicle-dpr2-pixels'))
  await dp.screenshot({path:resolve(output,'vehicle-dpr2.png')});await dpr.close()
