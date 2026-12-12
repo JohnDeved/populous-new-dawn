@@ -1,4 +1,4 @@
-import type { Unit } from './world-types.ts'
+import type { Unit, World } from './world-types.ts'
 import { BuilderTask } from './building-workers.ts'
 
 export function builderActivity(u: Unit) {
@@ -30,6 +30,16 @@ export function unitAnimationSource(u: Unit) {
   return builderActivity(u) && !u.fight && !u.fighting && !u.casting && !u.lift
     ? (u.builder?.person ?? null)
     : null
+}
+
+// 0051a2a0 phases 44 and 40. Draw precedes 004ee7b0, so f1=1
+// holds the first frame twice. Recovery freezes frame zero until the
+// tracked shot disappears or the sixth recovery visit completes.
+export function directFireFrame(w: World, volley: NonNullable<Unit['directFire']>) {
+  const age = (w.turn - volley.turn) >>> 0
+  if (age < 5) return Math.max(0, age - 1)
+  if (age < 10 && w.effects.some(fx => fx.id === volley.projectile)) return 0
+  return undefined
 }
 
 export function queuedTimberPerson(u: Unit) {

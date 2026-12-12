@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { command, createWorld, setSelection, tick } from '../app/model.ts'
+import { createGameStore } from '../app/game-store.ts'
+import { directFireFrame, unitRenderAnimationSource } from '../app/unit-animation-source.ts'
+
+test('Mission 10 training and Ctrl-click fire twice across the shore, with a mid-shot checkpoint', async () => {
+  const w = createWorld(10, 'scalable')
+  const school = w.buildings.find(b => b.id === 98)
+  const brave = w.units.find(u => u.id === 121)
+  assert.equal(school.kind, 'firewarriorHut')
+  assert.equal(brave.kind, 'brave')
+  setSelection(w, [brave.id])
+  assert.ok(command(w, school))
+  const shooter = world =>
+    world.units.find(u => u.kind === 'firewarrior' && u.team === 'blue' && u.inside === null)
+  for (let i = 0; i < 300 && !shooter(w); i++) tick(w, 1 / 12)
+  const u = shooter(w),
+    enemy = w.units.find(t => t.id === 66)
+  assert.equal(enemy.kind, 'shaman')
+  assert.equal(enemy.team, 'green')
+  setSelection(w, [u.id])
+  assert.ok(command(w, { x: 14.1, z: 0 }))
+  for (let i = 0; i < 160 && Math.hypot(u.x - enemy.x, u.z - enemy.z) >= 11; i++) tick(w, 1 / 12)
+  assert.ok(Math.hypot(u.x - enemy.x, u.z - enemy.z) < 11)
+  assert.ok(u.cooldown > 0, 'an automatic shot preceded the direct order')
+  setSelection(w, [u.id])
+  assert.ok(command(w, enemy, { ctrlKey: true }))
+  assert.equal(u.native.commandStatus, 28)
+  assert.equal(u.target, enemy.id)
+  const shots = world => world.effects.filter(f => f.firewarriorShot?.source === u.id)
+  for (let i = 0; i < 30 && !u.directFire; i++) tick(w, 1 / 12)
+  assert.equal(shots(w).length, 2)
+  const first = shots(w)[1]
+  assert.equal(first.firewarriorShot.impact, true)
+  assert.deepEqual(u.directFire, { target: enemy.id, projectile: first.id, turn: w.turn })
+  const view = world => {
+    const person = shooter(world)
+    assert.equal(unitRenderAnimationSource(person), null)
+    assert.equal(person.fighting, true)
+    return [
+      world.turn,
+      person.target,
+      person.cooldown,
+      person.directFire,
+      directFireFrame(world, person.directFire),
+      shots(world).map(f => f.id),
+    ]
+  }
+  const frames = [],
+    store = createGameStore()
+  let restored
+  for (let age = 0; age < 27; age++) {
+    if (age === 2) {
+      store.change(world => Object.assign(world, structuredClone(w)))
+      await store.saveCheckpoint()
+      assert.ok(store.loadCheckpoint())
+      restored = store.getWorld()
+    }
+    if (restored) assert.deepEqual(view(restored), view(w))
+    frames.push(view(w)[4])
+    tick(w, 1 / 12)
+    if (restored) tick(restored, 1 / 12)
+  }
+  assert.deepEqual(frames.slice(0, 7), [0, 0, 1, 2, 3, 0, undefined])
+  assert.ok(frames.slice(7, 26).every(frame => frame === undefined))
+  assert.equal(frames[26], 0)
+  assert.notEqual(u.directFire.projectile, first.id)
+  setSelection(w, [u.id])
+  assert.ok(command(w, { x: 21, z: -7 }))
+  assert.equal(u.native.commandStatus, 28, 'the first move finishes the Ctrl queue')
+  assert.equal(u.directFire.turn, w.turn - 1)
+  setSelection(w, [u.id])
+  assert.ok(command(w, { x: 19, z: -1 }))
+  assert.equal(u.native.commandStatus, 3)
+  assert.equal(u.directFire, undefined)
+  assert.equal(u.fighting, false)
+  assert.ok(shots(w).length, 'replacement cancels the pose and leaves projectiles in flight')
+})
+
+test('0051a2a0 and 004ee7b0 fire for five visits, then wait for the tracked projectile', () => {
+  const volley = { target: 2, turn: 0xfffffffe, projectile: 4 }
+  const frames = effects =>
+    Array.from({ length: 11 }, (_, i) =>
+      directFireFrame({ turn: (volley.turn + i) >>> 0, effects }, volley)
+    )
+  assert.deepEqual(frames([{ id: 4 }]), [0, 0, 1, 2, 3, 0, 0, 0, 0, 0, undefined])
+  assert.deepEqual(frames([{ id: 3 }]), [0, 0, 1, 2, 3, ...Array(6).fill(undefined)])
+})

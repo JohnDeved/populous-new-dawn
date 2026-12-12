@@ -1391,6 +1391,8 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       }
       if (u.attackReservation) stepAttackReservation(u.attackReservation, w.turn)
       u.fighting = false
+      const previousVolley = u.directFire
+      if (previousVolley) u.directFire = undefined
       const spy = u.flight ?? u.fight?.motion ?? u.native ?? u.entry?.person ?? u.builder?.person
       if (spy?.model === 5 && spy.disguise & 63)
         spy.disguise = (spy.disguise & 0xc0) | ((spy.disguise - 1) & 63)
@@ -1661,7 +1663,10 @@ function stepTurn(w: World, metrics?: { steps: number }) {
           u.path = []
           if (u.native) u.native.speed = 0
           u.fighting = true
-          if (!u.cooldown) launchFirewarrior(w, u, target)
+          if (!u.cooldown) {
+            const projectile = launchFirewarrior(w, u, target)
+            u.directFire = { target: target.id, projectile, turn: w.turn }
+          } else if (previousVolley?.target === target.id) u.directFire = previousVolley
           continue
         }
         if ('progress' in target) {

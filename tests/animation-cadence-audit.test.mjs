@@ -139,10 +139,13 @@ test('the shipped audit has no stale anchors and every row has a known status', 
   const firewarrior = report.rows.filter(row => /^legacy-unit\/(blue|red)-firewarrior\//.test(row.id) && row.status !== 'not-applicable')
   assert.ok(firewarrior.length >= 20)
   assert.deepEqual(firewarrior.filter(row => row.status !== 'matched').map(row => row.id), [])
-  // The curated shooting row snapshots the same fallback rate; keep it in sync.
-  const { fallbackFramesPerSecond } = await import('../app/animation.ts')
+  // The firing pose advances on logical visits. Melee retains the draw-18 fallback.
   const shooting = report.rows.find(row => row.id === 'legacy-unit/firewarrior-shooting')
-  assert.equal(shooting.browser.fps, fallbackFramesPerSecond(18, 12))
+  assert.equal(report.rows.find(row => row.id === 'legacy-unit/firewarrior-initial-wait').status, 'unknown')
+  assert.equal(shooting.status, 'matched')
+  assert.equal(shooting.browser.fps, 12)
+  const { fallbackFramesPerSecond } = await import('../app/animation.ts')
+  assert.equal(fallbackFramesPerSecond(18, 12), 6)
   // Repaired effect families stay matched; their clock behavior is exercised by
   // tests/animation-cadence-effects.test.mjs at several refresh rates.
   for (const id of [

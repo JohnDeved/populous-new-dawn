@@ -1,5 +1,6 @@
 """Probe native firewarrior launch/impact with supplied allocation and world state.
 Usage: python scripts/probe-native-firewarrior.py /path/to/d3dpoptb.exe
+Add --firing for command 28 with supplied substate and adjacent data/*.ani.
 Requires adjacent levels/constant.dat. Reports damage observations, not browser parity.
 See decomp/research/firewarrior.md for intercepted leaves and untested boundaries.
 """
@@ -79,6 +80,8 @@ def hook(c, address, size, user):
         ret()
         return
     if address == 0x4EE700:
+        if read(sp + 4, "I") == source + 0x33:
+            return  # Run the person setter. Only projectile artwork is intercepted.
         events.append(("animation", read(sp + 8, "I"), read(sp + 12, "I")))
         ret()
         return
@@ -133,6 +136,54 @@ cell = (0x2400 >> 9) * 128 + (0x2600 >> 9)
 write(0x8A03E4 + cell * 16 + 6, "H", 2)
 write(target + 0x20, "H", 0)
 write(source + 0xB2, "b", 0)
+
+
+def check_firing():
+    # Supply the loaded frame counts and an admitted command 28 in substate 10.
+    # Run readiness, paired launch, person setters and 004ee7b0. Keep the
+    # tracked projectile alive so recovery runs all six visits.
+    order, counts = base + 0x500, base + 0x8000
+    data = exe.parent / "data"
+    write(0x59DF44, "I", counts)
+    frames = list(struct.iter_unpack("<HBBBBH", (data / "vfra-0.ani").read_bytes()))
+    for index, (start, _) in enumerate(struct.iter_unpack("<HH", (data / "vstart-0.ani").read_bytes())):
+        frame, seen = start, set()
+        while frame and frame not in seen:
+            seen.add(frame)
+            frame = frames[frame][-1]
+        assert frame in (0, start)
+        write(counts + 6 * index + 1, "B", len(seen) & 255)
+    assert read(counts + 6 * 56 + 1, "B") == 5
+    write(order, "BBHHHH", 28, 0, 1, 2, 0, 0)
+    write(source + 0x2C, "BBB", 10, 10, 1)
+    write(source + 0x30, "B", 17)
+    write(source + 0x0C, "III", 0x40000000, 0x20000100, 0x40000)
+    write(source + 0x89, "H", 2)
+    write(source + 0xA7, "B", 28)
+    write(source + 0x33, "HHhBB", 40, 0, 7, 3, 18)
+    samples = []
+    for visit in range(11):
+        write(0x897981, "I", visit + 1)
+        write(source + 0x18, "I", visit + 1)
+        complete = call(0x51A2A0, source, order) & 255
+        assert complete == int(visit == 10)
+        # 004a4960 draws before its animation pass.
+        obj, flags, f1, f2, draw = struct.unpack("<HHhBB", cpu.mem_read(source + 0x33, 8))
+        samples.append((obj, draw, f2))
+        if visit < 10:
+            assert (obj, draw) == (56, 13)
+            assert bool(flags & 2) == (visit >= 5)
+            assert f1 == int(visit == 0 or visit >= 5)
+        call(0x4EE7B0, source)
+    assert samples == [(56, 13, f) for f in (0, 0, 1, 2, 3, 0, 0, 0, 0, 0)] + [(48, 18, 0)], samples
+    assert events.count(("allocate", 8, 6, 0)) == 2
+    assert read(source + 0xB2, "B") == 25
+    print(f"PASS: command 28 firing, recovery and release {samples} ({identity['sha256']})")
+
+
+if sys.argv[2:] == ["--firing"]:
+    check_firing()
+    raise SystemExit(0)
 
 projectile_id = call(0x51FBF0, source, target, 0) & 0xFFFF
 assert projectile_id == 4, projectile_id
