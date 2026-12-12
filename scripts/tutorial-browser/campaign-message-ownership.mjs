@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { bindGame, settleOpeningMessages } from '../browser-game.mjs'
-import { openM2AuthoredMessage, closeM2AuthoredMessage } from './m2-pointer-f8.mjs'
+import { openM2AuthoredMessage, closeM2AuthoredMessage, m2StartupReady } from './m2-pointer-f8.mjs'
 
 export function assertDelayedCampaignCallbacks(checks) {
   assert.deepEqual(Object.keys(checks).sort(), ['summaryRejected', 'summaryPreserved', 'dismissPreserved', 'togglePreserved', 'oldSlotPreserved', 'currentSlotPreserved'].sort())
@@ -26,8 +26,13 @@ export async function checkCampaignMessageOwnership({ page, output, stage, repor
   const menu = page.locator('dialog[data-original-pause-menu]')
   await menu.getByRole('button', { name: 'Load Game', exact: true }).click()
   await menu.getByRole('button', { name: 'Load checkpoint', exact: true }).click()
-  await bindGame(page)
   await page.waitForFunction(() => window.testStore.getWorld() !== window.campaignCallbackWitness.world)
+  await bindGame(page)
+  // As on the first load, the new canvas can precede the public Skip button.
+  const startup = await page.waitForFunction(m2StartupReady)
+  report.afterLoadStartup = await startup.jsonValue()
+  await startup.dispose()
+  assert.equal(report.afterLoadStartup.level, 2)
   await settleOpeningMessages(page)
   stage('campaign-reloaded-introduction-ready')
   report.afterLoadMessage = await openM2AuthoredMessage(page)

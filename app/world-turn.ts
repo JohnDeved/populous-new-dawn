@@ -1735,22 +1735,31 @@ function stepTurn(w: World, metrics?: { steps: number }) {
           : nativeStep(u, angle, length)
         if (!supportsFollower(w, p)) {
           // A route waypoint can be dry while the diagonal step clips a coastal mask.
-          // Slide only a loaded fetcher on its own registered route to this plan's door.
+          // Both a builder and a direct tree carrier can be returning to a plan.
+          // Only slide along the registered route to that same live door.
           const motion = w.pathfinding.people.get(u.id)
-          const door =
+          const builderPlan =
             work &&
             'hp' in work &&
             work.id === u.work &&
             work.team === u.team &&
             work.builders?.includes(u.id) &&
-            buildingOutsidePoint(buildingPose(work))
+            u.builder?.task === BuilderTask.Fetch &&
+            u.builder.phase === 1 &&
+            work
+          const directPlan =
+            !u.builder &&
+            u.work === null &&
+            delivery &&
+            u.delivery?.target === delivery.id &&
+            delivery
+          const plan = builderPlan || directPlan
+          const door = plan && buildingOutsidePoint(buildingPose(plan))
           const slide =
             door &&
             motion &&
             motion.goalX === (door.x & 65535) &&
             motion.goalY === (door.y & 65535) &&
-            u.builder?.task === BuilderTask.Fetch &&
-            u.builder.phase === 1 &&
             u.cargo > 0 &&
             supportedFetchSlide(u, p, next, point => supportsFollower(w, point))
           if (!slide) {
