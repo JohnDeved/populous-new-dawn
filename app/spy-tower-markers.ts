@@ -1,7 +1,12 @@
-import { tribeForTeam } from './world-types.ts'
-import type { World } from './world-types.ts'
+import constants from './original-constants.json' with { type: 'json' }
+import { tribeForTeam, type World } from './world-types.ts'
 
-export type SpyTowerCoverage = { tribe: number; x: number; y: number; radius: number }
+export interface SpyTowerCoverage {
+  tribe: number
+  x: number
+  y: number
+  radius: number
+}
 
 // Unique type-2 MWSEARCH cells, compressed to symmetric inclusive row spans.
 // MWSEARCH.DAT SHA-256: 0c39b12d160658863c2df89aa34484dff459e48ea0b5634658b7473ca940fae0.
@@ -43,9 +48,10 @@ const rows = [
 ]
 
 const spyRadius = (height: number) => {
-  // 0040b450: model 5's range byte is 5. Elevation is the building's
+  // 0040b450 reads 005a717c after the shipped balance overrides. Use the Tower's
   // signed native height, not the elevated resident position.
-  const radius = 5 + ((height * 32 * 5) >> 16)
+  const base = constants.SPY_DT_RADIUS
+  const radius = base + ((height * 32 * base) >> 16)
   return radius ? Math.min(31, radius & 255) : 0
 }
 
