@@ -64,6 +64,28 @@ test('authored water callers keep surface coordinates fixed while shared coastal
     const positionVersion = positions.version
     scene.updateWater()
     assert.equal(positions.version, positionVersion, 'unchanged turn does not upload geometry again')
+    if (mission === 1) {
+      // Supply elapsed time only. Drive the same world clock used by Scene.animate.
+      for (const refresh of [12, 30, 60, 144]) {
+        const run = api.createWorld(1)
+        scene.world = run
+        const clock = { animationTime: 0, animationFrame: 0, drawVisit() {} }
+        scene.updateWater()
+        const version = positions.version, colorVersion = light.version
+        for (let frame = 0; frame < 2 * refresh; frame++) {
+          run.paused = frame >= refresh
+          api.advanceGame(run, clock, 1 / refresh)
+          scene.updateWater()
+          const turn = Math.min(12, Math.floor(((frame + 1) * 12) / refresh))
+          assert.equal(run.turn, turn)
+          assert.equal(positions.version - version, turn)
+          assert.equal(light.version - colorVersion, turn)
+        }
+        assert.ok(positions.array.some((value, i) => value !== initial[i]))
+        assert.ok(light.array.some((value, i) => value !== initialLight[i]))
+        assert.deepEqual(scene.waterMap.image.data, bytes)
+      }
+    }
     scene.terrain.geometry.dispose()
     scene.terrain.material.dispose()
   })

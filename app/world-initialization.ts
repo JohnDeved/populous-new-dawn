@@ -15,6 +15,7 @@ import {
 import { campaignCommand } from './campaign-command-runtime.ts'
 import { nativePosition, syncLandscapeObjects } from './world-terrain-runtime.ts'
 import { distance } from './world-coordinates.ts'
+import { nativeModels } from './model-resources.ts'
 import { short } from './native-math.ts'
 import { addUnit, breedingWork, createWorldState } from './world-state.ts'
 import { isShaman, SPELLS, TURNS_PER_SECOND } from './world-rules.ts'
@@ -27,6 +28,28 @@ import { initializeVaultKnowledge } from './vault-appearance.ts'
 import { unitKindFromModel } from './unit-kinds.ts'
 import { teamForTribe } from './world-types.ts'
 import rules from './original-rules.json' with { type: 'json' }
+
+// 004a5ef0 calls 004a9030 in mode zero during startup. The authored
+// stream has linked only earlier trees at this point. Only the wrapped
+// 3 x 3 cells matter, including the diagonals and the center.
+function igniteStartupTrees(w: World, source: Point) {
+  const center = nativePosition(w, source)
+  for (const tree of w.trees) {
+    if (tree.burn || tree.model > 6 || !(rules.sceneryResourceFlags[tree.model] & 0x20)) continue
+    const p = nativePosition(w, tree)
+    if (
+      Math.abs(short((p.x & 0xfe00) - (center.x & 0xfe00))) > 512 ||
+      Math.abs(short((p.y & 0xfe00) - (center.y & 0xfe00))) > 512
+    )
+      continue
+    tree.burn = {
+      remaining: 76,
+      started: false,
+      wood: Math.round(tree.logs * 100),
+      scale: nativeModels[rules.sceneryObjects[tree.model]].scale,
+    }
+  }
+}
 
 // Direct callers default to the classic/native contract. The shipped store
 // explicitly selects scalable for new games; checkpoints carry their own mode.
@@ -200,6 +223,7 @@ export function createWorld(missionNumber = 1, capacityMode: CapacityMode = 'cla
         initializeAuthoredBoat(w, vehicle)
       } else w.vehicles.push(vehicle)
     }
+    if (o.type === 5 && o.model === 9) igniteStartupTrees(w, o)
     if (o.type === 5 && o.model <= 6 && !(missionNumber === 20 && linkedObjectIds.has(o.index + 1)))
       w.trees.push({
         id: w.nextId++,

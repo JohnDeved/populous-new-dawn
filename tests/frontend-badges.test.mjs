@@ -44,7 +44,7 @@ test('only badge overlay uses sharp filtering; surrounding background remains un
   assert.match(body, /frontendBadgePixels\(\s*rgba,\s*canvasWidth,\s*index,/)
   assert.match(body, /badgeContext\.putImageData/)
   assert.match(body, /prepared\.composition &&/)
-  assert.equal((body.match(/setInterval\(/g) ?? []).length, 1, 'no extra animation scheduling')
+  assert.equal((body.match(/set(?:Timeout|Interval)\(/g) ?? []).length, 1, 'no extra animation scheduling')
 })
 
 test('live menu draw uploads badge snapshots from the same composition and owns no extra redraw', async () => {

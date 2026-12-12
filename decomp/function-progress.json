@@ -9956,17 +9956,22 @@
     },
     {
       "address": "004a9030",
-      "status": "missing",
+      "status": "partial",
       "scope": "Ignite earlier authored trees beside startup model 9 scenery",
       "sources": [
         "app/world-initialization.ts",
-        "app/scenery-fire.ts"
+        "app/scenery-fire.ts",
+        "app/world-effects.ts"
       ],
       "evidence": [
         "decomp/generated/004a9030.c",
-        "engineering/function-audit-p56.md"
+        "engineering/function-audit-p56.md",
+        "decomp/research/startup-tree-ignition.md",
+        "scripts/check-native-startup-tree-ignition.py",
+        "tests/startup-tree-ignition.test.mjs",
+        "scripts/check-browser-startup-tree-ignition.mjs"
       ],
-      "limits": "Original loader resets counter and links each earlier tree before the later model9 enters mode-zero 3×3 ignition. Original authored M9 slots 158/164 before 173 and M18 slot 290 before 477. Exact normal port leaves all three unburned over 32 turns; separately matched lightning arms ignite all three and drain their logs. Scope only authored startup contact."
+      "limits": "Mode zero on authored startup trees only. Native constructors and 32 scenery visits cover M9 slots 158 and 164 and M18 slot 290 with reversed controls. Browser checkpoints replay turns 20 to 40. No building damage, later contact, full native scheduler or original pixels."
     },
     {
       "address": "004a9d90",

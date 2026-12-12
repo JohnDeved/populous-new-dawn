@@ -135,6 +135,9 @@ test('the shipped audit has no stale anchors and every row has a known status', 
   for (const row of report.rows) assert.ok(['mismatched', 'unknown', 'matched', 'not-applicable'].includes(row.status), row.id)
   assert.equal(report.rates[1].presentation, 24)
   assert.equal(report.rates[1].logical, 12)
+  const glow = report.rows.find(row => row.id === 'frontend-menu-glow')
+  assert.equal(glow.status, 'matched')
+  assert.equal(glow.browser.fps, 1000 / 101)
   // The descriptor-aware fallback keeps every reachable legacy Firewarrior row matched.
   const firewarrior = report.rows.filter(row => /^legacy-unit\/(blue|red)-firewarrior\//.test(row.id) && row.status !== 'not-applicable')
   assert.ok(firewarrior.length >= 20)
@@ -146,6 +149,9 @@ test('the shipped audit has no stale anchors and every row has a known status', 
   assert.equal(waiting.browser.fps, 6)
   assert.equal(shooting.status, 'matched')
   assert.equal(shooting.browser.fps, 12)
+  const water = report.rows.find(row => row.id === 'water')
+  assert.equal(water.status, 'matched')
+  assert.equal(water.browser.fps, 12)
   const { fallbackFramesPerSecond } = await import('../app/animation.ts')
   assert.equal(fallbackFramesPerSecond(18, 12), 6)
   // Repaired effect families stay matched; their clock behavior is exercised by
@@ -153,6 +159,7 @@ test('the shipped audit has no stale anchors and every row has a known status', 
   for (const id of [
     'spell-halo',
     'lightning-branches',
+    'scenery-fire',
     'effect-sequence/hit/combat-hit',
     'effect-sequence/hit/flatten-sparkle',
     'effect-sequence/sparkle/spell-sparkle',
