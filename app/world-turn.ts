@@ -1288,12 +1288,13 @@ function stepTurn(w: World, metrics?: { steps: number }) {
             b.boatLaunched = true
             w.castingTribes[tribeForTeam(b.team)].flags |= 64
           }
-          tell(
-            w,
-            balloon
-              ? 'Balloon launched. Its builder is aboard and ready to fly.'
-              : 'Boat launched. Its builder is aboard and ready to sail.'
-          )
+          if (b.team === 'blue')
+            tell(
+              w,
+              balloon
+                ? 'Balloon launched. Its builder is aboard and ready to fly.'
+                : 'Boat launched. Its builder is aboard and ready to sail.'
+            )
         }
       }
     } else if (b.kind === 'hut') {

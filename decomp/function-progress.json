@@ -11397,9 +11397,12 @@
       "evidence": [
         "decomp/generated/004c8910.c",
         "decomp/research/mission22-tower-staffing.md",
-        "tests/mission22-tower-staffing.test.mjs"
+        "tests/mission22-tower-staffing.test.mjs",
+        "scripts/check-native-m2-tower.py",
+        "tests/mission2-tower-request.test.mjs",
+        "decomp/research/mission2-startup-commands.md"
       ],
-      "limits": "The authored Mission 22 regression observes model-eight entry, actual Firewarrior admission to Tower 90, then task retirement and checkpoint continuity. This does not claim matching phase-four leaf behavior, model defaults, selection internals, all cancellation or ejection branches, or native completion timing."
+      "limits": "The authored Mission 22 regression observes model-eight entry, actual Firewarrior admission to Tower 90, then task retirement and checkpoint continuity. Mission 2 also exercises default models 6 and 4 and empty selection. This does not claim matching phase-four leaf behavior, selection internals, all cancellation or ejection branches, or native completion timing."
     },
     {
       "address": "004c8c50",
@@ -12686,30 +12689,49 @@
     },
     {
       "address": "004e5bf0",
-      "status": "missing",
+      "status": "partial",
       "scope": "Propose a type-7 staffing task for an eligible owned Guard Tower",
       "sources": [
         "app/computer-runtime.ts",
-        "app/live-building-entry.ts"
+        "app/live-building-entry.ts",
+        "app/computer.ts",
+        "app/campaign-runtime.ts"
       ],
       "evidence": [
         "decomp/generated/004e5bf0.c",
-        "engineering/function-audit-p53.md"
+        "engineering/function-audit-p53.md",
+        "decomp/generated/004627f0.c",
+        "decomp/generated/004c8910.c",
+        "decomp/research/mission2-startup-commands.md",
+        "scripts/check-native-m2-tower.py",
+        "scripts/check-browser-m2-tower.mjs",
+        "tests/mission2-tower-request.test.mjs"
       ],
-      "limits": "Ordinary M2 Green producer visits with an eligible vacant tower and no type-7 task; downstream type-7 dispatch already exists. Original scheduling and actual occupancy are not measured."
+      "limits": "Mission 2 Green now requests its second Tower and retries after a saved empty selection. Controlled original lists and census only. Other missions, exact native scheduler turns, list order and eventual native occupation remain open."
     },
     {
       "address": "004e5ca0",
       "evidence": [
         "decomp/generated/004e5ca0.c",
-        "engineering/function-audit-p62.md"
+        "engineering/function-audit-p62.md",
+        "decomp/generated/004627f0.c",
+        "decomp/generated/00462790.c",
+        "decomp/generated/004ecac0.c",
+        "decomp/research/mission19.md",
+        "scripts/check-native-m19-request.py",
+        "scripts/check-browser-m19-request.mjs",
+        "tests/mission19-boat-request.test.mjs"
       ],
-      "limits": "The normal port run retained enablement and the authored dock but emitted no type-16 request over 15 port-side producer opportunities; the dispatch lane is absent. Native same-turn quota/availability, actual construction and other workshops are not established.",
+      "limits": "Mission 19 Red with Boat quota only. Native startup, 99 supplied producer cases and a type-16 task through command publication. Browser selection, save/load, timber and launch are integrated. Original actor order, campaign timing, physical launch, other models, later use and pixel equivalence remain unverified.",
       "scope": "Request a vehicle from Red’s existing Boat House in authored Mission 19",
       "sources": [
-        "app/computer-runtime.ts"
+        "app/computer-runtime.ts",
+        "app/computer.ts",
+        "app/computer-selection.ts",
+        "app/world-turn.ts",
+        "app/live-boat-workshop.ts"
       ],
-      "status": "missing"
+      "status": "partial"
     },
     {
       "address": "004e5ee0",

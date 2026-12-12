@@ -1,4 +1,4 @@
-import { showAllMissions } from './browser-game.mjs'
+import { showAllMissions, settleOpeningMessages, collapseCampaignMessages } from './browser-game.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
 import { bindGame } from './browser-game.mjs'
@@ -65,6 +65,9 @@ try {
   )
   assert.ok(sky.changed > 0)
 
+  await settleOpeningMessages(page)
+  const resume = page.getByRole('button', { name: 'Resume game', exact: true })
+  if (await resume.isVisible()) await resume.click()
   const headPoint = await page.evaluate(async () => {
     const scene = globalThis.testScene,
       world = scene.world,
@@ -104,7 +107,7 @@ try {
       world = scene.world,
       { tick } = await import('/app/model.ts'),
       head = world.shrines.find(shrine => shrine.id === headId)
-    if (!world.selected.every(id => world.units.find(unit => unit.id === id)?.native?.commandStatus === 27))
+    if (!world.selected.length || !world.selected.every(id => world.units.find(unit => unit.id === id)?.native?.commandStatus === 27))
       throw new Error('Head click did not enter live worship')
     world.speed = 1
     for (let turn = 0; turn < 24; turn++) tick(world, 1 / 12)
@@ -168,7 +171,8 @@ try {
     const scene = globalThis.testScene,
       world = scene.world,
       { tick } = await import('/app/model.ts')
-    world.turn = 62
+    // Keep scene time monotonic. The next 64-turn warning opportunity
+    // occurs within the existing 80-turn observation window.
     world.units = world.units.filter(
       (unit, index, units) => unit.team !== 'yellow' || units.slice(0, index).filter(item => item.team === 'yellow').length < 14
     )
@@ -180,10 +184,17 @@ try {
   const warning = page.locator('details').filter({ hasText: /last chance to save them/ })
   await warning.locator('summary').click()
   await warning.getByText(/last chance to save them/).waitFor()
+  await collapseCampaignMessages(page)
+  await page.waitForFunction(() => !globalThis.testScene.messageModal)
 
+  // The Mission 18 opening owns pointer input even over a supplied result.
+  await page.evaluate(() => globalThis.testStore.startMission(18))
+  await bindGame(page)
+  await page.locator('.campaign-messages details[open]').filter({ hasText: /Dakini are the mightiest/ }).waitFor()
+  await collapseCampaignMessages(page)
+  await page.waitForFunction(() => !globalThis.testScene.messageModal)
   await page.evaluate(() => {
     const store = globalThis.testStore
-    store.startMission(18)
     const world = store.getWorld()
     world.status = 'won'
     world.outcome.cameraPlaying = false
