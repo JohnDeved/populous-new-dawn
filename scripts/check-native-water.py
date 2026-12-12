@@ -1,5 +1,5 @@
 """Compare indexed water pixels and mesh-row point generation with the original.
-Usage: python scripts/check-native-water.py /path/to/d3dpoptb.exe
+Usage: python scripts/check-native-water.py /path/to/d3dpoptb.exe [--clock CAPTURE_DIRECTORY]
 The only mesh consumer supplied is final point projection; native shore tests
 and both contiguous/wrapped row branches execute unchanged.
 """
@@ -8,7 +8,8 @@ from pathlib import Path
 from unicorn import UC_HOOK_CODE
 from unicorn.x86_const import UC_X86_REG_ESP,UC_X86_REG_EIP
 from decomp import native_cpu
-root=Path(__file__).resolve().parents[1];exe=Path(sys.argv[1]);cpu,_=native_cpu(exe);cpu.mem_map(0x2000000,0x100000)
+root=Path(__file__).resolve().parents[1];exe=Path(sys.argv[1]);cpu,identity=native_cpu(exe);cpu.mem_map(0x2000000,0x100000)
+assert identity['sha256'] == '3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f'
 stack,stop,mesh,bounds,output=0x200e000,0x200f000,0x2010000,0x2014000,0x2020000
 def write(a,f,*v):cpu.mem_write(a,struct.pack('<'+f,*v))
 def read(a,f):return struct.unpack('<'+f,cpu.mem_read(a,struct.calcsize('<'+f)))[0]
@@ -44,3 +45,61 @@ actual=json.loads(r.stdout);assert actual['textures']==textures
 for i,(a,b) in enumerate(zip(expected,actual['points'])):assert a==b,(i,cases[i],a,b)
 assert len(actual['points'])==len(expected)
 print('PASS: 32 native water textures / 2,097,152 indexed pixels and 512 mesh points; turn wrapping, both row branches, all shore categories, wave heights, colors and building flags')
+
+if len(sys.argv) > 2:
+    assert len(sys.argv) == 4 and sys.argv[2] == '--clock'
+    capture = json.loads((Path(sys.argv[3]) / 'water.json').read_text())
+    source, rows = capture['source'], capture['rows']
+    assert source['level'] == source['speed'] == 1 and not capture['errors']
+    assert len(rows) == 32 and len({p['i'] for p in source['vertices']}) == 16
+    assert hashlib.sha256(waves).hexdigest() == '259e75c803810c16f2166b86191b1d43090f28a6fac8b3b3df28477873ca1238'
+
+    # Keep the actual pause gate and increment. Skip unrelated world work
+    # immediately after that write, as in check-native-tribe-turns.py.
+    def after_increment(c, addr, size, data):
+        c.reg_write(UC_X86_REG_EIP, 0x4eca67)
+
+    cpu.hook_add(UC_HOOK_CODE, after_increment, begin=0x4ec709, end=0x4ec709)
+    counter = 0x89d188
+    write(counter, 'I', rows[0]['turn'])
+    pending = source['pending']
+    assert 0 <= pending < 1 / 12
+    advances = 0
+    for index, row in enumerate(rows):
+        assert row['paused'] == (14 <= index < 20)
+        assert row['dt'] == (0 if index < 2 else 1000 / 24)
+        write(0x89c661, 'I', 2 if row['paused'] else 0)
+        if row['paused']:
+            call(0x4ec6f0)
+        else:
+            pending += row['dt'] / 1000
+            if pending + 1e-9 >= 1 / 12:
+                pending -= 1 / 12
+                call(0x4ec6f0)
+                advances += 1
+        assert read(counter, 'I') == row['turn'], (index, row['turn'], read(counter, 'I'))
+
+        # The independent texture clock must not move these points.
+        write(0x89d184, 'I', 0x1234 + index)
+        assert len(row['values']) == 16
+        for p, sample in zip(source['vertices'], row['values']):
+            i = p['i']
+            assert 0 <= i < 16384
+            address = 0x8a03e4 + i * 16
+            write(address, 'Ih', p['flags'], p['height'])
+            write(address + 8, 'H', p['building'])
+            write(address + 12, 'B', p['category'])
+            write(0x87ca80, 'i', 123)
+            write(0x87ca7c, 'i', 456)
+            write(0x87ca88, 'H', ((i % 128) * 2 - 2) & 255)
+            write(0x87ca8a, 'H', (i // 128) * 512)
+            events = []
+            call(0x46cb90)
+            assert len(events) == 2 and events[0]['flags'] & 128
+            point = events[0]
+            # Browser projection adapter, distinct from native mesh output.
+            shade = min(255, point['color'] * 8)
+            assert sample == [point['height'], shade, shade, shade], (index, i, sample, point)
+    assert advances == 12
+    print('PASS: M1 512 mesh samples across 32 draws, 12 original increments and six paused calls')
+    print('EXE SHA256', identity['sha256'])

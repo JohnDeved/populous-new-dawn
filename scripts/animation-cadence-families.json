@@ -419,11 +419,18 @@
       "browserRule": "phase = (turn & 255) x 257 per world turn",
       "browserPerVisit": 1,
       "browserVisits": "logical",
-      "nativeRule": "not traced",
+      "nativeRule": "004ec6f0 increments 0089d188 once per unpaused turn and 0046cb90 uses its low byte for both wave samples",
+      "nativePerVisit": 1,
+      "nativeVisits": "logical",
+      "nativeEvidence": "decomp/research/animation-cadence.md#water-height-and-light-visits-214",
       "anchors": [
         {
+          "file": "app/scene-terrain-runtime.ts",
+          "pattern": "waterPoint\\(w\\.land, i, w\\.turn, scene\\.waves\\)"
+        },
+        {
           "file": "app/water.ts",
-          "pattern": "257"
+          "pattern": "phase = \\(turn & 255\\) \\* 257"
         }
       ]
     },

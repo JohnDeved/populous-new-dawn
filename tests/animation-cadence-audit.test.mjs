@@ -149,6 +149,9 @@ test('the shipped audit has no stale anchors and every row has a known status', 
   assert.equal(waiting.browser.fps, 6)
   assert.equal(shooting.status, 'matched')
   assert.equal(shooting.browser.fps, 12)
+  const water = report.rows.find(row => row.id === 'water')
+  assert.equal(water.status, 'matched')
+  assert.equal(water.browser.fps, 12)
   const { fallbackFramesPerSecond } = await import('../app/animation.ts')
   assert.equal(fallbackFramesPerSecond(18, 12), 6)
   // Repaired effect families stay matched; their clock behavior is exercised by
