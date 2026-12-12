@@ -12,6 +12,7 @@ import { createReincarnationWave, stepReincarnationWave } from './reincarnation-
 import { reconcileWorldHutSmoke, stepSecondaryEffects } from './hut-smoke-runtime.ts'
 import {
   levelStartOwnsShaman,
+  lowerReincarnationStone,
   stepLevelStarts,
   stepLevelStartConversion,
 } from './level-start-runtime.ts'
@@ -645,7 +646,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
     if (fx.kind === 'orderMarker' || (fx.swamp && fx.age >= fx.duration)) continue
     fx.age += dt
     if (fx.reincarnationWave) stepReincarnationWave(w, fx)
-    if (fx.armageddon) stepArmageddon(w, fx)
+    if (fx.armageddon) stepArmageddon(w, fx, lowerReincarnationStone)
     if (fx.corpse) {
       const step = stepReincarnation(fx.corpse.remaining, true, false)
       fx.corpse.remaining = step.remaining

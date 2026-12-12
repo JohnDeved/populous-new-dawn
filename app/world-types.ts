@@ -544,6 +544,7 @@ export type World = {
   fights: Battle[]
   levelStart: LevelStartSite[]
   levelStartStoneSound: number
+  stoneDescent?: { tribe: number; firstTurn: number; heights: (number | null)[] }[]
   reincarnationSites: (StartPoint | null)[]
   sounds: SoundEvent[]
   soundSerial: number
