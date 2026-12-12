@@ -135,6 +135,49 @@ def delivery(stock, cargo, model=13):
     return result
 
 
+def admission(angle, approach):
+    # Supply the last arrival for command 8, not the admission or restart.
+    # Model 13, object 83 and the anchor are from Mission 15 building 120.
+    run("admission", 0, occupant=False, player_type=2)
+    write(building + 0x24, "HH", 120, angle)
+    write(building + 0x2F, "B", 0)
+    write(building + 0x33, "H", 83)
+    write(building + 0x7A, "HH", 53248, 5632)
+    write(building + 0x9C, "H", 8)
+    write(0x890390 + 120 * 4, "I", building)
+    write(0x890390 + 76 * 4, "I", worker)
+    write(worker + 0x24, "H", 76)
+    write(worker + 0x2A, "BBBB", 1, 2, 10, 5)
+    write(worker + 0x89, "H", 120)
+    write(worker + 0x70, "h", 256)
+    # Only the authored angle starts with the observed restart bit already set.
+    assignment = 0x110 if angle == 1536 else 0
+    write(worker + 0x76, "H", assignment)
+    write(worker + 0xA8, "BB", 99, 1)  # stale phase and fetch bit must be replaced
+    call(0x404420, building, worker + 0x4F)
+    cpu.mem_write(worker + 0x3D, bytes(cpu.mem_read(worker + 0x4F, 4)))
+    events.clear()
+
+    def visit_command(counter):
+        write(worker + 0x2E, "B", counter)
+        call(0x434610, worker)
+        assert not cpu.reg_read(UC_X86_REG_EAX) & 255
+        assert read(building + 0x86, "H") == 76 and read(building + 0xA6, "B") == 1
+        return [read(worker + offset, fmt) for offset, fmt in
+                [(0x2D, "B"), (0xA8, "B"), (0xA9, "B"), (0x70, "h"), (0x76, "H"), (0x1C, "h")]]
+
+    admitted = visit_command(138)
+    assert admitted == [10, 99, 1, 256, assignment, 0]
+    started = visit_command(139)
+    assert started == [11, 47, 0, 0, 0, 70]
+    goals = [read(worker + offset, "H") for offset in range(0x4F, 0x5B, 2)]
+    assert goals == list(approach) * 3
+    advanced = visit_command(140)
+    assert advanced == [11, 48, 0, 0, 16, 70]
+    assert events == [["pose", 21]]
+    return dict(angle=angle, admitted=admitted, started=started, goals=goals, advanced=advanced)
+
+
 def dock_clock():
     # First worker is fetching. Supply the second worker's dock phase and
     # last positive tick without advancing a whole campaign to this point.
@@ -283,4 +326,8 @@ print(json.dumps(dict(executableSha256=fixture["identity"]["sha256"],
                           "004e9d80 route and next-visit arrival", "0048a050 sound",
                           "004ef180 unlink spent source after delete request",
                           "supplied objects and grid, worker then producer then search per visit"],
-                      controls=controls), indent=2))
+                      controls=controls,
+                      admissionFields=["substate", "phase", "fetching", "timer", "assignment", "support"],
+                      admission=[admission(angle, target) for angle, target in [
+                          (1536, (52992, 5888)), (0, (53504, 6464)),
+                          (512, (54016, 5888)), (1024, (53504, 5376))]]), indent=2))
