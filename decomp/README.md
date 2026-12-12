@@ -1576,6 +1576,9 @@ self-Blast remains independently owned by `004d0860`. See
 
 ## Idle approach and resting states
 
+[Shaman reaction during rest](research/shaman-idle.md) covers the separate
+004e0270 admission step and why it changes later gameplay random draws.
+
 `app/person-idle.ts` reconstructs complete `004d6f90` approach initialization,
 `004d7330` resting initialization, `004d73e0` resting controller and `004d5650`
 slot coordinates. It also supplies the state-17 same-cell/anchor recheck block.
