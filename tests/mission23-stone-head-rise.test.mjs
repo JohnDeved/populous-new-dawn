@@ -25,7 +25,25 @@ const LITERAL = {
 }
 const byId = (w, id) => w.shrines.find(h => h.id === id)
 const dry = (w, ring) => ring.filter(p => terrainPointHeight(w.land, p) > 0).length
-const step = w => tick(w, 1 / 12)
+// Track new requests on each branch even as older sounds leave the queue.
+const rumbles = new WeakMap()
+const step = w => {
+  const seen = new Set(w.sounds)
+  tick(w, 1 / 12)
+  assert.ok(
+    w.sounds.length < 128 || seen.has(w.sounds[0]),
+    `cue history overflow at turn ${w.turn}`
+  )
+  const log = rumbles.get(w) ?? []
+  for (const e of w.sounds) if (!seen.has(e) && e.cue === 0x9f) log.push([w.turn, e])
+  rumbles.set(w, log)
+}
+// Requests at `stone`'s exact coordinates as [step turn, event turn, has owner].
+const rumbleAt = (w, stone) =>
+  (rumbles.get(w) ?? [])
+    .filter(([, e]) => e.x === stone.x && e.z === stone.z)
+    .map(([t, e]) => [t, e.turn, 'owner' in e])
+const RUMBLE = [5519, 5551, 5583, 5615, 5647] // native visits 32, 64, 96, 128, 160
 
 function checkHead303(w, label) {
   const h = byId(w, 303)
@@ -152,6 +170,21 @@ test('Mission 23 player route: Stone Head rises to the surface across a checkpoi
     'original reward intact'
   )
   assert.equal(byId(r, 303).riseStartTurn, undefined)
+  assert.deepEqual(
+    RUMBLE.map(t => t - BIRTH + 1),
+    [32, 64, 96, 128, 160],
+    'cue visits'
+  )
+  assert.deepEqual(
+    rumbleAt(w, born),
+    RUMBLE.map(t => [t, t, false]),
+    'original 0x9f: a positional request every 32 visits while rising'
+  )
+  assert.deepEqual(
+    rumbleAt(r, byId(r, 303)),
+    RUMBLE.filter(t => t > SAVE_AT).map(t => [t, t, false]),
+    'resumed (saved at 5578) 0x9f: visits 96..160 only'
+  )
   const good = createGameStore(io)
   assert.equal(await good.restoreCheckpoint(), true)
   assert.equal(good.loadCheckpoint(), true)

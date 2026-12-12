@@ -60,12 +60,14 @@ def call(entry, *values):
     return cpu.reg_read(UC_X86_REG_EAX)
 
 
+TADDR = 0x89d188
 observed = []
 entries = [0x4a8950, 0x4a8860, 0x4a6480, 0x4a5ef0, 0x4a6210, 0x4ed700]
 intercepts = {0x4a9030: 'contacts', 0x48a050: 'sound', 0x4eebc0: 'camera', 0x4a6e20: 'cleanup',
               0x4be230: 'terrain-texture', 0x4bdff0: 'globe-texture', 0x4bdd40: 'shadow-texture',
               0x4206d0: 'landscape-redraw', 0x422a60: 'walk-mask-update', 0x4951b0: 'route-invalidation'}
 counts = {name: 0 for name in intercepts.values()}
+sound_calls = []  # (return, unit, cue, flags, turn, unit counter) for every 0x48a050 call, startup included
 
 
 def instrument(c, addr, size, data):
@@ -73,6 +75,10 @@ def instrument(c, addr, size, data):
         c.reg_write(UC_X86_REG_EAX, 0)
         counts[intercepts[addr]] += 1
         sp = c.reg_read(UC_X86_REG_ESP)
+        if addr == 0x48a050:
+            unit = read(sp + 4, 'I')
+            sound_calls.append((read(sp, 'I'), unit, read(sp + 8, 'H'), read(sp + 12, 'H'),
+                                read(TADDR, 'I'), read(unit + 0x2e, 'B')))
         c.reg_write(UC_X86_REG_EIP, read(sp, 'I'))
         c.reg_write(UC_X86_REG_ESP, sp + 4)
     else:
@@ -101,7 +107,7 @@ cpu.mem_write(LAND, bytes(terrain))
 write(0x892443, 'I', 0x2022000)
 
 # Regression for slot 306 in the supplied Mission 23 data using native allocation, copy, class dispatch, motion and terrain sampling.
-SLOT, TRIG, TURN0, TADDR, LAST, START = 306, 305, 5488, 0x89d188, 184, -550
+SLOT, TRIG, TURN0, LAST, START = 306, 305, 5488, 184, -550
 rec = lambda i: 0x14043 + 55 * i
 s16 = lambda v: ((v & 0xffff) ^ 0x8000) - 0x8000
 model, cls, owner, x, y = struct.unpack_from('<BBBHH', data, rec(SLOT))
@@ -161,5 +167,9 @@ snd, con = counts['sound'] - snd0, counts['contacts'] - con0
 # The totals count intercepted sound events and secondary contact hits without asserting what they mean.
 assert (snd, con) == (5, 6) and cues and cues[0][0] == 32 and LAST not in dict(cues), \
     ('intercepted totals', 'sound', snd, 'contacts', con, 'cue visits', cues)
+RUMBLE = ((32, 5519), (64, 5551), (96, 5583), (128, 5615), (160, 5647))  # (visit, turn)
+want = [(0x4a89a2, uNew, 0x9f, 0, t, (c0 + v - 1) & 0xff) for v, t in RUMBLE]
+assert sound_calls == want and cues == [(v, 1) for v, _ in RUMBLE], \
+    ('0x48a050 calls', sound_calls, 'want', want, 'cue visits', cues)
 print('PASS slot 306', 'visits', LAST, 'surface turn', TURN0 + LAST - 1, 'ground', ground,
       'intercepted sound', snd, 'secondary contacts', con)

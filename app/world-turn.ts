@@ -954,8 +954,11 @@ function stepTurn(w: World, metrics?: { steps: number }) {
   w.wood = w.trees.reduce((s, t) => s + Math.floor(t.logs), 0)
   const retiredVehicleHeads = new Set<number>()
   for (const shrine of w.shrines) {
-    if (shrine.riseStartTurn !== undefined && shrineRiseOffset(shrine, w.turn) === 0)
-      delete shrine.riseStartTurn
+    if (shrine.riseStartTurn !== undefined) {
+      // 004a8950 requests positional cue 0x9f every 32nd visit while rising.
+      if (shrineRiseOffset(shrine, w.turn) === 0) delete shrine.riseStartTurn
+      else if (((w.turn - shrine.riseStartTurn) >>> 0) % 32 === 31) sound(w, 0x9f, shrine)
+    }
     const previousUsesRemaining = shrine.remaining
     if (shrine.kind === 'vault') stepVaultDescent(w, shrine)
     else stepWorshipHead(shrine)
