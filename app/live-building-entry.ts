@@ -1,6 +1,6 @@
 import { reconcileWorldHutSmoke } from './hut-smoke-runtime.ts'
 import { notifyHutOccupancy } from './hut-occupancy-smoke.ts'
-import { buildingPose } from './building-shapes.ts'
+import { buildingFootprintCells, buildingPose } from './building-shapes.ts'
 import { releaseTasks } from './world-tasks.ts'
 import { sound } from './world-effects.ts'
 import { teamForTribe, tribeForTeam } from './world-types.ts'
@@ -397,6 +397,39 @@ export function leaveBuildingEntry(w: World, u: Unit) {
   }
   u.heading = Math.PI - (removed.angle * Math.PI) / 1024
   return removed
+}
+
+// Neutral Shift-primary press (004ff150 -> action 0x74 -> tribe command 0x2b).
+// The model hit identifies the Hut. Confirm its registered footprint as the
+// native predicate does, including the low ten bits used by scalable terrain.
+export function releaseFirstHutResident(w: World, id: number) {
+  const b = w.buildings.find(o => o.id === id)
+  if (
+    !b ||
+    b.kind !== 'hut' ||
+    b.hp <= 0 ||
+    b.progress !== 1 ||
+    b.preparation ||
+    (b.damageState?.state ?? 2) !== 2 ||
+    b.team !== teamForTribe(w.manaWorld.playerTribe) ||
+    !(id & 1023) ||
+    !buildingFootprintCells(buildingPose(b)).some(
+      cell => w.land.flags[cell] & 512 && (w.land.buildingIds[cell] & 1023) === (id & 1023)
+    )
+  )
+    return false
+
+  // The press is acknowledged even if 00407490 finds no resident to remove.
+  const first = b.admission?.occupants.slice(0, 6).find(Boolean)
+  const unit = first && w.units.find(u => u.id === first && u.inside === b.id && u.hp > 0)
+  if (unit) {
+    const p = leaveBuildingEntry(w, unit)
+    if (p) {
+      if (unit.work === b.id) unit.work = null
+      adoptLiveOrders(w, unit, p)
+    }
+  }
+  return true
 }
 
 export function selectBuildingOccupants(w: World, b: Building, clicked: number, group: boolean) {
