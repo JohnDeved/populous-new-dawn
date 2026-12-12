@@ -1,7 +1,18 @@
 import rules from './original-rules.json' with { type: 'json' }
 import hud from './original-hud.json' with { type: 'json' }
+import units from './original-units.json' with { type: 'json' }
 import type { OrderedPerson, OrderPool, PersonOrder } from './person-orders.ts'
 import { panelFrame, type PanelDraw } from './training-panel.ts'
+
+// 00509000 -> 0045ef70 uses the first unqualified sprite in the current
+// frame. The frame header and scaled on-screen bounds have different uses.
+export function personPanelOffset(frame: number | undefined) {
+  const layer =
+    frame === undefined
+      ? undefined
+      : units.frames[frame]?.layers.find(candidate => !(candidate.flags & 0xfff0))
+  return layer ? units.pieces[layer.piece].h * 8 : 0
+}
 
 // 0x4369f0: the immediate order consumes one of the eight visible slots.
 export function personOrderIcons(
