@@ -230,10 +230,15 @@
       "browserRule": "frame = (frame + 1) % 9 frames per world turn (stepSceneryFire)",
       "browserPerVisit": 1,
       "browserVisits": "logical",
-      "nativeRule": "class-5 fire object scheduling not integrated; per-object stagger unknown",
-      "nativeEvidence": "app/scene-effects.ts comment (class-5 scheduling)",
-      "status": "unknown",
+      "nativeRule": "004ec898 primary list visits class 5 state 3 once per turn, 004a7170 calls 004f0f60 unconditionally and wraps at nine",
+      "nativePerVisit": 1,
+      "nativeVisits": "logical",
+      "nativeEvidence": "decomp/research/animation-cadence.md#fire-texture-visits-214",
       "anchors": [
+        {
+          "file": "app/scene-effects.ts",
+          "pattern": "uv\\.array\\.set\\(fireUV\\(f\\.fire\\.frame\\)\\)"
+        },
         {
           "file": "app/scenery-fire.ts",
           "pattern": "fire\\.frame = \\(fire\\.frame \\+ 1\\) % artwork\\.frames\\.length"

@@ -59,6 +59,9 @@ try {
             trees: trees.map(t => {
               const fx = fires.find(f => f.x === t.x && f.z === t.z)
               const mesh = s.fxMeshes.get(fx?.id)
+              const uv = mesh?.children[0]?.geometry.getAttribute('uv')
+              // Recover the atlas cell actually submitted on the first vertex.
+              const tile = Math.floor(uv?.getX(0) * 8) + 8 * Math.floor((1 - uv?.getY(0)) * 32)
               return [
                 t.authoredSlot,
                 t.logs,
@@ -69,6 +72,7 @@ try {
                 mesh?.visible,
                 mesh?.children[0]?.userData.nativeSize,
                 fx?.fire.scale,
+                tile,
               ]
             }),
           }
@@ -105,6 +109,16 @@ try {
       out + '/m' + mission + '.json',
       JSON.stringify({ start, opening, samples, restored, errors })
     )
+    const tiles = [92, 93, 94, 95, 100, 101, 102, 103, 108]
+    for (const row of [...opening, ...samples]) {
+      for (const [i, tree] of row.trees.entries()) {
+        const firstFrame = opening[0].trees[i][5]
+        const expected = (firstFrame + row.turn - opening[0].turn) % tiles.length
+        assert.equal(tree[5], expected)
+        assert.equal(tree[9], tiles[expected])
+      }
+    }
+    assert.deepEqual(await page.evaluate(() => window.observeBurn()), restored.at(-1))
     if (mission === 18) {
       // Continue the same menu restore. Skip intermediate renders only.
       const later = await page.evaluate(async () => {
