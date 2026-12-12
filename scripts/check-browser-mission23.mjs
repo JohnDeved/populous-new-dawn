@@ -1,7 +1,6 @@
-import { showAllMissions } from './browser-game.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
-import { bindGame } from './browser-game.mjs'
+import { bindGame, collapseCampaignMessages, showAllMissions } from './browser-game.mjs'
 
 const browser = await chromium.launch({ headless: !process.argv.includes('--headed') })
 try {
@@ -63,8 +62,7 @@ try {
         for (let dy = -75; dy <= 0; dy += 3)
           for (let dx = -20; dx <= 20; dx += 3) {
             const event = { clientX: x + dx, clientY: y + dy }
-            if (!scene.pickUnit(event) && scene.pickWorldObject(event)?.id === head.id)
-              return event
+            if (!scene.pickUnit(event) && scene.pickWorldObject(event)?.id === head.id) return event
           }
         throw new Error(`No exposed Mission 23 head ${head.id}`)
       },
@@ -87,8 +85,8 @@ try {
     }, id)
   }
 
-  const unlock = await page.evaluate(() =>
-    globalThis.testScene.world.shrines.find(head => head.linkedShrine).id
+  const unlock = await page.evaluate(
+    () => globalThis.testScene.world.shrines.find(head => head.linkedShrine).id
   )
   assert.deepEqual(await worship(unlock, true), { active: false, uses: 1 })
 
@@ -135,9 +133,17 @@ try {
     { pending: 0, repeat: [true, 2], second: true }
   )
 
+  // The Solo opening box owns pointer input even over the supplied result.
+  await page.evaluate(() => globalThis.testStore.startMission(22))
+  await bindGame(page)
+  await page
+    .locator('.campaign-messages details[open]')
+    .filter({ hasText: /None of my followers could accompany me/ })
+    .waitFor()
+  await collapseCampaignMessages(page)
+  await page.waitForFunction(() => !globalThis.testScene.messageModal)
   await page.evaluate(() => {
     const store = globalThis.testStore
-    store.startMission(22)
     const world = store.getWorld()
     world.status = 'won'
     world.outcome.cameraPlaying = false
@@ -155,7 +161,10 @@ try {
       world = store.getWorld(),
       { tick } = await import('/app/model.ts'),
       { buildingModel } = await import('/app/building-shapes.ts'),
-      initialYellow = new Set(world.units.filter(unit => unit.team === 'yellow').map(unit => unit.id))
+      initialRed = new Set(world.units.filter(unit => unit.team === 'red').map(unit => unit.id)),
+      initialYellow = new Set(
+        world.units.filter(unit => unit.team === 'yellow').map(unit => unit.id)
+      )
     while (world.turn < 2585) tick(world, 1 / 12)
     store.update()
     scene.onChange()
@@ -163,7 +172,8 @@ try {
     cancelAnimationFrame(scene.frame)
     scene.renderer.render(scene.scene, scene.camera)
     const buildings = world.buildings,
-      teams = ['red', 'yellow', 'green']
+      teams = ['red', 'yellow', 'green'],
+      red = world.units.filter(unit => unit.team === 'red')
     return {
       buildings: Object.fromEntries(
         teams.map(team => [
@@ -177,6 +187,11 @@ try {
       population: Object.fromEntries(
         teams.map(team => [team, world.units.filter(unit => unit.team === team).length])
       ),
+      // See decomp/research/hut-newborn-first-visit.md for the turn 2585 birth ledger.
+      survivingRed: red.filter(unit => initialRed.has(unit.id)).length,
+      newRedBraves: red.filter(
+        unit => !initialRed.has(unit.id) && unit.kind === 'brave' && unit.hp > 0
+      ).length,
       constructionIdle: [1, 2, 3].every(tribe =>
         world.campaignAIs[tribe].tasks.every(task => !(task.flags & 1))
       ),
@@ -188,7 +203,9 @@ try {
       ),
       rendered: buildings.every(building => {
         const group = scene.buildingMeshes.get(building.id)
-        return !!group && group.parent === scene.objects && group.children.some(child => child.visible)
+        return (
+          !!group && group.parent === scene.objects && group.children.some(child => child.visible)
+        )
       }),
     }
   })
@@ -198,14 +215,18 @@ try {
       yellow: [1, 1, 1, 1, 1, 1, 4, 13],
       green: [1, 1, 1, 1, 1, 1, 4],
     },
-    population: { red: 12, yellow: 12, green: 16 },
+    population: { red: 13, yellow: 12, green: 16 },
+    survivingRed: 7,
+    newRedBraves: 6,
     constructionIdle: true,
     newbornRendered: true,
     rendered: true,
   })
 
   assert.deepEqual(errors, [])
-  console.log('PASS: Mission 23 continuation, recurrent housing, population, linked gift, and checkpoint')
+  console.log(
+    'PASS: Mission 23 continuation, recurrent housing, population, linked gift, and checkpoint'
+  )
 } finally {
   await browser.close()
 }
