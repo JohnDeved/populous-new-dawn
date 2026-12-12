@@ -1,6 +1,16 @@
 import { tribeForTeam, type World } from './world-types.ts'
 import { swampContainsPoint } from './swamp.ts'
 
+// 0049a220 is shared by ordinary inspection and Shift-right removal.
+// Effects are appended oldest first. The native chain starts at the newest.
+export function ownedSwampAt(w: World, point: { x: number; y: number }) {
+  const tribe = w.manaWorld.playerTribe
+  if (tribe < 0 || tribe > 3 || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return
+  return w.effects.findLast(
+    fx => fx.age < fx.duration && fx.swamp?.tribe === tribe && swampContainsPoint(fx.swamp, point)
+  )
+}
+
 // The caller owns trusted pointer admission and converts its terrain hit to native coordinates.
 export function removeOwnedSwamp(
   w: World,
@@ -28,20 +38,9 @@ export function removeOwnedSwamp(
     picked.model === 16
   )
     return false
-  // Effects are appended oldest first; native lookup visits the most recent trap first.
-  for (let i = w.effects.length - 1; i >= 0; i--) {
-    const fx = w.effects[i],
-      { swamp } = fx
-    if (
-      fx.age >= fx.duration ||
-      !swamp ||
-      swamp.tribe !== tribe ||
-      !swampContainsPoint(swamp, point)
-    )
-      continue
-    // Leave object/victim/renderer cleanup to the normal logical effect pass.
-    swamp.remaining = 0
-    return true
-  }
-  return false
+  const swamp = ownedSwampAt(w, point)?.swamp
+  if (!swamp) return false
+  // Leave object/victim/renderer cleanup to the normal logical effect pass.
+  swamp.remaining = 0
+  return true
 }

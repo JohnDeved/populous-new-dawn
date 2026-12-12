@@ -421,6 +421,7 @@
   "app/stone-head-149.ts",
   "app/stone-head-animation.ts",
   "app/stone-head-orientation.ts",
+  "app/swamp-panel.ts",
   "app/swamp-presentation.ts",
   "app/swamp-removal.ts",
   "app/swamp.ts",

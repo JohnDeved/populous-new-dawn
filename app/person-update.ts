@@ -1,5 +1,6 @@
+import { movePosition } from './native-math.ts'
 import rules from './original-rules.json' with { type: 'json' }
-import { resetPersonMotion, type StatefulPerson } from './person-state.ts'
+import { defaultPersonState, resetPersonMotion, type StatefulPerson } from './person-state.ts'
 import { terrainPointHeight, type NativeTerrain } from './native-terrain.ts'
 import { terrainSupportsPerson } from './person-collision.ts'
 
@@ -107,7 +108,10 @@ export function stepPersonReaction(p: {
 }
 
 // Complete 0x4eeff0, including transport/coastal exceptions and flag clearing.
-export function personIsDrowning(land: Ground, p: HealthPerson) {
+export function personIsDrowning(
+  land: Ground,
+  p: Pick<HealthPerson, 'flags2' | 'physics' | 'h' | 'x' | 'y' | 'flags4' | 'vehicle'>
+) {
   if (
     p.flags2 & 0x80002 ||
     rules.personPhysicsFlags[p.physics] & 2 ||
@@ -123,6 +127,26 @@ export function personIsDrowning(land: Ground, p: HealthPerson) {
   return (
     !p.vehicle && (!(rules.terrainCategoryFlags[category & 15] & 60) || !(p.flags4 & 0x1000000))
   )
+}
+
+// 004d5b60 after facing the tribe. 00465580 reverses the coastal
+// direction, then the caller reverses it again. In open water only
+// the caller reverses the requested facing. Check support *after* moving.
+export function stepDrowningPerson(
+  land: Pick<Ground, 'categories'>,
+  p: Pick<HealthPerson, 'x' | 'y' | 'h' | 'turnAngle' | 'model'>,
+  gameFlags: number,
+  insert: (to: { x: number; y: number; h: number }) => void
+) {
+  const category = () => land.categories[((p.y & 65535) >> 9) * 128 + ((p.x & 65535) >> 9)] & 15
+  const direction = rules.terrainCategoryDirections[category()]
+  const to = { x: p.x, y: p.y, h: p.h }
+  movePosition(to, direction < 0 ? p.turnAngle + 1024 : direction << 8, 40)
+  insert(to)
+  if (terrainSupportsPerson(category(), p)) return defaultPersonState(p, gameFlags)
+  // 004ef140 uses signed shorts at +10 and +12 of each 50-byte person row.
+  p.h = short(p.h - 16)
+  return p.h <= -256 ? 3 : 0
 }
 
 export function regeneratePersonHealth(

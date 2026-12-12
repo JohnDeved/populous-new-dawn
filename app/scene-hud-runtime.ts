@@ -2,7 +2,7 @@ import { publishTooltipStatus } from './scene-tooltip-runtime.ts'
 import type { GameScene } from './scene.ts'
 import { texture } from './scene-assets.ts'
 import { populationMeter } from './hud-population.ts'
-import { drawPortrait, portraitBackground } from './hud-portrait.ts'
+import { drawPortrait, drawTutorialHighlight, portraitBackground } from './hud-portrait.ts'
 import { isShaman, maxHp } from './world-rules.ts'
 import nativeUnits from './original-units.json'
 import nativeHud from './original-hud.json'
@@ -67,6 +67,8 @@ export function updateHudFrame(scene: GameScene, now: number, dt: number) {
     ),
     scene.view.config
   )
+  if (scene.world.tutorialHighlight === 41)
+    drawTutorialHighlight(scene.portrait, scene.gameClock.animationFrame)
   // Campaign-message motion advances independently of the slower general HUD publication.
   // Keep the already-mounted message DOM bound to that mutable presentation state without
   // globally publishing React/store revisions every frame.

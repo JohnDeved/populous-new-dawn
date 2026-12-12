@@ -5,6 +5,8 @@ import rules from './original-rules.json' with { type: 'json' }
 type Position = { x: number; y: number; h: number }
 type Ground = Pick<NativeTerrain, 'cliffs' | 'categories'>
 
+export const swampCapacity = 10
+
 export interface Swamp {
   center: Position
   tribe: number
@@ -94,7 +96,7 @@ export function stepSwamp(
         if (target.flags4 & 0x800) effects.remove(target)
         else {
           effects.kill(target)
-          if (++swamp.kills >= 10) return false
+          if (++swamp.kills >= swampCapacity) return false
         }
       }
     }
