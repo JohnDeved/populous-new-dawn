@@ -42,3 +42,22 @@ export function looseWoodInCell(
       wood = (wood + ((item.wood << 16) >> 16)) | 0
   return wood
 }
+
+// 0x40546f: check outside stock before touching the idle clock. The query
+// itself can still report that an apparently available block has emptied.
+export function hutUpgradeTimber(
+  hut: Pick<MaturingHut, 'woodUnavailable'>,
+  search: { flags: number; idle: number; unchecked: number } | undefined,
+  query: () => { status: number; target: number }
+) {
+  if (!search) return 0
+  if (!(search.flags & 32)) {
+    hut.woodUnavailable = true
+    return 0
+  }
+  search.idle = 0
+  if (search.unchecked > 0) return 0
+  const { status, target } = query()
+  if (status === 3) hut.woodUnavailable = true
+  return status === 0 ? target : 0
+}
