@@ -1,8 +1,13 @@
-import { openCampaignFromMainMenu } from './browser-new-game.mjs'
-import { collapseCampaignMessages, showAllMissions } from './browser-game.mjs'
+import { openCampaignFromMainMenu, waitForStartupMenu } from './browser-new-game.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
-import { openGame } from './browser-game.mjs'
+import {
+  bindGame,
+  collapseCampaignMessages,
+  openGame,
+  showAllMissions,
+  showSelectorControls,
+} from './browser-game.mjs'
 import { waitForCheckpointReadback } from './checkpoint-readback.mjs'
 
 const missionTwoMessage =
@@ -20,10 +25,15 @@ async function assertMissionTwoMessage(page) {
   await details.getByText(missionTwoMessage, { exact: true }).waitFor()
   const icon = details.locator('summary img')
   assert.equal(await icon.getAttribute('src'), '/original/message-type1.png')
-  assert.deepEqual(await icon.evaluate(node => {
-    const { width, height } = node.getBoundingClientRect()
-    return { width, height }
-  }), { width: 50, height: 36 })
+  // Type 1 uses HFX 171 at its original size, independent of HUD scaling.
+  assert.deepEqual(
+    await icon.evaluate(async node => {
+      await node.decode()
+      const { width, height } = node.getBoundingClientRect()
+      return { width, height, naturalWidth: node.naturalWidth, naturalHeight: node.naturalHeight }
+    }),
+    { width: 25, height: 18, naturalWidth: 25, naturalHeight: 18 }
+  )
   const popup = await details.locator('div').evaluate(node => {
     const { top, bottom, height } = node.getBoundingClientRect()
     return { top, bottom, height, viewport: innerHeight }
@@ -49,22 +59,6 @@ async function settleMessageBoxes(page) {
   await waitClosingBoxes(page, () =>
     !globalThis.testScene.messageModal &&
     globalThis.testStore.getWorld().messages.slots.every(message => !message || !(message.flags & 0x20002)))
-}
-
-async function waitForScene(page) {
-  await page.waitForSelector('.world-viewport canvas')
-  await page.waitForFunction(() => {
-    const main = document.querySelector('main')
-    let fiber = main[Object.keys(main).find(key => key.startsWith('__reactFiber'))]
-    for (; fiber; fiber = fiber.return) {
-      for (let hook = fiber.memoizedState; hook; hook = hook.next) {
-        if (hook.memoizedState?.current?.unitMeshes)
-          globalThis.testScene = hook.memoizedState.current
-        if (hook.memoizedState?.getWorld) globalThis.testStore = hook.memoizedState
-      }
-    }
-    return !!globalThis.testScene
-  })
 }
 
 async function assertMatakSwarm(page) {
@@ -151,23 +145,22 @@ async function assertMatakRaid(page) {
       for (let i = 0; i < 10000 && target.hp > 0; i++) tick(world, 1 / 12)
       if (target.hp > 0) throw new Error(`Mission 2 Matak kill timed out at turn ${world.turn}`)
     }
+    // Return the trained group to guard the camp so the raiders can regroup
+    // without first meeting the surviving Warriors on the outbound march.
+    setSelection(world, warriors().map(unit => unit.id))
+    if (!command(world, { x: -96, z: -102 })) throw new Error('Warrior recall failed')
     const task = () => world.ai.tasks.find(candidate => candidate.flags & 1 && candidate.type === 20)
     for (let i = 0; i < 5000 && !task(); i++) tick(world, 1 / 12)
     const active = task()
     if (!active) throw new Error(`Mission 2 Matak raid timed out at turn ${world.turn}`)
-    for (
-      let i = 0;
-      i < 2000 &&
-      !(
-        active.members.length === 2 &&
-        active.members.every(id => {
-          const unit = world.units.find(candidate => candidate.id === id)
-          return unit?.native && currentPersonOrder(world.buildingOrders, unit.native)?.model === 19
-        })
-      );
-      i++
-    )
-      tick(world, 1 / 12)
+    const dispatched = () =>
+      active.members.length === 2 &&
+      active.members.every(id => {
+        const unit = world.units.find(candidate => candidate.id === id)
+        return unit?.native && currentPersonOrder(world.buildingOrders, unit.native)?.model === 19
+      })
+    for (let i = 0; i < 2000 && !dispatched(); i++) tick(world, 1 / 12)
+    if (!dispatched()) throw new Error(`Matak raid did not dispatch both members by ${world.turn}`)
     const blueHp = world.units
       .filter(unit => unit.team === 'blue' && unit.hp > 0)
       .reduce((sum, unit) => sum + unit.hp, 0)
@@ -235,6 +228,27 @@ async function assertMatakRaid(page) {
   })
 }
 
+// Removing the opponents supplies the result but leaves their command
+// references behind. Only save the fresh world built by Continue.
+async function continueToMissionTwo(page) {
+  await settleMessageBoxes(page)
+  await page.evaluate(async () => {
+    const world = globalThis.testStore.getWorld(),
+      { tick } = await import('/app/model.ts')
+    world.units = world.units.filter(unit => unit.team === 'blue')
+    world.turn = 31
+    tick(world, 1 / 12)
+    globalThis.testStore.update()
+  })
+  assert.deepEqual(await page.evaluate(() => globalThis.testStore.getCompletedMissions()), [1])
+  // A box that auto-opens around the win pauses the outcome presentation (#1046).
+  await waitClosingBoxes(page, () =>
+    [...document.querySelectorAll('button')].some(button => /Continue to Mission 2/.test(button.textContent)))
+  await page.getByRole('button', { name: 'Continue to Mission 2', exact: false }).click()
+  await page.waitForFunction(() => globalThis.testStore.getWorld().outcome.level === 2)
+  await bindGame(page)
+}
+
 const browser = await chromium.launch({ headless: !process.argv.includes('--headed') })
 try {
   const { page, errors } = await openGame(browser)
@@ -243,25 +257,7 @@ try {
     height: globalThis.testScene.world.land.heights[0],
     hp: globalThis.testScene.world.units[0].hp,
   }))
-  await page.evaluate(async () => {
-    const main = document.querySelector('main')
-    let fiber = main[Object.keys(main).find(key => key.startsWith('__reactFiber'))]
-    for (; fiber; fiber = fiber.return)
-      for (let hook = fiber.memoizedState; hook; hook = hook.next)
-        if (hook.memoizedState?.getWorld) globalThis.testStore = hook.memoizedState
-    const world = globalThis.testStore.getWorld(),
-      { tick } = await import('/app/model.ts')
-    world.units = world.units.filter(unit => unit.team === 'blue')
-    world.turn = 31
-    tick(world, 1 / 12)
-    globalThis.testStore.update()
-  })
-  // A box that auto-opens around the win pauses the outcome presentation (#1046).
-  await waitClosingBoxes(page, () =>
-    [...document.querySelectorAll('button')].some(button => /Continue to Mission 2/.test(button.textContent)))
-  await page.getByRole('button', { name: 'Continue to Mission 2', exact: false }).click()
-  await waitForScene(page)
-  await page.waitForFunction(() => globalThis.testScene.world === globalThis.testStore.getWorld())
+  await continueToMissionTwo(page)
   const original = await page.evaluate(() => ({
     level: globalThis.testScene.world.outcome.level,
     height: globalThis.testScene.world.land.heights[0],
@@ -305,6 +301,10 @@ try {
       for (let i = 0; i < limit && !ready(); i++) tick(world, 1 / 12)
       if (!ready()) throw new Error(`Mission 2 route timed out at turn ${world.turn}`)
     }
+    // Start construction on a reproducible simulation turn after the live
+    // opening. Frame timing must not choose the raid's initial conditions.
+    if (world.turn > 400) throw new Error(`Missed Mission 2 setup at turn ${world.turn}`)
+    until(() => world.turn === 400, 400)
     select(world, 'brave')
     if (!placeBuilding(world, 'camp', { x: -99, z: -105 }))
       throw new Error('Mission 2 warrior camp placement failed')
@@ -409,8 +409,8 @@ try {
     sound(scene.world, 0x37, scene.world.units[0])
   })
   await settleMessageBoxes(page)
-  await page.getByRole('button', { name: 'Menu', exact: true }).click()
-  const load = page.getByRole('button', { name: 'Load checkpoint', exact: true })
+  await page.getByRole('button', { name: 'Game settings', exact: true }).click()
+  const load = page.getByRole('button', { name: 'Load Game', exact: true })
   assert.equal(await load.isDisabled(), true)
   await page.evaluate(() => {
     const { world } = globalThis.testScene,
@@ -421,7 +421,10 @@ try {
     unit.hp = 23
     building.burn = { remaining: 127, soundPlaying: true }
   })
+  await page.getByRole('button', { name: 'Save Game', exact: true }).click()
   await page.getByRole('button', { name: 'Save checkpoint', exact: true }).click()
+  await page.getByRole('status').filter({ hasText: 'Checkpoint saved in this browser.' }).waitFor()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
   assert.equal(await load.isEnabled(), true)
   const saved = await page.evaluate(() => ({
     level: globalThis.testScene.world.outcome.level,
@@ -450,33 +453,37 @@ try {
   )
   assert.equal(committed, true, 'Checkpoint must commit before reloading')
   await page.reload({ waitUntil: 'networkidle' })
-  const startup = page.getByRole('dialog', { name: 'Main menu' })
-  await startup.waitFor()
-  assert.equal(await page.getByRole('button', { name: 'Load Game', exact: true }).evaluate(button => button === document.activeElement), true)
+  const startup = page.getByRole('dialog', { name: 'Main menu', exact: true })
+  await waitForStartupMenu(page)
+  const startupLoad = startup.getByRole('button', { name: 'Load Game', exact: true })
+  assert.equal(await startupLoad.evaluate(button => button === document.activeElement), true)
   await openCampaignFromMainMenu(page)
   await page.getByRole('button', { name: 'Start Mission 2', exact: true }).waitFor()
   assert.match(
-    await page.getByRole('button', { name: 'Select Mission 1', exact: true }).textContent(),
-    /✓/
+    await page.getByRole('button', { name: 'Panel Mission 1, completed', exact: true }).textContent(),
+    /Completed, ready to replay/
   )
   assert.equal(await page.locator('.world-viewport canvas').count(), 0, 'no hidden fresh scene')
   const missionFour = page.getByRole('button', { name: 'Mission 4', exact: true })
   assert.equal(await page.getByRole('dialog', { name: 'Start game' }).evaluate(dialog => dialog.matches(':modal')), true)
-  assert.equal(
-    await page.getByRole('button', { name: 'Load Game', exact: true }).evaluate(button => button === document.activeElement),
-    true
-  )
+  // The selector opens with its compatibility panel closed. Load Game is
+  // available there, while startup focus belongs to the main menu's Load Game.
+  const controls = page.getByRole('button', { name: 'Browser controls', exact: true })
+  assert.equal(await controls.evaluate(button => button === document.activeElement), true)
+  assert.equal(await controls.getAttribute('aria-expanded'), 'false')
+  await showSelectorControls(page)
+  assert.equal(await page.getByRole('button', { name: 'Load Game', exact: true }).isEnabled(), true)
   await showAllMissions(page)
   await missionFour.focus()
   assert.equal(await missionFour.evaluate(button => button === document.activeElement), true)
   await page.keyboard.press('Enter')
-  await waitForScene(page)
+  await bindGame(page)
   await page.waitForFunction(() => globalThis.testScene.world.outcome.level === 4)
 
   await page.reload({ waitUntil: 'networkidle' })
-  await startup.waitFor()
-  await page.getByRole('button', { name: 'Load Game', exact: true }).click()
-  await waitForScene(page)
+  await waitForStartupMenu(page)
+  await startupLoad.click()
+  await bindGame(page)
   await page.waitForFunction(
     expected => {
       const world = globalThis.testScene.world
@@ -526,9 +533,9 @@ try {
   await page.reload({ waitUntil: 'networkidle' })
   await openCampaignFromMainMenu(page)
   await page.getByRole('dialog', { name: 'Start game' }).waitFor()
-  await page.getByRole('button', { name: 'Select Mission 1', exact: true }).click()
+  await page.getByRole('button', { name: 'Panel Mission 1, completed', exact: true }).click()
   await page.getByRole('button', { name: 'Replay Mission 1', exact: true }).click()
-  await waitForScene(page)
+  await bindGame(page)
   const fresh = await page.evaluate(() => ({
     turn: globalThis.testScene.world.turn,
     height: globalThis.testScene.world.land.heights[0],
@@ -546,26 +553,20 @@ try {
       },
     })
   })
-  const blocked = await openGame({ newPage: () => context.newPage() })
-  await waitForScene(blocked.page)
-  await blocked.page.evaluate(async () => {
-    const world = globalThis.testStore.getWorld(),
-      { tick } = await import('/app/model.ts')
-    world.units = world.units.filter(unit => unit.team === 'blue')
-    world.turn = 31
-    tick(world, 1 / 12)
-    globalThis.testStore.update()
-  })
-  assert.deepEqual(
-    await blocked.page.evaluate(() => globalThis.testStore.getCompletedMissions()),
-    [1]
-  )
-  await blocked.page.getByRole('button', { name: 'Menu', exact: true }).click()
+  const blocked = await openGame({ newContext: () => context })
+  await continueToMissionTwo(blocked.page)
+  await blocked.page.locator('.loading-world').waitFor({ state: 'detached' })
+  await blocked.page.keyboard.press('Escape')
+  await waitClosingBoxes(blocked.page, () => !globalThis.testStore.getWorld().inputMask)
+  await settleMessageBoxes(blocked.page)
+  await blocked.page.getByRole('button', { name: 'Game settings', exact: true }).click()
+  await blocked.page.getByRole('button', { name: 'Save Game', exact: true }).click()
   await blocked.page.getByRole('button', { name: 'Save checkpoint', exact: true }).click()
   await blocked.page
     .getByRole('status')
     .filter({ hasText: 'saved for this session only' })
     .waitFor()
+  assert.equal(await blocked.page.evaluate(() => globalThis.testStore.hasCheckpoint()), true)
   assert.deepEqual(blocked.errors, [])
   await context.close()
   console.log('PASS: startup persists campaign completion and restores Mission 2')
