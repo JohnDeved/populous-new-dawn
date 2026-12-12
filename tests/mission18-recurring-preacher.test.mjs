@@ -112,7 +112,42 @@ test('ordinary M18 recurring dispatch replaces the old sermon and preserves live
     site => site.tribe === 0 && site.shaman === blueShaman.id && site.phase === 0 && site.entering
   )
   assert.equal(w.levelStart.length, freshBlueOpener ? 1 : 0)
-  const expectedArrival = freshBlueOpener ? 1817 : 1777
+  if (freshBlueOpener) {
+    while (w.turn < 1044) tick(w, 1 / 12)
+    const yellowDock = scene => scene.buildings.find(b => b.id === 1022)
+    const hut = scene => scene.buildings.find(b => b.id === 1020)
+    const dock = yellowDock(w)
+    assert.deepEqual([dock.team, dock.kind, dock.dockLaneStart], ['yellow', 'boatHouse', 1044])
+    assert.deepEqual([hut(w).team, hut(w).kind, hut(w).progress], ['yellow', 'hut', 0])
+
+    // Keep the historical 60-speed route as a negative control. Only this
+    // detached copy omits the pending dock effect. The saved run stays ordinary.
+    const blocked = structuredClone(w)
+    yellowDock(blocked).dockLaneStart = null
+    const control = blocked.units.find(u => u.id === 430)
+    for (let turn = 1045; turn <= 1055; turn++) {
+      tick(w, 1 / 12)
+      tick(blocked, 1 / 12)
+      // Original object 85, direction 3. Vertex 7925 also belongs to the Hut plan.
+      assert.equal(w.land.heights[7673], turn < 1049 ? 1 : 0)
+      assert.equal(w.land.heights[7925], turn < 1053 ? 42 : [26, 10, 0][turn - 1053])
+      assert.equal(blocked.land.heights[7925], 42)
+      if (turn < 1055) assert.equal(w.randomState, blocked.randomState)
+    }
+    assert.equal(hut(w), undefined)
+    assert.equal(hut(blocked).kind, 'hut')
+    assert.notEqual(w.randomState, blocked.randomState)
+    let arrival = 0, preaching = 0
+    while (blocked.turn < 1824) {
+      tick(blocked, 1 / 12)
+      if (blocked.turn === 1478) assert.equal(control.native.speed, 60)
+      if (blocked.turn < 1478) continue
+      if (!arrival && control.native.substate === 2) arrival = blocked.turn
+      if (arrival && !preaching && control.native.substate === 3) preaching = blocked.turn
+    }
+    assert.equal(arrival, 1817)
+    assert.equal(preaching, 1824)
+  }
   while (w.turn < 1472) tick(w, 1 / 12)
   const ai = w.campaignAIs[1],
     u = w.units.find(u => u.id === 430),
@@ -169,6 +204,7 @@ test('ordinary M18 recurring dispatch replaces the old sermon and preserves live
       assert.deepEqual([order.model, order.a, order.b], [17, 25728, 640])
       assert.deepEqual(person.commands.filter(Boolean), [replacementOrder])
       commit = w.turn
+      assert.equal(person.speed, freshBlueOpener ? 64 : 68)
       assert.equal(person, p)
       assert.equal(ai.selectionOwner === taskIndex, false)
       assert.equal(w.buildingOrders.records[previousOrderId].references, 0)
@@ -197,10 +233,10 @@ test('ordinary M18 recurring dispatch replaces the old sermon and preserves live
   assert.equal(commit, 1478)
   assert.ok(arrival > commit, 'the live follower reaches the sermon goal before its animation')
   assert.equal(preaching, arrival + 7)
-  // The fresh Blue opening advances the shared RNG and changes this route's
-  // movement speed draw (68 without it, 60 with it), not the seven animation ticks.
-  assert.equal(arrival, expectedArrival)
-  assert.equal(preaching, freshBlueOpener ? 1824 : 1784)
+  // The ordinary route now draws speed 64 after Yellow clears its lane.
+  // The opening animation still takes seven ticks after arrival.
+  assert.equal(arrival, freshBlueOpener ? 1795 : 1777)
+  assert.equal(preaching, freshBlueOpener ? 1802 : 1784)
   assert.equal(u.native, p)
   assert.ok(
     u.x !== origin.x || u.z !== origin.z,

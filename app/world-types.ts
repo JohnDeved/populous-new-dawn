@@ -268,6 +268,8 @@ export type Building = Point & {
     | null
   burn?: BuildingBurn
   attackTaskMember?: number
+  // Class 7/model 83 is attached to its Boat House until the lane clears.
+  dockLaneStart?: number | null
   terrainState?: BuildingTerrain & { dirty: boolean }
   shake?: number
   shakeOrigin?: number

@@ -13,7 +13,7 @@ import { buildingHp, unitSpeed } from './world-rules.ts'
 import { breedingWork } from './world-state.ts'
 import { short, positionDistance } from './native-math.ts'
 import rules from './original-rules.json' with { type: 'json' }
-import { changedBuildingGround, debrisModels } from './building-runtime.ts'
+import { requestDockLane, changedBuildingGround, debrisModels } from './building-runtime.ts'
 import { timberCell } from './construction-runtime.ts'
 import {
   buildingFootprintCells,
@@ -95,7 +95,10 @@ export function completeBuildingConstruction(w: World, b: Building) {
   if (!b.upgrading && !b.damageState) {
     w.stats.built++
     // 0x4049d0 requests the positional bell when model 13 enters completed state.
-    if (b.kind === 'boatHouse') sound(w, 0xd7, b)
+    if (b.kind === 'boatHouse') {
+      requestDockLane(w, b)
+      sound(w, 0xd7, b)
+    }
   }
   b.upgrading = false
   if (b.kind === 'hut') b.timer = short(breedingWork(w, b) - 54)
@@ -208,7 +211,7 @@ export function processBuilderWork(w: World, u: Unit, b: Building) {
           changeBuildingWork(state.plan, amount, state, null, {
             move: () => {},
             release: () => {},
-            init: () => {},
+            init: () => requestDockLane(w, b),
           })
           b.progress = Math.max(0, state.plan.remaining) / capacity
           b.logs = Math.max(0, state.plan.remaining) / 100
