@@ -36,6 +36,8 @@ test('Mission 2 draws the Green Tower area before its existing icon, once per fr
       if (points.length === 3 && points[0][0] === 320 && points[0][1] === 240) segments.push(points)
     },
     fill() {
+      if (this.globalAlpha === 128 / 255 && this.fillStyle === 'rgb(51,63,203)')
+        draws.push(['spell'])
       if (segments.length) {
         paths.push(...segments)
         draws.push(['fill', this.fillStyle, this.globalAlpha])
@@ -46,6 +48,7 @@ test('Mission 2 draws the Green Tower area before its existing icon, once per fr
     },
   }
   const palette = new Uint8Array(1024)
+  palette.set([51, 63, 203], 220 * 4)
   palette.set([47, 171, 99], 228 * 4)
   const renderer = {
     canvas: { getContext: () => ctx },
@@ -71,6 +74,14 @@ test('Mission 2 draws the Green Tower area before its existing icon, once per fr
     ['icon', 1],
   ])
   assert.equal(draw(), 32)
+  renderer.spellRange = { ...origin, radius: 1024, tribe: 0 }
+  renderer.phase = 0
+  assert.equal(draw(), 32)
+  assert.deepEqual(
+    draws.map(([kind]) => kind),
+    ['fill', ...Array(32).fill('spell'), 'icon']
+  )
+  renderer.spellRange = null
   const cell = (origin.y >> 9) * 128 + (origin.x >> 9)
   world.manaWorld.levelFlags |= 4
   world.land.flags[cell] &= ~8

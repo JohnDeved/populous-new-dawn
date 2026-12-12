@@ -244,14 +244,7 @@ export class GlobeRenderer extends THREE.Group {
         ctx.stroke()
       }
     }
-    if (this.spellRange) {
-      for (const line of globeCircle(view, this.spellRange, this.spellRange.radius, this.phase)) {
-        ctx.globalAlpha = line.alpha / 255
-        polygon(lineQuad(line), color(globePalette.tribes[this.spellRange.tribe]), false)
-      }
-      ctx.globalAlpha = 1
-    }
-    // 0041d730 walks active non-player Towers before the cell pass.
+    // 0041d730 walks active non-player Towers before spell range and cells.
     // Fill each fan in one operation to avoid seams along shared radii.
     for (const b of world.buildings) {
       if (b.kind !== 'tower' || b.hp <= 0 || b.progress < 1) continue
@@ -272,6 +265,13 @@ export class GlobeRenderer extends THREE.Group {
       ctx.globalAlpha = ((fan.color & 15) * 16) / 255
       ctx.fillStyle = color(hud.alphaColors[fan.color >> 4])
       ctx.fill()
+      ctx.globalAlpha = 1
+    }
+    if (this.spellRange) {
+      for (const line of globeCircle(view, this.spellRange, this.spellRange.radius, this.phase)) {
+        ctx.globalAlpha = line.alpha / 255
+        polygon(lineQuad(line), color(globePalette.tribes[this.spellRange.tribe]), false)
+      }
       ctx.globalAlpha = 1
     }
     this.buildingIcons.clear()
