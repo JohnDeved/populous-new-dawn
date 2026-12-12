@@ -28,13 +28,20 @@ function fixture(width, height, reduced = false, panel = 'main') {
   const context = {
     frame: { current: { getBoundingClientRect: () => ({ left: (width - 640 * scale) / 2, top: (height - 480 * scale) / 2 }) } },
     panel, scale, pointer, pointerMode, animation, glowFrame,
+    pointerDraw: { current: null }, glowStamp: { current: null },
+    performance: { time: 0, now() { return this.time } },
     requestAnimationFrame: fn => { pending.set(++next, fn); return next },
     cancelAnimationFrame: id => pending.delete(id), draw: () => draws++, setHovered: value => { hovered = value },
     document: { hidden: false },
     window: {
       matchMedia: () => ({ matches: reduced }),
-      setInterval: (fn, delay) => { assert.equal(delay, 101); timers.set(++next, fn); return next },
-      clearInterval: id => timers.delete(id),
+      setTimeout: (fn, delay) => {
+        assert.equal(delay, 101)
+        const id = ++next
+        timers.set(id, () => { timers.delete(id); fn() })
+        return id
+      },
+      clearTimeout: id => timers.delete(id),
     },
   }
   return { context, pending, timers, pointer, pointerMode, glowFrame, get draws() { return draws }, get hovered() { return hovered },
@@ -70,7 +77,7 @@ test('center and both widescreen sides map to original artwork coordinates at re
 })
 
 test('keyboard mode, leave and repeated setup/cleanup retain one timer and no pending frame', () => {
-  const timerEffect = effects.find(node => node.getText(parsed).includes('setInterval'))
+  const timerEffect = effects.find(node => node.getText(parsed).includes('setTimeout'))
   for (const reduced of [false, true]) {
     const f = fixture(1920,1080,reduced), setup = compile(timerEffect, f.context)
     for (let cycle = 0; cycle < 3; cycle++) {
@@ -82,9 +89,14 @@ test('keyboard mode, leave and repeated setup/cleanup retain one timer and no pe
       assert.equal(f.pointerMode.current, false, 'unchanged coordinates do not override keyboard mode')
       f.move({ clientX: 11, clientY: 540 })
       assert.equal(f.pointerMode.current, true)
-      for (const tick of f.timers.values()) {
+      for (const tick of [...f.timers.values()]) {
+        f.context.performance.time += 101
         f.glowFrame.current = 7; tick(); assert.equal(f.glowFrame.current, 0)
-        f.context.document.hidden = true; tick(); assert.equal(f.glowFrame.current, 0)
+        f.context.document.hidden = true
+        f.context.performance.time += 101
+        const [hiddenTick] = f.timers.values()
+        hiddenTick()
+        assert.equal(f.glowFrame.current, 0)
         f.context.document.hidden = false
       }
       f.leave()
@@ -97,6 +109,48 @@ test('keyboard mode, leave and repeated setup/cleanup retain one timer and no pe
       assert.equal(f.timers.size, 0)
     }
   }
+})
+
+test('pointer return takes one overdue frame, then holds through 100 ms', () => {
+  const effect = effects.find(node => node.getText(parsed).includes('setTimeout'))
+  const f = fixture(640, 480)
+  const cleanup = compile(effect, f.context)()
+  const render = (x = 120) => {
+    f.move({ clientX: x, clientY: 260 })
+    const [frame] = f.pending.values()
+    f.pending.clear()
+    frame()
+  }
+  const fire = () => {
+    assert.equal(f.timers.size, 1)
+    const [timer] = f.timers.values()
+    timer()
+    assert.equal(f.timers.size, 1)
+  }
+  f.context.performance.time = 100
+  render()
+  assert.equal(f.glowFrame.current, 0)
+  f.context.performance.time = 101
+  fire()
+  assert.equal(f.glowFrame.current, 1)
+  f.pointerMode.current = false
+  f.context.performance.time = 517
+  fire()
+  render()
+  assert.equal(f.pointerMode.current, false)
+  assert.equal(f.glowFrame.current, 1)
+  f.context.performance.time = 534
+  render(121)
+  assert.equal(f.glowFrame.current, 2)
+  assert.equal(f.timers.size, 1)
+  f.context.performance.time = 634
+  render()
+  assert.equal(f.glowFrame.current, 2)
+  f.context.performance.time = 635
+  fire()
+  assert.equal(f.glowFrame.current, 3)
+  cleanup()
+  assert.equal(f.timers.size, 0)
 })
 
 test('resize listener has symmetric ownership across menu remounts', () => {
@@ -120,7 +174,7 @@ test('resize listener has symmetric ownership across menu remounts', () => {
 
 
 test('Credits owns pointer motion and suspends the menu glow until returning to main', () => {
-  const timerEffect = effects.find(node => node.getText(parsed).includes('setInterval'))
+  const timerEffect = effects.find(node => node.getText(parsed).includes('setTimeout'))
   for (const reduced of [false, true]) {
     const f = fixture(1920, 1080, reduced)
     let cleanup = compile(timerEffect, f.context)()

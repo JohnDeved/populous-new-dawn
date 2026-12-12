@@ -154,6 +154,8 @@ export function OriginalMainMenu({
   const animation = useRef(0)
   const pointerMode = useRef(true)
   const glowFrame = useRef(0)
+  const glowStamp = useRef<number | null>(null)
+  const pointerDraw = useRef<(() => void) | null>(null)
   const [hovered, setHovered] = useState<string | null>(null)
   const [focused, setFocused] = useState<string | null>(null)
   const returnFocus = useRef<string | null>(null)
@@ -241,16 +243,34 @@ export function OriginalMainMenu({
     draw()
   }, [draw])
   useEffect(() => {
-    const timer =
-      panel === 'credits' || window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        ? undefined
-        : window.setInterval(() => {
-            if (!pointerMode.current || document.hidden) return
-            glowFrame.current = (glowFrame.current + 1) % 8
-            draw()
-          }, 101)
+    let timer: number | undefined
+    if (panel !== 'credits' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // 004591dd skips the clock in keyboard mode. A late pointer draw
+      // advances once and starts a fresh interval from that draw.
+      const now = () => Math.floor(performance.now())
+      let last = glowStamp.current ?? now()
+      function schedule() {
+        const remaining = last + 101 - now()
+        timer = window.setTimeout(visit, remaining > 0 ? remaining : 101)
+      }
+      function visit(moved = false) {
+        const time = now()
+        const due = pointerMode.current && !document.hidden && time > last + 100
+        if (due) {
+          last = time
+          glowStamp.current = time
+          glowFrame.current = (glowFrame.current + 1) % 8
+          if (moved) window.clearTimeout(timer)
+        }
+        if (due || !moved) schedule()
+        if (moved || due) draw()
+      }
+      pointerDraw.current = () => visit(true)
+      schedule()
+    }
     return () => {
-      if (timer !== undefined) window.clearInterval(timer)
+      pointerDraw.current = null
+      if (timer !== undefined) window.clearTimeout(timer)
       cancelAnimationFrame(animation.current)
     }
   }, [draw, panel])
@@ -345,7 +365,7 @@ export function OriginalMainMenu({
         if (x !== pointer.current.x || y !== pointer.current.y) pointerMode.current = true
         pointer.current = { x, y }
         cancelAnimationFrame(animation.current)
-        animation.current = requestAnimationFrame(draw)
+        animation.current = requestAnimationFrame(pointerDraw.current ?? draw)
       }}
       onPointerLeave={() => {
         setHovered(null)
