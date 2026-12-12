@@ -33,8 +33,21 @@ import { automaticVaultPanelActive, automaticWorshipPanelActive } from './worshi
 import { vaultPrayerPoint } from './vault-geometry.ts'
 import { nativeUnitModel } from './unit-kinds.ts'
 import models from './original-models.json' with { type: 'json' }
+import { swampPanel } from './swamp-panel.ts'
+import { swampCapacity } from './swamp.ts'
 import { paintPanel } from './training-panel.ts'
 import hud from './original-hud.json' with { type: 'json' }
+
+function liveSwamp(scene: GameScene, id: number) {
+  return scene.world.effects.find(
+    fx =>
+      fx.id === id &&
+      fx.age < fx.duration &&
+      fx.swamp &&
+      fx.swamp.remaining > 0 &&
+      fx.swamp.tribe === scene.world.manaWorld.playerTribe
+  )
+}
 
 export class ObjectPanels {
   panels = new Map<
@@ -43,7 +56,7 @@ export class ObjectPanels {
       element: HTMLDivElement
       canvas: HTMLCanvasElement
       offset: number
-      kind: 'person' | 'head' | 'vehicle'
+      kind: 'person' | 'head' | 'vehicle' | 'swamp'
       key: string
       automatic: boolean
     }
@@ -271,18 +284,29 @@ export class ObjectPanels {
     )
     const head = scene.world.shrines.find(s => s.id === id),
       vehicle = scene.world.vehicles.find(v => v.id === id && v.active)
-    if (!u && !head && !vehicle) return
+    const trap = !u && !head && !vehicle ? liveSwamp(scene, id) : undefined
+    if (!u && !head && !vehicle && !trap) return
     let panel = this.panels.get(id)
     const first = !this.panels.size
     if (!panel) {
       for (const old of this.panels.values())
         if (
-          ((u && old.kind === 'person') || (vehicle && old.kind === 'vehicle')) &&
+          ((u && old.kind === 'person') ||
+            (vehicle && old.kind === 'vehicle') ||
+            (trap && old.kind === 'swamp')) &&
           old.phase < 2
         ) {
           old.remaining = 0
           old.hold = 0
         }
+      if (trap) {
+        syncSecondaryReservations(scene)
+        const pool = scene.world.secondaryEffects
+        const occupied = pool.reservations.filter(
+          key => key.startsWith('object-panel:') || key.startsWith('building-panel:')
+        )
+        if (occupied.length >= 32 || secondaryEffectCount(pool) >= 160) return
+      }
       const canvas = document.createElement('canvas')
       canvas.setAttribute('aria-hidden', 'true')
       const element = document.createElement('div')
@@ -291,11 +315,10 @@ export class ObjectPanels {
       else if (vehicle) element.classList.add('vehicle-panel')
       element.setAttribute('role', 'group')
       element.insertBefore(canvas, null)
-      for (
-        let i = 0;
-        i < (vehicle ? vehiclePanelGeometry(vehicle.model).capacity + 1 : (head?.required ?? 8));
-        i++
-      ) {
+      const controls = vehicle
+        ? vehiclePanelGeometry(vehicle.model).capacity + 1
+        : (head?.required ?? 8)
+      for (let i = 0; !trap && i < controls; i++) {
         const button = document.createElement('button')
         button.type = 'button'
         button.hidden = true
@@ -350,8 +373,9 @@ export class ObjectPanels {
       for (const type of ['pointerdown', 'pointerup', 'pointermove'])
         element.addEventListener(type, event => event.stopPropagation())
       scene.container.insertBefore(element, null)
-      let kind: 'person' | 'head' | 'vehicle' = 'person'
-      if (head) kind = 'head'
+      let kind: 'person' | 'head' | 'vehicle' | 'swamp' = 'person'
+      if (trap) kind = 'swamp'
+      else if (head) kind = 'head'
       else if (vehicle) kind = 'vehicle'
       let offset = (scene.unitMeshes.get(id)?.userData.nativeFrameHeight ?? 0) * 8
       if (vehicle) offset = models[originalVehicleMesh(vehicle.model)].panelHeight
@@ -367,7 +391,7 @@ export class ObjectPanels {
         offset,
         phase: -1,
         remaining: 0,
-        hold: head?.kind === 'vault' ? 16 : 20,
+        hold: trap || head?.kind === 'vault' ? 16 : 20,
         key: '',
         automatic,
       }
@@ -406,7 +430,9 @@ export class ObjectPanels {
       const u = world.units.find(person => person.id === id && person.hp > 0)
       const head = world.shrines.find(s => s.id === id),
         vehicle = world.vehicles.find(v => v.id === id && v.active),
-        target = u ?? head ?? (vehicle && browserPosition(vehicle))
+        trap = panel.kind === 'swamp' ? liveSwamp(scene, id) : undefined,
+        target =
+          panel.kind === 'swamp' ? trap : (u ?? head ?? (vehicle && browserPosition(vehicle)))
       if (!target) {
         panel.element.remove()
         panels.delete(id)
@@ -521,6 +547,7 @@ export class ObjectPanels {
         head?.followers,
         people.map(person => person?.id),
         vaultStatus,
+        trap?.swamp?.kills,
         vehicle && [
           vehicle.model,
           unload,
@@ -532,7 +559,8 @@ export class ObjectPanels {
       ])
       if (key !== panel.key) {
         let layout: ReturnType<typeof personPanel>
-        if (vehicle)
+        if (trap?.swamp) layout = swampPanel(trap.swamp.kills)
+        else if (vehicle)
           layout = vehiclePanel(
             vehicle.model,
             passengers.map(({ person }) => ({
@@ -608,7 +636,9 @@ export class ObjectPanels {
           button.style.height = `${rect.h}px`
         }
         let label: string
-        if (vehicle)
+        if (trap?.swamp)
+          label = `Swamp, ${swampCapacity - trap.swamp.kills} of ${swampCapacity} uses remaining`
+        else if (vehicle)
           label = `${vehicle.model < 3 ? 'Boat' : 'Balloon'}: ${vehicle.passengerCount} passengers`
         else if (head)
           label =
@@ -626,12 +656,12 @@ export class ObjectPanels {
           (u && scene.unitScreen(id, panel.offset / 128)) ??
           scene.screen(
             anchor,
-            ((p?.h ?? vehicle?.h ?? nativePosition(world, anchor).h) +
+            ((p?.h ?? vehicle?.h ?? trap?.swamp?.center.h ?? nativePosition(world, anchor).h) +
               panel.offset +
               (socket?.heightOffset ?? 0)) /
               45
           )
-      if (head || vehicle) {
+      if (head || vehicle || trap) {
         const containerRect = scene.container.getBoundingClientRect(),
           rendererRect = scene.renderer.domElement.getBoundingClientRect(),
           scale = Number.parseFloat(getComputedStyle(element).getPropertyValue('--hud-scale')) || 1,
