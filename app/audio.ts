@@ -165,13 +165,19 @@ export function orderSound(scene: GameScene, selected = scene.world.selected) {
   if (cue !== undefined) scene.onSound(cue)
 }
 
-type StopSound = () => void
+type StopSound = (() => void) & {
+  position?: (attenuation: number, pan: number) => void
+}
 
 function liveSoundOwner(world: GameScene['world'], id: number) {
+  const effect = world.effects.find(effect => effect.id === id)
+  const building = world.buildings.find(building => building.id === id)
+  const unit = world.units.find(unit => unit.id === id)
   return {
-    fire: world.effects.find(effect => effect.id === id)?.fire,
-    burn: world.buildings.find(building => building.id === id)?.burn,
-    unit: world.units.find(unit => unit.id === id),
+    fire: effect?.fire,
+    burn: building?.burn,
+    unit,
+    point: unit ?? building ?? effect,
   }
 }
 
@@ -188,6 +194,7 @@ function trackOwnedSound(
   if (
     !group ||
     group.world !== world ||
+    group.point !== owner.point ||
     group.fire !== owner.fire ||
     group.burn !== owner.burn ||
     group.unit !== owner.unit
@@ -326,7 +333,26 @@ export class TimberSounds {
   }
 }
 
+// 0048a900 revisits surviving positional voices even without a new event.
+// Keep the browser's signed-distance and screen-pan convention on refresh.
+function refreshOwnedSounds(scene: GameScene) {
+  for (const [id, stop] of scene.ownedSounds) {
+    const group = ownedVoiceGroups.get(stop)
+    if (!group?.point || group.world !== scene.world) continue
+    const owner = liveSoundOwner(scene.world, id)
+    if (owner.point !== group.point || owner.fire !== group.fire || owner.burn !== group.burn)
+      continue
+    const point = group.point
+    const dx = short(Math.round((point.x - scene.viewPoint.x) * 256)),
+      dz = short(Math.round((point.z - scene.viewPoint.z) * 256))
+    const attenuation = soundAttenuation(dx * dx + dz * dz)
+    const pan = scene.screen(point).x
+    for (const voice of group.voices) if (!voice.requested) voice.stop?.position?.(attenuation, pan)
+  }
+}
+
 export function playWorldSounds(scene: GameScene) {
+  if (!scene.disposed && scene.ownedSounds.size) refreshOwnedSounds(scene)
   for (const event of scene.world.sounds)
     if (event.serial > scene.soundSerial) {
       scene.soundSerial = event.serial
@@ -588,8 +614,11 @@ export class Soundscape {
       panner = ctx.createStereoPanner()
     source.buffer = buffer
     source.playbackRate.value = variant.pitch
-    gain.gain.value = Math.floor(Math.min(1, attenuation) * variant.volume * 127) / 127
-    panner.pan.value = Math.max(-1, Math.min(1, pan))
+    const position = (level: number, x: number) => {
+      gain.gain.value = Math.floor(Math.min(1, level) * variant.volume * 127) / 127
+      panner.pan.value = Math.max(-1, Math.min(1, x))
+    }
+    position(attenuation, pan)
     source.connect(gain)
     gain.connect(panner)
     panner.connect(this.master)
@@ -606,7 +635,12 @@ export class Soundscape {
       { once: true }
     )
     source.start()
-    return { stop: () => source.stop(), gain }
+    const stop: StopSound = () => source.stop()
+    if (finished)
+      stop.position = (level, x) => {
+        if (this.active.has(source)) position(level, x)
+      }
+    return { stop, gain }
   }
   dispose() {
     this.disposed = true

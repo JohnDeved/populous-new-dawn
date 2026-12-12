@@ -173,6 +173,10 @@ const negatives = [
   ['wrong authenticated checkout log', f => { f.rows[f.logPath] = f.rows[f.logPath].replace(reportHead, main) }, /Exact trusted reporter checkout/],
   ['reporting job missing trusted Node step', f => { f.reportJobs.jobs[0].steps.splice(1, 1) }, /Unproved job step/],
   ['producer upload step skipped', f => { f.producerJobs.jobs[1].steps.at(-1).conclusion = 'skipped' }, /Unproved job step/],
+  ['cohort 4 report before the common Load selection input', f => {
+    f.statement.protocolSha256 = '0f2b061741985a1a27ef609ca3989e8d2b2c469e474411ca9e6d631c467cc855'
+    f.resync()
+  }, /Snapshot protocol mismatch/],
   ['other detector protocol', f => { f.statement.protocolSha256 = snap; f.resync() }, /Snapshot protocol mismatch/],
   ['malformed snapshot digest without independent input', f => { f.statement.snapshotSha256 = '0'; f.resync() }, /Invalid snapshot/],
   ['ineligible observation relabeled a regression', f => {

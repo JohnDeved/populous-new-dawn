@@ -345,7 +345,8 @@ test('fixed native hover offsets follow production pixel quantization, exclude w
     assert.throws(() => vm.runInContext(`(${snapshotNativeTarget.toString()})`, context)([[1, 0], [1, 0]]), /unique/)
     bounds.width = 1; assert.throws(() => vm.runInContext(`(${snapshotNativeTarget.toString()})`, context)(plan.nativePointerOffsets), /bounds/)
   }
-  assert.equal(plan.cohortRevision, 4)
+  assert.equal(plan.cohortRevision, 5)
+  assert.equal(plan.snapshotAuthoringVersion, 2)
   assert.equal(plan.nativeViewInvalidation, 'separate-warmed-native-view-drag-first-callback')
   assert.equal(metricEligibility.nativeProjection, 'observation-only-warm-projection-cache')
 })
