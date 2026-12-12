@@ -323,6 +323,7 @@ import {
 import {
   collisionWorld,
   enterLiveCombat,
+  stepLiveFallingRest,
   stepLivePhysics,
   stepLiveCasting,
   stepLivePersonHealth,
@@ -1449,6 +1450,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         else stepLivePerson(w, u)
         continue
       }
+      if (stepLiveFallingRest(w, u)) continue
       if (!u.native?.vehicle && !supportsFollower(w, u)) {
         u.hp = 0
         continue

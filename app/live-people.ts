@@ -1417,6 +1417,54 @@ export function stepOwnedLiveImpulse(w: World, u: Unit) {
   stepLiveImpulseImpl(w, u, true)
 }
 
+// 004d32b0 runs motion before the 004d43a0 water check. The lightweight
+// resting path skips vertical motion at zero speed. A terrain notification
+// (bit 4) lets the full physics visit follow the ground as it falls.
+export function stepLiveFallingRest(w: World, u: Unit): boolean {
+  const p = u.native
+  if (
+    !p ||
+    !(p.flags2 & 4) ||
+    p.model !== 2 ||
+    (p.state !== 19 && !(p.state === 17 && p.previousState === 19)) ||
+    p.life <= 0 ||
+    u.hp <= 0 ||
+    p.vehicle ||
+    p.flags4 & 0x800 ||
+    p.flags2 & 0x100000 ||
+    u.flight ||
+    u.fight ||
+    u.builder ||
+    u.entry ||
+    u.guard ||
+    u.harvest ||
+    u.delivery ||
+    u.tree !== null ||
+    u.work !== null ||
+    u.inside !== null ||
+    u.target != null ||
+    u.team === 'wild' ||
+    currentPersonOrder(w.buildingOrders, p) ||
+    // A return to the anchor (19 → 17) still needs motion on level ground.
+    (p.state === 19 && terrainPointHeight(w.land, p) >= p.h && supportsFollower(w, u))
+  )
+    return false
+
+  stepLivePhysics(w, u, p, () => changeLivePersonState(w, u))
+  if (supportsFollower(w, u)) return true
+  if (p.life <= 0) return false
+
+  // Keep the native person as the existing descent owner through checkpoint load.
+  if ([10, 17, 19].includes(p.state) && personIsDrowning(w.land, p)) {
+    u.flight = p
+    changeLivePersonState(w, u, 2, p)
+    return true
+  }
+
+  // A falling person above water has already used this visit.
+  return !!(p.flags4 & 0x400)
+}
+
 function stepLiveImpulseImpl(w: World, u: Unit, owned = false) {
   const p = u.flight!
   const airborneRest = p.state === 19 && !!(p.flags2 & 0x80000)
