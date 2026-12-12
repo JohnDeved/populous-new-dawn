@@ -32,6 +32,7 @@ import { advancePersonRoute } from './route-advance.ts'
 import {
   adjustVehicleDestination,
   boardingVehicle,
+  findBoatLanding,
   findVehicleLanding,
   type LandingReservations,
   vehicleCanApproach,
@@ -404,7 +405,7 @@ function advanceLiveRoute(w: World, p: LivePerson) {
       ),
     approach: (vehicle, to) => vehicleCanApproach(vehicleWorld, vehicle, to),
     alternativeLanding: (vehicle, to) => {
-      const landing = findVehicleLanding(vehicleWorld, w.indexedSearch, vehicle, to)
+      const landing = findBoatLanding(vehicleWorld, w.indexedSearch, vehicle, to)
       return landing.found ? landing.point : null
     },
     landingBlocked: to =>
