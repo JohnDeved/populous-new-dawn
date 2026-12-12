@@ -1093,10 +1093,8 @@ export function drawPointer(scene: GameScene, now: number) {
   )
 }
 
-export function updatePointerFrame(scene: GameScene, now: number, metrics?: PointerFrameMetrics) {
-  // Original geometry advances per draw; its animation clock is still a
-  // browser 12 Hz presentation clock until native timer ownership is ported.
-  scene.updateSpellHalo(Math.floor((now * 12) / 1000))
+export function updatePointerFrame(scene: GameScene, _now: number, metrics?: PointerFrameMetrics) {
+  scene.updateSpellHalo()
   // Picking projects the entire terrain; repeat when the pointer/view changes.
   const pointerInputs = [
     scene.world.mode,

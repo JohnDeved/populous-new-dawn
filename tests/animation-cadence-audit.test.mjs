@@ -149,8 +149,9 @@ test('the shipped audit has no stale anchors and every row has a known status', 
   const { fallbackFramesPerSecond } = await import('../app/animation.ts')
   assert.equal(fallbackFramesPerSecond(18, 12), 6)
   // Repaired effect families stay matched; their clock behavior is exercised by
-  // tests/animation-cadence-effects.test.mjs at several refresh rates.
+  // tests/animation-cadence-effects.test.mjs and tests/spell-halo-clock.test.mjs at several refresh rates.
   for (const id of [
+    'spell-halo',
     'lightning-branches',
     'effect-sequence/hit/combat-hit',
     'effect-sequence/hit/flatten-sparkle',
