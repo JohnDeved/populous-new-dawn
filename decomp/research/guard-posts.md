@@ -211,7 +211,8 @@ record hash equal to the help-preview pin) and the panel icon. The retained
 `005cc458` bytes give, per 0x42 record, the normal icon at `+0x25` and the menu model
 at `+0x37`; record 8 is HFX 1036 / model 17.
 
-Not ported: the fire-face animation (`004f0f60`), sunlight item `(3,4,0)`, sound `0xc0`,
+The [flame uses shared ANIBL](guard-post-frame-counter-gap.md).
+Remaining gaps include the separate record byte (`004f0f60`), sunlight item `(3,4,0)`, sound `0xc0`,
 the camera-cycle callback
 `0049da00`, counting the preview (`005030c0` counts every 10/16, so a visible preview
 also counts toward the divisor and the 64-post eviction, and can itself be evicted), the

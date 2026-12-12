@@ -1,5 +1,5 @@
 import { cursorRosterSelected } from './neutral-cursor.ts'
-import { templeWorldMaterial } from './temple-art.ts'
+import { sharedFlameMaterial, templeWorldMaterial } from './temple-art.ts'
 import {
   directFireFrame,
   directWaitFrame,
@@ -978,11 +978,7 @@ export function updateBuildingsFrame(scene: GameScene) {
         scene.makeDecorations()
       }
     }
-    if (temple) {
-      const [model] = g.children
-      model.userData.templeTileOffset.value.set(...temple.offset)
-      model.userData.templeResourceEpoch = temple.epoch
-    }
+    if (temple) applyFlameMaterial(g, temple)
     scene.locate(g, b, b.foundation)
     scene.orientModel(g, b.angle)
     updateHutOccupancySmoke(scene, b, g)
@@ -1000,22 +996,29 @@ export function updateBuildingsFrame(scene: GameScene) {
   updateGuardPosts(scene)
 }
 
+function applyFlameMaterial(group: THREE.Group, material: ReturnType<typeof sharedFlameMaterial>) {
+  const [model] = group.children
+  model.userData.templeTileOffset.value.set(...material.offset)
+  model.userData.templeResourceEpoch = material.epoch
+}
+
 function guardPostGroup(scene: GameScene, name: string) {
   const group = new THREE.Group()
   group.name = name
-  group.add(nativeModel(7, 2, 4, false, scene.environment))
+  group.add(nativeModel(7, 2, 4, true, scene.environment))
   scene.objects.add(group)
   return group
 }
 
 // Player-local Guard Posts (bank-2 object 7) from their secondary records, and
 // the placement preview at the pointed cell centre while the tool is active.
-// Fire-face animation (004f0f60), sunlight item (3,4,0) and sound 0xc0 remain open.
+// 004708d0 submits tile 92 independent of the post byte advanced by 004f0f60.
 function updateGuardPosts(scene: GameScene) {
   scene.guardPostMeshes ??= new Map()
   const owner = scene.world.secondaryEffects,
     meshes = scene.guardPostMeshes,
     live = new Set<number>()
+  let flame: ReturnType<typeof sharedFlameMaterial> | undefined
   for (const slot of owner.order) {
     const post = owner.slots[slot]
     if (post?.kind !== 'guardPost') continue
@@ -1026,6 +1029,8 @@ function updateGuardPosts(scene: GameScene) {
       group.userData.guardPostCell = post.cell
       meshes.set(post.serial, group)
     }
+    flame ??= sharedFlameMaterial(scene.environment, scene.templeResourceSnapshot)
+    applyFlameMaterial(group, flame)
     scene.locate(group, browserPosition(post.position), post.position.h / 45)
   }
   for (const [serial, group] of meshes)
@@ -1041,6 +1046,10 @@ function updateGuardPosts(scene: GameScene) {
   if (!scene.guardPostPreview) return
   scene.guardPostPreview.visible = preview
   if (!preview) return
+  applyFlameMaterial(
+    scene.guardPostPreview,
+    flame ?? sharedFlameMaterial(scene.environment, scene.templeResourceSnapshot)
+  )
   const centre = guardPostCellCentre(guardPostCell(nativePosition(w, pointer!)))
   scene.locate(
     scene.guardPostPreview,

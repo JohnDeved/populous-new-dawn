@@ -5224,7 +5224,7 @@
     {
       "address": "0044fbd0",
       "status": "partial",
-      "scope": "Advance the supported shared Temple tile selector",
+      "scope": "Advance the shared Temple and Guard Post tile selector",
       "sources": [
         "app/shared-anibl.ts",
         "app/game-clock.ts",
@@ -5241,9 +5241,13 @@
         "decomp/research/temple-tile-clock.md",
         "scripts/check-native-temple-clock.py",
         "scripts/check-browser-temple-clock.mjs",
+        "decomp/research/guard-post-frame-counter-gap.md",
+        "scripts/check-native-guard-post-frame.py",
+        "scripts/check-browser-guard-post-frame.mjs",
+        "tests/guard-post-frame.test.mjs",
         "tests/temple-scene-lifecycle.test.mjs"
       ],
-      "limits": "Nine retained phases drive both port materials. A late visible draw advances once with a new deadline. Generic pointers, alias writes, other archive records and achieved wall time remain outside this assessment."
+      "limits": "Nine retained phases drive the Temple materials and model-7 flames. The original model probe supplies a single heading and intercepts the texture cache and GPU. A late visible draw advances once with a new deadline. Generic pointers, alias writes, other archive records and achieved wall time remain outside this assessment."
     },
     {
       "address": "0044fc40",
@@ -13672,7 +13676,7 @@
         "decomp/research/guard-posts.md",
         "decomp/research/guard-post-frame-counter-gap.md"
       ],
-      "limits": "Scoped to class 10 model 16 state-15 visits; original table loads bound 9, while the port advances distinct age and visit counters only. No native visible pixel difference or other callers are claimed."
+      "limits": "Scoped to class 10 model 16 state-15 visits; original table loads bound 9, while the port advances distinct age and visit counters only. The model-7 texture lookup follows the shared tile for every local byte from zero to eight. No other consumer or native pixel difference is established."
     },
     {
       "address": "004f0f90",
@@ -15330,7 +15334,7 @@
         "scripts/check-browser-guard-post-smoke.mjs",
         "tests/guard-posts.test.mjs"
       ],
-      "limits": "Placed posts emit model-3 particles at 32 speeds for four then three visits. Mission 1 checks visible pixels and checkpoint continuation. Native comparisons supply a slot and intercept insertion and release. Original allocation, fire-face 004f0f60, audio and native pixels remain open."
+      "limits": "Placed posts emit model-3 particles at 32 speeds for four then three visits. Mission 1 checks visible pixels and checkpoint continuation. Native comparisons supply a slot and intercept insertion and release. Original allocation, the separate record counter 004f0f60, audio and native pixels remain open."
     },
     {
       "address": "00503080",
