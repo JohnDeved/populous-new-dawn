@@ -25,7 +25,12 @@ try {
         start = w.turn
       const read = () => {
         const task = ai.tasks.find(t => t.flags & 1 && t.type === 3)
+        const counters = [38, 32].map(id => {
+          const person = w.units.find(u => u.team === 'red' && u.id === id).native
+          return [person.state, person.computerAssignment, person.stateObject]
+        })
         rows.push({
+          counters,
           turn: w.turn,
           attempts: ai.producers.find(p => p.id === 5).attempts,
           phase: task?.phase ?? null,
@@ -98,6 +103,10 @@ try {
   )
   for (const row of rows) {
     assert.deepEqual(row.occupants, row.turn === 189 ? [34, 35, 2169] : [34])
+    assert.deepEqual(row.counters, [
+      [19, 99, 0],
+      [19, 0, row.turn - 1],
+    ])
     assert.equal(row.progress, 1)
     assert.equal(row.inside, row.occupants.length)
     assert.deepEqual(row.members, [133, 135, 137].includes(row.turn) ? [35] : [])

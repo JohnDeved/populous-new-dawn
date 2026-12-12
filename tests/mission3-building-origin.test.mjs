@@ -61,6 +61,17 @@ test('M3 natural Temple and housing retain accepted base across checkpoint repla
       }
   }
   assert.deepEqual(restored, w)
+  // Returning converts change the builder roster. Keep the 3000-turn
+  // replay check, then verify the actual last timber delivery on both paths.
+  const hut = world => world.buildings.find(b => b.team === 'yellow' && b.kind === 'hut')
+  assert.equal(hut(w).progress, 2 / 3)
+  while (w.turn < 3054) {
+    assert.equal(hut(w).progress, 2 / 3)
+    advanceGame(w, c, 1 / 12)
+    advanceGame(restored, resumed, 1 / 12)
+  }
+  assert.equal(hut(w).progress, 1)
+  assert.deepEqual(restored, w)
   assert.ok(requested.has(5), 'natural Temple allocation')
   assert.ok(requested.has(1), 'natural housing allocation')
   for (const kind of ['tower', 'temple', 'hut'])

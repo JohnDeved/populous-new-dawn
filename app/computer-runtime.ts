@@ -356,6 +356,102 @@ function stepComputerPreacher(w: World, tribe: number, index: number) {
   }
 }
 
+function moveComputerSelection(w: World, tribe: number, index: number, cell: number) {
+  const group = { records: Array.from({ length: 8 }, emptyPersonOrder), count: 0, cursor: 0 }
+  queuePersonOrder(group, 3, 0, cell)
+  const ownsSelection = w.ai.selectionOwner === index && (w.ai.flags & 2) !== 0
+  releaseSelection(w.ai, index)
+  const team = campaignTeam(w, tribe)
+  const people = w.units.flatMap(u => {
+    const source = unitAnimationSource(u) ?? u.native
+    if (u.hp <= 0 || u.team !== team || !source) return []
+    // Load clears transient selection across tribes. The locked task still
+    // owns its state-14 group until this command leaves selection below.
+    if (ownsSelection && source.state === 14 && !(source.flags2 & 0x100000))
+      source.selectionFlags |= 128
+    return [source]
+  })
+  commitPersonOrders(w.buildingOrders, group, people, [-1, -1, -1], {
+    ...orderEffects(w),
+    prepare: (order, model, a, b, flags = 0) => {
+      if (model !== 3) throw new Error('Unexpected group movement command')
+      prepareMovementOrder(order, { x: a, y: b }, flags, w.land, id =>
+        buildingOutsidePoint(buildingPose(w.buildings.find(building => building.id === id)!))
+      )
+    },
+  })
+  finishPreacherSelection(w, tribe, false)
+}
+
+// 004e58b0 / 004f5f40. A marked convert starts one return task for the
+// tribe, even when the selection lock is still held by another task.
+function requestConvertedReturn(w: World, tribe: number, slot: number) {
+  const { ai } = w
+  if (
+    !(ai.states & 32) ||
+    ai.tasks.some(t => t.flags & 1 && t.type === 5) ||
+    ai.tasks.filter(t => !(t.flags & 1)).length <= 4
+  )
+    return false
+  const team = campaignTeam(w, tribe)
+  if (!w.units.some(u => u.team === team && u.hp > 0 && (u.native?.flags4 ?? 0) & 0x40000))
+    return false
+  const task = ai.tasks[slot]
+  Object.assign(task, {
+    flags: ((task.flags & ~2) | 1) >>> 0,
+    type: 5,
+    target: 0,
+    mode: 0,
+    extra: 0,
+    phase: 0,
+  })
+  return true
+}
+
+// 004c8070. Re-read the marked roster on selection. A convert can be
+// marked or lost while the task waits for another controller.
+function stepConvertedReturn(w: World, tribe: number, index: number) {
+  const { ai } = w,
+    task = ai.tasks[index]
+  switch (task.phase) {
+    case 0:
+    case 2:
+      task.phase = acquireSelection(ai, index) ? 3 : 2
+      break
+    case 3: {
+      const team = campaignTeam(w, tribe)
+      for (const u of w.units) {
+        const p = u.native
+        if (u.hp <= 0 || u.team !== team || !p || !(p.flags4 & 0x40000)) continue
+        p.flags4 = (p.flags4 & ~0x40000) >>> 0
+        if (!(p.flags2 & 0x100000)) changeLivePersonState(w, u, 14)
+      }
+      ai.commandDelay = 20
+      task.phase = 4
+      break
+    }
+    case 4:
+      task.phase = 5
+      break
+    case 5: {
+      let cell = ai.constructionBase
+      if (cell === undefined) {
+        const origin = nativePosition(w, campaignPosition(w, 'yellow'))
+        cell = ((origin.x >>> 8) & 254) | (origin.y & 0xfe00)
+      }
+      moveComputerSelection(w, tribe, index, cell)
+      task.phase = 6
+      break
+    }
+    case 6:
+      if (acquireSelection(ai, index)) {
+        finishPreacherSelection(w, tribe, true)
+        releaseSelection(ai, index)
+      }
+      task.flags &= ~3
+  }
+}
+
 // 0x4c7370: native type2 task, scoped to Mission3 until other producers are integrated.
 function stepComputerConvert(w: World, tribe: number, index: number) {
   const task = w.ai.tasks[index],
@@ -451,23 +547,7 @@ function stepComputerConvert(w: World, tribe: number, index: number) {
     return
   }
   if (task.phase === 7) {
-    const group = { records: Array.from({ length: 8 }, emptyPersonOrder), count: 0, cursor: 0 }
-    queuePersonOrder(group, 3, 0, task.target)
-    releaseSelection(w.ai, index)
-    const people = w.units.flatMap(u => {
-      const source = unitAnimationSource(u) ?? u.native
-      return u.hp > 0 && u.team === campaignTeam(w, tribe) && source ? [source] : []
-    })
-    commitPersonOrders(w.buildingOrders, group, people, [-1, -1, -1], {
-      ...orderEffects(w),
-      prepare: (order, model, a, b, flags = 0) => {
-        if (model !== 3) throw new Error('Unexpected Convert Wild movement command')
-        prepareMovementOrder(order, { x: a, y: b }, flags, w.land, id =>
-          buildingOutsidePoint(buildingPose(w.buildings.find(building => building.id === id)!))
-        )
-      },
-    })
-    finishPreacherSelection(w, tribe, false)
+    moveComputerSelection(w, tribe, index, task.target)
     task.elapsed = 0
     task.phase = 8
     return
@@ -2138,7 +2218,9 @@ export function stepComputerTasks(w: World, tribe: number) {
     if (earlyResponse || redWorkshop || (w.outcome.level === 7 && tribe === 2)) {
       produceComputerTasks(
         w.ai,
-        id => {
+        (id, slot) => {
+          if (id === 10 && w.outcome.level === 3 && tribe === 2)
+            return requestConvertedReturn(w, tribe, slot)
           if (id === 1) return produceMissionBuilding(w, tribe)
           if (id === 0 && w.outcome.level === 3)
             return requestConvertTask(
@@ -2206,6 +2288,8 @@ export function stepComputerTasks(w: World, tribe: number) {
       stepComputerDefense(w, tribe, index)
       return
     }
+    if (w.outcome.level === 3 && tribe === 2 && task.type === 5)
+      return stepConvertedReturn(w, tribe, index)
     if (w.outcome.level === 3 && task.type === 2) {
       stepComputerConvert(w, tribe, index)
       return
