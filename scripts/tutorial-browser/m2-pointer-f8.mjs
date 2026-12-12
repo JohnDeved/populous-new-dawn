@@ -165,6 +165,17 @@ export function m2StartupReady() {
   }
 }
 
+export function m2SummaryPointerReady(serial) {
+  const scene = window.testSceneRef.current, sample = scene.tooltipInput
+  return !scene.messageModal && sample?.route === 'message' &&
+    scene.world.messages.slots[sample.message - 1]?.serial === serial
+}
+
+export function m2SummarySettled() {
+  const message = window.testStore.getWorld().messages.slots.find(entry => entry?.stringId === 641)
+  return !!message && !!(message.flags & 0x40000) && !(message.flags & 0x20000)
+}
+
 export function m2AuthoredMessageReady(expectedText) {
   const scene = window.testSceneRef.current, world = window.testStore.getWorld()
   if (scene !== window.testScene || scene?.world !== world || !scene.renderer.domElement.isConnected ||
@@ -182,6 +193,9 @@ export function m2AuthoredMessageReady(expectedText) {
 // Observe the actual authored modal, separately from subsequent world-input tests.
 // Closing and reopening use the shipped summary; no message or pause state is forced.
 export async function openM2AuthoredMessage(page) {
+  // The first bounce (0x80000) can expose the summary while it still moves.
+  // Opening it now pauses motion before the required settled frame.
+  await page.waitForFunction(m2SummarySettled)
   const { serial, open } = await page.evaluate(() => {
     const message = window.testStore.getWorld().messages.slots.find(message => message?.stringId === 641)
     if (!message) throw Error('Authored Mission 2 message 641 is missing')
@@ -677,6 +691,12 @@ export async function prepareCompactFeedback(page, observe, guardKeyFeedback) {
     await panel.locator('summary').click()
   }
   assert.equal(await page.locator('.campaign-messages details[open]').count(), 0)
+  // A summary click queues a pointer sample. Include it in both sides of
+  // the paused-world comparison instead of racing the next scene frame.
+  if (panels.length) {
+    const serial = await panels.at(-1).getAttribute('data-message-serial')
+    await page.waitForFunction(m2SummaryPointerReady, Number(serial))
+  }
   const beforeFeedback = await observe()
   const selection = await page.evaluate(() => {
     const world = window.testStore.getWorld()
