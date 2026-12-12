@@ -450,7 +450,7 @@
     {
       "address": "004055f0",
       "status": "partial",
-      "scope": "Gate ordinary autonomous Hut recruitment on local visits, available space, entry state and level flags.",
+      "scope": "Gate ordinary autonomous recruitment at player Huts on local visits, available space, entry state and level flags.",
       "sources": [
         "app/world-turn.ts",
         "app/hut-birth.ts",
@@ -465,7 +465,7 @@
         "tests/hut-recruitment.test.mjs",
         "scripts/check-browser-hut-recruitment.mjs"
       ],
-      "limits": "Ordinary Huts only. Original eligibility and order leaves are supplied. Browser idle-person iteration, search radius, multiple orders, ties, routing and reservations remain adapters. No Tower, plan, exact list order or unassisted level-flag transition claim."
+      "limits": "Player Huts only. Computer recruitment still uses the world clock. The search trials supply original eligibility and order outcomes. Browser idle-person iteration, search radius, multiple orders, ties, routing and reservations remain adapters. No Tower, plan, exact list order or unassisted level-flag transition claim."
     },
     {
       "address": "00405b80",

@@ -86,8 +86,8 @@ def outcome(machine, address, size, data):
     machine.reg_write(UC_X86_REG_ESP, sp + 4)
 
 
-for leaf in (0x4f25b0, 0x43b180):
-    cpu.hook_add(UC_HOOK_CODE, outcome, begin=leaf, end=leaf)
+eligibility_hook = cpu.hook_add(UC_HOOK_CODE, outcome, begin=0x4f25b0, end=0x4f25b0)
+cpu.hook_add(UC_HOOK_CODE, outcome, begin=0x43b180, end=0x43b180)
 for index in range(9):
     write(stack + 0x18 + 8*index, "I", 0x8a03e4 + 16*index)
     write(0x8a03e4 + 16*index + 6, "H", int(index == 0))
@@ -150,3 +150,28 @@ for model in range(1, 4):
         cx, cy = centers[angle]
         assert accepted == [[cx + dx, cy + dy] for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
 print("PASS: 972 original-only cells across three Hut models and four angles")
+
+# Mission 23 Green Hut 312 at its first changed visit. Supply the pre-route
+# browser state of Brave 35, including the port's incremented idle counter.
+# Run real 004f25b0, intercept only the final order, vary one factor at a time.
+cpu.hook_del(eligibility_hook)
+person = people[0]
+write(hut + 0x26, "H", 1536)
+write(hut + 0x2f, "B", 3)
+write(hut + 0x33, "h", 128)
+write(hut + 0x7a, "HH", 37888, 44544)
+write(person + 0x2c, "B", 19)
+write(person + 0x2f, "B", 3)
+write(person + 0x10, "I", 0x40020000)
+write(person + 0x20, "H", 0)
+write(0x8a03e4 + 16 * ((44800 >> 9) * 128 + (39680 >> 9)) + 6, "H", 1)
+for turn, counter, idle, reserved, admit in [
+    (993, 32, 17, 0, True), (1008, 47, 17, 0, False),
+    (993, 32, 16, 0, False), (993, 32, 17, 1, False),
+]:
+    attempts.clear()
+    write(person + 0x87, "H", idle)
+    write(person + 0xaf, "B", reserved)
+    eligible(1, counter, turn, 0, 0, 0, 0)
+    assert attempts == ([person] if admit else []), (turn, counter, attempts)
+print("PASS: supplied Mission 23 Green Hut 312 and Brave 35, local visit, idle and reservation controls")

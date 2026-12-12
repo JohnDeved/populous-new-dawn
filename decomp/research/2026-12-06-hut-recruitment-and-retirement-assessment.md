@@ -69,6 +69,24 @@ tests failed across Missions 2, 22 and 23. The two search changes are
 excluded pending reconstruction of the native candidate list, eligibility
 and actor order. Reproduce the assault with tests/hut-assault-sweep.test.mjs.
 
+The all-tribe candidate `051ad287664a30fe36e1a3b9b0978e38fe2797a7`
+passed 636 of 637 focused tests. At Mission 23 turn 993, Green Hut 312
+has counter 32 and Brave 35 reaches idle 17. The previous clock first
+orders him at turn 1008, counter 47. With the supplied Green pose, cell,
+state 19 and zero reservation, the original including 004f25b0 requests
+the order at counter 32 only. It also refuses idle 16 and reservation 1.
+The port supplies the idle increment and the order leaf remains intercepted.
+This does not establish original list order, AI scheduling or progression.
+
+At turn 2585 the all-tribe candidate has Red/Yellow/Green populations
+15/13/15 against 13/12/16. Both start with seven per tribe. New Braves
+account for every change with no removals. Substituting only the global
+counter in the diagnostic reproduced the old order and birth trace exactly.
+The wider tests also exposed changed raid, training, expansion and timber
+routes. Keep the existing computer schedule until the task reservations
+and native candidate search can be verified together. This split is a port
+limitation. The original non-Tower gate does not distinguish tribes.
+
 The port retains its idle-person pass, nearest Hut choice, radius, work
 reservations, multiple orders per visit and path engine. The chosen home
 must be due. An off-phase home does not send its Brave to another one. Native person-list order, all actor admission

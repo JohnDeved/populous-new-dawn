@@ -1194,7 +1194,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       (!u.native || currentPersonOrder(w.buildingOrders, u.native)?.model !== 7)
     )
       harvestAssignedTree(w, u)
-  let recruitingHuts: Set<Building> | undefined
+  let playerHutsDue: Set<Building> | undefined
   for (const b of w.buildings) {
     if (b.hp <= 0) continue
     b.counter = (b.counter + 1) & 255
@@ -1298,9 +1298,12 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       }
     } else if (b.kind === 'hut') {
       const admission = buildingAdmission(w, b)
-      if (hutRecruitmentDue(admission, w.manaWorld.gameFlags, housing(b))) {
-        recruitingHuts ??= new Set()
-        recruitingHuts.add(b)
+      if (
+        w.manaTribes[tribeForTeam(b.team)]?.playerType === 2 &&
+        hutRecruitmentDue(admission, w.manaWorld.gameFlags, housing(b))
+      ) {
+        playerHutsDue ??= new Set()
+        playerHutsDue.add(b)
       }
       if (
         !(w.manaWorld.gameFlags & 32) &&
@@ -1842,7 +1845,10 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         !u.native?.guardInputPending
       ) {
         u.idleTurns++
-        if (u.idleTurns > 16 && recruitingHuts) {
+        // Keep computer recruitment on its existing schedule pending the
+        // native candidate search and task reservation checks (issue #8).
+        const player = w.manaTribes[tribeForTeam(u.team)]?.playerType === 2
+        if (u.idleTurns > 16 && (player ? playerHutsDue : (w.turn & 15) === 0)) {
           const hut = w.buildings
             .filter(
               b =>
@@ -1857,7 +1863,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
             .sort((a, b) => distance(a, u) - distance(b, u))[0]
           // Check the chosen home after the existing proximity search. A
           // skipped visit must not redirect this Brave to a more distant Hut.
-          if (hut && recruitingHuts.has(hut)) {
+          if (hut && (!player || playerHutsDue?.has(hut))) {
             const path = route(w, u, entrance(w, hut))
             if (path.length) u.work = hut.id
           }
