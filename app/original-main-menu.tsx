@@ -244,23 +244,25 @@ export function OriginalMainMenu({
   }, [draw])
   useEffect(() => {
     let timer: number | undefined
+    const cancelTimer = () => {
+      if (timer !== undefined) window.clearTimeout(timer)
+    }
     if (panel !== 'credits' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       // 004591dd skips the clock in keyboard mode. A late pointer draw
       // advances once and starts a fresh interval from that draw.
-      const now = () => Math.floor(performance.now())
-      let last = glowStamp.current ?? now()
+      let last = glowStamp.current ?? Math.floor(performance.now())
       function schedule() {
-        const remaining = last + 101 - now()
+        const remaining = last + 101 - Math.floor(performance.now())
         timer = window.setTimeout(visit, remaining > 0 ? remaining : 101)
       }
       function visit(moved = false) {
-        const time = now()
+        const time = Math.floor(performance.now())
         const due = pointerMode.current && !document.hidden && time > last + 100
         if (due) {
           last = time
           glowStamp.current = time
           glowFrame.current = (glowFrame.current + 1) % 8
-          if (moved) window.clearTimeout(timer)
+          if (moved) cancelTimer()
         }
         if (due || !moved) schedule()
         if (moved || due) draw()
@@ -270,7 +272,7 @@ export function OriginalMainMenu({
     }
     return () => {
       pointerDraw.current = null
-      if (timer !== undefined) window.clearTimeout(timer)
+      cancelTimer()
       cancelAnimationFrame(animation.current)
     }
   }, [draw, panel])
