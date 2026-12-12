@@ -282,3 +282,42 @@ frames of 12×34, followed by an 81×68 sprite.
   `firing` (draw 13), which only the native catalog reaches.
 - The static read is not a CFG recovery. Effect gates set by allocators or callees
   would be missed. Treat `presentation` gates from it as body-scan evidence.
+
+## Wild flight on Mission 13 (#214)
+
+The earlier [model-1 finding](#wild-people-gate) now has an ordinary player
+witness. Mission 1 has no wild people at startup. In All missions, choose
+Mission 13, close the opening notice and skip the Yellow flyby after it
+starts. Select the Shaman, arm Blast and click wild person 146 near
+(-7, -61). On 0fca1236718a6f42ba0b7d27afdc934cb92c6dd2 the real cast
+took that ID. The visible flight used model 1, object 248, draw 13. At
+turn 57 the counter moved from 1 to 2 on presentation frames 114 and
+115, showing sprites 2349 and 2350 in the same turn. The test clock
+advanced in 1/24-second intervals at normal speed after targeting.
+The camera was focused for the click.
+
+Run `python -B scripts/check-native-wild-animation.py EXE` with the same
+[D3D executable](sprite-logical-visits.md) and original data. The probe
+supplies a class-1, model-1 allocation with owner -1, varies the initial
+stamp and status bits, and loads frame counts from VSTART and VFRA.
+All 16 executions of 004d23d0 enter 004d2417, 004d5920 and 004d2740,
+reach the common tail and return in state 8 with flags3 bit 0x40000.
+There are no intercepted calls in this initialization. Allocation and
+global world state are supplied.
+
+For a separate flight comparison, 004ee700 selects the supplied draw 13
+and object 248. At 004ee7b0 the counter advances on matching stamps and
+holds between them. Clearing the bit advances on both visits. The 768
+comparisons supply the pose and stamps, using the dispatcher evidence
+from [#217](sprite-logical-visits.md). They do not execute an original
+mission, select the flight pose or calibrate wall time.
+
+Construction, current checkpoint restoration and animation scheduling
+now include model 1 in the existing logical visit rule. The clear-bit
+control, motion interpolation, legacy artwork and global presentation
+frequency are unchanged. The portable regression in
+`tests/logical-animation-clock.test.mjs` checks the same stock cast,
+intervening presentations and a restored flight. The audit reports
+185 matched, 1 mismatched, 11 unknown and 172 inapplicable rows.
+The Firewarrior artwork and unsampled fight and conversion paths
+remain outside this rendered evidence.
