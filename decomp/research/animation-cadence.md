@@ -313,19 +313,94 @@ absent during recovery. Existing native animation owners take precedence.
 Run `node --test tests/firewarrior-direct-fire.test.mjs` and, with the local
 renderer running, `POPULOUS_URL=http://127.0.0.1:4342 node scripts/check-browser-firewarrior-shooting.mjs OUTPUT`.
 Choose All missions, Mission 10, send Blue Brave 121 to training hut 98,
-select the trained Firewarrior and move to the shore near (14.05, −0.05).
-Ctrl-click Green Shaman 66 when in range. The script controls camera and
-turn timing, checks two volleys, saves during firing and compares the
-restored pose and twelve further turns. A queued move preserves firing.
-The portable test also replaces the queue and checks that the pose ends
-while projectiles remain live.
+then select the trained Firewarrior, move to the shore near (14.05, −0.05)
+and Ctrl-click Green Shaman 66. This old low-bank position fails the
+original terrain check and must produce no direct volley for 40 turns.
+The script controls the camera and turn timing. On its second run it checks
+two volleys, saves during firing and compares the restored pose and twelve
+further turns. The portable test also replaces the queue and checks that
+the pose ends while projectiles remain live. Use the
+[Land Bridge route](firewarrior.md#player-attack-across-the-mission-10-cliff-1554)
+for a legal shot. On this route the first two projectiles leave on turn
+3383 and recovery lasts one visit longer.
 
-This comparison starts at launch. A prior automatic shot can leave command
-28 waiting on cooldown before its first volley. In that interval the legacy
-adapter can still show a punch. The original phase 45 retains the incoming
-pose in a supplied wait. Its handoff from the approach and the full attack
-schedule remain unverified. Tower, automatic, building and point-target
-controllers retain their existing behavior.
+### Replacing a direct order during cooldown
+
+Continue the Mission 10 browser check above. After loading turn 3385, advance
+twelve turns, click the ground near (6, −7.5), advance once, and Ctrl-click
+Green Shaman 66 again. At 6c49fd7e the selected Firewarrior punched for ten
+turns with no projectiles. The new browser check saves on the fourth waiting
+turn and compares the frame and projectile IDs through the next launch after
+Load. Camera bearing is fixed for both views.
+
+Run `python -B scripts/probe-native-firewarrior.py EXE --wait OUTPUT` on
+the resulting wait-input.json. The probe uses the captured terrain, position,
+source walk pose, counter 54 and ten remaining cooldown turns. It supplies
+the order, slot mapping, life, stamps, counter increments and animation tables
+as in the [gate comparison](firewarrior.md#player-attack-across-the-mission-10-cliff-1554).
+It runs [004d42a0](../generated/004d42a0.c) before
+[0051fce0](../generated/0051fce0.c) and advances 004ee7b0 after sampling.
+[00520300](../generated/00520300.c) stops the approach via
+[004d4ee0](../generated/004d4ee0.c). The four walk frames each survive
+that handoff with f1 reset to zero for both incoming counter values.
+
+| Turns | Object and draw | Frame at draw |
+| --- | --- | --- |
+| 3399 through 3408 | 48 and 18 | 0, 1, 1, 2, 2, 3, 3, 4, 4, 5 |
+| 3409 through 3413 | 56 and 13 | 0, 0, 1, 2, 3 |
+
+The last cooldown byte clears only on a counter divisible by four. In this
+sample counter 64 clears it, phase 45 finishes without firing, and the next
+visit launches. New Dawn still uses fractional seconds. At turn 3408 it had
+a small positive remainder. The matching launch here does not establish
+cooldown timing for other counter alignments.
+
+This covers a player on foot entering from walk object 40 without Bloodlust.
+The renderer keeps the start turn and incoming frame with the target until
+launch or interruption. The probe omits the native level load, movement,
+target processing and full person scheduling. Other starting poses, vehicles,
+automatic orders, buildings and moving targets remain separate.
+
+## Spell halo draw visits (#214)
+
+In All missions → Mission 2, hover Blast, select it, move the pointer
+off the panel and press Space. At 6c49fd7e two draws with the same clock
+rotated the ring from 8 to 16. In the next 24 half intervals the scene
+clock advanced 12 times. Rotation advanced 192 units instead of 96 while
+the leading sprite advanced only six frames. Rotation followed display
+refresh and the sprite sequence followed a 12 Hz wall clock.
+
+[004a4450](../generated/004a4450.c) increments the sprite counter before
+[draw_main](../generated/004a4960.c). The ordinary landscape branch in
+[draw_1](../generated/00522570.c) reaches [draw_land](../generated/00467130.c).
+Space pause freezes its tick value. The call at 0046731c still reaches
+[00475a70](../generated/00475a70.c). A selected spell takes precedence
+over a hover. With neither, the ordinary on-foot branch returns before the
+angle increment. When eligible it adds eight to the angle once and queues
+85 points 24 angular units apart. The first sprite is 1466 plus the sprite
+counter modulo 12. Each successive point starts one frame further along.
+
+The scene uses the existing 24 Hz draw visits, including ordinary pause.
+It retains the counter modulo 12 across hidden draws. It advances the land
+angle only during eligible visits. Rendering an extra frame between visits
+samples the same angle and sprite sequence. The absolute original display
+rate and synchronization to an original campaign clock remain unverified.
+
+```sh
+node --test tests/spell-halo-clock.test.mjs tests/live-order-grounding-halo.test.mjs
+POPULOUS_URL=http://127.0.0.1:4352 node scripts/check-browser-spell-halo-clock.mjs OUTPUT
+python -B scripts/check-native-spell-halo.py EXE --clock OUTPUT
+```
+
+The browser controls camera and elapsed time. It checks repeated redraw,
+hover, selection, 12 running visits in six turns, six paused visits, three
+hidden visits and a three-visit catch-up. The native check retains the
+original 256 geometry cases and replays the mounted sequence with the
+captured terrain and Shaman origin. It supplies spell range, camera
+projection, selection, counter visits and a polygon pool. It compares all
+85 coordinates, heights and sprite indices on each observed advancing
+visible frame. The pause and display loop are traced statically. Original
+rasterization, clipping, pool exhaustion and globe rendering remain separate.
 
 ## Wild flight on Mission 13 (#214)
 
