@@ -785,12 +785,12 @@ export function updateUnitsFrame(scene: GameScene) {
   }
 }
 
-// Group numbers above the local player's people (00469515). Digit sprites are
-// created on first use and follow the person in the existing painter order.
+// 004694fd tests the sprite tribe again after the real-owner arrow gate.
+// The local player's digit atlas is for tribe zero.
 function updateGroupDigits(g: THREE.Group, u: Unit, selected: boolean, shown: Int8Array | null) {
   let sprites = g.userData.groupDigits as THREE.Sprite[] | undefined
   const digits =
-    shown && u.team === 'blue' && (u.groups ?? 0) & 0x7e
+    shown && g.userData.owner === 0 && (u.groups ?? 0) & 0x7e
       ? followerGroupDigits(u.groups!, shown)
       : undefined
   if (!digits?.length && !sprites) return
