@@ -163,3 +163,32 @@ child records from that accepted log; the authored fixture keeps reviewed missio
 enabled-site and stone coordinates. Both link their immutable source hashes.
 The maintained test differs from the accepted green test only in those fixture
 paths and the native compact-file checksum. No original executable is distributed.
+
+## Mission 18 Blue site protection (#1175)
+
+Protection starts at fresh initialization. [00419810](../generated/00419810.c) snaps the registered
+Shaman position and calls [0044ff80](../generated/0044ff80.c). At the start of
+phase 3, [00433a10](../generated/00433a10.c) clears the old site and writes the
+new one. The authored Blue opening retains the same XY, so reapplying the
+mark has the same result for every eligible cell. The existing fog reveal has
+a different radius and remains separate.
+
+Run `python -B scripts/check-native-m18-site.py path/to/d3dpoptb.exe`. The
+probe pins the D3D executable, LEVL2018 and MWSEARCH. It uses object 348
+at (60160, 768), a supplied flat surface, fog disabled and an odd person
+counter at phase 3 to avoid the carrier allocation. Original calls run
+without interception. Before marking, the center passes the original Hut
+cell check. After marking it fails with feedback bit `0x4000000`.
+The radius-three indexed cells plus their neighbors produce 77 distinct
+cells including the north seam. A building ID in the low ten bits prevents
+the write. Light alone does not. The original upper owner nibble survives.
+
+The probe compares that cell set and the Blue owner nibble with the live
+Mission 18 world on turns 0, 35, 36 and 60. Run
+`node scripts/check-browser-m18-site.mjs OUTPUT` with `POPULOUS_URL` set
+to the rendered game. It uses the mission selector, controls the camera
+and locates ground coordinates via the scene picker. Choose Buildings →
+Hut over the site, then save, load and place a Hut beyond it. The feedback
+text describes the verified veto in browser wording. The evidence excludes
+other openers, relocating sites, original terrain rendering and any new
+claim about conversion, stone creation, visibility or original save files.

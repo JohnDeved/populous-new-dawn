@@ -34,6 +34,7 @@ import { short } from './native-math.ts'
 import { createSpellTrail } from './spell-trails.ts'
 import {
   levelStartTargetHeight,
+  markOpeningSite,
   stepLevelStartWave,
   stepLevelStartCarrier,
   levelStartStoneHeading,
@@ -115,6 +116,9 @@ export function initializeLevelStart(w: World) {
     setLivePersonAnimation(w, p, rules.personAnimationObjects[7])
     p.counter = people.findIndex(o => o.model === 7 && o.owner === tribeForTeam(u.team)) & 255
     const center = { x: (position.x & 0xfe00) + 256, y: (position.y & 0xfe00) + 256, h: position.h }
+    // 00419810 marks the starting site before command 18 begins. Only the
+    // Mission 18 Blue opener has placement and land-write coverage here.
+    if (mission18) markOpeningSite(w.land, center, tribeForTeam(u.team))
     const order = allocatePersonOrder(w.buildingOrders)
     if (!order) throw new Error('Opening command pool is unexpectedly exhausted')
     Object.assign(w.buildingOrders.records[order], {
@@ -404,6 +408,9 @@ export function stepLevelStarts(w: World) {
         site.entering = false
         p.flags2 &= ~0x40000000
         site.timer = 8
+        // 00433a10 clears and re-enables the same XY in this opening.
+        if (w.outcome.level === 18 && site.tribe === 0)
+          markOpeningSite(w.land, site.center, site.tribe)
       }
       if (site.counter & 1) continue
       if (!site.timer) {

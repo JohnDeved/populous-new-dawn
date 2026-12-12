@@ -5311,18 +5311,26 @@
     },
     {
       "address": "0044ff80",
-      "status": "missing",
+      "status": "partial",
       "scope": "Mark eligible land cells when the authored starting reincarnation site is reinstated",
       "sources": [
         "app/level-start-runtime.ts",
         "app/level-start.ts",
-        "app/world-turn.ts"
+        "app/world-turn.ts",
+        "app/construction-runtime.ts",
+        "app/building-validity.ts"
       ],
       "evidence": [
         "decomp/generated/0044ff80.c",
-        "engineering/function-audit-p58.md"
+        "engineering/function-audit-p58.md",
+        "decomp/generated/00419810.c",
+        "decomp/generated/00433a10.c",
+        "decomp/research/level-start-sequence.md",
+        "scripts/check-native-m18-site.py",
+        "tests/mission18-startup.test.mjs",
+        "scripts/check-browser-m18-site.mjs"
       ],
-      "limits": "Native command-18 case 3 in 00433a10 clears the old site and calls this helper with the new site, tribe and enable bit. The helper expands the wrapped radius-three visit and writes owner plus flag 0x10000 to cells without a building ID. Exact ordinary M18 command-18 passes state 3 at T35 to T36 and completes at T52; none of 77 eligible footprint cells took Blue ownership or that flag through T60. A cell outside the footprint remained unchanged. This tests the site mark only, not stone creation, broader territory or spell legality."
+      "limits": "Fresh Mission 18 Blue initialization and same-site phase 3 match 77 original protected cells. The center rejects a Hut and a nearby plot remains usable after save/load. Other openers, relocated sites, original pixels and combined fog behavior remain unverified."
     },
     {
       "address": "004503f0",

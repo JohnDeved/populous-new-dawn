@@ -72,6 +72,26 @@ export function levelStartCells(center: StartPoint) {
   return cells
 }
 
+// 0044ff80 expands each indexed cell by its eight neighbors. The upper
+// building bits store lighting, and the upper owner nibble is independent.
+export function markOpeningSite(
+  land: Pick<NativeTerrain, 'flags' | 'buildingIds' | 'owners'>,
+  center: StartPoint,
+  tribe: number
+) {
+  for (const cell of levelStartCells(center)) {
+    const x = (cell & 254) >>> 1,
+      y = cell >>> 9
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const i = ((y + dy) & 127) * 128 + ((x + dx) & 127)
+        if (land.buildingIds[i] & 1023) continue
+        land.owners[i] = (land.owners[i] & 0xf0) | (tribe + 1)
+        land.flags[i] |= 0x10000
+      }
+  }
+}
+
 // 0x50c840. Terrain and cell-occupant consumers run before radius growth and
 // orbit motion. Conversion is cell based, not a made-up distance-to-person test.
 export function stepLevelStartWave(
