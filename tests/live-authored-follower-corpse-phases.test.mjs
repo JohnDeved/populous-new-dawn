@@ -28,12 +28,17 @@ function episode() {
   assert.equal(command(world, target, { shiftKey: true }), true)
   assert.equal(world.lastOrderTurn, 116)
   assert.equal(actor.target, 20)
+  // The same attack now lets 2158, 13 and 19 resume Hut 71. The fight
+  // continues beyond the old death turn with the same two opponents.
   advance(622)
+  assert.equal(actor.hp, 14.1)
+  assert.equal(actor.fight?.opponent, 20)
+  advance(691)
   assert.ok(world.units.includes(actor))
-  assert.equal(actor.hp, 1.3)
+  assert.equal(actor.hp, 0.9)
   assert.equal(actor.fight?.opponent, 20)
   const oldIds = new Set(world.effects.map(effect => effect.id))
-  advance(623)
+  advance(692)
   assert.ok(!world.units.includes(actor))
   const spawned = world.effects.filter(effect =>
     !oldIds.has(effect.id) && effect.corpse && effect.unit?.kind === 'brave' && effect.unit.team === 'blue'
@@ -41,20 +46,20 @@ function episode() {
   assert.equal(spawned.length, 1)
   const [corpse] = spawned
   assert.deepEqual([corpse.id, corpse.x, corpse.z, corpse.unit.heading],
-    [2253, actor.x, actor.z, actor.heading])
+    [2264, actor.x, actor.z, actor.heading])
   return { world, corpse, advance }
 }
 
 test('real authored follower death creates the initial landed corpse pose', () => {
   const { corpse } = episode()
-  assert.deepEqual(corpse.corpse, { remaining: 468, phase: 0, ground: 131, displayedFrame: 0 })
+  assert.deepEqual(corpse.corpse, { remaining: 468, phase: 0, ground: 142, displayedFrame: 0 })
   assert.deepEqual([corpse.animation.object, corpse.animation.draw, corpse.animation.f2], [304, 14, 0])
 })
 
 test('the same authored corpse changes phase, freezes the rise pose, and retires on its last visit', () => {
   const { world, corpse, advance } = episode()
   // Test only the subsequent owner, separate from initialization above.
-  advance(628)
+  advance(697)
   const animation = corpse.animation
   const at = (turn, expected) => {
     advance(turn)
@@ -65,12 +70,12 @@ test('the same authored corpse changes phase, freezes the rise pose, and retires
       expected
     )
   }
-  at(628, [463, 1, 312, 14, 0])
-  at(758, [333, 2, 320, 14, 0])
-  at(759, [332, 3, 320, 14, 4])
+  at(697, [463, 1, 312, 14, 0])
+  at(827, [333, 2, 320, 14, 0])
+  at(828, [332, 3, 320, 14, 4])
   assert.equal(animation.renderFlags & 0x6002, 0x6002)
-  at(1090, [1, 4, 320, 14, 4])
+  at(1159, [1, 4, 320, 14, 4])
   assert.equal(animation.renderFlags & 0x10, 0x10)
-  advance(1091)
+  advance(1160)
   assert.ok(!world.effects.some(effect => effect.id === corpse.id))
 })
