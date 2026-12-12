@@ -79,11 +79,15 @@ assert len(raw) == stride * height
 assert all(raw[y * stride] == 0 for y in range(height))
 metadata = json.loads((root / 'app/original-effects.json').read_text())
 assert (metadata['width'], metadata['height']) == (width, height)
-assert (width, height) == (2048, 7168)
+# The two subsequent append-only imports have separate source checks.
+assert (width, height) == (2048, 7168 + 512 + 256)
+assert hashlib.sha256(b''.join(raw[y * stride + 1:(y + 1) * stride] for y in range(height))).hexdigest() == 'cd40b6bb35609c154cfd730dafd040ce0d77776d64951f66db621d979d5d618f'
 old = b''.join(raw[y * stride + 1:(y + 1) * stride] for y in range(6656))
 assert hashlib.sha256(old).hexdigest() == '123d0f355757e31cd51fd3ed081d1b05d6165702b38224e26863218c2e18282b'
 baseline = json.loads(json.dumps(metadata))
 baseline['height'] = 6656
+baseline['animations'].pop('volcanoLarge')
+baseline['animations'].pop('armageddonSparkle')
 baseline['animations'].pop('hypnotise')
 assert hashlib.sha256(json.dumps(baseline, separators=(',', ':')).encode()).hexdigest() == '8e43389fe9610e70fcedbbd8fe63b11d4addf9a001378225ee5ce273c5b83fdb'
 

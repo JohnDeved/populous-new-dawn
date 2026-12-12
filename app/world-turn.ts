@@ -311,6 +311,7 @@ import { createFlatten, stepFlatten, type Flatten } from './flatten.ts'
 import { createErosion, stepErosion, type Erosion } from './erosion.ts'
 import { createFirestorm, stepFirestorm, type Firestorm } from './firestorm.ts'
 import { createEarthquake, stepEarthquake, type Earthquake } from './earthquake.ts'
+import { advanceVolcanoChild, emitVolcanoChild } from './live-volcano.ts'
 import { createVolcano, stepVolcano, type Volcano } from './volcano.ts'
 import { stepLiveTornado, stepLiveTornadoPerson, stepTornadoTimber } from './tornado-runtime.ts'
 import {
@@ -785,6 +786,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       if (!alive) fx.duration = fx.age
     }
     if (fx.convertWild && !stepLiveConvertWild(w, fx)) fx.duration = fx.age
+    if (fx.volcanoFlight) advanceVolcanoChild(w, fx)
     if (fx.volcano) {
       const cellOf = (p: Point) => {
         const position = nativePosition(w, p)
@@ -796,7 +798,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         w.effects.at(-1)!.team = fx.team
       }
       // ponytail: reuse live fire/trail effects until the downstream native
-      // rock, fireball, lava-gloop and camera-shake controllers are recovered.
+      // rock, lava-gloop and camera-shake controllers are recovered.
       const alive = stepVolcano(w.land, fx.volcano, w, {
         sound: cue => sound(w, cue, fx),
         shake: () => {},
@@ -817,12 +819,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         },
         rock: position => visible(position, 8),
         fireball: (position, large) =>
-          createFire(w, browserPosition(position), {
-            size: large ? 32 : 16,
-            snap: false,
-            smoke: false,
-            turns: large ? 30 : 18,
-          }),
+          emitVolcanoChild(w, teamForTribe(fx.volcano!.tribe), position, large),
         gloop: position => visible(position, 6),
         burst: position => {
           createFire(w, browserPosition(position), {

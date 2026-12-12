@@ -14,7 +14,7 @@ OLD_HEIGHT = 6656
 OLD_METADATA = '8e43389fe9610e70fcedbbd8fe63b11d4addf9a001378225ee5ce273c5b83fdb'
 OLD_PIXELS = '123d0f355757e31cd51fd3ed081d1b05d6165702b38224e26863218c2e18282b'
 # Later append-only rows, each verified by its own importer's --check.
-LATER_APPENDS = ('armageddonSparkle',)
+LATER_APPENDS = ('armageddonSparkle', 'volcanoLarge')
 
 
 def sha(data):
