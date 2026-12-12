@@ -66,6 +66,7 @@ export function clearTaskBindings(w: World, u: Unit, preserveOrders = false) {
   u.casting = null
   u.fighting = false
   u.directFire = undefined
+  u.directWait = undefined
   clearFightAssignment(u)
   u.idleTurns = 0
 }

@@ -2,7 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { cast, command, createWorld, setSelection, tick } from '../app/model.ts'
 import { createGameStore } from '../app/game-store.ts'
-import { directFireFrame, unitRenderAnimationSource } from '../app/unit-animation-source.ts'
+import {
+  directFireFrame,
+  directWaitFrame,
+  unitRenderAnimationSource,
+} from '../app/unit-animation-source.ts'
 
 function train() {
   const w = createWorld(10, 'scalable')
@@ -41,6 +45,7 @@ test('Mission 10 direct order from the low bank cannot fire across the cliff', (
     assert.equal(u.target, enemy.id)
     assert.equal(u.fighting, false)
     assert.equal(u.directFire, undefined)
+    assert.equal(u.directWait, undefined)
     assert.deepEqual(shots(w), [])
   }
   assert.equal(u.cooldown, 0)
@@ -114,6 +119,48 @@ test('Mission 10 training and Ctrl-click fire twice after Land Bridge, with a mi
   assert.equal(u.directFire, undefined)
   assert.equal(u.fighting, false)
   assert.ok(shots(w).length, 'replacement cancels the pose and leaves projectiles in flight')
+
+  // Return to the live mid-shot checkpoint and replace the order during reload.
+  assert.ok(store.loadCheckpoint())
+  const branch = store.getWorld()
+  for (let i = 0; i < 12; i++) tick(branch, 1 / 12)
+  const person = shooter(branch)
+  setSelection(branch, [person.id])
+  assert.ok(command(branch, { x: 6, z: -7.5 }))
+  tick(branch, 1 / 12)
+  setSelection(branch, [person.id])
+  assert.ok(
+    command(
+      branch,
+      branch.units.find(t => t.id === enemy.id),
+      { ctrlKey: true }
+    )
+  )
+  assert.equal(person.directFire, undefined)
+  assert.equal(Math.round(person.cooldown * 12), 10)
+  const framesBeforeLaunch = []
+  for (let i = 0; i < 10; i++) {
+    tick(branch, 1 / 12)
+    assert.equal(person.native.commandStatus, 28)
+    assert.equal(person.fighting, true)
+    assert.equal(person.directFire, undefined)
+    assert.deepEqual(shots(branch), [])
+    assert.ok(person.directWait)
+    framesBeforeLaunch.push(directWaitFrame(branch, person.directWait))
+  }
+  assert.deepEqual(framesBeforeLaunch, [0, 1, 1, 2, 2, 3, 3, 4, 4, 5])
+  tick(branch, 1 / 12)
+  assert.equal(person.directWait, undefined)
+  assert.equal(person.directFire.turn, branch.turn)
+  assert.equal(shots(branch).length, 2)
+})
+
+test('phase 45 keeps the incoming frame and wraps the idle cycle and logical clock', () => {
+  const wait = { target: 2, turn: 0xfffffffe, frame: 3 }
+  assert.deepEqual(
+    Array.from({ length: 9 }, (_, i) => directWaitFrame({ turn: (wait.turn + i) >>> 0 }, wait)),
+    [3, 4, 4, 5, 5, 0, 0, 1, 1]
+  )
 })
 
 test('0051a2a0 and 004ee7b0 fire for five visits, then wait for the tracked projectile', () => {
