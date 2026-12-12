@@ -6247,18 +6247,23 @@
     {
       "address": "004673b0",
       "status": "partial",
-      "scope": "Emit the ordinary direction-zero selection edge as two tile-23 triangles",
+      "scope": "Emit the direction-zero selection edge and select the battlefield Spy disguise palette",
       "sources": [
         "app/drag-border.ts",
-        "app/drag-overlay.ts"
+        "app/drag-overlay.ts",
+        "app/scene-entities.ts"
       ],
       "evidence": [
         "decomp/generated/004673b0.c",
+        "decomp/research/spy-palette-clock.md",
+        "scripts/check-native-spy-palette.py",
+        "scripts/check-browser-spy-palette.mjs",
+        "tests/animation-source-render-view.test.mjs",
         "scripts/check-native-drag-border.py",
         "tests/fixtures/drag-border.json",
         "tests/live-selection-native-edge.test.mjs"
       ],
-      "limits": "The retained original polygon dispatcher emits type 0x1c edge vertices with a supplied cache. The actual browser overlay CPU adapter reproduces one compared lower-half tile-23 edge after normalized clip/atlas transforms, with the clipped triangle and camera supplied. Not raw drag input, mesh generation, corners, other renderer classes, ordering, GPU output or full raster dispatch."
+      "limits": "The Spy probe stops before layer lookup. The retained original polygon dispatcher emits type 0x1c edge vertices with a supplied cache. The actual browser overlay CPU adapter reproduces one compared lower-half tile-23 edge after normalized clip/atlas transforms, with the clipped triangle and camera supplied. Not raw drag input, mesh generation, corners, other renderer classes, ordering, GPU output or full raster dispatch."
     },
     {
       "address": "0046c340",

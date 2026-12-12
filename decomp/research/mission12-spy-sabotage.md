@@ -14,7 +14,7 @@ The hash-verified executable separates the two player actions:
 
 Class-1/model-5 initialization at `004d23d0` stores `realTribe << 6` in person byte `+0xb2`. Command 16 dispatches to `004de760`, which stores `targetTribe << 6 | 63`. The prefix of `004d32b0` decrements the low six bits once per person update, so the target becomes the apparent tribe after 63 updates.
 
-`004de720` returns the real tribe while the countdown is nonzero and the target afterward. Player rendering at `0041e5b0` flashes the target palette while `(offset_counter_2 & 2) == 0` and the real palette otherwise; a completed disguise holds the target palette. The unit remains model 5.
+`004de720` returns the real tribe while the countdown is nonzero and the target afterward. Player globe rendering at `0041e5b0` and the [battlefield path](spy-palette-clock.md) at `00468ca8` flashes the target palette while `(offset_counter_2 & 2) == 0` and the real palette otherwise; a completed disguise holds the target palette. The unit remains model 5.
 
 ## Sabotage lifecycle
 

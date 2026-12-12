@@ -128,15 +128,17 @@ test('Spy sabotage shares source136 while all real/disguised tribes select origi
       setPose(input, 136, 22)
       for (let target = 0; target < 4; target++)
         for (const pending of [false, true])
-          for (const frame of [0, 2]) {
-            input.unit.native.disguise = (target << 6) | Number(pending)
-            input.fixture.clock.animationFrame = frame
-            const apparent = target !== owner && (!pending || frame === 0) ? target : owner,
-              group = assertNativeFrame(input, 136, 0, 0, 22)
-            assert.equal(group.userData.owner, apparent)
-            assert.deepEqual(group.userData.layers.filter(layer => layer.visible)
-              .map(layer => input.units.pieces[layer.userData.piece].source), pieces[apparent])
-          }
+          for (const turn of [0, 1, 2, 3])
+            for (const frame of [0, 2]) {
+              input.unit.native.disguise = (target << 6) | Number(pending)
+              input.world.turn = turn
+              input.fixture.clock.animationFrame = frame
+              const apparent = pending && turn >= 2 ? owner : target,
+                group = assertNativeFrame(input, 136, 0, 0, 22)
+              assert.equal(group.userData.owner, apparent)
+              assert.deepEqual(group.userData.layers.filter(layer => layer.visible)
+                .map(layer => input.units.pieces[layer.userData.piece].source), pieces[apparent])
+            }
     }
   } finally {
     input.fixture.close()
