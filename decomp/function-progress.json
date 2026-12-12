@@ -512,19 +512,25 @@
     },
     {
       "address": "00407060",
-      "status": "missing",
+      "status": "partial",
       "scope": "Sink and retire a used Temple Vault after its closing morph",
       "sources": [
         "app/vault.ts",
-        "app/scene-entities.ts"
+        "app/scene-entities.ts",
+        "app/world-turn.ts",
+        "app/game-store.ts"
       ],
       "evidence": [
         "decomp/generated/00407060.c",
         "decomp/generated/0043c7a0.c",
         "decomp/generated/00403280.c",
-        "engineering/function-audit-p51.md"
+        "engineering/function-audit-p51.md",
+        "decomp/research/vault-retirement.md",
+        "scripts/check-native-vault-retirement.py",
+        "tests/vault-descent.test.mjs",
+        "scripts/local-render/mission3-vault-retirement.mjs"
       ],
-      "limits": "Authored M3 Vault 92 remains in the world 600 turns after closing; Temple unlock still succeeds. No native execution, mesh measurement or browser pixel comparison."
+      "limits": "Mission 3 closes the Temple Vault, resumes its descent through Load and removes its footprint and mesh while retaining the reward. The comparison supplies the entry and sound boundary. Other Vault shapes and original rendering remain open."
     },
     {
       "address": "00407150",
@@ -1642,14 +1648,20 @@
       "address": "00419a60",
       "evidence": [
         "decomp/generated/00419a60.c",
-        "engineering/function-audit-p62.md"
+        "engineering/function-audit-p62.md",
+        "decomp/research/portrait-camera.md",
+        "scripts/check-native-portrait-camera.py",
+        "tests/portrait-camera.test.mjs",
+        "scripts/local-render/mission1-portrait-camera.mjs"
       ],
-      "limits": "The original stock key reaches a mode-3 request and a native consumer. The actual port key handler ignores it with positive ordinary zoom and modal suppression controls. No exact native trajectory, rebinding or regular zoom claim.",
+      "limits": "Mission 1 Backslash requests mode 3 after portrait registration of the stationary Shaman. Native comparisons use supplied terrain and camera visits. Moving or mounted targets, other register writers and exact frame timing remain open.",
       "scope": "Request the original mode-3 camera transition on ordinary Backslash",
       "sources": [
-        "app/scene-input-runtime.ts"
+        "app/scene-input-runtime.ts",
+        "app/portrait-camera.ts",
+        "app/scene-camera-runtime.ts"
       ],
-      "status": "missing"
+      "status": "partial"
     },
     {
       "address": "0041a4f0",
@@ -2063,22 +2075,27 @@
     },
     {
       "address": "0041e460",
-      "status": "missing",
+      "status": "partial",
       "scope": "Submit an ordinarily initialized regular fight marker to the globe draw queue",
       "sources": [
         "app/combat-runtime.ts",
-        "app/globe-renderer.ts"
+        "app/globe-renderer.ts",
+        "app/world-turn.ts"
       ],
       "evidence": [
         "decomp/generated/0041e460.c",
         "decomp/generated/0041deb0.c",
-        "engineering/function-audit-p132.md"
+        "engineering/function-audit-p132.md",
+        "decomp/research/globe-regular-fight.md",
+        "scripts/check-native-globe-fight.py",
+        "tests/globe-fight.test.mjs",
+        "scripts/local-render/mission23-globe-fight.mjs"
       ],
-      "limits": "The original class-10/model-8 initializer sets the special globe admission flag. Actual port fight allocation under supplied M10 combat admission yields no change in globe Canvas submission, with seen and unseen controls. No native execution, natural encounter, or pixel claim."
+      "limits": "Mission 23 displays the regular fight icon across all eight phases in World View. The probe intercepts final submission. Other fight initializers, outer traversal and original pixels remain open."
     },
     {
       "address": "0041e4e0",
-      "status": "missing",
+      "status": "partial",
       "scope": "Submit admitted Swarm particle offsets to the globe draw queue",
       "sources": [
         "app/world-effects.ts",
@@ -2088,9 +2105,13 @@
       "evidence": [
         "decomp/generated/0041e4e0.c",
         "decomp/generated/0041deb0.c",
-        "engineering/function-audit-p132.md"
+        "engineering/function-audit-p132.md",
+        "decomp/research/globe-swarm.md",
+        "scripts/check-native-globe-swarm.py",
+        "tests/globe-swarm.test.mjs",
+        "scripts/local-render/mission10-globe-swarm.mjs"
       ],
-      "limits": "Actual supplied M1 Swarm cast yields 60 children and no overview submission; a nearby spell trail is a positive control. The separate ground-view effect is hidden in overview. No claim about native pixel or offset equivalence."
+      "limits": "Mission 10 World View draws the center and five offsets per visible Swarm child and clears them at expiry. The test compares canvas draws at the tested resolution. Outer traversal and original pixels remain open."
     },
     {
       "address": "0041e560",
@@ -2170,7 +2191,7 @@
     },
     {
       "address": "0041efb0",
-      "status": "missing",
+      "status": "partial",
       "scope": "Draw the original filled globe overlay for a visible non-player Tower",
       "sources": [
         "app/globe-renderer.ts",
@@ -2180,13 +2201,16 @@
         "decomp/generated/0041efb0.c",
         "decomp/generated/0041d730.c",
         "decomp/research/globe-nonplayer-tower-fill-gap.md",
-        "tests/world-globe.test.mjs"
+        "tests/world-globe.test.mjs",
+        "scripts/check-native-globe-tower.py",
+        "tests/globe-tower-fill.test.mjs",
+        "scripts/local-render/mission2-globe-tower.mjs"
       ],
-      "limits": "Controlled authored Mission 2 submits the Tower icon and footprint but not the native 32-wedge fan. Not a missing Tower marker, browser-pixel measurement, native renderer execution or arbitrary mode claim."
+      "limits": "Mission 2 World View fills a visible Green Tower using the original fog and wedge rules. Native comparisons intercept the final triangle queue. Cross-tribe ordering, general object traversal and original pixels remain open."
     },
     {
       "address": "0041f160",
-      "status": "missing",
+      "status": "partial",
       "scope": "Emit the local Preacher-occupied Tower range outline in globe overview",
       "sources": [
         "app/globe-renderer.ts"
@@ -2194,9 +2218,13 @@
       "evidence": [
         "decomp/generated/0041f160.c",
         "decomp/generated/0041d730.c",
-        "engineering/function-audit-p49.md"
+        "engineering/function-audit-p49.md",
+        "decomp/research/globe-local-preacher.md",
+        "scripts/check-native-globe-tower.py",
+        "tests/globe-tower-preacher.test.mjs",
+        "scripts/local-render/mission10-globe-preacher.mjs"
       ],
-      "limits": "Actual M10 command fills Tower slot zero and changes the icon, but controlled marker rendering omits the range quads. Separate painter control emits 32. No native pixels, missing icon or enemy fan claim."
+      "limits": "Mission 10 draws a steady radius 0x500 outline for a live Preacher in the first local Tower slot. The native comparison intercepts final submissions. Construction membership, cross-tribe ordering and original pixels remain open."
     },
     {
       "address": "0041f370",
@@ -4238,7 +4266,7 @@
     },
     {
       "address": "0043d0e0",
-      "status": "missing",
+      "status": "partial",
       "scope": "Reissue a compatible saved friendly Hut entry when the ordinary Brave queue empties",
       "sources": [
         "app/live-movement.ts",
@@ -4247,9 +4275,12 @@
       ],
       "evidence": [
         "decomp/generated/0043d0e0.c",
-        "decomp/research/2026-12-06-saved-hut-resume-assessment.md"
+        "decomp/research/2026-12-06-saved-hut-resume-assessment.md",
+        "decomp/research/saved-hut-entry.md",
+        "scripts/check-native-saved-hut-entry.py",
+        "tests/saved-hut-entry.test.mjs"
       ],
-      "limits": "Controlled Mission 2 queue-end case satisfies applicable native command-8 conditions, but the live port goes idle with no replacement. Friendly, enemy, and no-location arms verified; saved location and terminating order supplied, not a natural work-history replay or all resumption behavior."
+      "limits": "Mission 2 resumes a saved friendly Hut entry at ordinary Brave queue exhaustion and retains that behavior across a checkpoint. Other building controllers, vehicle recovery and matching native combat timing remain open."
     },
     {
       "address": "0043d2f0",
@@ -4299,7 +4330,7 @@
     },
     {
       "address": "0043d7d0",
-      "status": "missing",
+      "status": "partial",
       "scope": "Flag a building footprint challenged by an eligible enemy on foot",
       "sources": [
         "app/live-command.ts",
@@ -4308,9 +4339,12 @@
       ],
       "evidence": [
         "decomp/generated/0043d7d0.c",
-        "engineering/function-audit-p53.md"
+        "engineering/function-audit-p53.md",
+        "decomp/research/challenged-footprint.md",
+        "scripts/check-native-challenged-footprint.py",
+        "tests/challenged-footprint.test.mjs"
       ],
-      "limits": "Controlled authored Mission 1 Hut with hostile corner-cell witness, outside and allied controls. Ground and direct selection miss the challenged bit although the context chooser consumes it. Not full command or combat parity."
+      "limits": "Mission 10 uses the registered on-foot enemy footprint when choosing an order. Native comparisons supply cell chains and alliances. Unregistered actors, manual commands and full native execution of the resulting order remain open."
     },
     {
       "address": "0043e8e0",
@@ -4399,16 +4433,20 @@
     },
     {
       "address": "00443260",
-      "status": "missing",
+      "status": "partial",
       "scope": "Clear selection after a successful game load",
       "sources": [
-        "app/game-store.ts"
+        "app/game-store.ts",
+        "app/page.tsx"
       ],
       "evidence": [
         "decomp/generated/00443260.c",
-        "engineering/function-audit-p109.md"
+        "engineering/function-audit-p109.md",
+        "decomp/research/active-selection-on-load.md",
+        "scripts/check-native-load-selection.py",
+        "tests/checkpoint-active-selection.test.mjs"
       ],
-      "limits": "The original clears selection bits across rebuilt tribe lists before rebuilding the group. The port restores the selected Shaman instead. This is not a general save/load or movement assessment."
+      "limits": "Both Mission 2 Load paths clear the active roster and selection bits on success while preserving numbered groups and existing orders. The native probe supplies read results and lists. Serialized selection, vehicle-only lists and native order cleanup remain open."
     },
     {
       "address": "00443b40",
@@ -4989,7 +5027,7 @@
     },
     {
       "address": "0044b100",
-      "status": "missing",
+      "status": "partial",
       "scope": "Immediate tooltip reset after ordinary secondary release",
       "sources": [
         "app/scene-input-runtime.ts",
@@ -4998,9 +5036,13 @@
       ],
       "evidence": [
         "decomp/generated/0044b100.c",
-        "engineering/function-audit-p55.md"
+        "engineering/function-audit-p55.md",
+        "decomp/research/tooltip-release.md",
+        "scripts/check-native-tooltip-release.py",
+        "tests/hut-tooltip-controller.test.mjs",
+        "scripts/local-render/mission1-tooltip-release.mjs"
       ],
-      "limits": "Actual matching right release cancels Blast and notifies once but retains the tooltip category, key and dwell. Does not measure any subsequent painted frame."
+      "limits": "Mission 1 placement cancellation resets hover state before notification and restarts dwell. Original spell cancellation leaves tooltip fields alone. Native OS input delivery and exact frame timing remain open."
     },
     {
       "address": "0044c650",
