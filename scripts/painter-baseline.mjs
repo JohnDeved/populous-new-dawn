@@ -14,16 +14,24 @@ export function preparePainterBaseline(commit = painterBaselineCommit) {
   writeFileSync(new URL('.tools/performance/painter-baseline.ts', root), source)
 }
 
-export async function installPainterBaseline(page) {
-  await page.evaluate(async () => {
-    const { Painter } = await import('/.tools/performance/painter-baseline.ts')
+export async function installPainterBaseline(
+  page,
+  moduleUrl = '/.tools/performance/painter-baseline.ts'
+) {
+  await page.evaluate(async url => {
+    const { Painter } = await import(url)
     const s = window.testScene
-    window.painters = [new Painter(s.view), s.view.painter]
+    const baseline = new Painter(s.view)
+    // e3c6cdb called renderer.render directly in scene.ts. The scene's
+    // onAfterRender still invokes the selected painter’s own cleanup.
+    if (!('render' in baseline))
+      baseline.render = (renderer, scene, camera) => renderer.render(scene, camera)
+    window.painters = [baseline, s.view.painter]
     window.selectPainter = optimized => {
       s.view.painter = window.painters[Number(optimized)]
       s.view.painter.landFlags = s.world.land.flags
       s.view.painter.cells = s.world.objectCells
       s.view.uniforms.nativePainter.value = s.view.painter.texture
     }
-  })
+  }, moduleUrl)
 }
