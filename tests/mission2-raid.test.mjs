@@ -44,7 +44,7 @@ function launchObservedRaid() {
   assert.equal(w.ai.tasks.some(task => task.flags & 1 && task.type === 20), false,
     'cohort observation is armed before any raid recruitment')
   let raid = null, target = null, originalMembers = null
-  const originalUnits = new Map(), admittedMembers = []
+  const originalUnits = new Map(), admittedMembers = [], approach = []
   const registeredOwner = id => {
     const unit = w.units.find(unit => unit.id === id && unit.hp > 0),
       person = w.objectCells.objects.get(id)
@@ -67,6 +67,7 @@ function launchObservedRaid() {
       assert.deepEqual(raid.quotas, [0, 100, 0, 0, 0, 0], 'the authored raid requests Warriors first')
     }
     assert.equal(active[0], raid, 'the same task remains active')
+    if (raid.fallback !== approach.at(-1)) approach.push(raid.fallback)
     assert.equal(raid.target, target, 'the same camp remains the attack target')
     assert.deepEqual(raid.members.slice(0, admittedMembers.length), admittedMembers,
       'recruitment retains every previously admitted original member')
@@ -130,6 +131,7 @@ function launchObservedRaid() {
     }
     return true
   }, 2000)
+  assert.deepEqual(approach, [0, 18, 14], 'staging and regroup occur before combat')
   return { w, raid, originalMembers, originalUnits, registeredOwner }
 }
 
@@ -137,15 +139,30 @@ test('Mission 2 naturally earns Matak kills and launches the organized raid', ()
   launchObservedRaid()
 })
 
-test('Mission 2 combat casualty removes only the dead original owner and credits its death tick', () => {
+test('a lone Warrior now falls to the original raid without earning kill credit', () => {
   const { w, raid, originalMembers, originalUnits, registeredOwner } = launchObservedRaid()
-  // Use a genuinely trained Warrior rather than assuming a lone Brave wins
-  // the changed post-cast RNG sequence. No health, cohort or combat is injected.
-  // Death is permitted only with its actual cleanup and credit.
   select(w, 'warrior')
   const defender = w.units.find(unit => unit.id === w.selected[0])
   assert.ok(defender)
   setSelection(w, [defender.id])
+  const credits = w.killCredits[0][3]
+  assert.ok(command(w, originalUnits.get(originalMembers[0])))
+  stepUntil(w, () => defender.hp <= 0, 5000)
+  assert.equal(w.turn, 3908)
+  assert.equal(w.units.includes(defender), false)
+  assert.equal(w.objectCells.objects.has(defender.id), false)
+  assert.equal(w.killCredits[0][3], credits)
+  assert.deepEqual(raid.members, originalMembers)
+  for (const id of originalMembers) assert.equal(registeredOwner(id).unit, originalUnits.get(id))
+})
+
+test('Mission 2 combat casualty removes only the dead original owner and credits its death tick', () => {
+  const { w, raid, originalMembers, originalUnits, registeredOwner } = launchObservedRaid()
+  // The lone Warrior loses above. Send the first two trained Warriors
+  // against the same target without supplying health, cohort or combat.
+  select(w, 'warrior')
+  setSelection(w, w.selected.slice(0, 2))
+  assert.equal(w.selected.length, 2)
   assert.ok(command(w, originalUnits.get(originalMembers[0])))
   let casualty = null
   const fallbacks = [raid.fallback]
@@ -177,12 +194,10 @@ test('Mission 2 combat casualty removes only the dead original owner and credits
       }
     }
   }
-  assert.notEqual(casualty, null, 'a real original-cohort casualty must be observed')
+  assert.equal(casualty, originalMembers[0], 'the targeted original member must be the casualty')
+  assert.equal(w.turn, 3300)
   assert.equal(raid.phase, 16)
-  // With Green's command-25 marker patrol cycling, the cohort meets combat on its
-  // outbound march (phase 10 -> 15 attack branch), so no regroup leg (fallback 14)
-  // runs and the staging fallback 18 is still current.
-  assert.deepEqual(fallbacks, [18], 'the original cohort attacked from its outbound march; casualty does not regroup it')
+  assert.deepEqual(fallbacks, [14], 'the casualty does not send the original cohort back to regroup')
   assert.ok(raid.flags & 1)
 })
 

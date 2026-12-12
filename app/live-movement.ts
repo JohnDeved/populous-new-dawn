@@ -3,7 +3,7 @@ import { terrainPointHeight } from './native-terrain.ts'
 import { guardPostCell, guardPostCellObjects } from './guard-posts.ts'
 import { departVehiclePerson } from './vehicle-unload.ts'
 import { populationCeiling } from './capacity-policy.ts'
-import { buildingPose } from './building-shapes.ts'
+import { buildingFootprintCells, buildingPose } from './building-shapes.ts'
 import { liveBuildingShape } from './live-building-shapes.ts'
 import { clearTaskBindings, releaseTasks } from './world-tasks.ts'
 import {
@@ -61,6 +61,7 @@ import {
   stopPersonMovement,
 } from './person-state.ts'
 import {
+  acceptsPersonOrder,
   currentPersonOrder,
   emptyPersonOrder,
   allocatePersonOrder,
@@ -1142,6 +1143,60 @@ export function stopLivePatrols(w: World, tribe: number) {
   return count
 }
 
+// 0043d0e0 after a temporary response. A queued player order wins first.
+// Only reconstruct command 8 for a completed Hut. Saved vehicles, unfinished
+// construction and other building controllers have separate admission rules.
+function resumeSavedHut(w: World, p: LivePerson) {
+  if (!p.orderLocation || p.vehicle || p.savedVehicle) return false
+  const packed = p.orderLocation - 1
+  const cell = ((packed & 254) >> 1) + ((packed & 0xfe00) >> 2)
+  const id = w.land.buildingIds[cell] & 1023
+  const consume = () => {
+    p.orderLocation = 0
+    p.flags3 = (p.flags3 & ~0x2000000) >>> 0
+  }
+  if (!id || !(w.land.flags[cell] & 512)) {
+    if (!id && !(w.land.flags[cell] & 512)) consume()
+    return false
+  }
+  // A scalable handle can share the ten terrain bits with a distant Hut.
+  const hut = w.buildings.find(
+    b =>
+      (b.id & 1023) === id &&
+      b.kind === 'hut' &&
+      b.hp > 0 &&
+      b.progress === 1 &&
+      !b.preparation &&
+      (b.damageState?.state ?? 2) === 2 &&
+      buildingFootprintCells(buildingPose(b)).includes(cell)
+  )
+  if (!hut) return false
+  consume()
+  if (hut.team !== teamForTribe(p.tribe)) return false
+  if (p.flags2 & 0x800000) {
+    // 0040a3f0 checks the occupied terrain, even if the cached handle differs.
+    const here = ((p.y & 65535) >> 9) * 128 + ((p.x & 65535) >> 9)
+    if (
+      w.land.flags[here] & 512 &&
+      (w.land.buildingIds[here] & 1023) === id &&
+      buildingFootprintCells(buildingPose(hut)).includes(here)
+    )
+      return false
+  }
+  const index = allocatePersonOrder(w.buildingOrders)
+  if (!index || !acceptsPersonOrder(p, 8)) return false
+  p.commandCursor = 0
+  prepareBuildingEntryOrder(
+    w.buildingOrders.records[index],
+    hut.id,
+    0,
+    0x20,
+    !!((hut.admission?.activity ?? 0) & 0x8000)
+  )
+  attachPersonOrder(w.buildingOrders, p, index, 0, orderEffects(w))
+  return true
+}
+
 // Shared native state-10 completion: entry and movement advance the same queue.
 export function stepLiveOrderQueue(
   w: World,
@@ -1205,7 +1260,7 @@ export function stepLiveOrderQueue(
         advancePersonOrder(w.buildingOrders, p, {
           remove,
           resumeVehicle,
-          resumeBuilding: () => false,
+          resumeBuilding: () => resumeSavedHut(w, p),
           // 0x436870 only rewrites command 31; ground/head queues do not use it.
           prepareNext: () => {
             const slot = p.commandCursor,
