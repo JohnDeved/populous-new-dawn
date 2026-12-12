@@ -7,6 +7,15 @@ import { checkFrameExport, m2NativePointerTarget } from './frame-export.mjs'
 import { checkpointCodec } from './checkpoint-codec.mjs'
 import originalMessages from '../../app/original-messages.json' with { type: 'json' }
 
+// Render the two introductions at desktop size above the compact notice breakpoint.
+// Both public Load clicks and the callback checks still run at 1440×1000.
+export async function setCampaignViewport(page, size = { width: 960, height: 540 }) {
+  await page.setViewportSize(size)
+  const actual = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
+  assert.deepEqual(actual, size)
+  return actual
+}
+
 export const m2FunctionalLimitMs = 45000
 
 // Compact startup includes real checkpoint admission, modal ownership and guard
@@ -370,6 +379,7 @@ export default async function runM2Functional({ browser, url, output, fixture, c
     )
     report.loadBoundaryMatched = true
     stage('load-boundary-matched')
+    if (campaignCallbacks) report.introViewport = await setCampaignViewport(page)
     await bindGame(page)
     stage('scene-bound')
     // Scene binding can precede the campaign script's first flyby and React's
@@ -467,9 +477,10 @@ export default async function runM2Functional({ browser, url, output, fixture, c
       compactBudget.enterExercise()
     }
     if (campaignCallbacks) {
+      assert.deepEqual(report.before.viewport, [admissionViewport.width, admissionViewport.height])
       const { checkCampaignMessageOwnership } = await import('./campaign-message-ownership.mjs')
       report.campaignMessageOwnership = {}
-      await checkCampaignMessageOwnership({ page, output, stage, report: report.campaignMessageOwnership, messageReady: m2AuthoredMessageReady, expectedText: originalMessages.messages[102].text })
+      await checkCampaignMessageOwnership({ page, admissionViewport, output, stage, report: report.campaignMessageOwnership, messageReady: m2AuthoredMessageReady, expectedText: originalMessages.messages[102].text })
     } else if (pickingPaths) {
       const { checkExpandedPickingPaths } = await import('./compact-message-layout.mjs')
       report.pickingPaths = {}

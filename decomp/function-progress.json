@@ -487,14 +487,17 @@
       "status": "partial",
       "scope": "Launch the sampled completed Boat House boat through the ordinary turn",
       "sources": [
-        "app/world-turn.ts"
+        "app/world-turn.ts",
+        "app/live-boat-workshop.ts"
       ],
       "evidence": [
         "decomp/generated/00406600.c",
         "scripts/check-native-boat-house.py",
-        "tests/boat-house-launch.test.mjs"
+        "tests/boat-house-launch.test.mjs",
+        "scripts/check-native-boat-workpiece.py",
+        "decomp/research/2026-12-06-boat-house-workpiece-assessment.md"
       ],
-      "limits": "The timed ordinary launch uses the modeled exit cell and distinguishes the sampled computer ejection and retained human passengers. Native allocations, rotated-flow completeness and occupancy edges are excluded."
+      "limits": "The funded Boat House shows a workpiece with two residents and an available worker. Sampled launch covers computer ejection and human passenger retention. Allocation failure, rotated flows and occupancy edges remain open."
     },
     {
       "address": "00406f40",
@@ -14960,9 +14963,10 @@
     },
     {
       "address": "004fa530",
-      "status": "missing",
+      "status": "partial",
       "scope": "Initialize and expose the separate prelaunch workpiece for a working two-resident Boat House",
       "sources": [
+        "app/live-boat-workshop.ts",
         "app/world-turn.ts",
         "app/scene-entities.ts"
       ],
@@ -14970,9 +14974,12 @@
         "decomp/generated/004fa530.c",
         "decomp/generated/00406600.c",
         "scripts/check-native-workshop-marker.py",
-        "decomp/research/2026-12-06-boat-house-workpiece-assessment.md"
+        "decomp/research/2026-12-06-boat-house-workpiece-assessment.md",
+        "scripts/check-native-boat-workpiece.py",
+        "tests/boat-workpiece.test.mjs",
+        "scripts/local-render/mission15-workpiece.mjs"
       ],
-      "limits": "Two separate original CPU boundaries verify allocation request and initialized descriptor; actual Mission 15 two-resident port has no prelaunch object or submitted mesh, but launches and submits the finished boat. No native world join, pixels, alternate workpiece or all class-6 construction claim."
+      "limits": "Boat House model 13 only. A building-owned workpiece uses the original stage counts. Other class 6 allocations can shift the phase. Pool exhaustion, general spatial behavior and original pixels remain unverified."
     },
     {
       "address": "004fa8f0",

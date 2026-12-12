@@ -359,7 +359,7 @@ import {
   type BuildingAdmission,
 } from './live-building-entry.ts'
 import { stepBuildingEntryClocks } from './training.ts'
-import { boatDriver, boatTimberCost } from './live-boat-workshop.ts'
+import { boatDriver, boatTimberCost, stepBoatWorkpiece } from './live-boat-workshop.ts'
 import {
   boardLiveVehicle,
   removeMissingVehiclePassengers,
@@ -1200,6 +1200,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
   for (const b of w.buildings) {
     if (b.hp <= 0) continue
     b.counter = (b.counter + 1) & 255
+    if (b.boatWorkpiece) stepBoatWorkpiece(w, b)
     if (b.attackReservation) stepAttackReservation(b.attackReservation, b.counter)
     if (b.damageState) stepBuildingShake(b.damageState, b.counter)
     if (b.admission) stepBuildingEntryClocks(b.admission, b.counter)
@@ -1236,12 +1237,15 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       stepLiveTraining(w, b)
     } else if ((b.kind === 'boatHouse' || b.kind === 'balloonHut') && inhabitants.length) {
       const balloon = b.kind === 'balloonHut'
-      const worker = balloon ? inhabitants[0] : boatDriver(b, inhabitants)
+      const worker = balloon ? inhabitants[0] : boatDriver(w, b, inhabitants)
       if (worker && (balloon ? ++b.timer >= 1000 : b.boatTimber! >= boatTimberCost)) {
         const pose = buildingPose(b),
           launch = buildingShapeCells(pose).find(cell => cell.mask & 16)
         if (launch) {
-          if (!balloon) b.boatTimber = 0
+          if (!balloon) {
+            b.boatTimber = 0
+            b.boatWorkpiece = null
+          }
           const x = short((((launch.index & 127) * 2 + 1) * 256) & 65535),
             y = short(((Math.floor(launch.index / 128) * 2 + 1) * 256) & 65535),
             direction = rules.terrainCategoryDirections[w.land.categories[launch.index] & 15],

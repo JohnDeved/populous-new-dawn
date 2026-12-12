@@ -249,6 +249,7 @@ export type Building = Point & {
   timer: number
   boatLaunched?: boolean
   boatTimber?: number
+  boatWorkpiece?: { counter: number; stage: number } | null
   foundation: number
   level: number
   logs: number
@@ -535,6 +536,7 @@ export type World = {
   units: Unit[]
   // Native class-4 allocation seed; legacy history cannot be inferred from IDs.
   vehicleAllocationSeed?: number
+  boatWorkpieceSeed?: number
   vehicles: Vehicle[]
   buildings: Building[]
   effects: Effect[]

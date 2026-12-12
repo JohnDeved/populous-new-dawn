@@ -256,7 +256,7 @@ export function addBuilding(
       : chooseBuildingObject(buildingModel({ kind, level: buildingLevel }), tribeForTeam(team), w),
     hp: buildingHp(kind),
     progress: complete ? 1 : 0,
-    ...(kind === 'boatHouse' ? { boatTimber: 0, dockLaneStart: null } : {}),
+    ...(kind === 'boatHouse' ? { boatTimber: 0, boatWorkpiece: null, dockLaneStart: null } : {}),
     timer: 0,
     foundation: 0,
     level: buildingLevel,
