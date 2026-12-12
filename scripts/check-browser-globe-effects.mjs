@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { chromium } from '@playwright/test'
-import { openGame, settleView, chooseSpell } from './browser-game.mjs'
+import { openGame, settleOpeningMessages, settleView, chooseSpell } from './browser-game.mjs'
 import { globeCircle } from '../app/globe.ts'
 import { lineQuad } from '../app/lightning.ts'
 const output = resolve(process.env.POPULOUS_GLOBE_ARTIFACTS ?? 'work/browser-globe-effects')
@@ -11,6 +11,8 @@ mkdirSync(output, { recursive: true })
 const browser = await chromium.launch({ headless: true })
 try {
   const { page, errors } = await openGame(browser)
+  // Mission 1 can open a blocking message after the flyby releases input.
+  await settleOpeningMessages(page)
   await page.evaluate(() => {
     const s = window.testScene
     cancelAnimationFrame(s.frame); s.world.speed = 0
