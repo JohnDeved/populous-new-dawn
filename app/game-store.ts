@@ -41,6 +41,17 @@ export type CheckpointReadStatus =
   | 'failed'
   | 'incompatible'
 
+function checkpointPeople(unit: World['units'][number]) {
+  return [
+    unit.native,
+    unit.flight,
+    unit.entry?.person,
+    unit.builder?.person,
+    unit.fight?.motion,
+    unit.resident?.person,
+  ]
+}
+
 // Normalize current runtime ownership/presentation after cloning. Despite the
 // established function name, this is not an older-save upgrader. Shipping store
 // boundaries require the current envelope and scalable schema before calling it.
@@ -62,14 +73,7 @@ export function migrateCheckpoint(world: World) {
     )
       shrine.reward = shrine.kind === 'vault' ? 'camp' : shrine.kind
   for (const unit of world.units)
-    for (const person of [
-      unit.native,
-      unit.flight,
-      unit.entry?.person,
-      unit.builder?.person,
-      unit.fight?.motion,
-      unit.resident?.person,
-    ])
+    for (const person of checkpointPeople(unit))
       if (person?.class === 1 && person.model >= 2 && person.model <= 7)
         person.flags3 = (person.flags3 | 0x40000) >>> 0
   syncLandscapeObjects(world)
@@ -427,6 +431,15 @@ export function createGameStore(
       requireCurrentCheckpoint(copy.world)
       const next = migrateCheckpoint(copy.world)
       rebuildCheckpointClearance(next, copy)
+      // 00443260 clears both selection bits on successful Load. Number groups
+      // and the previous selection survive, unlike an explicit deselect order.
+      next.selected = []
+      for (const unit of next.units)
+        for (const person of checkpointPeople(unit))
+          if (person) {
+            person.flags3 = (person.flags3 & ~128) >>> 0
+            if ('selectionFlags' in person) person.selectionFlags &= ~128
+          }
       replaceWorld(next)
       return true
     },
