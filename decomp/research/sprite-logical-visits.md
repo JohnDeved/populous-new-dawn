@@ -31,7 +31,7 @@ writes and current controller masks for preservation of the gate.
 
 `createLivePerson` and checkpoint restoration supply only the proved `0x40000`
 gate for models2–7. Existing movement interpolation keeps its current owner;
-`0x100` is not added. Wildmen/Angel and other families retain their existing path.
+`0x100` is not added. [Wild flight](animation-cadence.md#wild-flight-on-mission-13-214) now also uses this gate. Angel and other families retain their existing path.
 
 `advanceGame` partitions at every logical turn, including high-speed catch-up
 without presentation hooks. Its order is turn body, after-turn observer, queued

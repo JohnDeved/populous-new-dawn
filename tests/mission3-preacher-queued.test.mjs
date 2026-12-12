@@ -62,9 +62,9 @@ test('authored Mission 3 automatic sermon ends and completes its retained next w
   assert.ok(listenerSeen, 'an actual authored enemy listens during automatic32')
   assert.equal(person.immediateCommand, 0)
   assert.equal(w.buildingOrders.records[immediate].references, 0)
-  // The source-correct construction base moves the Temple/Hut settlement and
-  // changes listener arrivals. Keep the exact natural termination witness.
-  assert.equal(person.timer, 186, 'natural no-listener termination, not the 840-turn cutoff')
+  // Waiting for Vault selection before the return changes listener arrivals.
+  // Keep the exact natural termination witness.
+  assert.equal(person.timer, 192, 'natural no-listener termination, not the 840-turn cutoff')
   assert.ok(!w.units.some(u => u.native?.state === 23 && u.native.workTarget === preacher.id))
   assert.ok(journey.observation().events.length > 0, 'ordinary conversion preceded termination')
   assert.deepEqual(person.commands, queue)

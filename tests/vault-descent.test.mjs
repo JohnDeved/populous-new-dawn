@@ -9,8 +9,8 @@ import { buildingFootprintCells, buildingShapeCells } from '../app/building-shap
 import { nativePosition } from '../app/world-terrain-runtime.ts'
 import { liveBuildingModel } from '../app/live-building-shapes.ts'
 
-function start() {
-  const store = createGameStore()
+function start(io) {
+  const store = createGameStore(io)
   store.startMission(3)
   const world = finishLevelStart(store.getWorld())
   const vault = world.shrines.find(h => h.kind === 'vault' && h.reward === 'temple')
@@ -35,6 +35,79 @@ test('Mission 3 keeps an untouched Vault, its nine blocking cells and the unearn
   )
 })
 
+test('Mission 3 faces the Vault throughout prayer and stops on the first closing visit', async () => {
+  let saved
+  const io = {
+    read: async () => ({ checkpoint: structuredClone(saved), completed: [] }),
+    write: async (_, value) => {
+      saved = structuredClone(value)
+      return true
+    },
+  }
+  const { store, world: w, vault } = start(io)
+  const shaman = world => world.units.find(u => u.kind === 'shaman' && u.team === 'blue')
+  const u = shaman(w)
+  select(w, 'shaman')
+  assert.equal(command(w, vault), true)
+  const mask = buildingFootprintCells(vaultShapePose(vault))
+  const transitions = []
+  let prayer = 0,
+    closing = 0,
+    exitPosition,
+    restored
+  while (w.turn < 1140) {
+    step(w)
+    if (restored) step(restored)
+    const p = u.native
+    if (currentPersonOrder(w.buildingOrders, p)?.model !== 33) break
+    if (p.commandPhase !== transitions.at(-1)?.[0]) transitions.push([p.commandPhase, w.turn])
+    if (mask.includes((p.y >>> 9) * 128 + (p.x >>> 9))) assert.equal(vault.model, 153)
+    if (p.commandPhase === 2 || vault.morph?.to === 155) {
+      const praying = p.commandPhase === 2
+      assert.equal(p.speed, 0)
+      assert.equal(p.object, praying ? 744 : 424)
+      assert.deepEqual([p.heading, p.angle, p.turnAngle, p.flags2 & 128], [0, 0, 0, 128])
+      assert.equal(u.heading, Math.PI)
+      assert.equal(p.motionGroup, 0)
+      assert.equal(w.pathfinding.people.has(u.id), false)
+      if (praying) {
+        if (++prayer === 18) {
+          assert.equal(await store.saveCheckpoint(), true)
+          const reader = createGameStore(io)
+          assert.equal(await reader.restoreCheckpoint(), true)
+          assert.equal(reader.loadCheckpoint(), true)
+          restored = reader.getWorld()
+        }
+      } else {
+        closing++
+        exitPosition ??= [p.x, p.y]
+        assert.deepEqual([p.x, p.y], exitPosition)
+      }
+    }
+    if (restored) {
+      const loaded = shaman(restored).native
+      const pose = person => [person.commandPhase, person.angle, person.object, person.x, person.y]
+      assert.deepEqual(pose(loaded), pose(p))
+    }
+  }
+  assert.deepEqual(transitions, [
+    [1, 74],
+    [2, 536],
+    [3, 932],
+    [4, 972],
+    [5, 989],
+    [6, 1013],
+    [7, 1037],
+    [8, 1059],
+    [9, 1099],
+  ])
+  assert.equal(prayer, 396)
+  assert.equal(closing, 40)
+  assert.equal(w.unlockedTemple, true)
+  assert.equal(currentPersonOrder(w.buildingOrders, u.native), undefined)
+  assert.deepEqual(shaman(restored), u)
+})
+
 test('Mission 3 command 33 closes, marks the full shape, descends and releases only the spent building across Load', async () => {
   const { store, world: w, vault: v } = start()
   const mask = buildingFootprintCells(vaultShapePose(v)),
@@ -45,7 +118,7 @@ test('Mission 3 command 33 closes, marks the full shape, descends and releases o
   assert.equal(command(w, v), true)
   assert.equal(currentPersonOrder(w.buildingOrders, shaman.native).model, 33)
   while (w.turn < 1300 && v.morph?.to !== 155) step(w)
-  assert.equal(w.turn, 1061)
+  assert.equal(w.turn, 1060)
   const startTurn = w.turn
   assert.equal(nativePosition(w, v).h, 229)
   assert.equal(v.active, false)
@@ -133,7 +206,7 @@ test('reopening validates spent Vault state without altering a rejected checkpoi
   select(w, 'shaman')
   assert.equal(command(w, v), true)
   while (!v.descent && w.turn < 1300) step(w)
-  assert.equal(w.turn, 1101)
+  assert.equal(w.turn, 1100)
   assert.equal(await store.saveCheckpoint(), true)
   const fresh = createGameStore(io)
   assert.equal(await fresh.restoreCheckpoint(), true)
@@ -168,14 +241,14 @@ test('reopening validates spent Vault state without altering a rejected checkpoi
   // registered building and its footprint should have been removed.
   delete row.descent
   row.model = 152
-  row.morph = { from: 153, to: 155, started: 1061, duration: 40 }
+  row.morph = { from: 153, to: 155, started: 1060, duration: 40 }
   const old = createGameStore(io)
   assert.equal(await old.restoreCheckpoint(), false)
   assert.equal(old.getCheckpointReadStatus(), 'incompatible')
   assert.equal(old.loadCheckpoint(), false)
   assert.equal(writes, 1)
   assert.equal(row.model, 152)
-  assert.equal(row.morph.started, 1061)
+  assert.equal(row.morph.started, 1060)
   const closing = { from: 153, to: 155, started: saved.world.turn - 1, duration: 40 }
   for (const invalid of [
     { duration: 0 },
