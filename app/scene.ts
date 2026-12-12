@@ -128,6 +128,7 @@ import {
   lightningDrawVisit,
   makeFx,
   updateEffectsFrame,
+  spellHaloDrawVisit,
   updateSpellHalo,
 } from './scene-effects.ts'
 import {
@@ -285,7 +286,7 @@ export class GameScene {
   plans = new Map<number, THREE.Mesh>()
   placementState = ''
   range = new THREE.Group()
-  halo = { angle: 0 }
+  halo = { angle: 0, frame: 0 }
   hoveredSpell = 0
   mouse = new THREE.Vector2()
   pointer: Point | null = null
@@ -436,7 +437,10 @@ export class GameScene {
       this.worshipPresentation.visit()
     },
     presentationHidden: () => document.hidden,
-    drawVisit: () => lightningDrawVisit(this),
+    drawVisit: () => {
+      lightningDrawVisit(this)
+      spellHaloDrawVisit(this)
+    },
     messageBoxRequested: () => messageBoxRequested(this.world.messages),
   }
   templeResourceSnapshot: SharedAniblSnapshot | null = null
@@ -956,8 +960,8 @@ export class GameScene {
   animateLightning(mesh: THREE.Mesh, b: Lightning) {
     animateLightning(this, mesh, b)
   }
-  updateSpellHalo(frame: number) {
-    updateSpellHalo(this, frame)
+  updateSpellHalo() {
+    updateSpellHalo(this)
   }
   drawMinimap() {
     if (this.disposed) return

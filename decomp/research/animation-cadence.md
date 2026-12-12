@@ -361,6 +361,47 @@ launch or interruption. The probe omits the native level load, movement,
 target processing and full person scheduling. Other starting poses, vehicles,
 automatic orders, buildings and moving targets remain separate.
 
+## Spell halo draw visits (#214)
+
+In All missions → Mission 2, hover Blast, select it, move the pointer
+off the panel and press Space. At 6c49fd7e two draws with the same clock
+rotated the ring from 8 to 16. In the next 24 half intervals the scene
+clock advanced 12 times. Rotation advanced 192 units instead of 96 while
+the leading sprite advanced only six frames. Rotation followed display
+refresh and the sprite sequence followed a 12 Hz wall clock.
+
+[004a4450](../generated/004a4450.c) increments the sprite counter before
+[draw_main](../generated/004a4960.c). The ordinary landscape branch in
+[draw_1](../generated/00522570.c) reaches [draw_land](../generated/00467130.c).
+Space pause freezes its tick value. The call at 0046731c still reaches
+[00475a70](../generated/00475a70.c). A selected spell takes precedence
+over a hover. With neither, the ordinary on-foot branch returns before the
+angle increment. When eligible it adds eight to the angle once and queues
+85 points 24 angular units apart. The first sprite is 1466 plus the sprite
+counter modulo 12. Each successive point starts one frame further along.
+
+The scene uses the existing 24 Hz draw visits, including ordinary pause.
+It retains the counter modulo 12 across hidden draws. It advances the land
+angle only during eligible visits. Rendering an extra frame between visits
+samples the same angle and sprite sequence. The absolute original display
+rate and synchronization to an original campaign clock remain unverified.
+
+```sh
+node --test tests/spell-halo-clock.test.mjs tests/live-order-grounding-halo.test.mjs
+POPULOUS_URL=http://127.0.0.1:4352 node scripts/check-browser-spell-halo-clock.mjs OUTPUT
+python -B scripts/check-native-spell-halo.py EXE --clock OUTPUT
+```
+
+The browser controls camera and elapsed time. It checks repeated redraw,
+hover, selection, 12 running visits in six turns, six paused visits, three
+hidden visits and a three-visit catch-up. The native check retains the
+original 256 geometry cases and replays the mounted sequence with the
+captured terrain and Shaman origin. It supplies spell range, camera
+projection, selection, counter visits and a polygon pool. It compares all
+85 coordinates, heights and sprite indices on each observed advancing
+visible frame. The pause and display loop are traced statically. Original
+rasterization, clipping, pool exhaustion and globe rendering remain separate.
+
 ## Wild flight on Mission 13 (#214)
 
 The earlier [model-1 finding](#wild-people-gate) now has an ordinary player

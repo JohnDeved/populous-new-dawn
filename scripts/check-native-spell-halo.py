@@ -1,7 +1,8 @@
 """Compare 0x475a70's original halo loop, movement, height and queue records.
 Only spell-range and camera projection inputs are supplied; native trig,
 terrain interpolation, phase advancement, animation and allocation execute.
-Usage: python scripts/check-native-spell-halo.py EXE
+Usage: python scripts/check-native-spell-halo.py EXE [--clock OUTPUT]
+OUTPUT is a fresh check-browser-spell-halo-clock.mjs capture.
 """
 import json,random,struct,subprocess,sys
 from pathlib import Path
@@ -54,3 +55,53 @@ js="""import {spellHalo,haloBucket} from './app/spell-halo.ts';let s='';for awai
 actual=json.loads(subprocess.check_output(['node','--input-type=module','-e',js],input=json.dumps(dict(land=land,cases=cases,depths=depths)).encode(),cwd=ROOT))
 assert actual==expected,next((i,a,e,cases[i]) for i,(a,e) in enumerate(zip(actual,expected)) if a!=e)
 print('PASS: 256 native halo loops, 21760 wrapped positions/stored-diagonal heights/animation frames, 43520 body-shadow records and depth buckets; native movement and terrain routines execute')
+
+# Replay the mounted Mission 2 trace. Supply terrain, spell range and a draw
+# counter schedule. Keep the executable's angle across draws, including the
+# invisible interval. Camera projection is still supplied by the hook above.
+if len(sys.argv) == 4 and sys.argv[2] == "--clock":
+    directory = Path(sys.argv[3])
+    p = json.loads((directory / "land.json").read_text())
+    snapshots = json.loads((directory / "trace.json").read_text())["a"]
+    assert len(snapshots) == 38
+    assert len(p["heights"]) == len(p["flags"]) == 16384
+    for i, (height, flags) in enumerate(zip(p["heights"], p["flags"])):
+        write(0x8A03E4 + i * 16, "Ih", flags & 0xFFFFFFFF, height)
+    origin = p["origin"]
+    write(person + 0x3D, "HHh", origin["x"] & 65535, origin["y"] & 65535, origin["h"])
+    first = snapshots[0]
+    counter = p["phase"]
+    assert 0 <= counter < 12
+    assert first["angle"] == 0 and first["frame"] == 1466 + counter % 12
+    write(0x59D9D0, "H", 0)
+    compared = hidden = 0
+    for i, sample in enumerate(snapshots[1:], 1):
+        previous = snapshots[i - 1]
+        visits = 1 if sample["paused"] else sample["f"] - previous["f"]
+        assert 0 <= visits <= 3
+        armed = sample["mode"] == "blast"
+        write(0x89C6E7, "B", 13 if armed else 0)
+        write(0x5CAE78, "B", 2 if sample["vis"] and not armed else 0)
+        for visit in range(visits):
+            counter += 1
+            write(0x897981, "I", counter)
+            write(0x75D504, "II", pool + 4096, pool)
+            cpu.mem_write(pool, bytes(4096))
+            cpu.mem_write(0x75D50C, bytes(3585 * 4))
+            write(stack, "I", stop)
+            cpu.reg_write(UC_X86_REG_ESP, stack)
+            points = []
+            cpu.emu_start(0x475A70, stop, count=200000)
+            assert cpu.reg_read(UC_X86_REG_EIP) == stop
+            if not sample["vis"]:
+                assert not points and read(0x75D508, "I") == pool
+                hidden += 1
+                continue
+            assert len(points) == 85 and read(0x75D508, "I") == pool + 85 * 22
+            if visit + 1 == visits:
+                assert sample["frames"] == [read(pool + n * 22 + 10, "h") for n in range(85)], i
+                assert sample["points"] == [[q["x"], q["y"], q["h"]] for q in points], i
+                compared += len(points)
+        assert read(0x59D9D0, "H") == sample["angle"], i
+    assert hidden == 3 and compared >= 20 * 85
+    print(f"PASS: {compared} mounted positions, heights and sprite frames, {hidden} hidden visits")

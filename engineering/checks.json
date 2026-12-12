@@ -4856,6 +4856,7 @@
       "coveredBehavior": [
         "Audit classification, static gate evidence, stale anchors (synthetic and shipped registry)",
         "Legacy fallback holds per draw descriptor through advanceGame and the Scene unit loop at 1x/2x and 30-144 Hz",
+        "Spell halo redraws, hidden visits, rotation and sprite sequence on running and paused clocks at 12 to 144 Hz",
         "Lightning branch shapes and cosmetic RNG per draw visit (also while paused), effect 60/61/66 sprite counters and the Armageddon arrival HFX1401-1416 cycle through advanceGame and scene-effects at 1x/2x and 30-144 Hz"
       ],
       "knownLimits": [
@@ -4866,7 +4867,8 @@
         "--test",
         "tests/animation-cadence-audit.test.mjs",
         "tests/unit-fallback-cadence.test.mjs",
-        "tests/animation-cadence-effects.test.mjs"
+        "tests/animation-cadence-effects.test.mjs",
+        "tests/spell-halo-clock.test.mjs"
       ],
       "cwd": ".",
       "env": [],
@@ -4886,6 +4888,8 @@
         "tests/animation-cadence-audit.test.mjs",
         "tests/unit-fallback-cadence.test.mjs",
         "tests/animation-cadence-effects.test.mjs",
+        "tests/spell-halo-clock.test.mjs",
+        "app/spell-halo.ts",
         "tests/support/bloodlust-scene.mjs",
         "app/lightning.ts",
         "app/scene-effects.ts",
@@ -5462,6 +5466,30 @@
         "exitCode": 0,
         "artifacts": []
       },
+      "id": "startup-tree-ignition-portable",
+      "kind": "portable",
+      "automation": "safe",
+      "purpose": "Check authored tree ignition on fresh starts, restart and checkpoint continuation.",
+      "coveredBehavior": ["Startup contact on Missions 9 and 18", "Unrelated starts stay unlit", "Wood depletion and restored fire identity"],
+      "knownLimits": ["Original constructors and rendered menus run separately."],
+      "executable": "node",
+      "args": ["--experimental-strip-types", "--test", "tests/startup-tree-ignition.test.mjs"],
+      "inputs": [
+        "tests/startup-tree-ignition.test.mjs",
+        "app/world-initialization.ts",
+        "app/world-effects.ts",
+        "app/scenery-fire.ts",
+        "app/original-rules.json",
+        "app/game-store.ts"
+      ],
+      "prerequisites": ["Node.js with TypeScript stripping"]
+    },
+    {
+      "cwd": ".",
+      "env": [],
+      "sideEffects": [],
+      "resources": [],
+      "expected": { "exitCode": 0, "artifacts": [] },
       "id": "level-start-portable",
       "kind": "portable",
       "automation": "safe",

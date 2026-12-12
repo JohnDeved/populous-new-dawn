@@ -24,7 +24,7 @@ import {
   type Lightning,
   type LightningBranch,
 } from './lightning.ts'
-import { spellHalo, haloBucket } from './spell-halo.ts'
+import { advanceHaloAngle, spellHaloPoints, haloBucket } from './spell-halo.ts'
 import nativeUnits from './original-units.json'
 import nativeEffects from './original-effects.json'
 import rules from './original-rules.json'
@@ -534,16 +534,33 @@ export function animateLightning(scene: GameScene, mesh: THREE.Mesh, b: Lightnin
   mesh.geometry.setAttribute('opacity', new THREE.Float32BufferAttribute(opacity, 1))
 }
 
-export function updateSpellHalo(scene: GameScene, frame: number) {
-  const model = SPELLS.find(s => s.id === scene.world.mode)?.model ?? scene.hoveredSpell
+function haloModel(scene: GameScene) {
+  return SPELLS.find(s => s.id === scene.world.mode)?.model ?? scene.hoveredSpell
+}
+
+function haloShaman(scene: GameScene, model: number) {
+  if (
+    !model ||
+    rules.spellCharging[model].flags & 0x8000 ||
+    scene.world.inputMask ||
+    scene.world.status !== 'playing'
+  )
+    return
+  return scene.world.units.find(u => u.team === 'blue' && isShaman(u))
+}
+
+// 004a4450 advances the global sprite counter even while paused. Only
+// a visible land halo reaches the angle increment in 00475a70.
+export function spellHaloDrawVisit(scene: GameScene) {
+  scene.halo.frame = (scene.halo.frame + 1) % 12
+  if (!scene.overviewActive && haloShaman(scene, haloModel(scene))) advanceHaloAngle(scene.halo)
+}
+
+export function updateSpellHalo(scene: GameScene) {
+  const model = haloModel(scene)
   scene.range.userData.model = model
-  const shaman = scene.world.units.find(u => u.team === 'blue' && isShaman(u))
-  scene.range.visible =
-    !!shaman &&
-    !!model &&
-    !(rules.spellCharging[model].flags & 0x8000) &&
-    !scene.world.inputMask &&
-    scene.world.status === 'playing'
+  const shaman = haloShaman(scene, model)
+  scene.range.visible = !!shaman
   scene.globe.spellRange = null
   if (!shaman || !scene.range.visible) return
   if (scene.overviewActive) {
@@ -555,12 +572,12 @@ export function updateSpellHalo(scene: GameScene, frame: number) {
     scene.range.visible = false
     return
   }
-  const points = spellHalo(
+  const points = spellHaloPoints(
     scene.world.land,
     nativePosition(scene.world, shaman),
     spellRange(scene.world, shaman, model) * 256,
     scene.halo,
-    frame
+    scene.halo.frame
   )
   for (const [i, p] of points.entries()) {
     let g = scene.range.children[i] as THREE.Group
