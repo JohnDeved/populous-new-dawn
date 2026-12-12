@@ -46,7 +46,7 @@ import {
   completeBuildingConstruction,
   directTimberDestination,
   entranceWood,
-  findBuildingWood,
+  findHutUpgradeWood,
   harvestAssignedTree,
   haulBuildingWood,
   needsDirectTimber,
@@ -1326,13 +1326,13 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       if (upgrade === 'fetch') {
         const u = inhabitants.find(u => u.kind === 'brave' && !u.fight && !u.casting)
         if (u) {
-          const tree = findBuildingWood(w, u, b)
+          const tree = findHutUpgradeWood(w, u, b)
           if (tree) {
             release(w, u)
             u.work = b.id
             u.tree = tree.id
             route(w, u, tree)
-          } else b.woodUnavailable = true
+          }
         }
       } else if (upgrade === 'upgrade') {
         b.upgrade = 0
