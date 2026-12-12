@@ -360,6 +360,8 @@ The remaining population cutoff and native type2 allocation/controller gap are
 bounded in [Mission 3 population/state research](research/mission3-population-state.md).
 The subsequent [live Convert Wild task](research/mission3-convert-task.md) records
 its runtime integration and remaining acceptance limits.
+The [converted follower return task](research/mission3-converted-return.md)
+follows Yellow's marks through selection, menu Load and a shared order.
 
 ## Campaign counter comparison
 
