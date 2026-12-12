@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { command, createWorld, setSelection, tick } from '../app/model.ts'
+import { cast, command, createWorld, setSelection, tick } from '../app/model.ts'
 import { createGameStore } from '../app/game-store.ts'
 import { directFireFrame, unitRenderAnimationSource } from '../app/unit-animation-source.ts'
 
-test('Mission 10 training and Ctrl-click fire twice across the shore, with a mid-shot checkpoint', async () => {
+function train() {
   const w = createWorld(10, 'scalable')
   const school = w.buildings.find(b => b.id === 98)
   const brave = w.units.find(u => u.id === 121)
@@ -19,6 +19,11 @@ test('Mission 10 training and Ctrl-click fire twice across the shore, with a mid
     enemy = w.units.find(t => t.id === 66)
   assert.equal(enemy.kind, 'shaman')
   assert.equal(enemy.team, 'green')
+  return { w, u, enemy, shooter }
+}
+
+test('Mission 10 direct order from the low bank cannot fire across the cliff', () => {
+  const { w, u, enemy } = train()
   setSelection(w, [u.id])
   assert.ok(command(w, { x: 14.1, z: 0 }))
   for (let i = 0; i < 160 && Math.hypot(u.x - enemy.x, u.z - enemy.z) >= 11; i++) tick(w, 1 / 12)
@@ -29,7 +34,40 @@ test('Mission 10 training and Ctrl-click fire twice across the shore, with a mid
   assert.equal(u.native.commandStatus, 28)
   assert.equal(u.target, enemy.id)
   const shots = world => world.effects.filter(f => f.firewarriorShot?.source === u.id)
-  for (let i = 0; i < 30 && !u.directFire; i++) tick(w, 1 / 12)
+  assert.deepEqual(shots(w), [])
+  for (let i = 0; i < 40; i++) {
+    tick(w, 1 / 12)
+    assert.equal(u.native.commandStatus, 28)
+    assert.equal(u.target, enemy.id)
+    assert.equal(u.fighting, false)
+    assert.equal(u.directFire, undefined)
+    assert.deepEqual(shots(w), [])
+  }
+  assert.equal(u.cooldown, 0)
+})
+
+test('Mission 10 training and Ctrl-click fire twice after Land Bridge, with a mid-shot checkpoint', async () => {
+  const { w, u, enemy, shooter } = train()
+  const shaman = w.units.find(v => v.id === 63)
+  setSelection(w, [shaman.id])
+  assert.ok(command(w, { x: 14.1, z: 0 }))
+  for (let i = 0; i < 5000 && !w.shots.bridge; i++) tick(w, 1 / 12)
+  assert.equal(w.shots.bridge, 1)
+  setSelection(w, [shaman.id])
+  assert.ok(cast(w, 'bridge', { x: 4, z: 2 }))
+  for (let i = 0; i < 220; i++) tick(w, 1 / 12)
+  assert.equal(w.shots.bridge, 0)
+  setSelection(w, [u.id])
+  assert.ok(command(w, { x: 6, z: -7.5 }))
+  for (let i = 0; i < 550 && u.native.h < 256; i++) tick(w, 1 / 12)
+  assert.equal(u.native.h, 256)
+  assert.equal(u.cooldown, 0)
+  setSelection(w, [u.id])
+  assert.ok(command(w, enemy, { ctrlKey: true }))
+  assert.equal(u.native.commandStatus, 28)
+  assert.equal(u.target, enemy.id)
+  const shots = world => world.effects.filter(f => f.firewarriorShot?.source === u.id)
+  tick(w, 1 / 12)
   assert.equal(shots(w).length, 2)
   const first = shots(w)[1]
   assert.equal(first.firewarriorShot.impact, true)

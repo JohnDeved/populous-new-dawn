@@ -2,7 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createWorld, addUnit, addBuilding } from '../app/model.ts'
 import { createLivePerson } from '../app/live-people.ts'
-import { firewarriorReady, stepTowerFirewarrior } from '../app/firewarrior.ts'
+import {
+  directFirewarriorReady,
+  firewarriorReady,
+  stepTowerFirewarrior,
+} from '../app/firewarrior.ts'
 import { firewarriorTerrainClear } from '../app/firewarrior-clearance.ts'
 import { terrainPointHeight } from '../app/native-terrain.ts'
 
@@ -18,6 +22,28 @@ function fixture() {
   target.native = createLivePerson(world, target)
   return { world, source, target }
 }
+
+test('command 28 uses the fixed model-6 circle, signed endpoints and a clear line', () => {
+  const { world, source, target } = fixture()
+  Object.assign(source.native, { state: 10, commandStatus: 28, h: 128 })
+  target.native.h = 128
+  const allowed = () => directFirewarriorReady(world, source, target)
+  // 005200f0 returns 9 here. Both axes must be strictly below 9*256 + 56.
+  Object.assign(target, { x: 2359 / 256, z: 2359 / 256 })
+  assert.equal(allowed(), true)
+  target.x = 2360 / 256
+  assert.equal(allowed(), false)
+  Object.assign(target, { x: 0, z: -2360 / 256 })
+  assert.equal(allowed(), false)
+  source.x = 32760 / 256 - 8
+  Object.assign(target, { x: 32776 / 256 - 8, z: 0 })
+  assert.equal(allowed(), false, 'the signed endpoints straddle the seam')
+  source.x = 0
+  target.x = 8
+  assert.equal(allowed(), true)
+  for (let y = 0; y < 128; y++) world.land.heights[y * 128 + 6] = 500
+  assert.equal(allowed(), false, 'an intervening ridge blocks an in-range target')
+})
 
 for (const inTower of [false, true]) {
   test(`${inTower ? 'tower' : 'ground'} readiness rejects an intervening ridge without mutating gameplay`, () => {

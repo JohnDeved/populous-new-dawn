@@ -221,7 +221,12 @@ import {
   startLiveCombatResponse,
 } from './live-building-combat.ts'
 import { nativePersonModel, nativePersonTribe } from './live-combat.ts'
-import { firewarriorRange, launchFirewarrior, stepFirewarriorShots } from './firewarrior.ts'
+import {
+  directFirewarriorReady,
+  firewarriorRange,
+  launchFirewarrior,
+  stepFirewarriorShots,
+} from './firewarrior.ts'
 import { buildingDoor, entrance, findPath, route, tell } from './live-command.ts'
 import { pursuitDestinationChanged } from './person-routes.ts'
 import { stepAttackReservation, type AttackReservation } from './combat-targets.ts'
@@ -1635,6 +1640,15 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         : Infinity
       const reach =
         target && 'progress' in target ? 4.3 : u.kind === 'firewarrior' ? firewarriorRange : 1.7
+      const inReach =
+        target &&
+        !('progress' in target) &&
+        u.kind === 'firewarrior' &&
+        !u.native?.vehicle &&
+        (!activeOrder || activeOrder.model === 28) &&
+        nativePersonTribe(u) === w.manaWorld.playerTribe
+          ? directFirewarriorReady(w, u, target)
+          : targetDistance < reach
       if (target) {
         // 0x51a2a0 raises quiet music to activity without overriding battle music.
         // ponytail: target ownership remains the live attack adapter until the
@@ -1646,19 +1660,19 @@ function stepTurn(w: World, metrics?: { steps: number }) {
           : Math.atan2(target.x - u.x, target.z - u.z)
         if (u.target === null && u.work === null) {
           u.target = target.id
-          if (targetDistance >= reach) route(w, u, target)
+          if (!inReach) route(w, u, target)
         } else if (
           !('progress' in target) &&
           u.target === target.id &&
           u.work === null &&
-          targetDistance >= reach
+          !inReach
         ) {
           const planned = w.pathfinding.people.get(u.id)
           if (planned && pursuitDestinationChanged(planned, nativePosition(w, target), 224))
             route(w, u, target)
         }
       }
-      if (target && targetDistance < reach) {
+      if (target && inReach) {
         if (!('progress' in target) && u.kind === 'firewarrior') {
           u.path = []
           if (u.native) u.native.speed = 0
