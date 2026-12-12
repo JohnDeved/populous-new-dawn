@@ -2,7 +2,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { migrateCheckpoint } from '../app/game-store.ts'
 import { hutUpgradeTimber } from '../app/hut-upgrade.ts'
-import { command, createWorld, selectUnit, tick } from '../app/model.ts'
+import { buildingOutsidePoint, buildingPose } from '../app/building-shapes.ts'
+import { liveTimberWorld } from '../app/live-construction-runtime.ts'
+import { timberNeededByNeighbors } from '../app/timber-search.ts'
+import { browserPosition, command, createWorld, selectUnit, tick } from '../app/model.ts'
 
 test('outside stock gates the idle reset and outstanding route checks gate the query', () => {
   for (const [flags, unchecked, status, expected] of [
@@ -70,4 +73,22 @@ test('a move order can interrupt the first Mission 1 timber trip without collect
   )
   assert.deepEqual([resident.x, resident.z], [1, 37])
   assert.equal(tree.logs, before)
+})
+
+test('the first search pass protects up to the next upgrade cost at a neighboring Hut', () => {
+  const w = createWorld(1)
+  const hut = w.buildings.find(o => o.id === 36)
+  const door = buildingOutsidePoint(buildingPose(hut))
+  const pile = { id: w.nextId++, model: 11, logs: 0, ...browserPosition(door) }
+  w.trees.push(pile)
+  const search = liveTimberWorld(w)
+  for (const level of [1, 2, 3]) {
+    hut.level = level
+    const site = search.building(hut.id)
+    assert.equal(site.needed, level < 3 ? 300 : 0)
+    for (const wood of [1, 299, 300, 301]) {
+      pile.logs = wood / 100
+      assert.equal(timberNeededByNeighbors(search, site.outside, 0), level < 3 && wood <= 300)
+    }
+  }
 })
