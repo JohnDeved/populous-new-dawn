@@ -32,6 +32,21 @@ export function stepHutBirth(b: BirthClock, occupants: number, allowed: boolean,
   return sampled && allowed
 }
 
+// The parent updater (00403280) checks bit 5. The ordinary Hut branch
+// then reads the same entry state as stepBuildingEntryClocks.
+export function hutRecruitmentDue(
+  b: { counter: number; flags3: number; inside: number; entering: number },
+  gameFlags: number,
+  capacity: number
+) {
+  return (
+    !(gameFlags & 0x28) &&
+    !(b.flags3 & 64) &&
+    !(b.counter & 15) &&
+    ((b.inside << 24) >> 24) + ((b.entering << 24) >> 24) < capacity
+  )
+}
+
 // The newborn and its flash use different shape sockets. Its home destination
 // is one cell beyond the door, redirected around a neighboring building, then
 // snapped to the native cell center (0x405050/0x405090).

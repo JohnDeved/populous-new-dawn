@@ -296,7 +296,7 @@ import {
   type TimberSearchWorld,
 } from './timber-search.ts'
 import { reincarnationStones, reincarnationTurns, stepReincarnation } from './reincarnation.ts'
-import { stepHutBirth, hutBirthPoints } from './hut-birth.ts'
+import { stepHutBirth, hutBirthPoints, hutRecruitmentDue } from './hut-birth.ts'
 import { personStepCollision } from './person-collision.ts'
 import { setAnimationObject, type AnimatedUnit } from './animation.ts'
 import { createSpellTrail, stepSpellTrail, type SpellTrail } from './spell-trails.ts'
@@ -1194,6 +1194,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       (!u.native || currentPersonOrder(w.buildingOrders, u.native)?.model !== 7)
     )
       harvestAssignedTree(w, u)
+  let recruitingHuts: Set<Building> | undefined
   for (const b of w.buildings) {
     if (b.hp <= 0) continue
     b.counter = (b.counter + 1) & 255
@@ -1297,6 +1298,10 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       }
     } else if (b.kind === 'hut') {
       const admission = buildingAdmission(w, b)
+      if (hutRecruitmentDue(admission, w.manaWorld.gameFlags, housing(b))) {
+        recruitingHuts ??= new Set()
+        recruitingHuts.add(b)
+      }
       if (
         !(w.manaWorld.gameFlags & 32) &&
         stepHutBirth(
@@ -1837,7 +1842,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         !u.native?.guardInputPending
       ) {
         u.idleTurns++
-        if (u.idleTurns > 16 && (w.turn & 15) === 0) {
+        if (u.idleTurns > 16 && recruitingHuts) {
           const hut = w.buildings
             .filter(
               b =>
@@ -1850,7 +1855,9 @@ function stepTurn(w: World, metrics?: { steps: number }) {
                 w.units.filter(a => a.work === b.id || a.inside === b.id).length < housing(b)
             )
             .sort((a, b) => distance(a, u) - distance(b, u))[0]
-          if (hut) {
+          // Check the chosen home after the existing proximity search. A
+          // skipped visit must not redirect this Brave to a more distant Hut.
+          if (hut && recruitingHuts.has(hut)) {
             const path = route(w, u, entrance(w, hut))
             if (path.length) u.work = hut.id
           }

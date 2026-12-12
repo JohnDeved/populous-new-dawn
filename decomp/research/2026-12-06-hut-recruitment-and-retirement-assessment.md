@@ -25,3 +25,52 @@ for (const [label,clock,flags] of [['ordinary',143,64],['offset',144,64],['bit8'
   console.log({label,start,entry});
 }
 ```
+
+## Follow-up for 004055f0 in #8
+
+The Missing assessment above describes the earlier revision. On base
+`47c20691b9ce2c61de80a077e9b2fd1839f970f3`, select Mission 1 through
+the stock browser opener. At turn 143, delay only Hut 36's counter by one
+or set only level bit 8. Both controls still yielded orders to 36 and 37 at
+turn 144. The ordinary pair also recruited both Braves on that turn.
+
+Run `python -B scripts/check-native-hut-recruitment.py path/to/d3dpoptb.exe`
+with the matching objects directory. The probe checks the D3D and two data
+hashes, then exercises the following boundaries.
+
+- 00403280 checks bit 0x20 before the state-2 call (static evidence).
+  The non-Tower entry compares signed inside + entering against model
+  capacity, tests flags3 bit 0x40 and level bit 8, then checks the low
+  four counter bits. Stop at 00405658 or return. Compare 9,216 cases
+  including 0xff entering and two global turns to the browser gate.
+- 0040595c with two supplied people on one cell, forcing zero, one or
+  two order failures, exits the search after the first success. Eligibility
+  004f25b0 and order 0043b180 are intercepted throughout.
+- Running from entry with the original shapes and a single populated
+  cell gives nine accepted cells in each of twelve poses. The 972
+  trials, including seam cases, check the original alone. The neighborhood
+  is centered one cell past the entrance.
+
+Run `node --experimental-strip-types --test tests/hut-recruitment.test.mjs`
+and `node scripts/check-browser-hut-recruitment.mjs OUTPUT` against a running
+POPULOUS_URL. The browser advances real scene frames. Delaying Hut 36 now
+leaves its Brave idle at 144 and recruits at 145. Hut 37 recruits at 144.
+Both are inside by 167. Level bit 8 suppresses both throughout. Screenshots
+use a diagnostic camera only after measurement. The simulation tests also
+cover the parent bit, congestion, full entry count, checkpoint continuation and restart.
+
+A separate experiment (binary diff SHA-256
+`f2151ebec6c38c40e60168df49e23061578a0d51906f03feff38df075af5d632`)
+applied the nine-cell mask and first-success rule to the idle-person pass.
+It changed Mission 2 recruitment at turn 32. Hut 3 received orders from
+15 only, instead of 15, 16 and 18. The attack started at 659 instead of
+655 and the next empty sweep shifted from 784 to 804. Seven regression
+tests failed across Missions 2, 22 and 23. The two search changes are
+excluded pending reconstruction of the native candidate list, eligibility
+and actor order. Reproduce the assault with tests/hut-assault-sweep.test.mjs.
+
+The port retains its idle-person pass, nearest Hut choice, radius, work
+reservations, multiple orders per visit and path engine. The chosen home
+must be due. An off-phase home does not send its Brave to another one. Native person-list order, all actor admission
+conditions, simultaneous ties, Towers, plans, naturally triggered bit 8,
+and original rendering remain unverified.

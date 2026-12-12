@@ -449,16 +449,23 @@
     },
     {
       "address": "004055f0",
-      "status": "missing",
-      "scope": "Apply the original flag and building-local phase gates to ordinary autonomous Hut recruitment",
+      "status": "partial",
+      "scope": "Gate ordinary autonomous Hut recruitment on local visits, available space, entry state and level flags.",
       "sources": [
-        "app/world-turn.ts"
+        "app/world-turn.ts",
+        "app/hut-birth.ts",
+        "app/live-building-entry.ts",
+        "app/training.ts"
       ],
       "evidence": [
         "decomp/generated/004055f0.c",
-        "decomp/research/2026-12-06-hut-recruitment-and-retirement-assessment.md"
+        "decomp/research/2026-12-06-hut-recruitment-and-retirement-assessment.md",
+        "decomp/generated/00403280.c",
+        "scripts/check-native-hut-recruitment.py",
+        "tests/hut-recruitment.test.mjs",
+        "scripts/check-browser-hut-recruitment.mjs"
       ],
-      "limits": "Port ordinary Mission 1 volunteers start on a world-turn multiple and enter even with original flag 8 set or the target Hut clock off phase. Controlled flags and clock, not a naturally disabled mission or general lack of auto-housing."
+      "limits": "Ordinary Huts only. Original eligibility and order leaves are supplied. Browser idle-person iteration, search radius, multiple orders, ties, routing and reservations remain adapters. No Tower, plan, exact list order or unassisted level-flag transition claim."
     },
     {
       "address": "00405b80",
