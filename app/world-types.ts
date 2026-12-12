@@ -494,6 +494,7 @@ export type World = {
   messages: MessageState
   flyby: Flyby
   drawMode: number
+  tutorialHighlight?: 41
   inputMask: number
   lastMessage: number
   campaignTimer: number | null
