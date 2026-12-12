@@ -54,7 +54,18 @@ export function engagementRange(
   if (mode === 2) range = model.orderedRange
   if (mode === 3) range = model.orderedRange + 2
   if (p.model !== 6) return range
-  const band = Math.max(0, Math.min(7, Math.trunc(p.h / 128)))
+  return firewarriorRangeAtHeight(p.h, range, inTower)
+}
+
+// 005200f0 uses the fixed model-6 byte even when the current order changes.
+export function firewarriorCircleLength(height: number, inTower: boolean, gameFlags: number) {
+  return gameFlags & 2
+    ? 19
+    : firewarriorRangeAtHeight(height, rules.personModels[6].idleRange, inTower)
+}
+
+function firewarriorRangeAtHeight(height: number, range: number, inTower: boolean) {
+  const band = Math.max(0, Math.min(7, Math.trunc(height / 128)))
   return (Math.trunc((rules.engagementHeightFactors[band] * range) / 256) + (inTower ? 4 : 0)) | 1
 }
 
