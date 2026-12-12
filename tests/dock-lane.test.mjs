@@ -6,7 +6,9 @@ import { requestDockLane, stepBuildingGroundResponse } from '../app/building-run
 import { buildingOutsidePoint, buildingPosition, buildingPose } from '../app/building-shapes.ts'
 import { stepDockLane, dockLaneClear } from '../app/building-terrain.ts'
 import { createGameStore } from '../app/game-store.ts'
-import { placeBuilding, rotateBuildingPlan, tick } from '../app/model.ts'
+import { rightClickSpellCharging } from '../app/spell-charging.ts'
+import { SPELLS } from '../app/world-rules.ts'
+import { cast, placeBuilding, rotateBuildingPlan, tick } from '../app/model.ts'
 
 const step = w => tick(w, 1 / 12)
 const dock = w => w.buildings.find(b => b.id === 1023)
@@ -229,4 +231,38 @@ test('the first foreign footprint checks the neighbor door only after the final 
       assert.equal(neighbor.damageState.damage, 1872)
     }
   }
+})
+
+test('Mission 20 Boat House keeps the plan height and survives clearance after Convert Wild', () => {
+  const store = createGameStore()
+  store.startMission(20)
+  const w = store.getWorld()
+  w.mode = 'boatHouse'
+  assert.ok(placeBuilding(w, 'boatHouse', { x: -18, z: -38 }))
+  const b = dock(w)
+  const foundation = b.preparation.height
+  assert.equal(foundation, 1)
+  step(w)
+  assert.ok(
+    rightClickSpellCharging(
+      w,
+      SPELLS.find(s => s.id === 'convertWild'),
+      { ctrlKey: true, shiftKey: false }
+    )
+  )
+  while (w.turn < 400) step(w)
+  assert.equal(b.progress, 0)
+  assert.ok(cast(w, 'convertWild', { x: -17, z: -41 }))
+  while (w.turn < 752) step(w)
+  assert.equal(b.progress, 1)
+  const completed = w.turn
+  for (let visit = 0; visit <= 200; visit++) {
+    assert.ok(w.buildings.includes(b), 'missing Boat House at turn ' + w.turn)
+    assert.equal(b.progress, 1)
+    assert.equal(clear(w), visit >= 6)
+    assert.deepEqual([w.land.heights[2301], w.land.heights[2302]], visit >= 6 ? [0, 0] : [1, 2])
+    if (visit < 200) step(w)
+  }
+  assert.equal(w.turn, completed + 200)
+  assert.equal(b.foundation * 45, foundation)
 })

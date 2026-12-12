@@ -12,6 +12,7 @@ and shape data, animations, Mission 20 level data and balance file before using
 the original routines. It writes no fixtures.
 
 ```sh
+.tools/decomp/oracle/bin/python -B scripts/check-native-m20-boat-grading.py "$POPULOUS_EXE"
 .tools/decomp/oracle/bin/python -B scripts/check-native-dock-lane.py "$POPULOUS_EXE"
 node --experimental-strip-types --test tests/dock-lane.test.mjs
 node scripts/local-render/harness.mjs --mission 20 --port 4259 --timeout 420000 \
@@ -25,6 +26,26 @@ the Wildman. After completion, heights 2301 and 2302 stayed at 1 and 2 through
 211 consecutive samples. The second route rotates once and places at (-1, -25).
 It needs no spell. The first failing assertion on turn 462 observed heights
 1 and 135 at 901 and 773 where the original update produced 0 and 127.
+
+## Preserve the foundation
+
+A first clearance candidate at `12de94df1bba67f2e366545cb06669c982d9c72c`
+cleared the default lane six turns after construction but removed the building
+on turn 805. The same bug appeared at turn 769 in the deterministic test.
+The allocation path resampled the shoreline at zero. When the clearance
+notifications reached 00408080 the port lowered even the occupied vertices
+to zero and the building collapsed.
+
+[004b8220](../generated/004b8220.c) sets a dock's plan height to one.
+[004b8470](../generated/004b8470.c) copies plan +0x41 to building +0x41
+after initialization. The additional success arm in
+`scripts/check-native-m20-boat-grading.py` supplies building 43 at height
+zero and intercepts the two initializers. The original scheduler links 43
+and the building reads one afterwards. This control uses an eligible shore
+height of one. It leaves the separate height-two grading question open.
+The browser now preserves the dock plan height on allocation. Both the
+rendered observer and the simulation require an intact building throughout
+the 200 turns after completion.
 
 ## Original calls and boundaries
 

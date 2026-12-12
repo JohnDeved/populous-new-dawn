@@ -97,6 +97,7 @@ export default async function grade({ page, output }) {
       const workers = w.units.filter(u => u.work === b.id)
       return {
         turn: w.turn,
+        foundation: b.foundation * 45,
         laneClear: dockLaneClear(w.land.heights, pose),
         shore: [w.land.heights[2301], w.land.heights[2302]],
         shots: w.shots.convertWild,
@@ -236,6 +237,7 @@ export default async function grade({ page, output }) {
   const finished = rows.slice(rows.findIndex(r => r.progress === 1))
   assert.ok(finished.length >= 201)
   assert.ok(finished.every(r => r.present && r.progress === 1))
+  assert.ok(finished.every(r => r.foundation === 1))
   for (const [visit, row] of finished.entries()) {
     assert.equal(row.laneClear, visit >= 6, 'lane at turn ' + row.turn)
     assert.deepEqual(row.shore, visit >= 6 ? [0, 0] : [1, 2])
