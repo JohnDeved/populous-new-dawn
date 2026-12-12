@@ -1,4 +1,5 @@
 import { missionData } from './mission-data.ts'
+import { shrineRiseOffset } from './stone-head-rise.ts'
 import type { Shrine, Tree, World } from './world-types.ts'
 
 // Source origins only: neither pool handles, current native class/object identity,
@@ -50,12 +51,36 @@ function validTree(tree: Tree, objects: SourceObjects | null): boolean {
   return object?.type === 5 && object.model <= 6
 }
 
-function validShrines(shrines: Shrine[], objects: SourceObjects | null): boolean {
+function validShrines(
+  world: World,
+  roots: readonly Shrine[],
+  objects: SourceObjects | null
+): boolean {
+  const { shrines } = world
   const checked = new Set<Shrine>()
   const visit = (shrine: Shrine): boolean => {
     if (!record(shrine)) return false
     if (checked.has(shrine)) return true
     checked.add(shrine)
+    if (shrine.riseStartTurn !== undefined) {
+      const start = shrine.riseStartTurn
+      if (
+        !Number.isInteger(start) ||
+        start < 0 ||
+        start > 0xffffffff ||
+        !Number.isInteger(world.turn) ||
+        world.turn < 0 ||
+        world.turn > 0xffffffff ||
+        world.outcome?.level !== 23 ||
+        shrine.triggerSlot !== 303 ||
+        shrine.kind !== 'linkedEffects' ||
+        shrine.model !== 45 ||
+        !Array.isArray(shrines) ||
+        !shrines.includes(shrine) ||
+        shrineRiseOffset(shrine, world.turn) === 0
+      )
+        return false
+    }
     const hasTrigger = 'triggerSlot' in shrine,
       hasDecoration = 'verifiedDecorationSlot' in shrine
     if (hasTrigger || hasDecoration) {
@@ -80,7 +105,7 @@ function validShrines(shrines: Shrine[], objects: SourceObjects | null): boolean
     if (shrine.linkedShrine !== undefined && !visit(shrine.linkedShrine)) return false
     return true
   }
-  return shrines.every(visit)
+  return roots.every(visit)
 }
 
 // Pure validation at the actual checkpoint boundary. Absence is not normalized
@@ -89,7 +114,10 @@ export function validSceneryProvenance(world: World): boolean {
   const objects = sourceObjects(world)
   if ('scenerySource' in world && !objects) return false
   if (!Array.isArray(world.trees) || !Array.isArray(world.shrines)) return false
-  return world.trees.every(tree => validTree(tree, objects)) && validShrines(world.shrines, objects)
+  return (
+    world.trees.every(tree => validTree(tree, objects)) &&
+    validShrines(world, world.shrines, objects)
+  )
 }
 
 function origin(tree: Tree, objects: SourceObjects | null): SceneryOrigin {
@@ -123,6 +151,7 @@ export function resolveTreeSource(world: World, tree: Tree) {
 
 export function resolveShrineTriggerSource(world: World, shrine: Shrine) {
   const objects = checkedSourceObjects(world)
-  if (!validShrines([shrine], objects)) throw new RangeError('Invalid scenery source provenance')
+  if (!validShrines(world, [shrine], objects))
+    throw new RangeError('Invalid scenery source provenance')
   return shrine.triggerSlot === undefined ? null : objects!.get(shrine.triggerSlot)!
 }
