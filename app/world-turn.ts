@@ -1399,6 +1399,8 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       u.fighting = false
       const previousVolley = u.directFire
       if (previousVolley) u.directFire = undefined
+      const previousWait = u.directWait
+      if (previousWait) u.directWait = undefined
       const spy = u.flight ?? u.fight?.motion ?? u.native ?? u.entry?.person ?? u.builder?.person
       if (spy?.model === 5 && spy.disguise & 63)
         spy.disguise = (spy.disguise & 0xc0) | ((spy.disguise - 1) & 63)
@@ -1683,6 +1685,24 @@ function stepTurn(w: World, metrics?: { steps: number }) {
             const projectile = launchFirewarrior(w, u, target)
             u.directFire = { target: target.id, projectile, turn: w.turn }
           } else if (previousVolley?.target === target.id) u.directFire = previousVolley
+          else if (
+            !armageddon &&
+            activeOrder?.model === 28 &&
+            activeOrder.a === target.id &&
+            u.native?.state === 10 &&
+            !u.native.vehicle &&
+            !u.bloodlust &&
+            nativePersonTribe(u) === w.manaWorld.playerTribe
+          ) {
+            // Keep the visual phase separate from the live cooldown and command.
+            if (previousWait?.target === target.id) u.directWait = previousWait
+            else if (u.native.object === 40 && u.native.draw === 18)
+              u.directWait = {
+                target: target.id,
+                turn: w.turn,
+                frame: u.native.f2 < 4 ? u.native.f2 : 0,
+              }
+          }
           continue
         }
         if ('progress' in target) {

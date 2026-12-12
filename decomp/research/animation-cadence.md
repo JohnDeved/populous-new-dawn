@@ -313,19 +313,53 @@ absent during recovery. Existing native animation owners take precedence.
 Run `node --test tests/firewarrior-direct-fire.test.mjs` and, with the local
 renderer running, `POPULOUS_URL=http://127.0.0.1:4342 node scripts/check-browser-firewarrior-shooting.mjs OUTPUT`.
 Choose All missions, Mission 10, send Blue Brave 121 to training hut 98,
-select the trained Firewarrior and move to the shore near (14.05, −0.05).
-Ctrl-click Green Shaman 66 when in range. The script controls camera and
-turn timing, checks two volleys, saves during firing and compares the
-restored pose and twelve further turns. A queued move preserves firing.
-The portable test also replaces the queue and checks that the pose ends
-while projectiles remain live.
+then select the trained Firewarrior, move to the shore near (14.05, −0.05)
+and Ctrl-click Green Shaman 66. This old low-bank position fails the
+original terrain check and must produce no direct volley for 40 turns.
+The script controls the camera and turn timing. On its second run it checks
+two volleys, saves during firing and compares the restored pose and twelve
+further turns. The portable test also replaces the queue and checks that
+the pose ends while projectiles remain live. Use the
+[Land Bridge route](firewarrior.md#player-attack-across-the-mission-10-cliff-1554)
+for a legal shot. On this route the first two projectiles leave on turn
+3383 and recovery lasts one visit longer.
 
-This comparison starts at launch. A prior automatic shot can leave command
-28 waiting on cooldown before its first volley. In that interval the legacy
-adapter can still show a punch. The original phase 45 retains the incoming
-pose in a supplied wait. Its handoff from the approach and the full attack
-schedule remain unverified. Tower, automatic, building and point-target
-controllers retain their existing behavior.
+### Replacing a direct order during cooldown
+
+Continue the Mission 10 browser check above. After loading turn 3385, advance
+twelve turns, click the ground near (6, −7.5), advance once, and Ctrl-click
+Green Shaman 66 again. At 6c49fd7e the selected Firewarrior punched for ten
+turns with no projectiles. The new browser check saves on the fourth waiting
+turn and compares the frame and projectile IDs through the next launch after
+Load. Camera bearing is fixed for both views.
+
+Run `python -B scripts/probe-native-firewarrior.py EXE --wait OUTPUT` on
+the resulting wait-input.json. The probe uses the captured terrain, position,
+source walk pose, counter 54 and ten remaining cooldown turns. It supplies
+the order, slot mapping, life, stamps, counter increments and animation tables
+as in the [gate comparison](firewarrior.md#player-attack-across-the-mission-10-cliff-1554).
+It runs [004d42a0](../generated/004d42a0.c) before
+[0051fce0](../generated/0051fce0.c) and advances 004ee7b0 after sampling.
+[00520300](../generated/00520300.c) stops the approach via
+[004d4ee0](../generated/004d4ee0.c). The four walk frames each survive
+that handoff with f1 reset to zero for both incoming counter values.
+
+| Turns | Object and draw | Frame at draw |
+| --- | --- | --- |
+| 3399 through 3408 | 48 and 18 | 0, 1, 1, 2, 2, 3, 3, 4, 4, 5 |
+| 3409 through 3413 | 56 and 13 | 0, 0, 1, 2, 3 |
+
+The last cooldown byte clears only on a counter divisible by four. In this
+sample counter 64 clears it, phase 45 finishes without firing, and the next
+visit launches. New Dawn still uses fractional seconds. At turn 3408 it had
+a small positive remainder. The matching launch here does not establish
+cooldown timing for other counter alignments.
+
+This covers a player on foot entering from walk object 40 without Bloodlust.
+The renderer keeps the start turn and incoming frame with the target until
+launch or interruption. The probe omits the native level load, movement,
+target processing and full person scheduling. Other starting poses, vehicles,
+automatic orders, buildings and moving targets remain separate.
 
 ## Wild flight on Mission 13 (#214)
 

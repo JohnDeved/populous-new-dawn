@@ -2,6 +2,7 @@
 Usage: python scripts/probe-native-firewarrior.py /path/to/d3dpoptb.exe
 Add --firing for command 28 with supplied substate and adjacent data/*.ani.
 Add --direct OUTPUT to read the two check-browser-firewarrior-shooting captures.
+Add --wait OUTPUT to compare the replacement attack after the first checkpoint.
 Requires adjacent levels/constant.dat. Reports damage observations, not browser parity.
 See decomp/research/firewarrior.md for intercepted leaves and untested boundaries.
 """
@@ -155,6 +156,80 @@ def load_frame_counts():
     assert read(counts + 6 * 56 + 1, "B") == 5
 
 
+def load_direct_sample(sample):
+    assert sample["gameFlags"] == 0
+    assert len(sample["heights"]) == len(sample["flags"]) == 16384
+    terrain = bytearray(16384 * 16)
+    for i, (flags, height) in enumerate(zip(sample["flags"], sample["heights"])):
+        struct.pack_into("<Ih", terrain, i * 16, flags & 0xFFFFFFFF, height)
+    cpu.mem_write(0x8A03E4, bytes(terrain))
+    for p, actor, slot in ((source, sample["source"], 1), (target, sample["target"], 2)):
+        cpu.mem_write(p, bytes(256))
+        write(p + 0x24, "H", slot)
+        write(p + 0x2A, "BBB", 1, actor["model"], actor["state"])
+        write(p + 0x2E, "BB", actor["counter"], actor["tribe"])
+        write(p + 0x3D, "HHh", actor["x"] & 65535, actor["y"] & 65535, actor["h"])
+        write(p + 0x0C, "III", actor["flags2"], actor["flags4"], 0x40000)
+        write(p + 0x5F, "h", actor["speed"])
+        write(p + 0x6E, "h", 1000)
+    write(source + 0x30, "B", 17)
+    write(source + 0x33, "HHhBB", 40, 0, 0, 0, 18)
+    write(source + 0xA7, "B", 28)
+
+
+def check_wait(directory):
+    sample = json.loads((directory / "wait-input.json").read_text())
+    actor = sample["source"]
+    assert (actor["model"], actor["state"], actor["substate"], actor["object"], actor["draw"]) == (6, 10, 0, 40, 18)
+    assert (sample["cooldown"], actor["counter"] & 3, actor["f1"], actor["f2"]) == (10, 2, 0, 0)
+    load_direct_sample(sample)
+    order = base + 0x500
+    write(order, "BBHHHH", 28, 128, 1, 0, 2, 0)
+    write(source + 0xB2, "B", sample["cooldown"])
+    assert call(0x438AF0, source, order) & 255 == 1
+    assert call(0x51F990, source, target, 0) & 255 == 1
+
+    # Perturb the incoming walk counters on the same captured approach.
+    # Run the person prologue, command dispatcher and stamped animation pass.
+    initial = bytes(cpu.mem_read(source, 256))
+    for f1 in (0, 1):
+        for frame in range(4):
+            cpu.mem_write(source, initial)
+            write(source + 0x37, "hB", f1, frame)
+            call(0x4D42A0, source)
+            call(0x51FCE0, source, order)
+            assert struct.unpack("<H2xhBB", cpu.mem_read(source + 0x33, 8)) == (48, 0, frame, 18)
+    assert not events
+
+    cpu.mem_write(source, initial)
+    poses = []
+    for i in range(15):
+        stamp = sample["turn"] + i + 1
+        write(source + 0x2E, "B", (actor["counter"] + i + 1) & 255)
+        write(0x897981, "I", stamp)
+        write(source + 0x18, "I", stamp)
+        call(0x4D42A0, source)
+        call(0x51FCE0, source, order)
+        obj, f1, f2, draw = struct.unpack("<H2xhBB", cpu.mem_read(source + 0x33, 8))
+        poses.append((obj, draw, f2))
+        if i < 10:
+            assert read(source + 0xA8, "B") == 45 and not events
+            assert read(source + 0xB2, "B") == 9 - i
+            assert f1 == i % 2 and read(source + 0x5F, "h") == 0
+        else:
+            assert events.count(("allocate", 8, 6, 0)) == 2
+        call(0x4EE7B0, source)
+    assert poses == ([(48, 18, f) for f in (0, 1, 1, 2, 2, 3, 3, 4, 4, 5)] +
+                     [(56, 13, f) for f in (0, 0, 1, 2, 3)]), poses
+    print(f"PASS: command 28 approach, ten wait visits and launch {poses} ({identity['sha256']})")
+
+
+if len(sys.argv) == 4 and sys.argv[2] == "--wait":
+    load_frame_counts()
+    check_wait(Path(sys.argv[3]))
+    raise SystemExit(0)
+
+
 def check_direct(directory):
     # The browser supplies the signed position words, terrain and person state.
     # Remap the two live IDs to slots 1 and 2. No native level load or travel.
@@ -179,24 +254,7 @@ def check_direct(directory):
     print("PASS: direct axis limits, signed seam and ridge controls")
     for name, circle, expected in (("bank", 9, 0), ("bridge", 11, 1)):
         sample = json.loads((directory / f"{name}-input.json").read_text())
-        assert sample["gameFlags"] == 0
-        assert len(sample["heights"]) == len(sample["flags"]) == 16384
-        terrain = bytearray(16384 * 16)
-        for i, (flags, height) in enumerate(zip(sample["flags"], sample["heights"])):
-            struct.pack_into("<Ih", terrain, i * 16, flags & 0xFFFFFFFF, height)
-        cpu.mem_write(0x8A03E4, bytes(terrain))
-        for p, actor, slot in ((source, sample["source"], 1), (target, sample["target"], 2)):
-            cpu.mem_write(p, bytes(256))
-            write(p + 0x24, "H", slot)
-            write(p + 0x2A, "BBB", 1, actor["model"], actor["state"])
-            write(p + 0x2E, "BB", actor["counter"], actor["tribe"])
-            write(p + 0x3D, "HHh", actor["x"] & 65535, actor["y"] & 65535, actor["h"])
-            write(p + 0x0C, "III", actor["flags2"], actor["flags4"], 0x40000)
-            write(p + 0x5F, "h", actor["speed"])
-            write(p + 0x6E, "h", 1000)
-        write(source + 0x30, "B", 17)
-        write(source + 0x33, "HHhBB", 40, 0, 0, 0, 18)
-        write(source + 0xA7, "B", 28)
+        load_direct_sample(sample)
         # Compare admission with cooldown expired, including the negative case.
         actual = (call(0x5200F0, source) & 255, call(0x438AF0, source, order) & 255,
                   call(0x51F990, source, target, 0) & 255)
