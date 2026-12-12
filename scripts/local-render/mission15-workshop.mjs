@@ -84,7 +84,9 @@ export default async function workshop({ page, output }) {
           wood: w.trees.find(t => t.id === p?.target)?.logs,
           timer: b.timer,
           constructionLogs: b.logs,
+          substate: p?.substate,
           support: p?.supportHeight,
+          goal: [p?.goalX, p?.goalY],
           workerTree: u.tree,
           vehicle: v?.id,
           passengers: v?.passengers.slice(),
@@ -159,7 +161,15 @@ export default async function workshop({ page, output }) {
   assert.ok(trace.input.trusted && trace.input.tag === 'CANVAS')
   assert.ok(trace.rows.every((row, i, rows) => !i || row.turn === rows[i - 1].turn + 1))
   const staff = trace.rows.filter(r => r.inside === building.id)
-  assert.ok(staff.length)
+  assert.ok(staff.length >= 2)
+  const [admitted, started] = staff
+  assert.equal(admitted.substate, 10)
+  assert.equal(admitted.support, 0)
+  assert.deepEqual(admitted.goal, [53504, 5888])
+  assert.equal(started.substate, 11)
+  assert.equal(started.phase, 47)
+  assert.equal(started.support, 70)
+  assert.deepEqual(started.goal, [52992, 5888])
   const launch = trace.rows.find(r => r.vehicle)
   assert.ok(launch)
   assert.equal(launch.model, 1)
