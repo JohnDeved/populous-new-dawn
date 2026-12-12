@@ -2,7 +2,6 @@ import { releaseTasks } from '../app/world-tasks.ts'
 import { removeObjectFromCell } from '../app/object-cells.ts'
 import { clearPersonOrders } from '../app/person-orders.ts'
 import { orderEffects } from '../app/live-movement.ts'
-import assert from 'node:assert/strict'
 import { createWorld, tick } from '../app/model.ts'
 
 // Unrelated gameplay fixtures begin after the real opening, never by deleting
@@ -13,7 +12,7 @@ export function finishLevelStart(world) {
     site.phase !== 4 || site.wave || site.carriers.length ||
     site.stoneTurns.some(turn => turn !== null && world.turn - turn < 20))
   for (let turns = 0; pending() && turns < 256; turns++) tick(world, 1 / 12)
-  assert.equal(pending(), false, 'original opening must finish through ordinary turns')
+  if (pending()) throw Error('original opening must finish through ordinary turns')
   return world
 }
 export const createStartedWorld = (...args) => finishLevelStart(createWorld(...args))

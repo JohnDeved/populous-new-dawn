@@ -116,7 +116,7 @@ test('changed ownership proof withholds signals and cleanup certification', t =>
 const fs=require('node:fs'),{execFileSync}=require('node:child_process');
 const count=${JSON.stringify(path.join(root, 'count'))};
 const previous=fs.existsSync(count);fs.writeFileSync(count,'seen');
-const rows=execFileSync('/usr/bin/ps',process.argv.slice(2),{encoding:'utf8'});
+const rows=execFileSync(process.platform==='darwin'?'/bin/ps':'/usr/bin/ps',process.argv.slice(2),{encoding:'utf8'});
 process.stdout.write(previous?rows.trimEnd().split('\\n').map(row=>row+' changed-identity').join('\\n')+'\\n':rows);
 `, { mode: 0o700 })
   const result = spawnSync(process.execPath, [cli, 'foreground', '200', '--', process.execPath, '-e',

@@ -137,7 +137,9 @@ export async function openGame(browser, mission = 1) {
   await page.getByRole('button', { name: `Mission ${mission}`, exact: true }).focus()
   await page.keyboard.press('Enter')
   await bindGame(page)
-  await page.waitForFunction(() => window.testScene.world.flyby.flags & 1 || !window.testScene.world.inputMask)
+  // Mission 5 can open a blocking notice before the flyby starts.
+  await page.waitForFunction(() => window.testScene.messageModal ||
+    window.testScene.world.flyby.flags & 1 || !window.testScene.world.inputMask)
   await page.evaluate(() => document.querySelector('.skip-introduction')?.click())
   // An auto-opened campaign message box pauses the game, and with it the opening
   // flyby, like the original (#1046). Close it through its public summary as a
