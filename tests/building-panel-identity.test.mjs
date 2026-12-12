@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { advanceGame } from '../app/game-clock.ts'
 import { renderBuildingPanels } from '../app/building-panels.ts'
 import { addBuilding, addUnit, command, tick } from '../app/model.ts'
 import { damageTornadoBuilding } from '../app/building-runtime.ts'
@@ -135,6 +136,106 @@ function fixture(t, { repaint = true } = {}) {
     )
   return { store, world, scene, old, oldPanel, building, unit, panel, occupant }
 }
+
+test('dismantle and warning use command visits while simulation turns stay paused', t => {
+  const { world, scene, panel, building } = fixture(t)
+  const clock = (scene.gameClock = {
+    animationFrame: 0,
+    animationTime: 0,
+    pausedPanelTurns: 0,
+    drawVisit: nop,
+    presentationHidden: () => false,
+  })
+  world.paused = true
+  world.speed = 1
+  panel.lastElementChild.dispatch('click')
+  assert.ok(building.admission.activity & 0x8000)
+  building.admission.flags3 |= 0x1000
+  const turn = world.turn,
+    pending = world.pendingTime
+  const phase = () => {
+    scene.renderBuildingPanels()
+    return JSON.parse(panel.firstElementChild.dataset.layout).turn
+  }
+  for (const hz of [12, 30, 60, 144]) {
+    for (let frame = 0; frame < hz; frame++) {
+      const expected = (turn + Math.floor((pending + frame / hz) * 12 + 1e-8)) & 6
+      assert.equal(phase(), expected, `${hz} Hz frame ${frame}`)
+      advanceGame(world, clock, 1 / hz)
+    }
+    assert.equal(phase(), (turn + 12) & 6)
+    advanceGame(world, clock, 1 / 3)
+    assert.equal(phase(), turn & 6)
+  }
+  clock.presentationHidden = () => true
+  advanceGame(world, clock, 0.5)
+  clock.presentationHidden = () => false
+  advanceGame(world, clock, 0)
+  assert.equal(phase(), turn & 6)
+  assert.equal(world.turn, turn)
+  assert.equal(world.pendingTime, pending)
+  assert.equal(clock.animationFrame, 0)
+  advanceGame(world, clock, 2 / 12)
+  assert.equal(phase(), (turn + 2) & 6)
+  world.paused = false
+  advanceGame(world, clock, 1 / 12)
+  assert.equal(world.turn, (turn + 1) >>> 0)
+  assert.equal(phase() & 2, (turn + 3) & 2)
+})
+
+test('panel phase includes split visits and honors speed and the land pause gate', t => {
+  const { world, scene, panel } = fixture(t)
+  const clock = (scene.gameClock = {
+    animationFrame: 0,
+    animationTime: 0,
+    pausedPanelTurns: 0,
+    drawVisit: nop,
+  })
+  panel.lastElementChild.dispatch('click')
+  world.paused = true
+  world.speed = 2
+  world.pendingTime = 0.75 / 12
+  const turn = world.turn
+  const sample = (seconds, visits) => {
+    advanceGame(world, clock, seconds)
+    scene.renderBuildingPanels()
+    assert.equal(JSON.parse(panel.firstElementChild.dataset.layout).turn & 2, (turn + visits) & 2)
+    assert.equal(world.turn, turn)
+  }
+  sample(0, 0)
+  sample(0.25 / 24, 1)
+  sample(1 / 24, 2)
+  sample(0, 2)
+  world.paused = false
+  world.land.landFlags |= 2
+  sample(2 / 24, 4)
+  world.speed = 0
+  sample(1, 4)
+})
+
+test('land pause counts each completed visit once, including a partial first turn', t => {
+  const { world, scene, panel } = fixture(t)
+  const clock = (scene.gameClock = { animationFrame: 0, animationTime: 0, pausedPanelTurns: 0 })
+  panel.lastElementChild.dispatch('click')
+  world.paused = false
+  world.land.landFlags |= 2
+  world.speed = 1
+  world.turn = 1
+  const sample = (seconds, expected) => {
+    advanceGame(world, clock, seconds)
+    scene.renderBuildingPanels()
+    assert.equal(JSON.parse(panel.firstElementChild.dataset.layout).turn & 2, expected)
+    assert.equal(world.turn, 1)
+  }
+  world.pendingTime = 0
+  sample(1 / 24, 0)
+  sample(1 / 24, 2)
+  world.pendingTime = 0.75 / 12
+  clock.pausedPanelTurns = 0
+  sample(0.125 / 12, 0)
+  sample(0.125 / 12, 2)
+  sample(0.5 / 12, 2)
+})
 
 test('recycled building handles select the displayed live occupant, not a dead captured building', t => {
   const { world, building, unit, occupant } = fixture(t)

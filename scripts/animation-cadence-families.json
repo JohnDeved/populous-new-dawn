@@ -473,10 +473,19 @@
       "id": "hud-blinks",
       "group": "ui",
       "family": "HUD panel warning and dismantle blinks",
-      "browserRule": "turn bits (panels & 4 / & 2)",
-      "nativeRule": "not traced",
-      "status": "unknown",
+      "browserRule": "simulation turns plus visible paused progress at the selected game speed, masked with 4 and 2",
+      "nativeRule": "0043e871 advances 0089d184 on accepted offline commands including pause. 004a470b derives the two blink bits read by 00504bc0",
+      "nativeEvidence": "decomp/research/building-panel-clock.md",
+      "status": "matched",
       "anchors": [
+        {
+          "file": "app/game-clock.ts",
+          "pattern": "clock\\.pausedPanelTurns \\+="
+        },
+        {
+          "file": "app/building-panels.ts",
+          "pattern": "pausedTurns = scene\\.gameClock"
+        },
         {
           "file": "app/training-panel.ts",
           "pattern": "s.turn & 2"

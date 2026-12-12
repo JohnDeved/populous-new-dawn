@@ -420,6 +420,7 @@ export class GameScene {
   soundscape: () => Soundscape | null = () => null
   gameClock = {
     modelFrame: 0,
+    pausedPanelTurns: 0,
     animationTime: 0,
     animationFrame: 0,
     beforeTurn: () => {

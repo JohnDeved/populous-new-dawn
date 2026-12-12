@@ -1,7 +1,7 @@
 import { clampPanelAnchor } from './panel-viewport-clamp.ts'
 import { syncSecondaryReservations } from './scene-secondary-effects.ts'
 import type { GameScene } from './scene.ts'
-import { buildingModel, type Building } from './model.ts'
+import { buildingModel, TURNS_PER_SECOND, type Building } from './model.ts'
 import rules from './original-rules.json' with { type: 'json' }
 import { drawOccupantPanel, occupantPanelControlLayout, paintPanel } from './training-panel.ts'
 import { constructionPanel } from './construction-panel.ts'
@@ -152,6 +152,12 @@ function createPanel(scene: GameScene, b: Building) {
 
 export function renderBuildingPanels(scene: GameScene, atlas: HTMLImageElement | null) {
   const { world } = scene,
+    // Preserve the fraction already elapsed before Space and carry the
+    // resulting phase through resume. Other HUD blinks use the draw clock.
+    pausedTurns = scene.gameClock?.pausedPanelTurns ?? 0,
+    turn = pausedTurns
+      ? (world.turn + Math.floor(pausedTurns + world.pendingTime * TURNS_PER_SECOND + 1e-8)) >>> 0
+      : world.turn,
     modal = !!document.querySelector('dialog[open]'),
     suspended = buildingPanelsSuspended(scene)
   for (const [id, panel] of scene.buildingPanels) {
@@ -262,7 +268,7 @@ export function renderBuildingPanels(scene: GameScene, atlas: HTMLImageElement |
       occupants: occupants.map(({ model, selected }) => ({ model, selected })),
       dismantling,
       warning: plan ? !!b.woodUnavailable : !!((admission?.flags3 ?? 0) & 0x1000),
-      turn: world.turn,
+      turn,
       controlHover: dismantle.matches(':hover'),
       controlPressed: dismantle.matches(':active'),
     }
@@ -281,7 +287,7 @@ export function renderBuildingPanels(scene: GameScene, atlas: HTMLImageElement |
         }
       const key = JSON.stringify({
         ...state,
-        turn: (state.warning ? world.turn & 4 : 0) | (dismantling ? world.turn & 2 : 0),
+        turn: (state.warning ? turn & 4 : 0) | (dismantling ? turn & 2 : 0),
       })
       if (canvas.dataset.layout !== key) {
         const layout = constructionPanel(state)
@@ -319,7 +325,7 @@ export function renderBuildingPanels(scene: GameScene, atlas: HTMLImageElement |
           occupants: shared.occupants,
           progress: work,
           dismantling,
-          turn: world.turn,
+          turn,
           controlHover: dismantle.matches(':hover'),
           controlPressed: dismantle.matches(':active'),
         },
