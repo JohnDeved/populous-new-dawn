@@ -233,6 +233,45 @@ export function installMeleeFrameObserver(input) {
     error: null, done: false, firstAttackTurn: null, entry: null, endpoint: null, terminal: null, retention: null }
   let raf, stopped = false, firstPerson = null, firstEntry = null
   const cropKeys = new Set(), copies = []
+  // Reading the WebGL canvas into a 2D context can block the next game RAF.
+  // Queue the exact current crop now and transfer the bytes to JS only after
+  // the terminal observation. Keep the renderer's pack binding intact.
+  function queueCrop(gl, x, y, width, height) {
+    if (gl.isContextLost() || gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) !== null ||
+        gl.getParameter(gl.PACK_ALIGNMENT) !== 4 || gl.getParameter(gl.PACK_ROW_LENGTH) ||
+        gl.getParameter(gl.PACK_SKIP_ROWS) || gl.getParameter(gl.PACK_SKIP_PIXELS))
+      throw Error('Unexpected melee framebuffer or pixel pack state')
+    const buffer = gl.createBuffer()
+    if (!buffer) throw Error('Melee capture buffer allocation failed')
+    function withBuffer(run) {
+      const prior = gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING)
+      try {
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer)
+        run()
+      } finally { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, prior) }
+    }
+    const row = width * 4
+    try {
+      withBuffer(() => {
+        gl.bufferData(gl.PIXEL_PACK_BUFFER, row * height, gl.STREAM_READ)
+        gl.readPixels(x, gl.drawingBufferHeight - y - height, width, height, gl.RGBA, gl.UNSIGNED_BYTE, 0)
+      })
+    } catch (error) {
+      gl.deleteBuffer(buffer)
+      throw error
+    }
+    return context => {
+      try {
+        if (gl.isContextLost()) throw Error('Lost WebGL context before melee readback')
+        const bytes = new Uint8Array(row * height)
+        withBuffer(() => gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, bytes))
+        const image = context.createImageData(width, height)
+        for (let i = 0; i < height; i++)
+          image.data.set(bytes.subarray(i * row, (i + 1) * row), (height - 1 - i) * row)
+        context.putImageData(image, 0, 0)
+      } finally { gl.deleteBuffer(buffer) }
+    }
+  }
   const stop = (reason = 'stopped') => {
     if (!stopped) {
       result.terminal = { turn: world.turn, stamp: scene.renderer.info.render.frame, reason }
@@ -247,10 +286,11 @@ export function installMeleeFrameObserver(input) {
     if (result.retention) return result
     const timestampMs = performance.now()
     result.retention = { timestampMs, durationMs: 0, copyCount: copies.length, done: false }
-    for (const { copy, context, crop } of copies) {
+    for (const { copy, context, crop, readCrop } of copies) {
       try {
         let started = performance.now()
         try {
+          readCrop?.(context)
           const pixels = context.getImageData(0, 0, copy.width, copy.height).data
           const colors = new Set()
           for (let at = 0; at < pixels.length; at += 4)
@@ -438,12 +478,14 @@ export function installMeleeFrameObserver(input) {
               // Snapshot the current canvas in this callback, never from a
               // later render. Color scanning and PNG encoding wait until retain().
               const started = performance.now(), copy = document.createElement('canvas')
-              let context
+              let context, readCrop
               try {
                 copy.width = width; copy.height = height
                 context = copy.getContext('2d')
                 if (!context) throw Error('Melee crop lacks its 2D copy context')
-                context.drawImage(canvas, x, y, width, height, 0, 0, width, height)
+                const gl = scenarioKey === 'm3' && scene.renderer.getContext?.()
+                if (gl) readCrop = queueCrop(gl, x, y, width, height)
+                else context.drawImage(canvas, x, y, width, height, 0, 0, width, height)
               } catch (error) {
                 copy.width = 0; copy.height = 0
                 throw error
@@ -453,7 +495,7 @@ export function installMeleeFrameObserver(input) {
                 frame: sample.frame, object: sample.object, f2: sample.f2,
                 phase: sample.phase, clip: { x, y, width, height },
                 copyMs: diagnostic.cropCopyMs, readbackScanMs: null, encodingMs: null }
-              result.crops.push(crop); copies.push({ copy, context, crop })
+              result.crops.push(crop); copies.push({ copy, context, crop, readCrop })
             }
           }
         }

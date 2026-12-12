@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { bindGame, settleOpeningMessages } from '../browser-game.mjs'
-import { openM2AuthoredMessage, closeM2AuthoredMessage, m2StartupReady } from './m2-pointer-f8.mjs'
+import { setCampaignViewport, openM2AuthoredMessage, closeM2AuthoredMessage, m2StartupReady } from './m2-pointer-f8.mjs'
 
 export function assertDelayedCampaignCallbacks(checks) {
   assert.deepEqual(Object.keys(checks).sort(), ['summaryRejected', 'summaryPreserved', 'dismissPreserved', 'togglePreserved', 'oldSlotPreserved', 'currentSlotPreserved'].sort())
@@ -10,7 +10,7 @@ export function assertDelayedCampaignCallbacks(checks) {
 
 // Actual mounted React callbacks, retained across a public Load. The delayed
 // invocation is explicitly controlled test scheduling, not a natural user race.
-export async function checkCampaignMessageOwnership({ page, output, stage, report, expectedText }) {
+export async function checkCampaignMessageOwnership({ page, output, stage, report, expectedText, admissionViewport }) {
   report.limits = [
     'Explicit imported Mission 2 checkpoint, not earned progression or user save',
     'Mounted React callbacks retained before public Load and invoked afterward with controlled scheduling; not a naturally reproduced stale-click race',
@@ -28,12 +28,14 @@ export async function checkCampaignMessageOwnership({ page, output, stage, repor
   await menu.getByRole('button', { name: 'Load checkpoint', exact: true }).click()
   await page.waitForFunction(() => window.testStore.getWorld() !== window.campaignCallbackWitness.world)
   await bindGame(page)
+  report.reloadViewport = await setCampaignViewport(page)
   // As on the first load, the new canvas can precede the public Skip button.
   const startup = await page.waitForFunction(m2StartupReady)
   report.afterLoadStartup = await startup.jsonValue()
   await startup.dispose()
   assert.equal(report.afterLoadStartup.level, 2)
   await settleOpeningMessages(page)
+  report.restoredViewport = await setCampaignViewport(page, admissionViewport)
   stage('campaign-reloaded-introduction-ready')
   report.afterLoadMessage = await openM2AuthoredMessage(page)
   stage('campaign-reloaded-message-ready')
