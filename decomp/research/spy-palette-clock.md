@@ -22,8 +22,8 @@ The original Spy initializer runs with the generic init_person supplied.
 The separate render probe supplies the person slot, flags, camera and
 counters. It executes 1,920 owner choices with all four real and target
 tribes, a cleared-flag control, six countdown samples and ten turns.
-Command and draw counters have opposite bit 1. The probe stops at the
-owner store before layer lookup. For logical visits and the disguise
+Command and draw counters have opposite bit 1. The palette phase stops
+before layer lookup. For logical visits and the disguise
 command see [animation cadence](animation-cadence.md) and
 [Mission 12](mission12-spy-sabotage.md).
 
@@ -46,3 +46,30 @@ lookup requires blue on 1367 and Dakini on 1368. The repaired route also
 checks Space and completion through four consecutive turns. Opening
 phase and identifiers may vary. Unassisted wall time, original pixels,
 combat, discovery, sabotage and globe behavior remain unverified here.
+
+## Selection and Quote health
+
+At 00468cd8 the original stores a pointer to person +0x2f separately
+from the chosen sprite tribe. The Quote health check at 00468e42 reads
+the pointer. For a flagged Spy, 0046940e also reloads the actual tribe
+before testing selection. Both overlays should follow the player even
+as the sprite changes color. An opposing Spy disguised as the player
+must not gain these overlays.
+
+The probe above keeps both outputs from each palette sample and enters
+the health and selection branches at 00468e1c and 00469400 with the
+selection bit and Quote display enabled. It stops at the owner gates,
+skipping the intervening sprite drawing. For the later geometry run
+`python -B scripts/check-native-selection-indicator.py EXE` and
+`python -B scripts/check-native-unit-health.py EXE` without recording.
+
+Run `node --test tests/follower-source-consumer.test.mjs tests/selection-texture-readiness.test.mjs`.
+With a rendered server and an empty output directory run
+`POPULOUS_URL=http://127.0.0.1:4365 node scripts/check-browser-spy-overlays.mjs OUTPUT`.
+The same training route selects just one Brave. On turn 512 the selected
+Spy lost the arrow as soon as the sprite turned red. The corrected arrow
+stays visible through the countdown and completion. After Space pause
+the probe holds Quote at full health, supplies half health, releases Quote
+and clears selection with Escape. The injury is a controlled input.
+The opposing case is an isolated renderer test. Natural damage and
+native framebuffer pixels remain unverified.

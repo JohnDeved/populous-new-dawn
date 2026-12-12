@@ -2103,16 +2103,20 @@
     {
       "address": "0041e5b0",
       "status": "partial",
-      "scope": "Present native-style overview effect-cell queues and HFX frames",
+      "scope": "Present overview effect queues, HFX frames and wide Spy marker colors",
       "sources": [
         "app/globe.ts",
         "app/globe-renderer.ts"
       ],
       "evidence": [
         "decomp/generated/0041e5b0.c",
-        "scripts/check-native-globe-effects.py"
+        "scripts/check-native-globe-effects.py",
+        "decomp/research/globe-spy.md",
+        "scripts/check-native-globe-spy.py",
+        "scripts/check-browser-globe-spy.mjs",
+        "tests/live-globe-specialist-markers.test.mjs"
       ],
-      "limits": "Tracked proof covers native cell list and painter input, browser explicitly chooses supported effect objects and uses Canvas rasterization rather than the native painter."
+      "limits": "Tracked proof covers native cell list and painter input, browser explicitly chooses supported effect objects and uses Canvas rasterization rather than the native painter. M17 owned Spy triangle and center pixel through disguise and pause. Opposing Spy Brave appearance covered in isolation. Native queue admission, narrow markers and exact blending remain open."
     },
     {
       "address": "0041ebf0",
@@ -2204,15 +2208,19 @@
     {
       "address": "0041f680",
       "status": "partial",
-      "scope": "Paint original Preacher and Firewarrior globe marker shapes",
+      "scope": "Paint Preacher, Firewarrior and Spy globe markers",
       "sources": [
         "app/globe-renderer.ts"
       ],
       "evidence": [
         "decomp/generated/0041f680.c",
-        "engineering/function-audit-p56.md"
+        "engineering/function-audit-p56.md",
+        "decomp/research/globe-spy.md",
+        "scripts/check-native-globe-spy.py",
+        "scripts/check-browser-globe-spy.mjs",
+        "tests/live-globe-specialist-markers.test.mjs"
       ],
-      "limits": "Original ordinary caller dispatches model 4 cross and model 6 square. Real port headless canvas draws both with outline for authored M5 Preacher 56 and M10 Firewarrior 9 at 640×480 and 321×241. Hidden and offscreen controls suppress both; M1 Brave remains circular. No browser pixels or other marker cases."
+      "limits": "Original ordinary caller dispatches model 4 cross and model 6 square. Real port headless canvas draws both with outline for authored M5 Preacher 56 and M10 Firewarrior 9 at 640×480 and 321×241. Hidden and offscreen controls suppress both; M1 Brave remains circular. M17 owned Spy triangle and center pixel through disguise and pause. Opposing Spy Brave appearance covered in isolation. Native queue admission, narrow markers and exact blending remain open."
     },
     {
       "address": "0041fb10",
@@ -6247,7 +6255,7 @@
     {
       "address": "004673b0",
       "status": "partial",
-      "scope": "Emit the direction-zero selection edge and select the battlefield Spy disguise palette",
+      "scope": "Emit the direction-zero selection edge and separate Spy sprite colors from overlay ownership",
       "sources": [
         "app/drag-border.ts",
         "app/drag-overlay.ts",
@@ -6258,12 +6266,16 @@
         "decomp/research/spy-palette-clock.md",
         "scripts/check-native-spy-palette.py",
         "scripts/check-browser-spy-palette.mjs",
+        "scripts/check-browser-spy-overlays.mjs",
+        "scripts/check-browser-spy-group.mjs",
+        "decomp/research/follower-groups.md",
+        "tests/follower-source-consumer.test.mjs",
         "tests/animation-source-render-view.test.mjs",
         "scripts/check-native-drag-border.py",
         "tests/fixtures/drag-border.json",
         "tests/live-selection-native-edge.test.mjs"
       ],
-      "limits": "The Spy probe stops before layer lookup. The retained original polygon dispatcher emits type 0x1c edge vertices with a supplied cache. The actual browser overlay CPU adapter reproduces one compared lower-half tile-23 edge after normalized clip/atlas transforms, with the clipped triangle and camera supplied. Not raw drag input, mesh generation, corners, other renderer classes, ordering, GPU output or full raster dispatch."
+      "limits": "The Spy probe skips layer lookup and checks the real owner for health and selection and the apparent tribe for group digits. M17 selects a trained Spy and supplies half health while paused. The retained original polygon dispatcher emits type 0x1c edge vertices with a supplied cache. The actual browser overlay CPU adapter reproduces one compared lower-half tile-23 edge after normalized clip/atlas transforms, with the clipped triangle and camera supplied. Not raw drag input, mesh generation, corners, other renderer classes, ordering, GPU output or full raster dispatch."
     },
     {
       "address": "0046c340",

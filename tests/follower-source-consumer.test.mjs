@@ -268,3 +268,35 @@ test('a publicly trained/disguised Spy reaches source136 through real command15 
     fixture.close()
   }
 })
+
+test('Spy layers and group digits use the apparent tribe while selection and health use the real owner', async () => {
+  const input = await sceneCase()
+  try {
+    const { world, unit, fixture } = input
+    world.inputMask = 0
+    world.selected = [unit.id]
+    fixture.scene.keys.add('quote')
+    fixture.scene.groupDisplay.timers[0] = 5
+    for (const [team, target, owned] of [['blue', 1, true], ['red', 0, false]]) {
+      unit.team = team
+      setPose(input, 136, 22)
+      unit.hp = 15
+      unit.native.life = 300
+      // Supply a stale bit on the opposing control to isolate marker admission.
+      unit.groups = 2
+      for (const [turn, remaining, apparent] of [[0, 3, target], [2, 1, 1 - target], [3, 0, target]]) {
+        world.turn = turn
+        unit.native.disguise = (target << 6) | remaining
+        const { userData } = assertNativeFrame(input, 136, 0, 0, 22)
+        assert.equal(userData.owner, apparent)
+        assert.equal(userData.selection.visible, owned, 'selection uses the actual tribe')
+        assert.equal(userData.health.visible, owned, 'Quote uses the actual tribe')
+        const digits = (userData.groupDigits ?? []).filter(sprite => sprite.visible)
+        assert.deepEqual(digits.map(sprite => sprite.userData.atlasTransform.z), apparent === 0 ? [0] : [])
+        assert.equal(unit.groups, 2)
+      }
+    }
+  } finally {
+    input.fixture.close()
+  }
+})

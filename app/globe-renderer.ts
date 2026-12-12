@@ -368,8 +368,23 @@ export class GlobeRenderer extends THREE.Group {
       const p = locate(u)
       if (!p) continue
       const tribe = tribeForTeam(u.team),
-        fill = color(tribe < 0 ? globePalette.wild : globePalette.tribes[tribe]),
         { x, y } = p
+      let apparent = tribe
+      // 0041e733 uses the wide marker path only. Other players see a
+      // Brave in the real color until the disguise countdown finishes.
+      if (u.kind === 'spy' && view.width > 320 && tribe >= 0) {
+        // Match the active countdown in world-turn, including Tower entry.
+        const person =
+            u.flight ?? u.fight?.motion ?? u.native ?? u.entry?.person ?? u.builder?.person,
+          disguise = person?.disguise ?? tribe << 6,
+          owned = tribe === world.manaWorld.playerTribe
+        if (!(disguise & 63) || (owned && !(world.turn & 2))) apparent = disguise >>> 6
+        if (owned) {
+          polygon([x - 4, y + 4, x, y - 4, x + 4, y + 4], color(globePalette.tribes[apparent]))
+          continue
+        }
+      }
+      const fill = color(tribe < 0 ? globePalette.wild : globePalette.tribes[apparent])
       if (u.kind === 'shaman' && u.team === 'blue')
         polygon([x - 4, y + 4, x, y - 4, x + 4, y + 4], fill)
       else if (u.kind === 'warrior') polygon([x - 3, y, x, y - 3, x + 3, y, x, y + 3], fill)

@@ -128,8 +128,8 @@ The only writers of `+0x7a` bit 0 are (full scan of byte writes to `[reg+0x7a]`)
 Net effect: a group's numbers show while its key is held and for about 6 frames after an
 assign/recall or a release; Comma shows every group until it is released.
 
-**Renderer (`00469515`–`0046979f`).** Only for people (`+0x2a == 1`) owned by the local
-player (`0089c6f0`, the person's own owner, not a spy disguise). The person must carry a
+**Renderer (`004694f2`–`0046979f`).** Only for people (`+0x2a == 1`) whose apparent
+tribe matches the local player (`0089c6f0`). The person must carry a
 group bit (`+0x7a & 0x7e`) and some timer must be nonzero. Into a local list it writes, from
 6 down to 1, every group whose timer is nonzero and whose bit is set. Nothing is drawn if
 the list is empty.
@@ -223,6 +223,36 @@ compatibility choice, not recovered behavior.
   tribe-0 colour `0xdb` from `pal0-c` (stable across the shipped `pal0-*`). The browser's
   local player is always tribe 0.
 
+### Spy visibility in the group overlay
+
+The older retained window begins at 00469515, after the tribe test.
+The preceding branch at 004694fd compares the player with the apparent
+tribe at ESP+44. The selection check at 0046940e loads the real tribe into
+ECX without changing that stack slot. The group color at 00469680 also
+reads ESP+44. The browser uses the current sprite tribe to show or retire
+the number. Assignment, recall and the selection arrow keep their own
+ownership rules.
+
+Run `python -B scripts/check-native-spy-palette.py EXE` with the original
+D3D executable identified in [the palette note](spy-palette-clock.md).
+After testing the two real-owner checks, the probe enters 004694f2 with
+a supplied group 1 bit and timer. It retains the apparent owner from
+the palette phase. All 1,920 samples either reach the list builder at
+0046955a or skip it at 004697a5. The probe explicitly stops the rejected
+arrow at the shared boundary before starting the digit test. It skips
+the intervening artwork and does not render text.
+
+Run `node --test tests/follower-source-consumer.test.mjs tests/follower-groups.test.mjs`.
+With a rendered server and an empty output directory run
+`POPULOUS_URL=http://127.0.0.1:4366 node scripts/check-browser-spy-group.mjs OUTPUT`.
+Train a single Spy in Mission 17, choose Dakini on Followers, assign
+Shift+1 and hold 1. Before repair the 1 remained visible over both tribes.
+On the corrected path turn 511 showed blue with a 1, turn 512 showed
+red without the 1. The arrow stayed visible. After completion, Escape
+and 1 still recalled the Spy. Camera and timestamps are controlled.
+The opposing test supplies a stale group bit in isolation. No ordinary
+opposing membership or native framebuffer equivalence is claimed.
+
 ## Not implemented / open
 
 - Tribe commands `0x26`/`0x27` also snapshot natively; their producers are not mirrored.
@@ -231,7 +261,7 @@ compatibility choice, not recovered behavior.
 - Display timing uses the browser's 24 Hz presentation tick. The native draw_main rate is
   not throttled to a fixed rate here, so "6 iterations" is a frame count, not a duration.
 - The DBCS/Asian-language text path (`00451ba0`) and other tribes' colours are not
-  imported, because only the local player's people show numbers.
+  imported. The local player sees digits only in the local tribe colour.
 - Packet-slot contention and `0089c662 & 8` suppression; predicate `0089c6c1`, `0089ce36`
   and interaction modes 9/15 have no established browser equivalents.
 - Browsers reserve some chords: Ctrl+1–6 switches tabs in Chrome/Edge on Windows/Linux

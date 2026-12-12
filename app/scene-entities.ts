@@ -513,7 +513,8 @@ export function animatePerson(
     // Selection ownership currently comes from the browser command list.
     const r = selectionArrow(
       {
-        owner: g.userData.owner,
+        // Unit meshes separate disguise from ownership. Effect meshes carry only owner.
+        owner: g.userData.realOwner ?? g.userData.owner,
         player: 0,
         type: 1,
         selectionFlags:
@@ -667,6 +668,8 @@ export function updateUnitsFrame(scene: GameScene) {
         // 00468ca8 tests the object turn at 0089d188 during the countdown.
         target !== owner && (!(disguise & 63) || !(scene.world.turn & 2)) ? target : owner,
       renderTeam = teamForTribe(apparent)
+    // 00468cd8 preserves the actual tribe for the arrow and Quote gauge.
+    g.userData.realOwner = owner
     g.userData.owner = apparent
     g.userData.depthBias =
       animationSource && animationSource.flags3 & 0x400
@@ -763,7 +766,7 @@ export function updateUnitsFrame(scene: GameScene) {
       }
     const gauge = unitHealthGauge({
       enabled: !!showHealth,
-      owner: g.userData.owner,
+      owner,
       player: 0,
       type: 1,
       flags3: animationSource?.flags3 ?? 0,
@@ -783,12 +786,12 @@ export function updateUnitsFrame(scene: GameScene) {
   }
 }
 
-// Group numbers above the local player's people (00469515). Digit sprites are
-// created on first use and follow the person in the existing painter order.
+// 004694fd tests the sprite tribe again after the real-owner arrow gate.
+// The local player's digit atlas is for tribe zero.
 function updateGroupDigits(g: THREE.Group, u: Unit, selected: boolean, shown: Int8Array | null) {
   let sprites = g.userData.groupDigits as THREE.Sprite[] | undefined
   const digits =
-    shown && u.team === 'blue' && (u.groups ?? 0) & 0x7e
+    shown && g.userData.owner === 0 && (u.groups ?? 0) & 0x7e
       ? followerGroupDigits(u.groups!, shown)
       : undefined
   if (!digits?.length && !sprites) return
