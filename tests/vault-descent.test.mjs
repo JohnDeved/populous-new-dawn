@@ -176,4 +176,23 @@ test('reopening validates spent Vault state without altering a rejected checkpoi
   assert.equal(writes, 1)
   assert.equal(row.model, 152)
   assert.equal(row.morph.started, 1061)
+  const closing = { from: 153, to: 155, started: saved.world.turn - 1, duration: 40 }
+  for (const invalid of [
+    { duration: 0 },
+    { duration: 41 },
+    { from: 154 },
+    { to: 153 },
+    { started: closing.started + 0.5 },
+    { started: closing.started + 2 ** 32 },
+  ]) {
+    row.morph = { ...closing, ...invalid }
+    const reader = createGameStore(io)
+    assert.equal(await reader.restoreCheckpoint(), false)
+    assert.equal(reader.getCheckpointReadStatus(), 'incompatible')
+    assert.equal(reader.loadCheckpoint(), false)
+    assert.deepEqual(row.morph, { ...closing, ...invalid })
+    assert.equal(writes, 1)
+  }
+  row.morph = closing
+  assert.equal(await createGameStore(io).restoreCheckpoint(), true)
 })

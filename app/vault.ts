@@ -54,12 +54,21 @@ export function validVaultDescent(world: World) {
   return world.shrines.every(shrine => {
     const fall = shrine.descent
     if (shrine.kind !== 'vault') return fall === undefined
-    if (shrine.model !== 155)
+    if (shrine.model !== 155) {
+      if (fall !== undefined) return false
+      const morph = shrine.morph
+      if (!morph || (morph.to !== 155 && morph.from !== 153)) return true
       return (
-        fall === undefined &&
-        (shrine.morph?.to !== 155 ||
-          (shrine.model === 152 && (world.turn - shrine.morph.started) >>> 0 < 40))
+        shrine.model === 152 &&
+        morph.from === 153 &&
+        morph.to === 155 &&
+        morph.duration === 40 &&
+        Number.isInteger(morph.started) &&
+        morph.started >= 0 &&
+        morph.started <= 0xffffffff &&
+        (world.turn - morph.started) >>> 0 < 40
       )
+    }
     return (
       !shrine.active &&
       !shrine.morph &&
