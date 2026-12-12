@@ -6,6 +6,7 @@ import {
 } from './clearance-checkpoint-codec.ts'
 import { validSceneryProvenance } from './scenery-provenance.ts'
 import { validTimberAge } from './timber.ts'
+import { validBoatWork } from './live-boat-workshop.ts'
 import { validTreeSubmergence } from './tree-submergence.ts'
 import { validAngelPresentation } from './angel-presentation.ts'
 import { validTimberMotion } from './tornado-timber.ts'
@@ -100,6 +101,7 @@ function requireCurrentCheckpoint(world: World) {
             count >= 0 &&
             count <= 15
         ))) ||
+    !validBoatWork(world) ||
     !validSceneryProvenance(world) ||
     !world.trees.every(validTimberAge) ||
     !world.trees.every(validTreeSubmergence) ||

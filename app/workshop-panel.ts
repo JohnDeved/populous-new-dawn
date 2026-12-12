@@ -1,4 +1,5 @@
 import hud from './original-hud.json' with { type: 'json' }
+import constants from './original-constants.json' with { type: 'json' }
 import { paintPanel, panelControl, panelFrame, type PanelDraw } from './training-panel.ts'
 
 export const WORKSHOP_WORK_PER_BLOCK = 100
@@ -17,10 +18,16 @@ export interface WorkshopPanelProfile {
   workPerBlock: number
 }
 
+// Preserve the raw descriptor for the unconfigured executable comparisons.
 export const BOAT_HOUSE_WORKSHOP_PROFILE: WorkshopPanelProfile = {
   capacity: BOAT_HOUSE_CAPACITY,
   workBlocks: BOAT_HOUSE_WORK_BLOCKS,
   workPerBlock: BOAT_HOUSE_WORK_PER_BLOCK,
+}
+// 00504bc0 reads the vehicle descriptor after the shipped balance overrides.
+export const configuredBoatPanel: WorkshopPanelProfile = {
+  ...BOAT_HOUSE_WORKSHOP_PROFILE,
+  workBlocks: constants.WOOD_VEHICLE_BOAT1 / BOAT_HOUSE_WORK_PER_BLOCK,
 }
 export const BALLOON_HUT_WORKSHOP_PROFILE: WorkshopPanelProfile = {
   capacity: BALLOON_HUT_CAPACITY,

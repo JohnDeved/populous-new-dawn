@@ -663,6 +663,8 @@
       "implementationPaths": [
         "app/live-command.ts",
         "app/live-construction-runtime.ts",
+        "app/live-boat-workshop.ts",
+        "app/workshop-panel.ts",
         "app/construction-runtime.ts",
         "app/building-preparation.ts",
         "app/building-work.ts",
@@ -671,6 +673,12 @@
       ],
       "researchPaths": [
         "app/building-fetch.ts",
+        "scripts/check-native-workshop-funding.py",
+        "scripts/check-browser-boat-house-menu.mjs",
+        "scripts/local-render/mission15-workshop.mjs",
+        "tests/boat-house-launch.test.mjs",
+        "tests/boat-workshop-funding.test.mjs",
+        "tests/workshop-panel.test.mjs",
         "app/construction-order.ts",
         "app/timber-search.ts"
       ],
@@ -705,7 +713,7 @@
         },
         { "path": "references/modern-performance.md", "heading": "Shared timber cache" }
       ],
-      "nativeAddresses": ["0x406600", "0x40b6d0", "0x496750", "0x4935c0", "0x493910", "0x493f10", "0x494d10"],
+      "nativeAddresses": ["0x406600", "0x40b6d0", "0x496750", "0x4935c0", "0x493910", "0x493f10", "0x494d10", "0x4da5b0", "0x40a0a0", "0x4a7860"],
       "checkIds": [
         "construction-live-portable",
         "construction-research-portable",
