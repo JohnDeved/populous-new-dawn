@@ -26,7 +26,7 @@
       "nativeRule": "004d23d0 returns with 0x40000 set after 004d5920 for model 1. Draw 13 advances only with matching stamps at 004ee7b0.",
       "nativePerVisit": 1,
       "nativeVisits": "logical",
-      "nativeEvidence": "decomp/research/animation-cadence.md#wild-people-gate",
+      "nativeEvidence": "decomp/research/animation-cadence.md#wild-flight-on-mission-13-214",
       "note": "Stock Mission 13 Blast flight. No claim for legacy fallback artwork or full native campaign scheduling.",
       "anchors": [
         {
