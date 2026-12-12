@@ -259,9 +259,20 @@ test('ordinary open entry, current in-session Load, exit/departure and interrupt
     assert.equal(loaded.randomState, w.randomState)
   })
 
-  await t.test('replacement while inside clears access and recovers outside', () => {
-    const w = structuredClone(insideWorld), u = person(w), h = head(w)
+  await t.test('ordinary selection inside cannot replace the Vault order', () => {
+    const w = structuredClone(insideWorld), u = person(w)
     select(w, 'shaman')
+    assert.deepEqual(w.selected, [])
+    command(w, browserPosition(points.leave))
+    assert.equal(currentPersonOrder(w.buildingOrders, u.native).model, 33)
+    assert.equal(u.native.flags4 & 0x10007, 2)
+    assert.equal(u.native.flags4 & 128, 128)
+  })
+  await t.test('supplied replacement while inside clears access and recovers outside', () => {
+    const w = structuredClone(insideWorld), u = person(w), h = head(w)
+    // 0043c7a0 now prevents ordinary selection here. Supply the recipient
+    // to retain the separate replacement and collision recovery check.
+    w.selected = [u.id]
     assert.equal(command(w, browserPosition(points.leave)), true)
     assert.equal(u.native.flags4 & 0x10007, 0)
     for (let turns = 0; turns < 400 && (mask.has(cell(u.native)) || currentPersonOrder(w.buildingOrders, u.native)); turns++) step(w)
