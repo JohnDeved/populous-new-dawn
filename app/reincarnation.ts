@@ -94,7 +94,8 @@ export function validStoneDescent(w: World) {
   return (
     Array.isArray(sites) &&
     sites.length <= 4 &&
-    sites.every(
+    // Structured clone preserves holes, while Array.every skips them.
+    Array.from(sites).every(
       (site, i) =>
         site &&
         Number.isInteger(site.tribe) &&
@@ -105,7 +106,9 @@ export function validStoneDescent(w: World) {
         site.firstTurn === site.firstTurn >>> 0 &&
         Array.isArray(site.heights) &&
         site.heights.length === 8 &&
-        site.heights.every(h => h === null || (Number.isInteger(h) && h >= -32768 && h <= 32767))
+        Array.from(site.heights).every(
+          h => h === null || (Number.isInteger(h) && h >= -32768 && h <= 32767)
+        )
     )
   )
 }

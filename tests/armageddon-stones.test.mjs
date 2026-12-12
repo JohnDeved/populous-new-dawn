@@ -112,6 +112,8 @@ test('a current checkpoint resumes the stone sequence and rejects missing or mal
     null,
     [{ ...row, tribe: 4 }],
     [row, row],
+    Array(1),
+    [{ ...row, heights: Array(8) }],
     [{ ...row, firstTurn: -1 }],
     [{ ...row, heights: [] }],
     [{ ...row, heights: Array(8).fill(1.25) }],
