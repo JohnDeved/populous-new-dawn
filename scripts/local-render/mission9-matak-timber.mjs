@@ -31,9 +31,8 @@ export default async function mission9MatakTimber({ page, output }) {
         logs: w.trees.filter(t => t.model === 11).map(t => [t.id, t.x, t.z, t.logs]),
       }
     }
-    window.watchTimber = () => {
-      const scene = window.testScene,
-        clock = scene.gameClock,
+    window.watchTimber = scene => {
+      const clock = scene.gameClock,
         previous = clock.afterTurn
       window.timberRows = [window.sampleTimber(scene.world)]
       clock.afterTurn = () => {
@@ -45,7 +44,7 @@ export default async function mission9MatakTimber({ page, output }) {
         return window.timberRows
       }
     }
-    window.watchTimber()
+    window.watchTimber(window.testScene)
   })
   const menu = page.locator('dialog[data-original-pause-menu]')
   const settings = page.getByRole('button', { name: 'Game settings', exact: true })
@@ -121,6 +120,15 @@ export default async function mission9MatakTimber({ page, output }) {
       if (w === before) return
       unsubscribe()
       window.restoredTimber = window.sampleTimber(w)
+      // Start watching the first bound frame in the page. A round trip to
+      // Node and a second scene bind can otherwise miss the first harvest.
+      const watchLoaded = () => {
+        const scene = window.testSceneRef.current
+        if (scene?.world !== w || !scene.gameClock) return requestAnimationFrame(watchLoaded)
+        window.watchTimber(scene)
+        window.loadedTimberClock = scene.gameClock
+      }
+      requestAnimationFrame(watchLoaded)
     })
   })
   await settings.click()
@@ -128,11 +136,11 @@ export default async function mission9MatakTimber({ page, output }) {
   await row('Load checkpoint').click()
   await page.waitForFunction(
     () =>
-      window.restoredTimber && window.testSceneRef.current?.world === window.testStore.getWorld()
+      window.loadedTimberClock && window.testSceneRef.current?.world === window.testStore.getWorld()
   )
   assert.deepEqual(await page.evaluate(() => window.restoredTimber), saved)
   await bindGame(page)
-  await page.evaluate(() => window.watchTimber())
+  assert.ok(await page.evaluate(() => window.testScene.gameClock === window.loadedTimberClock))
   try {
     await waitTurn(300)
   } finally {

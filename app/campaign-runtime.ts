@@ -36,8 +36,7 @@ export const campaignTeam = (_w: World, tribe: number) => teamForTribe(tribe)
 
 // Missing/malformed history retains the complete prior selection adapter. A
 // present zero is authoritative; Load cannot reconstruct a historical maximum.
-export function knownConstructionHistory(w: World) {
-  const { ai } = w
+export function knownConstructionHistory(w: World, ai = w.ai) {
   return (
     ([1, 2, 3].includes(w.outcome.level) || (w.outcome.level === 9 && ai === w.campaignAIs[2])) &&
     Number.isInteger(ai.constructionRadius) &&

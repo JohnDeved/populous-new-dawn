@@ -162,3 +162,60 @@ test('Mission 9 alternate timber request respects the tribe flag and disabled st
     for (const id of [8, 9]) assert.equal(worker(w, id).native.state, 19)
   }
 })
+
+test('Mission 9 cannot resume a held slot without its current Matak configuration', async () => {
+  let saved
+  const writer = createGameStore({
+    write: async (_, v) => {
+      saved = structuredClone(v)
+      return true
+    },
+  })
+  writer.startMission(9)
+  until(writer.getWorld(), 134)
+  assert.equal(yellow(writer.getWorld()).selectionOwner, 1)
+  assert.equal(await writer.saveCheckpoint(), true)
+  for (const damage of [
+    ai => {
+      delete ai.timberSearch
+    },
+    ai => {
+      ai.timberSearch.inner = -1
+    },
+    ai => {
+      ai.timberSearch.outer = 256
+    },
+    ai => {
+      ai.timberSearch.center = 65536
+    },
+    ai => {
+      ai.timberSearch.center = 1.5
+    },
+    ai => {
+      delete ai.constructionBuildings
+    },
+    ai => {
+      ai.constructionRadius = NaN
+    },
+  ]) {
+    const disk = structuredClone(saved)
+    damage(yellow(disk.world))
+    const before = structuredClone(disk)
+    let writes = 0
+    const reader = createGameStore({
+      read: async () => ({ checkpoint: disk, completed: [1], incompatible: false }),
+      write: async () => {
+        writes++
+        return true
+      },
+    })
+    const active = reader.getWorld()
+    assert.equal(await reader.restoreCheckpoint(), false, String(damage))
+    assert.equal(reader.getCheckpointReadStatus(), 'incompatible')
+    assert.equal(reader.loadCheckpoint(), false)
+    assert.equal(reader.getWorld(), active)
+    assert.deepEqual(reader.getCompletedMissions(), [1])
+    assert.equal(writes, 0)
+    assert.deepEqual(disk, before)
+  }
+})
