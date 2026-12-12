@@ -91,11 +91,13 @@ import { nativePersonModel } from './live-combat.ts'
 import { residentPerson, retainHutResident } from './building-resident.ts'
 import { unitKindFromModel } from './unit-kinds.ts'
 import { stepTowerFirewarrior } from './firewarrior.ts'
+import { stepBoatWorker, type WorkshopTask } from './live-boat-workshop.ts'
 
 type EntryPerson = LivePerson & { savedVehicle: number }
 export interface BuildingEntry {
   person: EntryPerson
   orders: OrderPool
+  workshop?: WorkshopTask
 }
 export type BuildingAdmission = ConvertingBuilding & TrainingBuilding & { manaNext: number }
 
@@ -387,6 +389,12 @@ export function leaveBuildingEntry(w: World, u: Unit) {
     | EntryPerson
     | undefined
   if (!removed) return
+  if (u.entry?.workshop) {
+    removed.supportHeight = 0
+    u.supportHeight = undefined
+    u.tree = null
+    delete u.entry.workshop
+  }
   u.heading = Math.PI - (removed.angle * Math.PI) / 1024
   return removed
 }
@@ -466,6 +474,7 @@ export function cancelBuildingEntry(w: World, u: Unit, preserveOrders = false) {
     if (p.flags3 & 32) rebuildLiveTrainingQueue(w, p.workTarget)
   }
   releasePersonRoute(w.motionRoutes, p)
+  if (u.entry.workshop) p.supportHeight = 0
   u.supportHeight = p.supportHeight || undefined
   u.entry = undefined
   clearLivePath(w, u)
@@ -676,7 +685,13 @@ export function stepBuildingEntry(w: World, u: Unit, b?: Building) {
             clearPreviousSelection: () => {
               u.groups = (u.groups ?? 0) & ~1
             },
-            workInside: () => (state.model === 13 || state.model === 15 ? 0 : unsupported()),
+            workInside: () => {
+              if (state.model !== 13) return state.model === 15 ? 0 : unsupported()
+              w.randomState = ctx.randomState
+              stepBoatWorker(w, u, b, u.entry!)
+              ctx.randomState = w.randomState
+              return 0
+            },
           })
       }
       w.randomState = ctx.randomState

@@ -11,7 +11,7 @@ import {
   BALLOON_HUT_CAPACITY,
   BALLOON_HUT_WORKSHOP_PROFILE,
   BOAT_HOUSE_CAPACITY,
-  BOAT_HOUSE_WORKSHOP_PROFILE,
+  configuredBoatPanel,
   drawWorkshopPanel,
   workshopPanelControls,
   workshopWorkBlocks,
@@ -306,9 +306,10 @@ export function renderBuildingPanels(scene: GameScene, atlas: HTMLImageElement |
       )
     } else if (workshop) {
       const workshopProfile =
-          b.kind === 'balloonHut' ? BALLOON_HUT_WORKSHOP_PROFILE : BOAT_HOUSE_WORKSHOP_PROFILE,
+          b.kind === 'balloonHut' ? BALLOON_HUT_WORKSHOP_PROFILE : configuredBoatPanel,
         controls = workshopPanelControls(workshopProfile),
-        progress = workshopWorkBlocks(b.timer, workshopProfile),
+        work = b.kind === 'boatHouse' ? b.boatTimber! : b.timer,
+        progress = workshopWorkBlocks(work, workshopProfile),
         workshopName = b.kind === 'balloonHut' ? 'Balloon Hut' : 'Boat House',
         vehicleName = b.kind === 'balloonHut' ? 'Balloon' : 'Boat'
       drawWorkshopPanel(
@@ -316,7 +317,7 @@ export function renderBuildingPanels(scene: GameScene, atlas: HTMLImageElement |
         atlas,
         {
           occupants: shared.occupants,
-          progress: b.timer,
+          progress: work,
           dismantling,
           turn: world.turn,
           controlHover: dismantle.matches(':hover'),

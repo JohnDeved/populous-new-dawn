@@ -19,8 +19,15 @@ function launch(team, playerType) {
   assert.deepEqual(admission.occupants, [...braves.map(brave => brave.id), 0, 0])
   assert.equal(admission.inside, 4)
 
+  // An elapsed timer cannot fund a launch, even one unit below configured capacity.
   house.timer = 599
+  house.boatTimber = 399
   tick(world, 1 / 12)
+  assert.equal(world.vehicles.length, 0)
+  assert.equal(house.boatTimber, 399)
+  house.boatTimber = 400
+  tick(world, 1 / 12)
+  assert.equal(house.boatTimber, 0)
   const boat = world.vehicles.find(vehicle => vehicle.model === 1 && vehicle.team === team)
   assert.ok(boat, `playerType ${playerType} did not launch a Boat`)
   return { world, house, braves, admission, boat }

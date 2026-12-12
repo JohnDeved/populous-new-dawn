@@ -244,6 +244,7 @@ export type Building = Point & {
   progress: number
   timer: number
   boatLaunched?: boolean
+  boatTimber?: number
   foundation: number
   level: number
   logs: number

@@ -23,7 +23,12 @@ import {
   buildingOutsidePoint,
   buildingPose,
 } from './building-shapes.ts'
-import { collisionWorld, createLivePerson, setLivePersonAnimation } from './live-people.ts'
+import {
+  collisionWorld,
+  createLivePerson,
+  setLivePersonAnimation,
+  type LivePerson,
+} from './live-people.ts'
 import { nativePersonModel } from './live-combat.ts'
 import { currentPersonOrder, hasFollowingPersonOrder, type PersonOrder } from './person-orders.ts'
 import { buildingExitPoint } from './building-occupants.ts'
@@ -41,7 +46,7 @@ import { releasePersonRoute, setDirectPersonDestination } from './person-routes.
 import { browserPosition, distance } from './world-coordinates.ts'
 import { buildingDoor, entrance, findPath, route } from './live-command.ts'
 import { BuilderTask } from './building-workers.ts'
-import { stepBuildingFetch } from './building-fetch.ts'
+import { stepBuildingFetch, type FetchSite, type FetchEffects } from './building-fetch.ts'
 import {
   findTimber,
   looseTimberInCell,
@@ -167,30 +172,13 @@ export function processBuilderWork(w: World, u: Unit, b: Building) {
         outside: buildingOutsidePoint(pose),
         occupied: w.land.buildingIds[cell],
       }
-    const timber = (id: number) => {
-      const tree = w.trees.find(tree => tree.id === id)
-      return tree
-        ? {
-            ...nativePosition(w, tree),
-            id: tree.id,
-            class: tree.logs > 0 ? 5 : 0,
-            model: tree.model,
-            flags2: 0,
-          }
-        : { x: p.goalX, y: p.goalY, id, class: 0, model: 0, flags2: 1 }
-    }
     finished = stepBuildingFetch(w, p, task, site, {
       animation,
       destination,
       directDestination: to => destination(to, true),
       releaseMotion,
       sound: cue => sound(w, cue, u),
-      target: timber,
-      refreshSearch: (point, angle) => {
-        refreshTimberSearch(w.timberSearches, site, timberCell(point), angle, p, id => id)
-        b.timberSearch = site.searchIndex
-      },
-      findWood: index => findTimber(w.timberSearches, searchWorld, index, p.id, true, false).target,
+      ...timberFetchSource(w, u, b, p, site, searchWorld),
       looseWood: to => {
         const targetCell = ((to.y & 65535) >> 9) * 128 + ((to.x & 65535) >> 9)
         return (
@@ -203,27 +191,8 @@ export function processBuilderWork(w: World, u: Unit, b: Building) {
           })?.id ?? 0
         )
       },
-      reserve: id => {
-        const tree = w.trees.find(tree => tree.id === id)
-        if (tree) reserveTimber(tree, Math.round(tree.logs * 100))
-        u.tree = id
-      },
       transfer: (from, _to, requested) => {
-        if (from !== p.id) {
-          const tree = w.trees.find(tree => tree.id === from)
-          if (!tree) return
-          const amount = timberTransfer(
-            Math.round(tree.logs * 100),
-            short(p.cargo),
-            short(rules.personWood[p.model]),
-            requested
-          )
-          if (amount) releaseTimberReservation(tree)
-          tree.logs -= amount / 100
-          p.cargo = (p.cargo + amount) & 65535
-          if (amount && tree.logs < 1) depleteTree(w, tree, w.manaTribes[p.tribe].playerType === 1)
-          return
-        }
+        if (from !== p.id) return collectTimber(w, p, from, requested)
         const capacity = b.preparation
             ? rules.buildingPreparationWork[site.model]
             : rules.buildingLife[site.model],
@@ -524,7 +493,59 @@ function* liveTimberObjects(w: World, cell: number) {
   }
 }
 
-function liveTimberWorld(w: World): TimberSearchWorld {
+// Construction plans and completed workshops share the same source records.
+// Each caller owns its entrance policy and the recipient of the return trip.
+export function timberFetchSource(
+  w: World,
+  u: Unit,
+  b: Building,
+  p: LivePerson,
+  site: FetchSite,
+  world: TimberSearchWorld
+): Pick<FetchEffects, 'target' | 'reserve' | 'refreshSearch' | 'findWood'> {
+  return {
+    target: id => {
+      const tree = w.trees.find(tree => tree.id === id)
+      return tree
+        ? {
+            ...nativePosition(w, tree),
+            id,
+            class: tree.logs > 0 ? 5 : 0,
+            model: tree.model,
+            flags2: 0,
+          }
+        : { x: p.goalX, y: p.goalY, id, class: 0, model: 0, flags2: 1 }
+    },
+    reserve: id => {
+      const tree = w.trees.find(tree => tree.id === id)
+      if (tree) reserveTimber(tree, Math.round(tree.logs * 100))
+      u.tree = id
+    },
+    refreshSearch: (point, angle) => {
+      refreshTimberSearch(w.timberSearches, site, timberCell(point), angle, p, id => id)
+      b.timberSearch = site.searchIndex
+    },
+    findWood: index => findTimber(w.timberSearches, world, index, p.id, true, false).target,
+  }
+}
+
+export function collectTimber(w: World, p: LivePerson, from: number, requested: number) {
+  const tree = w.trees.find(tree => tree.id === from)
+  if (!tree) return
+  const amount = timberTransfer(
+    Math.round(tree.logs * 100),
+    short(p.cargo),
+    short(rules.personWood[p.model]),
+    requested
+  )
+  if (!amount) return
+  releaseTimberReservation(tree)
+  tree.logs -= amount / 100
+  p.cargo = (p.cargo + amount) & 65535
+  if (tree.logs < 1) depleteTree(w, tree, w.manaTribes[p.tribe].playerType === 1)
+}
+
+export function liveTimberWorld(w: World): TimberSearchWorld {
   return {
     landFlags: w.land.landFlags,
     levelFlags: w.manaWorld.levelFlags,
@@ -567,7 +588,7 @@ export function stepLiveTimberSearches(w: World) {
     w.indexedSearch,
     (search, candidate) => {
       const u = w.units.find(u => u.id === search.person && u.hp > 0),
-        p = u?.builder?.person
+        p = u?.builder?.person ?? (u?.entry?.workshop?.fetching ? u.entry.person : undefined)
       if (!u || !p) return { result: 1, cost: candidate.cost }
       for (const { cell } of orderedTimberCells(search.center, candidate.cell)) {
         if (!looseTimberInCell(world, cell, search.tribe)) continue
