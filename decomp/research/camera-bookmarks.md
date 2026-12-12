@@ -61,3 +61,58 @@ and bookmark consumer with supplied scene/focus boundaries. It checks all four
 save and recall slots, held repeats, separate presses, modifiers, existing input
 locks, and unaffected held navigation. It does not establish rendered motion or
 audible output.
+
+## Bookmark recall while the globe is open
+
+[Issue #1471](https://github.com/JohnDeved/populous-new-dawn/issues/1471) extends
+the earlier bookmark check through the native globe update. At
+`5fb0ac6c6b49d742240dafacd4df72323b39bb64` the browser returned to ground
+when Z recalled a valid slot in the settled overview. The ground was visible,
+the globe was hidden and `drawMode` was still 2. Campaign query 1139 observes
+this field. Ordinary Return correctly reported mode 0.
+
+### Original control
+
+With the pinned executable above, Python 3.9.6 and Unicorn 2.1.4, run
+
+```sh
+.tools/decomp/oracle/bin/python -B scripts/check-native-overview-bookmark.py "$POPULOUS_EXE"
+node --experimental-strip-types --test tests/globe-bookmark.test.mjs
+node scripts/local-render/harness.mjs --mission 1 --port 4267 --timeout 420000 \
+  --scenario scripts/local-render/mission1-globe-bookmark.mjs \
+  --browser "$CHROMIUM" --output "$OUTPUT"
+```
+
+The probe enters [004aab80](../generated/004aab80.c) at the save, empty-slot
+and recall actions. It runs [00479dd0](../generated/00479dd0.c) and passes the
+actual ten-byte queue record to 0043de90. It calls the five consecutive
+camera controllers from [004a4960](../generated/004a4960.c) in order, from
+00418950 through 00417c40. With mode 2, [00418270](../generated/00418270.c)
+finishes the movement on the first step. The 0041ef80 → 0042d060 path writes
+the texture center (5376, -9984), equivalent to (5376, 55552) on the map.
+Mode remains 2 with no morph or view transition. Setting the manual pause bit
+does not change that result. The mode 0 control takes 24 steps for the same
+(8571, 56562) starting position, heading zero and saved (5371, 55602, 1442).
+
+Only the sound call is intercepted. The test supplies the camera, slot flags,
+action IDs, command delivery and controller visits. It does not execute a
+Windows keyboard loop, campaign playback or native rendering. The pause case
+observes controller behavior given a visit. It does not measure paused cadence.
+
+### Browser control
+
+From All Missions → Mission 1, skip the introduction, dismiss opening messages
+and press Shift+Z. Return opens the globe. X has no saved slot and leaves the
+view alone. Return twice checks the ordinary exit and reopens the globe.
+Right drag 100 pixels left and 30 down, stop and release. Z recalls the saved
+cell center on the globe. Return restores the ground preset and bearing there.
+The opening flyby skip can vary the starting position by a few units. The test
+derives the exact cell center from the saved coordinates. The scenario records
+trusted keys, scene visibility, mode, center and heading with no world writes.
+
+The paused camera smoothing check also verifies that the saved target remains
+on the globe for a camera step, then checks the ground preset and original bearing
+after Return. The portable tests execute query 1139 with a supplied destination.
+Interruptions that actually discard overview also clear mode 2. Other scripted
+camera actions, a native bookmark during a transition and persisted bookmark
+slots are outside this comparison.

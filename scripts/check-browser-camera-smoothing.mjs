@@ -99,10 +99,10 @@ try {
     }),
     {
       paused: true,
-      overview: false,
+      overview: true,
       stage: null,
-      preset: overviewReturn.preset,
-      bearing: overviewReturn.bearing,
+      preset: 4,
+      bearing: 0,
       active: 1,
       target: {
         x: (bookmarks[0].x & 0xfe00) | 0x100,
@@ -110,8 +110,34 @@ try {
         angle: bookmarks[0].angle,
       },
     },
-    'pause keeps camera controls available and recall leaves a real overview'
+    'pause keeps the bookmark available on the settled globe'
   )
+  const recalled = await page.evaluate(() => {
+    const s = window.testScene
+    s.updateCameraMotion(1 / 24)
+    return {
+      camera: s.cameraPosition, center: s.view.center, active: s.cameraMotion.active,
+      paused: s.world.paused, mode: s.world.drawMode, overview: s.overviewActive,
+    }
+  })
+  const x = (bookmarks[0].x & 0xfe00) | 0x100, y = (bookmarks[0].y & 0xfe00) | 0x100
+  assert.deepEqual(recalled, {
+    camera: { x, y, angle: bookmarks[0].angle }, center: { x, y },
+    active: 0, paused: true, mode: 2, overview: true,
+  })
+  await page.keyboard.press('Enter')
+  assert.deepEqual(await page.evaluate(() => {
+    const s = window.testScene
+    for (let i = 0; i < 100 && s.overviewStage; i++) s.stepViewChange()
+    return {
+      overview: s.overviewActive, stage: s.overviewStage, mode: s.world.drawMode,
+      paused: s.world.paused, preset: s.viewPreset, bearing: s.cameraBearing,
+    }
+  }), {
+    overview: false, stage: null, mode: 0, paused: true,
+    preset: overviewReturn.preset, bearing: overviewReturn.bearing,
+  }, 'Return leaves overview and restores the original ground camera')
+
   await page.getByRole('button', { name: 'Menu', exact: true }).click()
   const beforeModal = await page.evaluate(() => window.bookmarkSounds.length)
   await page.keyboard.press('x')
