@@ -1,8 +1,8 @@
-"""Compare non-player Tower coverage with the original globe caller.
+"""Compare Tower fills and local Preacher outlines with the original globe caller.
 
 Usage: python -B scripts/check-native-globe-tower.py EXE
 Supplies one list entry, active tribe state, fog cell, palette and projection.
-Only the final triangle queue submission is intercepted.
+Only the final triangle and quad queue submissions are intercepted.
 """
 import ctypes
 import hashlib
@@ -32,6 +32,8 @@ cpu.mem_map(0x2000000, 0x40000)
 ctx, stack, stop, building = 0x5fe2f0, 0x203d000, 0x203e000, 0x2021000
 entries, attempts, triangles = [], [], []
 cases, expected = [], []
+rings, outlines, quads, requests = [], [], [], []
+person = building + 0x200
 
 
 def read(addr, fmt="I"):
@@ -57,6 +59,19 @@ def capture(machine, addr, size, data):
     if addr in (0x41efb0, 0x41f160):
         entries.append(addr)
         return
+    if addr == 0x41f370:
+        requests.append((read(sp + 4), read(sp + 8), read(sp + 16, "B"), read(sp + 20)))
+        return
+    if addr == 0x47d980:
+        vertices = []
+        for i in range(1, 5):
+            p = read(sp + i * 4)
+            vertices.append([read(p, "f"), read(p + 4, "f"), read(p + 16)])
+        assert read(sp + 20) == 0 and read(sp + 24) == 64
+        quads.append(vertices)
+        machine.reg_write(UC_X86_REG_EIP, read(sp))
+        machine.reg_write(UC_X86_REG_ESP, sp + 28)
+        return
     if addr == 0x41f510:
         attempts.append(read(sp + 28, "B"))
         return
@@ -72,7 +87,7 @@ def capture(machine, addr, size, data):
     machine.reg_write(UC_X86_REG_ESP, sp + 28)
 
 
-for address in (0x41efb0, 0x41f160, 0x41f510, 0x47d8a0):
+for address in (0x41efb0, 0x41f160, 0x41f510, 0x47d8a0, 0x41f370, 0x47d980):
     cpu.hook_add(UC_HOOK_CODE, capture, begin=address, end=address)
 for filename, base, digest in (
     ("pal0-c.dat", 0xd05528, "6c61cd586fc96ef5f777c71966a9ac1875491a4a521342ba06d108df5e92bf53"),
@@ -84,7 +99,9 @@ for filename, base, digest in (
 
 
 def run(x, y, dx, dy, *, player=0, team=3, active=True, model=4,
-        fog=False, seen=False, w=640, h=480):
+        fog=False, seen=False, w=640, h=480, occupant=0, slot=0, retired=0, kind=1):
+    quads.clear()
+    requests.clear()
     entries.clear()
     attempts.clear()
     triangles.clear()
@@ -105,7 +122,20 @@ def run(x, y, dx, dy, *, player=0, team=3, active=True, model=4,
     write(0x8a03e4 + 16 * ((ty >> 9) * 128 + (tx >> 9)), "B", 8 if seen else 0)
     write(building + 0x2a, "BBBBBB", 2, model, 2, 0, 0, team)
     write(building + 0x3d, "HH", tx, ty)
+    write(building + 0x86, "HH", 0, 0)
+    write(building + 0xa6, "B", int(bool(occupant)))
+    if occupant:
+        write(building + 0x86 + 2 * slot, "H", 115)
+        write(0x890390 + 115 * 4, "I", person)
+        write(person + 0xc, "I", retired)
+        write(person + 0x2a, "BB", kind, occupant)
     call(0x41d730)
+    if active and model == 4 and team == player and occupant == 4 and not (slot or retired) and kind:
+        assert requests == [(0x500, 32, read(0x59bc19 + 4 * team, "B"), 0)]
+        rings.append([dict(x=x, y=y, width=w, height=h), dict(x=tx, y=ty), team])
+        outlines.append(quads.copy())
+    else:
+        assert not requests and not quads
     if not active or model != 4:
         assert not entries and not triangles
     elif team == player:
@@ -131,26 +161,48 @@ for team in range(4):
             for dy in (0, 1536, -3000):
                 run(65535, 38, dx, dy, team=team, player=(team + 1) % 4, w=w, h=h)
 
+# Mission 10 camera, slot and ownership controls, wrap and rim clipping.
+local = dict(team=0, occupant=4, w=1240, h=1000)
+for control in [dict(slot=1), dict(retired=1), dict(kind=0), dict(occupant=3),
+                dict(team=3), dict(active=False), dict(model=2)]:
+    run(10542, 64735, -17, 0, **(local | control))
+run(10542, 64735, -17, 0, **local)
+assert len(quads) == 32
+for team in range(4):
+    for dx in (0, 19200, 20479, 20480, 20992, -20399, -23000):
+        run(65535, 38, dx, -1024, player=team, team=team, occupant=4, fog=True)
+
 js = """
-import {globeTowerFill} from './app/globe.ts'
+import {lineQuad} from './app/lightning.ts'
+import {globeTowerFill,globeCircle,globePalette} from './app/globe.ts'
 import hud from './app/original-hud.json' with {type:'json'}
 import {readFileSync} from 'node:fs'
 const palette = readFileSync('public/original/landscape.bin')
-const result = JSON.parse(readFileSync(0,'utf8')).map(([view,pos,team])=>{
+const [fans,rings] = JSON.parse(readFileSync(0,'utf8'))
+const result = fans.map(([view,pos,team])=>{
   const {center, wedges, color} = globeTowerFill(view,pos,team)
   const index = hud.alphaColors[color >> 4] * 4
   const argb = ((color & 15) * 16 << 24) | palette.readUIntBE(index,3)
   return wedges.map(([a,b])=>[a,b,center].map(p=>[p.x,p.y,argb >>> 0]))
 })
+for (const [view,pos,team] of rings) {
+  const rgb = palette.readUIntBE(globePalette.tribes[team]*4,3)
+  result.push(globeCircle(view,pos,0x500,null).map(line=>{
+    const xy = lineQuad(line)
+    return [0,2,4,6].map(i=>[xy[i],xy[i+1],((line.alpha<<24)|rgb)>>>0])
+  }))
+}
 console.log(JSON.stringify(result))
 """
 output = subprocess.run(["node", "--input-type=module", "-e", js], check=True,
-                        input=json.dumps(cases), text=True, capture_output=True,
+                        input=json.dumps([cases, rings]), text=True, capture_output=True,
                         cwd=Path(__file__).resolve().parents[1])
 actual = json.loads(output.stdout)
-assert len(actual) == len(expected)
-for case, native, port in zip(cases, expected, actual):
+assert len(actual) == len(expected) + len(outlines)
+for case, native, port in zip(cases + rings, expected + outlines, actual):
     assert native == port, (case, len(native), len(port), native[:1], port[:1])
-print(json.dumps(dict(executable=identity["sha256"], cases=len(cases), controls=4,
+print(json.dumps(dict(executable=identity["sha256"], cases=len(cases), controls=11,
+                      rings=len(rings), quads=sum(map(len, outlines)),
+                      outline_sha256=hashlib.sha256(json.dumps(outlines).encode()).hexdigest(),
                       triangles=sum(map(len, expected)),
                       sha256=hashlib.sha256(json.dumps(expected).encode()).hexdigest())))
