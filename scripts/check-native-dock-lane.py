@@ -106,11 +106,14 @@ def run(case, direction=0):
     write(house + 12, "I", 4)
     write(house + 0x24, "HH", 42, direction * 512)
     write(house + 0x2A, "BBBBBB", 2, 4 if case == "non-dock" else 13, 2, 0, case == "skipped", 2)
-    write(house + 0x33, "H", 83)
-    write(house + 0x63, "H", 83)
+    model_object = 85 if case == "m18" else 83
+    write(house + 0x33, "H", model_object)
+    write(house + 0x63, "H", model_object)
     ax, ay = (62976, 7680) if case == "m20" else ((0, 0) if direction >= 2 else (32768, 32768))
     if case == "east":
         ax, ay = 1536, 4096
+    if case == "m18":
+        ax, ay = 62464, 30208
     write(house + 0x7A, "HH", ax, ay)
     write(house + 0x3D, "HHh", ax + 256, ay + 256, 1)
 
@@ -118,7 +121,7 @@ def run(case, direction=0):
         return (y % 128) * 128 + x % 128
 
     # Only the input footprint is supplied. Both lane scans use original data.
-    shape = shapes["shapes"][shapes["objects"][83][direction]]
+    shape = shapes["shapes"][shapes["objects"][model_object][direction]]
     for i in range(shape["width"] * shape["height"]):
         mask = shapes["cells"][shape["offset"] + i]
         if mask & 2:
@@ -139,6 +142,11 @@ def run(case, direction=0):
     elif case == "east":
         for i, h in zip((901, 773, 902, 774, 775), (1, 135, 23, 73, 11)):
             write(grid + 16 * i + 4, "h", h)
+    elif case == "m18":
+        # Yellow dock at turn 1044. Isolate the first edge and the vertex
+        # shared with an unfinished Hut, without simulating the adjacent plan.
+        write(grid + 16 * 7673 + 4, "h", 1)
+        write(grid + 16 * 7925 + 4, "h", 42)
     elif case != "clear":
         write(grid + 16 * rock, "Ih", 0x4000000, 128)
         write(grid + 16 * rock + 10, "B", 17)
@@ -154,7 +162,7 @@ def run(case, direction=0):
             # Supplied outside terrain category after the intercepted refresh.
             write(grid + 16 * index(64, 62) + 12, "B", int(case == "flooded"))
 
-    completion = case in ("m20", "east", "clear", "exhausted", "non-dock", "completion")
+    completion = case in ("m18", "m20", "east", "clear", "exhausted", "non-dock", "completion")
     call(0x4049D0 if completion else 0x408080, house)
     assert (0x48A050 in events) == (completion and case != "non-dock")
     assert (0x40B860 in events) == (case not in ("duplicate", "skipped", "non-dock"))
@@ -176,7 +184,9 @@ def run(case, direction=0):
     for visit in range(1, 33):
         call(0x4ED700, slot)
         assert events.index(0x50A750) < events.index(0x515710)
-        if case == "m20":
+        if case == "m18":
+            samples.append([read(grid + 16 * i + 4, "h") for i in (7673, 7925)])
+        elif case == "m20":
             samples.append([read(grid + 16 * i + 4, "h") for i in (2301, 2302)])
         elif case == "east":
             samples.append([read(grid + 16 * i + 4, "h") for i in (901, 773, 902, 774, 775)])
@@ -194,6 +204,8 @@ def run(case, direction=0):
     assert regions[-1] == ((ay >> 8) * 256 + (ax >> 8), 6)
     if case == "m20":
         assert samples == [[1, 2]] * 5 + [[0, 0]]
+    elif case == "m18":
+        assert samples == [[1, 42]] * 4 + [[0, 42]] * 4 + [[0, 26], [0, 10], [0, 0]], samples
     elif case == "east":
         assert len(samples) == 22
         assert samples[:5] == [[1, 135, 23, 73, 11]] * 5
@@ -216,6 +228,7 @@ cases = {name: run(name) for name in (
     "clear", "skipped", "non-dock", "duplicate", "exhausted", "removed", "collapsed",
     "completion", "neighbor", "flooded", "m20",
 )}
+cases["m18"] = run("m18", 3)
 cases["east"] = run("east", 1)
 cases["terrain"] = [run("terrain", direction) for direction in range(4)]
 print(json.dumps({"executable": digest, "cases": cases}, sort_keys=True))

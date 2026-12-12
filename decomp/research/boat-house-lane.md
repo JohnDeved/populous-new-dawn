@@ -106,3 +106,22 @@ of the original global primary pool or claim exact ordering among several
 simultaneously active docks. The save regression reloads through a fresh
 store during the rotated sweep. No vehicle launch rate, original campaign
 timing, or parity promotion is inferred from this result.
+
+## Mission 18 and the recurring Preacher
+
+In a fresh Mission 18, Yellow finishes Boat House 1022 on turn 1044.
+Object 85 faces 1536 at (62464, 30208). The lane crosses vertex 7925
+on the unfinished Hut 1020. The native probe supplies only the two measured
+heights at 7673 and 7925 on this geometry. The first drops from one to zero
+on visit five. The second drops from 42 to 26, 10 and zero on visits nine
+through eleven. The whole web lane has other heights and clears on 1069.
+The probe does not run the original AI, Hut cancellation or sermon.
+
+[The Mission 18 regression](../../tests/mission18-recurring-preacher.test.mjs)
+keeps the ordinary game and a detached control that suppresses only the initial
+request at turn 1044. Both have the same random state through 1054. At 1055
+the ordinary game removes the overlapping plan and their random states diverge.
+The order still changes on 1478. Without clearance the Preacher draws speed 60
+and arrives on 1817. With clearance it draws 64 and arrives on 1795. Both enter
+the sermon seven ticks later. The ordinary route still compares every tick
+through 3600 after public Save and Load. These exact timings describe the port.
