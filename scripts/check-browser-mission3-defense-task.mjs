@@ -1,5 +1,6 @@
 // Public Mission3 entry, ordinary gameplay commands and diagnostic fixed turns.
 // No successful people, tasks, territory, schools or outcome are injected.
+import { settleOpeningMessages } from './browser-game.mjs'
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -11,10 +12,19 @@ const captureTurn = Number(process.env.PND_DEFENSE_CAPTURE_TURN ?? 0)
 if (before) assert.ok(captureTurn > 0, 'before capture needs the verified candidate turn')
 const receipt = await runLocalBrowser(options, async ({ page, openMission, output, receipt }) => {
   await openMission(3)
+  await settleOpeningMessages(page)
+  // Mission 3 starts the flyby on turn 16. Fixed ticks alone cannot finish it.
+  await page.waitForFunction(() => {
+    const world = window.testScene.world
+    return (
+      world.turn >= 16 && (!(world.flyby.flags & 1) || document.querySelector('.skip-introduction'))
+    )
+  })
+  await settleOpeningMessages(page)
   const selected = await page.evaluate(async ({ before, captureTurn }) => {
     const scene = window.testScene, w = scene.world
     cancelAnimationFrame(scene.frame)
-    const { tick, command, setSelection, select, placeBuilding } = await import('/app/model.ts')
+    const { tick, command, setSelection } = await import('/app/model.ts')
     const require = (condition, message) => { if (!condition) throw Error(message) }
     const until = (predicate, limit = 12000) => {
       while (w.turn < limit && !predicate() && w.status === 'playing') tick(w, 1 / 12)
@@ -22,21 +32,10 @@ const receipt = await runLocalBrowser(options, async ({ page, openMission, outpu
     }
     require(w.turn <= 256, 'public entry missed the fixed command-start turn')
     while (w.turn < 256) tick(w, 1 / 12)
-    const start = w.turn, shaman = w.units.find(u => u.team === 'blue' && u.kind === 'shaman')
-    setSelection(w, [shaman.id])
-    require(command(w, w.shrines.find(s => s.kind === 'vault')), 'Vault command failed')
-    until(() => w.unlockedTemple)
-    setSelection(w, [shaman.id])
-    require(command(w, { x: 35, z: 81 }), 'Shaman return failed')
-    select(w, 'brave')
-    require(placeBuilding(w, 'temple', { x: 24, z: 70 }), 'Temple placement failed')
-    const temple = w.buildings.findLast(b => b.team === 'blue' && b.kind === 'temple')
-    until(() => temple.progress === 1)
-    const brave = w.units.find(u => u.team === 'blue' && u.kind === 'brave' && u.hp > 0 && u.inside === null)
-    setSelection(w, [brave.id])
-    require(command(w, temple), 'Preacher training command failed')
-    until(() => w.units.some(u => u.team === 'blue' && u.kind === 'preacher'))
-    const preacher = w.units.find(u => u.team === 'blue' && u.kind === 'preacher')
+    const start = w.turn
+    // Use the ordinary turn-256 Vault return, build and training sequence.
+    const { acquireNaturalPreacher } = await import('/scripts/mission3-natural-preacher-scenario.mjs')
+    const { preacher } = acquireNaturalPreacher(w)
     setSelection(w, [preacher.id])
     require(command(w, { x: -17, z: -108 }), 'Preacher intrusion command failed')
     const intrusionTurn = w.turn
@@ -54,7 +53,9 @@ const receipt = await runLocalBrowser(options, async ({ page, openMission, outpu
       window.defenseSlot = slot
       window.defenderId = defender.id
     }
-    scene.focus({ x: -17, z: -108 })
+    // The defender is recruited outside the intruder's view. In a historical
+    // before capture, use the matching recruitment location without an actor.
+    scene.focus(defender ?? { x: -52.921875, z: -93.39453125 })
     window.testStore.update()
     scene.animate(scene.previous)
     cancelAnimationFrame(scene.frame)
@@ -107,7 +108,7 @@ const receipt = await runLocalBrowser(options, async ({ page, openMission, outpu
         if (defender.x !== start.x || defender.z !== start.z) moved = true
       }
       if (!ordered || !moved) throw Error('Defender failed to issue original movement and move')
-      scene.focus({ x: -17, z: -108 })
+      scene.focus(defender)
       window.testStore.update()
       scene.animate(scene.previous)
       cancelAnimationFrame(scene.frame)

@@ -9,31 +9,31 @@ test('ordinary M3 conversion requests one victim cue and its flash follows after
   store.startMission(3)
   const journey = naturalPreacherJourney(store.getWorld())
   const { world, victim, preacher, authoredVictimId, step } = journey
-  assert.equal(world.turn, 2922)
+  assert.equal(world.turn, 2930)
   assert.deepEqual([authoredVictimId, preacher.id], [53, 4082])
   const firstSerial = world.soundSerial
-  while (world.turn < 3118) step()
+  while (world.turn < 3135) step()
   const person = victim.native
   assert.deepEqual([person.id, person.state, person.substate, person.workTarget, victim.hp],
     [53, 23, 5, preacher.id, 50])
   assert.equal(person.flags4 & 0x800, 0)
   const victimPoint = browserPosition(person)
-  assert.deepEqual(victimPoint, { x: -41.59375, z: -108.07421875 })
+  assert.deepEqual(victimPoint, { x: -41.6875, z: -108.3125 })
   const previousSerial = world.soundSerial
   const expectedReplacementId = world.nextId
   const previousEffectCounter = world.effectCounter
   step()
 
-  assert.equal(world.turn, 3119)
+  assert.equal(world.turn, 3136)
   assert.ok(!world.units.some(unit => unit.id === authoredVictimId))
   assert.equal(world.objectCells.objects.get(authoredVictimId), undefined)
   const replacement = world.units.find(unit => unit.id === expectedReplacementId)
   assert.ok(replacement?.native)
   assert.equal(world.objectCells.objects.get(replacement.id), replacement.native)
-  assert.deepEqual([replacement.id, replacement.team, replacement.kind], [4107, 'blue', 'brave'])
+  assert.deepEqual([replacement.id, replacement.team, replacement.kind], [4108, 'blue', 'brave'])
   assert.equal(replacement.native.flags4 & 0x40000, 0x40000)
   assert.equal(replacement.native.flags3 & 0x1000000, 0x1000000)
-  assert.equal(world.randomState, 1689499174, 'the request introduces no gameplay RNG draw')
+  assert.equal(world.randomState, 1276342288, 'the request introduces no gameplay RNG draw')
 
   const flashes = world.effects.filter(effect => effect.startConversionLink === replacement.id)
   assert.equal(flashes.length, 1, 'the terminal native cue is gated on one linked effect')
@@ -45,7 +45,7 @@ test('ordinary M3 conversion requests one victim cue and its flash follows after
   assert.deepEqual([flash.sprite.sequence, flash.animation.object, flash.animation.draw],
     ['startConversion', 1240, 45])
   assert.deepEqual(world.sounds.filter(sound => sound.serial > previousSerial && sound.cue === 5),
-    [{ serial: previousSerial + 1, cue: 5, ...victimPoint, turn: 3119, owner: 53 }])
+    [{ serial: previousSerial + 1, cue: 5, ...victimPoint, turn: 3136, owner: 53 }])
 
   function linkedFlashState(state) {
     const actor = state.units.find(unit => unit.id === replacement.id)
@@ -89,8 +89,8 @@ test('ordinary M3 conversion requests one victim cue and its flash follows after
   }
   assert.deepEqual(trail.map(state => state.flash?.turnsRemaining), [8, 7, 6, 5, 4, 3, 2, 1, undefined, undefined])
   assert.notDeepEqual(trail[2].point, trail[1].point, 'the authored replacement really moved')
-  assert.deepEqual(trail[2].point, { x: -43.23046875, z: -114.7421875 })
-  assert.equal(trail[3].flash.height, 191 / 45)
+  assert.deepEqual(trail[2].point, { x: -39.203125, z: -106.796875 })
+  assert.equal(trail[3].flash.height, 186 / 45)
   assert.ok(store.loadCheckpoint())
   assert.deepEqual(linkedFlashState(store.getWorld()), saved)
 })
@@ -101,8 +101,8 @@ test('ordinary player cancellation of the M3 sermon queues no victim cue or conv
   setSelection(world, [preacher.id])
   assert.ok(command(world, { x: -33, z: -113 }))
   assert.notEqual(victim.native.state, 23)
-  for (let i = 0; i < 197; i++) step()
-  assert.equal(world.turn, 3119)
+  for (let i = 0; i < 206; i++) step()
+  assert.equal(world.turn, 3136)
   assert.equal(observation().events.length, 0)
   assert.ok(world.units.includes(victim) && victim.hp > 0 && victim.team === 'yellow')
   assert.ok(!world.sounds.some(sound => sound.serial > before && sound.owner === victim.id && sound.cue === 5))
