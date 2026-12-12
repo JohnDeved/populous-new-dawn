@@ -1,8 +1,7 @@
-import { openCampaignFromMainMenu } from './browser-new-game.mjs'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { writeFileSync } from 'node:fs'
-import { bindGame } from './browser-game.mjs'
+import { bindGame, settleOpeningMessages, showAllMissions } from './browser-game.mjs'
 import hud from '../app/original-hud.json' with { type: 'json' }
 import tasks from '../app/original-follower-tasks.json' with { type: 'json' }
 import { followerNumber } from '../app/hud-population.ts'
@@ -11,11 +10,29 @@ const columns = ['Followers', 'Braves', 'Warriors', 'Firewarriors', 'Preachers',
 const rows = ['Currently selected', 'Idle', 'Housed', 'Busy']
 const button = (page, row, column) => page.getByRole('button', { name: `${rows[row]} ${columns[column]}`, exact: true })
 const selection = page => page.evaluate(() => [...window.testSceneRef.current.world.selected])
-const freeze = page => page.evaluate(() => {
-  window.testStore.change(world => { world.speed = 0 })
-  cancelAnimationFrame(window.testSceneRef.current.frame)
-  window.testScene = window.testSceneRef.current
-})
+
+async function pausePanel(page) {
+  const pause = page.getByRole('button', { name: 'Pause game', exact: true })
+  if (await pause.isVisible()) await pause.click()
+  await page.waitForFunction(() => window.testSceneRef.current.world.paused)
+}
+
+async function openPanel(page) {
+  await showAllMissions(page)
+  await page.getByRole('button', { name: 'Mission 1', exact: true }).click()
+  await bindGame(page)
+  await settleOpeningMessages(page)
+  await page.locator('.dock-tabs').getByRole('button', { name: 'followers', exact: true }).click()
+  // Two new Braves appear during the opening and enter their huts. Wait for
+  // both so a population change cannot be mistaken for a Guard transition.
+  const resume = page.getByRole('button', { name: 'Resume game', exact: true })
+  if (await resume.isVisible()) await resume.click()
+  await page.waitForFunction(() => Number(document.querySelector(
+    '[aria-label="Housed Braves"] .follower-number'
+  )?.getAttribute('aria-label')) >= 2)
+  await pausePanel(page)
+}
+
 const snapshot = page => page.locator('.follower-tasks button').evaluateAll(buttons => buttons.map(button => ({
   label: button.getAttribute('aria-label'), disabled: button.disabled,
   count: Number(button.querySelector('.follower-number').getAttribute('aria-label')),
@@ -67,10 +84,8 @@ async function checkPixels(page, output, row, column, pressed = false, variant =
 
 // Run with the reviewed sandboxed local-render harness. Mission1 is the real
 // opening/UI path; later injected classes are explicitly supporting fixtures.
-export default async function followerTasks({ browser, page, url, output, openMission, receipt }) {
-  await openMission(1)
-  await freeze(page)
-  await page.locator('.dock-tabs').getByRole('button', { name: 'followers', exact: true }).click()
+export default async function followerTasks({ browser, page, url, output, receipt }) {
+  await openPanel(page)
   await page.mouse.move(900, 400)
   await page.locator('.native-hud').screenshot({ path: resolve(output, 'followers-mission1.png') })
   const state = await page.evaluate(() => {
@@ -158,48 +173,126 @@ export default async function followerTasks({ browser, page, url, output, openMi
   // G is an ordinary shipped command whose task classification is native-grounded.
   await button(page, 1, 1).click({ modifiers: ['Shift'] })
   const guardPeople = () => page.evaluate(async () => {
-    const w=window.testSceneRef.current.world, { hudTaskPeople }=await import('/app/follower-tasks-runtime.ts')
-    return hudTaskPeople(w).map(p=>({id:p.id,model:p.model,category:p.category,guard:w.units.find(u=>u.id===p.id).guard}))
+    const w = window.testSceneRef.current.world
+    const { hudTaskPeople } = await import('/app/follower-tasks-runtime.ts')
+    return hudTaskPeople(w).map(({ id, model, category }) => ({
+      id, model, category, guard: w.units.find(u => u.id === id).guard,
+    }))
   })
   const beforeGuard = await snapshot(page), guardIds = await selection(page), guardBefore = await guardPeople()
-  assert.ok(guardIds.every(id=>guardBefore.find(p=>p.id===id)?.category===2))
+  assert.equal(guardIds.length, 6, 'Mission 1 has six original idle Braves')
+  assert.equal(guardIds.length, beforeGuard[7].count)
+  assert.ok(guardIds.every(id => guardBefore.find(p => p.id === id)?.category === 2))
+  const guardOrders = () => page.evaluate(ids => {
+    const w = window.testSceneRef.current.world
+    const shaman = w.units.find(u => u.team === 'blue' && u.kind === 'shaman').id
+    const people = ids.map(id => {
+      const u = w.units.find(u => u.id === id), p = u.native
+      const slot = p.immediateCommand || p.commands[p.commandCursor]
+      const order = w.buildingOrders.records[slot]
+      return { id, slot, state: p.state, status: p.commandStatus, pending: !!p.guardInputPending,
+        guard: u.guard, command: order?.model, target: order?.a, refs: order?.references }
+    })
+    return { turn: w.turn, shaman, people }
+  }, guardIds)
+  // 00443b40 queues a shared order. Only 004d42a0 and the movement
+  // initializer adopt it. The legacy guard boolean stays false in both phases.
   await page.keyboard.press('g')
-  const guardAfter = await guardPeople()
-  writeFileSync(resolve(output,'guard-transition.json'),JSON.stringify({guardIds,before:guardBefore,after:guardAfter},null,2)+'\n')
-  for(const before of guardBefore){
-    const after=guardAfter.find(p=>p.id===before.id)
-    assert.deepEqual(after,guardIds.includes(before.id)?{...before,category:4,guard:true}:before)
+  const queued = await guardOrders()
+  writeFileSync(resolve(output, 'guard-queued.json'), JSON.stringify(queued, null, 2))
+  assert.deepEqual(await guardPeople(), guardBefore)
+  assert.deepEqual(await snapshot(page), beforeGuard)
+  const shared = queued.people[0].slot
+  assert.ok(shared > 0)
+  for (const person of queued.people) {
+    assert.equal(person.slot, shared)
+    assert.equal(person.command, 30)
+    assert.equal(person.target, queued.shaman)
+    assert.equal(person.refs, guardIds.length)
+    assert.equal(person.state, 19)
+    assert.equal(person.status, 0)
+    assert.equal(person.pending, true)
+    assert.equal(person.guard, false)
+  }
+  await page.locator('.native-hud').screenshot({ path: resolve(output, 'guard-queued.png') })
+  await page.getByRole('button', { name: 'Resume game', exact: true }).click()
+  await page.waitForFunction(turn => window.testSceneRef.current.world.turn > turn, queued.turn)
+  await pausePanel(page)
+  const adopted = await guardOrders(), guardAfter = await guardPeople()
+  writeFileSync(resolve(output, 'guard-transition.json'), JSON.stringify({
+    guardIds, before: guardBefore, queued, adopted, after: guardAfter,
+  }, null, 2))
+  assert.ok(adopted.turn > queued.turn)
+  assert.deepEqual(adopted.people, queued.people.map(person => ({
+    ...person, state: 10, status: 30, pending: false,
+  })))
+  assert.deepEqual(await selection(page), guardIds)
+  for (const before of guardBefore) {
+    const after = guardAfter.find(p => p.id === before.id)
+    assert.deepEqual(after, guardIds.includes(before.id) ? { ...before, category: 4 } : before)
   }
   assert.equal((await snapshot(page))[19].count, beforeGuard[19].count + guardIds.length)
+  await page.locator('.native-hud').screenshot({ path: resolve(output, 'guard-adopted.png') })
   const guarded = await snapshot(page), savedSelection = await selection(page)
-  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  await page.getByRole('button', { name: 'Game settings', exact: true }).click()
   const menu = page.getByRole('dialog', { name: 'Game menu', exact: true })
   await menu.getByRole('button', { name: 'Save Game', exact: true }).click()
   await menu.getByRole('button', { name: 'Save checkpoint', exact: true }).click()
   await page.waitForFunction(() => window.testStore.hasCheckpoint())
   // Verify the completed IndexedDB transaction directly before the shipped
   // load action, without relying on the notice or performing a second save.
-  await page.waitForFunction(async selected => {
+  await page.waitForFunction(async ({ selected, shared, shaman, turn }) => {
     const db=await new Promise((resolve,reject)=>{const request=indexedDB.open('populous-new-dawn',1);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)})
     const saved=await new Promise((resolve,reject)=>{const request=db.transaction('checkpoints','readonly').objectStore('checkpoints').get('latest');request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)})
     db.close()
-    return JSON.stringify(saved?.world?.selected)===JSON.stringify(selected) && selected.every(id=>saved.world.units.find(u=>u.id===id)?.guard)
-  }, savedSelection)
+    return saved?.world?.turn === turn && JSON.stringify(saved.world.selected) === JSON.stringify(selected) && selected.every(id => {
+      const unit = saved.world.units.find(u => u.id === id), p = unit.native
+      const order = saved.world.buildingOrders.records[shared]
+      return !unit.guard && p.state === 10 && p.commandStatus === 30 &&
+        (p.immediateCommand || p.commands[p.commandCursor]) === shared &&
+        order.model === 30 && order.a === shaman && order.references === selected.length
+    })
+  }, { selected: savedSelection, shared, shaman: queued.shaman, turn: adopted.turn })
   await menu.getByRole('button', { name: 'Back', exact: true }).click()
   await menu.getByRole('button', { name: 'Continue Game', exact: true }).click()
   await menu.waitFor({ state: 'hidden' })
   await button(page, 0, 1).click({ modifiers: ['Shift'] })
-  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  assert.deepEqual(await selection(page), [])
+  await page.getByRole('button', { name: 'Game settings', exact: true }).click()
   await menu.getByRole('button', { name: 'Load Game', exact: true }).click()
+  // Load resumes automatically. Capture the replacement synchronously before
+  // its first turn, then verify the visible panel again after pausing normally.
+  await page.evaluate(() => {
+    const store = window.testStore, original = store.getWorld()
+    const unsubscribe = store.subscribe(() => {
+      const current = store.getWorld()
+      if (current === original) return
+      window.guardLoad = { turn: current.turn, selected: [...current.selected] }
+      unsubscribe()
+    })
+  })
   await menu.getByRole('button', { name: 'Load checkpoint', exact: true }).click()
   await menu.waitFor({ state: 'hidden' })
   await bindGame(page)
   await page.waitForFunction(() => window.testSceneRef.current?.world === window.testStore.getWorld())
-  await freeze(page)
+  const loaded = await page.evaluate(() => window.guardLoad)
+  assert.deepEqual(loaded, {
+    turn: adopted.turn, selected: savedSelection,
+  })
+  await pausePanel(page)
   await page.locator('.dock-tabs').getByRole('button', { name: 'followers', exact: true }).click()
   assert.deepEqual(await selection(page), savedSelection)
+  const restored = await guardOrders()
+  writeFileSync(resolve(output, 'guard-restored.json'), JSON.stringify(restored, null, 2))
+  assert.ok(restored.turn >= adopted.turn)
+  assert.deepEqual(restored.people, adopted.people)
+  assert.equal(restored.shaman, adopted.shaman)
   assert.deepEqual(await snapshot(page), guarded)
+  await page.locator('.native-hud').screenshot({ path: resolve(output, 'guard-restored.png') })
   assert.ok(await page.evaluate(() => window.testSceneRef.current.hudTaskFocus.every(value => value === 0)), 'scene-local focus memory resets after world replacement')
+
+  // Keep the synthetic camera and occupancy fixtures below on a fixed frame.
+  await page.evaluate(() => cancelAnimationFrame(window.testSceneRef.current.frame))
 
   // Supporting fixture: native class disappearance/return and housed/tower categories.
   const fixture = await page.evaluate(async () => {
@@ -277,7 +370,7 @@ export default async function followerTasks({ browser, page, url, output, openMi
   for (const viewport of [{width:1280,height:720},{width:1920,height:1080},{width:3440,height:1440}]) {
     await page.setViewportSize(viewport)
     for (const size of ['auto','1','2','4']) {
-      await page.getByRole('button', { name: 'Menu', exact: true }).click()
+      await page.getByRole('button', { name: 'Game settings', exact: true }).click()
       const menu = page.getByRole('dialog', { name: 'Game menu', exact: true })
       await menu.getByRole('button', { name: 'Options', exact: true }).click()
       await menu.getByRole('button', { name: 'Browser compatibility and help', exact: true }).click()
@@ -297,20 +390,11 @@ export default async function followerTasks({ browser, page, url, output, openMi
   dprPage.on('pageerror', error => receipt.errors.push(String(error)))
   dprPage.on('console', message => { if(message.type()==='error')receipt.errors.push(message.text()) })
   await dprPage.goto(url, { waitUntil: 'domcontentloaded' })
-  await dprPage.getByRole('dialog', { name: 'Main menu', exact: true }).waitFor({ state: 'visible' })
-  await openCampaignFromMainMenu(dprPage)
-  await dprPage.getByRole('button', { name: 'Start Mission 1', exact: true }).click()
-  await bindGame(dprPage)
-  await dprPage.waitForFunction(() => window.testSceneRef.current && (window.testSceneRef.current.world.flyby.flags & 1 || !window.testSceneRef.current.world.inputMask))
-  const skip = dprPage.locator('.skip-introduction')
-  if(await skip.isVisible())await skip.click()
-  await dprPage.waitForFunction(() => !window.testSceneRef.current.world.inputMask)
-  await freeze(dprPage)
-  await dprPage.locator('.dock-tabs').getByRole('button', { name: 'followers', exact: true }).click()
+  await openPanel(dprPage)
   assert.equal(await dprPage.evaluate(() => window.devicePixelRatio), 2)
   assert.equal(await dprPage.locator('.follower-tasks button').count(), 24)
   await dprPage.locator('.native-hud').screenshot({ path: resolve(output, 'followers-mission1-dpr2.png') })
   await dprContext.close()
   assert.deepEqual(receipt.errors, [])
-  return { ...state, opening, guarded, guardTransition:{ids:guardIds,before:guardBefore,after:guardAfter}, nearbyCamera:{boundary:cameraAfter,moving:movingCamera}, pixels, layouts, fixtureLimits:'Injected class/occupancy, nearby-camera and targeting-mode state fixtures check presentation/adapters only; opening/selection/focus/G/checkpoint and tab-mode cancellation use real Mission1 followers.' }
+  return { ...state, opening, guarded, guardTransition:{ids:guardIds,before:guardBefore,queued,adopted,after:guardAfter,loaded,restored}, nearbyCamera:{boundary:cameraAfter,moving:movingCamera}, pixels, layouts, fixtureLimits:'Injected class/occupancy, nearby-camera and targeting-mode state fixtures check presentation/adapters only; opening/selection/focus/G/checkpoint and tab-mode cancellation use real Mission1 followers.' }
 }

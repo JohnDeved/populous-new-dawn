@@ -1,0 +1,174 @@
+"""Run Mission 1's HUD with the original keyboard callback and default key table.
+
+Usage: python -B scripts/check-native-hud-insert.py /path/to/d3dpoptb.exe
+Reads the adjacent base-game data and prints the trace to stdout.
+"""
+import ctypes
+import hashlib
+import json
+from pathlib import Path
+import struct
+import sys
+
+if sys.platform == "darwin":
+    line = ctypes.c_size_t()
+    size = ctypes.c_size_t(ctypes.sizeof(line))
+    if ctypes.CDLL(None, use_errno=True).sysctlbyname(
+        b"hw.cachelinesize", ctypes.byref(line), ctypes.byref(size), None, 0
+    ) or not line.value:
+        raise SystemExit("Native probe blocked: hw.cachelinesize unavailable to this Python process")
+
+from unicorn import UC_HOOK_CODE
+from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EIP, UC_X86_REG_ESP
+
+from decomp import native_cpu
+
+INPUTS = {
+    'levels/levl2001.hdr': '4b89ef6d64e4010bb3ec3b5985d0edc8e710504e8b1bc75a6ae688bd6eb070a6',
+    'levels/cpatr010.dat': 'a17eb4655c2c24c8c49ec5dcba1d162670f7e6dc7af74ecabac6f1cf7af14124',
+    'data/hfx0-0.dat': '681eb1734fd73f86a6a52a8540415ec69a241a378161b60e9c9da1263d4ee0bf',
+}
+# Run the tab, spell and building painters. Skip unrelated drawing and stop
+# at borders, sprite/fill/color submission, clock, cursor and exit registration.
+STUBS = (
+    0x49d070, 0x49d1d0, 0x49d2a0, 0x49e8b0, 0x49fe70, 0x4a0050, 0x4a0510,
+    0x4a0800, 0x4a1720, 0x4a1a30, 0x4a1be0, 0x4a1c60, 0x4a1f50, 0x516430,
+    0x516890, 0x4525d0, 0x415f70, 0x527b70, 0x4fca00, 0x55bbc0,
+)
+
+
+def run(executable, inputs, case):
+    cpu, identity = native_cpu(executable)
+    assert identity['sha256'] == '3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f'
+    cpu.mem_map(0x2000000, 0x30000)
+    atlas, stack, stop = 0x2000000, 0x201e000, 0x201f000
+    owner, translation, heap = 0x2020000, 0x2021000, 0x2022000
+    allocations, matches, actions, requests, painters, sprites = [], [], [], [], [], []
+
+    def read(address, fmt='I'):
+        return struct.unpack('<' + fmt, cpu.mem_read(address, struct.calcsize('<' + fmt)))[0]
+
+    def write(address, fmt, *values):
+        cpu.mem_write(address, struct.pack('<' + fmt, *values))
+
+    def call(address, *values):
+        write(stack, 'I' * (len(values) + 1), stop, *values)
+        cpu.reg_write(UC_X86_REG_ESP, stack)
+        cpu.emu_start(address, stop, count=500000)
+        assert cpu.reg_read(UC_X86_REG_EIP) == stop, hex(address)
+        return cpu.reg_read(UC_X86_REG_EAX)
+
+    def observe(machine, address, size, data):
+        sp = machine.reg_read(UC_X86_REG_ESP)
+        first = read(sp + 4)
+        if address == 0x489470:
+            matches.append([read(sp + offset, 'B') for offset in (4, 8, 12)])
+            return
+        if address == 0x4aab80:
+            actions.append(first)
+            return
+        if address == 0x44b130:
+            if read(0x5cae8c):
+                requests.append(read(0x5cae8c))
+            return
+        if address in (0x49daf0, 0x49d690):
+            painters.append((address, read(first + 0x20, 'H')))
+            return
+        result = 0
+        if address == 0x55aca0:
+            assert first == 15 and len(allocations) < 188
+            result = heap + 16 * len(allocations)
+            allocations.append(result)
+        if address == 0x516430:
+            entry = read(sp + 12)
+            assert atlas <= entry < stack and (entry - atlas) % 8 == 0
+            sprites.append((entry - atlas) // 8)
+        machine.reg_write(UC_X86_REG_EAX, result)
+        machine.reg_write(UC_X86_REG_EIP, read(sp))
+        machine.reg_write(UC_X86_REG_ESP, sp + (8 if address in (0x4525d0, 0x415f70) else 4))
+
+    for address in (*STUBS, 0x489470, 0x4aab80, 0x44b130, 0x49daf0, 0x49d690, 0x55aca0):
+        cpu.hook_add(UC_HOOK_CODE, observe, begin=address, end=address)
+
+    # Real binding constructor, supplied object, translation storage and allocator.
+    write(0x5f0550, 'I', translation)
+    write(0x98ce6c, 'I', owner)
+    cpu.reg_write(UC_X86_REG_ECX, owner)
+    assert call(0x489300, 0x5d5de8) == owner and len(allocations) == 188
+
+    # Post-I/O buffers as in check-native-m12-guard-post-hud.py. One AI in M1.
+    header = inputs['levels/levl2001.hdr']
+    assert header[88:90] == bytes((2, 10))
+    cpu.mem_write(0x89b741, header[:20] + bytes(32) + header[52:])
+    cpu.mem_write(0x89b9a9, bytes(48) + inputs['levels/cpatr010.dat'][48:])
+    cpu.reg_write(UC_X86_REG_ESP, stack)
+    cpu.emu_start(0x42c7a6, 0x42c7f7, count=50000)
+    assert cpu.reg_read(UC_X86_REG_EIP) == 0x42c7f7 and read(0x96eac0, 'B') == 2
+    call(0x42ca00)
+    raw = inputs['data/hfx0-0.dat']
+    for index in range(struct.unpack_from('<I', raw, 4)[0]):
+        width, height, pixels = struct.unpack_from('<HHI', raw, 8 + 8 * index)
+        write(atlas + 8 * index, 'IHH', pixels, width, height)
+    write(0x59df14, 'I', atlas)
+    write(0x89c6cf, 'HH', 640, 480)
+    call(0x44a280)
+
+    def pointer(x, y, down):
+        write(0xd0597c, 'II', x, y)
+        write(0x684208, 'II', x, y)
+        write(0x59cd80, 'I', down)
+        call(0x44b130)
+        return read(0x98db0c, 'H')
+
+    def frame(buildings):
+        painters.clear()
+        sprites.clear()
+        call(0x44ac00)
+        painter, last = (0x49d690, 31) if buildings else (0x49daf0, 39)
+        assert painters == [(painter, i) for i in range(last, 22, -1)], painters
+        assert sprites == [680, 676, 678] + ([1036, 1028] if buildings else [55] * 4 + [355]), sprites
+        return dict(panel='buildings' if buildings else 'spells', sprites=sprites.copy())
+
+    call(0x44ac00)
+    assert pointer(350, 200, 0) == 0
+    before = frame(False)
+    if case == 'click':
+        for down in (0, 1, 0):
+            assert pointer(14, 94, down) == 5
+        assert read(0x68452c + 5 * 0x71) == 0x27
+    else:
+        for scan, down in case:
+            call(0x4a9d90, scan, down)
+    buildings = case == 'click' or (0xd2, 1) in case
+    after = frame(buildings)
+    pointer(350, 200, 0)
+    assert frame(buildings) == after
+    keyed = buildings and case != 'click'
+    assert requests == ([0x27] if keyed else []), requests
+    assert actions.count(0xcd) == int(keyed), actions
+    assert read(0x98e91c, 'B') == 0
+    return dict(before=before, after=after, matches=matches, actions=actions, requests=requests)
+
+
+def main():
+    if len(sys.argv) != 2 or not __debug__:
+        raise SystemExit(__doc__)
+    executable = Path(sys.argv[1])
+    inputs = {name: (executable.parent / name).read_bytes() for name in INPUTS}
+    for name, data in inputs.items():
+        assert hashlib.sha256(data).hexdigest() == INPUTS[name], name
+    insert = [(0xd2, 1), (0xd2, 0)]
+    cases = {'plain': insert, 'shift': [(0x2a, 1), *insert, (0x2a, 0)],
+             'rightShift': [(0x36, 1), *insert, (0x36, 0)], 'click': 'click',
+             'release': [(0xd2, 0)], 'shiftOnly': [(0x2a, 1), (0x2a, 0)]}
+    traces = {name: run(executable, inputs, case) for name, case in cases.items()}
+    for name in ('plain', 'shift', 'rightShift'):
+        trace = traces[name]
+        assert trace['after'] == traces['click']['after']
+        assert [row for row in trace['matches'] if row[0] == 0xd2] == [
+            [0xd2, int(name != 'plain'), phase] for phase in (1, 4)]
+    print(json.dumps(dict(inputs=INPUTS, traces=traces), indent=2))
+
+
+if __name__ == '__main__':
+    main()
