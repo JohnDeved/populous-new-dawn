@@ -31,9 +31,15 @@ In the [native environment](../../engineering/native-setup.md), run `python -B s
 
 Model test `node --test tests/mission23-stone-head-rise.test.mjs` saves midrise on 5578, reloads and expects offset -277 and surface on 5671. It first failed on 5488 with offset 0 (archive calculation present, no caller). The trial passed with the caller present. A separate restore checks the stored checkpoint and rejects six malformed variants without writing back. The temporary start turn is removed on surfacing.
 
+## Positional sound requests
+
+In a variant 0 state 11 trace, `scripts/check-native-mission23-stone-rise.py` supplies the stock map and advances counter `+0x2e` each step. The hook at `0048a050` intercepted exactly five calls. All had return address `004a89a2` with the newly allocated scenery 306 pointer, cue `0x9f` and flags zero. They hit visits 32, 64, 96, 128 and 160 on turns 5519, 5551, 5583, 5615 and 5647. Surface visit 184 produced no call. This trace stops at the audio request and cannot establish audible output.
+
+The browser game requests positional sound at linked shrine 303. It has no numeric live voice owner because those track units, buildings and effects only. The store test `tests/mission23-stone-head-rise.test.mjs` compares exact turn and position, and checks that three requests remain on resume after a save at turn 5578. The original mix and sample selection remain unverified.
+
 ## Scope and limitations
 
 - Hooked sound, secondary contacts 004a9030, camera, cleanup, texture, redraw, walk mask and route bookkeeping.
-- No proof of original mission, pixel, morph or audio timing or state 12.
+- No proof of original mission timing, pixels, morph, audio playback or state 12.
 - The order of allocation, copy and first visit in 004fb270 comes from a separate probe. This check calls those stages in sequence.
 - The [stock browser observations](https://github.com/JohnDeved/populous-new-dawn/issues/21#issuecomment-7661388666) establish reachability and baseline only.
