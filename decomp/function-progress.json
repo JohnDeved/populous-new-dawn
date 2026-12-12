@@ -6850,16 +6850,21 @@
     },
     {
       "address": "004781d0",
-      "status": "missing",
-      "scope": "Request a per-eligible-tribe effect during Armageddon preparation",
+      "status": "partial",
+      "scope": "Lower reincarnation stones during Armageddon using eligible tribes and the class-7 counter",
       "sources": [
-        "app/armageddon.ts"
+        "app/armageddon.ts",
+        "app/reincarnation.ts",
+        "app/scene-terrain-runtime.ts"
       ],
       "evidence": [
         "decomp/generated/004781d0.c",
-        "engineering/function-audit-p57.md"
+        "decomp/research/mission17-armageddon.md",
+        "scripts/check-native-armageddon-stones.py",
+        "tests/armageddon-stones.test.mjs",
+        "scripts/check-browser-mission17-armageddon.mjs"
       ],
-      "limits": "Native phase-zero caller ordinarily tests active tribe, signed defeatTimer below 97 and casting bit16 clear, then requests class7/model77 per owner. Controlled public M17 cast T7–12 qualifies four tribes; Blue bit16 control qualifies three. Exact port creates one arena effect in both, no distinct per-owner preparation effects. Arena, phase-two release and rendering excluded."
+      "limits": "Supplied initial counter, terrain and original stone slots. Pool exhaustion, land notifications, flagged-person cleanup and exact rendered and audible output remain open."
     },
     {
       "address": "004782d0",

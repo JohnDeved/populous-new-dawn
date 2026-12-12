@@ -1,3 +1,4 @@
+import type { World } from './world-types.ts'
 import { nativeAngle } from './native-math.ts'
 import { terrainPointHeight, type NativeTerrain } from './native-terrain.ts'
 
@@ -67,6 +68,46 @@ export function reincarnationStones(
     const deltaY = ((y - center.y) << 16) >> 16
     return { x, y, h: terrainPointHeight(land, { x, y }), heading: nativeAngle(deltaX, -deltaY) }
   })
+}
+
+// 004a7eb0 visits the older stone on the same turn as its controller.
+// Undefined leaves ordinary placement in charge. Null marks a retired stone.
+export function sinkingStoneHeight(w: World, tribe: number, index: number) {
+  const site = w.stoneDescent?.find(row => row.tribe === tribe)
+  const ground = site?.heights[index]
+  if (!site || ground == null) return undefined
+  const age = (w.turn - site.firstTurn - (7 - index) * 8) >>> 0
+  return age >= 31 ? null : ground - 8 * (age + 1)
+}
+
+export function liveStoneExists(w: World, tribe: number, index: number) {
+  return (
+    levelStartStoneExists(w.levelStart, tribe, index) &&
+    sinkingStoneHeight(w, tribe, index) !== null
+  )
+}
+
+export function validStoneDescent(w: World) {
+  const sites = w.stoneDescent
+  if (sites === undefined)
+    return !w.effects.some(f => f.armageddon && f.armageddon.terrainRemaining < 128)
+  return (
+    Array.isArray(sites) &&
+    sites.length <= 4 &&
+    sites.every(
+      (site, i) =>
+        site &&
+        Number.isInteger(site.tribe) &&
+        site.tribe >= 0 &&
+        site.tribe < 4 &&
+        (!i || sites[i - 1].tribe < site.tribe) &&
+        Number.isInteger(site.firstTurn) &&
+        site.firstTurn === site.firstTurn >>> 0 &&
+        Array.isArray(site.heights) &&
+        site.heights.length === 8 &&
+        site.heights.every(h => h === null || (Number.isInteger(h) && h >= -32768 && h <= 32767))
+    )
+  )
 }
 
 // Old checkpoints and untraced later missions retain their established static

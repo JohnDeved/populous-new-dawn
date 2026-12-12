@@ -37,7 +37,7 @@ import { replantDelay, stepReplant, findReplantSite, stepTreeGrowth } from './tr
 import { guardPostLandIndex } from './guard-posts.ts'
 import { LOOSE_TIMBER_LIFETIME, stepTimberReservations } from './timber.ts'
 import { campaignPosition, campaignShamanTeams } from './campaign-runtime.ts'
-import { levelStartStoneExists, reincarnationStones } from './reincarnation.ts'
+import { liveStoneExists, reincarnationStones } from './reincarnation.ts'
 import { terrainSupportsPerson } from './person-collision.ts'
 import type { NativeModel } from './model-faces.ts'
 import {
@@ -393,7 +393,7 @@ export function stepScenery(w: World) {
             w.land,
             nativePosition(w, center)
           ).entries())
-            if (levelStartStoneExists(w.levelStart, tribeForTeam(team), index)) add(stone, 12)
+            if (liveStoneExists(w, tribeForTeam(team), index)) add(stone, 12)
         }
         for (const fx of w.effects) if (fx.fire) add(fx.fire, 10)
         // 004a8440 scans the same land-cell chain for class 10/model 16.
