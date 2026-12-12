@@ -15127,33 +15127,44 @@
     },
     {
       "address": "004ff150",
-      "status": "missing",
+      "status": "partial",
       "scope": "Dispatch the default ordinary Shift-primary press to release the first resident from an owned occupied Hut",
       "sources": [
-        "app/scene-input-runtime.ts"
+        "app/scene-input-runtime.ts",
+        "app/live-building-entry.ts"
       ],
       "evidence": [
         "decomp/generated/004ff150.c",
         "decomp/generated/0046e250.c",
         "decomp/generated/00407490.c",
         "scripts/native-input-bindings.py",
-        "decomp/research/owned-hut-shift-eject-gap.md"
+        "decomp/research/owned-hut-shift-eject-gap.md",
+        "decomp/research/shift-hut-release.md",
+        "scripts/check-native-shift-hut-release.py",
+        "tests/shift-hut-release.test.mjs"
       ],
-      "limits": "Two controlled real pointer-handler fixtures retain the admitted resident despite a supplied owned-Hut hit. Original binding and dispatch proved statically; no browser hit test, special mode, release binding or generic exit claim."
+      "limits": "An ordinary Shift press on a finished owned Hut with nobody selected releases the first resident. Mission 2 covers a canvas hit and Mission 1 checks successive slots. The original probe supplies the pick and isolates the default binding. Other modes, custom bindings and non-Hut targets remain separate."
     },
     {
       "address": "004ff1d0",
-      "status": "missing",
-      "scope": "Unload an occupied vehicle on Shift+primary release with no selection",
+      "status": "partial",
+      "scope": "Release the first passenger of an occupied vehicle on Shift+primary release with no selection",
       "sources": [
         "app/scene-input-runtime.ts",
-        "app/vehicle-panel.ts"
+        "app/vehicle-panel-runtime.ts",
+        "app/vehicle-unload.ts"
       ],
       "evidence": [
         "decomp/generated/004ff1d0.c",
-        "engineering/function-audit-p109.md"
+        "engineering/function-audit-p109.md",
+        "decomp/research/shift-vehicle-release.md",
+        "decomp/research/boat-pier.md",
+        "scripts/check-native-shift-vehicle-release.py",
+        "scripts/check-native-boat-pier.py",
+        "tests/shift-vehicle-release.test.mjs",
+        "tests/boat-pier.test.mjs"
       ],
-      "limits": "The port’s no-selection release does not pick or unload the occupied vehicle; panel unload is a positive control, not an equivalent binding. No native execution, landing, multi-seat or general unload claim."
+      "limits": "Ordinary stationary Shift release on a friendly craft sends the first passenger only. Mission 22 covers a direct Boat hit and pier descent. Two-seat Boat and Balloon checks supply boarding conditions. The original binding probe supplies the hit and exit. Mode 12, custom bindings and general landing parity remain open."
     },
     {
       "address": "004ff3f0",

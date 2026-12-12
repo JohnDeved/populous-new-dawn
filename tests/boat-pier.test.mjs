@@ -10,7 +10,7 @@ import { stepDrowningPerson } from '../app/person-update.ts'
 
 // Supplied seating avoids combat here. The ordinary two-Blast route is
 // separately exercised from the Mission 22 menu in Chromium.
-function launch() {
+function launch(shiftInput) {
   const store = createGameStore({ write: async () => true })
   store.startMission(22)
   const w = store.getWorld()
@@ -26,7 +26,20 @@ function launch() {
   registerLivePerson(w, p)
   assert.equal(boardLiveVehicle(w, p, boat), true)
   syncLiveVehiclePassengers(w, boat)
-  assert.equal(unloadLiveVehicle(w, boat), true)
+  if (shiftInput) {
+    const { down, up, feedback } = shiftInput(w, boat)
+    down()
+    assert.equal(boat.passengerCount, 1)
+    assert.equal(p.vehicle, boat.id)
+    assert.deepEqual(feedback, [])
+    up()
+    assert.deepEqual(feedback, [
+      ['target', boat.id],
+      ['sound', 106],
+    ])
+    assert.equal(boat.passengerCount, 0)
+    assert.deepEqual(w.selected, [])
+  } else assert.equal(unloadLiveVehicle(w, boat), true)
   assert.deepEqual([p.x, p.y, p.h, p.vehicle], [10330, 6177, 48, 0])
   assert.deepEqual(p.velocity, { x: -118, y: 60, z: -109 })
   return store
@@ -70,6 +83,32 @@ test('Mission 22 pier keeps the same Shaman until the sixteenth unsupported visi
   assert.equal(restored.respawn, w.respawn)
   store.restart()
   assert.equal(store.getWorld().units.find(u => u.id === 89).flight, undefined)
+})
+
+test('Mission 22 Shift release matches panel unload across a mid-descent reload', async () => {
+  const { shiftVehicleInput } = await import('./support/shift-vehicle-input.mjs')
+  const expectedSamples = new Map([
+    [4, [9878, 5761, 0, 2, 1160, true]],
+    [12, [10102, 5985, -128, 2, 1160, true]],
+    [19, [10274, 6197, -240, 2, 1160, true]],
+    [20, [10290, 6233, -256, 3, 0, false]],
+  ])
+  const panel = launch().getWorld()
+  const shift = launch(shiftVehicleInput)
+  for (let turn = 1; turn <= 20; turn++) {
+    const world = shift.getWorld()
+    const sample = visit(world)
+    assert.deepEqual(sample, visit(panel), `unload paths differ at visit ${turn}`)
+    if (expectedSamples.has(turn)) assert.deepEqual(sample, expectedSamples.get(turn))
+    if (turn === 4)
+      assert.equal(world.sounds.filter(sound => sound.cue === 17 && sound.owner === 89).length, 1)
+    if (turn === 12) {
+      assert.equal(await shift.saveCheckpoint(), true)
+      assert.equal(shift.loadCheckpoint(), true)
+      shift.resumeLoadedCheckpoint()
+      assert.notEqual(shift.getWorld(), world)
+    }
+  }
 })
 
 test('new support on the threshold visit recovers before the depth check', () => {
