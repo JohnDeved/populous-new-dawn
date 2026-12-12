@@ -513,7 +513,8 @@ export function animatePerson(
     // Selection ownership currently comes from the browser command list.
     const r = selectionArrow(
       {
-        owner: g.userData.realOwner,
+        // Unit meshes separate disguise from ownership. Effect meshes carry only owner.
+        owner: g.userData.realOwner ?? g.userData.owner,
         player: 0,
         type: 1,
         selectionFlags:
