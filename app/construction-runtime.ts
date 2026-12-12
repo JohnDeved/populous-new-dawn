@@ -161,6 +161,7 @@ export function placementError(w: World, kind: BuildingKind, p: Point) {
     if (result.flags & 0x800000) return 'Leave room around the other buildings and their entrances.'
     if (result.flags & 0x10000000) return 'This slope is too steep. Choose a level building site.'
     if (result.flags & 0x20000000) return 'Leave the worship site clear.'
+    if (result.flags & 0x4000000) return 'Leave the reincarnation site clear.'
     return 'The whole building needs dry land, including its fence and doorway.'
   }
   if (kind === 'boatHouse') {

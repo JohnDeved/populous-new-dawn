@@ -26,18 +26,29 @@ try {
   await bindGame(page)
   const frames=[]
   for(const [label,turn] of [['before',0],['flyby-warmup',1],['shaman-pose',8],['terrain-conversion',24],['stones-rising',44],['after',80]]) {
-   await page.evaluate(turn=>{
-    const scene=window.testScene
-    scene.world.speed=1
-    let attempts=0
-    while(scene.world.turn<turn&&attempts++<turn*4+10) {
-      scene.animate(scene.previous+1000/24)
-      if(scene.world.flyby.warmup>0 && scene.flybyCamera.angle!==256)
-        throw new Error(`Fresh camera angle lost during flyby warmup: ${scene.flybyCamera.angle}`)
-    }
-    if(scene.world.turn!==turn)throw new Error(`Could not reach requested native turn${turn}: ${scene.world.turn}`)
-    scene.animate(scene.previous)
-   },turn)
+   for(let close=0;close<5;close++){
+    const blocked=await page.evaluate(turn=>{
+     const scene=window.testScene
+     scene.world.speed=1
+     let attempts=0
+     while(scene.world.turn<turn&&attempts++<turn*4+10) {
+       // Yield to React before pressing Enter on a requested lesson box.
+       if (scene.gameClock.messageBoxRequested?.() || scene.messageModal) {
+         scene.onChange()
+         return true
+       }
+       scene.animate(scene.previous+1000/24)
+       if(scene.world.flyby.warmup>0 && scene.flybyCamera.angle!==256)
+         throw new Error(`Fresh camera angle lost during flyby warmup: ${scene.flybyCamera.angle}`)
+     }
+     if(scene.world.turn!==turn)throw new Error(`Could not reach requested native turn${turn}: ${scene.world.turn}`)
+     scene.animate(scene.previous)
+    },turn)
+    if(!blocked) break
+    if(close===4)throw Error('Opening messages did not settle')
+    await page.locator('.campaign-messages details[open]').first().waitFor({timeout:4000})
+    await page.keyboard.press('Enter')
+   }
    const state=await page.evaluate(()=>{
     const s=window.testScene,w=s.world,u=w.units.find(u=>u.team==='blue'&&u.kind==='shaman'),g=s.unitMeshes.get(u.id)
     return {turn:w.turn,sites:structuredClone(w.levelStart),blue:w.units.filter(u=>u.team==='blue').length,wild:w.units.filter(u=>u.team==='wild').length,
