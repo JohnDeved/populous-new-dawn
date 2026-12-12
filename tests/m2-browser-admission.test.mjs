@@ -5,7 +5,14 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { checkpointCodec } from '../scripts/tutorial-browser/checkpoint-codec.mjs'
-import { assertM2Input, m2FunctionalLimitMs, m2AuthoredMessageReady } from '../scripts/tutorial-browser/m2-pointer-f8.mjs'
+import {
+  assertM2Input,
+  m2FunctionalLimitMs,
+  m2AuthoredMessageReady,
+  m2SummarySettled,
+  m2SummaryPointerReady,
+  openM2AuthoredMessage,
+} from '../scripts/tutorial-browser/m2-pointer-f8.mjs'
 import { createMessages, addMessage, stepMessages } from '../app/messages.ts'
 import originalMessages from '../app/original-messages.json' with { type: 'json' }
 
@@ -267,6 +274,52 @@ test('authored M2 readiness rejects missing, entering, pending, closed and hidde
   assert.deepEqual(JSON.parse(JSON.stringify(ready)), { turn: 71, serial: 7, stringId: 641,
     flags: 0x40010, position: 60000, text: f.expectedText, open: true })
   assert.deepEqual(f.world, before)
+})
+
+test('guard feedback starts after the closed summary owns the pointer sample', () => {
+  const f = authoredMessageFixture()
+  const ready = runInNewContext(`(${m2SummaryPointerReady})`, { window: f.window })
+  f.scene.tooltipInput = { route: 'message', message: 1 }
+  assert.equal(ready(7), false, 'the message is still modal')
+  f.scene.messageModal = false
+  f.scene.tooltipInput = { route: 'outside', message: 0 }
+  assert.equal(ready(7), false, 'stale frame before pointer sampling')
+  f.scene.tooltipInput = { route: 'message', message: 1 }
+  assert.equal(ready(8), false, 'different message serial')
+  assert.equal(ready(7), true)
+})
+
+test('reopening 641 waits out the rebound before the summary click pauses motion', async () => {
+  const f = authoredMessageFixture()
+  f.message.flags = 0x80050
+  f.details.open = false
+  f.scene.messageModal = false
+  f.world.paused = false
+  const settled = runInNewContext(`(${m2SummarySettled})`, { window: f.window })
+  let clicks = 0
+  const witness = await openM2AuthoredMessage({
+    async waitForFunction(predicate) {
+      if (predicate === m2SummarySettled) {
+        assert.equal(clicks, 0)
+        assert.equal(settled(), false)
+        f.message.flags = 0xe0050
+        assert.equal(settled(), false, 'a pending popup still owns admission')
+        f.message.flags = 0xc0050
+        assert.equal(settled(), true)
+        return
+      }
+      assert.equal(predicate, m2AuthoredMessageReady)
+      return { jsonValue: f.ready, dispose() {} }
+    },
+    evaluate: async () => ({ serial: f.message.serial, open: f.details.open }),
+    locator: () => ({ locator: () => ({ click: async () => {
+      assert.equal(settled(), true)
+      clicks++
+      f.details.open = f.scene.messageModal = f.world.paused = true
+    } }) }),
+  })
+  assert.equal(clicks, 1)
+  assert.equal(witness.serial, f.message.serial)
 })
 
 test('actual message motion must settle and the matching authored DOM must open before M2 readiness', () => {
