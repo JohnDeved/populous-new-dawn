@@ -10,7 +10,7 @@ export function personPanelOffset(frame: number | undefined) {
   const layer =
     frame === undefined
       ? undefined
-      : units.frames[frame]?.layers.find(layer => !(layer.flags & 0xfff0))
+      : units.frames[frame]?.layers.find(candidate => !(candidate.flags & 0xfff0))
   return layer ? units.pieces[layer.piece].h * 8 : 0
 }
 
