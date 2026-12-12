@@ -13,6 +13,9 @@ const options = parseOptions(process.argv.slice(2))
 const receipt = await runLocalBrowser(options, async ({ page, openMission, output, receipt }) => {
   await openMission(3)
   await settleOpeningMessages(page)
+  // Mission 3 starts the flyby on turn 16. Fixed ticks alone cannot finish it.
+  await page.waitForFunction(() => window.testScene.world.turn >= 16)
+  await settleOpeningMessages(page)
   const acquired = await page.evaluate(async () => {
     const scene = window.testScene
     cancelAnimationFrame(scene.frame)

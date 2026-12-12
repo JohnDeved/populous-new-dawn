@@ -320,6 +320,9 @@ const receipt = await runLocalBrowser(options, async ({ page, openMission, outpu
   }
   await openMission(3)
   await settleOpeningMessages(page)
+  // Mission 3 starts the flyby on turn 16. Fixed ticks alone cannot finish it.
+  await page.waitForFunction(() => window.testScene.world.turn >= 16)
+  await settleOpeningMessages(page)
 
   // 1. Ordinary acquisition, then the CPU witness's 16-turn ordinary wait.
   const acquired = await page.evaluate(async () => {
