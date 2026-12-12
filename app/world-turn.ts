@@ -1748,7 +1748,11 @@ function stepTurn(w: World, metrics?: { steps: number }) {
             u.builder.phase === 1 &&
             work
           const directPlan =
-            !u.builder && u.work === null && delivery && u.delivery?.target === delivery.id && delivery
+            !u.builder &&
+            u.work === null &&
+            delivery &&
+            u.delivery?.target === delivery.id &&
+            delivery
           const plan = builderPlan || directPlan
           const door = plan && buildingOutsidePoint(buildingPose(plan))
           const slide =
