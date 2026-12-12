@@ -173,3 +173,22 @@ test('the selection waits for the owner and consumes current marks, including an
   assert.equal(currentPersonOrder(w.buildingOrders, blocked.native), undefined)
   assert.equal(currentPersonOrder(w.buildingOrders, lost.native), undefined)
 })
+
+test('the order reads the current base or falls back to the authored Yellow origin', () => {
+  const waiting = createWorld(3, 'scalable')
+  advance(waiting, 261)
+  assert.equal(returns(waiting)[0].phase, 5)
+  assert.equal(yellow(waiting).constructionBase, 0x52de)
+  for (const [base, x, y] of [
+    [0x5246, 18048, 21120],
+    [undefined, 55936, 24704],
+  ]) {
+    const world = structuredClone(waiting)
+    yellow(world).constructionBase = base
+    const id = selected(world)[0]
+    advance(world, 264)
+    const p = world.units.find(u => u.id === id).native
+    const order = currentPersonOrder(world.buildingOrders, p)
+    assert.deepEqual([order.model, order.a, order.b, order.references], [3, x, y, 13])
+  }
+})

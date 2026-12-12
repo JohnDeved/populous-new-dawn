@@ -53,37 +53,39 @@ call(0x4ED820)
 call(0x4ED880)
 people = read(0x89037C)
 
+
 def actor(index):
     return people + 179 * (index - 1)
 
 
 cpu.mem_write(ai, bytes(0xC65))
-write(ai + 0xC22,'B',2)
+write(ai + 0xC22, 'B', 2)
 call(0x461D70, ai)
 ready = bytes(cpu.mem_read(ai, 0xC65))
 write(0x59DF44, 'I', 0x2030000)
 
+
 def setup():
-    cpu.mem_write(ai,ready)
+    cpu.mem_write(ai, ready)
     cpu.mem_write(0x938830, bytes(8000))
-    write(0x96AA78,'H',1)
-    write(ai+0x59A,'I',0x100f6b)
-    write(ai+0x36A,'H',21214)
-    write(ai+0x5B4,'B',1)
-    write(ai+0x5B1,'B',20)
-    write(0x89D188,'I',253)
-    write(0x89D178,'I',208276068)
-    write(0x89C6F0,'B',3)
-    write(ai+0x881,'I',actor(101))
-    for i in [101,102,103]:
-        p=actor(i)
-        unit(p,i,1,2,19)
-        write(p+8,'I',actor(i+1) if i<103 else 0)
-        write(p+0x3D,'HH',56064,20144)
-        write(p+0x76,'H',1)
-        write(p+0xC,'I',131072)
-        write(p+0x10,'I',537133312 if i!=102 else 536871168)
-        write(p+0x14,'I',262144)
+    write(0x96AA78, 'H', 1)
+    write(ai + 0x59A, 'I', 0x100F6B)
+    write(ai + 0x36A, 'H', 0x52DE)
+    write(ai + 0x5B4, 'B', 1)
+    write(ai + 0x5B1, 'B', 20)
+    write(0x89D188, 'I', 253)
+    write(0x89D178, 'I', 208276068)
+    write(0x89C6F0, 'B', 3)
+    write(ai + 0x881, 'I', actor(101))
+    for i in (101, 102, 103):
+        p = actor(i)
+        unit(p, i, 1, 2, 19)
+        write(p + 8, 'I', actor(i + 1) if i < 103 else 0)
+        write(p + 0x3D, 'HH', 56064, 20144)
+        write(p + 0x76, 'H', 1)
+        write(p + 0xC, 'I', 0x20000)
+        write(p + 0x10, 'I', 0x20040100 if i != 102 else 0x20000100)
+        write(p + 0x14, 'I', 0x40000)
 
 
 def occupied(count, duplicate=False):
@@ -159,15 +161,15 @@ for name in ['normal', 'contested', 'unselectable', 'loaded-origin', 'late-mark'
     assert all(not read(p + 0x8B, 'H') for p in people_now)
     if name == 'loaded-origin':
         write(ai + 0x5B4, 'B', 0)
-        write(ai + 0x5A2, 'H', 0x5246)
+        write(ai + 0x5A2, 'H', 0x60DA)
     call(0x4623E0, ai)
     assert read(ai + 0x78, 'H') == 6 and read(ai + 0x5B3, 'B') == 10
     assert not read(ai + 0x596) & 2
     for p in people_now:
         assert read(p + 0x8B, 'H') == int(p in chosen), name
         assert read(p + 0x2C, 'B') != 14
-    x = 0x4680 if name == 'loaded-origin' else 0xDE80
-    assert bytes(cpu.mem_read(0x93883A, 10)) == struct.pack('<BB4H', 3, 0, len(chosen), 0, x, 0x5280), name
+    point = (0xDA80, 0x6080) if name == 'loaded-origin' else (0xDE80, 0x5280)
+    assert bytes(cpu.mem_read(0x93883A, 10)) == struct.pack('<BB4H', 3, 0, len(chosen), 0, *point), name
     call(0x4623E0, ai)
     assert not read(ai + 0x74) & 3 and not read(ai + 0x596) & 2
     assert read(0x93883C, 'H') == len(chosen)

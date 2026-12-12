@@ -12618,7 +12618,7 @@
     },
     {
       "address": "004e58b0",
-      "status": "missing",
+      "status": "partial",
       "scope": "Propose the type-5 AI task when an owned converted person is marked",
       "sources": [
         "app/computer-runtime.ts",
@@ -12627,9 +12627,13 @@
       ],
       "evidence": [
         "decomp/generated/004e58b0.c",
-        "engineering/function-audit-p54.md"
+        "engineering/function-audit-p54.md",
+        "decomp/research/mission3-converted-return.md",
+        "scripts/check-native-m3-return.py",
+        "tests/mission3-converted-return.test.mjs",
+        "scripts/check-browser-m3-return.mjs"
       ],
-      "limits": "Actual M3 Yellow producer visit with marked followers and free slots no type 5; bit, mark, duplicate and slot controls. Not native scheduler timing or downstream processing."
+      "limits": "Mission 3 Yellow requests type 5, selects marked converts and issues one shared order after menu Load. Native producer and task calls use supplied rosters. Original scheduling, travel, save continuation and other tribes remain open."
     },
     {
       "address": "004e5900",
