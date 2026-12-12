@@ -1,0 +1,156 @@
+"""Compare non-player Tower coverage with the original globe caller.
+
+Usage: python -B scripts/check-native-globe-tower.py EXE
+Supplies one list entry, active tribe state, fog cell, palette and projection.
+Only the final triangle queue submission is intercepted.
+"""
+import ctypes
+import hashlib
+import json
+from pathlib import Path
+import struct
+import subprocess
+import sys
+
+if sys.platform == "darwin":
+    line = ctypes.c_size_t()
+    size = ctypes.c_size_t(ctypes.sizeof(line))
+    if ctypes.CDLL(None, use_errno=True).sysctlbyname(
+        b"hw.cachelinesize", ctypes.byref(line), ctypes.byref(size), None, 0
+    ) or not line.value:
+        raise SystemExit("Native probe blocked: hw.cachelinesize unavailable to this Python process")
+
+from unicorn import UC_HOOK_CODE
+from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP, UC_X86_REG_ECX, UC_X86_REG_FPCW
+from decomp import native_cpu
+
+
+exe = Path(sys.argv[1])
+cpu, identity = native_cpu(exe)
+assert identity["sha256"] == "3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f"
+cpu.mem_map(0x2000000, 0x40000)
+ctx, stack, stop, building = 0x5fe2f0, 0x203d000, 0x203e000, 0x2021000
+entries, attempts, triangles = [], [], []
+cases, expected = [], []
+
+
+def read(addr, fmt="I"):
+    fmt = "<" + fmt
+    return struct.unpack(fmt, cpu.mem_read(addr, struct.calcsize(fmt)))[0]
+
+
+def write(addr, fmt, *values):
+    cpu.mem_write(addr, struct.pack("<" + fmt, *values))
+
+
+def call(addr, *args):
+    write(stack, "I" * (len(args) + 1), stop, *args)
+    cpu.reg_write(UC_X86_REG_ESP, stack)
+    cpu.reg_write(UC_X86_REG_ECX, ctx)
+    cpu.reg_write(UC_X86_REG_FPCW, 0x27f)
+    cpu.emu_start(addr, stop, count=2000000)
+    assert cpu.reg_read(UC_X86_REG_EIP) == stop
+
+
+def capture(machine, addr, size, data):
+    sp = machine.reg_read(UC_X86_REG_ESP)
+    if addr in (0x41efb0, 0x41f160):
+        entries.append(addr)
+        return
+    if addr == 0x41f510:
+        attempts.append(read(sp + 28, "B"))
+        return
+    # 0041f510 emits A, B, center in that order. Record the three
+    # resolved vertices, including ARGB, after winding rejection.
+    vertices = []
+    for i in range(1, 4):
+        p = read(sp + i * 4)
+        vertices.append([read(p, "f"), read(p + 4, "f"), read(p + 16)])
+    triangles.append(vertices)
+    assert [read(sp + i * 4) for i in (4, 5, 6)] == [0, 64, 0]
+    machine.reg_write(UC_X86_REG_EIP, read(sp))
+    machine.reg_write(UC_X86_REG_ESP, sp + 28)
+
+
+for address in (0x41efb0, 0x41f160, 0x41f510, 0x47d8a0):
+    cpu.hook_add(UC_HOOK_CODE, capture, begin=address, end=address)
+for filename, base, digest in (
+    ("pal0-c.dat", 0xd05528, "6c61cd586fc96ef5f777c71966a9ac1875491a4a521342ba06d108df5e92bf53"),
+    ("al0-c.dat", 0x87f000, "afc46e78b56f901f1331ceb0b02052eeaba2b6446b8747a03d0f12639ae17310"),
+):
+    raw = (exe.parent / "data" / filename).read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == digest
+    cpu.mem_write(base, raw)
+
+
+def run(x, y, dx, dy, *, player=0, team=3, active=True, model=4,
+        fog=False, seen=False, w=640, h=480):
+    entries.clear()
+    attempts.clear()
+    triangles.clear()
+    cpu.mem_write(ctx, bytes(0x110))
+    write(ctx + 8, "4i", w, h, w // 2, h // 2)
+    write(ctx + 0x18, "2i", x, y)
+    call(0x42d180, w // 2, h // 2, h * 4 // 10, 20480)
+    cpu.mem_write(0x89d1c8, bytes(4 * 0xc65))
+    cpu.mem_write(0x8a03e4, bytes(16384 * 16))
+    tribe = 0x89d1c8 + team * 0xc65
+    write(tribe + 0xc20, "B", int(active))
+    write(tribe + 0xc22, "B", team)
+    write(tribe + 0x885, "I", building)
+    write(0x895da8, "I", 4 if fog else 0)
+    write(0x89c6f0, "B", player)
+    write(0x890324, "I", 0)
+    tx, ty = (x + dx) & 65535, (y + dy) & 65535
+    write(0x8a03e4 + 16 * ((ty >> 9) * 128 + (tx >> 9)), "B", 8 if seen else 0)
+    write(building + 0x2a, "BBBBBB", 2, model, 2, 0, 0, team)
+    write(building + 0x3d, "HH", tx, ty)
+    call(0x41d730)
+    if not active or model != 4:
+        assert not entries and not triangles
+    elif team == player:
+        # The local branch can issue its own fill. Exclude it from this comparison.
+        assert entries == [0x41f160]
+    else:
+        assert entries == [0x41efb0]
+        if fog and not seen:
+            assert not attempts and not triangles
+        else:
+            cases.append([dict(x=x, y=y, width=w, height=h), dict(x=tx, y=ty), team])
+            expected.append(triangles.copy())
+    return len(attempts), len(triangles)
+
+
+for options in (dict(team=0), dict(active=False), dict(model=2), dict(fog=True)):
+    run(31989, 32111, 54, -118, **options)
+assert run(31989, 32111, 54, -118, w=1240, h=1000) == (32, 32)
+assert run(31989, 32111, 54, -118, fog=True, seen=True) == (32, 32)
+for team in range(4):
+    for w, h in ((640, 480), (1240, 1000), (1024, 768)):
+        for dx in (0, 19200, 20200, 20479, 20480, 21000, 23100, -20399, -20992):
+            for dy in (0, 1536, -3000):
+                run(65535, 38, dx, dy, team=team, player=(team + 1) % 4, w=w, h=h)
+
+js = """
+import {globeTowerFill} from './app/globe.ts'
+import hud from './app/original-hud.json' with {type:'json'}
+import {readFileSync} from 'node:fs'
+const palette = readFileSync('public/original/landscape.bin')
+const result = JSON.parse(readFileSync(0,'utf8')).map(([view,pos,team])=>{
+  const {center, wedges, color} = globeTowerFill(view,pos,team)
+  const index = hud.alphaColors[color >> 4] * 4
+  const argb = ((color & 15) * 16 << 24) | palette.readUIntBE(index,3)
+  return wedges.map(([a,b])=>[a,b,center].map(p=>[p.x,p.y,argb >>> 0]))
+})
+console.log(JSON.stringify(result))
+"""
+output = subprocess.run(["node", "--input-type=module", "-e", js], check=True,
+                        input=json.dumps(cases), text=True, capture_output=True,
+                        cwd=Path(__file__).resolve().parents[1])
+actual = json.loads(output.stdout)
+assert len(actual) == len(expected)
+for case, native, port in zip(cases, expected, actual):
+    assert native == port, (case, len(native), len(port), native[:1], port[:1])
+print(json.dumps(dict(executable=identity["sha256"], cases=len(cases), controls=4,
+                      triangles=sum(map(len, expected)),
+                      sha256=hashlib.sha256(json.dumps(expected).encode()).hexdigest())))
