@@ -2,18 +2,18 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { loadSceneFixture } from './support/bloodlust-scene.mjs'
 
-const { createWorld, nativePosition } = await loadSceneFixture()
+const { createWorld, nativePosition, advanceGame } = await loadSceneFixture()
 const { command, selectUnit, tick } = await import('../app/model.ts')
 const { GlobeRenderer } = await import('../app/globe-renderer.ts')
 const { globeCircle } = await import('../app/globe.ts')
 const { lineQuad } = await import('../app/lightning.ts')
 
-test('Mission 10 Preacher in the first Tower slot outlines its range before spell range and icon', () => {
+function mission10Tower(radius) {
   const world = createWorld(10)
   const tower = world.buildings.find(b => b.id === 96)
   const origin = nativePosition(world, tower)
   const view = { width: 1240, height: 1000, x: 10542, y: 64735 }
-  const expected = globeCircle(view, origin, 0x500, null).map(lineQuad)
+  let expected = globeCircle(view, origin, radius, null).map(lineQuad)
   assert.equal(expected.length, 32)
   const draws = []
   let path = [],
@@ -71,6 +71,19 @@ test('Mission 10 Preacher in the first Tower slot outlines its range before spel
     48 / 255,
     globeCircle(view, origin, radius, null).map(l => [619, 500, l.x1, l.y1, l.x2, l.y2]),
   ]
+  function checkRadius(radiusToCheck) {
+    expected = globeCircle(view, origin, radiusToCheck, null).map(lineQuad)
+    assert.equal(expected.length, 32)
+    assert.deepEqual(
+      draw().filter(([alpha]) => alpha === 1),
+      expected.map(q => [1, q])
+    )
+  }
+  return { world, tower, origin, draw, icon, fill, expected, renderer, checkRadius }
+}
+
+test('Mission 10 Preacher in the first Tower slot outlines its range before spell range and icon', () => {
+  const { world, tower, origin, draw, icon, fill, expected, renderer } = mission10Tower(0x500)
   const empty = fill(0x400),
     occupied = fill(0xa00)
   assert.deepEqual(draw(), [empty, icon])
@@ -105,4 +118,43 @@ test('Mission 10 Preacher in the first Tower slot outlines its range before spel
   tower.admission.occupants[1] = 0
   world.manaWorld.playerTribe = 3
   assert.deepEqual(draw(), [empty, icon])
+})
+
+test('Mission 10 newly trained Firewarrior uses its own height and indexed cell bonus on the globe', () => {
+  const { world, tower, draw, icon, fill, expected, checkRadius } = mission10Tower(0xd00)
+  const clock = { animationTime: 0, animationFrame: 0 }
+  const step = () => advanceGame(world, clock, 1 / 12)
+  step()
+  selectUnit(world, 121)
+  assert.ok(
+    command(
+      world,
+      world.buildings.find(b => b.id === 98)
+    )
+  )
+  for (let i = 0; i < 350 && !world.stats.trained; i++) step()
+  const u = world.units.find(u => u.kind === 'firewarrior' && u.team === 'blue')
+  assert.ok(u)
+  for (let i = 0; i < 35; i++) step()
+  selectUnit(world, u.id)
+  assert.ok(command(world, tower))
+  for (let i = 0; i < 300 && !tower.admission?.inside; i++) step()
+  assert.equal(tower.admission.occupants[0], u.id)
+  const p = world.objectCells.objects.get(u.id)
+  const cell = ((p.x & 65535) >> 9) + 128 * ((p.y & 65535) >> 9)
+  assert.equal(p.h, 63)
+  assert.equal(world.land.buildingIds[cell] & 1023, tower.id)
+  const occupied = fill(0x1000)
+  assert.deepEqual(draw(), [occupied, ...expected.map(q => [1, q]), icon])
+  world.land.flags[cell] &= ~0x200
+  checkRadius(0x900)
+  world.land.flags[cell] |= 0x200
+  world.land.buildingIds[cell] = 98
+  checkRadius(0x900)
+  world.land.buildingIds[cell] = 96
+  p.h = 896
+  checkRadius(0x1500)
+  p.h = 63
+  world.manaWorld.gameFlags |= 2
+  checkRadius(0x1300)
 })

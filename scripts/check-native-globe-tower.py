@@ -1,4 +1,4 @@
-"""Compare Tower fills and local Preacher outlines with the original globe caller.
+"""Compare Tower fills and local specialist outlines with the original globe caller.
 
 Usage: python -B scripts/check-native-globe-tower.py EXE
 Supplies one list entry, active tribe state, fog cell, palette and projection.
@@ -35,6 +35,8 @@ cases, expected = [], []
 local_cases, local_fills = [], []
 rings, outlines, quads, requests = [], [], [], []
 person = building + 0x200
+cell_building = person + 0x200
+outline_end = []
 
 
 def read(addr, fmt="I"):
@@ -63,6 +65,10 @@ def capture(machine, addr, size, data):
     if addr == 0x41f370:
         requests.append((read(sp + 4), read(sp + 8), read(sp + 16, "B"), read(sp + 20)))
         return
+    if addr == 0x41f35d:
+        # Later footprint submissions share the final quad entry.
+        outline_end.append(len(quads))
+        return
     if addr == 0x47d980:
         vertices = []
         for i in range(1, 5):
@@ -88,7 +94,7 @@ def capture(machine, addr, size, data):
     machine.reg_write(UC_X86_REG_ESP, sp + 28)
 
 
-for address in (0x41efb0, 0x41f160, 0x41f510, 0x47d8a0, 0x41f370, 0x47d980):
+for address in (0x41efb0, 0x41f160, 0x41f510, 0x47d8a0, 0x41f370, 0x41f35d, 0x47d980):
     cpu.hook_add(UC_HOOK_CODE, capture, begin=address, end=address)
 for filename, base, digest in (
     ("pal0-c.dat", 0xd05528, "6c61cd586fc96ef5f777c71966a9ac1875491a4a521342ba06d108df5e92bf53"),
@@ -101,7 +107,8 @@ for filename, base, digest in (
 
 def run(x, y, dx, dy, *, player=0, team=3, active=True, model=4,
         fog=False, seen=False, w=640, h=480, occupant=0, slot=0, retired=0, kind=1,
-        height=0, counted=True):
+        height=0, counted=True, resident_height=0, adjacent=0, game_flags=2):
+    outline_end.clear()
     quads.clear()
     requests.clear()
     entries.clear()
@@ -118,7 +125,7 @@ def run(x, y, dx, dy, *, player=0, team=3, active=True, model=4,
     write(tribe + 0xc22, "B", team)
     write(tribe + 0x885, "I", building)
     write(0x895da8, "I", 4 if fog else 0)
-    write(0x89d17c, "I", 2 if occupant == 6 else 0)
+    write(0x89d17c, "I", game_flags if occupant == 6 else 0)
     write(0x89c6f0, "B", player)
     write(0x890324, "I", 0)
     tx, ty = (x + dx) & 65535, (y + dy) & 65535
@@ -132,14 +139,30 @@ def run(x, y, dx, dy, *, player=0, team=3, active=True, model=4,
         write(0x890390 + 115 * 4, "I", person)
         write(person + 0xc, "I", retired)
         write(person + 0x2a, "BB", kind, occupant)
+        if occupant == 6:
+            # Mission 10 first-slot position differs from the Tower center.
+            px, py = (tx + 35) & 65535, (ty + 33) & 65535
+            write(person + 0x3d, "HHh", px, py, resident_height)
+            cell = 0x8a03e4 + 16 * ((py >> 9) * 128 + (px >> 9))
+            if adjacent:
+                write(cell, "H", read(cell, "H") | 0x200)
+                write(cell + 8, "H", 0x400 | 96)
+                write(0x890390 + 96 * 4, "I", cell_building)
+                write(cell_building + 0x2a, "BB", 2, adjacent)
     call(0x41d730)
     if active and model == 4 and team == player and occupant == 4 and not (slot or retired) and kind:
         assert requests == [(0x500, 32, read(0x59bc19 + 4 * team, "B"), 0)]
         rings.append([dict(x=x, y=y, width=w, height=h), dict(x=tx, y=ty), team])
         outlines.append(quads.copy())
     elif occupant == 6:
-        # Model 6 has its own outline. Use flag 2 for a fixed native control.
-        assert requests == [(0x1300, 32, read(0x59bc19 + 4 * team, "B"), 0)]
+        assert len(requests) == len(outline_end) == 1
+        radius, count, color, pulse = requests[0]
+        assert (count, color, pulse) == (32, read(0x59bc19 + 4 * team, "B"), 0)
+        if game_flags & 2:
+            assert radius == 0x1300
+        rings.append([dict(x=x, y=y, width=w, height=h), dict(x=tx, y=ty), team,
+                      resident_height, adjacent == 4, game_flags])
+        outlines.append([radius, quads[:outline_end[0]]])
     else:
         assert not requests and not quads
     if not active or model != 4:
@@ -192,7 +215,17 @@ for resident in range(1, 9):
             run(65535, 38, dx, -1024, player=resident % 4, team=resident % 4,
                 occupant=resident, height=height, fog=True)
 
+run(10542, 64735, -17, 0, team=0, occupant=6, w=1240, h=1000,
+    height=63, resident_height=63, adjacent=4, game_flags=0)
+assert requests == [(0xd00, 32, 220, 0)] and outline_end == [32]
+for i, elevation in enumerate((-1, 0, 127, 128, 255, 256, 384, 512, 640, 768, 895, 896, 1023)):
+    for neighbor in (0, 2, 4):
+        for dx in (0, 20480, -21999):
+            run(65535, 38, dx, -1024, player=i % 4, team=i % 4, occupant=6, height=63,
+                resident_height=elevation, adjacent=neighbor, game_flags=0)
+
 js = """
+import {firewarriorCircleLength} from './app/melee-engagement.ts'
 import {lineQuad} from './app/lightning.ts'
 import {globeTowerRadius,globeTowerFill,globeCircle,globePalette} from './app/globe.ts'
 import hud from './app/original-hud.json' with {type:'json'}
@@ -206,12 +239,14 @@ const result = fans.map(([view,pos,team,resident,height])=>{
   const argb = ((color & 15) * 16 << 24) | palette.readUIntBE(index,3)
   return wedges.map(([a,b])=>[a,b,center].map(p=>[p.x,p.y,argb >>> 0]))
 })
-for (const [view,pos,team] of rings) {
+for (const [view,pos,team,h,tower,flags] of rings) {
+  const radius = h === undefined ? 0x500 : firewarriorCircleLength(h,tower,flags)<<8
   const rgb = palette.readUIntBE(globePalette.tribes[team]*4,3)
-  result.push(globeCircle(view,pos,0x500,null).map(line=>{
+  const quads = globeCircle(view,pos,radius,null).map(line=>{
     const xy = lineQuad(line)
     return [0,2,4,6].map(i=>[xy[i],xy[i+1],((line.alpha<<24)|rgb)>>>0])
-  }))
+  })
+  result.push(h === undefined ? quads : [radius,quads])
 }
 console.log(JSON.stringify(result))
 """
@@ -225,7 +260,8 @@ for case, native, port in zip(cases + local_cases + rings, expected + local_fill
 print(json.dumps(dict(executable=identity["sha256"], cases=len(cases), controls=11,
                       local_cases=len(local_cases), local_triangles=sum(map(len, local_fills)),
                       local_sha256=hashlib.sha256(json.dumps(local_fills).encode()).hexdigest(),
-                      rings=len(rings), quads=sum(map(len, outlines)),
+                      rings=len(rings), model6=sum(len(r) == 6 for r in rings),
+                      quads=sum(len(q[1] if len(r) == 6 else q) for r, q in zip(rings, outlines)),
                       outline_sha256=hashlib.sha256(json.dumps(outlines).encode()).hexdigest(),
                       triangles=sum(map(len, expected)),
                       sha256=hashlib.sha256(json.dumps(expected).encode()).hexdigest())))
