@@ -4,13 +4,23 @@
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { bindGame } from './browser-game.mjs'
+import { waitForStartupMenu } from './browser-new-game.mjs'
+import { settleOpeningMessages, bindGame } from './browser-game.mjs'
 import { waitForCheckpointReadback } from './checkpoint-readback.mjs'
 import { parseOptions, runLocalBrowser } from './local-render/harness.mjs'
 
 const options = parseOptions(process.argv.slice(2))
 const receipt = await runLocalBrowser(options, async ({ page, openMission, output, receipt }) => {
   await openMission(3)
+  await settleOpeningMessages(page)
+  // Mission 3 starts the flyby on turn 16. Fixed ticks alone cannot finish it.
+  await page.waitForFunction(() => {
+    const world = window.testScene.world
+    return (
+      world.turn >= 16 && (!(world.flyby.flags & 1) || document.querySelector('.skip-introduction'))
+    )
+  })
+  await settleOpeningMessages(page)
   const acquired = await page.evaluate(async () => {
     const scene = window.testScene
     cancelAnimationFrame(scene.frame)
@@ -31,7 +41,7 @@ const receipt = await runLocalBrowser(options, async ({ page, openMission, outpu
   assert.equal(acquired.speed, 1)
   await page.screenshot({ path: resolve(output, 'natural-blue-sermon.png') })
   // The pause menu opens its Save Game panel before the one checkpoint row.
-  await page.getByRole('button', { name: 'Game settings', exact: true }).click()
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
   const gameMenu = page.getByRole('dialog', { name: 'Game menu', exact: true })
   await gameMenu.getByRole('button', { name: 'Save Game', exact: true }).click()
   await gameMenu.getByRole('button', { name: 'Save checkpoint', exact: true }).click()
@@ -82,6 +92,7 @@ const receipt = await runLocalBrowser(options, async ({ page, openMission, outpu
   await page.screenshot({ path: resolve(output, 'sermon-cancelled.png') })
 
   await page.reload({ waitUntil: 'domcontentloaded' })
+  await waitForStartupMenu(page)
   await page.getByRole('button', { name: 'Load Game', exact: true }).click()
   await bindGame(page)
   const resumed = await page.evaluate(async ids => {
