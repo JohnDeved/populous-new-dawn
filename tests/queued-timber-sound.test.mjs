@@ -20,6 +20,7 @@ function mixer(world, worker) {
   }
   const scene = {
     world,
+    ownedSounds: new Map(),
     soundSerial: world.soundSerial,
     viewPoint: worker,
     screen: () => ({ x: 0 }),
