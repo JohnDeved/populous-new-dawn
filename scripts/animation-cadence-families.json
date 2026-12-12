@@ -379,14 +379,17 @@
       "id": "spy-disguise-flicker",
       "group": "people",
       "family": "Spy disguise owner flicker",
-      "browserRule": "apparent owner toggles on animationFrame & 2 (period 4 presentation visits)",
+      "browserRule": "battlefield tint changes on turn & 2 while the countdown is nonzero",
       "browserPerVisit": 0.25,
-      "browserVisits": "presentation",
-      "nativeRule": "not traced",
+      "browserVisits": "logical",
+      "nativeRule": "00468ca8 selects the target or real owner on bit 1 of 0089d188",
+      "nativePerVisit": 0.25,
+      "nativeVisits": "logical",
+      "nativeEvidence": "decomp/research/spy-palette-clock.md",
       "anchors": [
         {
           "file": "app/scene-entities.ts",
-          "pattern": "scene\\.gameClock\\.animationFrame & 2"
+          "pattern": "disguise & 63.*scene\\.world\\.turn & 2"
         }
       ]
     },

@@ -227,6 +227,7 @@ test('disguise/render-team transitions select the current table while signature 
     unit.kind = 'spy'
     nativePose(input, world, unit)
     unit.native.disguise = 65
+    world.turn = 0
     fixture.scene.gameClock.animationFrame = 0
     pureFrame(fixture)
     const { group } = assertAnimation(input, fixture, unit, input.units.animations['red-spy']),
@@ -240,11 +241,25 @@ test('disguise/render-team transitions select the current table while signature 
       return release(stale)
     }
     assert.equal(group.userData.owner, 1)
+    // The animation clock may advance between two draws of the same turn.
     fixture.scene.gameClock.animationFrame = 2
+    pureFrame(fixture)
+    assertAnimation(input, fixture, unit, input.units.animations['red-spy'])
+    assert.equal(group.userData.owner, 1)
+    world.turn = 2
     pureFrame(fixture)
     assertAnimation(input, fixture, unit, input.units.animations['blue-spy'])
     assert.equal(fixture.scene.unitMeshes.get(unit.id), group)
     assert.equal(group.userData.owner, 0)
+    for (const [turn, disguise, expected] of [
+      [3, 127, 0], [4, 126, 1], [6, 125, 0], [6, 64, 1], [0xffffffff, 64, 1], [0, 0, 0],
+    ]) {
+      world.turn = turn
+      unit.native.disguise = disguise
+      pureFrame(fixture)
+      assert.equal(group.userData.owner, expected)
+      assert.equal(fixture.scene.unitMeshes.get(unit.id), group)
+    }
     assert.deepEqual(releases, [])
     const selection = group.userData.selection,
       disposalOrder = []

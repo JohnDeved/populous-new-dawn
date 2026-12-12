@@ -664,9 +664,8 @@ export function updateUnitsFrame(scene: GameScene) {
       disguise = u.kind === 'spy' ? (person?.disguise ?? owner << 6) : owner << 6,
       target = disguise >>> 6,
       apparent =
-        target !== owner && (!(disguise & 63) || !(scene.gameClock.animationFrame & 2))
-          ? target
-          : owner,
+        // 00468ca8 tests the object turn at 0089d188 during the countdown.
+        target !== owner && (!(disguise & 63) || !(scene.world.turn & 2)) ? target : owner,
       renderTeam = teamForTribe(apparent)
     g.userData.owner = apparent
     g.userData.depthBias =
