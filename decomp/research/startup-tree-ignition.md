@@ -37,11 +37,37 @@ order leaves all three trees in state 1.
 | 32 | 5 | yes | 45 | 276 |
 
 Only visit one calls both 004a6b20 and 004a8c60. Later visits consume
-four units each. Shadow texture and walk mask updates were intercepted.
-The probe also guards terrain and globe texture, redraw and route invalidation
-calls. It omits unrelated objects, subsequent fire updates, the level loader,
-the turn scheduler and original drawing. No original screenshot comparison
-or claim about building damage, model 10, later impacts or replanting.
+four units each. The same probe then takes each resulting fire through 76
+isolated visits to 004a6480. The allocator runs for each ember and for
+smoke on visit 72. The probe intercepts sound, cleanup, shadow texture
+and walk mask updates. It also guards camera facing, terrain and globe
+texture, redraw and route invalidation. It omits unrelated objects, child
+updates, the level loader, the turn scheduler and original drawing.
+No claim about building damage, contact with existing fires, later
+impacts or replanting.
+
+## Mission 18 random draws and downstream controls
+
+[004a7170](../generated/004a7170.c) consumes two gameplay draws for the
+ember position and a third on successful allocation for speed. The smoke
+constructor draws once. With the no-contact turn-two seed 616660989,
+the first visit ends at 1628764100 and all 229 draws end at 3453519475.
+The port checks both seeds, including the complete ordinary second turn.
+The original animation seed is separate.
+
+Run `node --test tests/mission18-recurring-preacher.test.mjs`.
+The historical control removes only the burn flag before the first tick.
+The second control in each run removes only the pending dock lane in a
+detached copy. The real dispatch still commits at 1478 and the opening
+animation takes seven turns after arrival. These downstream timings
+describe New Dawn. No full original Mission 18 replay was available.
+
+| Route | Yellow dock | Preacher speed | Arrival | Sermon |
+| --- | --- | --- | --- | --- |
+| Ordinary | 1034 | 58 | 1830 | 1837 |
+| Ordinary, lane suppressed | 1034 | 59 | 1824 | 1831 |
+| No startup contact | 1044 | 64 | 1795 | 1802 |
+| No contact, lane suppressed | 1044 | 60 | 1817 | 1824 |
 
 ## Player path
 
@@ -55,4 +81,5 @@ then loads from the menu. It freezes the clock during transitions and
 advances the simulation one turn at a time. Compare all 21 samples including
 wood, timer, effect identity, lifetime, texture frame and mesh size. The
 screen captures show the port at turn 40. Mesh visibility does not imply
-every flame is unobstructed from this camera.
+every flame is unobstructed from this camera. The Mission 18 restore
+continues with simulation ticks to check the dock, speed, arrival and sermon.

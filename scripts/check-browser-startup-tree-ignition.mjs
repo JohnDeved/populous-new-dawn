@@ -105,6 +105,26 @@ try {
       out + '/m' + mission + '.json',
       JSON.stringify({ start, opening, samples, restored, errors })
     )
+    if (mission === 18) {
+      // Continue the same menu restore. Skip intermediate renders only.
+      const later = await page.evaluate(async () => {
+        const { tick } = await import('/app/model.ts')
+        const w = window.testScene.world
+        const preacher = w.units.find(u => u.id === 430)
+        const rows = []
+        for (const turn of [1034, 1478, 1830, 1837]) {
+          while (w.turn < turn) tick(w, 1 / 12)
+          const dock = w.buildings.find(b => b.id === 1022)
+          rows.push([w.turn, dock?.dockLaneStart, preacher.native.speed, preacher.native.substate])
+        }
+        return rows
+      })
+      writeFileSync(out + '/later.json', JSON.stringify(later))
+      assert.equal(later[0][1], 1034)
+      assert.equal(later[1][2], 58)
+      assert.equal(later[2][3], 2)
+      assert.equal(later[3][3], 3)
+    }
     assert.deepEqual(errors, [])
     assert.equal(samples[0].turn, 20)
     assert.equal(samples.at(-1).turn, 40)

@@ -3,6 +3,7 @@ import test from 'node:test'
 import { createGameStore } from '../app/game-store.ts'
 import { createWorld, tick } from '../app/model.ts'
 import { missionNumbers } from '../app/mission-data.ts'
+import { stepScenery } from '../app/world-effects.ts'
 const expected = new Map([
   [9, [158, 164]],
   [18, [290]],
@@ -82,3 +83,21 @@ for (const [level, slots] of expected) {
     }
   )
 }
+
+test('Mission 18 startup fire consumes the original gameplay draws for embers and smoke', () => {
+  const w = createWorld(18, 'scalable')
+  const control = structuredClone(w)
+  delete burning(control)[0].burn
+  for (const world of [w, control]) tick(world, 1 / 12)
+  assert.equal(w.randomState, control.randomState)
+  for (const world of [w, control]) tick(world, 1 / 12)
+  assert.equal(control.randomState, 616660989)
+  assert.equal(w.randomState, 1628764100)
+
+  // Replay the original probe's isolated scenery schedule on the actual tree.
+  const scene = createWorld(18, 'scalable')
+  stepScenery(scene)
+  scene.randomState = control.randomState
+  for (let i = 1; i <= 76; i++) stepScenery(scene)
+  assert.equal(scene.randomState, 3453519475)
+})

@@ -62,15 +62,24 @@ def call(entry, *values):
 
 
 observed = []
+fires = []
+allocations = []
 entries = [0x4a9030, 0x4a7bd0, 0x4ed8a0, 0x4a5ef0, 0x4a67d0, 0x4a6210,
-           0x4a6480, 0x4ee470, 0x4a6b20, 0x4a8c60]
-intercepts = {0x4be230: 'terrain-texture', 0x4bdff0: 'globe-texture', 0x4bdd40: 'shadow-texture',
+           0x4a6480, 0x4ee470, 0x4a6b20, 0x4a8c60, 0x4a7170, 0x4f0f60]
+intercepts = {0x48a050: 'sound', 0x4eebc0: 'camera', 0x4a6e20: 'cleanup',
+              0x4be230: 'terrain-texture', 0x4bdff0: 'globe-texture', 0x4bdd40: 'shadow-texture',
               0x4206d0: 'landscape-redraw', 0x422a60: 'walk-mask-update', 0x4951b0: 'route-invalidation'}
 counts = {name: 0 for name in intercepts.values()}
 
 
 def instrument(c, addr, size, data):
+    if addr == 0x4a8c60:
+        fires.append(read(c.reg_read(UC_X86_REG_ESP) + 4, 'I'))
+    if addr == 0x4ed8a0:
+        sp = c.reg_read(UC_X86_REG_ESP)
+        allocations.append((read(sp + 4, 'B'), read(sp + 8, 'B')))
     if addr in intercepts:
+        c.reg_write(UC_X86_REG_EAX, 0)
         counts[intercepts[addr]] += 1
         sp = c.reg_read(UC_X86_REG_ESP)
         c.reg_write(UC_X86_REG_EIP, read(sp, 'I'))
@@ -125,6 +134,7 @@ def check(trees, turn):
 
 
 for mission, slots, seed in [(9, [158, 164], 173), (18, [290], 477)]:
+    fires.clear()
     data = setup(mission)
     trees = [create(data, i) for i in slots]
     assert all(read(t + 0x2c, 'B') == 1 for t in trees)
@@ -146,6 +156,27 @@ for mission, slots, seed in [(9, [158, 164], 173), (18, [290], 477)]:
         for address in (0x4a6b20, 0x4a8c60):
             assert observed.count(address) == (len(trees) if turn == 1 else 0)
 
+    # Take each resulting fire through 76 independent visits. The actual
+    # allocator creates the ember and smoke. Do not schedule those children.
+    # Start with the no-fire M18 turn-two seed to isolate the extra draws.
+    assert len(fires) == len(trees)
+    for fire in fires:
+        assert read(fire + 0x90, 'B') & 0x11 == 0x10
+        assert read(fire + 0x7c, 'h') == 76
+        seed_value = 616660989
+        write(0x89d178, 'I', seed_value)
+        for visit in range(1, 77):
+            observed.clear()
+            allocations.clear()
+            call(0x4a6480, fire)
+            assert allocations == [(7, 3)] + ([(7, 76)] if visit == 72 else []), (visit, allocations)
+            for _ in range(3 + (visit == 72)):
+                val = (seed_value * 0x24a1 + 0x24df) & 0xffffffff
+                seed_value = ((val >> 13) | (val << 19)) & 0xffffffff
+            assert read(0x89d178, 'I') == seed_value, (visit, seed_value, read(0x89d178, 'I'))
+            assert observed.count(0x4a7170) == observed.count(0x4f0f60) == 1
+        assert seed_value == 3453519475
+        print('PASS: 76 ember allocations, smoke on visit 72, 229 gameplay draws')
     # Constructor order matters. Later trees cannot receive an earlier event.
     data = setup(mission)
     create(data, seed)
