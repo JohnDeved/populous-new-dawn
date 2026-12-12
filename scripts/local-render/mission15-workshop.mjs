@@ -11,9 +11,12 @@ export default async function workshop({ page, output }) {
   await bindGame(page)
   await settleOpeningMessages(page)
   const resume = page.getByRole('button', { name: 'Resume game', exact: true })
-  if (await resume.isVisible()) await resume.click()
+  // The unassigned Braves go indoors while the camera is framing candidates.
+  // Use the player's pause control so the clicked worker stays under the pointer.
+  if (!(await resume.isVisible()))
+    await page.getByRole('button', { name: 'Pause game', exact: true }).click()
   await page.waitForFunction(
-    () => !window.testScene.world.paused && !window.testScene.world.inputMask
+    () => window.testScene.world.paused && !window.testScene.world.inputMask
   )
   const pick = async person =>
     page.evaluate(async person => {
@@ -142,6 +145,8 @@ export default async function workshop({ page, output }) {
   let trace, saved
   try {
     await page.mouse.click(building.x, building.y)
+    await resume.click()
+    await page.waitForFunction(() => !window.testScene.world.paused)
     await page.waitForFunction(id => window.workshopRows.some(r => r.inside === id), building.id, {
       timeout: 35000,
     })
