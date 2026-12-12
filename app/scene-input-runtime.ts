@@ -67,6 +67,7 @@ import { groundOverlay, groundOverlayTriangles } from './ground-overlay.ts'
 import { texture } from './scene-assets.ts'
 import { drawTooltip } from './tooltip-layout.ts'
 import { worldTooltipObject } from './tooltips.ts'
+import { resetTooltipController } from './tooltip-controller.ts'
 import {
   cancelTooltipInspection,
   publishTooltipInput,
@@ -511,7 +512,19 @@ export function pointerUp(scene: GameScene, event: PointerEvent) {
         }
       }
     }
+    // 005d64c0 maps placement (mode 7) to action 0x7c. Its final
+    // 0044b100 reset is absent from spell cancel and idle inspection.
+    const mode = scene.world.mode
     cancelInteraction(scene.world)
+    if (
+      scene.tooltipController &&
+      mode &&
+      !SPELLS.some(s => s.id === mode) &&
+      !scene.overviewActive &&
+      !gesture.moved &&
+      !event.buttons
+    )
+      resetTooltipController(scene.tooltipController, scene.tooltip)
     scene.onChange()
     return
   }
