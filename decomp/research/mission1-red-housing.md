@@ -63,7 +63,10 @@ and verify the following stock schedule independently.
 
 Both schedules require the same tree 25 or closed-tree alternative 22,
 Hut upgrade, standing slot, single award and departure. Save/load checks
-cross the birth and timber boundaries. The times and IDs record browser
+cross the birth and timber boundaries. A separate injected Spy school test removed Red followers after the opening,
+by which time selection had already changed the discovery roll. The test
+now disables housing before the first producer opportunity to retain the
+ignition and next-turn discovery assertions. The times and IDs record browser
 simulation regressions. Original travel, population, shared RNG history,
 player construction and worship timing remain unverified. The runtime
 covers Mission 1 Red's first pass over ordinary available people. It leaves

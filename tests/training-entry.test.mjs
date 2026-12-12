@@ -1,9 +1,9 @@
-import { createStartedWorld, retainFixtureUnits } from './level-start-fixture.mjs'
+import { createStartedWorld, finishLevelStart, retainFixtureUnits } from './level-start-fixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import captures from './fixtures/movement-order.json' with { type: 'json' }
 import manifest from '../decomp/exports.json' with { type: 'json' }
-import { addBuilding, addUnit, campaignPersonCount, command, disguiseSelectedSpies, entrance, tick, housing, manaRate, unitAnimationSource, nativePosition, buildingPose } from '../app/model.ts'
+import { createWorld, addBuilding, addUnit, campaignPersonCount, command, disguiseSelectedSpies, entrance, tick, housing, manaRate, unitAnimationSource, nativePosition, buildingPose } from '../app/model.ts'
 import { nativePersonModel } from '../app/live-combat.ts'
 import { createLivePerson } from '../app/live-people.ts'
 import { currentPersonOrder } from '../app/person-orders.ts'
@@ -16,8 +16,7 @@ import rules from '../app/original-rules.json' with { type: 'json' }
 import { unitSpeed } from '../app/world-rules.ts'
 import { nativeUnitDraw } from '../app/unit-kinds.ts'
 
-function schoolScenario(kind, count, direction) {
-  const w = createStartedWorld()
+function schoolScenario(kind, count, direction, w = createStartedWorld()) {
   w.manaWorld.gameFlags = 32 // Native building-development gate: observe an unfunded queue.
   retainFixtureUnits(w, u => u.kind === 'shaman')
   // Queue/admission mechanics use an unobstructed land fixture after startup.
@@ -178,7 +177,13 @@ test('a funded Temple trains a native model-4 preacher and sends it outside', ()
 })
 
 test('a funded Spy Training Hut trains an original model-5 Spy and sends it outside', () => {
-  const { w, b, people } = schoolScenario('spyHut', 1, 3)
+  // This detector needs the original phase-4 discovery draw. Red selects
+  // a resident before finishLevelStart returns, even though the fixture
+  // then removes that Warrior. Isolate that draw before the first request.
+  const opening = createWorld()
+  tick(opening, 1 / 12)
+  opening.ai.states &= ~8
+  const { w, b, people } = schoolScenario('spyHut', 1, 3, finishLevelStart(opening))
   // This injected Mission1 Spy/detector fixture is outside authored acquisition.
   // Keep its pinned state14 detector independent of periodic AI selection cleanup.
   w.ai.states &= ~512

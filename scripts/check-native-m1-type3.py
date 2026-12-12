@@ -13,6 +13,8 @@ from pathlib import Path
 from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP
 from decomp import configure_native_constants, native_cpu
 
+if not __debug__ or len(sys.argv) != 2:
+    raise SystemExit('Run with assertions enabled and a path to D3DPopTB.exe')
 exe = Path(sys.argv[1]).resolve()
 assert hashlib.sha256(exe.read_bytes()).hexdigest() == '3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f'
 cpu, _ = native_cpu(exe)

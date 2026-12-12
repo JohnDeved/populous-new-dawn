@@ -1957,7 +1957,8 @@ function stepMission1Housing(w: World, tribe: number, index: number) {
     task.members.length = 0
     return
   }
-  const u = w.units.find(u => u.id === task.entity && u.team === campaignTeam(w, tribe) && u.hp > 0)
+  const team = campaignTeam(w, tribe)
+  const u = w.units.find(unit => unit.id === task.entity && unit.team === team && unit.hp > 0)
   const p = u?.native
   if (task.phase === 0) {
     if (!p || !knownConstructionHistory(w)) {
@@ -1992,7 +1993,7 @@ function stepMission1Housing(w: World, tribe: number, index: number) {
     const home = w.buildings.find(
       b =>
         b.id === task.target &&
-        b.team === campaignTeam(w, tribe) &&
+        b.team === team &&
         b.hp > 0 &&
         b.kind === 'hut' &&
         b.progress === 1 &&
