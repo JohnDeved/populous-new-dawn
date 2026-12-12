@@ -115,7 +115,7 @@ posts without a panel reset = patrol loop (25) over up to 8 posts.
   unchanged.
 - Post update (state 15, `00502eb0`): refresh height; cosmetic RNG `0089bc72` jitter
   ±32; when divisor `0089ce61 != 0` and `(+0x2e & (divisor-1)) == 0` and
-  `004edae0(7,3)` (count `<= 140`), allocate smoke effect 7/3 at z+110 with lifetime
+  `004edae0(7,3)` (count `<= 140`), allocate smoke effect 7/3 at z+110 with speed
   `+0x5f = 4 + rand%32`; advance animation frame `004f0f60`; start object sound `0xc0`
   (mode `0x40`) unless byte `+0x10` bit `0x10` (inferred: sound active) is set; age `+0x70 += 1`. Remove (`004ef180`, never the
   preview) when the pre-increment age `> 3000` or the cell category has flags `& 0x3e`.
@@ -212,13 +212,41 @@ record hash equal to the help-preview pin) and the panel icon. The retained
 at `+0x37`; record 8 is HFX 1036 / model 17.
 
 Not ported: the fire-face animation (`004f0f60`), sunlight item `(3,4,0)`, sound `0xc0`,
-the class-7/model-3 smoke body and sprite (`0050bf60` sets animation `0x13a`; records
-are allocated with the cosmetic-RNG draws but not drawn), the camera-cycle callback
+the camera-cycle callback
 `0049da00`, counting the preview (`005030c0` counts every 10/16, so a visible preview
 also counts toward the divisor and the 64-post eviction, and can itself be evicted), the
 native toroidal distance
 approximation used for all-zero-age eviction, and post hover tooltips. Hovered-post
 lookup uses the pointed ground cell, not the object picker.
+
+## Placed Guard Post smoke (#214)
+
+The store at `00502feb` writes speed at `+0x5f`. The timer at `+0x6c` still
+holds four. The class-7 model-3 initializer `0050bf60` advances the cosmetic
+stream once before the post's speed draw. The two position draws happen
+even if the reserve of 20 prevents a child. On a successful allocation the
+particle rises independently of the post. At the fourth visit `0050bd70`
+changes object 314 to 318 and resets the frame. The signed palette of -16
+keeps draw 1. Three further visits retire the child after motion.
+
+Run `scripts/check-native-guard-post-smoke.py` with the D3D executable
+identified in the probe. It compares 256 admissions, covering all 32 speeds
+and 2,048 samples including creation and retirement. It supplies the post,
+terrain, divisor, successful capacity check, cleared slot and class defaults.
+It runs the original initializer and update with two `004ee7b0` calls per
+visit, intercepts class callbacks, position insertion and free, and stops the
+parent before fire, audio and retirement. This does not measure native frame
+timing, allocation contention or pixels.
+
+Run `node scripts/check-browser-guard-post-smoke.mjs OUTPUT` with
+`POPULOUS_URL` set to the rendered server. Enter Mission 1 from All missions,
+clear selection, choose Guard Post under Buildings and click land. The check
+controls camera and frame time, compares the same frame with and without
+only those sprites, checks pause, then uses Save Game and Load Game and
+checks the restored particles and their successors. The browser reuses the
+existing model-3 animation and secondary pool. A point plus the obsolete
+lifetime cannot resume a live particle. The store rejects those records
+without rewriting the checkpoint. Other current saves retain their format.
 
 ## Mission 12 Buildings-panel draw and input
 

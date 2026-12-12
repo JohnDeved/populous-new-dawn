@@ -1,5 +1,7 @@
 import rules from './original-rules.json' with { type: 'json' }
 import { random, short } from './native-math.ts'
+import { createSpellTrail, stepSpellTrail } from './spell-trails.ts'
+import { stepObjectAnimation } from './animation.ts'
 import { terrainPointHeight } from './native-terrain.ts'
 import {
   allocateSecondaryEffect,
@@ -166,22 +168,22 @@ export function stepGuardPost(w: GuardPostWorld, slot: number, post: GuardPost) 
     y = (random(w.cosmeticRandom) & 63) + position.y - 32,
     divisor = guardPostDivisor(guardPostCount(state))
   if (divisor && !(post.counter & (divisor - 1))) {
-    const smoke = allocateSecondaryEffect(
+    allocateSecondaryEffect(
       state,
-      {
-        kind: 'guardPostSmoke',
-        counter: w.effectCounter,
-        position: { x: x & 65535, y: y & 65535, h: position.h + 110 },
-        lifetime: 20,
+      () => {
+        const trail = createSpellTrail(
+          w.land,
+          { x, y, h: position.h + 110 },
+          3,
+          w.effectCounter,
+          w.cosmeticRandom
+        )
+        // 00502feb overwrites speed (+0x5f), leaving the four visits at +0x6c.
+        trail.speed = (random(w.cosmeticRandom) & 31) + 4
+        return { kind: 'guardPostSmoke', counter: w.effectCounter, position: trail }
       },
       SMOKE_RESERVE
     )
-    if (smoke !== null) {
-      // 0050bf60 (class-7/model-3 initializer) draws once; 00502eb0 then
-      // replaces its +0x5f lifetime with 4 + rand % 32.
-      random(w.cosmeticRandom)
-      ;(state.slots[smoke] as GuardPostSmoke).lifetime = (random(w.cosmeticRandom) & 31) + 4
-    }
   }
   const { age } = post
   post.age = age + 1
@@ -192,9 +194,60 @@ export function stepGuardPost(w: GuardPostWorld, slot: number, post: GuardPost) 
     releaseSecondaryEffect(state, slot)
 }
 
-// ponytail: the class-7/model-3 smoke body (state 3 processor 0050bd70 and its
-// state change) is not ported; the record keeps the 00502eb0 lifetime as its
-// visit budget so pool capacity and cosmetic RNG follow the producer.
-export function stepGuardPostSmoke(state: SecondaryEffects, slot: number, smoke: GuardPostSmoke) {
-  if (--smoke.lifetime <= 0) releaseSecondaryEffect(state, slot)
+// Older particles saved only a point and a guessed lifetime. They cannot
+// resume motion, the animation frame or the remaining phase accurately.
+export function validGuardPostSmoke(effect: SecondaryEffect | null) {
+  if (effect?.kind !== 'guardPostSmoke') return true
+  const p = effect.position
+  return (
+    !!p &&
+    [
+      p.x,
+      p.y,
+      p.h,
+      p.velocity?.x,
+      p.velocity?.y,
+      p.velocity?.z,
+      p.speed,
+      p.remaining,
+      p.f1,
+      p.f2,
+      p.renderFlags,
+      p.flags3,
+      p.flags4,
+      effect.serial,
+      effect.counter,
+    ].every(Number.isInteger) &&
+    p.speed >= 4 &&
+    p.speed <= 35 &&
+    p.yaw === 0 &&
+    p.pitch === 0 &&
+    p.flags2 === 0x40180 &&
+    (p.flags4 === 0x100 || p.flags4 === 0x500) &&
+    p.f1 >= 0 &&
+    p.f1 < 16 &&
+    p.draw === 1 &&
+    p.palette === 240 &&
+    p.remaining >= 1 &&
+    ((p.state === 3 && p.object === 314 && p.remaining <= 4) ||
+      (p.state === 4 && p.object === 318 && p.remaining <= 3))
+  )
+}
+
+// 0050bd70 runs the same two phases as a model-3 spell trail.
+export function stepGuardPostSmoke(w: GuardPostWorld, slot: number, smoke: GuardPostSmoke) {
+  if (!stepSpellTrail(w.land, smoke.position)) releaseSecondaryEffect(w.secondaryEffects, slot)
+}
+
+export function animateGuardPostSmoke(state: SecondaryEffects, levelFlags2: number) {
+  for (const slot of state.order) {
+    const effect = state.slots[slot]
+    if (effect?.kind === 'guardPostSmoke')
+      stepObjectAnimation(
+        effect.position,
+        { counter: 0, levelFlags: 0, levelFlags2 },
+        { frameCounts: [], modelFrames: [], morphDurations: [] },
+        () => {}
+      )
+  }
 }

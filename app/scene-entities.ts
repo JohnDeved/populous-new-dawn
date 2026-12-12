@@ -127,7 +127,10 @@ const buildingFrameIds = new WeakMap<GameScene, Set<number>>()
 const shrineFrameIds = new WeakMap<GameScene, Set<number>>()
 const hutPuffFrames = new WeakMap<
   GameScene,
-  { puffs: Extract<SecondaryEffect, { kind: 'hutPuff' }>[]; serials: Set<number> }
+  {
+    puffs: Extract<SecondaryEffect, { kind: 'hutPuff' | 'guardPostSmoke' }>[]
+    serials: Set<number>
+  }
 >()
 
 function makeUnit(u: Unit) {
@@ -307,14 +310,14 @@ function updateHutSmokePuffs(scene: GameScene) {
   // Preserve the eager ordered record snapshot before cleanup and drawing.
   owner.order.forEach(slot => {
     const entry = owner.slots[slot]
-    if (entry?.kind === 'hutPuff') {
+    if (entry?.kind === 'hutPuff' || entry?.kind === 'guardPostSmoke') {
       puffs[count++] = entry
       serials.add(entry.serial)
     }
   })
   puffs.length = count
-  // Kept outside building groups: removing or replacing a root does not remove
-  // its already-allocated children, whose own sixteen visits still apply.
+  // Hut and Guard Post children can outlive their parent. Only their own
+  // secondary record controls retirement, including after slot reuse.
   scene.hutSmokePuffs ??= new Map()
   for (const [id, group] of scene.hutSmokePuffs)
     if (Number.isNaN(id) || !serials.has(id)) {
@@ -326,13 +329,22 @@ function updateHutSmokePuffs(scene: GameScene) {
     let group = scene.hutSmokePuffs.get(puff.serial)
     if (!group) {
       group = new THREE.Group()
-      group.name = 'hut-smoke-puff'
+      group.name = puff.kind === 'hutPuff' ? 'hut-smoke-puff' : 'guard-post-smoke'
       group.add(hutSmokeSprite())
       scene.hutSmokePuffs.set(puff.serial, group)
       scene.objects.add(group)
     }
-    const frame = (((owner.animationFrame - puff.frameStart) % 16) + 16) % 16
-    effectFrame(group.children[0] as THREE.Sprite, nativeEffects.animations.hutSmokePartial[frame])
+    const sprite = group.children[0] as THREE.Sprite
+    if (puff.kind === 'guardPostSmoke') {
+      const trail = puff.position,
+        frames = nativeEffects.animations.blastTrail,
+        frame = frames[trail.object - frames[0].source + ((trail.f1 & 65535) >>> 2)]
+      effectFrame(sprite, frame)
+      sprite.center.set(frame.w ? Math.trunc(frame.w / 2) / frame.w : 0.5, 0)
+    } else {
+      const frame = (((owner.animationFrame - puff.frameStart) % 16) + 16) % 16
+      effectFrame(sprite, nativeEffects.animations.hutSmokePartial[frame])
+    }
     scene.locate(group, browserPosition(puff.position), puff.position.h / 45)
   }
 }
@@ -998,8 +1010,7 @@ function guardPostGroup(scene: GameScene, name: string) {
 
 // Player-local Guard Posts (bank-2 object 7) from their secondary records, and
 // the placement preview at the pointed cell centre while the tool is active.
-// ponytail: the fire-face animation (004f0f60), sunlight item (3,4,0), smoke
-// sprite (animation 0x13a) and sound 0xc0 are not drawn yet.
+// Fire-face animation (004f0f60), sunlight item (3,4,0) and sound 0xc0 remain open.
 function updateGuardPosts(scene: GameScene) {
   scene.guardPostMeshes ??= new Map()
   const owner = scene.world.secondaryEffects,

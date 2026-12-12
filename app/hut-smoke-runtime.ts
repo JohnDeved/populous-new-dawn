@@ -103,7 +103,7 @@ export function stepSecondaryEffects(w: World) {
     } else if (effect.kind === 'hutPuff') {
       if (--effect.lifetime === 0) releaseSecondaryEffect(owner, slot)
     } else if (effect.kind === 'guardPost') stepGuardPost(w, slot, effect)
-    else if (effect.kind === 'guardPostSmoke') stepGuardPostSmoke(owner, slot, effect)
+    else if (effect.kind === 'guardPostSmoke') stepGuardPostSmoke(w, slot, effect)
     else {
       const root = owner.roots[effect.building]?.state.root
       if (!root) {

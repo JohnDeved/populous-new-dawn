@@ -4,6 +4,7 @@ import {
   rebuildCheckpointClearance,
   type Envelope,
 } from './clearance-checkpoint-codec.ts'
+import { validGuardPostSmoke } from './guard-posts.ts'
 import { validSceneryProvenance } from './scenery-provenance.ts'
 import { validTimberAge } from './timber.ts'
 import { validBoatWork } from './live-boat-workshop.ts'
@@ -133,7 +134,8 @@ function requireCurrentCheckpoint(world: World) {
     !world.trees.every(validTimberAge) ||
     !world.trees.every(validTreeSubmergence) ||
     !(world.objectCells.heads instanceof Float64Array) ||
-    !world.secondaryEffects ||
+    !Array.isArray(world.secondaryEffects?.slots) ||
+    !world.secondaryEffects.slots.every(validGuardPostSmoke) ||
     !world.trees.every(validTimberMotion) ||
     !Array.isArray(world.guardPostChain) ||
     world.guardPostChain.length !== 4 ||

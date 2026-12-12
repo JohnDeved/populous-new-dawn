@@ -15319,13 +15319,18 @@
       "sources": [
         "app/guard-posts.ts",
         "app/live-command.ts",
-        "app/hut-smoke-runtime.ts"
+        "app/hut-smoke-runtime.ts",
+        "app/spell-trails.ts",
+        "app/scene-entities.ts"
       ],
       "evidence": [
         "decomp/generated/00502eb0.c",
-        "decomp/research/guard-posts.md"
+        "decomp/research/guard-posts.md",
+        "scripts/check-native-guard-post-smoke.py",
+        "scripts/check-browser-guard-post-smoke.mjs",
+        "tests/guard-posts.test.mjs"
       ],
-      "limits": "Live Guard Post visit matches ground height, pulse/RNG, optional sound and retirement in scope. The original also calls 004f0f60 and uses the true secondary allocator; browser deliberately omits that unported state update and adapts effect ownership."
+      "limits": "Placed posts emit model-3 particles at 32 speeds for four then three visits. Mission 1 checks visible pixels and checkpoint continuation. Native comparisons supply a slot and intercept insertion and release. Original allocation, fire-face 004f0f60, audio and native pixels remain open."
     },
     {
       "address": "00503080",
