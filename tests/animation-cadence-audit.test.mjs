@@ -159,6 +159,7 @@ test('the shipped audit has no stale anchors and every row has a known status', 
   for (const id of [
     'spell-halo',
     'temple-shared-anibl',
+    'impact-shake',
     'lightning-branches',
     'scenery-fire',
     'effect-sequence/hit/combat-hit',

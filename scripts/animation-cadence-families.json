@@ -266,7 +266,7 @@
       "anchors": [
         {
           "file": "app/game-clock.ts",
-          "pattern": "clock\\.nextTempleVisit = worshipDeadline\\(ui, limiter, now\\)"
+          "pattern": "clock\\.nextModelVisit = worshipDeadline\\(ui, limiter, now\\)"
         },
         {
           "file": "app/scene.ts",
@@ -409,14 +409,18 @@
       "id": "impact-shake",
       "group": "buildings",
       "family": "wave/blast building, vault and tree shake",
-      "browserRule": "phase = animationFrame - start + 1 over 3 presentation visits",
-      "browserPerVisit": 1,
-      "browserVisits": "presentation",
-      "nativeRule": "not traced",
+      "browserRule": "three model visits then clear, one step per eligible draw including Space pause",
+      "nativeRule": "00471093 and 00472412 dispatch 004762b0 while the counter is nonzero, clearing on the fourth visit",
+      "nativeEvidence": "decomp/research/impact-shake.md",
+      "status": "matched",
       "anchors": [
         {
           "file": "app/scene-entities.ts",
-          "pattern": "scene\\.gameClock\\.animationFrame,"
+          "pattern": "scene\\.gameClock\\.modelFrame,"
+        },
+        {
+          "file": "app/scene-terrain-runtime.ts",
+          "pattern": "scene\\.gameClock\\.modelFrame,"
         }
       ]
     },
