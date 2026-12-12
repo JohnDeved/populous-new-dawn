@@ -27,7 +27,7 @@ import {
   beginGlobeMorph,
   stepGlobeMorph,
 } from './camera-view.ts'
-import { stepGlobeMotion } from './globe.ts'
+import { globePick, globeRecenterDelta, stepGlobeMotion } from './globe.ts'
 import { teamForTribe, type TribeTeam } from './world-types.ts'
 import { missionData } from './mission-data.ts'
 import { angelCameraPosition, nearestCameraAngel, trackedCameraAngel } from './angel-camera.ts'
@@ -492,6 +492,37 @@ export function updateFlyby(scene: GameScene, dt: number) {
   return true
 }
 
+// 0x41ce30 only schedules a return from a settled, pickable globe.
+export function recenterOverview(scene: GameScene, x: number, y: number) {
+  if (
+    scene.world.land.landFlags & 2 ||
+    scene.cameraMotion.active ||
+    scene.viewTransition ||
+    scene.globeMorph.active
+  )
+    return
+  const view = scene.view.globe
+  const hit = globePick(view, x, y)
+  if (!hit) return
+  const frames = viewTransitionFrames(24)
+  scene.globeMotion.position = { x: view.x, y: view.y }
+  scene.globeMotion.velocity = { x: 0, y: 0 }
+  scene.globeMotion.recenter = {
+    delta: globeRecenterDelta(view, hit, frames),
+    remaining: frames,
+    frames,
+    previousDuration: scene.globeMorph.duration,
+  }
+  scene.overviewStage = 'exit'
+}
+
+function clearGlobeRecenter(scene: GameScene) {
+  const move = scene.globeMotion.recenter
+  if (!move) return
+  scene.globeMorph.duration = move.previousDuration
+  scene.globeMotion.recenter = undefined
+}
+
 export function cancelOverview(scene: GameScene) {
   if (!scene.overviewActive && !scene.overviewStage) return
   scene.cameraBearing = scene.overviewReturn.bearing
@@ -500,6 +531,7 @@ export function cancelOverview(scene: GameScene) {
   scene.overviewStage = null
   scene.overviewActive = false
   scene.globeMorph.active = false
+  clearGlobeRecenter(scene)
 }
 
 export function startAngelTracking(scene: GameScene) {
@@ -621,10 +653,28 @@ export function stepViewChange(scene: GameScene) {
     }
     scene.updateView()
   }
+  // 0x41cee0 moves before morphing. The halfway tick is frame zero
+  // of the return, with the final movement and flat frame coinciding.
+  const move = scene.overviewActive && scene.globeMotion.recenter
+  if (move && move.remaining > 0) {
+    const position = scene.globeMotion.position
+    position.x += move.delta.x
+    position.y += move.delta.y
+    scene.cameraPosition.x = position.x & 65535
+    scene.cameraPosition.y = position.y & 65535
+    scene.viewPoint = browserPosition(scene.cameraPosition)
+    scene.globe.moveStars(scene.cameraPosition, move.delta)
+    if (--move.remaining === move.frames / 2) {
+      scene.globeMorph.duration = Math.max(6, move.remaining)
+      beginGlobeMorph(scene.globeMorph, false)
+    }
+    if (!scene.globeMorph.active) scene.updateView()
+  }
   if (scene.overviewActive && scene.globeMorph.active) {
     stepGlobeMorph(scene.globeMorph)
     if (!scene.globeMorph.active) {
       if (scene.overviewStage === 'exit') {
+        clearGlobeRecenter(scene)
         scene.overviewActive = false
         scene.world.drawMode = 0
         scene.startGroundView(scene.overviewReturn.preset, scene.overviewReturn.bearing)

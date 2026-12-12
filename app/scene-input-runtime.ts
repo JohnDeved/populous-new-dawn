@@ -45,7 +45,7 @@ import { pointerBrackets } from './world-picking.ts'
 import { commandMarkerPoint } from './command-context.ts'
 import { dragCamera, cameraCommand, cameraEdgeButtons, mergeCameraInput } from './camera-input.ts'
 import { beginGlobeDrag } from './globe.ts'
-import { cameraBookmark } from './scene-camera-runtime.ts'
+import { cameraBookmark, recenterOverview } from './scene-camera-runtime.ts'
 import {
   followerGroupDisplayKey,
   releaseFollowerGroupDisplayKeys,
@@ -334,6 +334,7 @@ export function pointerDown(scene: GameScene, event: PointerEvent) {
   scene.dragLast = { x: event.clientX, y: event.clientY }
   if (
     scene.overviewActive &&
+    !scene.overviewStage &&
     !scene.world.inputMask &&
     (event.buttons === 2 || event.buttons === 4)
   ) {
@@ -458,6 +459,16 @@ export function pointerUp(scene: GameScene, event: PointerEvent) {
   const moved = Math.hypot(event.clientX - scene.down.x, event.clientY - scene.down.y)
   if (moved > 7 && event.button !== 0) return
   if (event.button === 2) {
+    // A drag that returned to its starting point is still a drag.
+    if (scene.overviewActive && scene.world.drawMode === 2 && !gesture.moved) {
+      const rect = scene.renderer.domElement.getBoundingClientRect()
+      if (rect.width && rect.height)
+        recenterOverview(
+          scene,
+          Math.trunc(((event.clientX - rect.left) * scene.view.globe.width) / rect.width),
+          Math.trunc(((event.clientY - rect.top) * scene.view.globe.height) / rect.height)
+        )
+    }
     // Action 0x7a (Shift+right release, 005d64e4) precedes Swamp removal and
     // right-click deselection: outside placement mode it deletes the hovered
     // Guard Post locally. Placement mode is cancelled below (action 0x7c).
