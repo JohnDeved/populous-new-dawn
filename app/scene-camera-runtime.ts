@@ -370,7 +370,14 @@ export function updateCameraMotion(scene: GameScene, dt: number) {
       w.outcome.skyCounter = context.skyCounter
       stepCameraMotion(motion, scene.cameraPosition, scene.overviewActive ? 2 : 0, {
         rotate: () => {},
-        globe: () => {},
+        // 00418270 finishes immediately in mode 2. Its 0041ef80 call
+        // also updates the globe center used by the next navigation tick.
+        globe: () => {
+          if (!scene.overviewActive) return
+          const { x, y } = scene.cameraPosition
+          scene.globeMotion.position = { x, y }
+          scene.globe.moveStars(scene.cameraPosition)
+        },
       })
       if (typeof scene.trackedAngelId === 'number') {
         const angel = trackedCameraAngel(w, scene.trackedAngelId)
@@ -530,6 +537,7 @@ export function cancelOverview(scene: GameScene) {
   scene.viewTransition = null
   scene.overviewStage = null
   scene.overviewActive = false
+  if (scene.world.drawMode === 2) scene.world.drawMode = 0
   scene.globeMorph.active = false
   clearGlobeRecenter(scene)
 }
@@ -574,7 +582,9 @@ export function cameraBookmark(scene: GameScene, slot: number, set: boolean) {
   const target = scene.cameraBookmarks[slot]
   if (!target) return
   scene.trackedAngelId = null
-  scene.cancelOverview()
+  // A settled globe consumes the same bookmark command as the ground
+  // camera. Only an interrupted transition needs to restore the preset.
+  if (!scene.overviewActive || scene.overviewStage) scene.cancelOverview()
   scene.captureCamera()
   scene.onSound(222)
   requestCameraFocus(scene.cameraMotion, scene.cameraPosition, {
