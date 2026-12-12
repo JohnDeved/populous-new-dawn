@@ -6,8 +6,7 @@ import assert from 'node:assert/strict'
 const out = process.argv[2]
 assert.ok(out, 'Supply an output directory')
 mkdirSync(out, { recursive: true })
-const b = await chromium.launch()
-try {
+async function run(b, bridge) {
   const { page, errors } = await openGame(b, 10)
   await settleOpeningMessages(page)
   const install = async () =>
@@ -43,6 +42,7 @@ try {
           target: u?.target,
           order: p?.commandStatus,
           object: p?.object,
+          height: p?.h,
           cool: u?.cooldown,
           fight: u?.fighting,
           draw: d?.draw,
@@ -59,9 +59,9 @@ try {
       return [w.turn, w.paused]
     })
   console.log(await install())
-  const click = async (id, kind, ctrl = false) => {
+  const click = async (id, kind, ctrl = false, spell = false) => {
     const pt = await page.evaluate(
-      ({ id, kind }) => {
+      ({ id, kind, spell }) => {
         const s = window.testScene,
           w = s.world,
           obj =
@@ -93,10 +93,11 @@ try {
               (!u && kind === 'building' && s.pickWorldObject(e)?.id === id)
             )
               return { x, y }
-            if (kind === 'ground' && !u && !s.pickWorldObject(e)) {
+            if (kind === 'ground' && (spell || (!u && !s.pickWorldObject(e)))) {
               const q = s.pick(e)
-              if (!q || q.x < 14 || q.z > 0) continue
+              if (!q || (id.x > 14 && (q.x < 14 || q.z > 0))) continue
               const delta = Math.hypot(q.x - id.x, q.z - id.z)
+              if (delta < 0.028) return { x, y, q }
               if (delta < score) {
                 score = delta
                 best = { x, y, q }
@@ -118,12 +119,14 @@ try {
           ],
         }
       },
-      { id, kind }
+      { id, kind, spell }
     )
     if (pt.error) {
       await page.screenshot({ path: out + '/error.png' })
       throw Error(JSON.stringify(pt.error))
     }
+    // Camera focus cancels armed spells. Select the card after centering.
+    if (spell) await page.getByRole('button', { name: /Land Bridge, [1-9] shots/ }).click()
     if (ctrl) await page.keyboard.down('Control')
     await page.mouse.click(pt.x, pt.y)
     if (ctrl) await page.keyboard.up('Control')
@@ -138,22 +141,59 @@ try {
     if (!source() || source().inside !== null) throw Error('Training timed out')
     window.showVolley(source())
   })
+  if (bridge) {
+    await page.getByRole('button', { name: 'Select shaman', exact: true }).click()
+    await click({ x: 14.05, z: -0.05 }, 'ground')
+    await page.evaluate(() => {
+      const w = window.testScene.world
+      for (let i = 0; i < 5000 && !w.shots.bridge; i++) window.tickTurn()
+      if (!w.shots.bridge) throw Error('Land Bridge did not charge')
+      window.showVolley()
+    })
+    await click({ x: 5, z: 3 }, 'ground', false, true)
+    await page.evaluate(() => {
+      const w = window.testScene.world
+      if (w.shots.bridge) throw Error('Land Bridge was not cast')
+      for (let i = 0; i < 220; i++) window.tickTurn()
+      window.showVolley(window.volleySource())
+    })
+    await page.keyboard.press('Escape')
+  }
   await page.getByLabel('Select firewarrior').click({ timeout: 4000 })
-  await click({ x: 14.05, z: -0.05 }, 'ground')
-  await page.evaluate(() => {
+  await click(bridge ? { x: 6, z: -7.5 } : { x: 14.05, z: -0.05 }, 'ground')
+  await page.evaluate(bridge => {
     const t = window.testScene.world.units.find(t => t.id === 66),
       u = window.volleySource()
-    for (let i = 0; i < 200; i++) {
+    for (let i = 0; i < 550; i++) {
       window.tickTurn()
-      if (Math.hypot(u.x - t.x, u.z - t.z) < 11) break
+      if (Math.hypot(u.x - t.x, u.z - t.z) < 11 && (!bridge || u.native.h >= 256)) break
     }
     window.showVolley(u)
-  })
+  }, bridge)
   if (
     !(await page.evaluate(() => window.testScene.world.selected.includes(window.volleySource().id)))
   )
     await page.getByLabel('Select firewarrior').click({ timeout: 4000 })
   await click(66, 'unit', true)
+  // Export only the terrain and actors needed by the original gate comparison.
+  const input = await page.evaluate(() => {
+    const w = window.testScene.world
+    function actor(u) {
+      const { x, y, h, model, state, tribe, flags2, flags4, speed, counter } = u.native
+      return { x, y, h, model, state, tribe, flags2, flags4, speed, counter }
+    }
+    const source = window.volleySource()
+    return {
+      turn: w.turn,
+      gameFlags: w.manaWorld.gameFlags,
+      source: actor(source),
+      target: actor(w.units.find(u => u.id === source.target)),
+      cooldown: Math.round(source.cooldown * 12),
+      heights: Array.from(w.land.heights),
+      flags: Array.from(w.land.flags),
+    }
+  })
+  writeFileSync(out + (bridge ? '/bridge-input.json' : '/bank-input.json'), JSON.stringify(input))
   const button = (c, name) => c.getByRole('button', { name, exact: true })
   const menu = page.getByRole('dialog', { name: 'Game menu' })
   let saved = false
@@ -170,6 +210,7 @@ try {
       return window.sampleShot()
     })
     rows.push(r)
+    if (!bridge && i === 10) await page.screenshot({ path: out + '/bank.png' })
     if (!saved && r.volley && r.t - r.volley.turn === 2) {
       saved = true
       await button(page, 'Menu').click()
@@ -182,6 +223,20 @@ try {
     }
     if (r.shots.length && r.cool > 1.65)
       await page.screenshot({ path: out + '/fire-' + r.t + '.png' })
+  }
+  if (!bridge) {
+    writeFileSync(out + '/bank.json', JSON.stringify({ rows, errors }))
+    assert.deepEqual(errors, [])
+    assert.ok(rows[0].cool > 0 && rows[0].height < 256)
+    assert.equal(rows.at(-1).cool, 0)
+    assert.ok(
+      rows.every(
+        r =>
+          r.visible && r.order === 28 && r.target === 66 && !r.fight && !r.volley && !r.shots.length
+      )
+    )
+    await page.context().close()
+    return
   }
   assert.ok(saved, 'missing first volley')
   await button(page, 'Menu').click()
@@ -207,15 +262,15 @@ try {
   const start = rows.find(f => f.volley)
   assert.ok(start && start.order === 28 && start.target === 66 && start.shots.length === 2)
   const seq = rows.filter(r => r.volley?.turn === start.t)
-  assert.ok(seq.slice(0, 6).every(r => r.visible && r.state === 'firing'))
-  assert.ok(rows.some(r => r.volley?.turn > start.t && r.draw === 13 && r.art === 100))
+  assert.ok(seq.slice(0, 7).every(r => r.visible && r.state === 'firing'))
+  assert.ok(rows.some(r => r.volley?.turn > start.t && r.draw === 13 && r.art === 105))
   assert.deepEqual(
-    seq.slice(0, 7).map(r => r.draw),
-    [13, 13, 13, 13, 13, 13, 18]
+    seq.slice(0, 8).map(r => r.draw),
+    [13, 13, 13, 13, 13, 13, 13, 18]
   )
   assert.deepEqual(
-    seq.slice(0, 6).map(r => r.art),
-    [100, 100, 101, 102, 103, 100]
+    seq.slice(0, 7).map(r => r.art),
+    [105, 105, 106, 107, 108, 105, 105]
   )
   assert.equal(replay[0].t, seq[2].t)
   const projection = r => [
@@ -242,6 +297,13 @@ try {
 
   assert.deepEqual(errors, [])
   assert.ok(rows.some(r => r.shots.length && r.fight))
+  await page.context().close()
+}
+
+const b = await chromium.launch()
+try {
+  await run(b, false)
+  await run(b, true)
 } finally {
   await b.close()
 }

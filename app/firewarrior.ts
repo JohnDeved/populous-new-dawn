@@ -11,7 +11,7 @@ import { damageBuilding, ensureBuildingDamage } from './building-damage.ts'
 import { TURNS_PER_SECOND } from './world-rules.ts'
 import { stepFirewarriorPoint } from './firewarrior-point.ts'
 import { automaticTowerFirewarriorTarget } from './live-combat.ts'
-import { engagementRange } from './melee-engagement.ts'
+import { engagementRange, firewarriorCircleLength } from './melee-engagement.ts'
 import constants from './original-constants.json' with { type: 'json' }
 import { firewarriorTerrainClear } from './firewarrior-clearance.ts'
 
@@ -68,6 +68,19 @@ export function stepTowerFirewarrior(w: World, source: Unit) {
   source.heading = Math.atan2(short(destination.x - origin.x), -short(destination.y - origin.y))
   source.fighting = true
   launchFirewarrior(w, source, target)
+}
+
+// Ground command 28. Both 00438af0 and 0051f990 compare signed coordinates
+// per axis before the terrain walk. The order-dependent scan range differs.
+export function directFirewarriorReady(w: World, source: Unit, target: Unit) {
+  const origin = nativePosition(w, source),
+    destination = nativePosition(w, target)
+  origin.h = firewarriorObjectHeight(source) ?? origin.h
+  const limit = firewarriorCircleLength(origin.h, false, w.manaWorld.gameFlags) * 256 + 56
+  if (Math.abs(destination.x - origin.x) >= limit || Math.abs(destination.y - origin.y) >= limit)
+    return false
+  destination.h = firewarriorObjectHeight(target) ?? destination.h
+  return firewarriorTerrainClear(w.land, origin, destination)
 }
 
 export function firewarriorReady(w: World, source: Unit, target: Unit | Building, inTower = false) {
