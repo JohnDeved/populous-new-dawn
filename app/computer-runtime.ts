@@ -1713,6 +1713,128 @@ function stepComputerDefense(w: World, tribe: number, index: number) {
   })
 }
 
+// 004e5ca0, scoped to Mission 19 Red's enabled Boat House and zero
+// Balloon quota. The stock script enables model 13 and supplies one dock.
+function requestMission19Boat(w: World, tribe: number) {
+  const { ai } = w
+  const quota = ai.attributes[20] & 255
+  if (!(ai.states & (1 << 16)) || !quota || ai.attributes[21]) return false
+  const free = ai.tasks.filter(task => !(task.flags & 1))
+  if (free.length < 5 || ai.tasks.some(task => task.flags & 1 && task.type === 16)) return false
+  const team = campaignTeam(w, tribe)
+  const docks = w.buildings.filter(
+    b =>
+      b.team === team &&
+      b.kind === 'boatHouse' &&
+      b.hp > 0 &&
+      b.progress === 1 &&
+      !b.burn &&
+      (!b.damageState || b.damageState.state === 2)
+  )
+  if (!docks.length) return false
+  const boats = w.vehicles.filter(
+    v => v.active && v.team === team && (v.model === 1 || v.model === 2)
+  )
+  if (boats.length > Math.trunc(campaignPersonCount(w, tribe) / quota)) return false
+  // The original chooses from the eligible models even for a single option.
+  random(w)
+  const available = computerSelectionWorld(w, tribe, true).world.people.filter(
+    person => rules.personStateFlags[person.state] & 8 && !person.busy && person.model !== 7
+  )
+  if (available.length < rules.buildingCapacity[13]) return false
+  const dock = docks.find(b => {
+    const entry = buildingAdmission(w, b)
+    return (
+      !entry.queueHead && !entry.inside && (entry.entering << 24) >> 24 < rules.buildingCapacity[13]
+    )
+  })
+  if (!dock) return false
+  Object.assign(free[0], {
+    flags: ((free[0].flags & ~2) | 1) >>> 0,
+    type: 16,
+    phase: 0,
+    target: dock.id,
+    mode: 0,
+    extra: 0,
+    members: [],
+  })
+  return true
+}
+
+// 004c9920. A workshop selects Braves under the shared lock, then sends
+// order 8 through the ordinary entry path. Funding remains with the dock.
+function stepBoatStaffing(w: World, tribe: number, index: number) {
+  const { ai } = w,
+    task = ai.tasks[index]
+  const dock = w.buildings.find(b => b.id === task.target && b.kind === 'boatHouse' && b.hp > 0)
+  const finish = () => {
+    restoreComputerSelection(w, index)
+    releaseSelection(ai, index)
+    task.members.length = 0
+    task.flags &= ~3
+  }
+  if (!dock || task.flags & 2 || task.phase === 7) return finish()
+  if (task.phase === 0 || task.phase === 2) {
+    task.phase = acquireSelection(ai, index) ? 3 : 2
+    return
+  }
+  if (task.phase === 3) {
+    const vacancies =
+      rules.buildingCapacity[13] - buildingAdmission(w, dock).inside - task.members.length
+    const p = buildingPosition(buildingPose(dock))
+    const selection = computerSelectionWorld(w, tribe, true)
+    const ids = selectComputerPeople(
+      selection.world,
+      2,
+      2,
+      dock.id,
+      1,
+      ((p.x >>> 8) & 254) | (p.y & 0xfe00),
+      0,
+      vacancies
+    )
+    const before = task.members.length
+    for (const id of ids) {
+      const u = w.units.find(unit => unit.id === id)
+      if (!u || u.entry || u.inside !== null || task.members.includes(id)) continue
+      const source = selection.sources.get(id)
+      if (source) source.flags3 = selection.world.units.get(id)!.flags3
+      if (u.work !== null) releaseTasks(w, u)
+      u.native ??= createLivePerson(w, u)
+      registerLivePerson(w, u.native)
+      changeLivePersonState(w, u, 14)
+      task.members.push(id)
+      ai.trainingSelections[index].push(id)
+    }
+    if (!task.members.length) {
+      releaseSelection(ai, index)
+      task.phase = 7
+    } else if (task.members.length === before || task.members.length - before >= vacancies) {
+      task.phase = 4
+      ai.commandDelay = 20
+    }
+    return
+  }
+  if (task.phase === 4) {
+    task.phase = 5
+    return
+  }
+  if (task.phase === 5) {
+    const units = task.members.flatMap(id => {
+      const u = w.units.find(unit => unit.id === id)
+      return u && u.team === campaignTeam(w, tribe) && u.hp > 0 && u.native?.state === 14 ? [u] : []
+    })
+    if (dock.team === campaignTeam(w, tribe) && dock.progress === 1 && units.length) {
+      const order = emptyPersonOrder()
+      writePersonOrder(order, 8, dock.id, 0, 0)
+      appendLiveOrders(w, units, order, true)
+    }
+    restoreComputerSelection(w, index)
+    releaseSelection(ai, index)
+    task.phase = 7
+  }
+}
+
 export function stepComputerTasks(w: World, tribe: number) {
   const level = missionData(w.outcome.level).level
   const earlyResponse = w.outcome.level >= 1 && w.outcome.level <= 3
@@ -1761,7 +1883,8 @@ export function stepComputerTasks(w: World, tribe: number) {
     return
   }
   if (phase === 'produce') {
-    if (earlyResponse || (w.outcome.level === 7 && tribe === 2)) {
+    const redWorkshop = w.outcome.level === 19 && tribe === 1
+    if (earlyResponse || redWorkshop || (w.outcome.level === 7 && tribe === 2)) {
       produceComputerTasks(
         w.ai,
         id => {
@@ -1773,6 +1896,7 @@ export function stepComputerTasks(w: World, tribe: number) {
               w.units.filter(u => u.hp > 0 && u.team === 'wild').length
             )
           if (id === 3) return produceMissionTraining(w, tribe)
+          if (id === 4 && redWorkshop) return requestMission19Boat(w, tribe)
           // Other producer bodies remain
           // unbound. Count unsuccessful adapter visits without inventing tasks.
           return false
@@ -1788,6 +1912,7 @@ export function stepComputerTasks(w: World, tribe: number) {
   if (phase !== 'dispatch') return
   dispatchComputerTask(w.ai, index => {
     const task = w.ai.tasks[index]
+    if (task.type === 16) return stepBoatStaffing(w, tribe, index)
     if (earlyResponse && task.type === 9) {
       const cleanup = stepEarlyResponseTask(w.ai, index, {
         tribe,

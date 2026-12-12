@@ -60,3 +60,52 @@ No full native Mission 19 playthrough, renderer/audio comparison, late AI behavi
 After parent review, promote `00515180`, `0049a1c0`, `0049a1f0`, `00516d70`, `00516e10`, and `00516eb0` to `decomp/generated/` plus `decomp/exports.json`; consolidate this note as `decomp/research/mission19.md`; combine the two scratch probes into `scripts/check-native-mission19.py`. No further Ghidra exports are needed.
 
 Smallest native-supported implementation: add Mission 19 objective state at the campaign/script adapter (message 129's one-shot warning latch; Chumara-empty forced loss; Dakini-empty forced win with loss priority) **without** changing generic alliance masks. Defer normal reachability for messages 127/128, or exercise them only with explicitly supplied internal-1178 test state, until the producer is recovered. Then add model-21 at the existing spell target/effect boundary using generic validation/payment and the recovered relocation timer/container/state/RNG behavior. Reuse ordinary worship and structured-clone owners for all three gifts.
+
+## Mission 19 Red Boat House request
+
+At `fd1fa206d61dbdf5f46059c0d81817c66d13e8c5`, opening Mission 19 in Chromium
+produced no Red type-16 task through turn 1000. The completed Boat House 149
+had no workers and Red had no vehicles at all 15 samples from 62 to 958.
+The game visits the computer using the previous completed turn. The first
+request opportunity at 62 is therefore visible in the world at 63.
+
+Run `python -B scripts/check-native-m19-request.py path/to/d3dpoptb.exe`.
+It verifies the D3D, LEVL2019 header and CPSCR031 hashes in the script.
+With supplied Red tribe storage the original header setup, 0048c6b0 script,
+00408dd0 permission and producer tables give state 1806319, quota 8 and
+zero Balloon preference. The original does not require the dock to have
+a worker before requesting one.
+
+- 004ecac0 at 004ecf60–004ecf6b counts completed buildings by model at
+  +0xb7d. 004f6a90 sums model 13 and 14 for the Boat pair. 004ecfc9–004ecfeb
+  counts vehicles by real owner at +0xba5. 004f6af0 sums models 1 and 2.
+- 004627f0 needs five free slots and no other type 16. 004e5ca0 accepts
+  equality at population divided by preference. One RNG draw still occurs
+  with a single eligible model. 004f67b0 counts idle, unreserved non-Shamans.
+  Four suffice. 0043d690 rejects an existing queue, full occupancy or a full
+  signed entering counter. This producer also rejects any resident.
+- 00462790 allocates type 16 with target 149. 004623e0 dispatches 004c9920.
+  Its phase table at 004c9bd0 takes the ordinary path 0 → 3 → 4 → 5 → 7,
+  then retires. 004f8490 requests model 2 with distance ordering, zero
+  selection flags and four vacancies. Selection locks, state 14 and delay
+  20 precede 00435730 with order 8 and target 149.
+- The probe supplies population 33, the building, census, RNG and an
+  equal-distance idle list. It runs 99 request cases and the ordinary task.
+  It intercepts 004ed6f0, 004ed640, 00435730, 004359b0 and 00418ce0.
+  Native command execution, actor IDs, paths, funding, launch and real
+  campaign turn timing are outside this comparison.
+
+Run `node --experimental-strip-types --test tests/mission19-boat-request.test.mjs`
+and `node scripts/check-browser-m19-request.mjs OUTPUT` against POPULOUS_URL.
+Mission 19 Red uses the ordinary producer table. With real time frozen, the
+browser advances the shipped simulation, saves on 65 while 142–145 are
+selected and reloads through the game menu. The order issues at 67 and
+the task retires at 68. Four timber deliveries at 232, 244, 314 and 322
+fund the first rendered Boat at 323 with driver 144. The player launch
+message belongs to Blue. A diagnostic camera frames the dock. There are
+no worker, task, timber or vehicle writes by the browser test.
+
+This integration is limited to Red's authored Boat-only configuration.
+The browser's census, task order, person routes and existing funding
+adapter determine subsequent trips. Other missions, mixed workshop quotas,
+combat use, native framebuffer and exact original launch timing remain open.

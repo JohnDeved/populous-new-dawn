@@ -12653,14 +12653,25 @@
       "address": "004e5ca0",
       "evidence": [
         "decomp/generated/004e5ca0.c",
-        "engineering/function-audit-p62.md"
+        "engineering/function-audit-p62.md",
+        "decomp/generated/004627f0.c",
+        "decomp/generated/00462790.c",
+        "decomp/generated/004ecac0.c",
+        "decomp/research/mission19.md",
+        "scripts/check-native-m19-request.py",
+        "scripts/check-browser-m19-request.mjs",
+        "tests/mission19-boat-request.test.mjs"
       ],
-      "limits": "The normal port run retained enablement and the authored dock but emitted no type-16 request over 15 port-side producer opportunities; the dispatch lane is absent. Native same-turn quota/availability, actual construction and other workshops are not established.",
+      "limits": "Mission 19 Red with Boat quota only. Native startup, 99 supplied producer cases and a type-16 task through command publication. Browser selection, save/load, timber and launch are integrated. Original actor order, campaign timing, physical launch, other models, later use and pixel equivalence remain unverified.",
       "scope": "Request a vehicle from Red’s existing Boat House in authored Mission 19",
       "sources": [
-        "app/computer-runtime.ts"
+        "app/computer-runtime.ts",
+        "app/computer.ts",
+        "app/computer-selection.ts",
+        "app/world-turn.ts",
+        "app/live-boat-workshop.ts"
       ],
-      "status": "missing"
+      "status": "partial"
     },
     {
       "address": "004e5ee0",
