@@ -100,7 +100,17 @@ for i in range(64):
 cpu.mem_write(0x5a9f20, blobs['data/anibl0-0.dat'])
 
 
+# Pool setup alone leaves an earlier allocated list linked. Restore the
+# original writable image and scratch memory before each independent case.
+data_start = 0x598000
+checkpoint = bytes(cpu.mem_read(data_start, 0xd0c000 - data_start))
+scratch = bytes(cpu.mem_read(OBJECTS, 0x30000))
+
+
 def setup(n):
+    cpu.mem_write(data_start, checkpoint)
+    cpu.mem_write(OBJECTS, scratch)
+    assert read(0x890324, 'I') == 0
     for address in (0x4ed820, 0x4ed880, 0x4ee300):
         call(address)
     assert blobs[f'levels/levl20{n:02}.hdr'][97] == 0
