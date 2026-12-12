@@ -14,7 +14,10 @@ const receipt = await runLocalBrowser(options, async ({ page, openMission, outpu
   await openMission(3)
   await settleOpeningMessages(page)
   // Mission 3 starts the flyby on turn 16. Fixed ticks alone cannot finish it.
-  await page.waitForFunction(() => window.testScene.world.turn >= 16)
+  await page.waitForFunction(() => {
+    const world = window.testScene.world
+    return world.turn >= 16 && (!(world.flyby.flags & 1) || document.querySelector('.skip-introduction'))
+  })
   await settleOpeningMessages(page)
   const acquired = await page.evaluate(async () => {
     const scene = window.testScene
