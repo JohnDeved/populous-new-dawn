@@ -382,15 +382,23 @@
     {
       "id": "pointer-brackets",
       "group": "ui",
-      "family": "pointer brackets pulse",
+      "family": "pointer brackets pulse during active hover",
       "browserRule": "opacity from presentation frame f % 12",
       "browserPerVisit": 1,
       "browserVisits": "presentation",
-      "nativeRule": "not traced",
+      "nativeRule": "00475860 selects opacity from sprite_animation_counter modulo 12 and 6 on each draw visit",
+      "nativePerVisit": 1,
+      "nativeVisits": "presentation",
+      "nativeEvidence": "decomp/research/pointer-pulse.md",
+      "note": "Unpaused hover only. Paused draws, click expiry and absolute wall time remain unverified.",
       "anchors": [
         {
           "file": "app/world-picking.ts",
-          "pattern": "% 12"
+          "pattern": "frame % 12"
+        },
+        {
+          "file": "app/scene-input-runtime.ts",
+          "pattern": "pointerBrackets\\(bounds, scene\\.gameClock\\.animationFrame, acknowledged\\)"
         }
       ]
     },
