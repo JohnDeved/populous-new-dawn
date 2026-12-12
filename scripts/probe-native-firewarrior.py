@@ -1,9 +1,11 @@
 """Probe native firewarrior launch/impact with supplied allocation and world state.
 Usage: python scripts/probe-native-firewarrior.py /path/to/d3dpoptb.exe
 Add --firing for command 28 with supplied substate and adjacent data/*.ani.
+Add --direct OUTPUT to read the two check-browser-firewarrior-shooting captures.
 Requires adjacent levels/constant.dat. Reports damage observations, not browser parity.
 See decomp/research/firewarrior.md for intercepted leaves and untested boundaries.
 """
+import json
 import struct
 import sys
 from pathlib import Path
@@ -138,11 +140,8 @@ write(target + 0x20, "H", 0)
 write(source + 0xB2, "b", 0)
 
 
-def check_firing():
-    # Supply the loaded frame counts and an admitted command 28 in substate 10.
-    # Run readiness, paired launch, person setters and 004ee7b0. Keep the
-    # tracked projectile alive so recovery runs all six visits.
-    order, counts = base + 0x500, base + 0x8000
+def load_frame_counts():
+    counts = base + 0x8000
     data = exe.parent / "data"
     write(0x59DF44, "I", counts)
     frames = list(struct.iter_unpack("<HBBBBH", (data / "vfra-0.ani").read_bytes()))
@@ -154,7 +153,75 @@ def check_firing():
         assert frame in (0, start)
         write(counts + 6 * index + 1, "B", len(seen) & 255)
     assert read(counts + 6 * 56 + 1, "B") == 5
-    write(order, "BBHHHH", 28, 0, 1, 2, 0, 0)
+
+
+def check_direct(directory):
+    # The browser supplies the signed position words, terrain and person state.
+    # Remap the two live IDs to slots 1 and 2. No native level load or travel.
+    order = base + 0x500
+    write(order, "BBHHHH", 28, 128, 1, 0, 2, 0)
+    # Synthetic axis limits at height 128. Compare signed endpoints across
+    # the seam, and distinguish an in-range target hidden behind a ridge.
+    for x, y, within, ready in ((2359, 2359, 1, 1), (2360, 0, 0, 0), (0, -2360, 0, 0)):
+        write(target + 0x3D, "HH", 0x2200 + x, 0x2400 + y)
+        assert call(0x438AF0, source, order) & 255 == within
+        assert call(0x51F990, source, target, 0) & 255 == ready
+    write(source + 0x3D, "H", 32760)
+    write(target + 0x3D, "HH", 32776, 0x2400)
+    assert call(0x438AF0, source, order) & 255 == 0
+    assert call(0x51F990, source, target, 0) & 255 == 0
+    write(source + 0x3D, "H", 0x2200)
+    write(target + 0x3D, "H", 0x2A00)
+    for row in range(128):
+        write(0x8A03E4 + (row * 128 + 19) * 16 + 4, "h", 500)
+    assert call(0x438AF0, source, order) & 255 == 1
+    assert call(0x51F990, source, target, 0) & 255 == 0
+    print("PASS: direct axis limits, signed seam and ridge controls")
+    for name, circle, expected in (("bank", 9, 0), ("bridge", 11, 1)):
+        sample = json.loads((directory / f"{name}-input.json").read_text())
+        assert sample["gameFlags"] == 0
+        assert len(sample["heights"]) == len(sample["flags"]) == 16384
+        terrain = bytearray(16384 * 16)
+        for i, (flags, height) in enumerate(zip(sample["flags"], sample["heights"])):
+            struct.pack_into("<Ih", terrain, i * 16, flags & 0xFFFFFFFF, height)
+        cpu.mem_write(0x8A03E4, bytes(terrain))
+        for p, actor, slot in ((source, sample["source"], 1), (target, sample["target"], 2)):
+            cpu.mem_write(p, bytes(256))
+            write(p + 0x24, "H", slot)
+            write(p + 0x2A, "BBB", 1, actor["model"], actor["state"])
+            write(p + 0x2E, "BB", actor["counter"], actor["tribe"])
+            write(p + 0x3D, "HHh", actor["x"] & 65535, actor["y"] & 65535, actor["h"])
+            write(p + 0x0C, "III", actor["flags2"], actor["flags4"], 0x40000)
+            write(p + 0x5F, "h", actor["speed"])
+            write(p + 0x6E, "h", 1000)
+        write(source + 0x30, "B", 17)
+        write(source + 0x33, "HHhBB", 40, 0, 0, 0, 18)
+        write(source + 0xA7, "B", 28)
+        # Compare admission with cooldown expired, including the negative case.
+        actual = (call(0x5200F0, source) & 255, call(0x438AF0, source, order) & 255,
+                  call(0x51F990, source, target, 0) & 255)
+        assert actual == (circle, expected, expected), (name, actual)
+        events.clear()
+        call(0x51FCE0, source, order)
+        allocations = events.count(("allocate", 8, 6, 0))
+        assert allocations == expected * 2
+        assert read(source + 0x33, "H") == (56 if expected else 40)
+        print(f"PASS: {name} turn {sample['turn']} gates {actual} allocations {allocations}")
+
+
+if len(sys.argv) == 4 and sys.argv[2] == "--direct":
+    load_frame_counts()
+    check_direct(Path(sys.argv[3]))
+    raise SystemExit(0)
+
+
+def check_firing():
+    # Supply the loaded frame counts and an admitted command 28 in substate 10.
+    # Run readiness, paired launch, person setters and 004ee7b0. Keep the
+    # tracked projectile alive so recovery runs all six visits.
+    load_frame_counts()
+    order = base + 0x500
+    write(order, "BBHHHH", 28, 0, 1, 0, 2, 0)
     write(source + 0x2C, "BBB", 10, 10, 1)
     write(source + 0x30, "B", 17)
     write(source + 0x0C, "III", 0x40000000, 0x20000100, 0x40000)

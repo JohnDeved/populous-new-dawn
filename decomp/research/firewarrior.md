@@ -279,3 +279,51 @@ available Python environments lacked Unicorn and no installation was attempted.
 The route expectation now includes the exact volley/impact/healing chain rather
 than merely lowering HP, alongside the authored-terrain three-state regression.
 The historical CI failure remains evidence, not a pass or an altered baseline.
+
+## Player attack across the Mission 10 cliff (#1554)
+
+The [firing comparison](animation-cadence.md#direct-firewarrior-volleys-in-mission-10-214)
+started with an admitted shot. At 1ce64704 the browser also allowed that shot
+from below a cliff. In the direct player path, it compared Euclidean distance
+with a constant 11 and skipped terrain.
+
+[0051fce0](../generated/0051fce0.c) resolves the living target at order +6.
+[00438af0](../generated/00438af0.c) uses [005200f0](../generated/005200f0.c)
+for model 6. [0051f990](../generated/0051f990.c) uses the same fixed model
+range with the source height band, then checks the line against terrain.
+Each absolute difference of signed coordinates must be strictly less than
+256 times the circle length plus 56. This test precedes the wrapped terrain
+walk. The separate order-dependent scan range can differ.
+
+With the local renderer running, use a fresh output directory for each run.
+
+```sh
+POPULOUS_URL=http://127.0.0.1:4344 node scripts/check-browser-firewarrior-shooting.mjs OUTPUT
+python -B scripts/probe-native-firewarrior.py EXE --direct OUTPUT
+node --test tests/firewarrior-direct-fire.test.mjs tests/firewarrior-terrain-clearance.test.mjs
+```
+
+Both browser runs start Mission 10 from All missions and send Brave 121 to
+Training Hut 98. The test controls camera and turn timing.
+
+| Ctrl-click Green Shaman 66 | Original circle | Within | Ready | Allocations |
+| --- | --- | --- | --- | --- |
+| Walk to the low bank near (14.05, −0.05) | 9 | 0 | 0 | 0 |
+| First charge and cast Land Bridge near (5, 3), then walk toward (6, −7.5) | 11 | 1 | 1 | 2 |
+
+On the low bank the previous shot cools down and the next 40 turns have no
+direct launch. The second route changes both viewing direction and flight
+time. It shows firing frames 105, 105, 106, 107, 108, then 105 twice in
+recovery. The tracked projectile persists for one more visit here. The
+test retains the repeat volley, mid-shot Load and twelve subsequent turns.
+The portable test also exercises replacement and a six-visit visible cycle.
+
+The native check reads the two captured inputs, remaps person IDs to slots
+1 and 2, supplies life, walk pose, flags3, frame counts, allocation slots
+and an expired cooldown, then calls the wrapper once per position.
+It loads captured heights and flags into otherwise empty terrain cells.
+The existing sound, sunlight and projectile art interceptions apply.
+It also checks an in-range ridge, signed seam and strict axes on supplied
+terrain. This establishes admission at fixed positions. Native pathfinding,
+the precise retry schedule, prior-shot wait animation, moving-target
+recovery, AI, vehicles and tower targeting remain separate.
