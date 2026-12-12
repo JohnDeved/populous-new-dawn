@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {chromium} from '@playwright/test'
-import {openGame,effectPixels} from './browser-game.mjs'
+import {openGame,effectPixels,settleOpeningMessages} from './browser-game.mjs'
 const browser=await chromium.launch({headless:true})
 try {
  let page
@@ -8,12 +8,28 @@ try {
  for(const viewport of [{width:1440,height:1000},{width:3440,height:1440}]){
   const game=await openGame(browser);page=game.page
   await page.setViewportSize(viewport)
+  await settleOpeningMessages(page)
   await page.waitForFunction(()=>window.testSceneRef.current?.world===window.testStore.getWorld())
   await page.evaluate(()=>window.testScene=window.testSceneRef.current)
   await page.evaluate(async()=>{
    const s=window.testScene,w=s.world,m=await import('/app/model.ts');cancelAnimationFrame(s.frame)
-   const version=w.terrainVersion+1;Object.assign(w,m.createWorld());w.terrainVersion=version
-   w.units=[];w.buildings=[];w.shrines=[];w.trees=[];w.manaWorld.gameFlags=32;w.flyby.flags=0;w.inputMask=0;w.speed=0;w.terrain.fill(3)
+   const {retainFixtureUnits}=await import('/tests/level-start-fixture.mjs')
+   // Keep the real opening past its modal notices and release all its orders
+   // before attributing commands to the test's mouse clicks.
+   retainFixtureUnits(w,()=>false)
+   if(w.units.length||w.buildingOrders.active)throw Error('Opening actors or orders remain')
+   // Exercise the fixed 799-command capacity only in these classic cases.
+   const {createPersonOrderPool}=await import('/app/person-orders.ts')
+   w.buildingOrders=createPersonOrderPool()
+   const opening=structuredClone(w)
+   window.resetWaypointWorld=world=>{
+    const version=world.terrainVersion+1
+    Object.assign(world,structuredClone(opening))
+    world.terrainVersion=version
+    world.buildings=[];world.shrines=[];world.trees=[];world.manaWorld.gameFlags=32
+    world.speed=0;world.terrain.fill(3)
+   }
+   window.resetWaypointWorld(w)
    for(let i=0;i<6;i++)m.addUnit(w,'blue','brave',{x:-15+i*.5,z:8})
    window.feedbackCues=[];window.feedbackSound??=s.onSound.bind(s)
    s.onSound=(cue,...args)=>{window.feedbackCues.push(cue);return window.feedbackSound(cue,...args)}
@@ -59,8 +75,7 @@ try {
   assert.ok(result.people.every(u=>u.x>11&&u.z>17&&u.state===19&&u.visible&&Number.isInteger(u.frame)),JSON.stringify(result))
   const attack=await page.evaluate(async()=>{
    const s=window.testScene,w=s.world,m=await import('/app/model.ts')
-   const version=w.terrainVersion+1;Object.assign(w,m.createWorld());w.terrainVersion=version
-   w.units=[];w.buildings=[];w.shrines=[];w.trees=[];w.manaWorld.gameFlags=32;w.flyby.flags=0;w.inputMask=0;w.speed=0;w.terrain.fill(3)
+   window.resetWaypointWorld(w)
    const u=m.addUnit(w,'blue','brave',{x:-15,z:8}),enemy=m.addUnit(w,'red','brave',{x:0,z:20})
    m.setSelection(w,[u.id]);s.focus({x:0,z:12});s.onChange();s.animate(s.previous);cancelAnimationFrame(s.frame)
    const r=s.renderer.domElement.getBoundingClientRect(),p=s.unitScreen(enemy.id),frame=s.unitMeshes.get(enemy.id).userData.frameHeight
@@ -106,8 +121,8 @@ try {
   assert.equal(full.markers,1);assert.equal(full.active,799);assert.ok(full.cues.includes(106))
   const seamAttack=await page.evaluate(async()=>{
    const s=window.testScene,w=s.world,m=await import('/app/model.ts'),terrain=await import('/app/native-terrain.ts')
-   const version=w.terrainVersion+1;Object.assign(w,m.createWorld());w.terrainVersion=version
-   w.units=[];w.buildings=[];w.shrines=[];w.trees=[];w.nextId=1000;w.manaWorld.gameFlags=32;w.flyby.flags=0;w.inputMask=0;w.speed=0;w.terrain.fill(3)
+   window.resetWaypointWorld(w)
+   w.nextId=1000
    w.land.heights.fill(135);w.land.categories.fill(0);w.land.landFlags=0;terrain.queueTerrain(w.land,0,64,1,{surface(){},globe(){}});terrain.updateWalkMasks(w.land,0,64);w.landVersion=w.terrainVersion
    const u=m.addUnit(w,'blue','brave',{x:-127,z:0}),enemy=m.addUnit(w,'red','warrior',{x:127,z:0})
    m.setSelection(w,[u.id]);s.focus({x:127,z:0});s.onChange();s.animate(s.previous);cancelAnimationFrame(s.frame)
@@ -127,28 +142,92 @@ try {
    return {shorter,fought,visible:s.unitMeshes.get(unit)?.visible}
   },seamAttack)
   assert.deepEqual(seamResult,{shorter:true,fought:true,visible:true})
+  errors.push(...game.errors)
+  await page.context().close()
+  // Use the current scalable campaign for checkpoint round trips. The Boat
+  // and Warrior are relocated test controls, independent of reward acquisition.
+  const crossing=await openGame(browser,5)
+  page=crossing.page
+  await page.setViewportSize(viewport)
+  await settleOpeningMessages(page)
   const boat=await page.evaluate(async()=>{
    const s=window.testScene,w=s.world,m=await import('/app/model.ts'),routing=await import('/app/vehicle-routing.ts')
-   Object.assign(w,m.createWorld(5));w.flyby.flags=0;w.inputMask=0;w.speed=0
-   for(const {g} of s.shrineMeshes.values()){s.objects.remove(g);s.releaseGroup(g)}s.shrineMeshes.clear();s.makeShrines()
-   const v=w.vehicles[0],u=w.units.find(u=>u.team==='blue'&&u.kind!=='shaman'),land={flags:w.land.flags,categories:w.land.categories,cellObjects:()=>[]},shores=[]
+   cancelAnimationFrame(s.frame);w.speed=0
+   const v=w.vehicles[0],u=w.units.find(u=>u.team==='blue'&&u.kind==='warrior'&&!u.inside&&!u.native?.vehicle),land={flags:w.land.flags,categories:w.land.categories,cellObjects:()=>[]},shores=[]
+   const {release}=await import('/app/world-tasks.ts')
+   const {createLivePerson,changeLivePersonState}=await import('/app/live-people.ts')
+   if(!v||!u)throw Error('Missing Mission 5 Boat or Warrior')
+   release(w,u)
    v.active=true
    for(let y=0;y<256;y+=2)for(let x=0;x<256;x+=2){const p={x:(x+1)*256,y:(y+1)*256};if(routing.vehicleCanDisembark(land,v,p))shores.push(p)}
-   const start=shores.find(p=>{const q=m.browserPosition(p);return Math.hypot(q.x-u.x,q.z-u.z)<10});Object.assign(v,start,{h:0,speed:-1});Object.assign(u,m.browserPosition(v),{x:m.browserPosition(v).x-1});m.setSelection(w,[u.id]);s.focus(m.browserPosition(v));s.onChange();s.animate(s.previous);cancelAnimationFrame(s.frame)
+   const start=shores.find(p=>{const q=m.browserPosition(p);return Math.hypot(q.x-u.x,q.z-u.z)<10});Object.assign(v,start,{h:0,speed:-1});Object.assign(u,m.browserPosition(v),{x:m.browserPosition(v).x-1})
+   u.native=createLivePerson(w,u)
+   changeLivePersonState(w,u)
+   m.setSelection(w,[u.id]);s.focus(m.browserPosition(v));s.onChange();s.animate(s.previous);cancelAnimationFrame(s.frame)
    const screen=s.view.screen(s.vehicleMeshes.get(v.id).position,s.camera),r=s.container.getBoundingClientRect(),click={x:r.left+(screen.x+1)*r.width/2,y:r.top+(1-screen.y)*r.height/2}
    const target=shores.map(p=>[Math.hypot(((p.x-v.x)<<16>>16),((p.y-v.y)<<16>>16)),p]).filter(([d])=>d>3000&&d<10000).sort((a,b)=>a[0]-b[0])[0][1]
-   s.picking.lastKey='';return {vehicle:v.id,unit:u.id,click,target:m.browserPosition(target),picked:s.pickWorldObject({clientX:click.x,clientY:click.y})?.id,parts:s.vehicleMeshes.get(v.id)?.children.length}
+   const group=s.vehicleMeshes.get(v.id),mesh=group.children[0]
+   const geometry={parts:group.children.length,model:mesh.userData.nativeModel,stage:mesh.userData.stage,
+    triangles:mesh.geometry.getAttribute('position').count/3,visible:group.visible&&mesh.visible}
+   s.picking.lastKey='';return {vehicle:v.id,unit:u.id,click,target:m.browserPosition(target),picked:s.pickWorldObject({clientX:click.x,clientY:click.y})?.id,geometry}
   })
-  assert.equal(boat.picked,boat.vehicle,JSON.stringify(boat));assert.equal(boat.parts,4)
+  assert.equal(boat.picked,boat.vehicle,JSON.stringify(boat))
+  assert.deepEqual(boat.geometry,{parts:1,model:143,stage:4,triangles:81,visible:true})
   await page.mouse.click(boat.click.x,boat.click.y)
   const boarded=await page.evaluate(async({vehicle,unit})=>{const s=window.testScene,w=s.world,{advanceGame}=await import('/app/game-clock.ts');w.speed=1;for(let i=0;i<36&&!w.units.find(u=>u.id===unit).native?.vehicle;i++)advanceGame(w,s.gameClock,1/12);w.speed=0;s.animate(s.previous);cancelAnimationFrame(s.frame);await window.testStore.saveCheckpoint();if(!window.testStore.loadCheckpoint())throw Error('occupied Boat checkpoint did not load');const saved=window.testStore.getWorld();return {vehicle:saved.units.find(u=>u.id===unit).native?.vehicle,passengers:saved.vehicles.find(v=>v.id===vehicle).passengers}},boat)
   assert.deepEqual(boarded,{vehicle:boat.vehicle,passengers:[boat.unit]})
   await page.waitForFunction(()=>window.testSceneRef.current?.world===window.testStore.getWorld())
   await page.evaluate(()=>window.testScene=window.testSceneRef.current)
-  await click(boat.target)
-  const landed=await page.evaluate(async({vehicle,unit})=>{const s=window.testScene,w=s.world,{advanceGame}=await import('/app/game-clock.ts'),v=w.vehicles.find(v=>v.id===vehicle),u=w.units.find(u=>u.id===unit),before=[v.x,v.y];w.speed=1;for(let i=0;i<24&&v.x===before[0]&&v.y===before[1]&&u.native?.vehicle;i++)advanceGame(w,s.gameClock,1/12);const moved=v.x!==before[0]||v.y!==before[1],attachedWhileMoving=u.native?.vehicle===vehicle;for(let i=0;i<240&&u.native?.vehicle;i++)advanceGame(w,s.gameClock,1/12);w.speed=0;await window.testStore.saveCheckpoint();if(!window.testStore.loadCheckpoint())throw Error('landed Boat checkpoint did not load');const saved=window.testStore.getWorld();return {moved,attachedWhileMoving,aboard:saved.units.find(u=>u.id===unit).native?.vehicle,passengers:saved.vehicles.find(v=>v.id===vehicle).passengers,savedVehicle:saved.vehicles.find(v=>v.id===vehicle)?.id}},boat)
-  assert.deepEqual(landed,{moved:true,attachedWhileMoving:true,aboard:0,passengers:[],savedVehicle:boat.vehicle})
-  errors.push(...game.errors)
+  const shore=await page.evaluate(async({vehicle,target})=>{
+   const s=window.testScene,w=s.world,v=w.vehicles.find(v=>v.id===vehicle)
+   const {vehicleCanDisembark}=await import('/app/vehicle-routing.ts')
+   const {nativePosition}=await import('/app/model.ts')
+   s.focus(target)
+   for(let frame=0;s.cameraMotion.active&&frame<64;frame++)s.updateCameraMotion(1/24)
+   s.onChange();s.renderer.render(s.scene,s.camera)
+   const p=s.screen(target),r=s.container.getBoundingClientRect()
+   const x=Math.floor(r.left+(p.x+1)*r.width/2),y=Math.floor(r.top+(1-p.y)*r.height/2)
+   const event={clientX:x,clientY:y},picked=s.pick(event)
+   const land={flags:w.land.flags,categories:w.land.categories,cellObjects:()=>[]}
+   if(document.elementFromPoint(x,y)!==s.renderer.domElement||!picked||
+      !vehicleCanDisembark(land,v,nativePosition(w,picked)))throw Error('Missing exposed landing shore')
+   return {x,y}
+  },boat)
+  await page.mouse.click(shore.x,shore.y)
+  // A completed water move keeps the crew aboard (91619679). Exercise
+  // the separate dry-land route, as in the Mission 5 control in game.test.
+  const sailed=await page.evaluate(async({vehicle,unit})=>{
+   const s=window.testScene,w=s.world,{advanceGame}=await import('/app/game-clock.ts')
+   const v=w.vehicles.find(v=>v.id===vehicle),u=w.units.find(u=>u.id===unit),before=[v.x,v.y]
+   const {currentPersonOrder}=await import('/app/person-orders.ts')
+   const model=currentPersonOrder(w.buildingOrders,u.native)?.model
+   w.speed=1
+   for(let i=0;i<24&&v.x===before[0]&&v.y===before[1]&&u.native?.vehicle;i++)advanceGame(w,s.gameClock,1/12)
+   const moved=v.x!==before[0]||v.y!==before[1],attachedWhileMoving=u.native?.vehicle===vehicle
+   for(let i=0;i<240&&(v.speed!==0||currentPersonOrder(w.buildingOrders,u.native));i++)advanceGame(w,s.gameClock,1/12)
+   w.speed=0
+   return {model,moved,attachedWhileMoving,aboard:u.native.vehicle,speed:v.speed,passengers:v.passengers,
+    finished:!currentPersonOrder(w.buildingOrders,u.native),hp:u.hp}
+  },boat)
+  assert.deepEqual(sailed,{model:3,moved:true,attachedWhileMoving:true,aboard:boat.vehicle,speed:0,
+   passengers:[boat.unit],finished:true,hp:90})
+  await click({x:-9,z:-15})
+  const landed=await page.evaluate(async({vehicle,unit})=>{
+   const s=window.testScene,w=s.world,{advanceGame}=await import('/app/game-clock.ts')
+   const {currentPersonOrder}=await import('/app/person-orders.ts'),{supportsFollower}=await import('/app/model.ts')
+   const u=w.units.find(u=>u.id===unit),model=currentPersonOrder(w.buildingOrders,u.native)?.model
+   w.speed=1
+   for(let i=0;i<240&&(u.native?.vehicle||u.flight||currentPersonOrder(w.buildingOrders,u.native));i++)advanceGame(w,s.gameClock,1/12)
+   w.speed=0
+   await window.testStore.saveCheckpoint()
+   if(!window.testStore.loadCheckpoint())throw Error('landed Boat checkpoint did not load')
+   const saved=window.testStore.getWorld(),v=saved.vehicles.find(v=>v.id===vehicle),follower=saved.units.find(u=>u.id===unit)
+   return {model,aboard:follower.native.vehicle,passengers:v.passengers,count:v.passengerCount,savedVehicle:v.id,
+    hp:follower.hp,grounded:!follower.flight&&supportsFollower(saved,follower),
+    finished:!currentPersonOrder(saved.buildingOrders,follower.native)}
+  },boat)
+  assert.deepEqual(landed,{model:3,aboard:0,passengers:[0],count:0,savedVehicle:boat.vehicle,hp:90,grounded:true,finished:true})
+  errors.push(...crossing.errors)
  }
  await page.screenshot({path:'/private/tmp/populous-ground-waypoints.png'})
  assert.deepEqual(errors,[])

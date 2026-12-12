@@ -73,7 +73,14 @@ import { blastPersonPosition, blastPersonTargeting } from './blast-targeting.ts'
 import { BUILDINGS, isShaman, SPELLS } from './world-rules.ts'
 import rules from './original-rules.json' with { type: 'json' }
 import { randomPersonSpeed } from './person-state.ts'
-import { changeLivePersonState, createLivePerson, registerLivePerson } from './live-people.ts'
+import {
+  changeLivePersonState,
+  createLivePerson,
+  registerLivePerson,
+  type LivePerson,
+} from './live-people.ts'
+import { objectsInCell } from './object-cells.ts'
+import { spyDisguisedFrom } from './computer-selection.ts'
 import { nativeScatterEligible, SCATTER_STATE } from './person-scatter.ts'
 import { vehicleExitTarget, syncLiveVehiclePassengers } from './live-vehicles.ts'
 import { guardShamanOrders, replaceShamanGuardOrder } from './shaman-guard.ts'
@@ -87,6 +94,30 @@ import {
   removeGuardPost,
   removeGuardPostsInCell,
 } from './guard-posts.ts'
+
+// 0043d7d0 follows the linked occupants of the whole shape, even when the
+// pointer is over a different tile. The surrounding fence does not count.
+function challengedFootprint(w: World, building: Building, tribe: number) {
+  for (const index of buildingFootprintCells(buildingPose(building))) {
+    const cell = ((index & 127) << 1) | ((index >> 7) << 9)
+    for (const p of objectsInCell(w.objectCells, cell) as Iterable<LivePerson>) {
+      if (
+        p.class === 1 &&
+        p.tribe !== -1 &&
+        p.tribe !== 255 &&
+        p.tribe !== tribe &&
+        !p.vehicle &&
+        p.model !== 8 &&
+        !(p.flags2 & 0x10000) &&
+        !(p.flags4 & 0x1000) &&
+        !(w.outcome.alliances[tribe] & (1 << p.tribe)) &&
+        !spyDisguisedFrom(p, tribe)
+      )
+        return true
+    }
+  }
+  return false
+}
 
 // 0x437010's ordinary people/building/head context. Registration is synchronized
 // by the caller once per group order, before any member plans a route.
@@ -187,7 +218,10 @@ export function liveCommandContext(
       building.progress === 1
         ? Context.Building | Context.Completed
         : Context.Plan | Context.Unfinished
-    if (building.team === team) flags |= Context.Friendly
+    if (building.team === team) {
+      flags |= Context.Friendly
+      if (challengedFootprint(w, building, tribeForTeam(team))) flags |= Context.Challenged
+    }
     if ((building.admission?.activity ?? 0) & 0x8000) flags |= Context.Dismantling
   }
   if (shrine) flags |= shrine.kind === 'vault' ? Context.Building | Context.Vault : Context.Head
@@ -199,8 +233,7 @@ export function liveCommandContext(
     flags |= Context.OwnShaman
   const people = selected.reduce((mask, u) => mask | (1 << nativePersonModel(u)), 0)
   const model = chooseContextCommand(flags, people)
-  // Forced/manual choices, ghost-only selection and contested-building
-  // classification require their native lifecycle owners; no invented actions here.
+  // Forced/manual choices and ghost-only selection require their native lifecycle owners.
   const tribeFlags =
     (w.castingTribes[tribeForTeam(team)].flags & ~64) |
     (w.vehicles.some(v => v.active && v.team === team && !(rules.vehicleRestFlags[v.model] & 1))
