@@ -22,7 +22,6 @@ try {
     s.animate(s.previous)
     cancelAnimationFrame(s.frame)
     window.populationOriginal = s.world.units
-    window.populationSelection = s.world.selected
   })
   const controls = page.locator('.tribe-classes button'),
     total = page.getByRole('button', { name: 'Select follower', exact: true })
@@ -142,7 +141,8 @@ try {
     const s = window.testScene
     s.world.castingTribes[0].flags = window.populationFlags
     s.world.units = window.populationOriginal
-    s.world.selected = window.populationSelection
+    // Shift adds to the selection. Start with no selected Shaman or fixture units.
+    s.world.selected = []
     s.onChange()
   })
   for (const size of [
