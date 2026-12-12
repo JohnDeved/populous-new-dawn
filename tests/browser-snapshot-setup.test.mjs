@@ -63,6 +63,16 @@ test('fixture is deterministic post-intro production-controller authoring and lo
   const { loadSceneFixture } = await import('./support/bloodlust-scene.mjs')
   const { migrateCheckpoint } = await loadSceneFixture()
   const decoded = checkpointCodec(first.transfer, true)
+  assert.equal(first.receipt.authoring.version, 2)
+  assert.equal(first.receipt.authoring.selectShamanPortrait, true)
+  assert.deepEqual(first.receipt.authoring.deselectGreen, [11, 12])
+  assert.deepEqual(decoded.world.units.filter(u => u.native?.selectionFlags & 128).map(u => u.id), [54])
+  for (const id of [11, 12]) {
+    const brave = decoded.world.units.find(u => u.id === id)
+    assert.equal(brave.team, 'green')
+    assert.equal(brave.native.selectionFlags, 1)
+    assert.equal(brave.native.flags3 & 128, 0)
+  }
   const expected = migrateCheckpoint(migrateCheckpoint(structuredClone(decoded.world)))
   assert.deepEqual(checkpointCodec(expected), first.expected)
   assert.ok(expected.land.heights instanceof Int16Array)

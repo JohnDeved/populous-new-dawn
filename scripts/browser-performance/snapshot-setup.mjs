@@ -12,8 +12,9 @@ import { waitForStartupMenu } from '../browser-new-game.mjs'
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const encoded = value => JSON.stringify(checkpointCodec(value))
-export const snapshotAuthoring = Object.freeze({ version: 1, level: 2, frames: 140, secondsPerFrame: 1 / 24,
+export const snapshotAuthoring = Object.freeze({ version: 2, level: 2, frames: 140, secondsPerFrame: 1 / 24,
   transition: 'production skipIntroduction during the first flyby warmup', turn: 70,
+  deselectGreen: Object.freeze([11, 12]), selectShamanPortrait: true,
   targetId: 54, focusKey: 'f', dragPixels: 32, finalAngle: 0,
   finalInteraction: 'one public right-click clears selection and mode' })
 
@@ -79,6 +80,16 @@ export async function createSnapshotFixture({ output, source }) {
   let changed = 0
   skipIntroduction({ world, flybyCamera: { x: 0, y: 0, angle: 0, zoom: 0 }, onChange() { changed++ } })
   assert.equal(changed, 1); assert.equal(world.inputMask, 0); assert.equal(world.flyby.flags, 20)
+  // The benchmark compares readers on the same paused world. Finish the
+  // authored computer selection before serialization, including on readers
+  // that retain selection across Load. Never patch either browser's world.
+  const { deselectPerson } = await import('../../app/person-orders.ts')
+  const green = world.units.filter(u => u.team === 'green' && (u.native?.selectionFlags & 128))
+  assert.deepEqual(green.map(u => u.id), snapshotAuthoring.deselectGreen)
+  for (const u of green) {
+    assert.equal(u.native.selectionFlags, 129)
+    deselectPerson(u.native)
+  }
   const checkpoint = { version: CHECKPOINT_VERSION, world }
   const expectedWorld = migrateCheckpoint(migrateCheckpoint(structuredClone(world)))
   const admittedWorld = structuredClone(expectedWorld)
@@ -269,6 +280,9 @@ export async function loadSnapshot({ page, url, fixture, expectedRevision }) {
     })
     // The saved selected Shaman is already at the constructor's ordinary exact
     // focus. The public focus request is therefore idempotent, not a timed pan.
+    // Give both readers the same selection before focus and cancellation.
+    await page.getByRole('button', { name: 'Select shaman', exact: true }).click()
+    assert.deepEqual(await page.evaluate(() => [...window.testStore.getWorld().selected]), [54])
     await page.locator('canvas.battlefield').focus()
     await page.keyboard.press(snapshotAuthoring.focusKey)
     await page.waitForFunction(() => !window.testSceneRef.current.cameraMotion.active)

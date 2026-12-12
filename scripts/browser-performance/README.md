@@ -145,12 +145,17 @@ they never install a package, launch a browser or change security policy.
 
 - Exact-base production `createWorld(2)`, 140 `advanceGame` calls at 1/24 seconds,
   and the genuine introduction-skip transition author one fixed turn-70 fixture.
+  In cohort 5, authoring version 2 uses production `deselectPerson` on Green
+  Braves 11 and 12 before serialization. Their selection bytes go from 129 to
+  1. This keeps the same computer state across readers that differ in whether
+  Load clears selection. The fixture still starts with Shaman 54 selected.
   This is declared test setup, not a browser-recorded save or campaign proof.
 - Both arms load exactly the same lossless checkpoint bytes through IndexedDB and
   the public Load path. Full pre-input migrated bytes must match. A setup-only
   pause property latch spans Home's forced unpause, then is removed and verified
   before measurement. No renderer, picker, clock, RAF, or tick is replaced.
-- Public focus, +32/-32 integer-pixel right drags and a public right-click normalize
+- Both arms select Shaman 54 through the portrait after Load.
+  Public focus, +32/-32 integer-pixel right drags and a public right-click normalize
   camera/selection. Genuine cancellation's selected-bit change is declared in a
   separate admitted-world hash. Both arms must match that authored state.
 - Ordinary pause preserves real production renderer/picker callbacks. Presentation
