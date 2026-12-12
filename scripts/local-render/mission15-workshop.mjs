@@ -31,8 +31,21 @@ export default async function workshop({ page, output }) {
       for (const obj of candidates.slice(0, 12)) {
         s.focus(obj)
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-        const rect = s.renderer.domElement.getBoundingClientRect(),
-          p = s.screen(obj)
+        const rect = s.renderer.domElement.getBoundingClientRect()
+        if (person) {
+          // Aim at the drawn sprite, then let the live picker reject occluded Braves.
+          const bounds = s.picking.personBounds(obj.id, rect)
+          if (!bounds) continue
+          const x = rect.left + bounds.x + bounds.width / 2
+          const y = rect.top + bounds.y + bounds.height / 2
+          if (
+            document.elementFromPoint(x, y) === s.renderer.domElement &&
+            s.pickUnit({ clientX: x, clientY: y })?.id === obj.id
+          )
+            return { id: obj.id, x, y, turn: w.turn }
+          continue
+        }
+        const p = s.screen(obj)
         for (let radius = 0; radius < 85; radius += 3)
           for (let k = 0; k < 24; k++) {
             const x = Math.round(
@@ -44,7 +57,7 @@ export default async function workshop({ page, output }) {
             const e = { clientX: x, clientY: y }
             if (document.elementFromPoint(x, y) !== s.renderer.domElement) continue
             const hit = s.pickUnit(e)
-            if (person ? hit?.id === obj.id : !hit && s.pickWorldObject(e)?.id === obj.id)
+            if (!hit && s.pickWorldObject(e)?.id === obj.id)
               return { id: obj.id, x, y, turn: w.turn }
           }
       }
