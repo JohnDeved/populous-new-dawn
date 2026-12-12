@@ -1355,6 +1355,10 @@ function stepTurn(w: World, metrics?: { steps: number }) {
   }
 
   processOwnedBattles(w)
+  // 004ec898 visits primary actors after encounter conversion and before
+  // person orders. A fight created later in the turn starts counting next turn.
+  for (const battle of w.fights)
+    if (!battle.encounter) battle.markerCounter = ((battle.markerCounter ?? 0) + 1) & 255
   const contacts: [Unit, Unit][] = []
   const burningPeople = w.units
     .filter(u => !hutNewborns.has(u) && u.burnTrail && u.hp > 0)

@@ -103,6 +103,11 @@ function requireCurrentCheckpoint(world: World) {
             count <= 15
         ))) ||
     !validBoatWork(world) ||
+    !world.fights.every(
+      ({ markerCounter }) =>
+        markerCounter === undefined ||
+        (Number.isInteger(markerCounter) && markerCounter >= 0 && markerCounter <= 255)
+    ) ||
     !validVaultDescent(world) ||
     !validSceneryProvenance(world) ||
     !world.trees.every(validTimberAge) ||

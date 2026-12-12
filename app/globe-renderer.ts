@@ -20,8 +20,10 @@ import { terrainAtlas, type TerrainTextures } from './terrain-texture.ts'
 import { buildingModel, nativePosition, unitInvisibleToPlayer, type World } from './model.ts'
 import { tribeForTeam } from './world-types.ts'
 import { nativeUnitModel } from './unit-kinds.ts'
+import { hasSwarmRuntime } from './swarm.ts'
 import hud from './original-hud.json'
 import effects from './original-effects.json'
+import { firewarriorCircleLength } from './melee-engagement.ts'
 import { lineQuad } from './lightning.ts'
 
 // 0x5168e0: draw the four one-pixel strips inside the rectangle.
@@ -258,15 +260,19 @@ export class GlobeRenderer extends THREE.Group {
       }
       ctx.globalAlpha = 1
     }
+    const buildings = new Map(
+      world.buildings.map(b => [b.id, { id: b.id, kind: b.kind, tribe: tribeForTeam(b.team) }])
+    )
     // 0041d730 walks active Towers before spell range and cells.
     for (const b of world.buildings) {
       if (b.kind !== 'tower' || b.hp <= 0 || b.progress < 1) continue
       const tribe = tribeForTeam(b.team)
       if (!world.manaTribes[tribe]?.active) continue
       const position = nativePosition(world, b)
-      let resident = 0
+      let resident = 0,
+        outline = 0
       if (tribe === world.manaWorld.playerTribe) {
-        // 0041f160 checks slot zero directly for the steady Preacher outline.
+        // 0041f160 uses the first resident for both specialist outlines.
         const first = b.admission?.occupants[0]
         const occupant = first && world.objectCells.objects.get(first)
         if (
@@ -276,8 +282,18 @@ export class GlobeRenderer extends THREE.Group {
           occupant.class === 1 &&
           'model' in occupant &&
           typeof occupant.model === 'number'
-        )
+        ) {
           resident = occupant.model
+          if (resident === 4) outline = 0x500
+          if (resident === 6) {
+            // 0040a3f0 checks the person’s current cell, independently of admission.
+            const cell = ((occupant.y & 65535) >> 9) * 128 + ((occupant.x & 65535) >> 9)
+            const inTower =
+              !!(world.land.flags[cell] & 0x200) &&
+              buildings.get(world.land.buildingIds[cell] & 1023)?.kind === 'tower'
+            outline = firewarriorCircleLength(occupant.h, inTower, world.manaWorld.gameFlags) << 8
+          }
+        }
       } else {
         const cell = ((position.y & 65535) >> 9) * 128 + ((position.x & 65535) >> 9)
         if (world.manaWorld.levelFlags & 4 && !(world.land.flags[cell] & 8)) continue
@@ -302,14 +318,11 @@ export class GlobeRenderer extends THREE.Group {
         ctx.fill()
         ctx.globalAlpha = 1
       }
-      if (resident === 4) range(position, 0x500, tribe, null)
+      if (outline) range(position, outline, tribe, null)
     }
     if (this.spellRange)
       range(this.spellRange, this.spellRange.radius, this.spellRange.tribe, this.phase)
     this.buildingIcons.clear()
-    const buildings = new Map(
-      world.buildings.map(b => [b.id, { id: b.id, tribe: tribeForTeam(b.team) }])
-    )
     for (let cell = 0; cell < world.land.flags.length; cell++) {
       const flags = world.land.flags[cell]
       if (!(flags & 0x680)) continue
@@ -382,6 +395,30 @@ export class GlobeRenderer extends THREE.Group {
         ctx.stroke()
       }
     }
+    // 0041e172 queues the child center, then five signed offsets. Bucket 7
+    // paints in reverse order, even when several points coincide.
+    for (const { swarm } of world.effects) {
+      if (!swarm || !hasSwarmRuntime(swarm)) continue
+      const size = view.width > 320 ? 2 : 1
+      ctx.fillStyle = color(globePalette.outline)
+      for (const { x, y, jitter, hidden } of swarm.insects) {
+        if (hidden || !globeVisible(view, x & 0xfe00, y & 0xfe00)) continue
+        const cell = ((y & 65535) >> 9) * 128 + ((x & 65535) >> 9)
+        // 004f1280 exempts owned children from both cell checks.
+        if (
+          swarm.tribe !== world.manaWorld.playerTribe &&
+          ((world.manaWorld.levelFlags & 4 && !(world.land.flags[cell] & 8)) ||
+            world.land.regions[cell] & (1 << swarm.tribe))
+        )
+          continue
+        for (let i = 8; i >= 0; i -= 2) {
+          const point = globePoint(view, x + jitter[i], y + jitter[i + 1])
+          ctx.fillRect(point.x, point.y, size, size)
+        }
+        const center = globePoint(view, x, y)
+        ctx.fillRect(center.x, center.y, size, size)
+      }
+    }
     if (this.icons.complete && this.icons.naturalWidth) {
       const icon = (q: { x: number; y: number } | null, id: number) => {
         const r = (hud.rects as Record<string, { x: number; y: number; w: number; h: number }>)[id]
@@ -407,6 +444,18 @@ export class GlobeRenderer extends THREE.Group {
         icon(locate(shrine), shrine.kind === 'vault' ? 0x7a : 0x7b)
     }
     this.drawEffects(ctx, view, world, textures)
+    // 0041e460 / 0041eb6e: bucket 9 draws last. Ordinary fights bypass fog,
+    // but their map cell still has to be on the visible side of the globe.
+    if (this.icons.complete && this.icons.naturalWidth) {
+      const { 59: r } = hud.rects
+      for (const fight of world.fights) {
+        if (fight.encounter || !((fight.markerCounter ?? 0) & 4)) continue
+        const { x, y } = nativePosition(world, fight)
+        if (!globeVisible(view, x & 0xfe00, y & 0xfe00)) continue
+        const p = globePoint(view, x, y)
+        ctx.drawImage(this.icons, r.x, r.y, r.w, r.h, p.x - (r.w >> 1), p.y - r.h, r.w, r.h)
+      }
+    }
     this.markers.material.map!.needsUpdate = true
   }
   drawEffects(
