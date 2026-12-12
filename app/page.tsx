@@ -1480,6 +1480,26 @@ export default function Home() {
                 }
               >
                 <summary
+                  onPointerDown={event => {
+                    if (event.button !== 2 || !event.shiftKey) return
+                    event.preventDefault()
+                    event.stopPropagation()
+                    // 0x43127e: even protected notices own the press; only flag 1 admits removal.
+                    if (
+                      store.getWorld() !== world ||
+                      world.messages.slots[slot] !== message ||
+                      !(message!.flags & 1) ||
+                      messageSession.current?.world === world ||
+                      messageBoxRequested(world.messages) ||
+                      openMessageBox(messageDetails.current.values())
+                    )
+                      return
+                    removeMessage(world.messages, slot)
+                    update()
+                  }}
+                  onContextMenu={event => {
+                    if (event.button === 2 && event.shiftKey) event.preventDefault()
+                  }}
                   aria-label="Read campaign message"
                   onClick={event => {
                     if (store.getWorld() !== world || world.messages.slots[slot] !== message) {
