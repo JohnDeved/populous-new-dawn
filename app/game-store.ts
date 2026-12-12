@@ -431,17 +431,23 @@ export function createGameStore(
       requireCurrentCheckpoint(copy.world)
       const next = migrateCheckpoint(copy.world)
       rebuildCheckpointClearance(next, copy)
+      replaceWorld(next)
+      return true
+    },
+    // The store publishes an exact checkpoint first. Only the player-facing
+    // Load action resumes play and discards the active selection.
+    resumeLoadedCheckpoint: () => {
+      world.paused = false
       // 00443260 clears both selection bits on successful Load. Number groups
       // and the previous selection survive, unlike an explicit deselect order.
-      next.selected = []
-      for (const unit of next.units)
+      world.selected = []
+      for (const unit of world.units)
         for (const person of checkpointPeople(unit))
           if (person) {
             person.flags3 = (person.flags3 & ~128) >>> 0
             if ('selectionFlags' in person) person.selectionFlags &= ~128
           }
-      replaceWorld(next)
-      return true
+      update()
     },
     restart: () => {
       const retainResource = !(world.land.landFlags & 8)

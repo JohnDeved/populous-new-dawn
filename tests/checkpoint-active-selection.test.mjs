@@ -43,6 +43,10 @@ test('Mission 2 Load clears active selection, retaining the issued move and numb
     const w = target.getWorld()
     assert.notEqual(w, before)
     assert.deepEqual(before.selected, [54])
+    assert.deepEqual(w.selected, [54])
+    assert.equal(shaman(w).native.selectionFlags & 128, 128)
+    target.resumeLoadedCheckpoint()
+    assert.equal(w.paused, false)
     assert.deepEqual(w.selected, [])
     assert.equal(shaman(w).native.selectionFlags & 128, 0)
     assert.deepEqual(shaman(w).native.commands, orders)
@@ -82,10 +86,29 @@ test('Load drops only the two active bits across tribes, including people outsid
   const store = createGameStore({ read: async () => ({ checkpoint }) })
   assert.ok(await store.restoreCheckpoint())
   assert.ok(store.loadCheckpoint())
+  store.resumeLoadedCheckpoint()
   for (const { id, native } of people) {
     const loaded = store.getWorld().units.find(u => u.id === id).native
     assert.equal(loaded.selectionFlags, 0x57)
     assert.equal(loaded.flags3, ((native.flags3 | 0x40000) & ~128) >>> 0)
     assert.equal(native.selectionFlags, 0xd7)
+  }
+})
+
+test('the checkpoint observer sees the exact saved group before the single player resume', async () => {
+  const { armSnapshotPauseLatch } =
+    await import('../scripts/browser-performance/snapshot-setup.mjs')
+  const { store } = await saveSelected()
+  const latch = armSnapshotPauseLatch(store, world => world.selected)
+  try {
+    assert.ok(store.loadCheckpoint())
+    assert.equal(latch.read().boundary, '[54]')
+    assert.equal(latch.read().forcedUnpauses, 0)
+    store.resumeLoadedCheckpoint()
+    assert.equal(latch.read().forcedUnpauses, 1)
+    assert.equal(store.getWorld().paused, true)
+    assert.deepEqual(store.getWorld().selected, [])
+  } finally {
+    latch.release()
   }
 })

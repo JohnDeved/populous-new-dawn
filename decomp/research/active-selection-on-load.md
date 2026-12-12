@@ -9,8 +9,9 @@ A terrain order could therefore replace the saved Shaman's movement
 without the player selecting her again.
 
 The two paths in [page.tsx](../../app/page.tsx) commit through
-[loadCheckpoint](../../app/game-store.ts). Clear the active roster and
-the two selection bits on the validated replacement only. Leave the
+[loadCheckpoint](../../app/game-store.ts). Publish the exact restored world first.
+The player action then calls resumeLoadedCheckpoint to unpause and
+clear the active roster and two selection bits on that world. Leave the
 saved envelope, passive read, failed load, previous group, numbered groups
 and already issued orders alone. A group recall should still select 54.
 Internal checkpoint normalization alone does not represent a player Load.
