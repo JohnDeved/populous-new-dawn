@@ -5462,6 +5462,30 @@
         "exitCode": 0,
         "artifacts": []
       },
+      "id": "startup-tree-ignition-portable",
+      "kind": "portable",
+      "automation": "safe",
+      "purpose": "Check authored tree ignition on fresh starts, restart and checkpoint continuation.",
+      "coveredBehavior": ["Startup contact on Missions 9 and 18", "Unrelated starts stay unlit", "Wood depletion and restored fire identity"],
+      "knownLimits": ["Original constructors and rendered menus run separately."],
+      "executable": "node",
+      "args": ["--experimental-strip-types", "--test", "tests/startup-tree-ignition.test.mjs"],
+      "inputs": [
+        "tests/startup-tree-ignition.test.mjs",
+        "app/world-initialization.ts",
+        "app/world-effects.ts",
+        "app/scenery-fire.ts",
+        "app/original-rules.json",
+        "app/game-store.ts"
+      ],
+      "prerequisites": ["Node.js with TypeScript stripping"]
+    },
+    {
+      "cwd": ".",
+      "env": [],
+      "sideEffects": [],
+      "resources": [],
+      "expected": { "exitCode": 0, "artifacts": [] },
       "id": "level-start-portable",
       "kind": "portable",
       "automation": "safe",
