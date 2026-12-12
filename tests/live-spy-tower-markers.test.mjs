@@ -8,11 +8,12 @@ import { markBuildingTerritory } from '../app/territory.ts'
 import { createStartedWorld, retainFixtureUnits } from './level-start-fixture.mjs'
 
 const digest = cells => createHash('sha256').update(cells.join(',')).digest('hex')
-// Hashes of independently decoded MWSEARCH.DAT sets at x=127/3, y=108, cap 5.
+// 00502090 with shipped settings at x=127/3, y=108. The native probe
+// checks all five previous raw-executable hashes before loading constant.dat.
 const expected = [
-  '20c16ae241e373ca9bd90aee50f5db95b2990e749d896069f3736f2e7c2cf651',
-  'b135694f3dfa238a8b0d4affadbcdf71e3d099b85844d9297d109b9a6929c89d',
-  '646eb0a3251781772087112ac1adc6696d7f048b9f4e7fc024c0a6ff648b8429',
+  'ba456673b721ebbe6d7eedc87ae5472e35ef51d94c3a4c4856fc8bd7a9a031a4',
+  'fea40cf97a11ddacb8b59f0272dac0d7a7837789852d8096c3d7c4cdc020bcb4',
+  '68ea1f2e363d1fd56511b04fd762bd81080df50afc24b2ddd8d838071ac6d472',
 ]
 const blue = w => Array.from(w.land.regions.keys()).filter(index => w.land.regions[index] & 1)
 const independent = w => w.land.regions.map(value => value & 0xfe)
@@ -88,8 +89,9 @@ test('Spy coverage follows occupied foundation-height boundaries and surviving t
   assert.equal(digest(blue(w)), expected[0])
   const digests = [
     expected[0],
-    '38f96163fe0c5d64ed887918367c53fff75707779e46e339c254045c317c25dd',
-    'ee3d053b2123df3c21dae77e7f880f89c83d3796cac7a8685c1bf0b1da29a6ee',
+    '4100703f080036e28e3d27117160e132aa5a1eb6317057d053de65e3e1fc2ea0',
+    '2f7cbc7b4b5ded1ae46085360830e0f3ccbe5e96803cba4c38078996f840fd44',
+    '0bd06e629d10c458902495492b635bd47dd3f46994990d38327b415e5ec436c4',
   ]
   // Height alone and another tribe's terminal model-4 event do not refresh Blue.
   a.b.foundation = 410 / 45
@@ -111,16 +113,17 @@ test('Spy coverage follows occupied foundation-height boundaries and surviving t
   for (let n = 0; n < 300 && brave.inside !== tower.id; n++) tick(w, 1 / 12)
   assert.equal(brave.inside, tower.id)
   assert.equal(digest(blue(w)), digests[1])
+  // Ejection publishes radius 13. Height 820 needs the next dirty event for 14.
   a.b.foundation = 819 / 45
   eject(w, brave.id)
-  assert.equal(digest(blue(w)), digests[1])
+  assert.equal(digest(blue(w)), digests[2])
   a.b.foundation = 820 / 45
   tick(w, 1 / 12)
-  assert.equal(digest(blue(w)), digests[1])
+  assert.equal(digest(blue(w)), digests[2])
   tower.hp = 0
   tick(w, 1 / 12)
   assert.equal(a.u.inside, a.b.id)
-  assert.equal(digest(blue(w)), digests[2])
+  assert.equal(digest(blue(w)), digests[3])
   assert.equal(w.spyTowerDirtyTribes, undefined)
 })
 
@@ -189,7 +192,7 @@ for (const nearTerminal of [false, true]) {
     assert.ok(!w.buildings.includes(b.b))
     assert.equal(
       digest(blue(w)),
-      '38f96163fe0c5d64ed887918367c53fff75707779e46e339c254045c317c25dd'
+      '4100703f080036e28e3d27117160e132aa5a1eb6317057d053de65e3e1fc2ea0'
     )
     assert.equal(w.spyTowerDirtyTribes, undefined)
   })
@@ -234,7 +237,7 @@ test('sinking retires a completed Tower after partially dismantling and cancelin
     assert.equal(world.effects.filter(f => f.sinking).length, 1)
     assert.equal(
       digest(blue(world)),
-      '38f96163fe0c5d64ed887918367c53fff75707779e46e339c254045c317c25dd'
+      '4100703f080036e28e3d27117160e132aa5a1eb6317057d053de65e3e1fc2ea0'
     )
   }
 })
