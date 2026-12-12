@@ -1681,8 +1681,8 @@ composes native route reuse with two live celebrants releasing their shared
 record and restart clearing the pool. There are 617 raw exports and 58 gameplay
 regressions. Planned destinations in the live preparation/order adapter still
 need native construction/advancement before full route following can be enabled.
-The newly exported `004f2480` is a byte read at person +0xaf; its lifecycle remains
-to be identified before replacing the idle controller's corresponding consumer.
+[The reservation read at 004f2480](research/idle-reservation.md) now gates
+the live state-19 counter using the marker or task assignment at person +0xaf.
 
 ## Route construction and failed-search caching
 

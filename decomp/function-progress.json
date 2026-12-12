@@ -13973,7 +13973,7 @@
     },
     {
       "address": "004f2480",
-      "status": "missing",
+      "status": "partial",
       "scope": "Read the AI reservation byte when deciding whether idle state 19 may advance its counter",
       "sources": [
         "app/live-resting.ts",
@@ -13982,9 +13982,13 @@
       ],
       "evidence": [
         "decomp/generated/004f2480.c",
-        "engineering/function-audit-p58.md"
+        "engineering/function-audit-p58.md",
+        "decomp/research/idle-reservation.md",
+        "scripts/check-native-idle-reservation.py",
+        "tests/mission1-idle-reservation.test.mjs",
+        "scripts/check-browser-m1-type3.mjs"
       ],
-      "limits": "Native idle-state caller 004d73f2 reads person +0xaf through this selected leaf and skips its 16-bit counter increment if reserved. Exact ordinary M6 Yellow Warrior 347 reaches state 19 holding assignment 99 at T7, yet the counter advances to 1, 2 and 3. Clearing only the assignment gives the same trace; setting the separate 0x800 suppressor holds the counter at zero. The port idle adapter supplies false despite the assigned byte. Other reservation consumers and original Mission 6 timing are outside scope."
+      "limits": "State 19 uses the reservation byte to suppress the idle counter. Original caller checked on the supplied overlap branch. Mission 1 Red marker assignment and menu replay covered. Other consumers and original campaign timing remain open."
     },
     {
       "address": "004f2490",
