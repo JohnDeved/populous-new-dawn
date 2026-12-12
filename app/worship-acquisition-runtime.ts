@@ -36,10 +36,14 @@ export function createWorshipAcquisitionRuntime(): WorshipAcquisitionRuntime {
 
 // Source-derived nominal periods. The native loop samples both candidates
 // before drawing, then selects using the limiter after the UI controllers run.
-export function worshipDeadline(clock: WorshipAcquisitionRuntime['clock'], preLimiter: number) {
+export function worshipDeadline(
+  clock: WorshipAcquisitionRuntime['clock'],
+  preLimiter: number,
+  start = clock.nextVisit
+) {
   const helperRate = preLimiter & 2 ? 14 : preLimiter & 4 ? 20 : preLimiter & 1 ? 24 : 60,
     normalRate = Math.max(12, Math.min(60, Math.trunc(clock.normalRate)))
-  return clock.nextVisit + Math.trunc(1000 / (clock.limiter ? helperRate : normalRate))
+  return start + Math.trunc(1000 / (clock.limiter ? helperRate : normalRate))
 }
 
 export interface WorshipHandoffBridge {

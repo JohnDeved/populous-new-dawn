@@ -19,8 +19,8 @@ export interface PresentationBinding {
 
 const templeFrames = [92, 93, 94, 95, 100, 101, 102, 103, 108] as const
 
-// Transient shared resource selection. The caller owns nominal presentation visits;
-// neither drawing, acquisition lifetime nor checkpoint serialization owns this phase.
+// The active Scene advances once per eligible draw. The shared selection lives
+// outside acquisition controllers and checkpoint serialization.
 export function createSharedAniblResource() {
   let epoch = 0,
     state: SharedAniblSnapshot | null = null
