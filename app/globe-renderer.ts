@@ -256,10 +256,10 @@ export class GlobeRenderer extends THREE.Group {
       const fan = globeTowerFill(view, position, tribe)
       if (!fan.wedges.length) continue
       ctx.beginPath()
-      for (const [a, b] of fan.wedges) {
+      for (const [start, end] of fan.wedges) {
         ctx.moveTo(fan.center.x, fan.center.y)
-        ctx.lineTo(a.x, a.y)
-        ctx.lineTo(b.x, b.y)
+        ctx.lineTo(start.x, start.y)
+        ctx.lineTo(end.x, end.y)
         ctx.closePath()
       }
       ctx.globalAlpha = ((fan.color & 15) * 16) / 255
