@@ -495,7 +495,6 @@ export function updateFlyby(scene: GameScene, dt: number) {
 // 0x41ce30 only schedules a return from a settled, pickable globe.
 export function recenterOverview(scene: GameScene, x: number, y: number) {
   if (
-    scene.world.drawMode !== 2 ||
     scene.world.land.landFlags & 2 ||
     scene.cameraMotion.active ||
     scene.viewTransition ||

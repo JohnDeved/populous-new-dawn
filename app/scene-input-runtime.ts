@@ -460,7 +460,7 @@ export function pointerUp(scene: GameScene, event: PointerEvent) {
   if (moved > 7 && event.button !== 0) return
   if (event.button === 2) {
     // A drag that returned to its starting point is still a drag.
-    if (scene.overviewActive && !gesture.moved) {
+    if (scene.overviewActive && scene.world.drawMode === 2 && !gesture.moved) {
       const rect = scene.renderer.domElement.getBoundingClientRect()
       if (rect.width && rect.height)
         recenterOverview(
