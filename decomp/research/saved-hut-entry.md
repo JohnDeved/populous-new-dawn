@@ -62,3 +62,28 @@ must preserve the assault. Green 18 is on the footprint at 780. It empties
 at 781 and the next four-turn sweep at 784 clears bit 16. The regression
 checks both occupied and empty visits, including checkpoint continuation,
 without changing the sweep implementation.
+
+## Consequences for two Mission 2 combat controls
+
+The first full run on 4333fd4586d08bd8583716cf11ce1acf76a66ad5 failed
+three tests in shard 3. A diagnostic with only the recovery callback
+returning false restored all six prior tests in the two affected files.
+A separate call trace found these completed-Hut returns.
+
+* In the turn 116 attack on Shaman 20, Green 2158 resumes Hut 71 on turn
+  361 and 13 and 19 follow at 365. The same Blue Brave 1235 still fights
+  Shaman 20 at 622 with 14.1 HP. His last living visit is 691 at 0.9 HP.
+  Corpse 2264 starts on turn 692 at ground height 142. Its lifetime,
+  phase checks, animation, frozen frame and last visit retain the same
+  offsets from death. It retires at 1160.
+* In the Camp route, Green 1261 resumes Hut 71 on turn 1793. The original
+  raid admits 7 and 6 on turn 2490. The task stages with fallback 18,
+  regroups with fallback 14, then issues its shared attack on turn 3076.
+  A lone defending Warrior falls on turn 3908. Sending the first two trained
+  Warriors against the same target instead gives an actual casualty of
+  member 7 at 3300, taking Blue's Green kill credit from six to seven.
+  The tests cover both commands and verify the original owners.
+
+Run `node --test --test-concurrency=1 tests/live-authored-follower-corpse-phases.test.mjs tests/mission2-raid.test.mjs`.
+These are deterministic port observations. The original probe establishes
+entry dispatch only. It cannot establish the exact later combat rolls.
