@@ -91,12 +91,14 @@ export async function checkHudTabShortcuts(page, output) {
     assert.equal((await observe()).mode, 'blast', 'Held Home must not cancel newly armed targeting')
     await page.keyboard.up('Home')
     await expectTab('Insert', 'buildings B')
-    for (const key of ['Shift+Home', 'Shift+PageUp', 'Shift+Insert']) {
+    for (const key of ['Shift+Home', 'Shift+PageUp']) {
       const before = await observe()
       await page.keyboard.press(key); await settle()
       assert.deepEqual((await observe()).tabs, before.tabs)
       report.cases.push({ rejected: key })
     }
+    await expectTab('Home', 'spells')
+    await expectTab('Shift+Insert', 'buildings B')
     await button('Game settings').click()
     const menu = page.getByRole('dialog', { name: 'Game menu', exact: true })
     await menu.waitFor()
