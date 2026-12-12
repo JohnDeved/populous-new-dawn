@@ -2,7 +2,8 @@
 
 Run from the root with the documented native environment and d3dpoptb.exe.
 The plan, assigned crew and phase entry are supplied. Measure the scheduler's
-allocation request and a fresh worker scan, never the duration of a work cycle.
+allocation request, a fresh worker scan and the successful height copy with
+a supplied building. This does not measure the duration of a work cycle.
 """
 import ctypes
 import hashlib
@@ -66,12 +67,21 @@ def call(address, *args):
     return cpu.reg_read(UC_X86_REG_EAX) & 255
 
 
+allocated = 0x2035000
+accept = False
+
+
 def supplied(c, address, _size, _user):
     sp = c.reg_read(UC_X86_REG_ESP)
     events.append(hex(address))
-    assert read(sp + 4, "B") == 2 and read(sp + 8, "B") == 13
-    # Refuse allocation. The decision to request one is sufficient.
-    c.reg_write(UC_X86_REG_EAX, 0)
+    if address == 0x4ED8A0:
+        assert read(sp + 4, "B") == 2 and read(sp + 8, "B") == 13
+        c.reg_write(UC_X86_REG_EAX, allocated if accept else 0)
+    else:
+        assert accept and read(sp + 4, "I") in (plan, allocated)
+        if read(sp + 4, "I") == allocated:
+            assert read(allocated + 0x41, "h") == 0
+            events.append("initialized at zero")
     c.reg_write(UC_X86_REG_EIP, read(sp, "I"))
     c.reg_write(UC_X86_REG_ESP, sp + 4)
 
@@ -178,7 +188,22 @@ def compare(h):
                 allocation=allocation, wildTasks=with_wild)
 
 
+original = [compare(h) for h in (0, 1, 2, 3)]
+# Follow the successful allocation arm separately. Supply a building at zero
+# height and intercept both class initializers. The scheduler copies the plan
+# height only after the building's initialization call.
+accept = True
+cpu.hook_add(UC_HOOK_CODE, supplied, begin=0x4ED640, end=0x4ED640)
+write(allocated + 0x24, "H", 43)
+write(allocated + 0x2A, "BB", 2, 13)
+write(allocated + 0x41, "h", 0)
+setup(1, True)
+assert events == ["0x4ed8a0", "0x4ed640", "0x4ed640", "initialized at zero"]
+assert read(plan + 0x92, "H") == 43
+assert read(allocated + 0x41, "h") == read(plan + 0x41, "h") == 1
+
 print(json.dumps(dict(executable=identity, inputs=inputs, vertices=vertices,
-                      cases=[compare(h) for h in (0, 1, 2, 3)],
+                      cases=original, buildingHeightAfterInit=read(allocated + 0x41, "h"),
                       supplied=["six workers, no scenery, empty footprint or Wildman 242, 100 work, height 1",
-                                "phase 7 scan or phase 6 departure", "allocation refused"])))
+                                "phase 7 scan or phase 6 departure", "allocation refused in the matrix",
+                                "success control supplies slot 43 at height zero and intercepts both initializers"])))

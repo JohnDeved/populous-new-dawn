@@ -255,7 +255,7 @@ export function addBuilding(
       : chooseBuildingObject(buildingModel({ kind, level: buildingLevel }), tribeForTeam(team), w),
     hp: buildingHp(kind),
     progress: complete ? 1 : 0,
-    ...(kind === 'boatHouse' ? { boatTimber: 0 } : {}),
+    ...(kind === 'boatHouse' ? { boatTimber: 0, dockLaneStart: null } : {}),
     timer: 0,
     foundation: 0,
     level: buildingLevel,
@@ -367,6 +367,10 @@ export function prepareBuildingSite(w: World, b: Building, workers: Unit[]) {
     // Workers already graded the site. Allocation performs only the original
     // model foundation pass, without the legacy immediate-plan preparation.
     groundBuilding(w, b, false)
+    // 004b8470 copies the dock plan height after initialization. Sampling
+    // the water edge instead gives zero and floods the occupied footprint
+    // when the first clearance notification triggers 00408080.
+    if (b.kind === 'boatHouse') b.foundation = plan.height / 45
     for (const u of workers) if (u.builder?.person) u.builder.person.assignment |= 16
     return
   }
