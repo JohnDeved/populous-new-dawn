@@ -53,6 +53,7 @@ import {
   orderedTimberCells,
   refreshTimberSearch,
   stepTimberSearches,
+  type TimberSearch,
   type TimberSearchWorld,
 } from './timber-search.ts'
 import {
@@ -84,7 +85,7 @@ import {
   stepBuildingWork,
 } from './building-work.ts'
 import { faceTribe, recoverPersonMovement, setPersonAnimationRow } from './person-state.ts'
-import { looseWoodInCell } from './hut-upgrade.ts'
+import { hutUpgradeTimber, looseWoodInCell } from './hut-upgrade.ts'
 import { nativePosition } from './world-terrain-runtime.ts'
 import { personStepCollision } from './person-collision.ts'
 
@@ -568,6 +569,14 @@ export function liveTimberWorld(w: World): TimberSearchWorld {
   }
 }
 
+function residentTimberSource(w: World, u: Unit, search: TimberSearch) {
+  if (u.inside === null) return
+  const hut = w.buildings.find(b => b.id === u.inside && b.kind === 'hut')
+  if (hut?.timberSearch === undefined || w.timberSearches.records[hut.timberSearch] !== search)
+    return
+  return u.native ?? createLivePerson(w, u)
+}
+
 export function stepLiveTimberSearches(w: World) {
   const world = liveTimberWorld(w),
     collision = collisionWorld(w),
@@ -588,7 +597,10 @@ export function stepLiveTimberSearches(w: World) {
     w.indexedSearch,
     (search, candidate) => {
       const u = w.units.find(u => u.id === search.person && u.hp > 0),
-        p = u?.builder?.person ?? (u?.entry?.workshop?.fetching ? u.entry.person : undefined)
+        p =
+          u?.builder?.person ??
+          (u?.entry?.workshop?.fetching ? u.entry.person : undefined) ??
+          (u && residentTimberSource(w, u, search))
       if (!u || !p) return { result: 1, cost: candidate.cost }
       for (const { cell } of orderedTimberCells(search.center, candidate.cell)) {
         if (!looseTimberInCell(world, cell, search.tribe)) continue
@@ -607,17 +619,23 @@ export function stepLiveTimberSearches(w: World) {
   )
 }
 
-export function findBuildingWood(w: World, u: Unit, b: Building) {
-  const door = buildingOutsidePoint(buildingPose(b))
-  return w.trees
-    .filter(t => {
-      if (t.logs < 1) return false
-      if (b.progress < 1) return true
-      const p = nativePosition(w, t)
-      return !!(((p.x ^ door.x) | (p.y ^ door.y)) & 0xfe00)
-    })
-    .sort((a, c) => distance(a, u) - distance(c, u))
-    .find(t => findPath(w, u, t).length)
+export function findHutUpgradeWood(w: World, u: Unit, b: Building) {
+  const pose = buildingPose(b),
+    door = buildingOutsidePoint(pose)
+  const owner = { searchIndex: b.timberSearch ?? -1 }
+  const index = refreshTimberSearch(
+    w.timberSearches,
+    owner,
+    timberCell(door),
+    pose.angle,
+    { id: u.id, tribe: tribeForTeam(u.team) },
+    id => id
+  )
+  b.timberSearch = index
+  const target = hutUpgradeTimber(b, w.timberSearches.records[index], () =>
+    findTimber(w.timberSearches, liveTimberWorld(w), index, u.id, true, true)
+  )
+  return target ? w.trees.find(t => t.id === target) : undefined
 }
 
 function timberCredit(w: World, b: Building) {

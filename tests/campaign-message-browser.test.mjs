@@ -88,6 +88,9 @@ test('new browser episode follows every existing compact episode and uses a fres
 
 test('public reload witnesses modal text then establishes explicit pause before stale callback capture', () => {
   const source = readFileSync(new URL('../scripts/tutorial-browser/campaign-message-ownership.mjs', import.meta.url), 'utf8')
+  const reload = source.slice(source.indexOf("name: 'Load checkpoint'"), source.indexOf('await settleOpeningMessages(page)'))
+  assert.match(reload, /campaignCallbackWitness\.world\)\s+await bindGame\(page\)/)
+  assert.ok(reload.indexOf('await page.waitForFunction(m2StartupReady)') > reload.indexOf('await bindGame(page)'))
   const load = source.slice(source.indexOf('await settleOpeningMessages(page)'), source.indexOf('// Publicly close the fresh message;'))
   assert.match(load, /report.afterLoadMessage = await openM2AuthoredMessage\(page\)/)
   assert.match(load, /await closeM2AuthoredMessage\(page\)/)
