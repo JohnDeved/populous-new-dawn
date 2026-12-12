@@ -27,6 +27,7 @@ import {
   buildingObject,
   buildingSmokePoint,
   buildingShapeCells,
+  buildingFootprintCells,
 } from './building-shapes.ts'
 import { collapseBuildingFaces } from './building-debris.ts'
 import { effect, stepDebrisEffect, moveVisual, sound, depleteTree } from './world-effects.ts'
@@ -412,9 +413,29 @@ function releasePrisonAttackers(w: World, b: Building) {
   }
 }
 
+// 00408ed0 visits the footprint after the shake clock and before damage.
+// An empty footprint cannot contain an eligible attacker. Leave occupied
+// footprints alone until the full hostility and state filters are connected.
+export function stepHutAssault(w: World, b: Building) {
+  const state = b.damageState
+  if (b.kind !== 'hut' || !state || !(state.buildingFlags & 16) || b.counter & 3) return
+  if (state.buildingFlags & 2 && !(random(w.cosmeticRandom) & 3)) sound(w, 0x34, b)
+  const cells = buildingFootprintCells(buildingPose(b))
+  if (cells.some(i => w.objectCells.heads[i])) return
+  // Followers without an active native controller may lack a cell link.
+  for (const u of w.units) {
+    if (u.hp <= 0 || u.inside !== null || w.objectCells.objects.has(u.id)) continue
+    const x = (Math.round((u.x + 8) * 256) >> 9) & 127
+    const y = (Math.round((-u.z - 8) * 256) >> 9) & 127
+    if (cells.includes(y * 128 + x)) return
+  }
+  state.buildingFlags &= ~16
+}
+
 export function stepDamagedBuilding(w: World, b: Building) {
   const state = b.damageState!
   state.counter = b.counter
+  stepHutAssault(w, b)
   state.occupants = w.units.filter(u => u.inside === b.id && u.hp > 0).length
   advanceCollapse(w, state)
   const smoke = { duration: 0, cloud: null as BuildingSmoke | null },
