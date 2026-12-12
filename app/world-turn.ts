@@ -462,6 +462,40 @@ import rules from './original-rules.json' with { type: 'json' }
 import type { UnitKind } from './unit-kinds.ts'
 import { refreshSpyTowerMarkers } from './spy-tower-markers.ts'
 import { stepArmageddon } from './armageddon.ts'
+import { missionData } from './mission-data.ts'
+
+// M7's Vault has one authored link: row 2 -> row 1, kind 11 subtype 1.
+function isInvisibilityKnowledge(w: World, head: number | undefined, reward: string) {
+  if (
+    w.outcome.level !== 7 ||
+    head !== 2 ||
+    reward !== 'invisibility' ||
+    !w.giftStocks ||
+    w.manaWorld.playerTribe !== 0 ||
+    w.manaTribes[0].playerType !== 2 ||
+    w.manaTribes[0].spellOwner !== 0 ||
+    (w.manaWorld.gameFlags & 0x120) !== 0
+  )
+    return false
+  const objects = missionData(7).level.objects,
+    trigger = objects.find(o => o.index === head),
+    grant = objects.find(o => o.index === 1),
+    settings = trigger?.settings,
+    descriptor = grant?.settings
+  return (
+    trigger?.type === 6 &&
+    trigger.model === 6 &&
+    settings?.[0] === 4 &&
+    (settings[6] | (settings[7] << 8)) === 2 &&
+    !settings.slice(8, 26).some(Boolean) &&
+    grant?.type === 6 &&
+    grant.model === 2 &&
+    descriptor?.[0] === 11 &&
+    descriptor[1] === 6 &&
+    descriptor[2] === 1 &&
+    descriptor[3] === 1
+  )
+}
 
 export interface TurnObserver {
   beforeTurn?: () => void
@@ -589,12 +623,16 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       )
     } else {
       // 0x4c2cd0: stocks already at/above the cap are unchanged.
-      const spell = SPELLS.find(spell => spell.id === gift.reward)!
+      const spell = SPELLS.find(spell => spell.id === gift.reward)!,
+        knowledge =
+          gift.recipient === 0 && isInvisibilityKnowledge(w, gift.vaultKnowledgeHead, gift.reward)
+      // Subtype 1 learns even at the ready-stock cap (0x4c2c40 -> 0x4c2cd0).
+      if (knowledge) w.manaWorld.spells[0].available |= 1 << spell.model
       if (w.shots[gift.reward] < rules.spellCharging[spell.model].normalLimit)
         w.shots[gift.reward]++
-      // 0x4c2aa0: the separate gift counter increases even at full stock.
+      // Objective history counts both deliveries; only one-off gifts add a spendable marker.
       w.giftCounts[gift.reward] = Math.min(15, w.giftCounts[gift.reward] + 1)
-      if (w.giftStocks)
+      if (!knowledge && w.giftStocks)
         w.giftStocks[gift.reward] = Math.min(15, (w.giftStocks[gift.reward] ?? 0) + 1)
       // Proven M1/M2 ordinary rewards already use the native acquisition presentation.
       if (!gift.ordinaryWorship)
@@ -1125,8 +1163,17 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         // ponytail: keep the stone-head mesh until class-7/model-91's sprite presentation is decoded.
         createAngel(w, teamForTribe(w.manaWorld.playerTribe), shrine.angelTarget)
       } else
-        for (const reward of shrine.rewards ?? [shrine.reward!])
-          createGift(w, reward, shrine, 0, shrine.ordinarySpellReward)
+        for (const reward of shrine.rewards ?? [shrine.reward!]) {
+          const gift = createGift(w, reward, shrine, 0, shrine.ordinarySpellReward)
+          if (
+            shrine.kind === 'vault' &&
+            shrine.mode === 4 &&
+            isInvisibilityKnowledge(w, shrine.triggerSlot, reward)
+          ) {
+            gift.vaultKnowledgeHead = shrine.triggerSlot
+            gift.recipient = w.manaWorld.playerTribe
+          }
+        }
       if (shrine.kind !== 'mana' && shrine.kind !== 'inert') sound(w, 0x70, shrine)
     }
     syncStoneHeadPresentation(shrine)
@@ -1140,7 +1187,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
     for (const { cell, radius } of terrainCenters) updateWalkMasks(w.land, cell, radius)
     refreshTerrainSurface(w)
   }
-  // Imported availability selects rechargeable spells; head rewards remain one-off stocks.
+  // Only learned spells enter the regular mana allocation path.
   w.manaWorld.turn = w.turn
   for (const spell of SPELLS)
     if (w.manaWorld.spells[0].available & (1 << spell.model))
