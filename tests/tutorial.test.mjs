@@ -4,6 +4,7 @@ import { command, createWorld, tick } from '../app/model.ts'
 import { createGameStore } from '../app/game-store.ts'
 import level from '../app/level-tutorial.ts'
 import script from '../app/original-script-tutorial.json' with { type: 'json' }
+import { drawTutorialHighlight } from '../app/hud-portrait.ts'
 import { messageText } from '../app/messages.ts'
 
 const until = (world, predicate, turns = 256) => {
@@ -18,8 +19,14 @@ test('Tutorial advances through Shaman selection into the authored Obelisk flyby
     initialSelection.map(id => world.units.find(unit => unit.id === id)?.kind),
     ['shaman']
   )
-  assert.equal(level.sourceSha256, '22bd7ec9aa287245d8a41f42f40f468f06f09663304b87c8ccf75e15101068d8')
-  assert.equal(level.headerSha256, '58a80720a75c6c7018e4e8e95c1e1e3d87de1038e524b8a712a1bc905a40f641')
+  assert.equal(
+    level.sourceSha256,
+    '22bd7ec9aa287245d8a41f42f40f468f06f09663304b87c8ccf75e15101068d8'
+  )
+  assert.equal(
+    level.headerSha256,
+    '58a80720a75c6c7018e4e8e95c1e1e3d87de1038e524b8a712a1bc905a40f641'
+  )
   assert.equal(script.sha256, 'cdb5d7abd327933ac22e7824aebae70a60faa504049d05d8ff32dedc730d3603')
   assert.deepEqual(
     {
@@ -75,7 +82,11 @@ test('Tutorial advances through Shaman selection into the authored Obelisk flyby
     messageText(world.messages.slots[world.lastMessage].stringId),
     'Left-click on the Shaman directly to select her, or left-click on the Shaman Box on the Control Panel. Right-click when you want to deselect her.'
   )
-  assert.deepEqual(world.selected, initialSelection, 'the instruction does not replace live selection')
+  assert.deepEqual(
+    world.selected,
+    initialSelection,
+    'the instruction does not replace live selection'
+  )
   assert.equal(
     world.shrines.some(shrine => shrine.name === 'Obelisk'),
     false,
@@ -160,4 +171,59 @@ test('Tutorial restart recreates fresh script and view state', () => {
     },
     { level: 79, stage: 0, drawMode: 2, flybyActive: false, inputLocked: false }
   )
+})
+
+test('Tutorial record 41 follows script commands across checkpoints and restart', async () => {
+  const store = createGameStore({ write: async () => true })
+  store.startMission(79)
+  const w = store.getWorld()
+  w.drawMode = 0
+  until(w, () => w.ai.variables[9] === 4)
+  assert.equal(w.tutorialHighlight, undefined)
+  until(w, () => w.ai.variables[9] === 5)
+  assert.equal(w.tutorialHighlight, 41)
+  assert.equal(await store.saveCheckpoint(), true)
+  const advance = world => {
+    until(world, () => world.ai.variables[9] === 6)
+    assert.equal(world.tutorialHighlight, 41)
+    until(world, () => world.ai.variables[9] === 9)
+    assert.equal(world.tutorialHighlight, undefined)
+    return [world.turn, world.selected, world.randomState]
+  }
+  const uninterrupted = advance(w)
+  assert.ok(store.loadCheckpoint())
+  assert.equal(store.getWorld().tutorialHighlight, 41)
+  assert.deepEqual(advance(store.getWorld()), uninterrupted)
+  assert.ok(store.loadCheckpoint())
+  store.restart()
+  assert.equal(store.getWorld().tutorialHighlight, undefined)
+})
+
+test('the portrait pulse blends four original edges per ring and restores canvas state', () => {
+  for (const [frame, alpha] of [
+    [0, 240],
+    [1, 224],
+    [6, 144],
+    [11, 224],
+    [12, 240],
+  ]) {
+    const edges = []
+    const ctx = {
+      save() {
+        edges.push('save')
+      },
+      restore() {
+        edges.push('restore')
+      },
+      fillRect(...rect) {
+        edges.push([this.fillStyle, this.globalAlpha * 255, ...rect])
+      },
+    }
+    drawTutorialHighlight({ getContext: () => ctx }, frame)
+    assert.equal(edges.length, 18)
+    assert.equal(edges[0], 'save')
+    assert.deepEqual(edges[1], ['#e5dcd6', alpha, 31, 112, 31, 1])
+    assert.deepEqual(edges[16], ['#e5dcd6', alpha - 144, 28, 109, 1, 42])
+    assert.equal(edges[17], 'restore')
+  }
 })
