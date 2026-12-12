@@ -128,6 +128,26 @@ export function drawOccupantPanel(
   canvas.dataset.layout = key
 }
 
+// The atlas contains HFX81 without pre-tinted variants. Derive its
+// silhouette once per loaded atlas without reading back the pixels.
+const swampMasks = new WeakMap<HTMLImageElement, HTMLCanvasElement>()
+function swampMask(atlas: HTMLImageElement) {
+  const cached = swampMasks.get(atlas)
+  if (cached) return cached
+  const { 81: r } = rects,
+    { 172: tint } = hud.colors,
+    mask = document.createElement('canvas')
+  mask.width = r.w
+  mask.height = r.h
+  const ctx = mask.getContext('2d')!
+  ctx.drawImage(atlas, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h)
+  ctx.globalCompositeOperation = 'source-in'
+  ctx.fillStyle = tint
+  ctx.fillRect(0, 0, r.w, r.h)
+  swampMasks.set(atlas, mask)
+  return mask
+}
+
 export function paintPanel(
   canvas: HTMLCanvasElement,
   atlas: HTMLImageElement,
@@ -140,6 +160,12 @@ export function paintPanel(
   for (const draw of layout.events) {
     if (draw[0] === 'sprite') {
       const [, id, x, y, tint, faded] = draw
+      if (id === 81 && tint === 172) {
+        context.globalAlpha = faded ? 85 / 255 : 1
+        context.drawImage(swampMask(atlas), x, y)
+        context.globalAlpha = 1
+        continue
+      }
       let key: string | number = id
       if (tint === 130) key = `vehicle-${id}-pressed`
       else if (tint >= 0) key = `panel-${id}-${faded ? 'empty' : 'shadow'}`
