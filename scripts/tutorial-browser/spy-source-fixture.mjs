@@ -6,11 +6,13 @@ import { checkpointCodec } from './checkpoint-codec.mjs'
 // Node-only supplied setup, never imported by the production Home bundle.
 // Training uses the real entry/queue/departure controller. Disguise and command15
 // are deliberately NOT issued here: the browser must issue both through its UI.
-export async function createSpySourceFixture(sourceCommit) {
+export async function createSpySourceFixture(sourceCommit, { historicalOpening = false } = {}) {
   const { loadSceneFixture } = await import('../../tests/support/bloodlust-scene.mjs')
   const api = await loadSceneFixture()
-  const { createStartedWorld, retainFixtureUnits } = await import('../../tests/level-start-fixture.mjs')
-  const world = createStartedWorld(1, 'scalable')
+  const { createStartedWorld, startWithoutRedHousing, retainFixtureUnits } = await import('../../tests/level-start-fixture.mjs')
+  // Only the historical detection regression opts out of Red's opening draw.
+  const start = historicalOpening ? startWithoutRedHousing : createStartedWorld
+  const world = start(1, 'scalable')
   retainFixtureUnits(world, unit => unit.kind === 'shaman')
   world.terrain.fill(3)
   world.terrainVersion++

@@ -1,6 +1,6 @@
 import { liveBuildingShape } from './live-building-shapes.ts'
 import { writeLivePersonOrder as writePersonOrder } from './live-person-order.ts'
-import { TRIBE_TEAMS, tribeForTeam, type Unit, type World } from './world-types.ts'
+import { TRIBE_TEAMS, tribeForTeam, type Building, type Unit, type World } from './world-types.ts'
 import {
   createLivePerson,
   registerLivePerson,
@@ -19,6 +19,7 @@ import {
   buildingOutsidePoint,
   buildingInsidePoint,
 } from './building-shapes.ts'
+import { residentPerson } from './building-resident.ts'
 import { buildingAdmission } from './live-building-entry.ts'
 import {
   currentPersonOrder,
@@ -27,6 +28,7 @@ import {
   commitPersonOrders,
   clearPersonOrders,
   removePersonOrder,
+  prepareBuildingEntryOrder,
   prepareMovementOrder,
   queuePersonOrder,
   allocatePersonOrder,
@@ -1862,6 +1864,228 @@ function requestMission2Tower(w: World, tribe: number) {
   return false
 }
 
+// 004c6760 / 0043b180. Green's opening has one occupied large Hut and
+// one completed smaller Hut. Defer ambiguous list order and full-Hut exchanges.
+export function stepMission12Housing(w: World, tribe: number) {
+  if (w.outcome.level !== 12 || tribe !== 3 || (w.turn + tribe + 3) & 63) return
+  const team = campaignTeam(w, tribe)
+  let source: Building | undefined, target: Building | undefined
+  for (const b of w.buildings) {
+    if (
+      b.team !== team ||
+      b.kind !== 'hut' ||
+      b.hp <= 0 ||
+      b.progress !== 1 ||
+      b.preparation ||
+      b.burn ||
+      (b.damageState?.state ?? 2) !== 2
+    )
+      continue
+    if ((b.admission?.activity ?? 0) & 0x8000) return
+    const model = buildingModel(b)
+    if (model === 3 && b.admission?.inside) {
+      if (source) return
+      source = b
+    } else if (model === 1 || model === 2) {
+      if (target) return
+      target = b
+    }
+  }
+  if (!source?.admission || !target) return
+  const admission = buildingAdmission(w, target)
+  if (
+    (admission.inside << 24) >> 24 >= rules.buildingCapacity[buildingModel(target)] ||
+    // A mature smaller Hut with no Brave may become the donor first.
+    // With a live Brave both native list orders reach the large donor.
+    (admission.inside &&
+      target.upgrade >= rules.hutUpgradeWork[target.level - 1] &&
+      !admission.occupants.some(id => {
+        if (!id) return false
+        const guest = w.units.find(u => u.id === id && u.hp > 0 && u.kind === 'brave')
+        const person = guest && residentPerson(w, guest)
+        return guest?.inside === target.id && person && !(person.flags2 & 1)
+      }))
+  )
+    return
+
+  for (const id of source.admission.occupants.slice(0, 6)) {
+    if (!id) continue
+    const u = w.units.find(unit => unit.id === id && unit.hp > 0 && unit.team === team)
+    if (!u || u.inside !== source.id) continue
+    const p = residentPerson(w, u)
+    if (!p) return
+    if (p.state === 14 || p.flags2 & 1) continue
+    const order = allocatePersonOrder(w.buildingOrders)
+    if (order) {
+      prepareBuildingEntryOrder(w.buildingOrders.records[order], target.id, 0, 0, false)
+      p.flags2 = (p.flags2 | 16) >>> 0
+      const effects = orderEffects(w)
+      clearPersonOrders(w.buildingOrders, p, effects)
+      attachPersonOrder(w.buildingOrders, p, order, p.commandCursor, effects)
+      adoptLiveOrders(w, u, p)
+    }
+    // The caller marks the resident even when 0043b180 found no free order.
+    p.flags3 = (p.flags3 | 1) >>> 0
+    return
+  }
+}
+
+// A work, combat or travel controller may take ownership between visits.
+function availableForHousing(u: Unit) {
+  return (
+    u.inside === null &&
+    u.work === null &&
+    !u.fight &&
+    !u.casting &&
+    !u.entry &&
+    !u.lift &&
+    !u.native?.vehicle &&
+    !u.native?.computerAssignment
+  )
+}
+
+// 004e5950 / 004f8cb0. Mission 1 Red's first pass over ordinary
+// followers. The separate search for already housed people is unbound.
+function requestMission1Housing(w: World, tribe: number) {
+  const { ai } = w
+  if (!(ai.states & 8) || ai.tasks.some(t => t.flags & 1 && t.type === 3)) return false
+  const free = ai.tasks.filter(t => !(t.flags & 1))
+  if (free.length < 5 || !knownConstructionHistory(w)) return false
+  const team = campaignTeam(w, tribe)
+  const unit = w.units.find(u => {
+    const p = u.native
+    return (
+      u.team === team &&
+      u.hp > 0 &&
+      availableForHousing(u) &&
+      p &&
+      !(p.flags4 & 0x800) &&
+      (!(w.manaWorld.gameFlags & 16) || u.kind === 'brave') &&
+      rules.personStateFlags[p.state] & 8 &&
+      !(p.flags2 & 0x800000) &&
+      !(p.assignment & 0x800) &&
+      !isShaman(u)
+    )
+  })
+  if (!unit) return false
+  Object.assign(free[0], {
+    flags: ((free[0].flags & ~2) | 1) >>> 0,
+    type: 3,
+    phase: 0,
+    entity: unit.id,
+    mode: 0,
+    requested: 0,
+    extra: 0,
+    target: 0,
+    members: [],
+  })
+  return true
+}
+
+// 004f8b30. Prefer a nearby small or medium Hut with one vacancy,
+// then the nearest within ten cells, then the last eligible home.
+function mission1Home(w: World, origin: number) {
+  let last = 0,
+    nearest = 0,
+    best = 100,
+    single = 0
+  for (const b of w.ai.constructionBuildings!) {
+    if (
+      b.kind !== 'hut' ||
+      b.hp <= 0 ||
+      b.progress !== 1 ||
+      b.burn ||
+      (b.damageState && b.damageState.state !== 2)
+    )
+      continue
+    const model = buildingModel(b)
+    const inside = (buildingAdmission(w, b).inside << 24) >> 24
+    if (inside >= rules.buildingCapacity[model]) continue
+    last = b.id
+    if (model === 3) continue
+    const p = buildingPosition(buildingPose(b))
+    const distance = cellDistanceSquared(origin, ((p.x >>> 8) & 254) | (p.y & 0xfe00))
+    if (distance <= best) {
+      nearest = b.id
+      best = distance
+    }
+    if (distance <= 100 && rules.buildingCapacity[model] - inside === 1) single = b.id
+  }
+  return single || nearest || last
+}
+
+// 004c81a0. The order and entry controller own travel and admission.
+function stepMission1Housing(w: World, tribe: number, index: number) {
+  const { ai } = w,
+    task = ai.tasks[index]
+  if (task.flags & 2 || task.phase === 3) {
+    restoreComputerSelection(w, index)
+    releaseSelection(ai, index)
+    task.flags &= ~3
+    task.members.length = 0
+    return
+  }
+  const team = campaignTeam(w, tribe)
+  const u = w.units.find(unit => unit.id === task.entity && unit.team === team && unit.hp > 0)
+  const p = u?.native
+  if (task.phase === 0) {
+    if (!p || !knownConstructionHistory(w)) {
+      task.phase = 3
+      return
+    }
+    task.origin = ((p.x >>> 8) & 254) | (p.y & 0xfe00)
+    task.target = mission1Home(w, task.origin)
+    task.phase = task.target ? 4 : 3
+  } else if (task.phase === 4) {
+    if (acquireSelection(ai, index)) task.phase = 5
+  } else if (task.phase === 5) {
+    if (
+      !u ||
+      !p ||
+      !availableForHousing(u) ||
+      p.flags2 & 0x100000 ||
+      !(rules.personStateFlags[p.state] & 8) ||
+      p.assignment & 0x800
+    ) {
+      task.phase = 3
+      return
+    }
+    changeLivePersonState(w, u, 14)
+    task.members.push(u.id)
+    ai.trainingSelections[index].push(u.id)
+    ai.commandDelay = 20
+    task.phase = 6
+  } else if (task.phase === 6) {
+    task.phase = 7
+  } else if (task.phase === 7) {
+    const home = w.buildings.find(
+      b =>
+        b.id === task.target &&
+        b.team === team &&
+        b.hp > 0 &&
+        b.kind === 'hut' &&
+        b.progress === 1 &&
+        !b.burn &&
+        (!b.damageState || b.damageState.state === 2)
+    )
+    if (
+      home &&
+      u &&
+      p?.state === 14 &&
+      task.members.includes(u.id) &&
+      ai.selectionOwner === index &&
+      availableForHousing(u)
+    ) {
+      const order = emptyPersonOrder()
+      writePersonOrder(order, 8, home.id, 0, 0)
+      appendLiveOrders(w, [u], order, true)
+    }
+    restoreComputerSelection(w, index)
+    releaseSelection(ai, index)
+    task.phase = 3
+  }
+}
+
 export function stepComputerTasks(w: World, tribe: number) {
   const level = missionData(w.outcome.level).level
   const earlyResponse = w.outcome.level >= 1 && w.outcome.level <= 3
@@ -1926,6 +2150,8 @@ export function stepComputerTasks(w: World, tribe: number) {
             return requestMission2Tower(w, tribe)
           if (id === 3) return produceMissionTraining(w, tribe)
           if (id === 4 && redWorkshop) return requestMission19Boat(w, tribe)
+          if (id === 5 && w.outcome.level === 1 && tribe === 1)
+            return requestMission1Housing(w, tribe)
           // Other producer bodies remain
           // unbound. Count unsuccessful adapter visits without inventing tasks.
           return false
@@ -1941,6 +2167,8 @@ export function stepComputerTasks(w: World, tribe: number) {
   if (phase !== 'dispatch') return
   dispatchComputerTask(w.ai, index => {
     const task = w.ai.tasks[index]
+    if (w.outcome.level === 1 && tribe === 1 && task.type === 3)
+      return stepMission1Housing(w, tribe, index)
     if (task.type === 16) return stepBoatStaffing(w, tribe, index)
     if (earlyResponse && task.type === 9) {
       const cleanup = stepEarlyResponseTask(w.ai, index, {

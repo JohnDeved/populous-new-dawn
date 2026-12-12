@@ -44,6 +44,7 @@ test('ordinary M12 capacity admission produces real Warriors and replays the tra
   assert.deepEqual(replay, w)
   const students = [217, 218],
     arrivals = new Map(),
+    laterArrivals = new Map(),
     conversions = new Map()
   let trainingOrder,
     firstPairVerified = false
@@ -70,6 +71,8 @@ test('ordinary M12 capacity admission produces real Warriors and replays the tra
       students.every(id => w.units.some(u => u.id === id && u.inside === 176))
     )
       assert.equal(w.buildingOrders.records[trainingOrder].references, 2)
+    for (const id of school.admission.occupants)
+      if (id && !students.includes(id) && !laterArrivals.has(id)) laterArrivals.set(id, w.turn)
     for (const u of w.units.filter(u => u.team === 'red' && u.kind === 'warrior'))
       if (!conversions.has(u.id)) conversions.set(u.id, w.turn)
     if (
@@ -104,6 +107,19 @@ test('ordinary M12 capacity admission produces real Warriors and replays the tra
       [218, 170],
     ]
   )
+  // Green now releases its two residents before the third class, changing
+  // shared allocations and travel. Check the actual students as well as graduates.
+  assert.deepEqual(
+    [...laterArrivals],
+    [
+      [222, 502],
+      [219, 506],
+      [220, 1126],
+      [221, 1200],
+      [1098, 1760],
+      [1116, 2028],
+    ]
+  )
   assert.deepEqual(
     [...conversions],
     [
@@ -111,10 +127,10 @@ test('ordinary M12 capacity admission produces real Warriors and replays the tra
       [1049, 372],
       [1056, 632],
       [1057, 632],
-      [1084, 1292],
-      [1085, 1292],
-      [1124, 1896],
-      [1139, 2168],
+      [1086, 1292],
+      [1087, 1292],
+      [1132, 1892],
+      [1143, 2160],
     ]
   )
   assert.equal(training(w).length, 0)
