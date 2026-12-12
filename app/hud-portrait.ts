@@ -56,9 +56,10 @@ export function drawPortrait(
 // 00525bd0 expands four outlines. Each edge blends separately at the corners.
 export function drawTutorialHighlight(canvas: HTMLCanvasElement, frame: number) {
   const ctx = canvas.getContext('2d')!
+  const { 129: tint } = hud.colors
   const pulse = Math.abs((frame % 12) - 6)
   ctx.save()
-  ctx.fillStyle = hud.colors[129]
+  ctx.fillStyle = tint
   for (let ring = 0; ring < 4; ring++) {
     const x = 31 - ring,
       y = 112 - ring,
