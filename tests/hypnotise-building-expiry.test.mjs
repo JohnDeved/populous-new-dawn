@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createStartedWorld, retainFixtureUnits } from './level-start-fixture.mjs'
 import { addBuilding, addUnit, applyHypnotise, command, tick, stepUnitHypnotise } from '../app/model.ts'
+import { entrance, liveCommandContext } from '../app/live-command.ts'
 import { migrateCheckpoint } from '../app/game-store.ts'
 
 function housed() {
@@ -46,9 +47,15 @@ for (const checkpoint of [false, true]) {
     assert.equal(replacement.native.tribe, 1)
     assert.equal(replacement.native.flags4 & 0x4000, 0)
 
-    const newcomer = addUnit(w, 'blue', 'brave', { x: 7, z: 33 })
+    // Start at the door so the slot is filled before the next fight draws out a resident.
+    const newcomer = addUnit(w, 'blue', 'brave', entrance(w, b))
     w.selected = [newcomer.id]
-    command(w, b)
+    // While the returning enemy challenges the Hut, a click issues order 19.
+    // Wait for entry (8) so automatic recruitment cannot mask a missed order.
+    assert.equal(liveCommandContext(w, b)?.model, 19)
+    until(w, () => liveCommandContext(w, b)?.model === 8, 32)
+    assert.ok(command(w, b))
+    assert.equal(newcomer.work, b.id)
     until(w, () => newcomer.inside === b.id)
     assert.equal(b.admission.inside, 3)
     assert.equal(b.admission.occupants[slot], newcomer.id)
