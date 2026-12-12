@@ -47,7 +47,8 @@ At the fixed Mission 3 start on turn 256 the Temple unlocks on turn
 Shaman immediately leaves an empty roster. A successful command return
 alone does not prove that the Shaman received an order.
 
-The defense check waits for command 33 to end. The sermon check waits
+The CPU defense check waits for command 33 to end. The rendered defense
+and sermon checks share a turn-256 acquisition route. That route waits
 for selection eligibility and advances ten ordinary turns during departure
 before sending the Shaman home. Both verify actual selection. The wait
 keeps an authored listener, natural conversion, a moving replacement with

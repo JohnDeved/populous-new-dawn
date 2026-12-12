@@ -24,7 +24,7 @@ const receipt = await runLocalBrowser(options, async ({ page, openMission, outpu
   const selected = await page.evaluate(async ({ before, captureTurn }) => {
     const scene = window.testScene, w = scene.world
     cancelAnimationFrame(scene.frame)
-    const { tick, command, setSelection, select, placeBuilding } = await import('/app/model.ts')
+    const { tick, command, setSelection } = await import('/app/model.ts')
     const require = (condition, message) => { if (!condition) throw Error(message) }
     const until = (predicate, limit = 12000) => {
       while (w.turn < limit && !predicate() && w.status === 'playing') tick(w, 1 / 12)
@@ -32,24 +32,10 @@ const receipt = await runLocalBrowser(options, async ({ page, openMission, outpu
     }
     require(w.turn <= 256, 'public entry missed the fixed command-start turn')
     while (w.turn < 256) tick(w, 1 / 12)
-    const start = w.turn, shaman = w.units.find(u => u.team === 'blue' && u.kind === 'shaman')
-    setSelection(w, [shaman.id])
-    require(command(w, w.shrines.find(s => s.kind === 'vault')), 'Vault command failed')
-    until(() => w.unlockedTemple)
-    const { currentPersonOrder } = await import('/app/person-orders.ts')
-    until(() => currentPersonOrder(w.buildingOrders, shaman.native)?.model !== 33)
-    setSelection(w, [shaman.id])
-    require(w.selected.includes(shaman.id), 'Shaman still locked after Vault exit')
-    require(command(w, { x: 35, z: 81 }), 'Shaman return failed')
-    select(w, 'brave')
-    require(placeBuilding(w, 'temple', { x: 24, z: 70 }), 'Temple placement failed')
-    const temple = w.buildings.findLast(b => b.team === 'blue' && b.kind === 'temple')
-    until(() => temple.progress === 1)
-    const brave = w.units.find(u => u.team === 'blue' && u.kind === 'brave' && u.hp > 0 && u.inside === null)
-    setSelection(w, [brave.id])
-    require(command(w, temple), 'Preacher training command failed')
-    until(() => w.units.some(u => u.team === 'blue' && u.kind === 'preacher'))
-    const preacher = w.units.find(u => u.team === 'blue' && u.kind === 'preacher')
+    const start = w.turn
+    // Use the ordinary turn-256 Vault return, build and training sequence.
+    const { acquireNaturalPreacher } = await import('/scripts/mission3-natural-preacher-scenario.mjs')
+    const { preacher } = acquireNaturalPreacher(w)
     setSelection(w, [preacher.id])
     require(command(w, { x: -17, z: -108 }), 'Preacher intrusion command failed')
     const intrusionTurn = w.turn
