@@ -24,6 +24,11 @@ case 0043b180 attaches one order 8 targeting the recipient. The original
 slot stays occupied at function return. Flags 2 gain bit 16 when the order
 is attached. Flags 3 gain bit 1 even when the pool is full.
 
+Four more supplied controls put a resident in a smaller Hut with 2400
+upgrade work. A Brave allows the large donor to send its first resident
+in either list order. With only a Warrior, the smaller Hut can act first
+if it precedes the large Hut. The port defers that ambiguous case.
+
 ## Player route and regression checks
 
 Run `node --experimental-strip-types --test tests/mission12-housing.test.mjs tests/mission12-training-capacity.test.mjs`.

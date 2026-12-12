@@ -1895,7 +1895,16 @@ export function stepMission12Housing(w: World, tribe: number) {
   const admission = buildingAdmission(w, target)
   if (
     (admission.inside << 24) >> 24 >= rules.buildingCapacity[buildingModel(target)] ||
-    (admission.inside && target.upgrade >= rules.hutUpgradeWork[target.level - 1])
+    // A mature smaller Hut with no Brave may become the donor first.
+    // With a live Brave both native list orders reach the large donor.
+    (admission.inside &&
+      target.upgrade >= rules.hutUpgradeWork[target.level - 1] &&
+      !admission.occupants.some(id => {
+        if (!id) return false
+        const guest = w.units.find(u => u.id === id && u.hp > 0 && u.kind === 'brave')
+        const person = guest && residentPerson(w, guest)
+        return guest?.inside === target.id && person && !(person.flags2 & 1)
+      }))
   )
     return
 

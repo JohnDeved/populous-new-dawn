@@ -85,7 +85,16 @@ for (const [mode, first, second, target, job] of [
 test('Green publishes order 8 before person preparation releases the original slot', () => {
   const opening = createWorld(12)
   advance(opening, 1018)
+  // Borrow the first real resident from a later visit to exercise an
+  // occupied recipient without running construction or training twice.
+  const occupied = structuredClone(opening)
+  advance(occupied, 1114)
+  assert.deepEqual(residents(occupied, 250), [181])
+  const brave = unit(occupied, 181)
+  assert.equal(brave.kind, 'brave')
   for (const [control, chosen] of [
+    ['mature-brave', 243],
+    ['mature-warrior', null],
     ['ordinary', 243],
     ['selected', 276],
     ['removed', 276],
@@ -99,6 +108,17 @@ test('Green publishes order 8 before person preparation releases the original sl
   ]) {
     const w = structuredClone(opening)
     const b = building(w, 250)
+    if (control.startsWith('mature-')) {
+      const guest = structuredClone(brave)
+      if (control === 'mature-warrior') {
+        guest.kind = 'warrior'
+        guest.resident.person.model = 3
+      }
+      w.units[w.units.findIndex(u => u.id === guest.id)] = guest
+      b.admission.occupants[0] = guest.id
+      b.admission.inside = 1
+      b.upgrade = 2400
+    }
     if (control === 'selected') unit(w, 243).resident.person.state = 14
     if (control === 'removed') unit(w, 243).resident.person.flags2 |= 1
     if (control === 'ambiguous') building(w, 249).progress = 1

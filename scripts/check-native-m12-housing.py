@@ -131,3 +131,19 @@ for name, chosen in [
         cpu.mem_write(0x938830, struct.pack('<BB4H', 3, 0, 1, 0, 2, 0) * 800)
     check(chosen, name == 'pool-full')
 print('PASS: 13 recipient, slot, selection and pool controls')
+
+# A smaller Hut can act as a donor first if it has no Brave and has
+# finished its upgrade work. Test both list orders for the same recipient.
+for smaller_first in (False, True):
+    for model in (2, 3):
+        setup()
+        unit(actor(310), 310, 1, model, 10)
+        write(target + 0x86, 'H', 310)
+        write(target + 0xA6, 'B', 1)
+        write(target + 0xA0, 'h', 2400)
+        if smaller_first:
+            write(ai + 0x885, 'I', target)
+            write(target + 8, 'I', source)
+            write(source + 8, 'I', 0)
+        check(None if smaller_first and model == 3 else first)
+print('PASS: 4 upgrade-threshold cases with a Brave or Warrior in both list orders')
