@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { migrateCheckpoint } from '../app/game-store.ts'
 import { hutUpgradeTimber } from '../app/hut-upgrade.ts'
-import { createWorld, tick } from '../app/model.ts'
+import { command, createWorld, selectUnit, tick } from '../app/model.ts'
 
 test('outside stock gates the idle reset and outstanding route checks gate the query', () => {
   for (const [flags, unchecked, status, expected] of [
@@ -52,4 +52,22 @@ test('Mission 1 Hut 36 keeps its residents until the outside search completes, i
     tick(world, 210 / 12)
     assert.deepEqual([b.level, b.logs, b.progress], [2, 3, 1])
   }
+})
+
+test('a move order can interrupt the first Mission 1 timber trip without collecting wood', () => {
+  const w = createWorld(1, 'scalable')
+  tick(w, 2688 / 12)
+  const resident = w.units.find(u => u.id === 2171)
+  assert.deepEqual([resident.work, resident.tree], [36, 25])
+  const tree = w.trees.find(t => t.id === 25)
+  const before = tree.logs
+  selectUnit(w, resident.id, false)
+  assert.ok(command(w, { x: resident.x + 3, z: resident.z - 3 }))
+  tick(w, 32 / 12)
+  assert.deepEqual(
+    [resident.work, resident.tree, resident.cargo, resident.path.length],
+    [null, null, 0, 0]
+  )
+  assert.deepEqual([resident.x, resident.z], [1, 37])
+  assert.equal(tree.logs, before)
 })
