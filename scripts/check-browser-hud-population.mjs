@@ -8,7 +8,7 @@ const browser=await chromium.launch({headless:true})
 try{
   const {page,errors}=await openGame(browser)
   await page.setViewportSize({width:1280,height:960})
-  await page.evaluate(()=>{const s=window.testScene;s.world.speed=0;cancelAnimationFrame(s.frame);s.gameClock.animationFrame=0;s.animate(s.previous);cancelAnimationFrame(s.frame);window.populationOriginal=s.world.units;window.populationBuildings=s.world.buildings})
+  await page.evaluate(()=>{const s=window.testScene;s.world.speed=0;cancelAnimationFrame(s.frame);s.gameClock.modelFrame=0;s.animate(s.previous);cancelAnimationFrame(s.frame);window.populationOriginal=s.world.units;window.populationBuildings=s.world.buildings})
   const controls=page.locator('.tribe-classes button'),total=page.getByRole('button',{name:'Select follower',exact:true})
   const cases=fixture.cases.filter(c=>[0,2,3].includes(c.model)&&[0,9,99,100,200].includes(c.count)&&!c.alternate&&(!c.selected||(c.model>0&&c.count>0)))
   assert.equal(cases.length,38)
@@ -47,7 +47,7 @@ try{
   // The presentation counter freezes with pause, just as the portrait does.
   const flashes=await page.evaluate(()=>{
     const s=window.testScene;s.world.paused=true;const values=[]
-    for(const frame of [0,256,288,292,293,295,296,511,512]){s.gameClock.animationFrame=frame;s.animate(s.previous);cancelAnimationFrame(s.frame);values.push(s.container.parentElement.style.getPropertyValue('--population-full-color'))}
+    for(const frame of [0,256,288,292,293,295,296,511,512]){s.gameClock.modelFrame=frame;s.animate(s.previous);cancelAnimationFrame(s.frame);values.push(s.container.parentElement.style.getPropertyValue('--population-full-color'))}
     s.world.paused=false;return values
   })
   assert.deepEqual(flashes,[0,256,288,292,293,295,296,511,512].map(frame=>hud.colors[fixture.meters.find(c=>c.capacity===1&&c.population===1&&c.frame===frame%512).color]))

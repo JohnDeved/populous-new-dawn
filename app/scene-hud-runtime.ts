@@ -43,9 +43,11 @@ export function updateHudFrame(scene: GameScene, now: number, dt: number) {
   scene.drawPointer(now)
   scene.renderBuildingPanels()
   scene.objectPanels.update(texture('hud').image as HTMLImageElement)
+  // 004a4710 advances 00897981 once before drawing, including during Space pause.
+  const frame = scene.gameClock.modelFrame
   scene.container.parentElement!.style.setProperty(
     '--population-full-color',
-    nativeHud.colors[populationMeter(1, 1, scene.gameClock.animationFrame).color]
+    nativeHud.colors[populationMeter(1, 1, frame).color]
   )
   const shaman = scene.world.units.find(u => u.team === 'blue' && isShaman(u) && u.hp > 0)
   const portraitMesh = shaman && scene.unitMeshes.get(shaman.id)
@@ -59,10 +61,10 @@ export function updateHudFrame(scene: GameScene, now: number, dt: number) {
         ? {
             health: Math.round(shaman.hp * 20),
             maximum: Math.round(maxHp('shaman') * 20),
-            state: shaman.native?.state ?? 0,
+            state: (shaman.flight ?? shaman.fight?.motion ?? shaman.native)?.state ?? 0,
           }
         : null,
-      scene.gameClock.animationFrame,
+      frame,
       scene.portrait.parentElement?.matches(':hover,:active') ?? false
     ),
     scene.view.config

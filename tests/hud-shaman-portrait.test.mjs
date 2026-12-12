@@ -122,6 +122,24 @@ test('actual HUD runtime clears disabled portrait interior despite a retained me
     assert.equal(draw[2], enabled ? 42 : undefined, state)
     assert.equal(draw[4], enabled ? 130 : 172, state)
   }
+  scene.portrait.parentElement.matches = () => false
+  for (const [fight, hp, frame, background] of [
+    [29, 100, 4, 243],
+    [25, 100, 0, 172],
+    [25, 100, 4, 243],
+    [29, 80, 4, 172],
+    [17, 100, 4, 172],
+  ]) {
+    shaman.hp = hp
+    shaman.fight = { motion: { state: fight } }
+    scene.gameClock.modelFrame = frame
+    updateHudFrame(scene, 0, 0)
+    assert.equal(draws.at(-1)[4], background)
+  }
+  shaman.flight = { state: 3 }
+  shaman.fight.motion.state = 29
+  updateHudFrame(scene, 0, 0)
+  assert.equal(draws.at(-1)[4], 172, 'flight takes precedence over a retained encounter')
 })
 
 test('mounted portrait adds Shaman/crew, preserves the current group and never focuses on left input', () => {

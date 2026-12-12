@@ -60,8 +60,12 @@ print(f'PASS: {len(cases):,} complete native normal/construction renderer hover 
 # Execute the original presentation phase loop, without the rest of its UI loop.
 for turn in [0,1,2,3,4,5,0x7fffffff,0xffffffff]+[rng.getrandbits(32) for _ in range(248)]:
     write(0x89d184,'I',turn)
+    # The HUD reads a separate draw counter from this same loop.
+    frame = (turn ^ 0xffffffff) & 0xffffffff
+    write(0x897981,'I',frame)
     cpu.reg_write(UC_X86_REG_ESP,stack)
     cpu.emu_start(0x4a470b,0x4a472d,count=100)
     assert cpu.reg_read(UC_X86_REG_EIP)==0x4a472d
     assert read(0x897987,'B')==(turn>>1)&1
-print('PASS: 256 native hover phase updates, including unsigned turn boundaries')
+    assert read(0x897981,'I') == (frame + 1) & 0xffffffff
+print('PASS: 256 native hover and HUD draw counter updates, including unsigned wrap')

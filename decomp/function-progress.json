@@ -8980,6 +8980,9 @@
       ],
       "evidence": [
         "decomp/generated/0049fe70.c",
+        "scripts/check-native-model-highlight.py",
+        "decomp/research/hud-draw-clock.md",
+        "scripts/check-browser-hud-clock.mjs",
         "scripts/check-native-hud-portrait.py"
       ],
       "limits": "Live canvas consumes original sprite layers and background choices. Focused original comparisons cover supplied renderer leaves and sample poses; no claim of every original HUD sprite/control state or display sizing."
@@ -9042,6 +9045,9 @@
       ],
       "evidence": [
         "decomp/generated/004a0800.c",
+        "scripts/check-native-model-highlight.py",
+        "decomp/research/hud-draw-clock.md",
+        "scripts/check-browser-hud-clock.mjs",
         "scripts/check-native-hud-population.py",
         "scripts/check-browser-hud-population.mjs"
       ],
