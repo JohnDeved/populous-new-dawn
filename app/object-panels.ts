@@ -315,10 +315,10 @@ export class ObjectPanels {
       else if (vehicle) element.classList.add('vehicle-panel')
       element.setAttribute('role', 'group')
       element.insertBefore(canvas, null)
-      const controls = vehicle
-        ? vehiclePanelGeometry(vehicle.model).capacity + 1
-        : (head?.required ?? 8)
-      for (let i = 0; !trap && i < controls; i++) {
+      let controls = 0
+      if (vehicle) controls = vehiclePanelGeometry(vehicle.model).capacity + 1
+      else if (!trap) controls = head?.required ?? 8
+      for (let i = 0; i < controls; i++) {
         const button = document.createElement('button')
         button.type = 'button'
         button.hidden = true

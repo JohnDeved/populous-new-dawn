@@ -134,14 +134,15 @@ const swampMasks = new WeakMap<HTMLImageElement, HTMLCanvasElement>()
 function swampMask(atlas: HTMLImageElement) {
   const cached = swampMasks.get(atlas)
   if (cached) return cached
-  const r = rects[81],
+  const { 81: r } = rects,
+    { 172: tint } = hud.colors,
     mask = document.createElement('canvas')
   mask.width = r.w
   mask.height = r.h
   const ctx = mask.getContext('2d')!
   ctx.drawImage(atlas, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h)
   ctx.globalCompositeOperation = 'source-in'
-  ctx.fillStyle = hud.colors[172]
+  ctx.fillStyle = tint
   ctx.fillRect(0, 0, r.w, r.h)
   swampMasks.set(atlas, mask)
   return mask
