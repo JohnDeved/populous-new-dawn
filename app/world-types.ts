@@ -448,6 +448,7 @@ export type Gift = Effect & {
   recipient?: number
   rewardModel?: number
   buildingAcquisition?: BuildingAcquisitionSource & { completedTurn: number; serial: number }
+  vaultKnowledgeHead?: number
   ordinaryWorship?: OrdinaryWorshipSource & { completedTurn: number; serial: number }
   remaining: number
   phase: number
