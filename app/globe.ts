@@ -174,14 +174,42 @@ export function globeIconRect(view: GlobeView, point: Point, width: number, heig
   return { x: point.x - (width >> 1), y: point.y - (height >> 1), width, height }
 }
 
-// 0x41f370 / 0x49bb20: a 32-segment wrapped range circle. A segment survives
-// when either endpoint is visible; the other endpoint keeps its normal projection.
-export function globeCircle(view: GlobeView, origin: Point, radius: number, phase: number | null) {
-  const alpha = phase === null ? 255 : ((rules.sine[phase & 2047] << 6) >> 16) + 128
-  const points = Array.from({ length: 32 }, (_, i) => ({
+// 0049bb20, shared by range outlines and Tower fills.
+function circlePoints(origin: Point, radius: number) {
+  return Array.from({ length: 32 }, (_, i) => ({
     x: short(origin.x + (Math.imul(rules.sine[(i * 64 + 512) & 2047], radius) >> 16)),
     y: short(origin.y + (Math.imul(rules.sine[i * 64], radius) >> 16)),
   }))
+}
+
+// 0041efb0 includes the entire fan when the center is visible. At the
+// rim an endpoint may still admit a wedge even with its center outside.
+export function globeTowerFill(view: GlobeView, origin: Point, tribe: number) {
+  const center = globePoint(view, origin.x, origin.y)
+  const visible = globeVisible(view, origin.x, origin.y)
+  const ring = circlePoints(origin, 0x400)
+  const projected = ring.map(p => globePoint(view, p.x, p.y))
+  const wedges: [Point, Point][] = []
+  for (let i = 0; i < ring.length; i++) {
+    const j = (i + 1) & 31
+    if (
+      !visible &&
+      !globeVisible(view, ring[i].x, ring[i].y) &&
+      !globeVisible(view, ring[j].x, ring[j].y)
+    )
+      continue
+    const a = projected[i],
+      b = projected[j]
+    // 0041f510 culls reversed triangles after projection and rounding.
+    if ((center.x - b.x) * (b.y - a.y) >= (center.y - b.y) * (b.x - a.x)) wedges.push([a, b])
+  }
+  return { center, wedges, color: (rules.tribeEffectPalettes[tribe] << 4) | 3 }
+}
+
+// 0041f370 keeps an outline segment when either endpoint is visible.
+export function globeCircle(view: GlobeView, origin: Point, radius: number, phase: number | null) {
+  const alpha = phase === null ? 255 : ((rules.sine[phase & 2047] << 6) >> 16) + 128
+  const points = circlePoints(origin, radius)
   return points.flatMap((a, i) => {
     const b = points[(i + 1) & 31]
     if (!globeVisible(view, a.x, a.y) && !globeVisible(view, b.x, b.y)) return []

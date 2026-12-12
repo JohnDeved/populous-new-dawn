@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import {
   globePalette,
   globeCircle,
+  globeTowerFill,
   globeEffectFrame,
   globeFootprint,
   globeBuildingIcon,
@@ -242,6 +243,29 @@ export class GlobeRenderer extends THREE.Group {
         ctx.lineWidth = 1
         ctx.stroke()
       }
+    }
+    // 0041d730 walks active non-player Towers before spell range and cells.
+    // Fill each fan in one operation to avoid seams along shared radii.
+    for (const b of world.buildings) {
+      if (b.kind !== 'tower' || b.hp <= 0 || b.progress < 1) continue
+      const tribe = tribeForTeam(b.team)
+      if (tribe === world.manaWorld.playerTribe || !world.manaTribes[tribe]?.active) continue
+      const position = nativePosition(world, b)
+      const cell = ((position.y & 65535) >> 9) * 128 + ((position.x & 65535) >> 9)
+      if (world.manaWorld.levelFlags & 4 && !(world.land.flags[cell] & 8)) continue
+      const fan = globeTowerFill(view, position, tribe)
+      if (!fan.wedges.length) continue
+      ctx.beginPath()
+      for (const [start, end] of fan.wedges) {
+        ctx.moveTo(fan.center.x, fan.center.y)
+        ctx.lineTo(start.x, start.y)
+        ctx.lineTo(end.x, end.y)
+        ctx.closePath()
+      }
+      ctx.globalAlpha = ((fan.color & 15) * 16) / 255
+      ctx.fillStyle = color(hud.alphaColors[fan.color >> 4])
+      ctx.fill()
+      ctx.globalAlpha = 1
     }
     if (this.spellRange) {
       for (const line of globeCircle(view, this.spellRange, this.spellRange.radius, this.phase)) {
