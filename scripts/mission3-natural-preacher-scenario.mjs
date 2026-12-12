@@ -29,9 +29,11 @@ export function acquireNaturalPreacher(world) {
   assertCondition(command(world, world.shrines.find(shrine => shrine.kind === 'vault')), 'Vault command rejected')
   until('temple-unlocked', () => world.unlockedTemple)
   // The reward can arrive while the Vault is still closing. Let the Shaman
-  // walk away for ten turns after selection returns before sending her home.
+  // walk away for five seconds after selection returns. With Yellow's
+  // converts returning, the earlier ten-turn departure lets the defender
+  // leave the Temple area before the response can select him.
   until('shaman-selectable', () => !(shaman.native.flags4 & 128), 180)
-  for (let turn = 0; turn < 10; turn++) step()
+  for (let turn = 0; turn < 60; turn++) step()
   setSelection(world, [shaman.id])
   assertCondition(world.selected.includes(shaman.id), 'Shaman still locked after Vault exit')
   assertCondition(command(world, { x: 35, z: 81 }), 'Shaman return rejected')

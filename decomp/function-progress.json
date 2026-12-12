@@ -1054,16 +1054,21 @@
     },
     {
       "address": "0040b860",
-      "status": "missing",
+      "status": "partial",
       "scope": "Use the blocked dock lane predicate to request the live Boat House warning",
       "sources": [
-        "app/building-runtime.ts"
+        "app/building-runtime.ts",
+        "app/building-terrain.ts"
       ],
       "evidence": [
         "decomp/generated/0040b860.c",
-        "engineering/function-audit-p46.md"
+        "engineering/function-audit-p46.md",
+        "decomp/research/boat-house-lane.md",
+        "scripts/check-native-dock-lane.py",
+        "tests/dock-lane.test.mjs",
+        "scripts/local-render/mission20-dock-grade.mjs"
       ],
-      "limits": "Standalone predicate exists; shipped callback is empty. Actual port terrain-response fixture produces no warning while original requests class 7 model 83. Phase-skipped control requests none on either side. Other native callers and visuals are not assessed."
+      "limits": "Mission 20 completion and terrain response check the launch lane and request clearance when blocked. Trigger, duplicate suppression and measured vertices covered. Full native effect lifecycle and other models remain open."
     },
     {
       "address": "0040bac0",
@@ -5648,16 +5653,20 @@
     },
     {
       "address": "0045ef70",
-      "status": "missing",
+      "status": "partial",
       "scope": "Select the first eligible sprite layer for same-frame person panel anchor height",
       "sources": [
+        "app/person-panel.ts",
         "app/object-panels.ts",
         "app/sprite-layers.ts"
       ],
-      "limits": "Native raw layer height gives 248 for original frame 2554; exact port M2 Shaman panel stores 264 from the header. Equal-height controls match. No blanket panel or original runtime claim.",
+      "limits": "Mission 2 panel opening captures the first eligible layer of the displayed person frame. Native panel offsets compared for all 5,472 shipped frames with supplied records. Original picking, projection and complete rendering remain open.",
       "evidence": [
         "decomp/generated/0045ef70.c",
-        "engineering/function-audit-p90.md"
+        "engineering/function-audit-p90.md",
+        "decomp/research/person-panel-height.md",
+        "scripts/check-native-person-panel-height.py",
+        "tests/person-panel-height.test.mjs"
       ]
     },
     {
@@ -7556,17 +7565,21 @@
     },
     {
       "address": "0048a900",
-      "status": "missing",
+      "status": "partial",
       "scope": "Refresh position-based gain and pan for a surviving owned audio voice",
       "sources": [
         "app/audio.ts",
-        "app/live-building-combat.ts"
+        "app/scene.ts"
       ],
       "evidence": [
         "decomp/generated/0048a900.c",
-        "engineering/function-audit-p53.md"
+        "engineering/function-audit-p53.md",
+        "decomp/research/owned-voice-position.md",
+        "scripts/check-native-owned-voice.py",
+        "tests/owned-sound-position.test.mjs",
+        "tests/owned-sound-retirement.test.mjs"
       ],
-      "limits": "Controlled real Spy training, disguise and sabotage with held WebAudio test doubles. A new serial uses the changed listener distance, but the live old voice is not refreshed. Not hardware playback or the already-assessed retirement and initial attenuation."
+      "limits": "Surviving owned samples refresh WebAudio gain and pan as listener and source move. Original device submission intercepted. Native angular pan, listener offset, priority, special voices and audible hardware output remain open."
     },
     {
       "address": "0048ad50",
@@ -8252,10 +8265,11 @@
     },
     {
       "address": "00493540",
-      "status": "missing",
+      "status": "partial",
       "scope": "Gate a mature Hut upgrade timber fetch on the cache having no unchecked candidates",
       "sources": [
         "app/world-turn.ts",
+        "app/hut-upgrade.ts",
         "app/live-construction-runtime.ts",
         "app/timber-search.ts"
       ],
@@ -8263,41 +8277,53 @@
         "decomp/generated/00493540.c",
         "decomp/generated/004050c0.c",
         "decomp/generated/00493910.c",
-        "engineering/function-audit-p78.md"
+        "engineering/function-audit-p78.md",
+        "decomp/research/mature-hut-timber-search.md",
+        "scripts/check-native-hut-upgrade-timber.py",
+        "tests/hut-upgrade-timber.test.mjs"
       ],
-      "limits": "Actual mature-Hut fetch chose the same tree regardless of supplied unchecked cache count; under-threshold controls never fetched. The availability and maturation flags were supplied to isolate this branch. No generic cache or natural-campaign claim."
+      "limits": "Mission 1 mature Hut waits for pending route checks before querying timber. Tested pending-search replay and resident departure. Original query result supplied and full linked-order journey unverified."
     },
     {
       "address": "00493560",
-      "status": "missing",
+      "status": "partial",
       "scope": "Veto a mature occupied Hut timber-fetch order until its native outside stock is available",
       "sources": [
         "app/world-turn.ts",
-        "app/live-construction-runtime.ts"
+        "app/hut-upgrade.ts",
+        "app/live-construction-runtime.ts",
+        "app/timber-search.ts"
       ],
       "evidence": [
         "decomp/generated/00493560.c",
         "decomp/generated/004050c0.c",
         "decomp/research/mature-hut-outside-stock-veto-gap.md",
-        "tests/hut-upgrade.test.mjs"
+        "tests/hut-upgrade.test.mjs",
+        "decomp/research/mature-hut-timber-search.md",
+        "scripts/check-native-hut-upgrade-timber.py",
+        "tests/hut-upgrade-timber.test.mjs"
       ],
-      "limits": "Controlled Mission 1 reproduces the threshold and cache flag controls; only this mature-Hut outside-stock veto is missing, not other cache leaves, ordinary plan timber or natural economy progression."
+      "limits": "Mature Hut fetch checks outside stock before resetting idle or allocating the order. The original probe supplies resident eligibility and deficit. Stale cache exhaustion and full native settlement timing remain open."
     },
     {
       "address": "004935a0",
-      "status": "missing",
+      "status": "partial",
       "scope": "Reset the registered cache idle counter at mature Hut upgrade timber fetch",
       "sources": [
         "app/world-turn.ts",
+        "app/hut-upgrade.ts",
         "app/live-construction-runtime.ts",
         "app/timber-search.ts"
       ],
       "evidence": [
         "decomp/generated/004935a0.c",
         "decomp/generated/004050c0.c",
-        "engineering/function-audit-p78.md"
+        "engineering/function-audit-p78.md",
+        "decomp/research/mature-hut-timber-search.md",
+        "scripts/check-native-hut-upgrade-timber.py",
+        "tests/hut-upgrade-timber.test.mjs"
       ],
-      "limits": "The live fetch in controlled mature M1 Hut branches did not reset the real seeded cache idle value; it advanced exactly as immature no-fetch controls. General search cache reset in other consumers is out of scope."
+      "limits": "The mature Hut resets idle on an eligible search record before checking outstanding routes. Blocked stock preserves idle. Other callers and native full campaign progression remain open."
     },
     {
       "address": "004935c0",
@@ -12631,7 +12657,7 @@
     },
     {
       "address": "004e58b0",
-      "status": "missing",
+      "status": "partial",
       "scope": "Propose the type-5 AI task when an owned converted person is marked",
       "sources": [
         "app/computer-runtime.ts",
@@ -12640,9 +12666,13 @@
       ],
       "evidence": [
         "decomp/generated/004e58b0.c",
-        "engineering/function-audit-p54.md"
+        "engineering/function-audit-p54.md",
+        "decomp/research/mission3-converted-return.md",
+        "scripts/check-native-m3-return.py",
+        "tests/mission3-converted-return.test.mjs",
+        "scripts/check-browser-m3-return.mjs"
       ],
-      "limits": "Actual M3 Yellow producer visit with marked followers and free slots no type 5; bit, mark, duplicate and slot controls. Not native scheduler timing or downstream processing."
+      "limits": "Mission 3 Yellow requests type 5, selects marked converts and issues one shared order after menu Load. Native producer and task calls use supplied rosters. Original scheduling, travel, save continuation and other tribes remain open."
     },
     {
       "address": "004e5900",
@@ -13986,7 +14016,7 @@
     },
     {
       "address": "004f2480",
-      "status": "missing",
+      "status": "partial",
       "scope": "Read the AI reservation byte when deciding whether idle state 19 may advance its counter",
       "sources": [
         "app/live-resting.ts",
@@ -13995,9 +14025,13 @@
       ],
       "evidence": [
         "decomp/generated/004f2480.c",
-        "engineering/function-audit-p58.md"
+        "engineering/function-audit-p58.md",
+        "decomp/research/idle-reservation.md",
+        "scripts/check-native-idle-reservation.py",
+        "tests/mission1-idle-reservation.test.mjs",
+        "scripts/check-browser-m1-type3.mjs"
       ],
-      "limits": "Native idle-state caller 004d73f2 reads person +0xaf through this selected leaf and skips its 16-bit counter increment if reserved. Exact ordinary M6 Yellow Warrior 347 reaches state 19 holding assignment 99 at T7, yet the counter advances to 1, 2 and 3. Clearing only the assignment gives the same trace; setting the separate 0x800 suppressor holds the counter at zero. The port idle adapter supplies false despite the assigned byte. Other reservation consumers and original Mission 6 timing are outside scope."
+      "limits": "State 19 uses the reservation byte to suppress the idle counter. Original caller checked on the supplied overlap branch. Mission 1 Red marker assignment and menu replay covered. Other consumers and original campaign timing remain open."
     },
     {
       "address": "004f2490",

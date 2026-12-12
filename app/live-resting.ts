@@ -176,7 +176,7 @@ export function stepLiveRestingState(w: World, u: Unit, p: LivePerson) {
           releasePersonRoute(w.motionRoutes, p)
           clearLivePath(w, u)
         },
-        occupied: () => false, // These followers have no AI reservation/work owner.
+        occupied: () => !!p.computerAssignment, // 004f2480 reads the reservation byte at +0xaf.
         validSlot: () => restingSlotAvailable(rest, p),
         findSlot: () => findRestingSlot(rest, p),
         directDestination: to => setDirectPersonDestination(w.motionRoutes, p, to),
