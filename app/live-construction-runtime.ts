@@ -242,7 +242,7 @@ export function processBuilderWork(w: World, u: Unit, b: Building) {
           changeBuildingWork(state.plan, amount, state, null, {
             move: () => {},
             release: () => {},
-            init: () => {},
+            init: () => requestDockLane(w, b),
           })
           b.progress = Math.max(0, state.plan.remaining) / capacity
           b.logs = Math.max(0, state.plan.remaining) / 100

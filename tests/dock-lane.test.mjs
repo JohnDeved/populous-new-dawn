@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { ensureBuildingDamage } from '../app/building-damage.ts'
 import { createNativeTerrain } from '../app/native-terrain.ts'
 import { requestDockLane, stepBuildingGroundResponse } from '../app/building-runtime.ts'
 import { buildingPosition, buildingPose } from '../app/building-shapes.ts'
@@ -12,13 +13,19 @@ const dock = w => w.buildings.find(b => b.id === 1023)
 const heights = w => [901, 773, 902, 774, 775].map(i => w.land.heights[i])
 const clear = w => dockLaneClear(w.land.heights, buildingPose(dock(w)))
 
-function eastShore(io) {
+function eastSite(io) {
   const store = createGameStore(io)
   store.startMission(20)
   const w = store.getWorld()
   w.mode = 'boatHouse'
   assert.ok(rotateBuildingPlan(w))
   assert.ok(placeBuilding(w, 'boatHouse', { x: -1, z: -25 }))
+  return store
+}
+
+function eastShore(io) {
+  const store = eastSite(io)
+  const w = store.getWorld()
   while (w.turn < 456) step(w)
   assert.equal(dock(w).progress, 1)
   assert.deepEqual(heights(w), [1, 135, 23, 73, 11])
@@ -169,4 +176,29 @@ test('nearby building suppresses height notifications and receives a single fina
     )
   assert.deepEqual(finish, [[43]])
   assert.equal(land.heights[8640], 0)
+})
+
+test('a final repair delivery starts clearance only if the Boat House re-enters state 2', () => {
+  for (const collapsing of [false, true]) {
+    const w = eastSite().getWorld()
+    while (w.turn < 455) step(w)
+    const b = dock(w)
+    assert.equal(b.progress, 0.8)
+    // Supply the damage record immediately before the authored final delivery.
+    const state = ensureBuildingDamage(b)
+    if (collapsing) state.flags2 |= 0x100000
+    assert.equal(state.plan.remaining, 400)
+    const built = w.stats.built
+    step(w)
+    assert.equal(state.plan.remaining, 500)
+    assert.equal(state.state, collapsing ? 1 : 2)
+    assert.equal(b.dockLaneStart, collapsing ? null : 456)
+    assert.equal(w.stats.built, built)
+    assert.equal(
+      w.sounds.some(sound => sound.cue === 215),
+      false
+    )
+    while (w.turn < 478) step(w)
+    assert.equal(clear(w), !collapsing)
+  }
 })
