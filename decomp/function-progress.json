@@ -12646,17 +12646,22 @@
     },
     {
       "address": "004e5810",
-      "status": "missing",
+      "status": "partial",
       "scope": "Produce the alternate type-1 Matak request enabled by the authored Mission 9 script",
       "sources": [
+        "app/campaign-command-runtime.ts",
         "app/world-initialization.ts",
         "app/computer-runtime.ts"
       ],
       "evidence": [
         "decomp/generated/004e5810.c",
-        "engineering/function-audit-p60.md"
+        "engineering/function-audit-p60.md",
+        "decomp/research/mission9-matak-timber.md",
+        "scripts/check-native-mission9-matak-timber.py",
+        "tests/mission9-matak-timber.test.mjs",
+        "scripts/local-render/mission9-matak-timber.mjs"
       ],
-      "limits": "Observed authored startup remains pending with ten free slots and no row-11 attempts through T130. No original timing, priority, terrain rejection, final construction or broad producer claim."
+      "limits": "Mission 9 opening only. Original dispatch uses supplied scheduler visits, terrain and actors without person movement. Later harvesting, drops and save continuation are browser observations. Natural original timing and general territory handling remain open."
     },
     {
       "address": "004e58b0",
