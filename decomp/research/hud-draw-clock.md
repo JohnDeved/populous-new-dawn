@@ -49,7 +49,21 @@ In the documented environment run each of `scripts/check-native-model-highlight.
 `scripts/check-native-hud-population.py`, `scripts/check-native-hud-portrait.py`
 and `scripts/check-native-temple-clock.py` with D3D SHA-256
 `3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f`.
-The last also takes GAME/data/anibl0-0.dat. Original timing inputs,
+The last also takes GAME/data/anibl0-0.dat.
+
+The full portrait comparison exits 1 on existing fixture drift. All 322
+backgrounds and 440 recorded directional cases match. There are 32 additional
+electrocution cases in the current atlas. Live layer comparison succeeds
+for all 472, but the additional rasters lack a recorded reference.
+No fixture was rewritten.
+
+The separate Mission 1 population test supplies counts at 2× HUD scale
+for the 38 pixel hashes. The native caller fixture forces enabled buttons.
+For an empty class the live button is disabled with no count or icon.
+The test checks that first, then supplies a distant follower in Nearby
+mode to produce an enabled zero. It checks both original hashes agree.
+
+Original timing inputs,
 selected object data, UI and projection leaves are supplied across
 these separate probes. Original renderer output, launch phase, actual
 wall time, pointer targeting of the Warrior and complete HUD behavior
