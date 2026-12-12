@@ -326,7 +326,7 @@
         },
         {
           "file": "app/scene.ts",
-          "pattern": "drawVisit: \\(\\) => lightningDrawVisit\\(this\\)"
+          "pattern": "drawVisit: \\(\\) => \\{\\s+lightningDrawVisit\\(this\\)"
         }
       ]
     },
@@ -334,14 +334,21 @@
       "id": "spell-halo",
       "group": "spells",
       "family": "spell range halo sprites (HFX1466)",
-      "browserRule": "floor(now x 12 / 1000) on the RAF timestamp; wall time, runs while paused",
-      "browserFps": 12,
-      "nativeRule": "not traced",
-      "nativeFps": null,
+      "browserRule": "Draw visits advance the sprite cycle even during ordinary pause. Only an eligible land halo rotates by eight.",
+      "browserPerVisit": 1,
+      "browserVisits": "presentation",
+      "nativeRule": "004a4450 increments the counter before draw_main. 00475a70 adds the point index modulo 12.",
+      "nativePerVisit": 1,
+      "nativeVisits": "presentation",
+      "nativeEvidence": "decomp/research/animation-cadence.md#spell-halo-draw-visits-214",
       "anchors": [
         {
-          "file": "app/scene-input-runtime.ts",
-          "pattern": "now \\* 12"
+          "file": "app/scene.ts",
+          "pattern": "drawVisit: \\(\\) => \\{\\s+lightningDrawVisit\\(this\\)\\s+spellHaloDrawVisit\\(this\\)"
+        },
+        {
+          "file": "app/scene-effects.ts",
+          "pattern": "scene\\.halo\\.frame = \\(scene\\.halo\\.frame \\+ 1\\) % 12"
         }
       ]
     },

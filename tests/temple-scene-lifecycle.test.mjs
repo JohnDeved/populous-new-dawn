@@ -180,7 +180,7 @@ test('actual Scene preload/start/animate/dispose and Page retry respect the curr
       scene
     )
     // Lightning draw visits are effect presentation, stubbed like updateEffectsFrame.
-    scene.gameClock = execute(`return ${field('gameClock')}`, { lightningDrawVisit: nop, messageBoxRequested }, scene)
+    scene.gameClock = execute(`return ${field('gameClock')}`, { lightningDrawVisit: nop, spellHaloDrawVisit: nop, messageBoxRequested }, scene)
     scene.animate = execute(
       `return ${field('animate')}`,
       {

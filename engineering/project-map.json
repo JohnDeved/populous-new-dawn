@@ -750,6 +750,7 @@
         "app/unit-motion.ts",
         "app/tooltip-controller.ts",
         "app/scene-tooltip-runtime.ts",
+        "app/spell-halo.ts",
         "app/animation.ts"
       ],
       "researchPaths": [
@@ -761,6 +762,9 @@
         "tests/animation-cadence-audit.test.mjs",
         "tests/unit-fallback-cadence.test.mjs",
         "tests/animation-cadence-effects.test.mjs",
+        "scripts/check-native-spell-halo.py",
+        "scripts/check-browser-spell-halo-clock.mjs",
+        "tests/spell-halo-clock.test.mjs",
         "scripts/import-armageddon-sparkle.py"
       ],
       "sharedPaths": ["app/flyby.ts", "app/model.ts", "app/render-view.ts", "app/scene.ts", "app/scene-camera-runtime.ts", "app/scene-input-runtime.ts", "app/object-panels.ts", "app/building-panels.ts", "app/scene-secondary-effects.ts", "app/page.tsx"],

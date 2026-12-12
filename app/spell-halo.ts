@@ -10,7 +10,21 @@ export function spellHalo(
   state: { angle: number },
   frame: number
 ) {
+  advanceHaloAngle(state)
+  return spellHaloPoints(land, origin, range, state, frame)
+}
+
+export function advanceHaloAngle(state: { angle: number }) {
   state.angle = (state.angle + 8) & 65535
+}
+
+export function spellHaloPoints(
+  land: Pick<NativeTerrain, 'heights' | 'flags'>,
+  origin: { x: number; y: number },
+  range: number,
+  state: { angle: number },
+  frame: number
+) {
   return Array.from({ length: 85 }, (_, i) => {
     const angle = (state.angle + i * 24) & 2047
     const q = nativeStep({ x: origin.x / 256, z: -origin.y / 256 }, angle, (range << 16) >> 16)

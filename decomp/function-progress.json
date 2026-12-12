@@ -6715,14 +6715,21 @@
       "scope": "Generate the ground-sampled spell halo geometry and sprite-frame sequence",
       "sources": [
         "app/spell-halo.ts",
+        "app/scene.ts",
+        "app/scene-effects.ts",
+        "app/scene-input-runtime.ts",
         "app/native-math.ts",
         "app/native-terrain.ts"
       ],
       "evidence": [
         "decomp/generated/00475a70.c",
+        "decomp/research/animation-cadence.md",
+        "scripts/check-native-spell-halo.py",
+        "scripts/check-browser-spell-halo-clock.mjs",
+        "tests/spell-halo-clock.test.mjs",
         "tests/live-order-grounding-halo.test.mjs"
       ],
-      "limits": "The renderer's geometry helper is called directly for the authored Mission 5 Shaman with supplied range, phase and frame. It wraps the plus-eight phase, emits 85 points, and produces recorded stepped/wrapped coordinates, terrain heights and cyclic frames on two visits. No mounted scene, spell filtering, camera clipping, painter capacity or pixel output was observed."
+      "limits": "Mission 2 hover and armed Blast on the mounted scene cover repeated rendering, running, Space pause, hiding and catch-up. The original loop consumes captured terrain with supplied range, projection, counter schedule, selection and pool. Absolute original display rate, globe, clipping, capacity and original raster output remain unverified."
     },
     {
       "address": "00476090",
