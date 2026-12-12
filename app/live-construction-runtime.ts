@@ -572,7 +572,8 @@ export function liveTimberWorld(w: World): TimberSearchWorld {
 function residentTimberSource(w: World, u: Unit, search: TimberSearch) {
   if (u.inside === null) return
   const hut = w.buildings.find(b => b.id === u.inside && b.kind === 'hut')
-  if (hut?.timberSearch === undefined || w.timberSearches.records[hut.timberSearch] !== search) return
+  if (hut?.timberSearch === undefined || w.timberSearches.records[hut.timberSearch] !== search)
+    return
   return u.native ?? createLivePerson(w, u)
 }
 
