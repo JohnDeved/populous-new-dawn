@@ -46,8 +46,7 @@ export function canUnloadVehicle(w: World, v: Vehicle) {
 }
 export function unloadLiveVehicle(w: World, v: Vehicle) {
   if (!canUnloadVehicle(w, v)) return false
-  runUnloadCommand(w, v, true)
-  return true
+  return runUnloadCommand(w, v, true)
 }
 
 // 004ff1d0 checks the apparent owner and the first seat's selection bit.
@@ -56,17 +55,17 @@ export function releaseVehicleDriver(w: World, id: number) {
   const v = w.vehicles.find(vehicle => vehicle.id === id)
   if (!v?.active || !v.passengerCount || vehicleApparentTribe(v) !== w.manaWorld.playerTribe)
     return false
-  const driver = liveVehiclePassengers(w, v).find(({ person }) => person.id === v.passengers[0])
-  if (driver && driver.person.selectionFlags & 128) return false
-  runUnloadCommand(w, v, false)
-  return true
+  return runUnloadCommand(w, v, false)
 }
 
 function runUnloadCommand(w: World, v: Vehicle, all: boolean) {
+  const people = new Map(liveVehiclePassengers(w, v).map(({ person }) => [person.id, person]))
+  const driver = people.get(v.passengers[0])
+  if (!all && driver && driver.selectionFlags & 128) return false
   unloadVehiclePeople(
     w,
     v,
-    new Map(liveVehiclePassengers(w, v).map(({ person }) => [person.id, person])),
+    people,
     {
       exit: () => vehicleExit(w, v),
       clearOrders: p => clearPersonOrders(w.buildingOrders, p, orderEffects(w)),
@@ -74,4 +73,5 @@ function runUnloadCommand(w: World, v: Vehicle, all: boolean) {
     },
     all
   )
+  return true
 }

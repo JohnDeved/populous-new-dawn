@@ -5,6 +5,8 @@ import { loadSceneFixture } from './support/bloodlust-scene.mjs'
 await loadSceneFixture()
 const { pointerDown, pointerUp, updateDrag } = await import('../app/scene-input-runtime.ts')
 const { createGameStore } = await import('../app/game-store.ts')
+const { allocatePersonOrder, attachPersonOrder } = await import('../app/person-orders.ts')
+const { orderEffects } = await import('../app/live-movement.ts')
 const { browserPosition, command, cancelInteraction, tick } = await import('../app/model.ts')
 const { prepareVehiclePanelFixture, advanceVehicleRoster } =
   await import('../scripts/browser-vehicle-fixture.mjs')
@@ -84,8 +86,17 @@ for (const model of [1, 3])
     assert.equal(restored.randomState, world.randomState)
   })
 
-test('failed exit still acknowledges and clears only the first saved vehicle', () => {
+test('failed exit acknowledges and clears only the first passenger’s orders and saved vehicle', () => {
   const { world, v, driver, other, feedback, down, up } = boarded()
+  const pool = world.buildingOrders
+  const index = allocatePersonOrder(pool)
+  assert.ok(index)
+  pool.records[index].model = 3
+  for (const unit of [driver, other]) {
+    assert.equal(unit.native.commands[7], 0)
+    attachPersonOrder(pool, unit.native, index, 7, orderEffects(world))
+  }
+  assert.equal(pool.records[index].references, 2)
   world.land.flags.fill(4)
   driver.native.savedVehicle = other.native.savedVehicle = v.id
   down()
@@ -94,6 +105,23 @@ test('failed exit still acknowledges and clears only the first saved vehicle', (
   assert.equal(driver.native.vehicle, v.id)
   assert.equal(driver.native.savedVehicle, 0)
   assert.equal(other.native.savedVehicle, v.id)
+  assert.equal(driver.native.commands[7], 0)
+  assert.equal(other.native.commands[7], index)
+  assert.equal(pool.records[index].references, 1)
+  assert.deepEqual(feedback, [
+    ['target', v.id],
+    ['sound', 106],
+  ])
+})
+
+test('Shift is sampled at release and a different pointer cannot take over', () => {
+  const { v, feedback, down, up } = boarded()
+  down({ shiftKey: false })
+  up({ pointerId: 7 })
+  assert.equal(v.passengerCount, 2)
+  assert.deepEqual(feedback, [])
+  up()
+  assert.equal(v.passengerCount, 1)
   assert.deepEqual(feedback, [
     ['target', v.id],
     ['sound', 106],
@@ -118,6 +146,7 @@ test('other release gestures, a missed model, blocked inputs and hostile appeara
     [v, 'passengerCount', 0],
     [world, 'inputMask', 1],
     [world, 'paused', true],
+    [world, 'selected', [v.passengers[1]]],
     [driver.native, 'selectionFlags', driver.native.selectionFlags | 128],
     [scene.picking, 'pick', () => null],
     [scene.picking, 'pickPerson', () => driver.id],
