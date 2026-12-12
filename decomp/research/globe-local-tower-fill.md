@@ -23,13 +23,19 @@ empty general object list. It supplies tribe, slot, object table, flags,
 projection and palette inputs. It intercepts only the final triangle and
 quad submissions. Original executable SHA-256
 `3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f`.
-The probe verifies both palette digests before comparison.
+The probe verifies both palette digests. It decodes the supplied
+levels/constant.dat (SHA-256
+`e905e513c798171d5540082565b8addc9f54e5851006b56e8d1976687ba42f24`),
+checks equality with app/original-constants.json and applies the shipped
+balance overrides using the original descriptor table before comparison.
 
 - For the player's own Tower, 0041f160 calls 0040b450. A zero occupancy
   count at +0xa6 gives zero. The capacity byte at 005a7378 is one.
   Slot +0x86 must resolve to a nonretired object of nonzero class.
   The port uses its registered person record for this slot.
-- Byte 005a7082 + 50 × model supplies 0, 0, 4, 7, 5, 5, 8, 3, 0.
+- Byte 005a7082 + 50 × model supplies 0, 0, 5, 8, 5, 10, 8, 5, 0
+  with the shipped DT_RADIUS overrides. The executable alone supplies
+  0, 0, 4, 7, 5, 5, 8, 3, 0. Both give five for the Preacher.
   With signed building height h at +0x41 and byte r the result is
   `r + ((h * 32 * r) >> 16)`. This uses the Tower foundation, independent
   of the elevated resident. The caller substitutes two cells for zero
@@ -39,14 +45,21 @@ The probe verifies both palette digests before comparison.
   winding test as the non-player fill. Player ownership bypasses the
   non-player fog check. The first-slot outline follows the fill and has
   its own visibility and slot tests. It can still draw with count zero.
-- 253 local comparisons produced 4,453 matching submitted triangles,
+- 253 local comparisons produced 4,567 matching submitted triangles,
   including vertex order, coordinates and ARGB. SHA-256 of the native
-  triangle list is `0ad219078684ca771b77e9957a6d68830f1997f51c6484290cb4522bb3e9944b`.
+  triangle list is `7b4a616f2860f90c8d4d36b1882fa190730643abf97fd35a7e718d1c69e7fe10`.
   The probe includes height −1, boundary heights, wrap, clipping, all four
   tribes, and disabled or invalid slots. It retains the non-player and
   Preacher comparisons. Model 6 uses a fixed native outline control via
   bit 2 at 0089d17c, distinct from fog at 00895da8. Only its fill is
   compared to the port here.
+
+An extra browser control on `53c41cf1a706b5baf72cff048acbb438f89ddc00`
+used the same route with Brave 119 in place of Preacher 115. Expect slot
+119, model 2, no specialist outline, and the same five-cell fill as the
+Preacher at this height. The raw defaults drew a four-cell fill instead
+(turn 144, first projected endpoint x=699 instead of 718). Model controls
+in the renderer regression cover Brave, Warrior, Spy and Shaman values.
 
 ## Reproduction
 
