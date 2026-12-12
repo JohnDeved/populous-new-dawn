@@ -207,21 +207,21 @@ try {
 
   const panel = page.locator('.training-panel[aria-label^="Boat House:"]:not([hidden])')
   const findHousePoint = async () =>
-    page.evaluate(id => {
+    page.evaluate(async id => {
       const scene = globalThis.testScene,
         house = scene.world.buildings.find(building => building.id === id)
       scene.focus(house)
       for (let frame = 0; scene.cameraMotion.active && frame < 64; frame++)
         scene.updateCameraMotion(1 / 24)
       scene.onChange()
-      scene.renderer.render(scene.scene, scene.camera)
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
       const projected = scene.screen(house),
         bounds = scene.renderer.domElement.getBoundingClientRect(),
         x = bounds.left + ((projected.x + 1) * bounds.width) / 2,
         y = bounds.top + ((1 - projected.y) * bounds.height) / 2
       for (let dy = -100; dy <= 30; dy += 3)
         for (let dx = -55; dx <= 55; dx += 3) {
-          const event = { clientX: x + dx, clientY: y + dy }
+          const event = { clientX: Math.round(x + dx), clientY: Math.round(y + dy) }
           if (
             document.elementFromPoint(event.clientX, event.clientY) === scene.renderer.domElement &&
             scene.picking.pick(event) === id
@@ -231,9 +231,13 @@ try {
       throw new Error(`No rendered ScenePicking hit point for Boat House ${id}`)
     }, houseId)
   const hoverHouse = async () => {
-    const point = await findHousePoint()
+    // Drop the previous worker button's keyboard focus and let the panel close
+    // before picking. The worker may now be far from the dock.
     await page.mouse.move(1400, 50)
     await page.waitForFunction(() => globalThis.testScene.hoveredObject === null)
+    await page.locator('.world-viewport canvas.battlefield').focus()
+    await panel.waitFor({ state: 'hidden' })
+    const point = await findHousePoint()
     await page.mouse.move(point.x, point.y)
     await page.waitForFunction(
       ({ id, point }) => {
@@ -253,11 +257,11 @@ try {
   await hoverHouse()
   assert.equal(
     await panel.getAttribute('aria-label'),
-    'Boat House: 0 of 4 workers; 0 of 6 Boat work'
+    'Boat House: 0 of 4 workers; 0 of 4 Boat work'
   )
   assert.deepEqual(
     await panel.locator('canvas').evaluate(canvas => [canvas.width, canvas.height]),
-    [136, 82]
+    [104, 82]
   )
   const dismantle = panel.locator('.dismantle-control')
   await dismantle.click()
@@ -342,14 +346,14 @@ try {
   )
   await page.waitForFunction(() => !globalThis.testScene.cameraMotion.active)
 
-  // Live production owns the timer; observe a real partial block before the native 600-work launch.
+  // Observe real deliveries before the configured model-1 launch at 400 timber.
   await page.evaluate(() => {
     globalThis.testScene.world.speed = 4
   })
   await page.waitForFunction(
     id => {
       const house = globalThis.testScene.world.buildings.find(building => building.id === id)
-      return house && house.timer >= 100 && house.timer < 600 && !house.boatLaunched
+      return house && house.boatTimber >= 100 && house.boatTimber < 400 && !house.boatLaunched
     },
     houseId,
     { timeout: 30_000 }
@@ -359,14 +363,15 @@ try {
       house = scene.world.buildings.find(building => building.id === id)
     scene.world.speed = 0
     scene.onChange()
-    return { timer: house.timer, blocks: Math.trunc(house.timer / 100) }
+    return { stock: house.boatTimber, blocks: Math.trunc(house.boatTimber / 100) }
   }, houseId)
-  assert.ok(partial.blocks >= 1 && partial.blocks <= 5, JSON.stringify(partial))
+  assert.ok(partial.blocks >= 1 && partial.blocks <= 3, JSON.stringify(partial))
   await hoverHouse()
   assert.match(
     await panel.getAttribute('aria-label'),
-    new RegExp(`Boat House: ${residentIds.length} of 4 workers; ${partial.blocks} of 6 Boat work`)
+    new RegExp(`Boat House: ${residentIds.length} of 4 workers; ${partial.blocks} of 4 Boat work`)
   )
+  await page.screenshot({ path: resolve(output, 'boat-house-partial.png') })
 
   await page.evaluate(() => {
     globalThis.testScene.world.speed = 8
@@ -396,6 +401,7 @@ try {
         admissionSlots = [...house.admission.occupants]
       return {
         timer: house.timer,
+        stock: house.boatTimber,
         launched: house.boatLaunched,
         driver,
         passengers: [...boat.passengers],
@@ -414,6 +420,7 @@ try {
     { houseId, residents: residentIds }
   )
   assert.equal(launched.timer, 0)
+  assert.equal(launched.stock, 0)
   assert.equal(launched.launched, true)
   assert.ok(residentIds.includes(launched.driver), JSON.stringify(launched))
   assert.deepEqual(launched.passengers, [launched.driver])
@@ -437,7 +444,7 @@ try {
   await hoverHouse()
   assert.equal(
     await panel.getAttribute('aria-label'),
-    `Boat House: ${launched.remaining.length} of 4 workers; 0 of 6 Boat work`
+    `Boat House: ${launched.remaining.length} of 4 workers; 0 of 4 Boat work`
   )
   const retainedWorkers = panel.locator('button:not(.dismantle-control):not([hidden])')
   assert.equal(await retainedWorkers.count(), launched.remaining.length)
@@ -464,7 +471,7 @@ try {
       completedBySimulation: true,
       ordinaryBraveEntry: true,
       scenePickingOpen: true,
-      panel: [136, 82],
+      panel: [104, 82],
       occupantSelection: true,
       occupantFocus: true,
       dismantleToggle: true,

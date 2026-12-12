@@ -24,38 +24,44 @@ test('Mission 15 dry Move attaches to a recovering Firewarrior without replacing
     while (w.turn < turn) tick(w, 1 / 12)
   }
 
-  // Authored M15: two Braves train as Firewarriors while a third launches a boat.
+  // Authored M15: two Braves train as Firewarriors while two others supply the Boat House.
   select(61, 62)
   click(b(115))
   select(71)
   click(b(120))
+  select(76)
+  click(b(120))
   step(638)
+  const trained = w.units.filter(unit => unit.team === 'blue' && unit.kind === 'firewarrior')
+  assert.equal(trained.length, 2)
+  const [first, second] = trained.map(unit => unit.id)
   const boat = w.vehicles.find(vehicle => vehicle.id === u(71).native.vehicle)
   assert.ok(boat)
+  select(71)
   click({ x: -59, z: -23 })
   step(760)
-  select(1094, 1095)
+  select(first, second)
   click({ x: -57, z: -25 })
   select(71)
   click({ x: -57, z: -25 })
   step(940)
   // Reboard from the dry shore, cross the eastern channel, and disembark.
-  select(1095)
+  select(second)
   click({ ...browserPosition(boat), id: boat.id })
   step(956)
-  select(1094)
+  select(first)
   click({ ...browserPosition(boat), id: boat.id })
-  step(962)
-  assert.deepEqual(boat.passengers.filter(Boolean), [1095, 1094])
-  select(1095)
+  step(978)
+  assert.deepEqual(boat.passengers.filter(Boolean), [second, first])
+  select(second)
   click({ x: -125, z: -27 })
   step(1536)
-  select(1095, 1094)
+  select(second, first)
   click({ x: 125, z: -27 })
-  step(1588)
-  select(1095, 1094)
-  const fire = u(1095),
-    grounded = u(1094),
+  step(1589)
+  select(second, first)
+  const fire = u(second),
+    grounded = u(first),
     flight = fire.flight
   assert.ok(flight)
   assert.equal(fire.native, null)
@@ -64,7 +70,7 @@ test('Mission 15 dry Move attaches to a recovering Firewarrior without replacing
   assert.equal(flight.vehicle, 0)
   assert.equal(w.objectCells.objects.get(fire.id), flight)
   assert.equal(grounded.flight, undefined)
-  assert.deepEqual(w.selected, [1094, 1095])
+  assert.deepEqual(w.selected, [first, second])
   const physicalState = () => [
     flight.workFlags,
     flight.flags2,
@@ -91,7 +97,7 @@ test('Mission 15 dry Move attaches to a recovering Firewarrior without replacing
   assert.equal(fire.native, null)
   assert.equal(flight.state, 29)
   assert.deepEqual(physicalState(), before)
-  assert.deepEqual(w.selected, [1094, 1095])
+  assert.deepEqual(w.selected, [first, second])
   assert.equal(fire.fight?.opponent, opponent)
   // Consecutive replacement must release both old references before adding two new ones.
   move()
@@ -102,13 +108,13 @@ test('Mission 15 dry Move attaches to a recovering Firewarrior without replacing
   assert.equal(w.buildingOrders.records[next].references, 2)
   assert.equal(fire.flight, flight)
   assert.equal(fire.native, null)
-  step(1589)
+  step(1590)
   assert.equal(fire.flight ?? fire.native, flight)
   assert.equal(flight.commands[0], next)
   assert.equal(w.buildingOrders.records[next].references, 2)
   step(1670)
-  assert.equal(u(1094), undefined)
-  assert.equal(u(1095), undefined)
+  assert.equal(u(first), undefined)
+  assert.equal(u(second), undefined)
   assert.equal(flight.commands[0], 0)
   assert.equal(w.buildingOrders.records[next].references, 0)
 })

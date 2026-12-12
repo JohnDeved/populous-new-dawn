@@ -352,6 +352,7 @@ import {
   type BuildingAdmission,
 } from './live-building-entry.ts'
 import { stepBuildingEntryClocks } from './training.ts'
+import { boatDriver, boatTimberCost } from './live-boat-workshop.ts'
 import {
   boardLiveVehicle,
   removeMissingVehiclePassengers,
@@ -1224,10 +1225,12 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       stepLiveTraining(w, b)
     } else if ((b.kind === 'boatHouse' || b.kind === 'balloonHut') && inhabitants.length) {
       const balloon = b.kind === 'balloonHut'
-      if (++b.timer >= (balloon ? 1000 : 600)) {
+      const worker = balloon ? inhabitants[0] : boatDriver(b, inhabitants)
+      if (worker && (balloon ? ++b.timer >= 1000 : b.boatTimber! >= boatTimberCost)) {
         const pose = buildingPose(b),
           launch = buildingShapeCells(pose).find(cell => cell.mask & 16)
         if (launch) {
+          if (!balloon) b.boatTimber = 0
           const x = short((((launch.index & 127) * 2 + 1) * 256) & 65535),
             y = short(((Math.floor(launch.index / 128) * 2 + 1) * 256) & 65535),
             direction = rules.terrainCategoryDirections[w.land.categories[launch.index] & 15],
@@ -1256,8 +1259,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
               active: true,
               life: rules.vehicleLife[balloon ? 3 : 1],
               destructionState: 0,
-            },
-            worker = inhabitants[0]
+            }
           assignVehicleAllocationCounter(w, vehicle)
           deferVehicleOrdinaryVisit(w, vehicle)
           w.vehicles.push(vehicle)
@@ -1267,7 +1269,8 @@ function stepTurn(w: World, metrics?: { steps: number }) {
           registerLivePerson(w, worker.native)
           boardLiveVehicle(w, worker.native, vehicle)
           if (w.manaTribes[tribeForTeam(b.team)].playerType === 1)
-            for (const occupant of inhabitants.slice(1)) {
+            for (const occupant of inhabitants) {
+              if (occupant === worker) continue
               release(w, occupant)
               occupant.native = createLivePerson(w, occupant)
             }
@@ -1512,6 +1515,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         if (b) {
           if (
             (b.kind === 'camp' ||
+              b.kind === 'boatHouse' ||
               b.kind === 'tower' ||
               b.kind === 'temple' ||
               b.kind === 'spyHut' ||
