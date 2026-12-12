@@ -20,6 +20,7 @@ import { terrainAtlas, type TerrainTextures } from './terrain-texture.ts'
 import { buildingModel, nativePosition, unitInvisibleToPlayer, type World } from './model.ts'
 import { tribeForTeam } from './world-types.ts'
 import { nativeUnitModel } from './unit-kinds.ts'
+import { hasSwarmRuntime } from './swarm.ts'
 import hud from './original-hud.json'
 import effects from './original-effects.json'
 import { firewarriorCircleLength } from './melee-engagement.ts'
@@ -392,6 +393,30 @@ export class GlobeRenderer extends THREE.Group {
         ctx.fill()
         ctx.strokeStyle = color(globePalette.outline)
         ctx.stroke()
+      }
+    }
+    // 0041e172 queues the child center, then five signed offsets. Bucket 7
+    // paints in reverse order, even when several points coincide.
+    for (const { swarm } of world.effects) {
+      if (!swarm || !hasSwarmRuntime(swarm)) continue
+      const size = view.width > 320 ? 2 : 1
+      ctx.fillStyle = color(globePalette.outline)
+      for (const { x, y, jitter, hidden } of swarm.insects) {
+        if (hidden || !globeVisible(view, x & 0xfe00, y & 0xfe00)) continue
+        const cell = ((y & 65535) >> 9) * 128 + ((x & 65535) >> 9)
+        // 004f1280 exempts owned children from both cell checks.
+        if (
+          swarm.tribe !== world.manaWorld.playerTribe &&
+          ((world.manaWorld.levelFlags & 4 && !(world.land.flags[cell] & 8)) ||
+            world.land.regions[cell] & (1 << swarm.tribe))
+        )
+          continue
+        for (let i = 8; i >= 0; i -= 2) {
+          const point = globePoint(view, x + jitter[i], y + jitter[i + 1])
+          ctx.fillRect(point.x, point.y, size, size)
+        }
+        const center = globePoint(view, x, y)
+        ctx.fillRect(center.x, center.y, size, size)
       }
     }
     if (this.icons.complete && this.icons.naturalWidth) {
