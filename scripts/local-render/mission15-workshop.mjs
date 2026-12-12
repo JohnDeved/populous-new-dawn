@@ -69,6 +69,11 @@ export default async function workshop({ page, output }) {
   const unit = await pick(true)
   await page.mouse.click(unit.x, unit.y)
   assert.deepEqual(await page.evaluate(() => window.testScene.world.selected), [unit.id])
+  await resume.click()
+  await page.waitForFunction(
+    () => !window.testScene.world.paused && window.testScene.world.turn >= 26
+  )
+  assert.deepEqual(await page.evaluate(() => window.testScene.world.selected), [unit.id])
   const building = await pick(false)
   const before = await page.evaluate(
     ({ unit, building }) => {
@@ -145,8 +150,6 @@ export default async function workshop({ page, output }) {
   let trace, saved
   try {
     await page.mouse.click(building.x, building.y)
-    await resume.click()
-    await page.waitForFunction(() => !window.testScene.world.paused)
     await page.waitForFunction(id => window.workshopRows.some(r => r.inside === id), building.id, {
       timeout: 35000,
     })
