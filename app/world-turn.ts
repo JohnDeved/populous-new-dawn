@@ -1,4 +1,5 @@
 import { stepClearanceLifecycle } from './removable-clearance.ts'
+import { shrineRiseOffset } from './stone-head-rise.ts'
 import { requestAngelStrikePresentation } from './angel-presentation.ts'
 import { processSpyDiscovery } from './live-spy-discovery.ts'
 import { grantLinkedBoatReward } from './vehicle-reward.ts'
@@ -953,6 +954,8 @@ function stepTurn(w: World, metrics?: { steps: number }) {
   w.wood = w.trees.reduce((s, t) => s + Math.floor(t.logs), 0)
   const retiredVehicleHeads = new Set<number>()
   for (const shrine of w.shrines) {
+    if (shrine.riseStartTurn !== undefined && shrineRiseOffset(shrine, w.turn) === 0)
+      delete shrine.riseStartTurn
     const previousUsesRemaining = shrine.remaining
     if (shrine.kind === 'vault') stepVaultDescent(w, shrine)
     else stepWorshipHead(shrine)
@@ -1112,7 +1115,19 @@ function stepTurn(w: World, metrics?: { steps: number }) {
           })
         if (shrine.linkedShrine) {
           // Current checkpoints can retain shared/cyclic links to an already live owner.
-          if (!w.shrines.includes(shrine.linkedShrine)) w.shrines.push(shrine.linkedShrine)
+          const linked = shrine.linkedShrine
+          if (!w.shrines.includes(linked)) {
+            w.shrines.push(linked)
+            // Authored trigger 305 releases scenery 306 and the paired worship trigger 303.
+            if (
+              w.outcome.level === 23 &&
+              shrine.triggerSlot === 305 &&
+              linked.triggerSlot === 303 &&
+              linked.kind === 'linkedEffects' &&
+              linked.model === 45
+            )
+              linked.riseStartTurn = w.turn
+          }
           delete shrine.linkedShrine
         }
       } else if (shrine.kind === 'boat') {

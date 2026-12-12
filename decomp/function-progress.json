@@ -10017,20 +10017,25 @@
     },
     {
       "address": "004a8950",
-      "status": "missing",
+      "status": "partial",
       "scope": "Begin the authored M23 successor Stone Head below its surface position",
       "sources": [
         "app/scenery-provenance.ts",
         "app/world-turn.ts",
-        "app/scene-entities.ts"
+        "app/scene-entities.ts",
+        "app/stone-head-rise.ts",
+        "app/world-types.ts"
       ],
       "evidence": [
         "decomp/generated/004a8950.c",
         "decomp/generated/004a8860.c",
         "decomp/research/mission23-gifts.md",
-        "engineering/function-audit-p78.md"
+        "engineering/function-audit-p78.md",
+        "decomp/research/mission23-stone-rise.md",
+        "scripts/check-native-mission23-stone-rise.py",
+        "tests/mission23-stone-head-rise.test.mjs"
       ],
-      "limits": "With a supplied dry platform and authored Brave, public Pray activates the successor and draws its mesh at surface height immediately and through T930. No-Pray control does not activate it. Original static state-b chain yields a negative vertical offset; no state-c or downstream ignition claim."
+      "limits": "Mission 23 trigger 305 releases scenery 306 and trigger 303. Only the linked model 45 rise is covered. The isolated variant 0 state 11 probe supplies the map, startup template, release turn and visit counter. Contacts and sound are intercepted. No state 12, other variants or full native mission timing claim."
     },
     {
       "address": "004a8b00",
