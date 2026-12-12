@@ -52,3 +52,13 @@ The port additionally verifies the footprint against the full building
 handle because scalable worlds can share ten terrain bits. The change
 leaves vehicles, construction command 6 and non-Hut controllers outside
 this recovery path. No new save fields or compatibility paths are involved.
+
+## Effect on the separate Hut 3 sweep
+
+In the Mission 2 assault regression, Green 13, 19 and 2158 resume Hut 71
+at turn 561 and 2234 follows at 600. That changes the downstream fight.
+At 715 Blue Brave 1226 still occupies the target footprint, so turn 716
+must preserve the assault. Green 18 is on the footprint at 780. It empties
+at 781 and the next four-turn sweep at 784 clears bit 16. The regression
+checks both occupied and empty visits, including checkpoint continuation,
+without changing the sweep implementation.
