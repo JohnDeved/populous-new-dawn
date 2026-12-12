@@ -3,7 +3,7 @@ import test from 'node:test'
 import { ensureBuildingDamage } from '../app/building-damage.ts'
 import { createNativeTerrain } from '../app/native-terrain.ts'
 import { requestDockLane, stepBuildingGroundResponse } from '../app/building-runtime.ts'
-import { buildingPosition, buildingPose } from '../app/building-shapes.ts'
+import { buildingOutsidePoint, buildingPosition, buildingPose } from '../app/building-shapes.ts'
 import { stepDockLane, dockLaneClear } from '../app/building-terrain.ts'
 import { createGameStore } from '../app/game-store.ts'
 import { placeBuilding, rotateBuildingPlan, tick } from '../app/model.ts'
@@ -200,5 +200,33 @@ test('a final repair delivery starts clearance only if the Boat House re-enters 
     )
     while (w.turn < 478) step(w)
     assert.equal(clear(w), !collapsing)
+  }
+})
+
+test('the first foreign footprint checks the neighbor door only after the final refresh', () => {
+  for (const category of [0, 1]) {
+    const w = eastShore().getWorld()
+    const b = dock(w),
+      neighbor = w.buildings.find(o => o.id === 324)
+    assert.equal(neighbor.kind, 'boatHouse')
+    assert.ok(dockLaneClear(w.land.heights, buildingPose(neighbor)))
+    requestDockLane(w, neighbor)
+    assert.equal(neighbor.dockLaneStart, null)
+    // Supply a side contact and two outside categories. Visit only the dock
+    // so unrelated building updates cannot consume the damage before inspection.
+    w.land.buildingIds[5 * 128 + 5] = neighbor.id
+    const door = buildingOutsidePoint(buildingPose(neighbor))
+    w.land.categories[(door.y >>> 9) * 128 + (door.x >>> 9)] = category
+    for (let i = 1; i <= 22; i++) {
+      assert.equal(neighbor.damageState, null)
+      w.turn++
+      stepBuildingGroundResponse(w, b)
+    }
+    assert.equal(clear(w), true)
+    if (category === 0) assert.equal(neighbor.damageState, null)
+    else {
+      assert.equal(neighbor.damageState.buildingFlags & 64, 64)
+      assert.equal(neighbor.damageState.damage, 1872)
+    }
   }
 })
