@@ -70,20 +70,46 @@
       ]
     },
     {
+      "id": "legacy-unit/firewarrior-initial-wait",
+      "group": "people",
+      "family": "Firewarrior initial command 28 cooldown before the first direct volley",
+      "browserRule": "Legacy punch at draw 18 while waiting for an earlier shot to reload",
+      "browserFps": 6,
+      "nativeRule": "Phase 45 retains the incoming pose. The preceding approach determines its rate.",
+      "nativeEvidence": "decomp/research/animation-cadence.md#direct-firewarrior-volleys-in-mission-10-214",
+      "status": "unknown",
+      "note": "Wrong artwork observed in Mission 10. The full incoming native pose and handoff remain unverified.",
+      "anchors": [
+        {
+          "file": "app/selection-runtime.ts",
+          "pattern": "if \\(u\\.fighting\\) return 'attack'"
+        }
+      ]
+    },
+    {
       "id": "legacy-unit/firewarrior-shooting",
       "group": "people",
-      "family": "Firewarrior legacy u.fighting shooting (attack table)",
-      "browserRule": "legacy 'attack' table (source 120 punch artwork) at the draw-18 fallback rate (browserFps is a snapshot of fallbackFramesPerSecond(18, 12))",
-      "browserFps": 6,
+      "family": "Firewarrior direct person volley after launch",
+      "browserRule": "Use source 56 and draw 13 from the launch turn, hold the initial frame twice and freeze frame zero during recovery.",
+      "browserPerVisit": 1,
+      "browserVisits": "logical",
       "nativeRule": "firing uses source 56 with draw 13 (mode 2 step 0) on logical visits",
       "nativePerVisit": 1,
       "nativeVisits": "logical",
-      "nativeEvidence": "app/original-rules.json personAnimationObjects state 15 model 6 -> object 94 (56, 13)",
-      "note": "Artwork gap as well as rate: the legacy path shows punch artwork; command 28 shooting is not adopted by a native owner.",
+      "nativeEvidence": "scripts/probe-native-firewarrior.py EXE --firing (0051a2a0 and 004ee7b0)",
+      "note": "First launch through recovery only. Initial cooldown before the first direct shot and full command scheduling remain separate.",
       "anchors": [
         {
           "file": "app/world-turn.ts",
-          "pattern": "u\\.fighting = true\\s+if \\(!u\\.cooldown\\) launchFirewarrior\\(w, u, target\\)"
+          "pattern": "u\\.directFire = \\{ target: target\\.id, projectile, turn: w\\.turn \\}"
+        },
+        {
+          "file": "app/unit-animation-source.ts",
+          "pattern": "age < 5\\) return Math\\.max\\(0, age - 1\\)"
+        },
+        {
+          "file": "app/scene-entities.ts",
+          "pattern": "firingFrame !== undefined\\) g\\.userData\\.draw = 13"
         }
       ]
     },

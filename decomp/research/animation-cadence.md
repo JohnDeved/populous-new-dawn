@@ -81,8 +81,7 @@ pray, carry, airborne and dance.
   - legacy `u.fighting` shooting. This path shows the `attack` table (source 120,
     the punch artwork). The original fires with source 56 under draw 13, step 0,
     about 12 fps. Here the fix only halves the rate of artwork that is already
-    wrong. The audit row `legacy-unit/firewarrior-shooting` records this artwork gap;
-    it does not claim parity for this path;
+    wrong. The later direct volley change below covers the firing window.
   - selected idle in mixed handoffs, the case the #214 G witness reported.
 - **Pre-existing rounding jitter.** The same code computed
   `floor((turn - since) / 12 × 12)`. Floating-point rounding put that one frame
@@ -129,8 +128,7 @@ pray, carry, airborne and dance.
      which is now 6 fps. The original fires with source 56 under draw 13, which is
      12 fps.
    - Before this fix, wrong artwork ran at a rate that happened to match.
-   - The real repair is to adopt the native command-28 firing owner, not to tune
-     this fallback.
+   - See the later [direct volley comparison](#direct-firewarrior-volleys-in-mission-10-214).
 
 Unknown rows have no traced native rule. They include the spell halo (wall 12 fps,
 runs while paused), spy disguise flicker, bloodlust blink, shake, water, pointer
@@ -279,9 +277,55 @@ frames of 12×34, followed by an 81×68 sprite.
   source's draw), not by the per-state native object. Every reachable legacy state
   maps to the kind's draw or to a draw with the same step. For example, the Shaman's
   walk uses draw 13 against the kind's 14, and both are step 0. The exception is
-  `firing` (draw 13), which only the native catalog reaches.
+  `firing` (draw 13), now also reached through a direct volley with an explicit frame.
 - The static read is not a CFG recovery. Effect gates set by allocators or callees
   would be missed. Treat `presentation` gates from it as body-scan evidence.
+
+## Direct Firewarrior volleys in Mission 10 (#214)
+
+At 9ddb7ce9 the first direct volley produced two projectiles at turn 295.
+The shooter displayed draw 18 with artwork 550, 550, 551, 551, 545, 545.
+Those frames belong to the melee attack. The scene had been timing that
+animation since the unit entered range, ten turns before launch.
+
+Run `python -B scripts/probe-native-firewarrior.py EXE --firing` against
+the D3D executable and adjacent data described in [firewarrior.md](firewarrior.md).
+The supplied on-foot model 6 starts command 28 in substate 10 on flat land.
+The original [0051a2a0](../generated/0051a2a0.c) runs readiness, the source
+animation setters and the paired launch. The probe supplies allocator slots
+and intercepts sound, sunlight and projectile artwork. It holds the projectile
+alive and supplies a matching stamp on each 004ee7b0 visit. It omits target
+acquisition, movement, projectile travel, global cooldown updates and display.
+[004a4960](../generated/004a4960.c) calls draw_1 before the animation pass.
+
+| Visits from launch | Original object and draw | Frame at draw |
+| --- | --- | --- |
+| 0 through 4 | 56 and 13 | 0, 0, 1, 2, 3 |
+| 5 through 9 with the tracked projectile alive | 56 and 13 | 0 held |
+| 10 | 48 and 18 | 0 |
+
+The initial f1 of 1 delays advancement for one visit. Recovery restarts
+the pose with render flag 2 before frame 4 could display. The direct attack
+adapter retains the launch turn and the tracked projectile and target IDs
+with the unit. It releases the pose early when the tracked projectile is
+absent during recovery. Existing native animation owners take precedence.
+
+Run `node --test tests/firewarrior-direct-fire.test.mjs` and, with the local
+renderer running, `POPULOUS_URL=http://127.0.0.1:4342 node scripts/check-browser-firewarrior-shooting.mjs OUTPUT`.
+Choose All missions, Mission 10, send Blue Brave 121 to training hut 98,
+select the trained Firewarrior and move to the shore near (14.05, −0.05).
+Ctrl-click Green Shaman 66 when in range. The script controls camera and
+turn timing, checks two volleys, saves during firing and compares the
+restored pose and twelve further turns. A queued move preserves firing.
+The portable test also replaces the queue and checks that the pose ends
+while projectiles remain live.
+
+This comparison starts at launch. A prior automatic shot can leave command
+28 waiting on cooldown before its first volley. In that interval the legacy
+adapter can still show a punch. The original phase 45 retains the incoming
+pose in a supplied wait. Its handoff from the approach and the full attack
+schedule remain unverified. Tower, automatic, building and point-target
+controllers retain their existing behavior.
 
 ## Wild flight on Mission 13 (#214)
 

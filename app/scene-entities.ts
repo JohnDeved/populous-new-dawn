@@ -1,6 +1,7 @@
 import { cursorRosterSelected } from './neutral-cursor.ts'
 import { templeWorldMaterial } from './temple-art.ts'
 import {
+  directFireFrame,
   queuedTimberPerson,
   timberDrawFrames,
   unitRenderAnimationSource,
@@ -705,7 +706,20 @@ export function updateUnitsFrame(scene: GameScene) {
         ? shamanAppearance(u.team).signature
         : `${animationTeam(renderTeam)}-${u.kind}`
     ]
-    const state = unitAnimation(scene.world, u, selectedIds, buildingsById, shrineBuckets)
+    let state = unitAnimation(scene.world, u, selectedIds, buildingsById, shrineBuckets)
+    let firingFrame: number | undefined
+    if (
+      !animationSource &&
+      state === 'attack' &&
+      !u.fight &&
+      u.kind === 'firewarrior' &&
+      u.directFire &&
+      u.directFire.target === u.target
+    ) {
+      firingFrame = directFireFrame(scene.world, u.directFire)
+      state = firingFrame === undefined ? 'idle' : 'firing'
+      if (firingFrame !== undefined) g.userData.draw = 13
+    }
     if (g.userData.state !== state) {
       g.userData.state = state
       g.userData.since = scene.world.time
@@ -732,7 +746,7 @@ export function updateUnitsFrame(scene: GameScene) {
     const layers = g.userData.layers as THREE.Sprite[]
     let submitted = 0
     for (let i = 0; i < layers.length; i++) if (layers[i].visible) submitted |= 1 << i
-    let frameNumber = nativeDirections ? animationSource!.f2 : undefined
+    let frameNumber = nativeDirections ? animationSource!.f2 : firingFrame
     if (frameNumber !== undefined && animationSource === u.native && queuedTimberPerson(u))
       frameNumber = timberDrawFrames.get(u.native!) ?? frameNumber
     scene.animatePerson(
