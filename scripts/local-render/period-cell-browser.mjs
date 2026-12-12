@@ -156,7 +156,14 @@ export async function checkPeriodCell(page, output, signal) {
   try {
     timer = setTimeout(() => { timedOut = true; void page.close().catch(() => {}) }, periodCellLimitMs)
     observer = await page.evaluateHandle(observePeriodCell, target)
+    // Load leaves the roster empty. Select the authored Shaman for the move.
+    const loaded = await see()
+    assert.equal(loaded.paused, true)
+    assert.deepEqual(loaded.selected, [])
+    await page.getByRole('button', { name: 'Select shaman', exact: true }).click({ timeout: remaining(1500) })
+    await page.locator('.world-viewport canvas.battlefield').focus({ timeout: remaining(1000) })
     const initial = await see()
+    assert.equal(initial.turn, loaded.turn)
     report.initial = initial
     assert.equal(initial.paused && initial.canvasFocus && !initial.moving, true)
     assert.deepEqual(initial.selected, [30])

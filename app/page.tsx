@@ -1091,9 +1091,7 @@ export default function Home() {
     setError('')
     if (request.kind === 'checkpoint') {
       if (!store.loadCheckpoint()) return
-      store.change(w => {
-        w.paused = false
-      })
+      store.resumeLoadedCheckpoint()
     } else if (request.kind === 'restart') store.restart()
     else store.startMission(request.mission)
     loadRequest.current = request

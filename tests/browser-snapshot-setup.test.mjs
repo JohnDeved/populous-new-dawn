@@ -23,7 +23,9 @@ function makeStore() {
 // fake store that omits the forced-unpause which caused the original race.
 test('latch spans exact store replacement and actual Home forced-unpause contract', () => {
   const home = readFileSync(new URL('../app/page.tsx', import.meta.url), 'utf8')
-  assert.match(home, /if \(!store\.loadCheckpoint\(\)\) return\s+store\.change\(w => \{\s+w\.paused = false/)
+  assert.match(home, /if \(!store\.loadCheckpoint\(\)\) return\s+store\.resumeLoadedCheckpoint\(\)/)
+  const storeSource = readFileSync(new URL('../app/game-store.ts', import.meta.url), 'utf8')
+  assert.match(storeSource, /resumeLoadedCheckpoint: \(\) => \{\s+world\.paused = false/)
   const store = makeStore(), latch = armSnapshotPauseLatch(store, checkpointCodec)
   const restored = { paused: false, turn: 70 }, expected = JSON.stringify(checkpointCodec(restored))
   store.replace(restored)
