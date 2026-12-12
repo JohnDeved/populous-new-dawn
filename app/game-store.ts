@@ -74,7 +74,7 @@ export function migrateCheckpoint(world: World) {
       shrine.reward = shrine.kind === 'vault' ? 'camp' : shrine.kind
   for (const unit of world.units)
     for (const person of checkpointPeople(unit))
-      if (person?.class === 1 && person.model >= 2 && person.model <= 7)
+      if (person?.class === 1 && person.model >= 1 && person.model <= 7)
         person.flags3 = (person.flags3 | 0x40000) >>> 0
   syncLandscapeObjects(world)
   for (const shrine of world.shrines) initializeVaultKnowledge(shrine, world.outcome.level)

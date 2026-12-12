@@ -12,7 +12,7 @@
       "anchors": [
         {
           "file": "app/live-people.ts",
-          "pattern": "source\\.model >= 2 && source\\.model <= 7 && animationUsesLogicalVisits"
+          "pattern": "source\\.model >= 1 && source\\.model <= 7 && animationUsesLogicalVisits"
         }
       ]
     },
@@ -20,18 +20,18 @@
       "id": "native-person/wild-model-1",
       "group": "people",
       "family": "native wild person counters (model 1: flight, fight, conversion records)",
-      "browserRule": "draw 13 (mode 2 step 0) on every 24 Hz presentation visit: createLivePerson supplies no 0x40000 gate for model 1",
+      "browserRule": "draw 13 (mode 2 step 0) on stamped logical visits for model 1",
       "browserPerVisit": 1,
-      "browserVisits": "presentation",
-      "nativeRule": "004d23d0 ORs flags3 0x40100 at 004d23ed before the model switch; the model-1 branch 004d2417 and tail 004d26d1 do not clear it (static read; callee 004d5920 only partly read) -> logical visits",
+      "browserVisits": "logical",
+      "nativeRule": "004d23d0 returns with 0x40000 set after 004d5920 for model 1. Draw 13 advances only with matching stamps at 004ee7b0.",
       "nativePerVisit": 1,
       "nativeVisits": "logical",
       "nativeEvidence": "decomp/research/animation-cadence.md#wild-people-gate",
-      "note": "Not sampled in ordinary AI play; needs a player conversion/flight witness and the full creation path before a repair.",
+      "note": "Stock Mission 13 Blast flight. No claim for legacy fallback artwork or full native campaign scheduling.",
       "anchors": [
         {
           "file": "app/live-people.ts",
-          "pattern": "model >= 2 && model <= 7 \\? 0x40000 : 0"
+          "pattern": "model >= 1 && model <= 7 \\? 0x40000 : 0"
         }
       ]
     },
