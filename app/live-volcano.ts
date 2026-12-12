@@ -36,7 +36,11 @@ export function advanceVolcanoChild(w: World, fx: Effect) {
       trail = animateEffectSprite(effect(w, 'trail', browserPosition(p)), 44, 1224)
       trail.sprite = { sequence: 'smoke', frame: 0 }
       trail.animation!.f1 = frame * 4
-      trail.duration = 16 / 12
+      // 004bc660 clears the airborne model 66 countdown. State 0x35
+      // removes it on the next visit. Contact keeps the initial 16 visits.
+      trail.turnsRemaining = trailing ? 1 : 16
+      trail.duration = Infinity
+      if (trailing) trail.animation!.flags3 |= 0x100
       moveVisual(trail, p)
     }
     trail.team = trailing ? team : 'blue'

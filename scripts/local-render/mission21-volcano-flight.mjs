@@ -7,6 +7,9 @@ import {
   settleOpeningMessages,
   collapseCampaignMessages,
 } from '../browser-game.mjs'
+
+// Leave the first fault unsealed. The only assistance is camera focus.
+// No clock stepping, checkpoint injection or scripted eruption.
 export default async function ({ page, output }) {
   await showAllMissions(page)
   await page.getByRole('button', { name: 'Mission 21', exact: true }).click()
@@ -14,23 +17,17 @@ export default async function ({ page, output }) {
   await settleOpeningMessages(page)
   await collapseCampaignMessages(page)
   const resume = page.getByRole('button', { name: 'Resume game', exact: true })
+  const settings = page.getByRole('button', { name: 'Game settings', exact: true })
+  const menu = page.locator('dialog[data-original-pause-menu]')
+  const row = name => menu.getByRole('button', { name, exact: true })
   if (await resume.isVisible()) await resume.click()
   await page.mouse.move(320, 600)
   await page.evaluate(() => {
-    const s = window.testScene,
-      w = s.world,
-      clock = s.gameClock,
-      previous = clock.afterTurn,
-      rows = []
-    window.finishEruption = () => {
-      clock.afterTurn = previous
-      return rows
-    }
-    window.vturn = () => [w.turn, w.paused, !!s.messageModal, w.status]
-    clock.afterTurn = () => {
-      previous()
-      if (w.turn < 1890) return
-      const fires = w.effects
+    window.sampleEruption = w => ({
+      turn: w.turn,
+      seed: w.randomState,
+      volcano: w.effects.filter(f => f.volcano).map(f => [f.id, f.x, f.z, f.volcano.remaining]),
+      fires: w.effects
         .filter(f => f.volcanoFlight)
         .map(f => [
           f.id,
@@ -39,76 +36,136 @@ export default async function ({ page, output }) {
           f.volcanoFlight.y,
           f.volcanoFlight.h,
           f.volcanoFlight.landed,
-        ])
-      const trails = w.effects
+        ]),
+      trails: w.effects
         .filter(f => f.volcanoTrail)
-        .map(f => [f.id, f.volcanoTrail, f.animation.object])
-      rows.push({
-        turn: w.turn,
-        volcano: w.effects.filter(f => f.volcano).map(f => [f.id, f.x, f.z, f.volcano.remaining]),
-        fires,
-        trails,
-        shots: w.projectiles?.length,
-      })
-    }
-  })
-  let rows
-  try {
-    for (const turn of [1800, 1945, 2068, 2076, 2085, 2096, 2110, 2160]) {
-      for (let attempt = 0; attempt < 6; attempt++) {
-        await page.waitForFunction(
-          t => {
-            const [now, paused, modal] = window.vturn()
-            return now >= t || paused || modal
-          },
-          turn,
-          { timeout: 360000 }
-        )
-        const [now, paused, modal, status] = await page.evaluate(() => window.vturn())
-        console.log({ now, paused, modal, status })
-        if (now >= turn) break
-        await collapseCampaignMessages(page)
-        if (await resume.isVisible()) await resume.click()
+        .map(f => [f.id, f.volcanoTrail, f.animation.object]),
+    })
+    window.watchEruption = s => {
+      const w = s.world,
+        clock = s.gameClock,
+        previous = clock.afterTurn,
+        rows = []
+      window.finishEruption = () => {
+        clock.afterTurn = previous
+        return rows
       }
-      if (turn === 1800) await page.evaluate(() => window.testScene.focus({ x: 29, z: -133 }))
-      if (turn >= 2068) await page.screenshot({ path: join(output, 'eruption-' + turn + '.png') })
+      window.vturn = () => [w.turn, w.paused, !!s.messageModal]
+      clock.afterTurn = () => {
+        previous()
+        if (w.turn >= 1890) rows.push(window.sampleEruption(w))
+      }
+    }
+    window.watchEruption(window.testScene)
+  })
+  const waitTurn = async turn => {
+    for (let attempt = 0; attempt < 6; attempt++) {
+      await page.waitForFunction(
+        t => {
+          const [now, paused, modal] = window.vturn()
+          return now >= t || paused || modal
+        },
+        turn,
+        { timeout: 360000 }
+      )
+      const [now] = await page.evaluate(() => window.vturn())
+      if (now >= turn) return now
+      await collapseCampaignMessages(page)
+      if (await resume.isVisible()) await resume.click()
+    }
+    throw Error('Could not reach turn ' + turn)
+  }
+  const finish = async name => {
+    const rows = await page.evaluate(() => window.finishEruption())
+    writeFileSync(join(output, name + '.json'), JSON.stringify(rows))
+    return rows
+  }
+  let rows, saved, loaded
+  const captures = []
+  try {
+    await waitTurn(1800)
+    await page.evaluate(() => window.testScene.focus({ x: 29, z: -133 }))
+    await waitTurn(2068)
+    await settings.click()
+    saved = await page.evaluate(() => window.sampleEruption(window.testStore.getWorld()))
+    assert.ok(
+      saved.fires.some(f => !f[5]),
+      'Save must capture airborne motion'
+    )
+    await row('Save Game').click()
+    await row('Save checkpoint').click()
+    await menu.getByText('Checkpoint saved in this browser.', { exact: true }).waitFor()
+    await row('Back').click()
+    await row('Continue Game').click()
+    for (const turn of [2076, 2085, 2096, 2110, 2160]) {
+      const from = await waitTurn(turn)
+      await page.screenshot({ path: join(output, 'eruption-' + turn + '.png') })
+      captures.push([turn, from, await page.evaluate(() => window.vturn()[0])])
     }
   } finally {
-    rows = await page.evaluate(() => window.finishEruption())
-    writeFileSync(join(output, 'observations.json'), JSON.stringify(rows))
+    rows = await finish('observations')
   }
+  assert.deepEqual(
+    rows.find(r => r.turn === saved.turn),
+    saved
+  )
+  assert.ok(rows.every((r, i) => !i || r.turn === rows[i - 1].turn + 1))
+  assert.equal(rows.find(r => r.volcano.length).turn, 1952)
   const positions = new Map(),
     types = new Set()
-  let repeats = 0,
-    changed = 0
+  let changed = 0
   for (const r of rows)
-    for (const [id, size, x, y] of r.fires) {
+    for (const [id, model, x, y] of r.fires) {
       if (positions.has(id)) {
-        if (positions.get(id) === x + ',' + y) repeats++
-        else changed++
+        assert.notDeepEqual(positions.get(id), [x, y])
+        changed++
       }
-      positions.set(id, x + ',' + y)
-      types.add(size)
+      positions.set(id, [x, y])
+      types.add(model)
     }
-  const result = {
-    start: rows[0]?.turn,
-    end: rows.at(-1)?.turn,
-    first: rows.find(r => r.volcano.length),
-    types: [...types],
-    fires: positions.size,
-    repeats,
-    changed,
-  }
-  console.log(result)
+  assert.deepEqual(types, new Set([7, 8]))
   assert.ok(
-    result.first &&
-      result.end >= 2160 &&
-      types.has(7) &&
-      types.has(8) &&
-      changed > 0 &&
+    changed > 0 &&
       rows.some(r => r.trails.length >= 4) &&
       !rows.at(-1).fires.length &&
       !rows.at(-1).trails.length
   )
-  return result
+  await page.evaluate(() => {
+    const store = window.testStore,
+      before = store.getWorld()
+    const off = store.subscribe(() => {
+      const w = store.getWorld()
+      if (w === before) return
+      off()
+      window.restoredEruption = window.sampleEruption(w)
+      const watch = () => {
+        const s = window.testSceneRef.current
+        if (s?.world !== w || !s.gameClock) return requestAnimationFrame(watch)
+        window.watchEruption(s)
+        window.loadedClock = s.gameClock
+      }
+      requestAnimationFrame(watch)
+    })
+  })
+  await settings.click()
+  await row('Load Game').click()
+  await row('Load checkpoint').click()
+  await page.waitForFunction(
+    () => window.loadedClock && window.testSceneRef.current?.world === window.testStore.getWorld()
+  )
+  assert.deepEqual(await page.evaluate(() => window.restoredEruption), saved)
+  await bindGame(page)
+  assert.ok(await page.evaluate(() => window.testScene.gameClock === window.loadedClock))
+  try {
+    await waitTurn(2160)
+  } finally {
+    loaded = await finish('loaded')
+  }
+  const replay = loaded.filter(r => r.turn <= 2160)
+  assert.ok(replay.some(r => r.fires.some(f => !f[5])))
+  assert.deepEqual(
+    replay,
+    rows.filter(r => r.turn >= replay[0].turn && r.turn <= 2160)
+  )
+  return { saved: saved.turn, compared: replay.length, fires: positions.size, changed, captures }
 }
