@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { loadSceneFixture } from './support/bloodlust-scene.mjs'
 
 await loadSceneFixture()
-const { pointerDown, pointerUp, updateDrag } = await import('../app/scene-input-runtime.ts')
+const { pointerDown, pointerMove, pointerUp, updateDrag } =
+  await import('../app/scene-input-runtime.ts')
 const { createGameStore } = await import('../app/game-store.ts')
 const { tick, setSelection } = await import('../app/model.ts')
 
@@ -146,4 +147,25 @@ test('an occupied enemy Hut does not accept a resident release', () => {
   down()
   assert.deepEqual(b.admission.occupants, slots)
   assert.deepEqual(feedback, [])
+})
+
+test('switching buttons over a pressed Hut without motion leaves the camera still', () => {
+  for (const buttons of [2, 4]) {
+    const { scene, down } = campaign(2, 430, 72)
+    const start = { x: 12000, y: 12000, angle: 0 }
+    Object.assign(scene, {
+      cameraPosition: { ...start },
+      cameraVelocity: { turn: 0, side: 0, forward: 0 },
+      cameraMotion: { active: 0 },
+      dragLast: { x: 0, y: 0 },
+      tooltip: { draw: 0 },
+      captureCamera() {},
+      updateView() {},
+    })
+    down()
+    for (const mask of [1 | buttons, buttons])
+      pointerMove(scene, { pointerId: 6, buttons: mask, clientX: 820, clientY: 413 })
+    assert.deepEqual(scene.cameraPosition, start)
+    assert.deepEqual(scene.cameraVelocity, { turn: 0, side: 0, forward: 0 })
+  }
 })

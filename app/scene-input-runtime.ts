@@ -316,6 +316,7 @@ export function pointerDown(scene: GameScene, event: PointerEvent) {
     !(scene.world.selected.length && (event.shiftKey || (event.altKey && event.ctrlKey)))
       ? scene.pickUnit(event)?.id
       : undefined
+  scene.dragLast = { x: event.clientX, y: event.clientY }
   scene.down = {
     x: event.clientX,
     y: event.clientY,
@@ -365,7 +366,6 @@ export function pointerDown(scene: GameScene, event: PointerEvent) {
     scene.acknowledgePointer(unit)
     scene.onSound(0x6a)
   }
-  scene.dragLast = { x: event.clientX, y: event.clientY }
   if (
     scene.overviewActive &&
     !scene.overviewStage &&
