@@ -373,7 +373,10 @@ export class GlobeRenderer extends THREE.Group {
       // 0041e733 uses the wide marker path only. Other players see a
       // Brave in the real color until the disguise countdown finishes.
       if (u.kind === 'spy' && view.width > 320 && tribe >= 0) {
-        const disguise = u.native?.disguise ?? tribe << 6,
+        // Match the active countdown in world-turn, including Tower entry.
+        const person =
+            u.flight ?? u.fight?.motion ?? u.native ?? u.entry?.person ?? u.builder?.person,
+          disguise = person?.disguise ?? tribe << 6,
           owned = tribe === world.manaWorld.playerTribe
         if (!(disguise & 63) || (owned && !(world.turn & 2))) apparent = disguise >>> 6
         if (owned) {

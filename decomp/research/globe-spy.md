@@ -28,7 +28,8 @@ and 1,536 narrow controls. Queue construction, visibility admission and
 native rasterization are outside this comparison.
 
 Run `node --test tests/live-globe-specialist-markers.test.mjs` for the
-Canvas path with isolated people. Run
+Canvas path with isolated people, including the handoff to an entry person
+while approaching a Tower. Run
 `POPULOUS_URL=http://127.0.0.1:4364 node scripts/check-browser-globe-spy.mjs OUTPUT`
 with an empty directory on a rendered server. Start Mission 17 via All
 missions, select one Brave, train at Spy Training Hut 398, select the Spy,

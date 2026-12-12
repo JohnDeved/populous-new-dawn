@@ -14,6 +14,10 @@ function draw(mission, id, expectedKind, width, height, { hidden = false, offscr
     unit.kind = 'spy'
     unit.team = spy.team
     unit.native = spy.disguise === null ? null : { ...unit.native, model: 5, disguise: spy.disguise }
+    if (spy.entry) {
+      unit.entry = { person: unit.native }
+      unit.native = null
+    }
     w.turn = spy.turn
     w.manaWorld.playerTribe = spy.player
   }
@@ -105,4 +109,14 @@ test('globe: narrow, hidden, offscreen and missing-person Spy controls', () => {
   }
   assert.deepEqual(draw(1, 13, 'brave', 320, 240, { spy }).arcColors, [220])
   assert.deepEqual(draw(1, 13, 'brave', 640, 480, { spy: { ...spy, team: 'yellow', disguise: null } }).arcColors, [236])
+})
+
+test('globe: approaching a Tower keeps the active Spy disguise on the entry person', () => {
+  for (const left of [0, 7]) {
+    const spy = { team: 'red', turn: 1, player: 0, disguise: (2 << 6) | left, entry: true }
+    const opponent = draw(1, 13, 'brave', 640, 480, { spy })
+    assert.deepEqual(opponent.arcColors, [left ? 244 : 236])
+    const own = draw(1, 13, 'brave', 640, 480, { spy: { ...spy, player: 1 } })
+    assert.deepEqual(own.paths, [[[-4, 4, 0, -4, 4, 4], 236]])
+  }
 })
