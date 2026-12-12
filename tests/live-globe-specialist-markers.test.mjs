@@ -7,15 +7,31 @@ const { GlobeRenderer } = await import('../app/globe-renderer.ts')
 
 // Real mission follower + real drawMarkers. Isolate that follower and record the
 // integer canvas rectangles, not WebGL pixels, native x86 or an entire globe.
-function draw(mission, id, expectedKind, width, height, { hidden = false, offscreen = false } = {}) {
+function draw(mission, id, expectedKind, width, height, { hidden = false, offscreen = false, spy } = {}) {
   const w = createWorld(mission), unit = w.units.find(u => u.id === id)
   assert.equal(unit?.kind, expectedKind)
+  if (spy) {
+    unit.kind = 'spy'
+    unit.team = spy.team
+    unit.native = spy.disguise === null ? null : { ...unit.native, model: 5, disguise: spy.disguise }
+    w.turn = spy.turn
+    w.manaWorld.playerTribe = spy.player
+  }
   const pos = nativePosition(w, unit), cx = width >> 1, cy = height - (height >> 1)
   const grid = Array.from({ length: 8 }, () => Array(8).fill('.'))
-  const rects = [], arcs = []
+  const rects = [], arcs = [], paths = [], arcColors = []
+  let path, circle
   const ctx = {
-    clearRect() {}, beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, fill() {}, stroke() {},
-    arc(x, y, r) { arcs.push([x - cx, y - cy, r]) },
+    clearRect() {}, closePath() {}, stroke() {},
+    beginPath() { path = []; circle = false },
+    moveTo(x, y) { path.push(x - cx, y - cy) },
+    lineTo(x, y) { path.push(x - cx, y - cy) },
+    fill() {
+      const col = Number(this.fillStyle.match(/^rgb\((\d+),0,0\)$/)[1])
+      if (circle) arcColors.push(col)
+      else paths.push([path, col])
+    },
+    arc(x, y, r) { circle = true; arcs.push([x - cx, y - cy, r]) },
     fillRect(x, y, w, h) {
       const col = Number(this.fillStyle.match(/^rgb\((\d+),0,0\)$/)[1])
       rects.push(col)
@@ -38,7 +54,7 @@ function draw(mission, id, expectedKind, width, height, { hidden = false, offscr
     { ...w, land: { ...w.land, flags: new Uint32Array(16384) },
       trees: [], buildings: [], units: [hidden ? { ...unit, inside: 1 } : unit] },
     { palette })
-  return { rows: grid.map(row => row.join('')), rects, arcs }
+  return { rows: grid.map(row => row.join('')), rects, arcs, paths, arcColors }
 }
 
 const pre = ['..####..','..#++#..','########','#+#++#+#','#+#++#+#','########','..#++#..','..####..']
@@ -63,4 +79,30 @@ test('globe: ordinary Brave still uses the existing marker', () => {
   const { arcs, rects } = draw(1, 13, 'brave', 640, 480)
   assert.deepEqual(arcs, [[0, 0, 3]])
   assert.deepEqual(rects, [])
+})
+
+test('globe: Spy marker separates the player countdown from the opposing Brave disguise', () => {
+  for (const [owner, team] of ['blue', 'red', 'yellow', 'green'].entries())
+    for (const player of [0, 1, 2, 3])
+      for (const left of [0, 1, 63])
+        for (const turn of [0, 1, 2, 3]) {
+          const owned = owner === player, target = (owner + 1) % 4
+          const { paths, arcs, arcColors } = draw(1, 13, 'brave', 321, 241, {
+            spy: { team, turn, player, disguise: (target << 6) | left },
+          })
+          const color = [220, 244, 236, 227][left && (!owned || turn >= 2) ? owner : target]
+          assert.deepEqual(paths, owned ? [[[-4, 4, 0, -4, 4, 4], color]] : [])
+          assert.deepEqual(arcs, owned ? [] : [[0, 0, 3]])
+          assert.deepEqual(arcColors, owned ? [] : [color])
+        }
+})
+
+test('globe: narrow, hidden, offscreen and missing-person Spy controls', () => {
+  const spy = { team: 'blue', turn: 1, player: 0, disguise: 64 }
+  for (const options of [{ hidden: true }, { offscreen: true }]) {
+    const { arcs, paths } = draw(1, 13, 'brave', 640, 480, { ...options, spy })
+    assert.deepEqual([arcs, paths], [[], []])
+  }
+  assert.deepEqual(draw(1, 13, 'brave', 320, 240, { spy }).arcColors, [220])
+  assert.deepEqual(draw(1, 13, 'brave', 640, 480, { spy: { ...spy, team: 'yellow', disguise: null } }).arcColors, [236])
 })
