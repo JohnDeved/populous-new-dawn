@@ -1,4 +1,4 @@
-import { type World, type Vehicle } from './world-types.ts'
+import { vehicleApparentTribe, type World, type Vehicle } from './world-types.ts'
 import { selectVehicleOccupants } from './vehicle-panel.ts'
 import { vehicleExit } from './live-vehicles.ts'
 import { vehicleReady } from './vehicle-routing.ts'
@@ -46,6 +46,23 @@ export function canUnloadVehicle(w: World, v: Vehicle) {
 }
 export function unloadLiveVehicle(w: World, v: Vehicle) {
   if (!canUnloadVehicle(w, v)) return false
+  runUnloadCommand(w, v, true)
+  return true
+}
+
+// 004ff1d0 checks the apparent owner and the first seat's selection bit.
+// Action 0x75 emits 0x60(vehicle, 0) even if the exit search will fail.
+export function releaseVehicleDriver(w: World, id: number) {
+  const v = w.vehicles.find(vehicle => vehicle.id === id)
+  if (!v?.active || !v.passengerCount || vehicleApparentTribe(v) !== w.manaWorld.playerTribe)
+    return false
+  const driver = liveVehiclePassengers(w, v).find(({ person }) => person.id === v.passengers[0])
+  if (driver && driver.person.selectionFlags & 128) return false
+  runUnloadCommand(w, v, false)
+  return true
+}
+
+function runUnloadCommand(w: World, v: Vehicle, all: boolean) {
   unloadVehiclePeople(
     w,
     v,
@@ -54,7 +71,7 @@ export function unloadLiveVehicle(w: World, v: Vehicle) {
       exit: () => vehicleExit(w, v),
       clearOrders: p => clearPersonOrders(w.buildingOrders, p, orderEffects(w)),
       launched: p => publishLiveVehicleLaunch(w, p),
-    }
+    },
+    all
   )
-  return true
 }

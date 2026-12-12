@@ -3,7 +3,7 @@ import { capturePointerInteraction } from './pointer-interaction-context.ts'
 import { measurePointerQuery, type PointerFrameMetrics } from './pointer-frame-metrics.ts'
 import { hudTransports, selectFollowerTransport } from './follower-transports-runtime.ts'
 import { focusTransport, type TransportKind } from './hud-transports.ts'
-import { liveVehiclePassengers } from './vehicle-panel-runtime.ts'
+import { liveVehiclePassengers, releaseVehicleDriver } from './vehicle-panel-runtime.ts'
 import { hudTaskPeople, selectFollowerTask } from './follower-tasks-runtime.ts'
 import { focusTaskFollower, type FollowerTask } from './hud-tasks.ts'
 import { syncSecondaryReservations } from './scene-secondary-effects.ts'
@@ -448,6 +448,32 @@ export function pointerUp(scene: GameScene, event: PointerEvent) {
   scene.dragActive.value = false
   if (drag) scene.selectionOverlay.visible = false
   if (blocked || (event.button === 0 && drag && scene.overviewActive)) return
+  // With no selection even a stationary press starts an area gesture.
+  // Resolve the direct vehicle hit on release before committing that area.
+  if (
+    event.button === 0 &&
+    event.shiftKey &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !event.metaKey &&
+    !scene.overviewActive &&
+    !scene.world.mode &&
+    !scene.world.paused &&
+    scene.world.status === 'playing' &&
+    !scene.world.selected.length &&
+    scene.down.unit === undefined &&
+    (!drag || !dragMoved(drag.start, drag.end)) &&
+    Math.hypot(event.clientX - scene.down.x, event.clientY - scene.down.y) <= 7 &&
+    !scene.picking.pickPerson(event)
+  ) {
+    const id = scene.picking.pick(event)
+    if (id && releaseVehicleDriver(scene.world, id)) {
+      scene.acknowledgePointer(id)
+      scene.onSound(0x6a)
+      scene.onChange()
+      return
+    }
+  }
   if (event.button === 0 && drag?.active && !scene.world.mode) {
     selectArea(
       scene.world,
