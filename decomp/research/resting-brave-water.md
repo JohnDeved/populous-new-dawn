@@ -58,6 +58,8 @@ Measured on `88aa1f1c9ac72ad14c31b22a3865ddd13c2cfb36` with `scripts/check-nativ
 
 **Finding.** At baseline `9eb6b5b` the resting Brave held height 123 above ground height 10 through 7551 and vanished on 7552. At `88aa1f1` he moves downhill to height 97 at 7540. He enters water on 7552 with cue 17, one splash 7/65 and native life 1000. He reaches height −128 at 7560 and keeps 50 displayed HP through 7567. On 7568 he has height −256, life 0 and state 3, and the browser shows him gone.
 
+**Scope of the fix.** The game collects the people reached by Flatten's terrain notifications for this turn only. An earlier terrain edit can leave flag 4 set. Relying on that flag alone also changed Mission 1 prayer timing, Mission 3 fire panic and Mission 18 sermon timing. The controls are `tests/live-authored-worship.test.mjs`, `tests/flame-cell-order.test.mjs` and `tests/mission18-recurring-preacher.test.mjs`.
+
 **Reproduction.** On macOS, use the cache line check above before starting the native probe.
 
 ```sh

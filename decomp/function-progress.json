@@ -11916,6 +11916,7 @@
       "sources": [
         "app/person-update.ts",
         "app/live-people.ts",
+        "app/world-terrain-runtime.ts",
         "app/world-turn.ts"
       ],
       "evidence": [

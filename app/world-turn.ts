@@ -617,7 +617,9 @@ function stepTurn(w: World, metrics?: { steps: number }) {
   // New effects are inserted before the current native list cursor. Their next
   // scheduled visit is on the following turn; a producer can also process immediately.
   const effectCount = w.effects.length,
-    terrainCenters: { cell: number; radius: number }[] = []
+    terrainCenters: { cell: number; radius: number; notifiedPeople?: Set<number> }[] = []
+  // Native units reached by a Flatten terrain callback on this turn only.
+  let flattenedPeople: Set<number> | undefined
   const quakeTerrain: { cell: number; radius: number }[] = []
   const queueErosionTerrain = (cell: number) => {
     queueTerrain(w.land, cell, 6, 1, terrainTextures)
@@ -753,7 +755,11 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         },
         terrain: cell => {
           queueTerrain(w.land, cell, 6, 1, terrainTextures)
-          terrainCenters.push({ cell, radius: 6 })
+          terrainCenters.push({
+            cell,
+            radius: 6,
+            notifiedPeople: (flattenedPeople ??= new Set<number>()),
+          })
         },
       })
       if (!alive) fx.duration = fx.age
@@ -1450,7 +1456,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         else stepLivePerson(w, u)
         continue
       }
-      if (stepLiveFallingRest(w, u)) continue
+      if (flattenedPeople?.has(u.id) && stepLiveFallingRest(w, u)) continue
       if (!u.native?.vehicle && !supportsFollower(w, u)) {
         u.hp = 0
         continue
