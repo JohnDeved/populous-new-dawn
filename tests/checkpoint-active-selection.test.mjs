@@ -6,6 +6,10 @@ import { assignFollowerGroup, recallFollowerGroup } from '../app/follower-groups
 
 const shaman = world => world.units.find(u => u.id === 54)
 
+function storedGame(checkpoint) {
+  return createGameStore({ read: async () => ({ checkpoint, completed: [], incompatible: false }) })
+}
+
 async function saveSelected() {
   let checkpoint
   const store = createGameStore({
@@ -31,11 +35,12 @@ test('Mission 2 Load clears active selection, retaining the issued move and numb
   const original = structuredClone(checkpoint)
   const orders = shaman(store.getWorld()).native.commands.slice()
   assert.ok(orders.some(Boolean))
-  for (const target of [store, createGameStore({ read: async () => ({ checkpoint }) })]) {
+  for (const target of [store, storedGame(checkpoint)]) {
     if (target !== store) {
       target.startMission(2)
       selectUnit(target.getWorld(), 54, false)
       assert.ok(await target.restoreCheckpoint())
+      assert.equal(target.getCheckpointReadStatus(), 'read')
       assert.deepEqual(target.getWorld().selected, [54])
     }
     const before = target.getWorld()
@@ -64,11 +69,12 @@ test('incompatible Load leaves the live group and stored selection untouched', a
   const { checkpoint } = await saveSelected()
   checkpoint.version = -1
   const original = structuredClone(checkpoint)
-  const store = createGameStore({ read: async () => ({ checkpoint }) })
+  const store = storedGame(checkpoint)
   store.startMission(2)
   const w = store.getWorld()
   selectUnit(w, 54, false)
-  await store.restoreCheckpoint()
+  assert.equal(await store.restoreCheckpoint(), false)
+  assert.equal(store.getCheckpointReadStatus(), 'incompatible')
   assert.equal(store.loadCheckpoint(), false)
   assert.equal(store.getWorld(), w)
   assert.deepEqual(w.selected, [54])
@@ -83,8 +89,9 @@ test('Load drops only the two active bits across tribes, including people outsid
     native.selectionFlags = 0xd7
     native.flags3 = (native.flags3 | 0x80) >>> 0
   }
-  const store = createGameStore({ read: async () => ({ checkpoint }) })
+  const store = storedGame(checkpoint)
   assert.ok(await store.restoreCheckpoint())
+  assert.equal(store.getCheckpointReadStatus(), 'read')
   assert.ok(store.loadCheckpoint())
   store.resumeLoadedCheckpoint()
   for (const { id, native } of people) {
