@@ -28,6 +28,7 @@ import {
 } from './audio'
 import { residentPerson } from './building-resident.ts'
 import { renderBuildingPanels } from './building-panels.ts'
+import { restingPortraitTarget, startPortraitCamera } from './portrait-camera.ts'
 import { createCameraMotion, createResultCamera } from './camera-motion.ts'
 import { type FlybyCamera } from './flyby.ts'
 import {
@@ -307,6 +308,9 @@ export class GameScene {
   cameraVelocity = { turn: 0, forward: 0, side: 0 }
   cameraPosition = { x: 0, y: 0, angle: 0 }
   trackedAngelId: number | null = null
+  portraitSubject: number | null = null
+  trackingPortrait = false
+  portraitCamera = startPortraitCamera()
   cameraBookmarks: ({ x: number; y: number; angle: number } | null)[] = Array(4).fill(null)
   resultRequest = 0
   cameraTime = 0
@@ -899,6 +903,21 @@ export class GameScene {
   }
   startGroundView(preset: number, bearing?: number) {
     startGroundView(this, preset, bearing)
+  }
+  trackPortrait() {
+    if (
+      this.trackedAngelId !== null ||
+      this.cameraMotion.active ||
+      this.resultCamera.active ||
+      this.viewTransition ||
+      this.world.flyby.flags & 1 ||
+      !restingPortraitTarget(this.world, this.portraitSubject)
+    )
+      return false
+    this.captureCamera()
+    this.portraitCamera = startPortraitCamera(this.portraitCamera)
+    this.trackingPortrait = true
+    return true
   }
   trackAngel() {
     startAngelTracking(this)
