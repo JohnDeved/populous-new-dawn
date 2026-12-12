@@ -152,4 +152,3 @@ console.log(JSON.stringify(frames))
 actual = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", js], cwd=ROOT))
 assert actual == frames
 print("PASS: original Tutorial ON, portrait 41, 192 colored edges, inactive control, wrap and OFF")
-
