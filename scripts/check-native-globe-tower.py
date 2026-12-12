@@ -32,6 +32,7 @@ cpu.mem_map(0x2000000, 0x40000)
 ctx, stack, stop, building = 0x5fe2f0, 0x203d000, 0x203e000, 0x2021000
 entries, attempts, triangles = [], [], []
 cases, expected = [], []
+local_cases, local_fills = [], []
 rings, outlines, quads, requests = [], [], [], []
 person = building + 0x200
 
@@ -99,7 +100,8 @@ for filename, base, digest in (
 
 
 def run(x, y, dx, dy, *, player=0, team=3, active=True, model=4,
-        fog=False, seen=False, w=640, h=480, occupant=0, slot=0, retired=0, kind=1):
+        fog=False, seen=False, w=640, h=480, occupant=0, slot=0, retired=0, kind=1,
+        height=0, counted=True):
     quads.clear()
     requests.clear()
     entries.clear()
@@ -116,14 +118,15 @@ def run(x, y, dx, dy, *, player=0, team=3, active=True, model=4,
     write(tribe + 0xc22, "B", team)
     write(tribe + 0x885, "I", building)
     write(0x895da8, "I", 4 if fog else 0)
+    write(0x89d17c, "I", 2 if occupant == 6 else 0)
     write(0x89c6f0, "B", player)
     write(0x890324, "I", 0)
     tx, ty = (x + dx) & 65535, (y + dy) & 65535
     write(0x8a03e4 + 16 * ((ty >> 9) * 128 + (tx >> 9)), "B", 8 if seen else 0)
     write(building + 0x2a, "BBBBBB", 2, model, 2, 0, 0, team)
-    write(building + 0x3d, "HH", tx, ty)
+    write(building + 0x3d, "HHh", tx, ty, height)
     write(building + 0x86, "HH", 0, 0)
-    write(building + 0xa6, "B", int(bool(occupant)))
+    write(building + 0xa6, "B", int(bool(occupant) and counted))
     if occupant:
         write(building + 0x86 + 2 * slot, "H", 115)
         write(0x890390 + 115 * 4, "I", person)
@@ -134,13 +137,19 @@ def run(x, y, dx, dy, *, player=0, team=3, active=True, model=4,
         assert requests == [(0x500, 32, read(0x59bc19 + 4 * team, "B"), 0)]
         rings.append([dict(x=x, y=y, width=w, height=h), dict(x=tx, y=ty), team])
         outlines.append(quads.copy())
+    elif occupant == 6:
+        # Model 6 has its own outline. Use flag 2 for a fixed native control.
+        assert requests == [(0x1300, 32, read(0x59bc19 + 4 * team, "B"), 0)]
     else:
         assert not requests and not quads
     if not active or model != 4:
         assert not entries and not triangles
     elif team == player:
-        # The local branch can issue its own fill. Exclude it from this comparison.
         assert entries == [0x41f160]
+        resident = occupant if counted and kind and not (slot or retired) else 0
+        local_cases.append([dict(x=x, y=y, width=w, height=h), dict(x=tx, y=ty),
+                            team, resident, height])
+        local_fills.append(triangles.copy())
     else:
         assert entries == [0x41efb0]
         if fog and not seen:
@@ -172,15 +181,27 @@ for team in range(4):
     for dx in (0, 19200, 20479, 20480, 20992, -20399, -23000):
         run(65535, 38, dx, -1024, player=team, team=team, occupant=4, fog=True)
 
+assert read(0x5a7378, "B") == 1
+assert [read(0x5a7082 + i * 50, "B") for i in range(9)] == [0, 0, 4, 7, 5, 5, 8, 3, 0]
+for resident in (0, 4):
+    run(10542, 64735, -17, 0, height=63, **(local | dict(occupant=resident)))
+run(10542, 64735, -17, 0, height=63, counted=False, **local)
+for resident in range(1, 9):
+    for height in (-1, 0, 63, 255, 256, 409, 410, 512, 1023):
+        for dx in (0, 20480, -21999):
+            run(65535, 38, dx, -1024, player=resident % 4, team=resident % 4,
+                occupant=resident, height=height, fog=True)
+
 js = """
 import {lineQuad} from './app/lightning.ts'
-import {globeTowerFill,globeCircle,globePalette} from './app/globe.ts'
+import {globeTowerRadius,globeTowerFill,globeCircle,globePalette} from './app/globe.ts'
 import hud from './app/original-hud.json' with {type:'json'}
 import {readFileSync} from 'node:fs'
 const palette = readFileSync('public/original/landscape.bin')
 const [fans,rings] = JSON.parse(readFileSync(0,'utf8'))
-const result = fans.map(([view,pos,team])=>{
-  const {center, wedges, color} = globeTowerFill(view,pos,team)
+const result = fans.map(([view,pos,team,resident,height])=>{
+  const radius = resident === undefined ? undefined : globeTowerRadius(resident,height)
+  const {center, wedges, color} = globeTowerFill(view,pos,team,radius)
   const index = hud.alphaColors[color >> 4] * 4
   const argb = ((color & 15) * 16 << 24) | palette.readUIntBE(index,3)
   return wedges.map(([a,b])=>[a,b,center].map(p=>[p.x,p.y,argb >>> 0]))
@@ -195,13 +216,15 @@ for (const [view,pos,team] of rings) {
 console.log(JSON.stringify(result))
 """
 output = subprocess.run(["node", "--input-type=module", "-e", js], check=True,
-                        input=json.dumps([cases, rings]), text=True, capture_output=True,
+                        input=json.dumps([cases + local_cases, rings]), text=True, capture_output=True,
                         cwd=Path(__file__).resolve().parents[1])
 actual = json.loads(output.stdout)
-assert len(actual) == len(expected) + len(outlines)
-for case, native, port in zip(cases + rings, expected + outlines, actual):
+assert len(actual) == len(expected) + len(local_fills) + len(outlines)
+for case, native, port in zip(cases + local_cases + rings, expected + local_fills + outlines, actual):
     assert native == port, (case, len(native), len(port), native[:1], port[:1])
 print(json.dumps(dict(executable=identity["sha256"], cases=len(cases), controls=11,
+                      local_cases=len(local_cases), local_triangles=sum(map(len, local_fills)),
+                      local_sha256=hashlib.sha256(json.dumps(local_fills).encode()).hexdigest(),
                       rings=len(rings), quads=sum(map(len, outlines)),
                       outline_sha256=hashlib.sha256(json.dumps(outlines).encode()).hexdigest(),
                       triangles=sum(map(len, expected)),

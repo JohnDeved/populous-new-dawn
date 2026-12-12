@@ -3,6 +3,7 @@ import {
   globePalette,
   globeCircle,
   globeTowerFill,
+  globeTowerRadius,
   globeEffectFrame,
   globeFootprint,
   globeBuildingIcon,
@@ -263,8 +264,9 @@ export class GlobeRenderer extends THREE.Group {
       const tribe = tribeForTeam(b.team)
       if (!world.manaTribes[tribe]?.active) continue
       const position = nativePosition(world, b)
+      let resident = 0
       if (tribe === world.manaWorld.playerTribe) {
-        // 0041f160 checks only slot zero for the steady Preacher outline.
+        // 0041f160 checks slot zero directly for the steady Preacher outline.
         const first = b.admission?.occupants[0]
         const occupant = first && world.objectCells.objects.get(first)
         if (
@@ -273,27 +275,34 @@ export class GlobeRenderer extends THREE.Group {
           'class' in occupant &&
           occupant.class === 1 &&
           'model' in occupant &&
-          occupant.model === 4
+          typeof occupant.model === 'number'
         )
-          range(position, 0x500, tribe, null)
-        continue
+          resident = occupant.model
+      } else {
+        const cell = ((position.y & 65535) >> 9) * 128 + ((position.x & 65535) >> 9)
+        if (world.manaWorld.levelFlags & 4 && !(world.land.flags[cell] & 8)) continue
       }
-      // Fill each non-player fan in one operation to avoid seams along shared radii.
-      const cell = ((position.y & 65535) >> 9) * 128 + ((position.x & 65535) >> 9)
-      if (world.manaWorld.levelFlags & 4 && !(world.land.flags[cell] & 8)) continue
-      const fan = globeTowerFill(view, position, tribe)
-      if (!fan.wedges.length) continue
-      ctx.beginPath()
-      for (const [start, end] of fan.wedges) {
-        ctx.moveTo(fan.center.x, fan.center.y)
-        ctx.lineTo(start.x, start.y)
-        ctx.lineTo(end.x, end.y)
-        ctx.closePath()
+      // 0040b450 also requires a nonzero occupancy count for the fill.
+      const radius =
+        resident && b.admission?.inside
+          ? globeTowerRadius(resident, Math.round(b.foundation * 45))
+          : 0x400
+      const fan = globeTowerFill(view, position, tribe, radius)
+      // One fill avoids seams along shared radii. Range visibility is independent.
+      if (fan.wedges.length) {
+        ctx.beginPath()
+        for (const [start, end] of fan.wedges) {
+          ctx.moveTo(fan.center.x, fan.center.y)
+          ctx.lineTo(start.x, start.y)
+          ctx.lineTo(end.x, end.y)
+          ctx.closePath()
+        }
+        ctx.globalAlpha = ((fan.color & 15) * 16) / 255
+        ctx.fillStyle = color(hud.alphaColors[fan.color >> 4])
+        ctx.fill()
+        ctx.globalAlpha = 1
       }
-      ctx.globalAlpha = ((fan.color & 15) * 16) / 255
-      ctx.fillStyle = color(hud.alphaColors[fan.color >> 4])
-      ctx.fill()
-      ctx.globalAlpha = 1
+      if (resident === 4) range(position, 0x500, tribe, null)
     }
     if (this.spellRange)
       range(this.spellRange, this.spellRange.radius, this.spellRange.tribe, this.phase)
