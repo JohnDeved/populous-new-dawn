@@ -1,9 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { loadSceneFixture } from './support/bloodlust-scene.mjs'
+import { shiftVehicleInput } from './support/shift-vehicle-input.mjs'
 
-await loadSceneFixture()
-const { pointerDown, pointerUp, updateDrag } = await import('../app/scene-input-runtime.ts')
 const { createGameStore } = await import('../app/game-store.ts')
 const { allocatePersonOrder, attachPersonOrder } = await import('../app/person-orders.ts')
 const { orderEffects } = await import('../app/live-movement.ts')
@@ -28,27 +26,7 @@ function boarded(model = 1) {
   cancelInteraction(world)
   assert.deepEqual(world.selected, [])
   const [driver, other] = v.passengers.map(id => world.units.find(u => u.id === id))
-  const feedback = []
-  const scene = {
-    world,
-    renderer: { domElement: { setPointerCapture() {} } },
-    dragActive: { value: false },
-    selectionOverlay: { visible: false },
-    globeMotion: { dragging: false },
-    view: { angle: 0 },
-    pickUnit: () => null,
-    pick: () => browserPosition(v),
-    pickWorldObject: () => v,
-    picking: { pickPerson: () => null, pick: () => v.id },
-    updateDrag: event => updateDrag(scene, event),
-    onChange() {},
-    onSound: cue => feedback.push(['sound', cue]),
-    acknowledgePointer: id => feedback.push(['target', id]),
-  }
-  const event = { pointerId: 6, button: 0, shiftKey: true, clientX: 821, clientY: 362 }
-  const down = (extra = {}) => pointerDown(scene, { ...event, buttons: 1, ...extra })
-  const up = (extra = {}) => pointerUp(scene, { ...event, buttons: 0, ...extra })
-  return { scene, store, world, v, driver, other, feedback, down, up }
+  return { store, world, v, driver, other, ...shiftVehicleInput(world, v) }
 }
 
 for (const model of [1, 3])
