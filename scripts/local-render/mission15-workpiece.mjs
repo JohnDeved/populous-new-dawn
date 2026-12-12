@@ -152,12 +152,13 @@ export default async function workpiece({ page, output }) {
     () => window.testSceneRef.current?.world === window.testStore.getWorld()
   )
   await bindGame(page)
+  // Load restores the starting camera. A culled hull has no painter submission.
+  await faceDock()
   await page.waitForFunction(() => {
     const s = window.testScene,
       group = s.buildingMeshes.get(120)?.userData.boatWorkpiece
     return group && !!s.view.painter.source(group.children[0])
   })
-  await faceDock()
   const loaded = await capture('loaded')
   assert.equal(loaded.models.length, 1)
   assert.deepEqual(loaded.row, expected[loaded.row.turn - saved.turn])
