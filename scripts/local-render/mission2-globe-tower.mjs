@@ -119,8 +119,6 @@ export default async function ({ page, signal, output, receipt }) {
   assert.equal(icons.length, 1)
   assert.equal(paths.length, 32)
   for (let i = 0; i < 32; i++) assert.deepEqual(paths[i][2], paths[(i + 1) % 32][1])
-  assert.deepEqual(report.capture.fills, [
-    { count: 32, fill: '#2fab63', alpha: 48 / 255 },
-  ])
+  assert.deepEqual(report.capture.fills, [{ count: 32, fill: '#2fab63', alpha: 48 / 255 }])
   return { center, pos, turn, visible, icons, fills: report.capture.fills, triangles: paths.length }
 }
