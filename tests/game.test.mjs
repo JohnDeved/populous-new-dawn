@@ -706,11 +706,18 @@ test('vault discovery follows worship, door, entry and exit tasks', () => {
  assert.equal(w.gifts.length, 1);
  assert.equal(vault.active, false);
  assert.ok(shaman.vault, 'trigger deletion does not cancel the exit task');
- until(w, () => shaman.vault === null, 20);
+ const departureDeadline = w.turn + 20 * 12;
+ until(w, () => vault.morph?.to === 155, 20);
+ assert.equal(vault.model, 152);
+ assert.deepEqual(vault.morph, {from:153, to:155, started:w.turn, duration:40},
+  'closing uses the native base mesh with final target points');
+ const closing=w.turn;
+ until(w, () => shaman.vault === null, (departureDeadline - closing) / 12);
  assert.equal(w.buildingOrders.records[vaultOrder].references,0,'completion releases command 33');
  until(w, () => w.unlockedCamp, 8);
- assert.equal(vault.model, 152);
- assert.equal(vault.morph.to, 155, 'closing uses the native base mesh with final target points');
+ assert.equal(vault.model, 155, 'after the closing morph the Vault waits before sinking');
+ assert.equal(vault.morph, null);
+ assert.equal(vault.descent.wait, 104 - (w.turn - closing));
  assert.equal(w.sounds.filter(s => s.cue === 0x9f).length-openingSounds, 2);
  assert.equal(vault.uses, 1);
 });
