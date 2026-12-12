@@ -73,3 +73,56 @@ their exact hashes are in `decomp/exports.json`. Ghidra names and types may be i
 and its pseudocode is not recovered source. No repository-local executable or adjacent
 game data was available for a full runtime comparison. A fingerprinted browser-world
 probe and regression reach turn 121; they do not establish behavior beyond this slice.
+
+## Automatic Mission 2 Tower requests
+
+On main `fd1fa206d61dbdf5f46059c0d81817c66d13e8c5` the Chromium Mission 2
+selector reached Green producer 2 attempt six at completed turn 445. Tower
+22 held Warrior 21 and Tower 1023 was complete and empty. Nine free slots
+remained after the visit and there was no type 7. The earlier
+[P53 assessment](../../engineering/function-audit-p53.md) used the scheduler
+turn 444, before the simulation increments its published turn.
+
+Run `python -B scripts/check-native-m2-tower.py path/to/d3dpoptb.exe` with
+the D3D executable whose SHA-256 is
+`3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f`.
+The probe supplies the tribe, state word, lists, census and queue. Original
+instructions run without intercepted callbacks. Twelve producer cases cover
+the bit, duplicate, model, construction, signed occupancy, list order and
+full-Tower census decisions. A separate task uses supplied Brave, Warrior
+and Shaman records.
+
+- `004e5bf0` calls `004627f0` for bit 7 and excludes an active type 7.
+  The caller supplies the free slot. `004f5f70` at 004f5f78–004f6014 walks
+  +0x885 and +8. It skips non-Towers and state 1, comparing signed +0xa6
+  against capacity one. A full Tower requires a positive signed model-6
+  census at +0xa33 and a live occupant other than model 6.
+- `00462790` writes type 7 with the chosen target and zero model argument.
+  `004c8910` then stores 6 and 4 (Firewarrior and Preacher), tries selection
+  and releases the lock on failure. With the supplied people this visits
+  0 → 3 → 7 → free. Explicit startup model 3 still requests only a Warrior.
+- `node scripts/check-browser-m2-tower.mjs OUTPUT` against POPULOUS_URL opens
+  the unlocked selector, settles the opening and controls time and camera.
+  Green requests 1023 at 445 and saves under the lock at 447. A menu load
+  restores that selection. The task finds nobody, releases at 449, retires
+  by 451 and retries at 509. Warrior 21 stays in Tower 22. No actors or
+  orders are supplied by this browser run. Only controlled unit tests add
+  model 4 or 6 to observe real order 8 and eventual admission.
+
+Run `node --experimental-strip-types --test --test-concurrency=1 tests/mission2-*.test.mjs tests/ai-response-task.test.mjs`.
+Sharing the dispatch queue changes downstream simulation timing. Clearing
+only bit 7 after startup reproduces the previous lone defender's death
+without credit at 3908, the paired attack's casualty at 3300 and replacement
+training at 6728. With automatic staffing the lone defender earns one kill
+at 3533 before falling at 3675. The paired attack kills the targeted raider
+at 3357. In the separate replacement scenario Green has ten people at
+script turn 6791 and no request. After population recovers, the next visit
+at 6855 issues the replacement request, visible at 6856. Both paths check
+real training and replacement. The isolated construction fixture disables
+the independent type 7 and type 9 producers.
+
+This verifies the request and empty selection under controlled native inputs.
+The browser's retained building list, census and shared task dispatcher
+determine its schedule. Original campaign turns, full combat outcomes,
+selection among competing specialists, all ejection paths and pixels remain
+unverified. The producer binding is limited to Mission 2 Green.

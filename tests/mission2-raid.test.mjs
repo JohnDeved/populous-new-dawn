@@ -18,9 +18,11 @@ function stepUntil(w, ready, limit) {
   assert.ok(ready(), `condition timed out at turn ${w.turn}`)
 }
 
-function launchObservedRaid() {
+function launchObservedRaid(automaticStaffing = true) {
   const w = createWorld(2)
   stepUntil(w, () => w.turn >= 70, 1000)
+  // Keep the original schedule as a control alongside the stock producer table.
+  if (!automaticStaffing) w.ai.states &= ~128
 
   select(w, 'brave')
   assert.ok(placeBuilding(w, 'camp', { x: -99, z: -105 }))
@@ -139,8 +141,8 @@ test('Mission 2 naturally earns Matak kills and launches the organized raid', ()
   launchObservedRaid()
 })
 
-test('a lone Warrior now falls to the original raid without earning kill credit', () => {
-  const { w, raid, originalMembers, originalUnits, registeredOwner } = launchObservedRaid()
+test('a lone Warrior falls to the original raid without earning kill credit when automatic Tower staffing is off', () => {
+  const { w, raid, originalMembers, originalUnits, registeredOwner } = launchObservedRaid(false)
   select(w, 'warrior')
   const defender = w.units.find(unit => unit.id === w.selected[0])
   assert.ok(defender)
@@ -156,9 +158,39 @@ test('a lone Warrior now falls to the original raid without earning kill credit'
   for (const id of originalMembers) assert.equal(registeredOwner(id).unit, originalUnits.get(id))
 })
 
-test('Mission 2 combat casualty removes only the dead original owner and credits its death tick', () => {
+test('with automatic Tower staffing a lone Warrior earns exactly one kill before falling', () => {
   const { w, raid, originalMembers, originalUnits, registeredOwner } = launchObservedRaid()
-  // The lone Warrior loses above. Send the first two trained Warriors
+  select(w, 'warrior')
+  const defender = w.units.find(unit => unit.id === w.selected[0])
+  assert.ok(defender)
+  setSelection(w, [defender.id])
+  const [first, second] = originalMembers, target = originalUnits.get(first)
+  const credits = w.killCredits[0][3]
+  assert.ok(command(w, target))
+  stepUntil(w, () => w.turn === 3532, 5000)
+  assert.ok(target.hp > 0)
+  assert.equal(target.fight?.opponent, defender.id)
+  assert.equal(w.killCredits[0][3], credits)
+  tick(w, 1 / 12)
+  assert.equal(target.hp, 0)
+  assert.equal(w.units.includes(target), false)
+  assert.equal(w.objectCells.objects.has(first), false)
+  assert.equal(w.killCredits[0][3], credits + 1)
+  stepUntil(w, () => defender.hp <= 0, 5000)
+  assert.equal(w.turn, 3675)
+  assert.equal(w.units.includes(defender), false)
+  assert.equal(w.objectCells.objects.has(defender.id), false)
+  assert.equal(w.killCredits[0][3], credits + 1)
+  assert.deepEqual(raid.members, originalMembers)
+  assert.equal(registeredOwner(second).unit, originalUnits.get(second))
+})
+
+test('Mission 2 combat casualty removes only the dead original owner and credits its death tick', () => casualtyCredit(true, 3357))
+test('without automatic Tower staffing the original casualty is still credited at 3300', () => casualtyCredit(false, 3300))
+
+function casualtyCredit(staffing, deathTurn) {
+  const { w, raid, originalMembers, originalUnits, registeredOwner } = launchObservedRaid(staffing)
+  // Send the first two trained Warriors
   // against the same target without supplying health, cohort or combat.
   select(w, 'warrior')
   setSelection(w, w.selected.slice(0, 2))
@@ -195,11 +227,11 @@ test('Mission 2 combat casualty removes only the dead original owner and credits
     }
   }
   assert.equal(casualty, originalMembers[0], 'the targeted original member must be the casualty')
-  assert.equal(w.turn, 3300)
+  assert.equal(w.turn, deathTurn)
   assert.equal(raid.phase, 16)
   assert.deepEqual(fallbacks, [14], 'the casualty does not send the original cohort back to regroup')
   assert.ok(raid.flags & 1)
-})
+}
 
 test('Mission 2 checkpoints retain kill ownership from the old red slot', () => {
   const saved = structuredClone(createWorld(2))

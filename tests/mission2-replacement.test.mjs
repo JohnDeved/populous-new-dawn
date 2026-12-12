@@ -4,7 +4,10 @@ import { command, createWorld, placeBuilding, select, setSelection, tick } from 
 import { currentPersonOrder } from '../app/person-orders.ts'
 import { wrappedDistance } from '../app/world-coordinates.ts'
 
-test('Mission 2 explicitly trains replacement Warriors after natural combat despite zero producer preferences', () => {
+test('Mission 2 explicitly trains replacement Warriors after natural combat despite zero producer preferences', () => replacement(true))
+test('without automatic Tower staffing the earlier replacement order still arrives at 6728', () => replacement(false))
+
+function replacement(staffing) {
   const world = createWorld(2)
   const originalBuildings = new Set(world.buildings.map(building => building.id))
   const until = (predicate, limit = 10000) => {
@@ -14,6 +17,7 @@ test('Mission 2 explicitly trains replacement Warriors after natural combat desp
   const people = team => world.units.filter(unit => unit.team === team && unit.hp > 0)
   const warriors = team => people(team).filter(unit => unit.kind === 'warrior')
   until(() => world.turn >= 70, 1000)
+  if (!staffing) world.ai.states &= ~128
   // The autonomous home Tower is now live. Prepare an army through the ordinary
   // housing/population/training loop before confronting both defended areas.
   for (const [x, z] of [[-96, -120], [-88, -116], [-88, -108]]) {
@@ -70,7 +74,18 @@ test('Mission 2 explicitly trains replacement Warriors after natural combat desp
   // Physical Vault collision changes the assault's collateral losses. Let the
   // surviving occupied Huts regrow naturally; do not lower the script's gate.
   until(() => people('green').length > 10, 4096)
+  if (staffing) {
+    // At the next EVERY 63 OFFSET 54 visit combat has reduced Green to ten.
+    // The script must skip this visit and wait for an actual birth.
+    until(() => world.turn === 6791, 64)
+    assert.equal(people('green').length, 10)
+    assert.equal(warriors('green').length, 0)
+    tick(world, 1 / 12)
+    assert.ok(!world.ai.tasks.some(task => task.flags & 1 && task.type === 6))
+    until(() => people('green').length > 10, 63)
+  }
   until(() => world.ai.tasks.some(task => task.flags & 1 && task.type === 6 && task.target === matakCamp.id), 64)
+  assert.equal(world.turn, staffing ? 6856 : 6728)
   const request = world.ai.tasks.find(task => task.flags & 1 && task.type === 6 && task.target === matakCamp.id)
   assert.ok(people('green').length > 10)
   assert.ok(warriors('green').length < 2)
@@ -85,4 +100,4 @@ test('Mission 2 explicitly trains replacement Warriors after natural combat desp
   assert.ok(warriors('green').length >= 2)
   assert.deepEqual(world.ai.attributes.slice(5, 9), [0, 0, 0, 0])
   assert.equal(world.status, 'playing')
-})
+}

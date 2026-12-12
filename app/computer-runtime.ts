@@ -69,6 +69,7 @@ import {
   requestConstruction,
   requestEarlyResponseTask,
   requestPreacherTask,
+  requestTowerStaffing,
   requestTraining,
   stepAttackTask,
   stepEarlyResponseTask,
@@ -1835,6 +1836,32 @@ function stepBoatStaffing(w: World, tribe: number, index: number) {
   }
 }
 
+// 004e5bf0 / 004f5f70. Use the same retained +0x885 list as the radius
+// update. Mission 2's startup command requests a Warrior separately.
+function requestMission2Tower(w: World, tribe: number) {
+  const { ai } = w
+  if (!(ai.states & 128) || ai.tasks.some(t => t.flags & 1 && t.type === 7)) return false
+  if (!knownConstructionHistory(w)) return false
+  for (const tower of ai.constructionBuildings!) {
+    if (
+      tower.kind !== 'tower' ||
+      tower.team !== campaignTeam(w, tribe) ||
+      tower.hp <= 0 ||
+      tower.progress !== 1
+    )
+      continue
+    const entry = buildingAdmission(w, tower)
+    if ((entry.inside << 24) >> 24 >= rules.buildingCapacity[4]) {
+      if (!campaignPersonCount(w, tribe, 6)) continue
+      const occupant = w.units.find(u => u.id === entry.occupants[0] && u.hp > 0)
+      if (!occupant || nativePersonModel(occupant) === 6) continue
+    }
+    requestTowerStaffing(ai, tower.id, 0)
+    return true
+  }
+  return false
+}
+
 export function stepComputerTasks(w: World, tribe: number) {
   const level = missionData(w.outcome.level).level
   const earlyResponse = w.outcome.level >= 1 && w.outcome.level <= 3
@@ -1895,6 +1922,8 @@ export function stepComputerTasks(w: World, tribe: number) {
               w.ai.states,
               w.units.filter(u => u.hp > 0 && u.team === 'wild').length
             )
+          if (id === 2 && w.outcome.level === 2 && tribe === 3)
+            return requestMission2Tower(w, tribe)
           if (id === 3) return produceMissionTraining(w, tribe)
           if (id === 4 && redWorkshop) return requestMission19Boat(w, tribe)
           // Other producer bodies remain
@@ -1962,6 +1991,14 @@ export function stepComputerTasks(w: World, tribe: number) {
       return
     }
     if (task.type === 7) {
+      // 004c8910 uses models 6 and 4 for an automatic request. Explicit
+      // script requests supply the same model for both comparisons.
+      const model = task.requested || 6,
+        alternative = task.requested || 4,
+        keep = (u: Unit) => {
+          const occupant = nativePersonModel(u)
+          return occupant === model || occupant === alternative || isShaman(u)
+        }
       const target = w.buildings.find(
           building =>
             building.id === task.target &&
@@ -1981,7 +2018,7 @@ export function stepComputerTasks(w: World, tribe: number) {
         task.phase = 2
         for (const id of occupants) {
           const unit = w.units.find(unit => unit.id === id && unit.hp > 0)
-          if (unit && (nativePersonModel(unit) === task.requested || isShaman(unit))) {
+          if (unit && keep(unit)) {
             task.phase = 7
             return
           }
@@ -1998,8 +2035,8 @@ export function stepComputerTasks(w: World, tribe: number) {
           current = computerSelectionWorld(w, tribe),
           [id] = selectComputerPeople(
             current.world,
-            task.requested,
-            task.requested,
+            model,
+            alternative,
             target.id,
             1,
             destination,
@@ -2046,8 +2083,7 @@ export function stepComputerTasks(w: World, tribe: number) {
         task.phase = 6
         for (const id of buildingAdmission(w, target).occupants.filter(Boolean)) {
           const unit = w.units.find(unit => unit.id === id && unit.hp > 0)
-          if (unit && nativePersonModel(unit) !== task.requested && !isShaman(unit))
-            ejectComputerOccupant(w, id)
+          if (unit && !keep(unit)) ejectComputerOccupant(w, id)
         }
         return
       }
