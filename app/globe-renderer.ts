@@ -3,6 +3,7 @@ import {
   globePalette,
   globeCircle,
   globeTowerFill,
+  globeTowerRadius,
   globeEffectFrame,
   globeFootprint,
   globeBuildingIcon,
@@ -21,6 +22,7 @@ import { tribeForTeam } from './world-types.ts'
 import { nativeUnitModel } from './unit-kinds.ts'
 import hud from './original-hud.json'
 import effects from './original-effects.json'
+import { firewarriorCircleLength } from './melee-engagement.ts'
 import { lineQuad } from './lightning.ts'
 
 // 0x5168e0: draw the four one-pixel strips inside the rectangle.
@@ -244,40 +246,82 @@ export class GlobeRenderer extends THREE.Group {
         ctx.stroke()
       }
     }
-    // 0041d730 walks active non-player Towers before spell range and cells.
-    // Fill each fan in one operation to avoid seams along shared radii.
+    const range = (
+      origin: { x: number; y: number },
+      radius: number,
+      tribe: number,
+      phase: number | null
+    ) => {
+      const fill = color(globePalette.tribes[tribe])
+      for (const line of globeCircle(view, origin, radius, phase)) {
+        ctx.globalAlpha = line.alpha / 255
+        polygon(lineQuad(line), fill, false)
+      }
+      ctx.globalAlpha = 1
+    }
+    const buildings = new Map(
+      world.buildings.map(b => [b.id, { id: b.id, kind: b.kind, tribe: tribeForTeam(b.team) }])
+    )
+    // 0041d730 walks active Towers before spell range and cells.
     for (const b of world.buildings) {
       if (b.kind !== 'tower' || b.hp <= 0 || b.progress < 1) continue
       const tribe = tribeForTeam(b.team)
-      if (tribe === world.manaWorld.playerTribe || !world.manaTribes[tribe]?.active) continue
+      if (!world.manaTribes[tribe]?.active) continue
       const position = nativePosition(world, b)
-      const cell = ((position.y & 65535) >> 9) * 128 + ((position.x & 65535) >> 9)
-      if (world.manaWorld.levelFlags & 4 && !(world.land.flags[cell] & 8)) continue
-      const fan = globeTowerFill(view, position, tribe)
-      if (!fan.wedges.length) continue
-      ctx.beginPath()
-      for (const [start, end] of fan.wedges) {
-        ctx.moveTo(fan.center.x, fan.center.y)
-        ctx.lineTo(start.x, start.y)
-        ctx.lineTo(end.x, end.y)
-        ctx.closePath()
+      let resident = 0,
+        outline = 0
+      if (tribe === world.manaWorld.playerTribe) {
+        // 0041f160 uses the first resident for both specialist outlines.
+        const first = b.admission?.occupants[0]
+        const occupant = first && world.objectCells.objects.get(first)
+        if (
+          occupant &&
+          !(occupant.flags2 & 1) &&
+          'class' in occupant &&
+          occupant.class === 1 &&
+          'model' in occupant &&
+          typeof occupant.model === 'number'
+        ) {
+          resident = occupant.model
+          if (resident === 4) outline = 0x500
+          if (resident === 6) {
+            // 0040a3f0 checks the person’s current cell, independently of admission.
+            const cell = ((occupant.y & 65535) >> 9) * 128 + ((occupant.x & 65535) >> 9)
+            const inTower =
+              !!(world.land.flags[cell] & 0x200) &&
+              buildings.get(world.land.buildingIds[cell] & 1023)?.kind === 'tower'
+            outline = firewarriorCircleLength(occupant.h, inTower, world.manaWorld.gameFlags) << 8
+          }
+        }
+      } else {
+        const cell = ((position.y & 65535) >> 9) * 128 + ((position.x & 65535) >> 9)
+        if (world.manaWorld.levelFlags & 4 && !(world.land.flags[cell] & 8)) continue
       }
-      ctx.globalAlpha = ((fan.color & 15) * 16) / 255
-      ctx.fillStyle = color(hud.alphaColors[fan.color >> 4])
-      ctx.fill()
-      ctx.globalAlpha = 1
-    }
-    if (this.spellRange) {
-      for (const line of globeCircle(view, this.spellRange, this.spellRange.radius, this.phase)) {
-        ctx.globalAlpha = line.alpha / 255
-        polygon(lineQuad(line), color(globePalette.tribes[this.spellRange.tribe]), false)
+      // 0040b450 also requires a nonzero occupancy count for the fill.
+      const radius =
+        resident && b.admission?.inside
+          ? globeTowerRadius(resident, Math.round(b.foundation * 45))
+          : 0x400
+      const fan = globeTowerFill(view, position, tribe, radius)
+      // One fill avoids seams along shared radii. Range visibility is independent.
+      if (fan.wedges.length) {
+        ctx.beginPath()
+        for (const [start, end] of fan.wedges) {
+          ctx.moveTo(fan.center.x, fan.center.y)
+          ctx.lineTo(start.x, start.y)
+          ctx.lineTo(end.x, end.y)
+          ctx.closePath()
+        }
+        ctx.globalAlpha = ((fan.color & 15) * 16) / 255
+        ctx.fillStyle = color(hud.alphaColors[fan.color >> 4])
+        ctx.fill()
+        ctx.globalAlpha = 1
       }
-      ctx.globalAlpha = 1
+      if (outline) range(position, outline, tribe, null)
     }
+    if (this.spellRange)
+      range(this.spellRange, this.spellRange.radius, this.spellRange.tribe, this.phase)
     this.buildingIcons.clear()
-    const buildings = new Map(
-      world.buildings.map(b => [b.id, { id: b.id, tribe: tribeForTeam(b.team) }])
-    )
     for (let cell = 0; cell < world.land.flags.length; cell++) {
       const flags = world.land.flags[cell]
       if (!(flags & 0x680)) continue

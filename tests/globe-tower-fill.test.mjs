@@ -92,7 +92,14 @@ test('Mission 2 draws the Green Tower area before its existing icon, once per fr
   assert.equal(draw(), 0)
   world.manaTribes[3].active = true
   world.manaWorld.playerTribe = 3
-  assert.equal(draw(), 0, 'the non-player pass must not draw local coverage')
+  world.land.flags[cell] &= ~8
+  assert.equal(draw(), 32, 'the local pass ignores fog and draws one empty Tower area')
+  world.land.flags[cell] |= 8
+  assert.equal(draw(), 32, 'the non-player pass must not duplicate local coverage')
+  assert.deepEqual(
+    draws.filter(([kind]) => kind === 'fill'),
+    [['fill', 'rgb(47,171,99)', 48 / 255]]
+  )
   world.manaWorld.playerTribe = 0
   tower.progress = 0.5
   assert.equal(draw(), 0)
