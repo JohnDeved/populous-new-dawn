@@ -244,13 +244,41 @@ export class GlobeRenderer extends THREE.Group {
         ctx.stroke()
       }
     }
-    // 0041d730 walks active non-player Towers before spell range and cells.
-    // Fill each fan in one operation to avoid seams along shared radii.
+    const range = (
+      origin: { x: number; y: number },
+      radius: number,
+      tribe: number,
+      phase: number | null
+    ) => {
+      const fill = color(globePalette.tribes[tribe])
+      for (const line of globeCircle(view, origin, radius, phase)) {
+        ctx.globalAlpha = line.alpha / 255
+        polygon(lineQuad(line), fill, false)
+      }
+      ctx.globalAlpha = 1
+    }
+    // 0041d730 walks active Towers before spell range and cells.
     for (const b of world.buildings) {
       if (b.kind !== 'tower' || b.hp <= 0 || b.progress < 1) continue
       const tribe = tribeForTeam(b.team)
-      if (tribe === world.manaWorld.playerTribe || !world.manaTribes[tribe]?.active) continue
+      if (!world.manaTribes[tribe]?.active) continue
       const position = nativePosition(world, b)
+      if (tribe === world.manaWorld.playerTribe) {
+        // 0041f160 checks only slot zero for the steady Preacher outline.
+        const first = b.admission?.occupants[0]
+        const occupant = first && world.objectCells.objects.get(first)
+        if (
+          occupant &&
+          !(occupant.flags2 & 1) &&
+          'class' in occupant &&
+          occupant.class === 1 &&
+          'model' in occupant &&
+          occupant.model === 4
+        )
+          range(position, 0x500, tribe, null)
+        continue
+      }
+      // Fill each non-player fan in one operation to avoid seams along shared radii.
       const cell = ((position.y & 65535) >> 9) * 128 + ((position.x & 65535) >> 9)
       if (world.manaWorld.levelFlags & 4 && !(world.land.flags[cell] & 8)) continue
       const fan = globeTowerFill(view, position, tribe)
@@ -267,13 +295,8 @@ export class GlobeRenderer extends THREE.Group {
       ctx.fill()
       ctx.globalAlpha = 1
     }
-    if (this.spellRange) {
-      for (const line of globeCircle(view, this.spellRange, this.spellRange.radius, this.phase)) {
-        ctx.globalAlpha = line.alpha / 255
-        polygon(lineQuad(line), color(globePalette.tribes[this.spellRange.tribe]), false)
-      }
-      ctx.globalAlpha = 1
-    }
+    if (this.spellRange)
+      range(this.spellRange, this.spellRange.radius, this.spellRange.tribe, this.phase)
     this.buildingIcons.clear()
     const buildings = new Map(
       world.buildings.map(b => [b.id, { id: b.id, tribe: tribeForTeam(b.team) }])
