@@ -39,3 +39,26 @@ The portable test also holds a Brave in the selection across admission and
 checks the same selection array on a second visit. Removing the Vault model
 is a supplied invalid-target control. This scope excludes full original
 campaign input, scripted takeovers and unrelated spell eligibility.
+
+## Campaign regression routes
+
+At the fixed Mission 3 start on turn 256 the Temple unlocks on turn
+1328, two visits before the end of closing. Attempting to select the
+Shaman immediately leaves an empty roster. A successful command return
+alone does not prove that the Shaman received an order.
+
+The defense check waits for command 33 to end. The sermon check waits
+for selection eligibility and advances ten ordinary turns during departure
+before sending the Shaman home. Both verify actual selection. The wait
+keeps an authored listener, natural conversion, a moving replacement with
+changing flash height and a separate interrupted control on the same route.
+The conversion control now runs for 206 turns from 2930 through 3136.
+No actor, task, timer or random state is changed to obtain this route.
+
+The Mission 6 marker test still earns Convert on 566 and targets 219.
+With the closing stop, the Shaman is at (39.17578125, -85.16796875)
+on conversion at 578, previously (38.671875, -84.9921875) at 580.
+The raid still appears on 6767. Green Shaman 9 allocates Bridge on
+7189 instead of 7252 and the terrain settles 71 turns later in both
+runs. These are deterministic browser model timings. This comparison
+does not measure original campaign timing or change the Convert AI.

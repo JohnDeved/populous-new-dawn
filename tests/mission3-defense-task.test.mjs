@@ -272,9 +272,11 @@ test('ordinary Temple acquisition and Preacher intrusion recruit a real Chumara 
   const shaman = world.units.find(u => u.team === 'blue' && u.kind === 'shaman')
   assert.ok(command(world, world.shrines.find(s => s.kind === 'vault')))
   until(() => world.unlockedTemple)
+  until(() => currentPersonOrder(world.buildingOrders, shaman.native)?.model !== 33)
   // Return the Shaman through ordinary input so the intruding Preacher owns the
   // enemy scan; leaving the Shaman at the Vault legitimately changes priority.
   setSelection(world, [shaman.id])
+  assert.deepEqual(world.selected, [shaman.id])
   assert.ok(command(world, { x: 35, z: 81 }))
   select(world, 'brave')
   assert.ok(placeBuilding(world, 'temple', { x: 24, z: 70 }))
