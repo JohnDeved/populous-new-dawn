@@ -218,6 +218,19 @@ export interface GlobeMotion {
   press: Point
   velocity: Point
   dragging: boolean
+  recenter?: { delta: Point; remaining: number; frames: number; previousDuration: number }
+}
+
+// 0x41d2e0 uses even center bytes and the full picked bytes. Preserve
+// truncation on each axis: draw_globe never snaps to the picked coordinates.
+export function globeRecenterDelta(view: GlobeView, hit: Point, frames: number): Point {
+  function step(center: number, picked: number) {
+    let distance = ((picked >>> 8) & 255) - ((center >>> 8) & 254)
+    if (distance > 128) distance -= 256
+    if (distance < -128) distance += 256
+    return Math.trunc((distance * 256) / frames)
+  }
+  return { x: step(view.x, hit.x), y: step(view.y, hit.y) }
 }
 
 // 0x42d1f0 only grabs the visible disc; a miss leaves existing motion intact.
