@@ -9417,11 +9417,16 @@
       "sources": [
         "app/world-turn.ts",
         "app/game-clock.ts",
-        "app/campaign-message-modal.ts"
+        "app/campaign-message-modal.ts",
+        "app/building-panels.ts"
       ],
       "evidence": [
         "decomp/generated/004a5590.c",
-        "scripts/check-native-tribe-turns.py"
+        "scripts/check-native-tribe-turns.py",
+        "scripts/check-native-building-panel-clock.py",
+        "scripts/check-browser-building-panel-clock.mjs",
+        "tests/building-panel-identity.test.mjs",
+        "decomp/research/building-panel-clock.md"
       ],
       "limits": "Live native-order pre-turn gates and pause predicates are retained; original global active object list/time/interruption ownership is not fully reproduced."
     },

@@ -12,6 +12,7 @@ export interface GameClock extends TurnObserver {
   templeVisit?: () => void
   nextModelVisit?: number
   modelFrame?: number
+  pausedPanelTurns?: number
   presentationHidden?: () => boolean
   // One original draw-loop iteration (main_3 0x4a4450 -> draw_main). The
   // original keeps drawing while paused (land_flags_1 & 2); only 0x4ee770's
@@ -101,6 +102,15 @@ export function advanceGame(
         untilTurn,
         untilDraw
       )
+    // Offline 0043e871 counts command visits even when 004ec6f0 skips
+    // object work. Keep only the extra panel phase outside saved simulation.
+    if (
+      clock.pausedPanelTurns !== undefined &&
+      (!active || w.land.landFlags & 2) &&
+      !clock.presentationHidden?.()
+    ) {
+      clock.pausedPanelTurns += elapsed * w.speed * TURNS_PER_SECOND
+    }
     const previousTurn = w.turn
     try {
       if (active) tick(w, elapsed * w.speed, phase.observer, metrics)
