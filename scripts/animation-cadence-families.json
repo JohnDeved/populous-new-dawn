@@ -456,13 +456,16 @@
       "id": "frontend-menu-glow",
       "group": "ui",
       "family": "main menu glow",
-      "browserRule": "(f + 1) % 8 per setInterval(101 ms), about 9.9 fps wall",
-      "browserFps": 9.9,
-      "nativeRule": "not traced",
+      "browserRule": "one pointer glow step when elapsed > 100 ms, at most 1000/101 Hz",
+      "browserFps": 9.900990099009901,
+      "nativeRule": "004591dd gates on pointer mode, 004591fd holds through 100 ms and increments once after",
+      "nativeFps": 9.900990099009901,
+      "nativeEvidence": "decomp/research/frontend-menu-static/README.md",
+      "note": "Nominal maximum at integer clock samples. Actual draw timing and initial phase are separate.",
       "anchors": [
         {
           "file": "app/original-main-menu.tsx",
-          "pattern": "101"
+          "pattern": "time > last \\+ 100"
         }
       ]
     },

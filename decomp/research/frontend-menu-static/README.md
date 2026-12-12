@@ -33,3 +33,38 @@ Text00459d00 applies per-glyph xDraw=x-((pointerX-(shadowGlyphWidth>>1)-x)>>5), 
 
 ## Added raw excerpts
 00458790 initialization and bank1-loader caller;00459940 bank loader;00459100 background and composition;00458d6d pointer-mode restoration;0045a935 keyboard/menu-mode clearing;00459d00 glyph shadow;004fe270 glyph advance. Background selector caller00458835 pushes1 then0045883d calls00459940. Loader picks table005d71f0+index*16 and reads0x4b000 background bytes,0x400 palette bytes,0x4000 fade bytes,0x10000 ghost bytes.
+
+## Pointer glow on return from keyboard navigation (#214)
+
+The original [draw instructions](0x459140.txt) at 004591dd skip both
+clock reads in keyboard mode. The comparison at 004591fd holds through
+100 ms. A later draw advances once, stores the second clock reading
+and wraps at the mask count. This gives a maximum of 1000/101 frames
+per second for integer millisecond samples. It does not imply a fixed
+original display rate.
+
+Run `python -B scripts/check-native-frontend-glow.py EXE` with the
+documented D3D executable. The probe supplies mode, mask headers,
+positions and clock returns. Each of the eight starting frames takes
+eleven visits. It stops before the mask draw or at the keyboard skip.
+The real branch selects the 128-pixel mask at (57,196) for the pointer
+at (121,260). Original input dispatch and compositing are outside this run.
+
+At `0d4f18e34a0a200d760bc1a33a63e5f33dfa4e14`, Main menu showed
+frame 2 before ArrowDown. After 416 ms of keyboard mode and a one-pixel
+move, the first pointer redraw still showed 2. The old interval retained
+its own deadline. The new timer and pointer redraw share the last
+advance time. The same interaction showed 3 immediately on return
+and 4 after the next interval. Stalled draws never replay missed frames.
+A separate regression supplies 101 and 103 ms for the two reads. The
+next draw holds at 203 and advances at 204, preserving the second stamp.
+
+Run `node --test tests/frontend-wide-pointer.test.mjs tests/frontend-badges.test.mjs`
+for boundary, reduced motion, Credits, leave and cleanup controls.
+Run `POPULOUS_URL=http://127.0.0.1:4357 node scripts/check-browser-frontend-glow.mjs OUTPUT`
+on a local rendered server. It takes the visible startup path, controls
+time with Playwright, and reads all 640 × 480 background canvas pixels.
+Each sample must identify exactly one of the eight existing masks or the
+unlit frame using the menu compositor. The full cycle tests the 100 and
+101 ms boundaries. The opening phase can vary between launches. This is
+a timing check using the port's own palette and masks.

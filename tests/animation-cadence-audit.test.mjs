@@ -135,6 +135,9 @@ test('the shipped audit has no stale anchors and every row has a known status', 
   for (const row of report.rows) assert.ok(['mismatched', 'unknown', 'matched', 'not-applicable'].includes(row.status), row.id)
   assert.equal(report.rates[1].presentation, 24)
   assert.equal(report.rates[1].logical, 12)
+  const glow = report.rows.find(row => row.id === 'frontend-menu-glow')
+  assert.equal(glow.status, 'matched')
+  assert.equal(glow.browser.fps, 1000 / 101)
   // The descriptor-aware fallback keeps every reachable legacy Firewarrior row matched.
   const firewarrior = report.rows.filter(row => /^legacy-unit\/(blue|red)-firewarrior\//.test(row.id) && row.status !== 'not-applicable')
   assert.ok(firewarrior.length >= 20)
