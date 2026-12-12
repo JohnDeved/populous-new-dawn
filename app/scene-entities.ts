@@ -513,7 +513,7 @@ export function animatePerson(
     // Selection ownership currently comes from the browser command list.
     const r = selectionArrow(
       {
-        owner: g.userData.owner,
+        owner: g.userData.realOwner,
         player: 0,
         type: 1,
         selectionFlags:
@@ -667,6 +667,8 @@ export function updateUnitsFrame(scene: GameScene) {
         // 00468ca8 tests the object turn at 0089d188 during the countdown.
         target !== owner && (!(disguise & 63) || !(scene.world.turn & 2)) ? target : owner,
       renderTeam = teamForTribe(apparent)
+    // 00468cd8 preserves the actual tribe for the arrow and Quote gauge.
+    g.userData.realOwner = owner
     g.userData.owner = apparent
     g.userData.depthBias =
       animationSource && animationSource.flags3 & 0x400
@@ -763,7 +765,7 @@ export function updateUnitsFrame(scene: GameScene) {
       }
     const gauge = unitHealthGauge({
       enabled: !!showHealth,
-      owner: g.userData.owner,
+      owner,
       player: 0,
       type: 1,
       flags3: animationSource?.flags3 ?? 0,

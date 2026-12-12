@@ -6255,7 +6255,7 @@
     {
       "address": "004673b0",
       "status": "partial",
-      "scope": "Emit the direction-zero selection edge and select the battlefield Spy disguise palette",
+      "scope": "Emit the direction-zero selection edge and separate Spy sprite colors from overlay ownership",
       "sources": [
         "app/drag-border.ts",
         "app/drag-overlay.ts",
@@ -6266,12 +6266,14 @@
         "decomp/research/spy-palette-clock.md",
         "scripts/check-native-spy-palette.py",
         "scripts/check-browser-spy-palette.mjs",
+        "scripts/check-browser-spy-overlays.mjs",
+        "tests/follower-source-consumer.test.mjs",
         "tests/animation-source-render-view.test.mjs",
         "scripts/check-native-drag-border.py",
         "tests/fixtures/drag-border.json",
         "tests/live-selection-native-edge.test.mjs"
       ],
-      "limits": "The Spy probe stops before layer lookup. The retained original polygon dispatcher emits type 0x1c edge vertices with a supplied cache. The actual browser overlay CPU adapter reproduces one compared lower-half tile-23 edge after normalized clip/atlas transforms, with the clipped triangle and camera supplied. Not raw drag input, mesh generation, corners, other renderer classes, ordering, GPU output or full raster dispatch."
+      "limits": "The Spy probe skips layer lookup and tests the two owner gates separately. M17 selects a trained Spy and supplies half health while paused. The retained original polygon dispatcher emits type 0x1c edge vertices with a supplied cache. The actual browser overlay CPU adapter reproduces one compared lower-half tile-23 edge after normalized clip/atlas transforms, with the clipped triangle and camera supplied. Not raw drag input, mesh generation, corners, other renderer classes, ordering, GPU output or full raster dispatch."
     },
     {
       "address": "0046c340",

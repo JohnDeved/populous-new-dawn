@@ -1,7 +1,8 @@
 """Exercise 004673b0's battlefield palette choice before sprite submission.
 
 Run with d3dpoptb.exe. Supply the selected person, render flags, camera
-and clocks. Stop after the owner is stored, before sprite layer lookup.
+and clocks. Skip sprite submission between the palette, health and arrow
+branches. Stop at each ownership decision before submitting any artwork.
 """
 import struct
 import sys
@@ -57,6 +58,9 @@ for owner in range(4):
                     write(0x89d184, 'I', turn ^ 2)
                     write(0x897981, 'I', turn ^ 3)
                     write(stack + 0x44, 'I', 0xffffffff)
+                    write(stack + 0x7c, 'I', 0)
+                    write(person + 0x7a, 'B', 128)
+                    write(0x87ca1c, 'I', 8)
                     cpu.reg_write(UC_X86_REG_ESP, stack)
                     cpu.emu_start(0x468c37, 0x468d08, count=100)
                     assert cpu.reg_read(UC_X86_REG_EIP) == 0x468d08
@@ -64,5 +68,16 @@ for owner in range(4):
                     actual, = struct.unpack('<I', cpu.mem_read(stack + 0x44, 4))
                     expected = target if flagged and (not remaining or not (turn & 2)) else owner
                     assert actual == expected, (owner, flagged, target, remaining, turn, actual)
+                    # Keep both outputs from the original palette branch. Leave
+                    # the real tribe pointer and apparent owner unmodified.
+                    ref, = struct.unpack('<I', cpu.mem_read(stack + 0x7c, 4))
+                    assert ref == person + 0x2f
+                    assert cpu.mem_read(ref, 1)[0] == owner
+                    for start, allowed, denied in ((0x468e1c, 0x468e4a, 0x468e58),
+                                                   (0x469400, 0x46943c, 0x4694f2)):
+                        end = allowed if owner == 0 else denied
+                        cpu.emu_start(start, end, count=20)
+                        assert cpu.reg_read(UC_X86_REG_EIP) == end, (start, owner, target)
+                        assert cpu.reg_read(UC_X86_REG_ESP) == stack
                     n += 1
-print(f'PASS: {n} original battlefield palette selections, independent draw and command counters')
+print(f'PASS: {n} original battlefield palette selections, independent counters, real-owner health and selection gates')
