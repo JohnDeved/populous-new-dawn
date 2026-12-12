@@ -13,7 +13,7 @@ export const plan = Object.freeze({ version: 2, kind: 'paused-authored-snapshot-
   steps: 6, callbacksPerStep: 4, firstCallbacks: 1, settledCallbacks: 3,
   pointerOffsets: [[3, 0], [3, 3], [0, 3], [-3, 0], [0, -3], [0, 0]],
   nativePointerOffsets: [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]],
-  cohortRevision: 4, drag: dragContract, nativePixelQuantization: 'truncate-css-minus-canvas-origin', nativeViewInvalidation: 'separate-warmed-native-view-drag-first-callback', observerVersion: 1, geometryVersion: 2, nativeTargetId: 54, snapshotAuthoringVersion: 1, authoredTurn: 70,
+  cohortRevision: 5, drag: dragContract, nativePixelQuantization: 'truncate-css-minus-canvas-origin', nativeViewInvalidation: 'separate-warmed-native-view-drag-first-callback', observerVersion: 1, geometryVersion: 2, nativeTargetId: 54, snapshotAuthoringVersion: 2, authoredTurn: 70,
   coverage: 'exact-4-of-4-contiguous-recorded-callbacks-per-input', menuRecovery: 'first-subsequent-world-pointer-input-not-first-close-callback',
   simulation: 'not-measured-paused', waterAdvance: 'not-measured-paused',
   renderCallbackRaf: 'observation-only-presentation-clocks-advance',
