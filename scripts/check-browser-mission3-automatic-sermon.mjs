@@ -5,14 +5,20 @@
 // Public Mission 3 entry. Acquisition reuses acquireNaturalPreacher (ordinary
 // model commands with diagnostic fixed turns, as in the CPU witness
 // tests/mission3-preacher-queued.test.mjs). The escort and queued route are real
-// mouse/keyboard input on the canvas and HUD. Save uses Game settings -> Save
+// mouse/keyboard input on the canvas and HUD. Save uses Menu -> Save
 // Game -> Save checkpoint with IndexedDB readback; a fresh page uses the main
 // menu Load Game. Both continuations run on the actual requestAnimationFrame
 // clock. No actors, positions, timers, listeners, phases or RNG are supplied.
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { bindGame, clearSelectionWithEscape, selectShamanByPortrait } from './browser-game.mjs'
+import { waitForStartupMenu } from './browser-new-game.mjs'
+import {
+  settleOpeningMessages,
+  bindGame,
+  clearSelectionWithEscape,
+  selectShamanByPortrait,
+} from './browser-game.mjs'
 import { waitForCheckpointReadback } from './checkpoint-readback.mjs'
 import { parseOptions, runLocalBrowser } from './local-render/harness.mjs'
 
@@ -313,6 +319,7 @@ const receipt = await runLocalBrowser(options, async ({ page, openMission, outpu
     shots.push(entry)
   }
   await openMission(3)
+  await settleOpeningMessages(page)
 
   // 1. Ordinary acquisition, then the CPU witness's 16-turn ordinary wait.
   const acquired = await page.evaluate(async () => {
@@ -463,7 +470,7 @@ const receipt = await runLocalBrowser(options, async ({ page, openMission, outpu
   }
 
   // 4. Shipped Save Game -> Save checkpoint with committed IndexedDB readback.
-  await page.getByRole('button', { name: 'Game settings', exact: true }).click()
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
   const gameMenu = page.getByRole('dialog', { name: 'Game menu', exact: true })
   await gameMenu.getByRole('button', { name: 'Save Game', exact: true }).click()
   await gameMenu.getByRole('button', { name: 'Save checkpoint', exact: true }).click()
@@ -513,7 +520,7 @@ const receipt = await runLocalBrowser(options, async ({ page, openMission, outpu
   assert.deepEqual(saved.commands, ids.queue)
   assert.equal(saved.cursor, ids.cursor)
   assert.equal(saved.randomState, automatic.randomState)
-  await shot('04-save-game-checkpoint.png', 'Game settings > Save Game > Save checkpoint committed')
+  await shot('04-save-game-checkpoint.png', 'Menu > Save Game > Save checkpoint committed')
 
   // 5. Same-page continuation on the actual clock is the expected result.
   const originalStart = await page.evaluate(installTrace, ids)
@@ -540,6 +547,7 @@ const receipt = await runLocalBrowser(options, async ({ page, openMission, outpu
 
   // 6. Fresh page: main menu Load Game; observe the replacement boundary.
   await page.reload({ waitUntil: 'domcontentloaded' })
+  await waitForStartupMenu(page)
   const mainMenu = page.getByRole('dialog', { name: 'Main menu', exact: true })
   await mainMenu.getByRole('button', { name: 'Load Game', exact: true }).waitFor()
   await page.evaluate(async ids => {
