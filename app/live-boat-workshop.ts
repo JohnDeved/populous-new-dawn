@@ -8,6 +8,7 @@ import { nativePersonModel } from './live-combat.ts'
 import { collectTimber, liveTimberWorld, timberFetchSource } from './live-construction-runtime.ts'
 import { acceptLivePath, clearLivePath, planLivePath } from './live-pathfinding.ts'
 import { setLivePersonAnimation } from './live-people.ts'
+import { missionData } from './mission-data.ts'
 import { movePosition, random, short } from './native-math.ts'
 import { positionsOverlap } from './person-motion.ts'
 import { currentPersonOrder } from './person-orders.ts'
@@ -24,14 +25,33 @@ export const boatTimberCost = constants.WOOD_VEHICLE_BOAT1
 // A returning worker can still own the just-finished phase on the turn
 // before the next controller starts. Preserve those two one-turn boundaries.
 export function validBoatWork(w: World) {
+  const seed = w.boatWorkpieceSeed
+  if (seed !== undefined && seed !== (seed & 255)) return false
   const houses = new Map<number, Building>()
   for (const b of w.buildings) {
     if (b.kind !== 'boatHouse') {
-      if (b.boatTimber !== undefined || b.dockLaneStart !== undefined) return false
+      if (
+        b.boatWorkpiece !== undefined ||
+        b.boatTimber !== undefined ||
+        b.dockLaneStart !== undefined
+      )
+        return false
       continue
     }
     const stock = b.boatTimber
     if (stock === undefined || !Number.isInteger(stock) || stock < 0 || stock > boatTimberCost)
+      return false
+    const piece = b.boatWorkpiece
+    if (
+      piece !== null &&
+      (!piece ||
+        Object.getPrototypeOf(piece) !== Object.prototype ||
+        !stock ||
+        seed === undefined ||
+        piece.counter !== (piece.counter & 255) ||
+        piece.stage !== (piece.stage & 3) ||
+        piece.stage > Math.floor(stock / 100))
+    )
       return false
     // Null means idle. Unsigned subtraction also accepts a turn-counter wrap.
     const start = b.dockLaneStart
@@ -110,8 +130,45 @@ export interface WorkshopTask {
   remaining: number
 }
 
+// 00406600 places the model at the same work point as 004da5b0.
+export function boatWorkPoint(pose: ReturnType<typeof buildingPose>) {
+  const point = buildingInsidePoint(pose)
+  movePosition(point, pose.angle, 512)
+  return point
+}
+
+// 00484a10 skips authored class 6/model 9. Count direct level records and
+// subsequent workpieces only. Other class 6 producers can shift the phase.
+function allocateWorkpiece(w: World) {
+  let counter = w.boatWorkpieceSeed
+  if (counter === undefined) {
+    counter = 0
+    for (const o of missionData(w.outcome.level).level.objects)
+      if (o.type === 6 && o.model !== 9 && (o.owner === 255 || o.owner < w.tribeCount))
+        counter = (counter + 1) & 255
+  }
+  w.boatWorkpieceSeed = (counter + 1) & 255
+  return { counter, stage: 0 }
+}
+
+// 004fa8f0 -> 004fc090 visits an existing workpiece independently of staffing.
+export function stepBoatWorkpiece(w: World, b: Building) {
+  const piece = b.boatWorkpiece
+  if (!piece) return
+  piece.counter = (piece.counter + 1) & 255
+  if (piece.counter & 7) return
+  const p = boatWorkPoint(buildingPose(b)),
+    cell = (p.y >> 9) * 128 + (p.x >> 9)
+  if (!(w.land.flags[cell] & 512)) {
+    b.boatWorkpiece = null
+    return
+  }
+  if ((w.land.buildingIds[cell] & 1023) === b.id)
+    piece.stage = Math.min(3, Math.floor(b.boatTimber! / 100))
+}
+
 // 00406600 selects in physical slot order. A worker collecting wood cannot board.
-export function boatDriver(b: Building, occupants: Unit[]) {
+export function boatDriver(w: World, b: Building, occupants: Unit[]) {
   const available = b.admission
     ? b.admission.occupants
         .map(id => occupants.find(u => u.id === id))
@@ -129,6 +186,8 @@ export function boatDriver(b: Building, occupants: Unit[]) {
     entry.workshop.phase = 31
     entry.person.assignment |= 16
   }
+  if (driver && available.length >= 2 && b.boatTimber && !b.boatWorkpiece)
+    b.boatWorkpiece = allocateWorkpiece(w)
   return driver
 }
 
@@ -138,7 +197,6 @@ export function stepBoatWorker(w: World, u: Unit, b: Building, entry: BuildingEn
   const p = entry.person
   const task = (entry.workshop ??= { phase: 47, fetching: false, restart: false, remaining: 0 })
   const pose = buildingPose(b)
-  const inside = buildingInsidePoint(pose)
   const stop = () => {
     releasePersonRoute(w.motionRoutes, p)
     clearLivePath(w, u)
@@ -172,8 +230,7 @@ export function stepBoatWorker(w: World, u: Unit, b: Building, entry: BuildingEn
       return
     }
     if (entering) {
-      const point = { ...inside }
-      if (task.phase !== 31) movePosition(point, pose.angle, 512)
+      const point = task.phase === 31 ? buildingInsidePoint(pose) : boatWorkPoint(pose)
       if (task.phase === 48) {
         const angle = random(w) & 2047
         movePosition(point, angle, rules.buildingWorkRadius[13])
@@ -207,7 +264,7 @@ export function stepBoatWorker(w: World, u: Unit, b: Building, entry: BuildingEn
     class: 2,
     building: b.id,
     angle: pose.angle,
-    inside,
+    inside: buildingInsidePoint(pose),
     outside,
     searchIndex: b.timberSearch ?? -1,
     flags3: b.woodUnavailable ? 0x1000 : 0,

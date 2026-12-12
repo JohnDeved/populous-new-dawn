@@ -5,16 +5,17 @@ import { showAllMissions, bindGame, settleOpeningMessages } from '../browser-gam
 
 // Real clicks and camera-assisted picks on the authored workshop. Only the
 // comparison replay advances the loaded world in a loop.
-export default async function workshop({ page, output }) {
+export async function selectWorkshopCrew(page, count) {
   await showAllMissions(page)
   await page.getByRole('button', { name: 'Mission 15', exact: true }).click()
   await bindGame(page)
   await settleOpeningMessages(page)
   const resume = page.getByRole('button', { name: 'Resume game', exact: true })
-  // The unassigned Braves go indoors while the camera is framing candidates.
-  // Use the player's pause control so the clicked worker stays under the pointer.
-  if (!(await resume.isVisible()))
-    await page.getByRole('button', { name: 'Pause game', exact: true }).click()
+  // The initial Braves enter their Huts around turn 50. Select from the
+  // next group outdoors so a worker cannot disappear as we resume and aim.
+  if (await resume.isVisible()) await resume.click()
+  await page.waitForFunction(() => window.testScene.world.turn >= 80)
+  await page.getByRole('button', { name: 'Pause game', exact: true }).click()
   await page.waitForFunction(
     () => window.testScene.world.paused && !window.testScene.world.inputMask
   )
@@ -25,7 +26,14 @@ export default async function workshop({ page, output }) {
         house = w.buildings.find(b => b.id === 120)
       const candidates = person
         ? w.units
-            .filter(u => u.kind === 'brave' && u.team === 'blue' && u.inside === null && u.hp > 0)
+            .filter(
+              u =>
+                u.kind === 'brave' &&
+                u.team === 'blue' &&
+                !w.selected.includes(u.id) &&
+                u.inside === null &&
+                u.hp > 0
+            )
             .sort(
               (a, b) =>
                 Math.hypot(a.x - house.x, a.z - house.z) - Math.hypot(b.x - house.x, b.z - house.z)
@@ -66,15 +74,36 @@ export default async function workshop({ page, output }) {
       }
       throw Error('Could not pick ' + (person ? 'Brave' : 'Boat House') + ' at ' + w.turn)
     }, person)
-  const unit = await pick(true)
-  await page.mouse.click(unit.x, unit.y)
-  assert.deepEqual(await page.evaluate(() => window.testScene.world.selected), [unit.id])
+  const crew = []
+  for (let i = 0; i < count; i++) {
+    const unit = await pick(true)
+    if (i) await page.keyboard.down('Control')
+    try {
+      await page.mouse.click(unit.x, unit.y)
+    } finally {
+      if (i) await page.keyboard.up('Control')
+    }
+    crew.push(unit)
+  }
+  const checkSelection = async () =>
+    assert.deepEqual(
+      (await page.evaluate(() => window.testScene.world.selected)).sort((a, b) => a - b),
+      crew.map(u => u.id).sort((a, b) => a - b)
+    )
+  await checkSelection()
   await resume.click()
   await page.waitForFunction(
-    () => !window.testScene.world.paused && window.testScene.world.turn >= 26
+    () => !window.testScene.world.paused && window.testScene.world.turn >= 80
   )
-  assert.deepEqual(await page.evaluate(() => window.testScene.world.selected), [unit.id])
-  const building = await pick(false)
+  await checkSelection()
+  return { crew, building: await pick(false) }
+}
+
+export default async function workshop({ page, output }) {
+  const {
+    crew: [unit],
+    building,
+  } = await selectWorkshopCrew(page, 1)
   const before = await page.evaluate(
     ({ unit, building }) => {
       const s = window.testScene,
