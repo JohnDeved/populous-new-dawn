@@ -154,7 +154,24 @@ export async function checkTower({ page, signal, output, receipt }, specialist) 
       ['units', unit],
       ['buildings', building],
     ]) {
-      const hit = await input.entityPoint(collection, id, null)
+      // A walking Brave can disappear behind the school. Recheck the
+      // same unit after real turns, only before sending any pointer event.
+      let hit = await input.entityPoint(collection, id, null)
+      const deadline = hit.turn + 48
+      while (
+        collection === 'units' &&
+        hit.rejection &&
+        hit.probe?.rejections.wrongTarget === hit.probe?.inspected &&
+        hit.probe?.inspected &&
+        hit.turn < deadline
+      ) {
+        report.actions.push({ label: 'occluded', hit })
+        save()
+        await page.waitForFunction(t => window.testScene.world.turn >= t + 4, hit.turn, {
+          timeout: 10000,
+        })
+        hit = await input.entityPoint(collection, id, null)
+      }
       report.actions.push({ label: 'pick', hit })
       save()
       assert.equal(hit.rejection, null)
