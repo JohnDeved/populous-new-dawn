@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createStartedWorld, retainFixtureUnits } from './level-start-fixture.mjs'
+import { startWithoutRedHousing, retainFixtureUnits } from './level-start-fixture.mjs'
 import { addBuilding, addUnit, command, disguiseSelectedSpies, tick } from '../app/model.ts'
 import { currentPersonOrder } from '../app/person-orders.ts'
 import { stepLiveBuildingAttack } from '../app/live-building-combat.ts'
 import { random } from '../app/native-math.ts'
 function makeIgnitionBoundary() {
-  const w = createStartedWorld()
+  const w = startWithoutRedHousing()
   w.manaWorld.gameFlags = 32
   retainFixtureUnits(w, u => u.kind === 'shaman')
   w.terrain.fill(3)

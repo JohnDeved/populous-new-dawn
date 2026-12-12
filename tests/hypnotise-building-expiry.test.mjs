@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createStartedWorld, retainFixtureUnits } from './level-start-fixture.mjs'
+import { createStartedWorld, startWithoutRedHousing, retainFixtureUnits } from './level-start-fixture.mjs'
 import { addBuilding, addUnit, applyHypnotise, command, tick, stepUnitHypnotise } from '../app/model.ts'
 import { entrance, liveCommandContext } from '../app/live-command.ts'
 import { migrateCheckpoint } from '../app/game-store.ts'
 
-function housed() {
-  const w = createStartedWorld()
+function housed(w = createStartedWorld()) {
   w.manaWorld.gameFlags = 32
   retainFixtureUnits(w, u => u.kind === 'shaman')
   const b = addBuilding(w, 'blue', 'hut', { x: -2, z: 32 }, true)
@@ -29,7 +28,8 @@ function until(w, condition, limit = 500) {
 
 for (const checkpoint of [false, true]) {
   test(`Hypnotise expiry releases a housed follower's exact slot${checkpoint ? ' after checkpoint migration' : ''}`, () => {
-    const scenario = housed(), id = scenario.converted.id
+    // Pin the return fight and the challenged 19 to 8 transition.
+    const scenario = housed(startWithoutRedHousing()), id = scenario.converted.id
     const w = checkpoint ? migrateCheckpoint(structuredClone(scenario.w)) : scenario.w
     const b = w.buildings.find(b => b.id === scenario.b.id)
     const u = w.units.find(u => u.id === id), slot = u.resident.slot

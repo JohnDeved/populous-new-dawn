@@ -1,4 +1,4 @@
-import { createStartedWorld, retainFixtureUnits } from './level-start-fixture.mjs'
+import { createStartedWorld, startWithoutRedHousing, retainFixtureUnits } from './level-start-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -22,8 +22,7 @@ import { random } from '../app/native-math.ts'
 const route = { ctrlKey: true, altKey: true }
 const A = { x: -10, z: 8 }, B = { x: 0, z: 8 }, C = { x: 0, z: 18 }
 
-function world(count = 2, kind = 'brave') {
-  const w = createStartedWorld()
+function world(count = 2, kind = 'brave', w = createStartedWorld()) {
   retainFixtureUnits(w, () => false)
   w.buildings = []
   w.shrines = []
@@ -206,7 +205,7 @@ test('queued move before a route runs first; actions after a route wait', () => 
 })
 
 test('N switches every tribe patroller with a later action with one RNG step each', () => {
-  const w = world(3)
+  const w = world(3, 'brave', startWithoutRedHousing())
   // Two patrollers with a later move, issued as one selection.
   w.selected = [w.units[0].id, w.units[1].id]
   command(w, A, route)

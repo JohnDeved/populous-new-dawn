@@ -72,3 +72,14 @@ player construction and worship timing remain unverified. The runtime
 covers Mission 1 Red's first pass over ordinary available people. It leaves
 already housed fallback selection, competing controllers and other missions
 open. No save format, assets or parity baseline changed.
+
+The wider fixture run also exercises Hypnotise expiry, Tower dismantling,
+patrol release, Spy discovery and Firewarrior volleys. These tests replace
+the starting population with controlled actors. The affected cases use
+`startWithoutRedHousing` before removing their actors. This preserves
+the exact 19 to 8 transition, demolition at 473, partial progress at 452,
+both patrol arrivals, discovery RNG and impact requirements. The ordinary
+opening remains the default. The separate rendered worship test dismisses
+the opening notice, selects the original seven Blue people and requires one
+real Bridge award across pending and delivered stock. The isolated three
+sprite test then starts with zero Bridge stock for its own single grant.

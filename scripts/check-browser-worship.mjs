@@ -1,19 +1,28 @@
 import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
-import { effectPixels, openGame } from './browser-game.mjs'
+import { effectPixels, openGame, settleOpeningMessages } from './browser-game.mjs'
 
+const output = process.argv[2] ?? '/private/tmp'
 const browser = await chromium.launch({ headless: true })
 try {
   const { page, errors } = await openGame(browser)
+  await settleOpeningMessages(page)
+  const resume = page.getByRole('button', { name: 'Resume game', exact: true })
+  if (await resume.isVisible()) await resume.click()
   await page.evaluate(() => {
     const s = window.testScene, w = s.world
     w.speed = 0
     w.manaWorld.gameFlags = 32
-    w.units = w.units.filter(u => u.team === 'blue')
+    // Hold the original seven-person formation even if the opening has reached a birth.
+    w.units = w.units.filter(u => u.team === 'blue' && [13, 14, 15, 16, 17, 18, 30].includes(u.id))
     w.selected = w.units.map(u => u.id)
     s.focus(w.shrines.find(h => h.kind === 'bridge'))
     s.onChange()
   })
+  assert.deepEqual(await page.evaluate(() => {
+    const w = window.testScene.world
+    return [w.units.length, w.shots.bridge, w.shots.lightning]
+  }), [7, 0, 0])
   const point = await page.evaluate(() => {
     const s = window.testScene, h = s.world.shrines.find(h => h.kind === 'bridge'), p = s.screen(h), r = s.container.getBoundingClientRect()
     return { x: r.left + (p.x + 1) * r.width / 2, y: r.top + (1 - p.y) * r.height / 2 }
@@ -37,6 +46,8 @@ try {
     s.onChange(); s.animate(s.previous); cancelAnimationFrame(s.frame)
     const head = w.shrines.find(h => h.kind === 'bridge')
     return {
+      // The first gift may already have reached the panel by frame 360.
+      bridge: [head.uses, w.shots.bridge, w.gifts.filter(g => g.reward === 'bridge').length],
       roster: liveWorshippers(w, head).map(p => p.id),
       units: w.units.map(u => ({ id: u.id, x: u.x, z: u.z, object: u.native.object, visible: s.unitMeshes.get(u.id)?.visible, frame: s.unitMeshes.get(u.id)?.userData.frame })),
       frames: [...frames], phases: [...phases],
@@ -44,6 +55,9 @@ try {
       paused: JSON.stringify(w.units),
     }
   })
+  const [uses, shots, pending] = result.bridge
+  assert.equal(uses, 1)
+  assert.equal(shots + pending, 1)
   assert.equal(result.roster.length, 7)
   assert.equal(new Set(result.units.map(u => `${u.x},${u.z}`)).size, 7)
   assert.ok(result.units.every(u => u.visible && Number.isInteger(u.frame) && [64, 744].includes(u.object)))
@@ -61,7 +75,7 @@ try {
   })
   await page.mouse.move(250,900)
   await page.waitForTimeout(100)
-  await page.screenshot({ path: '/private/tmp/populous-native-worship.png' })
+  await page.screenshot({ path: output + '/populous-native-worship.png' })
   // Decode every original prayer sample through the same Web Audio loader.
   const audio = await page.evaluate(async () => {
     const { Soundscape, AUDIO_CUES } = await import('/app/audio.ts')
@@ -80,6 +94,9 @@ try {
       w = s.world,
       { createGift } = await import('/app/model.ts')
     cancelAnimationFrame(s.frame)
+    // The following isolated reward animation supplies its own Bridge gift.
+    // Start from zero stock whether the real grant was in flight or delivered.
+    w.shots.bridge = 0
     Object.assign(w, {
       speed: 0,
       paused: true,
@@ -144,7 +161,7 @@ try {
   assert.ok(rewards.every(reward => reward.layers > 0 && reward.glowLayers > 0))
   const rewardPixels = await effectPixels(page, rewards.map(reward => reward.id))
   assert.ok(rewardPixels > 20, `native reward sprites must reach GPU pixels (${rewardPixels})`)
-  await page.screenshot({ path: '/private/tmp/populous-worship-rewards.png' })
+  await page.screenshot({ path: output + '/populous-worship-rewards.png' })
   const lifecycle = await page.evaluate(async ids => {
     const s = window.testScene,
       w = s.world,

@@ -1,9 +1,9 @@
-import { createStartedWorld, finishLevelStart, retainFixtureUnits } from './level-start-fixture.mjs'
+import { createStartedWorld, startWithoutRedHousing, retainFixtureUnits } from './level-start-fixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import captures from './fixtures/movement-order.json' with { type: 'json' }
 import manifest from '../decomp/exports.json' with { type: 'json' }
-import { createWorld, addBuilding, addUnit, campaignPersonCount, command, disguiseSelectedSpies, entrance, tick, housing, manaRate, unitAnimationSource, nativePosition, buildingPose } from '../app/model.ts'
+import { addBuilding, addUnit, campaignPersonCount, command, disguiseSelectedSpies, entrance, tick, housing, manaRate, unitAnimationSource, nativePosition, buildingPose } from '../app/model.ts'
 import { nativePersonModel } from '../app/live-combat.ts'
 import { createLivePerson } from '../app/live-people.ts'
 import { currentPersonOrder } from '../app/person-orders.ts'
@@ -177,13 +177,8 @@ test('a funded Temple trains a native model-4 preacher and sends it outside', ()
 })
 
 test('a funded Spy Training Hut trains an original model-5 Spy and sends it outside', () => {
-  // This detector needs the original phase-4 discovery draw. Red selects
-  // a resident before finishLevelStart returns, even though the fixture
-  // then removes that Warrior. Isolate that draw before the first request.
-  const opening = createWorld()
-  tick(opening, 1 / 12)
-  opening.ai.states &= ~8
-  const { w, b, people } = schoolScenario('spyHut', 1, 3, finishLevelStart(opening))
+  // Preserve the phase-4 discovery draw after the original followers are removed.
+  const { w, b, people } = schoolScenario('spyHut', 1, 3, startWithoutRedHousing())
   // This injected Mission1 Spy/detector fixture is outside authored acquisition.
   // Keep its pinned state14 detector independent of periodic AI selection cleanup.
   w.ai.states &= ~512
