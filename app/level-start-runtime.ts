@@ -1,5 +1,12 @@
-import { teamForTribe, tribeForTeam, type World, type Unit, type Effect } from './world-types.ts'
-import { missionData } from './mission-data.ts'
+import {
+  TRIBE_TEAMS,
+  teamForTribe,
+  tribeForTeam,
+  type World,
+  type Unit,
+  type Effect,
+} from './world-types.ts'
+import { missionData, missionPosition } from './mission-data.ts'
 import {
   changeLivePersonState,
   createLivePerson,
@@ -44,6 +51,21 @@ import {
   burnSiteWaveScenery,
   finishSiteWaveTerrain,
 } from './site-wave-effects.ts'
+
+function stoneDust(w: World, point: StartPoint, turns: 20 | 40) {
+  const dust = animatedSiteEffect(w, point, 'startStoneDust', 1160, 37, turns)
+  dust.animation!.palette = 4
+  dust.animation!.f1 = 76 // 0x4a7eb0: hold*4-step, before the first animation pass.
+}
+
+// 004a7eb0 substate 2 samples ground once and doubles the dust lifetime.
+export function lowerReincarnationStone(w: World, tribe: number, index: number) {
+  const center = missionPosition(w.outcome.level, TRIBE_TEAMS[tribe])
+  const stone = reincarnationStones(w.land, nativePosition(w, center))[index]
+  sound(w, 197, browserPosition(stone))
+  stoneDust(w, { ...stone, h: stone.h - 112 }, 40)
+  return stone.h
+}
 
 function stoneBurst(w: World, point: StartPoint, tribe: number) {
   const team = teamForTribe(tribe)
@@ -262,9 +284,7 @@ export function stepLevelStarts(w: World) {
         ...carrier.destination,
         h: terrainPointHeight(w.land, carrier.destination) - 112,
       }
-      const fx = animatedSiteEffect(w, point, 'startStoneDust', 1160, 37, 20)
-      fx.animation!.palette = 4
-      fx.animation!.f1 = 76 // 0x4a7eb0: hold*4-step, before the first animation pass.
+      stoneDust(w, point, 20)
       if (++w.levelStartStoneSound & 1) sound(w, 0x9f, browserPosition(point))
       stoneBurst(w, { ...carrier.destination, h: point.h - 128 }, site.tribe)
     }

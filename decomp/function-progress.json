@@ -6854,6 +6854,7 @@
       "scope": "Lower reincarnation stones during Armageddon using eligible tribes and the class-7 counter",
       "sources": [
         "app/armageddon.ts",
+        "app/level-start-runtime.ts",
         "app/reincarnation.ts",
         "app/scene-terrain-runtime.ts"
       ],

@@ -125,7 +125,7 @@ function placeReincarnationStone(scene: GameScene, group: THREE.Object3D) {
     group.userData.startStone
   )
   group.visible = sinking !== null && (!site || born != null)
-  if (sinking != null) {
+  if (typeof sinking === 'number') {
     group.position.y = sinking / 128
     return
   }

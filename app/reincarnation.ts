@@ -75,7 +75,7 @@ export function reincarnationStones(
 export function sinkingStoneHeight(w: World, tribe: number, index: number) {
   const site = w.stoneDescent?.find(row => row.tribe === tribe)
   const ground = site?.heights[index]
-  if (!site || ground == null) return undefined
+  if (!site || ground === undefined || ground === null) return undefined
   const age = (w.turn - site.firstTurn - (7 - index) * 8) >>> 0
   return age >= 31 ? null : ground - 8 * (age + 1)
 }

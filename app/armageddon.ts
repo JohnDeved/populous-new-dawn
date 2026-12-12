@@ -1,10 +1,7 @@
 import { changeLivePersonState, createLivePerson, registerLivePerson } from './live-people.ts'
 import { nativePosition, refreshTerrainSurface } from './world-terrain-runtime.ts'
 import { browserPosition } from './world-coordinates.ts'
-import { campaignPosition } from './campaign-runtime.ts'
-import { sound } from './world-effects.ts'
-import { animatedSiteEffect } from './site-wave-effects.ts'
-import { levelStartStoneExists, reincarnationStones } from './reincarnation.ts'
+import { levelStartStoneExists } from './reincarnation.ts'
 import { addUnit } from './world-state.ts'
 import { releaseTasks } from './world-tasks.ts'
 import { enforceSpecialBattleBoundary, specialBattlePosition } from './special-battle.ts'
@@ -222,9 +219,11 @@ export function finishArmageddon(w: World, fx: Effect) {
   fx.duration = fx.age
 }
 
+type LowerStone = (w: World, tribe: number, index: number) => number
+
 // 004781d0 allocates one model 77 per eligible tribe. Its state is 63,
 // so 00515110 sees the next object pass, then every eighth counter value.
-function lowerReincarnationStones(w: World, remaining: number) {
+function lowerReincarnationStones(w: World, remaining: number, lowerStone: LowerStone) {
   if (remaining === 128) {
     w.stoneDescent = []
     for (const [tribe, state] of w.manaTribes.entries()) {
@@ -241,32 +240,18 @@ function lowerReincarnationStones(w: World, remaining: number) {
     if (elapsed >= 64 || elapsed % 8) continue
     const index = 7 - elapsed / 8
     if (!levelStartStoneExists(w.levelStart, tribe, index)) continue
-    const center = campaignPosition(w, teamForTribe(tribe))
-    const stone = reincarnationStones(w.land, nativePosition(w, center))[index]
-    heights[index] = stone.h
-    // 004a7eb0 substate 2 samples ground once and doubles the dust lifetime.
-    sound(w, 197, browserPosition(stone))
-    const dust = animatedSiteEffect(
-      w,
-      { ...stone, h: stone.h - 112 },
-      'startStoneDust',
-      1160,
-      37,
-      40
-    )
-    dust.animation!.palette = 4
-    dust.animation!.f1 = 76
+    heights[index] = lowerStone(w, tribe, index)
   }
 }
 
-export function stepArmageddon(w: World, fx: Effect) {
+export function stepArmageddon(w: World, fx: Effect, lowerStone: LowerStone) {
   const arena = fx.armageddon!
   if (w.land.landFlags & 0x06000000) {
     finishArmageddon(w, fx)
     return
   }
   if (arena.phase === 0) {
-    lowerReincarnationStones(w, arena.terrainRemaining)
+    lowerReincarnationStones(w, arena.terrainRemaining, lowerStone)
     if (arena.terrainRemaining <= 64) reshapeArena(w, fx, arena.terrainRemaining)
     if (--arena.terrainRemaining === 0) {
       arena.phase = 1
