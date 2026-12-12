@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { command, createWorld, placeBuilding, select, setSelection, tick } from '../app/model.ts'
+import { campaignPersonCount } from '../app/campaign-runtime.ts'
 import { currentPersonOrder } from '../app/person-orders.ts'
 import { wrappedDistance } from '../app/world-coordinates.ts'
 
 test('Mission 2 explicitly trains replacement Warriors after natural combat despite zero producer preferences', () => replacement(true))
-test('without automatic Tower staffing the earlier replacement order still arrives at 6728', () => replacement(false))
+test('without automatic Tower staffing the same script visit still requests a replacement', () => replacement(false))
 
 function replacement(staffing) {
   const world = createWorld(2)
@@ -74,18 +75,23 @@ function replacement(staffing) {
   // Physical Vault collision changes the assault's collateral losses. Let the
   // surviving occupied Huts regrow naturally; do not lower the script's gate.
   until(() => people('green').length > 10, 4096)
-  if (staffing) {
-    // At the next EVERY 63 OFFSET 54 visit combat has reduced Green to ten.
-    // The script must skip this visit and wait for an actual birth.
-    until(() => world.turn === 6791, 64)
-    assert.equal(people('green').length, 10)
-    assert.equal(warriors('green').length, 0)
-    tick(world, 1 / 12)
-    assert.ok(!world.ai.tasks.some(task => task.flags & 1 && task.type === 6))
-    until(() => people('green').length > 10, 63)
+  // Check the next EVERY 63 OFFSET 54 visit on the actual campaign and
+  // two copies with only the population census reduced via ghost exclusion.
+  until(() => world.turn === 6791, 64)
+  assert.equal(campaignPersonCount(world, 3), staffing ? 19 : 18)
+  assert.equal(warriors('green').length, 1)
+  assert.ok(!world.ai.tasks.some(task => task.flags & 1 && task.type === 6))
+  for (const population of [10, 11]) {
+    const copy = structuredClone(world)
+    const braves = copy.units.filter(u => u.team === 'green' && u.kind === 'brave' && u.hp > 0 && !u.ghost)
+    for (const u of braves.slice(0, campaignPersonCount(copy, 3) - population)) u.ghost = true
+    assert.equal(campaignPersonCount(copy, 3), population)
+    tick(copy, 1 / 12)
+    const requests = copy.ai.tasks.filter(t => t.flags & 1 && t.type === 6)
+    assert.deepEqual(requests.map(t => [t.target, t.requested]), population === 10 ? [] : [[matakCamp.id, 1]])
   }
   until(() => world.ai.tasks.some(task => task.flags & 1 && task.type === 6 && task.target === matakCamp.id), 64)
-  assert.equal(world.turn, staffing ? 6856 : 6728)
+  assert.equal(world.turn, 6792)
   const request = world.ai.tasks.find(task => task.flags & 1 && task.type === 6 && task.target === matakCamp.id)
   assert.ok(people('green').length > 10)
   assert.ok(warriors('green').length < 2)

@@ -112,14 +112,19 @@ and Shaman records.
 Run `node --experimental-strip-types --test --test-concurrency=1 tests/mission2-*.test.mjs tests/ai-response-task.test.mjs`.
 Sharing the dispatch queue changes downstream simulation timing. Clearing
 only bit 7 after startup reproduces the previous lone defender's death
-without credit at 3908, the paired attack's casualty at 3300 and replacement
-training at 6728. With automatic staffing the lone defender earns one kill
-at 3533 before falling at 3675. The paired attack kills the targeted raider
-at 3357. In the separate replacement scenario Green has ten people at
-script turn 6791 and no request. After population recovers, the next visit
-at 6855 issues the replacement request, visible at 6856. Both paths check
-real training and replacement. The isolated construction fixture disables
-the independent type 7 and type 9 producers.
+without credit at 3908 and the paired attack's casualty at 3300. With
+automatic staffing the lone defender earns one kill at 3533 before falling
+at 3675. The paired attack kills the targeted raider at 3357. The isolated
+construction fixture disables the independent type 7 and type 9 producers.
+
+The replacement-training scenario depends on the Hut schedule. Before
+#1579 the request arrived at 6728 with bit 7 cleared and 6856 with it set.
+On main 180d2612 with this batch, Green reaches script turn 6791 with
+18 and 19 people respectively. Both runs have one Warrior and issue
+a replacement request visible at 6792. Both check real training and
+replacement. Separate copies of each world mark additional Braves as ghosts
+to test the script census at ten (no request) and eleven (one replacement).
+These controlled copies never feed back into the ordinary campaign.
 
 This verifies the request and empty selection under controlled native inputs.
 The browser's retained building list, census and shared task dispatcher
