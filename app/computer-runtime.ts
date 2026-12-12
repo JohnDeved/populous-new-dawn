@@ -1,6 +1,6 @@
 import { liveBuildingShape } from './live-building-shapes.ts'
 import { writeLivePersonOrder as writePersonOrder } from './live-person-order.ts'
-import { TRIBE_TEAMS, tribeForTeam, type Unit, type World } from './world-types.ts'
+import { TRIBE_TEAMS, tribeForTeam, type Building, type Unit, type World } from './world-types.ts'
 import {
   createLivePerson,
   registerLivePerson,
@@ -19,6 +19,7 @@ import {
   buildingOutsidePoint,
   buildingInsidePoint,
 } from './building-shapes.ts'
+import { residentPerson } from './building-resident.ts'
 import { buildingAdmission } from './live-building-entry.ts'
 import {
   currentPersonOrder,
@@ -27,6 +28,7 @@ import {
   commitPersonOrders,
   clearPersonOrders,
   removePersonOrder,
+  prepareBuildingEntryOrder,
   prepareMovementOrder,
   queuePersonOrder,
   allocatePersonOrder,
@@ -1860,6 +1862,63 @@ function requestMission2Tower(w: World, tribe: number) {
     return true
   }
   return false
+}
+
+// 004c6760 / 0043b180. Green's opening has one occupied large Hut and
+// one completed smaller Hut. Defer ambiguous list order and full-Hut exchanges.
+export function stepMission12Housing(w: World, tribe: number) {
+  if (w.outcome.level !== 12 || tribe !== 3 || (w.turn + tribe + 3) & 63) return
+  const team = campaignTeam(w, tribe)
+  let source: Building | undefined, target: Building | undefined
+  for (const b of w.buildings) {
+    if (
+      b.team !== team ||
+      b.kind !== 'hut' ||
+      b.hp <= 0 ||
+      b.progress !== 1 ||
+      b.preparation ||
+      b.burn ||
+      (b.damageState?.state ?? 2) !== 2
+    )
+      continue
+    if ((b.admission?.activity ?? 0) & 0x8000) return
+    const model = buildingModel(b)
+    if (model === 3 && b.admission?.inside) {
+      if (source) return
+      source = b
+    } else if (model === 1 || model === 2) {
+      if (target) return
+      target = b
+    }
+  }
+  if (!source?.admission || !target) return
+  const admission = buildingAdmission(w, target)
+  if (
+    (admission.inside << 24) >> 24 >= rules.buildingCapacity[buildingModel(target)] ||
+    (admission.inside && target.upgrade >= rules.hutUpgradeWork[target.level - 1])
+  )
+    return
+
+  for (const id of source.admission.occupants.slice(0, 6)) {
+    if (!id) continue
+    const u = w.units.find(unit => unit.id === id && unit.hp > 0 && unit.team === team)
+    if (!u || u.inside !== source.id) continue
+    const p = residentPerson(w, u)
+    if (!p) return
+    if (p.state === 14 || p.flags2 & 1) continue
+    const order = allocatePersonOrder(w.buildingOrders)
+    if (order) {
+      prepareBuildingEntryOrder(w.buildingOrders.records[order], target.id, 0, 0, false)
+      p.flags2 = (p.flags2 | 16) >>> 0
+      const effects = orderEffects(w)
+      clearPersonOrders(w.buildingOrders, p, effects)
+      attachPersonOrder(w.buildingOrders, p, order, p.commandCursor, effects)
+      adoptLiveOrders(w, u, p)
+    }
+    // The caller marks the resident even when 0043b180 found no free order.
+    p.flags3 = (p.flags3 | 1) >>> 0
+    return
+  }
 }
 
 export function stepComputerTasks(w: World, tribe: number) {

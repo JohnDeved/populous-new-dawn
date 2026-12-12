@@ -11312,17 +11312,23 @@
     },
     {
       "address": "004c6760",
-      "status": "missing",
+      "status": "partial",
       "scope": "Issue the model-3-to-small-hut resident transfer in the authored Mission 12 green tribe case",
       "sources": [
         "app/world-initialization.ts",
-        "app/computer-runtime.ts"
+        "app/computer-runtime.ts",
+        "app/world-turn.ts",
+        "app/live-building-entry.ts"
       ],
       "evidence": [
         "decomp/generated/004c6760.c",
-        "engineering/function-audit-p60.md"
+        "engineering/function-audit-p60.md",
+        "decomp/research/mission12-housing.md",
+        "scripts/check-native-m12-housing.py",
+        "tests/mission12-housing.test.mjs",
+        "scripts/check-browser-m12-housing.mjs"
       ],
-      "limits": "Two ordinary qualified cadence gates retain both residents and do not send the original-path request or mark. Only this selected donor and receiver branch; no original trace, arrival or whole housing AI."
+      "limits": "Original request through order 8 with supplied slots and clock. Mission 12 Green only, one occupied large donor and one completed smaller Hut. Browser save/load, reassignment and arrival covered. Original travel, exchanges, smaller donors and competing list order remain open."
     },
     {
       "address": "004c6a20",
