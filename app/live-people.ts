@@ -1419,6 +1419,7 @@ export function stepOwnedLiveImpulse(w: World, u: Unit) {
 
 function stepLiveImpulseImpl(w: World, u: Unit, owned = false) {
   const p = u.flight!
+  const airborneRest = p.state === 19 && !!(p.flags2 & 0x80000)
   stepLivePhysicsImpl(w, u, p, owned)
   // Keep the impulse owner through state 2 so rendering and checkpoint
   // continuation use the same signed native height until recovery or death.
@@ -1452,16 +1453,22 @@ function stepLiveImpulseImpl(w: World, u: Unit, owned = false) {
   // Voluntary vehicle exits can be airborne through the live impulse flag
   // without destruction's forced-airborne bit. Keep their physics owner to landing.
   if (!(p.flags2 & 0x80000) && !(p.flags4 & 0x400) && u.fight?.action !== 'push') {
-    // Detached resting passengers with no retained command. A destroyed
-    // vehicle, queued route, or spell owns its own handoff.
+    // 004d43a0 checks water after the resting controller hands 19 to 10.
+    // Keep the existing passenger path. For Braves, skip dry ground because
+    // personIsDrowning can clear the coastal flag on supported terrain.
     if (
-      p.state === 30 &&
       !p.vehicle &&
       u.native === p &&
       p.life > 0 &&
-      p.flags4 & 0x1000000 &&
       !(p.flags4 & 0x800) &&
       !(p.flags2 & 0x100000) &&
+      ((p.state === 30 && p.flags4 & 0x1000000) ||
+        (airborneRest &&
+          p.state === 10 &&
+          p.previousState === 19 &&
+          p.model === 2 &&
+          !u.fight &&
+          !supportsFollower(w, u))) &&
       !currentPersonOrder(w.buildingOrders, p) &&
       personIsDrowning(w.land, p)
     ) {

@@ -11911,19 +11911,22 @@
     },
     {
       "address": "004d5b60",
-      "status": "missing",
-      "scope": "Keep an unsupported ordinary Brave alive during the initial state-2 underwater descent",
+      "status": "partial",
+      "scope": "Keep a resting Brave alive at water contact after Blast and descend 16 units per turn to the death threshold at −256",
       "sources": [
         "app/person-update.ts",
         "app/live-people.ts"
       ],
       "evidence": [
         "decomp/generated/004d5b60.c",
+        "decomp/research/resting-brave-water.md",
+        "scripts/check-native-resting-brave-water.py",
+        "tests/resting-brave-blast-water.test.mjs",
         "decomp/research/2026-12-06-live-hut-boat-person-and-followers-assessment.md",
         "scripts/acceptance/p44/live-drowning-state2-gap.mjs",
         "scripts/acceptance/p44/p44-drowning-initial-state.mjs"
       ],
-      "limits": "Native static ordinary model-2 path and controlled wet/dry live M1 arms. Port removes the Brave on the first visit; no native CPU, other models or generic corpse claim."
+      "limits": "Mission 8 Brave 129, single-person native registry with fixed tribe view and intercepted animation, sound and effect allocation. Store reload at turn 214. The controlled Mission 1 non-flight case, other models and later corpse behavior remain open."
     },
     {
       "address": "004d5c70",
