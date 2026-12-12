@@ -145,6 +145,38 @@ The knockback sample needs a note:
 - This field belongs to the person record, so it was left unchanged here. It needs
   its own owner review.
 
+## Water height and light visits (#214)
+
+[004ec6f0](../generated/004ec6f0.c) increments the simulation counter
+at 0089d188 once per unpaused logical visit. Both row branches of
+[0046cb90](../generated/0046cb90.c) read its low byte, scaled by 257,
+for the two wrapped water samples. The indexed texture generator uses
+the separate counter at 0089d184. This finding concerns only the
+height and diffuse contribution of wet vertices.
+
+Run `node --test tests/water-animation-callers.test.mjs tests/animation-cadence-audit.test.mjs`.
+At 12, 30, 60 and 144 Hz, the ordinary Mission 1 game clock advances
+the scene's water attributes twelve times in one second at 1×. Another
+second paused produces no additional uploads. The earlier Mission 1–3
+controls still check the 256-turn wrap and stationary texture coordinates.
+
+With the local renderer running, use
+`POPULOUS_URL=http://127.0.0.1:4358 node scripts/check-browser-water-clock.mjs OUTPUT`,
+then `python -B scripts/check-native-water.py EXE --clock OUTPUT`.
+The browser enters Mission 1 through All missions. It samples 16 distinct
+wet vertices on 32 draws, including a repeated time and six paused draws
+using Space. The browser supplies the starting turn, fractional turn,
+elapsed intervals, pause input and terrain fields. The probe schedules
+the original pause gate and counter increment at the port's logical rate,
+skips other simulation work at 004ec709, then calls the original mesh row
+generator. It changes 0089d184 independently on every sample.
+
+All 512 wet heights and light samples matched. The comparison intercepts
+projection at 0046de00 and converts the original numeric light using
+the port's grayscale rule. The original outer wall clock, camera,
+terrain history, projection, framebuffer and water texture refresh
+schedule remain outside this check.
+
 ## Effect repairs
 
 This follow-up moves five rows from mismatched to matched and adds a Flatten
