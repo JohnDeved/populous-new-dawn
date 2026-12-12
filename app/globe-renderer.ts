@@ -419,6 +419,18 @@ export class GlobeRenderer extends THREE.Group {
         icon(locate(shrine), shrine.kind === 'vault' ? 0x7a : 0x7b)
     }
     this.drawEffects(ctx, view, world, textures)
+    // 0041e460 / 0041eb6e: bucket 9 draws last. Ordinary fights bypass fog,
+    // but their map cell still has to be on the visible side of the globe.
+    if (this.icons.complete && this.icons.naturalWidth) {
+      const { 59: r } = hud.rects
+      for (const fight of world.fights) {
+        if (fight.encounter || !((fight.markerCounter ?? 0) & 4)) continue
+        const { x, y } = nativePosition(world, fight)
+        if (!globeVisible(view, x & 0xfe00, y & 0xfe00)) continue
+        const p = globePoint(view, x, y)
+        ctx.drawImage(this.icons, r.x, r.y, r.w, r.h, p.x - (r.w >> 1), p.y - r.h, r.w, r.h)
+      }
+    }
     this.markers.material.map!.needsUpdate = true
   }
   drawEffects(

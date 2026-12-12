@@ -178,6 +178,8 @@ export type Battle = Point & {
   id: number
   members: number[]
   angle: number
+  // Class 10 model 8 starts at zero. The globe reads bit 2 of this local byte.
+  markerCounter?: number
   encounter?: [number, number]
   encounterBuilding?: number
   slots?: number[]
