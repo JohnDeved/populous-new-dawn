@@ -563,6 +563,7 @@
         "scripts/probe-native-firewarrior.py",
         "scripts/probe-native-firewarrior-auto.py",
         "scripts/probe-native-firewarrior-tower.py",
+        "scripts/check-native-shaman-idle.py",
         "scripts/extract-shaman-guard-vectors.mjs",
         "scripts/check-static-guard-posts.py",
         "tests/shaman-guard-native.test.mjs",
@@ -604,6 +605,7 @@
       ],
       "evidence": [
         { "path": "decomp/README.md", "heading": "Shared person commands" },
+        { "path": "decomp/research/shaman-idle.md", "heading": "Admission and campaign safety" },
         { "path": "decomp/research/shaman-guard-input.md", "heading": "Live integration boundary" },
         { "path": "decomp/research/player-scatter.md", "heading": "Native chain" },
         { "path": "decomp/research/player-patrol.md", "heading": "Findings" },
