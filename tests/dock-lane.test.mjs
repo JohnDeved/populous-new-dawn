@@ -1,0 +1,172 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { createNativeTerrain } from '../app/native-terrain.ts'
+import { requestDockLane, stepBuildingGroundResponse } from '../app/building-runtime.ts'
+import { buildingPosition, buildingPose } from '../app/building-shapes.ts'
+import { stepDockLane, dockLaneClear } from '../app/building-terrain.ts'
+import { createGameStore } from '../app/game-store.ts'
+import { placeBuilding, rotateBuildingPlan, tick } from '../app/model.ts'
+
+const step = w => tick(w, 1 / 12)
+const dock = w => w.buildings.find(b => b.id === 1023)
+const heights = w => [901, 773, 902, 774, 775].map(i => w.land.heights[i])
+const clear = w => dockLaneClear(w.land.heights, buildingPose(dock(w)))
+
+function eastShore(io) {
+  const store = createGameStore(io)
+  store.startMission(20)
+  const w = store.getWorld()
+  w.mode = 'boatHouse'
+  assert.ok(rotateBuildingPlan(w))
+  assert.ok(placeBuilding(w, 'boatHouse', { x: -1, z: -25 }))
+  while (w.turn < 456) step(w)
+  assert.equal(dock(w).progress, 1)
+  assert.deepEqual(heights(w), [1, 135, 23, 73, 11])
+  assert.equal(clear(w), false)
+  return store
+}
+
+test('Mission 20 east Boat House clears the five measured lane vertices and resumes mid-sweep', async () => {
+  let disk
+  const store = eastShore({
+    write: async (_, value) => {
+      disk = structuredClone(value)
+      return true
+    },
+  })
+  const w = store.getWorld()
+  for (let i = 0; i < 5; i++) {
+    step(w)
+    assert.deepEqual(heights(w), [1, 135, 23, 73, 11])
+  }
+  step(w)
+  assert.deepEqual(heights(w), [0, 127, 23, 73, 11])
+  step(w)
+  assert.deepEqual(heights(w), [0, 119, 7, 65, 11])
+  assert.ok(await store.saveCheckpoint())
+  const reader = createGameStore({
+    read: async () => ({ checkpoint: disk, completed: [], incompatible: false }),
+  })
+  assert.ok(await reader.restoreCheckpoint())
+  assert.ok(reader.loadCheckpoint())
+  const resumed = reader.getWorld()
+  assert.equal(resumed.turn, 463)
+  while (w.turn < 490) {
+    step(w)
+    step(resumed)
+    assert.deepEqual(heights(resumed), heights(w))
+    assert.equal(clear(resumed), clear(w))
+    assert.equal(clear(w), w.turn >= 478)
+    if (w.turn === 464) assert.deepEqual(heights(w), [0, 111, 0, 57, 3])
+    if (w.turn === 477) assert.deepEqual(heights(w), [0, 7, 0, 0, 0])
+    if (w.turn >= 478) assert.deepEqual(heights(w), [0, 0, 0, 0, 0])
+  }
+  assert.equal(dock(w).dockLaneStart, null)
+  assert.equal(dock(resumed).dockLaneStart, null)
+  assert.deepEqual(
+    w.sounds.filter(s => s.cue === 215).map(s => s.turn),
+    [456]
+  )
+  reader.restart()
+  assert.equal(dock(reader.getWorld()), undefined)
+})
+
+test('missing or malformed dock clocks never replace the active game or write back', async () => {
+  let saved
+  const store = eastShore({
+    write: async (_, v) => {
+      saved = structuredClone(v)
+      return true
+    },
+  })
+  assert.ok(await store.saveCheckpoint())
+  assert.equal(dock(saved.world).dockLaneStart, 456)
+  for (const start of [undefined, -1, 456.5, 457, '456', 2 ** 32]) {
+    const disk = structuredClone(saved)
+    if (start === undefined) delete dock(disk.world).dockLaneStart
+    else dock(disk.world).dockLaneStart = start
+    const before = structuredClone(disk)
+    let writes = 0
+    const reader = createGameStore({
+      read: async () => ({ checkpoint: disk, completed: [1], incompatible: false }),
+      write: async () => {
+        writes++
+        return true
+      },
+    })
+    const active = reader.getWorld()
+    assert.equal(await reader.restoreCheckpoint(), false)
+    assert.equal(reader.getCheckpointReadStatus(), 'incompatible')
+    assert.equal(reader.loadCheckpoint(), false)
+    assert.equal(reader.getWorld(), active)
+    assert.equal(writes, 0)
+    assert.deepEqual(disk, before)
+  }
+})
+
+test('all four dock orientations revisit the center and clear the native cliff override', () => {
+  for (const [direction, rock] of [8640, 8259, 16000, 125].entries()) {
+    const land = createNativeTerrain(new Int16Array(16384))
+    const anchor = direction < 2 ? 32768 : 0
+    const pose = { object: 83, angle: direction * 512, anchorX: anchor, anchorY: anchor }
+    land.heights[rock] = 128
+    land.flags[rock] = 0x4000000
+    land.cliffs[rock] = 17
+    const heights = [],
+      changes = [],
+      finish = []
+    for (let visit = 1; visit <= 12; visit++) {
+      const done = stepDockLane(
+        land,
+        pose,
+        42,
+        visit,
+        i => changes.push(i),
+        ids => finish.push(ids)
+      )
+      heights.push(land.heights[rock])
+      if (done) break
+    }
+    assert.deepEqual(heights, [...Array(direction ? 6 : 5).fill(128), 104, 80, 56, 32, 8, 0])
+    assert.deepEqual(changes, Array(16).fill(rock))
+    assert.deepEqual(finish, [[]])
+    assert.equal(land.flags[rock] & 0x4000000, 0)
+    assert.equal(land.cliffs[rock], 0)
+    assert.ok(land.landFlags & 128)
+  }
+})
+
+test('terrain response suppresses a duplicate dock request and retires a lost footprint', () => {
+  const w = eastShore().getWorld()
+  const b = dock(w)
+  step(w)
+  requestDockLane(w, b)
+  assert.equal(b.dockLaneStart, 456)
+  const position = buildingPosition(buildingPose(b))
+  w.land.buildingIds[(position.y >>> 9) * 128 + (position.x >>> 9)] = 0
+  stepBuildingGroundResponse(w, b)
+  assert.equal(b.dockLaneStart, null)
+  assert.deepEqual(heights(w), [1, 135, 23, 73, 11])
+})
+
+test('nearby building suppresses height notifications and receives a single final inspection', () => {
+  const land = createNativeTerrain(new Int16Array(16384))
+  const pose = { object: 83, angle: 0, anchorX: 32768, anchorY: 32768 }
+  land.heights[8640] = 128
+  land.buildingIds[66 * 128 + 61] = 43
+  const finish = []
+  for (let visit = 1; visit <= 11; visit++)
+    assert.equal(
+      stepDockLane(
+        land,
+        pose,
+        42,
+        visit,
+        () => assert.fail('unexpected height notification'),
+        ids => finish.push(ids)
+      ),
+      visit === 11
+    )
+  assert.deepEqual(finish, [[43]])
+  assert.equal(land.heights[8640], 0)
+})

@@ -21,6 +21,8 @@ import {
 } from './world-terrain-runtime.ts'
 import {
   buildingPose,
+  buildingPosition,
+  buildingOutsidePoint,
   buildingModel,
   buildingObject,
   buildingSmokePoint,
@@ -38,7 +40,12 @@ import {
   changeBuildingWork,
   advanceCollapse,
 } from './building-damage.ts'
-import { stepBuildingTerrain, stepTerrainCollapse } from './building-terrain.ts'
+import {
+  dockLaneClear,
+  stepDockLane,
+  stepBuildingTerrain,
+  stepTerrainCollapse,
+} from './building-terrain.ts'
 import { release } from './world-tasks.ts'
 import { changeLivePersonState, initializeLivePanic } from './live-people.ts'
 import { objectsInCell } from './object-cells.ts'
@@ -100,7 +107,61 @@ function emitBuildingDebris(
   }
 }
 
+export function requestDockLane(w: World, b: Building) {
+  if (
+    b.kind === 'boatHouse' &&
+    b.dockLaneStart === null &&
+    !dockLaneClear(w.land.heights, buildingPose(b))
+  )
+    b.dockLaneStart = w.turn
+}
+
+function visitDockLane(w: World, b: Building, start: number) {
+  const visit = (w.turn - start) >>> 0
+  if (!visit) return
+  const pose = buildingPose(b),
+    position = buildingPosition(pose)
+  const index = (position.y >>> 9) * 128 + (position.x >>> 9)
+  if (
+    b.progress !== 1 ||
+    (b.damageState?.state ?? 2) !== 2 ||
+    (w.land.buildingIds[index] & 1023) !== (b.id & 1023)
+  ) {
+    b.dockLaneStart = null
+    return
+  }
+  const done = stepDockLane(
+    w.land,
+    pose,
+    b.id,
+    visit,
+    index => changedBuildingGround(w, index),
+    neighbors => {
+      // All four Boat House object banks have a 5 by 5 footprint.
+      const cell = (pose.anchorX >>> 8) | (pose.anchorY & 0xff00),
+        radius = 6
+      queueTerrain(w.land, cell, radius, 1, terrainTextures)
+      processTerrain(w.land, terrainTextures)
+      updateWalkMasks(w.land, cell, radius + 1)
+      if (!neighbors.length) notifyHeightChanges(w, [{ cell, radius }])
+      for (const id of neighbors) {
+        const other = w.buildings.find(o => (o.id & 1023) === id)
+        if (!other) continue
+        const door = buildingOutsidePoint(buildingPose(other))
+        const category = w.land.categories[(door.y >>> 9) * 128 + (door.x >>> 9)]
+        if (rules.terrainCategoryFlags[category & 15] & 1) continue
+        const state = ensureBuildingDamage(other)
+        state.buildingFlags |= 64
+        state.damage = rules.buildingDamageThreshold[state.model] - 128
+      }
+      refreshTerrainSurface(w)
+    }
+  )
+  if (done) b.dockLaneStart = null
+}
+
 export function stepBuildingGroundResponse(w: World, b: Building) {
+  if (b.dockLaneStart != null) visitDockLane(w, b, b.dockLaneStart)
   const terrain = b.terrainState
   if (!terrain || b.preparation) return
   if (terrain.dirty && !((b.damageState?.flags2 ?? 0) & 0x2000000)) {
@@ -114,11 +175,11 @@ export function stepBuildingGroundResponse(w: World, b: Building) {
       h: Math.round(b.foundation * 45),
     }
     stepBuildingTerrain(w.land, state, {
-      // These linked indicator/attachment and dock-warning objects have no live
+      // These linked indicator and attachment objects have no live
       // owner yet. The first mission's playable buildings do not allocate them.
       indicator: () => {},
       attachment: () => {},
-      dock: () => {},
+      dock: () => requestDockLane(w, b),
       terrainChanged: index => changedBuildingGround(w, index),
       occupants: () => {
         for (const u of w.units) {

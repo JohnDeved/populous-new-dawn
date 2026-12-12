@@ -258,6 +258,7 @@ export function addBuilding(
     timer: 0,
     foundation: 0,
     level: buildingLevel,
+    ...(kind === 'boatHouse' ? { dockLaneStart: null } : {}),
     logs: complete ? (BUILDINGS.find(b => b.id === kind)?.cost ?? 0) : 0,
     upgrade: 0,
     upgrading: false,
