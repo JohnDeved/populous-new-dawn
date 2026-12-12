@@ -12641,7 +12641,7 @@
     },
     {
       "address": "004e5950",
-      "status": "missing",
+      "status": "partial",
       "scope": "Allocate a type-3 AI task at an eligible producer ID 5 visit",
       "sources": [
         "app/computer-runtime.ts"
@@ -12650,9 +12650,13 @@
         "decomp/generated/004e5950.c",
         "decomp/generated/004627f0.c",
         "decomp/generated/00462790.c",
-        "engineering/function-audit-p52.md"
+        "engineering/function-audit-p52.md",
+        "decomp/research/mission1-red-housing.md",
+        "scripts/check-native-m1-type3.py",
+        "tests/mission1-housing.test.mjs",
+        "scripts/check-browser-m1-type3.mjs"
       ],
-      "limits": "Authored M1 visits producer 5 with bit 3, free slots and an eligible person, but creates no type-3 record. Negative gate arms isolated; no native scheduler or downstream parity claim."
+      "limits": "Mission 1 Red first pass only. Native roster rebuild, scheduling, selection and order 8 use supplied inputs. Browser entry and checkpoint verified. Housed fallback, competing controllers, other missions and original campaign timing remain open."
     },
     {
       "address": "004e59a0",
