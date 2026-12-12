@@ -143,6 +143,33 @@ def check(trees, turn):
         assert read(tree + 0x84, 'h') == 400 - 4 * visits
 
 
+def primary_visits(mission, slots, seed):
+    # Fresh primary list. Each new fire is inserted ahead of the saved
+    # cursor, so its first processing visit must be on the next pass.
+    fires.clear()
+    data = setup(mission)
+    trees = [create(data, i) for i in slots]
+    create(data, seed)
+    write(0x892443, 'I', 0x2022000)
+    tiles = blobs['data/anibl0-0.dat'][20:40]
+    assert tiles[17] == 9 and list(tiles[4:13]) == [92, 93, 94, 95, 100, 101, 102, 103, 108]
+    for turn in range(1, 34):
+        observed.clear()
+        before = [(read(f + 0x39, 'B'), read(f + 0x2e, 'B')) for f in fires]
+        camera = counts['camera']
+        cpu.reg_write(UC_X86_REG_ESP, STACK)
+        cpu.emu_start(0x4ec898, 0x4ec8cb, timeout=3000000, count=2000000)
+        assert cpu.reg_read(UC_X86_REG_EIP) == 0x4ec8cb
+        check(trees, turn)
+        assert len(fires) == len(trees)
+        assert observed.count(0x4a7170) == observed.count(0x4f0f60) == len(before)
+        assert counts['camera'] - camera == sum((counter + 1) % 8 == 0 for _, counter in before)
+        for fire, (frame, counter) in zip(fires, before):
+            assert read(fire + 0x39, 'B') == (frame + 1) % 9
+            assert read(fire + 0x2e, 'B') == (counter + 1) % 256
+    print(f'PASS: M{mission} primary list, {len(trees)} fires, 32 increments per fire after creation')
+
+
 for mission, slots, seed in [(9, [158, 164], 173), (18, [290], 477)]:
     fires.clear()
     data = setup(mission)
@@ -193,5 +220,6 @@ for mission, slots, seed in [(9, [158, 164], 173), (18, [290], 477)]:
     late = [create(data, i) for i in slots]
     assert all(read(t + 0x2c, 'B') == 1 and not read(t + 0x90, 'B') & 4 for t in late)
     print(f'PASS: M{mission} slots {slots} before {seed}, 32 visits and reversed control')
+    primary_visits(mission, slots, seed)
 print('Intercepted', counts)
 print('EXE SHA256', identity['sha256'])
