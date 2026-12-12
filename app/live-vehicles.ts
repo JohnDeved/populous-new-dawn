@@ -16,8 +16,8 @@ import { movePosition, nativeAngle } from './native-math.ts'
 import { attachPersonRoute, releasePersonRoute, routeVehicleAvailable } from './person-routes.ts'
 import {
   boardingVehicle,
+  canRestBalloon,
   findVehicleLanding,
-  vehicleCanDisembark,
   vehicleCanApproach,
   vehicleReady,
 } from './vehicle-routing.ts'
@@ -343,14 +343,10 @@ function stopUnvisitedVehicle(w: World, v: Vehicle) {
     v.h = terrainPointHeight(w.land, v) + (airborne ? 560 : 0)
     return
   }
-  const index = ((v.y & 65535) >> 9) * 128 + ((v.x & 65535) >> 9)
   if (
     (v.x & 511) === 256 &&
     (v.y & 511) === 256 &&
-    (airborne
-      ? vehicleCanDisembark(land, v, v) &&
-        (v.passengerCount || rules.terrainCategoryFlags[w.land.categories[index] & 15] & 61)
-      : vehicleCanApproach(land, v, v))
+    (airborne ? canRestBalloon(land, v, v) : vehicleCanApproach(land, v, v))
   ) {
     v.speed = 0
     // 0x463370 state1 -> 0x463750 raises Boats to terrain, preserving higher h.
