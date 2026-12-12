@@ -254,11 +254,19 @@
       "id": "temple-shared-anibl",
       "group": "buildings",
       "family": "temple / shared ANIBL world material tiles",
-      "browserRule": "counter + 1 per worship visit (40 Hz nominal, 20 Hz during acquisition), wall time, runs while paused",
-      "nativeRule": "update_bl320_sprites 0044fbd0; documented browser compatibility policy, not exact original cadence",
-      "nativeEvidence": "decomp/research/shared-temple-material-contract.md",
-      "status": "unknown",
+      "browserRule": "one tile per eligible visible draw, 25 ms default, fresh deadline after a late draw, active through Space pause",
+      "nativeRule": "004a4450 calls 0044fbd0 before draw_main and waits against this iteration's start using the selected limiter",
+      "nativeEvidence": "decomp/research/temple-tile-clock.md",
+      "status": "matched",
       "anchors": [
+        {
+          "file": "app/game-clock.ts",
+          "pattern": "clock\\.nextTempleVisit = worshipDeadline\\(ui, limiter, now\\)"
+        },
+        {
+          "file": "app/scene.ts",
+          "pattern": "templeVisit: \\(\\) => this\\.presentationBinding\\?\\.advance"
+        },
         {
           "file": "app/shared-anibl.ts",
           "pattern": "\\(state\\.counter \\+ 1\\) % templeFrames\\.length"

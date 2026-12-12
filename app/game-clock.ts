@@ -9,6 +9,8 @@ export interface GameClock extends TurnObserver {
   animationTime: number
   animationFrame: number
   worshipVisit?: () => void
+  templeVisit?: () => void
+  nextTempleVisit?: number
   presentationHidden?: () => boolean
   // One original draw-loop iteration (main_3 0x4a4450 -> draw_main). The
   // original keeps drawing while paused (land_flags_1 & 2); only 0x4ee770's
@@ -79,7 +81,9 @@ export function advanceGame(
   if (w.paused && !presentation && !clock.drawVisit) return
   if (clock.messageBoxRequested?.()) return
   const interval = 1 / 24,
-    phase = turnPhase(clock)
+    phase = turnPhase(clock),
+    temple = presentation && clock.templeVisit,
+    limiter = temple ? w.worshipAcquisition.clock.limiter : 0
   while (seconds > 0) {
     const active = !w.paused,
       ui = w.worshipAcquisition.clock,
@@ -137,6 +141,16 @@ export function advanceGame(
       const preLimiter = ui.limiter
       clock.worshipVisit!()
       ui.nextVisit = worshipDeadline(ui, preLimiter)
+    }
+  }
+  // 004a4450 updates the shared texture bank once before an eligible draw.
+  // A slow frame starts a fresh deadline. Only the controllers catch up.
+  if (temple) {
+    const ui = w.worshipAcquisition.clock,
+      now = Math.floor(ui.elapsed + 1e-7)
+    if (now >= (clock.nextTempleVisit ?? 0)) {
+      temple()
+      clock.nextTempleVisit = worshipDeadline(ui, limiter, now)
     }
   }
 }

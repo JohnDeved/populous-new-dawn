@@ -256,7 +256,7 @@ for (const [mission, bank, modelAtlas] of [
   })
 }
 
-test('the existing nominal clock owns catch-up and visible-pause visits, not draw reads or 24-Hz animation', () => {
+test('a binding driven by the worship callback still receives every visible controller visit', () => {
   const store = createGameStore()
   store.startMission(3)
   const world = store.getWorld(),
@@ -285,4 +285,107 @@ test('the existing nominal clock owns catch-up and visible-pause visits, not dra
   hidden = false
   advanceGame(world, clock, 0.025)
   assert.equal(binding.snapshot().counter, 6)
+})
+
+test('delayed Temple draws advance once while the worship controllers keep their visit count', () => {
+  const store = createGameStore()
+  store.startMission(5)
+  const w = store.getWorld(),
+    binding = store.bindPresentation(w)
+  w.paused = true
+  let hidden = false,
+    visits = 0
+  const clock = {
+    animationTime: 0,
+    animationFrame: 0,
+    templeVisit: binding.advance,
+    worshipVisit: () => {
+      visits++
+    },
+    presentationHidden: () => hidden,
+  }
+  advanceGame(w, clock, 0.1)
+  assert.equal(visits, 5)
+  assert.equal(binding.snapshot().tile, 93)
+  advanceGame(w, clock, 0.1)
+  assert.equal(visits, 9)
+  assert.equal(binding.snapshot().tile, 94)
+  hidden = true
+  advanceGame(w, clock, 1)
+  hidden = false
+  advanceGame(w, clock, 0)
+  advanceGame(w, clock, 0.024)
+  assert.equal(binding.snapshot().tile, 94)
+  advanceGame(w, clock, 0.001)
+  assert.equal(binding.snapshot().tile, 95)
+  assert.equal(visits, 10)
+  assert.equal(clock.animationFrame, 0)
+  binding.release()
+})
+
+test('Temple deadlines select the pre-draw period using the post-draw limiter', () => {
+  const store = createGameStore()
+  store.startMission(5)
+  const w = store.getWorld()
+  w.paused = true
+  for (const [before, after, period] of [
+    [0, 0, 25],
+    [1, 1, 41],
+    [4, 4, 50],
+    [2, 2, 71],
+    [0, 4, 16],
+    [4, 0, 25],
+    [7, 7, 71],
+  ]) {
+    const ui = w.worshipAcquisition.clock
+    ui.elapsed = ui.nextVisit = 0
+    ui.limiter = before
+    let tiles = 0
+    const clock = {
+      animationTime: 0,
+      animationFrame: 0,
+      templeVisit: () => {
+        tiles++
+      },
+      worshipVisit: () => {
+        ui.limiter = after
+      },
+    }
+    advanceGame(w, clock, 0.001)
+    assert.equal(tiles, 1)
+    advanceGame(w, clock, (period - 1) / 1000)
+    assert.equal(tiles, 1)
+    advanceGame(w, clock, 0.001)
+    assert.equal(tiles, 2)
+  }
+})
+
+test('one material visit per eligible draw at low and high refresh rates', () => {
+  const store = createGameStore()
+  store.startMission(5)
+  const w = store.getWorld()
+  w.paused = true
+  for (const hz of [12, 30, 60, 144]) {
+    const ui = w.worshipAcquisition.clock
+    ui.elapsed = ui.nextVisit = 0
+    const observed = [],
+      expected = []
+    let frame = 0,
+      deadline = 0
+    const clock = {
+      animationTime: 0,
+      animationFrame: 0,
+      templeVisit: () => observed.push(frame),
+      worshipVisit: () => {},
+    }
+    for (frame = 0; frame <= hz; frame++) {
+      const ms = Math.floor((frame * 1000) / hz)
+      if (ms >= deadline) {
+        expected.push(frame)
+        deadline = ms + 25
+      }
+      advanceGame(w, clock, frame === 0 ? 0 : 1 / hz)
+    }
+    assert.deepEqual(observed, expected, hz + ' Hz')
+  }
 })

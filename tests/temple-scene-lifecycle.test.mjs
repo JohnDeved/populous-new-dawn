@@ -298,7 +298,10 @@ test('actual Scene preload/start/animate/dispose and Page retry respect the curr
   store.getWorld().paused = true
   assert.equal(next.scene.start(), true)
   next.scene.animate(100)
+  const firstTile = store.getPresentationSnapshot().counter
   next.scene.animate(150)
+  assert.equal(store.getPresentationSnapshot().counter, (firstTile + 1) % 9,
+    'one material update on a late draw, independent of controller catch-up')
   assert.ok(next.calls.some(([kind]) => kind === 'visit'))
   const snapshot = store.getPresentationSnapshot()
   assert.equal(next.calls.findLast(([kind]) => kind === 'world')[1], snapshot)

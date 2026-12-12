@@ -431,9 +431,9 @@ export class GameScene {
       this.worshipPresentation.handoffs()
       this.timberSounds.visit(this, this.soundscape())
     },
+    templeVisit: () => this.presentationBinding?.advance(),
     worshipVisit: () => {
       if (this.presentationBinding && !this.presentationBinding.isCurrent()) return
-      this.presentationBinding?.advance()
       this.worshipPresentation.visit()
     },
     presentationHidden: () => document.hidden,

@@ -5220,6 +5220,8 @@
       "sources": [
         "app/shared-anibl.ts",
         "app/game-clock.ts",
+        "app/scene.ts",
+        "app/worship-acquisition-runtime.ts",
         "app/temple-art.ts",
         "app/scene-entities.ts"
       ],
@@ -5227,9 +5229,13 @@
         "decomp/generated/0044fbd0.c",
         "tests/shared-anibl-store.test.mjs",
         "tests/temple-acquisition-material.test.mjs",
-        "decomp/research/2026-12-05-live-world-animation-and-dispatch-assessments.md"
+        "decomp/research/2026-12-05-live-world-animation-and-dispatch-assessments.md",
+        "decomp/research/temple-tile-clock.md",
+        "scripts/check-native-temple-clock.py",
+        "scripts/check-browser-temple-clock.mjs",
+        "tests/temple-scene-lifecycle.test.mjs"
       ],
-      "limits": "Nine retained phases drive both exact port material consumers. Generic pointers, alias writes, archive records and native no-catch-up scheduling are not established."
+      "limits": "Nine retained phases drive both port materials. A late visible draw advances once with a new deadline. Generic pointers, alias writes, other archive records and achieved wall time remain outside this assessment."
     },
     {
       "address": "0044fc40",

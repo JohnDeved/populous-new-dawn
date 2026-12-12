@@ -152,6 +152,7 @@ test('the shipped audit has no stale anchors and every row has a known status', 
   // tests/animation-cadence-effects.test.mjs and tests/spell-halo-clock.test.mjs at several refresh rates.
   for (const id of [
     'spell-halo',
+    'temple-shared-anibl',
     'lightning-branches',
     'effect-sequence/hit/combat-hit',
     'effect-sequence/hit/flatten-sparkle',
