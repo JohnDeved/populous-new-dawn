@@ -16,9 +16,9 @@ test('authored Mission 3 automatic sermon ends and completes its retained next w
   assert.ok(store.getWorld().objectCells.heads instanceof Float64Array)
   const journey = acquireNaturalPreacher(store.getWorld())
   const { world: w, preacher, shaman, step, until } = journey
-  // Ordinary 16-turn wait retains a natural no-listener conversion witness after
-  // source-correct Vault movement changed the prior journey's RNG history.
-  for (let turn = 0; turn < 16; turn++) step()
+  // Wait three seconds before the escort so an actual conversion precedes
+  // the last listener leaving. Use the same input timing in Chromium.
+  for (let turn = 0; turn < 36; turn++) step()
   setSelection(w, [shaman.id])
   assert.ok(command(w, { x: -20, z: -105 }), 'ordinary offset escort')
   setSelection(w, [preacher.id])
@@ -64,7 +64,7 @@ test('authored Mission 3 automatic sermon ends and completes its retained next w
   assert.equal(w.buildingOrders.records[immediate].references, 0)
   // Waiting for Vault selection before the return changes listener arrivals.
   // Keep the exact natural termination witness.
-  assert.equal(person.timer, 192, 'natural no-listener termination, not the 840-turn cutoff')
+  assert.equal(person.timer, 194, 'natural no-listener termination, not the 840-turn cutoff')
   assert.ok(!w.units.some(u => u.native?.state === 23 && u.native.workTarget === preacher.id))
   assert.ok(journey.observation().events.length > 0, 'ordinary conversion preceded termination')
   assert.deepEqual(person.commands, queue)

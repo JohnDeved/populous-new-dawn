@@ -58,11 +58,13 @@ test('actual Erosion terrain updates repaint the minimap once per new land versi
     assert.equal(calls.length, 1)
     let previous = world.land.heights.slice()
     const observed = []
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 8; i++) {
       const version = world.landVersion, before = calls.length
       tick(world, 1 / 12)
       draw()
       draw()
+      if (active && i >= 4)
+        assert.equal(world.effects.find(fx => fx.erosion)?.erosion.remaining, 63 - (i - 4))
       observed.push([world.turn, world.landVersion - version,
         world.land.heights.filter((height, j) => height !== previous[j]).length, calls.length - before])
       previous = world.land.heights.slice()
@@ -72,8 +74,12 @@ test('actual Erosion terrain updates repaint the minimap once per new land versi
 
   try {
     const control = run(false), erosion = run(true)
-    assert.deepEqual(control.observed, [596, 597, 598, 599].map(turn => [turn, 0, 0, 0]))
-    assert.deepEqual(erosion.observed, [44, 41, 39, 38].map((cells, i) => [596 + i, 1, cells, 1]))
+    const idle = [596, 597, 598, 599].map(turn => [turn, 0, 0, 0])
+    assert.deepEqual(control.observed, [...idle, ...[600, 601, 602, 603].map(turn => [turn, 0, 0, 0])])
+    assert.deepEqual(erosion.observed, [
+      ...idle,
+      ...[46, 42, 47, 41].map((cells, i) => [600 + i, 1, cells, 1]),
+    ])
     assert.equal(erosion.uploads[0], control.uploads[0])
     assert.equal(erosion.uploads.length, 5)
     assert.equal(new Set(erosion.uploads).size, 5)

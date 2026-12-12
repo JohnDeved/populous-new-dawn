@@ -35,7 +35,10 @@ const receipt = await runLocalBrowser(options, async ({ page, openMission, outpu
     const start = w.turn
     // Use the ordinary turn-256 Vault return, build and training sequence.
     const { acquireNaturalPreacher } = await import('/scripts/mission3-natural-preacher-scenario.mjs')
-    const { preacher } = acquireNaturalPreacher(w)
+    const { preacher, step } = acquireNaturalPreacher(w)
+    // Let two seconds pass before the intrusion. With returning converts,
+    // immediate departure misses the defender's recruitment window.
+    for (let turn = 0; turn < 24; turn++) step()
     setSelection(w, [preacher.id])
     require(command(w, { x: -17, z: -108 }), 'Preacher intrusion command failed')
     const intrusionTurn = w.turn

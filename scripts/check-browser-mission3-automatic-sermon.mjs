@@ -329,14 +329,14 @@ const receipt = await runLocalBrowser(options, async ({ page, openMission, outpu
   })
   await settleOpeningMessages(page)
 
-  // 1. Ordinary acquisition, then the CPU witness's 16-turn ordinary wait.
+  // 1. Ordinary acquisition, then the CPU witness's 36-turn ordinary wait.
   const acquired = await page.evaluate(async () => {
     const s = window.testSceneRef.current
     cancelAnimationFrame(s.frame)
     const { acquireNaturalPreacher } =
       await import('/scripts/mission3-natural-preacher-scenario.mjs')
     const journey = acquireNaturalPreacher(s.world)
-    for (let turn = 0; turn < 16; turn++) journey.step()
+    for (let turn = 0; turn < 36; turn++) journey.step()
     window.sermonJourney = journey
     s.focus(journey.preacher)
     return {
@@ -355,7 +355,7 @@ const receipt = await runLocalBrowser(options, async ({ page, openMission, outpu
   const acquiredPixels = await page.evaluate(meshPixels, acquired.preacher)
   assert.equal(acquiredPixels.contextLost, false)
   // Recorded only: the new Preacher may still stand behind its Temple here.
-  await shot('01-acquired-preacher.png', 'Ordinarily trained Blue Preacher after the 16-turn wait')
+  await shot('01-acquired-preacher.png', 'Ordinarily trained Blue Preacher after the 36-turn wait')
 
   // 2. Escort and queued route through real canvas and HUD input.
   const orderOf = id =>
