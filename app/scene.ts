@@ -419,6 +419,7 @@ export class GameScene {
   timberSounds = new TimberSounds()
   soundscape: () => Soundscape | null = () => null
   gameClock = {
+    modelFrame: 0,
     animationTime: 0,
     animationFrame: 0,
     beforeTurn: () => {

@@ -422,7 +422,7 @@ export function updateDecorationsFrame(scene: GameScene) {
         group as THREE.Group,
         tree,
         nativePosition(scene.world, tree),
-        scene.gameClock.animationFrame,
+        scene.gameClock.modelFrame,
         scene.waveFrames
       )
       const mesh = group.children[0] as THREE.Mesh

@@ -266,7 +266,7 @@
       "anchors": [
         {
           "file": "app/game-clock.ts",
-          "pattern": "clock\\.nextTempleVisit = worshipDeadline\\(ui, limiter, now\\)"
+          "pattern": "clock\\.nextModelVisit = worshipDeadline\\(ui, limiter, now\\)"
         },
         {
           "file": "app/scene.ts",
@@ -409,14 +409,18 @@
       "id": "impact-shake",
       "group": "buildings",
       "family": "wave/blast building, vault and tree shake",
-      "browserRule": "phase = animationFrame - start + 1 over 3 presentation visits",
-      "browserPerVisit": 1,
-      "browserVisits": "presentation",
-      "nativeRule": "not traced",
+      "browserRule": "three model visits then clear, one step per eligible draw including Space pause",
+      "nativeRule": "00471093 and 00472412 dispatch 004762b0 while the counter is nonzero, clearing on the fourth visit",
+      "nativeEvidence": "decomp/research/impact-shake.md",
+      "status": "matched",
       "anchors": [
         {
           "file": "app/scene-entities.ts",
-          "pattern": "scene\\.gameClock\\.animationFrame,"
+          "pattern": "scene\\.gameClock\\.modelFrame,"
+        },
+        {
+          "file": "app/scene-terrain-runtime.ts",
+          "pattern": "scene\\.gameClock\\.modelFrame,"
         }
       ]
     },
@@ -468,11 +472,38 @@
     {
       "id": "hud-blinks",
       "group": "ui",
-      "family": "HUD portrait flash, population blink, panel warning/dismantle blinks",
-      "browserRule": "presentation frame bits (portrait & 4, population & 0x124) and turn bits (panels & 4 / & 2)",
+      "family": "HUD panel warning and dismantle blinks",
+      "browserRule": "turn bits (panels & 4 / & 2)",
       "nativeRule": "not traced",
       "status": "unknown",
       "anchors": [
+        {
+          "file": "app/training-panel.ts",
+          "pattern": "s.turn & 2"
+        },
+        {
+          "file": "app/construction-panel.ts",
+          "pattern": "s.turn & 4"
+        }
+      ]
+    },
+    {
+      "id": "hud-population-portrait",
+      "group": "ui",
+      "family": "HUD population meter and Shaman portrait",
+      "browserRule": "visible draw counter, including Space pause, masked with 0x124 and 4",
+      "nativeRule": "004a4710 increments 00897981 before 004a0800 and 0049fe70 read the selected bits",
+      "nativeEvidence": "decomp/research/hud-draw-clock.md",
+      "status": "matched",
+      "anchors": [
+        {
+          "file": "app/scene-hud-runtime.ts",
+          "pattern": "const frame = scene\\.gameClock\\.modelFrame"
+        },
+        {
+          "file": "app/hud-portrait.ts",
+          "pattern": "frame & 4"
+        },
         {
           "file": "app/hud-population.ts",
           "pattern": "0x124"

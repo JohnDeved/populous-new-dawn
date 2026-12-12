@@ -6758,13 +6758,20 @@
       "sources": [
         "app/scene-entities.ts",
         "app/scene-assets.ts",
-        "app/model-lighting.ts"
+        "app/model-lighting.ts",
+        "app/scene-terrain-runtime.ts",
+        "app/game-clock.ts",
+        "app/scene.ts"
       ],
       "evidence": [
         "decomp/generated/004762b0.c",
-        "tests/live-native-vault-blast-deformation.test.mjs"
+        "tests/live-native-vault-blast-deformation.test.mjs",
+        "decomp/research/impact-shake.md",
+        "scripts/check-native-wave-scenery.py",
+        "scripts/check-browser-wave-scenery.mjs",
+        "scripts/check-browser-lightning-deformation.mjs"
       ],
-      "limits": "A public Mission 6 Blast on the authored Vault produces three sampled nonzero CPU deformation phases then clears. A farther admitted hit and an uninvolved Vault retain zero offsets. Native dispatch and timing equivalence, GPU and browser are not established."
+      "limits": "Both original dispatch gates yield three diminishing offsets then clear. Mission 2 HUD Blast on a tree, a staged Hut and a CPU Vault cover the model clock. Original transforms, culling, wall time and rendered pixel equivalence remain unverified."
     },
     {
       "address": "00477060",
@@ -8973,6 +8980,9 @@
       ],
       "evidence": [
         "decomp/generated/0049fe70.c",
+        "scripts/check-native-model-highlight.py",
+        "decomp/research/hud-draw-clock.md",
+        "scripts/check-browser-hud-clock.mjs",
         "scripts/check-native-hud-portrait.py"
       ],
       "limits": "Live canvas consumes original sprite layers and background choices. Focused original comparisons cover supplied renderer leaves and sample poses; no claim of every original HUD sprite/control state or display sizing."
@@ -9035,6 +9045,9 @@
       ],
       "evidence": [
         "decomp/generated/004a0800.c",
+        "scripts/check-native-model-highlight.py",
+        "decomp/research/hud-draw-clock.md",
+        "scripts/check-browser-hud-clock.mjs",
         "scripts/check-native-hud-population.py",
         "scripts/check-browser-hud-population.mjs"
       ],

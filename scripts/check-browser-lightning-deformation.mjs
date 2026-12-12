@@ -40,7 +40,7 @@ try {
         s.buildingMeshes.get(hit.id).removeFromParent()
         s.buildingMeshes.delete(hit.id)
       }
-      s.animate(s.previous ?? performance.now())
+      s.animate((s.previous ?? performance.now()) + (phase === 1 ? 0 : 25))
       cancelAnimationFrame(s.frame)
       const group = s.buildingMeshes.get(hit.id),
         mesh = group.children[0],
@@ -90,7 +90,6 @@ try {
           neighbor: neighbor.shake ?? 0,
         })
       }
-      s.gameClock.animationFrame++
     }
     return {
       phases,
@@ -118,7 +117,7 @@ try {
   assert.deepEqual(result.afterCamera, result.camera)
   assert.deepEqual(errors, [])
   console.log(
-    'PASS: live Lightning wave bends only the hit building for three refresh-independent 24 Hz phases; camera unchanged'
+    'PASS: live Lightning wave bends only the hit building for three paused model draws; camera unchanged'
   )
 } finally {
   await browser.close()

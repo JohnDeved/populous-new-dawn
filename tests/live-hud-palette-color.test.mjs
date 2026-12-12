@@ -49,7 +49,7 @@ test('normal HUD frame supplies both opaque population blink colors to the mount
   const writes = []
   const noop = () => {}
   const scene = {
-    gameClock: { animationFrame: 0 },
+    gameClock: { animationFrame: 0, modelFrame: 0 },
     world: { units: [] },
     unitMeshes: new Map(),
     container: {
@@ -73,7 +73,7 @@ test('normal HUD frame supplies both opaque population blink colors to the mount
     [0x124, '#2fab63'],
     [0x125, '#2fab63'],
   ]) {
-    scene.gameClock.animationFrame = frame
+    scene.gameClock.modelFrame = frame
     updateHudFrame(scene, 0, 0)
     assert.deepEqual(writes.at(-1), ['--population-full-color', color])
   }

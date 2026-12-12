@@ -94,6 +94,7 @@ test('authored bank6 tree reaches lighting, waves, picking bounds and shadow rep
     assert.equal(mesh.userData.nativeResource.id, 15)
     assert.equal(mesh.userData.nativeResource.bank, 6)
     assert.ok(Object.isFrozen(mesh.userData.nativeResource))
+    scene.gameClock.modelFrame = 0
     tree.shake = 1
     const point = api.nativePosition(world, tree)
     tree.shakeOrigin = ((point.x >>> 8) & 254) | (point.y & 0xfe00)

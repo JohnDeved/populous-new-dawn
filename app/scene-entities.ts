@@ -976,7 +976,7 @@ export function updateBuildingsFrame(scene: GameScene) {
       g,
       b,
       nativePosition(scene.world, b),
-      scene.gameClock.animationFrame,
+      scene.gameClock.modelFrame,
       scene.waveFrames
     )
     g.userData.nativeTilt = b.damageState?.tilt ?? 0
@@ -1067,7 +1067,7 @@ export function updateShrinesFrame(scene: GameScene) {
         entry.g,
         shrine,
         nativePosition(scene.world, shrine),
-        scene.gameClock.animationFrame,
+        scene.gameClock.modelFrame,
         scene.waveFrames
       )
     scene.orientModel(entry.g, stoneHeadAngle(shrine, scene.world.outcome.level))

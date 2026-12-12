@@ -21,6 +21,7 @@ async function observe(t, near) {
   for (let i = 0; i < 300 && Math.hypot(shaman.x - 39, shaman.z + 86) > 3; i++) tick(world, 1 / 12)
   assert.equal(world.turn, 197)
   const { scene, close } = await makeSceneFixture(world)
+  Object.assign(scene.gameClock, { modelFrame: 0, worshipVisit() {} })
   t.after(close)
   const { y, locate, orientModel } = GameScene.prototype
   Object.assign(scene, {
@@ -74,4 +75,30 @@ test('004762b0 authored Vault Blast produces and retires three sampled CPU defor
 test('004762b0 a farther admitted Blast can shake the Vault without deforming any CPU vertex', async t => {
   assert.deepEqual(await observe(t, false), [1, 2, 3, 0].map(phase =>
     ({ phase, first: [0, 0, 0, 0, 0, 0], zero: true })))
+})
+
+test('the Vault releases its third deformation while the simulation is paused', async () => {
+  const { loadSceneFixture } = await import('./support/bloodlust-scene.mjs')
+  const { createWorld, advanceGame } = await loadSceneFixture()
+  const { updateWaveShake } = await import('../app/scene-entities.ts')
+  const world = createWorld(6), group = new THREE.Group(), frames = new WeakMap()
+  world.paused = true
+  const vault = world.shrines.find(s => s.id === 352 && s.kind === 'vault')
+  vault.shake = 1
+  vault.shakeOrigin = 20526
+  const clock = { animationTime: 0, animationFrame: 0, modelFrame: 0, worshipVisit() {} }
+  let hidden = false
+  clock.presentationHidden = () => hidden
+  const draw = ms => {
+    advanceGame(world, clock, ms / 1000)
+    updateWaveShake(group, vault, {x: 0, y: 0}, clock.modelFrame, frames)
+    return group.userData.nativeWave?.phase ?? 0
+  }
+  assert.equal(draw(0), 1)
+  hidden = true
+  assert.equal(draw(200), 1)
+  hidden = false
+  assert.deepEqual([0,24,1,100,25,25].map(draw), [1,1,2,3,0,0])
+  assert.equal(clock.animationFrame, 0)
+  assert.equal(vault.shake, 0)
 })
