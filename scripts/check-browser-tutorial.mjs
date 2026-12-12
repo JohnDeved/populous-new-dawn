@@ -136,6 +136,11 @@ try {
     { turn: welcomeBox.turn, open: welcomeBox.open },
     'no simulation turn and no further lesson runs under the box'
   )
+  const activePanel = page.locator('.dock-tabs [aria-pressed=true]')
+  assert.equal(await activePanel.getAttribute('aria-label'), 'followers')
+  const tasks = page.locator('.follower-tasks')
+  assert.ok(await tasks.isVisible())
+  assert.equal(await tasks.locator('button').count(), 24)
   await screenshot(page, 'tutorial-welcome-box-paused')
   // Original 004a9d90: while the auto-opened lesson box is shown (0089bb81 = 2/3),
   // the only key that passes is an Enter press, which closes it (process_cmd 0xb0)
@@ -374,10 +379,15 @@ try {
   // close it with Enter first.
   const beforeExit = await closeOpenMessagesWithEnter(page)
   assert.equal(beforeExit.after.overview, false, 'closing Enter does not enter World View')
+  // The welcome command must leave later panel choices to the player.
+  await page.keyboard.press('Home')
+  await page.locator('.spell-list').waitFor()
   const returned = await page.evaluate(() => window.testScene.cameraPosition.angle)
   await page.keyboard.down('ArrowRight')
   await page.waitForFunction(angle => window.testScene.cameraPosition.angle !== angle, returned)
   await page.keyboard.up('ArrowRight')
+  assert.equal(await activePanel.getAttribute('aria-label'), 'spells')
+  assert.equal(await tasks.count(), 0)
   await page.keyboard.press('Escape')
   // The Tutorial Game menu has no Load/Save/Restart/Quit Level rows.
   const menu = page.getByRole('dialog', { name: 'Game menu', exact: true })

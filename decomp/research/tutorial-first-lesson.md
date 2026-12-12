@@ -24,10 +24,26 @@ command `0x15`; the authored message names right-click or Return. The browser's
 existing Enter-to-overview action is therefore the bounded live input owner. No
 script variable needs to be injected.
 
-Opcode 1143 value 2 selects UI record type `0x28` and calls `0044bb60`; reviewed
-export [00492d20.c](../generated/00492d20.c) preserves the three-way UI-record
-selection. The browser has no separate equivalent record, so this presentation-only
-call is a bounded no-op while the original messages remain live.
+## Welcome panel
+
+At word 2750, [00492d20](../generated/00492d20.c) maps operand 2 to record
+40 (Followers) through `0044bb60`. The transient record flags reset at redraw.
+The original cell painters identify the displayed panel across subsequent draws.
+
+Run `python -B scripts/check-native-tutorial-highlight.py path/to/d3dpoptb.exe`
+with the inputs below. After level 79 HUD setup, the probe enters
+[0048cc60](../generated/0048cc60.c) at each selected command token in CPSCR057
+and runs `0044ac00` twice per site. The initial 17 spell cells give way to four
+`004a0200` and twenty `004a0e70` calls, matching the first 24 [Follower
+descriptors](../../scripts/check-native-followers-panel.py). Words 1513 and
+2506 dispatch nine building and 17 spell cells respectively. Words 1185, 1051
+and 1860 also dispatch Followers. These independent command samples intercept
+the cell painters. They establish neither complete lesson execution nor pixels.
+
+The browser handles the opening operand 2 as a one-time request. Running
+`node scripts/check-browser-tutorial.mjs` against the local game checks the
+24 task buttons at the paused welcome and a later player switch to Spells.
+The later Buildings and Spells commands remain outside the playable slice.
 
 ## Fresh state, restart, and limits
 

@@ -497,6 +497,7 @@ export type World = {
   flyby: Flyby
   drawMode: number
   tutorialHighlight?: 41
+  tutorialPanelRequest?: 'followers'
   inputMask: number
   lastMessage: number
   campaignTimer: number | null

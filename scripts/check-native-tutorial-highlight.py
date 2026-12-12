@@ -1,4 +1,4 @@
-"""Run Tutorial command 1142, HUD setup and highlight through D3D quad submission.
+"""Check Tutorial panel dispatch and the portrait highlight through D3D quad submission.
 
 Usage: python -B scripts/check-native-tutorial-highlight.py path/to/d3dpoptb.exe
 """
@@ -28,6 +28,9 @@ inputs = {
 cpu.mem_map(0x2000000, 0x50000)
 atlas, program, stack, stop = 0x2000000, 0x2010000, 0x2040000, 0x2041000
 portraits, bounds, quads = [], [], []
+# Count actual panel-cell dispatches. The shared panel frame also runs on other tabs.
+painters = (0x49daf0, 0x49d690, 0x4a0200, 0x4a0e70, 0x4a1580)
+cells = []
 
 
 def raw(name):
@@ -53,6 +56,8 @@ def call(address, *args):
 
 def consume(machine, address, size, user):
     sp = machine.reg_read(UC_X86_REG_ESP)
+    if address in painters:
+        cells.append(address)
     if address == 0x525bd0:
         bounds.append(struct.unpack("<4i", machine.mem_read(read(sp + 4), 16)))
         return  # Observe, then execute the original outline and palette path.
@@ -73,7 +78,7 @@ def consume(machine, address, size, user):
 for address in (
     0x49d070, 0x49d1d0, 0x49d2a0, 0x49e8b0, 0x49fe70, 0x4a0050, 0x4a0510,
     0x4a0800, 0x4a1720, 0x4a1a30, 0x4a1be0, 0x4a1c60, 0x4a1f50, 0x516430,
-    0x516890, 0x415f70, 0x527b70, 0x4fca00, 0x55bbc0, 0x49daf0, 0x49d690,
+    0x516890, 0x415f70, 0x527b70, 0x4fca00, 0x55bbc0, *painters,
     0x525bd0, 0x47d980,
 ):
     cpu.hook_add(UC_HOOK_CODE, consume, begin=address, end=address)
@@ -152,3 +157,26 @@ console.log(JSON.stringify(frames))
 actual = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", js], cwd=ROOT))
 assert actual == frames
 print("PASS: original Tutorial ON, portrait 41, 192 colored edges, inactive control, wrap and OFF")
+
+# CPSCR057 word 2750 is the welcome. Select each other command site explicitly
+# as a control, without claiming the intervening lessons ran.
+def panel_counts():
+    cells.clear()
+    call(0x44ac00)
+    return tuple(cells.count(address) for address in painters)
+
+
+spells = (17, 0, 0, 0, 0)
+buildings = (0, 9, 0, 0, 0)
+followers = (0, 0, 4, 20, 0)
+assert [read(0x5cc6f0 + 66*i + 41) for i in range(24)] == [0x4a0200]*4 + [0x4a0e70]*20
+assert panel_counts() == spells
+for index, expected in ((2750, followers), (1513, buildings), (2506, spells),
+                        (1185, followers), (1051, followers), (1860, followers)):
+    address = program + 2*index
+    assert (read(address - 2, "H"), read(address, "H")) == (1006, 1143)
+    write(program + 0x3104, "I", address - 2)
+    call(0x48cc60, 1, program)
+    assert read(program + 0x3104) == address + 4
+    assert panel_counts() == expected and panel_counts() == expected, index
+print("PASS: Tutorial 1143 welcome and five controls, two HUD draws each, 24 Followers cells at welcome")

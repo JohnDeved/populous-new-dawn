@@ -38,7 +38,12 @@ test('Tutorial advances through Shaman selection into the authored Obelisk flyby
     },
     { level: 79, stage: 0, drawMode: 2, fallbackMessage: '', fallbackMessageUntil: 0 }
   )
+  assert.equal(world.tutorialPanelRequest, undefined)
+  until(world, () => world.ai.variables[9] === 1)
+  assert.equal(world.tutorialPanelRequest, 'followers')
+  delete world.tutorialPanelRequest
   until(world, () => world.ai.variables[9] === 2)
+  assert.equal(world.tutorialPanelRequest, undefined)
   assert.deepEqual(
     world.messages.slots.filter(Boolean).map(message => messageText(message.stringId)),
     [
