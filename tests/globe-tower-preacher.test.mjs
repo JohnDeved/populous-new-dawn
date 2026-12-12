@@ -101,8 +101,15 @@ test('Mission 10 Preacher in the first Tower slot outlines its range before spel
   person.flags2 |= 1
   assert.deepEqual(draw(), [empty, icon])
   person.flags2 &= ~1
-  person.model = 3
-  assert.deepEqual(draw(), [fill(7 * 512), icon])
+  for (const [model, cells] of [
+    [2, 5],
+    [3, 8],
+    [5, 10],
+    [7, 5],
+  ]) {
+    person.model = model
+    assert.deepEqual(draw(), [fill(cells * 512), icon])
+  }
   person.model = 4
   const initialHeight = tower.foundation
   tower.foundation = 410 / 45

@@ -22,12 +22,13 @@ if sys.platform == "darwin":
 
 from unicorn import UC_HOOK_CODE
 from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP, UC_X86_REG_ECX, UC_X86_REG_FPCW
-from decomp import native_cpu
+from decomp import configure_native_constants, native_cpu
 
 
 exe = Path(sys.argv[1])
 cpu, identity = native_cpu(exe)
 assert identity["sha256"] == "3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f"
+configure_native_constants(cpu, exe)
 cpu.mem_map(0x2000000, 0x40000)
 ctx, stack, stop, building = 0x5fe2f0, 0x203d000, 0x203e000, 0x2021000
 entries, attempts, triangles = [], [], []
@@ -205,7 +206,7 @@ for team in range(4):
         run(65535, 38, dx, -1024, player=team, team=team, occupant=4, fog=True)
 
 assert read(0x5a7378, "B") == 1
-assert [read(0x5a7082 + i * 50, "B") for i in range(9)] == [0, 0, 4, 7, 5, 5, 8, 3, 0]
+assert [read(0x5a7082 + i * 50, "B") for i in range(9)] == [0, 0, 5, 8, 5, 10, 8, 5, 0]
 for resident in (0, 4):
     run(10542, 64735, -17, 0, height=63, **(local | dict(occupant=resident)))
 run(10542, 64735, -17, 0, height=63, counted=False, **local)
