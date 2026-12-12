@@ -104,6 +104,9 @@ test('real construction command reaches Work animation, pauses, cancels and rele
     assert.equal(worker.native.commandStatus, 3)
     assertFrame(fixture, world)
     assert.equal(fixture.scene.unitMeshes.get(workerId), group)
+    // The construction fixture freezes Huts. Allow the cancelled worker to find a home.
+    assert.ok(world.manaWorld.gameFlags & 32)
+    world.manaWorld.gameFlags &= ~32
     for (let turn = 0; turn < 2000 && building.progress < 1; turn++) api.tick(world, 1 / 12)
     assert.equal(building.progress, 1)
     for (let turn = 0; turn < 600 && world.units.some(unit => unit.builder); turn++)
