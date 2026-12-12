@@ -20,8 +20,8 @@ export const createStartedWorld = (...args) => finishLevelStart(createWorld(...a
 // For fixtures which remove the original followers but depend on the
 // pre-housing draw sequence. Red normally selects a Warrior before the
 // opening ends, so removing that Warrior later cannot isolate the fixture.
-export function startWithoutRedHousing() {
-  const w = createWorld()
+export function startWithoutRedHousing(...args) {
+  const w = createWorld(...args)
   tick(w, 1 / 12)
   w.ai.states &= ~8
   return finishLevelStart(w)

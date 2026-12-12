@@ -7,9 +7,9 @@ const api = await loadSceneFixture(), fixture = await createSpySourceFixture('a'
 const { nativePosition } = await import('../app/world-terrain-runtime.ts')
 const { breedingWork } = await import('../app/world-state.ts')
 
-function run(accelerated, disguiseTurn = 170, commandTurn = 251) {
-  const w = checkpointCodec(fixture.transfer, true).world,
-    spy = w.units.find(u => u.id === fixture.spyId), target = w.buildings.find(b => b.id === fixture.targetId),
+function run(accelerated, disguiseTurn = 170, commandTurn = 251, source = fixture) {
+  const w = checkpointCodec(source.transfer, true).world,
+    spy = w.units.find(u => u.id === source.spyId), target = w.buildings.find(b => b.id === source.targetId),
     clock = { animationTime: 0, animationFrame: 0 }, advance = () => api.advanceGame(w, clock, 1 / 12), rows = []
   assert.equal(target.timer, 0)
   // Historical setup reproduction only; never applied after browser startup.
@@ -32,8 +32,9 @@ function run(accelerated, disguiseTurn = 170, commandTurn = 251) {
   return { w, spy, target, rows }
 }
 
-test('historical accelerated hut birth reproduces reveal283 and live combat handoff284', () => {
-  const { rows } = run(true), reveal = rows.find(r => r.turn === 283), handoff = rows.find(r => r.turn === 284)
+test('historical accelerated hut birth reproduces reveal283 and live combat handoff284', async () => {
+  const historical = await createSpySourceFixture('a'.repeat(40), { historicalOpening: true })
+  const { rows } = run(true, 170, 251, historical), reveal = rows.find(r => r.turn === 283), handoff = rows.find(r => r.turn === 284)
   assert.equal(reveal.person.disguise, 0); assert.equal(reveal.person.timer, 9)
   const detector = reveal.actors.find(u => u.id === 2178)
   assert.equal(detector.kind, 'brave')
@@ -43,6 +44,26 @@ test('historical accelerated hut birth reproduces reveal283 and live combat hand
   }
   assert.equal(handoff.native, false); assert.equal(handoff.hp, 30)
   assert.equal(handoff.fight.opponent, detector.id); assert.equal(handoff.fight.motion.state, 29)
+  assert.equal(handoff.fight.motion.id, historical.spyId)
+})
+
+test('accelerated birth with live Red housing reveals the Spy and starts combat on turn 270', () => {
+  const { rows } = run(true)
+  const before = rows.at(-2), handoff = rows.at(-1)
+  assert.equal(before.turn, 269)
+  assert.equal(before.person.disguise, 64)
+  const detector = before.actors.find(u => u.id === 2178)
+  assert.equal(detector.kind, 'brave')
+  for (const axis of ['x', 'y']) {
+    const a = (detector[axis] & 65535) >> 9, b = (before.person[axis] & 65535) >> 9
+    assert.ok(Math.abs(((a - b + 64) & 127) - 64) <= 1)
+  }
+  assert.equal(handoff.turn, 270)
+  assert.equal(handoff.person.disguise, 0)
+  assert.equal(handoff.native, false)
+  assert.equal(handoff.hp, 30)
+  assert.equal(handoff.fight.opponent, detector.id)
+  assert.equal(handoff.fight.motion.state, 29)
   assert.equal(handoff.fight.motion.id, fixture.spyId)
 })
 
