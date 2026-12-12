@@ -1903,6 +1903,8 @@ function stepTurn(w: World, metrics?: { steps: number }) {
     }
   for (const u of ordinaryDead) {
     cancelLiveResting(w, u)
+    // The state-2 initializer already emitted the splash on contact.
+    if (u.native?.state === 3 && u.native.previousState === 2) continue
     const f = effect(w, supportsFollower(w, u) ? 'death' : 'splash', u)
     if (f.kind === 'death') {
       f.unit = { team: u.team, kind: u.kind, heading: u.heading }

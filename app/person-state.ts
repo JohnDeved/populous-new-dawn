@@ -44,6 +44,7 @@ export interface PersonStateEffects {
   occupying?: () => void
   fight?: () => void
   encounter?: () => void
+  drowning?: () => void
   routeRecovery?: () => void
   casting?: () => void
 }
@@ -218,7 +219,9 @@ export function initializePersonState(
   p: StatefulPerson,
   effects: PersonStateEffects
 ) {
-  if (![1, 8, 10, 14, 17, 19, 21, 22, 25, 26, 29, 30, 31, 33, 36, 39, 41, 43, 44].includes(p.state))
+  if (
+    ![1, 2, 8, 10, 14, 17, 19, 21, 22, 25, 26, 29, 30, 31, 33, 36, 39, 41, 43, 44].includes(p.state)
+  )
     throw new RangeError(`Unported person-state initializer ${p.state}`)
   const oldFlags = rules.personStateFlags[p.previousState],
     stateFlags = rules.personStateFlags[p.state]
@@ -279,6 +282,15 @@ export function initializePersonState(
   if (p.state === 1) {
     p.speed = 0
     p.timer = (random(w) % 50) + 50
+  } else if (p.state === 2) {
+    if (!effects.drowning || p.flags4 & 0x800) throw new Error('Unsupported drowning initializer')
+    // 004ef100, ordinary person branch.
+    p.flags4 = (p.flags4 | 0x80) >>> 0
+    p.flags2 = (p.flags2 | 0x10002) >>> 0
+    p.speed = 0
+    effects.setAnimation(p, rules.personAnimationObjects[26 * 9 + p.model])
+    effects.drowning()
+    p.flags2 = (p.flags2 | 0x100000) >>> 0
   } else if (p.state === 8) p.target = 0
   else if (p.state === 10) effects.startOrders(p)
   else if (p.state === 14) {

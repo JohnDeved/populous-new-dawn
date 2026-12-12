@@ -24,6 +24,7 @@ import {
   personOrderFocus,
   personOrderIcons,
   personPanel,
+  personPanelOffset,
   stepPersonPanel,
   type PersonPanelTime,
 } from './person-panel.ts'
@@ -377,7 +378,7 @@ export class ObjectPanels {
       if (trap) kind = 'swamp'
       else if (head) kind = 'head'
       else if (vehicle) kind = 'vehicle'
-      let offset = (scene.unitMeshes.get(id)?.userData.nativeFrameHeight ?? 0) * 8
+      let offset = u ? personPanelOffset(scene.unitMeshes.get(id)?.userData.frame) : 0
       if (vehicle) offset = models[originalVehicleMesh(vehicle.model)].panelHeight
       else if (head)
         offset =

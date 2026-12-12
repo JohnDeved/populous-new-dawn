@@ -336,6 +336,7 @@ export class GameScene {
     pointerId: number
     button: number
     moved?: boolean
+    hutPress?: boolean
     owner?: import('./stay-selected-move-owner.ts').OrdinaryMoveOwner
   } | null = null
   staySelectedOrdinaryMove?: () => boolean
