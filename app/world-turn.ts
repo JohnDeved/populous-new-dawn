@@ -1644,6 +1644,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         target &&
         !('progress' in target) &&
         u.kind === 'firewarrior' &&
+        !armageddon &&
         !u.native?.vehicle &&
         (!activeOrder || activeOrder.model === 28) &&
         nativePersonTribe(u) === w.manaWorld.playerTribe

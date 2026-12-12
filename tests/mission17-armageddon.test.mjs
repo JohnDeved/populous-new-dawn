@@ -51,6 +51,21 @@ function reachBattle(world, effect) {
   assert.equal(effect.armageddon.commandDelay, 0)
 }
 
+test('Armageddon automatic targets keep the same firing radius for the player tribe', () => {
+  const world = createWorld(17),
+    effect = castArmageddon(world, 2)
+  reachBattle(world, effect)
+  const shooter = world.units.find(unit => unit.team === 'blue' && unit.kind === 'firewarrior'),
+    enemy = world.units.find(unit => unit.id === shooter.target)
+  assert.ok(enemy)
+  assert.equal(shooter.native.commandStatus, 0)
+  const distance = Math.hypot(shooter.x - enemy.x, shooter.z - enemy.z)
+  assert.ok(distance > 11 && distance < 19)
+  assert.equal(shooter.fighting, false)
+  assert.equal(shooter.directFire, undefined)
+  assert.ok(!world.effects.some(effect => effect.firewarriorShot?.source === shooter.id))
+})
+
 test('Mission 17 grants Armageddon and stages the native arena through the live cast path', () => {
   const world = createWorld(17),
     head = world.shrines.find(shrine => shrine.reward === 'armageddon')
