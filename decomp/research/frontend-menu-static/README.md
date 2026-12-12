@@ -56,6 +56,8 @@ move, the first pointer redraw still showed 2. The old interval retained
 its own deadline. The new timer and pointer redraw share the last
 advance time. The same interaction showed 3 immediately on return
 and 4 after the next interval. Stalled draws never replay missed frames.
+A separate regression supplies 101 and 103 ms for the two reads. The
+next draw holds at 203 and advances at 204, preserving the second stamp.
 
 Run `node --test tests/frontend-wide-pointer.test.mjs tests/frontend-badges.test.mjs`
 for boundary, reduced motion, Credits, leave and cleanup controls.

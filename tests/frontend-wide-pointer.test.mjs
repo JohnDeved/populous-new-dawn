@@ -153,6 +153,32 @@ test('pointer return takes one overdue frame, then holds through 100 ms', () => 
   assert.equal(f.timers.size, 0)
 })
 
+test('the second clock read sets the next glow deadline across a millisecond rollover', () => {
+  const effect = effects.find(node => node.getText(parsed).includes('setTimeout'))
+  const f = fixture(640, 480)
+  f.pointerMode.current = true
+  const cleanup = compile(effect, f.context)()
+  const clock = f.context.performance
+  const reads = [101, 103]
+  clock.now = () => reads.shift() ?? clock.time
+  clock.time = 103
+  const [tick] = f.timers.values()
+  tick()
+  assert.equal(f.glowFrame.current, 1)
+  assert.equal(f.context.glowStamp.current, 103)
+  clock.time = 203
+  f.move({ clientX: 120, clientY: 260 })
+  const [paint] = f.pending.values()
+  paint()
+  assert.equal(f.glowFrame.current, 1)
+  clock.time = 204
+  const [next] = f.timers.values()
+  next()
+  assert.equal(f.glowFrame.current, 2)
+  cleanup()
+  assert.equal(f.timers.size, 0)
+})
+
 test('resize listener has symmetric ownership across menu remounts', () => {
   const effect = effects.find(node => node.getText(parsed).includes("addEventListener('resize'"))
   const listeners = new Set(), states = []

@@ -259,8 +259,9 @@ export function OriginalMainMenu({
         const time = Math.floor(performance.now())
         const due = pointerMode.current && !document.hidden && time > last + 100
         if (due) {
-          last = time
-          glowStamp.current = time
+          // 004591ff samples again when committing the advance.
+          last = Math.floor(performance.now())
+          glowStamp.current = last
           glowFrame.current = (glowFrame.current + 1) % 8
           if (moved) cancelTimer()
         }
