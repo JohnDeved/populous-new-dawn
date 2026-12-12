@@ -288,20 +288,130 @@ test('post updates draw only the cosmetic RNG; smoke follows the divisor gate', 
   assert.equal(w.cosmeticRandom.randomState, expected.randomState)
   assert.equal(w.randomState, simulation)
   visit(w)
-  for (let i = 0; i < 4; i++) random(expected)
-  assert.equal(w.cosmeticRandom.randomState, expected.randomState, 'jitter + init + lifetime')
+  for (let i = 0; i < 3; i++) random(expected)
+  const speed = 4 + (random(expected) & 31)
+  assert.equal(w.cosmeticRandom.randomState, expected.randomState, 'jitter + init + speed')
   const smoke = w.secondaryEffects.order
     .map(slot => w.secondaryEffects.slots[slot])
     .find(effect => effect.kind === 'guardPostSmoke')
-  assert.ok(smoke && smoke.lifetime >= 4 && smoke.lifetime < 36)
+  assert.equal(smoke.position.speed, speed)
+  assert.equal(smoke.position.remaining, 4)
   assert.equal(smoke.position.h, post.position.h + 110)
+})
+
+test('a removed post leaves its smoke to rise for four and three visits, then frees the slot', () => {
+  const w = world(0)
+  guardPostClick(w, A)
+  posts(w)[0].counter = 1
+  visit(w)
+  const pool = w.secondaryEffects,
+    slot = pool.order[0],
+    smoke = pool.slots[slot]
+  assert.equal(smoke.kind, 'guardPostSmoke')
+  const p = smoke.position,
+    start = p.h
+  assert.equal(removeHoveredGuardPost(w, A), true)
+  assert.equal(posts(w).length, 0)
+  for (let i = 1; i <= 7; i++) {
+    visit(w)
+    assert.equal(p.h, start + i * (p.speed >> 1))
+    assert.deepEqual(
+      [p.state, p.object, p.draw, p.remaining],
+      i < 4 ? [3, 314, 1, 4 - i] : [4, 318, 1, 7 - i]
+    )
+    assert.equal(pool.slots[slot], i < 7 ? smoke : null)
+  }
+  assert.equal(pool.free.at(-1), slot)
+})
+
+test('Guard Post smoke consumes the two additional cosmetic draws only with space for a child', () => {
+  for (const count of [140, 141]) {
+    const w = world(0)
+    guardPostClick(w, A)
+    posts(w)[0].counter = 1
+    w.secondaryEffects.reservations = Array.from({ length: count - 1 }, (_, i) => 'other:' + i)
+    const expected = { ...w.cosmeticRandom }
+    for (let i = 0; i < (count === 140 ? 4 : 2); i++) random(expected)
+    visit(w)
+    assert.equal(w.cosmeticRandom.randomState, expected.randomState)
+    assert.equal(w.secondaryEffects.order.length, count === 140 ? 2 : 1)
+  }
+})
+
+test('checkpoint preserves both smoke phases and rejects point-only records without rewriting storage', async () => {
+  let checkpoint
+  const store = createGameStore({
+    write: async (_, saved) => {
+      checkpoint = saved
+      return true
+    },
+  })
+  const w = Object.assign(store.getWorld(), world(0))
+  guardPostClick(w, A)
+  posts(w)[0].counter = 1
+  for (let i = 0; i < 5; i++) visit(w)
+  const smoke = w => w.secondaryEffects.slots.filter(p => p?.kind === 'guardPostSmoke')
+  assert.deepEqual(
+    smoke(w).map(p => p.position.object),
+    [314, 314, 318]
+  )
+  assert.equal(await store.saveCheckpoint(), true)
+  const fromDisk = () =>
+    createGameStore({ read: async () => ({ checkpoint, completed: [], incompatible: false }) })
+  const restored = fromDisk()
+  assert.equal(await restored.restoreCheckpoint(), true)
+  assert.equal(restored.loadCheckpoint(), true)
+  const loaded = restored.getWorld()
+  for (let i = 0; i < 9; i++) {
+    assert.deepEqual(smoke(loaded), smoke(w))
+    assert.equal(loaded.cosmeticRandom.randomState, w.cosmeticRandom.randomState)
+    visit(w)
+    visit(loaded)
+  }
+  for (const corrupt of [
+    p => {
+      const { x, y, h } = p.position
+      p.position = { x, y, h }
+      p.lifetime = 20
+    },
+    p => {
+      delete p.position.velocity
+    },
+    p => {
+      p.position.object = 322
+    },
+    p => {
+      p.position.f1 = 16
+    },
+    p => {
+      p.position.remaining = 0
+    },
+  ]) {
+    const original = structuredClone(checkpoint)
+    corrupt(smoke(checkpoint.world)[0])
+    const stored = structuredClone(checkpoint),
+      reader = fromDisk(),
+      live = reader.getWorld()
+    assert.equal(await reader.restoreCheckpoint(), false)
+    assert.equal(reader.getCheckpointReadStatus(), 'incompatible')
+    assert.equal(reader.loadCheckpoint(), false)
+    assert.equal(reader.getWorld(), live)
+    assert.deepEqual(checkpoint, stored)
+    checkpoint = original
+  }
 })
 
 // Every live record reference must have exactly one person owner (capacity policy).
 function assertOwnership(w) {
   const owners = new Map()
   for (const u of w.units)
-    for (const p of new Set([u.native, u.flight, u.fight?.motion, u.entry?.person, u.builder?.person]))
+    for (const p of new Set([
+      u.native,
+      u.flight,
+      u.fight?.motion,
+      u.entry?.person,
+      u.builder?.person,
+    ]))
       for (const id of p ? [p.immediateCommand, ...p.commands] : [])
         if (id) owners.set(id, (owners.get(id) ?? 0) + 1)
   w.buildingOrders.records.forEach((order, id) => {

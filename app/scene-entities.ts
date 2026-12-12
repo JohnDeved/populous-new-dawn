@@ -1,5 +1,5 @@
 import { cursorRosterSelected } from './neutral-cursor.ts'
-import { templeWorldMaterial } from './temple-art.ts'
+import { sharedFlameMaterial, templeWorldMaterial } from './temple-art.ts'
 import {
   directFireFrame,
   directWaitFrame,
@@ -127,7 +127,10 @@ const buildingFrameIds = new WeakMap<GameScene, Set<number>>()
 const shrineFrameIds = new WeakMap<GameScene, Set<number>>()
 const hutPuffFrames = new WeakMap<
   GameScene,
-  { puffs: Extract<SecondaryEffect, { kind: 'hutPuff' }>[]; serials: Set<number> }
+  {
+    puffs: Extract<SecondaryEffect, { kind: 'hutPuff' | 'guardPostSmoke' }>[]
+    serials: Set<number>
+  }
 >()
 
 function makeUnit(u: Unit) {
@@ -307,14 +310,14 @@ function updateHutSmokePuffs(scene: GameScene) {
   // Preserve the eager ordered record snapshot before cleanup and drawing.
   owner.order.forEach(slot => {
     const entry = owner.slots[slot]
-    if (entry?.kind === 'hutPuff') {
+    if (entry?.kind === 'hutPuff' || entry?.kind === 'guardPostSmoke') {
       puffs[count++] = entry
       serials.add(entry.serial)
     }
   })
   puffs.length = count
-  // Kept outside building groups: removing or replacing a root does not remove
-  // its already-allocated children, whose own sixteen visits still apply.
+  // Hut and Guard Post children can outlive their parent. Only their own
+  // secondary record controls retirement, including after slot reuse.
   scene.hutSmokePuffs ??= new Map()
   for (const [id, group] of scene.hutSmokePuffs)
     if (Number.isNaN(id) || !serials.has(id)) {
@@ -326,13 +329,22 @@ function updateHutSmokePuffs(scene: GameScene) {
     let group = scene.hutSmokePuffs.get(puff.serial)
     if (!group) {
       group = new THREE.Group()
-      group.name = 'hut-smoke-puff'
+      group.name = puff.kind === 'hutPuff' ? 'hut-smoke-puff' : 'guard-post-smoke'
       group.add(hutSmokeSprite())
       scene.hutSmokePuffs.set(puff.serial, group)
       scene.objects.add(group)
     }
-    const frame = (((owner.animationFrame - puff.frameStart) % 16) + 16) % 16
-    effectFrame(group.children[0] as THREE.Sprite, nativeEffects.animations.hutSmokePartial[frame])
+    const sprite = group.children[0] as THREE.Sprite
+    if (puff.kind === 'guardPostSmoke') {
+      const trail = puff.position,
+        frames = nativeEffects.animations.blastTrail,
+        frame = frames[trail.object - frames[0].source + ((trail.f1 & 65535) >>> 2)]
+      effectFrame(sprite, frame)
+      sprite.center.set(frame.w ? Math.trunc(frame.w / 2) / frame.w : 0.5, 0)
+    } else {
+      const frame = (((owner.animationFrame - puff.frameStart) % 16) + 16) % 16
+      effectFrame(sprite, nativeEffects.animations.hutSmokePartial[frame])
+    }
     scene.locate(group, browserPosition(puff.position), puff.position.h / 45)
   }
 }
@@ -966,11 +978,7 @@ export function updateBuildingsFrame(scene: GameScene) {
         scene.makeDecorations()
       }
     }
-    if (temple) {
-      const [model] = g.children
-      model.userData.templeTileOffset.value.set(...temple.offset)
-      model.userData.templeResourceEpoch = temple.epoch
-    }
+    if (temple) applyFlameMaterial(g, temple)
     scene.locate(g, b, b.foundation)
     scene.orientModel(g, b.angle)
     updateHutOccupancySmoke(scene, b, g)
@@ -988,23 +996,29 @@ export function updateBuildingsFrame(scene: GameScene) {
   updateGuardPosts(scene)
 }
 
+function applyFlameMaterial(group: THREE.Group, material: ReturnType<typeof sharedFlameMaterial>) {
+  const [model] = group.children
+  model.userData.templeTileOffset.value.set(...material.offset)
+  model.userData.templeResourceEpoch = material.epoch
+}
+
 function guardPostGroup(scene: GameScene, name: string) {
   const group = new THREE.Group()
   group.name = name
-  group.add(nativeModel(7, 2, 4, false, scene.environment))
+  group.add(nativeModel(7, 2, 4, true, scene.environment))
   scene.objects.add(group)
   return group
 }
 
 // Player-local Guard Posts (bank-2 object 7) from their secondary records, and
 // the placement preview at the pointed cell centre while the tool is active.
-// ponytail: the fire-face animation (004f0f60), sunlight item (3,4,0), smoke
-// sprite (animation 0x13a) and sound 0xc0 are not drawn yet.
+// 004708d0 submits tile 92 independent of the post byte advanced by 004f0f60.
 function updateGuardPosts(scene: GameScene) {
   scene.guardPostMeshes ??= new Map()
   const owner = scene.world.secondaryEffects,
     meshes = scene.guardPostMeshes,
     live = new Set<number>()
+  let flame: ReturnType<typeof sharedFlameMaterial> | undefined
   for (const slot of owner.order) {
     const post = owner.slots[slot]
     if (post?.kind !== 'guardPost') continue
@@ -1015,6 +1029,8 @@ function updateGuardPosts(scene: GameScene) {
       group.userData.guardPostCell = post.cell
       meshes.set(post.serial, group)
     }
+    flame ??= sharedFlameMaterial(scene.environment, scene.templeResourceSnapshot)
+    applyFlameMaterial(group, flame)
     scene.locate(group, browserPosition(post.position), post.position.h / 45)
   }
   for (const [serial, group] of meshes)
@@ -1030,6 +1046,10 @@ function updateGuardPosts(scene: GameScene) {
   if (!scene.guardPostPreview) return
   scene.guardPostPreview.visible = preview
   if (!preview) return
+  applyFlameMaterial(
+    scene.guardPostPreview,
+    flame ?? sharedFlameMaterial(scene.environment, scene.templeResourceSnapshot)
+  )
   const centre = guardPostCellCentre(guardPostCell(nativePosition(w, pointer!)))
   scene.locate(
     scene.guardPostPreview,

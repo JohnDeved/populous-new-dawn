@@ -1,3 +1,4 @@
+import { animateGuardPostSmoke } from './guard-posts.ts'
 import { revealExploredLand } from './terrain-exploration.ts'
 import { launchFirewarriorPoint } from './firewarrior-point.ts'
 import { timberDrawFrames, unitRenderAnimationSource } from './unit-animation-source.ts'
@@ -1748,6 +1749,7 @@ export function animateLiveObjects(w: World, phase: 'logical' | 'presentation' =
       stampFootprints(w.footprints, p.x, p.y)
     }
   }
+  if (phase === 'presentation') animateGuardPostSmoke(w.secondaryEffects, w.levelFlags2)
   for (const f of w.effects) {
     const logical = !!(
       f.kind === 'splash' &&

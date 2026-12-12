@@ -1,3 +1,4 @@
+import type { SpellTrail } from './spell-trails.ts'
 import type { NativePoint } from './world-types.ts'
 import type { HutOccupancySmokeState } from './hut-occupancy-smoke.ts'
 
@@ -12,7 +13,7 @@ type SecondaryContent =
   // Player-local class-10/model-16 Guard Post (app/guard-posts.ts). `age` is +0x70.
   | { kind: 'guardPost'; cell: number; position: NativePoint; age: number }
   // Class-7/model-3 smoke requested by a Guard Post update (00502eb0).
-  | { kind: 'guardPostSmoke'; position: NativePoint; lifetime: number }
+  | { kind: 'guardPostSmoke'; position: SpellTrail }
 export type SecondaryEffect = SecondaryBase & SecondaryContent
 export interface SecondaryEffects {
   slots: (SecondaryEffect | null)[]
@@ -42,15 +43,19 @@ export function secondaryEffectCount(state: SecondaryEffects) {
   return state.order.length + state.reservations.length
 }
 
+type NewEffect = Omit<SecondaryBase, 'serial'> & SecondaryContent
+
 export function allocateSecondaryEffect(
   state: SecondaryEffects,
-  effect: Omit<SecondaryBase, 'serial'> & SecondaryContent,
+  effect: NewEffect | (() => NewEffect),
   reserve = 0
 ) {
   const count = secondaryEffectCount(state)
   if (count > 160 - reserve || count >= 160 || !state.free.length) return null
+  // A rejected particle must not consume its initializer's cosmetic draws.
+  const entry = typeof effect === 'function' ? effect() : effect
   const slot = state.free.pop()!
-  state.slots[slot] = { ...effect, serial: state.nextSerial++ }
+  state.slots[slot] = { ...entry, serial: state.nextSerial++ }
   state.order.unshift(slot)
   return slot
 }

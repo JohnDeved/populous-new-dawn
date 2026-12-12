@@ -22,12 +22,20 @@ export function templeWorldMaterial(
   resource: SharedAniblSnapshot | null
 ) {
   if (building.kind !== 'temple' || object < 95 || object > 98 || stage !== 4) return null
+  return sharedFlameMaterial(environment, resource)
+}
+
+// Completed Temples and model 7 sample the same animated tile 92.
+export function sharedFlameMaterial(
+  environment: WorldEnvironment,
+  resource: SharedAniblSnapshot | null
+) {
   if (
     !resource ||
     resource.bank !== environment.landscape.bank ||
     resource.modelAtlas !== environment.landscape.modelAtlas
   )
-    throw new Error('Temple material resource is unavailable or mismatched')
+    throw new Error('Shared flame material resource is unavailable or mismatched')
   return {
     atlas: environment.landscape.modelAtlas,
     offset: templeTileOffset(resource.tile),
