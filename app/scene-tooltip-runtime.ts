@@ -2,6 +2,7 @@ import { measurePointerQuery, type PointerFrameMetrics } from './pointer-frame-m
 import type { GameScene } from './scene.ts'
 import { buildingInsidePoint, buildingPose } from './building-shapes.ts'
 import { browserPosition, effect, nativePosition, type Point } from './model.ts'
+import { ownedSwampAt } from './swamp-removal.ts'
 import { retainedBuildingPanel } from './building-panels.ts'
 import { stepTooltip, tooltipPalette, worldTooltipObject, type TooltipObject } from './tooltips.ts'
 import {
@@ -234,14 +235,21 @@ export function queueBuildingInspection(
   }
   if (event.currentTarget !== scene.renderer.domElement) return
   if (!target && scene.picking.pick(event) !== null) return
-  const cell =
-      hutCell(scene, target) ??
-      (() => {
-        const ground = scene.pick(event)
-        return ground ? packedCell(nativePosition(scene.world, ground)) : null
-      })(),
-    id = inspectionTarget(scene, target || null, cell)
+  const direct = hutCell(scene, target)
+  const ground = direct === null ? scene.pick(event) : null
+  const point = ground && nativePosition(scene.world, ground)
+  const cell = direct ?? (point ? packedCell(point) : null)
+  const id = inspectionTarget(scene, target || null, cell)
   if (id !== null) inputs.push({ kind: 'down', pointerId: event.pointerId, target: id, cell })
+  else if (!target && point) {
+    // 0047ae00 tries the owned Swamp only after object and building misses.
+    // 0049a220 uses the unsnapped cursor bytes, unlike the building cell.
+    const trap = ownedSwampAt(scene.world, point)
+    if (!trap?.swamp || trap.swamp.remaining <= 0) return
+    scene.objectPanels.open(trap.id)
+    effect(scene.world, 'orderMarker', browserPosition(trap.swamp.center))
+    scene.onSound(0x6a)
+  }
 }
 
 export function acquireForcedTooltip(
