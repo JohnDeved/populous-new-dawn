@@ -452,6 +452,7 @@ import {
 import type { ModelMorph } from './morph.ts'
 import {
   processVaultTask,
+  stepVaultDescent,
   stepVaultWork,
   stepVaultTask,
   vaultWorkEligible,
@@ -938,7 +939,8 @@ function stepTurn(w: World, metrics?: { steps: number }) {
   const retiredVehicleHeads = new Set<number>()
   for (const shrine of w.shrines) {
     const previousUsesRemaining = shrine.remaining
-    if (shrine.kind !== 'vault') stepWorshipHead(shrine)
+    if (shrine.kind === 'vault') stepVaultDescent(w, shrine)
+    else stepWorshipHead(shrine)
     if ((shrine.kind === 'mana' || shrine.kind === 'inert') && shrine.rewardDelay) {
       if (--shrine.rewardDelay === 0) {
         shrine.remaining = 0

@@ -240,7 +240,7 @@ test('ordinary open entry, current in-session Load, exit/departure and interrupt
     assert.equal([...w.units, ...w.buildings, ...w.shrines].some(o => o.id === id), false)
     // Supplied physical body at the already-earned leave point, not a naturally
     // constructed second Vault. Keep its unique packed handle and actual mask.
-    const other = { ...structuredClone(h), ...browserPosition(points.leave), id, model: 154, active: false }
+    const other = { ...structuredClone(h), ...browserPosition(points.leave), id, model: 154, morph: null, active: false }
     w.shrines.push(other)
     syncLandscapeObjects(w)
     assert.equal(w.land.buildingIds[cell(points.leave)] & 1023, id)

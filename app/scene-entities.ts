@@ -1048,7 +1048,7 @@ export function updateShrinesFrame(scene: GameScene) {
   for (const shrine of scene.world.shrines) {
     const entry = scene.shrineMeshes.get(shrine.id)
     if (!entry) continue
-    scene.locate(entry.g, shrine)
+    scene.locate(entry.g, shrine, shrine.descent && shrine.descent.height / 45)
     if (shrine.kind === 'vault')
       updateWaveShake(
         entry.g,
