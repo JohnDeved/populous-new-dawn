@@ -83,3 +83,40 @@ For the separate defense check, send the Preacher to (-17, -108)
 both missed recruitment. With the two-second wait, the normal
 response selects defender 4104 at 3016, then orders and moves him
 at 3025. The check compares a further 120 turns against replay.
+
+## Other Mission 3 routes after the return order
+
+The conversion group now changes the shared random sequence at selection
+on turn 258. On the reproducible Vault route in
+[the descent test](../../tests/vault-descent.test.mjs), compare
+52472f748c487a96d7740365e58247fcdb93ee6a and
+0f5896a52f729644081f650f15f4169efaf75617. Using the earlier
+`computer-runtime.ts` alone restores the earlier trace. Using only
+the earlier `live-resting.ts` retains the new trace.
+
+| Shaman at Vault 92 | Earlier | With Yellow return |
+| --- | ---: | ---: |
+| Prayer begins | 536 | 536 |
+| Door opens | 972 | 972 |
+| Phase 5, speed | 989, 62 | 988, 68 |
+| Phase 8, speed | 1059, 59 | 1055, 63 |
+| First closing visit | 1060 | 1056 |
+| Descent begins | 1100 | 1096 |
+| Removal | 1336 | 1332 |
+
+The two walks draw speed through `recoverPersonMovement`. Prayer still
+takes 396 visits. The two 24-visit waits, 40-visit morph, five sound turns
+and 276-visit retirement are unchanged. Recheck with
+`python -B scripts/check-native-vault-retirement.py EXE`. As before,
+the original building comparison starts at the port's supplied closing turn.
+
+Two other checks use the same world clock. Order Shaman 46 to head 101
+on turn 73 to activate Erosion on turn 600. The first four visits change
+46, 42, 47 and 41 heights. The control redraws none of them. For the separate
+height notification check, issuing the order at 135 restores cell 35322
+at 652 and preserves the exact distances 4 and 7 for Wildmen 44 and 43.
+In an idle
+Scalable game the first type-11 selection now occurs on turn 2556. The
+selected Preacher 4062 holds the prior order through phase 6 and receives
+the same command 17 to (2688,27264) in phase 7. These timings identify
+repeatable port routes. The original probes supply their own entry states.

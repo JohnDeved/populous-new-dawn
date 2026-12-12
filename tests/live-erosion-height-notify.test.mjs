@@ -13,6 +13,10 @@ test('ordinary M3 Erosion activation marks a real in-range Wildman but not the a
   while (opening() && w.turn < 256) tick(w, 1 / 12)
   assert.equal(opening(), false)
   assert.equal(w.turn, 73)
+  // After Yellow's return, this input turn puts the first terrain notification
+  // on the same cell with Wildmen 44 and 43 at distances four and seven.
+  while (w.turn < 135) tick(w, 1 / 12)
+  assert.equal(w.turn, 135)
   w.selected = [shaman.id]
   assert.equal(command(w, { id: head.id, x: head.x, z: head.z }), true)
 
@@ -31,13 +35,13 @@ test('ordinary M3 Erosion activation marks a real in-range Wildman but not the a
     })
   }
   try {
-    while (w.turn < 595 && capture.status().count === 0) tick(w, 1 / 12)
-    assert.equal(w.turn, 595)
+    while (w.turn < 651 && capture.status().count === 0) tick(w, 1 / 12)
+    assert.equal(w.turn, 651)
     assert.equal(head.uses, 0)
     const before = sample()
     assert.deepEqual(before.map(row => row.flags), [131072, 131072])
     tick(w, 1 / 12)
-    assert.equal(w.turn, 596)
+    assert.equal(w.turn, 652)
     assert.equal(head.uses, 1)
     const observed = capture.read()
     assert.equal(observed.failure, null)
