@@ -102,22 +102,27 @@ export function advanceGame(
         untilTurn,
         untilDraw
       )
-    // Offline 0043e871 counts command visits even when 004ec6f0 skips
-    // object work. Keep only the extra panel phase outside saved simulation.
-    if (
-      clock.pausedPanelTurns !== undefined &&
-      (!active || w.land.landFlags & 2) &&
-      !clock.presentationHidden?.()
-    ) {
-      clock.pausedPanelTurns += elapsed * w.speed * TURNS_PER_SECOND
-    }
-    const previousTurn = w.turn
+    const previousTurn = w.turn,
+      pending = w.pendingTime,
+      gameSeconds = elapsed * w.speed
     try {
-      if (active) tick(w, elapsed * w.speed, phase.observer, metrics)
+      if (active) tick(w, gameSeconds, phase.observer, metrics)
     } finally {
       // A failing beforeTurn/body must not leave a later UI event inside a turn.
       phase.active = false
       phase.callbacks.length = 0
+    }
+    // 0043e871 accepts commands even when 004ec6f0 skips object work.
+    // Space freezes pendingTime. Land pause still runs tick, so only add
+    // whole visits it consumed. The panel already reads its remainder.
+    if (
+      clock.pausedPanelTurns !== undefined &&
+      (!active || (w.turn === previousTurn && w.land.landFlags & 2)) &&
+      !clock.presentationHidden?.()
+    ) {
+      clock.pausedPanelTurns += active
+        ? Math.round((pending + gameSeconds - w.pendingTime) * TURNS_PER_SECOND)
+        : gameSeconds * TURNS_PER_SECOND
     }
     // Observers finish first; the next controller turn must see this visit's
     // frame. Direct tick() remains simulation-only. A land-paused tick has no turn.

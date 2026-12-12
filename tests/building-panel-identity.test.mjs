@@ -213,6 +213,30 @@ test('panel phase includes split visits and honors speed and the land pause gate
   sample(1, 4)
 })
 
+test('land pause counts each completed visit once, including a partial first turn', t => {
+  const { world, scene, panel } = fixture(t)
+  const clock = (scene.gameClock = { animationFrame: 0, animationTime: 0, pausedPanelTurns: 0 })
+  panel.lastElementChild.dispatch('click')
+  world.paused = false
+  world.land.landFlags |= 2
+  world.speed = 1
+  world.turn = 1
+  const sample = (seconds, expected) => {
+    advanceGame(world, clock, seconds)
+    scene.renderBuildingPanels()
+    assert.equal(JSON.parse(panel.firstElementChild.dataset.layout).turn & 2, expected)
+    assert.equal(world.turn, 1)
+  }
+  world.pendingTime = 0
+  sample(1 / 24, 0)
+  sample(1 / 24, 2)
+  world.pendingTime = 0.75 / 12
+  clock.pausedPanelTurns = 0
+  sample(0.125 / 12, 0)
+  sample(0.125 / 12, 2)
+  sample(0.5 / 12, 2)
+})
+
 test('recycled building handles select the displayed live occupant, not a dead captured building', t => {
   const { world, building, unit, occupant } = fixture(t)
   occupant.dispatch('click', { shiftKey: false })
