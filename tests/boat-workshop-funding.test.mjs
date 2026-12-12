@@ -30,6 +30,37 @@ async function staff(io) {
   return { store, w, house, worker, until }
 }
 
+test('Mission 15 admits a Boat worker one visit before setting support and the dock approach', async () => {
+  const { w, worker } = await staff()
+  const entry = worker.entry
+  const p = entry.person
+  assert.equal(w.turn, 138)
+  assert.equal(p.substate, 10)
+  assert.equal(entry.workshop, undefined)
+  assert.equal(p.supportHeight, 0)
+  assert.equal(p.timer, 256)
+  assert.deepEqual([p.goalX, p.goalY], [53504, 5888])
+
+  tick(w, 1 / 12)
+  assert.equal(p.substate, 11)
+  assert.equal(p.commandAux, 0)
+  assert.equal(p.timer, 0)
+  assert.equal(p.assignment & 0x110, 0)
+  assert.equal(entry.workshop.phase, 47)
+  assert.equal(entry.workshop.fetching, false)
+  assert.equal(p.supportHeight, 70)
+  assert.equal(worker.supportHeight, 70)
+  const dock = [52992, 5888]
+  assert.deepEqual([p.goalX, p.goalY], dock)
+  assert.deepEqual([p.destinationX, p.destinationY], dock)
+  assert.deepEqual([p.turnAngle, p.turnY], dock)
+
+  tick(w, 1 / 12)
+  assert.equal(entry.workshop.phase, 48)
+  assert.equal(p.assignment & 0x110, 16)
+  assert.equal(p.supportHeight, 70)
+})
+
 test('Mission 15 collects four loads with one worker, including a durable mid-trip checkpoint', async () => {
   let disk
   const { store, w, house, worker } = await staff({
