@@ -65,7 +65,7 @@ def run(exe):
         cwd=root, check=True, text=True, capture_output=True,
     )
     data = json.loads(result.stdout)
-    assert (data['turn'], data['id'], data['height']) == (1061, 92, 229)
+    assert (data['turn'], data['id'], data['height']) == (1060, 92, 229)
     pose, point, cells = data['pose'], data['position'], data['cells']
     cpu, identity = native_cpu(exe)
     assert identity['sha256'] == '3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f'

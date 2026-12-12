@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createWorld, effect, tick } from '../app/model.ts'
+import { cast, createWorld, effect, tick } from '../app/model.ts'
 import { advanceGame, afterCurrentGameTurn } from '../app/game-clock.ts'
 import { createLivePerson, setLivePersonAnimation, animateLiveObjects } from '../app/live-people.ts'
 import { animationUsesLogicalVisits, stepObjectAnimation } from '../app/animation.ts'
@@ -32,7 +32,8 @@ test('ordinary native constructors restore the logical gate without adding inter
   }
   const wild = createLivePerson(world, { ...unit, team: 'wild' })
   assert.equal(wild.model, 1)
-  assert.equal(wild.flags3 & 0x40000, 0, 'unproved model1 retains its existing adapter')
+  assert.equal(wild.flags3 & 0x40000, 0x40000, 'model 1 uses the same logical gate')
+  assert.equal(wild.flags3 & 0x100, 0)
 })
 
 test('native person and Splash frames wait for logical visits while clear-bit effects keep 24 Hz', () => {
@@ -233,5 +234,39 @@ test('direct simulation ticks and presentation calls do not manufacture logical 
   person.model = 1
   person.flags3 &= ~0x40000
   animateLiveObjects(world)
-  assert.equal(person.f2, 1, 'unproved model1 keeps its previous presentation path')
+  assert.equal(person.f2, 1, 'a deliberately clear model-1 gate still permits presentation visits')
+})
+
+// Stock Mission 13. The ordinary Blast hands wild person 146 to the
+// flight controller. A presentation between turns must hold the same pose.
+test('wild flight advances once per logical turn and retains its phase on Load', () => {
+  const world = createWorld(13),
+    wild = world.units.find(unit => unit.id === 146),
+    timing = clock()
+  assert.equal(wild.team, 'wild')
+  assert.ok(cast(world, 'blast', wild, wild.id))
+  for (let frame = 0; frame < 60 && !wild.flight; frame++) advanceGame(world, timing, 1 / 24)
+  const flight = wild.flight
+  assert.ok(flight)
+  assert.equal(flight.model, 1)
+  assert.equal(flight.object, 248)
+  assert.equal(flight.draw, 13)
+  const initial = flight.f2,
+    turn = world.turn
+  const saved = structuredClone(world)
+  const savedPerson = saved.units.find(unit => unit.id === wild.id).flight
+  savedPerson.flags3 &= ~0x40000
+  const restored = migrateCheckpoint(saved)
+  const resumed = restored.units.find(unit => unit.id === wild.id)
+  const resumedClock = clock()
+  assert.equal(resumed.flight.flags3, flight.flags3)
+  for (let visit = 1; visit <= 16; visit++) {
+    advanceGame(world, timing, 1 / 24)
+    advanceGame(restored, resumedClock, 1 / 24)
+    const turns = Math.floor(visit / 2)
+    assert.equal(world.turn, turn + turns)
+    assert.equal(wild.flight.f2, (initial + turns) % 4)
+    assert.equal(wild.flight.stamp, world.turn)
+    assert.deepEqual(resumed.flight, wild.flight)
+  }
 })

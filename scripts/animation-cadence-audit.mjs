@@ -39,7 +39,7 @@ const TEAMS = ['blue', 'red', 'yellow', 'green']
 const KIND_MODELS = { brave: 2, warrior: 3, preacher: 4, spy: 5, firewarrior: 6, shaman: 7 }
 // 004d23ed ORs flags3 0x40100 for every person before the model switch, so
 // mode 1/2/4 people animations advance only on logical (stamped) visits.
-// Models 2..7 are proved by #217; model 1 is a static read (see the note).
+// Models 2..7 are proved by #217; model 1 by check-native-wild-animation.py.
 export const GATED_PERSON_MODELS = new Set([1, 2, 3, 4, 5, 6, 7])
 
 // Frames advanced per visit for one draw descriptor (0x4ee7b0 semantics).

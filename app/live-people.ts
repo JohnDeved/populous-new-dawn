@@ -188,7 +188,7 @@ export function createLivePerson(w: World, u: Unit, pos = nativePosition(w, u)):
     // 0x4d23ed supplies the logical animation gate. Keep models outside the
     // verified ordinary-person range on their existing adapter.
     flags3:
-      (model >= 2 && model <= 7 ? 0x40000 : 0) |
+      (model >= 1 && model <= 7 ? 0x40000 : 0) |
       (u.shield ? 0x8000 : 0) |
       (u.bloodlust ? 0x80000 : 0),
     // Preserve the outdoor target eligibility previously supplied by each spell adapter.
@@ -1708,7 +1708,7 @@ export function animateLiveObjects(w: World, phase: 'logical' | 'presentation' =
   for (const u of w.units) {
     const source = unitRenderAnimationSource(u)
     if (source) {
-      const logical = source.model >= 2 && source.model <= 7 && animationUsesLogicalVisits(source)
+      const logical = source.model >= 1 && source.model <= 7 && animationUsesLogicalVisits(source)
       if (logical !== (phase === 'logical')) continue
       // Ownership is independent of eligibility: state0/removed gated records
       // must not fall back to presentation visits while waiting for a controller.
