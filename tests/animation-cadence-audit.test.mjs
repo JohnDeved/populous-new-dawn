@@ -150,6 +150,7 @@ test('the shipped audit has no stale anchors and every row has a known status', 
   // tests/animation-cadence-effects.test.mjs at several refresh rates.
   for (const id of [
     'lightning-branches',
+    'scenery-fire',
     'effect-sequence/hit/combat-hit',
     'effect-sequence/hit/flatten-sparkle',
     'effect-sequence/sparkle/spell-sparkle',

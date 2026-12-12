@@ -38,6 +38,45 @@ function sceneFor(world, effects) {
   return scene
 }
 
+test('startup fire tiles advance once per logical turn and hold across pause and extra redraws', async () => {
+  const { createWorld, advanceGame, effects } = await api()
+  const tiles = [92, 93, 94, 95, 100, 101, 102, 103, 108]
+  for (const refresh of [12, 30, 60, 144]) {
+    const world = createWorld(9, 'scalable')
+    const clock = { animationTime: 0, animationFrame: 0, drawVisit() {} }
+    const scene = { world, view: { center: { x: 0, y: 0 } }, cameraBearing: 0 }
+    const first = new Map()
+    const geometry = new THREE.BufferGeometry()
+    const uv = new THREE.Float32BufferAttribute(1024, 2)
+    geometry.setAttribute('uv', uv)
+    const mesh = new THREE.Mesh(geometry)
+    const group = new THREE.Group()
+    group.add(mesh)
+    try {
+      for (let i = 0; i < refresh * 3; i++) {
+        world.paused = i >= refresh && i < refresh * 2
+        advanceGame(world, clock, 1 / refresh)
+        if (!world.turn) continue
+        if (world.paused) assert.equal(world.turn, 12)
+        const fires = world.effects.filter(fx => fx.fire)
+        assert.equal(fires.length, 2)
+        for (const fx of fires) {
+          if (world.turn === 1 && !first.has(fx.id)) first.set(fx.id, fx.fire.frame)
+          const frame = (first.get(fx.id) + world.turn - 1) % tiles.length
+          effects.animateFx(scene, group, fx)
+          assert.equal(fx.fire.frame, frame)
+          assert.equal(Math.floor(uv.getX(0) * 8) + 8 * Math.floor((1 - uv.getY(0)) * 32), tiles[frame])
+        }
+      }
+      assert.equal(first.size, 2)
+      assert.equal(world.turn, 24)
+    } finally {
+      geometry.dispose()
+      mesh.material.dispose()
+    }
+  }
+})
+
 function boltWorld(base) {
   const w = base.createWorld(1)
   const shaman = w.units.find(u => u.team === 'blue' && u.kind === 'shaman')

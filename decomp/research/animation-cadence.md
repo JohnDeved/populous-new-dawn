@@ -269,6 +269,38 @@ frames of 12×34, followed by an 81×68 sprite.
 - Limit: the tribe effect palette that `special-battle.ts` writes is still not
   rendered.
 
+## Fire texture visits (#214)
+
+The original [main loop](../generated/004ec6f0.c) skips the primary object
+pass while paused. During a pass the traversal saves the next pointer,
+increments each active record's class counter, then dispatches
+[004ed700](../generated/004ed700.c). Class 5 state 3 enters
+[004a7170](../generated/004a7170.c). The low three counter bits gate
+camera facing only. [004f0f60](../generated/004f0f60.c) advances byte
+`+0x39` on every visit, wrapping at ANIBL record 1's bound of nine.
+
+Run `python -B scripts/check-native-startup-tree-ignition.py EXE`.
+In addition to the [isolated controls](startup-tree-ignition.md), each
+mission now has a fresh list with the same trees and their ignition
+source. Execute the primary loop from 004ec898 to 004ec8cb exclusive
+33 times. The allocator links the new fires ahead of the saved cursor
+on pass one. Each fire then advances 32 times. The three fires together
+produce 96 increments and 12 camera calls. This run executes child
+allocations and primary dispatch. It supplies the three or two initial
+records, terrain heights, empty pools and pass boundaries. Camera, sound,
+texture and walk mask updates are intercepted. The outer scheduler,
+unrelated mission objects and actual original drawing remain outside it.
+
+Run `node --test tests/animation-cadence-effects.test.mjs tests/animation-cadence-audit.test.mjs`
+for running and paused redraws at 12, 30, 60 and 144 Hz.
+`POPULOUS_URL=http://127.0.0.1:4356 node scripts/check-browser-startup-tree-ignition.mjs OUTPUT`
+also checks the first vertex of each real fire mesh in the All missions
+route. The first UV pair selects tiles 92–95, 100–103 and 108. Mission 9
+turn 20 shows 100 and 108, then 101 and 92 on turn 21. The menu replay
+retains these phases. The rate comparison uses each fire's own starting
+phase. Initial cosmetic seed alignment, camera-facing phase, exact wall
+time and original pixels remain unverified. No runtime change.
+
 ## Boundaries
 
 - No global clock or presentation-rate change. Native-counter owners, simulation,
