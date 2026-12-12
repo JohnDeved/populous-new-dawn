@@ -73,6 +73,7 @@ import {
   computerSelectionWorld,
   computerTrainingBuilding,
   refreshTribeTerritory,
+  stepMission12Housing,
   stepComputerSpells,
   stepComputerTasks,
 } from './computer-runtime.ts'
@@ -513,6 +514,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
             campaignRules(w)
             stepComputerTasks(w, id)
             stepComputerSpells(w, id)
+            stepMission12Housing(w, id)
           })
         },
       }
@@ -1538,6 +1540,23 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       if (u.inside !== null) {
         const b = w.buildings.find(b => b.id === u.inside && b.hp > 0)
         if (b) {
+          // The AI issued a new entry order while this resident was still
+          // housed. Let person preparation reconcile the old building.
+          if (
+            w.outcome.level === 12 &&
+            b.team === 'green' &&
+            b.kind === 'hut' &&
+            u.entry &&
+            u.entry.person.flags2 & 16 &&
+            work &&
+            'hp' in work &&
+            work.kind === 'hut' &&
+            work.id !== b.id &&
+            currentPersonOrder(w.buildingOrders, u.entry.person)?.model === 8
+          ) {
+            stepBuildingEntry(w, u, work)
+            continue
+          }
           if (
             (b.kind === 'camp' ||
               b.kind === 'boatHouse' ||

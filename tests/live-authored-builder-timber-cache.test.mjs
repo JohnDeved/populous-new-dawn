@@ -2,10 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createWorld, placeBuilding, select, tick } from '../app/model.ts'
 
-function plan() {
+function plan(housing = true) {
   // Controlled model replay supplies selection/placement directly, not UI flyby gating.
   const world = createWorld(1, 'scalable')
   const advance = target => { while (world.turn < target && world.status === 'playing') tick(world, 1 / 12); assert.equal(world.turn, target) }
+  advance(1)
+  if (!housing) world.ai.states &= ~8
   advance(120)
   select(world, 'brave')
   assert.ok(placeBuilding(world, 'hut', { x: -2, z: 32 }))
@@ -15,17 +17,23 @@ function plan() {
 }
 
 test('cold stock timber pool starts with the ordinary cadence and serves the first construction search', () => {
-  const { world, site, advance } = plan()
-  const pool = world.timberSearches
-  assert.deepEqual([pool.active, pool.expanding, pool.candidates, pool.unchecked, pool.records.length],
-    [0, 0, 0, 0, 120])
-  assert.deepEqual([pool.expansionInterval, pool.routeInterval, pool.expansionBudget, pool.routeBudget],
-    [1, 3, 2, 1])
-  assert.ok(pool.records.every(r => r.stages === 5 && r.flags === 0 && r.candidates.length === 0))
-  advance(152)
-  assert.deepEqual([site.timberSearch, pool.active, pool.records[0].center], [0, 1, 54278])
-  advance(161)
-  assert.equal(world.units.find(unit => unit.id === 18).tree, 25)
+  // The new first builder is a Blue newborn. With Red housing disabled,
+  // keep the previous timing and adult builder as an independent control.
+  for (const [housing, first, turn] of [[false, 18, 152], [true, 2171, 168]]) {
+    const { world, site, advance } = plan(housing)
+    const pool = world.timberSearches
+    assert.deepEqual([pool.active, pool.expanding, pool.candidates, pool.unchecked, pool.records.length],
+      [0, 0, 0, 0, 120])
+    assert.deepEqual([pool.expansionInterval, pool.routeInterval, pool.expansionBudget, pool.routeBudget],
+      [1, 3, 2, 1])
+    assert.ok(pool.records.every(r => r.stages === 5 && r.flags === 0 && r.candidates.length === 0))
+    advance(turn - 1)
+    assert.equal(pool.active, 0)
+    advance(turn)
+    assert.deepEqual([site.timberSearch, pool.active, pool.records[0].center], [0, 1, 54278])
+    advance(turn + 9)
+    assert.equal(world.units.find(unit => unit.id === first).tree, 25)
+  }
 })
 
 test('grading a live plan makes its previously checked timber candidates unchecked again', () => {

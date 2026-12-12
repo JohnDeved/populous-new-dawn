@@ -9,11 +9,16 @@ const { createGameStore } = await import('../app/game-store.ts')
 const { tick, setSelection } = await import('../app/model.ts')
 
 const { skipIntroduction } = await import('../app/scene-camera-runtime.ts')
-function campaign(level, turn, id) {
+function campaign(level, turn, id, redHousing = true) {
   const store = createGameStore({ write: async () => true })
   store.startMission(level)
   const world = store.getWorld()
-  tick(world, 160 / 12)
+  if (redHousing) tick(world, 160 / 12)
+  else {
+    tick(world, 1 / 12)
+    world.ai.states &= ~8
+    tick(world, 159 / 12)
+  }
   skipIntroduction({ world, flybyCamera: { x: 0, y: 0, angle: 0, zoom: 0 }, onChange() {} })
   tick(world, (turn - 160) / 12)
   assert.equal(world.turn, turn)
@@ -86,30 +91,39 @@ test('Mission 2 Shift press releases the actual resident and resumes after a sav
   assert.deepEqual(loaded.buildings.find(o => o.id === 72).admission, b.admission)
 })
 
-test('Mission 1 releases exactly one slot per press and skips empty slots', () => {
-  const { b, down, up, feedback } = campaign(1, 2560, 36)
-  assert.deepEqual(b.admission.occupants, [2171, 2179, 2191, 0, 0, 0])
-  for (let i = 0; i < 3; i++) {
-    down()
-    const remaining = [2171, 2179, 2191, 0, 0, 0].fill(0, 0, i + 1)
-    assert.deepEqual(b.admission.occupants, remaining)
-    up()
-    assert.deepEqual(b.admission.occupants, remaining)
-    assert.equal(b.admission.inside, 2 - i)
-  }
-  down()
-  up()
-  assert.equal(b.admission.inside, 0)
-  assert.deepEqual(
-    feedback,
-    Array(4)
-      .fill([
-        ['target', 36],
-        ['sound', 106],
-      ])
-      .flat()
+for (const [redHousing, slots] of [
+  [true, [2171, 2184, 2194, 0, 0, 0]],
+  [false, [2171, 2179, 2191, 0, 0, 0]],
+]) {
+  test(
+    'Mission 1 releases exactly one slot per press and skips empty slots with Red housing ' +
+      (redHousing ? 'on' : 'off'),
+    () => {
+      const { b, down, up, feedback } = campaign(1, 2560, 36, redHousing)
+      assert.deepEqual(b.admission.occupants, slots)
+      for (let i = 0; i < 3; i++) {
+        down()
+        const remaining = [...slots].fill(0, 0, i + 1)
+        assert.deepEqual(b.admission.occupants, remaining)
+        up()
+        assert.deepEqual(b.admission.occupants, remaining)
+        assert.equal(b.admission.inside, 2 - i)
+      }
+      down()
+      up()
+      assert.equal(b.admission.inside, 0)
+      assert.deepEqual(
+        feedback,
+        Array(4)
+          .fill([
+            ['target', 36],
+            ['sound', 106],
+          ])
+          .flat()
+      )
+    }
   )
-})
+}
 
 test('other gestures and non-neutral modes do not release an occupant', () => {
   const { scene, world, b, down, feedback } = campaign(2, 430, 72)

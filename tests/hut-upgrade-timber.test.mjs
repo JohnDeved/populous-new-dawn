@@ -30,30 +30,34 @@ test('outside stock gates the idle reset and outstanding route checks gate the q
 })
 
 test('Mission 1 Hut 36 keeps its residents until the outside search completes, including on load', () => {
-  const w = createWorld(1, 'scalable')
-  const hut = world => world.buildings.find(b => b.id === 36)
-  const occupants = world => world.units.filter(u => u.inside === 36).map(u => u.id)
-  const cache = world => world.timberSearches.records[hut(world).timberSearch]
-  tick(w, 2560 / 12)
-  assert.deepEqual(occupants(w), [2171, 2179, 2191])
-  assert.equal(hut(w).woodUnavailable, true)
-  assert.deepEqual([cache(w).flags, cache(w).person, cache(w).idle], [3, 2171, 0])
-  for (const world of [w, migrateCheckpoint(structuredClone(w))]) {
-    const b = hut(world),
-      resident = world.units.find(u => u.id === 2171)
-    tick(world, 127 / 12)
-    assert.equal(cache(world).flags & 32, 32)
-    assert.equal(cache(world).unchecked, 0)
-    assert.equal(cache(world).idle, 127)
-    assert.deepEqual([resident.inside, resident.tree], [36, null])
-    tick(world, 1 / 12)
-    assert.equal(b.woodUnavailable, false)
-    assert.equal(cache(world).idle, 0)
-    assert.deepEqual([resident.inside, resident.work, resident.tree], [null, 36, 25])
-    tick(world, (3040 - world.turn) / 12)
-    assert.deepEqual([b.level, b.logs, b.progress], [2, 1, 1 / 3])
-    tick(world, 210 / 12)
-    assert.deepEqual([b.level, b.logs, b.progress], [2, 3, 1])
+  for (const housing of [false, true]) {
+    const w = createWorld(1, 'scalable')
+    const hut = world => world.buildings.find(b => b.id === 36)
+    const occupants = world => world.units.filter(u => u.inside === 36).map(u => u.id)
+    const cache = world => world.timberSearches.records[hut(world).timberSearch]
+    tick(w, 1 / 12)
+    if (!housing) w.ai.states &= ~8
+    tick(w, 2559 / 12)
+    assert.deepEqual(occupants(w), housing ? [2171, 2184, 2194] : [2171, 2179, 2191])
+    assert.equal(hut(w).woodUnavailable, true)
+    assert.deepEqual([cache(w).flags, cache(w).person, cache(w).idle], [3, 2171, 0])
+    for (const world of [w, migrateCheckpoint(structuredClone(w))]) {
+      const b = hut(world),
+        resident = world.units.find(u => u.id === 2171)
+      tick(world, 127 / 12)
+      assert.equal(cache(world).flags & 32, 32)
+      assert.equal(cache(world).unchecked, 0)
+      assert.equal(cache(world).idle, 127)
+      assert.deepEqual([resident.inside, resident.tree], [36, null])
+      tick(world, 1 / 12)
+      assert.equal(b.woodUnavailable, false)
+      assert.equal(cache(world).idle, 0)
+      assert.deepEqual([resident.inside, resident.work, resident.tree], [null, 36, 25])
+      tick(world, (3040 - world.turn) / 12)
+      assert.deepEqual([b.level, b.logs, b.progress], [2, 1, 1 / 3])
+      tick(world, 210 / 12)
+      assert.deepEqual([b.level, b.logs, b.progress], [2, 3, 1])
+    }
   }
 })
 
