@@ -74,3 +74,11 @@ observed random state difference was turn 2885. A fresh scalable Mission
 22 opening uses resident 1054 in that slot. Keep the existing computer
 dispatch until the linked orders and the original patrol timing are
 verified together in [#1513](https://github.com/JohnDeved/populous-new-dawn/issues/1513).
+
+The neighboring cost also needs that ownership boundary. At d79f34e6
+the shared building lookup still protected computer upgrade stock.
+The unchanged Mission 6 marker test completed the bridge on turn 7315
+instead of 7323. Restricting the completed Hut cost to the player restored
+the original browser trace. This protects the existing computer behavior
+while its native equivalence remains unresolved. Run
+`node --test tests/mission6-natural-marker-bridge.test.mjs`.

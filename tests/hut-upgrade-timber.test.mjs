@@ -98,6 +98,7 @@ test('Mission 22 Yellow Hut 66 still dispatches its resident without a player se
   tick(w, 2815 / 12)
   const hut = w.buildings.find(o => o.id === 66)
   const resident = w.units.find(u => u.id === 1054)
+  assert.equal(liveTimberWorld(w).building(hut.id).needed, 0)
   assert.deepEqual([hut.team, resident.inside, resident.tree], ['yellow', 66, null])
   tick(w, 1 / 12)
   assert.deepEqual([resident.inside, resident.work, resident.tree], [null, 66, 31])
