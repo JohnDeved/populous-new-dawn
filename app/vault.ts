@@ -7,6 +7,7 @@ import { recoverPersonMovement, stopPersonMovement } from './person-state.ts'
 import { setLivePersonAnimation, type LivePerson } from './live-people.ts'
 import { sound } from './world-effects.ts'
 import { currentPersonOrder } from './person-orders.ts'
+import { markPersonSelected } from './person-selection.ts'
 import { samePersonCell } from './person-idle.ts'
 import { unitAnimationSource } from './unit-animation-source.ts'
 import { vaultAtPersonCell, vaultPoints, vaultShapePose } from './vault-geometry.ts'
@@ -155,7 +156,8 @@ export type VaultInput = {
 export function stepVaultTask(
   task: VaultTask,
   input: VaultInput,
-  consume?: (action: VaultAction) => void
+  consume?: (action: VaultAction) => void,
+  visit?: (phase: number) => void
 ) {
   const actions: VaultAction[] = []
   const act = (action: VaultAction) => {
@@ -184,8 +186,11 @@ export function stepVaultTask(
     }
     if (task.phase === 1 && input.arrived) next(input.open ? 4 : 2)
     if (done) return { done: true, actions: [] }
-    if (task.phase === 1) return { done: false, actions }
   }
+  // Phase 1 can dispatch a new phase immediately. Later transitions
+  // (notably 3 to 4 and 8 to 9) take effect on the following visit.
+  visit?.(task.phase)
+  if (task.phase === 1) return { done: false, actions }
   const first = task.entering
   if (task.phase >= 2 && task.phase <= 5 && !input.triggerExists) return { done: true, actions }
   task.entering = false
@@ -238,6 +243,20 @@ export function stepVaultTask(
       throw new Error(`Unsupported Vault task phase ${task.phase}`)
   }
   return { done: false, actions }
+}
+
+// 0043c7a0 calls 004458d0 for this person only. The live roster also
+// owns selection, so clear the same ID there before the next HUD read.
+function updateVaultSelection(w: World, p: LivePerson, phase: number) {
+  if (phase >= 4 && phase <= 8) {
+    p.flags4 = ((p.flags4 | 128) & ~256) >>> 0
+    markPersonSelected(p, false)
+    p.flags2 = (p.flags2 | 0x10000) >>> 0
+    if (w.selected.includes(p.id)) w.selected = w.selected.filter(id => id !== p.id)
+  } else {
+    p.flags4 = ((p.flags4 & ~128) | 256) >>> 0
+    p.flags2 = (p.flags2 & ~0x10000) >>> 0
+  }
 }
 
 export function processVaultTask(w: World, u: Unit) {
@@ -340,8 +359,10 @@ export function processVaultTask(w: World, u: Unit) {
       }
       if (action === 'pray')
         setLivePersonAnimation(w, p, rules.personAnimationObjects[27 + p.model])
-    }
+    },
+    phase => updateVaultSelection(w, p, phase)
   )
+  if (done) updateVaultSelection(w, p, 0)
   p.workTarget = task.head
   p.commandPhase = task.phase
   p.timer = task.remaining
