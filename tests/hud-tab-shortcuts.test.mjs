@@ -65,11 +65,12 @@ function fixture(options = {}) {
   }
 }
 
-for (const [code, tab] of shortcuts) {
-  for (const paused of [false, true]) test(`${code} selects ${tab} through Home while paused=${paused}`, () => {
+for (const [code, tab, shiftKey = false] of [...shortcuts, ['Insert', 'buildings', true]]) {
+  const name = shiftKey ? 'Shift+Insert' : code
+  for (const paused of [false, true]) test(`${name} selects ${tab} through Home while paused=${paused}`, () => {
     const f = fixture({ world: { paused } }), before = structuredClone(f.world)
     try {
-      assert.equal(f.key(code), 1)
+      assert.equal(f.key(code, { shiftKey }), 1)
       assert.equal(f.tab, tab)
       assert.equal(f.hover, null)
       assert.equal(f.changes, 1)
@@ -77,12 +78,14 @@ for (const [code, tab] of shortcuts) {
     } finally { f.dispose() }
   })
 
-  for (const overrides of [{ repeat: true }, { shiftKey: true }, { ctrlKey: true },
-    { altKey: true }, { metaKey: true }, { defaultPrevented: true }]) {
-    test(`${code} preserves state for rejected event ${JSON.stringify(overrides)}`, () => {
+  const rejected = [{ repeat: true }, { ctrlKey: true },
+    { altKey: true }, { metaKey: true }, { defaultPrevented: true }]
+  if (code !== 'Insert') rejected.push({ shiftKey: true })
+  for (const overrides of rejected) {
+    test(`${name} preserves state for rejected event ${JSON.stringify(overrides)}`, () => {
       const f = fixture(), before = structuredClone(f.world)
       try {
-        assert.equal(f.key(code, overrides), 0)
+        assert.equal(f.key(code, { shiftKey, ...overrides }), 0)
         assert.equal(f.tab, 'followers')
         assert.equal(f.hover, 'spell')
         assert.equal(f.changes, 0)
@@ -92,17 +95,17 @@ for (const [code, tab] of shortcuts) {
   }
 
   for (const owner of ['input', 'textarea', 'select', 'dialog', 'a', '[contenteditable]']) {
-    test(`${code} leaves ${owner} input to its existing owner`, () => {
+    test(`${name} leaves ${owner} input to its existing owner`, () => {
       const f = fixture(), before = structuredClone(f.world)
       try {
-        assert.equal(f.key(code, { target: { closest: selector => selector.split(',').includes(owner) ? {} : null } }), 0)
+        assert.equal(f.key(code, { shiftKey, target: { closest: selector => selector.split(',').includes(owner) ? {} : null } }), 0)
         assert.equal(f.changes, 0)
         assert.deepEqual(f.world, before)
       } finally { f.dispose() }
     })
   }
 
-  for (const [name, options] of [
+  for (const [state, options] of [
     ['loading', { bindings: { ready: false } }],
     ['Menu', { bindings: { menu: true } }],
     ['spell test menu', { bindings: { cheatsOpen: true } }],
@@ -113,27 +116,27 @@ for (const [code, tab] of shortcuts) {
     ['masked introduction', { world: { inputMask: 64, flyby: { flags: 1 } } }],
     ['victory', { world: { status: 'won' } }],
     ['defeat', { world: { status: 'lost' } }],
-  ]) test(`${code} respects ${name}`, () => {
+  ]) test(`${name} respects ${state}`, () => {
     const f = fixture(options), before = structuredClone(f.world)
     try {
-      assert.equal(f.key(code), 0)
+      assert.equal(f.key(code, { shiftKey }), 0)
       assert.equal(f.changes, 0)
       assert.deepEqual(f.world, before)
     } finally { f.dispose() }
   })
 
-  test(`${code} rejects replaced worlds and absent or mismatched Scenes`, () => {
+  test(`${name} rejects replaced worlds and absent or mismatched Scenes`, () => {
     const f = fixture(), before = structuredClone(f.world)
     try {
       const replacement = structuredClone(f.world)
       f.replace(replacement)
-      assert.equal(f.key(code), 0)
+      assert.equal(f.key(code, { shiftKey }), 0)
       assert.deepEqual(replacement, before)
       f.replace(f.world)
       f.engine.current = { world: replacement }
-      assert.equal(f.key(code), 0)
+      assert.equal(f.key(code, { shiftKey }), 0)
       f.engine.current = null
-      assert.equal(f.key(code), 0)
+      assert.equal(f.key(code, { shiftKey }), 0)
       assert.equal(f.changes, 0)
       assert.deepEqual(f.world, before)
     } finally { f.dispose() }

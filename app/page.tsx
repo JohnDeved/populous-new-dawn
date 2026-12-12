@@ -772,7 +772,7 @@ export default function Home() {
         if (
           e.defaultPrevented ||
           e.repeat ||
-          e.shiftKey ||
+          (e.shiftKey && e.code !== 'Insert') ||
           selectorOpen ||
           world.status !== 'playing' ||
           store.getWorld() !== world ||
