@@ -609,7 +609,12 @@ export default function Home() {
           portrait.current,
           world,
           () => {
-            if (disposed) return
+            if (disposed || store.getWorld() !== world) return
+            if (world.tutorialPanelRequest) {
+              setTab(world.tutorialPanelRequest)
+              delete world.tutorialPanelRequest
+              setHover(null)
+            }
             if (scene) {
               const { x, y } = scene.cameraPosition
               setHudCamera(previous => (previous.x === x && previous.y === y ? previous : { x, y }))

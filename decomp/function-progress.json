@@ -7981,19 +7981,25 @@
     },
     {
       "address": "00491810",
-      "status": "missing",
+      "status": "partial",
       "scope": "Set or clear the Tutorial command's script-controlled HUD highlight selection",
       "sources": [
         "app/campaign-command-runtime.ts",
         "app/page.tsx",
-        "app/scene-hud-runtime.ts"
+        "app/scene-hud-runtime.ts",
+        "app/world-types.ts",
+        "app/hud-portrait.ts"
       ],
       "evidence": [
         "decomp/generated/00491810.c",
         "decomp/generated/0044ac00.c",
-        "decomp/research/tutorial-scripted-hud-highlight-gap.md"
+        "decomp/research/tutorial-scripted-hud-highlight-gap.md",
+        "decomp/research/tutorial-shaman-selection.md",
+        "scripts/check-native-tutorial-highlight.py",
+        "tests/tutorial.test.mjs",
+        "scripts/check-browser-tutorial.mjs"
       ],
-      "limits": "Authored selector 16 ON and OFF validate in the remake but leave state unchanged; the portrait has no equivalent script-driven selection state. Tutorial text and ordinary selection work. Original raster output and generic selectors are not assessed."
+      "limits": "Selector 16 activates and clears the Shaman portrait cue. Twelve frames match 192 original edge submissions. Other selectors and final original pixels remain unverified."
     },
     {
       "address": "004919e0",
@@ -8130,17 +8136,23 @@
     },
     {
       "address": "00492d20",
-      "status": "missing",
+      "status": "partial",
       "scope": "Select the requested original tutorial interface record",
       "sources": [
-        "app/campaign-command-runtime.ts"
+        "app/campaign-command-runtime.ts",
+        "app/world-types.ts",
+        "app/page.tsx"
       ],
       "evidence": [
         "decomp/generated/00492d20.c",
         "decomp/generated/0048cc60.c",
-        "engineering/function-audit-p52.md"
+        "engineering/function-audit-p52.md",
+        "decomp/research/tutorial-first-lesson.md",
+        "scripts/check-native-tutorial-highlight.py",
+        "tests/tutorial.test.mjs",
+        "scripts/check-browser-tutorial.mjs"
       ],
-      "limits": "Ordinary Tutorial accepts argument 2 but writes no selector state. Stage progression and the authored welcome message work. No visible prompt or native execution claim."
+      "limits": "The welcome requests Followers once. Two original HUD draws dispatch the same 24 task cells shown on the browser route. Later lesson execution, operands 0 and 1 in the browser, and final original pixels remain unverified."
     },
     {
       "address": "00493230",

@@ -201,8 +201,11 @@ export function campaignCommand(
     return
   }
   if (opcode === 1143) {
-    if (w.outcome.level === tutorialLevel && read(args[0]) === 2) return
-    throw new RangeError('Unsupported tutorial interface record')
+    if (w.outcome.level !== tutorialLevel || read(args[0]) !== 2)
+      throw new RangeError('Unsupported tutorial interface record')
+    // 00492d20 requests record 40 once at the welcome message.
+    w.tutorialPanelRequest = 'followers'
+    return
   }
 
   if (opcode === 1028 || opcode === 1030) {
