@@ -67,6 +67,7 @@ import { groundOverlay, groundOverlayTriangles } from './ground-overlay.ts'
 import { texture } from './scene-assets.ts'
 import { drawTooltip } from './tooltip-layout.ts'
 import { worldTooltipObject } from './tooltips.ts'
+import { resetTooltipController } from './tooltip-controller.ts'
 import {
   cancelTooltipInspection,
   publishTooltipInput,
@@ -511,6 +512,10 @@ export function pointerUp(scene: GameScene, event: PointerEvent) {
       }
     }
     cancelInteraction(scene.world)
+    // 004ace71 ends action 0x7c with 0044b100. Keep queued inspection
+    // events and let the next tooltip visit handle drawing and reacquisition.
+    if (!scene.overviewActive && !gesture.moved && !event.buttons && scene.tooltipController)
+      resetTooltipController(scene.tooltipController, scene.tooltip)
     scene.onChange()
     return
   }

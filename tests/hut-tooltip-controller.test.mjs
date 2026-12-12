@@ -549,3 +549,87 @@ test('ordinary Hut tooltip yields to a newly intercepting panel before the next 
   assert.equal(scene.tooltipElement.hidden, true, 'a different world target cannot draw the old name')
   scene.picking.pick = pick
 })
+
+test('ordinary right release cancels targeting and resets the tooltip before notification', async t => {
+  const { scene, world, hut, frame, point } = await callerFixture(t)
+  const { pointerDown, pointerUp } = await import('../app/scene-input-runtime.ts')
+  const owner = scene.tooltipController
+  for (let i = 0; i < owner.session.threshold + 2; i++) frame()
+  assert.equal(owner.key, hut.id)
+  assert.equal(scene.tooltip.draw, 1)
+  const event = {
+    ...point,
+    pointerId: 4,
+    button: 2,
+    buttons: 2,
+    currentTarget: scene.renderer.domElement,
+  }
+  const up = { ...event, buttons: 0 }
+  const read = () => [world.mode, owner.category, owner.key, owner.dwell, scene.tooltip.text]
+  const notifications = []
+  scene.onChange = () => notifications.push(read())
+  world.mode = 'blast'
+  const before = read()
+  pointerDown(scene, event)
+  pointerUp(scene, { ...up, pointerId: 5 })
+  assert.equal(scene.pointerGesture.pointerId, 4)
+  assert.deepEqual(read(), before)
+  world.inputMask = 1
+  pointerUp(scene, up)
+  assert.deepEqual(read(), before)
+  assert.deepEqual(notifications, [])
+  world.inputMask = 0
+  pointerDown(scene, event)
+  const { draw, hold, scroll } = scene.tooltip
+  const { output, session, owners } = structuredClone(owner)
+  Object.assign(scene.tooltip, { flags: 77, target: 45, remaining: 30, fixed: 1 })
+  pointerUp(scene, up)
+  assert.deepEqual(notifications, [[null, 'none', null, 0, '']])
+  assert.deepEqual(scene.tooltip, {
+    draw,
+    hold,
+    scroll,
+    flags: 0,
+    target: 0,
+    remaining: 0,
+    fixed: 0,
+    text: '',
+  })
+  assert.deepEqual(owner.output, output)
+  assert.deepEqual(owner.session, session)
+  assert.deepEqual(owner.owners, owners)
+  frame()
+  assert.equal(owner.key, hut.id)
+  assert.equal(owner.dwell, 0)
+  assert.equal(scene.tooltipElement.hidden, true)
+})
+
+test('camera drags and held chords preserve the current tooltip timer', async t => {
+  const { scene, world, frame, point } = await callerFixture(t)
+  const { pointerDown, pointerUp } = await import('../app/scene-input-runtime.ts')
+  frame()
+  frame()
+  const owner = scene.tooltipController
+  const read = () => [owner.category, owner.key, owner.dwell, scene.tooltip.text]
+  const before = read()
+  assert.equal(before[0], 'object')
+  assert.ok(owner.dwell > 0)
+  const down = {
+    ...point,
+    pointerId: 4,
+    button: 2,
+    buttons: 2,
+    currentTarget: scene.renderer.domElement,
+  }
+  for (const [moved, buttons, dx] of [
+    [false, 0, 8],
+    [true, 0, 0],
+    [false, 1, 0],
+  ]) {
+    world.mode = 'blast'
+    pointerDown(scene, down)
+    scene.pointerGesture.moved = moved // A drag may return to its starting point.
+    pointerUp(scene, { ...down, buttons, clientX: down.clientX + dx })
+    assert.deepEqual(read(), before)
+  }
+})
