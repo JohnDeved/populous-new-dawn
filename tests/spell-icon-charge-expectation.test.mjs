@@ -60,11 +60,15 @@ test('actual matrix final width uses integer truncated supplied progress, includ
     const cost = rules.spellCharging[model].cost
     assert.ok(Number.isSafeInteger(cost) && cost > 0)
     const expectedWidth = Number((24n * (BigInt(cost) / 2n)) / BigInt(cost))
-    assert.equal(width(rules, { model }), expectedWidth)
     const state = fixture.states.find(state => state.name === 'charging')
     const fills = spellButton({ model, ...state, mode2ChargingAllowed: true, progress: Math.floor(cost / 2) }).fills
     assert.equal(fills.at(-1).width, expectedWidth)
     assert.equal(expectedWidth, cost % 2 ? 11 : 12)
+    if (model === 16) {
+      const narrow = spellButton({ model, ...state, width: 30, progress: Math.floor(cost / 2) })
+      assert.equal(narrow.fills.at(-1).width, Number((23n * (BigInt(cost) / 2n)) / BigInt(cost)))
+      assert.equal(width(rules, { model }), 11)
+    } else assert.equal(width(rules, { model }), expectedWidth)
   }
   for (const model of [18, 20, 21]) {
     assert.equal(rules.spellCharging[model].cost, 999999)

@@ -149,6 +149,7 @@ def run(executable, inputs, case, *, balanced=False):
     allocations, matches, actions, requests, painters, sprites = [], [], [], [], [], []
 
     blast_frames, question_frames = [], []
+    layout = []
     rewards = [1056, 1056] if balanced else []
 
     def read(address, fmt='I'):
@@ -180,6 +181,10 @@ def run(executable, inputs, case, *, balanced=False):
         if address in (0x49daf0, 0x49d690):
             painters.append((address, read(first + 0x20, 'H')))
             return
+        if balanced and address == 0x4a1f50 and painters and painters[-1][0] == 0x49daf0:
+            if read(read(sp + 8), 'H') == 821:
+                layout.append((painters[-1][1], *struct.unpack('<4i', cpu.mem_read(first, 16)),
+                               bool(read(0x5da074) & 8)))
         if address == 0x4a1f50 and painters and painters[-1] == (0x49daf0, blast_slot):
             blast_frames.append(read(read(sp + 8), 'H'))
         if address == 0x4a1f50 and painters and painters[-1] in ((0x49daf0, 33), (0x49daf0, 32)):
@@ -193,6 +198,8 @@ def run(executable, inputs, case, *, balanced=False):
             entry = read(sp + 12)
             assert atlas <= entry < stack and (entry - atlas) % 8 == 0
             sprites.append((entry - atlas) // 8)
+            if balanced and sprites[-1] == 1056:
+                assert read(0x5da074) & 8, 'The question mark sets its own ghost flag'
         machine.reg_write(UC_X86_REG_EAX, result)
         machine.reg_write(UC_X86_REG_EIP, read(sp))
         machine.reg_write(UC_X86_REG_ESP, sp + (8 if address in (0x4525d0, 0x415f70) else 4))
@@ -238,6 +245,7 @@ def run(executable, inputs, case, *, balanced=False):
     def frame(buildings):
         painters.clear()
         sprites.clear()
+        layout.clear()
         call(0x44ac00)
         painter, last = (0x49d690, 31) if buildings else (0x49daf0, 39)
         assert painters == [(painter, i) for i in range(last, 22, -1)], painters
@@ -247,6 +255,17 @@ def run(executable, inputs, case, *, balanced=False):
     call(0x44ac00)
     assert pointer(350, 200, 0) == 0
     before = frame(False)
+    if balanced:
+        expected = []
+        for i in range(17):
+            x = (1 + 32 * (i % 3)) if i < 15 else (17, 50)[i - 15]
+            y = 431 - 44 * (i // 3)
+            # Only Blast accepts input and submits an opaque frame on Mission 1.
+            expected.append((39 - i, x, y, x + (30 if i == 16 else 31), y + 43, i != 1))
+        assert layout == expected, layout
+        assert list(cpu.mem_read(0x9fcfe0, 17)) == [
+            0, 2, 17, 5, 6, 19, 12, 3, 7, 4, 11, 15, 14, 10, 8, 13, 16]
+        before['slots'] = layout.copy()
     if case == 'click':
         for down in (0, 1, 0):
             assert pointer(14, 94, down) == 5

@@ -107,16 +107,10 @@ try{
     await page.mouse.down({button:'right'});await capture(card,frames[2],'inactive-held',spell)
     await page.mouse.up({button:'right'});await blank();await capture(card,frames[0],'resumed',spell)
   }
-  const bloodlustSlot=await page.evaluate(async()=>{
-    const {spellHudRoster}=await import('/app/spell-visibility.ts'),
-      {spellOrder}=await import('/app/spell-button.ts')
-    return spellHudRoster(window.testScene.world)
-      .toSorted((a,b)=>spellOrder.indexOf(a.spell.model)-spellOrder.indexOf(b.spell.model))
-      .findIndex(entry=>entry.spell.id==='bloodlust'&&entry.visibility==='undiscovered')
-  })
-  assert.ok(bloodlustSlot>=0,'Authored Bloodlust head must produce a discovery control')
+  // The authored Mission 16 special reward occupies control zero.
+  const question=page.locator('.spell-list > .spell-card[data-spell-id="bloodlust"]:first-child')
+  assert.equal(await question.count(),1,'Authored Bloodlust head must produce a discovery control')
   assert.equal(await page.getByRole('button',{name:/^Bloodlust,/}).count(),0)
-  const question=page.locator('.spell-list .spell-card').nth(bloodlustSlot)
   assert.equal(await question.getAttribute('aria-label'),'Undiscovered spell')
   assert.equal(await question.getAttribute('aria-disabled'),'true')
   assert.equal(await question.evaluate(button=>button.disabled),false)

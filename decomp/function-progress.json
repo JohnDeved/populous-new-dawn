@@ -9111,6 +9111,7 @@
         "app/spell-visibility.ts",
         "app/hud-press.ts",
         "app/hud-charge.ts",
+        "app/globals.css",
         "app/page.tsx"
       ],
       "evidence": [
@@ -9118,9 +9119,11 @@
         "scripts/check-native-spell-button.py",
         "scripts/check-native-hud-insert.py",
         "scripts/local-render/spell-feedback.mjs",
+        "scripts/local-render/spell-slots.mjs",
+        "tests/spell-slots.test.mjs",
         "decomp/research/spell-hud-icons.md"
       ],
-      "limits": "Painter commands and layer order at logical 31×43 plus Mission 1 Blast pointer transitions. Slot layout, alternate modes and GPU presentation remain open."
+      "limits": "Logical 31×43 controls and the 30×43 Volcano variant, Mission 1 pointer transitions and slot geometry. Ghost Army layout selection across campaign boot, alternate modes and GPU presentation remain open."
     },
     {
       "address": "0049e8b0",

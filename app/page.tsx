@@ -101,7 +101,6 @@ import {
   ShamanHealth,
   ManaMeter,
 } from './hud'
-import { spellOrder } from './spell-button'
 import { followerClassControls } from './hud-population'
 import { FollowerTasks } from './follower-tasks-view'
 import { hudTaskPeople } from './follower-tasks-runtime'
@@ -111,7 +110,7 @@ import { hudTransports } from './follower-transports-runtime'
 import { createTooltipSession } from './tooltip-controller'
 import {
   spellHudButton,
-  spellHudRoster,
+  spellHudSlots,
   spellHudVisibility,
   spellHudCanCharge,
   spellHudPermanent,
@@ -194,8 +193,8 @@ export default function Home() {
   const world = store.getWorld(),
     update = store.update
   const completedMissions = store.getCompletedMissions()
-  const spellRoster = spellHudRoster(world)
   const [tab, setTab] = useState<'spells' | 'buildings' | 'followers'>('spells')
+  const spellSlots = tab === 'spells' ? spellHudSlots(world) : []
   const [sound, setSound] = useState(false)
   const [audioPreferences, setAudioPreferences] =
     useState<AudioPreferences>(DEFAULT_AUDIO_PREFERENCES)
@@ -1737,110 +1736,108 @@ export default function Home() {
           )}
           {tab === 'spells' && (
             <div className="spell-list" ref={bindSpellPanel}>
-              {spellRoster
-                .toSorted(
-                  (a, b) => spellOrder.indexOf(a.spell.model) - spellOrder.indexOf(b.spell.model)
+              {spellSlots.map((entry, index) => {
+                if (!entry) return <span key={index} className="spell-empty" aria-hidden="true" />
+                const { spell: s, visibility } = entry
+                const player = world.manaWorld.playerTribe,
+                  permanent = spellHudPermanent(world, s),
+                  canCharge = permanent && spellHudCanCharge(world, s),
+                  undiscovered = visibility === 'undiscovered',
+                  interactive = visibility === 'visible',
+                  nativeTooltip = s.id === 'blast' && !undiscovered,
+                  hint = undiscovered
+                    ? 'Undiscovered spell'
+                    : `${s.name}${canCharge ? ' · Right-click to pause or resume charging · Ctrl: charge only this · Shift: all' : ''}`,
+                  view = spellHudButton(visibility, {
+                    model: s.model,
+                    width: spellSlots.length === 17 && index === 16 ? 30 : 31,
+                    permanent,
+                    mode2ChargingAllowed: !!(world.manaWorld.gameFlags & 256),
+                    charging:
+                      canCharge &&
+                      !(world.manaWorld.spells[player].disabled & (1 << (s.model - 1))),
+                    // Legacy painter names correspond to +24 (held) and +12 (over).
+                    hovered: interactive && heldSpell === s.id,
+                    selected: pointedSpell === s.id,
+                    stock: world.shots[s.id],
+                    gifts: world.giftStocks
+                      ? (world.giftStocks[s.id] ?? 0)
+                      : world.giftCounts[s.id],
+                    progress: world.manaTribes[player].spellProgress[s.model],
+                  })
+                const chooseSpell = () => {
+                  if (!interactive) return
+                  store.change(w => {
+                    w.mode = w.mode === s.id ? null : s.id
+                  })
+                }
+                return (
+                  <button
+                    key={s.id}
+                    ref={element => {
+                      if (element) spellButtons.current.set(s.model, element)
+                      else spellButtons.current.delete(s.model)
+                    }}
+                    className="spell-card"
+                    data-spell-id={s.id}
+                    data-undiscovered={undiscovered || undefined}
+                    onPointerEnter={() => setPointedSpell(s.id)}
+                    onPointerLeave={() => setPointedSpell(null)}
+                    style={{
+                      borderImageSource: `url('/original/hud-${view.frame}.png')`,
+                      cursor: undiscovered ? 'default' : undefined,
+                    }}
+                    aria-label={
+                      undiscovered ? 'Undiscovered spell' : `${s.name}, ${world.shots[s.id]} shots`
+                    }
+                    aria-disabled={visibility !== 'visible'}
+                    aria-pressed={interactive && world.mode === s.id}
+                    aria-describedby={nativeTooltip ? 'blast-hud-instructions' : undefined}
+                    title={nativeTooltip ? undefined : hint}
+                    onPointerDown={e => {
+                      spellPress.current = e.button === 0 ? e.currentTarget : null
+                    }}
+                    onPointerCancel={() => {
+                      spellPress.current = null
+                    }}
+                    // The native left callback 0x49e5c0 ignores modifiers. macOS emits
+                    // contextmenu instead of click for Ctrl + primary, so that release
+                    // selects once here and the click path ignores pointer Ctrl clicks.
+                    onPointerUp={e => {
+                      const pressed = spellPress.current === e.currentTarget
+                      spellPress.current = null
+                      if (pressed && e.button === 0 && e.ctrlKey) chooseSpell()
+                    }}
+                    onClick={e => {
+                      if (!e.ctrlKey || !e.detail) chooseSpell()
+                    }}
+                    onContextMenu={e => {
+                      e.preventDefault()
+                      if (undiscovered || (e.button === 0 && e.ctrlKey)) return
+                      if (spellChargingCommand(world, s, e))
+                        store.change(w => {
+                          rightClickSpellCharging(w, s, e)
+                        })
+                    }}
+                    data-tooltip-hud={nativeTooltip ? 'blast' : undefined}
+                    onMouseEnter={() => {
+                      if (!undiscovered) setHover(s.id)
+                    }}
+                    onMouseLeave={() => setHover(null)}
+                    onFocus={() => {
+                      if (!undiscovered) setHover(s.id)
+                    }}
+                    onBlur={() => setHover(null)}
+                  >
+                    <SpellButtonArt view={view} />
+                    {nativeTooltip && (
+                      <span id="blast-hud-instructions" className="sr-only">
+                        {hint}
+                      </span>
+                    )}
+                  </button>
                 )
-                .map(({ spell: s, visibility }) => {
-                  const player = world.manaWorld.playerTribe,
-                    permanent = spellHudPermanent(world, s),
-                    canCharge = permanent && spellHudCanCharge(world, s),
-                    undiscovered = visibility === 'undiscovered',
-                    interactive = visibility === 'visible',
-                    nativeTooltip = s.id === 'blast' && !undiscovered,
-                    hint = undiscovered
-                      ? 'Undiscovered spell'
-                      : `${s.name}${canCharge ? ' · Right-click to pause or resume charging · Ctrl: charge only this · Shift: all' : ''}`,
-                    view = spellHudButton(visibility, {
-                      model: s.model,
-                      permanent,
-                      mode2ChargingAllowed: !!(world.manaWorld.gameFlags & 256),
-                      charging:
-                        canCharge &&
-                        !(world.manaWorld.spells[player].disabled & (1 << (s.model - 1))),
-                      // Legacy painter names correspond to +24 (held) and +12 (over).
-                      hovered: interactive && heldSpell === s.id,
-                      selected: pointedSpell === s.id,
-                      stock: world.shots[s.id],
-                      gifts: world.giftStocks
-                        ? (world.giftStocks[s.id] ?? 0)
-                        : world.giftCounts[s.id],
-                      progress: world.manaTribes[player].spellProgress[s.model],
-                    })
-                  const chooseSpell = () => {
-                    if (!interactive) return
-                    store.change(w => {
-                      w.mode = w.mode === s.id ? null : s.id
-                    })
-                  }
-                  return (
-                    <button
-                      key={s.id}
-                      ref={element => {
-                        if (element) spellButtons.current.set(s.model, element)
-                        else spellButtons.current.delete(s.model)
-                      }}
-                      className="spell-card"
-                      data-spell-id={s.id}
-                      onPointerEnter={() => setPointedSpell(s.id)}
-                      onPointerLeave={() => setPointedSpell(null)}
-                      style={{
-                        borderImageSource: `url('/original/hud-${view.frame}.png')`,
-                        cursor: undiscovered ? 'default' : undefined,
-                      }}
-                      aria-label={
-                        undiscovered
-                          ? 'Undiscovered spell'
-                          : `${s.name}, ${world.shots[s.id]} shots`
-                      }
-                      aria-disabled={visibility !== 'visible'}
-                      aria-pressed={interactive && world.mode === s.id}
-                      aria-describedby={nativeTooltip ? 'blast-hud-instructions' : undefined}
-                      title={nativeTooltip ? undefined : hint}
-                      onPointerDown={e => {
-                        spellPress.current = e.button === 0 ? e.currentTarget : null
-                      }}
-                      onPointerCancel={() => {
-                        spellPress.current = null
-                      }}
-                      // The native left callback 0x49e5c0 ignores modifiers. macOS emits
-                      // contextmenu instead of click for Ctrl + primary, so that release
-                      // selects once here and the click path ignores pointer Ctrl clicks.
-                      onPointerUp={e => {
-                        const pressed = spellPress.current === e.currentTarget
-                        spellPress.current = null
-                        if (pressed && e.button === 0 && e.ctrlKey) chooseSpell()
-                      }}
-                      onClick={e => {
-                        if (!e.ctrlKey || !e.detail) chooseSpell()
-                      }}
-                      onContextMenu={e => {
-                        e.preventDefault()
-                        if (undiscovered || (e.button === 0 && e.ctrlKey)) return
-                        if (spellChargingCommand(world, s, e))
-                          store.change(w => {
-                            rightClickSpellCharging(w, s, e)
-                          })
-                      }}
-                      data-tooltip-hud={nativeTooltip ? 'blast' : undefined}
-                      onMouseEnter={() => {
-                        if (!undiscovered) setHover(s.id)
-                      }}
-                      onMouseLeave={() => setHover(null)}
-                      onFocus={() => {
-                        if (!undiscovered) setHover(s.id)
-                      }}
-                      onBlur={() => setHover(null)}
-                    >
-                      <SpellButtonArt view={view} />
-                      {nativeTooltip && (
-                        <span id="blast-hud-instructions" className="sr-only">
-                          {hint}
-                        </span>
-                      )}
-                    </button>
-                  )
-                })}
+              })}
             </div>
           )}
           {tab === 'buildings' && (

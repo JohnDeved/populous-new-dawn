@@ -4,6 +4,7 @@ import { chargeFills } from './hud-charge.ts'
 
 interface SpellButtonState {
   model: number
+  width?: 30 | 31
   permanent: boolean
   charging: boolean
   // 0x4c2ca0: descriptor mode 2 needs game-state bit 0x100.
@@ -26,8 +27,7 @@ export const spellOrder = rules.spellCharging
 const shotPositions = [[], [12], [7, 17], [7, 12, 17], [5, 10, 15, 20]]
 const rects = hud.rects as Record<string, { w: number; h: number }>
 
-// 0x49daf0 at the HUD's 31×43 logical button size. Window scaling and the
-// remaining control-slot/locked-state dispatcher still belong to the UI adapter.
+// 0049daf0. The final control in the centered pair is one pixel narrower.
 export function spellButton(s: SpellButtonState) {
   const rule = rules.spellCharging[s.model]
   let state = s.selected ? 1 : 0
@@ -50,7 +50,7 @@ export function spellButton(s: SpellButtonState) {
   })
   const fills =
     s.permanent && s.charging && !s.hovered && (rule.mode !== 2 || s.mode2ChargingAllowed === true)
-      ? chargeFills(s.progress, rule.cost, 24)
+      ? chargeFills(s.progress, rule.cost, (s.width ?? 31) - 7)
       : []
   const frame = `button${s.permanent ? '' : '-gift'}${['', '-selected', '-hover'][state]}`
   return { border, frame, sprites, fills }
