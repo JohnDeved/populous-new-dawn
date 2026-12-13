@@ -9,7 +9,7 @@ import { removeMessage } from '../../app/messages.ts'
 import { tooltipCallerFixture } from './tooltip-scene.mjs'
 import { supplyPanelDom } from './camp-panel-scene.mjs'
 
-// This Node fixture does not mount Home. Invoke the exact Dismiss button arrow
+// This Node fixture does not mount Home. Invoke the exact popup onDismiss arrow
 // at the real presentation request, not a fabricated event/cleared flag.
 // Other callers keep the old opening loop and all gameplay proceeds normally.
 function readPageDismiss() {
@@ -21,17 +21,14 @@ function readPageDismiss() {
   )
   const handlers = []
   const visit = node => {
-    if (ts.isJsxOpeningElement(node) && node.tagName.getText(source) === 'button') {
-      const attribute = name => node.attributes.properties.find(
-        prop => ts.isJsxAttribute(prop) && prop.name.getText(source) === name
+    if (ts.isJsxSelfClosingElement(node) && node.tagName.getText(source) === 'OriginalCampaignPopup') {
+      const click = node.attributes.properties.find(
+        prop => ts.isJsxAttribute(prop) && prop.name.getText(source) === 'onDismiss'
       )?.initializer
-      const label = attribute('aria-label'), click = attribute('onClick')
-      if (label && ts.isStringLiteral(label) && label.text === 'Dismiss campaign message') {
-        assert.ok(
-          click && ts.isJsxExpression(click) && click.expression && ts.isArrowFunction(click.expression)
-        )
-        handlers.push(click.expression.getText(source))
-      }
+      assert.ok(
+        click && ts.isJsxExpression(click) && click.expression && ts.isArrowFunction(click.expression)
+      )
+      handlers.push(click.expression.getText(source))
     }
     ts.forEachChild(node, visit)
   }

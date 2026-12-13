@@ -14,7 +14,7 @@ function extract(start, end) {
   return stripTypeScriptTypes(`(${code})`)
 }
 const focusCode = extract('aria-label="Read campaign message"\n                  onClick={', '\n                  }')
-const dismissCode = extract('<button\n                    onClick={', '\n                    }')
+const dismissCode = extract('onDismiss={', '\n                  }')
 function fixture() {
   const message = { serial: 9, stringId: 641, view: { cell: 7 } }
   const world = { messages: { slots: [message] } }

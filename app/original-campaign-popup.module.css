@@ -1,0 +1,139 @@
+.viewport {
+  position: fixed;
+  inset: 0 0 0 var(--side);
+  pointer-events: none;
+  visibility: hidden;
+}
+.panel {
+  position: fixed;
+  top: var(--popup-y);
+  transform-origin: top left;
+  pointer-events: auto;
+  image-rendering: pixelated;
+  z-index: 1;
+}
+:global(.game-shell:has(.fps-graph)) .viewport {
+  right: 300px;
+}
+@media (max-height: 800px) {
+  :global(.game-shell:has(.fps-graph)) .viewport {
+    right: auto;
+    width: min(var(--campaign-message-width), calc(100vw - var(--side)));
+  }
+  :global(.game-shell:has(.fps-graph)) .panel {
+    top: auto;
+    bottom: calc(var(--message-height) + 2px);
+    transform-origin: bottom left;
+  }
+}
+/* In the stacked F8 layout, reserve the measured two-column readout
+   and the notification strip. Keep the original screen-area font choice. */
+@media (max-height: 800px) and (max-width: 899px),
+  (min-height: 701px) and (max-height: 800px) and (max-width: 1120px) {
+  :global(.game-shell:has(.fps-graph)) .viewport {
+    top: min(348px, 73dvh);
+    bottom: calc(var(--message-height) + 2px);
+  }
+}
+.tiles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.tiles i {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  background: url('/original/campaign-popup-tiles.png') no-repeat;
+}
+.text,
+.fallback {
+  font-size: 12px;
+  position: absolute;
+  padding: 0;
+  margin: 0;
+}
+.textLine {
+  display: block;
+  font-size: 0;
+  white-space: nowrap;
+}
+.line {
+  display: inline-flex;
+  vertical-align: top;
+  align-items: flex-start;
+}
+.glyph {
+  display: block;
+  flex: none;
+  background-repeat: no-repeat;
+}
+.panel .ok {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 0;
+  border: 0;
+  --popup-button: var(--popup-normal);
+  background: none;
+  cursor: pointer;
+}
+.panel .ok:hover {
+  --popup-button: var(--popup-hover);
+}
+.panel .ok:active {
+  --popup-button: var(--popup-pressed);
+}
+.panel .ok:focus-visible {
+  outline: 2px solid #fff6d6;
+  outline-offset: 2px;
+}
+.label {
+  position: absolute;
+  pointer-events: none;
+}
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* Readable failure recovery, not a claim of original artwork. */
+.panel[data-art-failed] {
+  background: #d39c49;
+  border: 1px solid #62451b;
+}
+.panel[data-art-failed] .ok {
+  background: #d39c49;
+  border: 1px solid #62451b;
+  color: #281b0b;
+}
+.fallback {
+  color: #281b0b;
+  font:
+    14px/19px Arial,
+    sans-serif;
+}
+
+.buttonArt {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.buttonArt i {
+  position: absolute;
+  background-image: var(--popup-button);
+  background-repeat: no-repeat;
+}
+
+.panel[data-art-failed][data-font='4'] .fallback {
+  font-size: 9px;
+}
+.panel[data-art-failed][data-font='4'] .ok {
+  font:
+    9px/10px Arial,
+    sans-serif;
+}

@@ -132,10 +132,16 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,s
 .loading-recovery-note{color:#aaa;font-size:11px;margin-top:12px}
 
 @media(max-width:900px){.desktop-recommendation{position:absolute;inset:0;z-index:30;background:#202b25f5;color:#e9dcbb;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:35px;gap:24px}.loading-world{z-index:31}.desktop-recommendation p{max-width:360px;line-height:1.7}.desktop-recommendation .brand-rune{font-size:60px}.controls-footer>span{display:none}}
-.campaign-messages{position:absolute;left:var(--side);top:0;z-index:5;pointer-events:none}.campaign-messages details{pointer-events:auto;position:absolute;left:0;width:var(--message-width,32px)}.campaign-messages details[open]{width:var(--campaign-message-width)}.campaign-messages summary{list-style:none;cursor:pointer;box-sizing:border-box;width:var(--message-width,32px);height:var(--message-height);display:grid;place-items:center;background:#d3ad47;border:2px ridge #b8a05c}.campaign-messages summary::-webkit-details-marker{display:none}.campaign-messages summary img{width:15px;height:22px;image-rendering:pixelated}.campaign-messages summary img[src$="message-type1.png"]{width:25px;height:18px}.campaign-messages details>div{position:absolute;left:0;top:100%;box-sizing:border-box;width:var(--campaign-message-width);padding:12px 30px 12px 12px;border:2px ridge #b8a05c;background:#24291eee;color:#f1e4c1;font:12px/1.5 Arial,sans-serif}.campaign-messages details[data-lower]>div{top:auto;bottom:100%}.campaign-messages button{position:absolute;right:8px;top:8px;font-size:20px}
+.campaign-messages{position:absolute;left:var(--side);top:0;z-index:5;pointer-events:none}.campaign-messages details{pointer-events:auto;position:absolute;left:0;width:var(--message-width,32px)}.campaign-messages details[open]{width:var(--campaign-message-width)}.campaign-messages summary{list-style:none;cursor:pointer;box-sizing:border-box;width:var(--message-width,32px);height:var(--message-height);display:grid;place-items:center;background:#d3ad47;border:2px ridge #b8a05c}.campaign-messages summary::-webkit-details-marker{display:none}.campaign-messages summary img{width:15px;height:22px;image-rendering:pixelated}.campaign-messages summary img[src$="message-type1.png"]{width:25px;height:18px}
 
-.skip-introduction { position: absolute; z-index: 30; bottom: 155px; left: 50%; transform: translateX(-50%); padding: 10px 16px; color: #efddb3; background: #242718e8; border: 1px solid #9c8655; cursor: pointer; }
-.skip-introduction kbd { margin-left: 12px; font-size: 10px; opacity: .7; }
+/* Browser flyby shortcut. Use the same three HFX button states as the dialog. */
+.skip-introduction { position:absolute; z-index:6; bottom:6px; left:calc((100% + var(--side))/2); transform:translateX(-50%); border:8px solid transparent; border-image:url('/original/hud-button.png') 8 fill repeat; padding:0 10px; background:#d3ad47; color:#342914; image-rendering:pixelated; cursor:pointer; white-space:nowrap; line-height:14px }
+@media(max-width:899px){
+  .game-shell:has(.fps-graph):has(.campaign-messages details[open]) .skip-introduction { left:auto; right:8px; bottom:22px; transform:none }
+}
+.skip-introduction:hover { border-image-source:url('/original/hud-button-selected.png') }
+.skip-introduction:active { border-image-source:url('/original/hud-button-hover.png') }
+.skip-introduction kbd { margin-left:12px; font-size:10px }
 
 .native-tooltip { position: absolute; z-index: 12; padding: 0; border: 4px solid transparent; border-image: url("/original/tooltip-border.png") 4 repeat; pointer-events: none; }
 .native-tooltip canvas { display: block; image-rendering: pixelated; }

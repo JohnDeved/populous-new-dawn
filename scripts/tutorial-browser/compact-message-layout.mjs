@@ -112,7 +112,9 @@ export function compactMessageWitness() {
   const text = node => {
     const bounds = rect(node),
       style = styleOf(node),
-      fragments = textRuns(node).flatMap(run => run.fragments)
+      // Measure the visible bitmap glyphs, not the screen reader copy.
+      glyphs = node.querySelectorAll?.('[data-popup-glyph]'),
+      fragments = glyphs?.length ? [...glyphs].map(rect) : textRuns(node).flatMap(run => run.fragments)
     return {
       ...bounds,
       text: node.textContent,

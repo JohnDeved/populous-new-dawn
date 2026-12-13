@@ -146,6 +146,7 @@ async function summaryRect(page, stringId) {
         : null,
       hudRight: hud.right,
       worldLeft: world.left,
+      worldWidth: world.width,
       transitionDuration: style.transitionDuration,
     }
   })
@@ -167,8 +168,15 @@ async function assertComposedRect(page, stringId, width, height) {
     `message ${stringId} browser seam anchor + native size/Y parameterization`
   )
   assert.equal(layout.detailsLeft, layout.worldLeft, 'message details parent must track browser seam')
-  if (layout.popup)
-    assert.equal(layout.popup.left, layout.worldLeft, 'open popup body must track browser seam')
+  if (layout.popup) {
+    const { left, top, width: panelWidth } = layout.popup
+    assert.equal(left, layout.worldLeft + Math.trunc((layout.worldWidth - panelWidth) / 2),
+      'Open popup is centered inside the battlefield at the active HUD scale')
+    assert.equal(top, Math.trunc(height / 32))
+    assert.ok(left >= layout.worldLeft && left + panelWidth <= width)
+    await details.locator('[data-native-campaign-panel] p [data-popup-glyph]').first().waitFor()
+    assert.equal(await details.locator('[data-native-campaign-panel]').getAttribute('data-font'), '3')
+  }
   assert.equal(
     layout.transitionDuration,
     '0s',
@@ -396,7 +404,7 @@ try {
 
   // Browser composition adaptation: native x=0x2800 is the original HUD right edge,
   // while the modern browser HUD has its own capped/user-selectable scale. Anchor the message
-  // parent/summary/popup to the actual rendered HUD/world seam; retain native width and Y.
+  // parent/summary to the actual rendered HUD/world seam; retain native width and Y.
   const automatic1440 = await assertComposedRect(page, 641, 1440, 1000),
     hudAutomatic1440 = await page
       .locator('.native-hud')
@@ -577,7 +585,7 @@ try {
     JSON.stringify(evidence, null, 2) + '\n'
   )
   console.log(
-    'PASS: authored Mission 2 campaign messages use settle-gated auto-open; summary/details/popup track the rendered browser HUD/world seam while native width/Y, focus, dismissal and checkpoint behavior remain intact',
+    'PASS: authored Mission 2 campaign messages use settle-gated auto-open; popup centers in the battlefield and summary/details track the rendered browser HUD/world seam while native width/Y, focus, dismissal and checkpoint behavior remain intact',
     evidence
   )
 } finally {
