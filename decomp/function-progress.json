@@ -7707,9 +7707,12 @@
       "address": "0048c6b0",
       "evidence": [
         "decomp/generated/0048c6b0.c",
-        "tests/campaign-popscript-control-flow.test.mjs"
+        "tests/campaign-popscript-control-flow.test.mjs",
+        "decomp/research/tutorial-sections.md",
+        "tests/tutorial-obelisks.test.mjs",
+        "scripts/check-native-tutorial-training.py"
       ],
-      "limits": "Constructed two upper blocks reach both command calls and return the terminal index. Authored M22 red script field 57 masks 255; the recurring game entry queues a six-person Tower-staffing request for marker cell 90 and route markers 1 and 3 at t255, but not t254/t256. This is a limited reviewed script projection and queue entry, not task completion, native malformed zeros, native x86, or browser execution.",
+      "limits": "Constructed two upper blocks reach both command calls and return the terminal index. Authored M22 red script field 57 masks 255; the recurring game entry queues a six-person Tower-staffing request for marker cell 90 and route markers 1 and 3 at t255, but not t254/t256. This is a limited reviewed script projection and queue entry, not task completion, native malformed zeros, native x86, or browser execution. CPSCR057 words 936–1016 run with supplied Blue counts and command interception. The test checks eight schedules through message 42.",
       "scope": "Interpret consecutive upper blocks through SCRIPT_END and honor recurring EVERY gating for a live campaign projection",
       "sources": [
         "app/popscript.ts",
@@ -15092,7 +15095,7 @@
         "decomp/research/tutorial-sections.md",
         "tests/tutorial-obelisks.test.mjs"
       ],
-      "limits": "Ordinary turns sample the local Brave, complete one work threshold and allocate a Blue bridge gift; departure clears the sampled count without a second gift. Other trigger families, native object ownership and rendered panel behavior are not established. Tutorial head 42 requests three paired heads in link order with intercepted allocation and copying. A separate intercepted visit for trigger 112 requests slots 83, 85 and 84. Native training is outside this comparison."
+      "limits": "Ordinary turns sample the local Brave, complete one work threshold and allocate a Blue bridge gift; departure clears the sampled count without a second gift. Other trigger families, native object ownership and rendered panel behavior are not established. Tutorial head 42 requests three paired heads in link order with intercepted allocation and copying. A separate intercepted visit for trigger 112 requests slots 83, 85 and 84. Native training is outside this comparison. Trigger 113 requests two Braves and five terrain effects in link order with the same intercepted leaves."
     },
     {
       "address": "004fbf40",
@@ -15110,7 +15113,7 @@
         "decomp/research/tutorial-sections.md",
         "tests/tutorial-obelisks.test.mjs"
       ],
-      "limits": "Current script force path invokes live head/payload; original linked shrine and ownership/effect state not fully reproduced. Tutorial marker 1 sets the force bit with slot 112 supplied in the cell. The probe stops before release."
+      "limits": "Current script force path invokes live head/payload; original linked shrine and ownership/effect state not fully reproduced. Tutorial marker 1 sets the force bit with slot 112 supplied in the cell. The probe stops before release. Marker 2 sets the same bit on supplied slot 113."
     },
     {
       "address": "004fd7c0",
@@ -16258,9 +16261,11 @@
         "decomp/generated/00512700.c",
         "scripts/check-native-flatten.py",
         "decomp/research/mission21-first-fault.md",
-        "tests/live-authored-flatten-terrain.test.mjs"
+        "tests/live-authored-flatten-terrain.test.mjs",
+        "decomp/research/tutorial-sections.md",
+        "tests/tutorial-obelisks.test.mjs"
       ],
-      "limits": "The original export's radius-380 interpolation and controller phases identify Flatten despite its inherited symbol. An ordinary M21 worship activation changes four exact vertices on the first processing turn. No general placement, later phases, effect allocation or rendering parity is established."
+      "limits": "The original export's radius-380 interpolation and controller phases identify Flatten despite its inherited symbol. An ordinary M21 worship activation changes four exact vertices on the first processing turn. No general placement, later phases, effect allocation or rendering parity is established. Tutorial slot 86 reaches the first Flatten visit on supplied terrain. Placement and visual allocation are intercepted."
     },
     {
       "address": "005137c0",

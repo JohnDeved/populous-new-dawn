@@ -2,14 +2,16 @@
 
 Usage: python -B scripts/check-native-tutorial-training.py /path/to/d3dpoptb.exe
 The caller supplies the command cursor, initial masks and the trigger cell.
-No dispatch leaves are intercepted. The test stops before cloning or training.
+Direct commands stop before cloning. The bounded script test intercepts commands
+to check the timings of the next camera, trigger and message after training.
 """
 import hashlib
 from pathlib import Path
 import struct
 import sys
 
-from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
+from unicorn import UC_HOOK_CODE
+from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP
 
 from decomp import native_cpu
 
@@ -80,3 +82,72 @@ for occupant, flags in ((0, 1), (113, 3)):
     command(1061, 1151, 1064)
     assert get(trigger + 0x6D, 1) == flags
 print("PASS: three mana credits, 16 permanent-mask writes and empty/occupied marker 1")
+
+# Marker 2 follows the same dispatcher. Supply the live trigger in the
+# authored cell independently of the VM timing test below.
+start = 0x14043 + 113 * 55
+assert level[start:start + 2] == bytes((6, 6))
+put(0x890390 + 113 * 4, 0)
+put(0x890390 + 114 * 4, trigger)
+put(trigger + 0x6D, 1, 1)
+cell = 0x8A03EA + 16 * (17 + 128 * 69)
+for occupant, flags in ((0, 1), (114, 3)):
+    put(cell, occupant, 2)
+    command(987, 1151, 990)
+    assert get(trigger + 0x6D, 1) == flags
+
+# Preserve the original EVERY header and full field table. Run only the
+# Warrior/Hut branch, with a supplied computer tribe and Blue counters.
+codes = struct.unpack_from("<4096H", script)
+fields = list(struct.iter_unpack("<Ii", script[8192:12288]))
+fragment = [12, 1003, *codes[340:343], *codes[936:1017], 1004, 1004, 1019]
+blob = bytearray(script)
+blob[:8192] = bytes(8192)
+struct.pack_into(f"<{len(fragment)}H", blob, 0, *fragment)
+tribe = 0x2015000
+put(tribe + 0xC22, 1, 1)
+arity = {1205: 0, 1206: 0, 1209: 4, 1210: 3, 1211: 3, 1151: 1, 1176: 1, 1187: 0}
+trace = []
+
+
+def intercept(_cpu, _address, _size, _user):
+    cursor = get(program + 0x3104)
+    opcode = get(cursor + 2, 2)
+    count = arity[opcode]
+    args = [fields[get(cursor + 4 + 2 * i, 2)] for i in range(count)]
+    assert all(kind == 0 for kind, _ in args)
+    trace.append([opcode, *[value for _, value in args]])
+    put(program + 0x3104, cursor + 4 + 2 * count)
+    sp = cpu.reg_read(UC_X86_REG_ESP)
+    cpu.reg_write(UC_X86_REG_EIP, get(sp))
+    cpu.reg_write(UC_X86_REG_ESP, sp + 4)
+    cpu.reg_write(UC_X86_REG_EAX, 1)
+
+
+cpu.hook_add(UC_HOOK_CODE, intercept, begin=0x48CC60, end=0x48CC60)
+# Earlier direct calls already translated the dispatcher without this hook.
+cpu.ctl_flush_tb()
+tour = [[1205], [1209, 34, 128, 1, 30], [1211, -20, 1, 15],
+        [1210, 960, 1, 30], [1211, 0, 16, 14], [1206]]
+for warriors, schools, state, eligible in (
+    (0, 1, 0, False), (1, 1, 0, False), (1, 2, 0, False),
+    (2, 0, 0, False), (2, 1, 2, False), (0xFFFF, 1, 0, False),
+    (2, 1, 0, True), (3, 1, 0, True),
+):
+    cpu.mem_write(program, bytes(blob))
+    put(program + 0x3004, state)
+    put(0x89DBF5, warriors, 2)
+    put(0x89DD53, schools, 2)
+    events = {1471: tour, 1519: [[1151, 2]], 1535: [[1176, 42], [1187]]} if eligible else {}
+    for turn in range(1440, 1569):
+        trace.clear()
+        put(0x89D188, turn)
+        cpu.mem_write(stack, struct.pack("<III", stop, tribe, program))
+        cpu.reg_write(UC_X86_REG_ESP, stack)
+        cpu.emu_start(0x48C6B0, stop, count=100000)
+        assert cpu.reg_read(UC_X86_REG_EIP) == stop
+        assert cpu.reg_read(UC_X86_REG_EAX) == 1
+        assert trace == events.get(turn, []), (turn, trace)
+        assert get(program + 0x3004) == (2 if eligible and turn >= 1535 else state)
+        assert get(program + 0x3090) == (min(5, (turn - 1439) // 16) if eligible else 0)
+print("PASS: empty/occupied marker 2 and eight Tutorial Warrior/Hut schedules")
