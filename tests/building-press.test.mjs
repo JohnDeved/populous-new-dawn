@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import test from 'node:test'
-import { bindBuildingPress } from '../app/building-press.ts'
+import { bindHudPress } from '../app/hud-press.ts'
 
 // Decoded RGBA hashes from the independently replayed HFX frame groups
 // and the +18 sprites in normal atlas order followed by Guard Post.
@@ -71,7 +71,8 @@ test('building press tracks only the initiating pointer and clears on exit, canc
   })
   globalThis.Element = Button
   globalThis.window = win
-  const unmount = bindBuildingPress(panel)
+  const changes = []
+  const unmount = bindHudPress(panel, button => changes.push(button))
   function send(type, button = 0, pointerId = 7, isPrimary = true) {
     const event = Object.assign(new Event(type), { button, pointerId, isPrimary })
     if (type === 'pointerup' || type === 'pointercancel') win.dispatchEvent(event)
@@ -81,6 +82,10 @@ test('building press tracks only the initiating pointer and clears on exit, canc
   panel.disabled = true
   assert.equal(send('pointerdown'), false)
   panel.disabled = false
+  panel.ariaDisabled = 'true'
+  assert.equal(send('pointerdown'), false)
+  assert.deepEqual(changes, [])
+  panel.ariaDisabled = 'false'
   assert.equal(send('pointerdown', 1), false)
   assert.equal(send('pointerdown', 0, 8, false), false)
   for (const side of [0, 2]) {
@@ -89,6 +94,7 @@ test('building press tracks only the initiating pointer and clears on exit, canc
       assert.equal(send('pointerup', side, 8), true)
       assert.equal(send(end, side), false)
       assert.equal(send('pointerenter', side), false)
+      assert.deepEqual(changes.splice(0), [panel, null])
     }
   }
   assert.equal(send('pointerdown'), true)
@@ -100,6 +106,7 @@ test('building press tracks only the initiating pointer and clears on exit, canc
   assert.equal(Object.hasOwn(panel.dataset, 'held'), false)
   assert.equal(send('pointerdown'), true)
   unmount()
+  assert.deepEqual(changes, [panel, null, panel, null, panel, null])
   assert.equal(Object.hasOwn(panel.dataset, 'held'), false)
   assert.equal(send('pointerdown'), false)
 })

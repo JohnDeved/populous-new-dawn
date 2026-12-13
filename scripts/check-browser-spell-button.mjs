@@ -58,7 +58,9 @@ try {
     // renderer captures are unreachable live. Check the placeholder at the ordered slot.
     const placeholder=c.stock===0&&!c.permanent
     const button=placeholder?page.locator('.spell-card').nth(c.model===12?1:2):page.getByRole('button',{name:`${name}, ${c.stock} shots`,exact:true})
-    if(c.hovered)await button.hover()
+    // Fixture selected = pointer over (+12), hovered = held (+24).
+    if(c.selected||c.hovered)await button.hover({force:placeholder})
+    if(c.hovered)await page.mouse.down()
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
     const actual=await button.evaluate(b=>{
       const box=b.getBoundingClientRect(),style=getComputedStyle(document.querySelector('main')),
@@ -71,11 +73,15 @@ try {
         label:b.getAttribute('aria-label'),disabled:b.getAttribute('aria-disabled'),pressed:b.getAttribute('aria-pressed'),
       }
     })
+    if(c.hovered){await page.mouse.move(500,900);await page.mouse.up()}
     if(placeholder) {
       assert.deepEqual(actual,{frame:actual.frame,width:31,height:43,
         sprites:[{position:`-${question.x}px -${question.y}px`.replaceAll('-0px','0px'),x:15-Math.trunc(question.w/2),y:21-Math.trunc(question.h/2),w:question.w,h:question.h}],
         fills:[],label:'Undiscovered spell',disabled:'true',pressed:'false'},JSON.stringify({c,actual}))
-      assert.ok(actual.frame.endsWith('/hud-button.png")'),actual.frame)
+      const frame=c.selected||c.hovered?'button-selected':'button'
+      assert.ok(actual.frame.endsWith('/hud-'+frame+'.png")'),actual.frame)
+      await page.mouse.move(500,900)
+      assert.ok((await button.evaluate(b=>getComputedStyle(b).borderImageSource)).endsWith('/hud-button.png")'))
       await page.evaluate(()=>{const s=window.testScene;s.world.mode=null;s.onChange()})
       await button.click({force:true}) // Real pointer click; Playwright refuses aria-disabled targets otherwise.
       assert.equal(await page.evaluate(()=>window.testScene.world.mode),null,'an undiscovered placeholder is not selectable')

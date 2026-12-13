@@ -2,7 +2,7 @@
 
 import { focusBuildingControl } from './building-focus.ts'
 import { BuildingIcon, GuardPostIcon } from './building-icon'
-import { bindBuildingPress } from './building-press'
+import { bindHudPress } from './hud-press'
 
 import { QueryControlArt } from './query-control.tsx'
 
@@ -283,6 +283,17 @@ export default function Home() {
     return () => window.removeEventListener('resize', resize)
   }, [hudSize])
   const [hover, setHover] = useState<string | null>(null)
+  // Keyboard focus can preview a spell. Only the pointer controls its frame.
+  const [pointedSpell, setPointedSpell] = useState<string | null>(null)
+  const [heldSpell, setHeldSpell] = useState<string | null>(null)
+  const bindSpellPanel = useCallback((panel: HTMLDivElement | null) => {
+    if (!panel) return
+    const release = bindHudPress(panel, button => setHeldSpell(button?.dataset.spellId ?? null))
+    return () => {
+      release?.()
+      setPointedSpell(null)
+    }
+  }, [])
   const viewport = useRef<HTMLDivElement>(null),
     minimap = useRef<HTMLCanvasElement>(null),
     portrait = useRef<HTMLCanvasElement>(null),
@@ -1725,7 +1736,7 @@ export default function Home() {
             />
           )}
           {tab === 'spells' && (
-            <div className="spell-list">
+            <div className="spell-list" ref={bindSpellPanel}>
               {spellRoster
                 .toSorted(
                   (a, b) => spellOrder.indexOf(a.spell.model) - spellOrder.indexOf(b.spell.model)
@@ -1747,8 +1758,9 @@ export default function Home() {
                       charging:
                         canCharge &&
                         !(world.manaWorld.spells[player].disabled & (1 << (s.model - 1))),
-                      hovered: !undiscovered && hover === s.id,
-                      selected: interactive && world.mode === s.id,
+                      // Legacy painter names correspond to +24 (held) and +12 (over).
+                      hovered: interactive && heldSpell === s.id,
+                      selected: pointedSpell === s.id,
                       stock: world.shots[s.id],
                       gifts: world.giftStocks
                         ? (world.giftStocks[s.id] ?? 0)
@@ -1769,6 +1781,9 @@ export default function Home() {
                         else spellButtons.current.delete(s.model)
                       }}
                       className="spell-card"
+                      data-spell-id={s.id}
+                      onPointerEnter={() => setPointedSpell(s.id)}
+                      onPointerLeave={() => setPointedSpell(null)}
                       style={{
                         borderImageSource: `url('/original/hud-${view.frame}.png')`,
                         cursor: undiscovered ? 'default' : undefined,
@@ -1830,7 +1845,7 @@ export default function Home() {
           )}
           {tab === 'buildings' && (
             <div
-              ref={bindBuildingPress}
+              ref={bindHudPress}
               className="building-list"
               onContextMenu={event => event.preventDefault()}
             >

@@ -403,3 +403,60 @@ composition must also fit those bounds. The existing Tutorial workflow now
 includes the partition helper in its path filter so helper changes receive
 browser validation.
 No rendering or performance benefit is claimed from source-only tests.
+
+### Spell pointer states (#457)
+
+The original 763-case painter comparison supplied two flags directly. Its
+fixture and filenames call control +12 `selected` and +24 `hovered`. The
+pointer dispatcher gives those flags different meanings. On the Mission 1
+HUD, pointing at Blast sets +12. Holding the primary or secondary mouse
+button sets +24. Moving off clears both even while targeting remains active.
+Returning with the button still down restores only +12.
+
+| Pointer | +12 / +24 | Permanent / reward frame | Blast when charging | Charge track |
+|---|---|---|---|---|
+| Away | 0 / 0 | 821 / 510 | 355 | 1014 |
+| Over | 1 / 0 | 830 / 519 | 355 | 1014 |
+| Held | 1 / 1 | 839 / 528 | 391 | absent |
+| Released over | 1 / 0 | 830 / 519 | 355 | 1014 |
+
+Run `python -B scripts/check-native-hud-insert.py "$GAME_ROOT/d3dpoptb.exe"`
+and compare `traces.blast.feedback` with `traces.blastBalanced.feedback`.
+The probe verifies the executable, Mission 1 HDR, DAT, CPATR and HFX hashes.
+Both cases start without keyboard input, alternate 0044b130 and 0044ac00
+and move away to (350,200) in a 640×480 HUD. With executable defaults,
+Blast is control 37 at (80,450). After applying the shipped constant.dat
+values, setting Mission 1 and letting 004c3200 request a fresh sort
+through 004c2fe0, Blast is control 38 at (48,450). The balance input used
+here has SHA-256 `e905e513c798171d5540082565b8addc9f54e5851006b56e8d1976687ba42f24`.
+The probe compares all 20 transitions across both configurations, including the permanent
+frames, all four empty markers (55 or 68) and the Blast icon on both buttons.
+The ordinary painter runs through 0049daf0 and 004a1dd0. Border, sprite and
+fill submissions, unrelated painters and platform calls remain intercepted.
+The probe stops short of gameplay progression and hardware rendering.
+The [additional traces](https://github.com/JohnDeved/populous-new-dawn/issues/457#issuecomment-7679490968)
+include Mission 16 Convert Wild. Separate supplied Blast states give the
+reward frames above, paused icon 373 on hover, and the disabled HFX1056
+question with 830 on hover and no held state. The supplied cases set stock,
+availability, charge or discovery bits directly.
+
+The balanced case also reads Mission 1 DAT records 29 and 31, supplies the
+two reward entries in a minimal live list and runs 0042cbc0 for Blue. This
+sets discovery bits 3 and 12. In `traces.blastBalanced.questions`, point
+at (16,364) and (48,364) for controls 33 and 32. Both use sprite 1056.
+Only the pointed border changes from 821 to 830. Pressing, holding and
+releasing either button keeps +12 set and +24 and +28 clear. The test
+supplies list storage and fields, so it does not verify the object loader.
+
+The browser regression uses `scripts/local-render/spell-feedback.mjs` with
+the local-render harness. Start Mission 1 through New Game and Mission 16
+through All Missions. Check Blast and Convert Wild before, during and after
+a press, move away and return, pause and resume charging, then press an
+undiscovered slot. The visual test keeps actual selection and the charge
+command separate from the artwork. The 164-case rendered matrix retains
+its historical case names, atlas references and expected pixels.
+
+This comparison covers button feedback. The original panel's physical slots,
+full object loading, primary-down timing, alternate modes and final
+framebuffer are separate questions. The browser still compacts the visible
+roster and activates spells on click.

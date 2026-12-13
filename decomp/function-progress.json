@@ -9085,7 +9085,7 @@
       "sources": [
         "app/page.tsx",
         "app/building-icon.tsx",
-        "app/building-press.ts",
+        "app/hud-press.ts",
         "app/world-state.ts",
         "app/globals.css"
       ],
@@ -9109,14 +9109,18 @@
       "sources": [
         "app/spell-button.ts",
         "app/spell-visibility.ts",
+        "app/hud-press.ts",
         "app/hud-charge.ts",
         "app/page.tsx"
       ],
       "evidence": [
         "decomp/generated/0049daf0.c",
-        "scripts/check-native-spell-button.py"
+        "scripts/check-native-spell-button.py",
+        "scripts/check-native-hud-insert.py",
+        "scripts/local-render/spell-feedback.mjs",
+        "decomp/research/spell-hud-icons.md"
       ],
-      "limits": "Direct native surface command stream and layer order at logical 31×43; React presentation and browser scaling are not the original renderer."
+      "limits": "Painter commands and layer order at logical 31×43 plus Mission 1 Blast pointer transitions. Slot layout, alternate modes and GPU presentation remain open."
     },
     {
       "address": "0049e8b0",
@@ -9463,16 +9467,20 @@
     {
       "address": "004a1dd0",
       "status": "partial",
-      "scope": "Select the normal spell-button border frame with hover priority",
+      "scope": "Choose the spell border from held, pointer-over and idle states",
       "sources": [
-        "app/spell-button.ts"
+        "app/spell-button.ts",
+        "app/hud-press.ts",
+        "app/page.tsx"
       ],
       "evidence": [
         "decomp/generated/004a1dd0.c",
+        "scripts/check-native-hud-insert.py",
+        "decomp/research/spell-hud-icons.md",
         "tests/spell-button.test.mjs",
         "engineering/function-audit-p46.md"
       ],
-      "limits": "Native intermediate selection and the live port helper agree on hover before selected before default for ordinary enabled permanent and gift spell buttons. 763 cases matched, including 168 overlaps. No other callers, resizing, blending or browser pixels."
+      "limits": "763 supplied painter cases include 168 overlaps. Mission 1 pointer dispatch resolves the historical hover and selected labels to held and pointer-over. Other callers, resizing and blending remain open."
     },
     {
       "address": "004a1f50",
