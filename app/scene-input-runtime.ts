@@ -72,6 +72,7 @@ import { buildingPlanCells, type BuildingShapePose } from './building-shapes.ts'
 import { groundOverlay, groundOverlayTriangles } from './ground-overlay.ts'
 import { texture } from './scene-assets.ts'
 import { drawTooltip } from './tooltip-layout.ts'
+import { drawRouteTooltip, routeTooltipAnchor } from './route-tooltip.ts'
 import { worldTooltipObject } from './tooltips.ts'
 import { resetTooltipController } from './tooltip-controller.ts'
 import {
@@ -588,8 +589,13 @@ export function pointerUp(scene: GameScene, event: PointerEvent) {
       !scene.overviewActive &&
       !gesture.moved &&
       !event.buttons
-    )
+    ) {
+      // Retire both the pending request and the acquired owner before publishing.
+      // 0044b100 preserves the previous draw, hold and scroll fields.
+      scene.world.routeNotice = null
+      scene.tooltipController.routeNotice = null
       resetTooltipController(scene.tooltipController, scene.tooltip)
+    }
     scene.onChange()
     return
   }
@@ -1041,8 +1047,37 @@ export function renderTooltip(scene: GameScene, metrics?: PointerFrameMetrics) {
         ordinary && sample?.route === 'world' && sample.picked === owner?.key
           ? output.pointer
           : null,
-      object = ordinary ? null : worldTooltipObject(scene.world, state.target),
-      element = scene.tooltipElement
+      route = state.flags === 8 && state.fixed === 1,
+      object = ordinary || route ? null : worldTooltipObject(scene.world, state.target),
+      element = scene.tooltipElement,
+      className = route ? 'native-tooltip native-route-tooltip' : 'native-tooltip'
+    if (element.className !== className) element.className = className
+    if (route) {
+      const screen = { width: window.innerWidth, height: window.innerHeight },
+        layout = drawRouteTooltip(
+          scene.tooltipCanvas,
+          texture('hud').image as HTMLImageElement,
+          texture('tooltip-border').image as HTMLImageElement,
+          screen
+        ),
+        anchor =
+          layout &&
+          routeTooltipAnchor(
+            scene.tooltipController?.routeNotice?.cell,
+            scene.world.land,
+            scene.view,
+            scene.container.getBoundingClientRect(),
+            screen,
+            layout
+          )
+      element.hidden =
+        !state.draw || !anchor || scene.modalSuspended || !!document.querySelector('dialog[open]')
+      if (!anchor || element.hidden) return
+      element.setAttribute('aria-label', state.text)
+      element.style.left = `${anchor.x - 4}px`
+      element.style.top = `${anchor.y - 4}px`
+      return
+    }
     element.hidden =
       !state.draw || !state.text || !(pointer || object) || !!document.querySelector('dialog[open]')
     if (element.hidden) return

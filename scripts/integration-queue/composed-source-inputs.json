@@ -372,6 +372,8 @@
   "app/render-view.ts",
   "app/resting-slots.ts",
   "app/route-advance.ts",
+  "app/route-notice.ts",
+  "app/route-tooltip.ts",
   "app/runtime-terrain-picking.ts",
   "app/scene-assets.ts",
   "app/scene-camera-runtime.ts",

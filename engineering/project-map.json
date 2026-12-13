@@ -554,10 +554,13 @@
         "app/shaman-guard.ts",
         "app/vehicle-boarding-orders.ts",
         "app/route-advance.ts",
+        "app/route-notice.ts",
+        "app/route-tooltip.ts",
         "app/world-rules.ts"
       ],
       "researchPaths": [
         "scripts/browser-game.mjs",
+        "decomp/research/route-warning.md",
         "scripts/check-browser-ground-waypoints.mjs",
         "scripts/check-native-computer-attack.py",
         "scripts/probe-native-firewarrior.py",

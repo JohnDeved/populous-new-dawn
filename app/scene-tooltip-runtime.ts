@@ -4,7 +4,13 @@ import { buildingInsidePoint, buildingPose } from './building-shapes.ts'
 import { browserPosition, effect, nativePosition, type Point } from './model.ts'
 import { ownedSwampAt } from './swamp-removal.ts'
 import { retainedBuildingPanel } from './building-panels.ts'
-import { stepTooltip, tooltipPalette, worldTooltipObject, type TooltipObject } from './tooltips.ts'
+import {
+  stepTooltip,
+  showRouteTooltip,
+  tooltipPalette,
+  worldTooltipObject,
+  type TooltipObject,
+} from './tooltips.ts'
 import {
   acquireForcedTooltip as acquireForced,
   createTooltipController,
@@ -257,12 +263,24 @@ export function acquireForcedTooltip(
   object: TooltipObject | null,
   duration: number
 ) {
-  acquireForced(getTooltipController(scene), scene.tooltip, object, duration)
+  const owner = getTooltipController(scene),
+    hadRoute = !!scene.world.routeNotice
+  // A later forced request also replaces a route request not yet visited.
+  scene.world.routeNotice = null
+  owner.routeNotice = null
+  acquireForced(owner, scene.tooltip, object, duration)
+  if (hadRoute) scene.onChange()
 }
 
 export function updateTooltipController(scene: GameScene, now: number) {
   const owner = getTooltipController(scene),
-    state = scene.tooltip,
+    state = scene.tooltip
+  if (scene.world.routeNotice && owner.routeNotice !== scene.world.routeNotice) {
+    resetTooltipController(owner, state)
+    owner.routeNotice = scene.world.routeNotice
+    showRouteTooltip(state, owner.routeNotice.cell, 24)
+  }
+  const routeActive = !!owner.routeNotice,
     sample = scene.tooltipInput,
     picked = sample?.picked,
     object = picked === null || picked === undefined ? null : tooltipObject(scene, picked),
@@ -287,14 +305,28 @@ export function updateTooltipController(scene: GameScene, now: number) {
   sampleTooltipFrontend(owner, now)
   if (!blocked) {
     owner.owners.message = sample?.message ?? 0
-    visitHudTooltip(owner, state, sample?.hud ?? null)
+    if (!routeActive) visitHudTooltip(owner, state, sample?.hud ?? null)
   }
-  const handled = stepTooltip(state, !!worldTooltipObject(scene.world, state.target), 24)
+  const handled = stepTooltip(
+    state,
+    !routeActive && !!worldTooltipObject(scene.world, state.target),
+    24
+  )
   let route: string = sample?.route ?? 'outside'
   if (blocked) route = 'blocked'
   if (handled) route = 'forced'
   let firstDisplay: number | null = null
-  if (handled && !state.remaining) resetTooltipController(owner, state)
+  if (handled && !state.remaining) {
+    const expiredRoute = owner.routeNotice && owner.routeNotice === scene.world.routeNotice
+    if (expiredRoute) scene.world.routeNotice = null
+    owner.routeNotice = null
+    resetTooltipController(owner, state)
+    if (expiredRoute) {
+      scene.onChange()
+      // Publication can revoke this Scene before the panel/output work below.
+      if (!scene.isCurrent()) return
+    }
+  }
   if (!handled && ordinary && !sample?.hud) {
     const worldRoute =
       sample && ['world', 'unmapped-cell', 'unmapped-object'].includes(sample.route)
@@ -341,10 +373,13 @@ export function updateTooltipController(scene: GameScene, now: number) {
       scene.onSound(0x6a)
     } else inspection.push('cancel-stale')
   }
-  if (!blocked) scene.objectPanels.renewBuildingInspection(object?.id ?? null)
-  scene.objectPanels.stepBuildingInspections(
-    !modal && !scene.overviewActive && !scene.overviewStage
-  )
+  // A paused route visit owns the warning countdown only.
+  if (!scene.world.paused) {
+    if (!blocked) scene.objectPanels.renewBuildingInspection(object?.id ?? null)
+    scene.objectPanels.stepBuildingInspections(
+      !modal && !scene.overviewActive && !scene.overviewStage
+    )
+  }
   owner.output = {
     ...state,
     pointer: sample?.pointer ? { ...sample.pointer } : null,

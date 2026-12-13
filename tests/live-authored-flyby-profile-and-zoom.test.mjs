@@ -16,6 +16,7 @@ async function opening() {
   const committed = []
   const scene = {
     world, wasFlying: false, keys: new Set(), levelStartCameraSeeded: true,
+    isCurrent() { return !this.disposed && this.world === world },
     viewPoint: browserPosition(seed), cameraBearing: seed.angle * Math.PI / 1024,
     cancelOverview() {}, updateTooltipController() {}, commitSky() {}, acquireForcedTooltip() {},
     updateView() { committed.push(this.viewZoom) }, camera: { up: { set() {} } },

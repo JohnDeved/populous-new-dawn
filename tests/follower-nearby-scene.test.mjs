@@ -43,6 +43,7 @@ async function fixture(t) {
       view, scene: new THREE.Scene(), camera: new THREE.Camera(),
       world, presentationBinding: store.bindPresentation(world), started: true, disposed: false,
       nearbyFollowersHudActive: true, previous: null, fpsGraph: null,
+      tooltipElement: { hidden: false },
       gameClock: { animationTime: 0, animationFrame: 0 }, overviewActive: false, overviewStage: null,
       keys: new Set(), dragActive: { value: false }, selectionOverlay: { visible: false }, globeMotion: { velocity: { x: 0, y: 0 } },
       renderer: { getPixelRatio: () => 1, render: noOp }, hoveredObject: null, buildingPanels: new Map(),
@@ -195,6 +196,7 @@ test('actual Save clones committed mode without flushing; ordinary menu cancels 
   menu.scene.animate(400)
   f.at(401); release(menu.page)
   menu.page.openMenu()
+  assert.equal(menu.scene.tooltipElement.hidden, true, 'opening the menu hides the tooltip before Save')
   await f.store.saveCheckpoint()
   menu.scene.dispatchNearbyFollowers(500)
   assert.equal(mode(menu.world), true, 'same-handler Save cannot flush canceled input')
@@ -229,6 +231,7 @@ test('actual Scene modal boundary freezes game clock and rendering consumers, th
   const { scene, page, world, logs } = await fixture(t)
   world.paused = false
   page.openMenu()
+  assert.equal(scene.tooltipElement.hidden, true, 'modal suspension hides the tooltip before the first frame')
   const before = structuredClone(world)
   const clock = structuredClone(scene.gameClock)
   let renders = 0

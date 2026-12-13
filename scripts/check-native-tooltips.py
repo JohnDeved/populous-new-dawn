@@ -1,6 +1,6 @@
 """Compare native tooltip naming, forced object selection and lifetime.
 Usage: python scripts/check-native-tooltips.py /path/to/d3dpoptb.exe
-Only text formatting is intercepted; selection, name lookup and counters execute.
+Text formatting, route audio and final draw submission are intercepted.
 """
 import json, struct, subprocess, sys
 from pathlib import Path
@@ -79,6 +79,57 @@ for mode,kind,model in [(1,5,9),(2,2,7),(2,2,18)]:
 actual=browser("console.log(JSON.stringify(JSON.parse(s).map(c=>{const state=t.createTooltip();t.showObjectTooltip(state,c.object,c.duration);return {target:state.target,flags:state.flags,remaining:state.remaining,stringId:c.object?t.tooltipName(c.object).stringId:0}})));",cases)
 for c,want,got in zip(cases,expected,actual):assert want==got,(c,want,got)
 print(f'PASS: {len(cases)} native forced tooltip selections, cell masking, list traversal and durations')
+
+# Follow the real tutorial dispatch through mode 9. Supply eligible globals and
+# the last command cell. Observe the audio request without entering DirectSound.
+route_sounds=[]
+def capture_route_sound(cpu,address,size,user):
+    sp=cpu.reg_read(UC_X86_REG_ESP)
+    route_sounds.append(struct.unpack('<III',cpu.mem_read(sp+4,12)))
+    cpu.reg_write(UC_X86_REG_EIP,read(sp,'<I'))
+    cpu.reg_write(UC_X86_REG_ESP,sp+4)
+cpu.hook_add(UC_HOOK_CODE,capture_route_sound,begin=0x48a050,end=0x48a050)
+for gate in (0x89c661,0x98f746,0x89d17c,0x89c664,0x89c66d):
+    write(gate,'<B',0)
+write(0x89b739,'<I',0)
+routes=[]
+for fps in (12,24,60):
+    write(0x5ca850,'<I',fps)
+    for cell in (0,62471,0xffff,0x1234):
+        write(0x89bc26,'<H',cell)
+        formatted.clear()
+        route_sounds.clear()
+        call(0x499d90,0x200000,603)
+        assert formatted==[603] and route_sounds==[(0,225,1)],(formatted,route_sounds)
+        assert read(0x89b739,'<I')==0
+        def snapshot():
+            return dict(target=read(0x68c6bb,'<H'),flags=read(0x68c6c0,'<B'),
+                        fixed=read(0x68c6bf,'<B'),remaining=read(0x68c6bd,'<h'))
+        initial=snapshot()
+        write(0x89bc26,'<H',cell^0xffff)
+        visits=[]
+        for i in range(fps*3+1):
+            write(0x68b69d,'<I',0)
+            handled=call(0x44db60)&255
+            visits.append([bool(handled),read(0x68b69d,'<I'),snapshot()])
+        routes.append(dict(fps=fps,cell=cell,initial=initial,visits=visits))
+browser("""
+for (const {fps,cell,initial,visits} of JSON.parse(s)) {
+    const state=t.createTooltip()
+    const snapshot=()=>({target:state.target,flags:state.flags,fixed:state.fixed,remaining:state.remaining})
+    t.showRouteTooltip(state,cell,fps)
+    const actual=snapshot()
+    const steps=visits.map(()=>{
+        state.draw=0
+        const handled=t.stepTooltip(state,false,fps)
+        return [handled,state.draw,snapshot()]
+    })
+    if(JSON.stringify([actual,steps])!==JSON.stringify([initial,visits]))
+        throw Error(JSON.stringify({fps,cell,actual,initial,index:steps.findIndex((v,i)=>JSON.stringify(v)!==JSON.stringify(visits[i]))}))
+}
+console.log('true')
+""",routes)
+print(f'PASS: {len(routes)} original route requests, mode 9 destination snapshots and {sum(len(r["visits"]) for r in routes)} visits through expiry; formatting and sound intercepted')
 
 cases,expected=[],[]
 for remaining in [0,1,2,4,40,32767,-1,-32768]:

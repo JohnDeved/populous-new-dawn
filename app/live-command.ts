@@ -1089,6 +1089,9 @@ function dispatchCommand(
   if (!context?.enabled) return false
   const { model } = context
   w.lastOrderTurn = w.turn
+  // 004aa97e records the issued destination alongside the turn. Mode 9 reads it at 0044dad1.
+  const destination = nativePosition(w, p)
+  w.lastOrderCell = ((destination.x >>> 8) & 255) | (destination.y & 0xff00)
   // Every player order packet reaches 00444f60, which snapshots the selection
   // (00435c10) whether or not any follower accepts the order.
   recordPreviousSelection(w)
