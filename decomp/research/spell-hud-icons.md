@@ -421,10 +421,15 @@ Returning with the button still down restores only +12.
 | Released over | 1 / 0 | 830 / 519 | 355 | 1014 |
 
 Run `python -B scripts/check-native-hud-insert.py "$GAME_ROOT/d3dpoptb.exe"`
-and inspect `traces.blast.feedback`. The probe verifies the executable,
-Mission 1 HDR, CPATR and HFX hashes. The added case starts without keyboard
-input, alternates 0044b130 and 0044ac00 and observes control 37 at (80,450)
-and away at (350,200) in a 640×480 HUD. It checks the original permanent
+and compare `traces.blast.feedback` with `traces.blastBalanced.feedback`.
+The probe verifies the executable, Mission 1 HDR, CPATR and HFX hashes.
+Both cases start without keyboard input, alternate 0044b130 and 0044ac00
+and move away to (350,200) in a 640×480 HUD. With executable defaults,
+Blast is control 37 at (80,450). After applying the shipped constant.dat
+values, setting Mission 1, running 004c3200 and requesting a fresh sort
+through 004c2fe0, Blast is control 38 at (48,450). The balance input used
+here has SHA-256 `e905e513c798171d5540082565b8addc9f54e5851006b56e8d1976687ba42f24`.
+The probe compares all 20 transitions across both configurations, including the permanent
 frames, all four empty markers (55 or 68) and the Blast icon on both buttons.
 The ordinary painter runs through 0049daf0 and 004a1dd0. Border, sprite and
 fill submissions, unrelated painters and platform calls remain intercepted.

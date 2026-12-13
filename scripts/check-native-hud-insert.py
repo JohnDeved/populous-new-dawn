@@ -21,7 +21,7 @@ if sys.platform == "darwin":
 from unicorn import UC_HOOK_CODE
 from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EIP, UC_X86_REG_ESP
 
-from decomp import native_cpu
+from decomp import configure_native_constants, native_cpu
 
 INPUTS = {
     'levels/levl2001.hdr': '4b89ef6d64e4010bb3ec3b5985d0edc8e710504e8b1bc75a6ae688bd6eb070a6',
@@ -113,9 +113,13 @@ def check_building_focus(cpu, read, write, pointer):
     press(23, 1)
 
 
-def run(executable, inputs, case):
+def run(executable, inputs, case, *, balanced=False):
     cpu, identity = native_cpu(executable)
     assert identity['sha256'] == '3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f'
+    if balanced:
+        configure_native_constants(cpu, executable)
+    # Mana-cost order changes with constant.dat. The same Blast moves one slot.
+    blast_slot, blast_x = (38, 48) if balanced else (37, 80)
     cpu.mem_map(0x2000000, 0x30000)
     atlas, stack, stop = 0x2000000, 0x201e000, 0x201f000
     owner, translation, heap = 0x2020000, 0x2021000, 0x2022000
@@ -152,7 +156,7 @@ def run(executable, inputs, case):
         if address in (0x49daf0, 0x49d690):
             painters.append((address, read(first + 0x20, 'H')))
             return
-        if address == 0x4a1f50 and painters and painters[-1] == (0x49daf0, 37):
+        if address == 0x4a1f50 and painters and painters[-1] == (0x49daf0, blast_slot):
             blast_frames.append(read(read(sp + 8), 'H'))
         result = 0
         if address == 0x55aca0:
@@ -185,6 +189,10 @@ def run(executable, inputs, case):
     cpu.emu_start(0x42c7a6, 0x42c7f7, count=50000)
     assert cpu.reg_read(UC_X86_REG_EIP) == 0x42c7f7 and read(0x96eac0, 'B') == 2
     call(0x42ca00)
+    if balanced:
+        write(0x89c6dd, 'H', 1)
+        call(0x4c3200)
+        write(0x5d4678, 'I', 1)  # Ask 004c2fe0 to rebuild the order.
     raw = inputs['data/hfx0-0.dat']
     for index in range(struct.unpack_from('<I', raw, 4)[0]):
         width, height, pixels = struct.unpack_from('<HHI', raw, 8 + 8 * index)
@@ -268,9 +276,9 @@ def run(executable, inputs, case):
     if case == 'click':
         check_building_focus(cpu, read, write, pointer)
     feedback = []
-    if case == []:
+    if not case:
         # Mission 1, no key events. Hit Blast without writing the control flags.
-        slot = 0x68452c + 37 * 0x71
+        slot = 0x68452c + blast_slot * 0x71
         for button in (1, 2):
             for phase, over, down, held in (
                 ('idle', False, 0, False), ('over', True, 0, False),
@@ -279,8 +287,8 @@ def run(executable, inputs, case):
                 ('again', True, button, True), ('drag', False, button, False),
                 ('return', True, button, False), ('up', True, 0, False),
             ):
-                x, y = (80, 450) if over else (350, 200)
-                assert pointer(x, y, down) == (37 if over else 0)
+                x, y = (blast_x, 450) if over else (350, 200)
+                assert pointer(x, y, down) == (blast_slot if over else 0)
                 painters.clear()
                 sprites.clear()
                 blast_frames.clear()
@@ -308,12 +316,15 @@ def main():
              'rightShift': [(0x36, 1), *insert, (0x36, 0)], 'click': 'click',
              'release': [(0xd2, 0)], 'shiftOnly': [(0x2a, 1), (0x2a, 0)]}
     traces = {name: run(executable, inputs, case) for name, case in cases.items()}
+    traces['blastBalanced'] = run(executable, inputs, [], balanced=True)
+    assert traces['blastBalanced']['feedback'] == traces['blast']['feedback']
     for name in ('plain', 'shift', 'rightShift'):
         trace = traces[name]
         assert trace['after'] == traces['click']['after']
         assert [row for row in trace['matches'] if row[0] == 0xd2] == [
             [0xd2, int(name != 'plain'), phase] for phase in (1, 4)]
-    print(json.dumps(dict(inputs=INPUTS, traces=traces), indent=2))
+    balance = hashlib.sha256((executable.parent / 'levels/constant.dat').read_bytes()).hexdigest()
+    print(json.dumps(dict(inputs=INPUTS, balanceSha256=balance, traces=traces), indent=2))
 
 
 if __name__ == '__main__':
