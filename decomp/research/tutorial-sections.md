@@ -609,3 +609,36 @@ range to 65535 enlarged the worship scan. Setting variable 60 before
 the first cast or 62 at the first walk could suppress a later order.
 The validator checks the authored radius and records the two dispatch
 turns independently of the current order, which the player may replace.
+
+## Fourth Brave to the hub
+
+On [the previous tree](https://github.com/JohnDeved/populous-new-dawn/issues/8#issuecomment-7671859052),
+the player could enter the Blue Guard Tower and spend the last Blast
+on the visible part of the fourth Brave. The lower part was obscured.
+No Red Brave remained at T3079, but the latest message was still
+538. The two store routes showed the same stall after 300 turns.
+
+Run the verified training probe above. Its [comparison](https://github.com/JohnDeved/populous-new-dawn/issues/8#issuecomment-7671719523)
+executes 0048c6b0 with the original EVERY and CPSCR057 [1840,2542).
+The probe supplies the fourth Brave, stock and trigger lifetimes.
+The interpreter reads the areas, one-off stock and remaining use, and
+forces marker 158. Presentation, camera and selection commands are
+intercepted. This does not establish original Tower admission, casting
+from a building, impact, linked object creation or travel.
+
+- Stage 7 samples all four areas. Holding stock empty with the fourth
+  present issues message 28 on the second visit. A supplied refill
+  resets v42 and v61. Stage 6's three-visit divider v51 stays separate.
+- Remove the supplied Brave at T2824. Empty areas issue message 30
+  (string 539) and advance to 8. This visit skips the stock read.
+  Only on T2840 does message 31 (540) force slot 4, request the
+  camera at (70,22,472) and advance to 9.
+- At T2856 and T2872 the supplied slot 15 has one use. Supply zero
+  at T2888 and the interpreter requests Followers, the return camera
+  and cleared selection. The repeated zero read does not restart it.
+- In the port the authored head appears at (65,−31). Its 50-turn delay
+  releases effect 13. Both routes save during this delay and during
+  teleport, arrive at (−35,−49) on visit 11 and resume the one-shot
+  camera. The last Brave can still be in flight on the first empty
+  area sample. The test checks removal at the next instruction.
+  Combined completion of the three lessons is a separate branch.

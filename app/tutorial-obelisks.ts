@@ -195,7 +195,7 @@ function validStoneLesson(w: World) {
   )
     return false
   const elapsed = w.turn - 1 - first
-  return (elapsed < 32 ? stage === 1 : stage >= 2 && stage <= 7) && delay === (elapsed < 16 ? 1 : 2)
+  return (elapsed < 32 ? stage === 1 : stage >= 2 && stage <= 9) && delay === (elapsed < 16 ? 1 : 2)
 }
 
 // Tutorial has one Landbridge producer. 004fb270 processes the
@@ -304,7 +304,95 @@ function validTotemLesson(w: World, stage: number) {
   return w.turn <= poll ? stage === 4 : stage >= 5
 }
 
-// CPSCR057 [2024,2241). The script polls before the person and effect
+function validIslandTrigger(root: Shrine) {
+  return (
+    root.range === 1 &&
+    root.mode === undefined &&
+    root.model === 0 &&
+    root.required === 11 &&
+    root.target === 192 &&
+    root.work === 0 &&
+    root.cooldown === 0 &&
+    root.rewardDelay === undefined &&
+    root.reward === undefined &&
+    root.rewards === undefined &&
+    root.rewardMana === undefined &&
+    root.earthquakeTargets === undefined &&
+    root.lightningTargets === undefined &&
+    root.firestormTargets === undefined &&
+    root.volcanoTargets === undefined &&
+    root.linkedTrees === undefined
+  )
+}
+
+// The last occupied sample, the victory message, and the return
+// Obelisk are separate visits in CPSCR057 [1840,2024).
+function validSpellReturn(w: World, stage: number) {
+  const { fourthReleased, lastCleared, returnWorshipped } = w.tutorialTower ?? {}
+  const release = returnWorshipped === undefined ? undefined : returnWorshipped + 50
+  const root = w.shrines.find(h => h.triggerSlot === 4)!
+  const exit = root.linkedShrine ?? w.shrines.find(h => h.triggerSlot === 15)
+  if (
+    !exit ||
+    root.uses !== Number(stage === 9) ||
+    !validIslandTrigger(root) ||
+    exit.range !== 1 ||
+    exit.model !== worshipAppearanceModel(3) ||
+    exit.required !== 1 ||
+    exit.target !== 15 ||
+    exit.linkedShrine !== undefined ||
+    stage >= 7 !== (fourthReleased !== undefined) ||
+    stage >= 8 !== (lastCleared !== undefined) ||
+    exit.uses !== Number(release !== undefined && w.turn >= release)
+  )
+    return false
+  if (
+    lastCleared !== undefined &&
+    (!Number.isSafeInteger(lastCleared) ||
+      (lastCleared & 15) !== 8 ||
+      lastCleared <= fourthReleased! ||
+      lastCleared >= w.turn ||
+      (stage === 9) !== w.turn > lastCleared + 16)
+  )
+    return false
+  // Fifteen fourth-turn visits complete worship. The delay then
+  // counts down for 50 turns, including across saves and loads.
+  if (
+    returnWorshipped !== undefined &&
+    (!Number.isSafeInteger(returnWorshipped) ||
+      (returnWorshipped & 3) !== 0 ||
+      lastCleared === undefined ||
+      returnWorshipped < lastCleared + 16 + 60 ||
+      returnWorshipped > w.turn)
+  )
+    return false
+  if (exit.rewardDelay !== (release === undefined ? undefined : Math.max(0, release - w.turn)))
+    return false
+  // Linked effect 13 sends the Blue Shaman to the hub on visit 11.
+  // During this flight a missing or redirected controller loses the return.
+  if (release !== undefined && w.turn >= release && w.turn < release + 10) {
+    const transfers = w.effects.filter(fx => fx.kind === 'teleport' || fx.teleport)
+    const [fx] = transfers
+    if (
+      transfers.length !== 1 ||
+      fx.kind !== 'teleport' ||
+      fx.team !== 'blue' ||
+      fx.duration !== Infinity ||
+      !Number.isFinite(fx.age) ||
+      fx.age < 0 ||
+      fx.teleport?.visits !== w.turn - release + 1 ||
+      fx.teleport.target?.x !== -6912 ||
+      fx.teleport.target?.y !== 10496 ||
+      fx.teleport.target?.h !== 282
+    )
+      return false
+  }
+  // The next poll starts the camera once, even during teleport.
+  const returning = release !== undefined && w.turn > release + ((8 - release) & 15)
+  return w.ai.variables[4] === Number(!returning) && w.ai.variables[40] === Number(returning)
+}
+
+// CPSCR057 [1921,2241). The script polls before the person and effect
 // passes. Check the last sample, which can differ from live positions.
 function validIslandLesson(w: World, stage: number, polls: number) {
   const {
@@ -322,24 +410,10 @@ function validIslandLesson(w: World, stage: number, polls: number) {
   } = w.ai.variables
   const trigger = w.shrines.find(s => s.triggerSlot === 1)!
   if (
-    trigger.uses !== Number(stage === 7) ||
-    trigger.range !== 1 ||
-    trigger.model !== 0 ||
-    trigger.mode !== undefined ||
+    !validSpellReturn(w, stage) ||
+    trigger.uses !== Number(stage >= 7) ||
     trigger.reset !== (w.turn === 0) ||
-    trigger.target !== 192 ||
-    trigger.required !== 11 ||
-    trigger.work !== 0 ||
-    trigger.cooldown !== 0 ||
-    trigger.rewardDelay !== undefined ||
-    trigger.reward !== undefined ||
-    trigger.rewards !== undefined ||
-    trigger.rewardMana !== undefined ||
-    trigger.earthquakeTargets !== undefined ||
-    trigger.lightningTargets !== undefined ||
-    trigger.firestormTargets !== undefined ||
-    trigger.volcanoTargets !== undefined ||
-    trigger.linkedTrees !== undefined
+    !validIslandTrigger(trigger)
   )
     return false
   if (
@@ -354,7 +428,15 @@ function validIslandLesson(w: World, stage: number, polls: number) {
     return false
   // Bind one-shot flags to dispatches within the island poll window.
   // Movement may have finished, or the player may have given a new order.
-  const { firstWalk, secondWalk } = w.tutorialTower ?? {}
+  const { firstWalk, secondWalk, fourthReleased, lastCleared } = w.tutorialTower ?? {}
+  if (
+    fourthReleased !== undefined &&
+    (!Number.isSafeInteger(fourthReleased) ||
+      (fourthReleased & 15) !== 8 ||
+      fourthReleased < w.turn - 16 * polls ||
+      fourthReleased >= w.turn)
+  )
+    return false
   const validWalk = (flag: number, turn?: number) =>
     turn === undefined
       ? !flag
@@ -362,7 +444,7 @@ function validIslandLesson(w: World, stage: number, polls: number) {
         Number.isSafeInteger(turn) &&
         (turn & 15) === 8 &&
         turn >= w.turn - 16 * polls &&
-        turn < w.turn
+        turn < (fourthReleased ?? w.turn)
   if (
     !validWalk(moved, firstWalk) ||
     !validWalk(advanced, secondWalk) ||
@@ -385,13 +467,30 @@ function validIslandLesson(w: World, stage: number, polls: number) {
       !advanced &&
       !reminded
     )
+  if (fourthReleased !== undefined) {
+    // At release the stored counts are still empty. A later empty
+    // sample advances to 8. Stage 7 counts every empty-stock visit
+    // directly in v42 and leaves the stage 6 remainder v51 untouched.
+    const since = Math.floor((w.turn - 1 - fourthReleased) / 16)
+    const early = polls - since - 1
+    const late = lastCleared === undefined ? since : (lastCleared - fourthReleased) / 16 - 1
+    return (
+      total <= 4 &&
+      total > 0 === (stage === 7 && since > 0) &&
+      moved + advanced <= early &&
+      delay + 3 * Math.max(0, rounds - late) <= early &&
+      reminded === Number(rounds >= 2) &&
+      (!stock || !reminded) &&
+      (!total || stock > 0 || rounds > 0)
+    )
+  }
   return (
+    total > 0 &&
     total <= 3 &&
-    (!total || stock > 0 || rounds + delay > 0) &&
+    (stock > 0 || rounds + delay > 0) &&
     (!stock || !reminded) &&
-    moved + advanced + Number(!total) <= polls &&
-    3 * rounds + delay <= polls - Number(stock > 0 || !total) &&
-    (stage === 7) === (total === 0) &&
+    moved + advanced <= polls &&
+    3 * rounds + delay <= polls - Number(stock > 0) &&
     reminded === Number(rounds >= 2) &&
     (first !== 0 || second !== 1 || third !== 1 || moved === 1) &&
     (first !== 0 || second !== 0 || third !== 1 || advanced === 1)
@@ -455,7 +554,7 @@ function validVaultLesson(w: World, stage: number) {
     validIslandLesson(w, stage, Math.max(0, visits - 3)) &&
     remaining === Number(!visits) &&
     delay === Math.min(2, visits) &&
-    (visits < 3 ? stage === 5 : stage === 6 || (stage === 7 && visits >= 4))
+    (visits < 3 ? stage === 5 : stage >= 6)
   )
 }
 
@@ -477,6 +576,7 @@ export function validTutorialTemplates(w: World) {
   const heads = [...w.shrines]
   for (const [slot, child] of [
     [2, 42],
+    [4, 15],
     [5, 12],
     [6, 61],
     [7, 70],
@@ -509,9 +609,12 @@ export function validTutorialTemplates(w: World) {
     if (!source || head.x !== source.x || head.z !== source.z) return false
   }
   const opened = heads.some(s => s.triggerSlot === 42 && s.uses === 1)
-  for (const slot of [12, 42, 43, 44, 45, 61]) {
+  for (const slot of [12, 15, 42, 43, 44, 45, 61]) {
     const matches = heads.filter(s => s.triggerSlot === slot)
-    if (matches.length !== Number(slot === 12 || slot === 42 || slot === 61 || opened)) return false
+    if (
+      matches.length !== Number(slot === 12 || slot === 15 || slot === 42 || slot === 61 || opened)
+    )
+      return false
     const [head] = matches
     if (!head) continue
     const { uses, remaining, active, rewardDelay } = head

@@ -910,6 +910,150 @@ async function checkIslandOrders(store, rejectSaved) {
     redBraves(w).map(u => u.id),
     [last.id]
   )
+  await checkSpellReturn(store, rejectSaved)
+}
+
+async function checkSpellReturn(store, rejectSaved) {
+  let w = store.getWorld()
+  const caster = () => shaman(w)
+  const survivor = () => redBraves(w)[0]
+  const exit = () => head(w, 15)
+  const root = () => head(w, 4)
+  const prompt = () => w.messages.slots[w.lastMessage]
+  const nextPoll = world => {
+    until(world, () => (world.turn & 15) === 8)
+    tick(world, 1 / 12)
+  }
+  assert.deepEqual(islandSample(w), [0, 0, 0, 1, 1, 7, 1, 1, 0, 1])
+  assert.equal(spellTargetError(w, 'blast', survivor())?.code, -2)
+  assert.equal(exit(), undefined)
+  assert.equal(root().linkedShrine.triggerSlot, 15)
+  if (rejectSaved) {
+    await rejectSaved(s => (s.ai.variables[40] = 1))
+    await rejectSaved(s => (s.ai.variables[4] = 0))
+    await rejectSaved(s => (s.ai.variables[30] = 8))
+    await rejectSaved(s => delete s.tutorialTower.fourthReleased)
+    await rejectSaved(s => (s.tutorialTower.fourthReleased = s.tutorialTower.secondWalk))
+    await rejectSaved(s => (head(s, 4).linkedShrine.range = 65535))
+    await rejectSaved(s => (head(s, 4).linkedShrine.rewardDelay = 5))
+  }
+  // Spending the last shot elsewhere takes two empty samples in stage 7.
+  const miss = structuredClone(w)
+  assert.ok(cast(miss, 'blast', { x: 41, z: -23 }))
+  assert.equal(miss.shots.blast, 0)
+  nextPoll(miss)
+  assert.equal(miss.ai.variables[42], 1)
+  assert.equal(miss.messages.slots[miss.lastMessage].stringId, 538)
+  nextPoll(miss)
+  assert.equal(miss.ai.variables[42], 2)
+  assert.equal(miss.ai.variables[61], 1)
+  assert.equal(miss.messages.slots[miss.lastMessage].stringId, 537)
+  const dry = createGameStore({
+    read: async () => ({ checkpoint: encodeCheckpoint(miss), completed: [], incompatible: false }),
+    write: async () => true,
+  })
+  assert.ok(await dry.restoreCheckpoint())
+  assert.ok(dry.loadCheckpoint())
+  dry.resumeLoadedCheckpoint()
+  const resumed = dry.getWorld()
+  const { serial } = resumed.messages.slots[resumed.lastMessage]
+  for (let i = 0; i < 128; i++) tick(resumed, 1 / 12)
+  assert.equal(resumed.messages.slots[resumed.lastMessage].serial, serial)
+  assert.equal(resumed.ai.variables[30], 7)
+  assert.equal(head(resumed, 4).uses, 0)
+  assert.equal(redBraves(resumed).length, 1)
+
+  const tower = w.buildings.find(o => o.kind === 'tower' && o.team === 'blue')
+  w.selected = [caster().id]
+  assert.ok(command(w, tower))
+  until(w, () => caster().inside === tower.id)
+  for (let i = 0; i < 95; i++) tick(w, 1 / 12)
+  w = await reload(store)
+  assert.equal(caster().inside, tower.id)
+  assert.equal(spellTargetError(w, 'blast', survivor()), null)
+  assert.ok(cast(w, 'blast', survivor(), survivor().id))
+  assert.equal(w.shots.blast, 0)
+  until(w, () => w.ai.variables[30] === 8)
+  const won = w.turn - 1
+  assert.equal(won & 15, 8)
+  // The area can sample empty while the last Brave is still in flight.
+  assert.deepEqual(islandSample(w).slice(0, 5), [0, 0, 0, 0, 0])
+  assert.equal(prompt().stringId, 539)
+  assert.equal(root().uses, 0)
+  assert.equal(exit(), undefined)
+  w = await reload(store)
+  if (rejectSaved) {
+    await rejectSaved(s => (s.ai.variables[30] = 9))
+    await rejectSaved(s => s.tutorialTower.lastCleared--)
+    await rejectSaved(s => (head(s, 4).forced = true))
+  }
+  for (let i = 0; i < 15; i++) tick(w, 1 / 12)
+  assert.equal(exit(), undefined)
+  assert.equal(prompt().stringId, 539)
+  tick(w, 1 / 12)
+  assert.equal(w.ai.variables[30], 9)
+  assert.equal(redBraves(w).length, 0)
+  assert.equal(prompt().stringId, 540)
+  assert.equal(root().uses, 1)
+  assert.equal(root().linkedShrine, undefined)
+  assert.equal(exit().remaining, 1)
+  assert.deepEqual(w.tutorialCameraRequest, { x: 18176, y: 5888, angle: 472 })
+  w = await reload(store)
+  if (rejectSaved) {
+    await rejectSaved(s => delete s.tutorialTower.lastCleared)
+    await rejectSaved(s => (head(s, 15).range = 65535))
+    await rejectSaved(s => (head(s, 15).rewardDelay = 1))
+    await rejectSaved(s => s.shrines.push(structuredClone(head(s, 15))))
+    await rejectSaved(s => s.shrines.splice(s.shrines.indexOf(head(s, 15)), 1))
+  }
+  worship(w, 15)
+  w = await reload(store)
+  if (rejectSaved) {
+    await rejectSaved(s => head(s, 15).rewardDelay--)
+    await rejectSaved(s => s.tutorialTower.returnWorshipped--)
+  }
+  until(w, () => exit().rewardDelay === 1)
+  w = await reload(store)
+  tick(w, 1 / 12)
+  const transfer = () => w.effects.find(f => f.teleport)?.teleport
+  assert.equal(transfer().visits, 1)
+  assert.equal(exit().uses, 1)
+  assert.equal(w.ai.variables[40], 0)
+  w = await reload(store)
+  if (rejectSaved) {
+    await rejectSaved(s => delete s.tutorialTower.returnWorshipped)
+    await rejectSaved(s => s.effects.find(f => f.teleport).teleport.visits++)
+    await rejectSaved(s => s.effects.find(f => f.teleport).teleport.target.x++)
+    await rejectSaved(s => (s.effects = s.effects.filter(f => !f.teleport)))
+    await rejectSaved(s => (s.ai.variables[40] = 1))
+  }
+  until(w, () => transfer()?.visits === 10)
+  w = await reload(store)
+  tick(w, 1 / 12)
+  assert.equal(transfer(), undefined)
+  assert.deepEqual([caster().x, caster().z], [-35, -49])
+  until(w, () => w.ai.variables[40] === 1)
+  assert.equal(w.ai.variables[4], 0)
+  assert.equal(w.tutorialPanelRequest, 'followers')
+  assert.deepEqual(w.selected, [])
+  assert.deepEqual(
+    w.flyby.events.map(e => [e.kind, e.value, e.start, e.duration]),
+    [
+      [1, 9444, 1, 30],
+      [2, 120, 1, 30],
+      [3, 102, 1, 15],
+      [3, 0, 16, 15],
+    ]
+  )
+  w = await reload(store)
+  if (rejectSaved) await rejectSaved(s => (s.ai.variables[40] = 0))
+  endTour(w)
+  for (let i = 0; i < 96; i++) tick(w, 1 / 12)
+  assert.equal(w.flyby.flags & 1, 0)
+  assert.equal(root().uses, 1)
+  assert.equal(exit().uses, 1)
+  assert.equal(transfer(), undefined)
+  await reload(store)
 }
 
 async function checkIslandAlternates(w) {

@@ -983,6 +983,9 @@ export function campaignRules(w: World) {
             // Obelisk tour and the later advanced Tutorial instruction.
             ...script.codes.slice(1643, 1647),
             ...script.codes.slice(1659, 1840),
+            // The return camera, Obelisk release and fourth Brave poll
+            // precede the island checks, one transition per visit.
+            ...script.codes.slice(1840, 2024),
             // The island checks precede the Vault grant. The fourth Brave
             // stays linked to marker 230 until all four areas are empty.
             ...script.codes.slice(2024, 2241),
@@ -1260,6 +1263,8 @@ export function campaignRules(w: World) {
   // Keep the transition turns for checkpoint validation after message dismissal.
   if (w.outcome.level === tutorialLevel) {
     if (previousStage === 2 && w.ai.variables[30] === 3) w.tutorialTower = { cleared: w.turn }
+    if (previousStage === 6 && w.ai.variables[30] === 7) w.tutorialTower!.fourthReleased = w.turn
+    if (previousStage === 7 && w.ai.variables[30] === 8) w.tutorialTower!.lastCleared = w.turn
     if (previousUses === 1 && w.ai.variables[34] === 0) w.tutorialStoneRead = w.turn
     if (previousLesson === 5 && w.ai.variables[13] === 6) w.tutorialHousing = { built: w.turn }
     if (previousLesson === 6 && w.ai.variables[13] === 7 && w.tutorialHousing)
