@@ -39,6 +39,12 @@ test('Tutorial countdown releases three choices once, then each section survives
   })
   store.startMission(79)
   let w = store.getWorld()
+  assert.equal(head(w, 42), undefined)
+  assert.equal(head(w, 2).linkedShrine.triggerSlot, 42)
+  assert.ok(await store.saveCheckpoint())
+  assert.ok(store.loadCheckpoint())
+  w = store.getWorld()
+  assert.equal(head(w, 2).linkedShrine.triggerSlot, 42)
   const pending = w.tutorialTemplates.slice()
   assert.equal(pending.length, 24)
   const blue = () => w.units.filter(u => u.team === 'blue')
@@ -128,6 +134,13 @@ test('Tutorial countdown releases three choices once, then each section survives
   }
   for (const mutate of [
     s => delete s.tutorialTemplates,
+    s => (head(s, 42).rewardDelay = 1),
+    s => s.shrines.push(structuredClone(head(s, 42))),
+    s => (head(s, 42).active = true),
+    s => (head(s, 42).remaining = 1),
+    s => (head(s, 45).rewardDelay = -1),
+    s => (head(s, 45).rewardDelay = 3.5),
+    s => (head(s, 45).rewardDelay = 51),
     s => s.shrines.push(structuredClone(head(s, 45))),
     s => (head(s, 45).uses = 1),
     s => s.tutorialTemplates.pop(),

@@ -45,19 +45,38 @@ export function validTutorialTemplates(w: World) {
   if (w.outcome.level !== tutorialLevel) return w.tutorialTemplates === undefined
   const pending = w.tutorialTemplates
   if (!Array.isArray(pending)) return false
-  // A cloned head can own its linked group only once. Reject duplicates
-  // before a later countdown can try to release the same slots again.
-  const opened = w.shrines.some(s => s.triggerSlot === 42 && s.uses === 1)
-  for (const slot of [43, 44, 45]) {
-    const heads = w.shrines.filter(s => s.triggerSlot === slot)
-    if (heads.length !== Number(opened)) return false
-    const [head] = heads
+  // Slot 2 owns the first Obelisk until the opening flyby releases it.
+  // Never accept a second live copy or a countdown on a consumed head.
+  const triggers = w.shrines.filter(s => s.triggerSlot === 2)
+  if (triggers.length !== 1) return false
+  const [trigger] = triggers,
+    nested = trigger.linkedShrine
+  if (
+    nested &&
+    (nested.triggerSlot !== 42 || nested.uses !== 0 || nested.rewardDelay !== undefined)
+  )
+    return false
+  if (trigger.uses !== (nested ? 0 : 1)) return false
+  const heads = nested ? [...w.shrines, nested] : w.shrines
+  const opened = heads.some(s => s.triggerSlot === 42 && s.uses === 1)
+  for (const slot of [42, 43, 44, 45]) {
+    const matches = heads.filter(s => s.triggerSlot === slot)
+    if (matches.length !== Number(slot === 42 || opened)) return false
+    const [head] = matches
+    if (!head) continue
+    const { uses, remaining, active, rewardDelay } = head
     if (
-      head &&
-      (head.kind !== 'inert' ||
-        (head.uses !== 0 && head.uses !== 1) ||
-        head.active !== (head.uses === 0) ||
-        (head.uses && head.rewardDelay))
+      head.kind !== 'inert' ||
+      (uses !== 0 && uses !== 1) ||
+      active !== (uses === 0) ||
+      remaining !== 1 - uses
+    )
+      return false
+    if (uses === 1) {
+      if (rewardDelay !== 0) return false
+    } else if (
+      rewardDelay !== undefined &&
+      (!Number.isInteger(rewardDelay) || rewardDelay < 1 || rewardDelay > 50)
     )
       return false
   }
