@@ -1163,6 +1163,7 @@
         "decomp/research/tutorial-obelisk-transition.md",
         "decomp/research/tutorial-sections.md",
         "scripts/check-native-tutorial-expiry.py",
+        "scripts/check-native-tutorial-training.py",
         "decomp/generated/00491810.c",
         "decomp/generated/00492d20.c",
         "scripts/check-static-tutorial-entry.py",

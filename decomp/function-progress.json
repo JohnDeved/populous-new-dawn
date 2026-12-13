@@ -8106,9 +8106,12 @@
       "evidence": [
         "decomp/generated/004919e0.c",
         "decomp/generated/0041a4f0.c",
-        "tests/mission12-opening.test.mjs"
+        "tests/mission12-opening.test.mjs",
+        "scripts/check-native-tutorial-training.py",
+        "decomp/research/tutorial-sections.md",
+        "tests/tutorial-obelisks.test.mjs"
       ],
-      "limits": "The corrected port targets the incoming pool rather than reserves; authored Mission 12 and a controlled active-school comparison exercise actual distribution. Native script storage, full argument decoding and all native training or spell effects are excluded."
+      "limits": "The corrected port targets the incoming pool rather than reserves; authored Mission 12 and a controlled active-school comparison exercise actual distribution. Native script storage, full argument decoding and all native training or spell effects are excluded. Tutorial word 343 credits Blue with 500 per supplied visit. The native command probe does not run the scheduler."
     },
     {
       "address": "00491c30",
@@ -15077,7 +15080,7 @@
     {
       "address": "004fb270",
       "status": "partial",
-      "scope": "Advance the Mission 1 bridge head and release the first Tutorial Obelisk choices",
+      "scope": "Advance the Mission 1 bridge head and release Tutorial Obelisk choices and trainees",
       "sources": [
         "app/worship.ts",
         "app/world-turn.ts",
@@ -15089,21 +15092,25 @@
         "decomp/research/tutorial-sections.md",
         "tests/tutorial-obelisks.test.mjs"
       ],
-      "limits": "Ordinary turns sample the local Brave, complete one work threshold and allocate a Blue bridge gift; departure clears the sampled count without a second gift. Other trigger families, native object ownership and rendered panel behavior are not established. Tutorial head 42 requests three paired heads in link order with intercepted allocation and copying."
+      "limits": "Ordinary turns sample the local Brave, complete one work threshold and allocate a Blue bridge gift; departure clears the sampled count without a second gift. Other trigger families, native object ownership and rendered panel behavior are not established. Tutorial head 42 requests three paired heads in link order with intercepted allocation and copying. A separate intercepted visit for trigger 112 requests slots 83, 85 and 84. Native training is outside this comparison."
     },
     {
       "address": "004fbf40",
       "status": "partial",
-      "scope": "Force a supported live campaign worship head action",
+      "scope": "Force a live campaign head or Tutorial training trigger",
       "sources": [
         "app/campaign-runtime.ts",
-        "app/campaign-command-runtime.ts"
+        "app/campaign-command-runtime.ts",
+        "app/world-initialization.ts"
       ],
       "evidence": [
         "decomp/generated/004fbf40.c",
-        "scripts/check-native-vault.py"
+        "scripts/check-native-vault.py",
+        "scripts/check-native-tutorial-training.py",
+        "decomp/research/tutorial-sections.md",
+        "tests/tutorial-obelisks.test.mjs"
       ],
-      "limits": "Current script force path invokes live head/payload; original linked shrine and ownership/effect state not fully reproduced."
+      "limits": "Current script force path invokes live head/payload; original linked shrine and ownership/effect state not fully reproduced. Tutorial marker 1 sets the force bit with slot 112 supplied in the cell. The probe stops before release."
     },
     {
       "address": "004fd7c0",
