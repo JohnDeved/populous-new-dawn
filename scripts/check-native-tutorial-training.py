@@ -214,15 +214,20 @@ blob[:8192] = bytes(8192)
 struct.pack_into(f"<{len(fragment)}H", blob, 0, *fragment)
 tribe = 0x2015000
 put(tribe + 0xC22, 1, 1)
-arity = {1205: 0, 1206: 0, 1209: 4, 1210: 3, 1211: 3, 1151: 1, 1176: 1, 1180: 0, 1187: 0,
+arity = {1205: 0, 1206: 0, 1209: 4, 1210: 3, 1211: 3, 1151: 1, 1176: 1, 1177: 4, 1180: 0, 1187: 0,
          1111: 3, 1143: 1, 1216: 3, 1163: 2, 1131: 3, 1217: 0, 1141: 0}
 trace = []
+
+
+settlement_return = False
 
 
 def intercept(_cpu, _address, _size, _user):
     cursor = get(program + 0x3104)
     opcode = get(cursor + 2, 2)
-    if opcode in (1028, 1136, 1140, 1144, 1155, 1160):
+    if opcode in (1028, 1136, 1140, 1144, 1155, 1156, 1160) or (
+        settlement_return and opcode in (1131, 1151)
+    ):
         # Keep the actual grants, counters and assignment flag.
         trace.append([opcode])
         return
@@ -538,6 +543,85 @@ for kind, state in ((9, 0), (2, 1), (2, 2)):
         assert get(attributes + 9, 2) == (0 if closed else 0x301)
 tribe = tutorial_tribe
 print("PASS: Mission 1 Red 1136 self read closes construction at allocation only")
+
+# CPSCR057 settlement through the return camera. Keep the actual 1156
+# person list, 1131 remaining-use read and 1151 force calls. Supply the
+# cell records and model the later worship visit separately.
+settlement_return = True
+fragment = [12, 1003, *codes[1154:1643], 1004, 1019]
+blob[:8192] = bytes(8192)
+struct.pack_into(f"<{len(fragment)}H", blob, 0, *fragment)
+building = trigger + 8192
+put(0x890390 + 4 * 1023, building)
+for offset, (slot, x, y) in enumerate(((6, 216, 122), (118, 212, 132), (61, 216, 108)), 1):
+    record = building + 512 * offset
+    assert level[0x14043 + slot * 55:0x14045 + slot * 55] == bytes((6, 6))
+    put(0x890390 + (slot + 1) * 4, record)
+    put(0x8A03EA + 16 * (x // 2 + 128 * (y // 2)), slot + 1, 2)
+    put(record + 0x2A, 0x606, 2)
+reveal, retire, obelisk = [get(0x890390 + (slot + 1) * 4) for slot in (6, 118, 61)]
+for count, model, kind, last_inside, expected in (
+    (4, 1, 2, True, 4), (5, 1, 2, True, 5), (5, 2, 2, True, 5),
+    (5, 3, 2, True, 5), (5, 4, 2, True, 0), (5, 12, 2, True, 5),
+    (5, 5, 2, True, 0), (5, 1, 9, True, 0), (5, 1, 2, False, 4),
+):
+    settlement(6)
+    put(program + 0x3038, 1)  # CPSCR057 initializes v14 to one.
+    put(program + 0x3040, 3038)
+    put(blue + 0x881, trigger)
+    put(building + 0x2A, kind, 1)
+    put(building + 0x2B, model, 1)
+    put(reveal + 0x6D, 1, 1)
+    put(retire + 0x6D, 1, 1)
+    put(obelisk + 0x6B, 1, 1)
+    for i in range(count):
+        person = trigger + i * 512
+        cpu.mem_write(person, bytes(512))
+        put(person + 8, person + 512 if i + 1 < count else 0)
+        put(person + 12, 0x800000 if i < 4 or last_inside else 0)
+        put(person + 0x3D, ((2 * i + 1) << 8) + 15, 2)
+        put(person + 0x3F, 0x300, 2)
+        put(0x8A03EC + (128 + i) * 16, 0x83FF, 2)
+    visit(3038)
+    assert get(program + 0x303C) == expected
+    if expected < 5:
+        assert trace == [[1156]] and get(program + 0x3034) == 6
+        visit(3070)
+        assert trace == [[1156], [1176, 39], [1187], [1180]]
+        assert get(program + 0x3040) == 3550
+        visit(3550)
+        assert trace == [[1156]]
+        if not last_inside:
+            put(person + 12, 0x800000)
+            visit(3582)
+            assert trace == [[1156], [1176, 119], [1187]]
+            assert get(program + 0x3040) == 3550
+        else:
+            visit(3582)
+            assert trace == [[1156], [1176, 39], [1187], [1180]]
+            assert get(program + 0x3040) == 4062
+        continue
+    assert trace == [[1156], [1176, 119], [1187]] and get(program + 0x3034) == 7
+    visit(3070)
+    assert trace == [[1177, 38, 190, 108, 1769], [1187]]
+    assert get(program + 0x3034) == 8
+    visit(3102)
+    assert trace == [[1176, 41], [1187], [1151], [1111, 216, 108, 415],
+                     [1163, 0, 1185], [1163, 0, 1186]]
+    assert get(program + 0x3034) == 9 and get(reveal + 0x6D, 1) == 3
+    visit(3134)
+    assert trace == [[1131]] and get(program + 0x3038) == 1
+    assert get(retire + 0x6D, 1) == 1
+    put(obelisk + 0x6B, 0, 1)
+    visit(3166)
+    assert trace == [[1131], [1151], [1143, 2], [1142, 0, 1023], [1205],
+                     [1209, 228, 36, 1, 30], [1210, 120, 1, 30], [1211, -40, 1, 15],
+                     [1211, 0, 16, 15], [1206], [1217], [1141]]
+    assert get(retire + 0x6D, 1) == 3
+    assert [get(program + 0x3000 + 4 * i) for i in (12, 13, 14)] == [2, 10, 0]
+    visit(3198)
+    assert not trace
+print("PASS: resident cells, repeat interval, fifth arrival, markers 157 and 159 and return camera")
 
 # Check the idle-person branch separately. Supply a nearby Hut plan and
 # intercept the order request, without assuming later allocation succeeds.

@@ -506,10 +506,13 @@ export function tick(w: World, dt: number, observer?: TurnObserver, metrics?: { 
 function releaseTutorialLinks(
   w: World,
   head: Shrine,
-  terrain?: (link: ReturnType<typeof tutorialLinks>[number]) => void
+  terrain: (link: ReturnType<typeof tutorialLinks>[number]) => void
 ) {
   const slot = head.triggerSlot
-  if (slot === undefined || (![12, 42, 43, 44, 45].includes(slot) && !tutorialLessons.has(slot)))
+  if (
+    slot === undefined ||
+    (![12, 42, 43, 44, 45, 61].includes(slot) && !tutorialLessons.has(slot))
+  )
     return
   for (const o of tutorialLinks(slot)) {
     if (o.type === 6 && o.model === 6) {
@@ -525,7 +528,6 @@ function releaseTutorialLinks(
       fx.height = target.h / 45
       stepTeleport(w, fx)
     } else if (o.type === 7 && (o.model === 31 || o.model === 23)) {
-      if (!terrain) throw new Error('Missing Tutorial terrain handler')
       terrain(o)
     } else if (o.type === 1 || o.type === 2) {
       const pending = w.tutorialTemplates!,
@@ -738,6 +740,18 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       notifyHeightChanges(w, [{ cell, radius: 6 }])
     })
     return erosion
+  }
+  function releaseTutorialTerrain(link: ReturnType<typeof tutorialLinks>[number]) {
+    // 004ed700 visits each cloned effect before the next allocation.
+    if (link.model === 23) {
+      releaseErosion(link).team = teamForTribe(link.owner)
+    } else {
+      const fx = effect(w, 'flatten', link)
+      fx.duration = Infinity
+      fx.team = teamForTribe(link.owner)
+      fx.flatten = createFlatten(w.land, nativePosition(w, link))
+      advanceFlatten(fx, fx.flatten, true)
+    }
   }
   // A dropped log visits before its older Tornado. A pre-existing log visits after a newer cast.
   let retiredTimber = false
@@ -1029,7 +1043,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         shrine.uses++
         sound(w, 0x70, shrine)
         if (w.outcome.level === tutorialLevel && shrine.kind === 'inert')
-          releaseTutorialLinks(w, shrine)
+          releaseTutorialLinks(w, shrine, releaseTutorialTerrain)
         if (shrine.kind === 'mana') {
           const gift = createGift(w, 'mana', shrine, shrine.rewardModel)
           gift.amount = shrine.rewardMana
@@ -1128,18 +1142,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
           shrine.triggerSlot !== undefined &&
           tutorialLessons.has(shrine.triggerSlot)
         )
-          releaseTutorialLinks(w, shrine, link => {
-            // 004ed700 visits each cloned effect before the next allocation.
-            if (link.model === 23) {
-              releaseErosion(link).team = teamForTribe(link.owner)
-            } else {
-              const fx = effect(w, 'flatten', link)
-              fx.duration = Infinity
-              fx.team = teamForTribe(link.owner)
-              fx.flatten = createFlatten(w.land, nativePosition(w, link))
-              advanceFlatten(fx, fx.flatten, true)
-            }
-          })
+          releaseTutorialLinks(w, shrine, releaseTutorialTerrain)
         if (shrine.rewardMana !== undefined) {
           const gift = createGift(w, 'mana', shrine.effectTarget ?? shrine, shrine.rewardModel)
           gift.amount = shrine.rewardMana
