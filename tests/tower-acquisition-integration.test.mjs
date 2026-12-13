@@ -9,6 +9,7 @@ import models from '../app/original-models.json' with { type: 'json' }
 import rules from '../app/original-rules.json' with { type: 'json' }
 import towerArt from '../app/original-tower-acquisition.json' with { type: 'json' }
 import { templeArt } from '../app/temple-art.ts'
+import { GIFT_DELIVERY_TURNS } from '../app/world-rules.ts'
 import * as buildingAcquisition from '../app/building-acquisition.ts'
 const { initializeBuildingAcquisition, visitBuildingAcquisition, buildingAcquisitionGeometry } = buildingAcquisition
 import {
@@ -29,7 +30,6 @@ import {
   interpolateWorshipPoint,
 } from '../app/worship-acquisition-layout.ts'
 import { random } from '../app/native-math.ts'
-import { GIFT_DELIVERY_TURNS } from '../app/world-rules.ts'
 
 const read = path => readFileSync(new URL(`../app/${path}`, import.meta.url), 'utf8')
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
