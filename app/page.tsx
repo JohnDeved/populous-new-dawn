@@ -1565,7 +1565,8 @@ export default function Home() {
             <button
               key={t}
               aria-label={t === 'buildings' ? 'buildings B' : t}
-              title={`${t} · ${HUD_TAB_SHORTCUTS[t].label}`}
+              data-tooltip-hud={t}
+              aria-describedby={`hud-tab-${t}-instructions`}
               aria-keyshortcuts={HUD_TAB_SHORTCUTS[t].code}
               aria-pressed={tab === t}
               className={tab === t ? 'active' : ''}
@@ -1578,6 +1579,9 @@ export default function Home() {
               }}
             >
               <HudSprite id={676 + i * 2 + Number(tab === t)} />
+              <span id={`hud-tab-${t}-instructions`} hidden>
+                {`${t} · ${HUD_TAB_SHORTCUTS[t].label}`}
+              </span>
             </button>
           ))}
         </nav>

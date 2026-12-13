@@ -43,10 +43,33 @@ const historicalCamera = readFileSync(resolve(root,
   'tests/fixtures/snapshot-drag-pre-angel-camera-runtime.ts.txt'), 'utf8')
 assert.equal(createHash('sha256').update(historicalCamera).digest('hex'),
   '458fa0be8df6e0ab718c1006b0f54f4b703e877850afd2896249544b9dcddad8')
+// Invert only the tab dispatch in historical readers. Historical readers still
+// require the original tooltip-order digest from f66c00b6. Never adapt live input.
+const tooltipPath = 'app/scene-tooltip-runtime.ts'
+const tabDispatch = `  const text = hud ? hudTooltipText(scene, hud.getAttribute('data-tooltip-hud')) : null
+  if (hud && text !== null) {
+    sample.route = 'hud'
+    sample.hud = {
+      owner: hudOwner(scene, hud),
+      text,`
+const blastDispatch = `  if (hud?.getAttribute('data-tooltip-hud') === 'blast') {
+    const player = scene.world.manaWorld.playerTribe,
+      owner = scene.world.manaTribes[player]?.spellOwner ?? player,
+      available =
+        !!(scene.world.manaWorld.spells[owner]?.available & (1 << 2)) ||
+        !!(scene.world.shots.blast & 15)
+    sample.route = 'hud'
+    sample.hud = {
+      owner: hudOwner(scene, hud),
+      text: available ? ((tooltipPalette.strings as Record<number, string>)[814] ?? '') : '',`
 function liveRead(path) {
   let source = path === historicalInputPath ? historicalInput
     : path === historicalTerrainPath ? historicalTerrain
     : path === historicalCameraPath ? historicalCamera : readFileSync(resolve(root, path), 'utf8')
+  if (path === tooltipPath) {
+    assert.equal(source.split(tabDispatch).length, 2, 'exact HUD tab dispatch boundary')
+    source = source.replace(tabDispatch, blastDispatch)
+  }
   for (const [owner, current, previous] of swampDragLatchDeltas) if (path === owner) {
     assert.equal(source.split(current).length, 2, 'exact reviewed drag-latch inverse boundary')
     source = source.replace(current, previous)
@@ -405,6 +428,18 @@ function preRenderCpuRead(path, read = preLooseLogRead) {
 }
 
 const preBothCpuRead = path => preCpuRead(path, preRenderCpuRead)
+
+test('new tab dispatch cannot inherit the historical tooltip-order admission', () => {
+  const live = readFileSync(resolve(root, tooltipPath), 'utf8')
+  const result = inspectDragSource(root, path => path === tooltipPath ? live : modalRead(path))
+  assert.equal(result.status, 'unsupported-source-contract')
+  assert.equal(result.profile, null)
+  for (const profile of result.profiles) {
+    const tooltip = profile.slices.find(slice => slice.id === 'tooltip-order')
+    assert.equal(tooltip.reason, 'source-changed', profile.id)
+    assert.ok(tooltip.actualSha256)
+  }
+})
 
 test('unreviewed live modal owners remain outside the historical source profile', () => {
   assert.deepEqual(Object.keys(modalFixtures).sort(),

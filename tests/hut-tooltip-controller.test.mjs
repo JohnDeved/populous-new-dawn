@@ -127,6 +127,37 @@ test('existing forced helper retains its public state shape and expiry result', 
   assert.equal(stepTooltip(state, true, 24), false)
 })
 
+test('HUD tab changes hide retired text and restart dwell for each control', async t => {
+  const { scene, frame } = await callerFixture(t)
+  scene.navigationPointer = { x: 45, y: 98, buttons: 0 }
+  let previous
+  for (const [tab, text] of [
+    ['spells', 'Spells Panel: Available spells.'],
+    ['followers', 'Follower Panel: Shows your Followers and their tasks.'],
+    ['buildings', 'Buildings Panel: Available buildings.'],
+  ]) {
+    const button = {
+      getAttribute: name => (name === 'data-tooltip-hud' ? tab : null),
+      closest: selector => (selector === '[data-tooltip-hud]' ? button : null),
+    }
+    document.elementFromPoint = () => button
+    frame(0)
+    assert.equal(scene.tooltipElement.hidden, true, tab)
+    frame()
+    assert.equal(scene.tooltipController.category, 'hud', tab)
+    assert.notEqual(scene.tooltipController.key, previous)
+    previous = scene.tooltipController.key
+    assert.equal(scene.tooltipElement.hidden, true, 'acquisition waits for dwell')
+    for (let i = 0; i < scene.tooltipController.session.threshold + 3; i++) frame()
+    assert.equal(scene.tooltipElement.hidden, false)
+    assert.equal(scene.tooltipElement.attributes['aria-label'], text)
+    assert.equal(scene.tooltipCanvas.submissions.at(-1), text)
+  }
+  document.elementFromPoint = () => null
+  frame(0)
+  assert.equal(scene.tooltipElement.hidden, true)
+})
+
 test('composed HUD history, forced overlap and catch-up retain real visit order', async t => {
   const { scene, world, hut, frame, tooltipApi } = await callerFixture(t)
   const hud = {

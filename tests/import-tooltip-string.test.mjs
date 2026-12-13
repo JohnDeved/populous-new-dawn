@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-test('scoped Blast text producer preserves entries, is idempotent and rejects mismatched inputs', () => {
+test('scoped HUD text producer preserves entries, is idempotent and rejects mismatched inputs', () => {
   const script = fileURLToPath(new URL('../scripts/import-messages.py', import.meta.url))
   const result = spawnSync(
     'python3',
@@ -22,6 +22,7 @@ with tempfile.TemporaryDirectory() as directory:
     struct.pack_into('<I', exe, 60, 64)
     (root / 'd3dpoptb.exe').write_bytes(exe)
     strings = [''] * 815
+    strings[754:757] = ["Buildings Panel: Available buildings.","Spells Panel: Available spells.","Follower Panel: Shows your Followers and their tasks."]
     strings[814] = 'Blast: {}select. |}toggle on/off.'
     lang = ('\0'.join(strings) + '\0').encode('utf-16le')
     (root / 'language/lang00.dat').write_bytes(lang)
@@ -43,7 +44,14 @@ with tempfile.TemporaryDirectory() as directory:
     run()
     expected = {**original, 'strings': {**original['strings'], '814': strings[814]}}
     assert json.loads(output.read_text()) == expected
+    for number in range(754, 757):
+        run(str(number))
+        expected['strings'][str(number)] = strings[number]
+        assert json.loads(output.read_text()) == expected
     saved = output.read_bytes()
+    for number in range(754, 757):
+        run(str(number))
+        assert output.read_bytes() == saved
     run()
     assert output.read_bytes() == saved
     for field in ['executableSha256', 'languageSha256']:
