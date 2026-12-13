@@ -246,6 +246,16 @@ export function updateCameraMotion(scene: GameScene, dt: number) {
   const w = scene.world,
     s = scene.resultCamera,
     motion = scene.cameraMotion
+  if (w.tutorialCameraRequest) {
+    const target = w.tutorialCameraRequest
+    delete w.tutorialCameraRequest
+    scene.trackedAngelId = null
+    scene.trackingPortrait = false
+    scene.captureCamera()
+    requestCameraFocus(motion, scene.cameraPosition, target)
+    w.mode = null
+    scene.tooltip.draw = 0
+  }
   let buttons = scene.navigationButtons()
   if (scene.cameraPreviewButtons !== null) {
     if (buttons !== scene.cameraPreviewButtons || scene.resultRequest !== w.outcome.cameraRequest)

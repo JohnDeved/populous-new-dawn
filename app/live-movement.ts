@@ -1096,9 +1096,11 @@ export function stepLiveMovement(
       }),
     ...commands,
   }
+  // Finishing command 27 can clear commandStatus before the state handoff.
+  const worshipping = p.commandStatus === 27
   const next = stepLiveOrderQueue(w, u, p, movementCommands, resumeFootMove)
   if (next) {
-    if (p.commandStatus === 27) u.work = null
+    if (worshipping || p.commandStatus === 27) u.work = null
     clearLivePath(w, u)
     if (ownerContext) ownerContext.changeState(next)
     else changeLivePersonState(w, u, next)

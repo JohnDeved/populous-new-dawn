@@ -33,12 +33,12 @@ import { cellsNear, random, short } from './native-math.ts'
 import { activateFault, cleanFault } from './live-fault.ts'
 import { sound } from './world-effects.ts'
 import { flybyCommand } from './flyby.ts'
-import { addMessage, messageStringId } from './messages.ts'
+import { addMessage, messageStringId, staggerMessageExpiry } from './messages.ts'
 import { runScript, scriptValue, type PopScript } from './popscript.ts'
 import { missionData, missionScript, tutorialLevel } from './mission-data.ts'
 import { buildingFootprintCells, buildingModel, buildingPose } from './building-shapes.ts'
 import { nativePersonModel } from './live-combat.ts'
-import { unitAnimationSource } from './selection-runtime.ts'
+import { selectionPeople, unitAnimationSource } from './selection-runtime.ts'
 import { buildingCounterattack } from './live-building-combat.ts'
 import { appendLiveOrders } from './live-movement.ts'
 import { emptyPersonOrder } from './person-orders.ts'
@@ -122,6 +122,7 @@ export function campaignCommand(
       1108: 6,
       1109: 0,
       1110: 0,
+      1111: 3,
       1112: 0,
       1117: 0,
       1196: 1,
@@ -135,6 +136,7 @@ export function campaignCommand(
       1136: 0,
       1138: 2,
       1139: 1,
+      1141: 0,
       1142: 2,
       1143: 1,
       1151: 1,
@@ -171,6 +173,7 @@ export function campaignCommand(
       1213: 5,
       1214: 4,
       1215: 2,
+      1217: 0,
       1221: 1,
       1222: 1,
       1223: 1,
@@ -201,6 +204,24 @@ export function campaignCommand(
     }
   }
 
+  if (opcode === 1111 && w.outcome.level === tutorialLevel) {
+    // 004901e0 requests a smooth camera focus at the coarse cell centre.
+    if (!(w.inputMask & 1)) {
+      const [x, y, angle] = args.map(read)
+      w.tutorialCameraRequest = {
+        x: ((x & 254) + 1) << 8,
+        y: ((y & 254) + 1) << 8,
+        angle: short(angle),
+      }
+    }
+    return
+  }
+  if (opcode === 1141 && w.outcome.level === tutorialLevel) {
+    // 004f27a0 clears only the Blue person selection bit.
+    for (const person of selectionPeople(w)) person.selectionFlags &= ~128
+    w.selected = []
+    return
+  }
   if (opcode === 1139) {
     writeVariable(args[0], Number(w.drawMode === 2))
     return
@@ -219,10 +240,11 @@ export function campaignCommand(
     return
   }
   if (opcode === 1143) {
-    if (w.outcome.level !== tutorialLevel || read(args[0]) !== 2)
+    const panel = read(args[0])
+    if (w.outcome.level !== tutorialLevel || (panel !== 1 && panel !== 2))
       throw new RangeError('Unsupported tutorial interface record')
-    // 00492d20 requests record 40 once at the welcome message.
-    w.tutorialPanelRequest = 'followers'
+    // 00492d20 selects record 38 (0044bb30) or 40.
+    w.tutorialPanelRequest = panel === 1 ? 'spells' : 'followers'
     return
   }
 
@@ -697,6 +719,10 @@ export function campaignCommand(
     }
     return
   }
+  if (opcode === 1217) {
+    staggerMessageExpiry(w.messages, () => random(w.cosmeticRandom))
+    return
+  }
   if (opcode === 1200) {
     w.campaignTimer = Math.max(0, read(args[0])) * TURNS_PER_SECOND
     return
@@ -811,6 +837,20 @@ export function campaignRules(w: World) {
         ? [
             12,
             1003,
+            // The first two section cameras have independent EVERY phases.
+            // Stop before the subsequent training and construction lessons.
+            ...script.codes.slice(340, 343),
+            ...script.codes.slice(1017, 1041),
+            ...script.codes.slice(1078, 1147),
+            ...script.codes.slice(1149, 1158),
+            ...script.codes.slice(1568, 1640),
+            1004,
+            // CPSCR057 EVERY 15 + 7. The head query guards the three
+            // Obelisk tour and the later advanced Tutorial instruction.
+            ...script.codes.slice(1643, 1647),
+            ...script.codes.slice(1659, 1840),
+            // Third section moves to the Stone Head and opens the spell panel.
+            ...script.codes.slice(2487, 2542),
             // Original overview sample plus the stage 0→4 opening camera lessons.
             ...script.codes.slice(2547, 2573),
             // Stage 6 opens the mode-3 worship lesson with message 150 and stage 9.

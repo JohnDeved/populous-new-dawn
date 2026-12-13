@@ -1,0 +1,185 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { createGameStore } from '../app/game-store.ts'
+import { staggerMessageExpiry } from '../app/messages.ts'
+import { command, tick } from '../app/model.ts'
+import { random } from '../app/native-math.ts'
+
+const head = (w, slot) => w.shrines.find(h => h.triggerSlot === slot)
+const shaman = w => w.units.find(u => u.team === 'blue' && u.kind === 'shaman')
+const choices = w => w.shrines.filter(h => h.name === 'Obelisk' && h.active).map(h => h.triggerSlot)
+const until = (w, check) => {
+  for (let i = 0; i < 1200 && !check(); i++) tick(w, 1 / 12)
+  assert.ok(check(), 'Tutorial timed out on turn ' + w.turn)
+}
+function endTour(w) {
+  assert.ok(w.flyby.flags & 1)
+  w.flyby.flags &= ~1
+  w.inputMask &= ~64
+}
+function worship(w, slot) {
+  w.selected = [shaman(w).id]
+  assert.equal(command(w, head(w, slot)), true)
+  until(w, () => head(w, slot).rewardDelay === 50)
+}
+async function reload(store) {
+  assert.equal(await store.saveCheckpoint(), true)
+  assert.equal(store.loadCheckpoint(), true)
+  store.resumeLoadedCheckpoint()
+  return store.getWorld()
+}
+
+test('Tutorial countdown releases three choices once, then each section survives a save in transit', async () => {
+  let disk
+  const store = createGameStore({
+    write: async (_, value) => {
+      disk = structuredClone(value)
+      return true
+    },
+  })
+  store.startMission(79)
+  let w = store.getWorld()
+  const pending = w.tutorialTemplates.slice()
+  assert.equal(pending.length, 24)
+  const blue = () => w.units.filter(u => u.team === 'blue')
+  assert.deepEqual(
+    blue().map(u => u.kind),
+    ['shaman']
+  )
+  const buildings = w.buildings.length
+  until(w, () => w.ai.variables[9] === 2)
+  w.drawMode = 0
+  until(w, () => w.ai.variables[9] === 9)
+  endTour(w)
+  worship(w, 42)
+  w = await reload(store)
+  until(w, () => head(w, 42).rewardDelay === 1)
+  assert.deepEqual(choices(w), [42])
+  tick(w, 1 / 12)
+  assert.deepEqual(choices(w), [44, 45, 43])
+  assert.equal(head(w, 42).uses, 1)
+  until(w, () => w.ai.variables[41] === 1)
+  assert.deepEqual(
+    w.flyby.events.filter(e => e.kind === 5).map(e => [e.value, e.start, e.duration]),
+    [
+      [11480, 1, 60],
+      [14064, 62, 20],
+      [7916, 83, 58],
+    ]
+  )
+  endTour(w)
+  until(w, () => w.ai.variables[41] === 99)
+  assert.equal(w.messages.slots[w.lastMessage].stringId, 535)
+  assert.ok(await store.saveCheckpoint())
+  const hub = disk
+  for (const [slot, visit, x, z, events] of [
+    [44, 9, 29, -113, 7],
+    [45, 12, -51, -117, 5],
+    [43, 12, 65, 17, 0],
+  ]) {
+    const branch = createGameStore({
+      read: async () => ({ checkpoint: structuredClone(hub), completed: [], incompatible: false }),
+      write: async () => true,
+    })
+    assert.ok(await branch.restoreCheckpoint())
+    assert.ok(branch.loadCheckpoint())
+    branch.resumeLoadedCheckpoint()
+    w = branch.getWorld()
+    worship(w, slot)
+    until(w, () => !head(w, slot).active)
+    const transfer = () => w.effects.find(f => f.teleport)?.teleport
+    assert.equal(transfer().visits, 1)
+    assert.equal(blue().length, slot === 45 ? 7 : 1)
+    assert.equal(w.buildings.length, buildings + Number(slot === 45))
+    const remaining =
+      slot === 45 ? pending.filter(i => ![19, 37, 38, 39, 116, 115, 117].includes(i)) : pending
+    assert.deepEqual(w.tutorialTemplates, remaining)
+    w = await reload(branch)
+    const location = () => [shaman(w).x, shaman(w).z]
+    until(w, () => transfer()?.visits === visit - 1)
+    assert.notDeepEqual(location(), [x, z])
+    w.selected = [shaman(w).id]
+    tick(w, 1 / 12)
+    assert.deepEqual(location(), [x, z])
+    assert.equal(transfer(), undefined)
+    if (events) {
+      until(w, () => !!(w.flyby.flags & 1))
+      assert.equal(w.flyby.events.length, events)
+      assert.ok(w.inputMask & 64)
+      assert.deepEqual(w.selected, [])
+    } else {
+      until(w, () => w.ai.variables[30] === 1)
+      assert.deepEqual(w.tutorialCameraRequest, { x: 18176, y: 59136, angle: 1403 })
+      assert.equal(w.tutorialPanelRequest, 'spells')
+      assert.equal(w.messages.slots[w.lastMessage].stringId, 541)
+    }
+    w = await reload(branch)
+    assert.equal(head(w, slot).uses, 1)
+    assert.deepEqual(w.tutorialTemplates, remaining)
+    assert.equal(blue().length, slot === 45 ? 7 : 1)
+    assert.equal(w.buildings.length, buildings + Number(slot === 45))
+    branch.restart()
+    w = branch.getWorld()
+    assert.deepEqual(w.tutorialTemplates, pending)
+    assert.deepEqual(
+      blue().map(u => u.kind),
+      ['shaman']
+    )
+  }
+  for (const mutate of [
+    s => delete s.tutorialTemplates,
+    s => s.shrines.push(structuredClone(head(s, 45))),
+    s => (head(s, 45).uses = 1),
+    s => s.tutorialTemplates.pop(),
+    s => (s.tutorialTemplates[0] = s.tutorialTemplates[1]),
+  ]) {
+    const invalid = structuredClone(hub)
+    mutate(invalid.world)
+    const before = structuredClone(invalid)
+    let writes = 0
+    const reader = createGameStore({
+      read: async () => ({ checkpoint: invalid, completed: [], incompatible: false }),
+      write: async () => {
+        writes++
+        return true
+      },
+    })
+    const original = reader.getWorld()
+    assert.equal(await reader.restoreCheckpoint(), false)
+    assert.equal(reader.getCheckpointReadStatus(), 'incompatible')
+    assert.equal(reader.loadCheckpoint(), false)
+    assert.equal(reader.getWorld(), original)
+    assert.equal(writes, 0)
+    assert.deepEqual(invalid, before)
+  }
+})
+
+test('00431040 schedules the oldest first list with a pinned tail and five cosmetic draws', () => {
+  const rng = { randomState: 71 },
+    draw = () => random(rng)
+  const messages = Array.from({ length: 6 }, (_, i) => ({ age: 6 - i, lifetime: 0 }))
+  staggerMessageExpiry({ slots: [] }, draw)
+  staggerMessageExpiry({ slots: [null, messages[5]] }, draw)
+  assert.equal(messages[5].lifetime, 3)
+  assert.equal(rng.randomState, 71)
+  staggerMessageExpiry(
+    {
+      slots: [
+        messages[3],
+        null,
+        messages[1],
+        messages[0],
+        messages[5],
+        null,
+        messages[4],
+        messages[2],
+      ],
+    },
+    draw
+  )
+  assert.deepEqual(
+    messages.map(m => m.lifetime),
+    [15, 12, 9, 3, 6, 18]
+  )
+  assert.equal(rng.randomState, 0x85e17222)
+})

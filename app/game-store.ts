@@ -5,6 +5,7 @@ import {
   type Envelope,
 } from './clearance-checkpoint-codec.ts'
 import { validGuardPostSmoke } from './guard-posts.ts'
+import { validTutorialTemplates } from './tutorial-obelisks.ts'
 import { validSceneryProvenance } from './scenery-provenance.ts'
 import { validTimberAge } from './timber.ts'
 import { validBoatWork } from './live-boat-workshop.ts'
@@ -155,6 +156,7 @@ function requireCurrentCheckpoint(world: World) {
     ) ||
     !validVaultDescent(world) ||
     !validSceneryProvenance(world) ||
+    !validTutorialTemplates(world) ||
     !world.trees.every(validTimberAge) ||
     !world.trees.every(validTreeSubmergence) ||
     !(world.objectCells.heads instanceof Float64Array) ||
