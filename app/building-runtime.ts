@@ -463,6 +463,9 @@ export function stepDamagedBuilding(w: World, b: Building) {
     canRespond: () => false,
     reserve: () => {},
     removePlan: () => {
+      // Defeat can also send an unallocated class-9 site here. Only class 2
+      // receives the collapse flag in 0041b8b0.
+      if (b.preparation) return
       // 004092a0 → 0040b230. Preserve the grade vertices through subsequent
       // terrain passes. The occupied footprint uses a different shape mask.
       for (const { index } of buildingGradeVertices(buildingPose(b))) {

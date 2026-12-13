@@ -1,9 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { command, createWorld, tick } from '../app/model.ts'
+import { addBuilding, command, createWorld, tick } from '../app/model.ts'
 import { createGameStore } from '../app/game-store.ts'
 import { ensureBuildingDamage } from '../app/building-damage.ts'
 import { buildingGradeVertices, buildingPose, buildingShapeCells } from '../app/building-shapes.ts'
+import { cleanupDefeatedTribe } from '../app/campaign-runtime.ts'
+import { stepDamagedBuilding } from '../app/building-runtime.ts'
 import rules from '../app/original-rules.json' with { type: 'json' }
 
 const lock = 0x04000000
@@ -91,5 +93,34 @@ test('one point keeps a Hut unlocked, terminal damage locks the grade mask acros
     check(store.getWorld())
     tick(store.getWorld(), 1 / 12)
     check(store.getWorld())
+  }
+})
+
+test('an unallocated site cannot lock cliffs, an incomplete building can', () => {
+  for (const plan of [true, false]) {
+    const w = createWorld(1)
+    advance(w, 72)
+    const b = addBuilding(w, 'blue', 'hut', { x: 18, z: 28 }, false, { plan })
+    assert.equal(!!b.preparation, plan)
+    if (!plan) b.progress = 1 / 3
+    const grade = indices(b)
+    assert.equal(grade.length, 16)
+    const original = grade.map(i => [w.land.cliffs[i], w.land.flags[i] & lock])
+    assert.ok(original.every(([, flag]) => !flag))
+    cleanupDefeatedTribe(w, 0)
+    // Supply threshold damage to avoid depending on the low bits of the allocated id.
+    const state = ensureBuildingDamage(b)
+    state.damage = rules.buildingDamageThreshold[state.model] + 1
+    stepDamagedBuilding(w, b)
+    if (plan) {
+      assert.deepEqual(
+        grade.map(i => [w.land.cliffs[i], w.land.flags[i] & lock]),
+        original
+      )
+    } else {
+      assert.equal(state.plan.remaining, 0)
+      assert.equal(b.hp, 0)
+      assert.ok(grade.every(i => locked(w, i)))
+    }
   }
 })
