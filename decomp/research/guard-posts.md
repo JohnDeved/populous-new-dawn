@@ -317,3 +317,38 @@ remain unverified by these probes.
   values were not traced (placement uses fixed `0x606`).
 - Sound `0xc0` sample identity and mode `0x40`; light parameters `(3,4,0)`.
 - Caller of the bulk wipe `00477b90`.
+
+### Unavailable Buildings slots and Hut selection (#457)
+
+[Replay scripts, input hashes and failing browser cases](https://github.com/JohnDeved/populous-new-dawn/issues/457#issuecomment-7678342064)
+extend the M12 probe above. On the first Buildings paint, slots 23–31 map to
+models 1, 4, 7, 5, 6, 8, 13, 15 and 17. With none of a model's three bits
+at 0096070e, +4 and +8 set, the refresh keeps the frame (+0x10) and
+clears both input (+0x08) and icon (+0x5f). All seven other combinations submit
+the icon under ordinary startup flags. The renderer's disabled +9 variant
+requires the icon field to remain set. A general input lock alone does
+not establish whether to draw an icon.
+
+For the 23 mission headers and header 79 under ordinary flags, 0049d690
+submits 150 icons and omits 66. Mission 1 starts with Hut and Guard Post.
+Mission 22 starts with Guard Post alone. Both resolve (24,231) to control
+23. A left press requests model 1 and command 0x7a only in Mission 1.
+The browser uses live unlocks. An explicit false for Hut disables its
+button and focus action. Missing knowledge remains distinct under the
+current save contract. No checkpoint data changes.
+
+For [frame alpha](https://github.com/JohnDeved/populous-new-dawn/issues/457#issuecomment-7678555070),
+the first-paint controls went through 0049d690, 004a1dd0, 004a1f50
+and final vertex emission 004f9bc0 using the [ordinary ghost setup](follower-frame-alpha.md).
+All nine frame pieces (HFX 794–802) have white RGB. Alpha is 85/255 for
+each unavailable frame and 255/255 for enabled frames. Texture handles
+are supplied and icon submission is intercepted in this second pass.
+Native display output, hover and selected variants, the Tutorial runtime
+flag and temporary spell or script overrides are outside that comparison.
+
+Run `scripts/local-render/building-slots.mjs` via the local render harness.
+It opens Mission 1 via New Game and Missions 12, 16 and 22 via All Missions,
+checks frame presence, opacity, icon visibility and button state, and
+rechecks Mission 22 after Save, reload and Load in a fresh browser profile.
+The Mission 22 test clicks the actual unavailable position and then selects
+and cancels Guard Post.

@@ -1000,6 +1000,9 @@ export default function Home() {
     onContextMenu: (event: MouseEvent<HTMLButtonElement>) => event.preventDefault(),
   }
   function buildingButtonState(id: (typeof BUILDINGS)[number]['id']) {
+    // Mission 22 withholds model 1. An absent knowledge field is distinct.
+    if (id === 'hut' && world.unlockedHut === false)
+      return { disabled: true, onContextMenu: buildingFocusEvents.onContextMenu }
     if (id === 'hut')
       return {
         ...buildingFocusEvents,
@@ -1847,7 +1850,7 @@ export default function Home() {
                   onBlur={() => setHover(null)}
                 >
                   <BuildingIcon kind={b.id} />
-                  {b.id === 'hut' && (
+                  {b.id === 'hut' && world.unlockedHut !== false && (
                     <span id="hut-hud-instructions" className="sr-only">
                       With battlefield focus, Space rotates the plan. Right-click to focus on your huts.
                     </span>

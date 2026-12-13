@@ -71,6 +71,9 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,s
 .command-dock{position:absolute;left:0;top:204px;width:100px;bottom:0;padding:7px 2px;background:url('/original/hud-commands.png');border:2px ridge #e4b152;border-bottom:0}
 .spell-list,.building-list,.follower-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px}
 .spell-card,.building-card,.follower-list button{position:relative;min-width:0;height:43px;padding:0;display:grid;place-content:center;border:8px solid transparent;border-image:url('/original/hud-button.png') 8 fill repeat}
+/* Buildings controls are disabled by availability. 0049d690 keeps the frame but omits the icon. */
+.building-card:disabled{opacity:calc(85 / 255)}
+.building-card:disabled > i{visibility:hidden}
 .building-card.active{border-image-source:url('/original/hud-button-selected.png')}
 .spell-list{grid-template-columns:repeat(3,31px)}
 .spell-art{position:absolute;inset:-8px;pointer-events:none}.spell-art>span{position:absolute}

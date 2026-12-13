@@ -9081,19 +9081,22 @@
     {
       "address": "0049d690",
       "status": "partial",
-      "scope": "Draw the available Guard Post icon in the Buildings panel",
+      "scope": "Draw normal Buildings icons and retain empty translucent frames for unavailable controls",
       "sources": [
         "app/page.tsx",
         "app/building-icon.tsx",
-        "app/world-state.ts"
+        "app/world-state.ts",
+        "app/globals.css"
       ],
       "evidence": [
         "decomp/generated/0049d690.c",
         "decomp/research/guard-posts.md",
         "scripts/check-native-m12-guard-post-hud.py",
-        "decomp/research/guard-post-hud/port.mjs"
+        "decomp/research/guard-post-hud/port.mjs",
+        "scripts/local-render/building-slots.mjs",
+        "tests/native-building-icon-identity.test.mjs"
       ],
-      "limits": "Mapped x86 with stock M12 profiles submits HFX 1036 at (8,427), 35×43, on the first Buildings paint after the tab press. The port’s enabled logical button uses the verified normal artwork and selects placement. Host video and browser composition, other visual states and the full campaign startup are unverified."
+      "limits": "First-paint frame vertices and icon submissions checked under ordinary startup flags. M12 submits HFX 1036 at (8,427), 35×43. Host display, full startup, Tutorial gating, temporary overrides and alternate artwork states remain unverified."
     },
     {
       "address": "0049daf0",
