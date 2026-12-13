@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { campaignRules } from '../app/campaign-command-runtime.ts'
+import { currentPersonOrder } from '../app/person-orders.ts'
+import { campaignCommand, campaignRules } from '../app/campaign-command-runtime.ts'
 import { createGameStore } from '../app/game-store.ts'
 import { staggerMessageExpiry } from '../app/messages.ts'
-import { command, tick } from '../app/model.ts'
+import { createLivePerson, registerLivePerson } from '../app/live-people.ts'
+import { missionScript } from '../app/mission-data.ts'
+import { objectsInCell } from '../app/object-cells.ts'
+import { addUnit, command, tick } from '../app/model.ts'
 import { random } from '../app/native-math.ts'
 
 const head = (w, slot) => w.shrines.find(h => h.triggerSlot === slot)
@@ -256,6 +260,14 @@ test('Tutorial countdown releases three choices once, then each section survives
   await reject(beforeMarker, s => (head(s, 113).reset = true))
   await reject(beforeMarker, s => (s.ai.variables[1] = 2))
   for (const mutate of [
+    s => s.shrines.splice(s.shrines.indexOf(head(s, 9)), 1),
+    s => (head(s, 3).cooldown = 1),
+    s => s.shrines.splice(s.shrines.indexOf(head(s, 111)), 1),
+    s => s.shrines.push(structuredClone(head(s, 3))),
+    s => (head(s, 3).forced = true),
+    s => (head(s, 3).remaining = 1),
+    s => (head(s, 111).reset = true),
+    s => (s.ai.variables[50] = 1),
     s => s.shrines.splice(s.shrines.indexOf(head(s, 110)), 1),
     s => s.shrines.push(structuredClone(head(s, 110))),
     s => (head(s, 110).forced = true),
@@ -372,6 +384,7 @@ test('Tutorial countdown releases three choices once, then each section survives
     assert.equal(world.ai.variables[57], 3)
     assert.deepEqual(world.tutorialTemplates, pending)
     assert.equal(terrain().length, 0)
+    await checkWarriorOutcome(play, pending, mutate => reject(saved, mutate), winner === 'blue')
   }
   async function reject(saved, mutate) {
     const invalid = structuredClone(saved)
@@ -393,6 +406,241 @@ test('Tutorial countdown releases three choices once, then each section survives
     assert.equal(writes, 0)
     assert.deepEqual(invalid, before)
   }
+})
+
+// Continue from the existing Warrior instruction in both Brave replays.
+async function checkWarriorOutcome(play, pending, rejectSaved, expectRetry) {
+  let w = play.getWorld()
+  const blueWarrior = w.units.find(u => u.team === 'blue' && u.kind === 'warrior')
+  const enemies = () => w.units.filter(u => u.team === 'red' && u.kind === 'brave')
+  const group = () =>
+    w.units.filter(
+      u =>
+        (u.kind === 'preacher' && u.team === 'blue') || (u.kind === 'warrior' && u.team === 'red')
+    )
+  const last = () => w.messages.slots[w.lastMessage]
+  assert.equal(enemies().length, 3)
+  assert.deepEqual(group(), [])
+  w.selected = [blueWarrior.id]
+  assert.ok(command(w, enemies()[1]))
+  until(w, () => !enemies().length)
+  assert.ok(w.units.includes(blueWarrior))
+  assert.equal(w.ai.variables[1], 3)
+  w = await reload(play)
+  await rejectSaved(s => (head(s, 3).reset = true))
+  await rejectSaved(s => (s.ai.variables[1] = 4))
+  until(w, () => w.ai.variables[1] === 4)
+  const released = w.turn
+  assert.equal(last().stringId, 563)
+  assert.equal(last().flags & 0x20200, 0x20200)
+  assert.equal(head(w, 111).uses, 1)
+  assert.deepEqual(
+    group().map(u => [u.team, u.kind, u.x, u.z]),
+    [
+      ['red', 'warrior', 23, -93],
+      ['red', 'warrior', 25, -93],
+      ['red', 'warrior', 27, -93],
+      ['blue', 'preacher', 25, -83],
+    ]
+  )
+  const terrain = () => w.effects.filter(f => f.flatten || f.erosion)
+  assert.deepEqual(
+    terrain().map(f => [f.kind, f.x, f.z, f.flatten?.remaining ?? f.erosion.remaining]),
+    [
+      ['flatten', 25, -89, 14],
+      ['erosion', 47, -117, 63],
+      ['erosion', 49, -113, 63],
+      ['erosion', 53, -117, 63],
+      ['erosion', 53, -111, 63],
+    ]
+  )
+  const ids = group().map(u => u.id)
+  // Marker 70 keeps its four source records and refills over two visits.
+  for (const [enabled, reset, forced, cooldown] of [
+    [false, false, true, 1],
+    [true, true, true, 0],
+    [true, false, false, 0],
+  ]) {
+    const trigger = head(w, 3)
+    assert.deepEqual(
+      [trigger.enabled, trigger.reset, trigger.forced, trigger.cooldown],
+      [enabled, reset, forced, cooldown]
+    )
+    assert.equal(trigger.uses, 1)
+    assert.deepEqual(w.tutorialTemplates, pending)
+    w = await reload(play)
+    tick(w, 1 / 12)
+  }
+  await rejectSaved(s => (head(s, 3).uses = 0))
+  await rejectSaved(s => (s.ai.variables[24] = 2))
+  await rejectSaved(s => (head(s, 3).forced = true))
+  await rejectSaved(s => (head(s, 3).enabled = false))
+  await rejectSaved(s => (head(s, 111).uses = 0))
+  await rejectSaved(s => s.tutorialTemplates.splice(s.tutorialTemplates.indexOf(109), 1))
+  until(w, () => w.ai.variables[24] === 1)
+  assert.equal(w.turn - released, 16)
+  assert.deepEqual(
+    w.flyby.events.map(e => [e.kind, e.value, e.start, e.duration]),
+    [
+      [1, 20512, 1, 30],
+      [3, 51, 1, 15],
+      [2, 2016, 1, 30],
+      [3, 0, 16, 14],
+    ]
+  )
+  endTour(w)
+  until(w, () => w.ai.variables[55] === 1)
+  w = await reload(play)
+  await rejectSaved(s => (s.ai.variables[55] = 0))
+  until(w, () => w.ai.variables[50] === 2)
+  assert.equal(w.turn - released, 64)
+  assert.equal(last().stringId, 564)
+  w = await reload(play)
+  await rejectSaved(s => (s.ai.variables[24] = 2))
+  for (let i = 0; i < 32; i++) tick(w, 1 / 12)
+  assert.equal(terrain().length, 0)
+  assert.deepEqual(
+    group().map(u => u.id),
+    ids
+  )
+  assert.deepEqual(w.tutorialTemplates, pending)
+  const [, enemy, , preacher] = group()
+  w.selected = [preacher.id]
+  assert.ok(command(w, enemy))
+  // A Preacher walks to the commanded cell, then acquires converts.
+  const order = currentPersonOrder(w.buildingOrders, preacher.native)
+  assert.deepEqual([order.model, order.a, order.b], [3, 8448, 21760])
+  if (!expectRetry) {
+    until(w, () => group().some(u => u.native?.state === 23))
+    w = await reload(play)
+    until(w, () => !group().some(u => u.team === 'red'))
+    assert.equal(w.units.filter(u => u.kind === 'warrior' && u.team === 'blue').length, 3)
+    until(w, () => w.ai.variables[1] === 5)
+    assert.equal(last().stringId, 565)
+    assert.equal(head(w, 9).uses, 1)
+    assert.deepEqual(
+      terrain().map(f => [f.kind, f.x, f.z, f.erosion.remaining]),
+      [
+        ['erosion', 27, -85, 63],
+        ['erosion', 29, -93, 63],
+        ['erosion', 21, -87, 63],
+      ]
+    )
+    w = await reload(play)
+    await rejectSaved(s => (s.ai.variables[1] = 4))
+    until(w, () => !terrain().length)
+    assert.equal(head(w, 9).uses, 1)
+    return
+  }
+  until(w, () => !w.units.includes(preacher))
+  assert.equal(group().length, 3)
+  w = await reload(play)
+  until(w, () => w.ai.variables[24] === 2)
+  const cleared = w.turn
+  assert.equal(last().stringId, 570)
+  assert.deepEqual(group(), [])
+  for (const id of ids) {
+    assert.ok(!w.objectCells.objects.has(id))
+    assert.ok(!w.selected.includes(id))
+  }
+  assert.ok(w.units.some(u => u.kind === 'shaman' && u.team === 'blue'))
+  w = await reload(play)
+  for (let i = 0; i < 15; i++) tick(w, 1 / 12)
+  assert.equal(w.ai.variables[24], 2)
+  w = await reload(play)
+  await rejectSaved(s => Object.assign(head(s, 3), { forced: true, reset: true }))
+  await rejectSaved(s => Object.assign(head(s, 3), { forced: true, enabled: false, cooldown: 1 }))
+  tick(w, 1 / 12)
+  assert.equal(head(w, 3).uses, 2)
+  assert.equal(w.turn - cleared, 16)
+  assert.deepEqual(
+    group().map(u => [u.x, u.z]),
+    [
+      [23, -93],
+      [25, -93],
+      [27, -93],
+      [25, -83],
+    ]
+  )
+  assert.equal(head(w, 111).uses, 1)
+  assert.equal(terrain().length, 0)
+  assert.deepEqual(
+    group().map(u => u.kind),
+    ['warrior', 'warrior', 'warrior', 'preacher']
+  )
+  assert.ok(group().every(u => !ids.includes(u.id)))
+  assert.deepEqual(w.tutorialTemplates, pending)
+  w = await reload(play)
+  tick(w, 1 / 12)
+  w = await reload(play)
+  until(w, () => w.ai.variables[56] === 2)
+  assert.equal(w.turn - cleared, 32)
+  assert.equal(last().stringId, 564)
+  assert.equal(last().flags & 0x20200, 0x20200)
+  assert.deepEqual(w.tutorialCameraRequest, { x: 8448, y: 20736, angle: 2016 })
+  w = await reload(play)
+  for (let i = 0; i < 32; i++) tick(w, 1 / 12)
+  assert.equal(head(w, 3).uses, 2)
+  assert.equal(group().length, 4)
+  const [, nextEnemy, , nextPreacher] = group()
+  w.selected = [nextPreacher.id]
+  assert.ok(command(w, nextEnemy))
+  assert.equal(currentPersonOrder(w.buildingOrders, nextPreacher.native).model, 3)
+}
+
+test('CPSCR057 word 717 clears linked people on all four edges and preserves adjacent cells', () => {
+  const store = createGameStore()
+  store.startMission(79)
+  const w = store.getWorld()
+  const script = missionScript(79)
+  const args = script.codes.slice(719, 722)
+  function person(x, y, team) {
+    const u = addUnit(w, team, 'warrior', { x: x - 8, z: -y - 8 })
+    u.native = createLivePerson(w, u)
+    registerLivePerson(w, u.native)
+    return u
+  }
+  const inside = [
+    person(22, 70, 'blue'),
+    person(43, 71, 'red'),
+    person(22, 90, 'green'),
+    person(43, 91, 'yellow'),
+    person(32, 80, 'red'),
+    person(32, 80, 'blue'),
+    person(33, 81, 'red'),
+  ]
+  const outside = [
+    person(21, 80, 'blue'),
+    person(44, 80, 'red'),
+    person(32, 69, 'red'),
+    person(32, 92, 'blue'),
+  ]
+  const unlinked = addUnit(w, 'red', 'warrior', { x: 25, z: -89 })
+  w.selected = [inside[0].id, outside[0].id]
+  const before = structuredClone(w.units)
+  assert.throws(() => campaignCommand(w, 1216, args.slice(1)), /Invalid campaign command arguments/)
+  assert.throws(
+    () => campaignCommand(w, 1216, [args[1], args[0], args[2]]),
+    /Unexpected Tutorial clear region/
+  )
+  assert.deepEqual(w.units, before)
+  campaignCommand(w, 1216, args)
+  for (const u of inside) {
+    assert.ok(!w.units.includes(u))
+    assert.ok(!w.objectCells.objects.has(u.id))
+  }
+  for (const u of outside) {
+    assert.ok(w.units.includes(u))
+    assert.equal(w.objectCells.objects.get(u.id), u.native)
+  }
+  assert.deepEqual([...objectsInCell(w.objectCells, (80 << 8) | 32)], [])
+  assert.ok(w.units.includes(unlinked))
+  assert.deepEqual(w.selected, [outside[0].id])
+  store.startMission(22)
+  assert.throws(
+    () => campaignCommand(store.getWorld(), 1216, args, script),
+    /Unbound campaign command 1216/
+  )
 })
 
 test('CPSCR057 word 343 credits only Blue on the 16-turn training mana phase', () => {

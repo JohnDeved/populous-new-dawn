@@ -2,7 +2,7 @@
 
 Usage: python -B scripts/check-native-tutorial-training.py /path/to/d3dpoptb.exe
 The caller supplies the command cursor, initial masks and the trigger cell.
-Direct commands stop before cloning. The bounded script test intercepts commands
+Marker commands stop before cloning. Region checks stop at person removal. The bounded script test intercepts commands
 to check the timings of the cameras, triggers and messages after training and combat.
 """
 import hashlib
@@ -10,7 +10,7 @@ from pathlib import Path
 import struct
 import sys
 
-from unicorn import UC_HOOK_CODE
+from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_READ
 from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP
 
 from decomp import native_cpu
@@ -109,6 +109,82 @@ for index in (895, 929):
         command(index, 1151, index + 3)
         assert get(trigger + 0x6D, 1) == flags
 
+# Markers 4 and 5 affect the terrain. Marker 70 supplies people, including
+# on the retry. Check the original dispatcher with and without a head.
+for slot, x, y, indices in (
+    (111, 32, 66, (834, 861)), (3, 26, 64, (837, 864, 697)), (9, 32, 62, (743,)),
+):
+    start = 0x14043 + slot * 55
+    assert level[start:start + 2] == bytes((6, 6))
+    put(0x890390 + (slot + 1) * 4, trigger)
+    cell = 0x8A03EA + 16 * (x // 2 + 128 * (y // 2))
+    for index in indices:
+        for occupant, flags in ((0, 1), (slot + 1, 3)):
+            put(trigger + 0x6D, 1, 1)
+            put(cell, occupant, 2)
+            command(index, 1151, index + 3)
+            assert get(trigger + 0x6D, 1) == flags
+
+
+# Word 717 goes through 00490a10, 004f1e00 and the class dispatcher.
+# Leave unlinking, command cancellation and other 004d4b50 effects outside
+# this control. Break the current link to test the saved successor.
+def remove_person(_cpu, _pc, _size, _user):
+    sp = cpu.reg_read(UC_X86_REG_ESP)
+    assert get(sp) == 0x4EF1D3
+    p = get(sp + 4)
+    removed.append(get(p + 0x24, 2))
+    put(p + 0x20, 0, 2)
+    cpu.reg_write(UC_X86_REG_EIP, get(sp))
+    cpu.reg_write(UC_X86_REG_ESP, sp + 4)
+
+
+def read_cell(_cpu, _access, address, size, _value, _user):
+    assert size == 2 and (address - 0x8A03EA) % 16 == 0
+    cell = (address - 0x8A03EA) // 16
+    cells.append((cell % 128 * 2, cell // 128 * 2))
+
+
+def install(x, y, chain):
+    put(0x8A03EA + 16 * (x // 2 + 128 * (y // 2)), chain[0][0], 2)
+    for i, (ident, kind, model, owner) in enumerate(chain):
+        p = program + 0x8000 + ident * 256
+        put(0x890390 + 4 * ident, p)
+        put(p + 0x20, chain[i + 1][0] if i + 1 < len(chain) else 0, 2)
+        put(p + 0x24, ident, 2)
+        put(p + 0x2A, kind, 1)
+        put(p + 0x2B, model, 1)
+        put(p + 0x2F, owner, 1)
+        put(p + 0x3D, x * 256, 2)
+        put(p + 0x41, y * 256, 2)
+
+
+removed, cells = [], []
+person_hook = cpu.hook_add(UC_HOOK_CODE, remove_person, begin=0x4D4B50, end=0x4D4B50)
+cell_hook = cpu.hook_add(UC_HOOK_MEM_READ, read_cell, begin=0x8A03E4, end=0x8E03E3)
+cpu.ctl_flush_tb()
+cpu.mem_write(0x890390, bytes(4096))
+cpu.mem_write(0x8A03E4, bytes(16384 * 16))
+edges = [(22, 70), (42, 70), (22, 90), (42, 90), (20, 80), (44, 80), (32, 68), (32, 92)]
+for i, (x, y) in enumerate(edges):
+    install(x, y, [(i + 1, 1, 2, i % 4)])
+install(32, 80, [(9, 1, 3, 1), (10, 2, 1, 0), (11, 1, 4, 0),
+                 (12, 1, 7, 3), (13, 7, 23, 1), (14, 1, 5, 2)])
+command(717, 1216, 722)
+assert cells == [(x, y) for y in range(70, 91, 2) for x in range(22, 43, 2)]
+assert removed == [1, 2, 9, 11, 12, 14, 3, 4]
+removed.clear()
+cpu.mem_write(0x8A03E4, bytes(16384 * 16))
+for slot in range(106, 110):
+    start = 0x14043 + slot * 55
+    model, kind, owner, x, y = struct.unpack_from("<BBBHH", level, start)
+    install(x >> 8, y >> 8, [(slot + 1, kind, model, owner)])
+command(717, 1216, 722)
+assert removed == [110, 107, 108, 109]
+cpu.hook_del(cell_hook)
+cpu.hook_del(person_hook)
+print("PASS: markers 4, 70 and 5, 121 cell visits and mixed and authored removal requests")
+
 # Preserve the original EVERY header and full field table. Run only the
 # Warrior/Hut branch, with a supplied computer tribe and Blue counters.
 codes = struct.unpack_from("<4096H", script)
@@ -119,7 +195,8 @@ blob[:8192] = bytes(8192)
 struct.pack_into(f"<{len(fragment)}H", blob, 0, *fragment)
 tribe = 0x2015000
 put(tribe + 0xC22, 1, 1)
-arity = {1205: 0, 1206: 0, 1209: 4, 1210: 3, 1211: 3, 1151: 1, 1176: 1, 1180: 0, 1187: 0}
+arity = {1205: 0, 1206: 0, 1209: 4, 1210: 3, 1211: 3, 1151: 1, 1176: 1, 1180: 0, 1187: 0,
+         1111: 3, 1216: 3}
 trace = []
 
 
@@ -196,3 +273,56 @@ for blue, red, result in (
         assert get(program + 0x305C) == (0 if not result or turn < 1951 else 1 if turn < 1999 else 2)
         assert get(program + 0x30E4) == (min(3, max(0, (turn - 1951) // 16)) if result else 0)
 print("PASS: both marker 3 sites and four Brave schedules through the Warrior prompt")
+
+# Supply counts for the two Warrior outcomes, both holds and the
+# Preacher win/retry. No native combat or clone processing in this VM run.
+fragment = [12, 1003, *codes[340:343], *codes[556:881], 1004, 1004, 1019]
+blob[:8192] = bytes(8192)
+struct.pack_into(f"<{len(fragment)}H", blob, 0, *fragment)
+tour = [[1205], [1209, 32, 80, 1, 30], [1211, -20, 1, 15],
+        [1210, 2016, 1, 30], [1211, 0, 16, 14], [1206]]
+for warriors, braves, message in ((3, 0, 46), (1, 0, 46), (0, 1, 120), (0, 0, 0), (2, 1, 0)):
+    cpu.mem_write(program, bytes(blob))
+    put(program + 0x3004, 3)
+    put(program + 0x305C, 2)
+    put(program + 0x30E4, 3)
+    put(0x89DBF5, warriors, 2)
+    put(0x89DBF7, 0, 2)
+    put(tribe + 0xA2B, braves, 2)
+    put(tribe + 0xA2D, 0, 2)
+    events = {
+        2255: [[1151, 4], [1151, 70], [1176, message], [1187], [1180]],
+        2271: tour,
+        2319: [[1176, 47], [1187]],
+    } if message else {}
+    for turn in range(2240, 2320):
+        if message and turn == 2256:
+            put(tribe + 0xA2D, 3, 2)
+            put(0x89DBF7, 1, 2)
+        visit(turn)
+        assert trace == events.get(turn, []), (turn, trace)
+    assert get(program + 0x3004) == (4 if message else 3)
+    if not message:
+        continue
+    prompt = bytes(cpu.mem_read(program, len(blob)))
+    for blue, red, expected in (
+        (1, 3, {}), (0, 0, {}),
+        (1, 0, {2335: [[1151, 5], [1176, 48], [1187], [1180]]}),
+        (0, 3, {2335: [[1216, 32, 80, 5], [1176, 121], [1187], [1180]],
+                2351: [[1151, 70]],
+                2367: [[1176, 47], [1187], [1180], [1111, 32, 80, 2016]]}),
+    ):
+        cpu.mem_write(program, prompt)
+        put(0x89DBF7, blue, 2)
+        put(tribe + 0xA2D, red, 2)
+        for turn in range(2320, 2401):
+            if not blue and red:
+                if turn == 2336:
+                    put(tribe + 0xA2D, 0, 2)
+                if turn == 2352:
+                    put(tribe + 0xA2D, 3, 2)
+                    put(0x89DBF7, 1, 2)
+            visit(turn)
+            assert trace == expected.get(turn, []), (blue, red, turn, trace)
+        assert get(program + 0x3004) == (5 if blue and not red else 4)
+print("PASS: five Warrior schedules with all four Preacher outcomes after each release")

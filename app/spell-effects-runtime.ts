@@ -42,7 +42,13 @@ import { addUnit, population } from './world-state.ts'
 import { animatedSiteEffect } from './site-wave-effects.ts'
 import { nativePosition, syncLandscapeObjects } from './world-terrain-runtime.ts'
 import { browserPosition, nativeDistance, nativeStep3D, shotAngles } from './world-coordinates.ts'
-import { clearRetiredPersonOrders, release, releaseTasks } from './world-tasks.ts'
+import {
+  release,
+  releaseTasks,
+  releaseRetiredPeople,
+  retainedPeople,
+  removeLivePerson,
+} from './world-tasks.ts'
 import {
   teamForTribe,
   tribeForTeam,
@@ -112,23 +118,6 @@ const SHIELD_TURNS = constants.SHIELD_COUNT_X8 * 8
 const BLOODLUST_TURNS = constants.BLOODLUST_COUNT_X8 * 8
 const INVISIBILITY_TURNS = constants.INVISIBLE_COUNT_X8 * 8
 const HYPNOTISE_COUNT = constants.HYPNO_COUNT_X8
-
-function retainedPeople(u: Unit) {
-  return [
-    ...new Set([u.native, u.flight, u.fight?.motion, u.entry?.person, u.builder?.person]),
-  ].filter(Boolean) as LivePerson[]
-}
-
-function releaseRetiredPeople(w: World, source: Unit) {
-  const people = retainedPeople(source)
-  // Release the physical building slot before task cleanup discards its owner.
-  const occupant = release(w, source)
-  if (occupant && !people.includes(occupant)) people.push(occupant)
-  // Ordinary cancellation deliberately preserves AI patrol orders. Terminal
-  // removal retires these people, so every remaining queue owner must release.
-  clearRetiredPersonOrders(w, people)
-  return people
-}
 
 function replaceHypnotisedUnit(w: World, source: Unit, team: Team, originalTeam?: Team) {
   const slot = w.units.indexOf(source)
@@ -258,11 +247,7 @@ export function applyHypnotise(w: World, point: Point, team: Team) {
   for (const { u } of targets) {
     const p = unitAnimationSource(u)
     if ((p?.flags4 ?? 0) & 0x800) {
-      for (const person of releaseRetiredPeople(w, u))
-        if (person.flags2 & 0x20000) removeObjectFromCell(w.objectCells, person)
-      deleteCellObject(w.objectCells, u.id)
-      w.selected = w.selected.filter(id => id !== u.id)
-      w.units.splice(w.units.indexOf(u), 1)
+      removeLivePerson(w, u)
       continue
     }
     replaceHypnotisedUnit(w, u, team, u.hypnotise?.originalTeam ?? u.team)

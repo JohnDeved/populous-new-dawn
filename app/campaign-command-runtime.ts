@@ -27,7 +27,8 @@ import {
   requestTowerStaffing,
   requestTraining,
 } from './computer.ts'
-import { release } from './world-tasks.ts'
+import { release, removeLivePerson } from './world-tasks.ts'
+import { objectsInCell } from './object-cells.ts'
 import { isShaman, SPELLS, TURNS_PER_SECOND } from './world-rules.ts'
 import { cellsNear, random, short } from './native-math.ts'
 import { activateFault, cleanFault } from './live-fault.ts'
@@ -174,13 +175,17 @@ export function campaignCommand(
       1213: 5,
       1214: 4,
       1215: 2,
+      1216: 3,
       1217: 0,
       1221: 1,
       1222: 1,
       1223: 1,
     } as Record<number, number>
   )[opcode]
-  if (arity === undefined || (opcode === 1144 && w.outcome.level !== tutorialLevel))
+  if (
+    arity === undefined ||
+    ((opcode === 1144 || opcode === 1216) && w.outcome.level !== tutorialLevel)
+  )
     throw new Error(`Unbound campaign command ${opcode}`)
   if (args.length !== arity) throw new Error(`Invalid campaign command arguments ${opcode}`)
   const read = (index: number) => scriptValue(script, w.ai, index, id => campaignInternal(w, id))
@@ -206,6 +211,24 @@ export function campaignCommand(
     }
   }
 
+  if (opcode === 1216) {
+    // 00490a10 → 004f1e00. Only the authored Tutorial retry is bound.
+    // Scan the linked people, including both tribes, in row order.
+    const [x, y, radius] = args.map(read)
+    if (x !== 32 || y !== 80 || radius !== 5)
+      throw new RangeError('Unexpected Tutorial clear region')
+    const people = new Map(w.units.map(u => [u.id, u]))
+    for (let row = y - 2 * radius; row <= y + 2 * radius; row += 2) {
+      for (let col = x - 2 * radius; col <= x + 2 * radius; col += 2) {
+        // Keep the rest of the chain when removal unlinks this person.
+        for (const object of [...objectsInCell(w.objectCells, (row << 8) | col)]) {
+          const u = people.get(object.id)
+          if (u) removeLivePerson(w, u)
+        }
+      }
+    }
+    return
+  }
   if (opcode === 1111 && w.outcome.level === tutorialLevel) {
     // 004901e0 requests a smooth camera focus at the coarse cell centre.
     if (!(w.inputMask & 1)) {
@@ -854,11 +877,9 @@ export function campaignRules(w: World) {
             // opens the training lesson and forces marker 1.
             // 004919e0 credits Blue available mana on this EVERY phase.
             ...script.codes.slice(340, 347),
-            // State 3 runs before the Brave result, so the Warrior tour
-            // waits one EVERY visit after marker 3. Skip only the later
-            // Warrior outcomes (825–878), retaining the closing ENDIF.
-            ...script.codes.slice(760, 825),
-            ...script.codes.slice(879, 1158),
+            // The Preacher retry, camera and result blocks precede
+            // Warrior and Brave results. Preserve that EVERY visit order.
+            ...script.codes.slice(556, 1158),
             ...script.codes.slice(1568, 1640),
             1004,
             // CPSCR057 EVERY 15 + 7. The head query guards the three

@@ -189,9 +189,43 @@ result block, so the camera cannot start on the result visit. In a separate
 control, leaving Red at zero after a win immediately advanced to markers
 4 and 70 and message 46 on the next visit.
 
-The browser binding omits words [825,879) pending the Warrior outcome and
-the next linked releases. The native controls establish command scheduling
+The native controls establish command scheduling
 given counts. They do not measure combat, live population updates, the
 rendered camera or the terrain sequence on this island. The store regression
 replays both fight outcomes from one current-format save, including reloads
 after release and on either side of the instruction.
+
+## Preacher lesson
+
+After the Warrior instruction click the Blue Warrior and then the middle
+Red Brave. [The previous binding](https://github.com/JohnDeved/populous-new-dawn/issues/8#issuecomment-7666446845)
+stayed in state 3 after all three enemies were gone. The script now includes
+CPSCR057 [556,881). The Preacher blocks precede the Warrior result, so the
+first tour starts on the following EVERY visit.
+
+The training probe above supplies state 3, v23=2 and v57=3 at turn 2240.
+With one or three Blue Warriors and no Red Braves, 0048c6b0 requests
+markers 4 and 70, message 46, 1187 and 1180 at 2255. With no Blue Warriors
+and one Red Brave, the message is 120 instead. Both present and both
+absent hold. Supply three Red Warriors and one Blue Preacher on 2256.
+The tour at (32,80), angle 2016, follows on 2271 and instruction 47 on 2319.
+These are VM visits with intercepted commands and supplied counters.
+
+Direct dispatcher controls check each site with an empty and occupied
+cell. [Separate visits to 004fb270](https://github.com/JohnDeved/populous-new-dawn/issues/8#issuecomment-7666446845)
+on four phases gave the following zero-based source slots. Allocation,
+copying, first processing, deletion, reference and presentation were intercepted.
+
+| Marker | Head | Requests in link order | After release |
+| --- | --- | --- | --- |
+| 4 | 111 | Flatten 87 and Erosion 0, 92, 91, 93 | Deletes sources and head |
+| 70 | 3 | Red Warriors 106–108 and Blue Preacher 109 | Keeps all four sources |
+| 5 | 9 | Erosion 96, 94, 95 | Deletes sources and head |
+
+Marker 70 changes flags from 6 to 7 to 5 over release and the next two
+visits. No additional copy occurs until another force at word 697. The
+browser store test reloads at all three phases and checks the four
+retained templates. It also issues the Preacher order through the game
+command path. Converted Warriors advance to message 48 and marker 5.
+Defeat instead runs the [region clear and retry](tutorial-scripted-region-clear-gap.md).
+Later state 5 instructions and mixed-class native scheduling remain open.

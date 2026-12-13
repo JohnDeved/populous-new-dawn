@@ -6,7 +6,11 @@ import { createWorship, worshipLinks } from './worship.ts'
 
 type ObjectRecord = Mission['level']['objects'][number]
 
+export const preacherTrigger = 3
 export const tutorialLessons = new Map([
+  [9, 'Tutorial conversion terrain trigger'],
+  [111, 'Tutorial Preacher terrain trigger'],
+  [preacherTrigger, 'Tutorial Preacher trigger'],
   [112, 'Tutorial training trigger'],
   [113, 'Tutorial Brave trigger'],
   [110, 'Tutorial Warrior trigger'],
@@ -43,6 +47,45 @@ export function tutorialLinks(slot: number) {
   const { objects } = missionData(tutorialLevel).level,
     head = objects.find(o => o.index === slot)!
   return worshipLinks(head.settings!).map(id => objects.find(o => o.index + 1 === id)!)
+}
+
+// Marker 70 has zero remaining uses in the level, meaning repeatable.
+// After the force, one visit refills it and the following reset clears
+// the force bit. Never let a restored request create an extra group.
+function validPreacherTrigger(trigger: Shrine, w: World) {
+  const { active, remaining, enabled, reset, forced, cooldown, uses } = trigger
+  if (!active || remaining !== 0 || !Number.isSafeInteger(uses) || uses < 0) return false
+  if (!uses) return enabled && !forced && cooldown === 0 && reset === (w.turn === 0)
+  // Marker 70 fires on EVERY 15. The saved turn has advanced by one.
+  // v24 is zero until the next visit. A stale reset while v24 is 2
+  // would swallow the next force and strand the retry on an empty island.
+  const phase = w.ai?.variables?.[24] === 0 ? w.turn & 15 : -1
+  if (phase === 0) return !enabled && forced && !reset && cooldown === 1
+  return enabled && cooldown === 0 && forced === (phase === 1) && reset === (phase === 1)
+}
+
+// CPSCR057 [556,734). v24=2 waits for marker 70. Only the first
+// retry reopens the prompt (v56 advances to 2 permanently).
+function validPreacherLesson(w: World, releases: number) {
+  const { 24: tour, 50: lesson, 54: visits, 55: first, 56: retry } = w.ai.variables
+  if (!releases || lesson === 0)
+    return releases <= 1 && tour === 0 && lesson === 0 && visits === 0 && first === 0 && retry === 0
+  if (
+    ![0, 1, 2].includes(tour) ||
+    ![0, 1, 2, 3].includes(visits) ||
+    first !== Math.max(0, visits - 1)
+  )
+    return false
+  // A stale retry would force another marker on top of a live group.
+  if (
+    tour === 2 &&
+    w.units.some(u => u.team === 'blue' && u.kind === 'preacher' && u.hp > 0 && !u.ghost)
+  )
+    return false
+  if (visits < 3) return lesson === 1 && retry === 0 && (tour !== 0 || releases > 1)
+  if (releases === 1) return tour !== 0 && lesson === 2 && retry === 1
+  if (tour === 0) return lesson === 1 && retry === (releases === 2 ? 1 : 2)
+  return lesson === (releases === 2 ? 2 : 1) && retry === 2
 }
 
 // Old development saves included the linked population from turn zero.
@@ -93,8 +136,9 @@ export function validTutorialTemplates(w: World) {
     )
       return false
   }
-  // Each lesson forces and consumes its trigger within a single turn.
+  // Keep reusable marker 70 out of the set of retired templates.
   const spent = new Set<number>()
+  let releases = 0
   for (const slot of tutorialLessons.keys()) {
     const triggers = w.shrines.filter(s => s.triggerSlot === slot)
     if (triggers.length !== 1) return false
@@ -102,10 +146,19 @@ export function validTutorialTemplates(w: World) {
     if (
       trigger.kind !== 'linkedEffects' ||
       trigger.linkedShrine !== undefined ||
-      trigger.enabled !== true ||
-      // Reset clears a force request on the same turn. These one-use
-      // triggers never refill after their first visit.
+      typeof trigger.enabled !== 'boolean' ||
+      typeof trigger.forced !== 'boolean' ||
       typeof trigger.reset !== 'boolean' ||
+      typeof trigger.active !== 'boolean'
+    )
+      return false
+    if (slot === preacherTrigger) {
+      if (!validPreacherTrigger(trigger, w)) return false
+      releases = trigger.uses
+      continue
+    }
+    if (
+      !trigger.enabled ||
       (trigger.reset && w.turn !== 0) ||
       trigger.forced !== (trigger.uses === 1) ||
       (trigger.uses !== 0 && trigger.uses !== 1) ||
@@ -121,8 +174,12 @@ export function validTutorialTemplates(w: World) {
     training = w.ai?.variables?.[37]
   // CPSCR057 reads the Obelisk's remaining use into v1 before training.
   // After the second marker, v1 stays zero until the prompt sets it to 2.
+  const released = releases > 0
+  if (spent.has(111) !== released || (released && !spent.has(110)) || (spent.has(9) && !released))
+    return false
   if (spent.has(110)) {
-    if (!spent.has(113) || state !== 3) return false
+    const afterWarrior = spent.has(9) ? 5 : 4
+    if (!spent.has(113) || state !== (released ? afterWarrior : 3)) return false
   } else if (state !== 0 && state !== (spent.has(113) ? 2 : 1)) return false
   // The Warrior camera starts one visit after marker 3. Message 45
   // advances both counters together on the third subsequent visit.
@@ -135,6 +192,7 @@ export function validTutorialTemplates(w: World) {
       if (![0, 1, 2].includes(delay)) return false
     } else if (camera !== 2 || delay !== 3) return false
   }
+  if (!validPreacherLesson(w, releases)) return false
   if (
     !Number.isInteger(training) ||
     training < 0 ||
