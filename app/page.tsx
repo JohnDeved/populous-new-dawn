@@ -1834,6 +1834,23 @@ export default function Home() {
                   onBlur={() => setHover(null)}
                 >
                   <BuildingIcon kind={b.id} />
+                  {b.id === 'hut' && world.tutorialHighlight === 2 && (
+                    <canvas
+                      className="tutorial-hut-highlight"
+                      width={53}
+                      height={59}
+                      aria-hidden="true"
+                      style={{
+                        position: 'absolute',
+                        top: '50%',
+                        left: '50%',
+                        transform: 'translate(-50%, -50%)',
+                        pointerEvents: 'none',
+                        imageRendering: 'pixelated',
+                        zIndex: 1,
+                      }}
+                    />
+                  )}
                 </button>
               ))}
               {/* Ninth panel descriptor (005cc458 + 8 * 0x42): menu model 17. */}

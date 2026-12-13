@@ -140,21 +140,21 @@ assert not paint(0) and portraits == [portrait] and not bounds
 
 js = """
 import {drawTutorialHighlight} from './app/hud-portrait.ts'
-const frames = Array.from({length:12}, (_,frame) => {
+const sample = record => Array.from({length:12}, (_,frame) => {
   const edges = []
   const ctx = {
-    save(){}, restore(){},
+    save(){}, restore(){}, clearRect(){},
     fillRect(...rect){
       const rgb = Number.parseInt(this.fillStyle.slice(1),16)
       edges.push([...rect, rgb + this.globalAlpha * 255 * 2**24])
     }
   }
-  drawTutorialHighlight({getContext:()=>ctx},frame)
+  drawTutorialHighlight({getContext:()=>ctx},frame,record)
   return edges
 })
-console.log(JSON.stringify(frames))
+console.log(JSON.stringify([sample(41), sample(2)]))
 """
-actual = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", js], cwd=ROOT))
+actual, hut = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", js], cwd=ROOT))
 assert actual == frames
 print("PASS: original Tutorial ON, portrait 41, 192 colored edges, inactive control, wrap and OFF")
 
@@ -180,3 +180,27 @@ for index, expected in ((2750, followers), (1513, buildings), (2506, spells),
     assert read(program + 0x3104) == address + 4
     assert panel_counts() == expected and panel_counts() == expected, index
 print("PASS: Tutorial 1143 welcome and five controls, two HUD draws each, 24 Followers cells at welcome")
+
+# Record 2 draws only on the Buildings tab. Compare all 192 edges
+# after translating the Hut canvas origin into the original HUD space.
+def dispatch(index):
+    address = program + 2*index
+    write(program + 0x3104, "I", address - 2)
+    call(0x48cc60, 1, program)
+
+
+dispatch(1513)
+dispatch(1516)
+assert read(0x68c6c9, "B") == 2
+for frame, edges in enumerate(hut):
+    assert len(edges) == 16
+    assert paint(frame) == [[x - 2, y + 202, w, h, color] for x, y, w, h, color in edges]
+    assert bounds == [(2, 206, 48, 258)]
+for index in (2506, 2750):
+    dispatch(index)
+    assert read(0x68c6c9, "B") == 2 and not paint(0)
+dispatch(1513)
+assert len(paint(0)) == 16
+dispatch(1342)
+assert read(0x68c6c9, "B") == 255 and not paint(0)
+print("PASS: Hut record 2, 192 colored edges, panel switches, return and OFF")
