@@ -789,7 +789,9 @@ export function joinTutorialPlan(w: World, u: Unit) {
     return
   const radius = w.manaTribes[0].playerType === 1 ? 48 : 16
   const origin = guardPostCell(p)
-  for (const b of w.buildings) {
+  // 004ed8a0 prepends the new site. addBuilding appends it instead.
+  for (let i = w.buildings.length - 1; i >= 0; i--) {
+    const b = w.buildings[i]
     if (b.team !== u.team || b.hp <= 0 || b.progress >= 1 || !b.builders) continue
     if (b.builders.filter(Boolean).length >= rules.buildingTimeoutWorkers[buildingModel(b)])
       continue

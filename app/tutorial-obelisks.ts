@@ -261,7 +261,15 @@ export function validTutorialTemplates(w: World) {
   )
     return false
   if (lesson >= 3) {
+    // The query runs before the turn increment. Even with extra Huts
+    // already built, each later state needs another 32-turn visit.
+    const query = (deadline - 300) >>> 0
+    const elapsed = w.turn - query
+    const completion = (occupation - 256) >>> 0
     if (
+      elapsed <= (lesson - 3) * 32 ||
+      (reminded && elapsed <= 320) ||
+      (lesson === 6 && (completion < query + 96 || completion >= w.turn)) ||
       !Number.isSafeInteger(plans) ||
       plans <= 0 ||
       !Number.isInteger(deadline) ||

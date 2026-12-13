@@ -636,7 +636,23 @@ async function checkWarriorOutcome(play, pending, rejectSaved, expectRetry) {
     // Choose a valid clearing alongside the existing Hut. The plan
     // must count before a second building is allocated.
     const hut = w.buildings.find(b => b.team === 'blue' && b.kind === 'hut')
-    assert.ok(placeBuilding(w, 'hut', { x: hut.x - 1, z: hut.z + 7 }))
+    const second = { x: hut.x - 1, z: hut.z + 7 }
+    const third = { x: hut.x - 1, z: hut.z - 8 }
+    // A longer wait before placement lets another Brave mature into
+    // eligibility. Four should take the newer plan, one the older.
+    const twoPlans = structuredClone(w)
+    for (let i = 0; i < 512; i++) tick(twoPlans, 1 / 12)
+    assert.ok(placeBuilding(twoPlans, 'hut', second))
+    const older = twoPlans.buildings.at(-1)
+    until(twoPlans, () => twoPlans.ai.variables[13] === 3)
+    until(twoPlans, () => twoPlans.turn === twoPlans.ai.variables[18] + 20)
+    assert.ok(placeBuilding(twoPlans, 'hut', third))
+    const newer = twoPlans.buildings.at(-1)
+    tick(twoPlans, 1 / 12)
+    assert.equal(twoPlans.units.filter(u => u.work === newer.id).length, 4)
+    assert.equal(twoPlans.units.filter(u => u.work === older.id).length, 1)
+
+    assert.ok(placeBuilding(w, 'hut', second))
     const site = w.buildings.find(b => b.team === 'blue' && b.preparation).id
     const crew = () => w.units.filter(u => u.work === site)
     assert.equal(crew().length, 0)
@@ -655,7 +671,13 @@ async function checkWarriorOutcome(play, pending, rejectSaved, expectRetry) {
     w = await reload(play)
     await rejectSaved(s => (s.ai.variables[17] = 0))
     await rejectSaved(s => (s.ai.variables[18] += 1))
+    await rejectSaved(s => (s.ai.variables[13] = 4))
+    await rejectSaved(s => (s.ai.variables[13] = 5))
     await rejectSaved(s => (s.ai.variables[20] = 1))
+    await rejectSaved(s => {
+      s.ai.variables[20] = 1
+      s.manaWorld.gameFlags &= ~4
+    })
     await rejectSaved(s => (s.manaWorld.gameFlags &= ~4))
     // Let the first scheduled visit strictly past the deadline send the reminder.
     // The automatic assignment happens on the person turn after the script.
@@ -698,7 +720,6 @@ async function checkWarriorOutcome(play, pending, rejectSaved, expectRetry) {
     assert.equal(w.tutorialHighlight, 2)
     w = await reload(play)
     await rejectSaved(s => (s.ai.variables[16] = 256))
-    const third = { x: hut.x - 1, z: hut.z - 8 }
     assert.ok(placeBuilding(w, 'hut', third))
     const plan = w.buildings.find(b => b.team === 'blue' && b.preparation)
     campaignCommand(w, 1136, [])
@@ -718,6 +739,7 @@ async function checkWarriorOutcome(play, pending, rejectSaved, expectRetry) {
     assert.equal(w.tutorialHighlight, undefined)
     w = await reload(play)
     await rejectSaved(s => (s.ai.variables[16] += 1))
+    await rejectSaved(s => (s.ai.variables[16] += 32))
     await rejectSaved(s => (s.tutorialHighlight = 2))
     return
   }

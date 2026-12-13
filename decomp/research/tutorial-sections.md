@@ -320,7 +320,9 @@ so each state transition waits for a new 32-turn visit.
   004d9bd0 and stops at the 0043b3c0 order request, the early return or
   004d9ddc. The request requires +0x87 at least 256 and fewer than four
   workers on the Hut. The player radius is 16 in the wrapped 0049c720
-  metric. The browser visits resting Blue Braves and uses live orders.
+  metric. 004ed8a0 prepends new sites, so the first eligible plan in
+  the scan is the newest one. The browser visits resting Blue Braves
+  and uses live orders.
   This does not cover the separate computer state-20 call at 004d3770,
   later order allocation inside 0043b3c0, or arbitrary chain placement.
 - **Hut counts.** Run [004ecac0](../generated/004ecac0.c) through the
