@@ -237,7 +237,9 @@ trace the subsequent mode-3 worship countdown, three linked Obelisks and first
 camera in each section. The [first training lesson](research/tutorial-sections.md#warrior-training-on-the-first-island)
 releases a Warrior Training Hut and two Braves. The [next camera](research/tutorial-sections.md#from-the-warriors-to-the-brave-lesson)
 leads to the two Braves and the first combat order. [Both Brave outcomes](research/tutorial-sections.md#from-the-brave-result-to-the-warrior-prompt)
-release the Warrior lesson at marker 3.
+release the Warrior lesson at marker 3. The [Preacher lesson](research/tutorial-sections.md#preacher-lesson)
+uses separate terrain and person triggers. [Command 1216](research/tutorial-scripted-region-clear-gap.md)
+clears the lesson area for a retry.
 
 ## Mission 18 sky static evidence
 

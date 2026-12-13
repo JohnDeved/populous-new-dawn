@@ -1,5 +1,10 @@
 import { tutorialLevel } from './mission-data.ts'
-import { tutorialLessons, tutorialLinks, tutorialObelisk } from './tutorial-obelisks.ts'
+import {
+  preacherTrigger,
+  tutorialLessons,
+  tutorialLinks,
+  tutorialObelisk,
+} from './tutorial-obelisks.ts'
 import { stepClearanceLifecycle } from './removable-clearance.ts'
 import { shrineRiseOffset } from './stone-head-rise.ts'
 import { requestAngelStrikePresentation } from './angel-presentation.ts'
@@ -525,7 +530,9 @@ function releaseTutorialLinks(
       const pending = w.tutorialTemplates!,
         index = pending.indexOf(o.index)
       if (index === -1) throw new Error('Already released Tutorial template')
-      pending.splice(index, 1)
+      // Marker 70 retains the person templates for the retry. Its
+      // separate terrain trigger (marker 4) only ever fires once.
+      if (slot !== preacherTrigger) pending.splice(index, 1)
       if (o.type === 1) addUnit(w, teamForTribe(o.owner), unitKindFromModel(o.model), o)
       else
         addBuilding(w, teamForTribe(o.owner), o.model === 7 ? 'camp' : 'hut', o, true, {

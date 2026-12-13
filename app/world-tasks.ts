@@ -1,5 +1,6 @@
 import { type Unit, type World } from './world-types.ts'
-import { leaveLiveBuilding, cancelBuildingEntry } from './live-people.ts'
+import { deleteCellObject, removeObjectFromCell } from './object-cells.ts'
+import { leaveLiveBuilding, cancelBuildingEntry, type LivePerson } from './live-people.ts'
 import { cancelLiveResting } from './live-resting.ts'
 import { cancelLiveBuildingAttack } from './live-building-combat.ts'
 import { cancelLiveOrder, orderEffects } from './live-movement.ts'
@@ -24,6 +25,35 @@ export function clearRetiredPersonOrders(
 ) {
   const effects = orderEffects(w)
   for (const person of people) if (person) clearPersonOrders(w.buildingOrders, person, effects)
+}
+
+export function retainedPeople(u: Unit) {
+  return [
+    ...new Set([u.native, u.flight, u.fight?.motion, u.entry?.person, u.builder?.person]),
+  ].filter(Boolean) as LivePerson[]
+}
+
+export function releaseRetiredPeople(w: World, source: Unit) {
+  const people = retainedPeople(source)
+  // Release the physical building slot before task cleanup discards its owner.
+  const occupant = release(w, source)
+  if (occupant && !people.includes(occupant)) people.push(occupant)
+  // Ordinary cancellation deliberately preserves AI patrol orders. Terminal
+  // removal retires these people, so every remaining queue owner must release.
+  clearRetiredPersonOrders(w, people)
+  return people
+}
+
+// Immediate person removal, shared by ghost removal and script 1216.
+// This path releases the person without a combat death or a corpse.
+export function removeLivePerson(w: World, u: Unit) {
+  const index = w.units.indexOf(u)
+  if (index === -1) return
+  for (const person of releaseRetiredPeople(w, u))
+    if (person.flags2 & 0x20000) removeObjectFromCell(w.objectCells, person)
+  deleteCellObject(w.objectCells, u.id)
+  w.selected = w.selected.filter(id => id !== u.id)
+  w.units.splice(index, 1)
 }
 
 export function release(w: World, u: Unit, preserveOrders = false, preserveResting = false) {
