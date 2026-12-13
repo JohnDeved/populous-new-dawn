@@ -69,8 +69,7 @@ export function updateHudFrame(scene: GameScene, now: number, dt: number) {
     ),
     scene.view.config
   )
-  if (scene.world.tutorialHighlight === 41)
-    drawTutorialHighlight(scene.portrait, frame)
+  if (scene.world.tutorialHighlight === 41) drawTutorialHighlight(scene.portrait, frame)
   else if (scene.world.tutorialHighlight === 2) {
     const hut =
       scene.container.parentElement?.querySelector<HTMLCanvasElement>('.tutorial-hut-highlight')
