@@ -139,6 +139,7 @@ export function campaignCommand(
       1141: 0,
       1142: 2,
       1143: 1,
+      1144: 2,
       1151: 1,
       1165: 1,
       1166: 4,
@@ -179,7 +180,8 @@ export function campaignCommand(
       1223: 1,
     } as Record<number, number>
   )[opcode]
-  if (arity === undefined) throw new Error(`Unbound campaign command ${opcode}`)
+  if (arity === undefined || (opcode === 1144 && w.outcome.level !== tutorialLevel))
+    throw new Error(`Unbound campaign command ${opcode}`)
   if (args.length !== arity) throw new Error(`Invalid campaign command arguments ${opcode}`)
   const read = (index: number) => scriptValue(script, w.ai, index, id => campaignInternal(w, id))
   const writeVariable = (token: number, value: number) => {
@@ -237,6 +239,16 @@ export function campaignCommand(
       throw new RangeError('Unsupported tutorial interface highlight')
     if (args[1] === 1022) w.tutorialHighlight = 41
     else delete w.tutorialHighlight
+    return
+  }
+  if (opcode === 1144) {
+    // 004916f0 dispatches on the field id, then 004c2c40 sets one
+    // permanent spell bit. These two records both address Blue.
+    const [kind, field] = script.fields[args[1]]
+    if (read(args[0]) !== 0 || kind !== 2 || (field !== 1185 && field !== 1186))
+      throw new RangeError('Unsupported Tutorial knowledge command')
+    const spells = w.manaWorld.spells[0]
+    spells.available = (spells.available | (1 << read(args[1]))) >>> 0
     return
   }
   if (opcode === 1143) {
@@ -838,11 +850,11 @@ export function campaignRules(w: World) {
             12,
             1003,
             // The first two section cameras have independent EVERY phases.
-            // Stop before the subsequent training and construction lessons.
-            ...script.codes.slice(340, 343),
-            ...script.codes.slice(1017, 1041),
-            ...script.codes.slice(1078, 1147),
-            ...script.codes.slice(1149, 1158),
+            // The first tour sets v37. Once it reaches 7 the next pass
+            // opens the training lesson and forces marker 1.
+            // 004919e0 credits Blue available mana on this EVERY phase.
+            ...script.codes.slice(340, 347),
+            ...script.codes.slice(1017, 1158),
             ...script.codes.slice(1568, 1640),
             1004,
             // CPSCR057 EVERY 15 + 7. The head query guards the three

@@ -50,10 +50,8 @@ without validating native terrain interpolation, occupancy or movement physics.
 CPSCR057 words 1078–1146 and 1568–1639 use 1217 to stagger message expiry
 and 1141 to [clear Blue selection](https://github.com/JohnDeved/populous-new-dawn/issues/8#issuecomment-7664517759).
 Words 2487–2541 request the smooth camera via 004901e0 and Spells via
-[00492d20](../generated/00492d20.c). The next training instructions at
-1041–1077, construction lesson from 1158 and subsequent Stone Head lesson
-remain outside these slices. In particular the first camera ends over an
-empty island before the next training instruction and its prerequisites.
+[00492d20](../generated/00492d20.c). The construction lesson from 1158 and
+subsequent Stone Head lesson remain outside these slices.
 
 Run `node --experimental-strip-types --test tests/tutorial*.test.mjs` and
 `"$POPULOUS_PYTHON" -B scripts/check-native-tutorial-expiry.py "$POPULOUS_EXE"`
@@ -68,3 +66,45 @@ uses rendered clicks with stepped simulation during worship. The normal
 Tutorial menu omits Save and Load. The store test exercises checkpoint
 continuation and restart independently. The Brave rejection test supplies
 a Brave because only the Shaman starts live for Blue.
+
+## Warrior training on the first island
+
+[The next missing instructions](https://github.com/JohnDeved/populous-new-dawn/issues/8#issuecomment-7665130585)
+follow the seven-event camera for slot 44. On the first section route the browser
+stayed at v37 = 7 for 320 further turns. There was no training building or Blue
+Brave and marker 1 had no target. The original cases below use the same pinned
+EXE, level, script and header as the first release above.
+
+- Word 343 runs in the EVERY block at 340, before the section test. Invoking
+  [0048cc60](../generated/0048cc60.c) three times from this command in the
+  original script reached [004919e0](../generated/004919e0.c), returned to
+  word 347 and wrote 500, 1000, 1500 at 0089db1d. The available mana field
+  is tribe offset 0x955. The browser test separately verifies execution on
+  turns 15, 31 and 47. Those inputs do not establish native end-to-end timing.
+- The next eligible pass at v1 = 0, v37 = 7 opens Followers. The [HUD
+  probe](../../scripts/check-native-tutorial-highlight.py) exercises word 1051.
+  Commands at 1053 and 1057 reach 004916f0. Field IDs 1185 and 1186 call
+  004c2c40 with model 2 then 3 and owner zero. With the original writes enabled,
+  the Blue permanent spell mask at 0096070a gains masks 0x04 and 0x08. Four starting
+  masks, including zero and all bits set, preserved adjacent stock and building
+  bytes and the second tribe. This does not grant extra shots.
+- Command 1151 at 1061 calls [004fbf40](../generated/004fbf40.c). Marker 1
+  selects cell (250, 102). The empty-cell control leaves trigger 112 flags at 1.
+  Installing its authored index in that cell sets flags to 3 through the same
+  command. On each phase 0–3 the next [004fb270](../generated/004fb270.c)
+  visit requests the Warrior Training Hut (slot 83) and two Braves (85, 84).
+  Original slot records and the cell occupant are supplied. Allocation, copying,
+  first processing, deletion, reference checks and presentation leaves are
+  intercepted. No native training completion time was measured.
+
+[Replay](https://github.com/JohnDeved/populous-new-dawn/pull/1605) the first
+section, dismiss the training message, Shift-click Idle Braves and click the
+Warrior Training Hut. The [store regression](../../tests/tutorial-obelisks.test.mjs)
+checks both trainees across reload, one school, and the two other routes with
+the group still pending. The next condition checks Blue Warrior and training building
+counts before another flyby. The later region clear remains unverified.
+
+Run `"$POPULOUS_PYTHON" -B scripts/check-native-tutorial-training.py "$POPULOUS_EXE"`
+in the [verified environment](../../engineering/native-setup.md) for the mana,
+spell and marker controls. The command cursor is supplied. The probe stops
+before 004fb270. The link requests above come from a separate intercepted run.
