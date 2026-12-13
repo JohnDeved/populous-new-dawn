@@ -103,7 +103,9 @@
 }
 /* Readable failure recovery, not a claim of original artwork. */
 .panel[data-art-failed] {
-  background: #d39c49;
+  /* An opaque fallback can occlude a mirrored area of the WebGL canvas
+     in Chromium at 2x. Keep the world composited underneath. */
+  background: rgb(211 156 73 / 99%);
   border: 1px solid #62451b;
 }
 .panel[data-art-failed] .ok {

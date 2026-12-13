@@ -125,8 +125,8 @@ export function OriginalCampaignPopup({
         aria-label="Campaign message"
         style={
           {
-            left: 'calc(var(--side) + ' + left + 'px)',
-            '--popup-y': layout.y + 'px',
+            left: `calc(var(--side) + ${left}px)`,
+            '--popup-y': `${layout.y}px`,
             width: layout.panelWidth,
             height: layout.panelHeight,
             transform: `translateZ(0) scale(${scale})`,
