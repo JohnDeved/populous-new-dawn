@@ -43,8 +43,14 @@ async function checkTabs(page, output, rows) {
   await openCampaignFromMainMenu(page)
   await button(/^Start Mission 1$/).click()
   await bindGame(page)
-  await settleOpeningMessages(page)
   const resume = button(/^Resume game$/)
+  if (width < 900) {
+    // Home pauses a newly attached scene on small displays. Dismissing the
+    // advisory leaves it paused, so resume before waiting for the opening.
+    await button(/^Continue anyway/).click()
+    await resume.click()
+  }
+  await settleOpeningMessages(page)
   if (await resume.isVisible()) await resume.click()
   await page.waitForFunction(() => {
     const s = window.testScene
@@ -133,6 +139,11 @@ export default async function ({ browser, page, output, url }) {
       assert.equal(await next.evaluate(() => devicePixelRatio), deviceScaleFactor)
       await checkTabs(next, output, rows)
       assert.deepEqual(errors, [])
+    } catch (error) {
+      await next
+        .screenshot({ path: join(output, `failure-${width}-${deviceScaleFactor}.png`) })
+        .catch(() => {})
+      throw error
     } finally {
       await context.close()
     }
