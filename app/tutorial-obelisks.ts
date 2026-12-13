@@ -139,6 +139,8 @@ export function validTutorialTemplates(w: World) {
       head.kind !== 'inert' ||
       head.mode !== 3 ||
       head.enabled !== true ||
+      // Only their parent triggers accept a force. The Obelisks require worship.
+      head.forced !== false ||
       (uses !== 0 && uses !== 1) ||
       active !== (uses === 0) ||
       remaining !== 1 - uses

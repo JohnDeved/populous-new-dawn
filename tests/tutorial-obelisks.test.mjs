@@ -555,6 +555,7 @@ async function checkWarriorOutcome(play, pending, rejectSaved, expectRetry) {
     await rejectSaved(s => (s.ai.variables[59] = 4))
     await rejectSaved(s => (head(s, 12).x += 2))
     await rejectSaved(s => (head(s, 12).enabled = false))
+    await rejectSaved(s => (head(s, 12).forced = true))
     await rejectSaved(s => s.shrines.push(structuredClone(head(s, 12))))
     until(w, () => w.ai.variables[59] === 9)
     assert.equal(w.turn - won, 80)
