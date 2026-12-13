@@ -39,6 +39,15 @@ function setup(buildings = []) {
   return { scene, press }
 }
 
+test('an unavailable Hut cannot focus even when a player building exists', () => {
+  const { scene, press } = setup([hut(1)])
+  scene.world.unlockedHut = false
+  assert.deepEqual(press('hut'), [])
+  assert.deepEqual(scene.buildingFocus, {})
+  scene.world.unlockedHut = true
+  assert.equal(press('hut').length, 2)
+})
+
 test('Hut starts nearest and follows the tribe list across camera moves and removal', () => {
   const targets = [hut(3), hut(2), hut(1)]
   const { scene, press } = setup(targets)

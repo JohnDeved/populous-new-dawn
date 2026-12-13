@@ -20,6 +20,8 @@ export function focusBuildingControl(scene: GameScene, kind: 'hut' | 'guardPost'
     return
   }
 
+  if (world.unlockedHut === false) return
+
   // The active building list excludes class-9 plans. Class-2 huts are
   // eligible during construction and after both upgrades.
   const huts = world.buildings.filter(

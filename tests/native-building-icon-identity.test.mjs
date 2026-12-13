@@ -51,7 +51,19 @@ function assertPalette(page) {
   const click = card.match(/onClick=\{event =>\s*store\.change\(w => \{([\s\S]*?)\}\)/)
   assert.ok(state && pressed && click, 'current palette owners are present')
   const world = {}
-  const button = evaluatePage(state[0], { world, buildingFocusEvents: {} })
+  const buildingFocusEvents = { onPointerDown() {} }
+  const button = evaluatePage(state[0], { world, buildingFocusEvents })
+  // Mission 22 explicitly withholds model 1. Missing knowledge remains distinct.
+  world.unlockedHut = false
+  const unavailable = button('hut')
+  assert.equal(unavailable.disabled, true)
+  assert.equal(unavailable['data-tooltip-hud'], undefined)
+  assert.equal(unavailable['aria-describedby'], undefined)
+  assert.equal(unavailable.onPointerDown, undefined)
+  world.unlockedHut = true
+  assert.equal(button('hut').disabled ?? false, false)
+  assert.equal(button('hut').onPointerDown, buildingFocusEvents.onPointerDown)
+  delete world.unlockedHut
   const isPressed = new Function('b', 'world', `return (${pressed[1]})`)
   // Every panel button also issues tribe command 0x7a (Guard Post chain reset)
   // unless Shift is held (0049d9b0).
@@ -93,6 +105,7 @@ test('current building palette retains native icon identity, availability and mo
     ['aria-pressed={world.mode === b.id}', "aria-pressed={world.mode === 'hut'}"],
     ['w.mode = w.mode === b.id ? null : b.id', 'w.mode = null'],
     ["(id === 'tower' && !world.unlockedTower)", 'false'],
+    ['world.unlockedHut === false', 'false'],
     ['{...buildingButtonState(b.id)}', "{...buildingButtonState('hut')}"],
     ["'aria-description': disabled ? undefined", "'aria-description': disabled ? 'locked'"],
   ]) {

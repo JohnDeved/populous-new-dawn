@@ -42,6 +42,8 @@ for (const shiftKey of [false, true]) {
   assert.equal(world.mode, null)
   const button = evaluatePage(buttonElement.getText(pageSource), {
     world, store, GUARD_POST, GuardPostIcon, resetGuardPostChain, setHover,
+    // This witness exercises primary clicks. Secondary input has its own live route.
+    buildingFocusEvents: { onPointerDown: () => assert.fail('Unexpected focus press') },
   })
   assert.equal(button.props.disabled, false)
   assert.equal(button.props['aria-label'], 'Guard Post, no wood')
