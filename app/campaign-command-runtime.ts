@@ -142,6 +142,7 @@ export function campaignCommand(
       1143: 1,
       1144: 2,
       1151: 1,
+      1155: 1,
       1163: 2,
       1165: 1,
       1166: 4,
@@ -185,7 +186,8 @@ export function campaignCommand(
   )[opcode]
   if (
     arity === undefined ||
-    ((opcode === 1144 || opcode === 1163 || opcode === 1216) && w.outcome.level !== tutorialLevel)
+    ((opcode === 1144 || opcode === 1155 || opcode === 1163 || opcode === 1216) &&
+      w.outcome.level !== tutorialLevel)
   )
     throw new Error(`Unbound campaign command ${opcode}`)
   if (args.length !== arity) throw new Error(`Invalid campaign command arguments ${opcode}`)
@@ -254,15 +256,23 @@ export function campaignCommand(
   }
   if (opcode === 1142) {
     const record = read(args[0])
-    // 00491810 maps Tutorial operand 16 to the Shaman portrait (record 41).
+    // 00491810 maps 16 to the Shaman portrait and 0 to the Hut icon.
     if (
       w.outcome.level !== tutorialLevel ||
-      record !== 16 ||
+      (record !== 16 && record !== 0) ||
       (args[1] !== 1022 && args[1] !== 1023)
     )
       throw new RangeError('Unsupported tutorial interface highlight')
-    if (args[1] === 1022) w.tutorialHighlight = 41
+    if (args[1] === 1022) w.tutorialHighlight = record === 16 ? 41 : 2
     else delete w.tutorialHighlight
+    return
+  }
+  if (opcode === 1155) {
+    // 004f2720 counts Blue class 9 plans with no linked building
+    // (+0x92). Allocation ends preparation before construction finishes.
+    let plans = 0
+    for (const b of w.buildings) if (b.team === 'blue' && b.preparation) plans++
+    writeVariable(args[0], plans)
     return
   }
   if (opcode === 1144 || opcode === 1163) {
@@ -288,10 +298,9 @@ export function campaignCommand(
   }
   if (opcode === 1143) {
     const panel = read(args[0])
-    if (w.outcome.level !== tutorialLevel || (panel !== 1 && panel !== 2))
+    if (w.outcome.level !== tutorialLevel || (panel !== 0 && panel !== 1 && panel !== 2))
       throw new RangeError('Unsupported tutorial interface record')
-    // 00492d20 selects record 38 (0044bb30) or 40.
-    w.tutorialPanelRequest = panel === 1 ? 'spells' : 'followers'
+    w.tutorialPanelRequest = panel === 0 ? 'buildings' : panel === 1 ? 'spells' : 'followers'
     return
   }
 
@@ -891,9 +900,10 @@ export function campaignRules(w: World) {
             ...script.codes.slice(340, 347),
             // The return to the hub precedes the Preacher, Warrior
             // and Brave results. Each transition waits one EVERY visit.
-            ...script.codes.slice(411, 1158),
-            ...script.codes.slice(1568, 1640),
-            1004,
+            // Keep the settlement EVERY 31 + 1 and both branches of
+            // v12. The plan query precedes the prompt and camera.
+            ...script.codes.slice(411, 1163),
+            ...script.codes.slice(1476, 1643),
             // CPSCR057 EVERY 15 + 7. The head query guards the three
             // Obelisk tour and the later advanced Tutorial instruction.
             ...script.codes.slice(1643, 1647),

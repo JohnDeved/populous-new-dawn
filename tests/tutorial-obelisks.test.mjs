@@ -7,7 +7,7 @@ import { staggerMessageExpiry } from '../app/messages.ts'
 import { createLivePerson, registerLivePerson } from '../app/live-people.ts'
 import { missionScript } from '../app/mission-data.ts'
 import { objectsInCell } from '../app/object-cells.ts'
-import { addUnit, command, tick } from '../app/model.ts'
+import { addUnit, command, placeBuilding, tick } from '../app/model.ts'
 import { random } from '../app/native-math.ts'
 
 const head = (w, slot) => w.shrines.find(h => h.triggerSlot === slot)
@@ -238,6 +238,7 @@ test('Tutorial countdown releases three choices once, then each section survives
       assert.equal(w.manaWorld.spells[0].available, 0)
     }
     branch.restart()
+    assert.equal(branch.getWorld().tutorialHighlight, undefined)
     w = branch.getWorld()
     assert.deepEqual(w.tutorialTemplates, pending)
     assert.deepEqual(
@@ -260,6 +261,8 @@ test('Tutorial countdown releases three choices once, then each section survives
   await reject(beforeMarker, s => (head(s, 113).reset = true))
   await reject(beforeMarker, s => (s.ai.variables[1] = 2))
   for (const mutate of [
+    s => (s.ai.variables[12] = 1),
+    s => (s.tutorialHighlight = 2),
     s => s.shrines.splice(s.shrines.indexOf(head(s, 9)), 1),
     s => (head(s, 3).cooldown = 1),
     s => s.shrines.splice(s.shrines.indexOf(head(s, 111)), 1),
@@ -598,6 +601,63 @@ async function checkWarriorOutcome(play, pending, rejectSaved, expectRetry) {
     worship(w, 45)
     until(w, () => w.ai.variables[12] === 1)
     assert.equal(w.flyby.events.length, 5)
+    endTour(w)
+    const start = w.turn
+    assert.equal(start & 31, 31)
+    w = await reload(play)
+    await rejectSaved(s => (s.ai.variables[43] = 3))
+    until(w, () => w.ai.variables[43] === 2)
+    assert.equal(w.turn - start, 64)
+    assert.equal(w.ai.variables[13], 0)
+    w = await reload(play)
+    until(w, () => w.ai.variables[13] === 1)
+    assert.equal(w.turn - start, 96)
+    assert.deepEqual(w.tutorialCameraRequest, { x: 48896, y: 27904, angle: 1769 })
+    assert.equal(w.manaWorld.spells[0].available, 0)
+    assert.equal(w.tutorialHighlight, undefined)
+    w = await reload(play)
+    await rejectSaved(s => (s.ai.variables[43] = 1))
+    until(w, () => w.ai.variables[13] === 2)
+    assert.equal(w.turn - start, 128)
+    assert.equal(last().stringId, 548)
+    assert.equal(w.tutorialPanelRequest, 'buildings')
+    assert.equal(w.manaWorld.spells[0].available, 12)
+    w = await reload(play)
+    assert.equal(w.tutorialHighlight, 2)
+    await rejectSaved(s => delete s.tutorialHighlight)
+    await rejectSaved(s => (s.ai.variables[13] = 3))
+    delete w.tutorialPanelRequest
+    for (let i = 0; i < 32; i++) tick(w, 1 / 12)
+    assert.equal(w.tutorialPanelRequest, undefined)
+    assert.equal(w.ai.variables[13], 2)
+    assert.equal(w.ai.variables[17], 0)
+
+    // Choose a valid clearing alongside the existing Hut. The plan
+    // must count before a second building is allocated.
+    const hut = w.buildings.find(b => b.team === 'blue' && b.kind === 'hut')
+    assert.ok(placeBuilding(w, 'hut', { x: hut.x - 1, z: hut.z + 7 }))
+    const site = w.buildings.find(b => b.team === 'blue' && b.preparation).id
+    for (let i = 0; i < 31; i++) tick(w, 1 / 12)
+    assert.equal(w.ai.variables[13], 2)
+    w = await reload(play)
+    tick(w, 1 / 12)
+    assert.equal(w.ai.variables[13], 3)
+    assert.equal(w.ai.variables[17], 1)
+    assert.equal(w.ai.variables[18], w.turn - 1 + 300)
+    assert.equal(last().stringId, 549)
+    assert.ok(w.buildings.find(b => b.id === site).preparation)
+    w = await reload(play)
+    await rejectSaved(s => (s.ai.variables[17] = 0))
+    await rejectSaved(s => (s.ai.variables[18] += 1))
+    until(w, () => !w.buildings.find(b => b.id === site).preparation)
+    w = await reload(play)
+    const building = w.buildings.find(b => b.id === site)
+    assert.ok(building.progress > 0 && building.progress < 1)
+    const script = missionScript(79)
+    campaignCommand(w, 1155, script.codes.slice(1483, 1484))
+    assert.equal(w.ai.variables[17], 0)
+    campaignCommand(w, 1142, script.codes.slice(1343, 1345))
+    assert.equal(w.tutorialHighlight, undefined)
     return
   }
   until(w, () => !w.units.includes(preacher))

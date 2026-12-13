@@ -254,5 +254,39 @@ is still pending. On completion, slot 12 requests Teleport 10. With height
 intercepted. The script observes the spent head on its own phase and tours
 cell 228,36, clears selection and advances v1 from 7 to 8 one visit later.
 The store replay saves before release, before the final countdown tick,
-in transit and on return, then chooses settlement. The later settlement,
-spell and combined completion branches remain separate.
+in transit and on return, then chooses settlement. The spell and combined
+completion branches remain separate.
+
+## First settlement plan
+
+On main ca6a7040, [the settlement camera](https://github.com/JohnDeved/populous-new-dawn/pull/1609#issuecomment-7667237553)
+ended without an instruction. The game store still had v13 and v43 zero
+after 320 more turns. Waiting for v13=2 timed out at turn 4847.
+
+The [early command probes](https://github.com/JohnDeved/populous-new-dawn/issues/8#issuecomment-7667243004)
+and [plan controls](https://github.com/JohnDeved/populous-new-dawn/issues/8#issuecomment-7667320275)
+used the combat EVERY header for isolated command ordering. For settlement
+timing use the [training probe](../../scripts/check-native-tutorial-training.py)
+with the original CPSCR057 [1154,1163) and [1476,1643) words. Its mask 31,
+offset 1 and supplied tribe 1 visit every 32 turns. With v12=1 at turn
+3008, v43 increments at 3038 and 3070. The focus request at 3102 targets
+(190,108) at angle 1769. At 3134 the game requests Buildings, highlight 2,
+both spell grants and message 33. The interpreter executes 1144 and 1155
+directly. The remaining command consumers are intercepted.
+
+The [HUD probe](../../scripts/check-native-tutorial-highlight.py) runs the
+panel and highlight commands separately. At 640×480 record 2 has bounds
+(2,206,48,258). The Hut button owns a 53×59 canvas with room for all four
+rings. Translating its local edges by (−2,202) matches all 192 original
+submissions over twelve frames. Other tabs keep the record but submit no
+edges. This covers the pulse through the GPU call boundary. Absolute browser
+panel layout and final blending are separate from logical edge placement.
+
+The 004f2720 query counts Blue class 9 records with a zero link at +0x92.
+A supplied plan present by 3166 yields message 34 and v18=3466. Arrival
+at 3180 delays both to 3198 and 3498 respectively. Another owner or a
+nonzero link leaves the prompt pending. In the browser, placing a Hut
+starts preparation and allocating its building ends that phase while work
+continues. The store replay reloads a turn before the query, checks the
+message, and confirms that the partially built Hut no longer counts.
+Later assignment, construction and occupation lessons remain open.

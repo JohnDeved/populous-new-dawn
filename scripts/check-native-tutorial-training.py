@@ -215,15 +215,24 @@ struct.pack_into(f"<{len(fragment)}H", blob, 0, *fragment)
 tribe = 0x2015000
 put(tribe + 0xC22, 1, 1)
 arity = {1205: 0, 1206: 0, 1209: 4, 1210: 3, 1211: 3, 1151: 1, 1176: 1, 1180: 0, 1187: 0,
-         1111: 3, 1216: 3, 1163: 2, 1131: 3, 1217: 0, 1141: 0}
+         1111: 3, 1143: 1, 1216: 3, 1163: 2, 1131: 3, 1217: 0, 1141: 0}
 trace = []
 
 
 def intercept(_cpu, _address, _size, _user):
     cursor = get(program + 0x3104)
     opcode = get(cursor + 2, 2)
-    count = arity[opcode]
-    args = [fields[get(cursor + 4 + 2 * i, 2)] for i in range(count)]
+    if opcode in (1144, 1155):
+        # Settlement runs the actual spell grants and plan count.
+        trace.append([opcode])
+        return
+    if opcode == 1142:
+        assert get(cursor + 6, 2) == 1022
+        args = [fields[get(cursor + 4, 2)], (0, 1022)]
+        count = 2
+    else:
+        count = arity[opcode]
+        args = [fields[get(cursor + 4 + 2 * i, 2)] for i in range(count)]
     if opcode == 1131:
         assert args == [(0, 32), (0, 104), (1, 22)]
         put(program + 0x3058, int(turn < consumed))
@@ -378,3 +387,42 @@ for spells, consumed in ((0, 3135), (9, 3135), (0, 3039), (0, 3199)):
         assert get(program + 0x3004) == state
     assert get(program + 0x30EC) == (1 if consumed == 3039 else 9)
 print("PASS: return cameras, message 49, early and pending Obelisk controls")
+
+# Restore the original EVERY 31 + 1 and v12 gate. Supply the active plan
+# list, skipping the earlier release and later construction lessons.
+fragment = [12, 1003, *codes[1154:1163], *codes[1476:1643], 1004, 1019]
+blob[:8192] = bytes(8192)
+struct.pack_into(f"<{len(fragment)}H", blob, 0, *fragment)
+for owner, link, arrival, accepted in (
+    (0, 0, 3008, 3166), (0, 0, 3180, 3198),
+    (1, 0, 3008, None), (0, 1, 3008, None), (0, 256, 3008, None),
+):
+    cpu.mem_write(program, bytes(blob))
+    put(program + 0x3100, program + 8192)
+    put(program + 0x3004, 8)
+    put(program + 0x3030, 1)
+    put(0x96070A, 0)
+    put(0x89D1C8 + 0xC22, 0, 1)
+    cpu.mem_write(trigger, bytes(512))
+    put(trigger + 0x2A, 9, 1)
+    put(trigger + 0x2B, 1, 1)
+    put(trigger + 0x2F, owner, 1)
+    put(trigger + 0x92, link, 2)
+    for turn in range(3008, 3240):
+        put(0x890324, trigger if turn >= arrival else 0)
+        visit(turn)
+        expected = []
+        if turn == 3102:
+            expected = [[1111, 190, 108, 1769]]
+        elif turn == 3134:
+            expected = [[1143, 0], [1142, 0, 1022], [1144], [1144], [1176, 33], [1187]]
+        elif turn >= 3166 and turn % 32 == 30 and (accepted is None or turn <= accepted):
+            expected = [[1155]]
+            if turn == accepted:
+                expected += [[1176, 34], [1187]]
+        assert trace == expected, (turn, trace)
+        assert get(0x96070A) == (12 if turn >= 3134 else 0)
+    assert get(program + 0x3034) == (3 if accepted else 2)
+    assert get(program + 0x3044) == int(accepted is not None)
+    assert get(program + 0x3048) == (accepted + 300 if accepted else 0)
+print("PASS: settlement camera, grants, first plan, late arrival, owner and linked building controls")
