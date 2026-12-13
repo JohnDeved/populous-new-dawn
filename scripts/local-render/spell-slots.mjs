@@ -31,20 +31,28 @@ export default async function ({ browser, url, output }) {
     async function panel() {
       await bindGame(page)
       await dismissAdvisory()
+      // The first Mission 13 notice can pause turn 5. Yellow requests the
+      // flyby on turn 6, after that notice has been closed.
+      const afterIntroRequest = mission === 13 ? 7 : 0
       for (let i = 0; i < 8; i++) {
-        await page.waitForFunction(
-          () =>
-            window.testScene.messageModal ||
-            !window.testScene.world.inputMask ||
-            document.querySelector('.skip-introduction')
-        )
-        if (await page.evaluate(() => window.testScene.messageModal))
+        await page.waitForFunction(turn => {
+          const scene = window.testScene
+          return (
+            scene.messageModal ||
+            (scene.world.turn >= turn &&
+              (!scene.world.inputMask || document.querySelector('.skip-introduction')))
+          )
+        }, afterIntroRequest)
+        if (await page.evaluate(() => window.testScene.messageModal)) {
           await collapseCampaignMessages(page)
-        const skip = page.locator('.skip-introduction')
-        if (await skip.isVisible()) await skip.click()
+          continue
+        }
+        // As in settleOpeningMessages, the flyby may finish during this step.
+        await page.evaluate(() => document.querySelector('.skip-introduction')?.click())
         if (await page.evaluate(() => !window.testScene.world.inputMask)) break
       }
       await settleOpeningMessages(page)
+      assert.ok((await page.evaluate(() => window.testScene.world.turn)) >= afterIntroRequest)
       assert.equal(await page.evaluate(() => window.testScene.world.outcome.level), mission)
       const resume = button('Resume game')
       if (await resume.isVisible()) await resume.click()
@@ -150,6 +158,29 @@ export default async function ({ browser, url, output }) {
       assert.equal(await mode(), spell)
       await card(spell).click()
       assert.equal(await mode(), null)
+      if (mission === 13) {
+        // Separate from the normal campaign checks above. Only the test menu
+        // can expose all three special rewards together on this route.
+        await page.keyboard.press('F9')
+        await button('Unlock + refill all spells').click()
+        await button('Close · F9').click()
+        const panel = page.locator('.spell-list')
+        assert.equal(await panel.locator('.spell-card').count(), 20)
+        const box = await panel.boundingBox()
+        await page.mouse.move(box.x + 10, box.y + 10)
+        await page.mouse.wheel(0, 300)
+        await page.waitForFunction(() => {
+          const el = document.querySelector('.spell-list')
+          return el.scrollTop > 0 && el.scrollTop + el.clientHeight === el.scrollHeight
+        })
+        await page.screenshot({ path: join(output, 'm13-test-menu-scroll.png') })
+        for (const id of ['bloodlust', 'teleport']) {
+          await card(id).click()
+          assert.equal(await mode(), id)
+          await card(id).click()
+          assert.equal(await mode(), null)
+        }
+      }
       if (mission === 16) {
         await button('Game settings').click()
         await button('Save Game').click()

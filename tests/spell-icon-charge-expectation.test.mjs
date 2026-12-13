@@ -6,7 +6,7 @@ import rules from '../app/original-rules.json' with { type: 'json' }
 import fixture from './fixtures/spell-icon-states.json' with { type: 'json' }
 
 const source = readFileSync(new URL('../scripts/spell-icon-state-browser.mjs', import.meta.url), 'utf8')
-const match = source.match(/^    const charging = (.+)$/m)
+const match = source.match(/^ {4}const charging = (.+)$/m)
 assert.ok(match, 'actual maintained matrix charge expectation')
 const expected = new Function('state', 'rules', 'spell', `return (${match[1]})`)
 const flags = source.match(/w\.manaWorld\.gameFlags = (.+)/)
@@ -53,7 +53,7 @@ test('native crop equality, exact width and matrix inventory assertions remain r
 
 test('actual matrix final width uses integer truncated supplied progress, including odd mode-2 costs', () => {
   assert.ok(source.includes('progress: Math.floor(rules.spellCharging[spell.model].cost / 2)'))
-  const widthMatch = source.match(/^    const expectedChargeWidth = (.+)$/m)
+  const widthMatch = source.match(/^ {4}const expectedChargeWidth = (.+)$/m)
   assert.ok(widthMatch, 'exact arithmetic expectation, not universal half-width')
   const width = new Function('rules', 'spell', `return (${widthMatch[1]})`)
   for (const model of models) {
