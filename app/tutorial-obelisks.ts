@@ -313,6 +313,8 @@ function validVaultLesson(w: World, stage: number) {
   if (
     vault.kind !== 'vault' ||
     vault.reward !== 'blast' ||
+    vault.rewards !== undefined ||
+    vault.ordinarySpellReward !== undefined ||
     vault.mode !== 4 ||
     vault.target !== 20 ||
     vault.required !== 1 ||
@@ -333,11 +335,19 @@ function validVaultLesson(w: World, stage: number) {
   // flight when the scripted shots become available to the player.
   const gifts = w.gifts.filter(g => g.reward === 'blast')
   const flight = used === undefined ? 0 : GIFT_DELIVERY_TURNS - (w.turn - used)
+  const delivered = Number(used !== undefined && flight <= 0)
+  // The combat lesson can charge Blast. In the spell lesson each
+  // producer raises the ceiling, and the player can spend shots at once.
+  const permanent = !!(w.manaWorld.spells[0].available & 4)
+  const maximum = permanent ? 4 : delivered + 3 * Number(stage === 6)
+  const { blast } = w.shots
   if (
     gifts.length !== Number(flight > 0) ||
-    (flight > 0 && gifts[0].remaining !== flight) ||
-    w.giftCounts.blast !== Number(used !== undefined && flight <= 0) ||
-    (used === undefined && !(w.manaWorld.spells[0].available & 4) && w.shots.blast !== 0)
+    (flight > 0 && (gifts[0].remaining !== flight || gifts[0].ordinaryWorship !== undefined)) ||
+    w.giftCounts.blast !== delivered ||
+    !Number.isInteger(blast) ||
+    blast < 0 ||
+    blast > maximum
   )
     return false
   const { 32: remaining, 45: delay } = w.ai.variables

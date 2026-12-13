@@ -734,6 +734,8 @@ async function checkVault(store, rejectSaved) {
   until(w, () => head(w, 74).work === 19)
   w = await reload(store)
   if (rejectSaved) {
+    await rejectSaved(s => (head(s, 74).rewards = []))
+    await rejectSaved(s => (head(s, 74).ordinarySpellReward = {}))
     await rejectSaved(s => (head(s, 74).work = 21))
     await rejectSaved(s => (head(s, 74).model = 0))
     await rejectSaved(s => (s.shots.blast = 4))
@@ -745,6 +747,7 @@ async function checkVault(store, rejectSaved) {
   const first = w.turn + ((8 - w.turn) & 15)
   w = await reload(store)
   if (rejectSaved) {
+    await rejectSaved(s => (s.shots.blast = 4))
     await rejectSaved(s => delete s.tutorialVaultUsed)
     await rejectSaved(s => s.tutorialVaultUsed++)
     await rejectSaved(s => (head(s, 74).remaining = 1))
@@ -774,6 +777,9 @@ async function checkVault(store, rejectSaved) {
     await rejectSaved(s => (s.gifts = s.gifts.filter(g => g.reward !== 'blast')))
     await rejectSaved(s => s.gifts.find(g => g.reward === 'blast').remaining++)
     await rejectSaved(s => (s.giftCounts.blast = 1))
+    await rejectSaved(s => (s.shots.blast = 4))
+    await rejectSaved(s => (s.shots.blast = 1.5))
+    await rejectSaved(s => (s.shots.blast = -1))
   }
   until(w, () => w.giftCounts.blast === 1)
   for (let i = 0; i < 64; i++) tick(w, 1 / 12)
@@ -781,6 +787,7 @@ async function checkVault(store, rejectSaved) {
   assert.equal(message().serial, serial)
   assert.equal(w.shots.blast, 4)
   assert.equal(w.giftStocks.blast, 1)
+  if (rejectSaved) await rejectSaved(s => (s.shots.blast = 5))
   assert.equal(cast(w, 'blast', { x: 31, z: -13 }), true)
   assert.equal(w.shots.blast, 3)
   assert.equal(w.giftStocks.blast, 0)
