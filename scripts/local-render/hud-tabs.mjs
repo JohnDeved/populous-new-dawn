@@ -131,8 +131,9 @@ export default async function ({ browser, page, output, url }) {
     [1024, 768, 2],
   ]) {
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor })
+    let next
     try {
-      const next = await context.newPage()
+      next = await context.newPage()
       const errors = []
       next.on('pageerror', error => errors.push(String(error)))
       await next.goto(url)
@@ -141,7 +142,7 @@ export default async function ({ browser, page, output, url }) {
       assert.deepEqual(errors, [])
     } catch (error) {
       await next
-        .screenshot({ path: join(output, `failure-${width}-${deviceScaleFactor}.png`) })
+        ?.screenshot({ path: join(output, `failure-${width}-${deviceScaleFactor}.png`) })
         .catch(() => {})
       throw error
     } finally {

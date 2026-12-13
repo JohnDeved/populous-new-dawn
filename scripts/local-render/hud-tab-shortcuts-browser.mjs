@@ -19,7 +19,8 @@ export async function checkHudTabShortcuts(page, output) {
       scroll: [scrollX, scrollY],
       tabs: [...document.querySelectorAll('.dock-tabs button')].map(node => ({
         label: node.getAttribute('aria-label'), key: node.getAttribute('aria-keyshortcuts'),
-        title: node.title, description: node.getAttribute('aria-description'), pressed: node.getAttribute('aria-pressed'),
+        title: node.title, pressed: node.getAttribute('aria-pressed'),
+        description: document.getElementById(node.getAttribute('aria-describedby'))?.textContent,
       })) }
   })
   const setPaused = async paused => {

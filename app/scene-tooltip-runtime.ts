@@ -119,7 +119,7 @@ function hudOwner(scene: GameScene, element: Element) {
 
 // 0044b130 dispatches the same tab help whether the panel is open or closed.
 function hudTooltipText(scene: GameScene, control: string | null) {
-  const strings = tooltipPalette.strings
+  const { strings } = tooltipPalette
   switch (control) {
     case 'buildings':
       return strings[754]

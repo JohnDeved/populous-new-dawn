@@ -82,7 +82,7 @@ At the supplied rate 12, visits 15 and 16 request the same ID at formatter
 language pointers, a supplied formatter result, draw reset, input and clock
 fields, and the original probe's intercepted sinks. It measures visits only.
 The application uses the existing per-element owner and tooltip controller.
-The hidden keyboard hint uses aria-description alongside aria-keyshortcuts.
+The hidden keyboard hint uses aria-describedby alongside aria-keyshortcuts.
 
 For each of 754, 755 and 756 run
 `python -B scripts/import-messages.py <extracted-game> --tooltip-string <id>`
