@@ -226,7 +226,7 @@ def intercept(_cpu, _address, _size, _user):
     cursor = get(program + 0x3104)
     opcode = get(cursor + 2, 2)
     if opcode in (1028, 1136, 1140, 1144, 1155, 1156, 1160) or (
-        settlement_return and opcode in (1077, 1115, 1131, 1151)
+        settlement_return and opcode in (1068, 1077, 1115, 1131, 1132, 1151)
     ):
         # Keep the actual grants, counters and assignment flag.
         trace.append([opcode])
@@ -739,6 +739,75 @@ for count in (0, 1, 3, 4, 0x10, 0x15):
         grants = min(3, max(0, 4 - (count & 15))) if t >= 1816 else 0
         assert get(0x960720, 1) == count + grants, (count, t, get(0x960720, 1))
 print("PASS: Vault use, two silent polls, message 117 and six capped Blast schedules")
+
+# Use the original EVERY and [2024,2542). Supply the island occupants,
+# Blue Shaman, stock and trigger. Observe the orders before any travel.
+fragment = [12, 1003, *codes[1643:1647], *codes[2024:2542], 1004, 1019]
+blob = bytearray(script)
+blob[:8192] = bytes(8192)
+struct.pack_into(f"<{len(fragment)}H", blob, 0, *fragment)
+unit, island, pool = program + 0x11400, program + 0x11900, 0x938830
+for scenario in ("ordered", "middle-first", "spent", "refill", "empty"):
+    cpu.mem_write(program, bytes(blob))
+    put(program + 0x3100, program + 8192)
+    put(program + 0x3078, 6)
+    cpu.mem_write(unit, bytes(512))
+    put(unit + 0x2A, 0x701, 2)
+    put(unit + 0x2C, 19, 1)
+    put(blue + 0x89D, unit)
+    put(0x96AA78, 1, 2)
+    put(0x96AA7A, 0, 2)
+    cpu.mem_write(pool, bytes(8000))
+    put(0x890390 + 4 * 2, island)
+    put(island + 0x2A, 0x606, 2)
+    put(island + 0x6D, 1, 1)
+    order = [80, 79, 81] if scenario == "middle-first" else [79, 80, 81]
+    depleted = scenario in ("spent", "refill")
+    cleared = moved = advanced = reminded = False
+    for k in range(10):
+        stock = int(scenario == "refill" and k >= 6) if depleted else 4
+        put(0x960720, stock, 1)
+        cpu.mem_write(0x8A03E4, bytes(16384 * 16))
+        put(0x8A03EA + 16 * (21 + 128 * 25), 2, 2)
+        slots = order if depleted else order[k // 2:]
+        if scenario == "empty":
+            slots = []
+        for slot in slots:
+            start = 0x14043 + 55 * slot
+            model, kind, owner, x, y = struct.unpack_from("<BBBHH", level, start)
+            install(x >> 8, y >> 8, [(slot + 1, kind, model, owner)])
+        visit(2072 + 16 * k)
+        expected = [[1077]] if reminded else []
+        if not cleared:
+            expected.extend([[1068]] * 4 + [[1077]])
+        if scenario == "ordered" and k == 2:
+            moved = True
+            expected.append([1132])
+        if scenario in ("ordered", "middle-first") and k == 4:
+            advanced = True
+            expected.append([1132])
+        if not slots and not cleared:
+            cleared = True
+            expected.extend([[1151], [1176, 29], [1187]])
+        if depleted and k == 5:
+            expected.extend([[1176, 28], [1187], [1180]])
+        assert trace == expected, (scenario, k, trace)
+        polls = 0 if stock else k + 1
+        reminded = polls >= 6
+        sample = [get(program + 0x3000 + 4 * i) for i in
+                  (25, 26, 27, 28, 29, 30, 31, 42, 51, 60, 61, 62)]
+        assert sample == [79 in slots, 80 in slots, 81 in slots, 0, len(slots),
+                          6 + cleared, stock, polls // 3, polls % 3,
+                          moved, reminded, advanced], (scenario, k, sample)
+        assert get(island + 0x6D, 1) == (3 if cleared else 1)
+        index = int(moved) + int(advanced)
+        assert struct.unpack("<9H", cpu.mem_read(unit + 0x8B, 18)) == (index,) + (0,) * 8
+        assert get(0x96AA7A, 2) == int(index > 0)
+        if index:
+            point = (14080, 4864) if advanced else (12544, 3328)
+            assert get(unit + 0x2C, 1) == 19 and get(unit + 0xC) == 0x10
+            assert struct.unpack("<BB4H", cpu.mem_read(pool + 10 * index, 10)) == (3, 0, 1, 0, *point)
+print("PASS: island counts, Shaman orders, stock reminder, refill and marker 230")
 
 # Check the idle-person branch separately. Supply a nearby Hut plan and
 # intercept the order request, without assuming later allocation succeeds.

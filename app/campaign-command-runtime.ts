@@ -42,7 +42,7 @@ import { residentPerson } from './building-resident.ts'
 import { nativePersonModel } from './live-combat.ts'
 import { selectionPeople, unitAnimationSource } from './selection-runtime.ts'
 import { buildingCounterattack } from './live-building-combat.ts'
-import { appendLiveOrders } from './live-movement.ts'
+import { appendLiveOrders, returnLivePerson } from './live-movement.ts'
 import { currentPersonOrder, emptyPersonOrder } from './person-orders.ts'
 import { route } from './live-command.ts'
 import { nativePosition } from './world-terrain-runtime.ts'
@@ -135,6 +135,7 @@ export function campaignCommand(
       1077: 3,
       1085: 2,
       1131: 3,
+      1132: 1,
       1136: 0,
       1138: 2,
       1139: 1,
@@ -190,7 +191,8 @@ export function campaignCommand(
   )[opcode]
   if (
     arity === undefined ||
-    ((opcode === 1140 ||
+    ((opcode === 1132 ||
+      opcode === 1140 ||
       opcode === 1144 ||
       opcode === 1155 ||
       opcode === 1156 ||
@@ -603,6 +605,16 @@ export function campaignCommand(
     return
   }
 
+  if (opcode === 1132) {
+    const marker = read(args[0])
+    if (marker !== 122 && marker !== 123) throw new RangeError('Unexpected Tutorial island marker')
+    const unit = w.units.find(u => u.team === 'blue' && isShaman(u) && u.hp > 0)
+    // 0043b2a0 schedules the movement without restarting the current state.
+    // 00438730 receives the center of the marked cell.
+    const cell = level.markers[marker]
+    if (unit) returnLivePerson(w, unit, { x: ((cell & 254) + 1) * 256, y: (cell & 0xfe00) + 256 })
+    return
+  }
   if (opcode === 1068) {
     const tribe =
       args[0] === 1058 ? -1 : args[0] >= 1118 && args[0] <= 1121 ? args[0] - 1118 : read(args[0])
@@ -969,6 +981,9 @@ export function campaignRules(w: World) {
             // Obelisk tour and the later advanced Tutorial instruction.
             ...script.codes.slice(1643, 1647),
             ...script.codes.slice(1659, 1840),
+            // The island checks precede the Vault grant. The fourth Brave
+            // stays linked to marker 230 until all four areas are empty.
+            ...script.codes.slice(2024, 2241),
             // The Vault poll runs before Totem use. Its third zero
             // read grants three Blast shots separately from the gift.
             ...script.codes.slice(2241, 2297),
