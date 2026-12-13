@@ -707,9 +707,10 @@ function stepAreaAttack(
     withinArea: (command: PersonOrder) =>
       withinCombatArea(p, command, undefined, {
         range: () => {
-          // 00438af0 uses the fixed model-6 circle here. Target searches
-          // and pursuit still use the current command's engagement range.
-          if (p.model !== 6) return range()
+          // 00438af0 → 005200f0 for the building approach (kind 2).
+          // Packed cell orders still need the transport handoff verified.
+          if (p.model !== 6 || command.model !== 19 || p.vehicle || !(p.flags4 & 0x80000))
+            return range()
           const { flags, id } = buildingAt(p)
           const inTower = !!(flags & 512) && liveBuildingModel(w, id) === 4
           return firewarriorCircleLength(p.h, inTower, w.manaWorld.gameFlags)

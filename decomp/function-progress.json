@@ -17219,7 +17219,7 @@
         "tests/firewarrior-area-arrival.test.mjs",
         "engineering/function-audit-p72.md"
       ],
-      "limits": "Mission 10 training, movement and a Tower order reach the fixed circle on command 19. Original 00438af0 and 005200f0 use supplied positions, cell owners and orders. No original pathfinding, target selection, subsequent damage or universal range comparison."
+      "limits": "Mission 10 on-foot command 19 reaches the fixed circle when using a building approach point. The native checks supply positions, orders and cell owners. Packed cells, vehicle handoff and other orders remain open. Extending to packed cells changed the Mission 15 landing opponent. No original pathfinding or damage comparison."
     },
     {
       "address": "00520250",
