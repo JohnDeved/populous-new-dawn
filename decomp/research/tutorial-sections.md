@@ -567,7 +567,10 @@ for the two store routes and the next island objectives.
 - The two store routes save and resume before departure, on the way,
   after a positive sample and after spending one shot. On foot the
   range bands put 4800 outside Blast and inside Lightning. A forged
-  Blast allocation at this distance must fail to load. The Ctrl+Alt
+  Blast allocation at this distance must fail to load. Range uses ground
+  height at the same coordinates as the live caster. On the second route
+  at turn 6428 a forged height of 896 used to admit distance 4500 despite
+  ground height 101. The test rejects that save without a write. The Ctrl+Alt
   route stops in range with stock intact. The UI distinguishes limited
   shots from permanent knowledge. The [island polls](https://github.com/JohnDeved/populous-new-dawn/issues/8#issuecomment-7670510341)
   and their scripted orders remain separate.

@@ -874,6 +874,16 @@ async function checkIslandApproach(store, rejectSaved) {
   if (rejectSaved) {
     await rejectSaved(s => (shaman(s).native.animationMode = 2))
     await rejectSaved(s => (shaman(s).native.counter |= 1))
+    // A forged height must not extend the range beyond the ground at the caster.
+    await rejectSaved(s => {
+      const p = shaman(s).native
+      p.h = 896
+      p.goalX = (p.x + 4500) & 65535
+      p.goalY = p.y & 65535
+      p.destinationX = p.goalX
+      p.destinationY = p.goalY
+    })
+    await rejectSaved(s => (shaman(s).x += 8))
     // At every on-foot height 4800 exceeds Blast's maximum (4608)
     // but remains within Lightning's minimum (4896).
     await rejectSaved(s => {

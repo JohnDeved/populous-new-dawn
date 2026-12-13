@@ -23,6 +23,8 @@ import { createWorld, SPELLS, syncLandscapeObjects, type World } from './model.t
 import { missionNumbers, tutorialLevel } from './mission-data.ts'
 import { positionDistance } from './native-math.ts'
 import { nativeSpellRange } from './spell-casting.ts'
+import { terrainPointHeight } from './native-terrain.ts'
+import { browserPosition } from './world-coordinates.ts'
 import { validVolcanoChild } from './live-volcano.ts'
 import { validStoneDescent } from './reincarnation.ts'
 import { validVaultDescent } from './vault.ts'
@@ -161,10 +163,14 @@ function validTutorialSpellApproach(w: World) {
       if (!entering || p.timer !== 0 || p.counter & 3 || ![1, 2].includes(p.substate)) return false
       // Only a successful fourth-phase sample can authorize allocation.
       if (p.substate === 2) {
+        // Live range uses the ground at the caster. A saved person height
+        // must never extend it. Read the stored land without syncing it.
+        const position = browserPosition(p)
+        if (position.x !== u.x || position.z !== u.z) return false
         const range = nativeSpellRange(
           w.manaWorld.gameFlags,
           w.castingTribes[0].flags,
-          { height: p.h, flags2: 0, building: null },
+          { height: terrainPointHeight(w.land, p), flags2: 0, building: null },
           p.animationMode & 127
         )
         if (!auto || positionDistance(p, { x: p.goalX, y: p.goalY }) > range) return false
