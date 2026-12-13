@@ -496,11 +496,11 @@ export function tick(w: World, dt: number, observer?: TurnObserver, metrics?: { 
     observer?.afterTurn?.()
   }
 }
-// 004fb270 clones in link order after the last countdown visit. A model-9
+// 004fb270 clones in link order on completion or a forced visit. A model-9
 // decoration is represented by its paired head mesh in the browser.
-function releaseTutorialObelisk(w: World, head: Shrine) {
+function releaseTutorialLinks(w: World, head: Shrine) {
   const slot = head.triggerSlot
-  if (slot === undefined || ![42, 43, 44, 45].includes(slot)) return
+  if (slot === undefined || ![42, 43, 44, 45, 112].includes(slot)) return
   for (const o of tutorialLinks(slot)) {
     if (o.type === 6 && o.model === 6) {
       w.shrines.push(tutorialObelisk(w, o))
@@ -521,8 +521,8 @@ function releaseTutorialObelisk(w: World, head: Shrine) {
       pending.splice(index, 1)
       if (o.type === 1) addUnit(w, teamForTribe(o.owner), unitKindFromModel(o.model), o)
       else
-        addBuilding(w, teamForTribe(o.owner), 'hut', o, true, {
-          level: o.model,
+        addBuilding(w, teamForTribe(o.owner), o.model === 7 ? 'camp' : 'hut', o, true, {
+          level: o.model === 7 ? 1 : o.model,
           angle: (o.angle / 2048) * Math.PI * 2,
         })
     }
@@ -1004,7 +1004,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         shrine.uses++
         sound(w, 0x70, shrine)
         if (w.outcome.level === tutorialLevel && shrine.kind === 'inert')
-          releaseTutorialObelisk(w, shrine)
+          releaseTutorialLinks(w, shrine)
         if (shrine.kind === 'mana') {
           const gift = createGift(w, 'mana', shrine, shrine.rewardModel)
           gift.amount = shrine.rewardMana
@@ -1107,6 +1107,8 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         volcano.team = 'blue'
         volcano.duration = Infinity
       } else if (shrine.kind === 'linkedEffects') {
+        if (w.outcome.level === tutorialLevel && shrine.triggerSlot === 112)
+          releaseTutorialLinks(w, shrine)
         if (shrine.rewardMana !== undefined) {
           const gift = createGift(w, 'mana', shrine.effectTarget ?? shrine, shrine.rewardModel)
           gift.amount = shrine.rewardMana

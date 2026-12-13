@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { campaignRules } from '../app/campaign-command-runtime.ts'
 import { createGameStore } from '../app/game-store.ts'
 import { staggerMessageExpiry } from '../app/messages.ts'
 import { command, tick } from '../app/model.ts'
@@ -124,6 +125,52 @@ test('Tutorial countdown releases three choices once, then each section survives
     assert.deepEqual(w.tutorialTemplates, remaining)
     assert.equal(blue().length, slot === 45 ? 7 : 1)
     assert.equal(w.buildings.length, buildings + Number(slot === 45))
+    if (slot === 44) {
+      endTour(w)
+      until(w, () => w.ai.variables[37] === 7)
+      assert.equal(head(w, 112).uses, 0)
+      assert.equal(w.manaWorld.spells[0].available, 0)
+      assert.equal(blue().length, 1)
+      w = await reload(branch)
+      const before = [w.shots.blast, w.shots.lightning]
+      until(w, () => w.ai.variables[37] === 9)
+      assert.equal(w.messages.slots[w.lastMessage].stringId, 568)
+      assert.equal(w.tutorialPanelRequest, 'followers')
+      assert.equal(w.manaWorld.spells[0].available, 12)
+      assert.deepEqual([w.shots.blast, w.shots.lightning], before)
+      assert.equal(head(w, 112).uses, 1)
+      assert.deepEqual(
+        w.tutorialTemplates,
+        pending.filter(i => ![83, 85, 84].includes(i))
+      )
+      assert.deepEqual(
+        blue()
+          .filter(u => u.kind === 'brave')
+          .map(u => [u.x, u.z]),
+        [
+          [3, -111],
+          [3, -113],
+        ]
+      )
+      w = await reload(branch)
+      const camp = w.buildings.find(b => b.team === 'blue' && b.kind === 'camp')
+      assert.ok(camp)
+      assert.equal(w.manaWorld.spells[0].available, 12)
+      w.selected = blue()
+        .filter(u => u.kind === 'brave')
+        .map(u => u.id)
+      assert.equal(command(w, camp), true)
+      until(w, () => blue().some(u => u.inside === camp.id))
+      w = await reload(branch)
+      until(w, () => w.stats.trained === 2)
+      assert.equal(blue().filter(u => u.kind === 'warrior').length, 2)
+      assert.equal(head(w, 112).uses, 1)
+      assert.equal(w.buildings.filter(b => b.team === 'blue' && b.kind === 'camp').length, 1)
+      assert.equal(w.tutorialTemplates.length, 21)
+    } else {
+      assert.equal(head(w, 112).uses, 0)
+      assert.equal(w.manaWorld.spells[0].available, 0)
+    }
     branch.restart()
     w = branch.getWorld()
     assert.deepEqual(w.tutorialTemplates, pending)
@@ -134,6 +181,9 @@ test('Tutorial countdown releases three choices once, then each section survives
   }
   for (const mutate of [
     s => delete s.tutorialTemplates,
+    s => s.shrines.splice(s.shrines.indexOf(head(s, 112)), 1),
+    s => s.shrines.push(structuredClone(head(s, 112))),
+    s => (head(s, 112).uses = 1),
     s => (head(s, 42).rewardDelay = 1),
     s => s.shrines.push(structuredClone(head(s, 42))),
     s => (head(s, 42).active = true),
@@ -165,6 +215,26 @@ test('Tutorial countdown releases three choices once, then each section survives
     assert.equal(writes, 0)
     assert.deepEqual(invalid, before)
   }
+})
+
+test('CPSCR057 word 343 credits only Blue on the 16-turn training mana phase', () => {
+  const store = createGameStore()
+  store.startMission(79)
+  const w = store.getWorld(),
+    credits = []
+  for (let turn = 0; turn < 48; turn++) {
+    w.turn = turn
+    const before = w.manaTribes.map(m => m.available)
+    campaignRules(w)
+    const changes = w.manaTribes.map((m, i) => m.available - before[i])
+    if (changes.some(Boolean)) credits.push([turn, ...changes])
+  }
+  assert.deepEqual(credits, [
+    [15, 500, 0, 0, 0],
+    [31, 500, 0, 0, 0],
+    [47, 500, 0, 0, 0],
+  ])
+  assert.equal(w.manaWorld.spells[0].available, 0)
 })
 
 test('00431040 schedules the oldest first list with a pinned tail and five cosmetic draws', () => {
