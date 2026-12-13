@@ -16,7 +16,8 @@ The selected HUD button, spell pointer and building plan continue to communicate
 targeting. A persistent screen-reader status gives the action, applicable rotation
 hint and cancellation controls. [Placement](building-placement-controls.md) and
 [release tracing](tooltip-release.md) cover the default binding and the distinction
-between building and spell cancellation. Escape remains the browser shortcut.
+between building and spell cancellation. In campaign play Escape cancels targeting. In the Tutorial it opens the menu.
+Space activates a focused button and rotates a plan with battlefield focus.
 English 546 and 548 describe the panels and world actions in the tutorial. The
 absence of a matching top-strip literal alone would not prove the native layout.
 

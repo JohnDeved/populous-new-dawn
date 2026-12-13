@@ -84,8 +84,8 @@ export default async function ({ page, output }) {
     assert.equal(
       await status.textContent(),
       mode === 'hut'
-        ? 'Choose where to build Hut. Space rotates the plan. Right-click or press Escape to cancel.'
-        : 'Choose where to cast Blast. Right-click or press Escape to cancel.'
+        ? 'Choose where to build Hut. With battlefield focus, Space rotates the plan. Right-click the battlefield or press Escape to cancel.'
+        : 'Choose where to cast Blast. Right-click the battlefield or press Escape to cancel.'
     )
     const before = await inspect()
     await page.screenshot({ path: join(output, mode + '.png') })
@@ -122,5 +122,27 @@ export default async function ({ page, output }) {
     assert.equal(after.shots, before.shots)
     assert.equal(after.paused, false)
   }
-  return { hover, rows }
+  // Enter leaves the activating button focused. Space belongs to that button
+  // until the player returns focus to the battlefield.
+  await hut.focus()
+  await page.keyboard.press('Enter')
+  await expect(hut).toBeFocused()
+  assert.equal((await inspect()).mode, 'hut')
+  await expect(status).toContainText('With battlefield focus, Space rotates the plan.')
+  const direction = (await inspect()).direction
+  await page.keyboard.press('Space')
+  const off = await inspect()
+  assert.equal(off.mode, null)
+  assert.equal(off.direction, direction)
+  await expect(status).toBeEmpty()
+  await page.keyboard.press('Enter')
+  await page.locator('.world-viewport canvas.battlefield').focus()
+  await page.keyboard.press('Space')
+  const rotated = await inspect()
+  assert.equal(rotated.mode, 'hut')
+  assert.notEqual(rotated.direction, direction)
+  assert.equal(rotated.paused, false)
+  await page.keyboard.press('Escape')
+  await expect(status).toBeEmpty()
+  return { hover, rows, keyboard: { off, rotated } }
 }

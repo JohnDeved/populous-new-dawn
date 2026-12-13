@@ -48,6 +48,8 @@ try {
     await page.evaluate(({c,id})=>{
       const s=window.testScene,w=s.world
       w.mode=c.selected?id:null;w.shots[id]=c.stock;w.giftCounts[id]=c.gifts
+      // Gift history and the native stock marker are distinct in current games.
+      w.giftStocks[id]=c.gifts
       // The HUD reads native per-model charge progress (manaTribes[player].spellProgress).
       w.charging=c.charging;w.manaTribes[w.manaWorld.playerTribe].spellProgress[c.model]=c.progress;s.onChange()
     },{c,id})

@@ -1541,8 +1541,11 @@ export default function Home() {
         {world.mode && (
           <>
             Choose where to {SPELLS.some(s => s.id === world.mode) ? 'cast' : 'build'} {modeName}.
-            {Object.hasOwn(world.buildingDirections, world.mode) && ' Space rotates the plan.'}
-            {' Right-click or press Escape to cancel.'}
+            {Object.hasOwn(world.buildingDirections, world.mode) &&
+              ' With battlefield focus, Space rotates the plan.'}
+            {world.outcome.level === tutorialLevel
+              ? ' Right-click the battlefield or select the same tool again to cancel.'
+              : ' Right-click the battlefield or press Escape to cancel.'}
           </>
         )}
       </p>

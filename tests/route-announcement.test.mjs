@@ -7,9 +7,10 @@ import {renderToStaticMarkup} from 'react-dom/server'
 import {ROUTE_FAILURE_TEXT} from '../app/world-rules.ts'
 
 const source=ts.createSourceFile('page.tsx',readFileSync(new URL('../app/page.tsx',import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX)
-let announcement
+let announcement, targetStatus
 function visit(node){
  if(ts.isJsxElement(node)&&node.openingElement.attributes.properties.some(a=>ts.isJsxAttribute(a)&&a.name.getText(source)==='data-route-announcement'))announcement=node
+ if(ts.isJsxElement(node)&&node.openingElement.attributes.properties.some(a=>ts.isJsxAttribute(a)&&a.name.getText(source)==='data-target-announcement'))targetStatus=node
  ts.forEachChild(node,visit)
 }
 visit(source);assert.ok(announcement,'Actual Home must retain a route live region')
@@ -26,4 +27,25 @@ test('actual Home keeps a hidden persistent route status region and renews reque
  assert.doesNotMatch(renderToStaticMarkup(render(true,{routeNotice:null})),/One or more/)
  const css=readFileSync(new URL('../app/globals.css',import.meta.url),'utf8'),rule=css.match(/\.game-a11y-status\{([^}]+)\}/)?.[1]
  assert.ok(rule);for(const part of ['width:1px','height:1px','overflow:hidden','clip-path:inset(50%)','pointer-events:none'])assert.ok(rule.includes(part))
+})
+
+test('targeting guidance respects Tutorial Escape ownership and keyboard focus', () => {
+  const jsx = ts.transpileModule(
+    `function target(world,modeName){return ${targetStatus.getText(source)}}`,
+    { compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React } }
+  ).outputText
+  const renderTarget = new Function('React', 'SPELLS', 'tutorialLevel', `${jsx};return target`)(
+    React, [{ id: 'blast' }], 79
+  )
+  const text = (mode, level) => renderToStaticMarkup(
+    renderTarget({ mode, outcome: { level }, buildingDirections: { hut: 0 } }, mode)
+  )
+  assert.doesNotMatch(text(null, 1), /cancel|rotate/i)
+  assert.match(text('hut', 1), /With battlefield focus, Space rotates the plan/)
+  assert.match(text('blast', 1), /Escape to cancel/)
+  assert.doesNotMatch(text('blast', 1), /rotate/)
+  for (const mode of ['hut', 'blast']) {
+    assert.match(text(mode, 79), /Right-click the battlefield or select the same tool again to cancel/)
+    assert.doesNotMatch(text(mode, 79), /Escape/)
+  }
 })
