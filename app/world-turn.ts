@@ -498,9 +498,13 @@ export function tick(w: World, dt: number, observer?: TurnObserver, metrics?: { 
 }
 // 004fb270 clones in link order on completion or a forced visit. A model-9
 // decoration is represented by its paired head mesh in the browser.
-function releaseTutorialLinks(w: World, head: Shrine) {
+function releaseTutorialLinks(
+  w: World,
+  head: Shrine,
+  terrain?: (link: ReturnType<typeof tutorialLinks>[number]) => void
+) {
   const slot = head.triggerSlot
-  if (slot === undefined || ![42, 43, 44, 45, 112].includes(slot)) return
+  if (slot === undefined || ![42, 43, 44, 45, 112, 113].includes(slot)) return
   for (const o of tutorialLinks(slot)) {
     if (o.type === 6 && o.model === 6) {
       w.shrines.push(tutorialObelisk(w, o))
@@ -514,6 +518,9 @@ function releaseTutorialLinks(w: World, head: Shrine) {
       fx.duration = Infinity
       fx.height = target.h / 45
       stepTeleport(w, fx)
+    } else if (o.type === 7 && (o.model === 31 || o.model === 23)) {
+      if (!terrain) throw new Error('Missing Tutorial terrain handler')
+      terrain(o)
     } else if (o.type === 1 || o.type === 2) {
       const pending = w.tutorialTemplates!,
         index = pending.indexOf(o.index)
@@ -664,6 +671,44 @@ function stepTurn(w: World, metrics?: { steps: number }) {
     queueTerrain(w.land, cell, 6, 1, terrainTextures)
     terrainCenters.push({ cell, radius: 6 })
   }
+  function advanceFlatten(fx: Effect, flatten: Flatten, immediate = false) {
+    const alive = stepFlatten(w.land, flatten, {
+      orbit: (position, sunlight) => {
+        const orbit = effect(w, 'trail', browserPosition(position))
+        orbit.sprite = { sequence: 'sparkle', frame: 0, fixed: true }
+        orbit.height = position.h / 45
+        orbit.duration = Infinity
+        if (sunlight) registerTerrainLight(w, orbit, 1)
+        return orbit.id
+      },
+      sparkle: position => {
+        // 0x512700 allocates effect 61: draw 46/HFX1294, as the level-start wave.
+        const sparkle = animateEffectSprite(effect(w, 'trail', browserPosition(position)), 46, 1294)
+        sparkle.sprite = { sequence: 'hit', frame: 0 }
+        sparkle.height = position.h / 45
+        sparkle.duration = 6 / TURNS_PER_SECOND
+      },
+      move: (id, position) => {
+        const orbit = w.effects.find(f => f.id === id)!
+        moveVisual(orbit, position)
+      },
+      remove: id => {
+        const orbit = w.effects.find(f => f.id === id)
+        if (orbit) orbit.duration = orbit.age
+      },
+      terrain: cell => {
+        queueTerrain(w.land, cell, 6, 1, terrainTextures)
+        const center = {
+          cell,
+          radius: 6,
+          notifiedPeople: (flattenedPeople ??= new Set<number>()),
+        }
+        terrainCenters.push(center)
+        if (immediate) notifyHeightChanges(w, [center])
+      },
+    })
+    if (!alive) fx.duration = fx.age
+  }
   const advanceErosion = (
     fx: Effect,
     erosion: Erosion,
@@ -674,6 +719,17 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       terrain,
     })
     if (!alive) fx.duration = fx.age
+  }
+  function releaseErosion(target: Point) {
+    const erosion = effect(w, 'erosion', target)
+    erosion.erosion = createErosion(nativePosition(w, target))
+    erosion.duration = Infinity
+    // The head processes each cloned reward before allocating its next link.
+    advanceErosion(erosion, erosion.erosion, cell => {
+      queueErosionTerrain(cell)
+      notifyHeightChanges(w, [{ cell, radius: 6 }])
+    })
+    return erosion
   }
   // A dropped log visits before its older Tornado. A pre-existing log visits after a newer cast.
   let retiredTimber = false
@@ -764,46 +820,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       moveVisual(fx, fx.animation)
       if (!alive) fx.duration = fx.age
     }
-    if (fx.flatten) {
-      const alive = stepFlatten(w.land, fx.flatten, {
-        orbit: (position, sunlight) => {
-          const orbit = effect(w, 'trail', browserPosition(position))
-          orbit.sprite = { sequence: 'sparkle', frame: 0, fixed: true }
-          orbit.height = position.h / 45
-          orbit.duration = Infinity
-          if (sunlight) registerTerrainLight(w, orbit, 1)
-          return orbit.id
-        },
-        sparkle: position => {
-          // 0x512700 allocates effect 61: draw 46/HFX1294, as the level-start wave.
-          const sparkle = animateEffectSprite(
-            effect(w, 'trail', browserPosition(position)),
-            46,
-            1294
-          )
-          sparkle.sprite = { sequence: 'hit', frame: 0 }
-          sparkle.height = position.h / 45
-          sparkle.duration = 6 / TURNS_PER_SECOND
-        },
-        move: (id, position) => {
-          const orbit = w.effects.find(f => f.id === id)!
-          moveVisual(orbit, position)
-        },
-        remove: id => {
-          const orbit = w.effects.find(f => f.id === id)
-          if (orbit) orbit.duration = orbit.age
-        },
-        terrain: cell => {
-          queueTerrain(w.land, cell, 6, 1, terrainTextures)
-          terrainCenters.push({
-            cell,
-            radius: 6,
-            notifiedPeople: (flattenedPeople ??= new Set<number>()),
-          })
-        },
-      })
-      if (!alive) fx.duration = fx.age
-    }
+    if (fx.flatten) advanceFlatten(fx, fx.flatten)
     if (fx.erosion) advanceErosion(fx, fx.erosion)
     if (fx.earthquake) {
       const alive = stepEarthquake(w.land, fx.earthquake, w, {
@@ -1086,16 +1103,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         bridge.duration = Infinity
         w.stats.bridges++
       } else if (shrine.kind === 'erosionEffect') {
-        for (const target of shrine.effectTargets ?? [shrine.effectTarget!]) {
-          const erosion = effect(w, 'erosion', target)
-          erosion.erosion = createErosion(nativePosition(w, target))
-          erosion.duration = Infinity
-          // The head processes each cloned reward before allocating its next link.
-          advanceErosion(erosion, erosion.erosion, cell => {
-            queueErosionTerrain(cell)
-            notifyHeightChanges(w, [{ cell, radius: 6 }])
-          })
-        }
+        for (const target of shrine.effectTargets ?? [shrine.effectTarget!]) releaseErosion(target)
       } else if (shrine.kind === 'flattenEffect') {
         const flatten = effect(w, 'flatten', shrine.effectTarget!)
         flatten.flatten = createFlatten(w.land, nativePosition(w, shrine.effectTarget!))
@@ -1107,8 +1115,22 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         volcano.team = 'blue'
         volcano.duration = Infinity
       } else if (shrine.kind === 'linkedEffects') {
-        if (w.outcome.level === tutorialLevel && shrine.triggerSlot === 112)
-          releaseTutorialLinks(w, shrine)
+        if (
+          w.outcome.level === tutorialLevel &&
+          (shrine.triggerSlot === 112 || shrine.triggerSlot === 113)
+        )
+          releaseTutorialLinks(w, shrine, link => {
+            // 004ed700 visits each cloned effect before the next allocation.
+            if (link.model === 23) {
+              releaseErosion(link).team = teamForTribe(link.owner)
+            } else {
+              const fx = effect(w, 'flatten', link)
+              fx.duration = Infinity
+              fx.team = teamForTribe(link.owner)
+              fx.flatten = createFlatten(w.land, nativePosition(w, link))
+              advanceFlatten(fx, fx.flatten, true)
+            }
+          })
         if (shrine.rewardMana !== undefined) {
           const gift = createGift(w, 'mana', shrine.effectTarget ?? shrine, shrine.rewardModel)
           gift.amount = shrine.rewardMana

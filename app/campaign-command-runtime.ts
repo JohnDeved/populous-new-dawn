@@ -854,7 +854,8 @@ export function campaignRules(w: World) {
             // opens the training lesson and forces marker 1.
             // 004919e0 credits Blue available mana on this EVERY phase.
             ...script.codes.slice(340, 347),
-            ...script.codes.slice(1017, 1158),
+            // The Warrior and school counts gate the next tour, marker 2 and message 42.
+            ...script.codes.slice(936, 1158),
             ...script.codes.slice(1568, 1640),
             1004,
             // CPSCR057 EVERY 15 + 7. The head query guards the three

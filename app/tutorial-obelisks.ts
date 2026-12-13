@@ -80,30 +80,32 @@ export function validTutorialTemplates(w: World) {
     )
       return false
   }
-  const training = w.shrines.filter(s => s.triggerSlot === 112)
-  if (training.length !== 1) return false
-  const [school] = training
-  if (
-    school.kind !== 'linkedEffects' ||
-    school.linkedShrine !== undefined ||
-    school.enabled !== true ||
-    // Marker 1 forces and consumes this trigger within a single turn.
-    school.forced !== (school.uses === 1) ||
-    (school.uses !== 0 && school.uses !== 1) ||
-    school.active !== (school.uses === 0) ||
-    school.remaining !== 1 - school.uses
-  )
+  // Each lesson forces and consumes its trigger within a single turn.
+  const spent = new Set<number>()
+  for (const slot of [112, 113]) {
+    const triggers = w.shrines.filter(s => s.triggerSlot === slot)
+    if (triggers.length !== 1) return false
+    const [trigger] = triggers
+    if (
+      trigger.kind !== 'linkedEffects' ||
+      trigger.linkedShrine !== undefined ||
+      trigger.enabled !== true ||
+      trigger.forced !== (trigger.uses === 1) ||
+      (trigger.uses !== 0 && trigger.uses !== 1) ||
+      trigger.active !== (trigger.uses === 0) ||
+      trigger.remaining !== 1 - trigger.uses
+    )
+      return false
+    if (trigger.uses) spent.add(slot)
+  }
+  if (spent.has(112) && !w.shrines.some(s => s.triggerSlot === 44 && s.uses === 1)) return false
+  const visit = w.ai?.variables?.[36]
+  if (!Number.isInteger(visit) || visit < 0 || visit > 5 || spent.has(113) !== (visit === 5))
     return false
-  if (school.uses && !w.shrines.some(s => s.triggerSlot === 44 && s.uses === 1)) return false
   const settlement = w.shrines.some(s => s.triggerSlot === 45 && s.uses === 1)
   const expected = new Set<number>()
   for (const o of missionData(tutorialLevel).level.objects) {
-    if (
-      o.type !== 6 ||
-      o.model !== 6 ||
-      (settlement && o.index === 45) ||
-      (school.uses === 1 && o.index === 112)
-    )
+    if (o.type !== 6 || o.model !== 6 || (settlement && o.index === 45) || spent.has(o.index))
       continue
     for (const linked of tutorialLinks(o.index))
       if (linked.type === 1 || linked.type === 2) expected.add(linked.index)
