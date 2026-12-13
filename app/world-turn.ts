@@ -1,4 +1,5 @@
 import { stepClearanceLifecycle } from './removable-clearance.ts'
+import { shrineRiseOffset } from './stone-head-rise.ts'
 import { requestAngelStrikePresentation } from './angel-presentation.ts'
 import { processSpyDiscovery } from './live-spy-discovery.ts'
 import { grantLinkedBoatReward } from './vehicle-reward.ts'
@@ -324,6 +325,7 @@ import {
 import {
   collisionWorld,
   enterLiveCombat,
+  stepLiveFallingRest,
   stepLivePhysics,
   stepLiveCasting,
   stepLivePersonHealth,
@@ -617,7 +619,9 @@ function stepTurn(w: World, metrics?: { steps: number }) {
   // New effects are inserted before the current native list cursor. Their next
   // scheduled visit is on the following turn; a producer can also process immediately.
   const effectCount = w.effects.length,
-    terrainCenters: { cell: number; radius: number }[] = []
+    terrainCenters: { cell: number; radius: number; notifiedPeople?: Set<number> }[] = []
+  // Native units reached by a Flatten terrain callback on this turn only.
+  let flattenedPeople: Set<number> | undefined
   const quakeTerrain: { cell: number; radius: number }[] = []
   const queueErosionTerrain = (cell: number) => {
     queueTerrain(w.land, cell, 6, 1, terrainTextures)
@@ -753,7 +757,11 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         },
         terrain: cell => {
           queueTerrain(w.land, cell, 6, 1, terrainTextures)
-          terrainCenters.push({ cell, radius: 6 })
+          terrainCenters.push({
+            cell,
+            radius: 6,
+            notifiedPeople: (flattenedPeople ??= new Set<number>()),
+          })
         },
       })
       if (!alive) fx.duration = fx.age
@@ -943,6 +951,11 @@ function stepTurn(w: World, metrics?: { steps: number }) {
   w.wood = w.trees.reduce((s, t) => s + Math.floor(t.logs), 0)
   const retiredVehicleHeads = new Set<number>()
   for (const shrine of w.shrines) {
+    if (shrine.riseStartTurn !== undefined) {
+      // 004a8950 requests positional cue 0x9f every 32nd visit while rising.
+      if (shrineRiseOffset(shrine, w.turn) === 0) delete shrine.riseStartTurn
+      else if (((w.turn - shrine.riseStartTurn) >>> 0) % 32 === 31) sound(w, 0x9f, shrine)
+    }
     const previousUsesRemaining = shrine.remaining
     if (shrine.kind === 'vault') stepVaultDescent(w, shrine)
     else stepWorshipHead(shrine)
@@ -1102,7 +1115,19 @@ function stepTurn(w: World, metrics?: { steps: number }) {
           })
         if (shrine.linkedShrine) {
           // Current checkpoints can retain shared/cyclic links to an already live owner.
-          if (!w.shrines.includes(shrine.linkedShrine)) w.shrines.push(shrine.linkedShrine)
+          const linked = shrine.linkedShrine
+          if (!w.shrines.includes(linked)) {
+            w.shrines.push(linked)
+            // Authored trigger 305 releases scenery 306 and the paired worship trigger 303.
+            if (
+              w.outcome.level === 23 &&
+              shrine.triggerSlot === 305 &&
+              linked.triggerSlot === 303 &&
+              linked.kind === 'linkedEffects' &&
+              linked.model === 45
+            )
+              linked.riseStartTurn = w.turn
+          }
           delete shrine.linkedShrine
         }
       } else if (shrine.kind === 'boat') {
@@ -1450,6 +1475,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         else stepLivePerson(w, u)
         continue
       }
+      if (flattenedPeople?.has(u.id) && stepLiveFallingRest(w, u)) continue
       if (!u.native?.vehicle && !supportsFollower(w, u)) {
         u.hp = 0
         continue

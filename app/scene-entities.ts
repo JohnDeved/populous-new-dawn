@@ -69,6 +69,7 @@ import { nativeUnitDraw } from './unit-kinds.ts'
 import { originalVehicleMesh, originalVehicleUV } from './vehicle-appearance.ts'
 import { initializeStoneHead, stoneHeadFrame, stoneHeadPositions } from './stone-head-animation.ts'
 import { stoneHeadAngle } from './stone-head-orientation.ts'
+import { shrineRiseOffset } from './stone-head-rise.ts'
 import { stoneHead149Model } from './stone-head-149.ts'
 import { originalTrainingHutObject } from './training-hut-appearance.ts'
 import { shamanAppearance, shamanNativeDirections } from './shaman-appearance.ts'
@@ -1117,7 +1118,12 @@ export function updateShrinesFrame(scene: GameScene) {
   for (const shrine of scene.world.shrines) {
     const entry = scene.shrineMeshes.get(shrine.id)
     if (!entry) continue
-    scene.locate(entry.g, shrine, shrine.descent && shrine.descent.height / 45)
+    const rise = shrineRiseOffset(shrine, scene.world.turn)
+    scene.locate(
+      entry.g,
+      shrine,
+      rise ? scene.y(shrine) + rise / 45 : shrine.descent && shrine.descent.height / 45
+    )
     if (shrine.kind === 'vault')
       updateWaveShake(
         entry.g,

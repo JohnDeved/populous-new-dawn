@@ -284,6 +284,8 @@ export type Shrine = Point &
   WorshipState & {
     triggerSlot?: number
     verifiedDecorationSlot?: number | null
+    // First linked release turn while the successor Stone Head rises.
+    riseStartTurn?: number
     id: number
     kind:
       | Spell
