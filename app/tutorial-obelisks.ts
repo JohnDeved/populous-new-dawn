@@ -1,3 +1,4 @@
+import constants from './original-constants.json' with { type: 'json' }
 import { missionData, tutorialLevel, type Mission } from './mission-data.ts'
 import { TURNS_PER_SECOND } from './world-rules.ts'
 import type { Point, Shrine, World } from './world-types.ts'
@@ -172,7 +173,7 @@ function validStoneLesson(w: World) {
     49: ready,
   } = w.ai.variables
   const first = w.tutorialStoneRead
-  if (!validTotemLesson(w, stage)) return false
+  if (!validTotemLesson(w, stage) || !validTutorialBridge(w)) return false
   if (
     stage !== 0 &&
     (section !== 0 ||
@@ -194,6 +195,43 @@ function validStoneLesson(w: World) {
     return false
   const elapsed = w.turn - 1 - first
   return (elapsed < 32 ? stage === 1 : stage >= 2 && stage <= 5) && delay === (elapsed < 16 ? 1 : 2)
+}
+
+// Tutorial has one Landbridge producer. 004fb270 processes the
+// authored effect immediately. The next 62 visits run before worship.
+// Validate the cached crossing as well as the endpoints. A bad direction
+// can make the wrapped row loop miss its end cell forever.
+function validTutorialBridge(w: World) {
+  const effects = w.effects.filter(f => f.bridge || f.kind === 'bridge')
+  const { worshipped, heightStep } = w.tutorialTower ?? {}
+  if (worshipped === undefined) return heightStep === undefined && !effects.length
+  if (!Number.isSafeInteger(heightStep)) return false
+  const visit = w.turn - worshipped + 1
+  if (visit >= constants.LAND_BRIDGE_DURATION - 1) return effects.length === 0
+  if (effects.length !== 1) return false
+  const [fx] = effects
+  const b = fx.bridge
+  // LEVL2079 effect 72 crosses the seam from (35,7) to (35,-9).
+  // check-native-authored-bridges.py checks these decoded positions.
+  return (
+    fx.kind === 'bridge' &&
+    fx.team === 'blue' &&
+    fx.duration === Infinity &&
+    Number.isFinite(fx.age) &&
+    fx.age >= 0 &&
+    b?.turn === visit &&
+    b.start?.x === 11008 &&
+    b.start?.y === 61696 &&
+    b.target?.x === 11008 &&
+    b.target?.y === 256 &&
+    b.startCell === 61482 &&
+    b.endCell === 42 &&
+    b.alongY === true &&
+    b.direction === 2 &&
+    b.crossStep === 0 &&
+    b.heightStep === heightStep &&
+    b.raiseWater === true
+  )
 }
 
 // The victory poll forces marker 146. After one silent visit the

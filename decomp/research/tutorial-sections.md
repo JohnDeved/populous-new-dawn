@@ -487,7 +487,10 @@ hidden trigger nor the Totem was present.
   The store tests carry both player routes through work 9 of 10,
   the initial bridge visit, the next use poll and the end of the effect.
   The save validator uses the victory and prayer turns to distinguish
-  a pending poll from a stale or repeated request.
+  a pending poll from a stale or repeated request. It checks the
+  controller at visits 1–62 against the authored crossing, prayer turn
+  and original rise per row. Visit 63 removes the effect. A mid-flight
+  reload must match all final heights of an uninterrupted replay.
 - [Authored bridge probe](authored-bridge-origins.md) now checks Tutorial
   too. Run `python -B scripts/check-native-authored-bridges.py <exe>`
   with `--tutorial-browser <native-terrain.json>` for the optional

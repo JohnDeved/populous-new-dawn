@@ -655,7 +655,7 @@ async function checkStoneHead(store, rejectSaved) {
   assert.equal(w.ai.variables[33], 1)
   assert.equal(w.ai.variables[30], 4)
   assert.equal(w.stats.bridges, bridges + 1)
-  const fx = w.effects.find(f => f.bridge).bridge
+  const fx = activeBridge(w).bridge
   assert.equal(fx.turn, 1)
   assert.deepEqual(fx.start, { x: 11008, y: 61696 })
   assert.deepEqual(fx.target, { x: 11008, y: 256 })
@@ -674,6 +674,7 @@ async function checkStoneHead(store, rejectSaved) {
   )
   w = await reload(store)
   if (rejectSaved) {
+    await rejectBridgeChanges(rejectSaved)
     await rejectSaved(s => s.tutorialTemplates.push(79))
     await rejectSaved(s => (head(s, 70).remaining = 1))
     await rejectSaved(s => (s.ai.variables[33] = 0))
@@ -693,7 +694,18 @@ async function checkStoneHead(store, rejectSaved) {
     })
   }
   const vault = message().serial
+  until(w, () => w.effects.some(f => f.bridge?.turn === 32))
+  // Reload in flight and compare the remaining controller lifetime and
+  // every final height against the same uninterrupted game.
+  const continuous = structuredClone(w)
+  until(continuous, () => !continuous.effects.some(f => f.bridge))
+  w = await reload(store)
+  if (rejectSaved) await rejectBridgeChanges(rejectSaved)
   until(w, () => !w.effects.some(f => f.bridge))
+  assert.equal(w.turn, w.tutorialTower.worshipped + 62)
+  assert.equal(w.turn, continuous.turn)
+  assert.deepEqual(w.land.heights, continuous.land.heights)
+  w = await reload(store)
   assert.equal(w.stats.bridges, bridges + 1)
   assert.equal(message().serial, vault)
   assert.equal(head(w, 70).uses, 1)
@@ -702,6 +714,18 @@ async function checkStoneHead(store, rejectSaved) {
     newBraves().map(u => u.id),
     ids
   )
+}
+
+const activeBridge = s => s.effects.find(f => f.bridge)
+
+async function rejectBridgeChanges(rejectSaved) {
+  await rejectSaved(s => s.effects.splice(s.effects.indexOf(activeBridge(s)), 1))
+  await rejectSaved(s => s.effects.push(structuredClone(activeBridge(s))))
+  await rejectSaved(s => activeBridge(s).bridge.turn++)
+  await rejectSaved(s => (activeBridge(s).bridge.direction = 0))
+  await rejectSaved(s => (activeBridge(s).bridge.endCell ^= 256))
+  await rejectSaved(s => activeBridge(s).bridge.target.y++)
+  await rejectSaved(s => activeBridge(s).bridge.heightStep++)
 }
 
 // Continue from the existing Warrior instruction in both Brave replays.

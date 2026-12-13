@@ -1135,6 +1135,8 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         // Slot 70 links the bridge first, then three Red Braves.
         if (w.outcome.level === tutorialLevel && shrine.triggerSlot === 70) {
           w.tutorialTower!.worshipped = w.turn
+          // The terrain input changes after the first visit.
+          w.tutorialTower!.heightStep = bridge.bridge.heightStep
           releaseTutorialLinks(w, shrine, releaseTutorialTerrain)
         }
       } else if (shrine.kind === 'erosionEffect') {
