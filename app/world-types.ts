@@ -505,8 +505,11 @@ export type World = {
   messages: MessageState
   flyby: Flyby
   drawMode: number
+  /** Authored person and building slots held back until their trigger fires. */
+  tutorialTemplates?: number[]
   tutorialHighlight?: 41
-  tutorialPanelRequest?: 'followers'
+  tutorialPanelRequest?: 'followers' | 'spells'
+  tutorialCameraRequest?: { x: number; y: number; angle: number }
   inputMask: number
   lastMessage: number
   campaignTimer: number | null

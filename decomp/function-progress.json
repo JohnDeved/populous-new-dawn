@@ -8244,9 +8244,11 @@
         "decomp/research/tutorial-first-lesson.md",
         "scripts/check-native-tutorial-highlight.py",
         "tests/tutorial.test.mjs",
-        "scripts/check-browser-tutorial.mjs"
+        "scripts/check-browser-tutorial.mjs",
+        "decomp/research/tutorial-sections.md",
+        "tests/tutorial-obelisks.test.mjs"
       ],
-      "limits": "The welcome requests Followers once. Two original HUD draws dispatch the same 24 task cells shown on the browser route. Later lesson execution, operands 0 and 1 in the browser, and final original pixels remain unverified."
+      "limits": "The welcome requests Followers once. Two original HUD draws dispatch the same 24 task cells shown on the browser route. The third Obelisk requests Spells once. Operand 0, later lesson bodies and final original pixels remain unverified."
     },
     {
       "address": "00493230",
@@ -13627,17 +13629,20 @@
     {
       "address": "004edf50",
       "status": "partial",
-      "scope": "Keep the authored Mission 3 linked Erosion template dormant on startup and before completing the shrine.",
+      "scope": "Keep Mission 3 Erosion and Tutorial linked people and buildings dormant until activation",
       "sources": [
         "app/world-initialization.ts",
-        "app/world-turn.ts"
+        "app/world-turn.ts",
+        "app/tutorial-obelisks.ts"
       ],
       "evidence": [
         "decomp/generated/004edf50.c",
         "decomp/research/erosion-activation.md",
-        "tests/erosion-shrine-activation.test.mjs"
+        "tests/erosion-shrine-activation.test.mjs",
+        "decomp/research/tutorial-sections.md",
+        "tests/tutorial-obelisks.test.mjs"
       ],
-      "limits": "Accepted original startup trace retains authored model 23 at [63744,35072], state 0 and countdown 64 with unchanged terrain before activation. Live mission retains same linked authored location as recipe data, does not schedule an Erosion before completion and schedules one through the actual ordinary head path after controlled completion. Not native physical record, raw flags, chain unlinking, renderer or first activation timing credit."
+      "limits": "Accepted original startup trace retains authored model 23 at [63744,35072], state 0 and countdown 64 with unchanged terrain before activation. Live mission retains same linked authored location as recipe data, does not schedule an Erosion before completion and schedules one through the actual ordinary head path after controlled completion. Not native physical record, raw flags, chain unlinking, renderer or first activation timing credit. The Tutorial retains 24 pending slots and releases seven on head 45. Remaining Tutorial groups are unverified."
     },
     {
       "address": "004ee190",
@@ -15072,16 +15077,19 @@
     {
       "address": "004fb270",
       "status": "partial",
-      "scope": "Advance the authored Mission 1 bridge head to its first timed gift",
+      "scope": "Advance the Mission 1 bridge head and release the first Tutorial Obelisk choices",
       "sources": [
         "app/worship.ts",
-        "app/world-turn.ts"
+        "app/world-turn.ts",
+        "app/tutorial-obelisks.ts"
       ],
       "evidence": [
         "decomp/generated/004fb270.c",
-        "tests/live-authored-worship.test.mjs"
+        "tests/live-authored-worship.test.mjs",
+        "decomp/research/tutorial-sections.md",
+        "tests/tutorial-obelisks.test.mjs"
       ],
-      "limits": "Ordinary turns sample the local Brave, complete one work threshold and allocate a Blue bridge gift; departure clears the sampled count without a second gift. Other trigger families, native object ownership and rendered panel behavior are not established."
+      "limits": "Ordinary turns sample the local Brave, complete one work threshold and allocate a Blue bridge gift; departure clears the sampled count without a second gift. Other trigger families, native object ownership and rendered panel behavior are not established. Tutorial head 42 requests three paired heads in link order with intercepted allocation and copying."
     },
     {
       "address": "004fbf40",
@@ -16307,16 +16315,19 @@
     {
       "address": "00515180",
       "status": "partial",
-      "scope": "Visit the Teleport controller and relocate the tribe Shaman in the lowest nonnegative band",
+      "scope": "Visit Teleport and relocate the tribe Shaman on Mission 6 and the three Tutorial routes",
       "sources": [
         "app/spell-effects-runtime.ts",
-        "app/world-turn.ts"
+        "app/world-turn.ts",
+        "app/scene-effects.ts"
       ],
       "evidence": [
         "decomp/generated/00515180.c",
-        "tests/live-authored-spell-dispatch.test.mjs"
+        "tests/live-authored-spell-dispatch.test.mjs",
+        "decomp/research/tutorial-sections.md",
+        "tests/tutorial-obelisks.test.mjs"
       ],
-      "limits": "Mission 6 casts with supplied spell stock and performs ordinary world visits: first-visit sparkle, 12th-visit relocation of the embedded live Shaman and 81 spark requests. The witness does not establish campaign availability, other height bands, occupied destinations, vehicle transitions, or renderer behavior."
+      "limits": "Mission 6 casts with supplied spell stock and performs ordinary world visits: first-visit sparkle, 12th-visit relocation of the embedded live Shaman and 81 spark requests. Tutorial links use visit 9 or 12 with a separate first-visit sparkle. The five-band native probe supplies height and intercepts movement. Occupied destinations, vehicles and exact original pixels remain unverified."
     },
     {
       "address": "00515650",

@@ -1,3 +1,5 @@
+import { tutorialLevel } from './mission-data.ts'
+import { tutorialLinks, tutorialObelisk } from './tutorial-obelisks.ts'
 import { stepClearanceLifecycle } from './removable-clearance.ts'
 import { shrineRiseOffset } from './stone-head-rise.ts'
 import { requestAngelStrikePresentation } from './angel-presentation.ts'
@@ -42,6 +44,7 @@ import {
   buildingBlocksStep,
   rotateBuildingPlan,
   prepareBuildingSite,
+  addBuilding,
 } from './construction-runtime.ts'
 import {
   atBuildingEntrance,
@@ -470,7 +473,7 @@ import {
   type VaultTask,
 } from './vault.ts'
 import rules from './original-rules.json' with { type: 'json' }
-import type { UnitKind } from './unit-kinds.ts'
+import { unitKindFromModel, type UnitKind } from './unit-kinds.ts'
 import { refreshSpyTowerMarkers } from './spy-tower-markers.ts'
 import { stepArmageddon } from './armageddon.ts'
 
@@ -493,6 +496,39 @@ export function tick(w: World, dt: number, observer?: TurnObserver, metrics?: { 
     observer?.afterTurn?.()
   }
 }
+// 004fb270 clones in link order after the last countdown visit. A model-9
+// decoration is represented by its paired head mesh in the browser.
+function releaseTutorialObelisk(w: World, head: Shrine) {
+  const slot = head.triggerSlot
+  if (slot === undefined || ![42, 43, 44, 45].includes(slot)) return
+  for (const o of tutorialLinks(slot)) {
+    if (o.type === 6 && o.model === 6) {
+      w.shrines.push(tutorialObelisk(w, o))
+    } else if (o.type === 7 && o.model === 88) {
+      // State 0x49 dispatches 00515180. The clone gets its first visit
+      // immediately, without a spell cast or a deduction from player stock.
+      const fx = effect(w, 'teleport', o, true),
+        target = nativePosition(w, o)
+      fx.team = teamForTribe(o.owner)
+      fx.teleport = { visits: 0, target }
+      fx.duration = Infinity
+      fx.height = target.h / 45
+      stepTeleport(w, fx)
+    } else if (o.type === 1 || o.type === 2) {
+      const pending = w.tutorialTemplates!,
+        index = pending.indexOf(o.index)
+      if (index === -1) throw new Error('Already released Tutorial template')
+      pending.splice(index, 1)
+      if (o.type === 1) addUnit(w, teamForTribe(o.owner), unitKindFromModel(o.model), o)
+      else
+        addBuilding(w, teamForTribe(o.owner), 'hut', o, true, {
+          level: o.model,
+          angle: (o.angle / 2048) * Math.PI * 2,
+        })
+    }
+  }
+}
+
 function stepTurn(w: World, metrics?: { steps: number }) {
   processSpyDiscovery(w)
   // 0x4a5590: tribe work observes the previous completed object turn.
@@ -967,6 +1003,8 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         shrine.active = false
         shrine.uses++
         sound(w, 0x70, shrine)
+        if (w.outcome.level === tutorialLevel && shrine.kind === 'inert')
+          releaseTutorialObelisk(w, shrine)
         if (shrine.kind === 'mana') {
           const gift = createGift(w, 'mana', shrine, shrine.rewardModel)
           gift.amount = shrine.rewardMana

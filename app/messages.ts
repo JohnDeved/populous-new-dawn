@@ -96,6 +96,30 @@ export function addMessage(
   return slot
 }
 
+function orderedMessages(state: MessageState) {
+  return state.slots
+    .map((message, slot) => ({ message, slot }))
+    .filter((entry): entry is { message: CampaignMessage; slot: number } => !!entry.message)
+    .sort((a, b) => b.message.age - a.message.age || a.slot - b.slot)
+    .map(entry => entry.message)
+}
+
+// 00431040 pins the last message and linearly probes occupied slots for
+// each earlier expiry. This consumes count-1 presentation draws.
+export function staggerMessageExpiry(state: MessageState, draw: () => number) {
+  const messages = orderedMessages(state),
+    count = messages.length
+  if (!count) return
+  const delays = new Uint8Array(count)
+  delays[count - 1] = count
+  for (let i = 1; i < count; i++) {
+    let slot = draw() % (count - i)
+    while (delays[slot]) slot = (slot + 1) % count
+    delays[slot] = i
+  }
+  for (const [index, message] of messages.entries()) message.lifetime = 3 * delays[index]
+}
+
 // 0x431a80 / 0x431c40, type 3. The native list is oldest-first, with slot
 // order breaking equal-age ties; each presentation visit accelerates downward.
 export function stepMessages(state: MessageState, rebound = () => {}) {
@@ -103,11 +127,7 @@ export function stepMessages(state: MessageState, rebound = () => {}) {
     const message = state.slots[slot]
     if (message && message.lifetime > 0 && --message.lifetime === 0) state.slots[slot] = null
   }
-  const messages = state.slots
-    .map((message, slot) => ({ message, slot }))
-    .filter((entry): entry is { message: CampaignMessage; slot: number } => !!entry.message)
-    .sort((a, b) => b.message.age - a.message.age || a.slot - b.slot)
-    .map(entry => entry.message)
+  const messages = orderedMessages(state)
   const damp = (speed: number) => Math.trunc(Math.imul(speed, 100) / 256)
   for (let i = 0; i < messages.length; i++) {
     const message = messages[i]

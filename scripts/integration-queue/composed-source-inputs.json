@@ -459,6 +459,7 @@
   "app/tree-growth.ts",
   "app/tree-submergence.ts",
   "app/tribe-turns.ts",
+  "app/tutorial-obelisks.ts",
   "app/tutorial-recommendation.ts",
   "app/unit-animation-source.ts",
   "app/unit-health.ts",

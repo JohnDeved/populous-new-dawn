@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { command, createWorld, tick } from '../app/model.ts'
+import { addUnit, command, createWorld, tick } from '../app/model.ts'
 import { createGameStore } from '../app/game-store.ts'
 import level from '../app/level-tutorial.ts'
 import script from '../app/original-script-tutorial.json' with { type: 'json' }
@@ -141,8 +141,10 @@ test('Tutorial advances through Shaman selection into the authored Obelisk flyby
   )
   world.flyby.flags &= ~1
   world.inputMask &= ~64
-  const brave = world.units.find(unit => unit.team === 'blue' && unit.kind === 'brave'),
-    shaman = world.units.find(unit => unit.team === 'blue' && unit.kind === 'shaman')
+  // No Blue Brave is live at startup. Supply one for the independent
+  // mode-3 admission control at the original Shaman's position.
+  const shaman = world.units.find(unit => unit.team === 'blue' && unit.kind === 'shaman'),
+    brave = addUnit(world, 'blue', 'brave', shaman)
   world.selected = [brave.id]
   assert.equal(command(world, obelisk), true)
   until(world, () => brave.work === null, 2_000)

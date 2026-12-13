@@ -1161,6 +1161,8 @@
         "decomp/research/tutorial-camera-lesson.md",
         "decomp/research/tutorial-shaman-selection.md",
         "decomp/research/tutorial-obelisk-transition.md",
+        "decomp/research/tutorial-sections.md",
+        "scripts/check-native-tutorial-expiry.py",
         "decomp/generated/00491810.c",
         "decomp/generated/00492d20.c",
         "scripts/check-static-tutorial-entry.py",
@@ -1539,6 +1541,10 @@
         {
           "path": "decomp/research/tutorial-obelisk-transition.md",
           "heading": "Native stage-5 boundary"
+        },
+        {
+          "path": "decomp/research/tutorial-sections.md",
+          "heading": "First Obelisk release"
         },
         {
           "path": "decomp/research/mission18-sky.md",

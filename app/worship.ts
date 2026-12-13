@@ -21,6 +21,14 @@ export function shamanOnlyWorshipWork(head: { mode?: number; target: number }) {
   return head.mode === 3 || (head.mode === 5 && head.target > 0)
 }
 
+// 00485b00 stores ten one-based template references in load order.
+export function worshipLinks(settings: number[]) {
+  return Array.from(
+    { length: 10 },
+    (_, i) => settings[6 + i * 2] | (settings[7 + i * 2] << 8)
+  ).filter(Boolean)
+}
+
 export function createWorship(settings: number[]): WorshipState {
   if (settings.length !== 32) throw new Error('Invalid worship settings')
   const short = (i: number) => ((settings[i] | (settings[i + 1] << 8)) << 16) >> 16

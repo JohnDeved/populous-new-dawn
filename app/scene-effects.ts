@@ -648,7 +648,7 @@ export function updateEffectsFrame(scene: GameScene) {
   let ids = effectFrameIds.get(scene)
   if (!ids) effectFrameIds.set(scene, (ids = new Set()))
   ids.clear()
-  for (const f of scene.world.effects) ids.add(f.id)
+  for (const f of scene.world.effects) if (!f.teleport) ids.add(f.id)
   for (const [id, g] of scene.fxMeshes)
     if (Number.isNaN(id) || !ids.has(id)) {
       g.removeFromParent()
@@ -656,6 +656,8 @@ export function updateEffectsFrame(scene: GameScene) {
       scene.fxMeshes.delete(id)
     }
   for (const f of scene.world.effects) {
+    // Model 88 only controls the transfer. Its first visit emits a separate sparkle.
+    if (f.teleport) continue
     let g = scene.fxMeshes.get(f.id)
     if (!g) {
       g = scene.makeFx(f)

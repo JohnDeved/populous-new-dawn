@@ -20,7 +20,8 @@ import { short } from './native-math.ts'
 import { addUnit, breedingWork, createWorldState } from './world-state.ts'
 import { isShaman, SPELLS, TURNS_PER_SECOND } from './world-rules.ts'
 import { missionData, tutorialLevel } from './mission-data.ts'
-import { createWorship } from './worship.ts'
+import { tutorialObelisk } from './tutorial-obelisks.ts'
+import { createWorship, worshipLinks } from './worship.ts'
 import { worshipAppearanceModel } from './worship-appearance.ts'
 import { ordinaryWorshipSource } from './worship-acquisition-source.ts'
 import { initializeStoneHead } from './stone-head-animation.ts'
@@ -57,20 +58,15 @@ export function createWorld(missionNumber = 1, capacityMode: CapacityMode = 'cla
   const mission = missionData(missionNumber),
     level = mission.level
   const linkedObjects = (object: (typeof level.objects)[number]) =>
-    Array.from(
-      { length: 10 },
-      (_, i) => object.settings![6 + i * 2] | (object.settings![7 + i * 2] << 8)
-    )
-      .filter(Boolean)
-      .flatMap(index => {
-        const overloaded = missionNumber === 20 && index >= 0x06ac && index <= 0x06b1
-        const linked =
-          level.objects.find(candidate => candidate.index + 1 === index) ??
-          (overloaded
-            ? level.objects.find(candidate => candidate.index + 1 === (index & 255))
-            : undefined)
-        return linked ?? []
-      })
+    worshipLinks(object.settings!).flatMap(index => {
+      const overloaded = missionNumber === 20 && index >= 0x06ac && index <= 0x06b1
+      const linked =
+        level.objects.find(candidate => candidate.index + 1 === index) ??
+        (overloaded
+          ? level.objects.find(candidate => candidate.index + 1 === (index & 255))
+          : undefined)
+      return linked ?? []
+    })
   const linkedReward = (object: (typeof level.objects)[number]): Shrine['reward'] => {
     const reward = object.settings!
     if (reward[0] === 11) return SPELLS.find(spell => spell.model === reward[1])?.id
@@ -157,6 +153,7 @@ export function createWorld(missionNumber = 1, capacityMode: CapacityMode = 'cla
       uses: 0,
     }
   }
+  const templates = new Map<number, number>()
   for (const o of level.objects) {
     admitDecoration(w, o)
     // Authored effects are primary allocations even when a linked head later
@@ -188,13 +185,23 @@ export function createWorld(missionNumber = 1, capacityMode: CapacityMode = 'cla
                       : o.model === 19
                         ? 'prison'
                         : 'hut'
-      addBuilding(w, teamForTribe(o.owner), kind, o, true, {
+      const building = addBuilding(w, teamForTribe(o.owner), kind, o, true, {
         level: kind === 'hut' ? o.model : 1,
         angle: (o.angle / 2048) * Math.PI * 2,
       })
+      if (missionNumber === tutorialLevel && linkedObjectIds.has(o.index + 1))
+        templates.set(building.id, o.index)
     }
-    if (o.type === 1)
-      addUnit(w, o.owner === 255 ? 'wild' : teamForTribe(o.owner), unitKindFromModel(o.model), o)
+    if (o.type === 1) {
+      const unit = addUnit(
+        w,
+        o.owner === 255 ? 'wild' : teamForTribe(o.owner),
+        unitKindFromModel(o.model),
+        o
+      )
+      if (missionNumber === tutorialLevel && linkedObjectIds.has(o.index + 1))
+        templates.set(unit.id, o.index)
+    }
     if (o.type === 4) {
       const point = nativePosition(w, o)
       const vehicle: Vehicle = {
@@ -238,8 +245,7 @@ export function createWorld(missionNumber = 1, capacityMode: CapacityMode = 'cla
       if (linkedObjectIds.has(o.index + 1)) continue
       if (missionNumber === tutorialLevel && o.index === 2) {
         const worship = createWorship(o.settings!),
-          linkedHead = linkedObjects(o).find(object => object.type === 6 && object.model === 6)!,
-          linkedWorship = createWorship(linkedHead.settings!)
+          linkedHead = linkedObjects(o).find(object => object.type === 6 && object.model === 6)!
         w.shrines.push({
           ...worship,
           triggerSlot: o.index,
@@ -256,29 +262,7 @@ export function createWorld(missionNumber = 1, capacityMode: CapacityMode = 'cla
           x: o.x,
           z: o.z,
           kind: 'linkedEffects',
-          linkedShrine: {
-            ...linkedWorship,
-            triggerSlot: linkedHead.index,
-            verifiedDecorationSlot: null,
-            enabled: true,
-            nextSlot: 0,
-            slotTimer: 0,
-            range: linkedHead.settings![1],
-            followers: 0,
-            forced: false,
-            mode: linkedHead.settings![0],
-            morph: null,
-            model: worshipAppearanceModel(linkedHead.settings![0]),
-            angle: ((linkedHead.angle & 2047) / 2048) * Math.PI * 2,
-            id: w.nextId++,
-            x: linkedHead.x,
-            z: linkedHead.z,
-            kind: 'inert',
-            name: 'Obelisk',
-            progress: 0,
-            duration: (linkedWorship.target * 4) / TURNS_PER_SECOND,
-            uses: 0,
-          },
+          linkedShrine: tutorialObelisk(w, linkedHead),
           name: 'Tutorial Obelisk trigger',
           progress: 0,
           duration: (worship.target * 4) / TURNS_PER_SECOND,
@@ -504,6 +488,12 @@ export function createWorld(missionNumber = 1, capacityMode: CapacityMode = 'cla
         uses: 0,
       })
     }
+  }
+  if (missionNumber === tutorialLevel) {
+    // 004edf50 runs after the authored constructors, before the first turn.
+    w.tutorialTemplates = [...templates.values()]
+    w.units = w.units.filter(unit => !templates.has(unit.id))
+    w.buildings = w.buildings.filter(building => !templates.has(building.id))
   }
   if (missionNumber === 15) {
     const prison = w.buildings.find(b => b.kind === 'prison'),
