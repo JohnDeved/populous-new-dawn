@@ -851,13 +851,26 @@ export function spellTargetError(w: World, spell: Spell, p: Point) {
 
 // 004ff090 / 004ac45b. The Tutorial explicitly teaches automatic
 // casting. Alt inverts Autocast on release, Ctrl retains targeting.
-export function tutorialLightningApproach(w: World, target: Point) {
-  return w.outcome.level === tutorialLevel && spellTargetError(w, 'lightning', target)?.code === -2
+function canApproach(w: World, spell: string): spell is 'blast' | 'lightning' {
+  return (
+    w.outcome.level === tutorialLevel &&
+    (spell === 'lightning' || (spell === 'blast' && !(w.manaWorld.gameFlags & 32)))
+  )
+}
+
+export function tutorialSpellApproach(w: World, spell: string, target: Point) {
+  return canApproach(w, spell) && spellTargetError(w, spell, target)?.code === -2
 }
 
 // 0043e8e0 case 0x6e. Capture the unsnapped target and spell byte on
 // the Shaman, independently of subsequent selection or camera changes.
-function approachLightning(w: World, u: Unit, target: Point, auto: boolean) {
+function approachSpell(
+  w: World,
+  u: Unit,
+  spell: 'blast' | 'lightning',
+  target: Point,
+  auto: boolean
+) {
   const p = u.native ?? createLivePerson(w, u)
   if (
     u.inside !== null ||
@@ -875,7 +888,7 @@ function approachLightning(w: World, u: Unit, target: Point, auto: boolean) {
   const point = nativePosition(w, target)
   p.goalX = point.x & 65535
   p.goalY = point.y & 65535
-  p.animationMode = auto ? 0x83 : 3
+  p.animationMode = (spell === 'blast' ? 2 : 3) | (auto ? 128 : 0)
   changeLivePersonState(w, u, 38)
   return true
 }
@@ -883,9 +896,10 @@ function approachLightning(w: World, u: Unit, target: Point, auto: boolean) {
 // 004d32b0 case 0x25 calls 004df670 after person physics. The
 // on-foot branch sets a direct destination once and checks range every
 // fourth person visit. Allocation waits another visit.
-export function stepTutorialLightning(w: World, u: Unit, p: LivePerson) {
+export function stepTutorialSpellApproach(w: World, u: Unit, p: LivePerson) {
   stepLivePhysics(w, u, p)
   if (p.state !== 38) return
+  const spell = (p.animationMode & 127) === 2 ? 'blast' : 'lightning'
   const point = { x: p.goalX, y: p.goalY }
   const animate = (row: number) =>
     setPersonAnimationRow(p, row, (_, object) => setLivePersonAnimation(w, p, object))
@@ -896,7 +910,7 @@ export function stepTutorialLightning(w: World, u: Unit, p: LivePerson) {
       animate(p.cargo ? 5 : 1)
       setDirectPersonDestination(w.motionRoutes, p, point)
     }
-    if (!(p.counter & 3) && !spellTargetError(w, 'lightning', browserPosition(point))) {
+    if (!(p.counter & 3) && !spellTargetError(w, spell, browserPosition(point))) {
       p.substate = p.animationMode & 128 ? 2 : 1
       p.flags2 |= 0x40000000
     }
@@ -905,8 +919,10 @@ export function stepTutorialLightning(w: World, u: Unit, p: LivePerson) {
   if (p.substate === 2) {
     if (p.flags2 & 0x40000000) {
       p.flags2 &= ~0x40000000
-      if (w.shots.lightning > 0) {
-        fireSpell(w, u, 'lightning', browserPosition(point))
+      // 004dfa25 clears the target record. Unlike an in-range Blast,
+      // an approach fires at the captured cell even if a person moves.
+      if (w.shots[spell] > 0) {
+        fireSpell(w, u, spell, browserPosition(point))
         return
       }
       p.timer = 8
@@ -948,6 +964,14 @@ export function cast(
     return false
   }
   if (w.shots[spell] <= 0) {
+    if (
+      spell === 'blast' &&
+      w.outcome.level === tutorialLevel &&
+      !(w.manaWorld.spells[0].available & 4)
+    ) {
+      tell(w, 'No Blast shots left.')
+      return false
+    }
     tell(
       w,
       spell === 'blast'
@@ -973,10 +997,9 @@ export function cast(
   const shaman = w.units.find(u => u.team === 'blue' && canOrder(u) && isShaman(u))!
   if (error) {
     if (
-      spell === 'lightning' &&
       error.code === -2 &&
-      w.outcome.level === tutorialLevel &&
-      approachLightning(w, shaman, p, !invertAutocast)
+      canApproach(w, spell) &&
+      approachSpell(w, shaman, spell, p, !invertAutocast)
     ) {
       if (!retain) w.mode = null
       return true

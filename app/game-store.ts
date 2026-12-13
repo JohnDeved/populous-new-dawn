@@ -116,7 +116,7 @@ function validMatakTimber(world: World) {
 // The only live Tutorial state 38 owner is the Blue Shaman on foot.
 // Before the first visit the saved destination still belongs to the old
 // action. After that it must agree with the captured spell target.
-function validLightningApproach(w: World) {
+function validTutorialSpellApproach(w: World) {
   for (const u of w.units) {
     const p = u.native
     if (p?.state !== 38) continue
@@ -131,13 +131,15 @@ function validLightningApproach(w: World) {
       u.inside !== null ||
       u.casting ||
       p.flags2 & 0x100000 ||
-      ![3, 0x83].includes(p.animationMode) ||
+      ![2, 3, 0x82, 0x83].includes(p.animationMode) ||
+      ((p.animationMode & 127) === 2 && w.manaWorld.gameFlags & 32) ||
       ![p.goalX, p.goalY].every(value => Number.isInteger(value) && value >= 0 && value <= 65535) ||
       !Number.isInteger(p.counter) ||
       p.counter < 0 ||
       p.counter > 255
     )
       return false
+    const auto = !!(p.animationMode & 128)
     const entering = !!(p.flags2 & 0x40000000)
     if (
       (p.substate !== 0 || !entering) &&
@@ -148,7 +150,7 @@ function validLightningApproach(w: World) {
       if (p.timer !== 0) return false
     } else if (p.substate === 2 && !entering) {
       if (
-        p.animationMode !== 0x83 ||
+        !auto ||
         !Number.isInteger(p.timer) ||
         p.timer < 1 ||
         p.timer > 7 ||
@@ -163,10 +165,9 @@ function validLightningApproach(w: World) {
           w.manaWorld.gameFlags,
           w.castingTribes[0].flags,
           { height: p.h, flags2: 0, building: null },
-          3
+          p.animationMode & 127
         )
-        if (p.animationMode !== 0x83 || positionDistance(p, { x: p.goalX, y: p.goalY }) > range)
-          return false
+        if (!auto || positionDistance(p, { x: p.goalX, y: p.goalY }) > range) return false
       }
     }
   }
@@ -219,7 +220,7 @@ function requireCurrentCheckpoint(world: World) {
     !validVaultDescent(world) ||
     !validSceneryProvenance(world) ||
     !validTutorialTemplates(world) ||
-    (world.outcome.level === tutorialLevel && !validLightningApproach(world)) ||
+    (world.outcome.level === tutorialLevel && !validTutorialSpellApproach(world)) ||
     !world.trees.every(validTimberAge) ||
     !world.trees.every(validTreeSubmergence) ||
     !(world.objectCells.heads instanceof Float64Array) ||
