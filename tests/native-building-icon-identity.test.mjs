@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { evaluatePage } from './support/follower-nearby-page.mjs'
 import { BUILDINGS } from '../app/world-rules.ts'
 import { buildingModel } from '../app/building-shapes.ts'
 
@@ -44,11 +45,13 @@ function assertPalette(page) {
   const card = page.slice(start, end)
   assert.equal(card.split('<BuildingIcon kind={b.id} />').length, 2)
   assert.doesNotMatch(card, /<HudSprite\b/)
-  const disabled = card.match(/disabled=\{([\s\S]*?)\n\s*\}\s+className=/)
+  const state = page.match(/  function buildingButtonState\([\s\S]*?\n  \}/)
+  assert.equal(card.split('{...buildingButtonState(b.id)}').length, 2)
   const pressed = card.match(/aria-pressed=\{([^\n]+)\}/)
   const click = card.match(/onClick=\{event =>\s*store\.change\(w => \{([\s\S]*?)\}\)/)
-  assert.ok(disabled && pressed && click, 'current palette owners are present')
-  const isDisabled = new Function('b', 'world', `return (${disabled[1]})`)
+  assert.ok(state && pressed && click, 'current palette owners are present')
+  const world = {}
+  const button = evaluatePage(state[0], { world, buildingFocusEvents: {} })
   const isPressed = new Function('b', 'world', `return (${pressed[1]})`)
   // Every panel button also issues tribe command 0x7a (Guard Post chain reset)
   // unless Shift is held (0049d9b0).
@@ -57,10 +60,19 @@ function assertPalette(page) {
     spyHut: 'unlockedSpyHut', firewarriorHut: 'unlockedFirewarriorHut',
     boatHouse: 'unlockedBoatHouse', balloonHut: 'unlockedBalloonHut' }
   for (const building of BUILDINGS) {
-    const world = Object.fromEntries(Object.values(unlock).map(key => [key, false]))
-    assert.equal(isDisabled(building, world), building.id !== 'hut')
+    for (const key of Object.values(unlock)) world[key] = false
+    const initial = button(building.id)
+    assert.equal(initial.disabled ?? false, building.id !== 'hut')
+    assert.equal(initial['aria-description'], undefined)
     if (unlock[building.id]) world[unlock[building.id]] = true
-    assert.equal(isDisabled(building, world), false)
+    const enabled = button(building.id)
+    assert.equal(enabled.disabled ?? false, false)
+    if (building.id === 'hut') {
+      assert.equal(enabled['aria-describedby'], 'hut-hud-instructions')
+      assert.equal(enabled['data-tooltip-hud'], 'hut')
+    } else {
+      assert.equal(enabled['aria-description'], 'With battlefield focus, Space rotates the plan.')
+    }
     for (const mode of [null, building.id, 'blast']) {
       assert.equal(isPressed(building, { mode }), mode === building.id)
       for (const shiftKey of [false, true]) {
@@ -80,7 +92,9 @@ test('current building palette retains native icon identity, availability and mo
     ['<BuildingIcon kind={b.id} />', '<BuildingIcon kind="hut" />'],
     ['aria-pressed={world.mode === b.id}', "aria-pressed={world.mode === 'hut'}"],
     ['w.mode = w.mode === b.id ? null : b.id', 'w.mode = null'],
-    ["(b.id === 'tower' && !world.unlockedTower)", 'false'],
+    ["(id === 'tower' && !world.unlockedTower)", 'false'],
+    ['{...buildingButtonState(b.id)}', "{...buildingButtonState('hut')}"],
+    ["'aria-description': disabled ? undefined", "'aria-description': disabled ? 'locked'"],
   ]) {
     assert.equal(page.split(before).length, 2, 'negative control targets one current owner')
     assert.throws(() => assertPalette(page.replace(before, after)))
