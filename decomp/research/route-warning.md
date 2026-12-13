@@ -45,7 +45,10 @@ general input gates, actual audio, text formatting or a native frame.
   screen height 600, F00T3 above it. At 1024×768 the two centered lines
   occupy 276×38 inside a 283×45 canvas.
 - The browser uses its existing 24 Hz presentation clock. Ordinary pause
-  allows the warning to expire in 72 eligible visits. Game menus suspend it.
+  allows the warning to expire in 72 eligible visits without advancing Hut
+  inspection records. Game menus suspend it. The [placement reset](tooltip-release.md)
+  releases both pending and acquired requests before UI publication. A spell
+  cancellation or drag leaves this warning alone.
   The live region remains accessible. A new scene reacquires a pending
   current-format request with a fresh presentation lifetime. Optional absent
   or invalid destinations remain hidden. Recovery operates on the cloned world.

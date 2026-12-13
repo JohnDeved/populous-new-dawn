@@ -589,8 +589,13 @@ export function pointerUp(scene: GameScene, event: PointerEvent) {
       !scene.overviewActive &&
       !gesture.moved &&
       !event.buttons
-    )
+    ) {
+      // Retire both the pending request and the acquired owner before publishing.
+      // 0044b100 preserves the previous draw, hold and scroll fields.
+      scene.world.routeNotice = null
+      scene.tooltipController.routeNotice = null
       resetTooltipController(scene.tooltipController, scene.tooltip)
+    }
     scene.onChange()
     return
   }

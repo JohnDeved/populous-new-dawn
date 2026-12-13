@@ -471,7 +471,7 @@ for (const paused of [false, true]) for (const retirement of ['disposed', 'revok
       else assert.equal(f.scene.disposed, false, 'binding revocation is distinct from disposal')
     } else {
       assert.equal(f.owner.session.visits, paused ? 1 : 3)
-      assert.equal(f.trace.filter(value => value === 'panels').length, paused ? 1 : 3)
+      assert.equal(f.trace.filter(value => value === 'panels').length, paused ? 0 : 3)
       assert.notEqual(f.owner.output, f.previousOutput)
       assert.notEqual(f.owner.lastVisit, f.previousVisit)
       assert.equal(f.scene.isCurrent(), true)
