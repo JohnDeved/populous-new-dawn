@@ -279,7 +279,9 @@ panel and highlight commands separately. At 640×480 record 2 has bounds
 (2,206,48,258). The Hut button owns a 53×59 canvas with room for all four
 rings. Translating its local edges by (−2,202) matches all 192 original
 submissions over twelve frames. Other tabs keep the record but submit no
-edges. This covers the pulse through the GPU call boundary. Absolute browser
+edges. Both Tutorial highlights use [the HUD draw counter](hud-draw-clock.md)
+at 00897981. The animation counter froze the cue during the paused prompt.
+This covers the pulse through the GPU call boundary. Absolute browser
 panel layout and final blending are separate from logical edge placement.
 
 The 004f2720 query counts Blue class 9 records with a zero link at +0x92.

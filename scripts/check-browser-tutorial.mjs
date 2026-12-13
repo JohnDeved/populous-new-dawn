@@ -85,7 +85,7 @@ async function checkPortraitHighlight(page, active) {
     const scene = window.testScene,
       ctx = scene.portrait.getContext('2d')
     return {
-      frame: scene.gameClock.animationFrame,
+      frame: scene.gameClock.modelFrame,
       record: scene.world.tutorialHighlight,
       alpha: [28, 29, 30, 31].map(x => ctx.getImageData(x, 125, 1, 1).data[3]),
     }
@@ -93,6 +93,17 @@ async function checkPortraitHighlight(page, active) {
   const peak = (9 + Math.abs((frame % 12) - 6)) * 16
   assert.equal(record, active ? 41 : undefined)
   assert.deepEqual(alpha, active ? [peak - 144, peak - 96, peak - 48, peak] : [0, 0, 0, 0])
+  if (active) {
+    // The instruction pauses the simulation, but 00897981 advances
+    // with HUD draws. Check a second, visibly different pulse phase.
+    await page.waitForFunction(previous => {
+      const scene = window.testScene,
+        ctx = scene.portrait.getContext('2d'),
+        current = (9 + Math.abs((scene.gameClock.modelFrame % 12) - 6)) * 16
+      return scene.messageModal && scene.world.paused && current !== previous &&
+        ctx.getImageData(31, 125, 1, 1).data[3] === current
+    }, peak)
+  }
 }
 
 async function screenshot(page, name) {

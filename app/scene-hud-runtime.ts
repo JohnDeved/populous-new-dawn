@@ -70,11 +70,11 @@ export function updateHudFrame(scene: GameScene, now: number, dt: number) {
     scene.view.config
   )
   if (scene.world.tutorialHighlight === 41)
-    drawTutorialHighlight(scene.portrait, scene.gameClock.animationFrame)
+    drawTutorialHighlight(scene.portrait, frame)
   else if (scene.world.tutorialHighlight === 2) {
     const hut =
       scene.container.parentElement?.querySelector<HTMLCanvasElement>('.tutorial-hut-highlight')
-    if (hut) drawTutorialHighlight(hut, scene.gameClock.animationFrame, 2)
+    if (hut) drawTutorialHighlight(hut, frame, 2)
   }
   // Campaign-message motion advances independently of the slower general HUD publication.
   // Keep the already-mounted message DOM bound to that mutable presentation state without
