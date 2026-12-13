@@ -70,6 +70,24 @@ for seed in (int.from_bytes(header[:4], "little"), 0, 0x80000004, 0xFFFFFFFF):
         assert get(0x96070A) == seed | bits
         assert bytes(cpu.mem_read(0x96070E, 108)) == header[4:112]
 
+# 00491570 revokes the permanent bit and clears the whole stock byte.
+# v30=9 bypasses word 513, leaving Blast unchanged.
+for mask in (0, 12, 0x80000004, 0xFFFFFFFF):
+    for stock in (0, 4, 0xF0, 0xFF):
+        for keep_blast in (False, True):
+            expected = bytearray(header[:112])
+            struct.pack_into("<I", expected, 0, mask)
+            expected[22:24] = bytes([stock, stock])
+            cpu.mem_write(0x96070A, bytes(expected))
+            if not keep_blast:
+                command(513, 1163, 517)
+                expected[22] = 0
+            command(519, 1163, 523)
+            expected[23] = 0
+            struct.pack_into("<I", expected, 0, mask & ~(8 if keep_blast else 12))
+            assert bytes(cpu.mem_read(0x96070A, 112)) == expected
+print("PASS: 32 return mask and stock cases")
+
 # 004fbf40 follows the slot table at the marker's coarse cell.
 start = 0x14043 + 112 * 55
 assert level[start:start + 2] == bytes((6, 6))
@@ -113,6 +131,7 @@ for index in (895, 929):
 # on the retry. Check the original dispatcher with and without a head.
 for slot, x, y, indices in (
     (111, 32, 66, (834, 861)), (3, 26, 64, (837, 864, 697)), (9, 32, 62, (743,)),
+    (5, 38, 114, (523,)),
 ):
     start = 0x14043 + slot * 55
     assert level[start:start + 2] == bytes((6, 6))
@@ -183,7 +202,7 @@ command(717, 1216, 722)
 assert removed == [110, 107, 108, 109]
 cpu.hook_del(cell_hook)
 cpu.hook_del(person_hook)
-print("PASS: markers 4, 70 and 5, 121 cell visits and mixed and authored removal requests")
+print("PASS: markers 4, 70, 5 and 156, 121 cell visits and mixed and authored removal requests")
 
 # Preserve the original EVERY header and full field table. Run only the
 # Warrior/Hut branch, with a supplied computer tribe and Blue counters.
@@ -196,7 +215,7 @@ struct.pack_into(f"<{len(fragment)}H", blob, 0, *fragment)
 tribe = 0x2015000
 put(tribe + 0xC22, 1, 1)
 arity = {1205: 0, 1206: 0, 1209: 4, 1210: 3, 1211: 3, 1151: 1, 1176: 1, 1180: 0, 1187: 0,
-         1111: 3, 1216: 3}
+         1111: 3, 1216: 3, 1163: 2, 1131: 3, 1217: 0, 1141: 0}
 trace = []
 
 
@@ -205,7 +224,13 @@ def intercept(_cpu, _address, _size, _user):
     opcode = get(cursor + 2, 2)
     count = arity[opcode]
     args = [fields[get(cursor + 4 + 2 * i, 2)] for i in range(count)]
-    assert all(kind == 0 for kind, _ in args)
+    if opcode == 1131:
+        assert args == [(0, 32), (0, 104), (1, 22)]
+        put(program + 0x3058, int(turn < consumed))
+    elif opcode == 1163:
+        assert args[0] == (0, 0) and args[1] in ((2, 1185), (2, 1186))
+    else:
+        assert all(kind == 0 for kind, _ in args)
     trace.append([opcode, *[value for _, value in args]])
     put(program + 0x3104, cursor + 4 + 2 * count)
     sp = cpu.reg_read(UC_X86_REG_ESP)
@@ -326,3 +351,30 @@ for warriors, braves, message in ((3, 0, 46), (1, 0, 46), (0, 1, 120), (0, 0, 0)
             assert trace == expected.get(turn, []), (blue, red, turn, trace)
         assert get(program + 0x3004) == (5 if blue and not red else 4)
 print("PASS: five Warrior schedules with all four Preacher outcomes after each release")
+
+# Keep the original order of the v1=7, 6 and 5 blocks. The query result
+# is supplied here. Real worship and Teleport are tested in the game.
+fragment = [12, 1003, *codes[340:343], *codes[411:556], 1004, 1004, 1019]
+blob[:8192] = bytes(8192)
+struct.pack_into(f"<{len(fragment)}H", blob, 0, *fragment)
+for spells, consumed in ((0, 3135), (9, 3135), (0, 3039), (0, 3199)):
+    cpu.mem_write(program, bytes(blob))
+    put(program + 0x3004, 5)
+    put(program + 0x3078, spells)
+    intro = [] if spells == 9 else [[1163, 0, 1185]]
+    intro += [[1163, 0, 1186], [1151, 156], [1205], [1209, 32, 104, 1, 30],
+              [1211, -20, 1, 15], [1210, 1744, 1, 30], [1211, 0, 16, 14], [1206]]
+    for turn in range(3008, 3185):
+        expected = intro if turn == 3023 else []
+        if 3039 <= turn <= consumed and turn % 16 == 15:
+            expected = [[1176, 49], [1187]] if turn == 3087 else []
+            expected.append([1131, 32, 104, 22])
+            if turn == consumed:
+                expected += [[1205], [1209, 228, 36, 1, 30], [1210, 120, 1, 30],
+                             [1211, -40, 1, 15], [1211, 0, 16, 15], [1206], [1217], [1141]]
+        visit(turn)
+        assert trace == expected, (turn, trace)
+        state = 5 if turn < 3023 else 6 if turn < consumed else 7 if turn < consumed + 16 else 8
+        assert get(program + 0x3004) == state
+    assert get(program + 0x30EC) == (1 if consumed == 3039 else 9)
+print("PASS: return cameras, message 49, early and pending Obelisk controls")

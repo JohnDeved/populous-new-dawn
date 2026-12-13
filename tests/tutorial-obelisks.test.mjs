@@ -528,8 +528,76 @@ async function checkWarriorOutcome(play, pending, rejectSaved, expectRetry) {
     )
     w = await reload(play)
     await rejectSaved(s => (s.ai.variables[1] = 4))
+    const won = w.turn
+    assert.equal(head(w, 5).linkedShrine.triggerSlot, 12)
+    assert.equal(head(w, 12), undefined)
+    assert.equal(w.manaWorld.spells[0].available, 12)
+    await rejectSaved(s => delete head(s, 5).linkedShrine)
+    await rejectSaved(s => (head(s, 5).reset = true))
+    until(w, () => w.ai.variables[1] === 6)
+    assert.equal(w.turn - won, 16)
+    assert.equal(w.manaWorld.spells[0].available, 0)
+    assert.deepEqual([w.shots.blast, w.shots.lightning], [0, 0])
+    assert.equal(head(w, 5).uses, 1)
+    assert.deepEqual(choices(w), [45, 43, 12])
+    assert.deepEqual(
+      w.flyby.events.map(e => [e.kind, e.value, e.start, e.duration]),
+      [
+        [1, 26656, 1, 30],
+        [3, 51, 1, 15],
+        [2, 1744, 1, 30],
+        [3, 0, 16, 14],
+      ]
+    )
+    endTour(w)
+    until(w, () => w.ai.variables[59] === 3)
+    w = await reload(play)
+    await rejectSaved(s => (s.ai.variables[59] = 4))
+    await rejectSaved(s => (head(s, 12).x += 2))
+    await rejectSaved(s => (head(s, 12).enabled = false))
+    await rejectSaved(s => (head(s, 12).forced = true))
+    await rejectSaved(s => s.shrines.push(structuredClone(head(s, 12))))
+    until(w, () => w.ai.variables[59] === 9)
+    assert.equal(w.turn - won, 80)
+    assert.equal(last().stringId, 566)
     until(w, () => !terrain().length)
     assert.equal(head(w, 9).uses, 1)
+    assert.equal(w.ai.variables[1], 6)
+    worship(w, 12)
+    w = await reload(play)
+    until(w, () => head(w, 12).rewardDelay === 1)
+    w = await reload(play)
+    await rejectSaved(s => (s.ai.variables[1] = 7))
+    tick(w, 1 / 12)
+    const transfer = () => w.effects.find(f => f.teleport)?.teleport
+    assert.equal(transfer().visits, 1)
+    assert.deepEqual(choices(w), [45, 43])
+    w = await reload(play)
+    until(w, () => transfer()?.visits === 10)
+    assert.notDeepEqual([shaman(w).x, shaman(w).z], [-31, -49])
+    tick(w, 1 / 12)
+    assert.equal(transfer(), undefined)
+    assert.deepEqual([shaman(w).x, shaman(w).z], [-31, -49])
+    until(w, () => w.ai.variables[1] === 7)
+    assert.deepEqual(w.selected, [])
+    assert.deepEqual(
+      w.flyby.events.map(e => [e.kind, e.value, e.start, e.duration]),
+      [
+        [1, 9444, 1, 30],
+        [2, 120, 1, 30],
+        [3, 102, 1, 15],
+        [3, 0, 16, 15],
+      ]
+    )
+    endTour(w)
+    w = await reload(play)
+    until(w, () => w.ai.variables[1] === 8)
+    w = await reload(play)
+    assert.equal(head(w, 12).uses, 1)
+    assert.deepEqual(choices(w), [45, 43])
+    worship(w, 45)
+    until(w, () => w.ai.variables[12] === 1)
+    assert.equal(w.flyby.events.length, 5)
     return
   }
   until(w, () => !w.units.includes(preacher))
@@ -587,6 +655,40 @@ async function checkWarriorOutcome(play, pending, rejectSaved, expectRetry) {
   assert.ok(command(w, nextEnemy))
   assert.equal(currentPersonOrder(w.buildingOrders, nextPreacher.native).model, 3)
 }
+
+test('CPSCR057 return revokes only the named spell, including stored gifts', () => {
+  const store = createGameStore()
+  store.startMission(79)
+  const w = store.getWorld(),
+    script = missionScript(79),
+    stock = w.manaWorld.spells[0],
+    blast = script.codes.slice(515, 517),
+    lightning = script.codes.slice(521, 523)
+  stock.available = 0x8000000c
+  stock.stocks[2] = 0xf4
+  stock.stocks[3] = 0x12
+  w.shots.blast = 4
+  w.shots.lightning = 2
+  w.giftStocks = { blast: 15, lightning: 1 }
+  assert.throws(() => campaignCommand(w, 1163, [blast[0], blast[0]]), /knowledge command/)
+  assert.equal(stock.available, 0x8000000c)
+  // After the spell lesson (v30=9) only the Lightning command runs.
+  campaignCommand(w, 1163, lightning)
+  assert.equal(stock.available, 0x80000004)
+  assert.deepEqual(stock.stocks.slice(2, 4), [0xf4, 0])
+  assert.deepEqual([w.shots.blast, w.shots.lightning], [4, 0])
+  assert.deepEqual(w.giftStocks, { blast: 15 })
+  campaignCommand(w, 1163, blast)
+  assert.equal(stock.available, 0x80000000)
+  assert.deepEqual(stock.stocks.slice(2, 4), [0, 0])
+  assert.equal(w.shots.blast, 0)
+  assert.deepEqual(w.giftStocks, {})
+  store.startMission(22)
+  assert.throws(
+    () => campaignCommand(store.getWorld(), 1163, blast, script),
+    /Unbound campaign command 1163/
+  )
+})
 
 test('CPSCR057 word 717 clears linked people on all four edges and preserves adjacent cells', () => {
   const store = createGameStore()

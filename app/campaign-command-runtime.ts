@@ -142,6 +142,7 @@ export function campaignCommand(
       1143: 1,
       1144: 2,
       1151: 1,
+      1163: 2,
       1165: 1,
       1166: 4,
       1168: 2,
@@ -184,7 +185,7 @@ export function campaignCommand(
   )[opcode]
   if (
     arity === undefined ||
-    ((opcode === 1144 || opcode === 1216) && w.outcome.level !== tutorialLevel)
+    ((opcode === 1144 || opcode === 1163 || opcode === 1216) && w.outcome.level !== tutorialLevel)
   )
     throw new Error(`Unbound campaign command ${opcode}`)
   if (args.length !== arity) throw new Error(`Invalid campaign command arguments ${opcode}`)
@@ -264,14 +265,25 @@ export function campaignCommand(
     else delete w.tutorialHighlight
     return
   }
-  if (opcode === 1144) {
-    // 004916f0 dispatches on the field id, then 004c2c40 sets one
-    // permanent spell bit. These two records both address Blue.
+  if (opcode === 1144 || opcode === 1163) {
+    // 004916f0 and 00491570 dispatch by field id. The fighting
+    // section grants and removes Blue's Blast and Lightning.
     const [kind, field] = script.fields[args[1]]
     if (read(args[0]) !== 0 || kind !== 2 || (field !== 1185 && field !== 1186))
       throw new RangeError('Unsupported Tutorial knowledge command')
-    const spells = w.manaWorld.spells[0]
-    spells.available = (spells.available | (1 << read(args[1]))) >>> 0
+    const spells = w.manaWorld.spells[0],
+      model = read(args[1]),
+      bit = 1 << model
+    if (opcode === 1144) spells.available = (spells.available | bit) >>> 0
+    else {
+      // Clear the entire byte, including the gift count. The next
+      // mana update also reads the player's separate shot count.
+      spells.available = (spells.available & ~bit) >>> 0
+      spells.stocks[model] = 0
+      const spell = model === 2 ? 'blast' : 'lightning'
+      w.shots[spell] = 0
+      if (w.giftStocks) delete w.giftStocks[spell]
+    }
     return
   }
   if (opcode === 1143) {
@@ -877,9 +889,9 @@ export function campaignRules(w: World) {
             // opens the training lesson and forces marker 1.
             // 004919e0 credits Blue available mana on this EVERY phase.
             ...script.codes.slice(340, 347),
-            // The Preacher retry, camera and result blocks precede
-            // Warrior and Brave results. Preserve that EVERY visit order.
-            ...script.codes.slice(556, 1158),
+            // The return to the hub precedes the Preacher, Warrior
+            // and Brave results. Each transition waits one EVERY visit.
+            ...script.codes.slice(411, 1158),
             ...script.codes.slice(1568, 1640),
             1004,
             // CPSCR057 EVERY 15 + 7. The head query guards the three

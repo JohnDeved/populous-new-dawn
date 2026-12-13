@@ -94,19 +94,33 @@ export function validTutorialTemplates(w: World) {
   if (w.outcome.level !== tutorialLevel) return w.tutorialTemplates === undefined
   const pending = w.tutorialTemplates
   if (!Array.isArray(pending)) return false
-  // Slot 2 owns the first Obelisk until the opening flyby releases it.
-  // Never accept a second live copy or a countdown on a consumed head.
-  const roots = w.shrines.filter(s => s.triggerSlot === 2)
-  if (roots.length !== 1) return false
-  const [root] = roots,
-    nested = root.linkedShrine
-  if (
-    nested &&
-    (nested.triggerSlot !== 42 || nested.uses !== 0 || nested.rewardDelay !== undefined)
-  )
-    return false
-  if (root.uses !== (nested ? 0 : 1)) return false
-  const heads = nested ? [...w.shrines, nested] : w.shrines
+  // Each root owns one Obelisk until the script forces its release.
+  // Neither a second live copy nor an early countdown is valid.
+  const heads = [...w.shrines]
+  for (const [slot, child] of [
+    [2, 42],
+    [5, 12],
+  ]) {
+    const roots = w.shrines.filter(s => s.triggerSlot === slot)
+    if (roots.length !== 1) return false
+    const [root] = roots,
+      nested = root.linkedShrine
+    if (
+      root.kind !== 'linkedEffects' ||
+      root.enabled !== true ||
+      root.reset !== (w.turn === 0) ||
+      root.forced !== !nested ||
+      root.active !== !!nested ||
+      root.uses !== (nested ? 0 : 1) ||
+      root.remaining !== (nested ? 1 : 0)
+    )
+      return false
+    if (nested) {
+      if (nested.triggerSlot !== child || nested.uses !== 0 || nested.rewardDelay !== undefined)
+        return false
+      heads.push(nested)
+    }
+  }
   // Marker commands find the first head in a coarse cell. A moved
   // trigger can miss its own marker or hide a different lesson.
   const { objects } = missionData(tutorialLevel).level
@@ -115,14 +129,18 @@ export function validTutorialTemplates(w: World) {
     if (!source || head.x !== source.x || head.z !== source.z) return false
   }
   const opened = heads.some(s => s.triggerSlot === 42 && s.uses === 1)
-  for (const slot of [42, 43, 44, 45]) {
+  for (const slot of [12, 42, 43, 44, 45]) {
     const matches = heads.filter(s => s.triggerSlot === slot)
-    if (matches.length !== Number(slot === 42 || opened)) return false
+    if (matches.length !== Number(slot === 12 || slot === 42 || opened)) return false
     const [head] = matches
     if (!head) continue
     const { uses, remaining, active, rewardDelay } = head
     if (
       head.kind !== 'inert' ||
+      head.mode !== 3 ||
+      head.enabled !== true ||
+      // Only their parent triggers accept a force. The Obelisks require worship.
+      head.forced !== false ||
       (uses !== 0 && uses !== 1) ||
       active !== (uses === 0) ||
       remaining !== 1 - uses
@@ -177,9 +195,18 @@ export function validTutorialTemplates(w: World) {
   const released = releases > 0
   if (spent.has(111) !== released || (released && !spent.has(110)) || (spent.has(9) && !released))
     return false
+  const returning = w.shrines.find(s => s.triggerSlot === 12),
+    prompt = w.ai.variables[59]
+  if (returning) {
+    // The script polls before worship on each turn. The head can be
+    // spent for up to 16 turns before the return camera starts.
+    if (!spent.has(9) || ![6, 7, 8].includes(state) || ![0, 1, 2, 3, 9].includes(prompt))
+      return false
+    if (state !== 6 && returning.uses !== 1) return false
+  } else if (prompt !== 0) return false
   if (spent.has(110)) {
-    const afterWarrior = spent.has(9) ? 5 : 4
-    if (!spent.has(113) || state !== (released ? afterWarrior : 3)) return false
+    const expectedState = spent.has(9) ? 5 : released ? 4 : 3
+    if (!spent.has(113) || (!returning && state !== expectedState)) return false
   } else if (state !== 0 && state !== (spent.has(113) ? 2 : 1)) return false
   // The Warrior camera starts one visit after marker 3. Message 45
   // advances both counters together on the third subsequent visit.
