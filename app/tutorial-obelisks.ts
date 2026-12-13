@@ -341,6 +341,19 @@ function validSpellReturn(w: World, stage: number) {
     exit.required !== 1 ||
     exit.target !== 15 ||
     exit.linkedShrine !== undefined ||
+    exit.reset !== (stage !== 9) ||
+    exit.cooldown !== 0 ||
+    !Number.isInteger(exit.work) ||
+    exit.work < 0 ||
+    exit.work >= exit.target ||
+    !Number.isInteger(exit.nextSlot) ||
+    exit.nextSlot < 0 ||
+    exit.nextSlot >= 50 ||
+    !Number.isInteger(exit.slotTimer) ||
+    exit.slotTimer < 0 ||
+    exit.slotTimer > 16 ||
+    (exit.slotTimer === 0 && exit.nextSlot !== 0) ||
+    (stage !== 9 && (exit.work !== 0 || exit.slotTimer !== 0)) ||
     stage >= 7 !== (fourthReleased !== undefined) ||
     stage >= 8 !== (lastCleared !== undefined) ||
     exit.uses !== Number(release !== undefined && w.turn >= release)
@@ -355,6 +368,12 @@ function validSpellReturn(w: World, stage: number) {
       (stage === 9) !== w.turn > lastCleared + 16)
   )
     return false
+  // No work is possible before release. At most one point accrues
+  // on each fourth turn and completing worship resets the counter.
+  if (stage === 9) {
+    const start = returnWorshipped ?? lastCleared! + 16
+    if (exit.work > Math.floor((w.turn - start) / 4)) return false
+  }
   // Fifteen fourth-turn visits complete worship. The delay then
   // counts down for 50 turns, including across saves and loads.
   if (

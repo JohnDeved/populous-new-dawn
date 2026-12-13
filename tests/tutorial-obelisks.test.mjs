@@ -936,6 +936,8 @@ async function checkSpellReturn(store, rejectSaved) {
     await rejectSaved(s => (s.tutorialTower.fourthReleased = s.tutorialTower.secondWalk))
     await rejectSaved(s => (head(s, 4).linkedShrine.range = 65535))
     await rejectSaved(s => (head(s, 4).linkedShrine.rewardDelay = 5))
+    await rejectSaved(s => (head(s, 4).linkedShrine.work = 1))
+    await rejectSaved(s => (head(s, 4).linkedShrine.slotTimer = 1))
   }
   // Spending the last shot elsewhere takes two empty samples in stage 7.
   const miss = structuredClone(w)
@@ -1002,11 +1004,20 @@ async function checkSpellReturn(store, rejectSaved) {
   if (rejectSaved) {
     await rejectSaved(s => delete s.tutorialTower.lastCleared)
     await rejectSaved(s => (head(s, 15).range = 65535))
+    for (const cursor of [-1, 0.5, 1, 50]) await rejectSaved(s => (head(s, 15).nextSlot = cursor))
+    for (const timer of [-1, 1.5, 17]) await rejectSaved(s => (head(s, 15).slotTimer = timer))
+    for (const work of [-1000000, 0.5, 1, 15]) await rejectSaved(s => (head(s, 15).work = work))
     await rejectSaved(s => (head(s, 15).rewardDelay = 1))
     await rejectSaved(s => s.shrines.push(structuredClone(head(s, 15))))
     await rejectSaved(s => s.shrines.splice(s.shrines.indexOf(head(s, 15)), 1))
   }
-  worship(w, 15)
+  w.selected = [caster().id]
+  assert.ok(command(w, exit()))
+  until(w, () => exit().slotTimer > 0)
+  w = await reload(store)
+  until(w, () => exit().work > 0)
+  w = await reload(store)
+  until(w, () => exit().rewardDelay === 50)
   w = await reload(store)
   if (rejectSaved) {
     await rejectSaved(s => head(s, 15).rewardDelay--)

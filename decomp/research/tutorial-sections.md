@@ -642,3 +642,9 @@ from a building, impact, linked object creation or travel.
   camera. The last Brave can still be in flight on the first empty
   area sample. The test checks removal at the next instruction.
   Combined completion of the three lessons is a separate branch.
+
+Review of 8a664bc3 found that a corrupted slot cursor could send
+0043c340's counterpart outside the 50 authored worship positions.
+The checkpoint tests reject corrupt cursors, expiry timers and work.
+Positive controls reload with the 16-turn slot timer active and again
+with partial worship work before the 50-turn countdown.
