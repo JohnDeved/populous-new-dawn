@@ -139,6 +139,7 @@ test('Tutorial countdown releases three choices once, then each section survives
       assert.equal(w.manaWorld.spells[0].available, 12)
       assert.deepEqual([w.shots.blast, w.shots.lightning], before)
       assert.equal(head(w, 112).uses, 1)
+      assert.equal(head(w, 112).forced, true)
       assert.deepEqual(
         w.tutorialTemplates,
         pending.filter(i => ![83, 85, 84].includes(i))
@@ -184,6 +185,9 @@ test('Tutorial countdown releases three choices once, then each section survives
     s => s.shrines.splice(s.shrines.indexOf(head(s, 112)), 1),
     s => s.shrines.push(structuredClone(head(s, 112))),
     s => (head(s, 112).uses = 1),
+    s => (head(s, 112).forced = true),
+    s => (head(s, 112).enabled = false),
+    s => (head(s, 112).linkedShrine = structuredClone(head(s, 44))),
     s => (head(s, 42).rewardDelay = 1),
     s => s.shrines.push(structuredClone(head(s, 42))),
     s => (head(s, 42).active = true),

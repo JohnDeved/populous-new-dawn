@@ -85,6 +85,10 @@ export function validTutorialTemplates(w: World) {
   const [school] = training
   if (
     school.kind !== 'linkedEffects' ||
+    school.linkedShrine !== undefined ||
+    school.enabled !== true ||
+    // Marker 1 forces and consumes this trigger within a single turn.
+    school.forced !== (school.uses === 1) ||
     (school.uses !== 0 && school.uses !== 1) ||
     school.active !== (school.uses === 0) ||
     school.remaining !== 1 - school.uses
