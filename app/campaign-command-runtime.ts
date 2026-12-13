@@ -38,6 +38,7 @@ import { addMessage, messageStringId, staggerMessageExpiry } from './messages.ts
 import { runScript, scriptValue, type PopScript } from './popscript.ts'
 import { missionData, missionScript, tutorialLevel } from './mission-data.ts'
 import { buildingFootprintCells, buildingModel, buildingPose } from './building-shapes.ts'
+import { residentPerson } from './building-resident.ts'
 import { nativePersonModel } from './live-combat.ts'
 import { selectionPeople, unitAnimationSource } from './selection-runtime.ts'
 import { buildingCounterattack } from './live-building-combat.ts'
@@ -144,6 +145,7 @@ export function campaignCommand(
       1144: 2,
       1151: 1,
       1155: 1,
+      1156: 1,
       1160: 1,
       1163: 2,
       1165: 1,
@@ -191,6 +193,7 @@ export function campaignCommand(
     ((opcode === 1140 ||
       opcode === 1144 ||
       opcode === 1155 ||
+      opcode === 1156 ||
       opcode === 1160 ||
       opcode === 1163 ||
       opcode === 1216) &&
@@ -279,6 +282,24 @@ export function campaignCommand(
     if (args[0] === 1022) w.manaWorld.gameFlags = (w.manaWorld.gameFlags & ~4) >>> 0
     else if (args[0] === 1023) w.manaWorld.gameFlags = (w.manaWorld.gameFlags | 4) >>> 0
     else throw new RangeError('Invalid Tutorial builder mode')
+    return
+  }
+  if (opcode === 1156) {
+    // 004f2670 counts people over qualifying building cells. Entry and
+    // stored residents keep the occupancy flag even without an animation.
+    let occupants = 0
+    for (const u of w.units) {
+      if (u.team !== 'blue' || u.hp <= 0) continue
+      const p = unitAnimationSource(u) ?? u.native ?? residentPerson(w, u)
+      if (!p || !(p.flags2 & 0x800000)) continue
+      const cell = ((p.y & 0xffff) >>> 9) * 128 + ((p.x & 0xffff) >>> 9)
+      const id = w.land.buildingIds[cell] & 1023
+      const b = w.buildings.find(site => site.id === id)
+      if (!b || b.preparation) continue
+      const model = buildingModel(b)
+      if (model !== 4 && rules.buildingFlags[model] & 32) occupants++
+    }
+    writeVariable(args[0], occupants)
     return
   }
   if (opcode === 1160) {
@@ -934,9 +955,9 @@ export function campaignRules(w: World) {
             // and Brave results. Each transition waits one EVERY visit.
             // Keep the settlement EVERY 31 + 1 and both branches of
             // v12. The plan query precedes the prompt and camera.
-            ...script.codes.slice(411, 1163),
-            // The last Hut check comes first, so each transition needs its own visit.
-            ...script.codes.slice(1322, 1643),
+            // The return checks precede occupancy and completion, so
+            // each step waits for another scheduled visit.
+            ...script.codes.slice(411, 1643),
             // CPSCR057 EVERY 15 + 7. The head query guards the three
             // Obelisk tour and the later advanced Tutorial instruction.
             ...script.codes.slice(1643, 1647),

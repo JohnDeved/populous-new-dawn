@@ -3,6 +3,7 @@ import test from 'node:test'
 import { currentPersonOrder } from '../app/person-orders.ts'
 import { campaignCommand, campaignRules } from '../app/campaign-command-runtime.ts'
 import { campaignInternal } from '../app/campaign-runtime.ts'
+import { encodeCheckpoint } from '../app/clearance-checkpoint-codec.ts'
 import { createGameStore } from '../app/game-store.ts'
 import { staggerMessageExpiry } from '../app/messages.ts'
 import { createLivePerson, registerLivePerson } from '../app/live-people.ts'
@@ -763,6 +764,94 @@ async function checkWarriorOutcome(play, pending, rejectSaved, expectRetry) {
     await rejectSaved(s => (s.ai.variables[16] += 1))
     await rejectSaved(s => (s.ai.variables[16] += 32))
     await rejectSaved(s => (s.tutorialHighlight = 2))
+    await checkOccupancyReminders(w)
+    const finished = w.turn
+    const occupants = () => w.ai.variables[15]
+    const stage = () => w.ai.variables[13]
+    const outside = w.units.filter(
+      u => u.team === 'blue' && u.kind === 'brave' && u.inside === null
+    )
+    w.selected = outside.map(u => u.id)
+    assert.ok(w.selected.length)
+    assert.ok(
+      command(
+        w,
+        w.buildings.find(b => b.id === plan.id)
+      )
+    )
+    until(w, () => w.turn === finished + 31)
+    assert.equal(stage(), 6)
+    assert.equal(occupants(), 0)
+    w = await reload(play)
+    tick(w, 1 / 12)
+    assert.equal(occupants(), 7)
+    checkResidentCells(w, hut.id)
+    assert.equal(stage(), 7)
+    assert.equal(last().stringId, 557)
+    w = await reload(play)
+    await rejectSaved(s => (s.ai.variables[15] = 4))
+    await rejectSaved(s => (s.ai.variables[13] = 8))
+    until(w, () => stage() === 8)
+    assert.equal(w.turn, finished + 64)
+    assert.equal(last().stringId, 553)
+    assert.deepEqual(last().view, { cell: 27838, payload: 1769 })
+    assert.equal(head(w, 61), undefined)
+    w = await reload(play)
+    await rejectSaved(s => delete head(s, 6).linkedShrine)
+    until(w, () => stage() === 9)
+    assert.equal(w.turn, finished + 96)
+    assert.equal(last().stringId, 556)
+    assert.deepEqual(w.tutorialCameraRequest, { x: 55552, y: 27904, angle: 415 })
+    assert.equal(w.manaWorld.spells[0].available, 0)
+    assert.equal(head(w, 6).uses, 1)
+    assert.equal(head(w, 118).uses, 0)
+    assert.deepEqual(choices(w), [43, 61])
+    w = await reload(play)
+    await rejectSaved(s => (head(s, 61).forced = true))
+    await rejectSaved(s => (s.ai.variables[12] = 2))
+    until(w, () => w.turn === finished + 128)
+    assert.equal(w.ai.variables[14], 1)
+    assert.equal(stage(), 9)
+    w = await reload(play)
+    worship(w, 61)
+    w = await reload(play)
+    until(w, () => head(w, 61).rewardDelay === 1)
+    w = await reload(play)
+    tick(w, 1 / 12)
+    assert.equal(transfer().visits, 1)
+    assert.equal(head(w, 61).uses, 1)
+    assert.equal(w.effects.filter(f => f.erosion).length, 7)
+    w = await reload(play)
+    await rejectSaved(s => (s.ai.variables[13] = 10))
+    until(w, () => stage() === 10)
+    assert.equal(w.ai.variables[12], 2)
+    assert.equal(w.ai.variables[14], 0)
+    assert.equal(head(w, 118).uses, 1)
+    assert.equal(w.tutorialPanelRequest, 'followers')
+    assert.deepEqual(w.selected, [])
+    assert.deepEqual(
+      w.flyby.events.map(e => [e.kind, e.value, e.start, e.duration]),
+      [
+        [1, 9444, 1, 30],
+        [2, 120, 1, 30],
+        [3, 102, 1, 15],
+        [3, 0, 16, 15],
+      ]
+    )
+    w = await reload(play)
+    await rejectSaved(s => (s.ai.variables[14] = 1))
+    until(w, () => !transfer())
+    assert.deepEqual([shaman(w).x, shaman(w).z], [-33, -51])
+    endTour(w)
+    until(w, () => !w.effects.some(f => f.erosion))
+    w = await reload(play)
+    assert.deepEqual(choices(w), [43])
+    worship(w, 43)
+    until(w, () => head(w, 43).uses === 1)
+    assert.equal(transfer().visits, 1)
+    w = await reload(play)
+    until(w, () => !transfer())
+    assert.deepEqual([shaman(w).x, shaman(w).z], [65, 17])
     return
   }
   until(w, () => !w.units.includes(preacher))
@@ -819,6 +908,67 @@ async function checkWarriorOutcome(play, pending, rejectSaved, expectRetry) {
   w.selected = [nextPreacher.id]
   assert.ok(command(w, nextEnemy))
   assert.equal(currentPersonOrder(w.buildingOrders, nextPreacher.native).model, 3)
+}
+
+function checkResidentCells(w, originalHut) {
+  // The sample follows the flagged person and cell, not a head count
+  // of stored residents. Compare against a tower and an empty cell.
+  const control = structuredClone(w)
+  const b = control.buildings.find(site => site.id === originalHut)
+  const query = () => {
+    campaignCommand(control, 1156, missionScript(79).codes.slice(1283, 1284))
+    return control.ai.variables[15]
+  }
+  const residents = control.units.filter(u => u.inside === b.id)
+  assert.ok(residents.length)
+  b.kind = 'tower'
+  assert.equal(query(), 7 - residents.length)
+  b.kind = 'hut'
+  const person = residents[0].resident.person
+  const index = ((person.y & 65535) >>> 9) * 128 + ((person.x & 65535) >>> 9)
+  control.land.buildingIds[index] = 0
+  assert.ok(query() < 7)
+  control.land.buildingIds[index] = 0x8000 | b.id
+  assert.equal(query(), 7)
+  person.flags2 &= ~0x800000
+  assert.equal(query(), 6)
+}
+
+async function checkOccupancyReminders(source) {
+  const branch = createGameStore({
+    read: async () => ({
+      checkpoint: encodeCheckpoint(source),
+      completed: [],
+      incompatible: false,
+    }),
+    write: async () => true,
+  })
+  assert.ok(await branch.restoreCheckpoint())
+  assert.ok(branch.loadCheckpoint())
+  branch.resumeLoadedCheckpoint()
+  let w = branch.getWorld()
+  const deadline = w.ai.variables[16]
+  // Move the Braves away from the Huts across both deadline visits.
+  for (let i = 1; i <= 800; i++) {
+    if ((i - 1) % 96 === 0) {
+      w.selected = w.units.filter(u => u.kind === 'brave' && u.team === 'blue').map(u => u.id)
+      assert.ok(command(w, { x: -63, z: -113 }))
+    }
+    tick(w, 1 / 12)
+    if (i === 256 || i === 768) {
+      assert.equal(w.ai.variables[16], w.turn - 1)
+      assert.equal(w.messages.slots[w.lastMessage].stringId, i === 256 ? 552 : 554)
+    }
+    if (i === 288 || i === 800) {
+      const reminder = w.messages.slots[w.lastMessage]
+      assert.equal(reminder.stringId, 554)
+      assert.ok(reminder.flags & 0x200)
+      assert.equal(w.ai.variables[13], 6)
+      assert.ok(w.ai.variables[15] < 5)
+      assert.equal(w.ai.variables[16], deadline + (i === 288 ? 512 : 1024))
+      w = await reload(branch)
+    }
+  }
 }
 
 test('CPSCR057 return revokes only the named spell, including stored gifts', () => {

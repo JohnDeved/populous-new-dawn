@@ -337,4 +337,42 @@ so each state transition waits for a new 32-turn visit.
   the inclusive total is below three. Three completed Huts turn off
   the highlight, request 37 and set v16 to the current turn plus 256.
 
-The state-6 occupation query and later return route remain open.
+## Settlement occupancy and return
+
+On [the previous revision](https://github.com/JohnDeved/populous-new-dawn/pull/1611#issuecomment-7668303141)
+ten Braves inside three Huts still left the lesson at message 37. The
+interpreter omitted CPSCR057 words 1163–1321. Preserve their reverse
+stage order in the existing settlement EVERY block, including its 31 + 1
+phase. Run [check-native-tutorial-training.py](../../scripts/check-native-tutorial-training.py)
+with the verified executable and level inputs above.
+
+- **Occupancy.** Command 1156 calls 004f2670. From tribe +0x881 follow
+  people at +8 with bit 0x800000 at +0xc. Read the building number from
+  008a03ec at the coarse cell, mask to ten bits, and look up class 2 via
+  00890390. The descriptor dword at 005a7270 + 76 × model must include
+  0x20. 004f2707 explicitly excludes model 4. Models 1, 2, 3 and 12 count
+  in the original. The browser uses its existing building models and
+  includes passive resident records. Model 12 has no separate live
+  Tutorial building binding. This is a sampled count, so later departures
+  need not agree with the stored number.
+- **Timing.** At four occupants and turn 3038 equal to the deadline,
+  nothing fires. At 3070 message 39 fires and v16 becomes 3550. After
+  equality at 3550 the next reminder at 3582 sets 4062. A fifth arrival
+  wins even on that late visit and leaves the deadline unchanged.
+  Starting with five, turns 3038, 3070 and 3102 request 119, the
+  view-bearing 38 and 41 respectively.
+- **Exit.** Marker 157 at (216,122) forces trigger slot 6. Its links
+  are Obelisk 61 and decoration 62 at (216,108). The next poll of 1131
+  reads the signed remaining-use byte at +0x6b. With one use left the
+  script waits. Zero requests marker 159, the Followers panel, the
+  return camera and selection clearing. The probe executes both marker
+  commands with supplied trigger records. The interpreter control
+  supplies resident and cell records and changes the remaining byte
+  between visits. Message, spell, panel and camera calls are intercepted.
+- **Browser integration.** The store replay worships 61 and follows
+  its 50-turn countdown, teleport and seven erosion effects. The return
+  trigger at slot 118 owns the four additional terrain links. Both use
+  the existing first-visit terrain handler. The replay reloads through
+  the transfer and camera, then worships 43 and reaches the spell area.
+  This does not establish the later spell lessons or native terrain
+  pixel equivalence.

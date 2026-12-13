@@ -14,6 +14,7 @@ export const tutorialLessons = new Map([
   [112, 'Tutorial training trigger'],
   [113, 'Tutorial Brave trigger'],
   [110, 'Tutorial Warrior trigger'],
+  [118, 'Tutorial settlement terrain trigger'],
 ])
 
 export function tutorialObelisk(w: World, head: ObjectRecord): Shrine {
@@ -100,6 +101,7 @@ export function validTutorialTemplates(w: World) {
   for (const [slot, child] of [
     [2, 42],
     [5, 12],
+    [6, 61],
   ]) {
     const roots = w.shrines.filter(s => s.triggerSlot === slot)
     if (roots.length !== 1) return false
@@ -129,9 +131,9 @@ export function validTutorialTemplates(w: World) {
     if (!source || head.x !== source.x || head.z !== source.z) return false
   }
   const opened = heads.some(s => s.triggerSlot === 42 && s.uses === 1)
-  for (const slot of [12, 42, 43, 44, 45]) {
+  for (const slot of [12, 42, 43, 44, 45, 61]) {
     const matches = heads.filter(s => s.triggerSlot === slot)
-    if (matches.length !== Number(slot === 12 || slot === 42 || opened)) return false
+    if (matches.length !== Number(slot === 12 || slot === 42 || slot === 61 || opened)) return false
     const [head] = matches
     if (!head) continue
     const { uses, remaining, active, rewardDelay } = head
@@ -229,19 +231,40 @@ export function validTutorialTemplates(w: World) {
   if (!Number.isInteger(visit) || visit < 0 || visit > 5 || spent.has(113) !== (visit === 5))
     return false
   const settlement = w.shrines.some(s => s.triggerSlot === 45 && s.uses === 1)
-  // CPSCR057 [1322,1565). Before the first plan the Hut prompt can
+  // CPSCR057 [1163,1565). Before the first plan the Hut prompt can
   // wait indefinitely. Once the site is allocated v17 keeps its last
   // sample, so it need not equal the number of plans at load time.
   const { 12: tour, 13: lesson, 17: plans, 18: deadline, 43: visits } = w.ai.variables
   const { 16: occupation, 20: reminded, 21: builders, 63: huts } = w.ai.variables
+  const { 14: remaining, 15: occupants } = w.ai.variables
+  const exit = w.shrines.find(s => s.triggerSlot === 61)
   const highlightingHut = lesson >= 2 && lesson < 6
   if (
-    (tour !== 0 && (tour !== 1 || !settlement)) ||
-    ![0, 1, 2, 3, 4, 5, 6].includes(lesson) ||
+    (tour !== 0 && !settlement) ||
+    (lesson === 10 ? tour !== 2 : tour !== 0 && tour !== 1) ||
+    !Number.isInteger(lesson) ||
+    lesson < 0 ||
+    lesson > 10 ||
     ![0, 1, 2].includes(visits) ||
     (tour === 0 && visits !== 0) ||
     (lesson !== 0 && visits !== 2) ||
     highlightingHut !== (w.tutorialHighlight === 2)
+  )
+    return false
+  const completed = lesson >= 6
+  const housed = lesson >= 7
+  const returningHome = lesson >= 9
+  // 1156 samples on a 32-turn schedule, before the next person visit.
+  // The number of current residents can change between the read and a save.
+  if (
+    !Number.isInteger(occupants) ||
+    occupants < 0 ||
+    (lesson < 6 && occupants !== 0) ||
+    (housed ? occupants < 5 : occupants >= 5) ||
+    Boolean(exit) !== returningHome ||
+    (lesson === 10 && exit?.uses !== 1) ||
+    remaining !== Number(lesson < 10) ||
+    spent.has(118) !== (lesson === 10)
   )
     return false
   // A new game is saveable before the first script turn. Thereafter
@@ -255,7 +278,7 @@ export function validTutorialTemplates(w: World) {
     !Number.isSafeInteger(huts) ||
     huts < 0 ||
     (lesson < 5 && huts !== 0) ||
-    (lesson === 6
+    (completed
       ? huts < 3 || !Number.isInteger(occupation) || (occupation & 31) !== 30
       : occupation !== 0)
   )
@@ -265,11 +288,25 @@ export function validTutorialTemplates(w: World) {
     // already built, each later state needs another 32-turn visit.
     const query = (deadline - 300) >>> 0
     const elapsed = w.turn - query
-    const completion = (occupation - 256) >>> 0
+    if (completed) {
+      // Message 37 and the first deadline share a turn. When the player
+      // has dismissed it, only the query and the scheduled visits remain.
+      const prompt = w.messages.slots.find(m => m?.stringId === 552)
+      const completion = prompt ? w.turn - prompt.age : occupation - 256
+      const extra = occupation - completion - 256
+      const repeated = !prompt && occupation - 768 >= query + 96
+      if (
+        completion < query + 96 ||
+        extra < 0 ||
+        extra % 512 !== 0 ||
+        (extra || repeated ? occupation - 480 : completion) + (lesson - 6) * 32 >= w.turn ||
+        (lesson === 6 && occupation + 32 < w.turn)
+      )
+        return false
+    }
     if (
       elapsed <= (lesson - 3) * 32 ||
       (reminded && elapsed <= 320) ||
-      (lesson === 6 && (completion < query + 96 || completion >= w.turn)) ||
       !Number.isSafeInteger(plans) ||
       plans <= 0 ||
       !Number.isInteger(deadline) ||
