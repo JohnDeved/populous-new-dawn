@@ -90,6 +90,10 @@ export function validTutorialTemplates(w: World) {
       trigger.kind !== 'linkedEffects' ||
       trigger.linkedShrine !== undefined ||
       trigger.enabled !== true ||
+      // Reset clears a force request on the same turn. These one-use
+      // triggers never refill after their first visit.
+      typeof trigger.reset !== 'boolean' ||
+      (trigger.reset && w.turn !== 0) ||
       trigger.forced !== (trigger.uses === 1) ||
       (trigger.uses !== 0 && trigger.uses !== 1) ||
       trigger.active !== (trigger.uses === 0) ||
@@ -99,7 +103,18 @@ export function validTutorialTemplates(w: World) {
     if (trigger.uses) spent.add(slot)
   }
   if (spent.has(112) && !w.shrines.some(s => s.triggerSlot === 44 && s.uses === 1)) return false
-  const visit = w.ai?.variables?.[36]
+  const state = w.ai?.variables?.[1],
+    visit = w.ai?.variables?.[36],
+    training = w.ai?.variables?.[37]
+  // CPSCR057 reads the Obelisk's remaining use into v1 before training.
+  // After the second marker, v1 stays zero until the prompt sets it to 2.
+  if (state !== 0 && state !== (spent.has(113) ? 2 : 1)) return false
+  if (
+    !Number.isInteger(training) ||
+    training < 0 ||
+    (spent.has(112) ? training !== 9 : training > 7)
+  )
+    return false
   if (!Number.isInteger(visit) || visit < 0 || visit > 5 || spent.has(113) !== (visit === 5))
     return false
   const settlement = w.shrines.some(s => s.triggerSlot === 45 && s.uses === 1)

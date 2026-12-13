@@ -79,6 +79,7 @@ test('Tutorial countdown releases three choices once, then each section survives
   assert.equal(w.messages.slots[w.lastMessage].stringId, 535)
   assert.ok(await store.saveCheckpoint())
   const hub = disk
+  let beforeMarker
   for (const [slot, visit, x, z, events] of [
     [44, 9, 29, -113, 7],
     [45, 12, -51, -117, 5],
@@ -86,7 +87,10 @@ test('Tutorial countdown releases three choices once, then each section survives
   ]) {
     const branch = createGameStore({
       read: async () => ({ checkpoint: structuredClone(hub), completed: [], incompatible: false }),
-      write: async () => true,
+      write: async (_, value) => {
+        if (slot === 44 && value.world.ai.variables[36] === 4) beforeMarker = structuredClone(value)
+        return true
+      },
     })
     assert.ok(await branch.restoreCheckpoint())
     assert.ok(branch.loadCheckpoint())
@@ -186,6 +190,11 @@ test('Tutorial countdown releases three choices once, then each section survives
       assert.equal(head(w, 113).uses, 0)
       w = await reload(branch)
       const beforeRelease = w.turn
+      // Only one turn remains before marker 2. A stale reset would clear
+      // the force bit and still advance the script to the next lesson.
+      for (let i = 0; i < 15; i++) tick(w, 1 / 12)
+      w = await reload(branch)
+      assert.equal(beforeMarker.world.turn, beforeRelease + 15)
       until(w, () => w.ai.variables[36] === 5)
       assert.equal(w.turn - beforeRelease, 16)
       assert.equal(head(w, 113).uses, 1)
@@ -230,7 +239,11 @@ test('Tutorial countdown releases three choices once, then each section survives
       ['shaman']
     )
   }
+  await reject(beforeMarker, s => (head(s, 113).reset = true))
+  await reject(beforeMarker, s => (s.ai.variables[1] = 2))
   for (const mutate of [
+    s => (head(s, 112).reset = true),
+    s => (s.ai.variables[37] = 9),
     s => delete s.tutorialTemplates,
     s => s.shrines.splice(s.shrines.indexOf(head(s, 113)), 1),
     s => s.shrines.push(structuredClone(head(s, 113))),
@@ -255,7 +268,10 @@ test('Tutorial countdown releases three choices once, then each section survives
     s => s.tutorialTemplates.pop(),
     s => (s.tutorialTemplates[0] = s.tutorialTemplates[1]),
   ]) {
-    const invalid = structuredClone(hub)
+    await reject(hub, mutate)
+  }
+  async function reject(saved, mutate) {
+    const invalid = structuredClone(saved)
     mutate(invalid.world)
     const before = structuredClone(invalid)
     let writes = 0
