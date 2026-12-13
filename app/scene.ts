@@ -385,6 +385,7 @@ export class GameScene {
   }
   setModalSuspended(suspended: boolean) {
     this.modalSuspended = suspended
+    if (suspended) this.tooltipElement.hidden = true
     this.invalidateModalRender()
     this.neutralCursor?.reset()
     this.previous = null
@@ -1097,7 +1098,7 @@ export class GameScene {
     if (this.cursorFrameBlocked) this.cancelTooltipInspection()
     if (!cameraOwnsFrame) {
       const flying = this.updateFlyby(dt)
-      if (this.disposed) return
+      if (!this.isCurrent()) return
       if (!flying) this.updateView()
     }
     this.updateUnitsFrame()

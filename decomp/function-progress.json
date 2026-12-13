@@ -5006,18 +5006,22 @@
     {
       "address": "0044a2f0",
       "status": "partial",
-      "scope": "Lay out the ordinary English object-tooltip box and submit its positioned bitmap glyphs",
+      "scope": "Lay out English object tooltips and project and draw the route-failure warning",
       "sources": [
         "app/scene-input-runtime.ts",
-        "app/tooltip-layout.ts"
+        "app/tooltip-layout.ts",
+        "app/route-tooltip.ts"
       ],
       "evidence": [
         "decomp/generated/0044a2f0.c",
         "scripts/check-native-tooltip-layout.py",
         "tests/fixtures/tooltip-layout.json",
-        "tests/hud.test.mjs"
+        "tests/hud.test.mjs",
+        "decomp/research/route-warning.md",
+        "scripts/local-render/route-warning.mjs",
+        "tests/route-tooltip.test.mjs"
       ],
-      "limits": "Retained original glyph submissions with supplied sprite banks and captured sinks match the tested layout. Not scrolling, other languages, pixels, ownership, string generation or lifetime."
+      "limits": "Supplied sprite banks and captured sinks cover ordinary glyph submissions. Browser comparison covers English 603 on the normal HUD. Native GPU pixels, other languages, scrolling and special blend states remain open."
     },
     {
       "address": "0044ac00",
@@ -5085,15 +5089,19 @@
     {
       "address": "0044d7f0",
       "status": "partial",
-      "scope": "Object tooltip presentation",
+      "scope": "Select forced objects and snapshot the mode 9 route warning",
       "sources": [
-        "app/tooltips.ts"
+        "app/tooltips.ts",
+        "app/scene-tooltip-runtime.ts",
+        "app/world-effects.ts"
       ],
       "evidence": [
         "decomp/README.md",
-        "scripts/check-native-tooltips.py"
+        "scripts/check-native-tooltips.py",
+        "decomp/research/route-warning.md",
+        "tests/route-notice-modal.test.mjs"
       ],
-      "limits": "Forced object modes 1 and 2 are covered; first-mission lookup is approximate and modes 3–10 are unported."
+      "limits": "Modes 1, 2 and 9 are covered with formatting and route audio intercepted. Mode 9 uses supplied eligible globals and command cells. First-mission lookup is approximate. Modes 3–8 and 10 remain open."
     },
     {
       "address": "0044db60",

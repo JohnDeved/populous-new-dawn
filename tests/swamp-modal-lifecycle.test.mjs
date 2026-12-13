@@ -39,7 +39,7 @@ function fixture() {
   })
   Object.assign(owner, {
     world, disposed: false, modalRenderVersion: 0, modalSuspended: false, messageModal: false,
-    keys: new Set(['Shift']), groupDisplay: {}, previous: 1,
+    tooltipElement: { hidden: false }, keys: new Set(['Shift']), groupDisplay: {}, previous: 1,
     renderer: { domElement: { hasPointerCapture: id => captures.has(id), releasePointerCapture: id => captures.delete(id) } },
     cancelNearbyFollowers() {}, cancelTooltipInspection() {},
     dragActive: { value: false }, selectionOverlay: { visible: false },

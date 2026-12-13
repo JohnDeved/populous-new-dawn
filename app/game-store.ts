@@ -1,3 +1,4 @@
+import { routeNoticeCell } from './route-notice.ts'
 import {
   checkEnvelope,
   encodeCheckpoint,
@@ -66,6 +67,10 @@ function checkpointPeople(unit: World['units'][number]) {
 // established function name, this is not an older-save upgrader. Shipping store
 // boundaries require the current envelope and scalable schema before calling it.
 export function migrateCheckpoint(world: World) {
+  // Presentation anchors are optional. Ignore invalid destinations in the recovery clone.
+  if (routeNoticeCell(world.lastOrderCell) === undefined) delete world.lastOrderCell
+  if (world.routeNotice && routeNoticeCell(world.routeNotice.cell) === undefined)
+    delete world.routeNotice.cell
   restoreCapacityPolicy(world)
   discardInvalidResidents(world)
   restoreSecondaryEffects(world)

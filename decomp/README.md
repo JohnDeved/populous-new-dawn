@@ -260,6 +260,10 @@ For the later authored patrol, exact 4×4 texture average and projected-lens bin
 
 ## Forced tooltip comparison
 
+[Route warning evidence](research/route-warning.md) covers the mode 9 request,
+its packed destination and 1,164 visits through expiry. The mode 9 probe
+intercepts formatting and audio.
+
 ```sh
 .tools/decomp/oracle/bin/python scripts/check-native-tooltips.py /path/to/d3dpoptb.exe
 ```
