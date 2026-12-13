@@ -999,6 +999,26 @@ export default function Home() {
     onPointerDown: onBuildingFocus,
     onContextMenu: (event: MouseEvent<HTMLButtonElement>) => event.preventDefault(),
   }
+  function buildingButtonState(id: (typeof BUILDINGS)[number]['id']) {
+    if (id === 'hut')
+      return {
+        ...buildingFocusEvents,
+        'data-tooltip-hud': 'hut',
+        'aria-describedby': 'hut-hud-instructions',
+      }
+    const disabled =
+      (id === 'camp' && !world.unlockedCamp) ||
+      (id === 'tower' && !world.unlockedTower) ||
+      (id === 'temple' && !world.unlockedTemple) ||
+      (id === 'spyHut' && !world.unlockedSpyHut) ||
+      (id === 'firewarriorHut' && !world.unlockedFirewarriorHut) ||
+      (id === 'boatHouse' && !world.unlockedBoatHouse) ||
+      (id === 'balloonHut' && !world.unlockedBalloonHut)
+    return {
+      disabled,
+      'aria-description': disabled ? undefined : 'With battlefield focus, Space rotates the plan.',
+    }
+  }
   function followerControl(model: number, category?: FollowerTask, vehicle?: TransportKind) {
     const choose = (event: MouseEvent<HTMLButtonElement>, focus = false) => {
       if (event.currentTarget.disabled) return
@@ -1810,25 +1830,10 @@ export default function Home() {
                 <button
                   key={b.id}
                   ref={buildingButtonRefs.get(b.id)}
-                  disabled={
-                    (b.id === 'camp' && !world.unlockedCamp) ||
-                    (b.id === 'tower' && !world.unlockedTower) ||
-                    (b.id === 'temple' && !world.unlockedTemple) ||
-                    (b.id === 'spyHut' && !world.unlockedSpyHut) ||
-                    (b.id === 'firewarriorHut' && !world.unlockedFirewarriorHut) ||
-                    (b.id === 'boatHouse' && !world.unlockedBoatHouse) ||
-                    (b.id === 'balloonHut' && !world.unlockedBalloonHut)
-                  }
+                  {...buildingButtonState(b.id)}
                   className={`building-card ${world.mode === b.id ? 'active' : ''}`}
                   aria-label={`${b.name}, ${b.cost} wood`}
                   aria-pressed={world.mode === b.id}
-                  {...(b.id === 'hut'
-                    ? {
-                        ...buildingFocusEvents,
-                        'data-tooltip-hud': 'hut',
-                        'aria-describedby': 'hut-hud-instructions',
-                      }
-                    : { 'aria-description': 'Space rotates the plan' })}
                   onClick={event =>
                     store.change(w => {
                       // 0049d9b0: without Shift, tribe command 0x7a restarts the Guard Post chain.
@@ -1844,7 +1849,7 @@ export default function Home() {
                   <BuildingIcon kind={b.id} />
                   {b.id === 'hut' && (
                     <span id="hut-hud-instructions" className="sr-only">
-                      Space rotates the plan. Right-click to focus on your huts.
+                      With battlefield focus, Space rotates the plan. Right-click to focus on your huts.
                     </span>
                   )}
                   {b.id === 'hut' && world.tutorialHighlight === 2 && (
@@ -1890,7 +1895,7 @@ export default function Home() {
                 <GuardPostIcon />
                 {world.unlockedGuardPost && (
                   <span id="guardPost-hud-instructions" className="sr-only">
-                    Ctrl-click to keep placing. Right-click to focus on your Guard Posts.
+                    Ctrl-click the battlefield to keep placing. Right-click to focus on your Guard Posts.
                   </span>
                 )}
               </button>

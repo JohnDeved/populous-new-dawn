@@ -76,7 +76,11 @@ export default async function ({ page, output }) {
     ['guardPost', guard, 'Guard Post: Left-click select. Right-click zoom to Guard Posts.'],
   ]) {
     assert.equal(await control.getAttribute('title'), null)
-    await expect(control).toHaveAccessibleDescription(/Right-click to focus/)
+    await expect(control).toHaveAccessibleDescription(
+      id === 'hut'
+        ? 'With battlefield focus, Space rotates the plan. Right-click to focus on your huts.'
+        : 'Ctrl-click the battlefield to keep placing. Right-click to focus on your Guard Posts.'
+    )
     await control.hover()
     await page.waitForFunction(label => {
       const s = window.testScene
@@ -103,6 +107,7 @@ export default async function ({ page, output }) {
   }
   const tower = button(/^Guard Tower,/)
   await expect(tower).toBeDisabled()
+  await expect(tower).toHaveAccessibleDescription('')
   assert.equal(await tower.getAttribute('title'), null)
   await tower.hover({ force: true })
   await turns(22)
