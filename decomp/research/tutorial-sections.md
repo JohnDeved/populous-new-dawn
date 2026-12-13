@@ -574,3 +574,38 @@ for the two store routes and the next island objectives.
   route stops in range with stock intact. The UI distinguishes limited
   shots from permanent knowledge. The [island polls](https://github.com/JohnDeved/populous-new-dawn/issues/8#issuecomment-7670510341)
   and their scripted orders remain separate.
+
+## Island walks and the fourth Brave
+
+Run `scripts/check-native-tutorial-training.py` with the verified executable
+as above. The probe supplies the Shaman, linked trigger, Red occupants and
+stock. It executes 0048c6b0 with the original EVERY and CPSCR057 words
+[2024,2542). The island checks run **before** the Vault awards Blast.
+The probe intercepts presentation. It does not simulate travel, damage
+or the later trigger pass.
+
+- At stage 6, 1068 samples markers 10–13. Variables 25–28 initially
+  include the hidden fourth Brave. The first live read gives 1,1,1,0.
+  With slot 79 removed at turn 2104, 1132 orders the Shaman to marker
+  122. Removing 80 at 2136 replaces this with marker 123. Clearing 80
+  first skips the first walk. Neither order repeats on the next visit.
+- The [dispatcher trace](https://github.com/JohnDeved/populous-new-dawn/issues/8#issuecomment-7671217132)
+  reaches 0043b2a0 and 00438730. In the probe, state 19 remains and
+  bit 0x10 at +0x0c is set. One model 3 order remains, with coordinates
+  (12544,3328) then (14080,4864). The browser uses its existing return
+  order path. The route tests resume both active orders through the store.
+- With targets present and stock held at zero from turn 2072,
+  message 28 (string 537) arrives on the sixth sample at 2152.
+  Supplying one shot at 2168 resets variables 42 and 61. This tests
+  detection of replenishment, without assuming a source for the shot.
+- With no targets at 2168, 1151 forces marker 230 (slot 1 flags 1 to 3),
+  followed by message 29 (string 538) and stage 7. The store routes
+  check release of linked slot 82 and continuation without duplication.
+  See the [failure before the change](https://github.com/JohnDeved/populous-new-dawn/issues/8#issuecomment-7671386392).
+  The subsequent stage 7 objectives remain separate.
+
+Review reproduced three invalid loads on 9639be06. Setting slot 1's
+range to 65535 enlarged the worship scan. Setting variable 60 before
+the first cast or 62 at the first walk could suppress a later order.
+The validator checks the authored radius and records the two dispatch
+turns independently of the current order, which the player may replace.

@@ -806,6 +806,9 @@ async function checkVault(store, rejectSaved) {
   assert.equal(continued.messages.slots[continued.lastMessage].serial, serial)
   assert.equal(head(continued, 74).uses, 1)
 
+  assert.deepEqual(islandSample(w), [1, 1, 1, 0, 3, 6, 4, 0, 0, 0])
+  if (rejectSaved) await rejectSaved(s => (s.ai.variables[60] = 1))
+  else await checkIslandAlternates(w)
   await checkIslandApproach(store, rejectSaved)
   w = await reload(store)
   assert.equal(w.shots.blast, 3)
@@ -814,6 +817,146 @@ async function checkVault(store, rejectSaved) {
   assert.equal(w.shots.blast, 3)
   assert.equal(message().serial, serial)
   assert.equal(head(w, 74).uses, 1)
+  await checkIslandOrders(store, rejectSaved)
+}
+
+const islandSample = w => [25, 26, 27, 28, 29, 30, 31, 60, 61, 62].map(i => w.ai.variables[i])
+const redBraves = w => w.units.filter(u => u.kind === 'brave' && u.team === 'red' && u.hp > 0)
+function blastIsland(w, x) {
+  const unit = redBraves(w).find(u => u.x === x)
+  assert.ok(unit)
+  assert.ok(cast(w, 'blast', unit, unit.id))
+}
+
+async function checkIslandOrders(store, rejectSaved) {
+  let w = store.getWorld()
+  const caster = () => shaman(w).native
+  const order = () => currentPersonOrder(w.buildingOrders, caster())
+  const target = () => [order()?.model, order()?.a, order()?.b]
+  const fourth = () => head(w, 1)
+  const prompt = () => w.messages.slots[w.lastMessage]
+  assert.deepEqual(islandSample(w), [0, 1, 1, 0, 2, 6, 3, 1, 0, 0])
+  assert.deepEqual(target(), [3, 12544, 3328])
+  assert.equal(fourth().forced, false)
+  assert.ok(w.tutorialTemplates.includes(82))
+  w = await reload(store)
+  if (rejectSaved) {
+    await rejectSaved(s => (head(s, 1).range = 65535))
+    await rejectSaved(s => (s.ai.variables[62] = 1))
+    await rejectSaved(s => (s.tutorialTower.firstWalk = 8))
+    await rejectSaved(s => s.tutorialTower.firstWalk++)
+    await rejectSaved(s => s.ai.variables[29]++)
+    await rejectSaved(s => (s.ai.variables[60] = 0))
+    await rejectSaved(s => (s.ai.variables[42] = 100))
+    await rejectSaved(s => (s.ai.variables[61] = 1))
+    await rejectSaved(s => (s.ai.variables[51] = 3))
+    await rejectSaved(s => (s.ai.variables[31] = 5))
+    await rejectSaved(s => (s.ai.variables[31] = 0))
+    await rejectSaved(s => (head(s, 1).forced = true))
+    await rejectSaved(s => (head(s, 1).reward = 'blast'))
+    await rejectSaved(s => s.shrines.splice(s.shrines.indexOf(head(s, 1)), 1))
+  }
+  assert.deepEqual(target(), [3, 12544, 3328])
+  const [first] = caster().commands
+  for (let i = 0; i < 16; i++) tick(w, 1 / 12)
+  assert.equal(caster().commands[0], first)
+  until(w, () => !order())
+  assert.ok(shaman(w).x > 39 && shaman(w).z < -19)
+  for (let i = 0; i < 112; i++) tick(w, 1 / 12)
+  assert.equal(order(), undefined)
+  blastIsland(w, 31)
+  until(w, () => w.ai.variables[62] === 1)
+  assert.deepEqual(islandSample(w), [0, 0, 1, 0, 1, 6, 2, 1, 0, 1])
+  assert.deepEqual(target(), [3, 14080, 4864])
+  w = await reload(store)
+  if (rejectSaved) {
+    await rejectSaved(s => (s.ai.variables[62] = 0))
+    await rejectSaved(s => (s.tutorialTower.secondWalk = s.tutorialTower.firstWalk))
+    await rejectSaved(s => delete s.tutorialTower.secondWalk)
+  }
+  assert.deepEqual(target(), [3, 14080, 4864])
+  until(w, () => !order())
+  assert.ok(shaman(w).x > 45 && shaman(w).z < -25)
+  for (let i = 0; i < 112; i++) tick(w, 1 / 12)
+  assert.equal(order(), undefined)
+  blastIsland(w, 37)
+  until(w, () => w.ai.variables[30] === 7)
+  assert.equal((w.turn - 1) & 15, 8)
+  assert.deepEqual(islandSample(w), [0, 0, 0, 0, 0, 7, 1, 1, 0, 1])
+  assert.equal(prompt().stringId, 538)
+  const { serial } = prompt()
+  assert.equal(fourth().forced, true)
+  assert.equal(fourth().uses, 1)
+  assert.ok(!w.tutorialTemplates.includes(82))
+  const last = redBraves(w).find(u => u.x === 43 && u.z === -55)
+  assert.ok(last)
+  w = await reload(store)
+  if (rejectSaved) {
+    await rejectSaved(s => (s.ai.variables[30] = 6))
+    await rejectSaved(s => s.tutorialTemplates.push(82))
+    await rejectSaved(s => (head(s, 1).uses = 0))
+    await rejectSaved(s => (s.ai.variables[28] = 1))
+  }
+  for (let i = 0; i < 128; i++) tick(w, 1 / 12)
+  assert.equal(fourth().uses, 1)
+  assert.deepEqual(
+    redBraves(w).map(u => u.id),
+    [last.id]
+  )
+  assert.equal(w.shots.blast, 1)
+  assert.equal(prompt().serial, serial)
+  w = await reload(store)
+  assert.deepEqual(
+    redBraves(w).map(u => u.id),
+    [last.id]
+  )
+}
+
+async function checkIslandAlternates(w) {
+  // Clear the middle island first. The first scripted walk is skipped.
+  const middle = structuredClone(w)
+  blastIsland(middle, 31)
+  for (let i = 0; i < 200; i++) tick(middle, 1 / 12)
+  assert.deepEqual(islandSample(middle), [1, 0, 1, 0, 2, 6, 3, 0, 0, 0])
+  blastIsland(middle, 25)
+  until(middle, () => middle.ai.variables[62] === 1)
+  assert.equal(middle.ai.variables[60], 0)
+  const order = currentPersonOrder(middle.buildingOrders, shaman(middle).native)
+  assert.deepEqual([order.model, order.a, order.b], [3, 14080, 4864])
+
+  // Spend all four shots away from the islands. Observe the six empty polls.
+  const empty = structuredClone(w)
+  const point = { x: 37, z: -1 }
+  for (let i = 0; i < 4; i++) {
+    until(empty, () => !spellTargetError(empty, 'blast', point))
+    assert.ok(cast(empty, 'blast', point))
+  }
+  assert.equal(empty.shots.blast, 0)
+  const message = () => empty.messages.slots[empty.lastMessage]
+  const before = message().serial
+  for (let i = 1; i <= 6; i++) {
+    until(empty, () => (empty.turn & 15) === 8)
+    tick(empty, 1 / 12)
+    assert.equal(empty.ai.variables[51], i % 3)
+    assert.equal(empty.ai.variables[42], Math.floor(i / 3))
+    assert.equal(empty.ai.variables[61], Number(i === 6))
+    if (i < 6) assert.equal(message().serial, before)
+  }
+  assert.equal(message().stringId, 537)
+  const { serial } = message()
+  const alternate = createGameStore({
+    read: async () => ({ checkpoint: encodeCheckpoint(empty), completed: [], incompatible: false }),
+    write: async () => true,
+  })
+  assert.ok(await alternate.restoreCheckpoint())
+  assert.ok(alternate.loadCheckpoint())
+  alternate.resumeLoadedCheckpoint()
+  const resumed = alternate.getWorld()
+  for (let i = 0; i < 120; i++) tick(resumed, 1 / 12)
+  assert.equal(resumed.messages.slots[resumed.lastMessage].serial, serial)
+  assert.equal(resumed.ai.variables[30], 6)
+  assert.equal(head(resumed, 1).uses, 0)
+  assert.equal(resumed.shots.blast, 0)
 }
 
 async function checkIslandApproach(store, rejectSaved) {

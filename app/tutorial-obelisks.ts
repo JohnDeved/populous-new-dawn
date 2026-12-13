@@ -9,6 +9,7 @@ type ObjectRecord = Mission['level']['objects'][number]
 
 export const preacherTrigger = 3
 export const tutorialLessons = new Map([
+  [1, 'Tutorial fourth island trigger'],
   [9, 'Tutorial conversion terrain trigger'],
   [111, 'Tutorial Preacher terrain trigger'],
   [preacherTrigger, 'Tutorial Preacher trigger'],
@@ -194,7 +195,7 @@ function validStoneLesson(w: World) {
   )
     return false
   const elapsed = w.turn - 1 - first
-  return (elapsed < 32 ? stage === 1 : stage >= 2 && stage <= 6) && delay === (elapsed < 16 ? 1 : 2)
+  return (elapsed < 32 ? stage === 1 : stage >= 2 && stage <= 7) && delay === (elapsed < 16 ? 1 : 2)
 }
 
 // Tutorial has one Landbridge producer. 004fb270 processes the
@@ -303,6 +304,100 @@ function validTotemLesson(w: World, stage: number) {
   return w.turn <= poll ? stage === 4 : stage >= 5
 }
 
+// CPSCR057 [2024,2241). The script polls before the person and effect
+// passes. Check the last sample, which can differ from live positions.
+function validIslandLesson(w: World, stage: number, polls: number) {
+  const {
+    25: first,
+    26: second,
+    27: third,
+    28: fourth,
+    29: total,
+    31: stock,
+    42: rounds,
+    51: delay,
+    60: moved,
+    61: reminded,
+    62: advanced,
+  } = w.ai.variables
+  const trigger = w.shrines.find(s => s.triggerSlot === 1)!
+  if (
+    trigger.uses !== Number(stage === 7) ||
+    trigger.range !== 1 ||
+    trigger.model !== 0 ||
+    trigger.mode !== undefined ||
+    trigger.reset !== (w.turn === 0) ||
+    trigger.target !== 192 ||
+    trigger.required !== 11 ||
+    trigger.work !== 0 ||
+    trigger.cooldown !== 0 ||
+    trigger.rewardDelay !== undefined ||
+    trigger.reward !== undefined ||
+    trigger.rewards !== undefined ||
+    trigger.rewardMana !== undefined ||
+    trigger.earthquakeTargets !== undefined ||
+    trigger.lightningTargets !== undefined ||
+    trigger.firestormTargets !== undefined ||
+    trigger.volcanoTargets !== undefined ||
+    trigger.linkedTrees !== undefined
+  )
+    return false
+  if (
+    ![first, second, third, fourth, stock, rounds].every(
+      value => Number.isSafeInteger(value) && value >= 0
+    ) ||
+    ![moved, advanced, reminded].every(value => value === 0 || value === 1) ||
+    ![0, 1, 2].includes(delay) ||
+    total !== first + second + third + fourth ||
+    stock > 4
+  )
+    return false
+  // Bind one-shot flags to dispatches within the island poll window.
+  // Movement may have finished, or the player may have given a new order.
+  const { firstWalk, secondWalk } = w.tutorialTower ?? {}
+  const validWalk = (flag: number, turn?: number) =>
+    turn === undefined
+      ? !flag
+      : flag === 1 &&
+        Number.isSafeInteger(turn) &&
+        (turn & 15) === 8 &&
+        turn >= w.turn - 16 * polls &&
+        turn < w.turn
+  if (
+    !validWalk(moved, firstWalk) ||
+    !validWalk(advanced, secondWalk) ||
+    (firstWalk !== undefined && firstWalk === secondWalk)
+  )
+    return false
+  // Before the first sample the script counts all four, including
+  // the still hidden one. Only the Totem's three people can be counted.
+  if (!polls)
+    return (
+      stage <= 6 &&
+      first === 1 &&
+      second === 1 &&
+      third === 1 &&
+      fourth === 1 &&
+      stock === 0 &&
+      rounds === 0 &&
+      delay === 0 &&
+      !moved &&
+      !advanced &&
+      !reminded
+    )
+  return (
+    total <= 3 &&
+    (!total || stock > 0 || rounds + delay > 0) &&
+    (!stock || !reminded) &&
+    moved + advanced + Number(!total) <= polls &&
+    3 * rounds + delay <= polls - Number(stock > 0 || !total) &&
+    (stage === 7) === (total === 0) &&
+    reminded === Number(rounds >= 2) &&
+    (first !== 0 || second !== 1 || third !== 1 || moved === 1) &&
+    (first !== 0 || second !== 0 || third !== 1 || advanced === 1)
+  )
+}
+
 // The Vault can be spent before its lesson. Only start counting empty
 // reads on the first EVERY visit after the Totem poll has set stage 5.
 function validVaultLesson(w: World, stage: number) {
@@ -339,7 +434,7 @@ function validVaultLesson(w: World, stage: number) {
   // The combat lesson can charge Blast. In the spell lesson each
   // producer raises the ceiling, and the player can spend shots at once.
   const permanent = !!(w.manaWorld.spells[0].available & 4)
-  const maximum = permanent ? 4 : delivered + 3 * Number(stage === 6)
+  const maximum = permanent ? 4 : delivered + 3 * Number(stage >= 6)
   const { blast } = w.shots
   if (
     gifts.length !== Number(flight > 0) ||
@@ -353,11 +448,14 @@ function validVaultLesson(w: World, stage: number) {
   const { 32: remaining, 45: delay } = w.ai.variables
   const worshipped = w.tutorialTower?.worshipped
   if (used === undefined || worshipped === undefined || stage < 5)
-    return stage < 6 && remaining === 1 && delay === 0
+    return stage < 6 && remaining === 1 && delay === 0 && validIslandLesson(w, stage, 0)
   const first = Math.max(used + ((8 - used) & 15), worshipped + ((8 - worshipped) & 15) + 16)
   const visits = Math.max(0, Math.ceil((w.turn - first) / 16))
   return (
-    remaining === Number(!visits) && delay === Math.min(2, visits) && stage === (visits < 3 ? 5 : 6)
+    validIslandLesson(w, stage, Math.max(0, visits - 3)) &&
+    remaining === Number(!visits) &&
+    delay === Math.min(2, visits) &&
+    (visits < 3 ? stage === 5 : stage === 6 || (stage === 7 && visits >= 4))
   )
 }
 

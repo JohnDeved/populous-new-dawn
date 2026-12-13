@@ -509,7 +509,13 @@ export type World = {
   tutorialTemplates?: number[]
   tutorialStoneRead?: number
   tutorialVaultUsed?: number
-  tutorialTower?: { cleared: number; worshipped?: number; heightStep?: number }
+  tutorialTower?: {
+    cleared: number
+    worshipped?: number
+    heightStep?: number
+    firstWalk?: number
+    secondWalk?: number
+  }
   tutorialHousing?: { built: number; occupied?: number }
   tutorialHighlight?: 2 | 41
   tutorialPanelRequest?: 'buildings' | 'spells' | 'followers'
