@@ -765,6 +765,7 @@ async function checkWarriorOutcome(play, pending, rejectSaved, expectRetry) {
     await rejectSaved(s => (s.ai.variables[16] += 32))
     await rejectSaved(s => (s.tutorialHighlight = 2))
     await checkOccupancyReminders(w)
+    await rejectSaved(s => delete s.tutorialHousing)
     const finished = w.turn
     const occupants = () => w.ai.variables[15]
     const stage = () => w.ai.variables[13]
@@ -798,6 +799,8 @@ async function checkWarriorOutcome(play, pending, rejectSaved, expectRetry) {
     assert.equal(head(w, 61), undefined)
     w = await reload(play)
     await rejectSaved(s => delete head(s, 6).linkedShrine)
+    await rejectSaved(s => (s.ai.variables[13] = 7))
+    await rejectSaved(s => delete s.tutorialHousing.occupied)
     until(w, () => stage() === 9)
     assert.equal(w.turn, finished + 96)
     assert.equal(last().stringId, 556)
@@ -808,6 +811,12 @@ async function checkWarriorOutcome(play, pending, rejectSaved, expectRetry) {
     assert.deepEqual(choices(w), [43, 61])
     w = await reload(play)
     await rejectSaved(s => (head(s, 61).forced = true))
+    await rejectSaved(s => (head(s, 61).rewardDelay = 1))
+    await rejectSaved(s => {
+      s.messages.slots.fill(null)
+      head(s, 61).rewardDelay = 1
+    })
+    await rejectSaved(s => (s.tutorialHousing.occupied += 32))
     await rejectSaved(s => (s.ai.variables[12] = 2))
     until(w, () => w.turn === finished + 128)
     assert.equal(w.ai.variables[14], 1)
@@ -924,7 +933,7 @@ function checkResidentCells(w, originalHut) {
   b.kind = 'tower'
   assert.equal(query(), 7 - residents.length)
   b.kind = 'hut'
-  const person = residents[0].resident.person
+  const { person } = residents[0].resident
   const index = ((person.y & 65535) >>> 9) * 128 + ((person.x & 65535) >>> 9)
   control.land.buildingIds[index] = 0
   assert.ok(query() < 7)
@@ -947,7 +956,7 @@ async function checkOccupancyReminders(source) {
   assert.ok(branch.loadCheckpoint())
   branch.resumeLoadedCheckpoint()
   let w = branch.getWorld()
-  const deadline = w.ai.variables[16]
+  const { 16: deadline } = w.ai.variables
   // Move the Braves away from the Huts across both deadline visits.
   for (let i = 1; i <= 800; i++) {
     if ((i - 1) % 96 === 0) {

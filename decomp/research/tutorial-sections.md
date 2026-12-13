@@ -354,7 +354,9 @@ with the verified executable and level inputs above.
   in the original. The browser uses its existing building models and
   includes passive resident records. Model 12 has no separate live
   Tutorial building binding. This is a sampled count, so later departures
-  need not agree with the stored number.
+  need not agree with the stored number. Saves retain the completion
+  and first qualifying occupancy turns because v16 moves on each reminder
+  and dismissed messages cannot establish the phase of a later save.
 - **Timing.** At four occupants and turn 3038 equal to the deadline,
   nothing fires. At 3070 message 39 fires and v16 becomes 3550. After
   equality at 3550 the next reminder at 3582 sets 4062. A fifth arrival

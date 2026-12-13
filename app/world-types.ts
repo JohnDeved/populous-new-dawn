@@ -507,6 +507,7 @@ export type World = {
   drawMode: number
   /** Authored person and building slots held back until their trigger fires. */
   tutorialTemplates?: number[]
+  tutorialHousing?: { built: number; occupied?: number }
   tutorialHighlight?: 2 | 41
   tutorialPanelRequest?: 'buildings' | 'spells' | 'followers'
   tutorialCameraRequest?: { x: number; y: number; angle: number }

@@ -1218,10 +1218,18 @@ export function campaignRules(w: World) {
     boundCampaignScript.codes = [12, 1003, ...script.codes.slice(621, 706), 1004, 1019]
   }
   // ponytail: bind reviewed statements with their original enclosing conditions and real hosts.
+  const { 13: previousLesson } = w.ai.variables
   runScript(boundCampaignScript, w.ai, {
     turn: w.turn,
     tribe,
     readInternal: id => campaignInternal(w, id),
     command: (opcode, args) => campaignCommand(w, opcode, args, script),
   })
+  // v16 moves on reminders and v15 only holds the most recent sample.
+  // Keep the transition turns for checkpoint validation after message dismissal.
+  if (w.outcome.level === tutorialLevel) {
+    if (previousLesson === 5 && w.ai.variables[13] === 6) w.tutorialHousing = { built: w.turn }
+    if (previousLesson === 6 && w.ai.variables[13] === 7 && w.tutorialHousing)
+      w.tutorialHousing.occupied = w.turn
+  }
 }

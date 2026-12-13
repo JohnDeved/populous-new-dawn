@@ -89,10 +89,50 @@ function validPreacherLesson(w: World, releases: number) {
   return lesson === (releases === 2 ? 2 : 1) && retry === 2
 }
 
+// The settlement interpreter visits at turns 30 mod 32, before increment.
+// Dismissing a message must not change which transitions a save can contain.
+function validHousingTiming(w: World, lesson: number, exit?: Shrine) {
+  if (lesson < 6) return w.tutorialHousing === undefined
+  if (!w.tutorialHousing) return false
+  const { built, occupied } = w.tutorialHousing
+  const { 15: residents, 16: deadline, 18: reminder } = w.ai.variables
+  const lastVisit = w.turn - 1 - ((w.turn - 1 - 30) & 31)
+  if (
+    !Number.isSafeInteger(built) ||
+    (built & 31) !== 30 ||
+    built < reminder - 300 + 96 ||
+    built > lastVisit
+  )
+    return false
+  // At equality no reminder fires. The first visit strictly after
+  // the deadline adds 512 unless the fifth occupant takes precedence.
+  const lastWait = occupied === undefined ? lastVisit : occupied - 32
+  const reminders = Math.max(0, Math.ceil((lastWait - built - 256) / 512))
+  if (deadline !== built + 256 + reminders * 512) return false
+  if (lesson === 6) return occupied === undefined && (lastVisit > built || residents === 0)
+  if (
+    occupied === undefined ||
+    !Number.isSafeInteger(occupied) ||
+    (occupied & 31) !== 30 ||
+    occupied <= built ||
+    occupied > lastVisit
+  )
+    return false
+  const elapsed = lastVisit - occupied
+  if (elapsed < 64) return lesson === (elapsed === 0 ? 7 : 8)
+  if (lesson < 9 || !exit) return false
+  // Marker 157 reveals the head two visits after the success message.
+  // Worship starts a 50-turn countdown before the teleport is released.
+  const revealed = occupied + 64 + 1
+  if (exit.rewardDelay !== undefined && w.turn - revealed <= 50 - exit.rewardDelay) return false
+  return lesson !== 10 || lastVisit > revealed + 50
+}
+
 // Old development saves included the linked population from turn zero.
 // Never re-create missing template ownership from live positions on load.
 export function validTutorialTemplates(w: World) {
-  if (w.outcome.level !== tutorialLevel) return w.tutorialTemplates === undefined
+  if (w.outcome.level !== tutorialLevel)
+    return w.tutorialTemplates === undefined && w.tutorialHousing === undefined
   const pending = w.tutorialTemplates
   if (!Array.isArray(pending)) return false
   // Each root owns one Obelisk until the script forces its release.
@@ -263,6 +303,7 @@ export function validTutorialTemplates(w: World) {
     (housed ? occupants < 5 : occupants >= 5) ||
     Boolean(exit) !== returningHome ||
     (lesson === 10 && exit?.uses !== 1) ||
+    !validHousingTiming(w, lesson, exit) ||
     remaining !== Number(lesson < 10) ||
     spent.has(118) !== (lesson === 10)
   )
@@ -288,22 +329,6 @@ export function validTutorialTemplates(w: World) {
     // already built, each later state needs another 32-turn visit.
     const query = (deadline - 300) >>> 0
     const elapsed = w.turn - query
-    if (completed) {
-      // Message 37 and the first deadline share a turn. When the player
-      // has dismissed it, only the query and the scheduled visits remain.
-      const prompt = w.messages.slots.find(m => m?.stringId === 552)
-      const completion = prompt ? w.turn - prompt.age : occupation - 256
-      const extra = occupation - completion - 256
-      const repeated = !prompt && occupation - 768 >= query + 96
-      if (
-        completion < query + 96 ||
-        extra < 0 ||
-        extra % 512 !== 0 ||
-        (extra || repeated ? occupation - 480 : completion) + (lesson - 6) * 32 >= w.turn ||
-        (lesson === 6 && occupation + 32 < w.turn)
-      )
-        return false
-    }
     if (
       elapsed <= (lesson - 3) * 32 ||
       (reminded && elapsed <= 320) ||
