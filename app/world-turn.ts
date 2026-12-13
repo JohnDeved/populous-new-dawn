@@ -509,7 +509,8 @@ function releaseTutorialLinks(
   terrain?: (link: ReturnType<typeof tutorialLinks>[number]) => void
 ) {
   const slot = head.triggerSlot
-  if (slot === undefined || (![42, 43, 44, 45].includes(slot) && !tutorialLessons.has(slot))) return
+  if (slot === undefined || (![12, 42, 43, 44, 45].includes(slot) && !tutorialLessons.has(slot)))
+    return
   for (const o of tutorialLinks(slot)) {
     if (o.type === 6 && o.model === 6) {
       w.shrines.push(tutorialObelisk(w, o))

@@ -228,4 +228,31 @@ browser store test reloads at all three phases and checks the four
 retained templates. It also issues the Preacher order through the game
 command path. Converted Warriors advance to message 48 and marker 5.
 Defeat instead runs the [region clear and retry](tutorial-scripted-region-clear-gap.md).
-Later state 5 instructions and mixed-class native scheduling remain open.
+Mixed-class native scheduling remains open.
+
+## Return from the fighting section
+
+After [the Preacher victory](https://github.com/JohnDeved/populous-new-dawn/pull/1608#issuecomment-7666891928),
+main 0c48c50e stayed at message 48 with four Blast shots and no return
+Obelisk. The store replay waited until turn 4448 for v1 to advance.
+
+[Native exit commands](https://github.com/JohnDeved/populous-new-dawn/issues/8#issuecomment-7666894760)
+and [return controls](https://github.com/JohnDeved/populous-new-dawn/issues/8#issuecomment-7667026193)
+use the inputs above. The training probe runs CPSCR057 [411,556) with the
+original EVERY header, supplied remaining uses and command interception.
+On the first visit after victory, command 1163 removes Blast unless v30
+is 9 and always removes Lightning. The direct dispatcher reaches 00491570.
+Its writes clear each permanent bit and the entire corresponding stock byte.
+The browser keeps player shots and gifted counts separately and clears both.
+
+Marker 156 forces slot 5. The linked decoration 11 and Obelisk 12 share
+one location. The browser uses its existing Obelisk appearance. The tour
+goes to cell 32,104 and message 49 follows four visits later if the head
+is still pending. On completion, slot 12 requests Teleport 10. With height
+273 supplied, 00515180 requests the Shaman move to (−5888,10496) on visit
+11. Allocation, reference checks, deletion, presentation and movement were
+intercepted. The script observes the spent head on its own phase and tours
+cell 228,36, clears selection and advances v1 from 7 to 8 one visit later.
+The store replay saves before release, before the final countdown tick,
+in transit and on return, then chooses settlement. The later settlement,
+spell and combined completion branches remain separate.
