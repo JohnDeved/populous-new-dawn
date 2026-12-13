@@ -515,6 +515,9 @@ export type World = {
     heightStep?: number
     firstWalk?: number
     secondWalk?: number
+    fourthReleased?: number
+    lastCleared?: number
+    returnWorshipped?: number
   }
   tutorialHousing?: { built: number; occupied?: number }
   tutorialHighlight?: 2 | 41

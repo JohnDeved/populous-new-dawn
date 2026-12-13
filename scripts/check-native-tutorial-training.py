@@ -809,6 +809,69 @@ for scenario in ("ordered", "middle-first", "spent", "refill", "empty"):
             assert struct.unpack("<BB4H", cpu.mem_read(pool + 10 * index, 10)) == (3, 0, 1, 0, *point)
 print("PASS: island counts, Shaman orders, stock reminder, refill and marker 230")
 
+# Fourth Brave and return. Supply the occupants, stock and trigger
+# lifetimes. The interpreter issues presentation and camera commands
+# to the intercept above. It reads the actual areas, stock and head.
+fragment = [12, 1003, *codes[1643:1647], *codes[1840:2542], 1004, 1019]
+blob = bytearray(script)
+blob[:8192] = bytes(8192)
+struct.pack_into(f"<{len(fragment)}H", blob, 0, *fragment)
+for scenario in ("clear", "spent", "refill"):
+    cpu.mem_write(program, bytes(blob))
+    put(program + 0x3100, program + 8192)
+    put(program + 0x3078, 7)
+    put(program + 0x3010, 1)
+    put(program + 0x30F0, 1)
+    put(program + 0x30F8, 1)
+    cpu.mem_write(0x8A03E4, bytes(16384 * 16))
+    for k in range(10):
+        if k in (0, 4, 6):
+            cpu.mem_write(0x8A03E4, bytes(16384 * 16))
+            for slot in (4, 15, 82):
+                if (slot == 82 and k >= 4) or (slot == 15 and k < 6):
+                    continue
+                start = 0x14043 + 55 * slot
+                model, kind, owner, x, y = struct.unpack_from("<BBBHH", level, start)
+                install(x >> 8, y >> 8, [(slot + 1, kind, model, owner)])
+        root = get(0x890390 + 4 * 5)
+        if k == 0:
+            put(root + 0x6B, 1, 1)
+            put(root + 0x6D, 1, 1)
+        if k >= 6:
+            exit_head = get(0x890390 + 4 * 16)
+            put(exit_head + 0x6B, int(k < 8), 1)
+            put(exit_head + 0x6D, 1, 1)
+        stock = int((scenario == "clear" and k < 4) or (scenario == "refill" and k in (2, 3)))
+        put(0x960720, stock, 1)
+        visit(2760 + 16 * k)
+        if k < 4:
+            expected = [[1068]] * 4 + [[1077]]
+            if scenario != "clear" and k == 1:
+                expected.extend([[1176, 28], [1180], [1187]])
+            if (scenario == "spent" and k >= 1) or (scenario == "refill" and k in (1, 2)):
+                expected.append([1077])
+        elif k == 4:
+            expected = [[1068]] * 4 + [[1176, 30], [1187], [1180]]
+        elif k == 5:
+            expected = [[1176, 31], [1151], [1111, 70, 22, 472], [1187]]
+        else:
+            expected = [[1131]]
+            if k == 8:
+                expected.extend([[1143, 2], [1205], [1209, 228, 36, 1, 30],
+                                 [1210, 120, 1, 30], [1211, -40, 1, 15],
+                                 [1211, 0, 16, 15], [1206], [1217], [1141]])
+        assert trace == expected, (scenario, k, trace)
+        assert get(root + 0x6D, 1) == (3 if k >= 5 else 1)
+        empty = min(4, k + 1) if scenario == "spent" else 0
+        if scenario == "refill" and k < 2:
+            empty = k + 1
+        # The victory visit does not sample the spent shot again.
+        sample = [get(program + 0x3000 + 4 * i) for i in
+                  (4, 25, 26, 27, 28, 29, 30, 31, 40, 42, 61)]
+        assert sample == [k < 8, 0, 0, 0, k < 4, k < 4, 7 + (k >= 4) + (k >= 5),
+                          not empty, k >= 8, empty, empty >= 2], (scenario, k, sample)
+print("PASS: fourth Brave, second empty poll, refill, marker 158 and one return camera")
+
 # Check the idle-person branch separately. Supply a nearby Hut plan and
 # intercept the order request, without assuming later allocation succeeds.
 brave, site = trigger, trigger + 512

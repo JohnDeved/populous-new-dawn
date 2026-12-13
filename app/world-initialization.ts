@@ -245,7 +245,7 @@ export function createWorld(missionNumber = 1, capacityMode: CapacityMode = 'cla
       if (linkedObjectIds.has(o.index + 1)) continue
       if (
         missionNumber === tutorialLevel &&
-        ([2, 5, 6, 7].includes(o.index) || tutorialLessons.has(o.index))
+        ([2, 4, 5, 6, 7].includes(o.index) || tutorialLessons.has(o.index))
       ) {
         const worship = createWorship(o.settings!),
           linkedHead = linkedObjects(o).find(object => object.type === 6 && object.model === 6)

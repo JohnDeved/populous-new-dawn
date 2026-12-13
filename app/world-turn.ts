@@ -519,7 +519,7 @@ function releaseTutorialLinks(
   const slot = head.triggerSlot
   if (
     slot === undefined ||
-    (![12, 42, 43, 44, 45, 61, 70].includes(slot) && !tutorialLessons.has(slot))
+    (![12, 15, 42, 43, 44, 45, 61, 70].includes(slot) && !tutorialLessons.has(slot))
   )
     return
   for (const o of tutorialLinks(slot)) {
@@ -1244,6 +1244,8 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         shrine.remaining = 1
         shrine.active = true
         shrine.rewardDelay = 50
+        if (w.outcome.level === tutorialLevel && shrine.triggerSlot === 15)
+          w.tutorialTower!.returnWorshipped = w.turn
       } else if (shrine.kind === 'angel' && shrine.angelTarget) {
         // ponytail: keep the stone-head mesh until class-7/model-91's sprite presentation is decoded.
         createAngel(w, teamForTribe(w.manaWorld.playerTribe), shrine.angelTarget)
