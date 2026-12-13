@@ -508,6 +508,7 @@ export type World = {
   /** Authored person and building slots held back until their trigger fires. */
   tutorialTemplates?: number[]
   tutorialStoneRead?: number
+  tutorialVaultUsed?: number
   tutorialTower?: { cleared: number; worshipped?: number; heightStep?: number }
   tutorialHousing?: { built: number; occupied?: number }
   tutorialHighlight?: 2 | 41

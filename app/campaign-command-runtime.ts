@@ -681,13 +681,15 @@ export function campaignCommand(
       stock = w.manaWorld.spells[tribe]
     if (!stock || !Number.isInteger(model) || model < 1 || model >= 22)
       throw new RangeError('Invalid one-shot spell grant')
-    // CPSCR057 reads Blue's non-recharging Lightning through 1077.
-    // Grant into the same low nibble as the panel and the next cast.
-    const tutorialLightning = w.outcome.level === tutorialLevel && tribe === 0 && model === 3
-    const count = (tutorialLightning ? w.shots.lightning : stock.stocks[model]) & 15
+    // CPSCR057 and the panel read Blue's one-off shots, including gifts.
+    const tutorial = w.outcome.level === tutorialLevel && tribe === 0
+    let spell: 'blast' | 'lightning' | undefined
+    if (tutorial && model === 2) spell = 'blast'
+    if (tutorial && model === 3) spell = 'lightning'
+    const count = (spell ? w.shots[spell] : stock.stocks[model]) & 15
     if (count < rules.spellCharging[model].normalLimit) {
       stock.stocks[model] = (stock.stocks[model] & 240) | (count + 1)
-      if (tutorialLightning) w.shots.lightning = count + 1
+      if (spell) w.shots[spell] = count + 1
     }
     return
   }
@@ -967,6 +969,9 @@ export function campaignRules(w: World) {
             // Obelisk tour and the later advanced Tutorial instruction.
             ...script.codes.slice(1643, 1647),
             ...script.codes.slice(1659, 1840),
+            // The Vault poll runs before Totem use. Its third zero
+            // read grants three Blast shots separately from the gift.
+            ...script.codes.slice(2241, 2297),
             // Totem use, delayed camera, Tower victory and Lightning refill.
             // Each branch precedes the one that enables it on the next visit.
             ...script.codes.slice(2297, 2438),

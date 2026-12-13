@@ -709,6 +709,37 @@ for preacher, tower, refill in (
         assert get(program + 0x3000 + 4 * 58) == (t >= 1480) + (t >= 1496)
 print("PASS: five enemy schedules, Lightning stock, marker 146, Totem and Vault prompts")
 
+# CPSCR057 [2241,2297) runs before the Totem read. Supply slot 74
+# and Blue stock, leaving worship, the separate flying gift and UI outside.
+fragment = [12, 1003, *codes[1643:1647], *codes[2241:2542], 1004, 1019]
+blob = bytearray(script)
+blob[:8192] = bytes(8192)
+struct.pack_into(f"<{len(fragment)}H", blob, 0, *fragment)
+vault = stone + 1536
+assert level[0x14043 + 55 * 74:0x14045 + 55 * 74] == bytes((6, 6))
+put(0x890390 + 4 * 75, vault)
+put(0x8A03EA + 16 * (26 + 128 * 127), 75, 2)
+put(vault + 0x2A, 0x606, 2)
+for count in (0, 1, 3, 4, 0x10, 0x15):
+    cpu.mem_write(program, bytes(blob))
+    put(program + 0x3100, program + 8192)
+    put(program + 0x3078, 5)
+    put(program + 0x3080, 1)
+    put(0x960720, count, 1)
+    for t in range(1768, 1849):
+        put(vault + 0x6B, int(t < 1784), 1)
+        visit(t)
+        expected = [[1131]] if t & 15 == 8 and t <= 1816 else []
+        if t == 1816:
+            expected.extend([[1176, 117], [1115], [1115], [1115], [1187]])
+        assert trace == expected, (count, t, trace)
+        assert get(program + 0x3078) == 5 + (t >= 1816)
+        assert get(program + 0x3080) == int(t < 1784)
+        assert get(program + 0x30B4) == (t >= 1784) + (t >= 1800)
+        grants = min(3, max(0, 4 - (count & 15))) if t >= 1816 else 0
+        assert get(0x960720, 1) == count + grants, (count, t, get(0x960720, 1))
+print("PASS: Vault use, two silent polls, message 117 and six capped Blast schedules")
+
 # Check the idle-person branch separately. Supply a nearby Hut plan and
 # intercept the order request, without assuming later allocation succeeds.
 brave, site = trigger, trigger + 512

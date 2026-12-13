@@ -1,6 +1,6 @@
 import constants from './original-constants.json' with { type: 'json' }
 import { missionData, tutorialLevel, type Mission } from './mission-data.ts'
-import { TURNS_PER_SECOND } from './world-rules.ts'
+import { GIFT_DELIVERY_TURNS, TURNS_PER_SECOND } from './world-rules.ts'
 import type { Point, Shrine, World } from './world-types.ts'
 import { worshipAppearanceModel } from './worship-appearance.ts'
 import { createWorship, worshipLinks } from './worship.ts'
@@ -194,7 +194,7 @@ function validStoneLesson(w: World) {
   )
     return false
   const elapsed = w.turn - 1 - first
-  return (elapsed < 32 ? stage === 1 : stage >= 2 && stage <= 5) && delay === (elapsed < 16 ? 1 : 2)
+  return (elapsed < 32 ? stage === 1 : stage >= 2 && stage <= 6) && delay === (elapsed < 16 ? 1 : 2)
 }
 
 // Tutorial has one Landbridge producer. 004fb270 processes the
@@ -271,7 +271,8 @@ function validTotemLesson(w: World, stage: number) {
   if (
     ![0, 1, 2].includes(refill) ||
     (stage < 2 && refill !== 0) ||
-    remaining !== Number(stage !== 5)
+    remaining !== Number(stage < 5) ||
+    !validVaultLesson(w, stage)
   )
     return false
   if (!revealed) return w.tutorialTower === undefined && delay === 0
@@ -299,7 +300,65 @@ function validTotemLesson(w: World, stage: number) {
   )
     return false
   const poll = worshipped + ((8 - worshipped) & 15)
-  return stage === (w.turn <= poll ? 4 : 5)
+  return w.turn <= poll ? stage === 4 : stage >= 5
+}
+
+// The Vault can be spent before its lesson. Only start counting empty
+// reads on the first EVERY visit after the Totem poll has set stage 5.
+function validVaultLesson(w: World, stage: number) {
+  const heads = w.shrines.filter(s => s.triggerSlot === 74)
+  if (heads.length !== 1) return false
+  const [vault] = heads
+  const used = w.tutorialVaultUsed
+  if (
+    vault.kind !== 'vault' ||
+    vault.reward !== 'blast' ||
+    vault.rewards !== undefined ||
+    vault.ordinarySpellReward !== undefined ||
+    vault.mode !== 4 ||
+    vault.target !== 20 ||
+    vault.required !== 1 ||
+    !Number.isInteger(vault.work) ||
+    vault.work < 0 ||
+    vault.work > vault.target ||
+    (used !== undefined && vault.work !== 0) ||
+    (used === undefined && ![152, 153, 154].includes(vault.model)) ||
+    vault.enabled !== true ||
+    vault.reset !== (w.turn === 0) ||
+    vault.uses !== Number(used !== undefined) ||
+    vault.remaining !== 1 - vault.uses ||
+    vault.active !== (vault.uses === 0) ||
+    (used !== undefined && (!Number.isSafeInteger(used) || used < 1 || used > w.turn))
+  )
+    return false
+  // This is the only Blast gift in the Tutorial. It can still be in
+  // flight when the scripted shots become available to the player.
+  const gifts = w.gifts.filter(g => g.reward === 'blast')
+  const flight = used === undefined ? 0 : GIFT_DELIVERY_TURNS - (w.turn - used)
+  const delivered = Number(used !== undefined && flight <= 0)
+  // The combat lesson can charge Blast. In the spell lesson each
+  // producer raises the ceiling, and the player can spend shots at once.
+  const permanent = !!(w.manaWorld.spells[0].available & 4)
+  const maximum = permanent ? 4 : delivered + 3 * Number(stage === 6)
+  const { blast } = w.shots
+  if (
+    gifts.length !== Number(flight > 0) ||
+    (flight > 0 && (gifts[0].remaining !== flight || gifts[0].ordinaryWorship !== undefined)) ||
+    w.giftCounts.blast !== delivered ||
+    !Number.isInteger(blast) ||
+    blast < 0 ||
+    blast > maximum
+  )
+    return false
+  const { 32: remaining, 45: delay } = w.ai.variables
+  const worshipped = w.tutorialTower?.worshipped
+  if (used === undefined || worshipped === undefined || stage < 5)
+    return stage < 6 && remaining === 1 && delay === 0
+  const first = Math.max(used + ((8 - used) & 15), worshipped + ((8 - worshipped) & 15) + 16)
+  const visits = Math.max(0, Math.ceil((w.turn - first) / 16))
+  return (
+    remaining === Number(!visits) && delay === Math.min(2, visits) && stage === (visits < 3 ? 5 : 6)
+  )
 }
 
 // Old development saves included the linked population from turn zero.
@@ -310,6 +369,7 @@ export function validTutorialTemplates(w: World) {
       w.tutorialTemplates === undefined &&
       w.tutorialHousing === undefined &&
       w.tutorialStoneRead === undefined &&
+      w.tutorialVaultUsed === undefined &&
       w.tutorialTower === undefined
     )
   const pending = w.tutorialTemplates

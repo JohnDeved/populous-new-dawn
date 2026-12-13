@@ -9,6 +9,7 @@ import models from '../app/original-models.json' with { type: 'json' }
 import rules from '../app/original-rules.json' with { type: 'json' }
 import towerArt from '../app/original-tower-acquisition.json' with { type: 'json' }
 import { templeArt } from '../app/temple-art.ts'
+import { GIFT_DELIVERY_TURNS } from '../app/world-rules.ts'
 import * as buildingAcquisition from '../app/building-acquisition.ts'
 const { initializeBuildingAcquisition, visitBuildingAcquisition, buildingAcquisitionGeometry } = buildingAcquisition
 import {
@@ -106,6 +107,7 @@ test('M4 creation, six gift visits and 82-visit grant retain independent UI owne
   const createGift = runInNewContext(
     `${stripTypeScriptTypes(source.slice(start, end).replace('export ', ''))}\ncreateGift`,
     {
+      GIFT_DELIVERY_TURNS,
       buildingAcquisitionSource: provenance(),
       effect: (_world, kind, point) => ({ id: 42, kind, ...point, age: 0 }),
       nativePosition: (_world, point) => point,

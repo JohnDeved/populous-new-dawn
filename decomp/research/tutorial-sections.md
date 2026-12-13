@@ -502,3 +502,40 @@ hidden trigger nor the Totem was present.
   intercepted. Browser movement and Brave placement are separate evidence.
   This step ends at the Vault instruction. It does not prove traversal,
   Vault use or the next script branch.
+
+## Vault of Knowledge and the Blast lesson
+
+After the bridge, select the Shaman and click the Vault (slot 74).
+The [reproduction on the preceding tree](https://github.com/JohnDeved/populous-new-dawn/pull/1615#issuecomment-7670066284)
+crossed the bridge and spent the use, but stopped at string 545. In the
+direct route the panel already offered four Blast shots before the Vault.
+After the combat and settlement sections it offered only the single gift.
+
+- Run `python -B scripts/check-native-tutorial-highlight.py <exe>`.
+  For Tutorial, 004b1e10 calls 00486160 at 004b1ebd. The separate
+  startup check supplies the post-I/O buffers, two tribe counts, level 79,
+  Tutorial flag and Blue owner. With initial stock bytes 0, 4 and 255,
+  00486160 clears 00960720. It remains zero after 0042ca00 and the
+  0042b518–0042b575 loop. The permanent model 2 bit is clear. The
+  statistics call at 00527b70 is intercepted. Other world initialization,
+  file loading and the player profile are outside this run.
+- In the [spell discovery path](spell-hud-visibility.md), 0042cbc0
+  with slot 75 as the sole supplied reward source sets mask 4. With an
+  empty list the mask is zero. At zero stock 004c3110 returns 0 and
+  004c31e0 returns 4 with the source, so the player sees an undiscovered
+  spell. For stock 1 or 4 the first predicate returns 3.
+- Run `python -B scripts/check-native-tutorial-training.py <exe>`.
+  Supply stage 5 and slot 74 in the coarse cell for (52,254). Execute
+  CPSCR057 [1643,1647) and [2241,2542) in 0048c6b0. Command 1131
+  reads one use on turn 1768. With zero uses starting at 1784, v45
+  increments at 1784 and 1800. At 1816 command 1176 requests message
+  117 (string 546), three 1115 commands grant one Blast each, 1187
+  follows and v30 reaches 6. Initial stock bytes 00, 01, 03, 04,
+  10 and 15 hex end at 03, 04, 04, 04, 13 and 15. The probe intercepts
+  presentation and supplies the use count. It omits gift delivery.
+- The two store routes in `tests/tutorial-obelisks.test.mjs` reload
+  during worship, before each poll, after the prompt and after a cast.
+  The browser delivers the fourth shot through the existing 82-turn
+  gift path. There is one Blast gift in this level. The saved use turn
+  checks both the countdown and the pending gift after message dismissal.
+  The subsequent island objectives and native gift flight are unverified.

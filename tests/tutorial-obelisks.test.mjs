@@ -11,8 +11,11 @@ import { missionScript } from '../app/mission-data.ts'
 import { objectsInCell } from '../app/object-cells.ts'
 import { cast, spellTargetError, addUnit, command, placeBuilding, tick } from '../app/model.ts'
 import { originalStoneHead149Source, stoneHead149Model } from '../app/stone-head-149.ts'
+import { spellHudVisibility } from '../app/spell-visibility.ts'
+import { SPELLS } from '../app/world-rules.ts'
 import { random } from '../app/native-math.ts'
 
+const blastSpell = SPELLS.find(spell => spell.id === 'blast')
 const head = (w, slot) => w.shrines.find(h => h.triggerSlot === slot)
 const shaman = w => w.units.find(u => u.team === 'blue' && u.kind === 'shaman')
 const choices = w => w.shrines.filter(h => h.name === 'Obelisk' && h.active).map(h => h.triggerSlot)
@@ -47,6 +50,8 @@ test('Tutorial countdown releases three choices once, then each section survives
   })
   store.startMission(79)
   let w = store.getWorld()
+  assert.equal(w.shots.blast, 0)
+  assert.equal(spellHudVisibility(w, blastSpell), 'undiscovered')
   assert.equal(head(w, 42), undefined)
   assert.equal(head(w, 2).linkedShrine.triggerSlot, 42)
   assert.ok(await store.saveCheckpoint())
@@ -714,6 +719,83 @@ async function checkStoneHead(store, rejectSaved) {
     newBraves().map(u => u.id),
     ids
   )
+  await checkVault(store, rejectSaved)
+}
+
+async function checkVault(store, rejectSaved) {
+  let w = store.getWorld()
+  const state = () => [30, 32, 45].map(i => w.ai.variables[i])
+  const message = () => w.messages.slots[w.lastMessage]
+  assert.deepEqual(state(), [5, 1, 0])
+  assert.equal(w.shots.blast, 0)
+  assert.equal(spellHudVisibility(w, blastSpell), 'undiscovered')
+  w.selected = [shaman(w).id]
+  assert.ok(command(w, head(w, 74)))
+  until(w, () => head(w, 74).work === 19)
+  w = await reload(store)
+  if (rejectSaved) {
+    await rejectSaved(s => (head(s, 74).rewards = []))
+    await rejectSaved(s => (head(s, 74).ordinarySpellReward = {}))
+    await rejectSaved(s => (head(s, 74).work = 21))
+    await rejectSaved(s => (head(s, 74).model = 0))
+    await rejectSaved(s => (s.shots.blast = 4))
+  }
+  until(w, () => head(w, 74).uses === 1)
+  assert.equal(w.tutorialVaultUsed, w.turn)
+  assert.equal(head(w, 74).remaining, 0)
+  assert.equal(w.shots.blast, 0)
+  const first = w.turn + ((8 - w.turn) & 15)
+  w = await reload(store)
+  if (rejectSaved) {
+    await rejectSaved(s => (s.shots.blast = 4))
+    await rejectSaved(s => delete s.tutorialVaultUsed)
+    await rejectSaved(s => s.tutorialVaultUsed++)
+    await rejectSaved(s => (head(s, 74).remaining = 1))
+    await rejectSaved(s => (head(s, 74).reward = 'lightning'))
+  }
+  for (let visit = 0; visit < 3; visit++) {
+    until(w, () => w.turn === first + visit * 16)
+    assert.deepEqual(state(), [5, Number(visit === 0), visit])
+    assert.equal(message().stringId, 545)
+    w = await reload(store)
+    if (rejectSaved) {
+      await rejectSaved(s => (s.ai.variables[45] = (visit + 1) % 3))
+      await rejectSaved(s => (s.ai.variables[30] = 6))
+    }
+    tick(w, 1 / 12)
+  }
+  assert.deepEqual(state(), [6, 0, 2])
+  assert.equal(message().stringId, 546)
+  assert.equal(w.shots.blast, 3)
+  assert.equal(w.giftCounts.blast, 0)
+  assert.equal(spellHudVisibility(w, blastSpell), 'visible')
+  const { serial } = message()
+  w = await reload(store)
+  if (rejectSaved) {
+    await rejectSaved(s => (s.ai.variables[30] = 5))
+    await rejectSaved(s => (s.ai.variables[32] = 1))
+    await rejectSaved(s => (s.gifts = s.gifts.filter(g => g.reward !== 'blast')))
+    await rejectSaved(s => s.gifts.find(g => g.reward === 'blast').remaining++)
+    await rejectSaved(s => (s.giftCounts.blast = 1))
+    await rejectSaved(s => (s.shots.blast = 4))
+    await rejectSaved(s => (s.shots.blast = 1.5))
+    await rejectSaved(s => (s.shots.blast = -1))
+  }
+  until(w, () => w.giftCounts.blast === 1)
+  for (let i = 0; i < 64; i++) tick(w, 1 / 12)
+  w = await reload(store)
+  assert.equal(message().serial, serial)
+  assert.equal(w.shots.blast, 4)
+  assert.equal(w.giftStocks.blast, 1)
+  if (rejectSaved) await rejectSaved(s => (s.shots.blast = 5))
+  assert.equal(cast(w, 'blast', { x: 31, z: -13 }), true)
+  assert.equal(w.shots.blast, 3)
+  assert.equal(w.giftStocks.blast, 0)
+  w = await reload(store)
+  for (let i = 0; i < 32; i++) tick(w, 1 / 12)
+  assert.equal(w.shots.blast, 3)
+  assert.equal(message().serial, serial)
+  assert.equal(head(w, 74).uses, 1)
 }
 
 const activeBridge = s => s.effects.find(f => f.bridge)

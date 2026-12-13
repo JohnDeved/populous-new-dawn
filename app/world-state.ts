@@ -230,7 +230,7 @@ export function createWorldState(missionNumber = 1, capacityMode: CapacityMode =
     mana: 0,
     wood: 0,
     shots: {
-      blast: 4,
+      blast: missionNumber === tutorialLevel ? 0 : 4,
       convertWild: 0,
       hypnotise: 0,
       ghostArmy: 0,
