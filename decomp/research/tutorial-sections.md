@@ -378,3 +378,31 @@ with the verified executable and level inputs above.
   the transfer and camera, then worships 43 and reaches the spell area.
   This does not establish the later spell lessons or native terrain
   pixel equivalence.
+
+## Stone Head to Guard Tower
+
+[Issue #8](https://github.com/JohnDeved/populous-new-dawn/issues/8#issuecomment-7668709880)
+records the rendered stall. After the opening Obelisk and choice 43, the
+Shaman spent the Lightning head at turn 1140. The gift arrived at 1222,
+but the last message at 1764 still had string 541. The store replay
+through training and settlement on e26b291d also stayed at 541, with
+v30, v34 and v46 still 1, 1 and 0 after receiving the shot.
+
+- **Original script.** Under the CPSCR057 EVERY header at [1643,1647),
+  [2438,2487) runs before the existing spell-panel branch. At v30 = 1,
+  command 1131 samples the remaining use at (50,216) into v34. The
+  first two zero samples increment v46. The third requests camera
+  (14,238,778), message 27 (string 536) and 1187, then sets v30 to 2.
+- **Executable boundary.** Run `scripts/check-native-tutorial-training.py`
+  with the verified EXE and adjacent level inputs. It keeps the original
+  fields and [2438,2542) under that header. The probe supplies slot 76
+  and its remaining byte, runs the interpreter and 1131 and stops the
+  presentation calls at dispatch. With the byte cleared at 1140, 1145,
+  5440 or 5451, camera dispatch occurs at 1176, 1192, 5480 or 5496.
+- **Player path.** `tests/tutorial-obelisks.test.mjs` issues the worship
+  order on both routes, reloads during worship, before each sample and
+  while the gift is travelling, and checks for a single camera and message.
+  The store turn is one past the script sample after a tick. The first
+  empty sample anchors save validation even after closing the message.
+  The shot can arrive later. This scope ends at the Tower instruction.
+  Approach and casting, retry stock and marker 146 need separate checks.

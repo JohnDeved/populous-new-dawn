@@ -623,6 +623,36 @@ for count, model, kind, last_inside, expected in (
     assert not trace
 print("PASS: resident cells, repeat interval, fifth arrival, markers 157 and 159 and return camera")
 
+# CPSCR057 [2438,2542) under its original EVERY header. Supply the
+# authored Stone Head cell and change its remaining use between polls.
+# 1131 and the interpreter run in the EXE. The camera and messages stop
+# at dispatch, before presentation.
+fragment = [12, 1003, *codes[1643:1647], *codes[2438:2542], 1004, 1019]
+blob = bytearray(script)
+blob[:8192] = bytes(8192)
+struct.pack_into(f"<{len(fragment)}H", blob, 0, *fragment)
+assert level[0x14043 + 55 * 76:0x14045 + 55 * 76] == bytes((6, 6))
+stone = building + 2048
+put(0x890390 + 4 * 77, stone)
+put(0x8A03EA + 16 * (25 + 128 * 108), 77, 2)
+put(stone + 0x2A, 0x606, 2)
+for spent, first in ((1140, 1144), (1145, 1160), (5440, 5448), (5451, 5464)):
+    cpu.mem_write(program, bytes(blob))
+    put(program + 0x3100, program + 8192)
+    put(program + 0x3078, 1)
+    put(program + 0x3088, 1)
+    for t in range(first - 16, first + 49):
+        put(stone + 0x6B, int(t < spent), 1)
+        visit(t)
+        expected = [[1131]] if t in (first - 16, first, first + 16, first + 32) else []
+        if t == first + 32:
+            expected.extend([[1111, 14, 238, 778], [1176, 27], [1187]])
+        assert trace == expected, (spent, t, trace)
+        assert [get(program + 0x3000 + 4 * i) for i in (30, 34, 46)] == [
+            1 + int(t >= first + 32), int(t < first), int(t >= first) + int(t >= first + 16)
+        ]
+print("PASS: Stone Head remaining use, third zero visit, Tower camera and message 27")
+
 # Check the idle-person branch separately. Supply a nearby Hut plan and
 # intercept the order request, without assuming later allocation succeeds.
 brave, site = trigger, trigger + 512

@@ -136,6 +136,7 @@ test('Tutorial countdown releases three choices once, then each section survives
     assert.deepEqual(w.tutorialTemplates, remaining)
     assert.equal(blue().length, slot === 45 ? 7 : 1)
     assert.equal(w.buildings.length, buildings + Number(slot === 45))
+    if (slot === 43) await checkStoneHead(branch)
     if (slot === 44) {
       endTour(w)
       until(w, () => w.ai.variables[37] === 7)
@@ -240,6 +241,7 @@ test('Tutorial countdown releases three choices once, then each section survives
       assert.equal(w.manaWorld.spells[0].available, 0)
     }
     branch.restart()
+    assert.equal(branch.getWorld().tutorialStoneRead, undefined)
     assert.equal(branch.getWorld().tutorialHighlight, undefined)
     w = branch.getWorld()
     assert.deepEqual(w.tutorialTemplates, pending)
@@ -260,6 +262,8 @@ test('Tutorial countdown releases three choices once, then each section survives
   })
   await reject(beforeMarker, s => (head(s, 113).z -= 2))
   await reject(hub, s => (head(s, 112).x -= 2))
+  await reject(hub, s => (s.ai.variables[30] = 1))
+  await reject(hub, s => s.shrines.push(structuredClone(head(s, 76))))
   await reject(beforeMarker, s => (head(s, 113).reset = true))
   await reject(beforeMarker, s => (s.ai.variables[1] = 2))
   for (const mutate of [
@@ -412,6 +416,58 @@ test('Tutorial countdown releases three choices once, then each section survives
     assert.deepEqual(invalid, before)
   }
 })
+
+async function checkStoneHead(store, rejectSaved) {
+  let w = store.getWorld()
+  const state = () => [30, 34, 46].map(i => w.ai.variables[i])
+  const message = () => w.messages.slots[w.lastMessage]
+  assert.deepEqual(state(), [1, 1, 0])
+  assert.equal(message().stringId, 541)
+  delete w.tutorialCameraRequest
+  w.selected = [shaman(w).id]
+  assert.ok(command(w, head(w, 76)))
+  until(w, () => head(w, 76).work > 0)
+  w = await reload(store)
+  until(w, () => head(w, 76).uses === 1)
+  assert.equal(head(w, 76).remaining, 0)
+  assert.deepEqual(state(), [1, 1, 0])
+  const first = w.turn + ((8 - w.turn) & 15)
+  for (let visit = 0; visit < 3; visit++) {
+    until(w, () => w.turn === first + visit * 16)
+    assert.equal(message().stringId, 541)
+    assert.equal(w.tutorialCameraRequest, undefined)
+    assert.deepEqual(state(), [1, Number(visit === 0), visit])
+    w = await reload(store)
+    if (rejectSaved) {
+      await rejectSaved(s => (s.ai.variables[46] = (visit + 1) % 3))
+      await rejectSaved(s => (s.ai.variables[30] = 2))
+    }
+    tick(w, 1 / 12)
+    assert.equal(w.tutorialStoneRead, first)
+  }
+  assert.deepEqual(state(), [2, 0, 2])
+  assert.deepEqual(w.tutorialCameraRequest, { x: 3840, y: 61184, angle: 778 })
+  assert.equal(message().stringId, 536)
+  assert.equal(w.shots.lightning, 0)
+  const { serial } = message()
+  delete w.tutorialCameraRequest
+  w = await reload(store)
+  if (rejectSaved) {
+    await rejectSaved(s => delete s.tutorialStoneRead)
+    await rejectSaved(s => (s.tutorialStoneRead += 16))
+    await rejectSaved(s => (s.ai.variables[34] = 1))
+    await rejectSaved(s => (head(s, 76).remaining = 1))
+    await rejectSaved(s => (head(s, 76).forced = true))
+    await rejectSaved(s => s.shrines.splice(s.shrines.indexOf(head(s, 76)), 1))
+  }
+  until(w, () => w.shots.lightning === 1)
+  w = await reload(store)
+  for (let i = 0; i < 64; i++) tick(w, 1 / 12)
+  assert.equal(w.shots.lightning, 1)
+  assert.equal(head(w, 76).uses, 1)
+  assert.equal(message().serial, serial)
+  assert.equal(w.tutorialCameraRequest, undefined)
+}
 
 // Continue from the existing Warrior instruction in both Brave replays.
 async function checkWarriorOutcome(play, pending, rejectSaved, expectRetry) {
@@ -861,6 +917,8 @@ async function checkWarriorOutcome(play, pending, rejectSaved, expectRetry) {
     w = await reload(play)
     until(w, () => !transfer())
     assert.deepEqual([shaman(w).x, shaman(w).z], [65, 17])
+    until(w, () => w.ai.variables[30] === 1)
+    await checkStoneHead(play, rejectSaved)
     return
   }
   until(w, () => !w.units.includes(preacher))

@@ -128,11 +128,67 @@ function validHousingTiming(w: World, lesson: number, exit?: Shrine) {
   return lesson !== 10 || lastVisit > revealed + 50
 }
 
+// The last sampled remaining use can lag behind worship. Record the
+// first zero read independently of the gift's flight and message lifetime.
+function validStoneLesson(w: World) {
+  const heads = w.shrines.filter(s => s.triggerSlot === 76)
+  if (heads.length !== 1) return false
+  const [stone] = heads
+  if (
+    stone.kind !== 'lightning' ||
+    stone.reward !== 'lightning' ||
+    stone.mode !== 0 ||
+    stone.forced !== false ||
+    stone.enabled !== true ||
+    stone.reset !== (w.turn === 0) ||
+    ![0, 1].includes(stone.uses) ||
+    stone.remaining !== 1 - stone.uses ||
+    stone.active !== (stone.uses === 0)
+  )
+    return false
+
+  const {
+    3: section,
+    30: stage,
+    34: remaining,
+    35: visits,
+    39: camera,
+    46: delay,
+    49: ready,
+  } = w.ai.variables
+  const first = w.tutorialStoneRead
+  if (
+    stage !== 0 &&
+    (section !== 0 ||
+      visits !== 2 ||
+      camera !== 1 ||
+      ready !== 1 ||
+      !w.shrines.some(s => s.triggerSlot === 43 && s.uses === 1))
+  )
+    return false
+  if (first === undefined) return (stage === 0 || stage === 1) && remaining === 1 && delay === 0
+  if (
+    stone.uses !== 1 ||
+    remaining !== 0 ||
+    !Number.isSafeInteger(first) ||
+    first < 0 ||
+    first >= w.turn ||
+    (first & 15) !== 8
+  )
+    return false
+  const elapsed = w.turn - 1 - first
+  return stage === (elapsed < 32 ? 1 : 2) && delay === (elapsed < 16 ? 1 : 2)
+}
+
 // Old development saves included the linked population from turn zero.
 // Never re-create missing template ownership from live positions on load.
 export function validTutorialTemplates(w: World) {
   if (w.outcome.level !== tutorialLevel)
-    return w.tutorialTemplates === undefined && w.tutorialHousing === undefined
+    return (
+      w.tutorialTemplates === undefined &&
+      w.tutorialHousing === undefined &&
+      w.tutorialStoneRead === undefined
+    )
   const pending = w.tutorialTemplates
   if (!Array.isArray(pending)) return false
   // Each root owns one Obelisk until the script forces its release.
@@ -261,7 +317,7 @@ export function validTutorialTemplates(w: World) {
       if (![0, 1, 2].includes(delay)) return false
     } else if (camera !== 2 || delay !== 3) return false
   }
-  if (!validPreacherLesson(w, releases)) return false
+  if (!validStoneLesson(w) || !validPreacherLesson(w, releases)) return false
   if (
     !Number.isInteger(training) ||
     training < 0 ||
