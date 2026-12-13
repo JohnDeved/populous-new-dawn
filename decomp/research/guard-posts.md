@@ -352,3 +352,47 @@ checks frame presence, opacity, icon visibility and button state, and
 rechecks Mission 22 after Save, reload and Load in a fresh browser profile.
 The Mission 22 test clicks the actual unavailable position and then selects
 and cancels Guard Post.
+
+### Buildings button frames and pointer feedback (#457)
+
+The [native and browser replay](https://github.com/JohnDeved/populous-new-dawn/issues/457#issuecomment-7678794619)
+pins the four level inputs, executable, scripts, checksums, submission
+coordinates and failing browser cases. It extends the mapped M12 probe
+above to Missions 1, 12, 16 and 22. For each of the 36 cases, hit-test
+the Buildings tab and a child of the freshly allocated HUD through
+0044b130. Record 0049d690 → 004a1dd0 → 004a1f50 and 00516430.
+Intercept window and sprite submission, command requests and unrelated
+painting. The separate vertex replay above establishes the frame bounds.
+
+| Pointer | First HFX frame piece | Available icon |
+| --- | --- | --- |
+| Away, including after selection | 794 | Normal |
+| Over the slot, including release | 803 | Normal |
+| Primary or secondary held over the enabled slot | 812 | Normal + 18 |
+| Leave while held, then return | 794 then 803 | Normal |
+
+Disabled controls still highlight on hover. They never enter the pressed
+state in these runs. Their icons stay hidden. The 936 observations cover
+ordinary primary input including repeat selection and both buttons with
+departure and return. The placement mode and button-down flags are separate.
+The port keeps keyboard focus, click-to-toggle selection and right-click
+camera handling. Original primary-down command timing and repeat selection
+remain open. Browser pointer cancellation, lost capture, blur and unmount
+clear only the transient artwork.
+
+All 216 first-paint rectangles span 46×52 at x = 2 or 48 and
+y = 206 + 54 × row before browser HUD scaling. Icon origins use integer
+half sizes. In the nine-slice art, each edge is constant along its repeat
+axis. The shared spell button art at 821 differs in 111 of 576 pixels
+from the normal building tile. The new pressed sheet retains the original
+eight crop positions and appends the 35×43 Guard Post at x = 301.
+
+Run `python3 -B scripts/import-building-buttons.py "$GAME_ROOT" --check`
+against the original installation. Omitting `--check` creates missing
+outputs only. Run `scripts/local-render/building-feedback.mjs` via the local
+render harness for Mission 1 and Mission 16. It checks logical geometry
+at four scales and compares each available control at 1× against its
+decoded border and icon, excluding transparent holes. The separate
+`building-slots.mjs` and `building-focus.mjs` scenarios cover disabled
+controls, campaign continuation, focus and tooltip behavior. No claim
+of native hardware rasterization or equivalence at every display scale.

@@ -3,7 +3,7 @@ import guardPost from './original-guard-post.json'
 import type { BuildingKind } from './world-types'
 
 // Exact normal-art identities from native descriptors 005cc458 + 66 * slot.
-// This component does not claim native selected, held, disabled or visibility behavior.
+// The pressed atlas keeps these crops. Integer half sizes match 0049d690.
 export function BuildingIcon({ kind }: { kind: BuildingKind }) {
   // Prison is a wider model type, not one of the eight admitted HUD entries.
   // Never substitute invented art for an unsupported identity.
@@ -19,7 +19,9 @@ export function BuildingIcon({ kind }: { kind: BuildingKind }) {
         flex: 'none',
         pointerEvents: 'none',
         imageRendering: 'pixelated',
-        backgroundImage: "url('/original/building-icons.png')",
+        marginLeft: -Math.floor(icon.w / 2),
+        marginTop: -Math.floor(icon.h / 2),
+        backgroundImage: "var(--building-press, url('/original/building-icons.png'))",
         backgroundRepeat: 'no-repeat',
         backgroundPosition: `-${icon.x}px -${icon.y}px`,
       }}
@@ -32,6 +34,7 @@ export function GuardPostIcon() {
   const { width, height } = guardPost.icon
   return (
     <i
+      className="guard-post-icon"
       aria-hidden="true"
       style={{
         display: 'inline-block',
@@ -40,7 +43,9 @@ export function GuardPostIcon() {
         flex: 'none',
         pointerEvents: 'none',
         imageRendering: 'pixelated',
-        backgroundImage: "url('/original/guard-post-icon.png')",
+        marginLeft: -Math.floor(width / 2),
+        marginTop: -Math.floor(height / 2),
+        backgroundImage: "var(--building-press, url('/original/guard-post-icon.png'))",
         backgroundRepeat: 'no-repeat',
       }}
     />
