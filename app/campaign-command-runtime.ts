@@ -681,9 +681,14 @@ export function campaignCommand(
       stock = w.manaWorld.spells[tribe]
     if (!stock || !Number.isInteger(model) || model < 1 || model >= 22)
       throw new RangeError('Invalid one-shot spell grant')
-    const count = stock.stocks[model] & 15
-    if (count < rules.spellCharging[model].normalLimit)
+    // CPSCR057 reads Blue's non-recharging Lightning through 1077.
+    // Grant into the same low nibble as the panel and the next cast.
+    const tutorialLightning = w.outcome.level === tutorialLevel && tribe === 0 && model === 3
+    const count = (tutorialLightning ? w.shots.lightning : stock.stocks[model]) & 15
+    if (count < rules.spellCharging[model].normalLimit) {
       stock.stocks[model] = (stock.stocks[model] & 240) | (count + 1)
+      if (tutorialLightning) w.shots.lightning = count + 1
+    }
     return
   }
 
@@ -962,6 +967,9 @@ export function campaignRules(w: World) {
             // Obelisk tour and the later advanced Tutorial instruction.
             ...script.codes.slice(1643, 1647),
             ...script.codes.slice(1659, 1840),
+            // Totem use, delayed camera, Tower victory and Lightning refill.
+            // Each branch precedes the one that enables it on the next visit.
+            ...script.codes.slice(2297, 2438),
             // Sample the Stone Head before opening the spell panel.
             // The third empty visit moves the camera to the Guard Tower.
             ...script.codes.slice(2438, 2542),
@@ -1219,7 +1227,7 @@ export function campaignRules(w: World) {
     boundCampaignScript.codes = [12, 1003, ...script.codes.slice(621, 706), 1004, 1019]
   }
   // ponytail: bind reviewed statements with their original enclosing conditions and real hosts.
-  const { 13: previousLesson, 34: previousUses } = w.ai.variables
+  const { 13: previousLesson, 30: previousStage, 34: previousUses } = w.ai.variables
   runScript(boundCampaignScript, w.ai, {
     turn: w.turn,
     tribe,
@@ -1229,6 +1237,7 @@ export function campaignRules(w: World) {
   // v16 moves on reminders and v15 only holds the most recent sample.
   // Keep the transition turns for checkpoint validation after message dismissal.
   if (w.outcome.level === tutorialLevel) {
+    if (previousStage === 2 && w.ai.variables[30] === 3) w.tutorialTower = { cleared: w.turn }
     if (previousUses === 1 && w.ai.variables[34] === 0) w.tutorialStoneRead = w.turn
     if (previousLesson === 5 && w.ai.variables[13] === 6) w.tutorialHousing = { built: w.turn }
     if (previousLesson === 6 && w.ai.variables[13] === 7 && w.tutorialHousing)

@@ -226,7 +226,7 @@ def intercept(_cpu, _address, _size, _user):
     cursor = get(program + 0x3104)
     opcode = get(cursor + 2, 2)
     if opcode in (1028, 1136, 1140, 1144, 1155, 1156, 1160) or (
-        settlement_return and opcode in (1131, 1151)
+        settlement_return and opcode in (1077, 1115, 1131, 1151)
     ):
         # Keep the actual grants, counters and assignment flag.
         trace.append([opcode])
@@ -652,6 +652,62 @@ for spent, first in ((1140, 1144), (1145, 1160), (5440, 5448), (5451, 5464)):
             1 + int(t >= first + 32), int(t < first), int(t >= first) + int(t >= first + 16)
         ]
 print("PASS: Stone Head remaining use, third zero visit, Tower camera and message 27")
+
+# CPSCR057: keep the Tower and Preacher reads, stock query, grant
+# and marker command live. Supply the gift, cast, enemy losses and
+# Totem use. Presentation and linked object creation remain outside.
+fragment = [12, 1003, *codes[1643:1647], *codes[2297:2542], 1004, 1019]
+blob = bytearray(script)
+blob[:8192] = bytes(8192)
+struct.pack_into(f"<{len(fragment)}H", blob, 0, *fragment)
+for i, (slot, x, y) in enumerate(((7, 32, 248), (70, 42, 238)), 1):
+    record = stone + i * 512
+    assert level[0x14043 + 55 * slot:0x14045 + 55 * slot] == bytes((6, 6))
+    put(0x890390 + 4 * (slot + 1), record)
+    put(0x8A03EA + 16 * (x // 2 + 128 * (y // 2)), slot + 1, 2)
+    put(record + 0x2A, 0x606, 2)
+root, totem = stone + 512, stone + 1024
+put(stone + 0x6B, 0, 1)
+for preacher, tower, refill in (
+    (1341, 1458, True), (1336, 1458, False), (1325, 1458, False),
+    (1458, 1336, False), (1458, 1341, True),
+):
+    cpu.mem_write(program, bytes(blob))
+    put(program + 0x3100, program + 8192)
+    for index in (30, 33, 34):
+        put(program + 0x3000 + 4 * index, 1)
+    put(root + 0x6D, 1, 1)
+    put(0x960721, 0, 1)
+    for t in range(1144, 1561):
+        if t in (1218, 1321):
+            put(0x960721, int(t == 1218), 1)
+        put(tribe + 0xB7D + 8, int(t < tower), 2)
+        put(tribe + 0xA2F, int(t < preacher), 2)
+        put(totem + 0x6B, int(t < 1544), 1)
+        visit(t)
+        if t & 15 != 8:
+            assert not trace
+            continue
+        if t <= 1176:
+            continue
+        expected = [[1077]]
+        if t == 1336 and refill:
+            expected.extend([[1115], [1176, 114], [1187], [1180]])
+        if t >= 1464:
+            expected = {
+                1464: [[1176, 113], [1187], [1180], [1151]],
+                1496: [[1176, 115], [1111, 42, 238, 249], [1187]],
+                1512: [[1131]], 1528: [[1131]],
+                1544: [[1131], [1176, 116], [1187]],
+            }.get(t, [])
+        assert trace == expected, (preacher, tower, t, trace)
+        assert get(0x960721, 1) == int(1218 <= t < 1321 or (t >= 1336 and refill))
+        assert get(root + 0x6D, 1) == (3 if t >= 1464 else 1)
+        counter = 0 if t >= 1336 and refill else min(2, 1 + (t - 1192) // 16)
+        assert get(program + 0x3000 + 4 * 47) == counter
+        assert get(program + 0x3000 + 4 * 30) == 2 + (t >= 1464) + (t >= 1496) + (t >= 1544)
+        assert get(program + 0x3000 + 4 * 58) == (t >= 1480) + (t >= 1496)
+print("PASS: five enemy schedules, Lightning stock, marker 146, Totem and Vault prompts")
 
 # Check the idle-person branch separately. Supply a nearby Hut plan and
 # intercept the order request, without assuming later allocation succeeds.
