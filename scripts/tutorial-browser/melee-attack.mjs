@@ -233,43 +233,75 @@ export function installMeleeFrameObserver(input) {
     error: null, done: false, firstAttackTurn: null, entry: null, endpoint: null, terminal: null, retention: null }
   let raf, stopped = false, firstPerson = null, firstEntry = null
   const cropKeys = new Set(), copies = []
-  // Reading the WebGL canvas into a 2D context can block the next game RAF.
-  // Queue the exact current crop now and transfer the bytes to JS only after
-  // the terminal observation. Keep the renderer's pack binding intact.
+  // Copy failures are GL errors, not exceptions. getError() is a synchronous
+  // GPU round-trip, so it is deferred until the first post-terminal readback;
+  // any error pending then fails every crop closed and is reported.
+  let snapshotErrors = null
+  function glErrors(gl) {
+    const errors = []
+    for (let error; errors.length < 8 && (error = gl.getError());) errors.push(`0x${error.toString(16)}`)
+    return errors
+  }
+  // Snapshot the exact current crop of the original drawing buffer into a
+  // private immutable texture inside this callback. No readPixels and no
+  // pixels reach JS until retain(). Only the active unit's TEXTURE_2D binding
+  // changes here, and it is restored before returning.
   function queueCrop(gl, x, y, width, height) {
-    if (gl.isContextLost() || gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) !== null ||
-        gl.getParameter(gl.PACK_ALIGNMENT) !== 4 || gl.getParameter(gl.PACK_ROW_LENGTH) ||
-        gl.getParameter(gl.PACK_SKIP_ROWS) || gl.getParameter(gl.PACK_SKIP_PIXELS))
-      throw Error('Unexpected melee framebuffer or pixel pack state')
-    const buffer = gl.createBuffer()
-    if (!buffer) throw Error('Melee capture buffer allocation failed')
-    function withBuffer(run) {
-      const prior = gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING)
-      try {
-        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer)
-        run()
-      } finally { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, prior) }
+    const sourceY = gl.drawingBufferHeight - y - height
+    if (gl.isContextLost() || gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) !== null)
+      throw Error('Unexpected melee framebuffer state')
+    if (![x, y, width, height].every(Number.isInteger) || width <= 0 || height <= 0 ||
+        x < 0 || y < 0 || sourceY < 0 || x + width > gl.drawingBufferWidth)
+      throw Error('Melee crop lies outside the drawing buffer')
+    const texture = gl.createTexture()
+    if (!texture) throw Error('Melee snapshot texture allocation failed')
+    const priorTexture = gl.getParameter(gl.TEXTURE_BINDING_2D)
+    let copied = false
+    try {
+      gl.bindTexture(gl.TEXTURE_2D, texture)
+      // WebGL rejects RGBA8 from an alpha:false drawing buffer; RGB8 reads
+      // back with alpha 255, exactly as readPixels on that canvas does.
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.getContextAttributes().alpha ? gl.RGBA8 : gl.RGB8, width, height)
+      gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, x, sourceY, width, height)
+      copied = true
+    } finally {
+      gl.bindTexture(gl.TEXTURE_2D, priorTexture)
+      if (!copied) gl.deleteTexture(texture)
     }
     const row = width * 4
-    try {
-      withBuffer(() => {
-        gl.bufferData(gl.PIXEL_PACK_BUFFER, row * height, gl.STREAM_READ)
-        gl.readPixels(x, gl.drawingBufferHeight - y - height, width, height, gl.RGBA, gl.UNSIGNED_BYTE, 0)
-      })
-    } catch (error) {
-      gl.deleteBuffer(buffer)
-      throw error
-    }
     return context => {
+      const priorRead = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING)
+      const priorPack = gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING)
+      let framebuffer = null
       try {
         if (gl.isContextLost()) throw Error('Lost WebGL context before melee readback')
+        snapshotErrors ??= glErrors(gl)
+        if (snapshotErrors.length)
+          throw Error(`WebGL error pending before melee readback; snapshot copy unverified: ${snapshotErrors}`)
+        if (gl.getParameter(gl.PACK_ALIGNMENT) !== 4 || gl.getParameter(gl.PACK_ROW_LENGTH) ||
+            gl.getParameter(gl.PACK_SKIP_ROWS) || gl.getParameter(gl.PACK_SKIP_PIXELS))
+          throw Error('Unexpected melee pixel pack state')
+        framebuffer = gl.createFramebuffer()
+        if (!framebuffer) throw Error('Melee readback framebuffer allocation failed')
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, framebuffer)
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+        gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
+        if (gl.checkFramebufferStatus(gl.READ_FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+          throw Error('Incomplete melee snapshot framebuffer')
         const bytes = new Uint8Array(row * height)
-        withBuffer(() => gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, bytes))
+        gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, bytes)
+        const readErrors = glErrors(gl)
+        if (readErrors.length) throw Error(`Melee snapshot readback failed: ${readErrors}`)
         const image = context.createImageData(width, height)
         for (let i = 0; i < height; i++)
           image.data.set(bytes.subarray(i * row, (i + 1) * row), (height - 1 - i) * row)
         context.putImageData(image, 0, 0)
-      } finally { gl.deleteBuffer(buffer) }
+      } finally {
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, priorRead)
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, priorPack)
+        if (framebuffer) gl.deleteFramebuffer(framebuffer)
+        gl.deleteTexture(texture)
+      }
     }
   }
   const stop = (reason = 'stopped') => {
