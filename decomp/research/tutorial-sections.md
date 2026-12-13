@@ -684,3 +684,15 @@ Message submission and opening are intercepted. The call hook observes
 
 This comparison ends at the original forced-win flag. The existing browser
 result screen, its statistics and restart controls are separate consumers.
+
+The combat-last and settlement-last regression cases supply the respective
+pending return on copies of the spell-last world. Combat returns in the
+same block after the ending check, so the first announcement waits 16
+turns. Settlement returns on 30 mod 32 and the first announcement waits
+one turn. Both cases reload before victory. They test scheduling and
+checkpoint continuation, not two additional full playthroughs.
+
+With a forced loss at 7359 the player loses even though v1 reaches 10.
+A nonzero Blue defeat timer instead suppresses the outcome. The save
+reader rejects those conflicts and inactive script or outcome processing
+during the ending, before replacing the current world.

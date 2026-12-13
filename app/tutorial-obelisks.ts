@@ -595,12 +595,32 @@ function validTutorialEnding(w: World) {
     forced !== won ||
     !!(w.land.landFlags & 0x2000000) !== won ||
     (w.status === 'won') !== won ||
-    (won && (!!(w.land.landFlags & 0x4000000) || !(w.outcome.progressFlags & 1))) ||
+    !!(w.outcome.progressFlags & 1) !== won ||
     w.outcome.completedLevel !== (won ? tutorialLevel - 1 : null)
   )
     return false
   if ((combat !== 8 && !won) || housing !== 10 || spells !== 9 || returned !== 1)
     return !won && ready === undefined && visits === 0 && announced === 0
+
+  // A queued victory needs Blue alive and Red running the script.
+  // processOutcome handles defeat before it considers the win flag.
+  const [player, scriptTribe] = w.manaTribes
+  if (
+    w.manaWorld.playerTribe !== 0 ||
+    w.castingTribes[0].flags & 0x20000 ||
+    player.defeatTimer !== 0 ||
+    w.status === 'lost' ||
+    w.land.landFlags & (0x4000000 | 0x800000 | 8 | 2) ||
+    w.manaWorld.loadFlags & 0x200 ||
+    w.manaWorld.gameFlags & (32 | 2) ||
+    w.levelFlags2 & 0x100000 ||
+    w.tribeCount !== 2 ||
+    !scriptTribe.active ||
+    scriptTribe.playerType !== 1 ||
+    scriptTribe.flags2 & 64 ||
+    scriptTribe.defeatTimer !== 0
+  )
+    return false
 
   const worshipped = w.tutorialTower?.returnWorshipped
   const occupied = w.tutorialHousing?.occupied

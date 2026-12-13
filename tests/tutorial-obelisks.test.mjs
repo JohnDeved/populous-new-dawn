@@ -1086,6 +1086,48 @@ async function checkSpellReturn(store, rejectSaved) {
   }
 }
 
+// Supply the other two final return states on copies of the spell-last
+// route. Only their schedule and the ensuing save boundary are under test.
+async function checkOtherReturnPhases(source) {
+  for (const section of ['combat', 'settlement']) {
+    const w = structuredClone(source)
+    delete w.tutorialLessonsCompleted
+    const v = w.ai.variables
+    if (section === 'combat') v[1] = 7
+    else {
+      v[12] = 1
+      v[13] = 9
+      v[14] = 1
+    }
+    const combat = section === 'combat'
+    until(w, () => w.tutorialLessonsCompleted !== undefined)
+    const ready = w.turn - 1
+    assert.equal(w.tutorialLessonsCompleted, ready)
+    assert.equal(ready & (combat ? 15 : 31), combat ? 15 : 30)
+    assert.equal(v[44], 0)
+    assert.equal(v[48], 0)
+    const first = w.turn + (combat ? 16 : 1)
+    until(w, () => w.turn === first)
+    assert.equal(v[44], 1)
+    assert.equal(w.messages.slots[w.lastMessage].stringId, 1221)
+    const checkpoint = encodeCheckpoint(w)
+    const reader = createGameStore({
+      read: async () => ({ checkpoint, completed: [], incompatible: false }),
+      write: async () => true,
+    })
+    assert.ok(await reader.restoreCheckpoint())
+    assert.ok(reader.loadCheckpoint())
+    reader.resumeLoadedCheckpoint()
+    const resumed = reader.getWorld()
+    until(resumed, () => resumed.turn === first + 31)
+    assert.equal(resumed.status, 'playing')
+    tick(resumed, 1 / 12)
+    assert.equal(resumed.status, 'won')
+    assert.equal(resumed.ai.variables[1], 10)
+    await reload(reader)
+  }
+}
+
 async function checkTutorialEnding(store, rejectSaved) {
   let w = store.getWorld()
   const sample = () => [1, 4, 13, 30, 40, 44, 48].map(i => w.ai.variables[i])
@@ -1097,6 +1139,7 @@ async function checkTutorialEnding(store, rejectSaved) {
     assert.equal(w.land.landFlags & 0x6000000, 0)
   }
   assert.deepEqual(sample(), [8, 0, 10, 9, 1, 0, 0])
+  await checkOtherReturnPhases(w)
   until(w, () => (w.turn & 15) === 15)
   assert.equal(prompt().stringId, 540)
   beforeWin()
@@ -1106,7 +1149,7 @@ async function checkTutorialEnding(store, rejectSaved) {
   assert.deepEqual(sample(), [8, 0, 10, 9, 1, 1, 1])
   assert.equal(prompt().stringId, 1221)
   assert.equal(prompt().flags & 0x20200, 0x20000)
-  const serial = prompt().serial
+  const { serial } = prompt()
   beforeWin()
   w = await reload(store)
   await rejectSaved(s => (s.ai.variables[48] = 0))
@@ -1127,6 +1170,16 @@ async function checkTutorialEnding(store, rejectSaved) {
   until(w, () => w.turn === first + 31)
   beforeWin()
   w = await reload(store)
+  await rejectSaved(s => (s.castingTribes[0].flags |= 0x20000))
+  await rejectSaved(s => (s.manaTribes[0].defeatTimer = 1))
+  await rejectSaved(s => (s.land.landFlags |= 0x4000000))
+  await rejectSaved(s => (s.manaWorld.loadFlags |= 0x200))
+  await rejectSaved(s => (s.manaWorld.gameFlags |= 32))
+  await rejectSaved(s => (s.manaWorld.playerTribe = 1))
+  await rejectSaved(s => (s.outcome.progressFlags |= 1))
+  await rejectSaved(s => (s.manaTribes[1].active = false))
+  await rejectSaved(s => (s.manaTribes[1].playerType = 2))
+  await rejectSaved(s => (s.tribeCount = 1))
   tick(w, 1 / 12)
   assert.deepEqual(sample(), [10, 0, 10, 9, 1, 2, 1])
   assert.equal(prompt().serial, serial)
