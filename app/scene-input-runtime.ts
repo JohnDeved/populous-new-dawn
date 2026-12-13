@@ -31,7 +31,12 @@ import {
   type Building,
   type Point,
 } from './model'
-import { command, guardPostClick, removeHoveredGuardPost } from './live-command.ts'
+import {
+  command,
+  guardPostClick,
+  removeHoveredGuardPost,
+  tutorialLightningApproach,
+} from './live-command.ts'
 import {
   leaveOrdinaryMoveOwner,
   observeOrdinaryMoveOwner,
@@ -616,8 +621,12 @@ export function pointerUp(scene: GameScene, event: PointerEvent) {
     const spell = SPELLS.some(s => s.id === mode)
     // Release modifiers select exact records: placement 0x77 / Ctrl or Alt 0x78
     // retains; spell targeting 0x6a / Ctrl 0x6b retains. Other masks dispatch neither.
-    if (event.shiftKey || (event.ctrlKey && event.altKey) || (spell && event.altKey)) return
-    const retain = event.ctrlKey || event.altKey
+    // Record 0x6d accepts any modifier combination outside spell range.
+    const approach = mode === 'lightning' && tutorialLightningApproach(scene.world, p)
+    if (approach && scene.overviewActive) return
+    if (!approach && (event.shiftKey || (event.ctrlKey && event.altKey) || (spell && event.altKey)))
+      return
+    const retain = event.ctrlKey || (!spell && event.altKey)
     if (mode === 'guardPost') {
       // Model-17 placement (004acbe2): a plain click (0x77) that places also
       // leaves the mode; Ctrl or Alt (0x78) stays. Removing posts keeps it.
@@ -635,12 +644,17 @@ export function pointerUp(scene: GameScene, event: PointerEvent) {
           mode as Parameters<typeof cast>[1],
           p,
           directBlast ? picked?.id : undefined,
-          retain
+          retain,
+          event.altKey
         )
       : placeBuilding(scene.world, mode as Parameters<typeof placeBuilding>[1], p, retain)
     if (!ok) scene.onSound(0x25)
     else if (!spell) scene.onSound(0x24)
-    else if (directBlast) {
+    else if (approach) {
+      effect(scene.world, 'orderMarker', p)
+      scene.acknowledgePointer(0)
+      scene.onSound(0x6a)
+    } else if (directBlast) {
       const id = picked?.id ?? 0,
         marker = commandMarkerPoint(nativePosition(scene.world, p), id)
       if (marker) effect(scene.world, 'orderMarker', browserPosition(marker))

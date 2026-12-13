@@ -20,7 +20,9 @@ import { restoreCapacityPolicy } from './capacity-policy.ts'
 import { rebuildSecondaryLists } from './secondary-effects.ts'
 import { restoreSecondaryEffects } from './hut-smoke-runtime.ts'
 import { createWorld, SPELLS, syncLandscapeObjects, type World } from './model.ts'
-import { missionNumbers } from './mission-data.ts'
+import { missionNumbers, tutorialLevel } from './mission-data.ts'
+import { positionDistance } from './native-math.ts'
+import { nativeSpellRange } from './spell-casting.ts'
 import { validVolcanoChild } from './live-volcano.ts'
 import { validStoneDescent } from './reincarnation.ts'
 import { validVaultDescent } from './vault.ts'
@@ -111,6 +113,66 @@ function validMatakTimber(world: World) {
   )
 }
 
+// The only live Tutorial state 38 owner is the Blue Shaman on foot.
+// Before the first visit the saved destination still belongs to the old
+// action. After that it must agree with the captured spell target.
+function validLightningApproach(w: World) {
+  for (const u of w.units) {
+    const p = u.native
+    if (p?.state !== 38) continue
+    if (
+      u.team !== 'blue' ||
+      u.kind !== 'shaman' ||
+      p.model !== 7 ||
+      p.class !== 1 ||
+      p.id !== u.id ||
+      p.tribe !== 0 ||
+      p.vehicle ||
+      u.inside !== null ||
+      u.casting ||
+      p.flags2 & 0x100000 ||
+      ![3, 0x83].includes(p.animationMode) ||
+      ![p.goalX, p.goalY].every(value => Number.isInteger(value) && value >= 0 && value <= 65535) ||
+      !Number.isInteger(p.counter) ||
+      p.counter < 0 ||
+      p.counter > 255
+    )
+      return false
+    const entering = !!(p.flags2 & 0x40000000)
+    if (
+      (p.substate !== 0 || !entering) &&
+      (p.goalX !== p.destinationX || p.goalY !== p.destinationY)
+    )
+      return false
+    if (p.substate === 0) {
+      if (p.timer !== 0) return false
+    } else if (p.substate === 2 && !entering) {
+      if (
+        p.animationMode !== 0x83 ||
+        !Number.isInteger(p.timer) ||
+        p.timer < 1 ||
+        p.timer > 7 ||
+        ((p.counter + p.timer) & 3) !== 0
+      )
+        return false
+    } else {
+      if (!entering || p.timer !== 0 || p.counter & 3 || ![1, 2].includes(p.substate)) return false
+      // Only a successful fourth-phase sample can authorize allocation.
+      if (p.substate === 2) {
+        const range = nativeSpellRange(
+          w.manaWorld.gameFlags,
+          w.castingTribes[0].flags,
+          { height: p.h, flags2: 0, building: null },
+          3
+        )
+        if (p.animationMode !== 0x83 || positionDistance(p, { x: p.goalX, y: p.goalY }) > range)
+          return false
+      }
+    }
+  }
+  return true
+}
+
 function requireCurrentCheckpoint(world: World) {
   if (world.capacityPolicy?.version !== 1 || world.capacityPolicy.mode !== 'scalable')
     throw new RangeError('Checkpoint is incompatible with this development version')
@@ -157,6 +219,7 @@ function requireCurrentCheckpoint(world: World) {
     !validVaultDescent(world) ||
     !validSceneryProvenance(world) ||
     !validTutorialTemplates(world) ||
+    (world.outcome.level === tutorialLevel && !validLightningApproach(world)) ||
     !world.trees.every(validTimberAge) ||
     !world.trees.every(validTreeSubmergence) ||
     !(world.objectCells.heads instanceof Float64Array) ||

@@ -220,7 +220,9 @@ export function initializePersonState(
   effects: PersonStateEffects
 ) {
   if (
-    ![1, 2, 8, 10, 14, 17, 19, 21, 22, 25, 26, 29, 30, 31, 33, 36, 39, 41, 43, 44].includes(p.state)
+    ![1, 2, 8, 10, 14, 17, 19, 21, 22, 25, 26, 29, 30, 31, 33, 36, 38, 39, 41, 43, 44].includes(
+      p.state
+    )
   )
     throw new RangeError(`Unported person-state initializer ${p.state}`)
   const oldFlags = rules.personStateFlags[p.previousState],
@@ -343,6 +345,10 @@ export function initializePersonState(
   } else if (p.state === 44) {
     p.speed = 0
     p.flags2 = (p.flags2 | 0x40100000) >>> 0
+  } else if (p.state === 38) {
+    // 004d2740, on-foot spell approach. The shared prelude sets
+    // substate zero and the entry flag before the first physics visit.
+    p.flags2 &= ~16
   } else if (p.state === 39) {
     if (!effects.specialBattle) throw new Error('State 39 requires its special battle initializer')
     effects.specialBattle()

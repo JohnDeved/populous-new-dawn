@@ -9,7 +9,7 @@ import { staggerMessageExpiry } from '../app/messages.ts'
 import { createLivePerson, registerLivePerson } from '../app/live-people.ts'
 import { missionScript } from '../app/mission-data.ts'
 import { objectsInCell } from '../app/object-cells.ts'
-import { addUnit, command, placeBuilding, tick } from '../app/model.ts'
+import { cast, spellTargetError, addUnit, command, placeBuilding, tick } from '../app/model.ts'
 import { random } from '../app/native-math.ts'
 
 const head = (w, slot) => w.shrines.find(h => h.triggerSlot === slot)
@@ -467,6 +467,96 @@ async function checkStoneHead(store, rejectSaved) {
   assert.equal(head(w, 76).uses, 1)
   assert.equal(message().serial, serial)
   assert.equal(w.tutorialCameraRequest, undefined)
+  const tower = w.buildings.find(o => o.kind === 'tower' && o.team === 'red')
+  assert.equal(spellTargetError(w, 'lightning', tower)?.code, -2)
+  w.mode = 'lightning'
+  const [[, , , casts]] = w.spellCasts
+  if (!rejectSaved) {
+    // Alt requests approach only. Ctrl retains the spell after
+    // accepting the order. The player can also replace a pending cast.
+    const manual = structuredClone(w)
+    assert.ok(cast(manual, 'lightning', tower, undefined, true, true))
+    assert.equal(manual.mode, 'lightning')
+    assert.equal(shaman(manual).native.animationMode, 3)
+    until(manual, () => shaman(manual).native.substate === 1)
+    tick(manual, 1 / 12)
+    assert.equal(shaman(manual).native.state, 10)
+    assert.equal(shaman(manual).native.speed, 0)
+    assert.equal(manual.shots.lightning, 1)
+    assert.equal(manual.spellCasts[0][3], casts)
+    assert.equal(spellTargetError(manual, 'lightning', tower), null)
+    assert.ok(cast(manual, 'lightning', tower))
+    assert.equal(manual.shots.lightning, 0)
+
+    const cancel = structuredClone(w)
+    assert.ok(cast(cancel, 'lightning', tower))
+    for (let i = 0; i < 20; i++) tick(cancel, 1 / 12)
+    cancel.selected = [shaman(cancel).id]
+    assert.ok(command(cancel, { x: 53, z: 19 }))
+    for (let i = 0; i < 160; i++) tick(cancel, 1 / 12)
+    assert.notEqual(shaman(cancel).native.state, 38)
+    assert.equal(cancel.shots.lightning, 1)
+    assert.equal(cancel.spellCasts[0][3], casts)
+  }
+
+  assert.ok(cast(w, 'lightning', tower))
+  const caster = () => shaman(w).native
+  assert.equal(w.mode, null)
+  assert.equal(caster().animationMode, 0x83)
+  assert.deepEqual([caster().goalX, caster().goalY], [3883, 61191])
+  assert.equal(caster().state, 38)
+  w = await reload(store)
+  if (rejectSaved) {
+    await rejectSaved(s => (shaman(s).native.animationMode = 0x84))
+    await rejectSaved(s => (shaman(s).native.goalY = -1))
+    await rejectSaved(s => (shaman(s).native.substate = 2))
+  }
+  tick(w, 1 / 12)
+  assert.deepEqual([caster().destinationX, caster().destinationY], [3883, 61191])
+  for (let i = 0; i < 24; i++) tick(w, 1 / 12)
+  assert.ok(shaman(w).x < 43)
+  assert.equal(w.shots.lightning, 1)
+  w = await reload(store)
+  until(w, () => caster().substate === 2)
+  assert.equal(caster().state, 38)
+  assert.equal(caster().counter & 3, 0)
+  assert.equal(spellTargetError(w, 'lightning', tower), null)
+  assert.equal(w.spellCasts[0][3], casts)
+  assert.equal(w.shots.lightning, 1)
+  w = await reload(store)
+  if (rejectSaved) {
+    await rejectSaved(s => (shaman(s).native.counter |= 1))
+    await rejectSaved(s => (shaman(s).native.animationMode = 3))
+    await rejectSaved(s => (shaman(s).native.goalX += 512))
+    await rejectSaved(s => (shaman(s).native.timer = 7))
+    await rejectSaved(s => {
+      const p = shaman(s).native
+      p.goalX = 32768
+      p.destinationX = 32768
+    })
+  }
+  // Controlled depletion between the positive sample and allocation.
+  const depleted = structuredClone(w)
+  depleted.shots.lightning = 0
+  tick(depleted, 1 / 12)
+  assert.equal(shaman(depleted).native.timer, 7)
+  for (let i = 0; i < 8; i++) tick(depleted, 1 / 12)
+  assert.equal(shaman(depleted).native.state, 10)
+  assert.equal(depleted.spellCasts[0][3], casts)
+
+  tick(w, 1 / 12)
+  assert.equal(w.shots.lightning, 0)
+  assert.equal(w.spellCasts[0][3], casts + 1)
+  assert.equal(caster().state, 22)
+  assert.deepEqual(w.projectiles.find(p => p.spell === 'lightning').target, { x: 7, z: 9 })
+  w = await reload(store)
+  until(w, () => campaignInternal(w, 1148) === 0)
+  until(w, () => campaignInternal(w, 1069) === 0)
+  assert.equal(w.spellCasts[0][3], casts + 1)
+  assert.equal(w.shots.lightning, 0)
+  w = await reload(store)
+  assert.equal(campaignInternal(w, 1069), 0)
+  assert.equal(campaignInternal(w, 1148), 0)
 }
 
 // Continue from the existing Warrior instruction in both Brave replays.

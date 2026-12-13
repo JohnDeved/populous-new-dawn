@@ -239,7 +239,15 @@ import {
   launchFirewarrior,
   stepFirewarriorShots,
 } from './firewarrior.ts'
-import { buildingDoor, entrance, findPath, joinTutorialPlan, route, tell } from './live-command.ts'
+import {
+  buildingDoor,
+  entrance,
+  findPath,
+  joinTutorialPlan,
+  route,
+  stepTutorialLightning,
+  tell,
+} from './live-command.ts'
 import { pursuitDestinationChanged } from './person-routes.ts'
 import { stepAttackReservation, type AttackReservation } from './combat-targets.ts'
 import { currentPersonOrder, emptyPersonOrder, type OrderPool } from './person-orders.ts'
@@ -1554,6 +1562,10 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       if (flattenedPeople?.has(u.id) && stepLiveFallingRest(w, u)) continue
       if (!u.native?.vehicle && !supportsFollower(w, u)) {
         u.hp = 0
+        continue
+      }
+      if (w.outcome.level === tutorialLevel && u.native?.state === 38) {
+        stepTutorialLightning(w, u, u.native)
         continue
       }
       if (u.native?.state === 30) {

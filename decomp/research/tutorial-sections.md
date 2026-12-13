@@ -406,3 +406,49 @@ v30, v34 and v46 still 1, 1 and 0 after receiving the shot.
   empty sample anchors save validation even after closing the message.
   The shot can arrive later. This scope ends at the Tower instruction.
   Approach and casting, retry stock and marker 146 need separate checks.
+
+## Walking into Lightning range
+
+[Issue #8](https://github.com/JohnDeved/populous-new-dawn/issues/8#issuecomment-7669160688)
+shows the player clicking the Tutorial Tower. On 54e24452 the store
+returned false at T1254, with state 19, one shot and 260 Tower HP. A
+plain move to the Tower is a different command. The original ground
+approach sets a direct destination and checks range during movement.
+
+- **Input.** See [spell release records](spell-modifier-controls.md) and
+  [the Game options](game-options-static/findings.md). Mode 13 release
+  with range result −2 selects action 0x6d. The branch at 004ac45b emits
+  command 0x6e with the raw point and the model byte. Bit 7 is the
+  Autocast option XOR the Alt bit. Ctrl retains targeting. This Tutorial
+  uses Autocast on as directed by string 536. The original installed
+  default is unverified and the general option remains unavailable.
+- **Movement.** [0043e8e0](../generated/0043e8e0.c) case 0x6e writes
+  +0x4f and +0xa8 and enters state 38. [004d2740](../generated/004d2740.c)
+  case 0x26 clears bit 16. [004d32b0](../generated/004d32b0.c) switches
+  on state minus one. Its case 0x25 calls 004df670. Apple LLVM 21
+  `objdump --disassemble --start-address=0x4df670 --stop-address=0x4dfac0`
+  on the verified EXE shows calls to 004d6660 and 004d3ff0 for speed
+  and animation. On foot 004df723 calls 004e9dd0 with the captured
+  target. At 004df72b only counters with the low two bits clear reach
+  the range test. A positive result selects substate 1 (stop) or 2
+  (Autocast). The next visit checks stock before requesting allocation.
+- **Control.** Run `scripts/check-native-tutorial-lightning.py` with the
+  original EXE and adjacent `levels/constant.dat`. The control supplies
+  the action branch, mouse position, option, key state, Blue Shaman and
+  counter visits. It passes the emitted slot directly to the dispatcher
+  and supplies a near position on counter 1. The range sample at 4
+  schedules the next step. At 5 the one-shot case requests a class 11
+  model 3 at (3840,61184) for target (3883,61191) and spends the shot.
+  The allocator returns zero. The order startup, terrain height at
+  allocation, animation setter and motion release are intercepted too.
+  Without Autocast the Shaman stops and keeps the shot. Without stock,
+  the timer runs down before the stop. This does not execute the command
+  ring, terrain traversal, projectile or impact.
+- **Game store.** Both Tutorial routes use the authored Shaman, Stone
+  Head reward, Tower and Preacher. Tests reload before departure,
+  during movement, after the positive range sample and after allocation.
+  They cover the ordinary hit, a replacement move, Ctrl with Alt, a
+  controlled empty-stock case and malformed saves. The implementation
+  covers Tutorial Lightning on foot. Other spells, vehicles and building
+  exits remain separate. The later retry and marker 146 still require
+  the CPSCR057 [2354,2438) branch.
