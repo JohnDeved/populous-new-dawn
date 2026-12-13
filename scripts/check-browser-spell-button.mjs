@@ -14,14 +14,20 @@ try {
   await collapseCampaignMessages(page)
   // Fresh Mission 1 (0049e800/004c3110/004c31e0): permanent chargeable Blast plus two
   // current-level reward sources shown as undiscovered placeholders.
-  const roster=()=>page.locator('.spell-card').evaluateAll(bs=>bs.map(b=>[b.title,b.getAttribute('aria-label'),b.getAttribute('aria-disabled')]))
+  const roster=()=>page.locator('.spell-card').evaluateAll(bs=>bs.map(b=>{
+    const description = b.hasAttribute('data-tooltip-hud')
+      ? document.getElementById(b.getAttribute('aria-describedby'))?.textContent
+      : b.title
+    return [description,b.getAttribute('aria-label'),b.getAttribute('aria-disabled')]
+  }))
+  assert.equal(await page.locator('.spell-card[data-tooltip-hud][title]').count(),0,'no browser tooltip over bitmap controls')
   const charge='Blast · Right-click to pause or resume charging · Ctrl: charge only this · Shift: all'
-  assert.deepEqual((await roster()).map(([title,,disabled])=>[title,disabled]),[[charge,'false'],['Undiscovered spell','true'],['Undiscovered spell','true']])
+  assert.deepEqual((await roster()).map(([description,,disabled])=>[description,disabled]),[[charge,'false'],['Undiscovered spell','true'],['Undiscovered spell','true']])
   // Stock wins over the placeholder and exposes 004c2fe0 mana-cost ordering.
   await page.evaluate(()=>{const s=window.testScene;s.world.shots.bridge=1;s.world.shots.lightning=1;s.onChange()})
   await page.waitForFunction(()=>document.querySelectorAll('.spell-card[aria-disabled="false"]').length===3)
   const stocked=await roster()
-  assert.deepEqual(stocked.map(([title])=>title),[charge,'Land Bridge','Lightning'])
+  assert.deepEqual(stocked.map(([description])=>description),[charge,'Land Bridge','Lightning'])
   assert.match(stocked[0][1],/^Blast, \d+ shots$/);assert.deepEqual(stocked.slice(1).map(([,label])=>label),['Land Bridge, 1 shots','Lightning, 1 shots'])
   await page.evaluate(()=>{const s=window.testScene;s.world.shots.bridge=0;s.world.shots.lightning=0;s.onChange()})
   await page.waitForFunction(()=>document.querySelectorAll('.spell-card[aria-label="Undiscovered spell"]').length===2)
@@ -42,6 +48,8 @@ try {
     await page.evaluate(({c,id})=>{
       const s=window.testScene,w=s.world
       w.mode=c.selected?id:null;w.shots[id]=c.stock;w.giftCounts[id]=c.gifts
+      // Gift history and the native stock marker are distinct in current games.
+      w.giftStocks[id]=c.gifts
       // The HUD reads native per-model charge progress (manaTribes[player].spellProgress).
       w.charging=c.charging;w.manaTribes[w.manaWorld.playerTribe].spellProgress[c.model]=c.progress;s.onChange()
     },{c,id})

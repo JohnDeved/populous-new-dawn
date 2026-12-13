@@ -384,9 +384,7 @@ export function updateTooltipController(scene: GameScene, now: number) {
     ...state,
     pointer: sample?.pointer ? { ...sample.pointer } : null,
     kind: handled ? 'forced' : owner.category,
-    // Browser HUD descriptions keep their existing presentation; the native HUD
-    // text still participates in the shared history and forced composition.
-    draw: modal || (!handled && owner.category === 'hud') ? 0 : state.draw,
+    draw: modal ? 0 : state.draw,
   }
   owner.lastVisit = {
     ordinal: owner.session.visits,

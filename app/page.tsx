@@ -1169,11 +1169,6 @@ export default function Home() {
     })
   const shaman = blue.find(isShaman),
     selected = blue.filter(u => world.selected.includes(u.id))
-  const focusedSpell = SPELLS.find(s => s.id === (hover ?? world.mode))
-  const focused =
-    focusedSpell ??
-    BUILDINGS.find(b => b.id === (hover ?? world.mode)) ??
-    ((hover ?? world.mode) === 'guardPost' ? GUARD_POST : undefined)
   const modeName =
     SPELLS.find(s => s.id === world.mode)?.name ??
     BUILDINGS.find(b => b.id === world.mode)?.name ??
@@ -1542,26 +1537,18 @@ export default function Home() {
         !selectorOpen &&
         !cheatsOpen &&
         world.status === 'playing' && <OriginalPauseStatus />}
-      {world.mode && (
-        <div className="target-prompt">
-          <span>◎</span> Choose where to {SPELLS.some(s => s.id === world.mode) ? 'cast' : 'build'}{' '}
-          <strong>{modeName}</strong>
-          {Object.hasOwn(world.buildingDirections, world.mode) && (
-            <span>
-              Rotate <kbd>SPACE</kbd>
-            </span>
-          )}
-          <button
-            onClick={() => {
-              store.change(w => {
-                w.mode = null
-              })
-            }}
-          >
-            Cancel <kbd>ESC</kbd>
-          </button>
-        </div>
-      )}
+      <p className="game-a11y-status" role="status" aria-atomic="true" data-target-announcement>
+        {world.mode && (
+          <>
+            Choose where to {SPELLS.some(s => s.id === world.mode) ? 'cast' : 'build'} {modeName}.
+            {Object.hasOwn(world.buildingDirections, world.mode) &&
+              ' With battlefield focus, Space rotates the plan.'}
+            {world.outcome.level === tutorialLevel
+              ? ' Right-click the battlefield or select the same tool again to cancel.'
+              : ' Right-click the battlefield or press Escape to cancel.'}
+          </>
+        )}
+      </p>
 
       <aside ref={hudPanel} className="native-hud" aria-label="Tribe controls">
         <div className="minimap-wrap">
@@ -1699,6 +1686,10 @@ export default function Home() {
                     canCharge = permanent && spellHudCanCharge(world, s),
                     undiscovered = visibility === 'undiscovered',
                     interactive = visibility === 'visible',
+                    nativeTooltip = s.id === 'blast' && !undiscovered,
+                    hint = undiscovered
+                      ? 'Undiscovered spell'
+                      : `${s.name}${canCharge ? ' · Right-click to pause or resume charging · Ctrl: charge only this · Shift: all' : ''}`,
                     view = spellHudButton(visibility, {
                       model: s.model,
                       permanent,
@@ -1739,11 +1730,8 @@ export default function Home() {
                       }
                       aria-disabled={visibility !== 'visible'}
                       aria-pressed={interactive && world.mode === s.id}
-                      title={
-                        undiscovered
-                          ? 'Undiscovered spell'
-                          : `${s.name}${canCharge ? ' · Right-click to pause or resume charging · Ctrl: charge only this · Shift: all' : ''}`
-                      }
+                      aria-describedby={nativeTooltip ? 'blast-hud-instructions' : undefined}
+                      title={nativeTooltip ? undefined : hint}
                       onPointerDown={e => {
                         spellPress.current = e.button === 0 ? e.currentTarget : null
                       }}
@@ -1769,7 +1757,7 @@ export default function Home() {
                             rightClickSpellCharging(w, s, e)
                           })
                       }}
-                      data-tooltip-hud={s.id === 'blast' && !undiscovered ? 'blast' : undefined}
+                      data-tooltip-hud={nativeTooltip ? 'blast' : undefined}
                       onMouseEnter={() => {
                         if (!undiscovered) setHover(s.id)
                       }}
@@ -1780,6 +1768,11 @@ export default function Home() {
                       onBlur={() => setHover(null)}
                     >
                       <SpellButtonArt view={view} />
+                      {nativeTooltip && (
+                        <span id="blast-hud-instructions" className="sr-only">
+                          {hint}
+                        </span>
+                      )}
                     </button>
                   )
                 })}
@@ -1900,16 +1893,6 @@ export default function Home() {
           </button>
         </div>
       </aside>
-      {focused && (
-        <div className="hud-description" role="tooltip">
-          <strong>{focused.name}</strong>
-          <p>
-            {focusedSpell?.id === 'blast' && !spellHudPermanent(world, focusedSpell)
-              ? 'Limited shots · throws followers back. Water is deadly.'
-              : focused.description}
-          </p>
-        </div>
-      )}
 
       {startup === 'choice' && !startupLogoDone && <StartupLogo onComplete={finishStartupLogo} />}
       {startup === 'choice' && startupLogoDone && !startupCampaign && frontendAssets && (

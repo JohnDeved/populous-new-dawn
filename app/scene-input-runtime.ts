@@ -1040,17 +1040,24 @@ export function renderTooltip(scene: GameScene, metrics?: PointerFrameMetrics) {
       output = owner?.output,
       state = output ?? scene.tooltip,
       ordinary = output?.kind === 'object',
+      hud = output?.kind === 'hud',
       sample = scene.tooltipInput,
       // A repaint can change the picked surface before the next controller visit.
       // Suppress stale drawing without consuming the original owner's dwell.
       pointer =
-        ordinary && sample?.route === 'world' && sample.picked === owner?.key
+        (ordinary && sample?.route === 'world' && sample.picked === owner?.key) ||
+        (hud &&
+          sample?.hud?.owner === owner.key &&
+          sample.hud.enabled &&
+          sample.hud.text === state.text)
           ? output.pointer
           : null,
       route = state.flags === 8 && state.fixed === 1,
-      object = ordinary || route ? null : worldTooltipObject(scene.world, state.target),
-      element = scene.tooltipElement,
-      className = route ? 'native-tooltip native-route-tooltip' : 'native-tooltip'
+      object = ordinary || hud || route ? null : worldTooltipObject(scene.world, state.target),
+      element = scene.tooltipElement
+    let className = 'native-tooltip'
+    if (route) className += ' native-route-tooltip'
+    else if (hud) className += ' native-hud-tooltip'
     if (element.className !== className) element.className = className
     if (route) {
       const screen = { width: window.innerWidth, height: window.innerHeight },
@@ -1079,7 +1086,11 @@ export function renderTooltip(scene: GameScene, metrics?: PointerFrameMetrics) {
       return
     }
     element.hidden =
-      !state.draw || !state.text || !(pointer || object) || !!document.querySelector('dialog[open]')
+      !state.draw ||
+      !state.text ||
+      !(pointer || object) ||
+      scene.modalSuspended ||
+      !!document.querySelector('dialog[open]')
     if (element.hidden) return
     const p =
       object &&
@@ -1100,8 +1111,17 @@ export function renderTooltip(scene: GameScene, metrics?: PointerFrameMetrics) {
       texture('hud').image as HTMLImageElement,
       state.text,
       window.innerWidth,
-      Math.trunc(height)
+      hud ? window.innerHeight : Math.trunc(height)
     )
+    if (hud && pointer) {
+      // 0044a2f0 clamps the text window to the full screen before adding the frame.
+      const canvas = scene.tooltipCanvas,
+        x = Math.trunc(pointer.clientX) + 8 - (canvas.width >> 1),
+        y = Math.trunc(pointer.clientY) + 20
+      element.style.left = `${Math.min(window.innerWidth - canvas.width, Math.max(0, x)) - 4}px`
+      element.style.top = `${Math.min(window.innerHeight - canvas.height, Math.max(0, y)) - 4}px`
+      return
+    }
     const x = pointer ? pointer.clientX - left : ((p!.x + 1) * width) / 2,
       y = pointer ? pointer.clientY - top : ((1 - p!.y) * height) / 2
     element.style.left = `${Math.max(4, Math.min(width - element.offsetWidth - 4, x))}px`
