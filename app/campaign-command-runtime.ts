@@ -139,7 +139,7 @@ export function campaignCommand(
       1141: 0,
       1142: 2,
       1143: 1,
-      1144: w.outcome.level === tutorialLevel ? 2 : undefined,
+      1144: 2,
       1151: 1,
       1165: 1,
       1166: 4,
@@ -180,7 +180,8 @@ export function campaignCommand(
       1223: 1,
     } as Record<number, number>
   )[opcode]
-  if (arity === undefined) throw new Error(`Unbound campaign command ${opcode}`)
+  if (arity === undefined || (opcode === 1144 && w.outcome.level !== tutorialLevel))
+    throw new Error(`Unbound campaign command ${opcode}`)
   if (args.length !== arity) throw new Error(`Invalid campaign command arguments ${opcode}`)
   const read = (index: number) => scriptValue(script, w.ai, index, id => campaignInternal(w, id))
   const writeVariable = (token: number, value: number) => {
