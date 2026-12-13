@@ -1114,6 +1114,8 @@ function stepTurn(w: World, metrics?: { steps: number }) {
     if (fired) {
       shrine.progress = 0
       if (shrine.kind !== 'mana' && shrine.kind !== 'inert') shrine.uses++
+      if (w.outcome.level === tutorialLevel && shrine.triggerSlot === 74)
+        w.tutorialVaultUsed = w.turn
       if (shrine.kind === 'bridgeEffect') {
         const start = shrine.bridgeStart ?? shrine,
           bridge = effect(w, 'bridge', start)

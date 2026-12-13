@@ -16,7 +16,7 @@ import { createAngelState } from './angel.ts'
 import constants from './original-constants.json' with { type: 'json' }
 import rules from './original-rules.json' with { type: 'json' }
 import modelAssets from './original-models.json' with { type: 'json' }
-import { SPELLS, TURNS_PER_SECOND } from './world-rules.ts'
+import { GIFT_DELIVERY_TURNS, SPELLS, TURNS_PER_SECOND } from './world-rules.ts'
 import { nativePosition } from './world-terrain-runtime.ts'
 import { createTreeSubmergence, stepModel3Submergence } from './tree-submergence.ts'
 import { browserPosition } from './world-coordinates.ts'
@@ -210,7 +210,7 @@ export function createGift(
   Object.assign(gift, {
     reward,
     rewardModel,
-    remaining: 82,
+    remaining: GIFT_DELIVERY_TURNS,
     phase: 6,
     frame:
       reward === 'camp' ||

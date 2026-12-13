@@ -4,6 +4,7 @@ import constants from './original-constants.json' with { type: 'json' }
 
 export const isShaman = (u: Pick<Unit, 'kind' | 'ghost'>) => u.kind === 'shaman' && !u.ghost
 export const TURNS_PER_SECOND = 12
+export const GIFT_DELIVERY_TURNS = 82
 export const unitSpeed = (u: Unit) =>
   u.kind === 'shaman'
     ? constants.MEDICINE_MAN_SPEED

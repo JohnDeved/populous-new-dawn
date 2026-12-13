@@ -18,6 +18,7 @@ exe = Path(sys.argv[1])
 cpu, identity = native_cpu(exe)
 assert identity["sha256"] == "3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f"
 inputs = {
+    "levels/levl2079.dat": "22bd7ec9aa287245d8a41f42f40f468f06f09663304b87c8ccf75e15101068d8",
     "levels/cpscr057.dat": "cdb5d7abd327933ac22e7824aebae70a60faa504049d05d8ff32dedc730d3603",
     "levels/levl2079.hdr": "58a80720a75c6c7018e4e8e95c1e1e3d87de1038e524b8a712a1bc905a40f641",
     "levels/cpatr057.dat": "6f17daf7484583dcef9b5d3a3e7a61ad5037ded27ca2a04a7fb770ab7f5d52c7",
@@ -204,3 +205,51 @@ assert len(paint(0)) == 16
 dispatch(1342)
 assert read(0x68c6c9, "B") == 255 and not paint(0)
 print("PASS: Hut record 2, 192 colored edges, panel switches, return and OFF")
+
+# Isolate Tutorial startup from the panel commands above. Supply the
+# post-I/O buffers, Blue owner and slot 75 as the only live reward source.
+cpu, _ = native_cpu(exe)
+# 0042ca00 calls 0041b520. Stub only its external statistics thunk.
+cpu.hook_add(UC_HOOK_CODE, consume, begin=0x527b70, end=0x527b70)
+cpu.mem_map(0x2000000, 0x50000)
+cpu.mem_write(0x89b741, header[:20] + bytes(32) + header[52:])
+cpu.mem_write(0x89b9a9, bytes(48) + raw("levels/cpatr057.dat")[48:])
+write(0x89c6dd, "H", 79)
+write(0x96eabf, "BB", header[88], header[88])
+write(0x89c665, "I", 0x04000000)
+write(0x89c6f0, "B", 0)
+write(0x89d1c8 + 0xc22, "B", 0)
+slot = 0x14043 + 55 * 75
+reward = raw("levels/levl2079.dat")[slot:slot + 55]
+assert reward[:2] == bytes((2, 6)) and reward[7:10] == bytes((11, 2, 1))
+source = 0x2021000
+cpu.mem_write(source + 0x2a, reward[:2][::-1])
+write(source + 0x7c, "B", reward[7])
+write(source + 0x74, "B", reward[8])
+write(source + 0x80, "B", reward[9])
+for seed in (0, 4, 0xff):
+    write(0x960720, "B", seed)
+    call(0x486160)
+    assert read(0x960720, "B") == 0
+    call(0x42ca00)
+    assert read(0x960720, "B") == 0
+    for ptr in (0, source):
+        write(0x890324, "I", ptr)
+        call(0x42cbc0, 0)
+        assert read(0x96aa82) == (4 if ptr else 0)
+        call(0x4c31e0, 2)
+        assert cpu.reg_read(UC_X86_REG_EAX) & 255 == (4 if ptr else 0)
+    call(0x4c3200)
+    # Execute just the late stock loop from 0042b230.
+    cpu.reg_write(UC_X86_REG_ESP, stack)
+    cpu.emu_start(0x42b518, 0x42b575, count=100000)
+    assert cpu.reg_read(UC_X86_REG_EIP) == 0x42b575
+    assert read(0x960720, "B") == 0 and not (read(0x96070a) & 4)
+    for count in (0, 1, 4):
+        write(0x960720, "B", count)
+        call(0x4c3110, 2)
+        assert cpu.reg_read(UC_X86_REG_EAX) & 255 == (3 if count else 0)
+        if not count:
+            call(0x4c31e0, 2)
+            assert cpu.reg_read(UC_X86_REG_EAX) & 255 == 4
+print("PASS: Tutorial starting stock and Blast discovery before and after earning shots")
