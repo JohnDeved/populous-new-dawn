@@ -1,4 +1,4 @@
-import { liveBuildingShape } from './live-building-shapes.ts'
+import { liveBuildingModel, liveBuildingShape } from './live-building-shapes.ts'
 import {
   buildingFirePoints,
   buildingFootprintCells,
@@ -82,7 +82,7 @@ import {
 import { eligibleCombatPerson } from './combat-targets.ts'
 import { availableFightSlot, releaseAttackReservation } from './combat-targets.ts'
 import { fightWaitingPosition } from './melee-placement.ts'
-import { engagementRange } from './melee-engagement.ts'
+import { engagementRange, firewarriorCircleLength } from './melee-engagement.ts'
 import { buildingInsidePoint, buildingOutsidePoint } from './building-shapes.ts'
 import { terrainCellHeightRange, terrainPointHeight } from './native-terrain.ts'
 import { moveObjectInCells, objectsInCell } from './object-cells.ts'
@@ -706,7 +706,15 @@ function stepAreaAttack(
       }),
     withinArea: (command: PersonOrder) =>
       withinCombatArea(p, command, undefined, {
-        range,
+        range: () => {
+          // 00438af0 → 005200f0 for the building approach (kind 2).
+          // Packed cell orders still need the transport handoff verified.
+          if (p.model !== 6 || command.model !== 19 || p.vehicle || !(p.flags4 & 0x80000))
+            return range()
+          const { flags, id } = buildingAt(p)
+          const inTower = !!(flags & 512) && liveBuildingModel(w, id) === 4
+          return firewarriorCircleLength(p.h, inTower, w.manaWorld.gameFlags)
+        },
         vehicleReady: () => {
           const vehicle = w.vehicles.find(v => v.id === p.vehicle && v.active)
           return !!vehicle && vehicleReady(w.land, vehicle)

@@ -996,19 +996,23 @@
     },
     {
       "address": "0040b230",
-      "status": "missing",
+      "status": "partial",
       "scope": "Lock the original grade-vertex cliffs when ordinary building repair damage becomes terminal",
       "sources": [
         "app/building-damage.ts",
         "app/building-shapes.ts",
+        "app/building-runtime.ts",
         "app/world-turn.ts"
       ],
       "evidence": [
         "decomp/generated/004092a0.c",
         "decomp/generated/0040b230.c",
-        "engineering/function-audit-p48.md"
+        "engineering/function-audit-p48.md",
+        "scripts/check-native-repair-grade-lock.py",
+        "scripts/local-render/mission5-repair-grade.mjs",
+        "tests/repair-grade-lock.test.mjs"
       ],
-      "limits": "Controlled real Hut teardown omits the paired cliff-byte and lock write at all 16 grade vertices. Repair remainder one survives with terrain unchanged; no teardown, smoke, or original-runtime parity claim."
+      "limits": "Terminal damage locks the grade mask with cliff 127 and flag 0x04000000. Six supplied original plan pairs distinguish remaining 100 from 101 across the complete grid. Mission 5 defeat exercises four buildings and 44 vertices. Supplied geometry, later terrain dispatch, smoke, notifications, dismantling and other removal paths remain outside this comparison."
     },
     {
       "address": "0040b320",
@@ -17226,7 +17230,7 @@
     },
     {
       "address": "005200f0",
-      "status": "missing",
+      "status": "partial",
       "scope": "Fixed model-6 circle length for command-19 area arrival",
       "sources": [
         "app/combat-pursuit.ts",
@@ -17238,9 +17242,11 @@
         "decomp/generated/005200f0.c",
         "decomp/generated/00438af0.c",
         "scripts/decomp.py",
+        "scripts/check-native-area-arrival.py",
+        "tests/firewarrior-area-arrival.test.mjs",
         "engineering/function-audit-p72.md"
       ],
-      "limits": "An injected command-19 area around an actual M10 Firewarrior uses generic length 7 in production instead of the native fixed-base policy. The 1,935 packed-distance arm stays assigned despite falling inside the native threshold. No natural issuance, original execution, universal range-parity, or UI claim."
+      "limits": "Mission 10 on-foot command 19 reaches the fixed circle when using a building approach point. The native checks supply positions, orders and cell owners. Packed cells, vehicle handoff and other orders remain open. Extending to packed cells changed the Mission 15 landing opponent. No original pathfinding or damage comparison."
     },
     {
       "address": "00520250",

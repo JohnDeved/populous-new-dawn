@@ -26,6 +26,7 @@ import {
   buildingModel,
   buildingObject,
   buildingSmokePoint,
+  buildingGradeVertices,
   buildingShapeCells,
   buildingFootprintCells,
 } from './building-shapes.ts'
@@ -461,7 +462,17 @@ export function stepDamagedBuilding(w: World, b: Building) {
     },
     canRespond: () => false,
     reserve: () => {},
-    removePlan: () => {},
+    removePlan: () => {
+      // Defeat can also send an unallocated class-9 site here. Only class 2
+      // receives the collapse flag in 0041b8b0.
+      if (b.preparation) return
+      // 004092a0 → 0040b230. Preserve the grade vertices through subsequent
+      // terrain passes. The occupied footprint uses a different shape mask.
+      for (const { index } of buildingGradeVertices(buildingPose(b))) {
+        w.land.cliffs[index] = 127
+        w.land.flags[index] |= 0x04000000
+      }
+    },
     notify: () => {},
     removeBuilding: () => {
       if (b.attackTaskMember !== undefined) creditCampaignAttackTask(w, b.attackTaskMember, 1)
