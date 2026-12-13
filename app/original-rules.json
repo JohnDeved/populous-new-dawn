@@ -5717,6 +5717,36 @@
       "palette": 7,
       "reset": 0,
       "flags": 4
+    },
+    {
+      "hold": 0,
+      "step": 0,
+      "mode": 0,
+      "person": 0,
+      "variant": 0,
+      "palette": 240,
+      "reset": 0,
+      "flags": 162
+    },
+    {
+      "hold": 0,
+      "step": 4,
+      "mode": 4,
+      "person": 0,
+      "variant": 0,
+      "palette": 240,
+      "reset": 0,
+      "flags": 168
+    },
+    {
+      "hold": 10,
+      "step": 4,
+      "mode": 1,
+      "person": 0,
+      "variant": 0,
+      "palette": 0,
+      "reset": 1,
+      "flags": 4
     }
   ],
   "tribeEffectPalettes": [

@@ -419,6 +419,7 @@ export type Effect = Point & {
   swamp?: Swamp
   firestorm?: Firestorm
   earthquake?: Earthquake
+  fault?: import('./live-fault.ts').FaultComponent
   volcano?: Volcano
   volcanoFlight?: VolcanoFlight
   volcanoTrail?: number

@@ -71,6 +71,9 @@ test('Mission 21 converts worshippers and seals the first fault across a checkpo
   assert.equal(world.campaignAIs[1].variables[22], 0)
 
   while (world.campaignAIs[1].variables[22] !== 2 && world.turn < 1952) tick(world, 1 / 12)
+  const fading = world.effects.filter(f => f.fault)
+  assert.equal(fading.length, 9)
+  assert.ok(fading.every(f => f.fault.model === 79 && f.fault.remaining === 15))
   const restoredHead = world.shrines.find(shrine => shrine.kind === 'flattenEffect')
   assert.deepEqual(
     {
@@ -94,6 +97,7 @@ test('Mission 21 converts worshippers and seals the first fault across a checkpo
   const resolved = migrateCheckpoint(structuredClone(world)),
     messageCount = resolved.messages.slots.filter(Boolean).length
   advanceTo(resolved, 1984)
+  assert.equal(resolved.effects.filter(f => f.fault).length, 0)
   assert.deepEqual(
     {
       state: resolved.campaignAIs[1].variables[22],

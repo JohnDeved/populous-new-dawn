@@ -8021,18 +8021,24 @@
     },
     {
       "address": "00490ba0",
-      "status": "missing",
+      "status": "partial",
       "scope": "Apply authored regional retirement of selected special map objects",
       "sources": [
+        "app/live-fault.ts",
+        "app/world-turn.ts",
         "app/campaign-command-runtime.ts",
         "app/world-initialization.ts"
       ],
       "evidence": [
+        "decomp/research/mission21-components.md",
+        "scripts/check-native-mission21.py",
+        "scripts/local-render/mission21-components.mjs",
+        "tests/mission21-components.test.mjs",
         "decomp/generated/00490ba0.c",
         "engineering/function-audit-p57.md",
         "tests/mission21.test.mjs"
       ],
-      "limits": "Original case 0xab consumes three operands and dispatches wrapped class7 model66/75/79/85 retirement; static model85 clears class and sets retirement state. Both genuine M21 Red script PC931 paths reach [36,126,5] (sealed T1215, unsealed T1983); port reads arguments and makes no world mutation. Nearby template records are provenance, not live actors or evidence of any original removal count. No claim about the existing eruption."
+      "limits": "First Mission 21 marker trio and opcode 1199 only. The stock sealed and unsealed paths dispatch regional cleanup. No general map-object retirement or original full-level timing claim."
     },
     {
       "address": "00491040",
@@ -13889,16 +13895,22 @@
     },
     {
       "address": "004f1ed0",
-      "status": "missing",
+      "status": "partial",
       "scope": "Retire eligible class-7 regional effects when the authored Mission 21 cleanup command dispatches",
       "sources": [
+        "app/live-fault.ts",
+        "app/world-turn.ts",
         "app/campaign-command-runtime.ts"
       ],
       "evidence": [
+        "decomp/research/mission21-components.md",
+        "scripts/check-native-mission21.py",
+        "scripts/local-render/mission21-components.mjs",
+        "tests/mission21-components.test.mjs",
         "decomp/generated/004f1ed0.c",
         "engineering/function-audit-p69.md"
       ],
-      "limits": "Unmodified Mission 21 dispatched opcode 1199 at turn 1983 with (36,126,5); port validates operands only. Matching authored records are not instantiated as live effects in the port. No actual survivor, original runtime, rendering, or entire fault-lifecycle claim."
+      "limits": "First Mission 21 group only. Original 1199 scan with supplied storage and chains clears models 75 and 85, and starts the 16-visit model 79 transition. Other producers including model 66, allocator and list ordering, native presentation and subsequent groups remain open."
     },
     {
       "address": "004f1fe0",

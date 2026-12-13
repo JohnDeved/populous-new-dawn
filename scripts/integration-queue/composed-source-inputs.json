@@ -191,6 +191,7 @@
   "app/live-combat.ts",
   "app/live-command.ts",
   "app/live-construction-runtime.ts",
+  "app/live-fault.ts",
   "app/live-movement.ts",
   "app/live-pathfinding.ts",
   "app/live-people.ts",

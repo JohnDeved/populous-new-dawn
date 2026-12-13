@@ -545,6 +545,9 @@ export class GameScene {
       preload = (
         [
           ['effects', loadTexture('effects'), false],
+          ...(world.outcome.level === 21
+            ? [['fault-components', retryFailedTexture('fault-components'), true] as const]
+            : []),
           ['hud', loadTexture('hud'), false],
           ['unit-health', loadTexture('unit-health'), false],
           ['group-digits', loadTexture('group-digits'), false],

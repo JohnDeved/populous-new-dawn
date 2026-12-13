@@ -28,6 +28,7 @@ import { initializeVaultKnowledgeGift } from './world-effects.ts'
 import { createSharedAniblResource, type PresentationBinding } from './shared-anibl.ts'
 
 import { knownConstructionHistory } from './campaign-runtime.ts'
+import { validFirstFault } from './live-fault.ts'
 import { CHECKPOINT_VERSION } from './checkpoint-format.ts'
 export { CHECKPOINT_VERSION } from './checkpoint-format.ts'
 
@@ -184,6 +185,7 @@ function requireCurrentCheckpoint(world: World) {
     !Array.isArray(world.respawns) ||
     !Array.isArray(world.respawnPoints) ||
     !Number.isInteger(world.outcome.level) ||
+    !validFirstFault(world) ||
     (world.status !== 'playing' && world.status !== 'won' && world.status !== 'lost') ||
     world.effects.some(
       effect =>
