@@ -14,7 +14,12 @@ try {
   await collapseCampaignMessages(page)
   // Fresh Mission 1 (0049e800/004c3110/004c31e0): permanent chargeable Blast plus two
   // current-level reward sources shown as undiscovered placeholders.
-  const roster=()=>page.locator('.spell-card').evaluateAll(bs=>bs.map(b=>[b.getAttribute('aria-description')??b.title,b.getAttribute('aria-label'),b.getAttribute('aria-disabled')]))
+  const roster=()=>page.locator('.spell-card').evaluateAll(bs=>bs.map(b=>{
+    const description = b.hasAttribute('data-tooltip-hud')
+      ? document.getElementById(b.getAttribute('aria-describedby'))?.textContent
+      : b.title
+    return [description,b.getAttribute('aria-label'),b.getAttribute('aria-disabled')]
+  }))
   assert.equal(await page.locator('.spell-card[data-tooltip-hud][title]').count(),0,'no browser tooltip over bitmap controls')
   const charge='Blast · Right-click to pause or resume charging · Ctrl: charge only this · Shift: all'
   assert.deepEqual((await roster()).map(([description,,disabled])=>[description,disabled]),[[charge,'false'],['Undiscovered spell','true'],['Undiscovered spell','true']])

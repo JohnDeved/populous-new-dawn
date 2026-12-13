@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { expect } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { bindGame, settleOpeningMessages, selectShamanByPortrait } from '../browser-game.mjs'
@@ -47,10 +48,7 @@ export default async function ({ page, output }) {
   assert.equal(hover.owner, 'hud')
   assert.equal(hover.hidden, false)
   assert.equal(await blast.getAttribute('title'), null)
-  assert.match(
-    await blast.getAttribute('aria-description'),
-    /Right-click to pause or resume charging/
-  )
+  await expect(blast).toHaveAccessibleDescription(/Right-click to pause or resume charging/)
   assert.equal(hover.text, 'Blast: {}select. |}toggle on/off.')
   assert.equal(hover.label, 'Blast: Left-click select. Right-click toggle on/off.')
   // Original 0044a2f0 at 1024×768. F00T pixels exclude the four-pixel frame.

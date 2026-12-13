@@ -1727,7 +1727,7 @@ export default function Home() {
                       }
                       aria-disabled={visibility !== 'visible'}
                       aria-pressed={interactive && world.mode === s.id}
-                      aria-description={nativeTooltip ? hint : undefined}
+                      aria-describedby={nativeTooltip ? 'blast-hud-instructions' : undefined}
                       title={nativeTooltip ? undefined : hint}
                       onPointerDown={e => {
                         spellPress.current = e.button === 0 ? e.currentTarget : null
@@ -1765,6 +1765,11 @@ export default function Home() {
                       onBlur={() => setHover(null)}
                     >
                       <SpellButtonArt view={view} />
+                      {nativeTooltip && (
+                        <span id="blast-hud-instructions" className="sr-only">
+                          {hint}
+                        </span>
+                      )}
                     </button>
                   )
                 })}

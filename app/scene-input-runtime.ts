@@ -1054,12 +1054,10 @@ export function renderTooltip(scene: GameScene, metrics?: PointerFrameMetrics) {
           : null,
       route = state.flags === 8 && state.fixed === 1,
       object = ordinary || hud || route ? null : worldTooltipObject(scene.world, state.target),
-      element = scene.tooltipElement,
-      className = route
-        ? 'native-tooltip native-route-tooltip'
-        : hud
-          ? 'native-tooltip native-hud-tooltip'
-          : 'native-tooltip'
+      element = scene.tooltipElement
+    let className = 'native-tooltip'
+    if (route) className += ' native-route-tooltip'
+    else if (hud) className += ' native-hud-tooltip'
     if (element.className !== className) element.className = className
     if (route) {
       const screen = { width: window.innerWidth, height: window.innerHeight },
