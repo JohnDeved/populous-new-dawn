@@ -1,4 +1,11 @@
-import type { Effect, NativePoint, Team, World } from './world-types.ts'
+import {
+  tribeForTeam,
+  type Effect,
+  type NativePoint,
+  type Team,
+  type World,
+} from './world-types.ts'
+import { short } from './native-math.ts'
 import { browserPosition } from './world-coordinates.ts'
 import { terrainPointHeight } from './native-terrain.ts'
 import { animateEffectSprite, effect, emitGroundSpark, moveVisual, sound } from './world-effects.ts'
@@ -18,6 +25,36 @@ export function emitVolcanoChild(w: World, team: Team, position: NativePoint, la
   fx.duration = Infinity
   moveVisual(fx, child)
   sound(w, 0xbc, fx)
+}
+
+// An infinite-lived child retires only through its flight visitor. Neither
+// a missing visitor nor a flight attached to another effect can be restored.
+export function validVolcanoChild(fx: Effect) {
+  const p = fx.volcanoFlight
+  if (fx.kind !== 'volcanoChild') return p === undefined
+  if (!p || (p.model !== 7 && p.model !== 8) || typeof p.landed !== 'boolean') return false
+  if (!fx.team || (fx.team !== 'wild' && tribeForTeam(fx.team) < 0)) return false
+  if (
+    fx.duration !== Infinity ||
+    fx.turnsRemaining !== undefined ||
+    !Number.isFinite(fx.age) ||
+    fx.age < 0
+  )
+    return false
+  if (
+    ![p.x, p.y].every(n => Number.isInteger(n) && n >= 0 && n <= 65535) ||
+    ![p.h, p.dx, p.dy, p.dh].every(n => Number.isInteger(n) && n === short(n))
+  )
+    return false
+  const { x, z } = browserPosition(p)
+  return (
+    fx.x === x &&
+    fx.z === z &&
+    fx.height === p.h / 45 &&
+    fx.sprite?.sequence === (p.model === 8 ? 'volcanoLarge' : 'blastShot') &&
+    fx.animation?.draw === 29 &&
+    fx.animation.object === (p.model === 8 ? 1248 : 1120)
+  )
 }
 
 export function advanceVolcanoChild(w: World, fx: Effect) {
