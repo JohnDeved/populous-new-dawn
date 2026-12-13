@@ -36,7 +36,7 @@ const starts = {
 const special = { 16: 20, 17: 18, 18: 18, 19: 21 }
 const models = slots => slots.map(entry => entry?.spell.model)
 for (const [level, row] of Object.entries(starts)) {
-  test('spell control layout at level ' + level, () => {
+  test(`spell control layout at level ${level}`, () => {
     const world = createWorld(Number(level))
     const slots = spellHudSlots(world)
     const order = [special[level], 2, 17, 5, 6, 19, 12, 3, 7, 4, 11, 15, 14, 10, 8, 13, 16]
@@ -49,7 +49,10 @@ for (const [level, row] of Object.entries(starts)) {
       slots.map(s => s?.visibility),
       Array.from(row, k => ({ '.': undefined, '?': 'undiscovered', '*': 'visible' })[k])
     )
-    assert.deepEqual(models(slots.filter(Boolean)).sort(), models(spellHudRoster(world)).sort())
+    assert.deepEqual(
+      models(slots.filter(Boolean)).toSorted(),
+      models(spellHudRoster(world)).toSorted()
+    )
   })
 }
 
@@ -64,7 +67,8 @@ test('discovery and stock use the same positions and empty frames stay reserved'
   assert.equal(before[11], undefined)
   assert.equal(after[11].spell.id, 'flatten')
   assert.deepEqual(models(after.toSpliced(11, 1, undefined)), models(before))
-  w.shots.bridge = w.shots.flatten = 0
+  w.shots.bridge = 0
+  w.shots.flatten = 0
   assert.deepEqual(spellHudSlots(w), before)
 })
 
