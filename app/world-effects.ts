@@ -90,6 +90,7 @@ export function effect(w: World, kind: Effect['kind'], p: Point, silent = false)
   // Browser allocation adapter; full native class-7 allocation ownership is pending.
   // Debris (class 10) and fire (class 5) have separate native counters.
   if (
+    kind !== 'volcanoChild' &&
     kind !== 'debris' &&
     kind !== 'fire' &&
     kind !== 'orderMarker' &&

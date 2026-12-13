@@ -36,10 +36,9 @@ export const campaignTeam = (_w: World, tribe: number) => teamForTribe(tribe)
 
 // Missing/malformed history retains the complete prior selection adapter. A
 // present zero is authoritative; Load cannot reconstruct a historical maximum.
-export function knownConstructionHistory(w: World) {
-  const { ai } = w
+export function knownConstructionHistory(w: World, ai = w.ai) {
   return (
-    [1, 2, 3].includes(w.outcome.level) &&
+    ([1, 2, 3].includes(w.outcome.level) || (w.outcome.level === 9 && ai === w.campaignAIs[2])) &&
     Number.isInteger(ai.constructionRadius) &&
     ai.constructionRadius! >= 0 &&
     ai.constructionRadius! <= 255 &&
@@ -55,9 +54,9 @@ export function knownConstructionHistory(w: World) {
 // remains eligible. Keep references so subsequent removal/coordinate changes
 // remain visible until the next rebuild. Tornado allocation history is separate.
 export function rebuildConstructionBuildings(w: World) {
-  if (![1, 2, 3].includes(w.outcome.level)) return
+  if (![1, 2, 3, 9].includes(w.outcome.level)) return
   for (const [tribe, ai] of w.campaignAIs.entries())
-    if (ai)
+    if (ai && (w.outcome.level !== 9 || tribe === 2))
       ai.constructionBuildings = w.buildings.filter(
         b =>
           tribeForTeam(b.team) === tribe &&

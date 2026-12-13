@@ -69,6 +69,7 @@ import {
   withCampaignTribe,
   rebuildConstructionBuildings,
 } from './campaign-runtime.ts'
+import { visitFault } from './live-fault.ts'
 import { campaignRules, stepForcedCampaignAttack } from './campaign-command-runtime.ts'
 import {
   computerSelectionWorld,
@@ -312,6 +313,7 @@ import { createFlatten, stepFlatten, type Flatten } from './flatten.ts'
 import { createErosion, stepErosion, type Erosion } from './erosion.ts'
 import { createFirestorm, stepFirestorm, type Firestorm } from './firestorm.ts'
 import { createEarthquake, stepEarthquake, type Earthquake } from './earthquake.ts'
+import { advanceVolcanoChild, emitVolcanoChild } from './live-volcano.ts'
 import { createVolcano, stepVolcano, type Volcano } from './volcano.ts'
 import { stepLiveTornado, stepLiveTornadoPerson, stepTornadoTimber } from './tornado-runtime.ts'
 import {
@@ -651,6 +653,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
     if (quakeTerrain.length) visitTreesBefore?.(fx.id)
     if (fx.kind === 'orderMarker' || (fx.swamp && fx.age >= fx.duration)) continue
     fx.age += dt
+    if (fx.fault && fx.duration > fx.age) visitFault(w, fx)
     if (fx.reincarnationWave) stepReincarnationWave(w, fx)
     if (fx.armageddon) stepArmageddon(w, fx, lowerReincarnationStone)
     if (fx.corpse) {
@@ -793,6 +796,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       if (!alive) fx.duration = fx.age
     }
     if (fx.convertWild && !stepLiveConvertWild(w, fx)) fx.duration = fx.age
+    if (fx.volcanoFlight) advanceVolcanoChild(w, fx)
     if (fx.volcano) {
       const cellOf = (p: Point) => {
         const position = nativePosition(w, p)
@@ -804,7 +808,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         w.effects.at(-1)!.team = fx.team
       }
       // ponytail: reuse live fire/trail effects until the downstream native
-      // rock, fireball, lava-gloop and camera-shake controllers are recovered.
+      // rock, lava-gloop and camera-shake controllers are recovered.
       const alive = stepVolcano(w.land, fx.volcano, w, {
         sound: cue => sound(w, cue, fx),
         shake: () => {},
@@ -825,12 +829,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         },
         rock: position => visible(position, 8),
         fireball: (position, large) =>
-          createFire(w, browserPosition(position), {
-            size: large ? 32 : 16,
-            snap: false,
-            smoke: false,
-            turns: large ? 30 : 18,
-          }),
+          emitVolcanoChild(w, teamForTribe(fx.volcano!.tribe), position, large),
         gloop: position => visible(position, 6),
         burst: position => {
           createFire(w, browserPosition(position), {
@@ -1781,7 +1780,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       if (
         u.native &&
         (u.native.guardInputPending ||
-          [3, 6, 7, 16, 22, 27, 30, 33].includes(activeOrder?.model ?? 0) ||
+          [3, 6, 7, 9, 16, 22, 27, 30, 33].includes(activeOrder?.model ?? 0) ||
           // Command 25 (a route of 2+ area-guard points) shares the command-3
           // movement body and repeats (0x4366b0) for every tribe, including
           // computer marker patrols normalized by 0x43b010.

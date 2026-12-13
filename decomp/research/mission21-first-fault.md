@@ -47,8 +47,9 @@ and the queued message. The browser's structured world clone owns that state.
 
 `00490ba0` resolves `(x,y,radius)` and calls `004f1ed0`. The first fault passes
 `(36,126,5)`, scanning the inclusive coarse-cell square `x=26..46`,
-`y=116..136` in steps of two. It deletes only class-7 models 66, 75, 79, and 85;
-models 15, 39, and 31 survive. Opcode 1199 is visual cleanup after the script's
+`y=116..136` in steps of two. It requests removal only for class-7 models 66, 75, 79 and 85.
+[Model 79 starts a sixteen-visit transition](mission21-components.md). Models
+15, 39 and 31 survive. Opcode 1199 is visual cleanup after the script's
 seal/eruption decision, not the cancellation owner.
 
 Initial component triggers are forced once in marker order 91, 92, 93 and clone

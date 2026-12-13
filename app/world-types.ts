@@ -30,6 +30,7 @@ import type { Swamp } from './swamp.ts'
 import type { Firestorm } from './firestorm.ts'
 import type { Earthquake } from './earthquake.ts'
 import type { Volcano } from './volcano.ts'
+import type { VolcanoFlight } from './volcano-flight.ts'
 import type { ConvertWild } from './convert-wild.ts'
 import type { Tornado } from './tornado.ts'
 import type { createLivePathfinding } from './live-pathfinding.ts'
@@ -392,6 +393,7 @@ export type Effect = Point & {
     | 'orderMarker'
     | 'reincarnation'
     | 'gift'
+    | 'volcanoChild'
     | 'firewarriorShot'
     | 'angel'
   height?: number
@@ -417,7 +419,10 @@ export type Effect = Point & {
   swamp?: Swamp
   firestorm?: Firestorm
   earthquake?: Earthquake
+  fault?: import('./live-fault.ts').FaultComponent
   volcano?: Volcano
+  volcanoFlight?: VolcanoFlight
+  volcanoTrail?: number
   convertWild?: ConvertWild
   ghostArmy?: true
   armageddon?: Armageddon
@@ -472,6 +477,7 @@ export type CampaignAI = ScriptState &
     spellEntries: { model: number; mana: number; range: number; people: number; mode: number }[]
     reincarnation: boolean
     includeIncompleteBuildings: boolean
+    timberSearch?: { inner: number; outer: number; center: number }
     pendingCommands: { opcode: number; args: number[] }[]
     trainingSelections: number[][]
     // Previous completed object turn's class-2 membership; retain object aliases.
