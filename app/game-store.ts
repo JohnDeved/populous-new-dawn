@@ -193,18 +193,33 @@ function validCampaignDefeats(world: World) {
   const owners = missionObjectTribes(level)
   if (!owners.has(world.manaWorld.playerTribe) || campaignTribes !== Math.max(...owners) + 1)
     return false
+  const campaign = !(world.land.landFlags & 8)
   let defeated = 0
-  for (let id = 1; id < campaignTribes; id++) {
+  for (let id = 0; id < campaignTribes; id++) {
     const timer = world.manaTribes[id]?.defeatTimer
     // Older saves can have a pending or already credited empty slot.
     if (!owners.has(id)) {
       if (timer !== 97) return false
-    } else if (timer !== 0) {
-      if (!Number.isInteger(timer) || timer < 1 || timer > 97 || timer % 16 !== 1) return false
-      // 00418e30 updates timers in both branches but credits only campaign play.
-      if (!(world.land.landFlags & 8)) defeated++
+      continue
     }
+    if (timer === 0) continue
+    // First possible defeat is turn 32. Later polls add 16 up to 97.
+    if (
+      !Number.isInteger(timer) ||
+      timer < 1 ||
+      timer > 97 ||
+      timer % 16 !== 1 ||
+      !Number.isSafeInteger(world.turn) ||
+      world.turn < 31 + timer
+    )
+      return false
+    // 00418e30 updates timers in both branches but credits only campaign play.
+    if (!campaign) continue
+    if (id === world.manaWorld.playerTribe) {
+      if (world.status !== 'lost' || !(world.land.landFlags & 0x4000000)) return false
+    } else defeated++
   }
+  if (campaign && defeated === owners.size - 1 && world.status === 'playing') return false
   return [0, 1, 2, 3].every(
     id => defeatedCounts[id] === (id === world.manaWorld.playerTribe ? defeated : 0)
   )

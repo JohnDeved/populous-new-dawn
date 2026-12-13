@@ -132,10 +132,15 @@ test('Mission 2 rejects pending and credited empty opponents without changing st
   store.startMission(2)
   await store.saveCheckpoint(false)
   const current = structuredClone(checkpoint)
-  for (const [turn, timer, credit] of [[0, 0, 0], [32, 1, 2], [32, 97, 2]]) {
+  for (const [turn, empty, blue, green, credit] of [
+    [0, 0, 0, 0, 0], [32, 1, 0, 0, 2], [32, 97, 0, 0, 2],
+    [0, 97, 0, 1, 1], [0, 97, 1, 0, 0], [32, 97, 1, 0, 0],
+    [32, 97, 0, 97, 1], [32, 97, 0, 1, 1],
+  ]) {
     const saved = structuredClone(current)
     saved.world.turn = turn
-    saved.world.manaTribes[1].defeatTimer = saved.world.manaTribes[2].defeatTimer = timer
+    const timers = [blue, empty, empty, green]
+    saved.world.manaTribes.forEach((tribe, id) => { tribe.defeatTimer = timers[id] })
     saved.world.outcome.defeatedCounts[0] = credit
     const before = structuredClone(saved)
     const reader = createGameStore({
@@ -157,6 +162,24 @@ test('Mission 2 rejects pending and credited empty opponents without changing st
   tick(world, 1 / 12)
   assert.equal(world.status, 'won')
   assert.deepEqual(world.outcome.defeatedCounts, [1, 0, 0, 0])
+  assert.ok(await store.saveCheckpoint(false))
+  assert.ok(store.loadCheckpoint())
+  assert.equal(store.getWorld().status, 'won')
+  assert.deepEqual(store.getWorld().outcome.defeatedCounts, [1, 0, 0, 0])
+})
+
+test('campaign timers cannot predate the first outcome poll even with surviving opponents', async () => {
+  const store = createGameStore()
+  store.startMission(12)
+  const w = store.getWorld()
+  tick(w, 32 / 12)
+  await store.saveCheckpoint(false)
+  w.manaTribes[1].defeatTimer = 97
+  w.outcome.defeatedCounts[0] = 1
+  await assert.rejects(store.saveCheckpoint(false), /incompatible/)
+  assert.ok(store.loadCheckpoint())
+  assert.equal(store.getWorld().manaTribes[1].defeatTimer, 0)
+  assert.deepEqual(store.getWorld().outcome.defeatedCounts, [0, 0, 0, 0])
 })
 
 test('Save/Load retains the campaign elimination count and its once-only latch together', async () => {
