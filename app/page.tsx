@@ -15,6 +15,7 @@ import { OriginalLoadingScreen } from './original-loading-screen'
 import { StartupLogo } from './startup-logo'
 
 import { hudScale } from './hud-layout.ts'
+import { OriginalCampaignPopup } from './original-campaign-popup'
 import { OriginalResultScreen } from './original-result-screen'
 import { flushSync } from 'react-dom'
 import type {
@@ -1475,7 +1476,6 @@ export default function Home() {
                   if (details.open) showMessageBox(messageDetails.current.values(), details)
                   syncMessageModal()
                 }}
-                data-lower={top > Math.trunc(messageViewportHeight / 2) || undefined}
                 style={
                   {
                     '--message-height': `${height}px`,
@@ -1498,20 +1498,16 @@ export default function Home() {
                 >
                   <img src={messageIcon(message!)} alt="" />
                 </summary>
-                <div>
-                  <p>{messageText(message!.stringId)}</p>
-                  <button
-                    onClick={() => {
-                      if (store.getWorld() !== world || world.messages.slots[slot] !== message)
-                        return
-                      removeMessage(world.messages, slot)
-                      update()
-                    }}
-                    aria-label="Dismiss campaign message"
-                  >
-                    ×
-                  </button>
-                </div>
+                <OriginalCampaignPopup
+                  text={messageText(message!.stringId)}
+                  flags={message!.flags}
+                  onDismiss={() => {
+                    if (store.getWorld() !== world || world.messages.slots[slot] !== message)
+                      return
+                    removeMessage(world.messages, slot)
+                    update()
+                  }}
+                />
               </details>
             )
           })}

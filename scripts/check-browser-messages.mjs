@@ -92,8 +92,19 @@ try {
     return { top: rect.top, bottom: rect.bottom, height: rect.height, viewport: innerHeight }
   })
   assert.ok(popup.height > 40 && popup.top >= 0 && popup.bottom <= popup.viewport, popup)
-  await page.screenshot({ path: '/private/tmp/populous-messages.png' })
-  await page.locator('.campaign-messages button').first().click()
+  await page.screenshot({ path: (process.env.PND_QUEUE_OUTPUT ?? '/private/tmp') + '/populous-messages.png' })
+  const first = page.locator('.campaign-messages details').first()
+  const serial = await first.getAttribute('data-message-serial')
+  await first.getByRole('button', { name: 'Acknowledge campaign message', exact: true }).click()
+  await page.waitForFunction(() => !window.testScene.messageModal)
+  assert.equal(await first.getAttribute('open'), null)
+  assert.equal(await page.locator('.campaign-messages details').count(), 3)
+  assert.equal(await first.getAttribute('data-message-serial'), serial)
+  await first.locator('summary').click()
+  await page.waitForFunction(() => window.testScene.messageModal)
+  await first.getByRole('button', { name: 'Dismiss campaign message', exact: true }).click()
+  await page.waitForFunction(() => !window.testScene.messageModal)
+  assert.equal(await page.locator(`.campaign-messages details[data-message-serial="${serial}"]`).count(), 0)
   assert.equal(await page.locator('.campaign-messages details').count(), 2)
   await page.evaluate(async () => {
     const scene = window.testScene,

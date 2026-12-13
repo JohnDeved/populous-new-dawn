@@ -241,6 +241,8 @@
   "app/original-building-icons.json",
   "app/original-camera.json",
   "app/original-campaign-popup.json",
+  "app/original-campaign-popup.module.css",
+  "app/original-campaign-popup.tsx",
   "app/original-constants.json",
   "app/original-credits-content.ts",
   "app/original-credits-frame.tsx",
