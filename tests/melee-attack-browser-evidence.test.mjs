@@ -1051,47 +1051,76 @@ test('preparatory pan rejects HUD-covered pixels and retains strict final framin
   assert.throws(() => meleeCameraInput(m), /offset must remain inside/)
 })
 
-test('Mission 3 retains the original backing pixels after expiry and restores the pack binding', () => {
-  for (const fail of ['none', 'copy', 'readback']) withObserverFixture(({scene, next, observation, copies}) => {
-    const prior = {}, buffer = {}
-    let binding = prior, released = 0, reads = 0
-    const width = 108, height = 138, row = width * 4
+test('Mission 3 snapshots original drawing-buffer pixels to a texture and reads them only after expiry', () => {
+  const cases = [['none', true], ['none', false], ['copy', true], ['glerror', true], ['readback', true]]
+  for (const [fail, alpha] of cases) withObserverFixture(({scene, next, observation, copies}) => {
+    const priorTexture = { name: 'prior texture' }, priorPack = { name: 'prior pack' }
+    const texture = { name: 'snapshot' }, framebuffer = { name: 'readback fbo' }
+    const width = 108, height = 138, row = width * 4, errors = []
+    const bound = { texture: priorTexture, pack: priorPack, read: null }
+    let released = 0, framebuffers = 0, freed = 0, reads = 0, errorChecks = 0
     const gl = {
-      drawingBufferHeight: 1000, PIXEL_PACK_BUFFER: 1, PIXEL_PACK_BUFFER_BINDING: 2,
-      PACK_ALIGNMENT: 3, READ_FRAMEBUFFER_BINDING: 4, RGBA: 5, UNSIGNED_BYTE: 6, STREAM_READ: 7,
+      drawingBufferWidth: 1000, drawingBufferHeight: 1000,
+      PIXEL_PACK_BUFFER: 1, PIXEL_PACK_BUFFER_BINDING: 2, PACK_ALIGNMENT: 3, READ_FRAMEBUFFER_BINDING: 4,
+      RGBA: 5, UNSIGNED_BYTE: 6, TEXTURE_2D: 7, TEXTURE_BINDING_2D: 8, RGBA8: 9, RGB8: 10,
+      READ_FRAMEBUFFER: 11, COLOR_ATTACHMENT0: 12, FRAMEBUFFER_COMPLETE: 13,
       isContextLost: () => false,
-      getParameter: key => key === 2 ? binding : key === 3 ? 4 : key === 4 ? null : 0,
-      createBuffer: () => buffer,
-      bindBuffer(target, value) { assert.equal(target, 1); binding = value },
-      bufferData(...args) { assert.equal(binding, buffer); assert.deepEqual(args, [1, height * row, 7]) },
-      readPixels(...args) {
-        assert.equal(binding, buffer)
-        assert.deepEqual(args, [176, 1000 - 136 - height, width, height, 5, 6, 0])
-        if (fail === 'copy') throw Error('capture failed')
+      getContextAttributes: () => ({ alpha }),
+      getParameter(key) {
+        const values = { 2: bound.pack, 3: 4, 4: bound.read, 8: bound.texture }
+        return key in values ? values[key] : 0
       },
-      getBufferSubData(target, offset, bytes) {
+      getError: () => (errorChecks++, errors.shift() ?? 0),
+      createTexture: () => texture,
+      bindTexture(target, value) { assert.equal(target, 7); bound.texture = value },
+      texStorage2D(...args) {
+        assert.equal(bound.texture, texture)
+        assert.deepEqual(args, [7, 1, alpha ? 9 : 10, width, height])
+      },
+      copyTexSubImage2D(...args) {
+        assert.equal(bound.texture, texture)
+        assert.equal(bound.read, null)
+        assert.deepEqual(args, [7, 0, 0, 0, 176, 1000 - 136 - height, width, height])
+        if (fail === 'copy') throw Error('capture failed')
+        if (fail === 'glerror') errors.push(0x502)
+      },
+      deleteTexture(value) { assert.equal(value, texture); released++ },
+      createFramebuffer: () => (framebuffers++, framebuffer),
+      bindFramebuffer(target, value) { assert.equal(target, 11); bound.read = value },
+      bindBuffer(target, value) { assert.equal(target, 1); bound.pack = value },
+      framebufferTexture2D(...args) {
+        assert.equal(bound.read, framebuffer)
+        assert.deepEqual(args, [11, 12, 7, texture, 0])
+      },
+      checkFramebufferStatus: target => (assert.equal(target, 11), 13),
+      readPixels(...args) {
         reads++
-        assert.equal(binding, buffer)
-        assert.deepEqual([target, offset, bytes.length], [1, 0, height * row])
-        if (fail === 'readback') throw Error('transfer failed')
+        const bytes = args.pop()
+        assert.equal(bound.read, framebuffer)
+        assert.equal(bound.pack, null)
+        assert.equal(released, 0)
+        assert.deepEqual([...args, bytes.length], [0, 0, width, height, 5, 6, height * row])
+        if (fail === 'readback') errors.push(0x506)
         bytes[0] = 33
         bytes[bytes.length - 1] = 255
       },
-      deleteBuffer(value) { assert.equal(value, buffer); released++ },
+      deleteFramebuffer(value) { assert.equal(value, framebuffer); freed++ },
     }
     scene.renderer.getContext = () => gl
     next()
-    assert.equal(binding, prior)
-    assert.equal(reads, 0)
+    // Capture frame: texture binding restored, no readback, no FBO, no getError sync.
+    assert.deepEqual(bound, { texture: priorTexture, pack: priorPack, read: null })
+    assert.deepEqual([reads, framebuffers, errorChecks], [0, 0, 0])
     assert.equal(released, fail === 'copy' ? 1 : 0)
     const result = observation.retain()
-    assert.equal(binding, prior)
-    assert.equal(released, 1)
-    assert.equal(reads, fail === 'copy' ? 0 : 1)
+    assert.deepEqual(bound, { texture: priorTexture, pack: priorPack, read: null })
+    const readable = +(fail === 'none' || fail === 'readback')
+    assert.deepEqual([released, reads, framebuffers, freed], [1, readable, readable, readable])
     assert.equal(copies[0].width, 0)
     if (fail === 'none') assert.equal(result.error, null)
-    else assert.match(result.error, fail === 'copy' ? /capture failed/ : /transfer failed/)
+    else assert.match(result.error,
+      { copy: /capture failed/, glerror: /pending.*0x502/, readback: /readback failed: 0x506/ }[fail])
     observation.retain()
-    assert.equal(released, 1)
+    assert.deepEqual([released, reads, framebuffers, freed], [1, readable, readable, readable])
   }, { mapping, scenarioKey: 'm3' })
 })

@@ -229,7 +229,10 @@ export function syncLandscapeObjects(w: World) {
 // ponytail: construction/deformation still write the cropped browser grid.
 // Feed its native vertices through the recovered queue until those producers
 // write the full native map directly; interpolated browser vertices are ignored.
-export function notifyHeightChanges(w: World, changes: Iterable<{ cell: number; radius: number }>) {
+export function notifyHeightChanges(
+  w: World,
+  changes: Iterable<{ cell: number; radius: number; notifiedPeople?: Set<number> }>
+) {
   // Notifications only mark dirty state; positions stay fixed throughout this batch.
   // Index once per terrain edit, including edits that change thousands of cells.
   const objects = new Map<number, number[]>()
@@ -250,7 +253,7 @@ export function notifyHeightChanges(w: World, changes: Iterable<{ cell: number; 
     if (tree.model === 3 && !tree.burn) ordinaryTrees.set(tree.id, tree)
   }
   w.effects.forEach(add)
-  for (const { cell, radius } of changes) {
+  for (const { cell, radius, notifiedPeople } of changes) {
     notifyTerrainObjects(
       w.land,
       cell,
@@ -271,6 +274,7 @@ export function notifyHeightChanges(w: World, changes: Iterable<{ cell: number; 
         if (b?.damageState) b.damageState.flags2 |= 4
         const u = w.units.find(u => u.id === id)
         if (u?.native) u.native.flags2 |= 4
+        if (u?.native && kind === 'object') notifiedPeople?.add(id)
         if (u?.flight) u.flight.flags2 |= 4
         if (u?.builder?.person) u.builder.person.flags2 |= 4
         const timber = movingTimber.get(id)
