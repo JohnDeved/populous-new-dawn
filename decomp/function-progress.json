@@ -7712,7 +7712,7 @@
         "tests/tutorial-obelisks.test.mjs",
         "scripts/check-native-tutorial-training.py"
       ],
-      "limits": "Constructed two upper blocks reach both command calls and return the terminal index. Authored M22 red script field 57 masks 255; the recurring game entry queues a six-person Tower-staffing request for marker cell 90 and route markers 1 and 3 at t255, but not t254/t256. This is a limited reviewed script projection and queue entry, not task completion, native malformed zeros, native x86, or browser execution. CPSCR057 words 936–1016 run with supplied Blue counts and command interception. The test checks eight schedules through message 42.",
+      "limits": "Constructed two upper blocks reach both command calls and return the terminal index. Authored M22 red script field 57 masks 255; the recurring game entry queues a six-person Tower-staffing request for marker cell 90 and route markers 1 and 3 at t255, but not t254/t256. This is a limited reviewed script projection and queue entry, not task completion, native malformed zeros, native x86, or browser execution. CPSCR057 words 936–1016 run with supplied Blue counts and command interception. The test checks eight schedules through message 42. CPSCR057 [760,936) checks four supplied Brave count pairs through message 45 with command interception and supplied population updates.",
       "scope": "Interpret consecutive upper blocks through SCRIPT_END and honor recurring EVERY gating for a live campaign projection",
       "sources": [
         "app/popscript.ts",
@@ -15095,7 +15095,7 @@
         "decomp/research/tutorial-sections.md",
         "tests/tutorial-obelisks.test.mjs"
       ],
-      "limits": "Ordinary turns sample the local Brave, complete one work threshold and allocate a Blue bridge gift; departure clears the sampled count without a second gift. Other trigger families, native object ownership and rendered panel behavior are not established. Tutorial head 42 requests three paired heads in link order with intercepted allocation and copying. A separate intercepted visit for trigger 112 requests slots 83, 85 and 84. Native training is outside this comparison. Trigger 113 requests two Braves and five terrain effects in link order with the same intercepted leaves."
+      "limits": "Ordinary turns sample the local Brave, complete one work threshold and allocate a Blue bridge gift; departure clears the sampled count without a second gift. Other trigger families, native object ownership and rendered panel behavior are not established. Tutorial head 42 requests three paired heads in link order with intercepted allocation and copying. A separate intercepted visit for trigger 112 requests slots 83, 85 and 84. Native training is outside this comparison. Trigger 113 requests two Braves and five terrain effects in link order with the same intercepted leaves. Trigger 110 requests Flatten, three Red Braves, one Blue Warrior and three Erosion effects under the same interceptions."
     },
     {
       "address": "004fbf40",
@@ -15113,7 +15113,7 @@
         "decomp/research/tutorial-sections.md",
         "tests/tutorial-obelisks.test.mjs"
       ],
-      "limits": "Current script force path invokes live head/payload; original linked shrine and ownership/effect state not fully reproduced. Tutorial marker 1 sets the force bit with slot 112 supplied in the cell. The probe stops before release. Marker 2 sets the same bit on supplied slot 113."
+      "limits": "Current script force path invokes live head/payload; original linked shrine and ownership/effect state not fully reproduced. Tutorial marker 1 sets the force bit with slot 112 supplied in the cell. The probe stops before release. Marker 2 sets the same bit on supplied slot 113. Both marker 3 sites set the force bit with slot 110 supplied."
     },
     {
       "address": "004fd7c0",

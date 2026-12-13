@@ -1,5 +1,5 @@
 import { tutorialLevel } from './mission-data.ts'
-import { tutorialLinks, tutorialObelisk } from './tutorial-obelisks.ts'
+import { tutorialLessons, tutorialLinks, tutorialObelisk } from './tutorial-obelisks.ts'
 import { stepClearanceLifecycle } from './removable-clearance.ts'
 import { shrineRiseOffset } from './stone-head-rise.ts'
 import { requestAngelStrikePresentation } from './angel-presentation.ts'
@@ -504,7 +504,7 @@ function releaseTutorialLinks(
   terrain?: (link: ReturnType<typeof tutorialLinks>[number]) => void
 ) {
   const slot = head.triggerSlot
-  if (slot === undefined || ![42, 43, 44, 45, 112, 113].includes(slot)) return
+  if (slot === undefined || (![42, 43, 44, 45].includes(slot) && !tutorialLessons.has(slot))) return
   for (const o of tutorialLinks(slot)) {
     if (o.type === 6 && o.model === 6) {
       w.shrines.push(tutorialObelisk(w, o))
@@ -1117,7 +1117,8 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       } else if (shrine.kind === 'linkedEffects') {
         if (
           w.outcome.level === tutorialLevel &&
-          (shrine.triggerSlot === 112 || shrine.triggerSlot === 113)
+          shrine.triggerSlot !== undefined &&
+          tutorialLessons.has(shrine.triggerSlot)
         )
           releaseTutorialLinks(w, shrine, link => {
             // 004ed700 visits each cloned effect before the next allocation.

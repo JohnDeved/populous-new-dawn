@@ -6,6 +6,12 @@ import { createWorship, worshipLinks } from './worship.ts'
 
 type ObjectRecord = Mission['level']['objects'][number]
 
+export const tutorialLessons = new Map([
+  [112, 'Tutorial training trigger'],
+  [113, 'Tutorial Brave trigger'],
+  [110, 'Tutorial Warrior trigger'],
+])
+
 export function tutorialObelisk(w: World, head: ObjectRecord): Shrine {
   const settings = head.settings!,
     worship = createWorship(settings)
@@ -47,17 +53,24 @@ export function validTutorialTemplates(w: World) {
   if (!Array.isArray(pending)) return false
   // Slot 2 owns the first Obelisk until the opening flyby releases it.
   // Never accept a second live copy or a countdown on a consumed head.
-  const triggers = w.shrines.filter(s => s.triggerSlot === 2)
-  if (triggers.length !== 1) return false
-  const [trigger] = triggers,
-    nested = trigger.linkedShrine
+  const roots = w.shrines.filter(s => s.triggerSlot === 2)
+  if (roots.length !== 1) return false
+  const [root] = roots,
+    nested = root.linkedShrine
   if (
     nested &&
     (nested.triggerSlot !== 42 || nested.uses !== 0 || nested.rewardDelay !== undefined)
   )
     return false
-  if (trigger.uses !== (nested ? 0 : 1)) return false
+  if (root.uses !== (nested ? 0 : 1)) return false
   const heads = nested ? [...w.shrines, nested] : w.shrines
+  // Marker commands find the first head in a coarse cell. A moved
+  // trigger can miss its own marker or hide a different lesson.
+  const { objects } = missionData(tutorialLevel).level
+  for (const head of heads) {
+    const source = objects.find(o => o.index === head.triggerSlot)
+    if (!source || head.x !== source.x || head.z !== source.z) return false
+  }
   const opened = heads.some(s => s.triggerSlot === 42 && s.uses === 1)
   for (const slot of [42, 43, 44, 45]) {
     const matches = heads.filter(s => s.triggerSlot === slot)
@@ -82,7 +95,7 @@ export function validTutorialTemplates(w: World) {
   }
   // Each lesson forces and consumes its trigger within a single turn.
   const spent = new Set<number>()
-  for (const slot of [112, 113]) {
+  for (const slot of tutorialLessons.keys()) {
     const triggers = w.shrines.filter(s => s.triggerSlot === slot)
     if (triggers.length !== 1) return false
     const [trigger] = triggers
@@ -108,7 +121,20 @@ export function validTutorialTemplates(w: World) {
     training = w.ai?.variables?.[37]
   // CPSCR057 reads the Obelisk's remaining use into v1 before training.
   // After the second marker, v1 stays zero until the prompt sets it to 2.
-  if (state !== 0 && state !== (spent.has(113) ? 2 : 1)) return false
+  if (spent.has(110)) {
+    if (!spent.has(113) || state !== 3) return false
+  } else if (state !== 0 && state !== (spent.has(113) ? 2 : 1)) return false
+  // The Warrior camera starts one visit after marker 3. Message 45
+  // advances both counters together on the third subsequent visit.
+  const { 23: camera, 57: delay } = w.ai.variables
+  if (camera === 0) {
+    if (delay !== 0) return false
+  } else {
+    if (!spent.has(110)) return false
+    if (camera === 1) {
+      if (![0, 1, 2].includes(delay)) return false
+    } else if (camera !== 2 || delay !== 3) return false
+  }
   if (
     !Number.isInteger(training) ||
     training < 0 ||
@@ -119,7 +145,7 @@ export function validTutorialTemplates(w: World) {
     return false
   const settlement = w.shrines.some(s => s.triggerSlot === 45 && s.uses === 1)
   const expected = new Set<number>()
-  for (const o of missionData(tutorialLevel).level.objects) {
+  for (const o of objects) {
     if (o.type !== 6 || o.model !== 6 || (settlement && o.index === 45) || spent.has(o.index))
       continue
     for (const linked of tutorialLinks(o.index))
