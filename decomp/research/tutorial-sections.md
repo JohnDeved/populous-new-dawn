@@ -648,3 +648,39 @@ Review of 8a664bc3 found that a corrupted slot cursor could send
 The checkpoint tests reject corrupt cursors, expiry timers and work.
 Positive controls reload with the 16-turn slot timer active and again
 with partial worship work before the 50-turn countdown.
+
+## Completing all three lessons
+
+On [the previous tree](https://github.com/JohnDeved/populous-new-dawn/issues/8#issuecomment-7672452332)
+a checkpoint produced by the combat → settlement → spell route reached
+the hub in Chromium. Even at turn 7426 v44 and v48 remained zero. The
+ending between the mana grant and the combat return was missing.
+
+Run `python -B scripts/check-native-tutorial-training.py "$EXE"` with the
+same verified EXE and CPSCR057 inputs as above. The completion case runs
+0048c6b0 with the original field table and words [340,411). The harness
+supplies the lesson states, Blue flags 0x80 and the Obelisk at cell
+(72,22). It executes the mana grant, remaining-use read and win command.
+Message submission and opening are intercepted. The call hook observes
+0049a1c0 without replacing the flag write.
+
+- With v1=8, v13=10, v30=9, v40=1 and zero uses, turn 7327 adds 500
+  mana, reads slot 15 and requests message 141 (string 1221) and auto-open.
+  v48 becomes 1 and v44 becomes 1. Turn 7343 adds mana and increments
+  v44 to 2 without a second message.
+- At 7359 the next grant and read precede the only call to 0049a1c0.
+  Blue flags become 0x40080 and v1 becomes 10. Only the grants remain
+  at 7375 and 7391. The four missing-prerequisite controls never announce
+  or win. With one use left, v44 advances past 2. Spending the head at
+  7360 in that control cannot retroactively win.
+- The script runs before the turn increment. The port checks the outcome
+  afterward on multiples of 16. The normal store route therefore sees
+  string 1221 at 7328 and victory at 7360. The last lesson can finish on
+  any of the three section schedules. Record its turn to validate the
+  next three polls even after the player dismisses the message.
+- The store exercises checkpoints separately from the Tutorial pause
+  menu, which omits Save Game. Completed level index 78 is local to the
+  result. Mission 79 is outside the persistent campaign profile.
+
+This comparison ends at the original forced-win flag. The existing browser
+result screen, its statistics and restart controls are separate consumers.
