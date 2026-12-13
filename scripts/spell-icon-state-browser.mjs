@@ -55,7 +55,7 @@ export async function runSpellIconMatrix({ browser, observedBrowser, open, url, 
     assert.ok(geometry.border.endsWith(`/hud-${frame}.png")`), geometry.border)
     assert.equal(geometry.logicalWidth, rect.w)
     assert.equal(geometry.logicalHeight, rect.h)
-    const scale = geometry.buttonBox.width / 31
+    const scale = geometry.buttonBox.width / (spell === 'volcano' ? 30 : 31)
     const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 0.02, `${actual} != ${expected}`)
     near(geometry.buttonBox.height, 43 * scale)
     near(geometry.box.x - geometry.buttonBox.x, (15 - Math.trunc(rect.w / 2)) * scale)
@@ -66,18 +66,34 @@ export async function runSpellIconMatrix({ browser, observedBrowser, open, url, 
     const actual = await sprite.screenshot({ path: join(output, `spell-icon-${name}.png`) })
     // Replace only the observed icon, at the same location/background/scale.
     // The reference draws the retained descriptor's crop without CSS atlas positioning.
-    await sprite.evaluate(async (element, rect) => {
+    const reference = originalPixelFixture.frames.find(frame => frame.id === icon)
+    await sprite.evaluate(async (element, { rect, reference }) => {
       const image = new Image()
       image.src = '/original/hud.png'
       await image.decode()
       const canvas = document.createElement('canvas')
       canvas.width = rect.w; canvas.height = rect.h
-      canvas.style.cssText = `display:inline-block;vertical-align:top;image-rendering:pixelated;width:${rect.w}px;height:${rect.h}px`
-      canvas.dataset.spellReference = ''
-      canvas.getContext('2d').drawImage(image, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h)
+      const context = canvas.getContext('2d', { willReadFrequently: true })
+      context.drawImage(image, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h)
+      // Chrome can round a translucent live canvas differently from a bitmap.
+      // Decode the independent crop as an image and verify every RGBA byte
+      // against the original fixture before comparing the composited pixels.
+      const crop = new Image()
+      crop.src = canvas.toDataURL('image/png')
+      await crop.decode()
+      if (crop.naturalWidth !== reference.width || crop.naturalHeight !== reference.height)
+        throw new Error(`Wrong reference dimensions for HFX${reference.id}`)
+      context.clearRect(0, 0, rect.w, rect.h)
+      context.drawImage(crop, 0, 0)
+      const rgba = context.getImageData(0, 0, rect.w, rect.h).data
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', rgba))
+      const hash = [...digest].map(n => n.toString(16).padStart(2, '0')).join('')
+      if (hash !== reference.rgbaSHA256) throw new Error(`Wrong reference RGBA for HFX${reference.id}`)
+      crop.style.cssText = `display:inline-block;vertical-align:top;image-rendering:pixelated;width:${rect.w}px;height:${rect.h}px`
+      crop.dataset.spellReference = ''
       window.spellIconElement = element
-      element.replaceWith(canvas)
-    }, rect)
+      element.replaceWith(crop)
+    }, { rect, reference })
     let expected
     try { expected = await card.locator('[data-spell-reference]').screenshot() }
     finally { await page.evaluate(() => document.querySelector('[data-spell-reference]').replaceWith(window.spellIconElement)) }
@@ -124,6 +140,9 @@ export async function runSpellIconMatrix({ browser, observedBrowser, open, url, 
         const player = w.manaWorld.playerTribe, tribe = w.manaTribes[player]
         tribe.spellOwner = player
         w.manaWorld.gameFlags = state.disabled ? 32 : 256
+        // A preceding synthetic Ghost Army grant must not widen the final
+        // control when the matrix is partitioned into individual states.
+        if (spell.model === 16) w.shots.ghostArmy = 0
         w.manaWorld.spells[player].available = state.permanent ? 1 << spell.model : 0
         w.manaWorld.spells[player].disabled = state.charging ? 0 : 1 << (spell.model - 1)
         w.shots[spell.id] = state.stock
@@ -158,7 +177,7 @@ export async function runSpellIconMatrix({ browser, observedBrowser, open, url, 
     // This matrix explicitly supplies permission bit 256 above, including mode 2.
     const charging = !!state.charging && !!state.permanent && !state.hovered && !state.disabled
     assert.equal(await card.locator('.native-charge').count(), Number(charging))
-    const expectedChargeWidth = Math.trunc((24 * Math.floor(rules.spellCharging[spell.model].cost / 2)) / rules.spellCharging[spell.model].cost)
+    const expectedChargeWidth = Math.trunc(((spell.model === 16 ? 23 : 24) * Math.floor(rules.spellCharging[spell.model].cost / 2)) / rules.spellCharging[spell.model].cost)
     if (charging) assert.equal(await card.locator('.native-charge > i').last().evaluate(el => parseFloat(el.style.width)), expectedChargeWidth)
     assert.equal(await card.locator('.hud-sprite').count(), rules.spellCharging[spell.model].normalLimit + 1)
     // Whole-card evidence for the three already-supplied mode-2 charging cases.

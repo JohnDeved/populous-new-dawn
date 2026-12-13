@@ -6,7 +6,7 @@ import rules from '../app/original-rules.json' with { type: 'json' }
 import fixture from './fixtures/spell-icon-states.json' with { type: 'json' }
 
 const source = readFileSync(new URL('../scripts/spell-icon-state-browser.mjs', import.meta.url), 'utf8')
-const match = source.match(/^    const charging = (.+)$/m)
+const match = source.match(/^ {4}const charging = (.+)$/m)
 assert.ok(match, 'actual maintained matrix charge expectation')
 const expected = new Function('state', 'rules', 'spell', `return (${match[1]})`)
 const flags = source.match(/w\.manaWorld\.gameFlags = (.+)/)
@@ -53,18 +53,22 @@ test('native crop equality, exact width and matrix inventory assertions remain r
 
 test('actual matrix final width uses integer truncated supplied progress, including odd mode-2 costs', () => {
   assert.ok(source.includes('progress: Math.floor(rules.spellCharging[spell.model].cost / 2)'))
-  const widthMatch = source.match(/^    const expectedChargeWidth = (.+)$/m)
+  const widthMatch = source.match(/^ {4}const expectedChargeWidth = (.+)$/m)
   assert.ok(widthMatch, 'exact arithmetic expectation, not universal half-width')
   const width = new Function('rules', 'spell', `return (${widthMatch[1]})`)
   for (const model of models) {
     const cost = rules.spellCharging[model].cost
     assert.ok(Number.isSafeInteger(cost) && cost > 0)
     const expectedWidth = Number((24n * (BigInt(cost) / 2n)) / BigInt(cost))
-    assert.equal(width(rules, { model }), expectedWidth)
     const state = fixture.states.find(state => state.name === 'charging')
     const fills = spellButton({ model, ...state, mode2ChargingAllowed: true, progress: Math.floor(cost / 2) }).fills
     assert.equal(fills.at(-1).width, expectedWidth)
     assert.equal(expectedWidth, cost % 2 ? 11 : 12)
+    if (model === 16) {
+      const narrow = spellButton({ model, ...state, width: 30, progress: Math.floor(cost / 2) })
+      assert.equal(narrow.fills.at(-1).width, Number((23n * (BigInt(cost) / 2n)) / BigInt(cost)))
+      assert.equal(width(rules, { model }), 11)
+    } else assert.equal(width(rules, { model }), expectedWidth)
   }
   for (const model of [18, 20, 21]) {
     assert.equal(rules.spellCharging[model].cost, 999999)

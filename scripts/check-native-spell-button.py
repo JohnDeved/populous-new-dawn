@@ -47,10 +47,18 @@ for model in (2,3,4,8,12,13,17):
     cost=read(0x5a80d4+model*62,'i')
     for progress in (0,1,23,24,415,416,417,cost//24-1,cost//24,cost//24+1,cost-1,cost,cost+1):
         inputs.append(dict(model=model,permanent=True,charging=True,hovered=False,selected=False,stock=0,gifts=0,progress=progress))
+fixture_count = len(inputs)
+# The 17-slot layout ends in a 30px Volcano control. Check it independently
+# without adding cases to the recorded standard-size fixture.
+for progress in (0, 1, 22, 23, 24, 34781, 34782, 400000, 799999, 800000):
+    inputs.append(dict(model=16, width=30, permanent=True, charging=True, hovered=False,
+                       selected=False, stock=0, gifts=0, progress=progress))
 for c in inputs:
     model,permanent,charging,hovered,selected,stock,gifts,progress=(c[k] for k in ('model','permanent','charging','hovered','selected','stock','gifts','progress'))
     cpu.mem_write(button,bytes(256));events=[]
-    for offset,value in ((8,1),(12,int(selected)),(16,1),(24,int(hovered)),(0x47,31),(0x4b,43),(0x4f,1),(0x63,1)):
+    width = c.get('width', 31)
+    write(button+256,'4i',0,0,width,43)
+    for offset,value in ((8,1),(12,int(selected)),(16,1),(24,int(hovered)),(0x47,width),(0x4b,43),(0x4f,1),(0x63,1)):
         write(button+offset,'i',value)
     write(0x98db08,'B',model);write(0x5cd2a0,'B',1)
     write(0x89c6f0,'B',0);write(0x89d17c,'I',0)
@@ -64,11 +72,11 @@ for c in inputs:
 write(0x5d4678,'I',1)
 order=[call(0x4c2fe0,i)&255 for i in range(1,22)]
 order=[m for m in order if m]
-fixture=dict(executableSha256=identity['sha256'],cases=cases,expected=expected,order=order)
+fixture=dict(executableSha256=identity['sha256'],cases=cases[:fixture_count],expected=expected[:fixture_count],order=order)
 js="""import {spellButton,spellOrder} from './app/spell-button.ts';let input='';for await(const c of process.stdin)input+=c;
 console.log(JSON.stringify({order:spellOrder,draws:JSON.parse(input).map(c=>{
- const v=spellButton(c),draws=[['border',v.border,[0,0,31,43]],...v.sprites.map(s=>['sprite',s.id,s.x,s.y])];
- if(v.fills.length)draws.push(['border',1014,[2,34,28,39]],...v.fills.map(f=>['fill',f.palette,[3,35,3+f.width,38]]));
+ const width=c.width??31,v=spellButton(c),draws=[['border',v.border,[0,0,width,43]],...v.sprites.map(s=>['sprite',s.id,s.x,s.y])];
+ if(v.fills.length)draws.push(['border',1014,[2,34,width-3,39]],...v.fills.map(f=>['fill',f.palette,[3,35,3+f.width,38]]));
  return draws;
 })}));"""
 r=subprocess.run(['node','--input-type=module','-e',js],input=json.dumps(cases),capture_output=True,text=True,cwd=ROOT)

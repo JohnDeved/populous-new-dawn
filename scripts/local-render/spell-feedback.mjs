@@ -42,11 +42,12 @@ export default async function ({ browser, url, output }) {
         )
         if (await page.evaluate(() => window.testScene.messageModal))
           await collapseCampaignMessages(page)
-        const skip = page.locator('.skip-introduction')
-        if (await skip.isVisible()) await skip.click()
+        // The flyby can finish between a visibility check and a Playwright click.
+        await page.evaluate(() => document.querySelector('.skip-introduction')?.click())
         if (await page.evaluate(() => !window.testScene.world.inputMask)) break
       }
       await settleOpeningMessages(page)
+      assert.ok(await page.evaluate(() => !window.testScene.world.inputMask))
       assert.equal(await page.evaluate(() => window.testScene.world.outcome.level), mission)
       await page.setViewportSize({ width: 800, height: 600 })
       const advisory = page.getByRole('button', { name: /^Continue anyway/ })

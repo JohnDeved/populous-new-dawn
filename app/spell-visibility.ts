@@ -1,7 +1,7 @@
 import rules from './original-rules.json' with { type: 'json' }
 import hud from './original-hud.json' with { type: 'json' }
 import { missionData } from './mission-data.ts'
-import { spellButton } from './spell-button.ts'
+import { spellButton, spellOrder } from './spell-button.ts'
 import { SPELLS } from './world-rules.ts'
 import type { World } from './world-types.ts'
 
@@ -61,6 +61,21 @@ export function spellHudRoster(world: VisibilityWorld) {
     spell,
     visibility: spellHudVisibility(world, spell, undiscovered),
   })).filter(entry => entry.visibility !== 'hidden')
+}
+
+// 004c3200 and 004c2fe0 reserve slot zero for the special reward. Ordinary
+// descriptors keep their mana-order positions even when 0049e800 hides the icon.
+const regular = spellOrder.filter(model => rules.spellCharging[model].mode === 1)
+const campaign = regular.filter(model => model !== 9)
+
+export function spellHudSlots(world: VisibilityWorld) {
+  const roster = spellHudRoster(world)
+  const entries = new Map(roster.map(entry => [entry.spell.model, entry]))
+  const special = roster.filter(entry => rules.spellCharging[entry.spell.model].mode === 2)
+  // Use the wider layout when the browser grants Ghost Army. The original
+  // campaign startup flag is unresolved. Keep grants and test-menu stock usable.
+  const order = world.manaWorld.gameFlags & 8 || entries.has(9) ? regular : campaign
+  return [special[0], ...order.map(model => entries.get(model)), ...special.slice(1)]
 }
 
 // 0x49daf0 state 4: permanent-border table, HFX1056 centered at the

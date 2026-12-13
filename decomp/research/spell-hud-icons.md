@@ -456,7 +456,53 @@ undiscovered slot. The visual test keeps actual selection and the charge
 command separate from the artwork. The 164-case rendered matrix retains
 its historical case names, atlas references and expected pixels.
 
-This comparison covers button feedback. The original panel's physical slots,
-full object loading, primary-down timing, alternate modes and final
-framebuffer are separate questions. The browser still compacts the visible
-roster and activates spells on click.
+The browser still activates spells on click. Full object loading, primary-down
+timing and native framebuffer output remain separate questions.
+
+## Physical spell controls (#457)
+
+The [level sweep](https://github.com/JohnDeved/populous-new-dawn/issues/457#issuecomment-7680319182)
+covers 23 campaign starts and Tutorial 79. In the supplied executable,
+0042b4bd calls 0042cbc0 before 004c3200 at 0042b4c5 and 0044a280 at
+0042b4e4. The sort at 004c2fe0 reserves index zero for the special
+reward. When the slot has neither stock nor discovery, 0049e800 clears
+input and icon visibility but leaves +16 set. The border is still drawn.
+Filtering those entries before layout used to put Blast at (4,213).
+
+Run the HUD probe above and inspect `traces.blastBalanced.before.slots`.
+The 17 entries contain the control number, left, top, right, bottom and
+the ghost flag at 004a1f50. At 640×480, control 38 is Blast at (33,431).
+Rows fill from left to right at x = 1, 33 and 65 and rise by 44.
+The final pair at y = 211 starts at x = 17 and 50. Volcano is 30 pixels
+wide with a 25-pixel track and 23-pixel fill area. The other controls
+are 31 pixels wide. Run `scripts/check-native-spell-button.py` against
+the same executable for the standard 763 comparisons and ten additional
+Volcano draws, including the 23-pixel divisor boundaries.
+
+At 004a1e44 an unavailable frame sets bit 8 of 005da074. The question
+mark sets that bit again at 0049e505. For the [ordinary ghost setup](follower-frame-alpha.md)
+I replayed 408 controls twice through 0049daf0, 004a1dd0, 004a1f50
+and vertex emission 004f9bc0. Supplied inputs include the captured
+control, sorted model cache, availability, atlas dimensions and texture
+handles. All nine pieces 821–829 had white RGB and alpha 85 when input
+was clear, 255 otherwise. A separate pass through the question draw
+at 0049e59d yielded alpha 85 for sprite 1056 in all 92 observations.
+The browser blends the border and question separately. These queue
+comparisons do not cover GPU sampling or the native display.
+
+004c3200 uses bit 8 of **0089c661** to enable the flagged model 9
+descriptor. This is separate from the renderer flag. The
+[lobby path](demo131-entry.md) sets this bit at 0040f16d. The normal
+level probe starts with it clear. Supplying it after 0042ca00 produces
+18 slots with Ghost Army after Convert Wild. A complete campaign boot
+has not established this bit for every mission. To preserve access,
+the browser also uses that layout when Ghost Army is granted, including
+M13, M20, M21 and M23. The test menu can grant more than one special
+spell, so additional rewards remain accessible by scrolling. Neither
+fallback is a claim about original campaign behavior.
+
+Use the local-render harness with `scripts/local-render/spell-slots.mjs`.
+New Game opens M1 at four HUD scales. All Missions exercises M16 and
+its saved checkpoint after reload, Ghost Army on M13 and Volcano on M22.
+The test checks the actual hit targets and footer clearance. No campaign
+progress, ownership, charging commands or checkpoint fields are changed.
