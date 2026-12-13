@@ -5006,22 +5006,27 @@
     {
       "address": "0044a2f0",
       "status": "partial",
-      "scope": "Lay out English object tooltips and project and draw the route-failure warning",
+      "scope": "Lay out English object tooltips, draw the Blast HUD tooltip and project the route warning",
       "sources": [
         "app/scene-input-runtime.ts",
         "app/tooltip-layout.ts",
+        "app/scene-tooltip-runtime.ts",
         "app/route-tooltip.ts"
       ],
       "evidence": [
         "decomp/generated/0044a2f0.c",
         "scripts/check-native-tooltip-layout.py",
         "tests/fixtures/tooltip-layout.json",
+        "decomp/research/hud-targeting.md",
+        "scripts/check-native-tooltip-fill.py",
+        "scripts/local-render/hud-targeting.mjs",
+        "tests/hut-tooltip-controller.test.mjs",
         "tests/hud.test.mjs",
         "decomp/research/route-warning.md",
         "scripts/local-render/route-warning.mjs",
         "tests/route-tooltip.test.mjs"
       ],
-      "limits": "Supplied sprite banks and captured sinks cover ordinary glyph submissions. Browser comparison covers English 603 on the normal HUD. Native GPU pixels, other languages, scrolling and special blend states remain open."
+      "limits": "Supplied sprite banks and captured sinks cover ordinary glyph submissions. Browser comparison covers English 603 and 814. Other HUD controls and exact dwell timing are open. Native GPU pixels, other languages, scrolling and special blend states remain open."
     },
     {
       "address": "0044ac00",

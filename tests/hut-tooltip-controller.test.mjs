@@ -141,16 +141,34 @@ test('composed HUD history, forced overlap and catch-up retain real visit order'
   const owner = scene.tooltipController,
     key = owner.key
   assert.equal(owner.category, 'hud')
+  assert.equal(scene.tooltipElement.hidden, true, 'acquisition still requires dwell')
   assert.match(key, /^hud:/, 'use live control lifetime identity, never action14 as dwell key')
   const threshold = owner.session.threshold
   for (let i = 0; i < threshold + 3; i++) frame()
   assert.equal(owner.key, key)
   assert.equal(scene.tooltip.text, 'Blast: {}select. |}toggle on/off.')
-  assert.equal(
-    scene.tooltipElement.hidden,
-    true,
-    'ordinary HUD keeps its existing DOM presentation'
-  )
+  const element = scene.tooltipElement
+  assert.equal(owner.output.kind, 'hud')
+  assert.equal(element.hidden, false)
+  assert.equal(element.attributes['aria-label'], 'Blast: Left-click select. Right-click toggle on/off.')
+  assert.equal(scene.tooltipCanvas.submissions.at(-1), scene.tooltip.text)
+  // 800×600, pointer (40,100). The content clamps to x=0, not to the world viewport.
+  assert.deepEqual([element.style.left, element.style.top], ['-4px', '116px'])
+  const dwell = owner.dwell
+  document.elementFromPoint = () => null
+  frame(0)
+  assert.equal(element.hidden, true, 'leave hides the previous output before another visit')
+  document.elementFromPoint = () => hud
+  frame(0)
+  assert.equal(element.hidden, false)
+  assert.equal(owner.dwell, dwell)
+  const replacement = { ...hud, closest: () => replacement }
+  document.elementFromPoint = () => replacement
+  frame(0)
+  assert.equal(element.hidden, true, 'a remounted control cannot show retired output')
+  document.elementFromPoint = () => hud
+  frame(0)
+  assert.equal(element.hidden, false)
   scene.acquireForcedTooltip(tooltipApi.worldTooltipObject(world, hut.id), threshold + 8)
   for (let i = 0; i < threshold + 3; i++) frame()
   assert.equal(scene.tooltip.remaining, 5)

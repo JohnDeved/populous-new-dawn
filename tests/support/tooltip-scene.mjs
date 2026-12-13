@@ -136,7 +136,10 @@ export async function tooltipCallerFixture(t, { level = 1, prepareTarget, openin
       canvas.submissions.push(api.ROUTE_FAILURE_TEXT)
       return tooltipLayout(api.ROUTE_FAILURE_TEXT, screen.width, screen.height)
     },
-    drawTooltip: (canvas, _atlas, text) => {
+    drawTooltip: (canvas, _atlas, text, width, height) => {
+      const layout = tooltipLayout(text, width, height)
+      canvas.width = layout.width
+      canvas.height = layout.height
       canvas.submissions.push(text)
     },
   })
