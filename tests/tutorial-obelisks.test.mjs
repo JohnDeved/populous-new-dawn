@@ -183,3 +183,24 @@ test('00431040 schedules the oldest first list with a pinned tail and five cosme
   )
   assert.equal(rng.randomState, 0x85e17222)
 })
+
+test('the teleport controller has no sprite of its own, its sparkle still renders', async () => {
+  const { loadSceneFixture } = await import('./support/bloodlust-scene.mjs')
+  await loadSceneFixture()
+  const { updateEffectsFrame } = await import('../app/scene-effects.ts')
+  const controller = { id: 1, kind: 'teleport', teleport: { visits: 1 } },
+    sparkle = { id: 2, kind: 'trail', sprite: { sequence: 'sparkle', frame: 0 } },
+    drawn = []
+  const scene = {
+    world: { effects: [controller, sparkle] },
+    fxMeshes: new Map(),
+    makeFx: f => ({ id: f.id }),
+    ground: { add() {} },
+    locate() {},
+    projectileMotion: { position() {} },
+    animateFx: (_, f) => drawn.push(f.id),
+  }
+  updateEffectsFrame(scene)
+  assert.deepEqual([...scene.fxMeshes.keys()], [sparkle.id])
+  assert.deepEqual(drawn, [sparkle.id])
+})
