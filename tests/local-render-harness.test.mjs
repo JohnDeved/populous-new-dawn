@@ -253,8 +253,8 @@ async function lateScenarioResult(trigger, phaseTimings = false, deferredNavigat
       JSON.stringify('file:///fixture/scripts/local-render/harness.mjs')
     )
     .replace(
-      "const { bindGame, showAllMissions } = await import(pathToFileURL(resolve(root, 'scripts/browser-game.mjs')).href)",
-      'const bindGame = async () => {}, showAllMissions = async () => {}'
+      "const { bindGame, showAllMissions, settleOpeningMessages } = await import(pathToFileURL(resolve(root, 'scripts/browser-game.mjs')).href)",
+      'const bindGame = async () => {}, showAllMissions = async () => {}, settleOpeningMessages = async () => { throw Error("Unexpected message handling") }'
     )
   const sandbox = {
     waitForStartupMenu,
@@ -509,8 +509,8 @@ async function startupFixture({
       JSON.stringify('file:///fixture/scripts/local-render/harness.mjs')
     )
     .replace(
-      "const { bindGame, showAllMissions } = await import(pathToFileURL(resolve(root, 'scripts/browser-game.mjs')).href)",
-      'const bindGame = async () => {}, showAllMissions = async () => {}'
+      "const { bindGame, showAllMissions, settleOpeningMessages } = await import(pathToFileURL(resolve(root, 'scripts/browser-game.mjs')).href)",
+      'const bindGame = async () => {}, showAllMissions = async () => {}, settleOpeningMessages = async () => { throw Error("Unexpected message handling") }'
     )
     .replace(
       'await import(pathToFileURL(resolve(options.scenario)).href)',
