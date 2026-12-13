@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
-import { showMessageBox } from '../app/campaign-message-modal.ts'
+import { messageBoxRequested, openMessageBox, showMessageBox } from '../app/campaign-message-modal.ts'
 import { addMessage, createMessages, stepMessages } from '../app/messages.ts'
 
 // Execute the actual source callbacks with supplied store/DOM leaves, not React.
@@ -15,20 +15,22 @@ function extract(start, end) {
 }
 const focusCode = extract('aria-label="Read campaign message"\n                  onClick={', '\n                  }')
 const dismissCode = extract('<button\n                    onClick={', '\n                    }')
+const pressCode = extract('<summary\n                  onPointerDown={', '\n                  }')
 function fixture() {
-  const message = { serial: 9, stringId: 641, view: { cell: 7 } }
+  const message = { serial: 9, stringId: 641, flags: 0xd1, view: { cell: 7 } }
   const world = { messages: { slots: [message] } }
   let current = world
   const engine = { current: { world, focus: (...args) => events.push(['focus', ...args]) } }
   const events = [], details = { open: false }
+  const messageDetails = { current: new Map([[message.serial, details]]) }, messageSession = { current: null }
   const event = { currentTarget: { parentElement: details }, preventDefault: () => events.push(['preventDefault']) }
-  const bindings = { message, world, slot: 0, engine, store: { getWorld: () => current },
+  const bindings = { message, world, slot: 0, engine, messageDetails, messageSession, messageBoxRequested, openMessageBox, store: { getWorld: () => current },
     messageViewPoint: value => value.view ? { x: 3, z: 4 } : null,
     removeMessage: (state, slot) => { state.slots[slot] = null; events.push(['remove']) },
     update: () => events.push(['update']) }
   const evaluate = code => new Function(...Object.keys(bindings), `return ${code}`)(...Object.values(bindings))
-  return { message, world, engine, events, details, event,
-    replaceWorld: value => { current = value }, focus: evaluate(focusCode), dismiss: evaluate(dismissCode) }
+  return { message, world, engine, events, details, event, messageDetails, messageSession,
+    replaceWorld: value => { current = value }, focus: evaluate(focusCode), dismiss: evaluate(dismissCode), press: evaluate(pressCode) }
 }
 for (const action of ['focus', 'dismiss']) {
   test(`${action} rejects replaced or expired slot, including matching serial`, () => {
@@ -65,6 +67,69 @@ test('current unopened message focuses normally; closing and text-only messages 
   assert.deepEqual(f.events, [['focus', { x: 3, z: 4 }, { animate: true }]])
   f.events.length = 0; f.details.open = true; f.focus(f.event); assert.deepEqual(f.events, [])
   f.details.open = false; delete f.message.view; f.focus(f.event); assert.deepEqual(f.events, [])
+})
+
+const consumed = [['preventDefault'], ['stopPropagation']]
+function press(f, button = 2, shiftKey = true) {
+  f.press({ ...f.event, button, shiftKey, stopPropagation: () => f.events.push(['stopPropagation']) })
+}
+test('Shift+secondary badge press consumes the input and dismisses only the current removable notice', () => {
+  const f = fixture()
+  const sibling = { ...f.message }; f.world.messages.slots.push(sibling)
+  press(f)
+  assert.deepEqual(f.world.messages.slots, [null, sibling])
+  assert.equal(f.details.open, false)
+  assert.deepEqual(f.events, [...consumed, ['remove'], ['update']])
+  f.events.length = 0; press(f); assert.deepEqual(f.events, consumed)
+})
+for (const modal of ['requested', 'open before toggle', 'session']) {
+  test(`Shift+secondary cannot dismiss a badge while a message box owns input: ${modal}`, () => {
+    for (const owner of ['target', 'sibling']) {
+      const f = fixture(), sibling = { ...f.message, serial: 10 }
+      const siblingBox = { open: false }
+      f.world.messages.slots.push(sibling)
+      f.messageDetails.current.set(sibling.serial, siblingBox)
+      const message = owner === 'target' ? f.message : sibling
+      const box = owner === 'target' ? f.details : siblingBox
+      if (modal === 'requested') message.flags |= 2
+      else if (modal === 'open before toggle') box.open = true
+      else f.messageSession.current = { world: f.world, paused: false }
+      press(f)
+      assert.equal(f.world.messages.slots[0], f.message)
+      assert.equal(f.world.messages.slots[1], sibling)
+      assert.equal(box.open, modal === 'open before toggle')
+      assert.deepEqual(f.events, consumed)
+    }
+  })
+}
+test('protected notices retain the slot and own the press; no camera or disclosure action', () => {
+  for (const profile of [
+    { flags: 0x50 }, // Mission 2 type 1
+    { flags: 0x200d0, nativeId: -255, stringId: 1187 }, // paused-mana type 3 after its flag edit
+  ]) {
+    const f = fixture(); Object.assign(f.message, profile)
+    press(f)
+    assert.equal(f.world.messages.slots[0], f.message)
+    assert.deepEqual(f.events, consumed)
+    assert.equal(f.details.open, false)
+  }
+})
+test('plain secondary, primary and middle badge presses never use the dismissal shortcut', () => {
+  for (const [button, shifted] of [[2, false], [0, false], [0, true], [1, true]]) {
+    const f = fixture(); press(f, button, shifted)
+    assert.equal(f.world.messages.slots[0], f.message)
+    assert.deepEqual(f.events, [])
+  }
+})
+test('secondary shortcut rejects a reused slot or replaced world even with the same serial', () => {
+  for (const stale of ['slot', 'world']) {
+    const f = fixture(), replacement = { ...f.message }
+    if (stale === 'slot') f.world.messages.slots[0] = replacement
+    else f.replaceWorld({ messages: { slots: [f.message] } })
+    press(f)
+    assert.equal(f.world.messages.slots[0], stale === 'slot' ? replacement : f.message)
+    assert.deepEqual(f.events, consumed)
+  }
 })
 
 const toggleCode = extract('onToggle={', '\n                }')
