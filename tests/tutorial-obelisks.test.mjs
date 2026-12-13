@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { currentPersonOrder } from '../app/person-orders.ts'
 import { campaignCommand, campaignRules } from '../app/campaign-command-runtime.ts'
+import { campaignInternal } from '../app/campaign-runtime.ts'
 import { createGameStore } from '../app/game-store.ts'
 import { staggerMessageExpiry } from '../app/messages.ts'
 import { createLivePerson, registerLivePerson } from '../app/live-people.ts'
@@ -635,8 +636,29 @@ async function checkWarriorOutcome(play, pending, rejectSaved, expectRetry) {
     // Choose a valid clearing alongside the existing Hut. The plan
     // must count before a second building is allocated.
     const hut = w.buildings.find(b => b.team === 'blue' && b.kind === 'hut')
-    assert.ok(placeBuilding(w, 'hut', { x: hut.x - 1, z: hut.z + 7 }))
+    const second = { x: hut.x - 1, z: hut.z + 7 }
+    const third = { x: hut.x - 1, z: hut.z - 8 }
+    // A longer wait before placement lets another Brave mature into
+    // eligibility. Four should take the newer plan, one the older.
+    const twoPlans = structuredClone(w)
+    for (let i = 0; i < 512; i++) tick(twoPlans, 1 / 12)
+    assert.ok(placeBuilding(twoPlans, 'hut', second))
+    const older = twoPlans.buildings.at(-1)
+    until(twoPlans, () => twoPlans.ai.variables[13] === 3)
+    until(twoPlans, () => twoPlans.turn === twoPlans.ai.variables[18] + 20)
+    assert.ok(placeBuilding(twoPlans, 'hut', third))
+    const newer = twoPlans.buildings.at(-1)
+    tick(twoPlans, 1 / 12)
+    assert.equal(twoPlans.units.filter(u => u.work === newer.id).length, 4)
+    assert.equal(twoPlans.units.filter(u => u.work === older.id).length, 1)
+
+    assert.ok(placeBuilding(w, 'hut', second))
     const site = w.buildings.find(b => b.team === 'blue' && b.preparation).id
+    const crew = () => w.units.filter(u => u.work === site)
+    assert.equal(crew().length, 0)
+    assert.equal(w.manaWorld.gameFlags & 4, 4)
+    campaignCommand(w, 1136, [])
+    assert.equal(campaignInternal(w, 1082), 1, 'a bare plan is still class 9')
     for (let i = 0; i < 31; i++) tick(w, 1 / 12)
     assert.equal(w.ai.variables[13], 2)
     w = await reload(play)
@@ -649,15 +671,98 @@ async function checkWarriorOutcome(play, pending, rejectSaved, expectRetry) {
     w = await reload(play)
     await rejectSaved(s => (s.ai.variables[17] = 0))
     await rejectSaved(s => (s.ai.variables[18] += 1))
+    await rejectSaved(s => (s.ai.variables[13] = 4))
+    await rejectSaved(s => (s.ai.variables[13] = 5))
+    await rejectSaved(s => (s.ai.variables[20] = 1))
+    await rejectSaved(s => {
+      s.ai.variables[20] = 1
+      s.manaWorld.gameFlags &= ~4
+    })
+    await rejectSaved(s => (s.manaWorld.gameFlags &= ~4))
+    // A plain click on the placed plan must publish the same command 6
+    // as selected placement. A browser-only work target leaves v21 at zero.
+    const manual = structuredClone(w)
+    const target = manual.buildings.find(b => b.id === site)
+    manual.selected = manual.units
+      .filter(u => u.team === 'blue' && u.kind === 'brave' && u.inside === null)
+      .map(u => u.id)
+    assert.ok(command(manual, target))
+    const builders = manual.units.filter(u => u.work === site)
+    assert.ok(builders.length > 0)
+    for (const u of builders)
+      assert.equal(
+        currentPersonOrder(manual.buildingOrders, u.native ?? u.builder.person)?.model,
+        6
+      )
+    until(manual, () => manual.turn === manual.ai.variables[18] + 21)
+    assert.equal(manual.ai.variables[21], builders.length)
+    assert.equal(manual.ai.variables[20], 0)
+    assert.equal(manual.manaWorld.gameFlags & 4, 4)
+    until(manual, () => manual.ai.variables[13] === 4)
+    assert.equal(manual.ai.variables[20], 0)
+
+    // Let the first scheduled visit strictly past the deadline send the reminder.
+    // The automatic assignment happens on the person turn after the script.
+    const reminder = w.ai.variables[18] + 20
+    until(w, () => w.turn === reminder)
+    assert.equal(crew().length, 0)
+    assert.equal(w.ai.variables[20], 0)
+    assert.equal(last().stringId, 549)
+    w = await reload(play)
+    tick(w, 1 / 12)
+    assert.equal(w.ai.variables[20], 1)
+    assert.equal(w.manaWorld.gameFlags & 4, 0)
+    assert.equal(last().stringId, 550)
+    assert.ok(last().flags & 0x200)
+    assert.ok(crew().length > 0 && crew().length <= 4)
+    w = await reload(play)
+    await rejectSaved(s => (s.ai.variables[20] = 0))
+    until(w, () => w.ai.variables[21] > 0)
+    assert.equal(w.ai.variables[21], crew().length)
+    assert.equal(last().stringId, 550)
     until(w, () => !w.buildings.find(b => b.id === site).preparation)
     w = await reload(play)
     const building = w.buildings.find(b => b.id === site)
     assert.ok(building.progress > 0 && building.progress < 1)
     const script = missionScript(79)
-    campaignCommand(w, 1155, script.codes.slice(1483, 1484))
-    assert.equal(w.ai.variables[17], 0)
-    campaignCommand(w, 1142, script.codes.slice(1343, 1345))
+    const control = structuredClone(w)
+    campaignCommand(control, 1155, script.codes.slice(1483, 1484))
+    assert.equal(control.ai.variables[17], 0)
+    campaignCommand(control, 1142, script.codes.slice(1343, 1345))
+    assert.equal(control.tutorialHighlight, undefined)
+    campaignCommand(w, 1136, [])
+    assert.equal(campaignInternal(w, 1082), 2)
+    assert.equal(campaignInternal(w, 1082), 1)
+    until(w, () => w.ai.variables[13] === 4)
+    assert.equal(last().stringId, 555)
+    w = await reload(play)
+    until(w, () => w.ai.variables[13] === 5)
+    assert.equal(last().stringId, 551)
+    assert.equal(w.ai.variables[63], 2)
+    assert.equal(w.tutorialHighlight, 2)
+    w = await reload(play)
+    await rejectSaved(s => (s.ai.variables[16] = 256))
+    assert.ok(placeBuilding(w, 'hut', third))
+    const plan = w.buildings.find(b => b.team === 'blue' && b.preparation)
+    campaignCommand(w, 1136, [])
+    assert.equal(campaignInternal(w, 1082), 2)
+    const braves = w.units.filter(u => u.team === 'blue' && u.kind === 'brave' && u.inside === null)
+    w.selected = braves.slice(0, 3).map(u => u.id)
+    assert.ok(w.selected.length)
+    assert.ok(command(w, plan))
+    assert.ok(w.units.some(u => u.work === plan.id))
+    until(w, () => !plan.preparation)
+    assert.equal(w.ai.variables[13], 5)
+    w = await reload(play)
+    until(w, () => w.ai.variables[13] === 6)
+    assert.equal(w.ai.variables[63], 3)
+    assert.equal(w.ai.variables[16], w.turn - 1 + 256)
+    assert.equal(last().stringId, 552)
     assert.equal(w.tutorialHighlight, undefined)
+    w = await reload(play)
+    await rejectSaved(s => (s.ai.variables[16] += 1))
+    await rejectSaved(s => (s.ai.variables[16] += 32))
+    await rejectSaved(s => (s.tutorialHighlight = 2))
     return
   }
   until(w, () => !w.units.includes(preacher))

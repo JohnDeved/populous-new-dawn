@@ -222,13 +222,14 @@ trace = []
 def intercept(_cpu, _address, _size, _user):
     cursor = get(program + 0x3104)
     opcode = get(cursor + 2, 2)
-    if opcode in (1144, 1155):
-        # Settlement runs the actual spell grants and plan count.
+    if opcode in (1028, 1136, 1140, 1144, 1155, 1160):
+        # Keep the actual grants, counters and assignment flag.
         trace.append([opcode])
         return
     if opcode == 1142:
-        assert get(cursor + 6, 2) == 1022
-        args = [fields[get(cursor + 4, 2)], (0, 1022)]
+        mode = get(cursor + 6, 2)
+        assert mode in (1022, 1023)
+        args = [fields[get(cursor + 4, 2)], (0, mode)]
         count = 2
     else:
         count = arity[opcode]
@@ -426,3 +427,158 @@ for owner, link, arrival, accepted in (
     assert get(program + 0x3044) == int(accepted is not None)
     assert get(program + 0x3048) == (accepted + 300 if accepted else 0)
 print("PASS: settlement camera, grants, first plan, late arrival, owner and linked building controls")
+
+# Rebuild the tribe counters from the supplied allocated list. Stop before
+# the secondary list, then run the authored settlement tests on those counters.
+fragment = [12, 1003, *codes[1154:1163], *codes[1322:1643], 1004, 1019]
+blob[:8192] = bytes(8192)
+struct.pack_into(f"<{len(fragment)}H", blob, 0, *fragment)
+
+
+def count_huts(records, active=True):
+    put(0x890324, trigger)
+    put(0x89C6F0, 0, 1)
+    for i, (kind, model, state, owner, link) in enumerate(records):
+        p = trigger + i * 512
+        cpu.mem_write(p, bytes(512))
+        put(p + 4, p + 512 if i + 1 < len(records) else 0)
+        put(p + 0x13, 32 if active else 0, 1)
+        put(p + 0x2A, kind, 1)
+        put(p + 0x2B, model, 1)
+        put(p + 0x2C, state, 1)
+        put(p + 0x2F, owner, 1)
+        put(p + 0x92, link, 2)
+    cpu.reg_write(UC_X86_REG_ESP, stack)
+    cpu.emu_start(0x4ECAC0, 0x4ED3AD, count=100000)
+    assert cpu.reg_read(UC_X86_REG_EIP) == 0x4ED3AD
+    return [sum(get(base + 2 * i, 2) for i in range(3)) for base in (0x89DD47, 0x89DD79)]
+
+
+def settlement(phase):
+    cpu.mem_write(program, bytes(blob))
+    put(program + 0x3100, program + 8192)
+    put(program + 0x3004, 8)
+    put(program + 0x3030, 1)
+    put(program + 0x3034, phase)
+
+
+hut = (2, 1, 2, 0, 0)
+assert count_huts([hut, hut], False) == [0, 0]
+for extra, complete, allocated in (
+    ((9, 1, 0, 0, 0), 2, 2), ((9, 1, 0, 0, 8), 2, 2), ((2, 1, 1, 0, 0), 2, 3),
+    ((2, 1, 2, 1, 0), 2, 2), (hut, 3, 3), ((2, 2, 2, 0, 0), 3, 3), ((2, 3, 2, 0, 0), 3, 3),
+):
+    assert count_huts([hut, hut, extra]) == [complete, allocated]
+    settlement(3)
+    visit(3038)
+    assert trace == ([] if extra == hut else [[1176, 40], [1187]])
+    assert get(program + 0x3034) == 4
+    visit(3070)
+    assert trace == [[1136]] * 3 + ([[1176, 36], [1187]] if allocated < 3 else [])
+    assert get(program + 0x30FC) == allocated and get(program + 0x3034) == 5
+    visit(3102)
+    assert get(program + 0x30FC) == complete
+    assert trace == ([[1142, 0, 1023], [1176, 37], [1187]] if complete == 3 else [])
+    assert get(program + 0x3034) == (6 if complete == 3 else 5)
+    assert get(program + 0x3040) == (3358 if complete == 3 else 0)
+print("PASS: class 9, incomplete and completed Huts, owner, higher models and three visits")
+
+# 004f25f0 reads the current order, including immediate command precedence.
+blue = 0x89D1C8
+assert count_huts([hut]) == [1, 1]
+for state, queued, flags, immediate, expected in (
+    (10, 6, 0, 0, 1), (33, 6, 0, 0, 1), (17, 6, 0, 0, 0), (10, 6, 1, 0, 0),
+    (10, 6, 2, 0, 1), (10, 8, 0, 0, 0), (10, 6, 0, 8, 0), (10, 8, 0, 6, 1),
+):
+    settlement(3)
+    put(program + 0x3048, 3038)
+    put(0x89D17C, 12)
+    put(blue + 0x881, trigger)
+    cpu.mem_write(trigger, bytes(512))
+    put(trigger + 0x2C, state, 1)
+    put(trigger + 0xA6, 3, 1)
+    put(trigger + 0x91, 1, 2)
+    put(trigger + 0x9B, 2 if immediate else 0, 2)
+    put(0x938830 + 10, queued | flags << 8, 2)
+    put(0x938830 + 20, immediate, 2)
+    visit(3038)
+    assert trace == [[1160]] and get(program + 0x3054) == expected
+    visit(3070)
+    assert trace == [[1160]] + ([] if expected else [[1176, 35], [1187], [1180], [1140]])
+    assert get(program + 0x3050) == 1 - expected and get(0x89D17C) == (12 if expected else 8)
+    visit(3102)
+    assert trace == [[1160]]
+print("PASS: current builder orders, strict reminder deadline, one-shot flag and release")
+
+# Controlled Red class 9, class 2 under construction and class 2 complete.
+mission = verified("cpscr010.dat", "cf694564b0a4a8debbd488b79c0921abf72d9ab9df33e1dc51ce15edf2536901")
+red_words = struct.unpack_from("<4096H", mission)
+red_fragment = [12, 1003, *red_words[531:564], 1004, 1019]
+red_blob = bytearray(mission)
+red_blob[:8192] = bytes(8192)
+struct.pack_into(f"<{len(red_fragment)}H", red_blob, 0, *red_fragment)
+tutorial_tribe = tribe
+tribe = blue + 0xC65
+attributes = 0x9607EA + 48
+for kind, state in ((9, 0), (2, 1), (2, 2)):
+    count_huts([(kind, 1, state, 1, 0)])
+    cpu.mem_write(program, bytes(red_blob))
+    put(tribe + 0xC22, 1, 1)
+    put(tribe + 0x596, 0)
+    put(tribe + 0x59A, 1)
+    put(attributes + 9, 1, 1)
+    put(attributes + 10, 3, 1)
+    for t in (114, 115, 116):
+        visit(t)
+        closed = kind == 2 and t >= 115
+        commands = [[1136], [1028]] if closed else [[1136]]
+        assert trace == (commands if t == 115 else [])
+        assert get(program + 0x3010) == int(closed)
+        assert get(tribe + 0x59A) == int(not closed)
+        assert get(attributes + 9, 2) == (0 if closed else 0x301)
+tribe = tutorial_tribe
+print("PASS: Mission 1 Red 1136 self read closes construction at allocation only")
+
+# Check the idle-person branch separately. Supply a nearby Hut plan and
+# intercept the order request, without assuming later allocation succeeds.
+brave, site = trigger, trigger + 512
+
+
+def request_order(c, ip, size, data):
+    sp = c.reg_read(UC_X86_REG_ESP)
+    assert [get(sp + x) for x in (0, 4, 8)] == [0x4D9DD9, brave, site]
+    c.emu_stop()
+
+
+cpu.hook_add(UC_HOOK_CODE, request_order, begin=0x43B3C0, end=0x43B3C0)
+cpu.hook_add(UC_HOOK_CODE, lambda c, *args: c.emu_stop(), begin=stop, end=stop)
+cpu.mem_write(program, script)
+put(program + 0x3100, program + 8192)
+put(0x89D17C, 8)
+put(blue + 0xC1F, 2, 1)
+for word, person, owner, workers, idle, x, order in (
+    (331, 2, 0, 0, 256, 0, False), (1460, 2, 0, 0, 256, 0, True),
+    (1460, 3, 0, 0, 256, 0, False), (1460, 2, 1, 0, 256, 0, False),
+    (1460, 2, 0, 4, 256, 0, False), (1460, 2, 0, 3, 256, 0, True),
+    (1460, 2, 0, 0, 255, 0, False), (1460, 2, 0, 0, 256, 32, True),
+    (1460, 2, 0, 0, 256, 34, False), (1460, 2, 0, 0, 256, 224, True),
+):
+    command(word, 1140, word + 3)
+    assert get(0x89D17C) == (12 if word == 331 else 8)
+    cpu.mem_write(brave, bytes(1024))
+    put(0x890324, site)
+    put(stack, stop)
+    put(stack + 4, brave)
+    put(brave + 0x2A, 1, 1)
+    put(brave + 0x2B, person, 1)
+    put(brave + 0x2C, 19, 1)
+    put(brave + 0x87, idle, 2)
+    put(site + 0x2A, 9, 1)
+    put(site + 0x2F, owner, 1)
+    put(site + 0x3D, x << 8, 2)
+    put(site + 0x9E, 1, 1)
+    put(site + 0x9A, workers, 1)
+    cpu.reg_write(UC_X86_REG_ESP, stack)
+    cpu.emu_start(0x4D9BD0, 0x4D9DDC, count=10000)
+    assert cpu.reg_read(UC_X86_REG_EIP) == (0x43B3C0 if order else stop if idle < 256 else 0x4D9DDC)
+print("PASS: automatic construction startup, release, owner, idle, workers and wrapped radius")

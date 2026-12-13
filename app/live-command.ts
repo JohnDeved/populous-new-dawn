@@ -70,6 +70,8 @@ import { shamanOnlyWorshipWork, worshipApproach } from './worship.ts'
 import { canShamanCast, spellInRange, beginCast, landBridgeTargetAllowed } from './spell-casting.ts'
 import { unitAnimationSource } from './unit-animation-source.ts'
 import { blastPersonPosition, blastPersonTargeting } from './blast-targeting.ts'
+import { cellDistanceSquared } from './native-math.ts'
+import { tutorialLevel } from './mission-data.ts'
 import { BUILDINGS, isShaman, SPELLS } from './world-rules.ts'
 import rules from './original-rules.json' with { type: 'json' }
 import { randomPersonSpeed } from './person-state.ts'
@@ -720,8 +722,11 @@ export function placeBuilding(w: World, kind: BuildingKind, p: Point, retain = f
   const selected = w.units.filter(
     u => u.team === 'blue' && canOrder(u) && u.kind === 'brave' && w.selected.includes(u.id)
   )
+  // 0043eb18 → 004b9190 → 004ba9b0 uses the current selection.
+  // Idle Braves can only join later through the separate person visit.
+  const tutorial = w.outcome.level === tutorialLevel
   const workers = (
-    selected.length
+    selected.length || tutorial
       ? selected
       : w.units.filter(
           u =>
@@ -740,20 +745,68 @@ export function placeBuilding(w: World, kind: BuildingKind, p: Point, retain = f
     plan: true,
   })
   b.builders = Array<number>(rules.buildingMaxWorkers[buildingModel(b)]).fill(0)
-  if (workers.length) {
-    const order = allocatePersonOrder(w.buildingOrders)
-    if (order) {
-      writePersonOrder(w.buildingOrders.records[order], 6, b.id, 0, 0)
-      for (const { u } of workers) {
-        releaseForPlayerOrder(w, u)
-        startLiveOrder(w, u, order)
-        if (startLiveConstructionOrder(w, u)) route(w, u, entrance(w, b), true)
-      }
-    }
-  }
+  if (workers.length)
+    assignPlanCrew(
+      w,
+      b,
+      workers.map(worker => worker.u)
+    )
   if (!retain) w.mode = null
-  tell(w, `${spec.name} planned. Braves will fetch ${spec.cost} logs from nearby trees.`)
+  tell(
+    w,
+    tutorial && !workers.length
+      ? `${spec.name} planned. Select your Braves and click the plan to build.`
+      : `${spec.name} planned. Braves will fetch ${spec.cost} logs from nearby trees.`
+  )
   return true
+}
+
+function planOrder(w: World, b: Building) {
+  const order = allocatePersonOrder(w.buildingOrders)
+  if (order) writePersonOrder(w.buildingOrders.records[order], 6, b.id, 0, 0)
+  return order
+}
+
+function startPlanOrder(w: World, u: Unit, order: number) {
+  releaseForPlayerOrder(w, u)
+  startLiveOrder(w, u, order)
+  return startLiveConstructionOrder(w, u)
+}
+
+function assignPlanCrew(w: World, b: Building, workers: Unit[]) {
+  const order = planOrder(w, b)
+  if (!order) return
+  for (const u of workers) if (startPlanOrder(w, u, order)) route(w, u, entrance(w, b), true)
+}
+
+// 004d9bd0, reached after the resting controller. The first nearby
+// plan below the automatic worker threshold wins, including the boundary.
+export function joinTutorialPlan(w: World, u: Unit) {
+  const p = u.native
+  if (
+    w.manaWorld.gameFlags & 0x24 ||
+    u.team !== 'blue' ||
+    u.kind !== 'brave' ||
+    !p ||
+    p.vehicle ||
+    !(rules.personStateFlags[p.state] & 2) ||
+    p.stateObject < 256 ||
+    !canOrder(u)
+  )
+    return
+  const radius = w.manaTribes[0].playerType === 1 ? 48 : 16
+  const origin = guardPostCell(p)
+  // 004ed8a0 prepends the new site. addBuilding appends it instead.
+  for (let i = w.buildings.length - 1; i >= 0; i--) {
+    const b = w.buildings[i]
+    if (b.team !== u.team || b.hp <= 0 || b.progress >= 1 || !b.builders) continue
+    if (b.builders.filter(Boolean).length >= rules.buildingTimeoutWorkers[buildingModel(b)])
+      continue
+    const site = guardPostCell(b.anchor ?? nativePosition(w, b))
+    if (cellDistanceSquared(origin, site) > radius * radius) continue
+    assignPlanCrew(w, b, [u])
+    return
+  }
 }
 
 // Shared browser target adapter: cursor feedback and click rejection must agree.
@@ -1174,6 +1227,7 @@ function dispatchCommand(
     return true
   }
   const aboardAttack: Unit[] = []
+  let constructionOrder = 0
   let count = 0,
     constructionFull = false,
     attackOrdersFull = false
@@ -1230,6 +1284,21 @@ function dispatchCommand(
       // only the player-input staging bit differs (0x444f60/0x435cb0).
       releasePersonRoute(w.motionRoutes, path!)
       aboardAttack.push(u)
+      continue
+    }
+    // The Tutorial checks current command 6 at each reminder visit.
+    // Allocate once, after the first eligible Brave has a route to the plan.
+    if (model === 6 && friendly && friendly.progress < 1 && w.outcome.level === tutorialLevel) {
+      constructionOrder ||= planOrder(w, friendly)
+      if (!constructionOrder) {
+        releasePersonRoute(w.motionRoutes, path!)
+        tell(w, 'No command slots available.')
+        return true
+      }
+      if (startPlanOrder(w, u, constructionOrder)) {
+        acceptLivePath(w, u, path)
+        count++
+      } else releasePersonRoute(w.motionRoutes, path!)
       continue
     }
     if (friendly && friendly.progress < 1 && !dismantling) assignBuilder(friendly.builders!, u.id)

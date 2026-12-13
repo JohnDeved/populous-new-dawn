@@ -9,9 +9,14 @@ native `004f6520`; the script's attribute-10 target is three. On Red producer tu
 advancing RNG.
 
 This corrects the earlier implementation premise that the script's model-1 hut latch
-proved a reachable first-hut producer. The existing browser test manually inserts a
-hut plan and proves only that the script closes state bit 0 and clears attributes 9
-and 10 after observing it.
+proved a reachable first-hut producer. The browser tests supply a bare plan and an allocated,
+unfinished Hut separately. Only the latter closes state bit 0 and clears attributes 9
+and 10. The shared counter control in
+[check-native-tutorial-training.py](../../scripts/check-native-tutorial-training.py)
+runs 004ecac0 on supplied Red records, then CPSCR010 words 531–563 with the original
+Red tribe pointer. Word 541 requests an inclusive read of internal 1066. At turn 115
+class 9 leaves v4 clear. Class 2 in either state 1 or 2 executes 1028 and sets v4.
+This tests the latch independently of whether a producer requests construction.
 
 ## Conditional task-0 path
 

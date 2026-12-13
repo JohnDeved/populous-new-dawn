@@ -291,4 +291,50 @@ nonzero link leaves the prompt pending. In the browser, placing a Hut
 starts preparation and allocating its building ends that phase while work
 continues. The store replay reloads a turn before the query, checks the
 message, and confirms that the partially built Hut no longer counts.
-Later assignment, construction and occupation lessons remain open.
+The next section follows the same plan through construction.
+
+## Settlement crew and completed Huts
+
+Same verified inputs as above. Run `scripts/check-native-tutorial-training.py`
+against the original executable. The settlement fragment keeps the EVERY
+header and gate [1154,1163) and the authored words [1322,1643). The
+dispatcher executes 1136, 1140 and 1160. The probe intercepts requests
+for messages and highlights. The browser binds the script in the same order,
+so each state transition waits for a new 32-turn visit.
+
+- **Plan placement.** [0043e8e0](../generated/0043e8e0.c) case 14 calls
+  [004b9190](../generated/004b9190.c) with mode 2 after validation.
+  004b9394 calls [004ba9b0](../generated/004ba9b0.c) with the site. No
+  selection at tribe +0x931 means no immediate order. Selected people
+  share command 6, subject to the chain limit. See [guard posts](guard-posts.md)
+  for the other branch. The browser keeps its existing Brave eligibility
+  and path checks for a direct plan order.
+- **Reminder.** With one finished Hut and no current builders, message
+  35 fires once on the first visit strictly past v18. 004f25f0 counts
+  states 10 and 33 with model 6 and order flag bit 0 clear. Immediate
+  orders take precedence over the cursor. The probe supplies the person
+  and order records. A plain Tutorial click on a reachable unfinished plan
+  publishes command 6 for the selected Braves. Setting only the browser
+  work target caused a false reminder even with four active builders.
+- **Idle assignment.** Word 331 sets bit 0x04 at 0089d17c on the opening
+  turn. Word 1460 clears it. For a supplied resting Brave the probe runs
+  004d9bd0 and stops at the 0043b3c0 order request, the early return or
+  004d9ddc. The request requires +0x87 at least 256 and fewer than four
+  workers on the Hut. The player radius is 16 in the wrapped 0049c720
+  metric. 004ed8a0 prepends new sites, so the first eligible plan in
+  the scan is the newest one. The browser visits resting Blue Braves
+  and uses live orders.
+  This does not cover the separate computer state-20 call at 004d3770,
+  later order allocation inside 0043b3c0, or arbitrary chain placement.
+- **Hut counts.** Run [004ecac0](../generated/004ecac0.c) through the
+  primary list, stopping at 004ed3ad. Supply +4 links at 00890324 with
+  +0x13 bit 0x20 set, and retain an inactive control. Class 9 is excluded
+  from both totals. Class 2 increments the inclusive counter at tribe
+  +0xbaf + 2 × model and only state 2 increments +0xb7d + 2 × model.
+  The interpreter reads the rebuilt counters. Exactly two small Huts
+  request message 40. More than two skip it. The next visit consumes
+  1136 separately for each of the three Hut models and requests 36 if
+  the inclusive total is below three. Three completed Huts turn off
+  the highlight, request 37 and set v16 to the current turn plus 256.
+
+The state-6 occupation query and later return route remain open.
