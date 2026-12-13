@@ -2,6 +2,40 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createWorld, tick } from '../app/model.ts'
 import { createGameStore, migrateCheckpoint } from '../app/game-store.ts'
+import { animationDescriptor, stepObjectAnimation } from '../app/animation.ts'
+import { globeEffectFrame } from '../app/globe.ts'
+import rules from '../app/original-rules.json' with { type: 'json' }
+
+test('fault steam advances ten frames on both the landscape and World View', () => {
+  const w = createWorld(21)
+  advance(w, 128)
+  const a = components(w).find(f => f.fault.model === 85).animation
+  assert.deepEqual(animationDescriptor(a.draw), {
+    hold: 10,
+    step: 4,
+    mode: 1,
+    person: 0,
+    variant: 0,
+    palette: 0,
+    reset: 1,
+    flags: 4,
+  })
+  assert.equal(animationDescriptor(40), rules.animationDescriptors[40])
+  const phase = a.f1
+  const frames = []
+  for (let i = 0; i < 10; i++) {
+    frames.push(globeEffectFrame(a).id)
+    stepObjectAnimation(a, { counter: a.stamp, levelFlags: 0, levelFlags2: 0 }, {}, () =>
+      assert.fail('unexpected footprint')
+    )
+  }
+  assert.equal(a.f1, phase)
+  assert.deepEqual(
+    frames,
+    Array.from({ length: 10 }, (_, i) => 1574 + (((phase >> 2) + i) % 10))
+  )
+})
+
 const components = w => w.effects.filter(f => f.fault)
 function advance(w, n) {
   while (w.turn < n) tick(w, 1 / 12)

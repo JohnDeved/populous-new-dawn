@@ -124,6 +124,10 @@ assert model15_sources == [[43, 44], [66, 65], [68, 67], [352, 353], [370, 371]]
 
 # Execute the native fresh-tribe initializer with the executable's constants.
 fresh_cpu, fresh_identity = native_cpu(exe)
+# The shared rules file is pinned by multiple asset importers. Verify the one
+# additional descriptor at its original address, including signed hold and step.
+steam = fresh_cpu.mem_read(0x5A6AF8 + 51 * 11, 11)
+assert struct.unpack("<xbxbBBBBBH", steam) == (10, 4, 1, 0, 0, 0, 1, 4)
 configure_native_constants(fresh_cpu, exe)
 fresh_cpu.mem_map(0x2000000, 0x20000)
 fresh_stack, fresh_stop = 0x201D000, 0x201E000
