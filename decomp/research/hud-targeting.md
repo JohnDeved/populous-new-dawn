@@ -99,3 +99,51 @@ screen placement, shortcut descriptions, tab changes and Hut cancellation.
 Use `scripts/local-render/original-pause-checkpoint-recovery.mjs` for the
 post-Load shortcut episode. Other building controls, other spells, translated
 labels, frame rasterization and exact elapsed dwell time remain open.
+
+## Hut and Guard Post controls
+
+New Game → Start Mission 1 → dismiss opening → Buildings. In the
+[baseline](https://github.com/JohnDeved/populous-new-dawn/issues/457#issuecomment-7677616542)
+the browser title supplied placement advice. A right press on each button
+left the camera stationary even with two owned huts and two placed posts.
+
+The executable and language identities above also apply here. Run
+`python -B scripts/check-native-hud-insert.py <extracted-game>/d3dpoptb.exe`.
+From the allocated Buildings panel the original 0044b130 requests English
+768 and 776 at (24,231) and (24,447). The probe then holds the left button
+up and supplies right up, down, held, up. On down only, 0049da00 → 0040abe0
+requests 00417ca0 at the selected coordinates (angle −1, immediate 0,
+return 0040afba) followed by 00504590 for the same object (return 0040afc5).
+The camera planner runs. The panel and 00448fa0, 0041ef80 and 0048a050
+side effects are intercepted in addition to the HUD probe's existing sinks.
+These are supplied object chains and input visits, without elapsed game time.
+
+- Hut starts with the nearest member of the local model 1–3 list.
+  004503f0 receives camera X/Y and the object position at +0x3d.
+  The linked probe also checks the map seam and truncated distance ties.
+  [004ecac0](../generated/004ecac0.c) prepends active class-2 records to
+  the tribe list. Browser building order follows the existing construction
+  adapter, including incomplete buildings after class-9 preparation.
+  Exact ordering after complex allocation or ownership changes remains open.
+- Guard Post starts at the first nonzero-age post observed in the secondary
+  list. With ages 0,1,1 and the camera exactly at the third post, the first
+  request is for the second post. Subsequent requests include the third and
+  then the age-zero first post. The earlier nearest-post interpretation did
+  not predict this result. See [secondary list rebuilding](hut-smoke-secondary-owner.md)
+  for why a checkpoint can change list order.
+- Alternating the controls and switching panels preserve independent cycles.
+  The browser keeps cursors on the scene, using building ID and post serial
+  so a reused pool slot cannot impersonate the last post. A fresh scene
+  reacquires from the live lists. The browser uses its existing animated focus
+  and completed Hut inspection paths. Original persistence of cursors, target
+  retirement, panel pixels, audio and exact motion timing remain unverified.
+
+Run the layout probe above with `--hud-buildings` for both strings at seven
+sizes. Run the local harness with `scripts/local-render/building-focus.mjs`,
+a disposable profile and `--timeout 240000`. At 1024×768 the check compares
+both glyph canvases, waits over a locked tower, places two posts through
+the world viewport, holds and releases the right button, changes tabs,
+saves, reloads through Load Game and checks destinations again. It checks
+the rebuilt post order by physical slot independently of the focus code.
+Keyboard rotation and repeat placement advice remain available to assistive
+technology. Other building buttons have no inferred native help or focus action.

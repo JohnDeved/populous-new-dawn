@@ -280,7 +280,9 @@
     "814": "Blast: {}select. |}toggle on/off.",
     "754": "Buildings Panel: Available buildings.",
     "755": "Spells Panel: Available spells.",
-    "756": "Follower Panel: Shows your Followers and their tasks."
+    "756": "Follower Panel: Shows your Followers and their tasks.",
+    "768": "Hut: {}select. |}zoom to Huts.",
+    "776": "Guard Post: {}select. |}zoom to Guard Posts."
   },
   "window": [
     591,

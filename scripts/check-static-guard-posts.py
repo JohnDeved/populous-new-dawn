@@ -96,7 +96,7 @@ EXPECTED = [
     (0x4acc7d, 'cmp', 'ebx, 0x78'), (0x4acca6, 'and', 'esi, 0x54'), (0x4acd44, 'call', '0x4ef180'),
     # 00432590 command 25 arrival zeroes the post age at its cell
     (0x43290d, 'cmp', 'byte ptr [edx + 0x2b], cl'), (0x43292e, 'mov', 'word ptr [edx + 0x70], 0'),
-    # 0040abe0 post camera cycle: nearest post with nonzero age
+    # 0040abe0 post camera cycle: age check on initial focus (ordering in check-native-hud-insert.py)
     (0x40af5e, 'cmp', 'byte ptr [edi + 0x2b], 0x10'), (0x40af64, 'cmp', 'word ptr [edi + 0x70], bp'),
 ]
 
