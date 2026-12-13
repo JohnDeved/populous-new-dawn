@@ -658,6 +658,9 @@ export function validTutorialTemplates(w: World) {
       w.tutorialVaultUsed === undefined &&
       w.tutorialTower === undefined
     )
+  // withCampaignTribe runs Red's script. The checkpoint must preserve
+  // its shared identity with the variables validated below.
+  if (w.activeCampaignTribe !== 1 || !w.ai || w.campaignAIs?.[1] !== w.ai) return false
   const pending = w.tutorialTemplates
   if (!Array.isArray(pending)) return false
   // Each root owns one shrine until the script forces its release.

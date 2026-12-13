@@ -696,3 +696,8 @@ With a forced loss at 7359 the player loses even though v1 reaches 10.
 A nonzero Blue defeat timer instead suppresses the outcome. The save
 reader rejects those conflicts and inactive script or outcome processing
 during the ending, before replacing the current world.
+
+The Tutorial runs Red's script through `withCampaignTribe`. The current
+checkpoint must retain the shared reference between `ai` and
+`campaignAIs[1]`. Before the identity check, a second copy with v44=3
+at 7359 skipped the win, while a null script entry threw on that turn.

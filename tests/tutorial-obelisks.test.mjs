@@ -1180,6 +1180,12 @@ async function checkTutorialEnding(store, rejectSaved) {
   await rejectSaved(s => (s.manaTribes[1].active = false))
   await rejectSaved(s => (s.manaTribes[1].playerType = 2))
   await rejectSaved(s => (s.tribeCount = 1))
+  await rejectSaved(s => (s.activeCampaignTribe = 2))
+  await rejectSaved(s => (s.campaignAIs[1] = null))
+  await rejectSaved(s => {
+    s.campaignAIs[1] = structuredClone(s.ai)
+    s.campaignAIs[1].variables[44] = 3
+  })
   tick(w, 1 / 12)
   assert.deepEqual(sample(), [10, 0, 10, 9, 1, 2, 1])
   assert.equal(prompt().serial, serial)
