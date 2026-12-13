@@ -1,0 +1,38 @@
+.tab {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: 4px 1fr 4px / 4px 1fr 4px;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+.tab i {
+  background-image: var(--normal);
+}
+/* 004314c0 only offers hover to the owner while a box is open. */
+:global(:where(.campaign-messages:not(:has(details[open])) summary:is(:hover, :focus-visible)))
+  .tab
+  i {
+  background-image: var(--hover);
+}
+/* 004a1dd0 gives activation priority over hover. The modal's own summary
+   stays active after the transient request bit is consumed. */
+:global(summary):active .tab i,
+.tab[data-opening] i,
+:global(details[open]) .tab[data-popup] i {
+  background-image: var(--active);
+}
+.tab img {
+  --w: 15px;
+  --h: 22px;
+  position: absolute;
+  width: var(--w);
+  height: var(--h);
+  max-width: none;
+  left: round(to-zero, calc((100% - var(--w)) / 2), 1px);
+  top: round(to-zero, calc((100% - var(--h)) / 2), 1px);
+}
+.tab img[src$='message-type1.png'] {
+  --w: 25px;
+  --h: 18px;
+}

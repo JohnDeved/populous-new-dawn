@@ -15,6 +15,7 @@ import { OriginalLoadingScreen } from './original-loading-screen'
 import { StartupLogo } from './startup-logo'
 
 import { hudScale } from './hud-layout.ts'
+import { CampaignMessageTab } from './campaign-message-tab'
 import { OriginalCampaignPopup } from './original-campaign-popup'
 import { OriginalResultScreen } from './original-result-screen'
 import { flushSync } from 'react-dom'
@@ -82,7 +83,7 @@ import {
   saveGamePreferences,
   type GamePreferences,
 } from './game-preferences'
-import { messageIcon, messageText, messageViewPoint, removeMessage } from './messages'
+import { messageText, messageViewPoint, removeMessage } from './messages'
 import {
   messageBoxKey,
   messageBoxRequested,
@@ -1496,7 +1497,7 @@ export default function Home() {
                       engine.current.focus(target, { animate: true })
                   }}
                 >
-                  <img src={messageIcon(message!)} alt="" />
+                  <CampaignMessageTab message={message!} />
                 </summary>
                 <OriginalCampaignPopup
                   text={messageText(message!.stringId)}

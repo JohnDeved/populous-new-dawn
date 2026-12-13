@@ -9112,18 +9112,23 @@
     {
       "address": "0049f9c0",
       "status": "partial",
-      "scope": "Present actual live campaign messages in a native-style popup",
+      "scope": "Render live type 1 and 3 campaign notification frames and integer-centered icons",
       "sources": [
         "app/messages.ts",
         "app/page.tsx",
-        "app/hud-font.ts"
+        "app/hud-font.ts",
+        "app/campaign-message-tab.tsx",
+        "app/campaign-message-tab.module.css"
       ],
       "evidence": [
         "decomp/generated/0049f9c0.c",
         "decomp/research/campaign-message-popup-contract.md",
-        "decomp/research/campaign-message-presentation.md"
+        "decomp/research/campaign-message-presentation.md",
+        "decomp/research/campaign-notification-tabs.md",
+        "scripts/local-render/notification-tabs.mjs",
+        "tests/campaign-message-tab.test.mjs"
       ],
-      "limits": "Native font, border and list presentation corroborate supported type entries. Browser viewport scaling, panels and rendering differ; no exact D3D sink claim."
+      "limits": "Browser focus and held feedback are adaptations. Other profiles, badges, tribe colors, timing and native GPU blending remain partial."
     },
     {
       "address": "0049fe70",
