@@ -235,7 +235,8 @@ and the existing live browser selection path through stage 5. [The Obelisk trans
 records the linked marker-102 head, exact flyby, and stage-6 stop. [Section choices](research/tutorial-sections.md)
 trace the subsequent mode-3 worship countdown, three linked Obelisks and first
 camera in each section. The [first training lesson](research/tutorial-sections.md#warrior-training-on-the-first-island)
-releases a Warrior Training Hut and two Braves. The next flyby remains open.
+releases a Warrior Training Hut and two Braves. The [next camera](research/tutorial-sections.md#from-the-warriors-to-the-brave-lesson)
+leads to the two Braves and the first combat order.
 
 ## Mission 18 sky static evidence
 

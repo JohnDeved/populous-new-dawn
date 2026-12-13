@@ -79,6 +79,7 @@ test('Tutorial countdown releases three choices once, then each section survives
   assert.equal(w.messages.slots[w.lastMessage].stringId, 535)
   assert.ok(await store.saveCheckpoint())
   const hub = disk
+  let beforeMarker
   for (const [slot, visit, x, z, events] of [
     [44, 9, 29, -113, 7],
     [45, 12, -51, -117, 5],
@@ -86,7 +87,10 @@ test('Tutorial countdown releases three choices once, then each section survives
   ]) {
     const branch = createGameStore({
       read: async () => ({ checkpoint: structuredClone(hub), completed: [], incompatible: false }),
-      write: async () => true,
+      write: async (_, value) => {
+        if (slot === 44 && value.world.ai.variables[36] === 4) beforeMarker = structuredClone(value)
+        return true
+      },
     })
     assert.ok(await branch.restoreCheckpoint())
     assert.ok(branch.loadCheckpoint())
@@ -168,6 +172,61 @@ test('Tutorial countdown releases three choices once, then each section survives
       assert.equal(head(w, 112).uses, 1)
       assert.equal(w.buildings.filter(b => b.team === 'blue' && b.kind === 'camp').length, 1)
       assert.equal(w.tutorialTemplates.length, 21)
+      // CPSCR057 words 936–1016. The camera, marker and prompt have
+      // separate EVERY visits. Reload on both sides of the release.
+      until(w, () => w.ai.variables[36] === 2)
+      assert.ok(w.flyby.flags & 1)
+      assert.deepEqual(
+        w.flyby.events.map(e => [e.kind, e.value, e.start, e.duration]),
+        [
+          [1, 32802, 1, 30],
+          [3, 51, 1, 15],
+          [2, 960, 1, 30],
+          [3, 0, 16, 14],
+        ]
+      )
+      endTour(w)
+      until(w, () => w.ai.variables[36] === 4)
+      assert.equal(head(w, 113).uses, 0)
+      w = await reload(branch)
+      const beforeRelease = w.turn
+      // Only one turn remains before marker 2. A stale reset would clear
+      // the force bit and still advance the script to the next lesson.
+      for (let i = 0; i < 15; i++) tick(w, 1 / 12)
+      w = await reload(branch)
+      assert.equal(beforeMarker.world.turn, beforeRelease + 15)
+      until(w, () => w.ai.variables[36] === 5)
+      assert.equal(w.turn - beforeRelease, 16)
+      assert.equal(head(w, 113).uses, 1)
+      assert.equal(w.ai.variables[1], 0)
+      assert.equal(w.tutorialTemplates.length, 19)
+      const pair = () =>
+        w.units.filter(u => u.kind === 'brave' && (u.team === 'blue' || u.team === 'red'))
+      assert.deepEqual(
+        pair().map(u => u.team),
+        ['blue', 'red']
+      )
+      const terrainEffects = () => w.effects.filter(f => f.flatten || f.erosion)
+      assert.deepEqual(
+        terrainEffects().map(f => [f.kind, f.x, f.z, f.flatten?.remaining ?? f.erosion.remaining]),
+        [
+          ['flatten', 27, 119, 14],
+          ['erosion', -1, -117, 63],
+          ['erosion', -5, -111, 63],
+          ['erosion', 5, -111, 63],
+          ['erosion', 1, -105, 63],
+        ]
+      )
+      w = await reload(branch)
+      until(w, () => w.ai.variables[1] === 2)
+      assert.equal(w.turn - beforeRelease, 32)
+      assert.equal(w.messages.slots[w.lastMessage].stringId, 559)
+      assert.equal(terrainEffects().length, 4)
+      assert.equal(head(w, 113).uses, 1)
+      w = await reload(branch)
+      until(w, () => !terrainEffects().length)
+      assert.equal(pair().length, 2)
+      assert.equal(w.tutorialTemplates.length, 19)
     } else {
       assert.equal(head(w, 112).uses, 0)
       assert.equal(w.manaWorld.spells[0].available, 0)
@@ -180,8 +239,17 @@ test('Tutorial countdown releases three choices once, then each section survives
       ['shaman']
     )
   }
+  await reject(beforeMarker, s => (head(s, 113).reset = true))
+  await reject(beforeMarker, s => (s.ai.variables[1] = 2))
   for (const mutate of [
+    s => (head(s, 112).reset = true),
+    s => (s.ai.variables[37] = 9),
     s => delete s.tutorialTemplates,
+    s => s.shrines.splice(s.shrines.indexOf(head(s, 113)), 1),
+    s => s.shrines.push(structuredClone(head(s, 113))),
+    s => (head(s, 113).forced = true),
+    s => (head(s, 113).uses = 1),
+    s => (s.ai.variables[36] = 5),
     s => s.shrines.splice(s.shrines.indexOf(head(s, 112)), 1),
     s => s.shrines.push(structuredClone(head(s, 112))),
     s => (head(s, 112).uses = 1),
@@ -200,7 +268,10 @@ test('Tutorial countdown releases three choices once, then each section survives
     s => s.tutorialTemplates.pop(),
     s => (s.tutorialTemplates[0] = s.tutorialTemplates[1]),
   ]) {
-    const invalid = structuredClone(hub)
+    await reject(hub, mutate)
+  }
+  async function reject(saved, mutate) {
+    const invalid = structuredClone(saved)
     mutate(invalid.world)
     const before = structuredClone(invalid)
     let writes = 0

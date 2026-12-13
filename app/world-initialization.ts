@@ -243,7 +243,7 @@ export function createWorld(missionNumber = 1, capacityMode: CapacityMode = 'cla
       })
     if (o.type === 6 && o.model === 6) {
       if (linkedObjectIds.has(o.index + 1)) continue
-      if (missionNumber === tutorialLevel && (o.index === 2 || o.index === 112)) {
+      if (missionNumber === tutorialLevel && [2, 112, 113].includes(o.index)) {
         const worship = createWorship(o.settings!),
           linkedHead = linkedObjects(o).find(object => object.type === 6 && object.model === 6)
         w.shrines.push({
@@ -263,7 +263,11 @@ export function createWorld(missionNumber = 1, capacityMode: CapacityMode = 'cla
           z: o.z,
           kind: 'linkedEffects',
           linkedShrine: linkedHead && tutorialObelisk(w, linkedHead),
-          name: linkedHead ? 'Tutorial Obelisk trigger' : 'Tutorial training trigger',
+          name: linkedHead
+            ? 'Tutorial Obelisk trigger'
+            : o.index === 112
+              ? 'Tutorial training trigger'
+              : 'Tutorial Brave trigger',
           progress: 0,
           duration: (worship.target * 4) / TURNS_PER_SECOND,
           uses: 0,

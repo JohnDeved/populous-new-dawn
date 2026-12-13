@@ -108,3 +108,49 @@ Run `"$POPULOUS_PYTHON" -B scripts/check-native-tutorial-training.py "$POPULOUS_
 in the [verified environment](../../engineering/native-setup.md) for the mana,
 spell and marker controls. The command cursor is supplied. The probe stops
 before 004fb270. The link requests above come from a separate intercepted run.
+
+## From the Warriors to the Brave lesson
+
+[Player reproduction and source controls](https://github.com/JohnDeved/populous-new-dawn/issues/8#issuecomment-7665514805)
+start on the first island. After training both Warriors the browser saw two
+Warriors and a school but stayed on the island for another 320 turns.
+[The store test](../../tests/tutorial-obelisks.test.mjs) timed out at turn 2608
+on the same main tree. The next missing code is CPSCR057 words 936–1016.
+
+The [training probe](../../scripts/check-native-tutorial-training.py) also runs
+[0048c6b0](../generated/0048c6b0.c) on that branch under its original EVERY
+header, with Blue signed counters at 0089dbf5 and 0089dd53 supplied. Commands
+are intercepted at 0048cc60. With v1 and v36 initially zero at turn 1440, two
+or three Warriors and one school advance v36 on turn 1455. The camera starts
+at 1471 with position (34, 128), zoom −20, angle 960 and a return to zoom zero.
+Marker 2 follows at 1519. The next pass at 1535 requests message 42 (string 559)
+and sets v1 to 2. Six negative controls cover the count thresholds, a negative
+signed word and the state gate. Times are relative to the supplied start.
+
+At word 987 the direct dispatcher call exercises 004fbf40 against the empty
+and occupied marker (34, 138). A separate controlled 004fb270 visit for
+trigger 113 on each of four phases requests the following links in order.
+
+| Slot | Request |
+| --- | --- |
+| 101 | Blue Brave |
+| 86 | Flatten at native (8960, 33024) |
+| 102 | Red Brave |
+| 99, 100, 98, 97 | Erosion around the training island |
+
+The link trace intercepts allocation, copying, first processing, deletion,
+reference checks and presentation. A second comparison supplies effect
+storage and runs 00509c10, 004ede10 and 004ed700. The first visits reach
+00512700 for Flatten and 0050ff30 for Erosion before the next link. Remaining
+counts are 14 and 63 respectively. On the untouched level heights with zero
+flags and seed 0x12345678, first visits in link order followed by supplied
+newest-first updates match the TypeScript controllers on all 271 visits.
+The comparison covers terrain hashes, gameplay RNG, remaining counts and
+changed-cell requests. The final little-endian height SHA-256 is
+`d30207ceb6c91a0ff419c97356909684faf7b4c5e1682a1d9d7827a06386368e`.
+
+Common placement, visual allocation, removal, sound and terrain notifications
+are intercepted in this control. It does not establish mixed-object scheduling,
+person processing or native rendered terrain. The [browser replay](https://github.com/JohnDeved/populous-new-dawn/pull/1606)
+uses the two visible Braves to verify selection and the target of the order.
+The outcome branches at 881 and marker 3 remain open.
