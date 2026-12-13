@@ -2011,6 +2011,7 @@ export default function Home() {
           status={world.status}
           level={world.outcome.level}
           player={world.manaWorld.playerTribe + 1}
+          enemyTribesDestroyed={world.outcome.defeatedCounts[world.manaWorld.playerTribe]}
           time={world.time}
           primaryLabel={
             world.status === 'won' && nextMission

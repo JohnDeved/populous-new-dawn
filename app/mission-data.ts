@@ -131,6 +131,17 @@ export function missionScript(number: number, tribe = missionEnemyTribe(number))
   return script
 }
 
+// 00484edc counts owners before allocation, including non-person records.
+// Type 7 model 81 and type 6 model 6 are assigned to Blue first.
+export function missionObjectTribes(number: number) {
+  const owners = new Set<number>()
+  for (const { type, model, owner } of missionData(number).level.objects) {
+    if ((type === 7 && model === 81) || (type === 6 && model === 6)) owners.add(0)
+    else if (owner >= 0 && owner < 4) owners.add(owner)
+  }
+  return owners
+}
+
 export const missionComputerTribes = (number: number) =>
   [
     ...new Set(

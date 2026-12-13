@@ -251,6 +251,7 @@ test('original level layout, native foundations, and the complete mission',()=>{
  // Use another earned Lightning gift if a defender survives the assault.
  if(w.status==='playing'){select(w,'shaman');command(w,{x:0,z:-22});advance(w,40);if(w.status==='playing'){const last=w.units.find(u=>u.team==='red');assert.ok(last);assert.ok(cast(w,'lightning',last));impact(w,'lightning');}}
  assert.equal(w.status,'won','the first mission can be won through the full discovery/build/train/combat loop');
+ assert.deepEqual(w.outcome.defeatedCounts,[1,0,0,0]);
 });
 test('housing, mana allocation, pause, drowning, and reincarnation',()=>{
  assert.deepEqual([0,7,14,15,16].map(reincarnationStoneRise),[-240,-128,-16,0,0]);
@@ -829,7 +830,7 @@ test('native outcome phases honor campaign opponents, forced results and defeat 
   assert.ok(w.units.some(u=>u.team==='red'),'scripted results do not require eliminating the opponent');
   if(flags&0x20000)assert.ok(w.units.every(u=>u.team!=='blue'),'forced defeat damages living player followers');
  }
- const partial=createWorld();partial.outcome.campaignTribes=3;partial.manaTribes[1].active=false;partial.manaTribes[2].active=true;partial.turn=31;
+ const partial=createWorld();partial.outcome.campaignTribes=3;partial.manaTribes[1].active=false;partial.manaTribes[2].active=true;partial.manaTribes[2].defeatTimer=0;partial.turn=31;
  tick(partial,1/12);assert.equal(partial.status,'playing','a living campaign opponent matters even when inactive');
  assert.equal(partial.manaTribes[2].defeatTimer,1,'campaign count is distinct from the AI processing count');
  tick(partial,96/12);assert.equal(partial.manaTribes[2].defeatTimer,97);assert.equal(partial.outcome.defeatedCounts[0],1,'defeat is counted once');

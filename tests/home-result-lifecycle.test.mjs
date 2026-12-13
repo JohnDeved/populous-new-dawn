@@ -78,6 +78,18 @@ test('Home gates the lost result on camera completion and wires Restart rather t
   assert.equal(ui.result(), false)
 })
 
+test('Home reads the live elimination count for the displayed player on both results', () => {
+  for (const ui of [fixture(), winningFixture()]) {
+    assert.equal(ui.result().props.enemyTribesDestroyed, 0)
+    ui.world.outcome.defeatedCounts = [2, 0, 3, 1]
+    for (const [tribe, expected] of [2, 0, 3, 1].entries()) {
+      ui.world.manaWorld.playerTribe = tribe
+      assert.equal(ui.result().props.player, tribe + 1)
+      assert.equal(ui.result().props.enemyTribesDestroyed, expected)
+    }
+  }
+})
+
 test('Home returns from result selection by Back and cancel without replacing the lost world or opening pause menu', () => {
   const ui = fixture()
   for (const route of ['back', 'cancel']) {

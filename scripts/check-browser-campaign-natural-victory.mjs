@@ -108,6 +108,8 @@ async function advanceOutcome(page) {
   })
   await page.waitForFunction(() => !globalThis.testScene.world.outcome.cameraPlaying)
   await page.evaluate(() => cancelAnimationFrame(globalThis.testScene.frame))
+  // Missions 2 and 3 each have one actual opponent despite their empty slots.
+  await page.getByRole('group', { name: 'Enemy Tribes Destroyed: 1', exact: true }).waitFor()
 }
 
 async function advanceUntil(page, condition, limit, label, required = true) {

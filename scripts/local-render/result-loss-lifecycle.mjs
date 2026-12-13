@@ -28,7 +28,9 @@ export default async function ({ page, output }) {
   assert.equal(await result.getByRole('heading', { name: 'Level Lost', exact: true }).count(), 1)
   assert.equal(await result.getByRole('button', { name: 'Restart Level', exact: true }).count(), 1)
   assert.equal(await result.getByRole('button', { name: /Continue to Mission/ }).count(), 0)
-  assert.equal(await result.getByRole('group', { name: /: unavailable$/ }).count(), 10)
+  assert.equal(await result.getByRole('group', { name: /: unavailable$/ }).count(), 9)
+  const destroyed = result.getByRole('group', { name: 'Enemy Tribes Destroyed: 0', exact: true })
+  assert.equal(await destroyed.getByRole('img', { name: '0', exact: true }).count(), 1)
   await page.screenshot({ path: resolve(output, 'lost-result.png') })
   for (const route of ['Back', 'Escape']) {
     await result.getByRole('button', { name: 'Select Level', exact: true }).click()

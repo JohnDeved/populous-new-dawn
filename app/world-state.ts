@@ -32,6 +32,7 @@ import type { PathSearchState } from './path-search.ts'
 import type { LivePerson } from './live-people.ts'
 import {
   missionAllowsBuilding,
+  missionObjectTribes,
   missionComputerTribes,
   missionData,
   missionScript,
@@ -73,11 +74,7 @@ export function createLivePathfinding() {
 export function createWorldState(missionNumber = 1, capacityMode: CapacityMode = 'classic'): World {
   const mission = missionData(missionNumber),
     land = createMissionLand(mission.level),
-    objectTribes = new Set(
-      mission.level.objects.flatMap(object =>
-        object.owner >= 0 && object.owner < 4 ? [object.owner] : []
-      )
-    ),
+    objectTribes = missionObjectTribes(missionNumber),
     computerTribe = [...objectTribes].find(id => id !== 0) ?? 1,
     computerTribes = missionComputerTribes(missionNumber),
     activeTribes = new Set(missionNumber === 6 ? [0, ...computerTribes] : objectTribes),
@@ -192,7 +189,8 @@ export function createWorldState(missionNumber = 1, capacityMode: CapacityMode =
       spellOwner: id,
       playerType: id === 0 ? 2 : 1,
       active: activeTribes.has(id),
-      defeatTimer: 0,
+      // 00485137 skips unowned slots before the first campaign defeat scan.
+      defeatTimer: objectTribes.has(id) ? 0 : 97,
       flags2: 0,
       mana: 0,
       pending: 0,

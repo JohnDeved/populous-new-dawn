@@ -20,7 +20,7 @@ import { restoreCapacityPolicy } from './capacity-policy.ts'
 import { rebuildSecondaryLists } from './secondary-effects.ts'
 import { restoreSecondaryEffects } from './hut-smoke-runtime.ts'
 import { createWorld, SPELLS, syncLandscapeObjects, type World } from './model.ts'
-import { missionNumbers, tutorialLevel } from './mission-data.ts'
+import { missionNumbers, missionObjectTribes, tutorialLevel } from './mission-data.ts'
 import { positionDistance } from './native-math.ts'
 import { nativeSpellRange } from './spell-casting.ts'
 import { terrainPointHeight } from './native-terrain.ts'
@@ -180,6 +180,36 @@ function validTutorialSpellApproach(w: World) {
   return true
 }
 
+function validCampaignDefeats(world: World) {
+  const { level, campaignTribes, defeatedCounts } = world.outcome
+  if (
+    !Number.isInteger(level) ||
+    !Array.isArray(defeatedCounts) ||
+    defeatedCounts.length !== 4 ||
+    !Array.isArray(world.manaTribes) ||
+    world.manaTribes.length !== 4
+  )
+    return false
+  const owners = missionObjectTribes(level)
+  if (!owners.has(world.manaWorld.playerTribe) || campaignTribes !== Math.max(...owners) + 1)
+    return false
+  let defeated = 0
+  for (let id = 1; id < campaignTribes; id++) {
+    const timer = world.manaTribes[id]?.defeatTimer
+    // Older saves can have a pending or already credited empty slot.
+    if (!owners.has(id)) {
+      if (timer !== 97) return false
+    } else if (timer !== 0) {
+      if (!Number.isInteger(timer) || timer < 1 || timer > 97 || timer % 16 !== 1) return false
+      // 00418e30 updates timers in both branches but credits only campaign play.
+      if (!(world.land.landFlags & 8)) defeated++
+    }
+  }
+  return [0, 1, 2, 3].every(
+    id => defeatedCounts[id] === (id === world.manaWorld.playerTribe ? defeated : 0)
+  )
+}
+
 function requireCurrentCheckpoint(world: World) {
   if (world.capacityPolicy?.version !== 1 || world.capacityPolicy.mode !== 'scalable')
     throw new RangeError('Checkpoint is incompatible with this development version')
@@ -257,7 +287,7 @@ function requireCurrentCheckpoint(world: World) {
     !Array.isArray(world.spellScans) ||
     !Array.isArray(world.respawns) ||
     !Array.isArray(world.respawnPoints) ||
-    !Number.isInteger(world.outcome.level) ||
+    !validCampaignDefeats(world) ||
     !validFirstFault(world) ||
     (world.status !== 'playing' && world.status !== 'won' && world.status !== 'lost') ||
     world.effects.some(
