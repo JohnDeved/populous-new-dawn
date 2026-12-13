@@ -53,6 +53,41 @@ test('first Mission 21 marker trio survives until the script cleans up the regio
   assert.equal(restored.cosmeticRandom.randomState, w.cosmeticRandom.randomState)
 })
 
+async function rejectWithoutWriting(disk) {
+  const before = structuredClone(disk)
+  let writes = 0
+  const store = createGameStore({
+    read: async () => ({ checkpoint: disk, completed: [1], incompatible: false }),
+    write: async () => {
+      writes++
+      return true
+    },
+  })
+  const active = store.getWorld()
+  assert.equal(await store.restoreCheckpoint(), false)
+  assert.equal(store.getCheckpointReadStatus(), 'incompatible')
+  assert.equal(store.loadCheckpoint(), false)
+  assert.equal(store.getWorld(), active)
+  assert.deepEqual(store.getCompletedMissions(), [1])
+  assert.equal(writes, 0)
+  assert.deepEqual(disk, before)
+}
+
+async function rejectEarlyExpiry(saved) {
+  for (const patch of [
+    { duration: 0 },
+    { duration: 1 },
+    { turnsRemaining: 1 },
+    { age: NaN },
+    { age: -1 },
+    { height: Infinity },
+  ]) {
+    const disk = structuredClone(saved)
+    Object.assign(components(disk.world)[0], patch)
+    await rejectWithoutWriting(disk)
+  }
+}
+
 test('current fault saves restore, older active saves and malformed groups leave storage unchanged', async () => {
   let saved
   const writer = createGameStore({
@@ -71,6 +106,7 @@ test('current fault saves restore, older active saves and malformed groups leave
   assert.ok(await reader.restoreCheckpoint())
   assert.ok(reader.loadCheckpoint())
   assert.deepEqual(components(reader.getWorld()), components(writer.getWorld()))
+  await rejectEarlyExpiry(saved)
   for (const alter of [
     w => {
       // Model 85 from a later fault has valid coordinates outside the cleanup square.
@@ -97,23 +133,7 @@ test('current fault saves restore, older active saves and malformed groups leave
   ]) {
     const disk = structuredClone(saved)
     alter(disk.world)
-    const before = structuredClone(disk)
-    let writes = 0
-    const store = createGameStore({
-      read: async () => ({ checkpoint: disk, completed: [1], incompatible: false }),
-      write: async () => {
-        writes++
-        return true
-      },
-    })
-    const active = store.getWorld()
-    assert.equal(await store.restoreCheckpoint(), false)
-    assert.equal(store.getCheckpointReadStatus(), 'incompatible')
-    assert.equal(store.loadCheckpoint(), false)
-    assert.equal(store.getWorld(), active)
-    assert.deepEqual(store.getCompletedMissions(), [1])
-    assert.equal(writes, 0)
-    assert.deepEqual(disk, before)
+    await rejectWithoutWriting(disk)
   }
 })
 
@@ -137,18 +157,10 @@ test('the fading nine retain their source identities through storage and load', 
   assert.deepEqual(components(reader.getWorld()), components(writer.getWorld()))
   advance(reader.getWorld(), 1999)
   assert.equal(components(reader.getWorld()).length, 0)
+  await rejectEarlyExpiry(saved)
   const [wrong, other] = components(saved.world)
   wrong.fault.source = other.fault.source
   wrong.x = other.x
   wrong.z = other.z
-  const snapshot = structuredClone(saved)
-  const control = createGameStore({
-    read: async () => ({ checkpoint: saved, completed: [], incompatible: false }),
-    write: async () => assert.fail('unexpected write'),
-  })
-  const prior = control.getWorld()
-  assert.equal(await control.restoreCheckpoint(), false)
-  assert.equal(control.getCheckpointReadStatus(), 'incompatible')
-  assert.equal(control.getWorld(), prior)
-  assert.deepEqual(saved, snapshot)
+  await rejectWithoutWriting(saved)
 })

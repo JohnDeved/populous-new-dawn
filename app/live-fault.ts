@@ -114,6 +114,12 @@ export function validFirstFault(w: World) {
       !info ||
       !a ||
       f.kind !== 'trail' ||
+      // Only the component's own visit or regional cleanup can retire it.
+      f.duration !== Infinity ||
+      f.turnsRemaining !== undefined ||
+      !Number.isFinite(f.age) ||
+      f.age < 0 ||
+      !Number.isFinite(f.height) ||
       !Number.isInteger(info.remaining) ||
       !Number.isInteger(a.f1)
     )
