@@ -36,8 +36,9 @@ changing mode. Otherwise it emits the cast command (`0x4f`/`0x50`/`0x51`) throug
 acceptance, not on the later cast outcome. There is no automatic repeat.
 
 `0x6d` (`004ac45b`) is the out-of-range approach command `0x6e`; it retains when a
-physical Ctrl key is down. The browser has no approach-and-cast path, so it still
-rejects out-of-range targets. That is a separate gap.
+physical Ctrl key is down. The browser now handles [Tutorial Lightning on
+foot](tutorial-sections.md#walking-into-lightning-range). Other out-of-range
+targets remain a separate gap.
 
 `00437750` ranks contexts for ordinary orders. Its caller `00437010` runs from several
 sites (`0047a6e1`, `004aa9a1`, `004ada11`) and may run in any mode. Its result is only
@@ -112,5 +113,5 @@ Consequences:
 Limits:
 
 - Commands apply immediately. The browser does not model the one-slot-per-tick drop.
-- The `0xff01` message cleanup and the `0x6d` approach cast are not ported.
+- The `0xff01` message cleanup and general `0x6d` support remain open.
 - This is static evidence plus browser tests, not an original-game execution.

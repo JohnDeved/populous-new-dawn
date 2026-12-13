@@ -57,7 +57,7 @@ import {
 } from './selection-runtime.ts'
 import { release } from './world-tasks.ts'
 import { isStaySelectedDryTarget } from './stay-selected-dry-target.ts'
-import { releasePersonRoute } from './person-routes.ts'
+import { releasePersonRoute, setDirectPersonDestination } from './person-routes.ts'
 import {
   addBuilding,
   buildingPlanPose,
@@ -74,8 +74,11 @@ import { cellDistanceSquared } from './native-math.ts'
 import { tutorialLevel } from './mission-data.ts'
 import { BUILDINGS, isShaman, SPELLS } from './world-rules.ts'
 import rules from './original-rules.json' with { type: 'json' }
-import { randomPersonSpeed } from './person-state.ts'
+import { setPersonAnchor } from './person-order-update.ts'
+import { randomPersonSpeed, setPersonAnimationRow } from './person-state.ts'
 import {
+  stepLivePhysics,
+  setLivePersonAnimation,
   changeLivePersonState,
   createLivePerson,
   registerLivePerson,
@@ -846,8 +849,93 @@ export function spellTargetError(w: World, spell: Spell, p: Point) {
   return null
 }
 
-// Retention follows the accepted input record: Ctrl release (0x6b) keeps the spell.
-export function cast(w: World, spell: Spell, p: Point, personId?: number, retain = false) {
+// 004ff090 / 004ac45b. The Tutorial explicitly teaches automatic
+// casting. Alt inverts Autocast on release, Ctrl retains targeting.
+export function tutorialLightningApproach(w: World, target: Point) {
+  return w.outcome.level === tutorialLevel && spellTargetError(w, 'lightning', target)?.code === -2
+}
+
+// 0043e8e0 case 0x6e. Capture the unsnapped target and spell byte on
+// the Shaman, independently of subsequent selection or camera changes.
+function approachLightning(w: World, u: Unit, target: Point, auto: boolean) {
+  const p = u.native ?? createLivePerson(w, u)
+  if (
+    u.inside !== null ||
+    u.flight ||
+    u.fight ||
+    u.entry ||
+    p.vehicle ||
+    p.flags4 & 128 ||
+    p.flags2 & (0x100000 | 0x800000)
+  )
+    return false
+  release(w, u, false, true)
+  u.native = p
+  registerLivePerson(w, p)
+  const point = nativePosition(w, target)
+  p.goalX = point.x & 65535
+  p.goalY = point.y & 65535
+  p.animationMode = auto ? 0x83 : 3
+  changeLivePersonState(w, u, 38)
+  return true
+}
+
+// 004d32b0 case 0x25 calls 004df670 after person physics. The
+// on-foot branch sets a direct destination once and checks range every
+// fourth person visit. Allocation waits another visit.
+export function stepTutorialLightning(w: World, u: Unit, p: LivePerson) {
+  stepLivePhysics(w, u, p)
+  if (p.state !== 38) return
+  const point = { x: p.goalX, y: p.goalY }
+  const animate = (row: number) =>
+    setPersonAnimationRow(p, row, (_, object) => setLivePersonAnimation(w, p, object))
+  if (p.substate === 0) {
+    if (p.flags2 & 0x40000000) {
+      p.flags2 &= ~0x40000000
+      p.speed = randomPersonSpeed(w, p)
+      animate(p.cargo ? 5 : 1)
+      setDirectPersonDestination(w.motionRoutes, p, point)
+    }
+    if (!(p.counter & 3) && !spellTargetError(w, 'lightning', browserPosition(point))) {
+      p.substate = p.animationMode & 128 ? 2 : 1
+      p.flags2 |= 0x40000000
+    }
+    return
+  }
+  if (p.substate === 2) {
+    if (p.flags2 & 0x40000000) {
+      p.flags2 &= ~0x40000000
+      if (w.shots.lightning > 0) {
+        fireSpell(w, u, 'lightning', browserPosition(point))
+        return
+      }
+      p.timer = 8
+    }
+    p.timer--
+    if (!p.timer) {
+      p.substate = 1
+      p.flags2 |= 0x40000000
+    }
+    return
+  }
+  setPersonAnchor(p, p)
+  changeLivePersonState(w, u, 10)
+  p.speed = 0
+  animate(p.cargo ? 4 : 0)
+  setDirectPersonDestination(w.motionRoutes, p, p)
+  p.turnAngle = p.heading
+  p.flags2 |= 0x1080
+}
+
+// Ctrl release retains the spell after accepting the input record.
+export function cast(
+  w: World,
+  spell: Spell,
+  p: Point,
+  personId?: number,
+  retain = false,
+  invertAutocast = false
+) {
   if (w.paused || w.status !== 'playing') return false
   const direct =
     personId !== undefined && blastPersonTargeting(spell, w.manaWorld.gameFlags)
@@ -882,25 +970,38 @@ export function cast(w: World, spell: Spell, p: Point, personId?: number, retain
     )
     return false
   }
+  const shaman = w.units.find(u => u.team === 'blue' && canOrder(u) && isShaman(u))!
   if (error) {
+    if (
+      spell === 'lightning' &&
+      error.code === -2 &&
+      w.outcome.level === tutorialLevel &&
+      approachLightning(w, shaman, p, !invertAutocast)
+    ) {
+      if (!retain) w.mode = null
+      return true
+    }
     tell(w, error.message)
     return false
   }
-  const shaman = w.units.find(u => u.team === 'blue' && isShaman(u))!
+  fireSpell(w, shaman, spell, p, direct ? personId : undefined)
+  if (!retain) w.mode = null
+  return true
+}
+
+function fireSpell(w: World, shaman: Unit, spell: Spell, p: Point, personId?: number) {
   const person =
     shaman.fight?.motion ?? shaman.native ?? shaman.entry?.person ?? shaman.builder?.person
   release(w, shaman)
   // Releasing a browser fight/task must not discard its native animation phase.
   if (person) shaman.native = person
   const stockBefore = w.shots[spell] & 15
-  beginCast(w, shaman, spell, p, direct ? personId : undefined)
+  beginCast(w, shaman, spell, p, personId)
   // Player stock command 0x51 also spends its active gift marker.
   if (w.giftStocks && (w.shots[spell] & 15) === stockBefore - 1) {
     const active = w.giftStocks[spell] ?? 0
     if (active > 0) w.giftStocks[spell] = active - 1
   }
-  if (!retain) w.mode = null
-  return true
 }
 
 export function buildingDoor(b: Building) {
@@ -938,7 +1039,9 @@ type OrdinaryMoveRelease =
 // Private opt-in seam. Its caller must establish current-world/pointer
 // ownership, an unmodified canvas release and actual cancellation.
 export function commandWithOrdinaryMoveSelection(
-  w: World, release: OrdinaryMoveRelease, keepSelected: boolean
+  w: World,
+  release: OrdinaryMoveRelease,
+  keepSelected: boolean
 ) {
   if (release.kind === 'cancelled' || w.mode || w.inputMask || !w.selected.length)
     return { accepted: false, finalized: false }
