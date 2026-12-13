@@ -125,13 +125,20 @@ export default async function ({ browser, url, output }) {
               ) === s,
             scale
           )
+          const advisory = page.getByRole('button', { name: /^Continue anyway/ })
+          if (await advisory.isVisible()) await advisory.click()
           await page.mouse.move(width - 80, height - 80)
           const boxes = await cards.evaluateAll((nodes, s) => {
             const box = e => {
               const r = e.getBoundingClientRect()
               return [r.x, r.y, r.width, r.height].map(n => Number((n / s).toFixed(3)))
             }
-            return nodes.map(b => [box(b), box(b.querySelector('i'))])
+            return nodes.map(b => {
+              const r = b.getBoundingClientRect()
+              const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+              if (!b.contains(hit)) throw Error('Obstructed slot: ' + b.getAttribute('aria-label'))
+              return [box(b), box(b.querySelector('i'))]
+            })
           }, scale)
           record({ mission, width, scale, boxes })
           await page.screenshot({ path: join(output, 'm16-' + width + '.png') })
@@ -194,6 +201,7 @@ export default async function ({ browser, url, output }) {
         await check('release', 'hover')
         await leave()
         await check('away', 'normal')
+        assert.equal(await card.getAttribute('aria-pressed'), String(enabled))
         if (mission === 1) {
           await enter()
           await page.mouse.down({ button: 'right' })
