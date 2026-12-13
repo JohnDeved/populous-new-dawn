@@ -30,6 +30,7 @@ import {
 import { release } from './world-tasks.ts'
 import { isShaman, SPELLS, TURNS_PER_SECOND } from './world-rules.ts'
 import { cellsNear, random, short } from './native-math.ts'
+import { activateFault, cleanFault } from './live-fault.ts'
 import { sound } from './world-effects.ts'
 import { flybyCommand } from './flyby.ts'
 import { addMessage, messageStringId } from './messages.ts'
@@ -513,9 +514,7 @@ export function campaignCommand(
     const radius = read(args[2])
     if (!Number.isInteger(radius) || radius < 0 || radius > 127)
       throw new RangeError('Invalid special-object radius')
-    // Native removes/morphs class-7 scenery in this square; those objects are not browser entities.
-    read(args[0])
-    read(args[1])
+    cleanFault(w, read(args[0]), read(args[1]), radius)
     return
   }
   if (opcode === 1108) {
@@ -711,7 +710,8 @@ export function campaignCommand(
     return
   }
   if (opcode === 1151) {
-    forceHead(w, read(args[0]))
+    const marker = read(args[0])
+    if (!activateFault(w, marker)) forceHead(w, marker)
     return
   }
 

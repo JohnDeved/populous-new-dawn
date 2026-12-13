@@ -196,7 +196,7 @@ export function makeFx(scene: GameScene, f: Effect) {
           : f.kind)
   const sprite = new THREE.Sprite(
     new THREE.SpriteMaterial({
-      map: texture('effects'),
+      map: texture(f.fault && f.fault.model !== 75 ? 'fault-components' : 'effects'),
       transparent: true,
       depthWrite: false,
       toneMapped: false,
@@ -420,6 +420,21 @@ export function animateFx(scene: GameScene, g: THREE.Group, f: Effect) {
   if (f.lightning) scene.animateLightning(g.userData.bolt, f.lightning)
   sprite.visible = f.animation?.object !== 0x650 && !(f.animation && f.animation.renderFlags & 16)
   if (!sprite.visible) return
+  if (f.fault && f.fault.model !== 75) {
+    const frame = (f.animation!.f1 & 65535) >>> 2
+    const fire = f.fault.model === 79
+    const width = fire ? 32 : frame === 5 ? 96 : 97
+    const height = fire ? 80 : 57
+    sprite.userData.atlasTransform.set(
+      width / 1024,
+      height / 144,
+      (frame * (fire ? 32 : 100)) / 1024,
+      1 - ((fire ? 0 : 80) + height) / 144
+    )
+    sprite.scale.set(width, height, 1)
+    sprite.center.set(Math.trunc(width / 2) / width, 0)
+    return
+  }
   const sequence = (
     nativeEffects.animations as Record<
       string,

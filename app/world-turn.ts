@@ -68,6 +68,7 @@ import {
   withCampaignTribe,
   rebuildConstructionBuildings,
 } from './campaign-runtime.ts'
+import { visitFault } from './live-fault.ts'
 import { campaignRules, stepForcedCampaignAttack } from './campaign-command-runtime.ts'
 import {
   computerSelectionWorld,
@@ -647,6 +648,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
     if (quakeTerrain.length) visitTreesBefore?.(fx.id)
     if (fx.kind === 'orderMarker' || (fx.swamp && fx.age >= fx.duration)) continue
     fx.age += dt
+    if (fx.fault && fx.duration > fx.age) visitFault(w, fx)
     if (fx.reincarnationWave) stepReincarnationWave(w, fx)
     if (fx.armageddon) stepArmageddon(w, fx, lowerReincarnationStone)
     if (fx.corpse) {

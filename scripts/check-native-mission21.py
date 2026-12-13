@@ -445,6 +445,96 @@ for trigger in (362, 363, 364, 68, 43, 370):
         "remainingUses": 0,
     }
 
+# Follow the removal calls through their class-specific branches. The prior
+# synthetic bounds controls stop at 004ef180 and cannot identify retirement.
+def fault_cleanup():
+    cpu, _, write, read, invoke, ret = machine()
+    program, command, source, record = 0x2000000, 0x2010000, 0x2020000, 0x2090000
+    stack, stop = 0x20FD000, 0x20FE000
+    requested, released, clones = [], [], {}
+    visit = 0
+
+    def service(_, address, size, data):
+        pointer = read(cpu.reg_read(UC_X86_REG_ESP) + 4)
+        if address == 0x4EF180:
+            requested.append(read(pointer + 0x24, "H"))
+            return
+        if address == 0x4EDCF0:
+            released.append((visit, read(pointer + 0x24, "H")))
+        ret(457 if address == 0x44E940 else 0)
+
+    # Supplied height, link maintenance, lighting, state entry/exit and audio.
+    leaves = (0x4ED6F0, 0x4ED640, 0x401BA0, 0x4EE190, 0x4EE4F0, 0x44E940, 0x4010B0, 0x48A050, 0x48A810)
+    for address in (*leaves, 0x4EF180, 0x4EDCF0):
+        cpu.hook_add(UC_HOOK_CODE, service, begin=address, end=address)
+    cpu.mem_write(0x890390, bytes(0x4000))
+    cpu.mem_write(0x8A03E4, bytes(0x40000))
+    write(0x89D178, "I", 0x12345678)
+    write(0x89BC72, "I", 0x87654321)
+    linked = [item for trigger in (362, 363, 364) for _, _, item in links(trigger)]
+    assert [item["model"] for item in linked] == [79] * 9 + [75] * 5 + [85] * 10
+    for uid, item in enumerate(linked, 700):
+        # Supply storage for both sides of the copy in the previously tested
+        # linked order. Simulate neither an allocator nor its list ordering.
+        clone = source + uid * 256
+        for ptr, key in ((source, item["index"] + 1), (clone, uid)):
+            cpu.mem_write(ptr, bytes(256))
+            write(0x890390 + key * 4, "I", ptr)
+            write(ptr + 0x24, "H", key)
+            write(ptr + 0x2A, "BB", 7, item["model"])
+            write(ptr + 0x2F, "B", item["owner"])
+            write(ptr + 0x3D, "hhh", *item["position"])
+            if ptr == source:
+                cpu.mem_write(record, item["record"])
+                invoke(stack, stop, 0x485B00, ptr, record)
+            invoke(stack, stop, 0x509C10, ptr)
+        invoke(stack, stop, 0x4EDE10, clone, source)
+        invoke(stack, stop, 0x4ED700, clone)
+        clones[uid] = clone
+        state = tuple(read(clone + off, fmt) for off, fmt in ((0x2C, "B"), (0x33, "H"), (0x3A, "B"), (0x6C, "h")))
+        assert state == {79: (64, 1369, 31, 0), 75: (61, 1385, 40, 15), 85: (11, 1574, 51, 4)}[item["model"]]
+    # Exercise the sparkle timeout and its potential cosmetic RNG restart.
+    for _ in range(44):
+        for ptr in clones.values():
+            invoke(stack, stop, 0x4ED700, ptr)
+    assert not released and not requested
+    assert read(0x89BC72) == 0xDB0CAC22
+    # The cell chains here are supplied. Include multiple records per cell.
+    cpu.mem_write(0x8A03E4, bytes(0x40000))
+    for uid, ptr in clones.items():
+        x, y = linked[uid - 700]["cell"]
+        head = 0x8A03E4 + ((y >> 1) * 128 + (x >> 1)) * 16 + 6
+        write(ptr + 0x20, "H", read(head, "H"))
+        write(head, "H", uid)
+    cpu.mem_write(program, script)
+    write(program + 0x3100, "I", program + 8192)
+    write(program + 0x3104, "I", command)
+    cpu.mem_write(command, script[930 * 2:935 * 2])
+    assert invoke(stack, stop, 0x48CC60, 0, program) == 1
+    assert read(program + 0x3104) == command + 10
+    assert sorted(requested) == list(clones)
+    for uid, ptr in clones.items():
+        if uid < 709:
+            assert read(ptr + 0x2A, "B") == 7 and read(ptr + 0x3A, "B") == 40
+            assert read(ptr + 0x33, "H") == 1369 and read(ptr + 0x6C, "h") == 16
+        else:
+            assert read(ptr + 0x2A, "B") == 0 and read(ptr + 0xC) & 1
+    # No intervening presentation visits. A zero phase hides the fading object.
+    for visit in range(1, 17):
+        assert not released
+        for uid in range(700, 709):
+            ptr = clones[uid]
+            invoke(stack, stop, 0x4ED700, ptr)
+            assert read(ptr + 0x6C, "h") == 16 - visit
+            assert read(ptr + 0x35, "H") & 16
+    assert released == [(16, uid) for uid in range(700, 709)]
+    assert read(0x89D178) == 0x12345678
+    return {"immediate": 15, "model79": 9, "releaseVisit": 16,
+            "supplied": ["storage", "cell chains", "visit order", "flat height"],
+            "intercepts": [hex(a) for a in (*leaves, 0x4EDCF0)]}
+
+
+
 messages = json.loads((ROOT / "app/original-messages.json").read_text())["messages"]
 result = {
     "thirdFault": third_visits,
@@ -484,6 +574,7 @@ result = {
         "sealedMessage": {"message": 10, "text": messages["10"]["text"]},
     },
     "secondFaultActivation": activation["43"],
+    "firstFaultCleanup": fault_cleanup(),
     "opcode1199": {
         "operands": [36, 126, 5],
         "inclusiveCellBounds": {"x": [26, 46], "y": [116, 136], "step": 2},
