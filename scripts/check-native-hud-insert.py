@@ -121,6 +121,8 @@ def run(executable, inputs, case):
     owner, translation, heap = 0x2020000, 0x2021000, 0x2022000
     allocations, matches, actions, requests, painters, sprites = [], [], [], [], [], []
 
+    blast_frames = []
+
     def read(address, fmt='I'):
         return struct.unpack('<' + fmt, cpu.mem_read(address, struct.calcsize('<' + fmt)))[0]
 
@@ -150,6 +152,8 @@ def run(executable, inputs, case):
         if address in (0x49daf0, 0x49d690):
             painters.append((address, read(first + 0x20, 'H')))
             return
+        if address == 0x4a1f50 and painters and painters[-1] == (0x49daf0, 37):
+            blast_frames.append(read(read(sp + 8), 'H'))
         result = 0
         if address == 0x55aca0:
             assert first == 15 and len(allocations) < 188
@@ -263,8 +267,33 @@ def run(executable, inputs, case):
             results.append(dict(slot=slot, pointer=[x, y], text=text))
     if case == 'click':
         check_building_focus(cpu, read, write, pointer)
+    feedback = []
+    if case == []:
+        # Mission 1, no key events. Hit Blast without writing the control flags.
+        slot = 0x68452c + 37 * 0x71
+        for button in (1, 2):
+            for phase, over, down, held in (
+                ('idle', False, 0, False), ('over', True, 0, False),
+                ('down', True, button, True), ('hold', True, button, True),
+                ('release', True, 0, False), ('away', False, 0, False),
+                ('again', True, button, True), ('drag', False, button, False),
+                ('return', True, button, False), ('up', True, 0, False),
+            ):
+                x, y = (80, 450) if over else (350, 200)
+                assert pointer(x, y, down) == (37 if over else 0)
+                painters.clear()
+                sprites.clear()
+                blast_frames.clear()
+                call(0x44ac00)
+                flags = [read(slot + offset) for offset in (12, 24, 28)]
+                assert flags == [int(over), int(held), 0], (button, phase, flags)
+                expected = [839] if held else [830 if over else 821, 1014]
+                assert blast_frames == expected, (button, phase, blast_frames)
+                assert sprites == [680, 676, 678] + ([68] * 4 + [391] if held else [55] * 4 + [355])
+                feedback.append(dict(button=button, phase=phase, flags=flags,
+                                     frames=blast_frames.copy(), sprites=sprites[3:]))
     return dict(before=before, after=after, matches=matches, actions=actions, requests=requests,
-                tabs=tabs, buildings_help=buildings_help)
+                tabs=tabs, buildings_help=buildings_help, feedback=feedback)
 
 
 def main():
@@ -275,7 +304,7 @@ def main():
     for name, data in inputs.items():
         assert hashlib.sha256(data).hexdigest() == INPUTS[name], name
     insert = [(0xd2, 1), (0xd2, 0)]
-    cases = {'plain': insert, 'shift': [(0x2a, 1), *insert, (0x2a, 0)],
+    cases = {'blast': [], 'plain': insert, 'shift': [(0x2a, 1), *insert, (0x2a, 0)],
              'rightShift': [(0x36, 1), *insert, (0x36, 0)], 'click': 'click',
              'release': [(0xd2, 0)], 'shiftOnly': [(0x2a, 1), (0x2a, 0)]}
     traces = {name: run(executable, inputs, case) for name, case in cases.items()}

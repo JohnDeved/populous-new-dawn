@@ -93,8 +93,9 @@ try{
     const card=page.getByRole('button',{name:new RegExp('^'+name+', \\d+ shots$')})
     await card.waitFor({state:'visible'});await card.scrollIntoViewIfNeeded()
     await blank();await capture(card,frames[0],'ready',spell)
-    await card.hover();await capture(card,frames[2],'hover',spell)
-    await card.click();await blank();await capture(card,frames[0],'selected',spell)
+    await card.hover();await capture(card,frames[0],'over',spell)
+    await page.mouse.down();await capture(card,frames[2],'held',spell)
+    await page.mouse.up();await blank();await capture(card,frames[0],'selected',spell)
     assert.equal(await page.evaluate(()=>window.testScene.world.mode),spell)
     await card.click();await blank()
     // Shield is an authored permanent slot. Right-click toggles only its existing
@@ -102,8 +103,9 @@ try{
     await card.click({button:'right'});await blank()
     assert.ok(await page.evaluate(model=>!!(window.testScene.world.manaWorld.spells[0].disabled&(1<<(model-1))),model))
     await capture(card,frames[1],'inactive',spell)
-    await card.hover();await capture(card,frames[2],'inactive-hover',spell)
-    await card.click({button:'right'});await blank();await capture(card,frames[0],'resumed',spell)
+    await card.hover();await capture(card,frames[1],'inactive-over',spell)
+    await page.mouse.down({button:'right'});await capture(card,frames[2],'inactive-held',spell)
+    await page.mouse.up({button:'right'});await blank();await capture(card,frames[0],'resumed',spell)
   }
   const bloodlustSlot=await page.evaluate(async()=>{
     const {spellHudRoster}=await import('/app/spell-visibility.ts'),

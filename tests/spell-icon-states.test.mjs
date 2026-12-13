@@ -31,9 +31,13 @@ for (const spell of SPELLS) {
       assert.deepEqual(view.sprites.slice(0, -1).map(s => s.id),
         Array.from({ length: rule.normalLimit }, (_, i) => i < state.stock ? (i < (state.gifts ?? 0) ? 65 : 54) : empty), state.name)
       assert.equal(view.fills.length > 0, !!state.charging && rule.mode !== 2, state.name)
-      const question = spellHudButton('undiscovered', input)
-      assert.deepEqual(question, { border: 821, frame: 'button',
-        sprites: [{ id: 1056, x: 5, y: 10 }], fills: [] }, state.name)
+      // In the retained painter fixture 'selected' is +12 (pointer over the slot).
+      // A disabled question can highlight but never accepts a press.
+      for (const over of [false, true]) {
+        const question = spellHudButton('undiscovered', { ...input, selected: over })
+        assert.deepEqual(question, { border: over ? 830 : 821, frame: over ? 'button-selected' : 'button',
+          sprites: [{ id: 1056, x: 5, y: 10 }], fills: [] }, state.name)
+      }
     }
   })
 }

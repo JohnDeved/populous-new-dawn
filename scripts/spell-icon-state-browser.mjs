@@ -134,8 +134,20 @@ export async function runSpellIconMatrix({ browser, observedBrowser, open, url, 
     }, { spell, state, progress: Math.floor(rules.spellCharging[spell.model].cost / 2) })
     const card = page.getByRole('button', { name: `${spell.name}, ${state.stock} shots`, exact: true })
     await card.waitFor({ state: 'visible' })
-    if (state.selected) { await card.click(); await page.mouse.move(500, 900) }
-    if (state.hovered) await card.hover()
+    // Retain every original crop. The historical 'selected' art is +12 (over)
+    // and 'hover' is +24 (held). Verify actual selection separately off the card.
+    if (state.selected) {
+      await card.click()
+      await page.mouse.move(500, 900)
+      assert.equal(await card.getAttribute('aria-pressed'), 'true')
+      const idle = state.permanent ? 'button' : 'button-gift'
+      assert.ok((await card.evaluate(b => getComputedStyle(b).borderImageSource)).endsWith('/hud-' + idle + '.png")'))
+      await card.hover()
+    }
+    if (state.hovered) {
+      await card.hover()
+      await page.mouse.down()
+    }
     assert.equal(await card.getAttribute('aria-disabled'), String(!!state.disabled))
     assert.equal(await card.getAttribute('aria-pressed'), String(!!state.selected))
     if (state.disabled) {
@@ -192,6 +204,10 @@ export async function runSpellIconMatrix({ browser, observedBrowser, open, url, 
       save()
     }
     await capture(card, fixture.icons[spell.model][state.icon], state.name, spell.id, state.frame)
+    if (state.hovered) {
+      await page.mouse.move(500, 900)
+      await page.mouse.up()
+    }
   }
   if (partition.states.includes('charging'))
     assert.deepEqual(report.mode2ChargeCards?.map(entry => entry.model).sort((a, b) => a - b), [18, 20, 21])

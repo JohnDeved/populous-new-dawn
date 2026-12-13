@@ -68,8 +68,9 @@ export function spellHudRoster(world: VisibilityWorld) {
 export function spellHudButton(visibility: SpellHudVisibility, input: SpellButtonInput) {
   if (visibility !== 'undiscovered') return spellButton(input)
   return {
-    border: 821,
-    frame: 'button',
+    // The disabled slot still gets the +12 highlight from 004a1dd0.
+    border: input.selected ? 830 : 821,
+    frame: input.selected ? 'button-selected' : 'button',
     sprites: [
       {
         id: 1056,
