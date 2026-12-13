@@ -245,6 +245,14 @@ test('Tutorial countdown releases three choices once, then each section survives
   await checkBraveOutcome(duel, 1, 'blue', 560)
   await reject(duel, s => (s.ai.variables[1] = 3))
   await reject(duel, s => (head(s, 110).reset = true))
+  await reject(duel, s => (head(s, 110).x += 2))
+  await reject(duel, s => {
+    const other = head(s, 74)
+    other.x = head(s, 110).x
+    other.z = head(s, 110).z
+  })
+  await reject(beforeMarker, s => (head(s, 113).z -= 2))
+  await reject(hub, s => (head(s, 112).x -= 2))
   await reject(beforeMarker, s => (head(s, 113).reset = true))
   await reject(beforeMarker, s => (s.ai.variables[1] = 2))
   for (const mutate of [
