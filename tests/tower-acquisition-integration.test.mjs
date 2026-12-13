@@ -29,6 +29,7 @@ import {
   interpolateWorshipPoint,
 } from '../app/worship-acquisition-layout.ts'
 import { random } from '../app/native-math.ts'
+import { GIFT_DELIVERY_TURNS } from '../app/world-rules.ts'
 
 const read = path => readFileSync(new URL(`../app/${path}`, import.meta.url), 'utf8')
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
@@ -106,6 +107,7 @@ test('M4 creation, six gift visits and 82-visit grant retain independent UI owne
   const createGift = runInNewContext(
     `${stripTypeScriptTypes(source.slice(start, end).replace('export ', ''))}\ncreateGift`,
     {
+      GIFT_DELIVERY_TURNS,
       buildingAcquisitionSource: provenance(),
       effect: (_world, kind, point) => ({ id: 42, kind, ...point, age: 0 }),
       nativePosition: (_world, point) => point,
