@@ -788,14 +788,122 @@ async function checkVault(store, rejectSaved) {
   assert.equal(w.shots.blast, 4)
   assert.equal(w.giftStocks.blast, 1)
   if (rejectSaved) await rejectSaved(s => (s.shots.blast = 5))
-  assert.equal(cast(w, 'blast', { x: 31, z: -13 }), true)
+  // Keep the original in-range cast on an independent copy of the same save.
+  const close = createGameStore({
+    read: async () => ({ checkpoint: encodeCheckpoint(w), completed: [], incompatible: false }),
+    write: async () => true,
+  })
+  assert.ok(await close.restoreCheckpoint())
+  assert.ok(close.loadCheckpoint())
+  close.resumeLoadedCheckpoint()
+  const nearby = close.getWorld()
+  assert.equal(cast(nearby, 'blast', { x: 31, z: -13 }), true)
+  assert.equal(nearby.shots.blast, 3)
+  assert.equal(nearby.giftStocks.blast, 0)
+  const continued = await reload(close)
+  for (let i = 0; i < 32; i++) tick(continued, 1 / 12)
+  assert.equal(continued.shots.blast, 3)
+  assert.equal(continued.messages.slots[continued.lastMessage].serial, serial)
+  assert.equal(head(continued, 74).uses, 1)
+
+  await checkIslandApproach(store, rejectSaved)
+  w = await reload(store)
   assert.equal(w.shots.blast, 3)
   assert.equal(w.giftStocks.blast, 0)
-  w = await reload(store)
   for (let i = 0; i < 32; i++) tick(w, 1 / 12)
   assert.equal(w.shots.blast, 3)
   assert.equal(message().serial, serial)
   assert.equal(head(w, 74).uses, 1)
+}
+
+async function checkIslandApproach(store, rejectSaved) {
+  let w = store.getWorld()
+  const caster = () => shaman(w).native
+  const brave = w.units.find(
+    u => u.team === 'red' && u.kind === 'brave' && u.x === 25 && u.z === -15
+  )
+  assert.ok(brave)
+  assert.equal(spellTargetError(w, 'blast', brave)?.code, -2)
+  const empty = structuredClone(w)
+  empty.shots.blast = 0
+  empty.giftStocks.blast = 0
+  assert.equal(cast(empty, 'blast', brave), false)
+  assert.equal(
+    empty.message,
+    w.manaWorld.spells[0].available & 4
+      ? 'Blast is charging. Braves working or inside huts generate more mana.'
+      : 'No Blast shots left.'
+  )
+  assert.notEqual(shaman(empty).native.state, 38)
+  const stop = structuredClone(w)
+  stop.mode = 'blast'
+  assert.ok(cast(stop, 'blast', brave, undefined, true, true))
+  assert.equal(stop.mode, 'blast')
+  assert.equal(shaman(stop).native.animationMode, 2)
+  until(stop, () => shaman(stop).native.substate === 1)
+  tick(stop, 1 / 12)
+  assert.equal(shaman(stop).native.state, 10)
+  assert.equal(shaman(stop).native.speed, 0)
+  assert.equal(stop.shots.blast, 4)
+  assert.equal(stop.giftStocks.blast, 1)
+  // Direct Blast keeps the person, unlike the delayed cell allocation.
+  const direct = structuredClone(stop)
+  assert.ok(cast(direct, 'blast', brave, brave.id))
+  assert.equal(direct.projectiles.find(f => f.spell === 'blast')?.blastTarget?.personId, brave.id)
+  const counts = [...w.spellCasts[0]]
+  w.mode = 'blast'
+  assert.ok(cast(w, 'blast', brave, brave.id))
+  assert.equal(w.mode, null)
+  assert.equal(caster().animationMode, 0x82)
+  assert.equal(caster().state, 38)
+  assert.deepEqual([caster().goalX, caster().goalY], [8448, 1792])
+  w = await reload(store)
+  if (rejectSaved) {
+    await rejectSaved(s => (shaman(s).native.animationMode = 0x81))
+    await rejectSaved(s => (s.manaWorld.gameFlags |= 32))
+  }
+  tick(w, 1 / 12)
+  assert.deepEqual([caster().destinationX, caster().destinationY], [8448, 1792])
+  w = await reload(store)
+  until(w, () => caster().state === 38 && caster().substate === 2)
+  assert.equal(caster().counter & 3, 0)
+  assert.equal(w.shots.blast, 4)
+  assert.equal(w.giftStocks.blast, 1)
+  assert.ok(shaman(w).x < 36)
+  w = await reload(store)
+  if (rejectSaved) {
+    await rejectSaved(s => (shaman(s).native.animationMode = 2))
+    await rejectSaved(s => (shaman(s).native.counter |= 1))
+    // A forged height must not extend the range beyond the ground at the caster.
+    await rejectSaved(s => {
+      const p = shaman(s).native
+      p.h = 896
+      p.goalX = (p.x + 4500) & 65535
+      p.goalY = p.y & 65535
+      p.destinationX = p.goalX
+      p.destinationY = p.goalY
+    })
+    await rejectSaved(s => (shaman(s).x += 8))
+    // At every on-foot height 4800 exceeds Blast's maximum (4608)
+    // but remains within Lightning's minimum (4896).
+    await rejectSaved(s => {
+      const p = shaman(s).native
+      p.goalX = (p.x + 4800) & 65535
+      p.goalY = p.y & 65535
+      p.destinationX = p.goalX
+      p.destinationY = p.goalY
+    })
+  }
+  tick(w, 1 / 12)
+  const shot = w.projectiles.find(p => p.spell === 'blast' && p.team === 'blue')
+  assert.ok(shot)
+  assert.equal(shot.blastTarget, undefined)
+  assert.deepEqual(shot.target, { x: 25, z: -15 })
+  assert.equal(w.spellCasts[0][2], counts[2] + 1)
+  assert.equal(w.spellCasts[0][3], counts[3])
+  assert.equal(w.shots.lightning, 1)
+  assert.equal(w.shots.blast, 3)
+  assert.equal(w.giftStocks.blast, 0)
 }
 
 const activeBridge = s => s.effects.find(f => f.bridge)

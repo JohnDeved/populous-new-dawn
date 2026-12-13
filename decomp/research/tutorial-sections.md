@@ -449,7 +449,7 @@ approach sets a direct destination and checks range during movement.
   during movement, after the positive range sample and after allocation.
   They cover the ordinary hit, a replacement move, Ctrl with Alt, a
   controlled empty-stock case and malformed saves. The implementation
-  covers Tutorial Lightning on foot. Other spells, vehicles and building
+  covers Tutorial Lightning and Blast on foot. Other spells, vehicles and building
   exits remain separate. The later retry and marker 146 still require
   the CPSCR057 [2354,2438) branch.
 
@@ -539,3 +539,38 @@ After the combat and settlement sections it offered only the single gift.
   gift path. There is one Blast gift in this level. The saved use turn
   checks both the countdown and the pending gift after message dismissal.
   The subsequent island objectives and native gift flight are unverified.
+
+## Walking into Blast range
+
+After [the Vault](https://github.com/JohnDeved/populous-new-dawn/pull/1617),
+select Blast and click the closest Red Brave. On ef6c36a0 the click at
+(314,375) targeted (25,−15). From T2307 to T2427 the Shaman stayed in
+state 19 at (36.984375,−6.9921875) with four shots and no casts. The
+tooltip reported rechargeable stock even though the permanent bit was clear.
+See [issue #8](https://github.com/JohnDeved/populous-new-dawn/issues/8#issuecomment-7670510341)
+for the two store routes and the next island objectives.
+
+- Run the Lightning probe above for both models. It supplies mode 13 and
+  the mouse point for 004ff090, then starts the release branch at
+  004ac45b. For Blast, command 0x6e retains the point (8491,1799)
+  and model 2 with the same Autocast and Alt bits. The supplied near
+  position at counter 1 allows 004df670 to schedule at counter 4.
+  On the next visit the allocator receives class 11, model 2, Blue,
+  (8448,1792). Stock at 00960720 changes from 0x14 to 0x03. The
+  high nibble counts active gifts. Alt with Autocast leaves 0x14 intact.
+- At 004dfa25–004dfa4d the approach clears a 20-byte record before
+  allocation. The probe pre-fills it with 0xaa and checks the advance
+  and all 20 bytes at 004ed8a0. An approach uses the captured cell.
+  An ordinary in-range person cast retains the direct person target.
+  The probe supplies the same boundaries as for Lightning. It does
+  not trace picking, travel, allocation success or damage in the original.
+- The two store routes save and resume before departure, on the way,
+  after a positive sample and after spending one shot. On foot the
+  range bands put 4800 outside Blast and inside Lightning. A forged
+  Blast allocation at this distance must fail to load. Range uses ground
+  height at the same coordinates as the live caster. On the second route
+  at turn 6428 a forged height of 896 used to admit distance 4500 despite
+  ground height 101. The test rejects that save without a write. The Ctrl+Alt
+  route stops in range with stock intact. The UI distinguishes limited
+  shots from permanent knowledge. The [island polls](https://github.com/JohnDeved/populous-new-dawn/issues/8#issuecomment-7670510341)
+  and their scripted orders remain separate.

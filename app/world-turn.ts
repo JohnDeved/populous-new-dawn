@@ -245,7 +245,7 @@ import {
   findPath,
   joinTutorialPlan,
   route,
-  stepTutorialLightning,
+  stepTutorialSpellApproach,
   tell,
 } from './live-command.ts'
 import { pursuitDestinationChanged } from './person-routes.ts'
@@ -1574,7 +1574,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         continue
       }
       if (w.outcome.level === tutorialLevel && u.native?.state === 38) {
-        stepTutorialLightning(w, u, u.native)
+        stepTutorialSpellApproach(w, u, u.native)
         continue
       }
       if (u.native?.state === 30) {

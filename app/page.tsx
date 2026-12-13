@@ -1168,8 +1168,9 @@ export default function Home() {
     })
   const shaman = blue.find(isShaman),
     selected = blue.filter(u => world.selected.includes(u.id))
+  const focusedSpell = SPELLS.find(s => s.id === (hover ?? world.mode))
   const focused =
-    SPELLS.find(s => s.id === (hover ?? world.mode)) ??
+    focusedSpell ??
     BUILDINGS.find(b => b.id === (hover ?? world.mode)) ??
     ((hover ?? world.mode) === 'guardPost' ? GUARD_POST : undefined)
   const modeName =
@@ -1920,7 +1921,11 @@ export default function Home() {
       {focused && (
         <div className="hud-description" role="tooltip">
           <strong>{focused.name}</strong>
-          <p>{focused.description}</p>
+          <p>
+            {focusedSpell?.id === 'blast' && !spellHudPermanent(world, focusedSpell)
+              ? 'Limited shots · throws followers back. Water is deadly.'
+              : focused.description}
+          </p>
         </div>
       )}
 

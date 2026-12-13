@@ -35,7 +35,7 @@ import {
   command,
   guardPostClick,
   removeHoveredGuardPost,
-  tutorialLightningApproach,
+  tutorialSpellApproach,
 } from './live-command.ts'
 import {
   leaveOrdinaryMoveOwner,
@@ -622,7 +622,7 @@ export function pointerUp(scene: GameScene, event: PointerEvent) {
     // Release modifiers select exact records: placement 0x77 / Ctrl or Alt 0x78
     // retains; spell targeting 0x6a / Ctrl 0x6b retains. Other masks dispatch neither.
     // Record 0x6d accepts any modifier combination outside spell range.
-    const approach = mode === 'lightning' && tutorialLightningApproach(scene.world, p)
+    const approach = tutorialSpellApproach(scene.world, mode, p)
     if (approach && scene.overviewActive) return
     if (!approach && (event.shiftKey || (event.ctrlKey && event.altKey) || (spell && event.altKey)))
       return
