@@ -52,12 +52,16 @@ export function tutorialLinks(slot: number) {
 // Marker 70 has zero remaining uses in the level, meaning repeatable.
 // After the force, one visit refills it and the following reset clears
 // the force bit. Never let a restored request create an extra group.
-function validPreacherTrigger(trigger: Shrine, turn: number) {
+function validPreacherTrigger(trigger: Shrine, w: World) {
   const { active, remaining, enabled, reset, forced, cooldown, uses } = trigger
   if (!active || remaining !== 0 || !Number.isSafeInteger(uses) || uses < 0) return false
-  if (!uses) return enabled && !forced && cooldown === 0 && reset === (turn === 0)
-  if (!enabled) return forced && !reset && cooldown === 1
-  return cooldown === 0 && forced === reset
+  if (!uses) return enabled && !forced && cooldown === 0 && reset === (w.turn === 0)
+  // Marker 70 fires on EVERY 15. The saved turn has advanced by one.
+  // v24 is zero until the next visit. A stale reset while v24 is 2
+  // would swallow the next force and strand the retry on an empty island.
+  const phase = w.ai?.variables?.[24] === 0 ? w.turn & 15 : -1
+  if (phase === 0) return !enabled && forced && !reset && cooldown === 1
+  return enabled && cooldown === 0 && forced === (phase === 1) && reset === (phase === 1)
 }
 
 // CPSCR057 [556,734). v24=2 waits for marker 70. Only the first
@@ -78,7 +82,7 @@ function validPreacherLesson(w: World, releases: number) {
     w.units.some(u => u.team === 'blue' && u.kind === 'preacher' && u.hp > 0 && !u.ghost)
   )
     return false
-  if (visits < 3) return lesson === 1 && retry === 0
+  if (visits < 3) return lesson === 1 && retry === 0 && (tour !== 0 || releases > 1)
   if (releases === 1) return tour !== 0 && lesson === 2 && retry === 1
   if (tour === 0) return lesson === 1 && retry === (releases === 2 ? 1 : 2)
   return lesson === (releases === 2 ? 2 : 1) && retry === 2
@@ -149,7 +153,7 @@ export function validTutorialTemplates(w: World) {
     )
       return false
     if (slot === preacherTrigger) {
-      if (!validPreacherTrigger(trigger, w.turn)) return false
+      if (!validPreacherTrigger(trigger, w)) return false
       releases = trigger.uses
       continue
     }

@@ -545,7 +545,13 @@ async function checkWarriorOutcome(play, pending, rejectSaved, expectRetry) {
   }
   assert.ok(w.units.some(u => u.kind === 'shaman' && u.team === 'blue'))
   w = await reload(play)
-  until(w, () => head(w, 3).uses === 2)
+  for (let i = 0; i < 15; i++) tick(w, 1 / 12)
+  assert.equal(w.ai.variables[24], 2)
+  w = await reload(play)
+  await rejectSaved(s => Object.assign(head(s, 3), { forced: true, reset: true }))
+  await rejectSaved(s => Object.assign(head(s, 3), { forced: true, enabled: false, cooldown: 1 }))
+  tick(w, 1 / 12)
+  assert.equal(head(w, 3).uses, 2)
   assert.equal(w.turn - cleared, 16)
   assert.deepEqual(
     group().map(u => [u.x, u.z]),
@@ -564,6 +570,8 @@ async function checkWarriorOutcome(play, pending, rejectSaved, expectRetry) {
   )
   assert.ok(group().every(u => !ids.includes(u.id)))
   assert.deepEqual(w.tutorialTemplates, pending)
+  w = await reload(play)
+  tick(w, 1 / 12)
   w = await reload(play)
   until(w, () => w.ai.variables[56] === 2)
   assert.equal(w.turn - cleared, 32)
