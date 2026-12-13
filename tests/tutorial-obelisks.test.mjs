@@ -807,7 +807,8 @@ async function checkVault(store, rejectSaved) {
   assert.equal(head(continued, 74).uses, 1)
 
   assert.deepEqual(islandSample(w), [1, 1, 1, 0, 3, 6, 4, 0, 0, 0])
-  if (!rejectSaved) await checkIslandAlternates(w)
+  if (rejectSaved) await rejectSaved(s => (s.ai.variables[60] = 1))
+  else await checkIslandAlternates(w)
   await checkIslandApproach(store, rejectSaved)
   w = await reload(store)
   assert.equal(w.shots.blast, 3)
@@ -840,6 +841,10 @@ async function checkIslandOrders(store, rejectSaved) {
   assert.ok(w.tutorialTemplates.includes(82))
   w = await reload(store)
   if (rejectSaved) {
+    await rejectSaved(s => (head(s, 1).range = 65535))
+    await rejectSaved(s => (s.ai.variables[62] = 1))
+    await rejectSaved(s => (s.tutorialTower.firstWalk = 8))
+    await rejectSaved(s => s.tutorialTower.firstWalk++)
     await rejectSaved(s => s.ai.variables[29]++)
     await rejectSaved(s => (s.ai.variables[60] = 0))
     await rejectSaved(s => (s.ai.variables[42] = 100))
@@ -864,7 +869,11 @@ async function checkIslandOrders(store, rejectSaved) {
   assert.deepEqual(islandSample(w), [0, 0, 1, 0, 1, 6, 2, 1, 0, 1])
   assert.deepEqual(target(), [3, 14080, 4864])
   w = await reload(store)
-  if (rejectSaved) await rejectSaved(s => (s.ai.variables[62] = 0))
+  if (rejectSaved) {
+    await rejectSaved(s => (s.ai.variables[62] = 0))
+    await rejectSaved(s => (s.tutorialTower.secondWalk = s.tutorialTower.firstWalk))
+    await rejectSaved(s => delete s.tutorialTower.secondWalk)
+  }
   assert.deepEqual(target(), [3, 14080, 4864])
   until(w, () => !order())
   assert.ok(shaman(w).x > 45 && shaman(w).z < -25)

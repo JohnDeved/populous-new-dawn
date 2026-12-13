@@ -612,6 +612,8 @@ export function campaignCommand(
     // 0043b2a0 schedules the movement without restarting the current state.
     // 00438730 receives the center of the marked cell.
     const cell = level.markers[marker]
+    // A later click can replace the order before the next checkpoint.
+    if (w.tutorialTower) w.tutorialTower[marker === 122 ? 'firstWalk' : 'secondWalk'] = w.turn
     if (unit) returnLivePerson(w, unit, { x: ((cell & 254) + 1) * 256, y: (cell & 0xfe00) + 256 })
     return
   }

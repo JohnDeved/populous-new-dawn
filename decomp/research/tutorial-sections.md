@@ -603,3 +603,9 @@ or the later trigger pass.
   check release of linked slot 82 and continuation without duplication.
   See the [failure before the change](https://github.com/JohnDeved/populous-new-dawn/issues/8#issuecomment-7671386392).
   The subsequent stage 7 objectives remain separate.
+
+Review reproduced three invalid loads on 9639be06. Setting slot 1's
+range to 65535 enlarged the worship scan. Setting variable 60 before
+the first cast or 62 at the first walk could suppress a later order.
+The validator checks the authored radius and records the two dispatch
+turns independently of the current order, which the player may replace.

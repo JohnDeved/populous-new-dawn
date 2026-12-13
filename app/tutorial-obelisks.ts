@@ -323,6 +323,9 @@ function validIslandLesson(w: World, stage: number, polls: number) {
   const trigger = w.shrines.find(s => s.triggerSlot === 1)!
   if (
     trigger.uses !== Number(stage === 7) ||
+    trigger.range !== 1 ||
+    trigger.model !== 0 ||
+    trigger.mode !== undefined ||
     trigger.reset !== (w.turn === 0) ||
     trigger.target !== 192 ||
     trigger.required !== 11 ||
@@ -347,6 +350,23 @@ function validIslandLesson(w: World, stage: number, polls: number) {
     ![0, 1, 2].includes(delay) ||
     total !== first + second + third + fourth ||
     stock > 4
+  )
+    return false
+  // Bind one-shot flags to dispatches within the island poll window.
+  // Movement may have finished, or the player may have given a new order.
+  const { firstWalk, secondWalk } = w.tutorialTower ?? {}
+  const validWalk = (flag: number, turn?: number) =>
+    turn === undefined
+      ? !flag
+      : flag === 1 &&
+        Number.isSafeInteger(turn) &&
+        (turn & 15) === 8 &&
+        turn >= w.turn - 16 * polls &&
+        turn < w.turn
+  if (
+    !validWalk(moved, firstWalk) ||
+    !validWalk(advanced, secondWalk) ||
+    (firstWalk !== undefined && firstWalk === secondWalk)
   )
     return false
   // Before the first sample the script counts all four, including
