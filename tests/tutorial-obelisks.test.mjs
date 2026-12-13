@@ -15,7 +15,7 @@ import { spellHudVisibility } from '../app/spell-visibility.ts'
 import { SPELLS } from '../app/world-rules.ts'
 import { random } from '../app/native-math.ts'
 
-const blast = SPELLS.find(spell => spell.id === 'blast')
+const blastSpell = SPELLS.find(spell => spell.id === 'blast')
 const head = (w, slot) => w.shrines.find(h => h.triggerSlot === slot)
 const shaman = w => w.units.find(u => u.team === 'blue' && u.kind === 'shaman')
 const choices = w => w.shrines.filter(h => h.name === 'Obelisk' && h.active).map(h => h.triggerSlot)
@@ -51,7 +51,7 @@ test('Tutorial countdown releases three choices once, then each section survives
   store.startMission(79)
   let w = store.getWorld()
   assert.equal(w.shots.blast, 0)
-  assert.equal(spellHudVisibility(w, blast), 'undiscovered')
+  assert.equal(spellHudVisibility(w, blastSpell), 'undiscovered')
   assert.equal(head(w, 42), undefined)
   assert.equal(head(w, 2).linkedShrine.triggerSlot, 42)
   assert.ok(await store.saveCheckpoint())
@@ -728,7 +728,7 @@ async function checkVault(store, rejectSaved) {
   const message = () => w.messages.slots[w.lastMessage]
   assert.deepEqual(state(), [5, 1, 0])
   assert.equal(w.shots.blast, 0)
-  assert.equal(spellHudVisibility(w, blast), 'undiscovered')
+  assert.equal(spellHudVisibility(w, blastSpell), 'undiscovered')
   w.selected = [shaman(w).id]
   assert.ok(command(w, head(w, 74)))
   until(w, () => head(w, 74).work === 19)
@@ -765,8 +765,8 @@ async function checkVault(store, rejectSaved) {
   assert.equal(message().stringId, 546)
   assert.equal(w.shots.blast, 3)
   assert.equal(w.giftCounts.blast, 0)
-  assert.equal(spellHudVisibility(w, blast), 'visible')
-  const serial = message().serial
+  assert.equal(spellHudVisibility(w, blastSpell), 'visible')
+  const { serial } = message()
   w = await reload(store)
   if (rejectSaved) {
     await rejectSaved(s => (s.ai.variables[30] = 5))

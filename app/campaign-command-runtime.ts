@@ -682,12 +682,10 @@ export function campaignCommand(
     if (!stock || !Number.isInteger(model) || model < 1 || model >= 22)
       throw new RangeError('Invalid one-shot spell grant')
     // CPSCR057 and the panel read Blue's one-off shots, including gifts.
-    const spell =
-      w.outcome.level === tutorialLevel && tribe === 0 && (model === 2 || model === 3)
-        ? model === 2
-          ? 'blast'
-          : 'lightning'
-        : undefined
+    const tutorial = w.outcome.level === tutorialLevel && tribe === 0
+    let spell: 'blast' | 'lightning' | undefined
+    if (tutorial && model === 2) spell = 'blast'
+    if (tutorial && model === 3) spell = 'lightning'
     const count = (spell ? w.shots[spell] : stock.stocks[model]) & 15
     if (count < rules.spellCharging[model].normalLimit) {
       stock.stocks[model] = (stock.stocks[model] & 240) | (count + 1)
