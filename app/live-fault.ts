@@ -9,9 +9,8 @@ export type FaultComponent = { model: 75 | 79 | 85; source: number; remaining: n
 
 // Only the initial visual trio in cpscr040. The action names a cell, and
 // the trigger at that cell supplies up to ten one-based links in slot order.
-export function activateFault(w: World, marker: number) {
-  if (w.outcome.level !== 21 || marker < 91 || marker > 93 || !Number.isInteger(marker))
-    return false
+function firstFaultSources(w: World, marker: number) {
+  const sources = []
   const level = missionData(21).level
   const trigger = level.objects.find(o => {
     if (o.type !== 6 || o.model !== 6) return false
@@ -24,6 +23,15 @@ export function activateFault(w: World, marker: number) {
     if (!link) continue
     const source = level.objects.find(o => o.index === link - 1)
     if (!source || source.type !== 7) throw new Error('Unbound first-fault link')
+    sources.push(source)
+  }
+  return sources
+}
+
+export function activateFault(w: World, marker: number) {
+  if (w.outcome.level !== 21 || marker < 91 || marker > 93 || !Number.isInteger(marker))
+    return false
+  for (const source of firstFaultSources(w, marker)) {
     const { model } = source
     if (model !== 75 && model !== 79 && model !== 85)
       throw new Error('Unknown first-fault component')
@@ -91,7 +99,12 @@ export function validFirstFault(w: World) {
   const resolved = vars[22] === 2
   if (!vars[19]) return records.length === 0
   if (resolved && !records.length) return true
-  const level = missionData(21).level
+  const expected = new Map(
+    [91, 92, 93]
+      .flatMap(marker => firstFaultSources(w, marker))
+      .filter(source => !resolved || source.model === 79)
+      .map(source => [source.index, source] as const)
+  )
   const ids = new Set<number>()
   let remaining: number | undefined
   for (const f of records) {
@@ -105,17 +118,20 @@ export function validFirstFault(w: World) {
       !Number.isInteger(a.f1)
     )
       return false
-    const source = level.objects.find(o => o.index === info.source)
+    const source = expected.get(info.source)
     if (
       !source ||
-      source.type !== 7 ||
+      !Number.isSafeInteger(f.id) ||
+      f.id <= 0 ||
+      f.id >= w.nextId ||
       source.model !== info.model ||
       f.x !== source.x ||
       f.z !== source.z ||
-      ids.has(info.source)
+      ids.has(f.id)
     )
       return false
-    ids.add(info.source)
+    ids.add(f.id)
+    expected.delete(info.source)
     const { model } = info
     if (model !== 79 && model !== 75 && model !== 85) return false
     if (resolved) {
@@ -133,5 +149,5 @@ export function validFirstFault(w: World) {
     )
       return false
   }
-  return records.length === (resolved ? 9 : 24)
+  return expected.size === 0 && !w.effects.some(f => !f.fault && ids.has(f.id))
 }

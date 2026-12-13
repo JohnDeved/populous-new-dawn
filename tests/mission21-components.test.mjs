@@ -73,6 +73,16 @@ test('current fault saves restore, older active saves and malformed groups leave
   assert.deepEqual(components(reader.getWorld()), components(writer.getWorld()))
   for (const alter of [
     w => {
+      // Model 85 from a later fault has valid coordinates outside the cleanup square.
+      const wrong = components(w).find(f => f.fault.source === 9)
+      wrong.fault.source = 10
+      wrong.x = 51
+      wrong.z = 53
+    },
+    w => {
+      components(w)[1].id = components(w)[0].id
+    },
+    w => {
       w.effects = w.effects.filter(f => !f.fault)
     },
     w => {
@@ -105,4 +115,40 @@ test('current fault saves restore, older active saves and malformed groups leave
     assert.equal(writes, 0)
     assert.deepEqual(disk, before)
   }
+})
+
+test('the fading nine retain their source identities through storage and load', async () => {
+  let saved
+  const writer = createGameStore({
+    write: async (_, v) => {
+      saved = structuredClone(v)
+      return true
+    },
+  })
+  writer.startMission(21)
+  advance(writer.getWorld(), 1988)
+  assert.equal(await writer.saveCheckpoint(), true)
+  assert.equal(components(saved.world).length, 9)
+  const reader = createGameStore({
+    read: async () => ({ checkpoint: structuredClone(saved), completed: [], incompatible: false }),
+  })
+  assert.ok(await reader.restoreCheckpoint())
+  assert.ok(reader.loadCheckpoint())
+  assert.deepEqual(components(reader.getWorld()), components(writer.getWorld()))
+  advance(reader.getWorld(), 1999)
+  assert.equal(components(reader.getWorld()).length, 0)
+  const [wrong, other] = components(saved.world)
+  wrong.fault.source = other.fault.source
+  wrong.x = other.x
+  wrong.z = other.z
+  const snapshot = structuredClone(saved)
+  const control = createGameStore({
+    read: async () => ({ checkpoint: saved, completed: [], incompatible: false }),
+    write: async () => assert.fail('unexpected write'),
+  })
+  const prior = control.getWorld()
+  assert.equal(await control.restoreCheckpoint(), false)
+  assert.equal(control.getCheckpointReadStatus(), 'incompatible')
+  assert.equal(control.getWorld(), prior)
+  assert.deepEqual(saved, snapshot)
 })
