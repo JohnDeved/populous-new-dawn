@@ -39,6 +39,8 @@
   "app/campaign-command-runtime.ts",
   "app/campaign-countdown.tsx",
   "app/campaign-message-modal.ts",
+  "app/campaign-message-tab.module.css",
+  "app/campaign-message-tab.tsx",
   "app/campaign-popup-layout.ts",
   "app/campaign-runtime.ts",
   "app/capacity-policy.ts",

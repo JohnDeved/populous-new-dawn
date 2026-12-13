@@ -1,5 +1,6 @@
 // Browser integration for native type-3 message motion and native screen-parameterized strip geometry.
 import assert from 'node:assert/strict'
+import { assertFrame } from './local-render/notification-tabs.mjs'
 import { chromium } from '@playwright/test'
 import { openGame, settleOpeningMessages } from './browser-game.mjs'
 
@@ -85,8 +86,20 @@ try {
     await page.locator('.campaign-messages summary img').first().getAttribute('src'),
     '/original/message.png'
   )
-  await page.locator('.campaign-messages summary').first().click()
+  const summaries = page.locator('.campaign-messages summary')
+  const checkFrame = async (slot, state) => {
+    const summary = summaries.nth(slot)
+    const { width, height } = messages[slot]
+    const png = await summary.screenshot()
+    await assertFrame(page, png, state, width, height, 1, '/original/message.png')
+  }
+  await summaries.first().hover()
+  await checkFrame(0, 'hover')
+  await summaries.first().click()
   await page.getByText(/Single Shot Landbridge/).waitFor()
+  await summaries.nth(1).hover()
+  await checkFrame(0, 'held')
+  await checkFrame(1, 'normal')
   const popup = await page.locator('.campaign-messages details').first().locator('div').evaluate(node => {
     const rect = node.getBoundingClientRect()
     return { top: rect.top, bottom: rect.bottom, height: rect.height, viewport: innerHeight }
