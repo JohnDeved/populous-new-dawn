@@ -4,6 +4,7 @@ import { buildingInsidePoint, buildingPose } from './building-shapes.ts'
 import { browserPosition, effect, nativePosition, type Point } from './model.ts'
 import { ownedSwampAt } from './swamp-removal.ts'
 import { retainedBuildingPanel } from './building-panels.ts'
+import { buildingControlEnabled, buildingControls, isBuildingControl } from './building-focus.ts'
 import { SPELLS } from './world-rules.ts'
 import { spellHudVisibility } from './spell-visibility.ts'
 import type { Spell } from './world-types.ts'
@@ -154,11 +155,9 @@ function hudTooltipText(scene: GameScene, control: string | null) {
       return strings[755]
     case 'followers':
       return strings[756]
-    case 'hut':
-      return strings[768]
-    case 'guardPost':
-      return scene.world.unlockedGuardPost ? strings[776] : ''
   }
+  if (isBuildingControl(control))
+    return buildingControlEnabled(scene.world, control) ? strings[buildingControls[control][0]] : ''
   const spell = SPELLS.find(s => s.id === control)
   if (!spell) return null
   const visibility = spellHudVisibility(scene.world, spell)

@@ -1,6 +1,6 @@
 'use client'
 
-import { focusBuildingControl } from './building-focus.ts'
+import { buildingControlEnabled, focusBuildingControl, isBuildingControl } from './building-focus.ts'
 import { BuildingIcon, GuardPostIcon } from './building-icon'
 import { bindHudPress } from './hud-press'
 
@@ -993,7 +993,7 @@ export default function Home() {
   function onBuildingFocus(event: PointerEvent<HTMLButtonElement>) {
     if (event.button !== 2 || event.currentTarget.disabled) return
     const kind = event.currentTarget.dataset.tooltipHud
-    if (kind !== 'hut' && kind !== 'guardPost') return
+    if (!isBuildingControl(kind)) return
     event.preventDefault()
     const scene = engine.current
     if (
@@ -1012,26 +1012,12 @@ export default function Home() {
     onContextMenu: (event: MouseEvent<HTMLButtonElement>) => event.preventDefault(),
   }
   function buildingButtonState(id: (typeof BUILDINGS)[number]['id']) {
-    // Mission 22 withholds model 1. An absent knowledge field is distinct.
-    if (id === 'hut' && world.unlockedHut === false)
+    if (!isBuildingControl(id) || !buildingControlEnabled(world, id))
       return { disabled: true, onContextMenu: buildingFocusEvents.onContextMenu }
-    if (id === 'hut')
-      return {
-        ...buildingFocusEvents,
-        'data-tooltip-hud': 'hut',
-        'aria-describedby': 'hut-hud-instructions',
-      }
-    const disabled =
-      (id === 'camp' && !world.unlockedCamp) ||
-      (id === 'tower' && !world.unlockedTower) ||
-      (id === 'temple' && !world.unlockedTemple) ||
-      (id === 'spyHut' && !world.unlockedSpyHut) ||
-      (id === 'firewarriorHut' && !world.unlockedFirewarriorHut) ||
-      (id === 'boatHouse' && !world.unlockedBoatHouse) ||
-      (id === 'balloonHut' && !world.unlockedBalloonHut)
     return {
-      disabled,
-      'aria-description': disabled ? undefined : 'With battlefield focus, Space rotates the plan.',
+      ...buildingFocusEvents,
+      'data-tooltip-hud': id,
+      'aria-describedby': `${id}-hud-instructions`,
     }
   }
   function followerControl(model: number, category?: FollowerTask, vehicle?: TransportKind) {
@@ -1865,9 +1851,12 @@ export default function Home() {
                   onBlur={() => setHover(null)}
                 >
                   <BuildingIcon kind={b.id} />
-                  {b.id === 'hut' && world.unlockedHut !== false && (
-                    <span id="hut-hud-instructions" className="sr-only">
-                      With battlefield focus, Space rotates the plan. Right-click to focus on your huts.
+                  {isBuildingControl(b.id) && buildingControlEnabled(world, b.id) && (
+                    <span id={`${b.id}-hud-instructions`} className="sr-only">
+                      With battlefield focus, Space rotates the plan.{' '}
+                      {b.id === 'hut'
+                        ? 'Right-click to focus on your huts.'
+                        : 'Right-click to focus on your buildings of this type.'}
                     </span>
                   )}
                   {b.id === 'hut' && world.tutorialHighlight === 2 && (

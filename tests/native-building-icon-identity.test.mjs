@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { evaluatePage } from './support/follower-nearby-page.mjs'
 import { BUILDINGS } from '../app/world-rules.ts'
+import { buildingControlEnabled, isBuildingControl } from '../app/building-focus.ts'
 import { buildingModel } from '../app/building-shapes.ts'
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
@@ -37,7 +38,8 @@ test('eight normal icons match independent native descriptor bytes, not placehol
 // The full Page/world-rules/CSS hashes were a one-time #838 patch audit.
 // Later reviewed owners legitimately change those files. Exercise the current
 // palette's identity, availability and mode callback instead of freezing them.
-function assertPalette(page) {
+const descriptionId = `id={\`\${b.id}-hud-instructions\`}`
+function assertPalette(page, available = buildingControlEnabled) {
   assert.equal(page.split("import { BuildingIcon, GuardPostIcon } from './building-icon'").length, 2)
   const start = page.indexOf('{BUILDINGS.map(b => (')
   const end = page.indexOf("{tab === 'followers'", start)
@@ -45,14 +47,14 @@ function assertPalette(page) {
   const card = page.slice(start, end)
   assert.equal(card.split('<BuildingIcon kind={b.id} />').length, 2)
   assert.doesNotMatch(card, /<HudSprite\b/)
-  const state = page.match(/  function buildingButtonState\([\s\S]*?\n  \}/)
+  const state = page.match(/ {2}function buildingButtonState\([\s\S]*?\n {2}\}/)
   assert.equal(card.split('{...buildingButtonState(b.id)}').length, 2)
   const pressed = card.match(/aria-pressed=\{([^\n]+)\}/)
   const click = card.match(/onClick=\{event =>\s*store\.change\(w => \{([\s\S]*?)\}\)/)
   assert.ok(state && pressed && click, 'current palette owners are present')
   const world = {}
   const buildingFocusEvents = { onPointerDown() {} }
-  const button = evaluatePage(state[0], { world, buildingFocusEvents })
+  const button = evaluatePage(state[0], { world, buildingFocusEvents, buildingControlEnabled: available, isBuildingControl })
   // Mission 22 explicitly withholds model 1. Missing knowledge remains distinct.
   world.unlockedHut = false
   const unavailable = button('hut')
@@ -76,15 +78,19 @@ function assertPalette(page) {
     const initial = button(building.id)
     assert.equal(initial.disabled ?? false, building.id !== 'hut')
     assert.equal(initial['aria-description'], undefined)
-    if (unlock[building.id]) world[unlock[building.id]] = true
+    if (unlock[building.id]) {
+      assert.equal(initial['aria-describedby'], undefined)
+      assert.equal(initial['data-tooltip-hud'], undefined)
+      assert.equal(initial.onPointerDown, undefined)
+      world[unlock[building.id]] = true
+    }
     const enabled = button(building.id)
     assert.equal(enabled.disabled ?? false, false)
-    if (building.id === 'hut') {
-      assert.equal(enabled['aria-describedby'], 'hut-hud-instructions')
-      assert.equal(enabled['data-tooltip-hud'], 'hut')
-    } else {
-      assert.equal(enabled['aria-description'], 'With battlefield focus, Space rotates the plan.')
-    }
+    assert.equal(enabled['aria-describedby'], `${building.id}-hud-instructions`)
+    assert.equal(enabled['data-tooltip-hud'], building.id)
+    assert.equal(enabled.onPointerDown, buildingFocusEvents.onPointerDown)
+    assert.ok(card.includes(descriptionId))
+    assert.match(card, /With battlefield focus, Space rotates the plan\./)
     for (const mode of [null, building.id, 'blast']) {
       assert.equal(isPressed(building, { mode }), mode === building.id)
       for (const shiftKey of [false, true]) {
@@ -100,14 +106,18 @@ function assertPalette(page) {
 test('current building palette retains native icon identity, availability and mode selection', () => {
   const page = read('app/page.tsx')
   assertPalette(page)
+  for (const forced of ['hut', 'tower']) {
+    assert.throws(() => assertPalette(page, (w, id) => id === forced || buildingControlEnabled(w, id)))
+  }
   for (const [before, after] of [
     ['<BuildingIcon kind={b.id} />', '<BuildingIcon kind="hut" />'],
     ['aria-pressed={world.mode === b.id}', "aria-pressed={world.mode === 'hut'}"],
     ['w.mode = w.mode === b.id ? null : b.id', 'w.mode = null'],
-    ["(id === 'tower' && !world.unlockedTower)", 'false'],
-    ['world.unlockedHut === false', 'false'],
     ['{...buildingButtonState(b.id)}', "{...buildingButtonState('hut')}"],
-    ["'aria-description': disabled ? undefined", "'aria-description': disabled ? 'locked'"],
+    ["'data-tooltip-hud': id,", "'data-tooltip-hud': 'hut',"],
+    ['return { disabled: true, onContextMenu: buildingFocusEvents.onContextMenu }',
+      "return { disabled: true, 'aria-description': 'locked' }"],
+    [descriptionId, 'id="wrong"'],
   ]) {
     assert.equal(page.split(before).length, 2, 'negative control targets one current owner')
     assert.throws(() => assertPalette(page.replace(before, after)))

@@ -38,6 +38,14 @@ STUBS = (
 )
 
 
+BUILDING_MODELS = (4, 7, 5, 6, 8, 13, 15)
+
+
+def building_center(slot):
+    i = slot - 23
+    return 24 + 46 * (i % 2), 231 + 54 * (i // 2)
+
+
 def check_building_focus(cpu, read, write, pointer):
     """Use the allocated Buildings panel. Supply lists and intercept panel and side effects."""
     events = []
@@ -62,7 +70,7 @@ def check_building_focus(cpu, read, write, pointer):
         for phase, down in enumerate((0, 1, 1, 0)):
             events.clear()
             write(0x59cd84, 'I', down)
-            assert pointer(24, 231 if slot == 23 else 447, 0) == slot
+            assert pointer(*building_center(slot), 0) == slot
             if phase != 1 or expected is None:
                 assert not events, events
                 continue
@@ -112,6 +120,31 @@ def check_building_focus(cpu, read, write, pointer):
     press(23, 2)
     press(31, 1841)  # age zero is eligible on wrap
     press(23, 1)
+
+    # Supplied interleaved class-2 list. Each kind has its own cursor.
+    for slot in range(24, 31):
+        press(slot)  # No matching building yet.
+    head = obj(3)
+    for j in (1, 2, 3):
+        for i, model in enumerate(BUILDING_MODELS, 1):
+            head_new = add(10 * i + j, 2, model, 2, 1024 * j + 256, 2048 * j + 256)
+            write(head_new + 8, 'I', head)
+            head = head_new
+    write(0x89da4d, 'I', head)
+    for target in (1, 3, 2, 1):
+        for i in range(1, 8):
+            write(0x89d1ec, 'HH', 256, 256)
+            press(23 + i, 10 * i + target)
+
+    # Invalidate the cached tower before unlinking it. Supply the new camera
+    # position at tower 12. This tests reacquisition, not destruction.
+    tower_cursor = 0x5f0828 + 4 * 2
+    assert read(tower_cursor, 'H') == 11
+    write(obj(11) + 0x0c, 'I', read(obj(11) + 0x0c) | 1)
+    write(obj(21) + 8, 'I', obj(3))
+    write(0x89d1ec, 'HH', 2304, 4352)
+    press(24, 12)
+    assert read(tower_cursor, 'H') == 12
 
 
 def discover_rewards(raw, read, write, call):
@@ -324,6 +357,19 @@ def run(executable, inputs, case, *, balanced=False):
         for slot, x, y, text in controls:
             results = tabs if y == 98 else buildings_help
             results.append(check_help(slot, x, y, text))
+        if case == 'click':
+            for slot in range(24, 31):
+                buildings_help.append(check_help(slot, *building_center(slot), None))
+            # Reopen the panel after supplying the seven missing knowledge bits.
+            for x, slot in ((47, 4), (16, 5)):
+                if slot == 5:
+                    bits = sum(1 << model for model in BUILDING_MODELS)
+                    write(0x96070e, 'I', read(0x96070e) | bits)
+                for down in (0, 1, 0):
+                    assert pointer(x, 98, down) == slot
+                call(0x44ac00)
+            for slot in range(23, 32):
+                buildings_help.append(check_help(slot, *building_center(slot), 768 + slot - 23))
         if balanced:
             for slot, left, top, right, bottom, _ in before['slots']:
                 text = {38: 814, 33: 834, 32: 834}.get(slot)

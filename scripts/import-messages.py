@@ -46,6 +46,13 @@ hud_tooltips = {
     755: 'Spells Panel: Available spells.',
     756: 'Follower Panel: Shows your Followers and their tasks.',
     768: 'Hut: {}select. |}zoom to Huts.',
+    769: 'Guard Tower: {}select. |}zoom to Guard Towers.',
+    770: 'Warrior Training Hut: {}select. |}zoom to Warrior Training Huts.',
+    771: 'Temple: {}select. |}zoom to Temples.',
+    772: 'Spy Training Hut: {}select. |}zoom to Spy Training Huts.',
+    773: 'Firewarrior Training Hut: {}select. |}zoom to Firewarrior Training Huts.',
+    774: 'Boat House: {}select. |}zoom to Boat Houses.',
+    775: 'Balloon Hut: {}select. |}zoom to Balloon Huts.',
     776: 'Guard Post: {}select. |}zoom to Guard Posts.',
     **{number: name + ': {}select. |}toggle on/off.' for number, name in enumerate((
         'Blast', 'Lightning', 'Tornado', 'Swarm', 'Invisibility', 'Hypnotise',

@@ -55,7 +55,7 @@ def consume(cpu,address,size,user):
     cpu.reg_write(UC_X86_REG_ESP,sp+(28 if address==0x47dc50 else 4))
 for address in (0x4a24c0,0x516170,0x47dc50):cpu.hook_add(UC_HOOK_CODE,consume,begin=address,end=address)
 strings=json.loads((ROOT/'app/original-tooltips.json').read_text())['strings']
-controls = {'--hud-tabs': (754, 755, 756), '--hud-buildings': (768, 776),
+controls = {'--hud-tabs': (754, 755, 756), '--hud-buildings': range(768, 777),
             '--hud-spells': range(814, 835)}
 ids = controls.get(sys.argv[2]) if len(sys.argv) == 3 else None
 cases=[]

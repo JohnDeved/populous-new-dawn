@@ -24,6 +24,13 @@ with tempfile.TemporaryDirectory() as directory:
     strings = [''] * 835
     strings[754:757] = ["Buildings Panel: Available buildings.","Spells Panel: Available spells.","Follower Panel: Shows your Followers and their tasks."]
     strings[768] = 'Hut: {}select. |}zoom to Huts.'
+    strings[769] = 'Guard Tower: {}select. |}zoom to Guard Towers.'
+    strings[770] = 'Warrior Training Hut: {}select. |}zoom to Warrior Training Huts.'
+    strings[771] = 'Temple: {}select. |}zoom to Temples.'
+    strings[772] = 'Spy Training Hut: {}select. |}zoom to Spy Training Huts.'
+    strings[773] = 'Firewarrior Training Hut: {}select. |}zoom to Firewarrior Training Huts.'
+    strings[774] = 'Boat House: {}select. |}zoom to Boat Houses.'
+    strings[775] = 'Balloon Hut: {}select. |}zoom to Balloon Huts.'
     strings[776] = 'Guard Post: {}select. |}zoom to Guard Posts.'
     strings[814] = 'Blast: {}select. |}toggle on/off.'
     strings[815] = 'Lightning: {}select. |}toggle on/off.'
@@ -49,12 +56,12 @@ with tempfile.TemporaryDirectory() as directory:
     run()
     expected = {**original, 'strings': {**original['strings'], '814': strings[814]}}
     assert json.loads(output.read_text()) == expected
-    for number in (754, 755, 756, 768, 776, 815, 831, 834):
+    for number in (754, 755, 756, *range(768, 777), 815, 831, 834):
         run(str(number))
         expected['strings'][str(number)] = strings[number]
         assert json.loads(output.read_text()) == expected
     saved = output.read_bytes()
-    for number in (754, 755, 756, 768, 776, 815, 831, 834):
+    for number in (754, 755, 756, *range(768, 777), 815, 831, 834):
         run(str(number))
         assert output.read_bytes() == saved
     run()

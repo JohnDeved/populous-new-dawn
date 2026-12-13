@@ -186,3 +186,40 @@ instructions and dismissal, including Mission 16 after Save, reload and
 Load. The named Lightning and Bloodlust views use F9 unlocks only after
 the campaign observations. Their ordinary acquisition, exact elapsed
 dwell time and other languages remain outside this check.
+
+## Building guidance and focus across the panel (#457)
+
+Use All Missions → Mission 16 → Buildings for all nine controls. On
+[the baseline](https://github.com/JohnDeved/populous-new-dawn/issues/457#issuecomment-7682806147),
+buttons between Hut and Guard Post showed no help after 38–40 turns.
+In Mission 5 the first right press on Guard Tower left the camera at
+(65334,262) after 17 turns. The nearest owned tower was at (56093,5343).
+
+Run the HUD probe above with the same executable and Mission 1 inputs.
+Slots 24–30 request no text. Supply permanent building knowledge for
+models 4, 7, 5, 6, 8, 13 and 15 at 0096070e and reopen Buildings.
+The nine centers now request English 768–776 in slot order.
+The seven new strings come from the scoped importer above. Use
+`python -B scripts/check-native-tooltip-layout.py <game>/d3dpoptb.exe --hud-buildings`
+to compare all nine across seven sizes. The reference bitmaps use the
+original English glyphs without the frame.
+
+The camera and panel observations use the same boundaries as Hut above.
+With no matching objects there are no requests. With three supplied
+class-2 objects per model in one interleaved list, the first press
+chooses the nearest and subsequent presses follow list order with wrap.
+The probe alternates between all seven buttons after each press.
+Each visits 1, 3, 2, 1 within its own group. 0040abe0 stores the index
+per model at 005f0828. It rejects a cached tower with bit 0 of object
++0x0c set and reacquires the nearest remaining tower. Simply unlinking
+a still-valid cached object produced an invalid read at 0040accb in an
+exploratory fixture. The probe supplies the invalidation bit. The real
+destruction sequence and exact list order after transfers remain open.
+
+Run `scripts/local-render/building-guidance.mjs` via the local harness at
+1024×768. It checks all nine Mission 16 help bitmaps, labels, placement
+and dismissal. Mission 5 checks five camera destinations while holding
+and after releasing the right button, including both towers and wrap.
+The training hut and temple also open retained inspection records.
+The existing panel eligibility rules still apply. The camera test does
+not establish original panel rendering for the other building types.
