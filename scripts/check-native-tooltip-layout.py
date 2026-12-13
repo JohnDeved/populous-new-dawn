@@ -1,5 +1,5 @@
 """Compare the native English tooltip controller and bitmap submissions.
-Usage: python scripts/check-native-tooltip-layout.py /path/to/d3dpoptb.exe [--record | --hud-tabs | --hud-buildings]
+Usage: python scripts/check-native-tooltip-layout.py /path/to/d3dpoptb.exe [--record | --hud-tabs | --hud-buildings | --hud-spells]
 Only the window/raster queue and loaded sprite-bank lookup are supplied.
 """
 import hashlib, importlib.util, json, struct, subprocess, sys
@@ -55,7 +55,8 @@ def consume(cpu,address,size,user):
     cpu.reg_write(UC_X86_REG_ESP,sp+(28 if address==0x47dc50 else 4))
 for address in (0x4a24c0,0x516170,0x47dc50):cpu.hook_add(UC_HOOK_CODE,consume,begin=address,end=address)
 strings=json.loads((ROOT/'app/original-tooltips.json').read_text())['strings']
-controls = {'--hud-tabs': (754, 755, 756), '--hud-buildings': (768, 776)}
+controls = {'--hud-tabs': (754, 755, 756), '--hud-buildings': (768, 776),
+            '--hud-spells': range(814, 835)}
 ids = controls.get(sys.argv[2]) if len(sys.argv) == 3 else None
 cases=[]
 texts=list(dict.fromkeys(strings.values())) + ['A'*140, 'One-two,three.four:five;six seven  eight ', '   Longword'*20]
@@ -69,7 +70,7 @@ for i,text in enumerate(texts):
     # Tribal formatting belongs to the existing name/tooltip checks.
     text=text.replace('%s','Dakini')
     sizes=[(640,480),(1440,1000)]
-    if '{}' in text or i<3:sizes += [(800,600),(800,601),(1920,1080)]
+    if ids or '{}' in text or i<3:sizes += [(800,600),(800,601),(1920,1080)]
     if ids:
         sizes += [(1024,768), (1440,900)]
     for width,height in sizes:
@@ -89,7 +90,9 @@ js="""import {tooltipLayout} from './app/tooltip-layout.ts';let s='';for await(c
 console.log(JSON.stringify(JSON.parse(s).map(c=>tooltipLayout(c.text,...c.screen))));"""
 r=subprocess.run(['node','--input-type=module','-e',js],input=json.dumps(cases),capture_output=True,text=True,cwd=ROOT)
 assert r.returncode==0,r.stderr
-for case,actual in zip(cases,json.loads(r.stdout)):
+rendered=json.loads(r.stdout)
+assert len(rendered)==len(cases)
+for case,actual in zip(cases,rendered):
     assert actual=={k:case[k] for k in ('width','height','draws')},(case,actual)
 if ids:
     for case in cases:

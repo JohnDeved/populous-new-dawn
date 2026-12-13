@@ -22,7 +22,8 @@ try {
   }))
   assert.equal(await page.locator('.spell-card[data-tooltip-hud][title]').count(),0,'no browser tooltip over bitmap controls')
   const charge='Blast · Right-click to pause or resume charging · Ctrl: charge only this · Shift: all'
-  assert.deepEqual((await roster()).map(([description,,disabled])=>[description,disabled]),[[charge,'false'],['Undiscovered spell','true'],['Undiscovered spell','true']])
+  const unknown = ['This spell is not available yet.', 'Undiscovered spell', 'true']
+  assert.deepEqual(await roster(), [[charge, 'Blast, 4 shots', 'false'], unknown, unknown])
   // Stock wins over the placeholder and exposes 004c2fe0 mana-cost ordering.
   await page.evaluate(()=>{const s=window.testScene;s.world.shots.bridge=1;s.world.shots.lightning=1;s.onChange()})
   await page.waitForFunction(()=>document.querySelectorAll('.spell-card[aria-disabled="false"]').length===3)

@@ -4,6 +4,9 @@ import { buildingInsidePoint, buildingPose } from './building-shapes.ts'
 import { browserPosition, effect, nativePosition, type Point } from './model.ts'
 import { ownedSwampAt } from './swamp-removal.ts'
 import { retainedBuildingPanel } from './building-panels.ts'
+import { SPELLS } from './world-rules.ts'
+import { spellHudVisibility } from './spell-visibility.ts'
+import type { Spell } from './world-types.ts'
 import {
   stepTooltip,
   showRouteTooltip,
@@ -117,6 +120,30 @@ function hudOwner(scene: GameScene, element: Element) {
   return owner
 }
 
+// English IDs requested by 0044b130. The last four models are not in ID order.
+const spellHelp = {
+  blast: 814,
+  lightning: 815,
+  tornado: 816,
+  swarm: 817,
+  invisibility: 818,
+  hypnotise: 819,
+  firestorm: 820,
+  ghostArmy: 821,
+  erosion: 822,
+  swamp: 823,
+  bridge: 824,
+  angel: 825,
+  earthquake: 826,
+  flatten: 827,
+  volcano: 828,
+  convertWild: 829,
+  shield: 830,
+  teleport: 831,
+  armageddon: 832,
+  bloodlust: 833,
+} as const satisfies Record<Spell, number>
+
 // 0044b130 dispatches the same tab help whether the panel is open or closed.
 function hudTooltipText(scene: GameScene, control: string | null) {
   const { strings } = tooltipPalette
@@ -131,17 +158,12 @@ function hudTooltipText(scene: GameScene, control: string | null) {
       return strings[768]
     case 'guardPost':
       return scene.world.unlockedGuardPost ? strings[776] : ''
-    case 'blast': {
-      const player = scene.world.manaWorld.playerTribe,
-        owner = scene.world.manaTribes[player]?.spellOwner ?? player,
-        available =
-          !!(scene.world.manaWorld.spells[owner]?.available & (1 << 2)) ||
-          !!(scene.world.shots.blast & 15)
-      return available ? strings[814] : ''
-    }
-    default:
-      return null
   }
+  const spell = SPELLS.find(s => s.id === control)
+  if (!spell) return null
+  const visibility = spellHudVisibility(scene.world, spell)
+  if (visibility === 'hidden') return ''
+  return strings[visibility === 'undiscovered' ? 834 : spellHelp[spell.id]]
 }
 
 export function publishTooltipInput(

@@ -47,7 +47,13 @@ hud_tooltips = {
     756: 'Follower Panel: Shows your Followers and their tasks.',
     768: 'Hut: {}select. |}zoom to Huts.',
     776: 'Guard Post: {}select. |}zoom to Guard Posts.',
-    814: 'Blast: {}select. |}toggle on/off.',
+    **{number: name + ': {}select. |}toggle on/off.' for number, name in enumerate((
+        'Blast', 'Lightning', 'Tornado', 'Swarm', 'Invisibility', 'Hypnotise',
+        'Firestorm', 'Ghost Army', 'Erode', 'Swamp', 'Land Bridge', 'Angel Of Death',
+        'Earthquake', 'Flatten', 'Volcano', 'Convert', 'Magical Shield', 'Teleport',
+        'Armageddon', 'Bloodlust',
+    ), 814)},
+    834: 'This spell is not available yet.',
 }
 
 # Import a newly source-bound HUD description without regenerating unrelated

@@ -46,11 +46,14 @@ export function spellHudPermanent(world: VisibilityWorld, spell: SpellDescriptor
 export function spellHudVisibility(
   world: VisibilityWorld,
   spell: SpellDescriptor,
-  undiscovered = undiscoveredSpellModels(world)
+  undiscovered?: ReadonlySet<number>
 ): SpellHudVisibility {
   const stock = world.shots[spell.id] & 15,
     permanent = spellHudPermanent(world, spell)
-  if (!permanent && !stock) return undiscovered.has(spell.model) ? 'undiscovered' : 'hidden'
+  if (!permanent && !stock)
+    return (undiscovered ?? undiscoveredSpellModels(world)).has(spell.model)
+      ? 'undiscovered'
+      : 'hidden'
 
   return world.manaWorld.gameFlags & 32 ? 'visible-disabled' : 'visible'
 }

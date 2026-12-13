@@ -21,11 +21,14 @@ with tempfile.TemporaryDirectory() as directory:
     exe = bytearray(128)
     struct.pack_into('<I', exe, 60, 64)
     (root / 'd3dpoptb.exe').write_bytes(exe)
-    strings = [''] * 815
+    strings = [''] * 835
     strings[754:757] = ["Buildings Panel: Available buildings.","Spells Panel: Available spells.","Follower Panel: Shows your Followers and their tasks."]
     strings[768] = 'Hut: {}select. |}zoom to Huts.'
     strings[776] = 'Guard Post: {}select. |}zoom to Guard Posts.'
     strings[814] = 'Blast: {}select. |}toggle on/off.'
+    strings[815] = 'Lightning: {}select. |}toggle on/off.'
+    strings[831] = 'Teleport: {}select. |}toggle on/off.'
+    strings[834] = 'This spell is not available yet.'
     lang = ('\0'.join(strings) + '\0').encode('utf-16le')
     (root / 'language/lang00.dat').write_bytes(lang)
     digest = hashlib.sha256(exe).hexdigest()
@@ -46,12 +49,12 @@ with tempfile.TemporaryDirectory() as directory:
     run()
     expected = {**original, 'strings': {**original['strings'], '814': strings[814]}}
     assert json.loads(output.read_text()) == expected
-    for number in (754, 755, 756, 768, 776):
+    for number in (754, 755, 756, 768, 776, 815, 831, 834):
         run(str(number))
         expected['strings'][str(number)] = strings[number]
         assert json.loads(output.read_text()) == expected
     saved = output.read_bytes()
-    for number in (754, 755, 756, 768, 776):
+    for number in (754, 755, 756, 768, 776, 815, 831, 834):
         run(str(number))
         assert output.read_bytes() == saved
     run()
@@ -69,7 +72,7 @@ with tempfile.TemporaryDirectory() as directory:
         assert output.read_bytes() == before
     output.write_bytes(saved)
     try:
-        run('815')
+        run('835')
     except ValueError:
         pass
     else:
