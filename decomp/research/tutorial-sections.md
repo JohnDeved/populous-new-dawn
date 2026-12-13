@@ -153,4 +153,45 @@ Common placement, visual allocation, removal, sound and terrain notifications
 are intercepted in this control. It does not establish mixed-object scheduling,
 person processing or native rendered terrain. The [browser replay](https://github.com/JohnDeved/populous-new-dawn/pull/1606)
 uses the two visible Braves to verify selection and the target of the order.
-The outcome branches at 881 and marker 3 remain open.
+
+## From the Brave result to the Warrior prompt
+
+Run the same training probe above. Its second bounded 0048c6b0 fragment
+uses CPSCR057 words [340,343) and [760,936), state 2 and a supplied clock
+starting at 1920. Supply the Blue and Red Brave counts in their tribe
+records at offset 0xa2b. Intercept 0048cc60 and advance the command cursor.
+
+| Blue | Red | Requests at turn 1935 |
+| --- | --- | --- |
+| 1 | 1 | none, stay in 2 |
+| 0 | 0 | none, stay in 2 |
+| 1 | 0 | marker 3, message 43, 1187, 1180 |
+| 0 | 1 | message 44, 1187, 1180, marker 3 |
+
+Both results enter state 3. Direct 0048cc60 calls at words 895 and 929
+reach 004fbf40 at marker (70,104). With the coarse cell empty, flags
+stay at 1. Supplying the reference to slot 110 changes them to 3.
+A [separate four-phase control](https://github.com/JohnDeved/populous-new-dawn/issues/8#issuecomment-7666071259)
+at 004fb270 requested these links in order, intercepting allocation,
+copying, first visits, deletion, reference checks and presentation.
+
+| Slot | Request |
+| --- | --- |
+| 124 | Flatten |
+| 104, 103, 114 | Three Red Braves |
+| 105 | Blue Warrior |
+| 88, 90, 89 | Erosion |
+
+With one Blue Warrior supplied and the Red count increased by three on
+turn 1936, the next visit at 1951 requests the tour at (58,106) with angle
+1456. At 1999 message 45 and 1187 follow. The state 3 test precedes the
+result block, so the camera cannot start on the result visit. In a separate
+control, leaving Red at zero after a win immediately advanced to markers
+4 and 70 and message 46 on the next visit.
+
+The browser binding omits words [825,879) pending the Warrior outcome and
+the next linked releases. The native controls establish command scheduling
+given counts. They do not measure combat, live population updates, the
+rendered camera or the terrain sequence on this island. The store regression
+replays both fight outcomes from one current-format save, including reloads
+after release and on either side of the instruction.

@@ -6,6 +6,12 @@ import { createWorship, worshipLinks } from './worship.ts'
 
 type ObjectRecord = Mission['level']['objects'][number]
 
+export const tutorialLessons = new Map([
+  [112, 'Tutorial training trigger'],
+  [113, 'Tutorial Brave trigger'],
+  [110, 'Tutorial Warrior trigger'],
+])
+
 export function tutorialObelisk(w: World, head: ObjectRecord): Shrine {
   const settings = head.settings!,
     worship = createWorship(settings)
@@ -82,7 +88,7 @@ export function validTutorialTemplates(w: World) {
   }
   // Each lesson forces and consumes its trigger within a single turn.
   const spent = new Set<number>()
-  for (const slot of [112, 113]) {
+  for (const slot of tutorialLessons.keys()) {
     const triggers = w.shrines.filter(s => s.triggerSlot === slot)
     if (triggers.length !== 1) return false
     const [trigger] = triggers
@@ -108,7 +114,20 @@ export function validTutorialTemplates(w: World) {
     training = w.ai?.variables?.[37]
   // CPSCR057 reads the Obelisk's remaining use into v1 before training.
   // After the second marker, v1 stays zero until the prompt sets it to 2.
-  if (state !== 0 && state !== (spent.has(113) ? 2 : 1)) return false
+  if (spent.has(110)) {
+    if (!spent.has(113) || state !== 3) return false
+  } else if (state !== 0 && state !== (spent.has(113) ? 2 : 1)) return false
+  // The Warrior camera starts one visit after marker 3. Message 45
+  // advances both counters together on the third subsequent visit.
+  const camera = w.ai.variables[23],
+    delay = w.ai.variables[57]
+  if (camera === 0) {
+    if (delay !== 0) return false
+  } else if (
+    !spent.has(110) ||
+    !(camera === 1 ? [0, 1, 2].includes(delay) : camera === 2 && delay === 3)
+  )
+    return false
   if (
     !Number.isInteger(training) ||
     training < 0 ||

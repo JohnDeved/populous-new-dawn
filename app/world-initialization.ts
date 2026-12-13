@@ -20,7 +20,7 @@ import { short } from './native-math.ts'
 import { addUnit, breedingWork, createWorldState } from './world-state.ts'
 import { isShaman, SPELLS, TURNS_PER_SECOND } from './world-rules.ts'
 import { missionData, tutorialLevel } from './mission-data.ts'
-import { tutorialObelisk } from './tutorial-obelisks.ts'
+import { tutorialLessons, tutorialObelisk } from './tutorial-obelisks.ts'
 import { createWorship, worshipLinks } from './worship.ts'
 import { worshipAppearanceModel } from './worship-appearance.ts'
 import { ordinaryWorshipSource } from './worship-acquisition-source.ts'
@@ -243,7 +243,7 @@ export function createWorld(missionNumber = 1, capacityMode: CapacityMode = 'cla
       })
     if (o.type === 6 && o.model === 6) {
       if (linkedObjectIds.has(o.index + 1)) continue
-      if (missionNumber === tutorialLevel && [2, 112, 113].includes(o.index)) {
+      if (missionNumber === tutorialLevel && (o.index === 2 || tutorialLessons.has(o.index))) {
         const worship = createWorship(o.settings!),
           linkedHead = linkedObjects(o).find(object => object.type === 6 && object.model === 6)
         w.shrines.push({
@@ -263,11 +263,7 @@ export function createWorld(missionNumber = 1, capacityMode: CapacityMode = 'cla
           z: o.z,
           kind: 'linkedEffects',
           linkedShrine: linkedHead && tutorialObelisk(w, linkedHead),
-          name: linkedHead
-            ? 'Tutorial Obelisk trigger'
-            : o.index === 112
-              ? 'Tutorial training trigger'
-              : 'Tutorial Brave trigger',
+          name: tutorialLessons.get(o.index) ?? 'Tutorial Obelisk trigger',
           progress: 0,
           duration: (worship.target * 4) / TURNS_PER_SECOND,
           uses: 0,

@@ -79,7 +79,7 @@ test('Tutorial countdown releases three choices once, then each section survives
   assert.equal(w.messages.slots[w.lastMessage].stringId, 535)
   assert.ok(await store.saveCheckpoint())
   const hub = disk
-  let beforeMarker
+  let beforeMarker, duel
   for (const [slot, visit, x, z, events] of [
     [44, 9, 29, -113, 7],
     [45, 12, -51, -117, 5],
@@ -89,6 +89,7 @@ test('Tutorial countdown releases three choices once, then each section survives
       read: async () => ({ checkpoint: structuredClone(hub), completed: [], incompatible: false }),
       write: async (_, value) => {
         if (slot === 44 && value.world.ai.variables[36] === 4) beforeMarker = structuredClone(value)
+        if (slot === 44 && value.world.ai.variables[1] === 2) duel = structuredClone(value)
         return true
       },
     })
@@ -226,6 +227,7 @@ test('Tutorial countdown releases three choices once, then each section survives
       w = await reload(branch)
       until(w, () => !terrainEffects().length)
       assert.equal(pair().length, 2)
+      assert.ok(await branch.saveCheckpoint())
       assert.equal(w.tutorialTemplates.length, 19)
     } else {
       assert.equal(head(w, 112).uses, 0)
@@ -239,9 +241,18 @@ test('Tutorial countdown releases three choices once, then each section survives
       ['shaman']
     )
   }
+  await checkBraveOutcome(duel, 0, 'red', 561)
+  await checkBraveOutcome(duel, 1, 'blue', 560)
+  await reject(duel, s => (s.ai.variables[1] = 3))
+  await reject(duel, s => (head(s, 110).reset = true))
   await reject(beforeMarker, s => (head(s, 113).reset = true))
   await reject(beforeMarker, s => (s.ai.variables[1] = 2))
   for (const mutate of [
+    s => s.shrines.splice(s.shrines.indexOf(head(s, 110)), 1),
+    s => s.shrines.push(structuredClone(head(s, 110))),
+    s => (head(s, 110).forced = true),
+    s => (s.ai.variables[23] = 1),
+    s => (s.ai.variables[57] = 1),
     s => (head(s, 112).reset = true),
     s => (s.ai.variables[37] = 9),
     s => delete s.tutorialTemplates,
@@ -269,6 +280,90 @@ test('Tutorial countdown releases three choices once, then each section survives
     s => (s.tutorialTemplates[0] = s.tutorialTemplates[1]),
   ]) {
     await reject(hub, mutate)
+  }
+  // One turn of player delay changes the combat random draws. Replay both
+  // outcomes from the same training save without removing either fighter.
+  async function checkBraveOutcome(start, delay, winner, message) {
+    let saved
+    const play = createGameStore({
+      read: async () => ({
+        checkpoint: structuredClone(start),
+        completed: [],
+        incompatible: false,
+      }),
+      write: async (_, value) => {
+        saved = structuredClone(value)
+        return true
+      },
+    })
+    assert.ok(await play.restoreCheckpoint())
+    assert.ok(play.loadCheckpoint())
+    play.resumeLoadedCheckpoint()
+    let world = play.getWorld()
+    const braves = () => world.units.filter(u => u.kind === 'brave')
+    const last = () => world.messages.slots[world.lastMessage]
+    const terrain = () => world.effects.filter(f => f.flatten || f.erosion)
+    const [attacker, defender] = braves()
+    for (let i = 0; i < delay; i++) tick(world, 1 / 12)
+    world.selected = [attacker.id]
+    assert.ok(command(world, defender))
+    until(world, () => braves().length === 1)
+    assert.equal(braves()[0].team, winner)
+    assert.equal(world.ai.variables[1], 2)
+    until(world, () => world.ai.variables[1] === 3)
+    const released = world.turn
+    assert.equal(last().stringId, message)
+    assert.equal(last().flags & 0x20200, 0x20200)
+    assert.equal(head(world, 110).uses, 1)
+    const pending = start.world.tutorialTemplates.filter(i => ![104, 103, 114, 105].includes(i))
+    assert.deepEqual(world.tutorialTemplates, pending)
+    assert.deepEqual(
+      world.units.filter(u => u.id > defender.id).map(u => [u.team, u.kind, u.x, u.z]),
+      [
+        ['red', 'brave', 47, -113],
+        ['red', 'brave', 47, -115],
+        ['red', 'brave', 47, -117],
+        ['blue', 'warrior', 55, -115],
+      ]
+    )
+    assert.deepEqual(
+      terrain().map(f => [f.kind, f.x, f.z, f.flatten?.remaining ?? f.erosion.remaining]),
+      [
+        ['flatten', 51, -115, 14],
+        ['erosion', 29, 115, 63],
+        ['erosion', 29, -135, 63],
+        ['erosion', 21, 119, 63],
+      ]
+    )
+    world = await reload(play)
+    await reject(saved, s => (s.ai.variables[1] = 2))
+    await reject(saved, s => (s.ai.variables[23] = 2))
+    await reject(saved, s => s.tutorialTemplates.push(105))
+    until(world, () => world.ai.variables[23] === 1)
+    assert.equal(world.turn - released, 16)
+    assert.deepEqual(
+      world.flyby.events.map(e => [e.kind, e.value, e.start, e.duration]),
+      [
+        [1, 27194, 1, 30],
+        [3, 51, 1, 15],
+        [2, 1456, 1, 30],
+        [3, 0, 16, 14],
+      ]
+    )
+    endTour(world)
+    until(world, () => world.ai.variables[57] === 2)
+    world = await reload(play)
+    until(world, () => world.ai.variables[23] === 2)
+    assert.equal(world.turn - released, 64)
+    assert.equal(world.ai.variables[57], 3)
+    assert.equal(last().stringId, 562)
+    world = await reload(play)
+    await reject(saved, s => (s.ai.variables[57] = 2))
+    for (let i = 0; i < 32; i++) tick(world, 1 / 12)
+    assert.equal(head(world, 110).uses, 1)
+    assert.equal(world.ai.variables[57], 3)
+    assert.deepEqual(world.tutorialTemplates, pending)
+    assert.equal(terrain().length, 0)
   }
   async function reject(saved, mutate) {
     const invalid = structuredClone(saved)
