@@ -962,8 +962,9 @@ export function campaignRules(w: World) {
             // Obelisk tour and the later advanced Tutorial instruction.
             ...script.codes.slice(1643, 1647),
             ...script.codes.slice(1659, 1840),
-            // Third section moves to the Stone Head and opens the spell panel.
-            ...script.codes.slice(2487, 2542),
+            // Sample the Stone Head before opening the spell panel.
+            // The third empty visit moves the camera to the Guard Tower.
+            ...script.codes.slice(2438, 2542),
             // Original overview sample plus the stage 0→4 opening camera lessons.
             ...script.codes.slice(2547, 2573),
             // Stage 6 opens the mode-3 worship lesson with message 150 and stage 9.
@@ -1218,7 +1219,7 @@ export function campaignRules(w: World) {
     boundCampaignScript.codes = [12, 1003, ...script.codes.slice(621, 706), 1004, 1019]
   }
   // ponytail: bind reviewed statements with their original enclosing conditions and real hosts.
-  const { 13: previousLesson } = w.ai.variables
+  const { 13: previousLesson, 34: previousUses } = w.ai.variables
   runScript(boundCampaignScript, w.ai, {
     turn: w.turn,
     tribe,
@@ -1228,6 +1229,7 @@ export function campaignRules(w: World) {
   // v16 moves on reminders and v15 only holds the most recent sample.
   // Keep the transition turns for checkpoint validation after message dismissal.
   if (w.outcome.level === tutorialLevel) {
+    if (previousUses === 1 && w.ai.variables[34] === 0) w.tutorialStoneRead = w.turn
     if (previousLesson === 5 && w.ai.variables[13] === 6) w.tutorialHousing = { built: w.turn }
     if (previousLesson === 6 && w.ai.variables[13] === 7 && w.tutorialHousing)
       w.tutorialHousing.occupied = w.turn
