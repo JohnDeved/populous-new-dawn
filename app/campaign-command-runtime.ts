@@ -42,7 +42,7 @@ import { nativePersonModel } from './live-combat.ts'
 import { selectionPeople, unitAnimationSource } from './selection-runtime.ts'
 import { buildingCounterattack } from './live-building-combat.ts'
 import { appendLiveOrders } from './live-movement.ts'
-import { emptyPersonOrder } from './person-orders.ts'
+import { currentPersonOrder, emptyPersonOrder } from './person-orders.ts'
 import { route } from './live-command.ts'
 import { nativePosition } from './world-terrain-runtime.ts'
 import { nativeCellPoint } from './world-coordinates.ts'
@@ -137,12 +137,14 @@ export function campaignCommand(
       1136: 0,
       1138: 2,
       1139: 1,
+      1140: 1,
       1141: 0,
       1142: 2,
       1143: 1,
       1144: 2,
       1151: 1,
       1155: 1,
+      1160: 1,
       1163: 2,
       1165: 1,
       1166: 4,
@@ -186,7 +188,12 @@ export function campaignCommand(
   )[opcode]
   if (
     arity === undefined ||
-    ((opcode === 1144 || opcode === 1155 || opcode === 1163 || opcode === 1216) &&
+    ((opcode === 1140 ||
+      opcode === 1144 ||
+      opcode === 1155 ||
+      opcode === 1160 ||
+      opcode === 1163 ||
+      opcode === 1216) &&
       w.outcome.level !== tutorialLevel)
   )
     throw new Error(`Unbound campaign command ${opcode}`)
@@ -265,6 +272,26 @@ export function campaignCommand(
       throw new RangeError('Unsupported tutorial interface highlight')
     if (args[1] === 1022) w.tutorialHighlight = record === 16 ? 41 : 2
     else delete w.tutorialHighlight
+    return
+  }
+  if (opcode === 1140) {
+    // 0048d758. The reminder releases idle Braves to look for plans.
+    if (args[0] === 1022) w.manaWorld.gameFlags = (w.manaWorld.gameFlags & ~4) >>> 0
+    else if (args[0] === 1023) w.manaWorld.gameFlags = (w.manaWorld.gameFlags | 4) >>> 0
+    else throw new RangeError('Invalid Tutorial builder mode')
+    return
+  }
+  if (opcode === 1160) {
+    // 004f25f0 counts current Blue construction orders, regardless of site.
+    let builders = 0
+    for (const u of w.units) {
+      if (u.team !== 'blue' || u.hp <= 0) continue
+      const p = unitAnimationSource(u) ?? u.native
+      if (!p || (p.state !== 10 && p.state !== 33)) continue
+      const order = currentPersonOrder(w.buildingOrders, p)
+      if (order?.model === 6 && !(order.flags & 1)) builders++
+    }
+    writeVariable(args[0], builders)
     return
   }
   if (opcode === 1155) {
@@ -893,6 +920,11 @@ export function campaignRules(w: World) {
         ? [
             12,
             1003,
+            // The opening turn disables automatic plan orders until message 35.
+            ...script.codes.slice(2, 7),
+            ...script.codes.slice(331, 334),
+            1004,
+            1002,
             // The first two section cameras have independent EVERY phases.
             // The first tour sets v37. Once it reaches 7 the next pass
             // opens the training lesson and forces marker 1.
@@ -903,7 +935,8 @@ export function campaignRules(w: World) {
             // Keep the settlement EVERY 31 + 1 and both branches of
             // v12. The plan query precedes the prompt and camera.
             ...script.codes.slice(411, 1163),
-            ...script.codes.slice(1476, 1643),
+            // The last Hut check comes first, so each transition needs its own visit.
+            ...script.codes.slice(1322, 1643),
             // CPSCR057 EVERY 15 + 7. The head query guards the three
             // Obelisk tour and the later advanced Tutorial instruction.
             ...script.codes.slice(1643, 1647),

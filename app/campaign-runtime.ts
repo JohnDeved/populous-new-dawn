@@ -315,6 +315,8 @@ export function campaignBuildingCount(
     b =>
       b.team === team &&
       b.hp > 0 &&
+      // 004ecac0 counts only class 2, even for the inclusive read.
+      !b.preparation &&
       (includeIncomplete || b.progress >= 1) &&
       buildingModel(b) === model
   ).length

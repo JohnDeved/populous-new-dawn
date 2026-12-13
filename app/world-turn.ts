@@ -239,7 +239,7 @@ import {
   launchFirewarrior,
   stepFirewarriorShots,
 } from './firewarrior.ts'
-import { buildingDoor, entrance, findPath, route, tell } from './live-command.ts'
+import { buildingDoor, entrance, findPath, joinTutorialPlan, route, tell } from './live-command.ts'
 import { pursuitDestinationChanged } from './person-routes.ts'
 import { stepAttackReservation, type AttackReservation } from './combat-targets.ts'
 import { currentPersonOrder, emptyPersonOrder, type OrderPool } from './person-orders.ts'
@@ -1885,6 +1885,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         (!u.path.length || (u.native && [1, 17, 19].includes(u.native.state)))
       ) {
         stepLiveResting(w, u)
+        if (w.outcome.level === tutorialLevel) joinTutorialPlan(w, u)
       } else if (u.path.length) {
         const next = u.path[0],
           length = builderActivity(u) ? (u.builder?.person?.speed ?? unitSpeed(u)) : unitSpeed(u)

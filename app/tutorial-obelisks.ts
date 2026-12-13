@@ -229,21 +229,38 @@ export function validTutorialTemplates(w: World) {
   if (!Number.isInteger(visit) || visit < 0 || visit > 5 || spent.has(113) !== (visit === 5))
     return false
   const settlement = w.shrines.some(s => s.triggerSlot === 45 && s.uses === 1)
-  // CPSCR057 [1476,1565). Before the first plan the Hut prompt can
+  // CPSCR057 [1322,1565). Before the first plan the Hut prompt can
   // wait indefinitely. Once the site is allocated v17 keeps its last
   // sample, so it need not equal the number of plans at load time.
   const { 12: tour, 13: lesson, 17: plans, 18: deadline, 43: visits } = w.ai.variables
-  const highlightingHut = lesson >= 2
+  const { 16: occupation, 20: reminded, 21: builders, 63: huts } = w.ai.variables
+  const highlightingHut = lesson >= 2 && lesson < 6
   if (
     (tour !== 0 && (tour !== 1 || !settlement)) ||
-    ![0, 1, 2, 3].includes(lesson) ||
+    ![0, 1, 2, 3, 4, 5, 6].includes(lesson) ||
     ![0, 1, 2].includes(visits) ||
     (tour === 0 && visits !== 0) ||
     (lesson !== 0 && visits !== 2) ||
     highlightingHut !== (w.tutorialHighlight === 2)
   )
     return false
-  if (lesson === 3) {
+  // A new game is saveable before the first script turn. Thereafter
+  // only the one-time reminder may clear the assignment restriction.
+  if (
+    ![0, 1].includes(reminded) ||
+    !Number.isSafeInteger(builders) ||
+    builders < 0 ||
+    (lesson < 3 && (reminded !== 0 || builders !== 0)) ||
+    Boolean(w.manaWorld.gameFlags & 4) !== (w.turn !== 0 && !reminded) ||
+    !Number.isSafeInteger(huts) ||
+    huts < 0 ||
+    (lesson < 5 && huts !== 0) ||
+    (lesson === 6
+      ? huts < 3 || !Number.isInteger(occupation) || (occupation & 31) !== 30
+      : occupation !== 0)
+  )
+    return false
+  if (lesson >= 3) {
     if (
       !Number.isSafeInteger(plans) ||
       plans <= 0 ||
