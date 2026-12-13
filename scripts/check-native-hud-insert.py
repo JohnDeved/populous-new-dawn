@@ -24,6 +24,7 @@ from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EIP, UC
 from decomp import configure_native_constants, native_cpu
 
 INPUTS = {
+    'levels/levl2001.dat': '97cdb6e170f68b462b5b36c42c99a598b0466e0131a105f30612f50d7f16e40c',
     'levels/levl2001.hdr': '4b89ef6d64e4010bb3ec3b5985d0edc8e710504e8b1bc75a6ae688bd6eb070a6',
     'levels/cpatr010.dat': 'a17eb4655c2c24c8c49ec5dcba1d162670f7e6dc7af74ecabac6f1cf7af14124',
     'data/hfx0-0.dat': '681eb1734fd73f86a6a52a8540415ec69a241a378161b60e9c9da1263d4ee0bf',
@@ -113,6 +114,28 @@ def check_building_focus(cpu, read, write, pointer):
     press(23, 1)
 
 
+def discover_rewards(raw, read, write, call):
+    # Supply only the live-list fields consumed by 0042cbc0, from stock M1.
+    rewards = []
+    for index in range(2000):
+        offset = 0x14043 + index * 55
+        record = raw[offset:offset + 55]
+        if record[:2] == bytes((2, 6)) and record[7] == 11:
+            rewards.append((index, record[8], record[9]))
+    assert rewards == [(29, 3, 3), (31, 12, 3)]
+    base = 0x2011000
+    write(0x890324, 'I', base)
+    for i, (_, model, amount) in enumerate(rewards):
+        obj = base + 256 * i
+        write(obj + 4, 'I', obj + 256 if i + 1 < len(rewards) else 0)
+        write(obj + 0x2a, 'BB', 6, 2)
+        write(obj + 0x7c, 'B', 11)
+        write(obj + 0x74, 'B', model)
+        write(obj + 0x80, 'B', amount)
+    call(0x42cbc0, 0)
+    assert read(0x96aa82) == (1 << 3) | (1 << 12)
+
+
 def run(executable, inputs, case, *, balanced=False):
     cpu, identity = native_cpu(executable)
     assert identity['sha256'] == '3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f'
@@ -125,7 +148,8 @@ def run(executable, inputs, case, *, balanced=False):
     owner, translation, heap = 0x2020000, 0x2021000, 0x2022000
     allocations, matches, actions, requests, painters, sprites = [], [], [], [], [], []
 
-    blast_frames = []
+    blast_frames, question_frames = [], []
+    rewards = [1056, 1056] if balanced else []
 
     def read(address, fmt='I'):
         return struct.unpack('<' + fmt, cpu.mem_read(address, struct.calcsize('<' + fmt)))[0]
@@ -158,6 +182,8 @@ def run(executable, inputs, case, *, balanced=False):
             return
         if address == 0x4a1f50 and painters and painters[-1] == (0x49daf0, blast_slot):
             blast_frames.append(read(read(sp + 8), 'H'))
+        if address == 0x4a1f50 and painters and painters[-1] in ((0x49daf0, 33), (0x49daf0, 32)):
+            question_frames.append((painters[-1][1], read(read(sp + 8), 'H')))
         result = 0
         if address == 0x55aca0:
             assert first == 15 and len(allocations) < 188
@@ -191,8 +217,9 @@ def run(executable, inputs, case, *, balanced=False):
     call(0x42ca00)
     if balanced:
         write(0x89c6dd, 'H', 1)
+        discover_rewards(inputs['levels/levl2001.dat'], read, write, call)
         call(0x4c3200)
-        write(0x5d4678, 'I', 1)  # Ask 004c2fe0 to rebuild the order.
+        assert read(0x5d4678) == 1
     raw = inputs['data/hfx0-0.dat']
     for index in range(struct.unpack_from('<I', raw, 4)[0]):
         width, height, pixels = struct.unpack_from('<HHI', raw, 8 + 8 * index)
@@ -214,7 +241,7 @@ def run(executable, inputs, case, *, balanced=False):
         call(0x44ac00)
         painter, last = (0x49d690, 31) if buildings else (0x49daf0, 39)
         assert painters == [(painter, i) for i in range(last, 22, -1)], painters
-        assert sprites == [680, 676, 678] + ([1036, 1028] if buildings else [55] * 4 + [355]), sprites
+        assert sprites == [680, 676, 678] + ([1036, 1028] if buildings else [55] * 4 + [355] + rewards), sprites
         return dict(panel='buildings' if buildings else 'spells', sprites=sprites.copy())
 
     call(0x44ac00)
@@ -275,7 +302,7 @@ def run(executable, inputs, case, *, balanced=False):
             results.append(dict(slot=slot, pointer=[x, y], text=text))
     if case == 'click':
         check_building_focus(cpu, read, write, pointer)
-    feedback = []
+    feedback, questions = [], []
     if not case:
         # Mission 1, no key events. Hit Blast without writing the control flags.
         slot = 0x68452c + blast_slot * 0x71
@@ -297,11 +324,26 @@ def run(executable, inputs, case, *, balanced=False):
                 assert flags == [int(over), int(held), 0], (button, phase, flags)
                 expected = [839] if held else [830 if over else 821, 1014]
                 assert blast_frames == expected, (button, phase, blast_frames)
-                assert sprites == [680, 676, 678] + ([68] * 4 + [391] if held else [55] * 4 + [355])
+                assert sprites == [680, 676, 678] + ([68] * 4 + [391] if held else [55] * 4 + [355]) + rewards, sprites
                 feedback.append(dict(button=button, phase=phase, flags=flags,
-                                     frames=blast_frames.copy(), sprites=sprites[3:]))
+                                     frames=blast_frames.copy(), sprites=sprites[3:8]))
+    if balanced:
+        for index, x in ((33, 16), (32, 48)):
+            slot = 0x68452c + index * 0x71
+            for down in (0, 1, 1, 0, 2, 2, 0):
+                assert pointer(x, 364, down) == index
+                painters.clear()
+                sprites.clear()
+                question_frames.clear()
+                call(0x44ac00)
+                flags = [read(slot + offset) for offset in (12, 24, 28)]
+                assert flags == [1, 0, 0], (index, down, flags)
+                assert question_frames == [(i, 830 if i == index else 821) for i in (33, 32)], question_frames
+                assert sprites == [680, 676, 678] + [55] * 4 + [355, 1056, 1056], sprites
+                questions.append(dict(slot=index, down=down, flags=flags,
+                                      frames=question_frames.copy(), sprites=sprites[-2:]))
     return dict(before=before, after=after, matches=matches, actions=actions, requests=requests,
-                tabs=tabs, buildings_help=buildings_help, feedback=feedback)
+                tabs=tabs, buildings_help=buildings_help, feedback=feedback, questions=questions)
 
 
 def main():
