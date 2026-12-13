@@ -507,6 +507,8 @@ export type World = {
   drawMode: number
   /** Authored person and building slots held back until their trigger fires. */
   tutorialTemplates?: number[]
+  /** Turn the final section returned, before the next CPSCR057 ending poll. */
+  tutorialLessonsCompleted?: number
   tutorialStoneRead?: number
   tutorialVaultUsed?: number
   tutorialTower?: {

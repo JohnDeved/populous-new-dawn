@@ -577,17 +577,90 @@ function validVaultLesson(w: World, stage: number) {
   )
 }
 
+// CPSCR057 [347,411) runs at 15 mod 16 before the section scripts.
+// The completion message is dismissible. Its presence cannot date the win.
+function validTutorialEnding(w: World) {
+  const {
+    1: combat,
+    13: housing,
+    30: spells,
+    40: returned,
+    44: visits,
+    48: announced,
+  } = w.ai.variables
+  const ready = w.tutorialLessonsCompleted
+  const forced = !!(w.castingTribes[0].flags & 0x40000)
+  const won = combat === 10
+  if (
+    forced !== won ||
+    !!(w.land.landFlags & 0x2000000) !== won ||
+    (w.status === 'won') !== won ||
+    !!(w.outcome.progressFlags & 1) !== won ||
+    w.outcome.completedLevel !== (won ? tutorialLevel - 1 : null)
+  )
+    return false
+  if ((combat !== 8 && !won) || housing !== 10 || spells !== 9 || returned !== 1)
+    return !won && ready === undefined && visits === 0 && announced === 0
+
+  // A queued victory needs Blue alive and Red running the script.
+  // processOutcome handles defeat before it considers the win flag.
+  const [player, scriptTribe] = w.manaTribes
+  if (
+    w.manaWorld.playerTribe !== 0 ||
+    w.castingTribes[0].flags & 0x20000 ||
+    player.defeatTimer !== 0 ||
+    w.status === 'lost' ||
+    w.land.landFlags & (0x4000000 | 0x800000 | 8 | 2) ||
+    w.manaWorld.loadFlags & 0x200 ||
+    w.manaWorld.gameFlags & (32 | 2) ||
+    w.levelFlags2 & 0x100000 ||
+    w.tribeCount !== 2 ||
+    !scriptTribe.active ||
+    scriptTribe.playerType !== 1 ||
+    scriptTribe.flags2 & 64 ||
+    scriptTribe.defeatTimer !== 0
+  )
+    return false
+
+  const worshipped = w.tutorialTower?.returnWorshipped
+  const occupied = w.tutorialHousing?.occupied
+  if (
+    ready === undefined ||
+    !Number.isSafeInteger(ready) ||
+    ready >= w.turn ||
+    worshipped === undefined ||
+    occupied === undefined ||
+    // The head appears two 32-turn visits after occupancy, then
+    // even the countdown alone requires two more visits.
+    ready < occupied + 128
+  )
+    return false
+  const released = worshipped + 50
+  const spellReturn = released + ((8 - released) & 15)
+  // Spell, settlement and combat can each be the last return.
+  if (ready < spellReturn || (ready !== spellReturn && (ready & 31) !== 30 && (ready & 15) !== 15))
+    return false
+  const first = ready + 1 + ((14 - ready) & 15)
+  const polls = Math.ceil((w.turn - first) / 16)
+  const victoryDue = polls >= 3
+  return visits === Math.min(polls, 2) && announced === Number(polls > 0) && won === victoryDue
+}
+
 // Old development saves included the linked population from turn zero.
 // Never re-create missing template ownership from live positions on load.
 export function validTutorialTemplates(w: World) {
   if (w.outcome.level !== tutorialLevel)
     return (
       w.tutorialTemplates === undefined &&
+      w.tutorialLessonsCompleted === undefined &&
       w.tutorialHousing === undefined &&
       w.tutorialStoneRead === undefined &&
       w.tutorialVaultUsed === undefined &&
       w.tutorialTower === undefined
     )
+  // withCampaignTribe runs Red's script. The checkpoint must preserve
+  // its shared identity with the variables validated below.
+  if (w.activeCampaignTribe !== 1 || !w.ai || w.campaignAIs?.[1] !== w.ai) return false
   const pending = w.tutorialTemplates
   if (!Array.isArray(pending)) return false
   // Each root owns one shrine until the script forces its release.
@@ -703,7 +776,7 @@ export function validTutorialTemplates(w: World) {
   if (returning) {
     // The script polls before worship on each turn. The head can be
     // spent for up to 16 turns before the return camera starts.
-    if (!spent.has(9) || ![6, 7, 8].includes(state) || ![0, 1, 2, 3, 9].includes(prompt))
+    if (!spent.has(9) || ![6, 7, 8, 10].includes(state) || ![0, 1, 2, 3, 9].includes(prompt))
       return false
     if (state !== 6 && returning.uses !== 1) return false
   } else if (prompt !== 0) return false
@@ -722,7 +795,8 @@ export function validTutorialTemplates(w: World) {
       if (![0, 1, 2].includes(delay)) return false
     } else if (camera !== 2 || delay !== 3) return false
   }
-  if (!validStoneLesson(w) || !validPreacherLesson(w, releases)) return false
+  if (!validStoneLesson(w) || !validPreacherLesson(w, releases) || !validTutorialEnding(w))
+    return false
   if (
     !Number.isInteger(training) ||
     training < 0 ||

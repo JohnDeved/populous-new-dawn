@@ -226,7 +226,7 @@ def intercept(_cpu, _address, _size, _user):
     cursor = get(program + 0x3104)
     opcode = get(cursor + 2, 2)
     if opcode in (1028, 1136, 1140, 1144, 1155, 1156, 1160) or (
-        settlement_return and opcode in (1068, 1077, 1115, 1131, 1132, 1151)
+        settlement_return and opcode in (1068, 1077, 1115, 1131, 1132, 1138, 1151, 1170)
     ):
         # Keep the actual grants, counters and assignment flag.
         trace.append([opcode])
@@ -871,6 +871,60 @@ for scenario in ("clear", "spent", "refill"):
         assert sample == [k < 8, 0, 0, 0, k < 4, k < 4, 7 + (k >= 4) + (k >= 5),
                           not empty, k >= 8, empty, empty >= 2], (scenario, k, sample)
 print("PASS: fourth Brave, second empty poll, refill, marker 158 and one return camera")
+
+# Run the complete EVERY 15 block through the mana grant and the
+# ending. Supply prior lesson states and slot 15, intercept presentation.
+fragment = [12, 1003, *codes[340:411], 1004, 1004, 1019]
+blob = bytearray(script)
+blob[:8192] = bytes(8192)
+struct.pack_into(f"<{len(fragment)}H", blob, 0, *fragment)
+wins = []
+
+
+def win_call(_cpu, _address, _size, _user):
+    wins.append(get(0x89D188))
+
+
+win_hook = cpu.hook_add(UC_HOOK_CODE, win_call, begin=0x49A1C0, end=0x49A1C0)
+cpu.ctl_flush_tb()
+for scenario in ("complete", "combat", "housing", "spells", "camera", "unspent", "late"):
+    cpu.mem_write(program, bytes(blob))
+    put(program + 0x3100, program + 8192)
+    for index, value, missing in ((1, 8, "combat"), (13, 10, "housing"),
+                                  (30, 9, "spells"), (40, 1, "camera")):
+        put(program + 0x3000 + 4 * index, value - int(scenario == missing))
+    put(blue + 0x93D, 0x80)
+    put(0x89DB1D, 0)
+    cpu.mem_write(0x8A03E4, bytes(16384 * 16))
+    install(72, 22, [(16, 6, 6, 0)])
+    uses = get(0x890390 + 4 * 16) + 0x6B
+    put(uses, int(scenario in ("unspent", "late")), 1)
+    eligible = scenario in ("complete", "unspent", "late")
+    wins.clear()
+    for t in range(7312, 7393):
+        if t == 7360 and scenario == "late":
+            put(uses, 0, 1)
+        visit(t)
+        count = (t - 7311) // 16
+        expected = []
+        if t & 15 == 15:
+            expected.append([1138])
+            if eligible and (scenario != "complete" or count <= 3):
+                expected.append([1131])
+                if count == 1:
+                    expected.extend([[1176, 141], [1187]])
+                if count == 3 and scenario == "complete":
+                    expected.append([1170])
+        assert trace == expected, (scenario, t, trace)
+        assert get(0x89DB1D) == 500 * count
+        won = scenario == "complete" and count >= 3
+        assert wins == ([7359] if won else [])
+        assert get(blue + 0x93D) == (0x40080 if won else 0x80)
+        assert get(program + 0x3004) == (10 if won else 8 - int(scenario == "combat"))
+        assert get(program + 0x30B0) == (2 if won else count if eligible else 0)
+        assert get(program + 0x30C0) == int(eligible and count > 0)
+cpu.hook_del(win_hook)
+print("PASS: completion announcement, mana, single force-win call and six controls")
 
 # Check the idle-person branch separately. Supply a nearby Hut plan and
 # intercept the order request, without assuming later allocation succeeds.

@@ -971,7 +971,9 @@ export function campaignRules(w: World) {
             // The first tour sets v37. Once it reaches 7 the next pass
             // opens the training lesson and forces marker 1.
             // 004919e0 credits Blue available mana on this EVERY phase.
-            ...script.codes.slice(340, 347),
+            // The ending reads the three return states before any of
+            // this turn's lessons can advance them (CPSCR057 [347,411)).
+            ...script.codes.slice(340, 411),
             // The return to the hub precedes the Preacher, Warrior
             // and Brave results. Each transition waits one EVERY visit.
             // Keep the settlement EVERY 31 + 1 and both branches of
@@ -1269,5 +1271,8 @@ export function campaignRules(w: World) {
     if (previousLesson === 5 && w.ai.variables[13] === 6) w.tutorialHousing = { built: w.turn }
     if (previousLesson === 6 && w.ai.variables[13] === 7 && w.tutorialHousing)
       w.tutorialHousing.occupied = w.turn
+    const { 1: combat, 13: housing, 30: spells, 40: returned } = w.ai.variables
+    if (combat === 8 && housing === 10 && spells === 9 && returned === 1)
+      w.tutorialLessonsCompleted ??= w.turn
   }
 }
