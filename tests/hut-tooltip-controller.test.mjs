@@ -161,6 +161,73 @@ test('HUD control changes hide retired text and restart dwell for each control',
   assert.equal(scene.tooltipElement.hidden, true)
 })
 
+test('all twenty stocked controls request their native model text, including special rewards', async t => {
+  const { scene, world, frame, tooltipApi } = await callerFixture(t)
+  const { SPELLS } = await import('../app/world-rules.ts')
+  // 0044b130 → 0055b5c0, by model 2 through 21 in check-native-hud-insert.py.
+  const ids = [
+    814, 815, 816, 817, 818, 819, 820, 821, 822, 823, 824, 825, 826, 827, 828, 829, 832, 830, 833,
+    831,
+  ]
+  const nativeNames = { convertWild: 'Convert', erosion: 'Erode', angel: 'Angel Of Death' }
+  scene.navigationPointer = { x: 45, y: 450, buttons: 0 }
+  assert.equal(SPELLS.length, ids.length)
+  for (const [i, id] of ids.entries()) {
+    const spell = SPELLS.find(s => s.model === i + 2)
+    const button = {
+      getAttribute: name => (name === 'data-tooltip-hud' ? spell.id : null),
+      closest: selector => (selector === '[data-tooltip-hud]' ? button : null),
+    }
+    document.elementFromPoint = () => button
+    world.shots[spell.id] = 1
+    frame(0)
+    assert.equal(scene.tooltipInput.route, 'hud')
+    assert.equal(scene.tooltipInput.hud.text, tooltipApi.tooltipPalette.strings[id], spell.id)
+    assert.equal(
+      scene.tooltipInput.hud.text,
+      `${nativeNames[spell.id] ?? spell.name}: {}select. |}toggle on/off.`
+    )
+  }
+})
+
+test('stationary spell hover hides stale instructions as the last shot arrives or is spent', async t => {
+  const { scene, world, frame } = await callerFixture(t)
+  const button = {
+    getAttribute: name => (name === 'data-tooltip-hud' ? 'lightning' : null),
+    closest: selector => (selector === '[data-tooltip-hud]' ? button : null),
+  }
+  document.elementFromPoint = () => button
+  scene.navigationPointer = { x: 45, y: 364, buttons: 0 }
+  frame()
+  for (let i = 0; i < scene.tooltipController.session.threshold + 3; i++) frame()
+  const key = scene.tooltipController.key
+  const unknown = 'This spell is not available yet.'
+  const lightning = 'Lightning: {}select. |}toggle on/off.'
+  assert.equal(scene.tooltipCanvas.submissions.at(-1), unknown)
+  for (const [shots, expected] of [
+    [1, lightning],
+    [0, unknown],
+  ]) {
+    world.shots.lightning = shots
+    frame(0)
+    assert.equal(scene.tooltipElement.hidden, true)
+    frame()
+    assert.equal(scene.tooltipController.key, key)
+    assert.equal(scene.tooltipElement.hidden, false)
+    assert.equal(scene.tooltipCanvas.submissions.at(-1), expected)
+  }
+  const player = world.manaWorld.playerTribe
+  const other = (player + 1) % 4
+  world.manaTribes[player].spellOwner = other
+  world.manaWorld.spells[other].available |= 1 << 3
+  world.manaWorld.gameFlags |= 32
+  frame(0)
+  assert.equal(scene.tooltipInput.hud.text, lightning, 'disabled controls still have help')
+  world.manaTribes[player].spellOwner = player
+  frame(0)
+  assert.equal(scene.tooltipInput.hud.text, unknown)
+})
+
 test('composed HUD history, forced overlap and catch-up retain real visit order', async t => {
   const { scene, world, hut, frame, tooltipApi } = await callerFixture(t)
   const hud = {

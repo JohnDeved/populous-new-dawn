@@ -147,3 +147,42 @@ saves, reloads through Load Game and checks destinations again. It checks
 the rebuilt post order by physical slot independently of the focus code.
 Keyboard rotation and repeat placement advice remain available to assistive
 technology. Other building buttons have no inferred native help or focus action.
+
+## Spell help and discovery (#457)
+
+At `3c7e8dddbf98c6e4274f02d7d9a557686ac7b4b7`, New Game → Mission 1 → Spells
+drew Blast help after dwell. The two question marks exposed browser titles
+and no bitmap. In All Missions → Mission 16, Convert and the Bloodlust
+question mark had the same problem. [The control trace](https://github.com/JohnDeved/populous-new-dawn/issues/457#issuecomment-7681828610)
+covers ordinary and supplied ghost variants and separate stock experiments.
+
+Run `python -B scripts/check-native-hud-insert.py <game>/d3dpoptb.exe`.
+The balanced Mission 1 case visits all 17 allocated centers. With the rate
+field set to 12, 0044b130 requests English 814 for Blast and 834 for both
+questions at formatter 0055b5c0, return 0044d526, on visits 15 and 16.
+Fourteen empty positions request nothing. The numeric language table and
+formatter result are stand-ins. After the ordinary feedback checks, the
+probe supplies each model in turn to order entry 1, clears permanent
+ownership and gives one shot. It calls 0049e800 to refresh slot 38 and
+checks state 3 before moving the pointer over that slot. Models 2–17
+request 814–829. Models 18, 19, 20 and 21 request 832, 830, 833 and 831.
+This isolates text dispatch from acquisition and campaign startup.
+
+Use the scoped importer above for 815–834. The executable and English
+language hashes at the top apply. Run
+`python -B scripts/check-native-tooltip-layout.py <game>/d3dpoptb.exe --hud-spells`
+for all 21 texts at seven sizes. This read-only comparison checks the
+language file, both font banks and 0044a2f0 glyph indices and positions
+against the application. The content hashes composite original glyphs.
+The frame and final GPU output are outside this comparison. The earlier
+aggregate fixture is unchanged.
+
+Run `node --test tests/hut-tooltip-controller.test.mjs tests/import-tooltip-string.test.mjs`
+for all model mappings, a mounted control gaining and losing stock, a
+disabled control with a separate spell owner and scoped import checks.
+Run the local harness with `scripts/local-render/spell-guidance.mjs` at
+1024×768. It compares nine hover bitmaps, pointer placement, accessible
+instructions and dismissal, including Mission 16 after Save, reload and
+Load. The named Lightning and Bloodlust views use F9 unlocks only after
+the campaign observations. Their ordinary acquisition, exact elapsed
+dwell time and other languages remain outside this check.

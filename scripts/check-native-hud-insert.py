@@ -286,7 +286,8 @@ def run(executable, inputs, case, *, balanced=False):
     # language table. Layout and actual glyphs are a separate probe.
     tabs = []
     buildings_help = []
-    if case == 'click' or case == [(0xd2, 0)]:
+    spells_help = []
+    if balanced or case == 'click' or case == [(0xd2, 0)]:
         formatted = []
 
         def capture_text(machine, address, size, data):
@@ -304,21 +305,29 @@ def run(executable, inputs, case, *, balanced=False):
         write(0x684218, 'I', 1)
         write(0x5ca850, 'I', 12)
         write(0x5cae90, 'I', 0)
-        # Start away from slot 5, which the Buildings click has already visited.
-        controls = [(4, 47, 98, 755), (6, 79, 98, 756), (5, 16, 98, 754)]
-        if case == 'click':
-            controls.extend([(23, 24, 231, 768), (31, 24, 447, 776)])
-        for slot, x, y, text in controls:
+
+        def check_help(slot, x, y, text):
             formatted.clear()
             for visit in range(16):
                 write(0x68b69d, 'I', 0)
                 assert pointer(x, y, 0) == slot
                 assert (read(0x68c6a1), read(0x68c6a5, 'H')) == (1, slot)
                 assert read(0x68c6af) == min(visit, 13)
-                assert read(0x68b69d) == int(visit >= 14)
-            assert formatted == [text, text], formatted
+                assert read(0x68b69d) == int(text is not None and visit >= 14)
+            assert formatted == ([] if text is None else [text, text]), (slot, text, formatted)
+            return dict(slot=slot, pointer=[x, y], text=text)
+
+        # Start away from slot 5, which the Buildings click has already visited.
+        controls = [(4, 47, 98, 755), (6, 79, 98, 756), (5, 16, 98, 754)]
+        if case == 'click':
+            controls.extend([(23, 24, 231, 768), (31, 24, 447, 776)])
+        for slot, x, y, text in controls:
             results = tabs if y == 98 else buildings_help
-            results.append(dict(slot=slot, pointer=[x, y], text=text))
+            results.append(check_help(slot, x, y, text))
+        if balanced:
+            for slot, left, top, right, bottom, _ in before['slots']:
+                text = {38: 814, 33: 834, 32: 834}.get(slot)
+                spells_help.append(check_help(slot, (left + right) // 2, (top + bottom) // 2, text))
     if case == 'click':
         check_building_focus(cpu, read, write, pointer)
     feedback, questions = [], []
@@ -361,8 +370,22 @@ def run(executable, inputs, case, *, balanced=False):
                 assert sprites == [680, 676, 678] + [55] * 4 + [355, 1056, 1056], sprites
                 questions.append(dict(slot=index, down=down, flags=flags,
                                       frames=question_frames.copy(), sprites=sprites[-2:]))
+        # Independently isolate the formatter for each model, including the
+        # non-sequential special rewards. Supply slot 1's model and one shot.
+        spell_slot = 0x68452c + 38 * 0x71
+        write(0x96070a, 'I', 0)
+        for model, text in enumerate((*range(814, 830), 832, 830, 833, 831), 2):
+            assert pointer(47, 98, 0) == 4
+            write(0x9fcfe1, 'B', model)
+            write(0x96071e + model, 'B', 1)
+            call(0x49e800, spell_slot)
+            kind = read(spell_slot + 0x5a, 'B')
+            assert kind == 3, (model, kind)
+            spells_help.append(dict(model=model, **check_help(38, 48, 452, text)))
+            write(0x96071e + model, 'B', 0)
     return dict(before=before, after=after, matches=matches, actions=actions, requests=requests,
-                tabs=tabs, buildings_help=buildings_help, feedback=feedback, questions=questions)
+                tabs=tabs, buildings_help=buildings_help, spells_help=spells_help,
+                feedback=feedback, questions=questions)
 
 
 def main():

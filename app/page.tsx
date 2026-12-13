@@ -108,6 +108,7 @@ import { followerTaskCounts, type FollowerTask } from './hud-tasks'
 import type { TransportKind } from './hud-transports'
 import { hudTransports } from './follower-transports-runtime'
 import { createTooltipSession } from './tooltip-controller'
+import { tooltipPalette } from './tooltips'
 import {
   spellHudButton,
   spellHudSlots,
@@ -1744,9 +1745,9 @@ export default function Home() {
                   canCharge = permanent && spellHudCanCharge(world, s),
                   undiscovered = visibility === 'undiscovered',
                   interactive = visibility === 'visible',
-                  nativeTooltip = s.id === 'blast' && !undiscovered,
+                  instructions = `${s.id}-hud-instructions`,
                   hint = undiscovered
-                    ? 'Undiscovered spell'
+                    ? tooltipPalette.strings[834]
                     : `${s.name}${canCharge ? ' · Right-click to pause or resume charging · Ctrl: charge only this · Shift: all' : ''}`,
                   view = spellHudButton(visibility, {
                     model: s.model,
@@ -1792,8 +1793,7 @@ export default function Home() {
                     }
                     aria-disabled={visibility !== 'visible'}
                     aria-pressed={interactive && world.mode === s.id}
-                    aria-describedby={nativeTooltip ? 'blast-hud-instructions' : undefined}
-                    title={nativeTooltip ? undefined : hint}
+                    aria-describedby={instructions}
                     onPointerDown={e => {
                       spellPress.current = e.button === 0 ? e.currentTarget : null
                     }}
@@ -1819,7 +1819,7 @@ export default function Home() {
                           rightClickSpellCharging(w, s, e)
                         })
                     }}
-                    data-tooltip-hud={nativeTooltip ? 'blast' : undefined}
+                    data-tooltip-hud={s.id}
                     onMouseEnter={() => {
                       if (!undiscovered) setHover(s.id)
                     }}
@@ -1830,11 +1830,9 @@ export default function Home() {
                     onBlur={() => setHover(null)}
                   >
                     <SpellButtonArt view={view} />
-                    {nativeTooltip && (
-                      <span id="blast-hud-instructions" className="sr-only">
-                        {hint}
-                      </span>
-                    )}
+                    <span id={instructions} className="sr-only">
+                      {hint}
+                    </span>
                   </button>
                 )
               })}
