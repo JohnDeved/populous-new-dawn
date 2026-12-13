@@ -20,6 +20,7 @@
   "app/building-dismantle.ts",
   "app/building-fetch-slide.ts",
   "app/building-fetch.ts",
+  "app/building-focus.ts",
   "app/building-icon.tsx",
   "app/building-occupants.ts",
   "app/building-panels.ts",
