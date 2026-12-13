@@ -20,6 +20,7 @@ import { rebuildSecondaryLists } from './secondary-effects.ts'
 import { restoreSecondaryEffects } from './hut-smoke-runtime.ts'
 import { createWorld, SPELLS, syncLandscapeObjects, type World } from './model.ts'
 import { missionNumbers } from './mission-data.ts'
+import { validVolcanoChild } from './live-volcano.ts'
 import { validStoneDescent } from './reincarnation.ts'
 import { validVaultDescent } from './vault.ts'
 import { initializeVaultKnowledge } from './vault-appearance.ts'
@@ -189,6 +190,7 @@ function requireCurrentCheckpoint(world: World) {
     (world.status !== 'playing' && world.status !== 'won' && world.status !== 'lost') ||
     world.effects.some(
       effect =>
+        !validVolcanoChild(effect) ||
         (effect.tornado && !effect.tornado.particles.every(validTornadoAppearance)) ||
         (effect.debris && !validDebrisAttachment(effect.debris)) ||
         (effect.angel &&

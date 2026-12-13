@@ -313,6 +313,7 @@
         "scripts/import-loose-timber.py",
         "scripts/import-hypnotise.py",
         "scripts/import-armageddon-sparkle.py",
+        "scripts/import-volcano-flight.py",
         "scripts/import-loading-art.py",
         "scripts/import-loading-label.py",
         "scripts/import-frontend.py",

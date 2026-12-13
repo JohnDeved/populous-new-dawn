@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createWorld, tick } from '../app/model.ts'
-import { migrateCheckpoint } from '../app/game-store.ts'
+import { createGameStore, migrateCheckpoint } from '../app/game-store.ts'
 import { animateLiveObjects } from '../app/live-people.ts'
 
 test('unsealed Mission 21 first fault launches both Volcano children and restores an airborne burst', () => {
@@ -126,4 +126,72 @@ test('model 8 trail offsets last one visit and contact smoke keeps its normal li
   assert.ok(w.effects.includes(smoke))
   tick(w, 1 / 12)
   assert.ok(!w.effects.includes(smoke))
+})
+
+test('Mission 21 restores airborne children and rejects damaged flight data without writing', async () => {
+  let saved
+  const writer = createGameStore({
+    write: async (_, value) => {
+      saved = structuredClone(value)
+      return true
+    },
+  })
+  writer.startMission(21)
+  const w = writer.getWorld()
+  const child = world => world.effects.find(f => f.kind === 'volcanoChild')
+  while (!child(w) && w.turn < 2112) tick(w, 1 / 12)
+  assert.ok(child(w))
+  assert.equal(await writer.saveCheckpoint(), true)
+
+  const restore = async (disk, valid) => {
+    const before = structuredClone(disk)
+    let writes = 0
+    const reader = createGameStore({
+      read: async () => ({ checkpoint: disk, completed: [1], incompatible: false }),
+      write: async () => {
+        writes++
+        return true
+      },
+    })
+    const active = reader.getWorld()
+    assert.equal(await reader.restoreCheckpoint(), valid)
+    assert.equal(reader.loadCheckpoint(), valid)
+    if (valid) {
+      assert.deepEqual(child(reader.getWorld()), child(w))
+      for (const world of [reader.getWorld(), w]) tick(world, 1 / 12)
+      assert.deepEqual(child(reader.getWorld()), child(w))
+    } else {
+      assert.equal(reader.getCheckpointReadStatus(), 'incompatible')
+      assert.equal(reader.getWorld(), active)
+      assert.deepEqual(reader.getCompletedMissions(), [1])
+    }
+    assert.equal(writes, 0)
+    assert.deepEqual(disk, before)
+  }
+  await restore(saved, true)
+  for (const patch of [
+    { volcanoFlight: undefined },
+    { kind: 'trail' },
+    { team: 'unknown' },
+    { duration: 0 },
+    { turnsRemaining: 1 },
+    { age: NaN },
+    { x: Infinity },
+    { animation: undefined },
+    { sprite: undefined },
+    ...[
+      { model: 9 },
+      { landed: 1 },
+      { dx: NaN },
+      { dy: 0.5 },
+      { dh: 32768 },
+      { x: -1 },
+      { y: 65536 },
+      { h: Infinity },
+    ].map(fields => ({ volcanoFlight: { ...child(saved.world).volcanoFlight, ...fields } })),
+  ]) {
+    const disk = structuredClone(saved)
+    Object.assign(child(disk.world), patch)
+    await restore(disk, false)
+  }
 })
