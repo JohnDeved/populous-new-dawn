@@ -138,4 +138,3 @@ for(const {model,seed,advanced,velocity,steps} of JSON.parse(readFileSync(0,'utf
 subprocess.run(["node","--experimental-strip-types","--input-type=module","-e",compare],
                cwd=ROOT,check=True,input=json.dumps(cases),text=True)
 print(json.dumps(dict(executable=identity["sha256"],cases=len(cases),visits=visits)))
-

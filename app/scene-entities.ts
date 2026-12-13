@@ -7,6 +7,7 @@ import {
   timberDrawFrames,
   unitRenderAnimationSource,
 } from './unit-animation-source.ts'
+import { boatWorkPoint } from './live-boat-workshop.ts'
 import { hutSmokeState } from './hut-smoke-runtime.ts'
 import type { SecondaryEffect } from './secondary-effects.ts'
 import type { GameScene } from './scene.ts'
@@ -235,6 +236,36 @@ function makeBuilding(scene: GameScene, b: Building, stage: number, temple = fal
   }
   if (temple) g.userData.signature += '-animated'
   return g
+}
+
+function releaseBoatWorkpiece(scene: GameScene, building: THREE.Group) {
+  const group = building.userData.boatWorkpiece as THREE.Group | undefined
+  if (!group) return
+  scene.objects.remove(group)
+  scene.releaseGroup(group)
+  delete building.userData.boatWorkpiece
+}
+
+// Class 6/model 7 is neutral and has its own heading. Keep it outside the
+// building transform and out of the commandable vehicle and picking tables.
+function updateBoatWorkpiece(scene: GameScene, b: Building, building: THREE.Group) {
+  const stage = b.boatWorkpiece?.stage
+  let group = building.userData.boatWorkpiece as THREE.Group | undefined
+  if (group && group.userData.stage !== stage) {
+    releaseBoatWorkpiece(scene, building)
+    group = undefined
+  }
+  if (stage === undefined) return
+  if (!group) {
+    group = new THREE.Group()
+    group.add(nativeModel(originalVehicleMesh(1), 2, stage, false, scene.environment))
+    group.userData.stage = stage
+    building.userData.boatWorkpiece = group
+    scene.objects.add(group)
+  }
+  const point = boatWorkPoint(buildingPose(b))
+  const height = terrainPointHeight(scene.world.land, point) + rules.buildingSupportHeight[13]
+  scene.locate(group, browserPosition(point), height / 45)
 }
 
 interface HutSmokeRenderState {
@@ -942,6 +973,7 @@ export function updateBuildingsFrame(scene: GameScene) {
   for (const b of scene.world.buildings) if (!b.preparation) buildingIds.add(b.id)
   for (const [id, g] of scene.buildingMeshes)
     if (Number.isNaN(id) || !buildingIds.has(id)) {
+      releaseBoatWorkpiece(scene, g)
       releaseHutSmoke(scene, g)
       scene.objects.remove(g)
       scene.releaseGroup(g)
@@ -961,6 +993,7 @@ export function updateBuildingsFrame(scene: GameScene) {
       signature = `${buildingObject(b)}-${stage}${temple ? '-animated' : ''}`
     let g = scene.buildingMeshes.get(b.id)
     if (g && g.userData.signature !== signature) {
+      releaseBoatWorkpiece(scene, g)
       releaseHutSmoke(scene, g)
       scene.objects.remove(g)
       scene.releaseGroup(g)
@@ -981,6 +1014,7 @@ export function updateBuildingsFrame(scene: GameScene) {
     if (temple) applyFlameMaterial(g, temple)
     scene.locate(g, b, b.foundation)
     scene.orientModel(g, b.angle)
+    if (b.kind === 'boatHouse' || g.userData.boatWorkpiece) updateBoatWorkpiece(scene, b, g)
     updateHutOccupancySmoke(scene, b, g)
     updateWaveShake(
       g,

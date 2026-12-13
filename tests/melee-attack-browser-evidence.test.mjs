@@ -320,6 +320,16 @@ function withObserverFixture(run, observerInput = mapping) {
       getContext(type) {
         assert.equal(type, '2d')
         return {
+          createImageData(w, h) {
+            assert.equal(inCallback, false)
+            return { data: new Uint8ClampedArray(w * h * 4) }
+          },
+          putImageData({ data }, x, y) {
+            assert.equal(inCallback, false)
+            const row = copy.width * 4
+            assert.deepEqual([x, y, data[data.length - row], data[row - 1]], [0, 0, 33, 255])
+            captured = { buffered: true }
+          },
           drawImage(...args) {
             assert.equal(inCallback, true, 'copying is synchronous with the observer callback')
             assert.equal(captured, undefined, 'a private crop canvas is drawn exactly once')
@@ -1039,4 +1049,49 @@ test('preparatory pan rejects HUD-covered pixels and retains strict final framin
   assert.deepEqual(final.offsetBacking, { x: 0, y: 12 })
   assert.throws(() => meleeCameraPreparation(m, false, () => false), /Exposed bounded/)
   assert.throws(() => meleeCameraInput(m), /offset must remain inside/)
+})
+
+test('Mission 3 retains the original backing pixels after expiry and restores the pack binding', () => {
+  for (const fail of ['none', 'copy', 'readback']) withObserverFixture(({scene, next, observation, copies}) => {
+    const prior = {}, buffer = {}
+    let binding = prior, released = 0, reads = 0
+    const width = 108, height = 138, row = width * 4
+    const gl = {
+      drawingBufferHeight: 1000, PIXEL_PACK_BUFFER: 1, PIXEL_PACK_BUFFER_BINDING: 2,
+      PACK_ALIGNMENT: 3, READ_FRAMEBUFFER_BINDING: 4, RGBA: 5, UNSIGNED_BYTE: 6, STREAM_READ: 7,
+      isContextLost: () => false,
+      getParameter: key => key === 2 ? binding : key === 3 ? 4 : key === 4 ? null : 0,
+      createBuffer: () => buffer,
+      bindBuffer(target, value) { assert.equal(target, 1); binding = value },
+      bufferData(...args) { assert.equal(binding, buffer); assert.deepEqual(args, [1, height * row, 7]) },
+      readPixels(...args) {
+        assert.equal(binding, buffer)
+        assert.deepEqual(args, [176, 1000 - 136 - height, width, height, 5, 6, 0])
+        if (fail === 'copy') throw Error('capture failed')
+      },
+      getBufferSubData(target, offset, bytes) {
+        reads++
+        assert.equal(binding, buffer)
+        assert.deepEqual([target, offset, bytes.length], [1, 0, height * row])
+        if (fail === 'readback') throw Error('transfer failed')
+        bytes[0] = 33
+        bytes[bytes.length - 1] = 255
+      },
+      deleteBuffer(value) { assert.equal(value, buffer); released++ },
+    }
+    scene.renderer.getContext = () => gl
+    next()
+    assert.equal(binding, prior)
+    assert.equal(reads, 0)
+    assert.equal(released, fail === 'copy' ? 1 : 0)
+    const result = observation.retain()
+    assert.equal(binding, prior)
+    assert.equal(released, 1)
+    assert.equal(reads, fail === 'copy' ? 0 : 1)
+    assert.equal(copies[0].width, 0)
+    if (fail === 'none') assert.equal(result.error, null)
+    else assert.match(result.error, fail === 'copy' ? /capture failed/ : /transfer failed/)
+    observation.retain()
+    assert.equal(released, 1)
+  }, { mapping, scenarioKey: 'm3' })
 })
