@@ -24,9 +24,13 @@ from decomp import native_cpu, configure_native_constants, ROOT
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("exe", type=Path)
 parser.add_argument("--output", type=Path)
-parser.add_argument("--browser", type=Path, help="Ordinary Mission 2 initial/final rendered terrain capture")
+capture = parser.add_mutually_exclusive_group()
+capture.add_argument("--browser", type=Path, help="Ordinary Mission 2 initial/final rendered terrain capture")
+capture.add_argument("--tutorial-browser", type=Path, help="Tutorial Totem initial/final rendered terrain capture")
 args = parser.parse_args()
-browser = json.loads(args.browser.read_text()) if args.browser else None
+capture_path = args.tutorial_browser or args.browser
+capture_mission = 79 if args.tutorial_browser else 2
+browser = json.loads(capture_path.read_text()) if capture_path else None
 cpu, identity = native_cpu(args.exe)
 configure_native_constants(cpu, args.exe)
 cpu.mem_map(0x2000000, 0x100000)
@@ -85,7 +89,7 @@ def hook(_cpu, address, _size, _user):
         deleted.append(read(sp + 4))
     if address == 0x44DDF0:
         changed.append(read(sp + 4, "H"))
-        if browser and mission == 2:
+        if browser and mission == capture_mission:
             return  # Execute the real terrain queue for the rendered capture.
     if address == 0x44F2F0 and read(CLONE + 0x6C, "h") <= 2:
         assert [read(sp + offset) for offset in (4, 12, 16)] == [1, 2, 0xFFFFFFFF]
@@ -146,7 +150,7 @@ def snapshot():
 
 
 cases, inventory = [], {}
-for mission in (1, 2, 3, 5, 6, 9):
+for mission in (1, 2, 3, 5, 6, 9, 79):
     level_path = args.exe.parent / "levels" / f"levl{2000 + mission}.dat"
     level = level_path.read_bytes()
     inventory[mission] = []
@@ -169,16 +173,16 @@ for mission in (1, 2, 3, 5, 6, 9):
             terrain = bytearray(0x40000)
             for index, height in enumerate(struct.unpack("<16384h", level[:32768])):
                 struct.pack_into("<Ih", terrain, index * 16, 0, height)
-                if browser and mission == 2:
+                if browser and mission == capture_mission:
                     struct.pack_into("<Ih", terrain, index * 16, browser["flags"][index], browser["heights"][index])
                     for field, offset in (("cliffs", 10), ("categories", 12), ("shadows", 14)):
                         terrain[index * 16 + offset] = browser[field][index]
-            if browser and mission == 2:
+            if browser and mission == capture_mission:
                 write(0x89C661, "I", browser["landFlags"])
             cpu.mem_write(0x8A03E4, bytes(terrain))
             install(level, head_index, HEAD)
             install(level, token - 1, SOURCE)
-            # Later missions may mix bridges with other linked rewards. Isolate the
+            # Later missions and Tutorial may mix bridges with other linked rewards. Isolate the
             # bridge link while retaining its authored slot; only Mission 2's whole
             # linked graph is executed. This never supplies either endpoint.
             for slot, link in enumerate(links):
@@ -205,11 +209,11 @@ for mission in (1, 2, 3, 5, 6, 9):
                     next_visit = snapshot()
                     assert next_visit["state"]["turn"] == 2
                     assert next_visit["notifications"] == next_visit["changed"]
-                if browser and mission == 2:
+                if browser and mission == capture_mission:
                     invoke(0x44DF40)
                 turns += 1
                 assert turns < 64
-            if browser and mission == 2:
+            if browser and mission == capture_mission:
                 assert point(CLONE, 0x3D) == browser["start"], "Rendered bridge origin differs from native authored producer"
                 assert point(CLONE, 0x57) == browser["target"]
                 heights = [read(0x8A03E4 + cell * 16 + 4, "h") for cell in range(16384)]
@@ -226,7 +230,7 @@ for mission in (1, 2, 3, 5, 6, 9):
                 "nativeTrace": list(dict.fromkeys(trace)),
                 "terrainSha256": hashlib.sha256(cpu.mem_read(0x8A03E4, 0x40000)).hexdigest(),
             })
-assert inventory == {1: [], 2: [[59, 60]], 3: [], 5: [[96, 126], [113, 115]], 6: [[355, 356]], 9: [[215, 228]]}
+assert inventory == {1: [], 2: [[59, 60]], 3: [], 5: [[96, 126], [113, 115]], 6: [[355, 356]], 9: [[215, 228]], 79: [[70, 72]]}
 js = """
 import assert from 'node:assert/strict';
 import { createWorld, nativePosition } from './app/model.ts';
@@ -236,7 +240,12 @@ const unsigned = ({x, y}) => ({x: x & 65535, y: y & 65535});
 for (const c of JSON.parse(data)) {
   assert.equal(missionData(c.mission).level.sourceSha256, c.levelSha256);
   const w = createWorld(c.mission);
-  const head = w.shrines.find(h => h.kind === 'bridgeEffect' && h.x === c.head.x && h.z === c.head.z);
+  const head = c.mission === 79
+    ? w.shrines.find(h => h.triggerSlot === 7)?.linkedShrine
+    : w.shrines.find(h => h.kind === 'bridgeEffect' && h.x === c.head.x && h.z === c.head.z);
+  assert.equal(head?.kind, 'bridgeEffect');
+  assert.equal(head.triggerSlot, c.headIndex);
+  assert.deepEqual({x: head.x, z: head.z}, c.head);
   assert.ok(head?.bridgeStart, `Missing authored origin for Mission ${c.mission} head ${c.headIndex}`);
   assert.deepEqual(unsigned(nativePosition(w, head.bridgeStart)), c.start);
   assert.deepEqual(unsigned(nativePosition(w, head.bridgeTarget)), c.target);
@@ -249,4 +258,4 @@ if args.output:
     args.output.write_text(json.dumps(report, indent=2) + "\n")
 print(f"PASS: {len(cases)} authored bridge producers, real clone/dispatch, {sum(c['turns'] for c in cases)} native terrain turns; Missions 1 and 3 have none")
 if browser:
-    print("PASS: ordinary Mission 2 rendered bridge endpoints and all 16,384 final terrain heights match native producer/controller replay")
+    print(f"PASS: ordinary level {capture_mission} rendered bridge endpoints and all 16,384 final terrain heights match native producer/controller replay")

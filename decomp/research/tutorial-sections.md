@@ -452,3 +452,53 @@ approach sets a direct destination and checks range during movement.
   covers Tutorial Lightning on foot. Other spells, vehicles and building
   exits remain separate. The later retry and marker 146 still require
   the CPSCR057 [2354,2438) branch.
+
+## Lightning refill and the Totem Pole
+
+On `642e114c` both [Tower replays](https://github.com/JohnDeved/populous-new-dawn/issues/8#issuecomment-7669742240)
+stalled after the Preacher and Guard Tower counts reached zero. At turns
+1538 and 5863 the instruction was still 536 and v30 was 2. Neither the
+hidden trigger nor the Totem was present.
+
+- Restore CPSCR057 words [2297,2438) under the existing EVERY header
+  [1643,1647). They run before the Stone Head checks. At v30 = 2,
+  while both Red counters are positive, a zero stock read (1077) advances
+  v47. A nonzero stock leaves it untouched. The third empty sample grants
+  Blue model 3 (1115), requests message 114 (string 543) and clears v47.
+  The HUD and the following cast use this low nibble. A replacement
+  does not add another Stone Head gift.
+- The controlled 0048c6b0 run in `check-native-tutorial-training.py`
+  supplies enemy counters, Stone Head use, gift and cast turns. The real
+  1077 and 1115 dispatches read and write the stock byte at 00960721.
+  Empty samples at 1192 and 1208 survive the gift at 1218. After the shot
+  at 1321, the 1336 poll grants another even if the Preacher dies at 1341.
+  Losing either enemy by 1336 suppresses that grant.
+- With both counters zero, turn 1464 requests 113 (542) and forces
+  marker 146. The original 1151 changes slot 7's flag byte from 1 to 3.
+  The 1480 visit is silent. The 1496 visit requests 115 (544) and camera
+  (42,238,249). After two positive samples at 1512 and 1528, supplying
+  zero remaining uses at 1544 requests 116 (545). The probe intercepts
+  presentation and supplies the head records and their uses. It does
+  not execute input, worship or linked creation in this interpreter run.
+- In LEVL2079, slot 7 releases trigger 70 paired with scenery 71. Its
+  mode and reward links select static object 149. Slot 70 releases effect
+  72 followed by Red Braves 79–81. This slot is distinct from marker 70,
+  which belongs to the Preacher retry. Slot 74 is already the Vault.
+  The store tests carry both player routes through work 9 of 10,
+  the initial bridge visit, the next use poll and the end of the effect.
+  The save validator uses the victory and prayer turns to distinguish
+  a pending poll from a stale or repeated request. It checks the
+  controller at visits 1–62 against the authored crossing, prayer turn
+  and original rise per row. Visit 63 removes the effect. A mid-flight
+  reload must match all final heights of an uninterrupted replay.
+- [Authored bridge probe](authored-bridge-origins.md) now checks Tutorial
+  too. Run `python -B scripts/check-native-authored-bridges.py <exe>`
+  with `--tutorial-browser <native-terrain.json>` for the optional
+  before/after comparison. With the completion bit supplied, 004fb270
+  dispatches the linked source at (11008,61696) targeting (11008,256).
+  The isolated controller completes in 63 visits. The comparison retains
+  the authored effect link and omits the three person links. Allocation
+  storage, world registration, trail creation and presentation remain
+  intercepted. Browser movement and Brave placement are separate evidence.
+  This step ends at the Vault instruction. It does not prove traversal,
+  Vault use or the next script branch.

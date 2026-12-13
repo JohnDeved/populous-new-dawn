@@ -10,6 +10,7 @@ import { createLivePerson, registerLivePerson } from '../app/live-people.ts'
 import { missionScript } from '../app/mission-data.ts'
 import { objectsInCell } from '../app/object-cells.ts'
 import { cast, spellTargetError, addUnit, command, placeBuilding, tick } from '../app/model.ts'
+import { originalStoneHead149Source, stoneHead149Model } from '../app/stone-head-149.ts'
 import { random } from '../app/native-math.ts'
 
 const head = (w, slot) => w.shrines.find(h => h.triggerSlot === slot)
@@ -536,8 +537,21 @@ async function checkStoneHead(store, rejectSaved) {
     })
   }
   // Controlled depletion between the positive sample and allocation.
+  assert.equal(w.ai.variables[47], 2)
+  if ((w.turn & 15) === 8) {
+    // The third empty sample is before allocation, even on the same turn.
+    const refilled = structuredClone(w)
+    refilled.shots.lightning = 0
+    tick(refilled, 1 / 12)
+    assert.equal(refilled.ai.variables[47], 0)
+    assert.equal(refilled.shots.lightning, 0)
+    assert.equal(refilled.spellCasts[0][3], casts + 1)
+    assert.equal(refilled.messages.slots[refilled.lastMessage].stringId, 543)
+  }
   const depleted = structuredClone(w)
   depleted.shots.lightning = 0
+  // Isolate depletion from the scheduled third empty-stock visit.
+  depleted.ai.variables[47] = 0
   tick(depleted, 1 / 12)
   assert.equal(shaman(depleted).native.timer, 7)
   for (let i = 0; i < 8; i++) tick(depleted, 1 / 12)
@@ -550,13 +564,168 @@ async function checkStoneHead(store, rejectSaved) {
   assert.equal(caster().state, 22)
   assert.deepEqual(w.projectiles.find(p => p.spell === 'lightning').target, { x: 7, z: 9 })
   w = await reload(store)
+  until(w, () => (w.turn & 15) === 8)
+  assert.equal(w.shots.lightning, 0)
+  assert.equal(w.ai.variables[47], 2)
+  assert.equal(campaignInternal(w, 1148), 1)
+  assert.equal(campaignInternal(w, 1069), 1)
+  // Either casualty before the poll suppresses the replacement.
+  for (const kind of ['tower', 'preacher']) {
+    const earlier = structuredClone(w)
+    const group = kind === 'tower' ? earlier.buildings : earlier.units
+    group.find(u => u.team === 'red' && u.kind === kind).hp = 0
+    campaignRules(earlier)
+    assert.equal(earlier.ai.variables[30], 2)
+    assert.equal(earlier.ai.variables[47], 2)
+    assert.equal(earlier.shots.lightning, 0)
+  }
+  const gift = w.giftStocks?.lightning
+  tick(w, 1 / 12)
+  assert.equal(w.ai.variables[47], 0)
+  assert.equal(w.shots.lightning, 1)
+  assert.equal(w.manaWorld.spells[0].stocks[3] & 15, 1)
+  assert.equal(w.giftStocks?.lightning, gift)
+  assert.equal(message().stringId, 543)
+  w = await reload(store)
   until(w, () => campaignInternal(w, 1148) === 0)
   until(w, () => campaignInternal(w, 1069) === 0)
   assert.equal(w.spellCasts[0][3], casts + 1)
-  assert.equal(w.shots.lightning, 0)
+  assert.equal(w.shots.lightning, 1)
   w = await reload(store)
   assert.equal(campaignInternal(w, 1069), 0)
   assert.equal(campaignInternal(w, 1148), 0)
+  const pending = [...w.tutorialTemplates]
+  const linked = [79, 80, 81]
+  assert.ok(linked.every(i => pending.includes(i)))
+  assert.equal(head(w, 70), undefined)
+  assert.equal(head(w, 7).linkedShrine.triggerSlot, 70)
+  if (rejectSaved) {
+    await rejectSaved(s => s.shrines.push(head(s, 7).linkedShrine))
+    await rejectSaved(s => (head(s, 7).linkedShrine.work = 1))
+    await rejectSaved(s => (s.ai.variables[47] = 3))
+    await rejectSaved(s => s.shrines.splice(s.shrines.indexOf(head(s, 7)), 1))
+  }
+  const victory = w.turn + ((8 - w.turn) & 15)
+  for (let visit = 0; visit < 3; visit++) {
+    until(w, () => w.turn === victory + 16 * visit)
+    assert.equal(w.tutorialCameraRequest, undefined)
+    tick(w, 1 / 12)
+    assert.equal(w.tutorialTower.cleared, victory)
+    assert.equal(w.ai.variables[30], visit === 2 ? 4 : 3)
+    assert.equal(w.ai.variables[58], visit)
+    assert.equal(message().stringId, visit === 2 ? 544 : 542)
+    assert.equal(head(w, 7).uses, 1)
+    assert.equal(head(w, 7).linkedShrine, undefined)
+    assert.equal(head(w, 70).remaining, 1)
+    assert.equal(head(w, 74).uses, 0)
+    assert.deepEqual(w.tutorialTemplates, pending)
+    w = await reload(store)
+    if (rejectSaved) {
+      await rejectSaved(s => (s.ai.variables[58] = (visit + 1) % 3))
+      await rejectSaved(s => delete s.tutorialTower)
+      await rejectSaved(s => (head(s, 70).forced = true))
+      await rejectSaved(s => (head(s, 70).bridgeTarget.x += 2))
+    }
+  }
+  assert.deepEqual(w.tutorialCameraRequest, { x: 11008, y: 61184, angle: 249 })
+  delete w.tutorialCameraRequest
+  assert.deepEqual(originalStoneHead149Source(79, head(w, 70)), {
+    triggerIndex: 70,
+    sceneryIndex: 71,
+  })
+  assert.equal(stoneHead149Model(head(w, 70), 79), 149)
+  const { bridges } = w.stats
+  const braves = () => w.units.filter(u => u.team === 'red' && u.kind === 'brave')
+  const existing = new Set(braves().map(u => u.id))
+  const newBraves = () => braves().filter(u => !existing.has(u.id))
+  const hud = message().serial
+  for (let i = 0; i < 32; i++) tick(w, 1 / 12)
+  assert.equal(message().serial, hud)
+  assert.equal(w.ai.variables[33], 1)
+  assert.equal(w.stats.bridges, bridges)
+  assert.equal(newBraves().length, 0)
+  w.selected = [shaman(w).id]
+  assert.ok(command(w, head(w, 70)))
+  until(w, () => head(w, 70).work === 9)
+  w = await reload(store)
+  assert.deepEqual(w.tutorialTemplates, pending)
+  if (rejectSaved) await rejectSaved(s => (head(s, 70).work = 10))
+  until(w, () => head(w, 70).uses === 1)
+  assert.equal(w.tutorialTower.worshipped, w.turn)
+  assert.equal(w.ai.variables[33], 1)
+  assert.equal(w.ai.variables[30], 4)
+  assert.equal(w.stats.bridges, bridges + 1)
+  const fx = activeBridge(w).bridge
+  assert.equal(fx.turn, 1)
+  assert.deepEqual(fx.start, { x: 11008, y: 61696 })
+  assert.deepEqual(fx.target, { x: 11008, y: 256 })
+  assert.deepEqual(
+    newBraves().map(u => [u.x, u.z]),
+    [
+      [25, -15],
+      [31, -25],
+      [37, -39],
+    ]
+  )
+  const ids = newBraves().map(u => u.id)
+  assert.deepEqual(
+    w.tutorialTemplates,
+    pending.filter(i => !linked.includes(i))
+  )
+  w = await reload(store)
+  if (rejectSaved) {
+    await rejectBridgeChanges(rejectSaved)
+    await rejectSaved(s => s.tutorialTemplates.push(79))
+    await rejectSaved(s => (head(s, 70).remaining = 1))
+    await rejectSaved(s => (s.ai.variables[33] = 0))
+  }
+  until(w, () => (w.turn & 15) === 8)
+  assert.equal(message().stringId, 544)
+  tick(w, 1 / 12)
+  assert.equal(message().stringId, 545)
+  assert.equal(w.ai.variables[30], 5)
+  assert.equal(w.ai.variables[33], 0)
+  w = await reload(store)
+  if (rejectSaved) {
+    await rejectSaved(s => delete s.tutorialTower.worshipped)
+    await rejectSaved(s => {
+      s.ai.variables[30] = 4
+      s.ai.variables[33] = 1
+    })
+  }
+  const vault = message().serial
+  until(w, () => w.effects.some(f => f.bridge?.turn === 32))
+  // Reload in flight and compare the remaining controller lifetime and
+  // every final height against the same uninterrupted game.
+  const continuous = structuredClone(w)
+  until(continuous, () => !continuous.effects.some(f => f.bridge))
+  w = await reload(store)
+  if (rejectSaved) await rejectBridgeChanges(rejectSaved)
+  until(w, () => !w.effects.some(f => f.bridge))
+  assert.equal(w.turn, w.tutorialTower.worshipped + 62)
+  assert.equal(w.turn, continuous.turn)
+  assert.deepEqual(w.land.heights, continuous.land.heights)
+  w = await reload(store)
+  assert.equal(w.stats.bridges, bridges + 1)
+  assert.equal(message().serial, vault)
+  assert.equal(head(w, 70).uses, 1)
+  assert.equal(w.shots.lightning, 1)
+  assert.deepEqual(
+    newBraves().map(u => u.id),
+    ids
+  )
+}
+
+const activeBridge = s => s.effects.find(f => f.bridge)
+
+async function rejectBridgeChanges(rejectSaved) {
+  await rejectSaved(s => s.effects.splice(s.effects.indexOf(activeBridge(s)), 1))
+  await rejectSaved(s => s.effects.push(structuredClone(activeBridge(s))))
+  await rejectSaved(s => activeBridge(s).bridge.turn++)
+  await rejectSaved(s => (activeBridge(s).bridge.direction = 0))
+  await rejectSaved(s => (activeBridge(s).bridge.endCell ^= 256))
+  await rejectSaved(s => activeBridge(s).bridge.target.y++)
+  await rejectSaved(s => activeBridge(s).bridge.heightStep++)
 }
 
 // Continue from the existing Warrior instruction in both Brave replays.

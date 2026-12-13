@@ -1,6 +1,7 @@
+import constants from './original-constants.json' with { type: 'json' }
 import { missionData, tutorialLevel, type Mission } from './mission-data.ts'
 import { TURNS_PER_SECOND } from './world-rules.ts'
-import type { Shrine, World } from './world-types.ts'
+import type { Point, Shrine, World } from './world-types.ts'
 import { worshipAppearanceModel } from './worship-appearance.ts'
 import { createWorship, worshipLinks } from './worship.ts'
 
@@ -17,9 +18,10 @@ export const tutorialLessons = new Map([
   [118, 'Tutorial settlement terrain trigger'],
 ])
 
-export function tutorialObelisk(w: World, head: ObjectRecord): Shrine {
+export function tutorialHead(w: World, head: ObjectRecord): Shrine {
   const settings = head.settings!,
-    worship = createWorship(settings)
+    worship = createWorship(settings),
+    bridge = head.index === 70 ? tutorialBridge() : undefined
   return {
     ...worship,
     triggerSlot: head.index,
@@ -36,8 +38,14 @@ export function tutorialObelisk(w: World, head: ObjectRecord): Shrine {
     id: w.nextId++,
     x: head.x,
     z: head.z,
-    kind: 'inert',
-    name: 'Obelisk',
+    ...(bridge
+      ? {
+          kind: 'bridgeEffect' as const,
+          name: 'Totem Pole',
+          bridgeStart: { x: bridge.x, z: bridge.z },
+          bridgeTarget: { ...bridge.target },
+        }
+      : { kind: 'inert' as const, name: 'Obelisk' }),
     progress: 0,
     duration: (worship.target * 4) / TURNS_PER_SECOND,
     uses: 0,
@@ -48,6 +56,14 @@ export function tutorialLinks(slot: number) {
   const { objects } = missionData(tutorialLevel).level,
     head = objects.find(o => o.index === slot)!
   return worshipLinks(head.settings!).map(id => objects.find(o => o.index + 1 === id)!)
+}
+
+// Trigger slot 70 is the Totem, distinct from the reusable marker 70.
+function tutorialBridge() {
+  const bridge = tutorialLinks(70).find(o => o.type === 7 && o.model === 24)
+  if (!bridge || !('target' in bridge) || !bridge.target)
+    throw new Error('Missing Tutorial Landbridge')
+  return { x: bridge.x, z: bridge.z, target: bridge.target as Point }
 }
 
 // Marker 70 has zero remaining uses in the level, meaning repeatable.
@@ -157,6 +173,7 @@ function validStoneLesson(w: World) {
     49: ready,
   } = w.ai.variables
   const first = w.tutorialStoneRead
+  if (!validTotemLesson(w, stage) || !validTutorialBridge(w)) return false
   if (
     stage !== 0 &&
     (section !== 0 ||
@@ -177,7 +194,112 @@ function validStoneLesson(w: World) {
   )
     return false
   const elapsed = w.turn - 1 - first
-  return stage === (elapsed < 32 ? 1 : 2) && delay === (elapsed < 16 ? 1 : 2)
+  return (elapsed < 32 ? stage === 1 : stage >= 2 && stage <= 5) && delay === (elapsed < 16 ? 1 : 2)
+}
+
+// Tutorial has one Landbridge producer. 004fb270 processes the
+// authored effect immediately. The next 62 visits run before worship.
+// Validate the cached crossing as well as the endpoints. A bad direction
+// can make the wrapped row loop miss its end cell forever.
+function validTutorialBridge(w: World) {
+  const effects = w.effects.filter(f => f.bridge || f.kind === 'bridge')
+  const { worshipped, heightStep } = w.tutorialTower ?? {}
+  if (worshipped === undefined) return heightStep === undefined && !effects.length
+  if (!Number.isSafeInteger(heightStep)) return false
+  const visit = w.turn - worshipped + 1
+  if (visit >= constants.LAND_BRIDGE_DURATION - 1) return effects.length === 0
+  if (effects.length !== 1) return false
+  const [fx] = effects
+  const b = fx.bridge
+  // LEVL2079 effect 72 crosses the seam from (35,7) to (35,-9).
+  // check-native-authored-bridges.py checks these decoded positions.
+  return (
+    fx.kind === 'bridge' &&
+    fx.team === 'blue' &&
+    fx.duration === Infinity &&
+    Number.isFinite(fx.age) &&
+    fx.age >= 0 &&
+    b?.turn === visit &&
+    b.start?.x === 11008 &&
+    b.start?.y === 61696 &&
+    b.target?.x === 11008 &&
+    b.target?.y === 256 &&
+    b.startCell === 61482 &&
+    b.endCell === 42 &&
+    b.alongY === true &&
+    b.direction === 2 &&
+    b.crossStep === 0 &&
+    b.heightStep === heightStep &&
+    b.raiseWater === true
+  )
+}
+
+// The victory poll forces marker 146. After one silent visit the
+// camera reveals the Totem. The use query runs before worship each turn.
+function validTotemLesson(w: World, stage: number) {
+  const root = w.shrines.find(s => s.triggerSlot === 7)!
+  const live = w.shrines.filter(s => s.triggerSlot === 70)
+  const revealed = stage >= 3
+  if (live.length !== Number(revealed) || !!root.linkedShrine === revealed) return false
+  const head = root.linkedShrine ?? live[0]
+  const bridge = tutorialBridge()
+  if (
+    head.kind !== 'bridgeEffect' ||
+    head.mode !== 0 ||
+    head.model !== 45 ||
+    head.forced !== false ||
+    head.enabled !== true ||
+    head.reset !== !revealed ||
+    head.range !== 1 ||
+    head.target !== 10 ||
+    head.required !== 1 ||
+    head.bridgeStart?.x !== bridge.x ||
+    head.bridgeStart?.z !== bridge.z ||
+    head.bridgeTarget?.x !== bridge.target.x ||
+    head.bridgeTarget?.z !== bridge.target.z ||
+    ![0, 1].includes(head.uses) ||
+    head.active !== (head.uses === 0) ||
+    head.remaining !== 1 - head.uses ||
+    head.rewardDelay !== undefined ||
+    !Number.isInteger(head.work) ||
+    head.work < 0 ||
+    head.work >= head.target ||
+    ((!revealed || head.uses === 1) && head.work !== 0)
+  )
+    return false
+  const { 33: remaining, 47: refill, 58: delay } = w.ai.variables
+  if (
+    ![0, 1, 2].includes(refill) ||
+    (stage < 2 && refill !== 0) ||
+    remaining !== Number(stage !== 5)
+  )
+    return false
+  if (!revealed) return w.tutorialTower === undefined && delay === 0
+  if (!w.tutorialTower) return false
+  const { cleared: first, worshipped } = w.tutorialTower
+  if (
+    !Number.isSafeInteger(first) ||
+    first >= w.turn ||
+    (first & 15) !== 8 ||
+    w.tutorialStoneRead === undefined ||
+    first < w.tutorialStoneRead + 48
+  )
+    return false
+  const elapsed = w.turn - 1 - first
+  if (delay !== Math.min(2, Math.floor(elapsed / 16))) return false
+  // Worship can start before the camera. The earliest ten samples are
+  // first+4 through first+40. A checkpoint at a poll turn still precedes it.
+  if (!head.uses) return worshipped === undefined && stage === (elapsed < 32 ? 3 : 4)
+  if (
+    worshipped === undefined ||
+    !Number.isSafeInteger(worshipped) ||
+    (worshipped & 3) !== 0 ||
+    worshipped < first + 40 ||
+    worshipped > w.turn
+  )
+    return false
+  const poll = worshipped + ((8 - worshipped) & 15)
+  return stage === (w.turn <= poll ? 4 : 5)
 }
 
 // Old development saves included the linked population from turn zero.
@@ -187,17 +309,19 @@ export function validTutorialTemplates(w: World) {
     return (
       w.tutorialTemplates === undefined &&
       w.tutorialHousing === undefined &&
-      w.tutorialStoneRead === undefined
+      w.tutorialStoneRead === undefined &&
+      w.tutorialTower === undefined
     )
   const pending = w.tutorialTemplates
   if (!Array.isArray(pending)) return false
-  // Each root owns one Obelisk until the script forces its release.
+  // Each root owns one shrine until the script forces its release.
   // Neither a second live copy nor an early countdown is valid.
   const heads = [...w.shrines]
   for (const [slot, child] of [
     [2, 42],
     [5, 12],
     [6, 61],
+    [7, 70],
   ]) {
     const roots = w.shrines.filter(s => s.triggerSlot === slot)
     if (roots.length !== 1) return false
@@ -254,6 +378,7 @@ export function validTutorialTemplates(w: World) {
   }
   // Keep reusable marker 70 out of the set of retired templates.
   const spent = new Set<number>()
+  if (heads.some(h => h.triggerSlot === 70 && h.uses === 1)) spent.add(70)
   let releases = 0
   for (const slot of tutorialLessons.keys()) {
     const triggers = w.shrines.filter(s => s.triggerSlot === slot)

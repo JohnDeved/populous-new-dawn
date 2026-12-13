@@ -3,7 +3,7 @@ import {
   preacherTrigger,
   tutorialLessons,
   tutorialLinks,
-  tutorialObelisk,
+  tutorialHead,
 } from './tutorial-obelisks.ts'
 import { stepClearanceLifecycle } from './removable-clearance.ts'
 import { shrineRiseOffset } from './stone-head-rise.ts'
@@ -519,12 +519,12 @@ function releaseTutorialLinks(
   const slot = head.triggerSlot
   if (
     slot === undefined ||
-    (![12, 42, 43, 44, 45, 61].includes(slot) && !tutorialLessons.has(slot))
+    (![12, 42, 43, 44, 45, 61, 70].includes(slot) && !tutorialLessons.has(slot))
   )
     return
   for (const o of tutorialLinks(slot)) {
     if (o.type === 6 && o.model === 6) {
-      w.shrines.push(tutorialObelisk(w, o))
+      w.shrines.push(tutorialHead(w, o))
     } else if (o.type === 7 && o.model === 88) {
       // State 0x49 dispatches 00515180. The clone gets its first visit
       // immediately, without a spell cast or a deduction from player stock.
@@ -1132,6 +1132,13 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         bridge.team = 'blue'
         bridge.duration = Infinity
         w.stats.bridges++
+        // Slot 70 links the bridge first, then three Red Braves.
+        if (w.outcome.level === tutorialLevel && shrine.triggerSlot === 70) {
+          w.tutorialTower!.worshipped = w.turn
+          // The terrain input changes after the first visit.
+          w.tutorialTower!.heightStep = bridge.bridge.heightStep
+          releaseTutorialLinks(w, shrine, releaseTutorialTerrain)
+        }
       } else if (shrine.kind === 'erosionEffect') {
         for (const target of shrine.effectTargets ?? [shrine.effectTarget!]) releaseErosion(target)
       } else if (shrine.kind === 'flattenEffect') {
