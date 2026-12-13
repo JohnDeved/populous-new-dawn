@@ -1565,7 +1565,8 @@ export default function Home() {
             <button
               key={t}
               aria-label={t === 'buildings' ? 'buildings B' : t}
-              title={`${t} · ${HUD_TAB_SHORTCUTS[t].label}`}
+              data-tooltip-hud={t}
+              aria-description={`${t} · ${HUD_TAB_SHORTCUTS[t].label}`}
               aria-keyshortcuts={HUD_TAB_SHORTCUTS[t].code}
               aria-pressed={tab === t}
               className={tab === t ? 'active' : ''}

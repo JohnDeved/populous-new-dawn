@@ -1,5 +1,5 @@
 """Compare the native English tooltip controller and bitmap submissions.
-Usage: python scripts/check-native-tooltip-layout.py /path/to/d3dpoptb.exe [--record]
+Usage: python scripts/check-native-tooltip-layout.py /path/to/d3dpoptb.exe [--record | --hud-tabs]
 Only the window/raster queue and loaded sprite-bank lookup are supplied.
 """
 import hashlib, importlib.util, json, struct, subprocess, sys
@@ -55,13 +55,21 @@ def consume(cpu,address,size,user):
     cpu.reg_write(UC_X86_REG_ESP,sp+(28 if address==0x47dc50 else 4))
 for address in (0x4a24c0,0x516170,0x47dc50):cpu.hook_add(UC_HOOK_CODE,consume,begin=address,end=address)
 strings=json.loads((ROOT/'app/original-tooltips.json').read_text())['strings']
+tabs = sys.argv[2:] == ['--hud-tabs']
 cases=[]
 texts=list(dict.fromkeys(strings.values())) + ['A'*140, 'One-two,three.four:five;six seven  eight ', '   Longword'*20]
+if tabs:
+    texts = [strings[str(n)] for n in (754, 755, 756)]
+    language = (exe.parent/'language/lang00.dat').read_bytes()
+    assert hashlib.sha256(language).hexdigest() == json.loads((ROOT/'app/original-tooltips.json').read_text())['languageSha256']
+    assert texts == language.decode('utf-16le').split('\0')[754:757]
 for i,text in enumerate(texts):
     # Tribal formatting belongs to the existing name/tooltip checks.
     text=text.replace('%s','Dakini')
     sizes=[(640,480),(1440,1000)]
     if '{}' in text or i<3:sizes += [(800,600),(800,601),(1920,1080)]
+    if tabs:
+        sizes += [(1024,768), (1440,900)]
     for width,height in sizes:
         write(0x89c6cf,'HH',width,height);write(0x68b69d,'I',1);write(0x68c6c0,'B',0)
         write(0x684208,'ii',width//2,height//2)
@@ -81,6 +89,11 @@ r=subprocess.run(['node','--input-type=module','-e',js],input=json.dumps(cases),
 assert r.returncode==0,r.stderr
 for case,actual in zip(cases,json.loads(r.stdout)):
     assert actual=={k:case[k] for k in ('width','height','draws')},(case,actual)
+if tabs:
+    for case in cases:
+        print(json.dumps({k:v for k,v in case.items() if k != 'draws'}))
+    raise SystemExit(0)
+
 path=ROOT/'tests/fixtures/tooltip-layout.json'
 if '--record' in sys.argv:path.write_text(json.dumps(fixture,separators=(',',':'))+'\n')
 else:assert json.loads(path.read_text())==fixture,'Native fixture drift; review before --record'

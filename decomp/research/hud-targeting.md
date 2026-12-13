@@ -57,3 +57,45 @@ This covers the existing Blast owner. Unmapped spells, buildings and Guard Post
 keep their existing browser title hints pending native caller evidence. Exact
 native dwell timing, other languages, hardware rasterization and the complete HUD
 dispatcher remain open.
+
+## Command tabs (#457)
+
+On main `f66c00b663be666dba47f1a7a0a12c16011be325`, open New Game → Start Mission 1, dismiss the opening,
+then hover Spells, Followers and Buildings without clicking. After 32 or more
+turns each still reported `unmapped-hud` with a hidden canvas and a browser title.
+[Reproduction and the subsequent building gap](https://github.com/JohnDeved/populous-new-dawn/issues/457#issuecomment-7676981494).
+
+Run `python -B scripts/check-native-hud-insert.py <extracted-game>/d3dpoptb.exe`.
+With the Mission 1 inputs verified there, both the Spells and Buildings panels
+use these centers in the original 640×480 HUD.
+
+| Control | Center | Allocated slot | English ID |
+| --- | --- | --- | --- |
+| Spells | 47,98 | 4 | 755 |
+| Followers | 79,98 | 6 | 756 |
+| Buildings | 16,98 | 5 | 754 |
+
+The probe starts over Spells since a preceding Buildings click has already
+visited slot 5. For each new slot, 0044b130 acquires category 1 and dwell 0.
+At the supplied rate 12, visits 15 and 16 request the same ID at formatter
+0055b5c0, return 0044d526, with draw set. This uses numeric stand-ins for
+language pointers, a supplied formatter result, draw reset, input and clock
+fields, and the original probe's intercepted sinks. It measures visits only.
+The application uses the existing per-element owner and tooltip controller.
+The hidden keyboard hint uses aria-description alongside aria-keyshortcuts.
+
+For each of 754, 755 and 756 run
+`python -B scripts/import-messages.py <extracted-game> --tooltip-string <id>`
+only when reproducing the import. The identities above apply. Run
+`python -B scripts/check-native-tooltip-layout.py <extracted-game>/d3dpoptb.exe --hud-tabs`
+for the read-only tab comparison. It checks the imported text against the
+language file, then the application's wrapping and glyph placements against
+0044a2f0 at seven sizes. The printed RGBA hashes use the original F00T glyphs.
+The older aggregate fixture predates both the tabs and Blast and stays unchanged.
+
+Run the local harness above with `scripts/local-render/hud-tabs.mjs` and
+`--timeout 300000` for direct hover transitions, full canvas content hashes,
+screen placement, shortcut descriptions, tab changes and Hut cancellation.
+Use `scripts/local-render/original-pause-checkpoint-recovery.mjs` for the
+post-Load shortcut episode. Other building controls, other spells, translated
+labels, frame rasterization and exact elapsed dwell time remain open.

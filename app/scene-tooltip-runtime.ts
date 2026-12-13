@@ -117,6 +117,29 @@ function hudOwner(scene: GameScene, element: Element) {
   return owner
 }
 
+// 0044b130 dispatches the same tab help whether the panel is open or closed.
+function hudTooltipText(scene: GameScene, control: string | null) {
+  const strings = tooltipPalette.strings
+  switch (control) {
+    case 'buildings':
+      return strings[754]
+    case 'spells':
+      return strings[755]
+    case 'followers':
+      return strings[756]
+    case 'blast': {
+      const player = scene.world.manaWorld.playerTribe,
+        owner = scene.world.manaTribes[player]?.spellOwner ?? player,
+        available =
+          !!(scene.world.manaWorld.spells[owner]?.available & (1 << 2)) ||
+          !!(scene.world.shots.blast & 15)
+      return available ? strings[814] : ''
+    }
+    default:
+      return null
+  }
+}
+
 export function publishTooltipInput(
   scene: GameScene,
   geometryChanged = true,
@@ -140,16 +163,12 @@ export function publishTooltipInput(
       hud: null,
       message: 0,
     }
-  if (hud?.getAttribute('data-tooltip-hud') === 'blast') {
-    const player = scene.world.manaWorld.playerTribe,
-      owner = scene.world.manaTribes[player]?.spellOwner ?? player,
-      available =
-        !!(scene.world.manaWorld.spells[owner]?.available & (1 << 2)) ||
-        !!(scene.world.shots.blast & 15)
+  const text = hud ? hudTooltipText(scene, hud.getAttribute('data-tooltip-hud')) : null
+  if (hud && text !== null) {
     sample.route = 'hud'
     sample.hud = {
       owner: hudOwner(scene, hud),
-      text: available ? ((tooltipPalette.strings as Record<number, string>)[814] ?? '') : '',
+      text,
       repeatable: true,
       enabled: true,
     }

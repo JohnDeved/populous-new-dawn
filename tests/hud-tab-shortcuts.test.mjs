@@ -184,7 +184,9 @@ test('the tab buttons advertise the bindings without renaming existing accessibl
     followers: { code: 'PageUp', label: 'Page Up' },
   })
   assert.ok(source.includes('aria-keyshortcuts={HUD_TAB_SHORTCUTS[t].code}'))
-  assert.ok(source.includes('title={`${t} · ${HUD_TAB_SHORTCUTS[t].label}`}'))
+  assert.ok(source.includes('aria-description={`${t} · ${HUD_TAB_SHORTCUTS[t].label}`}'))
+  assert.ok(source.includes('data-tooltip-hud={t}'))
+  assert.ok(!source.includes('title={`${t} · ${HUD_TAB_SHORTCUTS[t].label}`}'))
   assert.ok(source.includes("aria-label={t === 'buildings' ? 'buildings B' : t}"))
 })
 

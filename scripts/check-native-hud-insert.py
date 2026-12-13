@@ -147,7 +147,41 @@ def run(executable, inputs, case):
     assert requests == ([0x27] if keyed else []), requests
     assert actions.count(0xcd) == int(keyed), actions
     assert read(0x98e91c, 'B') == 0
-    return dict(before=before, after=after, matches=matches, actions=actions, requests=requests)
+    # Reuse the allocated HUD in both the click (Buildings) and release-only
+    # (Spells) cases. The formatter receives the numeric ID via a stand-in
+    # language table. Layout and actual glyphs are a separate probe.
+    tabs = []
+    if case == 'click' or case == [(0xd2, 0)]:
+        formatted = []
+
+        def capture_text(machine, address, size, data):
+            sp = machine.reg_read(UC_X86_REG_ESP)
+            assert read(sp) == 0x44d526
+            formatted.append(read(sp + 12))
+            write(0x68b6a1, 'HH', 65, 0)
+            machine.reg_write(UC_X86_REG_EAX, 1)
+            machine.reg_write(UC_X86_REG_EIP, read(sp))
+            machine.reg_write(UC_X86_REG_ESP, sp + 4)
+
+        cpu.hook_add(UC_HOOK_CODE, capture_text, begin=0x55b5c0, end=0x55b5c0)
+        for index in range(1000):
+            write(0x972ba8 + index * 4, 'I', index)
+        write(0x684218, 'I', 1)
+        write(0x5ca850, 'I', 12)
+        write(0x5cae90, 'I', 0)
+        # Start away from slot 5, which the Buildings click has already visited.
+        for slot, x, text in [(4, 47, 755), (6, 79, 756), (5, 16, 754)]:
+            formatted.clear()
+            for visit in range(16):
+                write(0x68b69d, 'I', 0)
+                assert pointer(x, 98, 0) == slot
+                assert (read(0x68c6a1), read(0x68c6a5, 'H')) == (1, slot)
+                assert read(0x68c6af) == min(visit, 13)
+                assert read(0x68b69d) == int(visit >= 14)
+            assert formatted == [text, text], formatted
+            tabs.append(dict(slot=slot, pointer=[x, 98], text=text))
+    return dict(before=before, after=after, matches=matches, actions=actions, requests=requests,
+                tabs=tabs)
 
 
 def main():

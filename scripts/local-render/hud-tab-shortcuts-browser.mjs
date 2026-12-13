@@ -19,7 +19,7 @@ export async function checkHudTabShortcuts(page, output) {
       scroll: [scrollX, scrollY],
       tabs: [...document.querySelectorAll('.dock-tabs button')].map(node => ({
         label: node.getAttribute('aria-label'), key: node.getAttribute('aria-keyshortcuts'),
-        title: node.title, pressed: node.getAttribute('aria-pressed'),
+        title: node.title, description: node.getAttribute('aria-description'), pressed: node.getAttribute('aria-pressed'),
       })) }
   })
   const setPaused = async paused => {
@@ -70,11 +70,12 @@ export async function checkHudTabShortcuts(page, output) {
     await expectTab('Insert', 'buildings B', false)
     await setPaused(true)
     await button('followers').click()
-    for (const [key, label, title] of [['Insert', 'buildings B', 'buildings · Insert'],
+    for (const [key, label, description] of [['Insert', 'buildings B', 'buildings · Insert'],
       ['Home', 'spells', 'spells · Home'], ['PageUp', 'followers', 'followers · Page Up']]) {
       await expectTab(key, label)
       const state = await observe(), tab = state.tabs.find(tab => tab.key === key)
-      assert.equal(tab?.title, title)
+      assert.equal(tab?.description, description)
+      assert.equal(tab?.title, '', 'the native tooltip replaces the browser title')
       const name = `hud-tab-${key}.png`
       await page.screenshot({ path: resolve(output, name), timeout: 5000 })
       report.screenshots.push(name)

@@ -277,7 +277,10 @@
     "950": "%s Balloon Hut.",
     "951": "One of %s's Balloon Huts.",
     "967": "Prison: The Shaman has been incarcerated here.",
-    "814": "Blast: {}select. |}toggle on/off."
+    "814": "Blast: {}select. |}toggle on/off.",
+    "754": "Buildings Panel: Available buildings.",
+    "755": "Spells Panel: Available spells.",
+    "756": "Follower Panel: Shows your Followers and their tasks."
   },
   "window": [
     591,
