@@ -43,9 +43,16 @@ def main():
     baseline = json.loads(json.dumps(metadata))
     baseline['height'] = OLD_HEIGHT
     baseline['animations'].pop(NAME, None)
+    # The Volcano importer independently checks the appended row. Pin the
+    # complete pre-Volcano image and the location of all four new frames here.
+    later = baseline['animations'].pop('volcanoLarge', None)
+    if later is not None:
+        assert args.check
+        assert [f['index'] for f in later] == list(range(240, 244))
+        assert sha(pixels) == 'cd40b6bb35609c154cfd730dafd040ce0d77776d64951f66db621d979d5d618f'
     assert sha(json.dumps(baseline, separators=(',', ':')).encode()) == OLD_METADATA, 'Existing metadata changed'
     assert (NAME in metadata['animations']) == args.check, 'Use --check after importing'
-    assert height == OLD_HEIGHT + (512 if args.check else 0)
+    assert height == OLD_HEIGHT + (512 if args.check else 0) + (256 if later else 0)
     provenance = json.loads((ROOT / 'public/original/provenance.json').read_text())['sha256']
     inputs = {}
     for name in ['hfx0-0.dat', 'al0-c.dat', 'pal0-c.dat']:
@@ -71,7 +78,7 @@ def main():
     assert sprites[FIRST + COUNT][:2] != (12, 34)
     if args.check:
         assert metadata['animations'][NAME] == frames
-        assert pixels == expected, 'New atlas rectangles or padding differ'
+        assert pixels[:len(expected)] == expected, 'New atlas rectangles or padding differ'
     else:
         metadata['height'] = OLD_HEIGHT + 512
         metadata['animations'][NAME] = frames

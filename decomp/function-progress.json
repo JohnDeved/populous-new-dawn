@@ -10851,18 +10851,24 @@
     },
     {
       "address": "004bc660",
-      "status": "missing",
+      "status": "partial",
       "scope": "Advance and trail the airborne volcanic model-7 and model-8 fireballs",
       "sources": [
         "app/volcano.ts",
+        "app/volcano-flight.ts",
+        "app/live-volcano.ts",
         "app/world-turn.ts",
         "app/world-effects.ts"
       ],
       "evidence": [
         "decomp/generated/004bc660.c",
-        "engineering/function-audit-p53.md"
+        "engineering/function-audit-p53.md",
+        "decomp/research/mission21-volcano-flight.md",
+        "scripts/check-native-volcano-flight.py",
+        "tests/volcano-flight.test.mjs",
+        "scripts/local-render/mission21-volcano-flight.mjs"
       ],
-      "limits": "Controlled public Volcano cast produces both scenery fire sizes instead, linked to changing ground but horizontally static. Only the child flight and trail mechanism are missing, not cast launch or parent terrain effects."
+      "limits": "Mission 21 first fault. Original flight and trail requests verified with supplied spawn and height, intercepted allocation and cell services. Contact effects 5 and 62/63, complete scheduling, lighting and native pixels remain open."
     },
     {
       "address": "004bd170",

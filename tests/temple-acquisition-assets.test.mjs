@@ -49,12 +49,21 @@ test('original c textures and pre-existing model values stay intact while p pres
   // of the appended native-frame oracle. Never rebaseline this old prefix.
   const effectAtlas = png('effects')
   // The Armageddon arrival sparkle (#214) appends two more rows after Hypnotise.
-  assert.deepEqual([effectAtlas.width, effectAtlas.height], [2048, 7168 + 512])
+  // Draw 29 cycles four HFX1248 frames in the following row.
+  assert.deepEqual([effectAtlas.width, effectAtlas.height], [2048, 7168 + 512 + 256])
+  assert.equal(hash(effectAtlas.pixels.subarray(0, 2048 * 7680 * 4)),
+    'ea8ed1bbabfa7dd486462a254ccc68e2863fdc3e90fb4bf6cbc4690ffd2e8925')
+  assert.equal(hash(effectAtlas.pixels),
+    'cd40b6bb35609c154cfd730dafd040ce0d77776d64951f66db621d979d5d618f')
   assert.equal(
     hash(effectAtlas.pixels.subarray(0, 2048 * 6656 * 4)),
     '123d0f355757e31cd51fd3ed081d1b05d6165702b38224e26863218c2e18282b'
   )
   const oldEffects = structuredClone(effects)
+  oldEffects.height = 7680
+  delete oldEffects.animations.volcanoLarge
+  assert.equal(hash(JSON.stringify(oldEffects)),
+    '1a3ccf25beedad8eda3b5c243a7db95e57bf70d111dd814adb777be54d1a78a3')
   oldEffects.height = 6656
   delete oldEffects.animations.hypnotise
   delete oldEffects.animations.armageddonSparkle

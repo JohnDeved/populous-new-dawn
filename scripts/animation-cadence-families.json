@@ -618,6 +618,22 @@
       ]
     },
     {
+      "sequence": "volcanoLarge",
+      "id": "volcano-flight",
+      "family": "Volcano model 8 (draw 29 / HFX1248-1251)",
+      "browserRule": "draw 29 loops four frames on presentation visits",
+      "browserPerVisit": 1,
+      "browserVisits": "presentation",
+      "nativeDraw": 29,
+      "nativeEvidence": "004bc500 selects draw 29 for model 8. Draw 40 is a separate consumer of HFX1248.",
+      "anchors": [
+        {
+          "file": "app/live-volcano.ts",
+          "pattern": "large [?] 'volcanoLarge' : 'blastShot'"
+        }
+      ]
+    },
+    {
       "sequence": "armageddonSparkle",
       "id": "armageddon-arrival",
       "family": "Armageddon arrival sparkle (draw 44 / HFX1401-1416)",
