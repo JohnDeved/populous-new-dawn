@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
-import { openGame } from './browser-game.mjs'
+import { openGame, collapseCampaignMessages } from './browser-game.mjs'
 
 const swarmOnly = process.argv.includes('--mission3-swarm-only')
 const browser = await chromium.launch({ headless: !process.argv.includes('--headed') })
@@ -107,6 +107,10 @@ async function advanceOutcome(page) {
     scene.animate(performance.now())
   })
   await page.waitForFunction(() => !globalThis.testScene.world.outcome.cameraPlaying)
+  // Keep the frame loop alive until the HUD has rendered the result.
+  // Missions 2 and 3 each have one actual opponent despite their empty slots.
+  const destroyed = page.getByRole('group', { name: 'Enemy Tribes Destroyed: 1', exact: true })
+  await destroyed.getByRole('img', { name: '1', exact: true }).waitFor()
   await page.evaluate(() => cancelAnimationFrame(globalThis.testScene.frame))
 }
 
@@ -470,7 +474,8 @@ async function selectClass(page, kind, modifier = 'Shift') {
     await page.getByLabel('followers', { exact: true }).click()
     // Escape cancels an active target before a subsequent Escape clears people.
     if (await page.evaluate(() => !!globalThis.testScene.world.mode)) await page.keyboard.press('Escape')
-    await page.keyboard.press('Escape')
+    // With no selection Escape opens Game menu and covers the portrait.
+    if (await page.evaluate(() => globalThis.testScene.world.selected.length)) await page.keyboard.press('Escape')
     await page.waitForFunction(() => !globalThis.testScene.world.mode && !globalThis.testScene.world.selected.length)
   }
   const button = page.getByLabel(kind === 'shaman' ? 'Select shaman' : `Select ${kind}`, { exact: true })
@@ -1126,6 +1131,9 @@ try {
     await page.evaluate(() => {
       globalThis.testScene = globalThis.testSceneRef.current
     })
+    // Continue may open a campaign message before the flyby can start.
+    await page.waitForFunction(() => globalThis.testScene.messageModal || globalThis.testScene.world.flyby.flags & 1)
+    await collapseCampaignMessages(page)
     await page.waitForFunction(() => globalThis.testScene.world.flyby.flags & 1)
     await page.keyboard.press('Escape')
     await page.waitForFunction(() => !globalThis.testScene.world.inputMask)

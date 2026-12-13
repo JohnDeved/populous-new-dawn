@@ -32,7 +32,7 @@ counter equivalents are not established by this presentation research.
 
 The later [producer trace](result-statistics/README.md) resolves the live storage,
 reset and bounded increment owners separately for all ten rows, with remaining
-death/building/reward admission and final-snapshot limits. It does not enable UI rows.
+death/building/reward admission and final-snapshot limits. Only the tribe elimination count is connected to this panel.
 
 ## Bounded browser implementation
 
@@ -47,8 +47,15 @@ Deliberate adaptations and remaining limits:
 - Existing browser after-camera activation is retained. Native statistics opening,
   input ownership, Space destination, blinking cadence and reward row are unproved.
   No native Space prompt, blink, reward icons or cursor change is invented.
-- All ten unowned statistics show `-`, with a visible explanation and accessible
-  unavailable labels. Existing cast/build counters are not relabeled as native data.
+- Enemy Tribes Destroyed uses the same zero-based player as the heading.
+  Home reads the live `outcome.defeatedCounts` entry on each render after the
+  camera finishes. Descriptor 2 selects English string 743 and the signed
+  word at `0x969dce + player * 48`. The PE format at `0059cd00` is UTF-16LE
+  `%ld` (bytes `25 00 6c 00 64 00 00 00`). The [renderer](../../evidence/result-ui-20261015/native/result-renderer.asm#L497-L520)
+  measures the formatted text and centers it in the 86-pixel column using
+  signed division by two. A recorded zero is displayed even on defeat.
+- The other nine statistics and any missing count keep the dash, visible
+  explanation and accessible unavailable labels.
 - Time reads the current browser simulation time on every render. The original
   elapsed-millisecond producer/final-result snapshot semantics are not recreated.
 - Tutorial's literal `Tutorial` title is a browser fallback, without a guessed79 prefix.

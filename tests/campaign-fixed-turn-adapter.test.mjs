@@ -40,7 +40,7 @@ test('late final screenshot completion cannot mark an aborted campaign scenario 
   // No real game, browser, victory, or image is produced by this fixture.
   const fixture = `import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
-import { openGame } from './browser-game.mjs'
+import { openGame, collapseCampaignMessages } from './browser-game.mjs'
 const browser = await chromium.launch({ headless: !process.argv.includes('--headed') })
 const captureCameraEvidence = async () => {}
 async function missionTwo() {}
@@ -64,7 +64,10 @@ try {
     },
   }
   try {
-    await assert.rejects(campaignFixedTurn({ root, page, openMission: async () => {}, output,
+    await assert.rejects(campaignFixedTurn({ root, page, openMission: async (level, options) => {
+        assert.equal(level, 2)
+        assert.deepEqual(options, { settleMessages: true })
+      }, output,
       receipt: { source: { commit: 'fixture-only' }, errors: [] }, signal: abort.signal }),
     /Aborted during final screenshot/)
     const report = JSON.parse(readFileSync(join(output, 'campaign.json'), 'utf8'))
@@ -222,4 +225,35 @@ test('additive native Ctrl-five requires the ordinary cancel/deselect before res
   assert.ok(reserved.length >= 1)
   const train = checker.slice(checker.indexOf('async function train('), checker.indexOf('async function worship('))
   assert.ok(train.indexOf("page.keyboard.press('Escape')") < train.indexOf("preserveBraves ? 'Control'"))
+})
+
+test('the result frame stays alive through camera completion until the visible digit is ready', async () => {
+  const { default: vm } = await import('node:vm')
+  const source = checker.slice(checker.indexOf('async function advanceOutcome'), checker.indexOf('async function advanceUntil'))
+  const calls = []
+  const testScene = {
+    frame: 1, world: { outcome: { cameraPlaying: true } },
+    animate() { calls.push('animate'); this.frame = 2 },
+  }
+  const advance = vm.runInNewContext(source + '\nadvanceOutcome', {
+    testScene, performance, cancelAnimationFrame: id => calls.push('cancel ' + id),
+  })
+  const page = {
+    evaluate: fn => fn(),
+    waitForFunction(fn) {
+      assert.equal(fn(), false)
+      testScene.world.outcome.cameraPlaying = false
+      assert.equal(fn(), true)
+      calls.push('camera')
+    },
+    getByRole(role, { name, exact }) {
+      assert.equal(exact, true)
+      calls.push([role, name])
+      return this
+    },
+    waitFor() { calls.push('visible') },
+  }
+  await advance(page)
+  assert.deepEqual(calls, ['cancel 1', 'animate', 'camera', ['group', 'Enemy Tribes Destroyed: 1'],
+    ['img', '1'], 'visible', 'cancel 2'])
 })

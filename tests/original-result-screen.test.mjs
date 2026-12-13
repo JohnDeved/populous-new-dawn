@@ -72,6 +72,27 @@ test('actual result component renders source headings and ten explicitly unavail
   assert.ok(!html.includes('Press Space Bar') && !html.includes('Level Complete'))
 })
 
+test('only Enemy Tribes Destroyed displays the supplied count, including zero on defeat', () => {
+  const bitmap = loadResult(true)
+  for (const [status, count] of [['lost', 0], ['won', 1], ['lost', 2], ['won', 3]]) {
+    const props = { status, enemyTribesDestroyed: count }
+    const label = 'Enemy Tribes Destroyed: ' + count
+    const fallback = render(props)
+    assert.ok(fallback.includes(label))
+    assert.ok(fallback.includes('<span class="fallback">' + count + '</span>'))
+    const html = bitmap(props)
+    for (const row of native.nativeRows) {
+      const expected = row.counterIndex === 2 ? label : row.label + ': unavailable'
+      assert.ok(html.includes('role="group" aria-label="' + expected + '"'), expected)
+    }
+    const glyph = native.font.rects[48 + count - 32]
+    const x = 289 + Math.trunc((86 - glyph.advance) / 2)
+    const group = html.split('aria-label="' + label + '"')[1].split('</div>')[0]
+    const value = group.split('left:' + x + 'px;top:144px" role="img" aria-label="' + count + '"')[1]
+    assert.ok(value?.includes('background-position:-' + glyph.x + 'px -' + glyph.y + 'px'))
+  }
+})
+
 test('loss and terminal/tutorial actions retain the explicit parent-decided consequence', () => {
   const lost = render({ status: 'lost', primaryLabel: 'Restart Level' })
   assert.ok(lost.includes('Level Status: Failed') && lost.includes('Level Lost'))

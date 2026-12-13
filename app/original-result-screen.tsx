@@ -38,6 +38,7 @@ interface Props {
   status: 'won' | 'lost'
   level: number
   player: number
+  enemyTribesDestroyed?: number
   time: number
   primaryLabel: string
   onPrimary: () => void
@@ -48,6 +49,7 @@ export function OriginalResultScreen({
   status,
   level,
   player,
+  enemyTribesDestroyed,
   time,
   primaryLabel,
   onPrimary,
@@ -161,19 +163,26 @@ export function OriginalResultScreen({
         {centered(outcome, layout.statusY)}
         {line(art.labels.time, layout.labelX, layout.timeY)}
         {line(`:  ${resultTime(time)}`, layout.valueColonX, layout.timeY, resultTime(time))}
-        {art.nativeRows.map(row => (
-          <div key={row.counterIndex} role="group" aria-label={`${row.label}: unavailable`}>
-            {line(row.label, layout.labelX, row.y)}
-            {line(':', layout.valueColonX, row.y)}
-            {line(
-              '-',
-              layout.counterValueStartX +
-                Math.floor((layout.counterReserveWidth - textWidth('-')) / 2),
-              row.y,
-              'Unavailable'
-            )}
-          </div>
-        ))}
+        {art.nativeRows.map(row => {
+          // 00524653 reads the displayed player's live word for this descriptor.
+          const count = row.counterIndex === 2 ? enemyTribesDestroyed : undefined
+          const value = Number.isInteger(count) ? String(count) : undefined
+          const text = value ?? '-'
+          const x =
+            layout.counterValueStartX +
+            Math.trunc((layout.counterReserveWidth - textWidth(text)) / 2)
+          return (
+            <div
+              key={row.counterIndex}
+              role="group"
+              aria-label={`${row.label}: ${value ?? 'unavailable'}`}
+            >
+              {line(row.label, layout.labelX, row.y)}
+              {line(':', layout.valueColonX, row.y)}
+              {line(text, x, row.y, value ?? 'Unavailable')}
+            </div>
+          )
+        })}
       </section>
       <div
         ref={controls}

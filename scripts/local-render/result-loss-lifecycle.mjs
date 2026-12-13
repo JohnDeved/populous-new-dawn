@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { bindGame, showSelectorControls } from '../browser-game.mjs'
+import { bindGame, settleOpeningMessages, showSelectorControls } from '../browser-game.mjs'
 import { openCampaignFromMainMenu } from '../browser-new-game.mjs'
 
 // Real Home/store/scene fixture. Only the lost outcome prerequisite is seeded;
@@ -15,7 +15,7 @@ export default async function ({ page, output }) {
   await openCampaignFromMainMenu(page)
   await button('Start Mission 1').click()
   await bindGame(page)
-  await page.locator('.skip-introduction').click()
+  await settleOpeningMessages(page)
   await page.waitForFunction(() => !window.testStore.getWorld().inputMask)
   await button('Pause game').click()
   assert.equal(await page.evaluate(() => window.testStore.getWorld().paused), true)
@@ -28,7 +28,9 @@ export default async function ({ page, output }) {
   assert.equal(await result.getByRole('heading', { name: 'Level Lost', exact: true }).count(), 1)
   assert.equal(await result.getByRole('button', { name: 'Restart Level', exact: true }).count(), 1)
   assert.equal(await result.getByRole('button', { name: /Continue to Mission/ }).count(), 0)
-  assert.equal(await result.getByRole('group', { name: /: unavailable$/ }).count(), 10)
+  assert.equal(await result.getByRole('group', { name: /: unavailable$/ }).count(), 9)
+  const destroyed = result.getByRole('group', { name: 'Enemy Tribes Destroyed: 0', exact: true })
+  assert.equal(await destroyed.getByRole('img', { name: '0', exact: true }).count(), 1)
   await page.screenshot({ path: resolve(output, 'lost-result.png') })
   for (const route of ['Back', 'Escape']) {
     await result.getByRole('button', { name: 'Select Level', exact: true }).click()
@@ -53,7 +55,7 @@ export default async function ({ page, output }) {
   await page.waitForFunction(() => window.testStore.getWorld() !== window.resultLossFixture.world)
   await bindGame(page)
   await result.waitFor({ state: 'detached' })
-  await page.locator('.skip-introduction').click()
+  await settleOpeningMessages(page)
   await page.waitForFunction(() => !window.testStore.getWorld().inputMask)
   const restarted = await page.evaluate(() => {
     const fixture = window.resultLossFixture, world = window.testStore.getWorld(), scene = window.testSceneRef.current

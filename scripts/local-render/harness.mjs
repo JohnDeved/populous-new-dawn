@@ -400,8 +400,8 @@ export async function runLocalBrowser(options, scenario) {
       checkpointIdentityVerified = true
     }
     markWorkPhase('checkpoint-ready')
-    const { bindGame, showAllMissions } = await import(pathToFileURL(resolve(root, 'scripts/browser-game.mjs')).href)
-    const openMission = async mission => {
+    const { bindGame, showAllMissions, settleOpeningMessages } = await import(pathToFileURL(resolve(root, 'scripts/browser-game.mjs')).href)
+    const openMission = async (mission, { settleMessages = false } = {}) => {
       const mainMenu = page.getByRole('dialog', { name: 'Main menu', exact: true })
       if (await mainMenu.isVisible()) await openCampaignFromMainMenu(page)
       const button = page.getByRole('button', { name: `Mission ${mission}`, exact: true })
@@ -409,9 +409,15 @@ export async function runLocalBrowser(options, scenario) {
       await button.focus()
       await page.keyboard.press('Enter')
       await bindGame(page)
-      const skip = page.locator('.skip-introduction')
-      await skip.waitFor({ state: 'visible', timeout: 45000 }).catch(() => {})
-      if (await skip.isVisible()) await skip.click()
+      if (settleMessages) {
+        await page.waitForFunction(() => window.testScene.messageModal ||
+          window.testScene.world.flyby.flags & 1 || !window.testScene.world.inputMask)
+        await settleOpeningMessages(page)
+      } else {
+        const skip = page.locator('.skip-introduction')
+        await skip.waitFor({ state: 'visible', timeout: 45000 }).catch(() => {})
+        if (await skip.isVisible()) await skip.click()
+      }
       await page.waitForFunction(() => !window.testStore.getWorld().inputMask)
       await page.evaluate(() => {
         window.testScene = window.testSceneRef.current

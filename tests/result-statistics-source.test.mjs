@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import native from '../decomp/research/result-statistics/native.json' with { type: 'json' }
 import art from '../app/original-result-ui.json' with { type: 'json' }
 import { createGameStore, CHECKPOINT_VERSION } from '../app/game-store.ts'
+import { tick } from '../app/model.ts'
 
 const span = name => native.spans.find(s => s.name === name)
 const bytes = name => Buffer.from(span(name).hex, 'hex')
@@ -107,6 +108,111 @@ test('existing browser statistics are retained as their own metrics', () => {
   assert.match(source('app/world-turn.ts'), /w\.killCredits\[attacker\]\[victim\].*& 65535/)
   // killCredits is a wrapping, unsplit matrix; it cannot stand in for rows3/5/6/8.
   assert.match(source('decomp/generated/004d5cf0.c'), /if .*&& \(!bVar6\)/)
+})
+
+test('campaign starts skip empty authored slots without crediting a single defeat', () => {
+  const store = createGameStore()
+  for (const [level, timers] of [
+    [1, [0, 0, 97, 97]], [2, [0, 97, 97, 0]], [3, [0, 97, 0, 97]],
+    [6, [0, 97, 0, 0]], [12, [0, 0, 0, 0]], [79, [0, 0, 97, 97]],
+  ]) {
+    store.startMission(level)
+    const world = store.getWorld()
+    assert.deepEqual(world.manaTribes.map(t => t.defeatTimer), timers)
+    tick(world, 32 / 12)
+    assert.deepEqual(world.outcome.defeatedCounts, [0, 0, 0, 0])
+    assert.equal(world.status, 'playing')
+    assert.deepEqual(world.manaTribes.map(t => t.defeatTimer), timers)
+  }
+})
+
+test('Mission 2 rejects pending and credited empty opponents without changing storage', async () => {
+  let checkpoint
+  const store = createGameStore({ write: async (_, value) => { checkpoint = value; return true } })
+  store.startMission(2)
+  await store.saveCheckpoint(false)
+  const current = structuredClone(checkpoint)
+  for (const [turn, empty, blue, green, credit] of [
+    [0, 0, 0, 0, 0], [32, 1, 0, 0, 2], [32, 97, 0, 0, 2],
+    [0, 97, 0, 1, 1], [0, 97, 1, 0, 0], [32, 97, 1, 0, 0],
+    [32, 97, 0, 97, 1], [32, 97, 0, 1, 1],
+  ]) {
+    const saved = structuredClone(current)
+    saved.world.turn = turn
+    const timers = [blue, empty, empty, green]
+    saved.world.manaTribes.forEach((tribe, id) => { tribe.defeatTimer = timers[id] })
+    saved.world.outcome.defeatedCounts[0] = credit
+    const before = structuredClone(saved)
+    const reader = createGameStore({
+      read: async () => ({ checkpoint: saved, completed: [1], incompatible: false }),
+      write: async () => assert.fail('restore must not write'),
+    })
+    const original = reader.getWorld()
+    assert.equal(await reader.restoreCheckpoint(), false)
+    assert.equal(reader.getCheckpointReadStatus(), 'incompatible')
+    assert.equal(reader.loadCheckpoint(), false)
+    assert.equal(reader.getWorld(), original)
+    assert.deepEqual(reader.getCompletedMissions(), [1])
+    assert.deepEqual(saved, before)
+  }
+  assert.ok(store.loadCheckpoint())
+  const world = store.getWorld()
+  tick(world, 31 / 12)
+  world.units = world.units.filter(unit => unit.team !== 'green')
+  tick(world, 1 / 12)
+  assert.equal(world.status, 'won')
+  assert.deepEqual(world.outcome.defeatedCounts, [1, 0, 0, 0])
+  assert.ok(await store.saveCheckpoint(false))
+  assert.ok(store.loadCheckpoint())
+  assert.equal(store.getWorld().status, 'won')
+  assert.deepEqual(store.getWorld().outcome.defeatedCounts, [1, 0, 0, 0])
+})
+
+test('campaign timers cannot predate the first outcome poll even with surviving opponents', async () => {
+  const store = createGameStore()
+  store.startMission(12)
+  const w = store.getWorld()
+  tick(w, 32 / 12)
+  await store.saveCheckpoint(false)
+  w.manaTribes[1].defeatTimer = 97
+  w.outcome.defeatedCounts[0] = 1
+  await assert.rejects(store.saveCheckpoint(false), /incompatible/)
+  assert.ok(store.loadCheckpoint())
+  assert.equal(store.getWorld().manaTribes[1].defeatTimer, 0)
+  assert.deepEqual(store.getWorld().outcome.defeatedCounts, [0, 0, 0, 0])
+})
+
+test('Save/Load retains the campaign elimination count and its once-only latch together', async () => {
+  const store = createGameStore()
+  store.startMission(12)
+  const w = store.getWorld()
+  // Supply an empty Yellow roster alongside living opponents so play continues.
+  tick(w, 31 / 12)
+  w.units = w.units.filter(unit => unit.team !== 'yellow')
+  await store.saveCheckpoint(false)
+  for (let i = 0; i < 2; i++) {
+    assert.ok(store.loadCheckpoint())
+    const before = store.getWorld()
+    assert.deepEqual(before.outcome.defeatedCounts, [0, 0, 0, 0])
+    assert.equal(before.manaTribes[2].defeatTimer, 0)
+    tick(before, 1 / 12)
+    assert.equal(before.status, 'playing')
+    assert.deepEqual(before.outcome.defeatedCounts, [1, 0, 0, 0])
+    assert.equal(before.manaTribes[2].defeatTimer, 1)
+  }
+  await store.saveCheckpoint(false)
+  for (let i = 0; i < 2; i++) {
+    store.restart()
+    assert.deepEqual(store.getWorld().outcome.defeatedCounts, [0, 0, 0, 0])
+    assert.ok(store.loadCheckpoint())
+    const after = store.getWorld()
+    assert.equal(after.manaTribes[2].defeatTimer, 1)
+    tick(after, 96 / 12)
+    assert.equal(after.manaTribes[2].defeatTimer, 97)
+    assert.deepEqual(after.outcome.defeatedCounts, [1, 0, 0, 0])
+  }
+  store.startMission(2)
+  assert.deepEqual(store.getWorld().outcome.defeatedCounts, [0, 0, 0, 0])
 })
 
 test('current-format Save/Load clones stored metric data without aliasing or resetting it', async () => {

@@ -68,7 +68,7 @@ establish complete admission/caller coverage.
 |---|---|---|---|
 | 0 Fights Won | `969dc6` | `00518fb0.c:435–466`: terminal `00519a70` cleanup credits group byte`+6b`, then removes the group. Separate release `00519c90`, call`00519cec`, does the same; removal dispatch calls it at`004ef6f7`. | `combat-runtime.ts:355–441`, `cleanBattleState`, already updates `stats.battlesWon[winner]` once on ordinary cleanup. Existing captured terminal fixture and separation/interruption tests support this bounded mapping. Full forced-release dispatch equivalence is still unproved. |
 | 1 Fights Lost | `969dca` | `004a39c0.c:31–40`: after melee damage, each person with life<1 credits **that victim's tribe**, including both victims of a mutual exchange. `param3` suppresses damage to the second person. Calls`004a3a80/004a3aa1`. | `combat-runtime.ts:115–127` applies the exchange and campaign attack credit but has no loss counter. It is not total follower deaths, nor the inverse of row0. |
-| 2 Enemy Tribes Destroyed | `969dce` | `00418e30.c:171–200`: single-player branch scans tribes1..num_tribes-1; newly zero `num_persons` sets `f_949` first, calls`0041b8b0`, then increments **player_tribe_num**. Direct inc`00418f57`. It does not credit the final attacker. | `tribe-turns.ts:185–247`, `stepOutcome`, `manaTribes` defeat state and `cleanupDefeatedTribe` own elimination; no corresponding statistic. Need match branch/once-only latch, authored outcomes and revival before instrumenting. |
+| 2 Enemy Tribes Destroyed | `969dce` | `00418e30.c:171–200`: single-player branch scans tribes1..num_tribes-1; newly zero `num_persons` sets `f_949` first, calls`0041b8b0`, then increments **player_tribe_num**. Direct inc`00418f57`. It does not credit the final attacker. | `processOutcome` in `app/tribe-turns.ts` increments `defeatedCounts[playerTribe]` after setting the defeat timer. Home passes this live count to the [result panel](../original-result-ui.md). World population reconstruction remains partial. |
 | 3 Enemy Followers Killed | `969dd2` | `004d5cf0.c:104–108`: finalized non-Shaman death with victim tribe !=ff credits stored attacker byte`+b0`. | `world-turn.ts:1774–1784` ordinary-death scan and `damageAttacker` are candidates. Existing `killCredits[attacker][victim]` is 16-bit wrapping, includes Shamans and omits uncredited losses; it cannot supply this row. |
 | 4 Enemy Buildings Destroyed | `969dd6` | Stored attacker byte`+af`, guarded by absence of flags3 bit`0x40` and attacker!=ff: removal`00403820`, replacement`004050c0.c:77–85`, terrain collapse`00406f40.c:38–44`, sinking`00407060.c:21–27`. | `building-runtime.ts` / `building-damage.ts` retain attacker and plan attacker. Terrain destruction explicitly leaves attacker statistics open. Need trace replacement, staged damage, dismantling and all remove callers; not `stats.built`. |
 | 5 Enemy Shaman Kills | `969dda` | `004d5cf0.c:98–100`: finalized model7 death credits attacker`+b0`, separately from ordinary followers. | Same death owner; preserve Shaman split, attribution and deferred completion. Do not derive from the unsplit kill matrix. |
@@ -76,6 +76,32 @@ establish complete admission/caller coverage.
 | 7 Own Buildings Destroyed | `969de2` | `00408ab0.c:73–83`, `004092a0.c:76–85`, and pair-removal`0040b130` at`0040b15b`: owner byte`+2f` of the building, then remove it. | Building damage/removal owner, not construction completion. Must distinguish plan/building and replacement from a single `hp<=0` filter; rows4/7 occur at different native stages. |
 | 8 Own Shaman Deaths | `969de6` | `004d5cf0.c:98–100`: finalized model7 death credits victim`+2f`, before ordinary removal. Respawn eligibility is decided earlier in this function. | `world-turn.ts:1785–1807` schedules reincarnation separately; count death finalization once, never resurrection or every effect tick. Need native allocation-failure/ghost admission proof. |
 | 9 Vaults of Knowledge Raided | `969dea` | `004facf0.c:149–190` reward completion →`0041b580`: mode byte`+80 ==1`, recipient`+7e`, model`+74`; building category2 selects bitmap word11, spell category11 selects word10. Mana category6 bypasses. Only a previously clear bit increments row9 (`0041b5b6`). | `world-turn.ts:529–591` delayed gift delivery, `Gift`, `world-effects.ts:143–184`; not `vault.ts` prayer/visit completion or spell cast. Need preserve native mode and per-tribe category/model deduplication independently of unlocked/stock state. |
+
+## Campaign empty slots and elimination credit
+
+The slot count includes holes. For example, Mission 2 has four slots but only
+Blue and Green own records. Mission 3 has three slots with Blue and Yellow.
+[0042b230](../../generated/0042b230.c) calls [00484a10](../../generated/00484a10.c)
+at 0042b3c8. For each of 2,000 records, 00484edc skips type zero, checks the
+signed owner against the header limit and assigns type 7 model 81 and type 6
+model 6 to Blue. It counts non-neutral owners at 00484f35 before allocation.
+00485137–00485151 writes 97 to each empty slot's defeat timer. This explains
+why the campaign scan can omit an active-tribe check. Starting empty slots at
+zero credited the player at turn 32 in Missions 2–4, 6, 7, 9–11, 13 and 15.
+
+Run `python scripts/check-native-result-tribes.py EXE` with the original
+sibling levels directory. It checks DAT and HDR hashes against all 24 imports,
+runs the count copies at 0042c7a6, the loader's accumulator initialization,
+20 batches of 100 raw records, and the final timer writes. It supplies file
+bytes, starts timers at zero, skips allocation at 00484f39 and bypasses the
+intervening world updates. It compares all four timers at browser start and
+checks the port at turn 32. This is separate from the outcome instruction
+comparison and does not run an uninterrupted original level.
+
+Only opponents inside the campaign scan can earn credit. Save validation
+checks their timers and the per-player tally against authored owners. A save
+with an unmarked or previously credited hole is incompatible. Slots beyond
+the header limit cannot affect this scan. No save data is rewritten.
 
 ## Attribution, duplicates, interruptions, and ghosts
 
@@ -121,7 +147,7 @@ from later mutations, reset on restart/new mission, and remain in the saved
 checkpoint. They inject diagnostic values: no naturally earned gameplay or fresh
 IndexedDB session claim. Existing fight tests separately exercise earned wins.
 
-Proposed runtime work, **not implemented**:
+Remaining runtime work
 
 1. Add a per-tribe statistics owner with ten signed counters and two unsigned
    knowledge masks to World; persist it with current-format required validation.
@@ -133,7 +159,7 @@ Proposed runtime work, **not implemented**:
    retirement, on the source-proved side of hypnosis restoration; resolve that
    ownership ordering, ghost admission, retries and all damage writers first.
    Rows4/7 require a separate staged-building lifecycle patch.
-3. Add row2 at the matched once-only tribe elimination latch. Add row9 at mode1
+3. Keep the existing row2 elimination latch. Add row9 at mode1
    delivery with both masks, after proving how native mode reaches each browser
    Gift. Keep unsupported rows unavailable until their lifecycle is accepted.
 4. New-game/restart zero the owner; Save/Load retain counters, pending events,
@@ -157,8 +183,13 @@ Proposed runtime work, **not implemented**:
 - Building`+af` initialization/overwrite and flags3`0x40` meaning across
   construction replacement, burning, sinking, dismantling and ordinary removal;
   pair-removal versus final attacker-credit timing.
-- Complete campaign/multiplayer branch scope of row2; browser authored elimination
-  routes must not credit arbitrary final attackers or repeated notifications.
+- Row 2 uses the existing campaign credit, including on loss after an earlier
+  elimination. A forced win alone grants no credit. The multiplayer branch
+  skips this increment. `scripts/check-native-outcomes.py` compares the original
+  word and latch with supplied populations and intercepted world effects.
+  `tests/result-statistics-source.test.mjs` saves on both sides of the latch and
+  repeats Load with a supplied empty Yellow roster on Mission 12. This leaves native save
+  restoration, population rebuilding and all authored mission routes open.
 - Reward mode1 producer chain into `004facf0` and equivalent Gift metadata for
   both building and spell knowledge; unsupported reward categories remain open.
 - Native save restoration and end-state write gating/final snapshot: no proof of

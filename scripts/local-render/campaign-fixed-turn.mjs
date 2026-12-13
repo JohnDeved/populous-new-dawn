@@ -1,6 +1,7 @@
 // Retain the full historical campaign route under the owned sandboxed harness.
 // This is diagnostic tick stepping with camera assistance, not real-clock play.
 import assert from 'node:assert/strict'
+import { collapseCampaignMessages } from '../browser-game.mjs'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -10,7 +11,7 @@ export function campaignAdapter(source) {
   const replacements = [
     ['const captureCameraEvidence = async () => {}', 'const captureCameraEvidence = globalThis.campaignFixedTurnQA.checkpoint'],
     ["import { chromium } from '@playwright/test'", '// Browser supplied by the sandbox-preserving local-render harness.'],
-    ["import { openGame } from './browser-game.mjs'", 'const { page, receipt, checkpoint } = globalThis.campaignFixedTurnQA\nconst openGame = async () => ({ page, errors: receipt.errors })'],
+    ["import { openGame, collapseCampaignMessages } from './browser-game.mjs'", 'const { page, receipt, checkpoint, collapseCampaignMessages } = globalThis.campaignFixedTurnQA\nconst openGame = async () => ({ page, errors: receipt.errors })'],
     ["const browser = await chromium.launch({ headless: !process.argv.includes('--headed') })", 'const browser = { close: async () => {} }'],
     ['    await missionTwo(page)', "    await checkpoint('mission-2-start')\n    await missionTwo(page)\n    await checkpoint('mission-2-won')"],
     ["    await page.getByRole('button', { name: 'Continue to Mission 3', exact: false }).click()", "    await checkpoint('mission-2-result')\n    await page.getByRole('button', { name: 'Continue to Mission 3', exact: false }).click()"],
@@ -66,10 +67,10 @@ export default async function campaignFixedTurn({ root, page, openMission, outpu
     await page.screenshot({ path: resolve(output, `${name}.png`) })
   }
   save()
-  await openMission(2)
+  await openMission(2, { settleMessages: true })
   const adapter = resolve(output, 'campaign-adapter.mjs')
   writeFileSync(adapter, campaignAdapter(checker))
-  globalThis.campaignFixedTurnQA = { page, receipt, checkpoint }
+  globalThis.campaignFixedTurnQA = { page, receipt, checkpoint, collapseCampaignMessages }
   try {
     await import(pathToFileURL(adapter).href)
     signal.throwIfAborted()

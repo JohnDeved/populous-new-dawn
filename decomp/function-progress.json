@@ -7391,18 +7391,22 @@
     {
       "address": "00484a10",
       "status": "partial",
-      "scope": "Preserve authored slot identity for ordinary loaded shrine reward links",
+      "scope": "Preserve shrine reward slot identity and mark empty tribe slots on level load",
       "sources": [
         "app/world-initialization.ts",
         "app/worship-acquisition-source.ts",
+        "app/mission-data.ts",
+        "app/world-state.ts",
         "app/game-store.ts"
       ],
       "evidence": [
+        "scripts/check-native-result-tribes.py",
+        "tests/result-statistics-source.test.mjs",
         "decomp/generated/00484a10.c",
         "tests/worship-acquisition-source.test.mjs",
         "decomp/research/2026-12-05-live-world-animation-and-dispatch-assessments.md"
       ],
-      "limits": "Three authored links in Missions 1 and 2 resolve the same source ordinal and retain provenance. Original allocator, binary save layout and broad loader validation not established."
+      "limits": "Three authored links in Missions 1 and 2 retain provenance. All 24 imported starts match the owner pass for initial defeat timers with file reads supplied and allocation bypassed. Original allocator and binary save layout remain open."
     },
     {
       "address": "004851e0",
@@ -17379,15 +17383,18 @@
       "scope": "Compose the standard English result heading and statistic-row layout",
       "sources": [
         "app/original-result-screen.tsx",
-        "app/original-result-ui.json"
+        "app/original-result-ui.json",
+        "app/page.tsx",
+        "app/tribe-turns.ts"
       ],
       "evidence": [
         "decomp/generated/00523fa0.c",
         "decomp/research/original-result-ui.md",
+        "tests/home-result-lifecycle.test.mjs",
         "tests/original-result-screen.test.mjs",
         "tests/result-statistics-source.test.mjs"
       ],
-      "limits": "Actual server-rendered result screens expose the bounded labels and logical row anchors. Ten unavailable statistic counters are not treated as computed, and video, timing, outcome gates and native framebuffer are excluded."
+      "limits": "Home supplies the live player count for Enemy Tribes Destroyed. The other nine counters remain unavailable. Population reconstruction, native display timing and framebuffer equivalence remain open."
     },
     {
       "address": "00524a30",
