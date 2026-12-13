@@ -25,16 +25,18 @@ export function bindBuildingPress(panel: HTMLDivElement | null) {
     button.addEventListener('pointerleave', clear)
   }
   const blur = () => clear()
+  // A campaign message can intercept the release in the shell's capture handler.
+  const capture = { capture: true }
   panel.addEventListener('pointerdown', press)
-  panel.addEventListener('pointerup', clear)
-  panel.addEventListener('pointercancel', clear)
+  window.addEventListener('pointerup', clear, capture)
+  window.addEventListener('pointercancel', clear, capture)
   panel.addEventListener('lostpointercapture', clear)
   window.addEventListener('blur', blur)
   return () => {
     clear()
     panel.removeEventListener('pointerdown', press)
-    panel.removeEventListener('pointerup', clear)
-    panel.removeEventListener('pointercancel', clear)
+    window.removeEventListener('pointerup', clear, capture)
+    window.removeEventListener('pointercancel', clear, capture)
     panel.removeEventListener('lostpointercapture', clear)
     window.removeEventListener('blur', blur)
   }

@@ -214,6 +214,32 @@ export default async function ({ browser, url, output }) {
         }
         await button('spells').click()
         await button('buildings B').click()
+        if (mission === 1 && i === 0) {
+          // Simulate the shell intercepting release and click when a message opens mid-press.
+          await enter()
+          await page.mouse.down()
+          await check('before-intercept', 'pressed')
+          const intercepted = await page.evaluateHandle(() => {
+            const events = []
+            for (const type of ['pointerup', 'click']) {
+              document.addEventListener(
+                type,
+                event => {
+                  events.push(event.type)
+                  event.preventDefault()
+                  event.stopPropagation()
+                },
+                { capture: true, once: true }
+              )
+            }
+            return events
+          })
+          await page.mouse.up()
+          assert.deepEqual(await intercepted.jsonValue(), ['pointerup', 'click'])
+          await intercepted.dispose()
+          await check('intercepted', 'hover')
+          assert.equal(await card.getAttribute('aria-pressed'), 'false')
+        }
       }
       assert.deepEqual(errors, [])
     } finally {

@@ -73,7 +73,9 @@ test('building press tracks only the initiating pointer and clears on exit, canc
   globalThis.window = win
   const unmount = bindBuildingPress(panel)
   function send(type, button = 0, pointerId = 7, isPrimary = true) {
-    panel.dispatchEvent(Object.assign(new Event(type), { button, pointerId, isPrimary }))
+    const event = Object.assign(new Event(type), { button, pointerId, isPrimary })
+    if (type === 'pointerup' || type === 'pointercancel') win.dispatchEvent(event)
+    panel.dispatchEvent(event)
     return Object.hasOwn(panel.dataset, 'held')
   }
   panel.disabled = true
@@ -89,6 +91,10 @@ test('building press tracks only the initiating pointer and clears on exit, canc
       assert.equal(send('pointerenter', side), false)
     }
   }
+  assert.equal(send('pointerdown'), true)
+  // A modal intercepts the release before the panel sees it.
+  win.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 7 }))
+  assert.equal(Object.hasOwn(panel.dataset, 'held'), false)
   assert.equal(send('pointerdown'), true)
   win.dispatchEvent(new Event('blur'))
   assert.equal(Object.hasOwn(panel.dataset, 'held'), false)
