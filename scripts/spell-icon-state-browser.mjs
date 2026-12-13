@@ -66,18 +66,34 @@ export async function runSpellIconMatrix({ browser, observedBrowser, open, url, 
     const actual = await sprite.screenshot({ path: join(output, `spell-icon-${name}.png`) })
     // Replace only the observed icon, at the same location/background/scale.
     // The reference draws the retained descriptor's crop without CSS atlas positioning.
-    await sprite.evaluate(async (element, rect) => {
+    const reference = originalPixelFixture.frames.find(frame => frame.id === icon)
+    await sprite.evaluate(async (element, { rect, reference }) => {
       const image = new Image()
       image.src = '/original/hud.png'
       await image.decode()
       const canvas = document.createElement('canvas')
       canvas.width = rect.w; canvas.height = rect.h
-      canvas.style.cssText = `display:inline-block;vertical-align:top;image-rendering:pixelated;width:${rect.w}px;height:${rect.h}px`
-      canvas.dataset.spellReference = ''
-      canvas.getContext('2d').drawImage(image, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h)
+      const context = canvas.getContext('2d', { willReadFrequently: true })
+      context.drawImage(image, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h)
+      // Chrome can round a translucent live canvas differently from a bitmap.
+      // Decode the independent crop as an image and verify every RGBA byte
+      // against the original fixture before comparing the composited pixels.
+      const crop = new Image()
+      crop.src = canvas.toDataURL('image/png')
+      await crop.decode()
+      if (crop.naturalWidth !== reference.width || crop.naturalHeight !== reference.height)
+        throw new Error(`Wrong reference dimensions for HFX${reference.id}`)
+      context.clearRect(0, 0, rect.w, rect.h)
+      context.drawImage(crop, 0, 0)
+      const rgba = context.getImageData(0, 0, rect.w, rect.h).data
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', rgba))
+      const hash = [...digest].map(n => n.toString(16).padStart(2, '0')).join('')
+      if (hash !== reference.rgbaSHA256) throw new Error(`Wrong reference RGBA for HFX${reference.id}`)
+      crop.style.cssText = `display:inline-block;vertical-align:top;image-rendering:pixelated;width:${rect.w}px;height:${rect.h}px`
+      crop.dataset.spellReference = ''
       window.spellIconElement = element
-      element.replaceWith(canvas)
-    }, rect)
+      element.replaceWith(crop)
+    }, { rect, reference })
     let expected
     try { expected = await card.locator('[data-spell-reference]').screenshot() }
     finally { await page.evaluate(() => document.querySelector('[data-spell-reference]').replaceWith(window.spellIconElement)) }
