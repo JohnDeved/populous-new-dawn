@@ -1,5 +1,6 @@
 'use client'
 
+import { focusBuildingControl } from './building-focus.ts'
 import { BuildingIcon, GuardPostIcon } from './building-icon'
 
 import { QueryControlArt } from './query-control.tsx'
@@ -977,6 +978,27 @@ export default function Home() {
       }
     }
   }
+  function onBuildingFocus(event: PointerEvent<HTMLButtonElement>) {
+    if (event.button !== 2 || event.currentTarget.disabled) return
+    const kind = event.currentTarget.dataset.tooltipHud
+    if (kind !== 'hut' && kind !== 'guardPost') return
+    event.preventDefault()
+    const scene = engine.current
+    if (
+      ready &&
+      startup === 'playing' &&
+      !menu &&
+      !cheatsOpen &&
+      !selectorOpen &&
+      scene?.world === store.getWorld() &&
+      scene.isCurrent()
+    )
+      focusBuildingControl(scene, kind)
+  }
+  const buildingFocusEvents = {
+    onPointerDown: onBuildingFocus,
+    onContextMenu: (event: MouseEvent<HTMLButtonElement>) => event.preventDefault(),
+  }
   function followerControl(model: number, category?: FollowerTask, vehicle?: TransportKind) {
     const choose = (event: MouseEvent<HTMLButtonElement>, focus = false) => {
       if (event.currentTarget.disabled) return
@@ -1800,7 +1822,13 @@ export default function Home() {
                   className={`building-card ${world.mode === b.id ? 'active' : ''}`}
                   aria-label={`${b.name}, ${b.cost} wood`}
                   aria-pressed={world.mode === b.id}
-                  title={`${b.name} · Space rotates the plan`}
+                  {...(b.id === 'hut'
+                    ? {
+                        ...buildingFocusEvents,
+                        'data-tooltip-hud': 'hut',
+                        'aria-describedby': 'hut-hud-instructions',
+                      }
+                    : { 'aria-description': 'Space rotates the plan' })}
                   onClick={event =>
                     store.change(w => {
                       // 0049d9b0: without Shift, tribe command 0x7a restarts the Guard Post chain.
@@ -1814,6 +1842,11 @@ export default function Home() {
                   onBlur={() => setHover(null)}
                 >
                   <BuildingIcon kind={b.id} />
+                  {b.id === 'hut' && (
+                    <span id="hut-hud-instructions" className="sr-only">
+                      Space rotates the plan. Right-click to focus on your huts.
+                    </span>
+                  )}
                   {b.id === 'hut' && world.tutorialHighlight === 2 && (
                     <canvas
                       className="tutorial-hut-highlight"
@@ -1840,7 +1873,9 @@ export default function Home() {
                 className={`building-card ${world.mode === 'guardPost' ? 'active' : ''}`}
                 aria-label={`${GUARD_POST.name}, no wood`}
                 aria-pressed={world.mode === 'guardPost'}
-                title={`${GUARD_POST.name} · Ctrl-click to keep placing`}
+                data-tooltip-hud={world.unlockedGuardPost ? 'guardPost' : undefined}
+                aria-describedby={world.unlockedGuardPost ? 'guardPost-hud-instructions' : undefined}
+                {...buildingFocusEvents}
                 onClick={event =>
                   store.change(w => {
                     if (!event.shiftKey) resetGuardPostChain(w)
@@ -1853,6 +1888,11 @@ export default function Home() {
                 onBlur={() => setHover(null)}
               >
                 <GuardPostIcon />
+                {world.unlockedGuardPost && (
+                  <span id="guardPost-hud-instructions" className="sr-only">
+                    Ctrl-click to keep placing. Right-click to focus on your Guard Posts.
+                  </span>
+                )}
               </button>
             </div>
           )}

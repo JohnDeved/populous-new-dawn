@@ -37,6 +37,82 @@ STUBS = (
 )
 
 
+def check_building_focus(cpu, read, write, pointer):
+    """Use the allocated Buildings panel. Supply lists and intercept panel and side effects."""
+    events = []
+
+    def observe(machine, address, size, data):
+        sp = machine.reg_read(UC_X86_REG_ESP)
+        if address == 0x417ca0:
+            point = read(sp + 4)
+            events.append(('camera', read(sp), read(point, 'H'), read(point + 2, 'H'),
+                           read(sp + 8, 'h'), read(sp + 12, 'B')))
+            return  # run the original planner
+        if address == 0x504590:
+            events.append(('panel', read(sp), read(read(sp + 4) + 0x24, 'H')))
+        machine.reg_write(UC_X86_REG_EAX, 0)
+        machine.reg_write(UC_X86_REG_EIP, read(sp))
+        machine.reg_write(UC_X86_REG_ESP, sp + 4)
+
+    for address in (0x417ca0, 0x504590, 0x448fa0, 0x41ef80, 0x48a050):
+        cpu.hook_add(UC_HOOK_CODE, observe, begin=address, end=address)
+
+    def press(slot, expected=None):
+        for phase, down in enumerate((0, 1, 1, 0)):
+            events.clear()
+            write(0x59cd84, 'I', down)
+            assert pointer(24, 231 if slot == 23 else 447, 0) == slot
+            if phase != 1 or expected is None:
+                assert not events, events
+                continue
+            obj = read(0x890390 + 4 * expected)
+            assert events == [
+                ('camera', 0x40afba, read(obj + 0x3d, 'H'), read(obj + 0x3f, 'H'), -1, 0),
+                ('panel', 0x40afc5, expected),
+            ], events
+
+    def obj(index):
+        return 0x2025000 + 256 * (index % 1840 + (3 if index > 1840 else 0))
+
+    def add(index, kind, model, state, x, y):
+        p = obj(index)
+        write(0x890390 + 4 * index, 'I', p)
+        write(p + 0x24, 'H', index)
+        write(p + 0x2a, 'BBB', kind, model, state)
+        write(p + 0x2f, 'B', 0)
+        write(p + 0x10, 'I', 0x20000000)
+        write(p + 0x3d, 'HH', x, y)
+        return p
+
+    write(0x89d1ec, 'HH', 256, 256)
+    write(0x89d1fa, 'H', 128)
+    press(23)
+    press(31)
+    for i in (1, 2, 3):
+        hut = add(i, 2, i, 2, 1024 * i + 256, 2048 * i + 256)
+        write(hut + 8, 'I', obj(i - 1) if i > 1 else 0)
+        post = add(1840 + i, 10, 16, 15, 1024 * i + 256, 2048 * i + 256)
+        write(post, 'II', obj(1840 + i - 1) if i > 1 else 0, obj(1840 + i + 1) if i < 3 else 0)
+        write(post + 0x70, 'H', 0)
+    write(0x89da4d, 'I', obj(3))  # 3 → 2 → 1
+    write(0x890330, 'I', obj(1841))
+    write(0x89c65d, 'I', 3)
+    press(31)
+    press(23, 1)  # nearest, not the list head
+    write(0x89d1ec, 'HH', 3328, 6400)
+    write(obj(1842) + 0x70, 'H', 1)
+    write(obj(1843) + 0x70, 'H', 1)
+    press(31, 1842)  # 1843 is closer but 1842 is first with nonzero age
+    for x, slot in ((47, 4), (16, 5)):
+        for down in (0, 1, 0):
+            assert pointer(x, 98, down) == slot
+    press(23, 3)
+    press(31, 1843)
+    press(23, 2)
+    press(31, 1841)  # age zero is eligible on wrap
+    press(23, 1)
+
+
 def run(executable, inputs, case):
     cpu, identity = native_cpu(executable)
     assert identity['sha256'] == '3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f'
@@ -151,6 +227,7 @@ def run(executable, inputs, case):
     # (Spells) cases. The formatter receives the numeric ID via a stand-in
     # language table. Layout and actual glyphs are a separate probe.
     tabs = []
+    buildings_help = []
     if case == 'click' or case == [(0xd2, 0)]:
         formatted = []
 
@@ -170,18 +247,24 @@ def run(executable, inputs, case):
         write(0x5ca850, 'I', 12)
         write(0x5cae90, 'I', 0)
         # Start away from slot 5, which the Buildings click has already visited.
-        for slot, x, text in [(4, 47, 755), (6, 79, 756), (5, 16, 754)]:
+        controls = [(4, 47, 98, 755), (6, 79, 98, 756), (5, 16, 98, 754)]
+        if case == 'click':
+            controls.extend([(23, 24, 231, 768), (31, 24, 447, 776)])
+        for slot, x, y, text in controls:
             formatted.clear()
             for visit in range(16):
                 write(0x68b69d, 'I', 0)
-                assert pointer(x, 98, 0) == slot
+                assert pointer(x, y, 0) == slot
                 assert (read(0x68c6a1), read(0x68c6a5, 'H')) == (1, slot)
                 assert read(0x68c6af) == min(visit, 13)
                 assert read(0x68b69d) == int(visit >= 14)
             assert formatted == [text, text], formatted
-            tabs.append(dict(slot=slot, pointer=[x, 98], text=text))
+            results = tabs if y == 98 else buildings_help
+            results.append(dict(slot=slot, pointer=[x, y], text=text))
+    if case == 'click':
+        check_building_focus(cpu, read, write, pointer)
     return dict(before=before, after=after, matches=matches, actions=actions, requests=requests,
-                tabs=tabs)
+                tabs=tabs, buildings_help=buildings_help)
 
 
 def main():

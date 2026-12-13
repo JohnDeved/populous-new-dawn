@@ -328,6 +328,7 @@ export class GameScene {
   tooltipCanvas = document.createElement('canvas')
   objectPanels = new ObjectPanels(this)
   picking = new ScenePicking(this)
+  buildingFocus: { hut?: number; guardPost?: number } = {}
   hudFocus = Array<number>(8).fill(0)
   hudTaskFocus = Array<number>(48).fill(0)
   hudTransportFocus = Array<number>(16).fill(0)

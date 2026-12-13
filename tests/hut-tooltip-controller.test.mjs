@@ -127,14 +127,17 @@ test('existing forced helper retains its public state shape and expiry result', 
   assert.equal(stepTooltip(state, true, 24), false)
 })
 
-test('HUD tab changes hide retired text and restart dwell for each control', async t => {
+test('HUD control changes hide retired text and restart dwell for each control', async t => {
   const { scene, frame } = await callerFixture(t)
+  scene.world.unlockedGuardPost = true
   scene.navigationPointer = { x: 45, y: 98, buttons: 0 }
   let previous
-  for (const [tab, text] of [
+  for (const [tab, text, label = text] of [
     ['spells', 'Spells Panel: Available spells.'],
     ['followers', 'Follower Panel: Shows your Followers and their tasks.'],
     ['buildings', 'Buildings Panel: Available buildings.'],
+    ['hut', 'Hut: {}select. |}zoom to Huts.', 'Hut: Left-click select. Right-click zoom to Huts.'],
+    ['guardPost', 'Guard Post: {}select. |}zoom to Guard Posts.', 'Guard Post: Left-click select. Right-click zoom to Guard Posts.'],
   ]) {
     const button = {
       getAttribute: name => (name === 'data-tooltip-hud' ? tab : null),
@@ -150,7 +153,7 @@ test('HUD tab changes hide retired text and restart dwell for each control', asy
     assert.equal(scene.tooltipElement.hidden, true, 'acquisition waits for dwell')
     for (let i = 0; i < scene.tooltipController.session.threshold + 3; i++) frame()
     assert.equal(scene.tooltipElement.hidden, false)
-    assert.equal(scene.tooltipElement.attributes['aria-label'], text)
+    assert.equal(scene.tooltipElement.attributes['aria-label'], label)
     assert.equal(scene.tooltipCanvas.submissions.at(-1), text)
   }
   document.elementFromPoint = () => null

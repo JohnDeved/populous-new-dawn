@@ -5006,7 +5006,7 @@
     {
       "address": "0044a2f0",
       "status": "partial",
-      "scope": "Lay out English object tooltips, draw the Blast and tab tooltips and project the route warning",
+      "scope": "Lay out English object tooltips, draw the Blast, tab, Hut and Guard Post tooltips and project the route warning",
       "sources": [
         "app/scene-input-runtime.ts",
         "app/tooltip-layout.ts",
@@ -5022,13 +5022,14 @@
         "scripts/local-render/hud-targeting.mjs",
         "scripts/check-native-hud-insert.py",
         "scripts/local-render/hud-tabs.mjs",
+        "scripts/local-render/building-focus.mjs",
         "tests/hut-tooltip-controller.test.mjs",
         "tests/hud.test.mjs",
         "decomp/research/route-warning.md",
         "scripts/local-render/route-warning.mjs",
         "tests/route-tooltip.test.mjs"
       ],
-      "limits": "Supplied sprite banks and captured sinks cover ordinary glyph submissions. Browser comparison covers English 603, 754–756 and 814. Other HUD controls and exact dwell timing are open. Native GPU pixels, other languages, scrolling and special blend states remain open."
+      "limits": "Supplied sprite banks and captured sinks cover ordinary glyph submissions. Browser comparison covers English 603, 754–756, 768, 776 and 814. Other HUD controls and exact dwell timing are open. Native GPU pixels, other languages, scrolling and special blend states remain open."
     },
     {
       "address": "0044ac00",

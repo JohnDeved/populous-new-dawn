@@ -45,6 +45,8 @@ hud_tooltips = {
     754: 'Buildings Panel: Available buildings.',
     755: 'Spells Panel: Available spells.',
     756: 'Follower Panel: Shows your Followers and their tasks.',
+    768: 'Hut: {}select. |}zoom to Huts.',
+    776: 'Guard Post: {}select. |}zoom to Guard Posts.',
     814: 'Blast: {}select. |}toggle on/off.',
 }
 

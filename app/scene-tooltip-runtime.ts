@@ -127,6 +127,10 @@ function hudTooltipText(scene: GameScene, control: string | null) {
       return strings[755]
     case 'followers':
       return strings[756]
+    case 'hut':
+      return strings[768]
+    case 'guardPost':
+      return scene.world.unlockedGuardPost ? strings[776] : ''
     case 'blast': {
       const player = scene.world.manaWorld.playerTribe,
         owner = scene.world.manaTribes[player]?.spellOwner ?? player,

@@ -51,7 +51,7 @@ New exports (hashes in `decomp/exports.json`): `0043d6e0`, `00443b40`, `004999d0
 | Context left-click on a post | `00437010` finds 10/16 in the cursor cell → context `0x801000`; `00437750` picks command 11; `004380f0` requires `0x1000 && 0x800000`. Ctrl+Alt on bare ground sets the same bits when `004b98f0(cell,·,1)` passes (#1003) |
 | N `005d6208` → `0x62` | `set_tribe_command(player, 0x68)` → `0043d6e0` |
 | G `005d6220` → `0xc1` | `set_tribe_command(player, 0x82, 004999d0())` → `00443b40` Shaman guard (command 30; unrelated to posts, see `shaman-guard-input.md`) |
-| Panel sibling callback `0049da00` → `0040abe0(17)` | camera cycle to own posts: next post, else nearest post with non-zero age (event binding not decoded) |
+| Panel sibling callback `0049da00` → `0040abe0(17)` | [right press](hud-targeting.md#hut-and-guard-post-controls) cycles posts, initially the first with nonzero age in the observed list |
 
 `process_cmd` `0x77/0x78` with menu model `0x11` (`004acbe2`):
 
