@@ -30,6 +30,7 @@ import {
 import { release } from './world-tasks.ts'
 import { isShaman, SPELLS, TURNS_PER_SECOND } from './world-rules.ts'
 import { cellsNear, random, short } from './native-math.ts'
+import { activateFault, cleanFault } from './live-fault.ts'
 import { sound } from './world-effects.ts'
 import { flybyCommand } from './flyby.ts'
 import { addMessage, messageStringId } from './messages.ts'
@@ -137,6 +138,8 @@ export function campaignCommand(
       1142: 2,
       1143: 1,
       1151: 1,
+      1165: 1,
+      1166: 4,
       1168: 2,
       1169: 0,
       1170: 0,
@@ -181,6 +184,21 @@ export function campaignCommand(
     if (!Number.isInteger(index) || index < 0 || index >= 64)
       throw new RangeError('Invalid campaign query destination')
     w.ai.variables[index] = value | 0
+  }
+
+  // 0048cc60 cases 89/8a. The enable token is literal. The four search
+  // parameters are field references resolved by 00491490 before 004f2220.
+  if (w.outcome.level === 9 && campaignTribe(w) === 2) {
+    if (opcode === 1165) {
+      if (args[0] === 1022) w.ai.flags = (w.ai.flags | 0x20000) >>> 0
+      else if (args[0] === 1023) w.ai.flags = (w.ai.flags & ~0x20000) >>> 0
+      return
+    }
+    if (opcode === 1166) {
+      const [inner, outer, x, y] = args.map(index => read(index) & 255)
+      w.ai.timberSearch = { inner, outer, center: x | (y << 8) }
+      return
+    }
   }
 
   if (opcode === 1139) {
@@ -513,9 +531,7 @@ export function campaignCommand(
     const radius = read(args[2])
     if (!Number.isInteger(radius) || radius < 0 || radius > 127)
       throw new RangeError('Invalid special-object radius')
-    // Native removes/morphs class-7 scenery in this square; those objects are not browser entities.
-    read(args[0])
-    read(args[1])
+    cleanFault(w, read(args[0]), read(args[1]), radius)
     return
   }
   if (opcode === 1108) {
@@ -711,7 +727,8 @@ export function campaignCommand(
     return
   }
   if (opcode === 1151) {
-    forceHead(w, read(args[0]))
+    const marker = read(args[0])
+    if (!activateFault(w, marker)) forceHead(w, marker)
     return
   }
 

@@ -534,6 +534,7 @@ export function createWorld(missionNumber = 1, capacityMode: CapacityMode = 'cla
               1196,
               1197,
               1204,
+              ...(missionNumber === 9 && tribe === 2 ? [1165, 1166] : []),
               ...(missionNumber === 15 ? [1174, 1187, 1200] : []),
               ...(missionNumber === 12 ? [1085, 1138, 1190] : []),
               ...(missionNumber === 21 ? [1085, 1138] : []),
@@ -573,6 +574,7 @@ export function createWorld(missionNumber = 1, capacityMode: CapacityMode = 'cla
   // 0x461d70 reset and 0x42b230's initial rebuild, for the authored early owners.
   if ([1, 2, 3].includes(missionNumber))
     for (const ai of w.campaignAIs) if (ai) ai.constructionRadius = 0
+  if (missionNumber === 9 && w.campaignAIs[2]) w.campaignAIs[2].constructionRadius = 0
   rebuildConstructionBuildings(w)
   w.capacityPolicy = createCapacityPolicy(capacityMode)
   if (capacityMode === 'scalable') {

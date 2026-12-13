@@ -1,6 +1,22 @@
 import rules from './original-rules.json' with { type: 'json' }
 import { random } from './native-math.ts'
 
+// 005a6af8 + 51 * 11, verified in check-native-mission21.py. Only draw 51
+// is needed outside the shared 0–48 table pinned by the asset importers.
+const faultSteam = {
+  hold: 10,
+  step: 4,
+  mode: 1,
+  person: 0,
+  variant: 0,
+  palette: 0,
+  reset: 1,
+  flags: 4,
+}
+export function animationDescriptor(draw: number) {
+  return draw === 51 ? faultSteam : rules.animationDescriptors[draw]
+}
+
 export type Animation = {
   object: number
   draw: number
@@ -68,7 +84,7 @@ export function stepPersonPose(
 // 0x4ee700. Changing objects deliberately retains f2 and may retain f1.
 export function setAnimationObject(s: Animation, draw: number, object: number) {
   draw &= 255
-  const d = rules.animationDescriptors[draw]
+  const d = animationDescriptor(draw)
   if (!d) throw new RangeError(`Unimported animation descriptor ${draw}`)
   s.object = object & 65535
   s.draw = draw
@@ -81,7 +97,7 @@ export function setAnimationObject(s: Animation, draw: number, object: number) {
 // Only these branches of 0x4ee7b0 test the logical-processor stamp. Model
 // sequences and morph transitions keep their presentation visit even with the bit.
 export function animationUsesLogicalVisits(p: AnimatedUnit) {
-  const { mode } = rules.animationDescriptors[p.draw]
+  const { mode } = animationDescriptor(p.draw)
   return (
     !!(p.flags3 & 0x40000) &&
     (mode === 1 || mode === 2 || (mode === 4 && !(p.renderFlags & 0x1000)))
@@ -97,7 +113,7 @@ export function stepObjectAnimation(
   footprints: () => void
 ) {
   if (p.object === 0x650 || p.renderFlags & 2) return
-  const d = rules.animationDescriptors[p.draw],
+  const d = animationDescriptor(p.draw),
     visited = p.stamp === w.counter || !(p.flags3 & 0x40000)
   switch (d.mode) {
     case 1:
@@ -148,7 +164,7 @@ export function stepObjectAnimation(
 // `step` extra visits; e.g. the Firewarrior's descriptor 18 shows one frame per
 // two turns. Rate is in frames per game second at `turnsPerSecond`.
 export function fallbackFramesPerSecond(draw: number, turnsPerSecond: number) {
-  const d = rules.animationDescriptors[draw]
+  const d = animationDescriptor(draw)
   return d?.mode === 2 ? turnsPerSecond / (d.step + 1) : turnsPerSecond
 }
 
@@ -229,8 +245,6 @@ export function startBuildingOccupantAnimation(
   p.f2 = 0
   p.f1 = 1
   return (
-    (frameCounts[rules.animationObjects[object][0]] *
-      (rules.animationDescriptors[p.draw].step + 1)) &
-    255
+    (frameCounts[rules.animationObjects[object][0]] * (animationDescriptor(p.draw).step + 1)) & 255
   )
 }

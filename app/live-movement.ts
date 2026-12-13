@@ -1,3 +1,5 @@
+import { dropCarriedTimber } from './timber.ts'
+import { looseTimberPosition } from './loose-timber-placement.ts'
 import { animatedSiteEffect } from './site-wave-effects.ts'
 import { terrainPointHeight } from './native-terrain.ts'
 import { guardPostCell, guardPostCellObjects } from './guard-posts.ts'
@@ -151,7 +153,7 @@ function orderContext(w: World, p: LivePerson, rng: { randomState: number }) {
   const order = currentPersonOrder(w.buildingOrders, p)
   if (
     !order ||
-    ![3, 6, 7, 8, 10, 11, 15, 16, 17, 18, 19, 21, 22, 25, 27, 28, 30, 31, 32, 33].includes(
+    ![3, 6, 7, 8, 9, 10, 11, 15, 16, 17, 18, 19, 21, 22, 25, 27, 28, 30, 31, 32, 33].includes(
       order.model
     )
   )
@@ -412,9 +414,14 @@ function issueLiveOrders(
             })
           return
         }
-        if (model !== 3) unsupported()
-        prepareMovementOrder(order, { x, y }, commandFlags, w.land, id =>
-          buildingOutsidePoint(liveBuildingShape(w, id)!)
+        if (model !== 3 && model !== 9) return unsupported()
+        prepareMovementOrder(
+          order,
+          { x, y },
+          commandFlags,
+          w.land,
+          id => buildingOutsidePoint(liveBuildingShape(w, id)!),
+          model
         )
       },
       acknowledge: (_, counts) => {
@@ -567,7 +574,7 @@ export function cancelLiveOrder(w: World, u: Unit) {
   const p = u.native ?? u.flight ?? u.fight?.motion ?? u.builder?.person
   if (p) delete p.guardInputPending
   const model = p && currentPersonOrder(w.buildingOrders, p)?.model
-  if (!p || !model || ![3, 6, 7, 15, 16, 17, 22, 27, 28, 30, 31, 32, 33].includes(model)) return
+  if (!p || !model || ![3, 6, 7, 9, 15, 16, 17, 22, 27, 28, 30, 31, 32, 33].includes(model)) return
   if ([17, 31, 32].includes(model)) releasePreacherVictims(w, p, p.commandAux || 3)
   clearPersonOrders(w.buildingOrders, p, orderEffects(w))
   releasePersonRoute(w.motionRoutes, p)
@@ -1241,7 +1248,27 @@ export function stepLiveOrderQueue(
       // Command-25 arrival resets the age of the class-10/type-16 Guard Post in
       // the target cell (0043292e). Posts are player-local secondary records.
       cellObjects: point => guardPostCellObjects(w.secondaryEffects, guardPostCell(point)),
-      arrival: unsupported,
+      // 00432590 checks command 9's counter and both signed distances.
+      // Only a successful arrival calls 004d58c0 with mode zero.
+      arrival: () => {
+        dropCarriedTimber(
+          p,
+          () => {
+            w.trees.push({
+              ...(w.scenerySource
+                ? { authoredSlot: null, sceneryBirth: 'loose-log' as const }
+                : {}),
+              id: w.nextId++,
+              ...browserPosition(looseTimberPosition(w, p)),
+              logs: 1,
+              model: 11,
+            })
+            return true
+          },
+          () => sound(w, 11, u)
+        )
+        u.cargo = p.cargo / 100
+      },
       leaveVehicle: () => {
         const vehicle = w.vehicles.find(v => v.id === p.vehicle && v.active)
         if (!vehicle) return false

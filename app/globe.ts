@@ -1,7 +1,7 @@
 import { multiplyShift16 } from './projection.ts'
 import constants from './original-constants.json' with { type: 'json' }
 import rules from './original-rules.json' with { type: 'json' }
-import type { Animation } from './animation.ts'
+import { animationDescriptor, type Animation } from './animation.ts'
 
 // 0x42adc0 nearest-color lookup on the opening landscape palette, and
 // the normal tribe marker indices at 0x59bc19.
@@ -242,7 +242,7 @@ export function globeCircle(view: GlobeView, origin: Point, radius: number, phas
 export function globeEffectFrame(animation: Pick<Animation, 'object' | 'draw' | 'f1' | 'palette'>) {
   const id =
       short(animation.object) +
-      (rules.animationDescriptors[animation.draw].hold > 1 ? (animation.f1 & 65535) >> 2 : 0),
+      (animationDescriptor(animation.draw).hold > 1 ? (animation.f1 & 65535) >> 2 : 0),
     palette = (animation.palette << 24) >> 24
   if (id === 0x650 || palette >= 16) return null
   if (palette < -15) return { id, palette: null }

@@ -20,6 +20,7 @@ import { rebuildSecondaryLists } from './secondary-effects.ts'
 import { restoreSecondaryEffects } from './hut-smoke-runtime.ts'
 import { createWorld, SPELLS, syncLandscapeObjects, type World } from './model.ts'
 import { missionNumbers } from './mission-data.ts'
+import { validVolcanoChild } from './live-volcano.ts'
 import { validStoneDescent } from './reincarnation.ts'
 import { validVaultDescent } from './vault.ts'
 import { initializeVaultKnowledge } from './vault-appearance.ts'
@@ -27,6 +28,8 @@ import { discardInvalidResidents } from './building-resident.ts'
 import { initializeVaultKnowledgeGift } from './world-effects.ts'
 import { createSharedAniblResource, type PresentationBinding } from './shared-anibl.ts'
 
+import { knownConstructionHistory } from './campaign-runtime.ts'
+import { validFirstFault } from './live-fault.ts'
 import { CHECKPOINT_VERSION } from './checkpoint-format.ts'
 export { CHECKPOINT_VERSION } from './checkpoint-format.ts'
 
@@ -84,6 +87,27 @@ export function migrateCheckpoint(world: World) {
   // Normalization must not orphan authoritative current-format pool ownership.
   restoreCapacityPolicy(world)
   return world
+}
+
+// A type-1 task can own a live selection across Save. Never restore that
+// task without the search and construction history its dispatch depends on.
+function validMatakTimber(world: World) {
+  if (world.outcome.level !== 9) return true
+  const ai = world.campaignAIs[2],
+    search = ai?.timberSearch
+  if (!ai || !search || !knownConstructionHistory(world, ai)) return false
+  const { inner, outer, center } = search
+  return (
+    Number.isInteger(inner) &&
+    inner >= 0 &&
+    inner <= 255 &&
+    Number.isInteger(outer) &&
+    outer >= 0 &&
+    outer <= 255 &&
+    Number.isInteger(center) &&
+    center >= 0 &&
+    center <= 65535
+  )
 }
 
 function requireCurrentCheckpoint(world: World) {
@@ -154,6 +178,7 @@ function requireCurrentCheckpoint(world: World) {
       t => Number.isInteger(t.chargeFocusMask) && Number.isInteger(t.chargeFocusModel)
     ) ||
     !Array.isArray(world.campaignAIs) ||
+    !validMatakTimber(world) ||
     !Array.isArray(world.vehicles) ||
     !Array.isArray(world.levelStart) ||
     !validStoneDescent(world) ||
@@ -161,9 +186,11 @@ function requireCurrentCheckpoint(world: World) {
     !Array.isArray(world.respawns) ||
     !Array.isArray(world.respawnPoints) ||
     !Number.isInteger(world.outcome.level) ||
+    !validFirstFault(world) ||
     (world.status !== 'playing' && world.status !== 'won' && world.status !== 'lost') ||
     world.effects.some(
       effect =>
+        !validVolcanoChild(effect) ||
         (effect.tornado && !effect.tornado.particles.every(validTornadoAppearance)) ||
         (effect.debris && !validDebrisAttachment(effect.debris)) ||
         (effect.angel &&
