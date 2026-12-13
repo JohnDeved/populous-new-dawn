@@ -513,10 +513,17 @@ test('mission-one AI applies its native spell interval profile on the original p
  assert.equal(low.ai.flags&0x40000,0x40000);assert.equal(high.ai.flags&0x40000,0x40000);
 });
 
-test('mission-one closes its construction latch after the first Red hut',()=>{
+test('mission-one ignores a bare Red hut plan at the construction visit',()=>{
+ const w=createWorld();w.turn=51;tick(w,1/12);
+ const plan=addBuilding(w,'red','hut',ENEMY,false,{plan:true});w.turn=115;tick(w,1/12);
+ assert.ok(plan.preparation);
+ assert.deepEqual([w.ai.variables[4],w.ai.states&1,w.ai.attributes[9],w.ai.attributes[10]],[0,1,1,3]);
+});
+
+test('mission-one closes its construction latch after the first Red hut is allocated',()=>{
  const w=createWorld();w.turn=51;tick(w,1/12);
  assert.deepEqual([w.ai.variables[4],w.ai.states&1,w.ai.attributes[9],w.ai.attributes[10]],[0,1,1,3]);
- const plan=addBuilding(w,'red','hut',ENEMY,false,{plan:true});w.turn=114;tick(w,1/12);
+ const plan=addBuilding(w,'red','hut',ENEMY,false);w.turn=114;tick(w,1/12);
  assert.deepEqual([w.ai.variables[4],w.ai.states&1,w.ai.attributes[9],w.ai.attributes[10]],[0,1,1,3]);
  w.turn=115;tick(w,1/12);
  assert.deepEqual([w.ai.variables[4],w.ai.states&1,w.ai.attributes[9],w.ai.attributes[10]],[1,0,0,0]);

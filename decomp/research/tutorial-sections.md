@@ -313,8 +313,9 @@ so each state transition waits for a new 32-turn visit.
   35 fires once on the first visit strictly past v18. 004f25f0 counts
   states 10 and 33 with model 6 and order flag bit 0 clear. Immediate
   orders take precedence over the cursor. The probe supplies the person
-  and order records. The browser reads the current construction controller
-  as well as native orders.
+  and order records. A plain Tutorial click on a reachable unfinished plan
+  publishes command 6 for the selected Braves. Setting only the browser
+  work target caused a false reminder even with four active builders.
 - **Idle assignment.** Word 331 sets bit 0x04 at 0089d17c on the opening
   turn. Word 1460 clears it. For a supplied resting Brave the probe runs
   004d9bd0 and stops at the 0043b3c0 order request, the early return or

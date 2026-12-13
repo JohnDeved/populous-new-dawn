@@ -679,6 +679,28 @@ async function checkWarriorOutcome(play, pending, rejectSaved, expectRetry) {
       s.manaWorld.gameFlags &= ~4
     })
     await rejectSaved(s => (s.manaWorld.gameFlags &= ~4))
+    // A plain click on the placed plan must publish the same command 6
+    // as selected placement. A browser-only work target leaves v21 at zero.
+    const manual = structuredClone(w)
+    const target = manual.buildings.find(b => b.id === site)
+    manual.selected = manual.units
+      .filter(u => u.team === 'blue' && u.kind === 'brave' && u.inside === null)
+      .map(u => u.id)
+    assert.ok(command(manual, target))
+    const builders = manual.units.filter(u => u.work === site)
+    assert.ok(builders.length > 0)
+    for (const u of builders)
+      assert.equal(
+        currentPersonOrder(manual.buildingOrders, u.native ?? u.builder.person)?.model,
+        6
+      )
+    until(manual, () => manual.turn === manual.ai.variables[18] + 21)
+    assert.equal(manual.ai.variables[21], builders.length)
+    assert.equal(manual.ai.variables[20], 0)
+    assert.equal(manual.manaWorld.gameFlags & 4, 4)
+    until(manual, () => manual.ai.variables[13] === 4)
+    assert.equal(manual.ai.variables[20], 0)
+
     // Let the first scheduled visit strictly past the deadline send the reminder.
     // The automatic assignment happens on the person turn after the script.
     const reminder = w.ai.variables[18] + 20

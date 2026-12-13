@@ -222,7 +222,7 @@ trace = []
 def intercept(_cpu, _address, _size, _user):
     cursor = get(program + 0x3104)
     opcode = get(cursor + 2, 2)
-    if opcode in (1136, 1140, 1144, 1155, 1160):
+    if opcode in (1028, 1136, 1140, 1144, 1155, 1160):
         # Keep the actual grants, counters and assignment flag.
         trace.append([opcode])
         return
@@ -509,6 +509,35 @@ for state, queued, flags, immediate, expected in (
     visit(3102)
     assert trace == [[1160]]
 print("PASS: current builder orders, strict reminder deadline, one-shot flag and release")
+
+# Controlled Red class 9, class 2 under construction and class 2 complete.
+mission = verified("cpscr010.dat", "cf694564b0a4a8debbd488b79c0921abf72d9ab9df33e1dc51ce15edf2536901")
+red_words = struct.unpack_from("<4096H", mission)
+red_fragment = [12, 1003, *red_words[531:564], 1004, 1019]
+red_blob = bytearray(mission)
+red_blob[:8192] = bytes(8192)
+struct.pack_into(f"<{len(red_fragment)}H", red_blob, 0, *red_fragment)
+tutorial_tribe = tribe
+tribe = blue + 0xC65
+attributes = 0x9607EA + 48
+for kind, state in ((9, 0), (2, 1), (2, 2)):
+    count_huts([(kind, 1, state, 1, 0)])
+    cpu.mem_write(program, bytes(red_blob))
+    put(tribe + 0xC22, 1, 1)
+    put(tribe + 0x596, 0)
+    put(tribe + 0x59A, 1)
+    put(attributes + 9, 1, 1)
+    put(attributes + 10, 3, 1)
+    for t in (114, 115, 116):
+        visit(t)
+        closed = kind == 2 and t >= 115
+        commands = [[1136], [1028]] if closed else [[1136]]
+        assert trace == (commands if t == 115 else [])
+        assert get(program + 0x3010) == int(closed)
+        assert get(tribe + 0x59A) == int(not closed)
+        assert get(attributes + 9, 2) == (0 if closed else 0x301)
+tribe = tutorial_tribe
+print("PASS: Mission 1 Red 1136 self read closes construction at allocation only")
 
 # Check the idle-person branch separately. Supply a nearby Hut plan and
 # intercept the order request, without assuming later allocation succeeds.

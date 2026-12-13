@@ -761,15 +761,22 @@ export function placeBuilding(w: World, kind: BuildingKind, p: Point, retain = f
   return true
 }
 
-function assignPlanCrew(w: World, b: Building, workers: Unit[]) {
+function planOrder(w: World, b: Building) {
   const order = allocatePersonOrder(w.buildingOrders)
+  if (order) writePersonOrder(w.buildingOrders.records[order], 6, b.id, 0, 0)
+  return order
+}
+
+function startPlanOrder(w: World, u: Unit, order: number) {
+  releaseForPlayerOrder(w, u)
+  startLiveOrder(w, u, order)
+  return startLiveConstructionOrder(w, u)
+}
+
+function assignPlanCrew(w: World, b: Building, workers: Unit[]) {
+  const order = planOrder(w, b)
   if (!order) return
-  writePersonOrder(w.buildingOrders.records[order], 6, b.id, 0, 0)
-  for (const u of workers) {
-    releaseForPlayerOrder(w, u)
-    startLiveOrder(w, u, order)
-    if (startLiveConstructionOrder(w, u)) route(w, u, entrance(w, b), true)
-  }
+  for (const u of workers) if (startPlanOrder(w, u, order)) route(w, u, entrance(w, b), true)
 }
 
 // 004d9bd0, reached after the resting controller. The first nearby
@@ -1220,6 +1227,7 @@ function dispatchCommand(
     return true
   }
   const aboardAttack: Unit[] = []
+  let constructionOrder = 0
   let count = 0,
     constructionFull = false,
     attackOrdersFull = false
@@ -1276,6 +1284,21 @@ function dispatchCommand(
       // only the player-input staging bit differs (0x444f60/0x435cb0).
       releasePersonRoute(w.motionRoutes, path!)
       aboardAttack.push(u)
+      continue
+    }
+    // The Tutorial checks current command 6 at each reminder visit.
+    // Allocate once, after the first eligible Brave has a route to the plan.
+    if (model === 6 && friendly && friendly.progress < 1 && w.outcome.level === tutorialLevel) {
+      constructionOrder ||= planOrder(w, friendly)
+      if (!constructionOrder) {
+        releasePersonRoute(w.motionRoutes, path!)
+        tell(w, 'No command slots available.')
+        return true
+      }
+      if (startPlanOrder(w, u, constructionOrder)) {
+        acceptLivePath(w, u, path)
+        count++
+      } else releasePersonRoute(w.motionRoutes, path!)
       continue
     }
     if (friendly && friendly.progress < 1 && !dismantling) assignBuilder(friendly.builders!, u.id)
