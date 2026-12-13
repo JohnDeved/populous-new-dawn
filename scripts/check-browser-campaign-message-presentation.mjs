@@ -125,6 +125,19 @@ async function summaryRect(page, stringId) {
   })
   const message = await currentMessage(page, stringId)
   if (!message) throw new Error(`message ${stringId} is unavailable`)
+  // React commits the new geometry after ResizeObserver measures the battlefield.
+  if (await details.evaluate(node => node.open)) {
+    await page.waitForFunction(serial => {
+      const panel = document.querySelector(
+        `details[open][data-message-serial="${serial}"] [data-native-campaign-panel]`
+      )
+      if (!panel?.querySelector('p [data-popup-glyph]')) return false
+      const world = document.querySelector('.world-viewport').getBoundingClientRect()
+      const box = panel.getBoundingClientRect()
+      return box.left === world.left + Math.trunc((world.width - box.width) / 2) &&
+        box.top === Math.trunc(innerHeight / 32)
+    }, await details.getAttribute('data-message-serial'))
+  }
   const layout = await details.locator('summary').evaluate(node => {
     const summary = node.getBoundingClientRect(),
       detail = node.parentElement,
@@ -453,12 +466,12 @@ try {
     width => document.querySelector('.native-hud').getBoundingClientRect().width === width,
     250
   )
-  // Reopen the box from the strip to check the open popup body on the seam.
+  // Reopen the box from the strip to check the open popup body in the center of the battlefield.
   await opening.locator('summary').click()
   await page.waitForFunction(() => window.testScene.messageModal)
   const automatic3440 = await assertComposedRect(page, 641, 3440, 1440)
   assert.equal(automatic3440.layout.summary.left, 250)
-  assert.equal(automatic3440.layout.popup?.left, 250)
+  assert.equal(automatic3440.layout.popup?.left, 765)
 
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.waitForFunction(
@@ -559,7 +572,7 @@ try {
       noCssTopTransition: true,
       browserSeamAnchoredX: true,
       nativeWidthAndYParameterization: true,
-      popupBodySharesSeamAnchor: true,
+      popupCenteredInBattlefield: true,
       seams: {
         automatic1440: automatic1440.layout.worldLeft,
         hud1001440: hud1001440.layout.worldLeft,

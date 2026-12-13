@@ -137,7 +137,7 @@ export function OriginalCampaignPopup({
         }
       >
         {visible && !failed && (
-          <div className={styles.tiles} aria-hidden="true">
+          <span className={styles.tiles} aria-hidden="true">
             {Array.from({ length: rows * columns }, (_, index) => {
               const column = index % columns,
                 row = Math.floor(index / columns),
@@ -150,7 +150,7 @@ export function OriginalCampaignPopup({
                 />
               )
             })}
-          </div>
+          </span>
         )}
         <p
           className={failed ? styles.fallback : styles.text}

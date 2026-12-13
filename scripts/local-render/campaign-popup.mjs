@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict'
 import { showAllMissions, bindGame } from '../browser-game.mjs'
 import { writeFileSync } from 'node:fs'
-export default async function ({ page, output }) {
+export default async function campaignPopup({ page, output }) {
   await showAllMissions(page)
   await page.getByRole('button', { name: 'Mission 2', exact: true }).click()
   await bindGame(page)
   const panel = page.locator('.campaign-messages details[open] > div')
   await panel.waitFor({ state: 'visible' })
-  await page.waitForFunction(() => window.testScene.messageModal)
+  await page.waitForFunction(() => globalThis.testScene.messageModal)
   const cdp = await page.context().newCDPSession(page)
   const rows = []
   const expected = {
+    ultrawide: [765, 45, 2160, 400],
     standard: [263, 24, 648, 312],
     retina: [263, 24, 648, 312],
     wide: [371, 28, 1008, 240],
@@ -26,6 +27,7 @@ export default async function ({ page, output }) {
     [640, 480, 1, 'compact'],
     [600, 420, 1, 'western4'],
     [800, 600, 1, 'small'],
+    [3440, 1440, 1, 'ultrawide'],
     [1440, 1000, 1, 'desktop'],
   ]) {
     await cdp.send('Emulation.setDeviceMetricsOverride', {
@@ -35,7 +37,8 @@ export default async function ({ page, output }) {
       mobile: false,
     })
     await page.waitForFunction(
-      ([w, h, d]) => window.innerWidth === w && window.innerHeight === h && devicePixelRatio === d,
+      ([w, h, d]) =>
+        globalThis.innerWidth === w && globalThis.innerHeight === h && devicePixelRatio === d,
       [width, height, deviceScaleFactor]
     )
     const advisory = page.getByRole('button', { name: /Continue anyway/ })
@@ -69,7 +72,7 @@ export default async function ({ page, output }) {
       )
     })
     const state = await panel.evaluate(el => {
-      const w = window.testStore.getWorld(),
+      const w = globalThis.testStore.getWorld(),
         rect = node => {
           let b = node.getBoundingClientRect()
           return [b.x, b.y, b.width, b.height]
@@ -78,7 +81,7 @@ export default async function ({ page, output }) {
         level: w.outcome.level,
         turn: w.turn,
         paused: w.paused,
-        modal: window.testScene.messageModal,
+        modal: globalThis.testScene.messageModal,
         slots: w.messages.slots.filter(Boolean).map(m => [m.stringId, m.flags, m.serial]),
         summary: rect(el.parentElement.querySelector('summary')),
         font: el.dataset.font,
@@ -121,9 +124,9 @@ export default async function ({ page, output }) {
     rows.push(state)
   }
   await page.keyboard.press('Enter')
-  await page.waitForFunction(() => !window.testScene.messageModal)
+  await page.waitForFunction(() => !globalThis.testScene.messageModal)
   await page.locator('.campaign-messages details[data-message-serial="0"] summary').click()
-  await page.waitForFunction(() => window.testScene.messageModal)
+  await page.waitForFunction(() => globalThis.testScene.messageModal)
   await ok.waitFor()
   const frame = () =>
     ok
@@ -138,9 +141,9 @@ export default async function ({ page, output }) {
   assert.equal(await panel.isVisible(), true)
   await page.mouse.up()
   await page.waitForFunction(
-    () => !window.testScene.messageModal && !window.testStore.getWorld().messages.slots[0]
+    () => !globalThis.testScene.messageModal && !globalThis.testStore.getWorld().messages.slots[0]
   )
   await page.getByRole('button', { name: /^Skip introduction/ }).click()
-  await page.waitForFunction(() => !window.testStore.getWorld().inputMask)
+  await page.waitForFunction(() => !globalThis.testStore.getWorld().inputMask)
   return { rows, release: true, skip: true }
 }
