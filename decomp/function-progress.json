@@ -9081,10 +9081,11 @@
     {
       "address": "0049d690",
       "status": "partial",
-      "scope": "Draw normal Buildings icons and retain empty translucent frames for unavailable controls",
+      "scope": "Draw Buildings frames, normal and pressed icons, empty unavailable slots and pointer feedback",
       "sources": [
         "app/page.tsx",
         "app/building-icon.tsx",
+        "app/building-press.ts",
         "app/world-state.ts",
         "app/globals.css"
       ],
@@ -9094,9 +9095,12 @@
         "scripts/check-native-m12-guard-post-hud.py",
         "decomp/research/guard-post-hud/port.mjs",
         "scripts/local-render/building-slots.mjs",
+        "scripts/import-building-buttons.py",
+        "scripts/local-render/building-feedback.mjs",
+        "tests/building-press.test.mjs",
         "tests/native-building-icon-identity.test.mjs"
       ],
-      "limits": "First-paint frame vertices and icon submissions checked under ordinary startup flags. M12 submits HFX 1036 at (8,427), 35×43. Host display, full startup, Tutorial gating, temporary overrides and alternate artwork states remain unverified."
+      "limits": "Ordinary first paint, hover, primary and secondary presses and departure checked on mapped HUD controls. Native display, full startup, Tutorial gating, temporary overrides and special markers remain unverified."
     },
     {
       "address": "0049daf0",

@@ -69,16 +69,21 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,s
 .population-meter>span{position:absolute;left:2px;top:2px;width:3px;height:18px}.population-meter i{position:absolute;left:0;bottom:0;width:3px}
 .mana-meter{position:absolute;left:4px;top:190px;width:92px;height:13px;background:url("/original/hud-mana.png");image-rendering:pixelated}.mana-meter>span{position:absolute;left:2px;top:2px;width:88px;height:9px}.mana-meter i{position:absolute;top:0;width:1px;height:10px}
 .command-dock{position:absolute;left:0;top:204px;width:100px;bottom:0;padding:7px 2px;background:url('/original/hud-commands.png');border:2px ridge #e4b152;border-bottom:0}
-.spell-list,.building-list,.follower-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px}
-.spell-card,.building-card,.follower-list button{position:relative;min-width:0;height:43px;padding:0;display:grid;place-content:center;border:8px solid transparent;border-image:url('/original/hud-button.png') 8 fill repeat}
+.spell-list,.follower-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px}
+.spell-card,.follower-list button{position:relative;min-width:0;height:43px;padding:0;display:grid;place-content:center;border:8px solid transparent;border-image:url('/original/hud-button.png') 8 fill repeat}
+/* 0049d690. The command dock's inner edge is (2,206) at logical scale. */
+.building-list{position:absolute;top:0;left:0;display:grid;grid-template-columns:repeat(2,46px);row-gap:2px}
+.building-card{position:relative;width:46px;height:52px;padding:0;border:8px solid transparent;border-image:url('/original/building-button-normal.png') 8 fill repeat}
+.building-card > i{position:absolute;top:50%;left:50%}
+.building-card:hover{border-image-source:url('/original/building-button-hover.png')}
+.building-card:enabled[data-held]{border-image-source:url('/original/building-button-pressed.png');--building-press:url('/original/building-icons-pressed.png')}
+.building-card:enabled[data-held] > .guard-post-icon{background-position:-301px 0}
 /* Buildings controls are disabled by availability. 0049d690 keeps the frame but omits the icon. */
 .building-card:disabled{opacity:calc(85 / 255)}
 .building-card:disabled > i{visibility:hidden}
-.building-card.active{border-image-source:url('/original/hud-button-selected.png')}
 .spell-list{grid-template-columns:repeat(3,31px)}
 .spell-art{position:absolute;inset:-8px;pointer-events:none}.spell-art>span{position:absolute}
 .native-charge{left:2px;top:34px;width:26px;height:5px;background:url('/original/hud-charge.png')}.native-charge>i{position:absolute;left:1px;top:1px;height:3px}
-.building-list{grid-template-columns:repeat(2,1fr)}.building-card{height:53px}
 .top-actions{position:absolute;left:4px;bottom:3px;display:flex;gap:4px}.top-actions button{height:14px;width:17px;border:1px outset #f5ce7a;font-size:10px;line-height:12px}
 .game-status{display:contents}
 .game-shell:has(>[data-original-pause-status]){--status-bottom:calc(var(--pause-status-height,19px) + 8px)}

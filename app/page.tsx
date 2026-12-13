@@ -2,6 +2,7 @@
 
 import { focusBuildingControl } from './building-focus.ts'
 import { BuildingIcon, GuardPostIcon } from './building-icon'
+import { bindBuildingPress } from './building-press'
 
 import { QueryControlArt } from './query-control.tsx'
 
@@ -1828,13 +1829,17 @@ export default function Home() {
             </div>
           )}
           {tab === 'buildings' && (
-            <div className="building-list">
+            <div
+              ref={bindBuildingPress}
+              className="building-list"
+              onContextMenu={event => event.preventDefault()}
+            >
               {BUILDINGS.map(b => (
                 <button
                   key={b.id}
                   ref={buildingButtonRefs.get(b.id)}
                   {...buildingButtonState(b.id)}
-                  className={`building-card ${world.mode === b.id ? 'active' : ''}`}
+                  className="building-card"
                   aria-label={`${b.name}, ${b.cost} wood`}
                   aria-pressed={world.mode === b.id}
                   onClick={event =>
@@ -1878,7 +1883,7 @@ export default function Home() {
               <button
                 key="guardPost"
                 disabled={!world.unlockedGuardPost}
-                className={`building-card ${world.mode === 'guardPost' ? 'active' : ''}`}
+                className="building-card"
                 aria-label={`${GUARD_POST.name}, no wood`}
                 aria-pressed={world.mode === 'guardPost'}
                 data-tooltip-hud={world.unlockedGuardPost ? 'guardPost' : undefined}

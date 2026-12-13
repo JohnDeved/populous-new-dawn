@@ -25,6 +25,7 @@
   "app/building-occupants.ts",
   "app/building-panels.ts",
   "app/building-preparation.ts",
+  "app/building-press.ts",
   "app/building-resident.ts",
   "app/building-runtime.ts",
   "app/building-shapes.ts",

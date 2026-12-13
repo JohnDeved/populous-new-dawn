@@ -57,7 +57,7 @@ export default async function ({ browser, url, output }) {
               s.visibility === 'visible' &&
               r.width > 0 &&
               r.height > 0 &&
-              s.borderImageSource.endsWith('/original/hud-button.png")'),
+              s.borderImageSource.endsWith('/original/building-button-normal.png")'),
             opacity: Number(s.opacity),
             visible:
               art.getClientRects().length > 0 &&

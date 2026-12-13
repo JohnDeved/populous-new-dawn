@@ -26,7 +26,7 @@ const guardPost = JSON.parse(readFileSync(new URL('../../../app/original-guard-p
 const GuardPostIcon = evaluatePage(iconComponent.getText(sourceFile).replace('export ', ''), { guardPost })
 const icon = GuardPostIcon().props.style
 assert.deepEqual([guardPost.icon.id, icon.width, icon.height, icon.backgroundImage],
-  [1036, 35, 43, "url('/original/guard-post-icon.png')"])
+  [1036, 35, 43, "var(--building-press, url('/original/guard-post-icon.png'))"])
 
 for (const shiftKey of [false, true]) {
   const store = createGameStore()
