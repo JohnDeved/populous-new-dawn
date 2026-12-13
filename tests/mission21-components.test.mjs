@@ -6,7 +6,7 @@ import { animationDescriptor, stepObjectAnimation } from '../app/animation.ts'
 import { globeEffectFrame } from '../app/globe.ts'
 import rules from '../app/original-rules.json' with { type: 'json' }
 
-test('fault steam advances ten frames on both the landscape and World View', () => {
+test('fault steam cycles through ten frame IDs in the animation and globe helpers', () => {
   const w = createWorld(21)
   advance(w, 128)
   const a = components(w).find(f => f.fault.model === 85).animation
