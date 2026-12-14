@@ -321,6 +321,11 @@ function requireCurrentCheckpoint(world: World) {
       t => Number.isInteger(t.chargeFocusMask) && Number.isInteger(t.chargeFocusModel)
     ) ||
     !validOpeningCommands(world) ||
+    (world.orderAnnouncementSerial !== undefined &&
+      (!Number.isSafeInteger(world.orderAnnouncementSerial) ||
+        world.orderAnnouncementSerial < 1 ||
+        typeof world.message !== 'string' ||
+        !Number.isFinite(world.messageUntil))) ||
     !validMatakTimber(world) ||
     !Array.isArray(world.vehicles) ||
     !Array.isArray(world.levelStart) ||

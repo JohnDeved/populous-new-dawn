@@ -46,9 +46,11 @@ for (const paused of [true, false]) for (const shiftKey of [false, true]) {
     assert.deepEqual(world.selected, [54]); assert.equal(world.paused, paused)
     if (!paused && shiftKey) {
       assert.equal(actor.target, 20); assert.equal(world.lastOrderTurn, world.turn)
+      assert.equal(world.orderAnnouncementSerial, 1)
       assert.ok(actor.path.length > 0, 'actual pointer caller must issue the ordinary approach path')
     } else {
       assert.equal(actor.target, null); assert.equal(world.lastOrderTurn, lastOrderTurn)
+      assert.equal(world.orderAnnouncementSerial, undefined)
       assert.deepEqual(actor.path, [])
     }
   })

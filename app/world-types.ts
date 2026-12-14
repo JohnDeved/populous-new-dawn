@@ -620,6 +620,8 @@ export type World = {
   speed: number
   message: string
   messageUntil: number
+  // Only present while the current status belongs to an acknowledged order.
+  orderAnnouncementSerial?: number
   status: 'playing' | 'won' | 'lost'
   respawn: number
   redRespawn: number

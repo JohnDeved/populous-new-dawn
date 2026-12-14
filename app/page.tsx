@@ -1202,6 +1202,7 @@ export default function Home() {
     setStartupCampaign(true)
     setStartup('choice')
   }
+  const statusActive = ready && !world.routeNotice && world.messageUntil > world.time
   const nearby = !!(world.castingTribes[0].flags & 128),
     followerPeople = hudTaskPeople(world),
     followerCounts = followerTaskCounts(followerPeople, hudCamera, nearby),
@@ -1590,8 +1591,13 @@ export default function Home() {
           <span key={world.routeNotice.serial}>{ROUTE_FAILURE_TEXT}</span>
         )}
       </p>
+      <p className="game-a11y-status" role="status" aria-atomic="true" data-order-announcement>
+        {statusActive && !menu && !!world.orderAnnouncementSerial && (
+          <span key={world.orderAnnouncementSerial}>{world.message}</span>
+        )}
+      </p>
       <div className="game-status">
-        {ready && !world.routeNotice && world.messageUntil > world.time && (
+        {statusActive && !world.orderAnnouncementSerial && (
           <div
             className="world-message"
             role="status"

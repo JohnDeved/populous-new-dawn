@@ -52,4 +52,5 @@ test('Vault commands retain their separate queued-command feedback', () => {
   const { world, head } = commandAtHead(1, 2, 'shaman')
   assert.equal(head.kind, 'vault')
   assert.equal(world.message, 'Your followers are on the move.')
+  assert.equal(world.orderAnnouncementSerial, undefined)
 })
