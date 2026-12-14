@@ -262,3 +262,44 @@ harness for Mission 10. It checks placement, pixels, mouse symbols, spoken
 text and dismissal for five active controls. Firewarrior and Spy are empty
 in this opening. Their populated views have native and controller coverage
 only. Portrait, tasks, selection rules and other languages remain separate.
+
+## Shaman portrait, health and spell charge rate (#457)
+
+From All missions open Mission 1 at 1024×768. After the introduction and
+messages, resume play. On `fcc98163a` the portrait had a browser title.
+Hovering it, the health bar or the mana meter produced no game help.
+
+Run `python -B scripts/check-native-hud-insert.py <game>/d3dpoptb.exe`.
+The Mission 1 release case calls 0044b130 with the pointer at (47,130),
+(67,135) and (38,196). The intercepted formatter 0055b5c0 receives 759
+for slot 2, 968 for slot 3 and 966 for slot 18. The mana strip describes
+spell charge rate. Its text refers to the Encyclopaedia, which remains
+unavailable in the browser (#741).
+
+For each model 7 slot, supply the local count at 0089dbef + 14 and flags
+at 0089db05. Call [004a1170](../generated/004a1170.c) after each change.
+Keep the pointer stationary for 16 visits per state with threshold 12.
+At zero count the counter reaches 13 in silence. Restoring one Shaman
+requests help immediately. Flag 0x80000 leaves the ID in the slot but
+resets dwell to zero on every visit. Clearing it starts at one, with
+three draws in the next 16 visits. Slot 18 requests 966 with either flag
+state. The browser uses its live, non-ghost portrait subject and the
+local tribe flags. These transitions do not establish original roster
+updates, frame timing or portrait animation.
+
+Use the scoped importer above for 759, 966 and 968. Run
+`python -B scripts/check-native-tooltip-layout.py <game>/d3dpoptb.exe --hud-shaman`
+for seven screen sizes. The probe compares English glyph submissions and
+composites their pixels with the verified font banks. Native final drawing
+is intercepted. Run `scripts/local-render/shaman-guidance.mjs` via the local
+harness for live text, spoken mouse symbols, bounds, pixel hashes, dismissal,
+selection and right-click focus. The stationary disappearance and return
+cases use controlled scene inputs in `tests/hut-tooltip-controller.test.mjs`.
+
+In headless Chromium 153 on macOS, the mana tooltip at (−4,310) occupied
+417×65 pixels including its frame. Before the CSS filter pass the battlefield
+also showed a flat viewport-colored rectangle at x=150–412, y=393–457,
+mirrored vertically from the window. The glyph canvas was correct. The
+rendered check now samples the mirrored area of the screenshot and compares
+every presented interior pixel to the glyphs over palette 152. The identity
+filter is a browser workaround. It leaves the original fill opaque.

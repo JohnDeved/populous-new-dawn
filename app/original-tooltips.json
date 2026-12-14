@@ -316,7 +316,10 @@
     "763": "Warriors: {}select one. Ctrl+{}select 5. Shift+{}select all.",
     "764": "Firewarriors: {}select one. Ctrl+{}select 5. Shift+{}select all.",
     "765": "Preachers: {}select one. Ctrl+{}select 5. Shift+{}select all.",
-    "766": "Spies: {}select one. Ctrl+{}select 5. Shift+{}select all."
+    "766": "Spies: {}select one. Ctrl+{}select 5. Shift+{}select all.",
+    "759": "Shaman: {}select. |}zoom.",
+    "966": "Spell Charge Rate: How efficiently your spells are charging with Mana. See the Encyclopaedia entry for more information.",
+    "968": "The health of the Shaman."
   },
   "window": [
     591,

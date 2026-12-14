@@ -164,6 +164,40 @@ test('follower total refreshes under a stationary pointer and excludes the Shama
   )
 })
 
+test('Shaman hover follows availability under a stationary pointer without hiding mana help', async t => {
+  const { scene, world, frame } = await callerFixture(t)
+  const shaman = world.units.find(u => u.team === 'blue' && u.kind === 'shaman' && !u.ghost)
+  const { hp } = shaman
+  for (const control of ['shaman', 'shaman-health', 'mana']) {
+    const meter = {
+      getAttribute: name => (name === 'data-tooltip-hud' ? control : null),
+      closest: selector => (selector === '[data-tooltip-hud]' ? meter : null),
+    }
+    document.elementFromPoint = () => meter
+    for (let i = 0; i < scene.tooltipController.session.threshold + 4; i++) frame()
+    assert.equal(scene.tooltipElement.hidden, false)
+    for (const state of ['dead', 'ghost', 'restored', 'hidden', 'hidden', 'revealed']) {
+      shaman.hp = state === 'dead' ? 0 : hp
+      shaman.ghost = state === 'ghost'
+      if (state === 'hidden') world.castingTribes[0].flags |= 0x80000
+      else world.castingTribes[0].flags &= ~0x80000
+      frame(0) // Refresh the pointer sample before the next controller visit.
+      const silent = ['dead', 'ghost', 'hidden'].includes(state) && control !== 'mana'
+      assert.equal(scene.tooltipInput.hud.text === '', silent, `${control} ${state}`)
+      frame()
+      if (control !== 'mana' && state === 'hidden') assert.equal(scene.tooltipController.dwell, 0)
+      if (control !== 'mana' && state === 'revealed') {
+        assert.equal(scene.tooltipController.dwell, 1)
+        assert.equal(scene.tooltipElement.hidden, true)
+        for (let i = 0; i < scene.tooltipController.session.threshold; i++) frame()
+        assert.equal(scene.tooltipElement.hidden, true)
+        frame()
+      }
+      assert.equal(scene.tooltipElement.hidden, silent, `${control} ${state}`)
+    }
+  }
+})
+
 test('HUD control changes hide retired text and restart dwell for each control', async t => {
   const { scene, frame } = await callerFixture(t)
   scene.world.unlockedGuardPost = true
@@ -173,6 +207,9 @@ test('HUD control changes hide retired text and restart dwell for each control',
     ['spells', 'Spells Panel: Available spells.'],
     ['followers', 'Follower Panel: Shows your Followers and their tasks.'],
     ['nearby', 'Commandee Toggle: Toggle between on-screen or global Followers.'],
+    ['shaman', 'Shaman: {}select. |}zoom.', 'Shaman: Left-click select. Right-click zoom.'],
+    ['shaman-health', 'The health of the Shaman.'],
+    ['mana', 'Spell Charge Rate: How efficiently your spells are charging with Mana. See the Encyclopaedia entry for more information.'],
     ...['Braves', 'Warriors', 'Firewarriors', 'Preachers', 'Spies'].map((name, i) => {
       const text = `${name}: {}select one. Ctrl+{}select 5. Shift+{}select all.`
       return [

@@ -1669,12 +1669,12 @@ export default function Home() {
             className="portrait"
             aria-label="Select shaman"
             aria-describedby="shaman-portrait-instructions"
-            title="Shaman · Click: add to selection · Right-click: focus · Period: camera to Shaman"
+            data-tooltip-hud="shaman"
             disabled={!shaman || shaman.hp <= 0}
             {...followerControl(7)}
           >
             <span id="shaman-portrait-instructions" className="sr-only">
-              Right-click to focus the camera on the Shaman.
+              Click to add to selection. Right-click or press Period to focus the camera on the Shaman.
             </span>
             <canvas ref={portrait} width={100} height={480} aria-hidden="true" />
           </button>

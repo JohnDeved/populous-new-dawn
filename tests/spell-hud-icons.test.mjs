@@ -51,7 +51,7 @@ test('authored Mission16 exposes Shield while Bloodlust remains an undiscovered 
   for(const [id,model]of [['shield',19],['bloodlust',20]]){
     assert.ok(roster.has(model),'campaign content inventory still includes both models')
     assert.equal(w.shots[id],0)
-    const spell=SPELLS.find(spell=>spell.id===id),permanent=spellHudPermanent(w,spell),
+    const spell=SPELLS.find(candidate=>candidate.id===id),permanent=spellHudPermanent(w,spell),
       visibility=spellHudVisibility(w,spell),
       view=spellHudButton(visibility,{model,permanent,charging:permanent&&spellHudCanCharge(w,spell)&&!(w.manaWorld.spells[0].disabled&(1<<(model-1))),
         hovered:false,selected:false,stock:w.shots[id],gifts:w.giftCounts[id],progress:w.manaTribes[0].spellProgress[model]})
@@ -92,5 +92,5 @@ test('HudSprite no longer substitutes a text glyph and still rejects unknown res
   const source=readFileSync(new URL('../app/hud.tsx',import.meta.url),'utf8')
   assert.equal(source.includes('◌'),false);assert.equal(source.includes('✷'),false)
   assert.equal(source.includes('id >= 408 && id <= 413'),false)
-  assert.ok(source.includes('if (!r) throw Error(`HUD sprite ${id} is unavailable`)'))
+  assert.match(source,/^ {2}if \(!r\) throw new Error\(`HUD sprite \$\{id\} is unavailable`\)$/m)
 })

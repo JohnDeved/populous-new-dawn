@@ -46,6 +46,7 @@ hud_tooltips = {
     755: 'Spells Panel: Available spells.',
     756: 'Follower Panel: Shows your Followers and their tasks.',
     758: 'Commandee Toggle: Toggle between on-screen or global Followers.',
+    759: 'Shaman: {}select. |}zoom.',
     **{number: name + ': {}select one. Ctrl+{}select 5. Shift+{}select all.'
        for number, name in enumerate(('Total Followers (%d of %d)', 'Braves', 'Warriors',
                                       'Firewarriors', 'Preachers', 'Spies'), 761)},
@@ -65,6 +66,8 @@ hud_tooltips = {
         'Armageddon', 'Bloodlust',
     ), 814)},
     834: 'This spell is not available yet.',
+    966: 'Spell Charge Rate: How efficiently your spells are charging with Mana. See the Encyclopaedia entry for more information.',
+    968: 'The health of the Shaman.',
 }
 
 # Import a newly source-bound HUD description without regenerating unrelated

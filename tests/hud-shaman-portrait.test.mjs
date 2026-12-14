@@ -85,13 +85,15 @@ function commandState(world) {
 test('portrait accessible name describes primary selection and separately describes secondary focus', () => {
   const control = setup().render()
   assert.equal(control['aria-label'], 'Select shaman')
+  assert.equal(control['data-tooltip-hud'], 'shaman')
+  assert.equal(control.title, undefined)
   assert.equal(control['aria-describedby'], 'shaman-portrait-instructions')
   const description = pageNode(node => ts.isJsxElement(node) &&
     node.openingElement.attributes.properties.some(attribute =>
       attribute.name?.getText(pageSource) === 'id' &&
       attribute.initializer?.text === 'shaman-portrait-instructions'))
   assert.equal(description.children.filter(ts.isJsxText).map(node => node.text).join('').trim(),
-    'Right-click to focus the camera on the Shaman.')
+    'Click to add to selection. Right-click or press Period to focus the camera on the Shaman.')
 })
 
 test('actual HUD runtime clears disabled portrait interior despite a retained mesh and hover, then recovers', () => {
