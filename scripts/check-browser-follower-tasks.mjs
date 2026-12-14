@@ -281,15 +281,25 @@ export default async function followerTasks({ browser, page, url, output, receip
   })
   await pausePanel(page)
   await page.locator('.dock-tabs').getByRole('button', { name: 'followers', exact: true }).click()
-  assert.deepEqual(await selection(page), savedSelection)
+  // 00443260 clears active selection on successful player Load, after the
+  // exact checkpoint publication above. Guard orders must remain busy.
+  const resumedSelection = await selection(page), resumed = await snapshot(page)
+  assert.deepEqual(resumedSelection, [])
+  assert.deepEqual(resumed, guarded.map((cell, index) =>
+    index < columns.length ? { ...cell, count: 0 } : cell))
   const restored = await guardOrders()
   writeFileSync(resolve(output, 'guard-restored.json'), JSON.stringify(restored, null, 2))
   assert.ok(restored.turn >= adopted.turn)
   assert.deepEqual(restored.people, adopted.people)
   assert.equal(restored.shaman, adopted.shaman)
-  assert.deepEqual(await snapshot(page), guarded)
   await page.locator('.native-hud').screenshot({ path: resolve(output, 'guard-restored.png') })
   assert.ok(await page.evaluate(() => window.testSceneRef.current.hudTaskFocus.every(value => value === 0)), 'scene-local focus memory resets after world replacement')
+  await button(page, 3, 1).click({ modifiers: ['Shift'] })
+  const reselected = await selection(page)
+  assert.deepEqual(reselected, savedSelection)
+  assert.deepEqual(await snapshot(page), guarded)
+  assert.deepEqual((await guardOrders()).people, adopted.people)
+  await page.locator('.native-hud').screenshot({ path: resolve(output, 'guard-reselected.png') })
 
   // Keep the synthetic camera and occupancy fixtures below on a fixed frame.
   await page.evaluate(() => cancelAnimationFrame(window.testSceneRef.current.frame))
@@ -396,5 +406,5 @@ export default async function followerTasks({ browser, page, url, output, receip
   await dprPage.locator('.native-hud').screenshot({ path: resolve(output, 'followers-mission1-dpr2.png') })
   await dprContext.close()
   assert.deepEqual(receipt.errors, [])
-  return { ...state, opening, guarded, guardTransition:{ids:guardIds,before:guardBefore,queued,adopted,after:guardAfter,loaded,restored}, nearbyCamera:{boundary:cameraAfter,moving:movingCamera}, pixels, layouts, fixtureLimits:'Injected class/occupancy, nearby-camera and targeting-mode state fixtures check presentation/adapters only; opening/selection/focus/G/checkpoint and tab-mode cancellation use real Mission1 followers.' }
+  return { ...state, opening, guarded, guardTransition:{ids:guardIds,before:guardBefore,queued,adopted,after:guardAfter,loaded,resumedSelection,resumed,restored,reselected}, nearbyCamera:{boundary:cameraAfter,moving:movingCamera}, pixels, layouts, fixtureLimits:'Injected class/occupancy, nearby-camera and targeting-mode state fixtures check presentation/adapters only; opening/selection/focus/G/checkpoint and tab-mode cancellation use real Mission1 followers.' }
 }
