@@ -1,4 +1,5 @@
 import { routeNoticeCell } from './route-notice.ts'
+import { attachMessageViewport } from './messages.ts'
 import {
   checkEnvelope,
   encodeCheckpoint,
@@ -473,13 +474,15 @@ async function writeCompletedMissions(completed: number[]) {
 // The simulation owns its mutable world. React subscribes to published revisions
 // instead of treating that world as immutable component state.
 export function createGameStore(
-  io = { read: () => readStoredState('envelope'), write: writeStoredValue }
+  io = { read: () => readStoredState('envelope'), write: writeStoredValue },
+  viewportHeight?: () => number
 ) {
   let cheatsUsed = false
   let checkpointReadStatus: CheckpointReadStatus = 'idle'
   let checkpointRestore: Promise<boolean> | null = null
   let committedCheckpointRevision = 0
-  let world = createWorld(1, 'scalable'),
+  const startWorld = (mission: number) => createWorld(mission, 'scalable', viewportHeight)
+  let world = startWorld(1),
     checkpoint: Envelope | null = null,
     observedCompletion = world.outcome.completedLevel,
     revision = 0
@@ -625,6 +628,7 @@ export function createGameStore(
       requireCurrentCheckpoint(copy.world)
       const next = migrateCheckpoint(copy.world)
       rebuildCheckpointClearance(next, copy)
+      attachMessageViewport(next.messages, viewportHeight)
       replaceWorld(next)
       return true
     },
@@ -645,10 +649,10 @@ export function createGameStore(
     },
     restart: () => {
       const retainResource = !(world.land.landFlags & 8)
-      replaceWorld(createWorld(world.outcome.level, 'scalable'), retainResource)
+      replaceWorld(startWorld(world.outcome.level), retainResource)
     },
     startMission: (mission: number) => {
-      replaceWorld(createWorld(mission, 'scalable'))
+      replaceWorld(startWorld(mission))
     },
   }
 }

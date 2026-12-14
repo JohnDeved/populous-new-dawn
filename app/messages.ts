@@ -20,6 +20,15 @@ export type MessageState = {
   tutorialHistory?: number
 }
 export const createMessages = (): MessageState => ({ slots: Array(32).fill(null), nextSerial: 0 })
+
+// 00430bd0 samples the current viewport once per allocation. A save owns
+// each tab's normalized height. The live viewport belongs to the player
+// viewing it, so it must neither be cloned nor stored with the slots.
+const viewportHeights = new WeakMap<MessageState, () => number>()
+export function attachMessageViewport(state: MessageState, height?: () => number) {
+  if (height) viewportHeights.set(state, height)
+}
+
 export const PAUSED_MANA_HINT_STRING_ID = 1187
 export const REINCARNATION_HINT_STRING_ID = native.reincarnationHint.stringId
 export function messageText(stringId: number) {
@@ -76,7 +85,7 @@ export function addMessage(
   state: MessageState,
   stringId: number,
   drawRandom: () => number,
-  screenHeight = 480,
+  screenHeight = viewportHeights.get(state)?.() ?? 480,
   type: 1 | 3 = 3
 ) {
   const slot = findMessageSlot(state)

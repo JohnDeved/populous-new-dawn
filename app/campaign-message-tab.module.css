@@ -22,6 +22,16 @@
 :global(details[open]) .tab[data-popup] i {
   background-image: var(--active);
 }
+/* 0049f9c0 draws HFX 177 over the tiles, before the centered icon. */
+.tab[data-positioned]::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 1px;
+  width: 10px;
+  height: 10px;
+  background: url('/original/message-position.png') no-repeat;
+}
 .tab img {
   --w: 15px;
   --h: 22px;

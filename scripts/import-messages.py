@@ -1,5 +1,5 @@
 """Import message/tooltip text, native string IDs and interface artwork.
-Usage: python3 scripts/import-messages.py /path/to/extracted/game [--messages-only | --message NUMBER | --shaman-hint | --tooltip-string NUMBER]
+Usage: python3 scripts/import-messages.py /path/to/extracted/game [--messages-only | --message NUMBER | --shaman-hint | --position-badge | --tooltip-string NUMBER]
 """
 import hashlib
 import importlib.util
@@ -18,6 +18,32 @@ def read(address,size):
         rva=address-0x400000
         if va<=rva and rva+size<=va+min(vs,rs):return b[raw+rva-va:raw+rva-va+size]
     raise ValueError('Unmapped message table')
+
+def message_art():
+    spec = importlib.util.spec_from_file_location('assets', ROOT / 'scripts/import-original.py')
+    assets = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(assets)
+    return assets, (source / 'data/pal0-c.dat').read_bytes(), (source / 'data/hfx0-0.dat').read_bytes()
+
+
+def position_badge(assets, palette, hfx):
+    # 0049fb34 uses the width of HFX 177. 0049fb3b passes that same sprite.
+    if (hashlib.sha256(palette).hexdigest() != '6c61cd586fc96ef5f777c71966a9ac1875491a4a521342ba06d108df5e92bf53' or
+            hashlib.sha256(hfx).hexdigest() != '681eb1734fd73f86a6a52a8540415ec69a241a378161b60e9c9da1263d4ee0bf'):
+        raise ValueError('Mismatched position badge inputs')
+    w, h, rgba = assets.sprites(hfx, palette)[177]
+    if ((w, h) != (10, 10) or
+            hashlib.sha256(rgba).hexdigest() != '53511386253054f177b780e6a488fb8b37f9304043ba1f28b07aec0d6921a253'):
+        raise ValueError('Unexpected HFX 177 geometry or pixels')
+    assets.png(ROOT / 'public/original/message-position.png', w, h, rgba)
+
+
+if '--position-badge' in sys.argv[2:]:
+    if sys.argv[2:] != ['--position-badge']:
+        raise SystemExit('Use --position-badge alone after the game directory')
+    position_badge(*message_art())
+    raise SystemExit(0)
+
 lang=(source/'language/lang00.dat').read_bytes()
 assert len(lang)%2==0 and lang.endswith(b'\0\0')
 strings=lang.decode('utf-16le').split('\0')[:-1]
@@ -167,10 +193,9 @@ def profile(kind,cap):
     return {'lifetime':struct.unpack_from('<h',record)[0],'height':struct.unpack_from('<h',record,8)[0],
             'speed':struct.unpack_from('<i',record,4)[0],'flags':struct.unpack_from('<I',record,24)[0],'icon':icon}
 type1=profile(1,1);defaults=profile(3,0);icon=defaults['icon']
-spec=importlib.util.spec_from_file_location('assets',ROOT/'scripts/import-original.py')
-assets=importlib.util.module_from_spec(spec);spec.loader.exec_module(assets)
-palette=(source/'data/pal0-c.dat').read_bytes();hfx=(source/'data/hfx0-0.dat').read_bytes()
+assets, palette, hfx = message_art()
 if not messages_only:
+    position_badge(assets, palette, hfx)
     w,h,pixels=assets.sprites(hfx,palette)[icon];assets.png(ROOT/'public/original/message.png',w,h,pixels)
 w,h,pixels=assets.sprites(hfx,palette)[type1['icon']];assets.png(ROOT/'public/original/message-type1.png',w,h,pixels)
 out={'executableSha256':identity['sha256'],'sha256':{name:hashlib.sha256((source/name).read_bytes()).hexdigest() for name in ['language/lang00.dat','data/pal0-c.dat','data/hfx0-0.dat']},'defaults':defaults,'type1':type1,'messages':messages}

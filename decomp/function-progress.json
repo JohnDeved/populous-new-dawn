@@ -3263,16 +3263,22 @@
     {
       "address": "00430bd0",
       "status": "partial",
-      "scope": "Allocate supported live campaign message slots with eviction",
+      "scope": "Allocate type 1 and 3 campaign slots with eviction and viewport-dependent height",
       "sources": [
         "app/messages.ts",
-        "app/campaign-command-runtime.ts"
+        "app/campaign-command-runtime.ts",
+        "app/world-initialization.ts",
+        "app/game-store.ts",
+        "app/page.tsx"
       ],
       "evidence": [
         "decomp/generated/00430bd0.c",
-        "scripts/check-native-messages.py"
+        "scripts/check-native-messages.py",
+        "decomp/research/campaign-message-presentation.md",
+        "tests/message-viewport.test.mjs",
+        "scripts/local-render/message-viewport.mjs"
       ],
-      "limits": "Original composed allocation compares eviction, RNG and serial; supported browser type-1/3 profiles, never all message descriptors and pool state."
+      "limits": "The comparison covers live opening, resizing and restored pools, with original allocation, eviction and RNG. Other descriptors and pool histories remain partial."
     },
     {
       "address": "00430e40",
@@ -3374,9 +3380,12 @@
       ],
       "evidence": [
         "decomp/generated/00431a80.c",
-        "scripts/check-native-messages.py"
+        "scripts/check-native-messages.py",
+        "decomp/research/campaign-message-presentation.md",
+        "tests/message-viewport.test.mjs",
+        "scripts/local-render/message-viewport.mjs"
       ],
-      "limits": "Original ordered/rebound cases are compared, but browser adapters and supported type-1/3 profiles do not establish all native presentation/edit histories."
+      "limits": "Ordered and rebound visits include mixed-height stacks and a supplied resize. Exact presentation cadence, other profiles and all edit histories remain partial."
     },
     {
       "address": "00432260",
@@ -4997,16 +5006,23 @@
     {
       "address": "0044a210",
       "status": "partial",
-      "scope": "Scale the live campaign message height for its parity adjustment",
+      "scope": "Parameterize tab height at allocation and project the saved height on each display",
       "sources": [
         "app/messages.ts",
-        "app/campaign-command-runtime.ts"
+        "app/campaign-command-runtime.ts",
+        "app/world-initialization.ts",
+        "app/game-store.ts",
+        "app/page.tsx"
       ],
       "evidence": [
         "decomp/generated/0044a210.c",
-        "scripts/check-native-followers-panel.py"
+        "scripts/check-native-followers-panel.py",
+        "decomp/research/campaign-message-presentation.md",
+        "tests/message-viewport.test.mjs",
+        "scripts/local-render/message-viewport.mjs",
+        "scripts/check-native-messages.py"
       ],
-      "limits": "Live admission calculates the original signed multiply/bias/truncate scalar but consumes only its parity, with shipping commands passing 480. The native followers-panel harness calls the original full-coordinate function in a different consumer, not the browser message decision. Desktop screen globals and general layout are not matched."
+      "limits": "18 supplied screen heights with native allocations and three-tab motion. Browser measurements use the CSS viewport height. Other consumers and desktop mode selection remain partial."
     },
     {
       "address": "0044a2f0",
@@ -8103,7 +8119,10 @@
       "evidence": [
         "decomp/generated/00491040.c",
         "scripts/check-native-messages.py",
-        "decomp/research/mission2-positioned-message.md"
+        "decomp/research/mission2-positioned-message.md",
+        "decomp/research/campaign-notification-tabs.md",
+        "scripts/check-native-positioned-tab.py",
+        "scripts/local-render/positioned-tab.mjs"
       ],
       "limits": "Native compares Mission2 positioned binding, target, payload, lifetime and flags. Browser opcode updates its own message storage and presentation rather than original script scratch/pointer owners."
     },
@@ -9174,7 +9193,7 @@
     {
       "address": "0049f9c0",
       "status": "partial",
-      "scope": "Render live type 1 and 3 campaign notification frames and integer-centered icons",
+      "scope": "Render type 1 and 3 campaign tab frames and icons with the HFX 177 position badge",
       "sources": [
         "app/messages.ts",
         "app/page.tsx",
@@ -9184,13 +9203,16 @@
       ],
       "evidence": [
         "decomp/generated/0049f9c0.c",
+        "scripts/import-messages.py",
         "decomp/research/campaign-message-popup-contract.md",
         "decomp/research/campaign-message-presentation.md",
         "decomp/research/campaign-notification-tabs.md",
         "scripts/local-render/notification-tabs.mjs",
-        "tests/campaign-message-tab.test.mjs"
+        "tests/campaign-message-tab.test.mjs",
+        "scripts/check-native-positioned-tab.py",
+        "scripts/local-render/positioned-tab.mjs"
       ],
-      "limits": "Browser focus and held feedback are adaptations. Other profiles, badges, tribe colors, timing and native GPU blending remain partial."
+      "limits": "Supplied slot geometry and pointer states. Low-level drawing intercepted. Browser focus and held feedback remain adaptations. Other profiles, tribe colors, timing and native GPU blending remain partial."
     },
     {
       "address": "0049fe70",

@@ -26,6 +26,7 @@ export function CampaignMessageTab({ message }: { message: CampaignMessage }) {
       className={styles.tab}
       aria-hidden="true"
       data-opening={!!(message.flags & 2) || undefined}
+      data-positioned={!!(message.flags & 0x20) || undefined}
       data-popup={!!(message.flags & 0x10) || undefined}
     >
       {frame}
