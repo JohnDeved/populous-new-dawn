@@ -9491,17 +9491,23 @@
     {
       "address": "004a1f50",
       "status": "partial",
-      "scope": "Draw the selected minimap frame’s repeated and clipped HFX edge pieces before corners",
+      "scope": "Draw minimap frame edges and corners and the three ordinary enemy tribe frames",
       "sources": [
         "app/minimap-frame.ts",
-        "app/minimap-frame-view.tsx"
+        "app/minimap-frame-view.tsx",
+        "app/globals.css"
       ],
       "evidence": [
         "decomp/generated/004a1f50.c",
         "scripts/check-native-minimap-frame.py",
-        "tests/minimap-frame.test.mjs"
+        "tests/minimap-frame.test.mjs",
+        "decomp/research/native-tribe-controls/README.md",
+        "scripts/check-native-tribe-frames.py",
+        "scripts/import-tribe-frames.py",
+        "tests/tribe-frames.test.mjs",
+        "scripts/local-render/tribe-frames.mjs"
       ],
-      "limits": "The retained original and current Canvas cases cover positive gaps, partial tiles and no center draw for these exact edge sprites. Excludes upstream descriptor selection, generic UV and Direct3D behavior, native screen scaling and input or browser parity."
+      "limits": "Minimap evidence covers positive gaps, partial tiles and no center draw for the tested edges. Tribe controls cover ordinary 640×480 frame submissions and browser HUD scaling. Generic UVs, Direct3D sampling, original scaling and input, Spy and casualty feedback remain open."
     },
     {
       "address": "004a24c0",
