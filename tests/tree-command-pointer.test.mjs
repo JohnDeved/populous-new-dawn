@@ -14,7 +14,7 @@ const { liveCommandContext } = await import('../app/live-command.ts')
 function fixture(t, options = {}) {
   const world = finishLevelStart(api.createWorld(10))
   const brave = world.units.find(u => u.id === 120)
-  const tree = world.trees.find(t => t.id === 108)
+  const tree = world.trees.find(item => item.id === 108)
   assert.equal(brave.kind, 'brave')
   assert.ok(tree.logs > 0)
   const descriptors = new Map(
@@ -84,6 +84,40 @@ test('ordinary authored tree model hit reaches existing harvest command through 
   click()
   assert.equal(brave.tree, tree.id)
   assert.equal(world.lastOrderTurn, world.turn)
+  assert.equal(world.message, 'Your followers are on the move.')
+  assert.equal(world.orderAnnouncementSerial, 1)
+  assert.equal(world.messageUntil, world.time + 9)
+})
+
+test('each visible resource tree renews the accessible status with a real pointer release', t => {
+  const { world, brave, tree, click } = fixture(t)
+  const slots = structuredClone(world.messages)
+  for (const model of [1, 2, 3, 4, 5, 6]) {
+    tree.model = model
+    api.setSelection(world, [brave.id])
+    assert.equal(liveCommandContext(world, tree).model, 7)
+    click({ shiftKey: model % 2 === 0 })
+    assert.equal(brave.tree, tree.id)
+    assert.equal(world.orderAnnouncementSerial, model)
+    assert.equal(world.message, 'Your followers are on the move.')
+    assert.deepEqual(world.messages, slots)
+  }
+})
+
+test('Alt, queued Gather, loose logs and mixed parties retain their own feedback', t => {
+  for (const variant of ['alt', 'queued', 'log', 'mixed']) {
+    const { world, brave, tree, click } = fixture(t)
+    if (variant === 'log') tree.model = 11
+    if (variant === 'mixed') {
+      const shaman = world.units.find(person => person.team === 'blue' && person.kind === 'shaman')
+      api.setSelection(world, [brave.id, shaman.id])
+    }
+    assert.equal(liveCommandContext(world, tree).model, 7)
+    click({ ctrlKey: variant === 'queued', altKey: variant === 'alt' })
+    assert.equal(world.orderAnnouncementSerial, undefined, variant)
+    if (variant === 'queued') assert.equal(world.orderCursor, 1)
+    else assert.equal(brave.tree, tree.id, variant)
+  }
 })
 
 for (const invalid of ['woodless', 'stump', 'occluded'])
@@ -151,7 +185,7 @@ test('authored model geometry resolves through ScenePicking into pointer command
   scene.makeDecorations()
   rendering.close()
   const group = scene.decorations.children.find(g => g.userData.point?.id === tree.id)
-  const mesh = group.children[0]
+  const [mesh] = group.children
   scene.view.painter.source = object =>
     object === mesh
       ? { slot: 0, alpha: false, bucket: 0, cell: 0, object: 0, face: 0, phase: 0, order: 0 }

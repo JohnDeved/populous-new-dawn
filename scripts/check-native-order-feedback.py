@@ -1,8 +1,8 @@
-"""Check immediate dry Move and person Attack feedback in the supplied executable.
+"""Check immediate dry Move, person Attack, Stone Head and tree feedback in the supplied executable.
 
 Usage: python scripts/check-native-order-feedback.py GAME/d3dpoptb.exe
-Supply the hovered context and selected actors. Run action 0x7e and pass the
-actual submitted packet to 00444f60. Observe requests at the sound, pointer
+Supply actors and a Move or Attack context. Resolve Worship and Gather through
+00437010. Run action 0x7e and pass the actual submitted packet to 00444f60. Observe requests at the sound, pointer
 and marker boundaries. This does not execute later simulation or rendering.
 """
 import struct
@@ -72,7 +72,53 @@ for entry in (0x48a050, 0x4edbd0, 0x4fca00, 0x4ed640, 0x4ed6f0, 0x4e9b40):
     cpu.hook_add(UC_HOOK_CODE, supply, begin=entry, end=entry)
 
 
-def check(enabled, selected, group, model, shift, stay):
+def stone_head(enabled, direct):
+    trigger = 0x2009000
+    cpu.mem_write(trigger, bytes(256))
+    write(0x890390 + 31 * 4, 'I', trigger)
+    write(trigger + 0x24, 'H', 31)
+    write(trigger + 0x2a, 'BBB', 6, 6, 1)
+    write(trigger + 0x2f, 'b', -1)
+    write(trigger + 0x3d, 'HHh', 8192, 8192, 100)
+    write(trigger + 0x6d, 'B', enabled)
+    write(other + 0x2a, 'BBB', 5, 9, 1)
+    write(other + 0x2f, 'b', -1)
+    write(other + 0x20, 'H', 31)
+    write(0x8a03ea + (16 * 128 + 16) * 16, 'H', 30)
+    write(0x87cac2, 'H', 30 if direct else 0)
+    write(0x87cace, 'H', 0)
+    write(0x895e9b, 'BBB', 0, 1, 0)
+    write(0x895ea0, 'B', 3)
+    write(0x89c665, 'I', 0x20000)
+    write(0x5cae80, 'i', -1)
+    write(0x5cae74, 'B', 0)
+    call(0x437010, 1)
+    resolved = (read(0x895ea0, 'B'), read(0x895e7e, 'I'), read(0x895e9b, 'B'))
+    assert resolved == ((27, 30, 1) if enabled else (3, 0, 0)), resolved
+    assert (read(0x895e7a, 'I') & 0x800) == enabled * 0x800
+
+
+def tree(kind, direct, shift):
+    write(other + 0x2a, 'BBB', 5, kind, 1)
+    write(other + 0x2f, 'b', -1)
+    write(0x8a03ea + (16 * 128 + 16) * 16, 'H', 30)
+    write(0x87cac2, 'H', 30 if direct else 0)
+    write(0x87cace, 'H', 0)
+    write(0x895e9b, 'BBB', 0, 1, 0)
+    write(0x895ea0, 'B', 3)
+    write(0x89c665, 'I', 0x20000)
+    write(0x5cae80, 'i', -1)
+    write(0x5cae74, 'B', 0)
+    call(0x437010, 1)
+    resource = int(kind <= 6)
+    resolved = (read(0x895e7a, 'I'), read(0x895ea0, 'B'), read(0x895e7e, 'I'), read(0x895e9b, 'B'))
+    # The direct hit is a one-bit operand here. Pointer feedback still uses
+    # the actual scenery index. Stump models 7 and 8 have no resource flag.
+    expected = ((25, 7, direct, 1) if resource else (1, 3, 0, 0))
+    assert resolved == (expected[0] | shift << 20, *expected[1:]), (kind, direct, shift, resolved)
+
+
+def check(enabled, selected, group, model, shift, stay, direct=None, scenery=None):
     sounds.clear()
     markers.clear()
     visits.clear()
@@ -102,13 +148,22 @@ def check(enabled, selected, group, model, shift, stay):
     write(0x895da8, 'I', 0 if stay else 0x100000)
     write(0x98e908, 'H', shift * 0x400)
     write(0x87caba, 'I', 0x12020)
-    target = 30 if model == 28 else 0
-    write(0x87cac2, 'H', target)
-    write(0x87cace, 'H', 0)
-    write(0x895e7e, 'I', target)
-    write(0x895e9b, 'BBB', enabled, 1, 0)
-    write(0x895ea0, 'B', model)
-    write(0x89c665, 'I', 0x20000)
+    if model == 7:
+        tree(scenery, direct, shift)
+        target = direct
+    elif model == 27:
+        stone_head(enabled, direct)
+        target = 30
+    else:
+        target = 30 if model == 28 else 0
+        write(0x87cac2, 'H', target)
+        write(0x87cace, 'H', 0)
+        write(0x895e7e, 'I', target)
+        write(0x895e9b, 'BBB', enabled, 1, 0)
+        write(0x895ea0, 'B', model)
+        write(0x89c665, 'I', 0x20000)
+    # The pointer acknowledges a direct hit. An indirect cell click has a ground marker.
+    pointed = (30 if direct else 0) if model in (7, 27) else target
     call(0x4aab80, 0x7e, 0, 0)
     data, point, kind = struct.unpack('<IIB', cpu.mem_read(packet + 4, 9))
     if enabled:
@@ -120,9 +175,9 @@ def check(enabled, selected, group, model, shift, stay):
             assert read(person + 0x8b, 'H') == 1
             assert read(person + 0x7a, 'B') == (129 if stay else 1)
         assert read(0x89c6e7, 'B') == (12 if stay else 0)
-        assert (read(0x89bc1e, 'H'), read(0x89bc20, 'H')) == (5, target)
-        assert markers == ([] if target else [(7, 61, 0, 0x2100, 0x2100)])
-        assert read(marker + 0x6c, 'H') == (0 if target else 4)
+        assert (read(0x89bc1e, 'H'), read(0x89bc20, 'H')) == (5, pointed)
+        assert markers == ([] if pointed else [(7, 61, 0, 0x2100, 0x2100)])
+        assert read(marker + 0x6c, 'H') == (0 if pointed else 4)
         voices = {4: [63], 5: [59], 7: [25]}.get(selected, [55])
         if group and selected == 7:
             voices.append(55)
@@ -141,3 +196,14 @@ for index, case in enumerate(cases, 1):
     check(*case)
 print(f'PASS {index} Move/person Attack cases, single and paired selections, Shift and retention, '
       'submission, order, pointer, marker and sound requests, no notification writes')
+
+cases = product((0, 1), range(2, 8), (0, 1), (27,), (0, 1), (0, 1), (0, 1))
+for index, case in enumerate(cases, 1):
+    check(*case)
+print(f'PASS {index} Stone Head cases with direct and ground hits, active and inactive triggers')
+
+# Ordinary Brave commands only. Spy sabotage has a different command.
+cases = product(range(1, 9), (0, 1), (0, 1), (0, 1), (0, 1))
+for index, (scenery, group, shift, stay, direct) in enumerate(cases, 1):
+    check(int(scenery <= 6), 2, group, 7, shift, stay, direct, scenery)
+print(f'PASS {index} Brave tree and stump cases with direct and ground hits')

@@ -115,6 +115,32 @@ export default async function bridge({ page, openMission, output }) {
     )
     const after = await sample()
     assert.ok(after.order >= hit.turn)
+    const expected = 'Worshipping Land Bridge stone head. One follower is enough.'
+    await page.waitForFunction(
+      message => document.querySelector('[data-order-announcement]')?.textContent === message,
+      expected,
+      { timeout: 8000 }
+    )
+    view.accepted = await page.evaluate(() => {
+      const w = globalThis.testScene.world
+      return {
+        cell: w.lastOrderCell,
+        text: w.message,
+        remaining: w.messageUntil - w.time,
+        serial: w.orderAnnouncementSerial,
+        work: w.units.find(unit => unit.id === 30).work,
+        banner: !!document.querySelector('.world-message'),
+        notice: w.routeNotice,
+      }
+    })
+    save()
+    assert.equal(view.accepted.cell, 57091)
+    assert.equal(view.accepted.text, expected)
+    assert.ok(view.accepted.remaining > 0)
+    assert.ok(view.accepted.serial > 0)
+    assert.equal(view.accepted.work, id)
+    assert.equal(view.accepted.banner, false)
+    assert.equal(view.accepted.notice, null)
     await page.screenshot({ path: join(output, `head-${id}.png`) })
   }
   await openMission(1, { settleMessages: true })

@@ -1386,7 +1386,8 @@ function dispatchCommand(
     constructionFull = false,
     attackOrdersFull = false
   if (friendly && friendly.progress < 1 && !dismantling) constructionWorkers(w, friendly)
-  for (const u of w.units.filter(u => canOrder(u) && w.selected.includes(u.id))) {
+  const recipients = w.units.filter(u => canOrder(u) && w.selected.includes(u.id))
+  for (const u of recipients) {
     if (!acceptsPersonOrder(combatPerson(u), model)) continue
     if (
       friendly &&
@@ -1525,12 +1526,23 @@ function dispatchCommand(
   else if (constructionFull) message = 'This building already has its full construction crew.'
   else if (shrine?.kind === 'vault')
     message = 'Select your shaman to worship the Vault of Knowledge.'
+  // 00437010 resolves a direct tree hit to 7 for Braves. Loose logs
+  // and mixed groups keep their existing presentation.
+  const gatherTree =
+    tree &&
+    p.id === tree.id &&
+    tree.model >= 1 &&
+    tree.model <= 6 &&
+    recipients.every(u => u.team === 'blue' && u.kind === 'brave')
   // 004aa8b0 and 00444f60 acknowledge these releases with a marker or
   // target and sound. Keep the text for assistive technology only.
   const ordinaryOrder =
     count > 0 &&
     !modifiers.altKey &&
-    (ownsOrdinaryMove || (enemy && p.id === enemy.id && aboardAttack.length === 0))
+    (ownsOrdinaryMove ||
+      gatherTree ||
+      (model === 27 && headOrder > 0) ||
+      (enemy && p.id === enemy.id && aboardAttack.length === 0))
   tell(w, message, ordinaryOrder ? 'order' : 'banner')
   return true
 }

@@ -726,9 +726,9 @@ the [focused evidence and limits](research/mission14-linked-angel.md).
 ## Shared person commands
 
 [Immediate order feedback](research/ordinary-order-feedback.md) follows
-action 0x7e and the submitted Move or person Attack packet through the
-shared recipients. It checks notification writes alongside marker and
-sound requests, then replays both releases on Mission 2 in the browser.
+action 0x7e and the submitted Move, person Attack, Stone Head or tree packet
+through the shared recipients. It checks notification writes alongside
+marker and sound requests. Browser replays use Missions 1 and 2.
 
 ```sh
 .tools/decomp/oracle/bin/python scripts/check-native-orders.py /path/to/d3dpoptb.exe
