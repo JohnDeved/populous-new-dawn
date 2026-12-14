@@ -65,7 +65,7 @@ async function checkPixels(page, output, row, column, pressed = false, variant =
     for (const position of state.glyphs) {
       const [x,y] = position.match(/-?\d+/g).map(Number).map(Math.abs)
       const rect = Object.entries(hud.rects).find(([id,r]) => id.startsWith('f00t') && r.x === x && r.y === y)?.[1]
-      if (!rect) throw Error(`Unknown glyph ${position}`)
+      if (!rect) throw new Error(`Unknown glyph ${position}`)
       ctx.drawImage(font, rect.x, rect.y, rect.w, rect.h, left, 24, rect.w, rect.h); left += rect.w
     }
     const canvas = document.createElement('canvas'); canvas.width = actual.width; canvas.height = actual.height
