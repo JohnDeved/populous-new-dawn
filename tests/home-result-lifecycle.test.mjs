@@ -4,7 +4,13 @@ import ts from 'typescript'
 import { createGameStore } from '../app/game-store.ts'
 import { resultCanSelect } from '../app/original-result-layout.ts'
 import { tick } from '../app/model.ts'
-import { pageButton, pageNode, pageSource, evaluatePage, pageEffect } from './support/follower-nearby-page.mjs'
+import {
+  pageButton,
+  pageNode,
+  pageSource,
+  evaluatePage,
+  pageEffect,
+} from './support/follower-nearby-page.mjs'
 
 // Execute Home's actual JSX/handlers with the real store. This does not mount
 // React, render a scene, or establish naturally earned mission outcomes.
@@ -13,9 +19,16 @@ const resultGate = result.parent.parent
 assert.ok(ts.isBinaryExpression(resultGate), 'actual Home result visibility condition')
 const selector = pageNode(node => ts.isJsxSelfClosingElement(node) && node.tagName.getText(pageSource) === 'WorldSelector')
 const selectorDialog = selector.parent
-const handlers = ['beginLoad', 'restart', 'continueCampaign', 'openSelector'].map(name =>
-  pageNode(node => (ts.isFunctionDeclaration(node) && node.name?.text === name) ||
-    (ts.isVariableStatement(node) && node.declarationList.declarations.some(d => d.name.getText(pageSource) === name))).getText(pageSource)).join('\n')
+const handlers = ['beginLoad', 'restart', 'continueCampaign', 'openSelector']
+  .map(name =>
+    pageNode(
+      node =>
+        (ts.isFunctionDeclaration(node) && node.name?.text === name) ||
+        (ts.isVariableStatement(node) &&
+          node.declarationList.declarations.some(d => d.name.getText(pageSource) === name))
+    ).getText(pageSource)
+  )
+  .join('\n')
 
 function fixture() {
   const store = createGameStore(), world = store.getWorld()
@@ -25,7 +38,13 @@ function fixture() {
   const state = { cheatsOpen: true, menu: false, selectorOpen: false, ready: true, error: 'old error', tab: 'buildings', startup: 'playing' }
   let menuOpened = 0, audioResets = 0
   const bindings = {
-    store, world, resultCanSelect, useCallback: handler => handler, nextMission: 2, OriginalResultScreen: 'OriginalResultScreen', WorldSelector: 'WorldSelector',
+    store,
+    world,
+    resultCanSelect,
+    useCallback: handler => handler,
+    nextMission: 2,
+    OriginalResultScreen: 'OriginalResultScreen',
+    WorldSelector: 'WorldSelector',
     engine: { current: { nearbyFollowersHudActive: true } }, cancelNearbyInput() {},
     followerPress: { current: null }, menuSession: { current: { world, paused: false } }, pendingMenuCamera: { current: [() => assert.fail('stale camera action')] },
     audio: { current: { reset() { audioResets++ } } }, loadRequest: { current: null },
@@ -44,7 +63,16 @@ function fixture() {
 function openResultSelector(ui) {
   ui.result().props.onSelectLevel()
   assert.equal(ui.state.selectorOpen, true)
-  const modal = { ownerDocument: ui.document ?? { activeElement:null }, open: false, showModal() { this.open = true }, close() { this.open = false } }
+  const modal = {
+    ownerDocument: ui.document ?? { activeElement: null },
+    open: false,
+    showModal() {
+      this.open = true
+    },
+    close() {
+      this.open = false
+    },
+  }
   const cleanup = pageEffect('modal.showModal()', {
     ...ui.bindings, ...ui.state, startupCampaign: false, startupDialog: { current: modal },
   })()

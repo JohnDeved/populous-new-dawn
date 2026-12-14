@@ -85,7 +85,9 @@ function keyboard({ plan = true, flyby = false } = {}) {
     update: noOp,
     openMenu: noOp,
     resultCanSelect,
-    openSelector: () => { selections++ },
+    openSelector: () => {
+      selections++
+    },
     cancelInteraction: noOp,
     guardShaman,
     HOME: {},
@@ -99,7 +101,9 @@ function keyboard({ plan = true, flyby = false } = {}) {
     world,
     sounds,
     cameraCalls,
-    get selections() { return selections },
+    get selections() {
+      return selections
+    },
     cleanup,
     key(extra = {}) {
       listeners.get('keydown')({

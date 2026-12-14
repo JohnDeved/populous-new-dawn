@@ -16,18 +16,26 @@ const emitted = ts.transpileModule(source, {
 function loadResult(fontReady = false) {
   const component = { exports: {} }
   let stateIndex = 0
-  new Function('require', 'module', 'exports', emitted)(name => {
-    if (name === './original-result-ui.json') return { default: native }
-    if (name === './original-result-layout') return layout
-    if (name === './original-result-screen.module.css') return { default: new Proxy({}, { get: (_, key) => key }) }
-    if (name === 'react/jsx-runtime') return require(name)
-    if (name === 'react') {
-      const react = require(name)
-      if (!fontReady) return react
-      return { ...react, useState: initial => react.useState(stateIndex++ === 1 ? true : initial) }
-    }
-    throw new Error(`Unexpected component dependency: ${name}`)
-  }, component, component.exports)
+  new Function('require', 'module', 'exports', emitted)(
+    name => {
+      if (name === './original-result-ui.json') return { default: native }
+      if (name === './original-result-layout') return layout
+      if (name === './original-result-screen.module.css')
+        return { default: new Proxy({}, { get: (_, key) => key }) }
+      if (name === 'react/jsx-runtime') return require(name)
+      if (name === 'react') {
+        const react = require(name)
+        if (!fontReady) return react
+        return {
+          ...react,
+          useState: initial => react.useState(stateIndex++ === 1 ? true : initial),
+        }
+      }
+      throw new Error(`Unexpected component dependency: ${name}`)
+    },
+    component,
+    component.exports
+  )
   return props => {
     stateIndex = 0
     return renderToStaticMarkup(createElement(component.exports.OriginalResultScreen, {

@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { writeFileSync } from 'node:fs'
 import { meleeCameraInput } from '../tutorial-browser/melee-attack.mjs'
 import { bindGame, settleOpeningMessages } from '../browser-game.mjs'
+import { captureFrame, assertGlyphPixels } from './atlas-glyphs.mjs'
+import art from '../../app/original-result-ui.json' with { type: 'json' }
 
 function groundHit() {
   const s = globalThis.testScene,
@@ -145,13 +147,13 @@ export default async function result({ openMission, page, output }) {
   await prompt.waitFor({ state: 'visible' })
   const cdp = await page.context().newCDPSession(page)
   try {
-    for (const [w, h, dpr] of [
-      [1440, 1000, 1],
+    for (const [w, h, dpr, scale] of [
+      [1440, 1000, 1, 2],
       [1024, 768, 1],
-      [800, 600, 1],
+      [800, 600, 1, 1],
       [640, 480, 1],
       [1600, 900, 1],
-      [1024, 768, 2],
+      [1024, 768, 2, 3],
     ]) {
       const id = `${w}x${h}-${dpr}`
       await cdp.send('Emulation.setDeviceMetricsOverride', {
@@ -178,6 +180,9 @@ export default async function result({ openMission, page, output }) {
           b => !b.matches(':hover')
         )
       )
+      // Wait for a new blink so a resize near the end of one phase cannot
+      // leave a correct prompt just outside the screenshot.
+      await prompt.waitFor({ state: 'hidden' })
       const layout = await page
         .waitForFunction(() => {
           const el = document.querySelector('[data-original-result]')
@@ -211,9 +216,28 @@ export default async function result({ openMission, page, output }) {
           }
         })
         .then(handle => handle.jsonValue())
-      report.captures.push({ id, ...layout })
+      const frame = { id, ...layout }
+      report.captures.push(frame)
+      const image = await captureFrame(cdp, join(output, `${id}.png`), w, h, dpr)
       save()
-      await captureFrame(cdp, join(output, `${id}.png`), w, h, dpr)
+      // The panel can also be fitted at fractional scale. Only compare
+      // source pixels when each texel occupies a whole number of pixels.
+      if (scale) {
+        const [left, top, right, bottom] = layout.press.map(px => px * dpr)
+        assert.deepEqual([right - left, bottom - top], [138 * scale, 19 * scale])
+        const glyphs = Array.from('Press Space Bar', c => art.font.rects[c.charCodeAt(0) - 32])
+        frame.pixels = await assertGlyphPixels(page, image, {
+          atlas: '/original/result-font.png',
+          glyphs,
+          width: 138,
+          height: 19,
+          scale,
+          left,
+          top,
+        })
+        assert.equal(frame.pixels.opaque, 861 * scale * scale)
+        save()
+      }
       assert.ok(layout.panel[3] <= layout.press[1] + 1)
       assert.ok(layout.press[3] <= layout.controls[1] - 1)
       assert.equal(layout.letters, 'Press Space Bar'.length)
@@ -329,19 +353,4 @@ export default async function result({ openMission, page, output }) {
   assert.equal(fresh.followers, 1)
   assert.equal(fresh.blue & 65536, 65536)
   return { before, order, end, fresh, frames: report.captures.length }
-}
-
-async function captureFrame(cdp, path, width, height, dpr, clip) {
-  const pic = Buffer.from(
-    (
-      await cdp.send('Page.captureScreenshot', {
-        format: 'png',
-        clip: clip ? { ...clip, scale: 1 } : { x: 0, y: 0, width, height, scale: 1 },
-      })
-    ).data,
-    'base64'
-  )
-  assert.deepEqual([pic.readUInt32BE(16), pic.readUInt32BE(20)], [width * dpr, height * dpr])
-  writeFileSync(path, pic)
-  return pic
 }

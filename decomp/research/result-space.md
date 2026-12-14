@@ -104,7 +104,10 @@ There is no claim of native button artwork at those positions.
 Run the local render harness with
 `--scenario scripts/local-render/result-controls.mjs`. Choose Mission 22,
 send the Shaman to the dry approach marked in the scenario, and wait
-for a combat loss. Check the prompt and layout, use Space then Escape,
+for a combat loss. The scenario waits for a new blink at each size and
+compares the prompt's opaque pixels with the source font at integer
+device scales of 1, 2 and 3. Other scales check layout and input.
+Check the prompt and layout, use Space then Escape,
 click Select Level then Escape, and use the keyboard to restart. The
 scenario uses the real mission and controls without setting the outcome.
 `scripts/local-render/result-loss-lifecycle.mjs` separately covers a seeded

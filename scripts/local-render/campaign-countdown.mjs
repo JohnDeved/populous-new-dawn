@@ -2,51 +2,7 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { writeFileSync } from 'node:fs'
 import hud from '../../app/original-hud.json' with { type: 'json' }
-
-// Compare all opaque pixels. Transparent areas show the live terrain and sky.
-async function assertClockPixels(page, image, glyphs, frameWidth, frameHeight, scale) {
-  const match = await page.evaluate(
-    async ({ encoded, rects, width, height, dpr }) => {
-      const actual = await createImageBitmap(
-        new Blob([Uint8Array.from(atob(encoded), c => c.charCodeAt(0))], { type: 'image/png' })
-      )
-      const size = [actual.width, actual.height]
-      const img = new Image()
-      img.src = '/original/hud.png'
-      await img.decode()
-      const canvas = document.createElement('canvas')
-      canvas.width = width * dpr
-      canvas.height = height * dpr
-      const ctx = canvas.getContext('2d', { willReadFrequently: true })
-      const pixels = () => ctx.getImageData(0, 0, canvas.width, canvas.height).data
-      ctx.drawImage(actual, 0, 0)
-      actual.close()
-      const seen = pixels()
-      ctx.clearRect(0, 0, canvas.width, canvas.height)
-      ctx.scale(dpr, dpr)
-      ctx.imageSmoothingEnabled = false
-      let at = 0
-      for (const { x, y, w, h } of rects) {
-        ctx.drawImage(img, x, y, w, h, at, 0, w, h)
-        at += w
-      }
-      const expected = pixels()
-      let opaque = 0,
-        different = 0
-      for (let i = 0; i < seen.length; i += 4) {
-        if (expected[i + 3] !== 255) continue
-        opaque++
-        if ([0, 1, 2].some(channel => seen[i + channel] !== expected[i + channel])) different++
-      }
-      return { size, opaque, different }
-    },
-    { encoded: image, rects: glyphs, width: frameWidth, height: frameHeight, dpr: scale }
-  )
-  assert.deepEqual(match.size, [frameWidth * scale, frameHeight * scale])
-  assert.ok(match.opaque > 0)
-  assert.equal(match.different, 0)
-  return match
-}
+import { captureFrame, assertGlyphPixels } from './atlas-glyphs.mjs'
 
 export default async function countdown({ page, openMission, output }) {
   page.setDefaultTimeout(75000)
@@ -133,7 +89,13 @@ export default async function countdown({ page, openMission, output }) {
         dpr,
         state.rect
       )
-      row.pixels = await assertClockPixels(page, pic.toString('base64'), rects, width, height, dpr)
+      row.pixels = await assertGlyphPixels(page, pic, {
+        atlas: '/original/hud.png',
+        glyphs: rects,
+        width,
+        height,
+        scale: dpr,
+      })
       save()
     }
   } finally {
@@ -147,20 +109,41 @@ export default async function countdown({ page, openMission, output }) {
   assert.notEqual(report.resumed.clock, frozen.clock)
   assert.equal(report.resumed.ticks, frozen.ticks - (report.resumed.turn - frozen.turn))
   save()
+  // This companion case supplies only Prison damage, as in the portable
+  // objective test. Leave the rescue poll and clock entirely to gameplay.
+  const before = await page.evaluate(async () => {
+    const { ensureBuildingDamage } = await import('/app/building-damage.ts')
+    const w = globalThis.testScene.world
+    const prison = w.buildings.find(b => b.kind === 'prison')
+    const player = w.units.find(u => u.team === 'blue' && u.kind === 'shaman' && !u.ghost)
+    const snapshot = {
+      id: player.id,
+      captive: player.inside === prison.id,
+      paused: w.paused,
+      turn: w.turn,
+      ticks: w.campaignTimer,
+    }
+    ensureBuildingDamage(prison).damage = 22001
+    return snapshot
+  })
+  assert.ok(before.paused && before.captive && before.ticks > 0)
+  assert.equal(before.ticks, report.resumed.ticks)
+  await button('Resume game').click()
+  await page.waitForFunction(() => globalThis.testScene.world.campaignTimer === null)
+  await timer.waitFor({ state: 'detached' })
+  const after = await page.evaluate(id => {
+    const w = globalThis.testScene.world
+    return {
+      turn: w.turn,
+      inside: w.units.find(u => u.id === id).inside,
+      ticks: w.campaignTimer,
+      status: w.status,
+    }
+  }, before.id)
+  assert.ok(after.turn > before.turn)
+  assert.deepEqual([after.inside, after.ticks, after.status], [null, null, 'playing'])
+  report.suppliedPrisonDamage = { before, after }
+  save()
+  await page.screenshot({ path: join(output, 'cleared.png') })
   return report
-}
-
-async function captureFrame(cdp, path, width, height, dpr, clip) {
-  const pic = Buffer.from(
-    (
-      await cdp.send('Page.captureScreenshot', {
-        format: 'png',
-        clip: clip ? { ...clip, scale: 1 } : { x: 0, y: 0, width, height, scale: 1 },
-      })
-    ).data,
-    'base64'
-  )
-  assert.deepEqual([pic.readUInt32BE(16), pic.readUInt32BE(20)], [width * dpr, height * dpr])
-  writeFileSync(path, pic)
-  return pic
 }

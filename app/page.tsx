@@ -352,7 +352,7 @@ export default function Home() {
     cancelNearbyInput()
     if (engine.current) engine.current.nearbyFollowersHudActive = false
     setSelectorOpen(true)
-  }, [cancelNearbyInput])
+  }, [cancelNearbyInput, setSelectorOpen])
   // Native 004af440 shows one box (0089bb81 state 2/3). While it is open,
   // 004a5590 runs 004af640 instead of every simulation turn. 004af640 pauses
   // through 00479f00(10, tribe, 1), the same pause branch as the P key (0089c661
@@ -686,9 +686,10 @@ export default function Home() {
     let resultOpener: HTMLButtonElement | null = null
     if (((startup === 'choice' && startupCampaign) || selectorOpen) && modal && !modal.open) {
       if (selectorOpen) {
-        resultOpener = modal.ownerDocument.activeElement?.closest<HTMLButtonElement>(
-          '[data-original-result] button'
-        ) ?? null
+        resultOpener =
+          modal.ownerDocument.activeElement?.closest<HTMLButtonElement>(
+            '[data-original-result] button'
+          ) ?? null
         store.change(w => {
           // Playing worlds return to the pause menu; a running result resumes.
           if (w.status !== 'playing' && !w.paused) resumeResult = w
@@ -949,7 +950,19 @@ export default function Home() {
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [world, update, store, ready, openMenu, menu, cheatsOpen, selectorOpen, syncMessageModal, toggleStaySelected, openSelector])
+  }, [
+    world,
+    update,
+    store,
+    ready,
+    openMenu,
+    menu,
+    cheatsOpen,
+    selectorOpen,
+    syncMessageModal,
+    toggleStaySelected,
+    openSelector,
+  ])
   useEffect(() => {
     // N (default record 005d6208: plain press, exact modifier mask 0) issues
     // tribe command 0x68: patrols and area guards continue with their next
