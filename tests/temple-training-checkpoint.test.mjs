@@ -439,7 +439,7 @@ for (const version of [CHECKPOINT_VERSION]) test(`fresh store restores v${versio
   assert.ok(compatibilityControls)
   assert.match(
     compatibilityControls,
-    /\{hasCheckpoint && <button onClick=\{onLoad\}>Load Game<\/button>\}/
+    /\{hasCheckpoint && <button onClick=\{onLoad\}>\{label\('Load Game'\)\}<\/button>\}/
   )
   assert.match(selectorUse, /hasCheckpoint=\{store\.hasCheckpoint\(\)\}/)
   assert.ok(handlerName)

@@ -5407,6 +5407,7 @@ Mixed-raid target availability versus member-order refresh: see
 [the static evidence and live-caller regression](research/mixed-raid-target-exhaustion/README.md).
 
 - [Ordinary selector globe texture, rings, UV and vertex light](research/world-selector-globes.md)
+- [Western selector titles and the browser's All missions list](research/world-selector.md#campaign-title-dispatch-and-direct-access)
 
 ## Original frontend Quit submenu
 

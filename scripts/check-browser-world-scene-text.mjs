@@ -51,11 +51,20 @@ export default async function({page,root,output,receipt}) {
      window.selectorTipEvents.push({kind:'shown',id:Number(node.dataset.nativeTooltip),at:performance.now(),start,last})
   }).observe(document.body,{subtree:true,childList:true})
  })
- const moveInside=async(locator,dx=0)=>{
-  await locator.scrollIntoViewIfNeeded()
-  const b=await locator.boundingBox();assert.ok(b)
-  await page.mouse.move(b.x+b.width/2+dx,b.y+b.height/2)
- }
+  // setViewportSize and scrollIntoViewIfNeeded may resolve before the
+  // resize or captured scroll event and React's paint.
+  const afterLayout = () =>
+    page.evaluate(
+      () =>
+        new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+    )
+  const moveInside = async (locator, dx = 0) => {
+    await locator.scrollIntoViewIfNeeded()
+    await afterLayout()
+    const b = await locator.boundingBox()
+    assert.ok(b)
+    await page.mouse.move(b.x + b.width / 2 + dx, b.y + b.height / 2)
+  }
  await page.mouse.move(10,10);await noTip()
  mark('testing same-ID >500ms hover')
  await moveInside(panel(1))
@@ -79,7 +88,15 @@ export default async function({page,root,output,receipt}) {
  // Keyboard-driven locked selection without pointer movement must clear old978.
  await button('Browser controls').focus();await page.keyboard.press('Enter')
  const inspect=page.getByRole('combobox',{name:'Inspect campaign world',exact:true})
- await inspect.focus();await page.keyboard.press('ArrowDown');await page.keyboard.press('Enter')
+  await inspect.focus()
+  // macOS opens the platform popup on ArrowDown. Type the option without
+  // moving the pointer so the existing tooltip still has to clear on change.
+  if (process.platform === 'darwin') await page.keyboard.type('Mission 2')
+  else {
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+  }
+  assert.equal(await inspect.inputValue(), '2')
  await button('Start Mission 2').waitFor();assert.equal(await button('Start Mission 2').isDisabled(),true)
  await noTip()
  mark('locked selection cleared tooltip; resize/scroll/leave/unmount')
@@ -87,7 +104,10 @@ export default async function({page,root,output,receipt}) {
  await button('Browser controls').focus();await page.keyboard.press('Enter')
  await panel(1).focus();await page.keyboard.press('Enter')
  await moveInside(button('Start Mission 1'));await tip(978).waitFor()
- await page.setViewportSize({width:801,height:600});await noTip()
+  await page.setViewportSize({ width: 801, height: 600 })
+  await afterLayout()
+  assert.equal(await page.evaluate(() => innerWidth), 801)
+  await noTip()
  await moveInside(button('Start Mission 1'));await tip(978).waitFor()
  mark('resize passed; actual short-height scroll')
  await page.setViewportSize({width:800,height:400})

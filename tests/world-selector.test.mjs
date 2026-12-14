@@ -67,22 +67,37 @@ function selectorFixture(completed) {
       return [states[index], value => {states[index] = typeof value === 'function' ? value(states[index]) : value}]
     },
     styles: new Proxy({}, {get: (_, name) => name}),
+    SelectorLabel: 'SelectorLabel',
+    useSelectorArt: () => ({}),
+    titles: {},
     WorldSelectorScene: 'WorldSelectorScene', SelectorTitle: 'SelectorTitle', SelectorTooltip: 'SelectorTooltip',
   }
   const component = Function(...Object.keys(bindings), `${selectorCode}\nreturn WorldSelector`)(...Object.values(bindings))
+  function label(node) {
+    return node.children
+      .map(child => {
+        if (typeof child === 'string') return child
+        return child?.type === bindings.SelectorLabel ? child.props.text : ''
+      })
+      .join('')
+  }
   function visit(node) {
     if (!node || typeof node !== 'object') return
     if (Array.isArray(node)) return node.forEach(visit)
     if (node.type === 'h3' && node.props.ref) {
-      const heading = {props: node.props, name: node.children.join(''), focus(options) {
-        assert.deepEqual(options, {preventScroll: true})
-        active = this
-      }}
+      const heading = {
+        props: node.props,
+        name: label(node),
+        focus(options) {
+          assert.deepEqual(options, { preventScroll: true })
+          active = this
+        },
+      }
       node.props.ref.current = heading
       mounted.add(heading)
     }
     if (node.type === 'button') {
-      const name = node.props['aria-label'] ?? node.children.filter(child => typeof child === 'string').join('')
+      const name = node.props['aria-label'] ?? label(node)
       if (name) {
         const key = /^(?:Start|Replay) Mission/.test(name) ? 'start' : name
         if (!buttons.has(key)) buttons.set(key, {

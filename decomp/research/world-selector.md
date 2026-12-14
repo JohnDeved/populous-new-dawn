@@ -1,4 +1,4 @@
-# Original world selector: bounded first-three-mission slice
+# Original world selector and Western mission titles
 
 Issue #17. Base `5599760904c90adc8c4cc397bb11c9ee8b65b936`.
 This is unfinished implementation evidence, not full original frontend acceptance.
@@ -117,9 +117,8 @@ locked worlds for explanation and keyboard focus, not native pointer parity.
 
 The strip scales proportionally to available screen width/height; at narrower
 mobile widths launch positioning and title spacing prioritize readable controls.
-The generic Mission N title and its browser font remain adaptations. Its centred
-position19 source pixels above the strip follows the recovered title consumer,
-but original localized title text/font pixels are not claimed. Orbit map and
+The first panel pass used a generic Mission N title, centred 19 source pixels
+above the strip. The Western title work below supersedes that placeholder. Orbit map and
 sphere remain the existing adapted presentation. No `plsbackg.dat` background or
 main-menu palette is substituted. Compatibility navigation is retained at top.
 
@@ -147,6 +146,64 @@ The source SHA-256 values for the sprite and English text bank, respectively:
 `9179950e0b53e1d27a6864ef5848af5fff95883c531b328ae3ba2889111f11ee` and
 `e826c478746d666a3ea9ea36cb7804d1d226d5f83084230987b1de293066cf7d`.
 
-Credit is limited to these three precomposed widths. It does not cover
-native execution or dynamic dispatch, arbitrary strings, other languages,
-pixel centering or results-screen statistics.
+That static check covers the three precomposed widths only.
+
+## Campaign title dispatch and direct access
+
+`scripts/check-native-world-titles.py GAME/d3dpoptb.exe` runs the title path
+from `0047e8a4` through the stop at `0047e9c9` on SHA-256
+`3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f`.
+Use the [local oracle environment](../../engineering/native-setup.md).
+The probe supplies the selected body and its level from `plsdata.dat`, the
+English pointer entries from `lang00.dat` and decoded `felo20we.spr` dimensions.
+It supplies the CRT formatter at `0055b5c0` and texture handles at `004608a0`.
+It observes the queue before rasterization.
+
+The selector calls `004c3c40` for the Western numbered title (`%02d : %s`).
+The font descriptor at `0059c328` and font data at `00985998` are installed
+by the original code. The measuring loop `00527b10` calls `004296b0` for each
+character. The drawing loop `00527960` calls `004296f0` and advances by the
+same width. For each of 23 titles at screen widths 640, 641, 800, 1024, 1440
+and 1920, the probe checks each queued texture at y = 400 and
+`floor(screenWidth / 2) - floor(titleWidth / 2) + precedingWidths`.
+All 138 traces use the original font and callbacks. The setup does not run
+campaign progression, globe selection, the texture uploader or the GPU.
+
+`Home` mounts `WorldSelector`. The first three campaign worlds keep their
+precomposed titles, launch rules and bottom panel. Browser controls → All missions
+uses the 23 numbered English strings from `app/original-result-ui.json` and
+the selector's own advances. The browser keeps the star map mounted, dims it,
+and lays out the names in reading order by column. Narrow screens use one
+scrolling column. The list, heading, emphasis, completion legend and fullscreen
+placement are browser choices. They do not establish original list geometry
+or expand the three-world progression adapter.
+
+The Inspect campaign world control keeps its real select, focus ring, system
+arrow and options. A pointer-transparent span draws the selected value with
+the same sheet. On failure or in forced colors, the system text remains visible.
+The browser test tabs to the select and uses type-ahead. A headless Chromium
+run on macOS opened the system popup on ArrowUp without committing a new value,
+so platform popup navigation remains a separate verification step.
+The earlier tooltip replay now uses keyboard type-ahead for this case on macOS.
+It also waits for resize and scroll events to reach the next paint before
+checking tooltip removal or starting the next hover. Its same-ID dwell,
+changed-ID delay, scrolling, launch lock and fallback assertions still apply.
+
+The normal letters use the existing Western title sheet. Hover and keyboard
+focus use `fehi20we.spr` (SHA-256
+`dcc45ab8bcd59f7cd07243f6cddc92b7c7d82f8999312a73076b15e8a31dac6a`).
+The importer checks matching glyph placement for characters 32–122 and
+writes only the selector text directory. Regenerate in an empty scratch
+directory with `python3 -B scripts/import-world-selector-text.py GAME --output DIR`
+and compare with `public/original/world-selector/text`. The completed marker
+uses the existing panel frame 6. Unavailable sheets leave readable labels,
+focus indication and a text alternative for the marker. Each mission keeps
+its existing button name and adds its title as an accessible description.
+
+Run `node --test tests/selector-direct-titles.test.mjs tests/world-selector-text.test.mjs`
+for atlas and component checks. The local-render scenario
+`world-selector-titles.mjs` checks the actual selector, button bounds, titles,
+focus, hover, fullscreen, narrow scrolling and keyboard launch with both
+letter sheets unavailable. `scripts/check-browser-world-selector.mjs` restores
+a supplied two-completion profile and checks the corresponding names and
+markers. That fixture does not establish a natural campaign victory.

@@ -70,6 +70,17 @@ export async function checkSelectorKeyboardFocus({ page, output }) {
   } finally { await page.setViewportSize(viewport) }
 }
 
+async function checkBadge(label) {
+  const badge = label.locator('xpath=preceding-sibling::*[1]')
+  assert.equal(await badge.isVisible(), true)
+  const box = await badge.boundingBox()
+  assert.deepEqual([box.width, box.height], [10, 12])
+  assert.match(
+    await badge.evaluate(node => getComputedStyle(node).backgroundImage),
+    /\/panel\/1-6\.png/
+  )
+}
+
 // Scenario for scripts/local-render/harness.mjs. Campaign actions deliberately
 // do not use the direct-access openMission helper.
 export default async function checkWorldSelector({ page, context, url, root, output, receipt }) {
@@ -170,7 +181,64 @@ export default async function checkWorldSelector({ page, context, url, root, out
   const png=Buffer.from(shot.data,'base64')
   assert.equal(png.readUInt32BE(16),2048);assert.equal(png.readUInt32BE(20),1536)
   writeFileSync(resolve(output,'selector-dpr2.png'),png)
-  await cdp.send('Emulation.clearDeviceMetricsOverride');await cdp.detach()
-  assert.deepEqual(receipt.errors,[])
-  return {renderer:'Chromium frontend compositor; no battlefield scene initialized',geometry,checks:['source strip/glyph geometry at640x480','repeated startup Escape and reopen','panel glyph pointer selection','DPR2 keyboard and rendered capture','fresh locked/unlocked state','left/right selection with synchronized focus and Enter/Space activation','Start keeps focus across arrow wrapping','responsive overflow','all23 missions retained','persisted completion restoration and replay'],limits:['Completion profile fixture; not natural campaign victory','Native strip and source-derived shared GPU scene; browser adaptation, not original GPU pixel parity']}
+  // Clearing CDP metrics here reverts to the browser's window despite
+  // Playwright still reporting its last 640×480 viewport.
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: 640,
+    height: 480,
+    deviceScaleFactor: 1,
+    mobile: false,
+  })
+  assert.deepEqual(
+    await page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]),
+    [640, 480, 1]
+  )
+  await showAllMissions(page)
+  const direct = page.getByRole('region', { name: 'All missions', exact: true })
+  const completed = direct.getByRole('button', { name: /^Mission \d+, completed$/ })
+  assert.equal(await completed.count(), 2)
+  await page.locator('[data-selector-completed="true"]').waitFor()
+  const legend = direct.locator('[data-selector-label="Completed"]')
+  await legend.waitFor()
+  await checkBadge(legend)
+  const expected = ['01 : The Journey Begins', '02 : Night Falls', '03 : Crisis of Faith']
+  for (const [i, title] of expected.entries()) {
+    const name = `Mission ${i + 1}${i < 2 ? ', completed' : ''}`
+    const item = direct.getByRole('button', { name, exact: true })
+    assert.equal(
+      await item.evaluate(
+        button => document.getElementById(button.getAttribute('aria-describedby'))?.textContent
+      ),
+      title
+    )
+    const label = item.locator('[data-selector-label]')
+    assert.equal(await label.getAttribute('data-selector-label'), title)
+    if (i < 2) await checkBadge(label.locator('..'))
+    else assert.equal(await label.locator('..').locator('xpath=preceding-sibling::*').count(), 0)
+  }
+  await page.screenshot({ path: resolve(output, 'direct-completed-640x480.png') })
+  await cdp.send('Emulation.clearDeviceMetricsOverride')
+  await cdp.detach()
+  assert.deepEqual(receipt.errors, [])
+  return {
+    renderer: 'Chromium frontend compositor; no battlefield scene initialized',
+    geometry,
+    checks: [
+      'source strip/glyph geometry at640x480',
+      'repeated startup Escape and reopen',
+      'panel glyph pointer selection',
+      'DPR2 keyboard and rendered capture',
+      'fresh locked/unlocked state',
+      'left/right selection with synchronized focus and Enter/Space activation',
+      'Start keeps focus across arrow wrapping',
+      'responsive overflow',
+      'all23 missions retained',
+      'persisted completion restoration and replay',
+      'direct mission titles, completed marks and accessible descriptions',
+    ],
+    limits: [
+      'Completion profile fixture; not natural campaign victory',
+      'Native strip and source-derived shared GPU scene; browser adaptation, not original GPU pixel parity',
+    ],
+  }
 }

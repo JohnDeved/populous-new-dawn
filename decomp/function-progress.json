@@ -17629,16 +17629,21 @@
     {
       "address": "00527960",
       "status": "partial",
-      "scope": "Advance successive bitmap glyphs in the sampled English result labels",
+      "scope": "Advance English result glyphs and all 23 Western campaign titles on the selector",
       "sources": [
-        "app/original-result-screen.tsx"
+        "app/original-result-screen.tsx",
+        "app/world-selector-text.tsx"
       ],
       "evidence": [
         "decomp/generated/00527960.c",
         "decomp/research/original-result-ui.md",
-        "tests/original-result-screen.test.mjs"
+        "tests/original-result-screen.test.mjs",
+        "decomp/research/world-selector.md",
+        "scripts/check-native-world-titles.py",
+        "tests/selector-direct-titles.test.mjs",
+        "scripts/local-render/world-selector-titles.mjs"
       ],
-      "limits": "The actual bitmap-ready component emits successive glyphs using their imported advance values in the ordinary headings, independently of label choice and layout. The native callback, multiline handling, arbitrary characters and rendered pixels are outside scope."
+      "limits": "Selector calls exercise the Western measurement and character callbacks with supplied font records, CRT formatting and texture handles. Browser direct access lays out the same advances in a list. Multiline text, native rasterization and the other language engines remain open."
     },
     {
       "address": "00527a30",
@@ -17661,16 +17666,20 @@
     {
       "address": "00527b10",
       "status": "partial",
-      "scope": "Preserve the three stock English Western world-selector title widths",
+      "scope": "Measure the 23 numbered Western campaign titles from the original selector font",
       "sources": [
-        "app/world-selector-text.tsx"
+        "app/world-selector-text.tsx",
+        "app/world-selector.tsx"
       ],
       "evidence": [
         "decomp/generated/00527b10.c",
         "tests/world-selector-text.test.mjs",
-        "decomp/research/world-selector.md"
+        "decomp/research/world-selector.md",
+        "scripts/check-native-world-titles.py",
+        "tests/selector-direct-titles.test.mjs",
+        "scripts/local-render/world-selector-titles.mjs"
       ],
-      "limits": "Precomposed titles match Western selector widths 200/139/170 for IDs 610/640/647. Does not cover dynamic native dispatch, arbitrary glyph input, pixel centering, other languages, result statistics or native execution."
+      "limits": "The original selector title path measures each character through 004296b0. All 23 names match six widths using supplied English strings and decoded sprite metadata. Campaign progression remains limited to three worlds. The direct list, emphasis and fullscreen controls are browser adaptations."
     },
     {
       "address": "0056d9d0",

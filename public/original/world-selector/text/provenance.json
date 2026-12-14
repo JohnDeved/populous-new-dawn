@@ -2,6 +2,7 @@
   "version": 1,
   "inputs": {
     "d3dpoptb.exe": "3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f",
+    "data/fenew/fehi20we.spr": "dcc45ab8bcd59f7cd07243f6cddc92b7c7d82f8999312a73076b15e8a31dac6a",
     "data/fenew/felo20we.spr": "9179950e0b53e1d27a6864ef5848af5fff95883c531b328ae3ba2889111f11ee",
     "data/fenew/fettwe.spr": "8d76fc1ef0abf454449e77ddaf6aab8b386072d6f037b1f1463a391f110656ad",
     "data/plspanel.spr": "9b3e17fd501c65c7357cb64c0c8f27ec43304da8726afa6044b642e65e50a778",
@@ -4288,5 +4289,17 @@
         ]
       }
     }
+  },
+  "highlight": {
+    "source": "data/fenew/fehi20we.spr",
+    "palette": "c",
+    "first": 32,
+    "last": 122,
+    "usage": "Browser actions and focus, no original direct-access list claimed",
+    "file": "highlight-font-c.png",
+    "width": 304,
+    "height": 280,
+    "rgbaSha256": "6d5ee08d77c169f2030fd5ca0a33f1a08f3bc5833b2c7eb867f75eb8281889ae",
+    "outputSha256": "0906ea9236c1aa04659a4bac63367503046bd82ba11fd84ddb0b4ccf1f0083d2"
   }
 }

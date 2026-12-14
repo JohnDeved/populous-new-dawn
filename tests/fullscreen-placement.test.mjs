@@ -11,15 +11,15 @@ test('selector dock clears native Start/glyph band, Browser controls and direct-
   const dock = rule(css, ':global([data-world-selector]) > .control')
   for (const declaration of ['top: 12px', 'left: 12px', 'right: auto', 'bottom: auto']) assert.ok(dock.includes(declaration))
   assert.match(rule(css, ':global([data-world-selector]) > .control button'), /max-width: 150px/)
-  assert.match(selector, /\.compatibilityToggle \{[^}]*top: 8px; right: 8px/)
-  assert.match(selector, /\.compatibility \{[^}]*top: 60px/)
-  assert.match(selector, /\.direct \{ padding: 68px/)
+  assert.match(rule(selector, '.selector .compatibilityToggle'), /top: 8px;\s+right: 8px;/)
+  assert.match(rule(selector, '.compatibility'), /top: 60px;/)
+  assert.match(rule(selector, '\n.direct'), /padding: 68px 8px 8px;/)
   assert.match(selector, /\.start \{[^}]*left: calc\(576 \/ 638 \* 100%\)/)
   assert.match(selector, /\.panel \{[^}]*bottom: 0/)
   for (const [width, height, dpr] of [[640,480,1],[800,600,1],[1024,768,2],[1920,1080,1],[1920,1080,2],[3440,1440,2],[3840,2160,2]]) {
     const scale = Math.min(width / 640, height / 480)
     // Conservative English label width bound, source-clamped to150. Browser
-    // Controls uses its existing top-right strip; its rendered hit-test is a
+    // Controls includes the 171px title and a margin; its rendered hit-test is a
     // separate hosted gate, not inferred from this source geometry regression.
     const dock = { left:12, top:12, right:162, bottom:44 }
     const panel = { left:(width - 638 * scale)/2, right:(width + 638 * scale)/2, top:height - 61 * scale, bottom:height }
@@ -27,7 +27,11 @@ test('selector dock clears native Start/glyph band, Browser controls and direct-
       top:panel.top + 11 * scale, bottom:panel.top + 11 * scale + Math.max(44,37 * scale) }
     assert.equal(intersects(dock, panel), false, `${width}x${height}@${dpr}: native panel`)
     assert.equal(intersects(dock, start), false, 'Start remains clear')
-    assert.equal(intersects(dock, { left:width-168, right:width-8, top:8, bottom:52 }), false, 'Browser controls strip')
+    assert.equal(
+      intersects(dock, { left: width - 184, right: width - 8, top: 8, bottom: 52 }),
+      false,
+      'Browser controls strip'
+    )
     assert.ok(dock.bottom < 60 && dock.bottom < 68, 'drawer/direct content starts below dock')
   }
 })

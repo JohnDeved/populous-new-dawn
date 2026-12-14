@@ -19,10 +19,19 @@
   font-family: inherit;
   container-type: inline-size;
 }
-.selector button { min-height: 44px; padding: 8px 12px; border: 1px solid #66583d; border-radius: 2px; background: #171710; color: #f0e7d1; cursor: pointer; font: inherit; }
-.selector button:not(.panelGlyph):not(.start):hover { background: #302b1e; }
+.selector button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #ffcd30;
+  cursor: pointer;
+  font: inherit;
+}
+.dialog button:active .letters {
+  transform: translate(1px, 1px);
+}
 .selector button:focus-visible { outline: 3px solid #f4db95; outline-offset: 2px; }
-.selector button:not(.panelGlyph)[aria-pressed='true'] { border-color: #eacf87; background: #38301e; }
 .selector button:disabled { opacity: .5; cursor: not-allowed; }
 .scene { position: absolute; width: 100%; height: calc(var(--panel-width) * .75); bottom: 0; left: 50%; transform: translateX(-50%); pointer-events: none; }
 .scene canvas { display: block; width: 100%; height: 100%; }
@@ -44,19 +53,182 @@
 .artFallback { background: #302719; border-top: 1px solid #997a3c; }
 .selector .artFallback .start { background: #564324; }
 .artFallback .start span { position: static; }
-.direct { padding: 68px 16px 16px; }
-.direct h3 { margin: 16px 0 8px; }
-.direct > p { color: #becbd6; font-size: 14px; }
-.missions { display: grid; grid-template-columns: repeat(auto-fit,minmax(145px,1fr)); gap: 8px; max-height: calc(100dvh - 205px); overflow: auto; padding: 5px; }
-.missions button { text-align: left; }
-.missions span { display: block; color: #bfccd7; font-size: 12px; margin-top: 4px; }
+
+.letters {
+  display: inline-flex;
+  vertical-align: middle;
+  pointer-events: none;
+}
+.letters i {
+  background-image: var(--selector-ink, url('/original/world-selector/text/title-font-c.png'));
+  image-rendering: pixelated;
+}
+.dialog:has([data-selector-highlight='true'])
+  :is(button:hover, button:focus-visible, .tabs button[aria-pressed='true'], .direct h3) {
+  --selector-ink: url('/original/world-selector/text/highlight-font-c.png');
+}
+.selector[data-direct='true'] .sceneFailure,
+.compatibility ~ .direct {
+  display: none;
+}
+.selector[data-direct='true'] .scene {
+  opacity: 0.65;
+}
+.direct {
+  padding: 68px 8px 8px;
+  --list-scale: 1;
+  position: relative;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.direct h3 {
+  margin: 0 0 calc(12px * var(--list-scale));
+  height: calc(20px * var(--list-scale));
+  flex: none;
+  display: flex;
+  align-items: center;
+  text-align: center;
+  font-size: 18px;
+  font-weight: normal;
+  color: #ffcf39;
+}
+.direct h3 .letters {
+  transform: scale(var(--list-scale));
+}
+.missions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(
+    var(--rows),
+    minmax(calc(var(--row-height, 30px) * var(--list-scale)), 1fr)
+  );
+  grid-template-columns: repeat(2, calc(276px * var(--list-scale)));
+  justify-content: space-between;
+  width: min(100%, calc(628px * var(--list-scale)));
+  max-height: calc(44px * var(--rows) * var(--list-scale));
+  margin-block: auto;
+  overflow-y: auto;
+  scrollbar-color: #bf8816 #000;
+}
+.selector .missions button {
+  min-height: 0;
+  text-align: left;
+  padding-left: calc(18px * var(--list-scale));
+}
+.selector .missions button:focus-visible {
+  outline-offset: -2px;
+  outline-width: 2px;
+}
+.missionLine {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  transform-origin: left center;
+  transform: scale(var(--list-scale));
+}
+.legend {
+  display: flex;
+  align-items: center;
+  padding-left: calc(18px * var(--list-scale));
+  color: #ffcd30;
+}
+.completed {
+  display: block;
+  position: absolute;
+  right: calc(100% + 4px);
+  top: 50%;
+  transform: translateY(-50%);
+  image-rendering: pixelated;
+}
+.selector[data-selector-completed='true'] .completed {
+  width: 10px;
+  height: 12px;
+  background: url('/original/world-selector/panel/1-6.png');
+}
+@media (min-width: 800px) and (min-height: 600px) {
+  .direct {
+    --list-scale: 1.25;
+    --row-height: 32px;
+  }
+}
+@media (min-width: 960px) and (min-height: 720px) {
+  .direct {
+    --list-scale: 1.5;
+  }
+}
+@media (min-width: 1280px) and (min-height: 960px) {
+  .direct {
+    --list-scale: 2;
+  }
+}
+@media (min-width: 1600px) and (min-height: 1200px) {
+  .direct {
+    --list-scale: 2.5;
+  }
+}
+@media (min-width: 1920px) and (min-height: 1440px) {
+  .direct {
+    --list-scale: 3;
+  }
+}
+@media (pointer: coarse) {
+  .selector .missions button {
+    min-height: 44px;
+  }
+}
+@media (max-width: 599px) {
+  .missions {
+    grid-auto-flow: row;
+    grid-template-columns: 276px;
+    grid-template-rows: none;
+    grid-auto-rows: 44px;
+    justify-content: center;
+    max-height: none;
+  }
+  .selector[data-direct='true'] .scene {
+    opacity: 0.3;
+  }
+  .legend {
+    order: -1;
+  }
+}
+
 @media (max-width: 600px) {
-  .selector button { padding-inline: 8px; font-size: 12px; }
-  .selectedTitle { bottom: max(61px, calc(var(--panel-width) * 61 / 640)); }
-  .selectedTitle p { padding-inline: 60px; }
-  .selector .start { top: auto; bottom: 4px; left: auto; right: 8px; }
-  .start img { left: 50%; top: 50%; transform: translate(-50%, -50%); }
-  .start:active:not(:disabled) img { transform: translate(calc(-50% + 1px), calc(-50% + 1px)); }
+  .selector button {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .selectedTitle {
+    bottom: max(50px, calc(var(--panel-width) * 61 / 640));
+  }
+  .selectedTitle h3 {
+    --panel-width: 640px;
+  }
+  .selectedTitle p {
+    padding-inline: 2px;
+    margin-bottom: 3px;
+  }
+  .compatibility .letters,
+  .lockedStatus .letters {
+    zoom: 0.9;
+  }
+  .selector .start {
+    top: auto;
+    bottom: 4px;
+    left: auto;
+    right: 8px;
+  }
+  .start img {
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .start:active:not(:disabled) img {
+    transform: translate(calc(-50% + 1px), calc(-50% + 1px));
+  }
 }
 
 .nativePointer, .nativePointer button { cursor: var(--selector-cursor), auto; }
@@ -65,11 +237,96 @@
 .nativeTooltip { position: absolute; z-index: 2; pointer-events: none; image-rendering: pixelated; }
 
 .visuallyHidden { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip-path: inset(50%); white-space: nowrap; border: 0 !important; }
-.selector .compatibilityToggle { position: absolute; z-index: 4; top: 8px; right: 8px; font-size: 12px; background: #171710d9; }
-.compatibility { position: absolute; z-index: 3; top: 60px; right: 8px; width: min(300px, calc(100% - 16px)); max-height: calc(100% - 170px); overflow: auto; padding: 12px; box-sizing: border-box; background: #171710f5; border: 1px solid #66583d; }
-.compatibility p { font-size: 12px; margin: 6px 0 12px; }
-.compatibility label { display: block; font-size: 12px; }
-.compatibility select { display: block; width: 100%; min-height: 44px; color: #f0e7d1; background: #302b1e; border: 1px solid #66583d; margin: 6px 0 10px; }
-.tabs, .compatibilityActions { display: flex; flex-wrap: wrap; gap: 6px; }
-.compatibility .tabs { margin-bottom: 12px; }
-.lockedStatus { color: #ead6a3; text-shadow: 0 1px 2px black; }
+.selector .compatibilityToggle {
+  position: absolute;
+  z-index: 4;
+  top: 8px;
+  right: 8px;
+}
+@media (max-width: 359px) {
+  .selector .compatibilityToggle .letters {
+    zoom: 0.85;
+  }
+}
+.compatibility {
+  position: absolute;
+  z-index: 3;
+  top: 60px;
+  right: 8px;
+  width: min(310px, calc(100% - 16px));
+  max-height: calc(100% - 152px);
+  overflow: auto;
+  padding: 6px 8px;
+  box-sizing: border-box;
+  text-align: center;
+}
+.compatibility p {
+  margin: 6px 0 12px;
+}
+@media (max-width: 710px) {
+  .selector:has(.compatibility) .scene {
+    opacity: 0.25;
+  }
+}
+.compatibility label {
+  display: block;
+  margin-top: 12px;
+}
+.inspector {
+  position: relative;
+  display: block;
+  margin: 6px 0;
+}
+.compatibility select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  color: #ffcd30;
+  background: #000;
+  border: 1px solid #ad730f;
+  margin: 0;
+  font: inherit;
+}
+/* Leave the system arrow, focus ring and popup on the real select. */
+.inspected {
+  position: absolute;
+  inset: 1px 26px 1px 1px;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+}
+@media (forced-colors: active) {
+  .inspected {
+    display: none;
+  }
+}
+.dialog:has([data-selector-highlight='true']) .inspector:is(:hover, :focus-within) {
+  --selector-ink: url('/original/world-selector/text/highlight-font-c.png');
+}
+.selector .compatibility button {
+  outline-offset: -2px;
+}
+.tabs {
+  display: grid;
+}
+.tabs button[aria-pressed='true']::before {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  width: 10px;
+  height: 12px;
+  margin-right: 6px;
+  background: url('/original/world-selector/panel/1-5.png');
+}
+.compatibilityActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-evenly;
+  gap: 6px;
+}
+.lockedStatus {
+  color: #ead6a3;
+  text-shadow: 0 1px 2px black;
+}
