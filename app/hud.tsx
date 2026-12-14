@@ -7,7 +7,7 @@ import { healthBarPixels } from './hud-health.ts'
 
 export function HudSprite({ id }: { id: number | string }) {
   const r = (native.rects as Record<string, { x: number; y: number; w: number; h: number }>)[id]
-  if (!r) throw Error(`HUD sprite ${id} is unavailable`)
+  if (!r) throw new Error(`HUD sprite ${id} is unavailable`)
   return (
     <i
       className="hud-sprite"
