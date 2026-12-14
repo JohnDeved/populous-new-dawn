@@ -43,9 +43,10 @@ export function WorldSelector({
   replacingWorld = false,
 }: Props) {
   const container = useRef<HTMLElement>(null)
+  const backdrop = useRef<HTMLCanvasElement>(null)
   const directHeading = useRef<HTMLHeadingElement>(null)
   const focusDirectHeading = useRef(false)
-  const focusCampaignPanel = useRef(true)
+  const focusCampaignPanel = useRef(false)
   const descriptionId = useId()
   const [selected, setSelected] = useState(() => openingRecommendedMission(completed))
   const [allMissions, setAllMissions] = useState(false)
@@ -55,10 +56,11 @@ export function WorldSelector({
   const label = (text: string) => <SelectorLabel text={text} ready={art.normal} />
   useLayoutEffect(() => {
     if (compatibility) return
+    if (!allMissions && backdrop.current?.width) backdrop.current.width = 0
     if (focusCampaignPanel.current && !allMissions) {
       focusCampaignPanel.current = false
-      // Focus the selected glyph on mount or after switching views. Unlike
-      // Start, it cannot launch a world on a held Enter or Space.
+      // Campaign worlds also removes its switch. Return to a non-launch glyph
+      // even when the campaign view was already mounted.
       container.current
         ?.querySelector<HTMLButtonElement>(`[data-selector-mission="${selected}"]`)
         ?.focus()
@@ -137,9 +139,13 @@ export function WorldSelector({
       }
     >
       <h2 className={styles.visuallyHidden}>Select Level</h2>
-      <WorldSelectorScene
-        mission={selected}
-        progressionMission={openingRecommendedMission(completed)}
+      <canvas
+        ref={backdrop}
+        className={styles.scene}
+        hidden={!allMissions}
+        width={0}
+        height={480}
+        aria-hidden="true"
       />
       <button
         className={styles.compatibilityToggle}
@@ -209,6 +215,13 @@ export function WorldSelector({
             {hasCheckpoint && <button onClick={onLoad}>{label('Load Game')}</button>}
             {onBack && <button onClick={onBack}>{label('Back')}</button>}
           </div>
+          {allMissions && (
+            <p>
+              {label('Voice control names')}
+              <br />
+              {label(completed.includes(1) ? 'Mission 1, completed' : 'Mission 1, Mission 2, etc.')}
+            </p>
+          )}
           {replacingWorld && (
             <p>
               {label('Starting a mission')} {label('replaces the current world.')}
@@ -222,7 +235,8 @@ export function WorldSelector({
             {label('Choose any playable mission')}
           </h3>
           <p id={descriptionId} className={styles.visuallyHidden}>
-            Direct access is available here, independently of campaign progress.
+            Direct access is available here, independently of campaign progress. Buttons are named
+            Mission followed by the number and, when applicable, completed.
           </p>
           <div
             className={styles.missions}
@@ -261,6 +275,11 @@ export function WorldSelector({
         </section>
       ) : (
         <>
+          <WorldSelectorScene
+            mission={selected}
+            progressionMission={openingRecommendedMission(completed)}
+            backdrop={compatibility ? backdrop : undefined}
+          />
           <div className={styles.selectedTitle}>
             <p role="status" className={available ? styles.visuallyHidden : styles.lockedStatus}>
               {label(status)}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { selectorWorlds } from './world-selector-data'
 import { SelectorMotion, sceneStep } from './world-selector-motion'
 import { SelectorRenderer } from './world-selector-renderer'
@@ -7,19 +7,21 @@ import styles from './world-selector.module.css'
 export function WorldSelectorScene({
   mission,
   progressionMission,
+  backdrop,
 }: {
   mission: number
   progressionMission: number
+  backdrop?: RefObject<HTMLCanvasElement | null>
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const sceneContainer = useRef<HTMLDivElement>(null)
   const retryControl = useRef<HTMLButtonElement>(null)
-  const selection = useRef({ mission, progressionMission })
+  const selection = useRef({ mission, progressionMission, backdrop })
   const [failed, setFailed] = useState(false)
   const [generation, setGeneration] = useState(0)
   useEffect(() => {
-    selection.current = { mission, progressionMission }
-  }, [mission, progressionMission])
+    selection.current = { mission, progressionMission, backdrop }
+  }, [mission, progressionMission, backdrop])
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -63,6 +65,28 @@ export function WorldSelectorScene({
           renderer!.advanceSun(positions, camera, sceneStep)
         )
         renderer.render(state.positions, state.camera, state.elapsed, anchor)
+        // Only while Browser controls are open, keep one native-sized still for
+        // All missions. Copy inside the draw because WebGL discards its buffer
+        // after presentation. The live scene unmounts when the list opens.
+        const still = selection.current.backdrop?.current
+        if (still && !still.width) {
+          const context = still.getContext('2d')
+          const sourceWidth = Math.min(canvas!.width, (canvas!.height * 4) / 3)
+          if (context && sourceWidth > 0) {
+            still.width = 640
+            context.drawImage(
+              canvas!,
+              (canvas!.width - sourceWidth) / 2,
+              0,
+              sourceWidth,
+              canvas!.height,
+              0,
+              0,
+              still.width,
+              still.height
+            )
+          }
+        }
         canvas!.dataset.ready = 'true'
         canvas!.dataset.selectedBody = String(selected)
         canvas!.dataset.progressionBody = String(anchor)

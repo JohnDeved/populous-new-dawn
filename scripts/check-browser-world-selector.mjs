@@ -1,5 +1,6 @@
 import { openCampaignFromMainMenu } from './browser-new-game.mjs'
 import assert from 'node:assert/strict'
+import { expect } from '@playwright/test'
 import { resolve } from 'node:path'
 import { writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
@@ -205,6 +206,8 @@ export default async function checkWorldSelector({ page, context, url, root, out
   for (const [i, title] of expected.entries()) {
     const name = `Mission ${i + 1}${i < 2 ? ', completed' : ''}`
     const item = direct.getByRole('button', { name, exact: true })
+    await expect(item).toHaveAccessibleName(name)
+    await expect(item).toHaveAccessibleDescription(title)
     assert.equal(
       await item.evaluate(
         button => document.getElementById(button.getAttribute('aria-describedby'))?.textContent

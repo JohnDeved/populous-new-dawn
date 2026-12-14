@@ -55,8 +55,7 @@ export default async function({page,root,output,receipt}) {
   // resize or captured scroll event and React's paint.
   const afterLayout = () =>
     page.evaluate(
-      () =>
-        new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+      () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))
     )
   const moveInside = async (locator, dx = 0) => {
     await locator.scrollIntoViewIfNeeded()

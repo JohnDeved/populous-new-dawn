@@ -67,16 +67,18 @@
   :is(button:hover, button:focus-visible, .tabs button[aria-pressed='true'], .direct h3) {
   --selector-ink: url('/original/world-selector/text/highlight-font-c.png');
 }
-.selector[data-direct='true'] .sceneFailure,
 .compatibility ~ .direct {
   display: none;
 }
 .selector[data-direct='true'] .scene {
+  object-fit: contain;
   opacity: 0.65;
 }
 .direct {
   padding: 68px 8px 8px;
   --list-scale: 1;
+  --heading-height: calc(20px * var(--list-scale));
+  --heading-gap: calc(12px * var(--list-scale));
   position: relative;
   height: 100%;
   box-sizing: border-box;
@@ -85,8 +87,8 @@
   align-items: center;
 }
 .direct h3 {
-  margin: 0 0 calc(12px * var(--list-scale));
-  height: calc(20px * var(--list-scale));
+  margin: 0 0 var(--heading-gap);
+  height: var(--heading-height);
   flex: none;
   display: flex;
   align-items: center;
@@ -103,7 +105,7 @@
   grid-auto-flow: column;
   grid-template-rows: repeat(
     var(--rows),
-    minmax(calc(var(--row-height, 30px) * var(--list-scale)), 1fr)
+    minmax(max(var(--minimum-hit, 0px), calc(var(--row-height, 30px) * var(--list-scale))), 1fr)
   );
   grid-template-columns: repeat(2, calc(276px * var(--list-scale)));
   justify-content: space-between;
@@ -174,9 +176,20 @@
     --list-scale: 3;
   }
 }
-@media (pointer: coarse) {
-  .selector .missions button {
-    min-height: 44px;
+/* Leave whole rows in view at both ends of a scrolling list. */
+@media (max-width: 599px), (any-pointer: coarse) {
+  .missions {
+    height: round(down, 100% - var(--heading-height) - var(--heading-gap), 44px);
+    scroll-snap-type: y proximity;
+  }
+  .missions > * {
+    scroll-snap-align: start;
+  }
+}
+/* Size the grid tracks too. Taller buttons alone overlap their neighbours. */
+@media (any-pointer: coarse) {
+  .missions {
+    --minimum-hit: 44px;
   }
 }
 @media (max-width: 599px) {

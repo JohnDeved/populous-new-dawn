@@ -172,11 +172,15 @@ campaign progression, globe selection, the texture uploader or the GPU.
 `Home` mounts `WorldSelector`. The first three campaign worlds keep their
 precomposed titles, launch rules and bottom panel. Browser controls → All missions
 uses the 23 numbered English strings from `app/original-result-ui.json` and
-the selector's own advances. The browser keeps the star map mounted, dims it,
-and lays out the names in reading order by column. Narrow screens use one
-scrolling column. The list, heading, emphasis, completion legend and fullscreen
-placement are browser choices. They do not establish original list geometry
-or expand the three-world progression adapter.
+the selector's own advances. When Browser controls open, the renderer copies
+one central 640 × 480 frame if the scene is ready. All missions dims that
+still and unmounts the moving scene. Pending or failed artwork can leave
+a plain black background. The names run down each column. Narrow screens
+use a single scrolling column. On touchscreens a row gets at least 44 CSS
+pixels so adjacent targets stay separate. The list, heading, emphasis,
+completion legend and fullscreen placement are browser choices. They do
+not establish original list geometry or expand the three-world progression
+adapter.
 
 The Inspect campaign world control keeps its real select, focus ring, system
 arrow and options. A pointer-transparent span draws the selected value with
@@ -199,11 +203,24 @@ and compare with `public/original/world-selector/text`. The completed marker
 uses the existing panel frame 6. Unavailable sheets leave readable labels,
 focus indication and a text alternative for the marker. Each mission keeps
 its existing button name and adds its title as an accessible description.
+Browser controls shows examples of the numbered names, including the
+completion suffix. The browser test reads the names and descriptions from
+Chromium's accessibility tree. Voice activation by title and operating
+system voice recognition remain unverified.
 
 Run `node --test tests/selector-direct-titles.test.mjs tests/world-selector-text.test.mjs`
 for atlas and component checks. The local-render scenario
 `world-selector-titles.mjs` checks the actual selector, button bounds, titles,
-focus, hover, fullscreen, narrow scrolling and keyboard launch with both
+focus, hover, fullscreen, touch selection, narrow scrolling and keyboard launch with both
 letter sheets unavailable. `scripts/check-browser-world-selector.mjs` restores
 a supplied two-completion profile and checks the corresponding names and
 markers. That fixture does not establish a natural campaign victory.
+
+The world scene check samples the live shader's `frameScale` at each
+viewport and device scale to distinguish the 4:3 composition from the
+[expanded star field](world-selector-scene.md). The lifecycle check
+observes draw submissions after switching to All missions and after
+leaving the selector during an outstanding texture request. The compact
+800 × 600 launch and failed-load checks use Resume game when the browser
+pauses at startup, then close the opening messages before interacting
+with the pause menu.

@@ -30,9 +30,87 @@ async function compare(page, image, { text, box }, dpr, high = false) {
   return match.opaque
 }
 
-export default async function selectorTitles({ page, context, url, output }) {
+async function checkTouch(browser, url, output) {
+  const context = await browser.newContext({
+    viewport: { width: 640, height: 480 },
+    hasTouch: true,
+  })
+  try {
+    const page = await context.newPage()
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    await page.goto(url, { waitUntil: 'domcontentloaded' })
+    await showAllMissions(page)
+    await page.locator('[data-selector-font="true"]').waitFor()
+    assert.equal(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), true)
+    const buttons = page.getByRole('region', { name: 'All missions' }).getByRole('button')
+    assert.equal(await buttons.count(), 23)
+    const layouts = []
+    for (const [width, height] of [
+      [800, 600],
+      [600, 480],
+      [599, 480],
+      [640, 480],
+    ]) {
+      await page.setViewportSize({ width, height })
+      await buttons.first().scrollIntoViewIfNeeded()
+      const boxes = await buttons.evaluateAll(items =>
+        items.map(item => item.getBoundingClientRect().toJSON())
+      )
+      const frame = await buttons.first().evaluate(item => {
+        const list = item.parentElement
+        return { height: list.clientHeight, content: list.scrollHeight, top: list.scrollTop }
+      })
+      assert.ok(frame.height > 0 && frame.height < frame.content)
+      assert.equal(frame.height % 44, 0)
+      assert.equal(frame.top, 0)
+      layouts.push({ width, height, frame, boxes })
+      writeFileSync(join(output, 'touch.json'), JSON.stringify(layouts, null, 2))
+      await page.screenshot({ path: join(output, `touch-${width}.png`) })
+      for (const [index, box] of boxes.entries()) {
+        assert.ok(box.height >= 44)
+        assert.ok(box.x >= 0 && box.right <= width)
+        for (const other of boxes.slice(0, index)) {
+          assert.ok(
+            box.top >= other.bottom ||
+              box.bottom <= other.top ||
+              box.left >= other.right ||
+              box.right <= other.left,
+            `Touch targets overlap at ${width} on mission ${index + 1}`
+          )
+        }
+      }
+      const last = buttons.nth(width < 600 ? 22 : 11)
+      await last.scrollIntoViewIfNeeded()
+      const bottom = await last.boundingBox()
+      const scrolled = await last.evaluate(item => item.parentElement.scrollTop)
+      assert.equal(scrolled + frame.height, frame.content)
+      assert.ok(bottom.y >= 0 && bottom.y + bottom.height <= height)
+      assert.equal(
+        await last.evaluate(node => {
+          const r = node.getBoundingClientRect()
+          return node.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 2))
+        }),
+        true
+      )
+    }
+    await page.screenshot({ path: join(output, 'touch-scrolled.png') })
+    await buttons.nth(11).tap()
+    await bindGame(page)
+    const launched = await page.evaluate(() => globalThis.testScene.world.outcome.level)
+    assert.equal(launched, 12)
+    assert.deepEqual(errors, [])
+    return { launched, layouts: layouts.map(({ width, height }) => [width, height]) }
+  } finally {
+    await context.close()
+  }
+}
+
+export default async function selectorTitles({ page, context, browser, url, output }) {
   const report = { layouts: [], pixels: [], limits: 'Direct access is a browser adaptation.' }
   const save = () => writeFileSync(join(output, 'titles.json'), JSON.stringify(report, null, 2))
+  report.touch = await checkTouch(browser, url, output)
+  save()
   const button = name => page.getByRole('button', { name, exact: true })
   const controls = button('Browser controls')
   const rows = page.getByRole('button', { name: /^Mission \d+$/ })
@@ -42,6 +120,7 @@ export default async function selectorTitles({ page, context, url, output }) {
   await openCampaignFromMainMenu(page)
   await page.locator('canvas[data-world-scene][data-ready="true"]').waitFor()
   await page.locator('[data-selector-font="true"][data-selector-highlight="true"]').waitFor()
+  assert.equal(await controls.evaluate(node => node === document.activeElement), true)
   await button('Panel Mission 2').click()
   assert.equal(await button('Start Mission 2').isDisabled(), true)
   await controls.click()
@@ -53,6 +132,9 @@ export default async function selectorTitles({ page, context, url, output }) {
   assert.ok(valueBox.x >= field.x && valueBox.x + valueBox.width < field.x + field.width - 18)
   assert.ok(valueBox.y >= field.y && valueBox.y + valueBox.height <= field.y + field.height)
   assert.equal(await inspector.inputValue(), '2')
+  await page.waitForFunction(
+    () => document.querySelector('[data-direct] canvas[hidden]')?.width === 640
+  )
   await snap('inspect')
   await button('All missions').focus()
   await page.keyboard.press('Tab')
@@ -67,9 +149,24 @@ export default async function selectorTitles({ page, context, url, output }) {
   await page.mouse.move(1, 1)
   await direct.waitFor()
   assert.equal(await rows.count(), 23)
+  assert.equal(await page.locator('canvas[data-world-scene]').count(), 0)
+  const still = page.locator('[data-direct="true"] canvas')
+  await still.waitFor()
+  report.still = await still.evaluate(canvas => {
+    const { width, height } = canvas
+    const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data
+    let lit = 0
+    for (let i = 0; i < pixels.length; i += 4) if (pixels[i] > 80) lit++
+    return { width, height, lit }
+  })
+  assert.equal(report.still.width, 640)
+  assert.equal(report.still.height, 480)
+  assert.ok(report.still.lit > 10)
   await controls.click()
   assert.equal(await direct.isVisible(), false)
   assert.equal(await rows.count(), 0, 'no covered launch targets')
+  await page.locator('[data-selector-label="Voice control names"]').waitFor()
+  await page.locator('[data-selector-label="Mission 1, Mission 2, etc."]').waitFor()
   await snap('open-controls')
   await showAllMissions(page)
   await direct.waitFor()
@@ -78,6 +175,14 @@ export default async function selectorTitles({ page, context, url, output }) {
   await page.mouse.move(1, 1)
   const cdp = await context.newCDPSession(page)
   try {
+    const { nodes } = await cdp.send('Accessibility.getFullAXTree')
+    report.accessible = nodes
+      .filter(node => node.role?.value === 'button' && /^Mission \d+$/.test(node.name?.value))
+      .map(node => [node.name.value, node.description?.value])
+    assert.deepEqual(
+      report.accessible,
+      Array.from({ length: 23 }, (_, i) => [`Mission ${i + 1}`, titles[String(i + 1)]])
+    )
     for (const [width, height, dpr] of [
       [640, 480, 1],
       [800, 600, 1],
@@ -226,6 +331,8 @@ export default async function selectorTitles({ page, context, url, output }) {
   report.blocked = blocked
   save()
   return {
+    touch: report.touch,
+    accessible: report.accessible.length,
     layouts: report.layouts.map(x => x.id),
     pixels: report.pixels,
     focus: report.focusPixels,
