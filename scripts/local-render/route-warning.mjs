@@ -161,6 +161,26 @@ export default async function ({ page, output }) {
   const aim = row.cell
   const packed =
     ((Math.round((aim.wx + 8) * 256) >>> 8) & 255) | (Math.round((-aim.wz - 8) * 256) & 65280)
+  // A turning Stone Head can cover the same pixel between aiming and
+  // releasing. Confirm the ground after capturing the camera, then record
+  // the actual release hit. Never retry a dispatched order.
+  await page.mouse.move(aim.x, aim.y)
+  await page.waitForFunction(
+    point => {
+      const s = globalThis.testScene,
+        e = { clientX: point.x, clientY: point.y },
+        p = s.pick(e)
+      return (
+        p &&
+        Math.abs(p.x - point.wx) < 0.001 &&
+        Math.abs(p.z - point.wz) < 0.001 &&
+        s.picking.pick(e) === null &&
+        !s.pickWorldObject(e)
+      )
+    },
+    aim,
+    { timeout: 5000 }
+  )
   await page.evaluate(() => {
     const canvas = document.querySelector('.world-viewport canvas.battlefield')
     canvas.addEventListener(
@@ -168,6 +188,8 @@ export default async function ({ page, output }) {
       e => {
         const w = window.testScene.world
         window.orderEvent = {
+          object: globalThis.testScene.pickWorldObject(e)?.id ?? null,
+          model: globalThis.testScene.picking.pick(e),
           trusted: e.isTrusted,
           button: e.button,
           x: e.clientX,
@@ -219,6 +241,8 @@ export default async function ({ page, output }) {
   assert.ok(pixels.compared >= 280 * 42)
   assert.equal(pixels.different, 0)
   assert.deepEqual(observed.event, {
+    object: null,
+    model: null,
     trusted: true,
     button: 0,
     x: aim.x,

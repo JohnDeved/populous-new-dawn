@@ -355,7 +355,7 @@ export function updateTooltipController(scene: GameScene, now: number) {
   if (scene.world.routeNotice && owner.routeNotice !== scene.world.routeNotice) {
     resetTooltipController(owner, state)
     owner.routeNotice = scene.world.routeNotice
-    showRouteTooltip(state, owner.routeNotice.cell, 24)
+    showRouteTooltip(state, owner.routeNotice.cell, 24, owner.routeNotice.message)
   }
   const routeActive = !!owner.routeNotice,
     sample = scene.tooltipInput,

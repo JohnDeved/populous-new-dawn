@@ -71,7 +71,7 @@ export function sound(w: World, cue: number, p: Point, owner?: number) {
   if (w.sounds.length > 128) w.sounds.shift()
   return event
 }
-export function requestTutorial(w: World, flags: number, message: number) {
+export function requestTutorial(w: World, flags: number, message: number, cell?: number) {
   const reincarnation = flags === 0x1000 && message === REINCARNATION_HINT_STRING_ID
   if (reincarnation || (flags === 0x4000000 && message === PAUSED_MANA_HINT_STRING_ID)) {
     // 004d5cf0 checks game mode and the player's site. 00499d90 filters
@@ -102,6 +102,23 @@ export function requestTutorial(w: World, flags: number, message: number) {
       hint.nativeId = -255
     }
     sound(w, 0xe3, campaignPosition(w, 'blue'))
+    return
+  }
+  // 00499f40 modes 4 and 10 use the clicked cell before a packet is
+  // submitted. They check existing history without consuming either bit.
+  if ((flags === 0x8000 && message === 597) || (flags === 0x8000000 && message === 609)) {
+    if (
+      w.manaWorld.gameFlags & 2 ||
+      w.land.landFlags & 0x6000008 ||
+      (w.messages.tutorialHistory ?? 0) & flags
+    )
+      return
+    const serial = (w.routeNotice?.serial ?? 0) + 1
+    const point = routeNoticeCell(cell)
+    w.routeNotice =
+      message === 597
+        ? { flags: 0x8000, message, serial, cell: point }
+        : { flags: 0x8000000, message, serial, cell: point }
     return
   }
   // 0x499f40 mode 9: a single transient tooltip, not tutorial history.

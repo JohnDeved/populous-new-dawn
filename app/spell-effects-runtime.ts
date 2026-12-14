@@ -1402,7 +1402,7 @@ function finishCast(
     fx.team = shaman.team
     fx.duration = Infinity
     w.stats.bridges++
-    tell(w, 'Land Bridge cast.')
+    tell(w, 'Land Bridge cast.', shaman.team === 'blue' ? 'order' : 'banner')
   } else {
     if (spell === 'flatten') {
       fx.flatten = createFlatten(w.land, nativePosition(w, p))

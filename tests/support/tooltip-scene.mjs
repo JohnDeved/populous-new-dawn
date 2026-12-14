@@ -132,9 +132,9 @@ export async function tooltipCallerFixture(t, { level = 1, prepareTarget, openin
     texture: () => ({ image: {} }),
     window: { innerWidth: 800, innerHeight: 600 },
     routeTooltipAnchor: routeTooltipApi.routeTooltipAnchor,
-    drawRouteTooltip: (canvas, _atlas, _border, screen) => {
-      canvas.submissions.push(api.ROUTE_FAILURE_TEXT)
-      return tooltipLayout(api.ROUTE_FAILURE_TEXT, screen.width, screen.height)
+    drawRouteTooltip: (canvas, _atlas, _border, screen, text = api.ROUTE_FAILURE_TEXT) => {
+      canvas.submissions.push(text)
+      return tooltipLayout(text, screen.width, screen.height)
     },
     drawTooltip: (canvas, _atlas, text, width, height) => {
       const layout = tooltipLayout(text, width, height)

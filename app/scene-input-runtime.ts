@@ -1065,7 +1065,8 @@ export function renderTooltip(scene: GameScene, metrics?: PointerFrameMetrics) {
           scene.tooltipCanvas,
           texture('hud').image as HTMLImageElement,
           texture('tooltip-border').image as HTMLImageElement,
-          screen
+          screen,
+          state.text
         ),
         anchor =
           layout &&

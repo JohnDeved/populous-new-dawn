@@ -73,6 +73,23 @@ test('normal Bridge predicate shares vehicle/dry/override rules with recovered v
           ),
           expected ? 1 : -3
         )
+        const events = []
+        const effects = {
+          cursorBlocked: () => false,
+          bridgeStart: () => ({ x: 0, y: 0 }),
+          notify(flag, message) {
+            assert.equal(this, effects)
+            events.push([flag, message])
+          },
+        }
+        assert.equal(
+          validateSpellTarget(0, flags, p, p, 12, p, terrain, true, true, effects),
+          expected ? 1 : -3
+        )
+        const warnings = []
+        if (!flags && terrain) warnings.push([0x8000, 597])
+        if (!flags && vehicle) warnings.push([0x8000000, 609])
+        assert.deepEqual(events, warnings)
       }
 })
 
@@ -139,6 +156,11 @@ test('supplied Boat and Balloon use live boarding/exit link; only seated Bridge 
     assert.equal(boardLiveVehicle(w, p, v), true)
     assert.equal(p.vehicle, v.id)
     assert.equal(spellTargetError(w, 'bridge', target)?.code, -3)
+    assert.equal(w.routeNotice, null)
+    assert.equal(cast(w, 'bridge', target), false)
+    assert.equal(w.routeNotice?.message, model === 3 ? 609 : undefined)
+    assert.equal(w.shots.bridge, 1)
+    assert.equal(p.vehicle, v.id)
     assert.equal(
       spellTargetError(
         w,
@@ -171,6 +193,22 @@ test('Bridge preserves wet/range precedence, override, alternate mode and native
     cell = ((n.y & 65535) >> 9) * 128 + ((n.x & 65535) >> 9)
   w.land.categories[cell] = rules.terrainCategoryFlags.findIndex(flags => flags & 2)
   assert.equal(spellTargetError(w, 'bridge', wet)?.message, 'Land Bridge must target dry terrain.')
+  w.shots.bridge = 1
+  u.native.flags4 |= 0x2000000
+  for (const [history, id, serial] of [
+    [0, 609, 2],
+    [0x8000, 609, 1],
+    [0x8000000, 597, 1],
+    [0x8008000, undefined, undefined],
+  ]) {
+    w.messages.tutorialHistory = history
+    w.routeNotice = null
+    assert.equal(cast(w, 'bridge', wet), false)
+    assert.equal(w.routeNotice?.message, id)
+    assert.equal(w.routeNotice?.serial, serial)
+    assert.equal(w.messages.tutorialHistory, history)
+    assert.equal(w.shots.bridge, 1)
+  }
   w.castingTribes[0].flags |= 0x80000
   assert.equal(spellTargetError(w, 'bridge', target), null)
   assert.equal(spellTargetError(w, 'bridge', wet)?.code, -3)

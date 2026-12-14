@@ -67,7 +67,14 @@ import {
 import { assignBuilder, BuilderTask } from './building-workers.ts'
 import { worshipHeadPose, worshipOrder } from './live-worship.ts'
 import { shamanOnlyWorshipWork, worshipApproach } from './worship.ts'
-import { canShamanCast, spellInRange, beginCast, landBridgeTargetAllowed } from './spell-casting.ts'
+import {
+  canShamanCast,
+  spellInRange,
+  beginCast,
+  landBridgeTargetAllowed,
+  landBridgeWarnings,
+} from './spell-casting.ts'
+import { requestTutorial } from './world-effects.ts'
 import { unitAnimationSource } from './unit-animation-source.ts'
 import { blastPersonPosition, blastPersonTargeting } from './blast-targeting.ts'
 import { cellDistanceSquared } from './native-math.ts'
@@ -844,6 +851,12 @@ export function spellTargetError(w: World, spell: Spell, p: Point) {
     if (!landBridgeTargetAllowed(w.castingTribes[0].flags, vehicle, terrainFlags))
       return {
         code: -3,
+        bridge: {
+          cell: ((target.x >>> 8) & 254) | (target.y & 0xfe00),
+          vehicle,
+          terrainFlags,
+          flags4: owner?.flags4 ?? 0,
+        },
         message:
           terrainFlags & 2
             ? 'Land Bridge must target dry terrain.'
@@ -1000,6 +1013,17 @@ export function cast(
   }
   const shaman = w.units.find(u => u.team === 'blue' && canOrder(u) && isShaman(u))!
   if (error) {
+    // Hover and approach are pure. Only a release with a shot available
+    // submits the warnings, and never changes the last ordinary order.
+    if (error.bridge && !(w.manaWorld.gameFlags & 32)) {
+      const { cell, vehicle, flags4, terrainFlags } = error.bridge
+      if (!(w.castingTribes[0].flags & 0x80000))
+        landBridgeWarnings(terrainFlags, vehicle, flags4, (flags, id) =>
+          requestTutorial(w, flags, id, cell)
+        )
+      if (!w.routeNotice) tell(w, error.message, 'order')
+      return false
+    }
     if (
       error.code === -2 &&
       canApproach(w, spell) &&
