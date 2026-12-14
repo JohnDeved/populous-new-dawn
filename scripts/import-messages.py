@@ -45,6 +45,10 @@ hud_tooltips = {
     754: 'Buildings Panel: Available buildings.',
     755: 'Spells Panel: Available spells.',
     756: 'Follower Panel: Shows your Followers and their tasks.',
+    758: 'Commandee Toggle: Toggle between on-screen or global Followers.',
+    **{number: name + ': {}select one. Ctrl+{}select 5. Shift+{}select all.'
+       for number, name in enumerate(('Total Followers (%d of %d)', 'Braves', 'Warriors',
+                                      'Firewarriors', 'Preachers', 'Spies'), 761)},
     768: 'Hut: {}select. |}zoom to Huts.',
     769: 'Guard Tower: {}select. |}zoom to Guard Towers.',
     770: 'Warrior Training Hut: {}select. |}zoom to Warrior Training Huts.',

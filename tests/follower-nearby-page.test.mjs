@@ -20,6 +20,8 @@ test('actual HFX875 Page activation requests follower mode instead of opening ov
   control.props.onClick?.(input)
   assert.deepEqual(calls, ['nearby'])
   assert.equal(control.props['aria-label'], 'Nearby followers')
+  assert.equal(control.props['data-tooltip-hud'], 'nearby')
+  assert.equal(control.props.title, undefined)
 })
 
 test('all four native follower mode frames are available without placeholder artwork', () => {
@@ -92,6 +94,7 @@ test('Page ready/modal/load/owner gates reject arming and recheck ownership at r
   for (const overrides of [{ ready: false }, { menu: true }, { selectorOpen: true }, { startup: 'choice' }]) {
     const { calls, page } = fixture(overrides), control = page.render().props
     assert.equal(control.disabled, true)
+    assert.equal(control['data-tooltip-hud'], undefined)
     control.onPointerDown(nearbyEvent())
     control.onPointerUp(nearbyEvent())
     assert.deepEqual(calls, [])

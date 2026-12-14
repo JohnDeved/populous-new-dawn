@@ -319,14 +319,20 @@ def run(executable, inputs, case, *, balanced=False):
     # language table. Layout and actual glyphs are a separate probe.
     tabs = []
     buildings_help = []
+    followers_help = []
     spells_help = []
     if balanced or case == 'click' or case == [(0xd2, 0)]:
         formatted = []
 
         def capture_text(machine, address, size, data):
             sp = machine.reg_read(UC_X86_REG_ESP)
-            assert read(sp) == 0x44d526
-            formatted.append(read(sp + 12))
+            if address == 0x4539a0:
+                assert read(sp) == 0x44d5d2
+                assert (read(sp + 4), read(sp + 8)) == (0x68b6a1, 0x202c000)
+                formatted.append((761, read(sp + 12), read(sp + 16)))
+            else:
+                assert read(sp) == 0x44d526
+                formatted.append(read(sp + 12))
             write(0x68b6a1, 'HH', 65, 0)
             machine.reg_write(UC_X86_REG_EAX, 1)
             machine.reg_write(UC_X86_REG_EIP, read(sp))
@@ -357,6 +363,33 @@ def run(executable, inputs, case, *, balanced=False):
         for slot, x, y, text in controls:
             results = tabs if y == 98 else buildings_help
             results.append(check_help(slot, x, y, text))
+        if case == [(0xd2, 0)]:
+            followers_help.append(check_help(10, 17, 130, 758))
+            for populated in (False, True):
+                for index, model in enumerate((2, 3, 6, 4, 5)):
+                    slot = 12 + index
+                    control = 0x68452c + slot * 0x71
+                    assert read(control + 0x63) == model
+                    write(0x89dbef + 2 * model, 'h', int(populated))
+                    call(0x4a1170, control)
+                    assert read(control + 8) == int(populated)
+                    text = 762 + index if populated else None
+                    followers_help.append(check_help(slot, 23 + index * 16, 170, text))
+
+            # The total checks the format string before calling the formatter.
+            # Provide a real UTF-16 pointer for this ID and supply meter inputs.
+            language = (executable.parent / 'language/lang00.dat').read_bytes()
+            assert hashlib.sha256(language).hexdigest() == 'e826c478746d666a3ea9ea36cb7804d1d226d5f83084230987b1de293066cf7d'
+            template = language.decode('utf-16le').split('\0')[761]
+            cpu.mem_write(0x202c000, (template + '\0').encode('utf-16le'))
+            write(0x972ba8 + 761 * 4, 'I', 0x202c000)
+            cpu.hook_add(UC_HOOK_CODE, capture_text, begin=0x4539a0, end=0x4539a0)
+            for current, capacity in ((7, 12), (1, 1), (0, 0), (14, 26), (16, 41)):
+                pointer(17, 130, 0)
+                write(0x5cae94, 'II', capacity, current)
+                args = (761, max(0, current - 1), max(0, capacity - 1))
+                followers_help.append(dict(check_help(11, 7, 170, args),
+                                           current=current, capacity=capacity))
         if case == 'click':
             for slot in range(24, 31):
                 buildings_help.append(check_help(slot, *building_center(slot), None))
@@ -430,7 +463,8 @@ def run(executable, inputs, case, *, balanced=False):
             spells_help.append(dict(model=model, **check_help(38, 48, 452, text)))
             write(0x96071e + model, 'B', 0)
     return dict(before=before, after=after, matches=matches, actions=actions, requests=requests,
-                tabs=tabs, buildings_help=buildings_help, spells_help=spells_help,
+                tabs=tabs, buildings_help=buildings_help, followers_help=followers_help,
+                spells_help=spells_help,
                 feedback=feedback, questions=questions)
 
 

@@ -42,7 +42,7 @@ export function pageNearby(scene, overrides = {}) {
       setNearbyPressed: value => { pressed = value },
       setMenu: () => {}, setSelectorOpen: () => {}, useCallback: callback => callback, ...overrides,
     }
-  const names = ['clearNearbyPress', 'cancelNearbyInput', 'openMenu', 'closeMenu', 'openSelector', 'currentNearbyScene', 'releaseNearbyPress', 'nearbyControl']
+  const names = ['clearNearbyPress', 'cancelNearbyInput', 'openMenu', 'closeMenu', 'openSelector', 'currentNearbyScene', 'releaseNearbyPress', 'nearbyDisabled', 'nearbyControl']
   const bodies = names.map(name => pageNode(node =>
     (ts.isFunctionDeclaration(node) && node.name?.text === name) ||
     (ts.isVariableStatement(node) && node.declarationList.declarations.some(declaration => declaration.name.getText(pageSource) === name))

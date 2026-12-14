@@ -309,7 +309,14 @@
     "772": "Spy Training Hut: {}select. |}zoom to Spy Training Huts.",
     "773": "Firewarrior Training Hut: {}select. |}zoom to Firewarrior Training Huts.",
     "774": "Boat House: {}select. |}zoom to Boat Houses.",
-    "775": "Balloon Hut: {}select. |}zoom to Balloon Huts."
+    "775": "Balloon Hut: {}select. |}zoom to Balloon Huts.",
+    "758": "Commandee Toggle: Toggle between on-screen or global Followers.",
+    "761": "Total Followers (%d of %d): {}select one. Ctrl+{}select 5. Shift+{}select all.",
+    "762": "Braves: {}select one. Ctrl+{}select 5. Shift+{}select all.",
+    "763": "Warriors: {}select one. Ctrl+{}select 5. Shift+{}select all.",
+    "764": "Firewarriors: {}select one. Ctrl+{}select 5. Shift+{}select all.",
+    "765": "Preachers: {}select one. Ctrl+{}select 5. Shift+{}select all.",
+    "766": "Spies: {}select one. Ctrl+{}select 5. Shift+{}select all."
   },
   "window": [
     591,

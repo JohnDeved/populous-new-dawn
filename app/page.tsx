@@ -1075,14 +1075,16 @@ export default function Home() {
     clearNearbyPress()
     if (scene && scene === currentNearbyScene()) scene.requestNearbyFollowers()
   }
+  const nearbyDisabled =
+    !ready ||
+    startup !== 'playing' ||
+    menu ||
+    selectorOpen ||
+    !!world.inputMask ||
+    !!(world.manaWorld.gameFlags & 32)
   const nearbyControl = {
-    disabled:
-      !ready ||
-      startup !== 'playing' ||
-      menu ||
-      selectorOpen ||
-      !!world.inputMask ||
-      !!(world.manaWorld.gameFlags & 32),
+    disabled: nearbyDisabled,
+    'data-tooltip-hud': nearbyDisabled ? undefined : 'nearby',
     onPointerDown: (event: PointerEvent<HTMLButtonElement>) => {
       const scene = currentNearbyScene()
       if (event.button !== 0 || !scene || event.currentTarget.disabled) return
@@ -1633,10 +1635,13 @@ export default function Home() {
             className="nearby-followers-button"
             aria-label="Nearby followers"
             aria-pressed={nearby}
-            title="Nearby followers · Limit counts and selection to the camera area"
+            aria-describedby="nearby-hud-instructions"
             {...nearbyControl}
           >
             <HudSprite id={875 + Number(nearby) * 2 + Number(nearbyPressed)} />
+            <span id="nearby-hud-instructions" hidden>
+              Limit counts and selection to the camera area.
+            </span>
           </button>
           <button
             className="portrait"
@@ -1678,7 +1683,8 @@ export default function Home() {
           <button
             className="population-button"
             aria-label="Select follower"
-            title="Select follower · Shift: all · Ctrl: five · Right-click: focus next"
+            aria-describedby="follower-hud-instructions"
+            data-tooltip-hud="population"
             {...followerControl(0)}
           >
             <PopulationMeter
@@ -1691,7 +1697,8 @@ export default function Home() {
             <button
               key={u.kind}
               aria-label={`Select ${u.kind}`}
-              title={`${u.label} · Shift: all · Ctrl: five · Right-click: focus next`}
+              aria-describedby={u.enabled ? 'follower-hud-instructions' : undefined}
+              data-tooltip-hud={u.enabled ? u.kind : undefined}
               disabled={!u.enabled}
               aria-pressed={selected.length > 0 && selected.every(s => s.kind === u.kind)}
               {...followerControl(nativeUnitModel(u.kind))}
@@ -1705,6 +1712,10 @@ export default function Home() {
             </button>
           ))}
         </section>
+        <span id="follower-hud-instructions" hidden>
+          Click to select one. Ctrl selects five. Shift selects all. Right-click to focus the next
+          follower.
+        </span>
         <ManaMeter tribe={world.manaTribes[0]} world={world.manaWorld} />
         <section
           className={`command-dock${tab === 'followers' ? ' followers-dock' : ''}`}

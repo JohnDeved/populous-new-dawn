@@ -226,3 +226,39 @@ same two tower IDs return. The new scene starts with no tower cursor.
 Two more right presses must start at the nearest tower and visit the other.
 The existing panel eligibility rules still apply. The camera test does
 not establish original panel rendering for the other building types.
+
+## Follower controls (#457, #60)
+
+In Mission 10 at 1024×768, hover the globe, total or an occupied class.
+At `cebdab79a` these had browser titles and no game help. The five active
+controls now use the same bitmap window as the tabs. Empty classes stay
+silent. The shared accessible instructions retain right-click focus.
+
+Run `python -B scripts/check-native-hud-insert.py <extracted-game>/d3dpoptb.exe`
+with the identities above. In the Mission 1 release case 0044b130 requests
+758 for slot 10. Supply zero then one for each model count and call
+[004a1170](../generated/004a1170.c). Slots 12–16 have models 2, 3, 6, 4,
+5 in that order. Empty slots request nothing. Occupied slots request
+762–766 through 0055b5c0, including Firewarriors before Preachers.
+
+Slot 11 reads the English template at 761 before the formatter call.
+The probe supplies the real UTF-16 string there. At 004539a0, return
+0044d5d2, the arguments after the destination and template are the global
+current and maximum counts, each reduced by one with a zero floor.
+[004a0800](../generated/004a0800.c) assigns 005cae94 from 0041b330 and
+005cae98 from 0041b380 and uses the latter as the meter numerator.
+The probe supplies the two globals directly and intercepts the formatter.
+In particular 16 and 41 produce arguments 15 and 40. The browser uses its
+existing global meter counts, including when displaying nearby counts.
+This does not verify how the original computes population or capacity.
+
+Use the scoped importer above for 758 and 761–766. Run
+`scripts/check-native-tooltip-layout.py <extracted-game>/d3dpoptb.exe --hud-followers`
+to check seven sizes with four distinct supplied total pairs. The layout
+probe substitutes the observed arguments. It compares original glyph
+submissions and composited atlas pixels, with final native rasterization
+intercepted. Run `scripts/local-render/follower-guidance.mjs` via the local
+harness for Mission 10. It checks placement, pixels, mouse symbols, spoken
+text and dismissal for five active controls. Firewarrior and Spy are empty
+in this opening. Their populated views have native and controller coverage
+only. Portrait, tasks, selection rules and other languages remain separate.
