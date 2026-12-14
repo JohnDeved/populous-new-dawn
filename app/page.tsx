@@ -30,6 +30,7 @@ import type { WorshipHudGeometry } from './worship-acquisition-layout.ts'
 
 import { MinimapFrame } from './minimap-frame-view'
 import {
+  memo,
   useCallback,
   useEffect,
   useRef,
@@ -64,7 +65,7 @@ import { overviewShortcut, quickCameraAction, quickCameraTarget } from './quick-
 import { isAngelCameraShortcut } from './angel-camera.ts'
 import { WorldSelector } from './world-selector'
 import { OriginalMainMenu } from './original-main-menu'
-import { OriginalPauseMenu } from './original-pause-menu'
+import { MenuText, OriginalPauseMenu } from './original-pause-menu'
 import { OriginalPauseStatus } from './original-pause-status'
 import { pauseStatusLayout } from './pause-status-layout'
 import { SpellTestMenu } from './spell-test-menu'
@@ -120,6 +121,11 @@ import { rightClickSpellCharging, spellChargingCommand } from './spell-charging'
 import { nativeUnitModel } from './unit-kinds'
 import { missionComputerTribes, missionNumbers, tutorialLevel } from './mission-data'
 import { teamForTribe, type TribeTeam } from './world-types'
+
+// Keep the fixed glyph runs independent of simulation updates.
+const AdviceText = memo(MenuText)
+const screenAdvice = ['Use a larger screen', 'with a keyboard', 'and mouse.']
+
 // Building-panel model 17 (#1010): a player-local marker, not a wood-built hut.
 const GUARD_POST = {
   name: 'Guard Post',
@@ -1470,16 +1476,32 @@ export default function Home() {
       <div className="world-vignette" />
       {desktopNotice && (
         <aside className="desktop-recommendation">
-          <span className="brand-rune">⟡</span>
-          <h2>A world worth a bigger screen.</h2>
-          <p>For the best experience, play on a desktop monitor with a keyboard and mouse.</p>
+          <p id="screen-advice">
+            <span className="game-a11y-status">{screenAdvice.join(' ')}</span>
+            {screenAdvice.map(line => (
+              <span className="advice-line" key={line} aria-hidden="true">
+                <AdviceText
+                  text={line}
+                  ready={!!frontendAssets?.ingame.fonts}
+                  highlighted={false}
+                />
+              </span>
+            ))}
+          </p>
           <button
-            className="primary-button"
+            aria-label="Continue anyway"
+            aria-describedby="screen-advice"
             onClick={() => {
               setDesktopNotice(false)
             }}
           >
-            Continue anyway <span>↗</span>
+            <span className="advice-line">
+              <AdviceText
+                text="Continue anyway"
+                ready={!!frontendAssets?.ingame.fonts}
+                highlighted
+              />
+            </span>
           </button>
         </aside>
       )}

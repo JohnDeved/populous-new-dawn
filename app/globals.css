@@ -152,7 +152,23 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,s
 .loading-recovery button:hover{background:#303030}
 .loading-recovery-note{color:#aaa;font-size:11px;margin-top:12px}
 
-@media(max-width:900px){.desktop-recommendation{position:absolute;inset:0;z-index:30;background:#202b25f5;color:#e9dcbb;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:35px;gap:24px}.loading-world{z-index:31}.desktop-recommendation p{max-width:360px;line-height:1.7}.desktop-recommendation .brand-rune{font-size:60px}.controls-footer>span{display:none}}
+/* Browser guidance over the battlefield. At 640×480 the menu rows start at
+   y=159, 189, 219 and 279. Keep a 44px target and let short windows scroll. */
+@media(max-width:900px){
+  .desktop-recommendation{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:23px;padding:8px 8px 13px;overflow:auto;text-align:center;background:#0009;color:#fff1bb}
+  .desktop-recommendation p,.desktop-recommendation button{flex:none}
+  .desktop-recommendation p{width:100%}
+  .desktop-recommendation .advice-line{display:block;position:relative;height:30px}
+  .desktop-recommendation button{width:253px;height:44px;padding:7px 0}
+  .desktop-recommendation button:not(:hover,:focus-visible,:active) .advice-line{opacity:calc(170 / 255)}
+  .desktop-recommendation button:focus-visible{outline:1px solid #fff1bb;outline-offset:1px;background:#201a0870}
+  .loading-world{z-index:31}
+  .controls-footer>span{display:none}
+}
+@media(max-width:291px){
+  .desktop-recommendation button{width:100%}
+  .desktop-recommendation .advice-line{transform:scale(.8)}
+}
 .campaign-messages{position:absolute;left:var(--side);top:0;z-index:5;pointer-events:none}.campaign-messages details{pointer-events:auto;position:absolute;left:0;width:var(--message-width,32px)}.campaign-messages details[open]{width:var(--campaign-message-width)}.campaign-messages summary{list-style:none;cursor:pointer;box-sizing:border-box;width:var(--message-width,32px);height:var(--message-height);position:relative}.campaign-messages summary::-webkit-details-marker{display:none}
 
 /* Browser flyby shortcut. Use the same three HFX button states as the dialog. */

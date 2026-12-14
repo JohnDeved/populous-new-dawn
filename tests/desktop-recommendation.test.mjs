@@ -9,18 +9,42 @@ const advisory = pageNode(node => ts.isJsxElement(node) &&
     attribute.name?.getText(pageSource) === 'className' &&
     attribute.initializer?.text === 'desktop-recommendation'))
 
+const screenAdvice = evaluatePage(
+  pageNode(node => ts.isVariableDeclaration(node) && node.name.getText(pageSource) === 'screenAdvice')
+    .initializer.getText(pageSource), {}
+)
+
 function fixture(paused) {
   let world = { paused, inputMask: 0, manaWorld: { gameFlags: 0 }, castingTribes: [{ flags: 0 }] }
   let notice = true
   const scene = { world, cancelNearbyFollowers() {}, setModalSuspended(value) { this.modalSuspended = value } }
   const store = { getWorld: () => world, change: action => action(world) }
   const page = pageNearby(scene, { store })
-  const render = () => evaluatePage(advisory.getText(pageSource), {
+  const render = (frontendAssets = null) => evaluatePage(advisory.getText(pageSource), {
     store, setDesktopNotice: value => { notice = value },
+    AdviceText: 'AdviceText', frontendAssets, screenAdvice,
   })
   const dismiss = () => render().children.find(child => child?.type === 'button').props.onClick()
-  return { page, scene, store, dismiss, get notice() { return notice }, replace(next) { world = next } }
+  return { page, scene, store, render, dismiss, get notice() { return notice }, replace(next) { world = next } }
 }
+
+test('screen advice retains its accessible description and uses the prepared in-game font', () => {
+  const { render } = fixture(true)
+  for (const fonts of [true, false]) {
+    const [copy, action] = render({ fonts: !fonts, ingame: { fonts } }).children
+    const [description, rows] = copy.children
+    const [label] = action.children[0].children
+    assert.equal(action.props['aria-describedby'], copy.props.id)
+    assert.equal(action.props['aria-label'], 'Continue anyway')
+    assert.equal(label.props.text, action.props['aria-label'])
+    assert.equal(description.children[0], 'Use a larger screen with a keyboard and mouse.')
+    assert.equal(rows.map(row => row.children[0].props.text).join(' '), description.children[0])
+    for (const run of [...rows.map(row => row.children[0]), label]) {
+      assert.equal(run.type, 'AdviceText')
+      assert.equal(run.props.ready, fonts)
+    }
+  }
+})
 
 for (const paused of [false, true]) {
   test(`advisory dismissal and repeated activation preserve the ${paused ? 'paused' : 'running'} world`, () => {

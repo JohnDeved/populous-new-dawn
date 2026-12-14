@@ -214,3 +214,27 @@ The existing recovery and save-failure scenarios still own durable save/load,
 lookup races and asynchronous failures. This authored supplement has not yet run;
 the current cloud runtime blocks local browser execution, so rendered acceptance
 remains pending in a supported environment. No existing hosted gate is changed.
+
+## Small-screen browser guidance (#457)
+
+The browser recommendation at widths up to 900 CSS pixels is specific to
+playing on the web. It has no known original message ID or native dialog.
+It used to obscure the battlefield with a green sheet, decorative symbol,
+headline and a rectangular button. The replacement uses the same prepared
+F00T9 bank, integer advances and centered foreground as the in-game menu above.
+At 640×480 the three lines start at y=159, 189 and 219. The action starts at
+y=279. Normal alpha is 170/255 and the highlighted action uses full opacity.
+
+The browser dims the still-visible battlefield for contrast. A 44px hit area,
+keyboard outline, accessible description, scrolling on short windows, reduced
+scale below 292px wide and the shared missing-font fallback support smaller
+displays. Loading recovery remains above the recommendation. Dismissal only
+hides the advice, preserving the existing simulation and pause ownership.
+
+Run `scripts/local-render/screen-advice.mjs` with the local render harness.
+It opens Mission 1 through All missions, checks the 901/900 transition,
+verifies each source rectangle and tests the action against the opaque atlas
+pixels at DPR 1 and 2. A second fresh profile fails the first landscape request
+to exercise Try again and a third blocks the pause font to exercise text
+fallback. These checks cover browser composition. They do not establish native
+timing, palette changes or a native equivalent of the advice.
