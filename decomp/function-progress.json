@@ -7764,16 +7764,22 @@
     {
       "address": "0048cc60",
       "status": "partial",
-      "scope": "Enable combat mode in the authored Mission 1 opening through opcode 1204",
+      "scope": "Bind Mission 1 combat mode (1204) and the Blue site flag in Missions 10, 15 and 22 (1193)",
       "sources": [
         "app/campaign-command-runtime.ts",
-        "app/original-script.json"
+        "app/original-script.json",
+        "app/campaign-runtime.ts",
+        "app/world-initialization.ts",
+        "app/game-store.ts"
       ],
       "evidence": [
         "decomp/generated/0048cc60.c",
-        "tests/game.test.mjs"
+        "tests/game.test.mjs",
+        "scripts/check-native-shaman-notice.py",
+        "tests/shaman-notice.test.mjs",
+        "decomp/research/shaman-reincarnation-notice.md"
       ],
-      "limits": "Native case 0xb0 with operand 1023 sets bit 0x40. Actual opening state and supplied ON/OFF command controls separate neighboring bits and the earlier 1109 opcode. No native script pointer, authored OFF case, later combat outcomes or whole interpreter parity."
+      "limits": "Case 0xb0 with 1023 sets bit 0x40 in Mission 1. Supplied ON/OFF controls separate adjacent bits and 1109. Case 0xa5 sets Blue flag 0x10000 independently of the issuer. The browser binds the queued opening command. Native map reveal, site reactivation and full script execution remain open."
     },
     {
       "address": "0048ea80",

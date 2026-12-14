@@ -130,3 +130,63 @@ test('an unreplaceable full queue consumes only the hint opportunity', () => {
   assert.equal(w.messages.tutorialHistory, 0x1000)
   assert.deepEqual([w.messages.slots, w.messages.nextSerial, w.sounds, w.cosmeticRandom], before)
 })
+
+for (const [mission, issuer] of [
+  [10, 3],
+  [15, 2],
+  [22, 1],
+]) {
+  test(`Mission ${mission} disables the Blue site hint across Save, Load and Restart`, async () => {
+    const store = createGameStore({ write: async () => true })
+    store.startMission(mission)
+    const verify = w => {
+      assert.equal(w.castingTribes[0].flags & 0x10000, 0x10000)
+      assert.equal(w.castingTribes[issuer].flags & 0x10000, 0)
+      assert.ok(!w.campaignAIs[issuer].pendingCommands.some(c => c.opcode === 1193))
+      const before = structuredClone([w.messages, w.sounds, w.randomState, w.cosmeticRandom])
+      dispatch(w)
+      assert.deepEqual([w.messages, w.sounds, w.randomState, w.cosmeticRandom], before)
+    }
+    verify(store.getWorld())
+    assert.ok(await store.saveCheckpoint())
+    assert.ok(store.loadCheckpoint())
+    verify(store.getWorld())
+    store.restart()
+    verify(store.getWorld())
+  })
+}
+
+test('Load consumes a pending Blue site command only on the current checkpoint clone', async () => {
+  let saved
+  const writer = createGameStore({
+    write: async (_, data) => {
+      saved = data
+      return true
+    },
+  })
+  writer.startMission(22)
+  const w = writer.getWorld()
+  w.castingTribes[0].flags = 0x80
+  const pending = [
+    { opcode: 1109, args: [] },
+    { opcode: 1193, args: [] },
+    { opcode: 1110, args: [] },
+  ]
+  w.campaignAIs[1].pendingCommands = pending
+  assert.ok(await writer.saveCheckpoint())
+  const reader = createGameStore({
+    read: async () => ({ checkpoint: saved, completed: [], incompatible: false }),
+    write: async () => assert.fail('Load must leave durable data untouched'),
+  })
+  assert.ok(await reader.restoreCheckpoint())
+  for (let i = 0; i < 2; i++) {
+    assert.ok(reader.loadCheckpoint())
+    const copy = reader.getWorld()
+    assert.equal(copy.castingTribes[0].flags, 0x10080)
+    assert.deepEqual(copy.campaignAIs[1].pendingCommands, [pending[0], pending[2]])
+    dispatch(copy)
+    assert.equal(notice(copy), undefined)
+    assert.equal(saved.world.castingTribes[0].flags, 0x80)
+    assert.deepEqual(saved.world.campaignAIs[1].pendingCommands, pending)
+  }
+})

@@ -8,6 +8,7 @@ import { revealExploredLand } from './terrain-exploration.ts'
 import type { Point, Shrine, Vehicle, World } from './world-types.ts'
 import { addBuilding } from './construction-runtime.ts'
 import {
+  applyBlueSiteCommands,
   campaignPosition,
   withCampaignTribe,
   rebuildConstructionBuildings,
@@ -507,6 +508,7 @@ export function createWorld(missionNumber = 1, capacityMode: CapacityMode = 'cla
     captive.inside = prison.id
   }
   const restoredOpening = [3, 5, 8, 9].includes(missionNumber)
+  applyBlueSiteCommands(w)
   for (let tribe = 1; tribe < w.campaignAIs.length; tribe++)
     if (w.campaignAIs[tribe])
       withCampaignTribe(w, tribe, ai => {

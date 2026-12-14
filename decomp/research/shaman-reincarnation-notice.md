@@ -9,7 +9,7 @@ message with a single OK button. The opening mission message stays available.
 Run `python -B scripts/check-native-shaman-notice.py GAME/d3dpoptb.exe`
 with Python 3.13.14 and Unicorn 2.1.4. The checked PE SHA-256 is
 `3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f`.
-The 16 cases follow [004d5cf0](native-tribe-controls/004d5cf0.retained.c)
+The 19 cases follow [004d5cf0](native-tribe-controls/004d5cf0.retained.c)
 through 00499d90 and the original message allocator. The probe observes
 the request at entry and continues executing the dispatcher.
 
@@ -38,24 +38,40 @@ audibility or full campaign execution. The ordinary browser path has no
 native recording playback mode. Full queue replacement without an aged
 standard slot retains the browser's safe refusal after recording history.
 
-## Prison exception
+## Levels without a Blue site
 
-The [Mission 15 Prison](mission15-prison.md) suppresses this hint.
-Two cases supply the authored Prison and Shaman records 168 and 169
-in the same cell. [00419880](../generated/00419880.c) follows the actual
-[adjacent-building lookup](../generated/0040a3f0.c), enters state 42 and
-sets tribe flag `0x10000`. Unit initialization and map reveal are intercepted.
-Supply the Lightning handoff from state 42 to 3 with attacker 2. The
-original death handler makes no hint request, slot, random draw or chime.
-Clearing just the flag in the control restores 593 and cue 227. This
-isolates the site condition without replaying the complete native mission.
+The [Prison](mission15-prison.md) alone does not determine eligibility.
+With the supplied Mission 15 records 168 and 169, execute one fresh Blue
+loader iteration from 0042b446. The [adjacent-building lookup](../generated/0040a3f0.c)
+inside [00419880](../generated/00419880.c) detects model 19, enters state
+42 and sets `0x10000`. The loader clears the bit again at 0042b46b.
+Unit initialization and map reveal are intercepted.
 
-The browser stores Prison occupancy on the unit. Its forced Lightning
-handoff preserves previous state 42 when the unit leaves the building.
-The death caller uses that transition for this hint only. The captive
-death sound, kill credit, respawn bookkeeping and rescue logic stay
-unchanged. Run `node --test tests/mission15-captive-death-cue.test.mjs`
-for the authored timeout through turn 5422 and the following 20 turns.
+The probe then runs [0048cc60](../generated/0048cc60.c) on each original
+`1006, 1193` pair below. The command at 0048e1f7 sets the bit on **Blue**
+even when an opponent runs it. It advances the script cursor past the pair
+and leaves the opponent's flags unchanged. These are zero-based word offsets
+of 1193 within `levels/` files checked by SHA-256 in the probe.
+
+| Mission | Active issuer | Script | Word |
+| --- | --- | --- | --- |
+| 10 | Matak | `cpscr059.dat` | 11 |
+| 15 | Chumara | `cpscr075.dat` | 11 |
+| 22 | Dakini | `cpscr064.dat` | 182 |
+
+None of those commands permits 593 on a supplied ordinary death. With the
+same Lightning handoff from 42 to 3 and attacker 2, Mission 15 also makes
+no request, slot, random draw or chime. Omitting just that command after
+the loader clear restores 593 and cue 227. These cases isolate the command
+and death paths. They do not execute an entire native mission or rescue.
+
+The browser consumes only this zero-argument command from the turn-zero
+queue on world creation or on the working copy of a current checkpoint.
+It keeps unrelated pending commands in order. The shared tribe flags
+also gate Armageddon stone descent. The site reveal, respawn bookkeeping,
+rescue and end-of-level rules are outside this change. Run
+`node --test tests/mission15-captive-death-cue.test.mjs` for the authored
+timeout through turn 5422 and the following 20 turns.
 
 ## Live replay
 

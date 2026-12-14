@@ -21,6 +21,7 @@ import { restoreCapacityPolicy } from './capacity-policy.ts'
 import { rebuildSecondaryLists } from './secondary-effects.ts'
 import { restoreSecondaryEffects } from './hut-smoke-runtime.ts'
 import { createWorld, SPELLS, syncLandscapeObjects, type World } from './model.ts'
+import { applyBlueSiteCommands } from './campaign-runtime.ts'
 import { missionNumbers, missionObjectTribes, tutorialLevel } from './mission-data.ts'
 import { positionDistance } from './native-math.ts'
 import { nativeSpellRange } from './spell-casting.ts'
@@ -72,6 +73,7 @@ export function migrateCheckpoint(world: World) {
   if (world.routeNotice && routeNoticeCell(world.routeNotice.cell) === undefined)
     delete world.routeNotice.cell
   restoreCapacityPolicy(world)
+  applyBlueSiteCommands(world)
   discardInvalidResidents(world)
   restoreSecondaryEffects(world)
   for (const shrine of world.shrines)

@@ -1,17 +1,18 @@
 """Exercise the local Shaman death notice in the supplied executable.
 
-Usage: python scripts/check-native-shaman-notice.py GAME/d3dpoptb.exe
+Usage: python scripts/check-native-shaman-notice.py GAME/d3dpoptb.exe (levels/ with stock 059, 064, 075)
 004d5cf0 calls the real 00499d90 and slot allocator. Supply effect allocation,
 terrain and unrelated bookkeeping. Observe audio and modal calls at entry.
 Advance the presentation timer explicitly, without wall-clock or drawing claims.
 """
+import hashlib
 import json
 import struct
 import sys
 from pathlib import Path
 
 from unicorn import UC_HOOK_CODE
-from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP
+from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EDI, UC_X86_REG_EIP, UC_X86_REG_ESP
 from decomp import native_cpu
 
 cpu, _ = native_cpu(Path(sys.argv[1]))
@@ -67,11 +68,41 @@ for address in (0x4ed8a0, 0x4ed6f0, 0x4ed640, 0x4ee470, 0x44e940, 0x44f980, 0x4e
                 0x4edcf0, 0x4ffb90, 0x4af440, 0x4af630, 0x4afac0, 0x44ff80):
     cpu.hook_add(UC_HOOK_CODE, intercept, begin=address, end=address)
 
+# Verified turn-zero DO words and the executing opponent. Run just this
+# command, without claiming native execution of the complete script.
+commands = {
+    'mission10': (3, 59, 11, 'd37b2af43edc9adb7b7d5b53cdba13b85967ac2c57c0f9fe87e9b0df31cb5a2f'),
+    'mission15': (2, 75, 11, 'c9c1f0c79da1bbb6153f1ca76103a9eb4723e5d740a3db8cc1f302ebb6fb217a'),
+    'mission22': (1, 64, 182, '741f7a2aa5bdb82f993b0e4cd9692b6b8bf6b4f5b188cb206a1fa9e15565e26c'),
+}
+tribe = 0x89d1c8
+
+
+def run_command(mission):
+    owner, number, word, expected = commands[mission]
+    data = (Path(sys.argv[1]).parent / 'levels' / f'cpscr{number:03d}.dat').read_bytes()
+    assert hashlib.sha256(data).hexdigest() == expected
+    assert struct.unpack_from('<HH', data, (word - 1) * 2) == (1006, 1193)
+    script, code = 0x2007000, 0x200b000
+    cpu.mem_write(code, data[:8192])
+    pc = script + 0x3104
+    write(pc, 'I', code + (word - 1) * 2)
+    opponent = tribe + owner * 0xc65
+    write(opponent + 0x93d, 'I', 0x40)
+    assert read(tribe + 0x93d, 'I') == 0
+    call(0x48cc60, opponent, script)
+    assert cpu.reg_read(UC_X86_REG_EAX) == 1
+    assert read(pc, 'I') == code + (word + 1) * 2
+    assert read(opponent + 0x93d, 'I') == 0x40
+    assert read(tribe + 0x93d, 'I') == 0x10000
+
+
 gates = {
     'noHints': (0x89c66d, 8), 'game2': (0x89d17c, 2), 'land8': (0x89c661, 8),
     'land25': (0x89c664, 2), 'land26': (0x89c664, 4), 'playback': (0x98f746, 16),
 }
-for mode in ('expiry', 'close', 'repeat', 'delay', 'noSite', 'enemy', 'seen', 'prior', 'prison', 'prisonControl', *gates):
+for mode in ('expiry', 'close', 'repeat', 'delay', 'noSite', 'enemy', 'seen', 'prior',
+             'prison', 'prisonControl', *commands, *gates):
     sounds.clear()
     requests.clear()
     popups.clear()
@@ -99,7 +130,7 @@ for mode in ('expiry', 'close', 'repeat', 'delay', 'noSite', 'enemy', 'seen', 'p
         if mode in ('prison', 'prisonControl'):
             # Mission 15 records 168 (Prison) and 169 (blue Shaman). Supply
             # their shared cell and let 00419880 determine the site flag.
-            tribe, prison = 0x89d1c8, 0x2006000
+            prison = 0x2006000
             cell = 0x8a03e4 + ((0x12 << 8) | (0x74 << 1)) * 4
             write(cell, 'I', 0x200)
             write(cell + 8, 'H', 168)
@@ -113,19 +144,29 @@ for mode in ('expiry', 'close', 'repeat', 'delay', 'noSite', 'enemy', 'seen', 'p
             write(source + 0x3d, 'HHh', 29952, 4864, 405)
             write(tribe + 0x89d, 'I', source)
             write(0x96aa78, 'H', 1)
-            call(0x419880, tribe)
+            # Fresh-load iteration for Blue, including the caller's clear
+            # immediately after process_tribe_1 sets the site bit.
+            write(0x89c665, 'I', 0)
+            cpu.reg_write(UC_X86_REG_ESP, stack)
+            cpu.reg_write(UC_X86_REG_EDI, tribe)
+            cpu.emu_start(0x42b446, 0x42b46b, timeout=1000000, count=100000)
+            assert cpu.reg_read(UC_X86_REG_EIP) == 0x42b46b
             assert read(source + 0x2c, 'B') == 42
             assert read(tribe + 0x93d, 'I') == 0x10000
-            # Supply the Lightning handoff. Clear only the flag for the
-            # counterfactual, independently of previous state and attacker.
+            cpu.emu_start(0x42b46b, 0x42b478, timeout=1000000, count=10)
+            assert cpu.reg_read(UC_X86_REG_EIP) == 0x42b478
+            assert read(tribe + 0x93d, 'I') == 0
+            if mode == 'prison':
+                run_command('mission15')
+            # Supply the same Lightning handoff in both cases.
             write(source + 0x7d, 'B', 42)
             write(source + 0x2c, 'B', 3)
             write(source + 0xb0, 'B', 2)
-            if mode == 'prisonControl':
-                write(tribe + 0x93d, 'I', 0)
+        elif mode in commands:
+            run_command(mode)
         write(0x892443, 'I', link)
         call(0x4d5cf0, source)
-    count = 0 if mode in ('delay', 'noSite', 'enemy', 'game2', 'prison') else 2 if mode == 'repeat' else 1
+    count = 0 if mode in ('delay', 'noSite', 'enemy', 'game2', 'prison', *commands) else 2 if mode == 'repeat' else 1
     assert requests == [(0x1000, 593)] * count, mode
     shown = mode in ('expiry', 'close', 'repeat', 'prior', 'prisonControl')
     assert read(0x89b739, 'I') == (history | (0x1000 if shown else 0)), mode
