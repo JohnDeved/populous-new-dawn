@@ -67,22 +67,41 @@ function selectorFixture(completed) {
       return [states[index], value => {states[index] = typeof value === 'function' ? value(states[index]) : value}]
     },
     styles: new Proxy({}, {get: (_, name) => name}),
+    SelectorLabel: 'SelectorLabel',
+    useSelectorArt: () => ({}),
+    titles: {},
     WorldSelectorScene: 'WorldSelectorScene', SelectorTitle: 'SelectorTitle', SelectorTooltip: 'SelectorTooltip',
   }
   const component = Function(...Object.keys(bindings), `${selectorCode}\nreturn WorldSelector`)(...Object.values(bindings))
+  function label(node) {
+    return node.children
+      .map(child => {
+        if (typeof child === 'string') return child
+        return child?.type === bindings.SelectorLabel ? child.props.text : ''
+      })
+      .join('')
+  }
+  let voiceExample
   function visit(node) {
     if (!node || typeof node !== 'object') return
     if (Array.isArray(node)) return node.forEach(visit)
     if (node.type === 'h3' && node.props.ref) {
-      const heading = {props: node.props, name: node.children.join(''), focus(options) {
-        assert.deepEqual(options, {preventScroll: true})
-        active = this
-      }}
+      const heading = {
+        props: node.props,
+        name: label(node),
+        focus(options) {
+          assert.deepEqual(options, { preventScroll: true })
+          active = this
+        },
+      }
       node.props.ref.current = heading
       mounted.add(heading)
     }
+    if (node.type === 'p' && label(node).startsWith('Voice control')) {
+      voiceExample = node.children.at(-1)?.props.text
+    }
     if (node.type === 'button') {
-      const name = node.props['aria-label'] ?? node.children.filter(child => typeof child === 'string').join('')
+      const name = node.props['aria-label'] ?? label(node)
       if (name) {
         const key = /^(?:Start|Replay) Mission/.test(name) ? 'start' : name
         if (!buttons.has(key)) buttons.set(key, {
@@ -112,6 +131,9 @@ function selectorFixture(completed) {
   render()
   return {
     launches,
+    get voiceExample() {
+      return voiceExample
+    },
     get selected() {return states[0]},
     get focused() {return active?.name},
     get focusProps() {return active?.props},
@@ -235,4 +257,19 @@ test('Campaign focus transfer is explicit, single-use and survives return from A
   f.click('Browser controls'); f.click('Campaign worlds')
   assert.equal(f.focused, 'Panel Mission 2', 'repeated same-view switch restores focus')
   assert.deepEqual(f.launches, [])
+})
+
+test('the voice example uses the inspected button name even for out-of-order wins', () => {
+  for (const completed of [[], [1], [2], [1, 2]]) {
+    const f = selectorFixture(completed)
+    const name = completed.includes(2) ? 'Mission 2, completed' : 'Mission 2'
+    f.click(`Panel ${name}`)
+    f.click('Browser controls')
+    f.click('All missions')
+    f.focus(name)
+    assert.equal(f.focused, name)
+    f.click('Browser controls')
+    assert.equal(f.voiceExample, name)
+    assert.deepEqual(f.launches, [])
+  }
 })

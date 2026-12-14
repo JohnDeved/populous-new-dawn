@@ -17,6 +17,7 @@ import zlib
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED = {
   "d3dpoptb.exe": "3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f",
+  "data/fenew/fehi20we.spr": "dcc45ab8bcd59f7cd07243f6cddc92b7c7d82f8999312a73076b15e8a31dac6a",
   "data/fenew/felo20we.spr": "9179950e0b53e1d27a6864ef5848af5fff95883c531b328ae3ba2889111f11ee",
   "data/fenew/fettwe.spr": "8d76fc1ef0abf454449e77ddaf6aab8b386072d6f037b1f1463a391f110656ad",
   "data/plspanel.spr": "9b3e17fd501c65c7357cb64c0c8f27ec43304da8726afa6044b642e65e50a778",
@@ -124,8 +125,11 @@ def main():
             raise ValueError('Expected 256 four-byte palette entries')
         font_frames = {}
         atlases = {}
-        for kind, path, slot in [('title', 'data/fenew/felo20we.spr', 3),
-                                 ('tooltip', 'data/fenew/fettwe.spr', 11)]:
+        fonts = [('title', 'data/fenew/felo20we.spr', 3),
+                 ('tooltip', 'data/fenew/fettwe.spr', 11)]
+        if mission == 1:
+            fonts.append(('highlight', 'data/fenew/fehi20we.spr', None))
+        for kind, path, slot in fonts:
             frames = sprites(inputs[path], palette, alpha=False)
             if len(frames) != 224:
                 raise ValueError(f'Unexpected glyph count: {path}')
@@ -142,6 +146,18 @@ def main():
                     rgba[start:start+w*4] = pixels[row*w*4:(row+1)*w*4]
                 metrics.append({'code': index + 32, 'frame': index, 'x': x, 'y': y,
                                 'width': w, 'height': h, 'advance': w})
+            if kind == 'highlight':
+                # Direct-access controls are an adaptation. Bind only the range
+                # where both banks have identical advances and cell dimensions.
+                title = provenance['fonts']['title']
+                if (cell_w, cell_h) != (title['cellWidth'], title['cellHeight']) or (
+                        metrics[:91] != title['glyphs'][:91]):
+                    raise ValueError('Selector highlight glyph positions changed')
+                provenance['highlight'] = {
+                    'source': path, 'palette': suffix, 'first': 32, 'last': 122,
+                    'usage': 'Browser actions and focus, no original direct-access list claimed',
+                    **emit('highlight-font-c.png', (width, height, rgba))}
+                continue
             definition = {'slot': slot, 'source': path, 'frameCount': len(frames),
                           'columns': 16, 'cellWidth': cell_w, 'cellHeight': cell_h,
                           'glyphs': metrics}
@@ -179,9 +195,17 @@ def main():
             'palette': bank['palette'], 'title': runtime_record(bank['title']),
             'tooltips': {key: runtime_record(value) for key, value in bank['tooltips'].items()},
             'cursor': runtime_record(bank['cursor'])}
+    # The direct-access list uses Western title glyphs on the same 16-column sheet.
+    # Limit the runtime table to the shared ASCII range, space through z.
+    font = provenance['fonts']['title']
+    runtime['titleFont'] = {
+        'columns': font['columns'], 'cellWidth': font['cellWidth'],
+        'cellHeight': font['cellHeight'],
+        'widths': [glyph['width'] for glyph in font['glyphs'][:91]]
+    }
     (args.output / 'runtime.json').write_text(json.dumps(runtime, indent=2) + '\n')
     (args.output / 'provenance.json').write_text(json.dumps(provenance, indent=2) + '\n')
-    print('Imported 2 complete fonts and title/tooltip/cursor source-art for missions 1–3.')
+    print('Imported selector fonts, highlight lettering and title/tooltip/cursor source-art for missions 1–3.')
 
 
 if __name__ == '__main__':

@@ -12,8 +12,14 @@ import {
   openingRecommendedMission,
 } from './world-selector-data'
 import styles from './world-selector.module.css'
+import { titles } from './original-result-ui.json'
 import { WorldSelectorScene } from './world-selector-scene'
-import { SelectorTitle, SelectorTooltip } from './world-selector-text'
+import {
+  SelectorLabel,
+  SelectorTitle,
+  SelectorTooltip,
+  useSelectorArt,
+} from './world-selector-text'
 
 interface Props {
   missions: readonly number[]
@@ -37,6 +43,7 @@ export function WorldSelector({
   replacingWorld = false,
 }: Props) {
   const container = useRef<HTMLElement>(null)
+  const backdrop = useRef<HTMLCanvasElement>(null)
   const directHeading = useRef<HTMLHeadingElement>(null)
   const focusDirectHeading = useRef(false)
   const focusCampaignPanel = useRef(false)
@@ -45,8 +52,11 @@ export function WorldSelector({
   const [allMissions, setAllMissions] = useState(false)
   const [compatibility, setCompatibility] = useState(false)
   const [failedArt, setFailedArt] = useState<string[]>([])
+  const art = useSelectorArt()
+  const label = (text: string) => <SelectorLabel text={text} ready={art.normal} />
   useLayoutEffect(() => {
     if (compatibility) return
+    if (!allMissions && backdrop.current?.width) backdrop.current.width = 0
     if (focusCampaignPanel.current && !allMissions) {
       focusCampaignPanel.current = false
       // Campaign worlds also removes its switch. Return to a non-launch glyph
@@ -66,10 +76,31 @@ export function WorldSelector({
   const artFailed = failedArt.includes(panelArt)
   const failArt = () =>
     setFailedArt(previous => (previous.includes(panelArt) ? previous : [...previous, panelArt]))
+  const worlds = openingCampaignMissions.map(mission => {
+    if (completed.includes(mission))
+      return {
+        mission,
+        state: 'Completed',
+        description: 'Completed, ready to replay',
+        tooltip: 980,
+      }
+    if (openingMissionAvailable(mission, completed))
+      return { mission, state: 'Available', description: 'Available', tooltip: 979 }
+    return {
+      mission,
+      state: 'Locked',
+      description: `Locked, complete Mission ${mission - 1} to continue`,
+    }
+  })
+  const inspected = worlds.find(world => world.mission === selected)
+  function missionName(mission: number) {
+    return `Mission ${mission}${completed.includes(mission) ? ', completed' : ''}`
+  }
+  const showLegend = missions.some(mission => completed.includes(mission))
   const available = openingMissionAvailable(selected, completed)
   const isCompleted = completed.includes(selected)
   let status = 'Available'
-  if (isCompleted) status = 'Completed · ready to replay'
+  if (isCompleted) status = 'Completed - ready to replay'
   else if (!available) status = `Complete Mission ${selected - 1} to continue.`
 
   function navigate(event: KeyboardEvent<HTMLElement>) {
@@ -98,7 +129,11 @@ export function WorldSelector({
   return (
     <section
       ref={container}
-      className={`${styles.selector} ${!allMissions ? styles.nativePointer : ''}`}
+      className={`${styles.selector} ${styles.nativePointer}`}
+      data-direct={allMissions}
+      data-selector-font={art.normal}
+      data-selector-highlight={art.highlight}
+      data-selector-completed={art.completed}
       aria-label="World selection"
       style={
         {
@@ -107,13 +142,21 @@ export function WorldSelector({
       }
     >
       <h2 className={styles.visuallyHidden}>Select Level</h2>
+      <canvas
+        ref={backdrop}
+        className={styles.scene}
+        hidden={!allMissions}
+        width={0}
+        height={480}
+        aria-hidden="true"
+      />
       <button
         className={styles.compatibilityToggle}
         aria-expanded={compatibility}
         aria-controls="selector-browser-controls"
         onClick={() => setCompatibility(value => !value)}
       >
-        Browser controls
+        {label('Browser controls')}
       </button>
       {compatibility && (
         <section
@@ -121,7 +164,6 @@ export function WorldSelector({
           className={styles.compatibility}
           aria-label="Browser compatibility controls"
         >
-          <p>Browser compatibility controls</p>
           <div className={styles.tabs}>
             <button
               aria-pressed={!allMissions}
@@ -131,7 +173,7 @@ export function WorldSelector({
                 setCompatibility(false)
               }}
             >
-              Campaign worlds
+              {label('Campaign worlds')}
             </button>
             <button
               aria-pressed={allMissions}
@@ -141,60 +183,97 @@ export function WorldSelector({
                 setCompatibility(false)
               }}
             >
-              All missions
+              {label('All missions')}
             </button>
           </div>
           <label>
-            Inspect campaign world
-            <select
-              aria-label="Inspect campaign world"
-              value={selected}
-              onChange={event => {
-                const mission = openingCampaignMissions.find(
-                  value => value === Number(event.target.value)
-                )
-                if (mission) setSelected(mission)
-                setAllMissions(false)
-              }}
-            >
-              {openingCampaignMissions.map(mission => (
-                <option key={mission} value={mission}>
-                  Mission {mission} ·{' '}
-                  {completed.includes(mission)
-                    ? 'Completed'
-                    : openingMissionAvailable(mission, completed)
-                      ? 'Available'
-                      : 'Locked'}
-                </option>
-              ))}
-            </select>
+            {label('Inspect campaign world')}
+            <span className={styles.inspector}>
+              <select
+                aria-label="Inspect campaign world"
+                value={selected}
+                onChange={event => {
+                  const mission = openingCampaignMissions.find(
+                    value => value === Number(event.target.value)
+                  )
+                  if (mission) setSelected(mission)
+                  setAllMissions(false)
+                }}
+              >
+                {worlds.map(({ mission, state }) => (
+                  <option key={mission} value={mission}>
+                    Mission {mission} · {state}
+                  </option>
+                ))}
+              </select>
+              {art.normal && inspected && (
+                <span className={styles.inspected} aria-hidden="true">
+                  {label(`Mission ${selected} : ${inspected.state}`)}
+                </span>
+              )}
+            </span>
           </label>
           <div className={styles.compatibilityActions}>
-            <button onClick={onTutorial}>Tutorial</button>
-            {hasCheckpoint && <button onClick={onLoad}>Load Game</button>}
-            {onBack && <button onClick={onBack}>Back</button>}
+            <button onClick={onTutorial}>{label('Tutorial')}</button>
+            {hasCheckpoint && <button onClick={onLoad}>{label('Load Game')}</button>}
+            {onBack && <button onClick={onBack}>{label('Back')}</button>}
           </div>
-          <p role="status">{status}</p>
-          {replacingWorld && <p>Starting a mission replaces the current world.</p>}
+          {allMissions && (
+            <p>
+              {label('Voice control example')}
+              <br />
+              {label(missionName(selected))}
+            </p>
+          )}
+          {replacingWorld && (
+            <p>
+              {label('Starting a mission')} {label('replaces the current world.')}
+            </p>
+          )}
         </section>
       )}
       {allMissions ? (
         <section className={styles.direct} aria-label="All missions">
-          <h3 ref={directHeading} tabIndex={-1}>
-            Choose any playable mission
+          <h3 ref={directHeading} tabIndex={-1} aria-describedby={descriptionId}>
+            {label('Choose any playable mission')}
           </h3>
-          <p>Direct access is available here, independently of campaign progress.</p>
-          <div className={styles.missions}>
+          <p id={descriptionId} className={styles.visuallyHidden}>
+            Direct access is available here, independently of campaign progress. Buttons are named
+            Mission followed by the number and, when applicable, completed.
+          </p>
+          <div
+            className={styles.missions}
+            style={
+              { '--rows': Math.ceil((missions.length + Number(showLegend)) / 2) } as CSSProperties
+            }
+          >
             {missions.map(mission => (
               <button
                 key={mission}
-                aria-label={`Mission ${mission}${completed.includes(mission) ? ', completed' : ''}`}
+                aria-label={missionName(mission)}
+                aria-describedby={`${descriptionId}-title-${mission}`}
                 onClick={() => onStart(mission)}
               >
-                Mission {mission}
-                <span>{completed.includes(mission) ? 'Completed ✓' : 'Play'}</span>
+                <span className={styles.missionLine}>
+                  {completed.includes(mission) && (
+                    <span className={styles.completed} aria-hidden="true">
+                      {art.completed ? null : '✓'}
+                    </span>
+                  )}
+                  <span id={`${descriptionId}-title-${mission}`}>
+                    {label(titles[String(mission) as keyof typeof titles] ?? `Mission ${mission}`)}
+                  </span>
+                </span>
               </button>
             ))}
+            {showLegend && (
+              <span className={styles.legend} aria-hidden="true">
+                <span className={styles.missionLine}>
+                  <span className={styles.completed}>{art.completed ? null : '✓'}</span>
+                  {label('Completed')}
+                </span>
+              </span>
+            )}
           </div>
         </section>
       ) : (
@@ -202,10 +281,11 @@ export function WorldSelector({
           <WorldSelectorScene
             mission={selected}
             progressionMission={openingRecommendedMission(completed)}
+            backdrop={compatibility ? backdrop : undefined}
           />
           <div className={styles.selectedTitle}>
             <p role="status" className={available ? styles.visuallyHidden : styles.lockedStatus}>
-              {status}
+              {label(status)}
             </p>
             <SelectorTitle mission={selected} />
           </div>
@@ -217,32 +297,21 @@ export function WorldSelector({
               <img className={styles.panelArt} src={`${panelArt}0.png`} alt="" onError={failArt} />
             )}
             <div className={styles.panelGlyphs}>
-              {openingCampaignMissions.map(mission => (
+              {worlds.map(({ mission, description, tooltip }) => (
                 <button
                   key={mission}
                   className={styles.panelGlyph}
                   aria-label={`Panel Mission ${mission}${completed.includes(mission) ? ', completed' : ''}`}
                   aria-pressed={mission === selected}
                   data-selector-mission={mission}
-                  autoFocus={mission === selected}
                   aria-describedby={`${descriptionId}-${mission}`}
-                  data-selector-tooltip={
-                    openingMissionAvailable(mission, completed)
-                      ? completed.includes(mission)
-                        ? 980
-                        : 979
-                      : undefined
-                  }
+                  data-selector-tooltip={tooltip}
                   onKeyDown={navigate}
                   onClick={() => setSelected(mission)}
                   style={{ left: `calc(var(--panel-width) * ${28 + (mission - 1) * 20} / 640)` }}
                 >
                   <span id={`${descriptionId}-${mission}`} className={styles.visuallyHidden}>
-                    {completed.includes(mission)
-                      ? 'Completed, ready to replay'
-                      : openingMissionAvailable(mission, completed)
-                        ? 'Available'
-                        : `Locked, complete Mission ${mission - 1} to continue`}
+                    {description}
                   </span>
                   {artFailed && <span>{mission}</span>}
                   {!artFailed && openingMissionAvailable(mission, completed) && (

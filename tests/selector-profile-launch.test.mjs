@@ -17,14 +17,28 @@ const selectorSource = ts.createSourceFile('world-selector.tsx',
 const selectorFunction = selectorSource.statements.find(node =>
   ts.isFunctionDeclaration(node) && node.name?.text === 'WorldSelector')
 assert.ok(selectorFunction, 'actual selector component exists')
-const renderSelector = evaluatePage(selectorFunction.getText(selectorSource).replace(/^export /, ''), {
-  ...campaign, useRef: current => ({ current }), useId: () => 'selector-profile',
-  useLayoutEffect() {},
-  useState: initial => [typeof initial === 'function' ? initial() : initial,
-    () => assert.fail('this route must launch the restored recommendation without changing selection')],
-  styles: new Proxy({}, { get: (_, name) => name }),
-  WorldSelectorScene: 'WorldSelectorScene', SelectorTitle: 'SelectorTitle', SelectorTooltip: 'SelectorTooltip',
-})
+const renderSelector = evaluatePage(
+  selectorFunction.getText(selectorSource).replace(/^export /, ''),
+  {
+    ...campaign,
+    useRef: current => ({ current }),
+    useId: () => 'selector-profile',
+    useLayoutEffect() {},
+    useState: initial => [
+      typeof initial === 'function' ? initial() : initial,
+      () =>
+        assert.fail(
+          'this route must launch the restored recommendation without changing selection'
+        ),
+    ],
+    styles: new Proxy({}, { get: (_, name) => name }),
+    SelectorLabel: 'SelectorLabel',
+    useSelectorArt: () => ({}),
+    WorldSelectorScene: 'WorldSelectorScene',
+    SelectorTitle: 'SelectorTitle',
+    SelectorTooltip: 'SelectorTooltip',
+  }
+)
 const homeSelector = pageNode(node => ts.isJsxSelfClosingElement(node) &&
   node.tagName.getText(pageSource) === 'WorldSelector')
 const completedSource = pageNode(node => ts.isVariableDeclaration(node) &&

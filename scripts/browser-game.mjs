@@ -14,7 +14,9 @@ export async function showAllMissions(page) {
   await startup.waitFor({ state: 'visible' })
   await showSelectorControls(page)
   const allMissions = startup.getByRole('button', { name: 'All missions', exact: true })
-  if (await allMissions.getAttribute('aria-pressed') !== 'true') await allMissions.click()
+  // Choosing the active view also dismisses the controls and restores the
+  // non-launch heading. Never leave the mission buttons under the drawer.
+  await allMissions.click()
 }
 
 export async function bindGame(page) {

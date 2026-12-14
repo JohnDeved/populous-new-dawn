@@ -7,7 +7,9 @@ import {pathToFileURL} from 'node:url'
 export default async function({page,url,root,output,receipt}) {
   const showControls=async()=>{const b=page.getByRole('button',{name:'Browser controls',exact:true});if(await b.count() && await b.getAttribute('aria-expanded')==='false')await b.click()}
   const button=name=>page.getByRole('button',{name,exact:true})
-  const {bindGame}=await import(pathToFileURL(resolve(root,'scripts/browser-game.mjs')).href)
+  const { bindGame, settleOpeningMessages } = await import(
+    pathToFileURL(resolve(root, 'scripts/browser-game.mjs')).href
+  )
   await page.setViewportSize({width:800,height:600})
   let artFailures=0,atlasFailures=0
   await page.route('**/original/world-selector/panel/*.png',route=>{artFailures++;return route.abort('failed')})
@@ -28,8 +30,15 @@ export default async function({page,url,root,output,receipt}) {
   await bindGame(page)
   assert.equal(await page.evaluate(()=>window.testStore.getWorld().outcome.level),1)
   const guard=page.getByRole('button',{name:'Continue anyway',exact:false});if(await guard.isVisible())await guard.click()
-  await page.waitForFunction(()=>window.testStore.getWorld().flyby.flags&1||!window.testStore.getWorld().inputMask)
-  await page.evaluate(()=>document.querySelector('.skip-introduction')?.click())
+  const resume = page.getByRole('button', { name: 'Resume game', exact: true })
+  if (await resume.isVisible()) await resume.click()
+  await page.waitForFunction(
+    () =>
+      globalThis.testScene.messageModal ||
+      globalThis.testStore.getWorld().flyby.flags & 1 ||
+      !globalThis.testStore.getWorld().inputMask
+  )
+  await settleOpeningMessages(page)
   await page.waitForFunction(()=>!window.testStore.getWorld().inputMask)
   await button('Game settings').click();await button('Save Game').click();await button('Save checkpoint').click()
   await page.getByText('Checkpoint saved in this browser.',{exact:true}).waitFor()

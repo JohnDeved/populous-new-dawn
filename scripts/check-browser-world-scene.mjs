@@ -129,6 +129,24 @@ async function backing(page) {
   })
 }
 
+async function checkFraming(page, sample, width, height) {
+  // Widescreen exposes extra stars. Measure the live shader's central
+  // composition separately from the outer canvas (af27e4d90).
+  const [scaleX, scaleY] = await scene(page).evaluate(canvas => {
+    const gl = canvas.getContext('webgl2')
+    const program = gl.getParameter(gl.CURRENT_PROGRAM)
+    return [...gl.getUniform(program, gl.getUniformLocation(program, 'frameScale'))]
+  })
+  const nativeWidth = sample.cssWidth * scaleX
+  const nativeHeight = sample.cssHeight * scaleY
+  assert.ok(Math.abs(sample.cssWidth - width) < 0.02)
+  assert.ok(Math.abs(sample.cssHeight - Math.min(height, width * 0.75)) < 0.02)
+  assert.ok(Math.abs(nativeWidth / nativeHeight - 4 / 3) < 0.01)
+  assert.ok(Math.abs(nativeWidth - Math.min(width, (height * 4) / 3)) < 0.02)
+  assert.ok(Math.abs(nativeHeight - sample.cssHeight) < 0.02)
+  sample.frame = { scaleX, scaleY, nativeWidth, nativeHeight }
+}
+
 async function settle(page,mission,output) {
   const started=Number(await scene(page).getAttribute('data-elapsed'))
   await page.waitForFunction(({mission,started})=>{
@@ -162,9 +180,10 @@ export default async function renderEpisode({page,context,output,receipt}) {
   const canvas=await scene(page).elementHandle(), samples=[]
   for (const [width,height] of [[640,480],[1920,1080],[3440,1440],[390,844]]) {
     await page.setViewportSize({width,height})
-    const sample=await backing(page)
-    assert.ok(Math.abs(sample.cssWidth/sample.cssHeight-4/3)<.01)
-    assert.equal(sample.pointerEvents,'none'); assert.equal(sample.tabIndex,-1)
+    const sample = await backing(page)
+    await checkFraming(page, sample, width, height)
+    assert.equal(sample.pointerEvents, 'none')
+    assert.equal(sample.tabIndex, -1)
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
     // Actual clicks below also test that the scene never captures control input.
     await select(page,2).click(); await selected(page,23,24)
@@ -188,8 +207,10 @@ export default async function renderEpisode({page,context,output,receipt}) {
   try {
     for(const [width,height,dpr] of [[1024,768,2],[3840,2160,4],[800,600,1]]) {
       await cdp.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:dpr,mobile:false})
-      const sample=await backing(page)
-      assert.equal(sample.dpr,dpr); assert.ok(Math.max(sample.width,sample.height)<=4096)
+      const sample = await backing(page)
+      await checkFraming(page, sample, width, height)
+      assert.equal(sample.dpr, dpr)
+      assert.ok(Math.max(sample.width, sample.height) <= 4096)
       samples.push({viewport:[width,height],...sample})
     }
   } finally { await cdp.send('Emulation.clearDeviceMetricsOverride'); await cdp.detach() }
@@ -211,7 +232,21 @@ export default async function renderEpisode({page,context,output,receipt}) {
   await page.screenshot({path:resolve(output,'scene-replay-anchor.png')})
   assert.deepEqual(receipt.errors,[])
   save(output,'scene-backing.json',samples)
-  return {checks:['shared retained scene across rapid selection','moving elapsed state','selected/progression body independence','responsive 4:3 scene and control clicks','DPR2/4 and 4096 backing cap','replay availability'],samples,settled,cpuSummary,callbackCpuMs:initialObservation.callbacks,limits}
+  return {
+    checks: [
+      'shared retained scene across rapid selection',
+      'moving elapsed state',
+      'selected/progression body independence',
+      '4:3 composition, wide star field and control clicks',
+      'DPR2/4 and 4096 backing cap',
+      'replay availability',
+    ],
+    samples,
+    settled,
+    cpuSummary,
+    callbackCpuMs: initialObservation.callbacks,
+    limits,
+  }
 }
 
 export async function lifecycleEpisode({page,output,receipt}) {
@@ -262,7 +297,13 @@ export async function lifecycleEpisode({page,output,receipt}) {
 
 export async function failureEpisode({page,output,receipt}) {
   await observe(page)
-  const pattern='**/original/world-selector/globes/sun.png'
+  const sun = '/original/world-selector/globes/sun.png'
+  const pattern = `**${sun}`
+  const requests = []
+  page.on('request', request => {
+    const { pathname, search } = new URL(request.url())
+    if (pathname === sun) requests.push(pathname + search)
+  })
   const invalidPng='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGP4DwQACfsD/fteaysAAAAASUVORK5CYII='
   assert.deepEqual(await page.evaluate(async base64=>{const image=new Image();image.src='data:image/png;base64,'+base64;await image.decode();return [image.naturalWidth,image.naturalHeight]},invalidPng),[1,1],'Dimension fixture must decode as an actual 1x1 image')
   const failure=()=>page.getByText('Star-system image unavailable. Mission controls still work.',{exact:true}).waitFor()
@@ -275,7 +316,12 @@ export async function failureEpisode({page,output,receipt}) {
     await select(page,1).click()
     assert.equal(await button(page,'Start Mission 1').isEnabled(),true)
     await page.screenshot({path:resolve(output,`scene-${mode}-fallback.png`)})
-    await page.unroute(pattern); await button(page,'Retry scene').click(); await ready(page);await selected(page,24,24)
+    await page.unroute(pattern)
+    const previous = requests.length
+    await button(page, 'Retry scene').click()
+    await ready(page)
+    await selected(page, 24, 24)
+    assert.deepEqual(requests.slice(previous), [mode === 'dimensions' ? `${sun}?retry=1` : sun])
     await click(page,'Back'); await noSceneWork(page)
   }
   await open(page); await ready(page)
@@ -291,6 +337,7 @@ export async function failureEpisode({page,output,receipt}) {
   await page.evaluate(()=>window.selectorLoseContext.restoreContext())
   await ready(page);await selected(page,24,24)
   await click(page,'Back'); await noSceneWork(page)
+  save(output, 'scene-sun-requests.json', requests)
   const observed=await observation(page);save(output,'scene-failure-observation.json',observed)
   const expected=receipt.errors.filter(e=>e==='Failed to load resource: net::ERR_FAILED')
   assert.ok(expected.length>0,'Network injection must produce an observed failed resource')

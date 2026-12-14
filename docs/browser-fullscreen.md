@@ -1,19 +1,16 @@
 # Browser fullscreen adaptation
 
-The explicit Fullscreen / Exit fullscreen button is a narrow desktop-browser
-compatibility addition, not recovered original UI or a gameplay-parity claim. It
-uses the original UI's muted brown/gold palette without changing its artwork,
-menu geometry, timing, or simulation. The same control uses contextual placement: a labelled lower-right button in
-frontend, loading and pause dialogs; the vacant upper-left strip in the world
-selector; and a fourth fullscreen icon beside sound/pause/settings in the native
-gameplay HUD action row. Its accessible Fullscreen / Exit fullscreen label and
-title remain available in icon mode. The gameplay icon follows HUD scaling and
-explicitly uses the existing 17×14 native action dimensions, not the 32px menu
-button minimum. This avoids covering the selector Start button or compact F 8
-Resume/status controls; their original layout is unchanged. It is moved
-into the active native dialog's top layer, preserving its DOM identity and focus
-when already focused, rather than duplicating controls or placing an inert button
-behind the modal. On entry, the existing modal is closed and immediately shown
+Fullscreen is a desktop browser control. It appears at the lower right in
+frontend, loading and pause screens. In the world selector the same control
+uses the vacant upper left corner. It keeps its accessible Fullscreen or
+Exit fullscreen name and uses the selector lettering when available. With a
+missing title sheet the visible text remains readable.
+
+During play without an open dialog, `placeFullscreenHost` detaches the control.
+The fullscreen session continues to listen for browser changes and Escape.
+When the button held focus at detachment, focus returns to the battlefield.
+Opening a menu restores the same portal in the topmost dialog.
+On entry, the existing modal is closed and immediately shown
 modally again to re-promote it above the newly fullscreen documentElement. Its
 panel DOM and focused control are retained; the application has no dialog close
 handlers, so this cannot invoke its Back/Quit actions. Exit does not reopen dialogs.
@@ -47,24 +44,21 @@ entry/resize ownership. These are source and DOM-contract tests, not rendered
 browser evidence. Hosted real-browser verification must cover frontend and
 playing entry/exit, native Escape with a pause/options dialog, repeated activation,
 resize/picking, modal switches, and keyboard activation on desktop Chrome
-(including Mac Chrome when available). Local browser launch is blocked in this
-execution lane; no rendered or hardware performance claim is made here.
-
+(including Mac Chrome when available). The selector replay described
+below covers only that route.
 
 ## Contextual placement regression
 
-The first lower-right overlay overlapped Start at 800×600 and the compact F 8
-WORLD PAUSED/Click to resume control at 640×480 in hosted evidence. This is a
-runtime layout defect, not a test exception. The replacement docks in the actual
-HUD action row when no modal/loading screen owns input. The selector's portal is
-positioned by its current modal ancestor, so transitions cannot retain stale
-corner coordinates. Only modal/loading/action-dock changes trigger host traversal.
+The first lower-right overlay overlapped Start at 800×600 and the compact
+F 8 WORLD PAUSED/Click to resume control at 640×480. The selector now positions
+its portal relative to the current modal ancestor. During play the button leaves
+the document so the Resume control is unobstructed.
 
-`tests/fullscreen-placement.test.mjs` binds source geometry at 640×480,800×600,
-1024×768,1920×1080,3440×1440,3840×2160 and DPR 2, plus 900×360 and HUD preferences
-1/2/4. It checks the four actions fit within the 100px native HUD and remain below
-the 481px native dock, and selector controls remain outside the Start band and
-Browser controls/direct-content areas. `tests/fullscreen-control.test.mjs` covers
-same-node focus-preserving gameplay/selector/loading/pause transitions. These are
-source/layout contracts, not browser hit-test proof. Hosted Start, compact Resume
-and fullscreen hit-test/click gates remain required and unchanged in intent.
+`tests/fullscreen-placement.test.mjs` checks selector bounds at common screen
+sizes and retains a geometry check for the old four-action HUD dock. That
+geometry alone cannot establish that a fourth action is mounted.
+`tests/fullscreen-control.test.mjs` exercises the current portal targets, focus
+transfer and detachment. `scripts/local-render/world-selector-titles.mjs` tests
+real selector controls at eight viewport settings, including a fullscreen
+round trip at 320px width and a launch with both title sheets unavailable.
+The hosted Start, compact Resume and fullscreen interaction checks still apply.

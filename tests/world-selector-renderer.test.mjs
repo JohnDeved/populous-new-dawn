@@ -2,32 +2,63 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {SelectorRenderer} from '../app/world-selector-renderer.ts'
 import {SelectorMotion} from '../app/world-selector-motion.ts'
-function fixture(failure){
- const calls=[],images=[],allocations=[];let handle=0
- const constants=new Map()
- const gl=new Proxy({}, {get(_,name){
-  if(String(name)===String(name).toUpperCase()){
-   if(!constants.has(name))constants.set(name,constants.size+1)
-   return constants.get(name)
+function fixture(failure) {
+  const calls = [],
+    images = [],
+    allocations = []
+  let handle = 0
+  const constants = new Map()
+  const gl = new Proxy(
+    {},
+    {
+      get(_, name) {
+        if (String(name) === String(name).toUpperCase()) {
+          if (!constants.has(name)) constants.set(name, constants.size + 1)
+          return constants.get(name)
+        }
+        return (...args) => {
+          calls.push([name, ...args.map(arg => (ArrayBuffer.isView(arg) ? arg.slice() : arg))])
+          if (typeof failure === 'function') failure(name, args)
+          if (name === failure) return null
+          if (name === 'getShaderParameter' && failure === 'compile') return false
+          if (name === 'getProgramParameter' && failure === 'link') return false
+          if (String(name).startsWith('create')) {
+            const value = { id: ++handle }
+            allocations.push([name, value])
+            return value
+          }
+          if (name === 'getShaderParameter' || name === 'getProgramParameter') return true
+          if (name === 'getAttribLocation') return 0
+          if (name === 'getUniformLocation') return { id: ++handle }
+        }
+      },
+    }
+  )
+  const canvas = {
+    ownerDocument: {},
+    width: 0,
+    height: 0,
+    getContext: () => gl,
+    getBoundingClientRect: () => ({ width: 640, height: 480 }),
   }
-  return (...args)=>{
-   calls.push([name,...args.map(arg=>ArrayBuffer.isView(arg)?arg.slice():arg)])
-   if(typeof failure==='function')failure(name,args)
-   if(name===failure)return null
-   if(name==='getShaderParameter'&&failure==='compile')return false
-   if(name==='getProgramParameter'&&failure==='link')return false
-   if(String(name).startsWith('create')){const value={id:++handle};allocations.push([name,value]);return value}
-   if(name==='getShaderParameter'||name==='getProgramParameter')return true
-   if(name==='getAttribLocation')return 0
-   if(name==='getUniformLocation')return {id:++handle}
+  const previousImage = globalThis.Image,
+    previousWindow = globalThis.window
+  globalThis.Image = class {
+    constructor() {
+      images.push(this)
+    }
+    naturalWidth = 128
+    naturalHeight = 128
+    onload = null
+    onerror = null
+    src = ''
   }
- }})
- const canvas={width:0,height:0,getContext:()=>gl,getBoundingClientRect:()=>({width:640,height:480})}
- const previousImage=globalThis.Image,previousWindow=globalThis.window
- globalThis.Image=class{constructor(){images.push(this)} naturalWidth=128;naturalHeight=128;onload=null;onerror=null;src=''}
- globalThis.window={devicePixelRatio:2}
- const cleanup=()=>{globalThis.Image=previousImage;globalThis.window=previousWindow}
- return {gl,canvas,calls,images,allocations,cleanup}
+  globalThis.window = { devicePixelRatio: 2 }
+  const cleanup = () => {
+    globalThis.Image = previousImage
+    globalThis.window = previousWindow
+  }
+  return { gl, canvas, calls, images, allocations, cleanup }
 }
 test('partial GPU allocations are deleted and do not leak on constructor failure',()=>{
  const f=fixture('createBuffer')
@@ -163,4 +194,42 @@ test('asynchronous upload failure preserves rejection and releases its allocated
   renderer.dispose()
   assert.equal(f.calls.filter(call=>String(call[0]).startsWith('delete')).length,deleted)
  }finally{f.cleanup()}
+})
+
+test('only malformed scene art gets a fresh URL on each Retry', async () => {
+  const f = fixture()
+  try {
+    const base = '/original/world-selector/globes/'
+    for (const retry of [0, 1, 2, 2]) {
+      const renderer = new SelectorRenderer({ ...f.canvas })
+      const pending = renderer.load()
+      const images = f.images.splice(0)
+      assert.equal(images.length, 26)
+      const [sun, ring] = images
+      assert.equal(sun.src, `${base}sun.png${retry ? `?retry=${retry}` : ''}`)
+      assert.equal(ring.src, `${base}ring.png`)
+      assert.equal(
+        images.slice(1).some(image => image.src.includes('?')),
+        false
+      )
+      if (retry < 2) {
+        sun.naturalHeight = 1
+        sun.onload()
+        await assert.rejects(pending, /Invalid scene texture dimensions/)
+      } else {
+        ring.naturalWidth = 64
+        ring.naturalHeight = 64
+        for (const image of images) image.onload()
+        await pending
+      }
+      renderer.dispose()
+    }
+    const next = new SelectorRenderer({ ...f.canvas, ownerDocument: {} })
+    const pending = next.load()
+    assert.equal(f.images[0].src, `${base}sun.png`)
+    next.dispose()
+    await pending
+  } finally {
+    f.cleanup()
+  }
 })

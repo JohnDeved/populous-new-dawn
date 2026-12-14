@@ -9,13 +9,21 @@ export default async function({page,root,output,receipt}) {
   await page.setViewportSize({width:800,height:600})
   await openCampaignFromMainMenu(page)
   await page.getByRole('button', { name: 'Start Mission 1', exact: true }).click()
-  const { bindGame } = await import(pathToFileURL(resolve(root,'scripts/browser-game.mjs')).href)
+  const { bindGame, settleOpeningMessages } = await import(
+    pathToFileURL(resolve(root, 'scripts/browser-game.mjs')).href
+  )
   await bindGame(page)
   assert.equal(await page.evaluate(()=>window.testStore.getWorld().outcome.level),1)
   const guard=page.getByRole('button',{name:'Continue anyway',exact:false});if(await guard.isVisible())await guard.click()
-  const skip=page.locator('.skip-introduction')
-  await skip.waitFor({state:'visible',timeout:45000}).catch(()=>{})
-  if(await skip.isVisible()) await skip.click()
+  const resume = page.getByRole('button', { name: 'Resume game', exact: true })
+  if (await resume.isVisible()) await resume.click()
+  await page.waitForFunction(
+    () =>
+      globalThis.testScene.messageModal ||
+      globalThis.testStore.getWorld().flyby.flags & 1 ||
+      !globalThis.testStore.getWorld().inputMask
+  )
+  await settleOpeningMessages(page)
   await page.waitForFunction(()=>!window.testStore.getWorld().inputMask)
   const renderer = await page.evaluate(()=> {
     const gl=window.testScene.renderer.getContext(), debug=gl.getExtension('WEBGL_debug_renderer_info')
