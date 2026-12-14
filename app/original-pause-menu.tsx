@@ -12,7 +12,7 @@ const textWidth = (text: string) =>
     (width, letter) => width + (font.rects[letter.charCodeAt(0) - 32]?.w ?? 13),
     0
   )
-function MenuText({
+export function MenuText({
   text,
   highlighted,
   ready,
