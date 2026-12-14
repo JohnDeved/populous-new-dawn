@@ -473,9 +473,17 @@ provenance. The check runs 160 original type-3 allocations, the exact Mission 2
 message-103 branch twice, Mission 4's three finite-lifetime tutorial commands,
 320 original discovery script cases when `cpscr010.dat` is supplied, and one removal. Only sound playback is intercepted. It compares slot
 contents, serial wrap, text IDs, shared RNG and script variables. It does not
-establish the rest of the original notification types, screen animation, popup
+establish the remaining notification types, exact presentation cadence, popup
 interaction or full campaign scheduling. The executable and relevant mission
 scripts are hash-checked.
+
+The [height comparison](research/campaign-message-presentation.md#height-at-allocation)
+adds 108 allocations across 18 viewport heights and 4,320 three-tab motion
+visits. The full-game replay checks resize, Load and Restart.
+
+The [positioned tab comparison](research/campaign-notification-tabs.md#position-badge)
+follows opcode 1177 into the notification renderer. It checks HFX 177
+against plain tabs and identifies the scoped artwork import.
 
 
 The campaign oracle also executes 40 native building-list rebuilds and 3,200

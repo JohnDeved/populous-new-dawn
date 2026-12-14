@@ -837,7 +837,7 @@ export function campaignCommand(
         w.messages,
         messageStringId(message),
         () => random(openingMessageRng ?? w),
-        480,
+        undefined,
         1
       )
       if (w.lastMessage >= 0) sound(w, 0xe3, campaignPosition(w, 'blue'))

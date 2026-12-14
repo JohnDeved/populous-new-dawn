@@ -196,7 +196,7 @@ const HUD_TAB_SHORTCUTS = {
 } as const
 
 export default function Home() {
-  const [store] = useState(createGameStore)
+  const [store] = useState(() => createGameStore(undefined, () => globalThis.innerHeight))
   useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
   const world = store.getWorld(),
     update = store.update

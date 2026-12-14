@@ -35,6 +35,48 @@ Comparing decoded dimensions and RGBA SHA-256 to that importer verified all
   centering truncates the offsets to (13,10) in the example above. The existing
   paused Mana reminder retains profile 3 even when replacement bit 1 is clear.
 
+## Position badge
+
+An ordinary Mission 2 gives the Shaman a positioned message (644) after
+Stone Heads 55 and 56. [Opcode 1177](mission2-positioned-message.md) stores
+view 0x60cc, payload 308 and flags 0x36f1. The original slot's bit 0x20
+controls a small arrow at the upper right of the tab. The browser already
+stored the flag but displayed only the centered icon and frame.
+
+Run `python -B scripts/check-native-positioned-tab.py GAME/d3dpoptb.exe`
+with Python 3.13.14 and Unicorn 2.1.4. The probe enters 00491040 to produce
+the slot, then 0049f9c0 with supplied dimensions and settled geometry.
+At 0049fb34 the width comes from HFX 177. The call at 0049fb3b submits
+that sprite to 005162e0 after the frame and before 0049fe10's centered
+icon. X is the left edge plus the independently scaled width minus 11.
+Y is the top edge. The sprite is 10×10 and the draw flags are zero.
+Computing the span from two rounded endpoints can give a different
+answer at 800×600.
+
+The check intercepts the low-level sprite and quad calls. It compares
+120 draws, with and without bit 0x20, at 640×480, 800×600, 1024×768,
+1440×1000 and 1920×1080. The cases cover both profiles at rest, on
+hover, on activation, as modal owner in two states and as a sibling.
+Profile 1 with a position is a controlled comparison. The original
+script produces profile 3 for this message.
+
+Use `python3 -B scripts/import-messages.py GAME --position-badge`
+to rebuild just `public/original/message-position.png`. The importer
+checks these SHA-256 values before writing.
+
+| Input | SHA-256 |
+| --- | --- |
+| data/hfx0-0.dat | `681eb1734fd73f86a6a52a8540415ec69a241a378161b60e9c9da1263d4ee0bf` |
+| data/pal0-c.dat | `6c61cd586fc96ef5f777c71966a9ac1875491a4a521342ba06d108df5e92bf53` |
+| Decoded RGBA for HFX 177 | `53511386253054f177b780e6a488fb8b37f9304043ba1f28b07aec0d6921a253` |
+
+The browser layers the arrow on the existing frame, one CSS pixel from
+the right. `scripts/local-render/positioned-tab.mjs` earns the message
+from All missions. It compares the complete tab with a separate canvas
+composition at six viewport and density settings. Each covers idle, hover,
+held, open, open with the pointer away and an unmarked control. Width,
+height and the slot's animation are inputs to this check.
+
 ## Rendered verification and limits
 
 Run `scripts/local-render/notification-tabs.mjs` through the local render
@@ -48,5 +90,5 @@ isolation, OK retention and explicit Delete. It is supporting fixture evidence.
 Keyboard focus uses the hover bank with the browser focus outline. Pointer
 down previews the active bank. A summary's own open state identifies its
 modal slot. Existing game code owns flags, animation, focus and saved records.
-Other notification profiles, badges, tribe-color branches, original presentation
+Other profiles, other badges, tribe-color branches, original presentation
 timing and exact native GPU blending remain unverified.

@@ -463,6 +463,25 @@ async function dismissFlyby(page) {
       scene.animate(now)
     })
     await page.keyboard.press('Escape')
+    // A Shaman death can put the reincarnation message over a camera
+    // flight. Only Enter reaches the game until the player acknowledges it.
+    await page.waitForFunction(
+      () => !(globalThis.testScene.world.inputMask & 64) || globalThis.testScene.messageModal
+    )
+    if (await page.evaluate(() => !!(globalThis.testScene.world.inputMask & 64))) {
+      await page.locator('.campaign-messages details[open] p').first().waitFor({ state: 'visible' })
+      const turn = await page.evaluate(() => globalThis.testScene.world.turn)
+      await captureCameraEvidence(`flyby-message-${turn}`)
+      await page.keyboard.press('Enter')
+      await page.waitForFunction(() => !globalThis.testScene.messageModal)
+      if (
+        await page.evaluate(() => {
+          const w = globalThis.testScene.world
+          return !!(w.inputMask & 64 && w.flyby.flags & 1)
+        })
+      )
+        await page.keyboard.press('Escape')
+    }
     await page.waitForFunction(() => !(globalThis.testScene.world.inputMask & 64))
     await suspendOwnedFrame(page)
   }

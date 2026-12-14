@@ -10,10 +10,11 @@ export async function assertFrame(
   page,
   png,
   state,
-  width,
-  height,
-  dpr,
-  iconUrl = '/original/message-type1.png'
+  tabWidth,
+  tabHeight,
+  density,
+  iconUrl = '/original/message-type1.png',
+  positioned = false
 ) {
   const result = await page.evaluate(
     async ({ urls, encoded, width, height, dpr }) => {
@@ -50,7 +51,8 @@ export async function assertFrame(
               ctx.drawImage(images[row * 3 + col], 0, 0, w, h, x, y, w, h)
             }
         }
-      const icon = images[9]
+      const { 9: icon, 10: badge } = images
+      if (badge) ctx.drawImage(badge, width - 1 - badge.width, 0)
       ctx.drawImage(
         icon,
         Math.trunc((width - icon.width) / 2),
@@ -68,14 +70,18 @@ export async function assertFrame(
       return different
     },
     {
-      urls: [...art.frames[state].ids.map(id => art.icons[id].url), iconUrl],
+      urls: [
+        ...art.frames[state].ids.map(id => art.icons[id].url),
+        iconUrl,
+        ...(positioned ? ['/original/message-position.png'] : []),
+      ],
       encoded: png.toString('base64'),
-      width,
-      height,
-      dpr,
+      width: tabWidth,
+      height: tabHeight,
+      dpr: density,
     }
   )
-  assert.equal(result, 0, `${state} ${width}x${height} @${dpr}: unexpected pixels`)
+  assert.equal(result, 0, `${state} ${tabWidth}x${tabHeight} @${density}: unexpected pixels`)
 }
 export default async function notificationTabs({ page, output }) {
   await showAllMissions(page)

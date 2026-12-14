@@ -194,6 +194,66 @@ for(let i=0;i<2;i++)runScript(script,w.ai,{turn:w.turn,tribe:3,readInternal:id=>
 assert expected==actual,(expected,actual)
 print('PASS: native Mission 2 message 103 mapping, Tornado-head branch, type-3 allocation and one-shot latch')
 
+
+# 00430bd0 applies 0044a210 once at allocation. The later motion
+# functions consume the saved normalized heights even after a resize.
+geometry_cases, motion = [], []
+heights = [320, 400, 480, 576, 600, 640, 720, 768, 864, 900, 960, 1000, 1024, 1080, 1200, 1440, 1600, 2160]
+for index, viewport in enumerate(heights):
+    for first in (1, 3):
+        seed = 0x21435000 + 4 * index + first
+        reset(seed)
+        write(0x683b80, '<I', 0x10000)
+        sounds.clear()
+        additions = []
+        snapshots = []
+        for slot, height in enumerate([viewport, 768 if viewport == 480 else 480, viewport]):
+            kind, text = (first, 641 if first == 1 else 615) if slot == 0 else (3, 616 + slot)
+            write(0x89c6d1, '<H', height)
+            call(0x48ea80 if kind == 1 else 0x48eae0, text)
+            write(base + slot * 45, '<i', 3 - slot)
+            additions.append([kind, text, height])
+            snapshots.append(snapshot())
+        initial = [snapshots, read(0x89bc72, '<I')]
+        # Allocation sounds are submitted above addMessage by the live producers.
+        assert sounds == [0xe3] * 3
+        sounds.clear()
+        frames = []
+        for visit in range(120):
+            if visit == 7:
+                write(0x89c6d1, '<H', 1000)
+            call(0x431a80)
+            call(0x431c40)
+            state = snapshot()
+            frames.append([[m['height'], m['position'], m['speed'], m['flags']] for m in state['slots'][:3]])
+        geometry_cases.append([seed, additions])
+        motion.append([initial, frames, sounds.copy()])
+js="""import {createMessages,addMessage,stepMessages} from './app/messages.ts';
+import {audioRandom} from './app/audio.ts';
+let s='';for await (const chunk of process.stdin) s+=chunk;
+console.log(JSON.stringify(JSON.parse(s).map(([seed,additions])=>{
+ const messages=createMessages(), snapshots=[], sounds=[];
+ for(const [type,id,height] of additions) {
+   const slot=addMessage(messages,id,()=>seed=audioRandom(seed),height,type);
+   messages.slots[slot].age=3-slot;
+   snapshots.push(structuredClone(messages));
+ }
+ const frames=Array.from({length:120},()=>{
+   stepMessages(messages,()=>sounds.push(0xe4));
+   return messages.slots.slice(0,3).map(m=>[m.height,m.position,m.speed,m.flags]);
+ });
+ return [[snapshots,seed],frames,sounds];
+})));"""
+actual = browser(js, geometry_cases)
+assert len(actual) == len(motion)
+for case, want, got in zip(geometry_cases, motion, actual):
+    assert want[0] == got[0], ('allocation', case, want[0], got[0])
+    assert len(got[1]) == len(want[1])
+    for visit, (a, b) in enumerate(zip(want[1], got[1])):
+        assert a == b, ('motion', case, visit, a, b)
+    assert want[2] == got[2], ('rebound', case, want[2], got[2])
+print(f'PASS: {len(motion) * 3} native allocations across {len(heights)} heights and {len(motion) * 120} three-tab motion visits')
+
 if len(sys.argv)<3:
     print('SKIP: campaign bytecode checks require cpscr010.dat')
     raise SystemExit

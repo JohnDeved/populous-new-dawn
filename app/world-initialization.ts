@@ -4,6 +4,7 @@ import { createCapacityPolicy, type CapacityMode } from './capacity-policy.ts'
 import { createMotionRoutes } from './person-routes.ts'
 import { initializeAuthoredBoat } from './vehicle-initialization.ts'
 import { initializeLevelStart } from './level-start-runtime.ts'
+import { attachMessageViewport } from './messages.ts'
 import { revealExploredLand } from './terrain-exploration.ts'
 import type { Point, Shrine, Vehicle, World } from './world-types.ts'
 import { addBuilding } from './construction-runtime.ts'
@@ -55,7 +56,11 @@ function igniteStartupTrees(w: World, source: Point) {
 
 // Direct callers default to the classic/native contract. The shipped store
 // explicitly selects scalable for new games; checkpoints carry their own mode.
-export function createWorld(missionNumber = 1, capacityMode: CapacityMode = 'classic'): World {
+export function createWorld(
+  missionNumber = 1,
+  capacityMode: CapacityMode = 'classic',
+  viewportHeight?: () => number
+): World {
   const mission = missionData(missionNumber),
     level = mission.level
   const linkedObjects = (object: (typeof level.objects)[number]) =>
@@ -96,6 +101,8 @@ export function createWorld(missionNumber = 1, capacityMode: CapacityMode = 'cla
         .filter(object => object.type === 6 && object.model === 6)
         .flatMap(object => linkedObjects(object).map(linked => linked.index + 1))
     )
+  // Some missions issue a message before the first scene is mounted.
+  attachMessageViewport(w.messages, viewportHeight)
   // Select route storage before any authored command can acquire ownership.
   // Keep classic initialization IDs/RNG; this is new-world setup, not save repair.
   if (capacityMode === 'scalable') w.motionRoutes = createMotionRoutes(true)

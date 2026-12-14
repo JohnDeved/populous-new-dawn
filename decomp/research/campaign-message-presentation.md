@@ -117,7 +117,71 @@ native independently scaled HUD occupy the same pixels.
   popup positioning and broader click-state flags open. This slice does not guess a
   replacement.
 
+## Height at allocation
+
+[00430bd0](../generated/00430bd0.c) normalizes the type 1 or 3
+descriptor height (24) against 480 to get 3276. It then asks
+[0044a210](../generated/0044a210.c) for the corresponding pixel height
+using the current screen. An odd answer adds exactly 0x88 to the
+normalized height. The adjustment happens once when the slot is filled.
+A resize changes the conversion of existing heights and positions into
+pixels. New messages see the new dimensions.
+
+| Screen height | First conversion | Stored height | Settled top | Drawn height |
+| ---: | ---: | ---: | ---: | ---: |
+| 480 | 23 | 3412 | 455 | 24 |
+| 576 | 28 | 3276 | 547 | 28 |
+| 768 | 38 | 3276 | 729 | 38 |
+| 900 | 44 | 3276 | 855 | 44 |
+| 1000 | 49 | 3412 | 947 | 52 |
+| 1080 | 53 | 3412 | 1023 | 56 |
+
+The starting height is the CSS viewport height already used by Home
+for the strip. A store passes a reader to each world before the opening
+script can run, including Mission 15 and Mission 22. Its association
+with a message pool lives outside the serialized state. Loading a current
+checkpoint binds the reader to the restored pool and preserves all stored
+slots. Explicit diagnostic heights still take precedence. Worlds without
+a reader retain the 480 reference.
+
+Run `python -B scripts/check-native-messages.py GAME/d3dpoptb.exe GAME/levels/cpscr010.dat`
+with Python 3.13.14 and Unicorn 2.1.4. The executable SHA-256 is
+`3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f`.
+The height comparison supplies the screen word, ages for queue ordering,
+an empty initial pool and deterministic seeds. It follows 0048ea80 and
+0048eae0 into allocation at 18 heights. Each case changes size between
+additions. It then visits 00431a80 and 00431c40 with a further change
+at visit seven. The comparison covers 108 allocations and 4,320 visits
+to three-message stacks. It checks the snapshots, RNG, normalized
+motion and rebound cues. Sound playback is intercepted. Browser tests
+exercise the producers and pause behavior separately.
+
+In the local render harness, `scripts/local-render/message-viewport.mjs`
+opens Mission 2 at 1024×768 with DPR 2 and waits for message 641.
+After it settles, the tab starts at 729 and spans 38 pixels. Resize to
+1440×1000 and the same slot starts at 950 with height 49. Return to
+1024×768 with DPR 1 and save. Load at 1440×1000 and observe the same
+950 and 49. Restart at that size to get 947 and 52. This separates slot
+creation from current rendering. It does not settle the cadence of the
+original presentation loop.
+
 ## Validation boundary
+
+The Mission 2 campaign replay can raise the reincarnation message during
+the Tornado sequence. At this point the camera flight still owns input
+mask 64. The browser has paused for a message, so Escape alone cannot
+release the camera. The check observes the open box, acknowledges it with
+Enter, and verifies that the mask clears before attempting another order.
+The [fixed-turn replay](../../scripts/local-render/campaign-fixed-turn.mjs)
+uses gameplay ticks with camera assistance. Its timing does not measure
+the original game. It still requires victory and Continue into Mission 3.
+
+The [two-launch checkpoint scenario](../../scripts/local-render/checkpoint-restart.mjs)
+uses the local harness's opening-message handler. Mission 1 can show its
+first message behind the camera lock. The test must acknowledge that message
+before waiting for the Shaman and opening Save Game. Both launches still
+use a shared disposable browser profile and check the committed save and
+the replacement world independently.
 
 Focused portable tests own pending/settle/max-one consumption, pause, and existing
 refresh-schedule invariance. The dedicated browser acceptance uses ordinary Mission 2
