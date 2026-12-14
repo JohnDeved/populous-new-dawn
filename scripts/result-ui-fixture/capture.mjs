@@ -66,6 +66,27 @@ try{
  })
  await check('primary double click and detail-zero dispatch exactly once; selector blocked afterward',async()=>{await open();await page.getByRole('button',{name:'Continue to Mission 2',exact:true}).dblclick();await page.getByRole('button',{name:'Continue to Mission 2',exact:true}).evaluate(el=>{el.click();el.click()});await page.getByRole('button',{name:'Select Level',exact:true}).click();const c=await counts();assert.equal(c.primary,1);assert.equal(c.continue,1);assert.equal(c.selector,0);return c})
  await check('selector repeated dispatch stays usable, then primary works',async()=>{await open();await page.getByRole('button',{name:'Select Level',exact:true}).dblclick();assert.equal((await counts()).selector,2);await page.getByRole('button',{name:'Continue to Mission 2',exact:true}).click();assert.equal((await counts()).primary,1);return counts()})
+ await check('visible result routes a single Space to the selector and preserves the paused state', async () => {
+  for (const status of ['won', 'lost']) {
+   await open({ status, inputMask: status === 'lost' ? 192 : 0, paused: status === 'lost', defeated: 1 })
+   const select = page.getByRole('button', { name: 'Select Level', exact: true })
+   assert.equal(await select.getAttribute('aria-keyshortcuts'), 'Space')
+   assert.equal(await page.getByRole('img', { name: 'Press Space Bar', exact: true }).count(), 1)
+   assert.equal(await page.getByRole('group', { name: /.*: unavailable$/ }).count(), 9)
+   assert.equal(await page.getByRole('group', { name: /.*: 1$/ }).count(), 1)
+   await page.keyboard.down('Space')
+   await page.keyboard.down('Space')
+   await page.keyboard.up('Space')
+   const state = await page.evaluate(() => window.fixture.read())
+   assert.equal(state.counts.selector, 1)
+   assert.equal(state.counts.primary, 0)
+   assert.equal(state.counts.skip, 0)
+   assert.equal(state.world.paused, status === 'lost')
+   await configure({turn:16})
+   assert.equal(await page.getByRole('img', { name: 'Press Space Bar', exact: true }).count(), 0)
+  }
+  return { won: true, lost: true }
+ })
  for(const key of ['Enter','Space'])await check(`keyboard ${key}, repeated keydown, no global pause/overview`,async()=>{await open({inputMask:0});const button=page.getByRole('button',{name:'Continue to Mission 2',exact:true});await button.focus();await page.keyboard.down(key);await page.keyboard.down(key);await page.keyboard.up(key);await page.keyboard.press(key);const state=await page.evaluate(()=>window.fixture.read());assert.equal(state.counts.primary,1);assert.equal(state.counts.overview,0);assert.equal(state.world.paused,false);assert.equal(await button.evaluate(el=>getComputedStyle(el).outlineStyle),'solid');await capture(`after-primary-keyboard-${key.toLowerCase()}`);return state.counts})
  await check('fresh mount resets primary guard while same mount props do not',async()=>{await open();await page.getByRole('button',{name:'Continue to Mission 2',exact:true}).click();await configure({status:'lost'});await page.getByRole('button',{name:'Restart Level',exact:true}).click();assert.equal((await counts()).primary,1);await configure({status:'playing'});await configure({status:'lost'});await page.getByRole('button',{name:'Restart Level',exact:true}).click();assert.equal((await counts()).primary,2);return counts()})
  for(const mode of ['missing','corrupt'])for(const asset of ['panel','font','both'])await check(`${mode} ${asset} fallback stays readable and actionable`,async()=>{

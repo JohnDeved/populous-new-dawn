@@ -12,6 +12,7 @@ import {
   messageBoxBindings,
 } from './support/follower-nearby-page.mjs'
 import { guardShaman, SPELLS, rotateBuildingPlan, resetGuardPostChain, tick } from '../app/model.ts'
+import { resultCanSelect } from '../app/original-result-layout.ts'
 import { interruptFlyby } from '../app/flyby.ts'
 import { spellHudVisibility } from '../app/spell-visibility.ts'
 import { followerGroupShortcut } from '../app/follower-groups.ts'
@@ -35,6 +36,7 @@ function keyboard({ plan = true, flyby = false } = {}) {
   const world = createStartedWorld(1),
     listeners = new Map()
   const cameraCalls = []
+  let selections = 0
   const scene = {
     world,
     flybyCamera: { x: 0, y: 0, angle: 0, zoom: 0 },
@@ -82,6 +84,8 @@ function keyboard({ plan = true, flyby = false } = {}) {
     audio: { current: { cue: cue => sounds.push(cue) } },
     update: noOp,
     openMenu: noOp,
+    resultCanSelect,
+    openSelector: () => { selections++ },
     cancelInteraction: noOp,
     guardShaman,
     HOME: {},
@@ -95,6 +99,7 @@ function keyboard({ plan = true, flyby = false } = {}) {
     world,
     sounds,
     cameraCalls,
+    get selections() { return selections },
     cleanup,
     key(extra = {}) {
       listeners.get('keydown')({
@@ -172,7 +177,7 @@ test('Shift+Space still reaches the existing introductory flyby skip before rota
   k.cleanup()
 })
 
-test('bare Space does not freeze the visible victory result background', () => {
+test('bare Space requests the level selector without freezing the victory background itself', () => {
   const k = keyboard({ plan: false })
   try {
     // Supply the authored outcome condition; ordinary tick publishes victory.
@@ -186,7 +191,8 @@ test('bare Space does not freeze the visible victory result background', () => {
     tick(k.world, 1 / 12)
     assert.equal(k.world.turn, turn + 1, 'bare Space must not freeze the result background')
     assert.equal(k.world.paused, false)
-    assert.equal(prevented, false)
+    assert.equal(prevented, true, 'the original statistics shortcut consumes the press')
+    assert.equal(k.selections, 1)
   } finally {
     k.cleanup()
   }
@@ -236,3 +242,59 @@ test('visible victory owns the foreground before quick-camera and overview short
     k.cleanup()
   }
 })
+
+for (const [status, flag, mask] of [
+  ['won', 0x2000000, 0],
+  ['lost', 0x4000000, 192],
+]) {
+  test(`Space opens the selector from a visible ${status} result without pausing or skipping a flyby`, () => {
+    const k = keyboard({ plan: false })
+    try {
+      const w = k.world
+      w.land.landFlags |= flag
+      tick(w, 1 / 12)
+      assert.equal(w.status, status)
+      assert.equal(w.outcome.cameraPlaying, false)
+      w.inputMask = mask
+      w.flyby.flags = mask ? 77 : 0
+      w.turn = 10
+      k.key()
+      assert.equal(k.selections, 0)
+      w.turn = 11
+      for (const extra of [
+        { defaultPrevented: true },
+        { isComposing: true },
+        { repeat: true },
+        { altKey: true },
+        { ctrlKey: true },
+        { metaKey: true },
+      ])
+        k.key(extra)
+      for (const name of [
+        'button',
+        'dialog',
+        'input',
+        'textarea',
+        'summary',
+        '[contenteditable]',
+      ]) {
+        k.key({ target: { closest: query => query.split(',').includes(name) } })
+      }
+      assert.equal(k.selections, 0)
+      let prevented = false
+      k.key({
+        preventDefault: () => {
+          prevented = true
+        },
+      })
+      assert.equal(prevented, true)
+      assert.equal(k.selections, 1)
+      assert.equal(w.paused, false)
+      assert.equal(w.inputMask, mask)
+      assert.equal(w.flyby.flags, mask ? 77 : 0)
+      assert.deepEqual(k.sounds, [])
+    } finally {
+      k.cleanup()
+    }
+  })
+}

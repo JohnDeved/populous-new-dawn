@@ -44,9 +44,10 @@ completion, alter checkpoints, or manufacture statistics.
 
 Deliberate adaptations and remaining limits:
 
-- Existing browser after-camera activation is retained. Native statistics opening,
-  input ownership, Space destination, blinking cadence and reward row are unproved.
-  No native Space prompt, blink, reward icons or cursor change is invented.
+- The [statistics shortcut](result-space.md) uses the proven terminal
+  prompt and Space destination. Existing browser after-camera activation
+  is retained. Initial opening, exact cadence, rewards and changes to
+  the original cursor remain open.
 - Enemy Tribes Destroyed uses the same zero-based player as the heading.
   Home reads the live `outcome.defeatedCounts` entry on each render after the
   camera finishes. Descriptor 2 selects English string 743 and the signed

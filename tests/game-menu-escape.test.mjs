@@ -16,7 +16,7 @@ function between(text, start, end) {
   assert.ok(stop > at, `source end: ${end}`)
   return text.slice(at, stop)
 }
-const menuSource = between(source, '  const clearNearbyPress = useCallback(', '  function openSelector()')
+const menuSource = between(source, '  const clearNearbyPress = useCallback(', '  const openSelector = useCallback(')
 const effectSource = between(source, '  useEffect(() => {\n    const key = (e: KeyboardEvent) => {', '\n  }, [world, update, store, ready, openMenu, menu, cheatsOpen')
   .slice('  useEffect('.length) + '\n  }'
 function namedFunction(path, name) {
