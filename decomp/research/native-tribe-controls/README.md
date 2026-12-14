@@ -39,3 +39,40 @@ Unresolved: browser/render acceptance and modern compatibility work were not run
 Defeat drawing suppression uses display-counter mask `0x02`; casualty alternate-art selection uses mask `0x04`. These are hexadecimal masks, not zero-based bit indices 2 and 4.
 
 Publication formatting removes trailing spaces and local directory prefixes from disassembly labels; selected raw byte files and exact retained C exports are unchanged. The local executor path is omitted from the public manifest.
+
+## Ordinary single-player artwork at 640×480
+
+`scripts/check-native-tribe-frames.py GAME_ROOT/d3dpoptb.exe` exercises the original
+0044a280 allocator, 0049d2a0 painter, coordinate converters and 004a1f50 frame
+routine. It supplies the HFX dimensions, texture workspace and clip, local tribe
+zero, visible controls, active targets and zero defeat timers. The probe intercepts
+the final texture and sprite calls at 0047dfd0, 005162e0 and 00516430. It records
+the quad origin plus offset, UV extent, sprite index, bounds and order.
+The executable SHA-256 is `3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f`.
+The decoder in `scripts/import-spell-hud-icons.py` pins the HFX and palette inputs.
+
+| Control | Slot | Descriptor x,y,w,h | Drawn x,y,w,h | Normal HFX | Alternate HFX |
+| --- | --- | --- | --- | --- | --- |
+| Dakini | 7 | 78,114,20,11 | 77,113,20,11 | 906–914 | 915–923 |
+| Chumara | 8 | 78,126,20,11 | 77,126,20,10 | 933–941 | 942–950 |
+| Matak | 9 | 78,138,20,11 | 77,137,20,11 | 960–968 | 969–977 |
+
+Each draws the center, four edges and four corners in relative order
+8,4,5,6,7,0,1,2,3. Each 4×4 quad tile repeats at one texel per pixel.
+The center spans 12 pixels with U=3 and height 3 or 2 with V=0.75 or 0.5.
+For each slot, idle, ordinary hover, phase 4 alone and countdown 40 alone
+produce the same normal frame. Hover with supplied context bit 0x10 or
+phase 4 with countdown 40 picks the alternate set.
+
+`scripts/import-tribe-frames.py GAME_ROOT --check` verifies only the ordinary
+sheet in `public/original/hud-tribes.png`. Omit `--check` to create a missing sheet.
+The native probe reconstructs it independently from submitted rectangles.
+Both yield RGBA SHA-256 `1637dcf52a6db22dbbe19fe6533ac08a4b6b7c4512b7946b82306bf82677c15e`.
+`scripts/local-render/tribe-frames.mjs` opens Mission 12 from the public menu,
+compares the composited strip including transparent corners and gaps against
+the repeated panel, and exercises the existing pointer and keyboard camera buttons.
+
+Scope ends at ordinary art in the browser's scaled HUD. The probe does not run
+Direct3D or establish original sampling at other resolutions. The browser uses
+the painted bounds for its buttons and retains camera access. Spy commands,
+casualty timing, defeat visibility, multiplayer and original input hit testing remain open.
