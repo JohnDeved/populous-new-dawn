@@ -9,7 +9,15 @@ import {
   compactMessageCases,
   diagnosticMetricIds,
 } from '../scripts/tutorial-browser/compact-message-layout.mjs'
-import runM2Functional, { m2DiagnosticLayout, m2FunctionalLimitMs, compactBudgetMs, startCompactBudget, runCompactDiagnosticEpisodes, prepareCompactFeedback } from '../scripts/tutorial-browser/m2-pointer-f8.mjs'
+import runM2Functional, {
+  m2DiagnosticLayout,
+  m2FunctionalLimitMs,
+  compactBudgetMs,
+  startCompactBudget,
+  runCompactDiagnosticEpisodes,
+  showHutRefusal,
+  prepareCompactFeedback,
+} from '../scripts/tutorial-browser/m2-pointer-f8.mjs'
 import { browserCapMs } from '../scripts/tutorial-browser/scenario-policy.mjs'
 import { hudScale } from '../app/hud-layout.ts'
 import { pickingPathMetricIds, pickingPathViewports } from '../scripts/tutorial-browser/picking-path-readout.mjs'
@@ -593,7 +601,15 @@ test('compact overlap setup obtains real feedback and restores authored panels b
   const fresh = source.indexOf("await page.keyboard.press('g')")
   assert.ok(ignored >= 0 && fresh > ignored)
   const episode = runM2Functional.toString()
+  const refused = episode.indexOf('report.hutRefusal = await showHutRefusal(page)')
+  assert.match(showHutRefusal.toString(), /await page\.mouse\.click\(rejected\.x, rejected\.y\)/)
+  assert.match(showHutRefusal.toString(), /s\.cursor\.visible && s\.cursor\.userData\.invalid/)
+  assert.doesNotMatch(
+    showHutRefusal.toString(),
+    /\.message\s*=(?!=)|\.messageUntil\s*=(?!=)|\.tick\(|\.setWorld\(|\.change\(/
+  )
   const feedback = episode.indexOf('await prepareCompactFeedback(page, observe, report.guardKeyFeedback)')
+  assert.ok(refused !== -1 && refused < feedback)
   const baseline = episode.indexOf('report.before = await observe()')
   assert.ok(feedback >= 0 && baseline > feedback)
   const local = readFileSync(new URL('../scripts/local-render/compact-status-pause.mjs', import.meta.url), 'utf8')
@@ -603,22 +619,35 @@ test('compact overlap setup obtains real feedback and restores authored panels b
 
 test('public compact feedback setup accepts Shaman selection and rejects followers before issuing G', async () => {
   for (const selected of [[54], [], [54, 55], [55], [999]]) {
-    const world = { selected, paused: true, time: 12, message: '', messageUntil: 0,
-      units: [{ id: 54, team: 'blue', kind: 'shaman', ghost: false, hp: 100 },
-        { id: 55, team: 'blue', kind: 'brave', ghost: false, hp: 100 }] }
+    const world = {
+      selected,
+      paused: true,
+      time: 12,
+      message: 'Leave the reincarnation site clear.',
+      messageUntil: 18,
+      units: [
+        { id: 54, team: 'blue', kind: 'shaman', ghost: false, hp: 100 },
+        { id: 55, team: 'blue', kind: 'brave', ghost: false, hp: 100 },
+      ],
+    }
     const keys = []
-    const context = { window: { testStore: { getWorld: () => world } },
-      document: { querySelectorAll: () => [{ textContent: world.message }] } }
+    const testStore = { getWorld: () => world }
+    const context = {
+      testStore,
+      window: { testStore },
+      document: { querySelectorAll: () => [{ textContent: world.message }] },
+    }
     const page = {
       locator: () => ({ all: async () => [], count: async () => 0 }),
       evaluate: async fn => runInNewContext(`(${fn})()`, context),
-      keyboard: { press: async key => {
-        keys.push(key)
-        // Mock transport only. Actual guardShaman production semantics are
-        // exercised separately on untouched Mission 1/2 initial selections.
-        world.message = 'Your followers stop guarding your shaman.'
-        world.messageUntil = world.time + 9
-      } },
+      keyboard: {
+        press: async key => {
+          keys.push(key)
+          // Transport only. Real G must preserve the prior warning.
+          assert.equal(world.message, 'Leave the reincarnation site clear.')
+          assert.equal(world.messageUntil, 18)
+        },
+      },
       waitForFunction: async fn => assert.equal(runInNewContext(`(${fn})()`, context), true),
     }
     const prepare = prepareCompactFeedback(page, async () => ({ selected: [...world.selected], paused: world.paused }))

@@ -76,7 +76,7 @@ test('native pause anchors to the full game shell, not the compact feedback grid
 
 
 for (const mission of [1, 2]) {
-  test(`ordinary Mission ${mission} default Shaman-selection G feedback does not manufacture follower orders`, () => {
+  test(`ordinary Mission ${mission} default Shaman-selection G keeps the scene and feedback untouched`, () => {
     const world = createWorld(mission)
     world.paused = true
     const shaman = world.units.find(unit => unit.team === 'blue' && unit.kind === 'shaman' && !unit.ghost)
@@ -85,9 +85,11 @@ for (const mission of [1, 2]) {
     assert.equal(world.units.some(unit => unit.team === 'blue' && unit.native?.state === 10 && unit.native.commandStatus === 30), false)
     const before = structuredClone(world)
     guardShaman(world)
-    assert.equal(world.message, 'Your followers stop guarding your shaman.')
-    assert.equal(world.messageUntil, world.time + 9)
-    assert.deepEqual({ ...world, message: before.message, messageUntil: before.messageUntil }, before,
-      'only the actual transient feedback record changes, including unchanged default selection')
+    assert.deepEqual(world, before, 'No message and no follower order for the Shaman alone')
+    world.message = 'Leave the reincarnation site clear.'
+    world.messageUntil = world.time + 5
+    const active = structuredClone(world)
+    guardShaman(world)
+    assert.deepEqual(world, active, 'An active refusal must keep its text and expiry')
   })
 }
