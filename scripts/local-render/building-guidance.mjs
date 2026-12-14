@@ -117,6 +117,12 @@ async function checkHelp(page, cards, output, rows) {
   }
 }
 
+function towers({ camera, targets }) {
+  const distance = ({ x, y }) =>
+    Math.floor(Math.hypot(((x - camera.x) << 16) >> 16, ((y - camera.y) << 16) >> 16))
+  return targets.filter(b => b.kind === 'tower').toSorted((a, b) => distance(a) - distance(b))
+}
+
 async function checkFocus(page, cards, output, rows) {
   const observe = () =>
     page.evaluate(() => {
@@ -153,23 +159,7 @@ async function checkFocus(page, cards, output, rows) {
   )
   const initial = await observe()
   assert.equal(initial.level, 5)
-  const distance = ({ x, y }) =>
-    Math.floor(
-      Math.hypot(((x - initial.camera.x) << 16) >> 16, ((y - initial.camera.y) << 16) >> 16)
-    )
-  const [nearest, next] = initial.targets
-    .filter(b => b.kind === 'tower')
-    .toSorted((a, b) => distance(a) - distance(b))
-  assert(nearest && next)
-  const training = initial.targets.find(b => b.kind === 'camp')
-  const temple = initial.targets.find(b => b.kind === 'temple')
-  for (const [i, target] of [
-    [1, nearest],
-    [2, training],
-    [3, temple],
-    [1, next],
-    [1, nearest],
-  ]) {
+  async function check(i, target) {
     const card = cards.nth(i)
     assert(await card.isEnabled())
     await card.hover()
@@ -198,6 +188,50 @@ async function checkFocus(page, cards, output, rows) {
     assert.deepEqual(after.chain, before.chain)
     assert.equal(after.mode, null)
   }
+
+  const [nearest, next] = towers(initial)
+  assert(nearest && next)
+  await check(1, nearest)
+  await check(
+    2,
+    initial.targets.find(b => b.kind === 'camp')
+  )
+  await check(
+    3,
+    initial.targets.find(b => b.kind === 'temple')
+  )
+  await check(1, next)
+  await check(1, nearest)
+
+  // Keep the document alive. A checkpoint restores the same tower IDs,
+  // but the new scene must not inherit the previous scene's cycle cursor.
+  const button = name => page.getByRole('button', { name, exact: true })
+  await button('Game settings').click()
+  await button('Save Game').click()
+  await button('Save checkpoint').click()
+  await page.getByRole('status').filter({ hasText: 'Checkpoint saved in this browser.' }).waitFor()
+  await button('Back').click()
+  await button('Load Game').click()
+  await button('Load checkpoint').click()
+  await page.waitForFunction(() => globalThis.testStore.getWorld() !== globalThis.testScene.world)
+  await bindGame(page)
+  await settleOpeningMessages(page)
+  const resume = button('Resume game')
+  if (await resume.isVisible()) await resume.click()
+  await button('buildings B').click()
+  await page.waitForFunction(
+    () => !globalThis.testScene.cameraMotion.active && !globalThis.testScene.world.inputMask
+  )
+  const restored = await observe()
+  assert.equal(restored.level, 5)
+  assert.equal(await page.evaluate(() => globalThis.testScene.buildingFocus.tower), undefined)
+  const [first, second] = towers(restored)
+  assert.deepEqual(
+    [first, second].map(b => b.id).toSorted(),
+    [nearest, next].map(b => b.id).toSorted()
+  )
+  await check(1, first)
+  await check(1, second)
 }
 
 export default async function buildingGuidance({ browser, url, output }) {

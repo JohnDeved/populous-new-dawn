@@ -221,5 +221,8 @@ Run `scripts/local-render/building-guidance.mjs` via the local harness at
 and dismissal. Mission 5 checks five camera destinations while holding
 and after releasing the right button, including both towers and wrap.
 The training hut and temple also open retained inspection records.
+Save, then Load from the pause menu without reloading the document. The
+same two tower IDs return. The new scene starts with no tower cursor.
+Two more right presses must start at the nearest tower and visit the other.
 The existing panel eligibility rules still apply. The camera test does
 not establish original panel rendering for the other building types.
