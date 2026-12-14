@@ -190,3 +190,46 @@ test('Load consumes a pending Blue site command only on the current checkpoint c
     assert.deepEqual(saved.world.campaignAIs[1].pendingCommands, pending)
   }
 })
+
+test('restore rejects malformed site commands before Load without rewriting the checkpoint', async () => {
+  let saved
+  const writer = createGameStore({
+    write: async (_, data) => {
+      saved = data
+      return true
+    },
+  })
+  writer.startMission(22)
+  assert.ok(await writer.saveCheckpoint())
+  const invalid = [
+    world => delete world.campaignAIs[1].pendingCommands,
+    world => (world.campaignAIs[1].pendingCommands = {}),
+    world => (world.campaignAIs[1].pendingCommands = [null]),
+    world => (world.campaignAIs[1].pendingCommands = [{ opcode: '1193', args: [] }]),
+    world => (world.campaignAIs[1].pendingCommands[0].args = null),
+    world => (world.campaignAIs[1].pendingCommands[0].args = ''),
+    world => (world.campaignAIs[1].pendingCommands[0].args = [0]),
+    world => (world.castingTribes[0] = null),
+    world => (world.castingTribes[0].flags = '0'),
+  ]
+  for (const damage of invalid) {
+    const checkpoint = structuredClone(saved)
+    checkpoint.world.campaignAIs[1].pendingCommands = [{ opcode: 1193, args: [] }]
+    damage(checkpoint.world)
+    const original = structuredClone(checkpoint)
+    let writes = 0
+    const reader = createGameStore({
+      read: async () => ({ checkpoint, completed: [1, 2], incompatible: false }),
+      write: async () => ++writes,
+    })
+    const live = reader.getWorld()
+    assert.equal(await reader.restoreCheckpoint(), false)
+    assert.equal(reader.getCheckpointReadStatus(), 'incompatible')
+    assert.equal(reader.hasCheckpoint(), false)
+    assert.equal(reader.loadCheckpoint(), false)
+    assert.equal(reader.getWorld(), live)
+    assert.deepEqual(reader.getCompletedMissions(), [1, 2])
+    assert.deepEqual(checkpoint, original)
+    assert.equal(writes, 0)
+  }
+})

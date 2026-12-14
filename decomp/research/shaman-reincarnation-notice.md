@@ -67,7 +67,10 @@ and death paths. They do not execute an entire native mission or rescue.
 
 The browser consumes only this zero-argument command from the turn-zero
 queue on world creation or on the working copy of a current checkpoint.
-It keeps unrelated pending commands in order. The shared tribe flags
+It keeps unrelated pending commands in order. Before offering Load, both
+menus reject an invalid queue, a malformed 1193 or a missing Blue flag
+word. A rejected record leaves the saved checkpoint and active world
+untouched. Campaign progress is read independently. The shared tribe flags
 also gate Armageddon stone descent. The site reveal, respawn bookkeeping,
 rescue and end-of-level rules are outside this change. Run
 `node --test tests/mission15-captive-death-cue.test.mjs` for the authored
