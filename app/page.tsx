@@ -58,8 +58,8 @@ import {
   population,
   populationLimit,
   isShaman,
-  ROUTE_FAILURE_TEXT,
 } from './model'
+import { routeNoticeText } from './route-notice'
 import { createGameStore } from './game-store'
 import { overviewShortcut, quickCameraAction, quickCameraTarget } from './quick-camera-shortcuts'
 import { isAngelCameraShortcut } from './angel-camera.ts'
@@ -1588,7 +1588,7 @@ export default function Home() {
       )}
       <p className="game-a11y-status" role="status" aria-atomic="true" data-route-announcement>
         {ready && world.routeNotice && (
-          <span key={world.routeNotice.serial}>{ROUTE_FAILURE_TEXT}</span>
+          <span key={world.routeNotice.serial}>{routeNoticeText(world.routeNotice.message)}</span>
         )}
       </p>
       <p className="game-a11y-status" role="status" aria-atomic="true" data-order-announcement>

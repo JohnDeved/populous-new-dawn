@@ -198,6 +198,18 @@ export function landBridgeTargetAllowed(tribeFlags: number, vehicle: number, ter
   return !(terrainFlags & 2) && (!!(tribeFlags & 0x80000) || !vehicle)
 }
 
+// 004c2702 requests both in order when aiming at water from a Balloon.
+// Each goes through its own suppression check before replacing the first.
+export function landBridgeWarnings(
+  terrainFlags: number,
+  vehicle: number,
+  flags4: number,
+  notify: (flags: number, message: number) => void
+) {
+  if (terrainFlags & 2) notify(0x8000, 597)
+  if (vehicle && flags4 & 0x2000000) notify(0x8000000, 609)
+}
+
 // 0x4c24f0. Results: 1 valid, -1 unavailable, -2 range, -3 bridge placement.
 // Cursor blocking and the alternate-mode bridge anchor are native UI inputs.
 export function validateSpellTarget(
@@ -233,10 +245,10 @@ export function validateSpellTarget(
   if (model !== 12) return 1
   if (tribeFlags & 0x80000) return landBridgeTargetAllowed(tribeFlags, 0, terrainFlags) ? 1 : -3
   // A valid normal-mode shaman is guaranteed by the checks above.
-  if (notify) {
-    if (terrainFlags & 2) effects.notify(0x8000, 0x255)
-    if (caster!.landIndex && caster!.flags4 & 0x2000000) effects.notify(0x8000000, 0x261)
-  }
+  if (notify)
+    landBridgeWarnings(terrainFlags, caster!.landIndex, caster!.flags4, (flags, message) =>
+      effects.notify(flags, message)
+    )
   return landBridgeTargetAllowed(tribeFlags, caster!.landIndex, terrainFlags) ? 1 : -3
 }
 

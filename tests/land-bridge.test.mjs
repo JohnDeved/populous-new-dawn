@@ -98,6 +98,8 @@ test('supplied Bridge cast acknowledges effect allocation before terrain work', 
   assert.equal(w.projectiles.length, 0)
   assert.equal(effect.bridge.turn, 0)
   assert.equal(w.message, 'Land Bridge cast.')
+  assert.equal(w.orderAnnouncementSerial, 1)
+  assert.equal(w.routeNotice, null)
   const deadline = w.time + 9
   assert.equal(w.messageUntil, deadline)
   const initialHeights = Array.from(w.land.heights)

@@ -4,7 +4,7 @@ import {
   PAUSED_MANA_HINT_STRING_ID,
   REINCARNATION_HINT_STRING_ID,
 } from './messages.ts'
-import { routeNoticeCell } from './route-notice.ts'
+import { requestFixedNotice } from './route-notice.ts'
 import { buildingAcquisitionSource } from './building-acquisition-source.ts'
 import { registerSecondaryMarker } from './hut-smoke-runtime.ts'
 import {
@@ -71,7 +71,7 @@ export function sound(w: World, cue: number, p: Point, owner?: number) {
   if (w.sounds.length > 128) w.sounds.shift()
   return event
 }
-export function requestTutorial(w: World, flags: number, message: number) {
+export function requestTutorial(w: World, flags: number, message: number, cell?: number) {
   const reincarnation = flags === 0x1000 && message === REINCARNATION_HINT_STRING_ID
   if (reincarnation || (flags === 0x4000000 && message === PAUSED_MANA_HINT_STRING_ID)) {
     // 004d5cf0 checks game mode and the player's site. 00499d90 filters
@@ -104,14 +104,7 @@ export function requestTutorial(w: World, flags: number, message: number) {
     sound(w, 0xe3, campaignPosition(w, 'blue'))
     return
   }
-  // 0x499f40 mode 9: a single transient tooltip, not tutorial history.
-  if (flags === 0x200000 && message === 603)
-    w.routeNotice = {
-      flags,
-      message,
-      serial: (w.routeNotice?.serial ?? 0) + 1,
-      cell: routeNoticeCell(w.lastOrderCell),
-    }
+  requestFixedNotice(w, flags, message, cell)
 }
 export function effect(w: World, kind: Effect['kind'], p: Point, silent = false) {
   // Browser allocation adapter; full native class-7 allocation ownership is pending.

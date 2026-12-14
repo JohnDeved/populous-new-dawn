@@ -1,6 +1,5 @@
-import { routeNoticeCell } from './route-notice.ts'
+import { routeNoticeCell, routeNoticeText } from './route-notice.ts'
 import native from './original-tooltips.json' with { type: 'json' }
-import { ROUTE_FAILURE_TEXT } from './world-rules.ts'
 import { missionData } from './mission-data.ts'
 import {
   nativeCellPoint,
@@ -95,8 +94,13 @@ export function showObjectTooltip(
     state.text = state.text.replace('%s', ['Blue', 'Dakini', 'Chumara', 'Matak'][object.owner])
 }
 
-// Mode 9 shares the forced tooltip owner, but target is a packed map cell.
-export function showRouteTooltip(state: TooltipState, cell: number | undefined, frameRate: number) {
+// Fixed notices share the forced tooltip owner, with a packed map cell for the target.
+export function showRouteTooltip(
+  state: TooltipState,
+  cell: number | undefined,
+  frameRate: number,
+  message = 603
+) {
   clearTooltip(state)
   Object.assign(state, {
     // An unknown anchor still has a visit lifetime. The numeric target is not
@@ -105,7 +109,7 @@ export function showRouteTooltip(state: TooltipState, cell: number | undefined, 
     flags: 8,
     fixed: 1,
     remaining: (Math.imul(frameRate, 3) << 16) >> 16,
-    text: ROUTE_FAILURE_TEXT,
+    text: routeNoticeText(message),
   })
 }
 

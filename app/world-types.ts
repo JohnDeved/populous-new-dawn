@@ -547,7 +547,16 @@ export type World = {
   castingTribes: TribeCasting[]
   manaWorld: ManaWorld
   manaTribes: (ManaTribe & TribeTurnState)[]
-  routeNotice: { flags: 0x200000; message: 603; serial: number; cell?: number } | null
+  routeNotice:
+    | ({
+        serial: number
+        cell?: number
+      } & (
+        | { flags: 0x200000; message: 603 }
+        | { flags: 0x8000; message: 597 }
+        | { flags: 0x8000000; message: 609 }
+      ))
+    | null
   tribeCount: number
   levelFlags2: number
   outcome: Omit<OutcomeWorld, 'turn' | 'landFlags' | 'playerTribe'> & {

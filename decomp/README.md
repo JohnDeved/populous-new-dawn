@@ -945,6 +945,11 @@ selection/scheduling still require integration.
 
 ## Spell target validation and native distance
 
+[Land Bridge feedback](research/land-bridge-feedback.md) follows the
+normal release through the two fixed warnings or a paid spell, from
+the initial sound to the end of the effect. It separates the clicked
+target from the destination used by a route warning.
+
 The spell-casting oracle also compares **2,048** wrapped position/cell distance,
 proximity and AI range cases, **2,048** complete `004c24f0` player validations,
 and **2,048** `004d1340` offense/defense entry filters. The player checker supplies

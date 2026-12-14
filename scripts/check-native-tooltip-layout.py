@@ -1,5 +1,5 @@
 """Compare the native English tooltip controller and bitmap submissions.
-Usage: python scripts/check-native-tooltip-layout.py /path/to/d3dpoptb.exe [--record | --hud-tabs | --hud-buildings | --hud-spells | --hud-followers | --hud-shaman]
+Usage: python scripts/check-native-tooltip-layout.py /path/to/d3dpoptb.exe [--record | --hud-tabs | --hud-buildings | --hud-spells | --hud-followers | --hud-shaman | --bridge-warnings]
 Only the window/raster queue and loaded sprite-bank lookup are supplied.
 """
 import hashlib, importlib.util, json, struct, subprocess, sys
@@ -57,7 +57,7 @@ for address in (0x4a24c0,0x516170,0x47dc50):cpu.hook_add(UC_HOOK_CODE,consume,be
 strings=json.loads((ROOT/'app/original-tooltips.json').read_text())['strings']
 controls = {'--hud-tabs': (754, 755, 756), '--hud-buildings': range(768, 777),
             '--hud-spells': range(814, 835), '--hud-followers': (758, *range(761, 767)),
-            '--hud-shaman': (759, 966, 968)}
+            '--hud-shaman': (759, 966, 968), '--bridge-warnings': (597, 609)}
 ids = controls.get(sys.argv[2]) if len(sys.argv) == 3 else None
 cases=[]
 texts=list(dict.fromkeys(strings.values())) + ['A'*140, 'One-two,three.four:five;six seven  eight ', '   Longword'*20]
@@ -78,6 +78,8 @@ for i,text in enumerate(texts):
     if ids or '{}' in text or i<3:sizes += [(800,600),(800,601),(1920,1080)]
     if ids:
         sizes += [(1024,768), (1440,900)]
+        if sys.argv[2] == '--bridge-warnings':
+            sizes.append((1600, 900))
     for width,height in sizes:
         write(0x89c6cf,'HH',width,height);write(0x68b69d,'I',1);write(0x68c6c0,'B',0)
         write(0x684208,'ii',width//2,height//2)

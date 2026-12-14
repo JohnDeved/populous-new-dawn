@@ -5106,19 +5106,26 @@
     {
       "address": "0044d7f0",
       "status": "partial",
-      "scope": "Select forced objects and snapshot the mode 9 route warning",
+      "scope": "Select forced objects and snapshot the cell for route and Land Bridge warnings",
       "sources": [
         "app/tooltips.ts",
         "app/scene-tooltip-runtime.ts",
-        "app/world-effects.ts"
+        "app/world-effects.ts",
+        "app/route-notice.ts",
+        "app/route-tooltip.ts",
+        "app/scene-input-runtime.ts"
       ],
       "evidence": [
         "decomp/README.md",
         "scripts/check-native-tooltips.py",
         "decomp/research/route-warning.md",
-        "tests/route-notice-modal.test.mjs"
+        "tests/route-notice-modal.test.mjs",
+        "decomp/research/land-bridge-feedback.md",
+        "scripts/check-native-bridge-feedback.py",
+        "scripts/local-render/bridge-feedback.mjs",
+        "tests/bridge-feedback.test.mjs"
       ],
-      "limits": "Modes 1, 2 and 9 are covered with formatting and route audio intercepted. Mode 9 uses supplied eligible globals and command cells. First-mission lookup is approximate. Modes 3–8 and 10 remain open."
+      "limits": "Modes 1, 2, 4, 9 and 10 use intercepted formatting. Mode 9 uses supplied command cells and intercepted audio. Normal Bridge releases use supplied cursor positions. First-mission lookup is approximate. Modes 3 and 5–8 remain open."
     },
     {
       "address": "0044db60",
@@ -8847,12 +8854,14 @@
     {
       "address": "00499d90",
       "status": "partial",
-      "scope": "Dispatch route recovery, paused Mana and local Shaman reincarnation guidance",
+      "scope": "Dispatch route recovery, Land Bridge, paused Mana and local Shaman guidance",
       "sources": [
         "app/world-effects.ts",
+        "app/route-notice.ts",
         "app/messages.ts",
         "app/tooltips.ts",
-        "app/person-route-recovery.ts"
+        "app/person-route-recovery.ts",
+        "app/live-command.ts"
       ],
       "evidence": [
         "decomp/generated/00499d90.c",
@@ -8860,9 +8869,13 @@
         "scripts/check-native-shaman-notice.py",
         "tests/shaman-notice.test.mjs",
         "scripts/check-native-route-recovery.py",
-        "scripts/check-native-mana.py"
+        "scripts/check-native-mana.py",
+        "decomp/research/land-bridge-feedback.md",
+        "scripts/check-native-bridge-feedback.py",
+        "scripts/local-render/bridge-feedback.mjs",
+        "tests/bridge-feedback.test.mjs"
       ],
-      "limits": "Live requests cover the transient 603 tooltip and the 1187 and 593 slots. Other modes, native playback suppression and saturated queues without an aged replacement remain open."
+      "limits": "Live requests cover fixed 603, 597 and 609 and the 1187 and 593 slots. Other modes, native playback suppression in the browser and saturated queues without an aged replacement remain open."
     },
     {
       "address": "0049a1c0",
@@ -11160,16 +11173,21 @@
     {
       "address": "004c1d10",
       "status": "partial",
-      "scope": "Refresh the parent direct Blast target point through impact",
+      "scope": "Refresh direct Blast targets and transfer Land Bridge from windup to impact",
       "sources": [
         "app/spell-effects-runtime.ts",
         "app/blast-targeting.ts"
       ],
       "evidence": [
         "decomp/generated/004c1d10.c",
-        "tests/blast-targeting.test.mjs"
+        "tests/blast-targeting.test.mjs",
+        "decomp/research/land-bridge-feedback.md",
+        "scripts/check-native-bridge-feedback.py",
+        "scripts/local-render/bridge-feedback.mjs",
+        "tests/bridge-feedback.test.mjs",
+        "tests/land-bridge.test.mjs"
       ],
-      "limits": "A controlled live direct cast preserves parent identity through windup and uses the later parent destination for the actual wave. Not the full native spell-model dispatcher, ownership gate, allocation, or all phase and target variants."
+      "limits": "The direct Blast case tracks the parent destination through impact. Land Bridge supplies projectile arrival and intercepts allocation, terrain refresh and audio. Other spell models, ownership gates and targeting variants remain open."
     },
     {
       "address": "004c21e0",
@@ -11188,16 +11206,21 @@
     {
       "address": "004c24f0",
       "status": "partial",
-      "scope": "Validate live spell target range and placement",
+      "scope": "Validate spell range and placement and issue Land Bridge release warnings",
       "sources": [
         "app/spell-casting.ts",
         "app/live-command.ts"
       ],
       "evidence": [
         "decomp/generated/004c24f0.c",
-        "scripts/check-native-spell-casting.py"
+        "scripts/check-native-spell-casting.py",
+        "decomp/research/land-bridge-feedback.md",
+        "scripts/check-native-bridge-feedback.py",
+        "scripts/local-render/bridge-feedback.mjs",
+        "tests/bridge-feedback.test.mjs",
+        "tests/bridge-vehicle-origin.test.mjs"
       ],
-      "limits": "Direct native target validation covers legal and disallowed paths; live range/visibility adapter constructs actor and occupancy inputs independently."
+      "limits": "Normal Blue release checks mode 4 and 10 requests, water, Balloon, boat and unlimited casting. The original probes supply local state and cursor inputs. Live vehicle validation uses controlled actors. Alternate origins and complete cursor admission remain separate."
     },
     {
       "address": "004c28a0",

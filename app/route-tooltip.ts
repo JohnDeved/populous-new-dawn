@@ -5,7 +5,7 @@ import { projectPoint, relativeCoordinate, type Projection } from './projection.
 import { paintTooltipText, tooltipLayout } from './tooltip-layout.ts'
 import { ROUTE_FAILURE_TEXT } from './world-rules.ts'
 
-// Mode 9 uses the last command's packed destination, not the failing unit.
+// Modes 4 and 10 capture the clicked cell. Mode 9 uses the last command's destination.
 export function routeTooltipAnchor(
   cell: number | undefined,
   land: Pick<NativeTerrain, 'heights' | 'flags'>,
@@ -43,13 +43,14 @@ export function drawRouteTooltip(
   canvas: HTMLCanvasElement,
   atlas: HTMLImageElement,
   border: HTMLImageElement,
-  screen: { width: number; height: number }
+  screen: { width: number; height: number },
+  text: string = ROUTE_FAILURE_TEXT
 ) {
   if (!atlas?.complete || !atlas.naturalWidth || !border?.complete || !border.naturalWidth)
     return null
-  const key = JSON.stringify(['route', screen.width, screen.height])
+  const key = JSON.stringify(['route', screen.width, screen.height, text])
   if (canvas.dataset.layout === key) return { width: canvas.width - 7, height: canvas.height - 7 }
-  const layout = tooltipLayout(ROUTE_FAILURE_TEXT, screen.width, screen.height)
+  const layout = tooltipLayout(text, screen.width, screen.height)
   // The native frame's right/bottom endpoints are text extent +3, not +4.
   // Paint frame before text: the last glyph column can overlap its inner edge.
   const width = layout.width + 7,
