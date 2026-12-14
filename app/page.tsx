@@ -20,6 +20,7 @@ import { hudScale } from './hud-layout.ts'
 import { CampaignMessageTab } from './campaign-message-tab'
 import { OriginalCampaignPopup } from './original-campaign-popup'
 import { OriginalResultScreen } from './original-result-screen'
+import { resultCanSelect } from './original-result-layout'
 import { flushSync } from 'react-dom'
 import type {
   WorshipAcquisitionFamily,
@@ -347,11 +348,11 @@ export default function Home() {
     }
     pendingMenuCamera.current = []
   }
-  function openSelector() {
+  const openSelector = useCallback(() => {
     cancelNearbyInput()
     if (engine.current) engine.current.nearbyFollowersHudActive = false
     setSelectorOpen(true)
-  }
+  }, [cancelNearbyInput, setSelectorOpen])
   // Native 004af440 shows one box (0089bb81 state 2/3). While it is open,
   // 004a5590 runs 004af640 instead of every simulation turn. 004af640 pauses
   // through 00479f00(10, tribe, 1), the same pause branch as the P key (0089c661
@@ -682,17 +683,29 @@ export default function Home() {
   useEffect(() => {
     const modal = startupDialog.current
     let resumeResult: ReturnType<typeof store.getWorld> | undefined
+    let resultOpener: HTMLButtonElement | null = null
     if (((startup === 'choice' && startupCampaign) || selectorOpen) && modal && !modal.open) {
-      if (selectorOpen)
+      if (selectorOpen) {
+        resultOpener =
+          modal.ownerDocument.activeElement?.closest<HTMLButtonElement>(
+            '[data-original-result] button'
+          ) ?? null
         store.change(w => {
           // Playing worlds return to the pause menu; a running result resumes.
           if (w.status !== 'playing' && !w.paused) resumeResult = w
           w.paused = true
         })
+      }
       modal.showModal()
     }
     return () => {
       if (modal?.open) modal.close()
+      // React can remove the dialog before close() can return focus.
+      if (
+        resultOpener?.isConnected &&
+        resultOpener.ownerDocument.activeElement === resultOpener.ownerDocument.body
+      )
+        resultOpener.focus({ preventScroll: true })
       if (resumeResult && store.getWorld() === resumeResult)
         store.change(w => {
           w.paused = false
@@ -760,6 +773,28 @@ export default function Home() {
       // Enter animates World View (action 0x15); exactly Shift or Ctrl (0xc5) snaps it.
       const overviewKey = overviewShortcut(e)
       if ((e.ctrlKey && !overviewKey) || e.metaKey || e.altKey) return
+      // The visible statistics screen owns Space, including after a scripted
+      // loss with a residual camera mask. Focused controls keep activation.
+      if (
+        (e.code === 'Space' || e.key === 'Escape') &&
+        world.status !== 'playing' &&
+        !world.outcome.cameraPlaying
+      ) {
+        if (
+          e.code === 'Space' &&
+          !selectorOpen &&
+          !e.defaultPrevented &&
+          !e.isComposing &&
+          !(e.target as HTMLElement).closest(
+            'button,summary,textarea,select,a,[contenteditable],[role="textbox"]'
+          ) &&
+          resultCanSelect(world)
+        ) {
+          e.preventDefault()
+          if (!e.repeat) openSelector()
+        }
+        return
+      }
       if (world.inputMask) {
         if ((e.code === 'Space' || e.key === 'Escape') && world.flyby.flags & 1) {
           e.preventDefault()
@@ -901,8 +936,6 @@ export default function Home() {
         })
       }
       if (e.code === 'Space' && !(e.target as HTMLElement).closest('button')) {
-        // The visible result owns the foreground; its battlefield keeps running.
-        if (world.status !== 'playing' && !world.outcome.cameraPlaying) return
         e.preventDefault()
         if (!e.repeat) {
           store.change(w => {
@@ -917,7 +950,19 @@ export default function Home() {
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [world, update, store, ready, openMenu, menu, cheatsOpen, selectorOpen, syncMessageModal, toggleStaySelected])
+  }, [
+    world,
+    update,
+    store,
+    ready,
+    openMenu,
+    menu,
+    cheatsOpen,
+    selectorOpen,
+    syncMessageModal,
+    toggleStaySelected,
+    openSelector,
+  ])
   useEffect(() => {
     // N (default record 005d6208: plain press, exact modifier mask 0) issues
     // tribe command 0x68: patrols and area guards continue with their next
@@ -1580,12 +1625,16 @@ export default function Home() {
             )
           })}
       </aside>
-      {ready && <CampaignCountdown turns={world.campaignTimer} />}
-      {ready && !!(world.flyby.flags & 1) && (
-        <button className="skip-introduction" onClick={() => engine.current?.skipIntroduction()}>
-          Skip introduction <kbd>ESC</kbd>
-        </button>
+      {ready && (world.status === 'playing' || world.outcome.cameraPlaying) && (
+        <CampaignCountdown turns={world.campaignTimer} levelFlags={world.manaWorld.levelFlags} />
       )}
+      {ready &&
+        (world.status === 'playing' || world.outcome.cameraPlaying) &&
+        !!(world.flyby.flags & 1) && (
+          <button className="skip-introduction" onClick={() => engine.current?.skipIntroduction()}>
+            Skip introduction <kbd>ESC</kbd>
+          </button>
+        )}
       <p className="game-a11y-status" role="status" aria-atomic="true" data-route-announcement>
         {ready && world.routeNotice && (
           <span key={world.routeNotice.serial}>{routeNoticeText(world.routeNotice.message)}</span>
@@ -2078,6 +2127,7 @@ export default function Home() {
           player={world.manaWorld.playerTribe + 1}
           enemyTribesDestroyed={world.outcome.defeatedCounts[world.manaWorld.playerTribe]}
           time={world.time}
+          spaceTurn={ready && resultCanSelect(world) ? world.turn : undefined}
           primaryLabel={
             world.status === 'won' && nextMission
               ? `Continue to Mission ${nextMission}`

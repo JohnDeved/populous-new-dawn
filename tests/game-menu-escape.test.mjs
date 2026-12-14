@@ -4,7 +4,11 @@ import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import { followerGroupShortcut } from '../app/follower-groups.ts'
 import { overviewShortcut } from '../app/quick-camera-shortcuts.ts'
-import { messageBoxBindings, staySelectedKeyboardBindings } from './support/follower-nearby-page.mjs'
+import {
+  messageBoxBindings,
+  pageEffect,
+  staySelectedKeyboardBindings,
+} from './support/follower-nearby-page.mjs'
 
 // Execute complete actual Home owners with supplied event/store/Scene ports.
 // No React, JSX, browser event dispatch or whole selection module is evaluated.
@@ -16,9 +20,11 @@ function between(text, start, end) {
   assert.ok(stop > at, `source end: ${end}`)
   return text.slice(at, stop)
 }
-const menuSource = between(source, '  const clearNearbyPress = useCallback(', '  function openSelector()')
-const effectSource = between(source, '  useEffect(() => {\n    const key = (e: KeyboardEvent) => {', '\n  }, [world, update, store, ready, openMenu, menu, cheatsOpen')
-  .slice('  useEffect('.length) + '\n  }'
+const menuSource = between(
+  source,
+  '  const clearNearbyPress = useCallback(',
+  '  const openSelector = useCallback('
+)
 function namedFunction(path, name) {
   const text = read(path), marker = `export function ${name}(`
   return between(text, marker, '\n}\n').replace('export function', 'function') + '\n}\n'
@@ -60,7 +66,7 @@ function fixture({ level = 2, paused = false, mode = null, selected = [], inputM
     addEventListener(name, listener) { assert.equal(name, 'keydown'); assert.equal(handler, undefined); handler = listener },
     removeEventListener(name, listener) { assert.equal(name, 'keydown'); assert.equal(listener, handler); removed = true },
   }
-  const disposeEffect = compile('return (' + stripTypeScriptTypes(effectSource) + ')', {
+  const disposeEffect = pageEffect('const key = (e: KeyboardEvent)', {
     ...bindings, ...page, ready, menu: menuOpen, cheatsOpen, selectorOpen,
     messageDetails: { current: new Map([[0, { open: popupOpen }]]) }, ...messageBoxBindings, SPELLS: [], tutorialLevel: 79, followerGroupShortcut, overviewShortcut,
     ...staySelectedKeyboardBindings, toggleStaySelected, Element: KeyboardTarget,

@@ -9698,7 +9698,7 @@
     {
       "address": "004a5d70",
       "status": "partial",
-      "scope": "Display the ordinary authored campaign countdown in the HUD",
+      "scope": "Draw the authored campaign countdown with the original F00T3 glyphs and screen margins",
       "sources": [
         "app/page.tsx",
         "app/campaign-countdown.tsx",
@@ -9707,9 +9707,13 @@
       "evidence": [
         "decomp/generated/004a5d70.c",
         "engineering/function-audit-p57.md",
-        "tests/campaign-countdown.test.mjs"
+        "tests/campaign-countdown.test.mjs",
+        "decomp/research/result-space.md",
+        "scripts/check-native-campaign-countdown.py",
+        "scripts/local-render/campaign-countdown.mjs",
+        "scripts/local-render/mission15-result.mjs"
       ],
-      "limits": "Native final overlay calls timed formatter with independent display gate and right-aligned font. Exact actual M15 world and rendered component tests display 07:30 falling to 07:29 and 07:28, pause holds, zero displays 00:00 and controlled rescue poll later hides. M1 remains absent. No full native tick-rate, suppression bits, font/pixel parity, or natural rescue."
+      "limits": "Original draws cover all 451 Mission 15 seconds, the display gates and six viewports. Browser timing samples the live campaign timer. The level clock, natural rescue route and original GPU output remain separate."
     },
     {
       "address": "004a5eb0",
@@ -10240,17 +10244,21 @@
     {
       "address": "004a9d90",
       "status": "partial",
-      "scope": "Handle supported message-dialog keyboard admission before live campaign input",
+      "scope": "Handle message-box admission and Space on a visible campaign result",
       "sources": [
         "app/campaign-message-modal.ts",
         "app/page.tsx",
-        "app/scene-input-runtime.ts"
+        "app/scene-input-runtime.ts",
+        "app/original-result-layout.ts"
       ],
       "evidence": [
         "decomp/generated/004a9d90.c",
-        "decomp/research/campaign-message-keyboard.md"
+        "decomp/research/campaign-message-keyboard.md",
+        "decomp/research/result-space.md",
+        "scripts/check-native-result-space.py",
+        "tests/building-rotation-keyboard.test.mjs"
       ],
-      "limits": "Live page handles modal keys before ordinary input. Original general keyboard dispatcher owns DirectInput keys/modifier state and other modal paths; credit is limited to the message-dialog key branch."
+      "limits": "Live message dialogs own input first. Ordinary Space on visible statistics requests the selector. The native dispatcher also owns modifier state, other modal routes and bindings beyond this slice."
     },
     {
       "address": "004aa1c0",
@@ -10306,17 +10314,22 @@
     {
       "address": "004aab80",
       "status": "partial",
-      "scope": "Rotate the active building plan direction and change its real Hut approach",
+      "scope": "Rotate the active building plan and handle visible statistics exit",
       "sources": [
         "app/construction-runtime.ts",
         "app/building-shapes.ts",
-        "app/model.ts"
+        "app/model.ts",
+        "app/page.tsx",
+        "app/original-result-layout.ts"
       ],
       "evidence": [
         "decomp/generated/004aab80.c",
-        "tests/live-authored-hut-plan-direction.test.mjs"
+        "tests/live-authored-hut-plan-direction.test.mjs",
+        "decomp/research/result-space.md",
+        "scripts/check-native-result-space.py",
+        "tests/building-rotation-keyboard.test.mjs"
       ],
-      "limits": "Native opcode 0x7b wraps the active icon through four values. M6 rotated Hut placement preserves site and worker IDs while changing the entrance and worker routes. Covers only this direction branch, not the original cue, browser keyboard dispatch or rendered placement."
+      "limits": "Opcode 0x7b wraps the active icon through four values. M6 rotated Hut placement preserves site and worker IDs while changing the entrance and worker routes. Action 0x63 reaches the selector packet on a terminal result. Browser admission and flow remain partial."
     },
     {
       "address": "004adbb0",
@@ -17476,21 +17489,27 @@
     {
       "address": "00523fa0",
       "status": "partial",
-      "scope": "Compose the standard English result heading and statistic-row layout",
+      "scope": "Compose the standard English result heading, statistic rows and terminal Space prompt",
       "sources": [
         "app/original-result-screen.tsx",
         "app/original-result-ui.json",
         "app/page.tsx",
-        "app/tribe-turns.ts"
+        "app/tribe-turns.ts",
+        "app/original-result-layout.ts",
+        "app/original-result-screen.module.css"
       ],
       "evidence": [
         "decomp/generated/00523fa0.c",
         "decomp/research/original-result-ui.md",
         "tests/home-result-lifecycle.test.mjs",
         "tests/original-result-screen.test.mjs",
-        "tests/result-statistics-source.test.mjs"
+        "tests/result-statistics-source.test.mjs",
+        "decomp/research/result-space.md",
+        "scripts/check-native-result-space.py",
+        "scripts/local-render/result-controls.mjs",
+        "scripts/local-render/mission15-result.mjs"
       ],
-      "limits": "Home supplies the live player count for Enemy Tribes Destroyed. The other nine counters remain unavailable. Population reconstruction, native display timing and framebuffer equivalence remain open."
+      "limits": "Home supplies the live Enemy Tribes Destroyed count. The other nine counters remain unavailable. The prompt samples the live turn when the HUD publishes. Initial native activation, precise clock cadence, rewards and framebuffer equivalence remain open."
     },
     {
       "address": "00524a30",

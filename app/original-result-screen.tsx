@@ -40,6 +40,7 @@ interface Props {
   player: number
   enemyTribesDestroyed?: number
   time: number
+  spaceTurn?: number
   primaryLabel: string
   onPrimary: () => void
   onSelectLevel: () => void
@@ -51,10 +52,12 @@ export function OriginalResultScreen({
   player,
   enemyTribesDestroyed,
   time,
+  spaceTurn,
   primaryLabel,
   onPrimary,
   onSelectLevel,
 }: Props) {
+  const canSelectWithSpace = spaceTurn !== undefined
   const screen = useRef<HTMLDivElement>(null)
   const controls = useRef<HTMLDivElement>(null)
   const description = useId()
@@ -71,7 +74,13 @@ export function OriginalResultScreen({
       const preferred =
         Number.parseFloat(getComputedStyle(element).getPropertyValue('--hud-scale')) || 1
       setScale(
-        resultScale(box.width, box.height, preferred, actions.getBoundingClientRect().height)
+        resultScale(
+          box.width,
+          box.height,
+          preferred,
+          actions.getBoundingClientRect().height,
+          canSelectWithSpace
+        )
       )
     }
     const observer = new ResizeObserver(resize)
@@ -79,7 +88,7 @@ export function OriginalResultScreen({
     observer.observe(actions)
     resize()
     return () => observer.disconnect()
-  }, [])
+  }, [canSelectWithSpace])
   useEffect(() => {
     let active = true
     const font = new Image()
@@ -126,6 +135,17 @@ export function OriginalResultScreen({
       >
         <ResultText text={text} ready={fontReady} />
       </span>
+    )
+  }
+  // Browser actions remain real buttons. Keep their accessible text and
+  // use the panel's original lettering once the atlas has decoded.
+  function controlText(text: string) {
+    if (!bitmapAvailable(text, fontReady)) return text
+    return (
+      <>
+        <span className={styles.hidden}>{text}</span>
+        <ResultText text={text} ready />
+      </>
     )
   }
   function primary() {
@@ -183,6 +203,10 @@ export function OriginalResultScreen({
             </div>
           )
         })}
+        {/* 004a470b publishes bit 2 of the turn clock for 0052495d. */}
+        {spaceTurn !== undefined &&
+          !!(spaceTurn & 4) &&
+          centered(art.labels.spacePrompt, layout.promptY)}
       </section>
       <div
         ref={controls}
@@ -190,15 +214,19 @@ export function OriginalResultScreen({
         role="group"
         aria-label="Browser result controls"
       >
-        <button onClick={primary}>{primaryLabel}</button>
+        <button onClick={primary}>{controlText(primaryLabel)}</button>
         <button
+          aria-haspopup="dialog"
+          aria-keyshortcuts={canSelectWithSpace ? 'Space' : undefined}
           onClick={() => {
             if (!actionTaken.current) onSelectLevel()
           }}
         >
-          Select Level
+          {controlText('Select Level')}
         </button>
-        <p id={description}>- = statistics not yet recorded</p>
+        <p id={description}>
+          {controlText('- = statistics')} {controlText('not yet recorded')}
+        </p>
       </div>
     </div>
   )

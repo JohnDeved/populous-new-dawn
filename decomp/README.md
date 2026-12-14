@@ -16,10 +16,15 @@ public entry, native fidelity or rendered acceptance.
 `process_cmd` switches (`scripts/native-input-bindings.py`, read-only). Use it first
 for shortcut/control questions; it is static evidence, not behavior acceptance.
 
+[Campaign statistics and countdown](research/result-space.md) follows the
+visible result's Space command to the world selector. It also covers the
+right-aligned Mission 15 clock and its suppression under statistics.
+
 [Result statistic producers](research/result-statistics/README.md) traces all ten
 original result rows to bounded increment/reset owners, identifies the two
 knowledge deduplication masks, and records browser ownership and unresolved
-death/building/reward/final-snapshot leaves. Static research only; UI rows remain unavailable.
+death/building/reward/final-snapshot leaves. Enemy Tribes Destroyed uses
+the current player's live count. The other nine rows remain unavailable.
 
 > Historical run artifacts referenced below are [retained at the pre-cleanup commit](https://github.com/JohnDeved/populous-new-dawn/tree/bc9cabf404240ad99b2aab8c26e9b0137cdd7702/decomp), not in the current checkout. Source probes, fixtures, and findings remain tracked where applicable.
 

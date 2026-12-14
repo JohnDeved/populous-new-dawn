@@ -16,18 +16,26 @@ const emitted = ts.transpileModule(source, {
 function loadResult(fontReady = false) {
   const component = { exports: {} }
   let stateIndex = 0
-  new Function('require', 'module', 'exports', emitted)(name => {
-    if (name === './original-result-ui.json') return { default: native }
-    if (name === './original-result-layout') return layout
-    if (name === './original-result-screen.module.css') return { default: new Proxy({}, { get: (_, key) => key }) }
-    if (name === 'react/jsx-runtime') return require(name)
-    if (name === 'react') {
-      const react = require(name)
-      if (!fontReady) return react
-      return { ...react, useState: initial => react.useState(stateIndex++ === 1 ? true : initial) }
-    }
-    throw Error(`Unexpected component dependency: ${name}`)
-  }, component, component.exports)
+  new Function('require', 'module', 'exports', emitted)(
+    name => {
+      if (name === './original-result-ui.json') return { default: native }
+      if (name === './original-result-layout') return layout
+      if (name === './original-result-screen.module.css')
+        return { default: new Proxy({}, { get: (_, key) => key }) }
+      if (name === 'react/jsx-runtime') return require(name)
+      if (name === 'react') {
+        const react = require(name)
+        if (!fontReady) return react
+        return {
+          ...react,
+          useState: initial => react.useState(stateIndex++ === 1 ? true : initial),
+        }
+      }
+      throw new Error(`Unexpected component dependency: ${name}`)
+    },
+    component,
+    component.exports
+  )
   return props => {
     stateIndex = 0
     return renderToStaticMarkup(createElement(component.exports.OriginalResultScreen, {
@@ -149,4 +157,55 @@ test('bitmap-ready result headings use the sum of rendered glyph advances', () =
     }
   }
   assert.equal(checked, 72)
+})
+
+test('the browser result controls retain their names and use original lettering when available', () => {
+  for (const primaryLabel of ['Restart Level', 'Continue to Mission 22']) {
+    const html = loadResult(true)({ primaryLabel })
+    const [, controls] = html.split('aria-label="Browser result controls"')
+    const buttons = [...controls.matchAll(/<button[^>]*>(.*?)<\/button>/g)]
+    assert.equal(buttons.length, 2)
+    for (const [i, label] of [primaryLabel, 'Select Level'].entries()) {
+      const [, content] = buttons[i]
+      assert.equal(content.replace(/<[^>]*>/g, ''), label)
+      assert.ok(content.includes('<span class="text" aria-hidden="true">'))
+      const coords = [...content.matchAll(/background-position:-(\d+)px -(\d+)px/g)]
+      assert.deepEqual(
+        coords.map(m => [Number(m[1]), Number(m[2])]),
+        [...label].map(c => {
+          const { x, y } = native.font.rects[c.charCodeAt(0) - 32]
+          return [x, y]
+        })
+      )
+    }
+    const [, note] = controls.match(/<p [^>]+>(.*?)<\/p>/)
+    assert.equal(note.replace(/<[^>]*>/g, ''), '- = statistics not yet recorded')
+    assert.equal(
+      (note.match(/class="glyph"/g) ?? []).length,
+      '- = statisticsnot yet recorded'.length
+    )
+  }
+})
+
+test('original result prompt uses F00T3 at local (123,372) on its four-turn phase', () => {
+  for (const bitmap of [true, false]) {
+    const renderFrame = loadResult(bitmap)
+    for (let spaceTurn = 11; spaceTurn <= 27; spaceTurn++) {
+      const html = renderFrame({ spaceTurn })
+      assert.ok(html.includes('aria-keyshortcuts="Space"'))
+      assert.equal(html.includes('aria-label="Press Space Bar"'), !!(spaceTurn & 4))
+      if (bitmap && spaceTurn & 4)
+        assert.ok(
+          html.includes('style="left:123px;top:372px" role="img" aria-label="Press Space Bar"')
+        )
+    }
+  }
+  for (const [w, h, buttons] of [
+    [544, 480, 38],
+    [1088, 960, 38],
+    [300, 360, 122],
+  ]) {
+    const scale = layout.resultScale(w, h, 2, buttons, true)
+    assert.ok(h / 2 + (372 + 19 - 184) * scale <= h - buttons - 16 + 1e-8)
+  }
 })

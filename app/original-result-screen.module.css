@@ -2,6 +2,7 @@
   position: absolute;
   inset: 0 0 0 var(--side);
   z-index: 8;
+  container-type: inline-size;
   color: #f1e4c1;
 }
 
@@ -32,7 +33,9 @@
   position: absolute;
   margin: 0;
   padding: 0;
-  font: normal 14px/19px Arial, sans-serif;
+  font:
+    normal 14px/19px Arial,
+    sans-serif;
   white-space: nowrap;
 }
 
@@ -60,30 +63,36 @@
 .controls {
   position: absolute;
   bottom: 8px;
-  left: 50%;
-  transform: translateX(-50%);
+  inset-inline: 4px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  width: max-content;
-  max-width: calc(100% - 16px);
-  padding: 4px;
-  background: #17251ee8;
-  font: 12px/1.35 Arial, sans-serif;
+  font:
+    14px/19px Arial,
+    sans-serif;
 }
 
 .controls button {
-  min-height: 32px;
-  padding: 6px 10px;
-  border: 1px solid #d0aa5e;
-  background: #3b381f;
-  color: #fff0cb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 6px;
+  border: 8px solid transparent;
+  border-image: url('/original/hud-button.png') 8 fill repeat;
+  background: #e5ae38;
+  color: #381f08;
+  image-rendering: pixelated;
 }
 
 .controls button:hover {
-  background: #59502d;
+  border-image-source: url('/original/hud-button-selected.png');
+}
+
+.controls button:active {
+  border-image-source: url('/original/hud-button-hover.png');
 }
 
 .controls button:focus-visible {
@@ -92,9 +101,25 @@
 }
 
 .controls p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 8px;
   margin: 0;
-  max-width: 190px;
+  text-shadow: 1px 1px #381f08;
   text-align: center;
+}
+
+@container (max-width: 700px) {
+  .controls {
+    gap: 4px;
+  }
+  .controls button {
+    padding: 0;
+  }
+  .controls p {
+    width: 164px;
+  }
 }
 
 .hidden {

@@ -1,9 +1,19 @@
+import { HudSprite } from './hud'
+import hud from './original-hud.json'
 import { TURNS_PER_SECOND } from './world-rules.ts'
 
-export function CampaignCountdown({ turns }: { turns: number | null }) {
-  if (turns === null) return null
+const zero = hud.rects['f00t3-16']
 
-  // Native 004a5d70 truncates to whole seconds before splitting minutes and seconds.
+export function CampaignCountdown({
+  turns,
+  levelFlags,
+}: {
+  turns: number | null
+  levelFlags: number
+}) {
+  if (turns === null || levelFlags & 0x20) return null
+
+  // 004a5d70 anchors the string by one zero's width and half its height.
   const seconds = Math.floor(turns / TURNS_PER_SECOND),
     minutes = Math.floor(seconds / 60),
     label = `${String(minutes).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
@@ -15,17 +25,18 @@ export function CampaignCountdown({ turns }: { turns: number | null }) {
       aria-label="Mission countdown"
       style={{
         position: 'absolute',
-        top: 'calc(6px * var(--hud-scale))',
-        right: 'calc(8px * var(--hud-scale))',
+        top: zero.h >> 1,
+        right: zero.w,
         zIndex: 2,
         pointerEvents: 'none',
-        color: '#fff',
-        textShadow: '1px 1px 2px #000',
-        fontSize: 'calc(14px * var(--hud-scale))',
-        fontVariantNumeric: 'tabular-nums',
+        display: 'flex',
+        alignItems: 'flex-start',
       }}
     >
-      {label}
+      <span className="sr-only">{label}</span>
+      {[...label].map((character, i) => (
+        <HudSprite key={i} id={`f00t3-${character.charCodeAt(0) - 32}`} />
+      ))}
     </div>
   )
 }

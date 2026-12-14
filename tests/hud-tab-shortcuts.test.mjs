@@ -5,18 +5,11 @@ import { stripTypeScriptTypes } from 'node:module'
 import { followerGroupShortcut } from '../app/follower-groups.ts'
 import { overviewShortcut, quickCameraAction } from '../app/quick-camera-shortcuts.ts'
 import { messageBoxKey, messageBoxRequested, openMessageBox } from '../app/campaign-message-modal.ts'
-import { staySelectedKeyboardBindings } from './support/follower-nearby-page.mjs'
+import { pageEffect, staySelectedKeyboardBindings } from './support/follower-nearby-page.mjs'
 
 // Execute the actual Home keyboard owner with supplied event/store/Scene ports.
 // This is not browser event delivery or an original-game execution witness.
 const source = readFileSync(new URL('../app/page.tsx', import.meta.url), 'utf8')
-const start = '  useEffect(() => {\n    const key = (e: KeyboardEvent) => {'
-const end = '\n  }, [world, update, store, ready, openMenu, menu, cheatsOpen'
-assert.equal(source.split(start).length, 2)
-const from = source.indexOf(start)
-const to = source.indexOf(end, from)
-assert.ok(to > from)
-const effect = stripTypeScriptTypes(source.slice(from + '  useEffect('.length, to) + '\n  }')
 const mappingStart = source.indexOf('const HUD_TAB_SHORTCUTS = ')
 assert.ok(mappingStart >= 0)
 const mappingEnd = source.indexOf('\n\nexport default function Home()', mappingStart)
@@ -49,7 +42,7 @@ function fixture(options = {}) {
     },
     ...options.bindings,
   }
-  const disposeEffect = new Function(...Object.keys(bindings), `return (${effect})()`)(...Object.values(bindings))
+  const disposeEffect = pageEffect('const key = (e: KeyboardEvent)', bindings)()
   return {
     world, engine, adjacentCalls,
     get tab() { return tab }, get hover() { return hover }, get changes() { return changes },
