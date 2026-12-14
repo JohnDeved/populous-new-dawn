@@ -86,7 +86,7 @@ import {
   saveGamePreferences,
   type GamePreferences,
 } from './game-preferences'
-import { messageText, messageViewPoint, removeMessage } from './messages'
+import { closeReincarnationHint, messageText, messageViewPoint, removeMessage } from './messages'
 import {
   messageBoxKey,
   messageBoxRequested,
@@ -1536,6 +1536,7 @@ export default function Home() {
                     return
                   // A user-opened box replaces the open one, like a new 004af440 call.
                   if (details.open) showMessageBox(messageDetails.current.values(), details)
+                  else closeReincarnationHint(message!)
                   syncMessageModal()
                 }}
                 style={
@@ -1566,7 +1567,11 @@ export default function Home() {
                   onDismiss={() => {
                     if (store.getWorld() !== world || world.messages.slots[slot] !== message)
                       return
-                    removeMessage(world.messages, slot)
+                    if (closeReincarnationHint(message!)) {
+                      const box = messageDetails.current.get(message!.serial)
+                      if (box) box.open = false
+                      syncMessageModal()
+                    } else removeMessage(world.messages, slot)
                     update()
                   }}
                 />

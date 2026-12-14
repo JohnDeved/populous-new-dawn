@@ -5143,6 +5143,12 @@ direct unsupported entry. Constants and mapped search bytes are guarded. Supplie
 post-death terrain fixtures, rendered shipped-spell acceptance and native raster
 remain distinct evidence boundaries; this does not complete issue #30.
 
+## Shaman reincarnation notice
+
+[Campaign hint 593](research/shaman-reincarnation-notice.md) follows the
+local death request through original message allocation, history and retirement.
+The Mission 2 replay covers the campaign panel and save continuation.
+
 ## 2026-09-17 — Mission 17 Armageddon
 
 `check-native-mission17-armageddon.py EXE` verifies the authored trigger/reward,

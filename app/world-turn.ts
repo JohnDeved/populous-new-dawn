@@ -17,6 +17,7 @@ import {
 } from './vehicle-allocation.ts'
 import { residentPerson } from './building-resident.ts'
 import { createReincarnationWave, stepReincarnationWave } from './reincarnation-wave-runtime.ts'
+import { REINCARNATION_HINT_STRING_ID } from './messages.ts'
 import { reconcileWorldHutSmoke, stepSecondaryEffects } from './hut-smoke-runtime.ts'
 import {
   levelStartOwnsShaman,
@@ -2100,7 +2101,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       visual.reincarnation = { team: u.team, phase: turns === 333 ? 3 : 0, ground: position.h }
       visual.unit = { team: u.team, kind: u.kind, heading: u.heading }
       setShamanDeathPhase(visual, visual.reincarnation.phase)
-      if (u.team === 'blue') tell(w, 'Your shaman will reincarnate.')
+      if (u.team === 'blue') requestTutorial(w, 0x1000, REINCARNATION_HINT_STRING_ID)
     }
   for (const u of ordinaryDead) {
     cancelLiveResting(w, u)

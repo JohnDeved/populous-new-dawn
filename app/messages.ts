@@ -21,10 +21,21 @@ export type MessageState = {
 }
 export const createMessages = (): MessageState => ({ slots: Array(32).fill(null), nextSerial: 0 })
 export const PAUSED_MANA_HINT_STRING_ID = 1187
-export const messageText = (stringId: number) =>
-  stringId === PAUSED_MANA_HINT_STRING_ID
-    ? native.pausedManaHint.text
-    : (Object.values(native.messages).find(m => m.stringId === stringId)?.text ?? '')
+export const REINCARNATION_HINT_STRING_ID = native.reincarnationHint.stringId
+export function messageText(stringId: number) {
+  if (stringId === PAUSED_MANA_HINT_STRING_ID) return native.pausedManaHint.text
+  if (stringId === REINCARNATION_HINT_STRING_ID) return native.reincarnationHint.text
+  return Object.values(native.messages).find(m => m.stringId === stringId)?.text ?? ''
+}
+
+// 00431bb0 marks the one-shot notification for removal on the next 004314c0
+// visit. Bit 2 is a draw signal in the original, an open request on the web.
+export function closeReincarnationHint(message: CampaignMessage) {
+  if (message.stringId !== REINCARNATION_HINT_STRING_ID || (message.flags & 0x201) !== 0x201)
+    return false
+  message.flags = (message.flags & ~2) | 8
+  return true
+}
 export function messageIcon(message: CampaignMessage) {
   // 0x499e31 creates the Mana reminder with profile 3, then clears replacement flag 1.
   // 0x49fe22 draws profile 3's sprite 174 regardless. Its saved identifiers survive that flag edit.
@@ -125,7 +136,10 @@ export function staggerMessageExpiry(state: MessageState, draw: () => number) {
 export function stepMessages(state: MessageState, rebound = () => {}) {
   for (let slot = 0; slot < state.slots.length; slot++) {
     const message = state.slots[slot]
-    if (message && message.lifetime > 0 && --message.lifetime === 0) state.slots[slot] = null
+    if (!message) continue
+    if (message.stringId === REINCARNATION_HINT_STRING_ID && message.flags & 8)
+      state.slots[slot] = null
+    else if (message.lifetime > 0 && --message.lifetime === 0) state.slots[slot] = null
   }
   const messages = orderedMessages(state)
   const damp = (speed: number) => Math.trunc(Math.imul(speed, 100) / 256)

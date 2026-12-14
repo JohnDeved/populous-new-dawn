@@ -3359,6 +3359,7 @@
       ],
       "evidence": [
         "decomp/generated/004314c0.c",
+        "decomp/research/shaman-reincarnation-notice.md",
         "decomp/research/campaign-message-popup-contract.md"
       ],
       "limits": "The live browser consumes a transient message request bit and displays a mapped page overlay. Native message readiness, counter and rendering ownership are not entirely reproduced; this is the bounded popup latch transition."
@@ -7763,16 +7764,22 @@
     {
       "address": "0048cc60",
       "status": "partial",
-      "scope": "Enable combat mode in the authored Mission 1 opening through opcode 1204",
+      "scope": "Bind Mission 1 combat mode (1204) and the Blue site flag in Missions 10, 15 and 22 (1193)",
       "sources": [
         "app/campaign-command-runtime.ts",
-        "app/original-script.json"
+        "app/original-script.json",
+        "app/campaign-runtime.ts",
+        "app/world-initialization.ts",
+        "app/game-store.ts"
       ],
       "evidence": [
         "decomp/generated/0048cc60.c",
-        "tests/game.test.mjs"
+        "tests/game.test.mjs",
+        "scripts/check-native-shaman-notice.py",
+        "tests/shaman-notice.test.mjs",
+        "decomp/research/shaman-reincarnation-notice.md"
       ],
-      "limits": "Native case 0xb0 with operand 1023 sets bit 0x40. Actual opening state and supplied ON/OFF command controls separate neighboring bits and the earlier 1109 opcode. No native script pointer, authored OFF case, later combat outcomes or whole interpreter parity."
+      "limits": "Case 0xb0 with 1023 sets bit 0x40 in Mission 1. Supplied ON/OFF controls separate adjacent bits and 1109. Case 0xa5 sets Blue flag 0x10000 independently of the issuer. The browser binds the queued opening command. Native map reveal, site reactivation and full script execution remain open."
     },
     {
       "address": "0048ea80",
@@ -8836,18 +8843,22 @@
     {
       "address": "00499d90",
       "status": "partial",
-      "scope": "Request the supported transient route-recovery tooltip",
+      "scope": "Dispatch route recovery, paused Mana and local Shaman reincarnation guidance",
       "sources": [
         "app/world-effects.ts",
+        "app/messages.ts",
         "app/tooltips.ts",
         "app/person-route-recovery.ts"
       ],
       "evidence": [
         "decomp/generated/00499d90.c",
+        "decomp/research/shaman-reincarnation-notice.md",
+        "scripts/check-native-shaman-notice.py",
+        "tests/shaman-notice.test.mjs",
         "scripts/check-native-route-recovery.py",
         "scripts/check-native-mana.py"
       ],
-      "limits": "Live requestTutorial accepts only flags 0x200000/message 603 and stores routeNotice. Native also dispatches unhandled modes and can allocate a message slot; popups are not credited here."
+      "limits": "Live requests cover the transient 603 tooltip and the 1187 and 593 slots. Other modes, native playback suppression and saturated queues without an aged replacement remain open."
     },
     {
       "address": "0049a1c0",
@@ -12046,7 +12057,9 @@
         "app/shaman-death-vfx.ts"
       ],
       "evidence": [
-        "decomp/generated/004d5cf0.c"
+        "decomp/generated/004d5cf0.c",
+        "decomp/research/shaman-reincarnation-notice.md",
+        "scripts/local-render/shaman-notice.mjs"
       ],
       "limits": "Live ordered death handling maintains per-tribe timers, death presentation and allowed reincarnation for surviving tribes. Native trigger packets, shared counters and original record removal are not fully equivalent."
     },

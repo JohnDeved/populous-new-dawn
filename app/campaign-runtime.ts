@@ -219,6 +219,20 @@ export function missionAI(script: PopScript = missionScript(1), tribe = 1) {
   return ai
 }
 
+// 0048cc60 case 0xa5 (0048e1f7) always addresses Blue. The turn-zero
+// command can also be queued in a current checkpoint. Consume just that
+// command without replaying the opening script or its other side effects.
+export function applyBlueSiteCommands(w: World) {
+  for (const ai of w.campaignAIs) {
+    if (!ai) continue
+    ai.pendingCommands = ai.pendingCommands.filter(({ opcode, args }) => {
+      if (opcode !== 1193 || args.length !== 0) return true
+      w.castingTribes[0].flags = (w.castingTribes[0].flags | 0x10000) >>> 0
+      return false
+    })
+  }
+}
+
 // 0x4f2160 / 0x4f2900 share the same coarse cell lookup.
 export function headAt(w: World, x: number, y: number) {
   const p = nativeCellPoint(((y & 255) << 8) | (x & 255))

@@ -3,9 +3,10 @@
 // This is not an ordinary browser or native Temple presentation witness.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { stripTypeScriptTypes } from 'node:module'
 import ts from 'typescript'
 import { messageBoxRequested, showMessageBox } from '../../app/campaign-message-modal.ts'
-import { removeMessage } from '../../app/messages.ts'
+import { closeReincarnationHint, removeMessage } from '../../app/messages.ts'
 import { tooltipCallerFixture } from './tooltip-scene.mjs'
 import { supplyPanelDom } from './camp-panel-scene.mjs'
 
@@ -34,7 +35,9 @@ function readPageDismiss() {
   }
   visit(source)
   assert.equal(handlers.length, 1, 'One actual Page campaign Dismiss handler required')
-  return Function('store', 'world', 'slot', 'message', 'removeMessage', 'update', `return (${handlers[0]})`)
+  const code = stripTypeScriptTypes(`(${handlers[0]})`)
+  return Function('store', 'world', 'slot', 'message', 'removeMessage', 'update',
+    'closeReincarnationHint', 'messageDetails', 'syncMessageModal', `return ${code}`)
 }
 
 export function templeOpeningPresentation(runDismiss = readPageDismiss()) {
@@ -60,7 +63,11 @@ export function templeOpeningPresentation(runDismiss = readPageDismiss()) {
       let updates = 0
       // Match the live button's owner/slot parameters. React is absent here;
       // no simulated turn occurs between presenting and dismissing this box.
-      const dismiss = runDismiss({ getWorld: () => scene.world }, world, slot, message, removeMessage, () => updates++)
+      const dismiss = runDismiss(
+        { getWorld: () => scene.world }, world, slot, message, removeMessage, () => updates++,
+        closeReincarnationHint, { current: new Map([[message.serial, box]]) },
+        () => assert.fail('The ordinary Temple briefing must use direct removal')
+      )
       dismiss()
       assert.equal(updates, 1)
       assert.ok(scene.world === world, 'Keep the same Scene/World owner')

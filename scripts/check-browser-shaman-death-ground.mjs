@@ -91,6 +91,7 @@ export default async function checkShamanDeathGround({ page, url, root, output, 
     await page.evaluate(async () => {
       const { runSceneFrames } = await import('/scripts/controlled-scene-frames.mjs'),
         { campaignShamanReadiness } = await import('/scripts/campaign-start-readiness.mjs'),
+        { spellTargetError } = await import('/app/live-command.ts'),
         { messageBoxRequested } = await import('/app/campaign-message-modal.ts'),
         scene = window.testSceneRef.current, world = scene.world, deadline = performance.now() + 420000
       window.combinedFrames = { total: 0, reports: [] }
@@ -105,7 +106,8 @@ export default async function checkShamanDeathGround({ page, url, root, output, 
           body = () => w.effects.find(f => f.reincarnation?.team === 'blue')
         const reachedGoal = () => goal === 'startup' ? campaignShamanReadiness(w).ready === true
           : goal === 'stock' ? w.shots.bridge >= 4
-          : goal === 'position' ? !!shaman() && Math.hypot(shaman().x - detail.x, shaman().z - detail.z) <= detail.tolerance
+          : goal === 'position' ? !!shaman() && Math.hypot(shaman().x - detail.x, shaman().z - detail.z) <= detail.tolerance &&
+            (!detail.bridge || !spellTargetError(w, 'bridge', detail.bridge))
           : goal === 'injured' ? !!shaman() && shaman().hp <= 45
           : goal === 'controller' ? w.effects.some(f => f.bridge)
           : goal === 'death' ? !!body()
@@ -319,8 +321,12 @@ export default async function checkShamanDeathGround({ page, url, root, output, 
       // and resume the goal.
       await page.evaluate(() => window.testStore.update())
       await page.waitForFunction(() => window.testSceneRef.current.messageModal, undefined, { polling: 50 })
-      report.messageBoxes.push({ goal, turn: result.turn, messages: await page.evaluate(() =>
-        window.testStore.getWorld().messages.slots.filter(Boolean).map(m => m.stringId)) })
+      const box = await page.evaluate(() => {
+        const messages = globalThis.testStore.getWorld().messages.slots.filter(Boolean),
+          serial = document.querySelector('.campaign-messages details[open]')?.dataset.messageSerial
+        return { messages: messages.map(m => m.stringId), open: messages.find(m => String(m.serial) === serial)?.stringId }
+      })
+      report.messageBoxes.push({ goal, turn: result.turn, ...box })
       await collapseCampaignMessages(page)
       await page.waitForFunction(() => !window.testSceneRef.current.messageModal && !window.testStore.getWorld().paused,
         undefined, { polling: 50 })
@@ -369,16 +375,20 @@ export default async function checkShamanDeathGround({ page, url, root, output, 
     report.bridgeWitness = await page.evaluate(() => window.combinedBridgeEvidence)
     assertBridgeWitness(report.bridgeWitness)
     await clickTarget('ground', { x: 0, z: 20 })
-    report.shore = await advance('position', 300, { x: 0, z: 20, tolerance: 1 })
-    await bridge({ x: 0, z: 4 })
+    // At the edge of the shore tolerance the original destination can still be
+    // out of range. Keep moving until the same public cast would also succeed.
+    const crossing = { x: 0, z: 4 }
+    report.shore = await advance('position', 300, { x: 0, z: 20, tolerance: 1, bridge: crossing })
+    await bridge(crossing)
     assert.equal((await advance('turns', 100)).bridges.length, 0, 'First crossing must finish')
     await clickTarget('ground', { x: 1, z: -3 })
     await advance('position', 500, { x: 1, z: -3, tolerance: 1 })
     await clickTarget('ground', { x: 1, z: -7 })
-    await advance('position', 150, { x: 1, z: -7, tolerance: 0.7 })
+    const secondCrossing = { x: 1, z: -21 }
+    await advance('position', 150, { x: 1, z: -7, tolerance: 0.7, bridge: secondCrossing })
     // Native coastal movement may stop just short of the requested point. The
     // production dry-target/range/cast predicates decide readiness at this shore.
-    await bridge({ x: 1, z: -21 })
+    await bridge(secondCrossing)
     assert.equal((await advance('turns', 100)).bridges.length, 0, 'Second crossing must finish')
     await clickTarget('person', 33)
     report.injured = await advance('injured', 600)
@@ -408,6 +418,13 @@ export default async function checkShamanDeathGround({ page, url, root, output, 
     report.before = await snapshot()
     await page.screenshot({ path: resolve(output, 'ground-before.png') })
     report.samples = (await advance('ground-samples', 64)).rows
+    if (!baseline) {
+      assert.equal(report.messageBoxes.filter(box => box.open === 593).length, 1,
+        'The first local Shaman death must open the reincarnation hint exactly once')
+      const retained = await page.evaluate(() =>
+        globalThis.testStore.getWorld().messages.slots.some(m => m?.stringId === 593))
+      assert.equal(retained, false, 'Closing the hint must retire it while ground sampling resumes')
+    }
     report.nativeGroundSteps = await page.evaluate(() => window.combinedBridgeEvidence.groundSteps)
     assert.equal(report.nativeGroundSteps.length, 64)
     for (let i = 0; i < 64; i++) {

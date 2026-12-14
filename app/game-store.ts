@@ -34,7 +34,7 @@ import { discardInvalidResidents } from './building-resident.ts'
 import { initializeVaultKnowledgeGift } from './world-effects.ts'
 import { createSharedAniblResource, type PresentationBinding } from './shared-anibl.ts'
 
-import { knownConstructionHistory } from './campaign-runtime.ts'
+import { applyBlueSiteCommands, knownConstructionHistory } from './campaign-runtime.ts'
 import { validFirstFault } from './live-fault.ts'
 import { CHECKPOINT_VERSION } from './checkpoint-format.ts'
 export { CHECKPOINT_VERSION } from './checkpoint-format.ts'
@@ -72,6 +72,7 @@ export function migrateCheckpoint(world: World) {
   if (world.routeNotice && routeNoticeCell(world.routeNotice.cell) === undefined)
     delete world.routeNotice.cell
   restoreCapacityPolicy(world)
+  applyBlueSiteCommands(world)
   discardInvalidResidents(world)
   restoreSecondaryEffects(world)
   for (const shrine of world.shrines)
@@ -230,6 +231,26 @@ function validCampaignDefeats(world: World) {
   )
 }
 
+function validOpeningCommands(world: World) {
+  // Load consumes pending 1193 on a clone. Verify its queue and destination
+  // before making the checkpoint available in either menu.
+  if (
+    !Array.isArray(world.campaignAIs) ||
+    !Array.isArray(world.castingTribes) ||
+    !Number.isInteger(world.castingTribes[0]?.flags)
+  )
+    return false
+  for (const ai of world.campaignAIs) {
+    if (ai === null) continue
+    if (!Array.isArray(ai?.pendingCommands)) return false
+    for (const command of ai.pendingCommands) {
+      if (!Number.isInteger(command?.opcode) || !Array.isArray(command.args)) return false
+      if (command.opcode === 1193 && command.args.length !== 0) return false
+    }
+  }
+  return true
+}
+
 function requireCurrentCheckpoint(world: World) {
   if (world.capacityPolicy?.version !== 1 || world.capacityPolicy.mode !== 'scalable')
     throw new RangeError('Checkpoint is incompatible with this development version')
@@ -299,7 +320,7 @@ function requireCurrentCheckpoint(world: World) {
     !world.manaTribes.every(
       t => Number.isInteger(t.chargeFocusMask) && Number.isInteger(t.chargeFocusModel)
     ) ||
-    !Array.isArray(world.campaignAIs) ||
+    !validOpeningCommands(world) ||
     !validMatakTimber(world) ||
     !Array.isArray(world.vehicles) ||
     !Array.isArray(world.levelStart) ||

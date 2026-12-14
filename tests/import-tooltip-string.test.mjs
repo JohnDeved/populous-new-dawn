@@ -22,6 +22,7 @@ with tempfile.TemporaryDirectory() as directory:
     struct.pack_into('<I', exe, 60, 64)
     (root / 'd3dpoptb.exe').write_bytes(exe)
     strings = [''] * 969
+    strings[593] = 'Reincarnation fixture.'
     strings[754:757] = ["Buildings Panel: Available buildings.","Spells Panel: Available spells.","Follower Panel: Shows your Followers and their tasks."]
     strings[758] = 'Commandee Toggle: Toggle between on-screen or global Followers.'
     strings[759] = 'Shaman: {}select. |}zoom.'
@@ -93,6 +94,27 @@ with tempfile.TemporaryDirectory() as directory:
         raise AssertionError('unbound text ID accepted')
     assert output.read_bytes() == saved
     assert sorted(p.name for p in (root / 'app').iterdir()) == ['original-tooltips.json']
+
+    messages = root / 'app/original-messages.json'
+    base = {'executableSha256': digest, 'sha256': {'language/lang00.dat': hashlib.sha256(lang).hexdigest()},
+            'messages': {'102': {'stringId': 641}}, 'pausedManaHint': {'stringId': 1187}}
+    messages.write_text(json.dumps(base))
+    sys.argv = [script, str(root), '--shaman-hint']
+    for _ in range(2):
+        try:
+            runpy.run_path(script, run_name='__main__')
+        except SystemExit as error:
+            assert error.code == 0, error
+        assert json.loads(messages.read_text()) == {**base, 'reincarnationHint': {'stringId': 593, 'text': strings[593]}}
+    before = messages.read_bytes()
+    (root / 'language/lang00.dat').write_bytes(lang + b'\0\0')
+    try:
+        runpy.run_path(script, run_name='__main__')
+    except ValueError as error:
+        assert 'Mismatched Shaman hint inputs' in str(error)
+    else:
+        raise AssertionError('mismatched language accepted')
+    assert messages.read_bytes() == before and output.read_bytes() == saved
 `,
       script,
     ],

@@ -148,8 +148,9 @@ The input frame `004aa4e0` skips the whole block from `004aa53f` to `004aa6ed` w
 - **Camera on close.** For `0x400|0x20` messages the original calls `00417ca0` (inferred camera
   move) when the box closes (`00431bb0`). The browser focuses positioned messages on a user
   open, as documented in the [presentation note](campaign-message-presentation.md).
-- **Flags on close.** On close, `00431bb0` sets `0x8|0x2` on `0x1&0x200` messages. No
-  browser close path does this.
+- **Flags on close.** On close, `00431bb0` sets `0x8|0x2` on `0x1&0x200` messages.
+  The [reincarnation notice](shaman-reincarnation-notice.md) now retires on
+  the next visit. Other message types retain the earlier browser behavior.
 - **Pause owner.** See the freeze bullet above: a player-opened box over an existing
   pause keeps that pause on close. The browser also pauses when the window loses
   focus; if that happens while a box is open, closing the box still restores the
