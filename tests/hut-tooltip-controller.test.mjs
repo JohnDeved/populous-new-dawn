@@ -127,6 +127,43 @@ test('existing forced helper retains its public state shape and expiry result', 
   assert.equal(stepTooltip(state, true, 24), false)
 })
 
+test('follower total refreshes under a stationary pointer and excludes the Shaman', async t => {
+  const { scene, world, frame } = await callerFixture(t)
+  const button = {
+    getAttribute: name => (name === 'data-tooltip-hud' ? 'population' : null),
+    closest: selector => (selector === '[data-tooltip-hud]' ? button : null),
+  }
+  document.elementFromPoint = () => button
+  const people = world.units.filter(
+    u => u.team === 'blue' && u.kind !== 'shaman' && !u.ghost && u.hp > 0
+  )
+  assert.ok(people.length)
+  const { populationLimit } = await import('../app/world-state.ts')
+  const limit = populationLimit(world, 'blue') - 1
+  const expected = n =>
+    `Total Followers (${n} of ${limit}): {}select one. Ctrl+{}select 5. Shift+{}select all.`
+  frame()
+  assert.equal(scene.tooltipElement.hidden, true)
+  for (let i = 0; i < scene.tooltipController.session.threshold + 3; i++) frame()
+  assert.equal(scene.tooltipCanvas.submissions.at(-1), expected(people.length))
+  const owner = scene.tooltipController.key
+  people[0].ghost = true
+  frame(0)
+  assert.equal(
+    scene.tooltipElement.hidden,
+    true,
+    'hide stale count when the pointer sample refreshes'
+  )
+  assert.equal(scene.tooltipInput.hud.text, expected(people.length - 1))
+  frame()
+  assert.equal(scene.tooltipController.key, owner)
+  assert.equal(scene.tooltipCanvas.submissions.at(-1), expected(people.length - 1))
+  assert.equal(
+    scene.tooltipElement.attributes['aria-label'],
+    expected(people.length - 1).replaceAll('{}', 'Left-click ')
+  )
+})
+
 test('HUD control changes hide retired text and restart dwell for each control', async t => {
   const { scene, frame } = await callerFixture(t)
   scene.world.unlockedGuardPost = true
@@ -135,6 +172,15 @@ test('HUD control changes hide retired text and restart dwell for each control',
   for (const [tab, text, label = text] of [
     ['spells', 'Spells Panel: Available spells.'],
     ['followers', 'Follower Panel: Shows your Followers and their tasks.'],
+    ['nearby', 'Commandee Toggle: Toggle between on-screen or global Followers.'],
+    ...['Braves', 'Warriors', 'Firewarriors', 'Preachers', 'Spies'].map((name, i) => {
+      const text = `${name}: {}select one. Ctrl+{}select 5. Shift+{}select all.`
+      return [
+        ['brave', 'warrior', 'firewarrior', 'preacher', 'spy'][i],
+        text,
+        text.replaceAll('{}', 'Left-click '),
+      ]
+    }),
     ['buildings', 'Buildings Panel: Available buildings.'],
     ['hut', 'Hut: {}select. |}zoom to Huts.', 'Hut: Left-click select. Right-click zoom to Huts.'],
     ['guardPost', 'Guard Post: {}select. |}zoom to Guard Posts.', 'Guard Post: Left-click select. Right-click zoom to Guard Posts.'],

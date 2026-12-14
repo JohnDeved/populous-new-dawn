@@ -6,6 +6,7 @@ import { ownedSwampAt } from './swamp-removal.ts'
 import { retainedBuildingPanel } from './building-panels.ts'
 import { buildingControlEnabled, buildingControls, isBuildingControl } from './building-focus.ts'
 import { SPELLS } from './world-rules.ts'
+import { population, populationLimit } from './world-state.ts'
 import { spellHudVisibility } from './spell-visibility.ts'
 import type { Spell } from './world-types.ts'
 import {
@@ -155,6 +156,23 @@ function hudTooltipText(scene: GameScene, control: string | null) {
       return strings[755]
     case 'followers':
       return strings[756]
+    case 'nearby':
+      return strings[758]
+    case 'population':
+      // 0044d5d2 uses global meter counts, excluding the Shaman from both.
+      return strings[761]
+        .replace('%d', String(Math.max(0, population(scene.world, 'blue') - 1)))
+        .replace('%d', String(Math.max(0, populationLimit(scene.world, 'blue') - 1)))
+    case 'brave':
+      return strings[762]
+    case 'warrior':
+      return strings[763]
+    case 'firewarrior':
+      return strings[764]
+    case 'preacher':
+      return strings[765]
+    case 'spy':
+      return strings[766]
   }
   if (isBuildingControl(control))
     return buildingControlEnabled(scene.world, control) ? strings[buildingControls[control][0]] : ''

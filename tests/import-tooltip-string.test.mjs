@@ -23,6 +23,9 @@ with tempfile.TemporaryDirectory() as directory:
     (root / 'd3dpoptb.exe').write_bytes(exe)
     strings = [''] * 835
     strings[754:757] = ["Buildings Panel: Available buildings.","Spells Panel: Available spells.","Follower Panel: Shows your Followers and their tasks."]
+    strings[758] = 'Commandee Toggle: Toggle between on-screen or global Followers.'
+    for i, label in enumerate(['Total Followers (%d of %d)', 'Braves', 'Warriors', 'Firewarriors', 'Preachers', 'Spies'], 761):
+        strings[i] = label + ': {}select one. Ctrl+{}select 5. Shift+{}select all.'
     strings[768] = 'Hut: {}select. |}zoom to Huts.'
     strings[769] = 'Guard Tower: {}select. |}zoom to Guard Towers.'
     strings[770] = 'Warrior Training Hut: {}select. |}zoom to Warrior Training Huts.'
@@ -56,12 +59,13 @@ with tempfile.TemporaryDirectory() as directory:
     run()
     expected = {**original, 'strings': {**original['strings'], '814': strings[814]}}
     assert json.loads(output.read_text()) == expected
-    for number in (754, 755, 756, *range(768, 777), 815, 831, 834):
+    numbers = (754, 755, 756, 758, *range(761, 767), *range(768, 777), 815, 831, 834)
+    for number in numbers:
         run(str(number))
         expected['strings'][str(number)] = strings[number]
         assert json.loads(output.read_text()) == expected
     saved = output.read_bytes()
-    for number in (754, 755, 756, *range(768, 777), 815, 831, 834):
+    for number in numbers:
         run(str(number))
         assert output.read_bytes() == saved
     run()

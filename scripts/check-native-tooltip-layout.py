@@ -1,5 +1,5 @@
 """Compare the native English tooltip controller and bitmap submissions.
-Usage: python scripts/check-native-tooltip-layout.py /path/to/d3dpoptb.exe [--record | --hud-tabs | --hud-buildings | --hud-spells]
+Usage: python scripts/check-native-tooltip-layout.py /path/to/d3dpoptb.exe [--record | --hud-tabs | --hud-buildings | --hud-spells | --hud-followers]
 Only the window/raster queue and loaded sprite-bank lookup are supplied.
 """
 import hashlib, importlib.util, json, struct, subprocess, sys
@@ -56,7 +56,7 @@ def consume(cpu,address,size,user):
 for address in (0x4a24c0,0x516170,0x47dc50):cpu.hook_add(UC_HOOK_CODE,consume,begin=address,end=address)
 strings=json.loads((ROOT/'app/original-tooltips.json').read_text())['strings']
 controls = {'--hud-tabs': (754, 755, 756), '--hud-buildings': range(768, 777),
-            '--hud-spells': range(814, 835)}
+            '--hud-spells': range(814, 835), '--hud-followers': (758, *range(761, 767))}
 ids = controls.get(sys.argv[2]) if len(sys.argv) == 3 else None
 cases=[]
 texts=list(dict.fromkeys(strings.values())) + ['A'*140, 'One-two,three.four:five;six seven  eight ', '   Longword'*20]
@@ -66,6 +66,10 @@ if ids:
     assert hashlib.sha256(language).hexdigest() == json.loads((ROOT/'app/original-tooltips.json').read_text())['languageSha256']
     strings_by_id = language.decode('utf-16le').split('\0')
     assert texts == [strings_by_id[n] for n in ids]
+    if 761 in ids:
+        # Supply the formatter arguments separately observed at 0044d5d2.
+        index = ids.index(761)
+        texts[index:index+1] = [texts[index] % pair for pair in ((0, 0), (6, 11), (13, 25), (15, 40))]
 for i,text in enumerate(texts):
     # Tribal formatting belongs to the existing name/tooltip checks.
     text=text.replace('%s','Dakini')
