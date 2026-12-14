@@ -30,6 +30,39 @@ const controls = [
   },
 ]
 
+// A correct text canvas can still leave a clear rectangle on the WebGL layer.
+// Check the presented interior against the verified glyphs over palette 152,
+// then sample the battlefield across the vertically mirrored window.
+async function checkFrame(page, png, contentBounds) {
+  return page.evaluate(
+    async ({ encoded, bounds }) => {
+      const image = new Image()
+      image.src = `data:image/png;base64,${encoded}`
+      await image.decode()
+      const [x, y, width, height] = bounds
+      const canvas = document.createElement('canvas')
+      canvas.width = image.width
+      canvas.height = image.height
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })
+      ctx.drawImage(image, 0, 0)
+      const actual = ctx.getImageData(x, y, width, height).data
+      const left = Math.ceil(document.querySelector('.battlefield').getBoundingClientRect().left)
+      const reflected = ctx.getImageData(left, image.height - y - height, x + width - left, height)
+      const colors = new Set(new Uint32Array(reflected.data.buffer))
+      ctx.fillStyle = 'rgb(191, 111, 23)'
+      ctx.fillRect(x, y, width, height)
+      ctx.drawImage(globalThis.testScene.tooltipCanvas, x, y)
+      const expected = ctx.getImageData(x, y, width, height).data
+      return {
+        pixels: width * height,
+        matches: actual.every((value, i) => value === expected[i]),
+        battlefieldColors: colors.size,
+      }
+    },
+    { encoded: png.toString('base64'), bounds: contentBounds }
+  )
+}
+
 export default async function shamanGuidance({ page, openMission, output }) {
   await page.setViewportSize({ width: 1024, height: 768 })
   await openMission(1, { settleMessages: true })
@@ -65,8 +98,7 @@ export default async function shamanGuidance({ page, openMission, output }) {
         ).join(''),
       }
     })
-    writeFileSync(join(output, `${control}.json`), JSON.stringify(result, null, 2))
-    await page.screenshot({ path: join(output, `${control}.png`) })
+    const png = await page.screenshot({ path: join(output, `${control}.png`) })
     assert.equal(result.hit, true)
     assert.equal(result.mask, 0)
     assert.equal(result.title, null)
@@ -85,6 +117,10 @@ export default async function shamanGuidance({ page, openMission, output }) {
       height,
     ])
     assert.equal(result.hash, pixelSha256)
+    const frame = await checkFrame(page, png, result.bounds)
+    writeFileSync(join(output, `${control}.json`), JSON.stringify({ ...result, frame }, null, 2))
+    assert.equal(frame.matches, true, control)
+    assert.ok(frame.battlefieldColors > 1, `${control} left a flat rectangle on the battlefield`)
     await page.mouse.move(640, 280)
     await page.waitForFunction(() => globalThis.testScene.tooltipElement.hidden)
   }

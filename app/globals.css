@@ -181,7 +181,9 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,s
 .skip-introduction kbd { margin-left:12px; font-size:10px }
 
 .native-tooltip { position: absolute; z-index: 12; padding: 0; border: 4px solid transparent; border-image: url("/original/tooltip-border.png") 4 repeat; pointer-events: none; }
-.native-hud-tooltip { position: fixed; }
+/* Keep the opaque HUD window in its own filter pass. Otherwise Chromium can
+   clear a vertically mirrored rectangle on the WebGL battlefield below it. */
+.native-hud-tooltip { position: fixed; filter: opacity(1); }
 .native-route-tooltip { position: fixed; border: 0; background: none !important; }
 .native-tooltip canvas { display: block; image-rendering: pixelated; }
 

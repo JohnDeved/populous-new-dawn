@@ -295,3 +295,11 @@ is intercepted. Run `scripts/local-render/shaman-guidance.mjs` via the local
 harness for live text, spoken mouse symbols, bounds, pixel hashes, dismissal,
 selection and right-click focus. The stationary disappearance and return
 cases use controlled scene inputs in `tests/hut-tooltip-controller.test.mjs`.
+
+In headless Chromium 153 on macOS, the mana tooltip at (−4,310) occupied
+417×65 pixels including its frame. Before the CSS filter pass the battlefield
+also showed a flat viewport-colored rectangle at x=150–412, y=393–457,
+mirrored vertically from the window. The glyph canvas was correct. The
+rendered check now samples the mirrored area of the screenshot and compares
+every presented interior pixel to the glyphs over palette 152. The identity
+filter is a browser workaround. It leaves the original fill opaque.
