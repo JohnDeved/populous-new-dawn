@@ -59,3 +59,11 @@ without changing the world or advancing the clock. Enter dismisses the
 panel. To test pointer dismissal, pass `clickOk: true` to the same scenario.
 The public Save and Load route must preserve the turn, respawn timer,
 history and message 641, then return the Shaman without repeating 593.
+
+The Mission 1 scenario `scripts/check-browser-shaman-death-ground.mjs`
+also checks that ordinary combat opens 593 once. It closes the visible
+summary and follows 64 ground samples as play resumes. This scenario uses
+controlled frame times and camera assistance. The two approach goals keep
+their position tolerances and require the actual Land Bridge target to be
+castable. On the first shore the Shaman can be within one unit of the
+requested position a turn before the destination is in range.
