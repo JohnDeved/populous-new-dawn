@@ -115,11 +115,17 @@ function runCase(index) {
       buildingIds: new Uint16Array(terrainSize) }, buildingOrders: { records: [] } }
   if (fixture.checkpointRoundTrip) {
     const loaded = createWorld(3)
+    // Keep Mission 3's opening queue on the isolated AI. Copying all campaign
+    // fields here would replace the supplied raid's staging inputs.
+    assert.equal(loaded.campaignAIs[2], loaded.ai)
+    assert.deepEqual(loaded.ai.pendingCommands, [])
+    ai.pendingCommands = loaded.ai.pendingCommands
     Object.assign(loaded, { ...world, land: loaded.land, outcome: { ...loaded.outcome, level: 3 } })
     loaded.campaignAIs[2] = loaded.ai
     world = migrateCheckpoint(structuredClone(loaded))
     assert.equal(world.outcome.level, 3)
     assert.equal(world.campaignAIs[2], world.ai)
+    assert.deepEqual(world.ai.pendingCommands, [])
   }
   const before = structuredClone(world)
   for (const u of world.units) {
