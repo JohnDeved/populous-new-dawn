@@ -952,10 +952,6 @@
         "tests/controlled-scene-frames.test.mjs",
         "decomp/research/shaman-death-vfx.md",
         "decomp/research/shaman-death-support.md",
-        "decomp/research/shaman-reincarnation-notice.md",
-        "scripts/check-native-shaman-notice.py",
-        "scripts/local-render/shaman-notice.mjs",
-        "tests/shaman-notice.test.mjs",
         "decomp/research/reincarnation-final-burst.md"
       ],
       "sharedPaths": [
@@ -1011,10 +1007,6 @@
         {
           "path": "decomp/research/shaman-death-vfx.md",
           "heading": "Phase1 ground"
-        },
-        {
-          "path": "decomp/research/shaman-reincarnation-notice.md",
-          "heading": "Shaman reincarnation notice (#457)"
         }
       ],
       "nativeAddresses": [
@@ -1285,6 +1277,8 @@
       "decomp/generated/004f5680.c",
       "decomp/generated/004f63a0.c",
         "decomp/research/mission2-message-103.md",
+        "decomp/research/shaman-reincarnation-notice.md",
+        "decomp/research/campaign-message-keyboard.md",
         "decomp/research/mission4.md",
         "decomp/research/mission5-boat.md",
         "decomp/research/mission5-angel.md",
@@ -1422,6 +1416,10 @@
         "scripts/check-native-mission6-economy.py",
         "scripts/check-native-mission7-opening.py",
         "scripts/check-native-messages.py",
+        "scripts/check-native-shaman-notice.py",
+        "scripts/local-render/shaman-notice.mjs",
+        "tests/campaign-message-callbacks.test.mjs",
+        "tests/shaman-notice.test.mjs",
         "scripts/import-level.py",
         "scripts/import-messages.py",
         "scripts/import-original.py",
@@ -1566,6 +1564,7 @@
         { "path": "decomp/research/mission2-positioned-message.md", "heading": "Mission 2 positioned message" },
         { "path": "decomp/research/mission2-enemy-marker.md", "heading": "Mission 2 enemy-marker counterattack" },
         { "path": "decomp/research/mission2-message-103.md", "heading": "Mission 2 Tornado instruction" },
+        { "path": "decomp/research/shaman-reincarnation-notice.md", "heading": "Shaman reincarnation notice (#457)" },
         { "path": "decomp/research/mission4.md", "heading": "Mission 4 data and objective" },
         { "path": "decomp/research/mission5-boat.md", "heading": "Mission 5 granted Boat" },
         { "path": "decomp/research/mission5-angel.md", "heading": "Observed native facts" },
