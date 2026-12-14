@@ -1253,6 +1253,11 @@ export function campaignRules(w: World) {
     if (!w.turn) return
     boundCampaignScript.codes = [12, 1003, ...script.codes.slice(621, 706), 1004, 1019]
   }
+  if (w.outcome.level === 16 && tribe >= 1 && tribe <= 3) {
+    // Original EVERY63 last stand precedes the existing Red/Yellow tower blocks.
+    const start = tribe === 1 ? 371 : tribe === 2 ? 348 : 334
+    boundCampaignScript.codes.splice(2, 0, ...script.codes.slice(start, start + 36))
+  }
   // ponytail: bind reviewed statements with their original enclosing conditions and real hosts.
   const { 13: previousLesson, 30: previousStage, 34: previousUses } = w.ai.variables
   runScript(boundCampaignScript, w.ai, {
