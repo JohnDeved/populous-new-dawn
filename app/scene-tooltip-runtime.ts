@@ -5,7 +5,7 @@ import { browserPosition, effect, nativePosition, type Point } from './model.ts'
 import { ownedSwampAt } from './swamp-removal.ts'
 import { retainedBuildingPanel } from './building-panels.ts'
 import { buildingControlEnabled, buildingControls, isBuildingControl } from './building-focus.ts'
-import { SPELLS } from './world-rules.ts'
+import { isShaman, SPELLS } from './world-rules.ts'
 import { population, populationLimit } from './world-state.ts'
 import { spellHudVisibility } from './spell-visibility.ts'
 import type { Spell } from './world-types.ts'
@@ -148,6 +148,7 @@ const spellHelp = {
 
 // 0044b130 dispatches the same tab help whether the panel is open or closed.
 function hudTooltipText(scene: GameScene, control: string | null) {
+  if (!control) return null
   const { strings } = tooltipPalette
   switch (control) {
     case 'buildings':
@@ -158,6 +159,14 @@ function hudTooltipText(scene: GameScene, control: string | null) {
       return strings[756]
     case 'nearby':
       return strings[758]
+    case 'shaman':
+    case 'shaman-health': {
+      const shaman = scene.world.units.find(u => u.team === 'blue' && isShaman(u))
+      if (!shaman || shaman.hp <= 0) return ''
+      return strings[control === 'shaman' ? 759 : 968]
+    }
+    case 'mana':
+      return strings[966]
     case 'population':
       // 0044d5d2 uses global meter counts, excluding the Shaman from both.
       return strings[761]
@@ -206,14 +215,20 @@ export function publishTooltipInput(
       hud: null,
       message: 0,
     }
-  const text = hud ? hudTooltipText(scene, hud.getAttribute('data-tooltip-hud')) : null
+  const control = hud?.getAttribute('data-tooltip-hud') ?? null
+  // 004a1170 and 0044b130 retain dwell for an empty model 7 slot, but reset
+  // it on every visit while the local tribe hides the Shaman.
+  const hiddenShaman =
+    (control === 'shaman' || control === 'shaman-health') &&
+    !!(scene.world.castingTribes[0].flags & 0x80000)
+  const text = hiddenShaman ? '' : hudTooltipText(scene, control)
   if (hud && text !== null) {
     sample.route = 'hud'
     sample.hud = {
       owner: hudOwner(scene, hud),
       text,
-      repeatable: true,
-      enabled: true,
+      repeatable: !hiddenShaman,
+      enabled: !hiddenShaman,
     }
   } else if (message) {
     sample.route = 'message'

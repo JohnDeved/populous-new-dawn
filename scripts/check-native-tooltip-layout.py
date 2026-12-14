@@ -1,5 +1,5 @@
 """Compare the native English tooltip controller and bitmap submissions.
-Usage: python scripts/check-native-tooltip-layout.py /path/to/d3dpoptb.exe [--record | --hud-tabs | --hud-buildings | --hud-spells | --hud-followers]
+Usage: python scripts/check-native-tooltip-layout.py /path/to/d3dpoptb.exe [--record | --hud-tabs | --hud-buildings | --hud-spells | --hud-followers | --hud-shaman]
 Only the window/raster queue and loaded sprite-bank lookup are supplied.
 """
 import hashlib, importlib.util, json, struct, subprocess, sys
@@ -56,7 +56,8 @@ def consume(cpu,address,size,user):
 for address in (0x4a24c0,0x516170,0x47dc50):cpu.hook_add(UC_HOOK_CODE,consume,begin=address,end=address)
 strings=json.loads((ROOT/'app/original-tooltips.json').read_text())['strings']
 controls = {'--hud-tabs': (754, 755, 756), '--hud-buildings': range(768, 777),
-            '--hud-spells': range(814, 835), '--hud-followers': (758, *range(761, 767))}
+            '--hud-spells': range(814, 835), '--hud-followers': (758, *range(761, 767)),
+            '--hud-shaman': (759, 966, 968)}
 ids = controls.get(sys.argv[2]) if len(sys.argv) == 3 else None
 cases=[]
 texts=list(dict.fromkeys(strings.values())) + ['A'*140, 'One-two,three.four:five;six seven  eight ', '   Longword'*20]

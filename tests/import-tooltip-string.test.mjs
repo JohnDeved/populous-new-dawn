@@ -21,9 +21,10 @@ with tempfile.TemporaryDirectory() as directory:
     exe = bytearray(128)
     struct.pack_into('<I', exe, 60, 64)
     (root / 'd3dpoptb.exe').write_bytes(exe)
-    strings = [''] * 835
+    strings = [''] * 969
     strings[754:757] = ["Buildings Panel: Available buildings.","Spells Panel: Available spells.","Follower Panel: Shows your Followers and their tasks."]
     strings[758] = 'Commandee Toggle: Toggle between on-screen or global Followers.'
+    strings[759] = 'Shaman: {}select. |}zoom.'
     for i, label in enumerate(['Total Followers (%d of %d)', 'Braves', 'Warriors', 'Firewarriors', 'Preachers', 'Spies'], 761):
         strings[i] = label + ': {}select one. Ctrl+{}select 5. Shift+{}select all.'
     strings[768] = 'Hut: {}select. |}zoom to Huts.'
@@ -39,6 +40,8 @@ with tempfile.TemporaryDirectory() as directory:
     strings[815] = 'Lightning: {}select. |}toggle on/off.'
     strings[831] = 'Teleport: {}select. |}toggle on/off.'
     strings[834] = 'This spell is not available yet.'
+    strings[966] = 'Spell Charge Rate: How efficiently your spells are charging with Mana. See the Encyclopaedia entry for more information.'
+    strings[968] = 'The health of the Shaman.'
     lang = ('\0'.join(strings) + '\0').encode('utf-16le')
     (root / 'language/lang00.dat').write_bytes(lang)
     digest = hashlib.sha256(exe).hexdigest()
@@ -59,7 +62,7 @@ with tempfile.TemporaryDirectory() as directory:
     run()
     expected = {**original, 'strings': {**original['strings'], '814': strings[814]}}
     assert json.loads(output.read_text()) == expected
-    numbers = (754, 755, 756, 758, *range(761, 767), *range(768, 777), 815, 831, 834)
+    numbers = (754, 755, 756, 758, 759, *range(761, 767), *range(768, 777), 815, 831, 834, 966, 968)
     for number in numbers:
         run(str(number))
         expected['strings'][str(number)] = strings[number]

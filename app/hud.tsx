@@ -22,6 +22,7 @@ export function ShamanHealth({ health, maximum }: { health: number; maximum: num
   return (
     <div
       className="health-bar"
+      data-tooltip-hud="shaman-health"
       role="meter"
       aria-label="Shaman health"
       aria-valuemin={0}
@@ -62,6 +63,7 @@ export function ManaMeter({ tribe, world }: { tribe: ManaTribe; world: ManaWorld
   return (
     <div
       className="mana-meter"
+      data-tooltip-hud="mana"
       role="meter"
       aria-label="Mana production"
       aria-valuemin={0}

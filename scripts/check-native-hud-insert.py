@@ -320,6 +320,7 @@ def run(executable, inputs, case, *, balanced=False):
     tabs = []
     buildings_help = []
     followers_help = []
+    shaman_help = []
     spells_help = []
     if balanced or case == 'click' or case == [(0xd2, 0)]:
         formatted = []
@@ -345,15 +346,16 @@ def run(executable, inputs, case, *, balanced=False):
         write(0x5ca850, 'I', 12)
         write(0x5cae90, 'I', 0)
 
-        def check_help(slot, x, y, text):
+        def check_help(slot, x, y, text, *, held=0, hidden=False):
             formatted.clear()
+            first_draw = 16 if text is None else max(0, 14 - held)
             for visit in range(16):
                 write(0x68b69d, 'I', 0)
                 assert pointer(x, y, 0) == slot
                 assert (read(0x68c6a1), read(0x68c6a5, 'H')) == (1, slot)
-                assert read(0x68c6af) == min(visit, 13)
-                assert read(0x68b69d) == int(text is not None and visit >= 14)
-            assert formatted == ([] if text is None else [text, text]), (slot, text, formatted)
+                assert read(0x68c6af) == (0 if hidden else min(held + visit, 13))
+                assert read(0x68b69d) == int(visit >= first_draw)
+            assert formatted == [text] * (16 - first_draw), (slot, text, formatted)
             return dict(slot=slot, pointer=[x, y], text=text)
 
         # Start away from slot 5, which the Buildings click has already visited.
@@ -364,6 +366,31 @@ def run(executable, inputs, case, *, balanced=False):
             results = tabs if y == 98 else buildings_help
             results.append(check_help(slot, x, y, text))
         if case == [(0xd2, 0)]:
+            # Slots 2 and 3 share the model 7 count and visibility flag.
+            count, flags = read(0x89dbef + 2 * 7, 'h'), read(0x89db05)
+            for slot, x, y, text in ((2, 47, 130, 759), (3, 67, 135, 968)):
+                control = 0x68452c + slot * 0x71
+                assert read(control + 0x63) == 7
+                # Keep the pointer stationary across changes. An empty control
+                # still ages. A hidden control resets the counter every visit.
+                for present, hidden, held in (
+                    (False, False, 0), (True, False, 16),
+                    (True, True, 0), (True, False, 1),
+                ):
+                    write(0x89dbef + 2 * 7, 'h', int(present))
+                    write(0x89db05, 'I', (flags & ~0x80000) | (0x80000 if hidden else 0))
+                    call(0x4a1170, control)
+                    enabled = present and not hidden
+                    assert read(control + 8) == int(enabled)
+                    assert read(control + 0x10) == int(not hidden)
+                    assert read(control + 0x57, 'H') == (text if present else 0)
+                    row = check_help(slot, x, y, text if enabled else None, held=held, hidden=hidden)
+                    shaman_help.append(dict(row, present=present, hidden=hidden, draws=len(formatted)))
+                hide = slot == 3
+                write(0x89db05, 'I', (flags & ~0x80000) | (0x80000 if hide else 0))
+                shaman_help.append(dict(check_help(18, 38, 196, 966), hidden=hide))
+            write(0x89dbef + 2 * 7, 'h', count)
+            write(0x89db05, 'I', flags)
             followers_help.append(check_help(10, 17, 130, 758))
             for populated in (False, True):
                 for index, model in enumerate((2, 3, 6, 4, 5)):
@@ -464,7 +491,7 @@ def run(executable, inputs, case, *, balanced=False):
             write(0x96071e + model, 'B', 0)
     return dict(before=before, after=after, matches=matches, actions=actions, requests=requests,
                 tabs=tabs, buildings_help=buildings_help, followers_help=followers_help,
-                spells_help=spells_help,
+                spells_help=spells_help, shaman_help=shaman_help,
                 feedback=feedback, questions=questions)
 
 

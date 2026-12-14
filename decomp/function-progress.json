@@ -5026,13 +5026,14 @@
         "scripts/local-render/building-focus.mjs",
         "scripts/local-render/building-guidance.mjs",
         "scripts/local-render/follower-guidance.mjs",
+        "scripts/local-render/shaman-guidance.mjs",
         "tests/hut-tooltip-controller.test.mjs",
         "tests/hud.test.mjs",
         "decomp/research/route-warning.md",
         "scripts/local-render/route-warning.mjs",
         "tests/route-tooltip.test.mjs"
       ],
-      "limits": "Supplied sprite banks and captured sinks cover ordinary glyph submissions. Browser comparison covers English 603, 754–756, 758, 761–763, 765, 768–776, 814, 815, 829, 833 and 834. Follower totals use supplied native meter inputs. Lightning and Bloodlust use test-menu grants for their named views. Other HUD controls and exact dwell timing are open. Native GPU pixels, other languages, scrolling and special blend states remain open."
+      "limits": "Supplied sprite banks and captured sinks cover ordinary glyph submissions. Browser comparison covers English 603, 754–756, 758, 759, 761–763, 765, 768–776, 814, 815, 829, 833, 834, 966 and 968. Follower totals use supplied native meter inputs. Lightning and Bloodlust use test-menu grants for their named views. Other HUD controls and exact dwell timing are open. Native GPU pixels, other languages, scrolling and special blend states remain open."
     },
     {
       "address": "0044ac00",
@@ -9346,9 +9347,12 @@
       ],
       "evidence": [
         "decomp/generated/004a1170.c",
+        "scripts/check-native-hud-insert.py",
+        "tests/hut-tooltip-controller.test.mjs",
+        "decomp/research/hud-targeting.md",
         "scripts/check-native-follower-frame-alpha.py"
       ],
-      "limits": "Exact native empty-class frame calls and current live follower panel layout; DOM visibility/scaling and application roster adapter differ from original."
+      "limits": "Native empty-class frame calls and model 7 help transitions use supplied counts and flags. Browser help uses the live portrait roster and local tribe flags. DOM visibility, scaling and the roster adapter differ from the original."
     },
     {
       "address": "004a11e0",
