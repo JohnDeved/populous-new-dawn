@@ -31,18 +31,31 @@ test('Mission 2 clears an abandoned Hut assault on the next local four-turn swee
   assert.ok(cells.some(i => w.objectCells.heads[i] === 1226))
   tick(w, 1 / 12)
   assert.deepEqual([hut.counter, hut.damageState.buildingFlags, hut.hp], [204, 22, 170])
-  tick(w, 64 / 12)
-  assert.equal(hut.counter, 12)
-  assert.ok(cells.some(i => w.objectCells.heads[i] === 18))
-  assert.equal(hut.damageState.buildingFlags, 20)
-  tick(w, 1 / 12)
-  assert.ok(cells.every(i => !w.objectCells.heads[i]))
-  assert.equal(hut.damageState.buildingFlags, 20)
-  tick(w, 2 / 12)
-  assert.ok(cells.every(i => !w.objectCells.heads[i]))
-  assert.equal(hut.damageState.buildingFlags, 20)
+  const occupants = world => cells.flatMap(cell => {
+    const ids = []
+    for (let id = world.objectCells.heads[cell]; id; id = world.objectCells.objects.get(id).cellNext)
+      ids.push([id, world.units.find(u => u.id === id)?.team])
+    return ids
+  })
+  tick(w, 56 / 12)
+  assert.deepEqual([hut.counter, hut.damageState.buildingFlags], [4, 20])
+  assert.deepEqual(occupants(w), [[1226, 'blue'], [18, 'green']])
+  tick(w, 3 / 12)
+  assert.deepEqual([hut.counter, hut.damageState.buildingFlags], [7, 20])
   for (const world of [w, migrateCheckpoint(structuredClone(w))]) {
     const b = world.buildings.find(o => o.id === hut.id)
+    tick(world, 1 / 12)
+    assert.deepEqual(occupants(world), [[18, 'green']])
+    assert.deepEqual([b.counter, b.damageState.buildingFlags, b.hp], [8, 4, 170])
+    tick(world, 4 / 12)
+    assert.deepEqual(occupants(world), [[18, 'green']])
+    assert.deepEqual([b.counter, b.damageState.buildingFlags], [12, 4])
+    tick(world, 1 / 12)
+    assert.deepEqual(occupants(world), [])
+    assert.equal(b.damageState.buildingFlags, 4)
+    tick(world, 2 / 12)
+    assert.deepEqual(occupants(world), [])
+    assert.equal(b.damageState.buildingFlags, 4)
     tick(world, 1 / 12)
     assert.deepEqual([b.counter, b.damageState.buildingFlags, b.hp], [16, 4, 170])
     tick(world, 4 / 12)
@@ -88,4 +101,40 @@ test('an unlinked on-foot follower prevents an empty Hut sweep', () => {
   Object.assign(u, origin)
   stepHutAssault(w, hut)
   assert.equal(state.buildingFlags, 0)
+})
+
+test('ignore only a confirmed same-owner person and traverse the entire nine-cell footprint', () => {
+  const base = createWorld(2, 'scalable'), hut = base.buildings.find(o => o.id === 3)
+  const cells = buildingFootprintCells(buildingPose(hut))
+  const state = ensureBuildingDamage(hut)
+  const linked = (id, tribe, previous, next) => ({
+    id, class: 1, tribe, cellPrevious: previous, cellNext: next,
+  })
+  const run = (name, chain, units, heads = [[cells[0], 91]], mode = 'scalable', expected = 20) => {
+    const w = { capacityPolicy: { version: 1, mode }, objectCells: {
+      heads: new Float64Array(16384), objects: new Map(chain.map(o => [o.id, o])),
+    }, units }
+    for (const [cell, id] of heads) w.objectCells.heads[cell] = id
+    hut.counter = 200
+    state.buildingFlags = 20
+    stepHutAssault(w, hut)
+    assert.equal(state.buildingFlags, expected, name)
+  }
+  const friend = linked(91, 3, 0, 0)
+  const blue = linked(92, 0, 91, 0)
+  const unit = (p, team) => ({ id: p.id, team, hp: 50, inside: null, native: p })
+  run('friendly only', [friend], [unit(friend, 'green')], undefined, 'scalable', 4)
+  run('classic unchanged', [friend], [unit(friend, 'green')], undefined, 'classic')
+  run('same ID is not object identity', [friend], [unit({ ...friend }, 'green')])
+  run('state tribe disagrees with unit', [friend], [unit(friend, 'blue')])
+  const noActor = { ...friend, class: 5 }
+  run('non-person with coincident handle', [noActor], [unit(noActor, 'green')])
+  const wrongTribe = { ...friend, tribe: 0 }
+  run('unit tribe disagrees with motion', [wrongTribe], [unit(wrongTribe, 'green')])
+  const head = { ...friend, cellNext: 92 }
+  run('hostile behind friendly', [head, blue], [unit(head, 'green'), unit(blue, 'blue')])
+  run('missing tail cannot be skipped', [head], [unit(head, 'green')])
+  const loop = { ...friend, cellNext: 91 }
+  run('cyclic chain fails closed', [loop], [unit(loop, 'green')])
+  run('unknown in ninth cell', [friend], [unit(friend, 'green')], [[cells[0], 91], [cells[8], 92]])
 })
