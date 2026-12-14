@@ -43,15 +43,31 @@ const historicalCamera = readFileSync(resolve(root,
   'tests/fixtures/snapshot-drag-pre-angel-camera-runtime.ts.txt'), 'utf8')
 assert.equal(createHash('sha256').update(historicalCamera).digest('hex'),
   '458fa0be8df6e0ab718c1006b0f54f4b703e877850afd2896249544b9dcddad8')
-// Invert only the tab dispatch in historical readers. Historical readers still
+// Invert only HUD dispatch in historical readers. Historical readers still
 // require the original tooltip-order digest from f66c00b6. Never adapt live input.
 const tooltipPath = 'app/scene-tooltip-runtime.ts'
+const shamanDispatch = `  const control = hud?.getAttribute('data-tooltip-hud') ?? null
+  // 004a1170 and 0044b130 retain dwell for an empty model 7 slot, but reset
+  // it on every visit while the local tribe hides the Shaman.
+  const hiddenShaman =
+    (control === 'shaman' || control === 'shaman-health') &&
+    !!(scene.world.castingTribes[0].flags & 0x80000)
+  const text = hiddenShaman ? '' : hudTooltipText(scene, control)
+  if (hud && text !== null) {
+    sample.route = 'hud'
+    sample.hud = {
+      owner: hudOwner(scene, hud),
+      text,
+      repeatable: !hiddenShaman,
+      enabled: !hiddenShaman,`
 const tabDispatch = `  const text = hud ? hudTooltipText(scene, hud.getAttribute('data-tooltip-hud')) : null
   if (hud && text !== null) {
     sample.route = 'hud'
     sample.hud = {
       owner: hudOwner(scene, hud),
-      text,`
+      text,
+      repeatable: true,
+      enabled: true,`
 const blastDispatch = `  if (hud?.getAttribute('data-tooltip-hud') === 'blast') {
     const player = scene.world.manaWorld.playerTribe,
       owner = scene.world.manaTribes[player]?.spellOwner ?? player,
@@ -61,12 +77,19 @@ const blastDispatch = `  if (hud?.getAttribute('data-tooltip-hud') === 'blast') 
     sample.route = 'hud'
     sample.hud = {
       owner: hudOwner(scene, hud),
-      text: available ? ((tooltipPalette.strings as Record<number, string>)[814] ?? '') : '',`
+      text: available ? ((tooltipPalette.strings as Record<number, string>)[814] ?? '') : '',
+      repeatable: true,
+      enabled: true,`
+function preShamanDispatch(source) {
+  assert.equal(source.split(shamanDispatch).length, 2, 'exact Shaman dispatch boundary')
+  return source.replace(shamanDispatch, tabDispatch)
+}
 function liveRead(path) {
   let source = path === historicalInputPath ? historicalInput
     : path === historicalTerrainPath ? historicalTerrain
     : path === historicalCameraPath ? historicalCamera : readFileSync(resolve(root, path), 'utf8')
   if (path === tooltipPath) {
+    source = preShamanDispatch(source)
     assert.equal(source.split(tabDispatch).length, 2, 'exact HUD tab dispatch boundary')
     source = source.replace(tabDispatch, blastDispatch)
   }
@@ -429,15 +452,17 @@ function preRenderCpuRead(path, read = preLooseLogRead) {
 
 const preBothCpuRead = path => preCpuRead(path, preRenderCpuRead)
 
-test('new tab dispatch cannot inherit the historical tooltip-order admission', () => {
+test('Shaman and tab dispatch cannot inherit the historical tooltip-order admission', () => {
   const live = readFileSync(resolve(root, tooltipPath), 'utf8')
-  const result = inspectDragSource(root, path => path === tooltipPath ? live : modalRead(path))
-  assert.equal(result.status, 'unsupported-source-contract')
-  assert.equal(result.profile, null)
-  for (const profile of result.profiles) {
-    const tooltip = profile.slices.find(slice => slice.id === 'tooltip-order')
-    assert.equal(tooltip.reason, 'source-changed', profile.id)
-    assert.ok(tooltip.actualSha256)
+  for (const source of [live, preShamanDispatch(live)]) {
+    const result = inspectDragSource(root, path => path === tooltipPath ? source : modalRead(path))
+    assert.equal(result.status, 'unsupported-source-contract')
+    assert.equal(result.profile, null)
+    for (const profile of result.profiles) {
+      const tooltip = profile.slices.find(slice => slice.id === 'tooltip-order')
+      assert.equal(tooltip.reason, 'source-changed', profile.id)
+      assert.ok(tooltip.actualSha256)
+    }
   }
 })
 
@@ -499,7 +524,7 @@ test('atomic route profiles cache both source reads and failures; only ENOENT es
   assert.equal(result.status, 'admitted'); assert.ok([...calls.values()].every(count => count === 1))
   assert.equal(calls.size, new Set(dragSourceProfiles.flatMap(p => p.slices.map(s => s.path))).size)
   for (const replacement of [() => '', () => undefined, () => ' '.repeat(1024 * 1024 + 1),
-    () => { throw Object.assign(Error('unreadable'), { code: 'EACCES' }) }, () => { throw Error('unknown failure') }]) {
+    () => { throw Object.assign(new Error('unreadable'), { code: 'EACCES' }) }, () => { throw new Error('unknown failure') }]) {
     let failures = 0
     const changed = inspectDragSource(root, path => {
       if (path !== helper) return read(path)
@@ -509,7 +534,7 @@ test('atomic route profiles cache both source reads and failures; only ENOENT es
   }
   // A failed RenderView read cannot establish the absence of an owned method.
   assert.equal(inspectDragSource(root, path => {
-    if (path === 'app/render-view.ts') throw Object.assign(Error('missing'), { code: 'ENOENT' })
+    if (path === 'app/render-view.ts') throw Object.assign(new Error('missing'), { code: 'ENOENT' })
     return read(path)
   }).status, 'unsupported-source-contract')
 })
