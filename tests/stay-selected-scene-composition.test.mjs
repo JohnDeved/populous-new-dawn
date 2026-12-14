@@ -73,11 +73,14 @@ for (const recipient of [false, true]) {
       assert.deepEqual(w.selected, keep ? [unit.id] : [])
       const order = currentPersonOrder(w.buildingOrders, person)
       if (recipient) {
+        assert.equal(w.orderAnnouncementSerial, 1)
         assert.equal(w.objectCells.objects.get(unit.id), person)
         assert.equal(order?.model, 3)
         assert.equal(order.flags & 1, 0)
         assert.equal(order.references, 1)
       } else {
+        assert.equal(w.orderAnnouncementSerial, undefined)
+        assert.match(w.message, /^No land route/)
         assert.equal(order, undefined)
       }
     })

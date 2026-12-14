@@ -4614,13 +4614,17 @@
       "scope": "Prepare player order packet modifiers, cursor and selection effects",
       "sources": [
         "app/live-command.ts",
+        "app/page.tsx",
         "app/person-orders.ts"
       ],
       "evidence": [
         "decomp/generated/00444f60.c",
+        "decomp/research/ordinary-order-feedback.md",
+        "scripts/check-native-order-feedback.py",
+        "tests/ordinary-order-feedback.test.mjs",
         "scripts/check-native-orders.py"
       ],
-      "limits": "Native packet/cursor oracle supplies downstream actions; browser implements scoped packet adapters, not every original packet kind or world dispatch effect."
+      "limits": "The original Move and person Attack packets reach shared recipients with no message writes. Actor bookkeeping and the mixer are intercepted. Other packet types and later dispatch effects remain partial."
     },
     {
       "address": "00445750",
@@ -10273,14 +10277,18 @@
       "sources": [
         "app/command-context.ts",
         "app/person-orders.ts",
+        "app/page.tsx",
         "app/live-command.ts"
       ],
       "evidence": [
         "decomp/generated/004aa8b0.c",
+        "decomp/research/ordinary-order-feedback.md",
+        "scripts/check-native-order-feedback.py",
+        "scripts/local-render/ordinary-order-feedback.mjs",
         "scripts/check-native-command-target.py",
         "scripts/check-native-move-eligibility.py"
       ],
-      "limits": "Native target/mode gates have focused evidence and live use; browser pointer packet and selected group ownership do not match all native device states."
+      "limits": "The feedback probe supplies resolved targets and enabled bits. Player input checks cover dry ground and a visible enemy Shaman in Mission 2. Other pointer devices, group voices and later notifications remain separate."
     },
     {
       "address": "004aab80",

@@ -303,9 +303,13 @@ export function route(w: World, u: Unit, end: Point, preserveOrders = false) {
   return acceptLivePath(w, u, planRoute(w, u, end))
 }
 
-export function tell(w: World, message: string) {
+export function tell(w: World, message: string, presentation: 'banner' | 'order' = 'banner') {
   w.message = message
   w.messageUntil = w.time + 9
+  if (presentation === 'order') {
+    const serial = w.orderAnnouncementSerial ?? 0
+    w.orderAnnouncementSerial = serial === Number.MAX_SAFE_INTEGER ? 1 : serial + 1
+  } else if (w.orderAnnouncementSerial !== undefined) delete w.orderAnnouncementSerial
 }
 
 function ordinaryGuardOwner(w: World, u: Unit) {
@@ -1323,10 +1327,7 @@ function dispatchCommand(
     model === 3 && !w.orderCursor && !modifiers.ctrlKey && !modifiers.altKey && !modifiers.shiftKey
   const combatFlightMove =
     plainMove && w.units.some(u => u.flight?.state === 29 && w.selected.includes(u.id))
-  const to =
-    model === 3 && !w.orderCursor && (finalizeOrdinaryMove || combatFlightMove)
-      ? nativePosition(w, p)
-      : undefined
+  const to = model === 3 && !w.orderCursor ? destination : undefined
   const index = to ? ((to.y & 65535) >> 9) * 128 + ((to.x & 65535) >> 9) : -1
   const ownsOrdinaryMove =
     to &&
@@ -1500,6 +1501,12 @@ function dispatchCommand(
   else if (constructionFull) message = 'This building already has its full construction crew.'
   else if (shrine?.kind === 'vault')
     message = 'Select your shaman to worship the Vault of Knowledge.'
-  tell(w, message)
+  // 004aa8b0 and 00444f60 acknowledge these releases with a marker or
+  // target and sound. Keep the text for assistive technology only.
+  const ordinaryOrder =
+    count > 0 &&
+    !modifiers.altKey &&
+    (ownsOrdinaryMove || (enemy && p.id === enemy.id && aboardAttack.length === 0))
+  tell(w, message, ordinaryOrder ? 'order' : 'banner')
   return true
 }
