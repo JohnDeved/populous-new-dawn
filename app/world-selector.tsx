@@ -93,6 +93,9 @@ export function WorldSelector({
     }
   })
   const inspected = worlds.find(world => world.mission === selected)
+  function missionName(mission: number) {
+    return `Mission ${mission}${completed.includes(mission) ? ', completed' : ''}`
+  }
   const showLegend = missions.some(mission => completed.includes(mission))
   const available = openingMissionAvailable(selected, completed)
   const isCompleted = completed.includes(selected)
@@ -217,9 +220,9 @@ export function WorldSelector({
           </div>
           {allMissions && (
             <p>
-              {label('Voice control names')}
+              {label('Voice control example')}
               <br />
-              {label(completed.includes(1) ? 'Mission 1, completed' : 'Mission 1, Mission 2, etc.')}
+              {label(missionName(selected))}
             </p>
           )}
           {replacingWorld && (
@@ -247,7 +250,7 @@ export function WorldSelector({
             {missions.map(mission => (
               <button
                 key={mission}
-                aria-label={`Mission ${mission}${completed.includes(mission) ? ', completed' : ''}`}
+                aria-label={missionName(mission)}
                 aria-describedby={`${descriptionId}-title-${mission}`}
                 onClick={() => onStart(mission)}
               >

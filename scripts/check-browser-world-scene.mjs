@@ -297,7 +297,13 @@ export async function lifecycleEpisode({page,output,receipt}) {
 
 export async function failureEpisode({page,output,receipt}) {
   await observe(page)
-  const pattern='**/original/world-selector/globes/sun.png'
+  const sun = '/original/world-selector/globes/sun.png'
+  const pattern = `**${sun}`
+  const requests = []
+  page.on('request', request => {
+    const { pathname, search } = new URL(request.url())
+    if (pathname === sun) requests.push(pathname + search)
+  })
   const invalidPng='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGP4DwQACfsD/fteaysAAAAASUVORK5CYII='
   assert.deepEqual(await page.evaluate(async base64=>{const image=new Image();image.src='data:image/png;base64,'+base64;await image.decode();return [image.naturalWidth,image.naturalHeight]},invalidPng),[1,1],'Dimension fixture must decode as an actual 1x1 image')
   const failure=()=>page.getByText('Star-system image unavailable. Mission controls still work.',{exact:true}).waitFor()
@@ -310,7 +316,12 @@ export async function failureEpisode({page,output,receipt}) {
     await select(page,1).click()
     assert.equal(await button(page,'Start Mission 1').isEnabled(),true)
     await page.screenshot({path:resolve(output,`scene-${mode}-fallback.png`)})
-    await page.unroute(pattern); await button(page,'Retry scene').click(); await ready(page);await selected(page,24,24)
+    await page.unroute(pattern)
+    const previous = requests.length
+    await button(page, 'Retry scene').click()
+    await ready(page)
+    await selected(page, 24, 24)
+    assert.deepEqual(requests.slice(previous), [mode === 'dimensions' ? `${sun}?retry=1` : sun])
     await click(page,'Back'); await noSceneWork(page)
   }
   await open(page); await ready(page)
@@ -326,6 +337,7 @@ export async function failureEpisode({page,output,receipt}) {
   await page.evaluate(()=>window.selectorLoseContext.restoreContext())
   await ready(page);await selected(page,24,24)
   await click(page,'Back'); await noSceneWork(page)
+  save(output, 'scene-sun-requests.json', requests)
   const observed=await observation(page);save(output,'scene-failure-observation.json',observed)
   const expected=receipt.errors.filter(e=>e==='Failed to load resource: net::ERR_FAILED')
   assert.ok(expected.length>0,'Network injection must produce an observed failed resource')

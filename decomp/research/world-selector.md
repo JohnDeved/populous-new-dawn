@@ -203,8 +203,9 @@ and compare with `public/original/world-selector/text`. The completed marker
 uses the existing panel frame 6. Unavailable sheets leave readable labels,
 focus indication and a text alternative for the marker. Each mission keeps
 its existing button name and adds its title as an accessible description.
-Browser controls shows examples of the numbered names, including the
-completion suffix. The browser test reads the names and descriptions from
+The voice example under Browser controls follows the inspected mission.
+It includes the completion suffix even when the profile records a later
+mission first. The browser test reads names and descriptions from
 Chromium's accessibility tree. Voice activation by title and operating
 system voice recognition remain unverified.
 
@@ -224,3 +225,12 @@ leaving the selector during an outstanding texture request. The compact
 800 × 600 launch and failed-load checks use Resume game when the browser
 pauses at startup, then close the opening messages before interacting
 with the pause menu.
+
+The browser can reuse a decoded scene image with the wrong dimensions.
+The renderer requests a new URL for just that texture on the next load.
+It remembers the replacement for this document, including a trip back to
+the main menu. Closing the page clears that state. Ordinary network errors
+keep the same URL. `scripts/check-browser-world-scene-failures.mjs` aborts
+the sun request, then separately supplies a decodable 1 × 1 image. It checks
+the retry URLs, reopens the selector and loses and restores the WebGL context.
+This recovery behavior belongs to the browser.

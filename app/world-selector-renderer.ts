@@ -49,6 +49,10 @@ void main() {
     sampleColor.a * vertexColor.a);
 }`
 
+// A document can reuse a decoded PNG even after its canvas is gone. Keep
+// only the revision numbers for bad textures, through Retry and reopening.
+const textureRevisions = new WeakMap<Document, Map<string, number>>()
+
 // One retained GPU stream and a bounded CPU staging buffer. No per-pixel CPU
 // rasterization, GPU readback, renderer scene graph or new dependency is required.
 export class SelectorRenderer {
@@ -163,11 +167,15 @@ export class SelectorRenderer {
     return texture
   }
   async load() {
+    const doc = this.canvas.ownerDocument
+    const revisions = textureRevisions.get(doc) ?? new Map<string, number>()
+    textureRevisions.set(doc, revisions)
     await Promise.all(
       ['sun', 'ring', ...selectorWorlds.slice(1).map(body => `mission-${body.mission}`)].map(
         name =>
           new Promise<void>((resolve, reject) => {
             const image = new Image()
+            const revision = revisions.get(name) ?? 0
             this.images.set(image, resolve)
             image.onload = () => {
               this.images.delete(image)
@@ -177,8 +185,10 @@ export class SelectorRenderer {
               }
               try {
                 const expected = name === 'ring' ? 64 : 128
-                if (image.naturalWidth !== expected || image.naturalHeight !== expected)
+                if (image.naturalWidth !== expected || image.naturalHeight !== expected) {
+                  revisions.set(name, revision + 1)
                   throw new Error('Invalid scene texture dimensions')
+                }
                 const gl = this.gl
                 this.makeTexture(name)
                 gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
@@ -193,7 +203,8 @@ export class SelectorRenderer {
               this.images.delete(image)
               reject(new Error(`Scene texture unavailable: ${name}`))
             }
-            image.src = `/original/world-selector/globes/${name}.png`
+            const path = `/original/world-selector/globes/${name}.png`
+            image.src = revision ? `${path}?retry=${revision}` : path
           })
       )
     )

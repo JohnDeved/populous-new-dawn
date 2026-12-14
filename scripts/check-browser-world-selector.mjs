@@ -220,6 +220,8 @@ export default async function checkWorldSelector({ page, context, url, root, out
     else assert.equal(await label.locator('..').locator('xpath=preceding-sibling::*').count(), 0)
   }
   await page.screenshot({ path: resolve(output, 'direct-completed-640x480.png') })
+  await page.getByRole('button', { name: 'Browser controls', exact: true }).click()
+  await page.locator('[data-selector-label="Mission 2, completed"]').waitFor()
   await cdp.send('Emulation.clearDeviceMetricsOverride')
   await cdp.detach()
   assert.deepEqual(receipt.errors, [])
