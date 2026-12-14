@@ -1,5 +1,5 @@
 """Import message/tooltip text, native string IDs and interface artwork.
-Usage: python3 scripts/import-messages.py /path/to/extracted/game [--messages-only | --message NUMBER | --tooltip-string NUMBER]
+Usage: python3 scripts/import-messages.py /path/to/extracted/game [--messages-only | --message NUMBER | --shaman-hint | --tooltip-string NUMBER]
 """
 import hashlib
 import importlib.util
@@ -21,6 +21,22 @@ def read(address,size):
 lang=(source/'language/lang00.dat').read_bytes()
 assert len(lang)%2==0 and lang.endswith(b'\0\0')
 strings=lang.decode('utf-16le').split('\0')[:-1]
+
+# 004d5cf0 supplies a language index directly, outside the script message table.
+def hint(index):
+    return {'stringId': index, 'text': strings[index]}
+
+if '--shaman-hint' in sys.argv[2:]:
+    if sys.argv[2:] != ['--shaman-hint']:
+        raise SystemExit('Use --shaman-hint alone after the game directory')
+    output = ROOT / 'app/original-messages.json'
+    existing = json.loads(output.read_text())
+    if (existing['executableSha256'] != identity['sha256'] or
+            existing['sha256']['language/lang00.dat'] != hashlib.sha256(lang).hexdigest()):
+        raise ValueError('Mismatched Shaman hint inputs')
+    existing['reincarnationHint'] = hint(593)
+    output.write_text(json.dumps(existing, indent=2) + '\n')
+    raise SystemExit(0)
 
 # A newly bound campaign command may need one message without regenerating
 # unrelated scripts, profiles, images, tooltips or sky assets.
@@ -158,6 +174,7 @@ if not messages_only:
     w,h,pixels=assets.sprites(hfx,palette)[icon];assets.png(ROOT/'public/original/message.png',w,h,pixels)
 w,h,pixels=assets.sprites(hfx,palette)[type1['icon']];assets.png(ROOT/'public/original/message-type1.png',w,h,pixels)
 out={'executableSha256':identity['sha256'],'sha256':{name:hashlib.sha256((source/name).read_bytes()).hexdigest() for name in ['language/lang00.dat','data/pal0-c.dat','data/hfx0-0.dat']},'defaults':defaults,'type1':type1,'messages':messages}
+out.update(pausedManaHint=hint(1187), reincarnationHint=hint(593))
 (ROOT/'app/original-messages.json').write_text(json.dumps(out,indent=2)+'\n')
 print(f"Imported {len(messages)} original messages and HFX icons {type1['icon']}, {icon}")
 if messages_only:raise SystemExit

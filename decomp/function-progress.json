@@ -3359,6 +3359,7 @@
       ],
       "evidence": [
         "decomp/generated/004314c0.c",
+        "decomp/research/shaman-reincarnation-notice.md",
         "decomp/research/campaign-message-popup-contract.md"
       ],
       "limits": "The live browser consumes a transient message request bit and displays a mapped page overlay. Native message readiness, counter and rendering ownership are not entirely reproduced; this is the bounded popup latch transition."
@@ -8836,18 +8837,22 @@
     {
       "address": "00499d90",
       "status": "partial",
-      "scope": "Request the supported transient route-recovery tooltip",
+      "scope": "Dispatch route recovery, paused Mana and local Shaman reincarnation guidance",
       "sources": [
         "app/world-effects.ts",
+        "app/messages.ts",
         "app/tooltips.ts",
         "app/person-route-recovery.ts"
       ],
       "evidence": [
         "decomp/generated/00499d90.c",
+        "decomp/research/shaman-reincarnation-notice.md",
+        "scripts/check-native-shaman-notice.py",
+        "tests/shaman-notice.test.mjs",
         "scripts/check-native-route-recovery.py",
         "scripts/check-native-mana.py"
       ],
-      "limits": "Live requestTutorial accepts only flags 0x200000/message 603 and stores routeNotice. Native also dispatches unhandled modes and can allocate a message slot; popups are not credited here."
+      "limits": "Live requests cover the transient 603 tooltip and the 1187 and 593 slots. Other modes, native playback suppression and saturated queues without an aged replacement remain open."
     },
     {
       "address": "0049a1c0",
@@ -12046,7 +12051,9 @@
         "app/shaman-death-vfx.ts"
       ],
       "evidence": [
-        "decomp/generated/004d5cf0.c"
+        "decomp/generated/004d5cf0.c",
+        "decomp/research/shaman-reincarnation-notice.md",
+        "scripts/local-render/shaman-notice.mjs"
       ],
       "limits": "Live ordered death handling maintains per-tribe timers, death presentation and allowed reincarnation for surviving tribes. Native trigger packets, shared counters and original record removal are not fully equivalent."
     },

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import { showMessageBox } from '../app/campaign-message-modal.ts'
-import { addMessage, createMessages, stepMessages } from '../app/messages.ts'
+import { addMessage, closeReincarnationHint, createMessages, stepMessages } from '../app/messages.ts'
 
 // Execute the actual source callbacks with supplied store/DOM leaves, not React.
 const source = readFileSync(new URL('../app/page.tsx', import.meta.url), 'utf8')
@@ -23,6 +23,8 @@ function fixture() {
   const events = [], details = { open: false }
   const event = { currentTarget: { parentElement: details }, preventDefault: () => events.push(['preventDefault']) }
   const bindings = { message, world, slot: 0, engine, store: { getWorld: () => current },
+    closeReincarnationHint, messageDetails: { current: new Map([[message.serial, details]]) },
+    syncMessageModal: () => events.push(['sync']),
     messageViewPoint: value => value.view ? { x: 3, z: 4 } : null,
     removeMessage: (state, slot) => { state.slots[slot] = null; events.push(['remove']) },
     update: () => events.push(['update']) }
@@ -52,6 +54,18 @@ test('current dismissal removes only its current slot and publishes once', () =>
   assert.deepEqual(f.events, [['remove'], ['update']])
   f.dismiss(); assert.equal(f.events.length, 2)
 })
+test('OK closes the reincarnation hint and the next display visit retires it', () => {
+  const f = fixture()
+  Object.assign(f.message, { stringId: 593, flags: 0x802d1, lifetime: 38 })
+  f.details.open = true
+  f.dismiss()
+  assert.equal(f.details.open, false)
+  assert.deepEqual(f.events, [['sync'], ['update']])
+  assert.equal(f.world.messages.slots[0], f.message)
+  assert.equal(f.message.flags, 0x802d9)
+  stepMessages(f.world.messages)
+  assert.equal(f.world.messages.slots[0], null)
+})
 test('focus ignores absent or foreign scene while retaining current disclosure', () => {
   for (const scene of [null, { world: {} }]) {
     const f = fixture(); f.engine.current = scene; f.focus(f.event)
@@ -80,13 +94,24 @@ function disclosureFixture() {
   let synced = 0
   const bindings = { message, world, slot, messageDetails: { current: owners },
     store: { getWorld: () => currentWorld }, showMessageBox,
-    syncMessageModal: () => { synced++ } }
+    closeReincarnationHint, syncMessageModal: () => { synced++ } }
   const callback = new Function(...Object.keys(bindings), `return ${toggleCode}`)(...Object.values(bindings))
   return { world, message, slot, staleBox, currentBox, owners,
     replaceWorld: value => { currentWorld = value },
     run: () => { callback({ currentTarget: staleBox }); return synced } }
 }
 
+test('a closing disclosure retires only its own reincarnation hint', () => {
+  const f = disclosureFixture()
+  Object.assign(f.message, { stringId: 593, flags: 0x802d1, lifetime: 38 })
+  f.staleBox.open = false
+  const [, other] = f.world.messages.slots
+  assert.equal(f.run(), 1)
+  assert.equal(f.message.flags, 0x802d9)
+  stepMessages(f.world.messages)
+  assert.equal(f.world.messages.slots[f.slot], null)
+  assert.equal(f.world.messages.slots[1], other)
+})
 test('a queued disclosure from a just-expired message cannot close the live message', () => {
   const f = disclosureFixture()
   f.message.lifetime = 1

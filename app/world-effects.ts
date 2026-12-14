@@ -1,4 +1,9 @@
-import { addMessage, findMessageSlot, PAUSED_MANA_HINT_STRING_ID } from './messages.ts'
+import {
+  addMessage,
+  findMessageSlot,
+  PAUSED_MANA_HINT_STRING_ID,
+  REINCARNATION_HINT_STRING_ID,
+} from './messages.ts'
 import { routeNoticeCell } from './route-notice.ts'
 import { buildingAcquisitionSource } from './building-acquisition-source.ts'
 import { registerSecondaryMarker } from './hut-smoke-runtime.ts'
@@ -67,7 +72,18 @@ export function sound(w: World, cue: number, p: Point, owner?: number) {
   return event
 }
 export function requestTutorial(w: World, flags: number, message: number) {
-  if (flags === 0x4000000 && message === PAUSED_MANA_HINT_STRING_ID) {
+  const reincarnation = flags === 0x1000 && message === REINCARNATION_HINT_STRING_ID
+  if (reincarnation || (flags === 0x4000000 && message === PAUSED_MANA_HINT_STRING_ID)) {
+    // 004d5cf0 checks game mode and the player's site. 00499d90 filters
+    // additional land and hint modes before recording the opportunity.
+    if (
+      reincarnation &&
+      (w.manaWorld.gameFlags & 2 ||
+        w.castingTribes[0].flags & 0x10000 ||
+        w.land.landFlags & 0x6000008 ||
+        w.manaWorld.manaFlags & 8)
+    )
+      return
     // 0x499dcc / 0x499e15: independent tutorial-category history, before the slot attempt.
     const history = w.messages.tutorialHistory ?? 0
     if (history & flags) return
@@ -78,8 +94,13 @@ export function requestTutorial(w: World, flags: number, message: number) {
     const slot = addMessage(w.messages, message, () => random(w.cosmeticRandom))
     const hint = w.messages.slots[slot]!
     // 0x499e98–0x499f10: format a normal type-3 slot, then apply the hint profile.
-    hint.flags = (hint.flags & ~0x201) | 0x20000
-    hint.nativeId = -255
+    if (reincarnation) {
+      hint.flags |= 0x20200
+      hint.lifetime = 48
+    } else {
+      hint.flags = (hint.flags & ~0x201) | 0x20000
+      hint.nativeId = -255
+    }
     sound(w, 0xe3, campaignPosition(w, 'blue'))
     return
   }

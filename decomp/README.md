@@ -5132,6 +5132,10 @@ models remain open.
 
 [Support audit](research/shaman-death-support.md) and [burst reconciliation](research/reincarnation-final-burst.md) retain bounded static/supplied-state evidence, not runtime/parity proof.
 
+[Reincarnation notice](research/shaman-reincarnation-notice.md) follows the
+local death request through original message allocation, history and retirement.
+The Mission 2 replay covers the campaign panel and save continuation.
+
 ### 2026-10-05 — grounded Shaman spirit follows changing terrain
 
 [Bounded phase1 height evidence](research/shaman-death-vfx.md#phase1-ground)

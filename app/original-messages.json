@@ -380,5 +380,9 @@
       "stringId": 675,
       "text": "I am troubled... my visions are strangely clouded. I feel a powerful spell nearby that will aid me in our battle against the Chumara, yet it lies across the water. I sense our Enemy have Boats and will use them to attack us. I must seize their Boats, find this spell and destroy them."
     }
+  },
+  "reincarnationHint": {
+    "stringId": 593,
+    "text": "The Shaman has been killed but, provided you have some Followers left, she will be reincarnated on the Reincarnation Site."
   }
 }

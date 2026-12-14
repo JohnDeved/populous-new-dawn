@@ -952,6 +952,10 @@
         "tests/controlled-scene-frames.test.mjs",
         "decomp/research/shaman-death-vfx.md",
         "decomp/research/shaman-death-support.md",
+        "decomp/research/shaman-reincarnation-notice.md",
+        "scripts/check-native-shaman-notice.py",
+        "scripts/local-render/shaman-notice.mjs",
+        "tests/shaman-notice.test.mjs",
         "decomp/research/reincarnation-final-burst.md"
       ],
       "sharedPaths": [
@@ -1007,6 +1011,10 @@
         {
           "path": "decomp/research/shaman-death-vfx.md",
           "heading": "Phase1 ground"
+        },
+        {
+          "path": "decomp/research/shaman-reincarnation-notice.md",
+          "heading": "Shaman reincarnation notice (#457)"
         }
       ],
       "nativeAddresses": [
