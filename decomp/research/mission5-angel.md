@@ -66,27 +66,53 @@ activation creates four objects.
   payload through `0x004ef180`. Other controller phases use cue `0xdc` and emit
   short-lived class-7 presentation effects.
 
-## Decision and inference boundary
+## Linked reward from a supplied Blue completion
 
-The durable implementation decision is that model 91 is the static statue/reward
-presentation, model 88 is the authored remote marker/presentation, and the moving
-combat payload is class 1/model 8 owned by the worship winner. Model 88 must not be
-implemented as the Angel or as its ownership source.
+The Angel starts at the head. The remote link moves the Shaman. Run the
+[paired probe](../../scripts/check-native-mission5-linked-angel.py) with the
+[native environment](../../engineering/native-setup.md) and stock game directory.
 
-Binding the initial class-1/model-8 payload specifically to model 88's `(-51,15)`
-position is a strong inference from the authored remote placement, both linked
-models' inert combat initialization, and the native effect-to-payload position
-copy. A direct activation caller connecting generic command-29/model-91 completion
-to that initial allocation was not recovered. Static references to `0x004dd700`
-are only `0x004dcf3f`, `0x004dcf4a`, `0x004dd0be`, and `0x004dd105`, all child-split
-calls within `0x004db980`.
+```sh
+python -B scripts/check-native-mission5-linked-angel.py "$GAME_ROOT/d3dpoptb.exe"
+```
 
-The initial `+0x7c` parameter and numeric `+0x97` lifetime are also unresolved.
-The exports prove the lifetime field and cleanup behavior, not the Mission 5
-duration. An implementation may use the recovered owner, destination, combat, and
-cleanup contracts, but must not label its activation frame ordering or duration as
-exact native parity until a narrow head-completion/command-29 trace records the
-first class-1/model-8 allocation's caller, position, `+0x7c`, and `+0x97`.
+The probe checks the executable and data hashes, maps Mission 5 heights into
+an empty world and initializes stone 98 and trigger 97. It supplies a Blue
+Shaman at the stone, resolves links 128 and 129 into fresh pool IDs, and sets
+the winner, counter and completion flags. Native `004fb270` allocates, copies
+and dispatches both templates before retiring the originals and trigger.
+
+1. Local model 91 enters `00479840` and runs `00479890`. Its stone handle
+   resolves to variant 5, model 157. The single Blue class 1/model 8 allocation
+   (return address `004799c4`) requests native position `(42752,33536,1120)`.
+   The child is grounded at height 520 when completion returns, in state 28,
+   substate 10 with `+0x7c = 0`, `+0x97 = 2500` and cue request `0xd8`.
+2. Remote model 88 enters state 73. Its first visit to `00515180` requests
+   class 7/model 72 at `(54528,59648,799)`. The Shaman stays at the head.
+3. One separately dispatched child update runs `004db980`, allocates the
+   class 6/model 8 attachment at ground height and requests cue `0xdb`.
+   The child reaches height 1120, substate 11 and remaining lifetime 2499.
+4. Advancing only the remote clone with supplied turns and counters leaves
+   the Shaman at the head through visit eight. On visit nine the Shaman moves
+   to the remote position and the clone retires via `004edcf0`.
+
+The probe prints interception counts. This run intercepted contacts, sound
+requests, shadow texture and walk-mask updates. It does not measure mixing,
+rendered frames, natural worship, world scheduling or elapsed lifetime.
+
+## Browser gap
+
+`app/world-initialization.ts` takes `angelTarget` from model 88.
+`app/world-turn.ts` passes that remote point to `createAngel` and leaves out
+the linked Shaman transfer. The browser check currently expects a remote
+Angel and cues `0xd9` and `0xdb`. A repair needs a distinct local startup and
+remote transfer, with checkpoint coverage for the pending move.
+
+The [player-route trace](https://github.com/JohnDeved/populous-new-dawn/issues/96#issuecomment-7663091257)
+stopped earlier. After both bridges and a checkpoint reload, Shaman 111
+accepted the head order at turn 4466, fought three opponents and disappeared
+at 5350. The head was still unused at 6966. This run cannot establish the
+rendered reward, victory or continuation to Mission 6.
 
 ## Angel impact Shield correction (2026-10-12)
 
