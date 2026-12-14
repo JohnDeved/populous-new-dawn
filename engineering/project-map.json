@@ -564,6 +564,11 @@
         "decomp/research/ordinary-order-feedback.md",
         "scripts/check-native-order-feedback.py",
         "scripts/local-render/ordinary-order-feedback.mjs",
+        "scripts/local-render/tree-feedback.mjs",
+        "scripts/local-render/mission1-tooltip-release.mjs",
+        "scripts/check-native-tooltip-release.py",
+        "decomp/research/tooltip-release.md",
+        "tests/tree-command-pointer.test.mjs",
         "tests/ordinary-order-feedback.test.mjs",
         "tests/melee-attack-pointer-input.test.mjs",
         "tests/shrine-command-message.test.mjs",
@@ -616,6 +621,9 @@
       "evidence": [
         { "path": "decomp/README.md", "heading": "Shared person commands" },
         { "path": "decomp/research/ordinary-order-feedback.md", "heading": "Browser behavior" },
+        { "path": "decomp/research/ordinary-order-feedback.md", "heading": "Stone Head feedback" },
+        { "path": "decomp/research/ordinary-order-feedback.md", "heading": "Tree orders" },
+        { "path": "decomp/research/tooltip-release.md", "heading": "Reproduction" },
         { "path": "decomp/research/shaman-idle.md", "heading": "Admission and campaign safety" },
         { "path": "decomp/research/shaman-guard-input.md", "heading": "Live integration boundary" },
         { "path": "decomp/research/player-scatter.md", "heading": "Native chain" },
@@ -641,7 +649,7 @@
           "heading": "Native marching integration and collision snapshots"
         }
       ],
-      "nativeAddresses": ["0x406600", "0x40b6d0", "0x444f60", "0x463370", "0x463780", "0x463cb0", "0x463e80", "0x465580", "0x4657d0", "0x465c50", "0x466190", "0x4663c0", "0x466920", "0x466f00", "0x4aa8b0", "0x4d42a0", "0x4e9d80", "0x4ee470", "0x4ec810", "0x4ef510", "0x51fce0"],
+      "nativeAddresses": ["0x406600", "0x40b6d0", "0x437010", "0x444f60", "0x463370", "0x463780", "0x463cb0", "0x463e80", "0x465580", "0x4657d0", "0x465c50", "0x466190", "0x4663c0", "0x466920", "0x466f00", "0x4aa8b0", "0x4d42a0", "0x4e9d80", "0x4ee470", "0x4ec810", "0x4ef510", "0x51fce0"],
       "checkIds": [
         "orders-portable",
         "orders-native",

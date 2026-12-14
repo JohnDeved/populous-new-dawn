@@ -3803,9 +3803,15 @@
       "evidence": [
         "decomp/generated/00437010.c",
         "scripts/check-native-command-cells.py",
-        "scripts/check-native-command-target.py"
+        "scripts/check-native-command-target.py",
+        "scripts/check-native-order-feedback.py",
+        "scripts/local-render/bridge-feedback.mjs",
+        "tests/shrine-command-message.test.mjs",
+        "decomp/research/ordinary-order-feedback.md",
+        "scripts/local-render/tree-feedback.mjs",
+        "tests/tree-command-pointer.test.mjs"
       ],
-      "limits": "Live browser uses equivalent modifier combinations and ground command prep; original complete player binding state and UI device routing not reproduced by this helper."
+      "limits": "The probe resolves supplied Head and tree cell chains for direct and ground hits. It checks active, inactive and stump contexts. Full original picking and input binding remain partial."
     },
     {
       "address": "00437750",
@@ -4631,9 +4637,13 @@
         "decomp/research/ordinary-order-feedback.md",
         "scripts/check-native-order-feedback.py",
         "tests/ordinary-order-feedback.test.mjs",
-        "scripts/check-native-orders.py"
+        "scripts/check-native-orders.py",
+        "scripts/local-render/bridge-feedback.mjs",
+        "tests/shrine-command-message.test.mjs",
+        "scripts/local-render/tree-feedback.mjs",
+        "tests/tree-command-pointer.test.mjs"
       ],
-      "limits": "The original Move and person Attack packets reach shared recipients with no message writes. Actor bookkeeping and the mixer are intercepted. Other packet types and later dispatch effects remain partial."
+      "limits": "Immediate Move, person Attack, Stone Head and Brave tree orders reach shared recipients without notification writes. Actor bookkeeping and the mixer are intercepted. Later dispatch effects remain partial."
     },
     {
       "address": "00445750",
@@ -10329,9 +10339,13 @@
         "scripts/check-native-order-feedback.py",
         "scripts/local-render/ordinary-order-feedback.mjs",
         "scripts/check-native-command-target.py",
-        "scripts/check-native-move-eligibility.py"
+        "scripts/check-native-move-eligibility.py",
+        "scripts/local-render/bridge-feedback.mjs",
+        "tests/shrine-command-message.test.mjs",
+        "scripts/local-render/tree-feedback.mjs",
+        "tests/tree-command-pointer.test.mjs"
       ],
-      "limits": "The feedback probe supplies resolved targets and enabled bits. Player input checks cover dry ground and a visible enemy Shaman in Mission 2. Other pointer devices, group voices and later notifications remain separate."
+      "limits": "Move and Attack contexts are supplied. Head and tree contexts run through 00437010. Mission 1 and 2 browser clicks cover direct Head and tree, dry Move and visible enemy Shaman. Other devices, group voices and later notifications remain partial."
     },
     {
       "address": "004aab80",

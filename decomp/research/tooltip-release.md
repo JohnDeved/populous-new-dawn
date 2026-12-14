@@ -70,3 +70,11 @@ the trusted event after the game handler and samples the original update
 and render methods. See `release.json`, `receipt.json` and the hover,
 plan, waiting and returned frames. Browser timing uses the live session sample,
 so compare by visit index relative to the measured threshold.
+
+The replay exercises two ways of choosing Hut in the same game. With
+keyboard activation the pointer stays on the tree. Clicking Hut instead
+gives the HUD its own tooltip, string 768. Wait for that owner before
+clicking back on the tree. The mouse route writes `pointer-release.json`
+and similarly prefixed captures. Both routes require a fresh dwell
+interval and string 835 after cancellation. Only the keyboard route
+starts and ends with the same owner.
