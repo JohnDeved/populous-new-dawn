@@ -64,14 +64,14 @@ def intercept(cpu, address, size, user):
 
 for address in (0x4ed8a0, 0x4ed6f0, 0x4ed640, 0x4ee470, 0x44e940, 0x44f980, 0x4eeff0,
                 0x48a050, 0x4d5fe0, 0x41b550, 0x4a3960, 0x499d90, 0x4d4b50, 0x4da0f0,
-                0x4edcf0, 0x4ffb90, 0x4af440, 0x4af630, 0x4afac0):
+                0x4edcf0, 0x4ffb90, 0x4af440, 0x4af630, 0x4afac0, 0x44ff80):
     cpu.hook_add(UC_HOOK_CODE, intercept, begin=address, end=address)
 
 gates = {
     'noHints': (0x89c66d, 8), 'game2': (0x89d17c, 2), 'land8': (0x89c661, 8),
     'land25': (0x89c664, 2), 'land26': (0x89c664, 4), 'playback': (0x98f746, 16),
 }
-for mode in ('expiry', 'close', 'repeat', 'delay', 'noSite', 'enemy', 'seen', 'prior', *gates):
+for mode in ('expiry', 'close', 'repeat', 'delay', 'noSite', 'enemy', 'seen', 'prior', 'prison', 'prisonControl', *gates):
     sounds.clear()
     requests.clear()
     popups.clear()
@@ -96,11 +96,38 @@ for mode in ('expiry', 'close', 'repeat', 'delay', 'noSite', 'enemy', 'seen', 'p
         write(source + 0x2f, 'B', int(mode == 'enemy'))
         write(source + 0xb0, 'B', 255)
         write(source + 0x3d, 'HHh', 4352, 55040, 240)
+        if mode in ('prison', 'prisonControl'):
+            # Mission 15 records 168 (Prison) and 169 (blue Shaman). Supply
+            # their shared cell and let 00419880 determine the site flag.
+            tribe, prison = 0x89d1c8, 0x2006000
+            cell = 0x8a03e4 + ((0x12 << 8) | (0x74 << 1)) * 4
+            write(cell, 'I', 0x200)
+            write(cell + 8, 'H', 168)
+            write(0x890390 + 168 * 4, 'II', prison, source)
+            write(prison + 0x24, 'H', 168)
+            write(prison + 0x2a, 'BBB', 2, 19, 2)
+            write(prison + 0x2f, 'B', 2)
+            write(prison + 0x3d, 'HHh', 29696, 4608, 405)
+            write(source + 0x24, 'H', 169)
+            write(source + 0x2a, 'BBB', 1, 7, 10)
+            write(source + 0x3d, 'HHh', 29952, 4864, 405)
+            write(tribe + 0x89d, 'I', source)
+            write(0x96aa78, 'H', 1)
+            call(0x419880, tribe)
+            assert read(source + 0x2c, 'B') == 42
+            assert read(tribe + 0x93d, 'I') == 0x10000
+            # Supply the Lightning handoff. Clear only the flag for the
+            # counterfactual, independently of previous state and attacker.
+            write(source + 0x7d, 'B', 42)
+            write(source + 0x2c, 'B', 3)
+            write(source + 0xb0, 'B', 2)
+            if mode == 'prisonControl':
+                write(tribe + 0x93d, 'I', 0)
         write(0x892443, 'I', link)
         call(0x4d5cf0, source)
-    count = 0 if mode in ('delay', 'noSite', 'enemy', 'game2') else 2 if mode == 'repeat' else 1
+    count = 0 if mode in ('delay', 'noSite', 'enemy', 'game2', 'prison') else 2 if mode == 'repeat' else 1
     assert requests == [(0x1000, 593)] * count, mode
-    shown = mode in ('expiry', 'close', 'repeat', 'prior')
+    shown = mode in ('expiry', 'close', 'repeat', 'prior', 'prisonControl')
     assert read(0x89b739, 'I') == (history | (0x1000 if shown else 0)), mode
     assert read(0x89bc72, 'I') == (3288338684 if shown else seed), mode
     assert read(0x6841e8, 'H') == 7 + shown and sounds == [227] * shown, mode

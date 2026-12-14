@@ -2101,7 +2101,11 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       visual.reincarnation = { team: u.team, phase: turns === 333 ? 3 : 0, ground: position.h }
       visual.unit = { team: u.team, kind: u.kind, heading: u.heading }
       setShamanDeathPhase(visual, visual.reincarnation.phase)
-      if (u.team === 'blue') requestTutorial(w, 0x1000, REINCARNATION_HINT_STRING_ID)
+      // 00419880 sets the no-site bit while the Shaman is captive. The live
+      // Lightning handoff preserves state 42 after leaving the Prison.
+      const captiveDeath = u.native?.state === 3 && u.native.previousState === 42
+      if (u.team === 'blue' && !captiveDeath)
+        requestTutorial(w, 0x1000, REINCARNATION_HINT_STRING_ID)
     }
   for (const u of ordinaryDead) {
     cancelLiveResting(w, u)

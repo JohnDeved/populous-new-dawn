@@ -9,7 +9,7 @@ message with a single OK button. The opening mission message stays available.
 Run `python -B scripts/check-native-shaman-notice.py GAME/d3dpoptb.exe`
 with Python 3.13.14 and Unicorn 2.1.4. The checked PE SHA-256 is
 `3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f`.
-The 14 cases follow [004d5cf0](native-tribe-controls/004d5cf0.retained.c)
+The 16 cases follow [004d5cf0](native-tribe-controls/004d5cf0.retained.c)
 through 00499d90 and the original message allocator. The probe observes
 the request at entry and continues executing the dispatcher.
 
@@ -38,12 +38,31 @@ audibility or full campaign execution. The ordinary browser path has no
 native recording playback mode. Full queue replacement without an aged
 standard slot retains the browser's safe refusal after recording history.
 
+## Prison exception
+
+The [Mission 15 Prison](mission15-prison.md) suppresses this hint.
+Two cases supply the authored Prison and Shaman records 168 and 169
+in the same cell. [00419880](../generated/00419880.c) follows the actual
+[adjacent-building lookup](../generated/0040a3f0.c), enters state 42 and
+sets tribe flag `0x10000`. Unit initialization and map reveal are intercepted.
+Supply the Lightning handoff from state 42 to 3 with attacker 2. The
+original death handler makes no hint request, slot, random draw or chime.
+Clearing just the flag in the control restores 593 and cue 227. This
+isolates the site condition without replaying the complete native mission.
+
+The browser stores Prison occupancy on the unit. Its forced Lightning
+handoff preserves previous state 42 when the unit leaves the building.
+The death caller uses that transition for this hint only. The captive
+death sound, kill credit, respawn bookkeeping and rescue logic stay
+unchanged. Run `node --test tests/mission15-captive-death-cue.test.mjs`
+for the authored timeout through turn 5422 and the following 20 turns.
+
 ## Live replay
 
 `python3 -B scripts/import-messages.py GAME --shaman-hint` imports only 593
 from the verified English bank, SHA-256
 `e826c478746d666a3ea9ea36cb7804d1d226d5f83084230987b1de293066cf7d`.
-`app/world-turn.ts` requests it when a blue Shaman enters reincarnation.
+`app/world-turn.ts` requests it for an eligible blue Shaman death.
 `app/world-effects.ts` shares history and slot allocation with the Mana
 reminder. It leaves the mission script's own message handle unchanged.
 The [campaign modal](campaign-message-keyboard.md) owns the pause.
