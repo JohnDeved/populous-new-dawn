@@ -16,6 +16,13 @@ with Python 3.13.14 and Unicorn 2.1.4. The inputs have these SHA-256 values.
 | levels/constant.dat | `e905e513c798171d5540082565b8addc9f54e5851006b56e8d1976687ba42f24` |
 | English text bank | `e826c478746d666a3ea9ea36cb7804d1d226d5f83084230987b1de293066cf7d` |
 
+Run `python -B scripts/check-native-tooltip-layout.py GAME/d3dpoptb.exe --bridge-warnings`
+to compare both English strings to LANG00.DAT, then compare the native
+window dimensions and every glyph submission with the browser layout at
+eight sizes. For 597 the content is 300 × 19 at 1440 × 1000 and 1600 × 900,
+and 168 × 38 at 1024 × 768. The browser's border adds seven pixels on each
+axis. This focused mode leaves the general fixture check unchanged.
+
 The English strings are already imported into `app/original-tooltips.json`.
 The probe substitutes each string's ID for its pointer at the formatting
 boundary. It tests a local Shaman with a supplied cursor, normal spell
@@ -76,8 +83,9 @@ release sound or recorded playback behavior.
 The battlefield release in `app/scene-input-runtime.ts` calls `cast` in
 `app/live-command.ts`. After the availability and stock checks, only a
 refused normal placement can dispatch these warnings. Hover uses
-`spellTargetError` without publishing. `requestTutorial` stores the
-clicked cell on the fixed owner without changing the last order.
+`spellTargetError` without publishing. `requestFixedNotice` in
+`app/route-notice.ts` stores the clicked cell on the fixed owner without
+changing the last order.
 `app/scene-tooltip-runtime.ts` shares a controller with 603 and
 the canvas cache includes the displayed text. The visible warning
 and the accessible announcement use the same English string.

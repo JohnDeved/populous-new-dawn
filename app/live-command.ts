@@ -74,7 +74,7 @@ import {
   landBridgeTargetAllowed,
   landBridgeWarnings,
 } from './spell-casting.ts'
-import { requestTutorial } from './world-effects.ts'
+import { requestFixedNotice } from './route-notice.ts'
 import { unitAnimationSource } from './unit-animation-source.ts'
 import { blastPersonPosition, blastPersonTargeting } from './blast-targeting.ts'
 import { cellDistanceSquared } from './native-math.ts'
@@ -1019,7 +1019,7 @@ export function cast(
       const { cell, vehicle, flags4, terrainFlags } = error.bridge
       if (!(w.castingTribes[0].flags & 0x80000))
         landBridgeWarnings(terrainFlags, vehicle, flags4, (flags, id) =>
-          requestTutorial(w, flags, id, cell)
+          requestFixedNotice(w, flags, id, cell)
         )
       if (!w.routeNotice) tell(w, error.message, 'order')
       return false

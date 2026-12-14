@@ -8857,6 +8857,7 @@
       "scope": "Dispatch route recovery, Land Bridge, paused Mana and local Shaman guidance",
       "sources": [
         "app/world-effects.ts",
+        "app/route-notice.ts",
         "app/messages.ts",
         "app/tooltips.ts",
         "app/person-route-recovery.ts",
