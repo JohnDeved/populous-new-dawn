@@ -34,7 +34,7 @@ function setup(buildings = []) {
   const press = kind => {
     events.length = 0
     focusBuildingControl(scene, kind)
-    return events.slice()
+    return [...events]
   }
   return { scene, press }
 }
@@ -79,6 +79,38 @@ test('Hut ignores plans, other models and enemies, retains class-2 construction 
   assert.deepEqual(press('hut')[1], [5, 'explicit'])
   const tie = setup([hut(1, 1280, 257), hut(2, 1280, 256)])
   assert.deepEqual(tie.press('hut')[1], [1, 'explicit'])
+})
+
+test('seven other buildings have separate cursors and reacquire from live matching buildings', () => {
+  const kinds = ['tower', 'camp', 'temple', 'spyHut', 'firewarriorHut', 'boatHouse', 'balloonHut']
+  const { scene, press } = setup()
+  const { world } = scene
+  for (const [i, kind] of kinds.entries()) {
+    const field = `unlocked${kind[0].toUpperCase()}${kind.slice(1)}`
+    world[field] = true
+    assert.deepEqual(press(kind), [])
+    for (const j of [1, 2, 3]) {
+      world.buildings.unshift({ ...hut(j), kind, id: 10 * (i + 1) + j })
+    }
+    world.buildings.unshift(
+      { ...hut(101 + i, 256, 256), kind, preparation: {} },
+      { ...hut(201 + i, 256, 256), kind, team: 'red' },
+      { ...hut(301 + i, 256, 256), kind, hp: 0 }
+    )
+    world[field] = false
+    assert.deepEqual(press(kind), [])
+    world[field] = true
+  }
+  for (const target of [1, 3, 2, 1]) {
+    for (const [i, kind] of kinds.entries()) {
+      const id = 10 * (i + 1) + target
+      assert.deepEqual(press(kind)[1], [id, 'explicit'])
+      assert.equal(scene.buildingFocus[kind], id)
+    }
+  }
+  world.buildings = world.buildings.filter(b => b.id !== 11)
+  scene.cameraPosition = { x: 2304, y: 4352 }
+  assert.deepEqual(press('tower')[1], [12, 'explicit'])
 })
 
 test('Guard Post uses list order, age only on acquisition, and serials across slot reuse', () => {

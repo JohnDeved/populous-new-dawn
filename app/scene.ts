@@ -1,3 +1,4 @@
+import type { BuildingControl } from './building-focus.ts'
 import { NeutralCanvasCursor, neutralCanvasState } from './neutral-cursor.ts'
 import { createRuntimeTerrainPicking } from './runtime-terrain-picking.ts'
 import type { SceneUpdateMetrics } from './scene-update-metrics.ts'
@@ -71,7 +72,8 @@ import {
 } from './scene-assets.ts'
 import { ScenePicking } from './scene-picking.ts'
 import { createSkyMotion } from './sky.ts'
-import { terrainAtlas, type TerrainTextures } from './terrain-texture.ts'
+import type { OrdinaryMoveOwner } from './stay-selected-move-owner.ts'
+import type { terrainAtlas, TerrainTextures } from './terrain-texture.ts'
 import {
   createTooltip,
   tooltipPalette,
@@ -328,7 +330,7 @@ export class GameScene {
   tooltipCanvas = document.createElement('canvas')
   objectPanels = new ObjectPanels(this)
   picking = new ScenePicking(this)
-  buildingFocus: { hut?: number; guardPost?: number } = {}
+  buildingFocus: Partial<Record<BuildingControl, number>> = {}
   hudFocus = Array<number>(8).fill(0)
   hudTaskFocus = Array<number>(48).fill(0)
   hudTransportFocus = Array<number>(16).fill(0)
@@ -339,7 +341,7 @@ export class GameScene {
     button: number
     moved?: boolean
     hutPress?: boolean
-    owner?: import('./stay-selected-move-owner.ts').OrdinaryMoveOwner
+    owner?: OrdinaryMoveOwner
   } | null = null
   staySelectedOrdinaryMove?: () => boolean
   drag: { start: { x: number; y: number }; end: { x: number; y: number }; active: boolean } | null =

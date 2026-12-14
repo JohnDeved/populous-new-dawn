@@ -5006,7 +5006,7 @@
     {
       "address": "0044a2f0",
       "status": "partial",
-      "scope": "Lay out English object tooltips, draw spell, tab, Hut and Guard Post help and project the route warning",
+      "scope": "Lay out English object tooltips, draw spell, tab and building help and project the route warning",
       "sources": [
         "app/scene-input-runtime.ts",
         "app/tooltip-layout.ts",
@@ -5024,13 +5024,14 @@
         "scripts/local-render/spell-guidance.mjs",
         "scripts/local-render/hud-tabs.mjs",
         "scripts/local-render/building-focus.mjs",
+        "scripts/local-render/building-guidance.mjs",
         "tests/hut-tooltip-controller.test.mjs",
         "tests/hud.test.mjs",
         "decomp/research/route-warning.md",
         "scripts/local-render/route-warning.mjs",
         "tests/route-tooltip.test.mjs"
       ],
-      "limits": "Supplied sprite banks and captured sinks cover ordinary glyph submissions. Browser comparison covers English 603, 754–756, 768, 776, 814, 815, 829, 833 and 834. Lightning and Bloodlust use test-menu grants for their named views. Other HUD controls and exact dwell timing are open. Native GPU pixels, other languages, scrolling and special blend states remain open."
+      "limits": "Supplied sprite banks and captured sinks cover ordinary glyph submissions. Browser comparison covers English 603, 754–756, 768–776, 814, 815, 829, 833 and 834. Lightning and Bloodlust use test-menu grants for their named views. Other HUD controls and exact dwell timing are open. Native GPU pixels, other languages, scrolling and special blend states remain open."
     },
     {
       "address": "0044ac00",
