@@ -12539,7 +12539,8 @@
         "decomp/generated/004de7f0.c",
         "tests/spy-discovery.test.mjs",
         "tests/spy-combat-lifecycle.test.mjs",
-        "tests/spy-aftermath.test.mjs"
+        "tests/spy-aftermath.test.mjs",
+        "scripts/check-native-spy-discovery.py"
       ],
       "limits": "Admitted live applications write the owner tribe shifted left by six and masked to one byte, preserving the actual owned person, with the caller owning admission. The native leaf writes that byte only."
     },
