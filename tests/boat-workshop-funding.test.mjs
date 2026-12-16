@@ -314,3 +314,31 @@ test('a second worker can keep working through the signed dock timer boundary an
   assert.equal(working.entry.person.timer, -32767)
   assert.deepEqual(restored, w)
 })
+
+test('Mission 15 transfers the first timber load on deposit visit eight', async () => {
+  const { w, house, worker, until } = await staff()
+  const entry = worker.entry
+  const p = entry.person
+  until(() => entry.workshop?.fetching && entry.workshop.phase === 5 &&
+    (p.assignment & 16) !== 0 && p.cargo === 100)
+  assert.equal(house.boatTimber, 0)
+  assert.equal(w.vehicles.length, 0)
+
+  for (let visit = 1; visit <= 7; visit++) {
+    tick(w, 1 / 12)
+    assert.deepEqual(
+      [entry.workshop.phase, entry.workshop.fetching, p.assignment & 16,
+        p.timer, p.cargo, house.boatTimber, w.vehicles.length],
+      [5, true, 0, 8 - visit, 100, 0, 0],
+      `deposit visit ${visit}`,
+    )
+  }
+
+  tick(w, 1 / 12)
+  assert.deepEqual(
+    [entry.workshop.phase, entry.workshop.fetching, p.assignment & 0x100,
+      p.timer, p.cargo, house.boatTimber, w.vehicles.length],
+    [5, false, 0x100, 0, 0, 100, 0],
+    'first complete deposit, before work resumes or a boat launches',
+  )
+})
