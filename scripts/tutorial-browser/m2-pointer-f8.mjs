@@ -406,6 +406,7 @@ export default async function runM2Functional({ browser, url, output, fixture, c
     stage('authored-message-ready')
     await closeM2AuthoredMessage(page)
     await page.waitForFunction(() => !window.testScene.messageModal && !window.testStore.getWorld().inputMask)
+    if (compactMessages) report.hutRefusal = await showHutRefusal(page)
     await page.getByRole('button', { name: 'Pause game', exact: true }).click()
     await page.waitForFunction(() => window.testStore.getWorld().paused)
     if (compactMessages || pickingPaths || campaignCallbacks) {
@@ -685,6 +686,78 @@ export default async function runM2Functional({ browser, url, output, fixture, c
   })
 }
 
+// Obtain a real refusal while time can still advance. The paused compact
+// checks then verify that ignored input and an empty G preserve it.
+export async function showHutRefusal(page) {
+  const snapshot = () =>
+    page.evaluate(() => {
+      const w = globalThis.testStore.getWorld()
+      return {
+        selected: [...w.selected],
+        buildings: w.buildings.filter(b => b.team === 'blue').map(b => b.id),
+        mode: w.mode,
+        message: w.message,
+        until: w.messageUntil,
+        turn: w.turn,
+      }
+    })
+  const before = await snapshot()
+  await page.keyboard.press('Shift+Insert')
+  await page.getByRole('button', { name: 'Hut, 3 wood', exact: true }).click()
+  await page.waitForFunction(() => globalThis.testScene.world.mode === 'hut')
+  const candidates = await page.evaluate(() => {
+    const s = globalThis.testScene,
+      canvas = s.renderer.domElement,
+      r = canvas.getBoundingClientRect()
+    const targets = [...s.world.buildings, ...s.world.units.filter(u => u.kind === 'shaman')]
+    return targets
+      .filter(b => b.team === 'blue')
+      .map(b => {
+        const v = s.screen(b)
+        return {
+          x: Math.round(r.left + ((1 + v.x) * r.width) / 2),
+          y: Math.round(r.top + ((1 - v.y) * r.height) / 2),
+        }
+      })
+      .filter(({ x, y }) => document.elementFromPoint(x, y) === canvas)
+  })
+  let rejected
+  for (const point of candidates) {
+    await page.mouse.move(point.x, point.y)
+    const blocked = await page.evaluate(async () => {
+      await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+      const s = globalThis.testScene
+      return s.cursor.visible && s.cursor.userData.invalid
+    })
+    if (blocked) {
+      rejected = point
+      break
+    }
+  }
+  assert.ok(rejected, 'A visible, invalid Hut preview is required before clicking')
+  await page.mouse.click(rejected.x, rejected.y)
+  await page.waitForFunction(() => {
+    const world = globalThis.testStore.getWorld()
+    return (
+      world.mode === 'hut' &&
+      world.messageUntil > world.time &&
+      document.querySelector('.world-message')?.textContent.includes(world.message)
+    )
+  })
+  const refusal = await snapshot()
+  assert.match(
+    refusal.message,
+    /^(Leave room around the other buildings and their entrances\.|Leave the reincarnation site clear\.|The whole building needs dry land, including its fence and doorway\.|Leave the worship site clear\.|This slope is too steep\. Choose a level building site\.)$/
+  )
+  assert.ok(refusal.until > before.until)
+  await page.keyboard.press('Home')
+  const after = await snapshot()
+  assert.equal(after.mode, null)
+  assert.deepEqual(after.selected, before.selected)
+  assert.deepEqual(after.buildings, before.buildings)
+  return { before, rejected, refusal, after }
+}
+
 // Campaign panels intentionally own keyboard input while open. Temporarily close
 // them through public summaries, issue G with only the default Shaman selected
 // (or no selection) and no existing guards, then
@@ -721,16 +794,31 @@ export async function prepareCompactFeedback(page, observe, guardKeyFeedback) {
     unit => unit.team === 'blue' && unit.native?.state === 10 && unit.native.commandStatus === 30
   )), false, 'Feedback setup must not release existing guard orders')
   assert.equal(await page.evaluate(() => window.testStore.getWorld().paused), true)
+  const feedback = () =>
+    page.evaluate(() => {
+      const w = globalThis.testStore.getWorld()
+      return { text: w.message, until: w.messageUntil, serial: w.orderAnnouncementSerial }
+    })
+  const refusal = await feedback()
+  assert.ok(refusal.text && !refusal.serial, 'Start with visible feedback from the rejected Hut')
   if (guardKeyFeedback) await checkIgnoredGuardKeys(page, guardKeyFeedback)
   await page.keyboard.press('g')
+  const after = await feedback()
+  assert.equal(after.text, refusal.text, 'An empty G must leave an active refusal alone')
+  assert.equal(after.until, refusal.until)
+  assert.equal(after.serial, refusal.serial)
   await page.waitForFunction(() => {
     const world = window.testStore.getWorld()
-    return world.paused && world.message === 'Your followers stop guarding your shaman.' &&
-      world.messageUntil > world.time && [...document.querySelectorAll('.world-message')]
-        .some(node => node.textContent.includes(world.message))
+    return (
+      world.paused &&
+      world.messageUntil > world.time &&
+      [...document.querySelectorAll('.world-message')].some(node =>
+        node.textContent.includes(world.message)
+      )
+    )
   })
   assert.deepEqual(await observe(), beforeFeedback, 'Public feedback setup preserves world orders and the paused scene')
-  if (guardKeyFeedback) guardKeyFeedback.freshFeedback = 'Your followers stop guarding your shaman.'
+  if (guardKeyFeedback) guardKeyFeedback.afterFreshPress = after
   for (const [index, panel] of panels.entries()) {
     await panel.locator('summary').click()
     assert.notEqual(await panel.getAttribute('open'), null)
@@ -739,10 +827,9 @@ export async function prepareCompactFeedback(page, observe, guardKeyFeedback) {
   assert.equal(await page.locator('.campaign-messages details[open]').count(), panels.length)
 }
 
-// The same paused authored M2 and public feedback path already used by the
-// compact job distinguish accepted G from denied Shift/held events. No guard
-// recipient/order is supplied here; the dedicated producer tests cover those.
-async function checkIgnoredGuardKeys(page, report) {
+// Check the exact Shift/held key sequence against the paused authored M2.
+// The real-recipient guard replay separately distinguishes a fresh press.
+export async function checkIgnoredGuardKeys(page, report, level = 2) {
   const feedback = 'Your followers stop guarding your shaman.'
   const observer = await page.evaluateHandle(() => {
     const events = []
@@ -750,7 +837,10 @@ async function checkIgnoredGuardKeys(page, report) {
       const w = window.testStore.getWorld(), scene = window.testSceneRef.current
       return {
         current: scene?.world === w, paused: w.paused, level: w.outcome.level,
-        message: w.message, messageUntil: w.messageUntil, selected: [...w.selected],
+        message: w.message,
+        messageUntil: w.messageUntil,
+        serial: w.orderAnnouncementSerial,
+        selected: [...w.selected],
         guardOrders: w.units.filter(unit => unit.team === 'blue').map(unit => {
           const p = unit.native
           return [unit.id, p?.immediateCommand ?? 0, [...(p?.commands ?? [])], p?.commandStatus ?? 0]
@@ -772,7 +862,7 @@ async function checkIgnoredGuardKeys(page, report) {
   const read = () => observer.evaluate(({ read }) => read())
   try {
     const before = await read()
-    assert.equal(before.current && before.paused && before.level === 2, true)
+    assert.equal(before.current && before.paused && before.level === level, true)
     assert.notEqual(before.message, feedback, 'Fresh authored feedback must not be pre-existing')
     await page.keyboard.down('Shift')
     try {

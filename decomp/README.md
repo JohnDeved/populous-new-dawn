@@ -98,6 +98,7 @@ Recent reusable topic notes: [Original Game options and bounded keyboard prefere
 [Shrine Erosion activation](research/erosion-activation.md),
 [Authored scripted Land Bridge origins](research/authored-bridge-origins.md),
 [Ordinary native Shaman Guard input and deferred ownership](research/shaman-guard-input.md),
+[Guard feedback on assignment, release and empty input](research/shaman-guard-input.md#immediate-guard-feedback),
 [Player scatter (D) and person state 43](research/player-scatter.md),
 [Player Guard Posts, follower guard/patrol assignment and N release](research/guard-posts.md),
 [Model45 Stone Head logical animation visits](research/stone-head-logical-visits.md),
