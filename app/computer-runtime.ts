@@ -2719,7 +2719,8 @@ export function stepComputerTasks(w: World, tribe: number) {
     if (task.type === 20) {
       let selection: ReturnType<typeof computerSelectionWorld> | undefined,
         loadedOrigin: number | undefined
-      const recruiting = task.phase === 3
+      const recruiting = task.phase === 3,
+        combat = task.phase === 16 && task.attackVisits !== undefined
       if (w.ai.constructionBase === undefined && [1, 2, 3, 4, 5, 6, 7].includes(w.outcome.level)) {
         const team = campaignTeam(w, tribe)
         if (team === 'wild') throw new Error('Invalid computer staging tribe')
@@ -2842,6 +2843,17 @@ export function stepComputerTasks(w: World, tribe: number) {
               appendLiveOrders(w, [preacher], sermon, action.replace)
             }
             continue
+          }
+          // 0x4cc2c9 queues the retreat without restarting a Shaman who
+          // just began casting. Unlike the empty selector, it keeps +af.
+          if (combat && shaman) {
+            const member = units.indexOf(shaman),
+              owner = registeredAttackPerson(w, shaman)
+            if (member !== -1 && owner?.computerAssignment === index + 1) {
+              returnLivePerson(w, shaman, { x: (staging & 254) << 8, y: staging & 0xfe00 }, owner)
+              shaman.target = null
+              units.splice(member, 1)
+            }
           }
           writePersonOrder(order, 3, 0, action.target, 0)
           const issued = units.length ? appendLiveOrders(w, units, order, action.replace) : null

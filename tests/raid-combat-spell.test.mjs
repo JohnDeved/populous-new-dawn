@@ -195,9 +195,6 @@ test('only an eligible assigned Shaman casts on a fourth combat visit before ret
     assert.deepEqual(casts, [['lightning', { x: state === 17 ? 71 : 69, z: -107 }]])
     assert.equal(cost, 80000)
   }
-  const retreat = visit({ retreat: 100 })
-  assert.equal(retreat.task.phase, 6)
-  assert.deepEqual([retreat.cost, retreat.task.spells], [80000, [0, 0, 0]])
 })
 
 test('lack of funds drops only the first selected combat slot before readiness or cadence', () => {
@@ -277,23 +274,74 @@ test('a spent or unaffordable slot only affects release on the next visit', () =
   }
 })
 
+function queuedReturn(full) {
+  return (world, p) => {
+    world.campaignAIs[2].constructionBase = 0xf204
+    p.flags3 |= 0x2200
+    p.flags4 |= 0x200
+    const pool = world.buildingOrders
+    pool.scalable = false
+    pool.cursor = 2
+    pool.active = full ? 799 : 1
+    for (let i = 1; i <= pool.active; i++)
+      Object.assign(pool.records[i], { model: 3, references: 1 })
+    p.commands[0] = 1
+  }
+}
+
+test('a retreat during the casting visit queues home without restarting the Shaman', () => {
+  for (const [control, state, paid] of [
+    [{}, 22, true],
+    [{ state: 22 }, 22, false],
+    [{ mana: 79999 }, 17, false],
+    [{ count: 127 }, 17, false],
+  ]) {
+    const { w, task, shaman, cost } = visit({ ...control, retreat: 100 })
+    assert.deepEqual([task.phase, task.fallback], [6, 23])
+    assert.equal(cost, paid ? 80000 : 0)
+    if (paid) assert.deepEqual(task.spells, [0, 0, 0])
+    const p = shaman.native
+    assert.equal(p.state, state)
+    assert.equal(p.computerAssignment, 1)
+    assert.deepEqual(task.members, [shaman.id])
+    const { model, a, b } = currentPersonOrder(w.buildingOrders, p)
+    assert.deepEqual([model, a, b], [3, 0x2000, 0x1a00])
+  }
+  const { shaman, cost } = visit({ retreat: 100, prepare: queuedReturn(true) })
+  assert.equal(cost, 80000)
+  assert.equal(shaman.native.state, 22)
+  assert.equal(shaman.native.computerAssignment, 1)
+  assert.equal(shaman.native.commands[0], 1)
+})
+
+test('a casting Shaman and the other retreating members both receive their moves', () => {
+  const { w, shaman, task } = visit({
+    retreat: 100,
+    prepare(world) {
+      const warrior = addUnit(world, 'yellow', 'warrior', nativeCellPoint(25168))
+      warrior.native = createLivePerson(world, warrior)
+      warrior.native.state = 17
+      warrior.native.computerAssignment = 1
+      registerLivePerson(world, warrior.native)
+      world.campaignAIs[2].tasks[0].members.push(warrior.id)
+    },
+  })
+  assert.equal(task.members.length, 2)
+  assert.equal(shaman.native.state, 22)
+  for (const id of task.members) {
+    const p = w.objectCells.objects.get(id)
+    assert.equal(p.computerAssignment, 1)
+    const { model, references } = currentPersonOrder(w.buildingOrders, p)
+    assert.deepEqual([model, references], [3, 1])
+  }
+})
+
 test('the return order needs a free slot but releasing a raid assignment does not', () => {
   for (const full of [false, true]) {
     const { w, shaman, task } = visit({
       spells: [0, 0, 0],
       flags7f: 128,
-      prepare(world, p) {
-        world.campaignAIs[2].constructionBase = 0xf204
-        p.flags3 |= 0x2200
-        p.flags4 |= 0x200
-        const pool = world.buildingOrders
-        pool.scalable = false
-        pool.cursor = 2
-        pool.active = full ? 799 : 1
-        for (let i = 1; i <= pool.active; i++)
-          Object.assign(pool.records[i], { model: 3, references: 1 })
-        p.commands[0] = 1
-      },
+      prepare: queuedReturn(full),
     })
     const p = shaman.native
     assert.equal(p.computerAssignment, 0)
