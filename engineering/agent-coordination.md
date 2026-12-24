@@ -90,10 +90,10 @@ Link any blocking dependency in the PR.
    Respect draft intent. Get the writer's handoff before editing their branch.
 2. **Blocked** — leave or link a precise PR comment with SHA, evidence, owner,
    next fix and recheck. Repair and re-review, or hand off and pick another task.
-3. **Prepared** — while another PR holds the slot, check compatibility locally.
-   Keep pushing real changes. [Defer a push solely to catch up with main](https://github.com/JohnDeved/populous-new-dawn/issues/1674#issuecomment-8021235143).
-   When free, post `CLAIM MERGE-main` with work claim, PR, current main and
-   reviewed head. Recheck ownership before refreshing the branch.
+3. **Prepared** — while the slot is busy, check compatibility locally. Keep
+   pushing real changes. [Defer pushes solely to catch up with main](https://github.com/JohnDeved/populous-new-dawn/issues/1674#issuecomment-8021235143).
+   When the slot is free, the authorized coordinator posts `CLAIM MERGE-main`
+   with work claim, PR, current main and reviewed head. Recheck ownership.
 4. If needed and authorized, integrate main once, compare the patch, recheck
    affected evidence and review the combined change. Release immediately on
    conflict, missing evidence or further repair. Verify the synthetic parents.
@@ -104,8 +104,8 @@ Link any blocking dependency in the PR.
    reviewed head and merge ref to the successful run. Revalidate on drift. Merge
    through GitHub pinned to the reviewed head. Verify the returned commit on
    main. Check uncertain results before retrying. Release the slot on success
-   or blockage. You can mention a prepared peer on release. This reserves
-   nothing. The next coordinator must claim the slot.
+   or blockage. A mention of a prepared peer on release is a courtesy. The next
+   coordinator still claims the slot.
 
 ## Update or hand off
 
