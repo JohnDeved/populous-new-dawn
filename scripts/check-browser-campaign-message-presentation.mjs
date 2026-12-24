@@ -240,8 +240,8 @@ try {
     executablePath: process.env.POPULOUS_BROWSER || undefined,
     headless: !process.argv.includes('--headed'),
     chromiumSandbox: true,
-    ignoreDefaultArgs: true,
-    args: ['--remote-debugging-pipe'],
+    // Keep Playwright's temporary profile and debugging pipe in both modes.
+    ignoreDefaultArgs: ['--enable-unsafe-swiftshader'],
   })
   const { page, errors } = await openGame(browser)
   page.setDefaultTimeout(30_000)
