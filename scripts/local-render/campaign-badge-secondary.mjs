@@ -63,19 +63,17 @@ function observe() {
   window.badgeMonitor = {
     read,
     drain: () =>
-      events
-        .splice(0)
-        .map(({ e, target, at }) => ({
-          type: e.type,
-          button: e.button,
-          shift: e.shiftKey,
-          trusted: e.isTrusted,
-          prevented: e.defaultPrevented,
-          x: e.clientX,
-          y: e.clientY,
-          ...target,
-          at,
-        })),
+      events.splice(0).map(({ e, target, at }) => ({
+        type: e.type,
+        button: e.button,
+        shift: e.shiftKey,
+        trusted: e.isTrusted,
+        prevented: e.defaultPrevented,
+        x: e.clientX,
+        y: e.clientY,
+        ...target,
+        at,
+      })),
     close: () => {
       for (const name of names) window.removeEventListener(name, monitor, true)
     },
@@ -252,6 +250,19 @@ async function scenario({ page, openMission, output }, level) {
   await capture('after', clip)
   if (level === 6) {
     checkBadge(modified, serial, false)
+    // The protected summary still accepts ordinary keyboard activation.
+    await target.focus()
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(() => window.testScene.messageModal)
+    report.keyboardOpen = await read()
+    assert.ok(report.keyboardOpen.visible.some(v => v.serial === serial && v.open))
+    await page.keyboard.press('Enter')
+    await ready(1187)
+    report.keyboardClosed = await read()
+    save()
+    assert.deepEqual(report.keyboardClosed.slots, initial.slots)
+    assert.deepEqual(report.keyboardClosed.visible, initial.visible)
+    assert.deepEqual(report.keyboardClosed.controls, modified.after.controls)
     const restored = await press('resumeMana', card, false)
     assert.equal(restored.events[0].spell, 'lightning')
     assert.deepEqual(
@@ -263,6 +274,7 @@ async function scenario({ page, openMission, output }, level) {
       false
     )
     await tab(serial).waitFor({ state: 'detached' })
+    await capture('resumed', clip)
   } else {
     await page.evaluate(() => window.badgeMonitor.close())
     await checkpoint(page, report, save)
