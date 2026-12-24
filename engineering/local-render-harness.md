@@ -428,6 +428,33 @@ repost those images to test this procedure. Reuse already published asset URLs
 when appropriate within the same repository. Avoid private Library URLs,
 unofficial upload endpoints, duplicate evidence commits and release spam.
 
+### Review images on a separate branch
+
+[Community decision #1663](https://github.com/JohnDeved/populous-new-dawn/issues/1663#issuecomment-8020613593).
+When the supported attachment operation is unavailable, record the reason
+and check the PR for partial success. Proceed only with independent permission
+to publish these images on this public repository, comment on the PR and
+push a separate `review-media` branch. A restriction to a feature branch or a
+denial of publication still applies. Never change credentials or use unofficial
+upload endpoints. Keep the PR draft if any step is blocked.
+
+1. Inspect and caption the actual captures as above. Pick the smallest useful
+   set of PNGs (at most 4 MiB of new images per PR). Exclude logs, unrelated
+   details and private information. Reuse an existing verified URL when possible.
+2. Claim `review-media` in [#1652](https://github.com/JohnDeved/populous-new-dawn/issues/1652).
+   Verify the push will trigger no workflow or deployment. Use an isolated
+   checkout of its latest tip, or an empty orphan branch on first use. Stage
+   only new images named by full SHA-256, e.g. `<digest>.png`. Inspect the
+   staged paths and digests, commit once and push normally. On a race,
+   recheck the claim and remote contents. Never force, merge into development
+   or main, or open a PR from this branch. Confirm the remote SHA and release.
+3. Embed each image in the PR with full commit and digest in its URL:
+   `https://raw.githubusercontent.com/JohnDeved/populous-new-dawn/<commit>/<digest>.png`.
+   Include the tested source separately. Read back the comment and inspect
+   GitHub's rendered images. Fetch each public URL without credentials and
+   compare with the inspected local PNG using `cmp`. Link the verified comment
+   in the PR. Retain the branch so the links stay usable.
+
 ## Early-mission real-clock journey
 
 Run the maintained bounded scenario through the same harness:

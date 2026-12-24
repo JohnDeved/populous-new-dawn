@@ -85,8 +85,10 @@ using [native setup](native-setup.md) separately when native prerequisites are n
   Refresh affected captures after visual changes; old-head images are not new-head proof.
 - Inspect actual pixels before publication. Generated mockups are not validation
   evidence, and screenshots do not replace native, behavioral, or performance checks.
-  Use the existing [media attachment workflow](local-render-harness.md#put-visual-evidence-directly-in-github-reviews);
-  link relevant issues to the PR evidence rather than duplicating uploads.
+  Use the [media attachment workflow](local-render-harness.md#put-visual-evidence-directly-in-github-reviews)
+  first. If attachments are unavailable, check the
+  [review branch conditions](local-render-harness.md#review-images-on-a-separate-branch).
+  Link relevant issues to verified PR evidence to avoid duplicate uploads.
 - Keep raw screenshots, recordings, and logs out of main when they exist only as
   review evidence; retain them in ignored `work/` or outside the checkout and publish
   on the PR. Preserve intentional fixtures under [artifact retention](artifact-retention.md).
