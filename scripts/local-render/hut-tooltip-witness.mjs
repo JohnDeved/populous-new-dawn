@@ -203,26 +203,31 @@ export function installHutTooltipLifecycle(GameScene, observeEntityPointer, { de
         const result = original.apply(this, args)
         observe(() => {
           const element = scene.tooltipElement, label = element.getAttribute('aria-label') ?? ''
-          const hud = document.querySelector('.hud-description'), hudText = hud?.textContent?.trim() ?? ''
-          const hudVisible = !!hud?.getClientRects().length
           epoch.lastPaint = { hidden: element.hidden, label, left: element.style.left, top: element.style.top }
           if (!capture || capture.epoch !== epoch.id || frames[capture.label]?.tooltip) return
-          const matches = capture.when === 'modal-hidden' ? element.hidden && !!document.querySelector('dialog[data-original-pause-menu][open]') : capture.when === 'hidden' ? element.hidden : capture.when === 'blast'
-              ? hudVisible && hudText.startsWith('Blast') && scene.tooltipController.category === 'hud' &&
-                scene.tooltipController.owners.hud && scene.tooltip.draw === 1 : capture.when?.kind === 'named-object'
-                ? !element.hidden && label === capture.when.text.replaceAll('{}', 'Left-click ').replaceAll('|}', 'Right-click ') &&
-                  scene.tooltip.text === capture.when.text &&
-                  scene.tooltip.draw === 1 && scene.tooltipInput?.picked === capture.when.id &&
-                  scene.tooltipInput.object?.id === capture.when.id && scene.tooltipController.category === 'object' &&
-                  scene.tooltipController.key === capture.when.id &&
-                  scene.tooltipController.dwell > scene.tooltipController.session.threshold : true
-          if (!matches) return
+          const when = capture.when, owner = scene.tooltipController, input = scene.tooltipInput
+          if (when === 'hidden') {
+            if (!element.hidden) return
+          } else if (when !== 'training-panel') {
+            if (element.hidden || scene.tooltip.draw !== 1 || scene.tooltip.text !== when.text ||
+                label !== when.text.replaceAll('{}', 'Left-click ').replaceAll('|}', 'Right-click ')) return
+            if (when.kind === 'blast') {
+              if (!element.classList.contains('native-hud-tooltip') || !scene.tooltipCanvas.getClientRects().length ||
+                  owner.category !== 'hud' || owner.output?.kind !== 'hud' || owner.output.text !== when.text ||
+                  !owner.key || owner.owners.hud !== owner.key || input?.route !== 'hud' ||
+                  scene.tooltipHudOwners?.get(document.querySelector('[data-tooltip-hud="blast"]')) !== owner.key ||
+                  input.hud?.owner !== owner.key ||
+                  !input.hud.enabled || input.hud.text !== when.text) return
+            } else if (when.kind !== 'named-object' || input?.picked !== when.id || input.object?.id !== when.id ||
+                owner.category !== 'object' || owner.key !== when.id || !(owner.dwell > owner.session.threshold)) return
+          }
           const frame = frames[capture.label] ??= { epoch: epoch.id, phase, ordinal, rafTimestamp: scene.previous }
           frame.tooltip = { ...epoch.lastPaint, state: snapshot(), png: element.hidden ? null : pixels(scene.tooltipCanvas) }
-          if (capture.when === 'blast') frame.hud = { text: hudText, visible: hudVisible,
-            bounds: { x: hud.getBoundingClientRect().x, y: hud.getBoundingClientRect().y,
-              width: hud.getBoundingClientRect().width, height: hud.getBoundingClientRect().height },
-            pixels: 'blast-history-composite.png', owner: 'existing DOM hud-description' }
+          if (when.kind === 'blast') {
+            const { x, y, width, height } = scene.tooltipCanvas.getBoundingClientRect()
+            frame.hud = { text: when.text, label, owner: owner.key, bounds: { x, y, width, height },
+              pixels: 'blast-history-composite.png' }
+          }
         })
         return result
       })
@@ -322,6 +327,18 @@ export function installHutTooltipLifecycle(GameScene, observeEntityPointer, { de
         check(!capture || frames[capture.label]?.panel, 'Earlier pixel capture incomplete')
         capture = { label, when, epoch: epochs.at(-1)?.id }
       }
+    },
+    // Opening Settings hides the element immediately. The suspended RAF has
+    // no world or HUD paints, so record the actual modal boundary separately.
+    pausedMenu() {
+      const epoch = epochs.at(-1), scene = epoch?.scene
+      check(!closed && !errors.length && epoch && !epoch.closed && phase === 'menu-hidden', 'Missing live menu observation')
+      check(scene.world.paused && scene.modalSuspended && scene.tooltipElement.hidden &&
+        document.querySelector('dialog[data-original-pause-menu][open]'), 'Pause menu must suspend the hidden tooltip')
+      const row = { kind: 'paused-menu', epoch: epoch.id, hidden: true, suspended: true,
+        pixels: 'menu-hidden-composite.png', state: state(scene) }
+      add(row)
+      return structuredClone(row)
     },
     status: summary,
     // Keep the full trace until close(). During live play, copy only the rows

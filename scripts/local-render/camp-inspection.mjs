@@ -165,7 +165,9 @@ export default async function campInspection({ page, root, output, receipt, sign
     const blast = page.getByRole('button', { name: /^Blast, \d+ shots$/ })
     const hoverBlast = async label => {
       const rect = await blast.boundingBox(); assert.ok(rect, 'Actual named Blast HUD control unavailable')
-      await phase(label, label === 'blast-history' ? 'blast' : null)
+      const text = palette.strings[814]
+      assert.equal(text, 'Blast: {}select. |}toggle on/off.')
+      await phase(label, label === 'blast-history' ? { kind: 'blast', text } : null)
       await action('Hover named Blast HUD', () => page.mouse.move(Math.round(rect.x + rect.width / 2), Math.round(rect.y + rect.height / 2)))
     }
     await hoverBlast('blast-history'); await wait('capture', 'blast-history')
@@ -206,9 +208,11 @@ export default async function campInspection({ page, root, output, receipt, sign
     await phase('camp-return', named)
     await action('Reacquire constructed camp', () => page.mouse.move(returned.x, returned.y))
     await wait('capture', 'camp-return')
-    await phase('menu-hidden', 'modal-hidden')
+    await phase('menu-hidden')
     await openHutMenu({ page, remaining, action, pause: true })
-    await wait('capture', 'menu-hidden')
+    report.menuHidden = await witness.evaluate(api => api.pausedMenu())
+    await page.screenshot({ path: resolve(output, 'menu-hidden-composite.png'), timeout: remaining() })
+    save()
     const saved = await boundary('save')
     let committed
     assert.equal(await waitForCheckpointReadback(async () => {

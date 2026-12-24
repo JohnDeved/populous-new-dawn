@@ -134,6 +134,45 @@ test('separate natural paint owners retain same-RAF tooltip, WebGL and later HUD
   } finally { api?.close(); f.restore() }
 })
 
+test('Blast capture requires the live HUD owner, native canvas, string 814 and expanded label', () => {
+  const palette = JSON.parse(readFileSync(new URL('../app/original-tooltips.json', import.meta.url), 'utf8'))
+  const text = palette.strings[814], label = 'Blast: Left-click select. Right-click toggle on/off.'
+  assert.equal(text, 'Blast: {}select. |}toggle on/off.')
+  const f = fixture(); let api
+  try {
+    api = installHutTooltipLifecycle(f.Scene, f.observe, { deadlineAt: Date.now() + 10000 })
+    const scene = new f.Scene(); scene.start()
+    const blast = {}, key = 'hud:3'
+    f.doc.querySelector = s => s === '[data-tooltip-hud="blast"]' ? blast : null
+    scene.tooltipHudOwners = new WeakMap([[blast, key]])
+    scene.tooltipInput = { route: 'hud', hud: { owner: key, text, enabled: true } }
+    Object.assign(scene.tooltip, { draw: 1, text })
+    Object.assign(scene.tooltipController, { category: 'hud', owners: { hud: key }, key,
+      output: { kind: 'hud', text } })
+    scene.tooltipElement.classList = { contains: name => name === 'native-hud-tooltip' }
+    scene.tooltipCanvas.getClientRects = () => [{}]
+    scene.tooltipCanvas.getBoundingClientRect = () => ({ x: 0, y: 200, width: 168, height: 38 })
+    api.phase('blast-history', { kind: 'blast', text })
+    const expectMiss = () => { scene.renderTooltip(); assert.equal(api.frame('blast-history'), undefined) }
+    expectMiss()
+    scene.tooltipElement.getAttribute = () => label
+    scene.tooltipHudOwners.set(blast, 'hud:4'); expectMiss()
+    scene.tooltipHudOwners.set(blast, key)
+    scene.tooltipController.output.kind = 'none'; expectMiss()
+    scene.tooltipController.output.kind = 'hud'
+    scene.tooltipInput.hud.enabled = false; expectMiss()
+    scene.tooltipInput.hud.enabled = true
+    scene.tooltipCanvas.getClientRects = () => []; expectMiss()
+    scene.tooltipCanvas.getClientRects = () => [{}]
+    scene.renderTooltip(); scene.renderer.render(scene.scene, scene.camera); scene.updateHudFrame()
+    const frame = api.frame('blast-history')
+    assert.equal(frame.hud.owner, key); assert.equal(frame.hud.label, label)
+    assert.equal(frame.hud.text, text); assert.equal(frame.tooltip.png, 'data:image/png;base64,AA==')
+    assert.equal(api.status().captures['blast-history'], true)
+    assert.deepEqual(api.close().errors, [])
+  } finally { api?.close(); f.restore() }
+})
+
 test('actual renderTooltip body binds DAT20 pick, imported835 raw text, expanded label and mature paint', () => {
   const palette = JSON.parse(readFileSync(new URL('../app/original-tooltips.json', import.meta.url), 'utf8'))
   assert.equal(palette.names[5][1][0], 835)
@@ -387,13 +426,22 @@ test('shared camp owners capture dynamic construction identity, all ticks and ac
     assert.equal(ticks[0].after.construction.camps[0].identity, ticks[1].after.construction.camps[0].identity)
     camp.admission.inside = 1
     assert.equal(ticks[0].after.construction.camps[0].admission.inside, 0)
-    api.phase('menu', 'modal-hidden')
-    scene.tooltip.draw = 0; scene.renderTooltip(); assert.equal(api.read().frames.menu, undefined)
-    f.doc.querySelector = selector => selector === 'dialog[data-original-pause-menu][open]' ? {} : null
-    scene.renderTooltip(); scene.renderer.render(scene.scene, scene.camera)
-    scene.buildingPanels.set(1010, { hidden: true, style: {}, getAttribute: () => 'Warrior training: 0 of 5 occupants; 0% charged' })
-    scene.updateHudFrame()
-    assert.equal(api.read().frames.menu.panel.id, 1010); assert.equal(api.status().captures.menu, true)
+    api.phase('menu-hidden')
+    scene.world.paused = true
+    scene.modalSuspended = true
+    assert.throws(() => api.pausedMenu(), /Pause menu/)
+    f.doc.querySelector = selector => ['dialog[data-original-pause-menu][open]', 'dialog[open]'].includes(selector) ? {} : null
+    scene.tooltipElement.hidden = false
+    assert.throws(() => api.pausedMenu(), /Pause menu/)
+    scene.tooltipElement.hidden = true
+    scene.modalSuspended = false
+    assert.throws(() => api.pausedMenu(), /Pause menu/)
+    scene.modalSuspended = true
+    const menu = api.pausedMenu()
+    assert.equal(menu.state.targetId, 1010); assert.equal(menu.state.dialog, true)
+    assert.equal(menu.hidden, true); assert.equal(menu.state.rendererFrame, 0)
+    assert.equal(api.read().records.at(-1).kind, 'paused-menu')
+    assert.deepEqual(api.read().frames, {})
     assert.deepEqual(api.close().errors, [])
   } finally { api?.close(); f.restore() }
 })

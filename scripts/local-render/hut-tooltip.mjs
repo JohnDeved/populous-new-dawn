@@ -139,7 +139,9 @@ export default async function hutTooltip({ page, root, output, receipt, signal, 
     const blast = page.getByRole('button', { name: /^Blast, \d+ shots$/ })
     const hoverBlast = async label => {
       const rect = await blast.boundingBox(); assert.ok(rect, 'Actual named Blast HUD control unavailable')
-      await phase(label, label === 'blast-history' ? 'blast' : null)
+      const text = palette.strings[814]
+      assert.equal(text, 'Blast: {}select. |}toggle on/off.')
+      await phase(label, label === 'blast-history' ? { kind: 'blast', text } : null)
       await action('Hover named Blast HUD', () => page.mouse.move(Math.round(rect.x + rect.width / 2), Math.round(rect.y + rect.height / 2)))
     }
     await hoverBlast('blast-history'); await wait('capture', 'blast-history')
@@ -196,9 +198,11 @@ export default async function hutTooltip({ page, root, output, receipt, signal, 
     await phase('hut-return', named)
     await action('Reacquire DAT42', () => page.mouse.move(returned.x, returned.y))
     await wait('capture', 'hut-return')
-    await phase('menu-hidden', 'modal-hidden')
+    await phase('menu-hidden')
     await openHutMenu({ page, remaining, action, pause: true })
-    await wait('capture', 'menu-hidden')
+    report.menuHidden = await witness.evaluate(api => api.pausedMenu())
+    await page.screenshot({ path: resolve(output, 'menu-hidden-composite.png'), timeout: remaining() })
+    save()
     const saved = await boundary('save')
     let committed
     assert.equal(await waitForCheckpointReadback(async () => {
