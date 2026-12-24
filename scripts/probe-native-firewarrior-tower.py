@@ -1,6 +1,6 @@
 """Inspect the bounded native Firewarrior-in-Guard-Tower path.
 
-Usage: .tools/decomp/oracle/bin/python probe-firewarrior-tower.py /path/to/d3dpoptb.exe
+Usage: .tools/decomp/oracle/bin/python scripts/probe-native-firewarrior-tower.py /path/to/d3dpoptb.exe
 
 This is a non-recording research probe. It executes the original scan/range,
 projectile initialization/update, and impact routines while supplying allocation,
@@ -16,8 +16,7 @@ from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE_UNMAPPED
 from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP
 
 
-ROOT = Path(__file__).resolve().parents[4]
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from decomp import configure_native_constants, native_cpu  # noqa: E402
 
 

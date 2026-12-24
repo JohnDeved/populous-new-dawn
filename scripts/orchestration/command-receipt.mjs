@@ -39,7 +39,7 @@ function sourceSnapshot(repo, inputs) {
   return {
     headOid: git('rev-parse', 'HEAD').toString().trim(),
     branch: git('branch', '--show-current').toString().trim(),
-    trackedDiffSha256: sha256(git('diff', 'HEAD', '--binary')),
+    trackedDiffSha256: sha256(git('diff', 'HEAD', '--binary', '--full-index')),
     inputs: Object.fromEntries(inputs.map(file => [file, sha256(readFileSync(resolve(repo, file)))])),
   }
 }

@@ -63,7 +63,7 @@ export function readPullRequests(run = execFileSync) {
   )
 }
 
-export function summarize(comments, pulls) {
+export function summarize(comments, pulls, since) {
   const active = new Map()
   const manual = []
   const seen = new Set()
@@ -85,8 +85,16 @@ export function summarize(comments, pulls) {
   const ordered = comments.toSorted(
     (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id
   )
-  for (const { id, created_at, updated_at, login, body } of ordered) {
+  const checkpoint = since === undefined ? -1 : ordered.findIndex(c => c.id === since)
+  if (since !== undefined && checkpoint < 0)
+    throw new Error('Missing checkpoint in #1652. Read the full thread again.')
+
+  for (const [index, { id, created_at, updated_at, login, body }] of ordered.entries()) {
     const url = `${thread}#issuecomment-${id}`
+    // Limit only the notes displayed. Replay every event for ownership.
+    const recent = checkpoint >= 0 && index > checkpoint
+    const note = { url, login, preview: body.slice(0, 180) }
+    if (recent) manual.push(note)
     // Leading whitespace can turn an example into a Markdown code block.
     const [header, ...lines] = body.split(/\r?\n/)
     const detail = lines.join('\n').trim()
@@ -105,7 +113,11 @@ export function summarize(comments, pulls) {
         continue
       }
     }
-    manual.push({ url, login, preview: body.slice(0, 180) })
+    if (
+      !recent &&
+      (checkpoint < 0 || created_at !== updated_at || /\b(CLAIM|UPDATE|RELEASE)\b/i.test(body))
+    )
+      manual.push(note)
   }
   const claims = [...active.values()]
   const targets = new Set()
@@ -126,6 +138,7 @@ export function summarize(comments, pulls) {
     thread,
     comments: seen.size,
     latest: ordered.at(-1)?.id,
+    since,
     claims,
     duplicateTargets: [...duplicates],
     manual,
@@ -143,6 +156,11 @@ const quote = text =>
 export function formatSnapshot(view, name) {
   const lines = [
     `Agent ${name ?? 'unassigned (set PND_AGENT_NAME)'} · ${thread} · through comment ${view.latest}`,
+    ...(view.since === undefined
+      ? []
+      : [
+          `Partial history after comment ${view.since} plus earlier edits and ambiguous events. Check the live issue body and PRs before acting.`,
+        ]),
     ...view.duplicateTargets.map(target => `Conflict · ${quote(target)}`),
     ...view.claims.map(
       c => `Claim ${c.id} · ${quote(c.target)} · ${quote((c.latest ?? c).detail)}`
@@ -161,14 +179,21 @@ export function formatSnapshot(view, name) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const args = process.argv.slice(2)
-    if (args.length > 1 || (args.length && !['--prs', '--name'].includes(args[0])))
-      throw new Error('Usage: node scripts/coordination.mjs [--prs | --name]')
+    let since
+    if (args[0] === '--since') {
+      since = Number(args[1])
+      if (args.length !== 2 || !/^[1-9]\d*$/.test(args[1]) || !Number.isSafeInteger(since))
+        throw new Error('Expected --since followed by the numeric comment ID from a full read.')
+    } else if (args.length > 1 || (args.length && !['--prs', '--name'].includes(args[0])))
+      throw new Error(
+        'Usage: node scripts/coordination.mjs [--prs | --name | --since <comment-id>]'
+      )
     const name = agentName(process.env)
     if (args.includes('--name')) {
       console.log(name ?? 'Choose an unused name in #1652 and set PND_AGENT_NAME for this session.')
     } else {
       const pulls = args.includes('--prs') ? readPullRequests() : undefined
-      console.log(formatSnapshot(summarize(readComments(), pulls), name))
+      console.log(formatSnapshot(summarize(readComments(), pulls, since), name))
     }
   } catch (error) {
     console.error(`Cannot summarize #1652. Read every page of ${thread} directly.`)

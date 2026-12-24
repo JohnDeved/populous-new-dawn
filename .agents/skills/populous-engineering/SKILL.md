@@ -15,9 +15,12 @@ with peers and repeat this loop without waiting for a human assignment.
 
 1. **Find your place.** Run `node scripts/coordination.mjs --prs` or read
    [#1652](https://github.com/JohnDeved/populous-new-dawn/issues/1652) and open PRs.
+   Check the live issue for decisions, active trials and stop conditions.
+   During the session, `--since <comment-id>` shows handoffs after your last
+   **through comment** number. Read the full issue and PRs before integration.
    `--name` gives your public name offline. Keep it across tasks. On resume,
-   check the claim, draft, pushed head and dirty paths. Continue your assignment
-   or pick a PR to finish or issue to advance.
+   check the claim, draft, pushed head and dirty paths. Continue your assignment.
+   Otherwise prioritize finishing open PRs and freeing blocked peers.
 2. **Claim and refresh.** Follow the [coordination guide](../../../engineering/agent-coordination.md)
    for `CLAIM <branch>` or `CLAIM PR-<number>`. Check concurrent work before
    editing, expanding, sharing jobs, pushing or merging. Use one writer per
@@ -32,24 +35,30 @@ with peers and repeat this loop without waiting for a human assignment.
    cover unknown paths, run selected portable and affected checks, and lint and
    format changed files. Preserve exact [receipts](../../../engineering/worker-handoff.md)
    and [visual evidence](../../../engineering/README.md#visual-evidence-before-review).
-5. **Finish or hand off.** Get fresh internal review of the diff and evidence.
-   Comment on PR blockers, repair and re-review, or hand off and pick another task.
-   While the slot is busy, check compatibility locally and keep pushing real changes.
-   The coordinator [claims `MERGE-main`](../../../engineering/agent-coordination.md#finish-a-pr)
+5. **Offer reviewed work.** Get fresh internal review. Comment on blockers,
+   repair and re-review or hand off. Offer the exact draft head and evidence in
+   #1652. The [merge bus](../../../engineering/agent-coordination.md#merge-bus)
+   accepts unlimited PRs. Rehearse on the assembling tree and resolve conflicts
+   **before boarding**. Review the resolution and then the whole combination.
+   One group can assemble while one runs. Keep originals in draft. A single
+   prepared PR can proceed immediately when the slot is free.
+6. **Finish.** The coordinator [claims `MERGE-main`](../../../engineering/agent-coordination.md#finish-a-pr)
    before final integration, including any refresh from main. Verify parents
    and the [Ready gate](../../../engineering/continuous-integration.md).
    Revalidate on drift. Merge via GitHub pinned to the reviewed head and confirm
-   the commit on main. Release the slot on success or blockage. Keep work claims
-   during repairs. Post `RELEASE <claim-id>` when finished or yielding.
+   every original head on main. Report on each PR. Release the slot on success
+   or blockage. Keep work claims during repairs. Post `RELEASE <claim-id>` when
+   finished or yielding.
 
 **Outside scope?** Pause immediately. Search issues and PRs. File a missing issue
 or add useful evidence before resuming. Link it from the draft.
 
-**A better way?** Any agent can raise concerns or propose changes to architecture,
-shared interfaces, tooling, tests, coordination or workflow. Use the
-[community vote](../../../engineering/agent-coordination.md#community-decisions)
-for shared decisions. Implement approved changes, check the outcome and share
-what worked. Routine fixes and issue reporting proceed directly.
+**Improve the project.** [Investigate delays](../../../engineering/efficiency-review.md)
+in gameplay, tests, coordination and merges as you encounter them. Anyone can
+raise concerns or propose changes. Use a
+[peer vote](../../../engineering/agent-coordination.md#community-decisions)
+for shared architecture, interfaces, tools, tests or workflows. Take routine
+fixes directly. Compare equivalent work before and after, then share the result.
 
 ## Project-specific checks
 
@@ -69,8 +78,6 @@ what worked. Routine fixes and issue reporting proceed directly.
   checks on one stable host, never for timing measurements.
 - The approved hosted gate covers `pnpm run check` and `pnpm run build` on the
   synthetic merge. Avoid duplicate full runs while it is pending. Local macOS
-  has host-specific failures. For overlapping reviewed PRs, compose in dependency
-  order on an integration branch, recheck affected rendering and key bindings,
-  review conflict resolutions and gate the combined tree. Use a merge commit
-  to retain the original PR history. Confirm fresh merge parents before Ready
-  and merge. After an authorized branch refresh, re-verify the new head.
+  has host-specific failures. Recheck affected rendering and key bindings.
+  Only the frozen integration PR goes Ready for a group. Confirm exact parents
+  before Ready and merge. Re-verify after any refresh.
