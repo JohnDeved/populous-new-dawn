@@ -10,6 +10,7 @@ import {
 import assets from './original-frontend.json'
 import { frontendBadges, frontendBadgeBounds, frontendBadgePixels } from './frontend-badges'
 import { MenuTooltip } from './menu-tooltip'
+import { menuTooltipProps } from './menu-tooltip-layout'
 import type { FrontendAssets } from './frontend-assets'
 import styles from './original-main-menu.module.css'
 import type { CheckpointReadStatus } from './game-store.ts'
@@ -472,8 +473,7 @@ export function OriginalMainMenu({
                 onPointerLeave={() => setHovered(null)}
                 onFocus={() => setFocused(row.label)}
                 onBlur={() => setFocused(null)}
-                data-menu-tooltip={row.unavailable}
-                aria-description={row.unavailable}
+                {...menuTooltipProps(row.unavailable)}
                 style={{
                   top: frontendRowY(index),
                   width: Math.max(200, 2 * Math.ceil((frontendTextWidth(row.label) + 16) / 2)),

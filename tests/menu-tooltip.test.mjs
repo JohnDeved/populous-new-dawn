@@ -67,7 +67,7 @@ test('native tooltip font covers every main-menu reason without widening the fra
   }
   assert.match(selector,/useMenuTooltip/)
   assert.match(selector,/menuTooltipPosition/)
-  assert.match(main,/aria-description=\{row.unavailable\}/)
+  assert.match(main,/menuTooltipProps\(row.unavailable\)/)
   assert.match(main,/if \(row.unavailable\) return/)
   assert.doesNotMatch(main,/styles.reason|title=\{row.unavailable\}/)
   assert.match(main,/key=\{`\$\{hasCheckpoint\}:\$\{checkpointReadStatus\}`\}/)

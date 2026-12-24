@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import ts from 'typescript'
+import {menuTooltipProps} from '../app/menu-tooltip-layout.ts'
 import artwork from '../app/original-options-art.json' with {type:'json'}
 import frontend from '../app/original-frontend.json' with {type:'json'}
 import ingame from '../app/original-pause-font.json' with {type:'json'}
@@ -140,7 +141,7 @@ test('Graphics and Direct3D publish the native no-gamma rows and full navigation
 const textFunction = optionsSource.statements.find(
   node => ts.isFunctionDeclaration(node) && node.name?.text === 'Text'
 )
-const render = new Function('requestAnimationFrame', 'MenuTooltip', 'React', 'useEffect', 'useMemo', 'useRef', 'useState', 'frontend', 'ingame', 'styles', 'props',
+const render = new Function('menuTooltipProps', 'requestAnimationFrame', 'MenuTooltip', 'React', 'useEffect', 'useMemo', 'useRef', 'useState', 'frontend', 'ingame', 'styles', 'props',
   ts.transpileModule([
     ...['categories', 'fontBanks', 'unavailableRows'].map(declaration),
     textFunction.getText(optionsSource),
@@ -163,7 +164,7 @@ function renderOptions(skin, category, highlight = null, browser = false, staySe
   }
   function commit() {
     hook = 0; refHook = 0; nodes.length = 0; effects.length = 0
-    render(run => { frames.push(run); return frames.length }, () => null, React, (run, dependencies) => effects.push({run, dependencies}), make => make(),
+    render(menuTooltipProps, run => { frames.push(run); return frames.length }, () => null, React, (run, dependencies) => effects.push({run, dependencies}), make => make(),
     initial => refs[refHook++] ??= {current: initial === null ? {querySelector: selector => ({focus: () => focus.push(selector)})} : initial},
     () => { const index = hook++; return [state[index], value => { state[index] = value; changes.push({index, value}) }] }, frontend, ingame, new Proxy({}, {get: (_, key) => key}), {
       skin, volume: .35, musicVolume: .65, storageNotice: '', gameStorageNotice: '',

@@ -5,13 +5,15 @@ import { expect } from '@playwright/test'
 // The visual tooltip is drawn after a dwell. Its owner must already expose the
 // same explanation to assistive technology, even when the row has no action.
 async function checkDescriptions(cdp, menu) {
-  const tips = await menu.locator('[data-menu-tooltip]').evaluateAll(elements =>
-    elements.map(el => ({
-      name: el.getAttribute('aria-label'),
-      role: el.getAttribute('role') ?? (el.tagName === 'INPUT' ? 'slider' : 'button'),
-      text: el.dataset.menuTooltip,
-    }))
-  )
+  const tips = await menu
+    .locator('[data-menu-tooltip], [aria-disabled="true"], [role="note"], input[type="range"]')
+    .evaluateAll(elements =>
+      elements.map(el => ({
+        name: el.getAttribute('aria-label'),
+        role: el.getAttribute('role') ?? (el.tagName === 'INPUT' ? 'slider' : 'button'),
+        text: el.dataset.menuTooltip,
+      }))
+    )
   const { nodes } = await cdp.send('Accessibility.getFullAXTree')
   for (const { name, role, text } of tips) {
     const matches = nodes.filter(
@@ -125,7 +127,9 @@ export default async function ({ page, context, openMission, output, receipt, si
 
     await openMission(1, { settleMessages: true })
     await button('Game settings').click()
-    await button('Options').focus()
+    await press('Home', button('Continue Game'))
+    await press('ArrowDown', button('Save Game'))
+    await press('ArrowDown', button('Options'))
     await checkOptions('ingame')
     assert.deepEqual(receipt.errors, [])
     assert.deepEqual(outlines, {
