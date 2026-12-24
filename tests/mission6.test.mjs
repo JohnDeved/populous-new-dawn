@@ -960,6 +960,16 @@ test('phase-6 casting needs a spell marker and a fourth visit while settlement s
   }
 })
 
+test('phase-6 spells require a live Shaman assigned to this raid', () => {
+  for (const assignment of [0, 1, 2]) {
+    const { world, ai, shaman } = missionSixTaskSpellFixture()
+    shaman.native.computerAssignment = assignment
+    withCampaignTribe(world, 3, () => stepComputerTasks(world, 3))
+    assert.equal(world.projectiles.length, assignment === 1 ? 1 : 0)
+    assert.deepEqual(ai.tasks[0].spells, [assignment === 1 ? 0 : 12, 3, 2])
+  }
+})
+
 test('Mission 6 phase-6 task Shaman uses native payment, eligibility, usage and range gates', () => {
   for (const payment of [
     { mana: 70000, stock: 0, expectedAvailable: -40000 },
