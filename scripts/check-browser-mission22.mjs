@@ -15,6 +15,22 @@ async function bindSoloOpening(page) {
   )
 }
 
+async function roundTripCheckpoint(page) {
+  await page.evaluate(async () => {
+    const store = globalThis.testStore,
+      before = store.getWorld(),
+      { turn } = before
+    if (before !== globalThis.testScene.world) throw new Error('Stale Mission 22 scene before save')
+    // A failed storage write can still leave a loadable in-session snapshot.
+    if (!(await store.saveCheckpoint())) throw new Error(`Mission 22 save failed at turn ${turn}`)
+    if (!store.loadCheckpoint()) throw new Error(`Mission 22 load failed at turn ${turn}`)
+    const restored = store.getWorld()
+    if (restored === before || restored.turn !== turn)
+      throw new Error(`Mission 22 did not restore a new world at turn ${turn}`)
+  })
+  await bindGame(page)
+}
+
 async function terrainClickPoint(page, target, spell = null, affected = null, dry = false) {
   return page.evaluate(
     async ({ point, spell, affected, dry }) => {
@@ -471,12 +487,7 @@ try {
   }, manaHead)
   assert.equal(worshipped.rewardDelay, 50, JSON.stringify(worshipped))
   assert.deepEqual([worshipped.active, worshipped.uses], [true, 0], JSON.stringify(worshipped))
-  await page.evaluate(() => globalThis.testStore.saveCheckpoint())
-  await page.evaluate(() => globalThis.testStore.loadCheckpoint())
-  await page.waitForFunction(
-    () => globalThis.testSceneRef.current?.world === globalThis.testStore.getWorld()
-  )
-  await page.evaluate(() => (globalThis.testScene = globalThis.testSceneRef.current))
+  await roundTripCheckpoint(page)
   assert.deepEqual(
     await page.evaluate(async id => {
       const world = globalThis.testScene.world,
@@ -580,12 +591,7 @@ try {
   ])
   assert.equal(boarded.turn, 1385)
   assert.deepEqual(boarded.result, ['blue', 1, 81.4, boatId], JSON.stringify(boarded))
-  await page.evaluate(() => globalThis.testStore.saveCheckpoint())
-  await page.evaluate(() => globalThis.testStore.loadCheckpoint())
-  await page.waitForFunction(
-    () => globalThis.testSceneRef.current?.world === globalThis.testStore.getWorld()
-  )
-  await page.evaluate(() => (globalThis.testScene = globalThis.testSceneRef.current))
+  await roundTripCheckpoint(page)
   await travelAndLand(page, boatId, { x: -25, z: -61 }, { hp: 81.4 })
 
   const southernHeadId = await page.evaluate(
@@ -652,12 +658,7 @@ try {
     }, balloonId),
     ['blue', 1, balloonId]
   )
-  await page.evaluate(() => globalThis.testStore.saveCheckpoint())
-  await page.evaluate(() => globalThis.testStore.loadCheckpoint())
-  await page.waitForFunction(
-    () => globalThis.testSceneRef.current?.world === globalThis.testStore.getWorld()
-  )
-  await page.evaluate(() => (globalThis.testScene = globalThis.testSceneRef.current))
+  await roundTripCheckpoint(page)
 
   await travelAndLand(page, balloonId, { x: 55, z: 121 }, { balloon: true })
   const priorSwarms = await page.evaluate(() =>
@@ -714,12 +715,7 @@ try {
   assert.deepEqual(northernCompletion.slice(0, 4), [false, 1, 0, false])
   assert.ok(northernCompletion[4] >= 990_000)
   assert.deepEqual(northernCompletion.slice(5), ['blue', 0])
-  await page.evaluate(() => globalThis.testStore.saveCheckpoint())
-  await page.evaluate(() => globalThis.testStore.loadCheckpoint())
-  await page.waitForFunction(
-    () => globalThis.testSceneRef.current?.world === globalThis.testStore.getWorld()
-  )
-  await page.evaluate(() => (globalThis.testScene = globalThis.testSceneRef.current))
+  await roundTripCheckpoint(page)
   assert.deepEqual(
     await page.evaluate(
       ({ headId, balloonId }) => {
