@@ -414,6 +414,7 @@ test('context returns bounded provenance, limitations, checks, and visible sourc
     assert.ok(packet.contextBytes <= packet.budgetBytes)
     assert.equal(packet.contextBytes, Buffer.byteLength(`${JSON.stringify(packet, null, 2)}\n`))
     assert.ok(packet.parityScope[0].scope.some(line => /incomplete|open/i.test(line)))
+    assert.deepEqual(packet.parityScope[0].evidence, ['docs.md'])
     assert.ok(
       packet.sourceExcerpts.every(
         item => item.sourceHash && item.contentHash && item.lineStart <= item.lineEnd
@@ -534,6 +535,7 @@ test('role context carries a validated bounded assignment and explicit overflow'
     assert.match(native.assignment.responseFormat, /PROVES.*LIVE GAP.*STOP/)
     assert.equal(native.assignment.identity.baseCommit, base)
     assert.deepEqual(native.parityScope.map(entry => entry.id), ['group.item.part'])
+    assert.equal(Object.hasOwn(native.parityScope[0], 'evidence'), false)
     assert.match(native.sourceExcerpts.find(item => item.path === 'docs.md').excerpt, /bounded|open/i)
     assert.ok(
       native.omissions
@@ -773,9 +775,19 @@ test('reviewer context fingerprints the actual dirty, renamed, deleted, and untr
         change => change.status === 'D' && change.path === 'misc/delete.txt'
       )
     )
-    assert.ok(review.assignment.review.changes.every(change => !Object.hasOwn(change, 'hash')))
+    const { changes } = planChanges(repo, { base })
+    const projected = review.assignment.review.changes
+    assert.equal(projected.length, changes.length)
+    for (const [index, change] of changes.entries()) {
+      const fields = ['path', 'status', 'source']
+      if (change.endpoint !== 'path') fields.push('endpoint')
+      assert.deepEqual(Object.keys(projected[index]), fields)
+      for (const field of fields) assert.equal(projected[index][field], change[field])
+    }
     assert.ok(review.assignment.review.receipts.every(result => result.command && result.inputPaths))
-    assert.match(review.assignment.review.changedFingerprint, /^[0-9a-f]{64}$/)
+    assert.equal(review.assignment.review.changedFingerprint, sha(JSON.stringify(changes)))
+    assert.equal(review.contextBytes, Buffer.byteLength(`${JSON.stringify(review, null, 2)}\n`))
+    assert.ok(review.contextBytes <= review.budgetBytes)
   }))
 
 test('real mapped evidence excerpts retain their material performance boundaries', () => {
@@ -1134,6 +1146,93 @@ test('Firewarrior firing inputs select one portable comparison and preserve cons
     assert.equal(full.feedback.fullVerificationRequired, true)
     assert.equal(full.feedback.finalGate, false)
     assert.equal(full.executesChecks, false)
+  }))
+
+test('local-render driver edits add one offline check without narrowing verification', () =>
+  withRepo(repo => {
+    const driver = 'scripts/local-render/harness.mjs'
+    const suites = [
+      'tests/local-render-harness.test.mjs',
+      'tests/local-render-introduction.test.mjs',
+    ]
+    const triggers = [driver, ...suites]
+    const manifestPath = 'engineering/checks.json'
+    const check = JSON.parse(readFileSync(join(ROOT, manifestPath))).checks.find(
+      item => item.id === 'local-render-harness-tests'
+    )
+    assert.ok(check)
+    assert.equal(check.kind, 'portable')
+    assert.equal(checkAutomation(check), null)
+    assert.deepEqual(check.triggerPaths, triggers)
+    assert.deepEqual([check.executable, ...check.args], ['node', '--test', ...suites])
+
+    const helpers = [
+      'scripts/browser-new-game.mjs',
+      'scripts/local-render/checkpoint-observer.mjs',
+      'scripts/local-render/owned-profile.mjs',
+      'scripts/orchestration/dependency-profile.mjs',
+    ]
+    const locks = ['pnpm-lock.yaml', 'package-lock.json', 'pnpm-workspace.yaml']
+    for (const input of [driver, ...helpers, 'app', 'tests', 'package.json', ...locks])
+      assert.ok(check.inputs.includes(input), input)
+    for (const path of [...triggers, ...helpers, ...locks]) put(repo, path, '// fixture\n')
+    run(repo, 'git', 'add', '.')
+    run(repo, 'git', 'commit', '-qm', 'driver fixtures')
+
+    const edits = [
+      ...triggers.map(path => [path]),
+      [driver, suites[1]],
+      triggers,
+      ['app/a.ts', 'tests/a.test.mjs', helpers[2]],
+    ]
+    const snapshot = paths => {
+      const original = paths.map(path => readFileSync(join(repo, path), 'utf8'))
+      for (const path of paths) appendFileSync(join(repo, path), '// changed\n')
+      const plan = planChanges(repo)
+      paths.forEach((path, i) => put(repo, path, original[i]))
+      return plan
+    }
+    const before = edits.map(snapshot)
+    const manifest = JSON.parse(readFileSync(join(repo, manifestPath)))
+    manifest.checks.push(check)
+    put(repo, manifestPath, manifest)
+    run(repo, 'git', 'commit', '-qam', 'add driver check')
+
+    for (const [i, paths] of edits.entries()) {
+      const plan = snapshot(paths)
+      const matched = paths.filter(path => triggers.includes(path))
+      const added = plan.checks.filter(item => item.id === check.id)
+      assert.equal(added.length, matched.length ? 1 : 0)
+      if (matched.length) {
+        assert.deepEqual(added[0].command, ['node', '--test', ...suites])
+        assert.deepEqual(
+          added[0].reasons,
+          matched.toSorted().map(path => `explicit check trigger changed: ${path}`)
+        )
+      }
+      assert.deepEqual(
+        plan.checks.filter(item => item.id !== check.id),
+        before[i].checks
+      )
+      assert.deepEqual(plan.unknownPaths, before[i].unknownPaths)
+      assert.deepEqual(plan.affectedSubsystems, before[i].affectedSubsystems)
+      assert.equal(plan.executesChecks, false)
+      if (matched.length && plan.feedback.scope === 'focused')
+        assert.deepEqual(plan.feedback.command, ['npm', 'run', 'test:focus', '--', ...suites])
+      else assert.deepEqual(plan.feedback, before[i].feedback)
+      assert.equal(plan.feedback.scope, before[i].feedback.scope)
+      assert.equal(plan.feedback.fullVerificationRequired, true)
+      assert.equal(plan.feedback.finalGate, false)
+    }
+
+    // The test directory stays a valid fingerprint input even if a suite moves.
+    rmSync(join(repo, suites[0]))
+    assert.deepEqual(planChanges(repo).feedback.command, ['npm', 'test'])
+    put(repo, suites[0], '// fixture\n')
+    run(repo, 'git', 'mv', suites[1], 'tests/moved.test.mjs')
+    const renamed = planChanges(repo)
+    assert.ok(renamed.changes.some(change => change.endpoint === 'from'))
+    assert.deepEqual(renamed.feedback.command, ['npm', 'test'])
   }))
 
 test('native UI checker changes select focused regressions without losing workflow gates', () =>

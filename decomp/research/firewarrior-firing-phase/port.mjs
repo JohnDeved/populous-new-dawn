@@ -10,7 +10,7 @@ const caller = new URL('app/live-building-combat.ts', root).href
 // The passenger change affects command-21 target selection. These cases
 // enter firing substates 10/11 with an existing target. Keep the entire
 // caller pinned, including the selection callback and its imports.
-const expectedCaller = 'bd684d1b641ac5b3d01f4ea836eaab6257e0d2b41b53f90216e36bac7f8f2a1e'
+const expectedCaller = 'fc3bf1fdd9f774915cde6286aa2366362d7ce8c23911fb4a3a9dd8a9f571bc13'
 const raw = readFileSync(fileURLToPath(caller))
 assert.equal(createHash('sha256').update(raw).digest('hex'), expectedCaller)
 let exposures = 0

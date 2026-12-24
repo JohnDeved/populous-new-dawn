@@ -797,6 +797,9 @@ function computerAttackOutbound(w: World, index: number, target: number, radius:
   return { kind: remaining ? ('pending' as const) : ('empty' as const) }
 }
 
+const forcesAttackTimeout = (person: LivePerson) =>
+  person.state === 25 || person.state === 29 || !!(person.flags2 & 0x80000)
+
 // 0x4d14f0: task.members supplies the port's admitted-member ownership. Inspect
 // the registered person, including a fight owner that shadows stale u.native.
 function computerAttackSettled(w: World, index: number) {
@@ -818,7 +821,7 @@ function computerAttackSettled(w: World, index: number) {
       continue
     }
     // This side effect visits every member even after settlement is disproved.
-    if (p.state === 25 || p.state === 29 || p.flags2 & 0x80000) w.ai.tasks[index].elapsed = 1801
+    if (forcesAttackTimeout(p)) w.ai.tasks[index].elapsed = 1801
     if (p.state === 33) {
       if (
         !unsignedAttackField(p.substate, 255) ||
@@ -1477,12 +1480,21 @@ function castAttackMarkerSpell(w: World, tribe: number, task: ComputerTask, home
   return 'finished' as const
 }
 
-function castAttackTaskSpell(w: World, tribe: number, task: ComputerTask) {
-  const models = task.spells ?? []
-  if (!models.some(Boolean)) return null
-  const team = campaignTeam(w, tribe),
-    shaman = w.units.find(u => u.team === team && isShaman(u) && u.hp > 0)
+function castAttackTaskSpell(w: World, tribe: number, index: number) {
+  const task = w.ai.tasks[index],
+    models = task.spells ?? [],
+    team = campaignTeam(w, tribe),
+    shaman = w.units.find(
+      u => u.team === team && isShaman(u) && u.hp > 0 && task.members.includes(u.id)
+    )
   if (!shaman) return null
+  // 0x4d152a..153b admits the Shaman assigned to this task. Phase 21
+  // uses the tribe pointer separately, without this membership test.
+  const owner = registeredAttackPerson(w, shaman)
+  if (!owner || owner.computerAssignment !== index + 1) return null
+  // 0x4d1549 precedes casting. beginCast can replace combat state with 22
+  // before the settlement pass visits this member again.
+  if (forcesAttackTimeout(owner)) task.elapsed = 1801
   const person = combatPerson(shaman),
     casting = w.castingTribes[tribe],
     caster = {
@@ -1505,6 +1517,8 @@ function castAttackTaskSpell(w: World, tribe: number, task: ComputerTask) {
   const stock = w.manaWorld.spells[tribe],
     payment = spellPaymentType(w.manaWorld.gameFlags, casting.flags, stock, model)
   if (payment !== 3 && w.manaTribes[tribe].mana < rules.spellCharging[model].cost) return null
+  // 0x4d164c checks the incremented visit count before range and targeting.
+  if ((task.attackVisits ?? 0) & 3) return null
   const position = nativePosition(w, shaman),
     shamanCell = ((position.x >>> 8) & 254) | (position.y & 0xfe00),
     center = person.state === 25 || person.state === 29 ? shamanCell : task.target & 65535
@@ -2687,7 +2701,7 @@ export function stepComputerTasks(w: World, tribe: number) {
       let selection: ReturnType<typeof computerSelectionWorld> | undefined,
         loadedOrigin: number | undefined
       const recruiting = task.phase === 3
-      if (w.ai.constructionBase === undefined && [1, 2, 3, 4, 5, 6].includes(w.outcome.level)) {
+      if (w.ai.constructionBase === undefined && [1, 2, 3, 4, 5, 6, 7].includes(w.outcome.level)) {
         const team = campaignTeam(w, tribe)
         if (team === 'wild') throw new Error('Invalid computer staging tribe')
         // 0x485b00 retains the loaded Shaman cell at tribe+0x5a2. These missions
@@ -2733,7 +2747,7 @@ export function stepComputerTasks(w: World, tribe: number) {
             return shaman.id
           },
           markerSpell: () => castAttackMarkerSpell(w, tribe, task, staging),
-          taskSpell: () => castAttackTaskSpell(w, tribe, task),
+          taskSpell: () => castAttackTaskSpell(w, tribe, index),
           select: (model, count, destination) => {
             let recruitmentOrigin = destination
             if (w.outcome.level === 3) {

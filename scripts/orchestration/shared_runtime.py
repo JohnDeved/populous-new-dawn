@@ -51,11 +51,13 @@ def physical(path, absent=False):
     """Reject symlink ancestors as well as a symlink at the requested root."""
     path = Path(os.path.abspath(path))
     for parent in [*reversed(path.parents), path]:
-        if not parent.exists() and not parent.is_symlink():
+        try:
+            mode = parent.lstat().st_mode
+        except FileNotFoundError:
             require(absent, f'Missing physical path: {parent}')
             continue
-        require(not parent.is_symlink(), f'Symlink path component: {parent}')
-        require(parent.is_dir(), f'Not a physical directory: {parent}')
+        require(not stat.S_ISLNK(mode), f'Symlink path component: {parent}')
+        require(stat.S_ISDIR(mode), f'Not a physical directory: {parent}')
     return path
 
 

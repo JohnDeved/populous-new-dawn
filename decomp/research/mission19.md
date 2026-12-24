@@ -35,7 +35,7 @@ There is **no native generic Blue-Chumara combat alliance in this single-player 
 
 Red/Dakini script 31 owns all three one-shot distress messages in its 64-turn branch (for tribe 1, `(turn + 1) & 63 == 0`):
 
-- message 127 when latch variable 16 is zero and native internal 1178 (`tribe 1 +0xa23`, an unsigned counter whose producer/name remains unresolved) is greater than 2;
+- message 127 when latch variable 16 is zero and native internal 1178 (`tribe 1 +0xa23`, the unsigned Dakini kill count against Chumara) is greater than 2;
 - message 128 when latch 15 is zero, internal 1178 is greater than 25, then after command 1136 tribe-2 building-model-8 count is below 1 and Dakini population exceeds 30;
 - message 129 when latch 14 is zero, Chumara population is below 15, and tribe-2 building-model-3 and model-8 counts are both below 1.
 
@@ -43,7 +43,7 @@ Each uses positioned-message command 1177 `(message,72,30,850)`, command 1180, t
 
 Script 31 also owns ally loss: once Chumara population (`internal:4`) is below 1 and variable 13 is zero, opcode 1169 calls `0049a1f0`, ORing player tribe flag `0x20000`, then latches variable 13. Script 41/Chumara owns success: once Dakini population (`internal:3`) is below 1 and variable 5 is zero, opcode 1170 calls `0049a1c0`, ORing player flag `0x40000`, then latches variable 5. Generic `00418e30`, first eligible at turn 32 and every 16 turns, gives forced loss `0x20000` priority, otherwise lets forced win `0x40000` bypass the still-living Chumara opponent. It sets world loss `0x04000000` or victory `0x02000000` through the existing result owner. Simultaneous Dakini/Chumara extinction therefore loses.
 
-Checkpoint state specific to this objective is only warning latches 14/15/16 and outcome latches 13 (Red) / 5 (Chumara), plus the ordinary script state, populations/building counts, turn, and result flags. A browser adapter that does not persist the native script VM must persist equivalent one-shot warning/result latches explicitly.
+Checkpoint state includes the existing kill-credit matrix, warning latches 14/15/16 and outcome latches 13 (Red) / 5 (Chumara), plus the ordinary script state, populations/building counts, turn, and result flags. A browser adapter that does not persist the native script VM must persist equivalent one-shot warning/result latches explicitly.
 
 ## Commands, results, intercepted leaves, and limits
 
@@ -53,13 +53,20 @@ Checkpoint state specific to this objective is only warning latches 14/15/16 and
 - `.tools/decomp/oracle/bin/python scripts/check-native-spell-casting.py EXE`: **passed**, exit 0; 2,048 player validations and 1,024 payment/stock cases among its complete suites. Its documented allocation, initializer, cursor/bridge/notification/defence leaves are supplied.
 - `.tools/decomp/oracle/bin/python scripts/check-native-outcomes.py EXE`: **passed**, exit 0; 2,071 complete `00418e30` calls. Camera, cleanup, input, reveal, completion/network, person-state, and damage consumers are intercepted as documented by that check.
 
-No full native Mission 19 playthrough, renderer/audio comparison, late AI behavior, or live browser integration is claimed. Community symbol names remain hypotheses. Existing exports do **not** prove a producer or browser-event mapping for internal 1178 / tribe-relative `+0xa23`. The existing reference report has no direct reference to the exact tribe-0 address `0089dbeb`; it finds only `004a3960` referencing sibling-family address `0089dbe7` (`+0xa1f`). The sole exported caller, `004d5cf0`, passes an object's `+0xb0` tribe and the object to `004a3960`, but the callee is not exported, so neither a write to `+0xa23` nor an update rule follows. The address/type, thresholds, cadence, and script owner are exact, but messages 127 and 128 cannot be made normally reachable from an existing browser event/state without guessing. Of the three warnings, only message 129 is presently backed by mapped population/building state.
+The initial reference report found `004a3960` using table base `0089dbe7`
+but no direct reference to the Yellow entry at `0089dbeb`. The caller alone
+could not establish how the table changes. The [writer and reader probes](#distress-warning-producer)
+below resolve that question. Community symbol names remain hypotheses.
+No full native playthrough or renderer or audio comparison is claimed.
 
-## Durable handoff and smallest implementation step
+## Initial handoff
 
 After parent review, promote `00515180`, `0049a1c0`, `0049a1f0`, `00516d70`, `00516e10`, and `00516eb0` to `decomp/generated/` plus `decomp/exports.json`; consolidate this note as `decomp/research/mission19.md`; combine the two scratch probes into `scripts/check-native-mission19.py`. No further Ghidra exports are needed.
 
-Smallest native-supported implementation: add Mission 19 objective state at the campaign/script adapter (message 129's one-shot warning latch; Chumara-empty forced loss; Dakini-empty forced win with loss priority) **without** changing generic alliance masks. Defer normal reachability for messages 127/128, or exercise them only with explicitly supplied internal-1178 test state, until the producer is recovered. Then add model-21 at the existing spell target/effect boundary using generic validation/payment and the recovered relocation timer/container/state/RNG behavior. Reuse ordinary worship and structured-clone owners for all three gifts.
+Mission 19 keeps objective state in the campaign adapter. Message 129 has
+its own latch. Chumara's defeat takes priority over victory when Dakini are
+also eliminated. The warning changes leave those outcomes, combat masks,
+Teleport and worship alone.
 
 ## Mission 19 Red Boat House request
 
@@ -109,3 +116,48 @@ This integration is limited to Red's authored Boat-only configuration.
 The browser's census, task order, person routes and existing funding
 adapter determine subsequent trips. Other missions, mixed workshop quotas,
 combat use, native framebuffer and exact original launch timing remain open.
+
+## Distress warning producer
+
+The 17 and 19 November investigations used the same original executable.
+The retained `native-tribe-controls/` material includes the death caller
+`004d5cf0`, which passes the recorded attacker at object offset `+0xb0`.
+The writer `004a3960..004a39bd` reads the victim owner at `+0x2f`.
+At `004a399a` it increments the unsigned word at
+`0089dbe7 + attacker * 0xc65 + victim * 2`. Overflow wraps. Victim 255
+is ignored. For Yellow (owner 2) the offset within each tribe is `+0xa23`.
+
+Reader `0048f350` returns the current tribe's credits against owners 0–3
+for internals 1176–1179. Internals 1180–1183 read the reverse relation.
+The adapter binds the forward reads to the existing checkpointed
+`killCredits` matrix. Its death and Hypnotise restoration paths are unchanged.
+
+Both original probes execute the writer and reader without hooks. Each
+uses all 16 attacker/victim pairs at initial values 0, 2, 25 and 65535.
+The original runs reported all 64 cases and a wild victim control passing.
+
+- `scripts/check-native-mission19-kill-count.py` checks all 16 forward
+  reads per case and compares the entire tribe buffer after the wild case.
+- `scripts/check-native-mission19-distress.py` checks all 16 raw words,
+  forward and reverse reads and the separate 1178 read using a supplied
+  tribe record. Its wild check covers only Red's 1178 read.
+
+Neither probe executes the original death caller or a mission timeline.
+The port restores Red's `cpscr031.dat` words 344–400 in the existing
+64-turn block. Warning 127 (string 703, latch 16) requires more than
+two Red kills of Yellow. Warning 128 (string 704, latch 15) requires
+more than 25, a Red population over 30 and no Yellow Firewarrior
+Training Hut (model 8). Command 1136 counts unfinished huts too.
+
+The first positive fixture removed a Temple (model 5) and correctly
+failed. In a second attempt real housing births raised Red from 30 to
+40 people by script visit 191, so warning 128 fired. The corrected
+controls evaluate visit 63 at exactly 30 and 31 people. Separate tests
+supply lethal damage and Red Lightning, then exercise ordinary death
+credit, warning cadence and checkpoint continuation with live ticks.
+
+In the original 3,000-turn stock model run, Red earned no Yellow kill
+credits. Red and Yellow reached 74 and 48 people and only the opening
+message remained. This leaves natural warning timing open.
+[Issue #1751](https://github.com/JohnDeved/populous-new-dawn/issues/1751)
+tracks the missing authored attacks on Chumara.

@@ -168,6 +168,7 @@ research; publication and scratch handoff follow [native research](../engineerin
 | `0048a050`, `0048b500`, `0048b950` | `scripts/import-sound.py`, `app/audio.ts`, `app/model.ts` | Native PCM/cues and partial event dispatch; adaptive music and complete scheduler pending |
 | `0048c6b0`, `0048c980`, `0048f130`, `0048f230`, `0048ef00`, `0048ed90` | `app/popscript.ts` | Control flow, arithmetic, attribute widths and EVERY masks compared against native x86 |
 | `004615f0`, `004e5530`, `004e5580`, `004c6da0`, `004cb400` | `app/computer-runtime.ts`, `app/campaign-command-runtime.ts` | [Mission 11's first settlement action](research/mission11-first-settlement.md), [first Matak Hut](research/mission11-first-expansion.md), and [first scripted BUILD_AT tower](research/mission11-exact-tower.md) reuse the ordinary producer, spiral search, and construction task path. Its [first reactive requested-zero branch](research/mission11-reactive-noop.md) grants Swamp but selects no attackers and retires; later real attacks, `BUILD_AT`, staffing, Chumara housing, and production profiles remain open. |
+| `0041ca10`, `0041cb40`, `0041cc20` | `app/campaign-command-runtime.ts` | [Forced attack target mode](research/forced-attack-target.md) after order allocation, Shaman transitions and pending retries |
 | `0048cc60`, `0048f350`, `0041ca10`, `0041cc20`, `004a5d20`, `004a5d40`, `004a5ec0` | `app/model.ts`, `scripts/import-script.py` | First-mission initialization, bounded [Mission 3 recurring flyby](research/mission3-recurring.md), [Mission 4 objective](research/mission4.md), [Mission 7 opening](research/mission7.md), and both [Mission 10 Totem/flyby transitions](research/mission10-opening.md) are applied; full game-command host and Mission 10 loss/endgame branches remain open |
 | `0040c3a0`, `00492b40`, `00499960`, `004a5d20`, `004a5eb0`, `004a5ec0`, `004a5ee0`, `004e2770`, `004f6a10` | `app/campaign-command-runtime.ts`, `app/live-building-combat.ts`, `app/live-people.ts` | [Mission 15 Prison rescue and timed failure](research/mission15-prison.md) covers the captive Shaman, ordinary follower damage, Prison release, 450-second timer, global Prison predicate, and enemy Lightning loss; exact debris/audio and later mission AI remain open |
 | `00515650`, `00515690`, `005156b0`, `005156f0`, `00515e30` | `app/spell-effects-runtime.ts`, `app/combat-runtime.ts`, `app/firewarrior.ts`, `app/scene-entities.ts` | [Mission 16 Bloodlust](research/mission16-bloodlust.md) covers linked acquisition, exact six-follower selection, status lifetime, Shield coexistence, combat and Firewarrior modifiers, movement initialization, and expiry feedback; original HFX artwork and AI casting policy remain open |
@@ -1129,6 +1130,8 @@ end-camera playback and post-result simulation remain unfinished.
 
 See [defeated Ghost Army followers](research/defeated-ghosts.md) for the
 separate count, outcome and immediate person removal checks.
+See [Lightning and the last registered follower](research/defeat-registration.md)
+for the turn between a follower entering state 3 and its removal.
 
 Reviewed `004860c0` evidence proves that campaign victory stores an in-memory
 per-level snapshot but does not request a screen or level load. The browser result

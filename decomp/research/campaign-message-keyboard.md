@@ -83,6 +83,22 @@ each `world`.
 Closing by Enter does not dismiss the message and does not move the camera, the same
 as collapsing through the summary.
 
+## Space on a closed summary (#1735)
+
+When a closed campaign summary has focus, Space should open it on key release.
+On `60619279` in Mission 6 the playing-world keydown handler prevented that
+activation. With reminder 1187 focused and Blast selected, the game paused at
+turn 71. With a Hut selected, its plan rotated from direction 0 to 1 at turn
+90. Both disclosures stayed closed.
+
+The ordinary Space shortcut now leaves focused summaries and buttons to the
+browser. An open message still owns its existing pause and key handling.
+The [Mission 6 replay](../../scripts/local-render/campaign-badge-space.mjs)
+checks both selected actions, the pause while reading, the same notice after
+closing and battlefield Space with and without a building plan. Browser focus
+and keyup activation are choices for HTML controls. The original keyboard
+evidence above covers a box that is already open.
+
 ## What `004af640` does each turn (#1046)
 
 Static Capstone read of the same executable. `004af640` is the whole replacement for

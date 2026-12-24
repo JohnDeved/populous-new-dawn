@@ -191,6 +191,7 @@ async function lateScenarioResult(trigger, phaseTimings = false, deferredNavigat
     releaseScreenshot = resolve
   })
   const fakeProcess = new EventEmitter()
+  fakeProcess.hrtime = { bigint: () => 0n }
   fakeProcess.env = {}
   fakeProcess.argv = []
   fakeProcess.cwd = () => '/fixture'
@@ -396,6 +397,8 @@ test('CLI rejects every Fetch-blocked nonprivileged port and preserves allowed d
     assert.equal(parseOptions(['--port', String(port)]).port, port)
 })
 
+class FixtureTimeout extends Error {}
+
 async function startupFixture({
   port = 4188,
   timeout = 120000,
@@ -413,6 +416,7 @@ async function startupFixture({
   phaseTimings,
   phaseDurations = {},
   phaseFailure,
+  runScenario,
 } = {}) {
   const calls = {
       mkdir: 0,
@@ -441,6 +445,7 @@ async function startupFixture({
     return timer
   }
   const process = new EventEmitter()
+  process.hrtime = { bigint: () => BigInt(now) * 1_000_000n }
   process.env = {}
   process.argv = []
   process.cwd = () => '/fixture'
@@ -492,10 +497,11 @@ async function startupFixture({
     step('launch')
     return browser
   }
-  const scenario = async () => {
+  const scenario = async context => {
     calls.scenario++
     controls.events.push('scenario')
     step('scenario')
+    if (runScenario) return runScenario(context, step)
     return { reached: true }
   }
   let source = readFileSync(new URL('../scripts/local-render/harness.mjs', import.meta.url), 'utf8')
@@ -519,6 +525,7 @@ async function startupFixture({
   const require = name =>
     name === '@playwright/test'
       ? {
+          errors: { TimeoutError: FixtureTimeout },
           chromium: {
             launch,
             launchPersistentContext: async () => {
@@ -587,6 +594,7 @@ async function startupFixture({
     suppliedScenario: scenario,
     spawn(command, args, options) {
       calls.spawn++
+      step('spawn')
       calls.spawned = {
         command, cwd: options.cwd, detached: options.detached, pid: server.pid,
       }
@@ -668,11 +676,77 @@ function assertOwnedStartupCleanup(result) {
   assert.equal(result.process.listenerCount('SIGINT') + result.process.listenerCount('SIGTERM'), 0)
 }
 
+test('only a terminal Skip timeout keeps its observation and reduced budget', async () => {
+  for (const mode of ['timeout', 'other', 'observation', 'cleanup']) {
+    const failure = Object.freeze(new FixtureTimeout('Skip timed out'))
+    let attempts = 0
+    let disposed = 0
+    const result = await startupFixture({
+      phaseDurations: { opening: 44000 },
+      phaseFailure: mode === 'cleanup' ? 'close' : undefined,
+      async runScenario({ page, openMission }, step) {
+        page.keyboard = { press: key => assert.equal(key, 'Enter') }
+        page.getByRole = (role, { name }) => {
+          if (role === 'dialog') return { isVisible: () => false }
+          if (name === 'Mission 1') return { isVisible: () => true, focus() {} }
+          assert.match('Skip introduction', name)
+          return {
+            click({ timeout }) {
+              attempts++
+              assert.equal(timeout, 1000)
+              throw failure
+            },
+          }
+        }
+        page.waitForFunction = () => ({ jsonValue: () => 'skip', dispose() {} })
+        page.evaluateHandle = () => {
+          step('opening')
+          return {
+            evaluate() {
+              if (mode === 'observation') throw Error('Readout failed')
+              return { count: 1, delivery: { elapsedMs: 1000 } }
+            },
+            dispose() {
+              disposed++
+            },
+          }
+        }
+        try {
+          await openMission(1)
+        } catch (error) {
+          if (mode === 'other') throw new FixtureTimeout('Different timeout')
+          throw error
+        }
+      },
+    })
+    assert.equal(attempts, 1)
+    assert.equal(disposed, 1)
+    assert.equal(result.persisted.status, 'failed')
+    assert.equal(Object.hasOwn(result.persisted, 'result'), false)
+    if (mode === 'timeout') {
+      assert.equal(result.persisted.failure, failure.stack)
+      assert.deepEqual(result.persisted.skipFailure, {
+        mission: 1,
+        observedTargetClicks: 1,
+        timeoutMs: 1000,
+        confirmedElapsedMs: 1000,
+      })
+    } else {
+      assert.equal(Object.hasOwn(result.persisted, 'skipFailure'), false)
+      if (mode === 'other') assert.match(result.persisted.failure, /Different timeout/)
+      if (mode === 'observation') assert.match(result.persisted.failure, /Readout failed/)
+      if (mode === 'cleanup') assert.match(result.persisted.failure, /Supplied close failure/)
+    }
+    assertOwnedStartupCleanup(result)
+  }
+})
+
 test('phase diagnostics are absent and never read the clock unless opted in', async () => {
   for (const phaseTimings of [undefined, false]) {
     const result = await startupFixture({ phaseTimings })
     assert.equal(result.failure, undefined)
     assert.equal(Object.hasOwn(result.persisted, 'phaseTimings'), false)
+    assert.equal(Object.hasOwn(result.persisted, 'skipFailure'), false)
     assert.equal(result.calls.clockReads, 0)
     assertOwnedStartupCleanup(result)
   }
@@ -686,6 +760,57 @@ test('direct API rejects nonboolean phase timing before any resource acquisition
     assert.equal(result.persisted, undefined)
     assert.equal(result.calls.clockReads, 0)
   }
+})
+
+test('a synchronous return must beat the work deadline even before timers can run', async () => {
+  for (const phaseTimings of [false, true]) {
+    // The fixture uses 250 ms reaching HTTP readiness. Step the monotonic
+    // clock during the callback, then drain its promise before any timer.
+    for (const scenario of [749, 750, 751]) {
+      const result = await startupFixture({
+        timeout: 1000,
+        phaseTimings,
+        phaseDurations: { scenario, close: 10 },
+      })
+      assert.equal(result.calls.scenario, 1)
+      assertOwnedStartupCleanup(result)
+      if (scenario < 750) {
+        assert.equal(result.failure, undefined)
+        assert.equal(result.persisted.status, 'passed')
+        assert.equal(result.persisted.result.reached, true)
+      } else {
+        assert.match(String(result.failure), /Run exceeded 1000ms/)
+        assert.equal(result.persisted.status, 'failed')
+        assert.equal(Object.hasOwn(result.persisted, 'result'), false)
+      }
+      if (phaseTimings) {
+        const end = result.persisted.phaseTimings.events.find(
+          e => e.phase === 'work-passed' || e.phase === 'work-failed'
+        )
+        assert.equal(end.phase, scenario < 750 ? 'work-passed' : 'work-failed')
+        assert.equal(end.elapsedMs, 250 + scenario)
+      } else assert.equal(result.calls.clockReads, 0)
+    }
+  }
+})
+
+test('work before the first await consumes the same deadline', async () => {
+  const result = await startupFixture({ timeout: 1000, phaseDurations: { spawn: 1100 } })
+  assert.match(String(result.failure), /Run exceeded 1000ms/)
+  assert.equal(result.calls.scenario, 0)
+  assert.equal(result.calls.launch, 0)
+  assert.equal(result.serverExitCode, 0)
+})
+
+test('a scenario exception survives a blocked event loop and late cleanup', async () => {
+  const result = await startupFixture({
+    timeout: 1000,
+    phaseDurations: { scenario: 751, close: 10 },
+    phaseFailure: 'scenario',
+  })
+  assert.match(String(result.failure), /Supplied scenario failure/)
+  assert.match(result.persisted.failure, /Supplied scenario failure/)
+  assertOwnedStartupCleanup(result)
 })
 
 test('opt-in host phases distinguish startup work with one unchanged deadline', async () => {

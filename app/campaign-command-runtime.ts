@@ -51,7 +51,10 @@ import { beginCast } from './spell-casting.ts'
 import rules from './original-rules.json' with { type: 'json' }
 
 function forceCampaignAttack(w: World) {
-  const team = campaignTeam(w, campaignTribe(w)),
+  const tribe = campaignTribe(w),
+    team = campaignTeam(w, tribe),
+    state = w.manaTribes[tribe],
+    retry = state.flags2 & 0x400,
     target = w.units.find(u => u.team === 'blue' && isShaman(u) && u.hp > 0),
     fallback = campaignPosition(w, 'blue'),
     order = emptyPersonOrder()
@@ -71,9 +74,15 @@ function forceCampaignAttack(w: World) {
     )
   }))
     if (appendLiveOrders(w, [unit], order, true).count === 1) {
+      // 0041cc20 records the target mode only after allocating an order.
+      // 0041cb40 compares it with the Shaman's presence every 16 turns.
+      state.flags2 = ((state.flags2 & ~0x80) | (target ? 0x80 : 0)) >>> 0
       unit.target = target?.id ?? null
       route(w, unit, target ?? fallback, true)
     }
+  // The live move adapter initializes state immediately. Native 0041cc20
+  // only attaches command 3, so that initialization must not request a retry.
+  if (!target) state.flags2 = ((state.flags2 & ~0x400) | retry) >>> 0
 }
 
 export function stepForcedCampaignAttack(w: World) {
@@ -82,7 +91,7 @@ export function stepForcedCampaignAttack(w: World) {
     periodic = !(w.turn & 15) && Boolean(state.flags2 & 0x80) !== shaman,
     retry = !(w.turn & 31) && !!(state.flags2 & 0x400)
   if (!state.active || state.defeatTimer || !(state.flags2 & 0x40) || (!periodic && !retry)) return
-  if (retry) state.flags2 &= ~0x400
+  if (retry) state.flags2 = (state.flags2 & ~0x400) >>> 0
   forceCampaignAttack(w)
 }
 
@@ -522,6 +531,17 @@ export function campaignCommand(
         field(6, 2, 1186) &&
         field(7, 2, 1188) &&
         options.every((value, index) => value === [0, 7, -1, -1][index]),
+      missionSevenAttack =
+        w.outcome.level === 7 &&
+        campaignTribe(w) === 2 &&
+        targetMode === 1070 &&
+        field(1, 1, 18) &&
+        field(3, 0, 4) &&
+        marker === 4 &&
+        damage === 999 &&
+        field(5, 2, 1186) &&
+        [6, 7].every(none) &&
+        options.every((value, index) => value === [0, -1, -1, -1][index]),
       validTarget =
         (targetMode === 1070 && requested === 3 && marker === 3) ||
         (targetMode === 1071 &&
@@ -530,7 +550,8 @@ export function campaignCommand(
             missionThreeAttack)) ||
         missionFiveAttack ||
         missionSixAttack ||
-        missionSixChumaraAttack
+        missionSixChumaraAttack ||
+        missionSevenAttack
     if (
       args[0] !== 1118 ||
       args[8] !== 1078 ||
@@ -540,16 +561,17 @@ export function campaignCommand(
         !missionFiveAttack &&
         !missionSixAttack &&
         !missionSixChumaraAttack &&
+        !missionSevenAttack &&
         (![5, 6, 7].every(none) ||
           damage !== 999 ||
           options.some((value, index) => value !== [0, -1, -1, 0][index])))
     )
       throw new Error('Unsupported computer attack')
     const enabled = !!(w.ai.states & (1 << 20)),
-      maximum = missionThreeAttack ? w.ai.attributes[25] : campaignTribe(w)
-    // Mission3 allocation rejects before target selection can consume RNG.
+      maximum = missionThreeAttack || missionSevenAttack ? w.ai.attributes[25] : campaignTribe(w)
+    // Bound raid allocations reject before target selection can consume RNG.
     if (
-      missionThreeAttack &&
+      (missionThreeAttack || missionSevenAttack) &&
       (!enabled ||
         w.ai.tasks.filter(task => task.flags & 1 && task.type === 20).length >= maximum ||
         !w.ai.tasks.some(task => !(task.flags & 1)))
@@ -565,7 +587,9 @@ export function campaignCommand(
             )
           : campaignAttackTarget(w, 0, marker)
     if (target === null) return
-    const taskSpells = missionSixAttack ? [5, 6, 7].map(index => read(args[index])) : []
+    let taskSpells: number[] = []
+    if (missionSevenAttack) taskSpells = [read(args[5]), 0, 0]
+    else if (missionSixAttack) taskSpells = [5, 6, 7].map(index => read(args[index]))
     requestAttack(
       w.ai,
       target.target,
@@ -737,13 +761,13 @@ export function campaignCommand(
   }
 
   if (opcode === 1221) {
-    const tribe = campaignTribe(w)
+    const state = w.manaTribes[campaignTribe(w)]
     if (args[0] === 1023) {
-      w.manaTribes[tribe].flags2 &= ~0x40
+      state.flags2 = (state.flags2 & ~0x40) >>> 0
       return
     }
     if (args[0] !== 1022) throw new RangeError('Invalid forced attack mode')
-    w.manaTribes[tribe].flags2 |= 0x40
+    state.flags2 = (state.flags2 | 0x40) >>> 0
     forceCampaignAttack(w)
     return
   }
@@ -1093,8 +1117,14 @@ export function campaignRules(w: World) {
                           // Chumara's EVERY255/offset132 spell cadence precedes settlement.
                           ...script.codes.slice(298, 447),
                           // Chumara's original EVERY255 settlement and training targets.
-                          // Later tower, patrol, raid and message branches remain unbound.
+                          // Other tower, patrol, raid and message branches remain unbound.
                           ...script.codes.slice(447, 595),
+                          1004,
+                          // Marker4 counterattack and its two original local-count producers.
+                          ...script.codes.slice(672, 676),
+                          ...script.codes.slice(682, 688),
+                          ...script.codes.slice(694, 700),
+                          ...script.codes.slice(863, 907),
                           1004,
                           ...script.codes.slice(1892, 1978),
                           1004,
@@ -1161,9 +1191,9 @@ export function campaignRules(w: World) {
                                   ? [
                                       12,
                                       1003,
-                                      // Native 64-turn last-chance warning and 16-turn Chumara-loss latch.
+                                      // Native 64-turn distress warnings and 16-turn Chumara-loss latch.
                                       ...script.codes.slice(316, 319),
-                                      ...script.codes.slice(401, 434),
+                                      ...script.codes.slice(344, 434),
                                       1004,
                                       ...script.codes.slice(584, 604),
                                       1004,

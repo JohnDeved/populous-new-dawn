@@ -1545,6 +1545,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
   for (const battle of w.fights)
     if (!battle.encounter) battle.markerCounter = ((battle.markerCounter ?? 0) + 1) & 255
   const contacts: [Unit, Unit][] = []
+  let newElectrocutionDeaths: Set<Unit> | undefined
   const burningPeople = w.units
     .filter(u => !hutNewborns.has(u) && u.burnTrail && u.hp > 0)
     .map(u => ({
@@ -1584,7 +1585,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       if (spy?.model === 5 && spy.disguise & 63)
         spy.disguise = (spy.disguise & 0xc0) | ((spy.disguise - 1) & 63)
       if (u.native?.state === 44) {
-        stepLiveElectrocution(w, u)
+        if (stepLiveElectrocution(w, u)) (newElectrocutionDeaths ??= new Set()).add(u)
         continue
       }
       if (u.native?.state === 24) {
@@ -1665,7 +1666,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       if (
         u.native &&
         u.native.state !== 22 &&
-        [11, 15, 19, 21].includes(currentPersonOrder(w.buildingOrders, u.native)?.model ?? 0)
+        [11, 13, 15, 19, 21].includes(currentPersonOrder(w.buildingOrders, u.native)?.model ?? 0)
       ) {
         stepLiveBuildingAttack(w, u)
         continue
@@ -2113,7 +2114,11 @@ function stepTurn(w: World, metrics?: { steps: number }) {
     )
       joinBattle(w, u, target)
   stepLiveVehicles(w)
-  const dead = w.units.filter(u => u.hp <= 0 && !u.flight && u.native?.state !== 44),
+  // The outcome at the start of the next turn still sees these registered
+  // people. A checkpoint already contains their state 3 and cell ownership.
+  const retire = (u: Unit) =>
+    u.hp <= 0 && !u.flight && u.native?.state !== 44 && !newElectrocutionDeaths?.has(u)
+  const dead = w.units.filter(retire),
     ordinaryDead = dead.filter(u => !u.ghost)
   for (const u of ordinaryDead) restoreDeadHypnotisedUnit(u, residentPerson(w, u))
   for (const u of ordinaryDead) {
@@ -2194,7 +2199,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
   })
   removeDeadLiveRoutes(w)
   for (const u of w.units)
-    if (u.hp <= 0 && !u.flight && u.native?.state !== 44) {
+    if (retire(u)) {
       // Capture physical owners before ordinary cancellation detaches their roles.
       // Those cancellation whitelists intentionally retain patrols, but a person
       // removed below cannot keep owning any queued or immediate command.
@@ -2211,7 +2216,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       cancelBuildingEntry(w, u)
       clearRetiredPersonOrders(w, retiredPeople)
     }
-  w.units = w.units.filter(u => u.hp > 0 || u.flight || u.native?.state === 44)
+  w.units = w.units.filter(u => !retire(u))
   removeMissingVehiclePassengers(w)
   w.buildings = w.buildings.filter(b => {
     if (b.hp > 0) return true

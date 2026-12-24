@@ -46,6 +46,7 @@ import {
 import {
   initializePersonState,
   faceTribe,
+  randomPersonSpeed,
   stateAfterFight,
   personAnimationObject,
   stepElectrocution,
@@ -341,7 +342,7 @@ function reconcileLivePersonCells(w: World) {
   const units = w.units.filter(
     u =>
       (u.flight || u.fight?.motion || u.native || u.entry) &&
-      (u.hp > 0 || u.flight || u.native?.state === 44)
+      (u.hp > 0 || u.flight || u.native?.state === 44 || pendingElectrocutionDeath(u))
   )
   // Finish eligibility before reading owners, as in the legacy filter/map boundary.
   // The snapshot stays fresh without allocating a temporary entry tuple per person.
@@ -762,9 +763,9 @@ function initializeLivePerson(w: World, u: Unit, ctx: ReturnType<typeof context>
       }),
     startOrders: p => {
       if (
-        [3, 6, 7, 8, 9, 10, 11, 15, 16, 17, 18, 19, 21, 22, 25, 27, 28, 30, 31, 32, 33].includes(
-          currentPersonOrder(w.buildingOrders, p)?.model ?? 0
-        )
+        [
+          3, 6, 7, 8, 9, 10, 11, 13, 15, 16, 17, 18, 19, 21, 22, 25, 27, 28, 30, 31, 32, 33,
+        ].includes(currentPersonOrder(w.buildingOrders, p)?.model ?? 0)
       )
         startLiveOrders(w, p as LivePerson, state)
       else if (p.immediateCommand || p.commands[p.commandCursor]) unexpected()
@@ -908,7 +909,12 @@ export function strikeLiveLightning(w: World, point: { x: number; y: number }, t
   const people: LivePerson[] = []
   // Retain legacy placement until exact native ownership is available.
   for (const u of w.units) {
-    if (u.inside !== null || (u.hp <= 0 && !u.flight && u.native?.state !== 44)) continue
+    // 00511f70 records the attacker even when the state lock prevents re-entry.
+    if (
+      u.inside !== null ||
+      (u.hp <= 0 && !u.flight && u.native?.state !== 44 && !pendingElectrocutionDeath(u))
+    )
+      continue
     const existing = u.flight ?? u.fight?.motion ?? u.native ?? u.entry?.person
     const position = existing ?? nativePosition(w, u)
     if (((position.y & 65535) >> 9) * 128 + ((position.x & 65535) >> 9) !== cell) continue
@@ -1536,13 +1542,39 @@ function stepLiveImpulseImpl(w: World, u: Unit, owned = false) {
   }
 }
 
+function pendingElectrocutionDeath(u: Unit) {
+  // Ghosts and hypnotised people take separate branches in 004d5c70.
+  const p = u.native
+  return (
+    p?.state === 3 &&
+    p.previousState === 44 &&
+    p.model >= 2 &&
+    p.model <= 6 &&
+    !u.ghost &&
+    !(p.flags4 & 0x4800) &&
+    !u.hypnotise &&
+    !p.vehicle &&
+    !u.flight
+  )
+}
+
 export function stepLiveElectrocution(w: World, u: Unit) {
   const p = u.native!
   if (u.flight) stepLiveImpulse(w, u)
   else stepLivePhysics(w, u, p)
-  stepElectrocution(p, (_, object) => setLivePersonAnimation(w, p, object))
-  // State 3 is handed to ordinary live death cleanup; its full native corpse
-  // lifecycle remains separate from this verified electrocution controller.
+  if (!stepElectrocution(p, (_, object) => setLivePersonAnimation(w, p, object))) return false
+  if (!pendingElectrocutionDeath(u)) return false
+  // 004d2740 draws a speed before 004d5c70 clears it and any excess damage.
+  // 004d5cf0 credits the kill and unlinks the person on the next visit.
+  randomPersonSpeed(w, p)
+  u.hp = 0
+  p.life = 0
+  p.substate = 0
+  p.timer = 0
+  p.speed = 0
+  p.target = 0
+  p.flags2 = (p.flags2 | 0x110000) >>> 0
+  return true
 }
 
 function updateLivePanic(w: World, u: Unit, ctx: ReturnType<typeof context>, p: LivePerson) {

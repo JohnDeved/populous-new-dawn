@@ -1,7 +1,35 @@
-import { showAllMissions } from './browser-game.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
-import { bindGame } from './browser-game.mjs'
+import { bindGame, collapseCampaignMessages, showAllMissions } from './browser-game.mjs'
+
+async function bindSoloOpening(page) {
+  await bindGame(page)
+  // The opening message pauses each new world, including a checkpoint saved here.
+  await page
+    .locator('.campaign-messages details[open]')
+    .filter({ hasText: /None of my followers could accompany me/ })
+    .waitFor()
+  await collapseCampaignMessages(page)
+  await page.waitForFunction(
+    () => !globalThis.testScene.messageModal && !globalThis.testScene.world.paused
+  )
+}
+
+async function roundTripCheckpoint(page) {
+  await page.evaluate(async () => {
+    const store = globalThis.testStore,
+      before = store.getWorld(),
+      { turn } = before
+    if (before !== globalThis.testScene.world) throw new Error('Stale Mission 22 scene before save')
+    // A failed storage write can still leave a loadable in-session snapshot.
+    if (!(await store.saveCheckpoint())) throw new Error(`Mission 22 save failed at turn ${turn}`)
+    if (!store.loadCheckpoint()) throw new Error(`Mission 22 load failed at turn ${turn}`)
+    const restored = store.getWorld()
+    if (restored === before || restored.turn !== turn)
+      throw new Error(`Mission 22 did not restore a new world at turn ${turn}`)
+  })
+  await bindGame(page)
+}
 
 async function terrainClickPoint(page, target, spell = null, affected = null, dry = false) {
   return page.evaluate(
@@ -176,6 +204,78 @@ async function moveShaman(page, target) {
   }, click.picked)
 }
 
+async function travelAndLand(page, vehicleId, target, { balloon = false, hp = 100.6, gift } = {}) {
+  const point = await terrainClickPoint(page, target, null, null, true)
+  // Plain Balloon travel keeps the passenger aboard. Shift requests departure on arrival.
+  if (balloon) await page.keyboard.down('Shift')
+  try {
+    await page.mouse.click(point.x, point.y)
+  } finally {
+    if (balloon) await page.keyboard.up('Shift')
+  }
+
+  const trip = await page.evaluate(
+    async ({ id, flying, reward }) => {
+      const { world } = globalThis.testScene,
+        { supportsFollower, tick } = await import('/app/model.ts'),
+        { currentPersonOrder } = await import('/app/person-orders.ts'),
+        craft = world.vehicles.find(vehicle => vehicle.id === id),
+        shaman = world.units.find(unit => unit.team === 'blue' && unit.kind === 'shaman'),
+        owner = shaman.native,
+        order = currentPersonOrder(world.buildingOrders, owner),
+        head = reward && world.shrines.find(shrine => shrine.id === reward.headId),
+        boarded = [craft.team, craft.passengerCount, shaman.hp, owner.vehicle]
+      if (!craft.passengers.includes(shaman.id) || order?.flags !== (flying ? 64 : 0))
+        throw new Error('Missing passenger or wrong travel order')
+      let previousPending = reward?.pending
+      const advance = () => {
+        tick(world, 1 / 12)
+        if (!reward) return
+        const [{ pending }] = world.manaTribes
+        if (
+          head.active !== false ||
+          head.uses !== 1 ||
+          head.rewardDelay !== 0 ||
+          world.effects.some(effect => effect.reward === 'mana') ||
+          !(pending <= previousPending)
+        )
+          throw new Error('Northern mana gift replayed during the return flight')
+        previousPending = pending
+      }
+      for (let turn = 0; craft.passengerCount && turn < 2_000; turn++) advance()
+      // The seat is empty at launch. Wait for the same rider to reach supported ground.
+      if (
+        craft.passengerCount ||
+        owner.vehicle !== 0 ||
+        shaman.flight !== owner ||
+        shaman.lift !== 1
+      )
+        throw new Error('Missing physical departure from vehicle')
+      for (let turn = 0; shaman.flight && turn < (flying ? 120 : 64); turn++) advance()
+      if (
+        shaman.flight !== undefined ||
+        shaman.lift !== 0 ||
+        craft.passengers.includes(shaman.id) ||
+        !world.units.includes(shaman) ||
+        !supportsFollower(world, shaman) ||
+        (flying && order.references !== 0)
+      )
+        throw new Error('Shaman did not complete the landing')
+      // Settling can release the transient native owner. Verify that exact owner's seat.
+      return {
+        boarded,
+        landed: [craft.team, craft.passengerCount, shaman.hp, owner.vehicle],
+        pending: previousPending,
+      }
+    },
+    { id: vehicleId, flying: balloon, reward: gift }
+  )
+  assert.deepEqual(trip.boarded, ['blue', 1, hp, vehicleId])
+  // One hit followed by sixteen 1.6 HP heals takes 75 to 100.6.
+  assert.deepEqual(trip.landed, ['blue', 0, 100.6, 0])
+  return trip.pending
+}
+
 const browser = await chromium.launch({ headless: !process.argv.includes('--headed') })
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } }),
@@ -188,8 +288,7 @@ try {
   await page.goto(process.env.POPULOUS_URL ?? 'http://localhost:3000', { waitUntil: 'networkidle' })
   await showAllMissions(page)
   await page.getByRole('button', { name: 'Mission 22', exact: true }).click()
-  await bindGame(page)
-  await page.getByText(/None of my followers could accompany me/).waitFor()
+  await bindSoloOpening(page)
   assert.deepEqual(
     await page.evaluate(() =>
       globalThis.testScene.world.units.filter(unit => unit.team === 'blue').map(unit => unit.kind)
@@ -201,10 +300,7 @@ try {
     globalThis.testStore.startMission(22)
     globalThis.testStore.getWorld().speed = 0
   })
-  await page.waitForFunction(
-    () => globalThis.testSceneRef.current?.world === globalThis.testStore.getWorld()
-  )
-  await page.evaluate(() => (globalThis.testScene = globalThis.testSceneRef.current))
+  await bindSoloOpening(page)
   const worshipAppearance = await page.evaluate(() => {
     const scene = globalThis.testScene
     return scene.world.shrines.map(shrine => ({
@@ -222,7 +318,7 @@ try {
       [3, 8, 8],
     ]
   )
-  const legacyCheckpoint = await page.evaluate(async () => {
+  const shrineCheckpoint = await page.evaluate(async () => {
     const store = globalThis.testStore,
       world = store.getWorld(),
       heads = world.shrines,
@@ -243,14 +339,15 @@ try {
     mana.uses = 2
     mana.rewardDelay = 19
     mana.rewardRecipient = 2
+    // Save the authored shrines, then disturb only the live world to test restoration.
+    const saved = await store.saveCheckpoint()
     for (const shrine of heads) {
       delete shrine.mode
       shrine.model = 45
     }
-    const saved = await store.saveCheckpoint()
     world.randomState = 1
     mana.work = 99
-    if (!store.loadCheckpoint()) throw new Error('Legacy Mission22 checkpoint did not load')
+    if (!store.loadCheckpoint()) throw new Error('Mission 22 shrine checkpoint did not load')
     const loaded = store.getWorld(),
       loadedMana = loaded.shrines.find(shrine => shrine.id === mana.id),
       loadedInert = loaded.shrines.find(shrine => shrine.id === inert.id),
@@ -294,16 +391,16 @@ try {
       },
     }
   })
-  assert.equal(legacyCheckpoint.saved, true)
-  assert.deepEqual(legacyCheckpoint.loadedIdentity, legacyCheckpoint.identity)
-  assert.deepEqual(legacyCheckpoint.appearances, [
+  assert.equal(shrineCheckpoint.saved, true)
+  assert.deepEqual(shrineCheckpoint.loadedIdentity, shrineCheckpoint.identity)
+  assert.deepEqual(shrineCheckpoint.appearances, [
     [3, 8],
     [3, 8],
     [3, 8],
   ])
-  assert.deepEqual(legacyCheckpoint.state, [17, 1, 2, 19, 2])
-  assert.deepEqual(legacyCheckpoint.random, [0x3456789a, 0x456789ab])
-  assert.deepEqual(legacyCheckpoint.brave, {
+  assert.deepEqual(shrineCheckpoint.state, [17, 1, 2, 19, 2])
+  assert.deepEqual(shrineCheckpoint.random, [0x3456789a, 0x456789ab])
+  assert.deepEqual(shrineCheckpoint.brave, {
     submitted: true,
     command: 0,
     work: 0,
@@ -313,10 +410,7 @@ try {
   })
 
   await page.evaluate(() => globalThis.testStore.startMission(22))
-  await page.waitForFunction(
-    () => globalThis.testSceneRef.current?.world === globalThis.testStore.getWorld()
-  )
-  await page.evaluate(() => (globalThis.testScene = globalThis.testSceneRef.current))
+  await bindSoloOpening(page)
 
   const braveRejection = await page.evaluate(async () => {
     const { createWorld, addUnit, command, tick } = await import('/app/model.ts'),
@@ -394,12 +488,7 @@ try {
   }, manaHead)
   assert.equal(worshipped.rewardDelay, 50, JSON.stringify(worshipped))
   assert.deepEqual([worshipped.active, worshipped.uses], [true, 0], JSON.stringify(worshipped))
-  await page.evaluate(() => globalThis.testStore.saveCheckpoint())
-  await page.evaluate(() => globalThis.testStore.loadCheckpoint())
-  await page.waitForFunction(
-    () => globalThis.testSceneRef.current?.world === globalThis.testStore.getWorld()
-  )
-  await page.evaluate(() => (globalThis.testScene = globalThis.testSceneRef.current))
+  await roundTripCheckpoint(page)
   assert.deepEqual(
     await page.evaluate(async id => {
       const world = globalThis.testScene.world,
@@ -428,10 +517,7 @@ try {
     globalThis.testStore.startMission(22)
     globalThis.testStore.getWorld().speed = 0
   })
-  await page.waitForFunction(
-    () => globalThis.testSceneRef.current?.world === globalThis.testStore.getWorld()
-  )
-  await page.evaluate(() => (globalThis.testScene = globalThis.testSceneRef.current))
+  await bindSoloOpening(page)
   await page.getByRole('button', { name: 'Select shaman', exact: true }).click()
   await focusSpell(page, 'swarm', 'Swarm')
   await moveShaman(page, { x: 0, z: -45 })
@@ -465,9 +551,25 @@ try {
       { tick } = await import('/app/model.ts'),
       boat = world.vehicles.find(vehicle => vehicle.id === id),
       shaman = world.units.find(unit => unit.team === 'blue' && unit.kind === 'shaman')
-    for (let turn = 0; !boat.passengerCount && shaman.hp > 0 && turn < 500; turn++)
+    const { hp: startHp } = shaman,
+      volleys = [],
+      health = [],
+      seen = new Set()
+    for (let turn = 0; !boat.passengerCount && shaman.hp > 0 && turn < 500; turn++) {
+      const { hp } = shaman
       tick(world, 1 / 12)
+      for (const effect of world.effects) {
+        const shot = effect.firewarriorShot
+        if (!shot?.impact || shot.target !== shaman.id || seen.has(effect.id)) continue
+        seen.add(effect.id)
+        volleys.push([world.turn, shot.source, shot.target, shot.tower])
+      }
+      if (shaman.hp !== hp) health.push([world.turn, shaman.hp])
+    }
     return {
+      startHp,
+      volleys,
+      health,
       result: [boat.team, boat.passengerCount, shaman.hp, shaman.native?.vehicle],
       shaman: [shaman.x, shaman.z, shaman.native?.state],
       enemies: world.units
@@ -477,26 +579,21 @@ try {
       turn: world.turn,
     }
   }, boatId)
-  assert.deepEqual(boarded.result, ['blue', 1, 100, boatId], JSON.stringify(boarded))
-  await page.evaluate(() => globalThis.testStore.saveCheckpoint())
-  await page.evaluate(() => globalThis.testStore.loadCheckpoint())
-  await page.waitForFunction(
-    () => globalThis.testSceneRef.current?.world === globalThis.testStore.getWorld()
-  )
-  await page.evaluate(() => (globalThis.testScene = globalThis.testSceneRef.current))
-  const landing = await terrainClickPoint(page, { x: -25, z: -61 }, null, null, true)
-  await page.mouse.click(landing.x, landing.y)
-  assert.deepEqual(
-    await page.evaluate(async id => {
-      const world = globalThis.testScene.world,
-        { tick } = await import('/app/model.ts'),
-        boat = world.vehicles.find(vehicle => vehicle.id === id),
-        shaman = world.units.find(unit => unit.team === 'blue' && unit.kind === 'shaman')
-      for (let turn = 0; boat.passengerCount && turn < 2_000; turn++) tick(world, 1 / 12)
-      return [boat.team, boat.passengerCount, shaman.hp, shaman.native?.vehicle]
-    }, boatId),
-    ['blue', 0, 100, 0]
-  )
+  // The rendered clicks reach tower 96's line of fire four turns before the
+  // supplied route in mission22.test.mjs. One 25 HP hit precedes four heals.
+  assert.equal(boarded.startHp, 100)
+  assert.deepEqual(boarded.volleys, [[1348, 96, 89, true]])
+  assert.deepEqual(boarded.health, [
+    [1359, 75],
+    [1360, 76.6],
+    [1368, 78.2],
+    [1376, 79.8],
+    [1384, 81.4],
+  ])
+  assert.equal(boarded.turn, 1385)
+  assert.deepEqual(boarded.result, ['blue', 1, 81.4, boatId], JSON.stringify(boarded))
+  await roundTripCheckpoint(page)
+  await travelAndLand(page, boatId, { x: -25, z: -61 }, { hp: 81.4 })
 
   const southernHeadId = await page.evaluate(
     () => globalThis.testScene.world.shrines.find(shrine => shrine.rewardMana === 600_000).id
@@ -530,18 +627,7 @@ try {
     }, boatId),
     1
   )
-  const balloonShore = await terrainClickPoint(page, { x: -83, z: -59 }, null, null, true)
-  await page.mouse.click(balloonShore.x, balloonShore.y)
-  assert.equal(
-    await page.evaluate(async id => {
-      const world = globalThis.testScene.world,
-        { tick } = await import('/app/model.ts'),
-        boat = world.vehicles.find(vehicle => vehicle.id === id)
-      for (let turn = 0; boat.passengerCount && turn < 2_000; turn++) tick(world, 1 / 12)
-      return boat.passengerCount
-    }, boatId),
-    0
-  )
+  await travelAndLand(page, boatId, { x: -83, z: -59 })
 
   await page.getByRole('button', { name: 'Select shaman', exact: true }).click()
   const balloonBridge = await terrainClickPoint(page, { x: -83, z: -69 }, 'bridge')
@@ -573,25 +659,9 @@ try {
     }, balloonId),
     ['blue', 1, balloonId]
   )
-  await page.evaluate(() => globalThis.testStore.saveCheckpoint())
-  await page.evaluate(() => globalThis.testStore.loadCheckpoint())
-  await page.waitForFunction(
-    () => globalThis.testSceneRef.current?.world === globalThis.testStore.getWorld()
-  )
-  await page.evaluate(() => (globalThis.testScene = globalThis.testSceneRef.current))
+  await roundTripCheckpoint(page)
 
-  const northernLanding = await terrainClickPoint(page, { x: 55, z: 121 })
-  await page.mouse.click(northernLanding.x, northernLanding.y)
-  assert.equal(
-    await page.evaluate(async id => {
-      const world = globalThis.testScene.world,
-        { tick } = await import('/app/model.ts'),
-        balloon = world.vehicles.find(vehicle => vehicle.id === id)
-      for (let turn = 0; balloon.passengerCount && turn < 2_000; turn++) tick(world, 1 / 12)
-      return balloon.passengerCount
-    }, balloonId),
-    0
-  )
+  await travelAndLand(page, balloonId, { x: 55, z: 121 }, { balloon: true })
   const priorSwarms = await page.evaluate(() =>
     globalThis.testScene.world.effects.filter(effect => effect.swarm).map(effect => effect.id)
   )
@@ -646,12 +716,7 @@ try {
   assert.deepEqual(northernCompletion.slice(0, 4), [false, 1, 0, false])
   assert.ok(northernCompletion[4] >= 990_000)
   assert.deepEqual(northernCompletion.slice(5), ['blue', 0])
-  await page.evaluate(() => globalThis.testStore.saveCheckpoint())
-  await page.evaluate(() => globalThis.testStore.loadCheckpoint())
-  await page.waitForFunction(
-    () => globalThis.testSceneRef.current?.world === globalThis.testStore.getWorld()
-  )
-  await page.evaluate(() => (globalThis.testScene = globalThis.testSceneRef.current))
+  await roundTripCheckpoint(page)
   assert.deepEqual(
     await page.evaluate(
       ({ headId, balloonId }) => {
@@ -698,43 +763,13 @@ try {
     { id: balloonId, previousPending: northernCompletion[4], headId: northernHeadId }
   )
   assert.equal(returnBoarding[0], 1)
-  const safeLanding = await terrainClickPoint(page, { x: -29, z: -33 })
-  await page.mouse.click(safeLanding.x, safeLanding.y)
-  const returned = await page.evaluate(
-    async ({ balloonId, headId, previousPending }) => {
-      const world = globalThis.testScene.world,
-        { tick } = await import('/app/model.ts'),
-        balloon = world.vehicles.find(vehicle => vehicle.id === balloonId),
-        head = world.shrines.find(shrine => shrine.id === headId),
-        shaman = world.units.find(unit => unit.team === 'blue' && unit.kind === 'shaman')
-      for (let turn = 0; balloon.passengerCount && turn < 2_000; turn++) {
-        tick(world, 1 / 12)
-        if (
-          head.active ||
-          head.uses !== 1 ||
-          head.rewardDelay ||
-          world.effects.some(effect => effect.reward === 'mana') ||
-          world.manaTribes[0].pending > previousPending
-        )
-          throw new Error('Northern mana gift replayed during the return flight')
-        previousPending = world.manaTribes[0].pending
-      }
-      return [
-        balloon.team,
-        balloon.passengerCount,
-        shaman.hp,
-        shaman.native?.vehicle,
-        head.active,
-        head.uses,
-        head.rewardDelay,
-        world.effects.some(effect => effect.reward === 'mana'),
-        world.manaTribes[0].pending,
-      ]
-    },
-    { balloonId, headId: northernHeadId, previousPending: returnBoarding[1] }
+  const returnedPending = await travelAndLand(
+    page,
+    balloonId,
+    { x: -29, z: -33 },
+    { balloon: true, gift: { headId: northernHeadId, pending: returnBoarding[1] } }
   )
-  assert.deepEqual(returned.slice(0, 8), ['blue', 0, 100, 0, false, 1, 0, false])
-  assert.ok(returned[8] <= northernCompletion[4])
+  assert.ok(returnedPending <= northernCompletion[4])
 
   assert.deepEqual(errors, [])
   console.log(

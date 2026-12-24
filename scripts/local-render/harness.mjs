@@ -112,8 +112,16 @@ async function stopServer(server) {
   } catch (error) {
     if (error.code !== 'ESRCH') throw error
   }
-  if (server.exitCode === null)
-    await Promise.race([new Promise(resolve => server.once('exit', resolve)), delay(3000)])
+  if (server.exitCode === null && !server.signalCode)
+    await new Promise(resolve => {
+      const done = () => {
+        clearTimeout(timeout)
+        server.off('exit', done)
+        resolve()
+      }
+      const timeout = setTimeout(done, 3000)
+      server.once('exit', done)
+    })
   try {
     process.kill(-server.pid, 'SIGKILL')
   } catch (error) {
@@ -211,11 +219,17 @@ function observeSkip(mission) {
   return () => {
     document.removeEventListener('click', capture, true)
     document.removeEventListener('click', bubble)
-    return count === 1 && bound() && confirmed
+    return { count, delivery: count === 1 && bound() && confirmed }
   }
 }
 
-export async function finishMissionIntroduction(page, mission, signal, TimeoutError) {
+export async function finishMissionIntroduction(
+  page,
+  mission,
+  signal,
+  TimeoutError,
+  rejectedSkips
+) {
   const deadline = performance.now() + 45000
   const remaining = () => {
     signal?.throwIfAborted()
@@ -243,7 +257,7 @@ export async function finishMissionIntroduction(page, mission, signal, TimeoutEr
       }
     if (action === 'skip') {
       const observer = await page.evaluateHandle(observeSkip, mission)
-      let timeout, failure, delivery
+      let timeout, failure, observation
       try {
         timeout = Math.min(2500, remaining())
         await page.getByRole('button', { name: /^Skip introduction/ }).click({
@@ -255,14 +269,24 @@ export async function finishMissionIntroduction(page, mission, signal, TimeoutEr
         failure = error
       } finally {
         try {
-          delivery = await observer.evaluate(stop => stop())
+          observation = await observer.evaluate(stop => stop())
         } finally {
           await observer.dispose()
         }
       }
       remaining()
       if (failure) {
-        if (!delivery || !(delivery.elapsedMs < timeout)) throw failure
+        if (!observation) throw failure
+        const { count, delivery } = observation
+        if (!delivery || !(delivery.elapsedMs < timeout)) {
+          rejectedSkips?.set(failure, {
+            mission,
+            observedTargetClicks: count,
+            timeoutMs: timeout,
+            confirmedElapsedMs: delivery?.elapsedMs ?? null,
+          })
+          throw failure
+        }
         skipTimeout = delivery
       }
       // A click can start a camera blend. Wait for actual unlock, even if a
@@ -279,7 +303,7 @@ export async function finishMissionIntroduction(page, mission, signal, TimeoutEr
   }
 }
 
-export async function runLocalBrowser(options, scenario) {
+export async function runLocalBrowser(options, scenario, report) {
   validatePort(options.port)
   if (options.phaseTimings !== undefined && typeof options.phaseTimings !== 'boolean')
     throw Error('Phase timings must be boolean')
@@ -304,6 +328,8 @@ export async function runLocalBrowser(options, scenario) {
     throw Error(`Browser binary does not exist: ${receipt.launch.executablePath}`)
   const require = createRequire(resolve(root, 'package.json'))
   const { chromium, errors } = require('@playwright/test')
+  // Keep the original error untouched. A scenario can catch it or fail for another reason.
+  const rejectedSkips = new WeakMap()
   let browser,
     context,
     page,
@@ -572,7 +598,8 @@ export async function runLocalBrowser(options, scenario) {
         page,
         mission,
         abort.signal,
-        errors?.TimeoutError
+        errors?.TimeoutError,
+        rejectedSkips
       )
       if (settleMessages) await settleOpeningMessages(page)
       abort.signal.throwIfAborted()
@@ -600,26 +627,32 @@ export async function runLocalBrowser(options, scenario) {
       signal: abort.signal,
     })
   }
+  const expire = () => abort.abort(Error(`Run exceeded ${options.timeout}ms`))
+  const started = process.hrtime.bigint()
   try {
+    report?.('start', started, { timeoutMs: options.timeout, source: receipt.source.fingerprint })
     const result = await Promise.race([
-      work(),
       new Promise((_, reject) => {
-        timer = setTimeout(
-          () => abort.abort(Error(`Run exceeded ${options.timeout}ms`)),
-          options.timeout
-        )
+        timer = setTimeout(expire, options.timeout)
         abort.signal.addEventListener('abort', () => reject(abort.signal.reason), { once: true })
       }),
+      work(),
     ])
-    // Work never owns the terminal outcome. Late scenario completion after an
-    // abort cannot overwrite failure while screenshots or cleanup are pending.
+    // A synchronous callback can finish after the deadline and drain its
+    // promise continuations before the host gets to run the timeout.
+    const returned = process.hrtime.bigint()
+    if (Number(returned - started) / 1e6 >= options.timeout) expire()
+    abort.signal.throwIfAborted()
     outcome = { status: 'passed', result }
+    report?.('passed', returned)
     markWorkPhase('work-passed')
     workPhasesClosed = true
   } catch (error) {
     outcome = { status: 'failed', failure: error.stack ?? String(error) }
+    report?.('failed', process.hrtime.bigint(), { failure: outcome.failure.slice(0, 512) })
     markWorkPhase('work-failed')
     workPhasesClosed = true
+    if (rejectedSkips.has(error)) outcome.skipFailure = rejectedSkips.get(error)
     if (browser)
       for (const [index, page] of browser
         .contexts()
@@ -768,6 +801,7 @@ export async function runLocalBrowser(options, scenario) {
         finalReceipt.status = 'failed'
         finalReceipt.failure = String(error)
         delete finalReceipt.result
+        delete finalReceipt.skipFailure
         writeFileSync(resolve(output, 'receipt.json'), JSON.stringify(finalReceipt, null, 2) + '\n')
       }
     }
@@ -813,14 +847,19 @@ export async function smoke({ page, openMission, output, receipt }, mission = 1)
   if (receipt.errors.length) throw Error(`Browser errors during startup: ${receipt.errors[0]}`)
   return { ...result, entryTurn, introduction }
 }
+export async function runCli(argv, report) {
+  const options = parseOptions(argv)
+  if (report && options.profile) throw Error('Supervised runs require an ephemeral browser')
+  if (options.profile) profileInputReceipt(resolve(options.gameRoot), options.scenario)
+  const scenario = options.scenario
+    ? (await import(pathToFileURL(resolve(options.scenario)).href)).default
+    : args => smoke(args, options.mission)
+  return runLocalBrowser(options, scenario, report)
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const options = parseOptions(process.argv.slice(2))
-    if (options.profile) profileInputReceipt(resolve(options.gameRoot), options.scenario)
-    const scenario = options.scenario
-      ? (await import(pathToFileURL(resolve(options.scenario)).href)).default
-      : args => smoke(args, options.mission)
-    const receipt = await runLocalBrowser(options, scenario)
+    const receipt = await runCli(process.argv.slice(2))
     console.log(
       JSON.stringify({ status: receipt.status, source: receipt.source, result: receipt.result })
     )

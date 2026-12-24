@@ -7,7 +7,7 @@ import {
   buildingSabotagePoint,
 } from './building-shapes.ts'
 import { joinBattle } from './combat-runtime.ts'
-import { createFire, effect, sound } from './world-effects.ts'
+import { createFire, effect, requestTreeFire, sound } from './world-effects.ts'
 import { cancelLiveResting } from './live-resting.ts'
 import { browserPosition } from './world-coordinates.ts'
 import { nativePosition, syncLandscapeObjects } from './world-terrain-runtime.ts'
@@ -99,6 +99,8 @@ import {
 } from './person-orders.ts'
 import { buildingAdmission } from './live-building-entry.ts'
 import { startIndexedSearch, nextIndexedSearch, endIndexedSearch } from './indexed-search.ts'
+import { mayActivateSpyOrder } from './spy-tree-order-policy.ts'
+import { stepSpyTreeSabotage } from './spy-tree-sabotage.ts'
 import { ensureBuildingDamage, igniteBuilding } from './building-damage.ts'
 import { reconcileWorldHutSmoke } from './hut-smoke-runtime.ts'
 import { random, nativeAngle, movePosition, short } from './native-math.ts'
@@ -137,6 +139,7 @@ export function liveBuildingAttackTarget(w: World, p: LivePerson) {
 export function cancelLiveBuildingAttack(w: World, u: Unit, retainPerson = false) {
   const p = u.native ?? u.fight?.motion ?? u.flight
   const model = p && currentPersonOrder(w.buildingOrders, p)?.model
+  // Scenery order 13 is cancelled by cancelLiveOrder on the existing person.
   if (!p || ![11, 15, 19, 21].includes(model ?? 0)) return
   // 0x4364d0 releases the queue on the same person; vehicle departure is separate.
   const seated =
@@ -434,11 +437,17 @@ export function buildingCounterattack(w: World, team: Team) {
   }
 }
 
+const spyTreeEffects = {
+  animate: setLivePersonAnimation,
+  route: replanLivePath,
+  ignite: requestTreeFire,
+}
+
 // Manual command 19 and automatic command 21 share the native area controller.
 export function stepLiveBuildingAttack(w: World, u: Unit, b?: Building) {
   if (
     !u.native ||
-    ![11, 15, 19, 21].includes(currentPersonOrder(w.buildingOrders, u.native)?.model ?? 0)
+    ![11, 13, 15, 19, 21].includes(currentPersonOrder(w.buildingOrders, u.native)?.model ?? 0)
   ) {
     if (!b) return
     cancelLiveResting(w, u)
@@ -464,6 +473,7 @@ export function stepLiveBuildingAttack(w: World, u: Unit, b?: Building) {
     u.target = b.id
   }
   const current = currentPersonOrder(w.buildingOrders, u.native)
+  if (!mayActivateSpyOrder(w, u.native, current)) return
   if (u.native.state !== 10 || u.native.commandStatus !== current?.model) {
     u.native.previousState = u.native.state
     u.native.state = 10
@@ -488,6 +498,7 @@ export function stepLiveBuildingAttack(w: World, u: Unit, b?: Building) {
   if (p.state !== 10) return
   const next = stepLiveOrderQueue(w, u, p, {
     11: order => Number(stepGuardOrder(w, u, p, order)),
+    13: order => stepSpyTreeSabotage(w, u, p, order, spyTreeEffects),
     15: order => stepSpySabotage(w, u, p, order),
     19: order => Number(stepAreaAttack(w, u, p, order)),
   })
@@ -497,7 +508,7 @@ export function stepLiveBuildingAttack(w: World, u: Unit, b?: Building) {
     changeLivePersonState(w, u, next)
   }
   if (!u.fight) adoptLiveOrders(w, u, p)
-  if (![11, 15, 19, 21].includes(currentPersonOrder(w.buildingOrders, p)?.model ?? 0))
+  if (![11, 13, 15, 19, 21].includes(currentPersonOrder(w.buildingOrders, p)?.model ?? 0))
     u.target = null
   u.heading = Math.PI - (p.angle * Math.PI) / 1024
 }

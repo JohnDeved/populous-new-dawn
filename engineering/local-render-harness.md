@@ -41,6 +41,16 @@ open notice and the exact interruption transition on the same scene before
 the click budget expires (at most 2,500 ms). Unconfirmed or late input
 still fails. The harness never repeats Skip. The camera and input lock
 must release within the shared 45-second introduction deadline.
+
+When a rejected Skip timeout is the final failure, the receipt also includes
+`skipFailure`. Its `mission` identifies the attempted opening. The observer
+counts clicks targeting that button in `observedTargetClicks`. Zero means no
+such click was seen during that window. Never infer that a retry is safe.
+`timeoutMs` is the actual click budget, which can be shorter than 2,500 ms.
+`confirmedElapsedMs` measures time from observer installation to the confirmed
+transition. It is `null` without confirmation. A transition at or beyond the
+budget still fails. The original error and stack remain in `failure`.
+
 `mission.png` and `receipt.json` contain actual output and
 source commit/tree, tracked-diff and untracked-content fingerprints, browser version,
 renderer, console diagnostics,
@@ -69,6 +79,54 @@ A startup screenshot is not campaign completion, full regression acceptance, or
 performance parity. CPU/SwiftShader timings must not be compared as equivalent to
 Mac hardware-GPU timings. Serialize graphics captures and performance workloads.
 Downloaded binaries and proof images belong outside tracked source.
+
+## Bounded shutdown for ephemeral Linux runs
+
+The Node command and direct API check elapsed time before accepting a return.
+A synchronous callback can still hold up their timer, signal handler or final
+receipt. For large observations, use a foreground owner in a dedicated process.
+Choose a **new** private output path for each run.
+
+```sh
+python3 -IB scripts/local-render/supervise.py \
+  --game-root "$PWD" --browser "$POPULOUS_BROWSER" --port 4188 \
+  --output "$PWD/work/orchestration/render-01" --timeout 120000
+```
+
+Use the same scenario and work budget as the direct command. Supply distinct
+option/value pairs. The owner requires Python 3.9+, Linux pidfds, unprivileged
+user and PID namespaces, and util-linux `unshare` with `--map-current-user`,
+`--mount-proc` and `--kill-child`. Unsupported hosts fail closed. There is no
+automatic retry. Keep using the direct command for persistent checkpoints.
+The owner rejects profiles, correspondence, profile output paths and symlinks.
+
+The owner allows 30 s to start the harness. From work entry through the
+scenario return, the existing `--timeout` applies, including HTTP readiness
+and browser launch. Work must finish strictly before that deadline. An
+in-budget return or error starts a separate 20 s limit for diagnostics,
+cleanup, receipt writing and exit. On timeout or interruption the owner
+allows up to 2 s for cooperative shutdown, then stops its own launcher.
+Linux tears down the private PID namespace including detached children.
+The owner allows 2 s to verify that no child remains. These are elapsed-time
+limits subject to host scheduling. They grant no additional scenario time.
+Send SIGINT or SIGTERM to the foreground owner and wait for it to exit.
+
+Require exit zero, a passed `supervision.json` with verified cleanup, **and**
+the normal passed `receipt.json`. The owner records monotonic work events and
+the first 512 characters of a work error received before it stops polling.
+On interruption it records the signal. Check the child receipt and stderr
+for any later error details.
+An interrupted run may leave a late or incomplete child receipt, private
+temporary browser files and partial artifacts. Preserve them for diagnosis.
+A child receipt alone cannot establish supervised success. If cleanup is
+unverified, keep the port and output out of service pending inspection.
+
+Run `node --test tests/local-render-supervisor.test.mjs` for the portable
+deadline and path checks. On a supported host, also run
+`python3 -IB tests/local-render-supervisor.test.py --live` in the foreground
+to exercise actual namespace cleanup, cancellation, a detached loopback
+listener and an independent sibling. The disposable fixture uses no game
+assets or browser and shortens its own cleanup windows.
 
 ## Opt-in task-owned checkpoint persistence
 

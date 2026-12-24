@@ -39,7 +39,7 @@ test('Mission 20 last stand preserves authored cadence, strict kill threshold an
     const flags = world.manaTribes[1].flags2
     sample(world, turn)
     assert.equal(!!(world.manaTribes[1].flags2 & 0x40), expected)
-    assert.equal(world.manaTribes[1].flags2, flags | (expected ? 0x40 : 0))
+    assert.equal(world.manaTribes[1].flags2, flags | (expected ? 0xc0 : 0))
   }
 })
 
