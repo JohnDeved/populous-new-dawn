@@ -578,11 +578,9 @@ export function campaignCommand(
             )
           : campaignAttackTarget(w, 0, marker)
     if (target === null) return
-    const taskSpells = missionSevenAttack
-      ? [read(args[5]), 0, 0]
-      : missionSixAttack
-        ? [5, 6, 7].map(index => read(args[index]))
-        : []
+    let taskSpells: number[] = []
+    if (missionSevenAttack) taskSpells = [read(args[5]), 0, 0]
+    else if (missionSixAttack) taskSpells = [5, 6, 7].map(index => read(args[index]))
     requestAttack(
       w.ai,
       target.target,

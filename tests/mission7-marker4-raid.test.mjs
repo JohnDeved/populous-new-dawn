@@ -8,10 +8,11 @@ import { nativeCellPoint } from '../app/world-coordinates.ts'
 import script from '../app/original-script-seven.json' with { type: 'json' }
 
 const args = script.codes.slice(883, 896)
-const raids = w => w.ai.tasks.filter(t => (t.flags & 1) && t.type === 20)
+const raids = w => w.ai.tasks.filter(t => t.flags & 1 && t.type === 20)
 
 function fixture() {
-  const w = createWorld(7), home = w.units.find(u => u.team === 'yellow' && u.kind === 'shaman')
+  const w = createWorld(7),
+    home = w.units.find(u => u.team === 'yellow' && u.kind === 'shaman')
   const p = nativeCellPoint(missionData(7).level.markers[4])
   for (let i = 0; i < 5; i++) addUnit(w, 'yellow', 'warrior', home)
   for (let i = 0; i < 6; i++) addUnit(w, 'blue', 'brave', p)
@@ -57,7 +58,8 @@ test('all slots occupied and authored cap reject without touching tasks or RNG',
     w.ai.variables[18] = 6
     for (let i = 0; i < (mode === 'full' ? 10 : 3); i++)
       Object.assign(w.ai.tasks[i], { flags: 1, type: mode === 'full' ? 1 : 20 })
-    const before = structuredClone(w.ai.tasks), seed = w.randomState
+    const before = structuredClone(w.ai.tasks),
+      seed = w.randomState
     campaignCommand(w, 1059, args, script)
     assert.deepEqual(w.ai.tasks, before)
     assert.equal(w.randomState, seed)
@@ -73,13 +75,15 @@ test('other marker signatures stay unsupported', () => {
 })
 
 test('ordinary tick dispatch recruits the authored mix and checkpoints outbound movement', () => {
-  const w = createWorld(7), home = w.units.find(u => u.team === 'yellow' && u.kind === 'shaman')
+  const w = createWorld(7),
+    home = w.units.find(u => u.team === 'yellow' && u.kind === 'shaman')
   // Supplied trained roster and Blue incursion, not naturally earned training.
   for (let i = 0; i < 8; i++) {
     addUnit(w, 'yellow', 'warrior', home)
     addUnit(w, 'yellow', 'preacher', home)
   }
-  for (let i = 0; i < 6; i++) addUnit(w, 'blue', 'brave', nativeCellPoint(missionData(7).level.markers[4]))
+  for (let i = 0; i < 6; i++)
+    addUnit(w, 'blue', 'brave', nativeCellPoint(missionData(7).level.markers[4]))
   w.turn = 922
   for (let i = 0; i < 21; i++) tick(w, 1 / 12)
   const task = raids(w)[0]
@@ -100,7 +104,8 @@ test('ordinary tick dispatch recruits the authored mix and checkpoints outbound 
 
 test('four Warriors or equal local counts do not dispatch', () => {
   for (const mode of ['warriors', 'equal']) {
-    const w = createWorld(7), home = w.units.find(u => u.team === 'yellow' && u.kind === 'shaman')
+    const w = createWorld(7),
+      home = w.units.find(u => u.team === 'yellow' && u.kind === 'shaman')
     const point = nativeCellPoint(missionData(7).level.markers[4])
     for (let i = 0; i < (mode === 'warriors' ? 4 : 5); i++) addUnit(w, 'yellow', 'warrior', home)
     for (let i = 0; i < 6; i++) {
