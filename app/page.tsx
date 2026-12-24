@@ -1593,6 +1593,28 @@ export default function Home() {
                 }
               >
                 <summary
+                  onPointerDown={event => {
+                    if (event.button !== 2 || !event.shiftKey) return
+                    event.preventDefault()
+                    event.stopPropagation()
+                    // 0x43127e consumes the press even on a protected notice.
+                    const details = event.currentTarget.parentElement
+                    if (
+                      store.getWorld() !== world ||
+                      world.messages.slots[slot] !== message ||
+                      messageDetails.current.get(message!.serial) !== details ||
+                      !(message!.flags & 1) ||
+                      messageSession.current?.world === world ||
+                      messageBoxRequested(world.messages) ||
+                      openMessageBox(messageDetails.current.values())
+                    )
+                      return
+                    removeMessage(world.messages, slot)
+                    update()
+                  }}
+                  onContextMenu={event => {
+                    if (event.button === 2 && event.shiftKey) event.preventDefault()
+                  }}
                   aria-label="Read campaign message"
                   onClick={event => {
                     if (store.getWorld() !== world || world.messages.slots[slot] !== message) {
