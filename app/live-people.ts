@@ -341,7 +341,7 @@ function reconcileLivePersonCells(w: World) {
   const units = w.units.filter(
     u =>
       (u.flight || u.fight?.motion || u.native || u.entry) &&
-      (u.hp > 0 || u.flight || u.native?.state === 44)
+      (u.hp > 0 || u.flight || u.native?.state === 44 || pendingElectrocutionDeath(u))
   )
   // Finish eligibility before reading owners, as in the legacy filter/map boundary.
   // The snapshot stays fresh without allocating a temporary entry tuple per person.
@@ -1536,13 +1536,36 @@ function stepLiveImpulseImpl(w: World, u: Unit, owned = false) {
   }
 }
 
+function pendingElectrocutionDeath(u: Unit) {
+  // Ghosts and hypnotised people take separate branches in 004d5c70.
+  const p = u.native
+  return (
+    p?.state === 3 &&
+    p.previousState === 44 &&
+    p.model >= 2 &&
+    p.model <= 6 &&
+    !u.ghost &&
+    !(p.flags4 & 0x4800) &&
+    !u.hypnotise &&
+    !p.vehicle &&
+    !u.flight
+  )
+}
+
 export function stepLiveElectrocution(w: World, u: Unit) {
   const p = u.native!
   if (u.flight) stepLiveImpulse(w, u)
   else stepLivePhysics(w, u, p)
-  stepElectrocution(p, (_, object) => setLivePersonAnimation(w, p, object))
-  // State 3 is handed to ordinary live death cleanup; its full native corpse
-  // lifecycle remains separate from this verified electrocution controller.
+  if (!stepElectrocution(p, (_, object) => setLivePersonAnimation(w, p, object))) return false
+  if (!pendingElectrocutionDeath(u)) return false
+  // 004d2740 → 004d5c70 initializes the ordinary follower's death here.
+  // 004d5cf0 credits the kill and unlinks the person on the next visit.
+  p.substate = 0
+  p.timer = 0
+  p.speed = 0
+  p.target = 0
+  p.flags2 = (p.flags2 | 0x110000) >>> 0
+  return true
 }
 
 function updateLivePanic(w: World, u: Unit, ctx: ReturnType<typeof context>, p: LivePerson) {
