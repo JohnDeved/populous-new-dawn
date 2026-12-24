@@ -8,6 +8,9 @@ test('Mission 7: earn the crossing, worship at the Vault and retain Invisibility
   const { rightClickSpellCharging } = await import('../app/spell-charging.ts')
   const { wrappedDistance } = await import('../app/world-coordinates.ts')
   const { spellHudVisibility } = await import('../app/spell-visibility.ts')
+  const { buildingFootprintCells } = await import('../app/building-shapes.ts')
+  const { liveBuildingModel } = await import('../app/live-building-shapes.ts')
+  const { vaultShapePose } = await import('../app/vault-geometry.ts')
   const w = api.createWorld(7),
     c = { animationFrame: 0, animationTime: 0 }
   const tick = () => api.advanceGame(w, c, 1 / 12)
@@ -67,8 +70,34 @@ test('Mission 7: earn the crossing, worship at the Vault and retain Invisibility
   assert.deepEqual(state(), [mask, 0, 0, 0, 'undiscovered'])
   until(5452)
   assert.deepEqual(state(), [mask | 64, 1, 0, 1, 'visible'])
-  until(5712)
+
+  // Departure controls when the Vault starts closing. From that visit the
+  // morph takes 40 turns, then a 64-turn wait and drops of six from 360.
+  const closing = vault.morph
+  assert.deepEqual([vault.model, closing.from, closing.to, closing.duration], [152, 153, 155, 40])
+  const cells = buildingFootprintCells(vaultShapePose(vault))
+  assert.equal(new Set(cells).size, 9)
+  const checkBody = present => {
+    assert.equal(w.buildingFootprints.has(vault.id), present)
+    assert.equal(liveBuildingModel(w, vault.id), present ? 18 : 0)
+    for (const cell of cells) {
+      assert.equal(!!(w.land.flags[cell] & 512), present)
+      assert.equal(w.land.buildingIds[cell] & 1023, present ? vault.id : 0)
+    }
+  }
+  until(closing.started + 40 + 64 + 193)
+  assert.equal(vault.model, 155)
+  assert.deepEqual(vault.descent, { height: -798, wait: 0 })
+  checkBody(true)
+  tick() // The next drop crosses the strict -799 retirement threshold.
   assert.deepEqual([vault.model, vault.active, vault.uses, shaman.hp], [0, false, 1, 100])
+  assert.equal(vault.descent, undefined)
+  checkBody(false)
+  assert.equal(
+    w.shrines.find(s => s.triggerSlot === 2),
+    vault
+  )
+
   const casts = w.stats.cast
   assert.ok(api.cast(w, 'invisibility', shaman))
   assert.equal(w.stats.cast, casts + 1)
