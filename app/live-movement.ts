@@ -224,7 +224,7 @@ function orderContext(w: World, p: LivePerson, rng: { randomState: number }) {
     initializeCommand: () => {
       if (order!.model === 6) return
       if (order!.model === 7) {
-        // 00432fda checks the handoff bit before common startup clears it.
+        // 00432df0 case 7 reads the handoff bit before common startup clears it.
         if (p.cargo && !(p.assignment & 0x8000)) {
           const unit = w.units.find(u => u.id === p.id)!
           // Placement draws follow the speed draw in the caller's RNG stream.
