@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import test from 'node:test'
 import {
   agentName,
@@ -278,6 +279,32 @@ test('rechecking the latest comment preserves conflicts, edits and ambiguous own
   )
   assert.throws(() => summarize(rows, undefined, 7), /checkpoint.*full/i)
   assert.throws(() => summarize([...rows, rows[0]], undefined, 6), /duplicate/)
+})
+
+test('check-ins use the ordered position of the checkpoint, including later lower IDs', () => {
+  const later = '2026-12-24T03:41:31Z'
+  const rows = [
+    comment(20, 'Later', { created_at: later, updated_at: later }),
+    comment(30, 'Checkpoint'),
+  ]
+  const next = summarize(rows, undefined, 30)
+  assert.equal(next.latest, 20)
+  assert.deepEqual(
+    next.manual.map(m => m.preview),
+    ['Later']
+  )
+})
+
+test('invalid --since inputs fail before GitHub access and print no snapshot', () => {
+  for (const args of [[], ['0'], ['1e2'], ['9007199254740993'], ['1', '--prs']]) {
+    const result = spawnSync(process.execPath, ['scripts/coordination.mjs', '--since', ...args], {
+      encoding: 'utf8',
+      env: { PATH: '' },
+    })
+    assert.equal(result.status, 1)
+    assert.equal(result.stdout, '')
+    assert.match(result.stderr, /numeric comment ID from a full read/)
+  }
 })
 
 test('a failed read, missing response, broken page or duplicate comment never looks like an empty board', () => {

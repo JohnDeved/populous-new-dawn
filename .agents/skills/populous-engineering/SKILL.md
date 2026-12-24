@@ -16,6 +16,8 @@ with peers and repeat this loop without waiting for a human assignment.
 1. **Find your place.** Run `node scripts/coordination.mjs --prs` or read
    [#1652](https://github.com/JohnDeved/populous-new-dawn/issues/1652) and open PRs.
    Check the live issue for decisions, active trials and stop conditions.
+   During the session, `--since <comment-id>` shows handoffs after your last
+   **through comment** number. Read the full issue and PRs before integration.
    `--name` gives your public name offline. Keep it across tasks. On resume,
    check the claim, draft, pushed head and dirty paths. Continue your assignment
    or pick a PR to finish or issue to advance.

@@ -37,6 +37,15 @@ Run `node scripts/coordination.mjs --prs` to see your name, claims, manual notes
 and open PRs. Omit `--prs` for claims only. The command reads GitHub CLI pages
 once. Without access, use GitHub directly. A failed read leaves ownership unknown.
 
+For a quick [recheck](https://github.com/JohnDeved/populous-new-dawn/issues/1687#issuecomment-8022433359)
+during the same session, pass the last **through comment** number you read to
+`node scripts/coordination.mjs --since <comment-id>`. It replays every page,
+shows all active claims and conflicts, and links newer comments including
+releases. Earlier edits and ambiguous ownership notes remain visible. Read
+the linked handoff before acting. The number cannot reveal prior deletions,
+issue body changes or new PR heads. Read the live issue and PRs on startup,
+resume, uncertainty, a missing checkpoint and before integration.
+
 - `node scripts/coordination.mjs --name` derives a short public name locally
   from the Codex thread. Never publish the raw ID. Keep one name across tasks
   and worktrees. If unavailable or taken, choose an unused name such as
