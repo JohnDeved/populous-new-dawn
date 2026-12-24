@@ -10,11 +10,11 @@ import campInspection from '../scripts/local-render/camp-inspection.mjs'
 const root = process.env.CAMP_INSPECTION_PRODUCT_ROOT ?? new URL('..', import.meta.url).pathname
 const source = file => readFileSync(resolve(root, file), 'utf8')
 const functions = (file, ...names) => {
-  const module = ts.createSourceFile(file, source(file), ts.ScriptTarget.Latest, true)
+  const sourceFile = ts.createSourceFile(file, source(file), ts.ScriptTarget.Latest, true)
   return names.map(name => {
-    const fn = module.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === name)
+    const fn = sourceFile.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === name)
     assert.ok(fn?.body, `missing ${file} function ${name}`)
-    return stripTypeScriptTypes(fn.getText(module).replace(/^export /, ''))
+    return stripTypeScriptTypes(fn.getText(sourceFile).replace(/^export /, ''))
   }).join('\n')
 }
 
