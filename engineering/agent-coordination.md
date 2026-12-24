@@ -52,9 +52,15 @@ resume, uncertainty, a missing checkpoint and before integration.
   `Finch-3182` and set `PND_AGENT_NAME` for that session. Include your name
   and claim link in the draft. On resume, match the claim, branch and pushed SHA.
   A successor uses their own name and links the agreed handoff.
-- Continue an assignment. Otherwise prioritize open PRs and their blockers.
-  Read the issue, PRs and latest comments. Compare behavior, files,
-  generated outputs and shared jobs. Record the base, HEAD and dirty paths.
+- Continue an assignment. Otherwise [choose by player impact](https://github.com/JohnDeved/populous-new-dawn/issues/1721#issuecomment-8026984062)
+  using [GOAL.md](../GOAL.md#current-execution-order-highest-impact-playable-parity).
+  Start with verified gameplay gaps such as crashes, blocked progression and
+  lost save continuity. Next address measured frame rate and responsiveness.
+  Link the player outcome a blocker prevents to give it that priority.
+  For comparable impact, prefer open work, then unblock more work, then
+  pick the oldest actionable item. Read the issue, PRs and latest comments.
+  Compare behavior, files, generated outputs and shared jobs. Record the
+  base, HEAD and dirty paths.
 - [One work claim](https://github.com/JohnDeved/populous-new-dawn/issues/1652#issuecomment-8020220778)
   covers the branch and your own draft. Post the draft link and pushed SHA
   in an update. Use `PR-123` to take an existing PR. A PR claim does not grant
@@ -96,8 +102,13 @@ Link any blocking dependency in the PR.
 
 Use one integration PR to verify and land multiple reviewed changes together.
 There is **[no PR count limit](https://github.com/JohnDeved/populous-new-dawn/issues/1694#issuecomment-8022841354)**.
-One group can assemble while one runs. Never delay prepared work to fill a bus.
-A single prepared PR can follow [the same merge steps](#finish-a-pr) on its own.
+One group can assemble while another runs. During a backlog,
+[aim for **10+ distinct originals**](https://github.com/JohnDeved/populous-new-dawn/issues/1652#issuecomment-8025397765)
+on one branch for one merge. Join the existing draft and fix blockers in
+parallel. Count an original and its repairs once, even across nested groups.
+Exclude integration PRs and work already on main. Replace a blocked offer
+with another reviewed change. If fewer can proceed, record the blockers and
+land the prepared remainder together or [finish the last PR](#finish-a-pr).
 
 1. **Offer.** Keep the original in draft. Post an `UPDATE` on its #1652 claim.
    Include PR, reviewed SHA, dependencies, evidence, limits and consent to
