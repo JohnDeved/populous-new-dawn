@@ -70,7 +70,7 @@ import { originalVehicleMesh, originalVehicleUV } from './vehicle-appearance.ts'
 import { initializeStoneHead, stoneHeadFrame, stoneHeadPositions } from './stone-head-animation.ts'
 import { stoneHeadAngle } from './stone-head-orientation.ts'
 import { shrineRiseOffset } from './stone-head-rise.ts'
-import { stoneHead149Model } from './stone-head-149.ts'
+import { stoneHead149Model } from './stone-head-149-model.ts'
 import { originalTrainingHutObject } from './training-hut-appearance.ts'
 import { shamanAppearance, shamanNativeDirections } from './shaman-appearance.ts'
 import { followerNativeDirections, nativeSpriteHidden } from './follower-appearance.ts'
@@ -1006,11 +1006,6 @@ export function updateBuildingsFrame(scene: GameScene) {
       scene.buildingMeshes.set(b.id, g)
       scene.objects.add(g)
       scene.pickModelsChanged = true
-      if (b.progress < 1) {
-        scene.releaseGroup(scene.decorations)
-        scene.decorations.clear()
-        scene.makeDecorations()
-      }
     }
     if (temple) applyFlameMaterial(g, temple)
     scene.locate(g, b, b.foundation)

@@ -10,6 +10,7 @@ import {
 import assets from './original-frontend.json'
 import { frontendBadges, frontendBadgeBounds, frontendBadgePixels } from './frontend-badges'
 import { MenuTooltip } from './menu-tooltip'
+import { menuTooltipProps } from './menu-tooltip-layout'
 import type { FrontendAssets } from './frontend-assets'
 import styles from './original-main-menu.module.css'
 import type { CheckpointReadStatus } from './game-store.ts'
@@ -64,10 +65,6 @@ function BadgeVector({
   useLayoutEffect(() => {
     const container = host.current
     if (!container) return
-    image.alt = ''
-    image.setAttribute('aria-hidden', 'true')
-    image.style.cssText =
-      'display:block;width:100%;height:100%;object-fit:contain;image-rendering:auto'
     const failed = () => onError(index)
     image.addEventListener('error', failed)
     container.appendChild(image)
@@ -278,6 +275,8 @@ export function OriginalMainMenu({
     }
   }, [draw, panel])
   useEffect(() => {
+    // Back keeps the question unanswered. Each new visit accepts one choice.
+    if (panel === 'tutorial-recommendation') recommendationCommitted.current = false
     if (panel === 'main') {
       const previous = [
         ...(dialog.current?.querySelectorAll<HTMLButtonElement>('nav button') ?? []),
@@ -304,23 +303,28 @@ export function OriginalMainMenu({
     read: 'No usable saved checkpoint',
   }
   const checkpointRecoveryNotices = {
-    idle: '',
-    read: '',
-    failed: 'Could not read browser storage. Your saved checkpoint may still be available.',
-    incompatible:
-      'This checkpoint is incompatible with the current development version. The stored save has not been changed.',
-    pending: 'Checking browser storage…',
-    unavailable: 'Browser storage is unavailable. You can still play and save for this session.',
+    idle: [],
+    read: [],
+    failed: ['Could not read browser storage.', 'Your saved checkpoint may still be available.'],
+    incompatible: [
+      'This checkpoint is incompatible',
+      'with the current development version.',
+      'The stored save has not been changed.',
+    ],
+    pending: ['Checking browser storage…'],
+    unavailable: [
+      'Browser storage is unavailable.',
+      'You can still play and save for this session.',
+    ],
   }
+  const notice = checkpointRecoveryNotices[checkpointReadStatus]
+  const retryLabel = 'Retry checkpoint lookup'
   const rows = [
     {
       label: 'New Game',
       action: () => {
         if (hasAnsweredTutorialRecommendation()) onNewGame()
-        else {
-          recommendationCommitted.current = false
-          setPanel('tutorial-recommendation')
-        }
+        else setPanel('tutorial-recommendation')
       },
     },
     { label: 'Tutorial', action: onTutorial },
@@ -477,8 +481,7 @@ export function OriginalMainMenu({
                 onPointerLeave={() => setHovered(null)}
                 onFocus={() => setFocused(row.label)}
                 onBlur={() => setFocused(null)}
-                data-menu-tooltip={row.unavailable}
-                aria-description={row.unavailable}
+                {...menuTooltipProps(row.unavailable)}
                 style={{
                   top: frontendRowY(index),
                   width: Math.max(200, 2 * Math.ceil((frontendTextWidth(row.label) + 16) / 2)),
@@ -513,14 +516,36 @@ export function OriginalMainMenu({
         )}
         {panel === 'main' && checkpointReadStatus !== 'read' && checkpointReadStatus !== 'idle' && (
           <section className={styles.checkpointRecovery} aria-label="Browser checkpoint recovery">
-            <p role="status">{checkpointRecoveryNotices[checkpointReadStatus]}</p>
+            <p role="status">
+              <span className={questionReady ? styles.visuallyHidden : undefined}>
+                {notice.join(' ')}
+              </span>
+              {questionReady &&
+                notice.map(line => (
+                  <span key={line} className={styles.noticeLine} aria-hidden="true">
+                    <MenuText text={line.replaceAll('…', '...')} highlighted={false} low ready />
+                  </span>
+                ))}
+            </p>
             {!['unavailable', 'incompatible'].includes(checkpointReadStatus) && (
               <button
                 type="button"
+                aria-label={retryLabel}
                 disabled={checkpointReadStatus === 'pending'}
+                onPointerEnter={() => setHovered(retryLabel)}
+                onPointerLeave={() => setHovered(null)}
+                onFocus={() => setFocused(retryLabel)}
+                onBlur={() => setFocused(null)}
                 onClick={retryCheckpoint}
               >
-                Retry checkpoint lookup
+                <MenuText
+                  ready={artReady}
+                  text={retryLabel}
+                  highlighted={
+                    checkpointReadStatus !== 'pending' &&
+                    (hovered === retryLabel || focused === retryLabel)
+                  }
+                />
               </button>
             )}
           </section>

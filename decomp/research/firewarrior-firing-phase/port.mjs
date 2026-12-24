@@ -7,11 +7,10 @@ import { fileURLToPath } from 'node:url'
 
 const root = new URL('../../../', import.meta.url)
 const caller = new URL('app/live-building-combat.ts', root).href
-// Compared with 6553a1a2, the new range callback handles on-foot command 19
-// building approaches. These 16 command-21 cases start in substates 10/11.
-// The source from the prepareCombatOrderVisit call through EOF is unchanged
-// (SHA-256 66c01f249e9316125f6e9be090f805507f40a8f3dbca9c391f2829075cb0ef4f).
-const expectedCaller = '89babfbac6216834fc8e97b0c6f39a44aa9be46fa099915dcef49bcad865e0e9'
+// Only imports changed since 364f33e2. The bytes from `const unsupported =`
+// through EOF still match SHA-256 7b5cc6316886ccbb95fd91e18c535d75d9324aae16cb0a362f5e0b16e860e14e.
+// Keep the full file pinned, including the providers used by stepAreaAttack.
+const expectedCaller = '5859e8de141ebd62de50e97b92c27fdc552a8541f900629ccfd14c656e9e7628'
 const raw = readFileSync(fileURLToPath(caller))
 assert.equal(createHash('sha256').update(raw).digest('hex'), expectedCaller)
 let exposures = 0

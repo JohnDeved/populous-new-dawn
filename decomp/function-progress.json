@@ -4491,18 +4491,22 @@
     {
       "address": "00443b40",
       "status": "partial",
-      "scope": "Create and replace a default-retain Guard-to-Shaman order for an ordinary selected on-foot follower",
+      "scope": "Create, replace or release ordinary on-foot Shaman guards and preserve immediate feedback on empty input",
       "sources": [
         "app/live-command.ts",
         "app/shaman-guard.ts"
       ],
       "evidence": [
         "decomp/generated/00443b40.c",
+        "decomp/research/shaman-guard-input.md",
+        "scripts/check-native-guard-feedback.py",
+        "scripts/local-render/guard-feedback.mjs",
+        "tests/shaman-guard-input.test.mjs",
         "tests/fixtures/shaman-guard-native.json",
         "tests/shaman-guard-native.test.mjs",
         "tests/shaman-guard-keyboard.test.mjs"
       ],
-      "limits": "Executable-bound order accounting and actual Mission 1 G-key order creation and replacement are covered. Not Stay Selected Off, vehicles, list ordering, complete native eligibility or keyboard parity, or the 004f3280 continuation."
+      "limits": "Immediate packet feedback and order accounting only. The probe covers both retention settings. Browser coverage uses the default. Vehicle and busy-owner behavior, list order, full keyboard eligibility, later simulation and the 004f3280 continuation remain open."
     },
     {
       "address": "00443d30",

@@ -6,10 +6,18 @@ import { pathToFileURL } from 'node:url'
 
 // Ordinary public Mission 1 controls only. No world, DOM, clock or storage injection.
 export default async function ({ browser, url, root, output, signal }) {
-  const { bindGame } = await import(pathToFileURL(resolve(root, 'scripts/browser-game.mjs')).href)
-  const { openCampaignFromMainMenu } = await import(pathToFileURL(resolve(root, 'scripts/browser-new-game.mjs')).href)
-  const { compactMessageWitness, assertCompactMessageWitness } = await import(pathToFileURL(resolve(root, 'scripts/tutorial-browser/compact-message-layout.mjs')).href)
-  const { m2DiagnosticLayout, m2RectanglesOverlap, prepareCompactFeedback } = await import(pathToFileURL(resolve(root, 'scripts/tutorial-browser/m2-pointer-f8.mjs')).href)
+  const { bindGame, settleOpeningMessages } = await import(
+    pathToFileURL(resolve(root, 'scripts/browser-game.mjs')).href
+  )
+  const { openCampaignFromMainMenu } = await import(
+    pathToFileURL(resolve(root, 'scripts/browser-new-game.mjs')).href
+  )
+  const { compactMessageWitness, assertCompactMessageWitness, closeCampaignForInput } =
+    await import(
+      pathToFileURL(resolve(root, 'scripts/tutorial-browser/compact-message-layout.mjs')).href
+    )
+  const { m2DiagnosticLayout, m2RectanglesOverlap, showHutRefusal, prepareCompactFeedback } =
+    await import(pathToFileURL(resolve(root, 'scripts/tutorial-browser/m2-pointer-f8.mjs')).href)
   const report = { checks: [], captures: [], errors: [], scenarioSha256: createHash('sha256').update(readFileSync(import.meta.filename)).digest('hex') }
   const save = () => writeFileSync(resolve(output, 'compact-status-pause.json'), JSON.stringify(report, null, 2))
   const record = (name, observation) => { report.checks.push({ name, observation }); save() }
@@ -23,6 +31,18 @@ export default async function ({ browser, url, root, output, signal }) {
         const button = name => page.getByRole('button', { name, exact: true })
         const advisory = page.getByRole('button', { name: /^Continue anyway/ })
         const paused = () => page.evaluate(() => window.testStore.getWorld().paused)
+        const reopen = async () => {
+          const tab = page.locator('.campaign-messages details').first()
+          await tab.locator('summary').click()
+          await page.waitForFunction(
+            () =>
+              globalThis.testScene.messageModal &&
+              globalThis.testStore.getWorld().paused &&
+              document
+                .querySelector('.campaign-messages details[open] [data-campaign-text]')
+                ?.getClientRects().length
+          )
+        }
         const settle = () => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
         const capture = async name => {
           signal.throwIfAborted()
@@ -36,7 +56,10 @@ export default async function ({ browser, url, root, output, signal }) {
         await button('Start Mission 1').click()
         await bindGame(page)
         await page.getByRole('button', { name: /Skip introduction/ }).click()
+        await settleOpeningMessages(page)
         await page.waitForFunction(() => !window.testStore.getWorld().inputMask)
+        await page.waitForFunction(() => !globalThis.testScene.cameraMotion.active)
+        record(`refusal-dpr${dpr}`, await showHutRefusal(page))
         if (initiallyPaused) await button('Pause game').click()
         await button('Game settings').click()
         await button('Options').click()
@@ -61,6 +84,7 @@ export default async function ({ browser, url, root, output, signal }) {
         assert.equal(await advisory.count(), 0, 'Resize cannot reopen a dismissed advisory')
         record(`advisory-pause-${initiallyPaused}-dpr${dpr}`, { paused: await paused(), modalSuspended: await page.evaluate(() => window.testSceneRef.current.modalSuspended) })
         if (!initiallyPaused) await button('Pause game').click()
+        await reopen()
         await prepareCompactFeedback(page, () => page.evaluate(() => {
           const world = window.testStore.getWorld()
           return {
@@ -72,11 +96,13 @@ export default async function ({ browser, url, root, output, signal }) {
         }))
         const turn = await page.evaluate(() => window.testStore.getWorld().turn)
         for (const preference of ['auto', '4']) {
+          await closeCampaignForInput(page)
           await page.setViewportSize({ width: 960, height: 720 })
           await button('Game settings').click(); await button('Options').click(); await button('Browser compatibility and help').click()
           await page.getByRole('combobox', { name: 'HUD size', exact: true }).selectOption(preference)
           await button('Back to Options').click(); await button('Back').click(); await button('Continue Game').click()
           assert.equal(await paused(), true)
+          await reopen()
           for (const [width, height] of [[640, 480], [900, 360], [1920, 1080]]) {
             await page.setViewportSize({ width, height }); await settle()
             const ordinary = await page.evaluate(compactMessageWitness)
@@ -96,7 +122,9 @@ export default async function ({ browser, url, root, output, signal }) {
             await capture(`messages-${preference}-${width}x${height}`)
             record(`ordinary-${preference}-${width}x${height}-dpr${dpr}`, ordinary)
             if (width !== 1920) {
+              await closeCampaignForInput(page)
               await page.keyboard.press('F8'); await page.locator('.fps-graph').waitFor()
+              await reopen()
               // Two frames can precede the first numeric diagnostic sample.
               await page.waitForFunction(() => /^\d+\.\d \/ \d+\.\d ms$/.test(
                 document.querySelector('.fps-graph [data-metric="pointer-tail"]')?.textContent ?? ''
@@ -104,7 +132,11 @@ export default async function ({ browser, url, root, output, signal }) {
               await settle()
               const diagnostic = await page.locator('.fps-graph').evaluate(m2DiagnosticLayout)
               assertCompactMessageWitness(diagnostic, await page.evaluate(compactMessageWitness), width, height)
-              await page.keyboard.press('F8'); await page.locator('.fps-graph').waitFor({ state: 'detached' }); await settle()
+              await closeCampaignForInput(page)
+              await page.keyboard.press('F8')
+              await page.locator('.fps-graph').waitFor({ state: 'detached' })
+              await reopen()
+              await settle()
               assert.deepEqual(await page.evaluate(compactMessageWitness), ordinary, 'F8 off restores ordinary text layout exactly')
             }
           }

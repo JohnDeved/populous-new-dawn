@@ -5,7 +5,7 @@ import { createRequire } from 'node:module'
 import ts from 'typescript'
 import { createWorld } from '../app/world-initialization.ts'
 import { frontendRowY, frontendTextWidth } from '../app/frontend-composition.ts'
-import { menuTooltipPosition } from '../app/menu-tooltip-layout.ts'
+import { menuTooltipPosition, menuTooltipProps } from '../app/menu-tooltip-layout.ts'
 import { evaluatePage, pageEffect, pageNode, pageSource } from './support/follower-nearby-page.mjs'
 
 // Actual Home effect/JSX and menu component, with synthetic hooks and IndexedDB.
@@ -34,7 +34,7 @@ const menuFunction = menuSource.statements.find(node => ts.isFunctionDeclaration
 const renderMenu = evaluatePage(menuFunction.getText(menuSource).replace(/^export /, ''), {
   useRef: current => ({ current }), useState: value => [value, () => {}],
   useEffect: () => {}, useLayoutEffect: () => {}, useCallback: callback => callback,
-  styles: new Proxy({}, { get: (_, name) => name }), MenuText: 'MenuText', MenuTooltip,
+  styles: new Proxy({}, { get: (_, name) => name }), MenuText: 'MenuText', MenuTooltip, menuTooltipProps,
   frontendRowY, frontendTextWidth,
 })
 const homeMenu = pageNode(node => ts.isJsxSelfClosingElement(node) && node.tagName.getText(pageSource) === 'OriginalMainMenu')
@@ -256,7 +256,7 @@ test('unsupported storage ends startup, explains session saves, and permits memo
 
 test('checkpoint menu retains real tooltip identity, current availability key and frame binding', () => {
   assert.equal(typeof MenuTooltip, 'function')
-  for (const status of ['pending', 'read', 'failed', 'unavailable']) {
+  for (const status of ['idle', 'pending', 'read', 'failed', 'unavailable', 'incompatible']) {
     for (const hasCheckpoint of [false, true]) {
       const tree = menu({ hasCheckpoint: () => hasCheckpoint, getCheckpointReadStatus: () => status })
       const tooltip = nodes(tree).filter(node => node.type === MenuTooltip)
@@ -267,9 +267,12 @@ test('checkpoint menu retains real tooltip identity, current availability key an
       const load = button(tree, 'Load Game')
       assert.equal(load.props['aria-disabled'], !hasCheckpoint)
       assert.equal(load.props.title, undefined, 'browser tooltip must not duplicate the native presentation')
-      assert.equal(load.props['data-menu-tooltip'], load.props['aria-description'])
-      if (hasCheckpoint) assert.equal(load.props['aria-description'], undefined)
-      else assert.equal(typeof load.props['aria-description'], 'string')
+      for (const row of nodes(tree).filter(node => node.type === 'button' && 'aria-disabled' in node.props)) {
+        const description = row.props['aria-description']
+        assert.equal(row.props['data-menu-tooltip'], description)
+        if (row.props['aria-disabled']) assert.ok(typeof description === 'string' && description.length)
+        else assert.equal(description, undefined)
+      }
     }
   }
 })

@@ -6,6 +6,7 @@ import {
   m2DiagnosticLayout,
   m2RectanglesOverlap,
   openM2AuthoredMessage,
+  setCampaignViewport,
 } from './m2-pointer-f8.mjs'
 
 export const compactMessageCases = Object.freeze([
@@ -150,6 +151,7 @@ export function compactMessageWitness() {
 }
 
 export function assertCompactMessageWitness(layout, witness, width, height) {
+  assert.deepEqual(witness.viewport, [width, height], 'Capture the requested viewport')
   assertM2DiagnosticLayout(layout, width, height)
   assert.equal(witness.overflow, false, 'No document scroll overflow in either dimension')
   assert.ok(witness.worldMessages.length > 0, 'Authored active status text must be present')
@@ -250,23 +252,30 @@ export async function closeCampaignForInput(page) {
   })
 }
 
-// Same two paint opportunities as before, but collect both restored observations
-// in the second frame instead of three separate Playwright round trips.
-export function readRestoredCompactFrame(page) {
-  return page.evaluate(`new Promise((resolve, reject) => {
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      try {
-        const restored = (${compactMessageWitness.toString()})()
-        resolve({ restored, turn: window.testStore.getWorld().turn })
-      } catch (error) { reject(error) }
-    }))
-  })`)
+// Same two paint opportunities for every sample. Read the text, panel bounds
+// and paused turn synchronously in the second frame so they cannot drift apart.
+export async function readCompactFrame(page, turn, diagnostics = false) {
+  const frame = await page.evaluate(`(async () => {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    const scene = window.testSceneRef.current, world = window.testStore.getWorld()
+    if (!scene || scene !== window.testScene || scene.world !== world || !world.paused || !scene.messageModal)
+      throw Error('Expected the paused Mission 2 scene with its authored message open')
+    const graphs = document.querySelectorAll('.fps-graph')
+    if (graphs.length !== ${diagnostics ? 1 : 0}) throw Error('Unexpected F8 graph count: ' + graphs.length)
+    return {
+      turn: world.turn,
+      witness: (${compactMessageWitness.toString()})(),
+      layout: graphs.length ? (${m2DiagnosticLayout.toString()})(graphs[0]) : null,
+    }
+  })()`)
+  assert.equal(frame.turn, turn, 'Public settings and diagnostics preserve the paused world')
+  return frame
 }
 
 async function selectHudPreference(page, preference) {
   await closeCampaignForInput(page)
   const button = name => page.getByRole('button', { name, exact: true })
-  await page.setViewportSize({ width: 1440, height: 1000 })
+  // Both episodes select the public setting at the admitted 640×480 size.
   await button('Game settings').click()
   await button('Options').click()
   await button('Browser compatibility and help').click()
@@ -280,45 +289,34 @@ async function selectHudPreference(page, preference) {
   await openM2AuthoredMessage(page)
 }
 
-export async function checkCompactMessages({ page, output, stage, report }) {
+export async function checkCompactMessages({ page, output, stage, report, baseline }) {
   const graph = page.locator('.fps-graph')
   report.limits = [
     'Collapsed coexistence: Automatic and 400% at 900x360 and 640x480; not universal viewport support or performance acceptance.',
   ]
-  const settle = () =>
-    page.evaluate(
-      () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-    )
-  const baseline = await page.evaluate(() => ({
-    world: window.testStore.getWorld().turn,
-    scene: window.testSceneRef.current === window.testScene,
-  }))
-  assert.equal(baseline.scene, true)
   for (const { preference, label, sizes } of compactMessageCases) {
     // Use the shipped setting, not localStorage seeding or forced DOM geometry.
     await selectHudPreference(page, preference)
     stage(`compact-preference-${preference}-selected`)
     for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height })
-      await settle()
       await graph.waitFor({ state: 'hidden' })
+      const { witness: before } = await readCompactFrame(page, baseline.turn)
       stage(`compact-${preference}-${width}x${height}-baseline-ready`)
-      const before = await page.evaluate(compactMessageWitness)
+      assert.deepEqual(before.viewport, [width, height])
       assert.equal(before.preference, preference)
       assert.equal(before.statusLayout, 'contents', 'Ordinary layout must remain ungrouped')
       await closeCampaignForInput(page)
       await page.keyboard.press('F8')
       await graph.waitFor({ state: 'visible' })
-      await openM2AuthoredMessage(page)
+      await openM2AuthoredMessage(page, baseline)
       stage(`compact-${preference}-${width}x${height}-diagnostics-open`)
       await page.waitForFunction(() =>
         /\d+\.\d \/ \d+\.\d ms/.test(
           document.querySelector('.fps-graph [data-metric="pointer-tail"]')?.textContent ?? ''
         )
       )
-      await settle()
-      const layout = await graph.evaluate(m2DiagnosticLayout)
-      const witness = await page.evaluate(compactMessageWitness)
+      const { layout, witness } = await readCompactFrame(page, baseline.turn, true)
       assert.equal(witness.preference, preference)
       const screenshot = `compact-message-${preference}-${width}x${height}.png`
       const sample = {
@@ -337,18 +335,13 @@ export async function checkCompactMessages({ page, output, stage, report }) {
       await closeCampaignForInput(page)
       await page.keyboard.press('F8')
       await graph.waitFor({ state: 'hidden' })
-      await openM2AuthoredMessage(page)
-      const { restored, turn } = await readRestoredCompactFrame(page)
+      await openM2AuthoredMessage(page, baseline)
+      const { witness: restored } = await readCompactFrame(page, baseline.turn)
       sample.restored = restored
       assert.deepEqual(
         restored,
         before,
         'F8 off must restore ordinary text, geometry and typography'
-      )
-      assert.equal(
-        turn,
-        baseline.world,
-        'Public settings and diagnostics preserve the paused world'
       )
       stage(`compact-${preference}-${width}x${height}-captured-and-restored`)
     }
@@ -412,7 +405,7 @@ export async function checkExpandedPickingPaths({ page, output, stage, report })
       if (scene.fpsGraph) scene.togglePerformance()
       scene.frame = requestAnimationFrame(scene.animate)
     })
-    await page.setViewportSize({ width: 1440, height: 1000 })
+    report.restoredViewport = await setCampaignViewport(page, { width: 1440, height: 1000 })
     for (const detail of openCampaignDetails) {
       await detail.locator('summary').click()
       assert.notEqual(await detail.getAttribute('open'), null, 'Restore each original campaign message')

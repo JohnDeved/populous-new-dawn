@@ -28,7 +28,8 @@ interface FaceSupplement {
   uv: number[][]
   geometry?: MissingGeometry
 }
-const extras: Readonly<Record<string, Readonly<Record<string, FaceSupplement>>>> = supplemental.banks
+const extras: Readonly<Record<string, Readonly<Record<string, FaceSupplement>>>> =
+  supplemental.banks
 const baseModels: Readonly<Record<number, NativeModel>> = models
 const treeModels: Readonly<Record<number, NativeModel>> = bank6.models
 
@@ -65,8 +66,13 @@ const dot = (a: number[], b: number[]) =>
  * Do not replace with live modelMatrix: integer rounding order differs. */
 export function helpObjectBasis(heading: number, pitch: number) {
   const yaw = rotateBasis(identity, -heading, 2)
-  const s = rules.sine[pitch & 2047] >> 2, c = rules.sine[(pitch + 512) & 2047] >> 2
-  const rows = [[16384, 0, 0], [0, c, -s], [0, s, c]]
+  const s = rules.sine[pitch & 2047] >> 2,
+    c = rules.sine[(pitch + 512) & 2047] >> 2
+  const rows = [
+    [16384, 0, 0],
+    [0, c, -s],
+    [0, s, c],
+  ]
   return rows.flatMap(row => [0, 1, 2].map(i => dot(row, [yaw[i], yaw[3 + i], yaw[6 + i]]) >> 14))
 }
 
@@ -83,7 +89,9 @@ function geometry(model: number, bank: 2 | 6, extra: FaceSupplement): MissingGeo
   return {
     positions: data.p.map((n, i) => Math.round(n * data.scale * 3 * (i % 3 === 2 ? -1 : 1))),
     counts: data.faces.filter((_, i) => i % 2 === 0),
-    tiles: data.tiles, modes: data.modes, biases: data.biases,
+    tiles: data.tiles,
+    modes: data.modes,
+    biases: data.biases,
   }
 }
 
@@ -91,19 +99,41 @@ function geometry(model: number, bank: 2 | 6, extra: FaceSupplement): MissingGeo
  * The live dispatch remains unsupported until atlas/filter/primitive rendering
  * is implemented and reviewed. All data/context is borrowed and left unchanged.
  * Exact routine/data identities are recorded in original-help-previews.json. */
-export function planHelpObjectPreview(request: HelpObjectPreview, context: HelpObjectContext):
-  { status: 'planned'; plan: HelpObjectPlan } | { status: 'unsupported'; reason: string } {
-  if (![2, 6].includes(context.objectBank) ||
-      !Number.isInteger(context.player) || context.player < 0 || context.player > 3 ||
-      ![context.width, context.height].every(n => Number.isInteger(n) && n > 0 && n <= 32767) ||
-      context.shadeTable?.length !== 1024 ||
-      !Array.from(context.shadeTable).every(n => Number.isInteger(n) && n >= 0 && n <= 255))
+export function planHelpObjectPreview(
+  request: HelpObjectPreview,
+  context: HelpObjectContext
+): { status: 'planned'; plan: HelpObjectPlan } | { status: 'unsupported'; reason: string } {
+  if (
+    ![2, 6].includes(context.objectBank) ||
+    !Number.isInteger(context.player) ||
+    context.player < 0 ||
+    context.player > 3 ||
+    ![context.width, context.height].every(n => Number.isInteger(n) && n > 0 && n <= 32767) ||
+    context.shadeTable?.length !== 1024 ||
+    !Array.from(context.shadeTable).every(n => Number.isInteger(n) && n >= 0 && n <= 255)
+  )
     return { status: 'unsupported', reason: 'invalid-object-render-context' }
-  if (!request.objects.length || request.objects.length > 8 || request.objects.some(object =>
-    ![object.model, object.x, object.y, object.angle, object.renderParameter].every(Number.isInteger) ||
-    object.model < 0 || object.model > 32767 || object.angle < 0 || object.angle > 2047 ||
-    object.x < 0 || object.x > 32767 || object.y < 0 || object.y > 32767 ||
-    object.renderParameter < 0 || object.renderParameter > 0xffffffff || object.fixedParameter !== 1866))
+  if (
+    !request.objects.length ||
+    request.objects.length > 8 ||
+    request.objects.some(
+      object =>
+        ![object.model, object.x, object.y, object.angle, object.renderParameter].every(
+          Number.isInteger
+        ) ||
+        object.model < 0 ||
+        object.model > 32767 ||
+        object.angle < 0 ||
+        object.angle > 2047 ||
+        object.x < 0 ||
+        object.x > 32767 ||
+        object.y < 0 ||
+        object.y > 32767 ||
+        object.renderParameter < 0 ||
+        object.renderParameter > 0xffffffff ||
+        object.fixedParameter !== 1866
+    )
+  )
     return { status: 'unsupported', reason: 'invalid-object-preview-request' }
   const objects: { model: number; triangles: HelpObjectTriangle[] }[] = []
   for (const object of request.objects) {
@@ -123,24 +153,54 @@ export function planHelpObjectPreview(request: HelpObjectPreview, context: HelpO
       }
     })
     const triangles: HelpObjectTriangle[] = []
-    let first = 0, order = 0
+    let first = 0,
+      order = 0
     for (let face = 0; face < data.counts.length; face++) {
-      const count = data.counts[face], baseTile = data.tiles[face]
+      const count = data.counts[face],
+        baseTile = data.tiles[face]
       const tile = rules.textureFlags[baseTile] & 1 ? baseTile + context.player : baseTile
       const shade = Math.max(1, Math.min(63, context.shadeTable[extra.normals[face]]))
       // Imported geometry is expanded [0,1,2,0,2,3]; source submission reverses
       // those two triangles before inserting each at the head of its bucket.
-      for (const indices of count === 3 ? [[0, 1, 2]] : [[0, 2, 5], [0, 1, 2]]) {
+      for (const indices of count === 3
+        ? [[0, 1, 2]]
+        : [
+            [0, 2, 5],
+            [0, 1, 2],
+          ]) {
         const vertices = indices.map(i => {
           const corner = i === 5 ? 3 : i
-          return { ...projected[first + i], u: extra.uv[face][corner * 2], v: extra.uv[face][corner * 2 + 1] }
+          return {
+            ...projected[first + i],
+            u: extra.uv[face][corner * 2],
+            v: extra.uv[face][corner * 2 + 1],
+          }
         })
-        const bucket = helpObjectBucket(vertices.map(v => v.depth), data.biases[face])
+        const bucket = helpObjectBucket(
+          vertices.map(v => v.depth),
+          data.biases[face]
+        )
         const submission = order++
         //0046c3f0 only visits256..0, even though insertion clamps at3584.
-        if (bucket > 256 || data.modes[face] === 0 || !modelTriangleVisible(
-          vertices.map(v => ({ screenX: v.x, screenY: v.y })), context.width, context.height)) continue
-        triangles.push({ face, bucket, order: submission, tile, mode: data.modes[face], shade, vertices })
+        if (
+          bucket > 256 ||
+          data.modes[face] === 0 ||
+          !modelTriangleVisible(
+            vertices.map(v => ({ screenX: v.x, screenY: v.y })),
+            context.width,
+            context.height
+          )
+        )
+          continue
+        triangles.push({
+          face,
+          bucket,
+          order: submission,
+          tile,
+          mode: data.modes[face],
+          shade,
+          vertices,
+        })
       }
       first += count === 3 ? 3 : 6
     }

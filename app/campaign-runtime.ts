@@ -89,8 +89,8 @@ export function creditCampaignAttackTask(w: World, person: number, damage: numbe
 }
 
 export function cleanupDefeatedTribe(w: World, id: number) {
-  // ponytail: browser entity IDs/list order stand in for native registration;
-  // ghosts and internal objects join this adapter with the common object store.
+  // Browser IDs and list order stand in for native building registration.
+  // stepOutcome owns ghost removal using its registered person snapshot.
   const units = w.buildings
     .filter(b => b.hp > 0)
     .map(building => ({

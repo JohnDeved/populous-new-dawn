@@ -1,14 +1,8 @@
 import { moveObjectInCells } from './object-cells.ts'
 import { liveBuildingShape } from './live-building-shapes.ts'
-import {
-  nativePosition,
-  browserPosition,
-  supportsFollower,
-  type World,
-  type Unit,
-  type Point,
-  type Vehicle,
-} from './model.ts'
+import { nativePosition, supportsFollower } from './world-terrain-runtime.ts'
+import { browserPosition } from './world-coordinates.ts'
+import type { World, Unit, Point, Vehicle } from './world-types.ts'
 import {
   createLivePerson,
   collisionWorld,

@@ -6,6 +6,7 @@ import type { FrontendAssets, IngameMenuAssets } from './frontend-assets'
 import type { GamePreferences } from './game-preferences'
 import styles from './original-options.module.css'
 import { MenuTooltip } from './menu-tooltip'
+import { menuTooltipProps } from './menu-tooltip-layout'
 
 interface OriginalOptionsProps {
   preparedFrontend?: FrontendAssets
@@ -29,6 +30,14 @@ const categories = ['Game', 'Sound', 'Graphics'] as const
 type Category = (typeof categories)[number] | 'Direct3D'
 type TextState = 'normal' | 'highlight' | 'low'
 const fontBanks = { normal: 'feft33we', highlight: 'fehi33we', low: 'felo33we' } as const
+// Browser-only copy. The frontend and its indexed shadows share the same rows.
+const helpTitle = { text: 'Browser compatibility and help', x: 320, y: 139 }
+const helpLines = [
+  { text: 'In-game HUD size, camera controls', x: 320, y: 199 },
+  { text: 'and help are available from the', x: 320, y: 229 },
+  { text: 'battlefield menu.', x: 320, y: 259 },
+]
+const helpBack = { text: 'Back to Options', x: 320, y: 450 }
 // Native no-gamma row layout. These have no proven browser settings adapters.
 const unavailableRows: Partial<Record<Category, FrontendTextRow[]>> = {
   Graphics: [
@@ -140,16 +149,21 @@ export function OriginalOptions({
         x: 320,
         y: 199,
       },
-      { id: 'staySelected', text: `Stay Selected : <${staySelected ? 'Yes' : 'No'}>`, x: 320, y: 229 },
+      {
+        id: 'staySelected',
+        text: `Stay Selected : <${staySelected ? 'Yes' : 'No'}>`,
+        x: 320,
+        y: 229,
+      },
       { id: 'autocastSpell', text: 'Autocast Spell : <Unavailable>', x: 320, y: 259 },
-      { id: 'compatibility', text: 'Browser compatibility and help', x: 320, y: 289 },
+      { id: 'compatibility', text: helpTitle.text, x: 320, y: 289 },
     ],
     [gamePreferences.rotation, gamePreferences.flipRotation, staySelected]
   )
   const rows = useMemo<FrontendTextRow[]>(
     () =>
       browser
-        ? []
+        ? [helpTitle, ...helpLines, helpBack]
         : [
             ...categories.map((text, index) => ({ text, x: 170 + 150 * index, y: 420 })),
             { text: 'Back', x: 320, y: 454 },
@@ -244,6 +258,23 @@ export function OriginalOptions({
     else if (highlight === id) state = 'highlight'
     return <Text text={text} skin={skin} state={state} ready={textReady} />
   }
+  function unavailableNote(text: string, top: number, help: string, name = text) {
+    return (
+      <div
+        key={text}
+        className={styles.soundLabel}
+        style={{ top }}
+        role="note"
+        aria-label={name}
+        // Keyboard users focus this inert note to reveal the same help as a hover.
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        tabIndex={0}
+        {...menuTooltipProps(help)}
+      >
+        {label(text)}
+      </div>
+    )
+  }
   function choice(
     text: string,
     x: number,
@@ -277,8 +308,7 @@ export function OriginalOptions({
         data-option-key={id}
         data-compatibility={id === 'compatibility' || undefined}
         data-panel-back={text === 'Back' || undefined}
-        data-menu-tooltip={options.help}
-        aria-description={options.help}
+        {...menuTooltipProps(options.help)}
         onPointerEnter={() => setHighlight(id)}
         onPointerLeave={() => setHighlight(null)}
         onFocus={() => setHighlight(id)}
@@ -300,17 +330,44 @@ export function OriginalOptions({
       className={styles.options}
     >
       {browser ? (
-        <section className={styles.compatibility} aria-label="Browser compatibility and help">
-          <h2 tabIndex={-1} data-browser-help-heading>
-            Browser compatibility and help
+        <section className={styles.compatibility} aria-label={helpTitle.text}>
+          <h2
+            tabIndex={-1}
+            data-browser-help-heading
+            aria-label={helpTitle.text}
+            style={skin === 'frontend' ? { top: helpTitle.y } : undefined}
+          >
+            {label(helpTitle.text, true)}
           </h2>
           {compatibility ?? (
             <p>
-              In-game HUD size, camera controls and help are available from the battlefield menu.
+              <span className={styles.visuallyHidden}>
+                {helpLines.map(row => row.text).join(' ')}
+              </span>
+              {helpLines.map(row => (
+                <span
+                  key={row.text}
+                  aria-hidden="true"
+                  className={styles.helpLine}
+                  style={{ top: row.y }}
+                >
+                  {label(row.text, true)}
+                </span>
+              ))}
             </p>
           )}
-          <button onClick={returnFromBrowser} data-return-options>
-            Back to Options
+          <button
+            type="button"
+            data-return-options
+            aria-label={helpBack.text}
+            style={skin === 'frontend' ? { top: helpBack.y } : undefined}
+            onPointerEnter={() => setHighlight(helpBack.text)}
+            onPointerLeave={() => setHighlight(null)}
+            onFocus={() => setHighlight(helpBack.text)}
+            onBlur={() => setHighlight(null)}
+            onClick={returnFromBrowser}
+          >
+            {label(helpBack.text)}
           </button>
         </section>
       ) : (
@@ -357,19 +414,10 @@ export function OriginalOptions({
                     }
                   )
                 }
-                return (
-                  <div
-                    key={row.id}
-                    className={styles.soundLabel}
-                    style={{ top: row.y }}
-                    role="note"
-                    tabIndex={0}
-                    data-menu-tooltip="This setting is not available in the browser version."
-                    aria-description="This setting is not available in the browser version."
-                    aria-label={row.text}
-                  >
-                    {label(row.text)}
-                  </div>
+                return unavailableNote(
+                  row.text,
+                  row.y,
+                  'This setting is not available in the browser version.'
                 )
               })}
               {gameStorageNotice && (
@@ -394,8 +442,7 @@ export function OriginalOptions({
                 style={{ top: 169 }}
                 id={`${skin}-master`}
                 aria-label="Master volume"
-                data-menu-tooltip={`Master volume also affects music. ${audioHelp}`}
-                aria-description={`Master volume also affects music. ${audioHelp}`}
+                {...menuTooltipProps(`Master volume also affects music. ${audioHelp}`)}
                 type="range"
                 min="0"
                 max="1"
@@ -416,8 +463,7 @@ export function OriginalOptions({
                 style={{ top: 229 }}
                 id={`${skin}-music`}
                 aria-label="Music volume"
-                data-menu-tooltip={audioHelp}
-                aria-description={audioHelp}
+                {...menuTooltipProps(audioHelp)}
                 type="range"
                 min="0"
                 max="1"
@@ -425,17 +471,12 @@ export function OriginalOptions({
                 value={musicVolume}
                 onChange={event => onMusicVolume(Number(event.target.value))}
               />
-              <div
-                className={styles.soundLabel}
-                style={{ top: 259 }}
-                role="note"
-                tabIndex={0}
-                data-menu-tooltip="Sound quality selection is not available in the browser version."
-                aria-description="Sound quality selection is not available in the browser version."
-                aria-label="Sound quality unavailable"
-              >
-                {label('Sound quality : <Unavailable>')}
-              </div>
+              {unavailableNote(
+                'Sound quality : <Unavailable>',
+                259,
+                'Sound quality selection is not available in the browser version.',
+                'Sound quality unavailable'
+              )}
               {storageNotice && (
                 <p className={styles.storage} role="status">
                   {storageNotice}
@@ -443,23 +484,12 @@ export function OriginalOptions({
               )}
             </>
           )}
-          {unavailableRows[category] && (
-            <>
-              {unavailableRows[category].map(row => (
-                <div
-                  key={row.text}
-                  className={styles.soundLabel}
-                  style={{ top: row.y }}
-                  role="note"
-                  tabIndex={0}
-                  data-menu-tooltip="This graphics setting is not available in the browser version."
-                  aria-description="This graphics setting is not available in the browser version."
-                  aria-label={row.text}
-                >
-                  {label(row.text)}
-                </div>
-              ))}
-            </>
+          {unavailableRows[category]?.map(row =>
+            unavailableNote(
+              row.text,
+              row.y,
+              'This graphics setting is not available in the browser version.'
+            )
           )}
           <nav aria-label="Options categories">
             {categories.map((text, index) =>

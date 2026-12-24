@@ -1,19 +1,12 @@
 import { reconcileWorldHutSmoke } from './hut-smoke-runtime.ts'
 import { notifyHutOccupancy } from './hut-occupancy-smoke.ts'
-import { buildingFootprintCells, buildingPose } from './building-shapes.ts'
+import { buildingFootprintCells, buildingModel, buildingPose } from './building-shapes.ts'
 import { releaseTasks } from './world-tasks.ts'
 import { sound } from './world-effects.ts'
-import { teamForTribe, tribeForTeam } from './world-types.ts'
-import {
-  addUnit,
-  buildingModel,
-  browserPosition,
-  ensureBuildingDamage,
-  selectionPeople,
-  type Building,
-  type Unit,
-  type World,
-} from './model.ts'
+import { teamForTribe, tribeForTeam, type Building, type Unit, type World } from './world-types.ts'
+import { addUnit } from './world-state.ts'
+import { browserPosition } from './world-coordinates.ts'
+import { selectionPeople } from './selection-runtime.ts'
 import {
   createLivePerson,
   initializeLiveRouteRecovery,
@@ -78,7 +71,7 @@ import {
 } from './building-shapes.ts'
 import { dropCarriedTimber, timberTransfer } from './timber.ts'
 import { stepDismantling, toggleDismantling } from './building-dismantle.ts'
-import { changeBuildingWork } from './building-damage.ts'
+import { changeBuildingWork, ensureBuildingDamage } from './building-damage.ts'
 import { rebuildRestingSlots } from './resting-slots.ts'
 import { initializeIdleApproach, initializePreacherOrder } from './person-idle.ts'
 import { restingCellCollision } from './person-collision.ts'
