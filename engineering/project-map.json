@@ -1166,6 +1166,8 @@
         "app/worship.ts"
       ],
       "researchPaths": [
+        "decomp/research/defeated-ghosts.md",
+        "scripts/check-native-defeated-ghosts.py",
         "decomp/research/world-selector-globes.md",
         "decomp/research/world-selector.md",
         "docs/browser-fullscreen.md",
@@ -1596,6 +1598,7 @@
         "effects.reincarnation"
       ],
       "evidence": [
+        { "path": "decomp/research/defeated-ghosts.md", "heading": "Retirement on the defeat turn" },
         { "path": "decomp/research/world-selector-globes.md", "heading": "Ordinary selector globes" },
         { "path": "decomp/research/world-selector.md", "heading": "Campaign title dispatch and direct access" },
         { "path": "decomp/README.md", "heading": "Campaign interpreter comparison" },
