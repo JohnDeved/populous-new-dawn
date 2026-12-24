@@ -7,10 +7,10 @@ import { fileURLToPath } from 'node:url'
 
 const root = new URL('../../../', import.meta.url)
 const caller = new URL('app/live-building-combat.ts', root).href
-// Only imports changed since 364f33e2. The bytes from `const unsupported =`
-// through EOF still match SHA-256 7b5cc6316886ccbb95fd91e18c535d75d9324aae16cb0a362f5e0b16e860e14e.
+// The grounded Spy dispatch changes the caller outside stepAreaAttack.
+// The ranged handler is byte-identical to 60619279.
 // Keep the full file pinned, including the providers used by stepAreaAttack.
-const expectedCaller = '5859e8de141ebd62de50e97b92c27fdc552a8541f900629ccfd14c656e9e7628'
+const expectedCaller = 'c4254cac606dac90f7a623674443051cd266b7af99a3571b1ff86ed2b5f5d415'
 const raw = readFileSync(fileURLToPath(caller))
 assert.equal(createHash('sha256').update(raw).digest('hex'), expectedCaller)
 let exposures = 0
