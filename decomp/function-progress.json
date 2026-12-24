@@ -4127,21 +4127,31 @@
     },
     {
       "address": "00439a00",
-      "status": "missing",
-      "scope": "Command-13 Spy action on eligible living trees",
+      "status": "partial",
+      "scope": "On-foot Spy command 13 approaches a living tree, keeps its target through Save/Load and requests fire with replanting",
       "sources": [
         "app/command-context.ts",
         "app/live-command.ts",
-        "app/person-order-update.ts"
+        "app/person-orders.ts",
+        "app/live-building-combat.ts",
+        "app/spy-tree-order-policy.ts",
+        "app/spy-tree-sabotage.ts",
+        "app/scenery-fire.ts",
+        "app/world-effects.ts"
       ],
       "evidence": [
         "decomp/generated/00432590.c",
         "decomp/generated/00439a00.c",
+        "decomp/generated/0043bb60.c",
         "decomp/generated/004a7730.c",
         "decomp/generated/004a7b60.c",
-        "engineering/function-audit-p74.md"
+        "decomp/generated/004a7bd0.c",
+        "engineering/function-audit-p74.md",
+        "decomp/research/2026-12-11-spy-scenery-order.md",
+        "tests/spy-tree-sabotage.test.mjs",
+        "scripts/local-render/mission15-spy-tree.mjs"
       ],
-      "limits": "A supplied Spy in authored M10 accepts a public eligible tree click as command 13 but queues only the same ground move as its negative control. A Brave at the same point retains target 108 and gathers wood. No natural playthrough, browser or native execution."
+      "limits": "The Mission 15 UI and stock simulation cover a trained Spy and a single tree. The 0044fe80 search body is absent. Loose-log ranking, link order, the raw cell flag, seated commands, original timing and native pixels remain unverified."
     },
     {
       "address": "00439d30",
@@ -12122,31 +12132,38 @@
     {
       "address": "004d5c70",
       "status": "partial",
-      "scope": "Queue the original player-Shaman state-3 death cue on the authored Mission 15 captive-Lightning path",
+      "scope": "Queue the original player-Shaman state-3 death cue on the authored Mission 15 captive-Lightning path and retain grounded ordinary followers entering state 3 after electrocution",
       "sources": [
         "app/live-people.ts"
       ],
       "evidence": [
         "decomp/generated/004d5c70.c",
-        "tests/mission15-captive-death-cue.test.mjs"
+        "tests/mission15-captive-death-cue.test.mjs",
+        "decomp/research/defeat-registration.md",
+        "scripts/check-native-defeat-registration.py",
+        "tests/defeat-registration.test.mjs"
       ],
-      "limits": "At the captive adapter handoff, the authored turn queues exactly one owner-positioned cue 0x0f. Supplied records distinguish the flags4 exclusions from flags3. The general state-3 initializer, owner restore/delete and field writes, other death routes and actual audio playback are not established."
+      "limits": "At the captive adapter handoff, the authored turn queues exactly one owner-positioned cue 0x0f. Supplied records distinguish the flags4 exclusions from flags3. For the grounded ordinary branch from state 44, the port clears speed, life and target, sets the death flags and retains the registered follower through that visit. The general state-3 initializer, owner restore/delete, other field writes and death routes, airborne or mounted death and actual audio playback are not established."
     },
     {
       "address": "004d5cf0",
       "status": "partial",
-      "scope": "Publish live shaman death and reincarnation consequences",
+      "scope": "Publish live shaman death and reincarnation consequences and defer the grounded electrocuted follower’s kill credit and removal to the next visit",
       "sources": [
         "app/world-turn.ts",
         "app/reincarnation.ts",
-        "app/shaman-death-vfx.ts"
+        "app/shaman-death-vfx.ts",
+        "app/live-people.ts"
       ],
       "evidence": [
         "decomp/generated/004d5cf0.c",
         "decomp/research/shaman-reincarnation-notice.md",
-        "scripts/local-render/shaman-notice.mjs"
+        "scripts/local-render/shaman-notice.mjs",
+        "decomp/research/defeat-registration.md",
+        "scripts/check-native-defeat-registration.py",
+        "tests/defeat-registration.test.mjs"
       ],
-      "limits": "Live ordered death handling maintains per-tribe timers, death presentation and allowed reincarnation for surviving tribes. Native trigger packets, shared counters and original record removal are not fully equivalent."
+      "limits": "Live ordered death handling maintains per-tribe timers, death presentation and allowed reincarnation for surviving tribes. Controlled Mission 13 cases check next-visit credit and removal after grounded state 44, including a changed last attacker and checkpoint continuation. Native trigger packets, shared counters and original record removal are not fully equivalent. Other follower death paths, airborne death and ordinary campaign timing remain outside this comparison."
     },
     {
       "address": "004d60d0",
