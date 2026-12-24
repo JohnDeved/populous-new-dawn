@@ -59,8 +59,18 @@ test('Mission 15 keeps earned Volcano and ordinary Blast after the Prison collap
   assert.equal(prison.hp, 260)
   assert.equal(selectionBuilding(world, nativePosition(world, shaman))?.model, 19)
   assert.equal(spellTargetError(world, 'blast', shaman), null)
+  const trigger = world.shrines.find(shrine => shrine.id === 165)
+  assert.equal(trigger.uses, 0)
   assert.equal(cast(world, 'volcano', shaman), true)
+  // The first Volcano recalls guards toward the Prison. Leave with the same
+  // Move used below, because a Shaman who stands there is killed by turn 1041.
+  selectUnit(world, shaman.id, false)
+  assert.equal(command(world, { x: 105, z: -31 }), true)
+  advance(world, 933)
+  assert.equal(trigger.uses, 1)
+  assert.equal(world.effects.filter(effect => effect.erosion).length, 6)
   advance(world, 1050)
+  assert.equal(trigger.uses, 1)
   assert.equal(prison.hp, 0)
   assert.equal(cast(world, 'blast', livingShaman(world)), true)
 })
