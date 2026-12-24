@@ -2,7 +2,15 @@ import { openGame, settleOpeningMessages } from './browser-game.mjs'
 import { launchOptions } from './local-render/harness.mjs'
 
 export function timberBrowserOptions(browserPath) {
-  return browserPath ? launchOptions(browserPath) : { headless: true, chromiumSandbox: true }
+  if (browserPath) return launchOptions(browserPath)
+  // Keep Playwright's own shell lookup, without its unsafe SwiftShader opt-in.
+  return {
+    headless: true,
+    chromiumSandbox: true,
+    ignoreDefaultArgs: true,
+    args: ['--remote-debugging-pipe'],
+    timeout: 30000,
+  }
 }
 
 // The first Mission 1 notice can arrive after the input mask clears. Finish

@@ -80,10 +80,14 @@ test('the interruption ignores other units and the previous observer runs first'
   assert.equal(world.turn, 3)
 })
 
-test('both browser paths keep sandboxing enabled', () => {
-  assert.deepEqual(timberBrowserOptions(), { headless: true, chromiumSandbox: true })
-  const explicit = timberBrowserOptions('/opt/chrome-headless-shell')
-  assert.equal(explicit.chromiumSandbox, true)
-  assert.equal(explicit.ignoreDefaultArgs, true)
-  assert.deepEqual(explicit.args, ['--remote-debugging-pipe'])
+test('both shells retain the sandbox and only enable the debugging pipe', () => {
+  const bundled = timberBrowserOptions()
+  assert.equal(bundled.headless, true)
+  assert.equal(bundled.chromiumSandbox, true)
+  assert.equal(bundled.ignoreDefaultArgs, true)
+  assert.deepEqual(bundled.args, ['--remote-debugging-pipe'])
+  assert.equal(bundled.executablePath, undefined)
+  const { executablePath, ...explicit } = timberBrowserOptions('/opt/chrome-headless-shell')
+  assert.ok(executablePath.endsWith('chrome-headless-shell'))
+  assert.deepEqual(explicit, bundled)
 })
