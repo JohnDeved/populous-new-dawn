@@ -72,6 +72,11 @@ for (const name of stage.outputs) writeFileSync(join(output, name),
   return { root, repo, base, git, put, run, json }
 }
 
+function expectedPatchHash({ repo, base }, head) {
+  const args = ['diff', '--binary', '--full-index', `${base}..${head}`, '--']
+  return sha(execFileSync('git', args, { cwd: repo }))
+}
+
 function assertNoOverwrite(f) {
   const snapshot = path => Object.fromEntries(readdirSync(path, { withFileTypes: true }).flatMap(entry => {
     const child = join(path, entry.name)
@@ -153,7 +158,7 @@ test(`actual M6 runner preserves ${boundedEarlyCamp ? '2 v2 / 17 v1 opt-in' : '1
     assert.deepEqual(descriptor.original, { sha256: sha(originals[index + 1]), bytes: originals[index + 1].length })
   }
   const head = f.git('rev-parse', 'HEAD'), expected = {
-    expectedHead: head, expectedDiffSha256: sha(execFileSync('git', ['diff', '--binary', '--full-index', `${f.base}..${head}`, '--'], { cwd: f.repo })),
+    expectedHead: head, expectedDiffSha256: expectedPatchHash(f, head),
     expectedSources: [{ path: 'fixture-change.txt', sha256: sha(readFileSync(join(f.repo, 'fixture-change.txt'))) }],
     expectedReceipts: [], expectedReviews: [{ path: reviewPath, sha256: entry.bundleSha256 }],
   }

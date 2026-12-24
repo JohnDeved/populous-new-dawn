@@ -93,10 +93,16 @@ function deletionFixture() {
   return { root, repo, bundle, base }
 }
 
+function expectedPatch(repo, base, head) {
+  return execFileSync('git', ['diff', '--binary', '--full-index', `${base}..${head}`, '--'], {
+    cwd: repo,
+  })
+}
+
 function expectedIdentity(repo, base) {
   const head = run(repo, 'git', 'rev-parse', 'HEAD'),
     content = readFileSync(join(repo, 'source.txt')),
-    diff = execFileSync('git', ['diff', '--binary', '--full-index', `${base}..${head}`, '--'], { cwd: repo }),
+    diff = expectedPatch(repo, base, head),
     receiptPath = 'work/orchestration/task/receipt.json',
     receipt = readFileSync(join(repo, receiptPath), 'utf8'),
     copiedReceipt = receipt.replaceAll(repo, '<SOURCE_ROOT>').replaceAll(homedir(), '<HOME>')
@@ -111,9 +117,7 @@ function expectedIdentity(repo, base) {
 test('bundle fingerprints use full object IDs regardless of local abbreviation width', () => {
   const { root, repo, bundle, base } = fixture()
   try {
-    const patch = execFileSync('git', ['diff', '--binary', '--full-index', `${base}..HEAD`, '--'], {
-      cwd: repo,
-    })
+    const patch = expectedPatch(repo, base, 'HEAD')
     for (const width of ['8', '9']) {
       run(repo, 'git', 'config', 'core.abbrev', width)
       const output = bundle + width
@@ -439,7 +443,7 @@ test('tracked deletion has an explicit expected deletion identity and rejects ta
       state: 'deleted',
     })
     const head = run(repo, 'git', 'rev-parse', 'HEAD'),
-      diff = execFileSync('git', ['diff', '--binary', '--full-index', `${base}..${head}`, '--'], { cwd: repo }),
+      diff = expectedPatch(repo, base, head),
       expected = {
         expectedHead: head,
         expectedDiffSha256: sha(diff),
