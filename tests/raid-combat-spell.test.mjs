@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { withCampaignTribe } from '../app/campaign-runtime.ts'
+import { stepComputerTasks } from '../app/computer-runtime.ts'
 import { createGameStore, migrateCheckpoint } from '../app/game-store.ts'
+import { createLivePerson, registerLivePerson } from '../app/live-people.ts'
 import { missionData } from '../app/mission-data.ts'
-import { addUnit, tick } from '../app/model.ts'
+import { addUnit, createWorld, tick } from '../app/model.ts'
 import { nativeCellPoint } from '../app/world-coordinates.ts'
 
 const raid = w => w.campaignAIs[2].tasks.find(t => t.flags & 1 && t.type === 20)
@@ -50,7 +53,10 @@ test('Mission 7 keeps Lightning until combat and spends it once on a new crowd a
 
   // The first group dispersed. Supply a fresh target before the fourth visit.
   const dispersed = migrateCheckpoint(structuredClone(w))
-  for (let i = 0; i < 6; i++) addUnit(w, 'blue', 'brave', point)
+  const fresh = Array.from({ length: 6 }, () => addUnit(w, 'blue', 'brave', point).id)
+  const {
+    2: { mana },
+  } = w.manaTribes
   assert.ok(await store.saveCheckpoint(false))
   const restored = createGameStore(io)
   assert.ok(await restored.restoreCheckpoint())
@@ -59,8 +65,8 @@ test('Mission 7 keeps Lightning until combat and spends it once on a new crowd a
   advance(dispersed, 1299)
   assert.equal(raid(dispersed).attackVisits, 128)
   assert.equal(dispersed.spellCasts[2][3], 0)
+  assert.equal(dispersed.manaTribes[2].mana, mana)
   assert.deepEqual(raid(dispersed).spells, [3, 0, 0])
-  const mana = w.manaTribes[2].mana
   for (const world of [w, restored.getWorld()]) {
     assert.equal(world.turn, 1298)
     advance(world, 1299)
@@ -72,7 +78,141 @@ test('Mission 7 keeps Lightning until combat and spends it once on a new crowd a
       bolts(world).map(p => [p.caster, p.phase]),
       [[shaman.id, 'windup']]
     )
+    advance(world, 1309)
+    for (const id of fresh) assert.ok(world.units.find(u => u.id === id).hp < 50)
     advance(world, 1325)
     assert.equal(world.spellCasts[2][3], 1)
+  }
+})
+
+// Isolate one combat visit using the supplied member, counter and payload
+// from the 0x4cb400 → 0x4ce2c0 comparison in #1756.
+function visit({
+  spells = [3, 0, 0],
+  assignment = 1,
+  state = 17,
+  mana = 80000,
+  count = 128,
+  flags2 = 0,
+  flags7f = 0,
+  stock = 0,
+  blocked = false,
+  retreat = 0,
+  phase = 16,
+  dx = -2,
+  shift = 0,
+} = {}) {
+  const w = createWorld(7)
+  const { 2: ai } = w.campaignAIs
+  const shaman = w.units.find(u => u.team === 'yellow' && u.kind === 'shaman')
+  const { 4: target } = missionData(7).level.markers
+  const center = offset => {
+    const { x, z } = nativeCellPoint(target + offset)
+    return { x: x + 1, z: z - 1 }
+  }
+  Object.assign(shaman, center(dx))
+  for (let i = 0; i < 6; i++) addUnit(w, 'blue', 'brave', center(shift))
+  ai.tasks.forEach(t => (t.flags = 0))
+  const [task] = ai.tasks
+  Object.assign(task, {
+    flags: 1,
+    type: 20,
+    phase,
+    target,
+    origin: target,
+    spells,
+    spellMarker: phase === 6 ? 4 : -1,
+    attackVisits: count === null ? undefined : count - 1,
+    elapsed: 31,
+    fallback: 18,
+    requested: 7,
+    extra: 100,
+    retreatPercent: retreat,
+    members: [shaman.id],
+  })
+  ai.cursor = 0
+  w.manaTribes[2].mana = mana
+  w.manaWorld.spells[2].stocks[3] = stock
+  shaman.native = createLivePerson(w, shaman)
+  Object.assign(shaman.native, { state, computerAssignment: assignment, flags2 })
+  shaman.nativeFlags7f = flags7f
+  registerLivePerson(w, shaman.native)
+  if (blocked) {
+    ai.flags |= 0x40000
+    w.castingTribes[2].spells[3].used = 255
+  }
+  const {
+    2: { available },
+  } = w.manaTribes
+  withCampaignTribe(w, 2, () => stepComputerTasks(w, 2))
+  assert.equal(task.attackVisits, count ?? undefined)
+  return {
+    task,
+    cost: available - w.manaTribes[2].available,
+    stock: w.manaWorld.spells[2].stocks[3],
+    casts: w.projectiles.map(p => [p.spell, p.target]),
+  }
+}
+
+test('only an eligible assigned combat Shaman checks the spell on a fourth visit', () => {
+  for (const control of [
+    { assignment: 0 },
+    { assignment: 2 },
+    { flags2: 1, mana: 0 },
+    { flags7f: 1, mana: 0 },
+    { state: 22 },
+    { count: 127 },
+    { count: null },
+  ]) {
+    const { task, cost, casts } = visit(control)
+    assert.deepEqual([cost, casts, task.spells], [0, [], [3, 0, 0]], JSON.stringify(control))
+  }
+  for (const state of [17, 25, 29]) {
+    const { task, cost, casts } = visit({ state, flags7f: 128 })
+    assert.equal(task.elapsed, 31)
+    assert.deepEqual(casts, [['lightning', { x: state === 17 ? 71 : 69, z: -107 }]])
+    assert.equal(cost, 80000)
+  }
+  const retreat = visit({ retreat: 100 })
+  assert.equal(retreat.task.phase, 6)
+  assert.deepEqual([retreat.cost, retreat.task.spells], [80000, [0, 0, 0]])
+})
+
+test('lack of funds drops only the first selected combat slot before readiness or cadence', () => {
+  for (const control of [{ count: 127 }, { state: 22 }, { flags2: 2 }]) {
+    const { task, cost, casts } = visit({ ...control, mana: 79999, spells: [3, 2, 3] })
+    assert.deepEqual([cost, casts, task.spells], [0, [], [0, 2, 3]])
+  }
+  const staging = visit({ phase: 6, mana: 79999 })
+  assert.deepEqual(staging.task.spells, [3, 0, 0])
+  const free = visit({ mana: 0, stock: 1 })
+  assert.deepEqual(
+    [free.cost, free.stock, free.task.spells, free.casts.length],
+    [0, 0, [0, 0, 0], 1]
+  )
+  for (const [spells, blocked, remaining, price] of [
+    [[3, 3, 2], false, [0, 3, 2], 80000],
+    [[6, 19, 3], false, [6, 19, 0], 80000],
+    [[3, 2, 0], true, [3, 0, 0], 10000],
+  ]) {
+    const { task, cost, casts } = visit({ spells, blocked })
+    assert.deepEqual([cost, casts.length, task.spells], [price, 1, remaining])
+  }
+})
+
+test('a range miss redirects the raid only if the original center was in range', () => {
+  // At these three heights the original checks the marker, then the
+  // selected Blast cell four coordinate units east if the marker is in range.
+  for (const [dx, target, price] of [
+    [-14, 25166, 0],
+    [-10, 25170, 0],
+    [-8, 25166, 10000],
+  ]) {
+    const { task, cost, casts } = visit({ spells: [2, 0, 0], dx, shift: 4 })
+    assert.equal(task.phase, 16)
+    assert.equal(task.target, target)
+    assert.equal(cost, price)
+    assert.deepEqual(task.spells, [price ? 0 : 2, 0, 0])
+    assert.deepEqual(casts, price ? [['blast', { x: 75, z: -107 }]] : [])
   }
 })
