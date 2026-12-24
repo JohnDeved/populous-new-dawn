@@ -564,6 +564,9 @@ try {
     }),
     { x: 0xcd00, y: 0x6100 }
   )
+  // Accessible text precedes the measured panel tiles and visible glyphs.
+  const guidance = await assertComposedRect(page, 644, 1440, 1000)
+  assert.ok(guidance.layout.popup)
   await page.screenshot({ path: resolve(output, 'message-644-authored.png') })
   await positioned.getByRole('button', { name: 'Dismiss campaign message', exact: true }).click()
   assert.equal(await currentMessage(page, 644), null)
@@ -574,6 +577,8 @@ try {
 
   await instruction.locator('summary').click()
   await page.getByText(tornadoInstruction, { exact: true }).waitFor()
+  const reminder = await assertComposedRect(page, 642, 1440, 1000)
+  assert.ok(reminder.layout.popup)
   await page.screenshot({ path: resolve(output, 'message-642-authored.png') })
 
   assert.deepEqual(errors, [])
