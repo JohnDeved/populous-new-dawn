@@ -1030,6 +1030,76 @@ test('Tornado building wood owners select their standalone portable regression w
     assert.deepEqual(unknown.feedback.command, ['npm', 'test'])
   }))
 
+test('Firewarrior firing inputs select one portable comparison and preserve conservative routing', () =>
+  withRepo(repo => {
+    const caller = 'app/live-building-combat.ts'
+    const helper = 'app/world-rules.ts'
+    const comparison = 'tests/firewarrior-firing-phase.test.mjs'
+    const inputs = [
+      comparison,
+      'decomp/research/firewarrior-firing-phase/port.mjs',
+      'decomp/research/firewarrior-firing-phase/owned-projection.json',
+      'tests/fixtures/firewarrior-firing-phase-input.json',
+      'tests/fixtures/firewarrior-firing-phase-native.json',
+    ]
+    const check = JSON.parse(readFileSync(join(ROOT, 'engineering/checks.json'))).checks.find(
+      item => item.id === 'firewarrior-firing-phase-portable'
+    )
+    assert.ok(check)
+    assert.equal(check.kind, 'portable')
+    assert.equal(check.automation, 'safe')
+    assert.deepEqual(check.triggerPaths, [caller, ...inputs])
+    assert.deepEqual(check.inputs, [
+      ...inputs,
+      'app',
+      'package.json',
+      'pnpm-lock.yaml',
+      'package-lock.json',
+    ])
+    assert.deepEqual(check.sideEffects, [])
+
+    const manifest = JSON.parse(readFileSync(join(repo, 'engineering/checks.json')))
+    manifest.checks.push(check)
+    put(repo, 'engineering/checks.json', manifest)
+    const mapping = JSON.parse(readFileSync(join(repo, 'engineering/project-map.json')))
+    mapping.subsystems[0].implementationPaths.push(caller, helper)
+    put(repo, 'engineering/project-map.json', mapping)
+    for (const path of [caller, helper, ...inputs, 'pnpm-lock.yaml', 'package-lock.json'])
+      put(repo, path, '// fixture\n')
+    run(repo, 'git', 'add', '.')
+    run(repo, 'git', 'commit', '-qm', 'Firewarrior firing inputs')
+
+    // Fingerprinting the whole app must not make every app edit a trigger.
+    appendFileSync(join(repo, helper), '// driver helper only\n')
+    assert.ok(!planChanges(repo).checks.some(item => item.id === check.id))
+    put(repo, helper, '// fixture\n')
+    appendFileSync(join(repo, caller), '// import change\n')
+    const focused = planChanges(repo)
+    const selected = focused.checks.find(item => item.id === check.id)
+    assert.deepEqual(selected?.command, ['node', '--test', comparison])
+    assert.equal(focused.feedback.scope, 'focused')
+    assert.ok(focused.feedback.command.includes(comparison))
+    for (const id of ['portable', 'native', 'production-build', 'repository-check'])
+      assert.ok(
+        focused.checks.some(item => item.id === id),
+        id
+      )
+
+    for (const path of inputs) appendFileSync(join(repo, path), '// changed\n')
+    const full = planChanges(repo)
+    const matches = full.checks.filter(item => item.id === check.id)
+    assert.equal(matches.length, 1)
+    assert.deepEqual(
+      matches[0].reasons,
+      [caller, ...inputs].sort().map(path => `explicit check trigger changed: ${path}`)
+    )
+    assert.deepEqual(full.unknownPaths, [...inputs].sort())
+    assert.deepEqual(full.feedback.command, ['npm', 'test'])
+    assert.equal(full.feedback.fullVerificationRequired, true)
+    assert.equal(full.feedback.finalGate, false)
+    assert.equal(full.executesChecks, false)
+  }))
+
 test('native UI checker changes select focused regressions without losing workflow gates', () =>
   withRepo(repo => {
     const check = JSON.parse(readFileSync(join(ROOT, 'engineering/checks.json'))).checks
