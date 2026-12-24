@@ -3,6 +3,7 @@ import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { runInNewContext } from 'node:vm'
 import { createStartedWorld } from './level-start-fixture.mjs'
 import { interruptFlyby } from '../app/flyby.ts'
 import { dismantleBuilding } from '../app/live-building-entry.ts'
@@ -14,10 +15,75 @@ import {
 import {
   assertReplacement,
   assertCompletion,
+  buildingDesktopReady,
   buildingPanelIdentityLimitMs,
   finishBuildingPanelIdentity,
 } from '../scripts/tutorial-browser/building-panel-identity.mjs'
 import { browserCapMs } from '../scripts/tutorial-browser/scenario-policy.mjs'
+
+// Exercise the actual serialized predicate without rendering or forcing a resize.
+function desktopFixture() {
+  const world = { paused: true, turn: 53, inputMask: 0 }
+  const canvas = { width: 1240, height: 1000, isConnected: true }
+  const render = { frame: 17 }
+  const scene = {
+    world,
+    isCurrent: () => true,
+    renderer: { domElement: canvas, info: { render } },
+  }
+  const window = {
+    innerWidth: 1440,
+    innerHeight: 1000,
+    testSceneRef: { current: scene },
+    testStore: { getWorld: () => world },
+  }
+  const shell = { scale: '2' }
+  const context = {
+    window,
+    document: { querySelector: selector => selector === '.game-shell' ? shell : null },
+    getComputedStyle: node => ({
+      getPropertyValue: name => name === '--hud-scale' ? node.scale : '',
+    }),
+    paused: { scene, world, turn: world.turn, frame: 16 },
+  }
+  const ready = () => runInNewContext(`(${buildingDesktopReady.toString()})(paused)`, context)
+  return { ready, window, world, scene, canvas, render, shell }
+}
+
+test('building startup waits for the full desktop, HUD, canvas and a subsequent frame', () => {
+  const { ready, window, canvas, shell, render } = desktopFixture()
+  for (const [object, key, value] of [
+    [window, 'innerWidth', 960],
+    [window, 'innerHeight', 540],
+    [shell, 'scale', '1'],
+    [canvas, 'width', 860],
+    [canvas, 'height', 540],
+    [canvas, 'isConnected', false],
+    [render, 'frame', 16],
+  ]) {
+    const saved = object[key]
+    object[key] = value
+    assert.equal(ready(), false, key)
+    object[key] = saved
+    assert.equal(ready(), true)
+  }
+})
+
+test('building startup rejects a replaced or advancing scene even at the correct size', () => {
+  for (const change of [
+    ({ window, scene }) => { window.testSceneRef.current = { ...scene } },
+    ({ window, world }) => { window.testStore.getWorld = () => ({ ...world }) },
+    ({ scene, world }) => { scene.world = { ...world } },
+    ({ scene }) => { scene.isCurrent = () => false },
+    ({ world }) => { world.paused = false },
+    ({ world }) => { world.inputMask = 1 },
+    ({ world }) => { world.turn++ },
+  ]) {
+    const fixture = desktopFixture()
+    change(fixture)
+    assert.throws(fixture.ready, /Paused building scene changed/)
+  }
+})
 
 test('hosted fixture uses actual allocation, admission and phased worker dismantling without disabling world callbacks', () => {
   const world = createStartedWorld()

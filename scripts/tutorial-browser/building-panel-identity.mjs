@@ -13,6 +13,32 @@ import { observeBuildingPanelPointerTarget } from './building-panel-pointer-targ
 // enclosing Tutorial browser still has its unchanged 240-second total cap.
 export const buildingPanelIdentityLimitMs = 45000
 
+// Serialized for Playwright. Wait for the ordinary resize observers and renderer
+// before supplying the fixture. A different paused world must never qualify.
+export function buildingDesktopReady({ scene, world, turn, frame }) {
+  if (
+    window.testSceneRef.current !== scene ||
+    window.testStore.getWorld() !== world ||
+    scene.world !== world ||
+    !scene.isCurrent() ||
+    !world.paused ||
+    world.inputMask ||
+    world.turn !== turn
+  )
+    throw Error('Paused building scene changed during desktop restoration')
+  const canvas = scene.renderer.domElement
+  const shell = document.querySelector('.game-shell')
+  return (
+    window.innerWidth === 1440 &&
+    window.innerHeight === 1000 &&
+    Number(getComputedStyle(shell).getPropertyValue('--hud-scale')) === 2 &&
+    canvas.isConnected &&
+    canvas.width === 1240 &&
+    canvas.height === 1000 &&
+    scene.renderer.info.render.frame > frame
+  )
+}
+
 export function assertReplacement(report) {
   assert.equal(report.oldHp, 0)
   assert.equal(report.samePanel, true)
@@ -99,7 +125,8 @@ export async function settleBuildingRestorePair(first, second) {
 
 export default async function buildingPanelIdentity({ browser, url, output }) {
   const context = await browser.newContext({
-    viewport: { width: 1440, height: 1000 },
+    // Startup only. All building interactions and captures use the full desktop.
+    viewport: { width: 960, height: 540 },
     deviceScaleFactor: 1,
   })
   const timing = createStageTiming()
@@ -174,17 +201,39 @@ export default async function buildingPanelIdentity({ browser, url, output }) {
     })
     timing.mark('startup:ready')
     await button('Pause game').click()
-    await page.waitForFunction(() => window.testStore.getWorld().paused)
-    report.setup = await page.evaluate(() => {
+    const paused = await page.waitForFunction(() => {
+      const world = window.testStore.getWorld()
+      if (!world.paused) return false
       const scene = window.testSceneRef.current
+      if (
+        scene !== window.testScene || scene.world !== world || !scene.isCurrent() ||
+        world.inputMask || window.innerWidth !== 960 || window.innerHeight !== 540
+      )
+        throw Error('Expected the current paused building scene before desktop restoration')
+      return { world, scene, turn: world.turn, frame: scene.renderer.info.render.frame }
+    })
+    timing.mark('desktop:restore')
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    await page.waitForFunction(buildingDesktopReady, paused)
+    timing.mark('desktop:restored')
+    report.setup = await page.evaluate(({ scene, world, turn, frame }) => {
+      if (window.testSceneRef.current !== scene || window.testStore.getWorld() !== world ||
+          scene.world !== world || world.turn !== turn)
+        throw Error('Building scene changed before allocation')
       window.buildingIdentity = window.__pndBuildingPanelFixture.createBoundary(scene)
       const gl = scene.renderer.getContext(),
         debug = gl.getExtension('WEBGL_debug_renderer_info')
       return {
         id: window.buildingIdentity.old.id,
+        desktop: {
+          viewport: [window.innerWidth, window.innerHeight],
+          canvas: [scene.renderer.domElement.width, scene.renderer.domElement.height],
+          turn, frameBefore: frame, frameAfter: scene.renderer.info.render.frame,
+        },
         renderer: gl.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER),
       }
-    })
+    }, paused)
+    await paused.dispose()
     await page.waitForFunction(() =>
       window.testSceneRef.current.buildingMeshes.has(window.buildingIdentity.old.id)
     )
