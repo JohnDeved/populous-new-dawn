@@ -34,6 +34,7 @@
   "app/building-validity.ts",
   "app/building-work.ts",
   "app/building-workers.ts",
+  "app/call-to-arms.ts",
   "app/camera-input.ts",
   "app/camera-motion.ts",
   "app/camera-view.ts",
