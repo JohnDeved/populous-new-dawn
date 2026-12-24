@@ -60,7 +60,7 @@ original host gives a longest process of 553.1 seconds. Spreading the total
 evenly per file gives 548.7 seconds. Both estimates assume a file's measured
 duration transfers to another host. Only A ran on GitHub in this comparison.
 
-## What moves when one file changes?
+## What moves when files change?
 
 I replayed placements on later successful merges with the original weights.
 New or changed files get the fallback cost. The last column keeps each
@@ -73,6 +73,8 @@ on the lightest remaining shards.
 | [One addition in #1654](https://github.com/JohnDeved/populous-new-dawn/actions/runs/51513605923) | 671 | 465 | 0 |
 | [One edit in #1661](https://github.com/JohnDeved/populous-new-dawn/actions/runs/51519314749) | 0 | 740 | 1 |
 | [One edit in #1682](https://github.com/JohnDeved/populous-new-dawn/actions/runs/51523108952) | 0 | 984 | 2 |
+| [One addition and one edit in #1695](https://github.com/JohnDeved/populous-new-dawn/actions/runs/51526471165) | 1,171 | 712 | 2 |
+| [Four edits in #1709](https://github.com/JohnDeved/populous-new-dawn/actions/runs/51536798764) | 0 | 915 | 2 |
 
 Each cell counts unchanged files that moved since the previous merge under
 the same method. Paths added or edited after training can still move in the
@@ -83,6 +85,36 @@ Weights can go stale. After [the PNG reader optimization](https://github.com/Joh
 in #1682, the unchanged `integration-composed-spells.test.mjs` reported
 26.7 seconds versus 67.8 in #1661. A file hash alone cannot detect a change
 in the cost of a dependency.
+
+## How much does runner speed matter?
+
+I checked the [next six successful merges after #1654](https://github.com/JohnDeved/populous-new-dawn/issues/1422#issuecomment-8026309543).
+Each layout covered every file once, including nine without summaries per run.
+Across those transitions A moved 1,171 unchanged files. Recomputing B moved
+3,351. Keeping each matching file on its original B shard reduced that count
+to seven. A file can count again on a later transition.
+
+The table shows how much shorter the longest test process **would be**
+under B, in seconds. A negative value means B would take longer.
+Only A ran on these GitHub workers.
+
+| Assumption | Median reduction | Range | B faster |
+| --- | ---: | ---: | ---: |
+| Keep unreported time on each worker | 102.0 | 68.3 to 224.4 | 6 of 6 |
+| Spread unreported time per file in both A and B | 88.0 | 60.5 to 217.4 | 6 of 6 |
+| Adjust moved durations using #1653 as a reference | 19.9 | −190.3 to 211.2 | 4 of 6 |
+| Adjust using a single local machine as a reference | 6.4 | −50.9 to 156.5 | 3 of 6 |
+
+For the last two rows, keep unreported time on each worker. For each
+worker take the median ratio of its reported file times to matching reference
+times. Multiply a moved duration by the destination ratio divided by the
+source ratio. The local reference uses 1,251 positive passing summaries
+from the first A pass and never influences placement.
+
+For example, #1661 took 685.8 seconds. Moving its file times unchanged
+predicts 617.5 seconds, but adjusting against the local reference predicts
+736.7 seconds. These ratios mix runner speed, workload, dependencies and
+contention. The direction of the estimate depends on the assumptions.
 
 ## Local comparison
 
