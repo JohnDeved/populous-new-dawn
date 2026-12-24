@@ -42,8 +42,28 @@ files (427.850728 ms each). Round to whole nanoseconds.
   Restore the original sorted order within each shard. The predicted loads
   are all about 618 seconds. These estimates use the training sample itself.
 
-Run A, B, B, A on one isolated Linux machine, one shard at a time. Reverse
-the order of each arm's shards for its repeat. Keep the existing runner's
+The [replay snippet](https://github.com/JohnDeved/populous-new-dawn/pull/1672#issuecomment-8021229881)
+preserves the exact assignments and their checksums after the archives expire.
+
+## Estimate on a second hosted run
+
+[Run 51511228190](https://github.com/JohnDeved/populous-new-dawn/actions/runs/51511228190)
+changed only two guide files. Its test inventory, input fingerprint and
+concurrency matched the first run. Shard 2 finished its tests last this time.
+The longest process took 596.7 seconds, down from 776.1 with the **same**
+assignment. The range of setup times was 44–53 seconds.
+
+Keeping B fixed, sum the second run's available summaries by their new
+shards. Add back the difference between process time and summary time,
+including the nine unreported files. Keeping that difference on each
+original host gives a longest process of 553.1 seconds. Spreading the total
+evenly per file gives 548.7 seconds. Both estimates assume a file's measured
+duration transfers to another host. Only A ran on GitHub in this comparison.
+
+## Local comparison
+
+Run A, B, B, A on the same Linux machine, one shard at a time. Reverse the
+order of each assignment's shards for its repeat. Keep the existing runner's
 `shared-helper-drift` decision and file concurrency of one throughout.
 Measure setup separately. Compare the longest of the four observed test
 processes in each pass and check every file and test outcome before drawing
