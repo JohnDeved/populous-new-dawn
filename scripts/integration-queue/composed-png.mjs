@@ -51,20 +51,44 @@ export function decodeComposedPng(bytes, { width, height, maxWidth = 1440, maxHe
   const inflated = inflateSync(compressed, { maxOutputLength: expected, info: true })
   assert.equal(inflated.engine.bytesWritten, compressed.length, 'PNG trailing compressed bytes')
   assert.equal(inflated.buffer.length, expected)
-  const raw = inflated.buffer, decoded = new Uint8Array(h * stride), rgba = new Uint8Array(w * h * 4)
+  const raw = inflated.buffer, decoded = new Uint8Array(h * stride)
   const paeth = (a, b, c) => { const p = a + b - c, x = Math.abs(p - a), y = Math.abs(p - b), z = Math.abs(p - c); return x <= y && x <= z ? a : y <= z ? b : c }
   for (let y = 0; y < h; y++) {
-    const filter = raw[y * (stride + 1)]; assert.ok(filter <= 4)
+    const row = y * stride
+    const filterOffset = y * (stride + 1)
+    const filter = raw[filterOffset]
+    assert.ok(filter <= 4)
+    const start = filterOffset + 1
+    if (filter === 0) {
+      decoded.set(raw.subarray(start, start + stride), row)
+      continue
+    }
     for (let x = 0; x < stride; x++) {
-      const i = y * stride + x, a = x >= channels ? decoded[i - channels] : 0,
-        b = y ? decoded[i - stride] : 0, c = y && x >= channels ? decoded[i - stride - channels] : 0
-      decoded[i] = (raw[y * (stride + 1) + 1 + x] + [0, a, b, (a + b) >> 1, paeth(a, b, c)][filter]) & 255
+      const i = row + x
+      const left = x >= channels ? decoded[i - channels] : 0
+      const above = y ? decoded[i - stride] : 0
+      let predictor = left
+      if (filter === 2) predictor = above
+      else if (filter === 3) predictor = (left + above) >> 1
+      else if (filter === 4) {
+        const upperLeft = y && x >= channels ? decoded[i - stride - channels] : 0
+        predictor = paeth(left, above, upperLeft)
+      }
+      decoded[i] = (raw[start + x] + predictor) & 255
+    }
+  }
+  // Four-channel rows already have the requested layout in a fresh buffer.
+  const rgba = channels === 4 ? decoded : new Uint8Array(w * h * 4)
+  if (channels === 3) {
+    for (let src = 0, dst = 0; src < decoded.length; src += 3, dst += 4) {
+      rgba[dst] = decoded[src]
+      rgba[dst + 1] = decoded[src + 1]
+      rgba[dst + 2] = decoded[src + 2]
+      rgba[dst + 3] = 255
     }
   }
   const colors = new Set()
-  for (let p = 0; p < w * h; p++) {
-    const j = p * channels, i = p * 4
-    rgba.set([decoded[j], decoded[j + 1], decoded[j + 2], channels === 4 ? decoded[j + 3] : 255], i)
+  for (let i = 0; i < rgba.length; i += 4) {
     if (rgba[i + 3]) colors.add((rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2])
   }
   return { width: w, height: h, rgba, opaqueColors: colors.size, sha256: createHash('sha256').update(bytes).digest('hex') }
