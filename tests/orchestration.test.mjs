@@ -1136,6 +1136,93 @@ test('Firewarrior firing inputs select one portable comparison and preserve cons
     assert.equal(full.executesChecks, false)
   }))
 
+test('local-render driver edits add one offline check without narrowing verification', () =>
+  withRepo(repo => {
+    const driver = 'scripts/local-render/harness.mjs'
+    const suites = [
+      'tests/local-render-harness.test.mjs',
+      'tests/local-render-introduction.test.mjs',
+    ]
+    const triggers = [driver, ...suites]
+    const manifestPath = 'engineering/checks.json'
+    const check = JSON.parse(readFileSync(join(ROOT, manifestPath))).checks.find(
+      item => item.id === 'local-render-harness-tests'
+    )
+    assert.ok(check)
+    assert.equal(check.kind, 'portable')
+    assert.equal(checkAutomation(check), null)
+    assert.deepEqual(check.triggerPaths, triggers)
+    assert.deepEqual([check.executable, ...check.args], ['node', '--test', ...suites])
+
+    const helpers = [
+      'scripts/browser-new-game.mjs',
+      'scripts/local-render/checkpoint-observer.mjs',
+      'scripts/local-render/owned-profile.mjs',
+      'scripts/orchestration/dependency-profile.mjs',
+    ]
+    const locks = ['pnpm-lock.yaml', 'package-lock.json', 'pnpm-workspace.yaml']
+    for (const input of [driver, ...helpers, 'app', 'tests', 'package.json', ...locks])
+      assert.ok(check.inputs.includes(input), input)
+    for (const path of [...triggers, ...helpers, ...locks]) put(repo, path, '// fixture\n')
+    run(repo, 'git', 'add', '.')
+    run(repo, 'git', 'commit', '-qm', 'driver fixtures')
+
+    const edits = [
+      ...triggers.map(path => [path]),
+      [driver, suites[1]],
+      triggers,
+      ['app/a.ts', 'tests/a.test.mjs', helpers[2]],
+    ]
+    const snapshot = paths => {
+      const original = paths.map(path => readFileSync(join(repo, path), 'utf8'))
+      for (const path of paths) appendFileSync(join(repo, path), '// changed\n')
+      const plan = planChanges(repo)
+      paths.forEach((path, i) => put(repo, path, original[i]))
+      return plan
+    }
+    const before = edits.map(snapshot)
+    const manifest = JSON.parse(readFileSync(join(repo, manifestPath)))
+    manifest.checks.push(check)
+    put(repo, manifestPath, manifest)
+    run(repo, 'git', 'commit', '-qam', 'add driver check')
+
+    for (const [i, paths] of edits.entries()) {
+      const plan = snapshot(paths)
+      const matched = paths.filter(path => triggers.includes(path))
+      const added = plan.checks.filter(item => item.id === check.id)
+      assert.equal(added.length, matched.length ? 1 : 0)
+      if (matched.length) {
+        assert.deepEqual(added[0].command, ['node', '--test', ...suites])
+        assert.deepEqual(
+          added[0].reasons,
+          matched.toSorted().map(path => `explicit check trigger changed: ${path}`)
+        )
+      }
+      assert.deepEqual(
+        plan.checks.filter(item => item.id !== check.id),
+        before[i].checks
+      )
+      assert.deepEqual(plan.unknownPaths, before[i].unknownPaths)
+      assert.deepEqual(plan.affectedSubsystems, before[i].affectedSubsystems)
+      assert.equal(plan.executesChecks, false)
+      if (matched.length && plan.feedback.scope === 'focused')
+        assert.deepEqual(plan.feedback.command, ['npm', 'run', 'test:focus', '--', ...suites])
+      else assert.deepEqual(plan.feedback, before[i].feedback)
+      assert.equal(plan.feedback.scope, before[i].feedback.scope)
+      assert.equal(plan.feedback.fullVerificationRequired, true)
+      assert.equal(plan.feedback.finalGate, false)
+    }
+
+    // The test directory stays a valid fingerprint input even if a suite moves.
+    rmSync(join(repo, suites[0]))
+    assert.deepEqual(planChanges(repo).feedback.command, ['npm', 'test'])
+    put(repo, suites[0], '// fixture\n')
+    run(repo, 'git', 'mv', suites[1], 'tests/moved.test.mjs')
+    const renamed = planChanges(repo)
+    assert.ok(renamed.changes.some(change => change.endpoint === 'from'))
+    assert.deepEqual(renamed.feedback.command, ['npm', 'test'])
+  }))
+
 test('native UI checker changes select focused regressions without losing workflow gates', () =>
   withRepo(repo => {
     const check = JSON.parse(readFileSync(join(ROOT, 'engineering/checks.json'))).checks

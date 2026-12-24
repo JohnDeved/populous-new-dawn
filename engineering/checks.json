@@ -1222,6 +1222,52 @@
       "expected": { "exitCode": 0, "artifacts": [] }
     },
     {
+      "id": "local-render-harness-tests",
+      "kind": "portable",
+      "automation": "safe",
+      "purpose": "Check the local browser driver and introduction handling offline.",
+      "coveredBehavior": [
+        "Launch constraints, source identity, startup, cancellation and cleanup",
+        "Introduction notices, click confirmation, deadlines and unlock"
+      ],
+      "knownLimits": [
+        "Uses supplied browser controls and model observations. Affected rendered routes still require real browser evidence.",
+        "The tests directory binds both suites even across renames. Only the three explicit paths trigger this check."
+      ],
+      "executable": "node",
+      "args": [
+        "--test",
+        "tests/local-render-harness.test.mjs",
+        "tests/local-render-introduction.test.mjs"
+      ],
+      "cwd": ".",
+      "env": [],
+      "triggerPaths": [
+        "scripts/local-render/harness.mjs",
+        "tests/local-render-harness.test.mjs",
+        "tests/local-render-introduction.test.mjs"
+      ],
+      "inputs": [
+        "scripts/local-render/harness.mjs",
+        "scripts/browser-new-game.mjs",
+        "scripts/local-render/checkpoint-observer.mjs",
+        "scripts/local-render/owned-profile.mjs",
+        "scripts/orchestration/dependency-profile.mjs",
+        "app",
+        "tests",
+        "package.json",
+        "pnpm-lock.yaml",
+        "package-lock.json",
+        "pnpm-workspace.yaml"
+      ],
+      "prerequisites": ["Maintained Node.js 24 toolchain", "Installed project dependencies", "Git"],
+      "sideEffects": [
+        "Creates and removes a temporary Git repository for source identity tests. No browser, server, network or real profile."
+      ],
+      "resources": [],
+      "expected": { "exitCode": 0, "artifacts": [] }
+    },
+    {
       "id": "shared-setup-tests",
       "kind": "portable",
       "automation": "safe",
