@@ -1,6 +1,51 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { assertSelectedCrews } from '../scripts/check-browser-follower-transports.mjs'
+import { addUnit, browserPosition, command, createWorld } from '../app/model.ts'
+import { vehicleExit } from '../app/live-vehicles.ts'
+import { advanceVehicleRoster } from '../scripts/browser-vehicle-fixture.mjs'
+import {
+  assertSelectedCrews,
+  assertTransportBoarding,
+} from '../scripts/check-browser-follower-transports.mjs'
+
+// Reproduce the old supplied spawns and the supported alternative on the same
+// Mission 22 terrain. Neither case moves the craft or creates occupied seats.
+function boardingAttempt(model, atOrigin = false) {
+  const w = createWorld(22)
+  const v = w.vehicles.find(v => v.model === model)
+  const point = browserPosition(atOrigin ? v : vehicleExit(w, v).point)
+  const crew = ['brave', 'warrior'].map((kind, i) => {
+    const { id, team, cargo } = addUnit(w, 'blue', kind, {
+      x: point.x + (atOrigin ? i * 0.2 : 0),
+      z: point.z,
+    })
+    return { id, team, kind, cargo }
+  })
+  w.selected = crew.map(p => p.id)
+  assert.ok(command(w, { ...browserPosition(v), id: v.id }))
+  return { id: v.id, crew, boarding: advanceVehicleRoster(w, v, crew, 'boarding') }
+}
+
+test('Mission 22 Boat origin loses both supplied people on the first boarding turn', () => {
+  const { id, crew, boarding } = boardingAttempt(1, true)
+  assert.ok(boarding.before.people.every(p => !p.supported && p.order?.model === 22 && p.order.a === id))
+  assert.equal(boarding.after.turn, boarding.before.turn + 1)
+  assert.deepEqual(boarding.after.people.filter(p => !p.present).map(p => p.id), crew.map(p => p.id))
+  assert.throws(() => assertTransportBoarding(id, crew, boarding), /unsupported terrain/)
+})
+
+for (const model of [1, 3]) {
+  test(`Mission 22 model ${model} accepts only the ordered crew from its supported exit`, () => {
+    const { id, crew, boarding } = boardingAttempt(model)
+    assertTransportBoarding(id, crew, boarding)
+    const wrongTarget = structuredClone(boarding)
+    wrongTarget.before.people[1].order.a++
+    assert.throws(() => assertTransportBoarding(id, crew, wrongTarget), /wrong boarding target/)
+    const missing = structuredClone(boarding)
+    missing.after.people.pop()
+    assert.throws(() => assertTransportBoarding(id, crew, missing))
+  })
+}
 
 const fleet = Array.from({ length: 6 }, (_, i) => ({
   id: 100 + i, crew: [{ id: i * 2 + 1, model: 2 }, { id: i * 2 + 2, model: i % 2 ? 3 : 2 }],
