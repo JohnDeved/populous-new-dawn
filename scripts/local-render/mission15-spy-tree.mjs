@@ -7,7 +7,7 @@ import { waitForCheckpointReadback } from '../checkpoint-readback.mjs'
 import { checkpointObservation, readCommittedCheckpoint } from './checkpoint-observer.mjs'
 
 // Snapshot the first replacement synchronously, before the game resumes.
-async function checkpoint(page, report, save) {
+async function checkpoint(page, report, save, pauseWithSpace) {
   const menu = page.getByRole('dialog', { name: 'Game menu', exact: true })
   const choose = name => menu.getByRole('button', { name, exact: true }).click()
   const open = () => page.getByRole('button', { name: 'Game settings', exact: true }).click()
@@ -34,15 +34,28 @@ async function checkpoint(page, report, save) {
       if (world === previous) return
       unsubscribe()
       window.spyLoad = { version, world: structuredClone(world) }
+      window.spyLoadedWorld = world
     })
   }, report.saved.version)
-  await choose('Load checkpoint')
+  // Watch the first connected replacement before the click. On slow renderers
+  // a late bindGame or digest read can outlast the entire approach.
+  const pauseOnResume = async () => {
+    const live = await page.waitForFunction(() => {
+      const state = window.spyRead?.info()
+      return state?.same && !state.paused && !document.querySelector('.loading-world') && state
+    })
+    await pauseWithSpace()
+    await page.waitForFunction(() => window.spyRead.info().paused)
+    return live.jsonValue()
+  }
+  const [rebound, ready] = await Promise.all([
+    page.waitForFunction(observe, true),
+    pauseOnResume(),
+    choose('Load checkpoint'),
+  ])
+  report.rebound = await rebound.jsonValue()
+  report.ready = ready
   await bindGame(page)
-  await page.waitForFunction(
-    () => window.spyLoad && window.testSceneRef.current.world === window.testStore.getWorld()
-  )
-  // Attach before the digest readback so fast hosts still capture the approach.
-  report.rebound = await page.evaluate(observe)
   report.loaded = await page.evaluate(checkpointObservation, { observationName: 'spyLoad' })
   report.replacement = await page.evaluate(() => {
     const w = window.spyLoad.world,
@@ -64,9 +77,17 @@ async function checkpoint(page, report, save) {
 }
 
 // The only clock hook is an observer. Delegate every turn to the installed owner.
-function observe() {
-  const s = window.testSceneRef.current,
-    w = s.world
+function observe(loading = false) {
+  const s = window.testSceneRef.current
+  if (
+    loading &&
+    (!window.spyLoad ||
+      !s?.renderer?.domElement?.isConnected ||
+      s.world !== window.spyLoadedWorld ||
+      s.world !== window.testStore.getWorld())
+  )
+    return false
+  const w = s.world
   const school = w.buildings.find(b => b.id === 112)
   const tree = w.trees.find(t => t.authoredSlot === 92)
   const canvas = s.renderer.domElement
@@ -239,6 +260,7 @@ function observe() {
       s.gameClock.afterTurn = saved
       document.removeEventListener('pointerup', before, true)
       document.removeEventListener('pointerup', after)
+      delete window.spyLoadedWorld
       delete window.spyRead
     },
   }
@@ -395,6 +417,8 @@ export default async function mission15SpyTree({ page, output, signal, receipt, 
   const report = { actions: [], picks: [] }
   const save = () => writeFileSync(join(output, 'spy.json'), JSON.stringify(report, null, 2))
   const input = createMission1VaultInput({ page, signal, report, save, originalShamanId: null })
+  const pauseWithSpace = () =>
+    input.action('Pause with Space', () => page.keyboard.press('Space'), false)
   const read = () => page.evaluate(() => window.spyRead.info())
   const flush = async () => {
     Object.assign(
@@ -421,6 +445,9 @@ export default async function mission15SpyTree({ page, output, signal, receipt, 
     save()
     assert.ok(pt.id, 'pick ' + what)
     await page.mouse.click(pt.x, pt.y)
+    // Stop before serializing the trace. The pointerup listener has already
+    // recorded the order on the exact turn the game accepted it.
+    if (what === 'tree') await pauseWithSpace()
     await flush()
     return pt
   }
@@ -455,8 +482,8 @@ export default async function mission15SpyTree({ page, output, signal, receipt, 
     await capture('ready', framed.point.center)
     await input.resume()
     await click('tree')
-    report.accepted = await read()
-    await page.keyboard.press('Space')
+    report.accepted = report.clicks.at(-1).after
+    assert.ok(!report.accepted.paused)
     report.ordered = await read()
     await flush()
     assert.ok(report.ordered.paused)
@@ -464,10 +491,14 @@ export default async function mission15SpyTree({ page, output, signal, receipt, 
     await page.evaluate(() => window.spyRead.close())
     report.orderClicks = report.clicks
     report.untilSave = report.stages
-    await checkpoint(page, report, save)
-    report.resumed = await read()
-    await input.pause()
+    await checkpoint(page, report, save, pauseWithSpace)
+    report.paused = await read()
     await flush()
+    assert.ok(report.paused.same && report.paused.paused && !report.paused.tree.burning)
+    assert.ok(report.ready.same && !report.ready.paused)
+    assert.deepEqual(report.ready.selected, [])
+    assert.deepEqual(report.ready.spy.order, report.ordered.spy.order)
+    assert.equal(report.paused.spy.slot, report.ordered.spy.slot)
     const recovered = await frameTree(page, input)
     report.loadView = recovered.start
     report.rec = recovered.camera
@@ -482,9 +513,14 @@ export default async function mission15SpyTree({ page, output, signal, receipt, 
       report.accepted.turn,
       { timeout: 75000 }
     )
-    await input.pause()
+    await pauseWithSpace()
     report.working = await read()
+    assert.ok(report.working.paused)
     await flush()
+    // A single render frame can span the whole approach. Take the first actual
+    // unpaused turn from the observer, even when Pause beat the first tick.
+    report.resumed = report.stages[0]
+    assert.equal(report.resumed.turn, report.rebound.turn + 1)
     await capture('working', recovered.point.center)
     await input.resume()
     await page.waitForFunction(t => window.testScene.world.turn >= t + 185, report.accepted.turn, {
