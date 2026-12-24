@@ -11,7 +11,9 @@ import { finishMissionIntroduction, smoke } from '../scripts/local-render/harnes
 function entry(mission, frames, clickError, dispatch) {
   const inputs = []
   const listeners = new Map()
-  let context, clock = 0, observing = false
+  let context,
+    clock = 0,
+    observing = false
   let index = 0,
     outstanding = false,
     budget = 45000
@@ -91,7 +93,9 @@ function entry(mission, frames, clickError, dispatch) {
       observing = true
       return {
         evaluate: getter => structuredClone(getter(read)),
-        dispose: () => { observing = false },
+        dispose: () => {
+          observing = false
+        },
       }
     },
     getByRole(role, { name }) {
@@ -110,7 +114,7 @@ function entry(mission, frames, clickError, dispatch) {
               pointerType: dispatch.pointerType ?? 'mouse',
               defaultPrevented: dispatch.prevented,
               button: dispatch.button ?? 0,
-              target: { closest: () => dispatch.other ? {} : skip },
+              target: { closest: () => (dispatch.other ? {} : skip) },
             }
             clock = dispatch.ms ?? 640
             listeners.get(true)?.(event)
@@ -118,6 +122,7 @@ function entry(mission, frames, clickError, dispatch) {
             window.testScene.world.flyby.flags = dispatch.flags ?? 93
             if (!dispatch.blocked) listeners.get(false)?.(event)
             if (dispatch.duplicate) listeners.get(true)?.({ ...event })
+            dispatch.abort?.()
             clock = 3500 // the driver response arrives after the input budget
           }
           if (clickError) throw clickError
@@ -148,20 +153,38 @@ test('a late Skip confirmation needs an in-budget trusted transition and real un
   const timeout = new errors.TimeoutError('late confirmation')
   const scenario = entry(1, [flying, { ...flying, flags: 93 }, { mask: 64 }, {}], timeout, {})
   assert.deepEqual(await scenario.run(), {
-    skipClicked: true, notices: [],
+    skipClicked: true,
+    notices: [],
     skipTimeout: { turn: 86, elapsedMs: 640, before: 21, after: 93 },
   })
   assert.deepEqual(scenario.inputs, [[1, 'Skip']])
   const warmup = entry(1, [flying, {}], timeout, { warmup: 1, flags: 20 })
   assert.equal((await warmup.run()).skipTimeout.after, 20)
   await assert.rejects(entry(1, [flying, { mask: 64 }], timeout, {}).run(), /Wait exhausted/)
+  const controller = new AbortController()
+  const cancelled = entry(1, [flying, {}], timeout, {
+    abort: () => controller.abort(new Error('Stopped during Skip')),
+  })
+  await assert.rejects(cancelled.run(controller.signal), /Stopped during Skip/)
+  assert.deepEqual(cancelled.inputs, [[1, 'Skip']])
 })
 
 test('uncertain, blocked, stale and late Skip inputs fail without retry', async () => {
   for (const dispatch of [
-    undefined, { blocked: true }, { trusted: false }, { button: 2 }, { other: true },
-    { flags: 21 }, { flags: 20 }, { replaced: true }, { ms: 2501 },
-    { prevented: true }, { duplicate: true }, { warmup: 1 }, { pointerType: '' },
+    undefined,
+    { blocked: true },
+    { trusted: false },
+    { button: 2 },
+    { other: true },
+    { flags: 21 },
+    { flags: 20 },
+    { replaced: true },
+    { ms: 2500 },
+    { ms: 2501 },
+    { prevented: true },
+    { duplicate: true },
+    { warmup: 1 },
+    { pointerType: '' },
   ]) {
     const timeout = new errors.TimeoutError('unconfirmed Skip')
     const scenario = entry(1, [flying, {}], timeout, dispatch)
