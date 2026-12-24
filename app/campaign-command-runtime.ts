@@ -1280,6 +1280,11 @@ export function campaignRules(w: World) {
     const start = tribe === 1 ? 371 : tribe === 2 ? 348 : 334
     boundCampaignScript.codes.splice(2, 0, ...script.codes.slice(start, start + 36))
   }
+  if (w.outcome.level === 17 && tribe >= 1 && tribe <= 3) {
+    // Original EVERY63/offset54 last stand, including its authored hut-sum variable.
+    const start = tribe === 1 ? 1493 : tribe === 2 ? 1467 : 1474
+    boundCampaignScript.codes.splice(2, 0, ...script.codes.slice(start, start + 35))
+  }
   // ponytail: bind reviewed statements with their original enclosing conditions and real hosts.
   const { 13: previousLesson, 30: previousStage, 34: previousUses } = w.ai.variables
   runScript(boundCampaignScript, w.ai, {
