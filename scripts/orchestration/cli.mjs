@@ -581,7 +581,7 @@ function sourceExcerpt(repo, path, queryTerms, symbols) {
   }
 }
 
-function ledgerScope(repo, entries, ids) {
+function ledgerScope(repo, entries, ids, { includeEvidence }) {
   const ledgerPath = safeRepoPath(repo, 'parity.json')
   const lines = readFileSync(ledgerPath, 'utf8').split(/\r?\n/)
   return ids.map(id => {
@@ -605,7 +605,7 @@ function ledgerScope(repo, entries, ids) {
       scope,
       omittedScopeSentences: Math.max(0, sentences.length - scope.length),
       noteHash: hash(entry.note ?? ''),
-      evidence: entry.evidence ?? [],
+      ...(includeEvidence ? { evidence: entry.evidence ?? [] } : {}),
       provenance: {
         path: 'parity.json',
         lineStart: line,
@@ -712,7 +712,7 @@ export function contextPacket(
     query,
     cache,
     ledgerRevision: ledger.revision,
-    parityScope: ledgerScope(repo, entries, parityIds),
+    parityScope: ledgerScope(repo, entries, parityIds, { includeEvidence: !role }),
     checks: checkIds.map(id => {
       const check = checkById.get(id)
       return {
@@ -755,7 +755,6 @@ export function contextPacket(
               : {}),
           }
     if (role === 'reviewer') packet.unresolved = []
-    packet.parityScope = packet.parityScope.map(({ evidence: _evidence, ...entry }) => entry)
     packet.checks = packet.checks.map(
       ({ id, kind, knownLimits, command, resources, status, reason }) => ({
         id,
@@ -845,8 +844,10 @@ export function contextPacket(
         .filter(change => change.source === 'untracked')
         .map(change => change.path)
       packet.assignment.review = {
-        changes: plan.changes.map(({ hash: _hash, changeHash: _changeHash, endpoint, ...change }) => ({
-          ...change,
+        changes: plan.changes.map(({ path, status, source, endpoint }) => ({
+          path,
+          status,
+          source,
           ...(endpoint === 'path' ? {} : { endpoint }),
         })),
         changedFingerprint: hash(JSON.stringify(plan.changes)),
