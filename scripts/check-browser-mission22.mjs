@@ -222,7 +222,7 @@ try {
       [3, 8, 8],
     ]
   )
-  const legacyCheckpoint = await page.evaluate(async () => {
+  const shrineCheckpoint = await page.evaluate(async () => {
     const store = globalThis.testStore,
       world = store.getWorld(),
       heads = world.shrines,
@@ -243,14 +243,15 @@ try {
     mana.uses = 2
     mana.rewardDelay = 19
     mana.rewardRecipient = 2
+    // Save the authored shrines, then disturb only the live world to test restoration.
+    const saved = await store.saveCheckpoint()
     for (const shrine of heads) {
       delete shrine.mode
       shrine.model = 45
     }
-    const saved = await store.saveCheckpoint()
     world.randomState = 1
     mana.work = 99
-    if (!store.loadCheckpoint()) throw new Error('Legacy Mission22 checkpoint did not load')
+    if (!store.loadCheckpoint()) throw new Error('Mission 22 shrine checkpoint did not load')
     const loaded = store.getWorld(),
       loadedMana = loaded.shrines.find(shrine => shrine.id === mana.id),
       loadedInert = loaded.shrines.find(shrine => shrine.id === inert.id),
@@ -294,16 +295,16 @@ try {
       },
     }
   })
-  assert.equal(legacyCheckpoint.saved, true)
-  assert.deepEqual(legacyCheckpoint.loadedIdentity, legacyCheckpoint.identity)
-  assert.deepEqual(legacyCheckpoint.appearances, [
+  assert.equal(shrineCheckpoint.saved, true)
+  assert.deepEqual(shrineCheckpoint.loadedIdentity, shrineCheckpoint.identity)
+  assert.deepEqual(shrineCheckpoint.appearances, [
     [3, 8],
     [3, 8],
     [3, 8],
   ])
-  assert.deepEqual(legacyCheckpoint.state, [17, 1, 2, 19, 2])
-  assert.deepEqual(legacyCheckpoint.random, [0x3456789a, 0x456789ab])
-  assert.deepEqual(legacyCheckpoint.brave, {
+  assert.deepEqual(shrineCheckpoint.state, [17, 1, 2, 19, 2])
+  assert.deepEqual(shrineCheckpoint.random, [0x3456789a, 0x456789ab])
+  assert.deepEqual(shrineCheckpoint.brave, {
     submitted: true,
     command: 0,
     work: 0,
