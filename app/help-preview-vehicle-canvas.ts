@@ -32,7 +32,11 @@ export interface HelpVehicleCanvas {
   readonly disposalFailures: readonly HelpCleanupFailure[]
   /** Clear only this owned canvas; never touch the scene renderer. */
   clear(): void
-  draw(request: HelpObjectPreview, context: HelpVehicleContext, atlas: HTMLImageElement): HelpVehicleDrawResult
+  draw(
+    request: HelpObjectPreview,
+    context: HelpVehicleContext,
+    atlas: HTMLImageElement
+  ): HelpVehicleDrawResult
   /** Required on unmount. Idempotent; never disposes the borrowed atlas. */
   dispose(): void
 }
@@ -77,33 +81,50 @@ void main() {
  * Drawn means commands submitted, not original-frame or GPU-parity acceptance.
  */
 export function createHelpVehicleCanvas():
-  { status: 'created'; renderer: HelpVehicleCanvas } | { status: 'unsupported'; reason: string } {
-  if (typeof document === 'undefined') return { status: 'unsupported', reason: 'vehicle-canvas-unavailable' }
+  | { status: 'created'; renderer: HelpVehicleCanvas }
+  | { status: 'unsupported'; reason: string } {
+  if (typeof document === 'undefined')
+    return { status: 'unsupported', reason: 'vehicle-canvas-unavailable' }
   let canvas: HTMLCanvasElement, webgl: WebGL2RenderingContext | null
   try {
     canvas = document.createElement('canvas')
     canvas.style.pointerEvents = 'none'
     webgl = canvas.getContext('webgl2', {
-      alpha: true, antialias: false, depth: true, stencil: false,
-      premultipliedAlpha: true, preserveDrawingBuffer: false,
+      alpha: true,
+      antialias: false,
+      depth: true,
+      stencil: false,
+      premultipliedAlpha: true,
+      preserveDrawingBuffer: false,
     })
-  } catch { return { status: 'unsupported', reason: 'vehicle-canvas-setup-failed' } }
+  } catch {
+    return { status: 'unsupported', reason: 'vehicle-canvas-setup-failed' }
+  }
   const gl = webgl
   if (!gl) return { status: 'unsupported', reason: 'vehicle-webgl2-unavailable' }
   let disposed = false
-  let program: WebGLProgram | null = null, buffer: WebGLBuffer | null = null
-  let texture: WebGLTexture | null = null, vao: WebGLVertexArrayObject | null = null
+  let program: WebGLProgram | null = null,
+    buffer: WebGLBuffer | null = null
+  let texture: WebGLTexture | null = null,
+    vao: WebGLVertexArrayObject | null = null
   const shaders: WebGLShader[] = []
   let uploaded: HTMLImageElement | undefined, uploadedSrc: string | undefined
   const disposalFailures: HelpCleanupFailure[] = []
   const dispose = () => {
     if (disposed) return
     disposed = true
-    uploaded = undefined; uploadedSrc = undefined
+    uploaded = undefined
+    uploadedSrc = undefined
     const attempt = (operation: string, release: () => void) => {
-      try { release() } catch (error) {
-        disposalFailures.push(Object.freeze({ operation,
-          message: error instanceof Error ? error.message : 'Unknown cleanup failure' }))
+      try {
+        release()
+      } catch (error) {
+        disposalFailures.push(
+          Object.freeze({
+            operation,
+            message: error instanceof Error ? error.message : 'Unknown cleanup failure',
+          })
+        )
       }
     }
     // Program deletion is deferred while current; release our owned binding first.
@@ -113,23 +134,39 @@ export function createHelpVehicleCanvas():
     attempt('vehicle-delete-buffer', () => gl.deleteBuffer(buffer))
     attempt('vehicle-delete-texture', () => gl.deleteTexture(texture))
     attempt('vehicle-delete-vertex-array', () => gl.deleteVertexArray(vao))
-    shaders.length = 0; program = null; buffer = null; texture = null; vao = null
-    attempt('vehicle-shrink-width', () => { canvas.width = 1 })
-    attempt('vehicle-shrink-height', () => { canvas.height = 1 })
+    shaders.length = 0
+    program = null
+    buffer = null
+    texture = null
+    vao = null
+    attempt('vehicle-shrink-width', () => {
+      canvas.width = 1
+    })
+    attempt('vehicle-shrink-height', () => {
+      canvas.height = 1
+    })
   }
   const clear = () => {
     gl.depthMask(true)
-    gl.clearColor(0, 0, 0, 0); gl.clearDepth(1)
+    gl.clearColor(0, 0, 0, 0)
+    gl.clearDepth(1)
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
   }
   try {
-    program = gl.createProgram(); buffer = gl.createBuffer()
-    texture = gl.createTexture(); vao = gl.createVertexArray()
+    program = gl.createProgram()
+    buffer = gl.createBuffer()
+    texture = gl.createTexture()
+    vao = gl.createVertexArray()
     if (!program || !buffer || !texture || !vao) throw new Error('allocation')
-    for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource], [gl.FRAGMENT_SHADER, fragmentSource]] as const) {
+    for (const [type, source] of [
+      [gl.VERTEX_SHADER, vertexSource],
+      [gl.FRAGMENT_SHADER, fragmentSource],
+    ] as const) {
       const shader = gl.createShader(type)
       if (!shader) throw new Error('shader-allocation')
-      shaders.push(shader); gl.shaderSource(shader, source); gl.compileShader(shader)
+      shaders.push(shader)
+      gl.shaderSource(shader, source)
+      gl.compileShader(shader)
       if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error('shader-compile')
       gl.attachShader(program, shader)
     }
@@ -139,12 +176,18 @@ export function createHelpVehicleCanvas():
     const atlasUniform = gl.getUniformLocation(program, 'u_atlas')
     const translucent = gl.getUniformLocation(program, 'u_translucent')
     if (size === null || atlasUniform === null || translucent === null) throw new Error('uniform')
-    gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-    for (const [index, count, offset] of [[0, 3, 0], [1, 2, 12], [2, 2, 20]]) {
+    gl.bindVertexArray(vao)
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+    for (const [index, count, offset] of [
+      [0, 3, 0],
+      [1, 2, 12],
+      [2, 2, 20],
+    ]) {
       gl.enableVertexAttribArray(index)
       gl.vertexAttribPointer(index, count, gl.FLOAT, false, 28, offset)
     }
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texture)
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, texture)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
     // Only in-tile inset UVs are accepted, so wrapping/cache neighbors cannot
@@ -154,66 +197,104 @@ export function createHelpVehicleCanvas():
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false)
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
-    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL)
-    gl.disable(gl.CULL_FACE); gl.disable(gl.SCISSOR_TEST)
+    gl.enable(gl.DEPTH_TEST)
+    gl.depthFunc(gl.LEQUAL)
+    gl.disable(gl.CULL_FACE)
+    gl.disable(gl.SCISSOR_TEST)
     const maxSize = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number
-    if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < 1024 || gl.getError() !== gl.NO_ERROR) throw new Error('gpu-limits')
+    if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < 1024 || gl.getError() !== gl.NO_ERROR)
+      throw new Error('gpu-limits')
     const presentationPolicy: BrowserHelpPresentationPolicy = Object.freeze({
-      kind: 'browser-help-full-frame-v1', coordinates: 'full-article-logical-origin',
-      personSpriteMode: 0, profile: 'linear-argb4444-alpha2', vertexShiftX: 0, vertexShiftY: 0,
+      kind: 'browser-help-full-frame-v1',
+      coordinates: 'full-article-logical-origin',
+      personSpriteMode: 0,
+      profile: 'linear-argb4444-alpha2',
+      vertexShiftX: 0,
+      vertexShiftY: 0,
     })
-    const renderer: HelpVehicleCanvas = { canvas, presentationPolicy, dispose,
-      get disposalFailures() { return Object.freeze([...disposalFailures]) },
-      clear() { if (!disposed && !gl.isContextLost()) clear() },
+    const renderer: HelpVehicleCanvas = {
+      canvas,
+      presentationPolicy,
+      dispose,
+      get disposalFailures() {
+        return Object.freeze([...disposalFailures])
+      },
+      clear() {
+        if (!disposed && !gl.isContextLost()) clear()
+      },
       draw(request, context, atlas) {
-      if (disposed) return { status: 'unsupported', reason: 'vehicle-renderer-disposed' }
-      if (gl.isContextLost()) return { status: 'unsupported', reason: 'vehicle-context-lost' }
-      if (context.presentationPolicy && context.presentationPolicy !== presentationPolicy) {
-        clear(); return { status: 'unsupported', reason: 'vehicle-policy-owner-mismatch' }
-      }
-      const prepared = prepareHelpVehicle(request, context)
-      if (prepared.status === 'unsupported') { clear(); return prepared }
-      if (context.width > maxSize || context.height > maxSize) {
-        clear(); return { status: 'unsupported', reason: 'vehicle-gpu-size-limit' }
-      }
-      if (!atlas) { clear(); return { status: 'unsupported', reason: 'vehicle-atlas-unavailable' } }
-      if (!atlas.complete) { clear(); return { status: 'loading', reason: 'vehicle-atlas-loading' } }
-      if (atlas.naturalWidth !== 256 || atlas.naturalHeight !== 1024) {
-        clear(); return { status: 'unsupported', reason: 'vehicle-atlas-dimensions' }
-      }
-      try {
-        if (canvas.width !== context.width) canvas.width = context.width
-        if (canvas.height !== context.height) canvas.height = context.height
-        gl.viewport(0, 0, context.width, context.height); clear()
-        gl.useProgram(program); gl.bindVertexArray(vao)
-        gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-        gl.bufferData(gl.ARRAY_BUFFER, prepared.stream.vertices, gl.DYNAMIC_DRAW)
-        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texture)
-        const src = atlas.currentSrc || atlas.src
-        if (uploaded !== atlas || uploadedSrc !== src) {
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, atlas)
-          uploaded = atlas; uploadedSrc = src
+        if (disposed) return { status: 'unsupported', reason: 'vehicle-renderer-disposed' }
+        if (gl.isContextLost()) return { status: 'unsupported', reason: 'vehicle-context-lost' }
+        if (context.presentationPolicy && context.presentationPolicy !== presentationPolicy) {
+          clear()
+          return { status: 'unsupported', reason: 'vehicle-policy-owner-mismatch' }
         }
-        gl.uniform2f(size, context.width, context.height); gl.uniform1i(atlasUniform, 0)
-        const { opaqueVertices, translucentVertices } = prepared.stream
-        // 0047cc60/0047ce50: opaque depth writes, then native-order translucent
-        // depth tests WITHOUT writes. Queue depth preserves opaque reordering.
-        gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1i(translucent, 0)
-        if (opaqueVertices) gl.drawArrays(gl.TRIANGLES, 0, opaqueVertices)
-        gl.enable(gl.BLEND); gl.depthMask(false); gl.uniform1i(translucent, 1)
-        gl.blendEquation(gl.FUNC_ADD)
-        // RGB matches native SRCALPHA/INVSRCALPHA. Separate alpha retains the
-        // premultiplied transparent overlay for browser composition.
-        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-        if (translucentVertices) gl.drawArrays(gl.TRIANGLES, opaqueVertices, translucentVertices)
-        gl.depthMask(true)
-        if (gl.getError() !== gl.NO_ERROR) throw new Error('draw')
-        return { status: 'drawn', triangles: (opaqueVertices + translucentVertices) / 3 }
-      } catch {
-        uploaded = undefined; uploadedSrc = undefined; clear()
-        return { status: 'unsupported', reason: 'vehicle-gpu-draw-failed' }
-      }
-    } }
+        const prepared = prepareHelpVehicle(request, context)
+        if (prepared.status === 'unsupported') {
+          clear()
+          return prepared
+        }
+        if (context.width > maxSize || context.height > maxSize) {
+          clear()
+          return { status: 'unsupported', reason: 'vehicle-gpu-size-limit' }
+        }
+        if (!atlas) {
+          clear()
+          return { status: 'unsupported', reason: 'vehicle-atlas-unavailable' }
+        }
+        if (!atlas.complete) {
+          clear()
+          return { status: 'loading', reason: 'vehicle-atlas-loading' }
+        }
+        if (atlas.naturalWidth !== 256 || atlas.naturalHeight !== 1024) {
+          clear()
+          return { status: 'unsupported', reason: 'vehicle-atlas-dimensions' }
+        }
+        try {
+          if (canvas.width !== context.width) canvas.width = context.width
+          if (canvas.height !== context.height) canvas.height = context.height
+          gl.viewport(0, 0, context.width, context.height)
+          clear()
+          gl.useProgram(program)
+          gl.bindVertexArray(vao)
+          gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+          gl.bufferData(gl.ARRAY_BUFFER, prepared.stream.vertices, gl.DYNAMIC_DRAW)
+          gl.activeTexture(gl.TEXTURE0)
+          gl.bindTexture(gl.TEXTURE_2D, texture)
+          const src = atlas.currentSrc || atlas.src
+          if (uploaded !== atlas || uploadedSrc !== src) {
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, atlas)
+            uploaded = atlas
+            uploadedSrc = src
+          }
+          gl.uniform2f(size, context.width, context.height)
+          gl.uniform1i(atlasUniform, 0)
+          const { opaqueVertices, translucentVertices } = prepared.stream
+          // 0047cc60/0047ce50: opaque depth writes, then native-order translucent
+          // depth tests WITHOUT writes. Queue depth preserves opaque reordering.
+          gl.disable(gl.BLEND)
+          gl.depthMask(true)
+          gl.uniform1i(translucent, 0)
+          if (opaqueVertices) gl.drawArrays(gl.TRIANGLES, 0, opaqueVertices)
+          gl.enable(gl.BLEND)
+          gl.depthMask(false)
+          gl.uniform1i(translucent, 1)
+          gl.blendEquation(gl.FUNC_ADD)
+          // RGB matches native SRCALPHA/INVSRCALPHA. Separate alpha retains the
+          // premultiplied transparent overlay for browser composition.
+          gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+          if (translucentVertices) gl.drawArrays(gl.TRIANGLES, opaqueVertices, translucentVertices)
+          gl.depthMask(true)
+          if (gl.getError() !== gl.NO_ERROR) throw new Error('draw')
+          return { status: 'drawn', triangles: (opaqueVertices + translucentVertices) / 3 }
+        } catch {
+          uploaded = undefined
+          uploadedSrc = undefined
+          clear()
+          return { status: 'unsupported', reason: 'vehicle-gpu-draw-failed' }
+        }
+      },
+    }
     return { status: 'created', renderer }
   } catch {
     dispose()

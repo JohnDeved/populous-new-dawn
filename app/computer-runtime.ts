@@ -2899,7 +2899,10 @@ function computerSpellPerson(w: World, u: Unit): SpellTargetUnit {
     live = unitAnimationSource(u),
     tribe = tribeForTeam(u.team),
     model = nativePersonModel(u)
-  const spy = model === 5 ? (u.flight ?? u.fight?.motion ?? u.native ?? u.entry?.person ?? u.builder?.person) : null
+  const spy =
+    model === 5
+      ? (u.flight ?? u.fight?.motion ?? u.native ?? u.entry?.person ?? u.builder?.person)
+      : null
   return {
     class: 1,
     model,
@@ -2912,7 +2915,7 @@ function computerSpellPerson(w: World, u: Unit): SpellTargetUnit {
     assignment: live?.assignment ?? 0,
     // Model 5 reads the current +0xb2 byte, including the disguise countdown.
     // Without a live person, use the undisguised own tribe; zero would appear Blue.
-    disguise: model === 5 ? (spy?.disguise ?? (tribe << 6)) & 255 : 0,
+    disguise: model === 5 ? (spy?.disguise ?? tribe << 6) & 255 : 0,
   }
 }
 function computerSpellWorld(w: World, tribe: number): SpellTargetWorld {
@@ -2967,7 +2970,8 @@ export function stepComputerSpells(w: World, tribe = campaignTribe(w)) {
   // shoreline Blast and ordinary spell readiness apply their own thresholds.
   const assignment = u ? (unitAnimationSource(u) ?? u.native)?.computerAssignment : 0,
     task = assignment ? w.ai.tasks[assignment - 1] : undefined,
-    reserve = task?.type === 20 ? reservedSpellMana({ type: task.type, spells: task.spells ?? [] }) : 0
+    reserve =
+      task?.type === 20 ? reservedSpellMana({ type: task.type, spells: task.spells ?? [] }) : 0
   const shore = castShoreBlast(
     world,
     caster,

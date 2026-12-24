@@ -1,5 +1,10 @@
 /** Browser-only compatibility control; never enters fullscreen without activation. */
-export type FullscreenState = { active: boolean; available: boolean; pending: boolean; error: string }
+export type FullscreenState = {
+  active: boolean
+  available: boolean
+  pending: boolean
+  error: string
+}
 
 export function createFullscreenSession(
   doc: Document,
@@ -44,7 +49,9 @@ export function createFullscreenSession(
       event.stopImmediatePropagation()
     }
   }
-  const blur = () => { escapeHeld = false }
+  const blur = () => {
+    escapeHeld = false
+  }
   doc.addEventListener('fullscreenchange', changed)
   doc.addEventListener('fullscreenerror', failed)
   win.addEventListener('keydown', escape, { capture: true })
@@ -113,8 +120,12 @@ export function placeFullscreenHost(doc: Document, host: HTMLElement) {
 export function promoteFullscreenDialogs(doc: Document) {
   const dialogs = [...doc.querySelectorAll<HTMLDialogElement>('dialog:modal')]
   const focused = doc.activeElement as HTMLElement | null
-  const scroll = dialogs.flatMap(dialog => [dialog, ...dialog.querySelectorAll<HTMLElement>('*')])
-    .filter(element => element.scrollHeight > element.clientHeight || element.scrollWidth > element.clientWidth)
+  const scroll = dialogs
+    .flatMap(dialog => [dialog, ...dialog.querySelectorAll<HTMLElement>('*')])
+    .filter(
+      element =>
+        element.scrollHeight > element.clientHeight || element.scrollWidth > element.clientWidth
+    )
     .map(element => ({ element, top: element.scrollTop, left: element.scrollLeft }))
   for (const dialog of dialogs) {
     dialog.close()

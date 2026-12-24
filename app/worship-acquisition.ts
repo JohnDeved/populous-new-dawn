@@ -204,7 +204,11 @@ function startCompanion(state: WorshipAcquisitionState, common: Controller) {
  * companion. Pulse survives until its own visit or a source-owned reinitialization. */
 export function startBuildingAcquisition(
   state: WorshipAcquisitionState,
-  request: { giftId: number; geometry: WorshipAcquisitionGeometry; model?: BuildingAcquisitionModel },
+  request: {
+    giftId: number
+    geometry: WorshipAcquisitionGeometry
+    model?: BuildingAcquisitionModel
+  },
   random: () => number
 ) {
   const c = initializeBuildingAcquisition(
@@ -483,7 +487,11 @@ function stepSpell(
 export function stepWorshipAcquisition(
   state: WorshipAcquisitionState,
   input: { paused: boolean; random: () => number }
-): { arrivals: WorshipAcquisitionArrival[]; buildingPanel: BuildingAcquisitionModel | null; limiterActive: boolean } {
+): {
+  arrivals: WorshipAcquisitionArrival[]
+  buildingPanel: BuildingAcquisitionModel | null
+  limiterActive: boolean
+} {
   state.drawCommands = []
   const pulse = state.pulse
   if (pulse?.active) {

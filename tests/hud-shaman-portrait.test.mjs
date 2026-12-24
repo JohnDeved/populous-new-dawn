@@ -95,8 +95,9 @@ test('portrait accessible name describes primary selection and separately descri
     node.openingElement.attributes.properties.some(attribute =>
       attribute.name?.getText(pageSource) === 'id' &&
       attribute.initializer?.text === 'shaman-portrait-instructions'))
-  assert.equal(description.children.filter(ts.isJsxText).map(node => node.text).join('').trim(),
-    'Click to add to selection. Right-click or press Period to focus the camera on the Shaman.')
+  assert.deepEqual(evaluatePage(description.getText(pageSource), {}).children, [
+    'Click to add to selection. Right-click or press Period to focus the camera on the Shaman.',
+  ])
 })
 
 function portraitRuntime() {

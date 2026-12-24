@@ -108,6 +108,5 @@ export function prepareResidentPeople(w: Pick<World, 'buildings'>) {
 
 export function discardInvalidResidents(w: Pick<World, 'buildings' | 'units'>) {
   const person = prepareResidentPeople(w)
-  for (const u of w.units)
-    if (u.resident !== undefined && !person(u)) delete u.resident
+  for (const u of w.units) if (u.resident !== undefined && !person(u)) delete u.resident
 }

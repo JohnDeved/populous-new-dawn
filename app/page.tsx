@@ -1,6 +1,10 @@
 'use client'
 
-import { buildingControlEnabled, focusBuildingControl, isBuildingControl } from './building-focus.ts'
+import {
+  buildingControlEnabled,
+  focusBuildingControl,
+  isBuildingControl,
+} from './building-focus.ts'
 import { BuildingIcon, GuardPostIcon } from './building-icon'
 import { bindHudPress } from './hud-press'
 
@@ -1611,8 +1615,7 @@ export default function Home() {
                   text={messageText(message!.stringId)}
                   flags={message!.flags}
                   onDismiss={() => {
-                    if (store.getWorld() !== world || world.messages.slots[slot] !== message)
-                      return
+                    if (store.getWorld() !== world || world.messages.slots[slot] !== message) return
                     if (closeReincarnationHint(message!)) {
                       const box = messageDetails.current.get(message!.serial)
                       if (box) box.open = false
@@ -1734,7 +1737,8 @@ export default function Home() {
             {...followerControl(7)}
           >
             <span id="shaman-portrait-instructions" className="sr-only">
-              Click to add to selection. Right-click or press Period to focus the camera on the Shaman.
+              Click to add to selection. Right-click or press Period to focus the camera on the
+              Shaman.
             </span>
             <canvas ref={portrait} width={100} height={480} aria-hidden="true" />
           </button>
@@ -1979,7 +1983,9 @@ export default function Home() {
                 aria-label={`${GUARD_POST.name}, no wood`}
                 aria-pressed={world.mode === 'guardPost'}
                 data-tooltip-hud={world.unlockedGuardPost ? 'guardPost' : undefined}
-                aria-describedby={world.unlockedGuardPost ? 'guardPost-hud-instructions' : undefined}
+                aria-describedby={
+                  world.unlockedGuardPost ? 'guardPost-hud-instructions' : undefined
+                }
                 {...buildingFocusEvents}
                 onClick={event =>
                   store.change(w => {
@@ -1995,7 +2001,8 @@ export default function Home() {
                 <GuardPostIcon />
                 {world.unlockedGuardPost && (
                   <span id="guardPost-hud-instructions" className="sr-only">
-                    Ctrl-click the battlefield to keep placing. Right-click to focus on your Guard Posts.
+                    Ctrl-click the battlefield to keep placing. Right-click to focus on your Guard
+                    Posts.
                   </span>
                 )}
               </button>
