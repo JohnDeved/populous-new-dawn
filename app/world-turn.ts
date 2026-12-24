@@ -1,4 +1,4 @@
-import { tutorialLevel } from './mission-data.ts'
+import { missionData, tutorialLevel } from './mission-data.ts'
 import {
   preacherTrigger,
   tutorialLessons,
@@ -490,7 +490,6 @@ import rules from './original-rules.json' with { type: 'json' }
 import { unitKindFromModel, type UnitKind } from './unit-kinds.ts'
 import { refreshSpyTowerMarkers } from './spy-tower-markers.ts'
 import { stepArmageddon } from './armageddon.ts'
-import { missionData } from './mission-data.ts'
 
 // M7's Vault has one authored link: row 2 -> row 1, kind 11 subtype 1.
 function isInvisibilityKnowledge(w: World, head: number | undefined, reward: string) {
@@ -505,7 +504,7 @@ function isInvisibilityKnowledge(w: World, head: number | undefined, reward: str
     (w.manaWorld.gameFlags & 0x120) !== 0
   )
     return false
-  const objects = missionData(7).level.objects,
+  const { objects } = missionData(7).level,
     trigger = objects.find(o => o.index === head),
     grant = objects.find(o => o.index === 1),
     settings = trigger?.settings,
