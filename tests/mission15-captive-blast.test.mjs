@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createGameStore } from '../app/game-store.ts'
-import { cast, command, selectUnit, spellTargetError, tick } from '../app/model.ts'
+import { commandWithOrdinaryMoveSelection } from '../app/live-command.ts'
+import {
+  cast,
+  command,
+  ordinaryCaptiveBlastBlocked,
+  selectFollowers,
+  selectUnit,
+  spellTargetError,
+  tick,
+} from '../app/model.ts'
 import { selectionBuilding } from '../app/selection-runtime.ts'
 import { nativePosition } from '../app/world-terrain-runtime.ts'
 
@@ -26,7 +35,7 @@ test('a captive Mission 15 Shaman cannot spend Blast or leave the Prison by cast
   const stock = world.shots.blast
   assert.equal(shaman.inside, prison.id)
   assert.ok(stock > 0)
-  const casting = shaman.casting
+  const { casting } = shaman
   const projectiles = world.projectiles.length
   assert.equal(cast(world, 'blast', shaman), false)
   assert.equal(spellTargetError(world, 'blast', shaman)?.code, -1)
@@ -56,6 +65,59 @@ test('Mission 15 keeps earned Volcano and ordinary Blast after the Prison collap
   assert.equal(cast(world, 'blast', livingShaman(world)), true)
 })
 
+// A move can clear inside before the Shaman leaves the Prison footprint (#1425).
+// Exercise the HUD selection route separately from direct spell targeting.
+function orderMove(world) {
+  advance(world, 116)
+  selectFollowers(world, 7, { x: 29952, y: 4864 }, 'single')
+  assert.deepEqual(world.selected, [161])
+  assert.equal(livingShaman(world).inside, 160)
+  const release = { kind: 'owned-unmodified-release', point: { x: 105, z: -31 } }
+  assert.equal(commandWithOrdinaryMoveSelection(world, release, false).accepted, true)
+  assert.equal(ordinaryCaptiveBlastBlocked(world, 'blast'), true)
+  advance(world, 122)
+  const player = livingShaman(world)
+  assert.equal(player.id, 161)
+  assert.equal(player.inside, null)
+  assert.equal(selectionBuilding(world, nativePosition(world, player))?.model, 19)
+}
+
+test('the ordinary Blast card checks the current Prison footprint even after a Move', () => {
+  const world = start(15)
+  orderMove(world)
+  assert.equal(ordinaryCaptiveBlastBlocked(world, 'blast'), true)
+  assert.equal(ordinaryCaptiveBlastBlocked(world, 'volcano'), false)
+  assert.equal(spellTargetError(world, 'blast', { x: 105, z: -31 }), null)
+  advance(world, 128)
+  const player = livingShaman(world)
+  assert.equal(selectionBuilding(world, nativePosition(world, player))?.model, 19)
+  assert.equal(ordinaryCaptiveBlastBlocked(world, 'blast'), true)
+  advance(world, 140)
+  assert.equal(livingShaman(world), player)
+  assert.equal(selectionBuilding(world, nativePosition(world, player)), undefined)
+  assert.equal(world.buildings.find(b => b.id === 160).hp, 260)
+  assert.equal(ordinaryCaptiveBlastBlocked(world, 'blast'), false)
+})
+
+test('the ordinary Blast card requires a flagged model-19 cell after leaving custody', () => {
+  const world = start(15)
+  orderMove(world)
+  // Supplied cell controls for 0040a3f0, independent of the actual rescue.
+  const { flags, buildingIds } = world.land
+  const pos = nativePosition(world, livingShaman(world))
+  const cell = (pos.y >>> 9) * 128 + (pos.x >>> 9)
+  assert.equal(cell, 1082)
+  assert.equal(buildingIds[cell] & 1023, 160)
+  buildingIds[cell] |= 0xc000
+  assert.equal(ordinaryCaptiveBlastBlocked(world, 'blast'), true)
+  flags[cell] &= ~512
+  assert.equal(ordinaryCaptiveBlastBlocked(world, 'blast'), false)
+  flags[cell] |= 512
+  buildingIds[cell] = 115
+  assert.notEqual(selectionBuilding(world, pos)?.model, 19)
+  assert.equal(ordinaryCaptiveBlastBlocked(world, 'blast'), false)
+})
+
 test('a free Mission 1 Shaman can still cast Blast', () => {
   const world = start(1)
   const shaman = livingShaman(world)
@@ -66,8 +128,10 @@ test('a free Mission 1 Shaman can still cast Blast', () => {
 })
 
 test('loading a current checkpoint disarms only ordinary captive Blast and preserves the save', async () => {
-  for (const [mission, mode, alternate, restoredMode] of [
+  for (const [mission, mode, alternate, restoredMode, move] of [
     [15, 'blast', false, null],
+    [15, 'blast', false, null, true],
+    [15, 'blast', true, 'blast', true],
     [1, 'blast', false, 'blast'],
     [15, 'blast', true, 'blast'],
     [15, 'volcano', false, 'volcano'],
@@ -81,6 +145,7 @@ test('loading a current checkpoint disarms only ordinary captive Blast and prese
     })
     writer.startMission(mission)
     const world = writer.getWorld()
+    if (move) orderMove(world)
     // Earlier current-format builds could save this HUD selection while captive.
     world.mode = mode
     if (alternate) world.manaWorld.gameFlags |= 32

@@ -53,6 +53,7 @@ import {
   canOrder,
   cancelInteraction,
   recordPreviousSelection,
+  selectionBuilding,
   selectionPeople,
 } from './selection-runtime.ts'
 import { release } from './world-tasks.ts'
@@ -828,16 +829,23 @@ export function joinTutorialPlan(w: World, u: Unit) {
   }
 }
 
-// A reincarnated Shaman can stand on the Prison cell without being its captive.
-// This gate is only for ordinary Blast; the earned Volcano path remains intact.
-export function ordinaryCaptiveBlastBlocked(w: World, spell: Spell, shaman?: Unit) {
-  if (spell !== 'blast' || w.manaWorld.gameFlags & 32) return false
-  const caster = shaman ?? w.units.find(u => u.team === 'blue' && canOrder(u) && isShaman(u))
-  const prisonId = caster?.inside
+function insideLivePrison(w: World, shaman: Unit) {
+  const prisonId = shaman.inside
   return (
     prisonId !== undefined &&
     prisonId !== null &&
     w.buildings.some(b => b.id === prisonId && b.hp > 0 && b.kind === 'prison')
+  )
+}
+
+// Ordinary card selection (0049e61d → 0040a3f0) checks the current cell.
+// A Move can clear inside before the Shaman leaves the Prison footprint.
+export function ordinaryCaptiveBlastBlocked(w: World, spell: Spell) {
+  if (spell !== 'blast' || w.manaWorld.gameFlags & 32) return false
+  const caster = w.units.find(u => u.team === 'blue' && canOrder(u) && isShaman(u))
+  return (
+    !!caster &&
+    (insideLivePrison(w, caster) || selectionBuilding(w, nativePosition(w, caster))?.model === 19)
   )
 }
 
@@ -847,7 +855,8 @@ export function spellTargetError(w: World, spell: Spell, p: Point) {
     shaman = w.units.find(u => u.team === 'blue' && canOrder(u) && isShaman(u))
   if (!spec) return { code: -1, message: '' }
   if (!shaman) return { code: -1, message: 'Your shaman is reincarnating.' }
-  if (ordinaryCaptiveBlastBlocked(w, spell, shaman))
+  // Direct targeting outside captivity is separate from selecting the card.
+  if (spell === 'blast' && !(w.manaWorld.gameFlags & 32) && insideLivePrison(w, shaman))
     return { code: -1, message: 'Your shaman must escape the Prison before casting Blast.' }
   if (
     shaman.lift > 0 ||
