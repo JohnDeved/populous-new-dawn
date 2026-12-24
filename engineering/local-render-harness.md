@@ -102,8 +102,10 @@ limits subject to host scheduling. They grant no additional scenario time.
 Send SIGINT or SIGTERM to the foreground owner and wait for it to exit.
 
 Require exit zero, a passed `supervision.json` with verified cleanup, **and**
-the normal passed `receipt.json`. The owner records short monotonic work events
-and the first part of any work error independently of the browser trace.
+the normal passed `receipt.json`. The owner records monotonic work events and
+the first 512 characters of a work error received before it stops polling.
+On interruption it records the signal. Check the child receipt and stderr
+for any later error details.
 An interrupted run may leave a late or incomplete child receipt, private
 temporary browser files and partial artifacts. Preserve them for diagnosis.
 A child receipt alone cannot establish supervised success. If cleanup is
