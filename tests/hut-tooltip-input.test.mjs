@@ -237,6 +237,18 @@ test('untrusted checkpoint input cannot authorize capture; cleanup preserves for
   } finally { api?.close(); f.restore() }
 })
 
+test('final trace keeps every recorded visit and image across its JSON transfer', async () => {
+  const trace = { closed: true, errors: [], frames: { panel: { png: 'data:image/png;base64,QQ==' } },
+    records: Array.from({ length: 8192 }, (_, ordinal) => ({ ordinal, phase: 'input' })) }
+  const report = {}
+  let closed = 0, disposed = false, saved
+  const handle = { async evaluate(run) { return run({ close() { closed++; return trace } }) }, async dispose() { disposed = true } }
+  await finishHutHandles([['observation', handle]], report, () => { saved = JSON.stringify(report) }, { failed: false })
+  assert.equal(closed, 1)
+  assert.equal(disposed, true)
+  assert.equal(saved, JSON.stringify({ observation: trace }))
+})
+
 for (const failure of [undefined, null, 0, false, 'failure'])
   test(`cleanup preserves primitive primary failure ${String(failure)}`, async () => {
     let disposed = false, persisted = false, caught = false, actual

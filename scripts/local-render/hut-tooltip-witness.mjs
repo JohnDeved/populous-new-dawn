@@ -326,6 +326,13 @@ export function installHutTooltipLifecycle(GameScene, observeEntityPointer, { de
       }
     },
     status: summary,
+    // Keep the full trace until close(). During live play, copy only the rows
+    // needed for that assertion so transfer time cannot consume the training window.
+    inputs(label) { return structuredClone(records.filter(row => row.phase === label && row.kind === 'input')) },
+    trainingRequests() { return structuredClone(records.filter(row => row.kind === 'automatic-training-request')) },
+    trainingVisits(epoch) { return structuredClone(records.filter(row => row.epoch === epoch &&
+      (row.kind === 'tick' || row.kind === 'automatic-training-request'))) },
+    frame(label) { return structuredClone(frames[label]) },
     read() { return structuredClone({ ...summary(), records, frames, epochs: epochs.map(e => ({ id: e.id, initial: e.initial,
       lastState: e.lastState, disposed: e.disposed, closed: e.closed, delivered: e.delivered,
       cleanupHeldPointer: e.cleanupHeldPointer,

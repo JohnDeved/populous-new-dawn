@@ -206,7 +206,11 @@ export async function finishHutHandles(handles, report, save, primary) {
   }
   for (const [label, handle] of handles) if (handle) {
     try {
-      report[label] = await handle.evaluate(api => api.close())
+      // Playwright's per-value serialization can take minutes on the complete
+      // trace. Transfer the terminal report in its on-disk JSON format once.
+      report[label] = label === 'observation'
+        ? JSON.parse(await handle.evaluate(api => JSON.stringify(api.close())))
+        : await handle.evaluate(api => api.close())
       assert.equal(report[label].closed, true); assert.deepEqual(report[label].errors, [])
     } catch (error) { fail(error) }
     finally { try { await handle.dispose() } catch (error) { fail(error) } }

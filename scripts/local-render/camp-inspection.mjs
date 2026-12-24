@@ -130,7 +130,7 @@ export default async function campInspection({ page, root, output, receipt, sign
     report.selectedWorkers = await selectCampPlan({ page, action, remaining }); save()
     await phase('place-camp')
     await action('Place camp once on rendered ground', () => page.mouse.click(ground.x, ground.y))
-    report.placement = assertCampPlacement(await witness.evaluate(api => api.read().records.filter(row => row.phase === 'place-camp')), ground)
+    report.placement = assertCampPlacement(await witness.evaluate(api => api.inputs('place-camp')), ground)
     const hut = { ...report.placement.camp, kind: 'building' }
     await witness.evaluate((api, id) => api.target(id), hut.id)
     save()
@@ -176,7 +176,7 @@ export default async function campInspection({ page, root, output, receipt, sign
     await phase('camp-initial', named)
     await action('Acquire completed empty camp hover', () => page.mouse.move(initial.x, initial.y))
     await wait('capture', 'camp-initial'); await wait('record', hut.id)
-    assertEmptyCampPanel(await witness.evaluate(api => api.read().frames['camp-initial']), hut.id)
+    assertEmptyCampPanel(await witness.evaluate(api => api.frame('camp-initial')), hut.id)
     await page.screenshot({ path: resolve(output, 'camp-initial-composite.png'), timeout: remaining() })
     const inspection = await input.entityPoint('buildings', hut.id, null)
     report.preparations.push({ kind: 'explicit-inspection', inspection }); save()
@@ -245,7 +245,7 @@ export default async function campInspection({ page, root, output, receipt, sign
     await phase('after-load', named)
     await action('Hover constructed camp after public Load', () => page.mouse.move(loadedPoint.x, loadedPoint.y))
     await wait('capture', 'after-load')
-    assertEmptyCampPanel(await witness.evaluate(api => api.read().frames['after-load']), hut.id)
+    assertEmptyCampPanel(await witness.evaluate(api => api.frame('after-load')), hut.id)
     assert.equal((await status()).epochs.at(-1).state.heldPointer, null, 'Episode tail has no held inspection owner')
     report.unsupportedHistory = [...new Set(report.latest.epochs.flatMap(epoch => epoch.state?.controller?.unsupportedHistory ?? []))]
     report.finalCommitted = await readCommittedCheckpoint(page)

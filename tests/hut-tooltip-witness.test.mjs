@@ -100,6 +100,7 @@ test('separate natural paint owners retain same-RAF tooltip, WebGL and later HUD
     const panel = { hidden: false, style: {}, getAttribute: () => 'Hut: 0 of 3 occupants', firstElementChild: f.canvas }
     scene.buildingPanels.set(37, panel); scene.updateHudFrame()
     const frame = api.read().frames.named
+    assert.deepEqual(api.frame('named'), frame)
     assert.equal(frame.rafTimestamp, 500)
     assert.equal(frame.tooltip.state.rendererFrame, 0); assert.equal(frame.world.state.rendererFrame, 1)
     assert.equal(frame.panel.state.rendererFrame, 1); assert.equal(frame.panel.hidden, false)
@@ -471,6 +472,14 @@ test('training pointer snapshot follows real entry.person adoption and detaches 
     b.admission.activity = 0; b.admission.inside = 0; b.admission.occupants[0] = 0
     p.commands[0] = 0; scene.world.stats.trained = 1
     const row = api.read().records.find(row => row.kind === 'automatic-training-request')
+    const records = api.read().records
+    assert.deepEqual(api.inputs('train-one-brave'), records.filter(r => r.phase === 'train-one-brave' && r.kind === 'input'))
+    assert.deepEqual(api.inputs('unrelated'), [])
+    assert.deepEqual(api.trainingRequests(), [row])
+    assert.deepEqual(api.trainingVisits(1), records.filter(r => ['tick', 'automatic-training-request'].includes(r.kind)))
+    assert.deepEqual(api.trainingVisits(2), [])
+    api.trainingRequests()[0].after.training.people[0].commands[0] = 123
+    assert.deepEqual(api.read().records, records, 'Live projections cannot change the complete trace')
     assertAutomaticRequest(row, b.id)
     assert.equal(row.after.training.people[0].commands[0], 1)
     assert.equal(row.after.training.camps[0].admission.occupants[0], 278)
