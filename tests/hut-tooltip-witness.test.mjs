@@ -30,7 +30,7 @@ function fixture({ pointerFailure = false, failPixels = false } = {}) {
       this.world = { outcome: { level: 1 }, status: 'playing', turn: 0, speed: 1, paused: false, selected: [], mode: null,
         inputMask: 0, flyby: { flags: 0 }, units: [], buildings: [{ id: 37, kind: 'hut', team: 'blue', anchor: { x: 64512, y: 54784 } }] }
       this.tooltipController = { session, category: 0, key: 0, dwell: 0, owners: {}, lastVisit: null, paint: null }
-      this.tooltip = { remaining: 0, text: '', draw: 0 }; this.objectPanels = { hutRecords: new Map() }
+      this.tooltip = { remaining: 0, text: '', draw: 0 }; this.objectPanels = { buildingRecords: new Map() }
       this.gameClock = { animationFrame: 0 }; this.dragActive = { value: false }; this.cameraMotion = { active: false }
       this.buildingPanels = new Map(); this.terrainLoad = { signal: { aborted: false } }; this.drawMinimap = () => {}
       this.mini = {}; this.scene = {}; this.camera = {}; this.tooltipCanvas = canvas
@@ -49,7 +49,7 @@ function fixture({ pointerFailure = false, failPixels = false } = {}) {
     updatePointerFrame(event = { clientX: 40, clientY: 50 }) { this.hoveredObject = this.picking.pick(event) }
     renderTooltip() { this.tooltipElement.hidden = !this.tooltip.draw; return originalReturn }
     updateHudFrame() { return originalReturn }
-    dispose() { this.disposed = true; this.releaseTrainingPanelRequests?.(); this.objectPanels.hutRecords.clear() }
+    dispose() { this.disposed = true; this.releaseTrainingPanelRequests?.(); this.objectPanels.buildingRecords.clear() }
   }
   // Exact shipped start body: its first queued RAF cannot run until start and
   // the scenario wrapper return. Keep the real listener-before-RAF ordering.
@@ -88,12 +88,38 @@ test('actual start attaches before first RAF, retains every same-RAF catch-up ti
   } finally { api?.close(); f.restore() }
 })
 
+function stageNamedHut(api, scene) {
+  const palette = JSON.parse(readFileSync(new URL('../app/original-tooltips.json', import.meta.url), 'utf8'))
+  assert.equal(palette.names[2][1][0], 908)
+  const text = palette.strings[908]
+  api.target(37)
+  api.phase('named', { kind: 'named-object', id: 37, text })
+  Object.assign(scene.tooltip, { draw: 1, text })
+  Object.assign(scene.tooltipController, { category: 'object', key: 37, dwell: 13 })
+  scene.tooltipInput = { route: 'world', picked: 37, object: { id: 37 } }
+  scene.tooltipElement.getAttribute = () => text.replaceAll('{}', 'Left-click ').replaceAll('|}', 'Right-click ')
+}
+
+test('another Small Hut with the same label cannot satisfy the DAT42 observation', () => {
+  const f = fixture(); let api
+  try {
+    api = installHutTooltipLifecycle(f.Scene, f.observe, { deadlineAt: Date.now() + 10000 })
+    const scene = new f.Scene(); scene.start()
+    stageNamedHut(api, scene)
+    scene.tooltipController.key = 36
+    scene.tooltipInput = { route: 'world', picked: 36, object: { id: 36 } }
+    scene.renderTooltip(); scene.renderer.render(scene.scene, scene.camera); scene.updateHudFrame()
+    assert.equal(api.frame('named'), undefined)
+    assert.deepEqual(api.close().errors, [])
+  } finally { api?.close(); f.restore() }
+})
+
 test('separate natural paint owners retain same-RAF tooltip, WebGL and later HUD pixels', () => {
   const f = fixture(); let api
   try {
     api = installHutTooltipLifecycle(f.Scene, f.observe, { deadlineAt: Date.now() + 10000 })
     const scene = new f.Scene(); scene.start(); scene.previous = 500
-    api.phase('named', 'hut'); scene.tooltip.draw = 1; scene.tooltip.text = 'Small Hut: query'
+    stageNamedHut(api, scene)
     assert.equal(scene.renderTooltip(), f.originalReturn)
     assert.equal(api.status().captures.named, false)
     assert.equal(scene.renderer.render(scene.scene, scene.camera), f.originalReturn)
@@ -264,7 +290,7 @@ test('public replacement epochs retain session identity and discard old record/o
   try {
     api = installHutTooltipLifecycle(f.Scene, f.observe, { deadlineAt: Date.now() + 10000 })
     const first = new f.Scene(); first.start(); first.updateTooltipController(100)
-    first.objectPanels.hutRecords.set(37, { phase: 1, remaining: 16, hold: 16, automatic: false })
+    first.objectPanels.buildingRecords.set(37, { phase: 1, remaining: 16, hold: 16, automatic: false })
     first.dispose()
     const second = new f.Scene(); second.start(); second.updateTooltipController(200)
     const epochs = api.read().epochs
@@ -283,7 +309,7 @@ test('installation and PNG diagnostics do not stop original start or paints and 
       api = installHutTooltipLifecycle(f.Scene, f.observe, { deadlineAt: Date.now() + 10000 })
       const scene = new f.Scene(); assert.equal(scene.start(), true)
       if (options.failPixels) {
-        api.phase('named', 'hut'); scene.tooltip.draw = 1; scene.tooltip.text = 'Small Hut: query'
+        stageNamedHut(api, scene)
         assert.equal(scene.renderTooltip(), f.originalReturn)
       }
       assert.equal(api.read().errors.length, 1)
@@ -297,10 +323,10 @@ test('cleanup reports retained game inspection ownership without silently mutati
   const f = fixture(); let api
   try {
     api = installHutTooltipLifecycle(f.Scene, f.observe, { deadlineAt: Date.now() + 10000 })
-    const scene = new f.Scene(); scene.start(); scene.objectPanels.hutHeldPointer = 7
+    const scene = new f.Scene(); scene.start(); scene.objectPanels.buildingHeldPointer = 7
     const result = api.close()
     assert.equal(result.closed, true); assert.equal(result.epochs[0].cleanupHeldPointer, 7)
-    assert.equal(scene.objectPanels.hutHeldPointer, 7)
+    assert.equal(scene.objectPanels.buildingHeldPointer, 7)
     assert.match(result.errors[0], /held-pointer owner remains/)
     assert.equal(f.doc.listeners.length, 0)
   } finally { api?.close(); f.restore() }
@@ -318,7 +344,7 @@ test('panel hold counts only actual controller visits with the physical control 
     const panel = { isConnected: true, hidden: false, contains: node => node === button, matches: () => hovered,
       querySelector: () => button, getAttribute: () => 'Hut: 0 of 3 occupants' }
     scene.buildingPanels.set(37, panel)
-    scene.objectPanels.hutRecords.set(37, { phase: 1, remaining: 16, hold: 16, automatic: false })
+    scene.objectPanels.buildingRecords.set(37, { phase: 1, remaining: 16, hold: 16, automatic: false })
     f.doc.elementFromPoint = () => button
     assert.deepEqual(readHutPanelControl(37), { hutId: 37, x: 40, y: 50, label: 'Dismantle Hut', panelLabel: 'Hut: 0 of 3 occupants' })
     f.doc.elementFromPoint = () => f.canvas
@@ -347,7 +373,7 @@ test('shared camp owners capture dynamic construction identity, all ticks and ac
     anchor: { x: 2, y: 4 }, builders: [0], admission: { inside: 0, activity: 8, occupants: [0, 0, 0, 0, 0, 0] } }
   try {
     api = installHutTooltipLifecycle(f.Scene, f.observe, { deadlineAt: Date.now() + 10000,
-      buildingRecordPrefix: 'building', observeConstruction: true })
+      observeConstruction: true })
     const scene = new f.Scene()
     scene.world.outcome.level = 2; scene.world.buildings = [camp]
     scene.objectPanels = { buildingRecords: new Map([[1010, { phase: 1, remaining: 16, hold: 8, automatic: false }]]),
@@ -384,7 +410,7 @@ test('actual adoptLiveOrders transfer is observed through the pointer boundary a
   const f = fixture(); let api
   try {
     api = installHutTooltipLifecycle(f.Scene, f.observe, { deadlineAt: Date.now() + 10000,
-      buildingRecordPrefix: 'building', observeConstruction: true })
+      observeConstruction: true })
     const scene = new f.Scene(), person = { id: 278, commands: Array(8).fill(0), commandCursor: 0,
       immediateCommand: 0, state: 10, substate: 1, workTarget: 1022, commandPhase: 0 }
     const unit = { id: 278, team: 'blue', kind: 'brave', hp: 50, work: null, inside: null, native: person }
@@ -447,7 +473,7 @@ test('training pointer snapshot follows real entry.person adoption and detaches 
     }
     scene.objectPanels = { buildingRecords: new Map(), automaticTrainingLatches: new Set(), requestAutomaticTraining: consumer }
     api = installHutTooltipLifecycle(f.Scene, f.observe, { deadlineAt: Date.now() + 10000,
-      buildingRecordPrefix: 'building', observeTraining: true })
+      observeTraining: true })
     scene.start(); api.target(b.id); api.phase('train-one-brave')
     for (const type of ['pointerdown', 'pointerup']) {
       const e = { type, target: f.canvas, isTrusted: true, clientX: 400, clientY: 300, button: 0 }
@@ -500,7 +526,7 @@ test('missing training consumer closes partial wrappers; thrown consumer is forw
       const original = function () { calls++; throw sentinel }
       scene.objectPanels = { buildingRecords: new Map(), automaticTrainingLatches: new Set(), ...(missing ? {} : { requestAutomaticTraining: original }) }
       api = installHutTooltipLifecycle(f.Scene, f.observe, { deadlineAt: Date.now() + 10000,
-        buildingRecordPrefix: 'building', observeTraining: true })
+        observeTraining: true })
       scene.start()
       if (missing) {
         assert.match(api.status().errors[0], /requestAutomaticTraining/)

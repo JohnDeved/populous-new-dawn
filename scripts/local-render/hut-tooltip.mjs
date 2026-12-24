@@ -126,6 +126,11 @@ export default async function hutTooltip({ page, root, output, receipt, signal, 
     assert.equal(report.targets.failure, null)
     const hut = { ...report.targets.building, kind: 'building' }, tree = { ...report.targets.tree, kind: 'tree' }
     const palette = JSON.parse(readFileSync(resolve(root, 'app/original-tooltips.json'), 'utf8'))
+    const hutStringId = palette.names[2][1][0], hutText = palette.strings[hutStringId]
+    assert.equal(hutStringId, 908); assert.ok(hutText.startsWith('Small Hut:'))
+    const named = { kind: 'named-object', id: hut.id, text: hutText }
+    await witness.evaluate((api, id) => api.target(id), hut.id)
+    report.hutDescription = { type: 2, model: 1, stringId: hutStringId, text: hutText, id: hut.id }
     const treeStringId = palette.names[5][tree.model][0], treeText = palette.strings[treeStringId]
     assert.equal(treeStringId, 835); assert.ok(typeof treeText === 'string' && treeText.length > 0)
     report.treeDescription = { type: 5, model: tree.model, stringId: treeStringId, text: treeText }; save()
@@ -155,7 +160,7 @@ export default async function hutTooltip({ page, root, output, receipt, signal, 
     await input.view(hut)
     assertHutAdmission((await status()).epochs.at(-1).state)
     const initial = await point(hut)
-    await phase('hut-initial', 'hut')
+    await phase('hut-initial', named)
     await action('Acquire DAT42 hover', () => page.mouse.move(initial.x, initial.y))
     await action('Move within same DAT42 interior', () => page.mouse.move(initial.x + 1, initial.y))
     await wait('capture', 'hut-initial'); await wait('record', hut.id)
@@ -188,7 +193,7 @@ export default async function hutTooltip({ page, root, output, receipt, signal, 
     await action('Hover DAT20 tree', () => page.mouse.move(treePoint.x, treePoint.y))
     await wait('tree', { id: tree.id, text: treeText }); await wait('capture', 'named-tree-history')
     await input.view(hut); const returned = await point(hut)
-    await phase('hut-return', 'hut')
+    await phase('hut-return', named)
     await action('Reacquire DAT42', () => page.mouse.move(returned.x, returned.y))
     await wait('capture', 'hut-return')
     await phase('menu-hidden', 'modal-hidden')
@@ -204,7 +209,7 @@ export default async function hutTooltip({ page, root, output, receipt, signal, 
     report.committed = committed; save()
     await closeHutMenu({ page, remaining, action })
     await input.view(hut); const resumed = await point(hut)
-    await phase('after-close', 'hut')
+    await phase('after-close', named)
     await action('Hover DAT42 after close and resume', () => page.mouse.move(resumed.x, resumed.y))
     await wait('capture', 'after-close')
     await openHutMenu({ page, remaining, action })
@@ -223,7 +228,7 @@ export default async function hutTooltip({ page, root, output, receipt, signal, 
     assert.deepEqual(loadStatus.epochs[1].initial.records, [])
     assert.equal(loadStatus.epochs[1].state.paused, false, 'Public Load automatically resumes')
     await input.view(report.loadedTargets.building); const loadedPoint = await point({ ...report.loadedTargets.building, kind: 'building' })
-    await phase('after-load', 'hut')
+    await phase('after-load', named)
     await action('Hover DAT42 after public Load', () => page.mouse.move(loadedPoint.x, loadedPoint.y))
     await wait('capture', 'after-load')
     assert.equal((await status()).epochs.at(-1).state.heldPointer, null, 'Episode tail has no held inspection owner')

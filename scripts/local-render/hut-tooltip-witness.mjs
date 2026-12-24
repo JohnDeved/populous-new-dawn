@@ -1,24 +1,23 @@
 // One finite scenario observer. It never invokes a game update, picker, input,
 // render, clock, or command. The installed wrappers forward actual calls once.
-export async function installHutTooltipWitness(page, { deadlineAt, maxRecords = 8192, buildingRecordPrefix = 'hut', observeConstruction = false, observeTraining = false } = {}) {
+export async function installHutTooltipWitness(page, { deadlineAt, maxRecords = 8192, observeConstruction = false, observeTraining = false } = {}) {
   return page.evaluateHandle(async ({ source, limits }) => {
     const [{ GameScene }, { observeEntityPointer }] = await Promise.all([
       import('/app/scene.ts'), import('/qa/erosion-ordinary/input.mjs')])
     // Only the scenario's own passive observer is serialized; no runtime source
     // replacement or game state is evaluated here.
     return (0, eval)(`(${source})`)(GameScene, observeEntityPointer, limits)
-  }, { source: installHutTooltipLifecycle.toString(), limits: { deadlineAt, maxRecords, buildingRecordPrefix, observeConstruction, observeTraining } })
+  }, { source: installHutTooltipLifecycle.toString(), limits: { deadlineAt, maxRecords, observeConstruction, observeTraining } })
 }
 
 // Dependency-supplied only so cheap contracts can exercise real wrapper behavior
 // without a browser or installing dependencies. Production invocation is above.
-export function installHutTooltipLifecycle(GameScene, observeEntityPointer, { deadlineAt, maxRecords = 8192, buildingRecordPrefix = 'hut', observeConstruction = false, observeTraining = false }) {
+export function installHutTooltipLifecycle(GameScene, observeEntityPointer, { deadlineAt, maxRecords = 8192, observeConstruction = false, observeTraining = false }) {
   const records = [], epochs = [], frames = {}, errors = [], initial = performance.now()
   const originalStart = GameScene.prototype.start
   const startDescriptor = Object.getOwnPropertyDescriptor(GameScene.prototype, 'start')
   const sessions = new WeakMap(), recordIds = new WeakMap(), buildings = new WeakMap(), people = new WeakMap()
   let targetId = null
-  const recordKey = `${buildingRecordPrefix}Records`, inspectedKey = `${buildingRecordPrefix}Inspected`, heldKey = `${buildingRecordPrefix}HeldPointer`
   let phase = 'startup', ordinal = 0, closed = false, capture = null
   const error = e => { if (errors.length < 8) errors.push(String(e?.stack ?? e)) }
   const check = (ok, message) => { if (!ok) throw Error(message) }
@@ -92,13 +91,13 @@ export function installHutTooltipLifecycle(GameScene, observeEntityPointer, { de
   }
   const state = scene => {
     const w = scene.world, c = scene.tooltipController, session = c?.session ?? scene.tooltipSession
-    check(scene.objectPanels?.[recordKey] instanceof Map, 'Missing actual Hut record observation interface')
+    check(scene.objectPanels?.buildingRecords instanceof Map, 'Missing actual Hut record observation interface')
     return structuredClone({
       sessionIdentity: identity(sessions, session), session: session ?? null,
       controller: c ?? null, input: scene.tooltipInput ?? null, pendingInputs: scene.tooltipInspectionInputs ?? [],
       tooltip: scene.tooltip, construction: construction(scene), training: training(scene), targetId,
-      inspected: scene.objectPanels[inspectedKey] ?? null, heldPointer: scene.objectPanels[heldKey] ?? null,
-      records: [...scene.objectPanels[recordKey]].map(([id, value]) => ({ id, identity: identity(recordIds, value),
+      inspected: scene.objectPanels.buildingInspected ?? null, heldPointer: scene.objectPanels.buildingHeldPointer ?? null,
+      records: [...scene.objectPanels.buildingRecords].map(([id, value]) => ({ id, identity: identity(recordIds, value),
         phase: value.phase, remaining: value.remaining, hold: value.hold, automatic: value.automatic })),
       panels: [...scene.buildingPanels].map(([id, panel]) => ({ id, hidden: panel.hidden,
         hovered: panel.matches?.(':hover') ?? false, focused: panel.contains?.(document.activeElement) ?? false,
@@ -138,7 +137,7 @@ export function installHutTooltipLifecycle(GameScene, observeEntityPointer, { de
     const finish = () => {
       if (epoch.closed) return
       epoch.closed = true
-      epoch.cleanupHeldPointer = scene.objectPanels[heldKey] ?? null
+      epoch.cleanupHeldPointer = scene.objectPanels.buildingHeldPointer ?? null
       if (epoch.cleanupHeldPointer !== null) error('Actual Hut held-pointer owner remains at observer cleanup')
       for (const [owner, type, fn, capture] of epoch.listeners) try { owner.removeEventListener(type, fn, capture) } catch (e) { error(e) }
       for (const entry of epoch.wrappers.toReversed()) try {
@@ -208,8 +207,7 @@ export function installHutTooltipLifecycle(GameScene, observeEntityPointer, { de
           const hudVisible = !!hud?.getClientRects().length
           epoch.lastPaint = { hidden: element.hidden, label, left: element.style.left, top: element.style.top }
           if (!capture || capture.epoch !== epoch.id || frames[capture.label]?.tooltip) return
-          const matches = capture.when === 'modal-hidden' ? element.hidden && !!document.querySelector('dialog[data-original-pause-menu][open]') : capture.when === 'hidden' ? element.hidden : capture.when === 'hut'
-            ? !element.hidden && label.startsWith('Small Hut:') : capture.when === 'blast'
+          const matches = capture.when === 'modal-hidden' ? element.hidden && !!document.querySelector('dialog[data-original-pause-menu][open]') : capture.when === 'hidden' ? element.hidden : capture.when === 'blast'
               ? hudVisible && hudText.startsWith('Blast') && scene.tooltipController.category === 'hud' &&
                 scene.tooltipController.owners.hud && scene.tooltip.draw === 1 : capture.when?.kind === 'named-object'
                 ? !element.hidden && label === capture.when.text.replaceAll('{}', 'Left-click ').replaceAll('|}', 'Right-click ') &&

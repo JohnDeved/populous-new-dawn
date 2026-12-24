@@ -116,7 +116,7 @@ export default async function campInspection({ page, root, output, receipt, sign
   async function runEpisode() {
     assert.equal(receipt.profile, undefined, 'This finite one-page Save/Load episode uses an ephemeral context')
     page.setDefaultTimeout(60000)
-    witness = await installHutTooltipWitness(page, { deadlineAt, maxRecords: report.declaration.maxRecords, buildingRecordPrefix: 'building', observeConstruction: true, observeTraining: !!trainingTail })
+    witness = await installHutTooltipWitness(page, { deadlineAt, maxRecords: report.declaration.maxRecords, observeConstruction: true, observeTraining: !!trainingTail })
     report.readiness = await enterHutMission({ page, root, openMission, remaining: () => remaining(60000), action, mission: 2 })
     startup = false; page.setDefaultTimeout(12000)
     report.startup = await page.evaluate(campStartup); save(); assertCampStartup(report.startup)
