@@ -34,8 +34,16 @@ const declaration = name => optionsSource.statements.find(
     item => item.name.getText(optionsSource) === name
   )
 ).getText(optionsSource)
+const helpDeclarations = ['helpTitle', 'helpLines', 'helpBack'].map(declaration).join('\n')
+const expectedHelp = [
+  { text: 'Browser compatibility and help', x: 320, y: 139 },
+  { text: 'In-game HUD size, camera controls', x: 320, y: 199 },
+  { text: 'and help are available from the', x: 320, y: 229 },
+  { text: 'battlefield menu.', x: 320, y: 259 },
+  { text: 'Back to Options', x: 320, y: 450 },
+]
 const readRows = new Function('useMemo', 'gamePreferences', 'staySelected', 'category', 'browser', 'masterText', 'musicText', 'categories',
-  ts.transpileModule(`${declaration('unavailableRows')}\n${rowDeclarations}\nreturn rows;`, {
+  ts.transpileModule(`${declaration('unavailableRows')}\n${helpDeclarations}\n${rowDeclarations}\nreturn rows;`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None }
   }).outputText
 )
@@ -96,7 +104,7 @@ test('Game publishes five native positions and the browser-only sixth row and on
   }
   const preferences = { rotation: 'control-cursor', flipRotation: true }
   assert.equal(optionRows(preferences, 'Game', false, false).find(row => row.id === 'staySelected').text, 'Stay Selected : <No>')
-  assert.deepEqual(optionRows(preferences, 'Game', true), [])
+  assert.deepEqual(optionRows(preferences, 'Game', true), expectedHelp)
   assert.equal(optionRows(preferences, 'Graphics').some(row => /Rotation|Tooltips|Selected|Autocast/.test(row.text)), false)
   assert.equal(optionRows(preferences, 'Sound').some(row => /Rotation|Tooltips|Selected|Autocast/.test(row.text)), false)
 })
@@ -128,7 +136,7 @@ test('Graphics and Direct3D publish the native no-gamma rows and full navigation
     const pixels = frontendBackground(source, { x: 320, y: 240 }, false, null, rows)
     assert.deepEqual(pixels, frontendBackground(source, { x: 320, y: 240 }, false, null, [...navigation, ...expected]))
     assert.notDeepEqual(pixels, frontendBackground(source, { x: 320, y: 240 }, false, null, navigation))
-    assert.deepEqual(optionRows(preferences, category, true), [])
+    assert.deepEqual(optionRows(preferences, category, true), expectedHelp)
   }
   for (const category of ['Game', 'Sound']) {
     assert.equal(optionRows(preferences, category).some(row => /Direct3D/.test(row.text)), false)
@@ -143,13 +151,14 @@ const textFunction = optionsSource.statements.find(
 const render = new Function('requestAnimationFrame', 'MenuTooltip', 'React', 'useEffect', 'useMemo', 'useRef', 'useState', 'frontend', 'ingame', 'styles', 'props',
   ts.transpileModule([
     ...['categories', 'fontBanks', 'unavailableRows'].map(declaration),
+    helpDeclarations,
     textFunction.getText(optionsSource),
     optionsFunction.getText(optionsSource).replace(/^export /, ''),
     'const useLayoutEffect = useEffect; return OriginalOptions(props);',
   ].join('\n'), {compilerOptions: {target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React}}).outputText
 )
-function renderOptions(skin, category, highlight = null, browser = false, staySelected = true, onToggleStaySelected = () => {}) {
-  const state = [category, browser, highlight, skin, skin], nodes = [], effects = [], focus = [], changes = []
+function renderOptions(skin, category, highlight = null, browser = false, staySelected = true, onToggleStaySelected = () => {}, ready = true) {
+  const state = [category, browser, highlight, ready ? skin : null, skin], nodes = [], effects = [], focus = [], changes = []
   const refs = [], frames = []
   let hook = 0, refHook = 0
   const React = {
@@ -182,18 +191,60 @@ function renderOptions(skin, category, highlight = null, browser = false, staySe
   }
 }
 
+test('frontend help shadows follow exactly the visible glyphs and drop every category row', () => {
+  const help = renderOptions('frontend', 'Game', 'Back to Options', true)
+  const lines = help.nodes.filter(node => 'data-browser-help-heading' in node.props ||
+    node.props.className === 'helpLine' || 'data-return-options' in node.props)
+  assert.equal(lines.length, expectedHelp.length)
+  const rows = optionRows({rotation: 'cursor', flipRotation: true}, 'Game', true)
+  for (const [i, line] of lines.entries()) {
+    const { text, y } = rows[i]
+    assert.equal(line.props.style.top, y)
+    const glyphs = line.children[0].children[0]
+    const bank = i === 4 ? 'fehi33we' : 'felo33we'
+    assert.deepEqual(glyphs.map(glyph => glyph.props.style), [...text].map(letter => {
+      const {x, y, w, h} = frontend.banks[bank].rects[letter.charCodeAt(0) - 32]
+      return {width: w, height: h, backgroundPosition: `-${x}px -${y}px`,
+        backgroundImage: `url('/original/frontend/${bank}.png')`}
+    }))
+    assert.ok(y + Math.max(...glyphs.map(glyph => glyph.props.style.height)) <= 480)
+  }
+  const pixels = rows => frontendBackground(source, {x: 320, y: 240}, false, null, rows)
+  assert.deepEqual(pixels(rows), pixels(expectedHelp))
+  assert.notDeepEqual(pixels(rows), pixels([]))
+  assert.notDeepEqual(pixels(rows), pixels(optionRows({rotation: 'cursor', flipRotation: true})))
+})
+
+test('browser help retains readable words without decoded lettering', () => {
+  for (const skin of ['frontend', 'ingame']) {
+    const help = renderOptions(skin, 'Game', null, true, true, undefined, false)
+    const lines = help.nodes.filter(node => 'data-browser-help-heading' in node.props ||
+      node.props.className === 'helpLine' || 'data-return-options' in node.props)
+    assert.deepEqual(lines.map(node => node.children[0].children[0]), expectedHelp.map(row => row.text))
+    assert.ok(lines.every(node => node.children[0].props.className === 'fallback'))
+    assert.equal(help.nodes.some(node => node.type === 'i'), false)
+  }
+})
+
 test('browser help opens at its heading, not its trailing Back button, on every visit', () => {
   for (const skin of ['frontend', 'ingame']) for (let visit = 0; visit < 3; visit++) {
     const help = renderOptions(skin, 'Game', null, true)
     const heading = help.nodes.find(node => 'data-browser-help-heading' in node.props)
     assert.equal(heading.type, 'h2')
     assert.equal(heading.props.tabIndex, -1, 'entry focus does not add a heading to the Tab order')
-    assert.deepEqual(heading.children, ['Browser compatibility and help'])
+    assert.equal(heading.props['aria-label'], 'Browser compatibility and help')
+    assert.equal(heading.children[0].props['aria-hidden'], 'true')
+    assert.equal(heading.children[0].children[0].length, 'Browser compatibility and help'.length)
+    assert.match(heading.children[0].children[0][0].props.style.backgroundImage,
+      skin === 'ingame' ? /pause-font/ : /frontend\/felo33we/)
     const entry = help.effects.find(effect => effect.dependencies.length === 1 && effect.dependencies[0] === true)
     entry.run()
     assert.equal(help.focus.at(-1), '[data-browser-help-heading]')
     assert.equal(help.focus.includes('[data-return-options]'), false)
     const back = help.nodes.find(node => 'data-return-options' in node.props)
+    assert.equal(back.props['aria-label'], 'Back to Options')
+    back.props.onFocus()
+    assert.deepEqual(help.changes.at(-1), {index: 2, value: 'Back to Options'})
     back.props.onClick()
     assert.deepEqual(help.changes.at(-1), {index: 1, value: false})
     help.commitBrowser(); help.flushFrames()

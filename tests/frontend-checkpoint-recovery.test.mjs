@@ -38,7 +38,7 @@ function fixture(overrides = {}) {
   new Function('require', 'module', 'exports', emitted)(name => {
     if (name === 'react') return react
     if (name === 'react/jsx-runtime') return require(name)
-    if (name === './original-frontend.json') return {}
+    if (name === './original-frontend.json') return require('../app/original-frontend.json')
     if (name === './frontend-badges') return frontendBadges
     // Tooltip lifecycle has its own production-hook tests; this fixture owns recovery.
     if (name === './menu-tooltip') return { MenuTooltip: () => null }
@@ -96,6 +96,47 @@ function fixture(overrides = {}) {
   render()
   return { render, button, activate, focusCalls, retries: () => retries, loads: () => loads }
 }
+
+test('checkpoint recovery keeps a single accessible notice and independent lettering fallbacks', () => {
+  const notices = {
+    pending: 'Checking browser storage…',
+    failed: 'Could not read browser storage. Your saved checkpoint may still be available.',
+    unavailable: 'Browser storage is unavailable. You can still play and save for this session.',
+    incompatible: 'This checkpoint is incompatible with the current development version. The stored save has not been changed.',
+  }
+  for (const fonts of [true, false]) for (const lowFont of [true, false]) {
+    const ui = fixture({prepared: {fonts, lowFont}})
+    for (const [checkpointReadStatus, message] of Object.entries(notices)) {
+      const output = tree(ui.render({checkpointReadStatus}))
+      const statuses = output.filter(node => node.props.role === 'status')
+      assert.equal(statuses.length, 1)
+      const rendered = tree(statuses[0])
+      assert.deepEqual(rendered.filter(node => typeof node.props.children === 'string')
+        .map(node => node.props.children), [message])
+      const glyphs = rendered.filter(node => node.type === 'i')
+      assert.equal(glyphs.length, lowFont ? message.replace('…', '...').length -
+        (checkpointReadStatus === 'incompatible' ? 2 : checkpointReadStatus === 'pending' ? 0 : 1) : 0)
+      assert.ok(glyphs.every(node => node.props.style.backgroundImage.includes('felo33we')))
+      const retry = output.find(node => node.props['aria-label'] === 'Retry checkpoint lookup')
+      if (['pending', 'failed'].includes(checkpointReadStatus)) {
+        assert.equal(retry.type, 'button')
+        assert.equal(retry.props.disabled, checkpointReadStatus === 'pending')
+        const label = tree(retry)
+        if (fonts) {
+          assert.ok(label.some(node => node.props.style?.backgroundImage?.includes('feft33we')))
+        } else {
+          assert.ok(label.some(node => node.props.children === 'Retry checkpoint lookup'))
+        }
+      } else {
+        assert.equal(retry, undefined)
+      }
+    }
+    for (const checkpointReadStatus of ['idle', 'read']) {
+      assert.equal(tree(ui.render({checkpointReadStatus}))
+        .some(node => node.props['aria-label'] === 'Browser checkpoint recovery'), false)
+    }
+  }
+})
 
 test('frontend Retry focuses its persistent Load Game row before starting a lookup', () => {
   const ui = fixture()

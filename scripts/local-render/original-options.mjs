@@ -7,14 +7,20 @@ export default async function({page,context,output}) {
  const options=page.locator('[data-original-options]')
  const volume=name=>page.getByRole('slider',{name,exact:true})
  const setVolume=async(name,steps)=>{await volume(name).focus();await page.keyboard.press('Home');for(let i=0;i<steps;i++)await page.keyboard.press('ArrowRight')}
- const category=async name=>{await button(name).click();assert.equal(await options.getAttribute('data-category'),name);assert.equal(await options.locator('[aria-current="page"]').getAttribute('aria-label'),name);assert.equal(await button(name).count(),0)}
+ const category=async name=>{
+  const label=name==='Direct3D'?'Direct3D Options':name
+  await button(label).click()
+  assert.equal(await options.getAttribute('data-category'),name)
+  assert.equal(await options.locator('[aria-current="page"]').getAttribute('aria-label'),label)
+  assert.equal(await button(label).count(),0)
+ }
  await page.setViewportSize({width:1280,height:960})
  await button('Options').click();await options.locator('[aria-current="page"]').waitFor()
  assert.equal(await options.getAttribute('data-category'),'Game');assert.equal(await button('Back').evaluate(button=>button===document.activeElement),true)
- assert.equal(await button('Direct3D').count(),0)
+ assert.equal(await button('Direct3D Options').count(),0)
  for(let i=0;i<3;i++){
-  await category('Sound');assert.equal(await button('Direct3D').count(),0)
-  await category('Graphics');assert.equal(await button('Direct3D').count(),1)
+  await category('Sound');assert.equal(await button('Direct3D Options').count(),0)
+  await category('Graphics');assert.equal(await button('Direct3D Options').count(),1)
   await category('Direct3D');await category('Game')
  }
  passed('initial-Game-selected-noninteractive-categories-conditional-Direct3D-repetition')
@@ -24,6 +30,9 @@ export default async function({page,context,output}) {
  const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem('populous-audio-preferences')))
  assert.deepEqual(stored,{version:1,volume:0.2,musicVolume:0.6})
  await category('Game');await button('Browser compatibility and help').click();await button('Back to Options').waitFor()
+ const heading=options.getByRole('heading',{name:'Browser compatibility and help',exact:true})
+ assert.equal(await heading.evaluate(h=>h===document.activeElement),true)
+ await page.keyboard.press('Tab')
  assert.equal(await button('Back to Options').evaluate(b=>b===document.activeElement),true)
  await page.keyboard.press('Escape');assert.equal(await options.getAttribute('data-category'),'Game')
  assert.equal(await button('Browser compatibility and help').evaluate(b=>b===document.activeElement),true)

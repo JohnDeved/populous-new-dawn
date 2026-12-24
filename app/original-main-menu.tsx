@@ -304,14 +304,22 @@ export function OriginalMainMenu({
     read: 'No usable saved checkpoint',
   }
   const checkpointRecoveryNotices = {
-    idle: '',
-    read: '',
-    failed: 'Could not read browser storage. Your saved checkpoint may still be available.',
-    incompatible:
-      'This checkpoint is incompatible with the current development version. The stored save has not been changed.',
-    pending: 'Checking browser storage…',
-    unavailable: 'Browser storage is unavailable. You can still play and save for this session.',
+    idle: [],
+    read: [],
+    failed: ['Could not read browser storage.', 'Your saved checkpoint may still be available.'],
+    incompatible: [
+      'This checkpoint is incompatible',
+      'with the current development version.',
+      'The stored save has not been changed.',
+    ],
+    pending: ['Checking browser storage…'],
+    unavailable: [
+      'Browser storage is unavailable.',
+      'You can still play and save for this session.',
+    ],
   }
+  const notice = checkpointRecoveryNotices[checkpointReadStatus]
+  const retryLabel = 'Retry checkpoint lookup'
   const rows = [
     {
       label: 'New Game',
@@ -513,14 +521,36 @@ export function OriginalMainMenu({
         )}
         {panel === 'main' && checkpointReadStatus !== 'read' && checkpointReadStatus !== 'idle' && (
           <section className={styles.checkpointRecovery} aria-label="Browser checkpoint recovery">
-            <p role="status">{checkpointRecoveryNotices[checkpointReadStatus]}</p>
+            <p role="status">
+              <span className={questionReady ? styles.visuallyHidden : undefined}>
+                {notice.join(' ')}
+              </span>
+              {questionReady &&
+                notice.map(line => (
+                  <span key={line} className={styles.noticeLine} aria-hidden="true">
+                    <MenuText text={line.replaceAll('…', '...')} highlighted={false} low ready />
+                  </span>
+                ))}
+            </p>
             {!['unavailable', 'incompatible'].includes(checkpointReadStatus) && (
               <button
                 type="button"
+                aria-label={retryLabel}
                 disabled={checkpointReadStatus === 'pending'}
+                onPointerEnter={() => setHovered(retryLabel)}
+                onPointerLeave={() => setHovered(null)}
+                onFocus={() => setFocused(retryLabel)}
+                onBlur={() => setFocused(null)}
                 onClick={retryCheckpoint}
               >
-                Retry checkpoint lookup
+                <MenuText
+                  ready={artReady}
+                  text={retryLabel}
+                  highlighted={
+                    checkpointReadStatus !== 'pending' &&
+                    (hovered === retryLabel || focused === retryLabel)
+                  }
+                />
               </button>
             )}
           </section>
