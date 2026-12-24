@@ -1490,11 +1490,14 @@ function castAttackTaskSpell(w: World, tribe: number, index: number) {
   if (!shaman) return null
   // 0x4d152a..153b admits the Shaman assigned to this task. Phase 21
   // uses the tribe pointer separately, without this membership test.
-  const owner = registeredAttackPerson(w, shaman)
+  const owner = registeredAttackPerson(w, shaman),
+    combat = task.phase === 16
   if (!owner || owner.computerAssignment !== index + 1) return null
+  // 0x4ce33d and 0x4f3b00 bypass the combat spell branch for these members.
+  if (combat && (owner.flags2 & 1 || (shaman.nativeFlags7f ?? 0) & 1)) return null
   // 0x4d1549 precedes casting. beginCast can replace combat state with 22
   // before the settlement pass visits this member again.
-  if (forcesAttackTimeout(owner)) task.elapsed = 1801
+  if (!combat && forcesAttackTimeout(owner)) task.elapsed = 1801
   const person = combatPerson(shaman),
     casting = w.castingTribes[tribe],
     caster = {
@@ -1513,27 +1516,32 @@ function castAttackTaskSpell(w: World, tribe: number, index: number) {
       break
     }
   }
-  if (!model || !canShamanCast(casting, caster.playerType, caster)) return null
+  if (!model) return null
   const stock = w.manaWorld.spells[tribe],
     payment = spellPaymentType(w.manaWorld.gameFlags, casting.flags, stock, model)
-  if (payment !== 3 && w.manaTribes[tribe].mana < rules.spellCharging[model].cost) return null
+  // 0x4ce98f consumes an unaffordable slot before readiness and cadence.
+  // Staging retains it for a later visit.
+  if (payment !== 3 && w.manaTribes[tribe].mana < rules.spellCharging[model].cost)
+    return combat ? model : null
+  if (!canShamanCast(casting, caster.playerType, caster)) return null
   // 0x4d164c checks the incremented visit count before range and targeting.
   if ((task.attackVisits ?? 0) & 3) return null
   const position = nativePosition(w, shaman),
     shamanCell = ((position.x >>> 8) & 254) | (position.y & 0xfe00),
     center = person.state === 25 || person.state === 29 ? shamanCell : task.target & 65535
-  if (
-    !computerSpellInRange(
-      w.manaWorld.gameFlags,
-      casting.flags,
-      { ...caster, x: person.x, y: person.y },
-      center,
-      model
-    )
-  )
+  if (!computerSpellInRange(w.manaWorld.gameFlags, casting.flags, caster, center, model))
     return null
   const target = chooseSpellTarget(computerSpellWorld(w, tribe), model, center, null)
   if (!target.accepted) return null
+  // 0x4cea39 checks the chosen cell again. A miss redirects the raid
+  // without spending the spell or clearing its slot.
+  if (
+    combat &&
+    !computerSpellInRange(w.manaWorld.gameFlags, casting.flags, caster, target.cell, model)
+  ) {
+    task.target = target.cell
+    return null
+  }
   allocateComputerSpell(w, shaman, model, target.cell)
   return model
 }
