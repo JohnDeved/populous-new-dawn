@@ -191,6 +191,7 @@ async function lateScenarioResult(trigger, phaseTimings = false, deferredNavigat
     releaseScreenshot = resolve
   })
   const fakeProcess = new EventEmitter()
+  fakeProcess.hrtime = { bigint: () => 0n }
   fakeProcess.env = {}
   fakeProcess.argv = []
   fakeProcess.cwd = () => '/fixture'
@@ -441,6 +442,7 @@ async function startupFixture({
     return timer
   }
   const process = new EventEmitter()
+  process.hrtime = { bigint: () => BigInt(now) * 1_000_000n }
   process.env = {}
   process.argv = []
   process.cwd = () => '/fixture'
@@ -686,6 +688,49 @@ test('direct API rejects nonboolean phase timing before any resource acquisition
     assert.equal(result.persisted, undefined)
     assert.equal(result.calls.clockReads, 0)
   }
+})
+
+test('a synchronous return must beat the work deadline even before timers can run', async () => {
+  for (const phaseTimings of [false, true]) {
+    // The fixture uses 250 ms reaching HTTP readiness. Step the monotonic
+    // clock during the callback, then drain its promise before any timer.
+    for (const scenario of [749, 750, 751]) {
+      const result = await startupFixture({
+        timeout: 1000,
+        phaseTimings,
+        phaseDurations: { scenario, close: 10 },
+      })
+      assert.equal(result.calls.scenario, 1)
+      assertOwnedStartupCleanup(result)
+      if (scenario < 750) {
+        assert.equal(result.failure, undefined)
+        assert.equal(result.persisted.status, 'passed')
+        assert.equal(result.persisted.result.reached, true)
+      } else {
+        assert.match(String(result.failure), /Run exceeded 1000ms/)
+        assert.equal(result.persisted.status, 'failed')
+        assert.equal(Object.hasOwn(result.persisted, 'result'), false)
+      }
+      if (phaseTimings) {
+        const end = result.persisted.phaseTimings.events.find(
+          e => e.phase === 'work-passed' || e.phase === 'work-failed'
+        )
+        assert.equal(end.phase, scenario < 750 ? 'work-passed' : 'work-failed')
+        assert.equal(end.elapsedMs, 250 + scenario)
+      } else assert.equal(result.calls.clockReads, 0)
+    }
+  }
+})
+
+test('a scenario exception survives a blocked event loop and late cleanup', async () => {
+  const result = await startupFixture({
+    timeout: 1000,
+    phaseDurations: { scenario: 751, close: 10 },
+    phaseFailure: 'scenario',
+  })
+  assert.match(String(result.failure), /Supplied scenario failure/)
+  assert.match(result.persisted.failure, /Supplied scenario failure/)
+  assertOwnedStartupCleanup(result)
 })
 
 test('opt-in host phases distinguish startup work with one unchanged deadline', async () => {

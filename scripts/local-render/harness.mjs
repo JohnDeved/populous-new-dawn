@@ -112,8 +112,16 @@ async function stopServer(server) {
   } catch (error) {
     if (error.code !== 'ESRCH') throw error
   }
-  if (server.exitCode === null)
-    await Promise.race([new Promise(resolve => server.once('exit', resolve)), delay(3000)])
+  if (server.exitCode === null && !server.signalCode)
+    await new Promise(resolve => {
+      const done = () => {
+        clearTimeout(timeout)
+        server.off('exit', done)
+        resolve()
+      }
+      const timeout = setTimeout(done, 3000)
+      server.once('exit', done)
+    })
   try {
     process.kill(-server.pid, 'SIGKILL')
   } catch (error) {
@@ -600,19 +608,20 @@ export async function runLocalBrowser(options, scenario) {
       signal: abort.signal,
     })
   }
+  const expire = () => abort.abort(Error(`Run exceeded ${options.timeout}ms`))
+  const started = process.hrtime.bigint()
   try {
     const result = await Promise.race([
-      work(),
       new Promise((_, reject) => {
-        timer = setTimeout(
-          () => abort.abort(Error(`Run exceeded ${options.timeout}ms`)),
-          options.timeout
-        )
+        timer = setTimeout(expire, options.timeout)
         abort.signal.addEventListener('abort', () => reject(abort.signal.reason), { once: true })
       }),
+      work(),
     ])
-    // Work never owns the terminal outcome. Late scenario completion after an
-    // abort cannot overwrite failure while screenshots or cleanup are pending.
+    // A synchronous callback can finish after the deadline and drain its
+    // promise continuations before the host gets to run the timeout.
+    if (Number(process.hrtime.bigint() - started) / 1e6 >= options.timeout) expire()
+    abort.signal.throwIfAborted()
     outcome = { status: 'passed', result }
     markWorkPhase('work-passed')
     workPhasesClosed = true
