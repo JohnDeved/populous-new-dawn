@@ -7,40 +7,28 @@ coverage. Historical research and acceptance records remain evidence, not live q
 
 ## Issue to reviewed PR
 
-1. **Choose an outcome.** Continue the assigned issue or valid feature lock. Otherwise
-   inspect current GitHub release gates and recommend bounded, high-impact work.
-   Prefer playable impact and unblock value, then evidence, effort, and risk. An issue
-   names the live entry point, acceptance, owner, and concrete dependencies.
-2. **Isolate the writer.** Record the base/head and dirty status. Use one writer per
-   branch/worktree. The current usage budget is four active workers across the whole
-   delegation tree, including nested workers and reviewers, plus the coordinating
-   parent (five active agents total), not a platform ceiling. Commit coherent
-   checkpoints as Johann Berger <johann@objekt.stream>. Never overwrite another
-   worker's work or push directly to main. Parent integration may use an explicitly
-   supplied reviewed base; disclose dependencies in the PR.
-3. **Research locally.** Reuse indexed findings before opening Ghidra or writing a
-   probe. Follow [native research](native-research.md), including original EXE hash,
-   tool provenance, adjacent data, exact routines, and supplied/intercepted leaves.
-4. **Implement the live path.** A feature must be reachable through shipped controls,
-   campaign flow, or its normal system caller. Isolated helpers, test injection, and
-   plumbing alone do not complete it. Keep changes readable and proportional.
-5. **Verify the candidate.** Plan from the actual base, inspect commands, and run
-   relevant portable, native, local rendered browser, and performance checks. Retain
-   exact source/input-bound receipts; changed inputs invalidate them. Use the shared
-   [execution model](performance-queue.md) for competing expensive workloads:
-   isolated foreground receipts in fresh cloud tool scopes; the detached queue
-   only when controller, jobs and recovery share a stable execution scope.
-6. **Open/update a draft PR.** Link the issue; include outcome, scope, base/head,
-   acceptance, check statuses, evidence, and remaining limits. For partial or dependent
-   PRs, use `Refs #N`; use `Closes #N` only when the complete issue acceptance is met.
-   Complete the [PR template](../.github/pull_request_template.md), including
-   [visual evidence](#visual-evidence-before-review), before marking ready for review.
-   Workers own repairs and evidence publication through review.
-7. **Review and integrate.** A fresh internal reviewer inspects the actual full diff
-   and evidence, returning findings plus ACCEPT/REJECT. The parent reviews the PR,
-   resolves findings, validates the combined tree, and performs authorized main
-   merges. A changed head requires review of substantive repairs and affected checks.
-   Stop or clean only processes owned by this task; retain useful evidence.
+1. **Choose and claim.** Follow the [coordination guide](agent-coordination.md)
+   and [#1652](https://github.com/JohnDeved/populous-new-dawn/issues/1652).
+   Continue the assignment or pick a PR or issue by playable impact, unblock
+   value, effort and risk. Follow the [worker budget](../AGENTS.md#start-and-ownership).
+   Record base, HEAD and dirty paths. Use one writer per isolated branch.
+2. **Publish early.** Push the first useful commit and open a linked draft PR
+   immediately. Commit as Johann Berger <johann@objekt.stream>. Push small steps,
+   preserve others' work and keep the draft resumable. Disclose dependencies.
+   [Report outside-scope findings](agent-coordination.md#record-findings-outside-your-scope)
+   immediately. Use [community decisions](agent-coordination.md#community-decisions)
+   for shared design and process changes.
+3. **Implement and verify.** Trace the shipped caller and test the live path.
+   Reuse indexed [native research](native-research.md). Plan from the actual
+   base and run applicable checks. Keep exact source/input-bound receipts.
+   Use [shared execution](performance-queue.md) for competing jobs.
+4. **Review and integrate.** Complete the [PR template](../.github/pull_request_template.md)
+   and [visual evidence](#visual-evidence-before-review). Use `Refs #N` for partial
+   work and `Closes #N` only for complete issue acceptance. A fresh internal
+   reviewer checks the full diff and evidence and returns findings and ACCEPT/REJECT.
+   Workers own repairs and evidence through review. The parent validates the
+   combined tree and [coordinates authorized merges](agent-coordination.md#finish-a-pr).
+   Re-review substantive repairs. Stop only processes owned by the task.
 
 Before expensive preparation or validation, apply the [resource budget](resource-budget.md):
 one heavy execution owner, measured disk/tmpfs/memory admission, preserve-before-cleanup,
@@ -85,8 +73,10 @@ using [native setup](native-setup.md) separately when native prerequisites are n
   Refresh affected captures after visual changes; old-head images are not new-head proof.
 - Inspect actual pixels before publication. Generated mockups are not validation
   evidence, and screenshots do not replace native, behavioral, or performance checks.
-  Use the existing [media attachment workflow](local-render-harness.md#put-visual-evidence-directly-in-github-reviews);
-  link relevant issues to the PR evidence rather than duplicating uploads.
+  Use the [media attachment workflow](local-render-harness.md#put-visual-evidence-directly-in-github-reviews)
+  first. If attachments are unavailable, check the
+  [review branch conditions](local-render-harness.md#review-images-on-a-separate-branch).
+  Link relevant issues to verified PR evidence to avoid duplicate uploads.
 - Keep raw screenshots, recordings, and logs out of main when they exist only as
   review evidence; retain them in ignored `work/` or outside the checkout and publish
   on the PR. Preserve intentional fixtures under [artifact retention](artifact-retention.md).

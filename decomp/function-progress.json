@@ -4323,8 +4323,8 @@
     },
     {
       "address": "0043d2f0",
-      "status": "missing",
-      "scope": "Consume a saved vehicle reference when a nonrepeating order queue runs out",
+      "status": "partial",
+      "scope": "Clear an absent saved vehicle reference after successful final on-foot Move",
       "sources": [
         "app/person-orders.ts",
         "app/live-movement.ts",
@@ -4333,9 +4333,10 @@
       "evidence": [
         "decomp/generated/0043d2f0.c",
         "decomp/generated/004366b0.c",
+        "tests/saved-vehicle-exhaustion.test.mjs",
         "engineering/function-audit-p77.md"
       ],
-      "limits": "In controlled M22, a public Move exhausted the queue and reached the live callback, but retained nonzero seeded references that the original leaf clears. No natural acquisition or automatic reboarding was verified."
+      "limits": "Current successful final ordinary on-foot Move clears a positive safe-integer reference absent from the world vehicle list. The controlled test clears 65534 and retains present vehicle 95; pending, repeating and cancelled orders do not count as this completion. Native clears its nonzero 16-bit field when the leaf is invoked and may enqueue automatic reboarding. Present target consumption, native admission and automatic reboarding are not ported by this branch; no natural acquisition or runtime oracle claimed."
     },
     {
       "address": "0043d510",
@@ -12539,7 +12540,11 @@
         "app/live-people.ts"
       ],
       "evidence": [
-        "decomp/generated/004de7f0.c"
+        "decomp/generated/004de7f0.c",
+        "tests/spy-discovery.test.mjs",
+        "tests/spy-combat-lifecycle.test.mjs",
+        "tests/spy-aftermath.test.mjs",
+        "scripts/check-native-spy-discovery.py"
       ],
       "limits": "Admitted live applications write the owner tribe shifted left by six and masked to one byte, preserving the actual owned person, with the caller owning admission. The native leaf writes that byte only."
     },

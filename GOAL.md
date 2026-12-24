@@ -252,9 +252,10 @@ Reuse current triage while its gameplay and evidence assumptions remain valid.
 
 ## Use subagents where they improve delivery
 
-The parent owns priority, integration, and acceptance; workers own their isolated
-feature branches and draft PRs. Coordinate up to six workers. Use a specialist
-for a concrete question that reduces uncertainty or allows useful independent work:
+The parent owns priority, integration and acceptance. Workers own their isolated
+feature branches and draft PRs. Follow the [current worker budget](AGENTS.md#start-and-ownership)
+and [community decisions](engineering/agent-coordination.md#community-decisions).
+Use a specialist for a concrete question that reduces uncertainty or enables independent work.
 
 - `pnd-scout`: uncertain priorities, live ownership, integration gaps, or check scope.
 - `pnd-native`: original behavior and unresolved native/browser boundaries.
