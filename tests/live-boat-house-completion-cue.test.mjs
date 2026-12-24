@@ -50,6 +50,14 @@ test('authored M16 Balloon Hut model 15 completes without a model 13/14 bell', (
   assert.equal(b.logs, 10)
   const serial = w.soundSerial
   advance(w, 982)
+  // Yellow's Temple draw at turn 62 changes the builders' shared RNG stream.
+  // The last delivery now completes at 984. Check the original boundary too.
+  assert.deepEqual([b.progress, b.logs], [10 / 11, 10])
+  assert.deepEqual(bells(w), [])
+  advance(w, 983)
+  assert.deepEqual([b.progress, b.logs], [10 / 11, 10])
+  assert.deepEqual(bells(w), [])
+  advance(w, 984)
   assert.ok(w.buildings.includes(b))
   assert.deepEqual([b.progress, b.logs], [1, 11])
   assert.deepEqual(bells(w).filter(s => s.serial > serial), [])
