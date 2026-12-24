@@ -17,7 +17,10 @@ function pointFor(id) {
     pos = scene.screen(obj)
   const cx = rect.left + ((pos.x + 1) * rect.width) / 2,
     cy = rect.top + ((1 - pos.y) * rect.height) / 2
-  for (let dy = 0; dy >= -80; dy -= 3)
+  // A Brave walking across the trunk can intercept a low click between
+  // preflight and release. Aim into the crown in both normal and close view.
+  const rise = unit ? 0 : scene.viewPreset === 3 ? 100 : 38
+  for (let dy = -rise; dy >= -rise - 36; dy -= 3)
     for (const dx of [0, -3, 3, -8, 8, -14, 14]) {
       const x = Math.round(cx + dx),
         y = Math.round(cy + dy)
@@ -241,10 +244,12 @@ export default async function ({ page, openMission, signal, output, deadlineAt }
   const unit = await page.evaluate(pointFor, 120)
   await page.mouse.click(unit.x, unit.y)
   assert.deepEqual((await sample()).selected, [120])
-  const first = await page.evaluate(pointFor, 108)
   await input.resume()
+  const first = await page.evaluate(pointFor, 108)
+  report.hits = [unit, first]
   await page.mouse.click(first.x, first.y)
   report.accepted = await sample()
+  report.clicks = await page.evaluate(() => window.gatherObservation.clicks)
   save()
   assert.equal(report.accepted.tree, 108)
   await page.waitForFunction(
@@ -278,7 +283,7 @@ export default async function ({ page, openMission, signal, output, deadlineAt }
   report.camera = await page.evaluate(() => ({ ...window.testSceneRef.current.cameraPosition }))
   await capture('carrying')
   const second = await page.evaluate(pointFor, 109)
-  report.hits = [unit, first, second]
+  report.hits.push(second)
   save()
   await page.keyboard.press('Space')
   await page.keyboard.down('Control')
