@@ -68,10 +68,10 @@ export async function checkHudTabShortcuts(page, output) {
     await setPaused(false)
     // A real HUD control owns focus; no artificial DOM focus target is inserted.
     await button('followers').click()
-    await expectTab('Insert', 'buildings B', false)
+    await expectTab('Insert', 'buildings', false)
     await setPaused(true)
     await button('followers').click()
-    for (const [key, label, description] of [['Insert', 'buildings B', 'buildings · Insert'],
+    for (const [key, label, description] of [['Insert', 'buildings', 'buildings · Insert'],
       ['Home', 'spells', 'spells · Home'], ['PageUp', 'followers', 'followers · Page Up']]) {
       await expectTab(key, label)
       const state = await observe(), tab = state.tabs.find(tab => tab.key === key)
@@ -92,7 +92,7 @@ export async function checkHudTabShortcuts(page, output) {
     await settle()
     assert.equal((await observe()).mode, 'blast', 'Held Home must not cancel newly armed targeting')
     await page.keyboard.up('Home')
-    await expectTab('Insert', 'buildings B')
+    await expectTab('Insert', 'buildings')
     for (const key of ['Shift+Home', 'Shift+PageUp']) {
       const before = await observe()
       await page.keyboard.press(key); await settle()
@@ -100,7 +100,7 @@ export async function checkHudTabShortcuts(page, output) {
       report.cases.push({ rejected: key })
     }
     await expectTab('Home', 'spells')
-    await expectTab('Shift+Insert', 'buildings B')
+    await expectTab('Shift+Insert', 'buildings')
     await button('Game settings').click()
     const menu = page.getByRole('dialog', { name: 'Game menu', exact: true })
     await menu.waitFor()

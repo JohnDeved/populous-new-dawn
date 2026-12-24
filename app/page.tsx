@@ -66,6 +66,7 @@ import {
 } from './model'
 import { routeNoticeText } from './route-notice'
 import { createGameStore } from './game-store'
+import { callToArms } from './call-to-arms'
 import { overviewShortcut, quickCameraAction, quickCameraTarget } from './quick-camera-shortcuts'
 import { isAngelCameraShortcut } from './angel-camera.ts'
 import { WorldSelector } from './world-selector'
@@ -934,11 +935,20 @@ export default function Home() {
         const u = world.units.find(u => world.selected.includes(u.id))
         camera?.focus(u ?? HOME, { animate: true })
       }
-      if (e.key.toLowerCase() === 'b') {
-        setTab('buildings')
-        store.change(w => {
-          w.mode = null
-        })
+      // Plain B (005d61d8) calls the player's tower defenders.
+      if (
+        e.key.toLowerCase() === 'b' &&
+        !e.repeat &&
+        !e.shiftKey &&
+        !e.defaultPrevented &&
+        !e.isComposing &&
+        !selectorOpen &&
+        world.status === 'playing' &&
+        engine.current?.world === world &&
+        !(e.target as HTMLElement).closest('textarea,select,a,[contenteditable],[role="textbox"]')
+      ) {
+        e.preventDefault()
+        callToArms(world)
       }
       if (e.code === 'Space' && !(e.target as HTMLElement).closest('button,summary')) {
         e.preventDefault()
@@ -1717,7 +1727,7 @@ export default function Home() {
           {(['buildings', 'spells', 'followers'] as const).map((t, i) => (
             <button
               key={t}
-              aria-label={t === 'buildings' ? 'buildings B' : t}
+              aria-label={t}
               data-tooltip-hud={t}
               aria-describedby={`hud-tab-${t}-instructions`}
               aria-keyshortcuts={HUD_TAB_SHORTCUTS[t].code}

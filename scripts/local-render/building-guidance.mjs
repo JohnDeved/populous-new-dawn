@@ -218,7 +218,7 @@ async function checkFocus(page, cards, output, rows) {
   await settleOpeningMessages(page)
   const resume = button('Resume game')
   if (await resume.isVisible()) await resume.click()
-  await button('buildings B').click()
+  await button('buildings').click()
   await page.waitForFunction(
     () => !globalThis.testScene.cameraMotion.active && !globalThis.testScene.world.inputMask
   )
@@ -263,7 +263,7 @@ export default async function buildingGuidance({ browser, url, output }) {
       await settleOpeningMessages(page)
       const resume = button('Resume game')
       if (await resume.isVisible()) await resume.click()
-      await button('buildings B').click()
+      await button('buildings').click()
       const cards = page.locator('.building-card')
       await button('Guard Post, no wood').waitFor()
       assert.equal(await cards.count(), 9)

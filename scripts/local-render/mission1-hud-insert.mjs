@@ -86,7 +86,7 @@ export default async function ({ page, output }) {
         trusted: true,
       })
     const buildings = label === 'plain' || label === 'shift'
-    assert.equal(row.tab, buildings ? 'buildings B' : 'spells', label)
+    assert.equal(row.tab, buildings ? 'buildings' : 'spells', label)
     assert.ok(
       buildings ? row.buildings > 0 && !row.spells : row.spells > 0 && !row.buildings,
       label

@@ -108,7 +108,7 @@ export default async function ({ page, output }) {
     assert.equal(await status.textContent(), '')
   }
   await checkTarget(blast, 'blast')
-  await button(/^buildings B$/).click()
+  await button(/^buildings$/).click()
   await checkTarget(hut, 'hut')
   writeFileSync(join(output, 'targeting.json'), JSON.stringify(rows, null, 2))
   assert.deepEqual(

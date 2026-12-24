@@ -72,7 +72,7 @@ function fixture(
     clientHeight: 480,
     getBoundingClientRect: () => ({ x: 0, y: 0 }),
     querySelector(selector) {
-      if (selector.includes('buildings B')) return { getAttribute: () => String(buildingsSelected) }
+      if (selector === '[aria-label="buildings"]') return { getAttribute: () => String(buildingsSelected) }
       if (selector.includes('Temple')) return buildingsSelected ? card : null
       if (selector === '.native-hud')
         return { offsetWidth: 200, getBoundingClientRect: () => ({ width: 200 }) }
@@ -603,7 +603,18 @@ test('proposed controls and Load/Restart resource owners match the current produ
   assert.match(menu, /restart: \{ question: 'Restart Level\?', action: props\.onRestart \}/)
   assert.ok(page.includes('Temple'))
   assert.ok(store.includes('getPresentationSnapshot: presentation.snapshot'))
-  assert.ok(store.includes('replaceWorld(migrateCheckpoint(structuredClone(checkpoint)))'))
+  const load = store.slice(
+    store.indexOf('loadCheckpoint: () => {'),
+    store.indexOf('resumeLoadedCheckpoint:')
+  )
+  assert.ok(
+    load.includes(`const copy = structuredClone(checkEnvelope(checkpoint))
+      requireCurrentCheckpoint(copy.world)
+      const next = migrateCheckpoint(copy.world)
+      rebuildCheckpointClearance(next, copy)
+      attachMessageViewport(next.messages, viewportHeight)
+      replaceWorld(next)`)
+  )
   assert.ok(store.includes('const retainResource = !(world.land.landFlags & 8)'))
   assert.ok(
     store.includes('presentation.transition(worldEnvironment(next).landscape, retainResource)')

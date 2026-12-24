@@ -74,7 +74,7 @@ export default async function mission10HutDelivery({ page, output }) {
   picked.push(await pick(119, true))
   assert.deepEqual(await page.evaluate(() => testScene.world.selected), [119])
   const button = name => page.getByRole('button', { name, exact: true })
-  await button('buildings B').click()
+  await button('buildings').click()
   const site = await page.evaluate(async () => {
     const s = testScene,
       point = { x: 31, z: 11 }

@@ -586,7 +586,7 @@ export default async function followerTransports({ browser, page, url, openMissi
   await page.getByRole('button', { name: 'Select brave', exact: true }).click({ button: 'right' })
   const allFocus = await focusState(page)
   assert.deepEqual(allFocus.transport, separate.transport); assert.ok(allFocus.task[13]); assert.ok(allFocus.population[2])
-  for (const tab of ['spells', 'buildings', 'followers', 'spells', 'followers']) await page.locator('.dock-tabs').getByRole('button', { name: tab === 'buildings' ? 'buildings B' : tab, exact: true }).click()
+  for (const tab of ['spells', 'buildings', 'followers', 'spells', 'followers']) await page.locator('.dock-tabs').getByRole('button', { name: tab, exact: true }).click()
   assert.deepEqual(await focusState(page), allFocus); assert.equal(await transportButtons(page).count(), 12)
   result.focus.push({ first, next, separate, allFocus })
   await clear(page); await page.evaluate(() => window.testSceneRef.current.objectPanels.dispose())

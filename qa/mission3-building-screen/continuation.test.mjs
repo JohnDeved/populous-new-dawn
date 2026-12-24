@@ -290,14 +290,30 @@ test('actual continuation route skips startup/acquisition and enters its guarded
   assert.ok(!events.includes('Save checkpoint'))
 })
 
-test('continuation controls retain the literal startup and in-game public labels', () => {
+test('continuation controls keep the public Load labels and handlers on all three menus', () => {
   const selector = readFileSync(new URL('../../app/world-selector.tsx', import.meta.url), 'utf8')
+  const text = readFileSync(new URL('../../app/world-selector-text.tsx', import.meta.url), 'utf8')
+  const main = readFileSync(new URL('../../app/original-main-menu.tsx', import.meta.url), 'utf8')
   const page = readFileSync(new URL('../../app/page.tsx', import.meta.url), 'utf8')
-  assert.match(selector, />\s*Load Game\s*</)
+  assert.match(main, /aria-label="Main menu"/)
+  assert.match(
+    main,
+    /label: 'Load Game',\s*action: onLoad,\s*unavailable: hasCheckpoint \? undefined/
+  )
+  assert.match(main, /aria-label=\{row\.label\}[^<]*row\.action\?\.\(\)/)
+  assert.match(page, /<OriginalMainMenu[^<]*onLoad=\{loadCheckpoint\}/)
+  assert.match(
+    selector,
+    /hasCheckpoint && <button onClick=\{onLoad\}>\{label\('Load Game'\)\}<\/button>/
+  )
+  assert.match(selector, /const label = \(text: string\) => <SelectorLabel text=\{text\}/)
+  assert.match(text, /return <span>\{text\}<\/span>/)
+  assert.match(text, /<span className=\{styles\.visuallyHidden\}>\{text\}<\/span>/)
   assert.match(page, /aria-label="Start game"/)
+  assert.match(page, /<WorldSelector[^<]*onLoad=\{loadCheckpoint\}/)
   const menu = readFileSync(new URL('../../app/original-pause-menu.tsx', import.meta.url), 'utf8')
-  assert.match(menu, /label="Load checkpoint"/)
-  assert.match(page, /onLoad=\{loadCheckpoint\}/)
+  assert.match(menu, /label="Load checkpoint"[^<]*action=\{\(\) => once\(props\.onLoad\)\}/)
+  assert.match(page, /<OriginalPauseMenu[^<]*onLoad=\{loadCheckpoint\}/)
   assert.match(page, /world\.paused \? 'Resume game' : 'Pause game'/)
   assert.match(page, /aria-label="Game settings"/)
   assert.match(menu, /restart: \{ question: 'Restart Level\?', action: props\.onRestart \}/)

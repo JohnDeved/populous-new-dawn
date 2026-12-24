@@ -15,7 +15,7 @@ export default async function grade({ page, output }) {
   await page.waitForFunction(
     () => !window.testScene.world.paused && !window.testScene.world.inputMask
   )
-  await page.getByRole('button', { name: 'buildings B', exact: true }).click()
+  await page.getByRole('button', { name: 'buildings', exact: true }).click()
   const button = page.getByRole('button', { name: 'Boat House, 5 wood', exact: true })
   await button.waitFor()
   const target = await page.evaluate(async () => {

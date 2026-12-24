@@ -33,7 +33,7 @@ const controls = [
     'Page Up',
     'Follower Panel: Shows your Followers and their tasks.',
   ],
-  ['buildings', 'buildings B', 'Insert', 'Insert', 'Buildings Panel: Available buildings.'],
+  ['buildings', 'buildings', 'Insert', 'Insert', 'Buildings Panel: Available buildings.'],
 ]
 
 async function checkTabs(page, output, rows) {
