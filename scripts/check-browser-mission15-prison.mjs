@@ -1,7 +1,6 @@
-import { showAllMissions } from './browser-game.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
-import { bindGame, effectPixels } from './browser-game.mjs'
+import { bindGame, effectPixels, settleOpeningMessages, showAllMissions } from './browser-game.mjs'
 
 const browser = await chromium.launch({ headless: !process.argv.includes('--headed') })
 try {
@@ -20,12 +19,30 @@ try {
     await page.getByRole('button', { name: 'Mission 15', exact: true }).click()
     await bindGame(page)
     await page.waitForFunction(() => !globalThis.testScene.world.inputMask)
-    return { context, page, errors }
+    // The opening box still owns HUD clicks after the introduction releases input.
+    await page.getByText(/The Dakini have trapped me in this magical prison/).waitFor()
+    // Hold the opening turn before closing the box. Otherwise the defenders
+    // advance during rendering and HUD input, before the staged attack starts.
+    await page.waitForFunction(
+      () => globalThis.testScene.messageModal && globalThis.testScene.world.paused
+    )
+    const openingTurn = await page.evaluate(() => {
+      const { world } = globalThis.testScene
+      world.speed = 0
+      return world.turn
+    })
+    await settleOpeningMessages(page)
+    assert.ok(
+      await page.evaluate(() => {
+        const scene = globalThis.testScene
+        return !scene.messageModal && !scene.world.paused && !scene.world.inputMask
+      })
+    )
+    return { context, page, errors, openingTurn }
   }
 
   const rescue = await mission(),
     page = rescue.page
-  await page.getByText(/The Dakini have trapped me in this magical prison/).waitFor()
   const prisonPixels = await page.evaluate(() => {
     const scene = globalThis.testScene,
       prison = scene.world.buildings.find(building => building.kind === 'prison'),
@@ -62,7 +79,8 @@ try {
       { buildingOutsidePoint, buildingPose } = await import('/app/building-shapes.ts'),
       { syncLivePersonCells } = await import('/app/live-people.ts'),
       { releaseTasks } = await import('/app/world-tasks.ts')
-    world.speed = 0
+    if (world.selected.length !== 1 || brave?.team !== 'blue' || brave.kind !== 'brave')
+      throw new Error('Select brave must select one Blue Brave before the Prison attack')
     world.randomState = 1
     releaseTasks(world, brave)
     Object.assign(brave, browserPosition(buildingOutsidePoint(buildingPose(prison))), {
@@ -92,6 +110,7 @@ try {
       globalThis.testScene.world.units.find(unit => unit.id === braveId)?.native?.commandStatus === 19,
     target.brave
   )
+  assert.equal(await page.evaluate(() => globalThis.testScene.world.turn), rescue.openingTurn)
   const rescued = await page.evaluate(async braveId => {
     const scene = globalThis.testScene,
       world = scene.world,
@@ -141,12 +160,13 @@ try {
   await rescue.context.close()
 
   const failure = await mission(),
-    failed = await failure.page.evaluate(async () => {
+    failed = await failure.page.evaluate(async openingTurn => {
       const scene = globalThis.testScene,
         world = scene.world,
         { tick } = await import('/app/model.ts'),
         prison = world.buildings.find(building => building.kind === 'prison'),
         shaman = world.units.find(unit => unit.team === 'blue' && unit.kind === 'shaman')
+      if (world.turn !== openingTurn) throw new Error('Prison clock advanced before timer setup')
       world.campaignTimer = 1
       for (let turn = 0; turn < 100 && world.status === 'playing'; turn++) tick(world, 1 / 12)
       scene.focus(prison)
@@ -161,7 +181,7 @@ try {
         shaman: { hp: shaman.hp, inside: shaman.inside },
         lightning: world.effects.filter(effect => effect.lightning).map(effect => effect.id),
       }
-    })
+    }, failure.openingTurn)
   assert.deepEqual(
     { ...failed, lightning: failed.lightning.length },
     {
@@ -173,7 +193,8 @@ try {
       lightning: 1,
     }
   )
-  assert.ok((await effectPixels(failure.page, failed.lightning)) > 20)
+  const lightningPixels = await effectPixels(failure.page, failed.lightning)
+  assert.ok(lightningPixels > 20)
   assert.equal(await failure.page.evaluate(() => globalThis.testStore.saveCheckpoint()), true)
   assert.equal(
     await failure.page.evaluate(() => {
@@ -184,7 +205,18 @@ try {
   )
   assert.deepEqual(failure.errors, [])
   await failure.context.close()
-  console.log('PASS: Mission 15 rendered Prison attack frees the Shaman; timer expiry delivers enemy Lightning loss; both restore')
+  console.log({
+    rescueTurn: rescue.openingTurn,
+    brave: target.brave,
+    prisonPixels,
+    rescued,
+    expiryTurn: failure.openingTurn,
+    lightningPixels,
+    failed,
+  })
+  console.log(
+    'PASS: Mission 15 rendered Prison attack frees the Shaman; timer expiry delivers enemy Lightning loss; both restore'
+  )
 } finally {
   await browser.close()
 }
