@@ -310,8 +310,11 @@ call(0x4A5EB0)
 call(0x4A5EE0)
 assert call(0x4A5EC0) == 0
 
+# Preserve checkout-relative labels for local fixtures. Shared installations
+# use game-relative labels so the report never needs an absolute host path.
+hash_root = ROOT if GAME.is_relative_to(ROOT) else GAME
 print(json.dumps({
-    "hashes": {str(path.relative_to(ROOT)): digest for path, digest in EXPECTED.items()},
+    "hashes": {str(path.relative_to(hash_root)): digest for path, digest in EXPECTED.items()},
     "script": {
         "words": len(codes),
         "firstTotem": {"slice": "391..<528", "eligibleTurnModulo16": 5,
