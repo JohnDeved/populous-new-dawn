@@ -109,6 +109,13 @@ temporary browser files and partial artifacts. Preserve them for diagnosis.
 A child receipt alone cannot establish supervised success. If cleanup is
 unverified, keep the port and output out of service pending inspection.
 
+Run `node --test tests/local-render-supervisor.test.mjs` for the portable
+deadline and path checks. On a supported host, also run
+`python3 -IB tests/local-render-supervisor.test.py --live` in the foreground
+to exercise actual namespace cleanup, cancellation, a detached loopback
+listener and an independent sibling. The disposable fixture uses no game
+assets or browser and shortens its own cleanup windows.
+
 ## Opt-in task-owned checkpoint persistence
 
 Use `--profile /absolute/game-checkout/work/local-render-profiles/task-name` only
