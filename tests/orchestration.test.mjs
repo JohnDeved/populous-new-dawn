@@ -942,6 +942,65 @@ test('plan handles cross-cutting edits, renames, deletions, untracked and unsafe
     assert.throws(() => planChanges(repo, { base: '--help' }), /Unsafe base ref/)
   }))
 
+const commitAll = (repo, message) => {
+  run(repo, 'git', 'add', '-A')
+  run(repo, 'git', 'commit', '-qm', message)
+  return run(repo, 'git', 'rev-parse', 'HEAD').trim()
+}
+
+const compareSteps = (repo, base, head) =>
+  orchestrationMain(['plan-union', '--base', base, '--head', head], repo)
+
+test('plan-union routes each actual step using the final registry and keeps both rename endpoints', () =>
+  withRepo(repo => {
+    const base = run(repo, 'git', 'rev-parse', 'HEAD').trim()
+    const old = 'misc/old name.txt'
+    const moved = 'misc/new\tname.txt'
+    renameSync(join(repo, old), join(repo, moved))
+    appendFileSync(join(repo, 'app/shared.ts'), '// one\n')
+    const first = commitAll(repo, 'rename and edit')
+    const manifest = JSON.parse(readFileSync(join(repo, 'engineering/checks.json')))
+    manifest.checks[0].triggerPaths = [old, moved]
+    put(repo, 'engineering/checks.json', manifest)
+    appendFileSync(join(repo, 'app/shared.ts'), '// two\n')
+    const head = commitAll(repo, 'add triggers for earlier paths')
+    const ordinary = planChanges(repo, { base })
+    const before = readFileSync(join(repo, '.git/index'))
+    const report = compareSteps(repo, base, head)
+    assert.equal(report.matches, true)
+    assert.equal(report.executesChecks, false)
+    assert.equal(report.finalGate, false)
+    assert.equal(report.tree, run(repo, 'git', 'rev-parse', 'HEAD^{tree}').trim())
+    assert.deepEqual(
+      report.steps.map(step => step.commit),
+      [first, head]
+    )
+    assert.deepEqual(report.steps[0].parents, [base])
+    assert.deepEqual(report.overlaps, [{ path: 'app/shared.ts', commits: [first, head] }])
+    const original = report.steps[0]
+    assert.deepEqual(
+      original.changes.filter(x => x.status === 'R100').map(x => [x.endpoint, x.path]),
+      [
+        ['from', old],
+        ['to', moved],
+      ]
+    )
+    assert.deepEqual(original.checks.find(c => c.id === 'portable').reasons, [
+      'explicit check trigger changed: ' + moved,
+      'explicit check trigger changed: ' + old,
+      'selection path changed: app/shared.ts',
+    ])
+    assert.deepEqual(report.full.unknownPaths, ordinary.unknownPaths)
+    assert.deepEqual(report.full.affectedSubsystems, ordinary.affectedSubsystems)
+    assert.deepEqual(
+      report.full.checks,
+      ordinary.checks.map(({ id, command, reasons }) => ({ id, command, reasons }))
+    )
+    assert.deepEqual(compareSteps(repo, base, head), report)
+    assert.deepEqual(readFileSync(join(repo, '.git/index')), before)
+    assert.deepEqual(planChanges(repo, { base }), ordinary)
+  }))
+
 // Exercise the real source-owner trigger list against both narrow and conservative
 // fixture routing. Adding a cheap check must not remove gates or broaden feedback.
 test('protected held-drag owners add the cheap regression without changing existing routing', () =>

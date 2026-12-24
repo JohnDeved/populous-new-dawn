@@ -1255,9 +1255,7 @@ function readiness(check) {
   return { status: 'not-run', reason: 'selected only; planning never executes checks' }
 }
 
-export function planChanges(repo = ROOT, { base = 'HEAD' } = {}) {
-  const { checks, project } = validateRepository(repo)
-  const changes = changedPaths(repo, base)
+function routeChanges(records, { checks, project }) {
   const selected = new Map()
   const affected = new Set()
   const unknown = new Set()
@@ -1266,7 +1264,7 @@ export function planChanges(repo = ROOT, { base = 'HEAD' } = {}) {
     reasons.add(reason)
     selected.set(id, reasons)
   }
-  for (const change of changes.records) {
+  for (const change of records) {
     const matched = new Set()
     // Explicit cheap checks supplement routing, never classify an unknown path or
     // turn a narrow source into a shared path that forces full editing feedback.
@@ -1313,11 +1311,7 @@ export function planChanges(repo = ROOT, { base = 'HEAD' } = {}) {
     }
   }
   const checkById = new Map(checks.checks.map(check => [check.id, check]))
-  const result = {
-    version: 1,
-    base: changes.baseCommit,
-    head: git(repo, ['rev-parse', 'HEAD']).trim(),
-    changes: changes.records,
+  return {
     affectedSubsystems: [...affected].sort(),
     unknownPaths: [...unknown].sort(),
     checks: [...selected]
@@ -1336,6 +1330,19 @@ export function planChanges(repo = ROOT, { base = 'HEAD' } = {}) {
           ...readiness(check),
         }
       }),
+  }
+}
+
+export function planChanges(repo = ROOT, { base = 'HEAD' } = {}) {
+  const manifests = validateRepository(repo)
+  const { project } = manifests
+  const changes = changedPaths(repo, base)
+  const result = {
+    version: 1,
+    base: changes.baseCommit,
+    head: git(repo, ['rev-parse', 'HEAD']).trim(),
+    changes: changes.records,
+    ...routeChanges(changes.records, manifests),
     executesChecks: false,
   }
   result.feedback = focusedTestFeedback(result, [
@@ -1343,6 +1350,183 @@ export function planChanges(repo = ROOT, { base = 'HEAD' } = {}) {
     ...project.subsystems.flatMap(subsystem => subsystem.sharedPaths),
   ], readJson(repo, 'package.json').packageManager === 'pnpm@11.25.0' ? 'pnpm' : 'npm')
   return result
+}
+
+// Compare coverage as sets. Keep the command and each reason attached to its
+// check ID even if two checks run the same executable or touch the same path.
+function planRows(plans) {
+  const rows = {
+    paths: [],
+    affectedSubsystems: [],
+    unknownPaths: [],
+    checkIds: [],
+    commands: [],
+    reasons: [],
+  }
+  for (const plan of plans) {
+    for (const change of plan.changes) rows.paths.push(change.path)
+    rows.affectedSubsystems.push(...plan.affectedSubsystems)
+    rows.unknownPaths.push(...plan.unknownPaths)
+    for (const { id, command, reasons } of plan.checks) {
+      rows.checkIds.push(id)
+      rows.commands.push({ id, command })
+      for (const reason of reasons) rows.reasons.push({ id, reason })
+    }
+  }
+  return Object.fromEntries(
+    Object.entries(rows).map(([key, values]) => [
+      key,
+      new Set(values.map(value => JSON.stringify(value))),
+    ])
+  )
+}
+
+function planDifference(left, right) {
+  return Object.entries(left).flatMap(([field, entries]) =>
+    [...entries.difference(right[field])].sort().map(value => ({ field, value: JSON.parse(value) }))
+  )
+}
+
+// Only a second parent equal to the named base is a base update. Keep its
+// actual diff and flag overlaps, discarded incoming edits and extra changes.
+// A path comparison cannot establish that the merged contents are correct.
+function baseUpdateReview(read, diff, prior, base, commit, changes) {
+  const paths = records => new Set(records.map(change => change.path))
+  const applied = paths(changes)
+  const remaining = paths(diff(base, commit))
+  const forks = read('merge-base', '--all', prior, base).trim().split('\n').sort()
+  const review = new Set()
+  for (const fork of forks) {
+    const incoming = paths(diff(fork, base))
+    const local = paths(diff(fork, prior))
+    for (const path of incoming) if (local.has(path) || remaining.has(path)) review.add(path)
+    for (const path of applied) if (!incoming.has(path)) review.add(path)
+  }
+  return { forks, reviewPaths: [...review].sort() }
+}
+
+function planUnion(repo, { base, head }) {
+  const oid = /^[a-f0-9]{40}$/
+  assert(
+    oid.test(base) && oid.test(head) && base !== head,
+    'Supply distinct full --base and --head commit IDs'
+  )
+  const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
+  const read = (...args) =>
+    decoder.decode(
+      git(
+        repo,
+        [
+          '--no-replace-objects',
+          '--no-optional-locks',
+          '--no-lazy-fetch',
+          '-c',
+          'core.fsmonitor=false',
+          ...args,
+        ],
+        { encoding: 'buffer' }
+      )
+    )
+  const checkSource = () => {
+    assert.equal(read('rev-parse', 'HEAD').trim(), head, 'Expected a checkout of --head')
+    assert(
+      !read('status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignore-submodules=none'),
+      'plan-union requires a clean checkout'
+    )
+    assert(
+      nulList(read('ls-files', '-v', '-z')).every(row => row.startsWith('H ')),
+      'plan-union requires a fully visible index'
+    )
+  }
+  assert.equal(
+    read('rev-parse', '--is-shallow-repository').trim(),
+    'false',
+    'Full history required'
+  )
+  checkSource()
+  assert.equal(
+    read('merge-base', '--all', base, head).trim(),
+    base,
+    'Expected --base to be an ancestor of --head'
+  )
+  const tree = read('rev-parse', head + '^{tree}').trim()
+  const manifests = validateRepository(repo)
+  const diff = (from, to) =>
+    parseNameStatus(
+      read(
+        'diff',
+        '--name-status',
+        '-z',
+        '--find-renames',
+        '--no-ext-diff',
+        '--no-textconv',
+        from,
+        to,
+        '--'
+      ),
+      'branch'
+    )
+  const route = changes => {
+    const { affectedSubsystems, unknownPaths, checks } = routeChanges(changes, manifests)
+    return {
+      changes,
+      affectedSubsystems,
+      unknownPaths,
+      checks: checks.map(({ id, command, reasons }) => ({ id, command, reasons })),
+    }
+  }
+
+  const steps = []
+  const touches = new Map()
+  const history = read('rev-list', '--first-parent', '--reverse', '--parents', base + '..' + head)
+  for (const line of history.trim().split('\n')) {
+    const [commit, ...parents] = line.split(' ')
+    const [prior, second] = parents
+    assert(parents.length === 1 || parents.length === 2, 'Expected one or two parents per step')
+    if (steps.length) assert.equal(prior, steps.at(-1).commit, 'Discontinuous first-parent history')
+    const changes = diff(prior, commit)
+    if (second === base) {
+      const review = baseUpdateReview(read, diff, prior, base, commit, changes)
+      steps.push({ commit, parents, kind: 'base-update', changes, ...review })
+      continue
+    }
+    for (const { path } of changes) {
+      if (!touches.has(path)) touches.set(path, new Set())
+      touches.get(path).add(commit)
+    }
+    steps.push({ commit, parents, kind: 'change', ...route(changes) })
+  }
+  assert.equal(steps.at(-1).commit, head)
+  const updates = steps.filter(step => step.kind === 'base-update')
+  assert.equal(
+    updates.length,
+    steps[0].parents[0] === base ? 0 : 1,
+    'Expected a direct base or one exact base update'
+  )
+  const full = route(diff(base, head))
+  const merged = planRows([full])
+  const union = planRows(steps.filter(step => step.kind === 'change'))
+  const onlyInSteps = planDifference(union, merged)
+  const onlyInFull = planDifference(merged, union)
+  const overlaps = [...touches.keys()]
+    .sort()
+    .filter(path => touches.get(path).size > 1)
+    .map(path => ({ path, commits: [...touches.get(path)] }))
+  checkSource()
+  return {
+    version: 1,
+    base,
+    head,
+    tree,
+    executesChecks: false,
+    finalGate: false,
+    matches: !onlyInSteps.length && !onlyInFull.length,
+    onlyInSteps,
+    onlyInFull,
+    overlaps,
+    steps,
+    full,
+  }
 }
 
 // Reviewed mappings suggest a cheap editing loop only. They do not establish
@@ -1680,6 +1864,7 @@ export function main(argv = process.argv.slice(2), repo = ROOT) {
   const options = parseOptions(rest)
   const accepted = {
     check: [], index: [], plan: ['base'], audit: ['contract'],
+    'plan-union': ['base', 'head'],
     'research-view': ['packet', 'source-fingerprint', 'query', 'adapter-version'],
     'research-read': ['packet', 'source-fingerprint', 'query', 'adapter-version', 'dossier', 'field'],
     'research-claims': ['packet', 'source-fingerprint', 'query', 'adapter-version'],
@@ -1765,6 +1950,7 @@ export function main(argv = process.argv.slice(2), repo = ROOT) {
     assert(options.base, 'plan requires --base')
     return planChanges(repo, { base: options.base })
   }
+  if (command === 'plan-union') return planUnion(repo, options)
   if (command === 'audit') {
     assert(options.contract, 'audit requires --contract')
     const path = safeRepoPath(repo, options.contract)
@@ -1777,6 +1963,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     const result = main()
     console.log(JSON.stringify(result, null, 2))
+    if (process.argv[2] === 'plan-union' && !result.matches) process.exitCode = 1
     if (process.argv[2] === 'research-claims' && result.status !== 'passed') process.exitCode = 1
   } catch (error) {
     console.error(`orchestration: ${error.message}`)
