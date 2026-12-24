@@ -1480,7 +1480,7 @@ function castAttackMarkerSpell(w: World, tribe: number, task: ComputerTask, home
   return 'finished' as const
 }
 
-function castAttackTaskSpell(w: World, tribe: number, index: number) {
+function castAttackTaskSpell(w: World, tribe: number, index: number, home: number) {
   const task = w.ai.tasks[index],
     models = task.spells ?? [],
     team = campaignTeam(w, tribe),
@@ -1516,7 +1516,18 @@ function castAttackTaskSpell(w: World, tribe: number, index: number) {
       break
     }
   }
-  if (!model) return null
+  if (!model) {
+    // 0x4cea71: no permitted spell at entry. Allocate before replacing
+    // the queue, then release the Shaman even if the order pool was full.
+    if (combat) {
+      returnLivePerson(w, shaman, { x: (home & 254) << 8, y: home & 0xfe00 }, owner)
+      // +7f bit zero was already clear on entry. Preserve unknown bytes.
+      owner.computerAssignment = 0
+      owner.flags3 = (owner.flags3 & ~0x2000) >>> 0
+      task.members = task.members.filter(id => id !== shaman.id)
+    }
+    return null
+  }
   const stock = w.manaWorld.spells[tribe],
     payment = spellPaymentType(w.manaWorld.gameFlags, casting.flags, stock, model)
   // 0x4ce98f consumes an unaffordable slot before readiness and cadence.
@@ -2755,7 +2766,7 @@ export function stepComputerTasks(w: World, tribe: number) {
             return shaman.id
           },
           markerSpell: () => castAttackMarkerSpell(w, tribe, task, staging),
-          taskSpell: () => castAttackTaskSpell(w, tribe, index),
+          taskSpell: () => castAttackTaskSpell(w, tribe, index, staging),
           select: (model, count, destination) => {
             let recruitmentOrigin = destination
             if (w.outcome.level === 3) {

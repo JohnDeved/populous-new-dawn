@@ -631,12 +631,12 @@ export function creditAttackTask(ai: ComputerQueue, person: number, damage: numb
 
 // 0x4f4ff0 clears only the first matching spell, including duplicate payloads.
 function tryAttackTaskSpell(task: ComputerTask, input: AttackInput) {
-  const spells = task.spells
-  if (!input.taskSpell || !spells?.some(Boolean)) return
+  const { spells } = task
+  if (!input.taskSpell || !spells) return
   const consumed = input.taskSpell(spells, task.target)
   if (consumed === null) return
   const slot = spells.indexOf(consumed)
-  if (slot >= 0) spells[slot] = 0
+  if (slot !== -1) spells[slot] = 0
 }
 
 // Ordinary type-20 route in 0x4cb400. Person command 19 owns the actual fight;
@@ -709,7 +709,7 @@ export function stepAttackTask(
     task.elapsed += ai.tasks.filter(t => t.flags & 1).length
     // 0x4d156c skips spell selection for marker byte ff, including -1.
     const marker = (task.spellMarker ?? -1) & 255
-    if (marker !== 255) tryAttackTaskSpell(task, input)
+    if (marker !== 255 && task.spells?.some(Boolean)) tryAttackTaskSpell(task, input)
     const settled = input.settled()
     if (settled === null) {
       releaseSelection(ai, index)
@@ -831,8 +831,9 @@ export function stepAttackTask(
       task.phase = 23
       return actions
     }
-    // 0x4cc172 visits assigned members before testing retreat. Unlike
-    // staging, this decision needs no marker. Preserve older unclocked tasks.
+    // 0x4cc172 counts the Shaman before the spell decision can release
+    // her. Empty slots still take the selector, without a marker check.
+    // Preserve older unclocked tasks.
     if (task.attackVisits !== undefined) tryAttackTaskSpell(task, input)
     if (Math.trunc(((task.retreatPercent & 255) * task.requested) / 100) > active) {
       task.phase = 6

@@ -6,6 +6,7 @@ import { createGameStore, migrateCheckpoint } from '../app/game-store.ts'
 import { createLivePerson, registerLivePerson } from '../app/live-people.ts'
 import { missionData } from '../app/mission-data.ts'
 import { addUnit, createWorld, tick } from '../app/model.ts'
+import { currentPersonOrder } from '../app/person-orders.ts'
 import { nativeCellPoint } from '../app/world-coordinates.ts'
 
 const raid = w => w.campaignAIs[2].tasks.find(t => t.flags & 1 && t.type === 20)
@@ -57,20 +58,31 @@ test('Mission 7 keeps Lightning until combat and spends it once on a new crowd a
   const {
     2: { mana },
   } = w.manaTribes
-  assert.ok(await store.saveCheckpoint(false))
-  const restored = createGameStore(io)
-  assert.ok(await restored.restoreCheckpoint())
-  assert.ok(restored.loadCheckpoint())
+  const reload = async () => {
+    assert.ok(await store.saveCheckpoint(false))
+    const restored = createGameStore(io)
+    assert.ok(await restored.restoreCheckpoint())
+    assert.ok(restored.loadCheckpoint())
+    return restored.getWorld()
+  }
 
   advance(dispersed, 1299)
   assert.equal(raid(dispersed).attackVisits, 128)
   assert.equal(dispersed.spellCasts[2][3], 0)
   assert.equal(dispersed.manaTribes[2].mana, mana)
   assert.deepEqual(raid(dispersed).spells, [3, 0, 0])
-  for (const world of [w, restored.getWorld()]) {
+  const before = await reload()
+  for (const world of [w, before]) {
     assert.equal(world.turn, 1298)
     advance(world, 1299)
+  }
+  const windup = await reload()
+  for (const world of [w, before, windup]) {
+    const owner = () => world.objectCells.objects.get(shaman.id)
+    assert.equal(world.turn, 1299)
     assert.equal(raid(world).attackVisits, 128)
+    assert.equal(owner().computerAssignment, 1)
+    assert.ok(raid(world).members.includes(shaman.id))
     assert.equal(world.spellCasts[2][3], 1)
     assert.deepEqual(raid(world).spells, [0, 0, 0])
     assert.equal(mana - world.manaTribes[2].mana, 80000)
@@ -78,6 +90,12 @@ test('Mission 7 keeps Lightning until combat and spends it once on a new crowd a
       bolts(world).map(p => [p.caster, p.phase]),
       [[shaman.id, 'windup']]
     )
+    advance(world, 1304)
+    assert.equal(raid(world).attackVisits, 129)
+    assert.equal(owner().computerAssignment, 0)
+    assert.ok(!raid(world).members.includes(shaman.id))
+    const { model, a, b } = currentPersonOrder(world.buildingOrders, owner())
+    assert.deepEqual([model, a, b], [3, 0x2000, 0x1a00])
     advance(world, 1309)
     for (const id of fresh) assert.ok(world.units.find(u => u.id === id).hp < 50)
     advance(world, 1325)
@@ -99,6 +117,7 @@ function visit({
   blocked = false,
   retreat = 0,
   phase = 16,
+  prepare,
   dx = -2,
   shift = 0,
 } = {}) {
@@ -137,6 +156,7 @@ function visit({
   Object.assign(shaman.native, { state, computerAssignment: assignment, flags2 })
   shaman.nativeFlags7f = flags7f
   registerLivePerson(w, shaman.native)
+  prepare?.(w, shaman.native)
   if (blocked) {
     ai.flags |= 0x40000
     w.castingTribes[2].spells[3].used = 255
@@ -147,6 +167,8 @@ function visit({
   withCampaignTribe(w, 2, () => stepComputerTasks(w, 2))
   assert.equal(task.attackVisits, count ?? undefined)
   return {
+    w,
+    shaman,
     task,
     cost: available - w.manaTribes[2].available,
     stock: w.manaWorld.spells[2].stocks[3],
@@ -154,7 +176,7 @@ function visit({
   }
 }
 
-test('only an eligible assigned combat Shaman checks the spell on a fourth visit', () => {
+test('only an eligible assigned Shaman casts on a fourth combat visit before retreat', () => {
   for (const control of [
     { assignment: 0 },
     { assignment: 2 },
@@ -214,5 +236,76 @@ test('a range miss redirects the raid only if the original center was in range',
     assert.equal(cost, price)
     assert.deepEqual(task.spells, [price ? 0 : 2, 0, 0])
     assert.deepEqual(casts, price ? [['blast', { x: 75, z: -107 }]] : [])
+  }
+})
+
+test('a Shaman without a permitted spell returns home even off cadence', () => {
+  for (const control of [
+    { spells: [0, 0, 0] },
+    { spells: [6, 19, 0] },
+    { spells: [3, 0, 0], blocked: true },
+  ]) {
+    const initial = [...control.spells]
+    const { w, shaman, task } = visit({ ...control, count: 127, state: 22 })
+    assert.equal(task.phase, 16)
+    assert.deepEqual(task.spells, initial)
+    assert.deepEqual(task.members, [])
+    assert.equal(shaman.native.computerAssignment, 0)
+    assert.equal(shaman.native.state, 22)
+    assert.equal(currentPersonOrder(w.buildingOrders, shaman.native).model, 3)
+  }
+  for (const control of [{ assignment: 2 }, { flags7f: 1 }, { flags2: 1 }, { count: null }]) {
+    const { task, shaman } = visit({ ...control, spells: [0, 0, 0] })
+    assert.deepEqual(task.members, [shaman.id])
+    assert.equal(shaman.native.computerAssignment, control.assignment ?? 1)
+  }
+})
+
+test('a spent or unaffordable slot only affects release on the next visit', () => {
+  for (const [control, retained] of [
+    [{ mana: 79999, count: 7 }, false],
+    [{ spells: [3, 2, 0], blocked: true }, false],
+    [{ spells: [3, 3, 0] }, true],
+  ]) {
+    const { w, task, shaman } = visit(control)
+    const { attackVisits } = task
+    assert.equal(shaman.native.computerAssignment, 1)
+    withCampaignTribe(w, 2, () => stepComputerTasks(w, 2))
+    assert.equal(task.attackVisits, attackVisits + 1)
+    assert.equal(shaman.native.computerAssignment, Number(retained))
+    assert.equal(task.members.includes(shaman.id), retained)
+  }
+})
+
+test('the return order needs a free slot but releasing a raid assignment does not', () => {
+  for (const full of [false, true]) {
+    const { w, shaman, task } = visit({
+      spells: [0, 0, 0],
+      flags7f: 128,
+      prepare(world, p) {
+        world.campaignAIs[2].constructionBase = 0xf204
+        p.flags3 |= 0x2200
+        p.flags4 |= 0x200
+        const pool = world.buildingOrders
+        pool.scalable = false
+        pool.cursor = 2
+        pool.active = full ? 799 : 1
+        for (let i = 1; i <= pool.active; i++)
+          Object.assign(pool.records[i], { model: 3, references: 1 })
+        p.commands[0] = 1
+      },
+    })
+    const p = shaman.native
+    assert.equal(p.computerAssignment, 0)
+    assert.deepEqual(task.members, [])
+    assert.equal(shaman.nativeFlags7f, 128)
+    assert.equal(p.flags3 & 0x2200, 0x200)
+    assert.equal(p.flags4 & 0x200, full ? 0x200 : 0)
+    assert.equal(p.commands[0], full ? 1 : 2)
+    assert.equal(w.buildingOrders.records[1].references, full ? 1 : 0)
+    if (!full) {
+      const { model, a, b } = currentPersonOrder(w.buildingOrders, p)
+      assert.deepEqual([model, a, b], [3, 0x400, 0xf200])
+    }
   }
 })
