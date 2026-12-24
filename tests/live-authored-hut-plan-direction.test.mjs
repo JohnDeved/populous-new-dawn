@@ -20,9 +20,10 @@ function hutAtM6(world, rotate) {
   if (rotate) assert.equal(rotateBuildingPlan(world), true)
   assert.ok(placeBuilding(world, 'hut', pos))
   const hut = world.buildings.at(-1)
+  // Matak's two Convert casts before turn 430 allocate their effects first.
   assert.deepEqual(
     [hut.id, hut.team, hut.kind, hut.progress, hut.anchor],
-    [358, 'blue', 'hut', 0, { x: 17920, y: 13312 }]
+    [684, 'blue', 'hut', 0, { x: 17920, y: 13312 }]
   )
   const workers = world.units.filter(unit => unit.work === hut.id)
   assert.deepEqual(workers.map(unit => unit.id), [281, 282, 289, 290, 291, 292])

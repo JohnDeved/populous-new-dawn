@@ -22,7 +22,8 @@ test('the authored M6 camera site stays centered after the Shaman moves away', (
   assert.deepEqual(w.selected, [95])
   assert.ok(command(w, { x: 73, z: -58 }))
   while (w.turn < 550) tick(w, 1 / 12)
-  assert.deepEqual(nativePosition(w, shaman), { x: 20588, y: 13009, h: 382 })
+  // Matak's earlier Convert casts advance the shared RNG, so she draws another walk speed.
+  assert.deepEqual(nativePosition(w, shaman), { x: 20708, y: 12839, h: 370 })
   assert.deepEqual(shamanTarget(), { x: 73, z: -59 })
   assert.deepEqual([startTarget, site()], [{ x: 51, z: -61 }, { x: 51, z: -61 }])
   assert.deepEqual(w.reincarnationSites[0], { x: 15104, y: 13568, h: 192 })
