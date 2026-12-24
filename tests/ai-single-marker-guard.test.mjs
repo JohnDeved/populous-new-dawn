@@ -5,6 +5,7 @@ import { addUnit, browserPosition, nativePosition, tick } from '../app/model.ts'
 import { createGameStore, migrateCheckpoint } from '../app/game-store.ts'
 import { missionData } from '../app/mission-data.ts'
 import { requestMarkerTask } from '../app/computer.ts'
+import { createLivePerson } from '../app/live-people.ts'
 import { appendLiveGuardOrders } from '../app/live-movement.ts'
 import { currentPersonOrder } from '../app/person-orders.ts'
 
@@ -71,6 +72,23 @@ test('a single-marker computer guard queues one command-11 guard, walks to its m
   }
   assert.ok(arrived > 0, 'the guard walks to its marker')
   assertHolds(w, u, marker, 400)
+})
+
+test('a state-14 Preacher skipped by the model restore remains selected for the guard commit', () => {
+  const w = flatWorld(0)
+  const marker = missionData(w.outcome.level).level.markers[1]
+  const preacher = addUnit(w, 'red', 'preacher', { x: -18, z: 8 })
+  const warrior = addUnit(w, 'red', 'warrior', { x: -17, z: 8 })
+  const p = createLivePerson(w, preacher)
+  preacher.native = p
+  // Isolate 0x41b180's skip after selection. The reset still runs before it.
+  Object.assign(p, { state: 14, flags2: p.flags2 | 0x100000, motionTimer: 9, motionMode: 2 })
+  assert.equal(appendLiveGuardOrders(w, [preacher, warrior], marker), true)
+  assert.deepEqual([p.state, p.motionTimer, p.motionMode, p.selectionFlags & 128], [14, 0, 0, 128])
+  assert.deepEqual(models(w, p), [11])
+  assert.deepEqual(p.commands, warrior.native.commands)
+  const guard = currentPersonOrder(w.buildingOrders, p)
+  assert.deepEqual([guard.a, guard.b, guard.references], [marker, 0x606, 2])
 })
 
 test('the type-24 task gives Warriors the guard and starts a deselected Preacher move; Save/Load mid-walk continues', () => {
