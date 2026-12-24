@@ -314,8 +314,8 @@ export default async function followerTransports({ browser, page, url, openMissi
   const baseline = process.env.POPULOUS_FOLLOWER_TRANSPORT_BASELINE === '1'
   if (baseline) assert.equal(await page.locator('.follower-tasks button').count(), 24)
   const result = { baseline, opening, boarding: [], controls: [], focus: [], pixels: [], layouts: [],
-    scope: 'Authored Mission22 opening and vehicle mesh clicks; actual rendered Followers controls and native vehicle panels. Staged added crews, extra craft, driver/owner/class/nearby and Balloon state30 fixtures are explicit supporting state, not natural acquisition.',
-    limits: 'Cloud headless/software renderer only. No hardware performance or native-runtime screenshot claim. Balloon disguise commandPosition is not exercised; the proved Boat disguise command is used. Authored people and mission outcome are retained.' }
+    scope: 'Mission 22 opening, authored vehicle mesh clicks, rendered Followers controls and vehicle panels. Crews, extra craft, aboard holds, driver, owner, class and nearby cases use supplied state.',
+    limits: 'Cloud software rendering only. No ordinary crew acquisition, hardware performance or native-runtime screenshot claim. Only the Boat driver uses the disguise command. Authored people and mission outcome are retained.' }
 
   // The Boat's origin is water. Stage both added followers at the craft's
   // supported exit, leaving the authored craft, terrain and population in place.
@@ -403,12 +403,11 @@ export default async function followerTransports({ browser, page, url, openMissi
   for (const kind of [1, 3]) result.pixels.push(await sourcePixels(page, output, kind, 0, true))
 
   // Six craft per row distinguish Ctrl's five craft from Shift's all. Extra
-  // craft/crews are supporting fixtures. Real attachment and settled seat APIs
-  // are used; state30 fixtures hold Balloons without unported disguise routing.
+  // craft and crews use the live attachment and state 30 hold APIs.
   const extra = await page.evaluate(async originals => {
     const s = window.testSceneRef.current, w = s.world,
       { addUnit, browserPosition } = await import('/app/model.ts'),
-      { createLivePerson, changeLivePersonState } = await import('/app/live-people.ts'),
+      { createLivePerson, changeLivePersonState, registerLivePerson } = await import('/app/live-people.ts'),
       { boardLiveVehicle } = await import('/app/live-vehicles.ts')
     const records = [], pairs = [['brave', 2], ['firewarrior', 6], ['preacher', 4], ['spy', 5], ['warrior', 3]]
     for (const original of originals) {
@@ -422,7 +421,11 @@ export default async function followerTransports({ browser, page, url, openMissi
         const seats = original.kind === 1 && pairs[i][0] === 'spy'
           ? [pairs[i], ['brave', 2]] : [['brave', 2], pairs[i]]
         const crew = seats.map(([kind, model]) => {
-          const u = addUnit(w, 'blue', kind, browserPosition(v)); u.native = createLivePerson(w, u); w.pathfinding.people.set(u.id, u.native)
+          const u = addUnit(w, 'blue', kind, browserPosition(v))
+          u.native = createLivePerson(w, u)
+          w.pathfinding.people.set(u.id, u.native)
+          // The next vehicle pass validates seats against the live cell owner.
+          registerLivePerson(w, u.native)
           if (!boardLiveVehicle(w, u.native, v)) throw Error('Supporting crew attachment failed')
           changeLivePersonState(w, u, 30)
           if (u.native.state !== 30 || u.native.speed !== 0 || !(u.native.assignment & 1)) throw Error('Extra-craft crew did not enter the supported aboard hold')
@@ -594,9 +597,8 @@ export default async function followerTransports({ browser, page, url, openMissi
     result.variants.push({ kind, ids })
   }
 
-  // Boat command16 is a real shipped control. Its apparent owner changes at
-  // command completion while real-owner counts remain. Do not send this command
-  // to the Balloon: its earlier commandPosition boundary remains unported.
+  // The Boat driver's disguise changes the apparent owner while real-owner
+  // counts remain. This scenario does not exercise Balloon disguise.
   const spyBoat = craft.find(v => v.kind === 1 && v.crew.some(p => p.model === 5)), spy = spyBoat.crew.find(p => p.model === 5)
   await clear(page); await cell(page, 1, 5).click()
   assert.deepEqual((await selected(page)).toSorted(), spyBoat.crew.map(p => p.id).toSorted())
@@ -612,7 +614,7 @@ export default async function followerTransports({ browser, page, url, openMissi
   assert.equal(owner.real, 'blue'); assert.notEqual(owner.apparent, 0); assert.equal(owner.state, 30); assert.equal(owner.disguise & 63, 63)
   await render(page)
   const disguisedAppearance = await vehicleAppearance(page, spyBoat.id, owner.apparent)
-  assert.deepEqual(await counts(page, 1), [6, 6, 2, 1, 1, 1])
+  for (const kind of [1, 3]) assert.deepEqual(await counts(page, kind), [6, 6, 2, 1, 1, 1])
   await clear(page); await cell(page, 1, 5).click(); assert.deepEqual(await selected(page), [], 'counted disguised craft is not selectable by apparent owner')
   await cell(page, 1, 5).click({ button: 'right' }); assert.equal((await focusState(page)).transport[5], 0)
   await cell(page, 1, 1).click({ modifiers: ['Shift'] })
@@ -631,11 +633,23 @@ export default async function followerTransports({ browser, page, url, openMissi
     s.onChange(); s.animate(s.previous); cancelAnimationFrame(s.frame)
     const v = w.vehicles.find(v => v.id === id), p = w.units.find(u => u.id === spy).native
     return { real: v.team, apparent: v.apparentTribe, state: p.state, disguise: p.disguise, vehicle: p.vehicle,
-      held: craft.flatMap(v => v.crew.map(({ id }) => { const p = w.units.find(u => u.id === id).native; return { id, state: p.state, speed: p.speed, vehicle: p.vehicle, expectedVehicle: v.id } })) }
+      held: craft.flatMap(({ id: expectedVehicle, crew }) => {
+        const vehicle = w.vehicles.find(v => v.id === expectedVehicle)
+        return crew.map(({ id }) => {
+          const p = w.units.find(u => u.id === id)?.native
+          return {
+            id, state: p?.state, speed: p?.speed, vehicle: p?.vehicle, expectedVehicle,
+            registered: !!p && w.objectCells.objects.get(id) === p,
+            seated: vehicle?.passengerCount === crew.length && vehicle.passengers.includes(id),
+          }
+        })
+      }) }
   }, { id: spyBoat.id, spy: spy.id, craft })
   assert.equal(afterCountdown.apparent, owner.apparent); assert.equal(afterCountdown.disguise & 63, 0); assert.equal(afterCountdown.state, 30); assert.equal(afterCountdown.vehicle, spyBoat.id)
   assert.equal(afterCountdown.held.length, craft.flatMap(v => v.crew).length)
-  assert.ok(afterCountdown.held.every(p => p.state === 30 && p.speed === 0 && p.vehicle === p.expectedVehicle), JSON.stringify(afterCountdown.held))
+  for (const p of afterCountdown.held) {
+    assert.ok(p.registered && p.seated && p.state === 30 && p.speed === 0 && p.vehicle === p.expectedVehicle, JSON.stringify(p))
+  }
   result.ownership = { disguiseLabel, owner, afterCountdown, checkpointRows: savedRows, disguisedAppearance,
     restoredAppearance: await vehicleAppearance(page, spyBoat.id, owner.apparent) }
   await clear(page)
@@ -771,12 +785,15 @@ export default async function followerTransports({ browser, page, url, openMissi
     await freeze(dp); await clear(dp)
     const dprCraft = await dp.evaluate(async () => {
       const s = window.testSceneRef.current, w = s.world, { addUnit, browserPosition } = await import('/app/model.ts'),
-        { createLivePerson, changeLivePersonState } = await import('/app/live-people.ts'), { boardLiveVehicle } = await import('/app/live-vehicles.ts')
+        { createLivePerson, changeLivePersonState, registerLivePerson } = await import('/app/live-people.ts'), { boardLiveVehicle } = await import('/app/live-vehicles.ts')
       const records = []
       for (const kind of [1, 3]) {
         const v = w.vehicles.find(v => v.model === kind)
         const crew = [['brave', 2], ['warrior', 3]].map(([kind, model]) => {
-          const u = addUnit(w, 'blue', kind, browserPosition(v)); u.native = createLivePerson(w, u); w.pathfinding.people.set(u.id, u.native)
+          const u = addUnit(w, 'blue', kind, browserPosition(v))
+          u.native = createLivePerson(w, u)
+          w.pathfinding.people.set(u.id, u.native)
+          registerLivePerson(w, u.native)
           if (!boardLiveVehicle(w, u.native, v)) throw Error('DPR2 supporting crew attachment failed')
           changeLivePersonState(w, u, 30)
           if (u.native.state !== 30 || u.native.speed !== 0) throw Error('DPR2 supporting crew did not hold aboard')
