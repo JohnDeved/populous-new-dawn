@@ -51,3 +51,40 @@ submission and empty terrain. Neither is a rendered/GPU witness. Browser
 acceptance must independently use shipped controls and actual scene hits, retain
 the pre-fix consequence and corrected result, and bind exact source/artwork.
 No parity percentage or full original-game timing claim follows from this repair.
+
+## Starting a new gather with timber in hand
+
+The [earlier startup probe](player-scatter.md#gathering-restart-prerequisite-16-november-2026)
+isolated 24 cases with supplied route, allocation and sound consumers. The
+command-7 no-op described there let an existing load occupy the Brave's hands
+through a second harvest. On Mission 10, Brave 120 could take one log from Tree
+108 and complete a new Ctrl order at Tree 109 without taking any of its wood.
+
+The retained Ghidra 12.1.3 exports in [the manifest](../exports.json) distinguish
+two ways to arrive at this command.
+
+- `00432260` draws speed before calling `00432df0`. After rejecting missing or
+  cancelled orders, case 7 checks bit 7 of byte `+0x77` (assignment `0x8000`).
+  When clear, it calls `004d58c0(person, 0)`. Common startup clears the bit later.
+  In the browser, removing a preceding order 7 sets this bit. Two pre-staged
+  orders therefore keep the load across their handoff. A fresh order after
+  ordinary harvesting can start with cargo and the bit clear.
+- `004d58c0` reads signed cargo at `+0x78`. Each successful class-5 model-11
+  allocation at the person's position removes 100, clamps a partial remainder
+  at zero and requests cue 11. Allocation failure stops the loop. Mode zero
+  skips the additional `add_unit_to_cell` call in the drop helper.
+
+The earlier probe intercepted allocation, so its one random draw covers speed
+alone. In the full placement path, `004ed8a0` initializes the new unit.
+`004a5ef0` case 11 enters `004a6cc0`, which calls `004a8660`, centers the cell,
+checks entrances via `004a8ce0` and makes two random position draws. See the
+[separate placement evidence](tornado-loose-timber.md#hut-placement).
+The live adapter shares command 9's loose-log placement and passes the startup
+random state through it before returning to the caller.
+
+`tests/queued-gather-start.test.mjs` follows earned cargo, the new order, its
+loose log, and the second harvest through a current checkpoint. Supplied order
+cases isolate the assignment bit, partial and multiple loads, cancellation,
+other commands and a separate caller's random state. The browser allocator
+still assumes success. This work leaves allocation limits, native object
+identity, scatter admission and audible playback outside the comparison.
