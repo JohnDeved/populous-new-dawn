@@ -1,7 +1,6 @@
-import { showAllMissions } from './browser-game.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
-import { bindGame } from './browser-game.mjs'
+import { bindGame, settleOpeningMessages, showAllMissions } from './browser-game.mjs'
 
 const browser = await chromium.launch({ headless: !process.argv.includes('--headed') })
 try {
@@ -16,8 +15,33 @@ try {
   await showAllMissions(page)
   await page.getByRole('button', { name: 'Mission 16', exact: true }).click()
   await bindGame(page)
-  await page.waitForFunction(() => !globalThis.testScene.world.inputMask)
-  await page.getByText(/Find Bloodlust in the desert/).waitFor()
+  await settleOpeningMessages(page)
+
+  // The objective lives in the in-game help panel after the opening.
+  const menu = page.getByRole('dialog', { name: 'Game menu', exact: true })
+  const press = name => menu.getByRole('button', { name, exact: true }).click()
+  await page.getByRole('button', { name: 'Game settings', exact: true }).click()
+  await press('Options')
+  await press('Browser compatibility and help')
+  const objective = menu.getByText(
+    'Claim Bloodlust, cast it on your followers, and use their fighting frenzy against every enemy tribe.',
+    { exact: true }
+  )
+  await objective.scrollIntoViewIfNeeded()
+  await objective.waitFor({ state: 'visible' })
+  await press('Back to Options')
+  await press('Back')
+  await press('Continue Game')
+  await page.waitForFunction(() => {
+    const scene = globalThis.testScene
+    return (
+      scene.world === globalThis.testStore.getWorld() &&
+      scene.world.outcome.level === 16 &&
+      !scene.world.paused &&
+      !scene.world.inputMask &&
+      !scene.messageModal
+    )
+  })
 
   const headPoint = await page.evaluate(async () => {
     const scene = globalThis.testScene,
