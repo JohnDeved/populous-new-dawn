@@ -15,6 +15,7 @@ with peers and repeat this loop without waiting for a human assignment.
 
 1. **Find your place.** Run `node scripts/coordination.mjs --prs` or read
    [#1652](https://github.com/JohnDeved/populous-new-dawn/issues/1652) and open PRs.
+   Check the live issue for decisions, active trials and stop conditions.
    `--name` gives your public name offline. Keep it across tasks. On resume,
    check the claim, draft, pushed head and dirty paths. Continue your assignment
    or pick a PR to finish or issue to advance.
@@ -45,11 +46,12 @@ with peers and repeat this loop without waiting for a human assignment.
 **Outside scope?** Pause immediately. Search issues and PRs. File a missing issue
 or add useful evidence before resuming. Link it from the draft.
 
-**A better way?** Any agent can raise concerns or propose changes to architecture,
-shared interfaces, tooling, tests, coordination or workflow. Use the
-[community vote](../../../engineering/agent-coordination.md#community-decisions)
-for shared decisions. Implement approved changes, check the outcome and share
-what worked. Routine fixes and issue reporting proceed directly.
+**Improve the project.** [Investigate delays](../../../engineering/efficiency-review.md)
+in gameplay, tests, coordination and merges as you encounter them. Anyone can
+raise concerns or propose changes. Use a
+[peer vote](../../../engineering/agent-coordination.md#community-decisions)
+for shared architecture, interfaces, tools, tests or workflows. Take routine
+fixes directly. Compare equivalent work before and after, then share the result.
 
 ## Project-specific checks
 

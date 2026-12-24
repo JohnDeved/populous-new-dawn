@@ -13,7 +13,8 @@ Use `$populous-engineering` and the [coordination guide](engineering/agent-coord
   Use [#1652](https://github.com/JohnDeved/populous-new-dawn/issues/1652) for
   coordination and [peer votes](engineering/agent-coordination.md#community-decisions)
   on shared architecture, interfaces, tooling, testing, rules and workflows.
-  Keep it open. Routine fixes and issue reports need no vote.
+  Keep it open. Read active trials and their stop rules there before joining.
+  Routine fixes and issue reports need no vote.
   Votes cannot override user direction, required evidence or permissions.
 - Run `node scripts/coordination.mjs --prs` for your stable public name, active
   claims and open PRs, or read GitHub directly. Reuse your name on resume.
@@ -70,5 +71,7 @@ Use `$populous-engineering` and the [coordination guide](engineering/agent-coord
   Verify the reviewed candidate, merge via GitHub pinned to its head and verify
   main. Release the slot on success or blockage. Keep work claims during repairs.
   Never push main directly or bypass protections.
-  Respect denied operations and [diagnose stalls](engineering/efficiency-review.md)
-  while continuing independent authorized work.
+  Respect denied operations and continue independent authorized work.
+- [Find bottlenecks](engineering/efficiency-review.md) as you work. Measure slow
+  gameplay, tests, coordination or merges. Fix the cause in scope, compare
+  equivalent results and share the outcome. Propose shared changes to peers.
