@@ -4,6 +4,8 @@ import { createGameStore } from '../app/game-store.ts'
 import { placeBuilding } from '../app/live-command.ts'
 import { strikeLiveLightning } from '../app/live-people.ts'
 import { objectsInCell } from '../app/object-cells.ts'
+import { createWorld } from '../app/world-initialization.ts'
+import { addUnit } from '../app/world-state.ts'
 import { nativePosition } from '../app/world-terrain-runtime.ts'
 import { tick } from '../app/world-turn.ts'
 
@@ -15,6 +17,37 @@ function advance(w, turn) {
   assert.equal(w.turn, turn)
   assert.equal(w.status, 'playing')
 }
+
+test('grounded followers of models 2–6 leave together on the visit after state 3', () => {
+  const w = createWorld()
+  w.manaWorld.gameFlags = 32
+  w.units = []
+  w.buildings = []
+  w.trees = []
+  w.shrines = []
+  w.terrain.fill(3)
+  w.terrainVersion++
+  addUnit(w, 'blue', 'shaman', { x: -12, z: -20 })
+  addUnit(w, 'red', 'shaman', { x: 20, z: 20 })
+  const people = ['brave', 'warrior', 'preacher', 'spy', 'firewarrior'].map((kind, i) =>
+    addUnit(w, 'red', kind, { x: 10 * i - 20, z: 0 })
+  )
+  for (const u of people) strikeLiveLightning(w, nativePosition(w, u), 0)
+  advance(w, 18)
+  assert.equal(w.killCredits[0][1], 0)
+  for (const [i, u] of people.entries()) {
+    assert.equal(u.native.model, i + 2)
+    assert.equal(u.native.state, 3)
+    assert.equal(w.objectCells.objects.get(u.id), u.native)
+    assert.ok(w.units.includes(u))
+  }
+  advance(w, 19)
+  assert.equal(w.killCredits[0][1], people.length)
+  for (const u of people) {
+    assert.ok(!w.units.includes(u))
+    assert.ok(!w.objectCells.objects.has(u.id))
+  }
+})
 
 // First state-44 visit, class-1 removal, first outcome with zero registered
 // people. The original visits the outcome before people on the same turn.
