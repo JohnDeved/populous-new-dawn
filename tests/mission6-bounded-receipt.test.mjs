@@ -153,7 +153,7 @@ test(`actual M6 runner preserves ${boundedEarlyCamp ? '2 v2 / 17 v1 opt-in' : '1
     assert.deepEqual(descriptor.original, { sha256: sha(originals[index + 1]), bytes: originals[index + 1].length })
   }
   const head = f.git('rev-parse', 'HEAD'), expected = {
-    expectedHead: head, expectedDiffSha256: sha(execFileSync('git', ['diff', '--binary', `${f.base}..${head}`, '--'], { cwd: f.repo })),
+    expectedHead: head, expectedDiffSha256: sha(execFileSync('git', ['diff', '--binary', '--full-index', `${f.base}..${head}`, '--'], { cwd: f.repo })),
     expectedSources: [{ path: 'fixture-change.txt', sha256: sha(readFileSync(join(f.repo, 'fixture-change.txt'))) }],
     expectedReceipts: [], expectedReviews: [{ path: reviewPath, sha256: entry.bundleSha256 }],
   }

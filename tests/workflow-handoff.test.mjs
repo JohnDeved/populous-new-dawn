@@ -96,7 +96,7 @@ function deletionFixture() {
 function expectedIdentity(repo, base) {
   const head = run(repo, 'git', 'rev-parse', 'HEAD'),
     content = readFileSync(join(repo, 'source.txt')),
-    diff = execFileSync('git', ['diff', '--binary', `${base}..${head}`, '--'], { cwd: repo }),
+    diff = execFileSync('git', ['diff', '--binary', '--full-index', `${base}..${head}`, '--'], { cwd: repo }),
     receiptPath = 'work/orchestration/task/receipt.json',
     receipt = readFileSync(join(repo, receiptPath), 'utf8'),
     copiedReceipt = receipt.replaceAll(repo, '<SOURCE_ROOT>').replaceAll(homedir(), '<HOME>')
@@ -107,6 +107,23 @@ function expectedIdentity(repo, base) {
     expectedReceipts: [{ path: receiptPath, sha256: sha(copiedReceipt) }],
   }
 }
+
+test('bundle fingerprints use full object IDs regardless of local abbreviation width', () => {
+  const { root, repo, bundle, base } = fixture()
+  try {
+    const patch = execFileSync('git', ['diff', '--binary', '--full-index', `${base}..HEAD`, '--'], {
+      cwd: repo,
+    })
+    for (const width of ['8', '9']) {
+      run(repo, 'git', 'config', 'core.abbrev', width)
+      const output = bundle + width
+      buildReviewBundle(repo, { taskId: 'diff-width', base, output, receipts: [] })
+      assert.deepEqual(readFileSync(join(output, 'changes.patch')), patch)
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
 
 test('review bundle is independently readable from a non-overlapping local fixture', () => {
   const { root, repo, bundle, base } = fixture()
@@ -422,7 +439,7 @@ test('tracked deletion has an explicit expected deletion identity and rejects ta
       state: 'deleted',
     })
     const head = run(repo, 'git', 'rev-parse', 'HEAD'),
-      diff = execFileSync('git', ['diff', '--binary', `${base}..${head}`, '--'], { cwd: repo }),
+      diff = execFileSync('git', ['diff', '--binary', '--full-index', `${base}..${head}`, '--'], { cwd: repo }),
       expected = {
         expectedHead: head,
         expectedDiffSha256: sha(diff),
@@ -606,6 +623,28 @@ test('raw command receipts retain source head and complete stdout/stderr', async
       command: [process.execPath, '-e', 'throw new Error("must not rerun")'],
     }), { code: 'EEXIST' })
     assert.equal(JSON.parse(readFileSync(join(repo, output), 'utf8')).runId, saved.runId)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('dirty command receipt fingerprints use full object IDs across a width change', async () => {
+  const { root, repo } = fixture()
+  try {
+    writeFileSync(join(repo, 'source.txt'), 'dirty input\n')
+    const patch = execFileSync('git', ['diff', 'HEAD', '--binary', '--full-index'], { cwd: repo })
+    assert.ok(patch.length > 0)
+    for (const streamVersion of [1, 2]) {
+      run(repo, 'git', 'config', 'core.abbrev', '8')
+      const receipt = await runCommandReceipt(repo, {
+        output: `work/orchestration/task/width-${streamVersion}.json`,
+        command: ['git', 'config', 'core.abbrev', '9'],
+        streamVersion,
+      })
+      assert.equal(receipt.status, 'passed')
+      assert.equal(receipt.source.trackedDiffSha256, sha(patch))
+      assert.deepEqual(receipt.sourceAfter, receipt.source)
+    }
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
