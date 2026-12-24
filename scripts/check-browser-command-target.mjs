@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
 import {chromium} from '@playwright/test'
-import {openGame, settleOpeningMessages} from './browser-game.mjs'
+import {
+  openTimberGame,
+  resumeUntilTimberInterruption,
+  timberBrowserOptions,
+} from './browser-timber.mjs'
 
-const browser=await chromium.launch({headless:true})
+const browser = await chromium.launch(timberBrowserOptions(process.env.POPULOUS_BROWSER))
 try {
- const {page,errors}=await openGame(browser)
- await settleOpeningMessages(page)
+ const { page, errors } = await openTimberGame(browser)
  for(const [width,height] of [[1440,1000],[3440,1440]]){
   await page.setViewportSize({width,height})
   await page.waitForFunction(()=>{
@@ -99,31 +102,48 @@ try {
    s.world.speed=2;s.animate(performance.now())
   },fixture.follower)
   await page.waitForFunction(()=>window.treeOrderSawHarvest)
-  const combat=await page.evaluate(async({follower,tree})=>{
+  const combat=await page.evaluate(async({follower})=>{
    const s=window.testScene,w=s.world,u=w.units.find(u=>u.id===follower),m=await import('/app/model.ts')
    w.speed=0
    const enemy=m.addUnit(w,'red','shaman',{x:u.x+2.5,z:u.z})
    m.addUnit(w,'red','brave',{x:20,z:20})
    w.turn=((w.turn+4)&~3)-1
-   w.speed=2
-   return {enemy:enemy.id,tree,before:u.harvest.remaining}
+   return { enemy: enemy.id, remaining: u.harvest.remaining, order: u.native.immediateCommand }
   },fixture)
-  await page.waitForFunction(id=>window.testScene.world.units.find(u=>u.id===id).native?.immediateCommand,fixture.follower)
-  const interrupted=await page.evaluate(({follower,tree})=>{
-   const w=window.testScene.world,u=w.units.find(u=>u.id===follower),t=w.trees.find(t=>t.id===tree)
-   w.speed=0
-   return {turn:w.turn,target:u.tree,harvest:u.harvest,cargo:u.cargo,logs:t.logs}
-  },fixture)
-  assert.equal(interrupted.target,fixture.tree);assert.equal(interrupted.harvest,undefined)
-  assert.equal(interrupted.cargo,0);assert.equal(interrupted.logs,4)
-  await page.evaluate(()=>{window.testScene.world.speed=2})
-  await page.waitForFunction(turn=>window.testScene.world.turn>=turn+4,interrupted.turn)
-  const held=await page.evaluate(({follower,tree})=>{
-   const w=window.testScene.world,u=w.units.find(u=>u.id===follower),t=w.trees.find(t=>t.id===tree)
-   w.speed=0
-   return {target:u.tree,harvest:u.harvest,cargo:u.cargo,logs:t.logs}
-  },fixture)
-  assert.deepEqual(held,{target:fixture.tree,harvest:undefined,cargo:0,logs:4})
+  assert.ok(combat.remaining > 0)
+  assert.equal(combat.order, 0)
+  await page.evaluate(resumeUntilTimberInterruption, fixture.follower)
+  await page.waitForFunction(
+    id => window.testScene.world.units.find(u => u.id === id).native?.immediateCommand,
+    fixture.follower
+  )
+  const readTimber = () =>
+    page.evaluate(({ follower, tree }) => {
+      const w = window.testScene.world,
+        u = w.units.find(unit => unit.id === follower),
+        t = w.trees.find(point => point.id === tree)
+      return {
+        turn: w.turn,
+        order: u.native?.immediateCommand,
+        timber: { speed: w.speed, target: u.tree, harvest: u.harvest, cargo: u.cargo, logs: t.logs },
+      }
+    }, fixture)
+  const interrupted = await readTimber()
+  const retained = { speed: 0, target: fixture.tree, harvest: undefined, cargo: 0, logs: 4 }
+  assert.ok(interrupted.order > 0)
+  assert.deepEqual(interrupted.timber, retained)
+  await page.evaluate(() => { window.testScene.world.speed = 2 })
+  await page.waitForFunction(turn => window.testScene.world.turn >= turn + 4, interrupted.turn)
+  const held = await readTimber()
+  assert.equal(held.turn, interrupted.turn + 4)
+  assert.deepEqual(held.timber, retained)
+  console.log('Timber interruption', {
+    width,
+    height,
+    order: interrupted.order,
+    start: interrupted.turn,
+    held: held.turn,
+  })
   const plan=await page.evaluate(async id=>{
    const w=window.testScene.world,m=await import('/app/model.ts')
    w.units.find(u=>u.id===id).hp=0
