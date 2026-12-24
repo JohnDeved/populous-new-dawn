@@ -243,7 +243,7 @@ test('replacement releases conversion victims through the selected actual owner 
 })
 
 const computer = stripTypeScriptTypes(readFileSync(new URL('../app/computer-runtime.ts', import.meta.url), 'utf8'))
-const dispatcherSource = ['computerAttackUnits', 'registeredAttackPerson', 'computerAttackHasOrder', 'stepComputerTasks'].map(name => declaration(computer, name)).join('\n')
+const dispatcherSource = ['computerAttackUnits', 'registeredAttackPerson', 'computerAttackHasOrder', 'usesComputerConvertTask', 'stepComputerTasks'].map(name => declaration(computer, name)).join('\n')
 const ready = computer.match(/const computerAttackReady = [\s\S]*?(?=\nconst unsignedAttackField)/)?.[0]
 assert.ok(ready)
 function dispatcher(c) {
