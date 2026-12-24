@@ -39,17 +39,26 @@ test('M7 keeps the authored Lightning queued without a phase-6 spell marker', ()
   const mana = w.manaTribes[2].mana
   assert.ok(mana >= 80000)
   const restored = migrateCheckpoint(structuredClone(w))
+  const unfunded = migrateCheckpoint(structuredClone(w))
+  unfunded.manaTribes[2].mana = 0
   for (let i = 0; i < 24; i++) {
     tick(w, 1 / 12)
     tick(restored, 1 / 12)
+    tick(unfunded, 1 / 12)
     assert.deepEqual(restored, w)
-    assert.equal(w.spellCasts[2][3], 0)
-    assert.equal(lightning(w).length, 0)
-    assert.deepEqual(task.spells, [3, 0, 0])
+    for (const world of [w, unfunded]) {
+      const [raid] = raids(world)
+      assert.equal(raid.spellMarker, -1)
+      assert.equal(raid.attackVisits, task.attackVisits)
+      assert.equal(world.spellCasts[2][3], 0)
+      assert.equal(lightning(world).length, 0)
+      assert.deepEqual(raid.spells, [3, 0, 0])
+      assert.ok(ids.every(id => world.units.find(u => u.id === id)?.hp === 50))
+    }
     if (i === 0) {
       assert.equal(task.attackVisits, before + 1)
       assert.equal(w.manaTribes[2].mana, mana)
-      assert.ok(ids.every(id => w.units.find(u => u.id === id)?.hp === 50))
+      assert.ok(unfunded.manaTribes[2].mana < 80000)
     }
   }
 })
