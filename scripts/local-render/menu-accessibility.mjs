@@ -23,7 +23,6 @@ async function checkDescriptions(cdp, menu) {
     assert.ok(text, name)
     assert.equal(matches[0].description?.value, text, name)
   }
-  assert.ok(tips.length, 'Expected menu explanations')
   return tips.length
 }
 
@@ -132,6 +131,10 @@ export default async function ({ page, context, openMission, output, receipt, si
     await press('ArrowDown', button('Options'))
     await checkOptions('ingame')
     assert.deepEqual(receipt.errors, [])
+    // A preference button that loses both attributes won't match the tooltip
+    // selector. Check the expected coverage independently in each menu.
+    const categories = { game: 5, graphics: 5, direct3d: 2, sound: 3 }
+    assert.deepEqual(descriptions, { main: 5, frontend: categories, ingame: categories })
     assert.deepEqual(outlines, {
       frontend: { back: true, note: true },
       ingame: { back: true, note: true },
