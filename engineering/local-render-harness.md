@@ -26,9 +26,14 @@ removed and only the debugging pipe is enabled. No unsafe SwiftShader opt-in is
 passed. Rendering may use the browser's built-in CPU fallback.
 
 The harness checks HTTP readiness, then visible mission UI and actual attached game
-canvas/state. It does not wait for networkidle. The normal mission button and Skip
-Introduction controls start the game. Reading test references is observation, not
-world/tick injection. `mission.png` and `receipt.json` contain actual output and
+canvas/state. It does not wait for networkidle. The default smoke starts the
+requested mission through the menu, settles opening notices, and requires at
+least one further simulation turn on the same live, unpaused battlefield.
+`result.entryTurn` and `result.turn` record those observations.
+`result.introduction` records the serials of notices closed before the introduction
+finished and whether the harness clicked Skip. A click alone cannot prove the
+camera finished. No world writes or artificial clock steps are used.
+`mission.png` and `receipt.json` contain actual output and
 source commit/tree, tracked-diff and untracked-content fingerprints, browser version,
 renderer, console diagnostics,
 and pass/fail. `server.log` records build diagnostics. Failure captures are best
@@ -42,6 +47,15 @@ async export receives `{ browser, context, page, url, root, output, openMission,
 receipt, signal }`. Honor cancellation and keep all asynchronous work awaited.
 Scenario-created additional contexts must remain isolated and owned by this run.
 Label manipulated fixtures explicitly; they cannot prove natural gameplay.
+
+`openMission(level)` closes only notices that block the introduction, using
+Enter to keep their tabs available. Some missions begin with input unlocked
+and then start a flyby. The helper waits for that introduction, operates the
+visible Skip control at most once, and waits for input to unlock even if a
+notice pauses the final camera movement. All these steps share one 45-second
+budget. Use `openMission(level, { settleMessages: true })` for scenarios that
+also need notices at input release closed. To inspect an opening notice before
+the camera starts, select the mission directly and use `bindGame` instead.
 
 A startup screenshot is not campaign completion, full regression acceptance, or
 performance parity. CPU/SwiftShader timings must not be compared as equivalent to
