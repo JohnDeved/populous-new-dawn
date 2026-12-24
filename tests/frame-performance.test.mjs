@@ -244,7 +244,7 @@ test('actual graph keeps a startup spike, auto scale and 120 FPS guide consisten
     fields: Object.fromEntries(['state', 'fps', 'frame', 'peak', 'callback', 'simulation',
       'render', 'calls', 'heap', 'scale', 'pointer', 'pointer-tail', 'other', 'window', 'raf-tail', 'cpu-tail', 'cpu-peak',
       'picking-window', 'pick-numeric', 'pick-packed', 'pick-sparse', 'pick-representation',
-      'pick-route', 'pick-pointer-change', 'pick-view-change'].map(name => [name, sink()])),
+      'pick-route', 'pick-pointer-change', 'pick-view-change', 'viewport', 'pixel-ratio'].map(name => [name, sink()])),
     line: sink(),
     budget: sink(),
   })
@@ -258,6 +258,8 @@ test('actual graph keeps a startup spike, auto scale and 120 FPS guide consisten
   graph.update(1020, 1, 2, 3, 'Live', 4)
   for (const name of ['pick-route', 'pick-pointer-change', 'pick-view-change'])
     assert.equal(metric(name), 'Unknown', 'missing optional pointer observations stay unknown')
+  assert.equal(metric('viewport'), 'Unknown')
+  assert.equal(metric('pixel-ratio'), 'Unknown')
   assert.equal(graph.samples.frame(0), 1020)
   assert.equal(graph.samples.frameMs, 1020)
   assert.equal(graph.samples.fps, 1000 / 1020)
