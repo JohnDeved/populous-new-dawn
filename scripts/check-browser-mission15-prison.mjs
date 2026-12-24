@@ -21,6 +21,14 @@ try {
     await page.waitForFunction(() => !globalThis.testScene.world.inputMask)
     // The opening box still owns HUD clicks after the introduction releases input.
     await page.getByText(/The Dakini have trapped me in this magical prison/).waitFor()
+    // Hold the opening turn before closing the box. Otherwise the defenders
+    // advance during rendering and HUD input, before the staged attack starts.
+    await page.waitForFunction(() => globalThis.testScene.messageModal && globalThis.testScene.world.paused)
+    const openingTurn = await page.evaluate(() => {
+      const { world } = globalThis.testScene
+      world.speed = 0
+      return world.turn
+    })
     await settleOpeningMessages(page)
     assert.ok(
       await page.evaluate(() => {
@@ -28,7 +36,7 @@ try {
         return !scene.messageModal && !scene.world.paused && !scene.world.inputMask
       })
     )
-    return { context, page, errors }
+    return { context, page, errors, openingTurn }
   }
 
   const rescue = await mission(),
@@ -71,7 +79,6 @@ try {
       { releaseTasks } = await import('/app/world-tasks.ts')
     if (world.selected.length !== 1 || brave?.team !== 'blue' || brave.kind !== 'brave')
       throw new Error('Select brave must select one Blue Brave before the Prison attack')
-    world.speed = 0
     world.randomState = 1
     releaseTasks(world, brave)
     Object.assign(brave, browserPosition(buildingOutsidePoint(buildingPose(prison))), {
@@ -101,6 +108,7 @@ try {
       globalThis.testScene.world.units.find(unit => unit.id === braveId)?.native?.commandStatus === 19,
     target.brave
   )
+  assert.equal(await page.evaluate(() => globalThis.testScene.world.turn), rescue.openingTurn)
   const rescued = await page.evaluate(async braveId => {
     const scene = globalThis.testScene,
       world = scene.world,
@@ -150,12 +158,13 @@ try {
   await rescue.context.close()
 
   const failure = await mission(),
-    failed = await failure.page.evaluate(async () => {
+    failed = await failure.page.evaluate(async openingTurn => {
       const scene = globalThis.testScene,
         world = scene.world,
         { tick } = await import('/app/model.ts'),
         prison = world.buildings.find(building => building.kind === 'prison'),
         shaman = world.units.find(unit => unit.team === 'blue' && unit.kind === 'shaman')
+      if (world.turn !== openingTurn) throw new Error('Prison clock advanced before timer setup')
       world.campaignTimer = 1
       for (let turn = 0; turn < 100 && world.status === 'playing'; turn++) tick(world, 1 / 12)
       scene.focus(prison)
@@ -170,7 +179,7 @@ try {
         shaman: { hp: shaman.hp, inside: shaman.inside },
         lightning: world.effects.filter(effect => effect.lightning).map(effect => effect.id),
       }
-    })
+    }, failure.openingTurn)
   assert.deepEqual(
     { ...failed, lightning: failed.lightning.length },
     {
