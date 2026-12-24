@@ -7,15 +7,20 @@ coverage. Historical research and acceptance records remain evidence, not live q
 
 ## Issue to reviewed PR
 
-1. **Choose an outcome.** Continue the assigned issue or valid feature lock. Otherwise
-   inspect current GitHub release gates and recommend bounded, high-impact work.
+1. **Choose an outcome.** Continue the assignment or valid feature lock. Otherwise
+   inspect open PRs and release gates. Pick a PR to finish or a high-impact issue.
    Prefer playable impact and unblock value, then evidence, effort, and risk. An issue
    names the live entry point, acceptance, owner, and concrete dependencies.
    Read [agent coordination #1652](https://github.com/JohnDeved/populous-new-dawn/issues/1652)
    alongside the issue and open PRs. Follow the [coordination protocol](agent-coordination.md)
    to claim the write scope, refresh it at decision points and release it at handoff.
+   [File a follow-up](agent-coordination.md#record-findings-outside-your-scope)
+   immediately when you discover untracked work outside the current scope.
 2. **Isolate the writer.** Record the base/head and dirty status. Use one writer per
-   branch/worktree. The current usage budget is four active workers across the whole
+   branch/worktree. Commit and push the first useful step promptly. Open the
+   linked draft PR immediately, even before implementation is complete. Push
+   small coherent changes and keep a resumable handoff in the draft, especially
+   before long checks or stopping. The current usage budget is four active workers across the whole
    delegation tree, including nested workers and reviewers, plus the coordinating
    parent (five active agents total), not a platform ceiling. Commit coherent
    checkpoints as Johann Berger <johann@objekt.stream>. Never overwrite another
@@ -33,7 +38,7 @@ coverage. Historical research and acceptance records remain evidence, not live q
    [execution model](performance-queue.md) for competing expensive workloads:
    isolated foreground receipts in fresh cloud tool scopes; the detached queue
    only when controller, jobs and recovery share a stable execution scope.
-6. **Open/update a draft PR.** Link the issue; include outcome, scope, base/head,
+6. **Update the draft PR.** Link the issue and claim. Include outcome, scope, base/head,
    acceptance, check statuses, evidence, and remaining limits. For partial or dependent
    PRs, use `Refs #N`; use `Closes #N` only when the complete issue acceptance is met.
    Complete the [PR template](../.github/pull_request_template.md), including
@@ -43,6 +48,8 @@ coverage. Historical research and acceptance records remain evidence, not live q
    and evidence, returning findings plus ACCEPT/REJECT. The parent reviews the PR,
    resolves findings, validates the combined tree, and performs authorized main
    merges. A changed head requires review of substantive repairs and affected checks.
+   Comment on blockers and fix or hand off. Use the [PR and merge procedure](agent-coordination.md#finish-a-pr)
+   to serialize Ready gates and merges across sessions and verify the result.
    Stop or clean only processes owned by this task; retain useful evidence.
 
 Before expensive preparation or validation, apply the [resource budget](resource-budget.md):

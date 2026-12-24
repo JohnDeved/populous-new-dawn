@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { readComments, summarize } from '../scripts/coordination.mjs'
+import { readComments, readPullRequests, summarize } from '../scripts/coordination.mjs'
 
 const time = '2026-12-24T03:41:30Z'
 const comment = (id, body, props) => ({
@@ -55,14 +55,14 @@ test('simultaneous writers sharing a login and branch remain distinct, ordered b
     race.claims.map(record => record.detail),
     ['Cloud A', 'Cloud B']
   )
-  assert.deepEqual(race.duplicateBranches, ['fix/help'])
+  assert.deepEqual(race.duplicateTargets, ['fix/help'])
   const later = { created_at: '2026-12-24T03:41:31Z', updated_at: '2026-12-24T03:41:31Z' }
   const result = summarize([comment(20, 'RELEASE 8019341551\nB yielded', later), first, second])
   assert.deepEqual(
     result.claims.map(record => record.id),
     [8019341550]
   )
-  assert.deepEqual(result.duplicateBranches, [])
+  assert.deepEqual(result.duplicateTargets, [])
 })
 
 test('unstructured, edited, ambiguous and foreign events stay visible for manual review', () => {
@@ -96,6 +96,82 @@ test('a late update cannot reopen a release or take over a successor on the same
     ['B']
   )
   assert.equal(result.manual.length, 2)
+})
+
+test('a draft stays visible while two agents pick it and the original writer pushes a fix', () => {
+  const draft = {
+    number: 12,
+    branch: 'fix/menus',
+    head: 'a'.repeat(40),
+    base: 'main',
+    baseSha: 'b'.repeat(40),
+    draft: true,
+    title: 'Help focus',
+  }
+  const prs = readPullRequests((file, args) => {
+    assert.equal(file, 'gh')
+    assert.deepEqual(args.slice(0, 7), [
+      'api',
+      '--hostname',
+      'github.com',
+      '--method',
+      'GET',
+      '--paginate',
+      'repos/JohnDeved/populous-new-dawn/pulls?state=open&per_page=100',
+    ])
+    return JSON.stringify(draft)
+  })
+  const events = [
+    comment(1, 'CLAIM fix/menus\nA · #457 · help focus'),
+    comment(2, 'UPDATE 1\nDraft #12 · regression failing · next run the menu test'),
+    comment(3, `CLAIM PR-12\nB · review at ${draft.head}`),
+    comment(4, `CLAIM PR-12\nC · review at ${draft.head}`),
+  ]
+  const race = summarize(events, prs)
+  assert.deepEqual(race.duplicateTargets, ['PR-12'])
+  assert.deepEqual(race.pullRequests[0].claimIds, [1, 3, 4])
+  assert.equal(race.pullRequests[0].draft, true)
+  events.push(comment(5, 'RELEASE 4\nC yielded to B'), comment(6, 'RELEASE 1\nA pushed the fix'))
+  const changed = summarize(events, [{ ...draft, head: 'c'.repeat(40) }])
+  assert.deepEqual(changed.pullRequests[0].claimIds, [3])
+  assert.ok(changed.claims[0].detail.includes(draft.head))
+  assert.notEqual(changed.pullRequests[0].head, draft.head)
+  assert.equal('ready' in changed.pullRequests[0], false)
+})
+
+test('two PRs compete for main, one yields, then reassesses after the other merges', () => {
+  const events = [
+    comment(1, 'CLAIM PR-11\nA'),
+    comment(2, 'CLAIM PR-12\nB'),
+    comment(3, 'CLAIM MERGE-main\nA · #11 · original base'),
+    comment(4, 'CLAIM MERGE-main\nB · #12 · original base'),
+  ]
+  assert.deepEqual(summarize(events).duplicateTargets, ['MERGE-main'])
+  events.push(comment(5, 'RELEASE 4\nB yielded'))
+  assert.deepEqual(
+    summarize(events)
+      .claims.filter(c => c.target === 'MERGE-main')
+      .map(c => c.id),
+    [3]
+  )
+  events.push(
+    comment(6, 'RELEASE 3\nA merged 11'),
+    comment(7, 'RELEASE 1\nA verified main'),
+    comment(8, 'UPDATE 2\nB rechecked against new main'),
+    comment(9, 'CLAIM MERGE-main\nB · #12 · new main')
+  )
+  const next = summarize(events, [{ number: 12, branch: 'fix/twelve' }])
+  assert.deepEqual(
+    next.claims.map(c => c.id),
+    [2, 9]
+  )
+  assert.deepEqual(next.duplicateTargets, [])
+  assert.deepEqual(next.pullRequests[0].claimIds, [2])
+  events.push(comment(10, 'RELEASE 9\nGate failed · see blocker on #12'))
+  assert.deepEqual(
+    summarize(events).claims.map(c => c.target),
+    ['PR-12']
+  )
 })
 
 test('a failed read, missing response, broken page or duplicate comment never looks like an empty board', () => {

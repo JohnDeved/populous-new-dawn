@@ -8,13 +8,27 @@ behavior, evidence quality, and existing user work. Read `GOAL.md` for direction
 
 - Record HEAD and `git status --short` before editing. Never reset, clean, or
   overwrite pre-existing work. Verify the actual executor, tools, and paths.
-- Before writing, read [agent coordination #1652](https://github.com/JohnDeved/populous-new-dawn/issues/1652),
-  the work issue and open PRs. Follow the [coordination protocol](engineering/agent-coordination.md).
-  Append `CLAIM <branch>` with your session, issue, base, write scope and shared
-  resources. Refresh and resolve overlaps before editing. Recheck on resume,
-  at scope or resource changes, before pushing or integrating, and at handoff.
-  Append `UPDATE <claim-id>` for changes and `RELEASE <claim-id>` when yielding
-  or finished. Read-only reviewers need no write claim. Keep #1652 open.
+- Read [agent coordination #1652](https://github.com/JohnDeved/populous-new-dawn/issues/1652),
+  open PRs and work issues. Continue an explicit assignment first. Otherwise
+  pick a PR to finish or an issue to advance. Follow the [coordination protocol](engineering/agent-coordination.md).
+  Post `CLAIM <branch>` for writes or `CLAIM PR-<number>` for PR follow-through.
+  Refresh before acting. Recheck on resume, scope or resource changes, pushes,
+  Ready transitions, merges and handoffs. Append `UPDATE <claim-id>` for changes
+  and `RELEASE <claim-id>` for each claim when done or yielding. Keep #1652 open.
+- Commit the first useful step promptly, push the feature branch and open a
+  linked draft PR immediately, even when incomplete. Push small coherent steps,
+  especially before long checks or stopping. Keep the draft resumable with the
+  pushed SHA, known failures, checks still needed and next concrete action.
+- The moment you notice work outside your scope, pause and search issues and PRs.
+  Immediately open a missing issue or add useful new evidence to the existing
+  one before resuming your task. Include impact, observations, a verification
+  step and a link to the discovery. Do not defer reporting to handoff.
+- For a PR, verify the full diff, holds, reviews, dependencies, checks and
+  evidence. Comment on concrete blockers and fix them or hand off and pick
+  another task. An authorized coordinator claims `MERGE-main` in #1652 before
+  the Ready gate, verifies the exact current candidate and merges through GitHub
+  pinned to the reviewed head. Confirm the result on main and release the slot.
+  Revalidate if either parent changes. Never bypass reviews or required checks.
 - For native research, automatically restore missing tools and original inputs
   using [native environment setup](engineering/native-setup.md). Reuse verified
   local files first; otherwise download from the documented sources and verify
@@ -30,7 +44,7 @@ behavior, evidence quality, and existing user work. Read `GOAL.md` for direction
   workers and reviewers, plus the coordinating parent (five active agents total).
   This is a usage budget, not a platform ceiling. The parent reviews finished PRs
   and owns integration and authorized main merges.
-  Workers push their feature branches and open draft PRs; never push main directly.
+  Never push main directly.
 - Give specialists a bounded question, exact base/head, relevant sources, permitted
   writes, acceptance, and a stop condition. Use an internal fresh reviewer for
   substantive changes. No separate ChatGPT reviewer conversations or browser
