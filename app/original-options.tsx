@@ -334,7 +334,7 @@ export function OriginalOptions({
                   className={styles.helpLine}
                   style={{ top: row.y }}
                 >
-                  {label(row.text)}
+                  {label(row.text, true)}
                 </span>
               ))}
             </p>

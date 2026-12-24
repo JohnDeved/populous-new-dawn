@@ -52,7 +52,7 @@
 .warningLine { position: relative; display: block; height: 30px; }
 .visuallyHidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .checkpointRecovery { position: absolute; bottom: 4px; left: 88px; width: 464px; text-align: center; }
-.checkpointRecovery p { margin: 0; color: #fff1bb; font: 14px/19px Arial, sans-serif; text-shadow: 1px 1px 2px #000; }
+.checkpointRecovery p { margin: 0; background: linear-gradient(90deg, transparent, #1a10009c 6% 94%, transparent); color: #fff1bb; font: 14px/19px Arial, sans-serif; text-shadow: 1px 1px 2px #000; }
 /* The 68px below Quit fits two 19px lines plus a full-size Retry, or three
    lines without a button. Keep the 655px longest bitmap line inside the badges. */
 .noticeLine { position: relative; display: block; height: 19px; transform-origin: center top; transform: scale(.65); filter: drop-shadow(1px 2px 1px #1a1000); }

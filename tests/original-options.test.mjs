@@ -201,7 +201,7 @@ test('frontend help shadows follow exactly the visible glyphs and drop every cat
     const { text, y } = rows[i]
     assert.equal(line.props.style.top, y)
     const glyphs = line.children[0].children[0]
-    const bank = i === 0 ? 'felo33we' : i === 4 ? 'fehi33we' : 'feft33we'
+    const bank = i === 4 ? 'fehi33we' : 'felo33we'
     assert.deepEqual(glyphs.map(glyph => glyph.props.style), [...text].map(letter => {
       const {x, y, w, h} = frontend.banks[bank].rects[letter.charCodeAt(0) - 32]
       return {width: w, height: h, backgroundPosition: `-${x}px -${y}px`,

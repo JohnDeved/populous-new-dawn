@@ -17,6 +17,10 @@
 .compatibility h2, .compatibility [data-return-options], .helpLine { position: absolute; display: block; left: 50%; transform: translateX(-50%); width: 500px; height: 28px; margin: 0; padding: 0; font-weight: normal; text-align: center; }
 .compatibility [data-return-options] { width: 266px; cursor: inherit; }
 .compatibility :focus-visible { outline: 1px solid #fff1bb; outline-offset: 1px; }
+.options[data-skin='frontend'] .compatibility {
+  background: linear-gradient(transparent 110px, #1a100066 140px, #1a100080 285px, transparent 330px);
+}
+.options[data-skin='frontend'] .compatibility [data-return-options]:is(:focus-visible, :hover) { background: #201a0870; }
 
 /* Leave the bottom strip free for the browser's fullscreen control. Long help,
    links, and inputs scroll together inside the scaled pause menu. */
