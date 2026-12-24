@@ -23,7 +23,9 @@ try {
     await page.getByText(/The Dakini have trapped me in this magical prison/).waitFor()
     // Hold the opening turn before closing the box. Otherwise the defenders
     // advance during rendering and HUD input, before the staged attack starts.
-    await page.waitForFunction(() => globalThis.testScene.messageModal && globalThis.testScene.world.paused)
+    await page.waitForFunction(
+      () => globalThis.testScene.messageModal && globalThis.testScene.world.paused
+    )
     const openingTurn = await page.evaluate(() => {
       const { world } = globalThis.testScene
       world.speed = 0
@@ -191,7 +193,8 @@ try {
       lightning: 1,
     }
   )
-  assert.ok((await effectPixels(failure.page, failed.lightning)) > 20)
+  const lightningPixels = await effectPixels(failure.page, failed.lightning)
+  assert.ok(lightningPixels > 20)
   assert.equal(await failure.page.evaluate(() => globalThis.testStore.saveCheckpoint()), true)
   assert.equal(
     await failure.page.evaluate(() => {
@@ -202,7 +205,18 @@ try {
   )
   assert.deepEqual(failure.errors, [])
   await failure.context.close()
-  console.log('PASS: Mission 15 rendered Prison attack frees the Shaman; timer expiry delivers enemy Lightning loss; both restore')
+  console.log({
+    rescueTurn: rescue.openingTurn,
+    brave: target.brave,
+    prisonPixels,
+    rescued,
+    expiryTurn: failure.openingTurn,
+    lightningPixels,
+    failed,
+  })
+  console.log(
+    'PASS: Mission 15 rendered Prison attack frees the Shaman; timer expiry delivers enemy Lightning loss; both restore'
+  )
 } finally {
   await browser.close()
 }
