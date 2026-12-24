@@ -1129,6 +1129,8 @@ end-camera playback and post-result simulation remain unfinished.
 
 See [defeated Ghost Army followers](research/defeated-ghosts.md) for the
 separate count, outcome and immediate person removal checks.
+See [Lightning and the last registered follower](research/defeat-registration.md)
+for the turn between a follower entering state 3 and its removal.
 
 Reviewed `004860c0` evidence proves that campaign victory stores an in-memory
 per-level snapshot but does not request a screen or level load. The browser result
