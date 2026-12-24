@@ -52,3 +52,46 @@ test('building model changes re-pick the stationary pointer after their first re
   assert.deepEqual(frame(), { before: 'stationary', after: '' }, 'model removed')
   assert.equal(scene.buildingMeshes.has(red.id), false)
 })
+
+test('construction stages keep existing trees and stones until the scenery changes', async t => {
+  const api = await loadSceneFixture()
+  const { GameScene } = await import('../app/scene.ts')
+  const world = api.createWorld(1)
+  const { scene, render, close } = await makeHutSmokeScene(world)
+  Object.setPrototypeOf(scene, GameScene.prototype)
+  // Use the real decoration and material owners in place of the smoke fixture stubs.
+  delete scene.makeDecorations
+  delete scene.releaseGroup
+  t.after(() => {
+    scene.releaseGroup(scene.decorations)
+    close()
+  })
+
+  const building = world.buildings.find(b => b.team === 'red' && b.progress >= 1 && b.hp > 0)
+  assert.ok(building)
+  scene.updateDecorationsFrame()
+  const groups = [...scene.decorations.children]
+  const tree = groups.find(g => g.userData.point?.logs >= 1)
+  assert.ok(tree && groups.some(g => g.userData.groundPoint))
+  let disposals = 0
+  tree.children[0].material.addEventListener('dispose', () => disposals++)
+  for (const progress of [0.1, 0.4, 0.6, 0.9, 1]) {
+    building.progress = progress
+    const previous = scene.buildingMeshes.get(building.id)
+    scene.updateDecorationsFrame()
+    scene.pickModelsChanged = false
+    render()
+    assert.ok(scene.buildingMeshes.get(building.id) !== previous)
+    assert.equal(scene.pickModelsChanged, true, 'building remains pickable after replacement')
+    assert.equal(disposals, 0, 'unrelated tree material retained')
+    assert.equal(scene.decorations.children.length, groups.length)
+    assert.ok(groups.every((g, index) => scene.decorations.children[index] === g))
+  }
+
+  tree.userData.point.logs = 0
+  scene.pickModelsChanged = false
+  scene.updateDecorationsFrame()
+  assert.equal(disposals, 1)
+  assert.equal(scene.pickModelsChanged, true)
+  assert.ok(!scene.decorations.children.some(g => g.userData.point === tree.userData.point))
+})

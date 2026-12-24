@@ -5,19 +5,13 @@ import { terrainPointHeight } from './native-terrain.ts'
 import { guardPostCell, guardPostCellObjects } from './guard-posts.ts'
 import { departVehiclePerson } from './vehicle-unload.ts'
 import { populationCeiling } from './capacity-policy.ts'
-import { buildingFootprintCells, buildingPose } from './building-shapes.ts'
+import { buildingFootprintCells, buildingModel, buildingPose } from './building-shapes.ts'
 import { liveBuildingShape } from './live-building-shapes.ts'
 import { clearTaskBindings, releaseTasks } from './world-tasks.ts'
-import {
-  buildingModel,
-  browserPosition,
-  nativePosition,
-  addUnit,
-  population,
-  sound,
-  type World,
-  type Unit,
-} from './model.ts'
+import { browserPosition } from './world-coordinates.ts'
+import { nativePosition } from './world-terrain-runtime.ts'
+import { addUnit, population } from './world-state.ts'
+import { sound } from './world-effects.ts'
 import {
   createLivePerson,
   leaveLiveBuilding,
@@ -90,7 +84,7 @@ import rules from './original-rules.json' with { type: 'json' }
 import constants from './original-constants.json' with { type: 'json' }
 import sprites from './original-units.json' with { type: 'json' }
 import { spyDisguisedFrom } from './computer-spells.ts'
-import { teamForTribe, tribeForTeam } from './world-types.ts'
+import { teamForTribe, tribeForTeam, type World, type Unit } from './world-types.ts'
 import {
   boardLiveVehicle,
   liveVehicles,
@@ -149,6 +143,24 @@ export const orderEffects = (w: World): OrderEffects => ({
     ),
 })
 
+function dropMovementTimber(w: World, u: Unit, p: LivePerson) {
+  dropCarriedTimber(
+    p,
+    () => {
+      w.trees.push({
+        ...(w.scenerySource ? { authoredSlot: null, sceneryBirth: 'loose-log' as const } : {}),
+        id: w.nextId++,
+        ...browserPosition(looseTimberPosition(w, p)),
+        logs: 1,
+        model: 11,
+      })
+      return true
+    },
+    () => sound(w, 11, u)
+  )
+  u.cargo = p.cargo / 100
+}
+
 function orderContext(w: World, p: LivePerson, rng: { randomState: number }) {
   const order = currentPersonOrder(w.buildingOrders, p)
   if (
@@ -204,7 +216,18 @@ function orderContext(w: World, p: LivePerson, rng: { randomState: number }) {
     },
     allowVehicleOrder: () => true,
     initializeCommand: () => {
-      if (order!.model === 6 || order!.model === 7) return
+      if (order!.model === 6) return
+      if (order!.model === 7) {
+        // 00432df0 case 7 reads the handoff bit before common startup clears it.
+        if (p.cargo && !(p.assignment & 0x8000)) {
+          const unit = w.units.find(u => u.id === p.id)!
+          // Placement draws follow the speed draw in the caller's RNG stream.
+          w.randomState = state.randomState
+          dropMovementTimber(w, unit, p)
+          state.randomState = w.randomState
+        }
+        return
+      }
       if (order!.model === 30) {
         const tribe = w.manaTribes[p.tribe]
         tribe.shamanGuards = short(tribe.shamanGuards + 1)
@@ -1252,25 +1275,7 @@ export function stepLiveOrderQueue(
       cellObjects: point => guardPostCellObjects(w.secondaryEffects, guardPostCell(point)),
       // 00432590 checks command 9's counter and both signed distances.
       // Only a successful arrival calls 004d58c0 with mode zero.
-      arrival: () => {
-        dropCarriedTimber(
-          p,
-          () => {
-            w.trees.push({
-              ...(w.scenerySource
-                ? { authoredSlot: null, sceneryBirth: 'loose-log' as const }
-                : {}),
-              id: w.nextId++,
-              ...browserPosition(looseTimberPosition(w, p)),
-              logs: 1,
-              model: 11,
-            })
-            return true
-          },
-          () => sound(w, 11, u)
-        )
-        u.cargo = p.cargo / 100
-      },
+      arrival: () => dropMovementTimber(w, u, p),
       leaveVehicle: () => {
         const vehicle = w.vehicles.find(v => v.id === p.vehicle && v.active)
         if (!vehicle) return false

@@ -209,8 +209,7 @@ export function joinBattle(
     ] as const) {
       const builder = person.builder?.person
       const construction = builder && currentPersonOrder(w.buildingOrders, builder)
-      const abandonConstruction =
-        construction?.model === 6 && construction.a === person.work
+      const abandonConstruction = construction?.model === 6 && construction.a === person.work
       const motion = enterLiveCombat(w, person, 29)
       release(w, person, true)
       // A detached builder can remain briefly indexed in its old cell; the

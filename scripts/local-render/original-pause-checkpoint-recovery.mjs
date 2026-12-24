@@ -31,7 +31,7 @@ export async function closePauseRecoveryContext(context, primaryFailed, receipt)
 // Controlled failure/timing at the browser storage boundary. The retry opens a
 // real database; only delivery of its success event is held. No game/store state
 // or checkpoint contents are supplied by the fixture.
-function coldLookupFailure() {
+export function coldLookupFailure() {
   const open = IDBFactory.prototype.open
   window.pauseLookupAttempts = 0
   IDBFactory.prototype.open = function (...args) {

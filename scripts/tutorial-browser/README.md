@@ -515,30 +515,35 @@ composition. Broad issue #214 and recoil/knockback remain outside this acceptanc
 
 ## Compact campaign/status message layout (#538)
 
-The additional `Compact message layout browser` matrix job selects
-`compact-message-layout`. It reuses the exact imported authored Mission 2
-checkpoint, public Load/Skip/Continue/Pause admission and read-only scene observers
-from the existing M2 scenario. It does not append work to the pointer/camera/export
-episode or replace any existing job. The new episode has the same explicit
-45-second cap from before navigation through public settings, all captures and
-restoration; the existing 120-second build, 180-second outer browser and 15-minute
-job caps remain unchanged. This is one additional hosted job, not free coverage.
+The `Compact message layout browser` job runs `compact-message-layout`. The two
+Mission 2 diagnostics use fresh contexts and the same imported checkpoint. After
+public Load and exact world readback, both use a 960×540 introduction, dismiss
+the 640×480 notice through Continue and keep that size for Pause and settings.
+The compact episode allows 40 seconds from navigation through feedback to the
+paused baseline, then 25 seconds for settings, captures and restoration. The
+separate expanded picking episode has 45 seconds, including its return to
+1440×1000. Both share the 180-second browser limit with Hypnotise and campaign
+message ownership. The build limit is 120 seconds and the job limit is 15 minutes.
 
 The public Game settings → Options → Browser compatibility and help → HUD size
 control selects Automatic and 400%. Each preference covers 900×360 and 640×480
 with authored campaign and objective/status messages active. Receipts retain
 individual wrapped text-fragment bounds, scroll dimensions via fit checks,
-F8/pause/campaign rectangles and close/export/pause hit testing. Every case toggles
-F8 off again and requires exact restoration of ordinary text geometry and fonts.
-Screenshots are `compact-message-{auto,4}-{900x360,640x480}.png`; terminal results
-and partial failure witnesses are in `compact-message-layout.json`.
+F8/pause/campaign rectangles and close/export/pause hit testing. The harness
+checks the settled message serial and visible text on each reopen. It reads the
+text, panel bounds and paused turn in one frame, then checks that toggling F8
+off restores ordinary text geometry and fonts exactly. At the end it compares
+the scene, turn, selection and unit orders against the paused baseline.
+
+Screenshots are `compact-message-{auto,4}-{900x360,640x480}.png`. Inspect
+`stages` and `phaseBudget` in `compact-message-layout.json` for the startup and
+exercise timings. Check `picking-path-readout.json` for the independent expanded
+episode and `receipt.json` for the overall command result.
 
 Only these preferences/sizes are browser acceptance targets. Other supported
 manual preferences have equal source-derived clamping at these two sizes, not
-separate browser captures. This layout correction neither hides messages nor
-reduces font sizes, and does not claim universal small-window or hardware
-performance support. #538 remains open until exact-source hosted receipts and
-actual screenshots are reviewed successfully.
+separate browser captures. This check covers layout at the specified sizes.
+It gives no hardware performance or campaign progression guarantee.
 
 ## Frontend held-Escape regression
 

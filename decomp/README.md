@@ -98,6 +98,7 @@ Recent reusable topic notes: [Original Game options and bounded keyboard prefere
 [Shrine Erosion activation](research/erosion-activation.md),
 [Authored scripted Land Bridge origins](research/authored-bridge-origins.md),
 [Ordinary native Shaman Guard input and deferred ownership](research/shaman-guard-input.md),
+[Guard feedback on assignment, release and empty input](research/shaman-guard-input.md#immediate-guard-feedback),
 [Player scatter (D) and person state 43](research/player-scatter.md),
 [Player Guard Posts, follower guard/patrol assignment and N release](research/guard-posts.md),
 [Model45 Stone Head logical animation visits](research/stone-head-logical-visits.md),
@@ -1125,6 +1126,9 @@ empty-tribe victory/loss, records native flags/counters/completion requests and
 feeds defeat timers back into the tribe processor. Browser followers still adapt
 native registration/counts; native celebration, collapsing defeated buildings,
 end-camera playback and post-result simulation remain unfinished.
+
+See [defeated Ghost Army followers](research/defeated-ghosts.md) for the
+separate count, outcome and immediate person removal checks.
 
 Reviewed `004860c0` evidence proves that campaign victory stores an in-memory
 per-level snapshot but does not request a screen or level load. The browser result

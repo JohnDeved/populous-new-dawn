@@ -428,7 +428,7 @@
   "app/stay-selected-move-owner.ts",
   "app/stay-selected-scene-command.ts",
   "app/stay-selected-shortcut.ts",
-  "app/stone-head-149.ts",
+  "app/stone-head-149-model.ts",
   "app/stone-head-animation.ts",
   "app/stone-head-orientation.ts",
   "app/stone-head-rise.ts",

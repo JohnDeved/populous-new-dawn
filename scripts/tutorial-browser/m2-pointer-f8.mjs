@@ -7,8 +7,8 @@ import { checkFrameExport, m2NativePointerTarget } from './frame-export.mjs'
 import { checkpointCodec } from './checkpoint-codec.mjs'
 import originalMessages from '../../app/original-messages.json' with { type: 'json' }
 
-// Render the two introductions at desktop size above the compact notice breakpoint.
-// Both public Load clicks and the callback checks still run at 1440×1000.
+// Render introductions above the compact notice breakpoint. Public Load clicks
+// and the callback checks still run at their original desktop sizes.
 export async function setCampaignViewport(page, size = { width: 960, height: 540 }) {
   await page.setViewportSize(size)
   const actual = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
@@ -180,9 +180,12 @@ export function m2SummaryPointerReady(serial) {
     scene.world.messages.slots[sample.message - 1]?.serial === serial
 }
 
-export function m2SummarySettled() {
+export function m2SummarySettled(readDetails = false) {
   const message = window.testStore.getWorld().messages.slots.find(entry => entry?.stringId === 641)
-  return !!message && !!(message.flags & 0x40000) && !(message.flags & 0x20000)
+  if (!message || !(message.flags & 0x40000) || (message.flags & 0x20000)) return false
+  if (!readDetails) return true
+  const details = document.querySelector(`.campaign-messages details[data-message-serial="${message.serial}"]`)
+  return details && { serial: message.serial, open: details.open === true }
 }
 
 export function m2AuthoredMessageReady(expectedText) {
@@ -199,27 +202,56 @@ export function m2AuthoredMessageReady(expectedText) {
     flags: message.flags, position: message.position, text: paragraph.textContent, open: details.open }
 }
 
+// Paused reopens normally satisfy both read-only predicates on the first read.
+// If the message is still moving or opening, poll the exact same predicate.
+async function readM2WhenReady(page, predicate, arg) {
+  const current = await page.evaluate(predicate, arg)
+  if (current) return current
+  const ready = await page.waitForFunction(predicate, arg)
+  try {
+    return await ready.jsonValue()
+  } finally {
+    await ready.dispose()
+  }
+}
+
+// Only the repeated, paused F8 toggles have a previously verified message.
+// Use a real mouse click at its stable, unobstructed center. Let Playwright
+// handle scrolling and retries whenever that point cannot be established.
+export async function m2PausedSummaryPoint({ serial, turn }) {
+  const selector = `.campaign-messages details[data-message-serial="${serial}"] > summary`
+  const summaries = document.querySelectorAll(selector)
+  if (summaries.length !== 1) return null
+  const summary = summaries[0]
+  const before = summary.getBoundingClientRect()
+  await new Promise(resolve => requestAnimationFrame(resolve))
+  const scene = window.testSceneRef.current, world = window.testStore.getWorld()
+  if (!scene || scene !== window.testScene || scene.world !== world || !world.paused ||
+    world.turn !== turn || world.inputMask || scene.messageModal) return null
+  const { x, y, width, height } = summary.getBoundingClientRect()
+  if (x !== before.x || y !== before.y || width !== before.width || height !== before.height ||
+    width <= 0 || height <= 0 || !summary.isConnected || summary.parentElement.open ||
+    summary.closest('[inert], [aria-disabled="true"]') || getComputedStyle(summary).visibility !== 'visible') return null
+  const point = { x: x + width / 2, y: y + height / 2 }
+  return summary.contains(document.elementFromPoint(point.x, point.y)) ? point : null
+}
+
 // Observe the actual authored modal, separately from subsequent world-input tests.
 // Closing and reopening use the shipped summary; no message or pause state is forced.
-export async function openM2AuthoredMessage(page) {
+export async function openM2AuthoredMessage(page, pausedMessage) {
   // The first bounce (0x80000) can expose the summary while it still moves.
   // Opening it now pauses motion before the required settled frame.
-  await page.waitForFunction(m2SummarySettled)
-  const { serial, open } = await page.evaluate(() => {
-    const message = window.testStore.getWorld().messages.slots.find(message => message?.stringId === 641)
-    if (!message) throw Error('Authored Mission 2 message 641 is missing')
-    const details = document.querySelector(`.campaign-messages details[data-message-serial="${message.serial}"]`)
-    return { serial: message.serial, open: details?.open === true }
-  })
+  const { serial, open } = await readM2WhenReady(page, m2SummarySettled, true)
+  if (pausedMessage) assert.equal(serial, pausedMessage.serial, 'Keep the original paused message')
   const detail = page.locator(`.campaign-messages details[data-message-serial="${serial}"]`)
   // Click already waits for visible/actionable summary; the predicate below also
   // requires actual visible text when the same box is already open.
   if (!open) {
-    await detail.locator('summary').click()
+    const point = pausedMessage && await page.evaluate(m2PausedSummaryPoint, pausedMessage)
+    if (point) await page.mouse.click(point.x, point.y)
+    else await detail.locator('summary').click()
   }
-  const ready = await page.waitForFunction(m2AuthoredMessageReady, originalMessages.messages[102].text)
-  const witness = await ready.jsonValue()
-  await ready.dispose()
+  const witness = await readM2WhenReady(page, m2AuthoredMessageReady, originalMessages.messages[102].text)
   assert.equal(witness.serial, serial, 'Reopen the same authored message, never a replacement')
   return witness
 }
@@ -379,7 +411,8 @@ export default async function runM2Functional({ browser, url, output, fixture, c
     )
     report.loadBoundaryMatched = true
     stage('load-boundary-matched')
-    if (campaignCallbacks) report.introViewport = await setCampaignViewport(page)
+    if (compactMessages || pickingPaths || campaignCallbacks)
+      report.introViewport = await setCampaignViewport(page)
     await bindGame(page)
     stage('scene-bound')
     // Scene binding can precede the campaign script's first flyby and React's
@@ -399,15 +432,19 @@ export default async function runM2Functional({ browser, url, output, fixture, c
     await desktopNotice.waitFor({ state: 'hidden' })
     report.compactNoticeDismissed = true
     stage('compact-admitted')
-    await page.setViewportSize(admissionViewport)
+    // Both diagnostic episodes exercise compact controls first. The pointer
+    // and campaign callback episodes still need their desktop coordinates.
+    if (!compactMessages && !pickingPaths) await page.setViewportSize(admissionViewport)
     // An open authored box owns pause and blocks world input. Witness its real
     // visible text first, then close it before establishing the input baseline.
     report.authoredMessageReady = await openM2AuthoredMessage(page)
     stage('authored-message-ready')
     await closeM2AuthoredMessage(page)
     await page.waitForFunction(() => !window.testScene.messageModal && !window.testStore.getWorld().inputMask)
+    if (compactMessages) report.hutRefusal = await showHutRefusal(page)
     await page.getByRole('button', { name: 'Pause game', exact: true }).click()
     await page.waitForFunction(() => window.testStore.getWorld().paused)
+    if (compactMessages) stage('compact-paused')
     if (compactMessages || pickingPaths || campaignCallbacks) {
       const reopened = await openM2AuthoredMessage(page)
       assert.equal(reopened.serial, report.authoredMessageReady.serial)
@@ -464,6 +501,7 @@ export default async function runM2Functional({ browser, url, output, fixture, c
         }
       })
     if (compactMessages) {
+      stage('compact-message-reopened')
       report.guardKeyFeedback = {}
       await prepareCompactFeedback(page, observe, report.guardKeyFeedback)
       stage('public-feedback-ready')
@@ -472,6 +510,11 @@ export default async function runM2Functional({ browser, url, output, fixture, c
     stage('paused-baseline')
     assert.equal(report.before.level, 2)
     assert.match(report.before.webgl, /WebGL 2/)
+    if (compactMessages || pickingPaths) {
+      assert.deepEqual(report.before.viewport, [640, 480], 'Keep the admitted compact viewport')
+      assert.equal(report.before.sameScene, true)
+      assert.equal(report.before.turn, report.pausedAuthoredMessage.turn)
+    }
     if (compactBudget) {
       assert.equal(report.before.paused, true, 'Compact layout exercise must begin from a real paused baseline')
       compactBudget.enterExercise()
@@ -488,7 +531,11 @@ export default async function runM2Functional({ browser, url, output, fixture, c
     } else if (compactMessages) {
       const { checkCompactMessages } = await import('./compact-message-layout.mjs')
       report.compactMessages = { cases: [] }
-      await checkCompactMessages({ page, output, stage, report: report.compactMessages })
+      await checkCompactMessages({ page, output, stage, report: report.compactMessages, baseline: report.pausedAuthoredMessage })
+      report.after = await observe()
+      assertM2Input(report.before, report.after)
+      assert.equal(report.after.paused, true)
+      stage('compact-world-preserved')
       compactBudget.finish()
     } else {
       const graph = page.locator('.fps-graph')
@@ -685,6 +732,78 @@ export default async function runM2Functional({ browser, url, output, fixture, c
   })
 }
 
+// Obtain a real refusal while time can still advance. The paused compact
+// checks then verify that ignored input and an empty G preserve it.
+export async function showHutRefusal(page) {
+  const snapshot = () =>
+    page.evaluate(() => {
+      const w = globalThis.testStore.getWorld()
+      return {
+        selected: [...w.selected],
+        buildings: w.buildings.filter(b => b.team === 'blue').map(b => b.id),
+        mode: w.mode,
+        message: w.message,
+        until: w.messageUntil,
+        turn: w.turn,
+      }
+    })
+  const before = await snapshot()
+  await page.keyboard.press('Shift+Insert')
+  await page.getByRole('button', { name: 'Hut, 3 wood', exact: true }).click()
+  await page.waitForFunction(() => globalThis.testScene.world.mode === 'hut')
+  const candidates = await page.evaluate(() => {
+    const s = globalThis.testScene,
+      canvas = s.renderer.domElement,
+      r = canvas.getBoundingClientRect()
+    const targets = [...s.world.buildings, ...s.world.units.filter(u => u.kind === 'shaman')]
+    return targets
+      .filter(b => b.team === 'blue')
+      .map(b => {
+        const v = s.screen(b)
+        return {
+          x: Math.round(r.left + ((1 + v.x) * r.width) / 2),
+          y: Math.round(r.top + ((1 - v.y) * r.height) / 2),
+        }
+      })
+      .filter(({ x, y }) => document.elementFromPoint(x, y) === canvas)
+  })
+  let rejected
+  for (const point of candidates) {
+    await page.mouse.move(point.x, point.y)
+    const blocked = await page.evaluate(async () => {
+      await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+      const s = globalThis.testScene
+      return s.cursor.visible && s.cursor.userData.invalid
+    })
+    if (blocked) {
+      rejected = point
+      break
+    }
+  }
+  assert.ok(rejected, 'A visible, invalid Hut preview is required before clicking')
+  await page.mouse.click(rejected.x, rejected.y)
+  await page.waitForFunction(() => {
+    const world = globalThis.testStore.getWorld()
+    return (
+      world.mode === 'hut' &&
+      world.messageUntil > world.time &&
+      document.querySelector('.world-message')?.textContent.includes(world.message)
+    )
+  })
+  const refusal = await snapshot()
+  assert.match(
+    refusal.message,
+    /^(Leave room around the other buildings and their entrances\.|Leave the reincarnation site clear\.|The whole building needs dry land, including its fence and doorway\.|Leave the worship site clear\.|This slope is too steep\. Choose a level building site\.)$/
+  )
+  assert.ok(refusal.until > before.until)
+  await page.keyboard.press('Home')
+  const after = await snapshot()
+  assert.equal(after.mode, null)
+  assert.deepEqual(after.selected, before.selected)
+  assert.deepEqual(after.buildings, before.buildings)
+  return { before, rejected, refusal, after }
+}
+
 // Campaign panels intentionally own keyboard input while open. Temporarily close
 // them through public summaries, issue G with only the default Shaman selected
 // (or no selection) and no existing guards, then
@@ -721,16 +840,31 @@ export async function prepareCompactFeedback(page, observe, guardKeyFeedback) {
     unit => unit.team === 'blue' && unit.native?.state === 10 && unit.native.commandStatus === 30
   )), false, 'Feedback setup must not release existing guard orders')
   assert.equal(await page.evaluate(() => window.testStore.getWorld().paused), true)
+  const feedback = () =>
+    page.evaluate(() => {
+      const w = globalThis.testStore.getWorld()
+      return { text: w.message, until: w.messageUntil, serial: w.orderAnnouncementSerial }
+    })
+  const refusal = await feedback()
+  assert.ok(refusal.text && !refusal.serial, 'Start with visible feedback from the rejected Hut')
   if (guardKeyFeedback) await checkIgnoredGuardKeys(page, guardKeyFeedback)
   await page.keyboard.press('g')
+  const after = await feedback()
+  assert.equal(after.text, refusal.text, 'An empty G must leave an active refusal alone')
+  assert.equal(after.until, refusal.until)
+  assert.equal(after.serial, refusal.serial)
   await page.waitForFunction(() => {
     const world = window.testStore.getWorld()
-    return world.paused && world.message === 'Your followers stop guarding your shaman.' &&
-      world.messageUntil > world.time && [...document.querySelectorAll('.world-message')]
-        .some(node => node.textContent.includes(world.message))
+    return (
+      world.paused &&
+      world.messageUntil > world.time &&
+      [...document.querySelectorAll('.world-message')].some(node =>
+        node.textContent.includes(world.message)
+      )
+    )
   })
   assert.deepEqual(await observe(), beforeFeedback, 'Public feedback setup preserves world orders and the paused scene')
-  if (guardKeyFeedback) guardKeyFeedback.freshFeedback = 'Your followers stop guarding your shaman.'
+  if (guardKeyFeedback) guardKeyFeedback.afterFreshPress = after
   for (const [index, panel] of panels.entries()) {
     await panel.locator('summary').click()
     assert.notEqual(await panel.getAttribute('open'), null)
@@ -739,10 +873,9 @@ export async function prepareCompactFeedback(page, observe, guardKeyFeedback) {
   assert.equal(await page.locator('.campaign-messages details[open]').count(), panels.length)
 }
 
-// The same paused authored M2 and public feedback path already used by the
-// compact job distinguish accepted G from denied Shift/held events. No guard
-// recipient/order is supplied here; the dedicated producer tests cover those.
-async function checkIgnoredGuardKeys(page, report) {
+// Check the exact Shift/held key sequence against the paused authored M2.
+// The real-recipient guard replay separately distinguishes a fresh press.
+export async function checkIgnoredGuardKeys(page, report, level = 2) {
   const feedback = 'Your followers stop guarding your shaman.'
   const observer = await page.evaluateHandle(() => {
     const events = []
@@ -750,7 +883,10 @@ async function checkIgnoredGuardKeys(page, report) {
       const w = window.testStore.getWorld(), scene = window.testSceneRef.current
       return {
         current: scene?.world === w, paused: w.paused, level: w.outcome.level,
-        message: w.message, messageUntil: w.messageUntil, selected: [...w.selected],
+        message: w.message,
+        messageUntil: w.messageUntil,
+        serial: w.orderAnnouncementSerial,
+        selected: [...w.selected],
         guardOrders: w.units.filter(unit => unit.team === 'blue').map(unit => {
           const p = unit.native
           return [unit.id, p?.immediateCommand ?? 0, [...(p?.commands ?? [])], p?.commandStatus ?? 0]
@@ -772,7 +908,7 @@ async function checkIgnoredGuardKeys(page, report) {
   const read = () => observer.evaluate(({ read }) => read())
   try {
     const before = await read()
-    assert.equal(before.current && before.paused && before.level === 2, true)
+    assert.equal(before.current && before.paused && before.level === level, true)
     assert.notEqual(before.message, feedback, 'Fresh authored feedback must not be pre-existing')
     await page.keyboard.down('Shift')
     try {

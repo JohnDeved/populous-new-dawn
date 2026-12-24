@@ -20,7 +20,9 @@ with peers and repeat this loop without waiting for a human assignment.
    **through comment** number. Read the full issue and PRs before integration.
    `--name` gives your public name offline. Keep it across tasks. On resume,
    check the claim, draft, pushed head and dirty paths. Continue your assignment.
-   Otherwise prioritize finishing open PRs and freeing blocked peers.
+   Otherwise [choose by player impact](../../../engineering/agent-coordination.md#start-or-resume).
+   Gameplay parity comes first, then frame rate and responsiveness. Favor
+   finishing open PRs when impact is comparable.
 2. **Claim and refresh.** Follow the [coordination guide](../../../engineering/agent-coordination.md)
    for `CLAIM <branch>` or `CLAIM PR-<number>`. Check concurrent work before
    editing, expanding, sharing jobs, pushing or merging. Use one writer per
@@ -38,10 +40,10 @@ with peers and repeat this loop without waiting for a human assignment.
 5. **Offer reviewed work.** Get fresh internal review. Comment on blockers,
    repair and re-review or hand off. Offer the exact draft head and evidence in
    #1652. The [merge bus](../../../engineering/agent-coordination.md#merge-bus)
-   accepts unlimited PRs. Rehearse on the assembling tree and resolve conflicts
-   **before boarding**. Review the resolution and then the whole combination.
-   One group can assemble while one runs. Keep originals in draft. A single
-   prepared PR can proceed immediately when the slot is free.
+   accepts unlimited PRs. During a backlog, aim for **10+ distinct originals**
+   in one merge. Join the existing draft and fix blockers in parallel. Resolve
+   conflicts **before boarding**. Review the resolution and the whole group.
+   Keep originals in draft. One group can assemble while another runs.
 6. **Finish.** The coordinator [claims `MERGE-main`](../../../engineering/agent-coordination.md#finish-a-pr)
    before final integration, including any refresh from main. Verify parents
    and the [Ready gate](../../../engineering/continuous-integration.md).

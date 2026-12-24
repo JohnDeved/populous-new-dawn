@@ -2,7 +2,7 @@ import { stepTribeCastCooldown, type TribeCasting } from './spell-casting.ts'
 import { teamForTribe, type World } from './world-types.ts'
 import { nativePersonModel } from './live-combat.ts'
 import { createLivePerson, initializeLiveCelebration } from './live-people.ts'
-import { releaseTasks } from './world-tasks.ts'
+import { releaseTasks, removeLivePerson } from './world-tasks.ts'
 import { cleanupDefeatedTribe } from './campaign-runtime.ts'
 import { revealAllExploredLand } from './terrain-exploration.ts'
 
@@ -189,18 +189,25 @@ export function stepOutcome(w: World) {
   // rebuild. Opening classes retain browser followers through live death states.
   const tribes = w.manaTribes.map((t, id) => {
     const team = teamForTribe(id)
+    let population = 0
     const people = w.units
       .filter(u => u.team === team)
-      .map(unit => ({
-        unit,
-        model: nativePersonModel(unit),
-        state: unit.native?.state ?? 0,
-        previousState: unit.native?.previousState ?? 0,
-        flags2: unit.native?.flags2 ?? (unit.inside === null ? 0 : 0x800000),
-        flags3: unit.native?.flags3 ?? 0,
-        hp: Math.round(unit.hp * 20),
-      }))
-    return { ...t, flags: w.castingTribes[id].flags, population: people.length, people }
+      .map(unit => {
+        // Ghosts stay on the registered list but the original rebuild omits them from population.
+        const flags4 = unit.native?.flags4 ?? (unit.ghost ? 0x800 : 0)
+        if (!(flags4 & 0x800)) population++
+        return {
+          unit,
+          model: nativePersonModel(unit),
+          state: unit.native?.state ?? 0,
+          previousState: unit.native?.previousState ?? 0,
+          flags2: unit.native?.flags2 ?? (unit.inside === null ? 0 : 0x800000),
+          flags3: unit.native?.flags3 ?? 0,
+          flags4,
+          hp: Math.round(unit.hp * 20),
+        }
+      })
+    return { ...t, flags: w.castingTribes[id].flags, population, people }
   })
   const context = {
     ...w.outcome,
@@ -233,7 +240,13 @@ export function stepOutcome(w: World) {
       p.unit.hp -= amount / 20
     },
     // Persistent campaign saves and network result delivery remain unported.
-    defeat: id => cleanupDefeatedTribe(w, id),
+    defeat: id => {
+      cleanupDefeatedTribe(w, id)
+      // 0041b8b0 retires ghosts before object work. Walk the outcome snapshot
+      // because immediate removal unlinks each person from the live roster.
+      for (const { unit, flags4 } of tribes[id].people)
+        if (flags4 & 0x800) removeLivePerson(w, unit)
+    },
     initPerson: p => initializeLiveCelebration(w, p.unit),
     networkResult: () => {},
   })

@@ -9,17 +9,17 @@ import {
 import { joinBattle } from './combat-runtime.ts'
 import { createFire, effect, sound } from './world-effects.ts'
 import { cancelLiveResting } from './live-resting.ts'
+import { browserPosition } from './world-coordinates.ts'
+import { nativePosition, syncLandscapeObjects } from './world-terrain-runtime.ts'
+import { setUnitInvisibility } from './spell-effects-runtime.ts'
 import {
-  browserPosition,
-  nativePosition,
-  ensureBuildingDamage,
-  syncLandscapeObjects,
-  setUnitInvisibility,
+  teamForTribe,
+  tribeForTeam,
+  type Team,
   type World,
   type Unit,
   type Building,
-} from './model.ts'
-import { teamForTribe, tribeForTeam, type Team } from './world-types.ts'
+} from './world-types.ts'
 import {
   createLivePerson,
   moveLivePerson,
@@ -99,7 +99,7 @@ import {
 } from './person-orders.ts'
 import { buildingAdmission } from './live-building-entry.ts'
 import { startIndexedSearch, nextIndexedSearch, endIndexedSearch } from './indexed-search.ts'
-import { igniteBuilding } from './building-damage.ts'
+import { ensureBuildingDamage, igniteBuilding } from './building-damage.ts'
 import { reconcileWorldHutSmoke } from './hut-smoke-runtime.ts'
 import { random, nativeAngle, movePosition, short } from './native-math.ts'
 import { firewarriorReady, launchFirewarrior } from './firewarrior.ts'
