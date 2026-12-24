@@ -3,17 +3,17 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { CHECKPOINT_VERSION } from '../../app/checkpoint-format.ts'
 
-// The accepted tree witness's single-shot public entry. Observation must already
-// be installed: neither bindGame nor Shaman readiness recovers earlier history.
-export async function enterHutMission({ page, root, remaining, action, mission = 1 }) {
-  const { showAllMissions, bindGame, waitForShamanReadiness } = await import(
+// Observe before entry. The shared harness waits for the skippable flyby,
+// permits one public Skip and verifies actual input unlock before handoff.
+export async function enterHutMission({ page, root, openMission, remaining, action, mission = 1 }) {
+  const { showAllMissions, waitForShamanReadiness } = await import(
     pathToFileURL(resolve(root, 'scripts/browser-game.mjs')).href)
   await action('All missions', () => showAllMissions(page))
-  await action(`Mission ${mission}`, () => page.getByRole('button', { name: `Mission ${mission}`, exact: true }).click({ noWaitAfter: true, timeout: remaining() }))
-  await bindGame(page)
-  const skip = page.getByRole('button', { name: /^Skip introduction/ })
-  if (await skip.isVisible()) await action('Skip introduction', () => skip.click({ noWaitAfter: true, timeout: remaining() }))
-  return waitForShamanReadiness(page, { timeout: remaining() })
+  let introduction
+  await action(`Mission ${mission}`, async () => { introduction = await openMission(mission) })
+  const readiness = await waitForShamanReadiness(page, { timeout: remaining() })
+  remaining()
+  return { ...readiness, introduction }
 }
 
 const pauseMenu = page => page.locator('dialog[data-original-pause-menu][open]')

@@ -13,7 +13,7 @@ import { enterHutMission, openHutMenu, closeHutMenu, hutCheckpointControl, obser
 
 // No automatic replay: input, picking, startup and interrupted-flow failures are
 // preserved as prerequisites, not converted into controller failures or passes.
-export default async function campInspection({ page, root, output, receipt, signal, trainingTail = null }) {
+export default async function campInspection({ page, root, output, receipt, signal, openMission, trainingTail = null }) {
   const startedAt = Date.now(), deadlineAt = startedAt + 300000
   let startup = true, tail = false, witness, checkpoint, selection, failed = false, failure
   const report = { status: 'running', declaration: { mission: 2, ground: { x: -99, z: -105 }, hud: 'Blast', startupMs: 60000, episodeMs: 300000,
@@ -116,7 +116,7 @@ export default async function campInspection({ page, root, output, receipt, sign
     assert.equal(receipt.profile, undefined, 'This finite one-page Save/Load episode uses an ephemeral context')
     page.setDefaultTimeout(60000)
     witness = await installHutTooltipWitness(page, { deadlineAt, maxRecords: report.declaration.maxRecords, buildingRecordPrefix: 'building', observeConstruction: true, observeTraining: !!trainingTail })
-    report.readiness = await enterHutMission({ page, root, remaining: () => remaining(60000), action, mission: 2 })
+    report.readiness = await enterHutMission({ page, root, openMission, remaining: () => remaining(60000), action, mission: 2 })
     startup = false; page.setDefaultTimeout(12000)
     report.startup = await page.evaluate(campStartup); save(); assertCampStartup(report.startup)
     const preTailDeadline = deadlineAt - report.declaration.reservedTailMs

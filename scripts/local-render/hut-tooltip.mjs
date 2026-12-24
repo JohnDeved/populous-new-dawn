@@ -12,7 +12,7 @@ import { enterHutMission, openHutMenu, closeHutMenu, hutCheckpointControl, obser
 
 // No automatic replay: input, picking, startup and interrupted-flow failures are
 // preserved as prerequisites, not converted into controller failures or passes.
-export default async function hutTooltip({ page, root, output, receipt, signal }) {
+export default async function hutTooltip({ page, root, output, receipt, signal, openMission }) {
   const startedAt = Date.now(), deadlineAt = startedAt + 180000
   let startup = true, witness, checkpoint, selection, failed = false, failure
   const report = { status: 'running', declaration: { mission: 1, authoredHut: 42, anchor: [64512, 54784],
@@ -119,7 +119,7 @@ export default async function hutTooltip({ page, root, output, receipt, signal }
     assert.equal(receipt.profile, undefined, 'This finite one-page Save/Load episode uses an ephemeral context')
     page.setDefaultTimeout(60000)
     witness = await installHutTooltipWitness(page, { deadlineAt, maxRecords: report.declaration.maxRecords })
-    report.readiness = await enterHutMission({ page, root, remaining: () => remaining(60000), action })
+    report.readiness = await enterHutMission({ page, root, openMission, remaining: () => remaining(60000), action })
     startup = false; page.setDefaultTimeout(12000)
     report.targets = await page.evaluate(authoredHoverTargets); save()
     assert.equal(report.targets.failure, null)
