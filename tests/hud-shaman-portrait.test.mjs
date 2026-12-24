@@ -6,6 +6,9 @@ import { createWorld, addUnit, browserPosition, select } from '../app/model.ts'
 import { createLivePerson } from '../app/live-people.ts'
 import { boardLiveVehicle } from '../app/live-vehicles.ts'
 import { hudPersonSource } from '../app/hud-person-source.ts'
+import { spriteDirection } from '../app/projection.ts'
+import { shamanNativeDirections } from '../app/shaman-appearance.ts'
+import portrait from './fixtures/hud-portrait.json' with { type: 'json' }
 import { isShaman } from '../app/world-rules.ts'
 import { portraitBackground } from '../app/hud-portrait.ts'
 import { loadSceneFixture } from './support/bloodlust-scene.mjs'
@@ -96,7 +99,7 @@ test('portrait accessible name describes primary selection and separately descri
     'Click to add to selection. Right-click or press Period to focus the camera on the Shaman.')
 })
 
-test('actual HUD runtime clears disabled portrait interior despite a retained mesh and hover, then recovers', () => {
+function portraitRuntime() {
   const source = ts.createSourceFile('scene-hud-runtime.ts',
     readFileSync(new URL('../app/scene-hud-runtime.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true)
   const caller = source.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'updateHudFrame')
@@ -106,15 +109,22 @@ test('actual HUD runtime clears disabled portrait interior despite a retained me
     texture: () => ({ image: {} }), populationMeter: () => ({ color: 0 }),
     nativeHud: { colors: ['#000000'] }, nativeUnits: { atlas: 'unit-atlas' },
     drawPortrait: (...args) => draws.push(args), portraitBackground, isShaman, maxHp: () => 100,
+    hudPersonSource, shamanNativeDirections, spriteDirection,
   })
   const shaman = { id: 7, team: 'blue', kind: 'shaman', hp: 100, native: { state: 19 } }
   const scene = {
-    world: { units: [shaman] }, unitMeshes: new Map([[7, { userData: { frame: 42, frameFlip: true } }]]),
+    world: { units: [shaman], pathfinding: { people: new Map() } },
+    unitMeshes: new Map([[7, { userData: { frame: 42, frameFlip: true } }]]),
     portrait: { parentElement: { matches: () => true } }, gameClock: { animationFrame: 0 },
     view: { config: {} }, container: { parentElement: { style: { setProperty: noop } } },
     objectPanels: { update: noop }, worshipPresentation: { draw: noop }, uiTimer: 0,
     drawPointer: noop, renderBuildingPanels: noop, drawMinimap: noop,
   }
+  return { scene, shaman, updateHudFrame, draws }
+}
+
+test('actual HUD runtime clears disabled portrait interior despite a retained mesh and hover, then recovers', () => {
+  const { scene, shaman, updateHudFrame, draws } = portraitRuntime()
   for (const state of ['alive', 'dead', 'alive', 'ghost', 'absent', 'alive']) {
     shaman.hp = state === 'dead' ? 0 : 100
     shaman.ghost = state === 'ghost'
@@ -142,6 +152,42 @@ test('actual HUD runtime clears disabled portrait interior despite a retained me
   shaman.fight.motion.state = 29
   updateHudFrame(scene, 0, 0)
   assert.equal(draws.at(-1)[4], 172, 'flight takes precedence over a retained encounter')
+})
+
+test('a seated portrait uses the live pose even with a stale, uninitialized or missing world mesh', () => {
+  const { scene, shaman, updateHudFrame, draws } = portraitRuntime()
+  // Mission 10 at the checkpoint. The last walking frame survives boarding
+  // but a replacement scene starts its hidden mesh at -1.
+  const rider = { state: 30, vehicle: 62, object: 424, angle: 1280, f2: 0 }
+  shaman.native = rider
+  scene.cameraBearing = 0
+  const draw = () => {
+    updateHudFrame(scene, 0, 0)
+    return draws.at(-1).slice(2, 4)
+  }
+  for (const frame of [967, -1]) {
+    const mesh = { visible: false, userData: { frame, frameFlip: false } }
+    scene.unitMeshes.set(shaman.id, mesh)
+    assert.deepEqual(draw(), [973, true])
+    assert.deepEqual(mesh, { visible: false, userData: { frame, frameFlip: false } })
+  }
+  scene.unitMeshes.clear()
+  for (const pose of portrait.cases.filter(c => c.signature === 'blue-shaman' && c.action === 'idle')) {
+    scene.cameraBearing = (rider.angle + 0x380 + 256 * pose.direction) * Math.PI / 1024
+    rider.f2 = pose.step
+    assert.deepEqual(draw(), [pose.frame, pose.flip], `direction ${pose.direction}, step ${pose.step}`)
+  }
+  scene.cameraBearing = 0
+  rider.f2 = 0
+  scene.world.pathfinding.people.set(shaman.id, rider)
+  shaman.native = { state: 19, vehicle: 0 }
+  assert.deepEqual(draw(), [973, true], 'boarded route owns the pose over a dormant idle record')
+  shaman.hp = 0
+  assert.deepEqual(draw(), [undefined, false], 'disabled while aboard')
+  shaman.hp = 100
+  scene.unitMeshes.set(shaman.id, { userData: { frame: 975, frameFlip: true } })
+  rider.vehicle = 0
+  assert.deepEqual(draw(), [975, true], 'landing restores world animation ownership')
 })
 
 test('mounted portrait adds Shaman/crew, preserves the current group and never focuses on left input', () => {
