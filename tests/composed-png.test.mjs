@@ -41,6 +41,54 @@ test('bounded composed PNG decodes ordinary RGB/RGBA and all filters exactly',()
   const gamma=Buffer.alloc(4);gamma.writeUInt32BE(45455);const phys=Buffer.alloc(9);phys.writeUInt32BE(1);phys.writeUInt32BE(1,4)
   assert.equal(decodeComposedPng(png({metadata:[chunk('sRGB',Buffer.from([0])),chunk('gAMA',gamma),chunk('pHYs',phys)]}).bytes).width,2)
 })
+// Supply the actual residuals, independently of the predictor in the reader.
+function scanlinePng(width, color, rows) {
+  const header = Buffer.alloc(13)
+  header.writeUInt32BE(width)
+  header.writeUInt32BE(rows.length, 4)
+  header[8] = 8
+  header[9] = color
+  return Buffer.concat([
+    signature, chunk('IHDR', header), chunk('IDAT', deflateSync(Buffer.from(rows.flat()))), chunk('IEND'),
+  ])
+}
+
+test('mixed PNG rows preserve Paeth tie order and wrap residuals in RGB and RGBA', () => {
+  for (const color of [2, 6]) {
+    const pixel = (r, g, b, a) => color === 6 ? [r, g, b, a] : [r, g, b]
+    // At bottom right, red ties left with upper left, green ties up with upper left.
+    // Both predictors must pick 10 instead of 30 before adding 255 and 250.
+    const bytes = scanlinePng(2, color, [
+      [0, ...pixel(30, 30, 10, 0), ...pixel(40, 10, 20, 1)],
+      [4, ...pixel(236, 10, 20, 128), ...pixel(255, 250, 0, 126)],
+    ])
+    const { rgba, opaqueColors } = decodeComposedPng(bytes)
+    const alpha = a => color === 6 ? a : 255
+    assert.deepEqual(rgba, Uint8Array.of(
+      30, 30, 10, alpha(0), 40, 10, 20, alpha(1),
+      10, 40, 30, alpha(128), 9, 4, 30, alpha(254)
+    ))
+    assert.equal(opaqueColors, color === 6 ? 3 : 4)
+    assert.throws(() => decodeComposedPng(scanlinePng(1, color, [[5, ...pixel(0, 0, 0, 0)]])))
+  }
+})
+
+test('unfiltered RGBA rows have independent storage and count each visible RGB once', () => {
+  const pixels = [0, 1, 128, 254, 255].flatMap(a => [1, 2, 3, a])
+  pixels.push(4, 5, 6, 0, 7, 8, 9, 1)
+  const bytes = scanlinePng(7, 6, [[0, ...pixels]])
+  const original = Buffer.from(bytes)
+  const first = decodeComposedPng(bytes)
+  assert.equal(first.opaqueColors, 2)
+  assert.deepEqual(first.rgba, Uint8Array.from(pixels))
+  first.rgba.fill(0)
+  assert.deepEqual(bytes, original)
+  const second = decodeComposedPng(bytes)
+  bytes.fill(0)
+  assert.deepEqual(first.rgba, new Uint8Array(pixels.length))
+  assert.deepEqual(second.rgba, Uint8Array.from(pixels))
+})
+
 test('composed PNG admits measured hosted IDAT counts with exact decoded pixels', () => {
   for (const count of [346, 360, 365, 445]) {
     const fixture = segmentedScreenshot(count)
