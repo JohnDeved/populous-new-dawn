@@ -244,7 +244,7 @@ test('actual graph keeps a startup spike, auto scale and 120 FPS guide consisten
     fields: Object.fromEntries(['state', 'fps', 'frame', 'peak', 'callback', 'simulation',
       'render', 'calls', 'heap', 'scale', 'pointer', 'pointer-tail', 'other', 'window', 'raf-tail', 'cpu-tail', 'cpu-peak',
       'picking-window', 'pick-numeric', 'pick-packed', 'pick-sparse', 'pick-representation',
-      'pick-route', 'pick-pointer-change', 'pick-view-change'].map(name => [name, sink()])),
+      'pick-route', 'pick-pointer-change', 'pick-view-change', 'viewport', 'pixel-ratio'].map(name => [name, sink()])),
     line: sink(),
     budget: sink(),
   })
@@ -258,6 +258,8 @@ test('actual graph keeps a startup spike, auto scale and 120 FPS guide consisten
   graph.update(1020, 1, 2, 3, 'Live', 4)
   for (const name of ['pick-route', 'pick-pointer-change', 'pick-view-change'])
     assert.equal(metric(name), 'Unknown', 'missing optional pointer observations stay unknown')
+  assert.equal(metric('viewport'), 'Unknown')
+  assert.equal(metric('pixel-ratio'), 'Unknown')
   assert.equal(graph.samples.frame(0), 1020)
   assert.equal(graph.samples.frameMs, 1020)
   assert.equal(graph.samples.fps, 1000 / 1020)
@@ -520,10 +522,10 @@ test('explicit export produces bounded parser-compatible local JSON with actual 
       frame.pointerBreakdown = createPointerFrameMetrics(true)
       frame.pointerBreakdown.ordinaryTerrain.paths.numeric = 9
       frame.rafIntervalMs = 16.666666666666668
-      frame.simulationCpuMs = 1.1234567890123456
-      frame.sceneRenderCpuMs = 2.1234567890123456
+      frame.simulationCpuMs = 1.1234567890123457
+      frame.sceneRenderCpuMs = 2.1234567890123457
       frame.sceneDrawCalls = 100
-      frame.callbackCpuMs = 5.1234567890123456
+      frame.callbackCpuMs = 5.123456789012345
       frame.pointerTooltipCpuMs = 0.1234567890123456
       frame.otherCallbackCpuMs = 1.7530864219753088
       frame.waterUpdateReasons = 0
@@ -533,7 +535,7 @@ test('explicit export produces bounded parser-compatible local JSON with actual 
     assert.equal(normalSize.old.frameCount, 1200)
     assert.equal(normalSize.added.frameCount, 1200)
     for (const frame of normal.frames) {
-      frame.sceneRenderGpu = { status: 'available', milliseconds: 2.1234567890123456 }
+      frame.sceneRenderGpu = { status: 'available', milliseconds: 2.1234567890123457 }
       frame.sceneUpdateCpu = { terrainCpuMs: 0.1234567890123456, waterCpuMs: 0.1234567890123456, hudCpuMs: 0.1234567890123456 }
     }
     const normalGpuSize = measure('representative-small-counts-gpu-updates', normal)

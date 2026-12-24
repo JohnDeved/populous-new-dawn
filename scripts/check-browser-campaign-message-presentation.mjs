@@ -3,7 +3,7 @@ import { mkdirSync, openSync, renameSync, writeFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
-import { bindGame, openGame } from './browser-game.mjs'
+import { bindGame, openGame, settleOpeningMessages } from './browser-game.mjs'
 import { earnTornadoNotice } from './mission2-tornado-route.mjs'
 
 const projectRoot = process.cwd(),
@@ -236,9 +236,30 @@ async function finishFlybyPresentation(page) {
 let browser
 try {
   await startServer()
-  browser = await chromium.launch({ headless: !process.argv.includes('--headed') })
+  browser = await chromium.launch({
+    executablePath: process.env.POPULOUS_BROWSER || undefined,
+    headless: !process.argv.includes('--headed'),
+    chromiumSandbox: true,
+    // Keep Playwright's temporary profile and debugging pipe in both modes.
+    ignoreDefaultArgs: ['--enable-unsafe-swiftshader'],
+  })
   const { page, errors } = await openGame(browser)
   page.setDefaultTimeout(30_000)
+  // The input mask can clear before 611 opens. Finish the opening through
+  // its summary before a modal can swallow the Mission 1 completion tick.
+  await settleOpeningMessages(page)
+  const entryState = await page.evaluate(() => {
+    const scene = window.testScene,
+      world = window.testStore.getWorld()
+    return {
+      level: world.outcome.level,
+      playing: scene.world === world && world.status === 'playing' && !world.paused,
+      modal: scene.messageModal,
+      pending: world.messages.slots.some(message => message && message.flags & 0x20002),
+      inputMask: world.inputMask,
+    }
+  })
+  assert.deepEqual(entryState, { level: 1, playing: true, modal: false, pending: false, inputMask: 0 })
 
   // Supporting startup acceleration only: finish Mission 1, then use the shipped Continue route.
   // Every message asserted below is produced by authored Mission 2 campaign logic.
@@ -543,6 +564,9 @@ try {
     }),
     { x: 0xcd00, y: 0x6100 }
   )
+  // Accessible text precedes the measured panel tiles and visible glyphs.
+  const guidance = await assertComposedRect(page, 644, 1440, 1000)
+  assert.ok(guidance.layout.popup)
   await page.screenshot({ path: resolve(output, 'message-644-authored.png') })
   await positioned.getByRole('button', { name: 'Dismiss campaign message', exact: true }).click()
   assert.equal(await currentMessage(page, 644), null)
@@ -553,10 +577,13 @@ try {
 
   await instruction.locator('summary').click()
   await page.getByText(tornadoInstruction, { exact: true }).waitFor()
+  const reminder = await assertComposedRect(page, 642, 1440, 1000)
+  assert.ok(reminder.layout.popup)
   await page.screenshot({ path: resolve(output, 'message-642-authored.png') })
 
   assert.deepEqual(errors, [])
   const evidence = {
+    entryState,
     baseRoute:
       'Mission 1 completion acceleration -> shipped Continue to Mission 2; all asserted messages are authored Mission 2 producers',
     authored: {

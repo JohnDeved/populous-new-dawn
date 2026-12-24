@@ -7,10 +7,10 @@ import { fileURLToPath } from 'node:url'
 
 const root = new URL('../../../', import.meta.url)
 const caller = new URL('app/live-building-combat.ts', root).href
-// The grounded Spy dispatch changes the caller outside stepAreaAttack.
-// The ranged handler is byte-identical to 60619279.
-// Keep the full file pinned, including the providers used by stepAreaAttack.
-const expectedCaller = '6e3774bff8b158b8b05c61154330b5da8730eace2e3ff83539905b234fe8910a'
+// The passenger change affects command-21 target selection. These cases
+// enter firing substates 10/11 with an existing target. Keep the entire
+// caller pinned, including the selection callback and its imports.
+const expectedCaller = 'fc3bf1fdd9f774915cde6286aa2366362d7ce8c23911fb4a3a9dd8a9f571bc13'
 const raw = readFileSync(fileURLToPath(caller))
 assert.equal(createHash('sha256').update(raw).digest('hex'), expectedCaller)
 let exposures = 0

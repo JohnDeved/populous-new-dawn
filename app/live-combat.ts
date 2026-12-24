@@ -29,6 +29,7 @@ import {
   type CombatPerson,
   type CombatBuilding,
   type CombatTargetWorld,
+  type FirewarriorScan,
 } from './combat-targets.ts'
 import rules from './original-rules.json' with { type: 'json' }
 import { nativeUnitModel } from './unit-kinds.ts'
@@ -212,7 +213,7 @@ export function selectLiveFirewarriorTarget(
   u: Unit,
   order: { model: number; flags: number; a: number; b: number },
   ready: (target: Unit | Building) => boolean,
-  reserve = true
+  scan: FirewarriorScan = 'attack'
 ) {
   const source = combatPerson(u)
   const center = { ...source, x: (order.a & 254) * 256, y: order.a & 0xfe00 }
@@ -225,11 +226,11 @@ export function selectLiveFirewarriorTarget(
       const owner = owners.get(target.id)
       return !!owner && !('members' in owner) && ready(owner)
     },
-    reserve
+    scan
   )
   if (!result) return
   const owner = owners.get(result.target.id) as Unit | Building
-  if (reserve)
+  if (scan !== 'detect')
     owner.attackReservation = {
       flags4: result.target.flags4 & 0x300000,
       reactionTimer: result.target.reactionTimer,
@@ -417,7 +418,7 @@ function startFirewarriorResponse(
       a: ((p.x >>> 8) & 254) | (p.y & 0xfe00),
       b: radius * 257,
     },
-    selected = selectLiveFirewarriorTarget(w, u, area, ready, false)
+    selected = selectLiveFirewarriorTarget(w, u, area, ready, 'detect')
   if (!selected) return 0
   const id = allocatePersonOrder(w.buildingOrders)
   if (!id) return 0

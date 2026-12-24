@@ -731,11 +731,22 @@ function stepAreaAttack(
           return !!vehicle && vehicleReady(w.land, vehicle)
         },
       }),
-    select: (command: PersonOrder, vehicleOnly: boolean) => {
-      if (vehicleOnly || (p.vehicle && command.model !== 19)) unsupported()
+    select: (command: PersonOrder, passengerScan: boolean) => {
+      if (p.vehicle && command.model !== 19) {
+        if (p.model !== 6 || order.model !== 21 || command.model !== 21) unsupported()
+        // The fallback and periodic local scan have their own center and
+        // extent, even on the visit that first acquired a target.
+        selected = undefined
+      }
       selected ??=
         p.model === 6 && command.model === 21
-          ? selectLiveFirewarriorTarget(w, u, command, target => firewarriorReady(w, u, target))
+          ? selectLiveFirewarriorTarget(
+              w,
+              u,
+              command,
+              target => firewarriorReady(w, u, target),
+              passengerScan ? 'passenger' : 'attack'
+            )
           : selectLiveCombatTarget(w, u, command)
       return selected && { id: selected.target.id, type: selected.type }
     },
