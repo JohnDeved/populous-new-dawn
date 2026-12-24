@@ -1231,6 +1231,15 @@ export function stepLivePhysics(w: World, u: Unit, p: LivePerson, initializeOwne
 // Construction shares the original pre-dispatch physics visit. Transient states
 // keep their native queue and skip the construction controller until state 10.
 export function stepLiveBuilderPhysics(w: World, u: Unit, p: LivePerson, dispatch: () => void) {
+  // A split builder can still be registered after its cell links were removed.
+  // Rejoin before the first move, which assumes a linked source even on crossing.
+  if (
+    p.state === 10 &&
+    !p.vehicle &&
+    !(p.flags2 & 0x20000) &&
+    w.objectCells.objects.get(p.id) === p
+  )
+    insertObjectIntoCell(w.objectCells, p, p)
   stepLivePhysicsImpl(w, u, p, false, undefined, dispatch)
 }
 
