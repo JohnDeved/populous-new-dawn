@@ -215,7 +215,13 @@ function observeSkip(mission) {
   }
 }
 
-export async function finishMissionIntroduction(page, mission, signal, TimeoutError, rejectedSkips) {
+export async function finishMissionIntroduction(
+  page,
+  mission,
+  signal,
+  TimeoutError,
+  rejectedSkips
+) {
   const deadline = performance.now() + 45000
   const remaining = () => {
     signal?.throwIfAborted()

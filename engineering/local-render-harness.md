@@ -41,6 +41,16 @@ open notice and the exact interruption transition on the same scene before
 the click budget expires (at most 2,500 ms). Unconfirmed or late input
 still fails. The harness never repeats Skip. The camera and input lock
 must release within the shared 45-second introduction deadline.
+
+When a rejected Skip timeout is the final failure, the receipt also includes
+`skipFailure`. Its `mission` identifies the attempted opening. The observer
+counts clicks targeting that button in `observedTargetClicks`. Zero means no
+such click was seen during that window. Never infer that a retry is safe.
+`timeoutMs` is the actual click budget, which can be shorter than 2,500 ms.
+`confirmedElapsedMs` measures time from observer installation to the confirmed
+transition. It is `null` without confirmation. A transition at or beyond the
+budget still fails. The original error and stack remain in `failure`.
+
 `mission.png` and `receipt.json` contain actual output and
 source commit/tree, tracked-diff and untracked-content fingerprints, browser version,
 renderer, console diagnostics,
