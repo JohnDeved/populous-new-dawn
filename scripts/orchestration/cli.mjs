@@ -1173,11 +1173,11 @@ export function changedPaths(repo = ROOT, base = 'HEAD') {
     record.hash = fileHash(repo, record.path)
     const args =
       record.source === 'branch'
-        ? ['diff', '--binary', `${baseCommit}..HEAD`, '--', record.path]
+        ? ['diff', '--binary', '--full-index', `${baseCommit}..HEAD`, '--', record.path]
         : record.source === 'staged'
-          ? ['diff', '--cached', '--binary', '--', record.path]
+          ? ['diff', '--cached', '--binary', '--full-index', '--', record.path]
           : record.source === 'unstaged'
-            ? ['diff', '--binary', '--', record.path]
+            ? ['diff', '--binary', '--full-index', '--', record.path]
             : null
     record.changeHash = args ? hash(git(repo, args)) : record.hash
   }

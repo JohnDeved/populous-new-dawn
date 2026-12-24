@@ -55,6 +55,18 @@ Copied receipts redact the source-root and home-directory strings. Do not add
 credentials, environment files, personal profiles, browser/session data, or arbitrary
 machine logs to a review bundle.
 
+For new bundles, compute the trusted patch hash in the caller's checkout from
+the exact reviewed commits. Use full object IDs so a different Git abbreviation
+width cannot change the patch bytes.
+
+```sh
+git diff --binary --full-index "$BASE..$REVIEWED_HEAD" -- | sha256sum
+```
+
+New orchestration plans and command receipts use the same full-index format
+for tracked diffs. Verify older artifacts against their original trusted hashes.
+Keep the original patch bytes and record any fresh comparison separately.
+
 Verification is caller-bound: obtain the expected HEAD, diff SHA-256, every present changed-source SHA-256, every deleted tracked-source path, and every copied/redacted receipt SHA-256 from a trusted source/PR handoff, not from the bundle manifest itself. Then run:
 
 ```sh

@@ -851,7 +851,7 @@ export function buildReviewBundle(repo, { taskId, base, output, receipts = [], v
     }
   }
 
-  const patch = git(repo, ['diff', '--binary', `${baseCommit}..${headOid}`, '--'], {
+  const patch = git(repo, ['diff', '--binary', '--full-index', `${baseCommit}..${headOid}`, '--'], {
       encoding: 'buffer',
     }),
     sources = changes.map(change => ({
