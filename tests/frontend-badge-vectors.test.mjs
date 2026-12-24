@@ -54,7 +54,7 @@ test('decoded SVG DOM object is reused across warm mount/cleanup without new src
   const image = { parentNode: null,
     set alt(value) { assert.fail(`mount must not change the prepared alt text to ${value}`) },
     setAttribute() { assert.fail('mount must not add attributes to the prepared image') },
-    get style() { assert.fail('the menu stylesheet owns image sizing') },
+    get style() { throw new Error('the menu stylesheet owns image sizing') },
     addEventListener: (name, fn) => { assert.equal(name, 'error'); listeners.add(fn) },
     removeEventListener: (name, fn) => listeners.delete(fn),
     set src(_) { assert.fail('warm mount must not assign src or refetch') },
