@@ -11,6 +11,7 @@ import { tick } from '../app/world-turn.ts'
 
 const victimId = 223
 const site = { x: -24, z: -81 }
+const bodies = world => world.effects.filter(f => f.corpse && f.unit?.team === 'yellow').length
 
 function advance(w, turn) {
   while (w.turn < turn) tick(w, 1 / 12)
@@ -123,7 +124,6 @@ for (const [first, removal, defeat] of [
     const victim = w.units.find(u => u.id === victimId)
     assert.equal(victim.kind, 'brave')
     assert.ok(victim.hp > 0)
-    const bodies = world => world.effects.filter(f => f.corpse && f.unit?.team === 'yellow').length
     const initialBodies = bodies(w)
     strikeLiveLightning(w, nativePosition(w, victim), 0)
     assert.equal(victim.hp, 0)
@@ -131,7 +131,7 @@ for (const [first, removal, defeat] of [
     assert.equal(victim.native.substate, 0)
 
     function check(world) {
-      const turn = world.turn
+      const { turn } = world
       const u = world.units.find(unit => unit.id === victimId)
       const removed = turn >= removal
       assert.equal(!!u, !removed, `registration at turn ${turn}`)
@@ -164,7 +164,7 @@ for (const [first, removal, defeat] of [
     }
 
     const worlds = [w]
-    for (const turn of [...new Set([32, removal - 2, removal - 1, removal, 48, 64, 80])].sort(
+    for (const turn of [...new Set([32, removal - 2, removal - 1, removal, 48, 64, 80])].toSorted(
       (a, b) => a - b
     )) {
       for (const world of worlds) {
