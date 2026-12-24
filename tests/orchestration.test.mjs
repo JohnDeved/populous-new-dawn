@@ -414,6 +414,7 @@ test('context returns bounded provenance, limitations, checks, and visible sourc
     assert.ok(packet.contextBytes <= packet.budgetBytes)
     assert.equal(packet.contextBytes, Buffer.byteLength(`${JSON.stringify(packet, null, 2)}\n`))
     assert.ok(packet.parityScope[0].scope.some(line => /incomplete|open/i.test(line)))
+    assert.deepEqual(packet.parityScope[0].evidence, ['docs.md'])
     assert.ok(
       packet.sourceExcerpts.every(
         item => item.sourceHash && item.contentHash && item.lineStart <= item.lineEnd
@@ -534,6 +535,7 @@ test('role context carries a validated bounded assignment and explicit overflow'
     assert.match(native.assignment.responseFormat, /PROVES.*LIVE GAP.*STOP/)
     assert.equal(native.assignment.identity.baseCommit, base)
     assert.deepEqual(native.parityScope.map(entry => entry.id), ['group.item.part'])
+    assert.equal(Object.hasOwn(native.parityScope[0], 'evidence'), false)
     assert.match(native.sourceExcerpts.find(item => item.path === 'docs.md').excerpt, /bounded|open/i)
     assert.ok(
       native.omissions
@@ -773,9 +775,19 @@ test('reviewer context fingerprints the actual dirty, renamed, deleted, and untr
         change => change.status === 'D' && change.path === 'misc/delete.txt'
       )
     )
-    assert.ok(review.assignment.review.changes.every(change => !Object.hasOwn(change, 'hash')))
+    const { changes } = planChanges(repo, { base })
+    const projected = review.assignment.review.changes
+    assert.equal(projected.length, changes.length)
+    for (const [index, change] of changes.entries()) {
+      const fields = ['path', 'status', 'source']
+      if (change.endpoint !== 'path') fields.push('endpoint')
+      assert.deepEqual(Object.keys(projected[index]), fields)
+      for (const field of fields) assert.equal(projected[index][field], change[field])
+    }
     assert.ok(review.assignment.review.receipts.every(result => result.command && result.inputPaths))
-    assert.match(review.assignment.review.changedFingerprint, /^[0-9a-f]{64}$/)
+    assert.equal(review.assignment.review.changedFingerprint, sha(JSON.stringify(changes)))
+    assert.equal(review.contextBytes, Buffer.byteLength(`${JSON.stringify(review, null, 2)}\n`))
+    assert.ok(review.contextBytes <= review.budgetBytes)
   }))
 
 test('real mapped evidence excerpts retain their material performance boundaries', () => {
