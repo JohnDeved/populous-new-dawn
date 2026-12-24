@@ -868,7 +868,8 @@ export default function Home() {
         !resultVisible && store.getWorld() === world && engine.current?.world === world
           ? engine.current
           : null
-      if (overviewKey && !(e.target as HTMLElement).closest('button')) camera?.overview(overviewKey)
+      if (overviewKey && !(e.target as HTMLElement).closest('button,summary'))
+        camera?.overview(overviewKey)
       if (e.key === 'Escape') {
         const current = store.getWorld()
         if (current !== world || current.status !== 'playing' || selectorOpen) return
