@@ -6,11 +6,134 @@ import { bindGame, settleOpeningMessages } from '../browser-game.mjs'
 import { waitForStartupMenu } from '../browser-new-game.mjs'
 import { createStageTiming } from './stage-timing.mjs'
 import { readCurrentBuildingPanel, assertCurrentBuildingPanel } from './building-panel-precondition.mjs'
+import { observeBuildingPanelPointerTarget } from './building-panel-pointer-target.mjs'
 
 // Finite episode liveness headroom, not a gameplay or performance threshold.
 // Includes public startup, four held-owner cases and all seven captures; the
 // enclosing Tutorial browser still has its unchanged 240-second total cap.
 export const buildingPanelIdentityLimitMs = 45000
+
+// Serialized for Playwright. Wait for the ordinary resize observers and renderer
+// before supplying the fixture. A different paused world must never qualify.
+export function buildingDesktopReady({ scene, world, turn, frame }) {
+  if (
+    window.testSceneRef.current !== scene ||
+    window.testStore.getWorld() !== world ||
+    scene.world !== world ||
+    !scene.isCurrent() ||
+    !world.paused ||
+    world.inputMask ||
+    world.turn !== turn
+  )
+    throw Error('Paused building scene changed during desktop restoration')
+  const canvas = scene.renderer.domElement
+  const shell = document.querySelector('.game-shell')
+  return (
+    window.innerWidth === 1440 &&
+    window.innerHeight === 1000 &&
+    Number(getComputedStyle(shell).getPropertyValue('--hud-scale')) === 2 &&
+    canvas.isConnected &&
+    canvas.width === 1240 &&
+    canvas.height === 1000 &&
+    scene.renderer.info.render.frame > frame
+  )
+}
+
+// Serialized for Playwright. Focus the same real button that the locator would
+// focus. Resolve and verify it in one task, including on the recycled panel.
+export function focusBuildingControl(expiresAt) {
+  const { scene, old, panel, building } = window.buildingIdentity
+  const current = scene.buildingPanels.get((building ?? old).id)
+  const panels = document.querySelectorAll('.tower-panel:not([hidden])')
+  if (
+    panels.length !== 1 ||
+    panels[0] !== current ||
+    !current.isConnected ||
+    (building && current !== panel)
+  )
+    throw Error('Expected the current building panel before focus')
+  const controls = current.querySelectorAll('.dismantle-control')
+  const control = controls[0]
+  if (
+    controls.length !== 1 ||
+    !(control instanceof HTMLButtonElement) ||
+    control.disabled ||
+    !control.checkVisibility({ visibilityProperty: true }) ||
+    !control.getClientRects().length
+  )
+    throw Error('Expected one visible, enabled dismantle button')
+  // The page can have been busy past the caller's deadline. A delayed command
+  // must not focus a button after the caller has moved on to diagnostics.
+  if (!Number.isFinite(expiresAt) || Date.now() >= expiresAt)
+    throw Error('Building control focus exceeded 10s')
+  control.focus()
+  if (document.activeElement !== control) throw Error('Building control did not receive focus')
+}
+
+// Unlike locator actions, evaluate and mouse.move have no default action
+// timeout. Share one 10s deadline across observation and dispatch. A late
+// observation has no continuation that can send input after the race is lost.
+export async function applyBuildingInput(page, action) {
+  assert.ok(['initial-focus', 'focus', 'pointer'].includes(action))
+  const expiresAt = Date.now() + 10000
+  const expired = Error(`Building ${action} input exceeded 10s`)
+  let timer
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(expired), 10000)
+  })
+  try {
+    let target = { x: 10, y: 10 }
+    if (action === 'pointer') {
+      target = await Promise.race([page.evaluate(observeBuildingPanelPointerTarget), deadline])
+      assert.ok(target && Number.isFinite(target.x) && Number.isFinite(target.y),
+        'Expected observed pointer coordinates')
+    } else {
+      await Promise.race([page.evaluate(focusBuildingControl, expiresAt), deadline])
+    }
+    if (Date.now() >= expiresAt) throw expired
+    if (action !== 'initial-focus') {
+      await Promise.race([page.mouse.move(target.x, target.y), deadline])
+      if (Date.now() >= expiresAt) throw expired
+    }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+// Keep the full Chromium surface and font barrier. Faster lossless PNG encoding
+// trades file size for less work between steps. One deadline covers both calls.
+export async function captureBuildingDesktop(page, surface) {
+  let timer
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(Error('Building desktop capture exceeded 10s')), 10000)
+  })
+  try {
+    const viewport = await Promise.race([
+      page.evaluate(async () => {
+        await document.fonts.ready
+        return [window.innerWidth, window.innerHeight, window.devicePixelRatio]
+      }),
+      deadline,
+    ])
+    assert.deepEqual(viewport, [1440, 1000, 1])
+    const { data } = await Promise.race([
+      surface.send('Page.captureScreenshot', {
+        format: 'png',
+        fromSurface: true,
+        captureBeyondViewport: false,
+        optimizeForSpeed: true,
+      }),
+      deadline,
+    ])
+    const bytes = Buffer.from(data, 'base64')
+    assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+    assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1440, 1000])
+    assert.equal(bytes.subarray(-12).toString('hex'), '0000000049454e44ae426082')
+    return bytes
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 export function assertReplacement(report) {
   assert.equal(report.oldHp, 0)
@@ -46,6 +169,13 @@ export function assertCompletion(report) {
 export async function finishBuildingPanelIdentity(outcome) {
   const { context, report, output } = outcome
   const failures = Object.hasOwn(outcome, 'failure') ? [outcome.failure] : []
+  if (outcome.surface) {
+    try {
+      await outcome.surface.detach()
+    } catch (error) {
+      failures.push(error)
+    }
+  }
   try {
     await context.close()
     report.contextClosed = true
@@ -97,8 +227,12 @@ export async function settleBuildingRestorePair(first, second) {
 }
 
 export default async function buildingPanelIdentity({ browser, url, output }) {
+  const pointerObserverSha256 = createHash('sha256')
+    .update(readFileSync(new URL('./building-panel-pointer-target.mjs', import.meta.url)))
+    .digest('hex')
   const context = await browser.newContext({
-    viewport: { width: 1440, height: 1000 },
+    // Startup only. All building interactions and captures use the full desktop.
+    viewport: { width: 960, height: 540 },
     deviceScaleFactor: 1,
   })
   const timing = createStageTiming()
@@ -107,19 +241,22 @@ export default async function buildingPanelIdentity({ browser, url, output }) {
     status: 'running',
     errors: [],
     screenshots: {},
+    pointerObserverSha256,
     limits: [
       'Actual Home, visible DOM controls and ordinary renderer; supplied allocation-boundary buildings/person and camera setup',
       'Synchronous bounded real damage, retirement, entry and worker-turn batches under public pause; not naturally timed campaign acquisition',
       'Ownership/camera-exclusion and focus/blur boundaries supplied; actual pointer hover, DOM focus, Scene.visible and render frames observed; not natural enemy capture, keyboard navigation or ordinary camera input',
+      'Pointer observation assumes exclusive serialized mouse input; exact trusted-event/geometry checks are not command provenance or fractional browser qualification',
       'No production hooks, gameplay deletion shortcut, native raster equivalence or performance claim',
     ],
   }
   const outcome = { context, report, output }
   let page
-  const screenshot = async (name, timeout = 10000) => {
+  const screenshot = async name => {
     const path = resolve(output, `building-identity-${name}.png`)
     timing.mark(`screenshot:${name}:start`)
-    await page.screenshot({ path, timeout })
+    if (name === 'failure') await page.screenshot({ path, timeout: 3000 })
+    else writeFileSync(path, await captureBuildingDesktop(page, outcome.surface))
     timing.mark(`screenshot:${name}:captured`)
     report.screenshots[name] = {
       file: `building-identity-${name}.png`,
@@ -171,17 +308,39 @@ export default async function buildingPanelIdentity({ browser, url, output }) {
     })
     timing.mark('startup:ready')
     await button('Pause game').click()
-    await page.waitForFunction(() => window.testStore.getWorld().paused)
-    report.setup = await page.evaluate(() => {
+    const paused = await page.waitForFunction(() => {
+      const world = window.testStore.getWorld()
+      if (!world.paused) return false
       const scene = window.testSceneRef.current
+      if (
+        scene !== window.testScene || scene.world !== world || !scene.isCurrent() ||
+        world.inputMask || window.innerWidth !== 960 || window.innerHeight !== 540
+      )
+        throw Error('Expected the current paused building scene before desktop restoration')
+      return { world, scene, turn: world.turn, frame: scene.renderer.info.render.frame }
+    })
+    timing.mark('desktop:restore')
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    await page.waitForFunction(buildingDesktopReady, paused)
+    timing.mark('desktop:restored')
+    report.setup = await page.evaluate(({ scene, world, turn, frame }) => {
+      if (window.testSceneRef.current !== scene || window.testStore.getWorld() !== world ||
+          scene.world !== world || world.turn !== turn)
+        throw Error('Building scene changed before allocation')
       window.buildingIdentity = window.__pndBuildingPanelFixture.createBoundary(scene)
       const gl = scene.renderer.getContext(),
         debug = gl.getExtension('WEBGL_debug_renderer_info')
       return {
         id: window.buildingIdentity.old.id,
+        desktop: {
+          viewport: [window.innerWidth, window.innerHeight],
+          canvas: [scene.renderer.domElement.width, scene.renderer.domElement.height],
+          turn, frameBefore: frame, frameAfter: scene.renderer.info.render.frame,
+        },
         renderer: gl.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER),
       }
-    })
+    }, paused)
+    await paused.dispose()
     await page.waitForFunction(() =>
       window.testSceneRef.current.buildingMeshes.has(window.buildingIdentity.old.id)
     )
@@ -207,7 +366,8 @@ export default async function buildingPanelIdentity({ browser, url, output }) {
     const panel = page.locator('.tower-panel:not([hidden])')
     await panel.waitFor({ state: 'visible' })
     assert.equal(await panel.count(), 1)
-    await panel.locator('.dismantle-control').focus()
+    await applyBuildingInput(page, 'initial-focus')
+    outcome.surface = await context.newCDPSession(page)
     await screenshot('original')
     timing.mark('replacement:start')
     report.replacement = await page.evaluate(() =>
@@ -271,12 +431,7 @@ export default async function buildingPanelIdentity({ browser, url, output }) {
         assertCurrentBuildingPanel(await page.evaluate(readCurrentBuildingPanel))
         timing.mark(`${hold}/${boundary}/reuse-precondition:complete`)
         timing.mark(`${hold}/${boundary}/hold-input:start`)
-        if (hold === 'pointer') {
-          await panel.hover()
-        } else {
-          await panel.locator('.dismantle-control').focus()
-          await page.mouse.move(10, 10)
-        }
+        await applyBuildingInput(page, hold)
         timing.mark(`${hold}/${boundary}/hold-input:complete`)
         timing.mark(`${hold}/${boundary}/held-snapshot:start`)
         const before = await page.evaluate(({ hold, boundary }) => {
@@ -285,13 +440,31 @@ export default async function buildingPanelIdentity({ browser, url, output }) {
           if (hold === 'pointer' && document.activeElement instanceof HTMLElement)
             document.activeElement.blur()
           const h = window.buildingIdentity, p = h.panel
+          let pointerReceipt = null
+          if (hold === 'pointer') {
+            const expected = h.pointerTargetBefore
+            delete h.pointerTargetBefore
+            if (expected) expected.stop()
+            if (!expected || h !== expected.identity || p !== expected.panel || h.building !== expected.building || h.building.id !== expected.buildingId || h.scene !== expected.scene)
+              throw Error('Observed pointer target identity changed before hold')
+            if (expected.received !== true)
+              throw Error(`Observed pointer target did not receive the expected trusted mouse move: ${expected.eventError ?? 'No matching event was observed'}`)
+            const rect = p.getBoundingClientRect()
+            if (['left', 'top', 'width', 'height'].some(key => rect[key] !== expected[key]) ||
+                window.innerWidth !== expected.viewportWidth || window.innerHeight !== expected.viewportHeight)
+              throw Error('Observed pointer target moved or viewport changed before hold')
+            const hit = document.elementFromPoint(expected.x, expected.y)
+            if (!hit || (hit !== p && !p.contains(hit)))
+              throw Error('Observed pointer target became occluded before hold')
+            pointerReceipt = JSON.parse(JSON.stringify(expected.receipt))
+          }
           const held = hold === 'pointer' ? p.matches(':hover') : p.contains(document.activeElement)
           const otherHold = hold === 'pointer' ? p.contains(document.activeElement) : p.matches(':hover')
           if (!held || otherHold || !p.isConnected || p.hidden || h.scene.buildingPanels.get(h.building.id) !== p || h.building.team !== 'blue' || !h.scene.visible(h.building) || h.scene.navigationButtons() !== 0)
             throw Error('Expected held, owned and visible positive control')
           h.heldVisibilityBefore = { frame: h.scene.renderer.info.render.frame, viewPoint: { ...h.scene.viewPoint },
             panel: p, building: h.building, scene: h.scene }
-          return { hold, boundary, held, frame: h.heldVisibilityBefore.frame }
+          return { hold, boundary, held, frame: h.heldVisibilityBefore.frame, pointerReceipt }
         }, { hold, boundary })
         timing.mark(`${hold}/${boundary}/held-snapshot:complete`)
         timing.mark(`${hold}/${boundary}/positive-frames:start`)
@@ -380,12 +553,26 @@ export default async function buildingPanelIdentity({ browser, url, output }) {
     outcome.failure = error
     if (page)
       try {
-        await screenshot('failure', 3000)
+        await screenshot('failure')
       } catch (diagnostic) {
         report.diagnosticError = String(diagnostic)
       }
   } finally {
     timing.mark('episode:finally')
+    if (page) {
+      let receiptTimer
+      try {
+        // Diagnostic-only budget; keep the original episode timer armed too.
+        report.pointerDeliveryReceipts = await Promise.race([
+          page.evaluate(() => JSON.parse(JSON.stringify(window.buildingIdentity?.pointerTargetReceipts ?? []))),
+          new Promise((_, reject) => { receiptTimer = setTimeout(() => reject(Error('Pointer receipt collection exceeded 200ms')), 200) }),
+        ])
+      } catch (diagnostic) {
+        report.pointerDeliveryReceiptError = String(diagnostic)
+        // Never substitute a diagnostic failure for the original episode error.
+        if (!Object.hasOwn(outcome, 'failure')) outcome.failure = diagnostic
+      } finally { clearTimeout(receiptTimer) }
+    }
     clearTimeout(timer)
   }
   return finishBuildingPanelIdentity(outcome)
