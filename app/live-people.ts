@@ -1744,7 +1744,8 @@ export function stepLiveWildShore(w: World, u: Unit, visits?: WildShoreVisits) {
         heading = direction < 0 ? 0 : ((direction + 4) & 7) << 8
       if (w.pathfinding.people.get(u.id) === p) clearLivePath(w, u)
       else releasePersonRoute(w.motionRoutes, p)
-      p.turnAngle = p.heading = heading
+      p.heading = heading
+      p.turnAngle = heading
       p.flags2 = (p.flags2 | 0x1080) >>> 0
       p.angle = p.flags2 & 0x8000 ? (heading + 1024) & 2047 : heading
       recoverPersonMovement(w, p, animation)

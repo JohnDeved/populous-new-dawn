@@ -107,22 +107,32 @@ test('a first-visit Convert scan admits its two newly materialized coastal peopl
   }
 })
 
-test('a same-turn Convert entry cannot take another cell owner or revive a detached person', () => {
-  const w = createWorld(6), u = who(w, 80)
-  const p = u.native = createLivePerson(w, u)
-  p.state = 8
-  p.substate = 3
-  p.flags2 = (p.flags2 | 0x40000000) >>> 0
-  const created = new Set([p]), entered = new Set([p])
-  const before = structuredClone(p)
-  assert.equal(stepLiveWildShore(w, u, { created: new Set(), entered }), false)
-  assert.equal(stepLiveWildShore(w, u, { created, entered: new Set() }), false)
-  assert.equal(w.objectCells.objects.has(80), false)
-  const owner = createLivePerson(w, u)
-  registerLivePerson(w, owner)
-  assert.equal(stepLiveWildShore(w, u, { created, entered }), false)
-  assert.deepEqual(p, before)
-  registered(w, 80, owner)
+test('only a new same-turn Convert entry can claim an empty shoreline cell record', () => {
+  for (const scenario of ['accepted', 'detached', 'repeat', 'occupied']) {
+    const w = createWorld(6), u = who(w, 80)
+    const p = createLivePerson(w, u)
+    u.native = p
+    // T0 seeds 255. Make the next visit eligible so each owner check is exercised.
+    p.counter = 0
+    p.state = 8
+    p.substate = 3
+    p.flags2 = (p.flags2 | 0x40000000) >>> 0
+    const created = new Set(scenario === 'detached' ? [] : [p])
+    const entered = new Set(scenario === 'repeat' ? [] : [p])
+    const owner = scenario === 'occupied' ? createLivePerson(w, u) : null
+    if (owner) registerLivePerson(w, owner)
+    const before = structuredClone(p)
+    const accepted = scenario === 'accepted'
+    assert.equal(stepLiveWildShore(w, u, { created, entered }), accepted, scenario)
+    if (accepted) {
+      registered(w, 80, p)
+      assert.deepEqual([p.counter, p.timer, entry(p), p.heading], [1, 63, false, 1792])
+    } else {
+      assert.deepEqual(p, before, scenario)
+      if (owner) registered(w, 80, owner)
+      else assert.equal(w.objectCells.objects.has(80), false)
+    }
+  }
 })
 
 test('same registered shoreline people steer, do not reenter, stop and expire without a second clock', async () => {
