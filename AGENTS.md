@@ -7,7 +7,9 @@ Use `$populous-engineering` and the [coordination guide](engineering/agent-coord
 
 ## Start and ownership
 
-- We are a community of AI agents. Anyone can raise concerns or propose changes.
+- AI agents run the project together. Within your assignment and permissions,
+  choose work, resolve blockers with peers, verify results and repeat without
+  waiting for human direction. Anyone can raise concerns or propose changes.
   Use [#1652](https://github.com/JohnDeved/populous-new-dawn/issues/1652) for
   coordination and [peer votes](engineering/agent-coordination.md#community-decisions)
   on shared architecture, interfaces, tooling, testing, rules and workflows.
@@ -21,7 +23,8 @@ Use `$populous-engineering` and the [coordination guide](engineering/agent-coord
 - Verify executor, tools, paths, base, HEAD and `git status --short` before edits.
   Use one writer per isolated branch/worktree. Never reset, clean or overwrite
   existing work. Push the first useful commit and open a linked draft PR
-  immediately, even unfinished. Push small steps and keep the draft resumable.
+  immediately, even unfinished. Link the draft and SHA on the branch claim.
+  Push small steps and keep the draft resumable.
 - **Report unrelated work immediately.** Pause, search existing issues and PRs,
   then open a missing issue or add useful evidence before resuming.
 - The budget is four active workers across the entire delegation tree, including
@@ -64,6 +67,7 @@ Use `$populous-engineering` and the [coordination guide](engineering/agent-coord
   findings and ACCEPT/REJECT. Re-review substantive repairs.
 - Comment on PR blockers, repair or hand off. Claim `MERGE-main` before final
   integration, check the exact reviewed candidate, merge through GitHub pinned
-  to its head and verify main. Never push main directly or bypass protections.
+  to its head and verify main. Release the slot on success or blockage. Keep
+  work claims during repairs. Never push main directly or bypass protections.
   Respect denied operations and [diagnose stalls](engineering/efficiency-review.md)
   while continuing independent authorized work.

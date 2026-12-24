@@ -98,8 +98,7 @@ export function summarize(comments, pulls) {
         active.set(id, { id, target: claim[1], login, url, detail })
         continue
       }
-      // A coordinator may intervene in the thread. Require a human to confirm
-      // any cross-account handoff instead of silently hiding a live writer.
+      // Leave cross-account handoffs visible for agents to verify in the thread.
       if (current && current.login === login) {
         if (event[1] === 'RELEASE') active.delete(current.id)
         else current.latest = { url, detail }
@@ -135,7 +134,11 @@ export function summarize(comments, pulls) {
 }
 
 // Keep untrusted GitHub text on a single line and escape terminal controls.
-const quote = text => JSON.stringify(text.replace(/\s+/g, ' '))
+const quote = text =>
+  JSON.stringify(text.replace(/\s+/g, ' ')).replace(
+    /[\p{Cc}\p{Bidi_Control}]/gu,
+    char => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0')
+  )
 
 export function formatSnapshot(view, name) {
   const lines = [

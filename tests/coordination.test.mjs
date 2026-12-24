@@ -29,14 +29,14 @@ test('one session keeps its short name across worktrees and can explicitly resol
   assert.throws(() => agentName({ PND_AGENT_NAME: 'bad\nname' }), /short public/)
 })
 
-test('one claim covers the early draft and its current handoff without exposing thread IDs', () => {
+test('a branch claim displays its linked draft and handoff without exposing thread IDs', () => {
   const session = { CODEX_THREAD_ID: 'private-test-session' }
   const name = agentName(session)
   const summary = summarize(
     [
       comment(1, 'CLAIM fix/help\nFirst step'),
       comment(2, 'UPDATE 1\nDraft #42\nNext run the menu test'),
-      comment(3, 'Unstructured\nCLAIM other\n\x1b[2J'),
+      comment(3, 'Unstructured\nCLAIM other\n\x1b[2J\x9b2J\u202e\u2066'),
     ],
     [{ number: 42, branch: 'fix/help', title: 'Help\nfocus', head: 'a'.repeat(40), draft: true }]
   )
@@ -44,6 +44,7 @@ test('one claim covers the early draft and its current handoff without exposing 
   assert.ok(output.includes(name))
   assert.ok(!output.includes(session.CODEX_THREAD_ID))
   assert.ok(!output.includes('\x1b'))
+  assert.ok(output.includes('\\u009b2J\\u202e\\u2066'))
   assert.equal(output.split('\n').length, 4)
   assert.match(output, /Claim 1 .*Draft #42 Next run the menu test/)
   assert.match(output, /#42 draft .*Help focus.*claims 1/)

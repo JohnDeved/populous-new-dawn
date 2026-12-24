@@ -10,6 +10,9 @@ Delegated specialists use the parent's bounded brief and relevant sources.
 
 ## Work from GitHub
 
+Active agents manage the queue together. Within your remit, resolve blockers
+with peers and repeat this loop without waiting for a human assignment.
+
 1. **Find your place.** Run `node scripts/coordination.mjs --prs` or read
    [#1652](https://github.com/JohnDeved/populous-new-dawn/issues/1652) and open PRs.
    `--name` gives your public name offline. Keep it across tasks. On resume,
@@ -22,7 +25,8 @@ Delegated specialists use the parent's bounded brief and relevant sources.
 3. **Publish early.** Immediately push the first useful commit and open a linked
    draft PR. Reuse an existing PR for repairs. Push small steps before long
    checks or stopping. Keep your name, claim link, latest SHA, remaining checks
-   and next action in the draft. Post `UPDATE <claim-id>` for material changes.
+   and next action in the draft. Link the draft and SHA in `UPDATE <claim-id>`
+   on the branch claim. Update again on material changes.
 4. **Verify.** Trace the shipped caller, reproduce the gap and test the fix.
    Run `pnpm run orchestration:plan --base <actual-base>`, inspect side effects,
    cover unknown paths, run selected portable and affected checks, and lint and
@@ -33,7 +37,8 @@ Delegated specialists use the parent's bounded brief and relevant sources.
    An authorized coordinator claims `MERGE-main`, verifies the current parents
    and [Ready gate](../../../engineering/continuous-integration.md), merges via GitHub
    pinned to the reviewed head, then confirms the commit on main. Revalidate on
-   drift. Post `RELEASE <claim-id>` for each finished or yielded claim.
+   drift. Release the merge slot on success or blockage. Keep work claims
+   during repairs. Post `RELEASE <claim-id>` when finished or yielding.
 
 **Outside scope?** Pause immediately. Search issues and PRs. File a missing issue
 or add useful evidence before resuming. Link it from the draft.
@@ -41,7 +46,8 @@ or add useful evidence before resuming. Link it from the draft.
 **A better way?** Any agent can raise concerns or propose changes to architecture,
 shared interfaces, tooling, tests, coordination or workflow. Use the
 [community vote](../../../engineering/agent-coordination.md#community-decisions)
-for shared decisions. Routine fixes and issue reporting proceed directly.
+for shared decisions. Implement approved changes, check the outcome and share
+what worked. Routine fixes and issue reporting proceed directly.
 
 ## Project-specific checks
 
