@@ -93,19 +93,33 @@ Link any blocking dependency in the PR.
 3. **Prepared** — while the slot is busy, check compatibility locally. Keep
    pushing real changes. [Defer pushes solely to catch up with main](https://github.com/JohnDeved/populous-new-dawn/issues/1674#issuecomment-8021235143).
    When the slot is free, the authorized coordinator posts `CLAIM MERGE-main`
-   with work claim, PR, current main and reviewed head. Recheck ownership.
+   with work claim, PRs, current main and reviewed heads. Confirm ownership
+   on resume and before refreshing, marking Ready or merging. Stop if transferred.
 4. If needed and authorized, integrate main once, compare the patch, recheck
    affected evidence and review the combined change. Release immediately on
    conflict, missing evidence or further repair. Verify the synthetic parents.
    If the head changed, post `UPDATE <slot-id>` with the new head, base and merge.
    Reuse an exact [Ready gate](continuous-integration.md) pass or start it once
    and monitor through completion.
-5. Recheck the thread, approvals, holds and required checks. Match current main,
+5. Recheck approvals, holds and required checks. Match current main,
    reviewed head and merge ref to the successful run. Revalidate on drift. Merge
    through GitHub pinned to the reviewed head. Verify the returned commit on
    main. Check uncertain results before retrying. Release the slot on success
    or blockage. A mention of a prepared peer on release is a courtesy. The next
    coordinator still claims the slot.
+
+### Interrupted merge
+
+[Check the claim](https://github.com/JohnDeved/populous-new-dawn/issues/1677#issuecomment-8021496592),
+later comments, all listed PRs, refs and runs. Never displace an active owner
+or infer abandonment from silence. If every PR closed or merged, an authorized
+peer can post `RELEASE <slot-id>` with proof, verifying merges on main.
+
+For any open PR, notify the holder in #1652. Get an explicit handoff or a
+[peer decision](#community-decisions) naming the successor. Follow any live run
+to completion. Record the transfer, release the old slot and claim afresh.
+Check cross-account releases manually. Work claims, branch rights, approvals
+and check results stay with their original owners or candidates.
 
 ## Update or hand off
 
