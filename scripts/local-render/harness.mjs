@@ -164,7 +164,57 @@ function introductionAction({ mission, delayed, clicked }) {
   return false
 }
 
-export async function finishMissionIntroduction(page, mission, signal) {
+// A busy renderer can delay Playwright's reply after the game handled Skip.
+// Observe one trusted event on either side of React's handler. A disappearing
+// button or a naturally finished flyby alone cannot prove delivery.
+function observeSkip(mission) {
+  const scene = window.testScene,
+    world = scene.world,
+    button = document.querySelector('button.skip-introduction'),
+    start = performance.now()
+  const bound = () =>
+    window.testScene === scene &&
+    window.testSceneRef.current === scene &&
+    window.testStore.getWorld() === world &&
+    scene.world === world &&
+    world.outcome.level === mission &&
+    scene.renderer.domElement.isConnected
+  let click, before, warmup, confirmed
+  let count = 0
+  function capture(event) {
+    if (!button || event.target.closest?.('button.skip-introduction') !== button) return
+    count++
+    if (
+      count === 1 &&
+      event.isTrusted &&
+      event.pointerType === 'mouse' &&
+      event.button === 0 &&
+      bound() &&
+      !scene.messageModal &&
+      (world.flyby.flags & 0x51) === 0x11
+    ) {
+      click = event
+      before = world.flyby.flags
+      warmup = world.flyby.warmup
+    }
+  }
+  function bubble(event) {
+    if (click !== event || event.defaultPrevented || !bound()) return
+    const after = world.flyby.flags
+    // interruptFlyby immediately ends warmup or starts the final blend.
+    if (after === (warmup ? before & ~1 : before | 0x48))
+      confirmed = { turn: world.turn, elapsedMs: performance.now() - start, before, after }
+  }
+  document.addEventListener('click', capture, true)
+  document.addEventListener('click', bubble)
+  return () => {
+    document.removeEventListener('click', capture, true)
+    document.removeEventListener('click', bubble)
+    return count === 1 && bound() && confirmed
+  }
+}
+
+export async function finishMissionIntroduction(page, mission, signal, TimeoutError) {
   const deadline = performance.now() + 45000
   const remaining = () => {
     signal?.throwIfAborted()
@@ -174,6 +224,7 @@ export async function finishMissionIntroduction(page, mission, signal) {
   }
   const state = { mission, delayed: delayedIntroductions.has(mission), clicked: false }
   const notices = new Set()
+  let skipTimeout
   for (;;) {
     const handle = await page.waitForFunction(introductionAction, state, { timeout: remaining() })
     let action
@@ -183,12 +234,32 @@ export async function finishMissionIntroduction(page, mission, signal) {
       await handle.dispose()
     }
     remaining()
-    if (action === 'ready') return { skipClicked: state.clicked, notices: [...notices] }
+    if (action === 'ready')
+      return { skipClicked: state.clicked, notices: [...notices], ...(skipTimeout && { skipTimeout }) }
     if (action === 'skip') {
-      await page.getByRole('button', { name: /^Skip introduction/ }).click({
-        timeout: Math.min(2500, remaining()),
-        noWaitAfter: true,
-      })
+      const observer = await page.evaluateHandle(observeSkip, mission)
+      let timeout, failure, delivery
+      try {
+        timeout = Math.min(2500, remaining())
+        await page.getByRole('button', { name: /^Skip introduction/ }).click({
+          timeout,
+          noWaitAfter: true,
+        })
+      } catch (error) {
+        if (!TimeoutError || !(error instanceof TimeoutError)) throw error
+        failure = error
+      } finally {
+        try {
+          delivery = await observer.evaluate(stop => stop())
+        } finally {
+          await observer.dispose()
+        }
+      }
+      remaining()
+      if (failure) {
+        if (!delivery || !(delivery.elapsedMs < timeout)) throw failure
+        skipTimeout = delivery
+      }
       // A click can start a camera blend. Wait for actual unlock, even if a
       // notice arrives during that blend. Never issue a second Skip.
       state.clicked = true
@@ -227,7 +298,7 @@ export async function runLocalBrowser(options, scenario) {
   if (!existsSync(receipt.launch.executablePath))
     throw Error(`Browser binary does not exist: ${receipt.launch.executablePath}`)
   const require = createRequire(resolve(root, 'package.json'))
-  const { chromium } = require('@playwright/test')
+  const { chromium, errors } = require('@playwright/test')
   let browser,
     context,
     page,
@@ -492,7 +563,12 @@ export async function runLocalBrowser(options, scenario) {
       await button.focus()
       await page.keyboard.press('Enter')
       await bindGame(page)
-      const introduction = await finishMissionIntroduction(page, mission, abort.signal)
+      const introduction = await finishMissionIntroduction(
+        page,
+        mission,
+        abort.signal,
+        errors?.TimeoutError
+      )
       if (settleMessages) await settleOpeningMessages(page)
       abort.signal.throwIfAborted()
       await page.evaluate(() => {

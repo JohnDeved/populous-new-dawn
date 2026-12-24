@@ -1,20 +1,25 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { runInNewContext } from 'node:vm'
+import { errors } from '@playwright/test'
 import { createWorld, tick } from '../app/model.ts'
 import { missionNumbers } from '../app/mission-data.ts'
 import { finishMissionIntroduction, smoke } from '../scripts/local-render/harness.mjs'
 
 // Playwright serializes the predicate. Supply consecutive public UI and scene
 // observations separately so a premature return or a click under a modal fails.
-function entry(mission, frames, clickError) {
+function entry(mission, frames, clickError, dispatch) {
   const inputs = []
+  const listeners = new Map()
+  let context, clock = 0, observing = false
   let index = 0,
     outstanding = false,
     budget = 45000
   const page = {
     async waitForFunction(predicate, state, { timeout }) {
       assert.equal(outstanding, false)
+      assert.equal(observing, false)
+      assert.equal(listeners.size, 0)
       assert.ok(timeout > 0 && timeout <= budget)
       budget = timeout
       while (index < frames.length) {
@@ -28,9 +33,10 @@ function entry(mission, frames, clickError) {
           replaced,
         } = frames[index++]
         const world = {
+          turn: 86,
           outcome: { level: mission },
           inputMask: mask,
-          flyby: { flags, events: started || flags & 1 ? [{}] : [] },
+          flyby: { flags, warmup: dispatch?.warmup ?? 0, events: started || flags & 1 ? [{}] : [] },
           messages: { slots: [pending ? { flags: pending } : null] },
         }
         const scene = {
@@ -38,19 +44,28 @@ function entry(mission, frames, clickError) {
           messageModal: notice !== undefined,
           renderer: { domElement: { isConnected: true } },
         }
+        const skip = button && { getClientRects: () => [1], disabled: button === 'disabled' }
         const sandbox = {
           state,
+          performance: { now: () => clock },
           window: {
             testScene: scene,
             testSceneRef: { current: replaced ? { ...scene } : scene },
             testStore: { getWorld: () => world },
           },
           document: {
+            addEventListener(type, fn, capture = false) {
+              assert.equal(type, 'click')
+              assert.equal(listeners.has(capture), false)
+              listeners.set(capture, fn)
+            },
+            removeEventListener(type, fn, capture = false) {
+              assert.equal(type, 'click')
+              assert.equal(listeners.get(capture), fn)
+              listeners.delete(capture)
+            },
             querySelector(selector) {
-              if (selector === 'button.skip-introduction')
-                return button
-                  ? { getClientRects: () => [1], disabled: button === 'disabled' }
-                  : null
+              if (selector === 'button.skip-introduction') return skip || null
               assert.equal(selector, '.campaign-messages details[open]')
               return scene.messageModal ? { dataset: { messageSerial: String(notice) } } : null
             },
@@ -59,6 +74,7 @@ function entry(mission, frames, clickError) {
         }
         const result = runInNewContext(`(${predicate})(state)`, sandbox)
         if (!result) continue
+        context = sandbox
         outstanding = true
         return {
           jsonValue: () => result,
@@ -70,6 +86,14 @@ function entry(mission, frames, clickError) {
       throw Error('Wait exhausted')
     },
     keyboard: { press: key => inputs.push([index, key]) },
+    async evaluateHandle(fn, level) {
+      const read = runInNewContext(`(${fn})(${level})`, context)
+      observing = true
+      return {
+        evaluate: getter => structuredClone(getter(read)),
+        dispose: () => { observing = false },
+      }
+    },
     getByRole(role, { name }) {
       assert.equal(role, 'button')
       assert.match('Skip introduction ESC', name)
@@ -78,6 +102,24 @@ function entry(mission, frames, clickError) {
           assert.ok(timeout > 0 && timeout <= 2500 && timeout <= budget)
           assert.equal(noWaitAfter, true)
           inputs.push([index, 'Skip'])
+          if (dispatch) {
+            const { document, window } = context
+            const skip = document.querySelector('button.skip-introduction')
+            const event = {
+              isTrusted: dispatch.trusted ?? true,
+              pointerType: dispatch.pointerType ?? 'mouse',
+              defaultPrevented: dispatch.prevented,
+              button: dispatch.button ?? 0,
+              target: { closest: () => dispatch.other ? {} : skip },
+            }
+            clock = dispatch.ms ?? 640
+            listeners.get(true)?.(event)
+            if (dispatch.replaced) window.testSceneRef.current = {}
+            window.testScene.world.flyby.flags = dispatch.flags ?? 93
+            if (!dispatch.blocked) listeners.get(false)?.(event)
+            if (dispatch.duplicate) listeners.get(true)?.({ ...event })
+            clock = 3500 // the driver response arrives after the input budget
+          }
           if (clickError) throw clickError
         },
       }
@@ -86,7 +128,13 @@ function entry(mission, frames, clickError) {
   return {
     inputs,
     async run(signal) {
-      const result = await finishMissionIntroduction(page, mission, signal)
+      let result
+      try {
+        result = await finishMissionIntroduction(page, mission, signal, errors.TimeoutError)
+      } finally {
+        assert.equal(listeners.size, 0)
+        assert.equal(observing, false)
+      }
       assert.equal(index, frames.length, 'Opening returned before the last observation')
       assert.equal(outstanding, false, 'Wait handle leaked')
       return result
@@ -95,6 +143,34 @@ function entry(mission, frames, clickError) {
 }
 
 const flying = { mask: 64, flags: 21, button: true }
+
+test('a late Skip confirmation needs an in-budget trusted transition and real unlock', async () => {
+  const timeout = new errors.TimeoutError('late confirmation')
+  const scenario = entry(1, [flying, { ...flying, flags: 93 }, { mask: 64 }, {}], timeout, {})
+  assert.deepEqual(await scenario.run(), {
+    skipClicked: true, notices: [],
+    skipTimeout: { turn: 86, elapsedMs: 640, before: 21, after: 93 },
+  })
+  assert.deepEqual(scenario.inputs, [[1, 'Skip']])
+  const warmup = entry(1, [flying, {}], timeout, { warmup: 1, flags: 20 })
+  assert.equal((await warmup.run()).skipTimeout.after, 20)
+  await assert.rejects(entry(1, [flying, { mask: 64 }], timeout, {}).run(), /Wait exhausted/)
+})
+
+test('uncertain, blocked, stale and late Skip inputs fail without retry', async () => {
+  for (const dispatch of [
+    undefined, { blocked: true }, { trusted: false }, { button: 2 }, { other: true },
+    { flags: 21 }, { flags: 20 }, { replaced: true }, { ms: 2501 },
+    { prevented: true }, { duplicate: true }, { warmup: 1 }, { pointerType: '' },
+  ]) {
+    const timeout = new errors.TimeoutError('unconfirmed Skip')
+    const scenario = entry(1, [flying, {}], timeout, dispatch)
+    await assert.rejects(scenario.run(), error => error === timeout)
+    assert.deepEqual(scenario.inputs, [[1, 'Skip']])
+  }
+  const failure = Object.assign(new Error('unrelated'), { name: 'TimeoutError' })
+  await assert.rejects(entry(1, [flying, {}], failure, {}).run(), error => error === failure)
+})
 
 test('a pending or open box owns Skip, including a notice during the final camera blend', async () => {
   const scenario = entry(1, [
