@@ -64,10 +64,6 @@ function BadgeVector({
   useLayoutEffect(() => {
     const container = host.current
     if (!container) return
-    image.alt = ''
-    image.setAttribute('aria-hidden', 'true')
-    image.style.cssText =
-      'display:block;width:100%;height:100%;object-fit:contain;image-rendering:auto'
     const failed = () => onError(index)
     image.addEventListener('error', failed)
     container.appendChild(image)
@@ -278,6 +274,8 @@ export function OriginalMainMenu({
     }
   }, [draw, panel])
   useEffect(() => {
+    // Back keeps the question unanswered. Each new visit accepts one choice.
+    if (panel === 'tutorial-recommendation') recommendationCommitted.current = false
     if (panel === 'main') {
       const previous = [
         ...(dialog.current?.querySelectorAll<HTMLButtonElement>('nav button') ?? []),
@@ -317,10 +315,7 @@ export function OriginalMainMenu({
       label: 'New Game',
       action: () => {
         if (hasAnsweredTutorialRecommendation()) onNewGame()
-        else {
-          recommendationCommitted.current = false
-          setPanel('tutorial-recommendation')
-        }
+        else setPanel('tutorial-recommendation')
       },
     },
     { label: 'Tutorial', action: onTutorial },

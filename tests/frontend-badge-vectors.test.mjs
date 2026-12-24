@@ -27,7 +27,7 @@ test('sanitized reviewed SVGs retain paths and contain no active or externally f
 
 test('vector display remains display-resolution, aspect-preserving and separately sourced', () => {
   const css = readFileSync(new URL('../app/original-main-menu.module.css', import.meta.url), 'utf8')
-  assert.match(css, /\.badgeVector\s*\{[^}]*object-fit: contain;[^}]*image-rendering: auto;/)
+  assert.match(css, /\.badgeVector > img\s*\{[^}]*object-fit: contain;[^}]*image-rendering: auto;/)
   const source = readFileSync(new URL('../app/original-main-menu.tsx', import.meta.url), 'utf8')
   assert.match(source, /container\.appendChild\(image\)/)
   assert.match(source, /onError=\{failVector\}/)
@@ -51,7 +51,10 @@ test('decoded SVG DOM object is reused across warm mount/cleanup without new src
   const compile = (node, args) => new Function(...Object.keys(args), ts.transpileModule(
     `return ${node.getText(parsed)}`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText)(...Object.values(args))
   const listeners = new Set(), failures = []
-  const image = { style: {}, parentNode: null, setAttribute() {},
+  const image = { parentNode: null,
+    set alt(value) { assert.fail(`mount must not change the prepared alt text to ${value}`) },
+    setAttribute() { assert.fail('mount must not add attributes to the prepared image') },
+    get style() { assert.fail('the menu stylesheet owns image sizing') },
     addEventListener: (name, fn) => { assert.equal(name, 'error'); listeners.add(fn) },
     removeEventListener: (name, fn) => listeners.delete(fn),
     set src(_) { assert.fail('warm mount must not assign src or refetch') },

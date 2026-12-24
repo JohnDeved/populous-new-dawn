@@ -101,6 +101,7 @@ export async function prepareFrontendAssets(): Promise<FrontendAssets> {
 
 async function image(src: string) {
   const image = new Image()
+  image.alt = ''
   image.src = src
   await image.decode()
   return image
