@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { EventEmitter } from 'node:events'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import test from 'node:test'
@@ -120,8 +120,13 @@ test('installation, post-install package version and executable verification fai
 
 test('packaged executable hashing streams data without installing or executing the member', async t => {
   const f = fixture(t), tree = resolve(f.directory, 'package')
-  mkdirSync(resolve(tree, 'DEBIAN'), { recursive: true }); mkdirSync(resolve(tree, 'opt/google/chrome'), { recursive: true })
-  writeFileSync(resolve(tree, 'DEBIAN/control'), 'Package: pnd-test-data\nVersion: 1\nArchitecture: all\nMaintainer: Test <test@example.invalid>\nDescription: Inert data fixture\n')
+  mkdirSync(resolve(tree, 'opt/google/chrome'), { recursive: true })
+  const control = resolve(tree, 'DEBIAN')
+  // Start at 0700 even on CI to exercise the restrictive umask case. dpkg-deb
+  // requires at least 0755 on DEBIAN. The outer temporary root stays private.
+  mkdirSync(control, { mode: 0o700 })
+  chmodSync(control, 0o755)
+  writeFileSync(resolve(control, 'control'), 'Package: pnd-test-data\nVersion: 1\nArchitecture: all\nMaintainer: Test <test@example.invalid>\nDescription: Inert data fixture\n')
   const bytes = 'not an executable; data-only fixture\n', executable = resolve(tree, 'opt/google/chrome/chrome')
   writeFileSync(executable, bytes)
   assert.equal(fileSha256(executable), sha256(bytes))
