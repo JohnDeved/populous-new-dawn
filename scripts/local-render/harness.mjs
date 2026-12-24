@@ -120,6 +120,89 @@ async function stopServer(server) {
     if (error.code !== 'ESRCH') throw error
   }
 }
+
+// These openings start with input unlocked. Their first notice can pause the
+// clock before the script starts its flyby (e.g. Mission 3 on turn 16).
+const delayedIntroductions = new Set([3, 4, 7, 12, 13])
+
+// Serialized into the page by Playwright. Only the bound scene may complete
+// startup. A visible Skip can outlive the flyby or be inert under a notice.
+function introductionAction({ mission, delayed, clicked }) {
+  const scene = window.testScene,
+    world = window.testStore.getWorld()
+  if (
+    scene !== window.testSceneRef.current ||
+    scene.world !== world ||
+    world.outcome.level !== mission ||
+    !scene.renderer.domElement.isConnected
+  )
+    throw Error('Mission changed during introduction')
+
+  const { flyby } = world
+  const skip = document.querySelector('button.skip-introduction')
+  if (!world.inputMask && !(flyby.flags & 1) && (!delayed || flyby.events.length)) {
+    // Leave post-introduction notices for the caller. Wait for the UI to catch
+    // up before the optional settleOpeningMessages can encounter a stale Skip.
+    return !skip && 'ready'
+  }
+  if (scene.messageModal) {
+    const box = document.querySelector('.campaign-messages details[open]')
+    return box && { notice: box.dataset.messageSerial }
+  }
+  // A requested notice owns input even before React opens the box. A pending
+  // one can settle during the pointer click, so wait for it too.
+  if (world.messages.slots.some(message => message && message.flags & 0x20002)) return false
+  // Active and skippable, with no final camera blend already in progress.
+  if (
+    !clicked &&
+    (flyby.flags & 0x51) === 0x11 &&
+    skip?.getClientRects().length &&
+    getComputedStyle(skip).visibility !== 'hidden' &&
+    !skip.disabled
+  )
+    return 'skip'
+  return false
+}
+
+export async function finishMissionIntroduction(page, mission, signal) {
+  const deadline = performance.now() + 45000
+  const remaining = () => {
+    signal?.throwIfAborted()
+    const ms = deadline - performance.now()
+    if (ms <= 0) throw Error(`Mission ${mission} introduction timed out`)
+    return ms
+  }
+  const state = { mission, delayed: delayedIntroductions.has(mission), clicked: false }
+  const notices = new Set()
+  for (;;) {
+    const handle = await page.waitForFunction(introductionAction, state, { timeout: remaining() })
+    let action
+    try {
+      action = await handle.jsonValue()
+    } finally {
+      await handle.dispose()
+    }
+    remaining()
+    if (action === 'ready') return { skipClicked: state.clicked, notices: [...notices] }
+    if (action === 'skip') {
+      await page.getByRole('button', { name: /^Skip introduction/ }).click({
+        timeout: Math.min(2500, remaining()),
+        noWaitAfter: true,
+      })
+      // A click can start a camera blend. Wait for actual unlock, even if a
+      // notice arrives during that blend. Never issue a second Skip.
+      state.clicked = true
+    } else {
+      const { notice } = action
+      if (!notice || notices.has(notice) || notices.size >= 8)
+        throw Error(`Mission ${mission} introduction stuck on notice ${notice}`)
+      notices.add(notice)
+      // A fresh Enter closes the public modal and retains the message tab.
+      await page.keyboard.press('Enter')
+    }
+  }
+}
+
 export async function runLocalBrowser(options, scenario) {
   validatePort(options.port)
   if (options.phaseTimings !== undefined && typeof options.phaseTimings !== 'boolean')
@@ -409,19 +492,18 @@ export async function runLocalBrowser(options, scenario) {
       await button.focus()
       await page.keyboard.press('Enter')
       await bindGame(page)
-      if (settleMessages) {
-        await page.waitForFunction(() => window.testScene.messageModal ||
-          window.testScene.world.flyby.flags & 1 || !window.testScene.world.inputMask)
-        await settleOpeningMessages(page)
-      } else {
-        const skip = page.locator('.skip-introduction')
-        await skip.waitFor({ state: 'visible', timeout: 45000 }).catch(() => {})
-        if (await skip.isVisible()) await skip.click()
-      }
-      await page.waitForFunction(() => !window.testStore.getWorld().inputMask)
+      const introduction = await finishMissionIntroduction(page, mission, abort.signal)
+      if (settleMessages) await settleOpeningMessages(page)
+      abort.signal.throwIfAborted()
       await page.evaluate(() => {
-        window.testScene = window.testSceneRef.current
+        if (
+          window.testScene !== window.testSceneRef.current ||
+          window.testScene.world !== window.testStore.getWorld() ||
+          window.testScene.world.inputMask
+        )
+          throw Error('Mission changed before handoff')
       })
+      return introduction
     }
     markWorkPhase('scenario-start')
     return scenario({
@@ -612,12 +694,28 @@ export async function runLocalBrowser(options, scenario) {
   if (finalReceipt.status !== 'passed') throw Error(finalReceipt.failure)
   return finalReceipt
 }
-export async function smoke({ page, openMission, output }, mission = 1) {
-  await openMission(mission)
-  const result = await page.evaluate(() => {
+export async function smoke({ page, openMission, output, receipt }, mission = 1) {
+  const introduction = await openMission(mission, { settleMessages: true })
+  const entryTurn = await page.evaluate(() => window.testScene.world.turn)
+  const advanced = await page.waitForFunction(turn => window.testScene.world.turn > turn, entryTurn)
+  await advanced.dispose()
+  const result = await page.evaluate(mission => {
     const scene = window.testScene,
       gl = scene.renderer.getContext(),
       debug = gl.getExtension('WEBGL_debug_renderer_info')
+    if (
+      scene !== window.testSceneRef.current ||
+      scene.world !== window.testStore.getWorld() ||
+      scene.world.outcome.level !== mission ||
+      scene.world.status !== 'playing' ||
+      scene.world.paused ||
+      scene.world.inputMask ||
+      scene.messageModal ||
+      scene.world.messages.slots.some(message => message && message.flags & 0x20002) ||
+      !scene.renderer.domElement.isConnected ||
+      gl.isContextLost()
+    )
+      throw Error(`Mission ${mission} did not reach a live battlefield`)
     return {
       level: scene.world.outcome.level,
       turn: scene.world.turn,
@@ -628,10 +726,11 @@ export async function smoke({ page, openMission, output }, mission = 1) {
         : gl.getParameter(gl.RENDERER),
       canvas: [gl.drawingBufferWidth, gl.drawingBufferHeight],
     }
-  })
+  }, mission)
   if (!result.webglVersion.startsWith('WebGL 2.0')) throw Error('Actual game did not create WebGL2')
   await page.screenshot({ path: resolve(output, 'mission.png') })
-  return result
+  if (receipt.errors.length) throw Error(`Browser errors during startup: ${receipt.errors[0]}`)
+  return { ...result, entryTurn, introduction }
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
