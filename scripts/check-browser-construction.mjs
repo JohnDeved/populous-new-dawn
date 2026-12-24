@@ -1,7 +1,7 @@
 // Real placement, timber delivery and rendered construction stages.
 import assert from 'node:assert/strict'
 import {chromium} from '@playwright/test'
-import {openGame} from './browser-game.mjs'
+import {openGame, settleOpeningMessages} from './browser-game.mjs'
 import {spriteDirection} from '../app/projection.ts'
 import sprites from '../app/original-units.json' with {type:'json'}
 async function checkBuilderPose(page,state,path){
@@ -20,6 +20,7 @@ async function checkBuilderPose(page,state,path){
 const browser=await chromium.launch({headless:true})
 try{
   const {page,errors}=await openGame(browser)
+  await settleOpeningMessages(page)
   await page.evaluate(()=>{
     const s=window.testScene,w=s.world
     w.speed=0;window.builder=w.units.find(u=>u.team==='blue'&&u.kind==='brave')
@@ -126,6 +127,7 @@ try{
   await page.close()
 
   const {page:crewPage,errors:crewErrors}=await openGame(browser)
+  await settleOpeningMessages(crewPage)
   await crewPage.evaluate(()=>{
     const s=window.testScene,w=s.world
     w.speed=0;w.selected=w.units.filter(u=>u.team==='blue'&&u.kind==='brave').map(u=>u.id)

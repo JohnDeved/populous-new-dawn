@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import {chromium} from '@playwright/test'
-import {openGame} from './browser-game.mjs'
+import {openGame, settleOpeningMessages} from './browser-game.mjs'
 
 const browser=await chromium.launch({headless:true})
 try {
  const {page,errors}=await openGame(browser)
+ await settleOpeningMessages(page)
  for(const [width,height] of [[1440,1000],[3440,1440]]){
   await page.setViewportSize({width,height})
   await page.waitForFunction(()=>{
