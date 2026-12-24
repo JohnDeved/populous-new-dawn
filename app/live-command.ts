@@ -461,19 +461,24 @@ export function guardShaman(w: World) {
       p.guardInputPending = true
       w.units.find(u => u.id === p.id)!.guard = false
     }
+    // 00443b40 changes the command queue without posting a notification.
+    // Preserve active feedback when there was no order to give or release.
+    if (!changed.length) return
     tell(
       w,
       selected.length
         ? 'Selected followers will guard your shaman.'
-        : 'Your followers stop guarding your shaman.'
+        : 'Your followers stop guarding your shaman.',
+      'order'
     )
     return
   }
   // Busy owners retain their old adapter, without discarding an ordinary peer's
   // native owner. Snapshot both admissions before cleanup, then preserve roster
   // visit order: a busy release may free a slot for a later native allocation.
+  if (!selected.length) return
   let shared = 0
-  for (const { unit: u, person, legacy } of selected.length ? admissions : []) {
+  for (const { unit: u, person, legacy } of admissions) {
     if (person) {
       person.selectionFlags |= 128
       shared = replaceShamanGuardOrder(

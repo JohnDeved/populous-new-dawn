@@ -165,3 +165,63 @@ baseline findings from this change instead of weakening the checks.
 Standard full check/build, fresh full-diff review and that real-clock rendered
 gate remain required before completion. No parity
 ledger or deployment changes are included. Issues #4, #60 and #214 remain open.
+
+## Immediate guard feedback
+
+The browser used to draw “Your followers stop guarding your shaman.”
+for nine seconds even with no guards. In Missions 1 and 2, try placing
+a Hut over a building, cancel placement and press G with just the Shaman
+selected. The warning about building entrances was replaced by a false
+cancellation. This is a presentation issue under
+[#457](https://github.com/JohnDeved/populous-new-dawn/issues/457#issuecomment-7700824952).
+
+Run `python -B scripts/check-native-guard-feedback.py GAME/d3dpoptb.exe`
+with Python 3.13.14 and Unicorn 2.1.4. The verified inputs are
+
+| Input | SHA-256 |
+| --- | --- |
+| `app/original-constants.json` | `ce71bff4c5971d1aae1539b4d014d69378ddc30067068d70353b5b78979fb47c` |
+| `app/original-rules.json` | `876ec0fad0fd380b6ae305624a3707f50ec5fa0d7b6a4c75702e50c2499ed4c6` |
+| `d3dpoptb.exe` | `3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f` |
+| `data/vstart-0.ani` | `64a8975f234aa67eafc4d4d9edd7cc4aeba9f5743d028d8203e0c67ca199a1aa` |
+| `data/vfra-0.ani` | `c91720da3c636fb74cb749c5f8747ae884c1d76dbeed4b845f5a199ef1a55258` |
+| `objects/objs0-2.dat` | `e1af6bdf050608d7c1832700826bece72ca592abdff3ee9c2138c50ed8a8607d` |
+| `objects/shapes.dat` | `ae1188129d84c266d91a1e9e75d960e99e80cdfd573f85d524742e970a0b2849` |
+| `levels/constant.dat` | `e905e513c798171d5540082565b8addc9f54e5851006b56e8d1976687ba42f24` |
+
+The check supplies one follower and the Shaman in an on-foot roster.
+It loads the original model and animation tables, sets the formation
+and footprint isolation flags at 00895da4 to 0x50000, and checks both
+settings of bit 0x100000 at 00895da8. It calls 004aab80 with action
+0xc1. The real 00479cf0 emits command 0x82. Passing its packet at
+00897997 to 0043e8e0 reaches 00443b40. No replacement packet or
+intercepted command handlers are used.
+
+Across 100 submissions for models 2–6, selecting a follower creates or
+replaces order 30 targeting the Shaman. Without a selected follower,
+neither an empty roster of guards nor a queued but unadopted order calls
+the release helpers. After 004d42a0 sets state 10 and status 30,
+the same input reaches 00433490 and 00436ca0 and clears the reference.
+The check observes no calls to the seven listed notice functions,
+0048a050, 0047a550, 004edbd0 or 004fca00 during these commands.
+It also rejects any write to the 45 notification slots at 00683b92.
+This is evidence for immediate requests only. Later turns, sound mixing,
+rendering, passenger behavior, multiple-follower list order and the full
+key binding path are outside the probe.
+
+The shipped `app/page.tsx` key handler routes a fresh G to
+`guardShaman` in `app/live-command.ts`. Ordinary assignments and releases
+retain the accessible order announcement. An empty command preserves
+current feedback and its expiry, including when a busy owner prevents
+release. Selected unsupported owners keep their previous behavior.
+The browser still uses its default selection policy for this command.
+
+With the local render harness, run `scripts/local-render/guard-feedback.mjs`
+for a real Mission 1 selection, Shift and repeat, shared order, paused
+pending input, adoption and release. `compact-status-pause.mjs` exercises
+a rejected Hut placement under both pixel densities, Pause, menu
+ownership and checkpoint load. The compact Mission 2 test in
+`scripts/tutorial-browser/m2-pointer-f8.mjs` opens a current-format
+test checkpoint, makes the same refusal and checks that fresh and
+ignored key presses leave it intact before restoring message 641.
+The checkpoint setup is separate from campaign progression.
