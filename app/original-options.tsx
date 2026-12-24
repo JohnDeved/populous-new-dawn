@@ -29,6 +29,14 @@ const categories = ['Game', 'Sound', 'Graphics'] as const
 type Category = (typeof categories)[number] | 'Direct3D'
 type TextState = 'normal' | 'highlight' | 'low'
 const fontBanks = { normal: 'feft33we', highlight: 'fehi33we', low: 'felo33we' } as const
+// Browser-only copy. The frontend and its indexed shadows share the same rows.
+const helpTitle = { text: 'Browser compatibility and help', x: 320, y: 139 }
+const helpLines = [
+  { text: 'In-game HUD size, camera controls', x: 320, y: 199 },
+  { text: 'and help are available from the', x: 320, y: 229 },
+  { text: 'battlefield menu.', x: 320, y: 259 },
+]
+const helpBack = { text: 'Back to Options', x: 320, y: 450 }
 // Native no-gamma row layout. These have no proven browser settings adapters.
 const unavailableRows: Partial<Record<Category, FrontendTextRow[]>> = {
   Graphics: [
@@ -140,16 +148,21 @@ export function OriginalOptions({
         x: 320,
         y: 199,
       },
-      { id: 'staySelected', text: `Stay Selected : <${staySelected ? 'Yes' : 'No'}>`, x: 320, y: 229 },
+      {
+        id: 'staySelected',
+        text: `Stay Selected : <${staySelected ? 'Yes' : 'No'}>`,
+        x: 320,
+        y: 229,
+      },
       { id: 'autocastSpell', text: 'Autocast Spell : <Unavailable>', x: 320, y: 259 },
-      { id: 'compatibility', text: 'Browser compatibility and help', x: 320, y: 289 },
+      { id: 'compatibility', text: helpTitle.text, x: 320, y: 289 },
     ],
     [gamePreferences.rotation, gamePreferences.flipRotation, staySelected]
   )
   const rows = useMemo<FrontendTextRow[]>(
     () =>
       browser
-        ? []
+        ? [helpTitle, ...helpLines, helpBack]
         : [
             ...categories.map((text, index) => ({ text, x: 170 + 150 * index, y: 420 })),
             { text: 'Back', x: 320, y: 454 },
@@ -300,17 +313,44 @@ export function OriginalOptions({
       className={styles.options}
     >
       {browser ? (
-        <section className={styles.compatibility} aria-label="Browser compatibility and help">
-          <h2 tabIndex={-1} data-browser-help-heading>
-            Browser compatibility and help
+        <section className={styles.compatibility} aria-label={helpTitle.text}>
+          <h2
+            tabIndex={-1}
+            data-browser-help-heading
+            aria-label={helpTitle.text}
+            style={skin === 'frontend' ? { top: helpTitle.y } : undefined}
+          >
+            {label(helpTitle.text, true)}
           </h2>
           {compatibility ?? (
             <p>
-              In-game HUD size, camera controls and help are available from the battlefield menu.
+              <span className={styles.visuallyHidden}>
+                {helpLines.map(row => row.text).join(' ')}
+              </span>
+              {helpLines.map(row => (
+                <span
+                  key={row.text}
+                  aria-hidden="true"
+                  className={styles.helpLine}
+                  style={{ top: row.y }}
+                >
+                  {label(row.text)}
+                </span>
+              ))}
             </p>
           )}
-          <button onClick={returnFromBrowser} data-return-options>
-            Back to Options
+          <button
+            type="button"
+            data-return-options
+            aria-label={helpBack.text}
+            style={skin === 'frontend' ? { top: helpBack.y } : undefined}
+            onPointerEnter={() => setHighlight(helpBack.text)}
+            onPointerLeave={() => setHighlight(null)}
+            onFocus={() => setHighlight(helpBack.text)}
+            onBlur={() => setHighlight(null)}
+            onClick={returnFromBrowser}
+          >
+            {label(helpBack.text)}
           </button>
         </section>
       ) : (
