@@ -251,7 +251,8 @@ test('a check-in shows a release and successor across pages with the same curren
   const output = formatSnapshot(next, 'B')
   assert.match(output, /Partial history after comment 99/)
   assert.match(output, /live issue body/)
-  assert.doesNotMatch(output, /Earlier discussion|Read through here|\x1b/)
+  assert.doesNotMatch(output, /Earlier discussion|Read through here/)
+  assert.ok(!output.includes('\x1b'))
   assert.match(output, /RELEASE 98.*abc123/)
   assert.match(output, /Vote on #44/)
   assert.deepEqual(
