@@ -54,6 +54,7 @@ import {
   cancelInteraction,
   tell,
   guardShaman,
+  ordinaryCaptiveBlastBlocked,
   scatterSelected,
   releasePlayerPatrols,
   resetGuardPostChain,
@@ -856,7 +857,7 @@ export default function Home() {
       const s =
         !e.code.startsWith('Numpad') &&
         SPELLS.find(s => s.key === e.key && spellHudVisibility(world, s) === 'visible')
-      if (s && !e.repeat) {
+      if (s && !e.repeat && !ordinaryCaptiveBlastBlocked(world, s.id)) {
         store.change(w => {
           w.mode = w.mode === s.id ? null : s.id
         })
@@ -1883,7 +1884,7 @@ export default function Home() {
                     progress: world.manaTribes[player].spellProgress[s.model],
                   })
                 const chooseSpell = () => {
-                  if (!interactive) return
+                  if (!interactive || ordinaryCaptiveBlastBlocked(world, s.id)) return
                   store.change(w => {
                     w.mode = w.mode === s.id ? null : s.id
                   })

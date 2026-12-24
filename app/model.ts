@@ -35,6 +35,7 @@ export {
   entrance,
   findPath,
   guardShaman,
+  ordinaryCaptiveBlastBlocked,
   placeBuilding,
   scatterSelected,
   releasePlayerPatrols,
