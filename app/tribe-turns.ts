@@ -2,7 +2,7 @@ import { stepTribeCastCooldown, type TribeCasting } from './spell-casting.ts'
 import { teamForTribe, type World } from './world-types.ts'
 import { nativePersonModel } from './live-combat.ts'
 import { createLivePerson, initializeLiveCelebration } from './live-people.ts'
-import { releaseTasks } from './world-tasks.ts'
+import { releaseTasks, removeLivePerson } from './world-tasks.ts'
 import { cleanupDefeatedTribe } from './campaign-runtime.ts'
 import { revealAllExploredLand } from './terrain-exploration.ts'
 
@@ -203,6 +203,7 @@ export function stepOutcome(w: World) {
           previousState: unit.native?.previousState ?? 0,
           flags2: unit.native?.flags2 ?? (unit.inside === null ? 0 : 0x800000),
           flags3: unit.native?.flags3 ?? 0,
+          flags4,
           hp: Math.round(unit.hp * 20),
         }
       })
@@ -239,7 +240,13 @@ export function stepOutcome(w: World) {
       p.unit.hp -= amount / 20
     },
     // Persistent campaign saves and network result delivery remain unported.
-    defeat: id => cleanupDefeatedTribe(w, id),
+    defeat: id => {
+      cleanupDefeatedTribe(w, id)
+      // 0041b8b0 retires ghosts before object work. Walk the outcome snapshot
+      // because immediate removal unlinks each person from the live roster.
+      for (const { unit, flags4 } of tribes[id].people)
+        if (flags4 & 0x800) removeLivePerson(w, unit)
+    },
     initPerson: p => initializeLiveCelebration(w, p.unit),
     networkResult: () => {},
   })

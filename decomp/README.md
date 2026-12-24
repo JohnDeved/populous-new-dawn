@@ -1127,6 +1127,9 @@ feeds defeat timers back into the tribe processor. Browser followers still adapt
 native registration/counts; native celebration, collapsing defeated buildings,
 end-camera playback and post-result simulation remain unfinished.
 
+See [defeated Ghost Army followers](research/defeated-ghosts.md) for the
+separate count, outcome and immediate person removal checks.
+
 Reviewed `004860c0` evidence proves that campaign victory stores an in-memory
 per-level snapshot but does not request a screen or level load. The browser result
 screen now exposes the equivalent player boundary and starts a fresh Mission 2
