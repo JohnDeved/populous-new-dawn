@@ -10,6 +10,7 @@ import { finishMissionIntroduction, smoke } from '../scripts/local-render/harnes
 // observations separately so a premature return or a click under a modal fails.
 function entry(mission, frames, clickError, dispatch) {
   const inputs = []
+  const rejectedSkips = new WeakMap()
   const listeners = new Map()
   let context,
     clock = 0,
@@ -137,10 +138,17 @@ function entry(mission, frames, clickError, dispatch) {
   }
   return {
     inputs,
+    rejectedSkips,
     async run(signal) {
       let result
       try {
-        result = await finishMissionIntroduction(page, mission, signal, errors.TimeoutError)
+        result = await finishMissionIntroduction(
+          page,
+          mission,
+          signal,
+          errors.TimeoutError,
+          rejectedSkips
+        )
       } finally {
         assert.equal(listeners.size, 0)
         assert.equal(observing, false)
@@ -163,6 +171,7 @@ test('a late Skip confirmation needs an in-budget trusted transition and real un
     skipTimeout: { turn: 86, elapsedMs: 640, before: 21, after: 93 },
   })
   assert.deepEqual(scenario.inputs, [[1, 'Skip']])
+  assert.equal(scenario.rejectedSkips.has(timeout), false)
   const warmup = entry(1, [flying, {}], timeout, { warmup: 1, flags: 20 })
   assert.equal((await warmup.run()).skipTimeout.after, 20)
   await assert.rejects(entry(1, [flying, { mask: 64 }], timeout, {}).run(), /Wait exhausted/)
@@ -172,35 +181,46 @@ test('a late Skip confirmation needs an in-budget trusted transition and real un
   })
   await assert.rejects(cancelled.run(controller.signal), /Stopped during Skip/)
   assert.deepEqual(cancelled.inputs, [[1, 'Skip']])
+  assert.equal(cancelled.rejectedSkips.has(timeout), false)
 })
 
 test('uncertain, blocked, stale and late Skip inputs fail without retry', async () => {
-  for (const dispatch of [
-    undefined,
-    { blocked: true },
-    { trusted: false },
-    { button: 2 },
-    { other: true },
-    { flags: 21 },
-    { flags: 20 },
-    { replaced: true },
-    { modal: true },
-    { pending: 2 },
-    { pending: 0x20000 },
-    { ms: 2500 },
-    { ms: 2501 },
-    { prevented: true },
-    { duplicate: true },
-    { warmup: 1 },
-    { pointerType: '' },
+  for (const [dispatch, observedTargetClicks, confirmedElapsedMs = null] of [
+    [undefined, 0],
+    [{ blocked: true }, 1],
+    [{ trusted: false }, 1],
+    [{ button: 2 }, 1],
+    [{ other: true }, 0],
+    [{ flags: 21 }, 1],
+    [{ flags: 20 }, 1],
+    [{ replaced: true }, 1],
+    [{ modal: true }, 1],
+    [{ pending: 2 }, 1],
+    [{ pending: 0x20000 }, 1],
+    [{ ms: 2500 }, 1, 2500],
+    [{ ms: 2501 }, 1, 2501],
+    [{ prevented: true }, 1],
+    [{ duplicate: true }, 2],
+    [{ warmup: 1 }, 1],
+    [{ pointerType: '' }, 1],
   ]) {
     const timeout = new errors.TimeoutError('unconfirmed Skip')
+    const stack = timeout.stack
     const scenario = entry(1, [flying, {}], timeout, dispatch)
     await assert.rejects(scenario.run(), error => error === timeout)
+    assert.equal(timeout.stack, stack)
+    assert.deepEqual(scenario.rejectedSkips.get(timeout), {
+      mission: 1,
+      observedTargetClicks,
+      timeoutMs: 2500,
+      confirmedElapsedMs,
+    })
     assert.deepEqual(scenario.inputs, [[1, 'Skip']])
   }
   const failure = Object.assign(new Error('unrelated'), { name: 'TimeoutError' })
-  await assert.rejects(entry(1, [flying, {}], failure, {}).run(), error => error === failure)
+  const unrelated = entry(1, [flying, {}], failure, {})
+  await assert.rejects(unrelated.run(), error => error === failure)
+  assert.equal(unrelated.rejectedSkips.has(failure), false)
 })
 
 test('a pending or open box owns Skip, including a notice during the final camera blend', async () => {

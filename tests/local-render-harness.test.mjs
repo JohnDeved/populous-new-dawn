@@ -397,6 +397,8 @@ test('CLI rejects every Fetch-blocked nonprivileged port and preserves allowed d
     assert.equal(parseOptions(['--port', String(port)]).port, port)
 })
 
+class FixtureTimeout extends Error {}
+
 async function startupFixture({
   port = 4188,
   timeout = 120000,
@@ -414,6 +416,7 @@ async function startupFixture({
   phaseTimings,
   phaseDurations = {},
   phaseFailure,
+  runScenario,
 } = {}) {
   const calls = {
       mkdir: 0,
@@ -494,10 +497,11 @@ async function startupFixture({
     step('launch')
     return browser
   }
-  const scenario = async () => {
+  const scenario = async context => {
     calls.scenario++
     controls.events.push('scenario')
     step('scenario')
+    if (runScenario) return runScenario(context, step)
     return { reached: true }
   }
   let source = readFileSync(new URL('../scripts/local-render/harness.mjs', import.meta.url), 'utf8')
@@ -521,6 +525,7 @@ async function startupFixture({
   const require = name =>
     name === '@playwright/test'
       ? {
+          errors: { TimeoutError: FixtureTimeout },
           chromium: {
             launch,
             launchPersistentContext: async () => {
@@ -671,11 +676,77 @@ function assertOwnedStartupCleanup(result) {
   assert.equal(result.process.listenerCount('SIGINT') + result.process.listenerCount('SIGTERM'), 0)
 }
 
+test('only a terminal Skip timeout keeps its observation and reduced budget', async () => {
+  for (const mode of ['timeout', 'other', 'observation', 'cleanup']) {
+    const failure = Object.freeze(new FixtureTimeout('Skip timed out'))
+    let attempts = 0
+    let disposed = 0
+    const result = await startupFixture({
+      phaseDurations: { opening: 44000 },
+      phaseFailure: mode === 'cleanup' ? 'close' : undefined,
+      async runScenario({ page, openMission }, step) {
+        page.keyboard = { press: key => assert.equal(key, 'Enter') }
+        page.getByRole = (role, { name }) => {
+          if (role === 'dialog') return { isVisible: () => false }
+          if (name === 'Mission 1') return { isVisible: () => true, focus() {} }
+          assert.match('Skip introduction', name)
+          return {
+            click({ timeout }) {
+              attempts++
+              assert.equal(timeout, 1000)
+              throw failure
+            },
+          }
+        }
+        page.waitForFunction = () => ({ jsonValue: () => 'skip', dispose() {} })
+        page.evaluateHandle = () => {
+          step('opening')
+          return {
+            evaluate() {
+              if (mode === 'observation') throw Error('Readout failed')
+              return { count: 1, delivery: { elapsedMs: 1000 } }
+            },
+            dispose() {
+              disposed++
+            },
+          }
+        }
+        try {
+          await openMission(1)
+        } catch (error) {
+          if (mode === 'other') throw new FixtureTimeout('Different timeout')
+          throw error
+        }
+      },
+    })
+    assert.equal(attempts, 1)
+    assert.equal(disposed, 1)
+    assert.equal(result.persisted.status, 'failed')
+    assert.equal(Object.hasOwn(result.persisted, 'result'), false)
+    if (mode === 'timeout') {
+      assert.equal(result.persisted.failure, failure.stack)
+      assert.deepEqual(result.persisted.skipFailure, {
+        mission: 1,
+        observedTargetClicks: 1,
+        timeoutMs: 1000,
+        confirmedElapsedMs: 1000,
+      })
+    } else {
+      assert.equal(Object.hasOwn(result.persisted, 'skipFailure'), false)
+      if (mode === 'other') assert.match(result.persisted.failure, /Different timeout/)
+      if (mode === 'observation') assert.match(result.persisted.failure, /Readout failed/)
+      if (mode === 'cleanup') assert.match(result.persisted.failure, /Supplied close failure/)
+    }
+    assertOwnedStartupCleanup(result)
+  }
+})
+
 test('phase diagnostics are absent and never read the clock unless opted in', async () => {
   for (const phaseTimings of [undefined, false]) {
     const result = await startupFixture({ phaseTimings })
     assert.equal(result.failure, undefined)
     assert.equal(Object.hasOwn(result.persisted, 'phaseTimings'), false)
+    assert.equal(Object.hasOwn(result.persisted, 'skipFailure'), false)
     assert.equal(result.calls.clockReads, 0)
     assertOwnedStartupCleanup(result)
   }
