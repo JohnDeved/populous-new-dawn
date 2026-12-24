@@ -954,6 +954,212 @@ test('plan handles cross-cutting edits, renames, deletions, untracked and unsafe
     assert.throws(() => planChanges(repo, { base: '--help' }), /Unsafe base ref/)
   }))
 
+const commitAll = (repo, message) => {
+  run(repo, 'git', 'add', '-A')
+  run(repo, 'git', 'commit', '-qm', message)
+  return run(repo, 'git', 'rev-parse', 'HEAD').trim()
+}
+
+const compareSteps = (repo, base, head) =>
+  orchestrationMain(['plan-union', '--base', base, '--head', head], repo)
+
+test('plan-union routes each actual step using the final registry and keeps both rename endpoints', () =>
+  withRepo(repo => {
+    const base = run(repo, 'git', 'rev-parse', 'HEAD').trim()
+    const old = 'misc/old name.txt'
+    const moved = 'misc/new\tname.txt'
+    renameSync(join(repo, old), join(repo, moved))
+    appendFileSync(join(repo, 'app/shared.ts'), '// one\n')
+    const first = commitAll(repo, 'rename and edit')
+    const manifest = JSON.parse(readFileSync(join(repo, 'engineering/checks.json')))
+    manifest.checks[0].triggerPaths = [old, moved]
+    put(repo, 'engineering/checks.json', manifest)
+    appendFileSync(join(repo, 'app/shared.ts'), '// two\n')
+    const head = commitAll(repo, 'add triggers for earlier paths')
+    const ordinary = planChanges(repo, { base })
+    const before = readFileSync(join(repo, '.git/index'))
+    const report = compareSteps(repo, base, head)
+    assert.equal(report.matches, true)
+    assert.equal(report.executesChecks, false)
+    assert.equal(report.finalGate, false)
+    assert.equal(report.tree, run(repo, 'git', 'rev-parse', 'HEAD^{tree}').trim())
+    assert.deepEqual(
+      report.steps.map(step => step.commit),
+      [first, head]
+    )
+    assert.deepEqual(report.steps[0].parents, [base])
+    assert.deepEqual(report.overlaps, [{ path: 'app/shared.ts', commits: [first, head] }])
+    const original = report.steps[0]
+    assert.deepEqual(
+      original.changes.filter(x => x.status === 'R100').map(x => [x.endpoint, x.path]),
+      [
+        ['from', old],
+        ['to', moved],
+      ]
+    )
+    assert.deepEqual(original.checks.find(c => c.id === 'portable').reasons, [
+      'explicit check trigger changed: ' + moved,
+      'explicit check trigger changed: ' + old,
+      'selection path changed: app/shared.ts',
+    ])
+    assert.deepEqual(report.full.unknownPaths, ordinary.unknownPaths)
+    assert.deepEqual(report.full.affectedSubsystems, ordinary.affectedSubsystems)
+    assert.deepEqual(
+      report.full.checks,
+      ordinary.checks.map(({ id, command, reasons }) => ({ id, command, reasons }))
+    )
+    assert.deepEqual(compareSteps(repo, base, head), report)
+    assert.deepEqual(readFileSync(join(repo, '.git/index')), before)
+    assert.deepEqual(planChanges(repo, { base }), ordinary)
+  }))
+
+test('plan-union reports a cancelled edit and the intermediate name after a deletion', () =>
+  withRepo(repo => {
+    const cli = 'scripts/orchestration/cli.mjs'
+    for (const file of [
+      'cli',
+      'dependency-profile',
+      'research-evidence',
+      'review-bundle',
+      'receipt-streams',
+    ]) {
+      const path = 'scripts/orchestration/' + file + '.mjs'
+      put(repo, path, readFileSync(join(ROOT, path), 'utf8'))
+    }
+    const base = commitAll(repo, 'include CLI')
+    const old = 'misc/old name.txt'
+    const moved = 'misc/intermediate name.txt'
+    const original = readFileSync(join(repo, 'app/a.ts'), 'utf8')
+    run(repo, 'git', 'mv', old, moved)
+    appendFileSync(join(repo, 'app/a.ts'), '// temporary\n')
+    const first = commitAll(repo, 'change and rename')
+    const execute = head =>
+      spawnSync(process.execPath, [cli, 'plan-union', '--base', base, '--head', head], {
+        cwd: repo,
+        encoding: 'utf8',
+      })
+    assert.equal(execute(first).status, 0)
+    rmSync(join(repo, moved))
+    put(repo, 'app/a.ts', original)
+    const head = commitAll(repo, 'cancel the edit and delete the renamed file')
+    const result = execute(head)
+    assert.equal(result.status, 1)
+    assert.equal(result.stderr, '')
+    const comparison = JSON.parse(result.stdout)
+    assert.equal(comparison.matches, false)
+    assert.deepEqual(comparison.onlyInFull, [])
+    assert.deepEqual(
+      comparison.full.changes.map(c => c.path),
+      [old]
+    )
+    const extras = field => comparison.onlyInSteps.filter(x => x.field === field).map(x => x.value)
+    assert.deepEqual(extras('paths'), ['app/a.ts', moved])
+    assert.deepEqual(extras('unknownPaths'), [moved])
+    assert.deepEqual(extras('affectedSubsystems'), ['selection'])
+    assert.deepEqual(extras('checkIds'), ['native', 'portable', 'production-build'])
+    assert.deepEqual(extras('commands').find(x => x.id === 'portable').command, [
+      'node',
+      '--test',
+      'tests/a.test.mjs',
+    ])
+    assert.deepEqual(
+      extras('reasons').filter(x => x.id === 'portable'),
+      [{ id: 'portable', reason: 'selection path changed: app/a.ts' }]
+    )
+    assert.equal(comparison.steps[1].changes.find(c => c.path === moved).status, 'D')
+  }))
+
+test('plan-union records a main update separately and keeps earlier steps in order', () =>
+  withRepo(repo => {
+    const fork = run(repo, 'git', 'rev-parse', 'HEAD').trim()
+    put(repo, 'misc/incoming', 'from main')
+    const base = commitAll(repo, 'advance main')
+    run(repo, 'git', 'switch', '-qc', 'group', fork)
+    put(repo, 'misc/first', 'early')
+    const first = commitAll(repo, 'start group')
+    run(repo, 'git', 'merge', '-q', '--no-ff', '-m', 'carry main', base)
+    put(repo, 'misc/second', 'late')
+    const head = commitAll(repo, 'finish group')
+    const report = compareSteps(repo, base, head)
+    const update = report.steps[1]
+    assert.equal(report.matches, true)
+    assert.deepEqual(
+      report.steps.map(x => x.kind),
+      ['change', 'base-update', 'change']
+    )
+    assert.deepEqual(update.parents, [first, base])
+    assert.deepEqual(update.forks, [fork])
+    assert.deepEqual(
+      update.changes.map(x => x.path),
+      ['misc/incoming']
+    )
+    assert.deepEqual(update.reviewPaths, [])
+    assert.deepEqual(report.full.unknownPaths, ['misc/first', 'misc/second'])
+    assert.deepEqual(report.steps[2].parents, [update.commit])
+  }))
+
+test('plan-union exposes a conflicted base resolution and changes introduced only there', () =>
+  withRepo(repo => {
+    const fork = run(repo, 'git', 'rev-parse', 'HEAD').trim()
+    const file = 'misc/old name.txt'
+    put(repo, file, 'main\n')
+    const base = commitAll(repo, 'incoming change')
+    run(repo, 'git', 'switch', '-qc', 'group', fork)
+    put(repo, file, 'local\n')
+    commitAll(repo, 'local change')
+    const conflict = spawnSync('git', ['merge', '--no-commit', '--no-ff', base], { cwd: repo })
+    assert.equal(conflict.status, 1)
+    assert.ok(run(repo, 'git', 'ls-files', '-u', '--', file))
+    put(repo, file, 'resolution\n')
+    put(repo, 'misc/extra', 'introduced in resolution\n')
+    const report = compareSteps(repo, base, commitAll(repo, 'resolve'))
+    assert.equal(report.matches, false)
+    assert.deepEqual(report.steps[1].reviewPaths, ['misc/extra', file])
+    assert.deepEqual(report.onlyInSteps, [])
+    assert.deepEqual(
+      report.onlyInFull.filter(v => v.field === 'paths'),
+      [{ field: 'paths', value: 'misc/extra' }]
+    )
+    assert.ok(
+      report.onlyInFull.some(v => v.field === 'reasons' && v.value.id === 'repository-check')
+    )
+  }))
+
+test('plan-union requires full ancestry, pinned revisions and a clean, visible index', () =>
+  withRepo(repo => {
+    const fork = run(repo, 'git', 'rev-parse', 'HEAD').trim()
+    put(repo, 'misc/advance', 'advance')
+    const base = commitAll(repo, 'advance')
+    put(repo, 'misc/nested', 'nested')
+    const nested = commitAll(repo, 'advance again')
+    run(repo, 'git', 'switch', '-qc', 'group', fork)
+    put(repo, 'misc/local', 'local')
+    const earlier = commitAll(repo, 'group')
+    assert.throws(() => compareSteps(repo, base, earlier), /ancestor/)
+    run(repo, 'git', 'merge', '-q', '--no-ff', '-m', 'indirect update', nested)
+    const head = run(repo, 'git', 'rev-parse', 'HEAD').trim()
+    assert.throws(() => compareSteps(repo, base, head), /one exact base update/)
+    assert.throws(() => compareSteps(repo, fork.slice(0, 8), head), /distinct full/)
+    assert.throws(() => compareSteps(repo, fork, head.slice(0, 8)), /distinct full/)
+    assert.throws(() => compareSteps(repo, head, head), /distinct full/)
+    assert.throws(() => compareSteps(repo, fork, earlier), /checkout of --head/)
+    assert.throws(
+      () => orchestrationMain(['plan-union', '--output', 'write.json'], repo),
+      /Unknown plan-union option/
+    )
+    assert.equal(compareSteps(repo, fork, head).matches, true)
+    put(repo, 'misc/new', 'untracked')
+    assert.throws(() => compareSteps(repo, fork, head), /clean checkout/)
+    run(repo, 'git', 'add', 'misc/new')
+    assert.throws(() => compareSteps(repo, fork, head), /clean checkout/)
+    const final = commitAll(repo, 'new file')
+    appendFileSync(join(repo, 'misc/new'), 'dirty')
+    assert.throws(() => compareSteps(repo, fork, final), /clean checkout/)
+    put(repo, 'misc/new', 'untracked')
+    run(repo, 'git', 'update-index', '--skip-worktree', 'misc/new')
+    assert.throws(() => compareSteps(repo, fork, final), /fully visible index/)
+  }))
+
 // Exercise the real source-owner trigger list against both narrow and conservative
 // fixture routing. Adding a cheap check must not remove gates or broaden feedback.
 test('protected held-drag owners add the cheap regression without changing existing routing', () =>

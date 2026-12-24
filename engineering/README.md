@@ -147,6 +147,27 @@ There is no mandatory Local Dev binding, source-release handshake, delivery-cloc
 ledger, separate reviewer chat, or browser-driven worker watcher. Use the executor's
 normal task controls and report useful results directly to the parent.
 
+## Compare plans on the merge bus
+
+The optional merge bus comparison reads one clean checkout with full history.
+Use the full commit IDs for the main base and the checked-out assembly head.
+
+```sh
+node scripts/orchestration/cli.mjs plan-union --base <base-commit> --head <head-commit>
+```
+
+It routes each first-parent change through the final manifests and compares
+paths, subsystems, unknown paths, check IDs, command arguments and reasons
+with the full diff. Both rename endpoints count. Repeated paths appear under
+`overlaps`. A path reverted away from the final diff still appears under
+`onlyInSteps`. Differences exit nonzero. Inspect each `base-update` separately,
+especially its `reviewPaths`. Only a second parent equal to the exact base
+is set aside. Earlier base updates can therefore explain differences.
+
+A match describes routing only. A step may combine several contributions.
+Review original commits, patches, merge resolutions, live holds and workflow
+coverage separately. This diagnostic runs no checks and grants no clearance.
+
 ## Fast feedback and full verification
 
 Use `pnpm run test:focus tests/example.test.mjs` while editing. It accepts exact,
