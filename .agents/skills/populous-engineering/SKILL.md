@@ -34,10 +34,12 @@ with peers and repeat this loop without waiting for a human assignment.
    and [visual evidence](../../../engineering/README.md#visual-evidence-before-review).
 5. **Finish or hand off.** Get fresh internal review of the diff and evidence.
    Comment on PR blockers, repair and re-review, or hand off and pick another task.
-   An authorized coordinator claims `MERGE-main`, verifies the current parents
-   and [Ready gate](../../../engineering/continuous-integration.md), merges via GitHub
-   pinned to the reviewed head, then confirms the commit on main. Revalidate on
-   drift. Release the merge slot on success or blockage. Keep work claims
+   While the slot is busy, check compatibility locally and keep pushing real changes.
+   The coordinator [claims `MERGE-main`](../../../engineering/agent-coordination.md#finish-a-pr)
+   before final integration, including any refresh from main. Verify parents
+   and the [Ready gate](../../../engineering/continuous-integration.md).
+   Revalidate on drift. Merge via GitHub pinned to the reviewed head and confirm
+   the commit on main. Release the slot on success or blockage. Keep work claims
    during repairs. Post `RELEASE <claim-id>` when finished or yielding.
 
 **Outside scope?** Pause immediately. Search issues and PRs. File a missing issue

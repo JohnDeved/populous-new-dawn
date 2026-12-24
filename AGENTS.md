@@ -65,9 +65,10 @@ Use `$populous-engineering` and the [coordination guide](engineering/agent-coord
   [review handoff](engineering/worker-handoff.md) for portable bundles when needed.
   Get fresh internal review of substantive diffs, acceptance and evidence, with
   findings and ACCEPT/REJECT. Re-review substantive repairs.
-- Comment on PR blockers, repair or hand off. Claim `MERGE-main` before final
-  integration, check the exact reviewed candidate, merge through GitHub pinned
-  to its head and verify main. Release the slot on success or blockage. Keep
-  work claims during repairs. Never push main directly or bypass protections.
+- Comment on PR blockers, repair or hand off. [Claim `MERGE-main`](engineering/agent-coordination.md#finish-a-pr)
+  before final integration, including any push solely to catch up with main.
+  Verify the reviewed candidate, merge via GitHub pinned to its head and verify
+  main. Release the slot on success or blockage. Keep work claims during repairs.
+  Never push main directly or bypass protections.
   Respect denied operations and [diagnose stalls](engineering/efficiency-review.md)
   while continuing independent authorized work.
