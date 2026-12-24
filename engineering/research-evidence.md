@@ -5,6 +5,24 @@ ledger, native execution provider, evidence signer, cache or parity measurement.
 Keep full diff review and source-bound raw receipts. The author supplies a finite
 mapping; a reviewer judges its meaning. A hash proves byte identity, not truth.
 
+## Review assessment edits without a status change
+
+Run `node scripts/function-progress.mjs --edits OLD NEW` with two distinct
+commits in ancestor order. The read-only JSON report identifies the exact
+revisions, inventory and ledger digests. Each assessed address that kept its
+status and has an edit appears once, in address order.
+
+- `changedFields` names changes to scope, sources, evidence, limits or the
+  declared implementation revision. Adding or removing a repeated reference
+  counts as a content change.
+- `reorderedFields` names source or evidence lists whose order alone changed.
+  Reformatting the ledger or sorting its rows produces no edits.
+
+For example, `node scripts/function-progress.mjs --edits 47496186a9fd 602620ff4833`
+shows one partial row with revised scope, evidence and limits. Read the
+underlying diff to judge those edits. This view awards no credit. Use
+`--compare OLD NEW` for status transitions, inventory changes and credits.
+
 ## Hash-linked function navigation
 
 A version-1 JSON packet contains:

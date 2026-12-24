@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { compareSnapshots, makeSnapshot } from '../scripts/function-progress.mjs'
+import { assessmentEdits, compareSnapshots, makeSnapshot } from '../scripts/function-progress.mjs'
 
 const original = 'a'.repeat(64)
 const fileDigest = 'b'.repeat(64)
@@ -50,6 +50,66 @@ test('diff records reopening and removing unsupported assessment without claimin
   ])
 })
 
+test('assessment edits distinguish repeated references, content and ordering without mutation', () => {
+  const partial = {
+    ...entry('00400001', 'partial'),
+    sources: ['app/a.ts', 'app/b.ts', 'app/a.ts'],
+    evidence: ['decomp/a.md', 'tests/a.mjs', 'decomp/a.md'],
+  }
+  const implemented = entry('00400002')
+  const missing = { ...entry('00400003', 'missing'), evidence: ['decomp/a.md', 'decomp/b.md'] }
+  const addresses = [missing.address, implemented.address, partial.address]
+  const before = caps(addresses, [missing, partial, implemented])
+  const after = caps(addresses, [
+    { ...implemented, implementationRevision: '1'.repeat(40) },
+    { ...missing, evidence: missing.evidence.toReversed() },
+    {
+      ...partial,
+      scope: 'Revised scope',
+      sources: ['app/a.ts', 'app/a.ts', 'app/b.ts'],
+      evidence: ['tests/a.mjs', 'decomp/a.md'],
+      limits: 'Revised limits',
+    },
+  ])
+  const originals = structuredClone([before, after])
+  assert.deepEqual(assessmentEdits(before, after).edits, [
+    {
+      address: partial.address,
+      status: 'partial',
+      changedFields: ['scope', 'evidence', 'limits'],
+      reorderedFields: ['sources'],
+    },
+    {
+      address: implemented.address,
+      status: 'implemented',
+      changedFields: ['implementationRevision'],
+      reorderedFields: [],
+    },
+    {
+      address: missing.address,
+      status: 'missing',
+      changedFields: [],
+      reorderedFields: ['evidence'],
+    },
+  ])
+  assert.deepEqual([before, after], originals)
+})
+
+test('assessment edits exclude transitions, inventory changes and reordered ledger rows', () => {
+  const [a, b, c, d, e] = ['00400001', '00400002', '00400003', '00400004', '00400005']
+  const rows = [entry(a), entry(b, 'partial'), entry(c, 'missing')]
+  const before = caps([a, b, c, d], rows)
+  const reordered = caps([a, b, c, d], rows.toReversed())
+  assert.notEqual(before.ledgerSha256, reordered.ledgerSha256)
+  assert.deepEqual(assessmentEdits(before, reordered).edits, [])
+  // a becomes partial, b becomes unassessed, c leaves the inventory,
+  // d gets its first assessment and e joins the inventory.
+  const after = caps([a, b, d, e], [entry(a, 'partial'), entry(d), entry(e)])
+  assert.deepEqual(assessmentEdits(before, after).edits, [])
+  const other = caps([a], [entry(a)], { executableSha256: 'c'.repeat(64) })
+  assert.throws(() => assessmentEdits(before, other), /different original executables/)
+})
+
 test('mixed executable identities fail closed', () => {
   assert.throws(() => compareSnapshots(caps(['00400001'], []),
     caps(['00400001'], [], { executableSha256: 'c'.repeat(64) })), /different original executables/)
@@ -79,7 +139,12 @@ test('checked-in report is current and every assessed address links to existing 
 
 test('exact revision modes reject empty refs rather than reading the worktree', () => {
   const cli = fileURLToPath(new URL('../scripts/function-progress.mjs', import.meta.url))
-  for (const args of [['--json', '--revision', ''], ['--compare', '', 'HEAD']]) {
+  for (const args of [
+    ['--json', '--revision', ''],
+    ['--compare', '', 'HEAD'],
+    ['--edits', '', 'HEAD'],
+    ['--edits', 'HEAD', ''],
+  ]) {
     const result = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' })
     assert.equal(result.status, 1)
     assert.match(result.stderr, /Invalid Git revision/)
@@ -171,4 +236,52 @@ test('Git history distinguishes new code, backfills, other-path changes, and den
   assert.equal(first.beforeRevision, older)
   assert.equal(second.afterRevision, latest)
   assert.match(run('--compare', latest, older).stderr, /ancestor order/)
+
+  // An assessment edit can leave every count and credit unchanged.
+  inventory(['00400001', '00400002', '00400003'])
+  const edited = {
+    ...entry('00400001'),
+    implementationRevision: older,
+    evidence: ['decomp/test.md', 'tests/new.test.mjs'],
+  }
+  ledger([
+    edited,
+    { ...entry('00400002'), implementationRevision: newerCode },
+    { ...entry('00400003'), implementationRevision: wrongPath },
+  ])
+  const updated = commit('Add evidence to an existing assessment')
+  const comparison = JSON.parse(run('--compare', assessment, updated).stdout)
+  assert.deepEqual(comparison.transitions, [])
+  assert.deepEqual(comparison.implementationCredits.entries, [])
+  const edits = run('--edits', assessment, updated)
+  assert.equal(edits.status, 0, edits.stderr)
+  const report = JSON.parse(edits.stdout)
+  assert.equal(report.schema, 1)
+  assert.equal(report.beforeRevision, assessment)
+  assert.equal(report.afterRevision, updated)
+  assert.equal(report.executableSha256, comparison.executableSha256)
+  assert.equal(report.beforeInventorySha256, comparison.beforeInventorySha256)
+  assert.equal(report.afterInventorySha256, comparison.afterInventorySha256)
+  assert.equal(report.beforeLedgerSha256, comparison.beforeLedgerSha256)
+  assert.equal(report.afterLedgerSha256, comparison.afterLedgerSha256)
+  assert.deepEqual(report.edits, [
+    {
+      address: '00400001',
+      status: 'implemented',
+      changedFields: ['evidence'],
+      reorderedFields: [],
+    },
+  ])
+  assert.equal(Object.hasOwn(report, 'implementationCredits'), false)
+  assert.equal(Object.hasOwn(comparison, 'edits'), false)
+  assert.deepEqual(JSON.parse(run('--edits', older, newerCode).stdout).edits, [])
+  for (const pair of [
+    [updated, older],
+    [older, older],
+  ]) {
+    const invalid = run('--edits', ...pair)
+    assert.equal(invalid.status, 1)
+    assert.match(invalid.stderr, /ancestor order/)
+    assert.equal(invalid.stdout, '')
+  }
 })
