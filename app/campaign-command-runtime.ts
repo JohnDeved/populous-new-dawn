@@ -51,7 +51,10 @@ import { beginCast } from './spell-casting.ts'
 import rules from './original-rules.json' with { type: 'json' }
 
 function forceCampaignAttack(w: World) {
-  const team = campaignTeam(w, campaignTribe(w)),
+  const tribe = campaignTribe(w),
+    team = campaignTeam(w, tribe),
+    state = w.manaTribes[tribe],
+    retry = state.flags2 & 0x400,
     target = w.units.find(u => u.team === 'blue' && isShaman(u) && u.hp > 0),
     fallback = campaignPosition(w, 'blue'),
     order = emptyPersonOrder()
@@ -71,9 +74,15 @@ function forceCampaignAttack(w: World) {
     )
   }))
     if (appendLiveOrders(w, [unit], order, true).count === 1) {
+      // 0041cc20 records the target mode only after allocating an order.
+      // 0041cb40 compares it with the Shaman's presence every 16 turns.
+      state.flags2 = ((state.flags2 & ~0x80) | (target ? 0x80 : 0)) >>> 0
       unit.target = target?.id ?? null
       route(w, unit, target ?? fallback, true)
     }
+  // The live move adapter initializes state immediately. Native 0041cc20
+  // only attaches command 3, so that initialization must not request a retry.
+  if (!target) state.flags2 = ((state.flags2 & ~0x400) | retry) >>> 0
 }
 
 export function stepForcedCampaignAttack(w: World) {
@@ -82,7 +91,7 @@ export function stepForcedCampaignAttack(w: World) {
     periodic = !(w.turn & 15) && Boolean(state.flags2 & 0x80) !== shaman,
     retry = !(w.turn & 31) && !!(state.flags2 & 0x400)
   if (!state.active || state.defeatTimer || !(state.flags2 & 0x40) || (!periodic && !retry)) return
-  if (retry) state.flags2 &= ~0x400
+  if (retry) state.flags2 = (state.flags2 & ~0x400) >>> 0
   forceCampaignAttack(w)
 }
 
@@ -737,13 +746,13 @@ export function campaignCommand(
   }
 
   if (opcode === 1221) {
-    const tribe = campaignTribe(w)
+    const state = w.manaTribes[campaignTribe(w)]
     if (args[0] === 1023) {
-      w.manaTribes[tribe].flags2 &= ~0x40
+      state.flags2 = (state.flags2 & ~0x40) >>> 0
       return
     }
     if (args[0] !== 1022) throw new RangeError('Invalid forced attack mode')
-    w.manaTribes[tribe].flags2 |= 0x40
+    state.flags2 = (state.flags2 | 0x40) >>> 0
     forceCampaignAttack(w)
     return
   }

@@ -141,6 +141,14 @@ for address, fmt in [(red + 0xC20, "B"), (red + 0x949, "I")]:
     visit(64, shaman_mode | 0x400, 2)
     write(address, fmt, active)
 
+reset()
+command()
+write(mode, "I", shaman_mode | 0x400)
+target(False)
+visit(16, point_mode | 0x400, 2, issued)
+visit(32, point_mode, 3, issued)
+visit(64, point_mode, 3)
+
 # The bit changes only on allocation, not on opcode entry or a failed retry.
 for present in (False, True):
     for case in ("empty", "dead", "blocked", "full"):

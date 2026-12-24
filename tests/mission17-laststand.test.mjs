@@ -56,11 +56,11 @@ for (const tribe of [1, 2, 3]) {
     assert.equal(w.manaTribes[tribe].flags2, flags)
     w.turn++
     campaignRules(w)
-    assert.equal(w.manaTribes[tribe].flags2, flags | 0x40)
+    assert.equal(w.manaTribes[tribe].flags2, flags | 0xc0)
     w.manaTribes[tribe].flags2 &= ~0x40
     w.turn += 64
     campaignRules(w)
-    assert.equal(w.manaTribes[tribe].flags2, flags | 0x40)
+    assert.equal(w.manaTribes[tribe].flags2, flags | 0xc0)
   })
   test(`Mission 17 tribe ${tribe} dispatches through tick and survives checkpoint`, () => {
     const { w, survivor } = fixture(tribe)
