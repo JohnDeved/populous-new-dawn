@@ -106,8 +106,14 @@ export function completeBuildingConstruction(w: World, b: Building) {
   if (b.kind === 'hut') b.timer = short(breedingWork(w, b) - 54)
 }
 
+function builderPerson(w: World, u: Unit) {
+  const task = u.builder!
+  task.person ??= u.native ?? createLivePerson(w, u)
+  return task.person
+}
+
 export function adoptLiveBuilderMotion(w: World, u: Unit) {
-  const p = (u.builder!.person ??= u.native ?? createLivePerson(w, u))
+  const p = builderPerson(w, u)
   // Older in-session/checkpoint builders kept browser motion and a separate
   // route record. Transfer that ownership once without another path search.
   if (u.native !== p) {
@@ -134,7 +140,8 @@ export function adoptLiveBuilderMotion(w: World, u: Unit) {
     // Transfer ground-route steering/search bits, not person/order or seated ownership.
     p.flags2 = ((p.flags2 & ~0x82001080) | (previous.flags2 & 0x82001080)) >>> 0
     p.flags4 = ((p.flags4 & ~0x14000000) | (previous.flags4 & 0x14000000)) >>> 0
-    previous.motionGroup = previous.motionIndex = 0
+    previous.motionGroup = 0
+    previous.motionIndex = 0
     w.pathfinding.people.set(u.id, p)
   }
   u.native = p
@@ -165,7 +172,7 @@ export function processBuilderWork(w: World, u: Unit, b: Building) {
 
 function processBuilderState(w: World, u: Unit, b: Building, owner?: LivePerson) {
   const task = u.builder!,
-    p = (task.person ??= u.native ?? createLivePerson(w, u)),
+    p = builderPerson(w, u),
     pose = buildingPose(b)
   if (!owner) {
     if (u.native === p) {

@@ -41,15 +41,17 @@ test('natural M7 builders share physical/route ownership; preparation preserves 
   while (w.turn < 1000 && !u) {
     tick(w, 1 / 12)
     u = w.units.find(
-      u => u.builder?.person && currentPersonOrder(w.buildingOrders, u.builder.person)?.model === 6
+      unit =>
+        unit.builder?.person &&
+        currentPersonOrder(w.buildingOrders, unit.builder.person)?.model === 6
     )
   }
   assert.ok(u)
   const p = u.builder.person,
     task = u.builder,
     order = currentPersonOrder(w.buildingOrders, p),
-    b = w.buildings.find(b => b.id === u.work),
-    counter = p.counter
+    b = w.buildings.find(site => site.id === u.work),
+    { counter } = p
   assert.equal(w.turn, 67)
   assert.deepEqual([u.id, u.work, order.a, order.model], [4, 153, 153, 6])
   assert.equal(u.native, p)
@@ -78,7 +80,7 @@ for (const sharedPrior of [false, true])
     let u
     while (w.turn < 1200 && !u) {
       tick(w, 1 / 12)
-      u = w.units.find(u => u.builder?.person?.motionGroup)
+      u = w.units.find(unit => unit.builder?.person?.motionGroup)
     }
     assert.ok(u)
     const p = u.builder.person,
@@ -91,9 +93,12 @@ for (const sharedPrior of [false, true])
       route.motionGroup = 0
       attachPersonRoute(w.motionRoutes, route, p.motionGroup)
       route.motionIndex = original.motionIndex
-    } else p.motionGroup = p.motionIndex = 0
+    } else {
+      p.motionGroup = 0
+      p.motionIndex = 0
+    }
     removeObjectFromCell(w.objectCells, p)
-    const heads = w.objectCells.heads.slice()
+    const heads = structuredClone(w.objectCells.heads)
     p.flags4 |= 0x08000000
     route.flags4 = (route.flags4 & ~0x08000000) | 0x04000000
     p.flags2 |= 128
@@ -126,7 +131,17 @@ for (const sharedPrior of [false, true])
     assert.equal(adoptLiveBuilderMotion(w, u), p)
     assert.deepEqual(w.motionRoutes, pool)
     tick(w, 1 / 12)
+    assert.equal(u.native, p)
+    assert.equal(w.objectCells.objects.get(u.id), p)
+    assert.ok(p.flags2 & 0x20000)
+    assert.equal(w.pathfinding.people.get(u.id), p)
   })
+
+function advanceTo(world, end) {
+  for (let { turn } = world; turn < end; turn++) tick(world, 1 / 12)
+  assert.equal(world.turn, end)
+  assert.equal(world.status, 'playing')
+}
 
 test('authored M7 completes the Temple and trains Preachers by turn 8000 across a fresh load', async () => {
   let saved
@@ -142,11 +157,6 @@ test('authored M7 completes the Temple and trains Preachers by turn 8000 across 
   store.startMission(7)
   const w = store.getWorld(),
     initial = new Set(w.units.map(u => u.id))
-  const advanceTo = (world, end) => {
-    for (let turn = world.turn; turn < end; turn++) tick(world, 1 / 12)
-    assert.equal(world.turn, end)
-    assert.equal(world.status, 'playing')
-  }
   advanceTo(w, 7800)
   assert.ok(await store.saveCheckpoint())
   assert.equal(store.hasCheckpoint(), true)
