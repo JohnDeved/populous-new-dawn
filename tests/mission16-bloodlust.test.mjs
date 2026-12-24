@@ -55,7 +55,8 @@ test('Mission 16 worship grants Bloodlust and live combat consumes its status', 
     ]
   )
 
-  for (const unit of world.units) if (unit.team !== 'blue') unit.inside = 1
+  // Keep the other tribes live while the supplied worshippers work.
+  // Synthetic occupancy would leave their training and marker orders unowned.
   finishWorship(world, heads[0])
   assert.deepEqual(
     world.gifts.map(gift => gift.reward),
@@ -64,12 +65,12 @@ test('Mission 16 worship grants Bloodlust and live combat consumes its status', 
   for (let turn = 0; turn < 82; turn++) tick(world, 1 / 12)
   assert.deepEqual([world.shots.bloodlust, world.giftCounts.bloodlust], [1, 1])
 
-  for (const unit of world.units) if (unit !== shaman) unit.inside = 1
   const point = { x: shaman.x + 1, z: shaman.z },
     kinds = ['brave', 'warrior', 'preacher', 'firewarrior', 'spy', 'brave', 'warrior'],
     followers = kinds.map((kind, index) =>
       addUnit(world, 'blue', kind, { x: point.x + index / 20, z: point.z })
     )
+  syncLivePersonCells(world)
   assert.equal(cast(world, 'bloodlust', point), true)
   for (let turn = 0; turn < 120 && !followers.some(unit => unit.bloodlust); turn++)
     tick(world, 1 / 12)
