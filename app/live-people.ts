@@ -1698,11 +1698,11 @@ export function stepLiveWildShore(w: World, u: Unit, enteredThisTurn: boolean) {
   // 0x4d6167: an unevidenced first phase-zero visit can transition to state 5/6.
   // After the first owned substate-3 visit, both cooldown bytes were set to 16;
   // the largest subsequent pre-switch decrement is one, so they cannot preempt.
-  if (entering ? !enteredThisTurn || !(counter & 15) : p.timer < 0 || p.timer >= 64)
-    return false
+  if (entering ? !enteredThisTurn || !(counter & 15) : p.timer < 0 || p.timer >= 64) return false
 
   p.counter = counter
-  const animation = (_person: StatefulPerson, object: number) => setLivePersonAnimation(w, p, object)
+  const animation = (_person: StatefulPerson, object: number) =>
+    setLivePersonAnimation(w, p, object)
   preparePersonTurn(p, w.manaWorld.gameFlags, {
     initialize: () => changeLivePersonState(w, u),
     animation: () => {
@@ -1721,7 +1721,9 @@ export function stepLiveWildShore(w: World, u: Unit, enteredThisTurn: boolean) {
   if (entering || !(p.counter & 3)) {
     const cell = ((p.y & 65535) >> 9) * 128 + ((p.x & 65535) >> 9),
       category = w.land.categories[cell]
-    if (restingCellCollision({ flags: w.land.flags[cell], category }, w.land.walkMasks[0], p) === 4) {
+    if (
+      restingCellCollision({ flags: w.land.flags[cell], category }, w.land.walkMasks[0], p) === 4
+    ) {
       p.timer = 64
       const direction = rules.terrainCategoryDirections[category & 15],
         heading = direction < 0 ? 0 : ((direction + 4) & 7) << 8

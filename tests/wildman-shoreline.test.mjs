@@ -77,6 +77,36 @@ test('the stock footprint still replaces only dry #82 on the first scan', () => 
   for (const id of [80, 81]) assert.equal(who(w, id).team, 'wild')
 })
 
+test('a first-visit Convert scan admits its two newly materialized coastal people before movement', async () => {
+  const { w, reload } = fixture()
+  const ids = [80, 81]
+  for (const id of ids) {
+    assert.equal(person(w, id), null)
+    assert.equal(w.objectCells.objects.has(id), false)
+  }
+  injectController(w, 175)
+  step(w)
+  const people = ids.map(id => person(w, id))
+  assert.deepEqual(people.map(p => [p.state, p.substate, p.counter, p.timer, entry(p), p.heading]), [
+    [8, 3, 1, 63, false, 1792],
+    [8, 3, 1, 63, false, 256],
+  ])
+  assert.equal(who(w, 82), undefined)
+  assert.equal(w.spellCasts[3][17], 0)
+  const start = people.map(pointOf)
+  for (const p of people) registered(w, p.id, p)
+  const restored = await reload()
+  step(w)
+  step(restored)
+  for (const [i, p] of people.entries()) {
+    assert.notDeepEqual(pointOf(p), start[i])
+    assert.equal(person(w, p.id), p)
+    registered(w, p.id, p)
+    registered(restored, p.id, person(restored, p.id))
+    assert.deepEqual(person(restored, p.id), p)
+  }
+})
+
 test('same registered shoreline people steer, do not reenter, stop and expire without a second clock', async () => {
   const { w, reload } = fixture()
   injectController(w)

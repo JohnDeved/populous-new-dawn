@@ -485,7 +485,7 @@ function stepComputerConvert(w: World, tribe: number, index: number) {
     // Without a construction base, use the authored Shaman's loaded cell.
     const origin =
       (tribe === 2 || w.outcome.level === 6) && w.ai.constructionBase === undefined
-        ? nativePosition(w, campaignPosition(w, campaignTeam(w, tribe)))
+        ? nativePosition(w, campaignPosition(w, TRIBE_TEAMS[tribe]))
         : p
     task.target = w.ai.constructionBase ?? ((origin.x >>> 8) & 254) | (origin.y & 0xfe00)
     let target: number | null
