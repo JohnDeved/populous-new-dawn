@@ -7,7 +7,15 @@ For tribe 1 this fires at turn 9 modulo 64. If own population is below eight
 and Blue-attributed kills of this tribe exceed five, variable 42 sums the
 completed Hut counts (internal ids 1066, 1067, 1068). A zero sum invokes
 command 1221 ON. The preceding construction/raid programs and following
-warning branches are not enabled by this change.
+warning branches are outside this interval.
+
+On integration with the recurring Tower gate from `7d9a554e`, two assignments
+to the same script discarded the last stand before dispatch. The combined
+program retains the existing nonzero-turn guard and visits the Tower interval
+`[621,706)` before `[1832,1867)` in source order. The Tower gate runs on turn
+511 modulo 512. The last stand runs on turn 9 modulo 64. Neither condition
+encloses the other. Exercise both `tests/m8-dakini-tower.test.mjs` and
+`tests/mission8-laststand.test.mjs` when changing the projection.
 
 The existing runtime maps the exact counters and dispatches command 1221
 through the ordinary forced-attack consumer. Reused reviewed native routine
