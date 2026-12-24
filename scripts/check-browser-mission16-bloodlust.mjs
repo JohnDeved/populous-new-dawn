@@ -117,8 +117,8 @@ try {
       shaman = world.units.find(unit => unit.team === 'blue' && unit.kind === 'shaman'),
       target = { x: shaman.x + 1, z: shaman.z },
       kinds = ['brave', 'warrior', 'preacher', 'firewarrior', 'spy', 'brave', 'warrior'],
-      followers = kinds.map((kind, index) =>
-        addUnit(world, 'blue', kind, { x: target.x + index / 20, z: target.z }).id
+      followers = kinds.map(
+        (kind, index) => addUnit(world, 'blue', kind, { x: target.x + index / 20, z: target.z }).id
       )
     syncLivePersonCells(world)
     scene.focus(shaman)
