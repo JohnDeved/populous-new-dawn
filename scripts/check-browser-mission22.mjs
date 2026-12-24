@@ -227,19 +227,20 @@ async function travelAndLand(page, vehicleId, target, { balloon = false, hp = 10
         boarded = [craft.team, craft.passengerCount, shaman.hp, owner.vehicle]
       if (!craft.passengers.includes(shaman.id) || order?.flags !== (flying ? 64 : 0))
         throw new Error('Missing passenger or wrong travel order')
-      let pending = reward?.pending
+      let previousPending = reward?.pending
       const advance = () => {
         tick(world, 1 / 12)
         if (!reward) return
+        const [{ pending }] = world.manaTribes
         if (
           head.active !== false ||
           head.uses !== 1 ||
           head.rewardDelay !== 0 ||
           world.effects.some(effect => effect.reward === 'mana') ||
-          !(world.manaTribes[0].pending <= pending)
+          !(pending <= previousPending)
         )
           throw new Error('Northern mana gift replayed during the return flight')
-        pending = world.manaTribes[0].pending
+        previousPending = pending
       }
       for (let turn = 0; craft.passengerCount && turn < 2_000; turn++) advance()
       // The seat is empty at launch. Wait for the same rider to reach supported ground.
@@ -264,7 +265,7 @@ async function travelAndLand(page, vehicleId, target, { balloon = false, hp = 10
       return {
         boarded,
         landed: [craft.team, craft.passengerCount, shaman.hp, owner.vehicle],
-        pending,
+        pending: previousPending,
       }
     },
     { id: vehicleId, flying: balloon, reward: gift }
