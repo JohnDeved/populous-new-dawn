@@ -1,29 +1,22 @@
 # Mission 2 completed camp ordinary witness
 
-This finite scenario checks a newly constructed, initially empty Blue Warrior
-Training Hut through the shipped Mission 2 controls and RAF. The runtime candidate
-is `b34e79e341a1ef754a812a1adedf67ad1319941a`; final execution still needs the parent's
-exact source admission, reviewer acceptance and browser lane. No passing browser
-result is claimed by the helper contracts.
+This scenario checks a newly built, empty Blue Warrior Training Hut through
+Mission 2's controls and ordinary animation frames. For the one-Brave training
+continuation see [the automatic panel witness](training-panel-ordinary-witness.md).
 
 ## Reuse and scope
 
-The observer, modal/typed checkpoint helpers, M1 reference scenario and helper
-tests are selectively carried from the accepted QA commit
-`6aa6c58267fad359d85afbe34d5e52cab141b564`, without its old application source.
-`tree-hover-input.mjs`, `hut-tooltip.mjs`, `hut-tooltip-input.test.mjs` and the old
-engineering note are unchanged. The tree helper's original accepted branch
-commit is `5f086577d99edf9a3e6a9d0f6c068185a8aba7ed`, with last source change
-`f791834acc80f85b16a1b72a9944064b92a583d6` and SHA256
-`4774bff8c644ffde0832aac9c0bf34af80cb6703de5365306abcf63aad78f777`.
+The shared observer and reference path originated in QA
+`6aa6c58267fad359d85afbe34d5e52cab141b564`. The current Mission 1 control
+(`hut-tooltip.mjs`) uses the live DAT42 hut, imported string 908 and DAT20 tree.
+Check the actual Blast HUD tooltip and string 814 before the world targets.
+A transition frame can still belong to the HUD. Inspect the later cell visits
+before attributing any hidden frame to blank ground.
 
-The small shared changes parameterize mission admission and the record field
-prefix, add a single actual building target, and retain bounded construction data
-in the existing synchronous observer snapshots. All controller ticks, including
-multiple catch-up ticks in one RAF, remain captured. Pointer deduplication,
-pre-start installation, separate tooltip/WebGL/HUD paint boundaries, typed Save,
-public Load/session continuity and owned cleanup remain the accepted mechanism.
-Modal-hidden pixels now require an actual open game dialog at capture.
+Observe every controller tick, including catch-up ticks within one animation
+frame. Preserve pointer deduplication and separate world, tooltip and HUD paint
+boundaries. While the open pause dialog suspends rendering, check the dialog
+and paused state directly. Keep the composite as evidence of the overlay.
 
 The generic runtime interface is `objectPanels.buildingRecords`,
 `buildingInspected`, `buildingHeldPointer`, with data-only records
@@ -58,7 +51,7 @@ The generic runtime interface is `objectPanels.buildingRecords`,
    with activity 128 and dismantling clear. Activity 8 and unrelated admission
    counters/timers are valid. Construction completion alone is insufficient while
    the original workers are still leaving.
-6. Use the single observed Escape to deselect, then `spells 1–3` for the actual
+6. Use the single observed Escape to deselect, then the `spells` tab for the actual
    Blast destination. Hover Blast, then the same camp through the accepted current
    5×5 rendered interior and a later natural-render boundary. Require actual picked
    and input object identity, imported raw string 912, its Left-click/Right-click
@@ -66,8 +59,10 @@ The generic runtime interface is `objectPanels.buildingRecords`,
    0% charged` panel. Press and release right mouse at its published point; retain
    ordered successful acquisition/release, drained queue and no held owner.
 7. Hover its actual dismantle control for 24 controller visits without activating
-   it, leave to Blast until ordinary record expiry, then reacquire. Perform real
-   settings → Save → Continue Game → conditional Resume → Load. The exact typed
+   it, leave to Blast until ordinary record expiry, then reacquire. Use Pause game
+   → Game settings → Save Game → Save checkpoint → Back → Continue Game. Resume
+   if paused. Check the named tooltip after closing. The panel can expire by
+   then. Reopen Game settings → Load Game → Load checkpoint. The exact typed
    Save digest must equal the committed IndexedDB record. Load preserves stable
    actors/terrain/stock/turn/time, clears transient reservations by migration,
    retains the page session and recreates scene records. Retain natural camp
@@ -93,14 +88,27 @@ absolute deadline. There is no uncancelled timeout race or automatic replay.
 The observer allows 8192 records and eight capture groups. Exhaustion is a retained
 failure, not permission to change speed, inject workers, widen time or retry.
 
-Use the existing `scripts/local-render/harness.mjs` with this external scenario,
-the stationary accepted product as `--game-root`, a fresh output/private TMP,
-known valid port 4192 and restored sandboxed Chrome Headless Shell 154. The parent
-sets the outer timeout to cover server/browser startup plus this 300-second
-episode and wraps execution in `scripts/orchestration/command-receipt.mjs`.
-Bind the scenario, every copied/common helper, the runner/config, source manifest,
-runtime executable and final product source before and after. No dependency
-transfer, persistent profile refactor or new runner is required.
+Run one scenario at a time from the verified checkout with the sandboxed
+browser configured by [the local harness](../scripts/local-render/harness.mjs).
+Use an available port and a fresh output directory for each run. For example,
+after checking the port and output path, wrap this command in the project's
+[command receipt](worker-handoff.md).
+
+```sh
+node scripts/local-render/harness.mjs --game-root "$PWD" --mission 2 --port 4192 \
+  --scenario scripts/local-render/camp-inspection.mjs \
+  --timeout 420000 --output work/camp-inspection
+```
+
+The outer bound includes server and browser startup. Keep the episode limits
+above. For Mission 1 set `--mission 1` and use `hut-tooltip.mjs` with its
+180-second episode. Keep the raw report, command
+receipt, source identity before and after, browser version, viewport, driver
+and any host differences with the captures. A completed command leaves
+controller and pixel review pending. Check the full action and cleanup trace,
+both scene epochs, committed Save and Load, actual named panel and tooltip
+pixels, and open dialog. Read `camp-inspection.json` or `hut-tooltip.json`
+from the output directory. Only a summary returns to the harness.
 
 Cheap contracts compose the actual shipped `placeBuilding`, `canOrder`,
 `GameScene.start`, `beginLoad` and `renderTooltip` bodies with supplied browser
