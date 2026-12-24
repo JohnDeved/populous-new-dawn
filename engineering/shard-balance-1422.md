@@ -1,0 +1,51 @@
+# How much time can four better balanced test shards save?
+
+[Issue #1422](https://github.com/JohnDeved/populous-new-dawn/issues/1422)
+asks whether assigning slow tests first reduces the time spent waiting for
+the last shard. This study leaves the [Ready gate](continuous-integration.md),
+its four workers and its resource policy unchanged.
+
+## Why measure it
+
+In [run 51508098683, attempt 1](https://github.com/JohnDeved/populous-new-dawn/actions/runs/51508098683),
+the first test process to finish took 361 seconds and the last took 776.
+Quality and build finished in 91 seconds. Each shard had nearly the same number
+of files.
+
+| Shard | Files | Node summaries | Before test step (s) | Test process (s) | Whole job (s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 316 | 314 | 71 | 776.1 | 858 |
+| 2 | 315 | 312 | 73 | 763.6 | 846 |
+| 3 | 315 | 314 | 48 | 570.8 | 627 |
+| 4 | 315 | 312 | 43 | 361.2 | 412 |
+
+Job and step timestamps come from GitHub. Process time comes from each
+shard's single test group's `wallMs`, including Node startup and teardown.
+Individual Node summaries omit some of that work. The four timing ZIPs
+matched GitHub's SHA-256 digests and their receipts agreed on the inventory,
+runtime, source and successful execution. The hosted merge
+`db1d8a21b0222b1780a61ddcedbb31bd35f922f7` and the local trial commit
+`364f33e2b2531a74dd9a9f6e715fdff97b91d50c` share tree
+`a98feb70eec07c802c41886f6f6425bf0a2b8e3c`.
+
+## Freeze the assignments before measuring
+
+Use only that hosted run for estimates. Match summaries by path and file
+SHA-256. Give each of the nine files without a summary the median of the
+other 1,252 durations (256.406067 ms). Distribute the remaining difference
+between total process time and estimated durations equally across all 1,261
+files (427.850728 ms each). Round to whole nanoseconds.
+
+- **A** uses the existing sorted round-robin assignment.
+- **B** takes the longest estimate first, breaking ties by ascending path.
+  Give each file to the lightest shard, breaking ties by lowest index.
+  Restore the original sorted order within each shard. The predicted loads
+  are all about 618 seconds. These estimates use the training sample itself.
+
+Run A, B, B, A on one isolated Linux machine, one shard at a time. Reverse
+the order of each arm's shards for its repeat. Keep the existing runner's
+`shared-helper-drift` decision and file concurrency of one throughout.
+Measure setup separately. Compare the longest of the four observed test
+processes in each pass and check every file and test outcome before drawing
+conclusions. This design cannot measure queue delays or simultaneous runs on
+four GitHub hosts.
