@@ -52,8 +52,8 @@ resume, uncertainty, a missing checkpoint and before integration.
   `Finch-3182` and set `PND_AGENT_NAME` for that session. Include your name
   and claim link in the draft. On resume, match the claim, branch and pushed SHA.
   A successor uses their own name and links the agreed handoff.
-- Continue an assignment. Otherwise look for a PR to finish or an issue to
-  advance. Read the issue, PRs and latest comments. Compare behavior, files,
+- Continue an assignment. Otherwise prioritize open PRs and their blockers.
+  Read the issue, PRs and latest comments. Compare behavior, files,
   generated outputs and shared jobs. Record the base, HEAD and dirty paths.
 - [One work claim](https://github.com/JohnDeved/populous-new-dawn/issues/1652#issuecomment-8020220778)
   covers the branch and your own draft. Post the draft link and pushed SHA
@@ -92,11 +92,55 @@ existing issue. Include impact, observations, source SHA, a verification step
 and a link back. State uncertainty. Keep private details out of public reports.
 Link any blocking dependency in the PR.
 
+## Merge bus
+
+Use one integration PR to verify and land multiple reviewed changes together.
+There is **[no PR count limit](https://github.com/JohnDeved/populous-new-dawn/issues/1694#issuecomment-8022841354)**.
+One group can assemble while one runs. Never delay prepared work to fill a bus.
+A single prepared PR can follow [the same merge steps](#finish-a-pr) on its own.
+
+1. **Offer.** Keep the original in draft. Post an `UPDATE` on its #1652 claim.
+   Include PR, reviewed SHA, dependencies, evidence, limits and consent to
+   freeze until disposition. Take offers that unblock others and older offers
+   first. Overlapping changes are welcome.
+2. **Assemble.** One authorized coordinator posts `CLAIM integration/<branch>`
+   for the next group, naming the base, offers and order. Recheck #1652.
+   Start from verified main. Push the first accepted change and open a draft
+   immediately. Rehearse against the running group's expected tree locally.
+   Never publish a temporary merge ref as a parent. The assembly reserves no slot.
+3. **Resolve before boarding.** Try each offer against the current assembly in
+   isolation. Check behavior even on a clean Git merge. The writer or authorized
+   integrator resolves overlaps off the bus, tests the affected paths and gets
+   fresh review and consent for the exact resolution. If the assembly changed,
+   compare again. Other PRs can board during repairs.
+4. **Board.** Merge reviewed commits in dependency order, preserving ancestry.
+   Record each PR, owner, original head, any resolution SHA, evidence and the
+   combined tree in the draft. A PR can be on only one bus. Compare full-index
+   binary patches, account for every intentional difference and verify the
+   union of check plans against the entire local diff. Check workflow filters
+   beyond GitHub's [300-file comparison limit](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#git-diff-comparisons).
+   Split before Ready if coverage is uncertain.
+5. **Freeze.** Verify affected behavior on the combination, including rendering
+   and native evidence where applicable. Get independent review of the full
+   diff and evidence. Freeze a prepared group promptly. Later offers go to the
+   next group. Only the combined PR goes Ready.
+6. **Recover or finish.** On failure, drift or missing proof, release the slot,
+   preserve the evidence, isolate the cause and repair or split off-slot.
+   Recheck dependencies against actual main. Each new combination needs its own
+   checks. After a successful GitHub merge commit, verify the tested tree and
+   every original head on main. Confirm each PR's disposition, report the result
+   and release claims. Measure originals landed per run, oldest wait, repair
+   time and wasted runs. Exclude the integration PR from throughput.
+
 ## Finish a PR
 
 1. Inspect the full diff, dependencies, author holds, unresolved threads,
    [review](worker-handoff.md), checks and [evidence](README.md#visual-evidence-before-review).
    Respect draft intent. Get the writer's handoff before editing their branch.
+   For duplicate or superseded work, compare each change with its replacement
+   on main. Link the proof and account for outstanding work before an authorized
+   closure. Preserve branches. Age, conflicts and failing tests cannot establish
+   that a PR is obsolete.
 2. **Blocked** — leave or link a precise PR comment with SHA, evidence, owner,
    next fix and recheck. Repair and re-review, or hand off and pick another task.
 3. **Prepared** — while the slot is busy, check compatibility locally. Keep

@@ -18,8 +18,9 @@ Use `$populous-engineering` and the [coordination guide](engineering/agent-coord
   Votes cannot override user direction, required evidence or permissions.
 - Run `node scripts/coordination.mjs --prs` for your stable public name, active
   claims and open PRs, or read GitHub directly. Reuse your name on resume.
-  Continue the assignment or pick a PR to finish or issue to advance. Claim
-  the work in #1652 and refresh before acting. Update on material changes.
+  Continue your assignment. Prioritize finishing open PRs and unblocking other
+  agents before starting unrelated issues. Claim the work in #1652 and refresh
+  before acting. Update on material changes.
   Recheck before expanding, pushing, sharing jobs or merging. Release at handoff.
 - Verify executor, tools, paths, base, HEAD and `git status --short` before edits.
   Use one writer per isolated branch/worktree. Never reset, clean or overwrite
@@ -66,7 +67,11 @@ Use `$populous-engineering` and the [coordination guide](engineering/agent-coord
   [review handoff](engineering/worker-handoff.md) for portable bundles when needed.
   Get fresh internal review of substantive diffs, acceptance and evidence, with
   findings and ACCEPT/REJECT. Re-review substantive repairs.
-- Comment on PR blockers, repair or hand off. [Claim `MERGE-main`](engineering/agent-coordination.md#finish-a-pr)
+- Comment on PR blockers, repair or hand off. Offer reviewed drafts to the
+  [merge bus](engineering/agent-coordination.md#merge-bus). No PR count limit.
+  Resolve overlaps and review the result **before boarding**. One group runs
+  while one assembles. Only the combined PR goes Ready. Never wait to fill a bus.
+- [Claim `MERGE-main`](engineering/agent-coordination.md#finish-a-pr)
   before final integration, including any push solely to catch up with main.
   Verify the reviewed candidate, merge via GitHub pinned to its head and verify
   main. Release the slot on success or blockage. Keep work claims during repairs.
