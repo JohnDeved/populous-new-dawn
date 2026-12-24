@@ -89,7 +89,11 @@ Open the **Spells** tab to choose Blast, Land Bridge or Lightning. The number ro
 adds `7` for Firestorm, `8` for Earthquake, `9` for Tornado and `0` for Magical Shield
 when those spells are available.
 
-`B`: buildings. `.`: focus the shaman. `H`: focus the reincarnation site. `F`: focus the selection. `G`: guard shaman. `D`: scatter selected followers (selection and queued orders are kept). `Space`: pause. `F8`: toggle the optional performance overlay (also in battlefield menu); `?fps` enables it on load. `Esc`: cancel targeting. Hold the apostrophe/Quote key to show damaged friendly followers’ health. Right-click Blast's card to toggle charging and redirect mana to training.
+`Insert` or `Shift+Insert` opens Buildings and cancels placement.
+Press `B` to [call defenders to arms](decomp/research/call-to-arms.md) when
+an occupied Warrior Guard Tower detects enemies nearby.
+
+ `.`: focus the shaman. `H`: focus the reincarnation site. `F`: focus the selection. `G`: guard shaman. `D`: scatter selected followers (selection and queued orders are kept). `Space`: pause. `F8`: toggle the optional performance overlay (also in battlefield menu); `?fps` enables it on load. `Esc`: cancel targeting. Hold the apostrophe/Quote key to show damaged friendly followers’ health. Right-click Blast's card to toggle charging and redirect mana to training.
 
 Send braves inside huts to increase mana flow and breeding. Builders collect actual timber; there is no automatic global wood income. Buildings need a dry, level footprint near the settlement. Followers drown in water, and Blast can knock them off a shore. A shaman reincarnates while followers survive.
 

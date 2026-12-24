@@ -100,7 +100,7 @@ lineage must be explicit, especially across the intentional Load reset.
    Shaman and actual Vault. Attach the observer before dispatching the trusted
    Vault order, then keep PR277's recipient, identity, health and route guards.
 2. Observe the authored gift birth, sixth-visit hide/handoff, automatic
-   `buildings B` selection and disabled actual Temple target. Retain the first
+   `buildings` selection and disabled actual Temple target. Retain the first
    natural whole frame independently of logical phase samples. Flight may be
    observed before Save or during a separately identified restored epoch.
    A visible locked button by itself does not prove the automatic handoff.
@@ -146,7 +146,7 @@ lineage must be explicit, especially across the intentional Load reset.
 
 Public labels were checked in current page/store source: `Game settings`,
 `Save checkpoint`, `Load checkpoint`, `Restart world`, `Pause game`, `Resume game`,
-`buildings B`, `Temple, 8 wood`, `Select and focus shaman` and `Select brave`.
+`buildings`, `Temple, 8 wood`, `Select and focus shaman` and `Select brave`.
 The existing controls retain input-mask, loading, scene/store and native-readiness
 gates. No additional introduction click, selection assumption or screenshot
 fallback is invented. Normal shutdown must prove final committed digest equality,

@@ -22,7 +22,7 @@ export default async function ({ page, output }) {
   const button = name => page.getByRole('button', { name })
   const hut = button(/^Hut, 3 wood$/),
     guard = button(/^Guard Post, no wood$/)
-  const buildings = button(/^buildings B$/)
+  const buildings = button(/^buildings$/)
   async function ready() {
     await bindGame(page)
     await settleOpeningMessages(page)

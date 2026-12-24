@@ -105,7 +105,7 @@ export default async function ({ browser, url, output }) {
       }
       await settleOpeningMessages(page)
       assert.equal(await page.evaluate(() => window.testScene.world.outcome.level), mission)
-      await button('buildings B').click()
+      await button('buildings').click()
       const cards = page.locator('.building-card')
       await cards.nth(8).waitFor()
       if (mission === 16) {
@@ -213,7 +213,7 @@ export default async function ({ browser, url, output }) {
           await page.mouse.up({ button: 'right' })
         }
         await button('spells').click()
-        await button('buildings B').click()
+        await button('buildings').click()
         if (mission === 1 && i === 0) {
           // Simulate the shell intercepting release and click when a message opens mid-press.
           await enter()

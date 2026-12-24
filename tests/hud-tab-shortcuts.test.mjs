@@ -161,16 +161,26 @@ test('numeric keypad navigation aliases do not trigger HUD tab shortcuts', () =>
   } finally { f.dispose() }
 })
 
-test('existing B shortcut remains available', () => {
-  const f = fixture()
+test('B calls defenders without cancelling a spell, then Insert opens Buildings', () => {
+  const calls = []
+  const f = fixture({ bindings: { callToArms: w => calls.push(w) } })
+  const before = structuredClone(f.world)
   try {
-    f.key('KeyB', { key: 'b' })
+    assert.equal(f.key('KeyB', { key: 'b' }), 1)
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0], f.world)
+    assert.deepEqual(f.world, before)
+    assert.equal(f.tab, 'followers')
+    assert.equal(f.hover, 'spell')
+    assert.equal(f.changes, 0)
+    assert.equal(f.key('Insert'), 1)
+    assert.equal(calls.length, 1)
     assert.equal(f.tab, 'buildings')
     assert.equal(f.world.mode, null)
   } finally { f.dispose() }
 })
 
-test('the tab buttons advertise the bindings without renaming existing accessible controls', () => {
+test('the tab buttons give the tab name and advertise each binding separately', () => {
   assert.deepEqual(HUD_TAB_SHORTCUTS, {
     buildings: { code: 'Insert', label: 'Insert' },
     spells: { code: 'Home', label: 'Home' },
@@ -182,7 +192,7 @@ test('the tab buttons advertise the bindings without renaming existing accessibl
   assert.ok(source.includes('{`${t} · ${HUD_TAB_SHORTCUTS[t].label}`}'))
   assert.ok(source.includes('data-tooltip-hud={t}'))
   assert.ok(!source.includes('title={`${t} · ${HUD_TAB_SHORTCUTS[t].label}`}'))
-  assert.ok(source.includes("aria-label={t === 'buildings' ? 'buildings B' : t}"))
+  assert.ok(source.includes('aria-label={t}'))
 })
 
 
