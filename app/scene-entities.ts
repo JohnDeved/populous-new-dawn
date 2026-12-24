@@ -1006,11 +1006,6 @@ export function updateBuildingsFrame(scene: GameScene) {
       scene.buildingMeshes.set(b.id, g)
       scene.objects.add(g)
       scene.pickModelsChanged = true
-      if (b.progress < 1) {
-        scene.releaseGroup(scene.decorations)
-        scene.decorations.clear()
-        scene.makeDecorations()
-      }
     }
     if (temple) applyFlameMaterial(g, temple)
     scene.locate(g, b, b.foundation)
