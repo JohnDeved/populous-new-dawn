@@ -834,7 +834,10 @@ export function stepAttackTask(
     // 0x4cc172 counts the Shaman before the spell decision can release
     // her. Empty slots still take the selector, without a marker check.
     // Preserve older unclocked tasks.
-    if (task.attackVisits !== undefined) tryAttackTaskSpell(task, input)
+    const spellVisit = task.attackVisits !== undefined && !!(input.taskSpell && task.spells)
+    // 0x4cc14a collects the lists before the Shaman can redirect the raid.
+    const targets = spellVisit ? input.targetsRemain(task.target) : undefined
+    if (spellVisit) tryAttackTaskSpell(task, input)
     if (Math.trunc(((task.retreatPercent & 255) * task.requested) / 100) > active) {
       task.phase = 6
       task.fallback = 23
@@ -842,18 +845,20 @@ export function stepAttackTask(
       return [{ kind: 'move', target: input.staging, replace: true }]
     }
     const target = task.entity ? input.entity?.(task.entity) : null
-    if (task.damage < task.extra && target) {
-      const moved = task.target !== target.target
-      task.target = target.target
+    if (task.damage < task.extra && target && targets !== false) {
+      // Other attackers can still track the entity. Its current position
+      // must not overwrite the spell center or a redirect from 0x4cea63.
+      const moved = !spellVisit && task.target !== target.target
+      if (!spellVisit) task.target = target.target
       if (
         moved ||
-        !input.targetsRemain(task.target) ||
-        input.attackOrdersCurrent?.(task.target) === false
+        !(targets ?? input.targetsRemain(target.target)) ||
+        input.attackOrdersCurrent?.(target.target) === false
       )
-        return [{ kind: 'attack', target: task.target, replace: true }]
+        return [{ kind: 'attack', target: target.target, replace: true }]
       return actions
     }
-    if (task.damage < task.extra && input.targetsRemain(task.target)) return actions
+    if (task.damage < task.extra && (targets ?? input.targetsRemain(task.target))) return actions
     if (task.damage < task.extra) {
       const x = ((task.origin & 255) + (input.random() & 63) - 32) & 255,
         y = ((task.origin >>> 8) + (input.random() & 63) - 32) & 255

@@ -357,3 +357,78 @@ test('the return order needs a free slot but releasing a raid assignment does no
     }
   }
 })
+
+// A 1071 raid can have both a cached entity and spell slots. Keep the
+// spell center, selected cell and tracked person independent.
+function trackBrave(w) {
+  const brave = w.units.at(-1)
+  assert.equal(brave.team, 'blue')
+  w.campaignAIs[2].tasks[0].entity = brave.id
+  return brave
+}
+
+test('tracking a live person cannot restart the Shaman or replace her pending order', () => {
+  for (const [control, state, paid] of [
+    [{}, 22, true],
+    [{ state: 22 }, 22, false],
+    [{ count: 127 }, 17, false],
+    [{ mana: 79999 }, 17, false],
+  ]) {
+    const { shaman, cost, task } = visit({ ...control, prepare: trackBrave })
+    assert.equal(task.phase, 16)
+    assert.equal(cost, paid ? 80000 : 0)
+    assert.equal(shaman.native.state, state)
+    assert.equal(shaman.native.commands[0], 0)
+  }
+})
+
+test('the approach precedes spell selection and a cached person cannot undo a redirect', () => {
+  for (const [dx, state, approach, target, cost] of [
+    [-4, 17, false, 25166, 10000],
+    [-6, 17, true, 25166, 10000],
+    [-10, 17, true, 25170, 0],
+    [-10, 22, false, 25166, 0],
+  ]) {
+    const result = visit({
+      spells: [2, 0, 0],
+      dx,
+      state,
+      shift: 4,
+      prepare(w) {
+        trackBrave(w).x -= 2
+      },
+    })
+    const { w, task, shaman } = result
+    assert.equal(task.target, target)
+    assert.equal(result.cost, cost)
+    assert.equal(shaman.native.state, cost ? 22 : state)
+    if (approach) {
+      const { model, a, b } = currentPersonOrder(w.buildingOrders, shaman.native)
+      assert.deepEqual([model, a, b], [3, 0x4e00, 0x6200])
+    } else assert.equal(shaman.native.commands[0], 0)
+  }
+})
+
+test('a Warrior can still attack the cached target while the assigned Shaman casts', () => {
+  const { w, shaman, task } = visit({
+    spells: [3, 2, 0],
+    prepare(world) {
+      trackBrave(world)
+      const warrior = addUnit(world, 'yellow', 'warrior', nativeCellPoint(25168))
+      warrior.native = createLivePerson(world, warrior)
+      warrior.native.state = 17
+      warrior.native.computerAssignment = 1
+      registerLivePerson(world, warrior.native)
+      world.campaignAIs[2].tasks[0].members.push(warrior.id)
+    },
+  })
+  const warrior = w.objectCells.objects.get(task.members[1])
+  const order = currentPersonOrder(w.buildingOrders, warrior)
+  assert.deepEqual([order.model, order.a, order.references], [19, 25166, 1])
+  assert.equal(shaman.native.state, 22)
+  const { cursor } = w.buildingOrders
+  withCampaignTribe(w, 2, () => stepComputerTasks(w, 2))
+  assert.equal(task.attackVisits, 129)
+  assert.equal(w.buildingOrders.cursor, cursor)
+  assert.equal(shaman.native.state, 22)
+})
