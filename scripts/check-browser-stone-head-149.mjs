@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium } from '@playwright/test'
 import { bindGame, openGame } from './browser-game.mjs'
+import { timberBrowserOptions } from './browser-timber.mjs'
 
 assert.ok(process.env.PND_QUEUE_JOB_ID && process.env.PND_QUEUE_OUTPUT, 'Use the supervised queue')
 assert.equal(process.argv.length, 2, 'Canonical acceptance has no static-only or bypass mode')
@@ -699,6 +700,9 @@ async function inspect(name, heading, label) {
       atlas: {
         width: mesh.material.map.image.width,
         height: mesh.material.map.image.height,
+        requested: scene.environment.landscape.requested,
+        bank: scene.environment.landscape.bank,
+        modelAtlas: scene.environment.landscape.modelAtlas,
         src: mesh.material.map.image.src,
       },
       state: structuredClone(head),
@@ -717,7 +721,10 @@ async function inspect(name, heading, label) {
   for (const key of ['exactPositions', 'exactUV', 'exactBias', 'exactModes', 'visible'])
     assert.equal(evidence[key], true, key)
   assert.deepEqual([evidence.atlas.width, evidence.atlas.height], [256, 1024])
-  assert.ok(evidence.atlas.src.endsWith('/original/atlas.png'))
+  assert.equal(evidence.atlas.requested, 25)
+  assert.equal(evidence.atlas.bank, 'p')
+  assert.equal(evidence.atlas.modelAtlas, 'atlas-p')
+  assert.equal(evidence.atlas.src, new URL('/original/atlas-p.png', page.url()).href)
   assert.ok(evidence.pixels > 20, 'Static149 must produce real GPU pixels')
   assert.ok(evidence.pick, 'Authored model149 must expose a real canvas hit')
   await page.mouse.move(evidence.pick.x, evidence.pick.y)
@@ -731,7 +738,7 @@ async function inspect(name, heading, label) {
 }
 
 try {
-  browser = await chromium.launch({ headless: true })
+  browser = await chromium.launch(timberBrowserOptions(process.env.POPULOUS_BROWSER))
   const opened = await openGame(browser, 10)
   page = opened.page
   report.errors = opened.errors
