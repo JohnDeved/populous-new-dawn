@@ -211,11 +211,11 @@ function observeSkip(mission) {
   return () => {
     document.removeEventListener('click', capture, true)
     document.removeEventListener('click', bubble)
-    return count === 1 && bound() && confirmed
+    return { count, delivery: count === 1 && bound() && confirmed }
   }
 }
 
-export async function finishMissionIntroduction(page, mission, signal, TimeoutError) {
+export async function finishMissionIntroduction(page, mission, signal, TimeoutError, rejectedSkips) {
   const deadline = performance.now() + 45000
   const remaining = () => {
     signal?.throwIfAborted()
@@ -243,7 +243,7 @@ export async function finishMissionIntroduction(page, mission, signal, TimeoutEr
       }
     if (action === 'skip') {
       const observer = await page.evaluateHandle(observeSkip, mission)
-      let timeout, failure, delivery
+      let timeout, failure, observation
       try {
         timeout = Math.min(2500, remaining())
         await page.getByRole('button', { name: /^Skip introduction/ }).click({
@@ -255,14 +255,24 @@ export async function finishMissionIntroduction(page, mission, signal, TimeoutEr
         failure = error
       } finally {
         try {
-          delivery = await observer.evaluate(stop => stop())
+          observation = await observer.evaluate(stop => stop())
         } finally {
           await observer.dispose()
         }
       }
       remaining()
       if (failure) {
-        if (!delivery || !(delivery.elapsedMs < timeout)) throw failure
+        if (!observation) throw failure
+        const { count, delivery } = observation
+        if (!delivery || !(delivery.elapsedMs < timeout)) {
+          rejectedSkips?.set(failure, {
+            mission,
+            observedTargetClicks: count,
+            timeoutMs: timeout,
+            confirmedElapsedMs: delivery?.elapsedMs ?? null,
+          })
+          throw failure
+        }
         skipTimeout = delivery
       }
       // A click can start a camera blend. Wait for actual unlock, even if a
@@ -304,6 +314,8 @@ export async function runLocalBrowser(options, scenario) {
     throw Error(`Browser binary does not exist: ${receipt.launch.executablePath}`)
   const require = createRequire(resolve(root, 'package.json'))
   const { chromium, errors } = require('@playwright/test')
+  // Keep the original error untouched. A scenario can catch it or fail for another reason.
+  const rejectedSkips = new WeakMap()
   let browser,
     context,
     page,
@@ -572,7 +584,8 @@ export async function runLocalBrowser(options, scenario) {
         page,
         mission,
         abort.signal,
-        errors?.TimeoutError
+        errors?.TimeoutError,
+        rejectedSkips
       )
       if (settleMessages) await settleOpeningMessages(page)
       abort.signal.throwIfAborted()
@@ -620,6 +633,7 @@ export async function runLocalBrowser(options, scenario) {
     outcome = { status: 'failed', failure: error.stack ?? String(error) }
     markWorkPhase('work-failed')
     workPhasesClosed = true
+    if (rejectedSkips.has(error)) outcome.skipFailure = rejectedSkips.get(error)
     if (browser)
       for (const [index, page] of browser
         .contexts()
@@ -768,6 +782,7 @@ export async function runLocalBrowser(options, scenario) {
         finalReceipt.status = 'failed'
         finalReceipt.failure = String(error)
         delete finalReceipt.result
+        delete finalReceipt.skipFailure
         writeFileSync(resolve(output, 'receipt.json'), JSON.stringify(finalReceipt, null, 2) + '\n')
       }
     }
