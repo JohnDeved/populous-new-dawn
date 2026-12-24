@@ -1091,9 +1091,9 @@ test('Firewarrior firing inputs select one portable comparison and preserve cons
     assert.equal(matches.length, 1)
     assert.deepEqual(
       matches[0].reasons,
-      [caller, ...inputs].sort().map(path => `explicit check trigger changed: ${path}`)
+      [caller, ...inputs].toSorted().map(path => `explicit check trigger changed: ${path}`)
     )
-    assert.deepEqual(full.unknownPaths, [...inputs].sort())
+    assert.deepEqual(full.unknownPaths, inputs.toSorted())
     assert.deepEqual(full.feedback.command, ['npm', 'test'])
     assert.equal(full.feedback.fullVerificationRequired, true)
     assert.equal(full.feedback.finalGate, false)
