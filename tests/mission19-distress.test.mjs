@@ -132,7 +132,7 @@ test('supplied Red Lightning uses ordinary damage/death cleanup before M19 distr
   assert.deepEqual(w.killCredits, credits, 'retired victims never award duplicate credit')
 })
 
-test('M19 issues the second warning once after a pending Lightning cast survives checkpoint reload', () => {
+test('M19 issues the second warning once when Lightning death credit is pending at reload', () => {
   const world = createWorld(19)
   // Supply the warning prerequisites; let normal damage, casualty credit, and script cadence run.
   world.killCredits[1][2] = 25
@@ -146,8 +146,15 @@ test('M19 issues the second warning once after a pending Lightning cast survives
   syncLivePersonCells(world)
   const noCast = migrateCheckpoint(structuredClone(world))
   strikeLiveLightning(world, nativePosition(world, victim), 1)
-  assert.equal(world.killCredits[1][2], 25, 'an issued cast has not awarded a casualty yet')
+  assert.equal(victim.hp, 0)
+  assert.equal(victim.native.state, 44)
+  assert.equal(victim.native.damageAttacker, 1)
+  assert.equal(world.killCredits[1][2], 25, 'the strike precedes casualty credit')
   const restored = migrateCheckpoint(structuredClone(world))
+  const reloadedVictim = restored.units.find(u => u.id === victim.id)
+  assert.equal(reloadedVictim.hp, 0)
+  assert.equal(reloadedVictim.native.state, 44)
+  assert.equal(reloadedVictim.native.damageAttacker, 1)
   let deathTurn
   let warningTurn
 
