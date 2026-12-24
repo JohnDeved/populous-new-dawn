@@ -1,7 +1,11 @@
 import { animateGuardPostSmoke } from './guard-posts.ts'
 import { revealExploredLand } from './terrain-exploration.ts'
 import { launchFirewarriorPoint } from './firewarrior-point.ts'
-import { timberDrawFrames, unitRenderAnimationSource } from './unit-animation-source.ts'
+import {
+  timberDrawFrames,
+  unitAnimationSource,
+  unitRenderAnimationSource,
+} from './unit-animation-source.ts'
 import { prepareResidentPeople } from './building-resident.ts'
 import { deselectLiveVehiclePassengers } from './live-vehicles.ts'
 import { latchShamanDeathFrame } from './shaman-death-vfx.ts'
@@ -29,21 +33,17 @@ import {
 import { approachMeleeSlot, meleeAnimationObject } from './melee.ts'
 import { stepMeleeEncounter } from './melee-encounter.ts'
 import { nativePersonModel } from './live-combat.ts'
-import { teamForTribe, tribeForTeam } from './world-types.ts'
+import { teamForTribe, tribeForTeam, type World, type Unit } from './world-types.ts'
 import { ownedSettlementObjects } from './live-settlement.ts'
 export { cancelBuildingEntry } from './live-building-entry.ts'
+import { nativePosition, supportsFollower } from './world-terrain-runtime.ts'
+import { browserPosition } from './world-coordinates.ts'
+import { unitAnimation } from './selection-runtime.ts'
 import {
-  type World,
-  type Unit,
-  nativePosition,
-  browserPosition,
-  unitAnimationSource,
-  unitAnimation,
-  supportsFollower,
   revealUnitInvisibility,
   unitInvisibilityRenderBit,
   unitInvisibilityRenderFlag,
-} from './model.ts'
+} from './spell-effects-runtime.ts'
 import {
   initializePersonState,
   faceTribe,

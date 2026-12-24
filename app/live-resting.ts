@@ -1,6 +1,7 @@
 import { liveBuildingShape } from './live-building-shapes.ts'
 import { sound } from './world-effects.ts'
-import { browserPosition, nativePosition, type World, type Unit } from './model.ts'
+import { browserPosition } from './world-coordinates.ts'
+import { nativePosition } from './world-terrain-runtime.ts'
 import {
   createLivePerson,
   registerLivePerson,
@@ -30,7 +31,7 @@ import { clearLivePath, planLivePath, acceptLivePath, replanLivePath } from './l
 import { allocatePersonOrder, attachPersonOrder, clearPersonOrders } from './person-orders.ts'
 import { orderEffects } from './live-movement.ts'
 import sprites from './original-units.json' with { type: 'json' }
-import { tribeForTeam } from './world-types.ts'
+import { tribeForTeam, type World, type Unit } from './world-types.ts'
 
 const slots = createRestingSlots()
 const cellIndex = (p: { x: number; y: number }) => (p.y >> 9) * 128 + (p.x >> 9)
