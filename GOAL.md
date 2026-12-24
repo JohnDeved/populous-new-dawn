@@ -33,12 +33,12 @@ Volcano rewards, first authored Red marker patrol, both Armageddon result direct
 and in-arena checkpoint continuity finished in the current feature commit. Recurring
 command 1074 and later Mission 18 AI remain separate work.
 
-Mission 19's Mission 18→19 continuation, authored bank-d sky and
-Firestorm/Volcano/Teleport rewards, delayed Shaman Teleport with checkpoint
-continuity, last-chance Chumara warning, Chumara-loss defeat, and Dakini-loss
-victory use the original self-only combat masks. Mission 19 warnings 127 and
-128 use recorded Dakini kills of Chumara followers and the original script
-conditions. [Authored attacks on Chumara](https://github.com/JohnDeved/populous-new-dawn/issues/1751)
+Mission 19 continues from Mission 18 and includes the authored bank-d sky,
+Firestorm, Volcano and Teleport rewards, and delayed Shaman Teleport across
+checkpoints. Chumara have a last-chance warning. Losing them causes defeat.
+Eliminating Dakini wins. Each tribe's combat mask covers itself alone.
+Warnings 127 and 128 use recorded Dakini kills of Chumara followers and
+the original script conditions. [Authored attacks on Chumara](https://github.com/JohnDeved/populous-new-dawn/issues/1751)
 and natural warning timing remain open.
 
 Mission 20's Mission 19→20 continuation, authored create-land-for-war opening,
