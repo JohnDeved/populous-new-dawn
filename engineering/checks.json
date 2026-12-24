@@ -1757,7 +1757,10 @@
       "env": [],
       "inputs": [
         "scripts/check-browser-command-target.mjs",
+        "scripts/browser-timber.mjs",
         "scripts/browser-game.mjs",
+        "scripts/local-render/harness.mjs",
+        "app/game-clock.ts",
         "app/live-command.ts",
         "app/live-movement.ts",
         "app/live-people.ts",
@@ -1767,7 +1770,7 @@
         "app/scene-input-runtime.ts",
         "app/scene-picking.ts"
       ],
-      "prerequisites": ["Running game server", "Playwright Chromium"],
+      "prerequisites": ["Running game server", "Sandboxed Playwright Chromium or official Headless Shell via POPULOUS_BROWSER"],
       "sideEffects": [],
       "resources": ["Fixed server resources; run serially"],
       "expected": { "exitCode": 0, "artifacts": [] }
@@ -4782,7 +4785,9 @@
       "env": [],
       "inputs": [
         "scripts/check-browser-construction.mjs",
+        "scripts/browser-timber.mjs",
         "scripts/browser-game.mjs",
+        "scripts/local-render/harness.mjs",
         "app/live-command.ts",
         "app/construction-runtime.ts",
         "app/model.ts",
@@ -4790,8 +4795,8 @@
         "app/world-turn.ts",
         "app/scene.ts"
       ],
-      "prerequisites": ["Running game server", "Playwright Chromium"],
-      "sideEffects": ["May write fixed /private/tmp captures"],
+      "prerequisites": ["Running game server", "Sandboxed Playwright Chromium or official Headless Shell via POPULOUS_BROWSER"],
+      "sideEffects": ["Writes captures under PND_QUEUE_OUTPUT, defaulting to /private/tmp"],
       "resources": ["Fixed server/capture resources; run serially"],
       "expected": { "exitCode": 0, "artifacts": [] }
     },

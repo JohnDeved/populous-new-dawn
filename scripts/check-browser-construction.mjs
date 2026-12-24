@@ -1,7 +1,7 @@
 // Real placement, timber delivery and rendered construction stages.
 import assert from 'node:assert/strict'
 import {chromium} from '@playwright/test'
-import {openGame} from './browser-game.mjs'
+import { openTimberGame, timberBrowserOptions } from './browser-timber.mjs'
 import {spriteDirection} from '../app/projection.ts'
 import sprites from '../app/original-units.json' with {type:'json'}
 async function checkBuilderPose(page,state,path){
@@ -17,9 +17,10 @@ async function checkBuilderPose(page,state,path){
   assert.equal(pose.flip,directions[direction].flip)
   await page.screenshot({path})
 }
-const browser=await chromium.launch({headless:true})
+const output = process.env.PND_QUEUE_OUTPUT ?? '/private/tmp'
+const browser = await chromium.launch(timberBrowserOptions(process.env.POPULOUS_BROWSER))
 try{
-  const {page,errors}=await openGame(browser)
+  const { page, errors } = await openTimberGame(browser)
   await page.evaluate(()=>{
     const s=window.testScene,w=s.world
     w.speed=0;window.builder=w.units.find(u=>u.team==='blue'&&u.kind==='brave')
@@ -51,7 +52,7 @@ try{
   })
   const approach=await page.evaluate(()=>({cargo:window.builder.cargo,task:window.builder.builder?.task,phase:window.builder.builder?.phase,work:window.builder.work,building:window.building.id,selected:window.testScene.world.selected}))
   assert.equal(approach.cargo,1,JSON.stringify(approach))
-  await checkBuilderPose(page,'carry','/private/tmp/populous-approach-carry.png')
+  await checkBuilderPose(page,'carry',`${output}/populous-approach-carry.png`)
   await page.evaluate(()=>{window.testScene.world.paused=false;window.testScene.world.speed=0.25})
   await page.waitForFunction(()=>{
     const w=window.testScene.world,u=window.builder
@@ -71,7 +72,7 @@ try{
     return pixels
   })
   assert.ok(logPixels>0,'the original dropped-log sprite must reach the GPU')
-  await page.screenshot({path:'/private/tmp/populous-approach-deposit.png'})
+  await page.screenshot({path:`${output}/populous-approach-deposit.png`})
   await page.evaluate(()=>{window.testScene.world.paused=false;window.testScene.world.speed=4})
   const snapshots=[]
   for(let log=1;log<=3;log++){
@@ -102,7 +103,7 @@ try{
     })
     assert.equal(snapshot.progress,log/3);assert.equal(snapshot.stage,expected);assert.ok(snapshot.pixels>100,JSON.stringify(snapshot))
     snapshots.push(snapshot)
-    await page.screenshot({path:`/private/tmp/populous-construction-v122-${log}.png`})
+    await page.screenshot({path:`${output}/populous-construction-v122-${log}.png`})
     if(log<3)await page.evaluate(()=>{window.testScene.world.speed=4})
   }
   assert.equal(await page.evaluate(()=>window.builder.work===window.building.id),true,'final delivery retains construction ownership')
@@ -114,7 +115,7 @@ try{
       if(state==='walk'?!p.speed:u.builder.phase!==5||p.timer<2)return false
       s.world.speed=0;s.world.paused=true;return true
     },state)
-    await checkBuilderPose(page,state,`/private/tmp/populous-departure-${state}.png`)
+    await checkBuilderPose(page,state,`${output}/populous-departure-${state}.png`)
     await page.evaluate(()=>{window.testScene.world.paused=false;window.testScene.world.speed=0.25})
   }
   await page.waitForFunction(()=>window.builder.work===null)
@@ -125,7 +126,7 @@ try{
   console.log(`PASS: native approach/carry and dropped-log sprite (${logPixels} GPU pixels), real hut placement, three live delivery pauses with original carried-log sprites, native stage sequence, staged departure walk/idle sprites, released crew and visible GPU geometry:`,JSON.stringify(snapshots))
   await page.close()
 
-  const {page:crewPage,errors:crewErrors}=await openGame(browser)
+  const { page: crewPage, errors: crewErrors } = await openTimberGame(browser)
   await crewPage.evaluate(()=>{
     const s=window.testScene,w=s.world
     w.speed=0;w.selected=w.units.filter(u=>u.team==='blue'&&u.kind==='brave').map(u=>u.id)

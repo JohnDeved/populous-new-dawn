@@ -1,11 +1,27 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import {chromium} from '@playwright/test'
-import {openGame} from './browser-game.mjs'
+import {openGame, settleOpeningMessages} from './browser-game.mjs'
 import units from '../app/original-units.json' with {type:'json'}
 import fixture from '../tests/fixtures/hud-portrait.json' with {type:'json'}
-const browser=await chromium.launch({headless:true})
+const output = process.env.PND_QUEUE_OUTPUT || mkdtempSync(join(tmpdir(), 'populous-hud-portrait-'))
+const browser = await chromium.launch({
+  executablePath: process.env.POPULOUS_BROWSER || undefined,
+  headless: true,
+  chromiumSandbox: true,
+  ignoreDefaultArgs: true,
+  args: ['--remote-debugging-pipe'],
+})
 try {
   const {page,errors}=await openGame(browser)
+  await settleOpeningMessages(page)
+  console.log('Portrait check', browser.version(), output, await page.evaluate(() => {
+    const scene = window.testScene, gl = scene.renderer.getContext()
+    const debug = gl.getExtension('WEBGL_debug_renderer_info')
+    return { turn: scene.world.turn, renderer: gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER) }
+  }))
   const portrait=page.getByRole('button',{name:'Select shaman',exact:true})
   await page.mouse.move(1000,700)
   await page.waitForFunction(()=>[...window.testScene.unitMeshes.values()].some(g=>g.userData.layers?.[0]?.material.map.image?.complete))
@@ -47,8 +63,8 @@ try {
   await page.waitForFunction(()=>window.testScene.unitMeshes.get(window.portraitShaman.id).userData.frame!==window.portraitFrame)
   await page.keyboard.down('ArrowLeft');await page.waitForTimeout(600);await page.keyboard.up('ArrowLeft')
   await page.setViewportSize({width:1440,height:1000})
-  await page.screenshot({path:'/private/tmp/populous-shaman-portrait-v117.png'})
-  await portrait.screenshot({path:'/private/tmp/populous-shaman-portrait-detail-v117.png'})
+  await page.screenshot({path:join(output,'populous-shaman-portrait-v117.png')})
+  await portrait.screenshot({path:join(output,'populous-shaman-portrait-detail-v117.png')})
   // Real death/removal clears the portrait; real reincarnation supplies a new frame.
   await page.evaluate(()=>{window.portraitShaman.hp=0;window.testScene.world.speed=1})
   await page.waitForFunction(()=>{const s=window.testScene;if(s.world.units.includes(window.portraitShaman))return false;s.world.speed=0;return true})
@@ -58,6 +74,24 @@ try {
     return count===750
   })
   await page.evaluate(()=>{window.testScene.world.speed=8})
+  // The one-shot death notice owns input and stops turns even at speed 8.
+  const notice = page.locator('details[open] [data-native-campaign-panel]')
+  await notice.waitFor({state:'visible'})
+  assert.equal(await notice.locator('[data-campaign-text]').getAttribute('aria-label'),
+    'The Shaman has been killed but, provided you have some Followers left, she will be reincarnated on the Reincarnation Site.')
+  const held = await page.evaluate(() => {
+    const s = window.testScene, w = s.world
+    return { turn: w.turn, paused: w.paused, modal: s.messageModal, respawn: w.respawn }
+  })
+  assert.ok(held.modal && held.paused && held.respawn > 0)
+  await page.screenshot({path:join(output,'reincarnation-notice.png')})
+  assert.equal(await page.evaluate(() => window.testScene.world.turn),held.turn)
+  await page.keyboard.press('Enter')
+  await notice.waitFor({state:'hidden'})
+  await page.waitForFunction(turn => {
+    const s = window.testScene
+    return !s.messageModal && !s.world.paused && s.world.turn > turn
+  },held.turn)
   await page.waitForFunction(()=>{const s=window.testScene,u=s.world.units.find(u=>u.team==='blue'&&u.kind==='shaman');if(!u)return false;s.world.speed=0;return u.id!==window.portraitShaman.id})
   await page.waitForFunction(()=>{
     const p=window.testScene.portrait.getContext('2d').getImageData(0,0,100,480).data
@@ -65,5 +99,6 @@ try {
     return false
   })
   assert.deepEqual(errors,[])
+  console.log('Reincarnation after public Enter', held.turn, '→', await page.evaluate(() => window.testScene.world.turn))
   console.log(`PASS: ${count} live shaman poses match original portrait pixel hashes, both desktop layouts, hover/selection, live animation/camera input, death/absence/reincarnation`)
 } finally {await browser.close()}
