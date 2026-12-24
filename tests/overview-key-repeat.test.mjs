@@ -149,7 +149,7 @@ test('Numpad Enter has the same one-toggle-per-press behavior', () => {
   assert.equal(f.scene.overviewStage, 'exit')
 })
 
-for (const target of ['button', 'input', 'dialog']) {
+for (const target of ['button', 'summary', 'input', 'dialog']) {
   test('Enter leaves ' + target + ' activation with its existing owner', () => {
     const f = fixture()
     for (const repeat of [false, true]) f.press({ repeat }, target)
@@ -159,6 +159,26 @@ for (const target of ['button', 'input', 'dialog']) {
     assert.equal(f.counts().prevented, 0)
   })
 }
+
+test('keypad Enter on a closed campaign summary leaves the selected spell and view intact', () => {
+  const f = fixture()
+  f.world.mode = 'firestorm'
+  f.press({ code: 'NumpadEnter' }, 'summary')
+  assert.equal(f.world.mode, 'firestorm')
+  assert.equal(f.scene.overviewStage, null)
+  assert.deepEqual(f.counts(), { captures: 0, focuses: 0, prevented: 0, updates: 0 })
+})
+
+test('activating a closed summary in World View does not request an exit', () => {
+  const f = fixture()
+  f.press()
+  f.completeEntry()
+  f.press({}, 'summary')
+  assert.equal(f.scene.overviewStage, null)
+  assert.equal(f.scene.overviewActive, true)
+  assert.deepEqual(f.morphs, [])
+  assert.equal(f.counts().prevented, 0)
+})
 
 test('modifier, readiness, modal and input-mask exclusions remain authoritative', () => {
   for (const extra of [{ metaKey: true }, { altKey: true }, { shiftKey: true, ctrlKey: true },
@@ -432,7 +452,7 @@ test('instant chords are ignored while an overview or ground zoom transition run
 })
 
 test('modified Enter leaves focused controls, editable fields and dialogs alone', () => {
-  for (const target of ['button', 'input', 'dialog'])
+  for (const target of ['button', 'summary', 'input', 'dialog'])
     for (const extra of [{ shiftKey: true }, { ctrlKey: true }]) {
       const f = fixture()
       f.press(extra, target)
