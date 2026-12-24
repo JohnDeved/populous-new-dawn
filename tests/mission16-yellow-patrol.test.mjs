@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createWorld, tick } from '../app/model.ts'
+import { addUnit, createWorld, tick } from '../app/model.ts'
 import { createGameStore } from '../app/game-store.ts'
 import { currentPersonOrder } from '../app/person-orders.ts'
 import { campaignRules } from '../app/campaign-command-runtime.ts'
-import { withCampaignTribe } from '../app/campaign-runtime.ts'
+import { campaignPersonCount, withCampaignTribe } from '../app/campaign-runtime.ts'
 import { requestTraining } from '../app/computer.ts'
-import { stepComputerTasks } from '../app/computer-runtime.ts'
+import { availableTrainingPeople } from '../app/computer-selection.ts'
+import { createLivePerson, syncLivePersonCells } from '../app/live-people.ts'
+import { computerSelectionWorld, stepComputerTasks } from '../app/computer-runtime.ts'
 import script from '../app/original-script-sixteen.json' with { type: 'json' }
 
 const person = u => u.entry?.person ?? u.native ?? u.flight ?? u.fight?.motion
@@ -182,3 +184,73 @@ for (const [model, building, attribute, preference, expected] of [
     const task = ai.tasks.find(t => t.flags & 1 && t.type === 6)
     assert.equal(task.remaining, expected)
   })
+
+test('Yellow training follows school order and the original availability threshold', () => {
+  const base = createWorld(16)
+  while (base.turn < 61) tick(base, 1 / 12)
+  // Supply the probe's census and one completed school at a time. Busy flags
+  // vary the pool independently of the 40-person percentage calculation.
+  const temple = base.buildings.find(b => b.id === 285)
+  assert.equal(campaignPersonCount(base, 2), 12)
+  for (let i = 12; i < 40; i++) {
+    const u = addUnit(base, 'yellow', 'brave', temple)
+    u.native = createLivePerson(base, u)
+    u.native.state = 17 // Idle, with a record that can carry the supplied reservation.
+  }
+  syncLivePersonCells(base)
+  assert.equal(campaignPersonCount(base, 2), 40)
+  for (const [kind, attribute, percentage] of [
+    ['temple', 6, 20],
+    ['spyHut', 5, 5],
+    ['camp', 7, 25],
+    ['firewarriorHut', 8, 25],
+  ]) {
+    for (const count of [4, 5, 6]) {
+      const w = structuredClone(base)
+      withCampaignTribe(w, 2, () => {
+        w.buildings.find(b => b.id === 285).kind = kind
+        w.buildings.find(b => b.id === 284).progress = 0
+        assert.equal(w.ai.attributes[attribute], percentage)
+        const selection = computerSelectionWorld(w, 2)
+        const idle = selection.world.people.filter(
+          p => availableTrainingPeople({ ...selection.world, people: [p] }) === 1
+        )
+        for (const p of idle.slice(count)) selection.sources.get(p.id).computerAssignment = 1
+        assert.equal(availableTrainingPeople(computerSelectionWorld(w, 2).world), count)
+        w.randomState = 0x12345678
+        stepComputerTasks(w, 2)
+        assert.equal(
+          w.randomState,
+          0x32be789b,
+          kind + ' must draw once even when full capacity is unavailable'
+        )
+        assert.deepEqual(
+          training(w).map(t => [t.target, t.requested]),
+          count < 5 ? [] : [[285, 0]],
+          kind
+        )
+      })
+    }
+  }
+
+  // A separate browser-model control admits all four schools at once. The
+  // draws below select indices 0, 1, 2 and 3 of the original ordered list.
+  for (const [seed, school] of [
+    [3, 285],
+    [4, 280],
+    [1, 281],
+    [2, 284],
+  ]) {
+    const w = structuredClone(base)
+    withCampaignTribe(w, 2, () => {
+      w.buildings.find(b => b.id === 280).kind = 'spyHut'
+      w.buildings.find(b => b.id === 281).kind = 'camp'
+      w.randomState = seed
+      stepComputerTasks(w, 2)
+      assert.deepEqual(
+        training(w).map(t => t.target),
+        [school]
+      )
+    })
+  }
+})

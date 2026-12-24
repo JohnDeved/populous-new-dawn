@@ -42,6 +42,12 @@ people. Selection and capacity comparison plus RNG and task allocation are
 native. School lookup and person availability are explicitly intercepted;
 this is not a full mission initialization or native completion-time claim.
 
+The TypeScript tests supply the same 40-person census and vary the available
+pool between four and six. Each of the four schools consumes one draw even on
+rejection at four people. Five and six admit a task. A separate simulation
+control enables all four schools and checks draw indices 0–3 against the
+ordered list. The twelve native cases each supply only one completed school.
+
 ## Live outcome and boundaries
 
 Ordinary simulation now trains three Yellow Preachers by turn500. The first

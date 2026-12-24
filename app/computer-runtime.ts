@@ -885,26 +885,30 @@ function computerAttackTargetsRemain(w: World, tribe: number, target: number) {
   return targets.people.length > 0 || targets.buildings.length > 0
 }
 
+// The 0x5d5500 table in 0x4e59a0 matches the school switch in 0x4c8490.
+const schoolPreference: Readonly<Record<number, number>> = { 5: 6, 6: 5, 7: 7, 8: 8 }
+
+function missionTrainingSchools(level: number, tribe: number) {
+  // Keep the 0x5d5508 order when more than one school qualifies for the draw.
+  if (tribe === 2 && level === 16) return [5, 6, 7, 8]
+  if (tribe === 2 && (level === 6 || level === 7)) return [5, 7]
+  return [7]
+}
+
 function produceMissionTraining(w: World, tribe: number) {
   if (w.ai.tasks.every(task => task.flags & 1)) return false
   if (!(w.ai.states & (1 << 6))) return false
   const population = campaignPersonCount(w, tribe),
-    eligible = [
-      ...([6, 7, 16].includes(w.outcome.level) && tribe === 2
-        ? [{ model: 4, building: 5, preference: 6 }]
-        : []),
-      ...(w.outcome.level === 16 && tribe === 2 ? [{ model: 5, building: 6, preference: 5 }] : []),
-      { model: 3, building: 7, preference: 7 },
-      ...(w.outcome.level === 16 && tribe === 2 ? [{ model: 6, building: 8, preference: 8 }] : []),
-    ]
-      .map(candidate => ({
-        ...candidate,
-        target: computerTrainingBuilding(w, candidate.building, tribe),
+    eligible = missionTrainingSchools(w.outcome.level, tribe)
+      .map(building => ({
+        building,
+        model: rules.buildingTrainedModel[building],
+        target: computerTrainingBuilding(w, building, tribe),
       }))
       .filter(
         candidate =>
           candidate.target &&
-          Math.trunc((w.ai.attributes[candidate.preference] * population) / 100) >
+          Math.trunc((w.ai.attributes[schoolPreference[candidate.building]] * population) / 100) >
             campaignPersonCount(w, tribe, candidate.model)
       )
   if (!eligible.length) return false
@@ -2837,8 +2841,7 @@ export function stepComputerTasks(w: World, tribe: number) {
     let selection: ReturnType<typeof computerSelectionWorld> | undefined
     const actions = stepTrainingTask(w.ai, index, target, {
       tribe,
-      // Native 0x4c8490 uses the target school, not a Warrior fallback.
-      preference: w.ai.attributes[target ? ([6, 5, 7, 8][target.model - 5] ?? 7) : 7],
+      preference: w.ai.attributes[(target && schoolPreference[target.model]) ?? 7],
       population: campaignPersonCount(w, tribe),
       trained: campaignPersonCount(w, tribe, trainedModel),
       committed: target ? committedTraining(w, index, target.model, tribe) : 0,
