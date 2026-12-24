@@ -71,7 +71,8 @@ export function summarize(comments, pulls) {
   )
   for (const { id, created_at, updated_at, login, body } of ordered) {
     const url = `${thread}#issuecomment-${id}`
-    const [header, ...lines] = body.trim().split(/\r?\n/)
+    // Leading whitespace can turn an example into a Markdown code block.
+    const [header, ...lines] = body.split(/\r?\n/)
     const detail = lines.join('\n').trim()
     const claim = /^CLAIM (\S+)$/.exec(header)
     const event = /^(UPDATE|RELEASE) ([1-9]\d*)$/.exec(header)
@@ -89,7 +90,7 @@ export function summarize(comments, pulls) {
         continue
       }
     }
-    manual.push({ url, login, preview: body.trim().slice(0, 180) })
+    manual.push({ url, login, preview: body.slice(0, 180) })
   }
   const claims = [...active.values()]
   const targets = new Set()

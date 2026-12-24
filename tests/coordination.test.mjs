@@ -83,6 +83,21 @@ test('unstructured, edited, ambiguous and foreign events stay visible for manual
   )
 })
 
+test('only an unindented event on the first line can change a claim', () => {
+  const claim = comment(1, 'CLAIM fix/help\nCloud A')
+  for (const prefix of ['    ', '\t', '\n', '\r\n', ' ', 'Example\n', '~~~\n']) {
+    const result = summarize([
+      claim,
+      comment(2, `${prefix}UPDATE 1\nAn example`),
+      comment(3, `${prefix}RELEASE 1\nAn example`),
+    ])
+    assert.deepEqual(result.claims, summarize([claim]).claims)
+    assert.equal(result.manual.length, 2)
+    assert.ok(result.manual[1].preview.startsWith(prefix))
+  }
+  assert.deepEqual(summarize([claim, comment(4, 'RELEASE 1\r\nDone')]).claims, [])
+})
+
 test('a late update cannot reopen a release or take over a successor on the same branch', () => {
   const result = summarize([
     comment(1, 'CLAIM fix/help\nA'),
