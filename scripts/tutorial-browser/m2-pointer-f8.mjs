@@ -493,7 +493,7 @@ export default async function runM2Functional({ browser, url, output, fixture, c
     } else if (compactMessages) {
       const { checkCompactMessages } = await import('./compact-message-layout.mjs')
       report.compactMessages = { cases: [] }
-      await checkCompactMessages({ page, output, stage, report: report.compactMessages })
+      await checkCompactMessages({ page, output, stage, report: report.compactMessages, baseline: report.before })
       compactBudget.finish()
     } else {
       const graph = page.locator('.fps-graph')

@@ -8,6 +8,7 @@ import {
   assertCompactMessageWitness,
   compactMessageCases,
   diagnosticMetricIds,
+  readCompactFrame,
 } from '../scripts/tutorial-browser/compact-message-layout.mjs'
 import runM2Functional, { m2DiagnosticLayout, m2FunctionalLimitMs, compactBudgetMs, startCompactBudget, runCompactDiagnosticEpisodes, prepareCompactFeedback } from '../scripts/tutorial-browser/m2-pointer-f8.mjs'
 import { browserCapMs } from '../scripts/tutorial-browser/scenario-policy.mjs'
@@ -637,6 +638,58 @@ test('public compact feedback setup accepts Shaman selection and rejects followe
   }
 })
 
+test('compact samples use the second frame for text, diagnostics and the paused world', async () => {
+  const world = { turn: 17, paused: true }
+  const scene = { world, messageModal: true }
+  const graphs = []
+  let frame = 0
+  const page = {
+    evaluate(source) {
+      frame = 0
+      return runInNewContext(source, {
+        requestAnimationFrame(callback) { callback(++frame) },
+        window: { testStore: { getWorld: () => world }, testScene: scene, testSceneRef: { current: scene } },
+        document: {
+          documentElement: { scrollWidth: 640, scrollHeight: 480 },
+          querySelectorAll: selector => selector === '.fps-graph' ? graphs : [],
+          querySelector: selector => selector === '.fps-graph' ? graphs[0] : null,
+          createTreeWalker: () => ({ nextNode: () => null }),
+        },
+        NodeFilter: { SHOW_TEXT: 4 },
+        localStorage: { getItem: () => 'auto' },
+        innerWidth: 640, innerHeight: 480,
+        getComputedStyle: () => ({ getPropertyValue: () => String(frame) }),
+      })
+    },
+  }
+  const ordinary = await readCompactFrame(page, 17)
+  assert.equal(ordinary.witness.scale, '2')
+  assert.equal(ordinary.layout, null)
+  await assert.rejects(readCompactFrame(page, 17, true), /Unexpected F8 graph count: 0/)
+  const graph = {
+    getBoundingClientRect: () => box(frame, 0, 100, 100),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  }
+  graphs.push(graph)
+  const diagnostic = await readCompactFrame(page, 17, true)
+  assert.equal(diagnostic.layout.left, 2)
+  assert.equal(diagnostic.witness.scale, '2')
+  await assert.rejects(readCompactFrame(page, 17), /Unexpected F8 graph count: 1/)
+  graphs.push(graph)
+  await assert.rejects(readCompactFrame(page, 17, true), /Unexpected F8 graph count: 2/)
+  graphs.length = 0
+  await assert.rejects(readCompactFrame(page, 18), /preserve the paused world/)
+  scene.world = { ...world }
+  await assert.rejects(readCompactFrame(page, 17), /paused Mission 2 scene/)
+  scene.world = world
+  scene.messageModal = false
+  await assert.rejects(readCompactFrame(page, 17), /paused Mission 2 scene/)
+  scene.messageModal = true
+  world.paused = false
+  await assert.rejects(readCompactFrame(page, 17), /paused Mission 2 scene/)
+})
+
 test('compact public controls close modal ownership and restore authored text before geometry witnesses', () => {
   const source = readFileSync(new URL('../scripts/tutorial-browser/compact-message-layout.mjs', import.meta.url), 'utf8')
   assert.match(source, /async function selectHudPreference\(page, preference\) \{\s+await closeCampaignForInput\(page\)/)
@@ -644,7 +697,7 @@ test('compact public controls close modal ownership and restore authored text be
   assert.match(source, /await closeCampaignForInput\(page\)\s+await page.keyboard.press\('F8'\)\s+await graph.waitFor\(\{ state: 'hidden' \}\)\s+await openM2AuthoredMessage\(page\)/)
   assert.match(source, /scene === window.testScene && scene\.world === world && world.paused/)
   assert.match(source, /!scene.messageModal && !document.querySelector\('\.campaign-messages details\[open\]'\)/)
-  assert.match(source, /await openM2AuthoredMessage\(page\)\s+const \{ restored, turn \} = await readRestoredCompactFrame\(page\)/)
+  assert.match(source, /await openM2AuthoredMessage\(page\)\s+const \{ witness: restored \} = await readCompactFrame\(page, baseline.turn\)/)
 })
 
 test('compact modal closure uses public Enter helper without reducing coverage or its deadline', () => {
