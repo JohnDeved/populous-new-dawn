@@ -42,25 +42,19 @@ async function checkpoint(page, report, save, pauseWithSpace) {
   const pauseOnResume = async () => {
     const live = await page.waitForFunction(() => {
       const state = window.spyRead?.info()
-      return (
-        state?.same &&
-        !state.paused &&
-        state.turn > window.spyLoad.world.turn &&
-        !document.querySelector('.loading-world') &&
-        state
-      )
+      return state?.same && !state.paused && !document.querySelector('.loading-world') && state
     })
     await pauseWithSpace()
     await page.waitForFunction(() => window.spyRead.info().paused)
     return live.jsonValue()
   }
-  const [rebound, resumed] = await Promise.all([
+  const [rebound, ready] = await Promise.all([
     page.waitForFunction(observe, true),
     pauseOnResume(),
     choose('Load checkpoint'),
   ])
   report.rebound = await rebound.jsonValue()
-  report.resumed = resumed
+  report.ready = ready
   await bindGame(page)
   report.loaded = await page.evaluate(checkpointObservation, { observationName: 'spyLoad' })
   report.replacement = await page.evaluate(() => {
@@ -451,6 +445,9 @@ export default async function mission15SpyTree({ page, output, signal, receipt, 
     save()
     assert.ok(pt.id, 'pick ' + what)
     await page.mouse.click(pt.x, pt.y)
+    // Stop before serializing the trace. The pointerup listener has already
+    // recorded the order on the exact turn the game accepted it.
+    if (what === 'tree') await pauseWithSpace()
     await flush()
     return pt
   }
@@ -485,8 +482,8 @@ export default async function mission15SpyTree({ page, output, signal, receipt, 
     await capture('ready', framed.point.center)
     await input.resume()
     await click('tree')
-    report.accepted = await read()
-    await pauseWithSpace()
+    report.accepted = report.clicks.at(-1).after
+    assert.ok(!report.accepted.paused)
     report.ordered = await read()
     await flush()
     assert.ok(report.ordered.paused)
@@ -495,9 +492,13 @@ export default async function mission15SpyTree({ page, output, signal, receipt, 
     report.orderClicks = report.clicks
     report.untilSave = report.stages
     await checkpoint(page, report, save, pauseWithSpace)
-    const paused = await read()
-    assert.ok(paused.same && paused.paused && !paused.tree.burning)
+    report.paused = await read()
     await flush()
+    assert.ok(report.paused.same && report.paused.paused && !report.paused.tree.burning)
+    assert.ok(report.ready.same && !report.ready.paused)
+    assert.deepEqual(report.ready.selected, [])
+    assert.deepEqual(report.ready.spy.order, report.ordered.spy.order)
+    assert.equal(report.paused.spy.slot, report.ordered.spy.slot)
     const recovered = await frameTree(page, input)
     report.loadView = recovered.start
     report.rec = recovered.camera
@@ -516,6 +517,10 @@ export default async function mission15SpyTree({ page, output, signal, receipt, 
     report.working = await read()
     assert.ok(report.working.paused)
     await flush()
+    // A single render frame can span the whole approach. Take the first actual
+    // unpaused turn from the observer, even when Pause beat the first tick.
+    report.resumed = report.stages[0]
+    assert.equal(report.resumed.turn, report.rebound.turn + 1)
     await capture('working', recovered.point.center)
     await input.resume()
     await page.waitForFunction(t => window.testScene.world.turn >= t + 185, report.accepted.turn, {
