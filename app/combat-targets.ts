@@ -295,6 +295,8 @@ export function selectCombatTarget(w: CombatTargetWorld, p: CombatPerson, order:
   return { target, type: choice?.type ?? 1 }
 }
 
+export type FirewarriorScan = 'detect' | 'attack' | 'passenger'
+
 // 0x51d0b0's model-6 slice. Nearby people win outright; otherwise specialist
 // people win before completed buildings, with the native reservation fallback.
 export function selectFirewarriorTarget(
@@ -302,7 +304,7 @@ export function selectFirewarriorTarget(
   p: CombatPerson,
   order: AreaOrder,
   ready: (target: CombatPerson | CombatBuilding) => boolean,
-  reserve = true
+  scan: FirewarriorScan = 'attack'
 ) {
   const candidates = collectTargets(w, p, order)
     .filter(
@@ -323,10 +325,13 @@ export function selectFirewarriorTarget(
             ? 3
             : 6
   const nearby = candidates.find(({ target, distance }) => target.class === 1 && distance < 0x481)
-  const ordered = candidates.toSorted((a, b) => priority(a.target) - priority(b.target))
-  const choice = nearby
-    ? nearby
-    : (ordered.find(({ target }) => !(target.flags4 & 0x200000)) ?? ordered[0])
-  if (reserve) reserveCombatTarget(choice.target, p)
+  // Only the first automatic scan aboard a vehicle restricts the remaining
+  // lists to models 8, 7 and 6. A miss lets 0051a2a0 retry around the shooter.
+  const pool =
+    scan === 'passenger' ? candidates.filter(({ target }) => priority(target) <= 3) : candidates
+  const ordered = pool.toSorted((a, b) => priority(a.target) - priority(b.target))
+  const choice = nearby ?? ordered.find(({ target }) => !(target.flags4 & 0x200000)) ?? ordered[0]
+  if (!choice) return null
+  if (scan !== 'detect') reserveCombatTarget(choice.target, p)
   return { target: choice.target, type: choice.target.class === 2 ? 3 : 2 }
 }

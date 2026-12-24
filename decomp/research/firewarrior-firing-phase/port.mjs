@@ -7,10 +7,10 @@ import { fileURLToPath } from 'node:url'
 
 const root = new URL('../../../', import.meta.url)
 const caller = new URL('app/live-building-combat.ts', root).href
-// Only imports changed since 364f33e2. The bytes from `const unsupported =`
-// through EOF still match SHA-256 7b5cc6316886ccbb95fd91e18c535d75d9324aae16cb0a362f5e0b16e860e14e.
-// Keep the full file pinned, including the providers used by stepAreaAttack.
-const expectedCaller = '5859e8de141ebd62de50e97b92c27fdc552a8541f900629ccfd14c656e9e7628'
+// The passenger change affects command-21 target selection. These cases
+// enter firing substates 10/11 with an existing target. Keep the entire
+// caller pinned, including the selection callback and its imports.
+const expectedCaller = 'bd684d1b641ac5b3d01f4ea836eaab6257e0d2b41b53f90216e36bac7f8f2a1e'
 const raw = readFileSync(fileURLToPath(caller))
 assert.equal(createHash('sha256').update(raw).digest('hex'), expectedCaller)
 let exposures = 0
