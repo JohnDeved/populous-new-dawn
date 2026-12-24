@@ -6,6 +6,7 @@ import { spellHudVisibility } from '../app/spell-visibility.ts'
 import { pageEffect, noOp, messageBoxBindings } from './support/follower-nearby-page.mjs'
 import { overviewShortcut, quickCameraAction, quickCameraTarget } from '../app/quick-camera-shortcuts.ts'
 import { followerGroupShortcut } from '../app/follower-groups.ts'
+import { ordinaryCaptiveBlastBlocked } from '../app/live-command.ts'
 
 // Execute the shipped Page effect, not a duplicate keyboard implementation.
 function keyboard(overrides = {}) {
@@ -22,7 +23,7 @@ function keyboard(overrides = {}) {
     setTab: tab => tabs.push(tab), engine: { current: null }, audio: { current: null },
     update: noOp, openMenu: noOp, cancelInteraction: noOp,
     guardShaman: noOp, HOME: {}, tutorialLevel: 0, quickCameraAction, quickCameraTarget, overviewShortcut,
-    rotateBuildingPlan: () => false, ...overrides,
+    rotateBuildingPlan: () => false, ordinaryCaptiveBlastBlocked, ...overrides,
   }
   const cleanup = pageEffect("window.addEventListener('keydown', key)", bindings)()
   return { world, tabs, cleanup, listeners, key(extra = {}) {
