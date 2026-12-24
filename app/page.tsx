@@ -939,7 +939,7 @@ export default function Home() {
           w.mode = null
         })
       }
-      if (e.code === 'Space' && !(e.target as HTMLElement).closest('button')) {
+      if (e.code === 'Space' && !(e.target as HTMLElement).closest('button,summary')) {
         e.preventDefault()
         if (!e.repeat) {
           store.change(w => {
