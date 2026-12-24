@@ -109,3 +109,30 @@ This integration is limited to Red's authored Boat-only configuration.
 The browser's census, task order, person routes and existing funding
 adapter determine subsequent trips. Other missions, mixed workshop quotas,
 combat use, native framebuffer and exact original launch timing remain open.
+
+## Distress warning producer recovery (17 November 2026)
+
+The earlier unresolved `+0xa23` producer above is now identified from the same
+hash-verified executable, reusing the retained `native-tribe-controls/` writer
+and death-caller assembly. Raw instructions `004a3960..004a39bd` read the victim
+tribe from person+0x2f and increment the unsigned word at
+`0089dbe7 + attacker*0xc65 + victim*2`. The caller `004d5cf0` passes the recorded
+attacker at person+0xb0. Thus tribe+0xa23 counts kills against tribe2 (Chumara),
+not all kills, population decline, or damage. Neutral victim255 returns without a
+tribe counter write. Word overflow wraps.
+
+`check-native-mission19-kill-count.py` executes this real writer and the real
+`0048f350` reader without intercepted leaves. All16 attacker/victim combinations
+at initial0,2,25,65535, plus the neutral-victim control pass. Internal1176..1179
+reads this tribe's kills against victim0..3. The port already has the ordinary
+`world-turn` death producer and checkpointed `killCredits` matrix; the correction
+only binds the missing internal reads and original cpscr031 words344..<401.
+The existing 64-turn wrapper and last-chance block remain unchanged.
+
+Message127 opens at >2 Red kills of Yellow. Message128 opens at >25 only when
+Yellow building-model8 is absent (including incomplete buildings via1136) and
+Red population is >30. Their latches16/15 prevent repeats across checkpoints.
+Focused model tests retain existing Teleport/reward/outcome tests, strict boundary
+and additional-prerequisite controls, and a controlled lethal fixture through the
+ordinary death owner into message127. This is not a natural complete Mission19
+battle playthrough, native renderer proof, or full check/build acceptance.

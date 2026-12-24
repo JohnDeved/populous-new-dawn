@@ -36,9 +36,10 @@ command 1074 and later Mission 18 AI remain separate work.
 Mission 19's Mission 18→19 continuation, authored bank-d sky and
 Firestorm/Volcano/Teleport rewards, delayed Shaman Teleport with checkpoint
 continuity, last-chance Chumara warning, Chumara-loss defeat, and Dakini-loss
-victory finished in the current feature commit. Native evidence requires self-only
-combat masks, not a generic Blue-Chumara alliance. Warning messages 127/128 and
-later Mission 19 AI remain separate until their producers are recovered.
+victory use the original self-only combat masks. Mission 19 warnings 127 and
+128 use recorded Dakini kills of Chumara followers and the original script
+conditions. [Authored attacks on Chumara](https://github.com/JohnDeved/populous-new-dawn/issues/1751)
+and natural warning timing remain open.
 
 Mission 20's Mission 19→20 continuation, authored create-land-for-war opening,
 and four-stage linked worship chain finished in this feature commit. Ordinary
