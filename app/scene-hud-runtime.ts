@@ -2,7 +2,10 @@ import { publishTooltipStatus } from './scene-tooltip-runtime.ts'
 import type { GameScene } from './scene.ts'
 import { texture } from './scene-assets.ts'
 import { populationMeter } from './hud-population.ts'
+import { hudPersonSource } from './hud-person-source.ts'
 import { drawPortrait, drawTutorialHighlight, portraitBackground } from './hud-portrait.ts'
+import { spriteDirection } from './projection.ts'
+import { shamanNativeDirections } from './shaman-appearance.ts'
 import { isShaman, maxHp } from './world-rules.ts'
 import nativeUnits from './original-units.json'
 import nativeHud from './original-hud.json'
@@ -50,12 +53,29 @@ export function updateHudFrame(scene: GameScene, now: number, dt: number) {
     nativeHud.colors[populationMeter(1, 1, frame).color]
   )
   const shaman = scene.world.units.find(u => u.team === 'blue' && isShaman(u) && u.hp > 0)
-  const portraitMesh = shaman && scene.unitMeshes.get(shaman.id)
+  const person = shaman && hudPersonSource(scene.world, shaman).source
+  let portraitFrame: number | undefined
+  let portraitFlip = false
+  if (shaman && person?.vehicle) {
+    // 00450e60 reads the seated person directly. Hidden riders never publish
+    // a world frame, so their mesh can retain a walking pose or start empty.
+    const direction = spriteDirection(
+      Math.round((scene.cameraBearing * 1024) / Math.PI),
+      person.angle
+    )
+    const cycle = shamanNativeDirections(shaman.team, person.object)?.[direction]
+    portraitFrame = cycle?.frames[person.f2]
+    portraitFlip = cycle?.flip ?? false
+  } else if (shaman) {
+    const mesh = scene.unitMeshes.get(shaman.id)
+    portraitFrame = mesh?.userData.frame
+    portraitFlip = mesh?.userData.frameFlip ?? false
+  }
   drawPortrait(
     scene.portrait,
     texture(nativeUnits.atlas).image as HTMLImageElement,
-    portraitMesh?.userData.frame,
-    portraitMesh?.userData.frameFlip ?? false,
+    portraitFrame,
+    portraitFlip,
     portraitBackground(
       shaman
         ? {
