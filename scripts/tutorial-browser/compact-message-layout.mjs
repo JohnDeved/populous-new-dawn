@@ -294,8 +294,6 @@ export async function checkCompactMessages({ page, output, stage, report, baseli
   report.limits = [
     'Collapsed coexistence: Automatic and 400% at 900x360 and 640x480; not universal viewport support or performance acceptance.',
   ]
-  assert.equal(baseline.sameScene, true)
-  assert.equal(baseline.paused, true)
   for (const { preference, label, sizes } of compactMessageCases) {
     // Use the shipped setting, not localStorage seeding or forced DOM geometry.
     await selectHudPreference(page, preference)
@@ -311,7 +309,7 @@ export async function checkCompactMessages({ page, output, stage, report, baseli
       await closeCampaignForInput(page)
       await page.keyboard.press('F8')
       await graph.waitFor({ state: 'visible' })
-      await openM2AuthoredMessage(page)
+      await openM2AuthoredMessage(page, baseline)
       stage(`compact-${preference}-${width}x${height}-diagnostics-open`)
       await page.waitForFunction(() =>
         /\d+\.\d \/ \d+\.\d ms/.test(
@@ -337,7 +335,7 @@ export async function checkCompactMessages({ page, output, stage, report, baseli
       await closeCampaignForInput(page)
       await page.keyboard.press('F8')
       await graph.waitFor({ state: 'hidden' })
-      await openM2AuthoredMessage(page)
+      await openM2AuthoredMessage(page, baseline)
       const { witness: restored } = await readCompactFrame(page, baseline.turn)
       sample.restored = restored
       assert.deepEqual(

@@ -214,17 +214,41 @@ async function readM2WhenReady(page, predicate, arg) {
   }
 }
 
+// Only the repeated, paused F8 toggles have a previously verified message.
+// Use a real mouse click at its stable, unobstructed center. Let Playwright
+// handle scrolling and retries whenever that point cannot be established.
+export async function m2PausedSummaryPoint({ serial, turn }) {
+  const selector = `.campaign-messages details[data-message-serial="${serial}"] > summary`
+  const summaries = document.querySelectorAll(selector)
+  if (summaries.length !== 1) return null
+  const summary = summaries[0]
+  const before = summary.getBoundingClientRect()
+  await new Promise(resolve => requestAnimationFrame(resolve))
+  const scene = window.testSceneRef.current, world = window.testStore.getWorld()
+  if (!scene || scene !== window.testScene || scene.world !== world || !world.paused ||
+    world.turn !== turn || world.inputMask || scene.messageModal) return null
+  const { x, y, width, height } = summary.getBoundingClientRect()
+  if (x !== before.x || y !== before.y || width !== before.width || height !== before.height ||
+    width <= 0 || height <= 0 || !summary.isConnected || summary.parentElement.open ||
+    summary.closest('[inert], [aria-disabled="true"]') || getComputedStyle(summary).visibility !== 'visible') return null
+  const point = { x: x + width / 2, y: y + height / 2 }
+  return summary.contains(document.elementFromPoint(point.x, point.y)) ? point : null
+}
+
 // Observe the actual authored modal, separately from subsequent world-input tests.
 // Closing and reopening use the shipped summary; no message or pause state is forced.
-export async function openM2AuthoredMessage(page) {
+export async function openM2AuthoredMessage(page, pausedMessage) {
   // The first bounce (0x80000) can expose the summary while it still moves.
   // Opening it now pauses motion before the required settled frame.
   const { serial, open } = await readM2WhenReady(page, m2SummarySettled)
+  if (pausedMessage) assert.equal(serial, pausedMessage.serial, 'Keep the original paused message')
   const detail = page.locator(`.campaign-messages details[data-message-serial="${serial}"]`)
   // Click already waits for visible/actionable summary; the predicate below also
   // requires actual visible text when the same box is already open.
   if (!open) {
-    await detail.locator('summary').click()
+    const point = pausedMessage && await page.evaluate(m2PausedSummaryPoint, pausedMessage)
+    if (point) await page.mouse.click(point.x, point.y)
+    else await detail.locator('summary').click()
   }
   const witness = await readM2WhenReady(page, m2AuthoredMessageReady, originalMessages.messages[102].text)
   assert.equal(witness.serial, serial, 'Reopen the same authored message, never a replacement')
@@ -486,6 +510,8 @@ export default async function runM2Functional({ browser, url, output, fixture, c
     assert.match(report.before.webgl, /WebGL 2/)
     if (compactBudget) {
       assert.deepEqual(report.before.viewport, [640, 480], 'Keep the admitted compact viewport')
+      assert.equal(report.before.sameScene, true)
+      assert.equal(report.before.turn, report.pausedAuthoredMessage.turn)
       assert.equal(report.before.paused, true, 'Compact layout exercise must begin from a real paused baseline')
       compactBudget.enterExercise()
     }
@@ -501,7 +527,10 @@ export default async function runM2Functional({ browser, url, output, fixture, c
     } else if (compactMessages) {
       const { checkCompactMessages } = await import('./compact-message-layout.mjs')
       report.compactMessages = { cases: [] }
-      await checkCompactMessages({ page, output, stage, report: report.compactMessages, baseline: report.before })
+      await checkCompactMessages({ page, output, stage, report: report.compactMessages, baseline: report.pausedAuthoredMessage })
+      report.after = await observe()
+      assertM2Input(report.before, report.after)
+      assert.equal(report.after.paused, true)
       compactBudget.finish()
     } else {
       const graph = page.locator('.fps-graph')

@@ -9,6 +9,7 @@ import {
   assertM2Input,
   m2FunctionalLimitMs,
   m2AuthoredMessageReady,
+  m2PausedSummaryPoint,
   m2SummarySettled,
   m2SummaryPointerReady,
   openM2AuthoredMessage,
@@ -350,6 +351,65 @@ test('a settled M2 message uses two direct reads and still rejects a replacement
   await assert.rejects(openM2AuthoredMessage(page), /never a replacement/)
 })
 
+test('only an unobstructed stable paused summary gets a direct mouse click', async () => {
+  const f = authoredMessageFixture(), baseline = f.ready()
+  f.details.open = f.scene.messageModal = false
+  const rect = { x: 65, y: 120, width: 32, height: 36 }
+  const tab = {}
+  const summary = {
+    parentElement: f.details,
+    isConnected: true,
+    contains: node => node === tab,
+    getBoundingClientRect: () => ({ ...rect }),
+    closest: () => null,
+  }
+  const calls = []
+  let hit = tab, move = false
+  const target = runInNewContext(`(${m2PausedSummaryPoint})`, {
+    window: f.window,
+    document: {
+      querySelectorAll: selector => {
+        assert.equal(selector, '.campaign-messages details[data-message-serial="7"] > summary')
+        return [summary]
+      },
+      elementFromPoint: (x, y) => x === 81 && y === 138 ? hit : null,
+    },
+    getComputedStyle: () => ({ visibility: 'visible' }),
+    requestAnimationFrame(callback) {
+      if (move) rect.x++
+      callback()
+    },
+  })
+  const open = method => {
+    calls.push(method)
+    f.details.open = f.scene.messageModal = true
+  }
+  const settled = runInNewContext(`(${m2SummarySettled})`, f)
+  const page = {
+    evaluate: async (predicate, arg) => {
+      if (predicate === m2SummarySettled) return settled()
+      if (predicate === m2PausedSummaryPoint) return target(arg)
+      assert.equal(predicate, m2AuthoredMessageReady)
+      return f.ready()
+    },
+    mouse: { click: (x, y) => open([x, y]) },
+    locator: () => ({ locator: () => ({ click: () => open('locator') }) }),
+  }
+  await openM2AuthoredMessage(page, baseline)
+  assert.deepEqual(calls, [[81, 138]])
+  f.details.open = f.scene.messageModal = false
+  hit = {}
+  await openM2AuthoredMessage(page, baseline)
+  assert.deepEqual(calls, [[81, 138], 'locator'])
+  f.details.open = f.scene.messageModal = false
+  hit = tab
+  assert.equal(await target({ ...baseline, turn: 70 }), null)
+  move = true
+  assert.equal(await target(baseline), null)
+  await assert.rejects(openM2AuthoredMessage(page, { ...baseline, serial: 8 }), /original paused message/)
+  assert.equal(calls.length, 2)
+})
+
 test('actual message motion must settle and the matching authored DOM must open before M2 readiness', () => {
   const f = authoredMessageFixture(), state = createMessages(), slot = addMessage(state, 641, () => 0, 480, 1),
     message = state.slots[slot]
@@ -678,7 +738,7 @@ test('M2 reopening combines read-only state probes without dropping visible read
   const helper = source.slice(source.indexOf('export async function openM2AuthoredMessage'), source.indexOf('// Native modal Enter'))
   assert.match(helper, /const \{ serial, open \} = await readM2WhenReady\(page, m2SummarySettled\)/)
   assert.match(m2SummarySettled.toString(), /open: details\.open === true/)
-  assert.match(helper, /if \(!open\) \{\s*await detail.locator\('summary'\).click\(\)/)
+  assert.match(helper, /if \(!open\) \{[\s\S]*?if \(point\) await page.mouse.click\(point.x, point.y\)\s*else await detail.locator\('summary'\).click\(\)/)
   assert.match(helper, /readM2WhenReady\(page, m2AuthoredMessageReady/)
   assert.match(helper, /assert.equal\(witness.serial, serial/)
   assert.doesNotMatch(helper, /detail.waitFor|detail.getAttribute|force:|dispatchEvent|\.open\s*=(?!=)|\.paused\s*=(?!=)/)
