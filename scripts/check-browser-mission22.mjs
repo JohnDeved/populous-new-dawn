@@ -1,7 +1,19 @@
-import { showAllMissions } from './browser-game.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
-import { bindGame } from './browser-game.mjs'
+import { bindGame, collapseCampaignMessages, showAllMissions } from './browser-game.mjs'
+
+async function bindSoloOpening(page) {
+  await bindGame(page)
+  // The opening message pauses each new world, including a checkpoint saved here.
+  await page
+    .locator('.campaign-messages details[open]')
+    .filter({ hasText: /None of my followers could accompany me/ })
+    .waitFor()
+  await collapseCampaignMessages(page)
+  await page.waitForFunction(
+    () => !globalThis.testScene.messageModal && !globalThis.testScene.world.paused
+  )
+}
 
 async function terrainClickPoint(page, target, spell = null, affected = null, dry = false) {
   return page.evaluate(
@@ -188,8 +200,7 @@ try {
   await page.goto(process.env.POPULOUS_URL ?? 'http://localhost:3000', { waitUntil: 'networkidle' })
   await showAllMissions(page)
   await page.getByRole('button', { name: 'Mission 22', exact: true }).click()
-  await bindGame(page)
-  await page.getByText(/None of my followers could accompany me/).waitFor()
+  await bindSoloOpening(page)
   assert.deepEqual(
     await page.evaluate(() =>
       globalThis.testScene.world.units.filter(unit => unit.team === 'blue').map(unit => unit.kind)
@@ -201,10 +212,7 @@ try {
     globalThis.testStore.startMission(22)
     globalThis.testStore.getWorld().speed = 0
   })
-  await page.waitForFunction(
-    () => globalThis.testSceneRef.current?.world === globalThis.testStore.getWorld()
-  )
-  await page.evaluate(() => (globalThis.testScene = globalThis.testSceneRef.current))
+  await bindSoloOpening(page)
   const worshipAppearance = await page.evaluate(() => {
     const scene = globalThis.testScene
     return scene.world.shrines.map(shrine => ({
@@ -314,10 +322,7 @@ try {
   })
 
   await page.evaluate(() => globalThis.testStore.startMission(22))
-  await page.waitForFunction(
-    () => globalThis.testSceneRef.current?.world === globalThis.testStore.getWorld()
-  )
-  await page.evaluate(() => (globalThis.testScene = globalThis.testSceneRef.current))
+  await bindSoloOpening(page)
 
   const braveRejection = await page.evaluate(async () => {
     const { createWorld, addUnit, command, tick } = await import('/app/model.ts'),
@@ -429,10 +434,7 @@ try {
     globalThis.testStore.startMission(22)
     globalThis.testStore.getWorld().speed = 0
   })
-  await page.waitForFunction(
-    () => globalThis.testSceneRef.current?.world === globalThis.testStore.getWorld()
-  )
-  await page.evaluate(() => (globalThis.testScene = globalThis.testSceneRef.current))
+  await bindSoloOpening(page)
   await page.getByRole('button', { name: 'Select shaman', exact: true }).click()
   await focusSpell(page, 'swarm', 'Swarm')
   await moveShaman(page, { x: 0, z: -45 })
