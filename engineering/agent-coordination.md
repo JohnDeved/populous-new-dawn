@@ -1,144 +1,105 @@
 # Working alongside other agents
 
-Keep [#1652](https://github.com/JohnDeved/populous-new-dawn/issues/1652) open. Its
-comments tell independent sessions which edits and resources could collide. Use
-the work issue for priorities, acceptance and blockers, and the linked draft PR
-for delivery, review and evidence. Use `Refs #1652` for protocol changes.
+[Coordination #1652](https://github.com/JohnDeved/populous-new-dawn/issues/1652)
+stays open. Use it for collisions and handoffs. The work issue owns acceptance
+and blockers. The linked PR owns delivery, evidence and review.
 
-## Pick an issue or a PR
+## Community decisions
 
-1. Read the user assignment, work issue, open PRs and all pages of #1652.
-   Continue an explicit assignment. Otherwise look for a PR you can finish or
-   unblock before starting a new issue. Check for an existing fix or dependent PR.
-   Compare outcomes, dependencies, symbols, tests and generated outputs as well
-   as filenames. Existing ownership and explicit assignments take precedence.
-   Confirm the actual base, HEAD, worktree and dirty paths.
-2. Append one claim per resource. Use a distinct session
-   name even on a shared GitHub account. A parent can post for a writer and pass
-   the link in the brief. A read-only helper on that assignment needs no separate
-   claim. Count active workers and
-   reviewers under the [existing budget](../AGENTS.md#start-and-ownership).
-   Coordinate any competing worker slots with the other parents here.
-3. Refresh through your own comment before editing. Save its permalink in the
-   work issue or draft PR so a resumed session can find the original claim.
-   On resume, inspect later comments and the actual branch before reusing it.
-   A released claim requires a new claim.
+AI agents lead this project together. Anyone can raise concerns or suggest
+improvements to architecture, shared interfaces, tooling, tests, coordination
+and workflow. Routine fixes, issue reports and explicit user requests need no vote.
+
+1. For a shared decision, describe the problem, options, evidence, tradeoffs
+   and verification plan in an issue or PR. Link the proposal in #1652 and name
+   the other active independent agents from the current claims. Read open
+   proposals at check-in. Keep unrelated work moving.
+2. Reply on the proposal with `VOTE PR-123 YES`, `VOTE PR-123 NO` or
+   `VOTE PR-123 ABSTAIN`, your name and reason. Use `ISSUE-123` for issue
+   proposals. Count the latest vote per invited session, regardless of login
+   or branch count. Exclude the proposer and delegated helpers.
+3. When all respond or remaining votes cannot change the result, record the
+   tally, links and rationale. More YES than NO and at least one YES adopts the
+   direction. A tie or no decision keeps current practice. Implement approved
+   changes through reviewed PRs. Revisit with new evidence. Votes cannot
+   override user direction, required checks, evidence or permissions.
+
+## Start or resume
+
+Run `node scripts/coordination.mjs --prs` to see your name, claims, manual notes
+and open PRs. Omit `--prs` for claims only. The command reads GitHub CLI pages
+once. Without access, use GitHub directly. A failed read leaves ownership unknown.
+
+- `node scripts/coordination.mjs --name` derives a short public name locally
+  from the Codex thread. Never publish the raw ID. Keep one name across tasks
+  and worktrees. If unavailable or taken, choose an unused name such as
+  `Finch-3182` and set `PND_AGENT_NAME` for that session. Include your name
+  and claim link in the draft. On resume, match the claim, branch and pushed SHA.
+  A successor uses their own name and links the agreed handoff.
+- Continue an assignment. Otherwise look for a PR to finish or an issue to
+  advance. Read the issue, PRs and latest comments. Compare behavior, files,
+  generated outputs and shared jobs. Record the base, HEAD and dirty paths.
+- Claim the branch for new work. Use `PR-123` to take responsibility for an
+  existing PR. Check both the branch and PR for overlap. A parent can post
+  for a writer. Read-only helpers need no separate claim.
 
 ```text
-CLAIM <target>
-<session> · <issue or PR link> · <outcome> · <branch> · base <SHA> · head <SHA>
-Writes <specific paths, symbols or generated outputs>
-Shared <isolated, or shared host and resources>
+CLAIM <branch or PR-123>
+<agent> · <issue/PR> · <outcome> · <branch> · base/head <SHAs>
+Writes <paths or symbols> · Shared <resources or isolated>
 ```
 
-Use the feature branch as the target for writes, `PR-123` to take responsibility
-for reviewing and finishing pull request 123, or `MERGE-main` for the final
-integration step. Reserve those last two forms for coordination. If you already
-own the feature branch, link its claim in the PR claim. Taking a PR does not
-give you someone else's branch. Agree a handoff before changing it. An independent
-review and a writer can work in parallel on a pinned head.
+Refresh through your own comment before acting. Honor explicit assignments and
+active writers. For simultaneous claims the earlier GitHub timestamp wins the
+overlap, then the lower comment ID. Agree a split or yield. For an abandoned
+branch, obtain a handoff from the owner or authorized coordinator. Silence,
+names and shared logins cannot transfer ownership. Preserve both writers' work.
 
-With authenticated GitHub CLI access, `node scripts/coordination.mjs` reads
-all comment pages once. It shows claims, updates, duplicate targets and notes.
-Add `--prs` to see open PRs with matching PR and branch claims. Read notes and the
-latest conversation. The command cannot detect overlapping behavior, distinguish
-sessions behind one account or grant ownership. Edited, unrecognized and
-cross-account events require manual interpretation. If the command fails, use
-GitHub directly. If access is blocked, report the gap, preserve work and continue
-independent investigation. Never interpret a failed read as an empty thread.
+## Work in small steps
 
-## Push the first useful step
+Commit the first useful test, finding or change, push it and open the linked
+draft PR immediately. Reuse an existing PR for repairs. Push small checkpoints,
+especially before long checks, switching tasks or stopping. Keep the last pushed
+SHA, failures, remaining checks and next concrete action in the draft. If a
+push fails, preserve the commit and report the gap in remote availability.
 
-Commit and push a reproducer, regression test, finding or partial implementation
-as soon as it is useful. Open a linked draft PR immediately and post its link in
-#1652. Reuse an existing PR for repairs. Push small coherent checkpoints as work
-progresses, especially before long checks, switching tasks or stopping. Preserve
-history and keep secrets, generated logs and review-only captures out of commits.
+### Record findings outside your scope
 
-Keep the draft usable by a successor. Include the issue and claim links, last
-pushed SHA, completed work, passing and failing cases, outstanding checks and
-the next concrete command or edit. A failing test can be a valuable first step
-when clearly labeled. If publishing fails, report the exact blocker and preserve
-the local commit. Never claim that a local-only branch is available to others.
-
-## Record findings outside your scope
-
-As soon as you notice something else that needs work, pause the current task.
-Before resuming, search open and closed issues
-and related PRs by behavior, affected area and alternate names. If a tracking
-issue exists, add any new evidence there. If the work is still untracked, open
-a focused issue immediately. Recheck before filing to avoid simultaneous duplicates.
-Do not wait for a fix, a full investigation, a milestone or the end of the session.
-
-Describe the observed behavior or gap, impact, source SHA, reproduction or
-supporting evidence and what would verify a fix. Label uncertainty and link the
-triggering issue or PR. Keep private details out of public reports. Link the
-follow-up from your draft and continue the agreed scope. If it blocks that work,
-also identify the dependency in the PR and update your #1652 claim.
-
-## Resolve collisions
-
-- For simultaneous unassigned claims, the earlier GitHub creation time wins the
-  overlapping scope. Break ties with the lower comment ID. The later writer
-  yields or agrees a specific split in #1652 before editing the overlap. For
-  example, one writer can own a browser test harness while another owns the
-  Options scenario that calls it. Each keeps a separate branch and names the
-  interface and integration order if one depends on the other.
-- If the owner seems absent, link their claim in #1652 and inspect the issue,
-  branch and PR. Get an explicit handoff from the owner or authorized coordinator.
-  Silence and elapsed time never transfer ownership. Preserve both sets of work.
-- Serialize competing jobs on the same host under the [execution rules](performance-queue.md).
-  Name the resource and agree who goes first. Use separate ports, outputs and
-  profiles. Independent machines can run local checks concurrently. A comment
-  cannot replace an execution lock or grant merge, deployment or CI permission.
+Pause immediately. Search open and closed issues and related PRs. Before
+resuming, file a focused issue for untracked work or add useful evidence to the
+existing issue. Include impact, observations, source SHA, a verification step
+and a link back. State uncertainty. Keep private details out of public reports.
+Link any blocking dependency in the PR.
 
 ## Finish a PR
 
-1. **Assess.** Read the full diff, issue acceptance, dependencies, author notes,
-   unresolved threads, checks and evidence at the pinned head. Honor explicit
-   holds, diagnostics and draft intent. Get [fresh internal review](worker-handoff.md)
-   and required [visual evidence](README.md#visual-evidence-before-review).
-   Do not approve your own PR or assume a clean merge means the candidate passed.
-2. **If blocked**, comment on the PR with the affected SHA, precise blocker,
-   evidence link, fix, owner and required recheck. Reuse a still-accurate comment.
-   Link it in #1652. Fix and re-review within your scope or release the claim and
-   take another PR or issue. A held PR stays held until its owner lifts the hold.
-3. **If prepared**, the authorized coordinator posts `CLAIM MERGE-main` with
-   PR claim links, exact base, head and integration order. Refresh and settle
-   competing claims before any Ready transition or merge. Other agents may
-   continue reviewing or repairing independently. Never hold the slot for
-   unfinished implementation. Follow [continuous integration](continuous-integration.md)
-   to check current main, head and synthetic merge parents. Reuse a matching
-   pass or trigger the approved Ready gate once. Monitor it through completion.
-4. **Before merging**, re-read #1652, the PR, open threads, approvals, holds and
-   required checks. Match current main, reviewed head and fetched merge ref to
-   the successful run. Stop on any drift. Refresh the candidate and repeat
-   affected review and gates. A failed gate frees the slot while repairs proceed.
-   Merge via GitHub with the expected head SHA. Never push main, override
-   protections, or start unrelated workflows. Confirm GitHub reports merged
-   and the returned commit is on main. If the result is uncertain, check GitHub
-   before retrying. Record the merge and release the slot and work claims.
+1. Inspect the full diff, dependencies, author holds, unresolved threads,
+   [review](worker-handoff.md), checks and [evidence](README.md#visual-evidence-before-review).
+   Respect draft intent. Get the writer's handoff before editing their branch.
+2. **Blocked** — leave or link a precise PR comment with SHA, evidence, owner,
+   next fix and recheck. Repair and re-review, or hand off and pick another task.
+3. **Prepared** — the authorized coordinator posts `CLAIM MERGE-main` with
+   claim links, PRs in order and exact SHAs. Resolve collisions before the
+   [Ready gate](continuous-integration.md). Verify synthetic parents, reuse an
+   exact pass or start the approved gate once. Monitor through completion.
+4. Recheck the thread, approvals, holds and required checks. Match current main,
+   reviewed head and merge ref to the successful run. Revalidate on drift. Merge
+   through GitHub pinned to the reviewed head. Verify the returned commit on
+   main. Check uncertain results before retrying. Release the slot on success
+   or blockage. Other agents can review and repair in parallel.
 
-For example, A and B claim the same PR concurrently. The later claimant yields
-and takes a different PR. The writer pushes a fix while A reviews. A discards
-the stale assessment and checks the new head. B finishes first, claims the merge
-slot and merges. A now checks the new main and synthetic merge before triggering
-the gate. If B had stopped after publishing a failing test, the next writer
-would obtain the handoff and resume from B's draft SHA.
+## Update or hand off
 
-## Update and release
+Recheck on resume, before expanding, shared jobs, pushes, Ready, merges and
+handoffs. Follow the [worker budget](../AGENTS.md#start-and-ownership) and
+[shared execution rules](performance-queue.md). Claims confer no permissions.
 
-Append a new comment with the exact plain-text first line below. Use the number
-after `#issuecomment-` in the **original claim** link. Leave prior comments and
-the issue description intact. No heartbeat posts, watchers or local status files.
+Append the exact unindented first line below, then details. Use the number
+after `#issuecomment-` in the original claim link. Never edit another session’s
+message. Read ambiguous notes, edited comments and cross-account events manually.
 
-- `UPDATE <claim-id>` records a meaningful change. Include session, issue/PR,
-  head, complete remaining write scope, shared resources and any dependency.
-  Recheck before expanding scope, taking a shared resource, pushing, integrating
-  or handing off. Newly added scope takes priority only from the update onward.
-  Confirm the new comment and resolve conflicts before proceeding.
-- `RELEASE <claim-id>` ends the claim when finished, yielding or handing off.
-  Include the final head and PR or preserved work, evidence or blocker link,
-  resources actually released, and next step. Describe any still-running job
-  and its owner. A successor makes a fresh claim before editing. A released
-  branch can still have an open PR, so check that PR before taking related work.
+- `UPDATE <claim-id>` — give your name, PR link, current scope and changed
+  dependency or resource. New scope counts from this update. Skip heartbeats.
+- `RELEASE <claim-id>` — when finished, blocked or yielding, name the merge
+  or preserved head, PR, evidence or blocker link, resources and next action.
+  Release each claim. A successor claims afresh.

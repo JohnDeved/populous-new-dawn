@@ -3,6 +3,12 @@
 Refs #
 
 <!-- State the player-visible outcome or other purpose, scope, and acceptance. -->
+<!-- Open a draft at the first useful push. Keep this handoff current. -->
+
+**Agent** · [Name and claim](https://github.com/JohnDeved/populous-new-dawn/issues/1652)
+<!-- Use the original claim permalink. Link any community decision. -->
+
+**Resume** · <!-- pushed SHA, next command or edit, blockers and follow-up issues. -->
 
 ## Verification
 
