@@ -1,8 +1,9 @@
-# How much time can four better balanced test shards save?
+# Does balancing by duration shorten the last test shard?
 
-**Keep round-robin.** In the [first local comparison](https://github.com/JohnDeved/populous-new-dawn/pull/1672#issuecomment-8026991880),
-the longest process took 130.7 seconds more under duration balancing.
-One test outcome differed. The trial for
+**Keep round-robin.** With duration balancing, the longest process took
+130.7 seconds longer in the [first pair](https://github.com/JohnDeved/populous-new-dawn/pull/1672#issuecomment-8026991880)
+and 88.2 seconds less in the reverse order. Both pairs covered the same
+tests, but the outcomes differed in each pair. The trial for
 [#1422](https://github.com/JohnDeved/populous-new-dawn/issues/1422) leaves the
 [Ready gate](continuous-integration.md), its four workers and its resource
 policy unchanged.
@@ -46,6 +47,65 @@ files (427.850728 ms each). Round to whole nanoseconds.
 
 The [replay snippet](https://github.com/JohnDeved/populous-new-dawn/pull/1672#issuecomment-8021229881)
 preserves the exact assignments and their checksums after the archives expire.
+
+## Local comparison
+
+I ran four passes in the order A1, B1, B2, A2 on one Linux machine with a
+four-CPU quota and 16 GiB of memory. Each of the 16 processes ran alone in
+a fresh checkout of the same commit, with the frozen lockfile, Node 24.19.0
+and pnpm 11.25.0. All used the runner's `shared-helper-drift` decision and
+file concurrency of one. Shard order was 1–2–3–4, 3–4–1–2, 2–1–4–3 and
+4–3–2–1. Time for controls and other work between processes is excluded.
+
+Each pass covered all 1,261 files once. Each produced 1,252 file summaries
+and nine direct TAP passes without summaries. The names and multiplicities
+of all 10,431 tests matched, including eight identical skips. The training run
+and the second GitHub run below had the same tests and skips as A1 in the
+same order within each shard, with 10,423 passes and zero failures.
+
+| Pass | Four processes in shard order (s) | Longest (s) | Sum (s) | Setup range (s) | Passed | Failed |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| A1 | 1,504.6 / 1,475.1 / 1,347.1 / 1,175.7 | 1,504.6 | 5,502.5 | 7.9–9.3 | 10,422 | 1 |
+| B1 | 1,438.7 / 1,635.3 / 1,307.3 / 1,485.5 | 1,635.3 | 5,866.7 | 8.4–10.6 | 10,421 | 2 |
+| B2 | 1,578.3 / 1,543.1 / 1,570.6 / 1,631.3 | 1,631.3 | 6,323.2 | 8.6–13.8 | 10,420 | 3 |
+| A2 | 1,719.5 / 1,572.2 / 1,477.5 / 1,359.9 | 1,719.5 | 6,129.1 | 9.3–13.6 | 10,422 | 1 |
+
+Each value is B minus A in seconds. The change in the longest process
+equals the change in the four-process mean plus the change in the slowest
+process's excess above that mean. The last column also includes checkout,
+installation, preflight checks and receipt handling. All changes use
+unrounded times.
+
+| Pair | Longest (s) | Sum (s) | Mean (s) | Excess above mean (s) | Longest including setup (s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| B1 minus A1 | +130.7 | +364.2 | +91.1 | +39.6 | +135.6 |
+| B2 minus A2 | −88.2 | +194.2 | +48.5 | −136.7 | −89.5 |
+
+B used more total process time in both pairs. In the second pair its
+slowest process was closer to the mean by 136.7 seconds, offsetting the
+48.5-second rise in the mean. Even with the same assignment, the slowest
+A process varied by 214.9 seconds between passes.
+
+The [Mission 18 checkpoint test](https://github.com/JohnDeved/populous-new-dawn/issues/1696)
+reached its 45-second bound in every pass and in three isolated controls.
+A separate [diagnostic](https://github.com/JohnDeved/populous-new-dawn/issues/1696#issuecomment-8023198535)
+retained the failure and found all 22 checkpoint comparisons equal through
+turn 3,000 at 53.18 seconds.
+
+The [Mission 22 admission test](https://github.com/JohnDeved/populous-new-dawn/issues/1673#issuecomment-8024262283)
+passed in A1, A2 and three isolated runs. It exceeded its 25-second
+preparation limit in B1 and B2. In B2 the case with
+[one startup visit](https://github.com/JohnDeved/populous-new-dawn/issues/1673#issuecomment-8029933557)
+also hit that limit. Three subsequent
+[two-file controls](https://github.com/JohnDeved/populous-new-dawn/issues/1673#issuecomment-8030134344)
+had different failures, four in 24 results. The controls are separate from
+the table. The bound applies only to preparation within each test.
+
+All seven failures stay in the totals. A timeout can omit later work.
+This comparison cannot establish why a test timed out or predict the
+elapsed time on four concurrent GitHub workers. Before changing the gate,
+repeat on one candidate with matching coverage and outcomes and show a
+shorter slowest job including setup.
 
 ## Estimate on a second hosted run
 
@@ -140,34 +200,3 @@ In [#1680, after that sample](https://github.com/JohnDeved/populous-new-dawn/iss
 the last shard finished 9 minutes 28 seconds after the browser checks.
 Full check finished 79 seconds later. The process estimates above exclude
 setup, queue time and this final job.
-
-## Local comparison
-
-The order is A, B, B, A on one Linux machine. Each shard runs alone in a
-fresh checkout with a frozen lockfile. Shard order is 1–2–3–4, 3–4–1–2,
-2–1–4–3 and 4–3–2–1. All use the runner's `shared-helper-drift` decision
-and file concurrency of one. Setup excludes pauses between processes for
-controls and separate checks. This design cannot measure queue delays or
-simultaneous runs on four GitHub hosts.
-
-Each pass covered all 1,261 files once. Each produced 1,252 file summaries
-and nine direct TAP passes without summaries. The names and multiplicities
-of all 10,431 tests matched, including eight identical skips. Both initial
-GitHub runs had the same tests and skips as A1 in the same order within each
-shard, with 10,423 passes and zero failures.
-
-| Pass | Four processes in shard order (s) | Longest (s) | Sum (s) | Setup range (s) | Passed | Failed |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| A1 | 1,504.6 / 1,475.1 / 1,347.1 / 1,175.7 | 1,504.6 | 5,502.5 | 7.9–9.3 | 10,422 | 1 |
-| B1 | 1,438.7 / 1,635.3 / 1,307.3 / 1,485.5 | 1,635.3 | 5,866.7 | 8.4–10.6 | 10,421 | 2 |
-
-The [Mission 18 checkpoint test](https://github.com/JohnDeved/populous-new-dawn/issues/1696)
-reached its 45-second bound in A1 and B1. Three isolated controls failed the same way.
-A separate [diagnostic](https://github.com/JohnDeved/populous-new-dawn/issues/1696#issuecomment-8023198535)
-retained the failure and observed matching worlds through turn 3,000 at
-53.18 seconds.
-
-The [Mission 22 admission test](https://github.com/JohnDeved/populous-new-dawn/issues/1673#issuecomment-8024262283)
-passed in A1 and exceeded its 25-second preparation limit in B1. Three
-isolated controls passed. All original failures stay in the totals. A timeout
-can omit later work, and the difference alone cannot establish its cause.
