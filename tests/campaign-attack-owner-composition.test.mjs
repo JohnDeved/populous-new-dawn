@@ -117,7 +117,7 @@ function campaignRuntime(c) {
   const actual = [
     declaration(campaign, 'campaignCommand'),
     ...['campaignAttackEntity', 'campaignAttackTarget'].map(name => declaration(targets, name)),
-    ...['computerAttackUnits', 'registeredAttackPerson', 'computerAttackHasOrder', 'stepComputerTasks'].map(name => declaration(computer, name)),
+    ...['computerAttackUnits', 'registeredAttackPerson', 'computerAttackHasOrder', 'usesComputerConvertTask', 'stepComputerTasks'].map(name => declaration(computer, name)),
     ready,
   ].join('\n')
   return new Function(...Object.keys(ports), `${actual}\nreturn { campaignCommand, stepComputerTasks }`)(...Object.values(ports))

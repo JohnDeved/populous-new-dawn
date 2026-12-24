@@ -359,6 +359,7 @@ import {
   leaveLiveBuilding,
   beginLivePersonPass,
   stepLivePerson,
+  stepLiveWildShore,
   stepOwnedLiveImpulse,
   resumeLiveSeatedFlight,
   registerLivePerson,
@@ -369,6 +370,7 @@ import {
   stepLiveMeleeMotion,
   syncLivePersonCells,
   type LivePerson,
+  type WildShoreVisits,
 } from './live-people.ts'
 import { removeObjectFromCell, objectsInCell, type ObjectCells } from './object-cells.ts'
 import {
@@ -723,6 +725,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
   // Native units reached by a Flatten terrain callback on this turn only.
   let flattenedPeople: Set<number> | undefined
   const quakeTerrain: { cell: number; radius: number }[] = []
+  let wildShoreVisits: WildShoreVisits | undefined
   const queueErosionTerrain = (cell: number) => {
     queueTerrain(w.land, cell, 6, 1, terrainTextures)
     terrainCenters.push({ cell, radius: 6 })
@@ -916,7 +919,10 @@ function stepTurn(w: World, metrics?: { steps: number }) {
       })
       if (!alive) fx.duration = fx.age
     }
-    if (fx.convertWild && !stepLiveConvertWild(w, fx)) fx.duration = fx.age
+    if (fx.convertWild) {
+      wildShoreVisits ??= { created: new Set(), entered: new Set() }
+      if (!stepLiveConvertWild(w, fx, wildShoreVisits)) fx.duration = fx.age
+    }
     if (fx.volcanoFlight) advanceVolcanoChild(w, fx)
     if (fx.volcano) {
       const cellOf = (p: Point) => {
@@ -1627,6 +1633,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         stepTutorialSpellApproach(w, u, u.native)
         continue
       }
+      if (u.team === 'wild' && stepLiveWildShore(w, u, wildShoreVisits)) continue
       if (u.native?.state === 30) {
         const next = stateAfterTransportRest(u.native, w.manaWorld.gameFlags)
         if (next) changeLivePersonState(w, u, next)

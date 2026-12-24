@@ -22,6 +22,7 @@ const localSource = [
   declaration(runtime, 'computerAttackUnits'),
   declaration(runtime, 'registeredAttackPerson'),
   declaration(runtime, 'computerAttackHasOrder'),
+  declaration(runtime, 'usesComputerConvertTask'),
   declaration(runtime, 'stepComputerTasks'),
   declaration(orders, 'currentPersonOrder'),
 ].join('\n')
