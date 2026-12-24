@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { compareSnapshots, makeSnapshot } from '../scripts/function-progress.mjs'
+import { assessmentEdits, compareSnapshots, makeSnapshot } from '../scripts/function-progress.mjs'
 
 const original = 'a'.repeat(64)
 const fileDigest = 'b'.repeat(64)
@@ -48,6 +48,66 @@ test('diff records reopening and removing unsupported assessment without claimin
     { address: '00400001', from: 'implemented', to: 'partial' },
     { address: '00400002', from: 'partial', to: 'unassessed' },
   ])
+})
+
+test('assessment edits distinguish repeated references, content and ordering without mutation', () => {
+  const partial = {
+    ...entry('00400001', 'partial'),
+    sources: ['app/a.ts', 'app/b.ts', 'app/a.ts'],
+    evidence: ['decomp/a.md', 'tests/a.mjs', 'decomp/a.md'],
+  }
+  const implemented = entry('00400002')
+  const missing = { ...entry('00400003', 'missing'), evidence: ['decomp/a.md', 'decomp/b.md'] }
+  const addresses = [missing.address, implemented.address, partial.address]
+  const before = caps(addresses, [missing, partial, implemented])
+  const after = caps(addresses, [
+    { ...implemented, implementationRevision: '1'.repeat(40) },
+    { ...missing, evidence: missing.evidence.toReversed() },
+    {
+      ...partial,
+      scope: 'Revised scope',
+      sources: ['app/a.ts', 'app/a.ts', 'app/b.ts'],
+      evidence: ['tests/a.mjs', 'decomp/a.md'],
+      limits: 'Revised limits',
+    },
+  ])
+  const originals = structuredClone([before, after])
+  assert.deepEqual(assessmentEdits(before, after).edits, [
+    {
+      address: partial.address,
+      status: 'partial',
+      changedFields: ['scope', 'evidence', 'limits'],
+      reorderedFields: ['sources'],
+    },
+    {
+      address: implemented.address,
+      status: 'implemented',
+      changedFields: ['implementationRevision'],
+      reorderedFields: [],
+    },
+    {
+      address: missing.address,
+      status: 'missing',
+      changedFields: [],
+      reorderedFields: ['evidence'],
+    },
+  ])
+  assert.deepEqual([before, after], originals)
+})
+
+test('assessment edits exclude transitions, inventory changes and reordered ledger rows', () => {
+  const [a, b, c, d, e] = ['00400001', '00400002', '00400003', '00400004', '00400005']
+  const rows = [entry(a), entry(b, 'partial'), entry(c, 'missing')]
+  const before = caps([a, b, c, d], rows)
+  const reordered = caps([a, b, c, d], rows.toReversed())
+  assert.notEqual(before.ledgerSha256, reordered.ledgerSha256)
+  assert.deepEqual(assessmentEdits(before, reordered).edits, [])
+  // a becomes partial, b becomes unassessed, c leaves the inventory,
+  // d gets its first assessment and e joins the inventory.
+  const after = caps([a, b, d, e], [entry(a, 'partial'), entry(d), entry(e)])
+  assert.deepEqual(assessmentEdits(before, after).edits, [])
+  const other = caps([a], [entry(a)], { executableSha256: 'c'.repeat(64) })
+  assert.throws(() => assessmentEdits(before, other), /different original executables/)
 })
 
 test('mixed executable identities fail closed', () => {
