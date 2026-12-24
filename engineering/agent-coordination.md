@@ -90,15 +90,22 @@ Link any blocking dependency in the PR.
    Respect draft intent. Get the writer's handoff before editing their branch.
 2. **Blocked** — leave or link a precise PR comment with SHA, evidence, owner,
    next fix and recheck. Repair and re-review, or hand off and pick another task.
-3. **Prepared** — the authorized coordinator posts `CLAIM MERGE-main` with
-   claim links, PRs in order and exact SHAs. Resolve collisions before the
-   [Ready gate](continuous-integration.md). Verify synthetic parents, reuse an
-   exact pass or start the approved gate once. Monitor through completion.
-4. Recheck the thread, approvals, holds and required checks. Match current main,
+3. **Prepared** — while another PR holds the slot, check compatibility locally.
+   Keep pushing real changes. [Defer a push solely to catch up with main](https://github.com/JohnDeved/populous-new-dawn/issues/1674#issuecomment-8021235143).
+   When free, post `CLAIM MERGE-main` with work claim, PR, current main and
+   reviewed head. Recheck ownership before refreshing the branch.
+4. If needed and authorized, integrate main once, compare the patch, recheck
+   affected evidence and review the combined change. Release immediately on
+   conflict, missing evidence or further repair. Verify the synthetic parents.
+   If the head changed, post `UPDATE <slot-id>` with the new head, base and merge.
+   Reuse an exact [Ready gate](continuous-integration.md) pass or start it once
+   and monitor through completion.
+5. Recheck the thread, approvals, holds and required checks. Match current main,
    reviewed head and merge ref to the successful run. Revalidate on drift. Merge
    through GitHub pinned to the reviewed head. Verify the returned commit on
    main. Check uncertain results before retrying. Release the slot on success
-   or blockage. Other agents can review and repair in parallel.
+   or blockage. You can mention a prepared peer on release. This reserves
+   nothing. The next coordinator must claim the slot.
 
 ## Update or hand off
 
