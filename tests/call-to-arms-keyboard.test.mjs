@@ -29,7 +29,10 @@ test('plain B calls player defensive command without changing palette, mode or s
   assert.deepEqual(k.calls, [['call', k.world]])
   assert.equal(k.world.mode, 'hut'); assert.deepEqual(k.world.selected, [7])
 })
-for (const extra of [{ repeat: true }, { key: 'B', shiftKey: true }, { ctrlKey: true }, { altKey: true }, { metaKey: true }])
+for (const extra of [
+  { repeat: true }, { key: 'B', shiftKey: true }, { ctrlKey: true }, { altKey: true },
+  { metaKey: true }, { defaultPrevented: true }, { isComposing: true },
+])
   test(`B ignores ${JSON.stringify(extra)}`, () => {
     const k = keyboard(); k.key(extra)
     assert.deepEqual(k.calls, []); assert.equal(k.world.mode, 'hut')
@@ -43,6 +46,30 @@ test('B ignores input masks, stale scene/world and form controls', () => {
   k.world.inputMask = 0; k.bindings.engine.current.world = {}; k.key(); assert.deepEqual(k.calls, [])
   k.bindings.engine.current.world = k.world; k.bindings.store.getWorld = () => ({}); k.key(); assert.deepEqual(k.calls, [])
   k.bindings.store.getWorld = () => k.world; k.key({ target: { closest: () => true } }); assert.deepEqual(k.calls, [])
+})
+
+for (const tag of ['textarea', 'select', 'a', '[contenteditable]', '[role="textbox"]'])
+  test(`B leaves ${tag} to its input owner`, () => {
+    const k = keyboard(), before = structuredClone(k.world)
+    k.key({
+      target: { closest: selectors => selectors.split(',').includes(tag) },
+      preventDefault: () => assert.fail('B was consumed'),
+    })
+    assert.deepEqual(k.calls, [])
+    assert.deepEqual(k.world, before)
+  })
+
+test('B ignores a missing scene and the visible result screen', () => {
+  const k = keyboard()
+  k.bindings.engine.current = null
+  k.key()
+  k.bindings.engine.current = { world: k.world }
+  k.world.status = 'won'
+  k.world.outcome = { cameraPlaying: false }
+  k.key()
+  assert.deepEqual(k.calls, [])
+  assert.equal(k.world.mode, 'hut')
+  assert.deepEqual(k.world.selected, [7])
 })
 
 
