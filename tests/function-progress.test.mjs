@@ -256,17 +256,29 @@ test('Git history distinguishes new code, backfills, other-path changes, and den
   const edits = run('--edits', assessment, updated)
   assert.equal(edits.status, 0, edits.stderr)
   const report = JSON.parse(edits.stdout)
+  assert.equal(report.schema, 1)
   assert.equal(report.beforeRevision, assessment)
   assert.equal(report.afterRevision, updated)
+  assert.equal(report.executableSha256, comparison.executableSha256)
+  assert.equal(report.beforeInventorySha256, comparison.beforeInventorySha256)
+  assert.equal(report.afterInventorySha256, comparison.afterInventorySha256)
   assert.equal(report.beforeLedgerSha256, comparison.beforeLedgerSha256)
   assert.equal(report.afterLedgerSha256, comparison.afterLedgerSha256)
   assert.deepEqual(report.edits, [
-    { address: '00400001', status: 'implemented', changedFields: ['evidence'], reorderedFields: [] },
+    {
+      address: '00400001',
+      status: 'implemented',
+      changedFields: ['evidence'],
+      reorderedFields: [],
+    },
   ])
   assert.equal(Object.hasOwn(report, 'implementationCredits'), false)
   assert.equal(Object.hasOwn(comparison, 'edits'), false)
   assert.deepEqual(JSON.parse(run('--edits', older, newerCode).stdout).edits, [])
-  for (const pair of [[updated, older], [older, older]]) {
+  for (const pair of [
+    [updated, older],
+    [older, older],
+  ]) {
     const invalid = run('--edits', ...pair)
     assert.equal(invalid.status, 1)
     assert.match(invalid.stderr, /ancestor order/)

@@ -127,7 +127,9 @@ export function compareSnapshots(before, after, implementationAttribution = null
         ? implementationAttribution(row) : 'unverified' }))
   const completed = Object.fromEntries(['declared-in-interval', 'declared-pre-existing', 'unverified'].map(status =>
     [status, credits.filter(row => row.attribution === status).length]))
-  return { ...revisions, inventory,
+  return {
+    ...revisions,
+    inventory,
     counts: Object.fromEntries(categories.map(status => [status, {
       before: before.counts[status], after: after.counts[status], delta: after.counts[status] - before.counts[status],
     }])), transitions, implementationCredits: {
@@ -267,7 +269,10 @@ function main(args) {
     process.stdout.write(JSON.stringify(snapshot(args[2]), null, 2) + '\n')
     return
   }
-  if (args.length) fail('Usage: function-progress.mjs [--check | --json [--revision REF] | --compare OLD NEW | --edits OLD NEW | --history OLDEST ... NEWEST]')
+  if (args.length)
+    fail(
+      'Usage: function-progress.mjs [--check | --json [--revision REF] | --compare OLD NEW | --edits OLD NEW | --history OLDEST ... NEWEST]'
+    )
   process.stdout.write(render(snapshot()))
 }
 
