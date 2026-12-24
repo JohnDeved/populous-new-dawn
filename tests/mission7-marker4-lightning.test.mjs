@@ -26,7 +26,35 @@ function fixture() {
 const raids = w => w.ai.tasks.filter(t => t.flags & 1 && t.type === 20)
 const lightning = w => w.projectiles.filter(p => p.spell === 'lightning')
 
-test('M7 marker 4 raid pays once for Lightning, hits after flight and replays from windup', () => {
+test('M7 keeps the authored Lightning queued without a phase-6 spell marker', () => {
+  const { w, ids, shaman } = fixture()
+  while (w.turn < 1189) tick(w, 1 / 12)
+  const [task] = raids(w)
+  assert.equal(task.phase, 6)
+  assert.equal(task.spellMarker, -1)
+  assert.ok(task.members.includes(shaman))
+  assert.deepEqual(task.spells, [3, 0, 0])
+  assert.equal(w.spellCasts[2][3], 0)
+  const before = task.attackVisits
+  const mana = w.manaTribes[2].mana
+  assert.ok(mana >= 80000)
+  const restored = migrateCheckpoint(structuredClone(w))
+  for (let i = 0; i < 24; i++) {
+    tick(w, 1 / 12)
+    tick(restored, 1 / 12)
+    assert.deepEqual(restored, w)
+    assert.equal(w.spellCasts[2][3], 0)
+    assert.equal(lightning(w).length, 0)
+    assert.deepEqual(task.spells, [3, 0, 0])
+    if (i === 0) {
+      assert.equal(task.attackVisits, before + 1)
+      assert.equal(w.manaTribes[2].mana, mana)
+      assert.ok(ids.every(id => w.units.find(u => u.id === id)?.hp === 50))
+    }
+  }
+})
+
+test('supplied spell marker 0 permits one paid Lightning, flight, impact and windup replay', () => {
   const { w, ids, shaman } = fixture()
   // The one-time M7 opening (#1111) draws once before the raid. Repeating it
   // inside the script used to alter movement and delay this cast to turn 1200.
@@ -43,6 +71,10 @@ test('M7 marker 4 raid pays once for Lightning, hits after flight and replays fr
   assert.equal(raids(w)[0].phase, 6)
   assert.deepEqual(raids(w)[0].spells, [3, 0, 0])
   assert.deepEqual(hp(w), healthy)
+  // Counterfactual positive control. The original task omits the spell marker.
+  // Change only that byte at the decision, after the authored raid has formed.
+  assert.equal(raids(w)[0].spellMarker, -1)
+  raids(w)[0].spellMarker = 0
   const unfunded = migrateCheckpoint(structuredClone(w))
   unfunded.manaTribes[2].mana = 0
   const mana = w.manaTribes[2].mana
