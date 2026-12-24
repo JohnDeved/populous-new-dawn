@@ -1,20 +1,18 @@
-import { setLivePersonAnimation, type LivePerson } from './live-people.ts'
-import { replanLivePath } from './live-pathfinding.ts'
+import type { LivePerson } from './live-people.ts'
 import { positionDistance, short } from './native-math.ts'
 import { personReachedOrder, type PersonOrder } from './person-orders.ts'
 import { recoverPersonMovement } from './person-state.ts'
-import { requestTreeFire } from './world-effects.ts'
 import { nativePosition } from './world-terrain-runtime.ts'
-import type { Tree, Unit, World } from './world-types.ts'
+import type { NativePoint, Tree, Unit, World } from './world-types.ts'
 import rules from './original-rules.json' with { type: 'json' }
 import sprites from './original-units.json' with { type: 'json' }
 
 const cell = (x: number, y: number) => ((x >>> 9) & 127) | (((y >>> 9) & 127) << 7)
 const entry = 0x40000000
 
-// 0x439a6a: choose the nearest loose log in the addressed cell first
-// (0x44fe80), measured from the Spy. Otherwise 0x4a7730 takes the first
-// eligible scenery object in that cell's chain. Same traversal as timber search.
+// 0x439a6a calls 0x44fe80 for a loose log before falling back to 0x4a7730.
+// The log helper is absent from the exports. Use the existing timber search's
+// actor-relative distance and traversal order within the addressed cell.
 export function spyTreeInCell(w: World, from: { x: number; y: number }, order: PersonOrder) {
   const wanted = cell(order.a, order.b)
   let log: Tree | undefined,
@@ -40,8 +38,20 @@ export function spyTreeInCell(w: World, from: { x: number; y: number }, order: P
   return log ?? firstTree
 }
 
+interface SpyTreeEffects {
+  animate: (w: World, p: LivePerson, object: number) => void
+  route: (w: World, u: Unit, p: LivePerson, goal: NativePoint) => void
+  ignite: (tree: Tree, replantOnExpiry: boolean) => void
+}
+
 // 0x439a00, grounded command 13 (separate from building sabotage, command 15).
-export function stepSpyTreeSabotage(w: World, u: Unit, p: LivePerson, order: PersonOrder) {
+export function stepSpyTreeSabotage(
+  w: World,
+  u: Unit,
+  p: LivePerson,
+  order: PersonOrder,
+  effects: SpyTreeEffects
+) {
   const advance = (substate: number) => {
     p.substate = substate
     p.flags2 = (p.flags2 | entry) >>> 0
@@ -49,7 +59,7 @@ export function stepSpyTreeSabotage(w: World, u: Unit, p: LivePerson, order: Per
   if (p.substate === 0) {
     if (p.flags2 & entry) {
       p.flags2 = (p.flags2 & ~entry) >>> 0
-      recoverPersonMovement(w, p, (_, object) => setLivePersonAnimation(w, p, object))
+      recoverPersonMovement(w, p, (_, object) => effects.animate(w, p, object))
     }
     if (!(p.counter & 1) && personReachedOrder(p, order, id => w.vehicles.find(v => v.id === id)!))
       advance(1)
@@ -71,7 +81,7 @@ export function stepSpyTreeSabotage(w: World, u: Unit, p: LivePerson, order: Per
   if (p.substate === 2) {
     if (p.flags2 & entry) {
       p.flags2 = (p.flags2 & ~entry) >>> 0
-      replanLivePath(w, u, p, nativePosition(w, target))
+      effects.route(w, u, p, nativePosition(w, target))
     }
     // The native comparisons sign-extend each coordinate before subtracting.
     if (Math.abs(short(p.goalX) - short(p.x)) < 112 && Math.abs(short(p.goalY) - short(p.y)) < 112)
@@ -82,12 +92,12 @@ export function stepSpyTreeSabotage(w: World, u: Unit, p: LivePerson, order: Per
     p.flags2 = (p.flags2 & ~entry) >>> 0
     p.assignment &= ~8
     p.speed = 0
-    setLivePersonAnimation(w, p, 0x65)
+    effects.animate(w, p, 0x65)
     p.f2 = 0
     p.f1 = 1
     p.timer = ((rules.animationDescriptors[p.draw]?.step ?? 0) + 1) * sprites.frameCounts[p.object]
   }
   if (--p.timer > 0) return 0
-  requestTreeFire(target, true)
+  effects.ignite(target, true)
   return 1
 }

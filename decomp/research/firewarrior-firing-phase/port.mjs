@@ -10,7 +10,7 @@ const caller = new URL('app/live-building-combat.ts', root).href
 // The grounded Spy dispatch changes the caller outside stepAreaAttack.
 // The ranged handler is byte-identical to 60619279.
 // Keep the full file pinned, including the providers used by stepAreaAttack.
-const expectedCaller = 'c4254cac606dac90f7a623674443051cd266b7af99a3571b1ff86ed2b5f5d415'
+const expectedCaller = '6e3774bff8b158b8b05c61154330b5da8730eace2e3ff83539905b234fe8910a'
 const raw = readFileSync(fileURLToPath(caller))
 assert.equal(createHash('sha256').update(raw).digest('hex'), expectedCaller)
 let exposures = 0

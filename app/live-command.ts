@@ -278,18 +278,16 @@ export function liveCommandContext(
       ? 64
       : 0)
   // 0x4380f0 case 11: an invalid route point issues nothing (no move fallback).
-  const enabled =
-    model === 11
-      ? !!(flags & Context.AreaGuardPoint)
-      : model === 13
-        ? selected.some(u => acceptsGroundSpySabotage(w, u))
-        : model !== 3 ||
-          moveCommandAllowed(
-            { flags: w.land.flags[index], category: w.land.categories[index] },
-            w.land.walkMasks[0],
-            nativePosition(w, point),
-            tribeFlags
-          )
+  let enabled = true
+  if (model === 11) enabled = !!(flags & Context.AreaGuardPoint)
+  else if (model === 13) enabled = selected.some(u => acceptsGroundSpySabotage(w, u))
+  else if (model === 3)
+    enabled = moveCommandAllowed(
+      { flags: w.land.flags[index], category: w.land.categories[index] },
+      w.land.walkMasks[0],
+      nativePosition(w, point),
+      tribeFlags
+    )
   return {
     model,
     enabled,

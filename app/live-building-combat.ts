@@ -7,7 +7,7 @@ import {
   buildingSabotagePoint,
 } from './building-shapes.ts'
 import { joinBattle } from './combat-runtime.ts'
-import { createFire, effect, sound } from './world-effects.ts'
+import { createFire, effect, requestTreeFire, sound } from './world-effects.ts'
 import { cancelLiveResting } from './live-resting.ts'
 import { browserPosition } from './world-coordinates.ts'
 import { nativePosition, syncLandscapeObjects } from './world-terrain-runtime.ts'
@@ -437,6 +437,12 @@ export function buildingCounterattack(w: World, team: Team) {
   }
 }
 
+const spyTreeEffects = {
+  animate: setLivePersonAnimation,
+  route: replanLivePath,
+  ignite: requestTreeFire,
+}
+
 // Manual command 19 and automatic command 21 share the native area controller.
 export function stepLiveBuildingAttack(w: World, u: Unit, b?: Building) {
   if (
@@ -492,7 +498,7 @@ export function stepLiveBuildingAttack(w: World, u: Unit, b?: Building) {
   if (p.state !== 10) return
   const next = stepLiveOrderQueue(w, u, p, {
     11: order => Number(stepGuardOrder(w, u, p, order)),
-    13: order => stepSpyTreeSabotage(w, u, p, order),
+    13: order => stepSpyTreeSabotage(w, u, p, order, spyTreeEffects),
     15: order => stepSpySabotage(w, u, p, order),
     19: order => Number(stepAreaAttack(w, u, p, order)),
   })

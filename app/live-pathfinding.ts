@@ -279,7 +279,7 @@ function routeContext(w: World, u: Unit, p: LivePerson, searchOption = 0, ground
     build: (_, from, to) =>
       buildPersonRoute(w.motionRoutes, p, from, to, searchOption, tribes[p.tribe], {
         // A constrained miss must not poison the normal all-transport failure cache.
-        failedSearches: groundOnly ? w.motionRoutes.failedSearches.slice() : undefined,
+        failedSearches: groundOnly ? new Uint8Array(w.motionRoutes.failedSearches) : undefined,
         findVehicle: (_, center, minimum, maximum) =>
           nearestLiveBoat(w, p, center, minimum, maximum, people) ?? null,
         search: (_, _person, a, b, option, vehicles) => search(p, a, b, option, vehicles),
