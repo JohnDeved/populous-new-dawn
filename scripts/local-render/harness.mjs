@@ -287,7 +287,7 @@ export async function finishMissionIntroduction(page, mission, signal, TimeoutEr
   }
 }
 
-export async function runLocalBrowser(options, scenario) {
+export async function runLocalBrowser(options, scenario, report) {
   validatePort(options.port)
   if (options.phaseTimings !== undefined && typeof options.phaseTimings !== 'boolean')
     throw Error('Phase timings must be boolean')
@@ -611,6 +611,7 @@ export async function runLocalBrowser(options, scenario) {
   const expire = () => abort.abort(Error(`Run exceeded ${options.timeout}ms`))
   const started = process.hrtime.bigint()
   try {
+    report?.('start', started, { timeoutMs: options.timeout, source: receipt.source.fingerprint })
     const result = await Promise.race([
       new Promise((_, reject) => {
         timer = setTimeout(expire, options.timeout)
@@ -620,13 +621,16 @@ export async function runLocalBrowser(options, scenario) {
     ])
     // A synchronous callback can finish after the deadline and drain its
     // promise continuations before the host gets to run the timeout.
-    if (Number(process.hrtime.bigint() - started) / 1e6 >= options.timeout) expire()
+    const returned = process.hrtime.bigint()
+    if (Number(returned - started) / 1e6 >= options.timeout) expire()
     abort.signal.throwIfAborted()
     outcome = { status: 'passed', result }
+    report?.('passed', returned)
     markWorkPhase('work-passed')
     workPhasesClosed = true
   } catch (error) {
     outcome = { status: 'failed', failure: error.stack ?? String(error) }
+    report?.('failed', process.hrtime.bigint(), { failure: outcome.failure.slice(0, 512) })
     markWorkPhase('work-failed')
     workPhasesClosed = true
     if (browser)
@@ -822,14 +826,19 @@ export async function smoke({ page, openMission, output, receipt }, mission = 1)
   if (receipt.errors.length) throw Error(`Browser errors during startup: ${receipt.errors[0]}`)
   return { ...result, entryTurn, introduction }
 }
+export async function runCli(argv, report) {
+  const options = parseOptions(argv)
+  if (report && options.profile) throw Error('Supervised runs require an ephemeral browser')
+  if (options.profile) profileInputReceipt(resolve(options.gameRoot), options.scenario)
+  const scenario = options.scenario
+    ? (await import(pathToFileURL(resolve(options.scenario)).href)).default
+    : args => smoke(args, options.mission)
+  return runLocalBrowser(options, scenario, report)
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const options = parseOptions(process.argv.slice(2))
-    if (options.profile) profileInputReceipt(resolve(options.gameRoot), options.scenario)
-    const scenario = options.scenario
-      ? (await import(pathToFileURL(resolve(options.scenario)).href)).default
-      : args => smoke(args, options.mission)
-    const receipt = await runLocalBrowser(options, scenario)
+    const receipt = await runCli(process.argv.slice(2))
     console.log(
       JSON.stringify({ status: receipt.status, source: receipt.source, result: receipt.result })
     )

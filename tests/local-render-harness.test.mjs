@@ -589,6 +589,7 @@ async function startupFixture({
     suppliedScenario: scenario,
     spawn(command, args, options) {
       calls.spawn++
+      step('spawn')
       calls.spawned = {
         command, cwd: options.cwd, detached: options.detached, pid: server.pid,
       }
@@ -720,6 +721,14 @@ test('a synchronous return must beat the work deadline even before timers can ru
       } else assert.equal(result.calls.clockReads, 0)
     }
   }
+})
+
+test('work before the first await consumes the same deadline', async () => {
+  const result = await startupFixture({ timeout: 1000, phaseDurations: { spawn: 1100 } })
+  assert.match(String(result.failure), /Run exceeded 1000ms/)
+  assert.equal(result.calls.scenario, 0)
+  assert.equal(result.calls.launch, 0)
+  assert.equal(result.serverExitCode, 0)
 })
 
 test('a scenario exception survives a blocked event loop and late cleanup', async () => {
