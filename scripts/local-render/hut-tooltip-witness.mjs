@@ -208,7 +208,7 @@ export function installHutTooltipLifecycle(GameScene, observeEntityPointer, { de
           const hudVisible = !!hud?.getClientRects().length
           epoch.lastPaint = { hidden: element.hidden, label, left: element.style.left, top: element.style.top }
           if (!capture || capture.epoch !== epoch.id || frames[capture.label]?.tooltip) return
-          const matches = capture.when === 'modal-hidden' ? element.hidden && !!document.querySelector('dialog.game-dialog[open]') : capture.when === 'hidden' ? element.hidden : capture.when === 'hut'
+          const matches = capture.when === 'modal-hidden' ? element.hidden && !!document.querySelector('dialog[data-original-pause-menu][open]') : capture.when === 'hidden' ? element.hidden : capture.when === 'hut'
             ? !element.hidden && label.startsWith('Small Hut:') : capture.when === 'blast'
               ? hudVisible && hudText.startsWith('Blast') && scene.tooltipController.category === 'hud' &&
                 scene.tooltipController.owners.hud && scene.tooltip.draw === 1 : capture.when?.kind === 'named-object'

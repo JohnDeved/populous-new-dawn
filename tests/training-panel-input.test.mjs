@@ -5,6 +5,7 @@ import { stripTypeScriptTypes } from 'node:module'
 import { trainingReadiness, assertAutomaticLifecycle } from '../scripts/local-render/training-panel-input.mjs'
 import trainingPanelAuto from '../scripts/local-render/training-panel-auto.mjs'
 import { checkpointObservation } from '../scripts/local-render/checkpoint-observer.mjs'
+import { CHECKPOINT_VERSION } from '../app/checkpoint-format.ts'
 
 const source = name => readFileSync(new URL(`../app/${name}`, import.meta.url), 'utf8')
 const rules = JSON.parse(source('original-rules.json'))
@@ -55,13 +56,14 @@ test('automatic training continuation retains the accepted construction prefix a
   assert.ok(driver.indexOf('assert.ok(campCompletion(report.completed, hut))') < driver.indexOf('if (trainingTail)'))
   const tail = readFileSync(new URL('../scripts/local-render/training-panel-auto.mjs', import.meta.url), 'utf8')
   assert.match(tail, /selectedBraves: 1/); assert.match(tail, /trainingSha256, committed.trainingSha256/)
-  assert.ok(tail.indexOf('Check public Save control before training') < tail.indexOf("await phase('train-one-brave')"))
+  const check = tail.indexOf("await hutCheckpointControl({ page, remaining, action, kind: 'save' })")
+  assert.ok(check >= 0 && check < tail.indexOf("await phase('train-one-brave')"))
 })
 
 test('typed training checkpoint digest preserves queues and mana while ignoring transient reservations', async () => {
   const name = '__trainingCheckpointContract', previous = Object.getOwnPropertyDescriptor(globalThis, name)
   const person = { id: 100, commands: [1, 0, 0, 0, 0, 0, 0, 0], flags3: 0x40000 }
-  const record = { version: 1, world: { outcome: { level: 2 }, turn: 900, time: 75,
+  const record = { version: CHECKPOINT_VERSION, world: { outcome: { level: 2 }, turn: 900, time: 75,
     buildings: [{ id: 500, admission: { activity: 128, occupants: [100], storedMana: 100, trainingCost: 3500 } }],
     units: [{ id: 100, team: 'blue', kind: 'brave', hp: 50, x: -99, z: -105, entry: { person } }],
     buildingOrders: { records: [{}, { model: 8, a: 500, references: 1 }] }, manaTribes: [{ available: 0 }],

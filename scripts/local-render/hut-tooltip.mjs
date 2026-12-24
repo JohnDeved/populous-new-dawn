@@ -7,7 +7,7 @@ import { createMission1VaultInput } from './mission1-vault-input.mjs'
 import { checkpointObservation, readCommittedCheckpoint } from './checkpoint-observer.mjs'
 import { waitForCheckpointReadback } from '../checkpoint-readback.mjs'
 import { installHutTooltipWitness } from './hut-tooltip-witness.mjs'
-import { enterHutMission, closeHutMenu, assertHutAdmission, installHutCheckpointBoundary,
+import { enterHutMission, openHutMenu, closeHutMenu, hutCheckpointControl, observeHutCheckpoint, assertHutAdmission,
   installHutSelectionClear, assertHutCheckpointRestore, finishHutHandles, assertHutInspectionLifecycle, readHutPanelControl } from './hut-tooltip-input.mjs'
 
 // No automatic replay: input, picking, startup and interrupted-flow failures are
@@ -104,10 +104,9 @@ export default async function hutTooltip({ page, root, output, receipt, signal }
     for (const key of ['turn', 'lastOrderTurn', 'randomState', 'orders']) assert.deepEqual(result.event.after[key], result.event.before[key])
   }
   const boundary = async kind => {
-    checkpoint = await page.evaluateHandle(installHutCheckpointBoundary, { kind })
-    const menu = page.locator('dialog.game-dialog')
-    await action(kind === 'save' ? 'Save checkpoint' : 'Load checkpoint', () => menu.getByRole('button', {
-      name: kind === 'save' ? 'Save checkpoint' : 'Load checkpoint', exact: true }).click({ timeout: remaining() }))
+    const button = await hutCheckpointControl({ page, remaining, action, kind })
+    checkpoint = await observeHutCheckpoint(page, kind)
+    await action(kind === 'save' ? 'Save checkpoint' : 'Load checkpoint', () => button.click({ timeout: remaining() }))
     const observed = await checkpoint.evaluate(api => api.read())
     assert.deepEqual(observed.errors, []); assert.ok(observed.admitted && observed.captured)
     const typed = await page.evaluate(checkpointObservation, { observationName: observed.observationName })
@@ -191,9 +190,8 @@ export default async function hutTooltip({ page, root, output, receipt, signal }
     await phase('hut-return', 'hut')
     await action('Reacquire DAT42', () => page.mouse.move(returned.x, returned.y))
     await wait('capture', 'hut-return')
-    await phase('menu-hidden', 'hidden')
-    await action('Game settings', () => page.getByRole('button', { name: 'Game settings', exact: true }).click({ timeout: remaining() }))
-    await page.locator('dialog.game-dialog').waitFor({ state: 'visible', timeout: remaining() })
+    await phase('menu-hidden', 'modal-hidden')
+    await openHutMenu({ page, remaining, action, pause: true })
     await wait('capture', 'menu-hidden')
     const saved = await boundary('save')
     let committed
@@ -208,8 +206,7 @@ export default async function hutTooltip({ page, root, output, receipt, signal }
     await phase('after-close', 'hut')
     await action('Hover DAT42 after close and resume', () => page.mouse.move(resumed.x, resumed.y))
     await wait('capture', 'after-close')
-    await action('Game settings before Load', () => page.getByRole('button', { name: 'Game settings', exact: true }).click({ timeout: remaining() }))
-    await page.locator('dialog.game-dialog').waitFor({ state: 'visible', timeout: remaining() })
+    await openHutMenu({ page, remaining, action })
     await phase('public-load')
     const loaded = await boundary('load')
     assertHutCheckpointRestore(committed, loaded.typed)

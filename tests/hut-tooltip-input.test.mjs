@@ -2,7 +2,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
-import { closeHutMenu, installHutCheckpointBoundary, finishHutHandles, assertHutInspectionLifecycle, assertHutAdmission } from '../scripts/local-render/hut-tooltip-input.mjs'
+import { createGameStore, CHECKPOINT_VERSION } from '../app/game-store.ts'
+import { encodeCheckpoint } from '../app/clearance-checkpoint-codec.ts'
+import { closeHutMenu, hutCheckpointControl, openHutMenu, installHutCheckpointBoundary, assertHutCheckpointRestore,
+  finishHutHandles, assertHutInspectionLifecycle, assertHutAdmission } from '../scripts/local-render/hut-tooltip-input.mjs'
 import { checkpointObservation } from '../scripts/local-render/checkpoint-observer.mjs'
 import hutTooltip from '../scripts/local-render/hut-tooltip.mjs'
 
@@ -50,14 +53,18 @@ function checkpointFixture(kind) {
   let world = { paused: true, turn: 12, time: 1, outcome: { level: 1 }, units: [], terrain: new Uint16Array([3, 4]),
     mana: 10, wood: 20, shots: { blast: 1 }, giftCounts: {}, slots: new Map([[1, new Set([4, 5])]]) }
   const listeners = new Set(), clicks = new Set()
-  const button = { isConnected: true, disabled: false, textContent: kind === 'save' ? 'Save checkpoint' : 'Load checkpoint',
+  const button = { isConnected: true, disabled: false,
     contains: () => false, addEventListener(_type, fn) { clicks.add(fn) }, removeEventListener(_type, fn) { clicks.delete(fn) } }
   const store = { getWorld: () => world, subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) },
     change(fn) { fn(world); for (const fn of listeners) fn() },
-    loadCheckpoint() { world = structuredClone(world); for (const fn of listeners) fn(); return true } }
+    hasCheckpoint: () => true,
+    loadCheckpoint() { world = structuredClone(world); for (const fn of listeners) fn(); return true },
+    resumeLoadedCheckpoint() { this.change(w => { w.paused = false; w.selected = [] }) } }
   globalThis.window = globalThis
   globalThis.testStore = store
-  globalThis.document = { querySelector: selector => selector === 'dialog.game-dialog[open]' ? { querySelectorAll: () => [button] } : null }
+  const label = kind === 'save' ? 'Save checkpoint' : 'Load checkpoint'
+  globalThis.document = { querySelector: selector => selector === `dialog[data-original-pause-menu][open][data-panel="${kind}"]`
+    ? { querySelectorAll: target => target === `button[aria-label="${label}"]` ? [button] : [] } : null }
   return { store, button, listeners, clicks, click(trusted = true) { for (const fn of clicks) fn({ isTrusted: trusted, target: button }) },
     publish() { for (const fn of listeners) fn() },
     restore() {
@@ -66,29 +73,85 @@ function checkpointFixture(kind) {
     } }
 }
 
-test('public modal closure matches the actual arrow name and explicitly resumes', async () => {
-  assert.match(pageSource, /Continue Game <span>↗<\/span>/)
-  assert.match(pageSource, /else if \(dialog\.current\?\.open\) dialog\.current\.close\(\)/)
-  let open = true, paused = true
-  const calls = [], button = (name, options, menu) => {
-    const actual = menu ? 'Continue Game ↗' : paused ? 'Resume game' : 'Pause game'
-    assert.equal(name, 'button')
-    assert.ok(options.name instanceof RegExp ? options.name.test(actual) : options.name === actual)
-    return { async click() { calls.push(actual); if (menu) open = false; else paused = false } }
+test('Save and Load traverse the actual pause panels without resuming between them', async () => {
+  const menuSource = readFileSync(new URL('../app/original-pause-menu.tsx', import.meta.url), 'utf8')
+  for (const label of ['Continue Game', 'Save Game', 'Load Game', 'Save checkpoint', 'Load checkpoint', 'Back'])
+    assert.ok(menuSource.includes(`'${label}'`) || menuSource.includes(`"${label}"`))
+  const calls = []
+  let panel, paused = false, before
+  const button = (role, { name, exact }) => {
+    assert.equal(role, 'button'); assert.equal(exact, true)
+    const expected = { root: ['Continue Game', 'Save Game', 'Load Game'], save: ['Save checkpoint', 'Back'],
+      load: ['Load checkpoint', 'Back'] }[panel] ?? ['Game settings', paused ? 'Resume game' : 'Pause game']
+    assert.ok(expected.includes(name), `${panel} cannot activate ${name}`)
+    return { async waitFor() {}, async isEnabled() { return true }, async click() {
+      calls.push(name)
+      if (name === 'Game settings') { panel = 'root'; before = paused; paused = true }
+      if (name === 'Pause game') paused = true
+      if (name === 'Resume game') paused = false
+      if (name === 'Back') panel = 'root'
+      if (name === 'Continue Game') { panel = null; paused = before }
+      if (name === 'Save Game') panel = 'save'
+      if (name === 'Load Game') panel = 'load'
+    } }
   }
   const page = { locator(selector) {
-    assert.equal(selector, 'dialog.game-dialog')
-    return { getByRole: (name, options) => button(name, options, true), async waitFor({ state }) { assert.equal(state, 'hidden'); assert.equal(open, false) } }
-  }, getByRole: (name, options) => button(name, options, false), evaluate: async () => paused,
-  async waitForFunction() { assert.equal(paused, false) } }
-  await closeHutMenu({ page, remaining: () => 100, action: async (_label, run) => run() })
-  assert.deepEqual(calls, ['Continue Game ↗', 'Resume game'])
+    assert.equal(selector, 'dialog[data-original-pause-menu][open]')
+    return { getByRole: button, getAttribute: async name => { assert.equal(name, 'data-panel'); return panel },
+      async waitFor({ state }) { assert.equal(state, panel ? 'visible' : 'hidden') } }
+  }, getByRole: button, evaluate: async () => paused,
+  async waitForFunction() {} }
+  const route = { page, remaining: () => 100, action: async (_label, run) => run() }
+  await openHutMenu(route)
+  await hutCheckpointControl({ ...route, kind: 'save' })
+  await closeHutMenu(route)
+  assert.equal(paused, false)
+  assert.deepEqual(calls.splice(0), ['Game settings', 'Save Game', 'Back', 'Continue Game'])
+  await openHutMenu({ ...route, pause: true })
+  await (await hutCheckpointControl({ ...route, kind: 'save' })).click()
+  await hutCheckpointControl({ ...route, kind: 'load' })
+  assert.equal(paused, true)
+  assert.deepEqual(calls, ['Pause game', 'Game settings', 'Save Game', 'Save checkpoint', 'Back', 'Load Game'])
+  await closeHutMenu(route)
+  assert.equal(paused, false)
+  assert.deepEqual(calls.slice(-3), ['Back', 'Continue Game', 'Resume game'])
+})
+
+test('the checkpoint boundary rejects a different panel, disabled control or obsolete version', () => {
+  const f = checkpointFixture('save')
+  try {
+    assert.throws(() => installHutCheckpointBoundary({ kind: 'load', encodeCheckpoint }), /unavailable/)
+    f.button.disabled = true
+    assert.throws(() => installHutCheckpointBoundary({ kind: 'save', encodeCheckpoint }), /unavailable/)
+    assert.equal(f.listeners.size, 0)
+    assert.throws(() => assertHutCheckpointRestore({ version: 1 }, { version: 1 }))
+  } finally { f.restore() }
+})
+
+for (const mission of [1, 2]) test(`Mission ${mission} Save observes the shipped store's exact typed envelope`, async () => {
+  let committed
+  const store = createGameStore({ write: async (key, value) => {
+    assert.equal(key, 'latest'); committed = value; return true
+  } })
+  store.startMission(mission)
+  store.change(world => { world.paused = true })
+  const f = checkpointFixture('save')
+  let api
+  try {
+    globalThis.testStore = store
+    api = installHutCheckpointBoundary({ kind: 'save', encodeCheckpoint })
+    f.click()
+    assert.equal(await store.saveCheckpoint(true), true)
+    assert.equal(committed.version, CHECKPOINT_VERSION)
+    assert.deepEqual(globalThis.hutTooltipCheckpointBoundary, committed)
+    assert.deepEqual(api.close().errors, [])
+  } finally { api?.close(); f.restore() }
 })
 
 test('supplied Save publication preserves the typed clone and its immutable digest', async () => {
   const f = checkpointFixture('save'); let api
   try {
-    api = installHutCheckpointBoundary({ kind: 'save' }); f.publish()
+    api = installHutCheckpointBoundary({ kind: 'save', encodeCheckpoint }); f.publish()
     assert.equal(api.read().captured, false)
     f.click(); f.store.getWorld().terrain[0] = 99; f.publish()
     const clone = globalThis.hutTooltipCheckpointBoundary.world
@@ -106,15 +169,21 @@ test('actual beginLoad captures replacement before its ordinary auto-resume', ()
   const f = checkpointFixture('load'); let api
   try {
     const changes = []
+    const followerPress = { current: {} }, menuSession = { current: {} }, pendingMenuCamera = { current: [1] }
+    const engine = { current: { nearbyFollowersHudActive: true } }
     const beginLoad = bindLoad({ store: f.store, audio: { current: { reset() {} } },
+      followerPress, menuSession, pendingMenuCamera, engine,
+      setCheatsOpen: value => changes.push(['cheats', value]), cancelNearbyInput: () => changes.push(['cancel']),
       setSelectorOpen() {}, setMenu: value => changes.push(['menu', value]), setReady() {}, setError() {},
       loadRequest: {}, setTab() {}, setStartup() {} })
-    api = installHutCheckpointBoundary({ kind: 'load' }); f.click()
+    api = installHutCheckpointBoundary({ kind: 'load', encodeCheckpoint }); f.click()
     const original = f.store.getWorld(); beginLoad({ kind: 'checkpoint' })
     assert.notEqual(f.store.getWorld(), original)
     assert.equal(globalThis.hutTooltipCheckpointBoundary.world.paused, true)
     assert.equal(f.store.getWorld().paused, false)
-    assert.deepEqual(changes, [['menu', false]])
+    assert.deepEqual(changes, [['cheats', false], ['cancel'], ['menu', false]])
+    assert.equal(followerPress.current, null); assert.equal(menuSession.current, null)
+    assert.deepEqual(pendingMenuCamera.current, []); assert.equal(engine.current.nearbyFollowersHudActive, false)
     assert.deepEqual(api.close().errors, [])
   } finally { api?.close(); f.restore() }
 })
@@ -122,7 +191,7 @@ test('actual beginLoad captures replacement before its ordinary auto-resume', ()
 test('untrusted checkpoint input cannot authorize capture; cleanup preserves foreign ownership', () => {
   const f = checkpointFixture('load'); let api
   try {
-    api = installHutCheckpointBoundary({ kind: 'load' }); f.click(false); f.store.loadCheckpoint()
+    api = installHutCheckpointBoundary({ kind: 'load', encodeCheckpoint }); f.click(false); f.store.loadCheckpoint()
     assert.equal(api.read().captured, false); assert.equal(api.read().errors.length, 1)
     const foreign = {}; globalThis.hutTooltipCheckpointBoundary = foreign
     const result = api.close(); assert.equal(result.errors.length, 2)

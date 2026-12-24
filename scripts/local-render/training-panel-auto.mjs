@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import campInspection from './camp-inspection.mjs'
-import { closeHutMenu, assertHutCheckpointRestore } from './hut-tooltip-input.mjs'
+import { openHutMenu, closeHutMenu, hutCheckpointControl, assertHutCheckpointRestore } from './hut-tooltip-input.mjs'
 import { readCommittedCheckpoint } from './checkpoint-observer.mjs'
 import { waitForCheckpointReadback } from '../checkpoint-readback.mjs'
 import { trainingReadiness, assertSingleTrainingInput, assertAutomaticRequest, assertAutomaticLifecycle } from './training-panel-input.mjs'
@@ -22,12 +22,9 @@ export async function trainingTail({ page, root, output, report, witness, remain
   assert.equal(report.placement.recipients.length, 9, 'Reuse the accepted nine-Brave construction episode')
   await clear()
   await action('Spells tab', () => page.getByLabel('spells 1–3', { exact: true }).click({ timeout: remaining() }))
-  const settings = page.getByRole('button', { name: 'Game settings', exact: true })
-  const menu = page.locator('dialog.game-dialog')
   // Resolve the real public Save control before starting a short active window.
-  await action('Check public Save control before training', () => settings.click({ timeout: remaining() }))
-  await menu.waitFor({ state: 'visible', timeout: remaining() })
-  assert.equal(await menu.getByRole('button', { name: 'Save checkpoint', exact: true }).isEnabled(), true)
+  await openHutMenu({ page, remaining, action })
+  await hutCheckpointControl({ page, remaining, action, kind: 'save' })
   await closeHutMenu({ page, remaining, action })
   await input.view(hut)
   const target = await point(hut)
@@ -77,8 +74,7 @@ export async function trainingTail({ page, root, output, report, witness, remain
   assert.equal(frame.panel.id, hut.id); assert.equal(frame.panel.hidden, false)
   assert.match(frame.panel.label, /^Warrior training: 1 of 5 occupants;/); assert.ok(frame.panel.png)
   await page.screenshot({ path: resolve(output, 'automatic-active-composite.png'), timeout: remaining() })
-  await action('Pause active training in Game settings', () => settings.click({ timeout: remaining() }))
-  await menu.waitFor({ state: 'visible', timeout: remaining() })
+  await openHutMenu({ page, remaining, action, pause: true })
   const paused = await status(), pausedState = paused.epochs[0].state
   assert.ok(pausedState.training.camps.find(b => b.id === hut.id).admission.activity & 128)
   assert.equal(pausedState.training.trained, ready.trained, 'Save must capture active pre-conversion training')

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { CHECKPOINT_VERSION } from '../../app/checkpoint-format.ts'
 
 // The accepted tree witness's single-shot public entry. Observation must already
 // be installed: neither bindGame nor Shaman readiness recovers earlier history.
@@ -15,11 +16,47 @@ export async function enterHutMission({ page, root, remaining, action, mission =
   return waitForShamanReadiness(page, { timeout: remaining() })
 }
 
-// Closing this compatibility dialog does not itself resume the game. Match the
-// actual arrow-bearing accessible name; never reuse exact "Continue Game".
+const pauseMenu = page => page.locator('dialog[data-original-pause-menu][open]')
+const control = (parent, name) => parent.getByRole('button', { name, exact: true })
+
+export async function openHutMenu({ page, remaining, action, pause = false }) {
+  // Save persists the pause state from before the menu opened. Pause through
+  // the public control so the published clone and committed save agree.
+  if (pause) {
+    await action('Pause game', () => control(page, 'Pause game').click({ timeout: remaining() }))
+    await page.waitForFunction(() => window.testStore.getWorld().paused, null, { timeout: remaining() })
+  }
+  await action('Game settings', () => control(page, 'Game settings').click({ timeout: remaining() }))
+  const menu = pauseMenu(page)
+  await menu.waitFor({ state: 'visible', timeout: remaining() })
+  assert.equal(await menu.getAttribute('data-panel'), 'root')
+}
+
+async function rootPanel({ page, remaining, action }) {
+  const menu = pauseMenu(page)
+  const panel = await menu.getAttribute('data-panel', { timeout: remaining() })
+  assert.ok(['root', 'save', 'load'].includes(panel), `Unexpected pause panel ${panel}`)
+  if (panel !== 'root')
+    await action('Back', () => control(menu, 'Back').click({ timeout: remaining() }))
+  await control(menu, 'Continue Game').waitFor({ state: 'visible', timeout: remaining() })
+  return menu
+}
+
+export async function hutCheckpointControl({ page, remaining, action, kind }) {
+  assert.ok(['save', 'load'].includes(kind))
+  const menu = await rootPanel({ page, remaining, action })
+  const label = kind === 'save' ? 'Save Game' : 'Load Game'
+  await action(label, () => control(menu, label).click({ timeout: remaining() }))
+  const button = control(menu, kind === 'save' ? 'Save checkpoint' : 'Load checkpoint')
+  await button.waitFor({ state: 'visible', timeout: remaining() })
+  assert.equal(await menu.getAttribute('data-panel'), kind)
+  assert.equal(await button.isEnabled(), true)
+  return button
+}
+
 export async function closeHutMenu({ page, remaining, action }) {
-  const menu = page.locator('dialog.game-dialog')
-  await action('Continue Game', () => menu.getByRole('button', { name: /^Continue Game(?:\s|$)/ }).click({ timeout: remaining() }))
+  const menu = await rootPanel({ page, remaining, action })
+  await action('Continue Game', () => control(menu, 'Continue Game').click({ timeout: remaining() }))
   await menu.waitFor({ state: 'hidden', timeout: remaining() })
   if (await page.evaluate(() => window.testStore.getWorld().paused))
     await action('Resume game', () => page.getByRole('button', { name: 'Resume game', exact: true }).click({ timeout: remaining() }))
@@ -39,15 +76,25 @@ export function assertHutAdmission(state, mission = 1) {
 // captured at the synchronous publication after saveCheckpoint rebuilt its
 // derived state and cloned the actual checkpoint, not before that mutation.
 // checkpointObservation hashes this typed clone; no live World is exported.
-export function installHutCheckpointBoundary({ kind }) {
+export async function observeHutCheckpoint(page, kind) {
+  const encoder = await page.evaluateHandle(async () =>
+    (await import('/app/clearance-checkpoint-codec.ts')).encodeCheckpoint)
+  try {
+    return await page.evaluateHandle(installHutCheckpointBoundary, { kind, encodeCheckpoint: encoder })
+  } finally { await encoder.dispose() }
+}
+
+export function installHutCheckpointBoundary({ kind, encodeCheckpoint }) {
   if (!['save', 'load'].includes(kind)) throw Error('Unknown checkpoint boundary')
   const store = window.testStore, previous = store.getWorld()
   const observationName = 'hutTooltipCheckpointBoundary'
   if (Object.hasOwn(window, observationName)) throw Error('Checkpoint observation already owned')
   const label = kind === 'save' ? 'Save checkpoint' : 'Load checkpoint'
-  const menu = document.querySelector('dialog.game-dialog[open]')
-  const button = [...(menu?.querySelectorAll('button') ?? [])].find(b => b.textContent.trim() === label)
-  if (!button?.isConnected || button.disabled || !previous.paused) throw Error('Paused public checkpoint control unavailable')
+  const menu = document.querySelector(`dialog[data-original-pause-menu][open][data-panel="${kind}"]`)
+  const matches = menu?.querySelectorAll(`button[aria-label="${label}"]`)
+  const button = matches?.[0]
+  if (matches?.length !== 1 || !button?.isConnected || button.disabled || !previous.paused)
+    throw Error('Paused public checkpoint control unavailable')
   let record = null, admitted = false, closed = false, unsubscribe = () => {}
   const errors = [], fail = e => { if (errors.length < 8) errors.push(String(e?.stack ?? e)) }
   window[observationName] = record
@@ -67,7 +114,7 @@ export function installHutCheckpointBoundary({ kind }) {
       try {
         if (window[observationName] !== record || (kind === 'save' && world !== previous))
           throw Error('Checkpoint observation ownership changed')
-        record = { version: 1, world: structuredClone(world) }
+        record = encodeCheckpoint(world)
         window[observationName] = record
       } catch (error) { fail(error) }
     })
@@ -91,7 +138,7 @@ export function installHutCheckpointBoundary({ kind }) {
 }
 
 export function assertHutCheckpointRestore(saved, loaded) {
-  assert.equal(saved?.version, 1); assert.equal(loaded?.version, 1)
+  assert.equal(saved?.version, CHECKPOINT_VERSION); assert.equal(loaded?.version, CHECKPOINT_VERSION)
   for (const key of ['level', 'turn', 'time', 'actorsSha256', 'terrainSha256', 'stockSha256'])
     assert.deepEqual(loaded[key], saved[key], `Public Load boundary ${key}`)
   // The full typed digest is retained for review. Existing migration and

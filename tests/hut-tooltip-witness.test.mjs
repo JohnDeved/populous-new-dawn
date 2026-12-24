@@ -362,7 +362,7 @@ test('shared camp owners capture dynamic construction identity, all ticks and ac
     assert.equal(ticks[0].after.construction.camps[0].admission.inside, 0)
     api.phase('menu', 'modal-hidden')
     scene.tooltip.draw = 0; scene.renderTooltip(); assert.equal(api.read().frames.menu, undefined)
-    f.doc.querySelector = selector => selector === 'dialog.game-dialog[open]' ? {} : null
+    f.doc.querySelector = selector => selector === 'dialog[data-original-pause-menu][open]' ? {} : null
     scene.renderTooltip(); scene.renderer.render(scene.scene, scene.camera)
     scene.buildingPanels.set(1010, { hidden: true, style: {}, getAttribute: () => 'Warrior training: 0 of 5 occupants; 0% charged' })
     scene.updateHudFrame()
