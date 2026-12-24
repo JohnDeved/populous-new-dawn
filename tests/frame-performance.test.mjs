@@ -522,10 +522,10 @@ test('explicit export produces bounded parser-compatible local JSON with actual 
       frame.pointerBreakdown = createPointerFrameMetrics(true)
       frame.pointerBreakdown.ordinaryTerrain.paths.numeric = 9
       frame.rafIntervalMs = 16.666666666666668
-      frame.simulationCpuMs = 1.1234567890123456
-      frame.sceneRenderCpuMs = 2.1234567890123456
+      frame.simulationCpuMs = 1.1234567890123457
+      frame.sceneRenderCpuMs = 2.1234567890123457
       frame.sceneDrawCalls = 100
-      frame.callbackCpuMs = 5.1234567890123456
+      frame.callbackCpuMs = 5.123456789012345
       frame.pointerTooltipCpuMs = 0.1234567890123456
       frame.otherCallbackCpuMs = 1.7530864219753088
       frame.waterUpdateReasons = 0
@@ -535,7 +535,7 @@ test('explicit export produces bounded parser-compatible local JSON with actual 
     assert.equal(normalSize.old.frameCount, 1200)
     assert.equal(normalSize.added.frameCount, 1200)
     for (const frame of normal.frames) {
-      frame.sceneRenderGpu = { status: 'available', milliseconds: 2.1234567890123456 }
+      frame.sceneRenderGpu = { status: 'available', milliseconds: 2.1234567890123457 }
       frame.sceneUpdateCpu = { terrainCpuMs: 0.1234567890123456, waterCpuMs: 0.1234567890123456, hudCpuMs: 0.1234567890123456 }
     }
     const normalGpuSize = measure('representative-small-counts-gpu-updates', normal)
