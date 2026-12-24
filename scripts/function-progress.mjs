@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isDeepStrictEqual } from 'node:util'
 
 const repo = fileURLToPath(new URL('..', import.meta.url))
 const exportsPath = 'decomp/exports.json'
@@ -68,8 +69,45 @@ export function makeSnapshot(exportsText, ledgerText, { revision = null, pathExi
     knownAddresses, entries: Object.values(entries).sort((a, b) => a.address.localeCompare(b.address)) }
 }
 
-export function compareSnapshots(before, after, implementationAttribution = null) {
+function comparisonIdentity(before, after) {
   if (before.executableSha256 !== after.executableSha256) fail('Cannot compare different original executables')
+  return {
+    beforeRevision: before.revision,
+    afterRevision: after.revision,
+    executableSha256: after.executableSha256,
+    beforeInventorySha256: before.inventorySha256,
+    afterInventorySha256: after.inventorySha256,
+    beforeLedgerSha256: before.ledgerSha256,
+    afterLedgerSha256: after.ledgerSha256,
+  }
+}
+
+export function assessmentEdits(before, after) {
+  const revisions = comparisonIdentity(before, after)
+  const previous = new Map(before.entries.map(row => [row.address, row]))
+  const edits = []
+  for (const row of after.entries) {
+    const old = previous.get(row.address)
+    if (old?.status !== row.status) continue
+    const changedFields = []
+    const reorderedFields = []
+    for (const field of ['scope', 'sources', 'evidence', 'limits', 'implementationRevision']) {
+      const left = old[field]
+      const right = row[field]
+      if (isDeepStrictEqual(left, right)) continue
+      // Sorting copies preserves both the input order and repeated references.
+      if (Array.isArray(left) && isDeepStrictEqual(left.toSorted(), right.toSorted()))
+        reorderedFields.push(field)
+      else changedFields.push(field)
+    }
+    if (changedFields.length || reorderedFields.length)
+      edits.push({ address: row.address, status: row.status, changedFields, reorderedFields })
+  }
+  return { schema: 1, ...revisions, edits }
+}
+
+export function compareSnapshots(before, after, implementationAttribution = null) {
+  const revisions = comparisonIdentity(before, after)
   const was = new Set(before.knownAddresses)
   const now = new Set(after.knownAddresses)
   const oldStatuses = new Map(before.entries.map(row => [row.address, row.status]))
@@ -89,10 +127,7 @@ export function compareSnapshots(before, after, implementationAttribution = null
         ? implementationAttribution(row) : 'unverified' }))
   const completed = Object.fromEntries(['declared-in-interval', 'declared-pre-existing', 'unverified'].map(status =>
     [status, credits.filter(row => row.attribution === status).length]))
-  return { beforeRevision: before.revision, afterRevision: after.revision,
-    executableSha256: after.executableSha256, beforeInventorySha256: before.inventorySha256,
-    afterInventorySha256: after.inventorySha256, beforeLedgerSha256: before.ledgerSha256,
-    afterLedgerSha256: after.ledgerSha256, inventory,
+  return { ...revisions, inventory,
     counts: Object.fromEntries(categories.map(status => [status, {
       before: before.counts[status], after: after.counts[status], delta: after.counts[status] - before.counts[status],
     }])), transitions, implementationCredits: {
@@ -163,10 +198,14 @@ function ancestor(older, newer) {
   }
 }
 
-function compareRevisions(before, after, commits = new Map()) {
+function requireOrderedRevisions(before, after) {
   if (before.revision === after.revision || !ancestor(before.revision, after.revision)) {
     fail('History endpoints must be distinct Git revisions in ancestor order')
   }
+}
+
+function compareRevisions(before, after, commits = new Map()) {
+  requireOrderedRevisions(before, after)
   return compareSnapshots(before, after, row => {
     const revision = row.implementationRevision
     try {
@@ -200,6 +239,13 @@ function snapshot(ref, verifyPaths = false) {
 }
 
 function main(args) {
+  if (args[0] === '--edits' && args.length === 3) {
+    const before = snapshot(args[1])
+    const after = snapshot(args[2])
+    requireOrderedRevisions(before, after)
+    process.stdout.write(JSON.stringify(assessmentEdits(before, after), null, 2) + '\n')
+    return
+  }
   if (args[0] === '--compare' && args.length === 3) {
     process.stdout.write(JSON.stringify(compareRevisions(snapshot(args[1]), snapshot(args[2])), null, 2) + '\n')
     return
@@ -221,7 +267,7 @@ function main(args) {
     process.stdout.write(JSON.stringify(snapshot(args[2]), null, 2) + '\n')
     return
   }
-  if (args.length) fail('Usage: function-progress.mjs [--check | --json [--revision REF] | --compare OLD NEW | --history OLDEST ... NEWEST]')
+  if (args.length) fail('Usage: function-progress.mjs [--check | --json [--revision REF] | --compare OLD NEW | --edits OLD NEW | --history OLDEST ... NEWEST]')
   process.stdout.write(render(snapshot()))
 }
 

@@ -79,7 +79,12 @@ test('checked-in report is current and every assessed address links to existing 
 
 test('exact revision modes reject empty refs rather than reading the worktree', () => {
   const cli = fileURLToPath(new URL('../scripts/function-progress.mjs', import.meta.url))
-  for (const args of [['--json', '--revision', ''], ['--compare', '', 'HEAD']]) {
+  for (const args of [
+    ['--json', '--revision', ''],
+    ['--compare', '', 'HEAD'],
+    ['--edits', '', 'HEAD'],
+    ['--edits', 'HEAD', ''],
+  ]) {
     const result = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' })
     assert.equal(result.status, 1)
     assert.match(result.stderr, /Invalid Git revision/)
@@ -171,4 +176,40 @@ test('Git history distinguishes new code, backfills, other-path changes, and den
   assert.equal(first.beforeRevision, older)
   assert.equal(second.afterRevision, latest)
   assert.match(run('--compare', latest, older).stderr, /ancestor order/)
+
+  // An assessment edit can leave every count and credit unchanged.
+  inventory(['00400001', '00400002', '00400003'])
+  const edited = {
+    ...entry('00400001'),
+    implementationRevision: older,
+    evidence: ['decomp/test.md', 'tests/new.test.mjs'],
+  }
+  ledger([
+    edited,
+    { ...entry('00400002'), implementationRevision: newerCode },
+    { ...entry('00400003'), implementationRevision: wrongPath },
+  ])
+  const updated = commit('Add evidence to an existing assessment')
+  const comparison = JSON.parse(run('--compare', assessment, updated).stdout)
+  assert.deepEqual(comparison.transitions, [])
+  assert.deepEqual(comparison.implementationCredits.entries, [])
+  const edits = run('--edits', assessment, updated)
+  assert.equal(edits.status, 0, edits.stderr)
+  const report = JSON.parse(edits.stdout)
+  assert.equal(report.beforeRevision, assessment)
+  assert.equal(report.afterRevision, updated)
+  assert.equal(report.beforeLedgerSha256, comparison.beforeLedgerSha256)
+  assert.equal(report.afterLedgerSha256, comparison.afterLedgerSha256)
+  assert.deepEqual(report.edits, [
+    { address: '00400001', status: 'implemented', changedFields: ['evidence'], reorderedFields: [] },
+  ])
+  assert.equal(Object.hasOwn(report, 'implementationCredits'), false)
+  assert.equal(Object.hasOwn(comparison, 'edits'), false)
+  assert.deepEqual(JSON.parse(run('--edits', older, newerCode).stdout).edits, [])
+  for (const pair of [[updated, older], [older, older]]) {
+    const invalid = run('--edits', ...pair)
+    assert.equal(invalid.status, 1)
+    assert.match(invalid.stderr, /ancestor order/)
+    assert.equal(invalid.stdout, '')
+  }
 })
