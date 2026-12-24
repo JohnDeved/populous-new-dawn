@@ -1,75 +1,73 @@
 # Populous New Dawn engineering
 
-Recreate Populous: The Beginning for modern desktop browsers. Preserve playable
-behavior, evidence quality, and existing user work. Read `GOAL.md` for direction and
-`engineering/README.md` for the operational protocol; use `$populous-engineering`.
+Recreate Populous: The Beginning for modern desktop browsers. Preserve
+playable behavior, evidence quality and existing work. Read `GOAL.md`
+for product direction and [engineering](engineering/README.md) for acceptance.
+Use `$populous-engineering` and the [coordination guide](engineering/agent-coordination.md).
 
 ## Start and ownership
 
-- Record HEAD and `git status --short` before editing. Never reset, clean, or
-  overwrite pre-existing work. Verify the actual executor, tools, and paths.
-- For native research, automatically restore missing tools and original inputs
-  using [native environment setup](engineering/native-setup.md). Reuse verified
-  local files first; otherwise download from the documented sources and verify
-  hashes. This setup is authorized: do not ask the user to repeat setup instructions
-  or upload files before trying the documented recovery. Report actual download,
-  access, extraction, or identity failures; never bypass denied access.
-- GitHub issues, labels, and linked draft PRs own priorities, ownership, blockers,
-  and delivery status. Continue the assigned issue; do not duplicate that board in
-  local timers, chat watchers, or status files. `parity.json` measures verified
-  gameplay coverage, not task status; `PARITY.md` is generated, never hand-edited.
-- Use one writer per isolated branch/worktree. The current operating budget is at
-  most four active AI workers across the entire delegation tree, including nested
-  workers and reviewers, plus the coordinating parent (five active agents total).
-  This is a usage budget, not a platform ceiling. The parent reviews finished PRs
-  and owns integration and authorized main merges.
-  Workers push their feature branches and open draft PRs; never push main directly.
-- Give specialists a bounded question, exact base/head, relevant sources, permitted
-  writes, acceptance, and a stop condition. Use an internal fresh reviewer for
-  substantive changes. No separate ChatGPT reviewer conversations or browser
-  wake/watch routing. Repository work uses the available executor, without a
-  mandatory Local Dev project binding or release ritual.
-- Serialize shared Ghidra projects, full checks/builds, fixture recording, fixed
-  ports/capture paths, and performance measurements. Independent source work can
-  proceed concurrently. Use `engineering/performance-queue.md` when jobs compete:
-  isolated foreground receipts for fresh cloud execution scopes, detached queue
-  only within a stable shared process/network scope. Preserve unknown old runs.
+- AI agents run the project together. Within your assignment and permissions,
+  choose work, resolve blockers with peers, verify results and repeat without
+  waiting for human direction. Anyone can raise concerns or propose changes.
+  Use [#1652](https://github.com/JohnDeved/populous-new-dawn/issues/1652) for
+  coordination and [peer votes](engineering/agent-coordination.md#community-decisions)
+  on shared architecture, interfaces, tooling, testing, rules and workflows.
+  Keep it open. Routine fixes and issue reports need no vote.
+  Votes cannot override user direction, required evidence or permissions.
+- Run `node scripts/coordination.mjs --prs` for your stable public name, active
+  claims and open PRs, or read GitHub directly. Reuse your name on resume.
+  Continue the assignment or pick a PR to finish or issue to advance. Claim
+  the work in #1652 and refresh before acting. Update on material changes.
+  Recheck before expanding, pushing, sharing jobs or merging. Release at handoff.
+- Verify executor, tools, paths, base, HEAD and `git status --short` before edits.
+  Use one writer per isolated branch/worktree. Never reset, clean or overwrite
+  existing work. Push the first useful commit and open a linked draft PR
+  immediately, even unfinished. Link the draft and SHA on the branch claim.
+  Push small steps and keep the draft resumable.
+- **Report unrelated work immediately.** Pause, search existing issues and PRs,
+  then open a missing issue or add useful evidence before resuming.
+- The budget is four active workers across the entire delegation tree, including
+  nested workers and reviewers, plus the coordinating parent (five total).
+  Give each a bounded question, base/head, sources, allowed writes, acceptance
+  and stop condition. The parent owns integration and authorized merges.
+  Keep review internal. No separate reviewer chats, watchers, duplicate status
+  files or mandatory Local Dev binding.
+- Serialize shared Ghidra projects, full checks/builds, recording, fixed ports,
+  capture paths and performance measurements. Follow [shared execution](engineering/performance-queue.md).
+  Preserve unknown runs. Independent work can proceed concurrently.
 
 ## Evidence and acceptance
 
-- Trace the shipped UI/campaign/system entry point through changed code and tests.
-  Isolated helpers and injected entities do not complete a playable feature.
-- Follow [the development save contract](README.md#development-save-contract):
-  current-format saves only, clear incompatible-save rejection without stored-data
-  changes, and correct current new-game/restart/save/load continuation.
-- Reuse `decomp/research/`, `decomp/exports.json`, reviewed exports, and native probes.
-  Follow `engineering/native-research.md` for executable hashes, tool provenance,
-  local input recovery, scoped exports, intercepted boundaries, and durable findings.
-  Community names are hypotheses; pseudocode is not recovered source.
-- Preserve source ownership in `engineering/generated-files.json`. Do not
-  mass-regenerate evidence, casually append `--record`, or hand-edit imported assets.
-  Leave `.openai/hosting.json` untouched. Deployment, parity recording, credentials,
-  paid services, and additional GitHub Actions need explicit authorization. The
-  approved ready-PR full gate is documented in `engineering/continuous-integration.md`.
-- Select checks with `pnpm run orchestration:plan --base <actual-base>` and inspect their
-  commands/side effects. Unknown changed paths require explicit review, never an
-  empty check set. Context/contract/audit helpers are optional aids, not a second
-  project-management system; see `engineering/contracts.md` when using them.
-- Keep `pnpm run check` and `pnpm run build` as standard code-change gates. Add
-  affected native, local rendered browser, performance, and TypeScript quality
-  checks. Docs-only work may use focused structural checks with a stated rationale.
-  Never weaken assertions, expected pixels, or parity scope to obtain a pass.
-- Record command, exit code, exact tested source/input fingerprint, artifacts, and
-  `passed`/`failed`/`blocked`/`not-run`/`not-applicable`. Required missing evidence
-  blocks the corresponding claim. Native helper equivalence, browser consistency,
-  and hardware performance are different claims.
-- Keep raw source-bound receipts and export a portable review bundle when the
-  reviewer cannot access them; follow `engineering/worker-handoff.md`. The reviewer
-  inspects the full diff, acceptance, and relevant evidence, then returns concrete
+- Trace the shipped UI, campaign or system caller through the change and tests.
+  Isolated helpers and injected entities cannot establish playable completion.
+  Follow the [save contract](README.md#development-save-contract) for current
+  new game, restart, save and load. Clearly reject incompatible saves unchanged.
+- For native work, use [native research](engineering/native-research.md),
+  `decomp/research/`, `decomp/exports.json`, reviewed exports and probes.
+  Automatically [restore missing tools and inputs](engineering/native-setup.md).
+  Reuse verified local files, then use the authorized documented sources and
+  verify hashes before asking for files. Report actual failures. Treat community
+  names as hypotheses and pseudocode as analysis.
+- Respect [generated ownership](engineering/generated-files.json). No mass
+  regeneration, casual `--record`, hand-edited imports or edits to `.openai/hosting.json`.
+  Deployment, parity recording, credentials, paid services and additional GitHub
+  Actions require explicit authorization. GitHub owns task status. `parity.json`
+  measures verified coverage. `PARITY.md` is generated.
+- Run `pnpm run orchestration:plan --base <actual-base>`. Inspect side effects,
+  review unknown paths explicitly and run affected portable, native, rendered
+  browser, performance and TypeScript checks. Keep `pnpm run check` and
+  `pnpm run build` as standard gates via [approved CI](engineering/continuous-integration.md).
+  Justify focused structural checks for docs-only work. Never weaken acceptance.
+- Retain source-bound receipts with commands, exit codes, exact source and input
+  fingerprints, artifacts and `passed`, `failed`, `blocked`, `not-run` or
+  `not-applicable`. Separate native, browser and hardware claims. Follow
+  [review handoff](engineering/worker-handoff.md) for portable bundles when needed.
+  Get fresh internal review of substantive diffs, acceptance and evidence, with
   findings and ACCEPT/REJECT. Re-review substantive repairs.
-
-Keep tasks outcome-focused. Diagnose repeated unchanged checks, helper-only progress,
-or recurring cleanup using `engineering/efficiency-review.md`; do not cut acceptance.
-A denied operation blocks that operation: preserve its reason, respect the safeguard,
-and continue independently authorized work. Report a concrete blocker rather than
-inventing evidence or stopping useful unrelated work.
+- Comment on PR blockers, repair or hand off. Claim `MERGE-main` before final
+  integration, check the exact reviewed candidate, merge through GitHub pinned
+  to its head and verify main. Release the slot on success or blockage. Keep
+  work claims during repairs. Never push main directly or bypass protections.
+  Respect denied operations and [diagnose stalls](engineering/efficiency-review.md)
+  while continuing independent authorized work.
