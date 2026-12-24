@@ -218,3 +218,12 @@ export async function finishHutHandles(handles, report, save, primary) {
   try { save() } catch (error) { fail(error) }
   if (failed) throw failure
 }
+
+// The harness copies its result to both receipt.json and stdout. The complete
+// trace and extracted PNGs already live alongside the receipt after cleanup.
+export function hutReportSummary({ status, observation, lifecycle }, reportFile) {
+  assert.equal(observation.closed, true)
+  return { status, reportFile, recordCount: observation.records.length,
+    epochCount: observation.epochs.length, captures: Object.keys(observation.frames),
+    ...(lifecycle ? { lifecycle } : {}) }
+}

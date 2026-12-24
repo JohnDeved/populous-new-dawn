@@ -8,7 +8,7 @@ import { checkpointObservation, readCommittedCheckpoint } from './checkpoint-obs
 import { waitForCheckpointReadback } from '../checkpoint-readback.mjs'
 import { installHutTooltipWitness } from './hut-tooltip-witness.mjs'
 import { enterHutMission, openHutMenu, closeHutMenu, hutCheckpointControl, observeHutCheckpoint, assertHutAdmission,
-  installHutSelectionClear, assertHutCheckpointRestore, finishHutHandles, assertHutInspectionLifecycle, readHutPanelControl } from './hut-tooltip-input.mjs'
+  installHutSelectionClear, assertHutCheckpointRestore, finishHutHandles, hutReportSummary, assertHutInspectionLifecycle, readHutPanelControl } from './hut-tooltip-input.mjs'
 
 // No automatic replay: input, picking, startup and interrupted-flow failures are
 // preserved as prerequisites, not converted into controller failures or passes.
@@ -235,5 +235,5 @@ export default async function hutTooltip({ page, root, output, receipt, signal, 
     report.status = 'observed-pending-controller-and-pixel-review'
   } catch (error) { failed = true; failure = error; report.status = 'failed'; report.failure = String(error?.stack ?? error) }
   finally { await finishHutHandles([['checkpointCleanup', checkpoint], ['selectionCleanup', selection], ['observation', witness]], report, save, { failed, failure }) }
-  return report
+  return hutReportSummary(report, 'hut-tooltip.json')
 }

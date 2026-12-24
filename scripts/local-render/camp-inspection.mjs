@@ -9,7 +9,7 @@ import { waitForCheckpointReadback } from '../checkpoint-readback.mjs'
 import { installHutTooltipWitness } from './hut-tooltip-witness.mjs'
 import { campStartup, assertCampStartup, campGround, selectCampPlan, assertCampPlacement, campCompletion, assertEmptyCampPanel } from './camp-inspection-input.mjs'
 import { enterHutMission, openHutMenu, closeHutMenu, hutCheckpointControl, observeHutCheckpoint, assertHutAdmission,
-  installHutSelectionClear, assertHutCheckpointRestore, finishHutHandles, assertHutInspectionLifecycle, readHutPanelControl } from './hut-tooltip-input.mjs'
+  installHutSelectionClear, assertHutCheckpointRestore, finishHutHandles, hutReportSummary, assertHutInspectionLifecycle, readHutPanelControl } from './hut-tooltip-input.mjs'
 
 // No automatic replay: input, picking, startup and interrupted-flow failures are
 // preserved as prerequisites, not converted into controller failures or passes.
@@ -113,7 +113,7 @@ export default async function campInspection({ page, root, output, receipt, sign
     assert.deepEqual(cleanup.errors, [])
     return { ...observed, typed }
   }
-  try {
+  async function runEpisode() {
     assert.equal(receipt.profile, undefined, 'This finite one-page Save/Load episode uses an ephemeral context')
     page.setDefaultTimeout(60000)
     witness = await installHutTooltipWitness(page, { deadlineAt, maxRecords: report.declaration.maxRecords, buildingRecordPrefix: 'building', observeConstruction: true, observeTraining: !!trainingTail })
@@ -153,7 +153,7 @@ export default async function campInspection({ page, root, output, receipt, sign
         clear, boundary, naturalBoundary, point, input, save, hut, deadlineAt })
       assert.deepEqual(receipt.errors, [])
       report.status = 'observed-pending-controller-and-pixel-review'
-      return report
+      return
     }
     await clear()
     await action('Spells tab', () => page.getByRole('button', { name: 'spells', exact: true }).click({ timeout: remaining() }))
@@ -253,7 +253,9 @@ export default async function campInspection({ page, root, output, receipt, sign
     await page.screenshot({ path: resolve(output, 'after-load-composite.png'), timeout: remaining() })
     assert.deepEqual(receipt.errors, [])
     report.status = 'observed-pending-controller-and-pixel-review'
-  } catch (error) { failed = true; failure = error; report.status = 'failed'; report.failure = String(error?.stack ?? error) }
+  }
+  try { await runEpisode() }
+  catch (error) { failed = true; failure = error; report.status = 'failed'; report.failure = String(error?.stack ?? error) }
   finally { await finishHutHandles([['checkpointCleanup', checkpoint], ['selectionCleanup', selection], ['observation', witness]], report, save, { failed, failure }) }
-  return report
+  return hutReportSummary(report, 'camp-inspection.json')
 }

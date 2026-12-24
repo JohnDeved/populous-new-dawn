@@ -7,7 +7,7 @@ import { encodeCheckpoint } from '../app/clearance-checkpoint-codec.ts'
 import { cancelInteraction } from '../app/selection-runtime.ts'
 import { installHutSelectionClear } from '../scripts/local-render/hut-tooltip-input.mjs'
 import { closeHutMenu, hutCheckpointControl, openHutMenu, installHutCheckpointBoundary, assertHutCheckpointRestore,
-  finishHutHandles, assertHutInspectionLifecycle, assertHutAdmission } from '../scripts/local-render/hut-tooltip-input.mjs'
+  finishHutHandles, hutReportSummary, assertHutInspectionLifecycle, assertHutAdmission } from '../scripts/local-render/hut-tooltip-input.mjs'
 import { checkpointObservation } from '../scripts/local-render/checkpoint-observer.mjs'
 import hutTooltip from '../scripts/local-render/hut-tooltip.mjs'
 
@@ -247,6 +247,21 @@ test('final trace keeps every recorded visit and image across its JSON transfer'
   assert.equal(closed, 1)
   assert.equal(disposed, true)
   assert.equal(saved, JSON.stringify({ observation: trace }))
+})
+
+test('successful scenario receipts reference the complete trace without copying its rows or images', () => {
+  const lifecycle = { heldVisits: 4, trained: 1, release: 2690 }
+  const observation = { closed: true, records: Array(8192).fill({ phase: 'training' }),
+    epochs: [{ id: 1 }, { id: 2 }], frames: { panel: { png: 'panel.png' } } }
+  const status = 'observed-pending-controller-and-pixel-review'
+  for (const [reportFile, extra] of [['hut-tooltip.json', {}], ['camp-inspection.json', {}],
+    ['camp-inspection.json', { lifecycle }]]) {
+    const result = hutReportSummary({ status, observation, ...extra }, reportFile)
+    assert.deepEqual(result, { status, reportFile, recordCount: 8192, epochCount: 2, captures: ['panel'], ...extra })
+    assert.ok(JSON.stringify(result).length < 512)
+  }
+  assert.equal(observation.records.length, 8192)
+  assert.throws(() => hutReportSummary({ status, observation: { ...observation, closed: false } }, 'hut-tooltip.json'))
 })
 
 for (const failure of [undefined, null, 0, false, 'failure'])
