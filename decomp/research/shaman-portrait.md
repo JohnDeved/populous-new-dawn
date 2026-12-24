@@ -125,3 +125,31 @@ new queue, delayed double-click or selection/focus composite. Native shared-ring
 contention/consumer timing remains outside this bounded correction, as in the
 existing class controls. The relative gameplay operations and current-port public
 input order are tested; full original command cadence is not claimed.
+
+## Portrait of a seated Shaman after Load (#1659)
+
+The same descriptor above selects [0049fe70](../generated/0049fe70.c).
+With the control enabled and a Shaman present, it fills the interior and calls
+[00450e60](../generated/00450e60.c). These indexed Ghidra 12.1.3 exports for
+the executable above show no test of world sprite visibility at that call.
+The draw uses the person's animation base (+0x33), camera relative to facing
+(+0x26), Shaman tribe offset (owner × 8), cycle index (+0x39) and the selected
+direction's flip. The HUD suppresses the shadow. This is static evidence for
+frame choice, independent of how a person came to occupy a seat.
+
+On `2df2ce8a00c4562aaf2132155d3ca413f61d00a9`, a public Mission 10 rally,
+Boat click and Shift-click on **Boats occupied by Warriors** seated Shaman 63
+with Warriors 111–114 aboard Boat 62. At turn 194 the saved and first
+published worlds had matching checkpoint digests. The same hidden, living
+person (100 HP) had base 424, angle 1280 and index 0 with camera heading 0.
+The scene had retained frame 967 before Save. The replacement mesh started
+at −1. The portrait interior went from 37 colors to one, remained blank
+after reselecting the Boat at turn 224 and recovered on shore at turn 262.
+
+For that input the direction is 7, so the blue Shaman uses source 431,
+frame 973 flipped. The existing [portrait fixture](../../tests/fixtures/hud-portrait.json)
+covers this idle pose. Its [probe](../../scripts/check-native-hud-portrait.py)
+intercepts layer submissions and composites the logical 100 × 480 canvas.
+It supplies the person fields and camera. It does not simulate boarding or
+a native checkpoint. No new export, executable run or fixture recording was
+needed to identify the stale mesh dependency.

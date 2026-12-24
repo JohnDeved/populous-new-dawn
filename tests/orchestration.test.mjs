@@ -878,6 +878,42 @@ test('Followers task context retains complete checks without bloating selection 
   assert.equal(packet.executesChecks, false)
 })
 
+test('plan fingerprints use full object IDs for branch, staged and unstaged patches', () =>
+  withRepo(repo => {
+    const base = run(repo, 'git', 'rev-parse', 'HEAD').trim()
+    appendFileSync(join(repo, 'app/a.ts'), '// committed\n')
+    renameSync(join(repo, 'misc/old name.txt'), join(repo, 'misc/new name.txt'))
+    writeFileSync(join(repo, 'misc/added.bin'), Buffer.from([0, 1, 255]))
+    run(repo, 'git', 'add', '-A')
+    run(repo, 'git', 'commit', '-qm', 'change, rename and add')
+    appendFileSync(join(repo, 'app/shared.ts'), '// staged\n')
+    run(repo, 'git', 'add', 'app/shared.ts')
+    appendFileSync(join(repo, 'app/u.ts'), '// unstaged\n')
+
+    run(repo, 'git', 'config', 'core.abbrev', '8')
+    const first = changedPaths(repo, base).records
+    run(repo, 'git', 'config', 'core.abbrev', '9')
+    assert.deepEqual(changedPaths(repo, base).records, first)
+    for (const [source, path, args] of [
+      ['branch', 'app/a.ts', [`${base}..HEAD`]],
+      ['branch', 'misc/old name.txt', [`${base}..HEAD`]],
+      ['branch', 'misc/new name.txt', [`${base}..HEAD`]],
+      ['branch', 'misc/added.bin', [`${base}..HEAD`]],
+      ['staged', 'app/shared.ts', ['--cached']],
+      ['unstaged', 'app/u.ts', []],
+    ]) {
+      const patch = run(repo, 'git', 'diff', '--binary', '--full-index', ...args, '--', path)
+      const record = first.find(change => change.source === source && change.path === path)
+      assert.ok(patch.length > 0)
+      assert.equal(record.changeHash, sha(patch), path)
+    }
+    writeFileSync(join(repo, 'misc/added.bin'), Buffer.from([0, 2, 255]))
+    run(repo, 'git', 'add', 'misc/added.bin')
+    run(repo, 'git', 'commit', '-qm', 'different binary')
+    const binary = records => records.find(change => change.path === 'misc/added.bin')
+    assert.notEqual(binary(changedPaths(repo, base).records).changeHash, binary(first).changeHash)
+  }))
+
 test('plan handles cross-cutting edits, renames, deletions, untracked and unsafe inputs without executing checks', () =>
   withRepo(repo => {
     const base = run(repo, 'git', 'rev-parse', 'HEAD').trim()
