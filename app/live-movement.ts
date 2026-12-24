@@ -5,19 +5,13 @@ import { terrainPointHeight } from './native-terrain.ts'
 import { guardPostCell, guardPostCellObjects } from './guard-posts.ts'
 import { departVehiclePerson } from './vehicle-unload.ts'
 import { populationCeiling } from './capacity-policy.ts'
-import { buildingFootprintCells, buildingPose } from './building-shapes.ts'
+import { buildingFootprintCells, buildingModel, buildingPose } from './building-shapes.ts'
 import { liveBuildingShape } from './live-building-shapes.ts'
 import { clearTaskBindings, releaseTasks } from './world-tasks.ts'
-import {
-  buildingModel,
-  browserPosition,
-  nativePosition,
-  addUnit,
-  population,
-  sound,
-  type World,
-  type Unit,
-} from './model.ts'
+import { browserPosition } from './world-coordinates.ts'
+import { nativePosition } from './world-terrain-runtime.ts'
+import { addUnit, population } from './world-state.ts'
+import { sound } from './world-effects.ts'
 import {
   createLivePerson,
   leaveLiveBuilding,
@@ -90,7 +84,7 @@ import rules from './original-rules.json' with { type: 'json' }
 import constants from './original-constants.json' with { type: 'json' }
 import sprites from './original-units.json' with { type: 'json' }
 import { spyDisguisedFrom } from './computer-spells.ts'
-import { teamForTribe, tribeForTeam } from './world-types.ts'
+import { teamForTribe, tribeForTeam, type World, type Unit } from './world-types.ts'
 import {
   boardLiveVehicle,
   liveVehicles,

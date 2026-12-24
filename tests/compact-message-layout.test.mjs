@@ -8,6 +8,7 @@ import {
   assertCompactMessageWitness,
   compactMessageCases,
   diagnosticMetricIds,
+  readCompactFrame,
 } from '../scripts/tutorial-browser/compact-message-layout.mjs'
 import runM2Functional, {
   m2DiagnosticLayout,
@@ -59,6 +60,7 @@ function clearWitness() {
       ],
     },
     witness: {
+      viewport: [900, 360],
       overflow: false,
       worldMessages: [text(box(80, 8, 412, 78), 'Authored active objective')],
       campaignText: [text(box(86, 255, 398, 327), 'Authored campaign text')],
@@ -169,6 +171,9 @@ test('compact message acceptance rejects status occlusion, clipping, missing con
   const good = clearWitness()
   assertCompactMessageWitness(good.layout, good.witness, 900, 360)
   for (const damage of [
+    ({ witness }) => {
+      witness.viewport = [1440, 1000]
+    },
     ({ witness }) => {
       witness.worldMessages = []
     },
@@ -411,7 +416,10 @@ test('separate compact hosted scenario retains shared bounds and existing groups
   assert.match(scenario, /fileName: `\$\{scenario\}\.json`/)
   assert.ok(scenario.indexOf('startCompactBudget({ report, stage') < scenario.indexOf('await page.goto'))
   assert.match(scenario, /assert\.equal\(report\.before\.paused, true,[^\n]+\n\s+compactBudget\.enterExercise\(\)/)
-  assert.match(scenario, /await checkCompactMessages\([^\n]+\)\n\s+compactBudget\.finish\(\)/)
+  const exercise = scenario.slice(scenario.indexOf('await checkCompactMessages('), scenario.indexOf('compactBudget.finish()') + 'compactBudget.finish()'.length)
+  assert.match(exercise, /await checkCompactMessages\([^\n]+\)\s+report\.after = await observe\(\)/)
+  assert.match(exercise, /assertM2Input\(report\.before, report\.after\)\s+assert\.equal\(report\.after\.paused, true\)/)
+  assert.match(exercise, /stage\('compact-world-preserved'\)\s+compactBudget\.finish\(\)/)
   assert.ok(compactBudgetMs.startup + compactBudgetMs.exercise < browserCapMs('compact-message-layout'))
   assert.ok(scenario.indexOf('await page.goto') < scenario.indexOf('if (compactMessages)'))
 })
@@ -563,6 +571,7 @@ test('existing compact hosted job invokes shared expanded picking cases against 
   assert.match(originalEpisode, /compact-\$\{preference\}-\$\{width\}x\$\{height\}-captured-and-restored/)
   assert.match(expandedEpisode, /report\.pickingPaths = await checkPickingPathReadout/)
   assert.match(expandedEpisode, /await selectHudPreference\(page, '4'\)/)
+  assert.match(expandedEpisode, /report\.restoredViewport = await setCampaignViewport\(page, \{ width: 1440, height: 1000 \}\)/)
   assert.match(compact, /await toggle\.focus\(\)\s+await page\.keyboard\.press\('F8'\)/)
   assert.match(compact, /await toggle\.click\(\)\s+await graph\.focus\(\)\s+await page\.keyboard\.press\('F8'\)/)
   assert.match(compact, /report\.pickingPaths\.focusedF8Reset = true/)
@@ -662,14 +671,66 @@ test('public compact feedback setup accepts Shaman selection and rejects followe
   }
 })
 
+test('compact samples use the second frame for text, diagnostics and the paused world', async () => {
+  const world = { turn: 17, paused: true }
+  const scene = { world, messageModal: true }
+  const graphs = []
+  let frame = 0
+  const page = {
+    evaluate(source) {
+      frame = 0
+      return runInNewContext(source, {
+        requestAnimationFrame(callback) { callback(++frame) },
+        window: { testStore: { getWorld: () => world }, testScene: scene, testSceneRef: { current: scene } },
+        document: {
+          documentElement: { scrollWidth: 640, scrollHeight: 480 },
+          querySelectorAll: selector => selector === '.fps-graph' ? graphs : [],
+          querySelector: selector => selector === '.fps-graph' ? graphs[0] : null,
+          createTreeWalker: () => ({ nextNode: () => null }),
+        },
+        NodeFilter: { SHOW_TEXT: 4 },
+        localStorage: { getItem: () => 'auto' },
+        innerWidth: 640, innerHeight: 480,
+        getComputedStyle: () => ({ getPropertyValue: () => String(frame) }),
+      })
+    },
+  }
+  const ordinary = await readCompactFrame(page, 17)
+  assert.equal(ordinary.witness.scale, '2')
+  assert.equal(ordinary.layout, null)
+  await assert.rejects(readCompactFrame(page, 17, true), /Unexpected F8 graph count: 0/)
+  const graph = {
+    getBoundingClientRect: () => box(frame, 0, 100, 100),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  }
+  graphs.push(graph)
+  const diagnostic = await readCompactFrame(page, 17, true)
+  assert.equal(diagnostic.layout.left, 2)
+  assert.equal(diagnostic.witness.scale, '2')
+  await assert.rejects(readCompactFrame(page, 17), /Unexpected F8 graph count: 1/)
+  graphs.push(graph)
+  await assert.rejects(readCompactFrame(page, 17, true), /Unexpected F8 graph count: 2/)
+  graphs.length = 0
+  await assert.rejects(readCompactFrame(page, 18), /preserve the paused world/)
+  scene.world = { ...world }
+  await assert.rejects(readCompactFrame(page, 17), /paused Mission 2 scene/)
+  scene.world = world
+  scene.messageModal = false
+  await assert.rejects(readCompactFrame(page, 17), /paused Mission 2 scene/)
+  scene.messageModal = true
+  world.paused = false
+  await assert.rejects(readCompactFrame(page, 17), /paused Mission 2 scene/)
+})
+
 test('compact public controls close modal ownership and restore authored text before geometry witnesses', () => {
   const source = readFileSync(new URL('../scripts/tutorial-browser/compact-message-layout.mjs', import.meta.url), 'utf8')
   assert.match(source, /async function selectHudPreference\(page, preference\) \{\s+await closeCampaignForInput\(page\)/)
-  assert.match(source, /await closeCampaignForInput\(page\)\s+await page.keyboard.press\('F8'\)\s+await graph.waitFor\(\{ state: 'visible' \}\)\s+await openM2AuthoredMessage\(page\)/)
-  assert.match(source, /await closeCampaignForInput\(page\)\s+await page.keyboard.press\('F8'\)\s+await graph.waitFor\(\{ state: 'hidden' \}\)\s+await openM2AuthoredMessage\(page\)/)
+  assert.match(source, /await closeCampaignForInput\(page\)\s+await page.keyboard.press\('F8'\)\s+await graph.waitFor\(\{ state: 'visible' \}\)\s+await openM2AuthoredMessage\(page, baseline\)/)
+  assert.match(source, /await closeCampaignForInput\(page\)\s+await page.keyboard.press\('F8'\)\s+await graph.waitFor\(\{ state: 'hidden' \}\)\s+await openM2AuthoredMessage\(page, baseline\)/)
   assert.match(source, /scene === window.testScene && scene\.world === world && world.paused/)
   assert.match(source, /!scene.messageModal && !document.querySelector\('\.campaign-messages details\[open\]'\)/)
-  assert.match(source, /await openM2AuthoredMessage\(page\)\s+const \{ restored, turn \} = await readRestoredCompactFrame\(page\)/)
+  assert.match(source, /await openM2AuthoredMessage\(page, baseline\)\s+const \{ witness: restored \} = await readCompactFrame\(page, baseline.turn\)/)
 })
 
 test('compact modal closure uses public Enter helper without reducing coverage or its deadline', () => {

@@ -160,7 +160,8 @@ test('only the two introductions use the smaller callback viewport and actual di
       assert.notEqual(index, -1, step)
     }
   }
-  ordered(first, ['await load.click()', 'if (campaignCallbacks) report.introViewport = await setCampaignViewport(page)',
+  ordered(first, ['await load.click()', 'if (compactMessages || pickingPaths || campaignCallbacks)',
+    'report.introViewport = await setCampaignViewport(page)',
     'await settleOpeningMessages(page)', 'await page.setViewportSize(admissionViewport)', 'await openM2AuthoredMessage(page)',
     'assert.deepEqual(report.before.viewport, [admissionViewport.width, admissionViewport.height])', 'await checkCampaignMessageOwnership('])
   ordered(second, ['report.captured =', "name: 'Load checkpoint'", 'await bindGame(page)', 'await setCampaignViewport(page)',
