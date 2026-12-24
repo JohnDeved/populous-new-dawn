@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createConvertWild } from '../app/convert-wild.ts'
 import { createGameStore } from '../app/game-store.ts'
-import { collisionWorld } from '../app/live-people.ts'
+import { collisionWorld, createLivePerson, registerLivePerson, stepLiveWildShore } from '../app/live-people.ts'
 import { acceptLivePath } from '../app/live-pathfinding.ts'
 import { createWorld, effect, nativeCellPoint, nativePosition, tick } from '../app/model.ts'
 import { objectsInCell } from '../app/object-cells.ts'
@@ -107,6 +107,24 @@ test('a first-visit Convert scan admits its two newly materialized coastal peopl
   }
 })
 
+test('a same-turn Convert entry cannot take another cell owner or revive a detached person', () => {
+  const w = createWorld(6), u = who(w, 80)
+  const p = u.native = createLivePerson(w, u)
+  p.state = 8
+  p.substate = 3
+  p.flags2 = (p.flags2 | 0x40000000) >>> 0
+  const created = new Set([p]), entered = new Set([p])
+  const before = structuredClone(p)
+  assert.equal(stepLiveWildShore(w, u, { created: new Set(), entered }), false)
+  assert.equal(stepLiveWildShore(w, u, { created, entered: new Set() }), false)
+  assert.equal(w.objectCells.objects.has(80), false)
+  const owner = createLivePerson(w, u)
+  registerLivePerson(w, owner)
+  assert.equal(stepLiveWildShore(w, u, { created, entered }), false)
+  assert.deepEqual(p, before)
+  registered(w, 80, owner)
+})
+
 test('same registered shoreline people steer, do not reenter, stop and expire without a second clock', async () => {
   const { w, reload } = fixture()
   injectController(w)
@@ -174,6 +192,66 @@ test('same registered shoreline people steer, do not reenter, stop and expire wi
   }
   assert.deepEqual([control.state, control.substate, control.timer], [10, 0, 0])
   assert.equal(loaded.randomState, w.randomState)
+})
+
+test('ordinary Mission 6 Matak casting moves both grounded Wildmen before a second conversion', async () => {
+  const { w, reload } = fixture()
+  // Follow the real campaign task to this footprint. No added spell, person,
+  // controller, time step or stock. The bound is a failure guard, not a due turn.
+  const scan = () => w.effects.find(fx => {
+    const s = fx.convertWild
+    return s?.tribe === 3 && cellOf(s.center) === 0x64de && !((s.counter + 1) & 7)
+  })
+  while (!scan() && w.turn < 950) step(w)
+  assert.ok(scan(), 'the paid Matak spell must reach the coastal group')
+  assert.ok(w.spellCasts[3][17] > 0)
+  const people = [person(w, 80), person(w, 81)]
+  const start = people.map(pointOf)
+  const slots = [81, 82].map(id => w.units.indexOf(who(w, id)))
+  const original = new Set(w.units.map(u => u.id))
+  const converted = slot => {
+    const u = w.units[slot]
+    assert.ok(!original.has(u.id))
+    assert.deepEqual([u.team, u.kind], ['green', 'brave'])
+  }
+  assert.deepEqual([...people, person(w, 82)].map(p => code(w, p)), [4, 4, 0])
+  step(w)
+  assert.equal(who(w, 82), undefined)
+  converted(slots[1])
+  assert.deepEqual(people.map(p => [p.state, p.substate, p.timer, entry(p), p.heading]), [
+    [8, 3, 63, false, 1792], [8, 3, 63, false, 256],
+  ])
+  const loaded = await reload()
+  const stopped = new Map()
+  for (let i = 1; i <= 70; i++) {
+    step(w)
+    step(loaded)
+    assert.equal(w.randomState, loaded.randomState)
+    for (const [j, p] of people.entries()) {
+      if (j === 1 && i >= 8) {
+        assert.equal(who(w, 81), undefined)
+        assert.equal(who(loaded, 81), undefined)
+        continue
+      }
+      assert.equal(person(w, p.id), p)
+      registered(w, p.id, p)
+      registered(loaded, p.id, person(loaded, p.id))
+      assert.deepEqual(person(loaded, p.id), p)
+      if (i === 1) assert.notDeepEqual(pointOf(p), start[j])
+      if (stopped.has(p)) assert.deepEqual(pointOf(p), stopped.get(p))
+      else if (!p.speed) {
+        assert.notEqual(code(w, p), 4)
+        stopped.set(p, pointOf(p))
+      }
+    }
+    if (i === 8) {
+      converted(slots[0])
+      assert.notEqual(w.units[slots[0]].id, w.units[slots[1]].id)
+      assert.equal(loaded.units[slots[0]].id, w.units[slots[0]].id)
+    }
+  }
+  assert.equal(stopped.size, 2)
+  assert.deepEqual([people[0].state, people[0].substate, people[0].timer], [8, 0, -1])
 })
 
 test('unresolved cold phase zero stays unowned after repeated scans, natural ticks and reload', async () => {
