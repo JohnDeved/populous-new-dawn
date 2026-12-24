@@ -7,8 +7,8 @@ import { checkFrameExport, m2NativePointerTarget } from './frame-export.mjs'
 import { checkpointCodec } from './checkpoint-codec.mjs'
 import originalMessages from '../../app/original-messages.json' with { type: 'json' }
 
-// Render the two introductions at desktop size above the compact notice breakpoint.
-// Both public Load clicks and the callback checks still run at 1440×1000.
+// Render introductions above the compact notice breakpoint. Public Load clicks
+// and the callback checks still run at their original desktop sizes.
 export async function setCampaignViewport(page, size = { width: 960, height: 540 }) {
   await page.setViewportSize(size)
   const actual = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
@@ -182,7 +182,9 @@ export function m2SummaryPointerReady(serial) {
 
 export function m2SummarySettled() {
   const message = window.testStore.getWorld().messages.slots.find(entry => entry?.stringId === 641)
-  return !!message && !!(message.flags & 0x40000) && !(message.flags & 0x20000)
+  if (!message || !(message.flags & 0x40000) || (message.flags & 0x20000)) return false
+  const details = document.querySelector(`.campaign-messages details[data-message-serial="${message.serial}"]`)
+  return details && { serial: message.serial, open: details.open === true }
 }
 
 export function m2AuthoredMessageReady(expectedText) {
@@ -199,27 +201,32 @@ export function m2AuthoredMessageReady(expectedText) {
     flags: message.flags, position: message.position, text: paragraph.textContent, open: details.open }
 }
 
+// Paused reopens normally satisfy both read-only predicates on the first read.
+// If the message is still moving or opening, poll the exact same predicate.
+async function readM2WhenReady(page, predicate, arg) {
+  const current = await page.evaluate(predicate, arg)
+  if (current) return current
+  const ready = await page.waitForFunction(predicate, arg)
+  try {
+    return await ready.jsonValue()
+  } finally {
+    await ready.dispose()
+  }
+}
+
 // Observe the actual authored modal, separately from subsequent world-input tests.
 // Closing and reopening use the shipped summary; no message or pause state is forced.
 export async function openM2AuthoredMessage(page) {
   // The first bounce (0x80000) can expose the summary while it still moves.
   // Opening it now pauses motion before the required settled frame.
-  await page.waitForFunction(m2SummarySettled)
-  const { serial, open } = await page.evaluate(() => {
-    const message = window.testStore.getWorld().messages.slots.find(message => message?.stringId === 641)
-    if (!message) throw Error('Authored Mission 2 message 641 is missing')
-    const details = document.querySelector(`.campaign-messages details[data-message-serial="${message.serial}"]`)
-    return { serial: message.serial, open: details?.open === true }
-  })
+  const { serial, open } = await readM2WhenReady(page, m2SummarySettled)
   const detail = page.locator(`.campaign-messages details[data-message-serial="${serial}"]`)
   // Click already waits for visible/actionable summary; the predicate below also
   // requires actual visible text when the same box is already open.
   if (!open) {
     await detail.locator('summary').click()
   }
-  const ready = await page.waitForFunction(m2AuthoredMessageReady, originalMessages.messages[102].text)
-  const witness = await ready.jsonValue()
-  await ready.dispose()
+  const witness = await readM2WhenReady(page, m2AuthoredMessageReady, originalMessages.messages[102].text)
   assert.equal(witness.serial, serial, 'Reopen the same authored message, never a replacement')
   return witness
 }
@@ -379,7 +386,8 @@ export default async function runM2Functional({ browser, url, output, fixture, c
     )
     report.loadBoundaryMatched = true
     stage('load-boundary-matched')
-    if (campaignCallbacks) report.introViewport = await setCampaignViewport(page)
+    if (compactMessages || pickingPaths || campaignCallbacks)
+      report.introViewport = await setCampaignViewport(page)
     await bindGame(page)
     stage('scene-bound')
     // Scene binding can precede the campaign script's first flyby and React's
