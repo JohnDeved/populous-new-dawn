@@ -157,6 +157,7 @@ test('M19 issues the second warning once when Lightning death credit is pending 
   assert.equal(reloadedVictim.native.damageAttacker, 1)
   let deathTurn
   let warningTurn
+  let pendingRemoval
 
   for (let turn = 1; turn <= 128; turn++) {
     const before = world.killCredits[1][2]
@@ -172,6 +173,37 @@ test('M19 issues the second warning once when Lightning death credit is pending 
     assert.deepEqual(warnings(restored), warnings(world))
     assert.equal(latch(restored, 15), latch(world, 15))
 
+    // The last shock visit initializes death. The following visit retires
+    // the still-registered victim and updates the attacker's counter (#1737).
+    if (turn === 18) {
+      pendingRemoval = migrateCheckpoint(structuredClone(world))
+      for (const simulation of [world, restored, pendingRemoval]) {
+        const dying = simulation.units.find(u => u.id === victim.id)
+        assert.equal(dying.hp, 0)
+        assert.equal(dying.native.state, 3)
+        assert.equal(dying.native.previousState, 44)
+        assert.equal(dying.native.substate, 0)
+        assert.equal(dying.native.flags2 & 0x110000, 0x110000)
+        assert.equal(dying.native.damageAttacker, 1)
+        assert.equal(simulation.objectCells.objects.get(victim.id), dying.native)
+        assert.equal(simulation.killCredits[1][2], 25)
+        assert.deepEqual(warnings(simulation), [])
+      }
+    } else if (turn > 18) {
+      observedTick(pendingRemoval)
+      assert.equal(pendingRemoval.turn, turn)
+      for (const simulation of [world, restored, pendingRemoval]) {
+        assert.equal(
+          simulation.units.some(u => u.id === victim.id),
+          false
+        )
+        assert.equal(simulation.objectCells.objects.has(victim.id), false)
+        assert.equal(simulation.killCredits[1][2], 26)
+      }
+      assert.deepEqual(warnings(pendingRemoval), warnings(world))
+      assert.equal(latch(pendingRemoval, 15), latch(world, 15))
+    }
+
     if (before === 25 && world.killCredits[1][2] === 26) {
       assert.equal(deathTurn, undefined)
       assert.ok(!world.units.includes(victim))
@@ -184,12 +216,13 @@ test('M19 issues the second warning once when Lightning death credit is pending 
     }
   }
   assert.equal(world.killCredits[1][2], 26)
-  assert.equal(deathTurn, 18)
+  assert.equal(deathTurn, 19)
   assert.equal(warningTurn, 64)
   assert.deepEqual(
     warnings(world).map(m => m.stringId),
     [704]
   )
+  assert.deepEqual(pendingRemoval, world)
   assert.deepEqual(restored, world)
 })
 

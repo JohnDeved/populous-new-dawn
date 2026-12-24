@@ -1172,6 +1172,8 @@
       "researchPaths": [
         "decomp/research/defeated-ghosts.md",
         "scripts/check-native-defeated-ghosts.py",
+        "decomp/research/defeat-registration.md",
+        "scripts/check-native-defeat-registration.py",
         "decomp/research/world-selector-globes.md",
         "scripts/tutorial-browser/m2-pointer-f8.mjs",
         "scripts/local-render/compact-status-pause.mjs",
@@ -1607,6 +1609,7 @@
       ],
       "evidence": [
         { "path": "decomp/research/defeated-ghosts.md", "heading": "Retirement on the defeat turn" },
+        { "path": "decomp/research/defeat-registration.md", "heading": "Registration through the death visit" },
         { "path": "decomp/research/world-selector-globes.md", "heading": "Ordinary selector globes" },
         { "path": "decomp/research/world-selector.md", "heading": "Campaign title dispatch and direct access" },
         { "path": "decomp/README.md", "heading": "Campaign interpreter comparison" },
