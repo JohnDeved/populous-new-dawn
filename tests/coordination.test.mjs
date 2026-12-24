@@ -227,6 +227,59 @@ test('two PRs compete for main, one yields, then reassesses after the other merg
   )
 })
 
+test('a check-in shows a release and successor across pages with the same current ownership', () => {
+  const rows = Array.from({ length: 97 }, (_, i) => comment(i + 1, 'Earlier discussion'))
+  rows.push(
+    comment(98, 'CLAIM PR-42\nA'),
+    comment(99, 'Read through here'),
+    comment(100, 'RELEASE 98\nA · draft #42 at abc123 · B can finish'),
+    comment(101, 'CLAIM PR-42\nB'),
+    comment(102, 'Vote on #44\n\x1b[2J'),
+    comment(103, 'UPDATE 101\nB · rechecking #42')
+  )
+  const page = list => list.map(row => JSON.stringify(row)).join('\n')
+  const comments = readComments(() => page(rows.slice(0, 100)) + '\n' + page(rows.slice(100)))
+  const full = summarize(comments)
+  const next = summarize(comments.toReversed(), undefined, 99)
+  assert.deepEqual(next.claims, full.claims)
+  assert.deepEqual(
+    next.claims.map(c => c.id),
+    [101]
+  )
+  assert.equal(next.latest, 103)
+  const output = formatSnapshot(next, 'B')
+  assert.match(output, /Partial history after comment 99/)
+  assert.match(output, /live issue body/)
+  assert.doesNotMatch(output, /Earlier discussion|Read through here|\x1b/)
+  assert.match(output, /RELEASE 98.*abc123/)
+  assert.match(output, /Vote on #44/)
+  assert.deepEqual(
+    [...output.matchAll(/#issuecomment-(\d+)/g)].map(m => Number(m[1])),
+    [100, 101, 102, 103]
+  )
+  assert.doesNotMatch(formatSnapshot(full, 'B'), /Partial history|RELEASE 98/)
+})
+
+test('rechecking the latest comment preserves conflicts, edits and ambiguous ownership', () => {
+  const rows = [
+    comment(1, 'CLAIM MERGE-main\nA'),
+    comment(2, 'CLAIM MERGE-main\nB'),
+    comment(3, 'Edited note', { updated_at: '2026-12-24T03:42:00Z' }),
+    comment(4, 'RELEASE 1\nForeign', { login: 'other' }),
+    comment(5, '> UPDATE 2\nQuoted'),
+    comment(6, 'Some discussion'),
+  ]
+  const view = summarize(rows, undefined, 6)
+  assert.deepEqual(view.claims, summarize(rows).claims)
+  assert.deepEqual(view.duplicateTargets, ['MERGE-main'])
+  assert.deepEqual(
+    view.manual.map(m => m.preview),
+    rows.slice(2, 5).map(c => c.body)
+  )
+  assert.throws(() => summarize(rows, undefined, 7), /checkpoint.*full/i)
+  assert.throws(() => summarize([...rows, rows[0]], undefined, 6), /duplicate/)
+})
+
 test('a failed read, missing response, broken page or duplicate comment never looks like an empty board', () => {
   const row = comment(1, 'CLAIM a\nA')
   assert.throws(
