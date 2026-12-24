@@ -3,15 +3,19 @@ import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { stripTypeScriptTypes } from 'node:module'
+import ts from 'typescript'
 import { campStartup, assertCampStartup, campGround, selectCampPlan, assertCampPlacement, campCompletion } from '../scripts/local-render/camp-inspection-input.mjs'
 import campInspection from '../scripts/local-render/camp-inspection.mjs'
 
 const root = process.env.CAMP_INSPECTION_PRODUCT_ROOT ?? new URL('..', import.meta.url).pathname
 const source = file => readFileSync(resolve(root, file), 'utf8')
-const body = (file, start, end) => {
-  const text = source(file), first = text.indexOf(start), last = text.indexOf(end, first)
-  assert.ok(first >= 0 && last > first)
-  return stripTypeScriptTypes(text.slice(first, last).replace(/^export /, ''))
+const functions = (file, ...names) => {
+  const module = ts.createSourceFile(file, source(file), ts.ScriptTarget.Latest, true)
+  return names.map(name => {
+    const fn = module.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === name)
+    assert.ok(fn?.body, `missing ${file} function ${name}`)
+    return stripTypeScriptTypes(fn.getText(module).replace(/^export /, ''))
+  }).join('\n')
 }
 
 test('Mission 2 entry stays a named existing-runner scenario', () => {
@@ -27,7 +31,7 @@ test('Mission 2 entry stays a named existing-runner scenario', () => {
 })
 
 test('live startup uses converted Brave identities and actual shipped order eligibility', async () => {
-  const canOrder = Function('unitAnimationSource', `${body('app/selection-runtime.ts', 'export function canOrder(', '\nexport function select(')};return canOrder`)(u => u.native)
+  const canOrder = Function('unitAnimationSource', `${functions('app/selection-runtime.ts', 'canOrder')};return canOrder`)(u => u.native)
   const world = { outcome: { level: 2 }, status: 'playing', speed: 1, paused: false, mode: null,
     unlockedCamp: true, selected: [57], turn: 300, buildings: [], units: [
       { id: 57, kind: 'shaman', team: 'blue', hp: 100, native: { flags2: 0 } },
@@ -68,14 +72,16 @@ test('public camp prefix preserves Shift selection, actual tab labels and mode p
 })
 
 test('actual placeBuilding body assigns selected reachable workers and a created plan alone is insufficient', () => {
-  const placeBody = body('app/live-command.ts', 'export function placeBuilding(', '\n// Shared browser target adapter')
-  const adopt = Function('currentPersonOrder', `${body('app/live-movement.ts', 'export function adoptLiveOrders(', '\n// Player clicks append')};return adoptLiveOrders`)(
-    (pool, person) => pool.records[person.immediateCommand || person.commands[person.commandCursor]])
-  const world = { paused: false, status: 'playing', unlockedCamp: true, mode: 'camp', selected: [57, 1000, 1001],
+  const placeBody = functions('app/live-command.ts', 'placeBuilding', 'planOrder', 'startPlanOrder', 'assignPlanCrew', 'releaseForPlayerOrder')
+  const currentPersonOrder = (pool, person) => pool.records[person.immediateCommand || person.commands[person.commandCursor]]
+  const adopt = Function('currentPersonOrder', `${functions('app/live-movement.ts', 'adoptLiveOrders')};return adoptLiveOrders`)(currentPersonOrder)
+  const tutorial = source('app/mission-data.ts').match(/export const tutorialLevel = (\d+)/)
+  assert.ok(tutorial)
+  const world = { outcome: { level: 2 }, paused: false, status: 'playing', unlockedCamp: true, mode: 'camp', selected: [57, 1000, 1001],
     buildings: [], units: [{ id: 57, kind: 'shaman', team: 'blue', hp: 100 },
       ...[1000, 1001].map(id => ({ id, kind: 'brave', team: 'blue', hp: 100, native: { id, commands: Array(8).fill(0), commandCursor: 0, immediateCommand: 0 } }))],
     buildingOrders: { records: [null], cursor: 0 } }
-  const bindings = { BUILDINGS: [{ id: 'camp', name: 'Warrior Training Hut', cost: 8 }], tell() {},
+  const bindings = { tutorialLevel: Number(tutorial[1]), currentPersonOrder, BUILDINGS: [{ id: 'camp', name: 'Warrior Training Hut', cost: 8 }], tell() {},
     buildingPlanPose: () => ({ anchorX: 2, anchorY: 4, angle: 0 }), browserPosition: () => ({ x: -99, z: -105 }),
     placementError: () => null, canOrder: u => u.hp > 0, distance: u => u.id, findPath: (_w, u) => u.id === 1000 ? [{}] : [],
     rules: { buildingMaxWorkers: { 7: 16 } }, buildingModel: () => 7,

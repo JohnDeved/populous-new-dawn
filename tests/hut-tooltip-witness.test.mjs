@@ -3,13 +3,19 @@ import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { stripTypeScriptTypes } from 'node:module'
+import ts from 'typescript'
+import { bindTrainingPanelRequests, trainingPanelRequestOwner } from '../app/training-panel-requests.ts'
 import { installHutTooltipLifecycle } from '../scripts/local-render/hut-tooltip-witness.mjs'
 import { assertCampPlacement } from '../scripts/local-render/camp-inspection-input.mjs'
 import { assertSingleTrainingInput, assertAutomaticRequest } from '../scripts/local-render/training-panel-input.mjs'
 import { readHutPanelControl } from '../scripts/local-render/hut-tooltip-input.mjs'
 
 const source = readFileSync(new URL('../app/scene.ts', import.meta.url), 'utf8')
-const startBody = source.slice(source.indexOf('  start() {') + '  start() '.length, source.indexOf('\n  makeSky()'))
+const sceneModule = ts.createSourceFile('scene.ts', source, ts.ScriptTarget.Latest, true)
+const gameScene = sceneModule.statements.find(node => ts.isClassDeclaration(node) && node.name?.text === 'GameScene')
+const startMethod = gameScene?.members.find(node => ts.isMethodDeclaration(node) && node.name.getText(sceneModule) === 'start')
+assert.ok(startMethod?.body)
+const startBody = startMethod.body.getText(sceneModule)
 
 function fixture({ pointerFailure = false, failPixels = false } = {}) {
   const globals = ['window', 'document'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)])
@@ -43,12 +49,12 @@ function fixture({ pointerFailure = false, failPixels = false } = {}) {
     updatePointerFrame(event = { clientX: 40, clientY: 50 }) { this.hoveredObject = this.picking.pick(event) }
     renderTooltip() { this.tooltipElement.hidden = !this.tooltip.draw; return originalReturn }
     updateHudFrame() { return originalReturn }
-    dispose() { this.disposed = true; this.objectPanels.hutRecords.clear() }
+    dispose() { this.disposed = true; this.releaseTrainingPanelRequests?.(); this.objectPanels.hutRecords.clear() }
   }
   // Exact shipped start body: its first queued RAF cannot run until start and
   // the scenario wrapper return. Keep the real listener-before-RAF ordering.
-  Scene.prototype.start = Function('installInputListeners', 'requestAnimationFrame', `return function() ${startBody}`)(
-    scene => scene.renderer.domElement.addEventListener('pointerup', () => {}, false), callback => { scheduled.push(callback); return scheduled.length })
+  Scene.prototype.start = Function('installInputListeners', 'requestAnimationFrame', 'bindTrainingPanelRequests', `return function() ${startBody}`)(
+    scene => scene.renderer.domElement.addEventListener('pointerup', () => {}, false), callback => { scheduled.push(callback); return scheduled.length }, bindTrainingPanelRequests)
   const observe = () => {
     if (pointerFailure) throw Error('pointer observer unavailable')
     return { finish: () => ({ restored: true, errors: [], events: [] }) }
@@ -63,6 +69,7 @@ test('actual start attaches before first RAF, retains every same-RAF catch-up ti
   try {
     api = installHutTooltipLifecycle(f.Scene, f.observe, { deadlineAt: Date.now() + 10000 })
     const scene = new f.Scene(); assert.equal(scene.start(), true)
+    assert.equal(trainingPanelRequestOwner(scene.world), scene.objectPanels)
     assert.equal(f.scheduled.length, 1); assert.equal(api.read().records[0].kind, 'start')
     assert.equal(scene.start(), true); assert.equal(api.read().epochs.length, 1)
     const object = { id: 37 }
@@ -76,6 +83,8 @@ test('actual start attaches before first RAF, retains every same-RAF catch-up ti
     assert.equal(scene.tooltipController.session.visits, 2)
     api.close(); assert.equal(f.Scene.prototype.start, original)
     assert.deepEqual(api.read().errors, [])
+    scene.dispose()
+    assert.equal(trainingPanelRequestOwner(scene.world), undefined)
   } finally { api?.close(); f.restore() }
 })
 
@@ -124,7 +133,7 @@ test('actual renderTooltip body binds DAT20 pick, imported835 raw text, expanded
     scene.screen = () => ({ x: 0, y: 0 }); scene.y = () => 0; scene.visible = () => true
     api.phase('named-tree-history', { kind: 'named-object', id: 20, text })
     const good = () => {
-      scene.tooltipInput = { picked: 20, object: { id: 20, type: 5, model: 1 } }
+      scene.tooltipInput = { route: 'world', picked: 20, object: { id: 20, type: 5, model: 1 } }
       Object.assign(scene.tooltipController, { category: 'object', key: 20, dwell: 13 })
       Object.assign(scene.tooltip, { draw: 1, text })
     }
@@ -133,6 +142,7 @@ test('actual renderTooltip body binds DAT20 pick, imported835 raw text, expanded
       scene.renderTooltip()
     }
     for (const invalidate of [s => { s.tooltip.draw = 0 }, s => { s.tooltip.text = '' },
+      s => { s.tooltipInput.route = 'hud' },
       s => { s.tooltipInput.picked = 37 }, s => { s.tooltipInput.object.id = 37 },
       s => { s.tooltipController.key = 37 }, s => { s.tooltipController.dwell = 12 }]) {
       good(); invalidate(scene); paint()
@@ -173,7 +183,7 @@ test('actual renderTooltip body binds completed camp pick, imported912 raw text,
     scene.screen = () => ({ x: 0, y: 0 }); scene.y = () => 0; scene.visible = () => true
     api.phase('named-camp-history', { kind: 'named-object', id: 1010, text })
     const good = () => {
-      scene.tooltipInput = { picked: 1010, object: { id: 1010, type: 2, model: 7 } }
+      scene.tooltipInput = { route: 'world', picked: 1010, object: { id: 1010, type: 2, model: 7 } }
       Object.assign(scene.tooltipController, { category: 'object', key: 1010, dwell: 13 })
       Object.assign(scene.tooltip, { draw: 1, text })
     }
@@ -182,6 +192,7 @@ test('actual renderTooltip body binds completed camp pick, imported912 raw text,
       scene.renderTooltip()
     }
     for (const invalidate of [s => { s.tooltip.draw = 0 }, s => { s.tooltip.text = '' },
+      s => { s.tooltipInput.route = 'hud' },
       s => { s.tooltipInput.picked = 37 }, s => { s.tooltipInput.object.id = 37 },
       s => { s.tooltipController.key = 37 }, s => { s.tooltipController.dwell = 12 }]) {
       good(); invalidate(scene); paint()
