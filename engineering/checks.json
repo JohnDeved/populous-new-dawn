@@ -1998,6 +1998,47 @@
       "expected": { "exitCode": 0, "artifacts": [] }
     },
     {
+      "id": "firewarrior-firing-phase-portable",
+      "kind": "portable",
+      "automation": "safe",
+      "purpose": "Catch drift in the pinned Firewarrior firing caller and compare its output with recorded native visits.",
+      "coveredBehavior": [
+        "Exact caller source and fixture hashes",
+        "Selected fields, bits, completion and paired launches across 16 cases and 60 visits"
+      ],
+      "knownLimits": [
+        "Controlled inputs and a recorded projection do not verify a live mission or run the native executable.",
+        "The app fingerprint covers transitive imports. Only the six explicit paths trigger this check."
+      ],
+      "executable": "node",
+      "args": ["--test", "tests/firewarrior-firing-phase.test.mjs"],
+      "cwd": ".",
+      "env": [],
+      "triggerPaths": [
+        "app/live-building-combat.ts",
+        "tests/firewarrior-firing-phase.test.mjs",
+        "decomp/research/firewarrior-firing-phase/port.mjs",
+        "decomp/research/firewarrior-firing-phase/owned-projection.json",
+        "tests/fixtures/firewarrior-firing-phase-input.json",
+        "tests/fixtures/firewarrior-firing-phase-native.json"
+      ],
+      "inputs": [
+        "tests/firewarrior-firing-phase.test.mjs",
+        "decomp/research/firewarrior-firing-phase/port.mjs",
+        "decomp/research/firewarrior-firing-phase/owned-projection.json",
+        "tests/fixtures/firewarrior-firing-phase-input.json",
+        "tests/fixtures/firewarrior-firing-phase-native.json",
+        "app",
+        "package.json",
+        "pnpm-lock.yaml",
+        "package-lock.json"
+      ],
+      "prerequisites": ["Maintained Node.js 24 toolchain"],
+      "sideEffects": [],
+      "resources": [],
+      "expected": { "exitCode": 0, "artifacts": [] }
+    },
+    {
       "id": "mission8-firewarrior-native",
       "kind": "native",
       "automation": "safe",
