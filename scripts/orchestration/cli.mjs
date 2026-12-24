@@ -1416,19 +1416,15 @@ function planUnion(repo, { base, head }) {
     decoder.decode(
       git(
         repo,
-        [
-          '--no-replace-objects',
-          '--no-optional-locks',
-          '--no-lazy-fetch',
-          '-c',
-          'core.fsmonitor=false',
-          ...args,
-        ],
-        { encoding: 'buffer' }
+        ['--no-replace-objects', '--no-optional-locks', '-c', 'core.fsmonitor=false', ...args],
+        {
+          encoding: 'buffer',
+          env: { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: '' },
+        }
       )
     )
   const checkSource = () => {
-    assert.equal(read('rev-parse', 'HEAD').trim(), head, 'Expected a checkout of --head')
+    assert.equal(realpathSync(read('rev-parse', '--show-toplevel').trimEnd()), realpathSync(repo))
     assert(
       !read('status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignore-submodules=none'),
       'plan-union requires a clean checkout'
@@ -1437,6 +1433,7 @@ function planUnion(repo, { base, head }) {
       nulList(read('ls-files', '-v', '-z')).every(row => row.startsWith('H ')),
       'plan-union requires a fully visible index'
     )
+    assert.equal(read('rev-parse', 'HEAD').trim(), head, 'Expected a checkout of --head')
   }
   assert.equal(
     read('rev-parse', '--is-shallow-repository').trim(),
@@ -1451,6 +1448,17 @@ function planUnion(repo, { base, head }) {
   )
   const tree = read('rev-parse', head + '^{tree}').trim()
   const manifests = validateRepository(repo)
+  // Compare the actual routing inputs we parsed, even if Git's stat cache
+  // would otherwise consider the checkout clean.
+  for (const [path, value] of [
+    ['engineering/checks.json', manifests.checks],
+    ['engineering/project-map.json', manifests.project],
+  ])
+    assert.deepEqual(
+      value,
+      JSON.parse(read('cat-file', 'blob', head + ':' + path)),
+      path + ' differs from --head'
+    )
   const diff = (from, to) =>
     parseNameStatus(
       read(
@@ -1467,6 +1475,7 @@ function planUnion(repo, { base, head }) {
       'branch'
     )
   const route = changes => {
+    for (const { path } of changes) safeRepoPath(repo, path, { mustExist: false })
     const { affectedSubsystems, unknownPaths, checks } = routeChanges(changes, manifests)
     return {
       changes,
