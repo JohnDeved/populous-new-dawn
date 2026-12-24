@@ -57,9 +57,16 @@ test('shared selector geometry stays inside native frame at viewport edges, wide
   assert.deepEqual(menuTooltipPosition(320,240,109,10), {left:266,top:213})
 })
 
+// Recovery notices appear in a separate panel and do not use the tooltip font.
+const rows = main
+  .slice(main.indexOf('  const checkpointDescriptions = {'), main.indexOf('  return (\n    <dialog'))
+  .replace(/const checkpointRecoveryNotices = \{[\s\S]*?\n\s*\}/, '')
+const reasons = [
+  ...rows.matchAll(/(?:unavailable: |\? |: )'([^'\n]*(?:available|restored|storage|checkpoint)[^'\n]*)'/gi),
+].map(match => match[1])
+
 test('native tooltip font covers every main-menu reason without widening the frame', () => {
-  const reasons = [...main.slice(main.indexOf('  const checkpointDescriptions = {'), main.indexOf('  return (\n    <dialog')).replace(/  const checkpointRecoveryNotices = \{[\s\S]*?\n  \}/, '').matchAll(/(?:unavailable: |\? |: )'([^'\n]*(?:available|restored|storage|checkpoint)[^'\n]*)'/gi)].map(match => match[1])
-  assert.ok(reasons.length >= 7)
+  assert.ok(reasons.length >= 10, 'six checkpoint states and four inactive choices')
   for (const reason of reasons) {
     const glyphs = [...reason].map(c => provenance.fonts.tooltip.glyphs[c.charCodeAt(0)-32])
     assert.ok(glyphs.every(Boolean))
@@ -162,8 +169,6 @@ test('visible tooltip typography is settled across late decode success and failu
 
 test('rendered native glyph widths equal advances and longest unavailable reason fits with padding', () => {
   for (const glyph of provenance.fonts.tooltip.glyphs) assert.equal(glyph.width, glyph.advance)
-  const rows = main.slice(main.indexOf('  const checkpointDescriptions = {'), main.indexOf('  return (\n    <dialog'))
-  const reasons = [...rows.replace(/  const checkpointRecoveryNotices = \{[\s\S]*?\n  \}/, '').matchAll(/(?:unavailable: |\? |: )'([^'\n]*(?:available|restored|storage|checkpoint)[^'\n]*)'/gi)].map(match => match[1])
   const measured = reasons.map(text => ({ text, width: [...text].reduce((sum,c)=>sum+provenance.fonts.tooltip.glyphs[c.charCodeAt(0)-32].width,0) }))
   const longest = measured.sort((a,b)=>b.width-a.width)[0]
   assert.deepEqual(longest, { text:'Checkpoint is incompatible with this development version', width:300 })
