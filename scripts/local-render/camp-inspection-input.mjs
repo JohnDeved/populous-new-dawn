@@ -51,7 +51,7 @@ export async function campGround({ preferred, deadlineAt, scene = window.testSce
 // the Buildings tab clears mode, so do not refocus or change tabs after choosing it.
 export async function selectCampPlan({ page, action, remaining }) {
   await action('Shift-select eligible Braves', () => page.getByLabel('Select brave', { exact: true }).click({ modifiers: ['Shift'], timeout: remaining() }))
-  await action('Buildings tab', () => page.getByLabel('buildings B', { exact: true }).click({ timeout: remaining() }))
+  await action('Buildings tab', () => page.getByLabel('buildings', { exact: true }).click({ timeout: remaining() }))
   await action('Warrior Training Hut plan', () => page.getByRole('button', { name: 'Warrior Training Hut, 8 wood', exact: true }).click({ timeout: remaining() }))
   const selected = await page.evaluate(campStartup)
   assert.equal(selected.mode, 'camp'); assert.equal(selected.unlockedCamp, true)

@@ -36,7 +36,7 @@ The generic runtime interface is `objectPanels.buildingRecords`,
    not selected. Prepare one rendered camp placement, testing at most 312 radial
    candidates. `placementError`/`buildingPlanPose` receive a detached World;
    diagnostic picking is followed by a later natural render.
-3. Shift-click `Select brave`, click `buildings B`, then the exact
+3. Shift-click `Select brave`, click `buildings`, then the exact
    `Warrior Training Hut, 8 wood` button. The actual eligible selection and camp
    mode must be present. Issue one physical canvas placement. No camera or tab
    input intervenes after selecting the plan.

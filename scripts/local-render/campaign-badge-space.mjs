@@ -139,7 +139,7 @@ export default async function campaignBadgeSpace({ page, openMission, output, re
     await settle()
     assert.equal(await badge.count(), 1)
     if (mode === 'hut') {
-      await page.getByRole('button', { name: 'buildings B', exact: true }).click()
+      await page.getByRole('button', { name: 'buildings', exact: true }).click()
       await page.locator('.building-card[aria-label^="Hut,"]').click()
       await badge.focus()
     }

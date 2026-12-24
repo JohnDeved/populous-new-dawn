@@ -611,6 +611,7 @@ test('proposed controls and Load/Restart resource owners match the current produ
     load.includes(`const copy = structuredClone(checkEnvelope(checkpoint))
       requireCurrentCheckpoint(copy.world)
       const next = migrateCheckpoint(copy.world)
+      if (next.mode === 'blast' && ordinaryCaptiveBlastBlocked(next, next.mode)) next.mode = null
       rebuildCheckpointClearance(next, copy)
       attachMessageViewport(next.messages, viewportHeight)
       replaceWorld(next)`)
