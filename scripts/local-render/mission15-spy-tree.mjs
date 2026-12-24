@@ -7,7 +7,7 @@ import { waitForCheckpointReadback } from '../checkpoint-readback.mjs'
 import { checkpointObservation, readCommittedCheckpoint } from './checkpoint-observer.mjs'
 
 // Snapshot the first replacement synchronously, before the game resumes.
-async function checkpoint(page, report, save) {
+async function checkpoint(page, report, save, pauseWithSpace) {
   const menu = page.getByRole('dialog', { name: 'Game menu', exact: true })
   const choose = name => menu.getByRole('button', { name, exact: true }).click()
   const open = () => page.getByRole('button', { name: 'Game settings', exact: true }).click()
@@ -50,7 +50,7 @@ async function checkpoint(page, report, save) {
         state
       )
     })
-    await page.keyboard.press('Space')
+    await pauseWithSpace()
     await page.waitForFunction(() => window.spyRead.info().paused)
     return live.jsonValue()
   }
@@ -423,6 +423,8 @@ export default async function mission15SpyTree({ page, output, signal, receipt, 
   const report = { actions: [], picks: [] }
   const save = () => writeFileSync(join(output, 'spy.json'), JSON.stringify(report, null, 2))
   const input = createMission1VaultInput({ page, signal, report, save, originalShamanId: null })
+  const pauseWithSpace = () =>
+    input.action('Pause with Space', () => page.keyboard.press('Space'), false)
   const read = () => page.evaluate(() => window.spyRead.info())
   const flush = async () => {
     Object.assign(
@@ -484,7 +486,7 @@ export default async function mission15SpyTree({ page, output, signal, receipt, 
     await input.resume()
     await click('tree')
     report.accepted = await read()
-    await page.keyboard.press('Space')
+    await pauseWithSpace()
     report.ordered = await read()
     await flush()
     assert.ok(report.ordered.paused)
@@ -492,7 +494,7 @@ export default async function mission15SpyTree({ page, output, signal, receipt, 
     await page.evaluate(() => window.spyRead.close())
     report.orderClicks = report.clicks
     report.untilSave = report.stages
-    await checkpoint(page, report, save)
+    await checkpoint(page, report, save, pauseWithSpace)
     const paused = await read()
     assert.ok(paused.same && paused.paused && !paused.tree.burning)
     await flush()
@@ -510,7 +512,7 @@ export default async function mission15SpyTree({ page, output, signal, receipt, 
       report.accepted.turn,
       { timeout: 75000 }
     )
-    await page.keyboard.press('Space')
+    await pauseWithSpace()
     report.working = await read()
     assert.ok(report.working.paused)
     await flush()
