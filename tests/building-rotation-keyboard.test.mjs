@@ -123,6 +123,27 @@ function keyboard({ plan = true, flyby = false } = {}) {
   }
 }
 
+for (const plan of [false, true])
+  for (const control of ['summary', 'button'])
+    test(`Space on a focused ${control} keeps browser activation with ${plan ? 'a plan' : 'no plan'}`, () => {
+      const k = keyboard({ plan })
+      const before = structuredClone(k.world)
+      let prevented = false
+      for (const repeat of [false, true]) {
+        k.key({
+          repeat,
+          target: { closest: query => query.split(',').includes(control) },
+          preventDefault: () => {
+            prevented = true
+          },
+        })
+        assert.equal(prevented, false)
+        assert.deepEqual(k.world, before)
+        assert.deepEqual(k.sounds, [])
+      }
+      k.cleanup()
+    })
+
 test('fresh plain Space rotates the selected building once per press and preserves pause', () => {
   const k = keyboard()
   for (let i = 1; i <= 4; i++) {
