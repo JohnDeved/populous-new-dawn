@@ -34,15 +34,34 @@ async function checkpoint(page, report, save) {
       if (world === previous) return
       unsubscribe()
       window.spyLoad = { version, world: structuredClone(world) }
+      window.spyLoadedWorld = world
     })
   }, report.saved.version)
-  await choose('Load checkpoint')
+  // Watch the first connected replacement before the click. On slow renderers
+  // a late bindGame or digest read can outlast the entire approach.
+  const pauseOnResume = async () => {
+    const live = await page.waitForFunction(() => {
+      const state = window.spyRead?.info()
+      return (
+        state?.same &&
+        !state.paused &&
+        state.turn > window.spyLoad.world.turn &&
+        !document.querySelector('.loading-world') &&
+        state
+      )
+    })
+    await page.keyboard.press('Space')
+    await page.waitForFunction(() => window.spyRead.info().paused)
+    return live.jsonValue()
+  }
+  const [rebound, resumed] = await Promise.all([
+    page.waitForFunction(observe, true),
+    pauseOnResume(),
+    choose('Load checkpoint'),
+  ])
+  report.rebound = await rebound.jsonValue()
+  report.resumed = resumed
   await bindGame(page)
-  await page.waitForFunction(
-    () => window.spyLoad && window.testSceneRef.current.world === window.testStore.getWorld()
-  )
-  // Attach before the digest readback so fast hosts still capture the approach.
-  report.rebound = await page.evaluate(observe)
   report.loaded = await page.evaluate(checkpointObservation, { observationName: 'spyLoad' })
   report.replacement = await page.evaluate(() => {
     const w = window.spyLoad.world,
@@ -64,9 +83,17 @@ async function checkpoint(page, report, save) {
 }
 
 // The only clock hook is an observer. Delegate every turn to the installed owner.
-function observe() {
-  const s = window.testSceneRef.current,
-    w = s.world
+function observe(loading = false) {
+  const s = window.testSceneRef.current
+  if (
+    loading &&
+    (!window.spyLoad ||
+      !s?.renderer?.domElement?.isConnected ||
+      s.world !== window.spyLoadedWorld ||
+      s.world !== window.testStore.getWorld())
+  )
+    return false
+  const w = s.world
   const school = w.buildings.find(b => b.id === 112)
   const tree = w.trees.find(t => t.authoredSlot === 92)
   const canvas = s.renderer.domElement
@@ -239,6 +266,7 @@ function observe() {
       s.gameClock.afterTurn = saved
       document.removeEventListener('pointerup', before, true)
       document.removeEventListener('pointerup', after)
+      delete window.spyLoadedWorld
       delete window.spyRead
     },
   }
@@ -465,8 +493,8 @@ export default async function mission15SpyTree({ page, output, signal, receipt, 
     report.orderClicks = report.clicks
     report.untilSave = report.stages
     await checkpoint(page, report, save)
-    report.resumed = await read()
-    await input.pause()
+    const paused = await read()
+    assert.ok(paused.same && paused.paused && !paused.tree.burning)
     await flush()
     const recovered = await frameTree(page, input)
     report.loadView = recovered.start
@@ -482,8 +510,9 @@ export default async function mission15SpyTree({ page, output, signal, receipt, 
       report.accepted.turn,
       { timeout: 75000 }
     )
-    await input.pause()
+    await page.keyboard.press('Space')
     report.working = await read()
+    assert.ok(report.working.paused)
     await flush()
     await capture('working', recovered.point.center)
     await input.resume()
