@@ -3,7 +3,7 @@ import { mkdirSync, openSync, renameSync, writeFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
-import { bindGame, openGame } from './browser-game.mjs'
+import { bindGame, openGame, settleOpeningMessages } from './browser-game.mjs'
 import { earnTornadoNotice } from './mission2-tornado-route.mjs'
 
 const projectRoot = process.cwd(),
@@ -236,9 +236,30 @@ async function finishFlybyPresentation(page) {
 let browser
 try {
   await startServer()
-  browser = await chromium.launch({ headless: !process.argv.includes('--headed') })
+  browser = await chromium.launch({
+    executablePath: process.env.POPULOUS_BROWSER || undefined,
+    headless: !process.argv.includes('--headed'),
+    chromiumSandbox: true,
+    ignoreDefaultArgs: true,
+    args: ['--remote-debugging-pipe'],
+  })
   const { page, errors } = await openGame(browser)
   page.setDefaultTimeout(30_000)
+  // The input mask can clear before 611 opens. Finish the opening through
+  // its summary before a modal can swallow the Mission 1 completion tick.
+  await settleOpeningMessages(page)
+  const entryState = await page.evaluate(() => {
+    const scene = window.testScene,
+      world = window.testStore.getWorld()
+    return {
+      level: world.outcome.level,
+      playing: scene.world === world && world.status === 'playing' && !world.paused,
+      modal: scene.messageModal,
+      pending: world.messages.slots.some(message => message && message.flags & 0x20002),
+      inputMask: world.inputMask,
+    }
+  })
+  assert.deepEqual(entryState, { level: 1, playing: true, modal: false, pending: false, inputMask: 0 })
 
   // Supporting startup acceleration only: finish Mission 1, then use the shipped Continue route.
   // Every message asserted below is produced by authored Mission 2 campaign logic.
@@ -557,6 +578,7 @@ try {
 
   assert.deepEqual(errors, [])
   const evidence = {
+    entryState,
     baseRoute:
       'Mission 1 completion acceleration -> shipped Continue to Mission 2; all asserted messages are authored Mission 2 producers',
     authored: {
