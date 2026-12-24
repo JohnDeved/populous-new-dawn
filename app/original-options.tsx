@@ -6,6 +6,7 @@ import type { FrontendAssets, IngameMenuAssets } from './frontend-assets'
 import type { GamePreferences } from './game-preferences'
 import styles from './original-options.module.css'
 import { MenuTooltip } from './menu-tooltip'
+import { menuTooltipProps } from './menu-tooltip-layout'
 
 interface OriginalOptionsProps {
   preparedFrontend?: FrontendAssets
@@ -257,6 +258,23 @@ export function OriginalOptions({
     else if (highlight === id) state = 'highlight'
     return <Text text={text} skin={skin} state={state} ready={textReady} />
   }
+  function unavailableNote(text: string, top: number, help: string, name = text) {
+    return (
+      <div
+        key={text}
+        className={styles.soundLabel}
+        style={{ top }}
+        role="note"
+        aria-label={name}
+        // Keyboard users focus this inert note to reveal the same help as a hover.
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        tabIndex={0}
+        {...menuTooltipProps(help)}
+      >
+        {label(text)}
+      </div>
+    )
+  }
   function choice(
     text: string,
     x: number,
@@ -290,8 +308,7 @@ export function OriginalOptions({
         data-option-key={id}
         data-compatibility={id === 'compatibility' || undefined}
         data-panel-back={text === 'Back' || undefined}
-        data-menu-tooltip={options.help}
-        aria-description={options.help}
+        {...menuTooltipProps(options.help)}
         onPointerEnter={() => setHighlight(id)}
         onPointerLeave={() => setHighlight(null)}
         onFocus={() => setHighlight(id)}
@@ -397,19 +414,10 @@ export function OriginalOptions({
                     }
                   )
                 }
-                return (
-                  <div
-                    key={row.id}
-                    className={styles.soundLabel}
-                    style={{ top: row.y }}
-                    role="note"
-                    tabIndex={0}
-                    data-menu-tooltip="This setting is not available in the browser version."
-                    aria-description="This setting is not available in the browser version."
-                    aria-label={row.text}
-                  >
-                    {label(row.text)}
-                  </div>
+                return unavailableNote(
+                  row.text,
+                  row.y,
+                  'This setting is not available in the browser version.'
                 )
               })}
               {gameStorageNotice && (
@@ -434,8 +442,7 @@ export function OriginalOptions({
                 style={{ top: 169 }}
                 id={`${skin}-master`}
                 aria-label="Master volume"
-                data-menu-tooltip={`Master volume also affects music. ${audioHelp}`}
-                aria-description={`Master volume also affects music. ${audioHelp}`}
+                {...menuTooltipProps(`Master volume also affects music. ${audioHelp}`)}
                 type="range"
                 min="0"
                 max="1"
@@ -456,8 +463,7 @@ export function OriginalOptions({
                 style={{ top: 229 }}
                 id={`${skin}-music`}
                 aria-label="Music volume"
-                data-menu-tooltip={audioHelp}
-                aria-description={audioHelp}
+                {...menuTooltipProps(audioHelp)}
                 type="range"
                 min="0"
                 max="1"
@@ -465,17 +471,12 @@ export function OriginalOptions({
                 value={musicVolume}
                 onChange={event => onMusicVolume(Number(event.target.value))}
               />
-              <div
-                className={styles.soundLabel}
-                style={{ top: 259 }}
-                role="note"
-                tabIndex={0}
-                data-menu-tooltip="Sound quality selection is not available in the browser version."
-                aria-description="Sound quality selection is not available in the browser version."
-                aria-label="Sound quality unavailable"
-              >
-                {label('Sound quality : <Unavailable>')}
-              </div>
+              {unavailableNote(
+                'Sound quality : <Unavailable>',
+                259,
+                'Sound quality selection is not available in the browser version.',
+                'Sound quality unavailable'
+              )}
               {storageNotice && (
                 <p className={styles.storage} role="status">
                   {storageNotice}
@@ -483,23 +484,12 @@ export function OriginalOptions({
               )}
             </>
           )}
-          {unavailableRows[category] && (
-            <>
-              {unavailableRows[category].map(row => (
-                <div
-                  key={row.text}
-                  className={styles.soundLabel}
-                  style={{ top: row.y }}
-                  role="note"
-                  tabIndex={0}
-                  data-menu-tooltip="This graphics setting is not available in the browser version."
-                  aria-description="This graphics setting is not available in the browser version."
-                  aria-label={row.text}
-                >
-                  {label(row.text)}
-                </div>
-              ))}
-            </>
+          {unavailableRows[category]?.map(row =>
+            unavailableNote(
+              row.text,
+              row.y,
+              'This graphics setting is not available in the browser version.'
+            )
           )}
           <nav aria-label="Options categories">
             {categories.map((text, index) =>

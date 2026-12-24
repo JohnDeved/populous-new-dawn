@@ -246,6 +246,7 @@ test('vector badge decoding is independent and a failed badge retains its native
   const result = await f.pending
   assert.equal(result.badgeVectors[0], null)
   assert.ok(result.badgeVectors[1].src.endsWith('/qsound.svg'))
+  assert.equal(result.badgeVectors[1].alt, '', 'the decoded badge is already decorative')
   assert.equal(result.logo, true)
   assert.ok(result.composition)
   assert.ok(Object.isFrozen(result.badgeVectors))

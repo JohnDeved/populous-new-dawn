@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import ts from 'typescript'
+import { menuTooltipProps } from '../app/menu-tooltip-layout.ts'
 
 const require = createRequire(import.meta.url)
 const emitted = ts.transpileModule(readFileSync(new URL('../app/original-options.tsx', import.meta.url), 'utf8'), {
@@ -55,6 +56,7 @@ function fixture(initialSkin, preparedFrontend, preparedIngame) {
   new Function('require', 'module', 'exports', 'Image', emitted)(name => {
     // Tooltip lifecycle/art is covered by menu-tooltip.test.mjs; this fixture
     // renders only the Options owner and leaves child components unevaluated.
+    if (name === './menu-tooltip-layout') return { menuTooltipProps }
     if (name === './menu-tooltip') return { MenuTooltip: () => null }
     if (name === 'react') return react
     if (name === 'react/jsx-runtime') return require(name)
