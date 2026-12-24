@@ -217,8 +217,12 @@ async function doubleSpeed(page) {
   const menu = page.getByRole('dialog', { name: 'Game menu', exact: true })
   const choose = name => menu.getByRole('button', { name, exact: true }).click()
   await page.getByRole('button', { name: 'Game settings', exact: true }).click()
+  await choose('Options')
+  await choose('Browser compatibility and help')
   await choose('1× game speed')
   await menu.getByRole('button', { name: '2× game speed', exact: true }).waitFor()
+  await choose('Back to Options')
+  await choose('Back')
   await choose('Continue Game')
 }
 
