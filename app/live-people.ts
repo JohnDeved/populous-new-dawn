@@ -762,9 +762,9 @@ function initializeLivePerson(w: World, u: Unit, ctx: ReturnType<typeof context>
       }),
     startOrders: p => {
       if (
-        [3, 6, 7, 8, 9, 10, 11, 13, 15, 16, 17, 18, 19, 21, 22, 25, 27, 28, 30, 31, 32, 33].includes(
-          currentPersonOrder(w.buildingOrders, p)?.model ?? 0
-        )
+        [
+          3, 6, 7, 8, 9, 10, 11, 13, 15, 16, 17, 18, 19, 21, 22, 25, 27, 28, 30, 31, 32, 33,
+        ].includes(currentPersonOrder(w.buildingOrders, p)?.model ?? 0)
       )
         startLiveOrders(w, p as LivePerson, state)
       else if (p.immediateCommand || p.commands[p.commandCursor]) unexpected()

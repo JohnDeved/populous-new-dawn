@@ -600,7 +600,8 @@ export function cancelLiveOrder(w: World, u: Unit) {
   const p = u.native ?? u.flight ?? u.fight?.motion ?? u.builder?.person
   if (p) delete p.guardInputPending
   const model = p && currentPersonOrder(w.buildingOrders, p)?.model
-  if (!p || !model || ![3, 6, 7, 9, 13, 15, 16, 17, 22, 27, 28, 30, 31, 32, 33].includes(model)) return
+  if (!p || !model || ![3, 6, 7, 9, 13, 15, 16, 17, 22, 27, 28, 30, 31, 32, 33].includes(model))
+    return
   if ([17, 31, 32].includes(model)) releasePreacherVictims(w, p, p.commandAux || 3)
   clearPersonOrders(w.buildingOrders, p, orderEffects(w))
   releasePersonRoute(w.motionRoutes, p)
