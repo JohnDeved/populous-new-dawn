@@ -123,7 +123,10 @@ A single prepared PR can follow [the same merge steps](#finish-a-pr) on its own.
 5. **Freeze.** Verify affected behavior on the combination, including rendering
    and native evidence where applicable. Get independent review of the full
    diff and evidence. Freeze a prepared group promptly. Later offers go to the
-   next group. Only the combined PR goes Ready.
+   next group. Only the combined PR goes Ready. **Before Ready and again before
+   merging**, compare every original's live head, holds, consent, permissions,
+   review and dependencies with the draft. Confirm all applicable gates for
+   the exact combined candidate. A source PR can change while the bus stays fixed.
 6. **Recover or finish.** On failure, drift or missing proof, release the slot,
    preserve the evidence, isolate the cause and repair or split off-slot.
    Recheck dependencies against actual main. Each new combination needs its own
