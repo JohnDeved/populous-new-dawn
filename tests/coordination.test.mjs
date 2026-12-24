@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { readComments, readPullRequests, summarize } from '../scripts/coordination.mjs'
+import {
+  agentName,
+  formatSnapshot,
+  readComments,
+  readPullRequests,
+  summarize,
+} from '../scripts/coordination.mjs'
 
 const time = '2026-12-24T03:41:30Z'
 const comment = (id, body, props) => ({
@@ -10,6 +16,37 @@ const comment = (id, body, props) => ({
   created_at: time,
   updated_at: time,
   ...props,
+})
+
+test('one session keeps its short name across worktrees and can explicitly resolve a collision', () => {
+  const session = { CODEX_THREAD_ID: 'private-test-session', PWD: '/work/one' }
+  const name = agentName(session)
+  assert.match(name, /^[A-Z][a-z]+-[a-f0-9]{4}$/)
+  assert.equal(agentName({ ...session, PWD: '/work/two' }), name)
+  assert.notEqual(agentName({ CODEX_THREAD_ID: 'another-session' }), name)
+  assert.equal(agentName({ ...session, PND_AGENT_NAME: 'Kite-2' }), 'Kite-2')
+  assert.equal(agentName({}), null)
+  assert.throws(() => agentName({ PND_AGENT_NAME: 'bad\nname' }), /short public/)
+})
+
+test('one claim covers the early draft and its current handoff without exposing thread IDs', () => {
+  const session = { CODEX_THREAD_ID: 'private-test-session' }
+  const name = agentName(session)
+  const summary = summarize(
+    [
+      comment(1, 'CLAIM fix/help\nFirst step'),
+      comment(2, 'UPDATE 1\nDraft #42\nNext run the menu test'),
+      comment(3, 'Unstructured\nCLAIM other\n\x1b[2J'),
+    ],
+    [{ number: 42, branch: 'fix/help', title: 'Help\nfocus', head: 'a'.repeat(40), draft: true }]
+  )
+  const output = formatSnapshot(summary, name)
+  assert.ok(output.includes(name))
+  assert.ok(!output.includes(session.CODEX_THREAD_ID))
+  assert.ok(!output.includes('\x1b'))
+  assert.equal(output.split('\n').length, 4)
+  assert.match(output, /Claim 1 .*Draft #42 Next run the menu test/)
+  assert.match(output, /#42 draft .*Help focus.*claims 1/)
 })
 
 test('one paginated GET keeps a claim and its later update across a page boundary', () => {

@@ -1,9 +1,25 @@
 // Read-only view of #1652. Never infer that a scope is free from this summary.
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 
 const repository = 'JohnDeved/populous-new-dawn'
 const thread = `https://github.com/${repository}/issues/1652`
+
+// Stable across resumes and worktrees. Never print the private thread ID.
+export function agentName({ CODEX_THREAD_ID, PND_AGENT_NAME }) {
+  if (PND_AGENT_NAME) {
+    if (!/^[A-Za-z][A-Za-z0-9-]{1,31}$/.test(PND_AGENT_NAME)) {
+      throw new Error('Use a short public PND_AGENT_NAME with letters, digits or hyphens')
+    }
+    return PND_AGENT_NAME
+  }
+  if (!CODEX_THREAD_ID) return null
+  const words =
+    'Ash Birch Cedar Dune Elm Finch Gale Hawk Iris Jay Kite Lark Moss Oak Pine Reed'.split(' ')
+  const hash = createHash('sha256').update(`pnd/1652/${CODEX_THREAD_ID}`).digest()
+  return `${words[hash[0] % words.length]}-${hash.toString('hex', 1, 3)}`
+}
 
 function readPages(run, path, projection) {
   // One JSON object per line works across pages even on gh versions without --slurp.
@@ -43,7 +59,7 @@ export function readPullRequests(run = execFileSync) {
   return readPages(
     run,
     'pulls?state=open&per_page=100',
-    '{number,title,draft,branch:.head.ref,head:.head.sha,base:.base.ref,baseSha:.base.sha}'
+    '{number,title,draft,branch:.head.ref,head:.head.sha}'
   )
 }
 
@@ -103,7 +119,6 @@ export function summarize(comments, pulls) {
   // parents and check receipts on GitHub before any integration decision.
   const pullRequests = pulls?.map(pr => ({
     ...pr,
-    url: `https://github.com/${repository}/pull/${pr.number}`,
     claimIds: claims
       .filter(({ target }) => target === pr.branch || target === `PR-${pr.number}`)
       .map(({ id }) => id),
@@ -119,13 +134,39 @@ export function summarize(comments, pulls) {
   }
 }
 
+// Keep untrusted GitHub text on a single line and escape terminal controls.
+const quote = text => JSON.stringify(text.replace(/\s+/g, ' '))
+
+export function formatSnapshot(view, name) {
+  const lines = [
+    `Agent ${name ?? 'unassigned (set PND_AGENT_NAME)'} · ${thread} · through comment ${view.latest}`,
+    ...view.duplicateTargets.map(target => `Conflict · ${quote(target)}`),
+    ...view.claims.map(
+      c => `Claim ${c.id} · ${quote(c.target)} · ${quote((c.latest ?? c).detail)}`
+    ),
+    ...view.manual.map(m => `Review ${m.url} · ${quote(m.preview)}`),
+  ]
+  for (const pr of view.pullRequests ?? []) {
+    const matches = pr.claimIds.length ? ` · claims ${pr.claimIds.join(', ')}` : ''
+    lines.push(
+      `#${pr.number} ${pr.draft ? 'draft' : 'open'} ${pr.head} · ${quote(pr.branch)} · ${quote(pr.title)}${matches}`
+    )
+  }
+  return lines.join('\n')
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const args = process.argv.slice(2)
-    if (args.length > 1 || (args.length && args[0] !== '--prs'))
-      throw new Error('Usage: node scripts/coordination.mjs [--prs]')
-    const pulls = args.includes('--prs') ? readPullRequests() : undefined
-    console.log(JSON.stringify(summarize(readComments(), pulls), null, 2))
+    if (args.length > 1 || (args.length && !['--prs', '--name'].includes(args[0])))
+      throw new Error('Usage: node scripts/coordination.mjs [--prs | --name]')
+    const name = agentName(process.env)
+    if (args.includes('--name')) {
+      console.log(name ?? 'Choose an unused name in #1652 and set PND_AGENT_NAME for this session.')
+    } else {
+      const pulls = args.includes('--prs') ? readPullRequests() : undefined
+      console.log(formatSnapshot(summarize(readComments(), pulls), name))
+    }
   } catch (error) {
     console.error(`Cannot summarize #1652. Read every page of ${thread} directly.`)
     console.error(error.message)
