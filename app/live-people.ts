@@ -35,7 +35,6 @@ import { stepMeleeEncounter } from './melee-encounter.ts'
 import { nativePersonModel } from './live-combat.ts'
 import { teamForTribe, tribeForTeam, type World, type Unit } from './world-types.ts'
 import { ownedSettlementObjects } from './live-settlement.ts'
-export { cancelBuildingEntry } from './live-building-entry.ts'
 import { nativePosition, supportsFollower } from './world-terrain-runtime.ts'
 import { browserPosition } from './world-coordinates.ts'
 import { unitAnimation } from './selection-runtime.ts'
@@ -131,6 +130,8 @@ import { maxHp } from './world-rules.ts'
 import rules from './original-rules.json' with { type: 'json' }
 import sprites from './original-units.json' with { type: 'json' }
 import { initializeSpecialBattle } from './special-battle.ts'
+
+export { cancelBuildingEntry } from './live-building-entry.ts'
 
 export type LivePerson = StatefulPerson &
   Celebrant &
