@@ -1505,6 +1505,8 @@ function castAttackTaskSpell(w: World, tribe: number, task: ComputerTask) {
   const stock = w.manaWorld.spells[tribe],
     payment = spellPaymentType(w.manaWorld.gameFlags, casting.flags, stock, model)
   if (payment !== 3 && w.manaTribes[tribe].mana < rules.spellCharging[model].cost) return null
+  // 0x4d164c checks the incremented visit count before range and targeting.
+  if ((task.attackVisits ?? 0) & 3) return null
   const position = nativePosition(w, shaman),
     shamanCell = ((position.x >>> 8) & 254) | (position.y & 0xfe00),
     center = person.state === 25 || person.state === 29 ? shamanCell : task.target & 65535

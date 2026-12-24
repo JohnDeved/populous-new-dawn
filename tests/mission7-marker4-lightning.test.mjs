@@ -71,15 +71,31 @@ test('supplied spell marker 0 permits one paid Lightning, flight, impact and win
   assert.equal(raids(w)[0].phase, 6)
   assert.deepEqual(raids(w)[0].spells, [3, 0, 0])
   assert.deepEqual(hp(w), healthy)
-  // Counterfactual positive control. The original task omits the spell marker.
-  // Change only that byte at the decision, after the authored raid has formed.
-  assert.equal(raids(w)[0].spellMarker, -1)
-  raids(w)[0].spellMarker = 0
+  // Counterfactual controls at the same decision. The authored task has
+  // marker ff and the next visit is 107. A paid cast needs both changes.
+  const [task] = raids(w)
+  assert.equal(task.spellMarker, -1)
+  assert.equal(task.attackVisits, 106)
+  const noMarker = migrateCheckpoint(structuredClone(w))
+  raids(noMarker)[0].attackVisits = 107
+  task.spellMarker = 0
+  const offCadence = migrateCheckpoint(structuredClone(w))
+  task.attackVisits = 107
   const unfunded = migrateCheckpoint(structuredClone(w))
   unfunded.manaTribes[2].mana = 0
   const mana = w.manaTribes[2].mana
   tick(w, 1 / 12)
   tick(unfunded, 1 / 12)
+  for (const control of [noMarker, offCadence]) {
+    tick(control, 1 / 12)
+    assert.equal(control.spellCasts[2][3], 0)
+    assert.equal(control.manaTribes[2].mana, mana)
+    assert.deepEqual(raids(control)[0].spells, [3, 0, 0])
+    assert.deepEqual(hp(control), healthy)
+  }
+  assert.equal(raids(noMarker)[0].attackVisits, 108)
+  assert.equal(raids(offCadence)[0].attackVisits, 107)
+  assert.equal(task.attackVisits, 108)
   assert.equal(w.turn, 1190)
   assert.equal(w.spellCasts[2][3], 1)
   assert.deepEqual(raids(w)[0].spells, [0, 0, 0])
