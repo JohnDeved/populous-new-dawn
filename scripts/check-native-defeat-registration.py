@@ -37,7 +37,7 @@ def tribe(owner):
     return 0x89D1C8 + owner * 0xC65
 
 
-def check(model, first_visit, survivor=False):
+def check(model, first_visit, survivor=False, repeat=False):
     cpu, _ = native_cpu(EXE)
     configure_native_constants(cpu, EXE)
     person, point, pool, counts = 0x2000000, 0x2001000, 0x2004000, 0x2008000
@@ -72,9 +72,9 @@ def check(model, first_visit, survivor=False):
         write(counts + 6 * i + 1, "B", length)
     write(0x892443, "I", 0x2038000)  # Allocation parameters.
     write(0x89031C, "I", pool)
-    for i in range(5):
+    for i in range(8):
         p = pool + 256 * i
-        write(p, "II", p - 256 if i else 0, p + 256 if i < 4 else 0)
+        write(p, "II", p - 256 if i else 0, p + 256 if i < 7 else 0)
         write(p + 0x24, "H", 640 + i)
         write(0x890390 + 4 * (640 + i), "I", p)
 
@@ -133,18 +133,36 @@ def check(model, first_visit, survivor=False):
             write(bolt + 0x57, "HHh", 256, 256, 128)
             call(0x4ED700, bolt)  # 0050a750 → 00511f70.
             assert read(person + 0x2C, "H") == 44 and read(person + 0x6E, "h") == 0
+        if repeat and turn == removal:
+            bolt = call(0x4ED8A0, 7, 17, 3, point)
+            assert bolt
+            write(bolt + 0x57, "HHh", 256, 256, 128)
+            call(0x4ED700, bolt)
+            assert read(person + 0x2C, "H") == 3 and read(person + 0xB0, "B") == 3
+        if turn == removal - 1:
+            if repeat:
+                write(person + 0x6E, "h", -200)  # Supply additional damage before state 3.
+            seed = read(0x89D178)
+            if repeat:
+                assert seed == 0x26F80001
         if turn <= removal:
             write(person + 0x2E, "B", turn)
             call(0x4ED700, person)
 
         # Visit 18 initializes state 3. The next visit creates the body,
         # credits the kill and unlinks the person before the next rebuild.
-        assert read(0x89DBE7 + YELLOW * 2, "H") == int(turn >= removal)
+        for attacker in (0, 3):
+            kills = read(0x89DBE7 + attacker * 0xC65 + YELLOW * 2, "H")
+            assert kills == int(turn >= removal and attacker == (3 if repeat else 0))
         if turn < removal:
             assert read(person + 0x2A, "B") == 1 and read(0x8A03EA, "H") == 1
             if turn == removal - 1:
                 assert read(person + 0x2C, "H") == 3 and read(person + 0x7D, "B") == 44
                 assert read(person + 0xC) & 0x110000 == 0x110000
+                assert read(person + 0x6E, "h") == read(person + 0x5F, "h") == 0
+                assert read(person + 0x70, "I") == 0
+                draw = (seed * 0x24A1 + 0x24DF) & 0xFFFFFFFF
+                assert read(0x89D178) == (draw >> 13 | draw << 19) & 0xFFFFFFFF
             else:
                 assert read(person + 0x2C, "B") == 44
                 assert read(person + 0x2D, "B") == turn - first_visit + 1
@@ -161,4 +179,5 @@ for model in range(2, 7):
     for first in (29, 30, 31):
         check(model, first)
     check(model, 30, survivor=True)
-print("PASS: 20 original electrocution, registration, kill and Mission 13 defeat/objective cases")
+    check(model, 30, repeat=True)
+print("PASS: 25 original electrocution, registration, kill and Mission 13 defeat/objective cases")

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createGameStore } from '../app/game-store.ts'
 import { placeBuilding } from '../app/live-command.ts'
-import { strikeLiveLightning } from '../app/live-people.ts'
+import { stepLiveElectrocution, strikeLiveLightning } from '../app/live-people.ts'
 import { objectsInCell } from '../app/object-cells.ts'
 import { createWorld } from '../app/world-initialization.ts'
 import { addUnit } from '../app/world-state.ts'
@@ -47,6 +47,48 @@ test('grounded followers of models 2–6 leave together on the visit after state
     assert.ok(!w.units.includes(u))
     assert.ok(!w.objectCells.objects.has(u.id))
   }
+})
+
+function struckBrave() {
+  const store = createGameStore()
+  store.startMission(13)
+  const w = store.getWorld()
+  advance(w, 29)
+  const victim = w.units.find(u => u.id === victimId)
+  strikeLiveLightning(w, nativePosition(w, victim), 0)
+  advance(w, 46)
+  assert.equal(victim.native.substate, 17)
+  return { w, victim }
+}
+
+test('the last shock visit draws speed once and clears additional damage', () => {
+  const { w, victim } = struckBrave()
+  victim.hp = -10
+  // Isolate this single person visit from all other random draws in the turn.
+  w.randomState = 0x26f80001
+  stepLiveElectrocution(w, victim)
+  assert.equal(w.randomState, 0x4c030fc2)
+  assert.equal(victim.native.life, 0)
+  assert.equal(victim.hp, 0)
+  assert.equal(victim.native.speed, 0)
+  assert.equal(victim.native.timer, 0)
+  assert.equal(victim.native.target, 0)
+})
+
+test('another strike can change the attacker while death stays locked in state 3', () => {
+  const { w, victim } = struckBrave()
+  advance(w, 47)
+  assert.equal(victim.native.state, 3)
+  assert.equal(victim.native.damageAttacker, 0)
+  strikeLiveLightning(w, nativePosition(w, victim), 3)
+  assert.equal(victim.native.state, 3)
+  assert.equal(victim.native.damageAttacker, 3)
+  advance(w, 48)
+  assert.ok(!w.units.includes(victim))
+  assert.equal(w.killCredits[0][2], 0)
+  assert.equal(w.killCredits[3][2], 1)
+  advance(w, 64)
+  assert.equal(w.killCredits[3][2], 1)
 })
 
 // First state-44 visit, class-1 removal, first outcome with zero registered

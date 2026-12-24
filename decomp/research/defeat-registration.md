@@ -16,8 +16,9 @@ still counts a registered ordinary follower at zero life. See the separate
 | 31 | 48 | 49 | 64 |
 
 The [person dispatcher](../generated/004d32b0.c) visits state 44 eighteen
-times. On visit 18, [004d2740](../generated/004d2740.c) clears the substate
-and timer. The ordinary branch of [004d5c70](../generated/004d5c70.c) clears
+times. On visit 18, [004d2740](../generated/004d2740.c) draws a random
+speed and clears the substate and timer. The ordinary branch of
+[004d5c70](../generated/004d5c70.c) clears
 speed, life and target and sets `flags2 & 0x110000`. The person remains
 class 1 and linked to its cell. On the following visit,
 [004d5cf0](../generated/004d5cf0.c) calls `004a3960` for the kill and
@@ -42,6 +43,13 @@ and a count-only rebuild. Only sound is intercepted. The executable allocates
 the bolt, effects and corpse. For each ordinary model 2–6 it checks the three
 timings above and the middle timing with a second Yellow Brave. That survivor
 keeps the count at one and prevents defeat and the unlock.
+
+A fifth case per model supplies additional damage before state 3 and a
+second strike by Green just before removal. Life resets to zero. The speed
+draw advances the random state from `0x26f80001` to `0x4c030fc2`.
+[00511f70](../generated/00511f70.c) records Green as the attacker before
+checking the state lock, so the person stays in state 3. Green gets the
+kill. Blue still gets the campaign defeat credit at turn 64.
 
 The [port regression](../../tests/defeat-registration.test.mjs) starts
 Mission 13, supplies the remnant and invokes the live strike at Brave 223.

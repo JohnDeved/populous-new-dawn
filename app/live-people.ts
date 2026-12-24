@@ -46,6 +46,7 @@ import {
 import {
   initializePersonState,
   faceTribe,
+  randomPersonSpeed,
   stateAfterFight,
   personAnimationObject,
   stepElectrocution,
@@ -908,7 +909,12 @@ export function strikeLiveLightning(w: World, point: { x: number; y: number }, t
   const people: LivePerson[] = []
   // Retain legacy placement until exact native ownership is available.
   for (const u of w.units) {
-    if (u.inside !== null || (u.hp <= 0 && !u.flight && u.native?.state !== 44)) continue
+    // 00511f70 records the attacker even when the state lock prevents re-entry.
+    if (
+      u.inside !== null ||
+      (u.hp <= 0 && !u.flight && u.native?.state !== 44 && !pendingElectrocutionDeath(u))
+    )
+      continue
     const existing = u.flight ?? u.fight?.motion ?? u.native ?? u.entry?.person
     const position = existing ?? nativePosition(w, u)
     if (((position.y & 65535) >> 9) * 128 + ((position.x & 65535) >> 9) !== cell) continue
@@ -1558,8 +1564,11 @@ export function stepLiveElectrocution(w: World, u: Unit) {
   else stepLivePhysics(w, u, p)
   if (!stepElectrocution(p, (_, object) => setLivePersonAnimation(w, p, object))) return false
   if (!pendingElectrocutionDeath(u)) return false
-  // 004d2740 → 004d5c70 initializes the ordinary follower's death here.
+  // 004d2740 draws a speed before 004d5c70 clears it and any excess damage.
   // 004d5cf0 credits the kill and unlinks the person on the next visit.
+  randomPersonSpeed(w, p)
+  u.hp = 0
+  p.life = 0
   p.substate = 0
   p.timer = 0
   p.speed = 0
