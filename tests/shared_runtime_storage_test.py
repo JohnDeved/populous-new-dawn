@@ -20,6 +20,70 @@ spec = importlib.util.spec_from_file_location('shared_runtime', HELPER)
 storage = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(storage)
 
+
+class PhysicalPathTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+
+    def test_one_no_follow_lookup_per_component(self):
+        path = self.root / 'parent' / 'child'
+        path.mkdir(parents=True)
+        calls = []
+        original_stat = os.stat
+
+        def observe(name, *, follow_symlinks=True):
+            calls.append((Path(name), follow_symlinks))
+            return original_stat(name, follow_symlinks=follow_symlinks)
+
+        # pathlib may use stat(follow_symlinks=False) or lstat directly.
+        with mock.patch.object(os, 'stat', observe), \
+                mock.patch.object(os, 'lstat', lambda name: observe(name, follow_symlinks=False)):
+            self.assertEqual(storage.physical(path), path)
+        self.assertEqual(calls, [(p, False) for p in [*reversed(path.parents), path]])
+
+    def test_missing_components_are_optional_only_when_requested(self):
+        missing = self.root / 'missing'
+        nested = missing / 'child'
+        with self.assertRaises(ValueError) as error:
+            storage.physical(nested)
+        self.assertEqual(str(error.exception), f'Missing physical path: {missing}')
+        self.assertEqual(storage.physical(nested, absent=True), nested)
+        self.assertFalse(missing.exists())
+
+    def test_absence_does_not_allow_a_file_or_a_link_to_a_directory(self):
+        file = self.root / 'file'
+        file.touch()
+        link = self.root / 'link'
+        link.symlink_to(self.root, target_is_directory=True)
+        for component, reason in [(file, 'Not a physical directory'), (link, 'Symlink path component')]:
+            for path in (component, component / 'child'):
+                with self.subTest(path=path):
+                    with self.assertRaises(ValueError) as error:
+                        storage.physical(path, absent=True)
+                    self.assertEqual(str(error.exception), f'{reason}: {component}')
+
+    def test_next_walk_rejects_replacement_by_a_dangling_link(self):
+        parent = self.root / 'parent'
+        parent.mkdir()
+        child = parent / 'missing'
+        self.assertEqual(storage.physical(child, absent=True), child)
+        parent.rmdir()
+        parent.symlink_to(self.root / 'gone', target_is_directory=True)
+        for absent in (True, False):
+            with self.assertRaises(ValueError) as error:
+                storage.physical(child, absent=absent)
+            self.assertEqual(str(error.exception), f'Symlink path component: {parent}')
+
+    def test_allowed_absence_does_not_mask_other_errors(self):
+        for error in (PermissionError(errno.EACCES, 'denied'), OSError(errno.EIO, 'read error')):
+            with self.subTest(error=error), mock.patch.object(Path, 'lstat', side_effect=error):
+                with self.assertRaises(OSError) as caught:
+                    storage.physical(self.root, absent=True)
+                self.assertIs(caught.exception, error)
+
+
 class SharedRuntimeTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix='pnd-shared-runtime-test-')
