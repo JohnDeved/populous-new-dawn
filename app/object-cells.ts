@@ -17,13 +17,16 @@ export interface ObjectCells {
 // Only factory-created live worlds opt in. Their head/link and registry mutations
 // must use this module's helpers; identity checks do not detect arbitrary raw edits.
 // Clones/checkpoints and native fixtures are deliberately unowned and stay fresh.
-const ownedOrders = new WeakMap<ObjectCells, {
-  heads: ObjectCells['heads']
-  objects: ObjectCells['objects']
-  revision: number
-  mutating: number
-  order?: ReadonlyMap<number, number>
-}>()
+const ownedOrders = new WeakMap<
+  ObjectCells,
+  {
+    heads: ObjectCells['heads']
+    objects: ObjectCells['objects']
+    revision: number
+    mutating: number
+    order?: ReadonlyMap<number, number>
+  }
+>()
 
 export function createObjectCells(): ObjectCells {
   const cells: ObjectCells = { heads: new Float64Array(16384), objects: new Map() }

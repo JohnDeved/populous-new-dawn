@@ -91,17 +91,30 @@ export class DisplayGroundFootprint {
     if (config.boundsMode !== 0 || config.scale <= 0 || config.curvature < 0) return native
     const fractionX = (center.x & 511) / 2,
       fractionZ = (center.y & 511) / 2,
-      key = [width, height, ...heights, angle, fractionX, fractionZ, config.diameter,
-        config.pitch, config.curvature, config.scale, config.perspective,
-        config.depth, config.offsetX, config.offsetY]
+      key = [
+        width,
+        height,
+        ...heights,
+        angle,
+        fractionX,
+        fractionZ,
+        config.diameter,
+        config.pitch,
+        config.curvature,
+        config.scale,
+        config.perspective,
+        config.depth,
+        config.offsetX,
+        config.offsetY,
+      ]
     if (key.length === this.key.length && key.every((v, i) => v === this.key[i])) return this.cached
     const rows = native.map(row => [...row]),
       m = cameraMatrix(angle, config.pitch).map(n => n / 16384),
       pitchBasis = cameraMatrix(0, config.pitch),
       forward = pitchBasis[8] / 16384,
       slope = forward > 0 ? pitchBasis[5] / pitchBasis[8] : 0,
-      heightSlope = pitchBasis[4] / 16384 - slope * pitchBasis[7] / 16384,
-      focal = config.scale * 2 ** config.perspective / 65536,
+      heightSlope = pitchBasis[4] / 16384 - (slope * pitchBasis[7]) / 16384,
+      focal = (config.scale * 2 ** config.perspective) / 65536,
       curve = config.curvature / 0x40000000,
       middleHeight = (heights[0] + heights[1]) / 2,
       heightRadius = (heights[1] - heights[0]) / 2,
@@ -127,8 +140,13 @@ export class DisplayGroundFootprint {
         far = highZ + config.depth
       // Added cells must stay within native signed radius/product and near-plane
       // limits. Never enlarge the 222-row buffer or wrap a projection product.
-      if (near <= 0 || maxX * maxX + maxZ * maxZ >= 0x1fffffff ||
-          maxX * config.scale >= 0x7fffffff || far <= 0) return false
+      if (
+        near <= 0 ||
+        maxX * maxX + maxZ * maxZ >= 0x1fffffff ||
+        maxX * config.scale >= 0x7fffffff ||
+        far <= 0
+      )
+        return false
       const minX = lowX > 0 ? lowX : highX < 0 ? -highX : 0,
         minZ = lowZ > 0 ? lowZ : highZ < 0 ? -highZ : 0,
         lowY = cameraY - extentY - curve * (maxX * maxX + maxZ * maxZ) - 2,
@@ -140,15 +158,22 @@ export class DisplayGroundFootprint {
       // The far side of the curved horizon folds back into the same screen.
       // Do not add that hidden branch: the ray's height derivative changes sign
       // at curve * (depth^2 + cameraX^2) = slope*d + curve*d^2 - heightSlope*h.
-      if (curve > 0 && forward > 0 && curve * (near * near + minX * minX) >
-          slope * config.depth + curve * config.depth * config.depth -
-          Math.min(heightSlope * heights[0], heightSlope * heights[1])) return false
+      if (
+        curve > 0 &&
+        forward > 0 &&
+        curve * (near * near + minX * minX) >
+          slope * config.depth +
+            curve * config.depth * config.depth -
+            Math.min(heightSlope * heights[0], heightSlope * heights[1])
+      )
+        return false
       // This interval contains every projected point at any height in the cell;
       // rejection is conservative, not a sampled-corner or changed-pixel guess.
       return right >= -2 && left <= width + 2 && bottom >= -2 && top <= height + 2
     }
     this.visited.fill(0)
-    let head = 0, tail = 0
+    let head = 0,
+      tail = 0
     for (let row = 1; row < 221; row++)
       for (let column = Math.max(1, rows[row][0]); column < Math.min(221, rows[row][1]); column++) {
         const cell = row * 222 + column
@@ -164,12 +189,22 @@ export class DisplayGroundFootprint {
       this.visited[cell] = 2
       this.queue[tail++] = cell
       const span = rows[row]
-      if (!span[0]) { span[0] = column; span[1] = column + 1 }
-      else { span[0] = Math.min(span[0], column); span[1] = Math.max(span[1], column + 1) }
+      if (!span[0]) {
+        span[0] = column
+        span[1] = column + 1
+      } else {
+        span[0] = Math.min(span[0], column)
+        span[1] = Math.max(span[1], column + 1)
+      }
     }
     while (head < tail) {
-      const cell = this.queue[head++], column = cell % 222, row = Math.floor(cell / 222)
-      visit(column - 1, row); visit(column + 1, row); visit(column, row - 1); visit(column, row + 1)
+      const cell = this.queue[head++],
+        column = cell % 222,
+        row = Math.floor(cell / 222)
+      visit(column - 1, row)
+      visit(column + 1, row)
+      visit(column, row - 1)
+      visit(column, row + 1)
     }
     this.key = key
     this.cached = rows

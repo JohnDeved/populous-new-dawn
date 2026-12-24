@@ -23,7 +23,9 @@ export function dispatchOrdinarySceneRelease(
       const keep = readKeep()
       if (typeof keep !== 'boolean') return command(readWorld(), point, event)
       return commandWithOrdinaryMoveSelection(
-        context.world, { kind: 'owned-unmodified-release', point }, keep
+        context.world,
+        { kind: 'owned-unmodified-release', point },
+        keep
       ).accepted
     }
   }
