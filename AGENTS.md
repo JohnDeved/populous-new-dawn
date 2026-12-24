@@ -8,6 +8,13 @@ behavior, evidence quality, and existing user work. Read `GOAL.md` for direction
 
 - Record HEAD and `git status --short` before editing. Never reset, clean, or
   overwrite pre-existing work. Verify the actual executor, tools, and paths.
+- Before writing, read [agent coordination #1652](https://github.com/JohnDeved/populous-new-dawn/issues/1652),
+  the work issue and open PRs. Follow the [coordination protocol](engineering/agent-coordination.md).
+  Append `CLAIM <branch>` with your session, issue, base, write scope and shared
+  resources. Refresh and resolve overlaps before editing. Recheck on resume,
+  at scope or resource changes, before pushing or integrating, and at handoff.
+  Append `UPDATE <claim-id>` for changes and `RELEASE <claim-id>` when yielding
+  or finished. Read-only reviewers need no write claim. Keep #1652 open.
 - For native research, automatically restore missing tools and original inputs
   using [native environment setup](engineering/native-setup.md). Reuse verified
   local files first; otherwise download from the documented sources and verify

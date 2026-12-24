@@ -11,6 +11,9 @@ coverage. Historical research and acceptance records remain evidence, not live q
    inspect current GitHub release gates and recommend bounded, high-impact work.
    Prefer playable impact and unblock value, then evidence, effort, and risk. An issue
    names the live entry point, acceptance, owner, and concrete dependencies.
+   Read [agent coordination #1652](https://github.com/JohnDeved/populous-new-dawn/issues/1652)
+   alongside the issue and open PRs. Follow the [coordination protocol](agent-coordination.md)
+   to claim the write scope, refresh it at decision points and release it at handoff.
 2. **Isolate the writer.** Record the base/head and dirty status. Use one writer per
    branch/worktree. The current usage budget is four active workers across the whole
    delegation tree, including nested workers and reviewers, plus the coordinating
