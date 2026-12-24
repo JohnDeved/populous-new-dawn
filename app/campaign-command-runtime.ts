@@ -1265,6 +1265,11 @@ export function campaignRules(w: World) {
     const start = tribe === 1 ? 321 : tribe === 2 ? 296 : 325
     boundCampaignScript.codes = [12, 1003, ...script.codes.slice(start, start + 36), 1004, 1019]
   }
+  if (w.outcome.level === 18 && tribe >= 1 && tribe <= 3) {
+    // Preserve each original EVERY63 last stand and Red's existing patrol block.
+    const start = tribe === 1 ? 313 : tribe === 2 ? 343 : 332
+    boundCampaignScript.codes.splice(2, 0, ...script.codes.slice(start, start + 36))
+  }
   // ponytail: bind reviewed statements with their original enclosing conditions and real hosts.
   const { 13: previousLesson, 30: previousStage, 34: previousUses } = w.ai.variables
   runScript(boundCampaignScript, w.ai, {
