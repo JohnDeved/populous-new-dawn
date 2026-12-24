@@ -100,6 +100,7 @@ export default async function hutTooltip({ page, root, output, receipt, signal, 
     const result = await selection.evaluate(api => api.close()); await selection.dispose(); selection = null
     report.selectionClear = result; save()
     assert.ok(result.event?.trusted && result.event.modifiers.every(value => !value))
+    assert.ok(result.event.after, 'Expected selection cancellation during Escape dispatch')
     assert.deepEqual(result.event.after.selected, []); assert.equal(result.event.after.mode, null)
     for (const key of ['turn', 'lastOrderTurn', 'randomState', 'orders']) assert.deepEqual(result.event.after[key], result.event.before[key])
   }

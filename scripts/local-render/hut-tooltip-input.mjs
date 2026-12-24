@@ -169,25 +169,29 @@ export function readHutPanelControl(hutId) {
   return { hutId, x, y, label: button.getAttribute('aria-label'), panelLabel: panel.getAttribute('aria-label') }
 }
 
-// Install after readiness, so the actual page keyboard handler is already
-// registered. Both snapshots belong to the same physical key dispatch.
+// The page stops further Escape listeners before store.change(cancelInteraction).
+// Read the synchronous publication inside that dispatch, never a later frame.
 export function installHutSelectionClear({ mission = 1 } = {}) {
-  const scene = window.testSceneRef.current, world = scene.world
-  if (world.mode !== null || world.inputMask || world.paused || world.outcome.level !== mission ||
+  const scene = window.testSceneRef.current, world = scene.world, store = window.testStore
+  if (world !== store.getWorld() || world.mode !== null || world.inputMask || world.paused || world.outcome.level !== mission ||
     document.activeElement?.closest('input,dialog')) throw Error('Ordinary Escape prerequisites missing')
   const snapshot = () => structuredClone({ selected: world.selected, mode: world.mode, orderCursor: world.orderCursor,
     turn: world.turn, lastOrderTurn: world.lastOrderTurn, randomState: world.randomState, orders: world.buildingOrders })
-  let eventRecord = null, closed = false
+  let dispatch, eventRecord = null, closed = false
   const before = event => {
-    if (event.key === 'Escape') eventRecord = { trusted: event.isTrusted, key: event.key,
+    if (event.key !== 'Escape' || eventRecord) return
+    dispatch = event
+    eventRecord = { trusted: event.isTrusted, key: event.key,
       modifiers: [event.ctrlKey, event.shiftKey, event.altKey, event.metaKey], before: snapshot() }
   }
-  const after = event => {
-    if (event.key === 'Escape' && eventRecord) eventRecord.after = snapshot()
-  }
-  window.addEventListener('keydown', before, true); window.addEventListener('keydown', after)
+  const unsubscribe = store.subscribe(() => {
+    if (dispatch?.currentTarget === window && dispatch.defaultPrevented && dispatch.cancelBubble &&
+      !eventRecord.after && store.getWorld() === world && window.testSceneRef.current === scene)
+      eventRecord.after = snapshot()
+  })
+  window.addEventListener('keydown', before, true)
   return { close() {
-    if (!closed) { closed = true; window.removeEventListener('keydown', before, true); window.removeEventListener('keydown', after) }
+    if (!closed) { closed = true; window.removeEventListener('keydown', before, true); unsubscribe() }
     return { event: eventRecord, closed, errors: [] }
   } }
 }

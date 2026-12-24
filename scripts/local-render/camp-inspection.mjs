@@ -97,6 +97,7 @@ export default async function campInspection({ page, root, output, receipt, sign
     const result = await selection.evaluate(api => api.close()); await selection.dispose(); selection = null
     report.selectionClear = result; save()
     assert.ok(result.event?.trusted && result.event.modifiers.every(value => !value))
+    assert.ok(result.event.after, 'Expected selection cancellation during Escape dispatch')
     assert.deepEqual(result.event.after.selected, []); assert.equal(result.event.after.mode, null)
     for (const key of ['turn', 'lastOrderTurn', 'randomState', 'orders']) assert.deepEqual(result.event.after[key], result.event.before[key])
   }
@@ -155,7 +156,7 @@ export default async function campInspection({ page, root, output, receipt, sign
       return report
     }
     await clear()
-    await action('Spells tab', () => page.getByLabel('spells 1–3', { exact: true }).click({ timeout: remaining() }))
+    await action('Spells tab', () => page.getByRole('button', { name: 'spells', exact: true }).click({ timeout: remaining() }))
     const palette = JSON.parse(readFileSync(resolve(root, 'app/original-tooltips.json'), 'utf8'))
     const stringId = palette.names[2][7][0], text = palette.strings[stringId]
     assert.equal(stringId, 912); assert.ok(text.startsWith('Warrior Training Hut:'))

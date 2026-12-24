@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import { createGameStore, CHECKPOINT_VERSION } from '../app/game-store.ts'
 import { encodeCheckpoint } from '../app/clearance-checkpoint-codec.ts'
+import { cancelInteraction } from '../app/selection-runtime.ts'
+import { installHutSelectionClear } from '../scripts/local-render/hut-tooltip-input.mjs'
 import { closeHutMenu, hutCheckpointControl, openHutMenu, installHutCheckpointBoundary, assertHutCheckpointRestore,
   finishHutHandles, assertHutInspectionLifecycle, assertHutAdmission } from '../scripts/local-render/hut-tooltip-input.mjs'
 import { checkpointObservation } from '../scripts/local-render/checkpoint-observer.mjs'
@@ -46,6 +48,41 @@ test('explicit inspection requires ordered activation then release and cleared a
     s => { s.epochs[0].state.heldPointer = 7 },
     s => { s.epochs[0].state.pendingInputs = [{ kind: 'up' }] },
   ]) { const bad = structuredClone(status); change(bad); assert.throws(() => assertHutInspectionLifecycle(bad)) }
+})
+
+test('selection evidence follows the consumed Escape key inside its own store publication', () => {
+  const saved = ['window', 'document'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)])
+  try {
+    const store = createGameStore(), world = store.getWorld()
+    const listeners = new Set()
+    globalThis.document = { activeElement: null }
+    globalThis.window = { testStore: store, testSceneRef: { current: { world } },
+      addEventListener(type, fn, capture) { assert.deepEqual([type, capture], ['keydown', true]); listeners.add(fn) },
+      removeEventListener(type, fn, capture) { assert.deepEqual([type, capture], ['keydown', true]); listeners.delete(fn) } }
+    world.inputMask = 0
+    for (const phase of ['live', 'later', 'not-consumed']) {
+      world.selected = [world.units.find(u => u.team === 'blue').id]
+      const selected = [...world.selected]
+      const observer = installHutSelectionClear()
+      const key = { key: 'Escape', isTrusted: true, currentTarget: window }
+      for (const fn of listeners) fn(key)
+      key.defaultPrevented = true
+      key.cancelBubble = phase !== 'not-consumed'
+      if (phase === 'later') key.currentTarget = null
+      store.change(cancelInteraction)
+      key.currentTarget = null
+      store.change(w => { w.selected = [...selected] })
+      const { event } = observer.close()
+      assert.deepEqual(event.before.selected, selected)
+      if (phase === 'live') {
+        assert.deepEqual(event.after.selected, [])
+        assert.deepEqual(event.after.orders, event.before.orders)
+      } else assert.equal(event.after, undefined)
+      assert.equal(listeners.size, 0)
+    }
+  } finally {
+    for (const [key, descriptor] of saved) if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key]
+  }
 })
 
 function checkpointFixture(kind) {

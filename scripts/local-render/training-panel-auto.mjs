@@ -21,7 +21,7 @@ export async function trainingTail({ page, root, output, report, witness, remain
     + 'Native wall time, physical secondary slots, full frontend ordering, audio and hardware performance remain unproved.'
   assert.equal(report.placement.recipients.length, 9, 'Reuse the accepted nine-Brave construction episode')
   await clear()
-  await action('Spells tab', () => page.getByLabel('spells 1–3', { exact: true }).click({ timeout: remaining() }))
+  await action('Spells tab', () => page.getByRole('button', { name: 'spells', exact: true }).click({ timeout: remaining() }))
   // Resolve the real public Save control before starting a short active window.
   await openHutMenu({ page, remaining, action })
   await hutCheckpointControl({ page, remaining, action, kind: 'save' })
