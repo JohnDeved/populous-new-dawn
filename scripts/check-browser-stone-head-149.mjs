@@ -301,10 +301,15 @@ async function persistedCheckpoint() {
     }
   })
 }
-async function checkpoint(name, heading, label) {
+async function checkpoint(name, heading, label, expectedSelection) {
   await render()
   const before = await continuity(),
     beforeState = await state()
+  assert.deepEqual(
+    beforeState.selected,
+    expectedSelection,
+    'Unexpected party selection before Save'
+  )
   const expectedResumeSha256 = await page.evaluate(async () => {
     const expected = globalThis.totemRoute.expectedResume(globalThis.testScene.world)
     return globalThis.__totemDigest(globalThis.__totemContinuity(expected))
@@ -963,7 +968,7 @@ try {
     return working
   })
   await stage('mid-worship-checkpoint-continuity', () =>
-    checkpoint('Totem Pole', 0, 'mid-worship-checkpoint')
+    checkpoint('Totem Pole', 0, 'mid-worship-checkpoint', partyIds)
   )
   await stage('normal-root-reward-and-linked-reveal', async () => {
     const before = await state(),
@@ -1004,7 +1009,7 @@ try {
     return { root: result.root, linked: result.linked, earthquakes: created, retired }
   })
   await stage('post-reward-checkpoint-continuity', () =>
-    checkpoint('Erosion Totem Pole', 1024, 'post-reward-checkpoint')
+    checkpoint('Erosion Totem Pole', 1024, 'post-reward-checkpoint', [])
   )
   assert.deepEqual(report.errors, [])
   report.status = 'PASS_STATIC_149_AUTHORED_MISSION10'

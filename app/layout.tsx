@@ -26,10 +26,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en">
       <body>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(game).replace(/</g, '\\u003c') }}
-        />
+        <script type="application/ld+json">
+          {JSON.stringify(game).replaceAll('<', String.raw`\u003c`)}
+        </script>
         {children}
       </body>
     </html>
