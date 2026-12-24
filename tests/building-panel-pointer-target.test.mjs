@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
-import { focusBuildingControl } from '../scripts/tutorial-browser/building-panel-identity.mjs'
+import { applyBuildingInput, focusBuildingControl } from '../scripts/tutorial-browser/building-panel-identity.mjs'
 import { observeBuildingPanelPointerTarget } from '../scripts/tutorial-browser/building-panel-pointer-target.mjs'
 
 const source = readFileSync(new URL('../scripts/tutorial-browser/building-panel-identity.mjs', import.meta.url), 'utf8')
@@ -56,8 +56,8 @@ function holdBlock() {
     endMark = '        timing.mark(`${hold}/${boundary}/hold-input:complete`)',
     end = source.indexOf(endMark, start)
   assert.ok(start > 0 && end > start)
-  return new AsyncFunction('hold', 'boundary', 'timing', 'page', 'panel', 'assert',
-    'observeBuildingPanelPointerTarget', 'focusBuildingControl', source.slice(start, end + endMark.length))
+  return new AsyncFunction('hold', 'boundary', 'timing', 'page', 'applyBuildingInput',
+    source.slice(start, end + endMark.length))
 }
 const runHold = holdBlock()
 
@@ -115,7 +115,7 @@ test('actual pointer block observes once and sends exactly one real move before 
   f.context.document.activeElement = f.focused
   const page = { evaluate: async callback => { assert.equal(callback, observeBuildingPanelPointerTarget); inputs.push('observe'); return observe(f) },
     mouse: { move: async (x, y) => { inputs.push(['move', x, y]); f.p.hovered = true; f.dispatch({ clientX: x, clientY: y }) } } }
-  await runHold('pointer', 'ownership', { mark: mark => marks.push(mark) }, page, {}, assert, observeBuildingPanelPointerTarget)
+  await runHold('pointer', 'ownership', { mark: mark => marks.push(mark) }, page, applyBuildingInput)
   assert.deepEqual(inputs, ['observe', ['move', 110, 115]])
   assert.deepEqual(marks, ['pointer/ownership/hold-input:start', 'pointer/ownership/hold-input:complete'])
   assert.equal(actualCallback('before', f).held, true)
@@ -136,16 +136,67 @@ function focusFixture() {
   f.focused.getClientRects = () => [f.rect]
   f.focused.focus = () => { inputs.push('focus'); f.context.document.activeElement = f.focused }
   const page = {
-    evaluate: callback => {
+    evaluate: (callback, expiresAt) => {
       assert.equal(callback, focusBuildingControl)
-      return runInNewContext(`(${callback.toString()})()`, f.context)
+      assert.ok(Number.isFinite(expiresAt))
+      return runInNewContext(`(${callback.toString()})(${expiresAt})`, f.context)
     },
     mouse: { move: async (x, y) => inputs.push(['move', x, y]) },
   }
-  const run = () => runHold('focus', 'ownership', { mark() {} }, page, {}, assert,
-    observeBuildingPanelPointerTarget, focusBuildingControl)
-  return { ...f, inputs, run }
+  const run = () => runHold('focus', 'ownership', { mark() {} }, page, applyBuildingInput)
+  return { ...f, inputs, page, run }
 }
+
+test('initial focus never moves the pointer and an expired browser command cannot focus', async () => {
+  const f = focusFixture()
+  await applyBuildingInput(f.page, 'initial-focus')
+  assert.deepEqual(f.inputs, ['focus'])
+  const late = focusFixture()
+  assert.throws(() => late.page.evaluate(focusBuildingControl, Date.now() - 1), /exceeded 10s/)
+  assert.deepEqual(late.inputs, [])
+})
+
+test('a late observation cannot send input after the original 10s action deadline', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  for (const action of ['initial-focus', 'focus', 'pointer']) {
+    const observed = Promise.withResolvers()
+    const f = focusFixture()
+    f.context.Date = Date
+    const evaluate = f.page.evaluate
+    f.page.evaluate = (callback, expiresAt) => observed.promise.then(() =>
+      action === 'pointer' ? { x: 110, y: 115 } : evaluate(callback, expiresAt))
+    const failure = assert.rejects(applyBuildingInput(f.page, action), /input exceeded 10s/)
+    t.mock.timers.tick(10000)
+    await failure
+    observed.resolve()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(f.inputs, [])
+  }
+})
+
+test('the real move only gets the time left after observing the target or focusing', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  for (const hold of ['pointer', 'focus']) {
+    const observed = Promise.withResolvers(), moved = Promise.withResolvers()
+    const calls = [], marks = []
+    const page = {
+      evaluate: () => observed.promise,
+      mouse: { move: (x, y) => { calls.push([x, y]); return moved.promise } },
+    }
+    const result = runHold(hold, 'ownership', { mark: m => marks.push(m) }, page, applyBuildingInput)
+    const failure = assert.rejects(result, /input exceeded 10s/)
+    t.mock.timers.tick(9999)
+    observed.resolve({ x: 110, y: 115 })
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(calls, [hold === 'pointer' ? [110, 115] : [10, 10]])
+    t.mock.timers.tick(1)
+    await failure
+    moved.resolve()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(marks, [hold + '/ownership/hold-input:start'])
+    assert.equal(calls.length, 1)
+  }
+})
 
 test('actual focus block remains focus then away with no target observation or blur', async () => {
   const f = focusFixture(), { inputs } = f
@@ -349,7 +400,7 @@ for (const stage of ['observe', 'move']) test(`actual input block retains every 
     const calls = [], marks = []
     const operation = name => { calls.push(name); if (name === stage) throw failure; return { x: 110, y: 115 } }
     const page = { evaluate: async () => operation('observe'), mouse: { move: async () => operation('move') } }
-    const result = await runHold('pointer', 'ownership', { mark: mark => marks.push(mark) }, page, {}, assert, observeBuildingPanelPointerTarget)
+    const result = await runHold('pointer', 'ownership', { mark: mark => marks.push(mark) }, page, applyBuildingInput)
       .then(() => ({ rejected: false }), error => ({ rejected: true, error }))
     assert.equal(result.rejected, true)
     assert.ok(Object.is(result.error, failure))
@@ -362,7 +413,7 @@ test('invalid resolved observation cannot produce a mouse move', async () => {
   for (const target of [undefined, null, false, 0, NaN, '', {}, { x: NaN, y: 5 }, { x: 5, y: Infinity }]) {
     let moves = 0
     const page = { evaluate: async () => target, mouse: { move: async () => { moves++ } } }
-    await assert.rejects(runHold('pointer', 'ownership', { mark() {} }, page, {}, assert, observeBuildingPanelPointerTarget), /Expected observed pointer/)
+    await assert.rejects(runHold('pointer', 'ownership', { mark() {} }, page, applyBuildingInput), /Expected observed pointer/)
     assert.equal(moves, 0)
   }
 })
@@ -372,7 +423,7 @@ test('hold completion waits for both observation and real move to settle', async
   const observation = new Promise(resolve => { releaseObservation = () => resolve({ x: 110, y: 115 }) }),
     move = new Promise(resolve => { releaseMove = resolve })
   const page = { evaluate: () => { calls.push('observe'); return observation }, mouse: { move: () => { calls.push('move'); return move } } }
-  const result = runHold('pointer', 'ownership', { mark: mark => marks.push(mark) }, page, {}, assert, observeBuildingPanelPointerTarget)
+  const result = runHold('pointer', 'ownership', { mark: mark => marks.push(mark) }, page, applyBuildingInput)
   assert.deepEqual(calls, ['observe'])
   releaseObservation(); await Promise.resolve(); await Promise.resolve()
   assert.deepEqual(calls, ['observe', 'move'])

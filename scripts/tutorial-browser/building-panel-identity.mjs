@@ -41,7 +41,7 @@ export function buildingDesktopReady({ scene, world, turn, frame }) {
 
 // Serialized for Playwright. Focus the same real button that the locator would
 // focus. Resolve and verify it in one task, including on the recycled panel.
-export function focusBuildingControl() {
+export function focusBuildingControl(expiresAt) {
   const { scene, old, panel, building } = window.buildingIdentity
   const current = scene.buildingPanels.get((building ?? old).id)
   const panels = document.querySelectorAll('.tower-panel:not([hidden])')
@@ -62,8 +62,42 @@ export function focusBuildingControl() {
     !control.getClientRects().length
   )
     throw Error('Expected one visible, enabled dismantle button')
+  // The page can have been busy past the caller's deadline. A delayed command
+  // must not focus a button after the caller has moved on to diagnostics.
+  if (!Number.isFinite(expiresAt) || Date.now() >= expiresAt)
+    throw Error('Building control focus exceeded 10s')
   control.focus()
   if (document.activeElement !== control) throw Error('Building control did not receive focus')
+}
+
+// Unlike locator actions, evaluate and mouse.move have no default action
+// timeout. Share one 10s deadline across observation and dispatch. A late
+// observation has no continuation that can send input after the race is lost.
+export async function applyBuildingInput(page, action) {
+  assert.ok(['initial-focus', 'focus', 'pointer'].includes(action))
+  const expiresAt = Date.now() + 10000
+  const expired = Error(`Building ${action} input exceeded 10s`)
+  let timer
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(expired), 10000)
+  })
+  try {
+    let target = { x: 10, y: 10 }
+    if (action === 'pointer') {
+      target = await Promise.race([page.evaluate(observeBuildingPanelPointerTarget), deadline])
+      assert.ok(target && Number.isFinite(target.x) && Number.isFinite(target.y),
+        'Expected observed pointer coordinates')
+    } else {
+      await Promise.race([page.evaluate(focusBuildingControl, expiresAt), deadline])
+    }
+    if (Date.now() >= expiresAt) throw expired
+    if (action !== 'initial-focus') {
+      await Promise.race([page.mouse.move(target.x, target.y), deadline])
+      if (Date.now() >= expiresAt) throw expired
+    }
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 // Keep the full Chromium surface and font barrier. Faster lossless PNG encoding
@@ -332,7 +366,7 @@ export default async function buildingPanelIdentity({ browser, url, output }) {
     const panel = page.locator('.tower-panel:not([hidden])')
     await panel.waitFor({ state: 'visible' })
     assert.equal(await panel.count(), 1)
-    await page.evaluate(focusBuildingControl)
+    await applyBuildingInput(page, 'initial-focus')
     outcome.surface = await context.newCDPSession(page)
     await screenshot('original')
     timing.mark('replacement:start')
@@ -397,14 +431,7 @@ export default async function buildingPanelIdentity({ browser, url, output }) {
         assertCurrentBuildingPanel(await page.evaluate(readCurrentBuildingPanel))
         timing.mark(`${hold}/${boundary}/reuse-precondition:complete`)
         timing.mark(`${hold}/${boundary}/hold-input:start`)
-        if (hold === 'pointer') {
-          const target = await page.evaluate(observeBuildingPanelPointerTarget)
-          assert.ok(target && Number.isFinite(target.x) && Number.isFinite(target.y), 'Expected observed pointer coordinates')
-          await page.mouse.move(target.x, target.y)
-        } else {
-          await page.evaluate(focusBuildingControl)
-          await page.mouse.move(10, 10)
-        }
+        await applyBuildingInput(page, hold)
         timing.mark(`${hold}/${boundary}/hold-input:complete`)
         timing.mark(`${hold}/${boundary}/held-snapshot:start`)
         const before = await page.evaluate(({ hold, boundary }) => {

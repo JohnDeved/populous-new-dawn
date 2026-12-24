@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { focusBuildingControl } from '../scripts/tutorial-browser/building-panel-identity.mjs'
+import { applyBuildingInput } from '../scripts/tutorial-browser/building-panel-identity.mjs'
 import { observeBuildingPanelPointerTarget } from '../scripts/tutorial-browser/building-panel-pointer-target.mjs'
 
 const source = readFileSync(new URL('../scripts/tutorial-browser/building-panel-identity.mjs', import.meta.url), 'utf8')
@@ -24,9 +24,9 @@ for (const stage of stages) test(`actual ${stage} marks bracket settled transpor
     const panel = { locator: () => ({ focus: () => op('focus') }),
       isVisible: async () => { await op('visible'); return true }, count: async () => { await op('count'); return 0 } }
     const run = new AsyncFunction('hold', 'boundary', 'timing', 'page', 'panel', 'assert', 'before', 'transition',
-      'observeBuildingPanelPointerTarget', 'focusBuildingControl', '{' + block(stage) + '}')
+      'applyBuildingInput', '{' + block(stage) + '}')
     const result = run(hold, 'ownership', { mark: x => marks.push(x) }, page, panel, assert,
-      { frame: 1 }, { frame: 3 }, observeBuildingPanelPointerTarget, focusBuildingControl)
+      { frame: 1 }, { frame: 3 }, applyBuildingInput)
     assert.deepEqual(marks, [`${hold}/ownership/${stage}:start`])
     assert.equal(calls.length, 1)
     const observed = result.then(() => ({ rejected: false }), error => ({ rejected: true, error }))
@@ -90,7 +90,7 @@ test('dismantle diagnostics add only six marks and retain the episode deadline',
   assert.ok(source.includes('buildingPanelIdentityLimitMs = 45000'))
 })
 
-const runInput = new AsyncFunction('hold', 'boundary', 'timing', 'page', 'panel', 'assert', 'observeBuildingPanelPointerTarget', '{' + block('hold-input') + '}')
+const runInput = new AsyncFunction('hold', 'boundary', 'timing', 'page', 'applyBuildingInput', '{' + block('hold-input') + '}')
 test('pointer hold-input mark spans separate observation and move settlement', async () => {
   const calls = [], marks = []; let releaseObservation, releaseMove
   const observed = new Promise(resolve => { releaseObservation = () => resolve({ x: 110, y: 115 }) }),
@@ -98,7 +98,7 @@ test('pointer hold-input mark spans separate observation and move settlement', a
   const page = { evaluate: callback => {
     assert.equal(callback, observeBuildingPanelPointerTarget); calls.push('observe'); return observed
   }, mouse: { move: (x, y) => { assert.deepEqual([x, y], [110, 115]); calls.push('move'); return moved } } }
-  const result = runInput('pointer', 'ownership', { mark: mark => marks.push(mark) }, page, {}, assert, observeBuildingPanelPointerTarget)
+  const result = runInput('pointer', 'ownership', { mark: mark => marks.push(mark) }, page, applyBuildingInput)
   assert.deepEqual(calls, ['observe'])
   assert.deepEqual(marks, ['pointer/ownership/hold-input:start'])
   releaseObservation(); await Promise.resolve(); await Promise.resolve()
@@ -119,7 +119,7 @@ for (const operation of ['observe', 'move']) test(`pointer hold-input retains fa
     }
     const page = { evaluate: callback => { assert.equal(callback, observeBuildingPanelPointerTarget); return invoke('observe') },
       mouse: { move: () => invoke('move') } }
-    const result = await runInput('pointer', 'ownership', { mark: mark => marks.push(mark) }, page, {}, assert, observeBuildingPanelPointerTarget)
+    const result = await runInput('pointer', 'ownership', { mark: mark => marks.push(mark) }, page, applyBuildingInput)
       .then(() => ({ rejected: false }), error => ({ rejected: true, error }))
     assert.equal(result.rejected, true)
     assert.ok(Object.is(result.error, failure))
