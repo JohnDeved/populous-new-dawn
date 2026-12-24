@@ -453,7 +453,11 @@ function stepConvertedReturn(w: World, tribe: number, index: number) {
   }
 }
 
-// 0x4c7370: native type2 task, scoped to Mission3 until other producers are integrated.
+function usesComputerConvertTask(level: number, tribe: number) {
+  return level === 3 || (level === 6 && tribe === 3)
+}
+
+// 0x4c7370: native type-2 task.
 function stepComputerConvert(w: World, tribe: number, index: number) {
   const task = w.ai.tasks[index],
     unit = w.units.find(u => u.hp > 0 && u.team === campaignTeam(w, tribe) && isShaman(u)),
@@ -478,10 +482,10 @@ function stepComputerConvert(w: World, tribe: number, index: number) {
   }
   if (!unit || !p) return
   if (task.phase === 0) {
-    // Mission 3's stored fallback is the authored Shaman's loaded cell.
+    // Without a construction base, use the authored Shaman's loaded cell.
     const origin =
-      tribe === 2 && w.ai.constructionBase === undefined
-        ? nativePosition(w, campaignPosition(w, 'yellow'))
+      (tribe === 2 || w.outcome.level === 6) && w.ai.constructionBase === undefined
+        ? nativePosition(w, campaignPosition(w, campaignTeam(w, tribe)))
         : p
     task.target = w.ai.constructionBase ?? ((origin.x >>> 8) & 254) | (origin.y & 0xfe00)
     let target: number | null
@@ -2311,6 +2315,7 @@ export function stepComputerTasks(w: World, tribe: number) {
   const matakTimber = w.outcome.level === 9 && tribe === 2 && !!w.ai.timberSearch
   const housing = matakTimber || (w.outcome.level === 1 && tribe === 1)
   const earlyResponse = matakTimber || (w.outcome.level >= 1 && w.outcome.level <= 3)
+  const convertTask = usesComputerConvertTask(w.outcome.level, tribe)
   if (earlyResponse) {
     //0x461f90 invalidates targets even when another task gets this turn's visit.
     for (const task of w.ai.tasks) {
@@ -2357,14 +2362,14 @@ export function stepComputerTasks(w: World, tribe: number) {
   }
   if (phase === 'produce') {
     const redWorkshop = w.outcome.level === 19 && tribe === 1
-    if (earlyResponse || redWorkshop || (w.outcome.level === 7 && tribe === 2)) {
+    if (earlyResponse || convertTask || redWorkshop || (w.outcome.level === 7 && tribe === 2)) {
       produceComputerTasks(
         w.ai,
         (id, slot) => {
           if (id === 10 && w.outcome.level === 3 && tribe === 2)
             return requestConvertedReturn(w, tribe, slot)
           if (id === 1) return produceMissionBuilding(w, tribe)
-          if (id === 0 && w.outcome.level === 3)
+          if (id === 0 && convertTask)
             return requestConvertTask(
               w.ai,
               w.ai.states,
@@ -2432,7 +2437,7 @@ export function stepComputerTasks(w: World, tribe: number) {
     }
     if (w.outcome.level === 3 && tribe === 2 && task.type === 5)
       return stepConvertedReturn(w, tribe, index)
-    if (w.outcome.level === 3 && task.type === 2) {
+    if (convertTask && task.type === 2) {
       stepComputerConvert(w, tribe, index)
       return
     }
@@ -2996,7 +3001,7 @@ export function stepComputerSpells(w: World, tribe = campaignTribe(w)) {
     gameFlags: w.manaWorld.gameFlags,
     aiFlags: w.ai.flags,
     aiStates: w.ai.states,
-    nativeConvertTask: w.outcome.level === 3,
+    nativeConvertTask: usesComputerConvertTask(w.outcome.level, tribe),
     coordinateTarget: w.ai.coordinateLatch,
     blastFrequency: w.ai.attributes[32],
     stock: w.manaWorld.spells[tribe],
