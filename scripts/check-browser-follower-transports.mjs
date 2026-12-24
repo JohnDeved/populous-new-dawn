@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { writeFileSync } from 'node:fs'
-import { bindGame, showAllMissions } from './browser-game.mjs'
+import {
+  bindGame,
+  clearSelectionWithEscape as clear,
+  settleOpeningMessages,
+  showAllMissions,
+} from './browser-game.mjs'
 import { waitForCheckpointReadback } from './checkpoint-readback.mjs'
 import { vehiclePoint } from './check-browser-vehicle-panel.mjs'
 import { modelMatrix, modelPoint, projectPoint } from '../app/projection.ts'
@@ -32,15 +37,59 @@ const rows = page => transportButtons(page).evaluateAll(buttons => buttons.map(b
   count: Number(b.querySelector('.follower-number').getAttribute('aria-label')),
 })))
 const counts = async (page, kind) => (await rows(page)).filter(r => r.label.startsWith(rowName(kind))).map(r => r.count)
-const clear = async page => { await page.keyboard.press('Escape'); assert.deepEqual(await selected(page), []) }
-const unchangedState = page => page.evaluate(() => {
-  const w = window.testSceneRef.current.world
-  return { units: JSON.stringify(w.units), vehicles: JSON.stringify(w.vehicles), orders: JSON.stringify(w.buildingOrders), selected: [...w.selected], rng: w.randomState }
-})
+const unchangedState = page =>
+  page.evaluate(() => {
+    const w = window.testSceneRef.current.world
+    return {
+      turn: w.turn,
+      units: JSON.stringify(w.units),
+      vehicles: JSON.stringify(w.vehicles),
+      orders: JSON.stringify(w.buildingOrders),
+      selected: [...w.selected],
+      rng: w.randomState,
+    }
+  })
 const focusState = page => page.evaluate(() => {
   const s = window.testSceneRef.current
   return { transport: [...s.hudTransportFocus], task: [...s.hudTaskFocus], population: [...s.hudFocus] }
 })
+
+export function assertTransportBoarding(id, crew, { before, after }) {
+  const ids = crew.map(p => p.id)
+  assert.equal(ids.length, 2)
+  assert.deepEqual(before.errors, [])
+  assert.equal(before.vehicle.id, id)
+  assert.equal(before.vehicle.count, 0, 'authored vehicle must start empty')
+  assert.deepEqual(before.selected, ids)
+  assert.deepEqual(
+    before.people.map(p => p.id),
+    ids
+  )
+  for (const p of before.people) {
+    assert.ok(p.supported, `crew member ${p.id} starts on unsupported terrain`)
+    assert.equal(p.order?.model, 22, `missing boarding order for ${p.id}`)
+    assert.equal(p.order.a, id, `wrong boarding target for ${p.id}`)
+  }
+  assert.deepEqual(
+    after.errors,
+    [],
+    `boarding vehicle ${id} at turn ${after.turn}: ${after.errors}`
+  )
+  assert.ok(after.turn > before.turn)
+  assert.equal(after.vehicle.id, id)
+  assert.equal(after.vehicle.model, before.vehicle.model)
+  assert.equal(after.vehicle.team, 'blue')
+  assert.equal(after.vehicle.count, ids.length)
+  assert.deepEqual(after.vehicle.ids, ids)
+  assert.deepEqual(
+    after.people.map(p => p.id),
+    ids
+  )
+  for (const p of after.people) {
+    assert.ok(p.present && p.hp > 0 && p.vehicle === id, `missing passenger ${p.id} on ${id}`)
+    assert.ok(p.aliases.cellIsNative, `wrong cell owner for passenger ${p.id}`)
+  }
+}
 
 // Independent group assertions: counts are craft counts, and a class chooses a
 // whole eligible crew. Do not call the production selection helper as the oracle.
@@ -236,12 +285,31 @@ async function checkpoint(page, expected) {
   const menu = page.getByRole('dialog', { name: 'Game menu', exact: true })
   await menu.getByRole('button', { name: 'Save Game', exact: true }).click()
   await menu.getByRole('button', { name: 'Save checkpoint', exact: true }).click()
-  const persisted = await waitForCheckpointReadback(() => page.evaluate(async expected => {
-    const db = await new Promise((resolve, reject) => { const r = indexedDB.open('populous-new-dawn', 1); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error) })
-    const saved = await new Promise((resolve, reject) => { const r = db.transaction('checkpoints', 'readonly').objectStore('checkpoints').get('latest'); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error) })
-    db.close()
-    return saved?.world && JSON.stringify(saved.world.vehicles) === expected.vehicles && JSON.stringify(saved.world.selected) === JSON.stringify(expected.selected)
-  }, expected), { attempts: 450 })
+  const persisted = await waitForCheckpointReadback(
+    () =>
+      page.evaluate(async expected => {
+        const db = await new Promise((resolve, reject) => {
+          const r = indexedDB.open('populous-new-dawn', 1)
+          r.onsuccess = () => resolve(r.result)
+          r.onerror = () => reject(r.error)
+        })
+        const saved = await new Promise((resolve, reject) => {
+          const r = db
+            .transaction('checkpoints', 'readonly')
+            .objectStore('checkpoints')
+            .get('latest')
+          r.onsuccess = () => resolve(r.result)
+          r.onerror = () => reject(r.error)
+        })
+        db.close()
+        return (
+          saved?.world?.turn === expected.turn &&
+          JSON.stringify(saved.world.vehicles) === expected.vehicles &&
+          JSON.stringify(saved.world.selected) === JSON.stringify(expected.selected)
+        )
+      }, expected),
+    { attempts: 450 }
+  )
   assert.equal(persisted, true, 'saved transport checkpoint committed before reload')
   await menu.getByRole('button', { name: 'Back', exact: true }).click()
   await menu.getByRole('button', { name: 'Continue Game', exact: true }).click()
@@ -249,18 +317,42 @@ async function checkpoint(page, expected) {
   await clear(page)
   await page.getByRole('button', { name: 'Menu', exact: true }).click()
   await menu.getByRole('button', { name: 'Load Game', exact: true }).click()
+  // The store publishes the exact checkpoint before the public Load action
+  // clears selection. Observe the first replacement without delaying resume.
+  await page.evaluate(vehicles => {
+    const store = window.testStore
+    const original = store.getWorld()
+    window.transportLoad = null
+    const unsubscribe = store.subscribe(() => {
+      const current = store.getWorld()
+      if (current === original) return
+      window.transportLoad = {
+        turn: current.turn,
+        selected: [...current.selected],
+        sameVehicles: JSON.stringify(current.vehicles) === vehicles,
+      }
+      unsubscribe()
+    })
+  }, expected.vehicles)
   await menu.getByRole('button', { name: 'Load checkpoint', exact: true }).click()
   await menu.waitFor({ state: 'hidden' })
   await bindGame(page)
   await page.waitForFunction(() => window.testSceneRef.current?.world === window.testStore.getWorld())
   await freeze(page)
+  const loaded = await page.evaluate(() => window.transportLoad)
+  assert.deepEqual(loaded, { turn: expected.turn, selected: expected.selected, sameVehicles: true })
+  const resumed = await selected(page)
+  assert.deepEqual(resumed, [], 'public Load clears active selection')
   await page.locator('.dock-tabs').getByRole('button', { name: 'followers', exact: true }).click()
+  return { loaded, resumed }
 }
 
 // Run ONLY through scripts/local-render/harness.mjs, which owns the sandboxed
 // browser, port, process cleanup, source fingerprint, raw errors and screenshots.
 export default async function followerTransports({ browser, page, url, openMission, output, receipt }) {
-  await openMission(22); await freeze(page); await clear(page)
+  await openMission(22, { settleMessages: true })
+  await freeze(page)
+  await clear(page)
   await page.locator('.dock-tabs').getByRole('button', { name: 'followers', exact: true }).click()
   const opening = await page.evaluate(() => {
     const s = window.testSceneRef.current, w = s.world, gl = s.renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info')
@@ -274,35 +366,73 @@ export default async function followerTransports({ browser, page, url, openMissi
   // Never inject candidate runtime sources into the baseline.
   const baseline = process.env.POPULOUS_FOLLOWER_TRANSPORT_BASELINE === '1'
   if (baseline) assert.equal(await page.locator('.follower-tasks button').count(), 24)
-  const result = { baseline, opening, boarding: [], controls: [], focus: [], pixels: [], layouts: [],
-    scope: 'Authored Mission22 opening and vehicle mesh clicks; actual rendered Followers controls and native vehicle panels. Staged added crews, extra craft, driver/owner/class/nearby and Balloon state30 fixtures are explicit supporting state, not natural acquisition.',
-    limits: 'Cloud headless/software renderer only. No hardware performance or native-runtime screenshot claim. Balloon disguise commandPosition is not exercised; the proved Boat disguise command is used. Authored people and mission outcome are retained.' }
+  const result = {
+    baseline,
+    opening,
+    boarding: [],
+    controls: [],
+    focus: [],
+    pixels: [],
+    layouts: [],
+    scope:
+      'Mission 22 opening, authored vehicle mesh clicks, rendered Followers controls and vehicle panels. Crews, extra craft, aboard holds, driver, owner, class and nearby cases use supplied state.',
+    limits:
+      'Cloud software rendering only. No ordinary crew acquisition, hardware performance or native-runtime screenshot claim. Only the Boat driver uses the disguise command. Authored people and mission outcome are retained.',
+  }
 
-  // Preserve the authored population, including the Shaman and her routes. Add
-  // only a small test crew beside each actual craft; issue boarding by mesh click.
+  // The Boat's origin is water. Stage both added followers at the craft's
+  // supported exit, leaving the authored craft, terrain and population in place.
   const craft = [], capturedModels = []
   for (const kind of [1, 3]) {
     const id = opening.vehicles.find(v => v.model === kind)?.id
     assert.ok(id, `authored model ${kind} exists`)
     const crew = await page.evaluate(async id => {
-      const s = window.testSceneRef.current, w = s.world, { addUnit, browserPosition } = await import('/app/model.ts'), v = w.vehicles.find(v => v.id === id)
-      const p = browserPosition(v), units = ['brave', 'warrior'].map((kind, i) => addUnit(w, 'blue', kind, { x: p.x + i * 0.2, z: p.z }))
-      w.selected = units.map(u => u.id); s.onChange()
-      return units.map((u, i) => ({ id: u.id, model: i ? 3 : 2 }))
+      const { addUnit, browserPosition, supportsFollower } = await import('/app/model.ts')
+      const { vehicleExit } = await import('/app/live-vehicles.ts')
+      const s = window.testSceneRef.current
+      const w = s.world
+      const exit = vehicleExit(
+        w,
+        w.vehicles.find(v => v.id === id)
+      )
+      const point = browserPosition(exit.point)
+      if (!exit.found || !supportsFollower(w, point))
+        throw Error(`No supported exit for vehicle ${id}`)
+      const units = ['brave', 'warrior'].map(kind => addUnit(w, 'blue', kind, point))
+      w.selected = units.map(u => u.id)
+      s.onChange()
+      return units.map(({ id, kind, team, cargo }, i) => ({
+        id,
+        kind,
+        team,
+        cargo,
+        model: i ? 3 : 2,
+      }))
     }, id)
-    const p = await vehiclePoint(page, id); await page.mouse.click(p.x, p.y)
-    const boarding = await page.evaluate(async ({ id, crew }) => {
-      const s = window.testSceneRef.current, w = s.world, { tick } = await import('/app/model.ts'), v = w.vehicles.find(v => v.id === id)
-      let turns = 0; for (; turns < 120 && v.passengerCount < crew.length; turns++) tick(w, 1 / 12)
-      s.onChange(); s.animate(s.previous); cancelAnimationFrame(s.frame)
-      return { id, turns, passengers: [...v.passengers], count: v.passengerCount, team: v.team,
-        people: crew.map(p => { const u = w.units.find(u => u.id === p.id); return { id: p.id, alive: u.hp > 0, vehicle: u.native?.vehicle } }) }
-    }, { id, crew })
-    assert.equal(boarding.count, 2, JSON.stringify(boarding)); assert.equal(boarding.team, 'blue')
-    assert.ok(boarding.people.every(p => p.alive && p.vehicle === id), JSON.stringify(boarding))
+    const p = await vehiclePoint(page, id)
+    await page.mouse.click(p.x, p.y)
+    const boarding = await page.evaluate(
+      async ({ id, crew }) => {
+        const { advanceVehicleRoster } = await import('/scripts/browser-vehicle-fixture.mjs')
+        const s = window.testSceneRef.current
+        const w = s.world
+        const result = advanceVehicleRoster(
+          w,
+          w.vehicles.find(v => v.id === id),
+          crew,
+          'boarding'
+        )
+        s.onChange()
+        s.animate(s.previous)
+        cancelAnimationFrame(s.frame)
+        return result
+      },
+      { id, crew }
+    )
     // Preserve the actual boarding result before the explicit supporting hold.
     // This capture protocol is identical in baseline and candidate runs.
     writeFileSync(resolve(output, `transport-authored-${kind}-boarding-before-support-hold.json`), JSON.stringify(boarding, null, 2) + '\n')
+    assertTransportBoarding(id, crew, boarding)
     await page.screenshot({ path: resolve(output, `transport-authored-${kind}-boarding-before-support-hold.png`) })
     boarding.supportingHold = await page.evaluate(async ({ id, crew }) => {
       const s = window.testSceneRef.current, w = s.world,
@@ -359,12 +489,13 @@ export default async function followerTransports({ browser, page, url, openMissi
   for (const kind of [1, 3]) result.pixels.push(await sourcePixels(page, output, kind, 0, true))
 
   // Six craft per row distinguish Ctrl's five craft from Shift's all. Extra
-  // craft/crews are supporting fixtures. Real attachment and settled seat APIs
-  // are used; state30 fixtures hold Balloons without unported disguise routing.
+  // craft and crews use the live attachment and state 30 hold APIs.
   const extra = await page.evaluate(async originals => {
-    const s = window.testSceneRef.current, w = s.world,
+    const s = window.testSceneRef.current,
+      w = s.world,
       { addUnit, browserPosition } = await import('/app/model.ts'),
-      { createLivePerson, changeLivePersonState } = await import('/app/live-people.ts'),
+      { createLivePerson, changeLivePersonState, registerLivePerson } =
+        await import('/app/live-people.ts'),
       { boardLiveVehicle } = await import('/app/live-vehicles.ts')
     const records = [], pairs = [['brave', 2], ['firewarrior', 6], ['preacher', 4], ['spy', 5], ['warrior', 3]]
     for (const original of originals) {
@@ -378,7 +509,11 @@ export default async function followerTransports({ browser, page, url, openMissi
         const seats = original.kind === 1 && pairs[i][0] === 'spy'
           ? [pairs[i], ['brave', 2]] : [['brave', 2], pairs[i]]
         const crew = seats.map(([kind, model]) => {
-          const u = addUnit(w, 'blue', kind, browserPosition(v)); u.native = createLivePerson(w, u); w.pathfinding.people.set(u.id, u.native)
+          const u = addUnit(w, 'blue', kind, browserPosition(v))
+          u.native = createLivePerson(w, u)
+          w.pathfinding.people.set(u.id, u.native)
+          // The next vehicle pass validates seats against the live cell owner.
+          registerLivePerson(w, u.native)
           if (!boardLiveVehicle(w, u.native, v)) throw Error('Supporting crew attachment failed')
           changeLivePersonState(w, u, 30)
           if (u.native.state !== 30 || u.native.speed !== 0 || !(u.native.assignment & 1)) throw Error('Extra-craft crew did not enter the supported aboard hold')
@@ -550,9 +685,8 @@ export default async function followerTransports({ browser, page, url, openMissi
     result.variants.push({ kind, ids })
   }
 
-  // Boat command16 is a real shipped control. Its apparent owner changes at
-  // command completion while real-owner counts remain. Do not send this command
-  // to the Balloon: its earlier commandPosition boundary remains unported.
+  // The Boat driver's disguise changes the apparent owner while real-owner
+  // counts remain. This scenario does not exercise Balloon disguise.
   const spyBoat = craft.find(v => v.kind === 1 && v.crew.some(p => p.model === 5)), spy = spyBoat.crew.find(p => p.model === 5)
   await clear(page); await cell(page, 1, 5).click()
   assert.deepEqual((await selected(page)).toSorted(), spyBoat.crew.map(p => p.id).toSorted())
@@ -568,27 +702,70 @@ export default async function followerTransports({ browser, page, url, openMissi
   assert.equal(owner.real, 'blue'); assert.notEqual(owner.apparent, 0); assert.equal(owner.state, 30); assert.equal(owner.disguise & 63, 63)
   await render(page)
   const disguisedAppearance = await vehicleAppearance(page, spyBoat.id, owner.apparent)
-  assert.deepEqual(await counts(page, 1), [6, 6, 2, 1, 1, 1])
+  for (const kind of [1, 3]) assert.deepEqual(await counts(page, kind), [6, 6, 2, 1, 1, 1])
   await clear(page); await cell(page, 1, 5).click(); assert.deepEqual(await selected(page), [], 'counted disguised craft is not selectable by apparent owner')
   await cell(page, 1, 5).click({ button: 'right' }); assert.equal((await focusState(page)).transport[5], 0)
   await cell(page, 1, 1).click({ modifiers: ['Shift'] })
   assertSelectedCrews(await selected(page), craft.filter(v => v.kind === 1 && v.id !== spyBoat.id), 5)
   const savedRows = await rows(page), saved = await unchangedState(page)
-  await checkpoint(page, saved)
-  assert.deepEqual(await rows(page), savedRows); assert.deepEqual(await selected(page), saved.selected)
+  result.checkpoint = await checkpoint(page, saved)
+  assert.deepEqual(await rows(page), savedRows)
   assert.equal(await page.evaluate(() => JSON.stringify(window.testSceneRef.current.world.vehicles)), saved.vehicles)
   assert.ok((await focusState(page)).transport.every(v => v === 0), 'world replacement resets scene-local transport memory')
-  const afterCountdown = await page.evaluate(async ({ id, spy, craft }) => {
-    const s = window.testSceneRef.current, w = s.world, { tick } = await import('/app/model.ts')
-    for (let i = 0; i < 63; i++) tick(w, 1 / 12)
-    s.onChange(); s.animate(s.previous); cancelAnimationFrame(s.frame)
-    const v = w.vehicles.find(v => v.id === id), p = w.units.find(u => u.id === spy).native
-    return { real: v.team, apparent: v.apparentTribe, state: p.state, disguise: p.disguise, vehicle: p.vehicle,
-      held: craft.flatMap(v => v.crew.map(({ id }) => { const p = w.units.find(u => u.id === id).native; return { id, state: p.state, speed: p.speed, vehicle: p.vehicle, expectedVehicle: v.id } })) }
-  }, { id: spyBoat.id, spy: spy.id, craft })
-  assert.equal(afterCountdown.apparent, owner.apparent); assert.equal(afterCountdown.disguise & 63, 0); assert.equal(afterCountdown.state, 30); assert.equal(afterCountdown.vehicle, spyBoat.id)
+  await cell(page, 1, 1).click({ modifiers: ['Shift'] })
+  result.checkpoint.reselected = await selected(page)
+  assert.deepEqual(result.checkpoint.reselected, saved.selected)
+  const afterCountdown = await page.evaluate(
+    async ({ id, spy, craft }) => {
+      const s = window.testSceneRef.current,
+        w = s.world,
+        { tick } = await import('/app/model.ts')
+      for (let i = 0; i < 63; i++) tick(w, 1 / 12)
+      s.onChange()
+      s.animate(s.previous)
+      cancelAnimationFrame(s.frame)
+      const v = w.vehicles.find(v => v.id === id),
+        p = w.units.find(u => u.id === spy).native
+      return {
+        real: v.team,
+        apparent: v.apparentTribe,
+        state: p.state,
+        disguise: p.disguise,
+        vehicle: p.vehicle,
+        held: craft.flatMap(({ id: expectedVehicle, crew }) => {
+          const vehicle = w.vehicles.find(v => v.id === expectedVehicle)
+          return crew.map(({ id }) => {
+            const p = w.units.find(u => u.id === id)?.native
+            return {
+              id,
+              state: p?.state,
+              speed: p?.speed,
+              vehicle: p?.vehicle,
+              expectedVehicle,
+              registered: !!p && w.objectCells.objects.get(id) === p,
+              seated: vehicle?.passengerCount === crew.length && vehicle.passengers.includes(id),
+            }
+          })
+        }),
+      }
+    },
+    { id: spyBoat.id, spy: spy.id, craft }
+  )
+  assert.equal(afterCountdown.apparent, owner.apparent)
+  assert.equal(afterCountdown.disguise & 63, 0)
+  assert.equal(afterCountdown.state, 30)
+  assert.equal(afterCountdown.vehicle, spyBoat.id)
   assert.equal(afterCountdown.held.length, craft.flatMap(v => v.crew).length)
-  assert.ok(afterCountdown.held.every(p => p.state === 30 && p.speed === 0 && p.vehicle === p.expectedVehicle), JSON.stringify(afterCountdown.held))
+  for (const p of afterCountdown.held) {
+    assert.ok(
+      p.registered &&
+        p.seated &&
+        p.state === 30 &&
+        p.speed === 0 &&
+        p.vehicle === p.expectedVehicle,
+      JSON.stringify(p)
+    )
+  }
   result.ownership = { disguiseLabel, owner, afterCountdown, checkpointRows: savedRows, disguisedAppearance,
     restoredAppearance: await vehicleAppearance(page, spyBoat.id, owner.apparent) }
   await clear(page)
@@ -720,17 +897,24 @@ export default async function followerTransports({ browser, page, url, openMissi
     dp.on('console', message => { if (message.type() === 'error') receipt.errors.push(message.text()) })
     await dp.goto(url, { waitUntil: 'domcontentloaded' }); await showAllMissions(dp)
     await dp.getByRole('button', { name: 'Mission 22', exact: true }).focus(); await dp.keyboard.press('Enter'); await bindGame(dp)
-    await dp.waitForFunction(() => window.testSceneRef.current.world.flyby.flags & 1 || !window.testSceneRef.current.world.inputMask)
-    const skip = dp.locator('.skip-introduction'); if (await skip.isVisible()) await skip.click()
-    await dp.waitForFunction(() => !window.testSceneRef.current.world.inputMask); await freeze(dp); await clear(dp)
+    await settleOpeningMessages(dp)
+    await freeze(dp)
+    await clear(dp)
     const dprCraft = await dp.evaluate(async () => {
-      const s = window.testSceneRef.current, w = s.world, { addUnit, browserPosition } = await import('/app/model.ts'),
-        { createLivePerson, changeLivePersonState } = await import('/app/live-people.ts'), { boardLiveVehicle } = await import('/app/live-vehicles.ts')
+      const s = window.testSceneRef.current,
+        w = s.world,
+        { addUnit, browserPosition } = await import('/app/model.ts'),
+        { createLivePerson, changeLivePersonState, registerLivePerson } =
+          await import('/app/live-people.ts'),
+        { boardLiveVehicle } = await import('/app/live-vehicles.ts')
       const records = []
       for (const kind of [1, 3]) {
         const v = w.vehicles.find(v => v.model === kind)
         const crew = [['brave', 2], ['warrior', 3]].map(([kind, model]) => {
-          const u = addUnit(w, 'blue', kind, browserPosition(v)); u.native = createLivePerson(w, u); w.pathfinding.people.set(u.id, u.native)
+          const u = addUnit(w, 'blue', kind, browserPosition(v))
+          u.native = createLivePerson(w, u)
+          w.pathfinding.people.set(u.id, u.native)
+          registerLivePerson(w, u.native)
           if (!boardLiveVehicle(w, u.native, v)) throw Error('DPR2 supporting crew attachment failed')
           changeLivePersonState(w, u, 30)
           if (u.native.state !== 30 || u.native.speed !== 0) throw Error('DPR2 supporting crew did not hold aboard')
