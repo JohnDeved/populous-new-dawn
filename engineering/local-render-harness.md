@@ -36,11 +36,11 @@ camera finished. No world writes or artificial clock steps are used.
 If Playwright times out after the game handled the single Skip click,
 `result.introduction.skipTimeout` records the turn, elapsed milliseconds from
 observer installation and flyby flags before and after the handler. This
-requires one trusted primary mouse click on that button and the exact
-interruption transition on the same scene within the original click budget
-(at most 2,500 ms). An unconfirmed or late input still fails. The harness
-never repeats Skip and still requires the camera and input lock to release
-within the shared 45-second introduction deadline.
+requires one trusted primary mouse click on that button with no pending or
+open notice and the exact interruption transition on the same scene before
+the click budget expires (at most 2,500 ms). Unconfirmed or late input
+still fails. The harness never repeats Skip. The camera and input lock
+must release within the shared 45-second introduction deadline.
 `mission.png` and `receipt.json` contain actual output and
 source commit/tree, tracked-diff and untracked-content fingerprints, browser version,
 renderer, console diagnostics,

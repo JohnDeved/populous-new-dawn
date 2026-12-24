@@ -191,6 +191,7 @@ function observeSkip(mission) {
       event.button === 0 &&
       bound() &&
       !scene.messageModal &&
+      !world.messages.slots.some(message => message && message.flags & 0x20002) &&
       (world.flyby.flags & 0x51) === 0x11
     ) {
       click = event
@@ -235,7 +236,11 @@ export async function finishMissionIntroduction(page, mission, signal, TimeoutEr
     }
     remaining()
     if (action === 'ready')
-      return { skipClicked: state.clicked, notices: [...notices], ...(skipTimeout && { skipTimeout }) }
+      return {
+        skipClicked: state.clicked,
+        notices: [...notices],
+        ...(skipTimeout && { skipTimeout }),
+      }
     if (action === 'skip') {
       const observer = await page.evaluateHandle(observeSkip, mission)
       let timeout, failure, delivery

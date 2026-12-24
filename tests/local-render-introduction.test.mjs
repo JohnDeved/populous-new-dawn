@@ -117,6 +117,11 @@ function entry(mission, frames, clickError, dispatch) {
               target: { closest: () => (dispatch.other ? {} : skip) },
             }
             clock = dispatch.ms ?? 640
+            // A notice can arrive after the initial poll, while the locator
+            // is waiting for the button to stabilize.
+            if (dispatch.pending)
+              window.testScene.world.messages.slots[0] = { flags: dispatch.pending }
+            if (dispatch.modal) window.testScene.messageModal = true
             listeners.get(true)?.(event)
             if (dispatch.replaced) window.testSceneRef.current = {}
             window.testScene.world.flyby.flags = dispatch.flags ?? 93
@@ -179,6 +184,9 @@ test('uncertain, blocked, stale and late Skip inputs fail without retry', async 
     { flags: 21 },
     { flags: 20 },
     { replaced: true },
+    { modal: true },
+    { pending: 2 },
+    { pending: 0x20000 },
     { ms: 2500 },
     { ms: 2501 },
     { prevented: true },
