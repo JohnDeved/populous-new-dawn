@@ -11,6 +11,7 @@ import {
   registerLivePerson,
   setLivePersonAnimation,
   type LivePerson,
+  type WildShoreVisits,
 } from './live-people.ts'
 import { nativePersonModel } from './live-combat.ts'
 import {
@@ -1095,18 +1096,18 @@ export function stepLiveSwamp(w: World, swamp: Swamp) {
   })
 }
 
-export function stepLiveConvertWild(
-  w: World,
-  fx: Effect,
-  onNewShoreEntry?: (person: LivePerson) => void
-) {
+export function stepLiveConvertWild(w: World, fx: Effect, visits?: WildShoreVisits) {
   const spell = fx.convertWild!,
     team = teamForTribe(spell.tribe),
     units = new Map<number, Unit>(),
     cells = new Map<number, LivePerson[]>()
   for (const u of w.units) {
     if (u.team !== 'wild' || u.hp <= 0 || u.inside !== null) continue
-    const p = (u.native ??= createLivePerson(w, u)),
+    if (!u.native) {
+      u.native = createLivePerson(w, u)
+      visits?.created.add(u.native)
+    }
+    const p = u.native,
       cell = ((p.x >>> 8) & 254) | (p.y & 0xfe00),
       row = cells.get(cell) ?? []
     units.set(p.id, u)
@@ -1140,7 +1141,7 @@ export function stepLiveConvertWild(
       }
       person.substate = 3
       person.flags2 = (person.flags2 | 0x40000000) >>> 0
-      if (person.state === 8) onNewShoreEntry?.(person)
+      if (person.state === 8) visits?.entered.add(person)
     },
     suppressed: () => !!(w.manaTribes[spell.tribe].flags2 & 64),
     convert: p => {

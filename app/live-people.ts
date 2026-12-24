@@ -1664,9 +1664,16 @@ export function moveLivePerson(w: World, u: Unit, p: LivePerson) {
   stepLiveRoute(w, u) // Native routes advance after position, before the state controller.
 }
 
+// Shared by Convert effects in one turn only. A later scan or Load must not
+// turn an old, refused entry into a new one.
+export interface WildShoreVisits {
+  created: Set<LivePerson>
+  entered: Set<LivePerson>
+}
+
 // Bounded 0x4d60d0 substate 3 visit for the ordinary, authoritative ground owner.
 // An unresolved cold visit never becomes eligible merely because its clock changes.
-export function stepLiveWildShore(w: World, u: Unit, enteredThisTurn: boolean) {
+export function stepLiveWildShore(w: World, u: Unit, visits?: WildShoreVisits) {
   const p = u.native
   if (
     !p ||
@@ -1685,7 +1692,6 @@ export function stepLiveWildShore(w: World, u: Unit, enteredThisTurn: boolean) {
     p.immediateCommand ||
     p.commands.some(Boolean) ||
     p.flags2 & 0x886015 ||
-    w.objectCells.objects.get(u.id) !== p ||
     p.h !== terrainPointHeight(w.land, p)
   )
     return false
@@ -1698,7 +1704,16 @@ export function stepLiveWildShore(w: World, u: Unit, enteredThisTurn: boolean) {
   // 0x4d6167: an unevidenced first phase-zero visit can transition to state 5/6.
   // After the first owned substate-3 visit, both cooldown bytes were set to 16;
   // the largest subsequent pre-switch decrement is one, so they cannot preempt.
-  if (entering ? !enteredThisTurn || !(counter & 15) : p.timer < 0 || p.timer >= 64) return false
+  if (entering ? !visits?.entered.has(p) || !(counter & 15) : p.timer < 0 || p.timer >= 64)
+    return false
+
+  // The first scan can create the person before ordinary cell reconciliation.
+  // Publish only its new, admitted record, never displacing another owner.
+  const owner = w.objectCells.objects.get(u.id)
+  if (owner !== p) {
+    if (owner || !entering || !visits?.created.has(p) || p.flags2 & 0x20000) return false
+    registerLivePerson(w, p)
+  }
 
   p.counter = counter
   const animation = (_person: StatefulPerson, object: number) =>
