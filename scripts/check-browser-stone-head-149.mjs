@@ -71,7 +71,8 @@ async function render() {
   })
 }
 async function installSnapshots() {
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
+    globalThis.totemRoute = await import('/scripts/browser-stone-head-149.mjs')
     window.__totemDigest = async text =>
       Array.from(
         new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
@@ -94,8 +95,8 @@ async function installSnapshots() {
         return item === undefined ? { type: 'undefined' } : item
       })
     window.__totemContinuity = w => {
-      // Menu pause and renderer lighting are not saved-game progress. Preserve every
-      // actor/order, head/work, reward, RNG and campaign field relevant to this route.
+      // Units include the numbered groups and previous-order selection snapshot.
+      // Compare both the store's exact reconstruction and the player-facing resume.
       const keys = [
         'turn',
         'time',
@@ -104,6 +105,10 @@ async function installSnapshots() {
         'cosmeticRandom',
         'nextId',
         'effectCounter',
+        'status',
+        'outcome',
+        'paused',
+        'worshipAcquisition',
         'selected',
         'units',
         'vehicles',
@@ -277,7 +282,8 @@ async function persistedCheckpoint() {
       const row = await new Promise((resolve, reject) => {
         const transaction = database.transaction('checkpoints', 'readonly'),
           request = transaction.objectStore('checkpoints').get('latest')
-        transaction.onabort = () => reject(transaction.error ?? new Error('Checkpoint read aborted'))
+        transaction.onabort = () =>
+          reject(transaction.error ?? new Error('Checkpoint read aborted'))
         transaction.oncomplete = () => resolve(request.result)
       })
       if (
@@ -299,8 +305,12 @@ async function checkpoint(name, heading, label) {
   await render()
   const before = await continuity(),
     beforeState = await state()
+  const expectedResumeSha256 = await page.evaluate(async () => {
+    const expected = globalThis.totemRoute.expectedResume(globalThis.testScene.world)
+    return globalThis.__totemDigest(globalThis.__totemContinuity(expected))
+  })
   const previousWorld = await page.evaluateHandle(() => window.testStore.getWorld())
-  let persisted
+  let persisted, observer, publications
   try {
     const menu = page.getByRole('dialog', { name: 'Game menu', exact: true }),
       savePanel = menu.getByRole('region', { name: 'Save Game', exact: true }),
@@ -314,13 +324,26 @@ async function checkpoint(name, heading, label) {
     await savePanel.getByRole('button', { name: 'Save checkpoint', exact: true }).click()
     await saveCommitted.waitFor()
     persisted = await persistedCheckpoint()
-    report.actions.push({ label: label + '-persisted-readback', beforeSha256: before, ...persisted })
+    report.actions.push({
+      label: label + '-persisted-readback',
+      beforeSha256: before,
+      ...persisted,
+    })
     save()
-    assert.equal(persisted.sha256, before, 'Persisted checkpoint differs from current route progress')
+    assert.equal(
+      persisted.sha256,
+      before,
+      'Persisted checkpoint differs from current route progress'
+    )
     await menu.getByRole('button', { name: 'Back', exact: true }).click()
     await menu.getByRole('button', { name: 'Load Game', exact: true }).click()
-    await menu.getByRole('region', { name: 'Load Game', exact: true })
-      .getByRole('button', { name: 'Load checkpoint', exact: true }).click()
+    observer = await page.evaluateHandle(() =>
+      globalThis.totemRoute.watchLoad(globalThis.testStore, globalThis.__totemContinuity)
+    )
+    await menu
+      .getByRole('region', { name: 'Load Game', exact: true })
+      .getByRole('button', { name: 'Load checkpoint', exact: true })
+      .click()
     await page.waitForFunction(prior => window.testStore.getWorld() !== prior, previousWorld)
     await bindGame(page)
     await page.evaluate(prior => {
@@ -328,7 +351,20 @@ async function checkpoint(name, heading, label) {
       if (world === prior || window.testScene.world !== world)
         throw new Error('Load did not bind a distinct restored World')
     }, previousWorld)
+    publications = await observer.evaluate(async watch => {
+      if (!watch.isCurrent()) throw new Error('Load published a different World')
+      return Promise.all(
+        watch.publications.map(async ({ serialized, ...entry }) => ({
+          ...entry,
+          sha256: await globalThis.__totemDigest(serialized),
+        }))
+      )
+    })
   } finally {
+    if (observer) {
+      await observer.evaluate(watch => watch.stop())
+      await observer.dispose()
+    }
     await previousWorld.dispose()
   }
   await hold()
@@ -341,6 +377,8 @@ async function checkpoint(name, heading, label) {
     label,
     beforeSha256: before,
     afterSha256: after,
+    expectedResumeSha256,
+    publications,
     saveCommitted: true,
     persisted,
     distinctRestoredWorld: true,
@@ -348,9 +386,18 @@ async function checkpoint(name, heading, label) {
     after: afterState,
   })
   save()
+  const common = { sameWorld: true, turn: beforeState.turn, paused: false }
+  assert.deepEqual(
+    publications,
+    [
+      { ...common, selected: beforeState.selected, sha256: before },
+      { ...common, selected: [], sha256: expectedResumeSha256 },
+    ],
+    'Expected exact restoration before the player-facing resume'
+  )
   assert.equal(
     after,
-    before,
+    expectedResumeSha256,
     'Checkpoint changed actors/orders, work, RNG, rewards or campaign progress'
   )
   await inspect(name, heading, label + '-restored')
@@ -359,11 +406,12 @@ async function checkpoint(name, heading, label) {
 
 // Only ordinary ticks advance the live world. Each batch is compared with a
 // read-only clone receiving the same ticks without the model149 selector calls.
-async function until(kind, limit, label) {
+async function until(condition, limit, label, target) {
   let total = 0
+  const departed = []
   while (total < limit) {
     const result = await page.evaluate(
-      async ({ kind, count, boatId, partyIds }) => {
+      async ({ kind, count, boatId, partyIds, goal }) => {
         const w = window.testScene.world,
           { tick } = await import('/app/model.ts'),
           { stoneHead149Model } = await import('/app/stone-head-149-model.ts'),
@@ -375,36 +423,43 @@ async function until(kind, limit, label) {
           throw new Error('Normal ticks require unpaused owned RAF')
         const people = () =>
           partyIds.map(id => w.units.find(u => u.id === id && u.hp > 0 && u.team === 'blue'))
-        const inIsland = u => {
-          const x = Math.round((u.x + 8) * 256) & 65535,
-            y = Math.round((-u.z - 8) * 256) & 65535
-          return !!window.__totemRootIsland?.[(y >>> 9) * 128 + (x >>> 9)]
-        }
+        const route = globalThis.totemRoute,
+          island = globalThis.totemIsland
+        const aboard = () =>
+          people().every(u => u && u.native?.vehicle === boatId && boat.passengers.includes(u.id))
         const ready = () => {
-          if (kind === 'boarded')
-            return people().every(
-              u => u && u.native?.vehicle === boatId && boat.passengers.includes(u.id)
-            )
+          if (kind === 'embark') return w.turn === goal
+          if (kind === 'boarded') return aboard()
+          // Turn inland within one map-cell diagonal of the actual open-water order.
+          if (kind === 'offshore') return aboard() && route.nearOrder(boat, goal)
           if (kind === 'landed')
             return (
-              people().every(u => u && !u.native?.vehicle && inIsland(u)) &&
-              boat.passengers.length === 0
+              route.landed(island, boat, people()) &&
+              !w.units.some(u => u.hp > 0 && u.team === 'green' && route.onIsland(island, u))
             )
           if (kind === 'working') return root.work > 0 && root.followers >= 2 && root.uses === 0
           if (kind === 'reward') return root.uses === 1 && w.shrines.some(s => s.id === 72)
           throw new Error('Unknown normal-route condition')
         }
+        const departures = []
+        const snapshot = () => route.boatSnapshot(w, island, boat, people())
         let ticks = 0
         while (!ready() && ticks < count && w.status === 'playing' && people().every(Boolean)) {
           tick(control, 1 / 12)
           for (const shrine of w.shrines) stoneHead149Model(shrine, 10)
+          const before = kind === 'landed' ? snapshot() : null
           tick(w, 1 / 12)
+          if (before && before.count !== boat.passengerCount) {
+            const after = snapshot()
+            departures.push({ before, after, ids: route.departingCrew(before, after) })
+          }
           ticks++
         }
         const live = serialize(w),
           expected = serialize(control)
         return {
           ready: ready(),
+          departures,
           ticks,
           equivalent: live === expected,
           liveSha256: await window.__totemDigest(live),
@@ -423,7 +478,7 @@ async function until(kind, limit, label) {
           randomState: w.randomState,
         }
       },
-      { kind, count: Math.min(32, limit - total), boatId, partyIds }
+      { kind: condition, count: Math.min(32, limit - total), boatId, partyIds, goal: target }
     )
     total += result.ticks
     report.progress.push({ label, total, ...result })
@@ -438,7 +493,15 @@ async function until(kind, limit, label) {
     assert.equal(result.alive, true, 'An authored route follower was lost during ' + label)
     await page.evaluate(() => window.testStore.update())
     await render()
-    if (result.ready) return state()
+    for (const departure of result.departures) departed.push(...departure.ids)
+    if (result.ready) {
+      if (condition === 'landed')
+        assert.deepEqual(
+          departed.toSorted((a, b) => a - b),
+          partyIds.toSorted((a, b) => a - b)
+        )
+      return state()
+    }
     if (!result.ticks) break
   }
   throw new Error('NORMAL_ROUTE_TIMEOUT: ' + label + ' after ' + total + ' turns')
@@ -464,6 +527,12 @@ async function pointerEvidence(point) {
       },
     }
   }, point)
+}
+
+async function selectWarriors() {
+  await page
+    .getByRole('button', { name: 'Select warrior', exact: true })
+    .click({ modifiers: ['Control'] })
 }
 
 async function boatPoint() {
@@ -495,76 +564,36 @@ async function boatPoint() {
     throw new Error('No unoccluded authored Boat pointer hit')
   }, boatId)
 }
-async function landingPoint() {
-  const candidates = await page.evaluate(async boatId => {
-    const w = window.testScene.world,
-      root = w.shrines.find(s => s.id === 71),
-      boat = w.vehicles.find(v => v.id === boatId),
-      { nativePosition, browserPosition } = await import('/app/model.ts'),
-      { vehicleCanDisembark } = await import('/app/vehicle-routing.ts'),
-      { liveVehicleCellObjects } = await import('/app/live-vehicles.ts'),
-      rules = (await import('/app/original-rules.json')).default,
-      n = nativePosition(w, root),
-      start = ((n.y & 65535) >>> 9) * 128 + ((n.x & 65535) >>> 9),
-      seen = new Uint8Array(16384),
-      queue = [start]
-    seen[start] = 1
-    for (let i = 0; i < queue.length; i++) {
-      const cell = queue[i],
-        x = cell & 127,
-        y = cell >>> 7
-      for (const [dx, dy] of [
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-      ]) {
-        const next = ((y + dy + 128) & 127) * 128 + ((x + dx + 128) & 127)
-        if (!seen[next] && rules.terrainCategoryFlags[w.land.categories[next] & 15] & 1) {
-          seen[next] = 1
-          queue.push(next)
-        }
-      }
-    }
-    window.__totemRootIsland = seen
-    const land = {
-        flags: w.land.flags,
-        categories: w.land.categories,
-        cellObjects: cell => liveVehicleCellObjects(w, cell),
-      },
-      wrap = value => ((((value + 128) % 256) + 256) % 256) - 128,
-      result = []
-    for (const cell of queue) {
-      const point = { x: (cell % 128) * 512 + 256, y: (cell >>> 7) * 512 + 256 }
-      if (!vehicleCanDisembark(land, boat, point)) continue
-      const target = browserPosition(point)
-      result.push({
-        target,
-        cell,
-        distance: Math.hypot(wrap(target.x - root.x), wrap(target.z - root.z)),
-      })
-    }
-    return result.sort((a, b) => a.distance - b.distance).slice(0, 24)
-  }, boatId)
-  report.actions.push({ label: 'source-derived-root-island-landings', candidates })
-  save()
-  assert.ok(candidates.length, 'No legal Boat landing on the root Totem island')
-  for (const candidate of candidates) {
-    await page.evaluate(target => window.testScene.focus(target), candidate.target)
+async function ferryPoint(atSea) {
+  const candidates = await page.evaluate(
+    ({ boatId, offshore }) => {
+      const w = window.testScene.world,
+        root = w.shrines.find(s => s.id === 71),
+        boat = w.vehicles.find(v => v.id === boatId)
+      // Approach the east side by sea. A direct inland order from the starting
+      // coast brings the party into combat before it can regroup.
+      if (offshore) return [{ target: { x: root.x + 10, z: root.z - 6 } }]
+      const island = globalThis.totemRoute.rootIsland(w, boat, root)
+      globalThis.totemIsland = island
+      return island.candidates.slice(0, 24)
+    },
+    { boatId, offshore: atSea }
+  )
+  if (!atSea) {
+    report.actions.push({ label: 'source-derived-root-island-landings', candidates })
+    save()
+    assert.ok(candidates.length, 'No legal Boat landing adjoining the root Totem island')
+  }
+  for (const destination of candidates) {
+    await page.evaluate(target => window.testScene.focus(target), destination.target)
     await render()
     const point = await page.evaluate(
-      async ({ candidate, boatId }) => {
+      async ({ candidate, boatId, offshore }) => {
         const scene = window.testScene,
           w = scene.world,
           boat = w.vehicles.find(v => v.id === boatId),
           { nativePosition, supportsFollower } = await import('/app/model.ts'),
-          { vehicleCanDisembark } = await import('/app/vehicle-routing.ts'),
-          { liveVehicleCellObjects } = await import('/app/live-vehicles.ts'),
-          land = {
-            flags: w.land.flags,
-            categories: w.land.categories,
-            cellObjects: cell => liveVehicleCellObjects(w, cell),
-          },
+          route = globalThis.totemRoute,
           rect = scene.container.getBoundingClientRect()
         for (const radius of [0, 0.25, 0.5, 0.75])
           for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 4) {
@@ -574,8 +603,8 @@ async function landingPoint() {
               },
               projected = scene.screen(target),
               event = {
-                clientX: rect.left + ((projected.x + 1) * rect.width) / 2,
-                clientY: rect.top + ((1 - projected.y) * rect.height) / 2,
+                clientX: Math.round(rect.left + ((projected.x + 1) * rect.width) / 2),
+                clientY: Math.round(rect.top + ((1 - projected.y) * rect.height) / 2),
               }
             if (
               document.elementFromPoint(event.clientX, event.clientY) !==
@@ -587,11 +616,14 @@ async function landingPoint() {
             const picked = scene.pick(event)
             if (!picked || Math.hypot(picked.x - target.x, picked.z - target.z) > 1) continue
             const n = nativePosition(w, picked),
-              cell = ((n.y & 65535) >>> 9) * 128 + ((n.x & 65535) >>> 9)
+              cell = route.cellIndex(n)
             if (
-              window.__totemRootIsland[cell] &&
-              supportsFollower(w, picked) &&
-              vehicleCanDisembark(land, boat, n)
+              offshore
+                ? route.openWater(w, boat, n)
+                : cell === candidate.cell &&
+                  globalThis.totemIsland.ground[cell] &&
+                  globalThis.totemIsland.shore.get(candidate.coast) === cell &&
+                  supportsFollower(w, picked)
             )
               return {
                 x: event.clientX,
@@ -603,11 +635,65 @@ async function landingPoint() {
           }
         return null
       },
-      { candidate, boatId }
+      { candidate: destination, boatId, offshore: atSea }
     )
     if (point) return point
   }
-  throw new Error('No unoccluded legal landing pointer hit on the root island')
+  throw new Error(
+    atSea
+      ? 'No unoccluded open-water hit'
+      : 'No unoccluded legal landing pointer hit on the root island'
+  )
+}
+
+async function ferryOrder(offshore) {
+  const point = await ferryPoint(offshore),
+    before = await state()
+  assert.ok(partyIds.every(id => before.boat.passengers.includes(id)))
+  assert.equal(before.boat.passengerCount, partyIds.length)
+  await page.evaluate(async () => {
+    const scene = window.testScene,
+      { nativePosition } = await import('/app/model.ts')
+    globalThis.totemHits = []
+    for (const type of ['pointerdown', 'pointerup']) {
+      document.addEventListener(
+        type,
+        event => {
+          const picked = scene.pick(event)
+          globalThis.totemHits.push({
+            type,
+            canvas: event.target === scene.renderer.domElement,
+            cell: picked && globalThis.totemRoute.cellIndex(nativePosition(scene.world, picked)),
+          })
+        },
+        { capture: true, once: true }
+      )
+    }
+  })
+  await page.mouse.click(point.x, point.y)
+  const after = await state(),
+    driver = after.units.find(u => u.id === before.boat.passengers[0]),
+    hits = await page.evaluate(() => globalThis.totemHits)
+  report.actions.push({
+    label: offshore ? 'actual-offshore-click' : 'actual-Boat-landing-click',
+    point,
+    hits,
+    before,
+    after,
+  })
+  save()
+  assert.deepEqual(
+    hits,
+    ['pointerdown', 'pointerup'].map(type => ({ type, canvas: true, cell: point.cell }))
+  )
+  assert.equal(after.turn, before.turn)
+  assert.equal(driver?.order?.model, 3, 'NORMAL_FERRY_DISPATCH_REJECTED: ' + after.message)
+  assert.equal(driver.command, 3)
+  assert.equal(
+    ((driver.order.b & 65535) >>> 9) * 128 + ((driver.order.a & 65535) >>> 9),
+    point.cell
+  )
+  return { turn: before.turn, order: driver.order }
 }
 
 async function inspect(name, heading, label) {
@@ -773,26 +859,28 @@ try {
     assert.deepEqual(cleared.selected, [], 'Escape must clear the existing selection')
     assert.equal(cleared.turn, before.turn, 'Selection must not advance gameplay')
     // Mission10 authors four Blue model3 warriors; all fit the original Boat.
-    await page
-      .getByRole('button', { name: 'Select warrior', exact: true })
-      .click({ modifiers: ['Control'] })
+    await selectWarriors()
     partyIds = await page.evaluate(() => [...window.testScene.world.selected])
     const selected = await state()
     report.actions.push({ label: 'intended-Warrior-party', intended, selected })
     save()
     assert.deepEqual(
-      [...partyIds].sort((a, b) => a - b),
-      [...intended].sort((a, b) => a - b)
+      partyIds.toSorted((a, b) => a - b),
+      intended.toSorted((a, b) => a - b)
     )
     assert.equal(selected.turn, before.turn, 'Party proof must precede acceleration')
-    assert.ok(
-      partyIds.length >= 2 && partyIds.length <= 5,
-      'Select at least two authored followers within Boat capacity'
-    )
+    assert.equal(partyIds.length, 4, 'Select all four authored Warriors within Boat capacity')
     assert.ok(selected.units.every(u => u.team === 'blue' && u.kind === 'warrior' && u.hp > 0))
     return selected
   })
   await stage('normal-Boat-boarding-dispatch', async () => {
+    // openGame returns at different turns on different machines. Issue the
+    // normal boarding order ten game seconds in, without resetting clocks or RNG.
+    const boardingTurn = 120
+    assert.ok(initial.turn <= boardingTurn, 'Missed the ten-second boarding turn')
+    const dispatch = await until('embark', boardingTurn, 'reach boarding turn', boardingTurn)
+    assert.equal(dispatch.turn, boardingTurn)
+    assert.deepEqual(dispatch.selected, partyIds)
     const point = await boatPoint(),
       before = await state(),
       pointer = await pointerEvidence(point)
@@ -810,29 +898,47 @@ try {
       after.units.filter(u => u.order?.model === 22 && u.order.a === boatId).length >= 2,
       'NORMAL_BOARDING_DISPATCH_REJECTED: ' + after.message
     )
-    return until('boarded', 2048, 'authored followers board the provided Boat')
+    return until(
+      'boarded',
+      2048 - (boardingTurn - initial.turn),
+      'authored followers board the provided Boat'
+    )
   })
   await stage('normal-Boat-crossing-and-landing', async () => {
-    const point = await landingPoint(),
-      before = await state()
-    assert.ok(partyIds.every(id => before.boat.passengers.includes(id)))
-    await page.mouse.click(point.x, point.y)
-    const after = await state(),
-      driver = after.units.find(u => u.id === before.boat.passengers[0])
-    report.actions.push({ label: 'actual-Boat-landing-click', point, before, after })
-    save()
-    assert.equal(after.turn, before.turn)
-    assert.equal(driver?.order?.model, 3, 'NORMAL_FERRY_DISPATCH_REJECTED: ' + after.message)
-    assert.equal(driver.command, 3)
-    return until('landed', 4096, 'ordinary crossing and disembark on root island')
+    const water = await ferryOrder(true)
+    const approach = await until(
+      'offshore',
+      4096,
+      'sail offshore with the complete party',
+      water.order
+    )
+    const spent = approach.turn - water.turn
+    assert.ok(spent > 0 && spent < 4096)
+    await ferryOrder(false)
+    return until('landed', 4096 - spent, 'ordinary crossing and disembark on root island')
   })
   await stage('normal-root71-worship-dispatch', async () => {
+    // The defenders interrupt selection. Escape with an empty selection opens
+    // the menu, so clear only a remaining partial selection before regrouping.
+    const arrival = await state()
+    if (!partyIds.every(id => arrival.selected.includes(id))) {
+      if (arrival.selected.length) await page.keyboard.press('Escape')
+      assert.deepEqual((await state()).selected, [])
+      await selectWarriors()
+    }
+    const regrouped = await state()
+    report.actions.push({ label: 'regroup-after-landing', arrival, regrouped })
+    save()
+    assert.equal(regrouped.turn, arrival.turn)
+    assert.deepEqual(
+      regrouped.selected.toSorted((a, b) => a - b),
+      partyIds.toSorted((a, b) => a - b)
+    )
     const root = await inspect('Totem Pole', 0, 'root-before-worship'),
       before = await state(),
       pointer = await pointerEvidence(root.pick),
       rootOrder = u =>
-        partyIds.includes(u.id) &&
-        (u.work === 71 || (u.order?.model === 27 && u.order.a === 71))
+        partyIds.includes(u.id) && (u.work === 71 || (u.order?.model === 27 && u.order.a === 71))
     assert.ok(partyIds.every(id => before.selected.includes(id)))
     assert.equal(pointer.canvas, true)
     assert.equal(pointer.person, null)
