@@ -1,4 +1,6 @@
 import { openCampaignFromMainMenu } from '../browser-new-game.mjs'
+import { settleOpeningMessages } from '../browser-game.mjs'
+import { waitForPauseStartup, skipPauseIntroduction } from './original-pause-checkpoint-recovery.mjs'
 import assert from 'node:assert/strict'
 import {resolve} from 'node:path'
 import {writeFileSync} from 'node:fs'
@@ -12,8 +14,9 @@ export default async function({page,context,root,output,receipt}) {
  await button('Options').click();await button('Sound').click();await page.locator('[data-original-options][data-art-ready="true"]').waitFor();await button('Back').click()
  await openCampaignFromMainMenu(page);await button('Start Mission 1').click();await bindGame(page)
  const guard=page.getByRole('button',{name:'Continue anyway',exact:false});if(await guard.isVisible())await guard.click()
- await page.waitForFunction(()=>window.testStore.getWorld().flyby.flags&1||!window.testStore.getWorld().inputMask)
- await page.evaluate(()=>document.querySelector('.skip-introduction')?.click());await page.waitForFunction(()=>!window.testStore.getWorld().inputMask)
+ if(await waitForPauseStartup(page)==='skip')await skipPauseIntroduction(page)
+ await settleOpeningMessages(page)
+ await page.waitForFunction(()=>!window.testStore.getWorld().inputMask)
  await button('Game settings').click();await button('Options').click();await button('Sound').click()
  const options=page.locator('[data-original-options][data-art-ready="true"]');await options.waitFor()
  await page.setViewportSize({width,height})
