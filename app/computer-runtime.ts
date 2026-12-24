@@ -2766,7 +2766,7 @@ export function stepComputerTasks(w: World, tribe: number) {
             return shaman.id
           },
           markerSpell: () => castAttackMarkerSpell(w, tribe, task, staging),
-          taskSpell: () => castAttackTaskSpell(w, tribe, index, staging),
+          taskSpell: shaman ? () => castAttackTaskSpell(w, tribe, index, staging) : undefined,
           select: (model, count, destination) => {
             let recruitmentOrigin = destination
             if (w.outcome.level === 3) {
