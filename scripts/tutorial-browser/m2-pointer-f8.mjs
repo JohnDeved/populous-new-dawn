@@ -180,9 +180,10 @@ export function m2SummaryPointerReady(serial) {
     scene.world.messages.slots[sample.message - 1]?.serial === serial
 }
 
-export function m2SummarySettled() {
+export function m2SummarySettled(readDetails = false) {
   const message = window.testStore.getWorld().messages.slots.find(entry => entry?.stringId === 641)
   if (!message || !(message.flags & 0x40000) || (message.flags & 0x20000)) return false
+  if (!readDetails) return true
   const details = document.querySelector(`.campaign-messages details[data-message-serial="${message.serial}"]`)
   return details && { serial: message.serial, open: details.open === true }
 }
@@ -240,7 +241,7 @@ export async function m2PausedSummaryPoint({ serial, turn }) {
 export async function openM2AuthoredMessage(page, pausedMessage) {
   // The first bounce (0x80000) can expose the summary while it still moves.
   // Opening it now pauses motion before the required settled frame.
-  const { serial, open } = await readM2WhenReady(page, m2SummarySettled)
+  const { serial, open } = await readM2WhenReady(page, m2SummarySettled, true)
   if (pausedMessage) assert.equal(serial, pausedMessage.serial, 'Keep the original paused message')
   const detail = page.locator(`.campaign-messages details[data-message-serial="${serial}"]`)
   // Click already waits for visible/actionable summary; the predicate below also
@@ -431,9 +432,9 @@ export default async function runM2Functional({ browser, url, output, fixture, c
     await desktopNotice.waitFor({ state: 'hidden' })
     report.compactNoticeDismissed = true
     stage('compact-admitted')
-    // Keep the compact episode at the admitted size through feedback and
-    // settings. Other episodes still need their desktop pointer coordinates.
-    if (!compactMessages) await page.setViewportSize(admissionViewport)
+    // Both diagnostic episodes exercise compact controls first. The pointer
+    // and campaign callback episodes still need their desktop coordinates.
+    if (!compactMessages && !pickingPaths) await page.setViewportSize(admissionViewport)
     // An open authored box owns pause and blocks world input. Witness its real
     // visible text first, then close it before establishing the input baseline.
     report.authoredMessageReady = await openM2AuthoredMessage(page)
@@ -508,10 +509,12 @@ export default async function runM2Functional({ browser, url, output, fixture, c
     stage('paused-baseline')
     assert.equal(report.before.level, 2)
     assert.match(report.before.webgl, /WebGL 2/)
-    if (compactBudget) {
+    if (compactMessages || pickingPaths) {
       assert.deepEqual(report.before.viewport, [640, 480], 'Keep the admitted compact viewport')
       assert.equal(report.before.sameScene, true)
       assert.equal(report.before.turn, report.pausedAuthoredMessage.turn)
+    }
+    if (compactBudget) {
       assert.equal(report.before.paused, true, 'Compact layout exercise must begin from a real paused baseline')
       compactBudget.enterExercise()
     }
@@ -531,6 +534,7 @@ export default async function runM2Functional({ browser, url, output, fixture, c
       report.after = await observe()
       assertM2Input(report.before, report.after)
       assert.equal(report.after.paused, true)
+      stage('compact-world-preserved')
       compactBudget.finish()
     } else {
       const graph = page.locator('.fps-graph')

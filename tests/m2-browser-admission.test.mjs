@@ -299,7 +299,7 @@ test('reopening 641 waits out the rebound before the summary click pauses motion
   const settled = runInNewContext(`(${m2SummarySettled})`, f)
   let clicks = 0, disposed = 0
   const witness = await openM2AuthoredMessage({
-    evaluate: async predicate => predicate === m2SummarySettled ? settled() : f.ready(),
+    evaluate: async (predicate, arg) => predicate === m2SummarySettled ? settled(arg) : f.ready(),
     async waitForFunction(predicate, text) {
       if (predicate === m2SummarySettled) {
         assert.equal(clicks, 0)
@@ -307,8 +307,9 @@ test('reopening 641 waits out the rebound before the summary click pauses motion
         f.message.flags = 0xe0050
         assert.equal(settled(), false, 'a pending popup still owns admission')
         f.message.flags = 0xc0050
-        assert.deepEqual({ ...settled() }, { open: false, serial: 7 })
-        return { jsonValue: settled, dispose() { disposed++ } }
+        assert.equal(settled(), true, 'the notification tab caller gets the same boolean predicate')
+        assert.deepEqual({ ...settled(text) }, { open: false, serial: 7 })
+        return { jsonValue: () => settled(text), dispose() { disposed++ } }
       }
       assert.equal(predicate, m2AuthoredMessageReady)
       assert.equal(text, f.expectedText)
@@ -317,7 +318,7 @@ test('reopening 641 waits out the rebound before the summary click pauses motion
       return { jsonValue: f.ready, dispose() { disposed++ } }
     },
     locator: () => ({ locator: () => ({ click: async () => {
-      assert.deepEqual({ ...settled() }, { open: false, serial: 7 })
+      assert.deepEqual({ ...settled(true) }, { open: false, serial: 7 })
       clicks++
       f.paragraph.visible = false
       f.details.open = f.scene.messageModal = f.world.paused = true
@@ -335,7 +336,7 @@ test('a settled M2 message uses two direct reads and still rejects a replacement
   const page = {
     async evaluate(predicate, text) {
       calls.push(predicate)
-      if (predicate === m2SummarySettled) return settled()
+      if (predicate === m2SummarySettled) return settled(text)
       assert.equal(text, f.expectedText)
       return f.ready()
     },
@@ -387,7 +388,7 @@ test('only an unobstructed stable paused summary gets a direct mouse click', asy
   const settled = runInNewContext(`(${m2SummarySettled})`, f)
   const page = {
     evaluate: async (predicate, arg) => {
-      if (predicate === m2SummarySettled) return settled()
+      if (predicate === m2SummarySettled) return settled(arg)
       if (predicate === m2PausedSummaryPoint) return target(arg)
       assert.equal(predicate, m2AuthoredMessageReady)
       return f.ready()
@@ -723,7 +724,8 @@ test('default and compact admission reduce only setup viewport, preserving expli
   const source = readFileSync(new URL('../scripts/tutorial-browser/m2-pointer-f8.mjs', import.meta.url), 'utf8')
   assert.match(source, /const admissionViewport = pickingPaths \|\| campaignCallbacks\s*\? \{ width: 1440, height: 1000 \}\s*: \{ width: 1280, height: 720 \}/)
   assert.match(source, /viewport: admissionViewport/)
-  assert.match(source, /await page.setViewportSize\(admissionViewport\)/)
+  assert.match(source, /if \(!compactMessages && !pickingPaths\) await page.setViewportSize\(admissionViewport\)/)
+  assert.match(source, /if \(compactMessages \|\| pickingPaths\) \{\s+assert\.deepEqual\(report.before.viewport, \[640, 480\]/)
   assert.match(source, /scenario,\s*admissionViewport,/)
   for (const size of ['[640, 480]', '[900, 360]', '[1280, 720]', '[1440, 1000]'])
     assert.ok(source.includes(size))
@@ -736,7 +738,7 @@ test('default and compact admission reduce only setup viewport, preserving expli
 test('M2 reopening combines read-only state probes without dropping visible readiness', () => {
   const source = readFileSync(new URL('../scripts/tutorial-browser/m2-pointer-f8.mjs', import.meta.url), 'utf8')
   const helper = source.slice(source.indexOf('export async function openM2AuthoredMessage'), source.indexOf('// Native modal Enter'))
-  assert.match(helper, /const \{ serial, open \} = await readM2WhenReady\(page, m2SummarySettled\)/)
+  assert.match(helper, /const \{ serial, open \} = await readM2WhenReady\(page, m2SummarySettled, true\)/)
   assert.match(m2SummarySettled.toString(), /open: details\.open === true/)
   assert.match(helper, /if \(!open\) \{[\s\S]*?if \(point\) await page.mouse.click\(point.x, point.y\)\s*else await detail.locator\('summary'\).click\(\)/)
   assert.match(helper, /readM2WhenReady\(page, m2AuthoredMessageReady/)

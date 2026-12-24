@@ -6,6 +6,7 @@ import {
   m2DiagnosticLayout,
   m2RectanglesOverlap,
   openM2AuthoredMessage,
+  setCampaignViewport,
 } from './m2-pointer-f8.mjs'
 
 export const compactMessageCases = Object.freeze([
@@ -274,8 +275,7 @@ export async function readCompactFrame(page, turn, diagnostics = false) {
 async function selectHudPreference(page, preference) {
   await closeCampaignForInput(page)
   const button = name => page.getByRole('button', { name, exact: true })
-  // Use the current viewport. The compact cases end at 640×480 and the
-  // independent picking episode already starts at 1440×1000.
+  // Both episodes select the public setting at the admitted 640×480 size.
   await button('Game settings').click()
   await button('Options').click()
   await button('Browser compatibility and help').click()
@@ -405,7 +405,7 @@ export async function checkExpandedPickingPaths({ page, output, stage, report })
       if (scene.fpsGraph) scene.togglePerformance()
       scene.frame = requestAnimationFrame(scene.animate)
     })
-    await page.setViewportSize({ width: 1440, height: 1000 })
+    report.restoredViewport = await setCampaignViewport(page, { width: 1440, height: 1000 })
     for (const detail of openCampaignDetails) {
       await detail.locator('summary').click()
       assert.notEqual(await detail.getAttribute('open'), null, 'Restore each original campaign message')
