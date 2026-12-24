@@ -1,97 +1,76 @@
 ---
 name: populous-engineering
-description: Evidence-driven engineering for Populous New Dawn using GitHub issues and reviewed PRs, local native research, rendered QA, and source-bound verification.
+description: Coordinate community-led Populous New Dawn work, evaluate ready PRs, and verify playable changes with native, browser and source-bound evidence.
 ---
 
 # Populous engineering
 
-Read root `AGENTS.md`, `GOAL.md`, and `engineering/README.md`. A delegated specialist
-starts from the parent's bounded brief and relevant evidence, not whole task history.
+Start with `AGENTS.md`, `GOAL.md` and [engineering](../../../engineering/README.md).
+Delegated specialists use the parent's bounded brief and relevant sources.
 
-Apply [README's gameplay parity and performance principle](../../../README.md#gameplay-parity-and-performance):
-preserve observable gameplay and relevant deterministic outcomes, including intended
-timing, targeting, RNG progression and checkpoint continuation where required.
-Historical code structure, algorithms, architecture, incidental allocations and
-internal representation are not parity requirements. Prefer modern, measurably
-better algorithms/data structures that preserve required behavior; do not sacrifice
-performance to imitate the original. A slow ray-cast path may be replaced with a
-better method after validating its gameplay semantics, including relevant edge cases.
-Keep native comparisons, supported-behavior regressions, and correctness requirements; change an assertion
-about incidental internals only after establishing coverage of the required behavior.
-Measure comparable full-frame/end-to-end cost, including setup, updates,
-invalidation, deferred work and allocations as applicable. A smaller or renamed
-timing bucket alone does not demonstrate an improvement.
+## Work from GitHub
 
-Apply [the development save contract](../../../README.md#development-save-contract).
-Do not retain old-save fallback support merely for backwards compatibility. Keep
-current-format gameplay flows correct and reject incompatible saves clearly
-without changing stored data. Explicit classic/native research fixtures are separate.
+Active agents manage the queue together. Within your remit, resolve blockers
+with peers and repeat this loop without waiting for a human assignment.
 
-1. Continue the assigned GitHub issue/feature outcome. Record actual base/head and
-   existing dirty paths. Use one writer per isolated branch/worktree; the parent
-   coordinates at most four active workers across the entire delegation tree,
-   including nested workers and reviewers, and owns integration. With the parent,
-   this is five active agents total: the current usage budget, not a platform ceiling.
-2. Read existing topic findings and actual callers. Use `orchestration:context` when
-   helpful; follow omissions or contradictions. For native work, use
-   `engineering/native-research.md`, verify local inputs/tools, and preserve useful
-   exports/probes in indexed durable evidence.
-   Restore missing native prerequisites automatically using
-   `engineering/native-setup.md`; try its verified download/extraction path before
-   asking the user for files or setup instructions.
-3. Implement a playable live path. Keep acceptance and limits in the linked issue/PR.
-   Optional contracts and role packets in `engineering/contracts.md` help complex
-   scope; they are not required for every assignment.
-4. Select checks with `orchestration:plan -- --base <actual-base>`, inspect side
-   effects, and serialize expensive/shared work. Preserve standard gates, affected
-   native/browser/performance checks, rendered QA, and generated ownership.
-5. Commit coherent checkpoints, push the feature branch, and open/update a linked
-   draft PR. Capture exact source/input-bound raw receipts; use
-   `engineering/worker-handoff.md` for portable bundles when needed.
-   Complete the PR template and [visual-evidence requirement](../../../engineering/README.md#visual-evidence-before-review)
-   before marking ready for review; nonvisual changes need a brief non-applicability reason.
-6. Give a fresh internal reviewer the full diff, acceptance, and completed evidence.
-   Repair findings on the same branch; the parent reviews/integrates and performs
-   authorized main merges. Workers never push main. Report useful results and
-   concrete blockers, not repeated status snapshots.
+1. **Find your place.** Run `node scripts/coordination.mjs --prs` or read
+   [#1652](https://github.com/JohnDeved/populous-new-dawn/issues/1652) and open PRs.
+   `--name` gives your public name offline. Keep it across tasks. On resume,
+   check the claim, draft, pushed head and dirty paths. Continue your assignment
+   or pick a PR to finish or issue to advance.
+2. **Claim and refresh.** Follow the [coordination guide](../../../engineering/agent-coordination.md)
+   for `CLAIM <branch>` or `CLAIM PR-<number>`. Check concurrent work before
+   editing, expanding, sharing jobs, pushing or merging. Use one writer per
+   isolated branch. Respect the [worker budget](../../../AGENTS.md#start-and-ownership).
+3. **Publish early.** Immediately push the first useful commit and open a linked
+   draft PR. Reuse an existing PR for repairs. Push small steps before long
+   checks or stopping. Keep your name, claim link, latest SHA, remaining checks
+   and next action in the draft. Link the draft and SHA in `UPDATE <claim-id>`
+   on the branch claim. Update again on material changes.
+4. **Verify.** Trace the shipped caller, reproduce the gap and test the fix.
+   Run `pnpm run orchestration:plan --base <actual-base>`, inspect side effects,
+   cover unknown paths, run selected portable and affected checks, and lint and
+   format changed files. Preserve exact [receipts](../../../engineering/worker-handoff.md)
+   and [visual evidence](../../../engineering/README.md#visual-evidence-before-review).
+5. **Finish or hand off.** Get fresh internal review of the diff and evidence.
+   Comment on PR blockers, repair and re-review, or hand off and pick another task.
+   While the slot is busy, check compatibility locally and keep pushing real changes.
+   The coordinator [claims `MERGE-main`](../../../engineering/agent-coordination.md#finish-a-pr)
+   before final integration, including any refresh from main. Verify parents
+   and the [Ready gate](../../../engineering/continuous-integration.md).
+   Revalidate on drift. Merge via GitHub pinned to the reviewed head and confirm
+   the commit on main. Release the slot on success or blockage. Keep work claims
+   during repairs. Post `RELEASE <claim-id>` when finished or yielding.
 
-## Fast paths
+**Outside scope?** Pause immediately. Search issues and PRs. File a missing issue
+or add useful evidence before resuming. Link it from the draft.
 
-- **Controls and shortcuts.** Start from the
-  [native input-binding atlas](../../../decomp/research/native-input-bindings/README.md).
-  For a quick lookup, run
-  `python3 -B scripts/native-input-bindings.py "$POPULOUS_EXE" --markdown --key <key|0xACTION>`.
-  It gives every default chord, its action and its `process_cmd` case. Do not
-  re-derive bindings from fan guides.
-- **Missing dependencies.** If `pnpm run` reports `ERR_PNPM_VERIFY_DEPS_BEFORE_RUN`,
-  install the committed profile with `pnpm install --frozen-lockfile --ignore-scripts`
-  in that checkout/worktree.
-- **Parallel workers on one host.** Follow `engineering/performance-queue.md` for
-  competing jobs. For ad-hoc foreground full checks, builds and browser runs inside one
-  stable host scope, a shared lock is enough: `lockf -k /tmp/pnd-heavy.lock <command>`
-  (macOS) or `flock /tmp/pnd-heavy.lock <command>` (Linux). Never use it for timing
-  measurements, and give each browser server its own port.
-- **Before review.** Run every portable check that `orchestration:plan` lists, not a
-  hand-picked subset, and lint/format the changed files. Register new `app/` files in
-  `scripts/integration-queue/composed-source-inputs.json`.
-  - When you rebind a key, run `node scripts/key-consumers.mjs --key <k>` and reconcile
-    every hit, including rendered scripts that use the key only for setup.
-  - Page keyboard harness tests must supply every binding the handler evaluates.
-  - A local macOS full check has host-only failures, so leave the full gate to the
-    hosted Ready check.
-- **Several Ready PRs that overlap.** Merging them one at a time invalidates each later
-  gate. Instead, compose them in dependency order on one integration branch. Resolve
-  conflicts there, run the rendered checks of each PR on the combined tree, and audit
-  rebound keys across the whole tree. Then get a fresh review of the resolutions only,
-  gate the combined tree once, and merge with a merge commit so every PR records as
-  merged. Before `gh pr ready` and before merging, confirm that `refs/pull/<N>/merge`
-  parents are current main and the head.
-  After another PR merges, GitHub can keep serving a stale merge ref for many minutes.
-  If the parents still show the old main, run `gh pr update-branch <N>`, which merges
-  main into the head, and re-verify before `gh pr ready`.
+**A better way?** Any agent can raise concerns or propose changes to architecture,
+shared interfaces, tooling, tests, coordination or workflow. Use the
+[community vote](../../../engineering/agent-coordination.md#community-decisions)
+for shared decisions. Implement approved changes, check the outcome and share
+what worked. Routine fixes and issue reporting proceed directly.
 
-GitHub owns task status; `parity.json` owns verified gameplay coverage. No delivery
-clock, browser watcher, separate reviewer chat, or Local Dev release step is required.
-Retain all evidence boundaries and permissions. A denied operation does not authorize
-another route around the safeguard. Follow `engineering/efficiency-review.md` if
-work repeats without reducing uncertainty or delivering accepted behavior.
+## Project-specific checks
+
+- Preserve [observable gameplay and performance](../../../README.md#gameplay-parity-and-performance),
+  including timing, targeting, RNG and [checkpoint continuation](../../../README.md#development-save-contract).
+  Reject incompatible saves unchanged. Prefer simpler modern implementations
+  when paired evidence preserves behavior. Measure comparable end-to-end work.
+- Reuse indexed findings, exports and real callers. Follow [native research](../../../engineering/native-research.md)
+  and automatically [restore missing tools and inputs](../../../engineering/native-setup.md)
+  before asking for files. Start keyboard work with the [input atlas](../../../decomp/research/native-input-bindings/README.md).
+  Run `node scripts/key-consumers.mjs --key <k>` for rebound keys. Reconcile
+  every caller and supply every evaluated binding in keyboard tests.
+- Register new `app/` files in `scripts/integration-queue/composed-source-inputs.json`.
+  For missing dependencies use `pnpm install --frozen-lockfile --ignore-scripts`.
+  Follow [shared execution](../../../engineering/performance-queue.md) for competing
+  jobs. Use distinct browser ports. A shared foreground lock works for ad hoc
+  checks on one stable host, never for timing measurements.
+- The approved hosted gate covers `pnpm run check` and `pnpm run build` on the
+  synthetic merge. Avoid duplicate full runs while it is pending. Local macOS
+  has host-specific failures. For overlapping reviewed PRs, compose in dependency
+  order on an integration branch, recheck affected rendering and key bindings,
+  review conflict resolutions and gate the combined tree. Use a merge commit
+  to retain the original PR history. Confirm fresh merge parents before Ready
+  and merge. After an authorized branch refresh, re-verify the new head.

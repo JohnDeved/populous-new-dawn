@@ -26,9 +26,14 @@ removed and only the debugging pipe is enabled. No unsafe SwiftShader opt-in is
 passed. Rendering may use the browser's built-in CPU fallback.
 
 The harness checks HTTP readiness, then visible mission UI and actual attached game
-canvas/state. It does not wait for networkidle. The normal mission button and Skip
-Introduction controls start the game. Reading test references is observation, not
-world/tick injection. `mission.png` and `receipt.json` contain actual output and
+canvas/state. It does not wait for networkidle. The default smoke starts the
+requested mission through the menu, settles opening notices, and requires at
+least one further simulation turn on the same live, unpaused battlefield.
+`result.entryTurn` and `result.turn` record those observations.
+`result.introduction` records the serials of notices closed before the introduction
+finished and whether the harness clicked Skip. A click alone cannot prove the
+camera finished. No world writes or artificial clock steps are used.
+`mission.png` and `receipt.json` contain actual output and
 source commit/tree, tracked-diff and untracked-content fingerprints, browser version,
 renderer, console diagnostics,
 and pass/fail. `server.log` records build diagnostics. Failure captures are best
@@ -42,6 +47,15 @@ async export receives `{ browser, context, page, url, root, output, openMission,
 receipt, signal }`. Honor cancellation and keep all asynchronous work awaited.
 Scenario-created additional contexts must remain isolated and owned by this run.
 Label manipulated fixtures explicitly; they cannot prove natural gameplay.
+
+`openMission(level)` closes only notices that block the introduction, using
+Enter to keep their tabs available. Some missions begin with input unlocked
+and then start a flyby. The helper waits for that introduction, operates the
+visible Skip control at most once, and waits for input to unlock even if a
+notice pauses the final camera movement. All these steps share one 45-second
+budget. Use `openMission(level, { settleMessages: true })` for scenarios that
+also need notices at input release closed. To inspect an opening notice before
+the camera starts, select the mission directly and use `bindGame` instead.
 
 A startup screenshot is not campaign completion, full regression acceptance, or
 performance parity. CPU/SwiftShader timings must not be compared as equivalent to
@@ -427,6 +441,33 @@ is an existing successful two-image example, not evidence for a new head. Do not
 repost those images to test this procedure. Reuse already published asset URLs
 when appropriate within the same repository. Avoid private Library URLs,
 unofficial upload endpoints, duplicate evidence commits and release spam.
+
+### Review images on a separate branch
+
+[Community decision #1663](https://github.com/JohnDeved/populous-new-dawn/issues/1663#issuecomment-8020613593).
+When the supported attachment operation is unavailable, record the reason
+and check the PR for partial success. Proceed only with independent permission
+to publish these images on this public repository, comment on the PR and
+push a separate `review-media` branch. A restriction to a feature branch or a
+denial of publication still applies. Never change credentials or use unofficial
+upload endpoints. Keep the PR draft if any step is blocked.
+
+1. Inspect and caption the actual captures as above. Pick the smallest useful
+   set of PNGs (at most 4 MiB of new images per PR). Exclude logs, unrelated
+   details and private information. Reuse an existing verified URL when possible.
+2. Claim `review-media` in [#1652](https://github.com/JohnDeved/populous-new-dawn/issues/1652).
+   Verify the push will trigger no workflow or deployment. Use an isolated
+   checkout of its latest tip, or an empty orphan branch on first use. Stage
+   only new images named by full SHA-256, e.g. `<digest>.png`. Inspect the
+   staged paths and digests, commit once and push normally. On a race,
+   recheck the claim and remote contents. Never force, merge into development
+   or main, or open a PR from this branch. Confirm the remote SHA and release.
+3. Embed each image in the PR with full commit and digest in its URL:
+   `https://raw.githubusercontent.com/JohnDeved/populous-new-dawn/<commit>/<digest>.png`.
+   Include the tested source separately. Read back the comment and inspect
+   GitHub's rendered images. Fetch each public URL without credentials and
+   compare with the inspected local PNG using `cmp`. Link the verified comment
+   in the PR. Retain the branch so the links stay usable.
 
 ## Early-mission real-clock journey
 
