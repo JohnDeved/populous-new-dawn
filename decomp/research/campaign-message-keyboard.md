@@ -159,6 +159,26 @@ The input frame `004aa4e0` skips the whole block from `004aa53f` to `004aa6ed` w
   activation. Enter from any other focused control closes the box, and Enter/Space are
   refused for those controls. An auto-open also blurs a stale strip summary.
 
+## Enter on a closed summary (#1724)
+
+The browser can leave keyboard focus on a summary after a player closes a notice.
+Before the next activation there is no open box, so the modal rule above does
+not apply. On `6776acbf` both Enter keys started World View and cleared the
+selected spell during keydown, before the browser opened the focused summary.
+
+The page now leaves that keystroke with the summary. The existing modal rule
+still applies once the box opens. With battlefield focus the [animated and
+instant shortcuts](instant-overview.md) still reach the browser counterparts of
+`00418890` and `0041d4b0`. Focus on a collapsed strip entry is a browser UI
+decision. The retained native dispatcher evidence covers an already open box.
+
+[Mission 6 keyboard check](../../scripts/local-render/campaign-badge-enter.mjs)
+uses a selected Blast, the Lightning charging reminder (1187) and a real click
+to close it. It observes both sides of keydown for Enter and keypad Enter, the
+pause while reading, the selected spell and view after dismissal, then the
+battlefield shortcut and Ctrl+Enter return. The listener tests also cover an
+already active World View, modifiers and repeats.
+
 ## Remaining divergences (not changed here)
 
 - **Camera on close.** For `0x400|0x20` messages the original calls `00417ca0` (inferred camera

@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { realpathSync } from 'node:fs'
+import { registerHooks } from 'node:module'
 import test from 'node:test'
 import { pathToFileURL } from 'node:url'
 import * as THREE from 'three'
@@ -58,8 +60,34 @@ test('scalar ordinary scan matches frozen predicate and accessor reads, includin
   } finally { view.dispose(); mesh.geometry.dispose(); mesh.material.dispose() }
 })
 
+// Both views receive the same Mesh. A second Three.js installation would fail
+// the baseline's instanceof check before it ever reads a triangle.
+async function importBaseline(url) {
+  const threeURL = import.meta.resolve('three')
+  const hook = registerHooks({
+    resolve(specifier, context, next) {
+      if (context.parentURL === url && specifier === 'three')
+        return { url: threeURL, shortCircuit: true }
+      return next(specifier, context)
+    },
+  })
+  try {
+    return await import(url)
+  } finally {
+    hook.deregister()
+  }
+}
+
+test('a baseline outside the package resolves the same Mesh constructor', async () => {
+  // A data URL has no node_modules of its own.
+  const url = `data:text/javascript,${encodeURIComponent("export { Mesh } from 'three'")}`
+  const baseline = await importBaseline(url)
+  assert.equal(baseline.Mesh, THREE.Mesh)
+})
+
 test('native and ordinary custom scans preserve exact parent candidates, getter order and winner', { skip: !process.env.PND_TERRAIN_BASELINE }, async () => {
-  const ParentView = (await import(pathToFileURL(process.env.PND_TERRAIN_BASELINE).href)).RenderView
+  const url = pathToFileURL(realpathSync(process.env.PND_TERRAIN_BASELINE)).href
+  const { RenderView: ParentView } = await importBaseline(url)
   const view = new RenderView(), parent = new ParentView(), mesh = new THREE.Mesh(geometry(), new THREE.MeshBasicMaterial()), camera = new THREE.Camera()
   mesh.geometry.setIndex([0, 1, 2, 0, 1, 2])
   const index = mesh.geometry.index, getX = index.getX
@@ -73,6 +101,7 @@ test('native and ordinary custom scans preserve exact parent candidates, getter 
         candidates.push(target.pickCandidates(mouse, [mesh], camera, native)); logs.push(log)
         target.groundPickCache = new WeakMap()
       }
+      assert.ok(logs[0].length > 0, 'the scan must visit the supplied mesh')
       assert.deepEqual(logs[0], logs[1]); assert.deepEqual(candidates[0], candidates[1])
       assert.deepEqual(view.resolvePickCandidates(candidates[0]), parent.resolvePickCandidates(candidates[1]))
     }

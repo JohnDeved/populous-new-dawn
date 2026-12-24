@@ -57,7 +57,7 @@ function fixture() {
     fields: Object.fromEntries(['state', 'fps', 'frame', 'peak', 'callback', 'simulation',
       'render', 'calls', 'heap', 'export-status', 'renderer', 'cores', 'memory', 'scale', 'pointer', 'pointer-tail', 'other', 'window', 'raf-tail', 'cpu-tail', 'cpu-peak',
       'picking-window', 'pick-numeric', 'pick-packed', 'pick-sparse', 'pick-representation',
-      'pick-route', 'pick-pointer-change', 'pick-view-change'].map(name => [name, sink(name)])),
+      'pick-route', 'pick-pointer-change', 'pick-view-change', 'viewport', 'pixel-ratio'].map(name => [name, sink(name)])),
     line: sink('line'), budget: sink('budget'),
   })
   const update = now => graph.update(now, 1, 2, 3, 'Live', 4)
@@ -74,10 +74,12 @@ test('actual production update/sample publish, midwindow, reject and reset chain
   const update = (time, callback = 4) => graph.update(time, 1, 2, 3, 'Live', callback, 0, metrics)
   const visible = () => ({ route: graph.fields['pick-route'].textContent,
     pointer: graph.fields['pick-pointer-change'].textContent, view: graph.fields['pick-view-change'].textContent })
+  const browserValues = () => [graph.fields.viewport.textContent, graph.fields['pixel-ratio'].textContent]
   const readAt = afterTimestamp => read(graph, visible(), { currentGraph: graph,
     recording: graph.interactionRecording, afterTimestamp })
   update(0); update(260)
   assert.equal(readAt(0).timestampMs, 260)
+  assert.deepEqual(browserValues(), ['Unknown', 'Unknown'])
   assert.equal(readAt(260), null)
   update(261, NaN) // rejected latest frame cannot claim previous publication
   assert.equal(readAt(0), null)
@@ -87,8 +89,10 @@ test('actual production update/sample publish, midwindow, reject and reset chain
   assert.equal(readAt(260).timestampMs, 540)
   const recording = graph.interactionRecording
   graph.reset('Hidden tab')
+  assert.deepEqual(browserValues(), ['--', '--'])
   assert.equal(readAt(0), null)
   update(600); update(860)
   assert.equal(read(graph, visible(), { currentGraph: graph, recording, afterTimestamp: 600 }), null)
   assert.equal(readAt(600).timestampMs, 860)
+  assert.deepEqual(browserValues(), ['Unknown', 'Unknown'])
 })

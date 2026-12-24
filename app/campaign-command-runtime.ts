@@ -1249,9 +1249,41 @@ export function campaignRules(w: World) {
     ]
   }
   if (w.outcome.level === 8 && tribe === 1) {
-    // Dakini's nonzero-turn EVERY511 group, including the completed-Hut gate.
     if (!w.turn) return
-    boundCampaignScript.codes = [12, 1003, ...script.codes.slice(621, 706), 1004, 1019]
+    boundCampaignScript.codes = [
+      12,
+      1003,
+      // Dakini's EVERY511 Tower gate and the separate EVERY63 last stand.
+      ...script.codes.slice(621, 706),
+      ...script.codes.slice(1832, 1867),
+      1004,
+      1019,
+    ]
+  }
+  if (w.outcome.level === 23 && tribe >= 1 && tribe <= 3) {
+    // Each tribe's original EVERY63 last stand; preserve its per-tribe cadence.
+    const start = tribe === 1 ? 321 : tribe === 2 ? 296 : 325
+    boundCampaignScript.codes = [12, 1003, ...script.codes.slice(start, start + 36), 1004, 1019]
+  }
+  if (w.outcome.level === 18 && tribe >= 1 && tribe <= 3) {
+    // Preserve each original EVERY63 last stand and Red's existing patrol block.
+    const start = tribe === 1 ? 313 : tribe === 2 ? 343 : 332
+    boundCampaignScript.codes.splice(2, 0, ...script.codes.slice(start, start + 36))
+  }
+  if (w.outcome.level === 22 && tribe >= 1 && tribe <= 3) {
+    // Original EVERY63 last stand precedes the existing Red tower-staffing block.
+    const start = tribe === 1 ? 191 : tribe === 2 ? 190 : 196
+    boundCampaignScript.codes.splice(2, 0, ...script.codes.slice(start, start + 36))
+  }
+  if (w.outcome.level === 16 && tribe >= 1 && tribe <= 3) {
+    // Original EVERY63 last stand precedes the existing Red/Yellow tower blocks.
+    const start = tribe === 1 ? 371 : tribe === 2 ? 348 : 334
+    boundCampaignScript.codes.splice(2, 0, ...script.codes.slice(start, start + 36))
+  }
+  if (w.outcome.level === 17 && tribe >= 1 && tribe <= 3) {
+    // Original EVERY63/offset54 last stand, including its authored hut-sum variable.
+    const start = tribe === 1 ? 1493 : tribe === 2 ? 1467 : 1474
+    boundCampaignScript.codes.splice(2, 0, ...script.codes.slice(start, start + 35))
   }
   // ponytail: bind reviewed statements with their original enclosing conditions and real hosts.
   const { 13: previousLesson, 30: previousStage, 34: previousUses } = w.ai.variables
