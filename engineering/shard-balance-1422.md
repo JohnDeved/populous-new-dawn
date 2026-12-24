@@ -60,6 +60,30 @@ original host gives a longest process of 553.1 seconds. Spreading the total
 evenly per file gives 548.7 seconds. Both estimates assume a file's measured
 duration transfers to another host. Only A ran on GitHub in this comparison.
 
+## What moves when one file changes?
+
+I replayed placements on later successful merges with the original weights.
+New or changed files get the fallback cost. The last column keeps each
+unchanged path and hash from the training inventory on its original B shard.
+It drops removed files and places all unrecognized paths in sorted order
+on the lightest remaining shards.
+
+| Test inventory change | A | Recompute B | Keep original B placements |
+| --- | ---: | ---: | ---: |
+| [One addition in #1654](https://github.com/JohnDeved/populous-new-dawn/actions/runs/51513605923) | 671 | 465 | 0 |
+| [One edit in #1661](https://github.com/JohnDeved/populous-new-dawn/actions/runs/51519314749) | 0 | 740 | 1 |
+| [One edit in #1682](https://github.com/JohnDeved/populous-new-dawn/actions/runs/51523108952) | 0 | 984 | 2 |
+
+Each cell counts unchanged files that moved since the previous merge under
+the same method. Paths added or edited after training can still move in the
+last column. With the [first addition](https://github.com/JohnDeved/populous-new-dawn/issues/1422#issuecomment-8021832294),
+the two alternatives differed by less than a second under either estimate.
+
+Weights can go stale. After [the PNG reader optimization](https://github.com/JohnDeved/populous-new-dawn/issues/1681#issuecomment-8022340690)
+in #1682, the unchanged `integration-composed-spells.test.mjs` reported
+26.7 seconds versus 67.8 in #1661. A file hash alone cannot detect a change
+in the cost of a dependency.
+
 ## Local comparison
 
 Run A, B, B, A on the same Linux machine, one shard at a time. Reverse the
@@ -69,3 +93,15 @@ Measure setup separately. Compare the longest of the four observed test
 processes in each pass and check every file and test outcome before drawing
 conclusions. This design cannot measure queue delays or simultaneous runs on
 four GitHub hosts.
+
+The first A pass took 1,504.6, 1,475.1, 1,347.1 and 1,175.7 seconds in shard
+order. Setup took 7.9–9.3 seconds per shard. The logs account for all 1,261
+files, including direct TAP successes for the nine without summaries.
+There were 10,422 passes, eight skips and one failure.
+
+On shard 3 the [Mission 18 checkpoint test](https://github.com/JohnDeved/populous-new-dawn/issues/1696)
+reached its 45-second bound. Three isolated controls failed the same way.
+A separate [diagnostic](https://github.com/JohnDeved/populous-new-dawn/issues/1696#issuecomment-8023198535)
+retained the failure and observed matching worlds through turn 3,000 at
+53.18 seconds. The original failed process stays in the measurements. Its
+time omits work after the deadline.
