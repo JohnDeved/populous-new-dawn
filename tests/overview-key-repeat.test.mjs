@@ -166,7 +166,13 @@ test('keypad Enter on a closed campaign summary leaves the selected spell and vi
   f.press({ code: 'NumpadEnter' }, 'summary')
   assert.equal(f.world.mode, 'firestorm')
   assert.equal(f.scene.overviewStage, null)
-  assert.deepEqual(f.counts(), { captures: 0, focuses: 0, prevented: 0, updates: 0 })
+  assert.deepEqual(f.starts, [])
+  assert.deepEqual(f.morphs, [])
+  // The key listener still performs its usual final update, as it does for buttons.
+  assert.deepEqual(f.counts(), { captures: 0, focuses: 0, prevented: 0, updates: 1 })
+  const button = fixture()
+  button.press({ code: 'NumpadEnter' }, 'button')
+  assert.deepEqual(f.counts(), button.counts())
 })
 
 test('activating a closed summary in World View does not request an exit', () => {
