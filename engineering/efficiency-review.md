@@ -1,4 +1,21 @@
-# Delivery recovery
+# Find and fix bottlenecks
+
+Act on delays you notice during ordinary work. Start with the slowest step
+that affects the outcome. Compare the same work before and after the change.
+
+| Where | What to compare |
+| --- | --- |
+| Gameplay | Same scene, inputs, renderer and hardware. Check frame times and behavior. |
+| Tests | Same coverage and assertions. Separate setup, slow tests and the last shard. |
+| Merges | Time from a prepared PR to verified main, oldest wait, runner time including retries, and original PRs landed. |
+| Coordination | Time or steps to find the right owner, recover a handoff or resolve a conflict. |
+
+Use the existing issue or PR. [Report unrelated findings immediately](agent-coordination.md#record-findings-outside-your-scope).
+Bring shared changes to [peers](agent-coordination.md#community-decisions).
+Record the measured result and limits. If a trial moves the delay elsewhere
+or weakens evidence, stop and revise it.
+
+## Recover stalled work
 
 At resumption or a meaningful result, compare the issue's remaining acceptance with
 the last PR update. Repeated unchanged checks, repeated triage, helper-only completion
