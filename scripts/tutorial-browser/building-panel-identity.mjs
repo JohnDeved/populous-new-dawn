@@ -39,6 +39,68 @@ export function buildingDesktopReady({ scene, world, turn, frame }) {
   )
 }
 
+// Serialized for Playwright. Focus the same real button that the locator would
+// focus. Resolve and verify it in one task, including on the recycled panel.
+export function focusBuildingControl() {
+  const { scene, old, panel, building } = window.buildingIdentity
+  const current = scene.buildingPanels.get((building ?? old).id)
+  const panels = document.querySelectorAll('.tower-panel:not([hidden])')
+  if (
+    panels.length !== 1 ||
+    panels[0] !== current ||
+    !current.isConnected ||
+    (building && current !== panel)
+  )
+    throw Error('Expected the current building panel before focus')
+  const controls = current.querySelectorAll('.dismantle-control')
+  const control = controls[0]
+  if (
+    controls.length !== 1 ||
+    !(control instanceof HTMLButtonElement) ||
+    control.disabled ||
+    !control.checkVisibility({ visibilityProperty: true }) ||
+    !control.getClientRects().length
+  )
+    throw Error('Expected one visible, enabled dismantle button')
+  control.focus()
+  if (document.activeElement !== control) throw Error('Building control did not receive focus')
+}
+
+// Keep the full Chromium surface and font barrier. Faster lossless PNG encoding
+// trades file size for less work between steps. One deadline covers both calls.
+export async function captureBuildingDesktop(page, surface) {
+  let timer
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(Error('Building desktop capture exceeded 10s')), 10000)
+  })
+  try {
+    const viewport = await Promise.race([
+      page.evaluate(async () => {
+        await document.fonts.ready
+        return [window.innerWidth, window.innerHeight, window.devicePixelRatio]
+      }),
+      deadline,
+    ])
+    assert.deepEqual(viewport, [1440, 1000, 1])
+    const { data } = await Promise.race([
+      surface.send('Page.captureScreenshot', {
+        format: 'png',
+        fromSurface: true,
+        captureBeyondViewport: false,
+        optimizeForSpeed: true,
+      }),
+      deadline,
+    ])
+    const bytes = Buffer.from(data, 'base64')
+    assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+    assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1440, 1000])
+    assert.equal(bytes.subarray(-12).toString('hex'), '0000000049454e44ae426082')
+    return bytes
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export function assertReplacement(report) {
   assert.equal(report.oldHp, 0)
   assert.equal(report.samePanel, true)
@@ -73,6 +135,13 @@ export function assertCompletion(report) {
 export async function finishBuildingPanelIdentity(outcome) {
   const { context, report, output } = outcome
   const failures = Object.hasOwn(outcome, 'failure') ? [outcome.failure] : []
+  if (outcome.surface) {
+    try {
+      await outcome.surface.detach()
+    } catch (error) {
+      failures.push(error)
+    }
+  }
   try {
     await context.close()
     report.contextClosed = true
@@ -124,6 +193,9 @@ export async function settleBuildingRestorePair(first, second) {
 }
 
 export default async function buildingPanelIdentity({ browser, url, output }) {
+  const pointerObserverSha256 = createHash('sha256')
+    .update(readFileSync(new URL('./building-panel-pointer-target.mjs', import.meta.url)))
+    .digest('hex')
   const context = await browser.newContext({
     // Startup only. All building interactions and captures use the full desktop.
     viewport: { width: 960, height: 540 },
@@ -135,7 +207,7 @@ export default async function buildingPanelIdentity({ browser, url, output }) {
     status: 'running',
     errors: [],
     screenshots: {},
-    pointerObserverSha256: createHash('sha256').update(readFileSync(new URL('./building-panel-pointer-target.mjs', import.meta.url))).digest('hex'),
+    pointerObserverSha256,
     limits: [
       'Actual Home, visible DOM controls and ordinary renderer; supplied allocation-boundary buildings/person and camera setup',
       'Synchronous bounded real damage, retirement, entry and worker-turn batches under public pause; not naturally timed campaign acquisition',
@@ -146,10 +218,11 @@ export default async function buildingPanelIdentity({ browser, url, output }) {
   }
   const outcome = { context, report, output }
   let page
-  const screenshot = async (name, timeout = 10000) => {
+  const screenshot = async name => {
     const path = resolve(output, `building-identity-${name}.png`)
     timing.mark(`screenshot:${name}:start`)
-    await page.screenshot({ path, timeout })
+    if (name === 'failure') await page.screenshot({ path, timeout: 3000 })
+    else writeFileSync(path, await captureBuildingDesktop(page, outcome.surface))
     timing.mark(`screenshot:${name}:captured`)
     report.screenshots[name] = {
       file: `building-identity-${name}.png`,
@@ -259,7 +332,8 @@ export default async function buildingPanelIdentity({ browser, url, output }) {
     const panel = page.locator('.tower-panel:not([hidden])')
     await panel.waitFor({ state: 'visible' })
     assert.equal(await panel.count(), 1)
-    await panel.locator('.dismantle-control').focus()
+    await page.evaluate(focusBuildingControl)
+    outcome.surface = await context.newCDPSession(page)
     await screenshot('original')
     timing.mark('replacement:start')
     report.replacement = await page.evaluate(() =>
@@ -328,7 +402,7 @@ export default async function buildingPanelIdentity({ browser, url, output }) {
           assert.ok(target && Number.isFinite(target.x) && Number.isFinite(target.y), 'Expected observed pointer coordinates')
           await page.mouse.move(target.x, target.y)
         } else {
-          await panel.locator('.dismantle-control').focus()
+          await page.evaluate(focusBuildingControl)
           await page.mouse.move(10, 10)
         }
         timing.mark(`${hold}/${boundary}/hold-input:complete`)
@@ -452,7 +526,7 @@ export default async function buildingPanelIdentity({ browser, url, output }) {
     outcome.failure = error
     if (page)
       try {
-        await screenshot('failure', 3000)
+        await screenshot('failure')
       } catch (diagnostic) {
         report.diagnosticError = String(diagnostic)
       }

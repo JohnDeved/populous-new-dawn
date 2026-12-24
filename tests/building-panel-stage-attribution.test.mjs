@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { focusBuildingControl } from '../scripts/tutorial-browser/building-panel-identity.mjs'
 import { observeBuildingPanelPointerTarget } from '../scripts/tutorial-browser/building-panel-pointer-target.mjs'
 
 const source = readFileSync(new URL('../scripts/tutorial-browser/building-panel-identity.mjs', import.meta.url), 'utf8')
@@ -22,8 +23,10 @@ for (const stage of stages) test(`actual ${stage} marks bracket settled transpor
     const page = { mouse: { move: () => op('move') }, evaluate: () => op('evaluate'), waitForFunction: () => op('frame') }
     const panel = { locator: () => ({ focus: () => op('focus') }),
       isVisible: async () => { await op('visible'); return true }, count: async () => { await op('count'); return 0 } }
-    const run = new AsyncFunction('hold', 'boundary', 'timing', 'page', 'panel', 'assert', 'before', 'transition', 'observeBuildingPanelPointerTarget', '{' + block(stage) + '}')
-    const result = run(hold, 'ownership', { mark: x => marks.push(x) }, page, panel, assert, { frame: 1 }, { frame: 3 }, observeBuildingPanelPointerTarget)
+    const run = new AsyncFunction('hold', 'boundary', 'timing', 'page', 'panel', 'assert', 'before', 'transition',
+      'observeBuildingPanelPointerTarget', 'focusBuildingControl', '{' + block(stage) + '}')
+    const result = run(hold, 'ownership', { mark: x => marks.push(x) }, page, panel, assert,
+      { frame: 1 }, { frame: 3 }, observeBuildingPanelPointerTarget, focusBuildingControl)
     assert.deepEqual(marks, [`${hold}/ownership/${stage}:start`])
     assert.equal(calls.length, 1)
     const observed = result.then(() => ({ rejected: false }), error => ({ rejected: true, error }))

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
+import { focusBuildingControl } from '../scripts/tutorial-browser/building-panel-identity.mjs'
 import { observeBuildingPanelPointerTarget } from '../scripts/tutorial-browser/building-panel-pointer-target.mjs'
 
 const source = readFileSync(new URL('../scripts/tutorial-browser/building-panel-identity.mjs', import.meta.url), 'utf8')
@@ -55,7 +56,8 @@ function holdBlock() {
     endMark = '        timing.mark(`${hold}/${boundary}/hold-input:complete`)',
     end = source.indexOf(endMark, start)
   assert.ok(start > 0 && end > start)
-  return new AsyncFunction('hold', 'boundary', 'timing', 'page', 'panel', 'assert', 'observeBuildingPanelPointerTarget', source.slice(start, end + endMark.length))
+  return new AsyncFunction('hold', 'boundary', 'timing', 'page', 'panel', 'assert',
+    'observeBuildingPanelPointerTarget', 'focusBuildingControl', source.slice(start, end + endMark.length))
 }
 const runHold = holdBlock()
 
@@ -123,14 +125,64 @@ test('actual pointer block observes once and sends exactly one real move before 
   assert.throws(() => actualCallback('before', f), /identity changed/)
 })
 
-test('actual focus block remains focus then away with no target observation or blur', async () => {
+function focusFixture() {
   const f = fixture(), inputs = []
-  const panel = { locator: selector => { assert.equal(selector, '.dismantle-control'); return { focus: async () => { inputs.push('focus'); f.context.document.activeElement = f.focused } } } }
-  const page = { evaluate: () => { throw Error('Unexpected pointer observation') }, mouse: { move: async (x, y) => inputs.push(['move', x, y]) } }
-  await runHold('focus', 'ownership', { mark() {} }, page, panel, assert, observeBuildingPanelPointerTarget)
+  f.context.HTMLButtonElement = f.focused.constructor
+  f.p.querySelectorAll = selector => {
+    assert.equal(selector, '.dismantle-control')
+    return [f.focused]
+  }
+  f.focused.checkVisibility = () => true
+  f.focused.getClientRects = () => [f.rect]
+  f.focused.focus = () => { inputs.push('focus'); f.context.document.activeElement = f.focused }
+  const page = {
+    evaluate: callback => {
+      assert.equal(callback, focusBuildingControl)
+      return runInNewContext(`(${callback.toString()})()`, f.context)
+    },
+    mouse: { move: async (x, y) => inputs.push(['move', x, y]) },
+  }
+  const run = () => runHold('focus', 'ownership', { mark() {} }, page, {}, assert,
+    observeBuildingPanelPointerTarget, focusBuildingControl)
+  return { ...f, inputs, run }
+}
+
+test('actual focus block remains focus then away with no target observation or blur', async () => {
+  const f = focusFixture(), { inputs } = f
+  await f.run()
   assert.deepEqual(inputs, ['focus', ['move', 10, 10]])
   assert.equal(actualCallback('before', f, 'focus').held, true)
   assert.equal(f.context.document.activeElement, f.focused)
+  assert.deepEqual(f.calls, [])
+  assert.equal(f.listeners.size, 0)
+})
+
+test('focus requires the sole real control on the current panel before moving away', async () => {
+  const original = focusFixture()
+  original.h.old = original.h.building
+  delete original.h.building
+  delete original.h.panel
+  await original.run()
+  assert.equal(original.context.document.activeElement, original.focused)
+  for (const change of [
+    f => { f.p.isConnected = false },
+    f => { f.p.hidden = true },
+    f => { f.h.panel = {} },
+    f => { f.scene.buildingPanels.clear() },
+    f => { f.context.document.querySelectorAll = () => [f.p, f.p] },
+    f => { f.p.querySelectorAll = () => [] },
+    f => { f.p.querySelectorAll = () => [f.focused, f.focused] },
+    f => { f.p.querySelectorAll = () => [{}] },
+    f => { f.focused.disabled = true },
+    f => { f.focused.checkVisibility = () => false },
+    f => { f.focused.getClientRects = () => [] },
+    f => { f.focused.focus = () => {} },
+  ]) {
+    const f = focusFixture()
+    change(f)
+    await assert.rejects(f.run, /current building panel|dismantle button|did not receive focus/)
+    assert.deepEqual(f.inputs, [])
+  }
 })
 
 test('changed identity, geometry, viewport or hit between observation and real-input snapshot fails closed', () => {

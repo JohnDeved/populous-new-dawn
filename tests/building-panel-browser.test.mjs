@@ -17,6 +17,7 @@ import {
   assertCompletion,
   buildingDesktopReady,
   buildingPanelIdentityLimitMs,
+  captureBuildingDesktop,
   finishBuildingPanelIdentity,
 } from '../scripts/tutorial-browser/building-panel-identity.mjs'
 import { browserCapMs } from '../scripts/tutorial-browser/scenario-policy.mjs'
@@ -82,6 +83,74 @@ test('building startup rejects a replaced or advancing scene even at the correct
     const fixture = desktopFixture()
     change(fixture)
     assert.throws(fixture.ready, /Paused building scene changed/)
+  }
+})
+
+// Test framing and transport here. The browser run supplies the actual raster.
+function captureFixture() {
+  const window = { innerWidth: 1440, innerHeight: 1000, devicePixelRatio: 1 }
+  const fonts = Promise.withResolvers()
+  const document = { fonts: { ready: fonts.promise } }
+  const page = {
+    evaluate: async callback =>
+      structuredClone(await runInNewContext(`(${callback})()`, { document, window })),
+  }
+  const bytes = Buffer.from(
+    '89504e470d0a1a0a0000000d49484452000005a0000003e80000000049454e44ae426082', 'hex'
+  )
+  const calls = []
+  const surface = {
+    async send(...args) {
+      calls.push(args)
+      return { data: bytes.toString('base64') }
+    },
+  }
+  const capture = () => captureBuildingDesktop(page, surface)
+  return { window, fonts, bytes, calls, surface, capture }
+}
+
+test('desktop captures wait for fonts and keep the full lossless viewport', async () => {
+  const f = captureFixture()
+  const result = f.capture()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(f.calls, [])
+  f.fonts.resolve()
+  assert.deepEqual(await result, f.bytes)
+  assert.deepEqual(f.calls, [['Page.captureScreenshot', {
+    format: 'png', fromSurface: true, captureBeyondViewport: false, optimizeForSpeed: true,
+  }]])
+  for (const key of ['innerWidth', 'innerHeight', 'devicePixelRatio']) {
+    f.window[key]++
+    await assert.rejects(f.capture(), assert.AssertionError)
+    f.window[key]--
+  }
+  assert.equal(f.calls.length, 1)
+  for (const index of [0, 19, 23, f.bytes.length - 1]) {
+    f.bytes[index] ^= 1
+    await assert.rejects(f.capture(), assert.AssertionError)
+    f.bytes[index] ^= 1
+  }
+})
+
+test('font readiness and screenshot share one deadline with no late capture', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  for (const waitForFonts of [true, false]) {
+    const f = captureFixture()
+    const transport = Promise.withResolvers()
+    f.surface.send = () => {
+      f.calls.push('capture')
+      return transport.promise
+    }
+    const failed = assert.rejects(f.capture(), /capture exceeded 10s/)
+    t.mock.timers.tick(9999)
+    if (!waitForFonts) f.fonts.resolve()
+    await new Promise(resolve => setImmediate(resolve))
+    t.mock.timers.tick(1)
+    await failed
+    f.fonts.resolve()
+    transport.resolve({ data: f.bytes.toString('base64') })
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(f.calls, waitForFonts ? [] : ['capture'])
   }
 })
 
@@ -198,6 +267,20 @@ test('hosted building witness is query-gated and preserves finite cases within T
 test('browser witness cleanup preserves failures instead of passing timeouts or console errors', async t => {
   const output = mkdtempSync(join(tmpdir(), 'pnd-building-identity-'))
   t.after(() => rmSync(output, { recursive: true, force: true }))
+  const cleanup = []
+  const detachError = Error('detach')
+  const original = Error('capture')
+  await assert.rejects(finishBuildingPanelIdentity({
+    surface: { async detach() { cleanup.push('detach'); throw detachError } },
+    context: { async close() { cleanup.push('close') } },
+    report: { errors: [] },
+    failure: original,
+    output,
+  }), error => {
+    assert.deepEqual(error.errors, [original, detachError])
+    return true
+  })
+  assert.deepEqual(cleanup, ['detach', 'close'])
   for (const boundary of [
     { timedOut: true },
     { errors: ['boom'] },
