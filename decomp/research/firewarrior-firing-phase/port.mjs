@@ -7,11 +7,10 @@ import { fileURLToPath } from 'node:url'
 
 const root = new URL('../../../', import.meta.url)
 const caller = new URL('app/live-building-combat.ts', root).href
-// Compared with 6553a1a2, the new range callback handles on-foot command 19
-// building approaches. These 16 command-21 cases start in substates 10/11.
-// The source from the prepareCombatOrderVisit call through EOF is unchanged
-// (SHA-256 66c01f249e9316125f6e9be090f805507f40a8f3dbca9c391f2829075cb0ef4f).
-const expectedCaller = '89babfbac6216834fc8e97b0c6f39a44aa9be46fa099915dcef49bcad865e0e9'
+// The passenger change affects command-21 target selection. These cases
+// enter firing substates 10/11 with an existing target. Keep the entire
+// caller pinned, including the selection callback and its imports.
+const expectedCaller = 'ca3e5c4198eb1d2598b9869f20d3a4f9ec6d7a90c75509a9c9e808b8d4d2ffef'
 const raw = readFileSync(fileURLToPath(caller))
 assert.equal(createHash('sha256').update(raw).digest('hex'), expectedCaller)
 let exposures = 0
