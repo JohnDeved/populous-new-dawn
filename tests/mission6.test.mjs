@@ -15,7 +15,7 @@ import rules from '../app/original-rules.json' with { type: 'json' }
 import { campaignInternal, withCampaignTribe } from '../app/campaign-runtime.ts'
 import { stepComputerTasks } from '../app/computer-runtime.ts'
 import { createComputerQueue, requestAttack, stepAttackTask } from '../app/computer.ts'
-import { createLivePerson } from '../app/live-people.ts'
+import { createLivePerson, registerLivePerson } from '../app/live-people.ts'
 import { objectsInCell } from '../app/object-cells.ts'
 import { combatPerson } from '../app/live-combat.ts'
 
@@ -756,7 +756,9 @@ test('Mission 6 opponents expand and Matak launches its first Warrior raid', () 
 test('Mission 6 ATTACK snapshots the native three-spell payload and keeps old tasks compatible', () => {
   const ai = createComputerQueue(),
     payload = [12, 3, 2]
-  requestAttack(ai, 0x80ce, 0, 5, 128, [0, 10, 20, 0, 0, 0], 20, true, 1, 77, payload)
+  requestAttack(ai, 0x80ce, 0, 5, 128, [0, 10, 20, 0, 0, 0], 20, true, 1, 77, payload, {
+    spell: 16,
+  })
   const task = ai.tasks[0]
   assert.deepEqual(task.spells, [12, 3, 2])
   payload[0] = 8
@@ -913,7 +915,9 @@ function missionSixTaskSpellFixture({
     target,
     fallback: 18,
     spells: [12, 3, 2],
-    members: [],
+    spellMarker: 16,
+    attackVisits: 7,
+    members: [shaman.id],
   })
   ai.cursor = 0
   world.turn = 0
@@ -921,6 +925,8 @@ function missionSixTaskSpellFixture({
   world.manaWorld.spells[3].stocks[12] = stock
   shaman.native = createLivePerson(world, shaman)
   shaman.native.state = state
+  shaman.native.computerAssignment = 1
+  registerLivePerson(world, shaman.native)
   if (usageBlocked) {
     ai.flags |= 0x40000
     for (const model of [12, 3, 2])
@@ -928,6 +934,41 @@ function missionSixTaskSpellFixture({
   }
   return { world, ai, shaman, source, target }
 }
+
+test('phase-6 casting needs a spell marker and a fourth visit while settlement still runs', () => {
+  for (const [marker, visit, paid] of [
+    [-1, 8, false],
+    [255, 8, false],
+    [undefined, 8, false],
+    [0, 6, false],
+    [0, 7, false],
+    [0, 8, true],
+    [16, 4, true],
+    [16, 9, false],
+    [16, 12, true],
+  ]) {
+    const { world, ai } = missionSixTaskSpellFixture({ state: 25 })
+    const task = ai.tasks[0]
+    task.attackVisits = visit - 1
+    task.spellMarker = marker
+    withCampaignTribe(world, 3, () => stepComputerTasks(world, 3))
+    assert.equal(task.attackVisits, visit)
+    assert.equal(task.elapsed, 1801, 'state 25 still forces timeout')
+    assert.equal(task.phase, 18)
+    assert.equal(world.projectiles.length, paid ? 1 : 0)
+    assert.deepEqual(task.spells, [paid ? 0 : 12, 3, 2])
+  }
+})
+
+test('phase-6 spells require a live Shaman assigned to this raid', () => {
+  for (const assignment of [0, 1, 2]) {
+    const { world, ai, shaman } = missionSixTaskSpellFixture()
+    shaman.native.computerAssignment = assignment
+    withCampaignTribe(world, 3, () => stepComputerTasks(world, 3))
+    assert.equal(world.projectiles.length, assignment === 1 ? 1 : 0)
+    assert.deepEqual(ai.tasks[0].spells, [assignment === 1 ? 0 : 12, 3, 2])
+  }
+})
 
 test('Mission 6 phase-6 task Shaman uses native payment, eligibility, usage and range gates', () => {
   for (const payment of [

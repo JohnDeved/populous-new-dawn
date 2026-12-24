@@ -698,7 +698,9 @@ export function stepAttackTask(
     // still reaches member settlement and the fallback transition.
     task.elapsed += ai.tasks.filter(t => t.flags & 1).length
     const spells = task.spells ?? []
-    if (spells.some(Boolean) && input.taskSpell) {
+    // 0x4d156c skips spell selection for marker byte ff, including -1.
+    const marker = (task.spellMarker ?? -1) & 255
+    if (marker !== 255 && spells.some(Boolean) && input.taskSpell) {
       const model = input.taskSpell(spells, task.target)
       if (model !== null) {
         const slot = spells.indexOf(model)
