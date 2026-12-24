@@ -1,7 +1,6 @@
-import { showAllMissions } from './browser-game.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
-import { bindGame, effectPixels } from './browser-game.mjs'
+import { bindGame, effectPixels, settleOpeningMessages, showAllMissions } from './browser-game.mjs'
 
 const browser = await chromium.launch({ headless: !process.argv.includes('--headed') })
 try {
@@ -20,12 +19,20 @@ try {
     await page.getByRole('button', { name: 'Mission 15', exact: true }).click()
     await bindGame(page)
     await page.waitForFunction(() => !globalThis.testScene.world.inputMask)
+    // The opening box still owns HUD clicks after the introduction releases input.
+    await page.getByText(/The Dakini have trapped me in this magical prison/).waitFor()
+    await settleOpeningMessages(page)
+    assert.ok(
+      await page.evaluate(() => {
+        const scene = globalThis.testScene
+        return !scene.messageModal && !scene.world.paused && !scene.world.inputMask
+      })
+    )
     return { context, page, errors }
   }
 
   const rescue = await mission(),
     page = rescue.page
-  await page.getByText(/The Dakini have trapped me in this magical prison/).waitFor()
   const prisonPixels = await page.evaluate(() => {
     const scene = globalThis.testScene,
       prison = scene.world.buildings.find(building => building.kind === 'prison'),
@@ -62,6 +69,8 @@ try {
       { buildingOutsidePoint, buildingPose } = await import('/app/building-shapes.ts'),
       { syncLivePersonCells } = await import('/app/live-people.ts'),
       { releaseTasks } = await import('/app/world-tasks.ts')
+    if (world.selected.length !== 1 || brave?.team !== 'blue' || brave.kind !== 'brave')
+      throw new Error('Select brave must select one Blue Brave before the Prison attack')
     world.speed = 0
     world.randomState = 1
     releaseTasks(world, brave)
