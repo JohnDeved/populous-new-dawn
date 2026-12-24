@@ -422,6 +422,8 @@
   "app/spell-visibility.ts",
   "app/sprite-layers.ts",
   "app/spy-tower-markers.ts",
+  "app/spy-tree-order-policy.ts",
+  "app/spy-tree-sabotage.ts",
   "app/startup-logo.module.css",
   "app/startup-logo.tsx",
   "app/stay-selected-dry-target.ts",

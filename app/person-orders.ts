@@ -319,6 +319,7 @@ export function advancePersonOrder(
     remove: (slot: number) => void
     resumeVehicle: () => boolean
     resumeBuilding: () => boolean
+    canConfigure?: (order: PersonOrder) => boolean
     prepareNext: () => void
     configure: () => void
     recover: () => void
@@ -330,7 +331,7 @@ export function advancePersonOrder(
     const id = p.commands[slot]
     if (!id) continue
     const order = pool.records[id]
-    if (order.flags & 1) effects.remove(slot)
+    if (order.flags & 1 || effects.canConfigure?.(order) === false) effects.remove(slot)
     else if (!repeat || order.model === p.commandStatus) {
       found = slot
       break

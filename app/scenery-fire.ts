@@ -65,6 +65,7 @@ export function fireHeading(fire: SceneryFire, camera: { x: number; y: number; a
 }
 
 export interface BurningTree {
+  replantOnExpiry?: boolean
   remaining: number
   started: boolean
   wood: number
