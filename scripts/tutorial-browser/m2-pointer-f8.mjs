@@ -399,7 +399,9 @@ export default async function runM2Functional({ browser, url, output, fixture, c
     await desktopNotice.waitFor({ state: 'hidden' })
     report.compactNoticeDismissed = true
     stage('compact-admitted')
-    await page.setViewportSize(admissionViewport)
+    // Keep the compact episode at the admitted size through feedback and
+    // settings. Other episodes still need their desktop pointer coordinates.
+    if (!compactMessages) await page.setViewportSize(admissionViewport)
     // An open authored box owns pause and blocks world input. Witness its real
     // visible text first, then close it before establishing the input baseline.
     report.authoredMessageReady = await openM2AuthoredMessage(page)
@@ -408,6 +410,7 @@ export default async function runM2Functional({ browser, url, output, fixture, c
     await page.waitForFunction(() => !window.testScene.messageModal && !window.testStore.getWorld().inputMask)
     await page.getByRole('button', { name: 'Pause game', exact: true }).click()
     await page.waitForFunction(() => window.testStore.getWorld().paused)
+    if (compactMessages) stage('compact-paused')
     if (compactMessages || pickingPaths || campaignCallbacks) {
       const reopened = await openM2AuthoredMessage(page)
       assert.equal(reopened.serial, report.authoredMessageReady.serial)
@@ -464,6 +467,7 @@ export default async function runM2Functional({ browser, url, output, fixture, c
         }
       })
     if (compactMessages) {
+      stage('compact-message-reopened')
       report.guardKeyFeedback = {}
       await prepareCompactFeedback(page, observe, report.guardKeyFeedback)
       stage('public-feedback-ready')
@@ -473,6 +477,7 @@ export default async function runM2Functional({ browser, url, output, fixture, c
     assert.equal(report.before.level, 2)
     assert.match(report.before.webgl, /WebGL 2/)
     if (compactBudget) {
+      assert.deepEqual(report.before.viewport, [640, 480], 'Keep the admitted compact viewport')
       assert.equal(report.before.paused, true, 'Compact layout exercise must begin from a real paused baseline')
       compactBudget.enterExercise()
     }

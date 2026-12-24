@@ -51,6 +51,7 @@ function clearWitness() {
       ],
     },
     witness: {
+      viewport: [900, 360],
       overflow: false,
       worldMessages: [text(box(80, 8, 412, 78), 'Authored active objective')],
       campaignText: [text(box(86, 255, 398, 327), 'Authored campaign text')],
@@ -161,6 +162,9 @@ test('compact message acceptance rejects status occlusion, clipping, missing con
   const good = clearWitness()
   assertCompactMessageWitness(good.layout, good.witness, 900, 360)
   for (const damage of [
+    ({ witness }) => {
+      witness.viewport = [1440, 1000]
+    },
     ({ witness }) => {
       witness.worldMessages = []
     },

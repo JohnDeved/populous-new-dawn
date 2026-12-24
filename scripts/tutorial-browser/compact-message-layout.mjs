@@ -150,6 +150,7 @@ export function compactMessageWitness() {
 }
 
 export function assertCompactMessageWitness(layout, witness, width, height) {
+  assert.deepEqual(witness.viewport, [width, height], 'Capture the requested viewport')
   assertM2DiagnosticLayout(layout, width, height)
   assert.equal(witness.overflow, false, 'No document scroll overflow in either dimension')
   assert.ok(witness.worldMessages.length > 0, 'Authored active status text must be present')
@@ -266,7 +267,8 @@ export function readRestoredCompactFrame(page) {
 async function selectHudPreference(page, preference) {
   await closeCampaignForInput(page)
   const button = name => page.getByRole('button', { name, exact: true })
-  await page.setViewportSize({ width: 1440, height: 1000 })
+  // Use the current viewport. The compact cases end at 640×480 and the
+  // independent picking episode already starts at 1440×1000.
   await button('Game settings').click()
   await button('Options').click()
   await button('Browser compatibility and help').click()
@@ -304,6 +306,7 @@ export async function checkCompactMessages({ page, output, stage, report }) {
       await graph.waitFor({ state: 'hidden' })
       stage(`compact-${preference}-${width}x${height}-baseline-ready`)
       const before = await page.evaluate(compactMessageWitness)
+      assert.deepEqual(before.viewport, [width, height])
       assert.equal(before.preference, preference)
       assert.equal(before.statusLayout, 'contents', 'Ordinary layout must remain ungrouped')
       await closeCampaignForInput(page)
