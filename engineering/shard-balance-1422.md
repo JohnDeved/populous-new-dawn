@@ -1,9 +1,11 @@
 # How much time can four better balanced test shards save?
 
-[Issue #1422](https://github.com/JohnDeved/populous-new-dawn/issues/1422)
-asks whether assigning slow tests first reduces the time spent waiting for
-the last shard. This study leaves the [Ready gate](continuous-integration.md),
-its four workers and its resource policy unchanged.
+**Keep round-robin.** In the [first local comparison](https://github.com/JohnDeved/populous-new-dawn/pull/1672#issuecomment-8026991880),
+the longest process took 130.7 seconds more under duration balancing.
+One test outcome differed. The trial for
+[#1422](https://github.com/JohnDeved/populous-new-dawn/issues/1422) leaves the
+[Ready gate](continuous-integration.md), its four workers and its resource
+policy unchanged.
 
 ## Why measure it
 
@@ -56,9 +58,11 @@ assignment. The range of setup times was 44–53 seconds.
 Keeping B fixed, sum the second run's available summaries by their new
 shards. Add back the difference between process time and summary time,
 including the nine unreported files. Keeping that difference on each
-original host gives a longest process of 553.1 seconds. Spreading the total
-evenly per file gives 548.7 seconds. Both estimates assume a file's measured
-duration transfers to another host. Only A ran on GitHub in this comparison.
+original host gives 596.7 seconds for A and 553.1 for B. Spreading the total
+evenly per file gives 589.3 seconds for A and 548.7 for B. These are estimated
+reductions of 43.6 and 40.6 seconds using the same accounting on both sides.
+Both assume a file's measured duration transfers to another host. Only A ran
+on GitHub in this comparison.
 
 ## What moves when files change?
 
@@ -116,24 +120,54 @@ predicts 617.5 seconds, but adjusting against the local reference predicts
 736.7 seconds. These ratios mix runner speed, workload, dependencies and
 contention. The direction of the estimate depends on the assumptions.
 
+The [nine files without summaries](https://github.com/JohnDeved/populous-new-dawn/issues/1422#issuecomment-8028595999)
+have direct file-level passes in each TAP log set. Together they reported
+0.764–0.870 seconds per run in the six later merges. For a separate check
+I kept the layouts fixed and moved each of those durations from its source
+worker's residual to its destination. This changed B's longest estimate by
+at most 0.288 seconds with the other residuals fixed.
+
+## How long did the gate wait for tests?
+
+Across those six runs, the longest process always belonged to the last job
+among the four shards and quality/build. The last shard was 2, 1, 3, 4, 2
+and 3 respectively. It finished 684–813 seconds after quality/build.
+GitHub then started Full check within 2–3 seconds. That job took 45–74
+seconds, including 22–43 for checkout and 2–3 to validate the receipts.
+These are whole-second job and step timestamps.
+
+In [#1680, after that sample](https://github.com/JohnDeved/populous-new-dawn/issues/1422#issuecomment-8027977660),
+the last shard finished 9 minutes 28 seconds after the browser checks.
+Full check finished 79 seconds later. The process estimates above exclude
+setup, queue time and this final job.
+
 ## Local comparison
 
-Run A, B, B, A on the same Linux machine, one shard at a time. Reverse the
-order of each assignment's shards for its repeat. Keep the existing runner's
-`shared-helper-drift` decision and file concurrency of one throughout.
-Measure setup separately. Compare the longest of the four observed test
-processes in each pass and check every file and test outcome before drawing
-conclusions. This design cannot measure queue delays or simultaneous runs on
-four GitHub hosts.
+The order is A, B, B, A on one Linux machine. Each shard runs alone in a
+fresh checkout with a frozen lockfile. Shard order is 1–2–3–4, 3–4–1–2,
+2–1–4–3 and 4–3–2–1. All use the runner's `shared-helper-drift` decision
+and file concurrency of one. Setup excludes pauses between processes for
+controls and separate checks. This design cannot measure queue delays or
+simultaneous runs on four GitHub hosts.
 
-The first A pass took 1,504.6, 1,475.1, 1,347.1 and 1,175.7 seconds in shard
-order. Setup took 7.9–9.3 seconds per shard. The logs account for all 1,261
-files, including direct TAP successes for the nine without summaries.
-There were 10,422 passes, eight skips and one failure.
+Each pass covered all 1,261 files once. Each produced 1,252 file summaries
+and nine direct TAP passes without summaries. The names and multiplicities
+of all 10,431 tests matched, including eight identical skips. Both initial
+GitHub runs had the same tests and skips as A1 in the same order within each
+shard, with 10,423 passes and zero failures.
 
-On shard 3 the [Mission 18 checkpoint test](https://github.com/JohnDeved/populous-new-dawn/issues/1696)
-reached its 45-second bound. Three isolated controls failed the same way.
+| Pass | Four processes in shard order (s) | Longest (s) | Sum (s) | Setup range (s) | Passed | Failed |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| A1 | 1,504.6 / 1,475.1 / 1,347.1 / 1,175.7 | 1,504.6 | 5,502.5 | 7.9–9.3 | 10,422 | 1 |
+| B1 | 1,438.7 / 1,635.3 / 1,307.3 / 1,485.5 | 1,635.3 | 5,866.7 | 8.4–10.6 | 10,421 | 2 |
+
+The [Mission 18 checkpoint test](https://github.com/JohnDeved/populous-new-dawn/issues/1696)
+reached its 45-second bound in A1 and B1. Three isolated controls failed the same way.
 A separate [diagnostic](https://github.com/JohnDeved/populous-new-dawn/issues/1696#issuecomment-8023198535)
 retained the failure and observed matching worlds through turn 3,000 at
-53.18 seconds. The original failed process stays in the measurements. Its
-time omits work after the deadline.
+53.18 seconds.
+
+The [Mission 22 admission test](https://github.com/JohnDeved/populous-new-dawn/issues/1673#issuecomment-8024262283)
+passed in A1 and exceeded its 25-second preparation limit in B1. Three
+isolated controls passed. All original failures stay in the totals. A timeout
+can omit later work, and the difference alone cannot establish its cause.
