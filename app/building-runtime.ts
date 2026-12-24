@@ -423,7 +423,7 @@ export function stepHutAssault(w: World, b: Building) {
   const cells = buildingFootprintCells(buildingPose(b))
   for (const cell of cells) {
     let previous = 0
-    for (let id = w.objectCells.heads[cell]; id; ) {
+    for (let id = w.objectCells.heads[cell]; id;) {
       if (w.capacityPolicy?.mode !== 'scalable') return
       const object = w.objectCells.objects.get(id)
       if (!object || object.id !== id || object.cellPrevious !== previous) return
