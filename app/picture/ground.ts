@@ -108,24 +108,27 @@ export class Ground {
     return (this.game.globals.level_flags & FOG) !== 0
   }
 
-  /** Height of the ground as shown at a place of the map, without waves (0044e940). */
-  heightAt(x: number, y: number): number {
-    const [column, row] = [Math.floor(x / 512), Math.floor(y / 512)]
-    // The original counts in steps of two units, and rounds the way along each side down
-    const u = (Math.floor(x / 2) & 255) / 256
-    const v = (Math.floor(y / 2) & 255) / 256
+  /**
+   * Height of the ground as shown at a place of the map, without waves (0044e940). The original
+   * counts in steps of two units, and rounds the way along each side down.
+   */
+  heightAt(x: number, y: number, round: (value: number) => number = Math.floor): number {
+    const column = Math.floor(x / 512)
+    const row = Math.floor(y / 512)
+    const u = round(x / 2) / 256 - column
+    const v = round(y / 2) / 256 - row
     const here = this.level(column, row)
     const across = this.level(column + 1, row + 1)
     const right = this.level(column + 1, row)
     const below = this.level(column, row + 1)
     if (this.bitsAt(column, row) & BIT.crossed) {
       return u + v < 1
-        ? here + Math.floor((right - here) * u) + Math.floor((below - here) * v)
-        : across + Math.floor((below - across) * (1 - u)) + Math.floor((right - across) * (1 - v))
+        ? here + round((right - here) * u) + round((below - here) * v)
+        : across + round((below - across) * (1 - u)) + round((right - across) * (1 - v))
     }
     return v < u
-      ? here + Math.floor((right - here) * u) + Math.floor((across - right) * v)
-      : here + Math.floor((below - here) * v) + Math.floor((across - below) * u)
+      ? here + round((right - here) * u) + round((across - right) * v)
+      : here + round((below - here) * v) + round((across - below) * u)
   }
 
   /** Bits of a cell, see BIT. */
