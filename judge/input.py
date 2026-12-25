@@ -179,9 +179,10 @@ class Pair:
         self.o.cpu.ctl_flush_tb()  # the emulator has translated the function already
 
     def _keep(self, *_):
-        """Drawing marks the tooltip and message tabs as shown, and centres the title of a tooltip with
-        spaces in its text. Keep all as it was."""
-        for name, length in ('tooltip_shown', 4), ('tooltip_text', 4096), ('messages', 32 * size('message')):
+        """Drawing marks the tooltip and message tabs as shown, moves the message box, and centres the
+        title of a tooltip with spaces in its text. Keep all as it was."""
+        for name, length in (('tooltip_shown', 4), ('tooltip_text', 4096), ('message_box_step', 1),
+                             ('messages', 32 * size('message'))):
             self.before.setdefault(address(name) - DATA[0], self.o.read(address(name), length))
 
     def _ground_point(self, cpu, *_):
