@@ -10,5 +10,6 @@ __pycache__/
 /.venv/
 
 # Generated
+/packs/
 /original/out/
 /game/names.ts

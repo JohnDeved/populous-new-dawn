@@ -3,15 +3,18 @@
 This folder runs the converted rules (`original/raw/`) as WebAssembly. It is the one connection between the rules and everything else. The interface, the picture, the sound, the controls and mods all use the class `Game`.
 
     python original/build.py wasm                                        builds original/out/wasm/
+    node tools/pack.ts                                                   packs the game's files into packs/
     node --test                                                          tests of this folder
     python judge/browser.py .tools/game --mission 5 --turns 300 --seed 1 compares every turn with the original
 
 | File | Holds |
 | --- | --- |
-| `game.ts` | Turns, pictures, orders, pointer, reading and writing the state, mods |
+| `game.ts` | Start of a mission, turns, ticks, orders, pointer, reading and writing the state, mods |
+| `boot.ts` | What the program does before the main menu |
+| `image.ts` | Reads and writes copies of the memory |
 | `hooks.ts` | What a mod can do with a function of the game |
 | `events.ts` | Everything the rules ask the outside to show or play |
-| `library.ts` | Files and texts for the rules |
+| `library.ts` | Files, texts and memory for the rules |
 | `views.ts` | Records in memory as objects with named fields |
 | `rules.ts` | The WebAssembly module, its memory and its slots |
 | `built.ts` | Reads the built files, for tests in Node |
@@ -25,9 +28,9 @@ This folder runs the converted rules (`original/raw/`) as WebAssembly. It is the
 
 ## One second
 
-The original draws at most 40 pictures and plays 12 turns per second. Parts of the interface, the camera, trees and effects count in pictures. Call `picture()` 40 times per second, 12 of them with `turn: true`, and blend between two states for faster screens.
+The original draws at most 40 pictures and plays 12 turns per second. Parts of the interface, the camera, trees and effects count in pictures. Each of these pictures is a tick here. `clock.ts` says when a tick is due and if it has a turn, and faster screens blend between two ticks.
 
-    game.picture({
+    game.tick({
       turn: true,
       controls() {
         game.point({ ground: { x, y }, person: 12, screen: { x: 320, y: 200 }, onPanel: false })
@@ -62,15 +65,26 @@ The original draws at most 40 pictures and plays 12 turns per second. Parts of t
 
 `before`, `after` and `replace` work like Prefix, Postfix and a replacing patch in HarmonyX. Several mods can hook the same function. An error in a mod is reported, and the game goes on.
 
-## Starting a mission
+## Starting
 
-`load(number)` starts a mission from the game's own files, with the original's loading code. It asks `readFile` for them by name, all at once, so the browser has to fetch them first: `levels/levl2NNN.dat`, `.hdr` and `.ver`, `cpatrNNN.dat` and `cpscrNNN.dat` (computer tribes), the landscape's `data/pal0-X.dat`, `fade0`, `ghost0` and `anibl0`, and `objects/objs0-N` with `facs0`, `pnts0`, `aniob0` and `morph0`. The state after loading is the same as in the original.
+    const files = createFiles(name => fetch(`packs/${name}`)) // app/files
+    await files.load('core', 'mission 5')
+    const game = new Game(program, { readFile: files.read })
+    game.boot()
+    game.start(5, 'single')
 
-`start_campaign_level(number)` does the same the way the star map does it, with the two extra spells.
+`boot` sets the memory up like the original does before its main menu (004a4450). The start has two parts:
 
-Both need the memory as it is when the program has started. Today `restore` gets it from the emulated original. To make it without the emulator:
+1. **The tables of the program,** from `start.bin`. `tools/pack.ts` cuts them out of `d3dpoptb.exe`: the sections `.rdata` and `.data`, and two small tables that lie between the code. No code of the program is in it.
+2. **The original's own start,** converted: options (`apply_default_options`), texts (`init_lang`) and everything else (`init_all`). As in the original, mission 1 is started once on the way, unseen. That leaves traces: without it, the computer tribes keep a spell in the first campaign mission that they should lose.
 
-1. **Tables of the program.** Copy the sections `.rdata` and `.data` of `d3dpoptb.exe` to their addresses, and the few tables in `.text` from 0x580000 on. No code of the program is needed.
-2. **What the program loads at its start** (004a4450 to 004a4586): the balance values from `levels/constant.dat`, the texts, the shapes of buildings (`load_shapes`, converted), the sprites with the lengths of all animations (`vstart`, `vfra`, `vele`; `load_game_sprites`, not converted), and the options (`set_startup_defaults`, not converted).
+`start(mission, 'single')` is the original's menu for single missions, `start(mission, 'campaign')` its star map: Blue knows what he has learned, and gets two extra spells in some missions. A new campaign begins with `game.rules.call('start_campaign')`. Both load the mission with the original's code, which asks `readFile` for its files by name and at once. So the packs must be there before. The names of all packs, their files and hashes are in `tools/files.json`; `mission 5` stands for the packs that mission needs besides `core`. `start` works again at any time, for the next mission or the same one.
 
-A saved game is the same as `restore`: parts of the memory with their addresses.
+Compare a start without any help of the emulator with the original:
+
+    python judge/browser.py .tools/game --start single --mission 5 --turns 600 --seed 1
+    python judge/browser.py .tools/game --start campaign --mission 5 --after 4
+
+After loading, the whole state, all texts and all globals that the rules use must be the same. `OUTSIDE` in `judge/browser.py` lists the exceptions: the control panel, the star map and other things for the picture and the interface. Then every turn must be the same.
+
+A saved game is a copy of parts of the memory with their addresses, see `restore`.

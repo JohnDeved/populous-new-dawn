@@ -77,7 +77,6 @@ export const shown = {
   layout_statistics: event('The statistics are open'),
 
   // Control panel
-  reset_globe: event('The world view starts over'),
   init_hud: event('A new level: the panel starts over'),
   init_level_hud: event('The same for the mouse over it'),
   show_spells_tab: event('Open the spells tab'),
@@ -136,7 +135,6 @@ export const shown = {
   // Files for the picture of a level
   load_tiled_landscape: event('Textures of the land'),
   load_topmap_landscape: event('The same, simpler'),
-  load_game_sprites: event('Sprites', 'unused0', 'width', 'height'),
 }
 
 export type EventName = keyof typeof shown
@@ -157,8 +155,8 @@ export const ignored = new Set(
   FUN_004154a0 FUN_00415580 FUN_00415610 FUN_00415990 FUN_004162f0 FUN_004164b0 FUN_00416550
   FUN_00458710 FUN_004a2950 FUN_004ae5b0 FUN_004c3c40 _fclose _fread _fwrite blank_screen
   clear_modifier_keys clear_panel_effects clear_resolution_related clear_tribe_session
-  copy_palette_to_global d3d_palette_chanage draw_info_panel empty_42b930 free_1
-  free_landscape_texture_memory free_sprite_2 load_al0 load_network_save mldplay_func_1
+  copy_palette_to_global d3d_palette_chanage draw_info_panel empty_42b930
+  free_landscape_texture_memory load_al0 load_network_save mldplay_func_1
   no_file_message refresh_screen_layout reset_global_palettes_4a3200 set_font_polypool_mem_ptr
   set_global_resource set_global_resources update_palettes_4 update_palettes_5 update_screen_2
   update_screen_4 write_gamnt_dat_ver`.split(/\s+/)

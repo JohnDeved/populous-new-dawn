@@ -3,6 +3,7 @@ import { Game, type Program } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
 import { CameraMan } from './controls/camera.ts'
 import { createControls } from './controls/controls.ts'
+import { createState } from './developer/state.ts'
 import { createFiles } from './files/files.ts'
 import { createInterface } from './interface/interface.tsx'
 import type { Moment, Part } from './parts.ts'
@@ -39,7 +40,7 @@ async function loadScene(name: string) {
 }
 
 async function start() {
-  const files = createFiles()
+  const files = createFiles(name => fetched(`packs/${name}`))
   const game = new Game(await loadProgram(), { readFile: files.read })
   const picture = await createPicture(game, files, canvas)
   const interfaces = createInterface(game, root)
@@ -47,15 +48,25 @@ async function start() {
   const sound = createSound(game, files, picture)
   const camera = new CameraMan(game)
   const parts: Part[] = [picture, interfaces, controls, sound]
+  if (address.has('state')) parts.push(createState(game))
   // For the console, and for the browser runs of the judge
   Object.assign(globalThis, { game, picture })
 
-  const { image, milliseconds } = await loadScene(address.get('scene') ?? 'panel-spells')
-  game.restore(image)
-  game.milliseconds = milliseconds
+  const scene = address.get('scene')
+  if (scene) {
+    const { image, milliseconds } = await loadScene(scene)
+    game.restore(image)
+    game.milliseconds = milliseconds
+    await files.load('core', `mission ${game.read('level_number')}`)
+  } else {
+    const mission = Number(address.get('mission') ?? 1)
+    await files.load('core', `mission ${mission}`)
+    game.boot()
+    game.start(mission, 'single')
+  }
   for (const part of parts) part.mission?.()
   /** A scene stands still, unless `&run` is in the address. */
-  const standing = address.has('scene') && !address.has('run')
+  const standing = scene !== null && !address.has('run')
 
   const clock = new Clock()
   let last = performance.now()
