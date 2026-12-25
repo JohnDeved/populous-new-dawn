@@ -6,7 +6,7 @@
  *     node judge/page.ts [mission|again ...] [--seconds 20] [--rates 60,144] [--seed 1] [--webgl] [--draw]
  *                        [--battle] [--profile NAME]
  *
- * `again` is Restart Level. Without missions it plays 1, that again, 5 and 1. All but the first begin
+ * `again` is Restart Level of the mission before it. Without missions it plays 1, that again, 5 and 1. All but the first begin
  * while the menu over the game is open. The page gets its time from here, so it plays as fast as
  * it can: a second at each of the rates in turn, with a hitch in between. The graphics card does
  * nothing unless --draw is given, but everything before it runs. --battle adds 400 people who fight
@@ -76,7 +76,8 @@ interface Probe {
 interface InPage {
   probe: Probe
   game: Game
-  play(mission: number, how: Start['how']): Promise<void>
+  play(mission: number): Promise<void>
+  restart(): Promise<void>
 }
 
 /** Runs in the page before anything else. */
@@ -155,7 +156,7 @@ function prepare(draws: boolean) {
       act = player.createPlayer(page.game, seed)
       steps = []
       places = []
-      await page.play(mission, how)
+      await (how === 'again' ? page.restart() : page.play(mission))
       if (battle) player.createBattle(page.game)
     },
     played: (from, to) => ({

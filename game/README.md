@@ -104,4 +104,4 @@ After loading, the whole state and all globals that the rules use must be the sa
 
 A saved game is a copy of parts of the memory with their addresses, see `restore`.
 
-In the page `play(mission, how)` of `app/main.tsx` does all of this, again and again without a reload; the third way, `again`, is `restart`. `?mission=5` starts one, `?missions` shows a row with all of them, and `&state` a line with the turn.
+In the page `play(mission, how)` and `restart()` of `app/main.tsx` do all of this, again and again without a reload. `?mission=5` starts one, `?missions` shows a row with all of them, and `&state` a line with the turn.
