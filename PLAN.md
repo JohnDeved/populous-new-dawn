@@ -94,6 +94,7 @@ The owner put this first: a rule that works is good enough to play with, clean o
 - **Picture:** Three.js reads the state after each turn and blends between turns at the screen's own rate. Land, models, people, effects, sky, globe and minimap.
 - **Interface:** main menu, star map, control panel, info panels and messages in React.
 - **Controls:** camera, pointer, keys, touch.
+- **Reference:** the hardware renderer, that is the Direct3D program `d3dpoptb.exe`, never the software version `poptb.exe`. It runs as on a good card of its time: smooth texture filtering for the world, unfiltered interface pictures, and the original's own high landscape detail. Colour steps from 16-bit textures and screens are a limit of old cards. We draw in full colour and allow for them when comparing.
 - **Reference pictures:** the original draws its own pictures in the emulator. Every menu, panel and scene is compared with the picture the original makes of the same game state. An element is done when it matches at 640 x 480; then it is scaled and placed for larger screens.
 - **Reuse:** code of the old version (`77228bbf`) may come back only where it passes the comparison with the original.
 - **Preview links** for the owner, separate from the live site.
