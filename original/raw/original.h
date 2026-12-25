@@ -9069,6 +9069,8 @@ extern uint8_t spell_shots_moved;
 void draw_globe(void);
 void draw_land(void);
 void draw_model(T_object *object);
+void morph_model(T_object *object);
+void morph_points(T_objs0_struct *into, T_objs0_struct *from, T_objs0_struct *to, int step, int steps);
 void draw_staged_model(T_object *object);
 void queue_cell_objects(T_cell *cell);
 int asking_for_help(void);

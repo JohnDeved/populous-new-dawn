@@ -16,7 +16,9 @@ for (const file of names.toSorted()) {
   const game = new Game(program)
   game.restore(readImage(gunzipSync(readFileSync(`${folder}/${file}`))).image)
   const { rules, state } = game
-  const theirs = readFileSync(`${folder}/${name}.after`)
+  const after = readFileSync(`${folder}/${name}.after`)
+  const theirs = after.subarray(0, game.sizeOf('game_state'))
+  const points = after.subarray(theirs.length)
   const start = rules.bytes.slice(state.address, state.address + theirs.length)
   game.rules.guarded(() => game.rules.call('draw_land'))
   const ours = rules.bytes.subarray(state.address, state.address + theirs.length)
@@ -28,6 +30,8 @@ for (const file of names.toSorted()) {
   const wobble = placeOf('object', 'recovery_counter')
   const objects = placeOf('game_state', 'objects')
   const wrong: string[] = []
+  const { pnts0_mem } = game.globals
+  if (points.some((byte, i) => byte !== rules.bytes[pnts0_mem + i])) wrong.push('points of a model')
   for (let i = 0; i < theirs.length; i++) {
     const field = i < objects ? -1 : (i - objects) % size
     if (field === wobble && start[i] !== theirs[i]) shaken++

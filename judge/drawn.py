@@ -4,9 +4,9 @@ python judge/drawn.py GAME_FOLDER [--only boat-sails ...] [--frames 6] [--do STE
 
 Build first with original/build.py wasm; needs node 24. The original plays its pictures of a scene of
 scenes.txt. Before and after each draw_land (00467130) its state is kept, and judge/drawn.ts runs our
-draw_land on the first. After it the whole state of the game must be the same: splashes, dust, the
-wobble after a blast, random numbers. Few things splash or shake at a time, so each scene is also
-played with all models doing so.
+draw_land on the first. After it the whole state of the game and the points of the models must be the
+same: splashes, dust, the wobble after a blast, morphs, random numbers. Few things splash or shake at a
+time, so each scene is also played with all models doing so.
 """
 import argparse
 import struct
@@ -21,7 +21,7 @@ from names import address, offset, size
 from original import STATE, STATE_SIZE
 from picture import FUNCTION, Picture, all_steps, copy
 
-SCENES = 'boat-sails', 'spell-blast', 'balloons', 'spell-earthquake-late', 'build-site-2', 'view-high-10'
+SCENES = 'boat-sails', 'spell-blast', 'balloons', 'spell-earthquake-late', 'build-site-2', 'view-high-10', 'worship'
 SPLASHES, DUST = 0x200000, 0x400000  # bits of flags3
 MODELS = 3, 4  # draw_type.kind
 
@@ -42,7 +42,10 @@ def watch(picture, folder, name, frames):
     o, count = picture.o, 0
 
     def before(*_): (folder / f'{name}-{count:03}.memory').write_bytes(picture.memory())
-    def after(*_): (folder / f'{name}-{count:03}.after').write_bytes(o.read(STATE, STATE_SIZE))
+    def after(*_):
+        start, end = (o.u32(address(point)) for point in ('pnts0_mem', 'pnts0_mem_end'))
+        points = o.read(start, end - start)  # of all models: a morph writes into them
+        (folder / f'{name}-{count:03}.after').write_bytes(o.read(STATE, STATE_SIZE) + points)
     for at, hook in ('draw_land', before), ('resolve_pointer_target', after):
         o.cpu.hook_add(UC_HOOK_CODE, hook, begin=FUNCTION[at], end=FUNCTION[at])
     o.cpu.ctl_flush_tb()
