@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { writeFileSync } from 'node:fs'
-import { bindGame } from '../browser-game.mjs'
+import { bindGame, settleOpeningMessages } from '../browser-game.mjs'
 import { openCampaignFromMainMenu } from '../browser-new-game.mjs'
 import { audioOptionsControl, closeAudioOptions, observeOptionsAudio, openAudioOptions } from '../browser-options-audio.mjs'
 
@@ -43,6 +43,7 @@ export default async function defaultSound({ browser, url, output }) {
     await page.waitForFunction(observeOptionsAudio, playing, { timeout: 30000 })
     checks.push('a mission plays sound and music without opening Options')
 
+    await settleOpeningMessages(page)
     const entry = await openAudioOptions(page)
     const control = audioOptionsControl(page)
     assert.equal(await control.getAttribute('aria-label'), '♪ Sound on')
