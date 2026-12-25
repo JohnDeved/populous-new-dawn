@@ -7,34 +7,34 @@ undefined4 reward_display_point(T_object *object,uint *pos)
 
 {
   T_building *building;
-  ushort uVar1;
-  uint uVar2;
-  undefined4 uVar3;
-  undefined4 local_c;
-  T_position local_8;
+  ushort building_id;
+  uint cell_index;
+  undefined4 extra_height;
+  undefined4 point;
+  T_position cell;
 
-  PART(local_c,0,2) = object->x;
-  PART(local_c,2,2) = object->y;
-  uVar3 = 800;
-  local_8.x = CONCAT11((char)((ushort)PART(local_c,2,2) >> 8),(char)((ushort)(undefined2)local_c >> 8));
-  uVar2 = (local_8.x & 0xfe) * 2 | local_8.x & 0xfe00;
-  uVar1 = (&game_state.cells[0].building)[uVar2 * 2] & 0x3ff;
-  if (uVar1 != 0) {
-    building = (T_building *)object_by_id[uVar1];
-    if (((*(byte *)((int)&game_state.cells[0].flags + uVar2 * 4 + 1) & 2) == 0) ||
+  PART(point,0,2) = object->x;
+  PART(point,2,2) = object->y;
+  extra_height = 800;
+  cell.x = CONCAT11((char)((ushort)PART(point,2,2) >> 8),(char)((ushort)(undefined2)point >> 8));
+  cell_index = (cell.x & 0xfe) * 2 | cell.x & 0xfe00;
+  building_id = (&game_state.cells[0].building)[cell_index * 2] & 0x3ff;
+  if (building_id != 0) {
+    building = (T_building *)object_by_id[building_id];
+    if (((*(byte *)((int)&game_state.cells[0].flags + cell_index * 4 + 1) & 2) == 0) ||
        (building->model != 0x12)) {
       if (building->class == 9) {
-        building_plan_outside_point();
+        building_plan_outside_point(building,(short *)&point);
       }
       else {
-        building_outside_point(building,(short *)&local_c);
+        building_outside_point(building,(short *)&point);
       }
     }
     else {
-      uVar3 = building_socket_point(building,'\x01',&local_8);
-      local_c = CONCAT22(local_8.y,local_8.x);
+      extra_height = building_socket_point(building,'\x01',&cell);
+      point = CONCAT22(cell.y,cell.x);
     }
   }
-  *pos = local_c;
-  return uVar3;
+  *pos = point;
+  return extra_height;
 }
