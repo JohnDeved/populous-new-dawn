@@ -68,7 +68,10 @@ The picture **only reads** the state. It never writes to it. Two kinds of drawin
 | `shadows.ts` | shadows, halo, swamp, footprints | |
 | `spells.ts` | lightning, tornado, debris, wobbling models | |
 | `sky.ts` | backdrop, clouds, flash | 330 |
-| `globe.ts`, `map.ts` | chapter 8 | 500 |
+| `globe.ts`, `globe-land.ts`, `small.ts`, `stars.ts`, `disc.ts` | world view, its land, stars and projection | 440 |
+| `marks.ts` | everything that lies on the globe | 520 |
+| `map.ts`, `dots.ts` | round map and its dots | 290 |
+| `flat.ts`, `moving.ts` | lists of flat shapes and pictures; places between two turns on both maps | 310 |
 | `picture.ts`, `stage.ts` | renderer, passes, size, lost card, what mods use | 350 |
 
 About 3,500 lines.
@@ -193,7 +196,7 @@ Changed cells are packed side by side into one staging texture of 16 x 16 cells.
 - `add_footprints` 004bf630 is an import: it tells the picture "marks at x, y". The picture keeps the ring of 65,536 marks and at most 1,500 per cell.
 - Cost in TypeScript on this busy machine: 7 µs per cell at 32 texels, 0.12 s for the whole map [T, Node]. 200 people on the move touch some 200 cells per turn, that is 1.4 ms. A version in C is not needed.
 
-The original's coarse 8 x 8 tiles for cells it had no time for are not copied. The globe needs an own small 1024 x 1024 texture.
+The original's coarse 8 x 8 tiles for cells it had no time for are not copied. The globe has them, see chapter 8.
 
 ## 6. Models
 
@@ -280,20 +283,32 @@ Blend, project, bucket, sort, write. In 189 of 190 reference scenes with a view 
 
 ### Globe
 
-A disc of the wrapped map: 128 x 128 cells as one grid mesh, projected in the vertex shader (drawing.md chapter 10), with the 1024 x 1024 globe texture. Its light, for a point `px, py` from the middle in disc radii, y down, and `d = px² + py²`:
+One triangle over the whole screen. The shader finds the place on the map for each pixel: right away for the round globe, with three steps of Newton's method while it opens. So there is no mesh, its edge is smooth, and nothing trembles while it turns. `disc.ts` has the same projection for the processor, for everything that lies on the globe. How the original does it: `original/docs/drawing.md`, chapter 10.
+
+Its light, for a point `px, py` from the middle in disc radii, y down, and `d = px² + py²`:
 
 ```
 n = 0.8 * sqrt(1.05 - d) + 0.4 * px - 0.4 * py
 L = max(0.4 * n, -0.2) + max(0, 2 * (d - 0.9)) + 0.2 * n^4 + 0.4
-v = clamp(L * 64, 20, 63) * 8                      // while it opens: blended toward 32 * 8
+v = clamp(L * 64, 20, 63) * 8                      // beyond d = 1.05: 20 * 8
+                                                   // while it opens: blended toward 32 * 8
 colour = texture * min(v, 255) / 255 + white * min(255, (v - 352)² / 200) / 255   // second part only above 352
 ```
 
-All 3,594 vertices of a globe picture had exactly these values [T]. We calculate it per pixel, which is smoother. Markers and circles are sprites and lines in screen space. Stars are points, scaled with the screen.
+All 3,594 vertices of a globe picture had exactly these values [T]. We calculate it per pixel, which is smoother. While the globe opens, land lies beyond the round light. There the change to dark is spread as wide as the original's triangles, and the bright edge fades.
+
+- **Land:** `small.ts` paints all cells with 8 x 8 texels into one picture of 1024 x 1024, 25 to 60 ms for a whole map on this busy machine, once per mission. Later it paints only changed cells.
+- **Stars, marks, dots of the small map** go into lists of flat shapes (`flat.ts`), one draw each. Marks and pictures keep their size in units, and move smoothly between two turns. The original shows people where they were at the last turn.
+- **Wide screens:** the globe keeps its radius of 192 units, and there are more stars, as many per area. When it lies flat, the disc is cut off after 40 cells in the original. Ours grows with the window as it opens, up to 63 cells, so no black corners show before the ground view takes over.
+- **Exact pictures** interpolate place and light in the original's triangles, from corners on whole pixels. Without that the noise of the land gives an average difference of 4 to 6 instead of 1 to 2.
+- `camera.globe` is never 0 in the world view, also when the globe lies flat. Meshes choose their side with `layers`, see `ON_GLOBE` in `stage.ts`.
 
 ### Minimap
 
-A 128 x 128 texture, one texel per cell, colour formula in drawing.md chapter 11, updated with the baked cells. Drawn into the world canvas at the place of the map, under a hole in the control panel, scrolled and turned in the shader. Markers are drawn over it, also turned. Two bugs of the original are listed fixes: the building dot takes the size of the object before it, and dots sit 3 cells off.
+A 128 x 128 texture, one texel per cell. It is drawn into the world canvas at the place of the map (`Picture.mapAt`), under a hole in the control panel, and scrolled and turned in the shader. Dots are drawn over it and turn with it. Colours, dots and who shows: `original/docs/drawing.md`, chapter 11.
+
+- The original counts in cells and whole pixels, and its map jumps from cell to cell. Ours moves smoothly, with land and dots at their true places; that is at most 1.5 pixels of 640 x 480 away.
+- We keep the size of building dots as it is, with the original's bug.
 
 ## 9. Time
 
