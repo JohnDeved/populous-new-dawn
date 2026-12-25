@@ -11,7 +11,7 @@ byte lower_reincarnation_stones(void)
   char cVar2;
   int iVar3;
   int iVar4;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   iVar3 = 0x89d1c8;
   iVar4 = 0;
@@ -20,9 +20,9 @@ byte lower_reincarnation_stones(void)
       cVar2 = is_tribe_out(iVar4);
       if (cVar2 == '\0') {
         if ((*(byte *)(iVar3 + 0x93f) & 1) == 0) {
-          local_8.x = 0;
-          local_8.y = 0;
-          local_8.height = 0;
+          frame_8.local_8.x = 0;
+          frame_8.local_8.y = 0;
+          frame_8.local_8.height = 0;
           *(int *)creation_args_top = iVar4;
           *(undefined4 *)&creation_args_top->field_0x4 = 0;
           creation_args_top->unit_ptr = (T_object *)0x0;
@@ -30,7 +30,7 @@ byte lower_reincarnation_stones(void)
           *(undefined4 *)&creation_args_top->field_0x10 = 0;
           creation_args_top = creation_args_top + 1;
           has_creation_args = 1;
-          create_object(7,0x4d,(byte)iVar4,&local_8);
+          create_object(7,0x4d,(byte)iVar4,&frame_8.local_8);
           mark_reincarnation_site(iVar3 + 0x911,0xffffffff,0);
         }
         if (*(int *)(iVar3 + 0x9ed) != 0) {

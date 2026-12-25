@@ -17,7 +17,7 @@ void update_marching_offsets(T_person *person)
   int iVar9;
   char local_1c;
   char cStack_1a;
-  struct __attribute__((packed)) { T_position local_14; char gap_c[2]; int local_c; T_position local_8; } frame_14;
+  struct __attribute__((packed)) { T_position local_14; char gap_c[2]; int local_c; T_position local_8; char tail[2]; } frame_14;
 
   if (person->morph != 1) {
     iVar7 = 0;

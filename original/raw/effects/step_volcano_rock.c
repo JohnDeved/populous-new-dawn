@@ -16,7 +16,7 @@ void step_volcano_rock(T_object *param_1)
   int iVar8;
   short sVar9;
   byte bVar10;
-  struct __attribute__((packed)) { T_position local_10; char gap_8[2]; T_position local_8; } frame_10;
+  struct __attribute__((packed)) { T_position local_10; char gap_8[2]; T_position local_8; char tail[2]; } frame_10;
 
   bVar3 = false;
   bVar4 = false;

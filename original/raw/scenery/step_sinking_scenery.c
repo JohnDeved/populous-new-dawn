@@ -12,7 +12,7 @@ void step_sinking_scenery(T_object *param_1)
   short sVar4;
   int iVar5;
   undefined2 local_a;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   cVar2 = terrain_supports_person(&param_1->x);
   if (cVar2 == '\0') {
@@ -48,11 +48,11 @@ void step_sinking_scenery(T_object *param_1)
     iVar5 = -1;
     do {
       if (iVar5 != -1) goto LAB_004a710d;
-      local_8.height = param_1->height;
-      local_8.x = param_1->x;
-      local_8.y = param_1->y;
-      move_by_angle(&local_8,(short)iVar3 << 8,0x200);
-      local_a = CONCAT11(PART(local_8.y,1,1),PART(local_8.x,1,1));
+      frame_8.local_8.height = param_1->height;
+      frame_8.local_8.x = param_1->x;
+      frame_8.local_8.y = param_1->y;
+      move_by_angle(&frame_8.local_8,(short)iVar3 << 8,0x200);
+      local_a = CONCAT11(PART(frame_8.local_8.y,1,1),PART(frame_8.local_8.x,1,1));
       if ((terrain_categories
            [(&game_state.cells[0].category)[((local_a & 0xfe) * 2 | local_a & 0xfe00) * 4] & 0xf].
            kind & 2) != 0) {

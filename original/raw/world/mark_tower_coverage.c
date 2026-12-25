@@ -27,7 +27,7 @@ void mark_tower_coverage(byte update_tribes_flags)
   char cStack_1f;
   undefined2 local_1e;
   int local_1c;
-  struct __attribute__((packed)) { uint local_14; uint local_10; T_building ** local_c; uint local_8; byte local_4; } frame_14;
+  struct __attribute__((packed)) { uint local_14; uint local_10; T_building ** local_c; uint local_8; byte local_4; char tail[3]; } frame_14;
 
   iVar11 = 0x8a03e4;
   iVar8 = 0x4000;

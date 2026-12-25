@@ -7,7 +7,7 @@ void init_building_plan_state(T_building_plan *plan)
 
 {
   undefined2 extraout_var;
-  struct __attribute__((packed)) { undefined1 local_324[4]; undefined1 local_320[4]; undefined2 local_31c; } frame_324;
+  struct __attribute__((packed)) { undefined1 local_324[4]; undefined1 local_320[4]; undefined2 local_31c; char tail[8]; } frame_324;
 
   if (plan->state == 1) {
     building_plan_height(plan);

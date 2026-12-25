@@ -18,7 +18,7 @@ void create_swarm_insects(T_object *object)
   int iVar10;
   short sVar11;
   T_object *local_30;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   iVar10 = 0;
   local_30 = object;
@@ -30,14 +30,14 @@ void create_swarm_insects(T_object *object)
       uVar3 = uVar4 >> 0xd;
       uVar5 = (uVar3 | uVar4 * 0x80000) * 0x24a1 + 0x24df;
       uVar4 = uVar5 >> 0xd;
-      local_8.y = uVar2 + (((ushort)uVar4 & 0x1ff) - 0x100);
-      local_8.x = uVar1 + (((ushort)uVar3 & 0x1ff) - 0x100);
+      frame_8.local_8.y = uVar2 + (((ushort)uVar4 & 0x1ff) - 0x100);
+      frame_8.local_8.x = uVar1 + (((ushort)uVar3 & 0x1ff) - 0x100);
       uVar4 = (uVar4 | uVar5 * 0x80000) * 0x24a1 + 0x24df;
       uVar3 = uVar4 >> 0xd;
       game_state.random = uVar3 | uVar4 * 0x80000;
       sVar11 = ((ushort)uVar3 & 0x7f) - 0x40;
-      local_8.height = object->height + sVar11;
-      poVar6 = create_object(7,0x1b,object->tribe,&local_8);
+      frame_8.local_8.height = object->height + sVar11;
+      poVar6 = create_object(7,0x1b,object->tribe,&frame_8.local_8);
       if (poVar6 != (T_object *)0x0) {
         uVar4 = game_state.random * 0x24a1 + 0x24df;
         uVar3 = uVar4 >> 0xd;

@@ -16,7 +16,7 @@ void step_scenery_fire(T_object *object)
   T_object *poVar8;
   short sVar9;
   bool bVar10;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   bVar3 = false;
   bVar10 = false;
@@ -72,13 +72,13 @@ void step_scenery_fire(T_object *object)
   if ((object->field_0x90 & 1) == 0) {
     uVar7 = game_state.random * 0x24a1 + 0x24df;
     uVar2 = uVar7 >> 0xd;
-    local_8.x = (object->x + ((ushort)uVar2 & 0x3f)) - 0x20;
+    frame_8.local_8.x = (object->x + ((ushort)uVar2 & 0x3f)) - 0x20;
     uVar7 = (uVar2 | uVar7 * 0x80000) * 0x24a1 + 0x24df;
     uVar2 = uVar7 >> 0xd;
     game_state.random = uVar2 | uVar7 * 0x80000;
-    local_8.y = (((ushort)uVar2 & 0x3f) + object->y) - 0x20;
-    local_8.height = object->height + 0x6e;
-    poVar8 = create_object(7,3,0xff,&local_8);
+    frame_8.local_8.y = (((ushort)uVar2 & 0x3f) + object->y) - 0x20;
+    frame_8.local_8.height = object->height + 0x6e;
+    poVar8 = create_object(7,3,0xff,&frame_8.local_8);
     if (poVar8 != (T_object *)0x0) {
       if (*(short *)&object->field_0x7c == 0) {
         poVar8->flags4 = poVar8->flags4 | 0x20000;

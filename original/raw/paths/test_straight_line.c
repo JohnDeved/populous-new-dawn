@@ -12,7 +12,7 @@ char test_straight_line(undefined4 param_1,ushort param_2,undefined2 param_3)
   uint uVar3;
   int direction;
   undefined2 local_1a;
-  struct __attribute__((packed)) { T_path_node local_18; char gap_c[2]; T_path_node local_c; } frame_18;
+  struct __attribute__((packed)) { T_path_node local_18; char gap_c[2]; T_path_node local_c; char tail[2]; } frame_18;
 
   frame_18.local_c.x = (int)param_2;
   frame_18.local_18.x = frame_18.local_c.x & 0xfe;

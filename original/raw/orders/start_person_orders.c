@@ -15,7 +15,7 @@ void start_person_orders(T_person *person)
   int iVar6;
   T_object *object;
   char local_19;
-  struct __attribute__((packed)) { undefined8 local_18; T_position local_10; char gap_8[2]; T_position local_8; } frame_18;
+  struct __attribute__((packed)) { undefined8 local_18; T_position local_10; char gap_8[2]; T_position local_8; char tail[2]; } frame_18;
 
   if ((person->orders[person->order_cursor] == 0) && (person->immediate_order == 0)) {
     return;

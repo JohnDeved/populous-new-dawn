@@ -38,10 +38,10 @@ void apply_plan_to_ground(uint param_1,uint param_2,byte param_3,undefined4 para
   int local_24;
   byte bStack_1f;
   T_object *local_1c;
-  undefined4 local_18;
+  struct __attribute__((packed)) { undefined4 local_18; char tail[4]; } frame_18;
   int local_10;
   int local_c;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   psVar18 = (T_shape_entry *)CONCAT22(uStack_32,uStack_34);
   bVar10 = true;
@@ -63,17 +63,17 @@ LAB_004b9211:
   else {
     if (local_1c == (T_object *)0xa) {
       local_24 = 1;
-      local_18 = 0;
+      frame_18.local_18 = 0;
       bVar10 = false;
       goto LAB_004b922f;
     }
     if (local_1c == (T_object *)0xb) goto LAB_004b9211;
   }
-  local_18 = (uint)param_3;
+  frame_18.local_18 = (uint)param_3;
 LAB_004b922f:
   bStack_38 = (byte)param_1;
   bStack_37 = (byte)(param_1 >> 8);
-  iVar17 = (int)objs0_mem[unit_type_array_building[(int)local_1c].first_model].shapes[local_18];
+  iVar17 = (int)objs0_mem[unit_type_array_building[(int)local_1c].first_model].shapes[frame_18.local_18];
   switch(param_5) {
   case '\0':
   case '\x01':
@@ -82,20 +82,20 @@ LAB_004b922f:
     bStack_37 = bStack_37 - psVar18->origin_y;
     break;
   case '\x02':
-    local_8.x = (ushort)bStack_38 << 8;
-    local_8.y = (ushort)bStack_37 << 8;
-    cancel_plans_in_way(param_1,param_2,local_18,param_4,1);
+    frame_8.local_8.x = (ushort)bStack_38 << 8;
+    frame_8.local_8.y = (ushort)bStack_37 << 8;
+    cancel_plans_in_way(param_1,param_2,frame_18.local_18,param_4,1);
     psVar18 = shapes + iVar17;
     bStack_38 = bStack_38 - psVar18->origin_x;
     bStack_37 = bStack_37 - psVar18->origin_y;
     *(int *)creation_args_top = iVar17;
     *(uint *)&creation_args_top->field_0x4 = (uint)CONCAT11(bStack_37,bStack_38);
     creation_args_top->unit_ptr = local_1c;
-    *(uint *)&creation_args_top->field_0xc = local_18;
+    *(uint *)&creation_args_top->field_0xc = frame_18.local_18;
     *(undefined4 *)&creation_args_top->field_0x10 = 0;
     creation_args_top = creation_args_top + 1;
     has_creation_args = 1;
-    local_2c = create_object(9,1,(byte)param_4,&local_8);
+    local_2c = create_object(9,1,(byte)param_4,&frame_8.local_8);
     if (local_2c == (T_object *)0x0) {
       bVar9 = true;
     }
@@ -128,12 +128,12 @@ LAB_004b922f:
     local_10 = 0;
     bStack_35 = bStack_37;
     pbVar19 = psVar18->mask;
-    local_18 = (uint)psVar18->width;
+    frame_18.local_18 = (uint)psVar18->width;
     bVar6 = psVar18->depth;
     if (bVar6 != 0) {
       do {
         bStack_36 = bStack_38;
-        for (local_30 = 0; local_30 < (int)local_18; local_30 = local_30 + 1) {
+        for (local_30 = 0; local_30 < (int)frame_18.local_18; local_30 = local_30 + 1) {
           uVar13 = (CONCAT11(bStack_35,bStack_36) & 0xfe) * 2 |
                    CONCAT11(bStack_35,bStack_36) & 0xfe00;
           iVar17 = uVar13 * 4;
@@ -233,9 +233,9 @@ switchD_004b958d_default:
     if (param_5 == '\0') {
       if (bVar10) {
         bStack_1f = bStack_37 & 0xfe;
-        local_18 = CONCAT22((ushort)bStack_1f * 0x100 + psVar18->outside_y * 0x40,
+        frame_18.local_18 = CONCAT22((ushort)bStack_1f * 0x100 + psVar18->outside_y * 0x40,
                             (bStack_38 & 0xfe) * 0x100 + psVar18->outside_x * 0x40);
-        cVar12 = standing_collision((ushort *)&local_18,'\0');
+        cVar12 = standing_collision((ushort *)&frame_18.local_18,'\0');
         if (cVar12 != '\0') {
           bVar11 = false;
           switch(cVar12) {

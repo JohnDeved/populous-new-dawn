@@ -12,7 +12,7 @@ int building_socket_point(T_building *building,char socket,T_position *point)
   ushort uVar4;
   int iVar5;
   ushort uVar6;
-  struct __attribute__((packed)) { undefined4 local_8; short local_4; } frame_8;
+  struct __attribute__((packed)) { undefined4 local_8; short local_4; char tail[2]; } frame_8;
 
   psVar2 = shapes;
   frame_8.local_8 = (int)(short)((int)((int)(short)building->angle +

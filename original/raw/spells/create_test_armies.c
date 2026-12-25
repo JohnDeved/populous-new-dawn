@@ -17,7 +17,7 @@ void create_test_armies(void)
   int iVar9;
   byte tribe_index;
   int local_18;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   iVar7 = 0x89d1c8;
   iVar8 = 0;
@@ -41,8 +41,8 @@ void create_test_armies(void)
     do {
       cVar1 = is_tribe_out(iVar7);
       if (cVar1 == '\0') {
-        PART(local_8,0,4) = *(undefined4 *)(local_18 + 0x911);
-        local_8.height = *(short *)(local_18 + 0x915);
+        PART(frame_8.local_8,0,4) = *(undefined4 *)(local_18 + 0x911);
+        frame_8.local_8.height = *(short *)(local_18 + 0x915);
         uVar2 = game_state.random * 0x24a1 + 0x24df;
         uVar2 = uVar2 >> 0xd | uVar2 * 0x80000;
         uVar3 = uVar2 * 0x24a1 + 0x24df;
@@ -59,19 +59,19 @@ void create_test_armies(void)
         iVar9 = game_state.random % 0x14 + 0x14;
         tribe_index = (byte)iVar7;
         for (iVar4 = uVar2 % 0x28 + 0x28; iVar4 != 0; iVar4 = iVar4 + -1) {
-          create_object(1,2,tribe_index,&local_8);
+          create_object(1,2,tribe_index,&frame_8.local_8);
         }
         for (; iVar5 != 0; iVar5 = iVar5 + -1) {
-          create_object(1,3,tribe_index,&local_8);
+          create_object(1,3,tribe_index,&frame_8.local_8);
         }
         for (; iVar6 != 0; iVar6 = iVar6 + -1) {
-          create_object(1,5,tribe_index,&local_8);
+          create_object(1,5,tribe_index,&frame_8.local_8);
         }
         for (; iVar8 != 0; iVar8 = iVar8 + -1) {
-          create_object(1,4,tribe_index,&local_8);
+          create_object(1,4,tribe_index,&frame_8.local_8);
         }
         for (; iVar9 != 0; iVar9 = iVar9 + -1) {
-          create_object(1,6,tribe_index,&local_8);
+          create_object(1,6,tribe_index,&frame_8.local_8);
         }
       }
       iVar7 = iVar7 + 1;

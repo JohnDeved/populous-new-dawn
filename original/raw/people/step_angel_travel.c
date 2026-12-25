@@ -17,7 +17,7 @@ byte step_angel_travel(T_person *person)
   uint uVar7;
   int iVar8;
   undefined1 local_29;
-  struct __attribute__((packed)) { ushort local_28; ushort uStack_26; undefined2 local_24; undefined2 uStack_22; uint local_20; uint local_1c; uint local_18; uint local_14; int local_10; ushort local_c[2]; T_position local_8; } frame_28;
+  struct __attribute__((packed)) { ushort local_28; ushort uStack_26; undefined2 local_24; undefined2 uStack_22; uint local_20; uint local_1c; uint local_18; uint local_14; int local_10; ushort local_c[2]; T_position local_8; char tail[2]; } frame_28;
 
   local_29 = 0;
   if ((person->assignment & 0x10) != 0) {

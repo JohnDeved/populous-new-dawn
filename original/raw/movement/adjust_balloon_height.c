@@ -12,7 +12,7 @@ void adjust_balloon_height(T_object *object)
   short sVar4;
   int iVar5;
   int iVar6;
-  struct __attribute__((packed)) { undefined4 local_10; short local_c; char gap_8[2]; undefined4 local_8; short local_4; } frame_10;
+  struct __attribute__((packed)) { undefined4 local_10; short local_c; char gap_8[2]; undefined4 local_8; short local_4; char tail[2]; } frame_10;
 
   iVar6 = 0;
   PART(frame_10.local_10,0,2) = object->x;

@@ -12,7 +12,7 @@ void place_arena_shamans(T_object *param_1)
   int iVar4;
   int iVar5;
   int iVar6;
-  struct __attribute__((packed)) { ushort local_c; ushort local_a; T_position local_8; } frame_c;
+  struct __attribute__((packed)) { ushort local_c; ushort local_a; T_position local_8; char tail[2]; } frame_c;
 
   iVar5 = 0x89d1c8;
   iVar6 = 0;

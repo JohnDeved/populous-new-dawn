@@ -24,7 +24,7 @@ void step_fetch_person_task(T_tribe *tribe,int param_2)
   T_person *person;
   T_object *object;
   uint uVar13;
-  struct __attribute__((packed)) { undefined4 local_e; undefined2 local_a; char local_8; char local_7; char gap_4[2]; char local_4; char local_3; } frame_e;
+  struct __attribute__((packed)) { undefined4 local_e; undefined2 local_a; char local_8; char local_7; char gap_4[2]; char local_4; char local_3; char tail[2]; } frame_e;
 
   object = (T_object *)0x0;
   task = tribe->tasks + param_2;

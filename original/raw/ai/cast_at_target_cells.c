@@ -14,7 +14,7 @@ void cast_at_target_cells(T_tribe *param_1,T_object *param_2)
   uint spell_type;
   byte *pbVar5;
   ushort *puVar6;
-  struct __attribute__((packed)) { ushort local_36; undefined2 uStack_34; undefined2 uStack_32; int local_30; int local_2c; undefined1 local_28[4]; int local_24; } frame_36;
+  struct __attribute__((packed)) { ushort local_36; undefined2 uStack_34; undefined2 uStack_32; int local_30; int local_2c; undefined1 local_28[4]; int local_24; char tail[8]; } frame_36;
   ushort local_18;
 
   bVar1 = false;

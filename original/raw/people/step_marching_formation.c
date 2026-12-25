@@ -31,7 +31,7 @@ void step_marching_formation(T_person *object)
   short *psVar21;
   T_object *poVar22;
   ushort *puVar23;
-  struct __attribute__((packed)) { undefined8 local_38; uint local_30; int local_2c; short local_28; short sStack_26; T_object * local_24; int local_20; uint local_1c; short local_18; short sStack_16; uint local_14; uint local_10; uint local_c; int local_8; } frame_38;
+  struct __attribute__((packed)) { undefined8 local_38; uint local_30; int local_2c; short local_28; short sStack_26; T_object * local_24; int local_20; uint local_1c; short local_18; short sStack_16; uint local_14; uint local_10; uint local_c; int local_8; char tail[4]; } frame_38;
 
   frame_38.local_20 = 0;
   frame_38.local_8 = 0;

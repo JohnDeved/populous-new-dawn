@@ -15,7 +15,7 @@ void step_angel_statue(T_object *object)
   ushort uVar7;
   T_object *poVar8;
   undefined2 local_e;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   poVar8 = (T_object *)0x0;
   if (((*(ushort *)&object->field_0x74 != 0) &&
@@ -50,18 +50,18 @@ void step_angel_statue(T_object *object)
       }
       if (poVar6 != (T_object *)0x0) goto LAB_0047997d;
       uVar7 = 0;
-      local_8.x = object->x;
-      local_8.y = object->y;
-      local_8.height = object->height;
+      frame_8.local_8.x = object->x;
+      frame_8.local_8.y = object->y;
+      frame_8.local_8.height = object->height;
     }
     else {
 LAB_0047997d:
       uVar7 = poVar6->angle;
-      local_8.x = poVar6->x;
-      local_8.y = poVar6->y;
-      local_8.height = poVar6->height + 600;
+      frame_8.local_8.x = poVar6->x;
+      frame_8.local_8.y = poVar6->y;
+      frame_8.local_8.height = poVar6->height + 600;
     }
-    poVar8 = create_object(1,8,object->tribe,&local_8);
+    poVar8 = create_object(1,8,object->tribe,&frame_8.local_8);
     if (poVar8 != (T_object *)0x0) {
       uVar7 = uVar7 + 0x400 & 0x7ff;
       if ((poVar8->flags2 & 0x80) != 0) {

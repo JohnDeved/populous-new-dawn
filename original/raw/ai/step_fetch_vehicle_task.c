@@ -24,7 +24,7 @@ void step_fetch_vehicle_task(T_tribe *param_1,int param_2)
   undefined2 extraout_var_01;
   T_object *poVar12;
   T_person *person;
-  struct __attribute__((packed)) { ushort local_1a; ushort uStack_18; byte local_16; byte bStack_15; ushort uStack_14; byte local_12; byte bStack_11; undefined4 local_10; T_object * local_c; ushort local_8; ushort uStack_6; undefined2 uStack_4; } frame_1a;
+  struct __attribute__((packed)) { ushort local_1a; ushort uStack_18; byte local_16; byte bStack_15; ushort uStack_14; byte local_12; byte bStack_11; undefined4 local_10; T_object * local_c; ushort local_8; ushort uStack_6; undefined2 uStack_4; char tail[2]; } frame_1a;
 
   task = param_1->tasks + param_2;
   uVar2 = param_1->tasks[param_2].target;

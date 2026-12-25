@@ -15,7 +15,7 @@ int spell_target_allowed(char param_1,char param_2,int param_3,short *param_4,in
   int iVar7;
   int iVar8;
   undefined2 local_12;
-  struct __attribute__((packed)) { ushort local_10; ushort local_e; short local_c; undefined2 local_a; short local_8; undefined2 local_6; } frame_10;
+  struct __attribute__((packed)) { ushort local_10; ushort local_e; short local_c; undefined2 local_a; short local_8; undefined2 local_6; char tail[4]; } frame_10;
 
   iVar5 = (int)param_1;
   iVar8 = -1;

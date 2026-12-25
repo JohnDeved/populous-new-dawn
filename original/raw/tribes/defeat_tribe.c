@@ -11,7 +11,7 @@ void defeat_tribe(byte param_1)
   T_object *poVar2;
   T_object *poVar3;
   int iVar4;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   iVar4 = (int)(char)param_1;
   last_defeated_tribe = param_1;
@@ -20,9 +20,9 @@ void defeat_tribe(byte param_1)
   }
   poVar2 = objects_active;
   if ((game_state.tribes[iVar4].flags & 0x10000) == 0) {
-    local_8.x = 0;
-    local_8.y = 0;
-    local_8.height = 0;
+    frame_8.local_8.x = 0;
+    frame_8.local_8.y = 0;
+    frame_8.local_8.height = 0;
     *(int *)creation_args_top = iVar4;
     *(undefined4 *)&creation_args_top->field_0x4 = 0;
     creation_args_top->unit_ptr = (T_object *)0x0;
@@ -30,7 +30,7 @@ void defeat_tribe(byte param_1)
     *(undefined4 *)&creation_args_top->field_0x10 = 0;
     creation_args_top = creation_args_top + 1;
     has_creation_args = 1;
-    create_object(7,0x4d,param_1,&local_8);
+    create_object(7,0x4d,param_1,&frame_8.local_8);
     mark_reincarnation_site(iVar4 * 0xc65 + 0x89dad9,0xffffffff,0);
     poVar2 = objects_active;
   }

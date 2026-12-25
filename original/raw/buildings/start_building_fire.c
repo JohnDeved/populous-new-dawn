@@ -16,7 +16,7 @@ void start_building_fire(T_building *building)
   int iVar6;
   byte *pbVar7;
   undefined2 local_16;
-  struct __attribute__((packed)) { T_position local_10; char gap_8[2]; short local_8; short local_6; } frame_10;
+  struct __attribute__((packed)) { T_position local_10; char gap_8[2]; short local_8; short local_6; char tail[4]; } frame_10;
 
   building->building_flags = building->building_flags & 0xfffd;
   *(byte *)&building->render_flags = (byte)building->render_flags | 0x20;

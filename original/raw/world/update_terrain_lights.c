@@ -20,7 +20,7 @@ void update_terrain_lights(void)
   T_terrain_light *ptVar12;
   int iVar13;
   int iVar14;
-  struct __attribute__((packed)) { undefined1 local_22; undefined1 uStack_21; undefined2 uStack_20; ushort local_1e; uint local_1c; int local_18; int local_14; } frame_22;
+  struct __attribute__((packed)) { undefined1 local_22; undefined1 uStack_21; undefined2 uStack_20; ushort local_1e; uint local_1c; int local_18; int local_14; char tail[8]; } frame_22;
   int local_8;
 
   frame_22.local_1c = game_state.random;

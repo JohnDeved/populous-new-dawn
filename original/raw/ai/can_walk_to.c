@@ -7,7 +7,7 @@ undefined4 can_walk_to(T_object *object,ushort *cell)
 
 {
   short sVar1;
-  struct __attribute__((packed)) { undefined1 local_4; undefined1 local_3; } frame_4;
+  struct __attribute__((packed)) { undefined1 local_4; undefined1 local_3; char tail[2]; } frame_4;
 
   frame_4.local_4 = (undefined1)(object->x >> 8);
   frame_4.local_3 = (undefined1)(object->y >> 8);

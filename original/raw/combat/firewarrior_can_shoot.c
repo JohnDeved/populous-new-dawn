@@ -19,7 +19,7 @@ undefined1 firewarrior_can_shoot(T_object *param_1,T_building *param_2,char para
   ushort y;
   undefined1 local_19;
   int local_18;
-  struct __attribute__((packed)) { undefined4 local_14; undefined4 local_10; short local_c; char gap_8[2]; T_position local_8; } frame_14;
+  struct __attribute__((packed)) { undefined4 local_14; undefined4 local_10; short local_c; char gap_8[2]; T_position local_8; char tail[2]; } frame_14;
 
   local_19 = 0;
   if (((byte)game_state.game_flags & 2) == 0) {

@@ -14,7 +14,7 @@ undefined1 angel_climb_clear(T_object *object,ushort param_2)
   int iVar6;
   undefined2 local_24;
   undefined2 local_22;
-  struct __attribute__((packed)) { T_path_node local_20; char gap_14[2]; T_position local_14; char gap_c[2]; T_path_node local_c; } frame_20;
+  struct __attribute__((packed)) { T_path_node local_20; char gap_14[2]; T_position local_14; char gap_c[2]; T_path_node local_c; char tail[2]; } frame_20;
 
   frame_20.local_14.height = object->height;
   frame_20.local_14.x = object->x;

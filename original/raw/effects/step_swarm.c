@@ -36,7 +36,7 @@ void step_swarm(T_object *object)
   byte bStack_3e;
   byte bStack_3d;
   undefined2 local_3c;
-  struct __attribute__((packed)) { undefined4 local_28; uint local_24; uint local_20; uint local_1c; uint local_18; uint local_14; int local_10; int local_c; T_position local_8; } frame_28;
+  struct __attribute__((packed)) { undefined4 local_28; uint local_24; uint local_20; uint local_1c; uint local_18; uint local_14; int local_10; int local_c; T_position local_8; char tail[2]; } frame_28;
 
   if ((object->flags4 & 0x10) == 0) {
     play_sound(object,0xa4,0x40);

@@ -24,7 +24,7 @@ void step_convert_wild(T_object *param_1)
   ushort local_22;
   T_person *local_20;
   int local_c;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   if (*(short *)&param_1->field_0x6c != 0) {
     *(short *)&param_1->field_0x6c = *(short *)&param_1->field_0x6c + -1;
@@ -95,16 +95,16 @@ void step_convert_wild(T_object *param_1)
   if (*(short *)&param_1->field_0x6c != 0) {
     iVar10 = 4;
     do {
-      local_8.height = param_1->height;
+      frame_8.local_8.height = param_1->height;
       uVar3 = param_1->x;
       uVar4 = param_1->y;
-      local_8.y = (uVar4 & 0xfe00) + 0x100;
-      local_8.x = (uVar3 & 0xfe00) + 0x100;
+      frame_8.local_8.y = (uVar4 & 0xfe00) + 0x100;
+      frame_8.local_8.x = (uVar3 & 0xfe00) + 0x100;
       uVar8 = game_state.random * 0x24a1 + 0x24df;
       uVar5 = uVar8 >> 0xd;
       game_state.random = uVar5 | uVar8 * 0x80000;
-      move_by_angle(&local_8,(ushort)uVar5 & 0x7ff,0x500);
-      poVar9 = create_object(7,0x3c,param_1->tribe,&local_8);
+      move_by_angle(&frame_8.local_8,(ushort)uVar5 & 0x7ff,0x500);
+      poVar9 = create_object(7,0x3c,param_1->tribe,&frame_8.local_8);
       if (poVar9 != (T_object *)0x0) {
         poVar9->height = poVar9->height + -0x18;
         uVar8 = game_state.random * 0x24a1 + 0x24df;

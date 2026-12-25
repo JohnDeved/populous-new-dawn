@@ -12,7 +12,7 @@ void plant_trees(T_object *param_1)
   T_object *poVar4;
   int iVar5;
   int iVar6;
-  struct __attribute__((packed)) { undefined4 local_10; uint local_c; T_position local_8; } frame_10;
+  struct __attribute__((packed)) { undefined4 local_10; uint local_c; T_position local_8; char tail[2]; } frame_10;
 
   cVar2 = terrain_supports_person(&param_1->x);
   if (cVar2 == '\0') {

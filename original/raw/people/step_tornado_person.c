@@ -13,7 +13,7 @@ byte step_tornado_person(T_person *person)
   uint uVar5;
   byte bVar6;
   T_object *object;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   bVar6 = 0;
   object = (T_object *)0x0;
@@ -27,12 +27,12 @@ byte step_tornado_person(T_person *person)
     bVar4 = person->substate + 1;
     person->substate = bVar4;
     if ((bVar4 < 0x13) && (object->substate == 0)) {
-      local_8.x = person->x;
-      local_8.y = person->y;
+      frame_8.local_8.x = person->x;
+      frame_8.local_8.y = person->y;
       person->flags2 = person->flags2 | 0x4000;
-      local_8.height = person->height;
-      place_in_tornado(object,(short *)&local_8,(uint)bVar4);
-      move_object((T_object *)person,&local_8);
+      frame_8.local_8.height = person->height;
+      place_in_tornado(object,(short *)&frame_8.local_8,(uint)bVar4);
+      move_object((T_object *)person,&frame_8.local_8);
       goto LAB_004d8ece;
     }
   }

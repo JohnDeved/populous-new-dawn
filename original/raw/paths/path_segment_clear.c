@@ -11,7 +11,7 @@ undefined1 path_segment_clear(T_path_node *from,T_path_node *to,byte in_vehicle)
   int iVar3;
   char cVar4;
   int direction;
-  struct __attribute__((packed)) { T_path_node local_18; char gap_c[2]; int local_c; int local_8; undefined2 local_4; } frame_18;
+  struct __attribute__((packed)) { T_path_node local_18; char gap_c[2]; int local_c; int local_8; undefined2 local_4; char tail[2]; } frame_18;
 
   frame_18.local_18.x = from->x;
   frame_18.local_18.y = from->y;

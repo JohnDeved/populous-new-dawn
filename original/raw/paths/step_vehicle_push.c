@@ -21,7 +21,7 @@ void step_vehicle_push(T_object *param_1)
   int iVar13;
   byte bVar14;
   undefined2 local_26;
-  struct __attribute__((packed)) { T_position local_10; char gap_8[2]; short local_8; short local_6; short local_4; } frame_10;
+  struct __attribute__((packed)) { T_position local_10; char gap_8[2]; short local_8; short local_6; short local_4; char tail[2]; } frame_10;
 
   if ((param_1->flags2 & 0x4000) != 0) {
     return;

@@ -10,7 +10,7 @@ undefined4 can_reach_target(undefined4 param_1,ushort param_2,ushort param_3)
   T_person *person;
   undefined2 local_c;
   undefined2 local_a;
-  struct __attribute__((packed)) { char local_8; char local_7; char gap_4[2]; char local_4; char local_3; } frame_8;
+  struct __attribute__((packed)) { char local_8; char local_7; char gap_4[2]; char local_4; char local_3; char tail[2]; } frame_8;
 
   person = (T_person *)select_computer_person(param_1,0xffffffff,0xffffffff,0xffffffff,1,param_2,7);
   if (person == (T_person *)0x0) {

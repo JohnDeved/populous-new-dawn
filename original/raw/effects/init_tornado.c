@@ -16,7 +16,7 @@ void init_tornado(T_object *object)
   int iVar8;
   T_object *poVar9;
   T_object *poVar10;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   if ((object->flags2 & 0x100000) == 0) {
     empty_unit_function(object);
@@ -44,10 +44,10 @@ void init_tornado(T_object *object)
   object->goal_x = uVar2;
   object->goal_y = uVar3;
   uVar1 = CONCAT11((char)(uVar1 >> 8),(char)((ushort)uVar2 >> 8));
-  local_8.x = object->x;
-  local_8.y = object->y;
+  frame_8.local_8.x = object->x;
+  frame_8.local_8.y = object->y;
   *(undefined2 *)&object->field_0x74 = 0;
-  local_8.height = object->height + 0x5a0;
+  frame_8.local_8.height = object->height + 0x5a0;
   poVar9 = (T_object *)0x0;
   do {
     uVar5 = game_state.random * 0x24a1 + 0x24df;
@@ -55,10 +55,10 @@ void init_tornado(T_object *object)
     uVar7 = (uVar4 | uVar5 * 0x80000) * 0x24a1 + 0x24df;
     uVar5 = uVar7 >> 0xd;
     game_state.random = uVar5 | uVar7 * 0x80000;
-    local_8.height = local_8.height + -0x5a;
-    local_8.y = local_8.y + (((ushort)uVar5 & 0x27) - 0x14);
-    local_8.x = local_8.x + (((ushort)uVar4 & 0x27) - 0x14);
-    poVar6 = create_object(7,0x29,object->tribe,&local_8);
+    frame_8.local_8.height = frame_8.local_8.height + -0x5a;
+    frame_8.local_8.y = frame_8.local_8.y + (((ushort)uVar5 & 0x27) - 0x14);
+    frame_8.local_8.x = frame_8.local_8.x + (((ushort)uVar4 & 0x27) - 0x14);
+    poVar6 = create_object(7,0x29,object->tribe,&frame_8.local_8);
     poVar10 = poVar9;
     if (poVar6 != (T_object *)0x0) {
       *(undefined2 *)&poVar6->field_0x74 = 0;

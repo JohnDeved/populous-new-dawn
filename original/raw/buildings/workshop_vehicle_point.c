@@ -9,10 +9,10 @@ void workshop_vehicle_point(T_building *building,ushort *param_2)
   sbyte sVar1;
   ushort angle;
   ushort length;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
-  angle = local_8.x;
-  length = local_8.x;
+  angle = frame_8.local_8.x;
+  length = frame_8.local_8.x;
   switch(building->model) {
   case 0xd:
   case 0xe:
@@ -27,13 +27,13 @@ void workshop_vehicle_point(T_building *building,ushort *param_2)
   sVar1 = objs0_mem[(short)building->sprite].shapes
           [(short)((int)((int)(short)building->angle +
                         ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
-  local_8.y = ((short)shapes[sVar1].inside_y + (ushort)shapes[sVar1].origin_y * -4) * 0x40 +
+  frame_8.local_8.y = ((short)shapes[sVar1].inside_y + (ushort)shapes[sVar1].origin_y * -4) * 0x40 +
               building->anchor_y;
-  local_8.x = ((short)shapes[sVar1].inside_x + (ushort)shapes[sVar1].origin_x * -4) * 0x40 +
+  frame_8.local_8.x = ((short)shapes[sVar1].inside_x + (ushort)shapes[sVar1].origin_x * -4) * 0x40 +
               building->anchor_x;
-  local_8.height = 0;
-  move_by_angle(&local_8,angle,length);
-  *param_2 = local_8.x;
-  param_2[1] = local_8.y;
+  frame_8.local_8.height = 0;
+  move_by_angle(&frame_8.local_8,angle,length);
+  *param_2 = frame_8.local_8.x;
+  param_2[1] = frame_8.local_8.y;
   return;
 }

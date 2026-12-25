@@ -27,7 +27,7 @@ void step_raise_lower_cell(T_object *object)
   ushort uVar19;
   uint uVar20;
   int iVar21;
-  struct __attribute__((packed)) { undefined1 local_56[2]; T_position pStack_54; char gap_4c[2]; undefined4 local_4c; int local_48; ushort local_44; char gap_40[2]; int local_40; ushort local_3c; char gap_38[2]; int local_38; ushort local_34; char gap_30[2]; int local_30; ushort local_2c; char gap_28[2]; int local_28; ushort local_24; char gap_20[2]; int local_20; ushort local_1c; char gap_18[2]; int local_18; ushort local_14; char gap_10[2]; int local_10; ushort local_c; char gap_8[2]; int local_8; ushort local_4; } frame_56;
+  struct __attribute__((packed)) { undefined1 local_56[2]; T_position pStack_54; char gap_4c[2]; undefined4 local_4c; int local_48; ushort local_44; char gap_40[2]; int local_40; ushort local_3c; char gap_38[2]; int local_38; ushort local_34; char gap_30[2]; int local_30; ushort local_2c; char gap_28[2]; int local_28; ushort local_24; char gap_20[2]; int local_20; ushort local_1c; char gap_18[2]; int local_18; ushort local_14; char gap_10[2]; int local_10; ushort local_c; char gap_8[2]; int local_8; ushort local_4; char tail[2]; } frame_56;
 
   bVar2 = object->substate;
   uVar18 = (undefined1)(object->x >> 8);

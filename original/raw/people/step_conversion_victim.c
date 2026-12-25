@@ -25,7 +25,7 @@ byte step_conversion_victim(T_person *person)
   T_order *poVar15;
   T_object *poVar16;
   undefined2 local_32;
-  struct __attribute__((packed)) { ushort local_30; ushort uStack_2e; ushort local_2c; undefined2 uStack_2a; uint local_28; uint local_24; int local_20; uint local_1c; uint local_18; uint local_14; uint local_10; uint local_c; T_position local_8; } frame_30;
+  struct __attribute__((packed)) { ushort local_30; ushort uStack_2e; ushort local_2c; undefined2 uStack_2a; uint local_28; uint local_24; int local_20; uint local_1c; uint local_18; uint local_14; uint local_10; uint local_c; T_position local_8; char tail[2]; } frame_30;
 
   sVar2 = person->tribe;
   poVar16 = (T_object *)0x0;

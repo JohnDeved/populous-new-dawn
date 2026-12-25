@@ -15,7 +15,7 @@ void step_spark_sphere(T_object *object)
   int iVar7;
   int iVar8;
   T_object *local_10;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   local_10 = object;
   if (object->substate == 0) {
@@ -50,17 +50,17 @@ void step_spark_sphere(T_object *object)
         *(undefined2 *)&poVar4->field_0x6c = 5;
         poVar4->speed = 0x14;
       }
-      local_8.height = object->height;
-      local_8.x = object->x;
-      local_8.y = object->y;
-      move_by_angle(&local_8,poVar3->turn_x,*(short *)&object->field_0x74);
+      frame_8.local_8.height = object->height;
+      frame_8.local_8.x = object->x;
+      frame_8.local_8.y = object->y;
+      move_by_angle(&frame_8.local_8,poVar3->turn_x,*(short *)&object->field_0x74);
       iVar8 = *(short *)&object->field_0x76 * 10;
       iVar7 = *(short *)&poVar3->field_0x70 * 0x20;
       move_by_pitch_and_heading_split
-                (&local_8,poVar3->turn_x,poVar3->turn_y,
+                (&frame_8.local_8,poVar3->turn_x,poVar3->turn_y,
                  iVar7 + ((int)(iVar8 + (iVar8 >> 0x1f & 3U)) >> 2),
                  iVar7 + *(short *)&object->field_0x76);
-      move_object(poVar3,&local_8);
+      move_object(poVar3,&frame_8.local_8);
       poVar3->turn_x = poVar3->turn_x + 0x4f & 0x7ff;
       poVar3->turn_y = poVar3->heading + poVar3->turn_y & 0x7ff;
       if (poVar3->field_0x73 == '\0') {

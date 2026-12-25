@@ -21,7 +21,7 @@ void step_person(T_person *person)
   undefined2 extraout_var;
   int iVar13;
   uint uVar14;
-  struct __attribute__((packed)) { undefined4 local_8; undefined2 local_4; } frame_8;
+  struct __attribute__((packed)) { undefined4 local_8; undefined2 local_4; char tail[2]; } frame_8;
 
   prepare_person_turn(person);
   step_attack_reservation((T_object *)person);

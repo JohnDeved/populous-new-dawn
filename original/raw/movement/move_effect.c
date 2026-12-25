@@ -16,7 +16,7 @@ void move_effect(T_object *object)
   int iVar8;
   ushort uVar9;
   int iVar10;
-  struct __attribute__((packed)) { ushort local_1c; ushort local_1a; T_position local_18; char gap_10[2]; undefined2 local_10; short local_e; short local_c; char gap_8[2]; undefined4 local_8; short local_4; } frame_1c;
+  struct __attribute__((packed)) { ushort local_1c; ushort local_1a; T_position local_18; char gap_10[2]; undefined2 local_10; short local_e; short local_c; char gap_8[2]; undefined4 local_8; short local_4; char tail[2]; } frame_1c;
 
   if ((object->flags2 & 0x4000) != 0) {
     return;

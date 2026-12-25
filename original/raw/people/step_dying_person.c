@@ -18,7 +18,7 @@ byte step_dying_person(T_person *person)
   bool bVar8;
   undefined4 uVar9;
   undefined4 uVar10;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   bVar8 = false;
   uVar4 = (uint3)((uint)in_EAX >> 8);
@@ -38,9 +38,9 @@ byte step_dying_person(T_person *person)
       if (((bVar5 != 0) &&
           (bVar5 = bVar5 - 1, game_state.tribes[iVar6].shaman_lives = bVar5, bVar5 == 0)) &&
          ((game_state.tribes[iVar6].flags & 0x10000) == 0)) {
-        local_8.x = 0;
-        local_8.y = 0;
-        local_8.height = 0;
+        frame_8.local_8.x = 0;
+        frame_8.local_8.y = 0;
+        frame_8.local_8.height = 0;
         *(int *)creation_args_top = (int)person->tribe;
         *(undefined4 *)&creation_args_top->field_0x4 = 0;
         creation_args_top->unit_ptr = (T_object *)0x0;
@@ -48,7 +48,7 @@ byte step_dying_person(T_person *person)
         *(undefined4 *)&creation_args_top->field_0x10 = 0;
         creation_args_top = creation_args_top + 1;
         has_creation_args = 1;
-        create_object(7,0x4d,person->tribe,&local_8);
+        create_object(7,0x4d,person->tribe,&frame_8.local_8);
         mark_reincarnation_site(iVar6 * 0xc65 + 0x89dad9,0xffffffff,0);
         poVar3 = (T_object *)(uVar2 & 0xffffff00);
         puVar1 = &game_state.tribes[iVar6].flags;

@@ -10,7 +10,7 @@ void point_beyond_door(T_building *building,ushort *param_2)
   T_shape_entry *psVar2;
   ushort uVar3;
   ushort uVar4;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   psVar2 = shapes;
   if (building->class == 9) {
@@ -27,11 +27,11 @@ void point_beyond_door(T_building *building,ushort *param_2)
     *param_2 = psVar2[sVar1].outside_x * 0x40 + uVar4;
     param_2[1] = psVar2[sVar1].outside_y * 0x40 + uVar3;
   }
-  local_8.x = *param_2;
-  local_8.height = 0;
-  local_8.y = param_2[1];
-  move_by_angle(&local_8,building->angle + 0x200 & 0x7ff,0x200);
-  *param_2 = local_8.x;
-  param_2[1] = local_8.y;
+  frame_8.local_8.x = *param_2;
+  frame_8.local_8.height = 0;
+  frame_8.local_8.y = param_2[1];
+  move_by_angle(&frame_8.local_8,building->angle + 0x200 & 0x7ff,0x200);
+  *param_2 = frame_8.local_8.x;
+  param_2[1] = frame_8.local_8.y;
   return;
 }
