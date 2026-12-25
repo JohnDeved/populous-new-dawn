@@ -42,7 +42,7 @@ def sources():
 def compile_file(source):
     """Return an error text, or None."""
     target = OUT / source.relative_to(HERE).with_suffix('.o')
-    headers = [*HERE.glob('raw/*.h'), *HERE.glob('*.h'), *source.parent.glob('*.h')]
+    headers = [Path(__file__), *HERE.glob('raw/*.h'), *HERE.glob('*.h'), *source.parent.glob('*.h')]
     if target.exists() and target.stat().st_mtime > max(p.stat().st_mtime for p in (source, *headers)):
         return None
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -98,7 +98,7 @@ def link(objects):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     header = HERE / 'raw/original.h'
-    if not HEADER.exists() or HEADER.stat().st_mtime < header.stat().st_mtime:
+    if not HEADER.exists() or HEADER.stat().st_mtime < max(p.stat().st_mtime for p in (header, Path(__file__))):
         result = run('clang', *FLAGS, *C, '-x', 'c-header', header, '-o', HEADER)
         if result.returncode:
             raise SystemExit(result.stderr[:3000])
