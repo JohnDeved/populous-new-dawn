@@ -278,7 +278,7 @@ Blend, project, bucket, sort, write. In 190 of 191 reference scenes with a view 
 - **Below the horizon** the cloud plane goes on for 48 units and its opacity falls to 0. Below that only the lowest row of the backdrop shows. At 32:9 the land's edge falls to row 349 at the sides [T].
 - `x`, `y` and angle of the sky are smooth values of ours: half the camera's turn, all of its way, wind 17 and 9 units per 512 of the sky clock. They start from what the memory holds.
 - Full size pictures in normal mode, the shrunk ones in exact mode. In three of the cloud pictures the last row does not fit to its neighbours. The original's shrinking hides that; we replace that row in the full pictures.
-- No sky picture (mission 18): one opaque layer from `sky0-g.dat`, its numbers plus 112. It is dithered, so we always shrink it like the original.
+- No sky picture (mission 18): one opaque layer from `sky0-g.dat`, its numbers plus 112. It is dithered, so we always shrink it like the original. Behind it is one colour, the average of the picture: below the horizon the clouds fade into it, because their plane ends at row 279.
 
 ### Globe
 
