@@ -1,10 +1,84 @@
-# Interface: every screen and element, for React
+# Interface: every screen and element
 
 For the people who build it. Read `PLAN.md` first. What a click means as an order, keys, pointer picking and touch are in `controls.md`; land, globe, minimap texture and models in `picture.md`; sounds, saves, campaign and mods in `platform.md`. This page says what the interface looks like, where it stands, how it moves and what it reads.
 
 Marks: **[E]** drawn by the original in the emulator, numbers taken from its own draw calls. **[T]** read from the program's tables. **[C]** only read in the decompiled code. **[P]** our proposal, not the original.
 
 All places are pixels at 640 x 480, `x, y, width x height`, from the top left. "Right" and "bottom" in a rectangle are the first pixel outside. "Text n" is entry n of `language/lang00.dat`. "HFX n" is picture n of `data/hfx0-0.dat`. "f3" is `data/f00t3-0.dat`.
+
+## How to write an element
+
+An element is a **layout**: a function that reads the game's memory and returns a list of items, from back to front. Nothing else. It keeps no state, knows nothing of the browser, and gives the same list for the same memory. After every tick the list is made again, and only what has changed in it is painted again.
+
+```ts
+// app/interface/messages/messages.ts
+import type { Places } from '../../../game/places.ts'
+import type { Layout } from '../../parts.ts'
+import { lineHeight, PLAIN, widthOf } from '../fonts.ts'
+import { text } from '../items.ts'
+
+/** Bits of `input_lock_owners`: a script or the end of a mission leads the camera. */
+const LED = 0xce
+const FLYBY_MODE = 271
+
+/** "Flyby mode" in the lower right corner. */
+const flyby: Layout = (game, screen) => {
+  if (!(game.globals.input_lock_owners & LED)) return []
+  const words = game.text(FLYBY_MODE)
+  const x = Math.floor(screen.width) - widthOf(PLAIN, words)
+  return [text(PLAIN, words, x, Math.floor(screen.height) - lineHeight(PLAIN))]
+}
+
+export function messages(layouts: Places<Layout>): void {
+  layouts.add('status', flyby, { instead: ['draw_status_text'] })
+}
+```
+
+(The real element also has the notes "Paused" and "Quick Save", so it is longer.)
+
+`instead` names the functions of the original (or addresses such as `4a1be0`) as they stand behind `by` in the lists of `.tools/reference`. `panel/` is the long example.
+
+| You need | Use | File |
+| --- | --- | --- |
+| a picture of HFX or another file | `sprite(705, x, y)`, `sprite(14, x, y, { file: 'point0-0' })`, `centred(105, box)` | `items.ts` |
+| text, its width, its lines | `text(font, words, x, y)`, `centredText`, `widthOf`, `lineHeight`, `wrap(font, words, limit, room)` | `items.ts`, `fonts.ts` |
+| a frame of nine pictures | `frame(frameRow(game, BUTTON), box)`. Row + 1 is held, + 2 under the pointer | `items.ts`, `looks.ts` |
+| the parchment glass | `glass(x, y, columns, rows)`. The encyclopaedia adds it twice | `items.ts` |
+| a rectangle, its outline, a line | `area(colour, box)`, `outline(colour, box)`, `line(game, from, to, colour)` | `items.ts`, `lines.ts` |
+| a colour | `colour(game, 'dark')`, `colour(game, 0x98)`, `tribeColour(game, tribe, PEOPLE)`, `cream(game)` | `looks.ts` |
+| opacity | `{ opacity: GLASS }` at each item | `items.ts` |
+| to cut at a border | `clip: [left, top, right, bottom]` at each item. As in the original a picture there is squeezed, not cut | |
+| the size of a picture | `pictureOf(HFX, 705).width` | `pictures.ts` |
+| the live buttons of a panel | `eachButton`, `boxOf`, `buttonAt` | `panel/buttons.ts` |
+| the gold and blue bar of a charge | `charge(game, box, cost, mana)` | `panel/charge.ts` |
+
+**Rules**
+
+- Places are whole units, counted from the corner of the screen. `screen.width` is often not whole: round it down first. Centre in the real view: `screen.panel` to `screen.width`.
+- Read state, tables and texts from the memory: `game.globals`, `game.state`, `game.player`, `game.list`, `game.view`, `game.text`. A table without a name is a constant address with a comment.
+- What the C decides comes from C: `game.rules.call('spell_order', slot)`. A layout must not change the memory.
+- **Order over each other:** `ORDER` in `layouts.ts`. `messageBox.buttons` belongs to `messageBox`; within a group the order of `layouts.add` counts.
+- **What moves smoothly** between two ticks gets a name for each part that moves alone: `{ glide: 'tab 3' }` at all its items. It then has its own canvas, which glides from the place in the last tick to the one in this. Its picture still changes with the ticks. The order of the list still counts: items behind the part in the list lie over it.
+- **What stands on the world or at the pointer** says so. The places of the item count from there, and it stays there in every picture:
+  - `at: above(object, distance)` goes with an object, also between two turns, on the same way as its picture. Each distance has a canvas of its own.
+  - `at: { name, x, y, height }` is another point of the map. The name must stay the same while the point moves, or the canvas is made anew each time. Two points need two names: a canvas stands where its first item says.
+  - `at: 'pointer'`.
+  - `judge/lists.ts` adds the pointer; for points of the map it still needs the picture's `project`.
+- **Menus before a game** are one element that begins with the wall: `sprite(0, 0, 0, { file: 'febackg0' })`. Then everything is painted with 256 colours as in chapter 8.1. Shadows and glow have `blend: 'shade'`, boxes and slider bars `blend: 'mix'`.
+- Sprites with `blend: 'table'` (sparkles) carry their own opacity; `colour` tints them.
+- Clicks: `Interface.at` names the element at a place. The panel answers with its click places; others add theirs in `interface.tsx`.
+
+**Checks**
+
+- `node judge/lists.ts box panel` compares the lists of all elements with the original's, in the same memory. `REFERENCE=folder` takes scenes from another folder, for example your own from `judge/picture.py`.
+- `node judge/paint.ts` paints the original's lists with our painter and compares the pixels, glass over `NAME.world.png`. Use it when you change a tool, not for a layout.
+- `node tools/page.ts '?scene=box' work/box.png 1500 1920 1080` shows it in the browser. Look at 1.5, 2.25 and 3 times the size too.
+
+**How it gets on the screen.** `paint.ts` paints one pixel per unit, without a browser. `element.tsx` doubles these pixels hard to the next whole scale above ours (3 at 2.25) and lets the browser reduce the canvas to its real size, so all strokes stay even. Every canvas begins and ends at a whole pixel of the display. Neighbours therefore meet without a gap.
+
+**Large pictures are coarse.** The original halves a picture of HFX whose covered part is wider or higher than 64 and stretches it again, for example the sparkles 1288 to 1293. `pictures.ts` does the same, so layouts need not care.
+
+**Not there:** pictures that turn. Only the flight of a found reward has one: its icon.
 
 ## 1. The points that decide the look
 
@@ -63,6 +137,7 @@ Drawing order: middle, top, bottom, left, right, then the four corners over them
 - Top and bottom run between the corners. **Number of repeats = length / height of the top piece.** Left and right: repeats = length / width of the left piece. For square pieces that is a normal repeat. Where a piece is not square the picture is squeezed: the 8 x 5 top of the panel sections repeats every 5 pixels, the 4 x 8 sides every 4, the 10 x 8 tab edges every 8.
 - Smaller than one corner: nothing is drawn.
 - Pieces are never scaled, also not on larger screens. [E]
+- A picture repeats only by powers of two. The 10 wide edge of the tabs is cut to 8 and squeezed to 4. A mirrored picture lies one pixel further right and loses its last column. Both can be seen, and `paint.ts` does it too. [E]
 
 | Frame | Base (normal) | Held or on | Pointer over | Piece |
 | --- | --- | --- | --- | --- |
@@ -70,7 +145,7 @@ Drawing order: middle, top, bottom, left, right, then the four corners over them
 | Panel button: spells, box buttons, encyclopaedia | 821 | 839 | 830 | 8 |
 | Spell that is only a gift | 510 | 528 | 519 | 8 |
 | Building button | 794 | 812 | 803 | 8 |
-| Portrait | 713 | 731 | 722 | 8 |
+| Portrait | 713 | 713 | 722 | 8 |
 | Tab | 740 | 758 (open) | 749 | 10 x 8 |
 | "Only nearby" (globe) | 767 | 785 (on) | 776 | 8 |
 | Sunken meter, no middle | 1014 | | | 4 |
@@ -158,7 +233,7 @@ Fixed colours are searched once per palette: the entry with the smallest distanc
 
 Entries by number: 0x96 `874b27`, 0x98 `bf6f17`, 0x9a `df9b1f`, 0x9d `f7d77b` (panel brown to cream; they vary a little).
 Tribe colours 005a89c8, 5 bytes per tribe: 219 223 218 4 222 / 244 246 242 0 244 / 237 239 236 1 236 / 227 229 226 3 226. Column 0 view circle and stripes, 1 people, 2 buildings, 4 charge bar. Tribe 0 blue, 1 red, 2 yellow, 3 green.
-"Cream row": `PAL[AL[0x2000 + 0x2f82]]` with AL = `al0-X.dat`, `e5dcd6` in mission 1.
+"Cream row": `PAL[AL[0x2f82]]` with AL = `al0-X.dat`, `e5dcd6` in mission 1, `f7ebc9` in mission 10.
 
 ### 3.7 Scaling icons
 
@@ -222,7 +297,7 @@ Six fields. First: everybody, then Brave HFX 666, Warrior 668, Firewarrior 670, 
 
 ### 4.5 Portrait
 
-Frame, then a field 34,115 to 59,145: dark; dark red while `F & 4` in states 25 and 29 when her health is within 225 of the maximum (the original's odd test); **white while the pointer is over it**. Then her real sprite, current animation frame, standing at x = middle, y = bottom - 22/256 of the height. It is **not cut** at the frame: hair, staff and magic stick out over tabs and panel. No Shaman: only the field.
+Frame, then a field 34,115 to 59,145: dark; dark red while `F & 4` in states 25 and 29 when her health is within 225 of the maximum (the original's odd test); **white while the button is held** (the frame then stays normal). Then her real sprite, current animation frame, standing at x = middle, y = bottom - 22/256 of the height. It is **not cut** at the frame: hair, staff and magic stick out over tabs and panel. No Shaman: only the field.
 
 ### 4.6 Lower part, 0,203 100 x 277
 
@@ -237,13 +312,13 @@ HFX 712 repeated, frame over it. Opening a tab plays 0x6d. The three panels star
 | known | frame, shots, icon, charge bar |
 
 - Shots: 4 x 6 pictures at y + 2, x offsets for up to 4: 5, 10, 15, 20 (general rule below). Gifts HFX 65 first, own shots 54, free places 55 (held 68; in a gift frame 66, held 67).
-- Icon: `spell_table[model]` +0x10 ready, +0x12 inactive (paused **and** without a shot), +0x14 held. Centred, at y + 9 in a normal button.
+- Icon: `spell_table[model]` +0x10 ready, +0x12 inactive, +0x14 held. A disabled button always shows the inactive one. Held comes next, also for a paused spell. Not held, a spell that is paused **and** without a shot is inactive. [E] Centred, at y + 9 in a normal button.
 - Charge bar, only for a known, unpaused, not held spell: frame x + 2, y + 34, 26 x 5; inside x + 3, y + 35, 24 wide, 3 high. Cost is split into powers: with `d = cost / 24` reduced until it is at most 24, for each step a bar in colours 0xf0 - n ... 0xef (gold, brighter each) of length `mana % step * 24 / step`; last the whole charge in tribe colour 4 over it. The gold bar therefore races from left to right while the blue one grows.
-- Sparkle: while mana flows in, 1 frame in 8 draws HFX 1300 to 1303, tinted red, at the end of the bar.
+- Sparkle: while mana flows in, 1 frame in 8 draws HFX 1300 to 1303, 100 x 100, in the cream colour, at the end of the last gold bar and under the blue one. [E]
 - Shot places for n shots: 0049daf0 fills table 0098db10 once per resolution; copy the loop, it fits up to 5.
 - Click 0x73. Left: take in hand. Right: pause. Tooltips `spell_table` +0x16.
 
-**Buildings.** 46 x 52, columns x 2 and 48, rows y 206, 260, 314, 368, 422. Order and pictures: Hut 1028, Tower 1029 / Warrior 1030, Temple 1032 / Spy 1033, Firewarrior 1031 / Boat 1034, Balloon 1035 / Guard Post 1036. Icon + 9 disabled, + 18 held, centred. Known: frame and icon. Not available: frame only, 85/255. Reward: HFX 1055 (36 x 42), 85/255, tooltip 900. Single use (state 3): HFX 350 (8 x 7) at x + 4, y + 3 while `F & 2`. Click 0x60.
+**Buildings.** 46 x 52, columns x 2 and 48, rows y 206, 260, 314, 368, 422. Order and pictures: Hut 1028, Tower 1029 / Warrior 1030, Temple 1032 / Spy 1033, Firewarrior 1031 / Boat 1034, Balloon 1035 / Guard Post 1036. Icon + 9 disabled, + 18 held, centred. Known: frame and icon. Not available: frame only, 85/255. Reward: HFX 1055 (36 x 42), **opaque**, unlike the one of a spell, tooltip 900. Single use (state 3): HFX 350 (8 x 7) in the corner while `F & 2`; the program wants to move it by half its size but moves it by at most 1 pixel. [E] Click 0x60.
 
 **Followers.** 15 x 34, columns x 0, 15, 31, 47, 63, 80, rows y 209, 250, 291, 332 (selected, idle, housed, busy), 393 boats, 434 balloons. Total column HFX 639, 641, 643, 645, 653, 647. The class cells show **pale silhouettes** HFX 1084, 1085, 1086, 1087, drawn opaque also when the frame is disabled. Icon y = top + 2, number y = bottom - 10, no number for 0. Boat rows appear only with such vehicles. Tooltips 777 to 812.
 
@@ -413,7 +488,7 @@ Selection box: a textured overlay laid on the ground (00422fc0), not a rectangle
 3. Text shadows, 4. title shadow, 5. glow at the pointer: masks through the fade table: `pixel = fefade[mask * 256 + pixel]`, 64 rows. Glow rows brighten, shadow rows darken. Each step reads the pixels the step before has written.
 6. Text, own colours. 7. Title.
 
-The masks are ordinary pictures whose bytes are row numbers instead of colours. For Three.js or a canvas: do it in 8 bit exactly like this at 640 x 480 (cheap), or in a shader with index textures at any size. Approximating with CSS shadows and gradients is what made the old menus look flat.
+The masks are ordinary pictures whose bytes are row numbers instead of colours. They never change the last line of the screen. `paint.ts` does it in 8 bit exactly like this. Approximating with CSS shadows and gradients is what made the old menus look flat.
 
 - **Shadow place**: `x - ((px - width/2 - x) >> 5)`, same in y, with px, py the pointer: the shadow leans away from it. Shadow of each letter on its own, from `fesd20we` / `fesd33we`; title shadow `felgsden` at `felgsd` place. With the pointer at the left bottom the title shadow stands at 173,1. [E]
 - **Title** `felgspen`: picture 0 (279 x 101) at 181,10, picture 1 ("TM", 11 x 6) at 460,10.
@@ -582,22 +657,9 @@ One number `k` for the whole interface; one **unit** is one original pixel.
 | Loading, credits | black, centred |
 | Safe areas, touch | tabs, panel buttons and box buttons react 6 units outside their picture when touched; pictures do not grow |
 
-**Crisp drawing.** Pixels stay pixels. At a whole k: nearest neighbour. At other values: enlarge to the next whole step with nearest neighbour, then reduce with averaging ("sharp bilinear", one shader line or a prepared atlas). Pure nearest neighbour at 2.25 makes strokes of 2 and 3 pixels and looks broken, most of all in f4. A smoother option (redrawn letters at 4x with the same outline, gradient and shadow) can come later as a graphics pack; it must keep the glyph widths.
+**Crisp drawing.** Pixels stay pixels. At a whole k: nearest neighbour. At other values: enlarge to the next whole step with nearest neighbour, then reduce with averaging. Pure nearest neighbour at 2.25 makes strokes of 2 and 3 pixels and looks broken, most of all in f4. A smoother option (redrawn letters at 4x with the same outline, gradient and shadow) can come later as a graphics pack; it must keep the glyph widths.
 
-**React.** Suggested parts, all fed by one snapshot per picture from `game/`:
-
-| Part | Holds |
-| --- | --- |
-| `sprites.ts` | reads PSFB, builds one atlas per landscape palette, gives rectangles |
-| `<Sprite n>`, `<Frame base>`, `<Glass cols rows>`, `<Text font>` | 3.1 to 3.5; each a small canvas or a quad list, drawn only when its input changes |
-| `wrap.ts`, `box.ts`, `tip.ts`, `stats.ts` | pure functions in units; the tests of chapter 16 |
-| `<Panel>`, `<Tabs>`, `<MessageBox>`, `<Tooltip>`, `<Status>`, `<Statistics>`, `<Encyclopaedia>`, `<GameMenu>` | chapters 4 to 12 |
-| `menu/` | 8 bit compositor and the menu table |
-| `<StarMap>` | Three.js part plus the panel |
-
-What follows the camera every picture (info panels, brackets, cursors) should not go through React state: place it from the frame loop with a transform, or draw it in the picture. Buttons are **not** `<button>` elements: clicks take one way only, through `Interface.press` (`plan.md` 3), in the original's order, on the press.
-
-**Mods.** Give every element a name (`panel.spells`, `panel.tab.buildings`, `messageBox`, `tooltip`, `status`, `menu.main`) and register ours through the same `api` as in `platform.md`: `api.ui.add(place, component)`, `api.ui.replace(name, component)`, `api.ui.wrap(name, component)`. Button lists are data like the original's tables, so a mod can add a row, a tab or a menu item without touching components. Pictures and texts are found by number through functions a mod can override. Layout functions receive the original numbers from one table.
+**Mods.** Every element has a name (`panel.spells`, `messageBox`, `tooltip`, `status`). A mod hooks its layout with `api.layout.hook(name, ...)` and changes, adds or removes items, or adds an element with `api.layout.add`. Pictures and tables are read from files and memory each time, so a mod changes them there.
 
 **State the interface reads**: `tribes[player]` (people counts, mana, shaman, flags 0x80), `profiles[player]` (+0 spells, +4 buildings, +8 extra, +0xc single use, +0x10 paused, +0x14 stock: low 4 bits shots, high 4 gifts), `spell_table`, `unit_type_array_building` (+2 tooltip, +0xa reward, +0x10 cursor), `messages`, `message_box_*`, `info_panels` 00895fb9, `input_lock_owners`, `game_state` +0xcd6e4 and +0xccc4a (clock), +0xccc4e (statistics). Names and offsets come from `original/names.json`, not from this page.
 
@@ -627,7 +689,7 @@ rows, each ends with 0:   n > 0  n palette bytes follow
 | `credits.txt` | one byte per letter; a number is heading text 1071 + n |
 | `plsdata.dat` | coded text, see `interface.md` |
 
-HFX has 1,615 pictures, HSPR 7,953, POINT 162. Convert to an atlas in the browser with a data texture or `ImageData`; do not go through PNG with alpha. Leave 1 pixel of repeated edge around every picture, otherwise frames show seams at k = 2.25. Pictures that repeat (706, 712, 700, 1462 and all frame pieces) are better drawn as separate quads per tile than with texture repeat.
+HFX has 1,615 pictures, HSPR 7,953, POINT 162. `pictures.ts` reads them.
 
 **Tables in the program** that we copy as data: panels and buttons (4), kinds of messages 0059caf8, menus 005d9c98 with items, star map buttons 0059dff8, cursor rows 005add60, statistics rows 005add30, topics 0059a194, window tables 005ca9b0 to 005cae90. They are part of the memory the game starts with. Read them there by name (`plan.md` 3); do not copy them.
 

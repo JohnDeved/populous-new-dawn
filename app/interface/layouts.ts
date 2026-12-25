@@ -19,3 +19,39 @@ export function allLayouts(complain?: (error: unknown, name: string) => void): P
     group(layouts)
   return layouts
 }
+
+/**
+ * Elements from back to front, as the original draws them (00522570). A name with a dot belongs
+ * to the group before the dot; within a group the order is the one of `layouts.add`. What is
+ * not here lies on top.
+ */
+const ORDER = [
+  'infoPanels',
+  'brackets',
+  'messageTabs',
+  'panel',
+  'tooltip',
+  'reward',
+  'resultLine',
+  'cursor',
+  'encyclopaedia',
+  'statistics',
+  'status',
+  'question',
+  'messageBox',
+  'countdown',
+  'gameMenu',
+  'menu',
+  'starMap',
+  'credits',
+  'loading',
+]
+
+/** Names of elements in the order in which they lie over each other. */
+export function fromBackToFront(names: string[]): string[] {
+  const rank = (name: string) => {
+    const at = ORDER.indexOf(name.split('.')[0]!)
+    return at < 0 ? ORDER.length : at
+  }
+  return names.toSorted((a, b) => rank(a) - rank(b))
+}
