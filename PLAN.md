@@ -2,16 +2,16 @@
 
 **Goal:** a small, fast codebase that plays exactly like Populous: The Beginning.
 
-The game rules become clean C, taken from the original program and proven against it. Everything that does not serve the game is deleted. This file replaces `GOAL.md`, `AGENTS.md` and both parity ledgers in phase 2.
+The game rules become clean C++, taken from the original program and proven against it. Everything that does not serve the game is deleted. This file replaces `GOAL.md`, `AGENTS.md` and both parity ledgers in phase 2.
 
 ## Decisions
 
 | Topic | Decision |
 | --- | --- |
-| Size | Whole repo from about 1.2M lines to under 240k, including the C. Hand-written TypeScript from about 92k to 25k or less. The C has no size limit: it is as long as the original needs. |
-| Simulation | Clean C in `original/`, compiled to WebAssembly. After Mission 1 is played on it, the owner decides whether a TypeScript version is worth writing. The old core is deleted, not migrated. |
+| Size | Whole repo from about 1.2M lines to under 240k, including the C++. Hand-written TypeScript from about 92k to 25k or less. The C++ has no size limit: it is as long as the original needs. |
+| Simulation | Small, modern C++ in `original/`, compiled to WebAssembly. Drawing, interface and tools stay TypeScript. The old core is deleted, not migrated. |
 | Judge | The original program, run in a CPU emulator and compared turn by turn. Its files are checked against known hashes. |
-| Original C | In this public repo. Rules first, then menus, HUD and the drawing that decides how things look. Library code and Windows glue stay out. |
+| Original code | In this public repo. Rules first, then menus, HUD and the drawing that decides how things look. Library code and Windows glue stay out. |
 | Exactness | Classic mode matches the original, quirks included. Fixes for original bugs are on by default and can be switched off. |
 | Rendering | Three.js with `WebGPURenderer`, which falls back to WebGL2 by itself. |
 | Interface | Plain Vite with a small React UI. No server framework. |
@@ -26,7 +26,7 @@ The game rules become clean C, taken from the original program and proven agains
 ## Rules
 
 1. **Original first.** A game rule needs an address in the original. Without one, it is a listed fix, a listed extra, or it goes.
-2. **Clean C is proven C.** A function counts as done when it reads like normal code, compiles, and leaves the running original unchanged when swapped in.
+2. **Clean code is proven code.** A function counts as done when it reads like normal code, compiles, and leaves the running original unchanged when swapped in.
 3. **Delete, don't wrap.** No adapters, compatibility layers or old copies. Commit `77228bbf` keeps everything.
 4. **One place per fact.** Names, constants and tables come from one source.
 5. **The simulation knows nothing about drawing.** It runs at the original's 12 turns per second. Everything on screen is blended between turns at the display's own refresh rate.
@@ -40,7 +40,7 @@ The game rules become clean C, taken from the original program and proven agains
 | --- | ---: | ---: |
 | TypeScript and styles | 93k | 25k |
 | Level and data files in `app/` | 57k | 0; original files are loaded directly |
-| Original C: rules, menus, drawing | 118k raw | about 90k, clean |
+| Original code in C++: rules, menus, drawing | 118k raw | about 90k, clean |
 | Decomp research and names | 133k | 12k |
 | Tests | 314k | 5k |
 | Scripts: judge, importers, build | 253k | 12k |
@@ -48,7 +48,14 @@ The game rules become clean C, taken from the original program and proven agains
 | Docs, ledgers, configuration, lock files | 80k | 10k |
 | **Total** | **about 1.2M** | **about 155k** |
 
-The C estimate comes from 108k raw lines of rules, 45k of menus and HUD, and part of 75k of drawing code. Raw output shrinks a lot when it is cleaned.
+The C++ estimate comes from 108k raw lines of rules, 45k of menus and HUD, and part of 75k of drawing code. Raw output shrinks a lot when it is cleaned.
+
+## C++, kept small
+
+- **Allowed:** records with the original's layout, small helper methods, named types for cells, commands and object numbers, `enum class`, references, `constexpr`, `static_assert` on every record size, and one list helper.
+- **Not allowed:** inheritance, virtual functions, exceptions, the standard library, operator tricks, and templates beyond the list helper. The build blocks what it can.
+- One function in the original is one function here, with its address in a comment. Helpers only replace details that would otherwise repeat.
+- Plain C builds next to it. A function that is not clean yet can run as decompiled C until its turn comes.
 
 ## Phases
 
@@ -91,25 +98,26 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 
 **Done when** the repo is under 240k lines, builds, and no file is left without a reason.
 
-### 3. Clean C for Mission 1
+### 3. Clean C++ for Mission 1
 
-- **Swap tool:** compiles one C function, puts it into the running original and compares every turn. Tried by hand on `is_guarding`: the clean version is identical over 1,000 turns of Missions 5 and 15, a wrong one is found at turns 276 and 64.
+- **First trial:** can the decompiled C of all rule functions be made to compile as it is? If so, the whole game could run early and be cleaned file by file. If not, Mission 1 needs its functions clean first.
+- **Swap tool:** compiles one function, puts it into the running original and compares every turn. Tried by hand on `is_guarding` and `count_marker_guards`: clean versions match over 1,000 turns, wrong ones are caught.
 - **Records first:** objects, people, buildings, tribes, orders, land. One header per topic, with checked sizes and offsets.
 - **Then the functions,** system by system. 1,000 turns of Mission 1 without input use 323 of the 1,497 rule functions. Player orders, building, spells and a full win add more, so recordings for those come first.
-- One file per topic, for example `original/people/orders.c`. Each function keeps its original address in a comment.
+- One file per topic, for example `original/people/orders.cpp`. Each function keeps its original address in a comment.
 - Functions that no recording reaches are marked as unproven.
 
 **Done when** every rule function that a recorded Mission 1 win uses is clean and proven, and all of them together leave the original unchanged.
 
 ### 4. Mission 1 in the browser
 
-- **Rules:** the same C, compiled to WebAssembly with the game state at the original addresses. The judge can then compare browser and original byte by byte.
+- **Rules:** the same C++, compiled to WebAssembly with the game state at the original addresses. The judge can then compare browser and original byte by byte.
 - **Data:** read the original level, model, sprite, text and sound files directly. A save is a copy of the state.
 - **Drawing:** Three.js reads the state after each turn and blends between turns. The original's drawing order and lighting.
-- **Interface:** main menu, star map, HUD, panels, messages and sound, from the original C, art and positions. That C is cleaned here.
+- **Interface:** main menu, star map, HUD, panels, messages and sound, from the original code, art and positions. That code is cleaned here.
 - **Developer menu:** all missions, spells, judge view, speed test.
 
-**Done when** the recorded win matches on every turn, it looks and controls like the original, and the owner has played it. The owner then decides: keep the C, or port it to TypeScript.
+**Done when** the recorded win matches on every turn, it looks and controls like the original, and the owner has played it.
 
 ### 5. Missions 2 to 25
 
@@ -122,7 +130,7 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 ### 6. Finish
 
 - Speed test on the owner's PC, then fix the slowest parts.
-- Fixes for original bugs, written in the C behind the classic switch, each with its own entry.
+- Fixes for original bugs, written in the C++ behind the classic switch, each with its own entry.
 - Replace the live site, delete leftovers, final size count.
 
 **Done when** the speed goal is met on real hardware and the owner approves the switch.
@@ -130,6 +138,7 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 ## The judge
 
 - One command: `judge <mission> [recording]`. It prints the first difference as turn, object, field, expected and actual value.
+- It ignores the few filler bytes the original never sets and never reads. They hold leftovers from scratch memory, so any new code changes them. At most 16 of 858,456 bytes in the runs so far.
 - It runs in classic mode. Player orders go in through the game's own command queue.
 - It replaces the 431 separate check scripts and is the only measure of progress. A generated page lists the matching turns per mission and the functions that are clean and proven.
 - Recorded results from the original are small files, so the normal check runs without the game program.
@@ -150,8 +159,9 @@ Next to it there are only a few tests: build and types, one browser run per main
 | The original cannot run whole turns in the emulator | Phase 1 finds out before anything is deleted |
 | Main is not playable for a long stretch | The live site keeps today's version; commit `77228bbf` restores it |
 | Findings are lost in the big delete | They are checked and moved first; history keeps the rest |
-| A rights holder objects to the public C | The owner chose to accept this. A private repo is the fallback |
-| Clean C hides a mistake no recording reaches | Unproven functions are marked, and more recordings are made |
+| A rights holder objects to the public code | The owner chose to accept this. A private repo is the fallback |
+| Clean code hides a mistake no recording reaches | Unproven functions are marked, and more recordings are made |
+| The C++ grows complicated | The short list of allowed features, and a reviewer who rejects the rest |
 | Exact matching stalls on one system | Fix the first difference only, then rerun; ask if a phase stops moving |
 | Speed cannot be measured here | Built-in speed test for real PCs |
 | History stays at 2.8 GB | Clone with `--filter=blob:none` |
