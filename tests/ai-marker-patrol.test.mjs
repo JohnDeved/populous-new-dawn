@@ -69,12 +69,23 @@ test('a computer two-marker guard becomes a shared command-25 route that walks a
   assert.deepEqual(models(w, first), [25, 25])
   assert.deepEqual(first.commands, second.commands, 'the group shares one record per marker')
   assert.ok(first.flags2 & 16)
-  const [u] = w.units,
+  const [u, other] = w.units,
     cursors = [first.commandCursor],
-    reached = new Set()
-  for (let i = 0; i < 4000 && cursors.length < 6; i++) {
+    switches = [],
+    reached = new Set(),
+    partners = new Set()
+  // The actual M1 opening now commits its single guard without a leading move.
+  // The speed draws move the pair apart. At B on turn 165 the second Brave
+  // passes within 1.29 and the first within 1.57. Follow three full cycles
+  // so both must visit both markers within the original 1.5 radius.
+  for (let i = 0; i < 4000 && cursors.length < 7; i++) {
     turn(w, 1)
-    if (first.commandCursor !== cursors.at(-1)) cursors.push(first.commandCursor)
+    if (first.commandCursor !== cursors.at(-1)) {
+      cursors.push(first.commandCursor)
+      switches.push(w.turn)
+    }
+    if (near(other, A)) partners.add('A')
+    if (near(other, B)) partners.add('B')
     if (near(u, A)) reached.add('A')
     if (near(u, B)) reached.add('B')
     assert.equal(first.state, 10, `turn ${w.turn}: the patroller never falls idle`)
@@ -82,7 +93,9 @@ test('a computer two-marker guard becomes a shared command-25 route that walks a
     // the position and animation that registration and targeting read.
     assert.equal(unitAnimationSource(u), first, `turn ${w.turn}: native person is the source`)
   }
-  assert.deepEqual(cursors, [0, 1, 0, 1, 0, 1], 'repeats 0→1→0 at least twice')
+  assert.deepEqual(cursors, [0, 1, 0, 1, 0, 1, 0], 'three cycles with both slots')
+  assert.deepEqual(switches, [117, 165, 205, 245, 285, 329])
+  assert.deepEqual([...partners].toSorted(), ['A', 'B'], 'the second Brave visits both markers')
   assert.deepEqual([...reached].toSorted(), ['A', 'B'], 'it actually walks to both markers')
   assert.deepEqual(models(w, first), [25, 25], 'route slots stay queued')
   assert.equal(currentPersonOrder(w.buildingOrders, second).model, 25)

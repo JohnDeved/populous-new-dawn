@@ -56,9 +56,14 @@ test('Mission 15 dry Move attaches to a recovering Firewarrior without replacing
   select(second)
   click({ x: -125, z: -27 })
   step(1536)
-  select(second, first)
-  click({ x: 125, z: -27 })
-  step(1589)
+  // Yellow Preacher 4 now preaches on its marker at 125,-27 (#1059) and would hold both
+  // there. Land one after the other beside Warrior 135, which strikes the first ashore.
+  select(second)
+  click({ x: 120, z: -21 })
+  step(1546)
+  select(first)
+  click({ x: 120, z: -21 })
+  step(1584)
   select(second, first)
   const fire = u(second),
     grounded = u(first),
@@ -108,7 +113,7 @@ test('Mission 15 dry Move attaches to a recovering Firewarrior without replacing
   assert.equal(w.buildingOrders.records[next].references, 2)
   assert.equal(fire.flight, flight)
   assert.equal(fire.native, null)
-  step(1590)
+  step(1585)
   assert.equal(fire.flight ?? fire.native, flight)
   assert.equal(flight.commands[0], next)
   assert.equal(w.buildingOrders.records[next].references, 2)

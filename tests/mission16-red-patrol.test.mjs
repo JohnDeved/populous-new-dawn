@@ -184,7 +184,7 @@ test('ordinary Red staffing and mixed patrols share selection and retire exact s
   const patrolRecords = []
   for (let id = 1; id < w.buildingOrders.records.length; id++)
     if (w.buildingOrders.records[id].model === 25) patrolRecords.push(id)
-  assert.deepEqual(patrolRecords, [36, 37, 40, 41, 43, 44, 47, 48, 55, 56, 59, 60, 63, 64])
+  assert.deepEqual(patrolRecords, [36, 37, 40, 41, 43, 44, 47, 48, 56, 57, 60, 61, 64, 65])
   for (const [id, expected] of [
     [36, first],
     [37, first],
@@ -194,23 +194,33 @@ test('ordinary Red staffing and mixed patrols share selection and retire exact s
     [44, [275, 276, 278, 279]],
     [47, [273, 274]],
     [48, [273, 274]],
-    [55, [referenceId(341)]],
     [56, [referenceId(341)]],
-    [59, [277]],
+    [57, [referenceId(341)]],
     [60, [277]],
-    [63, [referenceId(432)]],
-    [64, [referenceId(432)]],
+    [61, [277]],
+    [64, [referenceId(427)]],
+    [65, [referenceId(427)]],
   ])
     assert.deepEqual(owners(id), expected)
+  // Single-marker Preacher277 (0x4cedd0 phase 5) takes only command-3 record 45
+  // and preaches (command-17 record 51) on arrival. The guard group still
+  // allocates record 46 (0x4359b0 allocates before visiting people), but the
+  // deselected Preacher never attaches it; the extra sermon record 51 shifts the
+  // later records by one.
+  assert.deepEqual(
+    [45, 46, 51].map(id => w.buildingOrders.records[id].model),
+    [3, 0, 17]
+  )
   for (const id of [
-    18, 19, 25, 26, 27, 28, 29, 30, 32, 33, 35, 38, 39, 42, 45, 46, 49, 50, 51, 52, 53, 54, 57, 61,
+    18, 19, 25, 26, 27, 28, 29, 30, 32, 33, 35, 38, 39, 42, 45, 46, 49, 50, 51, 52, 53, 54, 55, 58,
+    62,
   ]) {
     assert.equal(w.buildingOrders.records[id].references, 0)
     assert.deepEqual(owners(id), [])
   }
-  const trained = w.units.find(u => u.id === referenceId(432))
+  const trained = w.units.find(u => u.id === referenceId(427))
   assert.equal(trained.kind, 'warrior')
-  assert.equal(w.objectCells.objects.get(referenceId(432)), owner(trained))
+  assert.equal(w.objectCells.objects.get(referenceId(427)), owner(trained))
   assert.equal(
     w.units.filter(
       u =>

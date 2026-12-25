@@ -7,7 +7,7 @@ import { browserPosition, cancelInteraction, command, selectUnit } from '../app/
 import { currentPersonOrder } from '../app/person-orders.ts'
 
 const clock = () => ({ animationFrame: 0, animationTime: 0 })
-const crew = [1236, 1237, 1238, 1239, 1240]
+const crew = [1156, 1157, 1158, 1159, 1160]
 const unit = (world, id) => world.units.find(person => person.id === id)
 const boat = (world, id) => world.vehicles.find(vehicle => vehicle.id === id && vehicle.active)
 
@@ -50,50 +50,51 @@ function crossing(world, time) {
     issue(world, [ids[0]], { x: -125, z: -27 })
   }
 
-  const priests = [1219, 1220, 1221, 1222, 1223]
-  const last = [1392, 1393, 1394, 1395, 1396]
+  const priests = [1141, 1142, 1143, 1144, 1145]
+  const last = [1247, 1248, 1249, 1250, 1251]
   trainAt(40, [61, 62, 63, 64, 65, 66, 67, 68, 69, 70], 115)
   trainAt(52, [71, 72, 73, 74], 120)
   trainAt(64, [76, 77, 78, 79, 80], 116)
   send(708, [71], { x: -59, z: -23 })
   send(770, priests, { x: -57, z: -25 })
   send(830, [71], { x: -57, z: -25 })
-  sail(982, 15, 1094, 1124, priests)
+  sail(982, 15, 1094, 1088, priests)
   send(1174, crew, { x: -57, z: -25 })
-  send(1306, [73], { x: -59, z: -23 })
-  send(1432, [73], { x: -57, z: -25 })
-  sail(1474, 10, 1554, 1277, crew)
+  send(1306, [74], { x: -59, z: -23 })
+  send(1432, [74], { x: -57, z: -25 })
+  sail(1474, 10, 1554, 1172, crew)
   send(1574, last, { x: -57, z: -25 })
-  send(1664, priests, { x: 125, z: -27 })
-  send(1691, priests, { x: 123, z: -27 })
+  // Yellow Preacher 4 preaches on its marker at 125,-27 (#1059). Pass north of it, so
+  // that a Yellow Warrior still waits on the shore for the second crossing.
+  send(1664, priests, { x: 127, z: -31 })
   send(1906, [72], { x: -59, z: -23 })
   send(2032, [72], { x: -57, z: -25 })
-  sail(2074, 10, 2144, 1418, last)
+  sail(2074, 10, 2144, 1261, last)
   advance(world, time, 2294)
-  assert.deepEqual(boat(world, 1277).passengers, crew)
+  assert.deepEqual(boat(world, 1172).passengers, crew)
   assert.ok(crew.every(id => unit(world, id).kind === 'firewarrior'))
 }
 
 function volley(world, time) {
   advance(world, time, 2312)
-  const p = unit(world, 1239).native
-  assert.deepEqual(boat(world, 1277).passengers, crew)
-  assert.equal(p.vehicle, 1277)
+  const p = unit(world, 1159).native
+  assert.deepEqual(boat(world, 1172).passengers, crew)
+  assert.equal(p.vehicle, 1172)
   assert.equal(currentPersonOrder(world.buildingOrders, p).model, 21)
-  assert.deepEqual([p.substate, p.workTarget, p.animationMode], [10, 4, 44])
-  const shots = world.effects.map(e => e.firewarriorShot).filter(shot => shot?.source === 1239)
+  assert.deepEqual([p.substate, p.workTarget, p.animationMode], [10, 1518, 44])
+  const shots = world.effects.map(e => e.firewarriorShot).filter(shot => shot?.source === 1159)
   assert.deepEqual(
     shots.map(shot => [shot.target, shot.impact]),
     [
-      [4, false],
-      [4, true],
+      [1518, false],
+      [1518, true],
     ]
   )
   advance(world, time, 2320)
   assert.equal(currentPersonOrder(world.buildingOrders, p).model, 3)
-  assert.deepEqual(boat(world, 1277).passengers, crew)
-  advance(world, time, 2340)
-  assert.equal(boat(world, 1277).passengerCount, 0)
+  assert.deepEqual(boat(world, 1172).passengers, crew)
+  advance(world, time, 2336)
+  assert.equal(boat(world, 1172).passengerCount, 0)
   assert.ok(crew.every(id => unit(world, id).native.vehicle === 0))
   assert.equal(unit(world, 161).inside, 160)
 }
@@ -122,10 +123,10 @@ test('Mission 15 Firewarriors fire aboard the boat, resume the move and disembar
   assert.ok(await store.saveCheckpoint(false))
   const held = await load()
   advance(held, clock(), 2600)
-  assert.deepEqual(boat(held, 1277).passengers, crew)
+  assert.deepEqual(boat(held, 1172).passengers, crew)
   assert.equal(unit(held, 161).inside, 160)
 
-  issue(world, crew, { x: 125, z: -27 })
+  issue(world, crew, { x: 127, z: -27 })
   advance(world, time, 2311)
   assert.ok(await store.saveCheckpoint(false))
   const restored = await load()

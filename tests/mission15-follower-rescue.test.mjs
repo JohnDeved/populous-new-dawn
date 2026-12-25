@@ -30,12 +30,12 @@ async function rescue(scene) {
   const w = scene.world
   const player = shaman(w)
   const prison = captive(w)
-  assert.equal(w.turn, 4584)
-  assert.equal(prison.damageState.damage, 21997)
+  assert.equal(w.turn, 4399)
+  assert.equal(prison.damageState.damage, 21964)
   assert.equal(model.cast(w, 'blast', target), false)
   assert.equal(player.inside, 160)
-  await playOrders({ orders: [], end: 4585 }, scene)
-  assert.equal(w.campaignTimer, 815)
+  await playOrders({ orders: [], end: 4400 }, scene)
+  assert.equal(w.campaignTimer, 1000)
   assert.equal(w.buildings.includes(prison), false)
   assert.equal(prison.hp, 0)
   assert.equal(shaman(w), player)
@@ -45,7 +45,7 @@ async function rescue(scene) {
   assert.equal(model.cast(w, 'blast', target), true)
   assert.deepEqual([w.shots.blast, w.stats.cast, player.casting.spell], [3, 1, 'blast'])
   assert.deepEqual(player.casting.point, target)
-  await playOrders({ orders: [], end: 4591 }, scene)
+  await playOrders({ orders: [], end: 4415 }, scene)
   assert.equal(w.campaignTimer, null)
 }
 
@@ -73,13 +73,13 @@ test('Mission 15 followers free the same Shaman for Blast, live and after loadin
   captive(w)
   const orders = rescueOrders(true)
   const departure = await playOrders({ orders: orders.filter(([t]) => t < 2790), end: 2790 }, scene)
-  assert.equal(departure.length, 37)
+  assert.equal(departure.length, 36)
   assert.deepEqual(
     departure.filter(o => o.target.x === -125).flatMap(o => o.boats),
     [
-      [1147, [1263, 1264, 1265, 1266, 1267]],
-      [1356, [1284, 1285, 1286, 1287, 1288]],
-      [1535, [1444, 1445, 1446, 1447, 1448]],
+      [1098, [1154, 1155, 1156, 1157, 1158]],
+      [1183, [1167, 1168, 1169, 1170, 1171]],
+      [1272, [1251, 1252, 1253, 1254, 1255]],
     ]
   )
   captive(w)
@@ -98,7 +98,7 @@ test('Mission 15 followers free the same Shaman for Blast, live and after loadin
   assert.equal(model.cast(held.world, 'blast', target), false)
   captive(held.world)
 
-  const attack = await playOrders({ orders: orders.filter(([t]) => t >= 2790), end: 4584 }, scene)
+  const attack = await playOrders({ orders: orders.filter(([t]) => t >= 2790), end: 4399 }, scene)
   assert.deepEqual(
     attack.filter(o => o.target.id === 160).map(o => o.turn),
     [2790, 2834]

@@ -134,7 +134,11 @@ test('cancelling or killing an attacker during its defender encounter releases t
     advanceGame(w,clock,2/12)
     assert.equal(record.references,0)
     if(cancel){
-      assert.equal(currentPersonOrder(w.buildingOrders,u.native).model,3)
+      // The new move replaces the attack. Since #1059 shifts the opening RNG, this
+      // second turn is also the class scan-mask turn, so the attacker's own
+      // automatic response (21) already runs above the queued move.
+      assert.equal(w.buildingOrders.records[u.native.commands[u.native.commandCursor]].model,3)
+      assert.equal(currentPersonOrder(w.buildingOrders,u.native).model,21)
       // Native automatic response waits for the class scan-mask turn.
       for(let i=0;i<4&&currentPersonOrder(w.buildingOrders,defender.native)?.model!==21;i++)advanceGame(w,clock,1/12)
       assert.equal(currentPersonOrder(w.buildingOrders,defender.native)?.model,21)

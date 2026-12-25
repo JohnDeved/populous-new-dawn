@@ -97,7 +97,7 @@ test('ordinary M16 capacity admission trains actual followers with complete chec
         )
         assert.equal(w.objectCells.objects.has(id), false)
       }
-      for (const id of [432, 433, 434].map(referenceId)) {
+      for (const id of [427, 428, 429].map(referenceId)) {
         const u = w.units.find(u => u.id === id)
         assert.equal(u.kind, 'warrior')
         assert.equal(u.hp, 90)
@@ -119,12 +119,12 @@ test('ordinary M16 capacity admission trains actual followers with complete chec
   assert.deepEqual(
     [...conversions],
     [
-      [referenceId(432), 584],
-      [referenceId(433), 584],
-      [referenceId(434), 584],
-      [referenceId(831), 1540],
-      [referenceId(832), 1540],
-      [referenceId(941), 1812],
+      [referenceId(427), 584],
+      [referenceId(428), 584],
+      [referenceId(429), 584],
+      [referenceId(829), 1544],
+      [referenceId(830), 1544],
+      [referenceId(923), 1812],
     ]
   )
 })

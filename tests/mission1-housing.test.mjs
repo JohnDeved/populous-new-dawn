@@ -12,8 +12,8 @@ const advance = (w, turn) => {
 }
 
 for (const [mode, newborn] of [
-  ['classic', 1184],
-  ['scalable', 2169],
+  ['classic', 1186],
+  ['scalable', 2171],
 ]) {
   test(
     mode +
@@ -59,8 +59,8 @@ for (const [mode, newborn] of [
           [task(w).phase, task(w).target, w.ai.selectionOwner, warrior.native.state],
           [phase, 1, lock, state]
         )
-        if (turn === 67) assert.equal(w.randomState, 2291033406)
-        if (turn === 69) assert.equal(w.randomState, 1190084180)
+        if (turn === 67) assert.equal(w.randomState, 1190084180)
+        if (turn === 69) assert.equal(w.randomState, 3630531979)
       }
       advance(w, 73)
       assert.equal(task(w).phase, 3)
@@ -74,11 +74,12 @@ for (const [mode, newborn] of [
       assert.equal(warrior.inside, null)
       advance(w, 96)
       assert.equal(warrior.inside, 1)
-      advance(w, 189)
+      // Warrior 35 now arrives after the newborn: #1059 moved its draws.
+      advance(w, 197)
       assert.deepEqual(w.buildings.find(b => b.id === 1).admission.occupants.filter(Boolean), [
         34,
-        35,
         newborn,
+        35,
       ])
     }
   )

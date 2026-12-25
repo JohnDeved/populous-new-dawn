@@ -79,30 +79,32 @@ const historicalPins = {
 // The native 8-turn formation countdown on seated orders (see historicalPins)
 // shifts the idle craft's first step, makes Preacher17 the first idle opponent,
 // and moves the successor's final retirement (+4).
+// The native single-marker guards (#1059) shift the shared RNG from turn 10, so the
+// flight point is 6 turns later and every following phase is re-measured.
 const freshPins = {
-  input: [3561, 233],
-  waypointCounters: [36, 112],
-  retirements: [3620, 3696],
+  input: [3567, 239],
+  waypointCounters: [44, 120],
+  retirements: [3628, 3704],
   idle: {
     acquisitionOnly: false,
-    turn: 3646,
-    settledPose: [16640, 32512, 36],
-    firstX: 16608,
-    events: [4006, 4007, 17, 4052],
-    retainedLife: 244, // Qualified browser-owned lethal damage retains last positive native life.
+    turn: 3655,
+    settledPose: [16128, 32512, 44],
+    firstX: 16096,
+    events: [3947, 3949, 17, 3982],
+    retainedLife: 608, // Qualified browser-owned lethal damage retains last positive native life.
   },
   successor: {
-    references: [[3620, [1, 2]], [3621, [0, 2]], [3675, [0, 1]], [3870, [0, 0]]],
-    firstRetirementTurn: 3620,
-    firstRetirementCounters: [36, 107],
+    references: [[3628, [1, 2]], [3629, [0, 2]], [3685, [0, 1]], [3878, [0, 0]]],
+    firstRetirementTurn: 3628,
+    firstRetirementCounters: [44, 115],
     firstRetirementModels: [27, 3],
     waitingActor: 0,
-    secondRetirementTurn: 3621,
-    secondRetirementCounters: [37, 108],
-    seatTransferTurn: 3648,
-    seatTransferCounters: [64, 135],
-    emptyTurn: 3649,
-    emptyCounters: [65, 136],
+    secondRetirementTurn: 3629,
+    secondRetirementCounters: [45, 116],
+    seatTransferTurn: 3657,
+    seatTransferCounters: [73, 144],
+    emptyTurn: 3658,
+    emptyCounters: [74, 145],
   },
 }
 

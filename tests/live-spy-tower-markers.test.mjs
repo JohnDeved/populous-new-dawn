@@ -53,7 +53,7 @@ function eject(w, id) {
 for (const first of [0, 1]) {
   test(`Spy coverage wraps, overlaps and survives ejecting tower ${first} first`, () => {
     const { w, actors } = fixture()
-    assert.equal(w.turn, 112)
+    assert.equal(w.turn, 114)
     assert.equal(digest(blue(w)), expected[2])
     const untouched = independent(w)
     // A post-turn checkpoint includes the exact low-bit contribution owner.
@@ -175,8 +175,8 @@ for (const nearTerminal of [false, true]) {
       person.timer = 1
       person.flags2 &= ~0x40000000
     } else {
-      while (w.turn < 452 && w.buildings.includes(b.b)) tick(w, 1 / 12)
-      assert.equal(w.turn, 452)
+      while (w.turn < 428 && w.buildings.includes(b.b)) tick(w, 1 / 12)
+      assert.equal(w.turn, 428)
       assert.ok(b.b.progress < 1)
       assert.ok(b.b.progress > 0)
     }
@@ -184,7 +184,7 @@ for (const nearTerminal of [false, true]) {
     assert.ok(w.buildings.includes(b.b))
     assert.equal(digest(blue(w)), expected[0])
     for (let n = 0; n < 800 && w.buildings.includes(b.b); n++) tick(w, 1 / 12)
-    if (!nearTerminal) assert.equal(w.turn, 473)
+    if (!nearTerminal) assert.equal(w.turn, 449)
     assert.equal(b.b.dismantled, true)
     assert.equal(b.b.progress, 0)
     assert.equal(b.b.hp, 0)
@@ -210,7 +210,7 @@ test('sinking retires a completed Tower after partially dismantling and cancelin
   assert.equal(brave.inside, b.b.id)
   dismantleBuilding(w, b.b)
   assert.equal(b.b.dismantlingCompletedTower, true)
-  while (w.turn < 452 && w.buildings.includes(b.b)) tick(w, 1 / 12)
+  while (w.turn < 428 && w.buildings.includes(b.b)) tick(w, 1 / 12)
   assert.equal(b.b.progress, 0.2)
   dismantleBuilding(w, b.b)
   assert.equal(b.b.admission.activity & 0x8000, 0)
@@ -229,7 +229,7 @@ test('sinking retires a completed Tower after partially dismantling and cancelin
     assert.ok(world.buildings.includes(retired))
     assert.equal(digest(blue(world)), expected[0])
     tick(world, 1 / 12)
-    assert.equal(world.turn, 455)
+    assert.equal(world.turn, 431)
     assert.ok(!world.buildings.includes(retired))
     assert.equal(retired.dismantlingCompletedTower, undefined)
     assert.equal(retired.dismantled, undefined)
@@ -254,7 +254,7 @@ test('public Armageddon retirement drops occupied Tower markers only after admis
   }
   assert.ok(action(w))
   for (let n = 0; n < 180 && !w.effects.some(f => f.armageddon); n++) tick(w, 1 / 12)
-  assert.equal(w.turn, 119)
+  assert.equal(w.turn, 121)
   assert.ok(w.effects.some(f => f.armageddon))
   assert.equal(w.buildings.length, 0)
   assert.deepEqual(blue(w), [])

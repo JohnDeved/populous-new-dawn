@@ -15,7 +15,7 @@ function mission15AfterEarningVolcano() {
   const shaman = world.units.find(unit => unit.team === 'blue' && unit.kind === 'shaman')
   selectUnit(world, shaman.id, false)
   assert.equal(command(world, head), true)
-  advance(world, 398)
+  advance(world, 402)
   assert.equal(world.shots.volcano, 1)
   assert.equal(world.giftCounts.volcano, 1)
   advance(world, 929)
