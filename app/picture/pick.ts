@@ -156,10 +156,20 @@ export class Pointer {
     this.which.splice(i, 0, which)
   }
 
+  /** Can the pointer be on this thing, and has it not gone since the last picture? */
+  private isPointed(i: number): boolean {
+    const { things, game } = this.stage
+    const { data } = game.rules
+    const address = things.address[i]!
+    if (data.getUint32(game.globals.object_by_id + 4 * things.id[i]!, true) !== address)
+      return false
+    return (data.getUint16(address + this.at.render_flags, true) & POINTED) !== 0
+  }
+
   private findSprites(): void {
     const { x, y, moment, at } = this
     const { things, game } = this.stage
-    const { data, bytes } = game.rules
+    const { bytes } = game.rules
     const { frame } = things
     const across = x + moment!.screen.panel
     for (let i = 0; i < things.count; i++) {
@@ -167,10 +177,10 @@ export class Pointer {
       const width = frame[from + 2]!
       if (!width || across < frame[from]! || across > frame[from]! + width) continue
       if (y < frame[from + 1]! || y > frame[from + 1]! + frame[from + 3]!) continue
+      if (!this.isPointed(i)) continue
       const address = things.address[i]!
-      if (!(data.getUint16(address + at.render_flags, true) & POINTED)) continue
-      const inside = bytes[address + at.class] === PERSON
-      if (inside && game.rules.call('person_in_completed_tower', address)) continue
+      const isPerson = bytes[address + at.class] === PERSON
+      if (isPerson && game.rules.call('person_in_completed_tower', address)) continue
       this.add(SPRITE, things.id[i]!, frame[from + 4]!, things.cell[i]!)
     }
   }
@@ -180,16 +190,14 @@ export class Pointer {
     const { records, things, game, banks, view } = stage
     const { data } = game.rules
     const { models } = banks
-    let [last, boxed] = [-1, false]
+    let last = -1
     for (let i = 0; i < records.count; i++) {
       // A large model has several records, one behind the other
       const thing = records.thing[i]!
       if (thing === last) continue
       last = thing
-      const address = things.address[thing]!
-      if (things.kind[thing] === FROM_BELOW) continue
-      if (!(data.getUint16(address + at.render_flags, true) & POINTED)) continue
-      const model = data.getUint16(address + at.sprite, true)
+      if (things.kind[thing] === FROM_BELOW || !this.isPointed(thing)) continue
+      const model = data.getUint16(things.address[thing]! + at.sprite, true)
       const record = i * STRIDE
       points.of(records.data, record, moment.turnPart)
       if (!view.locate(points.middleX, points.middleY, points.base)) continue
@@ -201,9 +209,7 @@ export class Pointer {
 
       const id = things.id[thing]!
       const cell = things.cell[thing]!
-      boxed = this.inBox(models.pointCount[model]!)
-      if (!boxed) continue
-      const deepest = this.deepest
+      if (!this.inBox(models.pointCount[model]!)) continue
       faces.of(records.data, record, moment.turnPart)
       const first = models.first[model]!
       const end = first + models.count[model]! + models.unseen[model]!
@@ -216,7 +222,7 @@ export class Pointer {
         }
         if (this.isInside(faces.front)) this.add(FACE, id, faces.bucket, cell)
       }
-      this.add(BOX, id, bucketOf(deepest, 0), cell)
+      this.add(BOX, id, bucketOf(this.deepest, 0), cell)
     }
   }
 
