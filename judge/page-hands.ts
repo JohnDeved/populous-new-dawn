@@ -96,6 +96,11 @@ async function step(what: string, right: (now: State) => boolean, seconds?: numb
   return now
 }
 
+interface Spot {
+  x: number
+  y: number
+}
+
 /** Own people of a kind in the picture, and where, in CSS pixels. `free`: nothing covers them. */
 const shown = (model: number, free = true) =>
   page.evaluate(
@@ -130,13 +135,23 @@ const button = (id: number) =>
     return { x: along(0, 640), y: along(1, 480) }
   }, id)
 
-async function click(at: { x: number; y: number } | undefined, which: 'left' | 'right' = 'left') {
+async function click(at: Spot | undefined, which: 'left' | 'right' = 'left') {
   if (!at) return report(false, 'nothing to click on', which)
   await mouse.move(at.x, at.y)
   await wait(60)
   await mouse.down({ button: which })
   await wait(40)
   await mouse.up({ button: which })
+}
+/** Click on somebody until that many are selected: who walks may be gone before the button is up. */
+async function select(what: string, count: number, who: () => Promise<Spot | undefined>) {
+  let now = await state()
+  for (let i = 0; i < 6 && now.selected !== count; i++) {
+    const spot = await who()
+    if (spot) await click(spot)
+    now = await until(({ selected }) => selected === count, 1.5)
+  }
+  return step(what, ({ selected, tool }) => selected === count && tool === SELECTED)
 }
 const photo = (name: string) => page.screenshot({ path: `${FOLDER}/${name}-${size.width}.png` })
 
@@ -224,26 +239,22 @@ async function missionOne() {
   await keyboard.press('Period')
   await wait(1500)
   await step('the player has the game', now => !now.locked)
-  let braves = await shown(BRAVE)
-  await click(braves[0])
-  const first = await step('click on a brave', now => now.selected === 1 && now.tool === SELECTED)
-  braves = await shown(BRAVE)
-  const other = braves.find(({ id }) => id !== braves[0]!.id)
+  const first = await select('click on a brave', 1, async () => (await shown(BRAVE))[0])
   await keyboard.down('Control')
-  await click(other)
+  let other = 1
+  await select('Ctrl and click on another', 2, async () => (await shown(BRAVE))[other++])
   await keyboard.up('Control')
-  await step('Ctrl and click on another', now => now.selected === 2)
   await photo('selected')
   await click(await openGround(), 'right')
   await step('right click lets go', now => now.selected === 0 && now.tool === NOTHING)
 
-  // A box around all that are in the picture
-  braves = await shown(BRAVE)
+  // A box around all that are in the picture, from below, where there is ground
+  const braves = await shown(BRAVE)
   const [xs, ys] = [braves.map(({ x }) => x), braves.map(({ y }) => y)]
-  await mouse.move(Math.min(...xs) - 40, Math.min(...ys) - 40)
+  await mouse.move(Math.min(...xs) - 40, Math.max(...ys) + 40)
   await wait(60)
   await mouse.down()
-  await mouse.move(Math.max(...xs) + 40, Math.max(...ys) + 40, { steps: 8 })
+  await mouse.move(Math.max(...xs) + 40, Math.min(...ys) - 40, { steps: 8 })
   await wait(150)
   await photo('box')
   await mouse.up()
@@ -346,14 +357,12 @@ async function training() {
   const [camp] = await own(BUILDING, FIREWARRIOR_CAMP)
   const before = (await own(PERSON, FIREWARRIOR)).length
   // Hills and houses hide some of them
-  for (const id of await own(PERSON, BRAVE)) {
+  const braves = await own(PERSON, BRAVE)
+  await select('a brave selected', 1, async () => {
+    const id = braves.pop()!
     await look(id)
-    const brave = (await shown(BRAVE)).find(one => one.id === id)
-    if (!brave) continue
-    await click(brave)
-    break
-  }
-  await step('a brave selected', now => now.selected === 1)
+    return (await shown(BRAVE)).find(one => one.id === id)
+  })
   await look(camp!)
   const door = await page.evaluate(id => {
     const scale = Math.min(innerWidth / 640, innerHeight / 480)

@@ -107,7 +107,9 @@ test('clicks keep their order and their places, one place in a tick', () => {
   fire('mousedown', { button: LEFT })
   fire('keydown', { code: 'Space', key: ' ' })
   at(400, 300)
-  assert.deepEqual(tick(), [[200, 100], 'f0 down', 'f0 up'])
+  // A press lasts for a tick at least
+  assert.deepEqual(tick(), [[200, 100], 'f0 down'])
+  assert.deepEqual(tick(), [[200, 100], 'f0 up'])
   assert.deepEqual(tick(), [[300, 200], 'f0 down', '39 down'])
   assert.deepEqual(tick(), [[400, 300]])
 })
@@ -116,7 +118,9 @@ test('keys go by letter, those that move by place', () => {
   const { key, tick, controls } = pretend()
   const heard = (...given: Parameters<typeof key>) => {
     key(...given)
-    return (tick()[1] as string | undefined)?.split(' ')[0]
+    const down = tick()[1] as string | undefined
+    tick()
+    return down?.split(' ')[0]
   }
   assert.equal(heard('KeyW', 'w'), '48')
   assert.equal(heard('KeyS', 'S'), '50')
@@ -161,7 +165,10 @@ test('keys belong to the text that is typed', () => {
   globals.pointer_tool = 4
   key('KeyW', 'w')
   key('KeyF', 'f')
-  assert.deepEqual(tick().slice(1), ['11 down', '11 up', '21 down', '21 up'])
+  assert.deepEqual(
+    [...tick(), ...tick(), ...tick()].filter(one => typeof one === 'string'),
+    ['11 down', '11 up', '21 down', '21 up']
+  )
   assert.equal(moves()[0], 0)
 })
 
@@ -177,7 +184,7 @@ test('movement begins with the key, not with the next tick', () => {
   globals.level_flags_1 = LOCKED
   controls.move(0.007)
   assert.equal(moves()[0], 0)
-  assert.deepEqual(tick().slice(1), ['c8 down', 'c8 up', 'c8 down'])
+  assert.deepEqual([tick().slice(1), tick().slice(1)], [['c8 down'], ['c8 up', 'c8 down']])
 })
 
 test('Command lets all keys go, because they never come up again', () => {
@@ -185,7 +192,13 @@ test('Command lets all keys go, because they never come up again', () => {
   fire('keydown', { code: 'ArrowUp', key: 'ArrowUp' })
   fire('keydown', { code: 'MetaLeft', key: 'Meta', metaKey: true })
   fire('keydown', { code: 'ArrowUp', key: 'ArrowUp', metaKey: true })
-  assert.deepEqual(tick().slice(1), ['c8 down', '1d down', 'c8 up', '1d up'])
+  assert.deepEqual(
+    [tick().slice(1), tick().slice(1)],
+    [
+      ['c8 down', '1d down'],
+      ['c8 up', '1d up'],
+    ]
+  )
 })
 
 test('without the window everything is dropped, and nothing counts as a click', () => {
@@ -196,7 +209,7 @@ test('without the window everything is dropped, and nothing counts as a click', 
   fire('blur')
   key('KeyH', 'h')
   assert.deepEqual(tick(), [[200, 100], `action ${END}`, 'forget'])
-  assert.deepEqual(tick().slice(1), ['23 down', '23 up'])
+  assert.deepEqual(tick().slice(1), ['23 down'])
 })
 
 test('the way of a drag waits until the rules know which one it is', () => {

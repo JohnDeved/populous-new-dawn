@@ -149,8 +149,9 @@ def play(steps):
     steps.drag('box with Ctrl', brave(1), CTRL)
     steps.press('right click lets go', RIGHT)
     steps.on(brave(0), (-2500, 2500))
-    steps.tick([(LEFT, 1), (LEFT, 0)], 6)
-    steps.say('box of one tick')
+    steps.tick([(LEFT, 1)])
+    steps.tick([(LEFT, 0)], 6)
+    steps.say('press and release on the ground')
 
     steps.press('Home, spells', KEYS['home'])
     steps.aim(48, 455)
