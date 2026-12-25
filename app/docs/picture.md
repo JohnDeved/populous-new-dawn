@@ -25,7 +25,8 @@ What to build in Three.js, how it stays equal to the original, and where modern 
 | Point numbers in faces | Count from **0**. Only "first face" and "first point" of a model count from 1 | [T] |
 | `skylens.dat` | **26 rows of 81 points, two i32 each** (not 52 rows of i16). Column c, row r: `x = -(c - 40) * a(r)`, `y = b(r)`, exact to 1. It is a flat cloud plane in perspective, so more columns for wide screens are a straight continuation | [T] |
 | Cloud layers | Opacity falls toward the horizon: `255 - 160 * y / horizon`. A sky of type 1 (one opaque layer) instead gets darker: `255 - 64 * y / horizon` [R] | [T] |
-| Cloud pictures | The 512 x 512 files are shrunk to 128 x 128 while loading. The backdrop is drawn **without** filtering, the clouds with | [T] |
+| Sky pictures | Shrunk while loading, by averages: clouds from 512 to 128 x 128, the backdrop from 128 to **16 x 16**. Both are drawn with filtering, the backdrop clamped (render states and textures of the running original) | [T] |
+| Fine land | The program's first start chooses it on a fast computer (004c54e0, "Quick Defaults"), so our references have 32 texels per cell | [T] |
 | Texture mapping | All vertices carry w = 1. So textures and light run **straight across the screen**, without perspective | [T] |
 | Which model faces are see-through | Modes 4, 7, 22, 32 are blended. Mode 6, the most common after 7, and mode 3 are **opaque**: their empty texels show the colour copied into them, or black | 6, 7 [T], rest [R] |
 | Large sprites | Pictures wider or higher than 64 are stored at **half size** (004608a0) and stretched again, so big glows look coarse. All pictures are first cut to their covered part | [T] with HFX 1289 |
@@ -139,7 +140,7 @@ Pass 3 and 4 together replace the original's sorting of leaves and fences. The t
 | --- | --- | --- |
 | `corners`: height and light now and one turn ago | 128 x 128, 4 floats | every turn (262 KB) |
 | `cells`: bits for diagonal, footprint, sea, "models follow the ground"; map height | 128 x 128, 4 floats | when cells change |
-| `land`: baked colours | 4096 x 4096 RGBA8, 32 texels per cell (64 MB); 2048 x 2048 in exact mode or as low quality | changed cells |
+| `land`: baked colours | 4096 x 4096 RGBA8, 32 texels per cell (64 MB); 2048 x 2048 with `tile=16` or as low quality | changed cells |
 | `water` | 256 x 256 RGBA8 | per level |
 
 Practically every device we target allows 4096. If not, use 16 texels per cell.
@@ -252,7 +253,7 @@ Blend, project, bucket, sort, write: `x, y, width, height, source rectangle, col
 - **Wide screens:** add grid columns at both sides with the same spacing (130 and 120) and continue the lens formula. For views taller than 480 continue it upward: `1/b(r)` is close to a straight line.
 - **Below the horizon row** repeat the lowest row. At 32:9 the land's edge falls to row 349 at the sides [T].
 - `x`, `y` and angle of the sky are smooth values of ours: half the camera's turn, all of its way, wind 17 and 9 units per 512 of the sky clock.
-- Full size clouds (512 x 512) in normal mode, the shrunk ones in exact mode.
+- Full size sky pictures in normal mode, the shrunk ones in exact mode.
 - No sky picture (mission 18): one opaque layer from `sky0-g.dat`.
 
 ### Globe
@@ -332,9 +333,8 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 
 | What | Why |
 | --- | --- |
-| 16-bit colours of 1998 (5-6-5 for land, 4-4-4-4 for models and people) | not wanted. We use the full palette. The test switch cuts colours the same way |
+| 16-bit colours of 1998 (5-6-5 for land, 4-4-4-4 for models and people) | not wanted. We use the full palette, and so do the reference pictures |
 | Smooth places instead of whole pixels, correct perspective on textures | needed for smooth motion; exact mode has the old way |
-| 32 texels per land cell instead of 16 | the original's own option for high detail, off by default. Same picture, finer. Owner's choice |
 | Far land first coarse, then sharp | a weakness of the tile cache |
 | Sprites above 64 pixels keep their full size | the original halves them to save memory. Glows look finer, not different |
 | Edges are smoothed (4 samples) | jagged edges are not a look anyone misses; can be switched off |
@@ -344,7 +344,7 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 | Colour of alpha sprites, one step of 16 | open question, chapter 2 |
 | Nothing missing when very much is on screen | the original stops drawing |
 
-**Exact mode** is one switch: floor, w trick, 16 texels, cut colours, shrunk clouds, halved large sprites, no smoothing, S = 1. It exists for the tests and is not a player option.
+**Exact mode** is one switch: floor, w trick, shrunk sky, halved large sprites, no smoothing. In a window of 640 x 480 S is 1. It exists for the tests and is not a player option.
 
 ## 12. Modern options
 
@@ -447,23 +447,42 @@ The developer menu's speed test shows: time of rules, picture CPU, picture GPU (
 
 ## 16. Tests
 
-**Reference:** `cap.py` and `cap2.py` start a mission in the emulator, hold the camera at a place, leave out the interface, and save the picture, the list of draw calls and the memory at the start of drawing. About 10 to 40 seconds per scene. Our picture is made from **the same memory**, so nothing needs to be equal by luck. The emulated card has 16-bit textures. Its option for 32-bit pictures is broken and must not be used.
+**Reference:** `judge/picture.py` lets the original play to a moment and draw it. `judge/scenes.txt` lists the scenes, one line each. A scene in `.tools/reference` has
+
+| File | Holds |
+| --- | --- |
+| `NAME.png` | the whole picture |
+| `NAME.world.png` | the same without the interface, all land tiles finished. This is the measure for the world |
+| `NAME.json` | what was drawn, in order |
+| `NAME.memory` | the game's memory when drawing began. Our picture is made from it, so nothing needs to be equal by luck |
+
+Colours are full, also in the sky; the emulated card's 16-bit textures do not round them. Land has 32 texels per cell. Four scenes end in `-16` and have the coarse land.
+
+**Options in the address of the page.** The picture reads them once, at its start. `?scene=NAME` shows a scene.
+
+| Option | The picture |
+| --- | --- |
+| `webgl` | uses WebGL2, even where WebGPU works |
+| `exact` | draws in exact mode (chapter 11) |
+| `tile=16` | has 16 texels per land cell instead of 32 |
+
+`?viewer` shows all scenes: ours over the original's, their difference, and what the original drew under the pointer.
 
 Two comparisons:
 
 1. **Numbers,** in Node, no browser: our list of sprite rectangles (place, size, order) must be equal; projected model corners within 1/16 to 1 pixel; land corners within 1/16.
-2. **Pixels,** in Chromium, exact mode, 540 x 480. The scenes are the start of missions 1, 5, 10 and 22:
+2. **Pixels,** in Chromium: `node judge/look.ts m1 'spell-*'`. It opens the page at 640 x 480 with `exact`, on both backends, and compares everything right of the control panel. Scenes in `-16` get `tile=16`. It prints the numbers and writes ours, theirs and the difference side by side into `work/look`. `--look 'tile=16'` tries any other options.
 
-| Area | Now | Limit to start with |
+A pixel's difference is that of its worst colour, 0 to 255.
+
+| Area | The trial | Limit to start with |
 | --- | --- | --- |
-| Below row 195: average difference | mission 5: 0.6, 22: 1.0, 10: 1.7, 1: 4.0 | 2.0 |
-| Below row 195: pixels off by more than 32 | 0.12, 0.16, 0.36, 1.61 % | 0.5 % |
-| Rows 0 to 150, mostly sky: average | 2.2, 9.3, 6.2, 7.5 | 10, then lower it when the sky is explained |
-| WebGPU against WebGL2, below row 195 | no difference in the scores | 0.1 % |
+| Below the horizon (row 195 in the normal view): average difference | mission 5: 0.6, 22: 1.0, 10: 1.7, 1: 4.0 | 2.0 |
+| Below the horizon: pixels off by more than 32 | 0.12, 0.16, 0.36, 1.61 % | 0.5 % |
+| Up to 45 rows above the horizon, mostly sky: average | 2.2, 9.3, 6.2, 7.5 | 10, then lower it when the sky is explained |
+| WebGPU against WebGL2, below the horizon: pixels off by more than 32 | none | 0.1 % |
 
-The scene with 1.6 % is the one with large sparkles. For it, exact mode needs the halved sprites too. The exact way of halving is not known yet; the average of the covered texels came closest. The rest is edge pixels, chosen differently by another rasteriser, and the Shaman, whose picture is enlarged and filtered.
-
-**Scenes needed,** about 30: each view preset at two angles; a change of view half way; globe closed, half open, open; each landscape bank once; coast and fog (missions 9, 18); construction stages 0 to 3 and damage; each spell at three moments; tornado, swamp, shield, Bloodlust, ghost, flying people; boats and balloons; hover, plan, marks; a crowd of 200; stone heads and Angel.
+The trial's numbers belong to its own four moments of 1998 colours; `look.ts` gives the same ones for them. The scene with 1.6 % is the one with large sparkles. For it, exact mode needs the halved sprites too. The exact way of halving is not known yet; the average of the covered texels came closest. The rest is edge pixels, chosen differently by another rasteriser, and the Shaman, whose picture is enlarged and filtered.
 
 **Without the original:** wide and tall windows show no clear colour (paint it magenta and count); 40, 60, 144 and uneven pictures give the same places for the same time; 1,000 pictures make no garbage worth mentioning; a mission loaded ten times keeps its memory.
 

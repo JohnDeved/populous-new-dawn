@@ -2,7 +2,7 @@
 
     python judge/picture.py .tools/game --out help.png --do "mission 1; intro; key f1; frames 3"
     python judge/picture.py .tools/game --all pictures
-    python judge/picture.py .tools/game --all pictures --only box menu
+    python judge/picture.py .tools/game --all pictures --only box 'menu*'
 
 `--all` takes the pictures listed in scenes.txt.
 
@@ -10,19 +10,21 @@ The program runs its own main loop in the emulator, with a pretend graphics card
 (display.py), keyboard and mouse. Every step is a method of `Picture`:
 
     menu [N]              main menu, or menu page N
-    mission N             start a mission. `intro` skips its tour and first boxes
+    mission N             start a mission, 79 is the tutorial. `intro` skips its tour and first boxes
     size W H              picture size, before `mission`: 640 480 to 1600 1200
     frames N, turns N     let time pass: pictures of 25 ms, or game turns
     until NAME VALUE      let time pass until a value of the game is reached
     point X Y, pointer 0  move the mouse pointer, or hide it
     click X Y [right]     also `press NAME`, `release NAME`, `key NAME`, `key shift+1`
     look X Y [ANGLE]      place the camera. `key =` and `key -` change the view
-    detail 16             coarse land, as on a slow computer of its time
+    detail 16             coarse land, as on a slow computer
     goto KIND MODEL [N] [ANGLE] [TRIBE]   place the camera at a thing
-    cast SPELL [X Y]      cast a spell at the middle of the picture, or cells beside it
+    cast SPELL [R A]      cast a spell at the middle of the picture, or R cells right and A away
     wait KIND MODEL       play until there is such a thing, for example an effect
     order KIND A B        give an order, as in judge/original.py
+    create KIND MODEL [R A] [TRIBE] [COUNT]   put people or things there
     set NAME VALUE        change a value, such as game_state.tribes[0].mana
+    bits NAME VALUE       switch bits on, such as level_flags 0x40000
     call NAME ...         call a function of the game
 
 Next to the picture comes a .json with one line per thing drawn, in the order of
@@ -51,9 +53,11 @@ import argparse
 import bisect
 import gzip
 import json
+import math
 import os
 import re
 import struct
+from fnmatch import fnmatch
 from functools import cache
 from pathlib import Path
 
@@ -92,7 +96,7 @@ OBJECT_CLASSES = 'none person building creature vehicle scenery special effect s
 INTERFACE = '''step_reward_flights draw_message_tabs draw_hud draw_tooltip draw_pointer_cursor draw_status_text
     draw_statistics render_some_text_5 render_some_text_4 mld_turn draw_countdown render_resync_text
     some_text_rendering_2 render_per_tribe_text draw_info_panel'''.split()
-CHANGE_DETAIL = 0x4C5280  # what the option "Landscape Detail" calls
+FINE_LAND = 0x80000000  # bit of level_flags_2, the option "Landscape Detail"
 LAND = 'draw_land', 'draw_sky'  # not needed to play turns
 KEYS = {name: code for code, name in enumerate(
     'none esc 1 2 3 4 5 6 7 8 9 0 - = backspace tab q w e r t y u i o p [ ] enter ctrl a s d f g h j k l ; \' ` '
@@ -245,7 +249,7 @@ class Picture:
             raise SystemExit(f'the original has no size {self.resolution}, only up to 1600 x 1200')
         o.set_u8(address('screen_resolution_index'), modes.index(wanted))
         o.set_u16(address('level_number'), number)
-        o.call(FUNCTION['start_single_level'])
+        o.call(FUNCTION['start_tutorial_from_menu' if number == 79 else 'start_single_level'])
         while o.u8(address('interface_state')) != 2 or o.u8(address('interface_state_3')) != 3:
             self.frame()
 
@@ -266,9 +270,11 @@ class Picture:
                 self.key('space')
 
     def detail(self, pixels):
-        """Land with 16 or 32 pixels per cell. The game takes 32 when it starts on a fast computer."""
-        self.o.set_u32((row := self.o.allocate(64)) + 0x28, pixels == 32)
-        self.o.call(CHANGE_DETAIL, row)
+        """Land with 16 or 32 pixels per cell. The game chooses 32 when it first starts on a fast computer."""
+        flags = self.o.u32(address('level_flags_2')) & ~FINE_LAND
+        self.o.set_u32(address('level_flags_2'), flags | (FINE_LAND if pixels == 32 else 0))
+        self.call('alloc_landscape_related_array', 1)
+        self.call('d3d_destroy_res')
 
     def look(self, x, y, angle=0):
         """Put the camera at a map place (0 to 65535), facing an angle (0 to 2047)."""
@@ -297,14 +303,26 @@ class Picture:
                 raise SystemExit(f'no {kind} {model} came')
             self.turns(1)
 
-    def cast(self, spell, x=0, y=0):
+    def _beside(self, right, away):
+        """Map place some cells beside the middle of the picture."""
+        x, y, angle = (self.o.u16(address('game_state') + offset('game_state', 'tribes') + offset('tribe', field))
+                       for field in ('camera_x', 'camera_y', 'camera_angle'))
+        cos, sin = (512 * f(angle * math.pi / 1024) for f in (math.cos, math.sin))
+        return [int(v) & 0xFFFF for v in (x + right * cos + away * sin, y - right * sin + away * cos)]
+
+    def cast(self, spell, right=0, away=0):
         """Cast a spell at the middle of the picture, or some cells beside it. The Shaman gets a shot for it."""
-        tribe = address('game_state') + offset('game_state', 'tribes')
+        (x, y), (camera_x, camera_y) = self._beside(right, away), self._beside(0, 0)
         self.o.set_u8(locate(f'game_state.profiles[0].spell_stock[{spell}]')[0], 1)
-        cell_x, cell_y, place_x, place_y = (self.o.u16(tribe + offset('tribe', name)) for name in (
-            'camera_x', 'camera_y') * 2)
-        place = (place_x + 512 * x & 0xFFFF) | (place_y + 512 * y & 0xFFFF) << 16
-        self.order(0x51, spell << 27 | cell_y >> 8 << 8 | cell_x >> 8, place)
+        self.order(0x51, spell << 27 | camera_y >> 8 << 8 | camera_x >> 8, y << 16 | x)
+
+    def create(self, kind, model, right=0, away=0, tribe=0, count=1):
+        """Put people or things of a tribe on the map, with the game's own function for it."""
+        for i in range(count):
+            x, y = self._beside(right + i % 5 * .4, away + i // 5 * .4)
+            height = self.o.call(FUNCTION['calc_point_height'], x, y)
+            self.o.write(place := self.o.allocate(8), struct.pack('<3H', x, y, height & 0xFFFF))
+            self.call('create_object', OBJECT_CLASSES.index(kind), model, tribe, place)
 
     def order(self, kind, a=0, b=0):
         """Give an order through the game's own queue, as judge/original.py does."""
@@ -319,6 +337,9 @@ class Picture:
         """Change a value of the game, for example game_state.tribes[0].mana."""
         at, kind = locate(path)
         self.o.write(at, (value & (1 << 8 * size(kind)) - 1).to_bytes(size(kind), 'little'))
+
+    def bits(self, name, value):
+        self.o.set_u32(address(name), self.o.u32(address(name)) | value)
 
     # Result ------------------------------------------------------------------
     def save(self, path):
@@ -604,10 +625,12 @@ def locate(path):
 
 
 def number_or_text(word):
-    try:
-        return int(word, 0)
-    except ValueError:
-        return word
+    for kind in (lambda text: int(text, 0)), float:
+        try:
+            return kind(word)
+        except ValueError:
+            pass
+    return word
 
 
 def tidy(value):
@@ -647,7 +670,7 @@ def make_all(picture, folder, only):
     """Take every picture of the list. A scene goes on in a copy of the process that made its start, and a
     picture is taken in yet another copy, so the steps in the index give exactly the same picture."""
     table = scenes()
-    wanted = {name for name in table if not only or any(name== start for start in only)}
+    wanted = {name for name in table if not only or any(fnmatch(name, pattern) for pattern in only)}
     for name in list(wanted):
         while name := table[name][0]:
             wanted.add(name)
@@ -684,7 +707,7 @@ def main():
     parser.add_argument('--size', type=int, nargs=2, default=(640, 480))
     parser.add_argument('--rounded', action='store_true', help='colours rounded to 16 bits, as on a card of 1998')
     parser.add_argument('--all', type=Path, metavar='FOLDER', help='take every picture of the list below')
-    parser.add_argument('--only', nargs='*', default=(), metavar='NAME', help='with --all: only names that start so')
+    parser.add_argument('--only', nargs='*', default=(), metavar='NAME', help="with --all: only these, such as m1 'spell-*'")
     options = parser.parse_args()
     picture = Picture(options.game, *options.size, not options.rounded)
     if options.all:
