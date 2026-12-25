@@ -1,14 +1,25 @@
-import { Scene, WebGPURenderer } from 'three/webgpu'
+import {
+  OrthographicCamera,
+  Color,
+  LinearSRGBColorSpace,
+  NoToneMapping,
+  Scene,
+  WebGPURenderer,
+} from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
-import type { Files, Part, Picture } from '../parts.ts'
+import type { Files, Part, Picture, Screen } from '../parts.ts'
+import { Colours } from './colours.ts'
 import { effects } from './effects.ts'
 import { globe } from './globe.ts'
+import { Ground } from './ground.ts'
 import { land } from './land.ts'
 import { map } from './map.ts'
 import { models } from './models.ts'
 import { overlays } from './overlays.ts'
 import { sky } from './sky.ts'
 import { sprites } from './sprites.ts'
+import type { Stage } from './stage.ts'
+import { View } from './view.ts'
 
 /** Back to front. */
 const LAYERS = [sky, land, models, sprites, effects, overlays, globe, map]
@@ -17,19 +28,102 @@ const LAYERS = [sky, land, models, sprites, effects, overlays, globe, map]
 export async function createPicture(
   game: Game,
   files: Files,
-  canvas: HTMLCanvasElement
+  canvas: HTMLCanvasElement,
+  { exact = false, webgl = false } = {}
 ): Promise<Picture> {
-  const renderer = new WebGPURenderer({ canvas })
-  await renderer.init()
-  const layers: Part[] = LAYERS.map(layer => layer({ game, files, renderer, scene: new Scene() }))
+  /** The shaders place everything themselves. */
+  const camera = new OrthographicCamera()
+  const empty = new Color()
+  let stage: Stage | undefined
+  let layers: Part[] = []
+  let running = false
+
+  async function build() {
+    const renderer = new WebGPURenderer({ canvas, antialias: !exact, forceWebGL: webgl })
+    // Raw numbers of the palette all the way, see colours.ts
+    renderer.outputColorSpace = LinearSRGBColorSpace
+    renderer.toneMapping = NoToneMapping
+    renderer.setPixelRatio(1)
+    renderer.onDeviceLost = () =>
+      void rebuild().catch((error: unknown) => game.complain(error, 'picture'))
+    await renderer.init()
+    stage = {
+      game,
+      files,
+      renderer,
+      scene: new Scene(),
+      exact,
+      view: new View(exact),
+      colours: new Colours(game, files),
+      ground: new Ground(game, files),
+    }
+    const made = stage
+    layers = LAYERS.map(layer => layer(made))
+  }
+
+  /** The card took everything away, for example after sleep. A lost canvas never comes back. */
+  async function rebuild() {
+    // It may refuse, being gone already
+    void stage?.renderer.dispose().catch(() => {})
+    stage = undefined
+    const fresh = canvas.cloneNode() as HTMLCanvasElement
+    canvas.replaceWith(fresh)
+    canvas = fresh
+    await build()
+    if (running) await mission()
+  }
+
+  async function mission() {
+    running = true
+    if (!stage) return
+    const { colours, ground } = stage
+    colours.mission()
+    ground.mission()
+    await Promise.all(layers.map(layer => layer.mission?.()))
+  }
+
+  /** What shows where nothing is drawn: the sky's colour, or black around the globe (0047a930). */
+  function clear({ renderer, colours: { palette } }: Stage) {
+    // The number behind the one for the ground view, and still without a name
+    const at = 4 * game.rules.bytes[game.rules.address('sky_clear_color') + 1]!
+    const [red, green, blue] = [palette[at]! / 255, palette[at + 1]! / 255, palette[at + 2]! / 255]
+    renderer.setClearColor(empty.setRGB(red, green, blue, LinearSRGBColorSpace), 1)
+  }
+
+  /** Moving to another monitor changes the pixels without an event, so look every time. */
+  function fit(renderer: WebGPURenderer, screen: Screen) {
+    const width = Math.round(screen.width * screen.scale)
+    const height = Math.round(screen.height * screen.scale)
+    if (canvas.width !== width || canvas.height !== height) renderer.setSize(width, height, false)
+  }
+
+  await build()
   return {
-    mission: () => layers.forEach(layer => layer.mission?.()),
+    mission,
     tick: tick => layers.forEach(layer => layer.tick?.(tick)),
-    turn: () => layers.forEach(layer => layer.turn?.()),
-    draw: moment => layers.forEach(layer => layer.draw?.(moment)),
-    project: () => undefined,
+    turn() {
+      stage?.ground.turn()
+      layers.forEach(layer => layer.turn?.())
+    },
+    draw(moment) {
+      if (!stage) return
+      const { renderer, view, ground, scene } = stage
+      fit(renderer, moment.screen)
+      clear(stage)
+      view.look(moment, exact ? matrixOf(game) : undefined)
+      ground.part.value = moment.turnPart
+      for (const layer of layers) layer.draw?.(moment)
+      renderer.render(scene, camera)
+    },
+    project(x, y, height) {
+      const view = stage?.view
+      return view?.locate(x, y, height) ? { x: view.found.x, y: view.found.y } : undefined
+    },
     pick: (x, y) => ({ screen: { x, y } }),
     heard: { all: 0, sea: 0, low: 0, high: 0, trees: false, shield: false, weak: [] },
     drawModel: () => {},
   }
 }
+
+/** The camera's rotation starts the record of the tribe. */
+const matrixOf = (game: Game) => new Int32Array(game.rules.memory.buffer, game.player.address, 9)
