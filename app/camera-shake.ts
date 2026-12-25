@@ -9,8 +9,8 @@ interface CameraShake {
 const shakes = new WeakMap<World, CameraShake>()
 const signedByte = (value: number) => (value << 24) >> 24
 
-// 00478ee0 keeps the strongest request for the next draw visit. This is display
-// state: it is never saved and never moves the player's own camera.
+// Earthquake (0050d9a0) and Volcano (0050e060) keep the strongest request for the
+// next draw visit, as 00478ee0 also does. This is display state: it is never saved and never moves the player's own camera.
 export function requestCameraShake(w: World, amount: number) {
   let shake = shakes.get(w)
   if (!shake) shakes.set(w, (shake = { requested: 0, ready: 0, angle: 0 }))

@@ -197,7 +197,7 @@ export function updateEnvironmentFrame(
 }
 
 export function updateView(scene: GameScene) {
-  // Only the drawn view shakes. Everything else reads the steady camera.
+  // The view shakes, and picking with it. The player's camera stays put.
   const shake = scene.overviewActive ? null : scene.cameraShake
   scene.world.lightView = nativePosition(scene.world, scene.viewPoint)
   scene.view.globeBlend = scene.overviewActive ? scene.globeMorph.value : 0
