@@ -10,7 +10,6 @@ void init_building_plan(T_object *object)
   T_creation_args *pcVar2;
   undefined2 local_6;
   struct __attribute__((packed)) { undefined1 local_4; undefined1 uStack_3; undefined2 local_2; } frame_4;
-  undefined1 uStack_1;
 
   if (object->model == 1) {
     insert_object_in_cell(object,&object->x);
@@ -35,7 +34,7 @@ void init_building_plan(T_object *object)
       init_object_state(object);
     }
     building_plan_outside_point(object,&frame_4.local_4);
-    local_6 = CONCAT11(uStack_1,frame_4.uStack_3);
+    local_6 = CONCAT11(PART(frame_4.local_2,1,1),frame_4.uStack_3);
     puVar1 = &game_state.cells[0].flags + ((local_6 & 0xfe) * 2 | local_6 & 0xfe00);
     *puVar1 = *puVar1 | 0x4000;
     object->field_0xa0 = 0xff;

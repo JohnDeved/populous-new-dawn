@@ -29,7 +29,7 @@ void expand_timber_search(T_timber_search *search)
   byte local_20e;
   byte bStack_20d;
   ushort *local_20c;
-  struct __attribute__((packed)) { uint local_208; uint local_204; undefined4 local_200; char tail[8]; } frame_208;
+  struct __attribute__((packed)) { uint local_208; uint local_204; undefined4 local_200; char tail[508]; } frame_208;
 
   iVar16 = search->step * 2;
   index = start_cell_search('\x02',search->start_angle,timber_search_rings[iVar16],

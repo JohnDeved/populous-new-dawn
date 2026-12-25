@@ -48,7 +48,7 @@ void step_lava_spread(T_object *object)
   undefined1 local_38;
   char cStack_37;
   byte bStack_35;
-  struct __attribute__((packed)) { undefined1 local_30[3]; char cStack_2d; char gap_2a[2]; ushort local_2a; char tail[8]; } frame_30;
+  struct __attribute__((packed)) { undefined1 local_30[3]; char cStack_2d; char gap_2a[2]; ushort local_2a; char tail[24]; } frame_30;
   int local_10;
   struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
   byte bVar22;
