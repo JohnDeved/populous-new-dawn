@@ -19,7 +19,7 @@ void order_attack_group(T_tribe *tribe,uint param_2,ushort param_3,uint param_4,
   if (param_5 == 0) {
     for (; object != (T_person *)0x0; object = (T_person *)object->next_in_list) {
       bVar3 = is_person_in_task((T_building *)object,param_2);
-      if ((CONCAT31(extraout_var_00,bVar3) != 0) && ((object->flags2 & 0x100000) == 0)) {
+      if (((uint)(byte)bVar3 != 0) && ((object->flags2 & 0x100000) == 0)) {
         object->previous_state = object->state;
         empty_unit_function(object);
         object->state = 0xe;
@@ -30,7 +30,7 @@ void order_attack_group(T_tribe *tribe,uint param_2,ushort param_3,uint param_4,
   else {
     for (; object != (T_person *)0x0; object = (T_person *)object->next_in_list) {
       bVar3 = is_person_in_task((T_building *)object,param_2);
-      if (((CONCAT31(extraout_var,bVar3) != 0) && (iVar4 = is_reserved_driver(object), iVar4 == 0))
+      if ((((uint)(byte)bVar3 != 0) && (iVar4 = is_reserved_driver(object), iVar4 == 0))
          && ((object->flags2 & 0x100000) == 0)) {
         object->previous_state = object->state;
         empty_unit_function(object);

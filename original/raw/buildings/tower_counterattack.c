@@ -68,7 +68,7 @@ void tower_counterattack(T_building *building)
           } while (uVar13 != 0);
         }
         bVar8 = start_cell_search('\x02',0,0,(byte)local_10);
-        in_EAX = CONCAT31(extraout_var,bVar8);
+        in_EAX = (uint)(byte)bVar8;
         if (bVar8 != 0) {
           sVar1 = building->tribe;
           bVar7 = false;
@@ -125,7 +125,7 @@ LAB_0040bff1:
           in_EAX = extraout_EAX;
           if (bVar7) {
             bVar8 = start_cell_search('\x02',0,0,(byte)local_10);
-            in_EAX = CONCAT31(extraout_var_00,bVar8);
+            in_EAX = (uint)(byte)bVar8;
             if (bVar8 != 0) {
               local_1a = CONCAT11((char)(building->y >> 8),(char)(building->x >> 8)) & 0xfefe;
               cVar9 = next_search_cell(bVar8,&frame_c.local_8,&frame_c.local_c);

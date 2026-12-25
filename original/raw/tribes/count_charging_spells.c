@@ -35,7 +35,7 @@ void count_charging_spells(char param_1,int *param_2,int *param_3,int *param_4)
       if (cVar1 != '\0') {
         iVar3 = spell_stock_cap(spell_type);
         bVar2 = get_spell_stock(iVar4,spell_type);
-        if (CONCAT31(extraout_var,bVar2) < iVar3) {
+        if ((uint)(byte)bVar2 < iVar3) {
           iVar4 = spell_is_unpaused(iVar4,spell_type);
           if (iVar4 == 0) {
             local_c = local_c + 1;

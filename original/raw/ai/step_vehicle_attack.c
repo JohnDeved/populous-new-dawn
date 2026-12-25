@@ -157,7 +157,7 @@ void step_vehicle_attack(T_tribe *param_1,int param_2)
         bVar6 = vehicle_boardable((T_object *)pvVar4);
         frame_b4.local_7c = (uint)bVar6;
         bVar6 = is_vehicle_at_home(param_1,(T_object *)pvVar4);
-        if ((((PART(frame_b4.local_8c,1,1) != '\0') && (frame_b4.local_7c != 0)) || (CONCAT31(extraout_var,bVar6) != 0))
+        if ((((PART(frame_b4.local_8c,1,1) != '\0') && (frame_b4.local_7c != 0)) || ((uint)(byte)bVar6 != 0))
            && ((iVar13 = vehicle_task(pvVar4), iVar13 == 0 && (pvVar4->field_0xa3 == '\0')))) {
           if (pvVar4->passenger_count == 0) {
             frame_b4.local_b0 = param_2 + 1;
@@ -597,7 +597,7 @@ LAB_004cd482:
       frame_b4.local_b4 = CONCAT22(uVar8,local_c2 << 8) & 0xfe00ffff;
       for (; ppVar14 != (T_person *)0x0; ppVar14 = (T_person *)ppVar14->next_in_list) {
         bVar6 = is_person_in_task((T_building *)ppVar14,param_2 + 1U);
-        if (CONCAT31(extraout_var_00,bVar6) != 0) {
+        if ((uint)(byte)bVar6 != 0) {
           order_walk_to(ppVar14,&frame_b4.local_b4);
         }
       }

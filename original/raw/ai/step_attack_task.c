@@ -77,14 +77,14 @@ void step_attack_task(T_tribe *param_3,int param_4)
 LAB_004cb498:
     bVar4 = is_person_in_task((T_building *)ppVar12,frame_a0.local_90);
     uVar7 = extraout_var_14;
-    if ((CONCAT31(extraout_var,bVar4) == 0) || (ppVar12->state != 0x17)) goto LAB_004cb4b0;
+    if (((uint)(byte)bVar4 == 0) || (ppVar12->state != 0x17)) goto LAB_004cb4b0;
     ppVar16 = param_3->people;
     frame_a0.local_80 = (T_person *)0x0;
     frame_a0.local_6c = (T_person *)0x0;
     for (; ppVar16 != (T_person *)0x0; ppVar16 = (T_person *)ppVar16->next_in_list) {
       bVar4 = is_person_in_task((T_building *)ppVar16,frame_a0.local_90);
       ppVar3 = frame_a0.local_80;
-      if (((CONCAT31(extraout_var_00,bVar4) != 0) && (ppVar3 = ppVar16, ppVar16->model != 4)) &&
+      if ((((uint)(byte)bVar4 != 0) && (ppVar3 = ppVar16, ppVar16->model != 4)) &&
          (ppVar3 = frame_a0.local_80, ppVar16->model == 7)) {
         frame_a0.local_6c = ppVar16;
       }
@@ -274,7 +274,7 @@ LAB_004cb549:
     if (ppVar12 != (T_person *)0x0) {
       do {
         bVar4 = is_person_in_task((T_building *)ppVar12,param_4 + 1);
-        if ((CONCAT31(extraout_var_01,bVar4) != 0) && ((ppVar12->flags2 & 0x100000) == 0)) {
+        if (((uint)(byte)bVar4 != 0) && ((ppVar12->flags2 & 0x100000) == 0)) {
           ppVar12->previous_state = ppVar12->state;
           empty_unit_function(ppVar12);
           ppVar12->state = 0xe;
@@ -299,7 +299,7 @@ LAB_004cb549:
       if (ppVar12 != (T_person *)0x0) {
         do {
           bVar4 = is_person_in_task((T_building *)ppVar12,param_4 + 1);
-          iVar15 = CONCAT31(extraout_var_03,bVar4);
+          iVar15 = (uint)(byte)bVar4;
           if ((iVar15 != 0) && ((ppVar12->flags2 & 0x100000) == 0)) {
             ppVar12->previous_state = ppVar12->state;
             empty_unit_function(ppVar12);
@@ -335,7 +335,7 @@ LAB_004cb549:
       if (ppVar12 != (T_person *)0x0) {
         do {
           bVar4 = is_person_in_task((T_building *)ppVar12,param_4 + 1);
-          iVar15 = CONCAT31(extraout_var_02,bVar4);
+          iVar15 = (uint)(byte)bVar4;
           if ((iVar15 != 0) && ((ppVar12->flags2 & 0x100000) == 0)) {
             ppVar12->previous_state = ppVar12->state;
             empty_unit_function(ppVar12);
@@ -370,7 +370,7 @@ LAB_004cb549:
       frame_a0.local_90 = param_4 + 1;
 LAB_004cbc20:
       bVar4 = is_person_in_task((T_building *)ppVar12,frame_a0.local_90);
-      if (CONCAT31(extraout_var_04,bVar4) == 0) goto LAB_004cbe43;
+      if ((uint)(byte)bVar4 == 0) goto LAB_004cbe43;
       if ((bVar2) && ((task->remaining & 3) == 0)) {
         puVar19 = frame_a0.local_50;
         for (iVar15 = 10; iVar15 != 0; iVar15 = iVar15 + -1) {
@@ -446,7 +446,7 @@ LAB_004cbd29:
       for (ppVar16 = param_3->people; ppVar16 != (T_person *)0x0;
           ppVar16 = (T_person *)ppVar16->next_in_list) {
         bVar4 = is_person_in_task((T_building *)ppVar16,frame_a0.local_90);
-        if (CONCAT31(extraout_var_05,bVar4) != 0) {
+        if ((uint)(byte)bVar4 != 0) {
           clear_person_orders(ppVar16);
           if ((ppVar16->flags2 & 0x100000) == 0) {
             ppVar16->previous_state = ppVar16->state;
@@ -501,7 +501,7 @@ LAB_004cbe4e:
     if (ppVar12 != (T_person *)0x0) {
       do {
         bVar4 = is_person_in_task((T_building *)ppVar12,param_4 + 1);
-        if ((CONCAT31(extraout_var_06,bVar4) != 0) && ((ppVar12->flags2 & 0x100000) == 0)) {
+        if (((uint)(byte)bVar4 != 0) && ((ppVar12->flags2 & 0x100000) == 0)) {
           ppVar12->previous_state = ppVar12->state;
           empty_unit_function(ppVar12);
           ppVar12->state = 0xe;
@@ -574,7 +574,7 @@ LAB_004cbe4e:
       frame_a0.local_98 = CONCAT22(uVar8,local_b4 << 8) & 0xfe00ffff;
       for (; ppVar12 != (T_person *)0x0; ppVar12 = (T_person *)ppVar12->next_in_list) {
         bVar4 = is_person_in_task((T_building *)ppVar12,param_4 + 1U);
-        if (CONCAT31(extraout_var_07,bVar4) != 0) {
+        if ((uint)(byte)bVar4 != 0) {
           order_walk_to(ppVar12,&frame_a0.local_98);
         }
       }
@@ -594,7 +594,7 @@ LAB_004cbe4e:
           frame_a0.local_90 = param_4 + 1;
           do {
             bVar4 = is_person_in_task((T_building *)ppVar12,frame_a0.local_90);
-            if ((CONCAT31(extraout_var_09,bVar4) != 0) && ((ppVar12->flags2 & 1) == 0)) {
+            if (((uint)(byte)bVar4 != 0) && ((ppVar12->flags2 & 1) == 0)) {
               if ((person_state_types[ppVar12->state].flags & 8) == 0) {
                 frame_a0.local_94 = 0;
               }
@@ -608,7 +608,7 @@ LAB_004cbe4e:
                 }
                 else {
                   cVar6 = spell_payment_type(uVar13,(int)param_3->index);
-                  if ((CONCAT31(extraout_var_10,cVar6) == 3) ||
+                  if (((uint)(byte)cVar6 == 3) ||
                      (spell_table[uVar13].cost <= param_3->mana)) {
                     iVar15 = can_shaman_cast((T_object *)ppVar12);
                     if ((iVar15 != 0) && ((task->remaining & 7) == 0)) {
@@ -678,7 +678,7 @@ LAB_004cbe4e:
         if (ppVar12 != (T_person *)0x0) {
           do {
             bVar4 = is_person_in_task((T_building *)ppVar12,param_4 + 1);
-            if ((CONCAT31(extraout_var_08,bVar4) != 0) && ((ppVar12->flags2 & 1) == 0)) {
+            if (((uint)(byte)bVar4 != 0) && ((ppVar12->flags2 & 1) == 0)) {
               order_attack_area(ppVar12,*(ushort *)&task->field_0x10);
             }
             ppVar12 = (T_person *)ppVar12->next_in_list;
@@ -696,7 +696,7 @@ LAB_004cbe4e:
     if (ppVar12 != (T_person *)0x0) {
       do {
         bVar4 = is_person_in_task((T_building *)ppVar12,param_4 + 1);
-        if (CONCAT31(extraout_var_11,bVar4) != 0) {
+        if ((uint)(byte)bVar4 != 0) {
           order_walk_to(ppVar12,&frame_a0.local_98);
         }
         ppVar12 = (T_person *)ppVar12->next_in_list;
@@ -752,7 +752,7 @@ LAB_004cbe4e:
       }
       else {
         cVar6 = spell_payment_type(uVar13,(int)param_3->index);
-        if ((CONCAT31(extraout_var_12,cVar6) == 3) || (spell_table[uVar13].cost <= param_3->mana)) {
+        if (((uint)(byte)cVar6 == 3) || (spell_table[uVar13].cost <= param_3->mana)) {
           uVar8 = level_header.markers[(char)task->field_0x2f];
           local_bc = CONCAT22(PART(local_bc,2,2),uVar8);
           iVar15 = computer_spell_in_range((T_object *)ppVar12,local_bc,uVar13);
@@ -792,7 +792,7 @@ LAB_004cbe4e:
           frame_a0.local_68 = 1;
           cVar6 = spell_payment_type((uint)*frame_a0.local_78,(int)param_3->index);
           iVar14 = 0;
-          if (CONCAT31(extraout_var_13,cVar6) != 3) {
+          if ((uint)(byte)cVar6 != 3) {
             iVar14 = spell_table[*frame_a0.local_78].cost;
           }
           if (iVar14 <= iVar15) {

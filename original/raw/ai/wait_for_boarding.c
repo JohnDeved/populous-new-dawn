@@ -21,7 +21,7 @@ wait_for_boarding(T_tribe *tribe,int param_2,int param_3,int param_4,ushort para
   for (ppVar5 = tribe->people; ppVar5 != (T_person *)0x0; ppVar5 = (T_person *)ppVar5->next_in_list) {
     if (!bVar1) goto LAB_004d2373;
     bVar2 = is_person_in_task((T_building *)ppVar5,param_3 + 1);
-    if ((CONCAT31(extraout_var,bVar2) != 0) && (ppVar5->vehicle == 0)) {
+    if (((uint)(byte)bVar2 != 0) && (ppVar5->vehicle == 0)) {
       bVar1 = false;
       iVar3 = is_route_blocked(ppVar5);
       if (iVar3 == 0) {
@@ -79,7 +79,7 @@ LAB_004d2373:
   if (ppVar5 != (T_person *)0x0) {
     do {
       bVar2 = is_person_in_task((T_building *)ppVar5,param_3 + 1);
-      if ((CONCAT31(extraout_var_00,bVar2) != 0) && (ppVar5->vehicle == 0)) {
+      if (((uint)(byte)bVar2 != 0) && (ppVar5->vehicle == 0)) {
         assign_person_to_task(ppVar5,0);
       }
       ppVar5 = (T_person *)ppVar5->next_in_list;

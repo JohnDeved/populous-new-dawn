@@ -74,7 +74,7 @@ void step_vehicle_patrol(T_tribe *param_1,int param_2)
               pbVar14 = pbVar4;
             }
             if ((pbVar14 != (T_building *)0x0) &&
-               (((bVar8 = is_person_in_task(pbVar14,param_2 + 1), CONCAT31(extraout_var,bVar8) != 0
+               (((bVar8 = is_person_in_task(pbVar14,param_2 + 1), (uint)(byte)bVar8 != 0
                  || (pbVar14->model != 6)) || ((person_state_types[pbVar14->state].flags & 8) == 0))
                )) {
               frame_14.local_14 = 0;
@@ -113,7 +113,7 @@ void step_vehicle_patrol(T_tribe *param_1,int param_2)
         if ((((vehicle->navigation_flags & 0x200) == 0) ||
             (cVar7 = vehicle_boardable((T_object *)vehicle), cVar7 == '\0')) &&
            (bVar8 = is_vehicle_at_home(param_1,(T_object *)vehicle),
-           CONCAT31(extraout_var_00,bVar8) == 0)) {
+           (uint)(byte)bVar8 == 0)) {
           iVar11 = vehicle_task(vehicle);
           if ((iVar11 == 0) && (vehicle->passenger_count != 0)) {
             iVar11 = 0;
@@ -203,7 +203,7 @@ void step_vehicle_patrol(T_tribe *param_1,int param_2)
                         }
                         if ((pbVar14 != (T_building *)0x0) &&
                            (bVar8 = is_person_in_task(pbVar14,frame_14.local_10),
-                           CONCAT31(extraout_var_01,bVar8) == 0)) {
+                           (uint)(byte)bVar8 == 0)) {
                           if ((pbVar14->model == 6) &&
                              ((person_state_types[pbVar14->state].flags & 8) != 0)) {
                             assign_person_to_task(pbVar14,frame_14.local_10);
@@ -264,7 +264,7 @@ void step_vehicle_patrol(T_tribe *param_1,int param_2)
     if (object != (T_person *)0x0) {
       do {
         bVar8 = is_person_in_task((T_building *)object,param_2 + 1);
-        if (CONCAT31(extraout_var_02,bVar8) != 0) {
+        if ((uint)(byte)bVar8 != 0) {
           if ((object->flags2 & 0x100000) == 0) {
             object->previous_state = object->state;
             empty_unit_function(object);

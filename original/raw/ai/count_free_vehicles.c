@@ -27,7 +27,7 @@ int count_free_vehicles(T_tribe *tribe,int param_2)
       uVar1 = *(uint *)&object->field_0x92;
       cVar3 = vehicle_boardable(object);
       bVar4 = is_vehicle_at_home(tribe,object);
-      if (((((uVar1 & 0x200) != 0) && (cVar3 != '\0')) || (CONCAT31(extraout_var,bVar4) != 0)) &&
+      if (((((uVar1 & 0x200) != 0) && (cVar3 != '\0')) || ((uint)(byte)bVar4 != 0)) &&
          ((object->field_0xa2 == '\0' && (object->field_0xa3 == '\0')))) {
         if (object->field_0x9e != '\0') {
           poVar5 = (T_object *)0x0;

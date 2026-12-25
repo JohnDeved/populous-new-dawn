@@ -25,11 +25,11 @@ void cast_computer_spell(T_tribe *tribe,int spell_type,ushort pos)
     iVar4 = calc_point_height(local_8.x,local_8.y);
     local_8.height = (short)iVar4;
     cVar2 = spell_payment_type(spell_type,(int)tribe->index);
-    if (CONCAT31(extraout_var,cVar2) == 3) {
+    if ((uint)(byte)cVar2 == 3) {
       iVar4 = 0;
       bVar3 = get_spell_stock((int)tribe->index,spell_type);
-      if (CONCAT31(extraout_var_00,bVar3) != 0) {
-        set_spell_stock((int)tribe->index,spell_type,CONCAT31(extraout_var_00,bVar3) + -1);
+      if ((uint)(byte)bVar3 != 0) {
+        set_spell_stock((int)tribe->index,spell_type,(uint)(byte)bVar3 + -1);
       }
     }
     else {

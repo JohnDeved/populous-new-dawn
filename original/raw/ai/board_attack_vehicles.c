@@ -41,7 +41,7 @@ undefined4 board_attack_vehicles(T_tribe *tribe,int param_2,int param_3)
         if (ppVar13 != (T_person *)0x0) {
           do {
             bVar6 = is_person_in_task((T_building *)ppVar13,param_2 + 1);
-            if ((CONCAT31(extraout_var_01,bVar6) != 0) && (ppVar13->vehicle == 0)) {
+            if (((uint)(byte)bVar6 != 0) && (ppVar13->vehicle == 0)) {
               assign_person_to_task(ppVar13,0);
             }
             ppVar13 = (T_person *)ppVar13->next_in_list;
@@ -123,7 +123,7 @@ undefined4 board_attack_vehicles(T_tribe *tribe,int param_2,int param_3)
               object = pbVar1;
             }
             if (((object != (T_building *)0x0) &&
-                (bVar6 = is_person_in_task(object,uVar12), CONCAT31(extraout_var,bVar6) == 0)) &&
+                (bVar6 = is_person_in_task(object,uVar12), (uint)(byte)bVar6 == 0)) &&
                (iVar8 = launch_vehicle_person(vehicle,object,&frame_18.local_18), iVar8 != 0)) {
               frame_18.local_10 = frame_18.local_18;
               local_20 = CONCAT11((char)(frame_18.local_18 >> 0x18),(char)(frame_18.local_18 >> 8));
@@ -152,7 +152,7 @@ undefined4 board_attack_vehicles(T_tribe *tribe,int param_2,int param_3)
               while ((ppVar13 != (T_person *)0x0 && (!bVar4))) {
                 bVar6 = is_person_in_task((T_building *)ppVar13,uVar12);
                 bVar4 = false;
-                if ((CONCAT31(extraout_var_00,bVar6) != 0) &&
+                if (((uint)(byte)bVar6 != 0) &&
                    (iVar8 = has_active_order(ppVar13,0x16), iVar8 == 0)) {
                   uVar7 = ppVar13->vehicle;
                   if (uVar7 == 0) {

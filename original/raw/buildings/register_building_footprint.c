@@ -99,7 +99,7 @@ LAB_00403b76:
         }
         if (bVar6) {
           bVar8 = calc_cell_shade(cell);
-          iVar11 = CONCAT31(extraout_var,bVar8);
+          iVar11 = (uint)(byte)bVar8;
           if (0xf < iVar11) {
             iVar11 = 0xf;
           }

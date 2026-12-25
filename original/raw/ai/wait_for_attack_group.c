@@ -41,7 +41,7 @@ void wait_for_attack_group
       return;
     }
     bVar2 = is_person_in_task((T_building *)person,param_3 + 1);
-    if (CONCAT31(extraout_var,bVar2) != 0) {
+    if ((uint)(byte)bVar2 != 0) {
       frame_20.local_4 = 0;
       if (((person->state == 0x19) || (person->state == 0x1d)) || ((person->flags2 & 0x80000) != 0))
       {
@@ -91,7 +91,7 @@ void wait_for_attack_group
           }
           else {
             cVar4 = spell_payment_type(uVar7,(int)param_1->index);
-            if (((CONCAT31(extraout_var_00,cVar4) == 3) ||
+            if ((((uint)(byte)cVar4 == 3) ||
                 (spell_table[uVar7].cost <= param_1->mana)) &&
                ((iVar6 = can_shaman_cast((T_object *)person), iVar6 != 0 &&
                 (((*(byte *)(param_2 + 8) & 3) == 0 &&

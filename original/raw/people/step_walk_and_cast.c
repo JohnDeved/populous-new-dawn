@@ -65,8 +65,8 @@ byte step_walk_and_cast(T_person *person)
     if ((person->flags2 & 0x40000000) != 0) {
       person->flags2 = person->flags2 & 0xbfffffff;
       cVar5 = spell_payment_type(uVar8,(int)person->tribe);
-      if ((CONCAT31(extraout_var,cVar5) != 0) &&
-         (bVar6 = get_spell_stock((int)person->tribe,uVar8), CONCAT31(extraout_var_00,bVar6) != 0))
+      if (((uint)(byte)cVar5 != 0) &&
+         (bVar6 = get_spell_stock((int)person->tribe,uVar8), (uint)(byte)bVar6 != 0))
       {
         PART(local_a,1,1) = (byte)(person->goal_y >> 8) & 0xfe;
         local_8.x = ((person->goal_x >> 8 & 0xfe) + 1) * 0x100;
@@ -84,8 +84,8 @@ byte step_walk_and_cast(T_person *person)
         has_creation_args = 1;
         create_object(0xb,(byte)uVar8,person->tribe,&local_8);
         bVar6 = get_spell_stock((int)person->tribe,uVar8);
-        if (CONCAT31(extraout_var_01,bVar6) != 0) {
-          set_spell_stock((int)person->tribe,uVar8,CONCAT31(extraout_var_01,bVar6) + -1);
+        if ((uint)(byte)bVar6 != 0) {
+          set_spell_stock((int)person->tribe,uVar8,(uint)(byte)bVar6 + -1);
           use_gift_count((int)person->tribe,uVar8);
         }
       }
