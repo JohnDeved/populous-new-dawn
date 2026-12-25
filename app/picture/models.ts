@@ -11,7 +11,6 @@ import {
   int,
   ivec2,
   max,
-  mix,
   mod,
   select,
   sin,
@@ -143,7 +142,10 @@ function createMaterial({ banks, view, ground, exact }: Stage): NodeMaterial {
   const pointOf = (number: Node<'float'>, angle: Node<'float'>) => {
     const one = fetch(points, int(shape.z.add(number))).xyz
     const two = fetch(points, int(shape.w.add(number))).xyz
-    const p = whole(mix(one, two, body.w).mul(body.z)).toVar()
+    const step = two.sub(one).mul(body.w).toVar()
+    // The original cuts the way from one shape to the other to whole numbers (0040cc60)
+    if (exact) step.assign(step.sign().mul(floor(step.abs().add(0.002))))
+    const p = whole(one.add(step).mul(body.z)).toVar()
     const heading = () => void p.assign(turned(p.xzy, angle).xzy)
     If(headingFirst, heading)
     If(body.x.notEqual(0).or(body.y.notEqual(0)), () => {

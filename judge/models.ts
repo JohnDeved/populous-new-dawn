@@ -39,7 +39,6 @@ const SIDE = 40
  */
 const KNOWN: Record<string, number> = {
   m3: 1,
-  'spell-angel': 1,
   'spell-firestorm': 2,
   'spell-firestorm-late': 1,
 }
