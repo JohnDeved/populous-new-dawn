@@ -80,8 +80,17 @@ export interface Picture extends Part {
   readonly heard: Heard
   /** Where the round map belongs, in units. The control panel sets it. */
   mapAt?: { x: number; y: number; width: number; height: number }
-  /** A model for the encyclopaedia or a reward. */
-  drawModel(target: HTMLCanvasElement, model: number, angle: number, tribe: number): void
+  /**
+   * A model for the encyclopaedia, with the next picture. It stands in the middle, two thirds
+   * down. `scale` is the size of a unit of the model in pixels of the canvas.
+   */
+  drawModel(
+    target: HTMLCanvasElement,
+    model: number,
+    angle: number,
+    tribe: number,
+    scale: number
+  ): void
 }
 
 export interface Heard {

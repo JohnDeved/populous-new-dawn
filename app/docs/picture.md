@@ -35,8 +35,12 @@ What to build in Three.js, how it stays equal to the original, and where modern 
 | Model darkening | Per **triangle**, from its first corner. So a model has flat light, no gradients | [R] |
 | Building plans and marks | Such a triangle is painted **right after** its land triangle | [R] |
 | Globe light | Missing so far, see chapter 8 | [T] |
-
-**Open:** alpha sprites have the colour (13,13,13) of 15 where `al0` and `pal0` give (14,13,13), and black hair is (1,1,0) instead of 0. The original seems to use another palette for sprite textures. Either way it is one step of 16. Nobody should "fix" this before the cause is found.
+| Colour 15 of alpha pictures | The file `al0` is not used for it: 004bdb50 computes it again as the **first colour of the palette**. Checked in six landscapes | [T] |
+| People outside the drawn land | The original leaves out everybody whose cell is not in its drawn part of the map. When the camera has just turned or jumped, that part is old for a moment, and people in the middle of the picture are missing (`panel-stone-head`). We draw them | [T] |
+| Light of faces that calculate their normal | The direction is rounded to 32 steps around and 32 up and down, then looked up. Both halves of a square have the light of the first | [T] |
+| Frames of some Preachers | An animation can count on beyond its last frame. The original then takes the frames that lie behind it in memory, those of the next animation (`turned`, `fight-big`). We do the same | [T] |
+| Size of people in near and moving views | 00476090 gets the number of the bucket **plus one** | [T] |
+| Mirrored pictures | The original's card takes each texel one pixel later than ours, because of its pixel centres. Exact mode does the same | [T] |
 
 ## 3. Structure
 
@@ -51,13 +55,17 @@ The picture **only reads** the state. It never writes to it. Two kinds of drawin
 
 | File in `app/picture/` | Holds | Lines, about |
 | --- | --- | ---: |
-| `view.ts` | camera matrix, projection on CPU and as TSL functions, paint depth | 180 |
+| `view.ts` | camera matrix, projection on CPU and as TSL functions, paint depth | 230 |
 | `ground.ts` | tables of all corners and cells, copied once per turn, and how shaders read them | 150 |
 | `land.ts`, `bake.ts`, `tiles.ts` | land mesh and water; painting of a cell; the texture of all cells on the card | 450 |
 | `colours.ts`, `png.ts` | palette of the landscape, light; PNG without the browser's decoder | 130 |
-| `banks.ts`, `objects.ts` | sprites, animations, model tiles; what is copied per object and turn | 450 |
-| `models.ts` | triangle tables, instances, morphs, construction stages, debris | 450 |
-| `sprites.ts` | people layers, effects, shadows, halo, swamp, lightning, tornado; sorting | 600 |
+| `banks.ts` | sprites, animations, model tiles, triangles and points | 480 |
+| `objects.ts` | the objects around the camera in the original's order, and their places between two turns | 270 |
+| `records.ts` | what the shaders know of each model; places of its triangles and light for the processor | 480 |
+| `models.ts` | shader and draw call of the closed faces, models for the interface | 420 |
+| `sprites.ts` | people and simple effects | 310 |
+| `sorted.ts` | the sorted list and its shaders | 340 |
+| `effects.ts` | shadows, halo, swamp, lightning, tornado, debris | |
 | `sky.ts` | backdrop, clouds, flash | 330 |
 | `globe.ts`, `map.ts` | chapter 8 | 500 |
 | `picture.ts`, `stage.ts` | renderer, passes, size, lost card, what mods use | 350 |
@@ -85,37 +93,40 @@ v.y = v.y - (v.x² + v.z²) * 4 * curvature / 2^32
 w   = v.z + 6500
 k   = scale / 65536 * 2048                         // 1274.6 in the normal view
 screen x = cx + v.x * k / w      screen y = cy - v.y * k / w     // in original pixels
-clip = ( w * (cx/halfWidth - 1) + v.x * k / halfWidth,
-         w * (1 - cy/halfHeight) + v.y * k / halfHeight,  paint * w,  w )
+clip = ( cx/halfWidth - 1 + v.x * k / halfWidth / w,
+         1 - cy/halfHeight + v.y * k / halfHeight / w,  paint,  1 )
 ```
 
 - **While the view changes**, `scale` and the pitch come from the tribe record (`camera_scale`, and the 16 bits at 0x2e, behind the scale), the rest from the preset. The original fills the record before it moves the preset one step (0047f480, 00417510), so these two are one tick behind. With the preset's pitch or scale the land is many pixels off. [T]
+- The shader divides by `w` itself. If the card did, two triangles with the same `paint` would get depths that differ by a rounding, and their order would be noise. A triangle with a corner behind the eye gets a depth beyond the far end and is not drawn.
 - `cx`, `cy`: middle of the view plus the preset's offset. Half width and height are in original pixels.
 - To compare with the original add 0.5 to `cx` and `cy` for land and models: Direct3D 5 puts pixel centres on whole numbers. [T]
 - **Exact mode** takes the original's own matrix from the tribe record, and rounds `v` and rotated points down as the original does. With the original's sixteenths of a pixel on top (`View.locate`) all 1,873 corners of the land in seven scenes are where the original has them [T]; the shader leaves out that last step. A matrix from sine and cosine is up to 0.7 pixels off in the near view: the original turns in whole numbers and rounds after every step. Normal mode does not, or slow camera motion would tremble.
-- Texture coordinates and light run straight across the screen in exact mode: send `value * w` and `w`, divide in the pixel shader. [T] Normal mode uses correct perspective: large fences and walls no longer bend along their diagonal.
+- Texture coordinates and light run straight across the screen in exact mode: nothing to do, because `w` is 1. [T] Normal mode uses correct perspective: send `value / w` and `1 / w`, divide in the pixel shader. Then land and large walls no longer bend along their diagonal. Faces in the sorted list are small and stay as in the original.
 - Positions are always sent relative to the camera cell. So 32-bit floats are enough and the map wraps without a seam.
 
 ### Paint depth
 
-Every land and model triangle calculates its three corners in each of its three vertex shader runs, and from them its bucket (drawing.md chapter 4). Then:
+Every land and model triangle calculates its three corners in each of its three vertex shader runs, and from them its bucket (drawing.md chapter 4). In one bucket the original paints what it queued last first. It queues cell by cell, row by row, and in each cell first the sprites, then the models, then the two triangles of the land. So of two things in one bucket the one in the **earlier cell** is on top, whatever it is: land of an earlier cell covers the feet of people behind it.
 
 ```
-paint = (bucket * 256 + sub + 1) / (3586 * 256)      // 0 near, 1 far
+cell  = (row + 45) * 6 + column + 45                 // counted from the camera's cell
+paint = ((bucket - 1280) * 6370 + cell * 10 + step) / 2^23      // 0 near, 1 far
 ```
 
-`sub` settles ties in one bucket. Smaller is in front. The trial used 4, 8 and more, and 240 [T]; 239 is new [P]:
-
-| sub | What |
+| step | What |
 | ---: | --- |
-| 4 | sprites, shadows, effects |
-| 8 to 208 | model faces: 8 + number of the face in the model |
-| 239 | building plans and marks on the land |
-| 240 | land |
+| 0 | sprites, shadows, effects |
+| 1 to 7 | models |
+| 8 | building plans and marks on the land |
+| 9 | land |
 
-The largest value is 918,016, so a 24-bit depth buffer has 18 steps for each. All three corners get the same depth, so nothing depends on how a card interpolates.
+- Everything within 45 cells lies in the buckets 1385 to 2530, so 1,280 of the 3,585 are enough.
+- A row counts as 6 columns, or the numbers would not fit. That is right for things less than 6 columns apart, and things farther apart do not touch. The sorted list uses the full order.
+- Each value is a whole number below 2^23. It is exact in a 32-bit float and in a 24-bit depth buffer. All three corners get the same depth, so nothing depends on how a card interpolates.
+- **Among the faces of models** no number is needed: closed faces are drawn in the order of the original's queue with "less", so the first stays on top. Between closed and half transparent faces of one model the step counts up at each change from one to the other. Models with more than six changes share the last step.
 
-This rule is right inside a cell. Between two cells the original takes the one queued first. That case only matters when two objects of different cells overlap in the same bucket of 16 depth units. No visible case was found in the four scenes.
+`judge/models.ts` checks this against the original's list: 92,266 things in all 190 scenes with a view of the ground, and only 7 pairs that overlap are in another order [T]. They are triangles whose depth is a hair from the next bucket, twins at the same place, and dust.
 
 ### Passes
 
@@ -123,15 +134,18 @@ This rule is right inside a cell. Between two cells the original takes the one q
 | ---: | --- | --- | --- |
 | 1 | sky: backdrop, two cloud layers | at far depth | no |
 | 2 | land and water | yes | yes |
-| 3 | models, solid texels | yes | yes |
-| 4 | models of mode 7, soft edge texels (opacity between 0.004 and 0.996) | yes | no |
-| 5 | overlays on the land | yes | no |
-| 6 | **the sorted list**: sprites, shadows, bolts, and faces of modes 4, 22, 32 | yes | no |
-| 7 | selection box, brackets, halo | no | no |
+| 3 | closed faces of models | yes | yes |
+| 4 | overlays on the land | yes | no |
+| 5 | **the sorted list**: sprites, shadows, bolts, and faces of modes 4, 7, 22, 32 and cut surfaces | yes | no |
+| 6 | selection box, brackets, halo | no | no |
 
-Pass 3 and 4 together replace the original's sorting of leaves and fences. The trial still draws flames (modes 4 and 32) there, and small black dots appear where two flames cross. So those few faces, 193 of 11,435, go into the sorted list instead [P].
+**Leaves and fences** (mode 7) are half transparent nearly everywhere: only a few of their texels are full. Drawn by the card before the sprites, they vanish behind people who stand behind them. So they are sorted like everything else, as in the original [T, `fight-big-near`, `spell-shield`]. There are 320 to 3,400 such triangles within 45 cells. The processor leaves out models beside the picture and works out the others.
 
-**The sorted list** is one instanced draw. The card paints instances in their order, so half transparent pictures blend correctly. The CPU sorts by bucket with linked lists, exactly the original's method: 3,585 heads, the last one added is painted first. No comparison sort, no garbage.
+**The sorted list** (`sorted.ts`) is one instanced draw. The card paints instances in their order, so half transparent pictures blend correctly. The CPU sorts by bucket with linked lists, the original's method: 3,585 heads, the last one queued is painted first. A layer that comes later finds the place of its things by cell and step, so layers can add in any order. No garbage.
+
+An entry has three corners with their places in a texture, 64 bytes: a rectangle, a slanted strip or a triangle with a model tile. Every layer can add to it in its `draw`: `begin(bucket, cell, step)` for a thing, then `picture(...)` or `triangle(...)` for its parts, which stay together. A new effect is a new caller, not a new draw call.
+
+Its material needs `forceSinglePass`. Without it Three.js draws a transparent mesh with two sides twice, first all backs and then all fronts, and the order is lost [T, `stage-1`].
 
 `Mesh.renderOrder` sets the order of the passes, and all meshes have `frustumCulled = false`.
 
@@ -189,44 +203,52 @@ All models of the bank in two float textures: **points** (scaled x, y, z) and **
 | Texel | Content |
 | ---: | --- |
 | 0 | three point numbers, tile + flags (tribe tile, calculate the normal, blended) |
-| 1, 2 | three texture coordinates; depth bias of model + face; light kind (shaded, full white, flat colour); face number |
+| 1, 2 | three texture coordinates; depth bias of model + face; step in the bucket (chapter 4); construction stages |
 | 3 | brightness for each of the four quarter turns, already looked up |
 
 The tiles are a texture array of 256 layers of 32 x 32, repeating, filtered, coordinates `uv * 31/32 + 1/64`. Animated tiles (flames) copy one layer per tick.
 
 ### Drawing everything with one call
 
-An instance is **a piece of up to 32 triangles of one object**, not a whole object. The vertex shader finds its triangle from `instance.first + vertexIndex / 3`; unused ones collapse. So huts, trees and boats are one draw call, and nothing is grouped by model. The four scenes had 1,800 to 4,400 model triangles in 74 to 166 pieces [T].
+An instance is **a piece of up to 32 triangles of one object**, not a whole object. The vertex shader finds its triangle from `first + vertexIndex / 3`; unused ones collapse. So huts, trees and boats are one draw call, and nothing is grouped by model. The four scenes had 1,800 to 4,400 model triangles in 74 to 166 pieces [T].
 
-- **Object record**, written once per turn: position and angle now, change per turn, tilt, roll, scale, first point of two shapes and the mix between them, tribe, stage bit, hover, flags.
-- **Piece list**, written once per picture: object number, first triangle, count. Only objects within 44 cells.
+Each piece carries the numbers of its object, 80 bytes, written once per tick. The card blends between the turns, so nothing is written per picture. A table of objects next to the pieces was planned; with two or three pieces per object it would save nothing.
+
+| | |
+| --- | --- |
+| `place`, `step` | x, y, height and angle at the end of the shown turn, and the way there |
+| `body` | tilt, roll, scale, and the way from the first shape to the second |
+| `shape` | first triangle, how many, first point of two shapes |
+| `look` | bits, tribe, construction stage, light under the pointer |
+
 - **Following the ground:** points over cells with flag 0x20000 take the land's height there, with the same split of the cell. [T]
-- **Light:** `28 + (15 * dot >> 16)` from the table, or from a normal calculated in the shader when face flag bit 0 is set. [T]
-- **Morphs:** two point lists and a mix value per object. The original writes the result into the shared model; ours are independent, so two stone heads can move differently.
-- **Construction and damage:** a stage bit per object. A cut face takes tile 250 and shows both sides.
-- **Hover:** grey 0xc8 or white instead of light and glow, no darkening.
+- **Light:** from the game's own table for the four quarter turns. When face flag bit 0 is set, the shader calculates the direction, rounds it as the original does and looks it up. [T]
+- **Morphs:** two models of the bank and a mix value per object. [T] The original writes the result into the shared model; ours are independent, so two stone heads can move differently.
+- **Construction and damage:** the stage of the object chooses its faces. A cut face takes tile 250 and shows both sides. [T, one building site]
+- **Hover:** light 25 or 32 instead of its own, no darkening. That is grey 0xc8 and white. [T]
+- **Moving tiles** (flames): a table of 256 numbers says which tile is shown for a tile. No texture changes.
 - **Blast wobble:** counts pictures in the original. We use ticks: three steps of 25 ms.
 - **Debris** (kind 12): one triangle or quad each, in the same tables, with its own rotation.
 
-Models on the control panel and in the encyclopaedia use the same tables with the flat projection of drawing.md chapter 6. They are drawn into a corner of the world canvas and copied into a small one for the interface (`plan.md` 8). Three.js can only draw into a second canvas itself with WebGPU, not with WebGL2 [T].
+Models in the encyclopaedia (`drawModel`) are drawn with the next picture. All their faces go through a sorted list of their own, with the flat projection of drawing.md chapter 6. They are drawn into a corner of the world canvas and copied into a small one for the interface (`plan.md` 8). Three.js can only draw into a second canvas itself with WebGPU, not with WebGL2 [T].
 
 ## 7. People, effects, shadows
 
 ### On the card
 
-Two textures of 2048 x 2048, two bytes per texel: **the original byte and "covered or not"**. 7,953 people pictures and 1,615 effects hold 5.4 million pixels, 17 MB. The palette is a 256 x 1 texture. The caller decides how a byte is read (palette or colour with opacity), as in the original. A new landscape changes only the palette. Mods with full colour use a third texture.
+One texture with two layers of 2048 x 2048, two bytes per texel: **the original byte and "covered or not"**. 7,953 people pictures fill one, 1,615 effects the other, 17 MB. The palette is a 256 x 2 texture, one row for each way to read a byte (palette, or colour with opacity). The caller chooses, as in the original. A new landscape changes only the palette. Mods with full colour use a third texture.
 
 ### Per turn, per person
 
-From `vstart`, `vfra`, `vele` build once, at start, a table "animation frame - list of layers". Per turn copy for each person: place, change, frame, tribe, clothes, flags. Direction depends on the camera and is chosen per picture.
+Copy the place and the way of the last turn, for all objects, in `Part.turn()`. Which objects are near is found once per tick, cell by cell in the original's order. Sprite, frame, tribe and flags are read from the game's memory for each picture: ten numbers per person.
 
 ### Per picture
 
-Blend, project, bucket, sort, write: `x, y, width, height, source rectangle, colour, opacity, paint depth`, 48 bytes per layer. In a village scene all 23 visible rectangles had the same place, size and order as the original's [T].
+Blend, project, bucket, sort, write. In 189 of 190 reference scenes with a view of the ground every rectangle has the same picture, place, size, opacity, tint and order as the original's, 8,981 in all (`judge/people.ts`). In the last one, `spell-earthquake-late`, the original adds three clouds of dust while it draws. So have 250 scenes more, with fights, spells, all views, and shimmer, Magical Shield, Bloodlust and Hypnotise over people [T].
 
 - **Size:** fixed original pixels in views 0 and 2, times the screen scale. The Shaman 280/256. Views 3 and 4 scale by distance (00476090).
 - **Rounding:** the original cuts the anchor to whole original pixels. We round to whole **screen** pixels: sharp, and three times finer at 1440p.
-- **Sharp but not jagged:** scale by 2.25 or 3 with "sharp bilinear": the pixel shader blends only within one screen pixel at each texel edge. Four reads, premultiplied by coverage. [P] The trial shows plain hard texels.
+- **Sharp but not jagged** [T]**:** scale by 2.25 or 3 with "sharp bilinear": the pixel shader blends only within one screen pixel at each texel edge. Four reads, premultiplied by coverage. 
 - **Half transparent** pictures: opacity from the low 4 bits, colour from `AL`, times the tint.
 
 ### Other commands of the list
@@ -302,12 +324,12 @@ The velocity is the way of the last turn, so this goes from the last place to th
 | x, y, height of objects with flags3 0x100 | objects without that flag, new objects (velocity 0), place more than 2 cells away |
 | angle of models (`angle_change`, short way around) | frame of an animation, direction of a person |
 | shadow: x, y; height from the ground there | palette, tribe, stage, model number |
-| morph mix, blast wobble | cell flags, diagonal, tile colours |
+| blast wobble | morphs, which go on by whole steps; cell flags, diagonal, tile colours |
 | waves, land height, local light (from the two copies in `corners`) | opacity and size steps of effects |
 | camera, sky, globe, reward flights | footprints |
 
 - At more than one turn per tick keep the place of the last shown turn ourselves and blend from there. The original lets people jump.
-- **Pause:** `a` stops where it is. The original jumps back one turn.
+- **Pause:** the clock goes on, but no turn is played. So everybody walks to the end of his last way and stands there. The original jumps back one turn and does not blend.
 - A dropped or hidden page: skip ticks after 0.25 s, never catch up with the picture.
 
 ### Work per picture
@@ -338,13 +360,14 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 | Far land first coarse, then sharp | a weakness of the tile cache |
 | Sprites above 64 pixels keep their full size | the original halves them to save memory. Glows look finer, not different |
 | Edges are smoothed (4 samples) | jagged edges are not a look anyone misses; can be switched off |
-| Two objects of different cells in the same bucket | may swap. Not seen in the tests |
+| Two things in the same bucket, 6 or more columns apart | may swap, but they do not touch |
+| Light of a face just between two directions | may be the next one: the original cuts its angles. 27 of 33,296 triangles |
 | Picture while the frame rate changes, first second, pause | the original jumps |
 | Lightning branches, sparkles by chance | random by design |
 | Colour of alpha sprites, one step of 16 | open question, chapter 2 |
 | Nothing missing when very much is on screen | the original stops drawing |
 
-**Exact mode** is one switch, `&exact` in the address: floor, w trick, shrunk sky pictures, halved large sprites, no smoothing. The window has to be 640 x 480. Land has 32 texels per cell as in the reference pictures. Colours are not cut: the reference pictures have them in full, except for sky and water as long as `judge/display.py` cuts those. It exists for the tests and is not a player option.
+**Exact mode** is one switch, `&exact` in the address: floor, textures straight across, shrunk sky pictures, halved large sprites, no smoothing. The window has to be 640 x 480. Land has 32 texels per cell as in the reference pictures. Colours are not cut: the reference pictures have them in full, except for sky and water as long as `judge/display.py` cuts those. It exists for the tests and is not a player option.
 
 ## 12. Modern options
 
@@ -451,7 +474,7 @@ The developer menu's speed test shows: time of rules, picture CPU, picture GPU (
 
 Two comparisons:
 
-1. **Numbers,** in Node, no browser: our list of sprite rectangles (place, size, order) must be equal; projected model corners within 1/16 to 1 pixel; land corners within 1/16.
+1. **Numbers,** in Node, no browser, `node judge/people.ts` and `node judge/models.ts`: our list of sprite rectangles (place, size, order) must be equal; projected model corners within 0.4 pixels, with the same light and tile, and models, people and land painted in the same order wherever they overlap; land corners within 1/16.
 2. **Pixels,** in Chromium, exact mode, 540 x 480 beside the control panel.
 
 **Land, water and sky alone** [T]: the original drew 37 scenes without objects and interface, and sky and water in full colours. These are the starts of all 25 missions, the near and high views, four pictures while the view changes, another angle, and the trial's four places.
@@ -465,7 +488,31 @@ Two comparisons:
 
 What is left are footprints, single pixels on the edges of triangles, and the fine places of texture, which the original's card takes from corners cut to 1/16 pixel.
 
-**With models and people,** the trial's numbers for the starts of missions 1, 5, 10 and 22:
+**With models and people** [T]: the whole view below row 195, exact mode, WebGPU, against the references in full colours. The limits are the same, 2.0 and 0.5 %.
+
+| Scene | Average difference | Off by more than 32 |
+| --- | ---: | ---: |
+| m1 | 0.67 | 0.08 % |
+| m10 | 0.66 | 0.17 % |
+| m15 | 0.30 | 0.01 % |
+| training | 0.38 | 0.04 % |
+| worship | 0.69 | 0.09 % |
+| build-site | 0.87 | 0.20 % |
+| panel-boat | 0.44 | 0.04 % |
+| three-enemies | 0.68 | 0.04 % |
+| fight-big | 0.46 | 0.08 % |
+| fight-big-near | 1.03 | 0.49 % |
+| spell-bloodlust | 0.61 | 0.33 % |
+| spell-shield | 0.61 | 0.32 % |
+| spell-angel | 0.70 | 0.23 % |
+| view-near | 0.73 | 0.38 % |
+| stage-1, stage-2 (without their debris) | 0.65, 0.57 | 0.36, 0.24 % |
+
+Over the limit are scenes with things that are not drawn yet: `spell-swarm` (1.21 %, insects; the original also lacks land at the left there) and `spell-volcano` (5.2 %, flying debris).
+
+The address needs `&part=`: how far the original was on the way to its last turn, `moment.turnPart` in `judge/scene.ts`. Without it walking people stand elsewhere. WebGPU and WebGL2 differ by more than 32 in 19 to 207 pixels of a scene, at most 0.08 %. The rest is enlarged people, whose pictures the original filters differently, and single pixels at edges.
+
+The trial's numbers for the starts of missions 1, 5, 10 and 22:
 
 | Area | Now | Limit to start with |
 | --- | --- | --- |
@@ -509,9 +556,9 @@ The pictures of the original are game art. Whether they may lie in the repositor
 ## 19. Not checked
 
 - Speed on any real graphics card, Safari, Firefox, tablets.
-- In the trial are **not** drawn: ground shadows, halo, swamp, lightning, tornado, debris, construction stages, morphs, overlays, hover, footprints, globe, minimap. Their rules come from drawing.md and the code.
+- **Not** drawn yet: ground shadows, halo, swamp, lightning, tornado, debris, blast wobble, overlays, footprints, globe, minimap. Their rules come from drawing.md and the code.
+- Drawn, but in no scene yet: smoke trails, models lit from below, linked objects.
 - View 4 as a picture of the original. Views 2 and 3 and four moments of a change (two to near, two to high) were compared for land and sky.
-- Blending, the one tick delay, sharp bilinear, the single sorted list with model faces.
 - A second output for distance next to our paint depth, shadow maps, and all other options.
 - All of chapter 13.
 - Whether real cards of 1998 drew land edges with clamping or with the inset.

@@ -23,6 +23,7 @@ import {
   FrontSide,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
+  LessDepth,
   LinearFilter,
   Mesh,
   NodeMaterial,
@@ -34,7 +35,7 @@ import { type Colours, glow, shade } from './colours.ts'
 import { BIT, has, MAP } from './ground.ts'
 import { PASS, type Stage } from './stage.ts'
 import { Tiles } from './tiles.ts'
-import { SUB } from './view.ts'
+import { cellNode, STEP } from './view.ts'
 
 /** Cells from the camera to the edge. More than any view shows, also on very wide screens. */
 const REACH = 44
@@ -55,6 +56,7 @@ export function land(stage: Stage): Part {
 
   const material = new NodeMaterial()
   material.side = FrontSide
+  material.depthFunc = LessDepth
   const weight = varyingProperty('float', 'landWeight')
   const place = varyingProperty('vec2', 'landPlace')
   const lit = varyingProperty('float', 'landLit')
@@ -63,7 +65,8 @@ export function land(stage: Stage): Part {
   const sea = varyingProperty('float', 'landSea')
 
   material.vertexNode = Fn(() => {
-    const here = attribute<'vec2'>('cell', 'vec2').add(view.cell).toVar()
+    const offset = attribute<'vec2'>('cell', 'vec2')
+    const here = offset.add(view.cell).toVar()
     const bits = ground.cell(here).x.toVar()
     const crossed = has(bits, BIT.crossed).greaterThan(0.5)
     const find = (name: string) => {
@@ -95,8 +98,8 @@ export function land(stage: Stage): Part {
     cell.assign(mod(here, MAP))
     sea.assign(has(bits, BIT.sea))
     const bias = max(a.footprint, b.footprint, c.footprint).mul(FOOTPRINT)
-    const bucket = view.bucket(vec3(a.bent.z, b.bent.z, c.bent.z), bias)
-    return view.clip(bent, view.paint(bucket, SUB.land))
+    const depths = vec3(a.bent.z, b.bent.z, c.bent.z)
+    return view.clip(bent, view.paint(depths, bias, cellNode(offset), STEP.land))
   })()
 
   material.fragmentNode = Fn(() => {

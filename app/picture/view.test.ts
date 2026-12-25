@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Moment } from '../parts.ts'
-import { View } from './view.ts'
+import { bucketOf, View } from './view.ts'
 
 const moment: Moment = {
   dt: 0,
@@ -43,7 +43,7 @@ test('places on the map land where the original has them, also over the seam of 
       // The numbers there are cut to whole pixels
       assert.ok(Math.abs(view.found.x - shift - across) < 1)
       assert.ok(Math.abs(view.found.y - shift - down) < 1)
-      assert.equal(view.bucketAt(view.found.depth, 0), bucket)
+      assert.equal(bucketOf(view.found.depth, 0), bucket)
     }
     assert.equal(view.locate(moment.camera.x, moment.camera.y - 32000, 0), false)
   }

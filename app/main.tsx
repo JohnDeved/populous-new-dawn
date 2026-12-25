@@ -8,7 +8,6 @@ import { createState } from './developer/state.ts'
 import { createFiles } from './files/files.ts'
 import { createInterface } from './interface/interface.tsx'
 import type { Moment, Part } from './parts.ts'
-import { landscapeFiles } from './picture/colours.ts'
 import { createPicture } from './picture/picture.ts'
 import { screenOf } from './screen.ts'
 import { createSound } from './sound/sound.ts'
@@ -72,8 +71,12 @@ async function start() {
     game.start(mission, 'single')
   }
   await Promise.all(parts.map(part => part.mission?.()))
-  /** A scene stands still, unless `&run` is in the address. */
+  /**
+   * A scene stands still, unless `&run` is in the address. `&part=0.4` shows people that far on
+   * the way of the last turn, where the original had them in its picture.
+   */
   const standing = scene !== null && !address.has('run')
+  const still = { tickPart: 1, turnPart: Number(address.get('part') ?? 1) }
 
   const clock = new Clock()
   let last = performance.now()
@@ -98,7 +101,7 @@ async function start() {
       { width: innerWidth, height: innerHeight, ratio: devicePixelRatio },
       game.globals.session_flags & NO_PANEL ? { panel: 0 } : {}
     )
-    const { tickPart, turnPart } = standing ? { tickPart: 1, turnPart: 1 } : clock
+    const { tickPart, turnPart } = standing ? still : clock
     const moment: Moment = { dt, tickPart, turnPart, camera: camera.at(tickPart), screen }
     for (const part of parts) part.draw?.(moment)
     Reflect.set(globalThis, 'drawn', true)

@@ -47,17 +47,6 @@ function bankOf(game: Game, files: Files): string {
   return files.read(`data/pal0-${bank}.dat`) ? bank : '0'
 }
 
-/** The files that land and sky need for the mission in memory. */
-export function landscapeFiles(game: Game): string[] {
-  const bank = game.state.landscape_bank.toString(36)
-  return ['data/watdisp.dat', 'data/skylens.dat', ...filesOf(bank), ...filesOf('0')]
-}
-
-const filesOf = (bank: string) => [
-  ...['pal0', 'bigf0', 'cliff0', 'fade0', 'disp0', 'sky0'].map(name => `data/${name}-${bank}.dat`),
-  ...['b', '1', '2'].map(name => `data/d3d/dsky0-${bank}${name}.png`),
-]
-
 export function needed(files: Files, path: string): Uint8Array {
   const file = files.read(path)
   if (!file) throw new Error(`${path} is missing`)
