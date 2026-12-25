@@ -4,6 +4,7 @@ import { gunzipSync } from 'node:zlib'
 import { CameraMan } from '../app/controls/camera.ts'
 import { Banks, PEOPLE } from '../app/picture/banks.ts'
 import { Colours } from '../app/picture/colours.ts'
+import { Ground } from '../app/picture/ground.ts'
 import { Things } from '../app/picture/objects.ts'
 import { Sorted } from '../app/picture/sorted.ts'
 import { View } from '../app/picture/view.ts'
@@ -42,7 +43,7 @@ const names = new Map(
   readdirSync(GAME, { recursive: true, encoding: 'utf8' }).map(name => [name.toLowerCase(), name])
 )
 const contents = new Map<string, Uint8Array>()
-const files = {
+export const files = {
   load: async () => {},
   set: () => () => {},
   read(path: string) {
@@ -96,11 +97,14 @@ function prepare(game: Game) {
   things.mission()
   things.gather(view.cell.value.x, view.cell.value.y)
   keepDrawn(game, things)
-  return { moment, stage: { game, banks, things, view, exact: true, sorted: new Sorted(banks) } }
+  const ground = new Ground(game, files)
+  ground.mission()
+  const sorted = new Sorted(banks)
+  return { moment, stage: { game, banks, things, view, ground, exact: true, sorted } }
 }
 
 /** How far the original was on the way to the last turn, in the picture it drew from here. */
-function turnPartOf(game: Game): number {
+export function turnPartOf(game: Game): number {
   const { frame_counter, turns_last_second, frames_last_second, session_flags } = game.globals
   if (session_flags & PAUSED) return 0
   const since = new Map<number, number>()
