@@ -211,7 +211,7 @@ Table at **005a6af8**, 11 bytes each, types 0 to 52. (The code counts from 005a6
 | 12 | flying debris | | 18 | lightning segment |
 | 13 | swarm: 6 insects | | 19 | swamp |
 
-Render flags of an object: 1 queued this frame, 2 animation stopped, 8 morph, 0x10 hidden, 0x20 no tilt or roll, 0x40 large trail, 0x80 can be picked, 0x200 own scale at +0x68, 0x400 morph held, 0x1000 one-off morph, 0x4000 ghost, 0x8000 ground shadow, 0xa000 in flight.
+Render flags of an object: 1 queued this frame, 2 animation stopped, 8 morph, 0x10 hidden, 0x20 no tilt or roll, 0x40 large trail, 0x80 can be picked, 0x200 own scale at +0x68, 0x400 morph held at the frame in +0x70, 0x800 the morph first runs on to that frame, 0x1000 one-off morph, 0x4000 ghost, 0x8000 ground shadow, 0xa000 in flight.
 
 Modes in `step_object_animation` (004ee7b0): 1 = `frame_time += step`, the picture is `sprite + frame_time / 4`. 2 = person: hold each frame for step + 1 visits, then next. 3 = model sequence (`aniob0`, empty in all shipped banks). 4 = morph.
 - With flags3 0x40000 an object advances only in frames where it had a turn. Without it, it advances every frame, so **at 40 fps an ordinary effect plays 40 pictures per second**. Effect length is counted in turns and is independent of this.
@@ -240,7 +240,7 @@ Ground view: backdrop `data/d3d/dsky0-Xb.png` (128x128) stretched from the top t
 - When a tribe dies the sky flashes in its colour with alpha 48, 72, 96, 72.
 
 ## 10. Globe view
-Not a sphere: a disc of the wrapped map. Radius 40 cells, screen radius 40 % of the height. For offsets in cells: `screen = 80 * radius * d / (dx^2 + dy^2 + 1600)`. Tiles are the 8x8 land tiles in one 1024x1024 atlas. The transition takes 6 steps, or half the zoom frames (section 2) if that is more after a click on the globe; its flat end has 21 pixels per cell going out and 18 coming back. Before it, the ground view moves to preset 4 and turns north. 1000 stars come from seed 123456789 in 16 depth layers. Buildings are icons, not models; most effects are not shown.
+Not a sphere: a disc of the wrapped map. Radius 40 cells, screen radius 40 % of the height. For offsets in cells: `screen = 80 * radius * d / (dx^2 + dy^2 + 1600)`. Tiles are the 8x8 land tiles in one 1024x1024 atlas. The transition takes 6 steps, or half the zoom frames (section 2) if that is more after a click on the globe; its flat end has 21 pixels per cell going out and 18 coming back. Before it, the ground view moves to preset 4 and turns north. 1000 stars come from seed 123456789 in 16 depth layers. Buildings, vehicles and stone heads are icons, not models. People outside buildings, trees, wood, reincarnation stones and fights are markers. Of the effects only the blast ring (2), smoke and fire trails (3, 4, 10) and insects (27) are shown, together with info panels. Circles show the view of own Towers (and the range of a Preacher or Firewarrior in one), 2 cells around enemy Towers, and the range of the spell in hand.
 
 ## 11. Minimap
 - Land (004206e0): one pixel = `BIGF[(height + 120) * 256 + 64]`; with cliff `BIGF[min(height + 140, 1151) * 256 + cell.darkness]`. Unseen cells black. No detail, no shadow.
@@ -271,7 +271,7 @@ Drawing options and their defaults come from the table at 005a9a60 (20-byte reco
 ## 13. Pictures outside the world
 - **Star map planets**: `data/plstxNNN.dat`, NNN = level: 512x512 palette bytes, **stored as four 256x256 blocks** (top left, top right, bottom left, bottom right). Palette `plspl0-X.dat`, 256 x 4 bytes, X = landscape bank of that level (header byte 96, as in section 12). The planets are textured with a copy shrunk to 128x128 (00428b90). 00412780 also loads `plsft0-X.dat` as fade table (64 rows of 256) and `plscv0-X.dat` (24576 bytes, use unknown).
 - `plsbackg.dat`, 640x480 palette bytes, is a golden stone wall. It is loaded, but no drawing of it was found. It is not the star field.
-- **Loading picture**: `data/loadlog2.dat`, 130x161 bytes, row by row: the Bullfrog logo. 0 is empty, 254 and 255 are both drawn white. It stands in the middle of a black screen (00522c00). Above it stands the loading text, drawn twice: in palette colour 254 and again in 255, one pixel right and down.
+- **Loading picture**: `data/loadlog2.dat`, 130x161 bytes, row by row: the Bullfrog logo. 0 is empty, 254 and 255 are both drawn white. It stands in the middle of a black screen (00522c00). Above it stands the loading text, drawn twice: in palette colour 254, here grey (0x83), and again in 255, white, one pixel right and down.
 - **Films**: `fmv/*.tgq`, Electronic Arts TQI video, 15 fps, with stereo ADPCM sound at 22050 Hz. 320x352 with **pixels twice as wide as high**; only `trailer.tgq` is 320x240 with square pixels. Browsers cannot play them, FFmpeg can read them: `ffmpeg -i X.tgq -vf scale=640:352:flags=neighbor,setsar=1 -c:v libvpx-vp9 -c:a libopus X.webm` (no scale for the trailer).
 
 ## 14. Pictures of the original

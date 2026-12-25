@@ -91,7 +91,7 @@ State flags: 0x1 no health visit. 0x2 idle, may pick up work. 0x4 gives up the r
 | +0x2d | substate. `flags2` bit 0x40000000 is set together with it and means "first visit of this step" |
 | +0x70 | timer of the state. Exits test `< 1`, `== 0` or `< 0`, and this differs per state |
 | +0x72, +0x89 | target and work target, object ids. +0x89 is the Preacher in state 23 and the Tornado in state 24 |
-| +0x76 | assignment bits: 1 owns a resting slot, 2 slot has moved, 4 held by a computer task, 0x10 entry flag for the inner phase +0xa8, 0x20 in a marching group, 0x40 Preacher has listeners, 0x80 one-shot animation, 0x200 keep the pose in a vehicle |
+| +0x76 | assignment bits: 1 owns a resting slot, 2 slot has moved, 4 being trained in a school, 0x10 entry flag for the inner phase +0xa8, 0x20 in a marching group, 0x40 Preacher has listeners, 0x80 one-shot animation, 0x200 keep the pose in a vehicle |
 | +0x7b, +0x7c | wild: turns/4 until the next tree and water visit. Angel: +0x7c is her variant |
 | +0x7e | turns left of a one-shot idle animation. Turning is spread over them, and state 17 does not count as arrived before they end |
 | +0x80, +0x82 | resting cell and slot: low 4 bits slot, high 4 bits circle size |
@@ -259,4 +259,4 @@ The columns below give the **first sprite**, not the animation number. The five 
 
 ## Can be left out
 
-Class 3 "creatures" (0x445940 to 0x448ea0): no code creates one and none of the 25 missions contains one.
+Class 3 "creatures" (0x445940 to 0x448d10): no code creates one and none of the 25 missions contains one. One function between them is needed: effects also use `put_object_on_ground` (0x445c20).

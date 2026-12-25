@@ -110,7 +110,7 @@ Chosen people enter state 14, which gives them the selection mark (+0x7a bit 0x8
 | 4 | 004e5ca0 | a vehicle workshop crew |
 | 5 | 004e5950 | housing: first an idle person outside; else someone in a large Hut or alone in a Hut |
 | 6, 7, 8 | 004e5ee0, 004e5f30, 004e5f80 | vehicle tasks 17, 18, 19 |
-| 9 | 004e5c40 | Spy sabotage of a random tribe's random building |
+| 9 | 004e5c40 | Spy sabotage of a random building of an enemy tribe. The choice is uneven (004f6040): draw random % (tribes - 1), then take the last enemy among tribes 0 to that number. So the last tribe is never chosen, and with no enemy in that range nothing starts |
 | 10 | 004e58b0 | converts home (person flags4 bit 0x40000) |
 | 11 | 004e5810 | wood, only if the script switched it on (command 1165); command 1166 sets inner and outer search radius and centre |
 

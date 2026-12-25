@@ -84,7 +84,7 @@ Which target field counts is decided in this order: 4, 0x800, object flags, raw 
 | 23 | leave the vehicle toward a point | 00435550 |
 | 25 | patrol point | 004336c0 + guard post refresh |
 | 27 / 33 | pray at a stone head / Vault | 0043bcc0 / 0043c7a0 |
-| 28 | attack an object | `direct_attack` |
+| 28 | attack an object | `step_direct_attack` |
 | 29 | walk to a gift (class 6 model 2) and wait until it is taken (its +0x7a is set) | in 00432590 |
 | 30 | follow and guard the Shaman | 0043daa0 |
 | 34 | spread people over all buildings of a model (huts: its larger forms too); never stored, turned into orders 8 | 00435ef0 |
@@ -199,7 +199,7 @@ Positions are u16 per axis, 512 units per cell, 65536 around the world. A packed
 
 - Speed = base + random % (base / 4). The simulation generator draws at every order start and every resume. `flags3 0x80000` doubles it.
 - Physics rows at 005a7b90, 26 bytes: turn per turn, ?, base speed, second speed, max horizontal and vertical walking speed, max horizontal and vertical push speed, steepest ground, gravity, friction on land, friction on coast or water, flags (4 no bounce, 8 slope test instead of walk mask).
-- `flags2`: 0x80000 in the air, 0x2000 pushed, 0x800 steering around an obstacle, 0x20000000 walking out of a building, 0x80 `turn_x` is an angle and not a point, 0x1000 turn now, 0x10 restart the state on the next turn, 0x80000000 plan the route again (forgotten without a new route if 0x80 is set at that moment), 0x200 brake at the goal, 0x4000 frozen (in a seat), 0x40000000 first turn of a phase, 0x100000 state may not change, 0x200000 turn at once instead of by the turn limit.
+- `flags2`: 0x80000 in the air, 0x2000 pushed, 0x800 steering around an obstacle, 0x20000000 walking out of a building, 0x80 `turn_x` is an angle and not a point, 0x1000 turn now, 0x10 restart the state on the next turn, 0x80000000 plan the route again (forgotten without a new route if 0x80 is set at that moment), 0x200 brake at the goal, 0x4000 frozen (in a seat), 0x40000000 first turn of a phase, 0x100000 state may not change, 0x200000 turn at once instead of by the turn limit, 0x8000000 drop route and orders on landing and stay aboard. `mark_orders_end_at_landing` 004ea300 sets the last one when a route is planned: for a passenger whom a human player ordered without Shift (`flags4` 0x200), if the vehicle cannot take people where it is, or the route does not start in it.
 - Heading is recalculated every 4th turn or when 0x1000 is set.
 - Slope (`ground_velocity`): compare the ground 32 units ahead. Speed changes in sixteenths, up to +100 % downhill and -100 % uphill, at least 3. Flat ground counts as slightly downhill: +1/16.
 - Blocked: try 11 headings, step 170, left and right in turn, then again at double speed. Each block raises `motion_mode` (up to 48), which lengthens the steering time. If `recovery_counter` shows 65 or more free turns, a new block sets `motion_mode` to 0 and also asks for a new route.
@@ -224,8 +224,8 @@ Positions are u16 per axis, 512 units per cell, 65536 around the world. A packed
 - Route flags: 1 has a boat leg, 2 ends at a balloon to board, 4 reserved for recovery (not shared, survives its last user).
 - Next waypoint when within 224 (0xe0) on both axes, 576 for boarding and landing.
 - The search works on 256 x 256 half cells. Two bit masks say where one can walk: 0096caba (height difference up to 210) and 0096aaba (up to 384). The gentle mask is tried first, then the steep one. `update_walk_masks` 00422a60 rebuilds both around a changed cell. The masks cover height and blocked cells only; buildings and water are tested during the search.
-- Search (00421130): walk a straight line. At an obstacle follow it on both sides in step and take the side that finishes first. There is no shortest path. Limits: 200 points, 1500 steps. Then remove detours by looking up to 4 points ahead.
-- World wrap: the goal is tried directly and shifted by 256, up to 4 variants.
+- Search (00421130): walk a straight line. At an obstacle follow it on both sides in step and take the side that finishes first. There is no shortest path. Limits: 200 points, 1500 steps. Then remove detours (`smooth_search_path` 00421b70): from each point try the straight line to the 5th point ahead, then the 4th, 3rd and 2nd, and drop the points between. Both ends must be on foot or both in a vehicle. Try again from the same point after each success, and go over the whole route again until nothing changes. A leg of 128 or more half cells gets an extra point in the middle (00421960).
+- World wrap (`list_path_wraps` 00420dd0): the goal is tried on the shorter way round first, on both axes, then shifted by 256 the other way. That gives 2 variants, or 4 when both axes differ. The first one that finds a route wins, even if another would be shorter.
 - Boats: `flags4 8` (guards) forbids them. People on foot board vehicles by themselves only if `tribe.flags & 0x20`. It is always on for computer tribes. For the player it needs `level_flags` 0x20, which is off, and the shipped game has no menu row for it. So the player's people never board on their own (emulated). A balloon within 0x800 is tried first if the way is longer than 5 cells. If no route exists, one between 0x800 and 0x2800 is tried.
 - 8 failed searches are remembered for 16 turns. The same start and goal cell then fails at once.
 - **State 33** (004d9650): 3 tries with waits of 8 turns, with vehicle tribes up to 8 more, then one every 128 turns. After about 400 turns for the player, about 990 for computers, or about 40 if a computer script asks for it (`tribe.flags2 0x40`), the person loses 56 life every 8 turns and **dies** (emulated).
@@ -234,6 +234,7 @@ Positions are u16 per axis, 512 units per cell, 65536 around the world. A packed
 - Up to 120 records of 24 bytes at 0093a7a0 (`timber_search`), shared by everyone with the same entrance cell. 7680 candidates of 14 bytes at 0093b2e0, each a block of 2 x 2 cells.
 - A search looks at rings 0-6, 7-10, 11-13, 14-15, 16 around the entrance, two such steps per turn for all searches together. Candidates are sorted by estimated distance, then get their real route length: one check every 3 turns, one per turn from 300 waiting on, 2 from 500, 3 from 1000.
 - Query result: 0 found, 1 still searching, 2 no record, 3 nothing. The first pass skips wood that neighbouring buildings need at their door, the second takes it. Unused for more than 320 turns, a search is dropped.
+- A route that crosses the territory of another tribe, allied or not, counts as no route (00494d10). Tribes that are out of the level do not count.
 - A route check needs a live person (`+0x10`). Terrain changes reset the checks nearby (004951b0).
 - For the player only explored cells count.
 - Order 7 creates a helper (class 10 model 18) that shares the carriers among up to 16 sites within 0x2800. **Original bug:** the wood a site needs is kept in one signed byte. A site that needs 200 or 400 wants 0 carriers, 300 or 800 want 1 (emulated, `plan_timber_deliveries` 005032a0).

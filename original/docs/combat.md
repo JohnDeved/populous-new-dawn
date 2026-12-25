@@ -29,7 +29,7 @@ Turn order in 004ec6f0: marching formations, all meetings, all fights, all activ
 - The new order is an immediate order. The interrupted one waits and goes on afterwards. Order 21 is shared with people of the same model, tribe, state and order in the same cell who have no immediate order. Order 32 is not shared.
 - Order 32 also stops a Preacher in the middle of a walk (emulated). He is the possible victim here, so the *enemy's* alliance mask counts. The enemy must not be wild, in a fight or listening to a sermon.
 - The search square reaches `range / 2` cells to each side: range 5 is 5 by 5 cells, 3 is 3 by 3, 1 is only the own cell. Order 21 gets the same square.
-- Nobody reacts (004d44e0) while he has order 11 or 21, is on the way to a fight, hits a building, is being trained or held by a computer task (assignment 4), is in the air, or is in a state with flag 0x40 (see Tables). A Preacher with listeners does not look at all. People in vehicles do not react, except Firewarriors. Invisible people react only during order 28.
+- Nobody reacts (004d44e0) while he has order 11 or 21, is on the way to a fight, hits a building, is being trained in a school (assignment 4), is in the air, or is in a state with flag 0x40 (see Tables). A Preacher with listeners does not look at all. People in vehicles do not react, except Firewarriors. Invisible people react only during order 28.
 - People who pray (order 27, after the walk) react only while the head still has its trigger and their life is 512 or more. Guards of the Shaman (order 30) react even if the player insisted on the order (flag 0x40).
 - `level_flags_2` (00895da4) has two switches: 0x2000000 turns off all automatic reactions (emulated), 0x4000000 all damage to people, buildings and vehicles.
 
@@ -83,7 +83,7 @@ The same test is copied inline into about ten functions. A target person must ha
 - When someone on his way to a fight gives up or loses his order 19 or 21, `release_attack_reservation` (0051ff40) takes 1 off the fight's count and clears the mark, whatever the count is.
 - Quirk: on a person or building the count only goes down while 0x100000 is set. A part-filled count stays.
 - Quirk: the Firewarrior mark is only cleared together with 0x100000. A person once shot at stays marked for the rest of his life (emulated, 200 turns), so Firewarriors prefer unmarked people.
-- Quirk: `step_person_reaction` skips class 10, so the duration on fights never runs down.
+- Quirk: `step_attack_reservation` skips class 10, so the duration on fights never runs down.
 
 ## Attack order steps
 
@@ -189,7 +189,7 @@ Models 1 and 2 are boats, 3 and 4 balloons. Table at 005a7938, 23 bytes: +0 life
 - Boarding (004657d0) takes the first free seat and sets the hold timer (+9a) to 7. The vehicle takes the rider's tribe, or a Spy's pretended one. A rider whose goal is within 440 units of the driver's takes over the driver's route.
 - The hold timer falls by 1 a turn, and by 1 more when the driver has a route and his boarding jump is over. A boat boarded by one person with a route left on the 6th turn (emulated); 20 lasts 10 turns.
 - Leaving port (00465c50): when the timer is 0 and a seat is free, it is set to 20 again while an allied person within 6 cells, not over open water, is on the way. For a boat his route must pass this cell; for a balloon any balloon route counts. An empty craft counts all tribes. It never checks that the object is a person.
-- `vehicle_exit` finds one landing point for all: one cell off the boat's bow (two for a balloon) or the shore side of the cell. Then seven more directions, at 768 or 1024 units. Then the vehicle's own position with result 0. A person leaves with 160 flat and 60 up. Unloading by command also needs a place where people can board and a speed below 12 (00466f30).
+- `find_vehicle_exit` finds one landing point for all: one cell off the boat's bow (two for a balloon) or the shore side of the cell. Then seven more directions, at 768 or 1024 units. Then the vehicle's own position with result 0. A person leaves with 160 flat and 60 up. Unloading by command also needs a place where people can board and a speed below 12 (00466f30).
 - Quirk: `route_vehicle_available` (004ebab0) looks for a boat even on balloon routes, so people walking to a balloon plan again every 16 turns.
 - A vehicle dips by 16, 8 and 4 after someone boards, leaves, shoots or is hit (+a0). Balloons bob with period 32: up to 4 a turn, about 28 from top to bottom, passengers included (emulated).
 - New vehicles move to the nearest landing cell, then 162 units along the shore direction, even from a good spot. Navigation flag 0x200000 skips this; every balloon sets it.

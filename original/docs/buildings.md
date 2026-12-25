@@ -248,18 +248,18 @@ Order 8, `step_enter_building_order` 00434610. Substates: 1 walk to the door, 2 
 
 Table at 005a79b0, 24 bytes per model: 0x04 full wood, 0x06 growth, 0x08 turns until it grows back, 0x0a sprite or object, 0x0c and 0x0e sinking step and depth, 0x11 first state, 0x13 shade, 0x14 flags.
 
-Models: 1 to 6 trees (400 wood), 7 and 8 plants, 9 Head, 10 fire, 11 wood pile (one log), 12 reincarnation pillar, 13 rolling rock, 14 portal, 15 island, 16 bridge, 17 marker "tree grows back here", 18 and 19 top and sub level scenery.
+Models: 1 to 6 trees (400 wood), 7 and 8 plants, 9 Head, 10 fire, 11 wood pile (one log), 12 reincarnation stone, 13 rolling rock, 14 portal, 15 island, 16 bridge, 17 marker "tree grows back here", 18 and 19 top and sub level scenery.
 
 Flags 0x14: 0x4 gives wood, 0x10 must be chopped, 0x20 burns, 0x40 must be cleared from a site, 0x80 is cleared by burning it, 0x100 has a shadow, 0x80000 sets "scenery here" on the cell (cell flag 2), 0x100000 cannot be walked through, 0x200000 blocks building, 0x800000 does not sink.
 
 - A tree gains 2 wood every 16 turns up to 400. Taking 100 only shrinks it; below 100 it disappears.
 - It comes back after 4000 turns, or 2500 if a computer tribe took the last log, with 100 wood, on the nearest free cell. If none is free it tries again every 256 turns.
 - Burning: 76 turns, 4 wood per turn. The tree goes as soon as it has less than 100 wood, so a full one on the last turn. It **comes back** after 4000 turns like a chopped one. Lightning and burning sites use the same path.
-- A log on the ground disappears after 10,800 turns (15 minutes), on water almost at once. It lands on the nearest free cell and is pushed to the side of a door. Two random numbers scatter it by up to 32 units.
+- A log on the ground disappears after 10,800 turns (15 minutes), on water almost at once. It lands on the nearest free cell. On the cell outside a door it is moved 200 units toward that building (`shift_point_to_door` 004a8ce0). Two random numbers scatter it by up to 32 units.
 - Carriers reserve wood: wood / 100 carriers per tree (object+0x31, at least 1), released one per turn once 63 turns have passed since the last reservation (`reserve_timber` 004a8e20).
 - On water, a tree keeps its wood while it sinks 16 per turn to 500 below the ground, and can still be cut.
 - **Heads** (model 9): state 11 rises, 12 sinks, 3 units per turn, from 700, 600 or 550 below by look (object+0x97). Look 5 waits 128 turns first. While moving it hits buildings in the 3 x 3 cells with 500 damage every 32 turns. On arrival it does 2000, deletes plans and burns trees. A Head made before turn 3, so each one in a level file, does this the moment it is created. It hits only what comes **before** it in the file (trees burn in Missions 9 and 18).
-- Reincarnation pillars rise 16 per turn for 16 turns and sink 8 per turn for 32. Their places are pairs at 005a9f10: (0,6) (4,4) (6,0) (4,-4) (0,-6) (-4,-4) (-6,0) (-4,4) in half cells around the site.
+- Reincarnation stones rise 16 per turn for 16 turns and sink 8 per turn for 32. Their places are pairs at 005a9f10: (0,6) (4,4) (6,0) (4,-4) (0,-6) (-4,-4) (-6,0) (-4,4) in half cells around the site.
 
 ## Computer and script hooks
 

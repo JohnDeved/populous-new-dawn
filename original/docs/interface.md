@@ -94,6 +94,8 @@ Mouse:
 - Building in hand: left release places it; Ctrl or Alt keeps the tool. Where the preview is red because of an own plan, the click removes that plan. Right release puts the tool away.
 - Shift+right release removes a building plan, guard post or swamp. Shift+left press on an own hut puts out its first resident, Shift+left release on a vehicle its first passenger.
 
+Following a person looks at him from the front: the camera heading is his heading + or - 768 (135 degrees), whichever is nearer to the present one. If ground hides him, the present heading is tried, then headings around it in steps of 93 to both sides; the least hidden one wins (`find_follow_angle` 0041a0a0, tested again every 4 frames).
+
 ### Numbered groups
 
 There is no group table. Each person has a byte at +0x7a: bit 7 selected, bits 1 to 6 member of group 1 to 6, bit 0 was selected at the last order. Commands 0x46 (store) and 0x47 (pick) in 0043e8e0:
@@ -139,7 +141,7 @@ Rules that are easy to miss:
 
 - A click acts on the **press**. The release only ends the held picture. For kind 2 the function runs on every frame from the 6th on, or once at release if it was shorter.
 - Places are stored as 16.16 parts of 640 x 480 (`v * 65536 / 640`, cut off) and turned into pixels when used: width cut off (0044a1f0), height rounded (0044a210). At 640 x 480 this moves some buttons by one pixel. X and Y stretch separately; pictures scale by **width** only.
-- A window is nine 4 x 4 pieces that repeat, never stretch (`draw_hfx_ingame_window`). Piece order in a table: top left, top, top right, left, middle, right, bottom left, bottom, bottom right. Picture numbers from a base b: corners b to b+3, top b+4, bottom b+5, left b+6, right b+7, middle b+8. Meters have middle 0 = none.
+- A window is nine 4 x 4 pieces that repeat, never stretch (`draw_window_frame`). Piece order in a table: top left, top, top right, left, middle, right, bottom left, bottom, bottom right. Picture numbers from a base b: corners b to b+3, top b+4, bottom b+5, left b+6, right b+7, middle b+8. Meters have middle 0 = none.
 - Frame choice (004a1dd0): button held, else pointer over, else normal. A tool in use does not change the frame. Disabled buttons are drawn, half transparent, and show no number.
 
 **Spell buttons.** The key is a slot, not a model. `spell_order` 004c2fe0 sorts by cost: Blast, Convert, Swarm, Invisibility, Shield, Land Bridge, Lightning, Hypnotise, Tornado, Swamp, Flatten, Earthquake, Erode, Firestorm, Angel, Volcano, then Armageddon, Bloodlust, Teleport at 999999. These are the costs of `constant.dat`; the values built into the program give another order. Slot 0 is the **bottom left** button (2,432), kept for a level's special reward; slots then run left to right and upwards, 16 at (50,212). Ghost Army has a slot in network games only (its record's second word marks spells that switch with the game mode). The state from 004c3110: 3 at least one shot, 1 known without a shot, 0 neither; then 004c31e0 gives 4 for a reward of this level that is not found yet (question mark, picture 1056), else the frame stays empty. Frame 821, over 830, held 839; if it is only a gift 510, 519, 528. Icons ready, inactive, held are in the spell record at +0x10, 0x12, 0x14. Shots: gifts are drawn first as picture 65, others 54; free places 55, held 68 (in a gift frame 66, held 67). No spell can be taken while the Shaman sits in a prison or in the world view. Right click pauses charging; Ctrl+right charges only this spell and again to restore, Shift+right sets all spells like this one.
@@ -158,7 +160,7 @@ Rules that are easy to miss:
 - Map: left click goes to the point and repeats while held, right click opens the world view.
 - Meter at the left: people against room (0041b380, 0041b330; at most 200), blinks when full: counter bits 8, 5 and 2 together. The tooltip shows both numbers minus one, for the Shaman.
 - Portrait: background blinks (bit 2) while she fights (states 25 and 29), but only when her health is within 225 of the maximum. The test looks reversed; keep it in classic mode.
-- Bar under the strip: mana income of the last period against the estimated need, not a stock.
+- Bar under the strip: mana income of the last period against the estimated need, not a stock. It is full at 1.78 times the need (need + need * 200 / 256).
 - Tribe icon blinks for 40 turns after somebody of that tribe was killed by a known attacker; a new death restarts the 40. It also lights while the order under the pointer is "disguise as this tribe". During the 96 turns after a tribe's defeat its icon flickers on bit 1.
 
 ## Messages at the left edge
@@ -177,13 +179,13 @@ Tabs are 32 wide at x = 100, start at the top and fall on a pile at the bottom e
 - When no slot is free, the **oldest removable** one goes. When a kind is at its maximum, the oldest of that kind goes.
 - A tab opens its box by itself only after it first touched the floor or another tab, one per frame, oldest first.
 - Left click: read. Right click: go there; a second right click goes back. This lasts only while the camera stays there: once it is 64 units away the tab is deleted. Shift+right: delete a removable one.
-- Flags: 1 removable, 8 delete now, 0x10 has text, 0x20 has a place, 0x40 right click jumps, 0x80 life may be set, 0x100 jump can be undone, 0x200 vanishes when read, 0x400 closing the box puts the camera back where it was when the message came, 0x2000 left click jumps, 0x20000 opens itself, 0x40000 and 0x80000 lying still, touching, 0x100000 box with Save and Menu.
+- Flags: 1 removable, 8 delete now, 0x10 has text, 0x20 has a place, 0x40 right click jumps, 0x80 life may be set, 0x100 jump can be undone, 0x200 vanishes when read, 0x400 closing the box puts the camera back where it was when the message came, 0x800 a jump deletes it (with 0x100 only the way back does), 0x1000 right click also reads, 0x2000 left click also jumps, 0x4000 deleting it with Shift+right also shows its text, 0x20000 opens itself, 0x40000 and 0x80000 lying still, touching, 0x100000 box with Save and Menu.
 - Fields: +0 age, +0x10 life left, +0x12 text, +0x14 and +0x16 target cell and angle, +0x18 and +0x1a camera cell and angle when it was made, +0x1c serial, +0x20 kind, +0x21 flags.
 - Alerts (00431ea0) appear only for places at least 4096 units from the view (measured 2048 in front of the camera point), and not when a tab of the same sort is nearby, or when a tab of **any** alert sort was removed there in the last 200 turns (800 if the player deleted it). Tabs whose life ran out do not count.
 
 The **message box** (0089bb81: 3 opening, 2 open, 4 closing) stops the simulation: turns pass without effect. It grows out of its tab over `frames_last_second / 5` frames, 4 to 16. Its buttons: mode 0 OK; mode 2 OK and Delete; mode 1 OK, Save, Menu. Clicking its own tab also closes it. Closing always ends the pause, even one the player set before.
 
-Hints (00499d90) are one bit each at 0089b739 in the campaign save. There are two sorts (00499f40). Bits 0x8000 to 0x200000 and 0x8000000 are warnings about a click: a tooltip fixed to a place for 3 seconds (`show_object_tooltip`), shown **every time**. All others are a tab with 48 turns of life that opens by itself, **once per campaign**; only bits 0x800000 and 0x4000000 are cleared at level start. Demo, result, network and the single-level start (`game_flags` bit 1) forbid both.
+Hints (00499d90) are one bit each at 0089b739 in the campaign save. There are two sorts (00499f40). Bits 0x8000 to 0x200000 and 0x8000000 are warnings about a click: a tooltip fixed to a place for 3 seconds (`show_fixed_tooltip`), shown **every time**. All others are a tab with 48 turns of life that opens by itself, **once per campaign**; only bits 0x800000 and 0x4000000 are cleared at level start. Demo, result, network and the single-level start (`game_flags` bit 1) forbid both.
 
 ## Tooltips and info panels
 
@@ -195,6 +197,7 @@ Hints (00499d90) are one bit each at 0089b739 in the campaign save. There are tw
 - A disguised enemy Spy is named with his real tribe and "Spy". Empty ground (004f1160), first match: fog 841; own plan: its name, foreign plan: nothing; reincarnation site 901 own, 918 other; burnt or wrecked ground 840. Plain ground has no name.
 - Info panels: 32 records of 158 bytes at 00895fb9. Life in frames: open 3, stay 20 (16 for buildings, plans, effects), close 3. Holding the right button or pointing at it renews the stay. A new panel closes others of the same class, except working buildings and heads. Kinds: 1 plan, 2 person, 3 stone head, 4 wood, 5 training, 6 workshop, 7 other building, 8 under construction, 9 vehicle, 10 guard post, 11 enemy building in which one of your people is fighting (0040b9c0), 12 swamp, 13 vault, 14 prison.
 - **Panels that open by themselves** (00509290): an own school while it trains, a stone head or Vault while own people pray there. They try again each time the object works, until a panel is free, then set `flags3` 0x800000 on the object. They stay as long as the work goes on.
+- Panels act when the mouse button is **released**; the press is only swallowed (0047b460).
 - People in panels are HFX 73 + person model, with colour 0x9a behind the one under the pointer and HFX 53 on top if he is selected. A free place is HFX 75, half transparent. A vehicle panel has a button to empty it (HFX 60, 61 under the pointer).
 
 ## Menus
@@ -260,6 +263,7 @@ Cue table 005acf60, 229 rows of 12: first sample, first sample of the alternate 
 - 10 voices. The same cue does not start again within 250 ms. When full, a voice is replaced if the new one is at least as important; more copies and more distance lower importance.
 - Listener: 4096 units behind the camera point. Loudness = volume x (0x9000000 - distance squared)/0x9000000, silent beyond 12288 units. The own Shaman's "yes" (0x19) is always heard, beyond the range at a quarter. Position is updated every frame. In the world view, object sounds are dropped and one wind layer plays.
 - Ambience (00489770): the three strongest of five layers, weighted by the land triangles just drawn. Landscape 30 has its own four ground layers, 0xc7 to 0xca; landscape 16 only its own sea, 0xd5. Tree sounds are 0xc2 in landscape 22 and 0xc6 in 30. The layers play only with sound quality high. Single calls are drawn by lot every frame: gulls 0x50 1 in 256 over open sea (not in landscape 30), tree sounds 0x1c 1 in 128 near trees, 0x54 1 in 128 in the world view and star map.
+- Battle noise, cue 0x6c (00489e50): added up once per turn from the 7th fight in the list on, each by its distance, at most 127. With up to 6 fights it is silent.
 - Selecting people: one Spy cue, one Preacher cue, the Shaman, then one for the rest, each chosen by how many (1, 2, 3, more).
 
 **Music.** At level start (0048b500): drone 2 to 5 and one of ten drum sets, by `cosmetic_random`. Drone 1 is the menu. A drum set has 3 or 4 parts: 1 when quiet (silence in all ten sets: only the drone plays), 2 with activity, 3 in battle, and every fourth time 4 if there is one. After a battle part 2 plays once, then part 1 once, before the state counts again. Music is stopped with a long fade in the world view. Mode 2 is music from the CD.

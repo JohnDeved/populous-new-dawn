@@ -19,7 +19,7 @@ How the original (`d3dpoptb.exe`) does it. "Measured" means seen in the emulated
 | Model | Used for | Motion |
 | --- | --- | --- |
 | 1, 2 | all spells except Blast | 1400 units per turn in 20 steps of 70, trail effect 4. Lands when x, y and height are each closer than 108. `step_spell_shot` (004baf00) is this shot; the level start only reuses it. Each of the 20 steps draws 2 simulation random numbers. |
-| 4 | Blast, Firestorm fireball | speed 1000 (250 for Firestorm). `FUN_004bb440` |
+| 4 | Blast, Firestorm fireball | speed 1000 (250 for Firestorm). `step_fireball_shot` (004bb440) |
 | 3 | none of the spells | sprite with a tail, speed 1000 |
 | 5 | none of the spells | jagged lightning made of effect 42 segments, 3 turns |
 | 6 | Firewarrior | visited from the separate list `late_step_objects`, not the object list |
@@ -35,7 +35,7 @@ How the original (`d3dpoptb.exe`) does it. "Measured" means seen in the emulated
 | Offset | Type | Meaning |
 | --- | --- | --- |
 | 0x00 | i16 | kind: 0 unavailable, 1 normal, 2 special (stock from rewards only, never charges unless game flag 0x100) |
-| 0x02 | i16 | not 0: network only. `FUN_004c3200` then sets kind to 0 or 1. Only Ghost Army. |
+| 0x02 | i16 | not 0: network only. `set_network_spells` (004c3200) then sets kind to 0 or 1. Only Ghost Army. |
 | 0x04 | i32 | mana cost |
 | 0x0e | u16 | sprite of the floating reward |
 | 0x10, 0x12, 0x14 | u16 | HFX icons: normal, inactive, pressed |
@@ -80,7 +80,7 @@ How the original (`d3dpoptb.exe`) does it. "Measured" means seen in the emulated
 
 ## Effects (class 7)
 
-`init_effect` (00509c10) switches on the model and sets a *state*. `step_effect` (0050a750) switches on that state: `case n` of the decompiled C is state n + 1. Model and state numbers differ. `FUN_0050bcd0` prepares every effect: +0x6c = -1, which means "never expires". Most small effects count +0x6c down and disappear at 0.
+`init_effect` (00509c10) switches on the model and sets a *state*. `step_effect` (0050a750) switches on that state: `case n` of the decompiled C is state n + 1. Model and state numbers differ. `init_effect_base` (0050bcd0) prepares every effect: +0x6c = -1, which means "never expires". Most small effects count +0x6c down and disappear at 0.
 
 | Model | Effect | Life and notes |
 | ---: | --- | --- |
@@ -102,6 +102,7 @@ How the original (`d3dpoptb.exe`) does it. "Measured" means seen in the emulated
 | 34, 35, 36, 40 | lava spread; removed at once; raise or lower one cell; hot ground that cools and burns | |
 | 38, 39, 62, 63 | explosion sprites with light | 9, 12, 14, 16 |
 | 44, 45, 46-50 | land-shaping tools: raise, lower, hill, valley, trees, rise, dip | |
+| 52 | land-shaping tool (`clear_effect_cell`, 00514110): removes everything in the cell except effects, shots and spells. If a Shaman is removed, the Shamans of all later tribes move down one tribe and the tribe count of the level header falls by 1 | 1 |
 | 53, 54 | place a Shaman; place 5 wild people | 1 |
 | 58, 59, 60, 61, 64, 65 | conversion flash, moves with the new Brave (the reincarnation wave adds a second one that stays); Hypnotise-style flash; orbit spark; sparkle; lava smoke; water splash | 8, 16, 16, 6, 8, 16 |
 | 74, 75, 76 | hut smoke, its puff, building smoke | 76: 96 + random 0-63 |
@@ -167,18 +168,18 @@ A Swarm and buildings:
 
 Every change calls `queue_terrain_update` and then `notify_terrain_objects`. Buildings, trees and people react there, not in the spell.
 
-- Camera shake: Volcano, Earthquake, Armageddon and rising islands write the strongest wish to 0089ce82. The next picture uses and clears it. It adds to the camera position in the tribe record, using a copy of the simulation's random number that is not stored back.
+- Camera shake: Volcano, Earthquake, Armageddon and rising islands write the strongest wish to 0089ce82. The next picture uses and clears it. It adds to the camera in the tribe record, using a copy of the simulation's random number that is not stored back: x and y each by random % strength - strength / 2, the heading by random % (strength >> 4) - (strength >> 5). `remove_camera_shake` (0047f6d0) takes the same amounts back after drawing. The turns of that frame run in between, so rules that read the camera see the shaken one. **Original bug:** a wish of strength 0, as on the first turn of a rising island, adds nothing but still takes the last amounts back, so the camera jumps.
 
 ## Armageddon (effect 86)
 
 - Starts only with 2 or more living tribes. Otherwise the stock is spent for nothing. The centre goes to a cell centre, game flag 2 is on during the battle, input and camera are locked.
 - Vehicles, triggers, stone heads, effects, wild people and Angels are removed. Trees stay, and those in the arena are set on fire. People inside buildings come out, and each building then turns into extra people (number and class from the building table, +0x40 and +0x41). Each tribe is **rebuilt** from its counts per class. If the largest tribe has more than 120 people, all are scaled down to that (at least 1 per class).
 - Phase 0 (128 turns): for the last 64 turns the ground moves to a fixed 24 × 24 height table (read backwards from 0059dea6), within 5632 units.
-- Phase 1: Shamans appear at 3392 units from the centre. After 24 turns the others follow, one person of each tribe every 4th turn. Then 100 turns of waiting. Sides by tribe order: angles 0, 1024, 512, 1536. `special_battle_position` places numbered fighters: Warriors, Braves, Preachers, Spies, Firewarriors.
+- Phase 1: Shamans appear at 3392 units from the centre. After 24 turns the others follow, one person of each tribe every 4th turn. Then 100 turns of waiting. Sides by tribe order: angles 0, 1024, 512, 1536. `arena_fighter_place` places numbered fighters: Warriors, Braves, Preachers, Spies, Firewarriors.
 - Phase 2: after 38 turns all get an attack order. Every 32 to 63 turns a Shaman of another tribe casts at the Shaman of the *smallest* tribe: Blast while that Shaman still has 2 or more people, Lightning when she is alone. As long as a tribe has 2 or more people, its Shaman is invulnerable (flags3 0x28000). When that ends her life is set to 1.
 - Anyone farther than 4608 units from the centre dies.
 - Command 0x70 starts it as a cheat; its second argument first replaces all tribes by random armies.
-- The usual victory check ends it. `FUN_00477780` restores the view.
+- The usual victory check ends it. `end_armageddon` (00477780) restores the view.
 
 ## Worship sites
 

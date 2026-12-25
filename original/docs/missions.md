@@ -73,7 +73,7 @@ Data in the record: +7 type, +8 radius in cells, +9 chance (1 in n, 0 = sure), +
 - With nobody there, progress falls by `w*w` per visit, as fast as a full crew builds it up.
 - A Vault goes up and down by 1 per visit, so it is full after `4 * work` turns. Then the statue opens for 40 turns, the Shaman walks up to it, 24 turns pass, and only then does the trigger fire.
 - `work` 0 means: fires as soon as anybody except wild people stands in the radius, worshipping or not (mission 9, cell 246,150).
-- Firing clones each linked template in link order and gives it its first step at once. A gift is skipped while any other gift still waits in that cell, but the use is spent. After the last use the templates (unless another trigger uses them) and the trigger are deleted. Uses 0 = endless.
+- Firing clones each linked template in link order and gives it its first step at once. A linked object of model 2 is skipped while another object of the same class and model is in its cell, but the use is spent. That is meant for gifts, but the test (`model_may_share_cell` 004f0d20) looks only at the model, so it also holds back a Brave or a building of model 2. Model 6 is tested too; a nested trigger is made anyway. After the last use the templates (unless another trigger uses them) and the trigger are deleted. Uses 0 = endless.
 - `extra work / 4` is added once, after the first use. 0 in the file means the default 768, so +192.
 - Triggers with silly numbers (11 to 31 wanted) and no head are switches for script command 1151.
 - A gift (class 6 model 2) has category (2 building, 6 mana, 11 spell), model and mode. Mode 1 teaches for the level and adds one shot, mode 3 gives a single use. +10 is 1 in every gift and means: **nobody picks it up**. The tribe that worked the trigger gets it 82 turns after the trigger fired, wherever its people are (seen in the running original). With 0 it would lie there until a person with order 29 (fetch a gift) stands in its cell; walking over it is not enough.
@@ -128,7 +128,8 @@ Loaded to 009608ba, 0x3108 bytes per tribe, tribe 1 first. Short files (081, 099
 | 1201 to 1206; 1207 to 1214 | person models 2 to 7; building models 1 to 8 |
 | 1215; 1216 to 1221 | 0 (a gap: building 9 is missing); buildings 10, 11, 13, 14, 15, 16 |
 | 1222 to 1224 / 1225 | 0 / 999 = any |
-| 1226, 1227; 1228 + 2t | own boats, balloons; boats of tribe t, then balloons |
+| 1226 | own **free** boats (004f2340): parked and able to take people, or at home; not reserved by a task; empty or with an idle driver whom no task holds |
+| 1227; 1228 + 2t | own balloons; boats of tribe t, then balloons: all of vehicle model 1 and of model 3 |
 | 1236 | free computer task slots |
 | 1237 | random 0 to 99, draws the game random number |
 | 1238 | value of 004f3350 (see [computer](computer.md)) |
@@ -147,7 +148,7 @@ Loaded to 009608ba, 0x3108 bytes per tribe, tribe 1 first. Short files (081, 099
 | 1098 1099/1100 model v | does the own tribe know a spell / a building |
 | 1106 model x y T r v | first finished building of that model of tribe T within r cells: (dx + dy) / 2 with **signs**, else 0. So it can be negative, and a building with dx = -dy reads as "none" |
 | 1131 x y v | uses left of the trigger in a cell. **0 also when there is none** |
-| 1168 T v; 1192 T v; 1135 v | people being preached at; Angels; own Shaman free for an attack |
+| 1167 T v; 1168 T v; 1192 T v; 1135 v | people of T converted by enemies so far; people being preached at; Angels; own Shaman free for an attack |
 | 1202 v; 1223 v | countdown ran out; a Prison exists |
 | 1151 m; 1171 x y | fire the trigger at a marker now; delete the trigger in a cell |
 | 1199 x y r; 1216 x y r | delete effects 66, 75, 79, 85; delete **all** people |
@@ -160,8 +161,8 @@ Loaded to 009608ba, 0x3108 bytes per tribe, tribe 1 first. Short files (081, 099
 | 1112; 1113 | lock and unlock player input |
 | 1174 n | opening message n; table 005ae310 maps n to the language text |
 | 1175, 1176 n; 1177 n x y angle | message; message that jumps to a place |
-| 1178 to 1187, 1189, 1218 | change the newest message: place, life, flags, tag. 1187 opens it by itself |
-| 1217; 1219 v; 1220 n | let the messages expire one after the other; tag of the newest; remove all with tag n |
+| 1178 to 1187, 1189, 1218 | change the newest message: place, life, flags, tag. 1187 opens it by itself. Flags (see [interface](interface.md)): 1180 0x200, 1181 0x400, 1182 0x800, 1183 0x1000, 1184 0x100, 1185 0x4000, 1186 0x2000, 1189 0x100000 |
+| 1217; 1219 v; 1220 n | let the messages expire 3 turns apart in random order (`cosmetic_random`), the newest last; tag of the newest; remove all with tag n |
 | 1111 x y angle; 1114 n | move the camera; message box, which stops the simulation |
 | 1190 x y r | wild people there are never used up by births |
 | 1196 n | defence radius |
@@ -169,7 +170,13 @@ Loaded to 009608ba, 0x3108 bytes per tribe, tribe 1 first. Short files (081, 099
 | 1198 | each own Tower held by a Warrior with an enemy in range sends all own people around it to attack |
 | 1204 off | no shoving in fights, whole level (mission 1) |
 | 1221 on | last stand: script and computer player stop, everybody attacks Blue's Shaman, or without her a building, a person or their own start place. At the start people (not the Shaman) leave their vehicles, ghosts vanish, Spies lose their disguise, hypnotised people have only 8 to 71 x 8 turns left, and a dead Shaman does not come back (0041ca10). The order itself: [orders](orders.md) |
-| 1139 to 1162 | tutorial queries, panel and highlight; see the table in 0048cc60. 1145, 1149, 1150 and 1157 read bits that the interface sets in Blue's tribe flags (0x400, 0x800, 0x1000, 0x2000), but no shipped script asks |
+| 1129 v; 1130 x y r v | not 0 once a ghost has entered a fight, never cleared; guarded places in the square (helpers of order 11, not guard posts) |
+| 1132 m; 1155 v; 1156 v; 1160 v | always for **Blue**, whatever tribe runs the script: her Shaman walks to a marker; open building plans; people in huts; builders |
+| 1133 angle; 1134 speed | the camera follows Blue's Shaman at a fixed angle; and turns steadily. 0 ends it |
+| 1162 T | the tribe this one strikes with Lightning ([computer](computer.md)) |
+| 1191 v x y | 1 if a sermon has caught a Blue person, and his cell. Without one x and y keep their value |
+| 1195 x y kind time | tooltip fixed to a place: kind 0 stone head, 1 building in the cell |
+| 1139 to 1161 | tutorial queries, panel and highlight; see the table in 0048cc60. 1145, 1149, 1150 and 1157 read bits that the interface sets in Blue's tribe flags (0x400, 0x800, 0x1000, 0x2000), but no shipped script asks |
 
 Attack, guard, building, spell and training commands (1028 to 1110, 1117, 1122 to 1128, 1165, 1166, 1172, 1173) are in [computer](computer.md). No script of missions 1 to 25 or the tutorial uses 1040 to 1042, 1049 to 1051, 1065, 1075, 1083, 1089, 1090, 1107, 1114, 1116, 1124, 1126, 1128 to 1130, 1133, 1134, 1137, 1145 to 1150, 1152 to 1154, 1157, 1158, 1161, 1162, 1167, 1175, 1178, 1181 to 1186, 1188, 1189, 1191, 1194, 1195, 1203, 1207, 1212, 1215, 1218 to 1220.
 
