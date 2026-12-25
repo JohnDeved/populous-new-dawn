@@ -11,8 +11,12 @@ import type { Views } from './views.ts'
 export interface Pointed {
   /** Pointer in pixels of a screen of `screen_width` by `screen_height`. */
   screen: { x: number; y: number }
-  /** Ground point under the pointer, in units of the map (0x10000 around the world). */
-  ground?: { x: number; y: number }
+  /**
+   * Ground point under the pointer, in units of the map (0x10000 around the world). `cell` is the
+   * column and 256 * the row of its cell, both doubled: near an edge the original's point can lie
+   * a little beside the cell that it has found.
+   */
+  ground?: { x: number; y: number; cell?: number }
   /** Id of the person under the pointer. */
   person?: number
   /** Id of the building, tree, vehicle or other thing under the pointer. */
@@ -138,8 +142,9 @@ export class Input {
     const flags = globals.render_state_flags
     globals.render_state_flags = ground ? flags | GROUND : flags & ~GROUND
     if (ground) {
-      globals.pointer_cell_x = ground.x >> 8
-      globals.pointer_cell_y = ground.y >> 8
+      const cell = ground.cell ?? (ground.y & 0xff00) | (ground.x >> 8)
+      globals.pointer_cell_x = cell & 255
+      globals.pointer_cell_y = cell >> 8
     }
     globals.hovered_person = pointed.person ?? 0
     globals.hovered_model = pointed.thing ?? 0

@@ -356,8 +356,7 @@ export class PanelModels {
 
 /** Buildings, trees and other models. */
 export function models(stage: Stage): Part {
-  const { banks, game, scene, sorted, things } = stage
-  const records = new Records(game, banks, things)
+  const { records, scene, sorted, things } = stage
   const faces = new Triangles(stage)
   const mesh = new Mesh()
   mesh.frustumCulled = false
