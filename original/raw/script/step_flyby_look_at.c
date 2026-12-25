@@ -1,77 +1,74 @@
 #include "../original.h"
 
 // 00449d80
-/* WARNING: Removing unreachable block (ram,0x00449ee5) */
-/* WARNING: Removing unreachable block (ram,0x00449eef) */
-/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
 /* Advance a look-at track */
 
-undefined4 step_flyby_look_at(void)
+bool step_flyby_look_at(void)
 
 {
-  ushort *puVar1;
-  short sVar2;
-  ushort uVar3;
-  short sVar4;
-  uint uVar5;
-  int iVar6;
-  uint uVar7;
-  undefined4 uStack_4;
+  ushort *camera_angle;
+  short half;
+  ushort angle;
+  short turn;
+  short direction;
+  uint dx;
+  uint dy;
+  int frame;
+  ushort cell;
+  long double speed;
 
-  sVar2 = (short)PART(game_state,838524,2) / 2;
-  if ((short)PART(game_state,838522,2) < sVar2) {
-    iVar6 = (int)(short)PART(game_state,838522,2);
+  half = (short)PART(game_state,838524,2) / 2;
+  if ((short)PART(game_state,838522,2) < half) {
+    frame = (int)(short)PART(game_state,838522,2);
     if (((PART(game_state,838670,4) & 0x7fffffff) != 0) || ((PART(game_state,838658,4) & 0x7fffffff) != 0))
     {
-      if ((float)PART(game_state,838670,4) <= (float)iVar6) {
-        if ((float)PART(game_state,838674,4) <= (float)iVar6) {
-          PART(game_state,838662,4) = (float)(sVar2 - iVar6) * (float)PART(game_state,838654,4);
+      if (PARTF(game_state,838670) <= (float)frame) {
+        if (PARTF(game_state,838674) > (float)frame) {
+          PART(game_state,838662,4) = PART(game_state,838658,4);
         }
         else {
-          PART(game_state,838662,4) = PART(game_state,838658,4);
+          PARTF(game_state,838662) = (long double)(half - frame) * PARTF(game_state,838654);
         }
       }
       else {
-        PART(game_state,838662,4) =
-             (float)PART(game_state,838650,4) * (float)iVar6 + (float)PART(game_state,838666,4);
+        PARTF(game_state,838662) =
+             (long double)PARTF(game_state,838650) * (float)frame + PARTF(game_state,838666);
       }
-      PART(game_state,838662,4) = (float)PART(game_state,838662,4) + (float)_DAT_0058f2f0;
+      PARTF(game_state,838662) = (long double)PARTF(game_state,838662) + _DAT_0058f2f0;
     }
-    iVar6 = (int)player_tribe;
-    uVar3 = __ftol();
-    game_state.tribes[iVar6].camera_angle = uVar3;
+    camera_angle = &game_state.tribes[player_tribe].camera_angle;
+    *camera_angle = (longlong)((long double)(int)(short)*camera_angle + PARTF(game_state,838662));
   }
   else {
-    if (PART(game_state,838522,2) == sVar2) {
-      PART(game_state,838658,4) = ABS((float)PART(game_state,838662,4));
-      PART(game_state,838650,4) = ABS((float)PART(game_state,838650,4));
+    if (PART(game_state,838522,2) == (ushort)half) {
+      PART(game_state,838658,4) = PART(game_state,838662,4) & 0x7fffffff;
+      PART(game_state,838650,4) = PART(game_state,838650,4) & 0x7fffffff;
     }
-    uStack_4 = (ushort)PART(game_state,838646,2) & 0xfffffefe;
-    uVar7 = (uint)(ushort)(((byte)uStack_4 + 1) * 0x100 - game_state.tribes[player_tribe].camera_x);
-    uVar5 = (uint)(ushort)((PART(uStack_4,1,1) + 1) * 0x100 - game_state.tribes[player_tribe].camera_y);
-    if (0x7fff < uVar7) {
-      uVar7 = uVar7 - 0x10000;
+    cell = PART(game_state,838646,2) & 0xfefe;
+    dx = (uint)(ushort)(((byte)cell + 1) * 0x100 - game_state.tribes[player_tribe].camera_x);
+    dy = (uint)(ushort)(((cell >> 8) + 1) * 0x100 - game_state.tribes[player_tribe].camera_y);
+    if (0x7fff < dx) {
+      dx = dx - 0x10000;
     }
-    if (0x7fff < uVar5) {
-      uVar5 = uVar5 - 0x10000;
+    if (0x7fff < dy) {
+      dy = dy - 0x10000;
     }
-    uVar3 = calc_angle(uVar7,-uVar5);
-    sVar2 = angle_distance(uVar3 & 0x7ff,game_state.tribes[player_tribe].camera_angle);
-    sVar4 = turn_direction(uVar3 & 0x7ff,game_state.tribes[player_tribe].camera_angle);
-    PART(game_state,838658,4) = (float)PART(game_state,838658,4) + (float)PART(game_state,838650,4);
-    if (_DAT_0058f2f8 < (float)PART(game_state,838658,4)) {
-      PART(game_state,838658,4) = 0x43800000;
+    angle = calc_angle(dx,-dy);
+    turn = angle_distance(angle & 0x7ff,game_state.tribes[player_tribe].camera_angle);
+    direction = turn_direction(angle & 0x7ff,game_state.tribes[player_tribe].camera_angle);
+    speed = (long double)PARTF(game_state,838658) + PARTF(game_state,838650);
+    PARTF(game_state,838658) = speed;
+    if (_DAT_0058f2f8 < speed) {
+      PARTF(game_state,838658) = 256.0f;
     }
-    if ((float)PART(game_state,838658,4) < (float)(int)sVar2) {
-      sVar2 = __ftol();
+    if (PARTF(game_state,838658) < (float)(int)turn) {
+      turn = (longlong)(long double)PARTF(game_state,838658);
     }
-    puVar1 = &game_state.tribes[player_tribe].camera_angle;
-    *puVar1 = *puVar1 + sVar2 * sVar4;
+    camera_angle = &game_state.tribes[player_tribe].camera_angle;
+    *camera_angle = *camera_angle + turn * direction;
   }
-  iVar6 = (int)player_tribe;
-  _render_state_flags = _render_state_flags | 0x80;
-  puVar1 = &game_state.tribes[iVar6].camera_angle;
-  *puVar1 = *puVar1 & 0x7ff;
-  return CONCAT31((int3)(CONCAT22((short)((uint)(iVar6 * 0xb) >> 0x10),PART(game_state,838524,2)) >> 8),
-                  (short)PART(game_state,838524,2) <= (short)PART(game_state,838522,2));
+  render_state_flags = render_state_flags | 0x80;
+  camera_angle = &game_state.tribes[player_tribe].camera_angle;
+  *camera_angle = *camera_angle & 0x7ff;
+  return (short)PART(game_state,838524,2) <= (short)PART(game_state,838522,2);
 }
