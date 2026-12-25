@@ -36,7 +36,7 @@ What to build in Three.js, how it stays equal to the original, and where modern 
 | Building plans and marks | Such a triangle is painted **right after** its land triangle | [R] |
 | Globe light | Missing so far, see chapter 8 | [T] |
 | Colour 15 of alpha pictures | The file `al0` is not used for it: 004bdb50 computes it again as the **first colour of the palette**. Checked in six landscapes | [T] |
-| People outside the drawn land | The original leaves out everybody whose cell is not in its drawn part of the map. When the camera has just turned or jumped, that part is old for a moment, and people in the middle of the picture are missing (`panel-stone-head`). We draw them | [T] |
+| People outside the drawn land | The original leaves out everybody whose cell is not in its drawn part of the map. When the camera has just turned or jumped, that part is old for a moment, and people in the middle of the picture are missing (`panel-stone-head`). We draw them, but not in exact pictures | [T] |
 | Light of faces that calculate their normal | The direction is rounded to 32 steps around and 32 up and down, then looked up. Both halves of a square have the light of the first | [T] |
 | Frames of some Preachers | An animation can count on beyond its last frame. The original then takes the frames that lie behind it in memory, those of the next animation (`turned`, `fight-big`). We do the same | [T] |
 | Size of people in near and moving views | 00476090 gets the number of the bucket **plus one** | [T] |
@@ -57,7 +57,7 @@ The picture **only reads** the state. It never writes to it. Two kinds of drawin
 | --- | --- | ---: |
 | `view.ts` | camera matrix, projection on CPU and as TSL functions, paint depth | 230 |
 | `ground.ts` | tables of all corners and cells, copied once per turn, and how shaders read them | 150 |
-| `land.ts`, `bake.ts`, `tiles.ts` | land mesh and water; painting of a cell; the texture of all cells on the card | 450 |
+| `land.ts`, `bake.ts`, `tiles.ts`, `footprints.ts` | land mesh and water; painting of a cell; the texture of all cells on the card; where people have walked | 600 |
 | `colours.ts`, `png.ts` | palette of the landscape, light; PNG without the browser's decoder | 130 |
 | `banks.ts` | sprites, animations, model tiles, triangles and points | 480 |
 | `objects.ts` | the objects around the camera in the original's order, and their places between two turns | 270 |
@@ -65,11 +65,11 @@ The picture **only reads** the state. It never writes to it. Two kinds of drawin
 | `models.ts` | shader and draw call of the closed faces, models for the interface | 420 |
 | `sprites.ts` | people and simple effects | 310 |
 | `sorted.ts` | the sorted list and its shaders | 340 |
-| `shadows.ts` | shadows, halo, swamp, footprints | |
+| `shadows.ts` | shadows, swamp, the ring of a spell's reach | 270 |
 | `spells.ts` | lightning, tornado, debris, wobbling models | |
 | `sky.ts` | backdrop, clouds, flash | 330 |
 | `globe.ts`, `map.ts` | chapter 8 | 500 |
-| `picture.ts`, `stage.ts` | renderer, passes, size, lost card, what mods use | 350 |
+| `picture.ts`, `stage.ts`, `exact.ts` | renderer, passes, size, lost card, what mods use; the part of the map that the original draws | 350 |
 
 About 3,500 lines.
 
@@ -157,11 +157,11 @@ Its material needs `forceSinglePass`. Without it Three.js draws a transparent me
 | Table | Size | Changes |
 | --- | --- | --- |
 | `corners`: height and light now and one turn ago | 128 x 128, 4 floats | every turn (262 KB) |
-| `cells`: bits for diagonal, footprint, sea, "models follow the ground"; map height | 128 x 128, 4 floats | when a cell changes (262 KB) |
+| `cells`: bits for diagonal, footprint, sea, "models follow the ground"; map height now and one turn ago | 128 x 128, 4 floats | when a cell changes (262 KB) |
 | `land`: baked colours | 4096 x 4096 RGBA8, 32 texels per cell (64 MB); 2048 x 2048 as low quality | changed cells |
 | `water` | 256 x 256 RGBA8 | per level |
 
-Practically every device we target allows 4096. If not, use 16 texels per cell.
+Practically every device we target allows 4096. If not, use 16 texels per cell. That is the original's option "Landscape Detail", bit 31 of `level_flags_2`. The picture follows it at once. The original's table says off, but its first start on a fast computer turns it on, and so do we. `&tile=16` in the address switches it off.
 
 ### Drawing
 
@@ -185,13 +185,14 @@ Hills and towers behind the edge rise a little above it. 44 covers them all, and
 
 ### Baking tiles
 
-Three steps: the formula of drawing.md chapter 5 up to the palette number, then the `FADE` row for fog and footprints (`32 + min(12, 3 * marks)`), then the palette. Footprints are not in yet; they come with step 13.
+Three steps: the formula of drawing.md chapter 5 up to the palette number, then the `FADE` rows for fog and after it for footprints (`32 + min(12, 3 * marks)`), then the palette. `judge/tiles.py` calls the original's four painting functions with a saved memory: every pixel is equal, with 32 and 16 texels, with fog and footprints [T].
 
 Changed cells are packed side by side into one staging texture of 16 x 16 cells. One instanced draw copies them to their places in the big texture. The whole map goes the same way when a mission loads, in 64 draws.
 
 - A cell changes when its own or a neighbouring corner's height, `darkness` or `cliff` changes, or its fog. Reading all corners and comparing them takes about 0.4 ms per turn. We do not need the original's "tile outdated" bits.
-- `add_footprints` 004bf630 is an import: it tells the picture "marks at x, y". The picture keeps the ring of 65,536 marks and at most 1,500 per cell.
-- Cost in TypeScript on this busy machine: 7 µs per cell at 32 texels, 0.12 s for the whole map [T, Node]. 200 people on the move touch some 200 cells per turn, that is 1.4 ms. A version in C is not needed.
+- The event `add_footprints` says that a person leaves four marks. `footprints.ts` keeps the ring of 65,536 marks and at most 1,500 per cell, outside the layers, so they outlive a lost card. A saved moment of the original holds its own. The option "Footsteps" (bit 16 of `level_flags_2` is "off") clears them. As in the original, a mark that is pushed out stays visible until its cell is painted again.
+- Cost in TypeScript on this busy machine: 7 to 9 µs per cell at 32 texels, 0.13 to 0.24 s for the whole map, 0.2 to 0.5 ms to look for changes [T, Node]. In 150 turns each: a big fight changes 93 cells in the middle turn and 166 in the worst (1.7 and 3.7 ms), a Volcano 164 and 590 (1.5 and about 5 ms), an Earthquake at most 149. A version in C is not needed.
+- `judge/land.test.ts` plays Volcano, Erode and Flatten for 150 turns: painting only the changed cells gives the same land as painting all.
 
 The original's coarse 8 x 8 tiles for cells it had no time for are not copied. The globe needs an own small 1024 x 1024 texture.
 
@@ -245,7 +246,7 @@ Copy the place and the way of the last turn, for all objects, in `Part.turn()`. 
 
 ### Per picture
 
-Blend, project, bucket, sort, write. In 189 of 190 reference scenes with a view of the ground every rectangle has the same picture, place, size, opacity, tint and order as the original's, 8,981 in all (`judge/people.ts`). In the last one, `spell-earthquake-late`, the original adds three clouds of dust while it draws. So have 250 scenes more, with fights, spells, all views, and shimmer, Magical Shield, Bloodlust and Hypnotise over people [T].
+Blend, project, bucket, sort, write. In 190 of 191 reference scenes with a view of the ground every rectangle has the same picture, place, size, opacity, tint and order as the original's, 9,738 in all, with shadows, swamps and rings (`judge/people.ts`). In the last one, `spell-earthquake-late`, the original adds three clouds of dust while it draws. So have 250 scenes more, with fights, spells, all views, and shimmer, Magical Shield, Bloodlust and Hypnotise over people [T].
 
 - **Size:** fixed original pixels in views 0 and 2, times the screen scale. The Shaman 280/256. Views 3 and 4 scale by distance (00476090).
 - **Rounding:** the original cuts the anchor to whole original pixels. We round to whole **screen** pixels: sharp, and three times finer at 1440p.
@@ -256,8 +257,9 @@ Blend, project, bucket, sort, write. In 189 of 190 reference scenes with a view 
 
 | Thing | How |
 | --- | --- |
-| Shadows (HFX 22, 70, 71) | sprites at 85/255, bias -192 instead of -300 |
-| Swamp, halo, insects, tornado, swarm | more sprites, numbers in drawing.md |
+| Shadows (HFX 22, 71 for whole models) | sprites at 85/255, bias -192 instead of -300, two pixels below their place. `render_flags` 0x8000 says who has one [T] |
+| Swamp, ring of a spell's reach | more sprites, numbers in drawing.md [T]. The ring turns with the ticks and is blended between them. In exact pictures its middle is where the Shaman will be at the end of the turn, as in the original; else it is where we show her |
+| Insects, tornado, swarm | more sprites, numbers in drawing.md |
 | Lightning | quads between points; the 32 x 32 blue texture is calculated (004b7de0). Branches: random numbers from **our own** generator, new ones per tick |
 | Reward pictures and flights | sprites and pieces of models above all; 20 steps per second, blended |
 | Drag box, brackets, markers | drawn last; `controls.md` says when |
@@ -326,7 +328,7 @@ The velocity is the way of the last turn, so this goes from the last place to th
 | angle of models (`angle_change`, short way around) | frame of an animation, direction of a person |
 | shadow: x, y; height from the ground there | palette, tribe, stage, model number |
 | blast wobble | morphs, which go on by whole steps; cell flags, diagonal, tile colours |
-| waves, land height, local light (from the two copies in `corners`) | opacity and size steps of effects |
+| waves, land height, local light (from the two copies in `corners`), and the points of models that follow the ground | opacity and size steps of effects |
 | camera, sky, globe, reward flights | footprints |
 
 - At more than one turn per tick keep the place of the last shown turn ourselves and blend from there. The original lets people jump.
@@ -368,7 +370,7 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 | Colour of alpha sprites, one step of 16 | open question, chapter 2 |
 | Nothing missing when very much is on screen | the original stops drawing |
 
-**Exact mode** is one switch, `&exact` in the address: floor, textures straight across, shrunk sky pictures, halved large sprites, no smoothing. The window has to be 640 x 480. Land has 32 texels per cell as in the reference pictures. Colours are not cut: the reference pictures have them in full, except for sky and water as long as `judge/display.py` cuts those. It exists for the tests and is not a player option.
+**Exact mode** is one switch, `&exact` in the address: floor, textures straight across, shrunk sky pictures, halved large sprites, no smoothing. It also leaves out all cells, with what stands on them, that the original does not draw (`exact.ts`). The window has to be 640 x 480. Colours are not cut: the reference pictures have them in full, except for sky and water as long as `judge/display.py` cuts those. It exists for the tests and is not a player option.
 
 ## 12. Modern options
 
@@ -487,7 +489,7 @@ Two comparisons:
 | Sky, to 38 rows above the horizon: average | 0.1 to 1.4 | 2.0 |
 | WebGPU against WebGL2 | at most 1 of 255 in any pixel, in 15 scenes | 0.1 % off by more than 32 |
 
-What is left are footprints, single pixels on the edges of triangles, and the fine places of texture, which the original's card takes from corners cut to 1/16 pixel.
+What is left are single pixels on the edges of triangles, and the fine places of texture, which the original's card takes from corners cut to 1/16 pixel.
 
 **With models and people** [T]: the whole view below row 195, exact mode, WebGPU, against the references in full colours. The limits are the same, 2.0 and 0.5 %.
 
@@ -511,7 +513,7 @@ What is left are footprints, single pixels on the edges of triangles, and the fi
 
 Over the limit are scenes with things that are not drawn yet: `spell-swarm` (1.21 %, insects; the original also lacks land at the left there) and `spell-volcano` (5.2 %, flying debris).
 
-The address needs `&part=`: how far the original was on the way to its last turn, `moment.turnPart` in `judge/scene.ts`. Without it walking people stand elsewhere. WebGPU and WebGL2 differ by more than 32 in 19 to 207 pixels of a scene, at most 0.08 %. The rest is enlarged people, whose pictures the original filters differently, and single pixels at edges.
+`look.ts` gives the address `&part=`: how far the original was on the way to its last turn, `turnPartOf` in `judge/scene.ts`. Without it walking people stand elsewhere. The rest is enlarged people, whose pictures the original filters differently, and single pixels at edges.
 
 The trial's numbers for the starts of missions 1, 5, 10 and 22:
 
@@ -557,7 +559,7 @@ The pictures of the original are game art. Whether they may lie in the repositor
 ## 19. Not checked
 
 - Speed on any real graphics card, Safari, Firefox, tablets.
-- **Not** drawn yet: ground shadows, halo, swamp, lightning, tornado, debris, blast wobble, overlays, footprints, globe, minimap. Their rules come from drawing.md and the code.
+- **Not** drawn yet: lightning, tornado, debris, blast wobble, overlays, globe, minimap. Their rules come from drawing.md and the code.
 - Drawn, but in no scene yet: smoke trails, models lit from below, linked objects.
 - View 4 as a picture of the original. Views 2 and 3 and four moments of a change (two to near, two to high) were compared for land and sky.
 - A second output for distance next to our paint depth, shadow maps, and all other options.
