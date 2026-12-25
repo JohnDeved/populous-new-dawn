@@ -6,6 +6,7 @@ import { createControls } from './controls/controls.ts'
 import { createFiles } from './files/files.ts'
 import { createInterface } from './interface/interface.tsx'
 import type { Moment, Part } from './parts.ts'
+import { landscapeFiles } from './picture/colours.ts'
 import { createPicture } from './picture/picture.ts'
 import { screenOf } from './screen.ts'
 import { createSound } from './sound/sound.ts'
@@ -41,7 +42,9 @@ async function loadScene(name: string) {
 async function start() {
   const files = createFiles()
   const game = new Game(await loadProgram(), { readFile: files.read })
-  const picture = await createPicture(game, files, canvas)
+  // For comparing with the original, see app/docs/picture.md
+  const look = { exact: address.has('exact'), webgl: address.has('webgl') }
+  const picture = await createPicture(game, files, canvas, look)
   const interfaces = createInterface(game, root)
   const controls = createControls(game, picture, interfaces)
   const sound = createSound(game, files, picture)
@@ -53,7 +56,8 @@ async function start() {
   const { image, milliseconds } = await loadScene(address.get('scene') ?? 'panel-spells')
   game.restore(image)
   game.milliseconds = milliseconds
-  for (const part of parts) part.mission?.()
+  await files.load(...landscapeFiles(game))
+  await Promise.all(parts.map(part => part.mission?.()))
   /** A scene stands still, unless `&run` is in the address. */
   const standing = address.has('scene') && !address.has('run')
 
@@ -83,6 +87,7 @@ async function start() {
     const { tickPart, turnPart } = standing ? { tickPart: 1, turnPart: 1 } : clock
     const moment: Moment = { dt, tickPart, turnPart, camera: camera.at(tickPart), screen }
     for (const part of parts) part.draw?.(moment)
+    Object.assign(globalThis, { drawn: true })
   }
   requestAnimationFrame(draw)
 }
