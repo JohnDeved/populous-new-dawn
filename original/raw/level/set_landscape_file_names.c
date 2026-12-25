@@ -17,7 +17,7 @@ void set_landscape_file_names(char param_1)
   char **ppcVar9;
   uint *puVar10;
   char *pcVar11;
-  struct __attribute__((packed)) { undefined4 local_24; char local_20[10]; char local_16; char tail[8]; } frame_24;
+  struct __attribute__((packed)) { undefined4 local_24; char local_20[10]; char local_16; char tail[21]; } frame_24;
 
   uVar3 = 0xffffffff;
   pcVar7 = s_data_sky0_0_dat_0059c898;

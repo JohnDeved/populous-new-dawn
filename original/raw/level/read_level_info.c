@@ -10,7 +10,7 @@ read_level_info(undefined4 param_1,undefined4 param_2,uint *param_3,undefined4 *
 {
   byte bVar1;
   int iVar2;
-  struct __attribute__((packed)) { undefined1 local_48c[4]; char local_488[272]; undefined1 local_378[272]; undefined1 local_268[88]; byte local_210; byte abStack_20f[7]; byte local_208; char tail[8]; } frame_48c;
+  struct __attribute__((packed)) { undefined1 local_48c[4]; char local_488[272]; undefined1 local_378[272]; undefined1 local_268[88]; byte local_210; byte abStack_20f[7]; byte local_208; char tail[519]; } frame_48c;
 
   get_global_file_path(frame_48c.local_378,s_LEVELS_0059cd2c,0);
   _sprintf(frame_48c.local_488,s__s__s_03d__s_00599838,frame_48c.local_378,s_LEVL2_00599848,param_1,&DAT_00599830);

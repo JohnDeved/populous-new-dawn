@@ -13,12 +13,10 @@ void remove_building_plan(T_building *building)
   ushort uVar5;
   T_object *poVar6;
   struct __attribute__((packed)) { undefined4 local_a; undefined2 local_6; } frame_a;
-  undefined1 uStack_5;
   struct __attribute__((packed)) { undefined1 local_4; undefined1 uStack_3; undefined2 local_2; } frame_4;
-  undefined1 uStack_1;
 
   building_plan_outside_point(building,(int)&frame_a.local_a + 2);
-  PART(frame_a.local_a,0,2) = CONCAT11(uStack_5,(char)((ushort)PART(frame_a.local_a,2,2) >> 8));
+  PART(frame_a.local_a,0,2) = CONCAT11(PART(frame_a.local_6,1,1),(char)((ushort)PART(frame_a.local_a,2,2) >> 8));
   bVar4 = false;
   puVar1 = &game_state.cells[0].flags + (((ushort)frame_a.local_a & 0xfe) * 2 | (ushort)frame_a.local_a & 0xfe00);
   *puVar1 = *puVar1 & 0xffffbfff;
@@ -54,7 +52,7 @@ LAB_004ba50a:
   }
   building_plan_outside_point(building,&frame_4.local_4);
   frame_a.local_a = CONCAT31(((B3 *)((uint8_t *)&(frame_a.local_a) + 1))->v,frame_4.uStack_3) & 0xfffffffe;
-  frame_a.local_a = CONCAT22(PART(frame_a.local_a,2,2),CONCAT11(uStack_1,(undefined1)frame_a.local_a)) & 0xfffffeff;
+  frame_a.local_a = CONCAT22(PART(frame_a.local_a,2,2),CONCAT11(PART(frame_4.local_2,1,1),(undefined1)frame_a.local_a)) & 0xfffffeff;
   end_timber_search(&building->wood_search,frame_a.local_a);
   remove_object((T_object *)building);
   return;
