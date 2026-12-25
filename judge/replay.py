@@ -44,6 +44,7 @@ MIX = 0x9E3779B1
 NEW_ROUTE = 0xB8654  # the route that is being built
 REWARD = 6, 2  # class and model. The drawing notes there where it is on the screen (0046f080)
 REWARD_PLACE = range(0x68, 0x6C)
+FREE = 0  # class of a free record, which keeps the rest until a new object clears it
 SLOW = (2, 14), (4, 20), (1, 24)  # pictures per second by the bits of frame_limiters; the first one counts
 # What the pointer is on. In the world view the original finds it itself as it draws, and also if it draws
 # the land. Ours is told by the page, and so both get that before each tick
@@ -92,7 +93,7 @@ def reward_places(state):
     objects = np.frombuffer(state, np.uint8, OBJECT_COUNT * OBJECT_SIZE, start).reshape(-1, OBJECT_SIZE)
     kind, model = (objects[:, offset('object', name)] for name in ('class', 'model'))
     return [start + int(i) * OBJECT_SIZE + at
-            for i in np.flatnonzero((kind == REWARD[0]) & (model == REWARD[1])) for at in REWARD_PLACE]
+            for i in np.flatnonzero(np.isin(kind, (REWARD[0], FREE)) & (model == REWARD[1])) for at in REWARD_PLACE]
 
 
 class Browser:
