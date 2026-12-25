@@ -9,7 +9,7 @@ import type * as THREE from 'three/webgpu'
 import type * as TSL from 'three/tsl'
 import type { Tick } from '../game/clock.ts'
 import type { Game, Mod, Pointed } from '../game/game.ts'
-import type { PlaceHook } from '../game/places.ts'
+import type { PlaceHook, Places } from '../game/places.ts'
 import type { Item } from './interface/items.ts'
 
 /** What the main loop calls. */
@@ -126,7 +126,10 @@ export interface Controls extends Part {
 }
 
 export interface Sound extends Part {
+  /** A cue of the original by its number. `object` is an address, flags as in `play_sound`. */
   play(cue: number, object?: number, flags?: number): void
+  /** The sample of each cue, for mods. */
+  readonly cues: Places<Cue>
 }
 
 export interface Files {

@@ -2394,6 +2394,7 @@
   "005e05e8": {"name": "global_file_path_1", "type": "u8[260]", "confidence": "hint"},
   "005e0900": {"name": "text_render_vtable", "type": "u32", "confidence": "hint"},
   "005e0904": {"name": "font_sprites_for_render", "type": "u32", "confidence": "hint"},
+  "005eafd0": {"name": "mpeg_window", "type": "i32[257]", "confidence": "confirmed", "purpose": "First half and middle of the synthesis window of MPEG layer II, times 65536; the drones are such files"},
   "005f0558": {"name": "smoke_offsets", "hint": "smoke_mem", "type": "i16[360]", "confidence": "confirmed", "purpose": "data/smoke.txt: 30 objects x 4 quarter turns x (x, height, y)"},
   "005f13ac": {"name": "pls_num_3", "type": "u32", "confidence": "hint"},
   "005f13b0": {"name": "pls_num_2", "type": "f32", "confidence": "hint"},

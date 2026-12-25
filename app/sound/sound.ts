@@ -1,7 +1,76 @@
 import type { Game } from '../../game/game.ts'
 import type { Files, Picture, Sound } from '../parts.ts'
+import { Band } from './band.ts'
+import { allCues } from './cues.ts'
+import { Desk } from './desk.ts'
+import { Mixer } from './mixer.ts'
+import { Music } from './music.ts'
+
+/** What the browser takes as a wish to hear something. */
+const WISHES = ['pointerup', 'mousedown', 'keydown'] as const
+
+const random = (below: number) => Math.floor(Math.random() * below)
+/** `interface_state` for a mission, and `interface_state_3` while it is being left. */
+const PLAYING = 2
+const LEAVING = [4, 5]
+/** Bit of `level_flags`: the option Sound Quality, with ambience and fades. */
+const GOOD_SOUND = 0x4000000
 
 /** Voices, ambience and music. */
-export function createSound(_game: Game, _files: Files, _picture: Picture): Sound {
-  return { play() {} }
+export function createSound(game: Game, files: Files, picture: Picture): Sound {
+  const cues = allCues(game, random, game.complain)
+  const mixer = new Mixer(files)
+  const desk = new Desk(
+    game,
+    mixer,
+    picture.heard,
+    (cue, object, flags) => cues.get(String(cue))?.(game, object, flags),
+    random
+  )
+  mixer.next = voice => desk.voices.next(voice)
+  mixer.done = voice => desk.voices.done(voice)
+  mixer.level = voice => desk.voices.level(voice)
+  const band = new Band(game, files)
+  const music = new Music(game, band, random)
+  band.next = parts => music.next(parts)
+  band.done = () => music.done()
+
+  const settle = () => {
+    mixer.settle()
+    band.settle()
+  }
+  document.addEventListener('visibilitychange', settle)
+  for (const wish of WISHES) addEventListener(wish, () => !mixer.ready && settle(), true)
+
+  let first = true
+  const leaves = () => LEAVING.includes(game.read('interface_state_3'))
+
+  return {
+    cues,
+    mission() {
+      // The original measures the processor before, and gives it to a fast one
+      if (first) game.globals.level_flags |= GOOD_SOUND
+      first = false
+      desk.voices.stopAll(true)
+      // The mission before may have been left in a pause or in the world view
+      mixer.resume()
+      band.resume()
+      if (game.read('interface_state') !== PLAYING) return
+      // Nobody waits for the sounds: a voice without its sample is left out
+      files
+        .load(`sounds ${game.read('level_number')}`)
+        .catch((error: unknown) => game.complain(error, 'sound'))
+    },
+    tick() {
+      if (!leaves()) return desk.tick()
+      desk.voices.stopAll(true)
+      band.fade()
+    },
+    draw() {
+      mixer.step()
+      band.step()
+      if (!leaves()) music.step()
+    },
+    play: (cue, object = 0, flags = 1) => void desk.voices.play(cue, object, flags),
+  }
 }
