@@ -3,6 +3,7 @@ import { Game, type Program } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
 import { CameraMan } from './controls/camera.ts'
 import { createControls } from './controls/controls.ts'
+import { showScenes } from './developer/scenes.tsx'
 import { createState } from './developer/state.ts'
 import { createFiles } from './files/files.ts'
 import { createInterface } from './interface/interface.tsx'
@@ -97,11 +98,16 @@ async function start() {
     const { tickPart, turnPart } = standing ? { tickPart: 1, turnPart: 1 } : clock
     const moment: Moment = { dt, tickPart, turnPart, camera: camera.at(tickPart), screen }
     for (const part of parts) part.draw?.(moment)
+    Reflect.set(globalThis, 'drawn', true)
   }
   requestAnimationFrame(draw)
 }
 
-start().catch((error: unknown) => {
-  root.textContent = String(error)
-  throw error
-})
+if (address.has('viewer')) {
+  showScenes()
+} else {
+  start().catch((error: unknown) => {
+    root.textContent = String(error)
+    throw error
+  })
+}

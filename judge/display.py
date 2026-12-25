@@ -90,7 +90,8 @@ class Surface:
         """Raw values and their colours from 0 to 1, kept until the surface changes."""
         if self.decoded[0] != (now := (self.version, id(self.card.palette))):
             raw = self.pixels()
-            self.decoded = now, (raw, colours(raw, self.kind, self.card.palette))
+            full = self.card.full.get(raw.tobytes())
+            self.decoded = now, (raw, colours(raw, self.kind, self.card.palette) if full is None else full)
         return self.decoded[1]
 
 
@@ -122,6 +123,15 @@ def colours(raw, kind, palette=None):
     return out
 
 
+def lightning():
+    """The one texture the game calculates (004b7de0), 32 x 32, brightest in the middle."""
+    side = np.minimum(np.arange(32), 31 - np.arange(32))
+    light = np.outer(side, side)
+    blue = 0xC0 + (light >> 2)
+    rounded = blue >> 4 | (light >> 4) * 0x1110
+    return {rounded.astype('<u2').tobytes(): np.stack([light, light, blue, light], -1).astype(np.float32) / 255}
+
+
 def argb(values):
     return np.stack([values >> 16 & 255, values >> 8 & 255, values & 255, values >> 24], -1).astype(np.float32) / 255
 
@@ -131,6 +141,7 @@ class Display:
         self.o = o
         self.objects, self.tables, self.states, self.log = {}, {}, {}, []
         self.recording, self.shown, self.palette, self.pointer = False, None, None, True
+        self.full = lightning()  # rounded pixels of a picture and its real colours
         self.on_create = lambda surface: None
         for name, methods in INTERFACES.items():
             methods = re.findall(r'([A-Z]\w*?)(\d)(?=\s|$)', methods)
@@ -157,6 +168,29 @@ class Display:
         for table, numbers in (plain, range(256)), (mixed_table, mixed), (white, [WHITE] * 256):
             alpha = np.frombuffer(self.o.read(table, 1024), '<u4') & 0xF000
             self.o.write(table, (np.array(numbers, '<u4') | NUMBERED['4444'][1] | alpha).tobytes())
+
+    def write_numbers(self, at, kind, numbers, opacity, palette, empty):
+        """Palette numbers instead of the colours of a texture. Opacity is 0 to 15.
+        If `empty`, clear pixels hold no colour, and the game later copies that of a neighbour."""
+        self.palette = np.frombuffer(palette, np.uint8).reshape(256, 4)[:, :3].astype(np.float32) / 255
+        pixels = np.array(numbers, '<u2') | NUMBERED[kind][1]
+        if kind == '4444':
+            pixels |= np.array(opacity, '<u2') << 12
+        if empty:
+            pixels = np.where(opacity, pixels, 0)
+        self.o.write(at, pixels.astype('<u2').tobytes())
+
+    def keep_colours(self, source, rounded):
+        """The game copied a picture of 24 or 32 bits into one of 16. Both are given by the address
+        of their record: pixels, width, height, bytes per row, masks, bits."""
+        def pixels(at):
+            memory, width, height, pitch, *_, bits = struct.unpack('<9I', self.o.read(at, 36))
+            rows = np.frombuffer(self.o.read(memory, pitch * height), np.uint8).reshape(height, pitch)
+            return rows[:, :width * bits // 8].reshape(height, width, -1)
+        full = pixels(source)[..., [2, 1, 0, 3][:self.o.u32(source + 32) // 8]] / np.float32(255)
+        if full.shape[2] == 3:
+            full = np.dstack([full, np.ones(full.shape[:2], np.float32)])
+        self.full[pixels(rounded).tobytes()] = full
 
     # Objects -----------------------------------------------------------------
     def _new(self, name, value=None):

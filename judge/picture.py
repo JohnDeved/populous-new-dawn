@@ -2,22 +2,30 @@
 
     python judge/picture.py .tools/game --out help.png --do "mission 1; intro; key f1; frames 3"
     python judge/picture.py .tools/game --all pictures
-    python judge/picture.py .tools/game --all pictures --only box menu
+    python judge/picture.py .tools/game --all pictures --only box 'menu*'
+
+`--all` takes the pictures listed in scenes.txt.
 
 The program runs its own main loop in the emulator, with a pretend graphics card
 (display.py), keyboard and mouse. Every step is a method of `Picture`:
 
     menu [N]              main menu, or menu page N
-    mission N             start a mission. `intro` skips its tour and first boxes
+    mission N             start a mission, 79 is the tutorial. `intro` skips its tour and first boxes
     size W H              picture size, before `mission`: 640 480 to 1600 1200
     frames N, turns N     let time pass: pictures of 25 ms, or game turns
     until NAME VALUE      let time pass until a value of the game is reached
     point X Y, pointer 0  move the mouse pointer, or hide it
     click X Y [right]     also `press NAME`, `release NAME`, `key NAME`, `key shift+1`
     look X Y [ANGLE]      place the camera. `key =` and `key -` change the view
-    goto KIND MODEL [N]   place the camera at an own person, building or vehicle
+    detail 16             coarse land, as on a slow computer
+    goto KIND MODEL [N] [ANGLE] [TRIBE]   place the camera at a thing
+    cast SPELL [R A]      cast a spell at the middle of the picture, or R cells right and A away
+    wait KIND MODEL       play until there is such a thing, for example an effect
+    built MODEL STAGE     play until an own building is at this stage: 0 to 3, 4 is finished
     order KIND A B        give an order, as in judge/original.py
+    create KIND MODEL [R A] [TRIBE] [COUNT]   put people or things there
     set NAME VALUE        change a value, such as game_state.tribes[0].mana
+    bits NAME VALUE       switch bits on, such as level_flags 0x40000
     call NAME ...         call a function of the game
 
 Next to the picture comes a .json with one line per thing drawn, in the order of
@@ -36,6 +44,8 @@ is the world or the small map. Missing too: colour white, opacity 1, blend off.
 `clip` the left, top, right and bottom end of what may be seen, `palette` a colour
 number, blend `shade` darkens what is below.
 
+A running mission also gives a .world.png: the same picture without the interface.
+
 Behind them goes a .memory: what the game's memory held when this drawing began. Our own
 drawing starts from it (judge/lists.ts), so a difference is never the game's. It is packed
 with gzip: a line of JSON with the parts [address, length], then their contents.
@@ -44,9 +54,11 @@ import argparse
 import bisect
 import gzip
 import json
+import math
 import os
 import re
 import struct
+from fnmatch import fnmatch
 from functools import cache
 from pathlib import Path
 
@@ -79,7 +91,13 @@ EVENTS, POINTER = 0xD05940, 0xD0597C  # what those threads fill
 SOFTWARE_DRAWING = 0x5DA078  # drawing into memory instead of Direct3D
 SHIFTS = address('vertex_shift_x'), address('vertex_shift_y')
 TURN = address('game_state') + offset('game_state', 'turn')
-OBJECT_CLASSES = 'none person building creature vehicle scenery'.split()
+OBJECT_CLASSES = 'none person building creature vehicle scenery special effect shot plan helper spell debris'.split()
+# Everything that is not the world: panel, messages, tooltips, pointer, info panels, encyclopaedia, menu.
+INTERFACE = '''step_reward_flights draw_message_tabs draw_hud draw_tooltip draw_pointer_cursor draw_status_text
+    draw_statistics render_some_text_5 render_some_text_4 mld_turn draw_countdown render_resync_text
+    some_text_rendering_2 render_per_tribe_text draw_info_panel'''.split()
+ENCYCLOPAEDIA, GAME_MENU = 0x45E730, 0x4581C0
+FINE_LAND = 0x80000000  # bit of level_flags_2, the option "Landscape Detail"
 LAND = 'draw_land', 'draw_sky'  # not needed to play turns
 KEYS = {name: code for code, name in enumerate(
     'none esc 1 2 3 4 5 6 7 8 9 0 - = backspace tab q w e r t y u i o p [ ] enter ctrl a s d f g h j k l ; \' ` '
@@ -126,7 +144,28 @@ class Picture:
             tables = struct.unpack('<3I', self.o.read(cpu.reg_read(UC_X86_REG_EAX), 12))
             mixed = [self.o.u8(mixed + 256 * (i | 15)) for i in range(256)]
             self.display.number_colours(self.o.read(palette, 1024), *tables, mixed=mixed)
-        for at, hook in (FUNCTION['copy_palette_2'], at_entry), (0x42FE6C, simple_table), (0x476906, sprite_tables):
+        def sky(cpu, *_):
+            source, rounded = struct.unpack('<2I', self.o.read(cpu.reg_read(UC_X86_REG_ESP) + 4, 8))
+            if self.o.u32(source + 32) >= 24:
+                self.display.keep_colours(source, rounded)
+
+        def row(cpu, at, *_):
+            """A row of the water or of a model's tile. Bytes with opacity get their colour from a table."""
+            stack = cpu.reg_read(UC_X86_REG_ESP)
+            back, source, out, layout, palette, count, *more = struct.unpack('<8I', self.o.read(stack, 32))
+            data = np.frombuffer(self.o.read(source, count), np.uint8).astype(np.uint16)
+            opacity, empty = np.where(data == more[0], 0, 15), True
+            palette = self.o.read(palette, 1024)
+            if at == FUNCTION['convert_al_texture_row']:
+                opacity, data = data & 15, [self.o.u8(more[0] + 256 * (int(v) | 15)) if v & 15 else 0 for v in data]
+                empty = max(palette[:3]) < 16  # else the clear parts have the colour 0 of the palette
+            kind = '4444' if self.o.u32(layout + 0x18) else '565'
+            self.display.write_numbers(out, kind, data, opacity, palette, empty)
+            cpu.reg_write(UC_X86_REG_ESP, stack + 4)
+            cpu.reg_write(UC_X86_REG_EIP, back)
+        for at, hook in ((FUNCTION['copy_palette_2'], at_entry), (0x42FE6C, simple_table), (0x476906, sprite_tables),
+                         (0x4306C4, sky), (FUNCTION['convert_texture_row'], row),
+                         (FUNCTION['convert_al_texture_row'], row)):
             self.o.cpu.hook_add(UC_HOOK_CODE, hook, begin=at, end=at)
 
     def answer(self, function, value, pop=0, when=lambda: True):
@@ -227,7 +266,7 @@ class Picture:
             raise SystemExit(f'the original has no size {self.resolution}, only up to 1600 x 1200')
         o.set_u8(address('screen_resolution_index'), modes.index(wanted))
         o.set_u16(address('level_number'), number)
-        o.call(FUNCTION['start_single_level'])
+        o.call(FUNCTION['start_tutorial_from_menu' if number == 79 else 'start_single_level'])
         while o.u8(address('interface_state')) != 2 or o.u8(address('interface_state_3')) != 3:
             self.frame()
 
@@ -247,22 +286,69 @@ class Picture:
             elif locked & 0xC0 and not box:
                 self.key('space')
 
+    def detail(self, pixels):
+        """Land with 16 or 32 pixels per cell. The game chooses 32 when it first starts on a fast computer."""
+        flags = self.o.u32(address('level_flags_2')) & ~FINE_LAND
+        self.o.set_u32(address('level_flags_2'), flags | (FINE_LAND if pixels == 32 else 0))
+        self.call('alloc_landscape_related_array', 1)
+        self.call('d3d_destroy_res')
+
     def look(self, x, y, angle=0):
         """Put the camera at a map place (0 to 65535), facing an angle (0 to 2047)."""
         self.o.write(place := self.o.allocate(4), struct.pack('<2H', x, y))
         self.call('request_camera_focus', place, angle, 1)
 
-    def goto(self, kind, model, number=1, angle=0):
-        """Look at an own person, building or vehicle, or at scenery, by its model and which one of them.
-        It then stands at 370, 250 of a 640 x 480 picture."""
+    def objects(self, kind, model, tribe=None):
+        """Addresses of all objects of a class and model."""
         wanted = OBJECT_CLASSES.index(kind), model
         for at in struct.unpack('<2000I', self.o.read(address('object_by_id'), 8000)):
-            if at and (self.o.u8(at + 0x2A), self.o.u8(at + 0x2B)) == wanted and (
-                    kind == 'scenery' or self.o.u8(at + 0x2F) == 0):
-                number -= 1
-                if not number:
-                    return self.look(*struct.unpack('<2H', self.o.read(at + 0x3D, 4)), angle)
-        raise SystemExit(f'there is no such {kind}')
+            if at and (self.o.u8(at + 0x2A), self.o.u8(at + 0x2B)) == wanted and tribe in (None, self.o.u8(at + 0x2F)):
+                yield at
+
+    def goto(self, kind, model, number=1, angle=0, tribe=0):
+        """Look at an own person, building or vehicle, or at anything else, by its model and which one of them.
+        It then stands at 370, 250 of a 640 x 480 picture."""
+        found = list(self.objects(kind, model, tribe if kind in ('person', 'building', 'vehicle') else None))
+        if len(found) < number:
+            raise SystemExit(f'there are only {len(found)} of {kind} {model}')
+        self.look(*struct.unpack('<2H', self.o.read(found[number - 1] + 0x3D, 4)), angle)
+
+    def wait(self, kind, model, limit=300):
+        """Play turns until there is such an object, for example the effect of a spell."""
+        while not any(self.objects(kind, model)):
+            if not (limit := limit - 1):
+                raise SystemExit(f'no {kind} {model} came')
+            self.turns(1)
+
+    def built(self, model, stage, limit=8000):
+        """Play until an own building is at a stage. In short steps, because a stage may last only one turn."""
+        self.turning = True
+        while not any(self.o.u8(at + offset('building', 'stage')) == stage for at in self.objects('building', model, 0)):
+            if not (limit := limit - 1):
+                raise SystemExit(f'no building {model} came to stage {stage}')
+            self.frame()
+        self.turning = False
+
+    def _beside(self, right, away):
+        """Map place some cells beside the middle of the picture."""
+        x, y, angle = (self.o.u16(address('game_state') + offset('game_state', 'tribes') + offset('tribe', field))
+                       for field in ('camera_x', 'camera_y', 'camera_angle'))
+        cos, sin = (512 * f(angle * math.pi / 1024) for f in (math.cos, math.sin))
+        return [int(v) & 0xFFFF for v in (x + right * cos + away * sin, y - right * sin + away * cos)]
+
+    def cast(self, spell, right=0, away=0):
+        """Cast a spell at the middle of the picture, or some cells beside it. The Shaman gets a shot for it."""
+        (x, y), (camera_x, camera_y) = self._beside(right, away), self._beside(0, 0)
+        self.o.set_u8(locate(f'game_state.profiles[0].spell_stock[{spell}]')[0], 1)
+        self.order(0x51, spell << 27 | camera_y >> 8 << 8 | camera_x >> 8, y << 16 | x)
+
+    def create(self, kind, model, right=0, away=0, tribe=0, count=1):
+        """Put people or things of a tribe on the map, with the game's own function for it."""
+        for i in range(count):
+            x, y = self._beside(right + i % 5 * .4, away + i // 5 * .4)
+            height = self.o.call(FUNCTION['calc_point_height'], x, y)
+            self.o.write(place := self.o.allocate(8), struct.pack('<3H', x, y, height & 0xFFFF))
+            self.call('create_object', OBJECT_CLASSES.index(kind), model, tribe, place)
 
     def order(self, kind, a=0, b=0):
         """Give an order through the game's own queue, as judge/original.py does."""
@@ -278,10 +364,15 @@ class Picture:
         at, kind = locate(path)
         self.o.write(at, (value & (1 << 8 * size(kind)) - 1).to_bytes(size(kind), 'little'))
 
+    def bits(self, name, value):
+        self.o.set_u32(address(name), self.o.u32(address(name)) | value)
+
     # Result ------------------------------------------------------------------
     def save(self, path):
         path = Path(path)
         running = self.o.u8(address('interface_state')) == 2
+        if running:
+            copy(lambda: self.save_world(path.with_suffix('.world.png')))
         remember = lambda *_: path.with_suffix('.memory').write_bytes(self.memory())
         watch = self.o.cpu.hook_add(UC_HOOK_CODE, remember, begin=DRAW, end=DRAW) if running else remember()
         self.display.recording = True
@@ -291,6 +382,16 @@ class Picture:
             self.o.cpu.hook_del(watch)
         Image.fromarray(self.display.shown).save(path)
         path.with_suffix('.json').write_text(self.describe(items))
+
+    def save_world(self, path):
+        """The same picture without the interface, and with every land tile finished."""
+        for function in (*map(FUNCTION.get, INTERFACE), ENCYCLOPAEDIA, GAME_MENU):
+            self.answer(function, 0)
+        self.o.cpu.ctl_flush_tb()
+        self.o.set_u32(address('rebuild_all_near_tiles'), 1)
+        self.display.pointer, self.display.recording = False, True
+        self.frame()
+        Image.fromarray(self.display.shown).save(path)
 
     def memory(self):
         """All pages with something in them, joined where they touch."""
@@ -550,10 +651,12 @@ def locate(path):
 
 
 def number_or_text(word):
-    try:
-        return int(word, 0)
-    except ValueError:
-        return word
+    for kind in (lambda text: int(text, 0)), float:
+        try:
+            return kind(word)
+        except ValueError:
+            pass
+    return word
 
 
 def tidy(value):
@@ -565,109 +668,10 @@ def shade(argb):
     return dict(colour=f'#{argb & 0xFFFFFF:06x}', opacity=round((argb >> 24) / 255, 3))
 
 
-# name | starts from | steps | what it shows. Without the last it is only a start for others.
-SCENES = """
-title | | frames 4 | Title page with the legal text, before the main menu
-menu | | menu |
-main-menu | menu | point 320 212; frames 3 | Main menu, pointer on Load Game
-new-game-question | menu | click 320 152; point 330 350; frames 3 | Question before the first game, pointer on Yes
-load-empty | menu | menu 3; point 560 440; frames 3 | Load page without saved games
-options-game | menu | menu 13; point 560 300; frames 3 | Options, page Game
-options-sound | options-game | click 320 434; point 320 217; frames 3 | Options, page Sound, pointer on a slider
-options-graphics | options-game | click 440 434; point 560 300; frames 3 | Options, page Graphics
-level-list | menu | menu 15; point 200 255; frames 3 | List of single levels, pointer on a row
-multiplayer | menu | menu 4; point 560 300; frames 3 | Multiplayer page without services
-quit-question | menu | menu 1; point 320 204; frames 3 | Quit question, pointer on Yes
-credits | menu | call set_interface_state_2_3 12; frames 100 | Credits, scrolling
-star-map | menu | call start_campaign; frames 400; point 500 300; frames 2 | Star map of a new campaign, camera has arrived
-star-map-tooltip | star-map | point 41 448; frames 30 | Star map, pointer on the first world, tooltip
-star-map-menu | star-map | key esc; frames 25; point 320 180; frames 3 | Menu over the star map
-star-map-launch | star-map | click 598 448; frames 28 | Start pressed, the camera flies to the world
-star-map-won | menu | call start_campaign; frames 3; set campaign_record[96] 5; set campaign_record[260] 5; set campaign_record[424] 5; set campaign_record[588] 4; frames 5; key right; frames 400 | Star map, three worlds won, the fourth open
-world-start | | mission 1; set tooltip_delay 2; frames 3 | First picture of mission 1: globe, panel, note about the flight
-globe-morph | world-start | turns 5; key space; frames 2 | The globe has rolled out flat
-globe-lands | globe-morph | frames 14 | The view tilts down to the ground
-tab-falls | globe-lands | until message_count 1; frames 5 | A new message tab falls down the left edge
-box-opens | tab-falls | until message_box_state 3; frames 1 | Message box grows out of its tab
-box | box-opens | until message_box_state 2; frames 2 | Message box, button OK
-box-button | box | point 232 148; frames 3 | Message box, pointer on OK
-m1 | | mission 1; set tooltip_delay 2; intro; point 600 100; frames 3 | Mission 1 after its opening
-tooltip-tree | m1 | point 480 340; frames 8 | Tree: tooltip and info panel with its wood
-panel-hut | m1 | click 345 380 right; frames 8 | Hut: tooltip and info panel
-panel-brave | m1 | click 420 214 right; frames 8 | Brave: tooltip and info panel
-panel-shaman | m1 | click 387 214 right; frames 8 | Shaman: tooltip and info panel
-tooltip-ground | m1 | point 300 240; frames 8 | Ground with a name: reincarnation site
-hud-building-tooltip | m1 | key insert; point 16 230; frames 8 | Panel Buildings, pointer on Hut, tooltip
-hud-building-held | hud-building-tooltip | press mouse_left; frames 2 | Hut button held down
-build-preview | hud-building-tooltip | key mouse_left 2; point 140 330; frames 5 | Hut in hand over free ground
-build-blocked | build-preview | point 180 300; frames 5 | Hut in hand over a place that does not allow it
-build-plan | build-preview | key mouse_left 2; frames 2; key mouse_right 2; point 130 325; frames 10 | Placed plan with tooltip and info panel
-build-site | build-plan | point 600 100; turns 428; goto building 1 1; frames 1; point 376 206; frames 6 | Building under construction with its info panel
-spell-tooltip | m1 | point 48 455; frames 8 | Pointer on the Blast button, tooltip, spell range on the ground
-spell-cursor | spell-tooltip | key mouse_left 2; point 300 300; frames 3 | Blast in hand
-select-one | m1 | click 420 214; frames 4 | One brave selected, pointer still on him
-order-cursor | select-one | point 480 270; frames 5 | Pointer for an order with the number of people
-order-hut | select-one | point 345 380; frames 8 | Pointer on a hut with people selected
-order-planned | order-cursor | press ctrl; frames 2; key mouse_left 2; point 300 300; frames 5 | A planned order: pointer counts it
-select-box | m1 | point 250 290; frames 2; press mouse_left; frames 2; point 330 250; frames 2; point 480 190; frames 3 | Selection box while it is dragged
-select-all | select-box | release mouse_left; frames 8 | People selected by the box
-group-number | select-all | key shift+1; frames 3; key 1; call process_cmd 0xB7 0 0; frames 3 | Group 1 stored and picked. The small numbers over the people show only with a cheat key
-worship | select-all | goto scenery 9 2; point 370 200; frames 4; key mouse_left 2; frames 5; turns 250; frames 3 | Stone Head at work: info panel, order pointer
-reward | worship | turns 250; frames 2 | Reward of the Stone Head grows on the screen
-reward-lands | reward | frames 16 | The reward flies to its button
-panel-stone-head | m1 | goto scenery 9; point 370 200; frames 8 | Stone Head: tooltip and info panel
-follow-shaman | m1 | click 47 130 right; frames 30 | Camera after a right click on the portrait
-view-near | m1 | key =; frames 40 | View preset near
-view-high | m1 | key -; frames 40 | View preset high
-encyclopaedia | m1 | key f1; frames 3 | Encyclopaedia, start page
-encyclopaedia-topic | encyclopaedia | click 175 128; frames 4; click 406 98; frames 4 | Encyclopaedia, a building page with its picture
-encyclopaedia-scrolled | encyclopaedia-topic | point 613 193; frames 2; press mouse_left; frames 12 | Encyclopaedia, text scrolled, lower arrow held
-help-pointer | m1 | click 69 119; point 345 380; frames 5 | Pointer that asks for help
-statistics | m1 | key s; frames 3 | Statistics during a mission
-paused | m1 | key p; frames 3 | Paused
-game-menu | m1 | key esc; frames 30; point 320 180; frames 3 | Menu over the game
-game-menu-options | game-menu | click 320 263; point 560 330; frames 3 | Options over the game
-game-menu-save | game-menu | click 320 233; frames 5 | Save page
-game-menu-restart | game-menu | click 320 293; frames 5 | Question before a restart
-game-menu-quit | game-menu | click 320 323; frames 5 | Question before leaving the game
-save-name | game-menu-save | click 200 173; frames 4; key a; key b; key c; frames 3 | Name of a saved game is typed
-quick-save-question | m1 | key f9; frames 9 | Question before a quick save
-quick-saved | quick-save-question | key y; frames 6 | Note after a quick save
-won | m1 | set game_state.tribes[0].flags 0x40000; turns 40; until draw_mode 0; frames 50 | Mission won: the camera has arrived. The note at the bottom blinks
-won-statistics | won | key space; frames 8 | Result with statistics
-lost-statistics | m1 | set game_state.tribes[0].flags 0x20000; turns 60; key space; frames 8 | Result of a lost mission
-m10 | | mission 10; set tooltip_delay 2; intro; point 600 100; frames 3 | Mission 10: tribe with several classes, warm sky, objective tab
-tab-tooltip | m10 | point 115 466; frames 8 | Tooltip of a message tab
-objective-box | m10 | click 115 466; until message_box_state 2; frames 2 | Objective, longer box with its buttons
-box-save | m10 | set messages[0].flags 0x120011; until message_box_state 2; frames 2 | Box with OK, Save and Menu, as at the end of the tutorial
-all-tabs | m10 | call add_message 1; call add_message 3; call add_message 4; call add_message 5; call add_message 6; call add_message 7; call add_message 8; call add_message 9; frames 120 | Every kind of message tab in one pile
-hud-buildings | m10 | key insert; frames 3 | Panel Buildings with most buttons
-hud-followers | m10 | key pageup; frames 3 | Panel Followers
-hud-followers-tooltip | hud-followers | point 24 260; frames 8 | Panel Followers, tooltip of a cell
-hud-spells-all | m10 | set game_state.profiles[0].spells -1; set game_state.profiles[0].spell_stock[3] 2; set game_state.profiles[0].spell_stock[4] 0x20; set game_state.profiles[0].spell_stock[5] 0x11; click 80 410 right; point 600 100; frames 3 | Every spell known, with shots and gifts, one paused
-panel-temple | m10 | goto building 5; click 370 200 right; frames 12 | Temple: info panel
-panel-firewarriors | m10 | goto building 8; click 370 200 right; frames 12 | Firewarrior training hut: info panel
-panel-tower | m10 | goto building 4; click 370 200 right; frames 12 | Tower: info panel
-panel-boat-hut | m10 | goto building 13; click 370 200 right; frames 12 | Boat hut: info panel
-panel-boat | m10 | goto vehicle 1; click 372 245 right; frames 12 | Boat: info panel with free places
-m15 | | mission 15; set tooltip_delay 2; intro; frames 2 | Mission 15: countdown, Vault, dark sky
-followers-picked | m15 | key pageup; frames 3; point 24 262; frames 2; press shift; frames 2; key mouse_left 2; release shift; frames 3 | All idle braves picked in the panel Followers
-order-train | followers-picked | goto building 7; point 340 235; frames 8 | Pointer on the Warrior training hut with people selected
-training | order-train | key mouse_left 2; frames 3; point 200 400; turns 100; frames 3 | Hut that trains: its info panel opens by itself
-world-view | m10 | key enter; frames 60 | World view of a settled world
-fog | | mission 9; intro; point 600 100; frames 3 | Mission with fog of war: see the small map
-three-enemies | | mission 16; intro; point 600 100; frames 3 | Three enemy tribes, desert
-night | | mission 20; intro; point 600 100; frames 3 | Dark land
-size-800 | | size 800 600; mission 10; intro; frames 3 | 800 x 600
-size-1024 | | size 1024 768; mission 10; intro; frames 3 | 1024 x 768
-size-1280 | | size 1280 1024; mission 10; intro; frames 3 | 1280 x 1024
-size-1600 | | size 1600 1200; mission 10; intro; frames 3 | 1600 x 1200, the largest size of the original
-size-1024-box | size-1024 | click 185 748; until message_box_state 2; frames 2 | Message box at 1024 x 768
-"""
-
-
+@cache
 def scenes():
-    rows = [[part.strip() for part in line.split('|')] for line in SCENES.strip().splitlines()]
+    lines = Path(__file__).with_name('scenes.txt').read_text().splitlines()
+    rows = [[part.strip() for part in line.split('|')] for line in lines if line and line[0] != '#']
     return {name: (start, steps, text) for name, start, steps, text in rows}
 
 
@@ -676,24 +680,30 @@ def all_steps(name):
     return f'{all_steps(start)}; {steps}' if start else steps
 
 
+def copy(work):
+    """Do something in a copy of this process, so that nothing here changes."""
+    if os.fork():
+        os.wait()
+        return
+    try:
+        work()
+    except (Exception, SystemExit) as error:
+        print(f'failed: {error!r}', flush=True)
+    os._exit(0)
+
+
 def make_all(picture, folder, only):
     """Take every picture of the list. A scene goes on in a copy of the process that made its start, and a
     picture is taken in yet another copy, so the steps in the index give exactly the same picture."""
     table = scenes()
-    wanted = {name for name in table if not only or any(name.startswith(start) for start in only)}
+    wanted = set() if only else set(table)
+    for pattern in only:
+        if not (found := {name for name in table if fnmatch(name, pattern)}):
+            raise SystemExit(f'no scene {pattern}')
+        wanted |= found
     for name in list(wanted):
         while name := table[name][0]:
             wanted.add(name)
-
-    def copy(work):
-        if os.fork():
-            os.wait()
-            return
-        try:
-            work()
-        except (Exception, SystemExit) as error:
-            print(f'failed: {error!r}', flush=True)
-        os._exit(0)
 
     def go_on(name, steps, text):
         picture.do(steps)
@@ -712,7 +722,8 @@ def make_all(picture, folder, only):
 def write_index(folder):
     lines = ['# Pictures the original draws itself', '',
              'Made with `judge/picture.py`, which also explains the steps. Next to each `name.png` lies `name.json`,',
-             'the list of what was drawn. Original artwork: do not commit these files.', '',
+             'the list of what was drawn, `name.memory`, and for missions `name.world.png`, without the interface.',
+             'Original artwork: do not commit these files.', '',
              '| Picture | Shows | Steps |', '| --- | --- | --- |']
     lines += [f'| {name} | {text} | `{all_steps(name)}` |' for name, (_, _, text) in scenes().items()
               if (folder / f'{name}.png').exists()]
@@ -727,7 +738,7 @@ def main():
     parser.add_argument('--size', type=int, nargs=2, default=(640, 480))
     parser.add_argument('--rounded', action='store_true', help='colours rounded to 16 bits, as on a card of 1998')
     parser.add_argument('--all', type=Path, metavar='FOLDER', help='take every picture of the list below')
-    parser.add_argument('--only', nargs='*', default=(), metavar='NAME', help='with --all: only names that start so')
+    parser.add_argument('--only', nargs='*', default=(), metavar='NAME', help="with --all: only these, such as m1 'spell-*'")
     options = parser.parse_args()
     picture = Picture(options.game, *options.size, not options.rounded)
     if options.all:
