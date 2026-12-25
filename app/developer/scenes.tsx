@@ -47,7 +47,9 @@ const boxOf = ({ x, y, width = 0, height = 0, radius, box }: Drawn): Box | undef
 }
 const inBox = (box: Box | undefined, { x, y }: Point) =>
   box !== undefined && x >= box[0] && x < box[2] && y >= box[1] && y < box[3]
-/** Triangles count only where they are, not in their whole box. */
+/** Triangles that were joined have only a box round all of them. */
+const isJoined = ({ kind, points }: Drawn) => kind === 'triangles' && !points
+/** Other triangles count only where they are. */
 const inPoints = ({ points }: Drawn, { x, y }: Point) => {
   const sides = points?.map(([ax, ay], i) => {
     const [bx, by] = points[(i + 1) % points.length]!
@@ -86,7 +88,7 @@ function Scenes() {
   useEffect(() => {
     let old = false
     void fetch(`reference/${name}.json`)
-      .then(file => file.json())
+      .then(file => (file.headers.get('content-type')?.includes('json') ? file.json() : undefined))
       .then(list => old || setDraws(list))
     return () => void (old = true)
   }, [name])
@@ -96,7 +98,8 @@ function Scenes() {
     () =>
       (draws?.draws ?? [])
         .filter(item => inBox(boxOf(item), pointer) && inPoints(item, pointer))
-        .toReversed(),
+        .toReversed()
+        .toSorted((a, b) => Number(isJoined(a)) - Number(isJoined(b))),
     [draws, pointer]
   )
   const move = (event: PointerEvent<HTMLElement>) => {
@@ -163,7 +166,7 @@ function Scenes() {
             <iframe
               key={`${name} ${look} ${world}`}
               title="ours"
-              src={`./?scene=${name}&${look}`}
+              src={`./?scene=${name}&${look}${name.endsWith('-16') ? '&tile=16' : ''}`}
               style={{
                 width,
                 height,
@@ -209,11 +212,13 @@ function Scenes() {
       </section>
       <aside>
         <p>
-          {pointer.x}, {pointer.y}: {under.length} things, the topmost first
+          {pointer.x}, {pointer.y}: {under.length} things, the topmost first, then those that may be
+          here
         </p>
         {under.slice(0, 40).map(({ kind, by, ...more }, i) => (
           <pre key={i}>
             <b>{kind}</b> by {by}
+            {isJoined(under[i]!) && ', somewhere in this box'}
             {'\n'}
             {Object.entries(more)
               .map(([key, value]) => `${key} ${JSON.stringify(value)}`)
