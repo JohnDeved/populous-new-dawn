@@ -1,4 +1,5 @@
 import type { Game } from '../../game/game.ts'
+import type { Records } from '../../game/names.ts'
 import type { Moment } from '../parts.ts'
 import { type Banks, EFFECTS, offsets } from './banks.ts'
 import type { Colours } from './colours.ts'
@@ -68,7 +69,7 @@ const HEADS: Record<number, number> = { 1: 0x7b, 2: 0x7c, 4: 0x7a, 5: 0x7b }
 
 /** Opacity of what the player sees though it is invisible, and of triangles then. */
 const [GHOST, GHOST_TRIANGLE] = [85 / 255, 128 / 255]
-/** Corners of a circle. */
+/** Points of a circle. */
 const STEPS = 32
 /** Radius around enemy Towers, and how far a Preacher on a Tower reaches, in units of the map. */
 const [ENEMY_VIEW, PREACHES] = [0x400, 0x500]
@@ -89,10 +90,15 @@ export class Marks {
   private readonly flat: Flat
   private readonly exact: boolean
   private readonly at
-  /** By model: colour of creatures, which scenery is a tree, and which vehicle a boat. */
+  /**
+   * By model: colour of creatures, which scenery is a tree, which vehicle a boat, and which spell
+   * shows how far it reaches.
+   */
   private creatures: number[] = []
   private trees: boolean[] = []
   private boats: boolean[] = []
+  private ringed: boolean[] = []
+  private tribes: Records['tribe'][] = []
   /** For people on a Tower. */
   private places = 0
   /** The marks as they are found: kind, address of the object, place on the screen. */
@@ -105,6 +111,10 @@ export class Marks {
   private readonly standing = new Uint8Array(2048)
   private turnPart = 1
   private pulse = 0
+  /** The points of a circle on the screen, and which of them are on the globe. */
+  private readonly pointX = new Float32Array(STEPS + 1)
+  private readonly pointY = new Float32Array(STEPS + 1)
+  private readonly shown = new Uint8Array(STEPS + 1)
   /** Place of an object, found by `locate`. */
   private x = 0
   private y = 0
@@ -141,6 +151,8 @@ export class Marks {
     this.boats = game
       .list('unit_type_array_vehicle', 'unit_type_vehicle')
       .map(type => !(type.flags & FLIES))
+    this.ringed = game.list('spell_table', 'spell_type').map(type => !(type.flags2 & NO_RING))
+    this.tribes = [0, 1, 2, 3].map(number => game.tribe(number))
     this.places = game.list('unit_type_array_building', 'unit_type_building')[TOWER]!.slots
   }
 
@@ -161,7 +173,7 @@ export class Marks {
     const { data } = game.rules
     const { player_tribe: own, pointer_tool, selected_spell, pointed_spell } = game.globals
     for (let number = 0; number < 4; number++) {
-      const tribe = game.tribe(number)
+      const tribe = this.tribes[number]!
       if (!tribe.active) continue
       let tower = tribe.buildings
       for (; tower; tower = data.getUint32(tower + at.next_in_list, true)) {
@@ -172,10 +184,9 @@ export class Marks {
         else if (this.seen(x, y)) this.circle(x, y, ENEMY_VIEW, number)
       }
     }
-    const { shaman } = game.player
+    const { shaman } = this.tribes[own]!
     const spell = pointer_tool === SPELL ? selected_spell : pointed_spell
-    if (!shaman || !spell) return
-    if (game.list('spell_table', 'spell_type')[spell]!.flags2 & NO_RING) return
+    if (!shaman || !spell || !this.ringed[spell]) return
     this.locate(shaman)
     const range = game.rules.call('spell_range', shaman, own, spell)
     const angle = (this.pulse * Math.PI) / 1024
@@ -193,54 +204,47 @@ export class Marks {
     if (model === FIREWARRIOR) this.ring(x, y, rules.call('firewarrior_range', person) << 8, own, 1)
   }
 
+  /** A filled circle in the colour of a tribe. */
   private circle(x: number, y: number, radius: number, tribe: number): void {
-    const { disc, flat } = this
+    const { disc, flat, pointX, pointY, shown } = this
     const number = this.tint(tribe)
     const colour = this.mixed(number)
+    this.trace(x, y, radius)
     const { x: middleX, y: middleY } = disc.locate(x, y)
     const inside = disc.shows(x, y)
-    this.onCircle(x, y, radius, 0)
-    let { x: fromX, y: fromY } = disc.locate(this.x, this.y)
-    let before = disc.shows(this.x, this.y)
-    for (let i = 1; i <= STEPS; i++) {
-      this.onCircle(x, y, radius, i)
-      const { x: toX, y: toY } = disc.locate(this.x, this.y)
-      const now = disc.shows(this.x, this.y)
+    for (let i = 0; i < STEPS; i++) {
+      const [ax, ay, bx, by] = [pointX[i]!, pointY[i]!, pointX[i + 1]!, pointY[i + 1]!]
       // Beyond the edge it folds back
-      const front = (toX - fromX) * (middleY - toY) <= (toY - fromY) * (middleX - toX)
-      if (front && (inside || before || now)) {
-        flat.triangle(middleX, middleY, fromX, fromY, toX, toY, colour, opacityOf(number))
-      }
-      fromX = toX
-      fromY = toY
-      before = now
+      const front = (bx - ax) * (middleY - by) <= (by - ay) * (middleX - bx)
+      if (front && (inside || shown[i] || shown[i + 1]))
+        flat.triangle(middleX, middleY, ax, ay, bx, by, colour, opacityOf(number))
     }
   }
 
   private ring(x: number, y: number, radius: number, tribe: number, opacity: number): void {
-    const { disc, game } = this
-    const { rules } = game
-    const colour = this.colour(rules.bytes[game.globals.tribe_icon_offset - 2 + 4 * tribe]!)
-    this.onCircle(x, y, radius, 0)
-    let { x: fromX, y: fromY } = disc.locate(this.x, this.y)
-    let before = disc.shows(this.x, this.y)
-    for (let i = 1; i <= STEPS; i++) {
-      this.onCircle(x, y, radius, i)
-      const { x: toX, y: toY } = disc.locate(this.x, this.y)
-      const now = disc.shows(this.x, this.y)
-      if (before || now) this.line(fromX, fromY, toX, toY, 2, colour, opacity)
-      fromX = toX
-      fromY = toY
-      before = now
+    const { game, pointX, pointY, shown } = this
+    const colour = this.colour(game.rules.bytes[game.globals.tribe_icon_offset - 2 + 4 * tribe]!)
+    this.trace(x, y, radius)
+    for (let i = 0; i < STEPS; i++) {
+      if (!shown[i] && !shown[i + 1]) continue
+      this.line(pointX[i]!, pointY[i]!, pointX[i + 1]!, pointY[i + 1]!, 2, colour, opacity)
     }
   }
 
-  /** A point of a circle on the map, from the original's table (0049bb20). */
-  private onCircle(x: number, y: number, radius: number, step: number): void {
-    const { rules, globals } = this.game
-    const angle = 4 * (((step % STEPS) * 2048) / STEPS)
-    this.x = x + Math.floor((rules.data.getInt32(globals.maybe_cos + angle, true) * radius) / 65536)
-    this.y = y + Math.floor((rules.data.getInt32(globals.maybe_sin + angle, true) * radius) / 65536)
+  /** The points of a circle on the map, with the original's table (0049bb20). */
+  private trace(x: number, y: number, radius: number): void {
+    const { disc, game } = this
+    const { data } = game.rules
+    const { maybe_sin, maybe_cos } = game.globals
+    for (let i = 0; i <= STEPS; i++) {
+      const angle = 4 * (((i % STEPS) * 2048) / STEPS)
+      const toX = x + Math.floor((data.getInt32(maybe_cos + angle, true) * radius) / 65536)
+      const toY = y + Math.floor((data.getInt32(maybe_sin + angle, true) * radius) / 65536)
+      const { x: right, y: down } = disc.locate(toX, toY)
+      this.pointX[i] = right
+      this.pointY[i] = down
+      this.shown[i] = Number(disc.shows(toX, toY))
+    }
   }
 
   /** The cells of the disc, row by row: ground under buildings, and what stands there. */
