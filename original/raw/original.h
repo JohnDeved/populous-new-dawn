@@ -17,6 +17,8 @@ typedef uint32_t wint_t;
 #define false 0
 #define PART(x, at, n) (*(P##n *)((uint8_t *)&(x) + (at)))
 typedef uint8_t P1; typedef uint16_t P2; typedef uint32_t P4;
+/* Windows' clock, through the program's own import table */
+#define timeGetTime() ((*(uint32_t (__attribute__((stdcall)) **)(void))0xd0c8f4)())
 #define PARTF(x, at) (*(float *)((uint8_t *)&(x) + (at)))
 #define CONCAT11(h, l) ((uint16_t)((uint16_t)(uint8_t)(h) << 8 | (uint8_t)(l)))
 #define CONCAT12(h, l) ((uint32_t)(uint8_t)(h) << 16 | (uint16_t)(l))
@@ -7391,7 +7393,6 @@ void clear_resolution_related(void);
 uint FUN_004b2670(void);
 void FUN_0047aaa0(void);
 void no_file_message(void);
-DWORD timeGetTime(void);
 void clear_staged_packets(void);
 void show_status_text(wchar16 *param_1,ushort param_2,char param_3,byte param_4);
 void set_global_resources(char param_1);

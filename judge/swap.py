@@ -24,6 +24,8 @@ CODE, CODE_SIZE = 0x04000000, 0x400000
 ROUTES, ROUTE, ROUTE_COUNT = (offset('game_state', 'routes'), size('route'), 401)
 FAILED_ROUTES = offset('game_state', 'failed_routes')
 SEARCH_ROUTE = 0x9557CC - STATE  # a route being built
+PATH_WRAPS = 0x651370 - STATE  # eight goals of a path search, outside the state
+ORDERS, ORDER = offset('game_state', 'orders'), size('order')
 
 
 def load(game, number):
@@ -43,8 +45,12 @@ def patch(mission, at, code):
     mission.o.cpu.ctl_remove_cache(at, at + len(code))  # the emulator keeps translated code
 
 
-def filler(at):
+def filler(at, state):
     """Bytes the original copies from scratch memory and never reads."""
+    if ORDERS <= at < ORDERS + 800 * ORDER:  # only half of the target of "enter a building" is set
+        return (at - ORDERS) % ORDER in (8, 9) and state[at - (at - ORDERS) % ORDER] == 8
+    if 0 <= at - PATH_WRAPS < 80:
+        return (at - PATH_WRAPS) % 10 in (8, 9)
     if ROUTES <= at < ROUTES + ROUTE_COUNT * ROUTE:
         return (at - ROUTES) % ROUTE in (7, 11)
     if at in (SEARCH_ROUTE + 7, SEARCH_ROUTE + 11):
@@ -55,7 +61,7 @@ def filler(at):
 def difference(expected, actual):
     if expected == actual:
         return None
-    changed = [i for i, (a, b) in enumerate(zip(expected, actual)) if a != b and not filler(i)]
+    changed = [i for i, (a, b) in enumerate(zip(expected, actual)) if a != b and not filler(i, expected)]
     if not changed:
         return None
     at = changed[0]
