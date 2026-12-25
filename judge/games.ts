@@ -11,7 +11,7 @@ import { parseArgs } from 'node:util'
 import { CameraMan } from '../app/controls/camera.ts'
 import { Recorder } from '../app/developer/record.ts'
 import { pack, type Start } from '../app/developer/recording.ts'
-import { BUILDING, distance, PERSON, Person, type Place, SCENERY, VEHICLE } from './person.ts'
+import { BUILDING, distance, PERSON, Person, type Place, PLAN, SCENERY, VEHICLE } from './person.ts'
 import { begin } from './replay.ts'
 
 const { values, positionals } = parseArgs({
@@ -156,6 +156,10 @@ function play(person: Person, say: Say) {
     say('to the boat')
   }
   person.lookAround()
+  const [someone] = near(idle(), home)
+  const [house] = [...person.own(BUILDING), ...person.own(PLAN), ...person.things(BUILDING)]
+  if (someone && house) person.useMouse(someone, house)
+  say('the mouse is tried')
   const cast = new Map<number, number>()
   for (let i = 0; game.state.turn < end; i++) {
     const she = shaman()
