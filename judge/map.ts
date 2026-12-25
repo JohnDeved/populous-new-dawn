@@ -6,13 +6,16 @@
  *     node judge/map.ts m1 fog     scenes whose name starts so
  */
 import { EFFECTS } from '../app/picture/banks.ts'
-import { Dots, even, HEIGHT, WIDTH } from '../app/picture/dots.ts'
+import { Dots, HEIGHT, WIDTH } from '../app/picture/dots.ts'
 import { Flat, PICTURE, PLAIN, rgb, STRIDE } from '../app/picture/flat.ts'
-import { landOf } from '../app/picture/map.ts'
+import { landOf, moved } from '../app/picture/map.ts'
 import { scenes } from './scene.ts'
 
 /** Bytes in a row of the original's picture. */
 const ROW = 256
+
+/** The cell at a pixel of a side. */
+const cells = (pixel: number, size: number) => (pixel * Math.trunc(2 ** 24 / size)) >> 17
 
 let [good, bad, pixels] = [0, 0, 0]
 for (const { name, moment, stage } of scenes(process.argv.slice(2))) {
@@ -26,8 +29,6 @@ for (const { name, moment, stage } of scenes(process.argv.slice(2))) {
   const numbers = new Uint8Array(128 * 128)
   landOf(game, colours, numbers)
   const { x: cameraX, y: cameraY } = moment.camera
-  const cells = (pixel: number, size: number) => (pixel * Math.trunc(2 ** 24 / size)) >> 17
-  const moved = (camera: number, size: number) => (even(camera + 0x8000) * size) >> 8
   for (let y = 0; y < HEIGHT; y++) {
     const row = HEIGHT - 1 - ((y - moved(cameraY, HEIGHT) + 2 * HEIGHT) % HEIGHT)
     for (let x = 0; x < WIDTH; x++) {

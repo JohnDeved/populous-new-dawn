@@ -1,16 +1,16 @@
 // Needs `python original/build.py wasm` and the packs of tools/pack.ts.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isBuilt, isPacked, readPack, readProgram } from '../../game/built.ts'
-import { Clock, SHOW_TURN } from '../../game/clock.ts'
-import { Game } from '../../game/game.ts'
-import { MOUSE } from '../../game/input.ts'
-import { CameraMan } from '../controls/camera.ts'
-import { createFiles } from '../files/files.ts'
-import type { Camera, Moment } from '../parts.ts'
-import { screenOf } from '../screen.ts'
-import { Disc, RADIUS } from './disc.ts'
-import { flatCell } from './globe.ts'
+import { isBuilt, isPacked, readPack, readProgram } from '../game/built.ts'
+import { Clock, SHOW_TURN } from '../game/clock.ts'
+import { Game } from '../game/game.ts'
+import { MOUSE } from '../game/input.ts'
+import { CameraMan } from '../app/controls/camera.ts'
+import { createFiles } from '../app/files/files.ts'
+import type { Camera, Moment } from '../app/parts.ts'
+import { screenOf } from '../app/screen.ts'
+import { Disc, RADIUS } from '../app/picture/disc.ts'
+import { flatCell } from '../app/picture/globe.ts'
 
 const skip = !isBuilt() || !isPacked()
 const GLOBE = 2
