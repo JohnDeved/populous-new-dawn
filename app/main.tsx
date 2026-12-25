@@ -82,13 +82,16 @@ async function start() {
 
   const clock = new Clock()
   let last = performance.now()
+  /** Of the game, in milliseconds. */
+  let time = 0
   const draw = (now: number) => {
     requestAnimationFrame(draw)
-    const dt = Math.min(now - last, LONGEST) / 1000
+    const dt = controls.away ? 0 : Math.min(now - last, LONGEST) / 1000
     last = now
+    time += dt * 1000
     controls.move(dt)
     if (!standing) {
-      for (const due of clock.advance(now, () => game.tickLength)) {
+      for (const due of clock.advance(time, () => game.tickLength)) {
         if (due === SHOW_TURN) {
           for (const part of parts) part.turn?.()
           continue
