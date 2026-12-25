@@ -69,9 +69,13 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 - 1,000 turns of Mission 1 repeat exactly, with and without player orders.
 - A changed byte is found at the right turn, object and field.
 - Animation frames between turns do not affect people or random numbers, in runs without fights or spells.
+- An Earthquake and 20 other effect types run in the judge.
 - All 25 missions load and run 500 turns.
-- None of the 932 game functions reached in a turn calls Windows directly.
-- With the same starting random number, today's remake leaves the original at turn 5 in Mission 1, and at turn 1 in Missions 2, 3, 5 and 6.
+- None of the 930 rule functions reached from the turn function calls Windows directly.
+- Every mission starts from a fixed random number, so each one is fully repeatable.
+- The whole program decompiles with one command: 5,901 functions, about 300,000 lines of C. 1,497 of the functions are game rules. We know what 881 of those do, 92 have an unchecked community name, and 524 are unknown.
+- The names file is `decomp2/names.json`. It is a first version: a spot check found one wrong name, so names are checked against the program when a system is ported.
+- With the same starting random number, the old remake leaves the original at turn 5 in Mission 1, and at turn 1 in Missions 2, 3, 5 and 6.
 
 ### 2. Deep delete
 
