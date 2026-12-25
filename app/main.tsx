@@ -94,6 +94,7 @@ async function start() {
           continue
         }
         camera.before()
+        controls.aim()
         game.tick({ turn: due.turn, controls: () => controls.deliver() })
         camera.after()
         for (const part of parts) part.tick?.(due)
