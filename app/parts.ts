@@ -119,6 +119,8 @@ export interface Interface extends Part {
 export interface Controls extends Part {
   /** W, A, S, D, Q and E have the original's meaning and do not move the camera. Kept in the browser. */
   originalKeys: boolean
+  /** Another window is in front: the game stands still, unless others play too. */
+  readonly away: boolean
   /** The player's hands on the camera, once per picture. */
   move(dt: number): void
   /** Before each tick: tell the rules what is under the pointer, or under a waiting click. */

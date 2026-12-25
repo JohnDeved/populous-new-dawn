@@ -154,6 +154,7 @@ These numbers come from the first trial. What runs now, against recordings of th
 
 - **What the C moves is the same after every tick** (`node judge/camera.ts`): opening, script tours of missions 1 and 4, the second with changes of the zoom, 6 flights, flights broken off by keys, view changes, world view in and out, right click on the globe, following, turning, result, shake and the map edge. 16 recordings, 3,220 pictures: place, angle, all fields of the view and the globe.
 - **The hands** at 40, 60 and 144 pictures per second, worst: the same as in the table, for the middle button 30 units on a way of 1,049, and 2 of 2,048 when turning. All of this is the original's rounding.
+- **Slow drags** differ more, because the original rounds down in each tick: at 5 units of the mouse in a tick it turns by 5 + 2 instead of 5 + 2.97. `judge/hands.test.ts` finds 46 units on a pan of about 1,280 in half a second, and 12 of 2,048 on a turn of 80 units of the mouse. It allows 50 and 14.
 - **Evenness** (`app/controls/camera.test.ts`): at 40, 60, 144 and very uneven pictures the shown speed is constant, also over the map edge, and behind a person at every game speed.
 
 ## 3. The pointer
@@ -375,7 +376,7 @@ W, A, S, D, Q and E move the camera from the start. What the original has on the
 | **R**, for run | scatter | D |
 
 - **For the rules they are the keypad** (8, 2, 4, 6, 7, 9): the same speed, fast with Shift or together with the arrow of the same direction, and they end flights. The arrows always move.
-- **The switch** is `controls.originalKeys`, kept in the browser as `original keys`. With it the six keys are what they were, S and D included. It acts at once. The page of options does not show it yet.
+- **The switch** is `controls.originalKeys`, kept in the browser as `original keys`. If the browser keeps nothing, it lasts until the page closes. With it the six keys are what they were, S and D included. It acts at once. The page of options does not show it yet.
 - **By place or by letter.** Movement, digits, function keys and `.` `\` go by the place on the keyboard. Letters, `+` and `-` go by what the key types, because on a German keyboard Z and `+` lie elsewhere. If the typed letter does nothing, the place decides: on a French keyboard Z lies on the place of W and moves, so the camera place of Z goes to where Z lies on an American one. The same rule serves Greek or Russian keyboards.
 - **Keypad `+` and `-`** are `+` and `-` too. The original wants the row of the digits: there `=` is `+`, because it looks at the key and not at Shift.
 - While a text is typed all keys are letters.
@@ -387,7 +388,7 @@ W, A, S, D, Q and E move the camera from the start. What the original has on the
 | Wheel up, down | one step of `+` or `-` per 30 CSS pixels, a third of a notch of most mice (browser zoom makes notches smaller). Events less than 100 ms apart are one swipe and make one step. Until the running change is half done notches are thrown away. With Ctrl, and for a pinch on a trackpad, which arrives as the same event, the game does nothing: the browser zooms the page |
 | Right mouse drag | turn, 1.59 units per pixel as in 2.3. It starts after 6 pixels, on the land only. Then the release does **not** deselect: the rules hear of it on an empty corner of the control panel. The press still inspects as in the original, but a started drag closes that panel |
 | F | fly to the first selected person, else home |
-| 7 8 9 0 | Firestorm, Earthquake, Tornado, Magical Shield in hand if there is a shot, through the same function as the button (`click_spell_button`) |
+| 7 8 9 0 | Firestorm, Earthquake, Tornado, Magical Shield in hand if there is a shot, through the same function as the button (`click_spell_button`). Not while the left button is held: letting it go would cast the spell. In the original the pointer cannot be on the panel then |
 
 ## 6. Where C ends and TypeScript begins
 
@@ -407,7 +408,7 @@ Rule: C decides **what happens**, also what a key, a click or a held button mean
 - **What is under the pointer** comes from `Picture.pick`, and `Interface.under` adds what the interface knows: entries of info panels, links, rows of menus, and the place in the rules' screen of what stands elsewhere on ours, such as the message box on wide screens.
 - **Place on the rules' screen:** units from the top left. The last pixels are only sent where our own screen ends, or the C would scroll. In the world view the way of the pointer counts from the middle of the window.
 - **Clicks** are picked at once, on the picture that the player sees, and wait with their place for the next tick. Clicks at another place wait for the tick after it, because the C looks at the place at the start of a tick, for example to choose the order. Keys keep their order between the clicks. What goes down stays down for one tick at least: a tap on a trackpad, or a page that draws slowly, brings press and release at once, and then the C would draw its box from where the last one began.
-- **Focus lost:** as in the original's main loop (004a4450): `cancel_pointer_tool` ends a box as if released and puts a building away, then `forget_input` drops all keys, buttons and what waits. A release for each button would be wrong: with people selected it would be an order.
+- **Focus lost:** as in the original's main loop (004a4450): `cancel_pointer_tool` ends a box as if released and puts a building away, then `forget_input` drops all keys, buttons and what waits. A release for each button would be wrong: with people selected it would be an order. The original then stands still, without turns, pictures or sound, until its window is in front again; a network game goes on. `controls.away` says so. `main.tsx` stops the time of the game, and the sound has to be silent as long.
 - **Command** on a Mac is Ctrl. While it is held no key comes up any more, so all others are released.
 - **The player's own hands** on the camera (chapter 2) go in through hooks on `step_camera_input`, `move_camera_forward`, `move_camera_sideways` and `turn_camera` (`plan.md` 5).
 - **The map** moves the pointer to its middle after a click (`move_mouse_pointer`), so holding the button stops there. How a held button goes on from there is in 2.7.
@@ -432,7 +433,8 @@ Rule: C decides **what happens**, also what a key, a click or a held button mean
 - Fullscreen: the screen edge works as in the original. With several monitors the pointer leaves the edge, so offer **pointer lock** in fullscreen with our own cursor. Then the map joystick (2.7) also works exactly.
 - In a window: edge scrolling while the pointer is inside the outermost pixel is hard to hit. Proposal: count the outermost 2 pixels, and stop when the pointer leaves the page.
 - Release outside the window: `mouseup` comes to the window by itself, touch needs pointer capture on press. Lost capture, `blur` or a hidden page ends a drag as if released and puts the building away, as the original does when it loses the window.
-- The browser does not get the context menu, middle-click scrolling, Tab, and the keys of the game. Together with Ctrl or Alt it keeps all but those that mean something there: movement, 1 to 6, Enter, Esc. F5, F11 and F12 are always the browser's.
+- Buttons, links and fields of the page keep their clicks and keys, and without a mission Tab goes through them.
+- The browser does not get the context menu, middle-click scrolling, Tab in a mission, and the keys of the game. Together with Ctrl or Alt it keeps all but those that mean something there: movement, 1 to 6, Enter, Esc. F5, F11 and F12 are always the browser's.
 - **Ctrl+W closes the browser tab and cannot be stopped in a window.** Ctrl is a normal key here (plan orders, add people), and W moves. So the page asks before it closes while a key of the game is down (`beforeunload`). `Keyboard Lock` in fullscreen, which only Chromium has, would stop it; not built. Ctrl + 1 to 6 changes the tab in some browsers for the same reason.
 - On a Mac, Ctrl+click is a right click. Cmd counts as Ctrl.
 - Alt alone opens the browser menu on Windows, so its release is ours.

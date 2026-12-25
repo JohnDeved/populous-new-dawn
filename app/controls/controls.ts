@@ -38,6 +38,10 @@ const READY = 3
 /** The browser's numbers of the mouse buttons. */
 const [FIRST, MIDDLE, SECOND] = [0, 1, 2]
 const BUTTONS = [MOUSE.left, MOUSE.middle, MOUSE.right]
+/** Elements of the page that take keys and clicks themselves. */
+const TAKERS = 'a, button, input, select, textarea'
+/** Bit of `session_flags`: other people play too, so the game never waits. */
+const NETWORK = 8
 
 /** Something that the player did since the last tick. */
 interface Event {
@@ -81,6 +85,8 @@ export function createControls(
   let turns = false
   /** The way of the wheel, the time of its last event, and whether it has made its step. */
   const wheel = { way: 0, time: 0, done: false }
+  /** Another window is in front. */
+  let away = false
   /** By the browser's own key. The page's own way there sets `fullscreenElement`. */
   const fullscreen = matchMedia('(display-mode: fullscreen)')
   /** In order. */
@@ -160,7 +166,7 @@ export function createControls(
       at: { x, y, pointed: look() },
       code,
       down,
-      act: () => interfaces.press(x, y, button, down) || game.mouse(code, down),
+      act: () => game.mouse(code, down),
     })
   }
 
@@ -179,6 +185,7 @@ export function createControls(
 
   /** The window is no longer in front: the original drops everything (004a4450). */
   function forget() {
+    away = true
     keys.forget()
     buttons.clear()
     pressed = undefined
@@ -232,8 +239,9 @@ export function createControls(
     game.action(HOME)
   }
 
-  /** Take a spell in hand, as its button does. */
+  /** Take a spell in hand, as its button does. A held mouse button would cast it when it comes up. */
   function take(spell: number) {
+    if (rules.bytes[states[0]! + MOUSE.left]) return
     const button = rules.call('spell_button', spell)
     if (button && rules.call('spell_button_state', spell) === READY) {
       rules.call('click_spell_button', button)
@@ -244,7 +252,7 @@ export function createControls(
     const { code: place, key: typed, metaKey, ctrlKey, altKey, repeat } = event
     // On a Mac no key comes up again while Command is held
     if (metaKey && typed !== 'Meta') return keys.forget().forEach(code => pushKey(code, false))
-    if (isOn(event, 'input, textarea')) return
+    if (isOn(event)) return
     if (!repeat) {
       const code = keys.press(place, typed)
       if (code !== undefined) pushKey(code, true)
@@ -268,6 +276,7 @@ export function createControls(
     if (keys.anyDown) event.preventDefault()
   })
   addEventListener('blur', forget)
+  addEventListener('focus', () => (away = false))
   addEventListener('contextmenu', event => event.preventDefault())
 
   addEventListener('pointermove', event => {
@@ -290,7 +299,7 @@ export function createControls(
   // A second button makes no pointerdown while the first is held, but a mousedown
   addEventListener('mousedown', event => {
     const { button, shiftKey, ctrlKey, altKey } = event
-    if (!(button in BUTTONS) || isOn(event, 'a, button, input, select')) return
+    if (!(button in BUTTONS) || isOn(event)) return
     // Else the middle button scrolls the page
     if (button === MIDDLE) event.preventDefault()
     buttons.add(button)
@@ -323,7 +332,7 @@ export function createControls(
 
   addEventListener('wheel', ({ deltaY, deltaMode, ctrlKey, timeStamp }) => {
     // With Ctrl, and for a pinch on a trackpad, the browser zooms the page
-    if (!deltaY || ctrlKey || locked()) return
+    if (!deltaY || ctrlKey || away || locked()) return
     const rested = timeStamp - wheel.time > SWIPE
     wheel.time = timeStamp
     if (deltaY * wheel.way < 0 || (wheel.done && rested)) {
@@ -344,6 +353,9 @@ export function createControls(
     },
     set originalKeys(wanted) {
       keys.original = wanted
+    },
+    get away() {
+      return away && !(globals.session_flags & NETWORK)
     },
 
     mission() {
@@ -404,6 +416,5 @@ export function createControls(
 const along = (way: number, last: number, low: number, high: number) =>
   low ? 0 : high ? last : Math.min(Math.max(Math.floor(way), 1), last - 1)
 
-/** The event belongs to such an element of the page, not to the game. */
-const isOn = ({ target }: UIEvent, elements: string) =>
-  target instanceof Element && target.closest(elements) !== null
+/** The event belongs to an element of the page, not to the game. */
+const isOn = ({ target }: UIEvent) => target instanceof Element && target.closest(TAKERS) !== null
