@@ -217,7 +217,7 @@ void step_trigger(T_object *object)
           }
           else if ((object->field_0x6d & 0x40) == 0) {
             if ((((byte)session_flags_2 & 8) == 0) && (cVar10 = add_message(6), cVar10 != -1)) {
-              FUN_00430fc0(cVar10,CONCAT31((int3)((uint)local_18 >> 8),local_18->tribe));
+              set_message_tribe(cVar10,CONCAT31((int3)((uint)local_18 >> 8),local_18->tribe));
               set_message_place(cVar10,&local_2c->x,CONCAT22(extraout_var,local_2c->angle));
             }
             object->field_0x6d = object->field_0x6d | 0x40;

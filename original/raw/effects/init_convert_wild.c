@@ -19,7 +19,7 @@ void init_convert_wild(T_object *param_1)
   }
   iVar1 = play_sound(param_1,0xb4,0);
   if (iVar1 != 0) {
-    FUN_0048a810(iVar1,0);
+    slide_voice(iVar1,0);
   }
   return;
 }

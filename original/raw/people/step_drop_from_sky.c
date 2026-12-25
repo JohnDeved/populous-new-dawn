@@ -103,7 +103,7 @@ LAB_004df62a:
   }
   if (person->model == 7) {
     person->flags4 = person->flags4 | 0x80;
-    uVar5 = select_person_and_crew(person,'\0',0);
+    select_person_and_crew(person,'\0',0);
   }
 LAB_004df660:
   return uVar5 & 0xffffff00;

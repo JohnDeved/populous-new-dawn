@@ -32,13 +32,16 @@ HARDWARE = (
 
 
 class Mission:
-    def __init__(self, game, number):
+    def __init__(self, game, number, started=None):
+        """`started` is called with the emulator when the program is ready to load a mission."""
         self.o = o = Original(game)
         o.call(o.entry, until=0x4A4450)
         for function in HARDWARE:
             o.skip(function)
         o.skip(0x56D200, pop=4)    # Earthquake and Volcano switch the music here
         o.run(0x4A4450, 0x4A4586)  # the program's own startup, up to its main loop
+        if started:
+            started(o)
         o.set_u16(MISSION, number)
         o.call(0x410D00)           # start a single-player mission
         o.call(0x429C70)           # its models, sprites and palettes

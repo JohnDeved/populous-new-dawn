@@ -200,7 +200,7 @@ joined_r0x004c1689:
   bVar7 = object->model;
   if (((sVar3 != player_tribe) && (spell_table[bVar7].announce != 0)) &&
      ((((byte)session_flags_2 & 8) == 0 && (cVar8 = add_message(4), cVar8 != -1)))) {
-    FUN_00430f70(CONCAT13(uStack_3,CONCAT12(sVar3,CONCAT11(bStack_5,cVar8))),(uint)bVar7,
+    set_message_spell(CONCAT13(uStack_3,CONCAT12(sVar3,CONCAT11(bStack_5,cVar8))),(uint)bVar7,
                  CONCAT22(uStack_2,CONCAT11(uStack_3,sVar3)));
     set_message_place(CONCAT13(uStack_3,CONCAT12(sVar3,CONCAT11(bStack_5,cVar8))),&object->x,
                       0xffffffff);

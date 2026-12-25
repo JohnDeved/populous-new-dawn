@@ -15,7 +15,7 @@ bool step_flyby_look_at(void)
   uint dy;
   int frame;
   ushort cell;
-  long double speed;
+  float10 speed;
 
   half = (short)PART(game_state,838524,2) / 2;
   if ((short)PART(game_state,838522,2) < half) {
@@ -27,17 +27,17 @@ bool step_flyby_look_at(void)
           PART(game_state,838662,4) = PART(game_state,838658,4);
         }
         else {
-          PARTF(game_state,838662) = (long double)(half - frame) * PARTF(game_state,838654);
+          PARTF(game_state,838662) = (float10)(half - frame) * PARTF(game_state,838654);
         }
       }
       else {
         PARTF(game_state,838662) =
-             (long double)PARTF(game_state,838650) * (float)frame + PARTF(game_state,838666);
+             (float10)PARTF(game_state,838650) * (float)frame + PARTF(game_state,838666);
       }
-      PARTF(game_state,838662) = (long double)PARTF(game_state,838662) + _DAT_0058f2f0;
+      PARTF(game_state,838662) = (float10)PARTF(game_state,838662) + _DAT_0058f2f0;
     }
     camera_angle = &game_state.tribes[player_tribe].camera_angle;
-    *camera_angle = (longlong)((long double)(int)(short)*camera_angle + PARTF(game_state,838662));
+    *camera_angle = (longlong)((float10)(int)(short)*camera_angle + PARTF(game_state,838662));
   }
   else {
     if (PART(game_state,838522,2) == (ushort)half) {
@@ -56,13 +56,13 @@ bool step_flyby_look_at(void)
     angle = calc_angle(dx,-dy);
     turn = angle_distance(angle & 0x7ff,game_state.tribes[player_tribe].camera_angle);
     direction = turn_direction(angle & 0x7ff,game_state.tribes[player_tribe].camera_angle);
-    speed = (long double)PARTF(game_state,838658) + PARTF(game_state,838650);
+    speed = (float10)PARTF(game_state,838658) + PARTF(game_state,838650);
     PARTF(game_state,838658) = speed;
     if (_DAT_0058f2f8 < speed) {
       PARTF(game_state,838658) = 256.0f;
     }
     if (PARTF(game_state,838658) < (float)(int)turn) {
-      turn = (longlong)(long double)PARTF(game_state,838658);
+      turn = (longlong)(float10)PARTF(game_state,838658);
     }
     camera_angle = &game_state.tribes[player_tribe].camera_angle;
     *camera_angle = *camera_angle + turn * direction;

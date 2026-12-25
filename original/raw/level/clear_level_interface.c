@@ -22,7 +22,7 @@ void clear_level_interface(void)
   sky_flash_counter = 0;
   level_flags_1 = level_flags_1 & 0xfeffffff;
   clear_resolution_related();
-  FUN_004a9c40();
+  clear_modifier_keys();
   clear_tower_alarm();
   game_state.walk_map_pointer = 0x96aaba;
   level_flags_1 = level_flags_1 & 0xbfffffff;
