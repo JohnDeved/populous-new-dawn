@@ -2,7 +2,8 @@
 
 // 0046ec80
 /* Draw the models of a cell, each once in a picture. Kinds: 3 a model, 4 with stages, 14 the model of
-   another object. The rest of the chain changes nothing */
+   another object. The original counts the trees and shields in view here too, for the ambient sounds.
+   That part is left to the sound of the page, as those numbers are for nothing else */
 void queue_cell_objects(T_cell *cell)
 {
   for (T_object *object = object_by_id[cell->first_object]; object; object = object_by_id[object->cell_next]) {
