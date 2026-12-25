@@ -3,157 +3,156 @@
 // 00495520
 /* Order 6: walk to a site and hand out building tasks */
 
-char step_building_order(T_person *person,byte *param_2)
+char step_building_order(T_person *person,byte *order)
 
 {
-  T_building *pbVar1;
-  T_object *poVar2;
-  char cVar3;
-  ushort uVar4;
-  int iVar5;
-  undefined4 uVar6;
-  uint uVar7;
+  T_building *site;
+  T_object *found;
+  char answer;
+  ushort number;
+  int cell;
+  undefined4 heading;
+  uint fresh;
   T_building *plan;
-  T_object *poVar8;
-  char local_d;
-  uint local_c;
-  uint local_8;
-  uint local_4;
+  T_object *work_site;
+  char done;
+  uint goal;
+  uint kept;
+  uint target;
+  byte next_task;
 
-  local_d = '\0';
+  done = '\0';
   if (person->substate == 0) {
-    cVar3 = accepts_person_order(person,*param_2);
-    if (cVar3 == '\0') {
-      local_d = '\x01';
+    answer = accepts_person_order(person,*order);
+    if (answer == '\0') {
+      done = '\x01';
     }
     else {
       person->order_phase = 0;
       person->work_target = 0;
-      pbVar1 = (T_building *)object_by_id[*(ushort *)(param_2 + 6)];
-      plan = pbVar1;
-      if ((pbVar1->class == 2) && (uVar4 = pbVar1->plan, plan = (T_building *)0x0, uVar4 != 0)) {
-        plan = (T_building *)object_by_id[(short)uVar4];
-        *(ushort *)(param_2 + 6) = uVar4;
+      site = (T_building *)object_by_id[*(ushort *)(order + 6)];
+      plan = site;
+      if ((site->class == 2) && (number = site->plan, plan = (T_building *)0x0, number != 0)) {
+        plan = (T_building *)object_by_id[(short)number];
+        *(ushort *)(order + 6) = number;
       }
-      if (((plan != (T_building *)0x0) && (local_8 = (uint)plan->id, person->tribe == plan->tribe)) &&
-         (cVar3 = assign_builder(person,(T_building_plan *)plan), cVar3 != '\0')) {
-        person->work_target = (ushort)local_8;
-        building_plan_outside_point(plan,&local_c);
-        set_person_anchor(person,(ushort *)&local_c);
+      if (((plan != (T_building *)0x0) && (kept = (uint)plan->id, person->tribe == plan->tribe)) &&
+         (answer = assign_builder(person,(T_building_plan *)plan), answer != '\0')) {
+        person->work_target = (ushort)kept;
+        building_plan_outside_point(plan,&goal);
+        set_person_anchor(person,(ushort *)&goal);
       }
-      if ((person->work_target == 0) && (uVar4 = allocate_person_order(), uVar4 != 0)) {
-        cVar3 = find_free_order_slot(person);
-        local_8 = (uint)cVar3;
-        if (-1 < (int)local_8) {
-          if (pbVar1->class == 9) {
-            building_plan_outside_point();
+      if ((person->work_target == 0) && (number = allocate_person_order(), number != 0)) {
+        answer = find_free_order_slot(person);
+        kept = (uint)answer;
+        if (-1 < (int)kept) {
+          if (site->class == 9) {
+            building_plan_outside_point(site,(short *)&target);
           }
           else {
-            building_outside_point(pbVar1,(short *)&local_4);
+            building_outside_point(site,(short *)&target);
           }
-          fill_order(uVar4,3,&local_4,0);
-          attach_person_order(person,uVar4,(char)local_8);
+          fill_order(number,3,&target,0);
+          attach_person_order(person,number,(char)kept);
         }
       }
       person->substate = 1;
       person->flags2 = person->flags2 | 0x40000000;
     }
   }
-  uVar4 = person->work_target;
-  poVar8 = (T_object *)0x0;
-  if (((uVar4 != 0) && (poVar2 = object_by_id[uVar4], (poVar2->flags2 & 1) == 0)) &&
-     (poVar2->class != 0)) {
-    poVar8 = poVar2;
+  number = person->work_target;
+  work_site = (T_object *)0x0;
+  if (((number != 0) && (found = object_by_id[number], (found->flags2 & 1) == 0)) &&
+     (found->class != 0)) {
+    work_site = found;
   }
-  if (poVar8 == (T_object *)0x0) {
-    local_d = '\x01';
+  if (work_site == (T_object *)0x0) {
+    done = '\x01';
   }
-  if (local_d != '\0') {
-    return local_d;
+  if (done != '\0') {
+    return done;
   }
-  uVar7 = person->flags2 & 0x40000000;
-  if (uVar7 != 0) {
+  fresh = person->flags2 & 0x40000000;
+  if (fresh != 0) {
     person->flags4 = person->flags4 & 0xfffefff8;
   }
   switch(person->substate) {
   case 1:
-    PART(local_4,0,1) = 0;
-    if (uVar7 != 0) {
+    next_task = 0;
+    if (fresh != 0) {
       person->flags2 = person->flags2 & 0xbfffffff;
-      pbVar1 = (T_building *)object_by_id[uVar4];
-      point_beyond_door(pbVar1,(ushort *)&local_c);
-      local_8 = local_c;
-      move_point_out_of_building(person,&local_8);
-      set_person_anchor(person,(ushort *)&local_8);
+      site = (T_building *)object_by_id[number];
+      point_beyond_door(site,(ushort *)&goal);
+      kept = goal;
+      move_point_out_of_building(person,&kept);
+      set_person_anchor(person,(ushort *)&kept);
       if (person->cargo == 0) {
-        if (pbVar1->smoke == 0) {
-          site_waiting_point(pbVar1,&local_c);
+        if (site->smoke == 0) {
+          site_waiting_point(site,&goal);
         }
         else {
-          poVar2 = object_by_id[(short)pbVar1->smoke];
-          if ((unit_type_array_building[poVar2->model].flags & 0x100) == 0) {
+          found = object_by_id[(short)site->smoke];
+          if ((unit_type_array_building[found->model].flags & 0x100) == 0) {
 LAB_00495779:
-            building_plan_outside_point(pbVar1,&local_c);
+            building_plan_outside_point(site,&goal);
           }
           else {
-            iVar5 = cell_at_point(&person->x);
-            if ((*(ushort *)(iVar5 + 8) & 0x3ff) != poVar2->id) goto LAB_00495779;
-            building_plan_inside_point((T_building_plan *)pbVar1,(short *)&local_c);
+            cell = cell_at_point(&person->x);
+            if ((*(ushort *)(cell + 8) & 0x3ff) != found->id) goto LAB_00495779;
+            building_plan_inside_point((T_building_plan *)site,(short *)&goal);
             cancel_obstacle_steering((T_object *)person);
           }
-          uVar7 = person->flags4 & 0xfffefff8;
-          person->flags4 = uVar7;
-          person->flags4 = uVar7 | 1;
+          person->flags4 = person->flags4 & 0xfffefff8 | 1;
         }
       }
       else {
-        building_plan_outside_point(pbVar1,&local_c);
+        building_plan_outside_point(site,&goal);
       }
-      set_planned_person_destination(person,&local_c);
-      uVar6 = direction_between(&person->x,&local_c);
-      set_heading_now(person,uVar6);
+      set_planned_person_destination(person,&goal);
+      heading = direction_between(&person->x,&goal);
+      set_heading_now(person,heading);
       set_order_phase(person,0xf);
-      cVar3 = points_within_box(&person->x,0x70,&local_c,0x600);
-      if (cVar3 == '\0') {
+      answer = points_within_box(&person->x,0x70,&goal,0x600);
+      if (answer == '\0') {
         *(byte *)&person->assignment = (byte)person->assignment | 8;
       }
     }
-    if ((person->animation_mode == 0xf) && (cVar3 = walk_to_goal(person), cVar3 != '\0')) {
+    if ((person->animation_mode == 0xf) && (answer = walk_to_goal(person), answer != '\0')) {
       drop_carried_timber(person,'\0');
-      PART(local_4,0,1) = 2;
+      next_task = 2;
     }
     break;
   case 2:
-    PART(local_4,0,1) = step_builder_hammer(person);
+    next_task = step_builder_hammer(person);
     break;
   case 3:
-    PART(local_4,0,1) = step_builder_clear_scenery(person);
+    next_task = step_builder_clear_scenery(person);
     break;
   case 4:
-    PART(local_4,0,1) = step_builder_clear_people(person);
+    next_task = step_builder_clear_people(person);
     break;
   case 5:
-    PART(local_4,0,1) = 2;
+    next_task = 2;
     break;
   case 6:
-    PART(local_4,0,1) = 2;
+    next_task = 2;
     break;
   case 7:
-    PART(local_4,0,1) = step_builder_fetch_wood(person);
+    next_task = step_builder_fetch_wood(person);
     break;
   case 8:
-    PART(local_4,0,1) = step_builder_level_ground(person);
+    next_task = step_builder_level_ground(person);
     break;
   case 9:
-    PART(local_4,0,1) = step_builder_leave_site(person);
+    next_task = step_builder_leave_site(person);
     break;
   default:
-    PART(local_4,0,1) = (byte)local_8;
+    next_task = (byte)kept;
   }
-  if ((byte)local_4 != 0) {
+  if (next_task != 0) {
     person->assignment = person->assignment & 0xfff7;
-    poVar8->field_0x9c = poVar8->field_0x9c | 1;
-    person->substate = (byte)local_4;
+    work_site->field_0x9c = work_site->field_0x9c | 1;
+    person->substate = next_task;
     person->flags2 = person->flags2 | 0x40000000;
   }
   return '\0';

@@ -4,71 +4,57 @@
 /* Remove plans without a building under a new footprint: own ones only, or with the last argument
    those of any tribe on the whole shape; stop their builders */
 
-void cancel_plans_in_way(undefined4 param_1,char param_2,char param_3,undefined4 param_4,
-                        char param_5)
+void cancel_plans_in_way(undefined4 cell,char model,char quarter_turn,undefined4 tribe,char all)
 
 {
-  T_object *poVar1;
-  ushort uVar2;
-  int iVar3;
-  int *piVar4;
-  T_object *poVar5;
-  ushort *puVar6;
-  undefined4 local_32c;
-  undefined4 local_328;
-  int local_324;
-  int local_320;
-  undefined2 local_31c [398];
+  T_object *found;
+  ushort plan_id;
+  int shape;
+  int n;
+  int i;
+  T_object *plan;
+  T_object *builder;
+  ushort *builders;
+  undefined2 corner;
+  int count;
+  struct { T_cell *cell; ushort at; ushort mask; } cells [100];
 
-  iVar3 = (int)objs0_mem[unit_type_array_building[param_2].first_model].shapes[param_3];
-  local_328 = param_1;
-  PART(local_32c,0,1) = (char)param_1;
-  PART(local_32c,1,1) = (char)((uint)param_1 >> 8);
-  PART(local_32c,0,2) =
-       CONCAT11(PART(local_32c,1,1) - shapes[iVar3].origin_y,(char)local_32c - shapes[iVar3].origin_x);
-  if (param_5 == '\0') {
-    footprint_cells(iVar3,(undefined2)local_32c,&local_320,&local_324);
+  shape = (int)objs0_mem[unit_type_array_building[model].first_model].shapes[quarter_turn];
+  corner = CONCAT11((char)(cell >> 8) - shapes[shape].origin_y,(char)cell - shapes[shape].origin_x);
+  if (all == '\0') {
+    footprint_cells(shape,corner,cells,&count);
   }
   else {
-    shape_cells();
+    shape_cells(shape,corner,cells,&count);
   }
-  local_32c = 0;
-  if (0 < local_324) {
-    piVar4 = &local_320;
-    do {
-      if ((*(byte *)(*piVar4 + 1) & 4) != 0) {
-        poVar5 = (T_object *)0x0;
-        uVar2 = *(ushort *)(*piVar4 + 8) & 0x3ff;
-        if (((uVar2 != 0) && (poVar1 = object_by_id[uVar2], (poVar1->flags2 & 1) == 0)) &&
-           (poVar1->class != 0)) {
-          poVar5 = poVar1;
-        }
-        if (((poVar5 != (T_object *)0x0) && ((poVar5->tribe == (sbyte)param_4 || (param_5 != '\0'))))
-           && (*(short *)&poVar5->field_0x92 == 0)) {
-          puVar6 = (ushort *)&poVar5->field_0x6a;
-          iVar3 = 0x14;
-          do {
-            poVar5 = (T_object *)0x0;
-            if (((*puVar6 != 0) && (poVar1 = object_by_id[*puVar6], (poVar1->flags2 & 1) == 0)) &&
-               (poVar1->class != 0)) {
-              poVar5 = poVar1;
-            }
-            if ((poVar5 != (T_object *)0x0) && ((poVar5->flags2 & 0x100000) == 0)) {
-              poVar5->field_0x7d = poVar5->state;
-              empty_unit_function(poVar5);
-              poVar5->state = 0x23;
-              init_object_state(poVar5);
-            }
-            puVar6 = puVar6 + 1;
-            iVar3 = iVar3 + -1;
-          } while (iVar3 != 0);
-          local_328 = CONCAT22(PART(local_328,2,2),(short)piVar4[1]);
-          apply_plan_to_ground(local_328,0,0,param_4,3);
-        }
+  for (n = 0; n < count; n = n + 1) {
+    if ((cells[n].cell->flags & 0x400) != 0) {
+      plan = (T_object *)0x0;
+      plan_id = cells[n].cell->building & 0x3ff;
+      if (((plan_id != 0) && (found = object_by_id[plan_id], (found->flags2 & 1) == 0)) &&
+         (found->class != 0)) {
+        plan = found;
       }
-      piVar4 = piVar4 + 2;
-      local_32c = local_32c + 1;
-    } while (local_32c < local_324);
+      if (((plan != (T_object *)0x0) && ((plan->tribe == (sbyte)tribe || (all != '\0')))) &&
+         (((T_building_plan *)plan)->building == 0)) {
+        builders = ((T_building_plan *)plan)->builders;
+        for (i = 0; i < 0x14; i = i + 1) {
+          builder = (T_object *)0x0;
+          if (((builders[i] != 0) && (found = object_by_id[builders[i]], (found->flags2 & 1) == 0)) &&
+             (found->class != 0)) {
+            builder = found;
+          }
+          if ((builder != (T_object *)0x0) && ((builder->flags2 & 0x100000) == 0)) {
+            ((T_person *)builder)->previous_state = builder->state;
+            empty_unit_function(builder);
+            builder->state = 0x23;
+            init_object_state(builder);
+          }
+        }
+        cell = CONCAT22(cell >> 0x10,cells[n].at);
+        apply_plan_to_ground(cell,0,0,tribe,3);
+      }
+    }
   }
   return;
 }

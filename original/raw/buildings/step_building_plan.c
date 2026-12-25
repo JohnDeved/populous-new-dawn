@@ -8,7 +8,7 @@ void step_building_plan(T_object *object)
 {
   step_attack_reservation(object);
   if (object->state == 1) {
-    step_unbuilt_plan(object);
+    step_unbuilt_plan((T_building_plan *)object);
     return;
   }
   if (object->state != 2) {

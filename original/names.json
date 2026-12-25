@@ -1907,7 +1907,7 @@
   "005a6170": {"name": "objects/objs0-0.dat_sprite", "type": "sprite_container", "confidence": "hint"},
   "005a6290": {"name": "objects/facs0-0.dat_sprite", "type": "sprite_container", "confidence": "hint"},
   "005a63b0": {"name": "objects/pnts0-0.dat_sprite", "type": "sprite_container", "confidence": "hint"},
-  "005a65f0": {"name": "objects/shapes.dat_sprite", "type": "sprite_container", "confidence": "hint"},
+  "005a65f0": {"name": "shapes_resource", "hint": "objects/shapes.dat_sprite", "type": "sprite_container", "confidence": "confirmed", "purpose": "Resource list that loads objects/shapes.dat"},
   "005a6830": {"name": "object_class_info", "type": "object_class_info[12]", "confidence": "confirmed", "purpose": "byte 1: 0x10 keeps the class counter; byte 2: 1 always low bank, 2 low bank when the high one is full, 0x40 ask the scenery table"},
   "005a6858": {"name": "person_animations", "hint": "obj_indexes_table", "type": "u16[336]", "confidence": "confirmed", "purpose": "168 animations: first sprite, draw type"},
   "005a6af8": {"name": "draw_types", "type": "draw_type[53]", "confidence": "confirmed", "purpose": "Animation of each draw type"},
