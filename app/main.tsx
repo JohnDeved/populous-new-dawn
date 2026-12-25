@@ -15,6 +15,8 @@ import { createSound } from './sound/sound.ts'
 
 /** Bit of `session_flags`: the control panel is gone. */
 const NO_PANEL = 4
+/** `draw_mode`: the round map. */
+const GLOBE = 2
 /** What the screens besides a mission need, by `interface_state`: menus, star map, credits. */
 const SCREENS: Record<number, string[]> = { 7: ['menu'], 10: ['menu', 'star map'], 12: ['menu'] }
 
@@ -64,8 +66,10 @@ async function start() {
     const { image, milliseconds } = await loadScene(scene)
     game.restore(image)
     game.milliseconds = milliseconds
-    const packs = SCREENS[game.read('interface_state')] ?? [`mission ${game.read('level_number')}`]
-    await files.load('core', ...packs)
+    const screens = SCREENS[game.read('interface_state')]
+    // The original makes splashes and counts the wobble after a blast while it draws
+    if (!screens && game.read('draw_mode') !== GLOBE) game.rules.call('draw_land')
+    await files.load('core', ...(screens ?? [`mission ${game.read('level_number')}`]))
   } else {
     const mission = Number(address.get('mission') ?? 1)
     await files.load('core', `mission ${mission}`)
