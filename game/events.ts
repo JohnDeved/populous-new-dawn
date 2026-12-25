@@ -129,6 +129,10 @@ export const shown = {
   change_screen_mode: event('Another resolution', 'width', 'height', 'bits'),
   exit_program: event('The game cannot go on', 'reason'),
 
+  // Told by our own loop
+  mission: event('A mission or a saved game stands in memory and is about to run'),
+  tick: event('A tick is over, see clock.ts', 'turn'),
+
   // Files for the picture of a level
   load_tiled_landscape: event('Textures of the land'),
   load_topmap_landscape: event('The same, simpler'),
@@ -160,34 +164,52 @@ export const ignored = new Set(
   update_screen_4 write_gamnt_dat_ver`.split(/\s+/)
 )
 
+type Complain = (error: unknown, name: string) => void
+interface Listening {
+  listener: (...given: number[]) => void
+  complain: Complain
+}
+
 /** Passes the calls of the rules on to everybody who listens. */
 export class Events {
-  private readonly listeners = new Map<string, Set<(...given: number[]) => void>>()
-  private readonly complain: (error: unknown, name: string) => void
+  private readonly listeners = new Map<string, Set<Listening>>()
+  private readonly complain: Complain
 
-  constructor(complain: (error: unknown, name: string) => void) {
+  constructor(complain: Complain) {
     this.complain = complain
   }
 
-  /** Listen to an event. The result stops it. */
-  on<Name extends EventName>(name: Name, listener: Listener<Name>): () => void {
+  /** Listen to an event. The result stops it. An error of the listener ends it too. */
+  on<Name extends EventName>(
+    name: Name,
+    listener: Listener<Name>,
+    complain = this.complain
+  ): () => void {
     let all = this.listeners.get(name)
     if (!all) this.listeners.set(name, (all = new Set()))
-    all.add(listener as (...given: number[]) => void)
-    return () => all.delete(listener as (...given: number[]) => void)
+    const listening = { listener: listener as Listening['listener'], complain }
+    all.add(listening)
+    return () => all.delete(listening)
   }
 
   /** The function that the rules call for this event. */
   source(name: string): (...given: number[]) => number {
     return (...given) => {
-      for (const listener of this.listeners.get(name) ?? []) {
-        try {
-          listener(...given)
-        } catch (error) {
-          this.complain(error, name)
-        }
-      }
+      this.tell(name, ...given)
       return 0
+    }
+  }
+
+  tell(name: string, ...given: number[]): void {
+    const all = this.listeners.get(name)
+    if (!all) return
+    for (const listening of all) {
+      try {
+        listening.listener(...given)
+      } catch (error) {
+        all.delete(listening)
+        listening.complain(error, name)
+      }
     }
   }
 }

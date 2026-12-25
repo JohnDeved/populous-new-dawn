@@ -3,10 +3,11 @@
  * sound, controls and mods. All of them use this class.
  */
 import { type EventName, Events, type Listener } from './events.ts'
-import { type Hook, Hooks } from './hooks.ts'
+import { Hooks, type RuleHook } from './hooks.ts'
 import { library, type ReadFile } from './library.ts'
+import type { FunctionName, GlobalName, Globals, RecordName, Records } from './names.ts'
 import { type Answer, type Description, Rules } from './rules.ts'
-import { type View, views } from './views.ts'
+import { type Views, views } from './views.ts'
 
 export interface Program {
   /** rules.wasm */
@@ -39,9 +40,12 @@ export interface Pointed {
   onPanel: boolean
 }
 
-/** The original's own limit. Its interface and camera count in pictures. */
-export const PICTURES_PER_SECOND = 40
-export const TURNS_PER_SECOND = 12
+/** Ticks per second by the bits of `frame_limiters`: script flights, flying rewards, the demo. */
+const SLOW = [
+  [1, 24],
+  [4, 20],
+  [2, 14],
+] as const
 
 /** The original's camera code, in its order. */
 const CAMERA = [
@@ -69,6 +73,9 @@ const TILED_LAND = 3
 const TILES_SIZE = 500
 /** Cells from the middle of the map to its edge. */
 const WHOLE_MAP = 64
+const OBJECTS = 2000
+/** After so many errors a whole mod is switched off. */
+const TOO_MANY_ERRORS = 3
 /** The original keeps the pointer here, x and y as i32. */
 const POINTER = 0xd0597c
 
@@ -83,6 +90,9 @@ export class Game {
    * for example `spell_button`.
    */
   readonly answers: Record<string, Answer>
+  /** Every global of the original by its name in names.json. */
+  readonly globals: Globals
+  readonly complain: (error: unknown, name: string) => void
   private pointed: Pointed = { screen: { x: 0, y: 0 }, onPanel: false }
 
   constructor(program: Program, { readFile, complain = console.error }: Options = {}) {
@@ -119,8 +129,10 @@ export class Game {
         return answer ?? 0
       }
     })
-    this.hooks = new Hooks(this.rules, complain)
     this.view = views(this.rules)
+    this.hooks = new Hooks(this.rules, this.view, complain)
+    this.globals = this.view('globals', 0)
+    this.complain = complain
   }
 
   /** Start from a copy of the memory: a loaded mission or a saved game. */
@@ -162,18 +174,25 @@ export class Game {
     })
   }
 
+  /** Length of a tick in milliseconds. The rules make some ticks longer. */
+  get tickLength(): number {
+    const { frame_limiters: slow } = this.state
+    const rate = SLOW.find(([bit]) => slow & bit)?.[1] ?? this.globals.frame_rate_limit
+    return Math.floor(1000 / (rate || 40))
+  }
+
   /**
-   * Everything the original does for one picture (004a4960), besides drawing. Trees, water,
-   * effects, message tabs, info panels and the camera move once per picture, people only with
-   * a turn. So call this PICTURES_PER_SECOND times per second, and blend for faster screens.
+   * Everything the original does for one of its pictures (004a4960), besides drawing. Trees,
+   * water, effects, message tabs, info panels and the camera move with every tick, people only
+   * with a turn. clock.ts says when a tick is due. Faster screens blend between two ticks.
    *
    * `controls` runs where the original reads its input. `camera` moves the camera instead of
    * the original's own code.
    */
-  picture({ turn = false, controls = () => {}, camera = () => this.run(...CAMERA) } = {}): void {
+  tick({ turn = false, controls = () => {}, camera = () => this.run(...CAMERA) } = {}): void {
     this.rules.guarded(() => {
       this.beginPicture()
-      this.write('frames_last_second', PICTURES_PER_SECOND)
+      this.write('frames_last_second', Math.round(1000 / this.tickLength))
       this.run('update_hud_width', 'step_messages', 'step_flyby', 'step_message_box')
       this.run('step_pointer_mark', 'step_click_context')
       controls()
@@ -184,7 +203,7 @@ export class Game {
       this.run('clear_queued_flags')
       camera()
       this.run('step_info_panels', 'announce_combat_marches', 'step_group_number_timers')
-      this.run('step_animations')
+      this.run('step_animations', 'step_animated_tiles')
       // The message box grows out of its tab and back, a step per picture
       const box = this.read('message_box_state')
       if (box === BOX_OPENS) this.write('message_box_step', this.read('message_box_step') + 1)
@@ -236,24 +255,69 @@ export class Game {
   }
 
   /** A record in memory as an object with named fields, such as `view('person', address).life`. */
-  readonly view: (record: string, address: number) => View
+  readonly view: Views
+
+  /** The state of the mission, a part of the memory. */
+  get state(): Records['game_state'] {
+    return this.view('game_state', this.rules.address('game_state'))
+  }
+
+  /** A tribe by its number, 0 to 3. */
+  tribe(number: number): Records['tribe'] {
+    return this.view('tribe', this.state.tribes + number * this.sizeOf('tribe'))
+  }
+
+  /** The tribe of the player. */
+  get player(): Records['tribe'] {
+    return this.tribe(this.globals.player_tribe)
+  }
 
   /** The object with this id, or nothing. */
-  object(id: number, record = 'object'): View | undefined {
-    const address = this.rules.data.getUint32(this.rules.address('object_by_id') + 4 * id, true)
+  object<Name extends RecordName = 'object'>(
+    id: number,
+    record = 'object' as Name
+  ): Records[Name] | undefined {
+    const address = this.rules.data.getUint32(this.globals.object_by_id + 4 * id, true)
     return address ? this.view(record, address) : undefined
   }
 
-  /** Read or write a global of the original by its name in names.json. */
-  read(name: string): number {
-    return this.globals[name] as number
-  }
-  write(name: string, value: number): void {
-    this.globals[name] = value
+  /** Visit all objects of a class, or all. */
+  each(visit: (object: Records['object']) => void, kind?: number): void {
+    for (let id = 1; id < OBJECTS; id++) {
+      const object = this.object(id)
+      if (object?.class && (!kind || object.class === kind)) visit(object)
+    }
   }
 
-  private get globals(): View {
-    return this.view('globals', 0)
+  /** The entries of a table of records, such as `list('sound_cues', 'sound_cue')`. */
+  list<Name extends RecordName>(global: GlobalName, record: Name, count?: number): Records[Name][] {
+    const [address, type] = this.rules.description.globals[global]!
+    const length = count ?? Number(type.match(/\[(\d+)\]$/)?.[1] ?? 0)
+    const start = type.includes('*') ? this.rules.data.getUint32(address, true) : address
+    return Array.from({ length }, (_, i) => this.view(record, start + i * this.sizeOf(record)))
+  }
+
+  /** A text of the language file by its number. */
+  text(number: number): string {
+    const { data } = this.rules
+    let at = data.getUint32(this.globals.texts + 4 * number, true)
+    let text = ''
+    for (let code; at && (code = data.getUint16(at, true)); at += 2) {
+      text += String.fromCharCode(code)
+    }
+    return text
+  }
+
+  sizeOf(record: RecordName): number {
+    return this.rules.description.records[record]!.size
+  }
+
+  /** Read or write a global of the original by its name in names.json. */
+  read(name: GlobalName): number {
+    return this.globals[name]
+  }
+  write(name: GlobalName, value: number): void {
+    this.globals[name] = value
   }
 
   private beginPicture(): void {
@@ -286,19 +350,26 @@ export class Game {
 export class Mod {
   private readonly game: Game
   private readonly undo: (() => void)[] = []
+  private errors = 0
 
   constructor(game: Game) {
     this.game = game
   }
 
+  /** Reports an error of this mod. After a few of them the mod goes. */
+  readonly complain = (error: unknown, name: string): void => {
+    this.game.complain(error, name)
+    if (++this.errors === TOO_MANY_ERRORS) queueMicrotask(() => this.remove())
+  }
+
   /** Run something before, after or instead of a function of the game. See hooks.ts. */
-  hook(name: string, hook: Hook): () => void {
-    return this.keep(this.game.hooks.add(name, hook))
+  hook<Name extends FunctionName>(name: Name, hook: RuleHook<Name>): () => void {
+    return this.keep(this.game.hooks.add(name, hook, this.complain))
   }
 
   /** Listen to what the rules show. See events.ts. */
   on<Name extends EventName>(name: Name, listener: Listener<Name>): () => void {
-    return this.keep(this.game.events.on(name, listener))
+    return this.keep(this.game.events.on(name, listener, this.complain))
   }
 
   /** Take back everything this mod has added. */
@@ -306,7 +377,7 @@ export class Mod {
     for (const undo of this.undo.splice(0)) undo()
   }
 
-  private keep(undo: () => void): () => void {
+  keep(undo: () => void): () => void {
     this.undo.push(undo)
     return undo
   }

@@ -1,98 +1,89 @@
+import { type Active, type Call, combine, type Hook } from './combine.ts'
+import type { FunctionName, Functions } from './names.ts'
 import type { GameFunction, Kind, Rules } from './rules.ts'
-
-/** One call of a game function, on its way in or out. */
-export interface Call {
-  /** The arguments: numbers and addresses. A `before` hook may change them. */
-  args: number[]
-  /** The answer. An `after` hook may change it. */
-  result: number
-  /** Set by a `before` hook: do not run the function, `result` is the answer. */
-  skip: boolean
-}
+import type { Views } from './views.ts'
 
 /**
- * What a mod does with a game function, as in HarmonyX:
- *
- * - `before` runs first (Prefix). It can change the arguments or skip the function.
- * - `after` runs last, also when the function was skipped (Postfix). It can change the answer.
- * - `replace` runs instead of the function and gets it as first argument. With several mods
- *   it gets the next mod's version, so all of them can take part.
- *
- * A higher `priority` runs earlier; mods with the same one run in the order they came.
+ * A hook on a game function. `call.args` holds numbers and addresses. Where the original's
+ * parameter has a name, `call.person` and the like give the same: a number, or the record
+ * that the address points to.
  */
-export interface Hook {
-  before?: (call: Call) => void
-  after?: (call: Call) => void
-  replace?: (original: GameFunction, ...args: number[]) => number | void
-  priority?: number
-}
+export type RuleHook<Name extends FunctionName> = Hook<
+  number[],
+  number,
+  Functions[Name],
+  number | void
+>
 
-/** Told about an error in a mod. The game goes on as if that hook had done nothing. */
+/** Told about an error in a mod. The hook is switched off and the game goes on. */
 export type Complain = (error: unknown, functionName: string) => void
+
+type Named = Record<string, unknown>
 
 export class Hooks {
   private readonly rules: Rules
+  private readonly view: Views
   private readonly complain: Complain
-  private readonly active = new Map<string, Hook[]>()
+  private readonly active = new Map<string, Active<number[], number, Named>[]>()
+  private readonly calls = new Map<string, object>()
 
-  constructor(rules: Rules, complain: Complain) {
+  constructor(rules: Rules, view: Views, complain: Complain) {
     this.rules = rules
+    this.view = view
     this.complain = complain
   }
 
   /** Add a hook to a game function. The result removes it again. */
-  add(name: string, hook: Hook): () => void {
-    this.change(name, [...(this.active.get(name) ?? []), hook])
+  add<Name extends FunctionName>(
+    name: Name,
+    hook: RuleHook<Name>,
+    complain = this.complain
+  ): () => void {
+    const active = {
+      hook: hook as Hook<number[], number, Named>,
+      off: false,
+      complain: (error: unknown) => complain(error, name),
+    }
+    this.change(name, [...(this.active.get(name) ?? []), active])
     return () =>
       this.change(
         name,
-        (this.active.get(name) ?? []).filter(other => other !== hook)
+        (this.active.get(name) ?? []).filter(other => other !== active)
       )
   }
 
-  private change(name: string, hooks: Hook[]): void {
-    hooks.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))
-    this.active.set(name, hooks)
-    if (hooks.length) this.rules.occupy(name, this.combine(name, hooks))
-    else this.rules.vacate(name)
+  private change(name: string, active: Active<number[], number, Named>[]): void {
+    this.active.set(name, active)
+    if (!active.length) return this.rules.vacate(name)
+    const { parameters, result } = this.rules.description.functions[name]!
+    const prototype = this.call(name)
+    const run = combine(this.rules.original(name), active, {
+      call: args => Object.assign(Object.create(prototype), { args, result: 0, skip: false }),
+      args: args => parameters.map((kind, i) => narrow(kind, args[i] ?? 0)),
+      result: value => narrow(result, value ?? 0),
+    })
+    this.rules.occupy(name, run as GameFunction)
   }
 
-  private combine(name: string, hooks: Hook[]): GameFunction {
-    const { parameters, result } = this.rules.description.functions[name]!
-    const fit = (args: number[]) => parameters.map((kind, i) => narrow(kind, args[i] ?? 0))
-    const original = this.rules.original(name)
-    // The last mod's version calls the original, the one before calls the last, and so on
-    const run = hooks.reduceRight<GameFunction>((inner, { replace }) => {
-      if (!replace) return inner
-      return (...args) => {
-        let done: number | undefined
-        const next: GameFunction = (...given) => (done = inner(...fit(given)) ?? 0)
-        try {
-          return narrow(result, replace(next, ...args) ?? 0)
-        } catch (error) {
-          this.complain(error, name)
-          return done ?? inner(...args)
-        }
-      }
-    }, original)
-    const befores = hooks.flatMap(hook => hook.before ?? [])
-    const afters = hooks.flatMap(hook => hook.after ?? [])
-    if (!befores.length && !afters.length) return run
-
-    const attempt = (action: (call: Call) => void, call: Call) => {
-      try {
-        action(call)
-      } catch (error) {
-        this.complain(error, name)
-      }
+  /** Reads and writes the arguments by name. */
+  private call(name: string): object {
+    let made = this.calls.get(name)
+    if (made) return made
+    this.calls.set(name, (made = {}))
+    const { names = [] } = this.rules.description.functions[name]!
+    const { view } = this
+    for (const [i, [parameter, record]] of names.entries()) {
+      if (!parameter) continue
+      Object.defineProperty(made, parameter, {
+        get(this: Call<number[], number>) {
+          return record ? view(record, this.args[i]!) : this.args[i]
+        },
+        set(this: Call<number[], number>, value: number | { address: number }) {
+          this.args[i] = typeof value === 'number' ? value : value.address
+        },
+      })
     }
-    return (...args) => {
-      const call: Call = { args, result: 0, skip: false }
-      for (const before of befores) attempt(before, call)
-      if (!call.skip) call.result = run(...fit(call.args)) ?? 0
-      for (const after of afters) attempt(after, call)
-      return narrow(result, call.result)
-    }
+    return made
   }
 }
 

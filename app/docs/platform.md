@@ -1,0 +1,537 @@
+# Platform: files, sound, saves, campaign, mods
+
+How the game gets its data, plays sound, saves, moves through the campaign and loads mods. Addresses are functions of `d3dpoptb.exe`. `state+0x..` is an offset in `game_state` (0089d178).
+
+Marks: **[T]** tested here with the running original (its real mixer `qmixer.dll` included) or with real files. **[R]** only read in the code. **[P]** a proposal.
+
+Data next to this page, in `platform/`:
+
+| File | Content |
+| --- | --- |
+| `files.json` | every needed file with its size, by pack |
+| `missions.json` | the files each mission opened when the original started it |
+| `cues.json` | the 229 sound cues with sample names |
+| `pan.json` | the original's stereo: gains for 128 positions, four filters |
+| `campaign.json` | 182 cases of "mission won": what opens and what is selected |
+
+## The short version
+
+1. **48.4 MB of original files are enough for all missions, menus and the star map, without sound and films.** Compressed that is 24.4 MB, and the first mission needs only about 3 MB of it. Sound adds 74.5 MB in the original's form, or about 54 MB with lossless compression.
+2. **The original's own level loader stays converted C.** Compiled to WebAssembly it loads a level in 20 to 80 ms from the original files. TypeScript only hands it the files.
+3. **Sound:** the rules say "play cue 45 for object 812". TypeScript does the rest with the original's numbers, which are all below.
+4. **A save is 67 KB.** The state block alone is not enough: four small places outside it are needed, or the game goes on differently.
+5. **Campaign:** four short rules reproduce the original in all 182 tested cases.
+6. **Mods:** a folder or zip with `mod.json`, one JavaScript file and replacement files. A mod that fails is switched off; the game goes on.
+
+## 1. Files
+
+### What is needed
+
+Sizes in bytes. "Packed" is gzip, unless noted. Brotli would save only another 3 to 5 %, and browsers have no general way to unpack it themselves.
+
+| Pack | Files | Raw | Packed | Loaded |
+| --- | ---: | ---: | ---: | --- |
+| core | 30 | 3,480,215 | 1,174,598 | at start |
+| menu | 28 | 1,394,560 | 562,880 | at start |
+| star map | 75 | 7,063,894 | 2,074,963 | when the menu stands |
+| levels | 151 | 5,634,390 | 377,411 | when the menu stands |
+| models 2; models 6 | 5 each | 763,962; 758,430 | 124,211; 123,387 | with a mission. 6 only in missions 3, 5, 16, 22 |
+| land X, 21 packs | 11 each (g: 9) | 1.0 to 1.7 M | 0.4 to 1.24 M | with a mission |
+| effects | 1 | 41,954,126 | 24.9 M as FLAC | see Sound |
+| fights | 1 | 996,428 | 943,027 | see Sound |
+| drums | 10 | 10,500,960 | 6.7 M as FLAC | one set per mission |
+| drones | 1 | 21,044,153 | is compressed already | one of five per mission, 3.2 to 5.1 M |
+| films | 2 | 75,738,776 | must be converted | when shown |
+
+All 25 missions were started and their file requests recorded [T]. Mission 79 (tutorial), menus, star map, Direct3D sky and sound files come from the level headers, the menu run and file names in the code.
+
+**First start:** program about 0.32 MB (rules, gzip), core and menu 1.7 MB. **Mission 1:** another 1.3 MB plus sound. Everything else follows in the background.
+
+- `core`: `hspr0-0`, `hfx0-0`, `point0-0`, 12 fonts `f00t*-0`, `vstart/vfra/vele-0.ani`, `vspr-0.inf`, `vconfig0`, `mwsearch`, `skylens`, `watdisp`, `alavaa`, `anibl0-0`, `smoke.txt`, `loadlog2`, `shapes`, `lang00`, `d3d/insect.png`.
+- `land X`: `al0`, `bigf0`, `bl320`, `cliff0`, `disp0`, `fade0`, `ghost0`, `pal0` and three `d3d/dsky0-X?.png`. Bank **g** (mission 18) has no sky PNG with `b` and uses `sky0-g.dat`.
+- `levels`: per mission `levl2NNN.dat` and `.hdr`, `cpscr` and `cpatr` of its tribes; once `constant.dat`, `levlspc2.dat`, `objectiv.dat`. The loader also asks for `levl2NNN.ver`. Byte 0 is 11 in all 25, so the file layer can answer from a constant. Same for `objs0-*.ver` and `shapes.ver`.
+
+Bank of each mission (header byte 96):
+
+| Bank | Missions | Bank | Missions | Bank | Missions |
+| --- | --- | --- | --- | --- | --- |
+| c | 1, 6, 17 | s | 2 | p | 3, 10 |
+| d | 4, 19 | m | 5 | 6 | 7, 11 |
+| b | 8 | 5 | 9 | h | 12 |
+| 1 | 13 | a | 14 | o | 15 |
+| l | 16 | g | 18 | 9 | 20 |
+| t | 21 | 4 | 22 | u | 23 |
+| n | 24 | i | 25 | j | tutorial |
+
+### What is not needed
+
+- Programs and libraries, `goggame.dll`, icons, PDFs, `rddata/` (demos; about 5 MB, a later extra). The main menu still shows the row "Rolling Demo", see `plan.md` 11.
+- 15 landscape banks no mission uses, all `*.tab`, `bl160`, `baclr0`, `bsclr0`, `plscv0`, `plsbackg`, `backpic`, `moonbak`, `isl_back`, `wld_back`, `globebak`, `bgghost`, `sky0-X` except g, `font*`, fonts in `f01*`, `f02*`, `edit0`.
+- Menu files for other alphabets (`*ee.spr`, `*ru.spr`, `font*j.fon`) and other languages. `lang01` to `lang11` are empty here.
+- `soundd2low.sdt` (low quality) and `popfight.sf2` (only for a sound card with its own memory).
+- Levels 80 to 133: 16 multiplayer maps, 3.1 MB raw. Good material for later.
+- Object bank files other than 2 and 6.
+
+### Formats
+
+There is no general compression. Every table below was read from the real files, and all sprites, animations, models and texts were decoded to the end without a bad reference [T] (`platform/verify.py`). Meanings of tiles, layers and tables are in `original/docs/drawing.md` and `missions.md`; they are not repeated here. All numbers are little endian.
+
+| File | Format |
+| --- | --- |
+| Sprites, fonts, `*.spr` (36 files) | `PSFB`, u32 count, count x {u16 width, u16 height, u32 offset from the file start}. Per row signed bytes: 0 ends the row, -n skips n pixels, n copies the next n bytes. No data for width or height 0 |
+| `vstart` 4, `vfra` 8, `vele` 10 bytes per record | 792, 3961, 16076 records. The sprite number in `vele` is a multiple of 6 |
+| `objs` 54, `facs` 60, `pnts` 6, `morph` 368 bytes per record | bank 2: 158, 11435, 9980, 25. Face and point numbers count from 1 |
+| `pal0`, `plspl0`, `fepal` | 256 x {r, g, b, 0} |
+| `al0`, `ghost0`, `disp0`, `watdisp`, `feghost` | 65,536 bytes |
+| `bigf0` 294,912; `bl320` 262,144; `cliff0` 8,192; `fade0`, `plsft0`, `fefade` 16,384 | palette bytes, no header |
+| `febackg` | 640 x 480 palette bytes |
+| `plstxNNN` | 512 x 512, stored as four 256 x 256 blocks |
+| `lang00.dat` | UTF-16, texts end in 0, 1,318 texts. Entry 0 is `shift` |
+| `plsdata.dat` | text, byte i: plain = NOT (byte XOR 1 << ((i - 3) & 7)) |
+| `levl2NNN.hdr` 616, `.dat` 192,137, `cpatr` 144, `cpscr` 12,552 | see `missions.md` |
+| `*.tgq` | video 320 x 352, 15 pictures per second, stereo ADPCM 22,050 Hz |
+
+**Sound bank `.sdt`** [T]: u32 count, count x u32 offset. Sample numbers start at **1**: number n is the offset at byte 4 x n. At the offset:
+
+| Byte | Meaning |
+| --- | --- |
+| 0 | u32 header size, 40 |
+| 4 | u32 data size |
+| 8 | 16 characters, name |
+| 24 | u16 rate |
+| 26 | u8 bits, always 16 |
+| 27 | u8 flags: 1 stereo, 2 PCM, 4 or 0x20 MPEG layer II, 0x10 compressed (low bank only), 0x80 silence of that length, no data follows |
+| 28 | unused |
+| 32, 36 | i32 loop start, i32 loop end, both in **bytes of decoded sound**. 0, 0 = the whole sample |
+
+- Looped samples play from the beginning to the loop end, then jump to the loop start [T]. Only four effects have a loop: 3 `fire` 24058 to 70386, 85 `warloop` 54922 to 315666, 393 `Shield` 15490 to 76546, 440 `tweets` 17210 to 91250. For Web Audio divide by 2 (mono, 16 bit) and by the rate.
+- `soundd2.sdt`: 495 samples, 443 mono, 52 stereo, 793 seconds. All 22,050 Hz but `blastexp2` and `blastexp3` (108, 109), which have 44,100.
+- `popdrumN22.sdt`: part 1 is always silence, then `a`, `b`, and `c` except in set 2. A part is 3.84 s, 7.68 s in set 2. In sets 4 and 8 the order in the file is c, b, a. Use the position, not the name.
+- `popdrones22.sdt`: 5 x MPEG-2 layer II, 112 kbit/s, joint stereo, 22,050 Hz; 230, 321, 284, 307 and 361 s.
+
+### How the level gets loaded
+
+`start_campaign_level` 004858f0 and all it needs are in `original/raw`. Built with 35 small entries for functions called through pointers, they loaded missions 5, 12 and 20 in Node in 21, 19 and 83 ms [T]. The result was compared with the original's memory: equal but for the light value of the cells (`darkness`, a drawing matter: `update_cell_shading` was not connected), part of Blue's camera, and about 25 bytes. So the rules load their level themselves, and no second level reader is written.
+
+Files are opened in this order: `.hdr`, `cpatr`, `cpscr` (only for new numbers), `pal0-X` (only to see whether the bank exists), `.dat`, `.ver`. The rules need these imports and nothing else for files: `open_file`, `read_file`, `close_handle`, `read_file_to_mem`, `get_file_attrs`, `get_global_file_path`, `file_name_validation`, `memcpy_1`, `_sprintf`. They must answer **at once**. So all files of a mission are in memory before the call.
+
+Two things the rules read are loaded by functions that are not in `original/raw` yet: models and morphs (`load_model_bank_files` 0040c690) and the balance values (`read_levels_const` 0049c1a0). **[P]** Convert both to C as well: the numbers then come from one place, also for mods.
+
+**[P] Not a file of the game, but needed:** the rules read start tables from the program's own data section, 362 KB, 168 KB packed (costs, people, buildings, curves). The program file is never committed, so these tables have to become C arrays with names in `original/`. That is the larger part of the work still open here; the file layer cannot replace it.
+
+### How the old version did it
+
+`public/original` holds 179 MB of finished material: 81 MB sound (one WAV per effect, drones as M4A at 160 kbit/s, larger than the originals), 77 MB for one film cut into 20 MB pieces, PNG atlases. About 40 `scripts/import-*.py` made it, each for one feature, and 57,000 lines of level data lay in the source. Two lessons:
+
+- Atlases and JSON lose what the drawing needs (palette numbers, opacity nibbles) and every new detail needed another importer.
+- The film was cut because the host, Cloudflare, takes files up to 25 MiB. `soundd2.sdt` (42 MB) would not fit either.
+
+### [P] Delivery
+
+1. **The needed original files, unchanged, go into the repository** in `data/original/`: 536 files, 122.9 MB. Then a clone builds and runs without the one server that still has the game, and a preview needs no download. `d3dpoptb.exe` and all DLLs stay out, and the check refuses them.
+   The other way: the build downloads the installer with `judge/get_game.py`. It keeps the repository small, but every build then depends on that server. The owner accepted public files; **which of the two is his decision**. Films (76 MB) should come as converted files either way.
+2. **One script, `scripts/pack.mjs`,** about 150 lines: checks each file's hash, writes the packs of the table above and `index.json`. It is the only importer. Nothing else is converted beforehand, except effects and drums to FLAC (same samples, 40 % smaller) and two films to video files.
+3. **A pack** is the files one after another, gzipped as a whole. `index.json` says `path: [pack, start, length]` and gives each pack a name with its hash, for example `land-c.3f9a1c.gz`. Such a file never changes, so browsers may keep it for good. Unpack with `DecompressionStream('gzip')`. Do not count on the host to compress unknown file types.
+4. **In the browser** `files.ts` (about 120 lines) keeps packs in the Cache API and gives out views of them:
+
+```ts
+await files.load('core', 'land c', 'models 2', 'levels')  // with progress
+files.read('data/pal0-c.dat')                              // Uint8Array, at once
+```
+
+   Everything, the C loaders included, reads through `files.read`. Paths are lower case, as in the game folder. That is also where mods replace files.
+5. **Order:** program + core + menu with the original's loading picture (`loadlog2.dat`, black, no invented progress bar) - then in the background star map, levels, models 2, sounds of the interface - on the star map the land and drums of the **chosen** mission, so that the original's 30 frames of zoom usually hide the loading - when a mission runs, the rest of the effects and the lands of the open missions.
+6. **Films:** convert once with FFmpeg to H.264 and AAC in MP4, which all browsers play, `scale=640:352:flags=neighbor`. Needed: `p3intro1` (3:33, plays before a new campaign) and `outro` (2:20, after mission 24). `blogo` and `trailer` are optional. For language 0 the original takes `p3intro1` with sound track 0 [R]. **`pop3mask` is never shown in the campaign:** only a start of level 54 plays it, and the star map has none [T]. `interface.md` says otherwise.
+
+## 2. Sound
+
+### Who decides what
+
+| Part | Where |
+| --- | --- |
+| "Play cue C for object O with flags F", "stop cue C of object O" | converted C. 88 functions in `original/raw` call `play_sound` 0048a050, 8 call `stop_object_sound` 0048a770. Both stay **imports** and become events |
+| Answers of selected people (`selection_voices` 00489c40) | convert to C, it is a rule with 60 lines |
+| Battle noise (`update_fight_sounds` 00489e50) | import; called at the start, once per fight and at the end of each turn |
+| Mood of the music (`combat_mood` 0089d167) | converted C writes it: 0 quiet, 1 Blue marches to attack, 2 fight |
+| Sounds of buttons, messages, camera places | the interface, through the same function |
+| Sound of weak people (below) | the picture, because the original asks it while drawing |
+| Voices, distance, stereo, ambience, music, Web Audio | TypeScript |
+
+Two rules for a game that repeats exactly:
+
+- **The sound uses its own random numbers.** In the original it takes them from `cosmetic_random`, which some idle poses also use. The judge runs without a sound device, and `play_sound` then returns before it draws. So our C must leave `cosmetic_random` alone too.
+- **Sound never writes into the state.** The original does: `object.flags4 & 0x10` means "one of its sounds is playing", and 23 rule functions ask it before they start or stop a sound. With sound on, some of them then draw fewer random numbers for idle poses. So the original plays slightly differently with and without sound. **[P]** We leave the bit 0, as the judge does. The game is then the same with sound, without sound and in the judge.
+
+With the bit always 0, the rules ask for a lasting sound again in **every** turn. That is useful:
+
+- **Loops and chains (flags 2, 0x40):** a new request for the same object and cue does not start anything, it only keeps the voice alive. A turn without a request ends it, with the fade. This also replaces the stops that the rules guard with the bit (boats, balloons, guard posts, burning buildings). All 13 such calls in the rules sit behind the bit [R]. In 1,500 turns of missions 5, 10 and 14 seven of these cues were asked for 4,018 times again, always exactly one turn later [T].
+- **Single sounds behind the bit** (0x51 burning, 0x52 prayer, 4, 0xbe, 0xbf wild people): drop them while the object has any voice.
+
+`play_sound` returns the voice. Only `init_convert_wild` and `init_reincarnation_wave` use it, for a circling sound (`FUN_0048a810`).
+
+### Playing a cue
+
+A cue is a row of table 005acf60 (`cues.json`): first sample, number of variants, animation frame to wait for, priority, volume, bank. The sample is `first + random(count)`. Cues with sample 0 are silent. Cues marked `fight_bank` take the number from `popfightnew.sdt`.
+
+The table also has a pitch change in percent. **It has no effect:** the number is worked out and stored, but no start function reads it, and the mixer got no pitch setting in the recorded games. Do the same.
+
+Flags of a request:
+
+| Bit | Meaning |
+| --- | --- |
+| 1 | has no place |
+| 2 | loop |
+| 4 | layer of the ambience |
+| 0x10 | belongs to a sprite: waits, starts again with each round of the animation, ends when the sprite changes |
+| 0x40 | chain: when a sample ends, another variant of the cue follows without a gap, until stopped (Swarm, Tornado, fires, vehicles). The first one fades in over 5,120 bytes = 0.116 s |
+| 0x800 | also while the game is paused |
+
+In this order the request is **dropped** (0048a050) when:
+
+1. another window is in front; or the game is paused, the star map is not open and 0x800 is missing; or sound is off;
+2. the world view is open or opening, and the request has an object, or is cue 0x1c, 0x50, 0xc2 or 0xc6;
+3. it has a place and is too far (below), or `((0x9000000 - d2) / 0x900) * volume` is below 0x10000;
+4. the cue is one of 0x74 to 0x86 (the Shaman's words), and this object has a voice with a cue above 0x73;
+5. no voice is free and it is not important enough;
+6. the **same cue started less than 250 ms ago**, wherever that was.
+
+**Start:** a new voice waits. Once per frame (`update_voices` 0048a900) waiting voices start. If the cue names an animation frame (only cues 1, 2, 3, 4, 20, 190, 191), it waits until `object.frame` is that frame. If the object is gone by then, the voice is dropped.
+
+**10 voices.** When all are in use, every voice gets a weight, and the smallest one is replaced if it is not greater than the weight of the new one:
+
+```
+w = priority << 8
+if it has a place:  w >>= (127 - near) >> 4      // near: 0 to 127, below
+w = (w << 10) >> copies                          // voices now playing this cue; twice that for loops and chains (0x42)
+```
+
+Among equal ones the oldest goes. Music is not one of the ten.
+
+**End:** `stop_object_sound(cue, object)` ends the first voice that fits; with object 0 the first one with this cue. Loops and chains whose object is gone end the same way. Such an end fades out in a straight line over 5,120 bytes: 0.116 s for a mono sample [T], so 0.058 s in stereo. A sound that is only played once goes on at its last place when its object is gone. A voice that leaves the hearing range stops at once.
+
+### Loudness and direction
+
+Checked against all 189 placed voices of 250 turns of mission 5 with random orders: every number equal [T].
+
+```
+listener = camera position + (-4096) * (sin, cos)(camera angle)   // 4096 behind the camera point
+d2       = dx*dx + dy*dy, the short way around the world
+silent when d2 > 0x9000000                                        // 12288 units
+near     = (((0x9000000 - d2) / 0x900) * 127) >> 16               // whole numbers, 0 to 127
+angle    = (calc_angle(listener.x - object.x, object.y - listener.y) - camera angle - 0x200) & 0x7ff
+pan      = angle < 0x400 ? angle >> 3 : (0x7ff - angle) >> 3      // 0 left, 64 middle, 127 right
+```
+
+**The loudness is not `volume x near`.** The game gives the mixer a distance of `(127 - near) * 16`, and the mixer makes this of it [T]:
+
+```
+gain = cue.volume * sound_volume / 127 / 127  *  min(1, 20.48 / (127 - near))
+```
+
+So everything with `near` above 106 (closer than about 4,880 units) has full loudness, then it falls quickly to 0.16 at the edge and is cut there. `original/docs/interface.md` names another formula; that value is only used for sounds without a place.
+
+- Cue 0x19 ("yes") of the own Shaman is always heard. Beyond the range `near` is 31, so the gain is 0.21.
+- Sounds without a place: gain `volume * sound_volume / 127 / 127`, in the middle. The original also works out a random side for gulls and trees, but never uses it [R]. Their loudness is random: `random(volume)`; also for cue 0x54.
+
+**Stereo** [T]. The original's mixer imitates a wide room between two speakers. `pan.json` holds it for all 128 positions as measured. In short:
+
+| pan | -> left | -> right |
+| --- | ---: | ---: |
+| 0 to 23 | 1 | filter x 1, 0.83, 0.69, 0.52, 0.29, 0.16 (steps at 3, 7, 11, 15, 20) |
+| 24, 28, 32, 36 | 1, .95, .95, .9 | .1, .2, .3, .4 |
+| 41, 45, 49, 53 | .9, .85, .85, .8 | .5, .55, .6, .65 |
+| 58 to 65 | .7 | .7 |
+| 66, 70, 75, 79 | .65, .6, .55, .5 | .8, .85, .85, .9 |
+| 83, 87, 92, 96 | .4, .3, .2, .1 | .9, .95, .95, 1 |
+| 100 to 127 | filter x .15, .28, .47, .62, .75, .87, 1 (steps at 104, 108, 113, 117, 121, 125) | 1 |
+
+The filter is a short, inverted, slightly late copy on the far side. **Stereo effects** (the wind and sea layers) ignore their place and always pass four fixed filters. **Music** is played as it is.
+
+In Web Audio: per placed voice a source, one gain for each side, and a third gain into one of two **shared** `ConvolverNode`s for the far side. One `ChannelSplitter` with four convolvers serves all stereo effects. A convolver wants the rate of its context, so stretch the filters once at the start. Turn off its `normalize`.
+
+**Moving voices:** position and side follow every frame. Set gains with `setTargetAtTime`, about 15 ms, against clicks.
+
+**Circling sounds** (rewards, reincarnation, convert): the source moves around the listener at half loudness [T], 60 of 2048 steps per frame. It starts at the right or at the left, by lot, and passes the front first. Behind the listener it is muffled by the same filters. At the original's 20 frames per second while a reward flies that is one round in 1.7 s. Use time, not frames.
+
+**While drawing** a person with `flags3 & 0x1000` (life at a quarter or less) the original loops cue 0xcf, and stops the person's sound when he is drawn without it (004673b0). So only visible people do it. The picture must report this.
+
+**After winning** the original asks for cue 0x30 (one shout, `Attk99_a` of the fight bank, no place) in half of all pictures, by lot, as long as `session_flags` 0x2000000 is set (0041c050) [R]. The 250 ms rule spaces the shouts. It is easy to miss, because the call sits in the picture loop and not in the rules. Do it 40 times per second with our own random numbers.
+
+**Battle noise,** cue 0x6c, without place, loop: per turn go through the list of fights; from the **seventh** on add `near / 4`; the sum, at most 127, is the loudness. 0 stops it.
+
+### Ambience
+
+`step_ambient_sounds` 00489770, once per frame, only with high sound quality. **[P] There is no low quality any more.**
+
+Counted are the land triangles in the **nearer half** of the depth range of the picture: `all`, `sea`, `low` (ground up to 0x200), `high`. Landscape 16 is mission 18, 22 is mission 5, 30 is mission 23.
+
+| Layer | Weight | Cue | landscape 30 | landscape 16 |
+| --- | --- | ---: | ---: | ---: |
+| 0 land | 256 * low / all | 0x1d | 0xc7 | |
+| 1 shore | low + sea - abs(sea - low) | 0x1e | 0xc8 | |
+| 2 heights | 256 * high / all | 0x1f | 0xc9 | |
+| 3 space | 255 in the world view and on the star map, else 0 | 0x21 | | |
+| 4 sea | 256 * sea / all | 0x20 | 0xca | 0xd5 |
+
+- The three strongest layers with a weight above 0 are started if they do not play. Loudness of each playing layer every frame: `(weight * volume >> 8) & 255`, times the sound volume.
+- A layer is a chain of random variants. Each new one overlaps the old one by 30,720 bytes (0.35 s stereo, 0.70 s mono) with a straight cross fade (the number recorded, the shape read in 005770f0). At loudness 0 the chain ends.
+- By lot, each frame: gull 0x50 1 in 256, when all triangles are sea and the landscape is not 30; tree sound 0x1c (landscape 22: 0xc2, 30: 0xc6) 1 in 128, when trees within hearing range are drawn; 0x54 1 in 128 in the world view and on the star map.
+- Cue 0xc3 loops while somebody with a Magical Shield (`flags3 & 0x8000`) is drawn within hearing range (0046ec80).
+- The original draws these lots at up to 40 frames per second. **[P]** Run this step on its own clock of 40 per second, so that a fast screen does not have more birds.
+
+The picture hands over four numbers and two flags; they can be counted from the cells, without the graphics card.
+
+### Music
+
+- **Start** (0048b500): when a mission begins, when the menu opens, when the world view closes at once. In a mission drone 2 to 5 and one of ten drum sets, by lot. In the menu always drone 1, without drums. The star map has none.
+- Drone and drums play **at the same time** from the first moment and are added. The drone loops and fades in over 153,600 bytes: 1.74 s in stereo (measured as 3.5 s with a mono sample).
+- Drum parts follow each other without a gap. At each change (0048c230), by `combat_mood`:
+
+```
+after a fight part:   part 2 once, then part 1 once
+mood 0:               part 1 (silence)
+mood 1:               part 2
+mood 2:               part 3; every fourth time part 4, if the set has four
+```
+
+- **Stop:** straight fade over the same 1.74 s. Opening the world view with the animation pauses the music and lets it go on afterwards. **Pausing the game does not stop the music,** only the effects.
+- Loudness `music_volume / 127`. Defaults: sound 127, music 55.
+- **Browsers cannot decode the drones** (Chrome refuses layer II [T]). **[P]** Compile `minimp3` (one C file, public domain) to WebAssembly and decode a few seconds ahead in a worker. The original bytes stay, there is no second lossy step, and memory stays small: a whole drone would be 40 to 64 MB. Not tried here.
+- There is **no speech** apart from short calls of the people and the Shaman, which are ordinary cues. Texts are never read aloud. The intro film has its own sound.
+- Echo in Volcano, Earthquake and the world view went only to sound cards with EAX. It is a possible modern option, off by default.
+
+### Web Audio
+
+- One `AudioContext`, buses for effects and music, then the output. Make buffers with `createBuffer(channels, length, 22050)`, so the browser resamples only once. FLAC decodes to the exact samples in Chrome [T]; Safari and Firefox support it according to their documents, not tried.
+- **Sound is on by default.** Create the context at once and call `resume()` in the first `pointerup` or `keydown`. Until it runs, drop effects and do not collect them. Music needs no special case: like the original, ask each frame "should music play and none does?" and start it. No "click to turn on sound" text.
+- On `visibilitychange` suspend the context. The original also stands still when another window is in front.
+- Free a voice when `stop` is called, not when the browser reports the end.
+- **Loading:** effects as FLAC in packs by use. All 495 are 24.9 MB: people, buildings, spells and buttons 11.5 MB; ambience 5.4 MB, landscape 30 (only mission 23) 3.1 MB; space 1.8 MB; the two Shamans 2.9 MB. Order: buttons and common voices, this landscape's ambience, the rest. A sound that is not there yet is skipped and loaded first next.
+- Size about 450 lines, of which the voice rules are 150 and can be tested without a browser.
+
+**Tests:** the rules of the ten voices, near, pan and dropping against a recorded list of the original's requests and mixer calls (`posv.py` makes one); one browser run that listens with `OfflineAudioContext` for one placed sound at three positions.
+
+## 3. Saves
+
+### What the state block lacks
+
+Test [T]: the original played missions 1, 5 and 14 for 200 to 300 turns with random orders and was then put back in different ways. The next 40 to 60 turns were compared byte by byte, in mission 5 with everything put back also 100.
+
+| Put back | Result |
+| --- | --- |
+| whole memory of the program, but not its heap | the same |
+| only `game_state` (0xd1964 bytes) | mission 5 stops: no turn is played |
+| `game_state` and the four places below | the same |
+
+| Place | Bytes | What |
+| --- | ---: | --- |
+| 0089031c to 0089038f | 116 | heads of the object lists. The original rebuilds them after loading, in another order |
+| 00897981 | 4 | frame counter |
+| 008979d3 | 6,024 | `tribe_commands`: orders that wait for the next turn |
+| 0089bc72 | 4 | `cosmetic_random`, used by idle poses |
+
+About 25 more places outside the state change during a game, 8 to 12 KB in all: path finding work space, marked cells, open messages, counters of the interface. In these three runs none of them was needed. **[P]** Save them too (`extra` below), because 40 to 60 turns of three missions do not prove that they never matter.
+
+### [P] Our save
+
+One record in IndexedDB:
+
+```ts
+{ slot, name, mission, turn, playedMs, savedAt, build,
+  state,      // game_state, gzip: 67 KB of 858,468 bytes (mission 5, turn 400) [T]
+  extra,      // [address, bytes] of the places above, gzip
+  campaign,   // campaign record, 5,016 bytes
+  interface,  // open messages, tab, view: JSON
+  mods }      // id, version, own data of each mod
+```
+
+- Save **between two turns**, copy first and compress afterwards. The copy of 0.9 MB takes well under a millisecond.
+- Pointers may stay as they are. The browser keeps the original addresses, also for functions. Nothing of the original's conversion (004434e0) is needed, but the mission clock is: `state+0xccc4a` is a start time. **[P]** Let the import `timeGetTime` return a clock of our own that is saved and stops in pause. Then this needs nothing either.
+- **So a loaded game goes on exactly as if it had never been left.** The original does not: it sorts the object list anew, pays mana twice and loses open messages (`original/docs/state.md`). These are flaws of its save format. I would not copy them, not even in classic mode.
+- Slots as in the original: 1 to 8 for saving, and 9 in the loading list. 9 and 10 were its automatic saves every 64 turns, which the campaign switches off. **[P]** One automatic save, when the page is hidden and every five minutes. It takes slot 9 in the list.
+- Check on loading: `build` names the layout of the state, not the version of the program. Cleaning C to C++ does not change it. Refuse another layout with one plain sentence.
+- **Safari deletes the storage of a page not visited for seven days**, unless it was added to the home screen. Ask for `navigator.storage.persist()` and offer "export" and "import" of a save as a file. The menu entry for that is not in the original; put it into the developer menu until the owner decides.
+- Options go into `localStorage` as one JSON object with the original's defaults.
+
+### Campaign record, 0x1398 bytes at 0089a3a9
+
+| Offset | Content |
+| --- | --- |
+| 0x00 | Blue's spells and buildings, 56 bytes. New: spells 0x4 (Blast), buildings 0x12. Written, but never used, because the level header replaces them |
+| 0x38 | name of the save |
+| 0x58 + 164 x (mission - 1) | record of a mission, room for 30 |
+| 0x1390 | flags: 0x100 single mission, 0x2000000 saved on the star map |
+| 0x1394 / 0x1395 / 0x1396 | slot / version 0x6b / mission - 1 |
+
+Record of a mission: +0 people killed by each tribe (8 bytes), **+8 flags**, +0xc the 48 attributes of three computer tribes, +0xa0 alliances. Flags: 1 won, 4 open, 0x200 << n bonus n reached. A mission can be chosen on the star map when 1 or 4 is set. The missing ones are not shown.
+
+Only the flags matter for the progress. The converted C fills the record when a mission is won (`store_level_in_campaign`). **[P]** Keep the original's bytes; TypeScript reads them with a typed view. Write the campaign to storage at once when a mission is won, not only with the next mission as the original does.
+
+## 4. Campaign
+
+### New campaign (004c3340)
+
+Intro film - empty record, mission 1 open - star map. On the first "New game" the menu asks about the tutorial.
+
+### Starting a mission
+
+`start_campaign_level(mission)` (004858f0), all converted C:
+
+1. forget win and loss, write mission - 1 into the record, load the header;
+2. **the two gifts** [T]:
+
+| Won | Gets | In missions |
+| --- | --- | --- |
+| 20 (Vault with the Angel) | Angel of Death, spell bit 0x2000 | 18, 19, 21 |
+| 21 (Vault with the Volcano) | Volcano, bit 0x10000 | 16, 17, 20 |
+
+3. load and set up the level. Spells of type 0 and 2 are taken away; **nothing else is carried over** from earlier missions.
+
+The original loads the gift for every start of the mission from the star map. Restarting from the pause menu does not read the header again, so the gift stays [R]. The gift is only a known spell; it charges like any other.
+
+This path, not the single mission start of the judge (00410d00), is what the game uses. **[P]** Recordings and the developer menu should use it too, with a switch "all earlier missions won".
+
+### Winning and losing
+
+- `process_outcome` 00418e30 decides every 16 turns (rules in `missions.md`). It sets `session_flags` 0089c661: 0x2000000 won, 0x4000000 lost. **Event for the interface:** `outcome {won | lost, tribe}` when one of the bits appears.
+- The game goes on running behind the result: camera flight, blinking line, then `Space` for the statistics and `Space` again for the star map.
+- Leaving a mission through the menu counts as lost. Nothing is taken away, the mission stays open.
+- Won missions can be played again. Winning them again changes nothing and points to the next open one.
+
+### What opens next (`unlock_next_levels` 00412960)
+
+Converted by now (`original/raw/frontend`), so the C is used and `campaign.json` tests it. These rules give the original's answer in all 182 cases of 60 random campaigns, won in any possible order and with repeats [T]:
+
+```
+after winning n:
+  1..15   select and open the first unwon one of n+1..16. If that is 16, open 16, 17, 18 and 19.
+          If all are won, go on as for 16
+  16..19  select the first unwon one of 16..19. If all are won, go on as for 20
+  20..21  select the first unwon one, if its two moons are won (20: 16 and 17; 21: 18 and 19).
+          Else go on as for 16. If both are won, go on as for 22
+  22..24  select and open the first unwon one of n..25, or 25
+always:   16 and 17 won open 20; 18 and 19 won open 21
+24        play the outro film first
+25        go to the credits instead
+after a mission that was not won: select the first unwon mission of 1..25
+```
+
+
+### State of the star map
+
+Only this: the campaign record, the selected body (`pls_num_2` for the camera, `pls_num_3` for the proposal) and "coming from the menu" or "coming from a mission". Bodies start at the angles in `plsdata.dat` each time. Left and right arrow go through the available missions **by number** and wrap around. The game is saved from the star map with flag 0x2000000 and comes back there.
+
+Screens as one small table in TypeScript: `menu -> star map -> mission -> result -> star map ... -> credits -> menu`, in the numbers of the original (7, 10, 2, 12), because mods and the documents name them.
+
+## 5. Mods
+
+The hooks themselves (before, after, instead) belong to the connection in `game/`. This part is only: find, check, load, switch off.
+
+### A mod
+
+A folder, a zip file or a web address with:
+
+```
+mod.json
+main.js        one JavaScript module, optional
+files/         replaces or adds game files, same paths as in the game folder, optional
+```
+
+```json
+{
+  "id": "faster-boats",
+  "name": "Faster boats",
+  "version": "1.2.0",
+  "game": "1",
+  "needs": { "ship-tools": ">=2.0" },
+  "after": ["big-maps"],
+  "main": "main.js"
+}
+```
+
+Only `id`, `name`, `version` and `game` are required. `game` is the main version of our connection; it changes only when mods break.
+
+```js
+export default function (api) {
+  api.hook('step_moving_boat', {
+    after({ boat }) { boat.speed *= 2 }
+  })
+  api.on('sound', e => { if (e.cue === 0x19) e.volume = 0 })
+  api.files.set('sound/effects/chop1', api.file('chop.wav'))
+}
+```
+
+- The function gets everything through `api`; nothing is global. What it adds, `api` remembers under the mod's id, so that all of it can be removed again.
+- **One file.** A browser cannot load files next to a module that came from a zip. Authors with more files bundle them; we give an example project.
+- `files/` alone makes a sound or graphics mod without any code. `files.read` asks the mods first, the last one wins. A new level is just `files/levels/levl2200.dat` and its companions.
+- Our own interface registers with the same `api`, under the id `game`.
+
+### Order
+
+Mods sorted by id, then moved so that `needs` and `after` come earlier. Always the same order for the same mods. A missing need, a wrong version or a circle: the mod is not started, the list says why, the others are. Hooks on one function run in this order; `priority` (default 0, higher first) decides where that is not enough. Two mods that use `instead` on the same function: the later one wins and can call the earlier one, as in HarmonyX. The list shows a note.
+
+### Does a hook still fit?
+
+Function names stay when C becomes C++, addresses do not matter. So a hook is checked by **name and shape**: the build writes `functions.json` from `names.json` with name, parameters and result of each function. Our mod tool stores the shapes a mod uses in its `mod.json` (`"hooks": {"step_moving_boat": "vehicle*->void"}`).
+
+- Shape equal: fine. Other shape or unknown name: this hook is not set, the list names it, the rest of the mod runs.
+- Without `hooks` in the file only the name is checked.
+- A renamed function keeps its old name as a second one in `names.json`. The `hint` field is already there for it.
+
+Record fields work the same way: mods write `boat.speed`, never an offset.
+
+### Errors
+
+| What | What happens |
+| --- | --- |
+| Error while starting | everything the mod registered is removed, "Mod X could not start" |
+| Error in a hook or event | caught. That hook is off from then on, the original function runs. After the third one the whole mod is off. One message on screen, details in the console with the mod's name |
+| The rules themselves crash (WebAssembly trap) | the turn cannot be repaired. Load the last automatic copy, kept in memory every 60 seconds, and offer to go on without mods |
+| Endless loop | a page cannot stop its own script. A mark is set before mods start and removed when the first turn has been played. If the mark is still there at the next start, the game starts **without mods** and says so. Shift while loading does the same |
+
+A failed hook may have changed half of something. That cannot be undone; so it is switched off at the first error, not tried again.
+
+### Switching on and off
+
+A list in the developer menu at first: name, version, on or off, reason if it did not start, "add folder / zip / address", "remove". Changes take effect after a restart of the page, which is quick because all files are stored. Hot replacement only for developers: with `pnpm dev`, mods in the folder `mods/` are read from disk, and a change restarts the page into the last automatic save.
+
+- **Local folder:** `showDirectoryPicker` in Chrome and Edge, which also remembers the folder. Elsewhere `<input type=file webkitdirectory>`, zip or drag and drop, copied into IndexedDB. Reading a zip needs about 60 lines and `DecompressionStream('deflate-raw')`, no library.
+- **Address:** `https://.../mod.json`, the other files next to it, or a zip. The server must allow it (CORS); GitHub Pages does. Load the text and make the module from it, so a wrong file type does not matter. Ask the player before the first load, keep the copy, and check for a new version only when he asks.
+- **Safety, said plainly:** a mod is a program with the same rights as our page. It can read and delete saves and use the network. The page has no accounts and no passwords; keep it that way, and keep the game on an address of its own. Ask "Do you trust the author?" when a mod with code is added. There is no real sandbox at the speed that hooks need.
+- **Saves** list the mods. When one is missing or older, say so and let the player decide. `api.save` keeps up to 1 MB of a mod's own data in the save.
+- The **judge** always runs without mods.
+
+Not now: automatic updates, a mod store, settings pages for mods, code for several versions of the game in one file. BepInEx and Fabric need patches of machine code, their own class loaders and mappings. We need none of that, because every function already has a slot and a name.
+
+**Size:** about 350 lines, 60 of them for zip. **Tests:** order and versions; a mod that throws in start, in a hook and in an event; a mod for a function that does not exist; removing a mod leaves no hook behind. One example mod in the repository uses a hook, an event, a sound and a panel.
+
+## Parts and order of work
+
+| File | Lines, about | Needs |
+| --- | ---: | --- |
+| `scripts/pack.mjs` | 150 | the owner's decision on the files |
+| `app/platform/files.ts` | 120 | |
+| `app/platform/rules-files.ts`, the imports of the C loaders | 100 | start tables as C |
+| `app/platform/sound.ts`, `voices.ts`, `ambience.ts`, `music.ts` | 450 | events, counts from the picture |
+| `app/platform/saves.ts` | 150 | |
+| `app/platform/campaign.ts` | 60 | |
+| `app/platform/mods.ts` | 350 | the hooks in `game/` |
+
+First step: pack, files, mission 1 loads. Second: effects and music. Third: campaign, saves. Fourth: mods.
+
+## Decisions for the owner
+
+1. **Original files in the repository or downloaded by the build?** I recommend the repository: 123 MB, one time, no foreign server.
+2. **Loaded games go on exactly, instead of copying the original's three save flaws?** I recommend yes, also in classic mode.
+3. **An automatic save** every five minutes and when the page is hidden, which the original has but switches off in the campaign? I recommend yes.
+4. **Export and import of saves** needs one invented menu entry. Without it, tablets with Safari can lose saves.
+
+## Not checked
+
+- Safari and Firefox, anything on a tablet. Only Chrome was asked which sound formats it reads.
+- `minimp3` with these files, and music in a browser at all.
+- Whether the four save places are enough in every mission and over long games.
+- Mixer behaviour with many voices at once: where the sum of ten loud voices is cut off.
+- The pause menu's restart, the outro after mission 24 and the credits were read, not run.
+- Boats, balloons, burning buildings, Swamp and Volcano as lasting sounds: read, not seen in the runs.
+- File lists of the tutorial and of the Direct3D sky come from the headers and the code.

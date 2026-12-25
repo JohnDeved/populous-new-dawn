@@ -1457,7 +1457,7 @@
    ["0x1", "u8", "frame_count", "counted at load"],
    ["0x2", "u16 *", "frames"]]},
   "option": {"size": "0x14", "confidence": "confirmed", "fields": [
-   ["0x0", "void *", "address"],
+   ["0x0", "void *", "memory"],
    ["0x4", "u32", "mask"],
    ["0x8", "u32", "default_value"],
    ["0xc", "u32", "saved"],
@@ -2203,7 +2203,7 @@
   "006841e3": {"name": "message_count", "type": "i8", "confidence": "confirmed"},
   "006841e7": {"name": "newest_message", "type": "i8", "confidence": "confirmed", "purpose": "slot of the last add_message, -1 failed"},
   "00684218": {"name": "tooltips_on", "type": "i32", "confidence": "confirmed", "purpose": "0: no tooltips, so nothing is inspected by pointing"},
-  "0068452c": {"name": "buttons", "type": "button *", "confidence": "confirmed", "purpose": "first at index 1"},
+  "0068452c": {"name": "buttons", "type": "button[255]", "confidence": "confirmed", "purpose": "first at index 1"},
   "0068b6a1": {"name": "tooltip_text", "confidence": "confirmed", "purpose": "wide characters"},
   "0068c6af": {"name": "tooltip_wait", "type": "i32", "confidence": "confirmed", "purpose": "frames the pointer has rested"},
   "0068c6bd": {"name": "fixed_tooltip_time", "type": "i16", "confidence": "confirmed", "purpose": "frames left"},

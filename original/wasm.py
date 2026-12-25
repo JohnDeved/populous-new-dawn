@@ -209,11 +209,25 @@ class Compiler:
             functions[name] = dict(address=self.address.get(name, 0), parameters=parameters, result=result)
             if name not in self.own:
                 functions[name]['outside'] = True
+        for item in names['functions'].values():
+            function = functions.get(item.get('name'))
+            if function and len(given := item.get('params', [])) == len(function['parameters']) and given:
+                function['names'] = [parameter(one, names['structs']) for one in given]
         return dict(
             functions=functions,
+            # Tables in memory hold their addresses too, for example how a button is drawn
+            others={v['name']: int(at, 16) for at, v in names['functions'].items()
+                    if v.get('name') and v['name'] not in functions},
             globals={v['name']: [int(at, 16), v.get('type', 'u8')] for at, v in names['globals'].items() if v.get('name')},
             records={n: dict(size=int(r['size'], 16), fields=[[int(f[0], 16), *f[1:3]] for f in r['fields']])
                      for n, r in names['structs'].items()})
+
+
+def parameter(text, records):
+    """Name of a parameter, or none, and the record it points to. For hooks (game/hooks.ts)."""
+    kind, name = text.rsplit(' ', 1)
+    kind = kind.removesuffix(' *') if kind.endswith(' *') else ''
+    return [None if name.startswith('param_') else name, kind if kind in records else None]
 
 
 def build(sources):

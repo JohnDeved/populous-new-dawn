@@ -3,23 +3,27 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node tools/types.ts && vite",
     "build": "vite build",
     "preview": "vite preview",
     "format": "oxfmt",
-    "check": "tsc && oxlint --deny-warnings && oxfmt --check && node --test && vite build"
+    "check": "node tools/types.ts && tsc && oxlint --deny-warnings && oxfmt --check && node --test && vite build",
+    "types": "node tools/types.ts"
   },
   "dependencies": {
     "react": "19.2.6",
-    "react-dom": "19.2.6"
+    "react-dom": "19.2.6",
+    "three": "0.188.0"
   },
   "devDependencies": {
     "@types/node": "24.19.5",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
+    "@types/three": "0.188.0",
     "@vitejs/plugin-react": "6.0.2",
     "oxfmt": "0.67.0",
     "oxlint": "1.82.0",
+    "playwright-core": "1.63.0",
     "typescript": "7.0.2",
     "vite": "8.0.13"
   },
