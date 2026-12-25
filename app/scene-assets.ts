@@ -99,6 +99,7 @@ export function loadTexture(kind: string) {
     kind === 'fault-components' ||
     kind === 'loose-timber' ||
     kind === 'tornado' ||
+    kind === 'shield' ||
     kind === templeArt.sparkleAtlas ||
     kind === 'vault-knowledge' ||
     kind === 'vault-knowledge-camp' ||
