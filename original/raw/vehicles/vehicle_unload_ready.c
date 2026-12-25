@@ -4,7 +4,7 @@
 /* Test, every 8th turn or at once, whether a vehicle can put people out here; optionally only below
    speed 12 */
 
-undefined4 vehicle_unload_ready(T_vehicle *vehicle,char param_2,char param_3)
+byte vehicle_unload_ready(T_vehicle *vehicle,char param_2,char param_3)
 
 {
   char cVar1;

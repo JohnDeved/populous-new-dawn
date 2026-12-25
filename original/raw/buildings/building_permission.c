@@ -3,7 +3,7 @@
 // 00408dd0
 /* Whether a tribe may build a model: 0 no, 1 known, 2 second mask, 3 single use */
 
-char building_permission(byte param_1,int param_2)
+int building_permission(byte param_1,int param_2)
 
 {
   uint uVar1;

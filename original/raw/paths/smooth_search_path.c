@@ -4,7 +4,7 @@
 /* Drop route points that a clear straight line can skip, up to four at once, until nothing changes
     */
 
-undefined1 smooth_search_path(T_path_node *nodes,uint first)
+void smooth_search_path(T_path_node *nodes,uint first)
 
 {
   bool again;
@@ -53,7 +53,7 @@ next:   ;
     }
     nodes[0x102].x = count;
     if (!again) {
-      return changed;
+      return;
     }
   } while( true );
 }

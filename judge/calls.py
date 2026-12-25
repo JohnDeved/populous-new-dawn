@@ -14,6 +14,7 @@ original/out/x86/calls.json; `--report` lists them, `--fresh` forgets them.
 """
 import argparse
 import ctypes
+import fcntl
 import json
 import os
 import random
@@ -305,25 +306,35 @@ def main():
             os._exit(0)
         os.close(write)
         children[child] = read
-    run, tested = f'mission {options.mission} seed {options.seed}{" invented" if options.invent else ""}', {}
+    tested = []
     for child, read in children.items():
         with os.fdopen(read) as lines:
-            for line in lines:
-                name, count, blocks, problem = json.loads(line)
-                old = results.setdefault(name, dict(calls=0, blocks=[], problems={}, group=FUNCTIONS[functions[name][0]]['group']))
-                old['calls'] += count
-                old['recorded'] = old.get('recorded', False) or not options.invent
-                old['blocks'] = sorted({tuple(b) for b in old['blocks'] + blocks})
-                old['problems'].pop(run, None)
-                if problem:
-                    old['problems'][run] = problem
-                tested[name] = problem
-                if options.names or problem:
-                    print(f'{covered(name, functions, blocks):3}% {problem or f"{name}: {count} calls the same"}')
+            tested += [json.loads(line) for line in lines]
         os.waitpid(child, 0)
-    RESULTS.write_text(json.dumps(results, sort_keys=True))
-    print(f'{run}: {len(tested)} of {len(names)} functions tested, {sum(map(bool, tested.values()))} differ')
-    sys.exit(any(tested.values()))
+    for name, count, blocks, problem in tested:
+        if options.names or problem:
+            print(f'{covered(name, functions, blocks):3}% {problem or f"{name}: {count} calls the same"}')
+    run = f'mission {options.mission} seed {options.seed}{" invented" if options.invent else ""}'
+    remember(run, tested, functions, options)
+    print(f'{run}: {len(tested)} of {len(names)} functions tested, {sum(bool(t[3]) for t in tested)} differ')
+    sys.exit(any(t[3] for t in tested))
+
+
+def remember(run, tested, functions, options):
+    """Add the results of this run to those of others, which may be running too."""
+    with open(BUILD / 'calls.lock', 'w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        results = json.loads(RESULTS.read_text()) if RESULTS.exists() and not options.fresh else {}
+        for name, count, blocks, problem in tested:
+            group = FUNCTIONS[functions[name][0]]['group']
+            old = results.setdefault(name, dict(calls=0, blocks=[], problems={}, group=group, recorded=False))
+            old['calls'] += count
+            old['recorded'] |= not options.invent
+            old['blocks'] = sorted({tuple(b) for b in old['blocks'] + blocks})
+            old['problems'].pop(run, None)
+            if problem:
+                old['problems'][run] = problem
+        RESULTS.write_text(json.dumps(results, sort_keys=True))
 
 
 if __name__ == '__main__':

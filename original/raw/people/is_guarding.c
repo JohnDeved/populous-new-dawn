@@ -3,7 +3,7 @@
 // 004df1c0
 /* Person's current order is guard (11) or patrol point (25) */
 
-uint is_guarding(T_person *person)
+byte is_guarding(T_person *person)
 
 {
   byte bVar1;

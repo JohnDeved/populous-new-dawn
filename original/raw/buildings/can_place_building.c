@@ -3,7 +3,7 @@
 // 004b9a20
 /* Full placement test for a cell, model, quarter turn and tribe */
 
-undefined4 can_place_building(undefined4 param_1,byte param_2,byte param_3,char param_4)
+byte can_place_building(undefined4 param_1,byte param_2,byte param_3,char param_4)
 
 {
   int iVar1;

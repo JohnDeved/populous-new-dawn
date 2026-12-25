@@ -4,7 +4,7 @@
 /* Start a meeting (class 10 model 9): 0 in the open, 1 pull the defender out of a building, 2
    inside a building */
 
-undefined1 start_meeting(T_person *person,T_person *person2,byte param_3)
+void start_meeting(T_person *person,T_person *person2,byte param_3)
 
 {
   uint uVar1;
@@ -14,11 +14,11 @@ undefined1 start_meeting(T_person *person,T_person *person2,byte param_3)
   undefined2 local_4;
 
   if (person2->fight != 0) {
-    return 0;
+    return;
   }
   encounter = create_object(10,9,0xff,(T_position *)&person2->x);
   if (encounter == (T_object *)0x0) {
-    return 0;
+    return;
   }
   *(ushort *)&encounter->field_0x6a = person->id;
   *(ushort *)&encounter->field_0x6c = person2->id;
@@ -70,5 +70,5 @@ LAB_0051e282:
   }
   step_melee_encounter((T_melee_encounter *)encounter);
   add_alert(encounter,encounter->field_0x6e,encounter->field_0x6f,1);
-  return 1;
+  return;
 }

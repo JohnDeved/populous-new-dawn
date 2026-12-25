@@ -3,7 +3,7 @@
 // 004f4d40
 /* Can afford shore blast */
 
-bool can_afford_shore_blast(T_tribe *tribe,int param_2)
+uint can_afford_shore_blast(T_tribe *tribe,int param_2)
 
 {
   int iVar1;

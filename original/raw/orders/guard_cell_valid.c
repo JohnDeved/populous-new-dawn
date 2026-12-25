@@ -3,7 +3,7 @@
 // 0043d960
 /* Test for a land cell without building whose four quarters are walkable */
 
-undefined4 guard_cell_valid(undefined2 *param_1)
+byte guard_cell_valid(undefined2 *param_1)
 
 {
   uint uVar1;

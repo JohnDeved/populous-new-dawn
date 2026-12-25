@@ -3,7 +3,7 @@
 // 0051bf10
 /* Keep walking to the chosen target; report when it is gone or cannot be reached */
 
-undefined4 track_explicit_combat_target(T_person *param_1,int param_2)
+byte track_explicit_combat_target(T_person *param_1,int param_2)
 
 {
   T_object *poVar1;

@@ -3,7 +3,7 @@
 // 00477780
 /* End the final battle: unlock input, send survivors to the centre, delete the controller */
 
-uint32_t end_armageddon(char param_1)
+byte end_armageddon(char param_1)
 
 {
   char cVar1;

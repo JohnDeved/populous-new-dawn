@@ -4,7 +4,7 @@
 /* WARNING: Removing unreachable block (ram,0x004469eb) */
 /* State 11: walk to a low land cell, then refill the food counter */
 
-undefined4 step_creature_walk_to_pasture(T_object *object)
+byte step_creature_walk_to_pasture(T_object *object)
 
 {
   ushort uVar1;

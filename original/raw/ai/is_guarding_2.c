@@ -3,7 +3,7 @@
 // 004f39d0
 /* Same as 004df1c0 */
 
-undefined1 is_guarding_2(T_person *param_1)
+uint is_guarding_2(T_person *param_1)
 
 {
   undefined1 uVar1;

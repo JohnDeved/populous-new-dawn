@@ -8,7 +8,7 @@ static const sbyte neighbours[9][2] = {
 /* Everybody of another tribe in the 9 cells around the target goes into panic state 26, not Shamans
    and Angels */
 
-int angel_scare_neighbours(T_object *angel,T_object *target)
+void angel_scare_neighbours(T_object *angel,T_object *target)
 
 {
   T_object *person;
@@ -60,5 +60,5 @@ int angel_scare_neighbours(T_object *angel,T_object *target)
     }
     i = i + 1;
   } while (i < 9);
-  return scared;
+  return;
 }

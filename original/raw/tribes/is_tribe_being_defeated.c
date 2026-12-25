@@ -3,7 +3,7 @@
 // 004194b0
 /* 1 while the defeat timer of a T_tribe runs, 1 to 95 */
 
-uint is_tribe_being_defeated(int param_1)
+byte is_tribe_being_defeated(int param_1)
 
 {
   uint uVar1;

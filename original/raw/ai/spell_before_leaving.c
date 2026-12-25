@@ -3,7 +3,7 @@
 // 004f5050
 /* First spell of an attack, if it can be cast at its spell marker */
 
-byte spell_before_leaving(byte *param_1)
+uint spell_before_leaving(byte *param_1)
 
 {
   byte bVar1;

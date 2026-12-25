@@ -3,7 +3,7 @@
 // 004f3ef0
 /* Is own territory */
 
-bool is_own_territory(T_tribe *tribe,int param_2)
+uint is_own_territory(T_tribe *tribe,int param_2)
 
 {
   return (1 << (tribe->index + 4U & 0x1f) & (uint)*(byte *)(param_2 + 0xf)) != 0;

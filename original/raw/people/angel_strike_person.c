@@ -3,7 +3,7 @@
 // 004e0a30
 /* Kill the Angel's target and throw it; with Bloodlust it loses only an eighth of its life */
 
-uint32_t angel_strike_person(int param_1,T_person *person)
+void angel_strike_person(int param_1,T_person *person)
 
 {
   ushort uVar1;

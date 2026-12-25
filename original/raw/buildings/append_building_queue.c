@@ -3,7 +3,7 @@
 // 00409b10
 /* Put a person at the end of a building's queue; returns his place. */
 
-int append_building_queue(T_person *person,T_building *building)
+void append_building_queue(T_person *person,T_building *building)
 
 {
   T_object *poVar1;
@@ -36,5 +36,5 @@ int append_building_queue(T_person *person,T_building *building)
   }
   person->flags3 = person->flags3 | 0x20;
   person->reservation_next = 0;
-  return iVar2;
+  return;
 }

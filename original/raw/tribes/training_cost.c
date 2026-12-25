@@ -3,7 +3,7 @@
 // 0041b0c0
 /* Mana cost of converting a number of people */
 
-undefined4 training_cost(int param_1,int *param_2,int param_3,int param_4)
+void training_cost(int param_1,int *param_2,int param_3,int param_4)
 
 {
   short sVar1;
@@ -29,6 +29,5 @@ undefined4 training_cost(int param_1,int *param_2,int param_3,int param_4)
   iVar2 = iVar2 + (iVar2 >> 0x1f & 0xffU);
   iVar3 = iVar2 >> 8;
   *param_2 = iVar3;
-  return CONCAT31((int3)(short)((uint)iVar2 >> 0x10),iVar3 <= (int)(uint)*(ushort *)(param_1 + 0x98)
-                 );
+  return;
 }

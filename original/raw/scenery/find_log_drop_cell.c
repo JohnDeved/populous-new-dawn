@@ -3,7 +3,7 @@
 // 004a8660
 /* Nearest cell where a log may lie */
 
-undefined4 find_log_drop_cell(short *param_1)
+void find_log_drop_cell(short *param_1)
 
 {
   byte index;
@@ -69,5 +69,5 @@ LAB_004a883d:
     end_cell_search(index);
     uVar5 = extraout_var_00;
   }
-  return CONCAT31(uVar5,local_19);
+  return;
 }

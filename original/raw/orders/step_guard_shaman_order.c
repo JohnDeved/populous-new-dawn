@@ -3,7 +3,7 @@
 // 0043daa0
 /* Order 30: follow and guard a Shaman */
 
-undefined4 step_guard_shaman_order(T_person *person)
+byte step_guard_shaman_order(T_person *person)
 
 {
   T_object *poVar1;

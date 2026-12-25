@@ -3,7 +3,7 @@
 // 0051de60
 /* Turn a meeting of two people into a fight; the second one becomes its centre */
 
-undefined1 start_fight(T_person *person,T_person *person2)
+void start_fight(T_person *person,T_person *person2)
 
 {
   T_object *poVar1;
@@ -42,5 +42,5 @@ undefined1 start_fight(T_person *person,T_person *person2)
       add_alert(poVar1,poVar1->field_0x69,poVar1->field_0x6a,1);
     }
   }
-  return local_5;
+  return;
 }

@@ -3,7 +3,7 @@
 // 004d5b60
 /* State 2: drift and sink in water; die at the depth limit, recover on land. */
 
-uint step_drowning_person(T_person *person)
+byte step_drowning_person(T_person *person)
 
 {
   short sVar1;

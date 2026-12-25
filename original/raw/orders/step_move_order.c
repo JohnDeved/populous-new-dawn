@@ -3,7 +3,7 @@
 // 004336c0
 /* Order 3: walk to a point */
 
-uint step_move_order(T_person *person,uint param_2)
+byte step_move_order(T_person *person,uint param_2)
 
 {
   ushort uVar1;

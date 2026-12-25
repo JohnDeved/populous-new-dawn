@@ -5,7 +5,7 @@
 /* WARNING: Removing unreachable block (ram,0x004eec3f) */
 /* Angle from a point to the place 0x4000 behind a tribe's camera */
 
-uint tribe_camera_heading(sbyte tribe,T_position *pos)
+ushort tribe_camera_heading(sbyte tribe,T_position *pos)
 
 {
   int iVar1;

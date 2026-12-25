@@ -4,7 +4,7 @@
 /* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
 /* Read balance values from levels/constant.dat over the built-in ones */
 
-int read_levels_const(void)
+void read_levels_const(void)
 
 {
   int iVar1;
@@ -195,5 +195,5 @@ LAB_0049c400:
   if (_DAT_005aa448 <= mana_f_working) {
     _DAT_005aa448 = mana_f_working;
   }
-  return local_228;
+  return;
 }

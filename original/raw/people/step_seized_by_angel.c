@@ -3,7 +3,7 @@
 // 004e0760
 /* State 40: ends in state 31 when the Angel lets go */
 
-uint step_seized_by_angel(T_person *person)
+byte step_seized_by_angel(T_person *person)
 
 {
   ushort uVar1;

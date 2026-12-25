@@ -3,7 +3,7 @@
 // 0043b540
 /* Replace all orders of a person by order 19: attack around a cell, extents 4 x 4 */
 
-undefined4 order_attack_area(T_person *person,ushort param_2)
+void order_attack_area(T_person *person,ushort param_2)
 
 {
   bool bVar1;
@@ -38,7 +38,7 @@ LAB_0043b586:
         }
       }
       if ((uVar2 & 0xffff) == 0) {
-        return 0;
+        return;
       }
       local_4 = param_2;
       local_2 = 4;
@@ -59,7 +59,7 @@ LAB_0043b586:
       person->flags2 = person->flags2 & 0xf7ffffff;
       person->flags4 = person->flags4 & 0xfffffdff;
       attach_person_order(person,(ushort)uVar2,person->order_cursor);
-      return 1;
+      return;
     }
   }
   bVar1 = true;

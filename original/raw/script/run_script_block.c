@@ -3,7 +3,7 @@
 // 0048c980
 /* Run all statements of one script block, from its begin to its end word */
 
-undefined4 run_script_block(T_tribe *param_1,T_tribe_spscr *param_2)
+void run_script_block(T_tribe *param_1,T_tribe_spscr *param_2)
 
 {
   ushort uVar1;
@@ -21,7 +21,7 @@ undefined4 run_script_block(T_tribe *param_1,T_tribe_spscr *param_2)
   do {
     if (uVar1 == 0x3ec) {
       param_2->code_position = param_2->code_position + 1;
-      return 1;
+      return;
     }
     puVar3 = param_2->code_position;
     uVar1 = *puVar3;

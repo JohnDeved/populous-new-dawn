@@ -3,7 +3,7 @@
 // 004c2ba0
 /* True for a spell other than 0 whose charging is not paused by the tribe */
 
-undefined1 spell_is_unpaused(int param_1,int param_2)
+uint spell_is_unpaused(int param_1,int param_2)
 
 {
   undefined1 uVar1;

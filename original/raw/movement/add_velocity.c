@@ -3,7 +3,7 @@
 // 004e94f0
 /* Add a speed along a heading to a velocity */
 
-uint32_t add_velocity(short *param_1,int param_2,uint param_3)
+void add_velocity(short *param_1,int param_2,uint param_3)
 
 {
   int iVar1;

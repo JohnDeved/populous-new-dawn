@@ -8,7 +8,7 @@
 /* WARNING: Removing unreachable block (ram,0x00439ee5) */
 /* Order 15: a Spy looks around, sets a building on fire and may lose his disguise */
 
-uint step_spy_building_sabotage(T_person *person,int param_2)
+byte step_spy_building_sabotage(T_person *person,int param_2)
 
 {
   short *psVar1;

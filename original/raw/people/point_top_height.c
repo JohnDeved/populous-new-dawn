@@ -3,7 +3,7 @@
 // 00448580
 /* Ground height at a point plus half the scenery or T_building there; report scenery with flag 2 */
 
-undefined4 point_top_height(ushort x,ushort y,byte *passable_out)
+ushort point_top_height(ushort x,ushort y,byte *passable_out)
 
 {
   short sVar1;

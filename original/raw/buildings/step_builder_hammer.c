@@ -7,7 +7,7 @@
 /* WARNING: Removing unreachable block (ram,0x00495c7d) */
 /* Builder task 2: wait at the site, or walk to random spots and hammer. */
 
-uint step_builder_hammer(T_person *person)
+byte step_builder_hammer(T_person *person)
 
 {
   char cVar1;

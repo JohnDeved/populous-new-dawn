@@ -3,7 +3,7 @@
 // 0051dcc0
 /* Find a free T_fight place, or one held by a weaker fighter of the tribe */
 
-int available_fight_slot(int param_1,T_object *object)
+char available_fight_slot(int param_1,T_object *object)
 
 {
   sbyte sVar1;

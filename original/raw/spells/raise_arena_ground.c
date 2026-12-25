@@ -3,7 +3,7 @@
 // 00477d50
 /* Move the ground to the fixed arena height table over the last 64 of 128 turns */
 
-undefined4 raise_arena_ground(T_object *object)
+byte raise_arena_ground(T_object *object)
 
 {
   T_object *object_00;

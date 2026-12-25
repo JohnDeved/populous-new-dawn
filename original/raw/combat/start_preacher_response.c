@@ -4,7 +4,7 @@
 /* Preacher, or a Shaman under orders 4, 19 or 28: attack enemy Preachers and Shamans; a Preacher
    also preaches on the spot when threatened, or goes to free an own person from an enemy sermon */
 
-char start_preacher_response(T_person *person)
+void start_preacher_response(T_person *person)
 
 {
   T_object *poVar1;
@@ -28,7 +28,7 @@ char start_preacher_response(T_person *person)
   local_16 = '\0';
   iVar6 = engagement_range(person);
   if (iVar6 == 0) {
-    return '\0';
+    return;
   }
   local_4 = (iVar6 / 2) * 2;
   uVar2 = (undefined1)(person->x >> 8);
@@ -75,11 +75,11 @@ char start_preacher_response(T_person *person)
   }
   if (local_8 == 0) {
     if (cVar4 == '\0') {
-      return '\0';
+      return;
     }
     uVar5 = allocate_person_order();
     if (uVar5 == 0) {
-      return cVar4;
+      return;
     }
     local_10 = CONCAT13((undefined1)local_4,
                         CONCAT12((undefined1)local_4,CONCAT11(bStack_11,bStack_12)));
@@ -87,7 +87,7 @@ char start_preacher_response(T_person *person)
     person->flags2 = person->flags2 | 0x10;
     attach_person_order(person,uVar5,-1);
     share_combat_order(person,(uint)uVar5);
-    return cVar4;
+    return;
   }
 LAB_0051e962:
   uVar5 = allocate_person_order();
@@ -98,5 +98,5 @@ LAB_0051e962:
     person->flags2 = person->flags2 | 0x10;
     attach_person_order(person,uVar5,-1);
   }
-  return cVar4;
+  return;
 }

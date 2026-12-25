@@ -3,7 +3,7 @@
 // 004e69c0
 /* Whether one of the 5 cells an object looks at, its own included, is still unexplored */
 
-undefined4 is_unexplored_ahead(T_object *object)
+byte is_unexplored_ahead(T_object *object)
 
 {
   short sVar1;

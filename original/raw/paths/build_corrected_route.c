@@ -3,7 +3,7 @@
 // 004ea920
 /* Correct copies of both end points, then build a route between them */
 
-uint32_t build_corrected_route(T_person *person,uint *from,uint *to,uint param_4)
+ushort build_corrected_route(T_person *person,uint *from,uint *to,uint param_4)
 
 {
   uint local_8;

@@ -3,7 +3,7 @@
 // 004ba6b0
 /* Test for an own plan without a building under a new footprint */
 
-undefined4 own_unstarted_plan_in_way(undefined2 param_1,char param_2,char param_3,sbyte param_4)
+byte own_unstarted_plan_in_way(undefined2 param_1,char param_2,char param_3,sbyte param_4)
 
 {
   T_object *poVar1;

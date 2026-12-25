@@ -5,7 +5,7 @@
 /* WARNING: Removing unreachable block (ram,0x004dd7ea) */
 /* Fly toward the goal along the lowest ground */
 
-undefined4 step_angel_travel(T_person *person)
+byte step_angel_travel(T_person *person)
 
 {
   bool bVar1;

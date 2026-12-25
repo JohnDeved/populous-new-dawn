@@ -3,7 +3,7 @@
 // 004c2d50
 /* Most shots of a spell a tribe can store, in normal play or land shaping */
 
-byte spell_stock_cap(int param_1)
+uint spell_stock_cap(int param_1)
 
 {
   if (((byte)game_state.game_flags & 0x20) != 0) {

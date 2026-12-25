@@ -3,7 +3,7 @@
 // 004e9720
 /* Try eleven headings at single and double speed and steer along a free one */
 
-undefined4 steer_around_obstacle(T_object *object,T_position *position)
+byte steer_around_obstacle(T_object *object,T_position *position)
 
 {
   byte bVar1;

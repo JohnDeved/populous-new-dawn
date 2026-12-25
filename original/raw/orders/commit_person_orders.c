@@ -4,7 +4,7 @@
 /* Replace the orders of the selected people by all staged orders; optional filter of three models
     */
 
-int commit_person_orders(T_tribe *tribe,uint param_2,uint param_3,uint param_4)
+void commit_person_orders(T_tribe *tribe,uint param_2,uint param_3,uint param_4)
 
 {
   T_person *person;
@@ -120,5 +120,5 @@ int commit_person_orders(T_tribe *tribe,uint param_2,uint param_3,uint param_4)
     psVar9 = psVar9 + 2;
   }
   *psVar9 = 0;
-  return local_2c;
+  return;
 }

@@ -3,7 +3,7 @@
 // 00493d50
 /* Test for wood in a block of 2 x 2 cells */
 
-undefined1 block_has_timber(ushort cell,sbyte tribe)
+uint block_has_timber(ushort cell,sbyte tribe)
 
 {
   T_object *object;

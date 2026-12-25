@@ -9,7 +9,7 @@
 /* WARNING: Removing unreachable block (ram,0x004dff01) */
 /* State 39 */
 
-uint step_special_battle_person(T_person *person)
+byte step_special_battle_person(T_person *person)
 
 {
   byte bVar1;

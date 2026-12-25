@@ -3,7 +3,7 @@
 // 00436c20
 /* Find an order record without references and return its index, 0 if none */
 
-int allocate_person_order(void)
+short allocate_person_order(void)
 
 {
   bool bVar1;

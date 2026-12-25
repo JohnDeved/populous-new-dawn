@@ -3,7 +3,7 @@
 // 004b9cc0
 /* Give a person a free builder slot of a plan; returns whether he has one. */
 
-undefined4 assign_builder(T_person *person,T_building_plan *plan)
+byte assign_builder(T_person *person,T_building_plan *plan)
 
 {
   ushort uVar1;

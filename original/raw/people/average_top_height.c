@@ -3,7 +3,7 @@
 // 004484a0
 /* Mean top height of 3 x 3 cells, at least that of the middle cell */
 
-int average_top_height(ushort x,ushort y)
+short average_top_height(ushort x,ushort y)
 
 {
   short sVar1;

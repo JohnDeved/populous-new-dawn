@@ -4,7 +4,7 @@
 /* WARNING: Removing unreachable block (ram,0x004d52af) */
 /* Search outward from the anchor for a free resting place and take it. */
 
-undefined4 find_resting_slot(T_person *person)
+byte find_resting_slot(T_person *person)
 
 {
   short sVar1;

@@ -3,7 +3,7 @@
 // 00407150
 /* Put a person into the first empty building slot */
 
-undefined1 enter_building(T_person *person,T_building *building)
+void enter_building(T_person *person,T_building *building)
 
 {
   ushort uVar1;
@@ -141,5 +141,5 @@ undefined1 enter_building(T_person *person,T_building *building)
       }
     }
   }
-  return local_11;
+  return;
 }

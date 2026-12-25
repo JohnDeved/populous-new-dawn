@@ -3,7 +3,7 @@
 // 004e9b70
 /* Unsigned shortest angle between two headings */
 
-int angle_distance(short first,short second)
+short angle_distance(short first,short second)
 
 {
   int iVar1;

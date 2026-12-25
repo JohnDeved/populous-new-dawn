@@ -3,7 +3,7 @@
 // 004df450
 /* State 37, never entered */
 
-uint step_drop_from_sky(T_person *person)
+byte step_drop_from_sky(T_person *person)
 
 {
   uint uVar1;

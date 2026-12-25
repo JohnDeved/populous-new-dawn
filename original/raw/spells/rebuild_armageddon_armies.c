@@ -3,7 +3,7 @@
 // 00477890
 /* Delete all people and create each T_tribe again, scaled to at most 120 */
 
-undefined4 rebuild_armageddon_armies(int param_1)
+void rebuild_armageddon_armies(int param_1)
 
 {
   byte *pbVar1;
@@ -162,5 +162,5 @@ undefined4 rebuild_armageddon_armies(int param_1)
       iVar10 = iVar10 + 0xc65;
     } while (iVar11 < (int)(uint)game_state.tribe_count);
   }
-  return 1;
+  return;
 }

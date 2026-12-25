@@ -3,7 +3,7 @@
 // 004df0e0
 /* Test whether a person's current order is a sermon order (17, 31 or 32). */
 
-uint has_sermon_order(T_person *person)
+byte has_sermon_order(T_person *person)
 
 {
   byte bVar1;

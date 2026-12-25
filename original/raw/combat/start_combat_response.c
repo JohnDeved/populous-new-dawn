@@ -3,7 +3,7 @@
 // 0051e5e0
 /* Brave or Warrior reacts to an enemy in range with an automatic attack order */
 
-char start_combat_response(T_person *person)
+void start_combat_response(T_person *person)
 
 {
   undefined1 uVar1;
@@ -59,5 +59,5 @@ char start_combat_response(T_person *person)
       }
     }
   }
-  return cVar3;
+  return;
 }

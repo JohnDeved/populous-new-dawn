@@ -3,7 +3,7 @@
 // 004389c0
 /* Position an order points at: packed cell, object or raw point */
 
-undefined4 order_target_position(byte *param_1,T_position *param_2)
+byte order_target_position(byte *param_1,T_position *param_2)
 
 {
   uint uVar1;

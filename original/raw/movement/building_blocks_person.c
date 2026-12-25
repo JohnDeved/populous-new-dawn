@@ -3,7 +3,7 @@
 // 00517f10
 /* Test whether a building's cell is closed to a person who has no business with that building. */
 
-undefined4 building_blocks_person(T_person *person,T_cell *cell)
+byte building_blocks_person(T_person *person,T_cell *cell)
 
 {
   uint uVar1;

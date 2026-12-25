@@ -3,7 +3,7 @@
 // 00419480
 /* 1 when a tribe is not in the level or was defeated at least 97 turns ago */
 
-int is_tribe_out(int param_1)
+char is_tribe_out(int param_1)
 
 {
   uint3 uVar1;

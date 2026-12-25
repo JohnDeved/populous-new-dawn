@@ -3,7 +3,7 @@
 // 004010b0
 /* Give an object a terrain light in a free slot of 50 and refresh all lights */
 
-int add_terrain_light(T_object *object,byte param_2,byte param_3,byte param_4)
+void add_terrain_light(T_object *object,byte param_2,byte param_3,byte param_4)
 
 {
   int iVar1;
@@ -40,5 +40,5 @@ int add_terrain_light(T_object *object,byte param_2,byte param_3,byte param_4)
     update_terrain_lights();
     iVar1 = 1;
   }
-  return iVar1;
+  return;
 }

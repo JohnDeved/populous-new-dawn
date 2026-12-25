@@ -3,7 +3,7 @@
 // 004d3250
 /* Start the sitting animation of a person in a building; return its length in turns. */
 
-char start_sitting_animation(T_person *person)
+short start_sitting_animation(T_person *person)
 
 {
   byte bVar1;

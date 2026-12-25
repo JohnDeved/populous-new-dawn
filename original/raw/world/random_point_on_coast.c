@@ -3,7 +3,7 @@
 // 004508f0
 /* Pick one of two standing points of a coast cell, with a game random number */
 
-bool random_point_on_coast(undefined4 *param_1,int param_2,ushort param_3)
+uint random_point_on_coast(undefined4 *param_1,int param_2,ushort param_3)
 
 {
   byte bVar1;

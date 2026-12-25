@@ -3,7 +3,7 @@
 // 004da240
 /* True when worship order 27 is past its first step */
 
-undefined1 is_worshipping(T_person *person)
+uint is_worshipping(T_person *person)
 
 {
   uint uVar1;

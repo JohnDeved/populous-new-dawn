@@ -4,7 +4,7 @@
 /* State 3, second visit, for every model: make the T_body object, count kill and death, take mana for
    a Shaman, remove the person. Not Shaman only */
 
-uint step_dying_person(T_person *person)
+byte step_dying_person(T_person *person)
 
 {
   uint *puVar1;

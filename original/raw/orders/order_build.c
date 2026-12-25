@@ -3,7 +3,7 @@
 // 0043b3c0
 /* Replace all orders of a person by order 6 */
 
-undefined4 order_build(T_person *person,T_object *object)
+void order_build(T_person *person,T_object *object)
 
 {
   bool bVar1;
@@ -68,8 +68,8 @@ undefined4 order_build(T_person *person,T_object *object)
       person->flags2 = person->flags2 & 0xf7ffffff;
       person->flags4 = person->flags4 & 0xfffffdff;
       attach_person_order(person,(ushort)uVar3,person->order_cursor);
-      return 1;
+      return;
     }
   }
-  return 0;
+  return;
 }

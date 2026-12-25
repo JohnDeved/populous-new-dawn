@@ -4,7 +4,7 @@
 /* WARNING: Removing unreachable block (ram,0x00446e11) */
 /* State 16: chase the prey; within 120 units refill the food counter and attack */
 
-undefined4 step_creature_hunt(T_object *object)
+byte step_creature_hunt(T_object *object)
 
 {
   ushort uVar1;

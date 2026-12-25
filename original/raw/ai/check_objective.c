@@ -4,7 +4,7 @@
 /* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
 /* Test one level objective and set its flags */
 
-undefined4 check_objective(ushort *param_1,int param_2,int param_3,int param_4)
+void check_objective(ushort *param_1,int param_2,int param_3,int param_4)
 
 {
   T_building *pbVar1;
@@ -31,7 +31,7 @@ undefined4 check_objective(ushort *param_1,int param_2,int param_3,int param_4)
       if (param_3 != 0) {
         param_1[4] = param_1[4] | 1 << (bVar4 & 0x1f);
       }
-      return 1;
+      return;
     }
     break;
   case '\x02':
@@ -54,7 +54,7 @@ undefined4 check_objective(ushort *param_1,int param_2,int param_3,int param_4)
       if (param_3 != 0) {
         param_1[4] = param_1[4] | 1 << (bVar4 & 0x1f);
       }
-      return 1;
+      return;
     }
     break;
   case '\x03':
@@ -75,7 +75,7 @@ undefined4 check_objective(ushort *param_1,int param_2,int param_3,int param_4)
       if (param_3 != 0) {
         param_1[4] = param_1[4] | 1 << (bVar4 & 0x1f);
       }
-      return 1;
+      return;
     }
     break;
   case '\x04':
@@ -122,7 +122,7 @@ undefined4 check_objective(ushort *param_1,int param_2,int param_3,int param_4)
       if (param_3 != 0) {
         param_1[4] = param_1[4] | 1 << (bVar4 & 0x1f);
       }
-      return 1;
+      return;
     }
     break;
   case '\x05':
@@ -145,7 +145,7 @@ undefined4 check_objective(ushort *param_1,int param_2,int param_3,int param_4)
       if (param_3 != 0) {
         param_1[4] = param_1[4] | 1 << (bVar4 & 0x1f);
       }
-      return 1;
+      return;
     }
     break;
   case '\x06':
@@ -156,7 +156,7 @@ undefined4 check_objective(ushort *param_1,int param_2,int param_3,int param_4)
       if (param_3 != 0) {
         param_1[4] = param_1[4] | 1 << (bVar4 & 0x1f);
       }
-      return 1;
+      return;
     }
     break;
   case '\a':
@@ -179,7 +179,7 @@ undefined4 check_objective(ushort *param_1,int param_2,int param_3,int param_4)
       if (param_3 != 0) {
         param_1[4] = param_1[4] | 1 << (bVar4 & 0x1f);
       }
-      return 1;
+      return;
     }
     break;
   case '\b':
@@ -197,8 +197,8 @@ undefined4 check_objective(ushort *param_1,int param_2,int param_3,int param_4)
       if (param_3 != 0) {
         param_1[4] = param_1[4] | 1 << (bVar4 & 0x1f);
       }
-      return 1;
+      return;
     }
   }
-  return 0;
+  return;
 }

@@ -3,7 +3,7 @@
 // 004a8220
 /* Move a loose object up inside a Tornado, then throw it out; returns 1 while carried. */
 
-undefined4 step_tornado_carry(T_object *object,ushort tornado)
+byte step_tornado_carry(T_object *object,ushort tornado)
 
 {
   byte bVar1;

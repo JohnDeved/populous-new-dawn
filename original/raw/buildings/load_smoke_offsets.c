@@ -3,7 +3,7 @@
 // 00404640
 /* Read data/smoke.txt: socket corrections for Red, Yellow and Green huts and towers */
 
-int load_smoke_offsets(void)
+void load_smoke_offsets(void)
 
 {
   char cVar1;
@@ -74,5 +74,5 @@ int load_smoke_offsets(void)
       }
     }
   }
-  return iVar6;
+  return;
 }

@@ -3,7 +3,7 @@
 // 00519a70
 /* Drop dead, missing and distant fighters, find both tribes and tell whether the fight goes on */
 
-undefined4 clean_fight_roster(int param_1,int *param_2)
+byte clean_fight_roster(int param_1,int *param_2)
 
 {
   undefined1 uVar1;

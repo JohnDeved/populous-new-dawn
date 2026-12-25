@@ -4,7 +4,7 @@
 /* WARNING: Removing unreachable block (ram,0x004466f4) */
 /* State 3: walk to the reserved coast cell, then refill the water counter */
 
-undefined4 step_creature_walk_to_water(T_object *object)
+byte step_creature_walk_to_water(T_object *object)
 
 {
   ulonglong uVar1;

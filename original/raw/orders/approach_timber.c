@@ -5,7 +5,7 @@
 /* WARNING: Removing unreachable block (ram,0x00439305) */
 /* Walk to the targeted tree or log: 1 on arrival, 2 if it is gone */
 
-undefined4 approach_timber(T_person *person)
+byte approach_timber(T_person *person)
 
 {
   ushort *puVar1;

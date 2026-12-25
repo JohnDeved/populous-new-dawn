@@ -3,7 +3,7 @@
 // 004d9420
 /* State 32, never entered */
 
-uint step_wild_converting(T_person *person)
+byte step_wild_converting(T_person *person)
 
 {
   ushort uVar1;

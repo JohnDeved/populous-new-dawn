@@ -3,7 +3,7 @@
 // 004380f0
 /* Test whether a move target is allowed */
 
-byte move_command_allowed(void)
+void move_command_allowed(void)
 
 {
   uint uVar1;
@@ -219,5 +219,5 @@ LAB_00438613:
   if (((iVar5 != 0) && (uVar8 != 0x10)) && (uVar8 != 0x22)) {
     click_allowed = 0;
   }
-  return click_allowed;
+  return;
 }

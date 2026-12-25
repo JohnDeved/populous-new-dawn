@@ -3,7 +3,7 @@
 // 0044f220
 /* Test that the 3x3 cells hold no other building or plan, except foreign tower plans */
 
-undefined4 neighbors_clear(undefined2 param_1,short param_2,char param_3)
+byte neighbors_clear(undefined2 param_1,short param_2,char param_3)
 
 {
   ushort uVar1;

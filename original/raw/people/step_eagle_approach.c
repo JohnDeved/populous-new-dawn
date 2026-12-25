@@ -3,7 +3,7 @@
 // 00446fb0
 /* State 20: fly to a target object; over it at the wanted height enter state 21 */
 
-undefined4 step_eagle_approach(T_object *object)
+byte step_eagle_approach(T_object *object)
 
 {
   ushort uVar1;

@@ -3,7 +3,7 @@
 // 004f36d0
 /* Find finished building */
 
-ushort find_finished_building(T_tribe *tribe,uint param_2)
+uint find_finished_building(T_tribe *tribe,uint param_2)
 
 {
   ushort uVar1;

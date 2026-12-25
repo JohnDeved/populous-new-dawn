@@ -3,7 +3,7 @@
 // 0042a570
 /* Load help, level order and objective data */
 
-undefined4 load_hsp_spcdat_objective(void)
+byte load_hsp_spcdat_objective(void)
 
 {
   char cVar1;

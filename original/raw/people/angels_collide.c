@@ -3,7 +3,7 @@
 // 004e0830
 /* Two Angels strike each other */
 
-uint32_t angels_collide(T_person *person,T_person *person2)
+void angels_collide(T_person *person,T_person *person2)
 
 {
   sbyte sVar1;

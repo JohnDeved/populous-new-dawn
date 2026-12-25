@@ -3,7 +3,7 @@
 // 0040bd20
 /* A tower with a Warrior sends free people in range against an enemy in range */
 
-uint tower_counterattack(T_building *building)
+void tower_counterattack(T_building *building)
 
 {
   sbyte sVar1;
@@ -232,5 +232,5 @@ LAB_0040c29b:
       }
     }
   }
-  return in_EAX & 0xffffff00;
+  return;
 }

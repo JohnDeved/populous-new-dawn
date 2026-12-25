@@ -3,7 +3,7 @@
 // 004482d0
 /* Highest corner of a cell plus half the model height of scenery or building there */
 
-undefined4 cell_top_height(ushort x,ushort y)
+ushort cell_top_height(ushort x,ushort y)
 
 {
   short sVar1;

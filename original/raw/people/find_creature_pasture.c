@@ -3,7 +3,7 @@
 // 00447ac0
 /* Find a low land cell in reach that is less than 400 units higher; return its centre */
 
-uint find_creature_pasture(ushort *from,ushort *point_out,ushort angle,byte radius)
+byte find_creature_pasture(ushort *from,ushort *point_out,ushort angle,byte radius)
 
 {
   short sVar1;

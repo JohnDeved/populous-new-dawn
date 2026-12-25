@@ -3,7 +3,7 @@
 // 004fc790
 /* Point and height offset for a reward: Vault socket, outside a building, or in place */
 
-undefined4 reward_display_point(T_object *object,uint *pos)
+ushort reward_display_point(T_object *object,uint *pos)
 
 {
   T_building *building;

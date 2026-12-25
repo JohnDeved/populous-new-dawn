@@ -3,7 +3,7 @@
 // 004e90e0
 /* Put an object into the air when its ground is not walkable */
 
-undefined4 fall_if_unsupported(int param_1)
+byte fall_if_unsupported(int param_1)
 
 {
   byte bVar1;

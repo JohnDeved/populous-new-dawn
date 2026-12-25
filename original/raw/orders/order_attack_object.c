@@ -3,7 +3,7 @@
 // 0043b670
 /* Replace all orders of a person by order 28: attack this object */
 
-undefined4 order_attack_object(T_person *person,ushort param_2)
+void order_attack_object(T_person *person,ushort param_2)
 
 {
   bool bVar1;
@@ -36,7 +36,7 @@ LAB_0043b6b6:
         }
       }
       if ((uVar2 & 0xffff) == 0) {
-        return 0;
+        return;
       }
       local_4[0] = param_2;
       iVar3 = 0;
@@ -55,7 +55,7 @@ LAB_0043b6b6:
       person->flags2 = person->flags2 & 0xf7ffffff;
       person->flags4 = person->flags4 & 0xfffffdff;
       attach_person_order(person,(ushort)uVar2,person->order_cursor);
-      return 1;
+      return;
     }
   }
   bVar1 = true;

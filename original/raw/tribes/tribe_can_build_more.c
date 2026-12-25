@@ -3,7 +3,7 @@
 // 0041b4c0
 /* Test that a tribe has fewer than 80 buildings and plans together */
 
-undefined4 tribe_can_build_more(char param_1)
+byte tribe_can_build_more(char param_1)
 
 {
   int iVar1;
