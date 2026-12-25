@@ -24,6 +24,8 @@ from swap import BUILD, filler, load, patch, swap
 DATA, DATA_END = 0x596000, 0xD0B9A0  # everything the program can write, except stack and heap
 HEADER = Path(__file__).parents[1] / 'original/raw/original.h'
 SCRATCH, SCRATCH_SIZE = 0x04380000, 0x400
+PAGE = 0x1000
+RETURNS = dict(void=0, char=1, bool=1, byte=1, undefined1=1, short=2, ushort=2, undefined2=2)
 CLASSES = dict(person=1, building=2, vehicle=4, scenery=5, trigger=6, reward=6, effect=7, shot=8, building_plan=9,
                fight=10, cast_spell=11)
 TRIBES = STATE + offset('game_state', 'tribes')
@@ -70,15 +72,41 @@ class Inputs:
         return SCRATCH + 0x40 * self.random.randrange(4)
 
 
-def outcome(mission, at, arguments, before, scratch):
+def changes(before, after):
+    """The 4 KB pages that differ, by offset."""
+    return {i: after[i:i + PAGE] for i in range(0, len(before), PAGE) if before[i:i + PAGE] != after[i:i + PAGE]}
+
+
+def outcome(mission, call, before):
+    """Call from a clean state. Return (eax, changed pages, scratch) or None if it fails."""
+    at, arguments, scratch = call
     o = mission.o
-    o.write(DATA, before)
     o.write(SCRATCH, scratch)
     try:
         result = o.call(at, *arguments)
     except Halt:
+        o.write(DATA, before)
         return None
-    return result, o.read(DATA, DATA_END - DATA), o.read(SCRATCH, SCRATCH_SIZE)
+    pages = changes(before, o.read(DATA, DATA_END - DATA))
+    for page in pages:
+        o.write(DATA + page, before[page:page + PAGE])
+    return result, pages, o.read(SCRATCH, SCRATCH_SIZE)
+
+
+def first_change(expected, actual, before):
+    """Name the first byte that ends up different, ignoring filler."""
+    changed = []
+    for page in sorted(expected.keys() | actual.keys()):
+        old = before[page:page + PAGE]
+        a, b = expected.get(page, old), actual.get(page, old)
+        if a != b:
+            changed += [(DATA + page + i, a[i], b[i]) for i in range(len(a)) if a[i] != b[i]]
+    changed = [c for c in changed if not (0 <= c[0] - STATE < STATE_SIZE and filler(c[0] - STATE))]
+    if not changed:
+        return None
+    at, a, b = changed[0]
+    where = place('game_state', at - STATE, before[STATE - DATA:][:STATE_SIZE]) if 0 <= at - STATE < STATE_SIZE else f'{at:08x}'
+    return f'{where} {a} -> {b}, {len(changed)} bytes'
 
 
 def compare(mission, name, functions, header, samples, states):
@@ -86,41 +114,36 @@ def compare(mission, name, functions, header, samples, states):
     returns, kinds, special = signature(name, header)
     if special:
         return 0, 'takes arguments in registers, not testable here'
-    old, new = functions[name]
-    code = mission.o.read(old, 5)
-    compared = 0
-    for n in range(samples):
-        before = states[n % len(states)]
+    at, _ = functions[name]
+    tests = []
+    for number, before in enumerate(states):
         mission.o.write(DATA, before)
-        inputs = Inputs(mission, n)
-        arguments = [inputs.draw(k) & 0xFFFFFFFF for k in kinds]
-        scratch = inputs.random.randbytes(SCRATCH_SIZE)
-        expected = outcome(mission, old, arguments, before, scratch)
-        if expected is None:
-            continue
-        swap(mission, functions, name)
-        actual = outcome(mission, old, arguments, before, scratch)
-        patch(mission, old, code)
-        compared += 1
-        shown = f'{name}({", ".join(hex(a) for a in arguments)}) from state {n % len(states)}'
-        if actual is None:
-            return compared, f'{shown}: ours stops'
-        if expected[1:] != actual[1:]:
-            changed = [i for i, (a, b) in enumerate(zip(expected[1], actual[1])) if a != b
-                       and not (0 <= i + DATA - STATE < STATE_SIZE and filler(i + DATA - STATE))]
-            if changed:
-                at, a, b = changed[0], expected[1][changed[0]], actual[1][changed[0]]
-                inside = DATA + at - STATE
-                where = place('game_state', inside, before[STATE - DATA:]) if 0 <= inside < STATE_SIZE else f'{DATA + at:08x}'
-                return compared, f'{shown}: {where} {a} -> {b}, {len(changed)} bytes'
-            if expected[2] != actual[2]:
-                return compared, f'{shown}: writes something else through a pointer'
-        width = {'void': 0, 'char': 1, 'bool': 1, 'byte': 1, 'undefined1': 1, 'short': 2, 'ushort': 2,
-                 'undefined2': 2}.get(returns, 4)
-        mask = (1 << 8 * width) - 1
-        if expected[0] & mask != actual[0] & mask:
-            return compared, f'{shown}: returns {expected[0] & mask:#x} -> {actual[0] & mask:#x}'
-    return compared, None
+        inputs = Inputs(mission, number)
+        for _ in range(samples // len(states)):
+            call = at, [inputs.draw(k) & 0xFFFFFFFF for k in kinds], inputs.random.randbytes(SCRATCH_SIZE)
+            if expected := outcome(mission, call, before):
+                tests.append((number, call, expected))
+    code, current, returned = mission.o.read(at, 5), None, None
+    swap(mission, functions, name)
+    try:
+        for number, call, (result, pages, scratch) in tests:
+            if number != current:
+                mission.o.write(DATA, states[number])
+                current = number
+            actual = outcome(mission, call, states[number])
+            shown = f'{name}({", ".join(hex(a) for a in call[1])}) from state {number}'
+            if actual is None:
+                return len(tests), f'{shown}: ours stops'
+            if found := first_change(pages, actual[1], states[number]):
+                return len(tests), f'{shown}: {found}'
+            if scratch != actual[2]:
+                return len(tests), f'{shown}: writes something else through a pointer'
+            mask = (1 << 8 * RETURNS.get(returns, 4)) - 1
+            if (result ^ actual[0]) & mask and not returned:
+                returned = f'{shown}: returns {result & mask:#x} -> {actual[0] & mask:#x}'
+    finally:
+        patch(mission, at, code)
+    return len(tests), returned
 
 
 def main():
