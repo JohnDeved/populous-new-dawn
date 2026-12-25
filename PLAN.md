@@ -65,7 +65,7 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 **Result (25 December 2026):** passed.
 
 - The live site runs commit `77228bbf`, checked in a browser.
-- The emulated original starts in about a second and plays about 500 turns per second.
+- The emulated original starts in about a second and plays 70 to 700 turns per second, depending on the mission. The game itself needs 12.
 - 1,000 turns of Mission 1 repeat exactly, with and without player orders.
 - A changed byte is found at the right turn, object and field.
 - Animation frames between turns do not affect people or random numbers, in runs without fights or spells.
