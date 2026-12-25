@@ -48,7 +48,7 @@ async function start() {
   // For comparing with the original, see app/docs/picture.md
   const look = { exact: address.has('exact'), webgl: address.has('webgl') }
   const picture = await createPicture(game, files, canvas, look)
-  const interfaces = createInterface(game, root)
+  const interfaces = createInterface(game, files, root, picture.project)
   const controls = createControls(game, picture, interfaces)
   const sound = createSound(game, files, picture)
   const camera = new CameraMan(game)

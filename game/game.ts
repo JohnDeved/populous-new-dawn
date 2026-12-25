@@ -386,7 +386,7 @@ export class Game {
   /** A text of the language file by its number. */
   text(number: number): string {
     const { data } = this.rules
-    let at = data.getUint32(this.globals.texts + 4 * number, true)
+    let at = data.getUint32(this.rules.address('texts') + 4 * number, true)
     let text = ''
     for (let code; at && (code = data.getUint16(at, true)); at += 2) {
       text += String.fromCharCode(code)

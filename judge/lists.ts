@@ -13,29 +13,41 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import type { Item } from '../app/interface/items.ts'
 import { allLayouts } from '../app/interface/layouts.ts'
+import { readPicturesFrom } from '../app/interface/pictures.ts'
 import { screenOf } from '../app/screen.ts'
 import { readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
+import { readGameFile } from './files.ts'
 import { scenesIn } from './scenes.ts'
 
 type Drawn = Item & { by: string; layer?: string }
 
-const FOLDER = '.tools/reference'
-/** Written by the original's list, but it follows from the rest or says how, not what. */
-const NOTES = new Set(['by', 'layer', 'count', 'box', 'texture'])
+/** REFERENCE names another folder with scenes. */
+const FOLDER = process.env.REFERENCE ?? '.tools/reference'
+/** Only one of the two lists has these. They follow from the rest or say how, not what. */
+const NOTES = new Set(['by', 'layer', 'count', 'box', 'texture', 'glide', 'at'])
+/** What the original's list leaves out. */
+const USUAL: Record<string, unknown> = { colour: '#ffffff', opacity: 1 }
 /** Places of triangles have fractions. Half of an 1/16 pixel is no difference. */
 const CLOSE = 1 / 32
 
 const named = process.argv.slice(2).filter(name => !name.startsWith('--'))
 const showAll = process.argv.includes('--all')
 const program = readProgram()
+readPicturesFrom(readGameFile)
 const layouts = allLayouts((error, name) => console.error(name, error))
 
 const describe = (item: object) => {
-  const kept = Object.entries(item).filter(
-    ([key, value]) => !NOTES.has(key) && value !== undefined && !(key === 'blend' && value === 'on')
-  )
+  const kept = Object.entries(item)
+    .filter(([key, value]) => !NOTES.has(key) && value !== undefined && value !== USUAL[key])
+    .filter(([key, value]) => !(key === 'blend' && value === 'on'))
+    .map(([key, value]) => [key, key === 'opacity' ? Math.round(value * 255) : value])
+    // The places on a texture that is not there
+    .map(([key, value]) => [
+      key,
+      key === 'points' ? value.map((at: number[]) => at.slice(0, 2)) : value,
+    ])
   if ('kind' in item && item.kind === 'text') {
     // Size of a text follows from its letters
     return JSON.stringify(kept.filter(([key]) => key !== 'width' && key !== 'height').toSorted())
@@ -44,6 +56,19 @@ const describe = (item: object) => {
     typeof value === 'number' ? Math.round(value / CLOSE) * CLOSE : value
   )
 }
+/** Bars of no length, and the same solid thing painted twice, cannot be seen. */
+const visible = (item: Item, i: number, all: Item[]) => {
+  // The original copies the wall behind the menus without a drawing function
+  if (item.kind === 'sprite' && item.file.startsWith('febackg')) return false
+  if (i && !('opacity' in item) && describe(item) === describe(all[i - 1]!)) return false
+  if (item.kind !== 'triangles') return item.kind === 'text' || item.width * item.height !== 0
+  return !item.points || new Set(item.points.map(([x]) => x)).size > 1
+}
+/** What hangs at the pointer, counted from the corner of the screen like the original's. */
+const fromCorner = (item: Item, pointer: { x: number; y: number } | null) =>
+  item.at === 'pointer' && pointer && 'x' in item
+    ? { ...item, x: item.x + pointer.x, y: item.y + pointer.y }
+    : item
 const place = (item: Item) => ('x' in item ? [item.x, item.y, item.width, item.height] : undefined)
 const overlap = (a: Item, b: Item) => {
   const [one, two] = [place(a), place(b)]
@@ -81,9 +106,10 @@ const seen = new Set<string>()
 for (const scene of scenesIn(FOLDER, '.memory', named)) {
   const list = JSON.parse(readFileSync(`${FOLDER}/${scene}.json`, 'utf8')) as {
     size: [number, number]
+    pointer: { x: number; y: number } | null
     draws: Drawn[]
   }
-  const theirs = list.draws.filter(({ layer }) => layer !== 'world')
+  const theirs = list.draws.filter(({ layer }) => layer !== 'world').filter(visible)
   for (const { by } of theirs) (layouts.stands.has(by) ? covered : seen).add(by)
   const game = new Game(program)
   game.restore(readImage(gunzipSync(readFileSync(`${FOLDER}/${scene}.memory`))).image)
@@ -91,7 +117,11 @@ for (const scene of scenesIn(FOLDER, '.memory', named)) {
   if (list.size[0] !== 640) continue // The original lays larger screens out differently, we do not
   for (const name of layouts.names()) {
     const wanted = theirs.filter(({ by }) => layouts.stands.get(by) === name)
-    const found = differences(wanted, layouts.get(name)!(game, screen))
+    const ours = layouts.get(name)!(game, screen).filter(visible)
+    const found = differences(
+      wanted,
+      ours.map(item => fromCorner(item, list.pointer))
+    )
     if (found.length) bad++
     else if (wanted.length) good++
     if (found.length) console.log(`${scene}: ${name} differs\n  ${found.slice(0, 12).join('\n  ')}`)

@@ -1,0 +1,268 @@
+/** One element on the screen: keeps the list of its layout, and paints it when it changes. */
+import { memo } from 'react'
+import type { Game } from '../../game/game.ts'
+import type { Moment, Picture, Screen } from '../parts.ts'
+import { type Box, type Item, partsOf, type Spot } from './items.ts'
+import { paint } from './paint.ts'
+
+/** The place of an element between the others. Its canvases come and go inside. */
+export const Element = memo(function Element({ name, stage }: { name: string; stage: Stage }) {
+  return (
+    <div
+      data-element={name}
+      ref={place => {
+        if (!place) return
+        const drawn = new Drawn(place)
+        stage.set(name, drawn)
+        return () => {
+          drawn.show([])
+          stage.delete(name)
+        }
+      }}
+    />
+  )
+})
+
+export type Stage = Map<string, Drawn>
+
+/** What the canvases need to know in every picture. */
+export interface View {
+  game: Game
+  screen: Screen
+  moment: Moment
+  project: Picture['project']
+  pointer: { x: number; y: number }
+}
+
+/** The canvases of an element: one for what stands still, one for each part that moves. */
+export class Drawn {
+  private readonly place: HTMLElement
+  private readonly sheets = new Map<string, Sheet>()
+
+  constructor(place: HTMLElement) {
+    this.place = place
+  }
+
+  /** Take over a new list, once per tick. `early`: it shows a turn before its time. */
+  show(items: readonly Item[], early = false): void {
+    const parts = new Map(partsOf(items))
+    for (const [key, sheet] of this.sheets) {
+      if (parts.has(key)) continue
+      sheet.canvas.remove()
+      this.sheets.delete(key)
+    }
+    let i = 0
+    for (const [key, part] of parts) {
+      let sheet = this.sheets.get(key)
+      if (!sheet) this.sheets.set(key, (sheet = new Sheet()))
+      const there = this.place.children[i++]
+      if (there !== sheet.canvas) this.place.insertBefore(sheet.canvas, there ?? null)
+      sheet.show(part, early)
+    }
+  }
+
+  /** The shown time has reached the last turn, see game/clock.ts. */
+  turn(): void {
+    for (const sheet of this.sheets.values()) sheet.turn()
+  }
+
+  /** Paint what has changed and put everything in its place, once per picture. */
+  draw(view: View): void {
+    for (const sheet of this.sheets.values()) sheet.draw(view)
+  }
+}
+
+const NO_WAY = { x: 0, y: 0, height: 0 }
+
+/** Where a point was one turn ago, as far as we know: on the same way. */
+function turnBefore(spot: Spot | undefined): Spot | undefined {
+  if (!spot?.way) return spot
+  const { x, y, height, way } = spot
+  return { ...spot, x: x - way.x, y: y - way.y, height: height - way.height }
+}
+
+/** Pixels at 1 to 1 on their way to a canvas. */
+const scratch = document.createElement('canvas').getContext('2d')!
+
+/** A canvas around some items. */
+class Sheet {
+  readonly canvas = document.createElement('canvas')
+  private readonly context = this.canvas.getContext('2d')!
+  private items: readonly Item[] = []
+  private box: Box = { x: 0, y: 0, width: 0, height: 0 }
+  /** Where it was in the last tick. */
+  private from?: Box
+  /** The point of the map where it stands at the end of the shown turn. */
+  private spot?: Spot | undefined
+  private painted: { items: readonly Item[]; box: Box; enlarged: number } | undefined
+  private readonly shown = { left: NaN, top: NaN, width: NaN, height: NaN, ratio: 0 }
+
+  constructor() {
+    Object.assign(this.canvas.style, { position: 'absolute', inset: '0 auto auto 0' })
+  }
+
+  show(items: readonly Item[], early: boolean): void {
+    this.items = items
+    const box = around(items)
+    this.from = this.from ? this.box : box
+    this.box = box
+    if (this.spot) return
+    this.turn()
+    if (early) this.spot = turnBefore(this.spot)
+  }
+
+  turn(): void {
+    const { at } = this.items[0]!
+    this.spot = typeof at === 'object' ? at : undefined
+  }
+
+  draw(view: View): void {
+    const { box, items, painted } = this
+    // The next whole scale above ours. The browser reduces it, so all strokes stay even
+    const enlarged = Math.ceil(view.screen.scale - 1e-6)
+    const kept =
+      painted?.enlarged === enlarged &&
+      painted.box.width === box.width &&
+      painted.box.height === box.height
+    if (!kept) {
+      this.canvas.width = box.width * enlarged
+      this.canvas.height = box.height * enlarged
+      this.canvas.style.imageRendering = enlarged === view.screen.scale ? 'pixelated' : 'auto'
+    }
+    if (!kept || painted.items !== items) {
+      const changed = kept ? difference(painted.items, painted.box, items, box) : box
+      if (changed) this.repaint(view.game, changed, enlarged)
+      this.painted = { items, box, enlarged }
+    }
+    this.move(view)
+  }
+
+  private repaint(game: Game, part: Box, enlarged: number): void {
+    const { x, y, width, height } = part
+    if (!width || !height) return
+    const { pixels } = paint(game, this.items, part)
+    if (scratch.canvas.width < width) scratch.canvas.width = width
+    if (scratch.canvas.height < height) scratch.canvas.height = height
+    scratch.putImageData(new ImageData(pixels, width, height), 0, 0)
+    const [left, top] = [(x - this.box.x) * enlarged, (y - this.box.y) * enlarged]
+    const [wide, high] = [width * enlarged, height * enlarged]
+    this.context.imageSmoothingEnabled = false
+    this.context.clearRect(left, top, wide, high)
+    this.context.drawImage(scratch.canvas, 0, 0, width, height, left, top, wide, high)
+  }
+
+  /** Place and size are whole pixels of the display, or the edges would turn soft. */
+  private move({ screen: { scale, ratio }, moment, project, pointer }: View): void {
+    const { glide, at } = this.items[0]!
+    const { spot } = this
+    let anchor = at === 'pointer' ? pointer : undefined
+    if (spot) {
+      const { x, y, height, way = NO_WAY } = spot
+      const back = moment.turnPart - 1
+      anchor = project(x + way.x * back, y + way.y * back, height + way.height * back)
+    }
+    this.canvas.hidden = at !== undefined && !anchor
+    let { x, y } = this.box
+    if (glide && this.from) {
+      x = this.from.x + (x - this.from.x) * moment.tickPart
+      y = this.from.y + (y - this.from.y) * moment.tickPart
+    }
+    if (anchor) {
+      x += anchor.x
+      y += anchor.y
+    }
+    const [left, top] = [Math.round(x * scale), Math.round(y * scale)]
+    // Neighbours that stand still meet at the same pixel. What moves keeps its size
+    const still = !glide && !at
+    const width =
+      Math.round((still ? x + this.box.width : this.box.width) * scale) - (still ? left : 0)
+    const height =
+      Math.round((still ? y + this.box.height : this.box.height) * scale) - (still ? top : 0)
+    const { shown } = this
+    if (shown.ratio !== ratio || shown.left !== left || shown.top !== top)
+      this.canvas.style.transform = `translate(${left / ratio}px, ${top / ratio}px)`
+    if (shown.ratio !== ratio || shown.width !== width || shown.height !== height) {
+      this.canvas.style.width = `${width / ratio}px`
+      this.canvas.style.height = `${height / ratio}px`
+    }
+    shown.left = left
+    shown.top = top
+    shown.width = width
+    shown.height = height
+    shown.ratio = ratio
+  }
+}
+
+type Edges = [left: number, top: number, right: number, bottom: number]
+
+function edgesOf(item: Item): Edges {
+  if (item.kind === 'triangles') {
+    const [x, y] = [item.points.map(point => point[0]!), item.points.map(point => point[1]!)]
+    return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)].map(Math.ceil) as Edges
+  }
+  const { x, y, width, height, clip = [-Infinity, -Infinity, Infinity, Infinity] } = item
+  const [left, top] = [Math.max(x, clip[0]), Math.max(y, clip[1])]
+  return [
+    left,
+    top,
+    Math.max(left, Math.min(x + width, clip[2])),
+    Math.max(top, Math.min(y + height, clip[3])),
+  ]
+}
+
+/** The box around some items. */
+export function around(items: readonly Item[]): Box {
+  const all: Edges = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const item of items) {
+    const [left, top, right, bottom] = edgesOf(item)
+    all[0] = Math.min(all[0], left)
+    all[1] = Math.min(all[1], top)
+    all[2] = Math.max(all[2], right)
+    all[3] = Math.max(all[3], bottom)
+  }
+  return { x: all[0], y: all[1], width: all[2] - all[0], height: all[3] - all[1] }
+}
+
+/** The part of the new list that looks different, if any. The whole list may have moved. */
+export function difference(
+  before: readonly Item[],
+  { x, y }: Box,
+  now: readonly Item[],
+  box: Box
+): Box | undefined {
+  const moved = x !== box.x || y !== box.y
+  if (before.length !== now.length) return box
+  const changed: Item[] = []
+  for (let i = 0; i < now.length; i++) {
+    if (sameItem(before[i]!, now[i]!, box.x - x, box.y - y)) continue
+    if (moved) return box
+    changed.push(before[i]!, now[i]!)
+  }
+  return changed.length ? around(changed) : undefined
+}
+
+function sameItem(a: Item, b: Item, right: number, down: number): boolean {
+  const [one, two] = [
+    a as unknown as Record<string, unknown>,
+    b as unknown as Record<string, unknown>,
+  ]
+  for (const key in one) {
+    // Says where the canvas stands, not what is on it
+    if (key === 'at') continue
+    const shift = key === 'x' ? right : key === 'y' ? down : 0
+    if (shift ? (one[key] as number) + shift !== two[key] : !same(one[key], two[key])) return false
+  }
+  for (const key in two) if (!(key in one)) return false
+  // Lists of places inside have moved as well
+  return !(right || down) || !('points' in a || a.clip)
+}
+
+/** Numbers, texts, and lists and records of them. */
+function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false
+  for (const key in a)
+    if (!same((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]))
+      return false
+  return Object.keys(a).length === Object.keys(b).length
+}
