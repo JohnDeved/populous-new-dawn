@@ -15,6 +15,8 @@ import { createSound } from './sound/sound.ts'
 
 /** Bit of `session_flags`: the control panel is gone. */
 const NO_PANEL = 4
+/** Bit of `level_flags_2`: fine land. The original switches it on at its first start on a fast computer. */
+const FINE_LAND = 0x80000000
 /** What the screens besides a mission need, by `interface_state`: menus, star map, credits. */
 const SCREENS: Record<number, string[]> = { 7: ['menu'], 10: ['menu', 'star map'], 12: ['menu'] }
 
@@ -70,8 +72,10 @@ async function start() {
     const mission = Number(address.get('mission') ?? 1)
     await files.load('core', `mission ${mission}`)
     game.boot()
+    game.globals.level_flags_2 |= FINE_LAND
     game.start(mission, 'single')
   }
+  if (address.get('tile') === '16') game.globals.level_flags_2 &= ~FINE_LAND
   await Promise.all(parts.map(part => part.mission?.()))
   /**
    * A scene stands still, unless `&run` is in the address. `&part=0.4` shows people that far on
