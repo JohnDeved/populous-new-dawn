@@ -20,8 +20,7 @@ void update_terrain_lights(void)
   T_terrain_light *ptVar12;
   int iVar13;
   int iVar14;
-  struct __attribute__((packed)) { undefined1 local_22; undefined1 uStack_21; undefined2 uStack_20; ushort local_1e; uint local_1c; int local_18; int local_14; char tail[8]; } frame_22;
-  int local_8;
+  struct __attribute__((packed)) { undefined1 local_22; undefined1 uStack_21; undefined2 uStack_20; ushort local_1e; uint local_1c; int local_18; int local_14; char gap_8[8]; int local_8; char tail[4]; } frame_22;
 
   frame_22.local_1c = game_state.random;
   if (((PART(level_flags_2,1,1) & 8) != 0) && (((byte)game_state.turn & 7) == 7)) {
@@ -39,10 +38,10 @@ void update_terrain_lights(void)
      (iVar6 = (int)(short)game_state.light_count, iVar6 != 0)) {
     clear_all_terrain_lights();
     frame_22.local_18 = 0;
-    local_8 = 0;
+    frame_22.local_8 = 0;
     ptVar12 = game_state.lights;
     do {
-      if (iVar6 <= local_8) {
+      if (iVar6 <= frame_22.local_8) {
         return;
       }
       if (ptVar12->enabled != 0) {
@@ -68,7 +67,7 @@ void update_terrain_lights(void)
           uVar10 = 0x10000 - uVar7;
         }
         if ((int)(uVar9 * uVar9 + uVar10 * uVar10) < 0x6910000) {
-          local_8 = local_8 + 1;
+          frame_22.local_8 = frame_22.local_8 + 1;
           iVar13 = 0;
           ptVar12->height = game_state.objects[ptVar12->object_id].height;
           frame_22.local_1e = CONCAT11((char)(ptVar12->y >> 8),(char)(ptVar12->x >> 8)) & 0xfefe;

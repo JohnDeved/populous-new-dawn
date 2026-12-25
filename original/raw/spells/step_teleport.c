@@ -21,8 +21,7 @@ void step_teleport(T_object *param_1)
   ushort local_2a;
   undefined2 local_28;
   undefined2 local_26;
-  struct __attribute__((packed)) { uint local_24; uint local_20; uint local_1c; sbyte local_18; char gap_14[3]; int local_14; T_position local_10; char tail[4]; } frame_24;
-  ushort local_6;
+  struct __attribute__((packed)) { uint local_24; uint local_20; uint local_1c; sbyte local_18; char gap_14[3]; int local_14; T_position local_10; char gap_6[4]; ushort local_6; char tail[4]; } frame_24;
 
   bVar3 = false;
   sVar4 = *(short *)&param_1->field_0x6c + 1;
@@ -56,7 +55,7 @@ LAB_005151f4:
   if (person == (T_person *)0x0) goto LAB_0051560a;
   frame_24.local_14 = 9;
   uVar1 = person->x;
-  local_6 = person->y & 0xfe00;
+  frame_24.local_6 = person->y & 0xfe00;
   do {
     iVar9 = 9;
     do {
@@ -67,7 +66,7 @@ LAB_005151f4:
       uVar5 = frame_24.local_1c * 0x24a1 + 0x24df;
       uVar7 = uVar5 >> 0xd;
       game_state.random = uVar7 | uVar5 * 0x80000;
-      frame_24.local_10.y = ((ushort)uVar7 & 0x1ff) + local_6;
+      frame_24.local_10.y = ((ushort)uVar7 & 0x1ff) + frame_24.local_6;
       frame_24.local_20 = game_state.random;
       iVar6 = calc_point_height(frame_24.local_10.x,frame_24.local_10.y);
       frame_24.local_10.height = (short)iVar6;
