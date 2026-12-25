@@ -212,8 +212,9 @@ LAB_0051c860:
       }
     } while (!bVar5);
     puVar32 = &frame_32c.local_300;
+    iVar33 = frame_32c.local_2fc[1];
     for (iVar22 = frame_32c.local_32c; iVar22 != 0; iVar22 = iVar22 + -1) {
-      puVar32[2] = (uint)(puVar32[2] - frame_32c.local_2fc[1]) >> 9;
+      puVar32[2] = (uint)(puVar32[2] - iVar33) >> 9;
       puVar32 = puVar32 + 3;
     }
     puVar32 = &frame_32c.local_300;
