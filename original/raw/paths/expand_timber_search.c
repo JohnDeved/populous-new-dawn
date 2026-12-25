@@ -23,6 +23,7 @@ void expand_timber_search(T_timber_search *search)
   ushort *puVar14;
   T_timber_candidate *ptVar15;
   int iVar16;
+  int count;
   byte bStack_213;
   undefined2 local_212;
   ushort local_210;
@@ -101,9 +102,10 @@ void expand_timber_search(T_timber_search *search)
       }
     } while( true );
   }
+  count = frame_208.local_200;  // left over from an earlier call: the original never sets it here
 LAB_00494199:
   local_20c = (ushort *)&frame_208.local_200;
-  if (0 < frame_208.local_200) {
+  if (0 < count) {
     do {
       uVar1 = local_20c[1];
       ptVar15 = (T_timber_candidate *)0x0;
@@ -156,8 +158,8 @@ LAB_00494199:
         }
       }
       local_20c = local_20c + 2;
-      frame_208.local_200 = frame_208.local_200 + -1;
-    } while (frame_208.local_200 != 0);
+      count = count + -1;
+    } while (count != 0);
   }
   sVar8 = search->step + 1;
   search->step = sVar8;
@@ -188,6 +190,6 @@ LAB_00494199:
   return;
 LAB_00494186:
   end_cell_search(index);
-  frame_208.local_200 = iVar16;
+  count = iVar16;
   goto LAB_00494199;
 }
