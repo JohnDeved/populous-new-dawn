@@ -1,6 +1,6 @@
 """Plays the same keys, mouse buttons, drags and clicks in the original and in the browser's rules.
 
-python judge/input.py GAME_FOLDER [--mission 1] [--ticks 300] [--seed 1] [--show]
+python judge/input.py GAME_FOLDER [--mission 1] [--ticks 300] [--seed 1] [--opening] [--show]
 
 Build first with original/build.py wasm; needs node 24. The original runs its own main loop, with a
 pretend graphics card (picture.py). Only the land and what stands on it are not drawn, so this judge
@@ -8,7 +8,8 @@ says what is under the pointer, the same to both. After every tick all data that
 must agree: the state of the game, tool and selection, control panel, tooltips, messages, camera,
 reward flights and the encyclopaedia. judge/input.ts is the other half.
 
---show prints what the player does.
+--opening begins with the tour at the start of the mission, while the input is locked. Otherwise the
+tour is skipped. --show prints what the player does.
 """
 import argparse
 import bisect
@@ -65,7 +66,8 @@ LEFT_OUT = set("""cosmetic_random frames_last_second tribe_ptr spell_shots_moved
     temp_pnts_related_array sprite_reference_scale texture_storage_dsky_2x landscape_flags_2
     DAT_00897681 DAT_0089768d DAT_00897691 DAT_00897695
     DAT_0089bba7 DAT_0089bbaf DAT_0089bbb3 DAT_0089bbb7 DAT_0089bbbb message_box_places
-    help_page help_contents help_clicked help_page_changed help_contents_changed help_scroll_end""".split())
+    sprite_enlargement tooltip_scroll tooltip_scroll_wait help_page help_contents help_clicked
+    help_contents_changed help_scroll_end""".split())
 # Of these records only the fields with a name are read again. The rest is for the drawing
 NAMED_ONLY = """info_panels arrival_light reward_light arrival_picture reward_sparkles building_reward_flight
     spell_reward_flight""".split()
@@ -159,10 +161,10 @@ class Browser:
 class Pair:
     """Both games, side by side."""
 
-    def __init__(self, game, mission):
+    def __init__(self, game, mission, opening=False):
         self.picture = Picture(game)
         self.picture.answer(FUNCTION['measure_frame_rate'], 0)
-        self.picture.do(f'mission {mission}; intro')
+        self.picture.do(f'mission {mission}' + ('' if opening else '; intro'))
         self.o = self.picture.o
         self.scratch = self.o.allocate(OBJECT_SIZE)  # a reward without an object behind it
         self.browser = Browser(self.o)
@@ -175,8 +177,9 @@ class Pair:
         self.o.cpu.ctl_flush_tb()  # the emulator has translated the function already
 
     def _keep(self, *_):
-        """Drawing the tooltip and the message tabs marks them as shown, so keep them as they were."""
-        for name, length in ('tooltip_shown', 4), ('messages', 32 * size('message')):
+        """Drawing marks the tooltip and message tabs as shown, and centres the title of a tooltip with
+        spaces in its text. Keep all as it was."""
+        for name, length in ('tooltip_shown', 4), ('tooltip_text', 4096), ('messages', 32 * size('message')):
             self.before.setdefault(address(name) - DATA[0], self.o.read(address(name), length))
 
     def _ground_point(self, cpu, *_):
@@ -240,6 +243,8 @@ class Pair:
         theirs, ours = bytearray(o.read(DATA[0], DATA[1] - DATA[0])), self.browser.tick(message)
         for at, content in self.before.items():
             theirs[at:at + len(content)] = content
+            if at == address('tooltip_text') - DATA[0]:
+                o.write(address('tooltip_text'), content)  # else the next tick begins with the spaces
         self.ticks += 1
         return self.compare(theirs, ours)
 
@@ -261,6 +266,12 @@ class Pair:
             if item['kind'] in CLICKABLE and not item['flags'] & 1 and (item['pointed'] or handle):
                 return dict(row=row, handle=handle)
         return {}
+
+    def help_buttons(self):
+        """Left, top, width and height of the buttons of the encyclopaedia: Back, Forward, Home, Close, the
+        ends of the scroll handle, and the handle."""
+        first, = struct.unpack('<H', self.o.read(0x5A21CE, 2))
+        return [struct.unpack('<4h', self.o.read(0x5A2348 + 17 * (first + i), 8)) for i in range(7)]
 
     @property
     def limiters(self): return self.o.u8(STATE + offset('game_state', 'frame_limiters'))
@@ -495,10 +506,22 @@ class Hands:
             self.anything()
             yield [('call', 'click_help_button')]
             yield from self.press(LEFT)
-        for _ in range(6):
+        for _ in range(8):
             pair.under, pair.pointer = {}, (r.randrange(110, 630), r.randrange(20, 460))
+            what = r.choice(('anywhere', 'contents', 'button', 'button', 'handle'))
+            left, top, width, height = pair.help_buttons()[6 if what == 'handle' else r.choice((0, 0, 1, 2, 3, 4, 5))]
+            if what == 'contents':
+                pair.pointer = r.randrange(120, 300), r.randrange(50, 220)
+            elif what != 'anywhere' and width:
+                pair.pointer = left + width // 2, top + height // 2
             yield []
-            yield from self.press(LEFT, r.choice((1, 4)))
+            yield []
+            yield [(LEFT, 1)]
+            for _ in range(r.choice((1, 4))):
+                if what == 'handle':
+                    self.move(0, r.randrange(-20, 40))
+                yield []
+            yield [(LEFT, 0)]
         yield from self.press(KEYS['f1'])
         yield from [[]] * 3
 
@@ -509,16 +532,32 @@ class Hands:
         yield from self.press(KEYS['f1' if reading else 'p'])
         yield from [[]] * 8
 
+    def escape(self):
+        """Open or close the menu, sometimes with more in the same tick, which goes where Esc goes."""
+        esc = KEYS['esc']
+        self.pair.under, self.pair.pointer = {}, (630, 5)
+        extra = self.random.choice(((), (SHIFT,), (LEFT,), (RIGHT, CTRL)))
+        if self.random.random() < .5:
+            yield from self.press(esc)
+        else:
+            yield [(esc, 1), (esc, 0)] + [(code, 1) for code in extra]
+            yield [(code, 0) for code in extra]
+
+    def script(self):
+        """A script opens a tab and disables the others."""
+        yield [('call', 'script_open_tab', self.random.randrange(3))]
+        yield []
+
     def menu(self):
         """Use the menu over the game, by keys or mouse, without leaving the level."""
         r, pair = self.random, self.pair
         pair.under = {}
         if not pair.get('level_flags_1') >> 31:
-            yield from self.press(KEYS['esc'])
+            yield from self.escape()
         number = pair.get('menu')
         rows = [row for row in SAFE_ROWS.get(number, ()) if not pair.item(number, row)['flags'] & 3]
         if not rows or r.random() < .2:
-            yield from self.press(KEYS['esc'])
+            yield from self.escape()
         elif r.random() < .5:
             item = pair.item(number, r.choice(rows))
             y = (item['slider_y'] if item['kind'] == 13 else item['y']) * 480 >> 16
@@ -555,7 +594,8 @@ class Hands:
         yield from [[]] * r.choice((5, 130))
 
 
-KINDS = dict(click=30, drag=10, panel=18, tab=12, key=22, rest=5, message=4, entry=6, middle=4, globe=2, help=2, reward=3, menu=2)
+KINDS = dict(click=30, drag=10, panel=18, tab=12, key=22, rest=5, message=4, entry=6, middle=4, globe=2, help=3,
+             reward=3, menu=2, script=1)
 
 
 def play(pair, hands, ticks, show):
@@ -568,7 +608,13 @@ def play(pair, hands, ticks, show):
         what = 'menu' if menu else 'box' if box else 'resume' if paused else hands.random.choices(names, weights)[0]
         if show:
             print(f'  tick {pair.ticks}, turn {pair.picture.turn}: {what}', flush=True)
-        for step in getattr(hands, what)():
+        steps, merged = getattr(hands, what)(), []
+        while (step := next(steps, None)) is not None or merged:
+            merged = merged + (step or [])
+            # Quick hands do more in one tick. Not in the menu: the next step looks at what the last one did
+            if step is not None and what != 'menu' and hands.random.random() < .15:
+                continue
+            step, merged = merged, []
             calls = [one[1:] for one in step if one[0] == 'call']
             if show and step:
                 print('   ', step, pair.pointer, pair.under, flush=True)
@@ -585,9 +631,10 @@ def main():
     parser.add_argument('--mission', type=int, default=1)
     parser.add_argument('--ticks', type=int, default=300)
     parser.add_argument('--seed', type=int, default=1)
+    parser.add_argument('--opening', action='store_true')
     parser.add_argument('--show', action='store_true')
     options = parser.parse_args()
-    pair = Pair(options.game, options.mission)
+    pair = Pair(options.game, options.mission, options.opening)
     try:
         found = play(pair, Hands(pair, options.seed), options.ticks, options.show)
     except (Halt, RuntimeError) as error:
