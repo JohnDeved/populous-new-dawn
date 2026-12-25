@@ -4,21 +4,21 @@
 /* As init_level_from_campaign, but for a saved game: also stored shots, attributes, flags and
    alliances from the campaign record */
 
-void restore_level_from_campaign(int param_1)
+void restore_level_from_campaign(int level)
 
 {
-  int iVar1;
-  uint *puVar2;
-  byte *pbVar3;
-  int iVar4;
-  uint *puVar5;
-  byte *pbVar6;
-  byte (*pabVar7) [48];
-  T_tribe_profile *ptVar8;
-  T_tribe_profile *ptVar9;
-  byte (*pabVar10) [48];
+  int i;
+  uint *file_profile;
+  byte *record_attributes;
+  int j;
+  uint *profile_from;
+  byte *attributes_from;
+  byte (*attributes) [48];
+  T_tribe_profile *profile;
+  T_tribe_profile *profile_to;
+  byte (*attributes_to) [48];
 
-  iVar4 = 0;
+  j = 0;
   game_state.level_objectives[0] = 0;
   game_state.level_objectives[1] = 0;
   game_state.level_objectives[2] = 0;
@@ -31,18 +31,18 @@ void restore_level_from_campaign(int param_1)
   game_state.level_objectives[9] = 0;
   game_state.level_objectives[10] = 0;
   game_state.level_objectives[0xb] = 0;
-  ptVar8 = game_state.profiles;
-  for (iVar1 = 0x38; iVar1 != 0; iVar1 = iVar1 + -1) {
-    ptVar8->spells = 0;
-    ptVar8 = (T_tribe_profile *)&ptVar8->buildings;
+  profile = game_state.profiles;
+  for (i = 0x38; i != 0; i = i + -1) {
+    profile->spells = 0;
+    profile = (T_tribe_profile *)&profile->buildings;
   }
-  pabVar7 = game_state.computer_attributes;
-  for (iVar1 = 0x30; iVar1 != 0; iVar1 = iVar1 + -1) {
-    *(byte *)((int)pabVar7 + 0) = 0;
-    *(byte *)((int)pabVar7 + 1) = 0;
-    *(byte *)((int)pabVar7 + 2) = 0;
-    *(byte *)((int)pabVar7 + 3) = 0;
-    pabVar7 = (byte (*) [48])(*pabVar7 + 4);
+  attributes = game_state.computer_attributes;
+  for (i = 0x30; i != 0; i = i + -1) {
+    *(byte *)((int)attributes + 0) = 0;
+    *(byte *)((int)attributes + 1) = 0;
+    *(byte *)((int)attributes + 2) = 0;
+    *(byte *)((int)attributes + 3) = 0;
+    attributes = (byte (*) [48])(*attributes + 4);
   }
   game_state.player_kills[0] = 0;
   game_state.player_kills[1] = 0;
@@ -54,55 +54,55 @@ void restore_level_from_campaign(int param_1)
   game_state.alliances[1] = 0;
   game_state.alliances[2] = 0;
   game_state.alliances[3] = 0;
-  if (param_1 != 99) {
-    PART(game_state.level_objectives,4,4) = *(undefined4 *)(level_table + param_1 * 0x18 + 0x44);
-    PART(game_state.level_objectives,0,4) = *(undefined4 *)(level_table + param_1 * 0x18 + 0x40);
-    PART(game_state.level_objectives,8,4) = *(undefined4 *)(level_table + param_1 * 0x18 + 0x48);
-    puVar2 = (uint *)campaign_record;
-    ptVar8 = game_state.profiles;
-    for (iVar1 = 0xe; iVar1 != 0; iVar1 = iVar1 + -1) {
-      ptVar8->spells = *puVar2;
-      puVar2 = puVar2 + 1;
-      ptVar8 = (T_tribe_profile *)&ptVar8->buildings;
+  if (level != 99) {
+    PART(game_state.level_objectives,4,4) = *(undefined4 *)(level_table + level * 0x18 + 0x44);
+    PART(game_state.level_objectives,0,4) = *(undefined4 *)(level_table + level * 0x18 + 0x40);
+    PART(game_state.level_objectives,8,4) = *(undefined4 *)(level_table + level * 0x18 + 0x48);
+    file_profile = (uint *)campaign_record;
+    profile = game_state.profiles;
+    for (i = 0xe; i != 0; i = i + -1) {
+      profile->spells = *file_profile;
+      file_profile = file_profile + 1;
+      profile = (T_tribe_profile *)&profile->buildings;
     }
     if (0 < (int)(level_header.tribe_count - 1)) {
-      ptVar8 = game_state.profiles;
-      puVar2 = (uint *)&computer_files[0].field_0x50;
+      profile = game_state.profiles;
+      file_profile = (uint *)&computer_files[0].field_0x50;
       do {
-        ptVar8 = ptVar8 + 1;
-        puVar5 = puVar2;
-        ptVar9 = ptVar8;
-        for (iVar1 = 0xe; iVar1 != 0; iVar1 = iVar1 + -1) {
-          ptVar9->spells = *puVar5;
-          puVar5 = puVar5 + 1;
-          ptVar9 = (T_tribe_profile *)&ptVar9->buildings;
+        profile = profile + 1;
+        profile_from = file_profile;
+        profile_to = profile;
+        for (i = 0xe; i != 0; i = i + -1) {
+          profile_to->spells = *profile_from;
+          profile_from = profile_from + 1;
+          profile_to = (T_tribe_profile *)&profile_to->buildings;
         }
-        iVar4 = iVar4 + 1;
-        puVar2 = puVar2 + 0x24;
-      } while (iVar4 < (int)(level_header.tribe_count - 1));
+        j = j + 1;
+        file_profile = file_profile + 0x24;
+      } while (j < (int)(level_header.tribe_count - 1));
     }
-    iVar1 = 0;
+    i = 0;
     if (level_header.tribe_count != 1 && -1 < (int)(level_header.tribe_count - 1)) {
-      pabVar7 = game_state.computer_attributes;
-      pbVar3 = campaign_record + param_1 * 0xa4 + 100;
+      attributes = game_state.computer_attributes;
+      record_attributes = campaign_record + level * 0xa4 + 100;
       do {
-        pabVar7 = pabVar7 + 1;
-        pbVar6 = pbVar3;
-        pabVar10 = pabVar7;
-        for (iVar4 = 0xc; iVar4 != 0; iVar4 = iVar4 + -1) {
-          *(undefined4 *)*pabVar10 = *(undefined4 *)pbVar6;
-          pbVar6 = pbVar6 + 4;
-          pabVar10 = (byte (*) [48])(*pabVar10 + 4);
+        attributes = attributes + 1;
+        attributes_from = record_attributes;
+        attributes_to = attributes;
+        for (j = 0xc; j != 0; j = j + -1) {
+          *(undefined4 *)*attributes_to = *(undefined4 *)attributes_from;
+          attributes_from = attributes_from + 4;
+          attributes_to = (byte (*) [48])(*attributes_to + 4);
         }
-        iVar1 = iVar1 + 1;
-        pbVar3 = pbVar3 + 0x30;
-      } while (iVar1 < (int)(level_header.tribe_count - 1));
+        i = i + 1;
+        record_attributes = record_attributes + 0x30;
+      } while (i < (int)(level_header.tribe_count - 1));
     }
-    param_1 = param_1 * 0xa4;
-    PART(game_state.player_kills,4,4) = *(undefined4 *)(campaign_record + param_1 + 0x5c);
-    PART(game_state.player_kills,0,4) = *(undefined4 *)(campaign_record + param_1 + 0x58);
-    PART(game_state,800570,4) = *(undefined4 *)(campaign_record + param_1 + 0x60);
-    game_state.alliances = *(byte (*) [4])(campaign_record + param_1 + 0xf8);
+    level = level * 0xa4;
+    PART(game_state.player_kills,4,4) = *(undefined4 *)(campaign_record + level + 0x5c);
+    PART(game_state.player_kills,0,4) = *(undefined4 *)(campaign_record + level + 0x58);
+    PART(game_state,800570,4) = *(undefined4 *)(campaign_record + level + 0x60);
+    PART(game_state.alliances,0,4) = *(undefined4 *)(campaign_record + level + 0xf8);
   }
   return;
 }
