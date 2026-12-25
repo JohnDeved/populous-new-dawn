@@ -166,8 +166,8 @@ function* pictures(): Generator<number> {
   }
 }
 
-/** Megabytes that the page may grow by from one mission to the next ones. Shaders are kept. */
-const GROWTH = 4
+/** Megabytes that the page may grow by from one mission to the next ones. Compiled code and shaders stay. */
+const GROWTH = 8
 const { packs, missions: needed } = JSON.parse(readPack('index.json').toString()) as PackIndex
 /** Megabytes of the files that these missions need. They stay in memory. */
 function sizeOfFiles(played: number[]): number {
