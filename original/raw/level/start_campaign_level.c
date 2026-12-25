@@ -20,7 +20,7 @@ void start_campaign_level(uint param_1)
     set_interface_state_2_3('\a');
     return;
   }
-  FUN_0049cad0();
+  blank_screen();
   clear_resolution_related();
   if (param_1 == level_table[0x308]) {
     uVar1 = 99;
@@ -84,7 +84,7 @@ LAB_0048596b:
   else {
     unlock_next_levels(0);
   }
-  FUN_0042c6d0(campaign_record[0x1396],(load_level_flags & 0x200) != 0);
+  start_level_view(campaign_record[0x1396],(load_level_flags & 0x200) != 0);
   DAT_0089cf12 = 0;
   init_level_hud();
   change_display_setting(8,0,0xffffffff);

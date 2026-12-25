@@ -2,13 +2,14 @@
 
 `names.json` is the one place for names of functions, globals and records in `d3dpoptb.exe`. `docs/` explains each system: how it works and what is easy to miss.
 
-`raw/` holds the rules as converted C, one function per file. It was made once from the decompiled program and is now edited by hand. Clean C++ replaces it file by file, in folders per topic beside it.
+`raw/` holds the rules as converted C, one function per file. That includes the parts of the interface that decide something: what a click or key means, which people a box catches, when a message appears, how the camera moves by itself. What only draws or plays sound is not converted. The code was made once from the decompiled program and is now edited by hand. Clean C++ replaces it file by file, in folders per topic beside it.
 
     python original/build.py
+    python original/build.py wasm
     python judge/calls.py .tools/game NAME --mission 5
     python judge/swap.py .tools/game --mission 5 --turns 300 --seed 1 --narrow
 
-The first command compiles everything. `calls.py` repeats real calls of single functions in the original and in ours, and shows how much of each function ran. `swap.py` puts all functions into the running original, plays both games side by side with random orders, and traces a difference to the function that causes it.
+The first command compiles everything for the emulator, the second for the browser (see [game](../game/README.md)). `calls.py` repeats real calls of single functions in the original and in ours, and shows how much of each function ran. `swap.py` puts all functions into the running original, plays both games side by side with random orders, and traces a difference to the function that causes it. `browser.py` does the same with the rules in WebAssembly.
 
 ## Decompile
 

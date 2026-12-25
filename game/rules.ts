@@ -1,0 +1,157 @@
+/**
+ * The game's rules: the original's code as WebAssembly, and its memory.
+ *
+ * Every global sits at the address it has in the original program. A function
+ * is called through its slot, so that hooks.ts can put something in between.
+ */
+export type Kind = 'i32' | 'i8' | 'u8' | 'i16' | 'u16' | 'i64' | 'f32' | 'f64' | 'void' | '...'
+
+/** rules.json, written by original/wasm.py. */
+export interface Description {
+  functions: Record<
+    string,
+    { address: number; parameters: Kind[]; result: Kind; outside?: boolean }
+  >
+  /** Name to address and type. */
+  globals: Record<string, [number, string]>
+  records: Record<string, { size: number; fields: [number, string, string][] }>
+}
+
+/** Answers a call that leaves the rules. Addresses and numbers go in, a number comes out. */
+export type Answer = (...given: number[]) => number | void
+export type GameFunction = (...given: number[]) => number
+
+const PAGE = 65536
+/** The first byte behind the original program. Memory the game asks for starts here. */
+export const HEAP = 0xd10000
+
+export class Rules {
+  readonly description: Description
+  readonly memory: WebAssembly.Memory
+  bytes!: Uint8Array
+  data!: DataView
+  private readonly exports: Record<string, WebAssembly.ExportValue>
+  private readonly table: WebAssembly.Table
+  private end = HEAP
+
+  /** `answer` gives the function that answers calls to a function outside the rules. */
+  constructor(
+    module: WebAssembly.Module,
+    description: Description,
+    answer: (name: string) => Answer
+  ) {
+    this.description = description
+    this.memory = new WebAssembly.Memory({ initial: Math.ceil(HEAP / PAGE) + 1 })
+    this.reserve(HEAP)
+    const env: Record<string, WebAssembly.ImportValue> = { memory: this.memory }
+    for (const { name, kind } of WebAssembly.Module.imports(module)) {
+      if (kind === 'function') env[name] = answer(name)
+    }
+    this.exports = new WebAssembly.Instance(module, { env }).exports
+    this.table = this.exports['__indirect_function_table'] as WebAssembly.Table
+  }
+
+  /** Make the memory reach up to an address. Its old views end, so ask for `bytes` and `data` again. */
+  reserve(end: number): void {
+    this.end = Math.max(this.end, end)
+    const missing = Math.ceil(end / PAGE) - this.memory.buffer.byteLength / PAGE
+    if (missing > 0) this.memory.grow(missing)
+    this.bytes = new Uint8Array(this.memory.buffer)
+    this.data = new DataView(this.memory.buffer)
+  }
+
+  /** Memory for the rules, for as long as the game runs. */
+  allocate(size: number): number {
+    const at = (this.end + 15) & ~15
+    this.reserve(at + size)
+    return at
+  }
+
+  /** Address of a global of the original, or of a function. */
+  address(name: string): number {
+    const found = this.description.globals[name]?.[0] ?? this.description.functions[name]?.address
+    if (found === undefined) throw new Error(`The original has no ${name}`)
+    return found
+  }
+
+  /** Call a game function like the game does, hooks included. */
+  call(name: string, ...given: number[]): number {
+    return this.occupant(name)(...given)
+  }
+
+  /** What a call of this function runs now: the original, or a mod. */
+  occupant(name: string): GameFunction {
+    return this.table.get(this.data.getUint32(this.slot(name), true)) as GameFunction
+  }
+
+  /** The function that the game itself has in a slot. */
+  original(name: string): GameFunction {
+    return this.table.get(this.home(name)) as GameFunction
+  }
+
+  /** Put a function into a slot. It must have the types of the one it replaces. */
+  occupy(name: string, content: GameFunction): void {
+    const { parameters, result } = this.description.functions[name]!
+    this.home(name)
+    let place = this.places.get(name)
+    if (place === undefined) this.places.set(name, (place = this.table.grow(1)))
+    this.table.set(place, tableEntry(parameters, result, content))
+    this.data.setUint32(this.slot(name), place, true)
+  }
+
+  /** Give a slot back to the game's own function. */
+  vacate(name: string): void {
+    this.data.setUint32(this.slot(name), this.home(name), true)
+  }
+
+  /**
+   * Run a part of the game. An error on the way, for example in a mod, would leave the
+   * stack of the rules half used, so it is set back.
+   */
+  guarded<T>(action: () => T): T {
+    const stack = this.exports['__stack_pointer'] as WebAssembly.Global
+    const before = stack.value
+    try {
+      return action()
+    } catch (error) {
+      stack.value = before
+      throw error
+    }
+  }
+
+  private readonly places = new Map<string, number>()
+  private readonly homes = new Map<string, number>()
+
+  /** The number of the game's own function, read before anything else is in its slot. */
+  private home(name: string): number {
+    let home = this.homes.get(name)
+    if (home === undefined) {
+      this.homes.set(name, (home = this.data.getUint32(this.slot(name), true)))
+    }
+    return home
+  }
+
+  private slot(name: string): number {
+    const slot = this.exports[`slot_${name}`] as WebAssembly.Global | undefined
+    if (!slot) throw new Error(`The rules have no function ${name}`)
+    return slot.value
+  }
+}
+
+const TYPES = { i64: 0x7e, f32: 0x7d, f64: 0x7c } as Partial<Record<Kind, number>>
+const byte = (kind: Kind) => TYPES[kind] ?? 0x7f
+
+/** A table holds only WebAssembly functions, so a tiny module passes the call on. */
+function tableEntry(parameters: Kind[], result: Kind, content: GameFunction): Function {
+  const results = result === 'void' ? [] : [byte(result)]
+  const type = [1, 0x60, parameters.length, ...parameters.map(byte), results.length, ...results]
+  // prettier-ignore
+  const code = new Uint8Array([
+    0, 0x61, 0x73, 0x6d, 1, 0, 0, 0,
+    1, type.length, ...type,
+    2, 7, 1, 1, 0x65, 1, 0x66, 0, 0, // import function 0 as e.f
+    7, 5, 1, 1, 0x66, 0, 0, // export it as f
+  ])
+  const instance = new WebAssembly.Instance(new WebAssembly.Module(code), { e: { f: content } })
+  return instance.exports.f as Function
+}

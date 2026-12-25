@@ -95,7 +95,7 @@ LAB_004d5eda:
       PART(game_state.level_result,0,1) = (byte)game_state.level_result | 1;
       store_level_in_campaign(level_number + -1);
     }
-    FUN_0041c9b0(bVar8);
+    set_player_result(bVar8);
   }
   transfer_shaman_death_mana(person);
   add_tribe_statistic(person->tribe,8,1);

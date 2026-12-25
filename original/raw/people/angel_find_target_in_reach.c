@@ -15,7 +15,7 @@ ushort angel_find_target_in_reach(T_building *building)
   ushort *puVar7;
   T_object *poVar8;
   int iVar9;
-  struct __attribute__((packed)) { byte local_f; ushort local_e; char local_c; undefined3 uStack_b; int local_8; undefined2 local_4; char tail[2]; } frame_f;
+  struct __attribute__((packed)) { byte local_f; ushort local_e; char local_c; char uStack_b[3]; int local_8; undefined2 local_4; char tail[2]; } frame_f;
 
   uVar5 = 0;
   if (building->finished_model == 0) {

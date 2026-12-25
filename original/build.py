@@ -1,6 +1,8 @@
-"""Compiles the rules for use inside the emulated original (32-bit x86).
+"""Compiles the rules.
 
-python original/build.py        builds what changed, into original/out/x86/
+python original/build.py        for use inside the emulated original (32-bit x86): builds what
+                                changed, into original/out/x86/
+python original/build.py wasm   for the browser, into original/out/wasm/, see wasm.py
 
 Every function keeps the name it has in names.json. A call to another file goes
 to that function's address in the original, so judge/swap.py can swap in any
@@ -12,6 +14,8 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+import wasm
 
 HERE = Path(__file__).parent
 OUT = HERE / 'out/x86'
@@ -96,6 +100,8 @@ def link(objects):
 
 
 def main():
+    if sys.argv[1:] == ['wasm']:
+        return wasm.build([s for s in sources() if s.stem != 'runtime'])
     OUT.mkdir(parents=True, exist_ok=True)
     header = HERE / 'raw/original.h'
     if not HEADER.exists() or HEADER.stat().st_mtime < max(p.stat().st_mtime for p in (header, Path(__file__))):

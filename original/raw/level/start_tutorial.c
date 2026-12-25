@@ -31,7 +31,7 @@ void start_tutorial(void)
   init_level_from_header();
   player_tribe = 0;
   start_level((uint)level_header.landscape_bank,(uint)level_header.object_bank,level_header.flags);
-  FUN_0042c730(1,0);
+  start_view(1,0);
   set_world_view_at_once(1);
   PART(campaign_record,5008,4) = PART(campaign_record,5008,4) | 0x100;
   return;

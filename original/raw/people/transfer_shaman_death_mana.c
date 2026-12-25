@@ -31,11 +31,11 @@ void transfer_shaman_death_mana(T_person *shaman)
                                (shaman_death_mana_gain * iVar3 >> 0x1f & 0xffU)) >> 8);
       if ((sVar1 == player_tribe) || (uVar4 = extraout_var, shaman->damage_attacker == player_tribe)
          ) {
-        FUN_00481da0(sVar1,CONCAT31(extraout_var,shaman->damage_attacker));
+        start_death_mana_flight(sVar1,CONCAT31(extraout_var,shaman->damage_attacker));
         uVar4 = extraout_var_00;
       }
       if ((sVar1 != player_tribe) && (player_tribe != shaman->damage_attacker)) {
-        FUN_00482070(sVar1,CONCAT31(uVar4,shaman->damage_attacker));
+        start_foreign_mana_flight(sVar1,CONCAT31(uVar4,shaman->damage_attacker));
       }
     }
   }

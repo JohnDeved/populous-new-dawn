@@ -60,10 +60,10 @@ void end_land_shaping(void)
       DAT_0089c6e3 = 0;
       PART(game_state,838940,1) = 0;
     }
-    FUN_0044cc40(DAT_0068c6c5);
-    FUN_004a2620(0);
+    close_panel(DAT_0068c6c5);
+    choose_spells_panel(0);
     show_spells_tab();
-    FUN_004a25e0();
+    enable_all_tabs();
     open_panel(DAT_0068c6c5);
   }
   return;

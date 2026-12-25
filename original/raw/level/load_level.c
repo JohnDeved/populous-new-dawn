@@ -41,7 +41,7 @@ void load_level(int level_number_arg,uint objs_number_arg,byte flags)
   else {
     level_flags = level_flags | 2;
   }
-  FUN_00443910(0);
+  apply_fog_option();
   clear_level_interface();
   game_state.wild_people_at_start = 0;
   reset_timber_searches();
@@ -52,7 +52,7 @@ void load_level(int level_number_arg,uint objs_number_arg,byte flags)
     puVar8 = puVar8 + 2;
   }
   *puVar8 = 0;
-  FUN_00430bb0();
+  clear_messages();
   clear_flyby();
   change_display_setting(8,0,0xffffffff);
   change_display_setting(10,(short)player_tribe,0);
@@ -109,7 +109,7 @@ void load_level(int level_number_arg,uint objs_number_arg,byte flags)
         tribe = tribe + 1;
       } while (iVar3 < (int)(uint)game_state.tribe_count);
     }
-    FUN_00516eb0();
+    set_network_alliances();
     set_start_knowledge();
     if ((flags & 2) == 0) {
       level_flags = level_flags & 0xffff7fff;
@@ -117,15 +117,15 @@ void load_level(int level_number_arg,uint objs_number_arg,byte flags)
     else {
       level_flags = level_flags | 0x8000;
     }
-    FUN_004438a0(0);
+    apply_shamanless_option();
     collect_level_rewards(0);
     set_network_spells();
-    FUN_00417270(CONCAT22(extraout_var,_DAT_0089c6c3),1);
+    set_view_size(CONCAT22(extraout_var,_DAT_0089c6c3),1);
     DAT_0089ce7a = 0xffff;
     init_hud();
-    FUN_0044cf80();
+    switch_tooltips_off();
     if ((level_flags & 0x800) != 0) {
-      FUN_0044cf70();
+      switch_tooltips_on();
     }
     clear_script_variables();
     if (((session_flags & 8) != 0) && ((level_header.flags & 8) != 0)) {

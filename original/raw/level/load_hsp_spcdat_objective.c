@@ -14,7 +14,7 @@ byte load_hsp_spcdat_objective(void)
   cVar1 = load_game_sprites((int)(char)PART(vconfig_struct_0088f004,86,1),(int)(short)screen_width,
                             (int)(short)screen_height);
   if (cVar1 != '\0') {
-    FUN_00508e40();
+    clear_panel_effects();
     return 1;
   }
   return 0;

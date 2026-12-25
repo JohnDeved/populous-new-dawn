@@ -18,17 +18,17 @@ bool step_flyby_rotation(void)
       }
       else {
         PARTF(game_state,838602) =
-             (long double)((short)PART(game_state,838516,2) - frame) * PARTF(game_state,838594);
+             (float10)((short)PART(game_state,838516,2) - frame) * PARTF(game_state,838594);
       }
     }
     else {
       PARTF(game_state,838602) =
-           (long double)PARTF(game_state,838590) * (float)frame + PARTF(game_state,838606);
+           (float10)PARTF(game_state,838590) * (float)frame + PARTF(game_state,838606);
     }
-    PARTF(game_state,838602) = (long double)PARTF(game_state,838602) + _DAT_0058f2f0;
+    PARTF(game_state,838602) = (float10)PARTF(game_state,838602) + _DAT_0058f2f0;
   }
   camera_angle = &game_state.tribes[player_tribe].camera_angle;
-  angle = (longlong)((long double)(int)(short)*camera_angle + PARTF(game_state,838602));
+  angle = (longlong)((float10)(int)(short)*camera_angle + PARTF(game_state,838602));
   *camera_angle = angle;
   render_state_flags = render_state_flags | 0x80;
   *camera_angle = angle & 0x7ff;
