@@ -14,9 +14,7 @@ undefined1 approach_plan_inside(T_person *person)
   uint uVar3;
   uint uVar4;
   undefined1 uVar5;
-  undefined4 local_8;
-  short local_4;
-  short local_2;
+  struct __attribute__((packed)) { undefined4 local_8; short local_4; short local_2; } frame_8;
 
   uVar5 = 0;
   if ((person->assignment & 0x10) != 0) {
@@ -25,20 +23,20 @@ undefined1 approach_plan_inside(T_person *person)
     person->flags4 = uVar3;
     person->flags4 = uVar3 | 1;
     plan = (T_building_plan *)object_by_id[person->work_target];
-    building_plan_inside_point(plan,(short *)&local_8);
-    building_plan_outside_point(plan,&local_4);
-    uVar3 = (int)local_4 - (int)(short)person->x;
+    building_plan_inside_point(plan,(short *)&frame_8.local_8);
+    building_plan_outside_point(plan,&frame_8.local_4);
+    uVar3 = (int)frame_8.local_4 - (int)(short)person->x;
     uVar4 = (int)uVar3 >> 0x1f;
     if (((int)((uVar3 ^ uVar4) - uVar4) < 0x138) &&
-       (uVar3 = (int)local_2 - (int)(short)person->y, uVar4 = (int)uVar3 >> 0x1f,
+       (uVar3 = (int)frame_8.local_2 - (int)(short)person->y, uVar4 = (int)uVar3 >> 0x1f,
        (int)((uVar3 ^ uVar4) - uVar4) < 0x138)) {
-      set_direct_person_destination(person,&local_8);
+      set_direct_person_destination(person,&frame_8.local_8);
     }
     else {
-      set_planned_person_destination(person,&local_8);
+      set_planned_person_destination(person,&frame_8.local_8);
     }
-    uVar3 = (uint)(ushort)((short)local_8 - person->x);
-    uVar4 = (uint)(ushort)(PART(local_8,2,2) - person->y);
+    uVar3 = (uint)(ushort)((short)frame_8.local_8 - person->x);
+    uVar4 = (uint)(ushort)(PART(frame_8.local_8,2,2) - person->y);
     if (0x7fff < uVar3) {
       uVar3 = uVar3 - 0x10000;
     }

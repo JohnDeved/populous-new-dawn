@@ -18,8 +18,7 @@ bool find_home_for_convert(T_object *object,short *param_2)
   undefined1 uStack_8;
   byte bStack_7;
   undefined2 uStack_6;
-  undefined2 local_4;
-  undefined2 local_2;
+  ushort place_4[2];
 
   pbVar8 = (T_building *)0x0;
   sVar1 = object->tribe;
@@ -53,8 +52,8 @@ bool find_home_for_convert(T_object *object,short *param_2)
                      (char)(game_state.tribes[sVar1].start_x >> 8));
   }
   else {
-    building_outside_point((T_building *)CONCAT22(uStack_6,CONCAT11(bStack_7,uStack_8)),&local_4);
-    uVar3 = CONCAT11(PART(local_2,1,1),PART(local_4,1,1));
+    building_outside_point((T_building *)CONCAT22(uStack_6,CONCAT11(bStack_7,uStack_8)),place_4);
+    uVar3 = CONCAT11(PART(place_4[1],1,1),PART(place_4[0],1,1));
   }
   uVar7 = uVar3 & 0xfefe;
   uStack_8 = (undefined1)uVar7;

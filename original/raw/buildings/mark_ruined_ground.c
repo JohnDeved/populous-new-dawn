@@ -13,23 +13,22 @@ void mark_ruined_ground(T_building *param_1)
   ushort uVar4;
   int iVar5;
   int *piVar6;
-  int local_324;
-  int local_320 [200];
+  struct __attribute__((packed)) { int local_324; int local_320[200]; } frame_324;
 
   if ((param_1->tribe == player_tribe) && (param_1->model != 0x13)) {
     show_hint(0x4000,0x253);
   }
   list_level_corners((ushort)*(byte *)((int)&param_1->training_timer + 1),
-                     *(ushort *)&param_1->field_0x68,(int)local_320,&local_324);
+                     *(ushort *)&param_1->field_0x68,(int)frame_324.local_320,&frame_324.local_324);
   iVar5 = 0;
-  if (0 < local_324) {
-    piVar6 = local_320;
+  if (0 < frame_324.local_324) {
+    piVar6 = frame_324.local_320;
     do {
       iVar5 = iVar5 + 1;
       *(undefined1 *)(*piVar6 + 10) = 0x7f;
       *(uint *)*piVar6 = *(uint *)*piVar6 | 0x4000000;
       piVar6 = piVar6 + 2;
-    } while (iVar5 < local_324);
+    } while (iVar5 < frame_324.local_324);
   }
   poVar2 = create_damage_smoke(param_1);
   uVar4 = extraout_var;

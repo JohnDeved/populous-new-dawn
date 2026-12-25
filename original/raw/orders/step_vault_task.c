@@ -19,9 +19,7 @@ char step_vault_task(T_person *person)
   ushort anim_index_1;
   ushort anim_index_2;
   undefined2 local_12;
-  undefined4 local_10;
-  undefined4 local_c;
-  T_position local_8;
+  struct __attribute__((packed)) { undefined4 local_10; undefined4 local_c; T_position local_8; } frame_10;
 
   cVar9 = '\0';
   if (person->substate == 0) {
@@ -40,20 +38,20 @@ char step_vault_task(T_person *person)
       uVar5 = person->flags2 & 0xbfffffff;
       person->flags2 = uVar5;
       person->flags2 = uVar5 | 0x200000;
-      building_outside_point(building,(short *)&local_c);
-      set_planned_person_destination(person,&local_c);
+      building_outside_point(building,(short *)&frame_10.local_c);
+      set_planned_person_destination(person,&frame_10.local_c);
       start_walking(person);
-      local_10 = local_c;
-      local_12 = CONCAT11((char)(local_c >> 0x18),(char)(local_c >> 8));
+      frame_10.local_10 = frame_10.local_c;
+      local_12 = CONCAT11((char)(frame_10.local_c >> 0x18),(char)(frame_10.local_c >> 8));
       uVar5 = (local_12 & 0xfe) * 2 | local_12 & 0xfe00;
       if ((*(byte *)((int)&game_state.cells[0].flags + uVar5 * 4 + 1) & 2) != 0) {
         building_outside_point
                   ((T_building *)object_by_id[(&game_state.cells[0].building)[uVar5 * 2] & 0x3ff],
-                   (short *)&local_10);
+                   (short *)&frame_10.local_10);
       }
-      person->anchor_x = (undefined2)local_10;
-      person->anchor_y = PART(local_10,2,2);
-      person->anchor_x = ((ushort)local_10 & 0xfe00) + 0x100;
+      person->anchor_x = (undefined2)frame_10.local_10;
+      person->anchor_y = PART(frame_10.local_10,2,2);
+      person->anchor_x = ((ushort)frame_10.local_10 & 0xfe00) + 0x100;
       person->anchor_y = (person->anchor_y & 0xfe00) + 0x100;
       person->resting_slot = person->resting_slot & 0xf0;
       person->resting_slot = 0;
@@ -61,7 +59,7 @@ char step_vault_task(T_person *person)
       if (iVar6 != 0) {
         building->progress = *(short *)(iVar6 + 0x24);
       }
-      local_10 = local_10 & 0xffffff00;
+      frame_10.local_10 = frame_10.local_10 & 0xffffff00;
       poVar7 = building_at_person((T_object *)person,'\x12');
       if (poVar7 == (T_object *)0x0) {
         if (iVar6 == 0) {
@@ -69,13 +67,13 @@ char step_vault_task(T_person *person)
         }
       }
       else if (iVar6 == 0) {
-        local_10 = CONCAT31(((B3 *)((uint8_t *)&(local_10) + 1))->v,7);
+        frame_10.local_10 = CONCAT31(((B3 *)((uint8_t *)&(frame_10.local_10) + 1))->v,7);
       }
       else if (*(int *)(iVar6 + 0x9a) <= *(int *)(iVar6 + 0x96)) {
-        local_10 = CONCAT31(((B3 *)((uint8_t *)&(local_10) + 1))->v,4);
+        frame_10.local_10 = CONCAT31(((B3 *)((uint8_t *)&(frame_10.local_10) + 1))->v,4);
       }
-      if ((byte)local_10 != 0) {
-        person->substate = (byte)local_10;
+      if ((byte)frame_10.local_10 != 0) {
+        person->substate = (byte)frame_10.local_10;
         person->flags2 = person->flags2 | 0x40000000;
       }
     }
@@ -192,11 +190,11 @@ LAB_0043cf6f:
       case 4:
         if ((person->flags2 & 0x40000000) != 0) {
           person->flags2 = person->flags2 & 0xbfffffff;
-          building_inside_point(building,(short *)&local_c);
+          building_inside_point(building,(short *)&frame_10.local_c);
           uVar5 = person->flags4 & 0xfffefff8;
           person->flags4 = uVar5;
           person->flags4 = uVar5 | 2;
-          set_direct_person_destination(person,&local_c);
+          set_direct_person_destination(person,&frame_10.local_c);
           start_walking(person);
         }
         uVar5 = (int)(short)person->goal_x - (int)(short)person->x;
@@ -219,10 +217,10 @@ LAB_0043cf6f:
         sVar4 = person->timer + -1;
         person->timer = sVar4;
         if (sVar4 < 1) {
-          local_10 = CONCAT31(((B3 *)((uint8_t *)&(local_10) + 1))->v,(char)(building->x >> 8)) & 0xfffffffe;
-          local_10 = CONCAT22(PART(local_10,2,2),CONCAT11((char)(building->y >> 8),(byte)local_10)) &
+          frame_10.local_10 = CONCAT31(((B3 *)((uint8_t *)&(frame_10.local_10) + 1))->v,(char)(building->x >> 8)) & 0xfffffffe;
+          frame_10.local_10 = CONCAT22(PART(frame_10.local_10,2,2),CONCAT11((char)(building->y >> 8),(byte)frame_10.local_10)) &
                      0xfffffeff;
-          force_trigger((ushort)local_10);
+          force_trigger((ushort)frame_10.local_10);
           person->substate = 6;
           person->flags2 = person->flags2 | 0x40000000;
         }
@@ -244,9 +242,9 @@ LAB_0043cf6f:
   case 7:
     if ((person->flags2 & 0x40000000) != 0) {
       person->flags2 = person->flags2 & 0xbfffffff;
-      building_outside_point(building,(short *)&local_c);
+      building_outside_point(building,(short *)&frame_10.local_c);
       person->flags4 = person->flags4 & 0xfffefff8;
-      set_direct_person_destination(person,&local_c);
+      set_direct_person_destination(person,&frame_10.local_c);
       start_walking(person);
     }
     uVar5 = (int)(short)person->goal_x - (int)(short)person->x;
@@ -286,27 +284,27 @@ LAB_0043cf6f:
     if ((person->flags2 & 0x40000000) != 0) {
       person->flags2 = person->flags2 & 0xbfffffff;
       start_walking(person);
-      building_outside_point(building,(short *)&local_c);
-      local_8.height = 0;
-      local_8.x = (ushort)local_c;
-      local_8.y = PART(local_c,2,2);
-      move_by_angle(&local_8,building->angle + 0x400 & 0x7ff,0x400);
-      local_c = CONCAT22(local_8.y,local_8.x);
-      local_10 = local_c;
-      local_12 = CONCAT11((char)(local_8.y >> 8),(char)(local_8.x >> 8));
+      building_outside_point(building,(short *)&frame_10.local_c);
+      frame_10.local_8.height = 0;
+      frame_10.local_8.x = (ushort)frame_10.local_c;
+      frame_10.local_8.y = PART(frame_10.local_c,2,2);
+      move_by_angle(&frame_10.local_8,building->angle + 0x400 & 0x7ff,0x400);
+      frame_10.local_c = CONCAT22(frame_10.local_8.y,frame_10.local_8.x);
+      frame_10.local_10 = frame_10.local_c;
+      local_12 = CONCAT11((char)(frame_10.local_8.y >> 8),(char)(frame_10.local_8.x >> 8));
       uVar5 = (local_12 & 0xfe) * 2 | local_12 & 0xfe00;
       if ((*(byte *)((int)&game_state.cells[0].flags + uVar5 * 4 + 1) & 2) != 0) {
         building_outside_point
                   ((T_building *)object_by_id[(&game_state.cells[0].building)[uVar5 * 2] & 0x3ff],
-                   (short *)&local_10);
+                   (short *)&frame_10.local_10);
       }
-      person->anchor_x = (undefined2)local_10;
-      person->anchor_y = PART(local_10,2,2);
-      person->anchor_x = ((ushort)local_10 & 0xfe00) + 0x100;
+      person->anchor_x = (undefined2)frame_10.local_10;
+      person->anchor_y = PART(frame_10.local_10,2,2);
+      person->anchor_x = ((ushort)frame_10.local_10 & 0xfe00) + 0x100;
       person->anchor_y = (person->anchor_y & 0xfe00) + 0x100;
       person->resting_slot = person->resting_slot & 0xf0;
       person->resting_slot = 0;
-      set_direct_person_destination(person,&local_c);
+      set_direct_person_destination(person,&frame_10.local_c);
     }
     uVar5 = (int)(short)person->goal_x - (int)(short)person->x;
     uVar8 = (int)uVar5 >> 0x1f;

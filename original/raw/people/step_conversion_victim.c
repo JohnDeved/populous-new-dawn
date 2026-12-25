@@ -25,24 +25,12 @@ byte step_conversion_victim(T_person *person)
   T_order *poVar15;
   T_object *poVar16;
   undefined2 local_32;
-  ushort local_30;
-  ushort uStack_2e;
-  ushort local_2c;
-  undefined2 uStack_2a;
-  uint local_28;
-  uint local_24;
-  int local_20;
-  uint local_1c;
-  uint local_18;
-  uint local_14;
-  uint local_10;
-  uint local_c;
-  T_position local_8;
+  struct __attribute__((packed)) { ushort local_30; ushort uStack_2e; ushort local_2c; undefined2 uStack_2a; uint local_28; uint local_24; int local_20; uint local_1c; uint local_18; uint local_14; uint local_10; uint local_c; T_position local_8; } frame_30;
 
   sVar2 = person->tribe;
   poVar16 = (T_object *)0x0;
   bVar6 = false;
-  local_20 = 0;
+  frame_30.local_20 = 0;
   if (((person->work_target != 0) &&
       (poVar12 = object_by_id[person->work_target], (poVar12->flags2 & 1) == 0)) &&
      (poVar12->class != 0)) {
@@ -90,20 +78,20 @@ LAB_004d8867:
       if ((int)uVar13 < 0) {
         uVar11 = -uVar13;
       }
-      local_c = uVar13;
-      if (((uVar11 & 0x8000) != 0) && (local_c = uVar11 - 0x10000, (int)uVar13 < 1)) {
-        local_c = 0x10000 - uVar11;
+      frame_30.local_c = uVar13;
+      if (((uVar11 & 0x8000) != 0) && (frame_30.local_c = uVar11 - 0x10000, (int)uVar13 < 1)) {
+        frame_30.local_c = 0x10000 - uVar11;
       }
       uVar13 = (uint)person->y - (uint)poVar16->y;
       uVar11 = uVar13;
       if ((int)uVar13 < 0) {
         uVar11 = -uVar13;
       }
-      local_10 = uVar13;
-      if (((uVar11 & 0x8000) != 0) && (local_10 = uVar11 - 0x10000, (int)uVar13 < 1)) {
-        local_10 = 0x10000 - uVar11;
+      frame_30.local_10 = uVar13;
+      if (((uVar11 & 0x8000) != 0) && (frame_30.local_10 = uVar11 - 0x10000, (int)uVar13 < 1)) {
+        frame_30.local_10 = 0x10000 - uVar11;
       }
-      iVar14 = find_sermon_seat(person->work_target,local_c,local_10);
+      iVar14 = find_sermon_seat(person->work_target,frame_30.local_c,frame_30.local_10);
       if (iVar14 == -1) {
         person->substate = 2;
         person->speed = 0;
@@ -116,9 +104,9 @@ LAB_004d8867:
         return 0;
       }
       person->animation_mode = (byte)iVar14;
-      local_30 = sermon_seats[iVar14 * 2] + poVar16->x;
-      uStack_2e = sermon_seats[iVar14 * 2 + 1] + poVar16->y;
-      set_planned_person_destination(person,&local_30);
+      frame_30.local_30 = sermon_seats[iVar14 * 2] + poVar16->x;
+      frame_30.uStack_2e = sermon_seats[iVar14 * 2 + 1] + poVar16->y;
+      set_planned_person_destination(person,&frame_30.local_30);
       person->substate = 1;
       break;
     case 1:
@@ -137,13 +125,13 @@ LAB_004d8867:
             person->substate = 0;
             return 0;
           }
-          local_30 = sermon_seats[uVar11 * 2] + poVar16->x;
-          uStack_2e = sermon_seats[uVar11 * 2 + 1] + poVar16->y;
-          local_8.x = local_30;
-          local_8.y = uStack_2e;
-          iVar14 = calc_point_height(local_30,uStack_2e);
-          local_8.height = (short)iVar14;
-          move_object((T_object *)person,&local_8);
+          frame_30.local_30 = sermon_seats[uVar11 * 2] + poVar16->x;
+          frame_30.uStack_2e = sermon_seats[uVar11 * 2 + 1] + poVar16->y;
+          frame_30.local_8.x = frame_30.local_30;
+          frame_30.local_8.y = frame_30.uStack_2e;
+          iVar14 = calc_point_height(frame_30.local_30,frame_30.uStack_2e);
+          frame_30.local_8.height = (short)iVar14;
+          move_object((T_object *)person,&frame_30.local_8);
           person->substate = 2;
           person->speed = 0;
           uVar10 = (person->cargo == 0) - 1 & 4;
@@ -178,7 +166,7 @@ LAB_004d8867:
     case 3:
       if (((person->counter & 0xf) == 0) &&
          (uVar13 = game_state.random * 0x24a1 + 0x24df, uVar11 = uVar13 >> 0xd,
-         local_28 = uVar11 | uVar13 * 0x80000, game_state.random = local_28, (uVar11 & 1) == 0)) {
+         frame_30.local_28 = uVar11 | uVar13 * 0x80000, game_state.random = frame_30.local_28, (uVar11 & 1) == 0)) {
         person->substate = person->substate + 1;
         bVar3 = *(byte *)(person_animation_rows + person->model + 0x75);
         set_person_animation(person,(ushort)bVar3);
@@ -231,15 +219,15 @@ LAB_004d8867:
           person->work_target = 0;
           uVar4 = person->x;
           uVar5 = person->y;
-          local_2c = uVar4;
-          uStack_2a = uVar5;
-          iVar14 = cell_at_point(&local_2c);
+          frame_30.local_2c = uVar4;
+          frame_30.uStack_2a = uVar5;
+          iVar14 = cell_at_point(&frame_30.local_2c);
           if ((*(byte *)(iVar14 + 1) & 2) != 0) {
             building_outside_point
-                      ((T_building *)object_by_id[*(ushort *)(iVar14 + 8) & 0x3ff],(short *)&local_2c)
+                      ((T_building *)object_by_id[*(ushort *)(iVar14 + 8) & 0x3ff],(short *)&frame_30.local_2c)
             ;
           }
-          set_person_anchor(person,&local_2c);
+          set_person_anchor(person,&frame_30.local_2c);
           if (((byte)game_state.game_flags & 2) == 0) {
             return person_types[person->model].default_state;
           }
@@ -253,22 +241,22 @@ LAB_004d8867:
     return 0;
   }
   uVar11 = game_state.random * 0x24a1 + 0x24df;
-  local_14 = uVar11 >> 0xd | uVar11 * 0x80000;
-  if ((local_14 % (uint)conversion_chance == 1) ||
+  frame_30.local_14 = uVar11 >> 0xd | uVar11 * 0x80000;
+  if ((frame_30.local_14 % (uint)conversion_chance == 1) ||
      (((PART(load_level_flags,3,1) & 4) != 0 || ((game_state.tribes[sVar2].flags2 & 0x40) != 0)))) {
     bVar6 = true;
   }
-  game_state.random = local_14;
+  game_state.random = frame_30.local_14;
   if (!bVar6) {
     uVar11 = conversion_turns >> 3;
     person->timer = (short)conversion_turns;
     if (uVar11 != 0) {
       uVar13 = game_state.random * 0x24a1 + 0x24df;
-      local_24 = uVar13 >> 0xd | uVar13 * 0x80000;
-      game_state.random = local_24;
+      frame_30.local_24 = uVar13 >> 0xd | uVar13 * 0x80000;
+      game_state.random = frame_30.local_24;
       person->timer =
            person->timer +
-           ((short)(local_24 % uVar11) - (short)((int)(uVar11 - (iVar14 >> 0x1f)) >> 1));
+           ((short)(frame_30.local_24 % uVar11) - (short)((int)(uVar11 - (iVar14 >> 0x1f)) >> 1));
     }
     goto LAB_004d8867;
   }
@@ -288,21 +276,21 @@ LAB_004d8867:
     uVar13 = game_state.random * 0x24a1 + 0x24df;
     uVar11 = uVar13 >> 0xd;
     game_state.random = uVar11 | uVar13 * 0x80000;
-    local_18 = game_state.random;
-    circle_point(0x500,0x40,uVar11 & 0x3f,(int *)&local_c,(int *)&local_10);
-    local_30 = poVar16->x + (short)local_c;
-    uStack_2e = poVar16->y + (short)local_10;
+    frame_30.local_18 = game_state.random;
+    circle_point(0x500,0x40,uVar11 & 0x3f,(int *)&frame_30.local_c,(int *)&frame_30.local_10);
+    frame_30.local_30 = poVar16->x + (short)frame_30.local_c;
+    frame_30.uStack_2e = poVar16->y + (short)frame_30.local_10;
     if (poVar12 == (T_object *)0x0) goto LAB_004d87f0;
-    local_32 = CONCAT11((char)(uStack_2e >> 8),(char)(local_30 >> 8));
+    local_32 = CONCAT11((char)(frame_30.uStack_2e >> 8),(char)(frame_30.local_30 >> 8));
     uVar11 = (local_32 & 0xfe) * 2 | local_32 & 0xfe00;
     if ((*(byte *)((int)&game_state.cells[0].flags + uVar11 * 4 + 1) & 2) != 0) {
       building_outside_point
                 ((T_building *)object_by_id[(&game_state.cells[0].building)[uVar11 * 2] & 0x3ff],
-                 (short *)&local_30);
+                 (short *)&frame_30.local_30);
     }
-    set_planned_person_destination(poVar12,&local_30);
-    *(uint *)&poVar12->field_0x68 = CONCAT22(uStack_2e,local_30);
-    *(ushort *)&poVar12->field_0x68 = (local_30 & 0xfe00) + 0x100;
+    set_planned_person_destination(poVar12,&frame_30.local_30);
+    *(uint *)&poVar12->field_0x68 = CONCAT22(frame_30.uStack_2e,frame_30.local_30);
+    *(ushort *)&poVar12->field_0x68 = (frame_30.local_30 & 0xfe00) + 0x100;
     *(ushort *)&poVar12->field_0x6a = (*(ushort *)&poVar12->field_0x6a & 0xfe00) + 0x100;
     poVar12->field_0x82 = poVar12->field_0x82 & 0xf0;
     poVar12->field_0x82 = 0;
@@ -311,9 +299,9 @@ LAB_004d8867:
       uVar11 = 1;
     }
     uVar13 = game_state.random * 0x24a1 + 0x24df;
-    local_1c = uVar13 >> 0xd | uVar13 * 0x80000;
-    sVar9 = (short)((int)movement_types[poVar12->physics].speed + local_1c % uVar11);
-    game_state.random = local_1c;
+    frame_30.local_1c = uVar13 >> 0xd | uVar13 * 0x80000;
+    sVar9 = (short)((int)movement_types[poVar12->physics].speed + frame_30.local_1c % uVar11);
+    game_state.random = frame_30.local_1c;
     poVar12->speed = sVar9;
     if ((poVar12->flags3 & 0x80000) != 0) {
       poVar12->speed = sVar9 * 2;
@@ -333,9 +321,9 @@ LAB_004d8867:
       *(ushort *)&poVar16->field_0x72 = poVar12->id;
     }
   }
-  local_20 = 1;
+  frame_30.local_20 = 1;
 LAB_004d87f0:
-  if (local_20 != 0) {
+  if (frame_30.local_20 != 0) {
     remove_person(person);
   }
   return 0;

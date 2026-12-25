@@ -17,9 +17,7 @@ void end_site_smoke(T_person *person)
   T_shape_entry *psVar9;
   char local_326;
   char cStack_325;
-  undefined2 uStack_324;
-  undefined2 uStack_322;
-  int local_320 [200];
+  struct __attribute__((packed)) { undefined2 uStack_324; undefined2 uStack_322; int local_320[200]; } frame_324;
 
   if (person->class == 2) {
     uVar2 = person->tree_delay;
@@ -38,10 +36,10 @@ void end_site_smoke(T_person *person)
     uVar5 = (uint)(byte)person->immediate_order;
     psVar9 = shapes + uVar5;
   }
-  shape_cells(uVar5,uVar1,local_320,&uStack_324);
+  shape_cells(uVar5,uVar1,frame_324.local_320,&frame_324.uStack_324);
   iVar7 = 0;
-  if (0 < CONCAT22(uStack_322,uStack_324)) {
-    piVar8 = local_320;
+  if (0 < CONCAT22(frame_324.uStack_322,frame_324.uStack_324)) {
+    piVar8 = frame_324.local_320;
     do {
       for (poVar4 = object_by_id[*(short *)(*piVar8 + 6)]; poVar4 != (T_object *)0x0;
           poVar4 = object_by_id[poVar4->cell_next]) {
@@ -52,7 +50,7 @@ void end_site_smoke(T_person *person)
       }
       piVar8 = piVar8 + 2;
       iVar7 = iVar7 + 1;
-    } while (iVar7 < CONCAT22(uStack_322,uStack_324));
+    } while (iVar7 < CONCAT22(frame_324.uStack_322,frame_324.uStack_324));
   }
   local_326 = (char)uVar1;
   cStack_325 = (char)(uVar1 >> 8);
@@ -62,7 +60,7 @@ void end_site_smoke(T_person *person)
     uVar5 = uVar6;
   }
   queue_terrain_update
-            (CONCAT22(uStack_324,
+            (CONCAT22(frame_324.uStack_324,
                       CONCAT11(cStack_325 + psVar9->origin_y,local_326 + psVar9->origin_x)),uVar5,1)
   ;
   return;

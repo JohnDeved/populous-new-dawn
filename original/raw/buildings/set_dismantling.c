@@ -18,8 +18,7 @@ uint32_t set_dismantling(T_building *building,char on)
   ushort *puVar10;
   int iVar11;
   int local_c;
-  ushort local_4;
-  ushort local_2;
+  ushort place_4[2];
 
   uVar3 = building->id;
   if (on == '\0') {
@@ -85,9 +84,9 @@ uint32_t set_dismantling(T_building *building,char on)
       poVar9 = poVar9 + 1;
     }
     if ((building->inside != 0) && (uVar5 = allocate_person_order(), uVar5 != 0)) {
-      local_2 = (ushort)local_c;
-      local_4 = uVar3;
-      fill_order(uVar5,10,(uint *)&local_4,0x20);
+      place_4[1] = (ushort)local_c;
+      place_4[0] = uVar3;
+      fill_order(uVar5,10,(uint *)place_4,0x20);
       puVar10 = building->occupants;
       local_c = 7;
       do {

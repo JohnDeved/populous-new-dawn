@@ -15,19 +15,18 @@ byte step_burning_panic(T_person *person)
   short sVar5;
   byte bVar6;
   undefined2 local_a;
-  undefined4 local_8;
-  uint local_4;
+  struct __attribute__((packed)) { undefined4 local_8; uint local_4; } frame_8;
 
   bVar6 = 0;
   if ((person->counter & 7) == 0) {
     uVar2 = game_state.random * 0x24a1 + 0x24df;
     game_state.random = uVar2 >> 0xd | uVar2 * 0x80000;
-    local_4 = game_state.random;
+    frame_8.local_4 = game_state.random;
     release_route((T_object *)person);
     uVar2 = person->flags2;
     person->flags2 = uVar2 | 0x80;
     person->flags2 = uVar2 | 0x1080;
-    in_EAX = local_4 & 0xffff07ff;
+    in_EAX = frame_8.local_4 & 0xffff07ff;
     person->turn_x = (ushort)in_EAX;
   }
   person->burn_trail = 4;
@@ -52,17 +51,17 @@ byte step_burning_panic(T_person *person)
     else {
       bVar6 = 0x27;
     }
-    PART(local_8,0,2) = person->x;
-    PART(local_8,2,2) = person->y;
-    local_a = CONCAT11((char)((ushort)PART(local_8,2,2) >> 8),(char)((ushort)(undefined2)local_8 >> 8));
+    PART(frame_8.local_8,0,2) = person->x;
+    PART(frame_8.local_8,2,2) = person->y;
+    local_a = CONCAT11((char)((ushort)PART(frame_8.local_8,2,2) >> 8),(char)((ushort)(undefined2)frame_8.local_8 >> 8));
     uVar2 = (local_a & 0xfe) * 2 | local_a & 0xfe00;
     if ((*(byte *)((int)&game_state.cells[0].flags + uVar2 * 4 + 1) & 2) != 0) {
       building_outside_point
                 ((T_building *)object_by_id[(&game_state.cells[0].building)[uVar2 * 2] & 0x3ff],
-                 (short *)&local_8);
+                 (short *)&frame_8.local_8);
     }
-    person->anchor_x = (undefined2)local_8;
-    person->anchor_y = PART(local_8,2,2);
+    person->anchor_x = (undefined2)frame_8.local_8;
+    person->anchor_y = PART(frame_8.local_8,2,2);
     uVar3 = center_in_cell(&person->anchor_x);
     uVar4 = (undefined3)((uint)uVar3 >> 8);
     person->resting_slot = person->resting_slot & 0xf0;

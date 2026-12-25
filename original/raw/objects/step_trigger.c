@@ -41,10 +41,7 @@ void step_trigger(T_object *object)
   T_person *local_18;
   ushort *local_14;
   ushort uStack_e;
-  ushort local_c;
-  ushort local_a;
-  undefined4 local_8;
-  int local_4;
+  struct __attribute__((packed)) { ushort local_c; ushort local_a; undefined4 local_8; int local_4; } frame_c;
 
   local_18 = (T_person *)0x0;
   local_24 = 0;
@@ -145,8 +142,8 @@ void step_trigger(T_object *object)
           local_2c = poVar14;
         }
         if (local_2c == (T_object *)0x0) {
-          PART(local_8,0,2) = object->x;
-          PART(local_8,2,2) = object->y;
+          PART(frame_c.local_8,0,2) = object->x;
+          PART(frame_c.local_8,2,2) = object->y;
           poVar14 = stone_heads;
           do {
             poVar17 = poVar14;
@@ -155,8 +152,8 @@ void step_trigger(T_object *object)
             poVar14 = poVar17->next_in_list;
           } while (((((poVar17->flags2 & 1) != 0) || (poVar17->state == 0xc)) ||
                    ((poVar17->flags2 & 0x20000) == 0)) ||
-                  ((((poVar17->x ^ (undefined2)local_8) & 0xfe00) != 0 ||
-                   (local_2c = poVar17, ((poVar17->y ^ PART(local_8,2,2)) & 0xfe00) != 0))));
+                  ((((poVar17->x ^ (undefined2)frame_c.local_8) & 0xfe00) != 0 ||
+                   (local_2c = poVar17, ((poVar17->y ^ PART(frame_c.local_8,2,2)) & 0xfe00) != 0))));
           if (local_2c != (T_object *)0x0) {
             *(ushort *)&object->field_0x92 = local_2c->id;
           }
@@ -314,8 +311,8 @@ void step_trigger(T_object *object)
         open_activity_panel(building);
         poVar14 = building_at_person((T_object *)ppVar4,'\x12');
         if ((poVar14 != (T_object *)0x0) ||
-           ((building_outside_point(building,(short *)&local_c),
-            ((ppVar4->x ^ local_c) & 0xfe00) == 0 && (((ppVar4->y ^ local_a) & 0xfe00) == 0)))) {
+           ((building_outside_point(building,(short *)&frame_c.local_c),
+            ((ppVar4->x ^ frame_c.local_c) & 0xfe00) == 0 && (((ppVar4->y ^ frame_c.local_a) & 0xfe00) == 0)))) {
           bVar7 = true;
         }
       }
@@ -380,7 +377,7 @@ LAB_004fb9db:
   if (!bVar23) {
     return;
   }
-  local_4 = 10;
+  frame_c.local_4 = 10;
   local_14 = (ushort *)&object->field_0x72;
   do {
     if (*local_14 != 0) {
@@ -420,8 +417,8 @@ LAB_004fb9db:
       }
     }
     local_14 = local_14 + 1;
-    local_4 = local_4 + -1;
-  } while (local_4 != 0);
+    frame_c.local_4 = frame_c.local_4 + -1;
+  } while (frame_c.local_4 != 0);
   *(undefined4 *)&object->field_0x96 = 0;
   cVar10 = object->field_0x6b;
   if (cVar10 != '\0') {

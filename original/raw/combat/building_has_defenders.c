@@ -11,8 +11,7 @@ sbyte building_has_defenders(T_person *person,T_building *building)
   sbyte sVar3;
   int *piVar4;
   int iVar5;
-  int local_324;
-  int local_320 [200];
+  struct __attribute__((packed)) { int local_324; int local_320[200]; } frame_324;
 
   bVar1 = person->tribe;
   sVar3 = 0;
@@ -20,9 +19,9 @@ sbyte building_has_defenders(T_person *person,T_building *building)
     poVar2 = object_by_id[(short)building->plan];
     iVar5 = 0;
     footprint_cells(CONCAT22((short)((uint)poVar2 >> 0x10),(ushort)(byte)poVar2->field_0x9b),
-                    *(undefined2 *)&poVar2->field_0x68,local_320,&local_324);
-    if (0 < local_324) {
-      piVar4 = local_320;
+                    *(undefined2 *)&poVar2->field_0x68,frame_324.local_320,&frame_324.local_324);
+    if (0 < frame_324.local_324) {
+      piVar4 = frame_324.local_320;
       do {
         if (sVar3 != 0) {
           return sVar3;
@@ -37,7 +36,7 @@ sbyte building_has_defenders(T_person *person,T_building *building)
         }
         piVar4 = piVar4 + 2;
         iVar5 = iVar5 + 1;
-      } while (iVar5 < local_324);
+      } while (iVar5 < frame_324.local_324);
     }
   }
   else {

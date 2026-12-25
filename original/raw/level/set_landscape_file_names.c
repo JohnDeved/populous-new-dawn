@@ -17,9 +17,7 @@ void set_landscape_file_names(char param_1)
   char **ppcVar9;
   uint *puVar10;
   char *pcVar11;
-  undefined4 local_24;
-  char local_20 [10];
-  char local_16;
+  struct __attribute__((packed)) { undefined4 local_24; char local_20[10]; char local_16; } frame_24;
 
   uVar3 = 0xffffffff;
   pcVar7 = s_data_sky0_0_dat_0059c898;
@@ -385,7 +383,7 @@ void set_landscape_file_names(char param_1)
     } while (cVar1 != '\0');
     uVar3 = ~uVar3;
     pcVar7 = pcVar11 + -uVar3;
-    pcVar11 = local_20;
+    pcVar11 = frame_24.local_20;
     for (uVar4 = uVar3 >> 2; uVar4 != 0; uVar4 = uVar4 - 1) {
       *(undefined4 *)pcVar11 = *(undefined4 *)pcVar7;
       pcVar7 = pcVar7 + 4;
@@ -396,13 +394,13 @@ void set_landscape_file_names(char param_1)
       pcVar7 = pcVar7 + 1;
       pcVar11 = pcVar11 + 1;
     }
-    local_16 = cVar5;
+    frame_24.local_16 = cVar5;
     reset_global_palettes_4a3200();
     no_file_message();
-    file_name_validation(global_string_buffer,local_20);
-    iVar2 = open_file(&local_24,global_string_buffer,0x80000001);
+    file_name_validation(global_string_buffer,frame_24.local_20);
+    iVar2 = open_file(&frame_24.local_24,global_string_buffer,0x80000001);
     if (iVar2 == 0) {
-      close_handle(local_24);
+      close_handle(frame_24.local_24);
       sky_0_filename_template.path[10] = cVar5;
       DAT_0089271d = cVar5;
       DAT_0089273e = cVar5;

@@ -29,9 +29,7 @@ void expand_timber_search(T_timber_search *search)
   byte local_20e;
   byte bStack_20d;
   ushort *local_20c;
-  uint local_208;
-  uint local_204;
-  undefined4 local_200;
+  struct __attribute__((packed)) { uint local_208; uint local_204; undefined4 local_200; } frame_208;
 
   iVar16 = search->step * 2;
   index = start_cell_search('\x02',search->start_angle,timber_search_rings[iVar16],
@@ -40,12 +38,12 @@ void expand_timber_search(T_timber_search *search)
     uVar1 = search->cell;
     iVar16 = 0;
     do {
-      cVar6 = next_search_cell(index,&local_208,&local_204);
+      cVar6 = next_search_cell(index,&frame_208.local_208,&frame_208.local_204);
       if (cVar6 == '\0') goto LAB_00494186;
       local_20e = (byte)uVar1;
-      cVar6 = (char)local_208 * '\x02' + local_20e;
+      cVar6 = (char)frame_208.local_208 * '\x02' + local_20e;
       bStack_20d = (byte)(uVar1 >> 8);
-      cVar7 = (char)local_204 * '\x02' + bStack_20d;
+      cVar7 = (char)frame_208.local_204 * '\x02' + bStack_20d;
       local_212 = CONCAT11(cVar7,cVar6);
       uVar9 = (local_212 & 0xfe) * 2 | local_212 & 0xfe00;
       bVar5 = true;
@@ -58,7 +56,7 @@ void expand_timber_search(T_timber_search *search)
             poVar3 != (T_object *)0x0; poVar3 = object_by_id[poVar3->cell_next]) {
           if ((poVar3->class == 5) && ((unit_type_array_scenery[poVar3->model].flags & 4) != 0)) {
             bVar5 = false;
-            puVar14 = (ushort *)&local_200;
+            puVar14 = (ushort *)&frame_208.local_200;
             local_210 = CONCAT11(cVar7,cVar6) & 0xfcfc;
             iVar10 = 0;
             if (0 < iVar16) {
@@ -104,8 +102,8 @@ void expand_timber_search(T_timber_search *search)
     } while( true );
   }
 LAB_00494199:
-  local_20c = (ushort *)&local_200;
-  if (0 < local_200) {
+  local_20c = (ushort *)&frame_208.local_200;
+  if (0 < frame_208.local_200) {
     do {
       uVar1 = local_20c[1];
       ptVar15 = (T_timber_candidate *)0x0;
@@ -158,8 +156,8 @@ LAB_00494199:
         }
       }
       local_20c = local_20c + 2;
-      local_200 = local_200 + -1;
-    } while (local_200 != 0);
+      frame_208.local_200 = frame_208.local_200 + -1;
+    } while (frame_208.local_200 != 0);
   }
   sVar8 = search->step + 1;
   search->step = sVar8;
@@ -190,6 +188,6 @@ LAB_00494199:
   return;
 LAB_00494186:
   end_cell_search(index);
-  local_200 = iVar16;
+  frame_208.local_200 = iVar16;
   goto LAB_00494199;
 }

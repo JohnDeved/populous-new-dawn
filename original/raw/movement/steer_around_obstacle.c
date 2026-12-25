@@ -19,9 +19,7 @@ byte steer_around_obstacle(T_object *object,T_position *position)
   uint uVar10;
   int iVar11;
   int iVar13;
-  undefined2 local_2c;
-  short local_2a;
-  short local_28;
+  short frame_2c[3];
   T_position local_24;
   int local_1c;
   int local_18;
@@ -54,8 +52,8 @@ byte steer_around_obstacle(T_object *object,T_position *position)
     position->x = object->x;
     position->y = uVar6;
     position->height = object->height;
-    local_2c = CONCAT11((char)(object->y >> 8),(char)(object->x >> 8));
-    uVar10 = (local_2c & 0xfe) * 2 | local_2c & 0xfe00;
+    frame_2c[0] = CONCAT11((char)(object->y >> 8),(char)(object->x >> 8));
+    uVar10 = (frame_2c[0] & 0xfe) * 2 | frame_2c[0] & 0xfe00;
     if ((*(byte *)((int)&game_state.cells[0].flags + uVar10 * 4 + 1) & 2) == 0) {
       local_8 = 0;
       uVar10 = (uint)object->speed;
@@ -72,15 +70,15 @@ byte steer_around_obstacle(T_object *object,T_position *position)
           local_24.height = position->height;
           uVar2 = position->x;
           uVar3 = position->y;
-          local_2c = 0;
+          frame_2c[0] = 0;
           local_14 = local_10 * iVar13 + local_4 & 0x7ff;
-          local_28 = 0;
+          frame_2c[2] = 0;
           local_24.x = uVar2;
           local_24.y = uVar3;
-          ground_velocity(&local_2c,&local_24,local_c,local_14);
-          local_24.x = local_24.x + local_2c;
-          local_24.height = local_24.height + local_2a;
-          local_24.y = local_24.y + local_28;
+          ground_velocity(frame_2c,&local_24,local_c,local_14);
+          local_24.x = local_24.x + frame_2c[0];
+          local_24.height = local_24.height + frame_2c[1];
+          local_24.y = local_24.y + frame_2c[2];
           iVar11 = calc_point_height(local_24.x,local_24.y);
           local_24.height = (short)iVar11;
           cVar7 = person_step_collision((T_person *)object,&local_24);

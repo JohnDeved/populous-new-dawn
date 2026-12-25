@@ -24,28 +24,23 @@ void step_blast_wave(T_object *object)
   undefined2 local_20;
   char local_1e;
   char cStack_1d;
-  uint local_18;
-  uint local_14;
-  int local_10;
-  uint local_c;
-  int local_8;
-  int local_4;
+  struct __attribute__((packed)) { uint local_18; uint local_14; int local_10; uint local_c; int local_8; int local_4; } frame_18;
 
-  local_18 = 0;
-  local_14 = 0;
+  frame_18.local_18 = 0;
+  frame_18.local_14 = 0;
   bVar8 = false;
-  local_8 = 0;
-  local_4 = blast_friend_limit;
+  frame_18.local_8 = 0;
+  frame_18.local_4 = blast_friend_limit;
   index = start_cell_search('\x02',0,0,(byte)*(undefined2 *)&object->field_0x70);
   if (index != 0) {
     local_22 = CONCAT11((char)(object->y >> 8),(char)(object->x >> 8)) & 0xfefe;
-    cVar2 = next_search_cell(index,&local_18,&local_14);
+    cVar2 = next_search_cell(index,&frame_18.local_18,&frame_18.local_14);
     while (cVar2 != '\0') {
       local_1e = (char)local_22;
       cStack_1d = (char)(local_22 >> 8);
-      local_20 = CONCAT11((char)local_14 * '\x02' + cStack_1d,(char)local_18 * '\x02' + local_1e);
+      local_20 = CONCAT11((char)frame_18.local_14 * '\x02' + cStack_1d,(char)frame_18.local_18 * '\x02' + local_1e);
       uVar4 = (local_20 & 0xfe) * 2 | local_20 & 0xfe00;
-      local_10 = uVar4 * 4 + 0x8a03e4;
+      frame_18.local_10 = uVar4 * 4 + 0x8a03e4;
       for (person = (T_person *)object_by_id[(short)(&game_state.cells[0].first_object)[uVar4 * 2]];
           person != (T_person *)0x0; person = (T_person *)object_by_id[person->cell_next]) {
         if ((person->flags4 & 0x100) != 0) {
@@ -73,8 +68,8 @@ void step_blast_wave(T_object *object)
             local_23 = !local_23;
             if (bVar8) {
               if (*(int *)&object->field_0x68 == 1) {
-                if (local_8 < local_4) {
-                  local_8 = local_8 + 1;
+                if (frame_18.local_8 < frame_18.local_4) {
+                  frame_18.local_8 = frame_18.local_8 + 1;
                 }
                 else {
                   bVar1 = false;
@@ -143,8 +138,8 @@ void step_blast_wave(T_object *object)
             if ((object->field_0x7d != '\0') && ((local_20 == local_22 && (person->tribe != -1)))) {
               uVar5 = game_state.random * 0x24a1 + 0x24df;
               uVar4 = uVar5 >> 0xd;
-              local_c = uVar4 | uVar5 * 0x80000;
-              game_state.random = local_c;
+              frame_18.local_c = uVar4 | uVar5 * 0x80000;
+              game_state.random = frame_18.local_c;
               person->burn_trail = ((byte)uVar4 & 0xf) + 0x10;
             }
             iVar6 = blast_damage_person;
@@ -169,8 +164,8 @@ void step_blast_wave(T_object *object)
           }
         }
       }
-      uVar3 = *(ushort *)(local_10 + 8) & 0x3ff;
-      if ((uVar3 != 0) && ((*(byte *)(local_10 + 1) & 2) != 0)) {
+      uVar3 = *(ushort *)(frame_18.local_10 + 8) & 0x3ff;
+      if ((uVar3 != 0) && ((*(byte *)(frame_18.local_10 + 1) & 2) != 0)) {
         building = (T_building *)object_by_id[uVar3];
         if (building->recovery_counter == 0) {
           building->recovery_counter = 1;
@@ -181,7 +176,7 @@ void step_blast_wave(T_object *object)
           damage_building(building,(short)blast_damage_building,object->tribe);
         }
       }
-      cVar2 = next_search_cell(index,&local_18,&local_14);
+      cVar2 = next_search_cell(index,&frame_18.local_18,&frame_18.local_14);
     }
     end_cell_search(index);
   }

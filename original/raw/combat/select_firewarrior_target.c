@@ -66,18 +66,7 @@ select_firewarrior_target(T_object *object,char *param_2,byte *param_3,byte para
   undefined4 *local_350;
   undefined4 *local_34c;
   undefined4 *local_348;
-  uint local_32c [3];
-  undefined4 *local_320;
-  undefined4 *local_31c;
-  undefined4 *local_318;
-  undefined4 *local_314;
-  undefined4 *local_310;
-  undefined4 *local_30c;
-  undefined4 *local_308;
-  undefined4 *local_304;
-  undefined4 local_300;
-  int local_2fc [2];
-  undefined1 local_2f4 [756];
+  struct __attribute__((packed)) { uint local_32c[3]; undefined4 * local_320; undefined4 * local_31c; undefined4 * local_318; undefined4 * local_314; undefined4 * local_310; undefined4 * local_30c; undefined4 * local_308; undefined4 * local_304; undefined4 local_300; int local_2fc[2]; undefined1 local_2f4[756]; } frame_32c;
 
   bVar5 = false;
   local_350 = (undefined4 *)0x0;
@@ -98,7 +87,7 @@ select_firewarrior_target(T_object *object,char *param_2,byte *param_3,byte para
   bVar2 = object->tribe;
   bVar11 = false;
   *param_3 = 0;
-  puVar42 = local_32c;
+  puVar42 = frame_32c.local_32c;
   for (iVar39 = 0xcb; iVar39 != 0; iVar39 = iVar39 + -1) {
     *puVar42 = 0;
     puVar42 = puVar42 + 1;
@@ -123,7 +112,7 @@ select_firewarrior_target(T_object *object,char *param_2,byte *param_3,byte para
   cStack_36f = (char)((ushort)*(undefined2 *)(param_2 + 6) >> 8);
   cStack_36f = cStack_36f - param_2[9];
   iVar39 = (byte)param_2[9] + 1;
-  uVar34 = local_32c[0];
+  uVar34 = frame_32c.local_32c[0];
   while ((iVar39 != 0 && (uVar37 = (undefined2)((uint)uVar30 >> 0x10), !bVar5))) {
     bVar5 = false;
     uVar1 = bVar3 + 1;
@@ -133,7 +122,7 @@ select_firewarrior_target(T_object *object,char *param_2,byte *param_3,byte para
       uVar31 = (uVar6 & 0xfe) * 2 | uVar6 & 0xfe00;
       uVar32 = (uint)(short)(&game_state.cells[0].first_object)[uVar31 * 2];
       person = (T_person *)object_by_id[uVar32];
-      local_32c[0] = uVar34;
+      frame_32c.local_32c[0] = uVar34;
       while ((person != (T_person *)0x0 && (!bVar5))) {
         if (person->class == 1) {
           if ((person->flags2 & 0x800000) == 0) {
@@ -209,9 +198,9 @@ LAB_0051d416:
 LAB_0051d41b:
             if (!bVar7) goto LAB_0051d43c;
           }
-          local_2fc[local_32c[0] * 3] = (int)person;
-          local_32c[0] = local_32c[0] + 1;
-          bVar5 = 0x3f < (int)local_32c[0];
+          frame_32c.local_2fc[frame_32c.local_32c[0] * 3] = (int)person;
+          frame_32c.local_32c[0] = frame_32c.local_32c[0] + 1;
+          bVar5 = 0x3f < (int)frame_32c.local_32c[0];
         }
 LAB_0051d43c:
         uVar32 = (uint)person->cell_next;
@@ -236,9 +225,9 @@ LAB_0051d43c:
                && ((!bVar28 ||
                    (uVar34 = firewarrior_can_shoot(object,poVar35,0), uVar32 = uVar34,
                    (char)uVar34 != '\0')))) {
-              puVar36 = &local_300;
+              puVar36 = &frame_32c.local_300;
               uVar32 = uVar34 & 0xffffff00;
-              for (uVar34 = local_32c[0]; uVar34 != 0; uVar34 = uVar34 - 1) {
+              for (uVar34 = frame_32c.local_32c[0]; uVar34 != 0; uVar34 = uVar34 - 1) {
                 if ((char)uVar32 != '\0') goto LAB_0051d589;
                 uVar32 = CONCAT31((int3)((uint)(puVar36[1] - (int)poVar35) >> 8),
                                   puVar36[1] - (int)poVar35 == 0);
@@ -248,10 +237,10 @@ LAB_0051d43c:
                   (((poVar35->class != 2 || (poVar35->model != 10)) ||
                    (uVar32 = object->tribe * 0xb, game_state.tribes[object->tribe].player_type != 1)
                    ))) && ((poVar35->field_0xa6 != '\0' || (bVar9)))) {
-                local_2fc[local_32c[0] * 3] = (int)poVar35;
-                bVar5 = 0x3f < (int)(local_32c[0] + 1);
-                uVar32 = local_32c[0];
-                local_32c[0] = local_32c[0] + 1;
+                frame_32c.local_2fc[frame_32c.local_32c[0] * 3] = (int)poVar35;
+                bVar5 = 0x3f < (int)(frame_32c.local_32c[0] + 1);
+                uVar32 = frame_32c.local_32c[0];
+                frame_32c.local_32c[0] = frame_32c.local_32c[0] + 1;
               }
             }
           }
@@ -262,7 +251,7 @@ LAB_0051d589:
       local_36e = CONCAT11(PART(local_36e,1,1),(char)local_36e + '\x02');
       uVar1 = uVar1 - 1;
       uVar6 = local_36e;
-      uVar34 = local_32c[0];
+      uVar34 = frame_32c.local_32c[0];
     }
     uVar30 = CONCAT31((int3)(uVar32 >> 8),local_370 - bVar3);
     uVar37 = (undefined2)(uVar32 >> 0x10);
@@ -270,8 +259,8 @@ LAB_0051d589:
     cStack_36f = PART(local_36e,1,1) + '\x02';
   }
   if (uVar34 == 0) goto LAB_0051dc83;
-  puVar36 = &local_300;
-  local_32c[0] = uVar34;
+  puVar36 = &frame_32c.local_300;
+  frame_32c.local_32c[0] = uVar34;
   do {
     uVar34 = uVar34 - 1;
     poVar35 = (T_object *)calc_distance_toroidal((short *)&object->x,(short *)(puVar36[1] + 0x3d));
@@ -280,10 +269,10 @@ LAB_0051d589:
   } while (uVar34 != 0);
   do {
     iVar39 = 1;
-    puVar41 = local_2f4;
+    puVar41 = frame_32c.local_2f4;
     bVar5 = true;
     bVar28 = true;
-    if (1 < (int)local_32c[0]) {
+    if (1 < (int)frame_32c.local_32c[0]) {
       do {
         bVar5 = bVar28;
         poVar35 = *(T_object **)(puVar41 + -4);
@@ -299,11 +288,11 @@ LAB_0051d589:
         iVar39 = iVar39 + 1;
         puVar41 = puVar41 + 0xc;
         bVar28 = bVar5;
-      } while (iVar39 < (int)local_32c[0]);
+      } while (iVar39 < (int)frame_32c.local_32c[0]);
     }
   } while (!bVar5);
-  uVar34 = local_32c[0];
-  for (puVar36 = &local_300;
+  uVar34 = frame_32c.local_32c[0];
+  for (puVar36 = &frame_32c.local_300;
       (uVar34 != 0 && (uVar37 = (undefined2)((uint)poVar35 >> 0x10), (uint)puVar36[2] < 0x481));
       puVar36 = puVar36 + 3) {
     if (local_36c != 0) goto LAB_0051dbe7;
@@ -315,7 +304,7 @@ LAB_0051d589:
     uVar34 = uVar34 - 1;
   }
   if (local_36c == 0) {
-    puVar36 = &local_300;
+    puVar36 = &frame_32c.local_300;
     puVar12 = local_350;
     puVar13 = local_34c;
     puVar14 = local_348;
@@ -324,19 +313,19 @@ LAB_0051d589:
     puVar17 = local_35c;
     puVar18 = local_360;
     puVar19 = local_364;
-    puVar20 = local_320;
-    puVar21 = local_31c;
-    puVar22 = local_318;
-    puVar23 = local_314;
-    puVar24 = local_310;
-    puVar25 = local_30c;
-    puVar26 = local_308;
-    puVar27 = local_304;
-    for (uVar34 = local_32c[0]; local_348 = puVar14, local_364 = puVar19, local_360 = puVar18,
+    puVar20 = frame_32c.local_320;
+    puVar21 = frame_32c.local_31c;
+    puVar22 = frame_32c.local_318;
+    puVar23 = frame_32c.local_314;
+    puVar24 = frame_32c.local_310;
+    puVar25 = frame_32c.local_30c;
+    puVar26 = frame_32c.local_308;
+    puVar27 = frame_32c.local_304;
+    for (uVar34 = frame_32c.local_32c[0]; local_348 = puVar14, local_364 = puVar19, local_360 = puVar18,
         local_35c = puVar17, local_358 = puVar16, local_354 = puVar15, local_350 = puVar12,
-        local_34c = puVar13, local_320 = puVar20, local_31c = puVar21, local_318 = puVar22,
-        local_314 = puVar23, local_310 = puVar24, local_30c = puVar25, local_308 = puVar26,
-        local_304 = puVar27, uVar34 != 0; uVar34 = uVar34 - 1) {
+        local_34c = puVar13, frame_32c.local_320 = puVar20, frame_32c.local_31c = puVar21, frame_32c.local_318 = puVar22,
+        frame_32c.local_314 = puVar23, frame_32c.local_310 = puVar24, frame_32c.local_30c = puVar25, frame_32c.local_308 = puVar26,
+        frame_32c.local_304 = puVar27, uVar34 != 0; uVar34 = uVar34 - 1) {
       *puVar36 = 0;
       iVar39 = puVar36[1];
       cVar29 = *(char *)(iVar39 + 0x2a);
@@ -344,65 +333,65 @@ LAB_0051d589:
         cVar29 = *(char *)(iVar39 + 0x2b);
         if (cVar29 == '\x06') {
           local_35c = puVar36;
-          local_30c = puVar36;
+          frame_32c.local_30c = puVar36;
           if (puVar17 != (undefined4 *)0x0) {
             *puVar17 = puVar36;
-            local_30c = puVar25;
+            frame_32c.local_30c = puVar25;
           }
         }
         else if (cVar29 == '\a') {
           local_360 = puVar36;
-          local_308 = puVar36;
+          frame_32c.local_308 = puVar36;
           if (puVar18 != (undefined4 *)0x0) {
             *puVar18 = puVar36;
-            local_308 = puVar26;
+            frame_32c.local_308 = puVar26;
           }
         }
         else if (cVar29 == '\b') {
           local_364 = puVar36;
-          local_304 = puVar36;
+          frame_32c.local_304 = puVar36;
           if (puVar19 != (undefined4 *)0x0) {
             *puVar19 = puVar36;
-            local_304 = puVar27;
+            frame_32c.local_304 = puVar27;
           }
         }
         else if (*(short *)(iVar39 + 0x9f) == 0) {
           local_350 = puVar36;
-          local_320 = puVar36;
+          frame_32c.local_320 = puVar36;
           if (puVar12 != (undefined4 *)0x0) {
             *puVar12 = puVar36;
-            local_320 = puVar20;
+            frame_32c.local_320 = puVar20;
           }
         }
         else if ((*(uint *)(iVar39 + 0x10) & 0x2000000) == 0) {
           local_354 = puVar36;
-          local_314 = puVar36;
+          frame_32c.local_314 = puVar36;
           if (puVar15 != (undefined4 *)0x0) {
             *puVar15 = puVar36;
-            local_314 = puVar23;
+            frame_32c.local_314 = puVar23;
           }
         }
         else {
           local_358 = puVar36;
-          local_310 = puVar36;
+          frame_32c.local_310 = puVar36;
           if (puVar16 != (undefined4 *)0x0) {
             *puVar16 = puVar36;
-            local_310 = puVar24;
+            frame_32c.local_310 = puVar24;
           }
         }
       }
       else if (cVar29 == '\x02') {
         local_34c = puVar36;
-        local_31c = puVar36;
+        frame_32c.local_31c = puVar36;
         if (puVar13 != (undefined4 *)0x0) {
           *puVar13 = puVar36;
-          local_31c = puVar21;
+          frame_32c.local_31c = puVar21;
         }
       }
       else if ((cVar29 == '\t') &&
-              (local_348 = puVar36, local_318 = puVar36, puVar14 != (undefined4 *)0x0)) {
+              (local_348 = puVar36, frame_32c.local_318 = puVar36, puVar14 != (undefined4 *)0x0)) {
         *puVar14 = puVar36;
-        local_318 = puVar22;
+        frame_32c.local_318 = puVar22;
       }
       puVar36 = puVar36 + 3;
       puVar12 = local_350;
@@ -413,32 +402,32 @@ LAB_0051d589:
       puVar17 = local_35c;
       puVar18 = local_360;
       puVar19 = local_364;
-      puVar20 = local_320;
-      puVar21 = local_31c;
-      puVar22 = local_318;
-      puVar23 = local_314;
-      puVar24 = local_310;
-      puVar25 = local_30c;
-      puVar26 = local_308;
-      puVar27 = local_304;
+      puVar20 = frame_32c.local_320;
+      puVar21 = frame_32c.local_31c;
+      puVar22 = frame_32c.local_318;
+      puVar23 = frame_32c.local_314;
+      puVar24 = frame_32c.local_310;
+      puVar25 = frame_32c.local_30c;
+      puVar26 = frame_32c.local_308;
+      puVar27 = frame_32c.local_304;
     }
     if (bVar11) {
-      local_310 = (undefined4 *)0x0;
-      local_314 = (undefined4 *)0x0;
-      local_320 = (undefined4 *)0x0;
-      local_31c = (undefined4 *)0x0;
-      local_318 = (undefined4 *)0x0;
+      frame_32c.local_310 = (undefined4 *)0x0;
+      frame_32c.local_314 = (undefined4 *)0x0;
+      frame_32c.local_320 = (undefined4 *)0x0;
+      frame_32c.local_31c = (undefined4 *)0x0;
+      frame_32c.local_318 = (undefined4 *)0x0;
     }
     iVar39 = 0;
     local_36c = 0;
     do {
       if (local_36c != 0) goto LAB_0051dbf2;
-      local_358 = local_310;
-      local_354 = local_314;
-      local_350 = local_320;
-      local_34c = local_31c;
-      local_348 = local_318;
-      puVar36 = local_318;
+      local_358 = frame_32c.local_310;
+      local_354 = frame_32c.local_314;
+      local_350 = frame_32c.local_320;
+      local_34c = frame_32c.local_31c;
+      local_348 = frame_32c.local_318;
+      puVar36 = frame_32c.local_318;
       local_364 = puVar27;
       do {
         if (local_364 == (undefined4 *)0x0) break;

@@ -17,9 +17,7 @@ byte step_builder_hammer(T_person *person)
   uint uVar4;
   uint uVar5;
   undefined2 local_12;
-  undefined8 local_10;
-  uint local_8;
-  uint local_4;
+  struct __attribute__((packed)) { undefined8 local_10; uint local_8; uint local_4; } frame_10;
 
   if ((person->flags2 & 0x40000000) != 0) {
     person->flags2 = person->flags2 & 0xbfffffff;
@@ -64,16 +62,16 @@ byte step_builder_hammer(T_person *person)
         stop_person_movement(person);
         uVar5 = game_state.random * 0x24a1 + 0x24df;
         uVar4 = uVar5 >> 0xd;
-        local_8 = uVar4 | uVar5 * 0x80000;
-        game_state.random = local_8;
+        frame_10.local_8 = uVar4 | uVar5 * 0x80000;
+        game_state.random = frame_10.local_8;
         person->timer = ((ushort)uVar4 & 7) + 8;
         face_tribe_camera(person);
       }
       else {
         building_plan_inside_point
-                  ((T_building_plan *)object_by_id[person->work_target],(short *)&local_10);
-        uVar4 = (uint)(ushort)((ushort)local_10 - person->x);
-        uVar5 = (uint)(ushort)(PART(local_10,2,2) - person->y);
+                  ((T_building_plan *)object_by_id[person->work_target],(short *)&frame_10.local_10);
+        uVar4 = (uint)(ushort)((ushort)frame_10.local_10 - person->x);
+        uVar5 = (uint)(ushort)(PART(frame_10.local_10,2,2) - person->y);
         if (0x7fff < uVar4) {
           uVar4 = uVar4 - 0x10000;
         }
@@ -94,8 +92,8 @@ byte step_builder_hammer(T_person *person)
         play_sound(person,0x14,0x10);
         uVar5 = game_state.random * 0x24a1 + 0x24df;
         uVar4 = uVar5 >> 0xd;
-        local_4 = uVar4 | uVar5 * 0x80000;
-        game_state.random = local_4;
+        frame_10.local_4 = uVar4 | uVar5 * 0x80000;
+        game_state.random = frame_10.local_4;
         person->timer = ((ushort)uVar4 & 0xf) + 0x10;
       }
     }
@@ -114,7 +112,7 @@ byte step_builder_hammer(T_person *person)
     person->order_phase = 0;
     if ((person->assignment & 0x10) != 0) {
       plan = (T_building_plan *)object_by_id[person->work_target];
-      building_plan_inside_point(plan,(short *)&local_10);
+      building_plan_inside_point(plan,(short *)&frame_10.local_10);
       uVar5 = game_state.random * 0x24a1 + 0x24df;
       uVar4 = uVar5 >> 0xd;
       game_state.random = uVar4 | uVar5 * 0x80000;
@@ -122,11 +120,11 @@ byte step_builder_hammer(T_person *person)
       if (plan->building == 0) {
         uVar3 = (ushort)((int)(uint)uVar3 >> 1);
       }
-      PART(local_10,4,4) = game_state.random;
-      move_by_angle((T_position *)&local_10,(ushort)uVar4 & 0x7ff,uVar3);
-      set_direct_person_destination(person,(uint *)&local_10);
-      uVar4 = (uint)(ushort)((ushort)local_10 - person->x);
-      uVar5 = (uint)(ushort)(PART(local_10,2,2) - person->y);
+      PART(frame_10.local_10,4,4) = game_state.random;
+      move_by_angle((T_position *)&frame_10.local_10,(ushort)uVar4 & 0x7ff,uVar3);
+      set_direct_person_destination(person,(uint *)&frame_10.local_10);
+      uVar4 = (uint)(ushort)((ushort)frame_10.local_10 - person->x);
+      uVar5 = (uint)(ushort)(PART(frame_10.local_10,2,2) - person->y);
       if (0x7fff < uVar4) {
         uVar4 = uVar4 - 0x10000;
       }

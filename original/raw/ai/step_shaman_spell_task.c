@@ -18,8 +18,7 @@ void step_shaman_spell_task(T_tribe *param_1,int param_2)
   undefined2 local_8;
   byte local_6;
   byte bStack_5;
-  short local_4;
-  short local_2;
+  short place_4[2];
 
   task = param_1->tasks + param_2;
   person = (T_person *)tribe_get_shaman(param_1);
@@ -83,14 +82,14 @@ void step_shaman_spell_task(T_tribe *param_1,int param_2)
           local_8 = level_header.markers[task->requested] & 0xfffe;
           uVar2 = local_8;
           PART(local_8,1,1) = (byte)(local_8 >> 8) & 0xfe;
-          local_4 = uVar2 << 8;
-          local_2 = (ushort)PART(local_8,1,1) << 8;
+          place_4[0] = uVar2 << 8;
+          place_4[1] = (ushort)PART(local_8,1,1) << 8;
           iVar4 = task->requested;
           local_8 = CONCAT11((char)(person->y >> 8),(char)(person->x >> 8)) & 0xfefe;
           local_6 = (byte)level_header.markers[iVar4];
           if ((((byte)local_8 ^ local_6) & 0xfe) != 0) {
 LAB_004c97f8:
-            order_walk_to(person,(uint *)&local_4);
+            order_walk_to(person,(uint *)place_4);
             return;
           }
           bStack_5 = (byte)(level_header.markers[iVar4] >> 8);
@@ -110,9 +109,9 @@ LAB_004c97f8:
           local_8 = local_8 & 0xfffe;
           uVar2 = local_8;
           PART(local_8,1,1) = (byte)(local_8 >> 8) & 0xfe;
-          local_4 = uVar2 << 8;
-          local_2 = (ushort)PART(local_8,1,1) << 8;
-          order_walk_to(person,(uint *)&local_4);
+          place_4[0] = uVar2 << 8;
+          place_4[1] = (ushort)PART(local_8,1,1) << 8;
+          order_walk_to(person,(uint *)place_4);
           assign_person_to_task(person,0);
           task->phase = 7;
           return;

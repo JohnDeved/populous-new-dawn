@@ -17,11 +17,7 @@ void init_firewarrior_shot(T_object *object)
   int iVar7;
   T_creation_args *pcVar8;
   bool bVar9;
-  ushort local_10;
-  ushort local_e;
-  int local_c;
-  undefined4 local_8;
-  undefined2 local_4;
+  struct __attribute__((packed)) { ushort local_10; ushort local_e; int local_c; undefined4 local_8; undefined2 local_4; } frame_10;
 
   bVar5 = false;
   pcVar8 = (T_creation_args *)0x0;
@@ -34,14 +30,14 @@ void init_firewarrior_shot(T_object *object)
     set_object_model(&object->sprite,0x1d,0x460);
     object->speed = 0x200;
     object->render_flags = object->render_flags & 0xbfff;
-    local_c = *(int *)pcVar8;
+    frame_10.local_c = *(int *)pcVar8;
     iVar3 = *(int *)&pcVar8->field_0x4;
     object_00 = (T_building *)pcVar8->unit_ptr;
     puVar4 = *(undefined4 **)&pcVar8->field_0xc;
     bVar9 = puVar4 != (undefined4 *)0x0;
     if (bVar9) {
-      local_8 = *puVar4;
-      local_4 = *(undefined2 *)(puVar4 + 1);
+      frame_10.local_8 = *puVar4;
+      frame_10.local_4 = *(undefined2 *)(puVar4 + 1);
     }
     if ((iVar3 != 0) && ((object_00 != (T_building *)0x0 || (bVar9)))) {
       object->angle = *(ushort *)(iVar3 + 0x5d);
@@ -49,11 +45,11 @@ void init_firewarrior_shot(T_object *object)
       if (object_00 != (T_building *)0x0) {
         *(ushort *)&object->field_0x8a = object_00->id;
         if (object_00->class == 2) {
-          building_inside_point(object_00,(short *)&local_10);
+          building_inside_point(object_00,(short *)&frame_10.local_10);
           *(undefined2 *)&object->field_0x7a = 0;
-          *(ushort *)&object->field_0x76 = local_10;
-          *(ushort *)&object->draw_stage = local_e;
-          iVar7 = calc_point_height(local_10,local_e);
+          *(ushort *)&object->field_0x76 = frame_10.local_10;
+          *(ushort *)&object->draw_stage = frame_10.local_e;
+          iVar7 = calc_point_height(frame_10.local_10,frame_10.local_e);
           *(short *)&object->field_0x7a = (short)iVar7;
         }
         else {
@@ -64,10 +60,10 @@ void init_firewarrior_shot(T_object *object)
              *(short *)&object->field_0x7a + object_00->support_height + 0x10;
       }
       if (bVar9) {
-        *(undefined4 *)&object->field_0x76 = local_8;
-        *(undefined2 *)&object->field_0x7a = local_4;
+        *(undefined4 *)&object->field_0x76 = frame_10.local_8;
+        *(undefined2 *)&object->field_0x7a = frame_10.local_4;
       }
-      if (local_c == 0) {
+      if (frame_10.local_c == 0) {
         uVar6 = object->angle - 0x200;
       }
       else {
@@ -86,7 +82,7 @@ void init_firewarrior_shot(T_object *object)
       *(ushort *)&object->field_0x70 = object->x;
       *(ushort *)&object->field_0x72 = uVar6;
       *(short *)&object->field_0x74 = sVar2;
-      if (local_c != 0) {
+      if (frame_10.local_c != 0) {
         add_terrain_light(object,2,4,0);
         if (object_00 != (T_building *)0x0) {
           object->field_0x7c = 1;

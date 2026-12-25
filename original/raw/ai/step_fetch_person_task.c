@@ -24,12 +24,8 @@ void step_fetch_person_task(T_tribe *tribe,int param_2)
   T_person *person;
   T_object *object;
   uint uVar13;
-  undefined4 local_e;
-  undefined2 local_a;
-  char local_8;
-  char local_7;
-  char local_4;
-  char local_3;
+  struct __attribute__((packed)) { undefined4 local_e; undefined2 local_a; char local_8; char local_7; } frame_e;
+  struct __attribute__((packed)) { char local_4; char local_3; } frame_4;
 
   object = (T_object *)0x0;
   task = tribe->tasks + param_2;
@@ -66,8 +62,8 @@ void step_fetch_person_task(T_tribe *tribe,int param_2)
       if (((*(char *)((int)&task->elapsed + 2) == '\x03') && (task->field_0x22 == '\x01')) &&
          (iVar8 = count_vehicles(tribe,1), iVar8 != 0)) {
         task->phase = 4;
-        PART(local_e,0,2) = CONCAT11((char)(tribe->start_y >> 8),(char)(tribe->start_x >> 8)) & 0xfefe;
-        *(ushort *)&task->scratch = (ushort)local_e;
+        PART(frame_e.local_e,0,2) = CONCAT11((char)(tribe->start_y >> 8),(char)(tribe->start_x >> 8)) & 0xfefe;
+        *(ushort *)&task->scratch = (ushort)frame_e.local_e;
         *(undefined2 *)&task->selected = 2000;
         *(undefined2 *)((int)&task->selected + 2) = 0;
         *(undefined2 *)((int)&task->remaining + 2) = 0x1e;
@@ -101,10 +97,10 @@ void step_fetch_person_task(T_tribe *tribe,int param_2)
       poVar10 = poVar12;
     }
     if (poVar10 == (T_object *)0x0) {
-      local_e = CONCAT31(((B3 *)((uint8_t *)&(local_e) + 1))->v,(char)(tribe->start_x >> 8)) & 0xfffffffe;
-      local_e = CONCAT22(PART(local_e,2,2),CONCAT11((char)(tribe->start_y >> 8),(undefined1)local_e)) &
+      frame_e.local_e = CONCAT31(((B3 *)((uint8_t *)&(frame_e.local_e) + 1))->v,(char)(tribe->start_x >> 8)) & 0xfffffffe;
+      frame_e.local_e = CONCAT22(PART(frame_e.local_e,2,2),CONCAT11((char)(tribe->start_y >> 8),(undefined1)frame_e.local_e)) &
                 0xfffffeff;
-      poVar10 = (T_object *)select_computer_person(tribe,0xffffffff,0xffffffff,0xffffffff,1,local_e,0)
+      poVar10 = (T_object *)select_computer_person(tribe,0xffffffff,0xffffffff,0xffffffff,1,frame_e.local_e,0)
       ;
     }
     else {
@@ -152,15 +148,15 @@ LAB_004c9e83:
       }
       uVar7 = *(ushort *)&task->field_0x10;
       if (*(char *)((int)&task->elapsed + 2) == '\x01') {
-        local_a = uVar7 & 0xfefe;
-        PART(local_e,2,1) = (char)*(undefined2 *)&task->field_0x1a;
-        PART(local_e,3,1) = (char)((ushort)*(undefined2 *)&task->field_0x1a >> 8);
-        local_e = CONCAT13(PART(local_e,3,1),CONCAT12(PART(local_e,2,1),(ushort)local_e)) & 0xfefeffff;
-        local_4 = PART(local_e,2,1) + '\x01';
-        local_3 = PART(local_e,3,1) + '\x01';
-        local_8 = (char)local_a + '\x01';
-        local_7 = PART(local_a,1,1) + '\x01';
-        sVar6 = build_corrected_route(person,(uint *)&local_4,(uint *)&local_8,0);
+        frame_e.local_a = uVar7 & 0xfefe;
+        PART(frame_e.local_e,2,1) = (char)*(undefined2 *)&task->field_0x1a;
+        PART(frame_e.local_e,3,1) = (char)((ushort)*(undefined2 *)&task->field_0x1a >> 8);
+        frame_e.local_e = CONCAT13(PART(frame_e.local_e,3,1),CONCAT12(PART(frame_e.local_e,2,1),(ushort)frame_e.local_e)) & 0xfefeffff;
+        frame_4.local_4 = PART(frame_e.local_e,2,1) + '\x01';
+        frame_4.local_3 = PART(frame_e.local_e,3,1) + '\x01';
+        frame_e.local_8 = (char)frame_e.local_a + '\x01';
+        frame_e.local_7 = PART(frame_e.local_a,1,1) + '\x01';
+        sVar6 = build_corrected_route(person,(uint *)&frame_4.local_4,(uint *)&frame_e.local_8,0);
         iVar8 = (int)sVar6;
         if (iVar8 == 0) {
           release_selected_to_idle(tribe);
@@ -197,9 +193,9 @@ LAB_004c9e83:
           } while (uVar13 < 0x80000000);
         }
         iVar8 = find_water_near(CONCAT22((short)(uVar9 >> 0x10),*(undefined2 *)&task->field_0x10),
-                                &local_e,2);
+                                &frame_e.local_e,2);
         if (iVar8 != 0) {
-          stage_order(tribe,3,0,(ushort)local_e);
+          stage_order(tribe,3,0,(ushort)frame_e.local_e);
         }
         uVar7 = *(ushort *)&task->field_0x10;
       }
@@ -270,14 +266,14 @@ LAB_004ca1d1:
   }
   task->phase = 2;
 sw_004c9c50_caseD_2:
-  PART(local_e,0,2) = CONCAT11((char)(object->y >> 8),(char)(object->x >> 8)) & 0xfefe;
-  *(ushort *)&task->field_0x10 = (ushort)local_e;
+  PART(frame_e.local_e,0,2) = CONCAT11((char)(object->y >> 8),(char)(object->x >> 8)) & 0xfefe;
+  *(ushort *)&task->field_0x10 = (ushort)frame_e.local_e;
   uVar7 = CONCAT11((char)(object->goal_y >> 8),(char)(object->goal_x >> 8));
-  PART(local_e,0,2) = uVar7 & 0xfefe;
-  uVar3 = (ushort)local_e;
-  local_e = CONCAT22(PART(local_e,2,2),uVar7) & 0xfffffefe;
+  PART(frame_e.local_e,0,2) = uVar7 & 0xfefe;
+  uVar3 = (ushort)frame_e.local_e;
+  frame_e.local_e = CONCAT22(PART(frame_e.local_e,2,2),uVar7) & 0xfffffefe;
   *(ushort *)&task->field_0x12 = uVar3;
-  cVar5 = test_straight_line(object,*(undefined2 *)&task->field_0x10,local_e);
+  cVar5 = test_straight_line(object,*(undefined2 *)&task->field_0x10,frame_e.local_e);
   if (cVar5 == '\0') {
     task->field_0x22 = 0;
   }
@@ -304,8 +300,8 @@ sw_004c9c50_caseD_2:
   object->flags4 = object->flags4 & 0xefffffff;
   task->phase = 0xb;
 LAB_004ca27a:
-  PART(local_e,0,2) = CONCAT11((char)(tribe->start_y >> 8),(char)(tribe->start_x >> 8)) & 0xfefe;
-  *(ushort *)&task->scratch = (ushort)local_e;
+  PART(frame_e.local_e,0,2) = CONCAT11((char)(tribe->start_y >> 8),(char)(tribe->start_x >> 8)) & 0xfefe;
+  *(ushort *)&task->scratch = (ushort)frame_e.local_e;
   *(undefined2 *)&task->selected = 2000;
   *(undefined2 *)((int)&task->selected + 2) = 0;
   *(undefined2 *)((int)&task->remaining + 2) = 0x3c;

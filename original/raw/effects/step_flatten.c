@@ -17,13 +17,11 @@ void step_flatten(T_object *object)
   uint uVar9;
   T_object *local_334;
   T_position local_330;
-  undefined8 local_328;
-  int local_320;
-  ushort local_31c [398];
+  struct __attribute__((packed)) { undefined8 local_328; int local_320; ushort local_31c[398]; } frame_328;
 
   local_334 = object;
   iVar4 = 0;
-  list_cells_around(&object->x,&local_320,(int)&local_328 + 4);
+  list_cells_around(&object->x,&frame_328.local_320,(int)&frame_328.local_328 + 4);
   if (object->substate == 0) {
     *(undefined2 *)&object->field_0x72 = 0x17c;
     object->substate = 1;
@@ -51,15 +49,15 @@ void step_flatten(T_object *object)
   }
   sVar8 = *(short *)&object->field_0x72;
   iVar4 = 0;
-  if (0 < PART(local_328,4,4)) {
-    piVar5 = &local_320;
+  if (0 < PART(frame_328.local_328,4,4)) {
+    piVar5 = &frame_328.local_320;
     do {
       uVar7 = *(ushort *)(piVar5 + 1);
       local_330.height = 0;
-      PART(local_328,0,2) = (uVar7 & 0xfe) << 8;
-      PART(local_328,2,2) = uVar7 & 0xfe00;
-      PART(local_330,0,4) = CONCAT22(uVar7,(ushort)local_328) & 0xfe00ffff;
-      iVar2 = calc_squared_distance_toroidal((T_position *)&object->x,(T_position *)&local_328);
+      PART(frame_328.local_328,0,2) = (uVar7 & 0xfe) << 8;
+      PART(frame_328.local_328,2,2) = uVar7 & 0xfe00;
+      PART(local_330,0,4) = CONCAT22(uVar7,(ushort)frame_328.local_328) & 0xfe00ffff;
+      iVar2 = calc_squared_distance_toroidal((T_position *)&object->x,(T_position *)&frame_328.local_328);
       if (iVar2 <= (int)sVar8 * (int)sVar8) {
         iVar2 = (int)*(short *)(*piVar5 + 4);
         psVar6 = (short *)(*piVar5 + 4);
@@ -76,7 +74,7 @@ void step_flatten(T_object *object)
       }
       piVar5 = piVar5 + 2;
       iVar4 = iVar4 + 1;
-    } while (iVar4 < PART(local_328,4,4));
+    } while (iVar4 < PART(frame_328.local_328,4,4));
   }
   uVar9 = CONCAT22((short)((uint)iVar4 >> 0x10),
                    CONCAT11((char)(object->y >> 8),(char)(object->x >> 8))) & 0xfffffefe;

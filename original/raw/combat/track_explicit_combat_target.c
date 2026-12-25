@@ -16,8 +16,7 @@ byte track_explicit_combat_target(T_person *param_1,int param_2)
   T_object *object;
   ushort *point;
   ushort local_6;
-  ushort local_4;
-  ushort local_2;
+  ushort place_4[2];
 
   uVar6 = 0;
   object = (T_object *)0x0;
@@ -49,10 +48,10 @@ byte track_explicit_combat_target(T_person *param_1,int param_2)
       }
     }
     else {
-      building_outside_point(building,(short *)&local_4);
-      if ((((param_1->goal_x ^ local_4) & 0xfe00) != 0) ||
-         (((param_1->goal_y ^ local_2) & 0xfe00) != 0)) {
-        point = &local_4;
+      building_outside_point(building,(short *)place_4);
+      if ((((param_1->goal_x ^ place_4[0]) & 0xfe00) != 0) ||
+         (((param_1->goal_y ^ place_4[1]) & 0xfe00) != 0)) {
+        point = place_4;
 LAB_0051c005:
         set_planned_person_destination(param_1,point);
       }

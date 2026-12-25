@@ -15,8 +15,7 @@ undefined1 probe_path_step(T_path_node *position,int direction,int *last_probe)
   int iVar6;
   byte bVar7;
   byte bStack_7;
-  undefined4 local_6;
-  short local_2;
+  struct __attribute__((packed)) { undefined4 local_6; short local_2; } frame_6;
 
   uVar3 = 0;
   DAT_006513dc = '\0';
@@ -24,12 +23,12 @@ undefined1 probe_path_step(T_path_node *position,int direction,int *last_probe)
   bStack_7 = (byte)position->y;
   bVar7 = (char)path_directions[direction].x + bVar1;
   bVar2 = (char)path_directions[direction].y + bStack_7;
-  PART(local_6,0,2) = CONCAT11(bVar2,bVar7);
+  PART(frame_6.local_6,0,2) = CONCAT11(bVar2,bVar7);
   iVar6 = (uint)bVar7 + (uint)bVar2 * 0x100;
   if ((*(byte *)(game_state.walk_map_pointer + (iVar6 >> 3)) & '\x01' << ((byte)iVar6 & 7)) == 0) {
     return 3;
   }
-  uVar5 = ((ushort)local_6 & 0xfe) * 2 | (ushort)local_6 & 0xfe00;
+  uVar5 = ((ushort)frame_6.local_6 & 0xfe) * 2 | (ushort)frame_6.local_6 & 0xfe00;
   iVar6 = uVar5 * 4;
   cell = (T_cell *)(&game_state.cells[0].flags + uVar5);
   if ((T_cell *)*last_probe == cell) {
@@ -92,9 +91,9 @@ undefined1 probe_path_step(T_path_node *position,int direction,int *last_probe)
     }
     else {
       bStack_7 = bStack_7 & 0xfe;
-      local_6 = CONCAT22((ushort)(bVar1 & 0xfe) << 8,(ushort)local_6);
-      local_2 = (ushort)bStack_7 << 8;
-      cVar4 = vehicle_can_land(last_probe[1],(int)&local_6 + 2);
+      frame_6.local_6 = CONCAT22((ushort)(bVar1 & 0xfe) << 8,(ushort)frame_6.local_6);
+      frame_6.local_2 = (ushort)bStack_7 << 8;
+      cVar4 = vehicle_can_land(last_probe[1],(int)&frame_6.local_6 + 2);
       if (cVar4 == '\0') {
         uVar3 = 5;
       }
@@ -105,12 +104,12 @@ undefined1 probe_path_step(T_path_node *position,int direction,int *last_probe)
     goto LAB_0042229a;
   }
   if ((bVar2 & 0x3c) == 0) {
-    cVar4 = vehicle_cell_free(local_6,last_probe[1]);
+    cVar4 = vehicle_cell_free(frame_6.local_6,last_probe[1]);
 joined_r0x00422296:
     if (cVar4 != '\0') goto LAB_0042229a;
   }
   else if ((bVar2 & 0x10) == 0) {
-    cVar4 = vehicle_cell_free(local_6,last_probe[1]);
+    cVar4 = vehicle_cell_free(frame_6.local_6,last_probe[1]);
     goto joined_r0x00422296;
   }
   uVar3 = 6;

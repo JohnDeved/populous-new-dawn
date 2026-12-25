@@ -48,8 +48,7 @@ void step_lava_spread(T_object *object)
   undefined1 local_38;
   char cStack_37;
   byte bStack_35;
-  undefined1 local_30 [3];
-  char cStack_2d;
+  struct __attribute__((packed)) { undefined1 local_30[3]; char cStack_2d; } frame_30;
   ushort local_2a;
   int local_10;
   T_position local_8;
@@ -84,13 +83,13 @@ void step_lava_spread(T_object *object)
     uVar10 = (byte)(object->x >> 8) & 0xfe;
     uVar18 = CONCAT31((int3)(((uint)uVar20 << 0x10) >> 8),(char)(object->y >> 8)) & 0xfffffffe;
     cVar13 = (char)uVar18;
-    (*(uint32_t *)&local_30) = CONCAT13(cVar13,uVar10 << 0x10);
+    (*(uint32_t *)&frame_30.local_30) = CONCAT13(cVar13,uVar10 << 0x10);
     cVar4 = object->field_0x74;
-    local_30[0] = (char)uVar10;
-    local_30[0] = local_30[0] + cVar4 * -2;
-    PART(local_30,0,2) = CONCAT11(cVar13 + cVar4 * -2,local_30[0]);
+    frame_30.local_30[0] = (char)uVar10;
+    frame_30.local_30[0] = frame_30.local_30[0] + cVar4 * -2;
+    PART(frame_30.local_30,0,2) = CONCAT11(cVar13 + cVar4 * -2,frame_30.local_30[0]);
     uVar19 = CONCAT31((int3)(uVar18 >> 8),cVar4 * '\x02' + '\x01');
-    add_burnt_ground(2,(*(uint32_t *)&local_30),uVar19,uVar19);
+    add_burnt_ground(2,(*(uint32_t *)&frame_30.local_30),uVar19,uVar19);
     remove_object(object);
   }
   else if (object->substate == 0) {

@@ -14,8 +14,7 @@ byte step_builder_leave_site(T_person *person)
   uint uVar4;
   undefined2 local_10;
   undefined2 local_e;
-  short local_4;
-  short local_2;
+  short place_4[2];
 
   if ((person->flags2 & 0x40000000) != 0) {
     person->flags2 = person->flags2 & 0xbfffffff;
@@ -116,9 +115,9 @@ byte step_builder_leave_site(T_person *person)
   case 0x15:
     if ((person->assignment & 0x10) != 0) {
       person->timer = 1;
-      building_plan_inside_point((T_building_plan *)object_by_id[person->work_target],&local_4);
-      uVar3 = (uint)(ushort)(local_4 - person->x);
-      uVar4 = (uint)(ushort)(local_2 - person->y);
+      building_plan_inside_point((T_building_plan *)object_by_id[person->work_target],place_4);
+      uVar3 = (uint)(ushort)(place_4[0] - person->x);
+      uVar4 = (uint)(ushort)(place_4[1] - person->y);
       if (0x7fff < uVar3) {
         uVar3 = uVar3 - 0x10000;
       }

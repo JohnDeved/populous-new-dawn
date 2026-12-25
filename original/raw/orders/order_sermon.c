@@ -11,8 +11,7 @@ void order_sermon(T_person *person,ushort param_2)
   int iVar3;
   T_order *poVar4;
   ushort local_6;
-  short local_4;
-  short local_2;
+  short place_4[2];
 
   iVar3 = 0;
   uVar2 = 0;
@@ -41,10 +40,10 @@ LAB_0043b7d6:
         return;
       }
       local_6 = param_2 & 0xfefe;
-      local_4 = ((param_2 & 0xfe) + 1) * 0x100;
-      local_2 = ((local_6 >> 8) + 1) * 0x100;
+      place_4[0] = ((param_2 & 0xfe) + 1) * 0x100;
+      place_4[1] = ((local_6 >> 8) + 1) * 0x100;
       iVar3 = 0;
-      fill_order((ushort)uVar2,0x11,(uint *)&local_4,0);
+      fill_order((ushort)uVar2,0x11,(uint *)place_4,0);
       person->flags2 = person->flags2 | 0x10;
       person->order_cursor = 0;
       do {

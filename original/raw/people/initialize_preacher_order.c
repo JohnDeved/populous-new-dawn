@@ -10,24 +10,23 @@ void initialize_preacher_order(T_person *person)
   T_building *object;
   int iVar1;
   byte bVar2;
-  uint local_8;
-  uint local_4;
+  struct __attribute__((packed)) { uint local_8; uint local_4; } frame_8;
 
   bVar2 = 0x11;
   order_index = allocate_person_order();
   if (order_index == 0) {
     return;
   }
-  PART(local_8,0,2) = person->anchor_x;
-  PART(local_8,2,2) = person->anchor_y;
+  PART(frame_8.local_8,0,2) = person->anchor_x;
+  PART(frame_8.local_8,2,2) = person->anchor_y;
   if (((person->flags2 & 0x800000) != 0) &&
      (object = (T_building *)building_at_person((T_object *)person,'\x04'), object != (T_building *)0x0))
   {
     bVar2 = 0x1f;
-    building_inside_point(object,(short *)&local_8);
+    building_inside_point(object,(short *)&frame_8.local_8);
   }
-  local_4 = local_8;
-  fill_order(order_index,bVar2,&local_4,0);
+  frame_8.local_4 = frame_8.local_8;
+  fill_order(order_index,bVar2,&frame_8.local_4,0);
   iVar1 = person_task_2(person);
   if (iVar1 == 0) {
     person->flags3 = person->flags3 | 1;

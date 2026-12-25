@@ -16,10 +16,7 @@ void clear_ended_assault(T_building *building)
   uint uVar7;
   int iVar8;
   undefined4 local_334;
-  int local_32c;
-  int local_328;
-  int *local_324;
-  int local_320 [200];
+  struct __attribute__((packed)) { int local_32c; int local_328; int * local_324; int local_320[200]; } frame_32c;
 
   if (((building->building_flags & 0x10) != 0) && ((building->counter & 3) == 0)) {
     if (((building->building_flags & 2) != 0) &&
@@ -39,15 +36,15 @@ void clear_ended_assault(T_building *building)
     ;
     local_334 = CONCAT22(uVar4,(undefined2)local_334) & 0xfefeffff;
     bVar5 = false;
-    footprint_cells(iVar8,local_334,local_320,&local_32c);
-    local_328 = 0;
-    if (0 < local_32c) {
-      local_324 = local_320;
+    footprint_cells(iVar8,local_334,frame_32c.local_320,&frame_32c.local_32c);
+    frame_32c.local_328 = 0;
+    if (0 < frame_32c.local_32c) {
+      frame_32c.local_324 = frame_32c.local_320;
       do {
         if (bVar5) {
           return;
         }
-        person = (T_person *)object_by_id[*(short *)(*local_324 + 6)];
+        person = (T_person *)object_by_id[*(short *)(*frame_32c.local_324 + 6)];
         while ((person != (T_person *)0x0 && (!bVar5))) {
           if ((person->class == 1) &&
              (((person->fight == 0 && (person->vehicle == 0)) &&
@@ -82,9 +79,9 @@ LAB_004090e8:
           }
           person = (T_person *)object_by_id[person->cell_next];
         }
-        local_324 = local_324 + 2;
-        local_328 = local_328 + 1;
-      } while (local_328 < local_32c);
+        frame_32c.local_324 = frame_32c.local_324 + 2;
+        frame_32c.local_328 = frame_32c.local_328 + 1;
+      } while (frame_32c.local_328 < frame_32c.local_32c);
     }
     if (!bVar5) {
       building->building_flags = building->building_flags & 0xffef;

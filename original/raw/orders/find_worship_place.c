@@ -18,73 +18,62 @@ char find_worship_place(T_object *head,T_person *person,uint *place,uint *index)
   ushort uVar10;
   char local_2f;
   undefined2 local_2e;
-  byte local_2c;
-  undefined1 local_2b;
-  undefined4 local_28;
-  short local_24;
-  ushort uStack_22;
-  undefined4 local_20;
-  short local_1c;
-  short local_1a;
-  uint local_18;
-  int local_14;
-  int local_10;
-  undefined8 local_c;
-  uint local_4;
+  struct __attribute__((packed)) { byte local_2c; undefined1 local_2b; } frame_2c;
+  struct __attribute__((packed)) { undefined4 local_28; short local_24; ushort uStack_22; undefined4 local_20; short local_1c; short local_1a; uint local_18; int local_14; int local_10; undefined8 local_c; uint local_4; } frame_28;
 
   *index = 0;
   local_2f = '\0';
-  worship_approach_point(head,(T_position *)&local_c);
-  local_2c = PART(local_c,1,1);
-  PART(local_28,0,1) = (undefined1)(person->x >> 8);
-  PART(local_28,1,1) = (undefined1)(person->y >> 8);
-  local_2b = PART(local_c,3,1);
-  correct_route_endpoints(person,&local_28,&local_2c);
-  sVar7 = build_person_route(person,(ushort *)&local_28,&local_2c,0);
+  worship_approach_point(head,(T_position *)&frame_28.local_c);
+  frame_2c.local_2c = PART(frame_28.local_c,1,1);
+  PART(frame_28.local_28,0,1) = (undefined1)(person->x >> 8);
+  PART(frame_28.local_28,1,1) = (undefined1)(person->y >> 8);
+  frame_2c.local_2b = PART(frame_28.local_c,3,1);
+  correct_route_endpoints(person,&frame_28.local_28,&frame_2c.local_2c);
+  sVar7 = build_person_route(person,(ushort *)&frame_28.local_28,&frame_2c.local_2c,0);
   if (sVar7 != 0) {
     uVar2 = head->x;
     uVar5 = head->y;
-    (*(uint32_t *)&local_24) = CONCAT22((uVar5 & 0xfe00) + 0x100,(uVar2 & 0xfe00) + 0x100);
-    local_10 = 0;
-    local_14 = 0;
+    (*(uint32_t *)&frame_28.local_24) = CONCAT22((uVar5 & 0xfe00) + 0x100,(uVar2 & 0xfe00) + 0x100);
+    frame_28.local_10 = 0;
+    frame_28.local_14 = 0;
     uVar1 = head->angle;
-    uVar10 = (ushort)local_20;
+    uVar10 = (ushort)frame_28.local_20;
     do {
-      if (local_14 != 0) goto LAB_0043c5ae;
-      local_18 = (uint)head->reaction_timer;
-      sVar7 = local_1c;
+      if (frame_28.local_14 != 0) goto LAB_0043c5ae;
+      frame_28.local_18 = (uint)head->reaction_timer;
+      sVar7 = frame_28.local_1c;
       if (head->reaction_timer < 0x32) {
         do {
-          local_1c = sVar7;
-          if (local_14 != 0) break;
-          uVar3 = *(undefined4 *)((uint8_t *)&DAT_00974048 + local_18 * 4);
-          PART(local_c,6,2) = (short)((uint)uVar3 >> 0x10);
-          PART(local_c,4,2) = (short)uVar3;
+          frame_28.local_1c = sVar7;
+          if (frame_28.local_14 != 0) break;
+          uVar3 = *(undefined4 *)((uint8_t *)&DAT_00974048 + frame_28.local_18 * 4);
+          PART(frame_28.local_c,6,2) = (short)((uint)uVar3 >> 0x10);
+          PART(frame_28.local_c,4,2) = (short)uVar3;
           switch((short)((int)((int)(short)uVar1 + ((int)(short)uVar1 >> 0x1f & 0x1ffU)) >> 9)) {
           case 0:
-            local_1a = PART(local_c,6,2);
-            sVar7 = PART(local_c,4,2);
+            frame_28.local_1a = PART(frame_28.local_c,6,2);
+            sVar7 = PART(frame_28.local_c,4,2);
             break;
           case 1:
-            local_1a = -PART(local_c,4,2);
-            sVar7 = PART(local_c,6,2);
+            frame_28.local_1a = -PART(frame_28.local_c,4,2);
+            sVar7 = PART(frame_28.local_c,6,2);
             break;
           case 2:
-            local_1a = -PART(local_c,6,2);
-            sVar7 = -PART(local_c,4,2);
+            frame_28.local_1a = -PART(frame_28.local_c,6,2);
+            sVar7 = -PART(frame_28.local_c,4,2);
             break;
           case 3:
-            sVar7 = -PART(local_c,6,2);
-            local_1a = PART(local_c,4,2);
+            sVar7 = -PART(frame_28.local_c,6,2);
+            frame_28.local_1a = PART(frame_28.local_c,4,2);
           }
-          uVar10 = local_24 + sVar7;
-          uVar8 = local_1a + uStack_22;
-          local_20 = CONCAT22(uVar8,(ushort)local_20);
-          local_2c = (byte)(uVar10 >> 8);
-          local_2b = (undefined1)(uVar8 >> 8);
-          if (local_10 == 0) {
+          uVar10 = frame_28.local_24 + sVar7;
+          uVar8 = frame_28.local_1a + frame_28.uStack_22;
+          frame_28.local_20 = CONCAT22(uVar8,(ushort)frame_28.local_20);
+          frame_2c.local_2c = (byte)(uVar10 >> 8);
+          frame_2c.local_2b = (undefined1)(uVar8 >> 8);
+          if (frame_28.local_10 == 0) {
             bVar6 = false;
-            local_2e = CONCAT11(local_2b,local_2c);
+            local_2e = CONCAT11(frame_2c.local_2b,frame_2c.local_2c);
             for (ppVar4 = (T_person *)
                           object_by_id
                           [(short)(&game_state.cells[0].first_object)
@@ -100,31 +89,31 @@ char find_worship_place(T_object *head,T_person *person,uint *place,uint *index)
           }
           else {
 LAB_0043c527:
-            PART(local_28,0,1) = (undefined1)(person->x >> 8);
-            PART(local_28,1,1) = (undefined1)(person->y >> 8);
-            PART(local_c,4,4) = uVar3;
-            correct_route_endpoints(person,&local_28,&local_2c);
-            sVar9 = build_person_route(person,(ushort *)&local_28,&local_2c,0);
+            PART(frame_28.local_28,0,1) = (undefined1)(person->x >> 8);
+            PART(frame_28.local_28,1,1) = (undefined1)(person->y >> 8);
+            PART(frame_28.local_c,4,4) = uVar3;
+            correct_route_endpoints(person,&frame_28.local_28,&frame_2c.local_2c);
+            sVar9 = build_person_route(person,(ushort *)&frame_28.local_28,&frame_2c.local_2c,0);
             if (sVar9 == 0) {
               person->flags4 = person->flags4 & 0xefffffff;
             }
             else {
-              local_14 = 1;
-              local_4 = local_18;
+              frame_28.local_14 = 1;
+              frame_28.local_4 = frame_28.local_18;
             }
           }
-          local_18 = local_18 + 1;
-          local_1c = sVar7;
-        } while ((int)local_18 < 0x32);
+          frame_28.local_18 = frame_28.local_18 + 1;
+          frame_28.local_1c = sVar7;
+        } while ((int)frame_28.local_18 < 0x32);
       }
-      local_10 = local_10 + 1;
-    } while (local_10 < 2);
-    if (local_14 != 0) {
+      frame_28.local_10 = frame_28.local_10 + 1;
+    } while (frame_28.local_10 < 2);
+    if (frame_28.local_14 != 0) {
 LAB_0043c5ae:
-      local_20 = CONCAT22(PART(local_20,2,2),uVar10);
-      *index = local_4;
-      *place = local_20;
-      local_2f = (1 < local_10) + '\x01';
+      frame_28.local_20 = CONCAT22(PART(frame_28.local_20,2,2),uVar10);
+      *index = frame_28.local_4;
+      *place = frame_28.local_20;
+      local_2f = (1 < frame_28.local_10) + '\x01';
     }
   }
   return local_2f;

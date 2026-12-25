@@ -20,35 +20,30 @@ void read_levels_const(void)
   int iVar11;
   T_level_const *plVar12;
   bool bVar13;
-  int local_230;
-  byte *local_22c;
-  int local_228;
-  byte *local_224;
-  undefined1 local_220 [272];
-  char local_110 [272];
+  struct __attribute__((packed)) { int local_230; byte * local_22c; int local_228; byte * local_224; undefined1 local_220[272]; char local_110[272]; } frame_230;
 
   pbVar8 = (byte *)big_temp_buffer;
   iVar9 = 0;
-  local_228 = 0;
+  frame_230.local_228 = 0;
   if ((PART(load_level_flags,2,1) & 0x40) == 0) {
-    get_global_file_path(local_220,s_LEVELS_0059cd2c,0);
-    _sprintf(local_110,s__s__s_00599b34,local_220,s_constant_dat_005ca910);
+    get_global_file_path(frame_230.local_220,s_LEVELS_0059cd2c,0);
+    _sprintf(frame_230.local_110,s__s__s_00599b34,frame_230.local_220,s_constant_dat_005ca910);
     reset_global_palettes_4a3200();
     no_file_message();
-    file_name_validation(global_string_buffer,local_110);
-    iVar1 = read_file_to_mem(global_string_buffer,pbVar8,0xfffffff,&local_230);
+    file_name_validation(global_string_buffer,frame_230.local_110);
+    iVar1 = read_file_to_mem(global_string_buffer,pbVar8,0xfffffff,&frame_230.local_230);
     if (iVar1 != 0) {
-      memcpy_1(local_220,s_LEVELS_0059cd2c,0);
-      _sprintf(local_110,s__s__s_00599b34,local_220,s_constant_dat_005ca910);
+      memcpy_1(frame_230.local_220,s_LEVELS_0059cd2c,0);
+      _sprintf(frame_230.local_110,s__s__s_00599b34,frame_230.local_220,s_constant_dat_005ca910);
       reset_global_palettes_4a3200();
       no_file_message();
-      file_name_validation(global_string_buffer,local_110);
-      read_file_to_mem(global_string_buffer,pbVar8,0xfffffff,&local_230);
+      file_name_validation(global_string_buffer,frame_230.local_110);
+      read_file_to_mem(global_string_buffer,pbVar8,0xfffffff,&frame_230.local_230);
     }
-    if (local_230 != 0) {
+    if (frame_230.local_230 != 0) {
       if ((*pbVar8 == '@') && (*(char *)((int)pbVar8 + 1) == '~')) {
         cVar7 = '\0';
-        for (pbVar10 = pbVar8; pbVar10 < (byte *)(local_230 + (int)pbVar8); pbVar10 = pbVar10 + 1) {
+        for (pbVar10 = pbVar8; pbVar10 < (byte *)(frame_230.local_230 + (int)pbVar8); pbVar10 = pbVar10 + 1) {
           bVar3 = cVar7 - 3;
           cVar7 = cVar7 + '\x01';
           *pbVar10 = ~('\x01' << (bVar3 & 7) ^ *pbVar10);
@@ -56,15 +51,15 @@ void read_levels_const(void)
         *pbVar8 = 0x20;
         *(undefined1 *)((int)pbVar8 + 1) = 0x20;
       }
-      for (pcVar4 = (char *)pbVar8; pcVar4 < (char *)(local_230 + (int)pbVar8); pcVar4 = pcVar4 + 1)
+      for (pcVar4 = (char *)pbVar8; pcVar4 < (char *)(frame_230.local_230 + (int)pbVar8); pcVar4 = pcVar4 + 1)
       {
         if (*pcVar4 == '\n') {
           *pcVar4 = '\0';
         }
       }
-      pbVar10 = (byte *)(local_230 + (int)pbVar8 + 0x20U & 0xfffffff0);
+      pbVar10 = (byte *)(frame_230.local_230 + (int)pbVar8 + 0x20U & 0xfffffff0);
       uVar5 = 0xffffffff;
-      local_224 = (byte *)(local_230 + (int)pbVar8);
+      frame_230.local_224 = (byte *)(frame_230.local_230 + (int)pbVar8);
       pcVar4 = s_P3CONST__005ca904;
       do {
         if (uVar5 == 0) break;
@@ -72,8 +67,8 @@ void read_levels_const(void)
         cVar7 = *pcVar4;
         pcVar4 = pcVar4 + 1;
       } while (cVar7 != '\0');
-      local_22c = pbVar10;
-      for (; pbVar8 < local_224; pbVar8 = pbVar8 + 1) {
+      frame_230.local_22c = pbVar10;
+      for (; pbVar8 < frame_230.local_224; pbVar8 = pbVar8 + 1) {
         iVar1 = _iswctype((ushort)*pbVar8,8);
         while (iVar1 != 0) {
           pbVar8 = pbVar8 + 1;
@@ -102,9 +97,9 @@ void read_levels_const(void)
       while (cVar7 != '\0') {
         iVar1 = 0;
         plVar6->flags = plVar6->flags & 0xfb;
-        pbVar8 = local_22c;
+        pbVar8 = frame_230.local_22c;
         plVar12 = plVar6;
-        pbVar10 = local_22c;
+        pbVar10 = frame_230.local_22c;
         if (0 < iVar9) {
 LAB_0049c3e0:
           do {
@@ -137,7 +132,7 @@ LAB_0049c400:
                 *plVar6->val_ptr = *(uint *)(pbVar10 + 0x19);
               }
               plVar6->flags = plVar6->flags | 4;
-              local_228 = local_228 + 1;
+              frame_230.local_228 = frame_230.local_228 + 1;
               break;
             }
             iVar1 = iVar1 + 1;

@@ -11,18 +11,17 @@ void note_creature_neighbours(T_object *object)
   char cVar2;
   undefined2 local_c;
   undefined2 local_a;
-  uint local_8;
-  uint local_4;
+  struct __attribute__((packed)) { uint local_8; uint local_4; } frame_8;
 
   if ((object->counter + 1 & 7) == 0) {
     *(uint *)&object->field_0x7e = *(uint *)&object->field_0x7e & 0xffffff80;
     index = start_cell_search('\x02',object->angle,0,2);
     if (index != 0) {
       local_c = CONCAT11((char)(object->y >> 8),(char)(object->x >> 8)) & 0xfefe;
-      cVar2 = next_search_cell(index,&local_4,&local_8);
+      cVar2 = next_search_cell(index,&frame_8.local_4,&frame_8.local_8);
       while (cVar2 != '\0') {
-        local_a = CONCAT11((char)local_8 * '\x02' + PART(local_c,1,1),
-                           (char)local_4 * '\x02' + (char)local_c);
+        local_a = CONCAT11((char)frame_8.local_8 * '\x02' + PART(local_c,1,1),
+                           (char)frame_8.local_4 * '\x02' + (char)local_c);
         for (poVar1 = object_by_id
                       [(short)(&game_state.cells[0].first_object)
                               [((local_a & 0xfe) * 2 | local_a & 0xfe00) * 2]];
@@ -52,7 +51,7 @@ void note_creature_neighbours(T_object *object)
             }
           }
         }
-        cVar2 = next_search_cell(index,&local_4,&local_8);
+        cVar2 = next_search_cell(index,&frame_8.local_4,&frame_8.local_8);
       }
       end_cell_search(index);
     }

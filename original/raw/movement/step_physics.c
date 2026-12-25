@@ -29,8 +29,7 @@ void step_physics(T_person *person)
   int iVar16;
   undefined4 uVar17;
   T_position local_1c;
-  undefined4 local_14;
-  short local_10;
+  struct __attribute__((packed)) { undefined4 local_14; short local_10; } frame_14;
   uint local_c;
   short *local_8;
   int local_4;
@@ -47,10 +46,10 @@ void step_physics(T_person *person)
   PART(local_1c.y,1,1) = (byte)(uVar6 >> 8);
   local_1c.height = person->height;
   bVar3 = person->physics;
-  uVar15 = local_14 >> 8;
-  local_14 = local_14 & 0xffffff00;
+  uVar15 = frame_14.local_14 >> 8;
+  frame_14.local_14 = frame_14.local_14 & 0xffffff00;
   if ((person->flags2 & 0x2000) != 0) {
-    local_14 = CONCAT31((int3)uVar15,1);
+    frame_14.local_14 = CONCAT31((int3)uVar15,1);
     limit_push_velocity(person,&person->push_x);
     uVar5 = CONCAT11(PART(local_1c.x,1,1),(undefined1)local_1c.x) + person->push_x;
     local_1c.height = local_1c.height + person->push_height;
@@ -64,7 +63,7 @@ void step_physics(T_person *person)
       uVar6 = local_1c.y;
     }
   }
-  if ((char)local_14 != '\0') {
+  if ((char)frame_14.local_14 != '\0') {
     if ((person->flags2 & 2) == 0) {
       local_1c.x = uVar5;
       local_1c.y = uVar6;
@@ -142,11 +141,11 @@ void step_physics(T_person *person)
               PART(uVar15,0,2) = -1;
             }
           }
-          local_14 = (uint)person->physics;
+          frame_14.local_14 = (uint)person->physics;
           PART(uVar15,2,2) = (short)iVar12;
-          if (movement_types[local_14].turn_rate < (short)iVar12) {
+          if (movement_types[frame_14.local_14].turn_rate < (short)iVar12) {
             local_c = 1;
-            PART(uVar15,2,2) = movement_types[local_14].turn_rate;
+            PART(uVar15,2,2) = movement_types[frame_14.local_14].turn_rate;
           }
           uVar8 = PART(uVar15,2,2) * (short)uVar15 + person->heading & 0x7ff;
         }
@@ -179,8 +178,8 @@ void step_physics(T_person *person)
             PART(uVar15,0,2) = -1;
           }
         }
-        local_14 = (uint)(byte)person->animation_turns;
-        uVar8 = (short)((int)(short)iVar12 / (int)local_14) * (short)uVar15 + person->heading;
+        frame_14.local_14 = (uint)(byte)person->animation_turns;
+        uVar8 = (short)((int)(short)iVar12 / (int)frame_14.local_14) * (short)uVar15 + person->heading;
       }
       person->heading = uVar8;
       if (local_c == 0) {
@@ -270,7 +269,7 @@ void step_physics(T_person *person)
         create_object(7,3,person->tribe,&local_1c);
       }
       person->flags4 = person->flags4 & 0xfffffbff;
-      local_14 = (uint)person->speed;
+      frame_14.local_14 = (uint)person->speed;
       if (((person->flags2 & 0x200) != 0) && ((person->flags2 & 0x80) == 0)) {
         cVar7 = positions_overlap((short *)&person->x,0x38,(short *)&person->turn_x,0x400);
         if (cVar7 != '\0') {
@@ -278,11 +277,11 @@ void step_physics(T_person *person)
                              ((T_position *)&person->turn_x,(T_position *)&person->x);
           iVar16 = (int)person->speed * (int)person->speed;
           if (iVar16 - iVar12 != 0 && iVar12 <= iVar16) {
-            local_14 = isqrt(iVar12);
+            frame_14.local_14 = isqrt(iVar12);
           }
         }
       }
-      if (local_14 != 0) {
+      if (frame_14.local_14 != 0) {
         psVar1 = &person->push_y;
         psVar2 = &person->push_height;
         step_obstacle_steering((T_object *)person);
@@ -291,13 +290,13 @@ void step_physics(T_person *person)
         if (*psVar2 < 0) {
           *psVar2 = 0;
         }
-        ground_velocity(&person->push_x,&local_1c,local_14,(int)(short)person->heading);
+        ground_velocity(&person->push_x,&local_1c,frame_14.local_14,(int)(short)person->heading);
         PART(uVar15,0,2) = movement_types[person->physics].x;
         iVar12 = (int)(short)uVar15;
         PART(uVar15,2,2) = movement_types[person->physics].climb_limit;
         if ((int)person->push_x < -iVar12) {
-          PART(local_14,2,2) = (short)uVar15 >> 0xf;
-          local_14 = CONCAT22(PART(local_14,2,2),-(short)uVar15);
+          PART(frame_14.local_14,2,2) = (short)uVar15 >> 0xf;
+          frame_14.local_14 = CONCAT22(PART(frame_14.local_14,2,2),-(short)uVar15);
           person->push_x = -(short)uVar15;
         }
         if (iVar12 < person->push_x) {
@@ -413,10 +412,10 @@ LAB_004e7615:
     person->flags4 = person->flags4 & 0xfffffbff;
     if ((char)local_c != '\0') {
       if (person->push_height < -99) {
-        PART(local_14,0,2) = CONCAT11(PART(local_1c.y,1,1),PART(local_1c.x,1,1));
+        PART(frame_14.local_14,0,2) = CONCAT11(PART(local_1c.y,1,1),PART(local_1c.x,1,1));
         if ((terrain_categories
              [(&game_state.cells[0].category)
-              [(((ushort)local_14 & 0xfe) * 2 | (ushort)local_14 & 0xfe00) * 4] & 0xf].kind & 2) ==
+              [(((ushort)frame_14.local_14 & 0xfe) * 2 | (ushort)frame_14.local_14 & 0xfe00) * 4] & 0xf].kind & 2) ==
             0) {
           if (person->push_height < -199) {
             damage_person(person,-1,fall_damage,'\x01');
@@ -440,21 +439,21 @@ LAB_004e73de:
       create_object(7,3,person->tribe,&local_1c);
     }
     psVar1 = &person->push_height;
-    terrain_drift(&local_1c,(short *)&local_14);
-    person->push_x = person->push_x + (ushort)local_14;
+    terrain_drift(&local_1c,(short *)&frame_14.local_14);
+    person->push_x = person->push_x + (ushort)frame_14.local_14;
     psVar2 = &person->push_y;
-    *psVar1 = *psVar1 + PART(local_14,2,2);
-    sVar9 = *psVar2 + local_10;
+    *psVar1 = *psVar1 + PART(frame_14.local_14,2,2);
+    sVar9 = *psVar2 + frame_14.local_10;
     local_4 = CONCAT22(PART(local_4,2,2),sVar9);
     *psVar2 = sVar9;
     local_c = (uint)PART(local_1c.y,1,1) * 0x100 + (uint)PART(local_1c.x,1,1);
-    local_14 = game_state.walk_map_pointer;
+    frame_14.local_14 = game_state.walk_map_pointer;
     if ((*(byte *)(game_state.walk_map_pointer + ((int)local_c >> 3)) &
         '\x01' << ((byte)local_c & 7)) != 0) {
-      PART(local_14,0,2) = CONCAT11(PART(local_1c.y,1,1),PART(local_1c.x,1,1));
+      PART(frame_14.local_14,0,2) = CONCAT11(PART(local_1c.y,1,1),PART(local_1c.x,1,1));
       if ((terrain_categories
            [(&game_state.cells[0].category)
-            [(((ushort)local_14 & 0xfe) * 2 | (ushort)local_14 & 0xfe00) * 4] & 0xf].kind & 0x3e) ==
+            [(((ushort)frame_14.local_14 & 0xfe) * 2 | (ushort)frame_14.local_14 & 0xfe00) * 4] & 0xf].kind & 0x3e) ==
           0) {
         sVar4 = *(short *)&movement_types[bVar3].field_0x14;
       }
@@ -464,11 +463,11 @@ LAB_004e73de:
       sVar10 = person->push_x;
       iVar12 = (int)sVar9;
       uVar15 = (uint)sVar10;
-      local_14 = uVar15;
+      frame_14.local_14 = uVar15;
       if ((int)uVar15 < 0) {
-        local_14 = -uVar15;
+        frame_14.local_14 = -uVar15;
       }
-      if ((int)local_14 < (int)sVar4) {
+      if ((int)frame_14.local_14 < (int)sVar4) {
         sVar10 = 0;
       }
       else if ((int)uVar15 < 1) {
@@ -525,8 +524,8 @@ LAB_004e76d8:
   }
   uVar15 = move_object((T_object *)person,&local_1c);
   if (person->support_height != 0) {
-    PART(local_14,0,2) = CONCAT11((char)(person->y >> 8),(char)(person->x >> 8));
-    uVar11 = ((ushort)local_14 & 0xfe) * 2 | (ushort)local_14 & 0xfe00;
+    PART(frame_14.local_14,0,2) = CONCAT11((char)(person->y >> 8),(char)(person->x >> 8));
+    uVar11 = ((ushort)frame_14.local_14 & 0xfe) * 2 | (ushort)frame_14.local_14 & 0xfe00;
     if (((*(byte *)((int)&game_state.cells[0].flags + uVar11 * 4 + 1) & 2) == 0) ||
        (unit_type_array_building
         [object_by_id[(&game_state.cells[0].building)[uVar11 * 2] & 0x3ff]->model].platform_height
@@ -540,15 +539,15 @@ LAB_004e76d8:
     local_8 = (short *)((uint)local_8 & 0xffffff00);
     PART(uVar15,0,2) = person->x;
     PART(uVar15,2,2) = person->y;
-    local_10 = person->height;
+    frame_14.local_10 = person->height;
     iVar16 = (person->heading & 0x7ff) * 4;
     uVar14 = (*(int *)(maybe_sin + iVar16) << 9) >> 0x10;
     iVar13 = (*(int *)(maybe_cos + iVar16) << 9) >> 0x10;
-    local_14 = uVar15;
+    frame_14.local_14 = uVar15;
     do {
-      PART(local_14,0,2) =
+      PART(frame_14.local_14,0,2) =
            CONCAT11((char)((ushort)PART(uVar15,2,2) >> 8),(char)((ushort)(short)uVar15 >> 8));
-      if (((&game_state.cells[0].flags)[((ushort)local_14 & 0xfe) * 2 | (ushort)local_14 & 0xfe00] &
+      if (((&game_state.cells[0].flags)[((ushort)frame_14.local_14 & 0xfe) * 2 | (ushort)frame_14.local_14 & 0xfe00] &
           8) == 0) {
         local_8 = (short *)CONCAT31((int3)uVar11,1);
         break;
@@ -562,10 +561,10 @@ LAB_004e76d8:
     local_c = uVar14;
     local_4 = iVar13;
     if ((char)local_8 != '\0') {
-      local_14 = CONCAT31(((B3 *)((uint8_t *)&(local_14) + 1))->v,(char)(person->x >> 8)) & 0xfffffffe;
-      local_14 = CONCAT22(PART(local_14,2,2),CONCAT11((char)(person->y >> 8),(char)local_14)) &
+      frame_14.local_14 = CONCAT31(((B3 *)((uint8_t *)&(frame_14.local_14) + 1))->v,(char)(person->x >> 8)) & 0xfffffffe;
+      frame_14.local_14 = CONCAT22(PART(frame_14.local_14,2,2),CONCAT11((char)(person->y >> 8),(char)frame_14.local_14)) &
                  0xfffffeff;
-      reveal_cells(2,local_14);
+      reveal_cells(2,frame_14.local_14);
     }
   }
   advance_route(person);

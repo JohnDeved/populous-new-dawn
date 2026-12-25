@@ -25,9 +25,7 @@ void step_computer_preacher(T_tribe *tribe,int param_2)
   char cStack_15;
   undefined2 uStack_14;
   T_object *local_c;
-  ushort local_8;
-  ushort uStack_6;
-  undefined2 local_4;
+  ushort frame_8[3];
 
   task = tribe->tasks + param_2;
   uVar1 = task->phase;
@@ -91,11 +89,11 @@ void step_computer_preacher(T_tribe *tribe,int param_2)
       PART(local_1a,3,1) = (byte)((ushort)uVar7 >> 8);
       uVar5 = CONCAT12(PART(local_1a,2,1),uVar7);
       local_1a = CONCAT13(PART(local_1a,3,1),uVar5) & 0xfefeffff;
-      local_8 = (PART(local_1a,2,1) + 1) * 0x100;
-      uStack_6 = (PART(local_1a,3,1) + 1) * 0x100;
-      iVar9 = calc_point_height(local_8,uStack_6);
-      local_4 = (undefined2)iVar9;
-      cVar6 = standing_collision(&local_8,'\0');
+      frame_8[0] = (PART(local_1a,2,1) + 1) * 0x100;
+      frame_8[1] = (PART(local_1a,3,1) + 1) * 0x100;
+      iVar9 = calc_point_height(frame_8[0],frame_8[1]);
+      frame_8[2] = (undefined2)iVar9;
+      cVar6 = standing_collision(frame_8,'\0');
       if ((cVar6 == '\0') &&
          (iVar9 = is_own_territory(tribe,((uVar5 & 0xfe) * 2 | uVar5 & 0xfe00) * 4 + 0x8a03e4),
          iVar9 != 0)) {

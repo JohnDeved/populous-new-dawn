@@ -18,8 +18,7 @@ void step_obstacle_steering(T_object *object)
   ushort uVar6;
   uint uVar7;
   uint uVar8;
-  undefined2 local_4;
-  ushort local_2;
+  ushort place_4[2];
 
   bVar2 = false;
   bVar3 = false;
@@ -37,8 +36,8 @@ void step_obstacle_steering(T_object *object)
   }
   else {
     from = &object->x;
-    local_4 = CONCAT11((char)(object->y >> 8),(char)(*from >> 8));
-    uVar7 = (local_4 & 0xfe) * 2 | local_4 & 0xfe00;
+    place_4[0] = CONCAT11((char)(object->y >> 8),(char)(*from >> 8));
+    uVar7 = (place_4[0] & 0xfe) * 2 | place_4[0] & 0xfe00;
     if (((*(byte *)((int)&game_state.cells[0].flags + uVar7 * 4 + 1) & 2) == 0) ||
        (((object->flags4 & 0x10007) != 0 &&
         (cVar4 = building_blocks_person
@@ -49,10 +48,10 @@ void step_obstacle_steering(T_object *object)
     else if (object->motion_timer < 2) {
       building = (T_building *)object_by_id[(&game_state.cells[0].building)[uVar7 * 2] & 0x3ff];
       if (object->motion_timer == 0) {
-        building_approach_point(building,(T_position *)from,(T_position *)&local_4);
-        uVar7 = (int)(short)local_4 - (int)(short)*from >> 0x1f;
-        if ((0x6f < (int)(((int)(short)local_4 - (int)(short)*from ^ uVar7) - uVar7)) ||
-           (uVar7 = (int)(short)local_2 - (int)(short)object->y, uVar8 = (int)uVar7 >> 0x1f,
+        building_approach_point(building,(T_position *)from,(T_position *)place_4);
+        uVar7 = (int)(short)place_4[0] - (int)(short)*from >> 0x1f;
+        if ((0x6f < (int)(((int)(short)place_4[0] - (int)(short)*from ^ uVar7) - uVar7)) ||
+           (uVar7 = (int)(short)place_4[1] - (int)(short)object->y, uVar8 = (int)uVar7 >> 0x1f,
            bVar1 = true, 0x6f < (int)((uVar7 ^ uVar8) - uVar8))) {
           bVar1 = false;
         }
@@ -62,10 +61,10 @@ void step_obstacle_steering(T_object *object)
         }
       }
       if (object->motion_timer == 1) {
-        building_outside_point(building,&local_4);
+        building_outside_point(building,place_4);
       }
-      uVar7 = (uint)(ushort)(local_4 - *from);
-      uVar8 = (uint)(ushort)(local_2 - object->y);
+      uVar7 = (uint)(ushort)(place_4[0] - *from);
+      uVar8 = (uint)(ushort)(place_4[1] - object->y);
       if (0x7fff < uVar7) {
         uVar7 = uVar7 - 0x10000;
       }

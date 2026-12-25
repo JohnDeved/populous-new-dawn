@@ -27,11 +27,7 @@ void mark_tower_coverage(byte update_tribes_flags)
   char cStack_1f;
   undefined2 local_1e;
   int local_1c;
-  uint local_14;
-  uint local_10;
-  T_building **local_c;
-  uint local_8;
-  byte local_4;
+  struct __attribute__((packed)) { uint local_14; uint local_10; T_building ** local_c; uint local_8; byte local_4; } frame_14;
 
   iVar11 = 0x8a03e4;
   iVar8 = 0x4000;
@@ -44,12 +40,12 @@ void mark_tower_coverage(byte update_tribes_flags)
   } while (iVar8 != 0);
   local_1c = 0;
   if (game_state.tribe_count != 0) {
-    local_c = &game_state.tribes[0].buildings;
-    local_8 = (uint)update_tribes_flags;
+    frame_14.local_c = &game_state.tribes[0].buildings;
+    frame_14.local_8 = (uint)update_tribes_flags;
     do {
-      if ((local_8 & 1 << ((byte)local_1c & 0x1f)) != 0) {
+      if ((frame_14.local_8 & 1 << ((byte)local_1c & 0x1f)) != 0) {
         bVar5 = '\x01' << ((byte)local_1c + 4 & 0x1f);
-        for (building = *local_c; building != (T_building *)0x0;
+        for (building = *frame_14.local_c; building != (T_building *)0x0;
             building = (T_building *)building->next_in_list) {
           if (((building->model == 4) && (building->inside != 0)) &&
              (iVar8 = tower_view_radius(building), iVar8 != 0)) {
@@ -78,34 +74,34 @@ void mark_tower_coverage(byte update_tribes_flags)
             bVar6 = start_cell_search('\x02',0,0,(byte)iVar8);
             if (bVar6 != 0) {
               local_22 = CONCAT11((char)(building->y >> 8),(char)(building->x >> 8)) & 0xfefe;
-              cVar7 = next_search_cell(bVar6,&local_10,&local_14);
+              cVar7 = next_search_cell(bVar6,&frame_14.local_10,&frame_14.local_14);
               bVar4 = bVar5;
-              bVar3 = local_4;
-              while (local_4 = bVar4, cVar7 != '\0') {
+              bVar3 = frame_14.local_4;
+              while (frame_14.local_4 = bVar4, cVar7 != '\0') {
                 local_20 = (char)local_22;
                 cStack_1f = (char)(local_22 >> 8);
-                local_1e = CONCAT11((char)local_14 * '\x02' + cStack_1f,
-                                    (char)local_10 * '\x02' + local_20);
+                local_1e = CONCAT11((char)frame_14.local_14 * '\x02' + cStack_1f,
+                                    (char)frame_14.local_10 * '\x02' + local_20);
                 uVar9 = (local_1e & 0xfe) * 2 | local_1e & 0xfe00;
                 pbVar1 = &game_state.cells[0].site_and_towers + uVar9 * 4;
-                *pbVar1 = *pbVar1 | local_4;
+                *pbVar1 = *pbVar1 | frame_14.local_4;
                 iVar8 = uVar9 * 4;
                 pbVar1 = &game_state.cells[0].territory + iVar8;
                 *pbVar1 = *pbVar1 | local_24;
                 pbVar1 = &game_state.cells[0].category + iVar8;
                 *pbVar1 = *pbVar1 | local_23;
-                cVar7 = next_search_cell(bVar6,&local_10,&local_14);
-                bVar4 = local_4;
-                bVar3 = local_4;
+                cVar7 = next_search_cell(bVar6,&frame_14.local_10,&frame_14.local_14);
+                bVar4 = frame_14.local_4;
+                bVar3 = frame_14.local_4;
               }
-              local_4 = bVar3;
+              frame_14.local_4 = bVar3;
               end_cell_search(bVar6);
             }
           }
         }
       }
       local_1c = local_1c + 1;
-      local_c = (T_building **)((int)local_c + 0xc65);
+      frame_14.local_c = (T_building **)((int)frame_14.local_c + 0xc65);
     } while (local_1c < (int)(uint)game_state.tribe_count);
   }
   return;

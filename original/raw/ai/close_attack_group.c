@@ -23,8 +23,7 @@ close_attack_group(T_tribe *tribe,int param_2,int param_3,int *param_4,uint *par
   uint *local_10;
   int *local_c;
   int local_8;
-  short local_4;
-  ushort local_2;
+  struct __attribute__((packed)) { short local_4; ushort local_2; } place_4;
 
   ppVar7 = tribe->people;
   if (ppVar7 != (T_person *)0x0) {
@@ -69,8 +68,8 @@ LAB_004d19fc:
     do {
       if (*local_c == local_18) {
         uVar4 = (ushort)((int)(*local_10 * 0x10) >> 4);
-        local_4 = uVar4 << 9;
-        local_2 = ((uVar4 & 0xff80) * 2 | uVar4 & 0x7f) * 2 & 0xfe00;
+        place_4.local_4 = uVar4 << 9;
+        place_4.local_2 = ((uVar4 & 0xff80) * 2 | uVar4 & 0x7f) * 2 & 0xfe00;
         if (-local_18 != -6 && -1 < -local_18 + 6) {
           local_8 = 6 - local_18;
           do {
@@ -86,7 +85,7 @@ LAB_004d19fc:
                      ((bVar3 = is_person_in_task((T_building *)ppVar7,param_3 + 1),
                       CONCAT31(extraout_var_00,bVar3) != 0 &&
                       ((person_state_types[ppVar7->state].flags & 8) != 0)))) {
-                    order_walk_to(ppVar7,(uint *)&local_4);
+                    order_walk_to(ppVar7,(uint *)&place_4.local_4);
                     break;
                   }
                 }

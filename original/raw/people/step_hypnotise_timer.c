@@ -9,8 +9,7 @@ void step_hypnotise_timer(T_building *building)
   byte bVar1;
   T_person *person;
   ushort local_6;
-  short local_4;
-  ushort local_2;
+  struct __attribute__((packed)) { short local_4; ushort local_2; } place_4;
 
   if ((building->flags4 & 0x4000) != 0) {
     if (game_state.tribes[building->entering].defeat_timer != 0) {
@@ -30,11 +29,11 @@ void step_hypnotise_timer(T_building *building)
       person = (T_person *)
                create_object(1,building->model,building->entering,(T_position *)&building->x);
       if (game_state.tribes[person->tribe].player_type == 1) {
-        local_2 = computer_base_cell(game_state.tribes + person->tribe);
-        local_6 = local_2 & 0xfffe;
-        local_4 = local_6 << 8;
-        local_2 = local_2 & 0xfe00;
-        order_walk_to(person,(uint *)&local_4);
+        place_4.local_2 = computer_base_cell(game_state.tribes + person->tribe);
+        local_6 = place_4.local_2 & 0xfffe;
+        place_4.local_4 = local_6 << 8;
+        place_4.local_2 = place_4.local_2 & 0xfe00;
+        order_walk_to(person,(uint *)&place_4.local_4);
       }
       if (person != (T_person *)0x0) {
         person->life = building->roll;

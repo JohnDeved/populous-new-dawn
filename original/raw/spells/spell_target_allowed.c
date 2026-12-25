@@ -15,12 +15,7 @@ int spell_target_allowed(char param_1,char param_2,int param_3,short *param_4,in
   int iVar7;
   int iVar8;
   undefined2 local_12;
-  ushort local_10;
-  ushort local_e;
-  short local_c;
-  undefined2 local_a;
-  short local_8;
-  undefined2 local_6;
+  struct __attribute__((packed)) { ushort local_10; ushort local_e; short local_c; undefined2 local_a; short local_8; undefined2 local_6; } frame_10;
 
   iVar5 = (int)param_1;
   iVar8 = -1;
@@ -34,20 +29,20 @@ int spell_target_allowed(char param_1,char param_2,int param_3,short *param_4,in
   {
     iVar6 = 1;
     iVar8 = spell_range((T_object *)0x0,param_1,(byte)param_3);
-    local_10 = game_state.tribes[iVar5].start_x;
-    local_e = game_state.tribes[iVar5].start_y;
+    frame_10.local_10 = game_state.tribes[iVar5].start_x;
+    frame_10.local_e = game_state.tribes[iVar5].start_y;
     if (param_3 == 0xc) {
-      sky_shot_start(player_tribe * 0xc65 + 0x89d1c8,&local_8);
-      local_c = local_8;
-      local_a = local_6;
-      iVar5 = calc_distance_toroidal((short *)&local_10,&local_c);
+      sky_shot_start(player_tribe * 0xc65 + 0x89d1c8,&frame_10.local_8);
+      frame_10.local_c = frame_10.local_8;
+      frame_10.local_a = frame_10.local_6;
+      iVar5 = calc_distance_toroidal((short *)&frame_10.local_10,&frame_10.local_c);
       if ((iVar8 < iVar5) ||
-         (iVar5 = calc_distance_toroidal((short *)&local_10,param_4), iVar8 < iVar5)) {
+         (iVar5 = calc_distance_toroidal((short *)&frame_10.local_10,param_4), iVar8 < iVar5)) {
         return -2;
       }
     }
     else {
-      iVar5 = calc_distance_toroidal((short *)&local_10,param_4);
+      iVar5 = calc_distance_toroidal((short *)&frame_10.local_10,param_4);
       if (iVar8 < iVar5) {
         iVar6 = -2;
       }

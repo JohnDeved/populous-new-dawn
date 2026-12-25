@@ -22,17 +22,13 @@ void building_plan_height(T_building_plan *building_plan)
   byte local_332;
   byte bStack_331;
   T_position pStack_330;
-  ushort local_328;
-  ushort uStack_326;
-  undefined2 uStack_324;
-  undefined2 uStack_322;
-  undefined2 local_320;
+  ushort frame_328[5];
 
   bVar5 = false;
   uVar1 = *(undefined1 *)((int)&building_plan->x + 1);
   uVar2 = *(undefined1 *)((int)&building_plan->y + 1);
-  local_320 = CONCAT11(uVar2,uVar1);
-  uVar8 = (&game_state.cells[0].building)[((local_320 & 0xfe) * 2 | local_320 & 0xfe00) * 2] & 0x3ff
+  frame_328[4] = CONCAT11(uVar2,uVar1);
+  uVar8 = (&game_state.cells[0].building)[((frame_328[4] & 0xfe) * 2 | frame_328[4] & 0xfe00) * 2] & 0x3ff
   ;
   if (uVar8 != 0) {
     poVar4 = object_by_id[uVar8];
@@ -70,17 +66,17 @@ LAB_004b82c4:
   pStack_330.x = pStack_330.x + (short)(((uint)psVar10->width * 0x100) / 2) * 2;
   pStack_330.y = pStack_330.y + (short)(((uint)psVar10->depth * 0x100) / 2) * 2;
   move_object((T_object *)building_plan,&pStack_330);
-  list_level_corners((ushort)building_plan->shape,building_plan->cell,(int)&local_320,
-                     (int *)&uStack_324);
+  list_level_corners((ushort)building_plan->shape,building_plan->cell,(int)&frame_328[4],
+                     (int *)&frame_328[2]);
   bVar3 = building_plan->building_model;
   if (bVar3 != 10) {
     if ((bVar3 < 0xd) || (0xe < bVar3)) {
       if ((PART(level_flags_1,1,1) & 0x40) == 0) {
-        sVar6 = average_corner_height(&local_320,CONCAT22(uStack_322,uStack_324));
+        sVar6 = average_corner_height(&frame_328[4],CONCAT22(frame_328[3],frame_328[2]));
       }
       else {
-        building_plan_outside_point(building_plan,&local_328);
-        iVar7 = calc_point_height(local_328,uStack_326);
+        building_plan_outside_point(building_plan,frame_328);
+        iVar7 = calc_point_height(frame_328[0],frame_328[1]);
         sVar6 = (short)iVar7;
       }
       psVar12 = &building_plan->height;

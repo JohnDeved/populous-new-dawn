@@ -26,17 +26,7 @@ void step_workshop(T_building *building)
   ushort local_396;
   undefined4 local_394;
   int local_390;
-  undefined4 local_38c;
-  ushort local_388;
-  ushort local_386;
-  uint local_384;
-  uint local_380;
-  int local_37c;
-  int local_378;
-  int local_374;
-  uint local_370;
-  int local_36c;
-  short local_368;
+  struct __attribute__((packed)) { undefined4 local_38c; ushort local_388; ushort local_386; uint local_384; uint local_380; int local_37c; int local_378; int local_374; uint local_370; int local_36c; short local_368; } frame_38c;
   ushort local_364;
   ushort local_360;
   short local_35c;
@@ -44,16 +34,13 @@ void step_workshop(T_building *building)
   T_position local_350;
   T_position local_348;
   T_position local_340;
-  int local_338 [6];
-  undefined1 local_320 [4];
-  ushort uStack_31c;
-  ushort local_31a [397];
+  struct __attribute__((packed)) { int local_338[6]; undefined1 local_320[4]; ushort uStack_31c; ushort local_31a[397]; } frame_338;
 
   iVar14 = 0;
-  local_378 = 0;
+  frame_38c.local_378 = 0;
   local_390 = -1;
   building->building_flags = building->building_flags & 0xffdf;
-  local_374 = 0;
+  frame_38c.local_374 = 0;
   if (building->workpiece != 0) {
     poVar8 = object_by_id[building->workpiece];
     poVar12 = (T_object *)0x0;
@@ -65,9 +52,9 @@ void step_workshop(T_building *building)
     }
   }
   if (building->inside != 0) {
-    piVar15 = local_338;
+    piVar15 = frame_338.local_338;
     puVar13 = building->occupants;
-    local_36c = 6;
+    frame_38c.local_36c = 6;
     do {
       uVar7 = *puVar13;
       if (uVar7 != 0) {
@@ -81,13 +68,13 @@ void step_workshop(T_building *building)
         }
         else {
           if (poVar12->field_0xa9 == '\0') {
-            local_378 = local_378 + 1;
+            frame_38c.local_378 = frame_38c.local_378 + 1;
             if (local_390 < 0) {
               local_390 = iVar14;
             }
           }
           else {
-            local_374 = local_374 + 1;
+            frame_38c.local_374 = frame_38c.local_374 + 1;
           }
           *piVar15 = (int)poVar12;
           piVar15 = piVar15 + 1;
@@ -95,36 +82,36 @@ void step_workshop(T_building *building)
         }
       }
       puVar13 = puVar13 + 1;
-      local_36c = local_36c + -1;
-    } while (local_36c != 0);
+      frame_38c.local_36c = frame_38c.local_36c + -1;
+    } while (frame_38c.local_36c != 0);
   }
   if (iVar14 != 0) {
     *(byte *)&building->building_flags = (byte)building->building_flags | 0x20;
     bVar16 = (unit_type_array_building[building->model].flags & 0x200) == 0;
     if (iVar14 < 2) {
-      if ((*(char *)(local_338[0] + 0xa9) == '\0') &&
-         (local_390 = 0, 0x4f < *(short *)(local_338[0] + 0x70))) {
-        *(undefined1 *)(local_338[0] + 0xa8) = 0x1f;
-        *(byte *)(local_338[0] + 0x76) = *(byte *)(local_338[0] + 0x76) | 0x10;
+      if ((*(char *)(frame_338.local_338[0] + 0xa9) == '\0') &&
+         (local_390 = 0, 0x4f < *(short *)(frame_338.local_338[0] + 0x70))) {
+        *(undefined1 *)(frame_338.local_338[0] + 0xa8) = 0x1f;
+        *(byte *)(frame_338.local_338[0] + 0x76) = *(byte *)(frame_338.local_338[0] + 0x76) | 0x10;
       }
     }
     else {
-      if (local_374 < (iVar14 + 1) / 2) {
-        iVar14 = local_338[local_390];
+      if (frame_38c.local_374 < (iVar14 + 1) / 2) {
+        iVar14 = frame_338.local_338[local_390];
         *(undefined1 *)(iVar14 + 0xa8) = 0x1f;
         pbVar1 = (byte *)(iVar14 + 0x76);
         *pbVar1 = *pbVar1 | 0x10;
       }
-      if (((local_378 != 0) && (building->progress != 0)) && (building->workpiece == 0)) {
+      if (((frame_38c.local_378 != 0) && (building->progress != 0)) && (building->workpiece == 0)) {
         switch(building->model) {
         case 0xd:
         case 0xe:
-          local_368 = 0x200;
+          frame_38c.local_368 = 0x200;
           local_364 = building->angle & 0x7ff;
           break;
         case 0xf:
         case 0x10:
-          local_368 = 0x500;
+          frame_38c.local_368 = 0x500;
           local_364 = building->angle - 0x200 & 0x7ff;
         }
         sVar2 = objs0_mem[(short)building->sprite].shapes
@@ -135,9 +122,9 @@ void step_workshop(T_building *building)
         local_348.x = ((short)shapes[sVar2].inside_x + (ushort)shapes[sVar2].origin_x * -4) * 0x40 +
                       building->anchor_x;
         local_348.height = 0;
-        move_by_angle(&local_348,local_364,local_368);
-        local_388 = local_348.x;
-        local_386 = local_348.y;
+        move_by_angle(&local_348,local_364,frame_38c.local_368);
+        frame_38c.local_388 = local_348.x;
+        frame_38c.local_386 = local_348.y;
         local_358.y = local_348.y;
         local_358.height = 0;
         local_358.x = local_348.x;
@@ -169,10 +156,10 @@ void step_workshop(T_building *building)
            CONCAT11(PART(local_394,1,1) - shapes[iVar9].origin_y,
                     (char)local_394 - shapes[iVar9].origin_x);
       local_394 = CONCAT22(uVar7,(undefined2)local_394) & 0xfefeffff;
-      shape_cells(iVar9,local_394,local_320,&local_37c);
+      shape_cells(iVar9,local_394,frame_338.local_320,&frame_38c.local_37c);
       bVar4 = false;
-      if (0 < local_37c) {
-        puVar13 = local_31a;
+      if (0 < frame_38c.local_37c) {
+        puVar13 = frame_338.local_31a;
         do {
           if ((*puVar13 & 0x10) != 0) {
             bVar4 = true;
@@ -180,7 +167,7 @@ void step_workshop(T_building *building)
           }
           puVar13 = puVar13 + 4;
           iVar14 = iVar14 + 1;
-        } while (iVar14 < local_37c);
+        } while (iVar14 < frame_38c.local_37c);
       }
       if (bVar4) {
         building->progress = 0;
@@ -210,16 +197,16 @@ void step_workshop(T_building *building)
           local_358.height = 0;
         }
         else {
-          local_396 = (&uStack_31c)[iVar14 * 4] & 0xfefe;
-          local_358.x = (((&uStack_31c)[iVar14 * 4] & 0xfe) + 1) * 0x100;
+          local_396 = (&frame_338.uStack_31c)[iVar14 * 4] & 0xfefe;
+          local_358.x = (((&frame_338.uStack_31c)[iVar14 * 4] & 0xfe) + 1) * 0x100;
           local_358.y = ((local_396 >> 8) + 1) * 0x100;
           iVar14 = calc_point_height(local_358.x,local_358.y);
           local_358.height = (short)iVar14;
         }
-        local_388 = local_358.x;
-        local_386 = local_358.y;
-        clear_dock_ground_flag(building,(int)&local_388);
-        ppVar11 = (T_person *)local_338[local_390];
+        frame_38c.local_388 = local_358.x;
+        frame_38c.local_386 = local_358.y;
+        clear_dock_ground_flag(building,(int)&frame_38c.local_388);
+        ppVar11 = (T_person *)frame_338.local_338[local_390];
         *(undefined4 *)creation_args_top = 1;
         *(undefined4 *)&creation_args_top->field_0x4 = 0;
         creation_args_top->unit_ptr = (T_object *)0x0;
@@ -273,29 +260,29 @@ void step_workshop(T_building *building)
             uVar10 = game_state.random * 0x24a1 + 0x24df;
             uVar3 = uVar10 >> 0xd;
             game_state.random = uVar3 | uVar10 * 0x80000;
-            local_380 = game_state.random;
+            frame_38c.local_380 = game_state.random;
             move_by_angle(&local_350,(ushort)uVar3 & 0x7ff,0xc00);
-            PART(local_38c,0,2) = local_350.x;
-            PART(local_38c,2,2) = local_350.y;
-            find_vehicle_landing((T_object *)vehicle,&local_38c,&local_384,0);
+            PART(frame_38c.local_38c,0,2) = local_350.x;
+            PART(frame_38c.local_38c,2,2) = local_350.y;
+            find_vehicle_landing((T_object *)vehicle,&frame_38c.local_38c,&frame_38c.local_384,0);
           }
           else {
             cVar5 = find_vehicle_landing
-                              ((T_object *)vehicle,(uint *)&vehicle->x,&local_384,(int)ppVar11);
+                              ((T_object *)vehicle,(uint *)&vehicle->x,&frame_38c.local_384,(int)ppVar11);
             if (cVar5 == '\0') {
               local_350.y = local_358.y;
               local_350.x = local_358.x;
               local_350.height = local_358.height;
               move_by_angle(&local_350,building->angle,0xc00);
-              PART(local_38c,0,2) = local_350.x;
-              PART(local_38c,2,2) = local_350.y;
-              find_boat_landing(vehicle,&local_38c,&local_384);
+              PART(frame_38c.local_38c,0,2) = local_350.x;
+              PART(frame_38c.local_38c,2,2) = local_350.y;
+              find_boat_landing(vehicle,&frame_38c.local_38c,&frame_38c.local_384);
             }
           }
           uVar7 = allocate_person_order();
           if (uVar7 != 0) {
-            local_370 = local_384;
-            fill_order(uVar7,3,&local_370,0x20);
+            frame_38c.local_370 = frame_38c.local_384;
+            fill_order(uVar7,3,&frame_38c.local_370,0x20);
             clear_person_orders(ppVar11);
             attach_person_order(ppVar11,uVar7,ppVar11->order_cursor);
             ppVar11->flags2 = ppVar11->flags2 | 0x10;

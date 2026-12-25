@@ -10,15 +10,14 @@ void script_recall_guards(T_tribe *param_1,T_tribe_spscr *param_2)
   uint second_cell;
   int iVar2;
   ushort local_6;
-  short local_4;
-  ushort local_2;
+  struct __attribute__((packed)) { short local_4; ushort local_2; } place_4;
 
   param_2->code_position = param_2->code_position + 1;
-  local_2 = computer_base_cell(param_1);
-  local_6 = local_2 & 0xfffe;
-  local_4 = local_6 << 8;
+  place_4.local_2 = computer_base_cell(param_1);
+  local_6 = place_4.local_2 & 0xfffe;
+  place_4.local_4 = local_6 << 8;
   iVar2 = 4;
-  local_2 = local_2 & 0xfe00;
+  place_4.local_2 = place_4.local_2 & 0xfe00;
   do {
     uVar1 = script_read_value(param_1,param_2,&param_2->field_base[*param_2->code_position].kind);
     param_2->code_position = param_2->code_position + 1;
@@ -30,7 +29,7 @@ void script_recall_guards(T_tribe *param_1,T_tribe_spscr *param_2)
         }
         recall_marker_guards
                   (param_1,(uint)level_header.markers[(char)param_1->guard_entries[uVar1 * 8]],
-                   second_cell,(uint *)&local_4);
+                   second_cell,(uint *)&place_4.local_4);
       }
     }
     iVar2 = iVar2 + -1;

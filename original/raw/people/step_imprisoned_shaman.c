@@ -32,9 +32,7 @@ byte step_imprisoned_shaman(T_person *person)
   uint uVar18;
   T_object *poVar20;
   ushort local_26;
-  undefined4 local_24;
-  uint local_20;
-  uint local_1c;
+  struct __attribute__((packed)) { undefined4 local_24; uint local_20; uint local_1c; } frame_24;
   uint local_14;
   uint local_10;
   T_position local_8;
@@ -111,11 +109,11 @@ byte step_imprisoned_shaman(T_person *person)
         if (cVar10 != '\0') {
           uVar1 = poVar20->x;
           uVar5 = poVar20->y;
-          PART(local_24,0,2) = (uVar1 & 0xfe00) + 0x100;
-          PART(local_24,2,2) = (uVar5 & 0xfe00) + 0x100;
+          PART(frame_24.local_24,0,2) = (uVar1 & 0xfe00) + 0x100;
+          PART(frame_24.local_24,2,2) = (uVar5 & 0xfe00) + 0x100;
           if (cVar10 == '\x01') {
-            uVar18 = (uint)(ushort)((ushort)local_24 - person->x);
-            uVar16 = (uint)(ushort)(PART(local_24,2,2) - person->y);
+            uVar18 = (uint)(ushort)((ushort)frame_24.local_24 - person->x);
+            uVar16 = (uint)(ushort)(PART(frame_24.local_24,2,2) - person->y);
             if (0x7fff < uVar18) {
               uVar18 = uVar18 - 0x10000;
             }
@@ -132,12 +130,12 @@ byte step_imprisoned_shaman(T_person *person)
             local_14 = uVar18;
           }
           local_8.height = 0;
-          local_8.x = (ushort)local_24;
-          local_8.y = PART(local_24,2,2);
+          local_8.x = (ushort)frame_24.local_24;
+          local_8.y = PART(frame_24.local_24,2,2);
           move_by_angle(&local_8,(ushort)uVar18 & 0x7ff,
                         unit_type_array_building[0x13].workshop_radius);
-          local_24 = CONCAT22(local_8.y,local_8.x);
-          set_direct_person_destination(person,&local_24);
+          frame_24.local_24 = CONCAT22(local_8.y,local_8.x);
+          set_direct_person_destination(person,&frame_24.local_24);
           uVar19 = extraout_var;
         }
         sVar14 = person->timer + -1;
@@ -178,23 +176,23 @@ byte step_imprisoned_shaman(T_person *person)
           person->flags2 = person->flags2 & 0xbfffffff;
           uVar2 = poVar20->x;
           uVar6 = poVar20->y;
-          PART(local_24,0,2) = (uVar2 & 0xfe00) + 0x100;
-          PART(local_24,2,2) = (uVar6 & 0xfe00) + 0x100;
+          PART(frame_24.local_24,0,2) = (uVar2 & 0xfe00) + 0x100;
+          PART(frame_24.local_24,2,2) = (uVar6 & 0xfe00) + 0x100;
           draw_walk_speed(person);
           set_person_animation_row(person,(-(uint)(person->cargo == 0) & 0xfffffffc) + 5);
           iVar17 = person->speed * 0xd;
-          local_8.y = PART(local_24,2,2);
+          local_8.y = PART(frame_24.local_24,2,2);
           person->speed = (short)((int)(iVar17 + (iVar17 >> 0x1f & 7U)) >> 3);
-          local_8.x = (ushort)local_24;
+          local_8.x = (ushort)frame_24.local_24;
           local_8.height = 0;
           uVar16 = game_state.random * 0x24a1 + 0x24df;
           uVar18 = uVar16 >> 0xd;
           game_state.random = uVar18 | uVar16 * 0x80000;
-          local_1c = game_state.random;
+          frame_24.local_1c = game_state.random;
           move_by_angle(&local_8,(ushort)((uVar18 & 3) << 9),
                         unit_type_array_building[0x13].site_radius);
-          local_24 = CONCAT22(local_8.y,local_8.x);
-          set_direct_person_destination(person,&local_24);
+          frame_24.local_24 = CONCAT22(local_8.y,local_8.x);
+          set_direct_person_destination(person,&frame_24.local_24);
         }
         uVar16 = (int)(short)person->goal_x - (int)(short)person->x;
         uVar18 = (int)uVar16 >> 0x1f;
@@ -213,7 +211,7 @@ byte step_imprisoned_shaman(T_person *person)
           sVar14 = (uVar3 & 0xfe00) + 0x100;
           sVar12 = (uVar7 & 0xfe00) + 0x100;
           uVar18 = (uint)(ushort)(person->x - sVar14);
-          local_24 = CONCAT22(sVar12,sVar14);
+          frame_24.local_24 = CONCAT22(sVar12,sVar14);
           uVar16 = (uint)(ushort)(person->y - sVar12);
           if (0x7fff < uVar18) {
             uVar18 = uVar18 - 0x10000;
@@ -240,19 +238,19 @@ byte step_imprisoned_shaman(T_person *person)
         draw_walk_speed(person);
         set_person_animation_row(person,(-(uint)(person->cargo == 0) & 0xfffffffc) + 5);
         local_26 = person->target & 0xfefe;
-        local_24 = CONCAT22(((local_26 >> 8) + 1) * 0x100,((person->target & 0xfe) + 1) * 0x100);
-        local_20 = local_24;
-        iVar17 = cell_at_point(&local_20);
+        frame_24.local_24 = CONCAT22(((local_26 >> 8) + 1) * 0x100,((person->target & 0xfe) + 1) * 0x100);
+        frame_24.local_20 = frame_24.local_24;
+        iVar17 = cell_at_point(&frame_24.local_20);
         if ((*(byte *)(iVar17 + 1) & 2) != 0) {
           building_outside_point
-                    ((T_building *)object_by_id[*(ushort *)(iVar17 + 8) & 0x3ff],(short *)&local_20);
+                    ((T_building *)object_by_id[*(ushort *)(iVar17 + 8) & 0x3ff],(short *)&frame_24.local_20);
         }
-        person->anchor_x = (undefined2)local_20;
-        person->anchor_y = PART(local_20,2,2);
+        person->anchor_x = (undefined2)frame_24.local_20;
+        person->anchor_y = PART(frame_24.local_20,2,2);
         center_in_cell(&person->anchor_x);
         person->resting_slot = person->resting_slot & 0xf0;
         person->resting_slot = 0;
-        set_direct_person_destination(person,&local_24);
+        set_direct_person_destination(person,&frame_24.local_24);
       }
       cVar10 = points_within_box(&person->x,0x38,&person->goal_x,0x38);
       if (cVar10 != '\0') {

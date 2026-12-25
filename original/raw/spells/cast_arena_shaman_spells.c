@@ -17,8 +17,7 @@ void cast_arena_shaman_spells(int param_1)
   int iVar9;
   int local_2c;
   int local_28;
-  int local_20 [4];
-  int aiStack_10 [4];
+  struct __attribute__((packed)) { int local_20[4]; int aiStack_10[4]; } frame_20;
 
   local_2c = -1;
   local_28 = -1;
@@ -38,10 +37,10 @@ void cast_arena_shaman_spells(int param_1)
         cVar1 = is_tribe_out(iVar6);
         iVar9 = iVar5;
         if ((cVar1 == '\0') && (*(int *)(iVar8 + 0x89d) != 0)) {
-          *(int *)((int)local_20 + iVar5) = *(int *)(iVar8 + 0x89d);
+          *(int *)((int)frame_20.local_20 + iVar5) = *(int *)(iVar8 + 0x89d);
           iVar9 = iVar5 + 4;
           iVar7 = iVar7 + 1;
-          *(undefined4 *)((int)aiStack_10 + iVar5) = *(undefined4 *)(iVar8 + 0x91d);
+          *(undefined4 *)((int)frame_20.aiStack_10 + iVar5) = *(undefined4 *)(iVar8 + 0x91d);
         }
         iVar6 = iVar6 + 1;
         iVar8 = iVar8 + 0xc65;
@@ -53,14 +52,14 @@ void cast_arena_shaman_spells(int param_1)
         iVar8 = 0;
         iVar6 = iVar7;
         do {
-          iVar5 = *(int *)((int)local_20 + iVar8);
-          if (*(int *)((int)aiStack_10 + iVar8) < 2) {
+          iVar5 = *(int *)((int)frame_20.local_20 + iVar8);
+          if (*(int *)((int)frame_20.aiStack_10 + iVar8) < 2) {
             *(undefined1 *)(iVar5 + 0xa5) = 0;
           }
           else {
             *(undefined1 *)(iVar5 + 0xa5) = 100;
           }
-          iVar5 = *(int *)((int)local_20 + iVar8);
+          iVar5 = *(int *)((int)frame_20.local_20 + iVar8);
           if (*(char *)(iVar5 + 0xa5) == '\0') {
             if ((*(byte *)(iVar5 + 0x15) & 0x80) != 0) {
               *(undefined2 *)(iVar5 + 0x6e) = 1;
@@ -85,8 +84,8 @@ LAB_0047872e:
       iVar6 = 2000;
       if (0 < iVar7) {
         do {
-          if (aiStack_10[iVar8] < iVar6) {
-            iVar6 = aiStack_10[iVar8];
+          if (frame_20.aiStack_10[iVar8] < iVar6) {
+            iVar6 = frame_20.aiStack_10[iVar8];
             local_2c = iVar8;
           }
           iVar8 = iVar8 + 1;
@@ -106,7 +105,7 @@ LAB_0047872e:
       }
       local_28 = iVar6;
       if ((-1 < local_28) && (-1 < local_2c)) {
-        iVar6 = local_20[local_2c];
+        iVar6 = frame_20.local_20[local_2c];
         uVar4 = *(uint *)(iVar6 + 0x14);
         *(undefined4 *)creation_args_top = 0;
         *(uint *)&creation_args_top->field_0x4 = (uint)*(ushort *)(iVar6 + 0x24);
@@ -115,7 +114,7 @@ LAB_0047872e:
         *(undefined4 *)&creation_args_top->field_0x10 = 0;
         creation_args_top = creation_args_top + 1;
         has_creation_args = 1;
-        create_object(0xb,((uVar4 & 0x20000) == 0) + 2,*(byte *)(local_20[local_28] + 0x2f),
+        create_object(0xb,((uVar4 & 0x20000) == 0) + 2,*(byte *)(frame_20.local_20[local_28] + 0x2f),
                       (T_position *)(iVar6 + 0x3d));
       }
     }

@@ -58,29 +58,7 @@ void step_attack_task(T_tribe *param_3,int param_4)
   undefined2 local_a4;
   byte bStack_a2;
   byte bStack_a1;
-  ushort local_a0;
-  undefined2 uStack_9e;
-  T_object *local_9c;
-  uint local_98;
-  int local_94;
-  uint local_90;
-  int local_8c;
-  undefined4 local_88;
-  undefined4 local_84;
-  T_person *local_80;
-  int local_7c;
-  byte *local_78;
-  uint local_74;
-  uint local_70;
-  T_person *local_6c;
-  int local_68;
-  int local_64;
-  int local_60;
-  int local_5c;
-  int local_58;
-  int local_54;
-  uint local_50 [10];
-  int local_28 [10];
+  struct __attribute__((packed)) { ushort local_a0; undefined2 uStack_9e; T_object * local_9c; uint local_98; int local_94; uint local_90; int local_8c; undefined4 local_88; undefined4 local_84; T_person * local_80; int local_7c; byte * local_78; uint local_74; uint local_70; T_person * local_6c; int local_68; int local_64; int local_60; int local_5c; int local_58; int local_54; uint local_50[10]; int local_28[10]; } frame_a0;
 
   uVar7 = 0;
   task = param_3->tasks + param_4;
@@ -88,35 +66,35 @@ void step_attack_task(T_tribe *param_3,int param_4)
     step_vehicle_attack(param_3,param_4);
     return;
   }
-  local_9c = (T_object *)0x0;
+  frame_a0.local_9c = (T_object *)0x0;
   uVar8 = (ushort)task->target;
   if (((uVar8 != 0) && (poVar9 = object_by_id[uVar8], (poVar9->flags2 & 1) == 0)) &&
      (poVar9->class != 0)) {
-    local_9c = poVar9;
+    frame_a0.local_9c = poVar9;
   }
   if ((5 < task->phase) && (ppVar12 = param_3->people, ppVar12 != (T_person *)0x0)) {
-    local_90 = param_4 + 1;
+    frame_a0.local_90 = param_4 + 1;
 LAB_004cb498:
-    bVar4 = is_person_in_task((T_building *)ppVar12,local_90);
+    bVar4 = is_person_in_task((T_building *)ppVar12,frame_a0.local_90);
     uVar7 = extraout_var_14;
     if ((CONCAT31(extraout_var,bVar4) == 0) || (ppVar12->state != 0x17)) goto LAB_004cb4b0;
     ppVar16 = param_3->people;
-    local_80 = (T_person *)0x0;
-    local_6c = (T_person *)0x0;
+    frame_a0.local_80 = (T_person *)0x0;
+    frame_a0.local_6c = (T_person *)0x0;
     for (; ppVar16 != (T_person *)0x0; ppVar16 = (T_person *)ppVar16->next_in_list) {
-      bVar4 = is_person_in_task((T_building *)ppVar16,local_90);
-      ppVar3 = local_80;
+      bVar4 = is_person_in_task((T_building *)ppVar16,frame_a0.local_90);
+      ppVar3 = frame_a0.local_80;
       if (((CONCAT31(extraout_var_00,bVar4) != 0) && (ppVar3 = ppVar16, ppVar16->model != 4)) &&
-         (ppVar3 = local_80, ppVar16->model == 7)) {
-        local_6c = ppVar16;
+         (ppVar3 = frame_a0.local_80, ppVar16->model == 7)) {
+        frame_a0.local_6c = ppVar16;
       }
-      local_80 = ppVar3;
+      frame_a0.local_80 = ppVar3;
       uVar7 = extraout_var_15;
     }
-    if ((local_80 != (T_person *)0x0) || (local_6c != (T_person *)0x0)) {
-      ppVar16 = local_80;
-      if (local_80 == (T_person *)0x0) {
-        ppVar16 = local_6c;
+    if ((frame_a0.local_80 != (T_person *)0x0) || (frame_a0.local_6c != (T_person *)0x0)) {
+      ppVar16 = frame_a0.local_80;
+      if (frame_a0.local_80 == (T_person *)0x0) {
+        ppVar16 = frame_a0.local_6c;
       }
       bVar4 = (byte)(ppVar12->x >> 8);
       bStack_a2 = bVar4 & 0xfe;
@@ -194,7 +172,7 @@ LAB_004cb549:
         , iVar15 != 0)) &&
        (*(short *)&task->elapsed = (short)task->elapsed + (short)iVar15, 0 < iVar15)) {
       puVar18 = selected_people + 1;
-      local_54 = iVar15;
+      frame_a0.local_54 = iVar15;
       do {
         poVar9 = object_by_id[*puVar18];
         poVar9->flags4 = poVar9->flags4 & 0xffffffbf;
@@ -205,8 +183,8 @@ LAB_004cb549:
           init_object_state(poVar9);
         }
         puVar18 = puVar18 + 2;
-        local_54 = local_54 + -1;
-      } while (local_54 != 0);
+        frame_a0.local_54 = frame_a0.local_54 + -1;
+      } while (frame_a0.local_54 != 0);
     }
     if (task->field_0x25 == '\a') {
       iVar15 = task->requested - (int)(short)task->elapsed;
@@ -217,7 +195,7 @@ LAB_004cb549:
                                selected_people), iVar15 != 0)) &&
          (*(short *)&task->elapsed = (short)task->elapsed + (short)iVar15, 0 < iVar15)) {
         puVar18 = selected_people + 1;
-        local_58 = iVar15;
+        frame_a0.local_58 = iVar15;
         do {
           poVar9 = object_by_id[*puVar18];
           if ((poVar9->flags2 & 0x100000) == 0) {
@@ -228,8 +206,8 @@ LAB_004cb549:
           }
           poVar9->flags4 = poVar9->flags4 & 0xffffffbf;
           puVar18 = puVar18 + 2;
-          local_58 = local_58 + -1;
-        } while (local_58 != 0);
+          frame_a0.local_58 = frame_a0.local_58 + -1;
+        } while (frame_a0.local_58 != 0);
       }
       if ((short)task->elapsed == 0) {
         set_attack_result(param_3,(uint)*(ushort *)&task->field_0x18,4);
@@ -266,7 +244,7 @@ LAB_004cb549:
     task->selected = 0;
     return;
   case 6:
-    wait_for_attack_group(param_3,task,param_4,local_28,local_50,0x17,1);
+    wait_for_attack_group(param_3,task,param_4,frame_a0.local_28,frame_a0.local_50,0x17,1);
     return;
   case 7:
     sVar1 = *(short *)((int)&task->elapsed + 2);
@@ -333,7 +311,7 @@ LAB_004cb549:
           ppVar12 = (T_person *)ppVar12->next_in_list;
         } while (ppVar12 != (T_person *)0x0);
       }
-      if (((local_9c == (T_object *)0x0) || (local_9c->class != 1)) || (local_9c->model != 7)) {
+      if (((frame_a0.local_9c == (T_object *)0x0) || (frame_a0.local_9c->class != 1)) || (frame_a0.local_9c->model != 7)) {
         uVar8 = *(ushort *)((int)&task->elapsed + 2);
         if (uVar8 != 0xffff) {
           stage_order(param_3,3,0,uVar8);
@@ -344,7 +322,7 @@ LAB_004cb549:
         task->phase = 10;
       }
       else {
-        stage_order(param_3,0x1c,CONCAT22(uVar7,local_9c->id),0);
+        stage_order(param_3,0x1c,CONCAT22(uVar7,frame_a0.local_9c->id),0);
         task->phase = 0x11;
       }
       release_selection(param_3,(int)task);
@@ -352,7 +330,7 @@ LAB_004cb549:
       release_people_in_state(param_3,0xe);
       return;
     }
-    if (((local_9c != (T_object *)0x0) && (local_9c->class == 1)) && (local_9c->model == 7)) {
+    if (((frame_a0.local_9c != (T_object *)0x0) && (frame_a0.local_9c->class == 1)) && (frame_a0.local_9c->model == 7)) {
       ppVar12 = param_3->people;
       if (ppVar12 != (T_person *)0x0) {
         do {
@@ -369,7 +347,7 @@ LAB_004cb549:
           ppVar12 = (T_person *)ppVar12->next_in_list;
         } while (ppVar12 != (T_person *)0x0);
       }
-      stage_order(param_3,0x1c,CONCAT22(uVar7,local_9c->id),0);
+      stage_order(param_3,0x1c,CONCAT22(uVar7,frame_a0.local_9c->id),0);
       task->phase = 0x11;
       return;
     }
@@ -377,29 +355,29 @@ LAB_004cb549:
     return;
   case 10:
     bVar2 = true;
-    local_94 = 0;
-    local_60 = 1;
-    local_64 = 0;
+    frame_a0.local_94 = 0;
+    frame_a0.local_60 = 1;
+    frame_a0.local_64 = 0;
     iVar15 = count_active_tasks(param_3);
     task->selected = task->selected + iVar15;
     uVar13 = (uint)game_state.computer_attributes[param_3->index][0x27];
     if (uVar13 == 0) {
       uVar13 = 0x14;
     }
-    local_5c = uVar13 * uVar13;
+    frame_a0.local_5c = uVar13 * uVar13;
     ppVar12 = param_3->people;
     if (ppVar12 != (T_person *)0x0) {
-      local_90 = param_4 + 1;
+      frame_a0.local_90 = param_4 + 1;
 LAB_004cbc20:
-      bVar4 = is_person_in_task((T_building *)ppVar12,local_90);
+      bVar4 = is_person_in_task((T_building *)ppVar12,frame_a0.local_90);
       if (CONCAT31(extraout_var_04,bVar4) == 0) goto LAB_004cbe43;
       if ((bVar2) && ((task->remaining & 3) == 0)) {
-        puVar19 = local_50;
+        puVar19 = frame_a0.local_50;
         for (iVar15 = 10; iVar15 != 0; iVar15 = iVar15 + -1) {
           *puVar19 = 0;
           puVar19 = puVar19 + 1;
         }
-        piVar20 = local_28;
+        piVar20 = frame_a0.local_28;
         for (iVar15 = 10; iVar15 != 0; iVar15 = iVar15 + -1) {
           *piVar20 = 0;
           piVar20 = piVar20 + 1;
@@ -408,8 +386,8 @@ LAB_004cbc20:
         collect_nearby_targets
                   (param_3,CONCAT22(local_a4,CONCAT11((char)(ppVar12->y >> 8),
                                                       (char)(ppVar12->x >> 8))) & 0xfffffefe,
-                   local_50,local_28,10,7);
-        aim_attack_at_building(task,local_50);
+                   frame_a0.local_50,frame_a0.local_28,10,7);
+        aim_attack_at_building(task,frame_a0.local_50);
       }
       if (((ppVar12->state == 0x19) || (ppVar12->state == 0x1d)) ||
          ((ppVar12->flags2 & 0x80000) != 0)) {
@@ -437,37 +415,37 @@ LAB_004cbd29:
           ppVar12->state = local_bd;
           init_object_state((T_object *)ppVar12);
         }
-        PART(local_84,0,2) = ppVar12->x;
-        PART(local_84,2,2) = ppVar12->y;
-        uVar8 = CONCAT11((char)((ushort)PART(local_84,2,2) >> 8),
-                         (char)((ushort)(undefined2)local_84 >> 8));
+        PART(frame_a0.local_84,0,2) = ppVar12->x;
+        PART(frame_a0.local_84,2,2) = ppVar12->y;
+        uVar8 = CONCAT11((char)((ushort)PART(frame_a0.local_84,2,2) >> 8),
+                         (char)((ushort)(undefined2)frame_a0.local_84 >> 8));
         local_ac = (uint)uVar8 << 0x10;
         uVar13 = (uVar8 & 0xfe) * 2 | uVar8 & 0xfe00;
         if ((*(byte *)((int)&game_state.cells[0].flags + uVar13 * 4 + 1) & 2) != 0) {
           building_outside_point
                     ((T_building *)object_by_id[(&game_state.cells[0].building)[uVar13 * 2] & 0x3ff],
-                     (short *)&local_84);
+                     (short *)&frame_a0.local_84);
         }
-        local_64 = 1;
-        ppVar12->anchor_x = (undefined2)local_84;
-        ppVar12->anchor_y = PART(local_84,2,2);
-        ppVar12->anchor_x = ((ushort)local_84 & 0xfe00) + 0x100;
+        frame_a0.local_64 = 1;
+        ppVar12->anchor_x = (undefined2)frame_a0.local_84;
+        ppVar12->anchor_y = PART(frame_a0.local_84,2,2);
+        ppVar12->anchor_x = ((ushort)frame_a0.local_84 & 0xfe00) + 0x100;
         ppVar12->anchor_y = (ppVar12->anchor_y & 0xfe00) + 0x100;
         ppVar12->resting_slot = ppVar12->resting_slot & 0xf0;
         ppVar12->resting_slot = 0;
         goto LAB_004cbe43;
       }
-      local_60 = 0;
+      frame_a0.local_60 = 0;
       local_ac = CONCAT31(((B3 *)((uint8_t *)&(local_ac) + 1))->v,(char)(ppVar12->x >> 8)) & 0xfffffffe;
       local_ac = CONCAT22(PART(local_ac,2,2),CONCAT11((char)(ppVar12->y >> 8),(undefined1)local_ac)) &
                  0xfffffeff;
-      uStack_9e = (undefined2)local_ac;
+      frame_a0.uStack_9e = (undefined2)local_ac;
       iVar15 = cell_distance_squared(*(undefined2 *)&task->field_0x10,local_ac);
-      if (local_5c < iVar15) goto LAB_004cbe43;
-      *(undefined2 *)&task->field_0x12 = uStack_9e;
+      if (frame_a0.local_5c < iVar15) goto LAB_004cbe43;
+      *(undefined2 *)&task->field_0x12 = frame_a0.uStack_9e;
       for (ppVar16 = param_3->people; ppVar16 != (T_person *)0x0;
           ppVar16 = (T_person *)ppVar16->next_in_list) {
-        bVar4 = is_person_in_task((T_building *)ppVar16,local_90);
+        bVar4 = is_person_in_task((T_building *)ppVar16,frame_a0.local_90);
         if (CONCAT31(extraout_var_05,bVar4) != 0) {
           clear_person_orders(ppVar16);
           if ((ppVar16->flags2 & 0x100000) == 0) {
@@ -476,29 +454,29 @@ LAB_004cbd29:
             ppVar16->state = 0x13;
             init_object_state((T_object *)ppVar16);
           }
-          PART(local_88,0,2) = ppVar12->x;
-          PART(local_88,2,2) = ppVar12->y;
-          local_ae = CONCAT11((char)((ushort)PART(local_88,2,2) >> 8),
-                              (char)((ushort)(undefined2)local_88 >> 8));
+          PART(frame_a0.local_88,0,2) = ppVar12->x;
+          PART(frame_a0.local_88,2,2) = ppVar12->y;
+          local_ae = CONCAT11((char)((ushort)PART(frame_a0.local_88,2,2) >> 8),
+                              (char)((ushort)(undefined2)frame_a0.local_88 >> 8));
           uVar13 = (local_ae & 0xfe) * 2 | local_ae & 0xfe00;
           if ((*(byte *)((int)&game_state.cells[0].flags + uVar13 * 4 + 1) & 2) != 0) {
             building_outside_point
                       ((T_building *)object_by_id[(&game_state.cells[0].building)[uVar13 * 2] & 0x3ff]
-                       ,(short *)&local_88);
+                       ,(short *)&frame_a0.local_88);
           }
-          ppVar16->anchor_x = (undefined2)local_88;
-          ppVar16->anchor_y = PART(local_88,2,2);
-          ppVar16->anchor_x = ((ushort)local_88 & 0xfe00) + 0x100;
+          ppVar16->anchor_x = (undefined2)frame_a0.local_88;
+          ppVar16->anchor_y = PART(frame_a0.local_88,2,2);
+          ppVar16->anchor_x = ((ushort)frame_a0.local_88 & 0xfe00) + 0x100;
           ppVar16->anchor_y = (ppVar16->anchor_y & 0xfe00) + 0x100;
           ppVar16->resting_slot = ppVar16->resting_slot & 0xf0;
           ppVar16->resting_slot = 0;
         }
       }
-      local_94 = 1;
+      frame_a0.local_94 = 1;
     }
 LAB_004cbe4e:
-    if (local_60 != 0) {
-      if (local_64 == 1) {
+    if (frame_a0.local_60 != 0) {
+      if (frame_a0.local_64 == 1) {
         set_attack_result(param_3,(uint)*(ushort *)&task->field_0x18,7);
         task->phase = 0x17;
         return;
@@ -507,7 +485,7 @@ LAB_004cbe4e:
       task->phase = 0x17;
       return;
     }
-    if (local_94 != 0) {
+    if (frame_a0.local_94 != 0) {
       task->phase = 0xb;
     }
     if (0x708 < task->selected) {
@@ -553,37 +531,37 @@ LAB_004cbe4e:
     task->phase = 0x10;
     return;
   case 0x10:
-    puVar19 = local_50;
+    puVar19 = frame_a0.local_50;
     for (iVar15 = 10; iVar15 != 0; iVar15 = iVar15 + -1) {
       *puVar19 = 0;
       puVar19 = puVar19 + 1;
     }
-    piVar20 = local_28;
+    piVar20 = frame_a0.local_28;
     for (iVar15 = 10; iVar15 != 0; iVar15 = iVar15 + -1) {
       *piVar20 = 0;
       piVar20 = piVar20 + 1;
     }
     collect_nearby_targets
-              (param_3,CONCAT22(uVar7,*(undefined2 *)&task->field_0x10),local_50,local_28,10,7);
-    iVar15 = control_attack_group(param_3,(int)task,param_4 + 1U,(int *)local_50,local_28,local_9c);
+              (param_3,CONCAT22(uVar7,*(undefined2 *)&task->field_0x10),frame_a0.local_50,frame_a0.local_28,10,7);
+    iVar15 = control_attack_group(param_3,(int)task,param_4 + 1U,(int *)frame_a0.local_50,frame_a0.local_28,frame_a0.local_9c);
     if (iVar15 == 0) {
       set_attack_result(param_3,(uint)*(ushort *)&task->field_0x18,0x33);
       task->phase = 0x17;
       return;
     }
-    if ((local_50[0] == 0) && (local_28[0] == 0)) {
+    if ((frame_a0.local_50[0] == 0) && (frame_a0.local_28[0] == 0)) {
       uVar10 = game_state.random * 0x24a1 + 0x24df;
       uVar13 = uVar10 >> 0xd;
-      local_70 = uVar13 | uVar10 * 0x80000;
+      frame_a0.local_70 = uVar13 | uVar10 * 0x80000;
       PART(local_bc,0,1) = (char)*(undefined2 *)&task->field_0x1a;
-      uVar11 = local_70 * 0x24a1 + 0x24df;
+      uVar11 = frame_a0.local_70 * 0x24a1 + 0x24df;
       uVar10 = uVar11 >> 0xd;
-      local_74 = uVar10 | uVar11 * 0x80000;
+      frame_a0.local_74 = uVar10 | uVar11 * 0x80000;
       PART(local_bc,1,1) = (char)((ushort)*(undefined2 *)&task->field_0x1a >> 8);
       PART(local_bc,0,2) =
            CONCAT11(PART(local_bc,1,1) + (((byte)uVar10 & 0x3f) - 0x20),
                     (char)local_bc + (((byte)uVar13 & 0x3f) - 0x20));
-      game_state.random = local_74;
+      game_state.random = frame_a0.local_74;
       *(undefined2 *)&task->field_0x10 = (undefined2)local_bc;
       task->field_0x2e = task->field_0x2e + '\x01';
     }
@@ -593,11 +571,11 @@ LAB_004cbe4e:
       uVar8 = computer_base_cell(param_3);
       local_b4 = uVar8 & 0xfffe;
       ppVar12 = param_3->people;
-      local_98 = CONCAT22(uVar8,local_b4 << 8) & 0xfe00ffff;
+      frame_a0.local_98 = CONCAT22(uVar8,local_b4 << 8) & 0xfe00ffff;
       for (; ppVar12 != (T_person *)0x0; ppVar12 = (T_person *)ppVar12->next_in_list) {
         bVar4 = is_person_in_task((T_building *)ppVar12,param_4 + 1U);
         if (CONCAT31(extraout_var_07,bVar4) != 0) {
-          order_walk_to(ppVar12,&local_98);
+          order_walk_to(ppVar12,&frame_a0.local_98);
         }
       }
       task->selected = 0;
@@ -608,24 +586,24 @@ LAB_004cbe4e:
     }
     break;
   case 0x11:
-    local_94 = 1;
-    if (local_9c != (T_object *)0x0) {
-      if (*(short *)&local_9c->field_0x9f == 0) {
+    frame_a0.local_94 = 1;
+    if (frame_a0.local_9c != (T_object *)0x0) {
+      if (*(short *)&frame_a0.local_9c->field_0x9f == 0) {
         ppVar12 = param_3->people;
         if (ppVar12 != (T_person *)0x0) {
-          local_90 = param_4 + 1;
+          frame_a0.local_90 = param_4 + 1;
           do {
-            bVar4 = is_person_in_task((T_building *)ppVar12,local_90);
+            bVar4 = is_person_in_task((T_building *)ppVar12,frame_a0.local_90);
             if ((CONCAT31(extraout_var_09,bVar4) != 0) && ((ppVar12->flags2 & 1) == 0)) {
               if ((person_state_types[ppVar12->state].flags & 8) == 0) {
-                local_94 = 0;
+                frame_a0.local_94 = 0;
               }
               if (ppVar12->model == 7) {
                 uVar13 = next_attack_spell((int)&task->field_0x1f,(T_object *)ppVar12);
                 if (uVar13 == 0) {
                   uVar8 = computer_base_cell(param_3);
-                  local_98 = CONCAT22(uVar8,(uVar8 & 0xfe) << 8) & 0xfe00ffff;
-                  order_walk_to(ppVar12,&local_98);
+                  frame_a0.local_98 = CONCAT22(uVar8,(uVar8 & 0xfe) << 8) & 0xfe00ffff;
+                  order_walk_to(ppVar12,&frame_a0.local_98);
                   assign_person_to_task(ppVar12,0);
                 }
                 else {
@@ -634,16 +612,16 @@ LAB_004cbe4e:
                      (spell_table[uVar13].cost <= param_3->mana)) {
                     iVar15 = can_shaman_cast((T_object *)ppVar12);
                     if ((iVar15 != 0) && ((task->remaining & 7) == 0)) {
-                      local_b2 = CONCAT31(((B3 *)((uint8_t *)&(local_b2) + 1))->v,(char)(local_9c->x >> 8)) & 0xfffffffe;
+                      local_b2 = CONCAT31(((B3 *)((uint8_t *)&(local_b2) + 1))->v,(char)(frame_a0.local_9c->x >> 8)) & 0xfffffffe;
                       local_b2 = CONCAT22(PART(local_b2,2,2),
-                                          CONCAT11((char)(local_9c->y >> 8),(undefined1)local_b2)) &
+                                          CONCAT11((char)(frame_a0.local_9c->y >> 8),(undefined1)local_b2)) &
                                  0xfffffeff;
                       iVar15 = computer_spell_in_range((T_object *)ppVar12,local_b2,uVar13);
                       if (((iVar15 != 0) &&
                           (iVar15 = computer_spell_allowed((T_object *)ppVar12,uVar13), iVar15 != 0))
-                         && (iVar15 = choose_spell_target(param_3,uVar13,local_b2,&local_a0,local_9c
+                         && (iVar15 = choose_spell_target(param_3,uVar13,local_b2,&frame_a0.local_a0,frame_a0.local_9c
                                                          ), iVar15 != 0)) {
-                        cast_computer_spell(param_3,uVar13,local_a0);
+                        cast_computer_spell(param_3,uVar13,frame_a0.local_a0);
                         remove_attack_spell(&task->field_0x1f,uVar13);
                       }
                     }
@@ -653,19 +631,19 @@ LAB_004cbe4e:
                   }
                 }
               }
-              else if ((local_9c->flags2 & 0x800000) == 0) {
+              else if ((frame_a0.local_9c->flags2 & 0x800000) == 0) {
                 iVar15 = has_active_order(ppVar12,4);
                 if (((iVar15 == 0) && (ppVar12->state != 0x19)) &&
                    ((ppVar12->state != 0x1d &&
                     (iVar15 = is_not_being_converted((T_object *)ppVar12), iVar15 != 0)))) {
-                  order_attack_object(ppVar12,local_9c->id);
+                  order_attack_object(ppVar12,frame_a0.local_9c->id);
                 }
               }
               else {
                 iVar15 = has_active_order(ppVar12,0x13);
                 if (((iVar15 == 0) && (ppVar12->state != 0x19)) && (ppVar12->state != 0x1d)) {
-                  order_attack_area(ppVar12,CONCAT11((char)(local_9c->y >> 8),
-                                                     (char)(local_9c->x >> 8)) & 0xfefe);
+                  order_attack_area(ppVar12,CONCAT11((char)(frame_a0.local_9c->y >> 8),
+                                                     (char)(frame_a0.local_9c->x >> 8)) & 0xfefe);
                 }
               }
             }
@@ -683,15 +661,15 @@ LAB_004cbe4e:
           return;
         }
         if (object->class == 2) {
-          building_inside_point(object,(short *)&local_98);
+          building_inside_point(object,(short *)&frame_a0.local_98);
         }
         else {
-          PART(local_98,0,2) = object->x;
-          PART(local_98,2,2) = object->y;
+          PART(frame_a0.local_98,0,2) = object->x;
+          PART(frame_a0.local_98,2,2) = object->y;
         }
         task->target = (uint)object->id;
-        PART(local_b2,2,2) = CONCAT11((char)(local_98 >> 0x18),(char)(local_98 >> 8)) & 0xfefe;
-        local_94 = 0;
+        PART(local_b2,2,2) = CONCAT11((char)(frame_a0.local_98 >> 0x18),(char)(frame_a0.local_98 >> 8)) & 0xfefe;
+        frame_a0.local_94 = 0;
         *(ushort *)&task->field_0x10 = PART(local_b2,2,2);
         *(ushort *)&task->field_0x1a = PART(local_b2,2,2);
         task->field_0x22 = object->class;
@@ -707,19 +685,19 @@ LAB_004cbe4e:
           } while (ppVar12 != (T_person *)0x0);
         }
       }
-      if ((local_9c != (T_object *)0x0) && (local_94 == 0)) {
+      if ((frame_a0.local_9c != (T_object *)0x0) && (frame_a0.local_94 == 0)) {
         return;
       }
     }
     uVar8 = computer_base_cell(param_3);
     local_b8 = uVar8 & 0xfffe;
     ppVar12 = param_3->people;
-    local_98 = CONCAT22(uVar8,local_b8 << 8) & 0xfe00ffff;
+    frame_a0.local_98 = CONCAT22(uVar8,local_b8 << 8) & 0xfe00ffff;
     if (ppVar12 != (T_person *)0x0) {
       do {
         bVar4 = is_person_in_task((T_building *)ppVar12,param_4 + 1);
         if (CONCAT31(extraout_var_11,bVar4) != 0) {
-          order_walk_to(ppVar12,&local_98);
+          order_walk_to(ppVar12,&frame_a0.local_98);
         }
         ppVar12 = (T_person *)ppVar12->next_in_list;
       } while (ppVar12 != (T_person *)0x0);
@@ -736,25 +714,25 @@ LAB_004cbe4e:
     task->phase = 7;
     return;
   case 0x13:
-    puVar19 = local_50;
+    puVar19 = frame_a0.local_50;
     for (iVar15 = 10; iVar15 != 0; iVar15 = iVar15 + -1) {
       *puVar19 = 0;
       puVar19 = puVar19 + 1;
     }
-    piVar20 = local_28;
+    piVar20 = frame_a0.local_28;
     for (iVar15 = 10; iVar15 != 0; iVar15 = iVar15 + -1) {
       *piVar20 = 0;
       piVar20 = piVar20 + 1;
     }
-    close_attack_group(param_3,(int)task,param_4,local_28,local_50,6,0x14);
+    close_attack_group(param_3,(int)task,param_4,frame_a0.local_28,frame_a0.local_50,6,0x14);
     return;
   case 0x14:
     task->phase = 0xd;
     task->next_phase = 7;
     return;
   case 0x15:
-    local_8c = 0;
-    local_94 = 0;
+    frame_a0.local_8c = 0;
+    frame_a0.local_94 = 0;
     ppVar12 = (T_person *)tribe_get_shaman(param_3);
     if (ppVar12 == (T_person *)0x0) {
       task->phase = task->next_phase;
@@ -762,15 +740,15 @@ LAB_004cbe4e:
     }
     iVar15 = spell_before_leaving(&task->field_0x1f);
     if (iVar15 == 0) {
-      local_8c = 1;
+      frame_a0.local_8c = 1;
     }
     do {
-      if (((local_8c != 0) || (iVar15 = can_shaman_cast((T_object *)ppVar12), iVar15 == 0)) ||
+      if (((frame_a0.local_8c != 0) || (iVar15 = can_shaman_cast((T_object *)ppVar12), iVar15 == 0)) ||
          ((task->remaining & 7) != 0)) break;
       uVar13 = spell_before_leaving(&task->field_0x1f);
       if (uVar13 == 0) {
-        local_94 = 1;
-        local_8c = 1;
+        frame_a0.local_94 = 1;
+        frame_a0.local_8c = 1;
       }
       else {
         cVar6 = spell_payment_type(uVar13,(int)param_3->index);
@@ -780,20 +758,20 @@ LAB_004cbe4e:
           iVar15 = computer_spell_in_range((T_object *)ppVar12,local_bc,uVar13);
           if (iVar15 == 0) {
             if ((person_state_types[ppVar12->state].flags & 8) != 0) {
-              local_8c = 1;
+              frame_a0.local_8c = 1;
               remove_attack_spell(&task->field_0x1f,uVar13);
             }
-            local_94 = 1;
+            frame_a0.local_94 = 1;
           }
           else {
             iVar15 = computer_spell_allowed((T_object *)ppVar12,uVar13);
             if (iVar15 == 0) {
-              local_94 = 1;
+              frame_a0.local_94 = 1;
               remove_attack_spell(&task->field_0x1f,uVar13);
             }
             else {
               cast_computer_spell(param_3,uVar13,uVar8);
-              local_94 = 1;
+              frame_a0.local_94 = 1;
               remove_attack_spell(&task->field_0x1f,uVar13);
             }
           }
@@ -802,33 +780,33 @@ LAB_004cbe4e:
           remove_attack_spell(&task->field_0x1f,uVar13);
         }
       }
-    } while (local_94 == 0);
-    if (local_8c != 0) {
+    } while (frame_a0.local_94 == 0);
+    if (frame_a0.local_8c != 0) {
       iVar15 = 0xf4241;
-      local_68 = 0;
-      local_7c = 0;
+      frame_a0.local_68 = 0;
+      frame_a0.local_7c = 0;
       do {
-        local_78 = task->shares + local_7c + -0x29;
-        iVar14 = is_attack_spell(*local_78);
+        frame_a0.local_78 = task->shares + frame_a0.local_7c + -0x29;
+        iVar14 = is_attack_spell(*frame_a0.local_78);
         if (iVar14 != 0) {
-          local_68 = 1;
-          cVar6 = spell_payment_type((uint)*local_78,(int)param_3->index);
+          frame_a0.local_68 = 1;
+          cVar6 = spell_payment_type((uint)*frame_a0.local_78,(int)param_3->index);
           iVar14 = 0;
           if (CONCAT31(extraout_var_13,cVar6) != 3) {
-            iVar14 = spell_table[*local_78].cost;
+            iVar14 = spell_table[*frame_a0.local_78].cost;
           }
           if (iVar14 <= iVar15) {
             iVar15 = iVar14;
           }
         }
-        local_7c = local_7c + 1;
-      } while (local_7c < 3);
-      if ((local_68 == 0) || (param_3->mana < iVar15)) {
+        frame_a0.local_7c = frame_a0.local_7c + 1;
+      } while (frame_a0.local_7c < 3);
+      if ((frame_a0.local_68 == 0) || (param_3->mana < iVar15)) {
         uVar8 = computer_base_cell(param_3);
         PART(local_bc,2,1) = (undefined1)(uVar8 & 0xfefe);
         PART(local_bc,3,1) = (byte)((uVar8 & 0xfefe) >> 8);
-        local_98 = (uint)CONCAT21((ushort)PART(local_bc,3,1) << 8,PART(local_bc,2,1)) << 8;
-        order_walk_to(ppVar12,&local_98);
+        frame_a0.local_98 = (uint)CONCAT21((ushort)PART(local_bc,3,1) << 8,PART(local_bc,2,1)) << 8;
+        order_walk_to(ppVar12,&frame_a0.local_98);
         assign_person_to_task(ppVar12,0);
       }
       task->field_0x2e = 0x20;

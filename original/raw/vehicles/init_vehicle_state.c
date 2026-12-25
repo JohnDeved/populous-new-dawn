@@ -13,8 +13,7 @@ void init_vehicle_state(T_vehicle *vehicle)
   T_person *ppVar5;
   ushort *puVar6;
   int iVar7;
-  undefined4 local_8;
-  ushort local_4 [2];
+  struct __attribute__((packed)) { undefined4 local_8; ushort local_4[2]; } frame_8;
 
   uVar3 = vehicle->render_flags;
   uVar2 = vehicle->navigation_flags;
@@ -82,15 +81,15 @@ void init_vehicle_state(T_vehicle *vehicle)
     vehicle->render_flags = uVar3 & 0xffdf;
     vehicle->flags3 = uVar4 | 0x200000;
     vehicle->speed = 0;
-    find_vehicle_exit((T_object *)vehicle,local_4);
+    find_vehicle_exit((T_object *)vehicle,frame_8.local_4);
     bVar1 = vehicle->passenger_count;
     while (bVar1 != 0) {
-      ppVar5 = (T_person *)launch_vehicle_person(vehicle,0,local_4);
+      ppVar5 = (T_person *)launch_vehicle_person(vehicle,0,frame_8.local_4);
       if (ppVar5 != (T_person *)0x0) {
-        PART(local_8,0,2) = ppVar5->x;
-        PART(local_8,2,2) = ppVar5->y;
-        move_point_out_of_building(ppVar5,&local_8);
-        set_person_anchor(ppVar5,(ushort *)&local_8);
+        PART(frame_8.local_8,0,2) = ppVar5->x;
+        PART(frame_8.local_8,2,2) = ppVar5->y;
+        move_point_out_of_building(ppVar5,&frame_8.local_8);
+        set_person_anchor(ppVar5,(ushort *)&frame_8.local_8);
         ppVar5->flags2 = ppVar5->flags2 | 0x10;
       }
       bVar1 = vehicle->passenger_count;
@@ -99,15 +98,15 @@ void init_vehicle_state(T_vehicle *vehicle)
     break;
   case 6:
     vehicle->speed = 0;
-    find_vehicle_exit((T_object *)vehicle,local_4);
+    find_vehicle_exit((T_object *)vehicle,frame_8.local_4);
     bVar1 = vehicle->passenger_count;
     while (bVar1 != 0) {
-      ppVar5 = (T_person *)launch_vehicle_person(vehicle,0,local_4);
+      ppVar5 = (T_person *)launch_vehicle_person(vehicle,0,frame_8.local_4);
       if (ppVar5 != (T_person *)0x0) {
-        PART(local_8,0,2) = ppVar5->x;
-        PART(local_8,2,2) = ppVar5->y;
-        move_point_out_of_building(ppVar5,&local_8);
-        set_person_anchor(ppVar5,(ushort *)&local_8);
+        PART(frame_8.local_8,0,2) = ppVar5->x;
+        PART(frame_8.local_8,2,2) = ppVar5->y;
+        move_point_out_of_building(ppVar5,&frame_8.local_8);
+        set_person_anchor(ppVar5,(ushort *)&frame_8.local_8);
         ppVar5->flags2 = ppVar5->flags2 | 0x10;
       }
       bVar1 = vehicle->passenger_count;
@@ -119,15 +118,15 @@ void init_vehicle_state(T_vehicle *vehicle)
     break;
   case 9:
     vehicle->speed = 0;
-    find_vehicle_exit((T_object *)vehicle,local_4);
+    find_vehicle_exit((T_object *)vehicle,frame_8.local_4);
     bVar1 = vehicle->passenger_count;
     while (bVar1 != 0) {
-      ppVar5 = (T_person *)launch_vehicle_person(vehicle,0,local_4);
+      ppVar5 = (T_person *)launch_vehicle_person(vehicle,0,frame_8.local_4);
       if (ppVar5 != (T_person *)0x0) {
-        PART(local_8,0,2) = ppVar5->x;
-        PART(local_8,2,2) = ppVar5->y;
-        move_point_out_of_building(ppVar5,&local_8);
-        set_person_anchor(ppVar5,(ushort *)&local_8);
+        PART(frame_8.local_8,0,2) = ppVar5->x;
+        PART(frame_8.local_8,2,2) = ppVar5->y;
+        move_point_out_of_building(ppVar5,&frame_8.local_8);
+        set_person_anchor(ppVar5,(ushort *)&frame_8.local_8);
         ppVar5->flags2 = ppVar5->flags2 | 0x10;
       }
       bVar1 = vehicle->passenger_count;

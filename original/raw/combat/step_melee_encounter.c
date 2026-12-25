@@ -32,14 +32,7 @@ void step_melee_encounter(T_melee_encounter *encounter)
   T_building *local_28;
   uint local_24;
   int local_20;
-  undefined4 local_1c;
-  uint local_18;
-  uint local_14;
-  short local_10;
-  short local_e;
-  ushort local_c;
-  ushort local_a;
-  T_position local_8;
+  struct __attribute__((packed)) { undefined4 local_1c; uint local_18; uint local_14; short local_10; short local_e; ushort local_c; ushort local_a; T_position local_8; } frame_1c;
 
   person = (T_person *)0x0;
   bVar2 = false;
@@ -210,13 +203,13 @@ void step_melee_encounter(T_melee_encounter *encounter)
                 person_00->flags2 = uVar8 | 0x1080;
                 person_00->turn_x = uVar11;
                 uVar8 = game_state.random * 0x24a1 + 0x24df;
-                local_14 = uVar8 >> 0xd | uVar8 * 0x80000;
-                uVar8 = local_14 * 0x24a1 + 0x24df;
+                frame_1c.local_14 = uVar8 >> 0xd | uVar8 * 0x80000;
+                uVar8 = frame_1c.local_14 * 0x24a1 + 0x24df;
                 game_state.random = uVar8 >> 0xd | uVar8 * 0x80000;
-                local_18 = game_state.random;
+                frame_1c.local_18 = game_state.random;
                 ground_velocity(&person_00->push_x,(T_position *)&person_00->x,
                                 game_state.random % 100 + 100,
-                                (uVar6 & 0x7ff) + local_14 % 0x2aa + 0x2ab & 0x7ff);
+                                (uVar6 & 0x7ff) + frame_1c.local_14 % 0x2aa + 0x2ab & 0x7ff);
               }
               if (person_00->timer < 1) {
                 if ((person_00->flags2 & 0x80000) == 0) {
@@ -267,13 +260,13 @@ void step_melee_encounter(T_melee_encounter *encounter)
                 person_00->animation_mode = 4;
                 *(byte *)&person_00->assignment = (byte)person_00->assignment | 0x10;
                 person_00->timer = 100;
-                building_inside_point(local_28,(short *)&local_c);
-                local_8.height = 0;
-                local_8.x = local_c;
-                local_8.y = local_a;
-                iVar9 = calc_point_height(local_c,local_a);
-                local_8.height = (short)iVar9;
-                move_object((T_object *)person_00,&local_8);
+                building_inside_point(local_28,(short *)&frame_1c.local_c);
+                frame_1c.local_8.height = 0;
+                frame_1c.local_8.x = frame_1c.local_c;
+                frame_1c.local_8.y = frame_1c.local_a;
+                iVar9 = calc_point_height(frame_1c.local_c,frame_1c.local_a);
+                frame_1c.local_8.height = (short)iVar9;
+                move_object((T_object *)person_00,&frame_1c.local_8);
               }
               cVar4 = step_person_wait(person_00);
               if (cVar4 != '\0') goto LAB_00518f33;
@@ -287,19 +280,19 @@ void step_melee_encounter(T_melee_encounter *encounter)
             else if ((bVar5 == 3) && (local_20 != 0)) {
               if ((person_00->flags2 & 0x40000000) != 0) {
                 person_00->flags2 = person_00->flags2 & 0xbfffffff;
-                building_outside_point(local_28,(short *)&local_1c);
-                building_inside_point(local_28,&local_10);
+                building_outside_point(local_28,(short *)&frame_1c.local_1c);
+                building_inside_point(local_28,&frame_1c.local_10);
                 uVar8 = person->flags4 & 0xfffefff8;
                 person->flags4 = uVar8;
                 person->flags4 = uVar8 | 4;
                 uVar8 = ppVar13->flags4 & 0xfffefff8;
                 ppVar13->flags4 = uVar8;
                 ppVar13->flags4 = uVar8 | 4;
-                set_direct_person_destination(person,&local_1c);
+                set_direct_person_destination(person,&frame_1c.local_1c);
                 stop_person_movement(person);
                 ppVar13->flags2 = ppVar13->flags2 | 0x8000;
-                uVar8 = (uint)(ushort)((short)local_1c - local_10);
-                uVar10 = (uint)(ushort)(PART(local_1c,2,2) - local_e);
+                uVar8 = (uint)(ushort)((short)frame_1c.local_1c - frame_1c.local_10);
+                uVar10 = (uint)(ushort)(PART(frame_1c.local_1c,2,2) - frame_1c.local_e);
                 if (0x7fff < uVar8) {
                   uVar8 = uVar8 - 0x10000;
                 }

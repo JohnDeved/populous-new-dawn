@@ -19,11 +19,7 @@ byte step_special_battle_person(T_person *person)
   uint uVar4;
   int iVar5;
   uint uVar7;
-  undefined4 local_18;
-  uint local_14;
-  uint local_10;
-  uint local_c;
-  uint local_8;
+  struct __attribute__((packed)) { undefined4 local_18; uint local_14; uint local_10; uint local_c; uint local_8; } frame_18;
 
   uVar7 = (uint)person->substate;
   switch(uVar7) {
@@ -62,8 +58,8 @@ byte step_special_battle_person(T_person *person)
       person->flags2 = uVar7 & 0xbfffffff;
       uVar4 = game_state.random * 0x24a1 + 0x24df;
       uVar7 = uVar4 >> 0xd;
-      local_8 = uVar7 | uVar4 * 0x80000;
-      game_state.random = local_8;
+      frame_18.local_8 = uVar7 | uVar4 * 0x80000;
+      game_state.random = frame_18.local_8;
       person->speed = 0;
       person->timer = ((ushort)uVar7 & 0x1f) + 0x20;
       uVar7 = set_person_animation_row(person,(person->cargo == 0) - 1U & 4);
@@ -92,8 +88,8 @@ byte step_special_battle_person(T_person *person)
       person->flags2 = uVar7 & 0xbfffffff;
       uVar4 = game_state.random * 0x24a1 + 0x24df;
       uVar7 = uVar4 >> 0xd;
-      local_c = uVar7 | uVar4 * 0x80000;
-      game_state.random = local_c;
+      frame_18.local_c = uVar7 | uVar4 * 0x80000;
+      game_state.random = frame_18.local_c;
       person->speed = 0;
       person->timer = ((ushort)uVar7 & 0x1f) + 0x18;
       uVar7 = set_person_animation_row(person,(person->cargo == 0) - 1U & 4);
@@ -134,11 +130,11 @@ byte step_special_battle_person(T_person *person)
       uVar4 = game_state.random * 0x24a1 + 0x24df;
       uVar7 = uVar4 >> 0xd;
       uVar4 = uVar4 * 0x80000;
-      local_10 = uVar7 | uVar4;
+      frame_18.local_10 = uVar7 | uVar4;
       uVar7 = uVar7 & 0xffff001f;
       sVar2 = (short)uVar7 + 0x20;
       uVar7 = CONCAT22((ushort)(uVar7 >> 0x10) | (ushort)(uVar4 >> 0x10),sVar2);
-      game_state.random = local_10;
+      game_state.random = frame_18.local_10;
       person->timer = sVar2;
     }
     sVar2 = person->timer + -1;
@@ -155,13 +151,13 @@ byte step_special_battle_person(T_person *person)
     if ((char)bVar1 < '\x01') {
       uVar4 = game_state.random * 0x24a1 + 0x24df;
       uVar7 = uVar4 >> 0xd;
-      local_14 = uVar7 | uVar4 * 0x80000;
-      game_state.random = local_14;
+      frame_18.local_14 = uVar7 | uVar4 * 0x80000;
+      game_state.random = frame_18.local_14;
       person->order_phase = ((byte)uVar7 & 0xf) + 0x18;
-      arena_fighter_place(game_state.armageddon,-1,(int)person->tribe,(ushort *)&local_18);
-      set_direct_person_destination(person,&local_18);
-      uVar7 = (uint)(ushort)((ushort)local_18 - person->x);
-      uVar4 = (uint)(ushort)(PART(local_18,2,2) - person->y);
+      arena_fighter_place(game_state.armageddon,-1,(int)person->tribe,(ushort *)&frame_18.local_18);
+      set_direct_person_destination(person,&frame_18.local_18);
+      uVar7 = (uint)(ushort)((ushort)frame_18.local_18 - person->x);
+      uVar4 = (uint)(ushort)(PART(frame_18.local_18,2,2) - person->y);
       if (0x7fff < uVar7) {
         uVar7 = uVar7 - 0x10000;
       }
@@ -189,10 +185,10 @@ byte step_special_battle_person(T_person *person)
       person->flags2 = person->flags2 & 0xbfffffff;
       draw_walk_speed(person);
       set_person_animation_row(person,(-(uint)(person->cargo == 0) & 0xfffffffc) + 5);
-      arena_fighter_place(game_state.armageddon,-1,(int)person->tribe,(ushort *)&local_18);
-      set_direct_person_destination(person,&local_18);
-      uVar7 = (uint)(ushort)((ushort)local_18 - person->x);
-      uVar4 = (uint)(ushort)(PART(local_18,2,2) - person->y);
+      arena_fighter_place(game_state.armageddon,-1,(int)person->tribe,(ushort *)&frame_18.local_18);
+      set_direct_person_destination(person,&frame_18.local_18);
+      uVar7 = (uint)(ushort)((ushort)frame_18.local_18 - person->x);
+      uVar4 = (uint)(ushort)(PART(frame_18.local_18,2,2) - person->y);
       if (0x7fff < uVar7) {
         uVar7 = uVar7 - 0x10000;
       }

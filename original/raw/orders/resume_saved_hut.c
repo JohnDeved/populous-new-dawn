@@ -18,8 +18,7 @@ undefined1 resume_saved_hut(T_person *person)
   T_order *poVar10;
   undefined1 local_7;
   ushort local_6;
-  ushort local_4;
-  ushort local_2;
+  ushort place_4[2];
 
   local_7 = 0;
   if (person->order_cell == 0) {
@@ -73,13 +72,13 @@ LAB_0043d171:
     if ((uVar7 & 0xffff) != 0) {
       if (((*(byte *)((int)&game_state.cells[0].flags + uVar5 * 4 + 1) & 2) == 0) ||
          (poVar9->state != 2)) {
-        local_4 = poVar9->id;
+        place_4[0] = poVar9->id;
         iVar8 = 6;
         local_6 = CONCAT11((char)(poVar9->y >> 8),(char)(poVar9->x >> 8)) & 0xfefe;
-        local_2 = local_6;
+        place_4[1] = local_6;
       }
       else {
-        local_4 = poVar9->id;
+        place_4[0] = poVar9->id;
         iVar8 = 8;
       }
       cVar3 = '\0';
@@ -92,7 +91,7 @@ LAB_0043d171:
       if (cVar3 != '\0') {
         local_7 = 1;
         person->order_cursor = 0;
-        fill_order((ushort)uVar7,(byte)iVar8,(uint *)&local_4,0x20);
+        fill_order((ushort)uVar7,(byte)iVar8,(uint *)place_4,0x20);
         attach_person_order(person,(ushort)uVar7,person->order_cursor);
       }
     }

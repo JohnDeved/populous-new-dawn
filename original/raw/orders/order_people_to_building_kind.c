@@ -28,22 +28,20 @@ char order_people_to_building_kind(T_tribe *tribe,byte param_2)
   int local_2b4;
   int local_2b0;
   T_person *local_2ac;
-  undefined2 local_2a8 [2];
-  int local_2a4 [9];
-  int local_280;
+  struct __attribute__((packed)) { undefined2 local_2a8[2]; int local_2a4[9]; int local_280; } frame_2a8;
   short local_27a [317];
 
   iVar11 = 0;
   local_2ac = (T_person *)0x0;
   local_2b9 = '\0';
   bVar5 = false;
-  piVar12 = &local_280;
+  piVar12 = &frame_2a8.local_280;
   for (iVar10 = 0xa0; iVar10 != 0; iVar10 = iVar10 + -1) {
     *piVar12 = 0;
     piVar12 = piVar12 + 1;
   }
   uVar9 = (uint)param_2;
-  iVar10 = local_280;
+  iVar10 = frame_2a8.local_280;
   if ((unit_type_array_building[uVar9].flags & 1) != 0) {
     bVar5 = true;
     for (ppVar3 = tribe->people; ppVar3 != (T_person *)0x0; ppVar3 = (T_person *)ppVar3->next_in_list) {
@@ -65,7 +63,7 @@ char order_people_to_building_kind(T_tribe *tribe,byte param_2)
   }
   local_2b4 = 0;
   if (bVar5) {
-    piVar12 = &local_280;
+    piVar12 = &frame_2a8.local_280;
     for (pbVar4 = tribe->buildings; pbVar4 != (T_building *)0x0;
         pbVar4 = (T_building *)pbVar4->next_in_list) {
       piVar15 = piVar12;
@@ -79,7 +77,7 @@ char order_people_to_building_kind(T_tribe *tribe,byte param_2)
     }
   }
   else {
-    piVar12 = &local_280;
+    piVar12 = &frame_2a8.local_280;
     for (pbVar4 = tribe->buildings; pbVar4 != (T_building *)0x0;
         pbVar4 = (T_building *)pbVar4->next_in_list) {
       bVar5 = false;
@@ -110,7 +108,7 @@ char order_people_to_building_kind(T_tribe *tribe,byte param_2)
     }
   }
   iVar11 = (int)player_tribe;
-  piVar12 = local_2a4;
+  piVar12 = frame_2a8.local_2a4;
   for (iVar10 = 9; iVar10 != 0; iVar10 = iVar10 + -1) {
     *piVar12 = 0;
     piVar12 = piVar12 + 1;
@@ -123,7 +121,7 @@ char order_people_to_building_kind(T_tribe *tribe,byte param_2)
           ((ppVar3->selection_flags & 0x80) != 0)) &&
          ((param_2 != 4 ||
           (poVar8 = building_at_person((T_object *)ppVar3,'\x04'), poVar8 == (T_object *)0x0)))) {
-        piVar12 = &local_280;
+        piVar12 = &frame_2a8.local_280;
         piVar15 = (int *)0x0;
         local_2b8 = 0;
         if (0 < local_2b4) {
@@ -167,8 +165,8 @@ char order_people_to_building_kind(T_tribe *tribe,byte param_2)
             }
             *(short *)(piVar15 + 1) = sVar6;
             if (sVar6 != 0) {
-              local_2a8[0] = *(undefined2 *)(*piVar15 + 0x24);
-              fill_order((short)piVar15[1],8,(uint *)local_2a8,0);
+              frame_2a8.local_2a8[0] = *(undefined2 *)(*piVar15 + 0x24);
+              fill_order((short)piVar15[1],8,(uint *)frame_2a8.local_2a8,0);
             }
             if ((short)piVar15[1] == 0) goto LAB_004362e9;
           }
@@ -210,7 +208,7 @@ char order_people_to_building_kind(T_tribe *tribe,byte param_2)
           if (local_2ac == (T_person *)0x0) {
             local_2ac = ppVar3;
           }
-          local_2a4[ppVar3->model] = local_2a4[ppVar3->model] + 1;
+          frame_2a8.local_2a4[ppVar3->model] = frame_2a8.local_2a4[ppVar3->model] + 1;
           if (local_2b9 == '\0') {
             local_2b9 = '\x01';
           }
@@ -221,7 +219,7 @@ LAB_004362e9:
     local_2b0 = local_2b0 + 1;
     if (1 < local_2b0) {
       if (local_2b9 != '\0') {
-        play_order_replies((T_object *)local_2ac,(int)local_2a4);
+        play_order_replies((T_object *)local_2ac,(int)frame_2a8.local_2a4);
       }
       return local_2b9;
     }

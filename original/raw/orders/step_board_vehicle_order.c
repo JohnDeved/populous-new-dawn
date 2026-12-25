@@ -19,11 +19,8 @@ char step_board_vehicle_order(T_person *person,int param_2)
   uint uVar8;
   char cVar9;
   T_vehicle *vehicle;
-  T_object *local_14;
-  undefined4 local_10;
-  short local_c;
-  T_object *local_8;
-  undefined4 local_4;
+  struct __attribute__((packed)) { T_object * local_14; undefined4 local_10; short local_c; } frame_14;
+  struct __attribute__((packed)) { T_object * local_8; undefined4 local_4; } frame_8;
 
   cVar9 = '\0';
   vehicle = (T_vehicle *)0x0;
@@ -39,11 +36,11 @@ LAB_0043552b:
   }
   else {
     uVar7 = CONCAT31((int3)((uint)pvVar5 >> 8),(char)(vehicle->y >> 8)) & 0xffff00fe;
-    local_10 = (T_object *)
-               (CONCAT22(PART(local_10,2,2),CONCAT11((char)uVar7,(char)(vehicle->x >> 8))) & 0xfffffffe)
+    frame_14.local_10 = (T_object *)
+               (CONCAT22(PART(frame_14.local_10,2,2),CONCAT11((char)uVar7,(char)(vehicle->x >> 8))) & 0xfffffffe)
     ;
     iVar6 = half_cell_distance_squared
-                      (CONCAT22((short)(uVar7 >> 0x10),*(undefined2 *)(param_2 + 8)),local_10);
+                      (CONCAT22((short)(uVar7 >> 0x10),*(undefined2 *)(param_2 + 8)),frame_14.local_10);
     if (99 < iVar6) goto LAB_0043552b;
     if (((game_state.tribes[person->tribe].player_type != 1) && (person->vehicle != 0)) &&
        (object_by_id[person->vehicle]->model == vehicle->model)) {
@@ -57,13 +54,13 @@ LAB_0043552b:
       person->flags2 = person->flags2 & 0xbfffffff;
       start_walking(person);
       if (((uVar4 & 1) == 0) || (cVar3 = standing_collision(&vehicle->x,'\x01'), cVar3 != '\0')) {
-        find_vehicle_exit((T_object *)vehicle,(ushort *)&local_4);
+        find_vehicle_exit((T_object *)vehicle,(ushort *)&frame_8.local_4);
       }
       else {
-        PART(local_4,0,2) = vehicle->x;
-        PART(local_4,2,2) = vehicle->y;
+        PART(frame_8.local_4,0,2) = vehicle->x;
+        PART(frame_8.local_4,2,2) = vehicle->y;
       }
-      set_planned_person_destination(person,&local_4);
+      set_planned_person_destination(person,&frame_8.local_4);
     }
     if ((uVar4 & 1) == 0) {
       uVar7 = (int)(short)person->goal_x - (int)(short)person->x;
@@ -91,12 +88,12 @@ LAB_00435311:
           (int)((uVar7 ^ uVar8) - uVar8) < 0x238)) &&
          (uVar7 = (int)(short)vehicle->y - (int)(short)person->y, uVar8 = (int)uVar7 >> 0x1f,
          (int)((uVar7 ^ uVar8) - uVar8) < 0x238)) {
-        local_14 = (T_object *)0x0;
+        frame_14.local_14 = (T_object *)0x0;
         if (((uVar4 != 0) && (poVar1 = object_by_id[uVar4], (poVar1->flags2 & 1) == 0)) &&
            (poVar1->class != 0)) {
-          local_14 = poVar1;
+          frame_14.local_14 = poVar1;
         }
-        if (local_14 != (T_object *)0x0) {
+        if (frame_14.local_14 != (T_object *)0x0) {
           uVar7 = (uint)(ushort)(vehicle->x - person->x);
           uVar8 = (uint)(ushort)(vehicle->y - person->y);
           if (0x7fff < uVar7) {
@@ -106,24 +103,24 @@ LAB_00435311:
             uVar8 = uVar8 - 0x10000;
           }
           uVar4 = calc_angle(uVar7,-uVar8);
-          local_10 = *(T_object **)&person->x;
-          local_c = person->height;
-          move_by_angle((T_position *)&local_10,uVar4 & 0x7ff,0x300);
-          cVar3 = standing_collision((ushort *)&local_10,'\0');
+          frame_14.local_10 = *(T_object **)&person->x;
+          frame_14.local_c = person->height;
+          move_by_angle((T_position *)&frame_14.local_10,uVar4 & 0x7ff,0x300);
+          cVar3 = standing_collision((ushort *)&frame_14.local_10,'\0');
           if (cVar3 != '\0') {
-            find_vehicle_exit(local_14,(ushort *)&local_8);
-            local_10 = local_8;
-            local_c = 0;
+            find_vehicle_exit(frame_14.local_14,(ushort *)&frame_8.local_8);
+            frame_14.local_10 = frame_8.local_8;
+            frame_14.local_c = 0;
           }
-          local_8 = local_10;
-          launch_vehicle_person(local_14,person,&local_8);
-          local_14 = local_8;
-          iVar6 = cell_at_point(&local_14);
+          frame_8.local_8 = frame_14.local_10;
+          launch_vehicle_person(frame_14.local_14,person,&frame_8.local_8);
+          frame_14.local_14 = frame_8.local_8;
+          iVar6 = cell_at_point(&frame_14.local_14);
           if ((*(byte *)(iVar6 + 1) & 2) != 0) {
             building_outside_point
-                      ((T_building *)object_by_id[*(ushort *)(iVar6 + 8) & 0x3ff],(short *)&local_14);
+                      ((T_building *)object_by_id[*(ushort *)(iVar6 + 8) & 0x3ff],(short *)&frame_14.local_14);
           }
-          set_person_anchor(person,(ushort *)&local_14);
+          set_person_anchor(person,(ushort *)&frame_14.local_14);
         }
         board_vehicle(person,vehicle);
         clear_following_boarding_orders(person,(T_object *)vehicle);

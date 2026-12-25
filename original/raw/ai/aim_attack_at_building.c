@@ -13,8 +13,7 @@ void aim_attack_at_building(int param_1,uint *param_2)
   T_building *object;
   int iVar4;
   ushort local_6;
-  undefined2 local_4;
-  undefined2 local_2;
+  ushort place_4[2];
   undefined1 uStack_1;
 
   iVar4 = 0;
@@ -32,15 +31,15 @@ void aim_attack_at_building(int param_1,uint *param_2)
           if (((object->inside != 0) && (object_by_id[(short)object->occupants[0]] != (T_object *)0x0)
               ) && ((bVar1 = object_by_id[(short)object->occupants[0]]->model, bVar1 == 6 ||
                     (bVar1 == 4)))) {
-            building_inside_point(object,&local_4);
-            local_6 = CONCAT11(uStack_1,PART(local_4,1,1)) & 0xfefe;
+            building_inside_point(object,place_4);
+            local_6 = CONCAT11(uStack_1,PART(place_4[0],1,1)) & 0xfefe;
             *(ushort *)(param_1 + 0x10) = local_6;
             return;
           }
         }
         else if (*(byte *)(param_1 + 0x23) == object->model) {
-          building_inside_point(object,&local_4);
-          local_6 = CONCAT11(uStack_1,PART(local_4,1,1)) & 0xfefe;
+          building_inside_point(object,place_4);
+          local_6 = CONCAT11(uStack_1,PART(place_4[0],1,1)) & 0xfefe;
           *(ushort *)(param_1 + 0x10) = local_6;
           return;
         }

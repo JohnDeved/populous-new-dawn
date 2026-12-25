@@ -15,9 +15,7 @@ void step_gather_task(T_tribe *tribe,int param_2)
   int iVar6;
   T_person *object;
   undefined4 local_c;
-  ushort local_8;
-  ushort uStack_6;
-  undefined2 local_4;
+  ushort frame_8[3];
 
   task = tribe->tasks + param_2;
   switch(task->phase) {
@@ -59,12 +57,12 @@ void step_gather_task(T_tribe *tribe,int param_2)
     PART(local_c,3,1) = (byte)((ushort)uVar4 >> 8);
     uVar2 = CONCAT12(PART(local_c,2,1),uVar4);
     PART(local_c,2,1) = PART(local_c,2,1) & 0xfe;
-    local_8 = (PART(local_c,2,1) + 1) * 0x100;
+    frame_8[0] = (PART(local_c,2,1) + 1) * 0x100;
     local_c = CONCAT13(PART(local_c,3,1),uVar2) & 0xfefeffff;
-    uStack_6 = (PART(local_c,3,1) + 1) * 0x100;
-    iVar5 = calc_point_height(local_8,uStack_6);
-    local_4 = (undefined2)iVar5;
-    cVar3 = standing_collision(&local_8,'\0');
+    frame_8[1] = (PART(local_c,3,1) + 1) * 0x100;
+    iVar5 = calc_point_height(frame_8[0],frame_8[1]);
+    frame_8[2] = (undefined2)iVar5;
+    cVar3 = standing_collision(frame_8,'\0');
     if (cVar3 == '\0') {
       bVar1 = true;
     }

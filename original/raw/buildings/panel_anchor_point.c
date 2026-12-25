@@ -16,8 +16,7 @@ void panel_anchor_point(int param_1,undefined4 param_2,T_building *param_3,undef
   int iVar8;
   T_building *building;
   T_position local_c;
-  ushort local_4;
-  ushort local_2;
+  ushort place_4[2];
 
   building = (T_building *)0x0;
   uVar2 = param_3->x;
@@ -52,20 +51,20 @@ LAB_005091d6:
       building = pbVar4;
     }
     if (building == (T_building *)0x0) {
-      building_plan_inside_point((T_building_plan *)param_3,(short *)&local_4);
+      building_plan_inside_point((T_building_plan *)param_3,(short *)place_4);
       local_c.height = 0;
-      local_c.x = local_4;
-      local_c.y = local_2;
+      local_c.x = place_4[0];
+      local_c.y = place_4[1];
       goto LAB_005091c9;
     }
   }
   iVar7 = building_socket_point(building,unit_type_array_building[building->model].socket,&local_c);
   if (iVar7 == 0) {
-    building_inside_point(building,(short *)&local_4);
+    building_inside_point(building,(short *)place_4);
     local_c.height = 0;
-    local_c.x = local_4;
-    local_c.y = local_2;
-    iVar7 = calc_point_height(local_4,local_2);
+    local_c.x = place_4[0];
+    local_c.y = place_4[1];
+    iVar7 = calc_point_height(place_4[0],place_4[1]);
     local_c.height = (short)iVar7;
   }
   else if (building->state == 1) {

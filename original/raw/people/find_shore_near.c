@@ -15,24 +15,21 @@ char find_shore_near(undefined2 *param_1,undefined4 param_2,ushort param_3,byte 
   undefined2 local_10;
   char local_e;
   char cStack_d;
-  undefined2 uStack_c;
-  undefined2 uStack_a;
-  int local_8;
-  uint local_4;
+  struct __attribute__((packed)) { undefined2 uStack_c; undefined2 uStack_a; int local_8; uint local_4; } frame_c;
 
-  local_8 = 0;
+  frame_c.local_8 = 0;
   index = start_cell_search('\x02',param_3,0,param_4);
   if (index == 0) {
-    iVar5 = CONCAT22(uStack_a,uStack_c);
+    iVar5 = CONCAT22(frame_c.uStack_a,frame_c.uStack_c);
   }
   else {
-    iVar5 = CONCAT22(uStack_a,uStack_c);
+    iVar5 = CONCAT22(frame_c.uStack_a,frame_c.uStack_c);
     local_10 = CONCAT11((char)((ushort)param_1[1] >> 8),(char)((ushort)*param_1 >> 8)) & 0xfefe;
     do {
-      cVar2 = next_search_cell(index,(uint *)&uStack_c,&local_4);
+      cVar2 = next_search_cell(index,(uint *)&frame_c.uStack_c,&frame_c.local_4);
       if (cVar2 == '\0') goto LAB_004d4aff;
-      local_e = (char)uStack_c * '\x02' + (char)local_10;
-      cStack_d = (char)local_4 * '\x02' + PART(local_10,1,1);
+      local_e = (char)frame_c.uStack_c * '\x02' + (char)local_10;
+      cStack_d = (char)frame_c.local_4 * '\x02' + PART(local_10,1,1);
       uVar4 = (CONCAT11(cStack_d,local_e) & 0xfe) * 2 | CONCAT11(cStack_d,local_e) & 0xfe00;
       iVar1 = uVar4 * 4;
       iVar5 = iVar1 + 0x8a03e4;
@@ -41,12 +38,12 @@ char find_shore_near(undefined2 *param_1,undefined4 param_2,ushort param_3,byte 
               ((*(byte *)((int)&game_state.cells[0].flags + iVar1 + 3) & 1) == 0)) ||
              ((terrain_categories[bVar3].kind & 0x20) != 0)) ||
             (terrain_categories[bVar3].field_0x4 == '\0'));
-    local_8 = 1;
+    frame_c.local_8 = 1;
 LAB_004d4aff:
     end_cell_search(index);
   }
-  if (local_8 != 0) {
-    iVar5 = random_point_on_coast(param_2,iVar5,CONCAT22(uStack_c,CONCAT11(cStack_d,local_e)));
+  if (frame_c.local_8 != 0) {
+    iVar5 = random_point_on_coast(param_2,iVar5,CONCAT22(frame_c.uStack_c,CONCAT11(cStack_d,local_e)));
     return '\x01' - (iVar5 == 0);
   }
   return '\0';

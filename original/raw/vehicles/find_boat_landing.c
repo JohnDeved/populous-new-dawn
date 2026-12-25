@@ -23,8 +23,7 @@ undefined1 find_boat_landing(T_object *param_1,undefined4 *param_2,undefined4 *p
   ushort local_18;
   undefined4 local_14;
   undefined4 local_c;
-  uint local_8;
-  uint local_4;
+  struct __attribute__((packed)) { uint local_8; uint local_4; } frame_8;
 
   local_1b = 0;
   local_c = *param_2;
@@ -63,11 +62,11 @@ undefined1 find_boat_landing(T_object *param_1,undefined4 *param_2,undefined4 *p
     if (bVar7 != 0) {
       local_14 = (CONCAT11(uVar12,uVar3) & 0xfffe) & 0xfffffeff;
       do {
-        cVar8 = next_search_cell(bVar7,&local_8,&local_4);
+        cVar8 = next_search_cell(bVar7,&frame_8.local_8,&frame_8.local_4);
         if (cVar8 == '\0') goto LAB_00464f58;
         bVar5 = false;
-        sVar9 = ((byte)((char)local_8 * '\x02' + (char)local_14) + 1) * 0x100;
-        sVar13 = ((byte)((char)local_4 * '\x02' + PART(local_14,1,1)) + 1) * 0x100;
+        sVar9 = ((byte)((char)frame_8.local_8 * '\x02' + (char)local_14) + 1) * 0x100;
+        sVar13 = ((byte)((char)frame_8.local_4 * '\x02' + PART(local_14,1,1)) + 1) * 0x100;
         local_18 = CONCAT11((char)((ushort)sVar13 >> 8),(char)((ushort)sVar9 >> 8)) & 0xfefe;
         uVar11 = (local_18 & 0xfe) * 2 | local_18 & 0xfe00;
         if (((&game_state.cells[0].flags)[uVar11] & 0x204) == 0) {

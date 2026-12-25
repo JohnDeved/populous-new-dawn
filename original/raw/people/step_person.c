@@ -21,8 +21,7 @@ void step_person(T_person *person)
   undefined2 extraout_var;
   int iVar13;
   uint uVar14;
-  undefined4 local_8;
-  undefined2 local_4;
+  struct __attribute__((packed)) { undefined4 local_8; undefined2 local_4; } frame_8;
 
   prepare_person_turn(person);
   step_attack_reservation((T_object *)person);
@@ -160,11 +159,11 @@ void step_person(T_person *person)
       start_random_walk(person);
     }
     if ((person->counter & 7) == 0) {
-      local_8 = CONCAT31(((B3 *)((uint8_t *)&(local_8) + 1))->v,(char)(person->x >> 8)) & 0xfffffffe;
-      local_8 = CONCAT22(PART(local_8,2,2),CONCAT11((char)(person->y >> 8),(undefined1)local_8)) &
+      frame_8.local_8 = CONCAT31(((B3 *)((uint8_t *)&(frame_8.local_8) + 1))->v,(char)(person->x >> 8)) & 0xfffffffe;
+      frame_8.local_8 = CONCAT22(PART(frame_8.local_8,2,2),CONCAT11((char)(person->y >> 8),(undefined1)frame_8.local_8)) &
                 0xfffffeff;
       uVar10 = anchor_to_cell(&person->anchor_x);
-      iVar13 = half_cell_distance_squared(local_8,uVar10);
+      iVar13 = half_cell_distance_squared(frame_8.local_8,uVar10);
       if (9 < iVar13) {
         set_planned_person_destination(person,&person->anchor_x);
       }
@@ -190,10 +189,10 @@ void step_person(T_person *person)
     }
     if (((person->flags2 & 0x2004) != 0) ||
        (((person->counter & 0xf) == 0 && ((person->flags2 & 0x800) != 0)))) {
-      PART(local_8,0,2) = person->anchor_x;
-      PART(local_8,2,2) = person->anchor_y;
-      local_4 = 0;
-      cVar5 = standing_collision((ushort *)&local_8,'\0');
+      PART(frame_8.local_8,0,2) = person->anchor_x;
+      PART(frame_8.local_8,2,2) = person->anchor_y;
+      frame_8.local_4 = 0;
+      cVar5 = standing_collision((ushort *)&frame_8.local_8,'\0');
       if (cVar5 != '\0') {
         person->flags2 = person->flags2 | 0x10;
       }
@@ -232,10 +231,10 @@ void step_person(T_person *person)
       set_idle_pose(person);
       set_direct_person_destination(person,(uint *)&person->x);
       if (person->animation_mode != 0) {
-        PART(local_8,0,2) = person->x;
-        PART(local_8,2,2) = person->y;
-        move_point_out_of_building(person,&local_8);
-        set_person_anchor(person,(ushort *)&local_8);
+        PART(frame_8.local_8,0,2) = person->x;
+        PART(frame_8.local_8,2,2) = person->y;
+        move_point_out_of_building(person,&frame_8.local_8);
+        set_person_anchor(person,(ushort *)&frame_8.local_8);
         turn_to_heading(person,CONCAT22(extraout_var,person->heading));
       }
       reset_to_default_state(person);
@@ -259,10 +258,10 @@ void step_person(T_person *person)
     *psVar1 = *psVar1 + -1;
     if (*psVar1 < 0) {
       bVar6 = default_person_state((T_object *)person);
-      PART(local_8,0,2) = person->x;
-      PART(local_8,2,2) = person->y;
-      move_point_out_of_building(person,&local_8);
-      set_person_anchor(person,(ushort *)&local_8);
+      PART(frame_8.local_8,0,2) = person->x;
+      PART(frame_8.local_8,2,2) = person->y;
+      move_point_out_of_building(person,&frame_8.local_8);
+      set_person_anchor(person,(ushort *)&frame_8.local_8);
     }
     break;
   case 0x1a:
