@@ -89,7 +89,7 @@ clip = ( w * (cx/halfWidth - 1) + v.x * k / halfWidth,
          w * (1 - cy/halfHeight) + v.y * k / halfHeight,  paint * w,  w )
 ```
 
-- **While the view changes**, `scale` and the pitch come from the tribe record (`camera_scale`, and the 16 bits at 0x2e behind the angle), the rest from the preset. The original fills the record before it moves the preset one step (0047f480, 00417510), so these two are one tick behind. With the preset's pitch or scale the land is many pixels off. [T]
+- **While the view changes**, `scale` and the pitch come from the tribe record (`camera_scale`, and the 16 bits at 0x2e, behind the scale), the rest from the preset. The original fills the record before it moves the preset one step (0047f480, 00417510), so these two are one tick behind. With the preset's pitch or scale the land is many pixels off. [T]
 - `cx`, `cy`: middle of the view plus the preset's offset. Half width and height are in original pixels.
 - To compare with the original add 0.5 to `cx` and `cy` for land and models: Direct3D 5 puts pixel centres on whole numbers. [T]
 - **Exact mode** takes the original's own matrix from the tribe record, and rounds `v` and rotated points down as the original does. With the original's sixteenths of a pixel on top (`View.locate`) all 1,873 corners of the land in seven scenes are where the original has them [T]; the shader leaves out that last step. A matrix from sine and cosine is up to 0.7 pixels off in the near view: the original turns in whole numbers and rounds after every step. Normal mode does not, or slow camera motion would tremble.
