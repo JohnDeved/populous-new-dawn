@@ -32,11 +32,12 @@ const TURN = Math.PI / 1024
 /** The original sorts by depth into buckets of 16 units, 0 in front (0046e930). */
 const [BUCKET, LAST_BUCKET] = [16, 3584]
 /** Added to a depth, so that places behind the camera's point still have a bucket. */
-const NEAR = 0x7000
+export const NEAR = 0x7000
 /** Cells from the camera to the farthest thing that is drawn. */
 export const REACH = 45
 /** The buckets of everything between the eye and there. */
-const [FIRST_BUCKET, BUCKETS] = [1280, 1280]
+export const FIRST_BUCKET = 1280
+const BUCKETS = 1280
 /**
  * Within a bucket the original paints cell by cell, row by row, and what came first ends on
  * top. This is the order in a cell. Models have several steps, see `Models` in banks.ts.
@@ -82,12 +83,15 @@ export class View {
   /** Exact pictures halve the camera's place for the land. What that cuts off, for all others. */
   readonly odd = uniform(new Vector2())
 
+  /** Exact pictures are moved by this. */
+  readonly shift: number
   private readonly exact: boolean
   /** The original counts in whole units. That would tremble when the camera moves slowly. */
   private readonly whole: (value: number) => number
 
   constructor(exact: boolean) {
     this.exact = exact
+    this.shift = exact ? EXACT_SHIFT : 0
     this.whole = exact ? Math.floor : value => value
   }
 
@@ -99,7 +103,7 @@ export class View {
    * own, for exact pictures: it turns the camera in whole numbers, 1 is 16384.
    */
   look({ camera, screen }: Moment, matrix?: Int32Array): void {
-    const { exact } = this
+    const { exact, shift } = this
     const { x: shakeX, y: shakeY, angle: shakeAngle } = camera.shake ?? { x: 0, y: 0, angle: 0 }
     this.camera.value.set(wrap(camera.x + shakeX), wrap(camera.y + shakeY))
     // It halves the place of the camera first
@@ -129,7 +133,6 @@ export class View {
     // Distances count twice, as units of the map
     this.curvature.value = (camera.curvature * 4) / 2 ** 32
 
-    const shift = exact ? EXACT_SHIFT : 0
     this.centre.x = (screen.panel + screen.width) / 2 + camera.centreX + shift
     this.centre.y = screen.height / 2 + camera.centreY + shift
     this.scale = camera.scale * ZOOM
@@ -256,4 +259,4 @@ export class View {
 
 const wrap = (place: number) => ((place % 65536) + 65536) % 65536
 /** The short way around the world. */
-const way = (distance: number) => wrap(distance + 32768) - 32768
+export const way = (distance: number) => wrap(distance + 32768) - 32768

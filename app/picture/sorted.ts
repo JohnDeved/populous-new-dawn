@@ -47,7 +47,7 @@ import { paintOf } from './view.ts'
  */
 const STRIDE = 16
 /** From this kind on an entry is a triangle with a model tile, and its tint is its light. */
-const TILE_KIND = 16
+export const TILE_KIND = 16
 const WHITE = -1
 /** Lights of a tile. From here on it is a colour of the palette, and `RED` is for marks. */
 export const COLOUR = 64

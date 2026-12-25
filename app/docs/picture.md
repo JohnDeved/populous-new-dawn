@@ -270,17 +270,21 @@ All are entries of the sorted list, with the original's buckets [T, chapter 16].
 | Mark | How |
 | --- | --- |
 | Place for the building in hand, plans | the triangles of the land again, right on top of them, with a tile that follows from the neighbours. Red where it is not allowed. The entrance has an arrow |
-| Selection box | 4 triangles per cell around its middle, cut at the box. 0x160 of depth before the ground, 13 buckets more on water. Along its ends and around its corners a strip of light, 8 pixels wide |
-| Beam of light | the original also paints one from above the picture onto the marked place and onto the box (00474870), until the building stands. It points at the corners farthest left and right: a fan of 16 triangles, dim outside, bright in the middle |
+| Selection box | 4 triangles per cell around its middle, cut at the box. 0x160 of depth before the ground, 13 buckets more on water. Along its ends and around its corners a strip of light, 8 pixels wide. The tiles lie as the original lays them: a part that is cut begins at its point with the smallest angle around its middle |
+| Beam of light | while a building is in hand or a box is dragged, the original also paints one from above the picture onto the place or the box (00474870). A plan has none. It points at the corners farthest left and right, a fan of 16 triangles, dim outside, bright in the middle. Cells whose two triangles are left of, right of or below the picture do not count, and the corners of the box are kept inside it |
 | Brackets around a person | lines of one pixel around his rectangle, at -400. They show while a click means something for him |
-| Bars of hurt people, group numbers | with the pictures of the person, while a key is held |
+| Bars of hurt people, group numbers | with the pictures of the person, while a key is held. A number begins 4 pixels left of his middle |
 | White and grey models | their light, see chapter 6 |
 
 ### Pointer
 
 The original finds what is under the pointer while it paints (`controls.md` 3.1). `Pointer` in `pick.ts` does the same with only what lies at the pointer: rectangles that `Sprites` has kept in `Things`, boxes and triangles of the models near it, and the cells that the line of sight crosses. It takes the places of the last picture, so it finds what the player sees, in any window. 0.1 to 0.6 ms in Node on a busy machine [T].
 
-Not repeated: the original rounds the corners of a triangle first. At the horizon some shrink to a line, and it then finds ground everywhere along that line, even in the sky.
+Not repeated: the original rounds the corners of a triangle first. At the horizon some shrink to a line, and it then finds ground everywhere along that line, even in the sky. On the last pixel at the edge of a model its rounding can also decide otherwise: 2 of 158,000 places.
+
+Nothing is marked behind the menu, a message box or an info panel that the pointer is on: no brackets, no lit model (0046e030, `isPointing` in `records.ts`).
+
+Where the corner of the box or a crossing lies within one unit of the border of a cell, the original drops a thin part or paints one twice. We paint each part once.
 
 **Limits:** the original stops drawing when its memory for commands is full. We do not. Buffers start at 8,192 layers and double when needed.
 
@@ -493,11 +497,12 @@ The developer menu's speed test shows: time of rules, picture CPU, picture GPU (
 
 **Reference:** `cap.py` and `cap2.py` start a mission in the emulator, hold the camera at a place, leave out the interface, and save the picture, the list of draw calls and the memory at the start of drawing. About 10 to 40 seconds per scene. Our picture is made from **the same memory**, so nothing needs to be equal by luck. The emulated card has 16-bit textures. Its option for 32-bit pictures is broken and must not be used.
 
-Three comparisons:
+Four comparisons:
 
 1. **The pointer,** in Node: `python judge/pointed.py`, then `node judge/pointed.ts`. 77,200 places in 196 scenes, on the ground and in the world view: person, thing, ground, cell, exact point and target of a click are the original's in 77,061 [T]. 107 times the original hit one of its lines at the horizon, and 32 times we have land where it draws none.
-2. **Numbers,** in Node, no browser, `node judge/people.ts` and `node judge/models.ts`: our list of sprite rectangles (place, size, order) must be equal; projected model corners within 0.4 pixels, with the same light and tile, and models, people and land painted in the same order wherever they overlap; land corners within 1/16.
-3. **Pixels,** in Chromium, exact mode, 540 x 480 beside the control panel.
+2. **Marks,** in Node: `python judge/marks.py`, then `node judge/marks.ts`. Every triangle of a place, plan, box or beam has the original's tile and light, its bucket or the next one, and lies within a pixel; brackets show in the same scenes: 856 triangles in the 10 reference scenes with marks [T]. Only `select-box-turned` differs, in 7 of 299 triangles beside a corner of cells that lies on the side of the box.
+3. **Numbers,** in Node, no browser, `node judge/people.ts` and `node judge/models.ts`: our list of sprite rectangles (place, size, order) and the group numbers must be equal; projected model corners within 0.4 pixels, with the same light and tile, and models, people and land painted in the same order wherever they overlap; land corners within 1/16.
+4. **Pixels,** in Chromium, exact mode, 540 x 480 beside the control panel.
 
 **Land, water and sky alone** [T]: the original drew 37 scenes without objects and interface, and sky and water in full colours. These are the starts of all 25 missions, the near and high views, four pictures while the view changes, another angle, and the trial's four places.
 

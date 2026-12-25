@@ -1,9 +1,10 @@
+import type { Screen } from '../parts.ts'
 import { BIT, type Ground } from './ground.ts'
 import type { Stage } from './stage.ts'
-import { bucketOf, type View } from './view.ts'
+import { bucketOf, NEAR, type View } from './view.ts'
 
-/** Depth that the original adds to that of each corner, and once more for land under a building. */
-const [MIDDLE, FOOTPRINT] = [0x7000, 0x100]
+/** Land under a building is this much deeper. */
+const FOOTPRINT = 0x100
 /** The two triangles of a cell, column and row of each corner. The second pair is for crossed cells. */
 export const HALVES = [
   [0, 0, 0, 1, 1, 1],
@@ -33,22 +34,30 @@ export class Facet {
     return this.ground.bitsAt(column + x, row + y) & BIT.crossed ? 2 : 0
   }
 
+  /** Find a corner of a cell on the screen, counted from the camera's cell. `View.found` has it. */
+  corner(column: number, row: number): boolean {
+    const { cell, odd } = this.view
+    const [across, down] = [column + cell.value.x, row + cell.value.y]
+    const height = this.ground.cornerAt(across, down)
+    return this.view.locate(across * 512 + odd.value.x, down * 512 + odd.value.y, height)
+  }
+
   /** Bring a triangle onto the screen. False: we see its back, or it is behind the eye. */
   place(column: number, row: number, half: number): boolean {
     const { screen, depths, ground, view } = this
-    const { cell, odd, found } = view
+    const { cell, found } = view
     let [sum, bias] = [0, 0]
     for (let i = 0; i < 3; i++) {
-      const across = column + HALVES[half]![2 * i]! + cell.value.x
-      const down = row + HALVES[half]![2 * i + 1]! + cell.value.y
-      const height = ground.cornerAt(across, down)
-      if (!view.locate(across * 512 + odd.value.x, down * 512 + odd.value.y, height)) return false
+      const across = column + HALVES[half]![2 * i]!
+      const down = row + HALVES[half]![2 * i + 1]!
+      if (!this.corner(across, down)) return false
       screen[2 * i] = found.x
       screen[2 * i + 1] = found.y
       sum += depths[i] = found.depth
-      if (ground.bitsAt(across, down) & BIT.footprint) bias = FOOTPRINT
+      if (ground.bitsAt(across + cell.value.x, down + cell.value.y) & BIT.footprint)
+        bias = FOOTPRINT
     }
-    this.bucket = bucketOf(Math.floor(((sum + 3 * MIDDLE) * 85) / 256) - MIDDLE, bias)
+    this.bucket = bucketOf(Math.floor(((sum + 3 * NEAR) * 85) / 256) - NEAR, bias)
     return side(screen, 0, 2, screen[4]!, screen[5]!) > 0
   }
 }
@@ -60,4 +69,21 @@ export class Facet {
 export function side(at: Float64Array, from: number, to: number, x: number, y: number): number {
   const [ax, ay, bx, by] = [at[from]!, at[from + 1]!, at[to]!, at[to + 1]!]
   return (bx - ax) * (y - ay) - (by - ay) * (x - ax)
+}
+
+/**
+ * The original leaves out triangles wholly left of, right of or below the picture (0046d970). The
+ * corners are numbers of points in a list, `shift` is that of the view.
+ */
+export function isInPicture(
+  at: Float64Array,
+  a: number,
+  b: number,
+  c: number,
+  { panel, width, height }: Screen,
+  shift: number
+): boolean {
+  const [ax, bx, cx] = [at[2 * a]! - shift, at[2 * b]! - shift, at[2 * c]! - shift]
+  if (Math.max(ax, bx, cx) < panel || Math.min(ax, bx, cx) >= width) return false
+  return Math.min(at[2 * a + 1]!, at[2 * b + 1]!, at[2 * c + 1]!) - shift < height
 }

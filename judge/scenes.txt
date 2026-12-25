@@ -26,6 +26,7 @@ box | box-opens | until message_box_state 2; frames 2 | Message box, button OK
 box-button | box | point 232 148; frames 3 | Message box, pointer on OK
 m1 | | mission 1; set tooltip_delay 2; intro; point 600 100; frames 3 | Mission 1 after its opening
 tooltip-tree | m1 | point 480 340; frames 8 | Tree: tooltip and info panel with its wood
+panel-pointed | tooltip-tree | create person 2 2 -2; point 480 256; frames 4 | Pointer on an info panel, and no brackets around the brave behind it
 panel-hut | m1 | click 345 380 right; frames 8 | Hut: tooltip and info panel
 panel-brave | m1 | click 420 214 right; frames 8 | Brave: tooltip and info panel
 panel-shaman | m1 | click 387 214 right; frames 8 | Shaman: tooltip and info panel
@@ -35,6 +36,8 @@ hud-building-held | hud-building-tooltip | press mouse_left; frames 2 | Hut butt
 build-preview | hud-building-tooltip | key mouse_left 2; point 140 330; frames 5 | Hut in hand over free ground
 build-blocked | build-preview | point 180 300; frames 5 | Hut in hand over a place that does not allow it
 build-turned | build-preview | set game_state.tribes[0].camera_angle 900; point 300 330; frames 3 | Hut in hand, camera turned
+build-left | build-preview | point 103 330; frames 5 | Hut in hand, half of its place left of the picture
+build-bottom | build-preview | point 330 477; frames 5 | Hut in hand, half of its place below the picture
 build-plan | build-preview | key mouse_left 2; frames 2; key mouse_right 2; point 130 325; frames 10 | Placed plan with tooltip and info panel
 build-site | build-plan | point 600 100; turns 428; goto building 1 1; frames 1; point 376 206; frames 6 | Hut under construction with its first wood, stage 0, and its info panel
 spell-tooltip | m1 | point 48 455; frames 8 | Pointer on the Blast button, tooltip, spell range on the ground
@@ -48,6 +51,7 @@ select-box-turned | m1 | set game_state.tribes[0].camera_angle 700; frames 2; po
 select-box-near | view-near | point 460 420; frames 2; press mouse_left; frames 2; point 400 400; frames 2; point 230 350; frames 3 | Selection box in the view preset near
 select-all | select-box | release mouse_left; frames 8 | People selected by the box
 group-number | select-all | key shift+1; frames 3; key 1; call process_cmd 0xB7 0 0; frames 3 | Group 1 stored and picked. The small numbers over the people show only with a cheat key
+group-numbers | group-number | key shift+2; frames 3; key 2; key 1; call process_cmd 0xB7 0 0; call process_cmd 0xB7 1 0; frames 2 | Two group numbers over each person
 worship | select-all | goto scenery 9 2; point 370 200; frames 4; key mouse_left 2; frames 5; turns 250; frames 3 | Stone Head at work: info panel, order pointer
 reward | worship | turns 250; frames 2 | Reward of the Stone Head grows on the screen
 reward-lands | reward | frames 16 | The reward flies to its button
@@ -166,7 +170,7 @@ m22-16 | m22 | detail 16; frames 2 | As m22, with the coarse land
 army-selected | m25 | order 0x48 0 0; frames 6 | Everybody selected in a large army
 fight | m10 | create person 3 1 0 3 12; create person 3 1 -1 0 12; turns 30; frames 3 | Warriors fight
 lives | fight | bits render_state_flags 8; frames 3 | Bars over hurt people, as while their key is held
-enemy-pointed | m1 | order 0x48 0 0; frames 4; create person 3 1 0 -2 1; frames 2; point 415 215; frames 4 | Brackets around an enemy, with people selected
+enemy-pointed | m1 | order 0x48 0 0; frames 4; create person 3 1 0 1; frames 2; point 415 215; frames 4 | Brackets around an enemy, with people selected
 fight-late | fight | turns 40; frames 3 | Warriors fight, some are dead
 fight-fire | m10 | create person 6 -1 2 3 8; create person 6 2 -2 0 8; turns 14; frames 3 | Firewarriors shoot at each other
 fight-big | m25 | create person 3 -1 -1 1 40; create person 3 -1 -2 0 40; create person 6 -2 1 1 10; turns 40; frames 3 | Big fight

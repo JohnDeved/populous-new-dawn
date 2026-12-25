@@ -185,7 +185,7 @@ Then the original finishes the result (0046e250). **Keep this part in C** as `fi
 - The ground point and cell under the pointer are kept separately. Box corners and building places use the ground, orders and spells use the target.
 - With no land and no object the flags are 0.
 
-Over the control panel the land behind it can still be found, but orders and spells are refused through `pointer_on_hud`.
+Over the control panel the land behind it can still be found, but orders and spells are refused through `pointer_on_hud`. Over an info panel, too, but nothing is marked there: `Input.point` writes `Pointed.panel` to `info_panel_pointed` for the picture.
 
 **When:** the original uses the result of the last picture. We pick at the moment of the event with the event's own position, on the picture that is shown. For hovering, once per picture is enough.
 

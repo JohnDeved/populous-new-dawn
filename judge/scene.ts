@@ -16,6 +16,7 @@ import { readImage } from '../game/image.ts'
 /** A line of the list of what the original drew. */
 export interface Drawn {
   kind: string
+  text?: string
   layer?: string
   by: string
   x: number

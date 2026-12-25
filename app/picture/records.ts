@@ -18,7 +18,7 @@ import { FROM_BELOW, MODEL, STAGED, type Things } from './objects.ts'
 import type { Sorted } from './sorted.ts'
 import type { Stage } from './stage.ts'
 import { twice } from './twice.ts'
-import { bucketOf, STEP, type View } from './view.ts'
+import { bucketOf, NEAR, STEP, type View } from './view.ts'
 
 /** Triangles in one instance. Unused ones take no room on the screen. */
 export const PIECE = 32
@@ -53,9 +53,6 @@ const MORPH = { size: 0x170, parts: 4, lengths: 0x58, prepared: 0xa8, part: 10 }
 
 /** A step of the table of light, `Banks.lights`. */
 export const DIRECTION = Math.PI / 16
-/** Depth that the original adds to that of each corner on the ground. */
-const MIDDLE = 0x7000
-
 /** Bits of a cell: cut the other way, and models follow the ground here. */
 const [CROSSED, FOLLOWED] = [1, 0x20000]
 
@@ -220,9 +217,7 @@ export class Records {
     const { globals } = game
     if (id !== globals.hovered_model || kind === FROM_BELOW) return -1
     const { bytes, data } = game.rules
-    const box = globals.message_box_state
-    if (box === 2 || box === 3 || globals.level_flags_1 & NO_POINTING) return -1
-    if (game.state.game_flags & 0x20 || game.rules.call('window_is_open', 2)) return -1
+    if (globals.level_flags_1 & NO_LIGHT || !isPointing(game)) return -1
     const [tribe, group] = [data.getInt8(address + at.tribe), bytes[address + at.class]!]
     const own = tribe === globals.player_tribe
     const angel = group === 6 && bytes[address + at.model] === 8
@@ -236,8 +231,16 @@ export class Records {
 
 /** `object.class` */
 const [BUILDING, VEHICLE] = [2, 4]
-/** `level_flags_1`: flights, tours and the like. */
-const NO_POINTING = 0x50000020
+/** `level_flags_1`: a script has the camera, and models under the pointer do not light up. */
+const [SCRIPT, NO_LIGHT] = [0x10000020, 0x40000000]
+
+/** Does the pointer mean something in the world now (0046e030)? */
+export function isPointing({ globals, rules, state }: Game): boolean {
+  const box = globals.message_box_state
+  if (box === 2 || box === 3 || globals.info_panel_pointed) return false
+  if (globals.level_flags_1 & SCRIPT || state.game_flags & 0x20) return false
+  return !rules.call('window_is_open', 2)
+}
 
 /** Places of the points of models for the processor, as the vertex shader has them. */
 export class Points {
@@ -423,8 +426,8 @@ export class Triangles {
       }
     }
     if (bits & BRIGHT && !this.cut) this.light = Math.max(this.light, 32)
-    const depth = Math.floor(((sum + 3 * MIDDLE) * 85) / 256)
-    this.bucket = bucketOf(depth - MIDDLE, -16 * triangles[t + 10]!)
+    const depth = Math.floor(((sum + 3 * NEAR) * 85) / 256)
+    this.bucket = bucketOf(depth - NEAR, -16 * triangles[t + 10]!)
     this.step = STEP.model + (triangles[t + 11]! & 255)
     if (bits & PLAIN && !this.cut) this.tile = TILES
     else {

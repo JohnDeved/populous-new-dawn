@@ -11,7 +11,7 @@ import { MAP } from './ground.ts'
 import { FRAME, FROM_BELOW } from './objects.ts'
 import { Points, STRIDE, Triangles } from './records.ts'
 import type { Stage } from './stage.ts'
-import { bucketOf, cellOf, EYE, REACH } from './view.ts'
+import { bucketOf, cellOf, EYE, REACH, way } from './view.ts'
 
 /** `draw_mode` in the world view. */
 const GLOBE = 2
@@ -31,8 +31,6 @@ const SLOPE = 300
 const [SPRITE, FACE, BOX, LAND] = [0, 1, 2, 3]
 /** The original remembers the last three boxes around models that the pointer is in. */
 const BOXES = 3
-/** `View` moves exact pictures by this. */
-const EXACT_SHIFT = 0.5
 
 export type Pointable = Pick<
   Stage,
@@ -89,8 +87,8 @@ export class Pointer {
     // The other way around than `onGlobe` (0042dae0)
     const { globe, moment } = this
     const { screen } = moment
-    const across = shortest(x - globe.x) / 512
-    const up = shortest(y - globe.y) / 512
+    const across = way(x - globe.x) / 512
+    const up = way(y - globe.y) / 512
     const size = (2 * EDGE * RADIUS) / (across * across + up * up + EDGE * EDGE)
     return {
       x: (screen.panel + screen.width) / 2 + across * size,
@@ -361,10 +359,10 @@ export class Pointer {
 
   /** From units of the window to the original's count. */
   private onScreenX(x: number): number {
-    return x - this.moment!.screen.panel - (this.stage.exact ? EXACT_SHIFT : 0)
+    return x - this.moment!.screen.panel - this.stage.view.shift
   }
   private onScreenY(y: number): number {
-    return y - (this.stage.exact ? EXACT_SHIFT : 0)
+    return y - this.stage.view.shift
   }
   /** The original compares in whole pixels: here the nearest, there it cuts. */
   private round(value: number): number {
@@ -376,9 +374,6 @@ export class Pointer {
 }
 
 type Six = [number, number, number, number, number, number]
-
-/** Shortest way on the round map. */
-const shortest = (way: number) => ((((way + 0x8000) % 0x10000) + 0x10000) % 0x10000) - 0x8000
 
 /** The nearest whole number, and of two the even one, as the processor rounds. */
 function nearest(value: number): number {

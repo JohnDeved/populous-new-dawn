@@ -6,12 +6,13 @@ import type { Game } from '../../game/game.ts'
 import type { Moment, Part } from '../parts.ts'
 import { type Banks, offsets } from './banks.ts'
 import { Box, FULL, LAST_CELL } from './box.ts'
-import { Facet } from './facet.ts'
+import { Facet, isInPicture } from './facet.ts'
 import { MAP } from './ground.ts'
 import { FRAME, type Things } from './objects.ts'
+import { isPointing } from './records.ts'
 import { RED, type Sorted } from './sorted.ts'
 import type { Stage } from './stage.ts'
-import { bucketOf, cellOf, REACH, STEP, type View } from './view.ts'
+import { bucketOf, cellOf, NEAR, REACH, STEP, type View } from './view.ts'
 
 /** `draw_mode` on the ground. */
 const NEAR_GROUND = 0
@@ -24,10 +25,6 @@ const [PEOPLE, SPELL] = [12, 13]
 const [PLACED, REFUSED, ENTRANCE, PLAN] = [0x80, 0x100, 0x800, 0x400]
 /** Bytes of a cell, and where the owner of its plan is, counted from 1. */
 const [CELL, OWNER] = [16, 11]
-/** Depth that the original adds to that of each corner. */
-const MIDDLE = 0x7000
-/** `View` moves exact pictures by this. */
-const EXACT_SHIFT = 0.5
 /** Tiles: the first of the marks, the entrance, and light. */
 const [MARK, ARROW, BEAM] = [48, 242, 9]
 /** Light far from the middle of a beam. */
@@ -73,14 +70,14 @@ const INNER: Record<number, readonly [tile: number, turn: number]> = {
   12: [0, 0],
   15: [1, 0],
 }
+/** Column and row of the neighbours, sides and then corners, in the order of those bits. */
+const SIDES = [0, -1, 1, 0, 0, 1, -1, 0, -1, -1, 1, -1, -1, 1, 1, 1]
 /** Units of depth that these are before what they mark. */
 const [BEFORE_PERSON, BEFORE_BEAM] = [-400, -0xc0]
 /** `person.class`, and wood among the scenery. */
 const [PERSON, SCENERY, WOOD] = [1, 5, 11]
 /** `person.flags4` */
 const DISGUISED = 0x20
-/** `level_flags_1`: a script has the camera. */
-const SCRIPT = 0x10000020
 /** Colour of the brackets among the 16. */
 const BRACKETS = 0x20
 /** Length of a bracket. */
@@ -103,8 +100,11 @@ export class Marks {
   private readonly at
   private moment!: Moment
   /** Where the marks end at the left and right: x, y on the screen, and depth. */
-  private readonly left = { x: 0, y: 0, depth: 0 }
-  private readonly right = { x: 0, y: 0, depth: 0 }
+  private readonly left: End = { x: 0, y: 0, depth: 0 }
+  private readonly right: End = { x: 0, y: 0, depth: 0 }
+  /** The tile of a mark, and its quarter turns. */
+  private tile = 0
+  private turn = 0
 
   constructor(stage: Marked) {
     this.game = stage.game
@@ -114,7 +114,7 @@ export class Marks {
     this.sorted = stage.sorted
     this.exact = stage.exact
     this.facet = new Facet(stage)
-    this.box = new Box(stage, (x, y, depth) => this.reach(x, y, depth))
+    this.box = new Box(stage, (x, y, depth) => this.reachInside(x, y, depth))
     this.at = { ...offsets(stage.game, 'object'), ...offsets(stage.game, 'person') }
   }
 
@@ -122,17 +122,19 @@ export class Marks {
     if (this.game.globals.draw_mode !== NEAR_GROUND) return
     this.moment = moment
     const { panel, width } = moment.screen
-    this.left.x = width
-    this.right.x = panel
+    const start = panel + this.view.shift
+    this.left.x = start + width
+    this.right.x = start
     this.cells()
-    this.box.draw(moment.camera.angle)
-    if (this.right.x > panel) this.beam()
+    this.box.draw(moment)
+    if (this.right.x > start) this.beam()
     this.brackets()
   }
 
   /** Plans, and the place of the building in hand (00474ba0). */
   private cells(): void {
     const { game, view, facet } = this
+    const { found } = view
     const { data, bytes } = game.rules
     const { cells } = game.state
     const { x: cameraX, y: cameraY } = view.cell.value
@@ -152,49 +154,54 @@ export class Marks {
         } else if (flags & PLAN && (bytes[cell + OWNER]! & 15) === me) kind = PLAN
         else continue
         const first = facet.first(column, row)
-        const [tile, turn] = flags & ENTRANCE ? this.entrance(first) : this.shape(cell, kind, first)
+        if (flags & ENTRANCE) this.entrance(first)
+        else this.shape(cell, kind, first)
         const light = flags & ENTRANCE || !(kind & REFUSED) ? FULL : RED
+        let seen = false
         for (let half = 0; half < 2; half++) {
-          const seen = facet.place(column, row, first + half)
-          if (kind !== PLAN) this.reachFacet()
-          if (seen) this.onLand(cellOf(column, row), tile, (turn + 2 * half) & 3, light)
+          if (!facet.place(column, row, first + half)) continue
+          if (!isInPicture(facet.screen, 0, 1, 2, this.moment.screen, view.shift)) continue
+          this.onLand(cellOf(column, row), (this.turn + 2 * half) & 3, light)
+          seen = true
+        }
+        // No light falls on a plan, nor on a cell that the original leaves out
+        if (!seen || kind === PLAN) continue
+        for (let i = 0; i < 4; i++) {
+          if (facet.corner(column + (i & 1), row + (i >> 1))) {
+            this.reach(found.x, found.y, found.depth)
+          }
         }
       }
     }
   }
 
-  private reachFacet(): void {
-    const { screen, depths } = this.facet
-    for (let i = 0; i < 3; i++) this.reach(screen[2 * i]!, screen[2 * i + 1]!, depths[i]!)
-  }
-
-  private onLand(cell: number, tile: number, turn: number, light: number): void {
+  private onLand(cell: number, turn: number, light: number): void {
     const { sorted } = this
     const { screen, bucket } = this.facet
     const place = TURNS[turn]!
     sorted.begin(bucket, cell, STEP.mark)
-    const entry = sorted.triangle(tile, light, 1)
+    const entry = sorted.triangle(this.tile, light, 1)
     for (let i = 0; i < 6; i += 2) {
       sorted.corner(entry, i / 2, screen[i]!, screen[i + 1]!, place[i]!, place[i + 1]!)
     }
   }
 
-  private entrance(first: number): readonly [number, number] {
+  private entrance(first: number): void {
     const { rules, globals } = this.game
     const entry = rules.address('build_menu_models') + 18 * globals.preview_menu_entry
-    return [ARROW, (5 + (first ? 0 : 1) - rules.bytes[entry + 2]!) & 3]
+    this.tile = ARROW
+    this.turn = (5 + (first ? 0 : 1) - rules.bytes[entry + 2]!) & 3
   }
 
   /** The marks of a kind grow together. */
-  private shape(cell: number, kind: number, first: number): readonly [number, number] {
-    const missing = (x: number, y: number) => (this.has(cell, x, y, kind) ? 0 : 1)
-    const sides = missing(0, -1) + 2 * missing(1, 0) + 4 * missing(0, 1) + 8 * missing(-1, 0)
-    let [tile, turn] = SHAPES[sides]!
-    if (!sides) {
-      const corners = missing(-1, -1) + 2 * missing(1, -1) + 4 * missing(-1, 1) + 8 * missing(1, 1)
-      ;[tile, turn] = INNER[corners] ?? SHAPES[0]!
-    }
-    return [MARK + tile, (turn + (first ? 3 : 0)) & 3]
+  private shape(cell: number, kind: number, first: number): void {
+    const missing = (i: number) =>
+      this.has(cell, SIDES[2 * i]!, SIDES[2 * i + 1]!, kind) ? 0 : 1 << (i & 3)
+    const sides = missing(0) + missing(1) + missing(2) + missing(3)
+    const corners = sides ? 0 : missing(4) + missing(5) + missing(6) + missing(7)
+    const [tile, turn] = (corners && INNER[corners]) || SHAPES[sides]!
+    this.tile = MARK + tile
+    this.turn = (turn + (first ? 3 : 0)) & 3
   }
 
   /** Has the cell beside this one some of these bits? */
@@ -208,52 +215,62 @@ export class Marks {
   /** The ends of what a beam of light falls on. */
   private reach(x: number, y: number, depth: number): void {
     const { left, right } = this
-    if (x < left.x) Object.assign(left, { x, y, depth })
-    if (x > right.x) Object.assign(right, { x, y, depth })
+    if (x < left.x) put(left, x, y, depth)
+    if (x > right.x) put(right, x, y, depth)
+  }
+
+  /** For the corners of the box. The light ends in the picture (00424d30). */
+  private reachInside(x: number, y: number, depth: number): void {
+    const { left, right } = this
+    const { panel, width, height } = this.moment.screen
+    const { shift } = this.view
+    this.reach(x, y, depth)
+    left.x = Math.max(left.x, panel + shift)
+    right.x = Math.min(right.x, panel + width + shift)
+    left.y = Math.min(Math.max(left.y, shift), height + shift)
+    right.y = Math.min(Math.max(right.y, shift), height + shift)
   }
 
   /** A beam of light from above the picture on what is marked (00474870). */
   private beam(): void {
     const { left, right, sorted, exact } = this
+    const { shift } = this.view
     const { panel, width, height } = this.moment.screen
     const whole = exact ? Math.trunc : (value: number) => value
     // The original counts from the left of the world
-    const start = panel + (exact ? EXACT_SHIFT : 0)
+    const start = panel + shift
     const [topX, topY] = [whole(width / 2), -whole(height / 2)]
     const toward = (from: number, to: number) => whole(from + (to - from) / 3)
     const endX = [toward(left.x - start, topX), toward(right.x - start, topX)]
-    const endY = [toward(left.y, topY), toward(right.y, topY)]
+    const endY = [toward(left.y - shift, topY), toward(right.y - shift, topY)]
     const [meanX, meanY] = [whole((endX[0]! + endX[1]!) / 2), whole((endY[0]! + endY[1]!) / 2)]
     const middleX = topX + whole(((meanX - topX) * 3) / 4)
     const middleY = topY + whole(((meanY - topY) * 3) / 4)
     const lowX = meanX + whole((middleX - topX) / 4)
     const lowY = meanY + whole((middleY - topY) / 4)
-    const depth = Math.floor((left.depth + right.depth + 2 * MIDDLE) / 2)
-    const sum = Math.floor(((depth + left.depth + right.depth + 2 * MIDDLE) * 85) / 256)
-    const bucket = bucketOf(sum - MIDDLE, BEFORE_BEAM)
-    const shift = exact ? EXACT_SHIFT : 0
-    const turn = TURNS[0]
+    const depth = Math.floor((left.depth + right.depth + 2 * NEAR) / 2)
+    const sum = Math.floor(((depth + left.depth + right.depth + 2 * NEAR) * 85) / 256)
+    const bucket = bucketOf(sum - NEAR, BEFORE_BEAM)
     // From the top and from below to both ends, each in four steps, all around the middle
     for (let line = 0; line < 4; line++) {
       const [fromX, fromY] = line < 2 ? [topX, topY] : [lowX, lowY]
       const [toX, toY] = [endX[line & 1]!, endY[line & 1]!]
       const [stepX, stepY] = [whole((toX - fromX) / 4), whole((toY - fromY) / 4)]
       for (let i = 0; i < 4; i++) {
+        const [x, y] = [start + fromX + stepX * i, shift + fromY + stepY * i]
         const last = i === 3
         sorted.begin(bucket, LAST_CELL, STEP.land)
         const entry = sorted.triangle(BEAM, DIM, 1, FULL)
-        const place = (corner: number, x: number, y: number) =>
-          sorted.corner(
-            entry,
-            corner,
-            x + start,
-            y + shift,
-            turn[2 * corner]!,
-            turn[2 * corner + 1]!
-          )
-        place(0, fromX + stepX * i, fromY + stepY * i)
-        place(1, last ? toX : fromX + stepX * (i + 1), last ? toY : fromY + stepY * (i + 1))
-        place(2, middleX, middleY)
+        sorted.corner(entry, 0, x, y, 0, 1)
+        sorted.corner(
+          entry,
+          1,
+          last ? start + toX : x + stepX,
+          last ? shift + toY : y + stepY,
+          0,
+          0
+        )
+        sorted.corner(entry, 2, start + middleX, shift + middleY, 1, 0)
       }
     }
   }
@@ -263,7 +280,7 @@ export class Marks {
     const { game, things, view, sorted, at } = this
     const { globals, rules } = game
     const id = globals.hovered_person
-    if (!id || !this.pointing()) return
+    if (!id || !isPointing(game)) return
     const i = things.id.indexOf(id)
     if (i < 0 || i >= things.count || !things.frame[FRAME * i + 2]) return
     const { data, bytes } = rules
@@ -309,19 +326,19 @@ export class Marks {
       tall += 2
     }
   }
+}
 
-  /** Does the pointer mean something now (0046e030)? */
-  private pointing(): boolean {
-    const { globals, state, rules } = this.game
-    const box = globals.message_box_state
-    return (
-      box !== 2 &&
-      box !== 3 &&
-      !(globals.level_flags_1 & SCRIPT) &&
-      !(state.game_flags & 0x20) &&
-      !rules.call('window_is_open', 2)
-    )
-  }
+/** An end of a beam: its place on the screen, and depth. */
+interface End {
+  x: number
+  y: number
+  depth: number
+}
+
+function put(end: End, x: number, y: number, depth: number): void {
+  end.x = x
+  end.y = y
+  end.depth = depth
 }
 
 type Four = [number, number, number, number]
