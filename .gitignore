@@ -1,0 +1,13 @@
+node_modules/
+dist/
+__pycache__/
+.env*
+.DS_Store
+
+# Scratch space, and the original game with other local tools. Never commit these.
+/work/
+/.tools/
+/.venv/
+
+# Generated
+/original/out/
