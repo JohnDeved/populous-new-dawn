@@ -17,7 +17,9 @@ The game rules become clean C++, taken from the original program and proven agai
 | Interface | New, in React with plain Vite, but it must look and behave exactly like the original: frames, spacing, line breaks, transparency, timing. Only two things differ: text and pictures are drawn crisply at any size, and the layout fills wide screens. The version before the big delete was too different in places, for example its message boxes, so it is not the template. |
 | Extras that stay | Modern displays, extra camera controls and keys, touch controls for tablets. |
 | Extras that go | Help and hint texts, invented UI, accessibility attributes the original has no use for. The all-missions list moves to the developer menu. |
-| Controls | Camera, pointer, keys and touch are new TypeScript with the original's exact numbers, independent of the frame rate, and tested against the original. |
+| Controls | What the player's hands do (keys, mouse, touch) is new TypeScript with the original's exact numbers, independent of the frame rate. Automatic camera movement (flights, following, world view, tours) is the original's converted code, blended between its steps. Both are tested against the original. |
+| Keys | W, A, S and D move the camera from the start. Statistics (S) and scatter (D) get other keys. A switch in the options brings back the original keys. |
+| Preview | A separate address on the owner's Cloudflare account shows the newest state. The owner sees its GitHub workflow before it goes in. |
 | Mods | A mod can hook into every game function by name, before, after or instead of it, like HarmonyX or Fabric. It can also extend the interface, graphics and sound, and react to events. Our own interface uses the same connection as mods. |
 | Devices | Desktop and tablets, in current browsers. |
 | Saves | Fresh start. Saved games and campaign progress reset with the new core. |
