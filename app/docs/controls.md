@@ -475,7 +475,15 @@ Details:
 
 ## 10. What was checked, and how
 
-Scripts in `/tmp/claude-0/s/029295391233/scratchpad/playable/input`, run with `/tmp/claude-0/s/029295391233/scratchpad/native/venv/bin/python`.
+| Comparison | Checks |
+| --- | --- |
+| `python judge/clicks.py .tools/game` | 43 clicks, drags and keys, one by one: select, add, box, orders to ground, hut and tree, planned order, guard, groups, plan placed and removed, Blast near and far, panel, map, statistics. The original and our page get the same, and after each of about 500 ticks all data are the same, orders that wait included. It prints the orders |
+| `python judge/input.py .tools/game --page new` | the same with random hands. `--page original` with the switch of 5.1 |
+| `node --test` | places and order of clicks, keyboards of other countries, lost focus, drags, wheel, edges (`app/controls/controls.test.ts`); keys and drags at 40, 60 and 144 pictures per second through the real rules, against the original's own code (`judge/hands.test.ts`) |
+| `node judge/page-hands.ts` | a real browser with mouse and keyboard: select, box, walk, build, cast, train |
+| `python judge/camera.py`, `node judge/camera.ts` | chapter 2 |
+
+What is under the pointer is given in the first two; `judge/pointed.py` compares that. The first trials, in `/tmp/claude-0/s/029295391233/scratchpad/playable/input`:
 
 | Script | Checks |
 | --- | --- |
@@ -491,4 +499,4 @@ Scripts in `/tmp/claude-0/s/029295391233/scratchpad/playable/input`, run with `/
 | `c9.py` | opening lock, world view in and out, one shaken picture per request |
 | `bind.py` | key table |
 
-**Only read, not run:** globe drag and centring, the globe part of the opening, script flights, result camera, Armageddon turning, most keys of chapter 5, info panels, the swamp click, and picking itself (the emulator runs set the pick result by hand). Nothing here was tried in a browser. The touch proposal was not tried by anybody.
+**Not tried:** the swamp click, a real keyboard that is not American, a Mac, Firefox and Safari, fullscreen in a real browser, and the touch proposal.

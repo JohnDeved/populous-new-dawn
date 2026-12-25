@@ -18,7 +18,7 @@ declare const picture: Picture
 const [width, height] = process.argv.slice(2, 4).map(Number)
 const size = { width: width || 640, height: height || 480 }
 const FOLDER = 'work/hands'
-const [PERSON, BUILDING, PLAN] = [1, 2, 9]
+const [PERSON, BUILDING, PLAN, SPELL] = [1, 2, 9, 11]
 const [BRAVE, FIREWARRIOR, SHAMAN, FIREWARRIOR_CAMP] = [2, 6, 7, 8]
 const BOX_OPEN = 2
 
@@ -52,13 +52,14 @@ function report(good: boolean, what: string, seen: unknown) {
 /** The state after a step, as far as the hands change it. */
 const state = () =>
   page.evaluate(
-    ([person, building, plan]) => {
-      const own = { people: 0, buildings: 0, plans: 0 }
-      game.each(({ class: kind, tribe }) => {
+    ([person, building, plan, spell]) => {
+      const own = { people: 0, buildings: 0, plans: 0, spells: 0 }
+      game.each(({ class: kind, tribe, state: phase }) => {
         if (tribe !== game.globals.player_tribe) return
         if (kind === person) own.people++
-        if (kind === building) own.buildings++
+        if (kind === building && phase === 2) own.buildings++
         if (kind === plan) own.plans++
+        if (kind === spell) own.spells++
       })
       const { globals, player } = game
       return {
@@ -68,13 +69,14 @@ const state = () =>
         selected: player.selected_count,
         box: globals.message_box_state,
         locked: (globals.level_flags_1 & 0x10000000) !== 0,
+        paused: (globals.session_flags & 2) !== 0,
         blocked: (globals.session_flags & 0x200000) !== 0,
         x: player.camera_x,
         y: player.camera_y,
         angle: player.camera_angle,
       }
     },
-    [PERSON, BUILDING, PLAN] as const
+    [PERSON, BUILDING, PLAN, SPELL] as const
   )
 type State = Awaited<ReturnType<typeof state>>
 
@@ -90,25 +92,29 @@ async function until(right: (now: State) => boolean, seconds = 10) {
 async function step(what: string, right: (now: State) => boolean, seconds?: number) {
   const now = await until(right, seconds)
   report(right(now), what, now)
+  if (!right(now)) await photo(`wrong-${bad}`)
   return now
 }
 
-/** Own people of a kind who can be clicked on, and where, in CSS pixels. */
-const shown = (model: number) =>
-  page.evaluate(wanted => {
-    const found: { id: number; x: number; y: number }[] = []
-    game.each(person => {
-      if (person.model !== wanted || person.tribe !== game.globals.player_tribe) return
-      const foot = picture.project(person.x, person.y, person.height)
-      if (!foot) return
-      const { x } = foot
-      const y = foot.y - 8
-      const unit = Math.min(innerWidth / 640, innerHeight / 480)
-      if (x < 110 || y < 5 || picture.pick(x, y).person !== person.id) return
-      found.push({ id: person.id, x: x * unit, y: y * unit })
-    }, 1)
-    return found
-  }, model)
+/** Own people of a kind in the picture, and where, in CSS pixels. `free`: nothing covers them. */
+const shown = (model: number, free = true) =>
+  page.evaluate(
+    ([wanted, alone]) => {
+      const found: { id: number; x: number; y: number }[] = []
+      game.each(person => {
+        if (person.model !== wanted || person.tribe !== game.globals.player_tribe) return
+        const foot = picture.project(person.x, person.y, person.height)
+        if (!foot) return
+        const { x } = foot
+        const y = foot.y - 8
+        const unit = Math.min(innerWidth / 640, innerHeight / 480)
+        if (x < 110 || y < 5 || (alone && picture.pick(x, y).person !== person.id)) return
+        found.push({ id: person.id, x: x * unit, y: y * unit })
+      }, 1)
+      return found
+    },
+    [model, free] as const
+  )
 
 /** Middle of a button of the control panel, by its id. */
 const button = (id: number) =>
@@ -134,14 +140,28 @@ async function click(at: { x: number; y: number } | undefined, which: 'left' | '
 }
 const photo = (name: string) => page.screenshot({ path: `${FOLDER}/${name}-${size.width}.png` })
 
+/** Middle of the first button of the message box. */
+const boxButton = () =>
+  page.evaluate(() => {
+    const { data } = game.rules
+    const at = game.rules.address('message_box_places')
+    const middle = (i: number) =>
+      (data.getInt32(at + i, true) + data.getInt32(at + i + 8, true)) / 2
+    const unit = Math.min(innerWidth / 640, innerHeight / 480)
+    const aside = (innerWidth / unit - 640) / 2
+    return { x: (middle(0) + aside) * unit, y: middle(4) * unit }
+  })
+
 async function open(mission: number) {
   await page.goto(`${process.env.PAGE ?? 'http://localhost:5173/'}?mission=${mission}&state`)
   await page.waitForFunction(() => 'drawn' in globalThis, undefined, { timeout: 60_000 })
   // Boxes and tours at the start
   for (let i = 0; i < 40; i++) {
     const now = await until(({ box, locked }) => box === BOX_OPEN || !locked, 5)
-    if (now.box === BOX_OPEN) await keyboard.press('Enter')
-    else if (now.locked) await keyboard.press('Space')
+    if (now.box === BOX_OPEN) {
+      await click(await boxButton())
+      await step('the button of the message box closes it', ({ box }) => box !== BOX_OPEN)
+    } else if (now.locked) await keyboard.press('Space')
     else if (i > 2) break
     await wait(100)
   }
@@ -160,16 +180,25 @@ const openGround = () =>
     return undefined
   })
 
-/** Move what is in hand until it can stand there. */
+/** Move what is in hand over the ground around the camera until it can stand there. */
 async function freeGround() {
-  const unit = Math.min(size.width / 640, size.height / 480)
-  for (let i = 1; i < 300; i++) {
-    const x = size.width / 2 + unit * (50 + i * 0.8 * Math.cos(i / 2))
-    const y = size.height / 2 + unit * i * 0.6 * Math.sin(i / 2)
-    if (y < 10 || y > size.height - 10 || x > size.width - 10 || x < 110 * unit) continue
-    await mouse.move(x, y)
-    await wait(120)
-    if (!(await state()).blocked) return { x, y }
+  for (let i = 8; i < 400; i++) {
+    const at = await page.evaluate(number => {
+      const { camera_x, camera_y } = game.player
+      const far = 512 * Math.sqrt(number) * 0.8
+      const [x, y] = [
+        camera_x + far * Math.cos(2.4 * number),
+        camera_y + far * Math.sin(2.4 * number),
+      ]
+      const place = picture.project(x, y, game.rules.call('calc_point_height', x, y))
+      const unit = Math.min(innerWidth / 640, innerHeight / 480)
+      if (!place || place.x < 110 || !picture.pick(place.x, place.y).ground) return undefined
+      return { x: place.x * unit, y: place.y * unit }
+    }, i)
+    if (!at) continue
+    await mouse.move(at.x, at.y)
+    await wait(150)
+    if (!(await state()).blocked) return at
   }
   return undefined
 }
@@ -234,7 +263,6 @@ async function missionOne() {
   await step('hut in hand', now => now.tool === HUT_IN_HAND)
   const spot = await freeGround()
   await photo('hut')
-  await keyboard.press('Space')
   await click(spot)
   const placed = await step(
     'hut placed',
@@ -258,25 +286,9 @@ async function missionOne() {
   await step('Blast in hand', now => now.tool === SPELL_IN_HAND)
   await keyboard.press('Period')
   await wait(1200)
-  const [she] = await shown(SHAMAN)
-  const cast = page.evaluate(
-    () =>
-      new Promise<number[]>(tell => {
-        const spells: number[] = []
-        game.each(({ id }) => void spells.push(id), 11)
-        const known = new Set(spells)
-        const found: number[] = []
-        const look = setInterval(() => {
-          game.each(({ id, model }) => {
-            if (!known.has(id)) found.push(model)
-            known.add(id)
-          }, 11)
-        }, 30)
-        setTimeout(() => (clearInterval(look), tell(found)), 4000)
-      })
-  )
+  const [she] = await shown(SHAMAN, false)
   await click(she && { x: she.x + 60, y: she.y + 20 })
-  report((await cast).length > 0, 'Blast cast, spells in the world', await cast)
+  await step('Blast cast', now => now.spells > 0)
   await photo('blast')
   await step('nothing in hand', now => now.tool === NOTHING)
 
@@ -304,41 +316,45 @@ async function missionOne() {
   report(then.x !== now.x || then.y !== now.y, 'the middle button moves', way(now, then))
 }
 
-const firewarriors = () =>
-  page.evaluate(model => {
-    let count = 0
-    game.each(person => {
-      if (person.model === model && person.tribe === game.globals.player_tribe) count++
-    }, 1)
-    return count
-  }, FIREWARRIOR)
+/** Ids of the player's own objects of a kind. */
+const own = (kind: number, model: number) =>
+  page.evaluate(
+    ([wanted, which]) => {
+      const ids: number[] = []
+      game.each(object => {
+        if (object.model === which && object.tribe === game.globals.player_tribe)
+          ids.push(object.id)
+      }, wanted)
+      return ids
+    },
+    [kind, model] as const
+  )
+/** The camera to an object. */
+async function look(id: number) {
+  await page.evaluate(number => {
+    const { player } = game
+    const { x, y } = game.object(number)!
+    player.camera_x = x
+    player.camera_y = y
+  }, id)
+  await wait(500)
+}
 
 /** A mission in which the player has a camp and braves from the start. */
 async function training() {
   await open(10)
-  // The camera to the camp, as the map does it
-  const camp = await page.evaluate(model => {
-    let id = 0
-    game.each(building => {
-      if (building.model === model && building.tribe === game.globals.player_tribe)
-        ({ id } = building)
-    }, 2)
-    const { x, y } = game.object(id)!
-    const { player } = game
-    player.camera_x = x
-    player.camera_y = y
-    return id
-  }, FIREWARRIOR_CAMP)
-  await wait(500)
-  const before = await firewarriors()
-  // All braves: Shift and a click on their button
-  await keyboard.press('PageUp')
-  await wait(600)
-  const unit = Math.min(size.width / 640, size.height / 480)
-  await keyboard.down('Shift')
-  await click({ x: 7 * unit, y: 225 * unit })
-  await keyboard.up('Shift')
-  await step('braves selected on the panel', now => now.selected > 0)
+  const [camp] = await own(BUILDING, FIREWARRIOR_CAMP)
+  const before = (await own(PERSON, FIREWARRIOR)).length
+  // Hills and houses hide some of them
+  for (const id of await own(PERSON, BRAVE)) {
+    await look(id)
+    const brave = (await shown(BRAVE)).find(one => one.id === id)
+    if (!brave) continue
+    await click(brave)
+    break
+  }
+  await step('a brave selected', now => now.selected === 1)
+  await look(camp!)
   const door = await page.evaluate(id => {
     const scale = Math.min(innerWidth / 640, innerHeight / 480)
     for (let y = 5; y < innerHeight / scale; y += 6) {
@@ -353,7 +369,7 @@ async function training() {
   let now = before
   for (let i = 0; i < 600 && now === before; i++) {
     await wait(200)
-    now = await firewarriors()
+    now = (await own(PERSON, FIREWARRIOR)).length
   }
   report(now > before, 'a brave is trained', { before, now })
   await photo('trained')
