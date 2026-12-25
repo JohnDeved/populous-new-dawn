@@ -1,0 +1,210 @@
+// What the display shows between ticks. judge/camera.ts compares the ticks with the original.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { Clock, SHOW_TURN } from '../../game/clock.ts'
+import type { Game } from '../../game/game.ts'
+import type { Camera } from '../parts.ts'
+import { CameraMan } from './camera.ts'
+
+const RATES = [[25], [1000 / 60], [1000 / 144], [3, 40, 11, 90]]
+const WORLD = 0x10000
+const near = (way: number, whole = WORLD) => way - whole * Math.round(way / whole)
+
+/** As much of the rules as the camera touches. */
+function pretend() {
+  const hooks: Record<string, { before(): void; after?(): void }> = {}
+  const player = { camera_x: 0, camera_y: 0, camera_angle: 0 }
+  const globals = {
+    draw_mode: 0,
+    globe_flat: 256,
+    scroll_speed: 4,
+    level_flags_2: 0x400,
+    load_level_flags: 0,
+    camera_shake: 0,
+    camera_shake_x: 0,
+    camera_shake_y: 0,
+    camera_shake_heading: 0,
+    vconfig_index_start: 0,
+  }
+  const person = { x: 0, y: 0, flags2: 0 }
+  const state = { portrait_person: 7, camera_follows: 0 }
+  const records: Record<string, object> = {
+    vconfig_struct: {
+      curvature: 46_000,
+      scale: 40_786,
+      pitch: 1932,
+      centre_offset_x: 0,
+      centre_offset_y: 16,
+      horizon_row: 195,
+    },
+    tex_struct_1: { x: 0, y: 0 },
+  }
+  const view = records.vconfig_struct as { scale: number; curvature: number }
+  const game = {
+    player,
+    globals,
+    state,
+    rules: { address: () => 0 },
+    view: (record: string) => records[record],
+    object: () => person,
+    mod: () => ({
+      hook: (name: string, hook: { before(): void }) => void (hooks[name] = hook),
+    }),
+  }
+  const camera = new CameraMan(game as unknown as Game)
+  /** One tick: the hands' movement goes in, then the rules do theirs. */
+  const tick = (rules: () => void) => {
+    camera.before()
+    hooks.step_camera_input!.before()
+    hooks.step_camera_input!.after!()
+    rules()
+    player.camera_x &= WORLD - 1
+    player.camera_y &= WORLD - 1
+    player.camera_angle &= 2047
+    camera.after()
+  }
+  return { camera, tick, player, globals, state, person, view }
+}
+type Pretended = ReturnType<typeof pretend>
+
+/** Two seconds of the main loop. Gives what each picture shows, with its time. */
+function show(
+  { camera, tick }: Pretended,
+  lengths: number[],
+  rules: (tick: number, turn: boolean) => void,
+  bits = 0
+) {
+  const clock = new Clock()
+  const shown: (Camera & { time: number })[] = []
+  let ticks = 0
+  camera.at(1, 1)
+  for (let now = 0, i = 0; now < 2000; now += lengths[i++ % lengths.length]!) {
+    const dt = i ? lengths[(i - 1) % lengths.length]! / 1000 : 0
+    camera.move(dt, bits)
+    for (const due of clock.advance(now, () => 25)) {
+      if (due === SHOW_TURN) camera.turn()
+      else tick(() => rules(ticks++, due.turn))
+    }
+    shown.push({ ...camera.at(clock.tickPart, clock.turnPart), time: now })
+  }
+  return shown
+}
+
+/** The ways from picture to picture, per millisecond. */
+const speeds = (shown: { time: number }[], place: (picture: Camera) => number, whole = WORLD) =>
+  shown
+    .slice(1)
+    .map((picture, i) => ({
+      time: picture.time,
+      speed:
+        near(place(picture as Camera & { time: number }) - place(shown[i] as never), whole) /
+        (picture.time - shown[i]!.time),
+    }))
+    .filter(({ time }) => time > 200)
+
+const even = (all: { speed: number }[], wanted: number) => {
+  for (const { speed } of all) assert.ok(Math.abs(speed - wanted) < 1e-6, `${speed}, not ${wanted}`)
+}
+
+for (const lengths of RATES) {
+  const name = `with pictures of ${lengths.map(length => length.toFixed(1)).join(', ')} ms`
+
+  test(`what the rules move is even, over the edge of the map too, ${name}`, () => {
+    const world = pretend()
+    const { player } = world
+    player.camera_x = 60_000
+    player.camera_y = 500
+    const shown = show(world, lengths, () => {
+      player.camera_x += 200
+      player.camera_y -= 100
+      player.camera_angle += 9
+    })
+    assert.ok(shown.some(({ x }) => x > 64_000) && shown.some(({ x }) => x < 1000))
+    assert.ok(shown.every(({ x, y }) => x >= 0 && x < WORLD && y >= 0 && y < WORLD))
+    even(
+      speeds(shown, ({ x }) => x),
+      200 / 25
+    )
+    even(
+      speeds(shown, ({ y }) => y),
+      -100 / 25
+    )
+    even(
+      speeds(shown, ({ angle }) => angle, 2048),
+      9 / 25
+    )
+  })
+
+  test(`a held key is even and shown at once, during a flight too, ${name}`, () => {
+    const world = pretend()
+    world.player.camera_y = 60_000
+    const shown = show(world, lengths, () => (world.player.camera_x += 50), 1)
+    even(
+      speeds(shown, ({ y }) => y),
+      7.68
+    )
+    even(
+      speeds(shown, ({ x }) => x),
+      50 / 25
+    )
+    // No picture late: after `time` milliseconds the whole way is done
+    for (const { y, time } of shown) assert.ok(Math.abs(near(y - 60_000 - 7.68 * time)) < 1e-6)
+    // The rules have it in whole units, and are at most a tick behind
+    assert.equal(world.player.camera_y % 1, 0)
+  })
+
+  test(`a change of the view is even, ${name}`, () => {
+    const world = pretend()
+    const shown = show(world, lengths, () => (world.view.scale += 300))
+    even(
+      speeds(shown, ({ scale }) => scale, 1e9),
+      300 / 25
+    )
+  })
+
+  test(`a followed person stands still in the picture, ${name}`, () => {
+    const world = pretend()
+    const { player, person, state } = world
+    state.camera_follows = 1
+    person.x = 65_000
+    let since = 0
+    const shown = show(world, lengths, (_, turn) => {
+      if (turn) person.x = (person.x + 83) & (WORLD - 1)
+      since = turn ? 0 : since + 1
+      // The original counts pictures since the turn, 12 turns to 40 pictures
+      player.camera_x = person.x - 83 + Math.trunc((83 * 12 * since) / 40)
+    })
+    even(
+      speeds(shown, ({ x }) => x),
+      83 / 83
+    )
+  })
+}
+
+test('a jump is not blended', () => {
+  const world = pretend()
+  const shown = show(world, [1000 / 144], tick => {
+    if (tick !== 40) return
+    world.player.camera_x = 30_000
+    world.player.camera_angle = 900
+    world.view.curvature = 0
+  })
+  for (const { x, angle, curvature } of shown) {
+    assert.ok(x === 0 ? angle === 0 && curvature === 46_000 : x === 30_000 && angle === 900)
+    assert.ok(x === 0 || curvature === 0)
+  }
+})
+
+test('the ground shakes for one tick', () => {
+  const world = pretend()
+  const { globals } = world
+  const shown = show(world, [1000 / 144], tick => {
+    // The turn in tick 40 asks for it, and the original does it in the next
+    globals.camera_shake_x = tick === 41 ? 17 : 0
+    globals.camera_shake = tick === 40 ? 90 : 0
+    globals.load_level_flags = tick === 40 ? 0x20 : 0
+  })
+  const shaken = shown.filter(({ shake }) => shake)
+  assert.ok(shaken.length === 3 || shaken.length === 4, `${shaken.length} pictures`)
+  assert.ok(shaken.every(({ shake }) => shake!.x === 17))
+})
