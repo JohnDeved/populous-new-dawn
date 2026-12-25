@@ -1,7 +1,7 @@
 #include "flights.h"
 
 // 00481900
-/* Last screen position of a reward, or the middle of the view. True: it is on the screen. The
+/* Last screen position of a reward, or the middle of the round map. True: it is on the screen. The
    drawing sets both the flag and the place */
 int reward_flight_start_point(int16_t *place, T_object *reward)
 {
