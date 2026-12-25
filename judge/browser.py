@@ -37,8 +37,7 @@ GLOBALS, GLOBALS_END = 0x580000, 0xD0D000  # all data, with the tables at the en
 
 # Globals of the original that our rules do not set, because they belong to the picture and the interface
 OUTSIDE = {
-    'control panel': 'DAT_0059cd7c DAT_00684222 DAT_006842d8 DAT_00684508 DAT_0068c6c5 buttons highlighted_button '
-                     'spell_order_dirty spell_panel_order',
+    'history of the encyclopaedia, a small piece of a bigger block in the original': 'help_history',
     'info panels': 'DAT_0089768d DAT_00897691 DAT_00897695',
     'names of keys': 'DAT_008957b9 DAT_008957f9',
     'star map': 'fepointe_sprite_file_ext pls_entries_1 pls_num pls_tx_mem star_map_flags',
