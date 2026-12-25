@@ -8,18 +8,14 @@
  * One scene differs: in `spell-earthquake-late` the original makes three clouds of dust while it
  * draws (004708d0), after the memory was saved.
  */
+import { Shadows } from '../app/picture/shadows.ts'
 import { Sprites } from '../app/picture/sprites.ts'
 import { describe, type Drawn, scenes, written } from './scene.ts'
 
-/** Shadows on the ground, swamp, tornado and the ring around the Shaman: shadows.ts and spells.ts. */
+/** Tornado and swarm: spells.ts. */
 const OTHERS = [
-  [22, 22],
-  [70, 71],
-  [537, 548],
   [1136, 1151],
   [1344, 1359],
-  [1466, 1477],
-  [1574, 1583],
 ] as const
 const isOther = ({ file, picture }: Drawn) =>
   file === 'hfx0-0' && OTHERS.some(([first, last]) => picture! >= first && picture! <= last)
@@ -32,6 +28,9 @@ for (const { name, world, moment, stage } of scenes(process.argv.slice(2))) {
   const theirs = world.filter(({ kind }) => kind === 'sprite')
   if (!theirs.length) continue
   new Sprites(stage).draw(moment)
+  const lying = new Shadows(stage)
+  lying.mission()
+  lying.draw(moment)
   stage.sorted.finish()
   const list = (all: Drawn[]) => all.filter(one => !outside(one) && !isOther(one)).map(describe)
   const [wanted, found] = [list(theirs), list(written(stage.banks, stage.sorted) as Drawn[])]

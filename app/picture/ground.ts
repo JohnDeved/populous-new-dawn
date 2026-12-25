@@ -38,7 +38,7 @@ export class Ground {
   readonly part = uniform(1)
   /** Height and light of each corner now, then the same one turn ago. Waves included. */
   private readonly corners = table()
-  /** Bits, and height of the map without waves. */
+  /** Bits, and height of the map without waves, now and one turn ago. */
   private readonly cells = table()
   /** Two samples of it make a wave. */
   private waves: Uint8Array = new Uint8Array()
@@ -83,8 +83,9 @@ export class Ground {
         (flags & FOOTPRINT && !(flags & MARKED) ? BIT.footprint : 0) |
         (flags & FOLLOWED ? BIT.followed : 0) |
         (kind & ALL_SEA && !fog ? BIT.sea : 0)
-      if (cells[at] !== bits || cells[at + 1] !== height) {
+      if (cells[at] !== bits || cells[at + 1] !== height || cells[at + 2] !== height) {
         cells[at] = bits
+        cells[at + 2] = cells[at + 1]!
         cells[at + 1] = height
         this.cells.needsUpdate = true
       }
@@ -107,6 +108,34 @@ export class Ground {
     return (this.game.globals.level_flags & FOG) !== 0
   }
 
+  /** Height of the ground as shown at a place of the map, without waves (0044e940). */
+  heightAt(x: number, y: number): number {
+    const [column, row] = [Math.floor(x / 512), Math.floor(y / 512)]
+    // The original counts in steps of two units, and rounds the way along each side down
+    const u = (Math.floor(x / 2) & 255) / 256
+    const v = (Math.floor(y / 2) & 255) / 256
+    const cells = this.cells.image.data as Float32Array
+    const here = this.level(column, row)
+    const across = this.level(column + 1, row + 1)
+    const right = this.level(column + 1, row)
+    const below = this.level(column, row + 1)
+    if (cells[placeOf(column, row)]! & BIT.crossed) {
+      return u + v < 1
+        ? here + Math.floor((right - here) * u) + Math.floor((below - here) * v)
+        : across + Math.floor((below - across) * (1 - u)) + Math.floor((right - across) * (1 - v))
+    }
+    return v < u
+      ? here + Math.floor((right - here) * u) + Math.floor((across - right) * v)
+      : here + Math.floor((below - here) * v) + Math.floor((across - below) * u)
+  }
+
+  /** Height of a corner as shown, without waves. */
+  private level(column: number, row: number): number {
+    const cells = this.cells.image.data as Float32Array
+    const at = placeOf(column, row)
+    return cells[at + 2]! + (cells[at + 1]! - cells[at + 2]!) * this.part.value
+  }
+
   /** x: height, y: light of a corner as shown, given its column and row, any time around the map. */
   corner(place: Node<'vec2'>): Node<'vec2'> {
     const both = this.read(this.corners, place)
@@ -123,6 +152,10 @@ export class Ground {
     return textureLoad(from, ivec2(int(x), int(y)))
   }
 }
+
+/** Where the numbers of a cell begin in a table. */
+const placeOf = (column: number, row: number) =>
+  4 * ((row & (MAP - 1)) * MAP + (column & (MAP - 1)))
 
 /** Is a bit of BIT set in this number? */
 export const has = (bits: Node<'float'>, bit: number): Node<'float'> => mod(floor(bits.div(bit)), 2)
