@@ -2,8 +2,9 @@
  * The connection between the rules of the game and everything else: interface, picture,
  * sound, controls and mods. All of them use this class.
  */
-import { type EventName, Events, type Listener } from './events.ts'
+import { type EventName, Events, ignored, type Listener, shown } from './events.ts'
 import { Hooks, type RuleHook } from './hooks.ts'
+import { Input, MENU_OPEN, type Pointed } from './input.ts'
 import { library, type ReadFile } from './library.ts'
 import type { FunctionName, GlobalName, Globals, RecordName, Records } from './names.ts'
 import { type Answer, type Description, Rules } from './rules.ts'
@@ -23,22 +24,10 @@ export interface Options {
   complain?: (error: unknown, name: string) => void
 }
 
+export type { Pointed }
+
 /** Copies of parts of the memory, with their addresses. */
 export type Image = { address: number; content: Uint8Array }[]
-
-/** What the pointer is on, as the picture sees it. */
-export interface Pointed {
-  /** Ground point under the pointer, in units of the map (0x10000 around the world). */
-  ground?: { x: number; y: number }
-  /** Id of the person under the pointer. */
-  person?: number
-  /** Id of the building, tree, vehicle or other thing under the pointer. */
-  thing?: number
-  /** Pointer in pixels of a screen of `screen_width` by `screen_height`. */
-  screen: { x: number; y: number }
-  /** The pointer is on the control panel, so a click does not go to the world. */
-  onPanel: boolean
-}
 
 /** Ticks per second by the bits of `frame_limiters`: script flights, flying rewards, the demo. */
 const SLOW = [
@@ -61,14 +50,14 @@ const CAMERA = [
 
 /** Bit of `session_flags`: scripts and computer players rest. */
 const NO_SCRIPTS = 0x800000
-/** Bit of `render_state_flags`: there is ground under the pointer. */
-const GROUND = 4
-/** Bit of `level_flags_1`: a script, the camera or a message box holds the input. */
-const INPUT_LOCKED = 0x10000000
 /** `message_box_state`. No turn runs while a box opens or is open. */
 const [BOX_OPEN, BOX_OPENS, BOX_CLOSES] = [2, 3, 4]
 /** `landscape_mode` with its own texture for each cell, the normal one. */
 const TILED_LAND = 3
+/** Bit of `load_level_flags`: the ground shakes in this tick. */
+const SHAKES = 0x20
+/** Bit of `session_flags`: the control panel is gone. */
+const NO_PANEL = 4
 /** Bytes of the table of moving tiles, `anibl0_mem`. */
 const TILES_SIZE = 500
 /** Cells from the middle of the map to its edge. */
@@ -76,8 +65,10 @@ const WHOLE_MAP = 64
 const OBJECTS = 2000
 /** After so many errors a whole mod is switched off. */
 const TOO_MANY_ERRORS = 3
-/** The original keeps the pointer here, x and y as i32. */
-const POINTER = 0xd0597c
+/** `draw_mode`: the world view. */
+const GLOBE = 2
+/** `window_is_open`: the encyclopaedia. */
+const ENCYCLOPAEDIA = 2
 
 export class Game {
   readonly rules: Rules
@@ -87,39 +78,38 @@ export class Game {
   milliseconds = 0
   /**
    * Functions outside the rules that must give an answer. The interface can put its own here,
-   * for example `spell_button`.
+   * for example `lay_out_message_box`.
    */
   readonly answers: Record<string, Answer>
   /** Every global of the original by its name in names.json. */
   readonly globals: Globals
   readonly complain: (error: unknown, name: string) => void
-  private pointed: Pointed = { screen: { x: 0, y: 0 }, onPanel: false }
+  private readonly input: Input
+  private readonly controls: { now?: () => void } = {}
 
   constructor(program: Program, { readFile, complain = console.error }: Options = {}) {
     this.events = new Events(complain)
     this.answers = {
       ...library(() => this.rules, readFile ?? (() => undefined)),
       timeGetTime: () => this.milliseconds,
-      pointer_position: () => POINTER,
-      pointer_on_hud: () => Number(this.pointed.onPanel),
-      locate_pointer_in_cell: point => {
-        const { x, y } = this.pointed.ground ?? { x: 0, y: 0 }
-        this.rules.data.setUint16(point!, x, true)
-        this.rules.data.setUint16(point! + 2, y, true)
-      },
+      deliver_input_events: () => this.controls.now?.(),
+      operator_new: size => this.rules.allocate(size!),
       // No pixels here: button n is at (n, 0), see pressBoxButton
       lay_out_message_box: () => {
         const places = this.rules.address('message_box_places')
         for (let i = 0; i < 12; i++)
           this.rules.data.setInt32(places + 4 * i, i % 2 ? 0 : i >> 2, true)
       },
-      window_in_front: () => 1,
-      next_input_event: () => 0,
       is_resolution_640_480: () => 1,
       change_screen_mode: () => 1,
-      spell_button: () => 0,
-      unknown_function: address =>
-        complain(new Error(`No function at ${address!.toString(16)}`), 'call_address'),
+      // Tables name functions that are not part of the rules, such as what a row of a menu does
+      unknown_function: (address, first) => {
+        const { others } = program.description
+        const name = Object.keys(others).find(one => others[one] === address)
+        if (name && name in shown) this.events.tell(name, first!)
+        else if (!name || !ignored.has(name))
+          complain(new Error(`No function at ${address!.toString(16)}`), 'call_address')
+      },
     }
     this.rules = new Rules(program.module, program.description, name => {
       const show = this.events.source(name)
@@ -132,6 +122,8 @@ export class Game {
     this.view = views(this.rules)
     this.hooks = new Hooks(this.rules, this.view, complain)
     this.globals = this.view('globals', 0)
+    this.input = new Input(this.rules, this.view)
+    Object.assign(this.answers, this.input.answers)
     this.complain = complain
   }
 
@@ -148,6 +140,7 @@ export class Game {
   load(mission: number): void {
     const address = (name: string) => this.rules.address(name)
     this.rules.guarded(() => {
+      this.input.start()
       this.write('level_number', mission)
       this.run('start_single_level')
       this.run('load_landscape_colors')
@@ -183,32 +176,87 @@ export class Game {
 
   /**
    * Everything the original does for one of its pictures (004a4960), besides drawing. Trees,
-   * water, effects, message tabs, info panels and the camera move with every tick, people only
-   * with a turn. clock.ts says when a tick is due. Faster screens blend between two ticks.
+   * water, effects, message tabs, the control panel and the camera move with every tick, people
+   * only with a turn. clock.ts says when a tick is due. Faster screens blend between two ticks.
    *
-   * `controls` runs where the original reads its input. `camera` moves the camera instead of
-   * the original's own code.
+   * Tell the rules with `point` where the pointer is, before the tick. `controls` runs where the
+   * original reads its events: call `key` and `mouse` there, and `point` before a click that was
+   * made somewhere else. `camera` moves the camera instead of the original's own code.
    */
   tick({ turn = false, controls = () => {}, camera = () => this.run(...CAMERA) } = {}): void {
     this.rules.guarded(() => {
       this.beginPicture()
+      this.input.open()
+      // The interface has shown the last tick by now
+      this.write('tooltip_shown', 0)
+      this.run('draw_message_tabs')
       this.write('frames_last_second', Math.round(1000 / this.tickLength))
       this.run('update_hud_width', 'step_messages', 'step_flyby', 'step_message_box')
-      this.run('step_pointer_mark', 'step_click_context')
-      controls()
-      if (!(this.read('level_flags_1') & INPUT_LOCKED)) this.run('step_pointer_input')
-      this.run('process_video_commands', 'set_player_transform_matrix')
-      this.run('update_placement_preview', 'queue_computer_packets')
+      this.run('step_pointer_mark')
+      this.controls.now = controls
+      if (this.globals.level_flags_1 & MENU_OPEN) this.run('handle_menu_input', 'step_pause_menu')
+      else this.run('handle_input')
+      this.run('process_video_commands')
+      this.shake = this.shakeCamera()
+      this.run('set_player_transform_matrix', 'update_placement_preview', 'queue_computer_packets')
       if (turn) this.playTurn()
       this.run('clear_queued_flags')
       camera()
-      this.run('step_info_panels', 'announce_combat_marches', 'step_group_number_timers')
-      this.run('step_animations', 'step_animated_tiles')
-      // The message box grows out of its tab and back, a step per picture
-      const box = this.read('message_box_state')
-      if (box === BOX_OPENS) this.write('message_box_step', this.read('message_box_step') + 1)
-      if (box === BOX_CLOSES) this.write('message_box_step', this.read('message_box_step') - 1)
+      this.run(
+        'step_info_panels',
+        'cheer_for_winner',
+        'announce_combat_marches',
+        'step_group_number_timers'
+      )
+      this.stepPictures()
+      this.run('step_animations', 'step_animated_tiles', 'remove_camera_shake')
     })
+  }
+
+  /** What an earthquake has added to the camera in this tick, in units of the camera. */
+  shake: { x: number; y: number; angle: number } | undefined
+
+  private shakeCamera(): Game['shake'] {
+    const { globals } = this
+    const shakes = globals.load_level_flags & SHAKES && globals.camera_shake
+    this.run('apply_camera_shake')
+    if (!shakes || globals.draw_mode === GLOBE) return undefined
+    const { camera_shake_x: x, camera_shake_y: y, camera_shake_heading: angle } = globals
+    return { x, y, angle }
+  }
+
+  /** Steps that the original takes while it draws. */
+  private stepPictures(): void {
+    if (this.globals.draw_mode === GLOBE) this.run('draw_globe')
+    this.rules.call('step_reward_flights', 1)
+    if (!(this.globals.session_flags & NO_PANEL)) this.run('draw_hud')
+    this.rules.call('step_reward_flights', 0)
+    if (this.rules.call('window_is_open', ENCYCLOPAEDIA)) this.run('draw_encyclopaedia')
+    this.run('draw_status_text')
+    // The message box grows out of its tab and back
+    const box = this.read('message_box_state')
+    if (box === BOX_OPENS) this.write('message_box_step', this.read('message_box_step') + 1)
+    if (box === BOX_CLOSES) this.write('message_box_step', this.read('message_box_step') - 1)
+  }
+
+  /** Tell the rules what is under the pointer. */
+  point(pointed: Pointed): void {
+    this.input.point(pointed)
+  }
+
+  /** A key goes down or up, by its scan code. The rules decide what it means. */
+  key(code: number, down: boolean): void {
+    this.input.key(code, down)
+  }
+
+  /** A mouse button goes down or up where the pointer is, see `MOUSE` in input.ts. */
+  mouse(button: number, down: boolean): void {
+    this.input.mouse(button, down)
+  }
+
+  /** Press a button of the control panel by its id, for example 38, 39 and 40 for the tabs. */
+  pressButton(id: number): void {
+    this.rules.guarded(() => this.input.pressButton(id))
   }
 
   /** Press a button of the open message box, 0 for the first. `message_box_buttons` counts them. */
@@ -230,23 +278,6 @@ export class Game {
    */
   action(number: number, first = 0, second = 0): void {
     this.rules.guarded(() => this.rules.call('process_cmd', number, first, second))
-  }
-
-  /** Tell the rules what is under the pointer. They find the target of a click. */
-  point(pointed: Pointed): void {
-    this.pointed = pointed
-    const { ground, person = 0, thing = 0, screen } = pointed
-    const flags = this.read('render_state_flags')
-    this.write('render_state_flags', ground ? flags | GROUND : flags & ~GROUND)
-    if (ground) {
-      this.write('pointer_cell_x', ground.x >> 8)
-      this.write('pointer_cell_y', ground.y >> 8)
-    }
-    this.write('hovered_person', person)
-    this.write('hovered_model', thing)
-    this.rules.data.setInt32(POINTER, screen.x, true)
-    this.rules.data.setInt32(POINTER + 4, screen.y, true)
-    this.rules.call('resolve_pointer_target')
   }
 
   /** A mod's own access: `remove` takes back everything it has added. */

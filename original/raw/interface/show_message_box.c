@@ -87,12 +87,12 @@ void show_message_box(byte param_1,short param_2)
         pbVar3[3] = 0;
         pbVar3 = pbVar3 + 4;
       }
-      global_data_3 = 0;
-      _DAT_00984568 = 0;
-      _DAT_00984564 = 0;
-      DAT_0098456c = 0;
-      DAT_00984574 = 0;
-      _DAT_00984570 = 0;
+      left_click = 0;
+      right_click = 0;
+      middle_click = 0;
+      left_let_go = 0;
+      right_let_go = 0;
+      middle_let_go = 0;
       if (pointer_tool == 7) {
         clear_placement_preview();
         clear_guard_post_preview();

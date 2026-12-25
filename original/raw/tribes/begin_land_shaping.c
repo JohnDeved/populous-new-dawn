@@ -137,11 +137,11 @@ void begin_land_shaping(void)
       local_28 = local_28 + 0xc65;
       local_24 = local_24 + 1;
     } while (local_24 < 4);
-    close_panel(DAT_0068c6c5);
+    close_panel(fixed_panel);
     disable_followers_tab();
     disable_buildings_tab();
     choose_spells_panel(1);
-    open_panel(DAT_0068c6c5);
+    open_panel(fixed_panel);
     show_spells_tab();
   }
   return;

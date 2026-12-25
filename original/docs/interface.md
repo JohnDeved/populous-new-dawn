@@ -52,6 +52,8 @@ A binding is 12 bytes, table 005d5de8, 188 rows, end = key 0.
 
 For press and release the **first** row that fits wins, so table order is priority. For held keys every row that fits runs, and byte 6 must equal the pressed keys exactly or be 0x40. Six rows can never fire: the second Ctrl+F6, the second Ctrl+F7, the main Enter for "yes" (keypad Enter and Y work), the second Home row (same action as the first), and Esc for putting away a spell or a building.
 
+A `character` row goes by the keyboard: 22 layouts at 005a1a80, chosen from the language of Windows (`key_layout` 0089bc6e).
+
 **Own keys:** `key_def.dat` in the `SAVE` folder changes single actions (00488fb0), but not in cheat mode. It holds a u32 count and records of 15 bytes: u32 action, key, modifiers, 9 unused. All keys of the listed actions are removed first, then the new ones go to the **end** of the table, so an older row of the same key wins. Only actions with a text in 005d66c8 (not 0x4c) can be changed: most letter keys, groups, camera places, view and Space, but not arrows, mouse or Esc. The shipped `data/key_def.dat` has another layout and is never read.
 
 Order in which a key is offered (004a9d90): message box (only Enter, keypad included, with any modifier) - demo (any key ends it) - locked input (Esc opens the menu, Shift+Esc breaks the lock, Space skips a flyby or leaves the result) - statistics panel (any key closes it; after a result only Space) - text entry - binding table. A mouse button (004aa1c0) is offered to: message box - demo - control panel - message tabs - network icons - binding table.
@@ -140,6 +142,7 @@ Panels and buttons are data. A panel is 62 bytes (table 005cd080, first real one
 Rules that are easy to miss:
 
 - A click acts on the **press**. The release only ends the held picture. For kind 2 the function runs on every frame from the 6th on, or once at release if it was shorter.
+- `close_open_tab` 0044b890 looks for the open tab in the second panel, where no tabs are. So it does nothing, and `press_button` closes the old tab.
 - Places are stored as 16.16 parts of 640 x 480 (`v * 65536 / 640`, cut off) and turned into pixels when used: width cut off (0044a1f0), height rounded (0044a210). At 640 x 480 this moves some buttons by one pixel. X and Y stretch separately; pictures scale by **width** only.
 - A window is nine 4 x 4 pieces that repeat, never stretch (`draw_window_frame`). Piece order in a table: top left, top, top right, left, middle, right, bottom left, bottom, bottom right. Picture numbers from a base b: corners b to b+3, top b+4, bottom b+5, left b+6, right b+7, middle b+8. Meters have middle 0 = none.
 - Frame choice (004a1dd0): button held, else pointer over, else normal. A tool in use does not change the frame. Disabled buttons are drawn, half transparent, and show no number.
@@ -156,7 +159,7 @@ Rules that are easy to miss:
 
 **Other parts.**
 
-- Reward flight: opens the Spells or Buildings tab when it starts and when it arrives (mana only when it arrives). The target button pulses with HFX 1288 to 1293, one per frame. Cues: 0x70 when the reward appears over its site; spell and mana 0x71 at the start of the flight, mana arrival 0x72; building 0xcb and 0xcc at the start, 0xce while it breaks up, 0xcd for the flight. Meanwhile the game runs at 20 frames per second.
+- Reward flight: opens the Spells or Buildings tab when it starts and when it arrives (mana only when it arrives). The target button pulses with HFX 1288 to 1293, one per frame. Cues: 0x70 when the reward appears over its site; spell and mana 0x71 at the start of the flight, mana arrival 0x72; building 0xcb and 0xcc at the start, 0xce while it breaks up, 0xcd for the flight. Meanwhile the game runs at 20 frames per second. The building breaks into its faces. While they leave, the drawing itself decides when each may go: at most four per frame, when the middle of the face has turned away (00473210).
 - Map: left click goes to the point and repeats while held, right click opens the world view.
 - Meter at the left: people against room (0041b380, 0041b330; at most 200), blinks when full: counter bits 8, 5 and 2 together. The tooltip shows both numbers minus one, for the Shaman.
 - Portrait: background blinks (bit 2) while she fights (states 25 and 29), but only when her health is within 225 of the maximum. The test looks reversed; keep it in classic mode.

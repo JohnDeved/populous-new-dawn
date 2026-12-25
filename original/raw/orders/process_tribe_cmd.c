@@ -102,7 +102,7 @@ void process_tribe_cmd(T_tribe *tribe,T_order_packet *packet)
       _swprintf(text,u__s_____0059cc94,DAT_00973350);
       show_status_text(text,0x18,tribe_index,0);
       if ((PART(level_flags_1,3,1) & 0x80) != 0) {
-        FUN_00458710();
+        leave_pause_menu();
       }
     case 2:
       if ((int)player_tribe == (uint)tribe_index) {
