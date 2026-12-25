@@ -8,15 +8,18 @@ The game rules become clean C++, taken from the original program and proven agai
 
 | Topic | Decision |
 | --- | --- |
-| Size | Whole repo from about 1.2M lines to at most 240k, including the C++. The estimate below is 155k. Hand-written TypeScript from about 92k to 25k or less. The C++ has no size limit: it is as long as the original needs. |
-| Simulation | Small, modern C++ in `original/`, compiled to WebAssembly. Drawing, interface and tools stay TypeScript. The old core is deleted, not migrated. |
+| Size | Whole repo from about 1.2M lines to at most 240k, including the C++. The estimate below is 135k. Hand-written TypeScript from about 92k to 25k or less. The C++ has no size limit: it is as long as the original needs. |
+| Simulation | The original's own rules, converted to C and later cleaned into small, modern C++ in `original/`, compiled to WebAssembly. The old core is deleted, not migrated. |
 | Judge | The original program, run in a CPU emulator and compared turn by turn. Its files are checked against known hashes. |
-| Original code | In this public repo. Rules first, then everything the player feels: camera, mouse and keyboard, selection, animation rhythm, sound triggers, menus, HUD and the drawing that decides how things look. Library code and Windows glue stay out. |
+| Original code | In this public repo, for the rules only: everything that decides what happens in the game. That includes which people a selection catches, what an order does, and when a message or sound starts. Library code and Windows glue stay out. |
 | Exactness | Classic mode matches the original, quirks included. Fixes for original bugs are on by default and can be switched off. |
-| Rendering | Three.js with `WebGPURenderer`, which falls back to WebGL2 by itself. |
-| Interface | Plain Vite with a small React UI. No server framework. |
-| Extras that stay | Modern displays, extra camera controls and keys. |
+| Rendering | New, in Three.js with `WebGPURenderer`, which falls back to WebGL2 by itself. The standard picture has the original's look. Modern light, shadows, water, shaders and post effects are options the player turns on. |
+| Interface | New, in React with plain Vite. The original's pictures, fonts, positions and behaviour, filling wide screens and with crisp text, like the version before the big delete (`77228bbf`). |
+| Extras that stay | Modern displays, extra camera controls and keys, touch controls for tablets. |
 | Extras that go | Help and hint texts, invented UI, accessibility attributes the original has no use for. The all-missions list moves to the developer menu. |
+| Controls | Camera, pointer, keys and touch are new TypeScript with the original's exact numbers, independent of the frame rate, and tested against the original. |
+| Mods | A mod can hook into every game function by name, before, after or instead of it, like HarmonyX or Fabric. It can also extend the interface, graphics and sound, and react to events. Our own interface uses the same connection as mods. |
+| Devices | Desktop and tablets, in current browsers. |
 | Saves | Fresh start. Saved games and campaign progress reset with the new core. |
 | Live site | Today's version is deployed once and stays until the new core beats it. |
 | Git | History stays. Old branches are deleted. |
@@ -25,11 +28,11 @@ The game rules become clean C++, taken from the original program and proven agai
 
 ## Rules
 
-1. **Original first.** This also counts for feel: how the camera moves, a click reacts or a sound starts is taken from the original, not approximated. A game rule needs an address in the original. Without one, it is a listed fix, a listed extra, or it goes.
+1. **Original first.** This also counts for feel: how the camera moves, a click reacts or a sound starts is read from the original's code and compared with it, not approximated. A game rule needs an address in the original. Without one, it is a listed fix, a listed extra, or it goes.
 2. **Clean code is proven code.** A function counts as done when it reads like normal code, compiles, and leaves the running original unchanged when swapped in.
 3. **Delete, don't wrap.** No adapters, compatibility layers or old copies. Commit `77228bbf` keeps the old project.
 4. **One place per fact.** Names, constants and tables come from one source.
-5. **The simulation knows nothing about drawing.** It runs at the original's 12 turns per second. Everything on screen is blended between turns at the display's own refresh rate.
+5. **The simulation knows nothing about drawing or the interface.** They read the game state, give orders and listen to events, all through one documented connection. It runs at the original's 12 turns per second. Everything on screen is blended between turns at the display's own refresh rate.
 6. **Readable code.** Clear names instead of decompiler names. Comments say why, not what. An address is allowed where it proves a rule.
 7. **A test earns its place** by catching a real break that the judge cannot see.
 8. **Text on screen** is the original's own. Everything else is short and plain.
@@ -40,15 +43,15 @@ The game rules become clean C++, taken from the original program and proven agai
 | --- | ---: | ---: | ---: |
 | TypeScript and styles | 93k | almost 0 | 25k |
 | Level and data files in `app/` | 57k | 0 | 0; original files are read directly |
-| Original code in C++: rules, menus, drawing | 118k raw | 0 | about 90k, clean |
+| Original rules in C++ | 118k raw | 0 | about 70k, clean |
 | Names, decompiler and system documents | 133k | 11k | 12k |
 | Tests | 314k | 0 | 5k |
 | Scripts: judge, importers, build | 253k | 1k | 12k |
 | References, evidence, QA | 163k | 0 | 0 |
 | Docs, configuration, lock file | 80k | 1.5k | 10k |
-| **Total** | **about 1.2M** | **about 14k** | **about 155k** |
+| **Total** | **about 1.2M** | **about 14k** | **about 135k** |
 
-The C++ estimate comes from 108k raw lines of rules, 45k of menus and HUD, and part of 75k of drawing code. Raw output shrinks a lot when it is cleaned.
+The C++ estimate comes from 108k raw lines of rules. Raw output shrinks a lot when it is cleaned.
 
 ## C++, kept small
 
@@ -86,13 +89,22 @@ The owner put this first: a rule that works is good enough to play with, clean o
 - **The converted C runs.** All 1,450 rule functions compile. With all of them swapped in at once, every mission plays at least 200 turns without input exactly like the original, and Mission 1 plays 1,000.
 - **Tools:** `original/build.py` compiles everything. `judge/swap.py` plays the original and our version side by side, with random orders if wanted, and finds the function behind a difference. `judge/calls.py` compares single calls and shows how much of a function ran.
 - **All missions at once:** the rules cover all 25, so none of them waits for its own phase. Long games with random orders find what is still wrong.
+- **The connection** (`game/`): typed views on the game state, orders, events, and one slot per game function that a mod can take over. A trial ran at the same speed with and without it. Rules, interface, picture and mods meet only here.
 - **Data:** read the original level, model, sprite, text and sound files directly. A save is a copy of the state.
-- **Drawing:** Three.js reads the state after each turn and blends between turns. The original's drawing order and lighting.
-- **Feel:** camera, input, selection, animation rhythm and sound triggers, from the original code. Where the original moves in steps, the steps stay and the picture blends between them.
-- **Interface:** main menu, star map, HUD, panels and messages, from the original code, art and positions. It may start as converted C too.
+- **Picture:** Three.js reads the state after each turn and blends between turns at the screen's own rate. Land, models, people, effects, sky, globe and minimap.
+- **Interface:** main menu, star map, control panel, info panels and messages in React.
+- **Controls:** camera, pointer, keys, touch.
+- **Reference pictures:** the original draws its own pictures in the emulator. Every menu, panel and scene is compared with the picture the original makes of the same game state.
+- **Reuse:** parts of the old version's interface and picture code may come back if they are good, small and fit this plan.
 - **Preview links** for the owner, separate from the live site.
 - **Developer menu:** all missions, spells, judge view, speed test.
 
+First steps, each one visible in the browser:
+
+1. Mission 1 runs: land, models and people move, the camera flies as in the original.
+2. Select, move, build and cast. The control panel and messages work.
+3. Main menu, star map, sound, saves, winning and losing. All 25 missions start.
+4. Tablets, modern picture options, and a first example mod.
 
 **Done when** the owner can play the campaign from the main menu, it looks and controls like the original, and long games with random orders match in all missions.
 
@@ -113,7 +125,7 @@ Runs on the side from now on, whenever it does not hold up phases 3 and 4. The g
 - **Then the functions,** system by system, one file per topic, for example `original/people/orders.cpp`. Each function keeps its original address in a comment.
 - A converted file is deleted when its clean version is proven. Every function of the rules stays, also the ones the finished game never uses: the owner may want to bring them back (`original/docs/unused.md`).
 
-**Done when** no converted C is left, and Ghidra is no longer needed for rules, menus or drawing.
+**Done when** no converted C is left, and Ghidra is no longer needed for the rules.
 
 ### 6. Finish
 
