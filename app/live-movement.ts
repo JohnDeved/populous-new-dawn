@@ -512,7 +512,9 @@ function issueLiveOrders(
 // 0x100000 skip left in state 14). Everyone else stays in state 14 until the
 // caller's 0x418ce0 restore starts the guard. Two markers commit one [11, 11] group, which 0x43b010 rewrites to a
 // command-25 route.
-export function appendLiveGuardOrders(w: World, units: Unit[], marker: number, secondary = -1) {
+export function appendLiveGuardOrders(w: World, members: Unit[], marker: number, secondary = -1) {
+  // Leaving state 14 to fight deselects a person, so 0x4359b0 skips them.
+  const units = members.filter(u => !u.fight)
   const group = {
     records: Array.from({ length: 8 }, emptyPersonOrder),
     count: 0,

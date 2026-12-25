@@ -62,16 +62,18 @@ test('Mission 15 keeps earned Volcano and ordinary Blast after the Prison collap
   const trigger = world.shrines.find(shrine => shrine.id === 165)
   assert.equal(trigger.uses, 0)
   assert.equal(cast(world, 'volcano', shaman), true)
-  // The first Volcano recalls four Yellow guards to their home, past the Prison.
+  // The first Volcano recalls Yellow Warriors to their home, past the Prison.
   // Leave with the Move used below: a Shaman who stands there dies by turn 1041.
   selectUnit(world, shaman.id, false)
   assert.equal(command(world, { x: 105, z: -31 }), true)
   advance(world, 933)
   assert.equal(trigger.uses, 1)
   assert.equal(world.effects.filter(effect => effect.erosion).length, 6)
-  for (const id of [2, 4, 135, 163]) {
+  // 0x4f3720 recalls only orders 11 and 25 (0x4df1c0). Preachers 4 and 163 reached
+  // their markers and preach there (17), so they stay.
+  for (const [id, model] of [[2, 3], [135, 3], [4, 17], [163, 17]]) {
     const { commands, commandCursor } = world.units.find(unit => unit.id === id).native
-    assert.equal(world.buildingOrders.records[commands[commandCursor]].model, 3)
+    assert.equal(world.buildingOrders.records[commands[commandCursor]].model, model, `guard ${id}`)
   }
   advance(world, 1050)
   assert.equal(trigger.uses, 1)

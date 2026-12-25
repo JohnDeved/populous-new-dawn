@@ -4,7 +4,8 @@
 Read-only static check of the SHA-locked original executable. It covers reviewed
 instruction tuples in 0x4cedd0 phase 5 (the type-24 marker task commit), the
 0x4359b0 group commit selection/model filter, the 0x41b180 state-14 restore by
-model, and the 0x4d2740 -> 0x445750 deselection on leaving state 14. Requires
+model, and the 0x4d2740 -> 0x445750 deselection on leaving state 14. It also
+covers which guards the marker recall 0x4f3720 picks up. Requires
 Capstone 5.0.7. The executable is read as data; nothing is executed or emulated,
 nothing is written. See decomp/research/computer-marker-guards.md.
 
@@ -23,6 +24,7 @@ EXE_SHA256 = '3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f'
 WINDOWS = [
     (0x4cf0c5, 0x4cf13f), (0x4cf150, 0x4cf1cc), (0x435a99, 0x435ade),
     (0x41b180, 0x41b224), (0x4d2740, 0x4d27a4), (0x445750, 0x4457c2), (0x4e9b40, 0x4e9b6b),
+    (0x4f3753, 0x4f3764), (0x4f3857, 0x4f3861), (0x4df1c0, 0x4df21b),
 ]
 
 EXPECTED = [
@@ -69,6 +71,13 @@ EXPECTED = [
     # 004e9b40 motion reset used by 0x41b180 and 0x418ce0
     (0x4e9b47, 'and', 'ecx, 0xfffff7ff'), (0x4e9b50, 'and', 'ecx, 0xdfffffff'),
     (0x4e9b59, 'or', 'ecx, 0x1000'),
+    # 004f3720 (opcode 1093 recall through 0x492090) returns only people whom 0x4df1c0 accepts
+    (0x4f3754, 'call', '0x4df1c0'), (0x4f375c, 'test', 'al, al'), (0x4f375e, 'je', '0x4f3861'),
+    (0x4f3859, 'call', '0x43b2a0'),
+    # 004df1c0: state 10 or 33, active order model 11 or 25 (so not a sermon, model 17)
+    (0x4df1c8, 'cmp', 'al, 0xa'), (0x4df1cc, 'cmp', 'al, 0x21'), (0x4df1ce, 'jne', '0x4df217'),
+    (0x4df20b, 'cmp', 'al, 0xb'), (0x4df20f, 'cmp', 'al, 0x19'), (0x4df211, 'jne', '0x4df217'),
+    (0x4df213, 'mov', 'al, 1'), (0x4df217, 'xor', 'al, al'),
 ]
 
 

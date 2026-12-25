@@ -140,6 +140,31 @@ test('the type-24 task gives Warriors the guard and starts a deselected Preacher
   assertHolds(w, warrior, marker, 200)
 })
 
+test('members pulled into a fight before the commit get no guard and stay deselected', () => {
+  for (const secondary of [-1, 2]) {
+    const w = flatWorld(0),
+      index = 1,
+      { markers } = missionData(w.outcome.level).level,
+      centre = centreOf(markers[index])
+    const [warrior, fighter, preacher] = ['warrior', 'warrior', 'preacher'].map((kind, i) =>
+      addUnit(w, 'red', kind, { x: centre.x - 12 + i * 6, z: centre.z + 6 })
+    )
+    w.ai.markerEntries[0] = { marker: index, secondary, quotas: [0, 2, 0, 1] }
+    requestMarkerTask(w.ai, [0], false)
+    const members = [warrior, fighter, preacher]
+    for (let i = 0; i < 200 && !members.every(u => u.native?.state === 14); i++) turn(w)
+    assert.ok(members.every(u => u.native?.state === 14), 'the task staged all three')
+    // One Blue Brave beside each: the ordinary fight starts before phase 5.
+    for (const u of [fighter, preacher]) addUnit(w, 'blue', 'brave', { x: u.x + 0.5, z: u.z })
+    for (let i = 0; i < 20 && !warrior.native?.commands.some(Boolean); i++) turn(w)
+    assert.deepEqual(models(w, warrior.native), secondary === -1 ? [11] : [25, 25])
+    for (const u of [fighter, preacher]) {
+      assert.ok(u.fight, `${u.kind} is fighting`)
+      assert.equal(u.native, null, `${u.kind} got no order`)
+    }
+  }
+})
+
 test('ordinary M15 single-marker guards commit native queues and continue through public Save/Load', async () => {
   const store = createGameStore()
   store.startMission(15)

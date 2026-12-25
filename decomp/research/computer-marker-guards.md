@@ -8,7 +8,7 @@ disassembly plus the tracked Ghidra exports `004cedd0`, `004359b0`, `0041b180`,
 fixture recording or parity claim. Field names are inferred.
 
 Probe: `python3 -I scripts/check-static-computer-marker-guards.py "$POPULOUS_EXE"`
-verifies 65 reviewed instruction tuples (`passed`, exit 0; wrong executable rejected,
+verifies 77 reviewed instruction tuples (`passed`, exit 0; wrong executable rejected,
 exit 1).
 
 Related: two-marker routes in [player-patrol.md](player-patrol.md) P5–P6 and
@@ -50,6 +50,14 @@ Consequences for one marker:
   starts. The browser's port of the command-11 body (`00519f10`, `stepGuardOrder`)
   walks into the area and holds it. The native body was not re-read for this note.
 
+- **Recall:** opcode 1093 (`00492090` → `004f3720`) sends home only people whom
+  `004df1c0` accepts: state 10 or 33 with active order 11 or 25. The counter
+  `004f3880` uses the same check. A Preacher who arrived and started a sermon
+  (order 17) is therefore neither counted nor recalled. In Mission 15 the first
+  Volcano recalls Warriors 2 and 135, while Preachers 4 and 163 keep preaching.
+- **Fights:** a member who left state 14 to fight before the commit is no longer
+  selected, so they get neither order.
+
 ## Browser difference (main `4496d39f`)
 
 `appendLiveGuardOrders` queued `[3, 11]` in one group for every member. Warriors and
@@ -67,7 +75,8 @@ walk happened, but through the wrong order composition.
 `app/live-movement.ts` `appendLiveGuardOrders` follows the native sequence for one
 marker: a command-3 commit filtered to model 4, the `0041b180` restore of those
 state-14 Preachers (`resetPersonMotion`, default state, deselected by the state-14
-exit), then one command-11 commit to everyone still selected. The caller's existing
+exit), then one command-11 commit to everyone still selected. It leaves out members
+who are fighting. The caller's existing
 `00418ce0` restore (`app/computer-runtime.ts`) starts the guards.
 
 Browser scope: `0041b180` and `00418ce0` visit the whole tribe list. The browser
