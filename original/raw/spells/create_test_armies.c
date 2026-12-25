@@ -3,7 +3,7 @@
 // 00478990
 /* Replace all tribes by random armies; only when command 0x70 asks for it */
 
-void create_test_armies(void)
+void create_test_armies(T_object *object)
 
 {
   char cVar1;

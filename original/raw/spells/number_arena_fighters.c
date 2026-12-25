@@ -3,7 +3,7 @@
 // 004782d0
 /* Number the fighters: Warriors, Braves, Preachers, Spies, Firewarriors */
 
-void number_arena_fighters(void)
+void number_arena_fighters(T_object *object)
 
 {
   int iVar1;
