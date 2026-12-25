@@ -18,8 +18,9 @@ function plan(housing = true) {
 
 test('cold stock timber pool starts with the ordinary cadence and serves the first construction search', () => {
   // The new first builder is a Blue newborn. With Red housing disabled,
-  // keep the previous timing and adult builder as an independent control.
-  for (const [housing, first, turn] of [[false, 18, 152], [true, 2171, 168]]) {
+  // keep the previous timing as an independent control. Since #1059 shifted the
+  // opening's draws, that newborn (hut 36) reaches the site before adult 18 there too.
+  for (const [housing, first, turn] of [[false, 2173, 152], [true, 2173, 168]]) {
     const { world, site, advance } = plan(housing)
     const pool = world.timberSearches
     assert.deepEqual([pool.active, pool.expanding, pool.candidates, pool.unchecked, pool.records.length],

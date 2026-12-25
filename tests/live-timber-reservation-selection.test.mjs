@@ -3,8 +3,8 @@ import test from 'node:test'
 import { createWorld, placeBuilding, select, tick } from '../app/model.ts'
 
 test('authored construction reserves the next eligible tree when its first choice has the native closed bit', () => {
-  // Keep the earlier builder and all four reservation masks as a gate-off control.
-  for (const [housing, first, turn] of [[false, 18, 161], [true, 2171, 177]]) {
+  // Keep the earlier search turn and all four reservation masks as a gate-off control.
+  for (const [housing, first, turn] of [[false, 2173, 161], [true, 2173, 177]]) {
     for (const flags of [0, 0x100000, 0x400000, 0x500000]) {
       const world = createWorld(1, 'scalable')
       const advance = turn => {
