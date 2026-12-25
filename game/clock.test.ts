@@ -37,7 +37,7 @@ test('what is shown moves evenly', () => {
     for (const { now, tick, turn } of places.slice(20)) {
       assert.ok(Math.abs(tick - (now / 25 - 1)) < 1e-6)
       // Between two turns the way of the last one is shown
-      assert.ok(Math.abs(turn - (now - 25) / 83) < 1e-6)
+      assert.ok(Math.abs(turn - (now - 50) / 83) < 1e-6)
     }
   }
 })
@@ -50,8 +50,17 @@ test('shown time never jumps back when ticks get longer', () => {
   }
 })
 
-test('the first tick has a turn', () => {
-  assert.deepEqual(play(0.03, [25]).turns, 1)
+test('turns come in the same ticks as in the original', () => {
+  const clock = new Clock()
+  const turns: number[] = []
+  let ticks = 0
+  for (let now = 0; ticks < 28; now += 25) {
+    for (const due of clock.advance(now, () => 25)) {
+      if (due !== SHOW_TURN && due.turn) turns.push(ticks)
+      if (due !== SHOW_TURN) ticks++
+    }
+  }
+  assert.deepEqual(turns, [0, 4, 7, 10, 14, 17, 20, 24, 27])
 })
 
 test('a hidden page is not caught up with', () => {
