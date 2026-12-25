@@ -3,6 +3,7 @@ import { Game, type Program } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
 import { CameraMan } from './controls/camera.ts'
 import { createControls } from './controls/controls.ts'
+import { showScenes } from './developer/scenes.tsx'
 import { createFiles } from './files/files.ts'
 import { createInterface } from './interface/interface.tsx'
 import type { Moment, Part } from './parts.ts'
@@ -85,9 +86,15 @@ async function start() {
     for (const part of parts) part.draw?.(moment)
   }
   requestAnimationFrame(draw)
+  // judge/look.ts waits for the first picture
+  requestAnimationFrame(() => Object.assign(globalThis, { drawn: true }))
 }
 
-start().catch((error: unknown) => {
-  root.textContent = String(error)
-  throw error
-})
+if (address.has('viewer')) {
+  showScenes()
+} else {
+  start().catch((error: unknown) => {
+    root.textContent = String(error)
+    throw error
+  })
+}
