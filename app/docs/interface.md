@@ -62,8 +62,7 @@ export function messages(layouts: Places<Layout>): void {
 - **What stands on the world or at the pointer** says so. The places of the item count from there, and it stays there in every picture:
   - `at: above(object, distance)` goes with an object, also between two turns, on the same way as its picture. Each distance has a canvas of its own.
   - `at: { name, x, y, height }` is another point of the map. The name must stay the same while the point moves, or the canvas is made anew each time. Two points need two names: a canvas stands where its first item says.
-  - `at: 'pointer'`.
-  - `judge/lists.ts` adds the pointer; for points of the map it still needs the picture's `project`.
+  - `at: 'pointer'`, and `at: 'drag'` for the place where the middle button went down.
 - **Menus before a game** are one element that begins with the wall: `sprite(0, 0, 0, { file: 'febackg0' })`. Then everything is painted with 256 colours as in chapter 8.1. Shadows and glow have `blend: 'shade'`, boxes and slider bars `blend: 'mix'`.
 - Sprites with `blend: 'table'` (sparkles) carry their own opacity; `colour` tints them.
 - Clicks: `Interface.at` names the element at a place. The panel answers with its click places; others add theirs in `interface.tsx`.
@@ -411,20 +410,23 @@ Appears after "pictures per second, at least 12" frames, so one second; [P] 1000
 
 ### 7.2 Info panels, 00504bc0
 
-They belong to the picture: they stand in the view (add 100 to x), bottom centre above their object, and move with it. Height of the anchor: 00509000.
+They belong to the picture: they stand in the view (add 100 to x), bottom centre above their object, and move with it. Height of the anchor: 00509000. The original sorts them into the world, so a tree close to the viewer can cover a panel. Ours lie above the world, the nearest on top. A walking person carries his panel in steps in the original, but smoothly in ours.
 
-Everything is a **well**: fill 0x9a at 171/255 inset by 1 at the left and top, lines 0x9d at left and top, 0x96 at right and bottom, both 171/255. Parts stand side by side from the left:
+Built in `app/interface/world/info-panels.ts`. The rules open and close the panels. They ask for the size **once, when a panel opens** (`draw_info_panel` with "only measure"), and place it by that size. So a panel whose content grows afterwards moves to the right and down. What the pointer means on a panel is the answer of `Interface.under`.
+
+Everything is a **well**: fill 0x9a at 171/255, one pixel smaller on each side, and opaque lines: 0x9d at left and top, 0x96 at right and bottom. Parts stand side by side from the left:
 
 | Part | Size | Content |
 | --- | --- | --- |
 | each bar | 6 wide | inside 4 wide, filled from the bottom |
-| order pictures | 5 + sum(width + 1) - 1, 29 high | shadow in 0x96 at +1,+1, then the picture |
-| places | (16 + 1) * n + 4, 28 high | person HFX 73 + model, shadow dark at +1,+1; free place HFX 75 shape in dark at 85/255 |
+| order pictures | 5 + sum(width + 1) - 1, 29 high | shadow in 0x96 at +1,+1, then the picture. Nothing to do: HFX 39 |
+| places | (16 + 1) * n + 4, 28 high | person HFX 73 + model, shadow dark at +1,+1; free place HFX 75 shape in dark at 85/255. In a swamp HFX 81. A place that only the Shaman can take: her shape HFX 80 |
 | dismantle | 27 x 28 | HFX 49, 50 under the pointer, press flash 51; dismantling: 46 / 47 / 48, blinking with 00897987 |
 | leave vehicle | 27 x 28 | HFX 60 (85/255 if not possible), 61 under the pointer |
 | wood | second row below: 17 * n + 4, 20 high | HFX 40 with shadow, missing ones as shape at 85/255 |
 
-- 8 or more places: two rows of half; with a dismantle button the first row is one short.
+- 8 or more places: made even, two rows of half; with a dismantle button the first row is one short and the second one longer. Without a button the original forgets the second row in the height, so the smoke starts too low.
+- A Stone Head or Vault that rests has its free places opaque and with a shadow.
 - Bars: hut birth green, growth, health white, worship and training. Over a training panel a separate flat bar, 6 high, with the same gold and blue steps as a spell's charge.
 - **Stem** HFX 52 (16 x 34, the little whirl of smoke) under the middle at 170/255: x = left + (total - 16) / 2. It is part of every panel with people, orders or wood.
 - Under the pointer: well colour 0x9a behind the person; pressing flashes his shape white; selected: HFX 53 above him. Click acts on **release**.
@@ -448,14 +450,17 @@ Examples [E]: Brave: health 255,137 6 x 29 and order 261,137 23 x 29, stem at 26
 
 ### 7.4 Pointer
 
-Pictures of `point0-0.dat`; hot spot is the picture's top left corner, except those in the second table.
+Pictures of `point0-0.dat`; hot spot is the picture's top left corner, except those in the second table. Built in `app/interface/world/cursor.ts`.
+
+The arrow is the browser's own cursor (`system-pointer.ts`), so it never lags. Browsers refuse a picture larger than 32 CSS pixels that reaches over the edge of the page; there it is drawn as the element `pointer`. In menus the pointer is picture 0 of `fepointe`, on the star map picture 12 of `plspanel`.
 
 | Pointer | Picture |
 | --- | --- |
 | Arrow | 14; with planned orders 14 + number (15 to 22) |
 | Spell in hand | 30, 31, 32, 33, one per frame |
 | Ask for help | 13 |
-| Middle mouse | 1 as pointer, plus 28 (moving) or 29 (turning) at the fixed point |
+| Middle mouse | 1 as pointer, plus 28 (moving) or 29 (turning) where the button went down |
+| Land shaping with Ctrl | 27, and HFX 589 at the pointer where the land is too far away |
 
 Extra picture beside the arrow (00524cf0), top at pointer y - 16:
 
@@ -466,7 +471,7 @@ Extra picture beside the arrow (00524cf0), top at pointer y - 16:
 | Spell | x, `spell_table` +0x0c | + `cursor_x`, `cursor_y` (+0x3c, +0x3d) |
 | Spell, she must walk first | also the walk picture at x + 31 | |
 
-Number of selected people: font **f1**, at x + 15, y - 2. The gap before the order picture uses the number's width in whatever font was used last, normally f4; use f4. While the pointer is on the control panel the "no" sign is not drawn.
+Number of selected people: font **f1**, at x + 15, y - 2. The gap before the order picture uses the number's width in whatever font was used last, normally f4; use f4. While the pointer is on the control panel the "no" sign of an order is not drawn, but those of a spell and a building are.
 
 **Which order shows its picture is decided by the converted C** (`click_choices`), not here.
 
@@ -734,9 +739,9 @@ Its tooltip widths, line breaking rule, message tab pieces, the statistics rows 
 - `formulas.py`: message box and tooltip written only from chapters 3, 6 and 7. Equal to the original's calls for 6 boxes (three texts, 1 to 3 buttons, 640, 1024 and 1920 wide) and 4 tooltips. Turn it into the first unit test.
 - Pictures from the original: `hud1.png` (box, glass), `boxm1.png`, `boxm2.png`, `hud3.png`, `hud4.png` (tabs), `sp.png` (spells), `tabs.png`, `pan_*.png` (info panels), `cur_*.png`, `stat.png`, `help.png`, `help1006.png`, `pm2.png`, `pm15.png`, `pmsound.png`, `pmload.png` (menu in the game), `men_*.png`, `opt_*.png` (menus), `star1.png`, `loading_back.png`, `r1024.png`, `r1920.png`.
 
-**Drawn and measured:** panel with all tabs, hover on tab, spell, follower; box in three modes, hovered buttons, closing; tabs of all 9 kinds, falling and lying; tooltips; info panels of person, school, temple, tower, boat, stone head; cursors for walking, building, blocked; box drag; statistics; encyclopaedia; pause, countdown, Call To Arms, flyby line; in-game menu with options and lists; menus 0 to 4, 6, 9 to 21; star map with level 1; loading; 1024 x 768 and 1920 x 1080.
+**Drawn and measured:** panel with all tabs, hover on tab, spell, follower; box in three modes, hovered buttons, closing; tabs of all 9 kinds, falling and lying; tooltips; info panels of all kinds, also pointed at and pressed; pointers for orders, buildings, spells, blocked and too far, the middle button; box drag; statistics; encyclopaedia; pause, countdown, Call To Arms, flyby line; in-game menu with options and lists; menus 0 to 4, 6, 9 to 21; star map with level 1; loading; 1024 x 768 and 1920 x 1080.
 
-**Only read in code or tables:** credits; info panels for plans, wood, swamp, prison, guard, workshop, construction and running training; charge sparkle; tutorial mark; result line and rewards found; scrolling tooltips; star map tooltip, hover of holes and won levels; question line of quick save; held pictures of most buttons; network screens (left out on purpose).
+**Only read in code or tables:** credits; the panel of a Stone Head or Vault that rests; charge sparkle; tutorial mark; result line and rewards found; scrolling tooltips; star map tooltip, hover of holes and won levels; question line of quick save; held pictures of most buttons; network screens (left out on purpose).
 
 **For the owner to decide**
 
