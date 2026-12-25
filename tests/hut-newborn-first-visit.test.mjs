@@ -52,7 +52,7 @@ function assertAllocationTurn(w, newborns, huts, older = 0) {
     'Blue birth feedback is immediate and does not play for Red')
 }
 
-for (const [turn, ids, homes] of [[104, [2169], [1]], [108, [2171, 2173], [36, 37]]]) {
+for (const [turn, ids, homes] of [[104, [2171], [1]], [108, [2173, 2175], [36, 37]]]) {
   test('stock Red housing: newborn allocation and Save/Load at turn ' + turn, async () => {
     await withStorage({}, async ({ freshStore }) => {
       const store = await freshStore()

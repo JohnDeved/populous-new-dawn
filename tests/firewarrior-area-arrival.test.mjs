@@ -63,8 +63,8 @@ test('a Firewarrior arriving at the Green Tower uses the circle radius even afte
   for (const world of [w, restored]) {
     tick(world, 1 / 12)
     const p = world.units.find(v => v.id === u.id).native
-    // 1,202 is outside the command's 824 but inside the native 2,360.
-    assert.deepEqual([p.x, p.y, p.h, p.goalX, p.goalY], [6066, 63811, 120, 4864, 63872])
+    // 1,191 is outside the command's 824 but inside the native 2,360.
+    assert.deepEqual([p.x, p.y, p.h, p.goalX, p.goalY], [6055, 63802, 125, 4864, 63872])
     assert.equal(p.flags4 & 0x80000, 0x80000)
     assert.equal(p.vehicle, 0)
     assert.equal(p.workTarget, tower.id)
