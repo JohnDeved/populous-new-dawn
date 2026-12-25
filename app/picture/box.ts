@@ -194,11 +194,13 @@ export class Box {
   private fill(): void {
     const { points, count, frame, view, screen, depths, on } = this
     const { x: startX, y: startY, sin, cos, ends } = frame
+    const first = this.first()
     let wet = 0
     for (let i = 0; i < count; i++) {
-      const [u, v] = [points[3 * i]!, points[3 * i + 1]!]
+      const from = 3 * ((i + first) % count)
+      const [u, v] = [points[from]!, points[from + 1]!]
       const [x, y] = [startX + u * cos + v * sin, startY + v * cos - u * sin]
-      if (!view.locate(x, y, points[3 * i + 2]!)) return
+      if (!view.locate(x, y, points[from + 2]!)) return
       screen[2 * i] = view.found.x
       screen[2 * i + 1] = view.found.y
       depths[i] = view.found.depth
@@ -223,6 +225,28 @@ export class Box {
       this.light(bucket, i)
       this.light(bucket, i + 1)
     }
+  }
+
+  /**
+   * The point where a part is cut into triangles from. The original takes the first one around its
+   * middle, from the second axis of the map (00424ab0). The triangles have their own depths.
+   */
+  private first(): number {
+    const { points, count, frame } = this
+    if (count === 3) return 0
+    let [sumU, sumV] = [0, 0]
+    for (let i = 0; i < count; i++) {
+      sumU += points[3 * i]! / count
+      sumV += points[3 * i + 1]! / count
+    }
+    let [best, least] = [0, Infinity]
+    for (let i = 0; i < count; i++) {
+      const [u, v] = [points[3 * i]! - sumU, points[3 * i + 1]! - sumV]
+      const [x, y] = [u * frame.cos + v * frame.sin, v * frame.cos - u * frame.sin]
+      const angle = (Math.atan2(x, y) + 2 * Math.PI) % (2 * Math.PI)
+      if (angle < least) [best, least] = [i, angle]
+    }
+    return best
   }
 
   private isFront(a: number, b: number, c: number): boolean {
