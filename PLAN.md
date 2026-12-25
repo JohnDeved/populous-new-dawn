@@ -11,7 +11,7 @@ The game rules become clean C++, taken from the original program and proven agai
 | Size | Whole repo from about 1.2M lines to under 240k, including the C++. Hand-written TypeScript from about 92k to 25k or less. The C++ has no size limit: it is as long as the original needs. |
 | Simulation | Small, modern C++ in `original/`, compiled to WebAssembly. Drawing, interface and tools stay TypeScript. The old core is deleted, not migrated. |
 | Judge | The original program, run in a CPU emulator and compared turn by turn. Its files are checked against known hashes. |
-| Original code | In this public repo. Rules first, then menus, HUD and the drawing that decides how things look. Library code and Windows glue stay out. |
+| Original code | In this public repo. Rules first, then everything the player feels: camera, mouse and keyboard, selection, animation rhythm, sound triggers, menus, HUD and the drawing that decides how things look. Library code and Windows glue stay out. |
 | Exactness | Classic mode matches the original, quirks included. Fixes for original bugs are on by default and can be switched off. |
 | Rendering | Three.js with `WebGPURenderer`, which falls back to WebGL2 by itself. |
 | Interface | Plain Vite with a small React UI. No server framework. |
@@ -25,7 +25,7 @@ The game rules become clean C++, taken from the original program and proven agai
 
 ## Rules
 
-1. **Original first.** A game rule needs an address in the original. Without one, it is a listed fix, a listed extra, or it goes.
+1. **Original first.** This also counts for feel: how the camera moves, a click reacts or a sound starts is taken from the original, not approximated. A game rule needs an address in the original. Without one, it is a listed fix, a listed extra, or it goes.
 2. **Clean code is proven code.** A function counts as done when it reads like normal code, compiles, and leaves the running original unchanged when swapped in.
 3. **Delete, don't wrap.** No adapters, compatibility layers or old copies. Commit `77228bbf` keeps everything.
 4. **One place per fact.** Names, constants and tables come from one source.
@@ -114,7 +114,8 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 - **Rules:** the same C++, compiled to WebAssembly with the game state at the original addresses. The judge can then compare browser and original byte by byte.
 - **Data:** read the original level, model, sprite, text and sound files directly. A save is a copy of the state.
 - **Drawing:** Three.js reads the state after each turn and blends between turns. The original's drawing order and lighting.
-- **Interface:** main menu, star map, HUD, panels, messages and sound, from the original code, art and positions. That code is cleaned here.
+- **Feel:** camera, input, selection, animation rhythm and sound triggers, from the original code. Where the original moves in steps, the steps stay and the picture blends between them.
+- **Interface:** main menu, star map, HUD, panels and messages, from the original code, art and positions. That code is cleaned here.
 - **Developer menu:** all missions, spells, judge view, speed test.
 
 **Done when** the recorded win matches on every turn, it looks and controls like the original, and the owner has played it.
