@@ -35,6 +35,10 @@ This page lists things that are in the program (`d3dpoptb.exe`) or its files, bu
 
 ## Animals
 
+![The Eagle beating its wings](unused/eagle.gif)
+
+*The Eagle. The wings move at the speed of the original.*
+
 ![Front pictures of the land animals, a sheep, four words and an editor button](unused/animals.png)
 
 *Top: the front pictures of the land animals, and the horns. Below: leftovers of an older animal system, and the animal button of the level editor.*
@@ -81,27 +85,47 @@ An animal that stands on a building plan already holds up the builders until it 
 
 ## Two other Shamans
 
-![Animation steps of the older Shaman](unused/older-shaman.png)
+![The older Shaman walking, seen from eight sides](unused/shaman-walk.gif)
 
-*The older Shaman, seen from one side.*
+*The older Shaman walks.*
 
-![The hooded man standing, crouching and casting](unused/medicine-man.png)
+| Standing | Casting | Second way to cast |
+| --- | --- | --- |
+| ![The older Shaman: standing](unused/shaman-stand.gif) | ![The older Shaman: casting](unused/shaman-cast.gif) | ![The older Shaman: second way to cast](unused/shaman-second-cast.gif) |
+| **Striking** | **Kicking** | **Gesture** |
+| ![The older Shaman: striking](unused/shaman-staff.gif) | ![The older Shaman: kicking](unused/shaman-kick.gif) | ![The older Shaman: gesture](unused/shaman-gesture.gif) |
+| **Falling** | **Thrown** | **Flying** |
+| ![The older Shaman: falling](unused/shaman-fall.gif) | ![The older Shaman: thrown](unused/shaman-thrown.gif) | ![The older Shaman: flying](unused/shaman-fly.gif) |
 
-*The hooded medicine man. From 2251 on he casts.*
+![The hooded medicine man walking, seen from five sides](unused/medicine-man-walk.gif)
 
-![A grey figure getting up, a winged man, and a Shaman with a feather crown](unused/figures.png)
+*The hooded medicine man walks.*
 
-*Bottom: the Shaman with the feather crown. Top: two figures from [part 2](#part-2-smaller-leftovers), the rising grey figure and the winged man.*
+![The hooded medicine man casting, seen from five sides](unused/medicine-man-cast.gif)
+
+*When he casts, he rises into the air.*
+
+![A Shaman with a feather crown walking, seen from five sides](unused/crown-walk.gif)
+
+*The Shaman with the feather crown.*
+
+The people move at the speed of the original, 12 pictures per second. Falling, striking and kicking pause at the end here.
 
 - **What it is:**
   - **An older Shaman** with a long braid, a headband and a staff. She stands, walks, casts in two ways, strikes with the staff, kicks, falls and flies through the air. 14 animations in 8 directions and four tribe colours, about 1437 pictures.
-  - **A hooded medicine man** with a brown cloak and a curved staff. When he casts, his eyes glow and lightning runs around him. He can walk, stand, crouch and cast. Pictures for fighting and falling are missing.
+  - **A hooded medicine man** with a brown cloak and a curved staff. When he casts, his eyes glow, lightning runs around him and he floats. He can walk, stand, crouch and cast. Pictures for fighting and falling are missing.
   - **A Shaman with a feather crown** and a red dress. Only 8 walking steps exist.
 - **How complete:** The older Shaman is complete. The hooded man is partial. The code for resting poses and for footprints still asks for the older Shaman's picture numbers.
 - **How we know it is unused:** No entry in the animation table leads to these pictures.
 - **To bring it back:** Add table entries. The older Shaman could be a choice of look. The hooded man would fit a new enemy, a hero or a mission character. (`hspr0-0.dat`: older Shaman about 2411 to 4340, groups 208 to 368; hooded man 2131 to 2410; feather crown 4444 to 4483. Table 005a6858.)
 
 ## The old 3D models
+
+| Bird airship | Golden dragon |
+| --- | --- |
+| ![A big bird beats its wings and carries a boat](unused/bird-airship.gif) | ![A flying dragon](unused/dragon.gif) |
+
+*The movements are from the files, the speed is our choice. The surface of the dragon is lost: its number now leads to another picture with holes in it. We filled the holes.*
 
 ![Bird airship, two balloons, two boats, dragon, eagle and cloud](unused/vehicles-dragon.png)
 
@@ -162,7 +186,7 @@ The models are drawn with the surfaces of the finished game, so the colours may 
 | **Raise a cell** (effect 36, "Purify land") | Lifts the corners of a cell to the next step, so slopes become terraces | complete, tested. Lowering is there too, but nothing can ask for it | create it |
 | **Sink a corner** (effect 6, "Flatten land") | Drops one ground corner to sea level | complete, tested | create it. Fits traps or floods |
 | **Small blast** (effect 56) | A push in one cell only. Took 50 of a Warrior's 1768 life; the normal wave killed him | complete, tested | create it |
-| **Fireball** (effect 68) | A tumbling fireball with pictures of its own, 16 turns | complete | create it |
+| **Fireball** (effect 68) | A tumbling fireball, 16 turns. The rocks of a Volcano use the same pictures | complete | create it |
 | **Clear a cell, place a Shaman** (land tools 28, 29) | Two more tools for shaping the land before a network game | rules complete, tested. 0 uses, no icons, no texts | give them uses, icons and texts |
 | **Wrath of God** | A picture of the words and the name of effect 25 | leftover, no code at all | invent it |
 
@@ -243,6 +267,10 @@ No level or script uses any of these. All are complete in the code except the sl
 ![Words such as Wrath of God, Sabotage and Portal, and four coloured posts](unused/words-and-posts.png)
 
 *Names of spells, words for the mouse pointer, and four coloured posts.*
+
+| Rising grey figure | Spy at rest | Winged man |
+| --- | --- | --- |
+| ![A grey figure gets up from the ground, seen from five sides](unused/grey-figure.gif) | ![A Spy sits, gets up and stretches](unused/spy-rest.gif) | ![A man with wings and a golden bar](unused/winged-man.png) |
 
 | What | What there is | State |
 | --- | --- | --- |
