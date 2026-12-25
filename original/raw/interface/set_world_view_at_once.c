@@ -10,7 +10,7 @@ void set_world_view_at_once(char param_1)
   ushort *puVar1;
   int iVar2;
 
-  if (((world_view_step == 0) && (DAT_005fe420 == 0)) && (DAT_0089ce34 == '\0')) {
+  if (((world_view_step == 0) && (globe_rolls == 0)) && (view_change_left == '\0')) {
     if (param_1 == '\0') {
       DAT_005fe404 = 0x100;
       start_level_music();
@@ -41,8 +41,8 @@ void set_world_view_at_once(char param_1)
     (*(uint32_t *)&render_state_flags) = (*(uint32_t *)&render_state_flags) | 0x80;
     apply_view_preset();
     world_view_step = 0;
-    DAT_005fe420 = 0;
-    DAT_005fe400 = DAT_005fe404;
+    globe_rolls = 0;
+    globe_flat = DAT_005fe404;
     DAT_0059bc0c = DAT_005fe404;
   }
   return;

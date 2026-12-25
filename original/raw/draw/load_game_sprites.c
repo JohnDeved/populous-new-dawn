@@ -62,7 +62,7 @@ char load_game_sprites(int set,int width,int height)
   if (loaded != 0) {
     set_global_resources(1);
   }
-  DAT_005cd2a0 = 1;
+  spell_shots_moved = 1;
   DAT_0089bb87 = 0;
   return loaded;
 }

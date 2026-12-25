@@ -16,6 +16,6 @@ void forget_input(void)
   left_click = middle_click = right_click = 0;
   left_let_go = middle_let_go = right_let_go = 0;
   set_pointer_tool(0, &game_state.tribes[player_tribe]);
-  DAT_0098e910 = 0;
+  camera_drag = 0;
   held_input_flags &= 0xf3ff;
 }

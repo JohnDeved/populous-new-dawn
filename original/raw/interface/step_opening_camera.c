@@ -152,7 +152,7 @@ LAB_0041bc2f:
     world_view_step = 0xb;
   }
 LAB_0041bc61:
-  while ((((world_view_step != 0 || (DAT_0089ce34 != '\0')) || (DAT_0089ce35 != '\0')) ||
+  while ((((world_view_step != 0 || (view_change_left != '\0')) || (DAT_0089ce35 != '\0')) ||
          (DAT_0089bc17 != '\0'))) {
     step_world_view();
     step_view_transition();
@@ -175,10 +175,10 @@ LAB_0041bc61:
     step_camera_motion();
   }
   world_view_step = 0;
-  DAT_0089ce34 = 0;
+  view_change_left = 0;
   DAT_0089ce35 = 0;
   DAT_0089bc17 = 0;
-  while (DAT_005fe420 != 0) {
+  while (globe_rolls != 0) {
     step_globe_morph();
   }
   lock_input(8);

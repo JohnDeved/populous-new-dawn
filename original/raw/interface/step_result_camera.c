@@ -38,7 +38,7 @@ void step_result_camera(void)
         DAT_0089bb75 = '\x01';
         DAT_0089bb76 = 2;
       }
-      else if (DAT_0089d163 != '\0') {
+      else if (turn_played != '\0') {
         DAT_0089bb75 = DAT_0089bb75 + -1;
       }
       break;

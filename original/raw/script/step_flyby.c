@@ -105,8 +105,8 @@ void step_flyby(void)
         if (((draw_mode == 2) || (world_view_step != 0)) && (opening_camera_kind != 1)) {
           world_view_step = 0;
           DAT_0089ce35 = 0;
-          DAT_005fe420 = 0;
-          DAT_0089ce34 = 0;
+          globe_rolls = 0;
+          view_change_left = 0;
           remember_camera_angle();
           DAT_0089c6eb = 0;
           set_world_view_at_once(0);

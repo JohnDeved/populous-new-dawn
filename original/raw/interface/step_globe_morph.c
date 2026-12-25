@@ -12,10 +12,10 @@ void step_globe_morph(void)
   iVar1 = DAT_005fe424 * DAT_005fe414;
   DAT_005fe424 = DAT_005fe424 + 1;
   DAT_0059bc0c = DAT_005fe410 + ((int)(iVar1 + (iVar1 >> 0x1f & 0xffU)) >> 8);
-  DAT_005fe400 = DAT_0059bc0c;
+  globe_flat = DAT_0059bc0c;
   if (DAT_005fe428 - DAT_005fe424 == -1) {
-    DAT_005fe420 = 0;
-    DAT_005fe400 = DAT_005fe404;
+    globe_rolls = 0;
+    globe_flat = DAT_005fe404;
     DAT_0059bc0c = DAT_005fe404;
     if (_DAT_005fe430 != 0) {
       set_draw_mode(0,player_tribe * 'e' - 0x38);

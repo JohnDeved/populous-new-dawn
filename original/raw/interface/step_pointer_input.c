@@ -22,7 +22,7 @@ void step_pointer_input(void)
   tribe_num = player_tribe;
   iVar7 = (int)player_tribe;
   puVar2 = (uint *)pointer_position();
-  if (((((PART(session_flags,2,1) & 8) == 0) && (DAT_0098e910 == '\0')) &&
+  if (((((PART(session_flags,2,1) & 8) == 0) && (camera_drag == '\0')) &&
       ((PART(level_flags_1,3,1) & 0x80) == 0)) && (iVar3 = window_is_open(2), iVar3 == 0)) {
     if ((int)*puVar2 < 1) {
       uVar9 = 4;
@@ -45,13 +45,13 @@ LAB_004adc21:
 LAB_004adc52:
   screen_coord_3_x = *puVar2;
   screen_coord_3_y = puVar2[1];
-  if (DAT_0098e910 == '\x01') {
+  if (camera_drag == '\x01') {
     DAT_0089bc17 = 0;
     cancel_flyby();
     start_camera_spin(0);
     PART(game_state,838940,1) = 0;
     PART(game_state,838943,1) = PART(game_state,838943,1) & 0xfd;
-    iVar5 = *puVar2 - _DAT_0098e911;
+    iVar5 = *puVar2 - camera_drag_x;
     iVar3 = scroll_speed * 8 + 0x78;
     if (iVar3 < 0) {
       iVar3 = 0;
@@ -59,24 +59,24 @@ LAB_004adc52:
     if (0xff < iVar3) {
       iVar3 = 0xff;
     }
-    move_camera_forward((puVar2[1] - _DAT_0098e915) * 0xc,iVar3);
+    move_camera_forward((puVar2[1] - camera_drag_y) * 0xc,iVar3);
     move_camera_sideways(iVar5 * 0xc,iVar3);
     DAT_0089ce68 = (undefined2)*puVar2;
     DAT_0089ce6a = (undefined2)puVar2[1];
-    _DAT_0098e911 = *puVar2;
-    _DAT_0098e915 = puVar2[1];
+    camera_drag_x = *puVar2;
+    camera_drag_y = puVar2[1];
   }
-  else if (DAT_0098e910 == '\x02') {
+  else if (camera_drag == '\x02') {
     DAT_0089bc17 = 0;
     DAT_0089ce35 = 0;
     start_camera_spin(0);
     set_follow_camera_mode(0,0,0);
     DAT_0089ce68 = (undefined2)*puVar2;
-    iVar5 = *puVar2 - _DAT_0098e911;
+    iVar5 = *puVar2 - camera_drag_x;
     DAT_0089ce6a = (undefined2)puVar2[1];
-    _DAT_0098e911 = *puVar2;
+    camera_drag_x = *puVar2;
     iVar3 = scroll_speed * 8 + 0x78;
-    _DAT_0098e915 = puVar2[1];
+    camera_drag_y = puVar2[1];
     if (iVar3 < 0) {
       iVar3 = 0;
     }

@@ -27,7 +27,7 @@ void clear_level_interface(void)
   game_state.walk_map_pointer = 0x96aaba;
   level_flags_1 = level_flags_1 & 0xbfffffff;
   clear_buffer_6513e0();
-  DAT_0089ce34 = 0;
+  view_change_left = 0;
   level_flags_1 = level_flags_1 & 0xffffffdf;
   session_flags_2 = session_flags_2 & 0xfffffdf7;
   session_flags = session_flags & 0xffefffff;

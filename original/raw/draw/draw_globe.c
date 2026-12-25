@@ -6,14 +6,14 @@
 void draw_globe(void)
 {
   T_tex_struct_1 *globe = &globe_tex_struct;
-  if (DAT_005fe434) {  // frames left on the way to a clicked cell
+  if (globe_recentre_left) {  // frames left on the way to a clicked cell
     int32_t x, y;
-    DAT_005fe434--;
+    globe_recentre_left--;
     tex_struct_get_x_y(globe, &x, &y);
     move_star_layers(globe, x + globe_coord_centre_x, y + globe_coord_centre_y, 0, 0, 0x800);
-    if ((int8_t)DAT_0089d172 / 2 == DAT_005fe434) begin_globe_return(0, 14);
+    if ((int8_t)transition_pictures / 2 == globe_recentre_left) begin_globe_return(0, 14);
   }
-  if (DAT_005fe420 == 1) step_globe_morph();
+  if (globe_rolls == 1) step_globe_morph();
 
   // The disc shows 20480 units of the map from its middle to its edge
   int left = panel_width(), size = (int16_t)screen_height * 4 / 10;
