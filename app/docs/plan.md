@@ -549,9 +549,9 @@ Hooks and events for mods work from step 0. `Places` is used by every step, so s
 
 **Needed now**
 
-1. **One sentence in `PLAN.md`.** It says the camera and the controls are new TypeScript. This plan keeps the original's converted C for everything that decides (what a click means, flights, following, message tabs) and writes only the player's hands, devices and touch anew. It is less code, and it is the original's own behaviour. *Recommended: yes.* If not, `camera.mjs` is ready and goes into the same place.
-2. **The original files.** Into the public repository (536 files, 123 MB, never the program itself, only its tables of 0.4 MB), or downloaded by every build from the one server that still has them? *Recommended: the repository.*
-3. **A preview address.** The first goal needs a place where the owner can open the page. This needs a host and one workflow he approves. The live site stays untouched.
+1. **Camera.** Decided: automatic movement is the original's C, the player's hands are TypeScript.
+2. **The original files** are not committed, because the repository is public. Every build downloads them from the known address and checks their hash (`judge/get_game.py`); the owner keeps a private copy.
+3. **Preview address.** Decided: yes, on the owner's Cloudflare account. The owner sees the workflow first.
 
 **Can wait until it can be seen.** We start with the recommendation.
 
@@ -559,7 +559,7 @@ Hooks and events for mods work from step 0. `Places` is used by every step, so s
 | ---: | --- | --- |
 | 4 | Large screens: one scale for everything, so the same part of the world, larger, with more at the sides. The original instead shows more land with tiny people and tiny text. The message box then also keeps its size and line breaks of 640 x 480 | one scale |
 | 5 | Sides of the menus on wide screens: wall mirrored and darkened, or black | mirrored |
-| 6 | Keys: W, A and S are extras, but S is the statistics key of the original | the original keys; an option turns W, A, S, D into movement |
+| 6 | Keys: W, A and S are extras, but S is the statistics key of the original | **Decided:** W, A, S, D move from the start; a switch brings back the original keys |
 | 7 | Smooth edges of models and land | on, with a switch |
 | 8 | An automatic save, and saves as files to keep. The original has no such menu entry; without it an iPad can lose saves after a week | automatic save on; files in the developer menu |
 
