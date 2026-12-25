@@ -89,6 +89,7 @@ clip = ( w * (cx/halfWidth - 1) + v.x * k / halfWidth,
          w * (1 - cy/halfHeight) + v.y * k / halfHeight,  paint * w,  w )
 ```
 
+- **While the view changes**, `scale` and the pitch come from the tribe record (`camera_scale`, and the 16 bits at 0x2e behind the angle), the rest from the preset. The original fills the record before it moves the preset one step (0047f480, 00417510), so these two are one tick behind. With the preset's pitch or scale the land is many pixels off. [T]
 - `cx`, `cy`: middle of the view plus the preset's offset. Half width and height are in original pixels.
 - To compare with the original add 0.5 to `cx` and `cy` for land and models: Direct3D 5 puts pixel centres on whole numbers. [T]
 - **Exact mode** takes the original's own matrix from the tribe record, and rounds `v` and rotated points down as the original does. With the original's sixteenths of a pixel on top (`View.locate`) all 1,873 corners of the land in seven scenes are where the original has them [T]; the shader leaves out that last step. A matrix from sine and cosine is up to 0.7 pixels off in the near view: the original turns in whole numbers and rounds after every step. Normal mode does not, or slow camera motion would tremble.
@@ -248,7 +249,7 @@ Blend, project, bucket, sort, write: `x, y, width, height, source rectangle, col
 
 - One mesh and one draw for backdrop, both layers and the flash. The shader mixes them.
 - The original stretches the sky over the whole screen, also behind the control panel.
-- **Wide screens:** eight more columns of 130 at each side, with the lens formula continued. For windows taller than 480 it goes on upward, up to 640 above: `1/b(r)` is close to a straight line. The backdrop is mirrored at its sides, and its first row goes on above.
+- **Wide screens:** eight more columns of 130 at each side, with the lens formula continued. For windows taller than 480 it goes on upward: `1/b(r)` is close to a straight line. These rows shrink with the horizon like all others, so they reach far up, or a gap shows above them while the view changes to the high one. The backdrop is mirrored at its sides, and its first row goes on above.
 - **Below the horizon** the cloud plane goes on for 48 units and its opacity falls to 0. Below that only the lowest row of the backdrop shows. At 32:9 the land's edge falls to row 349 at the sides [T].
 - `x`, `y` and angle of the sky are smooth values of ours: half the camera's turn, all of its way, wind 17 and 9 units per 512 of the sky clock. They start from what the memory holds.
 - Full size pictures in normal mode, the shrunk ones in exact mode. In three of the cloud pictures the last row does not fit to its neighbours. The original's shrinking hides that; we replace that row in the full pictures.
@@ -453,14 +454,14 @@ Two comparisons:
 1. **Numbers,** in Node, no browser: our list of sprite rectangles (place, size, order) must be equal; projected model corners within 1/16 to 1 pixel; land corners within 1/16.
 2. **Pixels,** in Chromium, exact mode, 540 x 480 beside the control panel.
 
-**Land, water and sky alone** [T]: the original drew 34 scenes without objects and interface, and sky and water in full colours. These are the starts of all 25 missions, the near and high views, a change of view half way, another angle, and the trial's four places.
+**Land, water and sky alone** [T]: the original drew 37 scenes without objects and interface, and sky and water in full colours. These are the starts of all 25 missions, the near and high views, four pictures while the view changes, another angle, and the trial's four places.
 
 | Area | Now | Limit |
 | --- | --- | --- |
 | Land, from 7 rows below the horizon: average difference | 0.4 to 1.4 | 2.0 |
 | Land: pixels off by more than 32 | 0 to 0.09 % | 0.5 % |
 | Sky, to 38 rows above the horizon: average | 0.1 to 1.4 | 2.0 |
-| WebGPU against WebGL2 | at most 1 of 255 in any pixel, in 11 scenes | 0.1 % off by more than 32 |
+| WebGPU against WebGL2 | at most 1 of 255 in any pixel, in 15 scenes | 0.1 % off by more than 32 |
 
 What is left are footprints, single pixels on the edges of triangles, and the fine places of texture, which the original's card takes from corners cut to 1/16 pixel.
 
@@ -509,7 +510,7 @@ The pictures of the original are game art. Whether they may lie in the repositor
 
 - Speed on any real graphics card, Safari, Firefox, tablets.
 - In the trial are **not** drawn: ground shadows, halo, swamp, lightning, tornado, debris, construction stages, morphs, overlays, hover, footprints, globe, minimap. Their rules come from drawing.md and the code.
-- View 4 as a picture of the original. Views 2 and 3 and one moment of a change were compared for land and sky.
+- View 4 as a picture of the original. Views 2 and 3 and four moments of a change (two to near, two to high) were compared for land and sky.
 - Blending, the one tick delay, sharp bilinear, the single sorted list with model faces.
 - A second output for distance next to our paint depth, shadow maps, and all other options.
 - All of chapter 13.
