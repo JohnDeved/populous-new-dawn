@@ -470,7 +470,7 @@ Colours are full: land, water, models, sprites, sky and lightning are not rounde
 Two comparisons:
 
 1. **Numbers,** in Node, no browser: our list of sprite rectangles (place, size, order) must be equal; projected model corners within 1/16 to 1 pixel; land corners within 1/16.
-2. **Pixels,** in Chromium: `node judge/look.ts m1 'spell-*'`. It opens the page at 640 x 480 with `exact`, on both backends, and compares everything right of the control panel. Scenes in `-16` get `tile=16`. It prints the numbers and writes ours, theirs and the difference side by side into `work/look`. A scene that does not start or does not stand still counts as wrong. `--look 'tile=16'` tries any other options, without judging them.
+2. **Pixels,** in Chromium: `node judge/look.ts m1 'spell-*'`. It opens the page at 640 x 480 with `exact`, on both backends, and compares everything right of the control panel. Scenes in `-16` get `tile=16`. It prints the numbers and writes ours, theirs and the difference side by side into `work/look`. A scene that cannot be read, does not start or does not stand still counts as wrong, and the next one follows. `--look 'tile=16'` tries any other options, without judging them.
 
 A pixel's difference is that of its worst colour, 0 to 255. "Far" is the share of pixels that are off by more than 32: an average over a whole area hides a missing spell.
 
