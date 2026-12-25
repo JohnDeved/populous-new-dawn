@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { isBuilt, readProgram } from '../../game/built.ts'
 import { Clock, SHOW_TURN } from '../../game/clock.ts'
 import { Game } from '../../game/game.ts'
-import { PERSON, Things } from './objects.ts'
+import { TORNADO, PERSON, Things } from './objects.ts'
 
 const skip = !isBuilt()
 const [AT, ID] = [0xd20000, 7]
@@ -101,4 +101,18 @@ test('in a pause everybody stands still at the end of the way', { skip }, () => 
   const ways = places.slice(1).map((place, i) => round(place - places[i]!))
   assert.ok(ways.every(way => way >= 0 && way < 6))
   assert.equal(round(places.at(-1)! - 65000), 6 * EAST)
+})
+
+test('what the original does not blend goes on from where it was shown', { skip }, () => {
+  const { game, things, person } = walker()
+  // The original's type for a part of a tornado
+  game.rules.bytes[game.rules.address('draw_types') + 34 * 11] = TORNADO
+  Object.assign(person, { class: 7, model: 41, draw_type: 34, flags3: 0 })
+  things.mission()
+  assert.equal(shown(things, 0), 65000)
+  game.state.turn++
+  person.x += 20
+  things.turn()
+  assert.equal(shown(things, 0), 65000)
+  assert.equal(shown(things, 1), 65020)
 })

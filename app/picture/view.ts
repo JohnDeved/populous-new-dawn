@@ -67,6 +67,39 @@ export function paintOf(bucket: number, cell: number, step: number): number {
   return (Math.min(Math.max(bucket - FIRST_BUCKET, 0), BUCKETS - 1) * PLACES + place) / DEEPEST
 }
 
+/** A place on the screen. Its numbers lie in an array, because each fraction in a field is garbage. */
+export class Found {
+  private readonly numbers = new Float64Array(6)
+  set(x: number, y: number, depth: number, size: number, across = 0, above = 0): void {
+    const { numbers } = this
+    numbers[0] = x
+    numbers[1] = y
+    numbers[2] = depth
+    numbers[3] = size
+    numbers[4] = across
+    numbers[5] = above
+  }
+  get x(): number {
+    return this.numbers[0]!
+  }
+  get y(): number {
+    return this.numbers[1]!
+  }
+  get depth(): number {
+    return this.numbers[2]!
+  }
+  get size(): number {
+    return this.numbers[3]!
+  }
+  /** As the camera sees it: to the right and up, in camera units. */
+  get across(): number {
+    return this.numbers[4]!
+  }
+  get above(): number {
+    return this.numbers[5]!
+  }
+}
+
 export class View {
   /** Point under the camera, in units of the map. */
   private readonly camera = uniform(new Vector2())
@@ -83,12 +116,9 @@ export class View {
   readonly odd = uniform(new Vector2())
 
   private readonly exact: boolean
-  /** The original counts in whole units. That would tremble when the camera moves slowly. */
-  private readonly whole: (value: number) => number
 
   constructor(exact: boolean) {
     this.exact = exact
-    this.whole = exact ? Math.floor : value => value
   }
 
   /** The cell under the camera. The order in a bucket counts from it. */
@@ -209,22 +239,41 @@ export class View {
    * The last place found by `locate`: units of the screen, the depth for `bucketOf`, and the size
    * of a camera unit there.
    */
-  readonly found = { x: 0, y: 0, depth: 0, size: 0 }
+  readonly found = new Found()
 
   /** Puts a place of the map on the screen, into `found`. False if it is behind the eye. */
   locate(x: number, y: number, height: number): boolean {
-    const { found, camera, right, up, ahead, whole, odd } = this
-    const wayX = whole(way(x - camera.value.x - odd.value.x) / 2)
-    const wayY = whole(way(y - camera.value.y - odd.value.y) / 2)
-    const across = whole(wayX * right.value.x + wayY * right.value.z)
-    const depth = whole(wayX * ahead.value.x + height * ahead.value.y + wayY * ahead.value.z)
-    const drop = whole((across * across + depth * depth) * this.curvature.value)
-    const above = whole(wayX * up.value.x + height * up.value.y + wayY * up.value.z) - drop
+    // Not as arguments of a large function: fractions would be garbage
+    const { map } = this
+    map[0] = x
+    map[1] = y
+    map[2] = height
+    return this.project()
+  }
+
+  private readonly map = new Float64Array(3)
+
+  private project(): boolean {
+    const { found, exact, map } = this
+    const height = map[2]!
+    const { x: rightX, z: rightZ } = this.right.value
+    const { x: upX, y: upY, z: upZ } = this.up.value
+    const { x: aheadX, y: aheadY, z: aheadZ } = this.ahead.value
+    const wayX = whole(way(map[0]! - this.camera.value.x - this.odd.value.x) / 2, exact)
+    const wayY = whole(way(map[1]! - this.camera.value.y - this.odd.value.y) / 2, exact)
+    const across = whole(wayX * rightX + wayY * rightZ, exact)
+    const depth = whole(wayX * aheadX + height * aheadY + wayY * aheadZ, exact)
+    const drop = whole((across * across + depth * depth) * this.curvature.value, exact)
+    const above = whole(wayX * upX + height * upY + wayY * upZ, exact) - drop
     if (depth + EYE < 1) return false
-    found.x = this.centre.x + this.enlarged(across, depth)
-    found.y = this.centre.y - this.enlarged(above, depth)
-    found.depth = depth
-    found.size = this.scale / (depth + EYE)
+    found.set(
+      this.centre.x + this.enlarged(across, depth),
+      this.centre.y - this.enlarged(above, depth),
+      depth,
+      this.scale / (depth + EYE),
+      across,
+      above
+    )
     return true
   }
 
@@ -237,6 +286,8 @@ export class View {
   }
 }
 
+/** The original counts in whole units. That would tremble when the camera moves slowly. */
+const whole = (value: number, exact: boolean) => (exact ? Math.floor(value) : value)
 const wrap = (place: number) => ((place % 65536) + 65536) % 65536
 /** The short way around the world. */
 const way = (distance: number) => wrap(distance + 32768) - 32768
