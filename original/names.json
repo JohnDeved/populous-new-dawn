@@ -2060,6 +2060,7 @@
   "0059c760": {"name": "dd_surface_texture_3", "type": "void *", "confidence": "hint"},
   "0059c770": {"name": "font_size_array", "type": "u8[12]", "confidence": "hint"},
   "0059c94c": {"name": "landscape_palette_class_ptr", "type": "palette_class *", "confidence": "hint"},
+  "0059bc30": {"name": "globe_ring_angle", "type": "u32", "confidence": "confirmed", "purpose": "The ring around a spell in the world view pulses with its sine"},
   "0059c954": {"name": "globe_vertex_index", "type": "u32", "confidence": "hint"},
   "0059c970": {"name": "globe_map_stars_colors", "type": "u32[8]", "confidence": "hint"},
   "0059c9b8": {"name": "direct_draw_num_displays", "type": "u32", "confidence": "hint"},

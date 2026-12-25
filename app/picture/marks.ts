@@ -73,8 +73,8 @@ const [GHOST, GHOST_TRIANGLE] = [85 / 255, 128 / 255]
 const STEPS = 32
 /** Radius around enemy Towers, and how far a Preacher on a Tower reaches, in units of the map. */
 const [ENEMY_VIEW, PREACHES] = [0x400, 0x500]
-/** A ring around a spell pulses twice a second, 2048 is once around. */
-const PULSE = 4096
+/** The ring around a spell pulses about twice a second, 2048 is once around. */
+const PULSE = 4000
 
 /**
  * Everything that lies on the globe: ranges, tinted cells, pictures of buildings and vehicles,
@@ -157,8 +157,11 @@ export class Marks {
   }
 
   draw({ dt, turnPart }: Moment): void {
+    const { globe_ring_angle, sky_tick_counter } = this.game.globals
     this.turnPart = turnPart
-    this.pulse = (this.pulse + dt * PULSE) % 2048
+    this.pulse = this.exact
+      ? globe_ring_angle + (sky_tick_counter >> 4)
+      : (this.pulse + dt * PULSE) % 2048
     this.ranges()
     this.count = 0
     this.standing.fill(0)
