@@ -10,34 +10,34 @@ char collect_orders(void)
   byte bVar2;
   undefined2 uVar3;
   uint uVar4;
-  bool bVar5;
+  bool found;
   int iVar6;
-  ulong uVar7;
+  ulong now;
   T_order_packet *poVar8;
   byte *pbVar9;
   short sVar10;
   T_order_packet_queue *poVar11;
-  T_order_packet_queue *poVar12;
-  uint *puVar13;
-  int iVar14;
+  T_order_packet_queue *waiting;
+  uint *last_seen;
+  int checked;
   uint uVar15;
   int iVar16;
-  T_struct_g2 *psVar17;
+  T_struct_g2 *player;
   bool bVar18;
-  char local_d;
-  byte *local_c;
-  int local_8;
+  char complete;
+  byte *tribe_active;
+  int tribe_index;
 
   if (((byte)session_flags & 8) == 0) {
-    local_8 = 0;
-    local_d = '\x01';
+    tribe_index = 0;
+    complete = '\x01';
     poVar11 = tribe_commands;
     if (game_state.tribe_count != 0) {
-      local_c = &game_state.tribes[0].active;
+      tribe_active = &game_state.tribes[0].active;
       do {
-        if (local_d == '\0') break;
+        if (complete == '\0') break;
         iVar6 = (int)poVar11->read_index;
-        if (*local_c == 0) {
+        if (*tribe_active == 0) {
           (&poVar11->field_0x12)[iVar6 * 0xf] = 0;
         }
         else {
@@ -45,35 +45,35 @@ char collect_orders(void)
           if (iVar16 < 0) {
             iVar16 = iVar16 + 100;
           }
-          iVar14 = 0;
-          bVar5 = false;
-          poVar12 = (T_order_packet_queue *)(&poVar11->field_0x6 + iVar6 * 0xf);
+          checked = 0;
+          found = false;
+          waiting = (T_order_packet_queue *)(&poVar11->field_0x6 + iVar6 * 0xf);
           if (0 < iVar16) {
             do {
-              if (bVar5) goto LAB_0043e534;
-              if (poVar11 + 1 <= poVar12) {
-                poVar12 = (T_order_packet_queue *)&poVar11->field_0x6;
+              if (found) goto LAB_0043e534;
+              if (poVar11 + 1 <= waiting) {
+                waiting = (T_order_packet_queue *)&poVar11->field_0x6;
               }
-              PART(uVar15,0,2) = poVar12->write_index;
-              PART(uVar15,2,2) = poVar12->read_index;
+              PART(uVar15,0,2) = waiting->write_index;
+              PART(uVar15,2,2) = waiting->read_index;
               if (uVar15 == game_state.order_turn) {
-                bVar5 = true;
+                found = true;
               }
-              iVar14 = iVar14 + 1;
-            } while (iVar14 < iVar16);
+              checked = checked + 1;
+            } while (checked < iVar16);
           }
-          if (!bVar5) {
-            local_d = '\0';
+          if (!found) {
+            complete = '\0';
           }
         }
 LAB_0043e534:
         poVar11 = poVar11 + 1;
-        local_8 = local_8 + 1;
-        local_c = local_c + 0xc65;
-      } while (local_8 < (int)(uint)game_state.tribe_count);
+        tribe_index = tribe_index + 1;
+        tribe_active = tribe_active + 0xc65;
+      } while (tribe_index < (int)(uint)game_state.tribe_count);
     }
     iVar6 = 0;
-    if (local_d == '\0') {
+    if (complete == '\0') {
       return '\0';
     }
     poVar11 = tribe_commands;
@@ -108,7 +108,7 @@ LAB_0043e534:
   }
   else {
     iVar16 = (int)player_tribe;
-    bVar5 = false;
+    found = false;
     iVar6 = tribe_commands[iVar16].read_index * 0xf;
     uVar15 = *(uint *)(&tribe_commands[iVar16].field_0xa + iVar6);
     uVar4 = *(uint *)(&tribe_commands[iVar16].field_0xe + iVar6);
@@ -136,7 +136,7 @@ LAB_0043e534:
       }
       DAT_00895819 = game_state.order_turn;
       iVar6 = FUN_00414a20(0x89d18c,game_state.order_turn);
-      if ((iVar6 != 0) && (bVar5 = true, ((byte)level_flags_2 & 2) != 0)) {
+      if ((iVar6 != 0) && (found = true, ((byte)level_flags_2 & 2) != 0)) {
         FUN_00414f20();
       }
     }
@@ -163,17 +163,18 @@ LAB_0043e534:
       } while (pbVar9 < &game_state.tribes[0].field_0xc);
       uVar15 = 0;
       FUN_00414610();
-      puVar13 = ms_array;
-      MLDPlay::GetPlayerInfo((MLDPlay *)mldplay_ptr,(MLDPLAY_PLAYERINFO *)struct_g2_ARRAY_00894cfe);
-      psVar17 = struct_g2_ARRAY_00894cfe;
+      last_seen = ms_array;
+      // MLDPlay::GetPlayerInfo, through the import table
+      (*(void __attribute__((thiscall)) (**)(uint,T_struct_g2 *))0x00d0c970)(mldplay_ptr,struct_g2_ARRAY_00894cfe);
+      player = struct_g2_ARRAY_00894cfe;
       FUN_00416550();
       do {
-        if ((((&DAT_00894e26)[uVar15] != '\0') && ((*(byte *)psVar17 & 0xf) == 0)) ||
+        if (((DAT_00894e26[uVar15] != '\0') && ((*(byte *)player & 0xf) == 0)) ||
            ((DAT_00894cf5 != uVar15 &&
-            (uVar7 = MLDPlay::GetCurrentMs((MLDPlay *)mldplay_ptr), *puVar13 + 60000 <= uVar7)))) {
+            (now = (*(ulong __attribute__((thiscall)) (**)(uint))0x00d0c98c)(mldplay_ptr), *last_seen + 60000 <= now)))) {
           iVar6 = 0;
           do {
-            if ((byte)(&DAT_008956ab)[iVar6] == uVar15) {
+            if (DAT_008956ab[iVar6] == uVar15) {
               game_state.order_packets[iVar6].command = 0x1c;
               game_state.order_packets[iVar6].arg1 = 4;
               break;
@@ -181,18 +182,18 @@ LAB_0043e534:
             iVar6 = iVar6 + 1;
           } while (iVar6 < 4);
         }
-        puVar13 = puVar13 + 1;
-        psVar17 = psVar17 + 1;
+        last_seen = last_seen + 1;
+        player = player + 1;
         uVar15 = uVar15 + 1;
-      } while (psVar17 < struct_g1_ARRAY_00894da6);
-      psVar17 = struct_g2_ARRAY_00894cfe;
+      } while (player < struct_g1_ARRAY_00894da6);
+      player = struct_g2_ARRAY_00894cfe;
       iVar6 = 0;
       do {
-        bVar2 = *(byte *)psVar17;
-        psVar17 = psVar17 + 1;
-        (&DAT_00894e26)[iVar6] = bVar2 & 0xf;
+        bVar2 = *(byte *)player;
+        player = player + 1;
+        DAT_00894e26[iVar6] = bVar2 & 0xf;
         iVar6 = iVar6 + 1;
-      } while (psVar17 < struct_g1_ARRAY_00894da6);
+      } while (player < struct_g1_ARRAY_00894da6);
       FUN_004142c0(game_state.order_turn);
       if ((PART(level_flags_1,2,1) & 0x80) != 0) {
         FUN_004162f0();
@@ -200,10 +201,10 @@ LAB_0043e534:
       if (((byte)level_flags_2 & 2) != 0) {
         FUN_00414f20();
       }
-      bVar5 = true;
+      found = true;
       FUN_004143c0();
     }
-    if (!bVar5) {
+    if (!found) {
       return '\0';
     }
     poVar11 = tribe_commands;
@@ -218,8 +219,8 @@ LAB_0043e534:
       poVar11 = poVar11 + 1;
       iVar6 = iVar6 + -1;
     } while (iVar6 != 0);
-    local_d = '\x01';
+    complete = '\x01';
   }
   game_state.order_turn = game_state.order_turn + 1;
-  return local_d;
+  return complete;
 }

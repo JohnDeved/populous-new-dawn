@@ -1,7 +1,6 @@
 #include "../original.h"
 
 // 004ecac0
-/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
 /* Rebuild all object lists by kind and tribe, count people and buildings, add mana every 4th turn
     */
 
@@ -21,28 +20,29 @@ void recount_tribes(void)
   T_object *poVar10;
   int iVar11;
   byte *pbVar12;
-  ushort *puVar13;
-  int *piVar14;
+  ushort *count_near;
+  int *tribe_mana;
   T_tribe *tribe;
   T_object **ppoVar15;
   undefined4 *puVar16;
-  ushort *puVar17;
-  undefined8 local_28;
-  int local_20;
-  int local_1c;
-  uint local_18;
-  int local_14;
-  int local_10 [4];
+  ushort *count;
+  T_position view;            // x and y of the camera
+  int near_camera;
+  int add_mana_now;
+  int view_radius;
+  uint models_aboard;
+  int amount;
+  int mana_of_tribe [4];
 
-  local_20 = 0;
+  add_mana_now = 0;
   if ((((byte)game_state.game_flags & 0x20) == 0) && ((mana_turn_mask & game_state.turn) == 0)) {
-    local_20 = 1;
+    add_mana_now = 1;
   }
   iVar7 = (int)player_tribe;
   if ((game_state.tribes[iVar7].flags & 0x80) != 0) {
-    local_1c = 0x2400000;
-    PART(local_28,0,2) = game_state.tribes[iVar7].camera_x;
-    PART(local_28,2,2) = game_state.tribes[iVar7].camera_y;
+    view_radius = 0x2400000;
+    view.x = game_state.tribes[iVar7].camera_x;
+    view.y = game_state.tribes[iVar7].camera_y;
   }
   ppoVar15 = creatures_by_model;
   for (iVar7 = 8; iVar7 != 0; iVar7 = iVar7 + -1) {
@@ -52,13 +52,13 @@ void recount_tribes(void)
   wild_people = (T_object *)0x0;
   fights = (T_object *)0x0;
   melee_encounters = (T_object *)0x0;
-  local_10[0] = 0;
+  mana_of_tribe[0] = 0;
   late_step_objects = (T_object *)0x0;
-  local_10[1] = 0;
+  mana_of_tribe[1] = 0;
   balloons = (T_object *)0x0;
-  local_10[2] = 0;
+  mana_of_tribe[2] = 0;
   boats = (T_object *)0x0;
-  local_10[3] = 0;
+  mana_of_tribe[3] = 0;
   triggers = (T_object *)0x0;
   stone_heads = (T_object *)0x0;
   swamps = (T_object *)0x0;
@@ -172,8 +172,8 @@ void recount_tribes(void)
           }
         }
         else if (person->model == 8) {
-          puVar17 = game_state.tribes[person->tribe].people_by_model + 8;
-          *puVar17 = *puVar17 + 1;
+          count = game_state.tribes[person->tribe].people_by_model + 8;
+          *count = *count + 1;
           ppVar6 = (T_person *)PTR_008922e8;
         }
         else {
@@ -203,9 +203,9 @@ void recount_tribes(void)
             }
             psVar2 = (short *)(iVar7 + 0x89dbef + (uint)person->model * 2);
             *psVar2 = *psVar2 + 1;
-            if (local_20 != 0) {
-              person_mana(person,&local_14);
-              local_10[person->tribe] = local_10[person->tribe] + local_14;
+            if (add_mana_now != 0) {
+              person_mana(person,&amount);
+              mana_of_tribe[person->tribe] = mana_of_tribe[person->tribe] + amount;
             }
             if (person->model == 7) {
               game_state.tribes[iVar11].shaman = person;
@@ -222,8 +222,8 @@ void recount_tribes(void)
               ppVar6 = (T_person *)PTR_008922e8;
               if (((game_state.tribes[iVar11].flags & 0x80) != 0) &&
                  (iVar11 = calc_squared_distance_toroidal
-                                     ((T_position *)&person->x,(T_position *)&local_28),
-                 ppVar6 = (T_person *)PTR_008922e8, iVar11 < local_1c)) {
+                                     ((T_position *)&person->x,&view),
+                 ppVar6 = (T_person *)PTR_008922e8, iVar11 < view_radius)) {
                 psVar2 = (short *)(iVar7 + 0x89dcd9 + (iVar9 + (uint)person->model * 6) * 2);
                 *psVar2 = *psVar2 + 1;
                 psVar2 = (short *)(iVar7 + 0x89dc01 + (uint)person->model * 2);
@@ -295,22 +295,22 @@ void recount_tribes(void)
         if ((*(char *)((int)&person->fight + 1) != '\0') &&
            ((uint)(byte)person->saved_vehicle == (int)player_tribe)) {
           if ((unit_type_array_vehicle[person->model].flags & 1) == 0) {
-            puVar17 = game_state.tribes[uVar8].boats_by_passenger;
-            puVar13 = game_state.tribes[uVar8].boats_near_camera;
+            count = game_state.tribes[uVar8].boats_by_passenger;
+            count_near = game_state.tribes[uVar8].boats_near_camera;
           }
           else {
-            puVar17 = game_state.tribes[uVar8].balloons_by_passenger;
-            puVar13 = game_state.tribes[uVar8].balloons_near_camera;
+            count = game_state.tribes[uVar8].balloons_by_passenger;
+            count_near = game_state.tribes[uVar8].balloons_near_camera;
           }
           if (((game_state.tribes[uVar8].flags & 0x80) == 0) ||
-             (iVar7 = calc_squared_distance_toroidal((T_position *)&person->x,(T_position *)&local_28),
-             local_1c <= iVar7)) {
-            PART(local_28,4,4) = 0;
+             (iVar7 = calc_squared_distance_toroidal((T_position *)&person->x,&view),
+             view_radius <= iVar7)) {
+            near_camera = 0;
           }
           else {
-            PART(local_28,4,4) = 1;
+            near_camera = 1;
           }
-          local_18 = 0;
+          models_aboard = 0;
           iVar7 = (int)unit_type_array_vehicle[person->model].seats;
           if (0 < iVar7) {
             pbVar12 = &person->selection_flags;
@@ -322,23 +322,23 @@ void recount_tribes(void)
                 poVar10 = poVar5;
               }
               if (poVar10 != (T_object *)0x0) {
-                local_18 = local_18 | 1 << (poVar10->model & 0x1f);
+                models_aboard = models_aboard | 1 << (poVar10->model & 0x1f);
               }
               pbVar12 = pbVar12 + 2;
               iVar7 = iVar7 + -1;
             } while (iVar7 != 0);
           }
-          *puVar17 = *puVar17 + 1;
-          if (PART(local_28,4,4) != 0) {
-            *puVar13 = *puVar13 + 1;
+          *count = *count + 1;
+          if (near_camera != 0) {
+            *count_near = *count_near + 1;
           }
           iVar7 = 1;
           do {
-            puVar17 = puVar17 + 1;
-            puVar13 = puVar13 + 1;
-            if (((local_18 & 1 << ((byte)iVar7 & 0x1f)) != 0) &&
-               (*puVar17 = *puVar17 + 1, PART(local_28,4,4) != 0)) {
-              *puVar13 = *puVar13 + 1;
+            count = count + 1;
+            count_near = count_near + 1;
+            if (((models_aboard & 1 << ((byte)iVar7 & 0x1f)) != 0) &&
+               (*count = *count + 1, near_camera != 0)) {
+              *count_near = *count_near + 1;
             }
             iVar7 = iVar7 + 1;
             ppVar6 = (T_person *)PTR_008922e8;
@@ -448,8 +448,8 @@ void recount_tribes(void)
     poVar10->render_flags = poVar10->render_flags & 0xfffe;
     if (((poVar10->class == 10) && (poVar10->model == 0x10)) &&
        (*(short *)&poVar10->field_0x70 != 0)) {
-      puVar17 = game_state.tribes[player_tribe].completed_buildings_by_model + 0x11;
-      *puVar17 = *puVar17 + 1;
+      count = game_state.tribes[player_tribe].completed_buildings_by_model + 0x11;
+      *count = *count + 1;
     }
   }
   if ((game_state.turn & 7) == 0) {
@@ -468,23 +468,23 @@ void recount_tribes(void)
     }
   }
   tribe = game_state.tribes;
-  piVar14 = local_10;
+  tribe_mana = mana_of_tribe;
   _DAT_0089c685 = wild_people_count;
   do {
-    if (local_20 != 0) {
+    if (add_mana_now != 0) {
       iVar7 = computer_mana_adjust;
       if (tribe->player_type == 2) {
         iVar7 = human_mana_adjust;
       }
-      iVar7 = (int)(*piVar14 * iVar7 + (*piVar14 * iVar7 >> 0x1f & 0xffU)) >> 8;
+      iVar7 = (int)(*tribe_mana * iVar7 + (*tribe_mana * iVar7 >> 0x1f & 0xffU)) >> 8;
       add_mana(tribe,iVar7);
       tribe->mana_rate_previous = iVar7;
       tribe->mana_rate_estimated = 0;
     }
     puVar1 = &tribe->people_count;
-    piVar14 = piVar14 + 1;
+    tribe_mana = tribe_mana + 1;
     tribe = tribe + 1;
     _DAT_0089c685 = _DAT_0089c685 + *puVar1;
-  } while (piVar14 < &stack0x00000000);
+  } while (tribe_mana < mana_of_tribe + 4);
   return;
 }

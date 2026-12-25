@@ -1,10 +1,6 @@
 #include "../original.h"
 
 // 00434610
-/* WARNING: Removing unreachable block (ram,0x00434c22) */
-/* WARNING: Removing unreachable block (ram,0x00434f00) */
-/* WARNING: Removing unreachable block (ram,0x00434f0a) */
-/* WARNING: Removing unreachable block (ram,0x00434c2c) */
 /* Order 8: go to a building and enter it */
 
 undefined1 step_enter_building_order(T_person *person)
@@ -15,12 +11,12 @@ undefined1 step_enter_building_order(T_person *person)
   T_object *poVar3;
   bool bVar4;
   bool bVar5;
-  bool bVar6;
+  bool full;
   byte bVar7;
   byte bVar8;
   ushort uVar9;
   short sVar10;
-  int iVar11;
+  int queued;
   T_building *pbVar12;
   T_object *poVar13;
   T_person *ppVar14;
@@ -28,14 +24,14 @@ undefined1 step_enter_building_order(T_person *person)
   uint uVar16;
   T_person *ppVar17;
   T_building *building;
-  bool bVar18;
-  undefined1 local_5;
-  undefined4 local_4;
+  bool no_queue;
+  undefined1 done;
+  undefined4 point;
 
   poVar13 = (T_object *)0x0;
-  local_5 = 0;
+  done = 0;
   bVar4 = false;
-  bVar6 = false;
+  full = false;
   person->assignment = person->assignment & 0xfff7;
   if (person->substate == 0) {
     uVar9 = person->target;
@@ -80,17 +76,17 @@ undefined1 step_enter_building_order(T_person *person)
   }
   if ((building == (T_building *)0x0) || (uVar9 = building->building_flags, (uVar9 & 8) == 0)) {
 LAB_0043511f:
-    local_5 = 1;
+    done = 1;
   }
   else {
     bVar8 = building->model;
-    bVar18 = (unit_type_array_building[bVar8].flags & 0x800) == 0;
+    no_queue = (unit_type_array_building[bVar8].flags & 0x800) == 0;
     if ((uVar9 & 0x2000) != 0) {
       bVar4 = true;
       building->building_flags = uVar9 & 0xdfff;
-      iVar11 = building_queue_person(building,(uint)building->queue_from);
-      if (iVar11 != 0) {
-        *(undefined1 *)(iVar11 + 0xa9) = 2;
+      queued = building_queue_person(building,(uint)building->queue_from);
+      if (queued != 0) {
+        *(undefined1 *)(queued + 0xa9) = 2;
       }
     }
     if (person->substate == 0) {
@@ -103,12 +99,12 @@ LAB_0043511f:
         *pbVar1 = *pbVar1 | 8;
       }
       if ((person->flags3 & 0x20) == 0) {
-        if (!bVar18) {
+        if (!no_queue) {
           bVar4 = true;
         }
         pbVar12 = (T_building *)building_at_person((T_object *)person,'\0');
         if ((pbVar12 == building) &&
-           ((bVar18 ||
+           ((no_queue ||
             (((building->queue_head == 0 &&
               ((int)building->inside < (int)(uint)unit_type_array_building[building->model].slots))
              && ((int)building->entering <
@@ -119,8 +115,8 @@ LAB_0043511f:
           person->substate = 4;
         }
         else {
-          building_outside_point(building,(short *)&local_4);
-          set_planned_person_destination(person,&local_4);
+          building_outside_point(building,(short *)&point);
+          set_planned_person_destination(person,&point);
           start_walking(person);
         }
       }
@@ -165,21 +161,21 @@ LAB_0043511f:
         else {
           person->order_aux = 1;
         }
-        building_queue_point(building,(int)(char)person->order_phase,&local_4);
-        set_planned_person_destination(person,&local_4);
+        building_queue_point(building,(int)(char)person->order_phase,&point);
+        set_planned_person_destination(person,&point);
       }
     }
     bVar7 = person->substate;
     switch(bVar7) {
     case 1:
       *(byte *)&person->assignment = (byte)person->assignment | 8;
-      if ((bVar4) && (iVar11 = building_queue_person(building,-1), iVar11 != 0)) {
-        building_queue_point(building,(int)*(char *)(iVar11 + 0xaa),&local_4);
-        set_planned_person_destination(person,&local_4);
+      if ((bVar4) && (queued = building_queue_person(building,-1), queued != 0)) {
+        building_queue_point(building,(int)*(char *)(queued + 0xaa),&point);
+        set_planned_person_destination(person,&point);
       }
       if ((person->counter & 1) == 0) {
         bVar4 = true;
-        if ((((!bVar18) &&
+        if ((((!no_queue) &&
              (uVar16 = (int)(short)person->goal_x - (int)(short)person->x,
              uVar15 = (int)uVar16 >> 0x1f, (int)((uVar16 ^ uVar15) - uVar15) < 0x538)) &&
             (uVar16 = (int)(short)person->goal_y - (int)(short)person->y,
@@ -211,13 +207,13 @@ LAB_0043511f:
       person->substate = bVar7 + 1;
       person->order_aux = 0;
       person->order_phase = 0;
-      iVar11 = building_queue_person(building,-1);
-      if (iVar11 != 0) {
-        person->order_phase = *(char *)(iVar11 + 0xaa) + 1;
+      queued = building_queue_person(building,-1);
+      if (queued != 0) {
+        person->order_phase = *(char *)(queued + 0xaa) + 1;
       }
       append_building_queue(person,building);
-      building_queue_point(building,(int)(char)person->order_phase,&local_4);
-      set_planned_person_destination(person,&local_4);
+      building_queue_point(building,(int)(char)person->order_phase,&point);
+      set_planned_person_destination(person,&point);
       start_walking(person);
     case 3:
       bVar4 = false;
@@ -244,12 +240,12 @@ LAB_0043511f:
             poVar13->field_0xa9 = 2;
           }
           person->order_phase = 0;
-          iVar11 = building_queue_predecessor(person,building);
-          if (iVar11 != 0) {
-            person->order_phase = *(char *)(iVar11 + 0xaa) + 1;
+          queued = building_queue_predecessor(person,building);
+          if (queued != 0) {
+            person->order_phase = *(char *)(queued + 0xaa) + 1;
           }
-          building_queue_point(building,(int)(char)person->order_phase,&local_4);
-          set_planned_person_destination(person,&local_4);
+          building_queue_point(building,(int)(char)person->order_phase,&point);
+          set_planned_person_destination(person,&point);
           start_walking(person);
         }
         uVar16 = (int)(short)person->goal_x - (int)(short)person->x;
@@ -266,13 +262,13 @@ LAB_0043511f:
           if (person->speed != 0) {
             stop_person_movement(person);
             if (person->order_phase == 0) {
-              building_inside_point(building,(short *)&local_4);
+              building_inside_point(building,(short *)&point);
             }
             else {
-              building_queue_point(building,(char)person->order_phase + -1);
+              building_queue_point(building,(char)person->order_phase + -1,&point);
             }
-            uVar16 = (uint)(ushort)((short)local_4 - person->x);
-            uVar15 = (uint)(ushort)(PART(local_4,2,2) - person->y);
+            uVar16 = (uint)(ushort)((short)point - person->x);
+            uVar15 = (uint)(ushort)(PART(point,2,2) - person->y);
             if (0x7fff < uVar16) {
               uVar16 = uVar16 - 0x10000;
             }
@@ -307,20 +303,20 @@ LAB_0043511f:
             }
             if ((ppVar17 != (T_person *)0x0) &&
                (ppVar17->model != unit_type_array_building[building->model].product)) {
-              iVar11 = building_queue_predecessor(person,building);
-              if (iVar11 == 0) {
+              queued = building_queue_predecessor(person,building);
+              if (queued == 0) {
                 building->queue_head = person->reservation_next;
               }
               else {
-                *(ushort *)(iVar11 + 0x85) = person->reservation_next;
+                *(ushort *)(queued + 0x85) = person->reservation_next;
               }
               person->reservation_next = ppVar17->reservation_next;
               ppVar17->reservation_next = person->id;
-              building_queue_point(building,(int)(char)ppVar17->order_phase,&local_4);
-              set_planned_person_destination(person,&local_4);
+              building_queue_point(building,(int)(char)ppVar17->order_phase,&point);
+              set_planned_person_destination(person,&point);
               start_walking(person);
-              building_queue_point(building,(int)(char)person->order_phase,&local_4);
-              set_planned_person_destination(ppVar17,&local_4);
+              building_queue_point(building,(int)(char)person->order_phase,&point);
+              set_planned_person_destination(ppVar17,&point);
               start_walking(ppVar17);
               person->order_aux = 1;
               ppVar17->order_aux = 1;
@@ -352,9 +348,9 @@ LAB_0043511f:
         if (bVar7 == 4) {
           person->substate = 5;
           start_walking(person);
-          building_inside_point(building,(short *)&local_4);
-          uVar16 = (uint)(ushort)((short)local_4 - person->x);
-          uVar15 = (uint)(ushort)(PART(local_4,2,2) - person->y);
+          building_inside_point(building,(short *)&point);
+          uVar16 = (uint)(ushort)((short)point - person->x);
+          uVar15 = (uint)(ushort)(PART(point,2,2) - person->y);
           if (0x7fff < uVar16) {
             uVar16 = uVar16 - 0x10000;
           }
@@ -374,7 +370,7 @@ LAB_0043511f:
           uVar16 = person->flags4 & 0xfffefff8;
           person->flags4 = uVar16;
           person->flags4 = uVar16 | 2;
-          set_direct_person_destination(person,&local_4);
+          set_direct_person_destination(person,&point);
           if ((int)building->entering < (int)(uint)unit_type_array_building[bVar8].slots) {
             if ((building->flags3 & 0x40) == 0) {
               building->entry_timer = 0x10;
@@ -388,10 +384,10 @@ LAB_0043511f:
             }
           }
           else {
-            bVar6 = true;
+            full = true;
           }
         }
-        if (!bVar6) {
+        if (!full) {
           if ((person->counter & 1) == 0) {
             uVar16 = (int)(short)person->goal_x - (int)(short)person->x;
             uVar15 = (int)uVar16 >> 0x1f;
@@ -405,7 +401,7 @@ LAB_0043511f:
               enter_building(person,building);
               uVar16 = unit_type_array_building[bVar8].flags & 0x40;
               if ((uVar16 == 0) && ((unit_type_array_building[bVar8].flags & 1) == 0)) {
-                local_5 = 1;
+                done = 1;
                 person->selection_flags = person->selection_flags & 0xfe;
               }
               else if (uVar16 == 0) {
@@ -420,22 +416,22 @@ LAB_0043511f:
         }
       }
       else {
-        bVar6 = true;
+        full = true;
 LAB_00434d6b:
-        if (!bVar6) {
-          return local_5;
+        if (!full) {
+          return done;
         }
       }
-      if (!bVar18) {
+      if (!no_queue) {
         person->substate = 8;
-        return local_5;
+        return done;
       }
       goto LAB_0043511f;
     case 6:
       person->substate = bVar7 + 1;
       start_walking(person);
-      building_outside_point(building,(short *)&local_4);
-      set_planned_person_destination(person,&local_4);
+      building_outside_point(building,(short *)&point);
+      set_planned_person_destination(person,&point);
     case 7:
       if ((person->counter & 1) == 0) {
         uVar16 = (int)(short)person->goal_x - (int)(short)person->x;
@@ -458,8 +454,8 @@ LAB_00434d6b:
       person->flags4 = person->flags4 & 0xfffefff8;
       person->substate = bVar7 + 1;
       start_walking(person);
-      building_outside_point(building,(short *)&local_4);
-      set_planned_person_destination(person,&local_4);
+      building_outside_point(building,(short *)&point);
+      set_planned_person_destination(person,&point);
     case 9:
       if ((person->counter & 1) == 0) {
         uVar16 = (int)(short)person->goal_x - (int)(short)person->x;
@@ -483,12 +479,12 @@ LAB_00434d6b:
       *pbVar1 = *pbVar1 | 1;
       person->substate = bVar7 + 1;
     case 0xb:
-      local_5 = step_workshop_worker(person);
+      done = step_workshop_worker(person);
       break;
     case 0xc:
       person->substate = bVar7 + 1;
       stop_person_movement(person);
     }
   }
-  return local_5;
+  return done;
 }
