@@ -42,7 +42,7 @@ const names = new Map(
   readdirSync(GAME, { recursive: true, encoding: 'utf8' }).map(name => [name.toLowerCase(), name])
 )
 const contents = new Map<string, Uint8Array>()
-const files = {
+export const files = {
   load: async () => {},
   set: () => () => {},
   read(path: string) {
@@ -119,15 +119,11 @@ function turnPartOf(game: Game): number {
  */
 function keepDrawn(game: Game, things: Things): void {
   const { data } = game.rules
-  const rows = game.rules.address('mesh_render_bounds_related_array')
-  const { camera_x, camera_y } = game.player
   let kept = 0
   for (let i = 0; i < things.count; i++) {
     const address = things.address[i]!
-    const column = near((data.getUint16(address + things.at.x, true) >> 9) - (camera_x >> 9))
-    const row = near((data.getUint16(address + things.at.y, true) >> 9) - (camera_y >> 9))
-    const at = rows + 4 * (row + 1)
-    if (column < data.getInt16(at, true) || column >= data.getInt16(at + 2, true)) continue
+    const at = [things.at.x, things.at.y].map(field => data.getUint16(address + field, true) >> 9)
+    if (!isDrawn(game, at[0]!, at[1]!)) continue
     things.address[kept] = address
     things.id[kept] = things.id[i]!
     things.cell[kept] = things.cell[i]!
@@ -135,6 +131,16 @@ function keepDrawn(game: Game, things: Things): void {
     things.type[kept++] = things.type[i]!
   }
   things.count = kept
+}
+
+/** Does the original draw this cell? */
+export function isDrawn(game: Game, x: number, y: number): boolean {
+  const { data } = game.rules
+  const { camera_x, camera_y } = game.player
+  const column = near(x - (camera_x >> 9))
+  const row = near(y - (camera_y >> 9))
+  const at = game.rules.address('mesh_render_bounds_related_array') + 4 * (row + 1)
+  return column >= data.getInt16(at, true) && column < data.getInt16(at + 2, true)
 }
 
 /** Column or row in the original's window of 220 cells around the camera. */

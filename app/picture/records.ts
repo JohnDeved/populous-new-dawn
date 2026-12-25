@@ -77,6 +77,8 @@ const [WHITE, GREY] = [32, 25]
 export class Records {
   count = 0
   data = new Float32Array(256 * STRIDE)
+  /** The number of each one's object in `Things`. */
+  thing = new Uint16Array(256)
   private readonly game: Game
   private readonly banks: Banks
   private readonly things: Things
@@ -96,6 +98,7 @@ export class Records {
     for (let i = 0; i < things.count; i++) {
       const kind = things.kind[i]!
       if (kind === MODEL || kind === STAGED || kind === FROM_BELOW) {
+        this.adding = i
         this.add(things.id[i]!, things.address[i]!, kind, things.cell[i]!)
       }
     }
@@ -152,7 +155,11 @@ export class Records {
     const [first, total] = [bank.first[model]!, bank.count[model]!]
     for (let done = 0; done < total; done += PIECE) {
       const to = this.count++ * STRIDE
-      if (to === this.data.length) this.data = twice(this.data)
+      if (to === this.data.length) {
+        this.data = twice(this.data)
+        this.thing = twice(this.thing)
+      }
+      this.thing[this.count - 1] = this.adding
       const out = this.data
       out[to] = x; out[to + 1] = y; out[to + 2] = height; out[to + 3] = angle
       out[to + 4] = dx; out[to + 5] = dy; out[to + 6] = dheight; out[to + 7] = dangle
@@ -162,6 +169,8 @@ export class Records {
       out[to + 16] = bits; out[to + 17] = tribe; out[to + 18] = stage; out[to + 19] = light
     }
   }
+
+  private adding = 0
 
   /** Two models whose points are blended, and the way between them. */
   from = 0
@@ -336,6 +345,8 @@ export class Triangles {
   /** Places of the three corners on the screen, in units. */
   readonly screen = new Float64Array(6)
   light = 0
+  /** We see its front. The back is seen only of unfinished buildings. */
+  front = true
   bucket = 0
   step = 0
   /** Number of its tile, `TILES` for none. */
@@ -393,7 +404,8 @@ export class Triangles {
     const front =
       (screen[2]! - screen[0]!) * (screen[5]! - screen[1]!) -
       (screen[3]! - screen[1]!) * (screen[4]! - screen[0]!)
-    if (front <= 0 && stage < 0) return false
+    this.front = front > 0
+    if (!this.front && stage < 0) return false
 
     const bits = triangles[t + 3]!
     if (data[at + 19]! >= 0) this.light = data[at + 19]!

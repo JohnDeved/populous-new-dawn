@@ -101,6 +101,8 @@ export interface Models {
   /** First triangle and point, and how many, of each model. */
   first: Uint32Array
   count: Uint32Array
+  /** Behind these come triangles that nobody sees. The pointer finds them. */
+  unseen: Uint32Array
   firstPoint: Uint32Array
   pointCount: Uint32Array
   scale: Float32Array
@@ -407,7 +409,8 @@ function readModels(game: Game): Models {
   const u16 = (at: number) => data.getUint16(at, true)
 
   const column = () => new Uint32Array(total)
-  const [first, count, firstPoint, pointCount] = [column(), column(), column(), column()]
+  const [first, count, unseen] = [column(), column(), column()]
+  const [firstPoint, pointCount] = [column(), column()]
   const scale = new Float32Array(total)
   const flags = new Uint16Array(total)
   let [triangles, points] = [0, 0]
@@ -434,10 +437,13 @@ function readModels(game: Game): Models {
       }
     }
     const faces = data.getUint32(at + model.facs0_ptr, true)
-    for (let f = 0; f < u16(at + model.facs_num); f++) {
-      const it = faces + f * faceSize
+    const all = u16(at + model.facs_num)
+    for (let f = 0; f < 2 * all; f++) {
+      const it = faces + (f % all) * faceSize
       const mode = bytes[it + face.mode]!
-      if (!mode) continue
+      if (f === all) count[i] = next - first[i]!
+      // First those with a mode, then those without
+      if (Boolean(mode) !== f < all) continue
       const tile = u16(it + face.tile) & 255
       const stages = bytes[it + face.stages]!
       const bits =
@@ -471,13 +477,14 @@ function readModels(game: Game): Models {
         next++
       }
     }
-    count[i] = next - first[i]!
+    unseen[i] = next - first[i]! - count[i]!
   }
   return {
     triangles: out,
     points: places,
     first,
     count,
+    unseen,
     firstPoint,
     pointCount,
     scale,

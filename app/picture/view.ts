@@ -23,7 +23,7 @@ import { type Node, Vector2, Vector3 } from 'three/webgpu'
 import type { Moment } from '../parts.ts'
 
 /** From the point the camera looks at back to the eye. */
-const EYE = 6500
+export const EYE = 6500
 /** The original multiplies with 2048, `scale` has 16 bits of fraction. */
 const ZOOM = 2048 / 65536
 /** The original's middle: half a unit off, because its card had pixel centres at whole numbers. */
@@ -226,6 +226,23 @@ export class View {
     found.depth = depth
     found.size = this.scale / (depth + EYE)
     return true
+  }
+
+  /** The place found by `reach`, in units of the map. */
+  readonly reached = { x: 0, y: 0, height: 0 }
+
+  /** The other way around: what stands at this place of the screen in this depth. */
+  reach(x: number, y: number, depth: number): void {
+    const { reached, camera, right, up, ahead } = this
+    const unit = (depth + EYE) / this.scale
+    const across = (x - this.centre.x) * unit
+    const drop = (across * across + depth * depth) * this.curvature.value
+    const above = (this.centre.y - y) * unit + drop
+    const wayX = across * right.value.x + above * up.value.x + depth * ahead.value.x
+    const wayY = across * right.value.z + above * up.value.z + depth * ahead.value.z
+    reached.x = camera.value.x + 2 * wayX
+    reached.y = camera.value.y + 2 * wayY
+    reached.height = above * up.value.y + depth * ahead.value.y
   }
 
   /** The original divides once per point, and its places are whole sixteenths of a pixel. */

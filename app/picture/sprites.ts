@@ -92,8 +92,8 @@ export class Sprites {
       const x = this.snap(found.x, screen.panel, screen.scale)
       const y = this.snap(found.y, 0, screen.scale)
       this.sorted.begin(this.bucket, things.cell[i]!, STEP.sprite)
-      if (kind === EFFECT) this.effect(address, things.type[i]!, x, y)
-      else this.person(address, things.type[i]!, x, y)
+      if (kind === EFFECT) this.effect(i, address, things.type[i]!, x, y)
+      else this.person(i, address, things.type[i]!, x, y)
     }
   }
 
@@ -104,7 +104,7 @@ export class Sprites {
       : Math.round(place * scale) / scale
   }
 
-  private effect(address: number, type: number, x: number, y: number): void {
+  private effect(i: number, address: number, type: number, x: number, y: number): void {
     const { at, sorted } = this
     const { data } = this.game.rules
     const sprite = data.getUint16(address + at.sprite, true)
@@ -112,20 +112,21 @@ export class Sprites {
     const number = sprite + (moves ? data.getUint16(address + at.frame_time, true) >> 2 : 0)
     const flags = data.getUint16(address + at.render_flags, true)
     const palette = data.getInt8(address + at.palette)
-    if (palette >= NEVER) return
     const pictures = this.banks.pictures[EFFECTS]!
     const trail = (flags & TRAIL) !== 0
     const width = this.size(pictures.width[number]!, trail)
     const height = this.size(pictures.height[number]!, trail)
     const left = x - Math.trunc(width / 2)
     const top = y - (sprite === SUNK ? Math.trunc((height * 20) / 32) : height)
+    this.things.painted(i, left, top, width, height, this.bucket)
+    if (palette >= NEVER) return
     const alpha = palette > NORMAL
     const opacity = !alpha && flags & SEE_THROUGH ? GHOST : 1
     const tint = alpha ? this.banks.tint(palette) : undefined
     sorted.picture(EFFECTS, number, left, top, width, height, false, opacity, alpha, tint)
   }
 
-  private person(address: number, type: number, x: number, y: number): void {
+  private person(i: number, address: number, type: number, x: number, y: number): void {
     const { at, banks, game } = this
     const { data, bytes } = game.rules
     const { animations } = banks
@@ -175,6 +176,8 @@ export class Sprites {
 
     // Lights around him, in the original's order
     const height = this.size(animations.height[frame]!)
+    const width = this.size(animations.width[frame]!)
+    this.things.painted(i, x - Math.trunc(width / 2), y - height, width, height, this.bucket)
     const clock = game.globals.frame_counter
     if (flags3 & SHIMMER) this.light(SHIMMER_LIGHT + (clock % 10), x, y, (height * 40) / 36, 0)
     if (flags3 & SHIELD && !this.blinks(address, at.shield_time)) {

@@ -5,6 +5,7 @@ import type { Banks } from './banks.ts'
 import type { Colours } from './colours.ts'
 import type { Ground } from './ground.ts'
 import type { Things } from './objects.ts'
+import type { Records } from './records.ts'
 import type { Sorted } from './sorted.ts'
 import type { View } from './view.ts'
 
@@ -27,6 +28,8 @@ export interface Stage {
   banks: Banks
   /** The objects around the camera, and where they are between two turns. */
   things: Things
+  /** What is known of each model among them. */
+  records: Records
   /** Everything half transparent. Each layer adds to it in `draw`. */
   sorted: Sorted
 }
