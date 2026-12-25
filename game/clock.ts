@@ -29,8 +29,9 @@ export class Clock {
   private shown = 0
   private tickBefore = 0
   private lastTick = 0
-  private lastTurn = 0
-  private shownTurn = 0
+  // The first tick has a turn, as in the original (004a5590)
+  private lastTurn = -TURN
+  private shownTurn = -TURN
 
   /** Way from the tick before to the last one, 0 to 1. */
   get tickPart(): number {

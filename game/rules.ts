@@ -141,10 +141,16 @@ export class Rules {
     return home
   }
 
+  private readonly slots = new Map<string, number>()
+
   private slot(name: string): number {
-    const slot = this.exports[`slot_${name}`] as WebAssembly.Global | undefined
-    if (!slot) throw new Error(`The rules have no function ${name}`)
-    return slot.value
+    let slot = this.slots.get(name)
+    if (slot === undefined) {
+      const found = this.exports[`slot_${name}`] as WebAssembly.Global | undefined
+      if (!found) throw new Error(`The rules have no function ${name}`)
+      this.slots.set(name, (slot = found.value as number))
+    }
+    return slot
   }
 }
 

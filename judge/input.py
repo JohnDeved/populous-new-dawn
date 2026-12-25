@@ -222,7 +222,7 @@ class Pair:
         o.call(FUNCTION['resolve_pointer_target'])
         for code, down in keys:
             self.picture.event(code, down)
-        rate = next((r for bit, r in ((1, 24), (4, 20), (2, 14)) if self.limiters & bit), 40)
+        rate = next((r for bit, r in ((2, 14), (4, 20), (1, 24)) if self.limiters & bit), 40)
         o.set_u32(address('frames_last_second'), round(1000 / (1000 // rate)))
         both = ((address('cosmetic_random'), 4), (address('help_scroll_end'), 4), (self.scratch, OBJECT_SIZE),
                 (CELLS.start, len(CELLS)), (0x89BBA7, 72))  # last: the places in the message box

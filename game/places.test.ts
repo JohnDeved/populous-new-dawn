@@ -14,6 +14,9 @@ test('a place can be hooked, replaced and given back', () => {
   assert.deepEqual(places.get('box')!(1), ['theirs', 'mod'])
   back()
   undo()
+  // Once more takes nothing else away
+  back()
+  undo()
   assert.deepEqual(places.get('box')!(1), ['ours'])
 
   places.hook('box', {

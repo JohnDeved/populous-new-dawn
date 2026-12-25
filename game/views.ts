@@ -12,58 +12,55 @@ export interface Views {
 }
 type View = { readonly address: number }
 
-const NUMBERS: Record<string, [size: number, read: string, write: string]> = {
-  u8: [1, 'getUint8', 'setUint8'],
-  i8: [1, 'getInt8', 'setInt8'],
-  u16: [2, 'getUint16', 'setUint16'],
-  i16: [2, 'getInt16', 'setInt16'],
-  u32: [4, 'getUint32', 'setUint32'],
-  i32: [4, 'getInt32', 'setInt32'],
-  f32: [4, 'getFloat32', 'setFloat32'],
+/** How a number of each type is read and written. */
+const NUMBERS: Record<string, [read: Read, write: Write]> = {
+  u8: [(data, at) => data.getUint8(at), (data, at, value) => data.setUint8(at, value)],
+  i8: [(data, at) => data.getInt8(at), (data, at, value) => data.setInt8(at, value)],
+  u16: [(data, at) => data.getUint16(at, true), (data, at, v) => data.setUint16(at, v, true)],
+  i16: [(data, at) => data.getInt16(at, true), (data, at, v) => data.setInt16(at, v, true)],
+  u32: [(data, at) => data.getUint32(at, true), (data, at, v) => data.setUint32(at, v, true)],
+  i32: [(data, at) => data.getInt32(at, true), (data, at, v) => data.setInt32(at, v, true)],
+  f32: [(data, at) => data.getFloat32(at, true), (data, at, v) => data.setFloat32(at, v, true)],
 }
+type Read = (data: DataView, at: number) => number
+type Write = (data: DataView, at: number, value: number) => void
 
-type Access = Record<string, (at: number, ...rest: (number | boolean)[]) => number>
-
-/** Makes views. Every kind of record gets one prototype, so views are cheap. */
+/** Makes views. Every kind of record gets one class, so views are cheap. */
 export function views(rules: Rules): Views {
   const { records, globals } = rules.description
-  const prototypes = new Map<string, object>()
+  const kinds = new Map<string, new (address: number) => View>()
 
-  function prototype(record: string): object {
+  function kindOf(record: string) {
     const fields =
       record === 'globals'
         ? Object.entries(globals).map(([name, [at, type]]) => [at, type, name] as const)
         : records[record]?.fields
     if (!fields) throw new Error(`The original has no record ${record}`)
-    const made = {}
-    for (const [offset, type, name] of fields) {
-      const number = type.endsWith('*') ? NUMBERS.u32 : NUMBERS[type]
-      Object.defineProperty(
-        made,
-        name,
-        number
-          ? {
-              get(this: View) {
-                return (rules.data as unknown as Access)[number[1]]!(this.address + offset, true)
-              },
-              set(this: View, value: number) {
-                ;(rules.data as unknown as Access)[number[2]]!(this.address + offset, value, true)
-              },
-            }
-          : {
-              get(this: View) {
-                return this.address + offset
-              },
-            }
-      )
+    class Kind implements View {
+      readonly address: number
+      constructor(address: number) {
+        this.address = address
+      }
     }
-    prototypes.set(record, made)
-    return made
+    for (const [offset, type, name] of fields) {
+      const number = NUMBERS[type.endsWith('*') ? 'u32' : type]
+      const [read, write] = number ?? []
+      Object.defineProperty(Kind.prototype, name, {
+        get(this: View) {
+          return read ? read(rules.data, this.address + offset) : this.address + offset
+        },
+        ...(write && {
+          set(this: View, value: number) {
+            write(rules.data, this.address + offset, value)
+          },
+        }),
+      })
+    }
+    kinds.set(record, Kind)
+    return Kind
   }
 
-  return (record: string, address: number) => {
-    const view = Object.create(prototypes.get(record) ?? prototype(record))
-    Object.defineProperty(view, 'address', { value: address })
-    return view
-  }
+  const make = (record: string, address: number): View =>
+    new (kinds.get(record) ?? kindOf(record))(address)
+  return make as Views
 }

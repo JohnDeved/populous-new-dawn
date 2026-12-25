@@ -30,11 +30,14 @@ export type { Pointed }
 /** Copies of parts of the memory, with their addresses. */
 export type Image = { address: number; content: Uint8Array }[]
 
-/** Ticks per second by the bits of `frame_limiters`: script flights, flying rewards, the demo. */
+/**
+ * Ticks per second by the bits of `frame_limiters`: the demo, flying rewards, script flights. The
+ * first one that is set counts (0049cfe0).
+ */
 const SLOW = [
-  [1, 24],
-  [4, 20],
   [2, 14],
+  [4, 20],
+  [1, 24],
 ] as const
 
 /** The original's camera code, in its order. */
@@ -66,8 +69,8 @@ const OBJECTS = 2000
 const NO_LAND = 0xff
 /** Bit of `game_flags`: single missions. */
 const NO_CAMPAIGN = 1
-/** `interface_state` for a mission, and `interface_state_3` when it runs. */
-const [PLAYING, RUNNING] = [2, 3]
+/** `interface_state` for a mission, and `interface_state_3` when it runs and when it is left. */
+const [PLAYING, RUNNING, LEFT] = [2, 3, 5]
 /** After so many errors a whole mod is switched off. */
 const TOO_MANY_ERRORS = 3
 /** `draw_mode`: the world view. */
@@ -88,12 +91,15 @@ export class Game {
   readonly answers: Record<string, Answer>
   /** Every global of the original by its name in names.json. */
   readonly globals: Globals
+  /** The state of the mission, a part of the memory. */
+  readonly state: Records['game_state']
   readonly complain: (error: unknown, name: string) => void
   private readonly readFile: ReadFile
   /** The mission that `start` is loading now. */
   private starting: number | undefined
   private readonly input: Input
-  private readonly controls: { now?: () => void } = {}
+  /** The `controls` of this tick. */
+  private controls = () => {}
 
   constructor(
     program: Program,
@@ -112,7 +118,7 @@ export class Game {
       timeGetTime: () => this.milliseconds,
       deliver_input_events: () => {
         this.input.deliver()
-        this.controls.now?.()
+        this.controls()
       },
       operator_new: size => this.rules.allocate(size!),
       // No pixels here: button n is at (n, 0), see pressBoxButton
@@ -141,6 +147,7 @@ export class Game {
       }
     })
     this.view = views(this.rules)
+    this.state = this.view('game_state', this.rules.address('game_state'))
     this.hooks = new Hooks(this.rules, this.view, complain)
     this.globals = this.view('globals', 0)
     this.input = new Input(this.rules, this.view, this.list.bind(this))
@@ -244,24 +251,31 @@ export class Game {
       this.write('frames_last_second', Math.round(1000 / this.tickLength))
       this.run('update_hud_width', 'step_messages', 'step_flyby', 'step_message_box')
       this.run('step_pointer_mark')
-      this.controls.now = controls
+      this.controls = controls
       if (this.globals.level_flags_1 & MENU_OPEN) this.run('handle_menu_input', 'step_pause_menu')
       else this.run('handle_input')
+      if (this.left) return
       this.run('process_video_commands')
       this.shake = this.shakeCamera()
       this.run('set_player_transform_matrix', 'update_placement_preview', 'queue_computer_packets')
       if (turn) this.playTurn()
       this.run('clear_queued_flags')
       camera()
-      this.run(
-        'step_info_panels',
-        'cheer_for_winner',
-        'announce_combat_marches',
-        'step_group_number_timers'
-      )
+      this.run('step_info_panels')
+      // Flights that lie behind the panel, and below those in front of it
+      this.rules.call('step_reward_flights', 1)
+      this.run('cheer_for_winner', 'announce_combat_marches', 'step_group_number_timers')
       this.stepPictures()
-      this.run('step_animations', 'step_animated_tiles', 'remove_camera_shake')
+      this.run('step_animations')
+      this.rules.call('step_reward_flights', 0)
+      this.run('remove_camera_shake', 'step_animated_tiles')
     })
+    this.events.tell('tick', Number(turn))
+  }
+
+  /** The rules have asked for another screen, for example after a result. This mission is over. */
+  get left(): boolean {
+    return this.globals.interface_state_3 === LEFT
   }
 
   /** What an earthquake has added to the camera in this tick, in units of the camera. */
@@ -279,9 +293,7 @@ export class Game {
   /** Steps that the original takes while it draws. */
   private stepPictures(): void {
     if (this.globals.draw_mode === GLOBE) this.run('draw_globe')
-    this.rules.call('step_reward_flights', 1)
     if (!(this.globals.session_flags & NO_PANEL)) this.run('draw_hud')
-    this.rules.call('step_reward_flights', 0)
     if (this.rules.call('window_is_open', ENCYCLOPAEDIA)) this.run('draw_encyclopaedia')
     this.run('draw_status_text')
     // The message box grows out of its tab and back
@@ -343,11 +355,6 @@ export class Game {
   /** A record in memory as an object with named fields, such as `view('person', address).life`. */
   readonly view: Views
 
-  /** The state of the mission, a part of the memory. */
-  get state(): Records['game_state'] {
-    return this.view('game_state', this.rules.address('game_state'))
-  }
-
   /** A tribe by its number, 0 to 3. */
   tribe(number: number): Records['tribe'] {
     return this.view('tribe', this.state.tribes + number * this.sizeOf('tribe'))
@@ -407,8 +414,12 @@ export class Game {
   }
 
   private beginPicture(): void {
-    this.write('frame_counter', this.read('frame_counter') + 1)
-    this.write('turn_played', 0)
+    const { globals, rules, state } = this
+    globals.frame_counter++
+    globals.turn_played = 0
+    // They turn on and off, each after another number of turns. The second is `hover_blink`
+    const blinks = rules.address('hover_blink') - 1
+    for (let i = 0; i < 7; i++) rules.bytes[blinks + i] = (state.order_turn / (i + 1)) & 1
   }
 
   /** The original's main loop (004a5590) for a game on one computer. */
