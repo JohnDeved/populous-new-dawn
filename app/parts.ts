@@ -107,13 +107,22 @@ export interface Heard {
 export interface Interface extends Part {
   /** Name of the element at this place, in units. */
   at(x: number, y: number): string | undefined
+  /**
+   * What the rules want to know of it. `screen` is there if the message box or a message tab has
+   * another place on the original's screen. It counts more than the pointer's own place.
+   */
+  under?(x: number, y: number): Partial<Pointed>
   /** A mouse button goes down or up. True: the click is used up. */
   press(x: number, y: number, button: number, down: boolean): boolean
 }
 
 export interface Controls extends Part {
+  /** W, A, S, D, Q and E have the original's meaning and do not move the camera. Kept in the browser. */
+  originalKeys: boolean
   /** The player's hands on the camera, once per picture. */
   move(dt: number): void
+  /** Before each tick: tell the rules what is under the pointer, or under a waiting click. */
+  aim(): void
   /** Waiting clicks and keys. The rules call it where the original reads its input. */
   deliver(): void
 }
