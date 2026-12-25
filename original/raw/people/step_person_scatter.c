@@ -62,7 +62,7 @@ byte step_person_scatter(T_person *person)
       }
       person->anchor_x = (undefined2)frame_c.local_c;
       person->anchor_y = PART(frame_c.local_c,2,2);
-      uVar2 = center_in_cell(&person->anchor_x);
+      center_in_cell(&person->anchor_x);
       person->resting_slot = person->resting_slot & 0xf0;
       uVar2 = uVar2 & 0xffffff00;
       person->resting_slot = 0;

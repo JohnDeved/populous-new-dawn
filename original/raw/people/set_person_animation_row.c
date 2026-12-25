@@ -3,7 +3,7 @@
 // 004d3ff0
 /* Animation by row and model. In the air always row 12 (thrown) or 2 */
 
-uint32_t set_person_animation_row(T_person *param_1,short param_2)
+void set_person_animation_row(T_person *param_1,short param_2)
 
 {
   if ((param_1->flags2 & 0x80000) != 0) {

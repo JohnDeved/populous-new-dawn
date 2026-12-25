@@ -226,7 +226,7 @@ byte step_imprisoned_shaman(T_person *person)
           uVar18 = person->flags2;
           person->flags2 = uVar18 | 0x80;
           person->flags2 = uVar18 | 0x1080;
-          uVar18 = set_person_animation_row(person,(person->cargo == 0) - 1U & 4);
+          set_person_animation_row(person,(person->cargo == 0) - 1U & 4);
         }
       }
     }

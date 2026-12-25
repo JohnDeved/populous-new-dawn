@@ -62,7 +62,7 @@ byte step_burning_panic(T_person *person)
     }
     person->anchor_x = (undefined2)frame_8.local_8;
     person->anchor_y = PART(frame_8.local_8,2,2);
-    uVar3 = center_in_cell(&person->anchor_x);
+    center_in_cell(&person->anchor_x);
     uVar4 = (undefined3)((uint)uVar3 >> 8);
     person->resting_slot = person->resting_slot & 0xf0;
     person->resting_slot = 0;

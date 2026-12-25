@@ -4,7 +4,7 @@
 /* End Invisibility with its sound: fight, attack on a building, Firewarrior shot, sabotage, or the
    first listener of a sermon */
 
-uint32_t lose_invisibility(T_object *object)
+void lose_invisibility(T_object *object)
 
 {
   if ((object->flags4 & 0x1000) != 0) {

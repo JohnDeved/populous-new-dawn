@@ -47,7 +47,7 @@ byte step_follow_object_order(T_person *person)
       local_6 = CONCAT11((char)poVar3,(char)(*point >> 8)) & 0xfffe;
       if (person->work_target == local_6) {
         if ((bVar5) || ((person->counter & 7) == 0)) {
-          uVar2 = set_planned_person_destination(person,point);
+          set_planned_person_destination(person,point);
           return uVar2 & 0xffffff00;
         }
       }
@@ -60,12 +60,12 @@ byte step_follow_object_order(T_person *person)
            (uVar2 = (int)(short)object->y - (int)(short)person->y, uVar4 = (int)uVar2 >> 0x1f,
            poVar3 = (T_object *)((uVar2 ^ uVar4) - uVar4), (int)poVar3 < 0x438)) {
           if ((bVar5) || ((person->counter & 3) == 0)) {
-            uVar2 = set_direct_person_destination(person,(uint *)point);
+            set_direct_person_destination(person,(uint *)point);
             return uVar2 & 0xffffff00;
           }
         }
         else if ((bVar5) || ((person->counter & 0xf) == 0)) {
-          uVar2 = set_planned_person_destination(person,point);
+          set_planned_person_destination(person,point);
           return uVar2 & 0xffffff00;
         }
       }

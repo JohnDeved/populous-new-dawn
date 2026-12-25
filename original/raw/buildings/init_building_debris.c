@@ -3,7 +3,7 @@
 // 00502460
 /* Start speed and spin of a flying building face */
 
-uint init_building_debris(T_building *building)
+void init_building_debris(T_building *building)
 
 {
   byte *pbVar1;
@@ -49,5 +49,5 @@ uint init_building_debris(T_building *building)
   game_state.random = uVar3 >> 0xd | uVar3 * 0x80000;
   uVar3 = game_state.random / 0xaa;
   building->building_flags = (short)((ulonglong)game_state.random % 0xaa) + 0x16;
-  return uVar3;
+  return;
 }

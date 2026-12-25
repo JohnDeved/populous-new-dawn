@@ -70,7 +70,7 @@ byte step_wild_wander(T_person *person)
       bVar10 = false;
       person->state = 6;
       init_object_state((T_object *)person);
-      uVar8 = set_direct_person_destination(person,&local_4);
+      set_direct_person_destination(person,&local_4);
     }
   }
   if (bVar10) {
@@ -120,7 +120,7 @@ byte step_wild_wander(T_person *person)
           game_state.random = uVar7 | uVar8 * 0x80000;
           person->speed = 0;
           person->timer = ((ushort)uVar7 & 0x3f) + 0x40;
-          uVar8 = set_person_animation_row(person,(person->cargo == 0) - 1U & 4);
+          set_person_animation_row(person,(person->cargo == 0) - 1U & 4);
         }
         if ((person->counter & 0x1f) == 0) {
           uVar8 = game_state.random * 0x24a1 + 0x24df;
@@ -195,7 +195,7 @@ byte step_wild_wander(T_person *person)
           }
           person->angle = uVar6;
           draw_walk_speed(person);
-          uVar8 = set_person_animation_row(person,(-(uint)(person->cargo == 0) & 0xfffffffc) + 5);
+          set_person_animation_row(person,(-(uint)(person->cargo == 0) & 0xfffffffc) + 5);
         }
         else {
           person->speed = 0;

@@ -62,7 +62,7 @@ byte step_special_battle_person(T_person *person)
       game_state.random = frame_18.local_8;
       person->speed = 0;
       person->timer = ((ushort)uVar7 & 0x1f) + 0x20;
-      uVar7 = set_person_animation_row(person,(person->cargo == 0) - 1U & 4);
+      set_person_animation_row(person,(person->cargo == 0) - 1U & 4);
     }
     sVar2 = person->timer + -1;
     uVar7 = CONCAT22((short)(uVar7 >> 0x10),sVar2);
@@ -78,7 +78,7 @@ byte step_special_battle_person(T_person *person)
     if ((uVar7 & 0x40000000) != 0) {
       person->speed = 0;
       person->flags2 = uVar7 & 0xbfffffff;
-      uVar7 = set_person_animation_row(person,(person->cargo == 0) - 1U & 4);
+      set_person_animation_row(person,(person->cargo == 0) - 1U & 4);
       return uVar7 & 0xffffff00;
     }
     break;
@@ -92,7 +92,7 @@ byte step_special_battle_person(T_person *person)
       game_state.random = frame_18.local_c;
       person->speed = 0;
       person->timer = ((ushort)uVar7 & 0x1f) + 0x18;
-      uVar7 = set_person_animation_row(person,(person->cargo == 0) - 1U & 4);
+      set_person_animation_row(person,(person->cargo == 0) - 1U & 4);
       if (game_state.armageddon != (T_object *)0x0) {
         uVar7 = (uint)(ushort)((game_state.armageddon)->x - person->x);
         uVar4 = (uint)(ushort)((game_state.armageddon)->y - person->y);

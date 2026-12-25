@@ -3,7 +3,7 @@
 // 0043d050
 /* Set the age of the guard post in the order's cell to 0 */
 
-uint32_t refresh_guard_post(undefined4 param_1)
+void refresh_guard_post(undefined4 param_1)
 
 {
   T_object *poVar1;

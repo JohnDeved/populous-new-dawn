@@ -3,7 +3,7 @@
 // 0048ed90
 /* Statements 1025 and 1026: store a product or quotient in a variable or attribute */
 
-undefined4 script_multiply_divide(T_tribe *param_1,T_tribe_spscr *param_2)
+void script_multiply_divide(T_tribe *param_1,T_tribe_spscr *param_2)
 
 {
   T_script_field *psVar1;
@@ -54,5 +54,5 @@ undefined4 script_multiply_divide(T_tribe *param_1,T_tribe_spscr *param_2)
       }
     }
   }
-  return 1;
+  return;
 }

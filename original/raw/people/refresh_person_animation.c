@@ -3,7 +3,7 @@
 // 004d3ea0
 /* Set the animation that fits a person's state, speed, cargo and flight. */
 
-uint32_t refresh_person_animation(T_person *person)
+void refresh_person_animation(T_person *person)
 
 {
   int iVar1;

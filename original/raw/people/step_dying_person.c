@@ -49,7 +49,7 @@ byte step_dying_person(T_person *person)
         creation_args_top = creation_args_top + 1;
         has_creation_args = 1;
         create_object(7,0x4d,person->tribe,&local_8);
-        uVar2 = mark_reincarnation_site(iVar6 * 0xc65 + 0x89dad9,0xffffffff,0);
+        mark_reincarnation_site(iVar6 * 0xc65 + 0x89dad9,0xffffffff,0);
         poVar3 = (T_object *)(uVar2 & 0xffffff00);
         puVar1 = &game_state.tribes[iVar6].flags;
         *puVar1 = *puVar1 | 0x10000;

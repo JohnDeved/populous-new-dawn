@@ -3,7 +3,7 @@
 // 00462770
 /* Mark a task slot as free */
 
-uint32_t free_task(int param_1)
+void free_task(int param_1)
 
 {
   uint uVar1;

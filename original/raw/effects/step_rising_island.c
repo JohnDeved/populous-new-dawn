@@ -3,7 +3,7 @@
 // 00478ee0
 /* Raise the stored island from -1100 by 4 per turn and create its objects */
 
-byte step_rising_island(T_object *object)
+void step_rising_island(T_object *object)
 
 {
   int iVar1;
@@ -392,5 +392,5 @@ LAB_00479808:
   if ((int)(uint)camera_shake < iVar17) {
     camera_shake = (byte)iVar17;
   }
-  return (byte)iVar17;
+  return;
 }

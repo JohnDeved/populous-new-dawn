@@ -55,7 +55,7 @@ LAB_0051a27c:
       poVar7 = poVar2;
     }
     if (poVar7 == (T_object *)0x0) {
-      uVar10 = stop_person_movement(person);
+      stop_person_movement(person);
       goto LAB_0051a27c;
     }
     if ((poVar7->draw_stage != 0) && ((person->model != 6 || (person->disguise == 0)))) {
@@ -154,7 +154,7 @@ LAB_0051a27c:
   *pbVar1 = *pbVar1 | 1;
 LAB_0051a287:
   if (person->counter == 0) {
-    uVar10 = refresh_guard_post(param_2);
+    refresh_guard_post(param_2);
   }
   return uVar10 & 0xffffff00;
 }

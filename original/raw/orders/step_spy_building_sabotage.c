@@ -111,7 +111,7 @@ byte step_spy_building_sabotage(T_person *person,int param_2)
       iVar6 = copied_tribe_person_nearby((T_object *)person);
       uVar7 = 0;
       if (iVar6 != 0) {
-        uVar7 = drop_spy_disguise(person);
+        drop_spy_disguise(person);
         return uVar7 & 0xffffff00;
       }
       break;
@@ -151,7 +151,7 @@ byte step_spy_building_sabotage(T_person *person,int param_2)
       iVar6 = copied_tribe_person_nearby((T_object *)person);
       uVar7 = 0;
       if (iVar6 != 0) {
-        uVar7 = drop_spy_disguise(person);
+        drop_spy_disguise(person);
         return uVar7 & 0xffffff00;
       }
       break;
@@ -196,7 +196,7 @@ byte step_spy_building_sabotage(T_person *person,int param_2)
       }
       if (bVar3) {
         face_building_inside((T_object *)person,building);
-        uVar7 = ignite_building(building,person->tribe);
+        ignite_building(building,person->tribe);
         person->substate = 4;
         person->flags2 = person->flags2 | 0x40000000;
         return uVar7 & 0xffffff00;
@@ -217,7 +217,7 @@ byte step_spy_building_sabotage(T_person *person,int param_2)
            && (((byte)session_flags & 8) == 0)) {
           drop_spy_disguise(person);
         }
-        uVar7 = lose_invisibility((T_object *)person);
+        lose_invisibility((T_object *)person);
       }
       sVar4 = person->timer + -1;
       uVar7 = CONCAT22((short)(uVar7 >> 0x10),sVar4);

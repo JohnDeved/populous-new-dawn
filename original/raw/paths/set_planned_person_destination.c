@@ -3,7 +3,7 @@
 // 004e9d80
 /* Plan a person's route to a point and turn to its first waypoint */
 
-uint32_t set_planned_person_destination(T_person *param_1,uint *param_2)
+void set_planned_person_destination(T_person *param_1,uint *param_2)
 
 {
   uint uVar1;

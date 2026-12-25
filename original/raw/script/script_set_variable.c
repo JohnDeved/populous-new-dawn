@@ -3,7 +3,7 @@
 // 0048ef00
 /* Statements 1007 to 1009: set, increase or decrease a variable or attribute */
 
-undefined4 script_set_variable(T_tribe *param_1,T_tribe_spscr *param_2)
+void script_set_variable(T_tribe *param_1,T_tribe_spscr *param_2)
 
 {
   T_script_field *psVar1;
@@ -27,38 +27,38 @@ undefined4 script_set_variable(T_tribe *param_1,T_tribe_spscr *param_2)
   if (psVar1->kind == 1) {
     if (uVar3 == 0x3ef) {
       param_2->variables[psVar1->value] = uVar8;
-      return 1;
+      return;
     }
     if (uVar3 != 0x3f0) {
       if (uVar3 != 0x3f1) {
-        return 1;
+        return;
       }
       param_2->variables[psVar1->value] = param_2->variables[psVar1->value] - uVar8;
-      return 1;
+      return;
     }
     param_2->variables[psVar1->value] = param_2->variables[psVar1->value] + uVar8;
-    return 1;
+    return;
   }
   if (psVar1->kind != 2) {
-    return 1;
+    return;
   }
   iVar6 = psVar1->value;
   if ((999 < iVar6) && (iVar6 < 0x418)) {
     cVar7 = (char)uVar8;
     if (uVar3 == 0x3ef) {
       *(char *)(param_1->index * 0x30 + 0x960402 + iVar6) = cVar7;
-      return 1;
+      return;
     }
     if (uVar3 == 0x3f0) {
       pcVar2 = (char *)(param_1->index * 0x30 + 0x960402 + iVar6);
       *pcVar2 = *pcVar2 + cVar7;
-      return 1;
+      return;
     }
     if (uVar3 != 0x3f1) {
-      return 1;
+      return;
     }
     pcVar2 = (char *)(param_1->index * 0x30 + 0x960402 + iVar6);
     *pcVar2 = *pcVar2 - cVar7;
   }
-  return 1;
+  return;
 }

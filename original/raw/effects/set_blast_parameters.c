@@ -3,7 +3,7 @@
 // 0050b6f0
 /* Passes, start radius, end radius, lift, push, friends too, set on fire */
 
-uint32_t set_blast_parameters
+void set_blast_parameters
                (int param_1,undefined4 param_2,undefined2 param_3,short param_4,undefined2 param_5,
                undefined2 param_6,undefined1 param_7,undefined1 param_8)
 

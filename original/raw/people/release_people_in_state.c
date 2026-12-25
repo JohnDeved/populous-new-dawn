@@ -3,7 +3,7 @@
 // 00418ce0
 /* Stop a tribe's people that are in a given state and return them to their default state */
 
-uint32_t release_people_in_state(T_tribe *tribe,sbyte state)
+void release_people_in_state(T_tribe *tribe,sbyte state)
 
 {
   byte bVar1;

@@ -4,7 +4,7 @@
 /* Task 15: one Warrior or Firewarrior guards a random cell of the own territory, while under half
    of them guard */
 
-uint step_patrol_task(T_tribe *param_1,int param_2)
+void step_patrol_task(T_tribe *param_1,int param_2)
 
 {
   T_computer_task *task;
@@ -39,8 +39,8 @@ uint step_patrol_task(T_tribe *param_1,int param_2)
     }
     if ((poVar12 == (T_object *)0x0) || ((task->flags & 2) != 0)) {
       end_selection(param_1,(int)task);
-      uVar7 = free_task(task);
-      return uVar7;
+      free_task(task);
+      return;
     }
   }
   uVar7 = uVar1 - 2;
@@ -86,12 +86,12 @@ uint step_patrol_task(T_tribe *param_1,int param_2)
         if (iVar9 != 0) {
           task->requested = uVar5 & 0xffff;
           task->phase = 4;
-          return uVar5 & 0xffff;
+          return;
         }
       }
       iVar13 = iVar13 + 1;
       if (0x16 < iVar13) {
-        return uVar7;
+        return;
       }
     }
     break;
@@ -103,12 +103,12 @@ uint step_patrol_task(T_tribe *param_1,int param_2)
     }
     if (uVar10 == uVar7 || (int)(uVar10 - uVar7) < 0) {
       task->phase = 7;
-      return uVar7;
+      return;
     }
     poVar12 = (T_object *)select_computer_person(param_1,6,3,0xffffffff,1,task->requested,0x44);
     if (poVar12 == (T_object *)0x0) {
       task->phase = 7;
-      return 0;
+      return;
     }
     task->phase = 5;
     uVar7 = (uint)poVar12->id;
@@ -118,7 +118,7 @@ uint step_patrol_task(T_tribe *param_1,int param_2)
       empty_unit_function(poVar12);
       poVar12->state = 0xe;
       init_object_state(poVar12);
-      return extraout_EAX;
+      return;
     }
     break;
   case 2:
@@ -127,22 +127,22 @@ uint step_patrol_task(T_tribe *param_1,int param_2)
     if (uVar10 != 0) {
       task->phase = 3;
       param_1->command_delay = 0x14;
-      return uVar10;
+      return;
     }
     break;
   case 3:
-    uVar7 = set_task_phase(param_1,task,6);
-    return uVar7;
+    set_task_phase(param_1,task,6);
+    return;
   case 4:
     stage_order(param_1,0xb,0x606,(ushort)task->requested);
     release_selection(param_1,(int)task);
     commit_person_orders(param_1,0xffffffff,0xffffffff,0xffffffff);
-    uVar7 = release_people_in_state(param_1,0xe);
+    release_people_in_state(param_1,0xe);
     task->phase = 7;
-    return uVar7;
+    return;
   case 5:
     end_selection(param_1,(int)task);
-    uVar7 = free_task(task);
+    free_task(task);
   }
-  return uVar7;
+  return;
 }

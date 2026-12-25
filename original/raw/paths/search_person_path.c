@@ -97,7 +97,7 @@ search_person_path(uint param_1,T_person *person,ushort *start,ushort *goal,int 
       uVar11 = extraout_var;
       if ('\0' < DAT_006513d5) {
         do {
-          iVar9 = set_path_wrap(0x9557d0,CONCAT31(uVar11,DAT_006513d6));
+          set_path_wrap(0x9557d0,CONCAT31(uVar11,DAT_006513d6));
           bVar2 = local_8 < local_4;
           uVar8 = local_8;
           while (bVar2) {

@@ -3,8 +3,7 @@
 // 004e5fd0
 /* Script: start an attack. Writes a result code to a script variable */
 
-undefined4
-request_attack(T_tribe *param_1,T_tribe *param_2,uint param_3,int param_4,uint param_5,uint param_6,
+void request_attack(T_tribe *param_1,T_tribe *param_2,uint param_3,int param_4,uint param_5,uint param_6,
               undefined1 param_7,undefined1 param_8,undefined1 param_9,undefined1 param_10,
               undefined1 param_11,int param_12,undefined1 param_13,undefined1 param_14)
 
@@ -21,12 +20,12 @@ request_attack(T_tribe *param_1,T_tribe *param_2,uint param_3,int param_4,uint p
   iVar1 = can_start_task(param_1,0x14,0);
   if (iVar1 == 0) {
     set_attack_result(param_1,(uint)param_1->attack_result_variable,1);
-    return 0;
+    return;
   }
   iVar1 = find_free_task(param_1);
   if (iVar1 == -1) {
     set_attack_result(param_1,(uint)param_1->attack_result_variable,2);
-    return 0;
+    return;
   }
   if (param_1->use_tested_target == 0) {
     local_8 = 0;
@@ -38,7 +37,7 @@ request_attack(T_tribe *param_1,T_tribe *param_2,uint param_3,int param_4,uint p
           (object = (T_building *)random_building_of(param_2), object == (T_building *)0x0)) &&
          (object = (T_building *)random_person_of(param_2), object == (T_building *)0x0)) {
         set_attack_result(param_1,(uint)param_1->attack_result_variable,3);
-        return 0;
+        return;
       }
     }
     else {
@@ -53,7 +52,7 @@ request_attack(T_tribe *param_1,T_tribe *param_2,uint param_3,int param_4,uint p
           (object = (T_building *)random_building_of(param_2), object == (T_building *)0x0)) &&
          (object = (T_building *)random_person_of(param_2), object == (T_building *)0x0)) {
         set_attack_result(param_1,(uint)param_1->attack_result_variable,3);
-        return 0;
+        return;
       }
     }
     if (object->class == 2) {
@@ -134,5 +133,5 @@ LAB_004e61b0:
     *pbVar4 = *pbVar4 | 2;
   }
   game_state.computer_attributes[param_1->index][0x2a] = 0;
-  return 1;
+  return;
 }

@@ -217,7 +217,7 @@ LAB_0040c29b:
                     }
                     ppVar17->flags2 = ppVar17->flags2 | 0x10;
                     ppVar17->flags3 = ppVar17->flags3 & 0xfdffffff;
-                    in_EAX = attach_person_order(ppVar17,uVar10,-1);
+                    attach_person_order(ppVar17,uVar10,-1);
                     ppVar17->flags3 = ppVar17->flags3 | 0x2000000;
                   }
                 }

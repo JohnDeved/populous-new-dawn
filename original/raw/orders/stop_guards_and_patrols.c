@@ -3,7 +3,7 @@
 // 0043d6e0
 /* Skip guard and patrol orders of a tribe's people who have another order waiting */
 
-int stop_guards_and_patrols(char tribe_index)
+void stop_guards_and_patrols(char tribe_index)
 
 {
   byte bVar1;
@@ -21,7 +21,7 @@ int stop_guards_and_patrols(char tribe_index)
   person = game_state.tribes[tribe_index].people;
   do {
     if (person == (T_person *)0x0) {
-      return iVar8;
+      return;
     }
     if (person->state == 10) {
       uVar4 = (uint)person->order_cursor;
