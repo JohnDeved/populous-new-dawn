@@ -3547,7 +3547,7 @@
         "decomp/generated/00435730.c",
         "tests/live-guard-order-navigation.test.mjs"
       ],
-      "limits": "At turn 100 of Mission 10 the real guard adapter writes and commits two slots to two authored warriors, including the movement-plus-area and alternate two-guard forms. The orders and references are shared; replacement releases the old references and leaves unrelated people untouched. Covers valid short queues through this adapter, not other callers or native queue overflow."
+      "limits": "At turn 100 of Mission 10 the guard adapter gives two authored Warriors one shared area guard. A two-marker order replaces it with two distinct shared route records. The old guard loses both references and an unrelated Warrior keeps an empty queue. Other callers and native queue overflow remain unverified."
     },
     {
       "address": "00435780",
