@@ -225,7 +225,8 @@ export class Pointer {
     const { points, stage } = this
     const { view } = stage
     let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity]
-    this.deepest = -Infinity
+    // The original begins there, so all boxes before the camera's point are at the same depth
+    this.deepest = -1
     for (let i = 0; i < count; i++) {
       points.take(i)
       if (!view.locate(points.x, points.y, points.height)) continue
@@ -244,7 +245,7 @@ export class Pointer {
       y <= this.round(this.onScreenY(bottom))
     )
   }
-  /** Depth of the last point of the last box. */
+  /** Depth of the farthest point of the last box. */
   private deepest = 0
 
   private reachOf(model: number): number {
