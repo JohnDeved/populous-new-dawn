@@ -128,7 +128,8 @@ spell-invisible | m10-near | cast 6 0 1; wait effect 13; turns 10; frames 3 | In
 spell-hypnotise | m10 | goto person 3 1 256 3; cast 7; wait effect 16; turns 3; frames 3 | Hypnotise
 spell-firestorm | m10 | cast 8 0 0; wait effect 22; turns 40; frames 3 | Firestorm rains
 spell-firestorm-late | spell-firestorm | turns 120; frames 3 | Village burns in a Firestorm
-spell-ghosts | m10 | cast 9 1 0; wait effect 12; turns 6; frames 3 | Ghost Army
+spell-ghosts | m10-near | cast 9 1.5 -4; wait effect 12; turns 6; frames 3 | Ghost Army: six ghosts of Braves appear in sparks
+spell-ghosts-late | spell-ghosts | turns 14; frames 3 | The six ghosts stand on open ground
 spell-erode | m10 | cast 10 2 0; wait effect 23; turns 60; frames 3 | Erode eats the land
 spell-erode-late | spell-erode | turns 120; frames 3 | Land after Erode
 spell-swamp | m10 | cast 11 2 -1; wait effect 18; turns 6; frames 3 | Swamp
