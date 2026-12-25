@@ -139,7 +139,7 @@ def named(at, data):
 class Browser:
     """The rules in WebAssembly, from the memory that the original has now."""
 
-    def __init__(self, o):
+    def __init__(self, o, **more):
         with tempfile.TemporaryDirectory() as folder:
             parts = []
             for start, end in (DATA, (host.HEAP, o.heap_next)):
@@ -147,21 +147,25 @@ class Browser:
                 Path(parts[-1]['file']).write_bytes(o.read(start, end - start))
             self.node = subprocess.Popen(['node', Path(__file__).with_name('input.ts')],
                                          stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-            self.tick(dict(parts=parts, data=DATA))
+            self.tick(dict(parts=parts, data=DATA, **more))
 
     def tick(self, message):
         """Send what happens in a tick. Returns the memory after it."""
+        answer = self.ask(message)
+        if len(answer) != DATA[1] - DATA[0]:
+            raise RuntimeError(answer.decode())
+        return answer
+
+    def ask(self, message):
         self.node.stdin.write(json.dumps(message).encode() + b'\n')
         self.node.stdin.flush()
         length, = struct.unpack('<I', self.node.stdout.read(4))
-        answer = self.node.stdout.read(length)
-        if length != DATA[1] - DATA[0]:
-            raise RuntimeError(answer.decode())
-        return answer
+        return self.node.stdout.read(length)
 
 
 class Pair:
     """Both games, side by side."""
+    browser_half = Browser
 
     def __init__(self, game, mission, opening=False):
         self.picture = Picture(game)
@@ -169,7 +173,7 @@ class Pair:
         self.picture.do(f'mission {mission}' + ('' if opening else '; intro'))
         self.o = self.picture.o
         self.scratch = self.o.allocate(OBJECT_SIZE)  # a reward without an object behind it
-        self.browser = Browser(self.o)
+        self.browser = self.browser_half(self.o)
         self.mask, self.known = watched(), set()
         self.pointer, self.under, self.ticks, self.in_globe = (320, 240), {}, 0, False
         point = FUNCTION['locate_pointer_in_cell']
