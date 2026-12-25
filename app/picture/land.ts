@@ -43,10 +43,10 @@ const REACH = 44
 /** Units of depth that ground under a building is painted earlier. */
 const FOOTPRINT = 0x100
 /**
- * Changed cells that are painted for a picture. More wait for the next one, so a Volcano never holds
- * the picture up. The original paints 150.
+ * Changed cells that are painted for a picture, so a Volcano never holds it up. The others wait for
+ * the next pictures. The original paints 150 (004be330).
  */
-const PAINTED = 200
+export const PAINTED = 200
 /** Pixels along each side of the water. It covers 8 x 8 cells. */
 const WATER = 256
 
