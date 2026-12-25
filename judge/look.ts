@@ -21,6 +21,7 @@ import { readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
 import { readPng, writePng, type Pixels } from './png.ts'
+import { turnPartOf } from './scene.ts'
 import { scenesIn } from './scenes.ts'
 
 const OUT = 'work/look'
@@ -123,14 +124,18 @@ async function photograph(browser: Browser, address: string, mustStand: boolean)
 const program = readProgram()
 /** The view preset in use. */
 const VIEW = 0x88f004
-/** The original's picture, and its row of the horizon: 0 in the world view, where all is land. */
+/**
+ * The original's picture, its row of the horizon: 0 in the world view, where all is land. And how
+ * far people were on the way of the last turn.
+ */
 function readScene(scene: string) {
   const file = `${values.from}/${scene}`
   const theirs = readPng(readFileSync(`${file}.world.png`))
   const game = new Game(program)
   game.restore(readImage(gunzipSync(readFileSync(`${file}.memory`))).image)
   const nearGround = game.globals.draw_mode === 0
-  return { theirs, horizon: nearGround ? game.view('vconfig_struct', VIEW).horizon_row : 0 }
+  const horizon = nearGround ? game.view('vconfig_struct', VIEW).horizon_row : 0
+  return { theirs, horizon, part: turnPartOf(game) }
 }
 
 const scenes = scenesIn(values.from, '.world.png', positionals)
@@ -168,7 +173,7 @@ for (const scene of scenes) {
     report(true, `${scene}: ${(error as Error).message}`)
     continue
   }
-  const { theirs, horizon } = original
+  const { theirs, horizon, part } = original
   if (theirs.width !== WIDTH) {
     skipped.push(scene)
     continue
@@ -185,7 +190,7 @@ for (const scene of scenes) {
         ...(exact ? [] : [options.replaceAll(/\W+/g, '-') || 'normal']),
         backend,
       ].join('.')
-      const address = `${root}?scene=${scene}&${look}${backend === 'webgl' ? '&webgl' : ''}`
+      const address = `${root}?scene=${scene}&part=${part}&${look}${backend === 'webgl' ? '&webgl' : ''}`
       try {
         const ours = await photograph(browser, address, exact)
         pictures.push(ours)

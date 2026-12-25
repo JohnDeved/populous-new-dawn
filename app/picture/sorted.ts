@@ -6,6 +6,7 @@ import {
   fwidth,
   int,
   ivec2,
+  min,
   mix,
   select,
   texture,
@@ -34,7 +35,7 @@ import {
   type Node,
 } from 'three/webgpu'
 import type { Part } from '../parts.ts'
-import { type Banks, TILES } from './banks.ts'
+import { type Banks, EFFECTS, TILES } from './banks.ts'
 import { glow, shade } from './colours.ts'
 import { PASS, type Stage } from './stage.ts'
 import { twice } from './twice.ts'
@@ -45,10 +46,18 @@ import { paintOf } from './view.ts'
  * shows even the empty texels of a tile.
  */
 const STRIDE = 16
+/** Added to the kind of a picture that is not in its own size, in exact pictures. */
+const BLENDED = 4
 /** From this kind on an entry is a triangle with a model tile, and its tint is its light. */
 const TILE_KIND = 16
+/** Kinds behind the tiles and white: a strip of lightning, and an insect in the colour of its tint. */
+const [STRIP, INSECT] = [TILE_KIND + TILES + 1, TILE_KIND + TILES + 2]
+/** The light of a strip rises from its sides to its middle, the calculated texture of 004b7de0. */
+const STRIP_SIDE = 0.2
 const WHITE = -1
 const BUCKETS = 3585
+/** Room for the things of a cell with the same step. */
+const ORDERS = 4096
 
 /**
  * Everything half transparent, back to front, for one draw call. Things come in any order,
@@ -66,7 +75,8 @@ export class Sorted {
   private next = new Int32Array(1024)
   private start = new Int32Array(1025)
   private things = 0
-  private paint = 0
+  /** Depth of what is added now. An array, because a fraction in a field is garbage. */
+  private readonly paint = new Float64Array(1)
   private readonly banks: Banks
 
   constructor(banks: Banks) {
@@ -78,8 +88,11 @@ export class Sorted {
     this.head.fill(-1)
   }
 
-  /** What is added from now on belongs to one thing. `cell` is `cellOf`, `step` counts from STEP. */
-  begin(bucket: number, cell: number, step: number): void {
+  /**
+   * What is added from now on belongs to one thing. `cell` is `cellOf`, `step` counts from STEP.
+   * Of things in one cell the one with the lowest `order` is on top.
+   */
+  begin(bucket: number, cell: number, step: number, order = 0): void {
     if (this.things === this.next.length) {
       this.next = twice(this.next)
       this.start = twice(this.start)
@@ -87,11 +100,15 @@ export class Sorted {
     }
     const thing = this.things++
     this.start[thing] = this.used
-    const place = (this.place[thing] = cell * 16 + step)
-    this.paint = paintOf(bucket, cell, step)
+    const place = (this.place[thing] = (cell * 16 + step) * ORDERS + order)
+    this.paint[0] = paintOf(bucket, cell, step)
     // A layer adds its things in the order of their places, so this is short
-    let [before, after] = [-1, this.head[bucket]!]
-    while (after >= 0 && this.place[after]! > place) [before, after] = [after, this.next[after]!]
+    let before = -1
+    let after = this.head[bucket]!
+    while (after >= 0 && this.place[after]! > place) {
+      before = after
+      after = this.next[after]!
+    }
     this.next[thing] = after
     if (before < 0) this.head[bucket] = thing
     else this.next[before] = thing
@@ -113,14 +130,88 @@ export class Sorted {
     alpha = false,
     tint = WHITE
   ): void {
-    const { width: widths, height: heights, left, top } = this.banks.pictures[file]!
-    const start = left[number]! + (mirrored ? widths[number]! : 0)
-    const end = left[number]! + (mirrored ? 0 : widths[number]!)
-    const v = top[number]!
-    const at = this.entry(opacity, tint, 2 * file + Number(alpha))
-    this.corner(at, 0, x, y, start, v)
-    this.corner(at, 1, x + width, y, end, v)
-    this.corner(at, 2, x, y + height, start, v + heights[number]!)
+    // Fractions as arguments of a large function would be garbage
+    const { box } = this
+    box[0] = x
+    box[1] = y
+    box[2] = width
+    box[3] = height
+    this.fill(this.entry(opacity, tint, 2 * file + Number(alpha)), file, number, mirrored)
+  }
+
+  /** Left, top, width and height of what is added. */
+  private readonly box = new Float64Array(4)
+
+  /** The part of a picture that is not empty, at its place in the box. */
+  private fill(at: number, file: number, number: number, mirrored: boolean): void {
+    const { box, entries } = this
+    const pictures = this.banks.pictures[file]!
+    const across = box[2]! / pictures.width[number]!
+    const down = box[3]! / pictures.height[number]!
+    const wide = pictures.cutWidth[number]!
+    const before = pictures.cutLeft[number]!
+    const x = box[0]! + (mirrored ? pictures.width[number]! - before - wide : before) * across
+    const y = box[1]! + pictures.cutTop[number]! * down
+    // The original blends the texels of pictures that are not in their own size, and leaves out
+    // half a texel at each edge
+    const blended = this.banks.exact && (across !== 1 || down !== 1)
+    if (blended) entries[at + 15]! += BLENDED
+    const edge = blended ? 0.5 : 0
+    const left = pictures.left[number]! + edge
+    const right = left + pictures.storeWidth[number]! - 2 * edge
+    const top = pictures.top[number]! + edge
+    const bottom = top + pictures.storeHeight[number]! - 2 * edge
+    this.corner(at, 0, x, y, mirrored ? right : left, top)
+    this.corner(at, 1, x + wide * across, y, mirrored ? left : right, top)
+    const low = y + pictures.cutHeight[number]! * down
+    this.corner(at, 2, x, low, mirrored ? right : left, bottom)
+  }
+
+  /** A strip of lightning from one place to another. `half` is half its width. */
+  strip(x: number, y: number, toX: number, toY: number, half: number, opacity: number): void {
+    const { box } = this
+    box[0] = x
+    box[1] = y
+    box[2] = toX - x
+    box[3] = toY - y
+    this.fillStrip(this.entry(opacity, WHITE, STRIP), half)
+  }
+
+  private fillStrip(at: number, half: number): void {
+    const { box, banks } = this
+    const x = box[0]!
+    const y = box[1]!
+    const right = box[2]!
+    const down = box[3]!
+    const length = Math.sqrt(right * right + down * down) || 1
+    const aside = (half * down) / length
+    const above = (-half * right) / length
+    // In exact pictures the corners are whole pixels, rounded up like in the original
+    const { exact } = banks
+    const left = x + (exact ? Math.ceil(aside) : aside)
+    const top = y + (exact ? Math.ceil(above) : above)
+    this.corner(at, 0, left, top, STRIP_SIDE, 0)
+    this.corner(at, 1, left + right, top + down, STRIP_SIDE, 0)
+    const other = x + (exact ? Math.ceil(-aside) : -aside)
+    const low = y + (exact ? Math.ceil(-above) : -above)
+    this.corner(at, 2, other, low, 1 - STRIP_SIDE, 0)
+  }
+
+  /** One insect. `tint` is a number in the palette. */
+  insect(x: number, y: number, tint: number): void {
+    this.box[0] = x
+    this.box[1] = y
+    this.fillInsect(this.entry(1, tint, INSECT))
+  }
+
+  /** The original shows its picture at half size, as a triangle. */
+  private fillInsect(at: number): void {
+    const { left, top, size } = this.banks.insect
+    const x = this.box[0]!
+    const y = this.box[1]!
+    this.corner(at, 0, x, y, left, top)
+    this.corner(at, 1, x + size / 2, y, left + size, top)
+    this.corner(at, 2, x, y + size / 2, left, top + size)
   }
 
   /** A triangle with a model tile, or white. Set its three corners next. */
@@ -157,7 +248,7 @@ export class Sorted {
     this.used += STRIDE
     if (this.used > this.entries.length) this.entries = twice(this.entries)
     const { entries } = this
-    entries[at + 12] = this.paint
+    entries[at + 12] = this.paint[0]!
     entries[at + 13] = opacity
     entries[at + 14] = tint
     entries[at + 15] = kind
@@ -238,6 +329,7 @@ function createMaterial(banks: Banks, half: Node<'vec2'>, exact: boolean): NodeM
     const middle = attribute<'vec4'>('middle', 'vec4')
     const source = attribute<'vec4'>('source', 'vec4')
     const kind = attribute<'vec4'>('look', 'vec4').w
+    const isQuad = kind.lessThan(TILE_KIND).or(kind.equal(STRIP))
     // 0 1 2, 2 1 3. The fourth corner follows from the others, a triangle has none
     const i = int(vertexIndex)
     const corner = select(
@@ -246,7 +338,7 @@ function createMaterial(banks: Banks, half: Node<'vec2'>, exact: boolean): NodeM
       select(i.equal(4), int(1), select(i.equal(3), int(2), int(3)))
     )
     const of = (a: Node<'vec2'>, b: Node<'vec2'>, c: Node<'vec2'>) => {
-      const fourth = select(kind.lessThan(TILE_KIND), b.add(c).sub(a), c)
+      const fourth = select(isQuad, b.add(c).sub(a), c)
       return select(
         corner.equal(0),
         a,
@@ -257,8 +349,8 @@ function createMaterial(banks: Banks, half: Node<'vec2'>, exact: boolean): NodeM
     look.assign(attribute<'vec4'>('look', 'vec4'))
     const place = of(places.xy, places.zw, middle.xy).toVar()
     // Direct3D 5 had the middle of a pixel on the whole number. A little less, or the edge of a
-    // picture goes through the middle of our pixels. `View` has moved the triangles already
-    if (exact) place.addAssign(select(kind.lessThan(TILE_KIND), float(0.49), float(0)))
+    // picture goes through the middle of our pixels. `View` has moved the faces already
+    if (exact) place.addAssign(select(isQuad.or(kind.equal(INSECT)), float(0.49), float(0)))
     return vec4(
       place.x.div(half.x).sub(1),
       float(1).sub(place.y.div(half.y)),
@@ -281,30 +373,52 @@ function createMaterial(banks: Banks, half: Node<'vec2'>, exact: boolean): NodeM
    * The original's cards blended everywhere, but only in pictures that are not in their own
    * size.
    */
-  const picture = Fn(([kind, tint]: [Node<'float'>, Node<'float'>]) => {
-    const size = fwidth(uv).toVar()
+  const picture = Fn(([given, tint]: [Node<'float'>, Node<'float'>]) => {
+    const blended = given.greaterThanEqual(BLENDED)
+    const kind = select(blended, given.sub(BLENDED), given).toVar()
     const seam = floor(uv.add(0.5))
+    const size = fwidth(uv)
     const sharp = seam.add(uv.sub(seam).div(size.max(0.0001)).clamp(-0.5, 0.5)).sub(0.5)
-    const plain = size.sub(1).abs().length().lessThan(0.01)
-    const original = select(plain, floor(uv.add(0.1)), uv.sub(0.5))
+    const original = select(blended, uv.sub(0.5), floor(uv.add(0.1)))
     const place = (exact ? original : sharp).toVar()
     const corner = floor(place).toVar()
     const part = place.sub(corner).toVar()
     const at = (x: number, y: number) => texel(corner.add(vec2(x, y)), kind)
     const sum = mix(mix(at(0, 0), at(1, 0), part.x), mix(at(0, 1), at(1, 1), part.x), part.y)
     const colour = textureLoad(colours, ivec2(int(tint.max(0)), int(0)), int(0))
-    return sum.mul(select(tint.lessThan(0), vec4(float(1)), vec4(colour.rgb, 1)))
+    // The original leaves out pixels of blended pictures that are less than half covered
+    const gone = blended.and(kind.mod(2).lessThan(0.5)).and(sum.a.lessThan(0.498))
+    return sum
+      .mul(select(tint.lessThan(0), vec4(float(1)), vec4(colour.rgb, 1)))
+      .mul(select(gone, 0, 1))
   })
   const tile = Fn(([number, light]: [Node<'float'>, Node<'float'>]) => {
     const colour = litTile(tiles, number, uv, light).toVar()
     return vec4(colour.rgb, 1).mul(select(look.y.greaterThan(0), colour.a.mul(look.y), 1))
   })
+  const strip = Fn(() => {
+    const across = uv.x.mul(32).sub(0.5)
+    const light = min(across, float(31).sub(across), 15)
+      .mul(15 / 255)
+      .toVar()
+    return vec4(light, light, light.div(4).add(0.75), 1).mul(light).mul(look.y)
+  })
+  const insect = Fn(() => {
+    const place = uv.sub(0.5).toVar()
+    const corner = floor(place).toVar()
+    const part = place.sub(corner).toVar()
+    const at = (x: number, y: number) =>
+      textureLoad(store, ivec2(corner.add(vec2(x, y))), int(0)).depth(int(EFFECTS)).y
+    const seen = mix(mix(at(0, 0), at(1, 0), part.x), mix(at(0, 1), at(1, 1), part.x), part.y)
+    return vec4(textureLoad(colours, ivec2(int(look.z), int(0)), int(0)).rgb, 1).mul(seen)
+  })
   material.fragmentNode = Fn(() => {
     const kind = floor(look.w.add(0.5)).toVar()
+    const own = select(kind.equal(STRIP), strip(), insect())
     return select(
       kind.lessThan(TILE_KIND),
       picture(kind, look.z).mul(look.y),
-      tile(kind.sub(TILE_KIND), look.z)
+      select(kind.lessThan(STRIP), tile(kind.sub(TILE_KIND), look.z), own)
     )
   })()
   Object.assign(material, {
