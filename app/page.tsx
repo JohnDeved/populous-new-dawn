@@ -1028,8 +1028,10 @@ export default function Home() {
   }, [world, world.paused, startup])
   useEffect(() => {
     const refresh = () => {
-      if (audio.current?.enabled && engine.current)
-        audio.current.environment = engine.current.soundEnvironment()
+      const scene = engine.current
+      // A new sample needs a drawn frame. A frozen view keeps its last sample.
+      if (audio.current?.enabled && scene && !scene.modalSuspended)
+        audio.current.environment = scene.soundEnvironment()
     }
     refresh()
     const timer = setInterval(refresh, 250)

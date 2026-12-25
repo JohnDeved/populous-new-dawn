@@ -111,6 +111,25 @@ test('the logo, the menu and its trailer receive the saved choice and volume', (
   }
 })
 
+test('a frozen menu view keeps its sound sample instead of asking for new frames', () => {
+  const environment = {}, audio = { current: { enabled: true } }
+  let samples = 0, refresh
+  const engine = { current: { modalSuspended: false, soundEnvironment() { samples++; return environment } } }
+  const cleanup = pageEffect('scene.soundEnvironment()', { audio, engine, clearInterval() {},
+    setInterval(callback, delay) { assert.equal(delay, 250); refresh = callback; return 1 } })()
+  assert.equal(audio.current.environment, environment)
+  engine.current.modalSuspended = true
+  refresh()
+  assert.equal(samples, 1)
+  engine.current.modalSuspended = false
+  refresh()
+  assert.equal(samples, 2)
+  audio.current.enabled = false
+  refresh()
+  assert.equal(samples, 2)
+  cleanup()
+})
+
 test('browser scenarios can start from a saved sound-off choice', () => {
   const state = soundOffStorage('http://127.0.0.1:4188/play?x=1')
   assert.equal(state.origins[0].origin, 'http://127.0.0.1:4188')
