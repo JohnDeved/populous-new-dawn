@@ -64,7 +64,7 @@ export function messages(layouts: Places<Layout>): void {
   - `at: { name, x, y, height }` is another point of the map. The name must stay the same while the point moves, or the canvas is made anew each time. Two points need two names: a canvas stands where its first item says.
   - `at: 'pointer'`.
   - `keep: box` holds that box on the screen, and the items go with it, such as a tooltip at the edge.
-  - `judge/lists.ts` adds the pointer; for points of the map it still needs the picture's `project`.
+  - `judge/lists.ts` adds the pointer and the points of the map.
 - **Menus before a game** are one element that begins with the wall: `sprite(0, 0, 0, { file: 'febackg0' })`. Then everything is painted with 256 colours as in chapter 8.1. Shadows and glow have `blend: 'shade'`, boxes and slider bars `blend: 'mix'`.
 - Sprites with `blend: 'table'` (sparkles) carry their own opacity; `colour` tints them.
 - Clicks: `Interface.at` names the element at a place. The panel answers with its click places; others add theirs in `interface.tsx`.
@@ -354,7 +354,7 @@ Heights are parts of 480, made even by adding 0x88; drawn 25, 27, 37, 29 with ro
 - Icon centred. With a place (flag 0x20): white corner HFX 177 at x + 21, y (width - 1 - 10).
 - Other tribe (+0x1f): stripe near the bottom: x + 3 to x + 29, from `y + h - 8` to `y + h - 3` (h without the extra drawn pixel), tribe colour 0 at 171/255 with an opaque 1 pixel outline. The stripe is drawn **before** the icon.
 - Fall: position and speed are parts of 65536 of the height. Start at the upper edge, start speed = kind speed + random up to half (visual random). Per frame speed + 0x555. Rules for stack, bounce and serial: 004314c0 and 00431c40. Cues: 0xe3 new, 0xe4 bounce, 0x6a click.
-- In a tall window the floor is lower than 480. The rules do not know that: a tab is drawn further down, the more the nearer it is to its place, and once it has touched something by the whole difference. [P]
+- In a tall window the floor is lower than 480. The rules do not know that: a tab is drawn further down. The shift grows with its place in the upper 60 of the rules' 480 lines and is the whole difference below that. So it never depends on the other tabs, and they keep their order. [P]
 - Left press opens, right press jumps, Shift + right deletes (00431140). A tab opens its box by itself after touching the floor.
 
 ## 6. Message box
@@ -444,7 +444,8 @@ Examples [E]: Brave: health 255,137 6 x 29 and order 261,137 23 x 29, stem at 26
 | "Flyby mode" 271 | right edge - width, bottom - 19 | f3 | input locked by a script (`0089c6b1 & 0xce`) |
 | Question, `"%s. %s"`: "Quit Game", "Quick Load" or "Quick Save" (251, 229, 230), then "Sure" (252) | 2, bottom - 19 | f3 | session flag 0x80000000, blinking 00897989; Y or keypad Enter, N or Esc |
 | Won 248 "Level Complete" / Lost 249 "Level Failed", then 250 "Press Space Bar" | centred in the view; y = 7/8 of (view height - 19) = 403, next line at 422 [E] | f3 | after the decision, blinking 0089798b |
-| "Completed" of the demo | right bottom | f3 | demo, blinking |
+| "Rolling Demo" 334 | right edge - width, bottom - 19 | f3 | `demo_flags` 4, blinking 00897989. Not built: we have no demos |
+| "Forge World" 288 and a time, `%s: %2.2d` | view left, 0 | f3 | `game_flags` 0x20, land shaping, blinking 00897986 in the last 120 turns. Not built: only network games have it |
 | Countdown `%02d:%02d` | right edge - width - 11, y 9 | f3 | `game_state` +0xcd6e8 bit 2, value +0xcd6e4 in turns |
 
 "Paused" does not blink. [E]

@@ -92,11 +92,11 @@ export function originOf(
 ): { x: number; y: number } | undefined {
   if (!keep) return anchor
   const { width, height, panel } = screen
-  const view = { x: panel, y: 0, width: width - panel, height }
-  if (at !== 'pointer' && !isIn(view, anchor.x, anchor.y)) return undefined
+  const { x, y } = anchor
+  if (at !== 'pointer' && (x < panel || x >= width || y < 0 || y >= height)) return undefined
   return {
-    x: Math.min(Math.max(anchor.x + keep.x, 0), width - keep.width) - keep.x,
-    y: Math.min(Math.max(anchor.y + keep.y, 0), height - keep.height) - keep.y,
+    x: Math.min(Math.max(x + keep.x, 0), width - keep.width) - keep.x,
+    y: Math.min(Math.max(y + keep.y, 0), height - keep.height) - keep.y,
   }
 }
 

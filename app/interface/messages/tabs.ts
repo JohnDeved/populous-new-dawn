@@ -16,16 +16,14 @@ type Message = Records['message']
 const WIDTH = 32
 /** `flags` of a message: it looks pressed, the pointer is over it, it has a text or a place. */
 const [PRESSED, POINTER_OVER, HAS_TEXT, HAS_PLACE] = [2, 4, 0x10, 0x20]
-/** It has lain on the floor or on another tab. */
-const LANDED = 0x80000
 /** `icon_type` */
 const [LETTER, SPELL] = [1, 2]
 /** White corner of a tab that knows a place. */
 const CORNER = 177
 /** Stripe with the colour of another tribe: its opacity, height, and distance from the edges. */
 const [STRIPE, STRIPE_HEIGHT, STRIPE_INSIDE] = [171 / 255, 5, 3]
-/** The floor, in parts of the original's screen. */
-const FLOOR = 65536
+/** The upper part of the original's screen, where new tabs fall faster in a tall window. */
+const UPPER = 65536 / 8
 
 const half = (value: number) => Math.trunc(value / 2)
 
@@ -33,22 +31,19 @@ export const messageAt = (game: Game, index: number): Message =>
   game.view('message', game.rules.address('messages') + index * game.sizeOf('message'))
 
 /**
- * How much lower a tab stands than in the original. In a tall window the floor is lower, so a new
- * tab falls faster until it touches something.
+ * How much lower a tab stands than in the original: its floor is higher than that of a tall
+ * window. This depends on nothing but its place, so tabs never change their order. Tabs that lie
+ * still are out of the upper part, unless there are more than 15.
  */
-export function lower(game: Game, { height }: Screen, message: Message): number {
+export function lower({ height }: Screen, { y }: Message): number {
   const more = Math.floor(height) - HEIGHT
-  const below = message.younger_first_next
-  const floor = below ? game.view('message', below).y : FLOOR
-  const rest = floor - message.height
-  if (message.flags & LANDED || message.y >= rest) return more
-  return Math.trunc((more * message.y) / rest)
+  return Math.trunc(more * Math.min(1, y / UPPER))
 }
 
 /** Place of a tab. Its frame is one unit higher than that, because the original rounds both ends. */
-export const tabBox = (game: Game, screen: Screen, message: Message): Box => ({
+export const tabBox = (screen: Screen, message: Message): Box => ({
   x: PANEL,
-  y: toY(message.y) + lower(game, screen, message),
+  y: toY(message.y) + lower(screen, message),
   width: WIDTH,
   height: toY(message.height),
 })
@@ -73,7 +68,7 @@ const BOX_SHOWS = [2, 3]
 function tab(game: Game, screen: Screen, message: Message): Item[] {
   const { globals, rules } = game
   const { flags, tribe } = message
-  const box = tabBox(game, screen, message)
+  const box = tabBox(screen, message)
   const kind = rowOf(game, rules.address('message_kinds'), 'message_kind', message.kind)
   const read =
     flags & HAS_TEXT &&
@@ -120,10 +115,6 @@ function tab(game: Game, screen: Screen, message: Message): Item[] {
 
 /** The tab at a place in units. */
 export function tabAt(game: Game, screen: Screen, x: number, y: number): Message | undefined {
-  for (const message of shownMessages(game))
-    if (isIn(tabBox(game, screen, message), x, y)) return message
+  for (const message of shownMessages(game)) if (isIn(tabBox(screen, message), x, y)) return message
   return undefined
 }
-
-/** Whether tabs can be so far to the right. */
-export const inTabs = (x: number): boolean => x >= PANEL && x < PANEL + WIDTH

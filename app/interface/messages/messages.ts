@@ -4,7 +4,7 @@ import type { Layout, Screen } from '../../parts.ts'
 import { HEIGHT, WIDTH } from '../../screen.ts'
 import { aside, isInBox, messageBox } from './box.ts'
 import { countdown, question, resultLine, status } from './lines.ts'
-import { inTabs, lower, messageTabs, tabAt } from './tabs.ts'
+import { lower, messageTabs, tabAt } from './tabs.ts'
 import { tooltip } from './tooltip.ts'
 
 /** `interface_state`. In menus the memory still holds the messages of the last mission. */
@@ -24,11 +24,18 @@ export function messages(layouts: Places<Layout>): void {
   add('countdown', countdown, 'draw_countdown')
 }
 
+/** `draw_mode` in the world view. */
+const GLOBE = 2
+/** The player turns the globe. The way of the pointer counts then, whatever lies under it. */
+const turnsGlobe = ({ globals, rules, view }: Game) =>
+  globals.draw_mode === GLOBE &&
+  view('tex_struct_1', rules.address('globe_tex_struct')).dragged !== 0
+
 /** Name of the element at a place in units, if it takes clicks. */
 export function nameAt(game: Game, screen: Screen, x: number, y: number): string | undefined {
   if (!inMission(game)) return undefined
   if (isInBox(game, screen, x, y)) return 'messageBox'
-  return tabAt(game, screen, x, y) && 'messageTabs'
+  return !turnsGlobe(game) && tabAt(game, screen, x, y) ? 'messageTabs' : undefined
 }
 
 /** A row where the rules have neither tabs nor a box. */
@@ -45,11 +52,16 @@ export function placeInRules(
   x: number,
   y: number
 ): Pick<Partial<Pointed>, 'screen'> {
-  if (!inMission(game)) return {}
-  const tab = tabAt(game, screen, x, y)
-  if (tab) return { screen: { x, y: y - lower(game, screen, tab) } }
-  if (isInBox(game, screen, x, y)) return { screen: { x: x - aside(screen), y } }
-  const tall = Math.floor(screen.height) > HEIGHT
-  const byAccident = isInBox(game, { ...screen, width: WIDTH }, x, y) || (tall && inTabs(x))
-  return byAccident ? { screen: { x, y: NOTHING } } : {}
+  const name = nameAt(game, screen, x, y)
+  if (name === 'messageBox') return { screen: { x: x - aside(screen), y } }
+  if (name) return { screen: { x, y: y - lower(screen, tabAt(game, screen, x, y)!) } }
+  if (!inMission(game) || turnsGlobe(game)) return {}
+  // The controls centre the globe there and squeeze the land. What is on an element stays
+  const original = { ...screen, width: WIDTH, height: HEIGHT }
+  const there =
+    game.globals.draw_mode === GLOBE
+      ? { x: x - (screen.width - WIDTH) / 2, y: y - (screen.height - HEIGHT) / 2 }
+      : { x, y: (y * HEIGHT) / screen.height }
+  const byAccident = nameAt(game, original, there.x, there.y) ?? nameAt(game, original, x, y)
+  return byAccident ? { screen: { x: there.x, y: NOTHING } } : {}
 }
