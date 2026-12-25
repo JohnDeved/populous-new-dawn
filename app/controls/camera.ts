@@ -167,6 +167,8 @@ export class CameraMan {
     step.angle = near(now.angle - old.angle - given.angle, CIRCLE)
     if (Math.hypot(step.x, step.y) > FAR) step.x = step.y = step.angle = 0
     if (Math.abs(step.angle) > SUDDEN) step.angle = 0
+    // The world view at once, without the way there
+    if (Math.abs(step.globe) > 0.5) step.globe = 0
     if (Math.max(Math.abs(step.curvature), Math.abs(step.scale)) > OTHER_VIEW) {
       for (const field of VIEW) step[field] = 0
     }

@@ -32,6 +32,9 @@ import { View } from './view.ts'
  */
 const LAYERS = [objects, sky, land, sprites, models, shadows, spells, overlays, sorted, globe, map]
 
+/** These also draw in the world view, all others only on the ground. */
+const EVERYWHERE: readonly unknown[] = [objects, sky, globe, map]
+
 /** The round map stands here in the original. */
 const MAP_AT = { x: 0, y: 0, width: 100, height: 96 }
 
@@ -135,8 +138,11 @@ export async function createPicture(
       view.look(moment, exact ? matrixOf(game) : undefined)
       ground.part.value = moment.turnPart
       panelModels?.flush()
-      camera.layers.set(moment.camera.globe ? ON_GLOBE : 0)
-      for (const layer of layers) layer.draw?.(moment)
+      const onGlobe = moment.camera.globe > 0
+      camera.layers.set(onGlobe ? ON_GLOBE : 0)
+      layers.forEach((layer, i) => {
+        if (!onGlobe || EVERYWHERE.includes(LAYERS[i])) layer.draw?.(moment)
+      })
       renderer.render(scene, camera)
     },
     project(x, y, height) {
