@@ -13,7 +13,7 @@ from unicorn import (UC_ARCH_X86, UC_HOOK_CODE, UC_HOOK_MEM_INVALID, UC_MODE_32,
 from unicorn.x86_const import (UC_X86_REG_CS, UC_X86_REG_DS, UC_X86_REG_EAX, UC_X86_REG_EBP,
                                UC_X86_REG_EBX, UC_X86_REG_ECX, UC_X86_REG_EDI, UC_X86_REG_EDX,
                                UC_X86_REG_EIP, UC_X86_REG_ES, UC_X86_REG_ESI, UC_X86_REG_ESP,
-                               UC_X86_REG_FS, UC_X86_REG_GDTR, UC_X86_REG_SS)
+                               UC_X86_REG_FPCW, UC_X86_REG_FS, UC_X86_REG_GDTR, UC_X86_REG_SS)
 
 EXE_SHA256 = '3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f'
 STUBS, STACK, HEAP, SYSTEM = 0x01000000, 0x02000000, 0x10000000, 0x03000000
@@ -129,6 +129,7 @@ class Original:
             self.cpu.reg_write(register, 0x13)
         self.cpu.reg_write(UC_X86_REG_SS, 0x20)
         self.cpu.reg_write(UC_X86_REG_FS, 0x1B)
+        self.cpu.reg_write(UC_X86_REG_FPCW, 0x27F)  # as Windows starts every program
         self.set_u32(thread, INVALID)
         self.set_u32(thread + 4, STACK + STACK_SIZE)
         self.set_u32(thread + 8, STACK)
