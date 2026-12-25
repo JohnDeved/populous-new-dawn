@@ -152,7 +152,7 @@ The remaining error is the original's rounding down in every step (up to 1 unit 
 
 These numbers come from the first trial. What runs now, against recordings of the original's whole main loop:
 
-- **What the C moves is the same after every tick** (`node judge/camera.ts`): opening, script tour of mission 1, 6 flights, flights broken off by keys, view changes, world view in and out, right click on the globe, following, turning, result, shake and the map edge. 15 recordings, 2,400 pictures: place, angle, all fields of the view and the globe.
+- **What the C moves is the same after every tick** (`node judge/camera.ts`): opening, script tours of missions 1 and 4, the second with changes of the zoom, 6 flights, flights broken off by keys, view changes, world view in and out, right click on the globe, following, turning, result, shake and the map edge. 16 recordings, 3,220 pictures: place, angle, all fields of the view and the globe.
 - **The hands** at 40, 60 and 144 pictures per second, worst: the same as in the table, for the middle button 30 units on a way of 1,049, and 2 of 2,048 when turning. All of this is the original's rounding.
 - **Evenness** (`app/controls/camera.test.ts`): at 40, 60, 144 and very uneven pictures the shown speed is constant, also over the map edge.
 

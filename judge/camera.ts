@@ -191,7 +191,8 @@ function withHands(shots: Shot[], memory: string, rate: number): string[] {
         camera.after()
         const { x, y, angle, shake } = camera.at(1, 1)
         const { place, drawn, mode } = shots[i]!
-        const onGlobe = mode || shots[i - 1]?.mode
+        // Drawn as the globe in the picture that ends it, and before the first nobody knows
+        const onGlobe = mode || !i || shots[i - 1]!.mode
         end = apart([x, y, angle], place)
         const wanted = [near(drawn[0] - place[0], 0x10000), near(drawn[1] - place[1], 0x10000)]
         const shown = [shake?.x ?? 0, shake?.y ?? 0, shake?.angle ?? 0]
