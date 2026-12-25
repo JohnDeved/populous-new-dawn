@@ -110,7 +110,7 @@ function growing(game: Game, screen: Screen): Item[] {
   const { rules, globals } = game
   const { message_box_step: step, message_box_tab: number } = globals
   const steps = rules.bytes[STEPS]!
-  const tab = tabBox(game, screen, messageAt(game, number))
+  const tab = tabBox(screen, messageAt(game, number))
   const { x, y, columns, rows } = layOut(game, screen.panel)
   const way = (from: number, to: number) => from + cut((to - from) / steps) * step
   const size = (from: number, tiles: number) =>
