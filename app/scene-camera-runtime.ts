@@ -197,14 +197,18 @@ export function updateEnvironmentFrame(
 }
 
 export function updateView(scene: GameScene) {
+  // Only the drawn view shakes. Everything else reads the steady camera.
+  const shake = scene.overviewActive ? null : scene.cameraShake
   scene.world.lightView = nativePosition(scene.world, scene.viewPoint)
   scene.view.globeBlend = scene.overviewActive ? scene.globeMorph.value : 0
   scene.view.globeFlatScale = scene.overviewStage === 'exit' ? 18 : 21
   scene.view.update(
     scene.container.clientWidth,
     scene.container.clientHeight,
-    scene.viewPoint,
-    scene.cameraBearing,
+    shake
+      ? { x: scene.viewPoint.x + shake.x / 256, z: scene.viewPoint.z - shake.y / 256 }
+      : scene.viewPoint,
+    scene.cameraBearing + (shake ? (shake.angle * Math.PI) / 1024 : 0),
     scene.viewZoom,
     scene.overviewActive,
     document.documentElement.clientWidth,

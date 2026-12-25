@@ -37,6 +37,7 @@
   "app/call-to-arms.ts",
   "app/camera-input.ts",
   "app/camera-motion.ts",
+  "app/camera-shake.ts",
   "app/camera-view.ts",
   "app/campaign-command-runtime.ts",
   "app/campaign-countdown.tsx",

@@ -1,4 +1,5 @@
 import type { BuildingControl } from './building-focus.ts'
+import { cameraShakeVisit } from './camera-shake.ts'
 import { NeutralCanvasCursor, neutralCanvasState } from './neutral-cursor.ts'
 import { createRuntimeTerrainPicking } from './runtime-terrain-picking.ts'
 import type { SceneUpdateMetrics } from './scene-update-metrics.ts'
@@ -303,6 +304,7 @@ export class GameScene {
   viewPoint: Point = HOME
   flybyCamera: FlybyCamera = { x: 17 * 256, y: -41 * 256, angle: 0, zoom: 0 }
   cameraBearing = 0
+  cameraShake: ReturnType<typeof cameraShakeVisit> = null
   levelStartCameraSeeded = false
   flybyTime = 0
   wasFlying = false
@@ -446,6 +448,7 @@ export class GameScene {
     drawVisit: () => {
       lightningDrawVisit(this)
       spellHaloDrawVisit(this)
+      this.cameraShake = cameraShakeVisit(this.world)
     },
     messageBoxRequested: () => messageBoxRequested(this.world.messages),
   }
