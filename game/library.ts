@@ -184,7 +184,7 @@ export function library(rules: () => Rules, readFile: ReadFile): Record<string, 
     free_sprite_array: list => {
       for (const at of resources(list!)) freeResource(at)
     },
-    malloc_1: size => allocate(size!),
+    malloc_1: size => (size ? allocate(size) : 0),
     free_1: at => release(at!),
     open_file(handle, path) {
       const content = find(path!)

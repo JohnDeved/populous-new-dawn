@@ -7656,6 +7656,7 @@ byte step_spy_building_sabotage(T_person *person,int param_2);
 byte direct_attack_ready(T_person *person,T_order *order);
 void write_staged_order(T_tribe *tribe,byte slot,byte command,short target,ushort cell,byte flags);
 void open_menu(int number);
+void set_up_menus(void);
 void request_frame_limit(byte param_1);
 void release_frame_limit(byte param_1);
 void leave_pause_menu(void);
