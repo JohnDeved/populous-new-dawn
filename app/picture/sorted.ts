@@ -258,7 +258,7 @@ function createMaterial(banks: Banks, half: Node<'vec2'>, exact: boolean): NodeM
     const place = of(places.xy, places.zw, middle.xy).toVar()
     // Direct3D 5 had the middle of a pixel on the whole number. A little less, or the edge of a
     // picture goes through the middle of our pixels. `View` has moved the triangles already
-    if (exact) place.addAssign(select(kind.lessThan(TILE_KIND), float(0.49), float(0)))
+    if (exact) place.addAssign(select(kind.lessThan(TILE_KIND), float(0.45), float(0)))
     return vec4(
       place.x.div(half.x).sub(1),
       float(1).sub(place.y.div(half.y)),
