@@ -81,7 +81,7 @@ void process_tribe_cmd(T_tribe *tribe,T_order_packet *packet)
       if (DAT_00895d8f != 0) {
         PART(DAT_00895d97,0,1) = packet->command;
       }
-      FUN_0047aaa0();
+      clear_pause_text();
       _swprintf(text,u__s_____0059cca4,(&texts)[iVar19]);
       message = text;
       uVar9 = 0x18;
@@ -98,7 +98,7 @@ void process_tribe_cmd(T_tribe *tribe,T_order_packet *packet)
       DAT_0089569d = 0;
       break;
     case 4:
-      FUN_0047aaa0();
+      clear_pause_text();
       _swprintf(text,u__s_____0059cc94,DAT_00973350);
       show_status_text(text,0x18,tribe_index,0);
       if ((PART(level_flags_1,3,1) & 0x80) != 0) {
@@ -110,7 +110,7 @@ void process_tribe_cmd(T_tribe *tribe,T_order_packet *packet)
       }
       else if (game_state.tribes[tribe_index].active != 0) {
         game_state.tribes_in_level = game_state.tribes_in_level - 1;
-        FUN_0047aaa0();
+        clear_pause_text();
         remove_tribe(tribe_index);
       }
     }
@@ -149,7 +149,7 @@ void process_tribe_cmd(T_tribe *tribe,T_order_packet *packet)
     set_flag_on_tribe_people(tribe_index,0x10);
     break;
   case 0x14:
-    FUN_00415990(tribe);
+    FUN_00415990();
     break;
   case 0x15:
     extra_turns = extra_turns + (char)packet->arg1;
@@ -174,7 +174,7 @@ void process_tribe_cmd(T_tribe *tribe,T_order_packet *packet)
     uVar9 = 0x10;
     goto LAB_0044228c;
   case 0x17:
-    FUN_00443520(packet,tribe);
+    change_setting_row(packet,tribe);
     break;
   case 0x1b:
     if (level_number == -1) {
@@ -252,7 +252,7 @@ void process_tribe_cmd(T_tribe *tribe,T_order_packet *packet)
     DAT_0089ce44 = (byte)packet->arg2;
     if (4 < DAT_0089ce44) {
       level_flags_2 = level_flags_2 & 0xfffffffd;
-      FUN_0041c9b0(1);
+      set_player_result(1);
       session_flags_2 = session_flags_2 | 0x200;
     }
     cVar7 = load_network_save(packet->arg1);
@@ -1133,7 +1133,7 @@ LAB_0043f334:
   case 100:
   case 0x65:
     uVar21 = packet->arg2;
-    cVar7 = FUN_0047bf00(tribe_index,uVar21,1);
+    cVar7 = may_shape_land(tribe_index,uVar21,1);
     if ((cVar7 != '\0') && (raise_lower_cost <= tribe->mana)) {
       cell = (ushort)uVar21 & 0xfefe;
       calc_point_height((ushort)(byte)cell << 8,(ushort)PART(cell,1,1) << 8);

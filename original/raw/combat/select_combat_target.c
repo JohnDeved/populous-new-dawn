@@ -40,6 +40,7 @@ ushort select_combat_target(T_object *object,char *param_2,byte *param_3)
   int *piVar31;
   undefined4 *puVar32;
   int iVar33;
+  int nearest;                // distance of the first target, before the list changes
   bool bVar34;
   ushort local_356;
   char local_354;
@@ -212,9 +213,9 @@ LAB_0051c860:
       }
     } while (!bVar5);
     puVar32 = &frame_32c.local_300;
-    iVar33 = frame_32c.local_2fc[1];
+    nearest = frame_32c.local_2fc[1];
     for (iVar22 = frame_32c.local_32c; iVar22 != 0; iVar22 = iVar22 + -1) {
-      puVar32[2] = (uint)(puVar32[2] - iVar33) >> 9;
+      puVar32[2] = (uint)(puVar32[2] - nearest) >> 9;
       puVar32 = puVar32 + 3;
     }
     puVar32 = &frame_32c.local_300;

@@ -67,7 +67,7 @@ void clear_level_state(void)
   (*(uint32_t *)&cam_1_angle_related) = 0;
   reset_globe();
   session_flags = session_flags & 0xffbfdfff;
-  FUN_00475530();
+  clear_hovered_things();
   game_state.units_allocated = 0;
   PART(game_state,858438,1) = 0;
   game_state.start_ground_changed[0] = 0;

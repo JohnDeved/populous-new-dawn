@@ -25,7 +25,7 @@ void init_reincarnation_wave(T_object *param_1)
     game_state.tribes[sVar1].start_height = sVar3;
     iVar4 = play_sound(param_1,0x9e,0);
     if (iVar4 != 0) {
-      FUN_0048a810(iVar4,0);
+      slide_voice(iVar4,0);
       return;
     }
   }

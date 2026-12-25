@@ -426,14 +426,14 @@ void run_script_command(T_tribe *tribe,T_tribe_spscr *param_2)
     uVar6 = script_read_value(tribe,param_2,&param_2->field_base[puVar2[2]].kind);
     param_2->code_position = param_2->code_position + 1;
     if ((level_flags_1 & 0x1000000) == 0) {
-      FUN_00417c00(uVar6);
+      start_camera_spin(uVar6);
       return;
     }
     break;
   case 0x7e:
     param_2->code_position = puVar2 + 2;
     if ((level_flags_1 & 0x1000000) == 0) {
-      FUN_00417c00(0);
+      start_camera_spin(0);
       return;
     }
     break;
@@ -671,10 +671,10 @@ void run_script_command(T_tribe *tribe,T_tribe_spscr *param_2)
     param_2->code_position = puVar2 + 2;
     uVar1 = puVar2[2];
     if (uVar1 == 0x3fe) {
-      FUN_0049a130();
+      protect_player_people();
     }
     else if (uVar1 == 0x3ff) {
-      FUN_0049a160();
+      unprotect_player_people();
     }
     param_2->code_position = param_2->code_position + 1;
     return;

@@ -8,10 +8,10 @@ void set_fog_of_war(char param_1)
 {
   if (param_1 != '\0') {
     level_flags = level_flags | 2;
-    FUN_00443910(0);
+    apply_fog_option();
     return;
   }
   level_flags = level_flags & 0xfffffffd;
-  FUN_00443910(0);
+  apply_fog_option();
   return;
 }

@@ -30,7 +30,7 @@ void update_click_context(char choose)
   ushort hover_cell;
 
   old_context = click_context;
-  value = *(uint *)&minimap_centre_x;
+  value = *(uint *)&target_cell_x;
   tribe = (int)player_tribe;
   person_id = (uint)hovered_person;
   found = false;

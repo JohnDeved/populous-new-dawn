@@ -18,7 +18,7 @@ void start_flyby(void)
       DAT_0089ce35 = 0;
       DAT_005fe420 = 0;
       DAT_0089ce34 = 0;
-      FUN_0041cdc0((int)(short)game_state.tribes[player_tribe].camera_angle);
+      remember_camera_angle();
       DAT_0089c6eb = 0;
       set_world_view_at_once(0);
     }
