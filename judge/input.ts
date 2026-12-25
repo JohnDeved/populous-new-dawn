@@ -4,10 +4,12 @@ import { createInterface } from 'node:readline'
 import { readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
 import type { Pointed } from '../game/input.ts'
+import { createHands } from './hands.ts'
 
 interface Start {
   parts: { address: number; file: string }[]
   data: [number, number]
+  page?: 'new' | 'original'
 }
 interface Tick {
   milliseconds: number
@@ -30,7 +32,20 @@ function answer(content: Uint8Array) {
     for (let done = 0; done < part.length;) done += writeSync(1, part, done)
 }
 
+function play(turn: boolean, point: Tick['point'], keys: Tick['keys']) {
+  game.point(point)
+  game.tick({
+    turn,
+    controls() {
+      for (const [code, down] of keys)
+        if (code >= 0xf0) game.mouse(code, down > 0)
+        else game.key(code, down > 0)
+    },
+  })
+}
+
 let start: Start | undefined
+let hands: ReturnType<typeof createHands> | undefined
 let now = 0
 for await (const line of createInterface({ input: process.stdin })) {
   try {
@@ -41,20 +56,14 @@ for await (const line of createInterface({ input: process.stdin })) {
       )
       game.answers.lay_out_message_box = () => {}
       game.answers.timeGetTime = () => now
+      if (start.page) hands = createHands(game, start.page)
     } else {
       const { milliseconds, set, calls, point, keys, turn } = JSON.parse(line) as Tick
       now = milliseconds
       for (const [address, hex] of set) game.rules.bytes.set(Buffer.from(hex, 'hex'), address)
       for (const [name, ...given] of calls) game.rules.call(name, ...given)
-      game.point(point)
-      game.tick({
-        turn,
-        controls() {
-          for (const [code, down] of keys)
-            if (code >= 0xf0) game.mouse(code, down > 0)
-            else game.key(code, down > 0)
-        },
-      })
+      if (hands) hands.tick(turn, point, keys)
+      else play(turn, point, keys)
     }
     answer(game.rules.bytes.subarray(...start.data))
   } catch (error) {
