@@ -303,7 +303,7 @@ test('actual Scene preload/start/animate/dispose and Page retry respect the curr
   assert.equal(store.getPresentationSnapshot().counter, (firstTile + 1) % 9,
     'one material update on a late draw, independent of controller catch-up')
   assert.ok(next.calls.some(([kind]) => kind === 'visit'))
-  assert.equal(next.scene.cameraShake?.world, store.getWorld(), 'each draw visit asks for this world\'s camera shake')
+  assert.ok(next.scene.cameraShake?.world === store.getWorld(), 'each draw visit asks for this world\'s camera shake')
   const snapshot = store.getPresentationSnapshot()
   assert.equal(next.calls.findLast(([kind]) => kind === 'world')[1], snapshot)
   assert.equal(next.calls.findLast(([kind]) => kind === 'screen')[1], snapshot)
