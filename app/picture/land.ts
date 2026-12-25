@@ -47,7 +47,7 @@ const WATER = 256
 /** Land and water. */
 export function land(stage: Stage): Part {
   const { game, view, ground, colours, exact } = stage
-  const tiles = new Tiles(stage.renderer)
+  const tiles = new Tiles(stage.renderer, stage.footprints)
   const water = new DataTexture(new Uint8Array(WATER ** 2 * 4), WATER, WATER)
   water.magFilter = water.minFilter = LinearFilter
   water.wrapS = water.wrapT = RepeatWrapping
