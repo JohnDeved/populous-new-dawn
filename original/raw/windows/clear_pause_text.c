@@ -6,8 +6,8 @@
 void clear_pause_text(void)
 
 {
-  _DAT_008922ee = _DAT_008922ee & 0xfffd;
-  _DAT_00892397 = 0;
-  _DAT_00892395 = 0;
+  status_flags = status_flags & 0xfffd;
+  pause_line.text[0] = 0;
+  pause_line.kind = 0;
   return;
 }

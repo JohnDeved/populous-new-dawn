@@ -234,11 +234,11 @@ LAB_004374d5:
       click_pointed_object = person_id;
     }
   }
-  if (DAT_005cae80 != -1) {
+  if (pointed_tribe != -1) {
     click_context = click_context | 0x2000;
     DAT_00895e9c = '\x01';
   }
-  if (DAT_005cae74 != '\0') {
+  if (pointed_building != '\0') {
     click_context = click_context | 0x400000;
     DAT_00895e9c = '\x01';
   }

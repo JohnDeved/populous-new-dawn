@@ -30,7 +30,7 @@ void step_messages(void)
   if ((uVar4 & 1) != 0) {
     DAT_00683b7c = DAT_00683b7c + 0x66;
   }
-  DAT_0098db40 = 0;
+  pointed_message_tab = 0;
   DAT_006841e5 = 0;
   frame_38.local_30 = (uint)(game_state.turn != _DAT_00683b84);
   if (frame_38.local_30 != 0) {
@@ -137,7 +137,7 @@ LAB_004316d9:
            (frame_38.local_28 < iVar8 + iVar7)) {
           frame_38.local_18 = 1;
           DAT_006841e5 = 1;
-          DAT_0098db40 = (short)((int)((int)&pmVar12[-0x250f8].y + 2) / 0x2d) + 1;
+          pointed_message_tab = (short)((int)((int)&pmVar12[-0x250f8].y + 2) / 0x2d) + 1;
           pmVar12->flags = pmVar12->flags | 4;
         }
       }

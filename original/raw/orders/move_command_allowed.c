@@ -201,15 +201,15 @@ LAB_00438264:
     }
     break;
   case 0x10:
-    if (DAT_005cae80 == -1) break;
-    click_argument = (uint)DAT_005cae80;
+    if (pointed_tribe == -1) break;
+    click_argument = (uint)pointed_tribe;
     goto LAB_00438613;
   case 0x17:
     click_allowed = 1;
     break;
   case 0x22:
-    if (DAT_005cae74 == 0) break;
-    click_argument = (uint)DAT_005cae74;
+    if (pointed_building == 0) break;
+    click_argument = (uint)pointed_building;
 LAB_00438613:
     click_allowed = 1;
   }

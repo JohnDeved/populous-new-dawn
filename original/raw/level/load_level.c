@@ -121,7 +121,7 @@ void load_level(int level_number_arg,uint objs_number_arg,byte flags)
     collect_level_rewards(0);
     set_network_spells();
     set_view_size(CONCAT22(extraout_var,_DAT_0089c6c3),1);
-    DAT_0089ce7a = 0xffff;
+    window_button = 0xffff;
     init_hud();
     switch_tooltips_off();
     if ((level_flags & 0x800) != 0) {
