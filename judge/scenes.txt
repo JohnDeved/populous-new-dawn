@@ -218,3 +218,8 @@ tutorial | tutorial-box | key enter; frames 12; key enter; frames 60; point 600 
 mark-tab | m10 | set highlighted_button 39; frames 5 | Glowing mark of the tutorial round the tab Buildings
 mark-spell | m10 | set highlighted_button 14; frames 9 | Glowing mark of the tutorial round a spell button
 mark-hut | hud-buildings | set highlighted_button 2; frames 9 | Glowing mark of the tutorial round the hut button
+box-grows | m10 | look 0x3000 0x0400 0; frames 80; point 115 466; frames 2; key mouse_left; until message_box_state 3; frames 5 | Message box in the middle of its way out of its tab, at 40 pictures a second
+box-closes | box-grows | until message_box_state 2; frames 3; press enter; frames 4 | Message box on its way back
+note-shaman | m1 | call show_fixed_tooltip 3 0 200; frames 2 | Warning at the Shaman, in red
+note-ground | m1 | point 300 300; frames 2; call show_fixed_tooltip 4 0 200; frames 2 | Warning at a place on the ground
+lost | m1 | set game_state.tribes[0].flags 0x20000; turns 60; frames 30 | Mission lost, before the statistics
