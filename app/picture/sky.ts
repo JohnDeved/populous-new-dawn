@@ -44,8 +44,11 @@ const [STEP, ACROSS, DOWN, AHEAD] = [8, 81, 26, 40]
 const [POINTS, CORNERS] = [31, 126]
 /** What we add at each side: so many columns of this width. It is enough for three screens. */
 const [MORE, MORE_WIDTH] = [8, 130]
-/** Rows we add above, for upright windows. */
-const ABOVE = [-640, -560, -480, -400, -320, -240, -160, -80, 0]
+/**
+ * Rows we add above, for upright windows. They shrink with the horizon, so they go on far
+ * enough for a horizon near the top, as while the view changes to the high one.
+ */
+const ABOVE = Array.from({ length: 19 }, (_, i) => (i < 10 ? -640 * 2 ** (10 - i) : 80 * (i - 18)))
 /** Below, where the land falls away at the sides, the clouds go on over these rows and fade. */
 const BELOW = [END, 208, 224, 240]
 /** Only the backdrop goes on to here. */
