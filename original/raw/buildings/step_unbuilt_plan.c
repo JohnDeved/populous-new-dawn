@@ -3,7 +3,7 @@
 // 004b8470
 /* Give work at a site that is not ready to build */
 
-void __attribute__((fastcall)) step_unbuilt_plan(undefined4 param_1,undefined4 param_2,T_building_plan *param_3)
+void step_unbuilt_plan(T_building_plan *param_3)
 
 {
   ushort uVar1;
@@ -45,7 +45,6 @@ void __attribute__((fastcall)) step_unbuilt_plan(undefined4 param_1,undefined4 p
   undefined2 local_31c;
   byte local_31a [794];
 
-  uVar15 = (undefined2)((uint)param_2 >> 0x10);
   uVar1 = param_3->id;
   iVar16 = 0;
   bVar4 = false;
