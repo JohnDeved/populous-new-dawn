@@ -3,6 +3,7 @@ import { Game, type Program } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
 import { CameraMan } from './controls/camera.ts'
 import { createControls } from './controls/controls.ts'
+import { createNumbers } from './controls/numbers.ts'
 import { createFiles } from './files/files.ts'
 import { createInterface } from './interface/interface.tsx'
 import type { Moment, Part } from './parts.ts'
@@ -47,6 +48,7 @@ async function start() {
   const controls = createControls(game, picture, interfaces, camera)
   const sound = createSound(game, files, picture)
   const parts: Part[] = [picture, interfaces, controls, sound]
+  if (address.has('numbers')) parts.push(createNumbers())
   // For the console, and for the browser runs of the judge
   Object.assign(globalThis, { game, picture, camera })
 

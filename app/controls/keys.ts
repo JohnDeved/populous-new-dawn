@@ -25,12 +25,11 @@ const [PAD_LEFT, PAD_RIGHT, PAD_ROUND_LEFT, PAD_ROUND_RIGHT] = [199, 200, 201, 2
 
 /** Keys that the original does not have. */
 const EXTRA: Record<string, number> = { KeyQ: PAD_ROUND_LEFT, KeyE: PAD_ROUND_RIGHT }
-const WASD: Record<string, number> = { KeyW: UP, KeyS: DOWN, KeyA: PAD_LEFT, KeyD: PAD_RIGHT }
 
 /** Bits of `level_flags`. */
 const [FLIP_ROTATION, ROTATION] = [0x80000, 0x200000]
 /** `pointer_tool` while a text is typed. */
-const TYPES = 4
+export const TYPES = 4
 /** Bits of `held_input_flags` that keep the camera still. */
 const KEEPS_STILL = 0x29
 /** `draw_mode` in the world view. */
@@ -38,8 +37,6 @@ const GLOBE = 2
 
 /** The keys that are down, and what they ask of the camera. */
 export class Keys {
-  /** The player's option: W, A, S and D move the camera instead of what they do else. */
-  wasd = false
   private readonly game: Game
   private readonly down = new Set<string>()
   /** Action by key, from the original's table. */
@@ -110,7 +107,7 @@ export class Keys {
   }
 
   private action(key: string): number {
-    return this.actions.get(key) ?? EXTRA[key] ?? (this.wasd ? WASD[key] : undefined) ?? 0
+    return this.actions.get(key) ?? EXTRA[key] ?? 0
   }
 
   private either(left: string, right: string): boolean {

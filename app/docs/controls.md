@@ -69,7 +69,7 @@ Movement is a set of bits per picture: 1 forward, 2 back, 4 left, 8 right, 16 tu
 - Pan: 12 units per pixel, and the glide of k times that runs **in the same picture**. The real figure is `12 * (1 + k)` = **19.1 units per pixel** (run). The land follows the hand: pointer right moves the view left, pointer down moves it forward. At the screen centre land moves about 1.9 times as far as the pointer sideways.
 - Turn: 1 unit per pixel, really `1 + k` = 1.59. Pointer right turns right.
 - Holding still stops at once. After release the last 25 ms glide on.
-- It does nothing in the world view, and with Shift, Ctrl or Alt held (code).
+- A press does nothing in the world view, with Shift, Ctrl or Alt held, and on the control panel (run). Other buttons that are held do not matter: it starts beside them, and its own release ends it (run). In a browser that needs `mousedown` and `mouseup`, because there is only one `pointerdown` for all buttons together.
 - **Pixels are pixels of the 640 x 480 picture.** Divide the pointer movement by (view height / 480), or a 4K screen flies four times as fast.
 - Per picture: `step = movement * 12 * (1 + k)`. For the glide use the sum of the last 25 ms, not of the last picture, because mice report less often than 144 times per second (`Glide.drag`).
 
@@ -95,7 +95,7 @@ What ends a flight: moving by key or edge, and the middle button, both pan and t
 
 `set_follow_camera_mode` 00419a60, `start_portrait_follow` 00419a20, `step_follow_camera` 00419a90. The followed person is the **portrait person**, normally the one selected or inspected last.
 
-- **Place:** more than 2,048 units away: 2,048 per tick straight toward him. Nearer: at most 192 per tick (times game speed + 1). Below 64: exactly on him, as he is drawn between two turns. A walking person is therefore simply the centre. In the original he is, but both move unevenly: it counts pictures since the last turn, 3 or 4 of them, so a brave who walks 83 units per turn makes steps of 9 to 34 per tick (run). We draw people evenly, so near him we put the camera on the person as we draw him, not where the C puts it.
+- **Place:** more than 2,048 units away: 2,048 per tick straight toward him. Nearer: at most 192 per tick (times game speed + 1). Below 64: exactly on him, as he is drawn between two turns. A walking person is therefore simply the centre. In the original he is, but both move unevenly: it counts pictures since the last turn, 3 or 4 of them, so a brave who walks 83 units per turn makes steps of 9 to 34 per tick (run). We draw people evenly, so while the C has the camera on him we put it on the person as we draw him. That is decided once per tick: the C is on him if it is no further from his place than his last step. The way between the two places is made up in about 0.1 s, so nothing jumps when following begins or ends.
 - **Angle,** mode 3: every 4 ticks `find_follow_angle` 0041a0a0 chooses the wished angle: his heading +768 or -768, whichever is nearer. If ground hides him there, the present angle, then angles around it in steps of 93.
 - The camera turns only when it is more than 68 units (12 degrees) off. It waits 3 ticks, then turns by `34 / n` per tick with n = 7, 6, 5, 4, 3, 2, 1, 1 ... Once it is within 68 units it stops pushing, and the last speed fades by 0.72 per tick. A half turn takes about a second.
 - Mode 0 no turning, 1 a fixed angle, 2 constant turning; scripts and the Angel use them.
@@ -154,7 +154,7 @@ These numbers come from the first trial. What runs now, against recordings of th
 
 - **What the C moves is the same after every tick** (`node judge/camera.ts`): opening, script tours of missions 1 and 4, the second with changes of the zoom, 6 flights, flights broken off by keys, view changes, world view in and out, right click on the globe, following, turning, result, shake and the map edge. 16 recordings, 3,220 pictures: place, angle, all fields of the view and the globe.
 - **The hands** at 40, 60 and 144 pictures per second, worst: the same as in the table, for the middle button 30 units on a way of 1,049, and 2 of 2,048 when turning. All of this is the original's rounding.
-- **Evenness** (`app/controls/camera.test.ts`): at 40, 60, 144 and very uneven pictures the shown speed is constant, also over the map edge.
+- **Evenness** (`app/controls/camera.test.ts`): at 40, 60, 144 and very uneven pictures the shown speed is constant, also over the map edge, and behind a person at every game speed.
 
 ## 3. The pointer
 
@@ -366,7 +366,7 @@ While input is **locked** (flights of scripts, result, demo, message box) only E
 
 | Extra | Rule |
 | --- | --- |
-| Wheel up, down | one step of `+` or `-` per notch. Ignore more notches until the running change is half done |
+| Wheel up, down | one step of `+` or `-` per 30 CSS pixels, a third of a notch of most mice (browser zoom makes notches smaller). Events less than 100 ms apart are one swipe and make one step. No new step until the running change is half done |
 | `=` | like `+` |
 | Q, E | turn left, right, same speed as the arrow keys. The original's block on Q goes |
 | Right mouse drag | turn, 1.59 units per pixel as in 2.3. It starts after 6 pixels. Then the release must **not** deselect. The press still inspects as in the original, but a started drag closes that panel |
@@ -482,7 +482,7 @@ One picture: read `dt` (at most 0.25 s) - events in order - held keys and edge -
 
 - Fullscreen: the screen edge works as in the original. With several monitors the pointer leaves the edge, so offer **pointer lock** in fullscreen with our own cursor. Then the map joystick (2.7) also works exactly.
 - In a window: edge scrolling while the pointer is inside the outermost pixel is hard to hit. Proposal: count the outermost 2 pixels, and stop when the pointer leaves the page.
-- `pointerup` outside the window: use pointer capture on press. Lost capture, `blur` or a hidden page ends a drag as if released and puts the building away, as the original does when it loses the window.
+- Release outside the window: `mouseup` comes to the window by itself, touch needs pointer capture on press. Lost capture, `blur` or a hidden page ends a drag as if released and puts the building away, as the original does when it loses the window.
 - Prevent the context menu, middle-click scrolling, `Space`, `F1`, `F3`, `Backspace`, `Tab`, `Ctrl+D`, `Ctrl+S`.
 - **Ctrl+W closes the browser tab and cannot be stopped in a window.** Ctrl is a normal key here (plan orders, add people), so moving with the extra key W while holding Ctrl ends the game. Ask before leaving (`beforeunload`) during a level, and use `Keyboard Lock` in fullscreen, which only Chromium has. Ctrl + 1 to 6 changes the tab in a window for the same reason. This speaks for the arrow keys as the default.
 - On a Mac, Ctrl+click is a right click. Accept Cmd as Ctrl.

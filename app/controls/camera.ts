@@ -10,8 +10,10 @@ const [WORLD, CIRCLE] = [0x10000, 0x800]
  * flight makes 2048 units, the fastest turn 91, a change of view about 2100 of its scale.
  */
 const [FAR, SUDDEN, OTHER_VIEW] = [2100, 128, 10_000]
-/** While following: nearer than this the original puts the camera exactly on the person. */
-const ON_PERSON = 64
+/** Rounding of the original when it puts the camera on a person, in units. */
+const ROUNDING = 8
+/** Seconds in which the camera slides from its place to the person, or back, to 1/e. */
+const SLIDE = 0.1
 /** `draw_mode` in the world view, and `globe_flat` when it lies flat like the ground. */
 const [GLOBE, FLAT] = [2, 0x100]
 /** Bit of `load_level_flags`: the ground has asked for a shaken picture. */
@@ -65,9 +67,14 @@ export class CameraMan {
   private readonly given = { x: 0, y: 0, angle: 0 }
   private readonly shaken = { x: 0, y: 0, angle: 0 }
   private shakes = false
-  /** The followed person, before and after the shown turn. */
-  private followed = 0
-  private readonly person = { x: 0, y: 0, wayX: 0, wayY: 0 }
+  /** The portrait person at the end of the shown turn, and his way in it if that is known. */
+  private readonly person = { id: 0, x: 0, y: 0, wayX: 0, wayY: 0, known: false }
+  /** The rules have the camera on that person, and the last picture showed it there. */
+  private follows = false
+  private onPerson = false
+  /** What is shown apart from the place in the rules, and the part of it that fades. */
+  private readonly apart = { x: 0, y: 0 }
+  private readonly fades = { x: 0, y: 0 }
   private readonly shown: Camera = { ...nowhere(), preset: 0 }
 
   constructor(game: Game) {
@@ -119,8 +126,8 @@ export class CameraMan {
   /** Another mission or a loaded save stands in memory. */
   mission(): void {
     this.hands.stop()
-    this.ticked = this.shakes = false
-    this.followed = 0
+    this.ticked = this.shakes = this.follows = this.onPerson = this.person.known = false
+    this.person.id = this.apart.x = this.apart.y = this.fades.x = this.fades.y = 0
   }
 
   /**
@@ -134,6 +141,9 @@ export class CameraMan {
     this.hands.keep = glides ? Math.min(255, Math.max(0, scroll_speed * 8 + 120)) / 256 : 0
     if (onGlobe) this.hands.move(dt, 0, bits)
     else this.hands.move(dt, this.shown.angle, bits, drag, dx, dy)
+    const stays = Math.exp(-dt / SLIDE)
+    this.fades.x *= stays
+    this.fades.y *= stays
   }
 
   /** Around each tick of the rules. */
@@ -148,6 +158,7 @@ export class CameraMan {
     const { globals } = this.game
     this.read(now)
     this.ticked = true
+    this.follows = this.sitsOnPerson()
     for (const field of VIEW) step[field] = now[field] - old[field]
     step.x = near(now.x - old.x - given.x, WORLD)
     step.y = near(now.y - old.y - given.y, WORLD)
@@ -167,38 +178,50 @@ export class CameraMan {
   /** Take over the places of everything that moves with the turns. */
   turn(): void {
     const { person } = this
-    const { portrait_person: id, camera_follows } = this.state
-    const object = camera_follows && this.game.globals.draw_mode !== GLOBE && this.game.object(id)
-    if (!object || object.flags2 & INSIDE) {
-      this.followed = 0
-      return
-    }
-    const known = this.followed === id
-    person.wayX = known ? near(object.x - person.x, WORLD) : 0
-    person.wayY = known ? near(object.y - person.y, WORLD) : 0
+    const { portrait_person: id } = this.state
+    const object = this.game.object(id)
+    person.known = Boolean(object) && person.id === id
+    person.id = id
+    if (!object) return
+    person.wayX = near(object.x - person.x, WORLD)
+    person.wayY = near(object.y - person.y, WORLD)
     person.x = object.x
     person.y = object.y
-    this.followed = id
+  }
+
+  /**
+   * The original puts the camera on the followed person as it draws him, up to one step
+   * behind his place.
+   */
+  private sitsOnPerson(): boolean {
+    const { person, now, state, game } = this
+    const { portrait_person: id, camera_follows } = state
+    if (!camera_follows || !person.known || person.id !== id) return false
+    const object = game.object(id)
+    if (!object || object.flags2 & INSIDE || game.globals.draw_mode === GLOBE) return false
+    const away = Math.hypot(near(object.x - now.x, WORLD), near(object.y - now.y, WORLD))
+    return away < Math.hypot(object.velocity_x, object.velocity_y) + ROUNDING
   }
 
   /** The camera of this picture. The result is only good until the next call. */
   at(tickPart: number, turnPart: number): Camera {
-    const { now, step, hands, shown, person } = this
+    const { now, step, hands, shown, person, apart, fades, follows } = this
     if (!this.ticked) this.read(now)
     const back = this.ticked ? tickPart - 1 : 0
     for (const field of FIELDS) shown[field] = now[field] + step[field] * back
-    if (this.followed && this.state.camera_follows) {
-      // The original counts pictures since the last turn, 3 or 4 of them, so its way to the
-      // next is uneven. On the person himself the camera is as smooth as he is.
-      const x = person.x + person.wayX * (turnPart - 1)
-      const y = person.y + person.wayY * (turnPart - 1)
-      if (Math.hypot(near(shown.x - x, WORLD), near(shown.y - y, WORLD)) < ON_PERSON) {
-        shown.x = x
-        shown.y = y
-      }
+    // The original counts pictures since the last turn, 3 or 4 of them, so its way behind a
+    // person is uneven. On the person himself the camera is as smooth as he is.
+    const x = follows ? near(person.x + person.wayX * (turnPart - 1) - shown.x, WORLD) : 0
+    const y = follows ? near(person.y + person.wayY * (turnPart - 1) - shown.y, WORLD) : 0
+    if (follows !== this.onPerson) {
+      this.onPerson = follows
+      fades.x = apart.x - x
+      fades.y = apart.y - y
     }
-    shown.x = wrap(shown.x + hands.x, WORLD)
-    shown.y = wrap(shown.y + hands.y, WORLD)
+    apart.x = x + fades.x
+    apart.y = y + fades.y
+    shown.x = wrap(shown.x + apart.x + hands.x, WORLD)
+    shown.y = wrap(shown.y + apart.y + hands.y, WORLD)
     shown.angle = wrap(shown.angle + hands.angle, CIRCLE)
     shown.preset = this.game.globals.vconfig_index_start
     shown.shake = this.shakes ? this.shaken : undefined
