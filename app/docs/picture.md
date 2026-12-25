@@ -251,7 +251,7 @@ Copy the place and the way of the last turn, for all objects, in `Part.turn()`. 
 
 ### Per picture
 
-Blend, project, bucket, sort, write. In 189 of 190 reference scenes with a view of the ground every rectangle has the same picture, place, size, opacity, tint and order as the original's, 8,981 in all (`judge/people.ts`). In the last one, `spell-earthquake-late`, the original adds three clouds of dust while it draws. So have 250 scenes more, with fights, spells, all views, and shimmer, Magical Shield, Bloodlust and Hypnotise over people [T].
+Blend, project, bucket, sort, write. In all 191 reference scenes with a view of the ground every rectangle has the same picture, place, size, opacity, tint and order as the original's, 9,146 in all (`judge/people.ts`). One cloud of dust in `spell-earthquake-late` is left out: the original adds it while it draws, in a cell that it has painted already. So have 250 scenes more, with fights, spells, all views, and shimmer, Magical Shield, Bloodlust and Hypnotise over people [T].
 
 - **Size:** fixed original pixels in views 0 and 2, times the screen scale. The Shaman 280/256. Views 3 and 4 scale by distance (00476090).
 - **Rounding:** the original cuts the anchor to whole original pixels. We round to whole **screen** pixels: sharp, and three times finer at 1440p.
@@ -501,8 +501,8 @@ What is left are footprints, single pixels on the edges of triangles, and the fi
 
 | Area | Average difference | Off by more than 32 |
 | --- | ---: | ---: |
-| Land, from the horizon down | 1.40, `spell-earthquake-late` | 0.43 %, the same |
-| 45 rows above the horizon | 1.64, `spell-ghosts` | 0.77 %, `spell-volcano-lava` |
+| Land, from the horizon down | 1.14, `spell-firestorm` | 0.17 %, `spell-earthquake-late` |
+| 45 rows above the horizon | 1.63, `spell-ghosts` | 0.77 %, `spell-volcano-lava` |
 | Sky above them | 1.01, `fight-big-near` | 0.32 %, the same |
 
 `look.ts` gives the address `&part=`: how far the original was on the way to its last turn, `turnPartOf` in `judge/scene.ts`. Without it walking people stand elsewhere. What is left are single pixels at edges, and the outlines of people in near views.
