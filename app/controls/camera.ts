@@ -10,6 +10,8 @@ const [WORLD, CIRCLE] = [0x10000, 0x800]
  * flight makes 2048 units, the fastest turn 91, a change of view about 2100 of its scale.
  */
 const [FAR, SUDDEN, OTHER_VIEW] = [2100, 128, 10_000]
+/** Nobody walks further than this in a step, along x or y (`movement_types`). */
+const FASTEST = 192
 /** Rounding of the original when it puts the camera on a person, in units. */
 const ROUNDING = 8
 /** Seconds in which the camera slides from its place to the person, or back, to 1/e. */
@@ -67,7 +69,7 @@ export class CameraMan {
   private readonly given = { x: 0, y: 0, angle: 0 }
   private readonly shaken = { x: 0, y: 0, angle: 0 }
   private shakes = false
-  /** The portrait person at the end of the shown turn, and his way in it if that is known. */
+  /** The portrait person at the end of the shown turn, and his way in it if he has walked it. */
   private readonly person = { id: 0, x: 0, y: 0, wayX: 0, wayY: 0, known: false }
   /** The rules have the camera on that person, and the last picture showed it there. */
   private follows = false
@@ -180,13 +182,22 @@ export class CameraMan {
     const { person } = this
     const { portrait_person: id } = this.state
     const object = this.game.object(id)
-    person.known = Boolean(object) && person.id === id
+    person.known = Boolean(object) && person.id === id && this.walked(object!)
+    this.follows &&= person.known
     person.id = id
     if (!object) return
     person.wayX = near(object.x - person.x, WORLD)
     person.wayY = near(object.y - person.y, WORLD)
     person.x = object.x
     person.y = object.y
+  }
+
+  /** Whether he can have walked from his shown place. Else something has moved him. */
+  private walked(object: { x: number; y: number }): boolean {
+    const x = near(object.x - this.person.x, WORLD)
+    const y = near(object.y - this.person.y, WORLD)
+    const steps = this.game.globals.extra_turns + 1
+    return Math.max(Math.abs(x), Math.abs(y)) <= FASTEST * steps
   }
 
   /**
@@ -199,6 +210,7 @@ export class CameraMan {
     if (!camera_follows || !person.known || person.id !== id) return false
     const object = game.object(id)
     if (!object || object.flags2 & INSIDE || game.globals.draw_mode === GLOBE) return false
+    if (!this.walked(object)) return false
     const away = Math.hypot(near(object.x - now.x, WORLD), near(object.y - now.y, WORLD))
     return away < Math.hypot(object.velocity_x, object.velocity_y) + ROUNDING
   }

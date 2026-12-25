@@ -126,8 +126,16 @@ test('one swipe or quick turn of the wheel is one step', () => {
   fire('wheel', { deltaY: -100, timeStamp: 4000 })
   assert.deepEqual(tick(), [])
   globals.view_change_left = 15
-  fire('wheel', { deltaY: -100, timeStamp: 4200 })
+  fire('wheel', { deltaY: -1, timeStamp: 60_000 })
+  assert.deepEqual(tick(), [])
+  fire('wheel', { deltaY: -100, timeStamp: 60_200 })
   assert.deepEqual(tick(), [NEARER])
+})
+
+test('the wheel with Ctrl belongs to the browser', () => {
+  const { fire, tick } = pretend()
+  fire('wheel', { deltaY: 100, ctrlKey: true })
+  assert.deepEqual(tick(), [])
 })
 
 test('keys belong to the text that is typed', () => {

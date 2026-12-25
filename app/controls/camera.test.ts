@@ -18,6 +18,7 @@ function pretend() {
     draw_mode: 0,
     globe_flat: 256,
     scroll_speed: 4,
+    extra_turns: 0,
     level_flags_2: 0x400,
     load_level_flags: 0,
     camera_shake: 0,
@@ -110,8 +111,9 @@ const even = (all: { speed: number }[], wanted: number) => {
  * A walking person and the original's camera behind him. It counts pictures since the turn,
  * 12 turns to 40 pictures, and knows only the last step of the turn.
  */
-function follow({ player, person, state }: Pretended, steps: number) {
+function follow({ player, person, state, globals }: Pretended, steps: number) {
   let since = 0
+  globals.extra_turns = steps - 1
   return (_: number, turn: boolean) => {
     if (turn) person.x = (person.x + 83 * steps) & (WORLD - 1)
     since = turn ? 0 : since + 1
@@ -208,6 +210,32 @@ for (const steps of [1, 2, 3, 4, 5]) {
     // The camera has to catch up, but not faster than the original, and it slides from there
     const fastest = Math.max(...speeds(shown, ({ x }) => x).map(({ speed }) => Math.abs(speed)))
     assert.ok(fastest < (192 * steps) / 25 + steps, `${fastest} units per millisecond`)
+  })
+}
+
+for (const lengths of RATES) {
+  test(`a followed person who is moved is not overshot, pictures of ${lengths}`, () => {
+    // The original may reach him before or after his new place is shown
+    for (const flight of [1, 2, 3, 4, 5]) {
+      const world = pretend()
+      const { person, player, state } = world
+      state.camera_follows = 1
+      const walk = follow(world, 1)
+      let moved = Infinity
+      const shown = show(world, lengths, (tick, turn) => {
+        const before = player.camera_x
+        walk(tick, turn)
+        if (turn && tick > 40 && moved === Infinity) {
+          moved = tick
+          person.x += 4000
+        }
+        const left = moved + flight - tick
+        if (left > 0) player.camera_x = before + Math.trunc((person.x - before) / (left + 1))
+      })
+      // Neither past him nor back towards his old place, but for a step
+      const ways = shown.map(({ x }, i) => (i ? x - shown[i - 1]!.x : 0))
+      assert.ok(Math.min(...ways) > -83, `back by ${Math.min(...ways)}`)
+    }
   })
 }
 

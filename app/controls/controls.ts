@@ -149,8 +149,9 @@ export function createControls(
     if (button === dragger) endDrag()
   })
 
-  addEventListener('wheel', ({ deltaY, deltaMode, timeStamp }) => {
-    if (!deltaY || locked()) return
+  addEventListener('wheel', ({ deltaY, deltaMode, ctrlKey, timeStamp }) => {
+    // With Ctrl, and for a pinch on a trackpad, the browser zooms the page
+    if (!deltaY || ctrlKey || locked()) return
     const rested = timeStamp - wheel.time > SWIPE
     wheel.time = timeStamp
     if (deltaY * wheel.way < 0 || (wheel.done && rested)) {
@@ -158,9 +159,9 @@ export function createControls(
       wheel.done = false
     }
     wheel.way += deltaMode ? deltaY * LINE : deltaY
-    // No new step until the running change is half done
-    const changes = globals.view_change_left * 2 > globals.transition_pictures
-    if (wheel.done || changes || Math.abs(wheel.way) < NOTCH) return
+    // Until the running change is half done nothing counts but the direction
+    if (globals.view_change_left * 2 > globals.transition_pictures) wheel.way = Math.sign(deltaY)
+    if (wheel.done || Math.abs(wheel.way) < NOTCH) return
     waiting.push(() => game.action(deltaY < 0 ? NEARER : HIGHER))
     wheel.done = true
   })
