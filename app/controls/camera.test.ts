@@ -26,7 +26,7 @@ function pretend() {
     camera_shake_heading: 0,
     vconfig_index_start: 0,
   }
-  const person = { x: 0, y: 0, flags2: 0 }
+  const person = { x: 0, y: 0, velocity_x: 83, velocity_y: 0, flags2: 0 }
   const state = { portrait_person: 7, camera_follows: 0 }
   const records: Record<string, object> = {
     vconfig_struct: {
@@ -106,6 +106,21 @@ const even = (all: { speed: number }[], wanted: number) => {
   for (const { speed } of all) assert.ok(Math.abs(speed - wanted) < 1e-6, `${speed}, not ${wanted}`)
 }
 
+/**
+ * A walking person and the original's camera behind him. It counts pictures since the turn,
+ * 12 turns to 40 pictures, and knows only the last step of the turn.
+ */
+function follow({ player, person, state }: Pretended, steps: number) {
+  let since = 0
+  return (_: number, turn: boolean) => {
+    if (turn) person.x = (person.x + 83 * steps) & (WORLD - 1)
+    since = turn ? 0 : since + 1
+    if (state.camera_follows) {
+      player.camera_x = person.x - 83 + Math.trunc((83 * 12 * since) / 40)
+    }
+  }
+}
+
 for (const lengths of RATES) {
   const name = `with pictures of ${lengths.map(length => length.toFixed(1)).join(', ')} ms`
 
@@ -162,22 +177,37 @@ for (const lengths of RATES) {
     )
   })
 
-  test(`a followed person stands still in the picture, ${name}`, () => {
-    const world = pretend()
-    const { player, person, state } = world
-    state.camera_follows = 1
-    person.x = 65_000
-    let since = 0
-    const shown = show(world, lengths, (_, turn) => {
-      if (turn) person.x = (person.x + 83) & (WORLD - 1)
-      since = turn ? 0 : since + 1
-      // The original counts pictures since the turn, 12 turns to 40 pictures
-      player.camera_x = person.x - 83 + Math.trunc((83 * 12 * since) / 40)
+  // The game speed: so many steps of 83 units in a turn
+  for (const steps of [1, 2, 3, 4, 5]) {
+    test(`a followed person stands still in the picture, ${steps} steps, ${name}`, () => {
+      const world = pretend()
+      world.person.x = 65_000
+      world.state.camera_follows = 1
+      const shown = show(world, lengths, follow(world, steps))
+      even(
+        speeds(shown, ({ x }) => x).filter(({ time }) => time > 1800),
+        steps
+      )
     })
-    even(
-      speeds(shown, ({ x }) => x),
-      83 / 83
-    )
+  }
+}
+
+for (const steps of [1, 2, 3, 4, 5]) {
+  test(`nothing jumps when following begins and ends, ${steps} steps`, () => {
+    const world = pretend()
+    const walk = follow(world, steps)
+    const shown = show(world, [1000 / 144], (tick, turn) => {
+      world.state.camera_follows = Number(tick >= 30 && tick < 60)
+      // The original comes nearer by at most this much per tick
+      const before = world.player.camera_x
+      walk(tick, turn)
+      if (!world.state.camera_follows) return
+      const way = near(world.player.camera_x - before)
+      world.player.camera_x = before + Math.min(192 * steps, way)
+    })
+    // The camera has to catch up, but not faster than the original, and it slides from there
+    const fastest = Math.max(...speeds(shown, ({ x }) => x).map(({ speed }) => Math.abs(speed)))
+    assert.ok(fastest < (192 * steps) / 25 + steps, `${fastest} units per millisecond`)
   })
 }
 
