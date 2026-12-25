@@ -3,7 +3,7 @@ import hashlib
 import struct
 
 from host import Original
-from names import address, offset, place, size, value
+from names import FUNCTION, address, offset, place, size, value
 
 STATE = address('game_state')
 STATE_SIZE = size('game_state')
@@ -28,12 +28,14 @@ HARDWARE = (
     0x458B00,  # network services
     0x429BA0,  # drawing surfaces
     0x4FCA00,  # mouse cursor
+    0x4B6320,  # colours of a landscape, for the card
 )
 
 
 class Mission:
-    def __init__(self, game, number, started=None):
-        """`started` is called with the emulator when the program is ready to load a mission."""
+    def __init__(self, game, number, started=None, campaign=False):
+        """`started` is called with the emulator when the program is ready to load a mission.
+        `campaign`: begin a campaign and start the mission from the star map, not from the menu."""
         self.o = o = Original(game)
         o.call(o.entry, until=0x4A4450)
         for function in HARDWARE:
@@ -42,10 +44,33 @@ class Mission:
         o.run(0x4A4450, 0x4A4586)  # the program's own startup, up to its main loop
         if started:
             started(o)
-        o.set_u16(MISSION, number)
-        o.call(0x410D00)           # start a single-player mission
-        o.call(0x429C70)           # its models, sprites and palettes
-        o.call(0x4BD230)           # water waves and land textures
+        for name in ('frames_last_second', 'frame_rate_without_limit'):
+            o.set_u32(address(name), 40)  # measured while the menu is open
+        if campaign:
+            for name in ('play_video', 'blank_screen'):
+                o.skip(FUNCTION[name])
+            o.call(FUNCTION['start_campaign'])
+        self.start(number, campaign)
+
+    def start(self, number, campaign=False):
+        """Start a mission, also after another one."""
+        o = self.o
+        if campaign:
+            o.call(FUNCTION['start_campaign_level'], number)
+            o.call(FUNCTION['set_interface_state_2_3'], 2)
+        else:
+            o.set_u16(MISSION, number)
+            o.call(FUNCTION['start_single_level'])
+        # What its first picture does, before it draws (004a4960)
+        o.call(FUNCTION['release_frame_limit'], 0xFF)
+        o.call(FUNCTION['set_interface_state_3_1'])
+        o.call(FUNCTION['load_landscape_colors'])
+        o.call(FUNCTION['load_tiled_landscape'])
+        o.call(FUNCTION['apply_view_preset'])
+        o.call(FUNCTION['set_interface_state_3'], 3)
+        o.call(FUNCTION['set_draw_mode'], o.u16(address('draw_mode')), 0)
+        o.call(FUNCTION['queue_order_packet'])
+        o.call(FUNCTION['clear_staged_packets'])
 
     @property
     def turn(self): return self.o.u32(TURN)

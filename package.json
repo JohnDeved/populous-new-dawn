@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node tools/types.ts && vite",
+    "dev": "node tools/types.ts && node tools/pack.ts && vite",
     "build": "vite build",
     "preview": "vite preview",
     "format": "oxfmt",

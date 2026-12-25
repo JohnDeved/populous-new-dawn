@@ -1,11 +1,13 @@
-import { createReadStream, readdirSync, statSync } from 'node:fs'
+import { cpSync, createReadStream, readdirSync, statSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
+/** Folders with what the page needs to play: the built rules and the packed files of the game. */
+const NEEDED = { '/rules/': 'original/out/wasm', '/packs/': 'packs' }
 /** Folders outside the app that the page reads while we work on it. */
 const FOLDERS = {
-  '/rules/': 'original/out/wasm',
+  ...NEEDED,
   '/game/': '.tools/game',
   '/reference/': '.tools/reference',
 }
@@ -37,6 +39,22 @@ function localFiles(): Plugin {
   }
 }
 
+/** `vite build --mode game` puts rules and packs into the build, so that it can be played. */
+function gameFiles(): Plugin {
+  return {
+    name: 'game files',
+    apply: (_, { command, mode }) => command === 'build' && mode === 'game',
+    writeBundle({ dir }) {
+      for (const [path, folder] of Object.entries(NEEDED)) {
+        for (const name of readdirSync(folder)) {
+          const file = join(folder, name)
+          if (statSync(file).isFile()) cpSync(file, join(dir!, path, name))
+        }
+      }
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), localFiles()],
+  plugins: [react(), localFiles(), gameFiles()],
 })

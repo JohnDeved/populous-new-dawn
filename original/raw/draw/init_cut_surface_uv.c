@@ -1,0 +1,23 @@
+#include "../original.h"
+
+// 0040cde0
+/* UV of the cut faces of unfinished buildings: the full tile */
+
+void init_cut_surface_uv(undefined4 *param_1)
+
+{
+  int iVar1;
+  int iVar2;
+
+  iVar1 = bl320_sprite_width_1 * 0x10000 + -2;
+  iVar2 = bl320_sprite_width * 0x10000 + -2;
+  *param_1 = 0;
+  param_1[2] = iVar1;
+  param_1[4] = iVar1;
+  param_1[5] = iVar2;
+  param_1[7] = iVar2;
+  param_1[1] = 0;
+  param_1[3] = 0;
+  param_1[6] = 0;
+  return;
+}
