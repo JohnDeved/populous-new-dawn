@@ -32,6 +32,9 @@ import { View } from './view.ts'
  */
 const LAYERS = [objects, sky, land, sprites, models, shadows, spells, overlays, sorted, globe, map]
 
+/** The round map stands here in the original. */
+const MAP_AT = { x: 0, y: 0, width: 100, height: 96 }
+
 /** Everything drawn with Three.js. */
 export async function createPicture(
   game: Game,
@@ -66,6 +69,7 @@ export async function createPicture(
       exact,
       view: new View(exact),
       disc: new Disc(exact),
+      mapAt: MAP_AT,
       colours,
       ground: new Ground(game, files),
       banks,
@@ -115,7 +119,7 @@ export async function createPicture(
   }
 
   await build()
-  return {
+  const picture: Picture = {
     mission,
     tick: tick => layers.forEach(layer => layer.tick?.(tick)),
     turn() {
@@ -127,6 +131,7 @@ export async function createPicture(
       const { renderer, view, ground, scene } = stage
       fit(renderer, moment.screen)
       clear(stage)
+      stage.mapAt = picture.mapAt ?? MAP_AT
       view.look(moment, exact ? matrixOf(game) : undefined)
       ground.part.value = moment.turnPart
       panelModels?.flush()
@@ -135,10 +140,6 @@ export async function createPicture(
       renderer.render(scene, camera)
     },
     project(x, y, height) {
-      if (stage && camera.layers.isEnabled(ON_GLOBE)) {
-        const { disc } = stage
-        return disc.shows(x, y) ? { ...disc.locate(x, y) } : undefined
-      }
       const view = stage?.view
       return view?.locate(x, y, height) ? { x: view.found.x, y: view.found.y } : undefined
     },
@@ -146,6 +147,7 @@ export async function createPicture(
     heard: { all: 0, sea: 0, low: 0, high: 0, trees: false, shield: false, weak: [] },
     drawModel: (...given) => panelModels?.add(...given),
   }
+  return picture
 }
 
 /** The camera's rotation starts the record of the tribe. */

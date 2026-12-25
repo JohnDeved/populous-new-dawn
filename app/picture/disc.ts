@@ -91,18 +91,7 @@ export class Disc {
     found.y = centre.y - (1 - flat) * above - (flat * up * cell) / CELL
     return found
   }
-
-  /** The point of the map at this place of the screen. The original has none while it is not round. */
-  ground(x: number, y: number): { x: number; y: number } | undefined {
-    const right = (x - this.centre.x) / RADIUS
-    const above = (this.centre.y - y) / RADIUS
-    const rest = 1 - right * right - above * above
-    if (rest < 0 || this.flat) return undefined
-    const size = (EDGE * CELL) / (1 + Math.sqrt(rest))
-    return { x: wrap(this.x + right * size), y: wrap(this.y + above * size) }
-  }
 }
 
-const wrap = (place: number) => place - 65536 * Math.floor(place / 65536)
 /** The short way around the world. */
-const way = (distance: number) => wrap(distance + 32768) - 32768
+const way = (distance: number) => distance - 65536 * Math.floor(distance / 65536 + 0.5)

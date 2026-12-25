@@ -3,8 +3,8 @@ import type { Moment } from '../parts.ts'
 import { type Banks, EFFECTS, offsets } from './banks.ts'
 import type { Colours } from './colours.ts'
 import { type Disc, RADIUS } from './disc.ts'
-import { ALPHA, type Flat, PICTURE, SHAPE } from './flat.ts'
-import type { Things } from './objects.ts'
+import { ALPHA, type Flat, PICTURE, rgb, SHAPE } from './flat.ts'
+import { Moving } from './moving.ts'
 import type { Stage } from './stage.ts'
 import { twice } from './twice.ts'
 
@@ -37,14 +37,12 @@ const NOTHING = 0x650
 /** Kinds of marks, in the order in which they are painted. */
 const [SITES, TREES, CREATURES, PEOPLE, DOTS, BLASTS, TRAILS, FIGHTS] = [0, 1, 2, 3, 4, 5, 6, 7]
 const KINDS = 8
-/** Numbers of the colours white, dark, green, grey and dark grey in `global_palette_indexes`. */
+/** Numbers of colours in `global_palette_indexes`. */
 const [DARK, GREEN, GREY, DARK_GREY] = [1, 3, 9, 10]
 /** `cell.first_object`, `cell.building`; colour and size of a blast ring; ids are smaller. */
 const [FIRST_OBJECT, CELL_BUILDING, BLAST_COLOUR, BLAST_SIZE, IDS] = [6, 8, 0x68, 0x6c, 2000]
 /** Bytes of a `draw_type`. Values of `palette`: up to here the normal one, then tints up to here. */
 const [DRAW_TYPE, PLAIN_PALETTE, MOST_TINTS] = [11, -16, 15]
-/** An object this far from its shown place has just come there. */
-const JUMP = 1024
 /** Buildings by model. Huts have one for each number of people inside. */
 const BUILDINGS: Record<number, number> = {
   1: 0x86,
@@ -86,7 +84,7 @@ export class Marks {
   private readonly game: Game
   private readonly banks: Banks
   private readonly colours: Colours
-  private readonly things: Things
+  private readonly moving: Moving
   private readonly disc: Disc
   private readonly flat: Flat
   private readonly exact: boolean
@@ -119,7 +117,7 @@ export class Marks {
     this.game = game
     this.banks = stage.banks
     this.colours = stage.colours
-    this.things = stage.things
+    this.moving = new Moving(stage)
     this.exact = stage.exact
     this.disc = stage.disc
     this.flat = flat
@@ -362,19 +360,11 @@ export class Marks {
     this.top[i] = y
   }
 
-  /** Where an object is shown between two turns. The original does not blend here. */
   private locate(object: number): void {
-    const { at, things } = this
-    const { data } = this.game.rules
-    this.x = data.getUint16(object + at.x, true)
-    this.y = data.getUint16(object + at.y, true)
-    if (this.exact) return
-    things.locate(data.getUint16(object + at.id, true), this.turnPart, false)
-    const x = way(things.shownX - this.x)
-    const y = way(things.shownY - this.y)
-    if (Math.abs(x) > JUMP || Math.abs(y) > JUMP) return
-    this.x += x
-    this.y += y
+    const { moving } = this
+    moving.locate(object, this.turnPart)
+    this.x = moving.x
+    this.y = moving.y
   }
 
   /** Buildings, vehicles and Stone Heads. Toward the edge they shrink to half their size. */
@@ -633,12 +623,11 @@ export class Marks {
     return rules.bytes[object + this.at.class] ? object : 0
   }
 
-  /** A number of the palette as 0xrrggbb. */
   private colour(number: number): number {
-    const pixel = this.colours.pixels[number]!
-    return ((pixel & 255) << 16) | (pixel & 0xff00) | ((pixel >> 16) & 255)
+    return rgb(this.colours, number)
   }
 
+  /** One of the colours that every landscape has, such as DARK. */
   private basic(name: number): number {
     const { rules } = this.game
     return this.colour(rules.bytes[rules.address('global_palette_indexes') + name]!)
@@ -658,5 +647,3 @@ export class Marks {
 
 const opacityOf = (tint: number) => ((tint & 15) * 16) / 255
 const same = (value: number) => value
-/** The short way around the world. */
-const way = (distance: number) => distance - 65536 * Math.round(distance / 65536)

@@ -1,6 +1,6 @@
 import type { Scene, WebGPURenderer } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
-import type { Files } from '../parts.ts'
+import type { Files, Picture } from '../parts.ts'
 import type { Banks } from './banks.ts'
 import type { Colours } from './colours.ts'
 import type { Disc } from './disc.ts'
@@ -24,6 +24,8 @@ export interface Stage {
   view: View
   /** The same for the world view. */
   disc: Disc
+  /** Place of the round map, see `Picture`. */
+  mapAt: NonNullable<Picture['mapAt']>
   colours: Colours
   ground: Ground
   /** Pictures, models and tiles of the original. */
