@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type { Game } from '../../game/game.ts'
+import { wrap } from './fonts.ts'
+import type { Item } from './items.ts'
+import { paint } from './paint.ts'
+import { readPicturesFrom } from './pictures.ts'
+
+/** A picture file with pictures of one colour each. */
+function pictureFile(sizes: [width: number, height: number, value: number][]): Uint8Array {
+  const rows = sizes.map(([width, height, value]) =>
+    Array.from({ length: height }, () =>
+      width ? [width, ...Array(width).fill(value), 0] : [0]
+    ).flat()
+  )
+  const file = new DataView(new ArrayBuffer(8 + 8 * sizes.length + rows.flat().length))
+  file.setUint32(4, sizes.length, true)
+  let at = 8 + 8 * sizes.length
+  sizes.forEach(([width, height], i) => {
+    file.setUint16(8 + 8 * i, width, true)
+    file.setUint16(10 + 8 * i, height, true)
+    file.setUint32(12 + 8 * i, at, true)
+    for (const byte of rows[i]!) file.setUint8(at++, byte)
+  })
+  return new Uint8Array(file.buffer)
+}
+
+/** Letters 10 wide, the space 8, as in the font of the message box. */
+const font = pictureFile(
+  Array.from({ length: 96 }, (_, i) => [i ? 10 : 8, 19, 1] as [number, number, number])
+)
+const frames = pictureFile([
+  [0, 0, 0],
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [4, 4, n] as [number, number, number]),
+])
+readPicturesFrom(path => (path.includes('f00t') ? font : frames))
+
+/** Colour n of the palette is n, n, n. */
+const game = {
+  rules: { bytes: Uint8Array.from({ length: 1024 }, (_, i) => i >> 2) },
+  globals: { system_palette_mem: 0, al0_mem: 0 },
+} as unknown as Game
+
+test('a word fits only if the space behind it begins inside the limit', () => {
+  assert.deepEqual(wrap('f00t3-0', 'aaa bbb ccc', 69), ['aaa bbb', 'ccc'])
+  assert.deepEqual(wrap('f00t3-0', 'aaa bbb ccc', 68), ['aaa', 'bbb ccc'])
+})
+
+test('a line ends behind a comma without a space, and in the middle of a long word', () => {
+  assert.deepEqual(wrap('f00t3-0', 'aaa,bbbbb', 50), ['aaa,', 'bbbbb'])
+  assert.deepEqual(wrap('f00t3-0', 'aaaaaaa', 31), ['aaaa', 'aaa'])
+  assert.deepEqual(wrap('f00t3-0', '', 30), [''])
+})
+
+const row = (items: Item[], y: number, width: number) => {
+  const { pixels } = paint(game, items, { x: 0, y, width, height: 1 })
+  return Array.from({ length: width }, (_, x) => [pixels[4 * x], pixels[4 * x + 3]])
+}
+
+test('a frame repeats its sides between the corners', () => {
+  const pictures = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+  const items: Item[] = [
+    { kind: 'window', file: 'hfx0-0', pictures, x: 0, y: 0, width: 14, height: 12 },
+  ]
+  const values = (y: number) =>
+    row(items, y, 14)
+      .map(([value]) => value)
+      .join('')
+  assert.equal(values(0), '11112222223333')
+  assert.equal(values(5), '44445555556666')
+  assert.equal(values(11), '77778888889999')
+})
+
+test('each item is glass of its own', () => {
+  const half = { opacity: 0.5, x: 0, y: 0, width: 2, height: 1, kind: 'area' as const }
+  const items: Item[] = [
+    { ...half, colour: '#c8c8c8', opacity: 1, width: 1 },
+    { ...half, colour: '#646464' },
+    { ...half, colour: '#000000' },
+  ]
+  assert.deepEqual(row(items, 0, 3), [
+    [75, 255],
+    [33, 192],
+    [0, 0],
+  ])
+})
