@@ -18,3 +18,10 @@ canvas,
 #interface {
   pointer-events: none;
 }
+
+#message {
+  position: fixed;
+  inset: 40% 0 auto;
+  text-align: center;
+  background: #000;
+}

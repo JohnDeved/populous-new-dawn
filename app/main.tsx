@@ -1,9 +1,11 @@
 import { Clock, LONGEST, SHOW_TURN } from '../game/clock.ts'
 import { Game, type Program } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
+import { NO_PANEL } from '../game/input.ts'
 import { CameraMan } from './controls/camera.ts'
 import { createControls } from './controls/controls.ts'
 import { createNumbers } from './controls/numbers.ts'
+import { createMissions } from './developer/missions.ts'
 import { showScenes } from './developer/scenes.tsx'
 import { createState } from './developer/state.ts'
 import { createFiles } from './files/files.ts'
@@ -13,24 +15,30 @@ import { createPicture } from './picture/picture.ts'
 import { screenOf } from './screen.ts'
 import { createSound } from './sound/sound.ts'
 
-/** Bit of `session_flags`: the control panel is gone. */
-const NO_PANEL = 4
 /** What the screens besides a mission need, by `interface_state`: menus, star map, credits. */
 const SCREENS: Record<number, string[]> = { 7: ['menu'], 10: ['menu', 'star map'], 12: ['menu'] }
 
 const address = new URLSearchParams(location.search)
-const canvas = document.querySelector('canvas')!
 const root = document.getElementById('interface')!
 
+/** A file next to the page. Only names with a hash stay the same for good. */
 async function fetched(path: string): Promise<Response> {
-  const response = await fetch(`${import.meta.env.BASE_URL}${path}`)
-  if (!response.ok) throw new Error(`${path}: ${response.status}`)
-  return response
+  const cache = path.endsWith('.pack') ? 'default' : 'no-cache'
+  let problem: unknown
+  try {
+    const response = await fetch(`${import.meta.env.BASE_URL}${path}`, { cache })
+    if (response.ok) return response
+    problem = response.status
+  } catch (error) {
+    problem = error
+  }
+  throw new Error(`${path} could not be loaded: ${problem}`)
 }
 
 async function loadProgram(): Promise<Program> {
   const [module, description] = await Promise.all([
-    WebAssembly.compileStreaming(fetched('rules/rules.wasm')),
+    // Compiling while it comes would need a host that knows its type
+    fetched('rules/rules.wasm').then(async file => WebAssembly.compile(await file.arrayBuffer())),
     fetched('rules/rules.json').then(file => file.json()),
   ])
   return { module, description }
@@ -43,12 +51,30 @@ async function loadScene(name: string) {
   return readImage(new Uint8Array(await new Response(unpacked).arrayBuffer()))
 }
 
+const message = document.getElementById('message')!
+
+/** Says why nothing goes on. */
+function fail(error: unknown): void {
+  message.textContent = String(error)
+  console.error(error)
+}
+
 async function start() {
   const files = createFiles(name => fetched(`packs/${name}`))
+  const scene = address.get('scene')
+  const first = Number(address.get('mission') ?? (address.has('missions') ? 0 : 1))
+  // All at once. An error comes up where the files are needed
+  if (first && !scene) files.load('core', `mission ${first}`).catch(() => {})
+
   const game = new Game(await loadProgram(), { readFile: files.read })
   // For comparing with the original, see app/docs/picture.md
   const look = { exact: address.has('exact'), webgl: address.has('webgl') }
-  const picture = await createPicture(game, files, canvas, look)
+  const picture = await createPicture(game, files, document.querySelector('canvas')!, look).catch(
+    (error: unknown) => {
+      if (document.createElement('canvas').getContext('webgl2')) throw error
+      throw new Error('This browser has neither WebGPU nor WebGL 2, or they are switched off')
+    }
+  )
   const interfaces = createInterface(game, files, root, picture.project)
   const camera = new CameraMan(game)
   const controls = createControls(game, picture, interfaces, camera)
@@ -56,66 +82,118 @@ async function start() {
   const parts: Part[] = [picture, interfaces, controls, sound]
   if (address.has('state')) parts.push(createState(game))
   if (address.has('numbers')) parts.push(createNumbers())
-  // For the console, and for the browser runs of the judge
-  Object.assign(globalThis, { game, picture, camera })
 
-  const scene = address.get('scene')
-  if (scene) {
-    const { image, milliseconds } = await loadScene(scene)
+  let clock = new Clock()
+  /** A mission or a scene stands in memory, and all parts know it. */
+  let ready = false
+  let booted = false
+  /** Counts the wishes for a mission: only the newest one is carried out. */
+  let wishes = 0
+  let busy = Promise.resolve()
+
+  async function enter() {
+    await Promise.all(parts.map(part => part.mission?.()))
+    game.events.tell('mission')
+    clock = new Clock()
+  }
+
+  /** Starts a mission in place of the one that runs, or the same one again. */
+  function play(mission: number, how: 'campaign' | 'single' = 'single'): Promise<void> {
+    const wish = ++wishes
+    ready = false
+    message.textContent = ''
+    missions.show(address.has('missions'))
+    // One after the other, because the parts need time to take a mission over
+    busy = busy.then(async () => {
+      if (wish !== wishes) return
+      await files.load('core', `mission ${mission}`)
+      if (!booted) game.boot()
+      booted = true
+      game.start(mission, how)
+      await enter()
+      again = () => play(mission, how)
+      ready = wish === wishes
+    })
+    busy = busy.catch(fail)
+    return busy
+  }
+  let again: (() => void) | undefined
+  game.events.on('restart_level', () => again?.())
+  const missions = createMissions(play)
+  missions.show(address.has('missions'))
+
+  /** A scene stands still, unless `&run` is in the address. */
+  const standing = scene !== null && !address.has('run')
+  /** `&part=0.4` shows people that far on the way of the last turn, as in the original's picture. */
+  const still = { tickPart: 1, turnPart: Number(address.get('part') ?? 1) }
+
+  async function show(name: string) {
+    const { image, milliseconds } = await loadScene(name)
     game.restore(image)
     game.milliseconds = milliseconds
     const packs = SCREENS[game.read('interface_state')] ?? [`mission ${game.read('level_number')}`]
     await files.load('core', ...packs)
-  } else {
-    const mission = Number(address.get('mission') ?? 1)
-    await files.load('core', `mission ${mission}`)
-    game.boot()
-    game.start(mission, 'single')
+    await enter()
+    ready = true
   }
-  await Promise.all(parts.map(part => part.mission?.()))
-  /**
-   * A scene stands still, unless `&run` is in the address. `&part=0.4` shows people that far on
-   * the way of the last turn, where the original had them in its picture.
-   */
-  const standing = scene !== null && !address.has('run')
-  const still = { tickPart: 1, turnPart: Number(address.get('part') ?? 1) }
 
-  const clock = new Clock()
-  let last = performance.now()
-  const draw = (now: number) => {
-    requestAnimationFrame(draw)
-    const dt = Math.min(now - last, LONGEST) / 1000
-    last = now
-    controls.move(dt)
-    if (!standing) {
-      for (const due of clock.advance(now, () => game.tickLength)) {
-        if (due === SHOW_TURN) {
-          for (const part of parts) part.turn?.()
-          continue
-        }
-        camera.before()
-        game.tick({ turn: due.turn, controls: () => controls.deliver() })
-        camera.after()
-        for (const part of parts) part.tick?.(due)
+  function run(now: number) {
+    for (const due of clock.advance(now, () => game.tickLength)) {
+      if (due === SHOW_TURN) {
+        for (const part of parts) part.turn?.()
+        continue
       }
+      camera.before()
+      game.tick({ turn: due.turn, controls: () => controls.deliver() })
+      camera.after()
+      for (const part of parts) part.tick?.(due)
+      if (game.left) {
+        // Until there are menus
+        ready = false
+        missions.show(true)
+      }
+      // Somebody can also have asked for another mission on the way
+      if (!ready) return
     }
-    const screen = screenOf(
-      { width: innerWidth, height: innerHeight, ratio: devicePixelRatio },
-      game.globals.session_flags & NO_PANEL ? { panel: 0 } : {}
-    )
-    const { tickPart, turnPart } = standing ? still : clock
-    const moment: Moment = { dt, tickPart, turnPart, camera: camera.at(tickPart, turnPart), screen }
-    for (const part of parts) part.draw?.(moment)
-    Reflect.set(globalThis, 'drawn', true)
   }
-  requestAnimationFrame(draw)
+
+  let last = performance.now()
+  function draw(now: number) {
+    const dt = Math.min(Math.max(now - last, 0), LONGEST) / 1000
+    last = now
+    if (ready) {
+      controls.move(dt)
+      if (!standing) run(now)
+    }
+    if (ready) {
+      const screen = screenOf(
+        { width: innerWidth, height: innerHeight, ratio: devicePixelRatio },
+        game.globals.session_flags & NO_PANEL ? { panel: 0 } : {}
+      )
+      const { tickPart, turnPart } = standing ? still : clock
+      const shown = camera.at(tickPart, turnPart)
+      const moment: Moment = { dt, tickPart, turnPart, camera: shown, screen }
+      for (const part of parts) part.draw?.(moment)
+      Reflect.set(globalThis, 'drawn', true)
+    }
+  }
+  function loop(now: number) {
+    requestAnimationFrame(loop)
+    try {
+      draw(now)
+    } catch (error) {
+      // What stands in memory may be broken, so this mission does not go on
+      ready = false
+      fail(error)
+    }
+  }
+
+  // For the console, and for the browser runs of the judge
+  Object.assign(globalThis, { game, picture, camera, play })
+  if (scene) await show(scene)
+  else if (first) await play(first)
+  requestAnimationFrame(loop)
 }
 
-if (address.has('viewer')) {
-  showScenes()
-} else {
-  start().catch((error: unknown) => {
-    root.textContent = String(error)
-    throw error
-  })
-}
+if (address.has('viewer')) showScenes()
+else start().catch(fail)
