@@ -188,13 +188,14 @@ export class GlobeLand {
       .add(place.x.add(place.y).mul(0.4))
       .toVar()
     const shine = sun.mul(sun)
+    // Its bright edge and the darkest light behind it are for the round globe. While it opens they
+    // meet land, and the original lights only corners there, 4 cells apart. So nothing sharp shows
+    const beyond = this.exact ? step(LIT, far) : smoothstep(LIT, DARK, far)
+    const edge = this.exact ? 1 : clamp(this.flat.mul(6).oneMinus(), 0, 1)
     const light = max(sun.mul(0.4), -0.2)
-      .add(max(min(far, LIT).sub(0.9).mul(2), 0))
+      .add(max(min(far, LIT).sub(0.9).mul(2), 0).mul(edge))
       .add(shine.mul(shine).mul(0.2))
       .add(0.4)
-    // While it opens, land beyond the round globe has the darkest light. The original's change
-    // from one corner to the next
-    const beyond = this.exact ? step(LIT, far) : smoothstep(LIT, DARK, far)
     return mix(mix(clamp(light.mul(64), 20, 63), 20, beyond), 32, this.flat).mul(8)
   }
 }
