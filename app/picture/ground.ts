@@ -2,7 +2,7 @@
  * What the shaders know about the ground: the corners of all cells, now and one turn ago.
  * A copy of the game's memory, made once per turn.
  */
-import { floor, int, ivec2, mix, mod, textureLoad, uniform } from 'three/tsl'
+import { floor, int, ivec2, mix, mod, textureLoad, uniform, vec2 } from 'three/tsl'
 import { DataTexture, FloatType, type Node, RGBAFormat } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
 import type { Files } from '../parts.ts'
@@ -114,12 +114,11 @@ export class Ground {
     // The original counts in steps of two units, and rounds the way along each side down
     const u = (Math.floor(x / 2) & 255) / 256
     const v = (Math.floor(y / 2) & 255) / 256
-    const cells = this.cells.image.data as Float32Array
     const here = this.level(column, row)
     const across = this.level(column + 1, row + 1)
     const right = this.level(column + 1, row)
     const below = this.level(column, row + 1)
-    if (cells[placeOf(column, row)]! & BIT.crossed) {
+    if (this.bitsAt(column, row) & BIT.crossed) {
       return u + v < 1
         ? here + Math.floor((right - here) * u) + Math.floor((below - here) * v)
         : across + Math.floor((below - across) * (1 - u)) + Math.floor((right - across) * (1 - v))
@@ -129,8 +128,13 @@ export class Ground {
       : here + Math.floor((below - here) * v) + Math.floor((across - below) * u)
   }
 
+  /** Bits of a cell, see BIT. */
+  bitsAt(column: number, row: number): number {
+    return (this.cells.image.data as Float32Array)[placeOf(column, row)]!
+  }
+
   /** Height of a corner as shown, without waves. */
-  private level(column: number, row: number): number {
+  level(column: number, row: number): number {
     const cells = this.cells.image.data as Float32Array
     const at = placeOf(column, row)
     return cells[at + 2]! + (cells[at + 1]! - cells[at + 2]!) * this.part.value
@@ -142,9 +146,10 @@ export class Ground {
     return mix(both.zw, both.xy, this.part)
   }
 
-  /** x: bits, see BIT. y: height without waves. */
-  cell(place: Node<'vec2'>): Node<'vec4'> {
-    return this.read(this.cells, place)
+  /** x: bits, see BIT. y: height as shown, without waves. */
+  cell(place: Node<'vec2'>): Node<'vec2'> {
+    const cell = this.read(this.cells, place).toVar()
+    return vec2(cell.x, mix(cell.z, cell.y, this.part))
   }
 
   private read(from: DataTexture, place: Node<'vec2'>): Node<'vec4'> {
