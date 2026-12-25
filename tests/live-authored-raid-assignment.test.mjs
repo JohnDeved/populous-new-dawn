@@ -21,10 +21,12 @@ test('authored Mission 6 raid stamps its own recruits, then dispatch releases on
   assert.equal(w.turn, 7797)
   const ai = w.campaignAIs[3]
   const task = ai.tasks[0]
-  // Supplied: the raid now starts in the first slot. Move it to the second before
-  // recruitment so a constant owner of 1 cannot pass.
+  // Supplied: the raid now starts in the first slot. Move it to the second, with its
+  // selection lock, before the ownership stamp so a constant owner of 1 cannot pass.
   ai.tasks[0] = ai.tasks[1]
   ai.tasks[1] = task
+  assert.equal(ai.selectionOwner, 0)
+  ai.selectionOwner = 1
   assert.deepEqual([task.flags & 1, task.type, task.phase], [1, 20, 3])
   assert.ok(recruits.every(id => order(byId(w,id)) === 0))
   for (let i = 0; i < 2; i++) tick(w, 1/12)
