@@ -34,7 +34,7 @@ test('Mission 15 admits a Boat worker one visit before setting support and the d
   const { w, worker } = await staff()
   const entry = worker.entry
   const p = entry.person
-  assert.equal(w.turn, 138)
+  assert.equal(w.turn, 140)
   assert.equal(p.substate, 10)
   assert.equal(entry.workshop, undefined)
   assert.equal(p.supportHeight, 0)
@@ -95,7 +95,11 @@ test('Mission 15 collects four loads with one worker, including a durable mid-tr
     assert.equal(house.timer, 0)
     if (p.cargo > cargo) {
       assert.equal(p.cargo - cargo, 100)
-      assert.equal(Math.round(target.logs * 100), stock < 2 ? 0 : Math.round(stock * 100) - 100)
+      // A trip takes exactly 100. Every 16th tree visit (0x4a6f40) also regrows
+      // the same tree; the second pickup shares that turn since #1059's RNG shift.
+      const regrown = target.counter & 15 ? 0 : target.growth
+      assert.equal(Math.round(target.logs * 100),
+        stock < 2 ? 0 : Math.round(stock * 100) - 100 + regrown)
       assert.equal(house.boatTimber, held)
       pickups.push(target.id)
     }
