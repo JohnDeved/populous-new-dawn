@@ -114,7 +114,7 @@ function connect(game: Game, under: () => Omit<Pointed, 'screen'> = () => ({})) 
   const controls = createControls(
     game,
     { pick: under } as unknown as Picture,
-    { at: () => undefined, press: () => false } as unknown as Interface,
+    { at: () => undefined } as unknown as Interface,
     camera
   )
   controls.mission!()
@@ -191,6 +191,32 @@ test('a click that the window loses is no order, and no key stays down', { skip 
   tick(false)
   assert.equal(rules.bytes[rules.address('keys_held') + 0xc8], 0)
   assert.deepEqual([order.command, player.selected_count], [0, 1])
+})
+
+test('Z, Y and the camera places go by the letter on a German keyboard', { skip }, async () => {
+  const game = await begin()
+  const { page, controls } = connect(game)
+  const actions: number[] = []
+  game.mod().hook('process_cmd', {
+    before: call => void (call.args[0] && actions.push(call.args[0])),
+  })
+  for (const [code, key] of [
+    ['KeyY', 'z'],
+    ['KeyZ', 'y'],
+    ['KeyX', 'x'],
+    ['KeyC', 'c'],
+    ['KeyV', 'v'],
+  ] as const) {
+    page.fire('keydown', { code, key })
+    page.fire('keyup', { code })
+    for (let i = 0; i < 3; i++) {
+      controls.move(0.025)
+      controls.aim()
+      game.tick({ controls: () => controls.deliver() })
+    }
+  }
+  // Y does nothing without a question
+  assert.deepEqual(actions, [0x22, 0x23, 0x24, 0x25])
 })
 
 test('keys and drags move the camera as far as the original', { skip }, async t => {

@@ -69,28 +69,37 @@ const WITH_CTRL = new Set(
 const [BY_LETTER, CHEAT] = [0x10, 2]
 /** `pointer_tool` while a text is typed. */
 const TYPES = 4
-/** Where the browser keeps the player's wish. */
+/** Where the browser keeps the player's wish. If it refuses, the wish lasts until the page closes. */
 const SETTING = 'original keys'
+/** `interface_state_3` while a mission runs. */
+const RUNNING = 3
 
 /** Which key of the original a key of the browser is, and which are down. */
 export class Keys {
   private readonly game: Game
   /** Scan codes by the place of the key. */
   private readonly down = new Map<string, number>()
-  /** Letters that do something. */
+  /** Small letters that do something. */
   private letters = new Set<string>()
+  private originals = false
 
   constructor(game: Game) {
     this.game = game
+    try {
+      this.originals = localStorage.getItem(SETTING) !== null
+    } catch {}
   }
 
   /** W, A, S, D, Q and E are what they were in the original, and do not move the camera. */
   get original(): boolean {
-    return localStorage.getItem(SETTING) !== null
+    return this.originals
   }
   set original(wanted: boolean) {
-    if (wanted) localStorage.setItem(SETTING, 'yes')
-    else localStorage.removeItem(SETTING)
+    this.originals = wanted
+    try {
+      if (wanted) localStorage.setItem(SETTING, 'yes')
+      else localStorage.removeItem(SETTING)
+    } catch {}
   }
 
   /** The table lies in memory once a mission does. */
@@ -100,7 +109,7 @@ export class Keys {
     this.letters = new Set(
       rows
         .filter(({ events, gate }) => events & BY_LETTER && !(gate & CHEAT))
-        .map(({ key }) => String.fromCharCode(key))
+        .map(({ key }) => String.fromCharCode(key).toLowerCase())
     )
   }
 
@@ -122,8 +131,8 @@ export class Keys {
 
   /** Whether the browser must not use this key. */
   takes({ code: place, ctrlKey, altKey }: KeyboardEvent): boolean {
-    // Tab would leave the page
-    if (place === 'Tab') return true
+    // Tab would leave the page. Without a mission it goes through the buttons there
+    if (place === 'Tab') return this.game.globals.interface_state_3 === RUNNING
     const code = this.down.get(place)
     return code !== undefined && (!(ctrlKey || altKey) || WITH_CTRL.has(code))
   }

@@ -12,11 +12,13 @@ const [LEFT, MIDDLE, RIGHT] = [0, 1, 2]
 const [UP, FORWARD, HELD] = [0xc8, 1, 1000]
 const [LOCKED, OFF_MAP] = [0x10000000, 300]
 
+/** As they stand in the original's table. */
+const LETTERS = 'p-+ynmbdsg123456hlZXCV '
 const row = (key: string) => ({ key: key.charCodeAt(0), events: 0x11, gate: 0 })
 
 /** A page, and as much of the rules as the controls touch. */
-function pretend(size = { width: 640, height: 480 }) {
-  const page = pretendPage()
+function pretend(size = { width: 640, height: 480 }, refuses = false) {
+  const page = pretendPage(refuses)
   Object.assign(globalThis, { innerWidth: size.width, innerHeight: size.height })
   const globals = {
     level_flags_1: 0,
@@ -25,6 +27,8 @@ function pretend(size = { width: 640, height: 480 }) {
     view_change_left: 0,
     transition_pictures: 30,
     camera_drag: 0,
+    session_flags: 0,
+    interface_state_3: 3,
   }
   const hooks: Record<string, (call: object) => void> = {}
   const told: Record<string, (...given: number[]) => void> = {}
@@ -44,16 +48,20 @@ function pretend(size = { width: 640, height: 480 }) {
           hooks.merge_camera_input!({ args: [2, FORWARD] })
         }
         if (name === 'forget_input') heard.push('forget')
-        return 0
+        if (name === 'click_spell_button') heard.push('spell')
+        // There is a button, and a shot
+        return { spell_button: 1, spell_button_state: 3 }[name] ?? 0
       },
     },
-    list: () => [...'sdzxcvhy'].map(row),
+    list: () => [...LETTERS].map(row),
     point: ({ screen }: { screen: { x: number; y: number } }) => heard.push([screen.x, screen.y]),
     action: (number: number) => heard.push(`action ${number}`),
     key: (code: number, down: boolean) =>
       heard.push(`${code.toString(16)} ${down ? 'down' : 'up'}`),
-    mouse: (code: number, down: boolean) =>
-      heard.push(`${code.toString(16)} ${down ? 'down' : 'up'}`),
+    mouse(code: number, down: boolean) {
+      bytes[HELD + code] = Number(down)
+      heard.push(`${code.toString(16)} ${down ? 'down' : 'up'}`)
+    },
   }
   const moves: number[][] = []
   const controls = createControls(
@@ -61,7 +69,6 @@ function pretend(size = { width: 640, height: 480 }) {
     { pick: () => ({}) } as unknown as Picture,
     {
       at: (x: number) => (x < 100 ? 'panel' : undefined),
-      press: () => false,
     } as unknown as Interface,
     {
       mission: () => {},
@@ -129,7 +136,12 @@ test('keys go by letter, those that move by place', () => {
   assert.equal(heard('KeyR', 'r'), '20')
   // German: Z and Y have changed places, and + stands elsewhere
   assert.equal(heard('KeyY', 'z'), '2c')
+  assert.equal(heard('KeyZ', 'y'), '15')
   assert.equal(heard('BracketRight', '+'), 'd')
+  // Dvorak
+  assert.equal(heard('KeyB', 'x'), '2d')
+  assert.equal(heard('KeyI', 'c'), '2e')
+  assert.equal(heard('Period', 'v'), '2f')
   // French: Z lies where W is, so its function goes to the place where Z was
   assert.equal(heard('KeyW', 'z'), '48')
   assert.equal(heard('KeyZ', 'w'), '2c')
@@ -160,7 +172,7 @@ test('the browser keeps its own keys, and those that the player needs are ours',
 
 test('keys belong to the text that is typed', () => {
   const { fire, key, tick, globals, moves, prevented } = pretend()
-  fire('keydown', { code: 'KeyW', key: 'w', target: new Field() })
+  fire('keydown', { code: 'KeyW', key: 'w', target: new Field('input') })
   assert.deepEqual([tick().length, prevented()], [1, 0])
   globals.pointer_tool = 4
   key('KeyW', 'w')
@@ -170,6 +182,37 @@ test('keys belong to the text that is typed', () => {
     ['11 down', '11 up', '21 down', '21 up']
   )
   assert.equal(moves()[0], 0)
+})
+
+test('buttons of the page can be used with the keyboard', () => {
+  const { fire, tick, globals, prevented } = pretend()
+  globals.interface_state_3 = 0
+  fire('keydown', { code: 'Tab', key: 'Tab' })
+  fire('keydown', { code: 'Enter', key: 'Enter', target: new Field('button') })
+  assert.deepEqual([tick().length, prevented()], [1, 0])
+})
+
+test('keys work in a browser that keeps nothing', () => {
+  const { key, tick, controls } = pretend(undefined, true)
+  key('KeyW', 'w')
+  assert.equal(tick()[1], '48 down')
+  tick()
+  controls.originalKeys = true
+  key('KeyD', 'd')
+  assert.equal(tick()[1], '20 down')
+})
+
+test('no key takes a spell in hand while a mouse button would cast it', () => {
+  const { fire, key, at, tick } = pretend()
+  key('Digit7', '7')
+  assert.ok(tick().includes('spell'))
+  at(300, 200)
+  fire('mousedown', { button: LEFT })
+  key('Digit7', '7')
+  assert.ok(![...tick(), ...tick()].includes('spell'))
+  fire('mouseup', { button: LEFT })
+  key('Digit7', '7')
+  assert.ok([...tick(), ...tick()].includes('spell'))
 })
 
 test('movement begins with the key, not with the next tick', () => {
@@ -202,11 +245,20 @@ test('Command lets all keys go, because they never come up again', () => {
 })
 
 test('without the window everything is dropped, and nothing counts as a click', () => {
-  const { fire, at, tick, key } = pretend()
+  const { fire, at, tick, key, controls, globals } = pretend()
   at(200, 100)
   fire('mousedown', { button: LEFT })
   fire('keydown', { code: 'ShiftLeft', key: 'Shift' })
   fire('blur')
+  assert.equal(controls.away, true)
+  // Others play on
+  globals.session_flags = 8
+  assert.equal(controls.away, false)
+  globals.session_flags = 0
+  // It turns also without the window
+  fire('wheel', { deltaY: 100 })
+  fire('focus')
+  assert.equal(controls.away, false)
   key('KeyH', 'h')
   assert.deepEqual(tick(), [[200, 100], `action ${END}`, 'forget'])
   assert.deepEqual(tick().slice(1), ['23 down'])
