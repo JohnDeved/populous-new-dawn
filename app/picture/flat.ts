@@ -8,6 +8,7 @@ import {
   ivec2,
   mix,
   select,
+  step,
   textureLoad,
   uniform,
   varying,
@@ -30,13 +31,21 @@ import {
   OneFactor,
   OneMinusSrcAlphaFactor,
   Vector2,
+  Vector4,
 } from 'three/webgpu'
 import { type Banks, EFFECTS } from './banks.ts'
+import type { Colours } from './colours.ts'
 import { twice } from './twice.ts'
 
 /** Numbers per entry: four corners, the part of the picture, colour, opacity, kind and nothing. */
 export const STRIDE = 16
 export const [PLAIN, PICTURE, SHAPE, ALPHA] = [0, 1, 2, 3] as const
+
+/** A number of the palette as 0xrrggbb. */
+export function rgb({ pixels }: Colours, number: number): number {
+  const pixel = pixels[number]!
+  return ((pixel & 255) << 16) | (pixel & 0xff00) | ((pixel >> 16) & 255)
+}
 
 /**
  * Flat shapes in one colour and pictures of HFX, for one draw. They lie over each other in the
@@ -50,12 +59,34 @@ export class Flat {
   private readonly exact: boolean
   /** Half the size of what is drawn on. */
   private readonly half = uniform(new Vector2())
+  /** The list may be turned and enlarged: around this point, to this point, so much. */
+  private readonly from = uniform(new Vector2())
+  private readonly to = uniform(new Vector2())
+  private readonly turned = uniform(new Vector2(1, 0))
+  /** Nothing shows left of, above, right of and below this. */
+  private readonly window = uniform(new Vector4(-1e6, -1e6, 1e6, 1e6))
   private instances?: InstancedInterleavedBuffer
 
   constructor(banks: Banks, exact: boolean) {
     this.banks = banks
     this.exact = exact
     this.mesh.frustumCulled = false
+  }
+
+  /**
+   * Show the list in a window, where a rectangle of the same size starts at 0, 0 in the list. It is
+   * turned clockwise around the middle, and enlarged.
+   */
+  turn(
+    place: { x: number; y: number; width: number; height: number },
+    angle: number,
+    size: number
+  ) {
+    const { x, y, width, height } = place
+    this.from.value.set(width / 2, height / 2)
+    this.to.value.set(x + width / 2, y + height / 2)
+    this.turned.value.set(Math.cos(angle), Math.sin(angle)).multiplyScalar(size)
+    this.window.value.set(x, y, x + width, y + height)
   }
 
   clear(): void {
@@ -158,7 +189,7 @@ export class Flat {
   /** The banks have new textures. */
   mission(): void {
     const old = this.mesh.material as NodeMaterial
-    this.mesh.material = createMaterial(this.banks, this.half, this.exact)
+    this.mesh.material = this.createMaterial()
     old.dispose()
   }
 
@@ -188,68 +219,79 @@ export class Flat {
     this.mesh.geometry.dispose()
     this.mesh.geometry = geometry
   }
-}
 
-function createMaterial(
-  { store, colours }: Banks,
-  half: Node<'vec2'>,
-  exact: boolean
-): NodeMaterial {
-  const [uv, tint, kind] = [varying(vec2(0)), varying(vec4(0)), varying(float(0))]
-  const material = new NodeMaterial()
-  material.vertexNode = Fn(() => {
-    const [upper, lower] = [attribute<'vec4'>('upper', 'vec4'), attribute<'vec4'>('lower', 'vec4')]
-    const source = attribute<'vec4'>('source', 'vec4')
-    // 0 1 2, 0 2 3
-    const i = int(vertexIndex)
-    const corner = select(i.lessThan(3), i, select(i.equal(3), int(0), i.sub(2))).toVar()
-    const of = (a: Node<'vec2'>, b: Node<'vec2'>, c: Node<'vec2'>, d: Node<'vec2'>) =>
-      select(corner.equal(0), a, select(corner.equal(1), b, select(corner.equal(2), c, d)))
-    uv.assign(of(source.xy, source.zy, source.zw, source.xw))
-    const look = attribute<'vec4'>('look', 'vec4')
-    const { x: colour, y: opacity } = look
-    const red = floor(colour.div(65536))
-    const green = floor(colour.sub(red.mul(65536)).div(256))
-    const blue = colour.sub(red.mul(65536)).sub(green.mul(256))
-    tint.assign(vec4(vec3(red, green, blue).div(255), 1).mul(opacity))
-    kind.assign(look.z)
-    const place = of(upper.xy, upper.zw, lower.xy, lower.zw).toVar()
-    // The original's card had pixel centres at whole numbers, see `Sorted`
-    if (exact) place.addAssign(select(look.z.equal(PLAIN), float(0.5), float(0.49)))
-    return vec4(place.x.div(half.x).sub(1), float(1).sub(place.y.div(half.y)), 0, 1)
-  })()
+  private createMaterial(): NodeMaterial {
+    const { half, from, to, turned, window, exact } = this
+    const { store, colours } = this.banks
+    const [uv, tint] = [varying(vec2(0)), varying(vec4(0))]
+    const [kind, at] = [varying(float(0)), varying(vec2(0))]
+    const material = new NodeMaterial()
+    material.vertexNode = Fn(() => {
+      const [upper, lower] = [
+        attribute<'vec4'>('upper', 'vec4'),
+        attribute<'vec4'>('lower', 'vec4'),
+      ]
+      const source = attribute<'vec4'>('source', 'vec4')
+      // 0 1 2, 0 2 3
+      const i = int(vertexIndex)
+      const corner = select(i.lessThan(3), i, select(i.equal(3), int(0), i.sub(2))).toVar()
+      const of = (a: Node<'vec2'>, b: Node<'vec2'>, c: Node<'vec2'>, d: Node<'vec2'>) =>
+        select(corner.equal(0), a, select(corner.equal(1), b, select(corner.equal(2), c, d)))
+      uv.assign(of(source.xy, source.zy, source.zw, source.xw))
+      const look = attribute<'vec4'>('look', 'vec4')
+      const { x: colour, y: opacity } = look
+      const red = floor(colour.div(65536))
+      const green = floor(colour.sub(red.mul(65536)).div(256))
+      const blue = colour.sub(red.mul(65536)).sub(green.mul(256))
+      tint.assign(vec4(vec3(red, green, blue).div(255), 1).mul(opacity))
+      kind.assign(look.z)
+      const way = of(upper.xy, upper.zw, lower.xy, lower.zw).sub(from).toVar()
+      const across = way.x.mul(turned.x).sub(way.y.mul(turned.y))
+      const down = way.x.mul(turned.y).add(way.y.mul(turned.x))
+      const place = to.add(vec2(across, down)).toVar()
+      // The original's card had pixel centres at whole numbers. A little less, or the edge of a
+      // picture goes through the middle of our pixels
+      if (exact) place.addAssign(0.45)
+      at.assign(place)
+      return vec4(place.x.div(half.x).sub(1), float(1).sub(place.y.div(half.y)), 0, 1)
+    })()
 
-  /** One texel, its colour multiplied by its opacity. */
-  const texel = (place: Node<'vec2'>, of: Node<'float'>) => {
-    const byte = textureLoad(store, ivec2(place), int(0)).depth(int(EFFECTS)).toVar()
-    const number = int(byte.x.mul(255).add(0.5))
-    const own = textureLoad(colours, ivec2(number, int(select(of.equal(ALPHA), 1, 0))), int(0))
-    return select(of.equal(SHAPE), vec4(1), vec4(own.rgb, 1).mul(own.a)).mul(byte.y)
+    /** One texel, its colour multiplied by its opacity. */
+    const texel = (place: Node<'vec2'>, of: Node<'float'>) => {
+      const byte = textureLoad(store, ivec2(place), int(0)).depth(int(EFFECTS)).toVar()
+      const number = int(byte.x.mul(255).add(0.5))
+      const own = textureLoad(colours, ivec2(number, int(select(of.equal(ALPHA), 1, 0))), int(0))
+      return select(of.equal(SHAPE), vec4(1), vec4(own.rgb, 1).mul(own.a)).mul(byte.y)
+    }
+    material.fragmentNode = Fn(() => {
+      const kindOf = floor(kind.add(0.5)).toVar()
+      // Sharp at any size: blends only within a pixel of the screen at each edge of a texel. The
+      // original's card blended everywhere, but only in pictures that are not in their own size
+      const size = fwidth(uv).toVar()
+      const seam = floor(uv.add(0.5))
+      const sharp = seam.add(uv.sub(seam).div(size.max(0.0001)).clamp(-0.5, 0.5)).sub(0.5)
+      const place = (exact ? floor(uv) : sharp).toVar()
+      const corner = floor(place).toVar()
+      const part = place.sub(corner)
+      const near = (x: number, y: number) => texel(corner.add(vec2(x, y)), kindOf)
+      const sum = mix(
+        mix(near(0, 0), near(1, 0), part.x),
+        mix(near(0, 1), near(1, 1), part.x),
+        part.y
+      )
+      const inside = step(window.xy, at).mul(step(at, window.zw))
+      return select(kindOf.equal(PLAIN), vec4(1), sum).mul(tint).mul(inside.x.mul(inside.y))
+    })()
+    return Object.assign(material, {
+      side: DoubleSide,
+      // Or Three.js draws all backs first, and then all fronts
+      forceSinglePass: true,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      blending: CustomBlending,
+      blendSrc: OneFactor,
+      blendDst: OneMinusSrcAlphaFactor,
+    })
   }
-  material.fragmentNode = Fn(() => {
-    const kindOf = floor(kind.add(0.5)).toVar()
-    // Sharp at any size: blends only within a pixel of the screen at each edge of a texel. The
-    // original's card blended everywhere, but only in pictures that are not in their own size
-    const size = fwidth(uv).toVar()
-    const seam = floor(uv.add(0.5))
-    const sharp = seam.add(uv.sub(seam).div(size.max(0.0001)).clamp(-0.5, 0.5)).sub(0.5)
-    const own = size.sub(1).abs().length().lessThan(0.01)
-    const place = (exact ? select(own, floor(uv.add(0.1)), uv.sub(0.5)) : sharp).toVar()
-    const corner = floor(place).toVar()
-    const part = place.sub(corner)
-    const at = (x: number, y: number) => texel(corner.add(vec2(x, y)), kindOf)
-    const sum = mix(mix(at(0, 0), at(1, 0), part.x), mix(at(0, 1), at(1, 1), part.x), part.y)
-    return select(kindOf.equal(PLAIN), vec4(1), sum).mul(tint)
-  })()
-  return Object.assign(material, {
-    side: DoubleSide,
-    // Or Three.js draws all backs first, and then all fronts
-    forceSinglePass: true,
-    transparent: true,
-    depthTest: false,
-    depthWrite: false,
-    blending: CustomBlending,
-    blendSrc: OneFactor,
-    blendDst: OneMinusSrcAlphaFactor,
-  })
 }
