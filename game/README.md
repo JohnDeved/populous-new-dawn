@@ -7,6 +7,11 @@ This folder runs the converted rules (`original/raw/`) as WebAssembly. It is the
     node --test                                                          tests of this folder
     python judge/browser.py .tools/game --mission 5 --turns 300 --seed 1 compares every turn with the original
     python judge/input.py .tools/game --mission 5 --ticks 300 --seed 1   the same with keys, clicks and the control panel
+    node judge/games.ts                                                  plays whole games as a player would, and writes them to judge/recordings/
+    node judge/replay.ts                                                 plays recorded games again, and compares the state with what was recorded
+    python judge/replay.py .tools/game judge/recordings/mission-2.gz     the same game in the original, every tick compared
+
+The page records too: with `?mission=1&record` in the address it has a button that saves the game since the start of the mission. A recording holds what reached the rules and a checksum of the state every 24 turns, no part of the original.
 
 | File | Holds |
 | --- | --- |
