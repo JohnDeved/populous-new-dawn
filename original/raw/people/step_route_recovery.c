@@ -18,8 +18,7 @@ byte step_route_recovery(T_person *person)
   uint uVar7;
   uint extraout_EAX_01;
   bool bVar9;
-  struct __attribute__((packed)) { undefined1 local_8; undefined1 local_7; } frame_8;
-  struct __attribute__((packed)) { undefined1 local_4; undefined1 local_3; } frame_4;
+  struct __attribute__((packed)) { undefined1 local_8; undefined1 local_7; char gap_4[2]; undefined1 local_4; undefined1 local_3; } frame_8;
 
   bVar9 = false;
   if ((person->counter & 7) == 0) {
@@ -120,11 +119,11 @@ LAB_004d979b:
       return (uint)uVar8 << 8;
     }
     person->order_phase = 8;
-    frame_4.local_4 = (undefined1)(person->x >> 8);
-    frame_4.local_3 = (undefined1)(person->y >> 8);
+    frame_8.local_4 = (undefined1)(person->x >> 8);
+    frame_8.local_3 = (undefined1)(person->y >> 8);
     frame_8.local_8 = (undefined1)(person->goal_x >> 8);
     frame_8.local_7 = (undefined1)(person->goal_y >> 8);
-    uVar7 = build_corrected_route(person,(uint *)&frame_4.local_4,(uint *)&frame_8.local_8,(uint)bVar1);
+    uVar7 = build_corrected_route(person,(uint *)&frame_8.local_4,(uint *)&frame_8.local_8,(uint)bVar1);
     person->flags2 = person->flags2 & 0x7fffffff;
     sVar2 = (short)uVar7;
     if (sVar2 == 0) goto switchD_004d96d4_default;
@@ -169,12 +168,12 @@ LAB_004d9a73:
       person->order_phase = bVar1;
       bVar9 = false;
       if ((char)bVar1 < '\x01') {
-        frame_4.local_4 = (undefined1)(person->x >> 8);
-        frame_4.local_3 = (undefined1)(person->y >> 8);
+        frame_8.local_4 = (undefined1)(person->x >> 8);
+        frame_8.local_3 = (undefined1)(person->y >> 8);
         frame_8.local_8 = (undefined1)(person->goal_x >> 8);
         frame_8.local_7 = (undefined1)(person->goal_y >> 8);
         uVar6 = build_corrected_route
-                          (person,(uint *)&frame_4.local_4,(uint *)&frame_8.local_8,(uint)person->animation_mode);
+                          (person,(uint *)&frame_8.local_4,(uint *)&frame_8.local_8,(uint)person->animation_mode);
         person->flags2 = person->flags2 & 0x7fffffff;
         sVar2 = (short)uVar6;
         if (sVar2 == 0) {
@@ -216,11 +215,11 @@ LAB_004d9a45:
     goto switchD_004d96d4_default;
   }
   if ((person->counter & 0x7f) != 0) goto switchD_004d96d4_default;
-  frame_4.local_4 = (undefined1)(person->x >> 8);
-  frame_4.local_3 = (undefined1)(person->y >> 8);
+  frame_8.local_4 = (undefined1)(person->x >> 8);
+  frame_8.local_3 = (undefined1)(person->y >> 8);
   frame_8.local_8 = (undefined1)(person->goal_x >> 8);
   frame_8.local_7 = (undefined1)(person->goal_y >> 8);
-  uVar7 = build_corrected_route(person,(uint *)&frame_4.local_4,(uint *)&frame_8.local_8,0);
+  uVar7 = build_corrected_route(person,(uint *)&frame_8.local_4,(uint *)&frame_8.local_8,0);
   person->flags2 = person->flags2 & 0x7fffffff;
   sVar2 = (short)uVar7;
   if (sVar2 == 0) goto switchD_004d96d4_default;

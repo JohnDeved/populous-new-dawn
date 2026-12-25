@@ -33,8 +33,7 @@ byte step_rising_island(T_object *object)
   undefined1 uStack_13;
   undefined2 uStack_12;
   int local_10;
-  T_position local_c;
-  int local_4;
+  struct __attribute__((packed)) { T_position local_c; char gap_4[2]; int local_4; } frame_c;
 
   bVar4 = false;
   bVar5 = false;
@@ -44,10 +43,10 @@ byte step_rising_island(T_object *object)
   local_1c = CONCAT31(((B3 *)((uint8_t *)&(local_1c) + 1))->v,(char)(object->x >> 8)) & 0xfffffffe;
   local_1c = CONCAT22(PART(local_1c,2,2),CONCAT11((char)(object->y >> 8),(undefined1)local_1c)) &
              0xfffffeff;
-  PART(local_c.x,0,1) = (char)local_1c;
-  PART(local_c.x,1,1) = (byte)(local_1c >> 8);
-  cVar9 = (char)local_c.x + -0x18;
-  cStack_15 = PART(local_c.x,1,1) - 0x18;
+  PART(frame_c.local_c.x,0,1) = (char)local_1c;
+  PART(frame_c.local_c.x,1,1) = (byte)(local_1c >> 8);
+  cVar9 = (char)frame_c.local_c.x + -0x18;
+  cStack_15 = PART(frame_c.local_c.x,1,1) - 0x18;
   switch(object->substate) {
   case 0:
     bVar8 = true;
@@ -106,19 +105,19 @@ byte step_rising_island(T_object *object)
     pbVar18 = game_state.island_objects;
     bVar7 = true;
     bVar5 = true;
-    local_4 = 0x32;
+    frame_c.local_4 = 0x32;
     do {
       if (*pbVar18 != 0) {
         building = (T_building *)0x0;
         local_10 = 0;
         local_1c = CONCAT13(pbVar18[4] + cStack_15,CONCAT12(pbVar18[2] + cVar9,(undefined2)local_1c)
                            ) & 0xfefeffff;
-        PART(local_c.x,0,1) = '\0';
-        PART(local_c.x,1,1) = PART(local_1c,2,1);
-        local_c.y = (ushort)PART(local_1c,3,1) << 8;
+        PART(frame_c.local_c.x,0,1) = '\0';
+        PART(frame_c.local_c.x,1,1) = PART(local_1c,2,1);
+        frame_c.local_c.y = (ushort)PART(local_1c,3,1) << 8;
         iVar17 = calc_point_height((ushort)PART(local_1c,2,1) << 8,
-                                   (short)CONCAT21(local_c.height,PART(local_1c,3,1)) << 8);
-        local_c.height = (short)iVar17;
+                                   (short)CONCAT21(frame_c.local_c.height,PART(local_1c,3,1)) << 8);
+        frame_c.local_c.height = (short)iVar17;
         bVar2 = pbVar18[5];
         if (*pbVar18 == 2) {
           *(int *)creation_args_top = (int)((uint)bVar2 * 0x10) >> 9;
@@ -128,7 +127,7 @@ byte step_rising_island(T_object *object)
           *(undefined4 *)&creation_args_top->field_0x10 = 0;
           creation_args_top = creation_args_top + 1;
           has_creation_args = 1;
-          building = (T_building *)create_object(2,pbVar18[1],object->field_0x72,&local_c);
+          building = (T_building *)create_object(2,pbVar18[1],object->field_0x72,&frame_c.local_c);
           if (building != (T_building *)0x0) {
             building->progress = object->id;
             mark_shape_cells(building,1);
@@ -172,7 +171,7 @@ LAB_004792c3:
         }
         else {
           if ((*pbVar18 == 5) && ((unit_type_array_scenery[pbVar18[1]].flags & 0x400000) == 0)) {
-            building = (T_building *)create_object(5,pbVar18[1],0xff,&local_c);
+            building = (T_building *)create_object(5,pbVar18[1],0xff,&frame_c.local_c);
             if (building == (T_building *)0x0) goto LAB_004792c3;
             building->angle = (ushort)((uint)bVar2 * 0x10);
             if ((building->flags2 & 0x100000) == 0) {
@@ -203,11 +202,11 @@ LAB_004792bf:
       }
 LAB_0047932c:
       pbVar18 = pbVar18 + 6;
-      local_4 = local_4 + -1;
-    } while (local_4 != 0);
+      frame_c.local_4 = frame_c.local_4 + -1;
+    } while (frame_c.local_4 != 0);
     object->substate = 3;
     object->flags2 = object->flags2 | 0x40000000;
-    local_4 = 0;
+    frame_c.local_4 = 0;
     break;
   case 3:
     bVar4 = true;
@@ -223,7 +222,7 @@ LAB_0047932c:
     break;
   case 4:
     local_10 = 0x96a730;
-    local_4 = 0x32;
+    frame_c.local_4 = 0x32;
     do {
       if (*(char *)(local_10 + 5) == -1) {
         cVar10 = *(char *)(local_10 + 2) + cVar9;
@@ -278,31 +277,31 @@ LAB_00479534:
         }
       }
       local_10 = local_10 + 6;
-      local_4 = local_4 + -1;
-    } while (local_4 != 0);
-    local_4 = 0x32;
+      frame_c.local_4 = frame_c.local_4 + -1;
+    } while (frame_c.local_4 != 0);
+    frame_c.local_4 = 0x32;
     pbVar18 = game_state.island_objects;
     do {
       if ((*pbVar18 != 0) && (pbVar18[5] != 0xff)) {
-        PART(local_c.x,1,1) = pbVar18[2] + cVar9 & 0xfe;
-        PART(local_c.x,0,1) = '\0';
-        local_c.y = (ushort)(pbVar18[4] + cStack_15 & 0xfe) << 8;
-        iVar17 = calc_point_height(((ushort)CONCAT21(local_c.y,pbVar18[2] + cVar9) & 0xfe) << 8,
-                                   ((ushort)CONCAT21(local_c.height,pbVar18[4] + cStack_15) & 0xfffe
+        PART(frame_c.local_c.x,1,1) = pbVar18[2] + cVar9 & 0xfe;
+        PART(frame_c.local_c.x,0,1) = '\0';
+        frame_c.local_c.y = (ushort)(pbVar18[4] + cStack_15 & 0xfe) << 8;
+        iVar17 = calc_point_height(((ushort)CONCAT21(frame_c.local_c.y,pbVar18[2] + cVar9) & 0xfe) << 8,
+                                   ((ushort)CONCAT21(frame_c.local_c.height,pbVar18[4] + cStack_15) & 0xfffe
                                    ) << 8);
-        local_c.height = (short)iVar17;
+        frame_c.local_c.height = (short)iVar17;
         bVar2 = pbVar18[5];
-        poVar13 = create_object(*pbVar18,pbVar18[1],object->field_0x72,&local_c);
+        poVar13 = create_object(*pbVar18,pbVar18[1],object->field_0x72,&frame_c.local_c);
         if (poVar13 != (T_object *)0x0) {
           poVar13->angle = (ushort)((int)((uint)bVar2 * 0x10) >> 9);
         }
       }
       pbVar18 = pbVar18 + 6;
-      local_4 = local_4 + -1;
-    } while (local_4 != 0);
+      frame_c.local_4 = frame_c.local_4 + -1;
+    } while (frame_c.local_4 != 0);
     object->substate = 5;
     object->flags2 = object->flags2 | 0x40000000;
-    local_4 = 0;
+    frame_c.local_4 = 0;
     break;
   case 5:
     bVar8 = true;
@@ -315,7 +314,7 @@ LAB_00479534:
     uStack_12 = 0x96;
     do {
       local_16 = cVar9;
-      for (local_4 = 0x19; local_4 != 0; local_4 = local_4 + -1) {
+      for (frame_c.local_4 = 0x19; frame_c.local_4 != 0; frame_c.local_4 = frame_c.local_4 + -1) {
         uVar14 = (CONCAT11(cStack_15,local_16) & 0xfe) * 2 | CONCAT11(cStack_15,local_16) & 0xfe00;
         if ((bVar5) &&
            (bVar2 = *(byte *)CONCAT22(uStack_12,CONCAT11(uStack_13,uStack_14)), bVar2 != 0)) {

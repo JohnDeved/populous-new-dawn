@@ -21,8 +21,7 @@ void step_lightning_shot(T_object *object)
   uint uVar11;
   uint uVar12;
   int local_20;
-  T_position local_10;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_10; char gap_8[2]; T_position local_8; } frame_10;
 
   bVar1 = object->substate;
   if (bVar1 == 0) {
@@ -32,23 +31,23 @@ void step_lightning_shot(T_object *object)
     object->y = uVar3;
     object->height = sVar2;
   }
-  local_10.x = object->x;
-  local_10.height = object->height;
+  frame_10.local_10.x = object->x;
+  frame_10.local_10.height = object->height;
   object->substate = bVar1 + 1;
   local_20 = 1;
-  local_10.y = object->y;
+  frame_10.local_10.y = object->y;
   if (1 < *(short *)&object->field_0x6a) {
     do {
       if (*(short *)&object->field_0x6a - local_20 == 1) {
-        local_8.height = *(short *)&object->field_0x7a;
-        local_8.x = (ushort)*(undefined4 *)&object->field_0x76;
-        local_8.y = (ushort)((uint)*(undefined4 *)&object->field_0x76 >> 0x10);
+        frame_10.local_8.height = *(short *)&object->field_0x7a;
+        frame_10.local_8.x = (ushort)*(undefined4 *)&object->field_0x76;
+        frame_10.local_8.y = (ushort)((uint)*(undefined4 *)&object->field_0x76 >> 0x10);
       }
       else {
-        iVar9 = (int)local_10.height;
-        uVar11 = (uint)(ushort)(*(short *)&object->field_0x76 - local_10.x);
+        iVar9 = (int)frame_10.local_10.height;
+        uVar11 = (uint)(ushort)(*(short *)&object->field_0x76 - frame_10.local_10.x);
         sVar2 = *(short *)&object->field_0x7a;
-        uVar10 = (uint)(ushort)(*(short *)&object->draw_stage - local_10.y);
+        uVar10 = (uint)(ushort)(*(short *)&object->draw_stage - frame_10.local_10.y);
         if (0x7fff < uVar11) {
           uVar11 = uVar11 - 0x10000;
         }
@@ -73,35 +72,35 @@ void step_lightning_shot(T_object *object)
         uVar12 = (uVar11 | uVar10 * 0x80000) * 0x24a1 + 0x24df;
         uVar10 = uVar12 >> 0xd;
         game_state.random = uVar10 | uVar12 * 0x80000;
-        uVar7 = distance_squared_3d(&object->field_0x76,&local_10);
+        uVar7 = distance_squared_3d(&object->field_0x76,&frame_10.local_10);
         uVar12 = isqrt(uVar7);
         *(short *)&object->field_0x6c =
              (short)(uVar12 / (uint)(*(short *)&object->field_0x6a - local_20));
-        local_8.x = local_10.x;
-        local_8.y = local_10.y;
-        local_8.height = local_10.height;
+        frame_10.local_8.x = frame_10.local_10.x;
+        frame_10.local_8.y = frame_10.local_10.y;
+        frame_10.local_8.height = frame_10.local_10.height;
         move_by_heading_and_pitch
-                  (&local_8,(uVar4 & 0x7ff) + (((ushort)uVar11 & 0xff) - 0x80),
+                  (&frame_10.local_8,(uVar4 & 0x7ff) + (((ushort)uVar11 & 0xff) - 0x80),
                    (uVar5 & 0x7ff) + (((ushort)uVar10 & 0xff) - 0x80),
                    (int)*(short *)&object->field_0x6c);
-        iVar9 = calc_point_height(local_8.x,local_8.y);
-        if ((int)local_8.height < (short)iVar9 + 0x100) {
+        iVar9 = calc_point_height(frame_10.local_8.x,frame_10.local_8.y);
+        if ((int)frame_10.local_8.height < (short)iVar9 + 0x100) {
           uVar10 = game_state.random * 0x24a1 + 0x24df;
           uVar11 = uVar10 >> 0xd;
           game_state.random = uVar11 | uVar10 * 0x80000;
-          local_8.height = ((ushort)uVar11 & 0xff) + (short)iVar9 + 0x100;
+          frame_10.local_8.height = ((ushort)uVar11 & 0xff) + (short)iVar9 + 0x100;
         }
       }
-      poVar8 = create_object(7,0x2a,object->tribe,&local_10);
+      poVar8 = create_object(7,0x2a,object->tribe,&frame_10.local_10);
       if (poVar8 != (T_object *)0x0) {
-        poVar8->push_x = local_8.x - local_10.x;
-        poVar8->push_y = local_8.y - local_10.y;
-        poVar8->push_height = local_8.height - local_10.height;
+        poVar8->push_x = frame_10.local_8.x - frame_10.local_10.x;
+        poVar8->push_y = frame_10.local_8.y - frame_10.local_10.y;
+        poVar8->push_height = frame_10.local_8.height - frame_10.local_10.height;
       }
       local_20 = local_20 + 1;
-      local_10.x = local_8.x;
-      local_10.y = local_8.y;
-      local_10.height = local_8.height;
+      frame_10.local_10.x = frame_10.local_8.x;
+      frame_10.local_10.y = frame_10.local_8.y;
+      frame_10.local_10.height = frame_10.local_8.height;
     } while (local_20 < *(short *)&object->field_0x6a);
   }
   if (2 < object->substate) {

@@ -17,9 +17,7 @@ void update_marching_offsets(T_person *person)
   int iVar9;
   char local_1c;
   char cStack_1a;
-  T_position local_14;
-  int local_c;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_14; char gap_c[2]; int local_c; T_position local_8; } frame_14;
 
   if (person->morph != 1) {
     iVar7 = 0;
@@ -27,34 +25,34 @@ void update_marching_offsets(T_person *person)
     PART(uVar4,0,2) = person->x;
     PART(uVar4,2,2) = person->y;
     sVar2 = person->height;
-    local_c = 4;
+    frame_14.local_c = 4;
     pbVar6 = &person->resting_slot;
     do {
-      PART(local_8,0,4) = uVar4;
-      local_8.height = sVar2;
+      PART(frame_14.local_8,0,4) = uVar4;
+      frame_14.local_8.height = sVar2;
       if (iVar7 != 0) {
-        move_by_angle(&local_8,uVar1 + 0x400 & 0x7ff,(short)iVar7);
+        move_by_angle(&frame_14.local_8,uVar1 + 0x400 & 0x7ff,(short)iVar7);
       }
       iVar7 = iVar7 + 0x12;
       local_1c = (char)(ushort)uVar4;
-      *pbVar6 = (char)local_8.x - local_1c;
+      *pbVar6 = (char)frame_14.local_8.x - local_1c;
       cStack_1a = (char)PART(uVar4,2,2);
-      pbVar6[1] = (char)local_8.y - cStack_1a;
-      local_14.x = local_8.x;
-      local_14.y = local_8.y;
-      local_14.height = local_8.height;
-      move_by_angle(&local_14,person->heading - 0x200 & 0x7ff,0x12);
-      pbVar6[2] = (char)local_14.x - local_1c;
-      pbVar6[3] = (char)local_14.y - cStack_1a;
-      local_14.x = local_8.x;
-      local_14.y = local_8.y;
-      local_14.height = local_8.height;
-      move_by_angle(&local_14,person->heading + 0x200 & 0x7ff,0x12);
-      pbVar6[4] = (char)local_14.x - local_1c;
-      pbVar6[5] = (char)local_14.y - cStack_1a;
-      local_c = local_c + -1;
+      pbVar6[1] = (char)frame_14.local_8.y - cStack_1a;
+      frame_14.local_14.x = frame_14.local_8.x;
+      frame_14.local_14.y = frame_14.local_8.y;
+      frame_14.local_14.height = frame_14.local_8.height;
+      move_by_angle(&frame_14.local_14,person->heading - 0x200 & 0x7ff,0x12);
+      pbVar6[2] = (char)frame_14.local_14.x - local_1c;
+      pbVar6[3] = (char)frame_14.local_14.y - cStack_1a;
+      frame_14.local_14.x = frame_14.local_8.x;
+      frame_14.local_14.y = frame_14.local_8.y;
+      frame_14.local_14.height = frame_14.local_8.height;
+      move_by_angle(&frame_14.local_14,person->heading + 0x200 & 0x7ff,0x12);
+      pbVar6[4] = (char)frame_14.local_14.x - local_1c;
+      pbVar6[5] = (char)frame_14.local_14.y - cStack_1a;
+      frame_14.local_c = frame_14.local_c + -1;
       pbVar6 = pbVar6 + 6;
-    } while (local_c != 0);
+    } while (frame_14.local_c != 0);
     return;
   }
   iVar9 = 0xc;

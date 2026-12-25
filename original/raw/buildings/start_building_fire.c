@@ -16,9 +16,7 @@ void start_building_fire(T_building *building)
   int iVar6;
   byte *pbVar7;
   undefined2 local_16;
-  T_position local_10;
-  short local_8;
-  short local_6;
+  struct __attribute__((packed)) { T_position local_10; char gap_8[2]; short local_8; short local_6; } frame_10;
 
   building->building_flags = building->building_flags & 0xfffd;
   *(byte *)&building->render_flags = (byte)building->render_flags | 0x20;
@@ -29,16 +27,16 @@ void start_building_fire(T_building *building)
   sVar1 = objs0_mem[(short)building->sprite].shapes
           [(short)((int)((int)(short)building->angle +
                         ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
-  local_8 = building->anchor_x + (ushort)shapes[sVar1].origin_x * -0x100;
+  frame_10.local_8 = building->anchor_x + (ushort)shapes[sVar1].origin_x * -0x100;
   pbVar7 = shapes[sVar1].fire_points;
-  local_6 = building->anchor_y + (ushort)shapes[sVar1].origin_y * -0x100;
+  frame_10.local_6 = building->anchor_y + (ushort)shapes[sVar1].origin_y * -0x100;
   do {
     bVar2 = pbVar7[1];
     if (((*pbVar7 != 0) || (bVar2 != 0)) || (pbVar7[2] != 0)) {
-      local_10.x = (ushort)*pbVar7 * 0x20 + local_8;
-      local_10.y = (ushort)pbVar7[2] * 0x20 + local_6;
-      iVar4 = calc_point_height(local_10.x,local_10.y);
-      local_10.height = (short)iVar4;
+      frame_10.local_10.x = (ushort)*pbVar7 * 0x20 + frame_10.local_8;
+      frame_10.local_10.y = (ushort)pbVar7[2] * 0x20 + frame_10.local_6;
+      iVar4 = calc_point_height(frame_10.local_10.x,frame_10.local_10.y);
+      frame_10.local_10.height = (short)iVar4;
       *(uint *)creation_args_top = (uint)(iVar6 == 0);
       *(undefined4 *)&creation_args_top->field_0x4 = 0;
       creation_args_top->unit_ptr = (T_object *)(bVar2 + 1);
@@ -46,14 +44,14 @@ void start_building_fire(T_building *building)
       *(undefined4 *)&creation_args_top->field_0x10 = 0;
       creation_args_top = creation_args_top + 1;
       has_creation_args = 1;
-      scenery = (T_scenery *)create_object(5,10,building->tribe,&local_10);
+      scenery = (T_scenery *)create_object(5,10,building->tribe,&frame_10.local_10);
       if (scenery != (T_scenery *)0x0) {
         building->flags4 = building->flags4 | 0x10;
         bVar2 = scenery->scenery_flags;
         scenery->scenery_flags = bVar2 | 1;
         scenery->scenery_flags = bVar2 | 5;
         set_fire_lifetime(scenery,0x87);
-        local_16 = CONCAT11((char)(local_10.y >> 8),(char)(local_10.x >> 8));
+        local_16 = CONCAT11((char)(frame_10.local_10.y >> 8),(char)(frame_10.local_10.x >> 8));
         for (object = object_by_id
                       [(short)(&game_state.cells[0].first_object)
                               [((local_16 & 0xfe) * 2 | local_16 & 0xfe00) * 2]];

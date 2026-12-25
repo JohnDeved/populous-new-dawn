@@ -28,8 +28,7 @@ void step_fight(T_fight *fight)
   ushort *puVar15;
   T_object *poVar16;
   undefined4 uVar17;
-  struct __attribute__((packed)) { byte local_4b; char local_4a; char local_49; undefined8 local_48; int local_40; uint local_3c; uint local_38; uint local_34; uint local_30; uint local_2c; int * local_28; uint local_24; T_position local_20; } frame_4b;
-  int local_18 [6];
+  struct __attribute__((packed)) { byte local_4b; char local_4a; char local_49; undefined8 local_48; int local_40; uint local_3c; uint local_38; uint local_34; uint local_30; uint local_2c; int * local_28; uint local_24; T_position local_20; char gap_18[2]; int local_18[6]; } frame_4b;
 
   frame_4b.local_4a = '\0';
   frame_4b.local_49 = '\0';
@@ -52,13 +51,13 @@ void step_fight(T_fight *fight)
       *(uint *)&fight->field_0x10 = uVar9 & 0xffcfffff;
     }
   }
-  cVar6 = clean_fight_roster(fight,local_18);
+  cVar6 = clean_fight_roster(fight,frame_4b.local_18);
   if (cVar6 == '\0') {
     frame_4b.local_4a = '\x01';
   }
   else {
-    fight_center(fight,local_18,&frame_4b.local_24,&frame_4b.local_4b);
-    iVar10 = local_18[frame_4b.local_4b];
+    fight_center(fight,frame_4b.local_18,&frame_4b.local_24,&frame_4b.local_4b);
+    iVar10 = frame_4b.local_18[frame_4b.local_4b];
     if (fight->centre != frame_4b.local_24) {
       fight->centre = (ushort)frame_4b.local_24;
       move_object((T_object *)fight,(T_position *)(iVar10 + 0x3d));
@@ -67,9 +66,9 @@ void step_fight(T_fight *fight)
     if (frame_4b.local_4b != 0) {
       uVar9 = (uint)frame_4b.local_4b;
       frame_4b.local_4b = 0;
-      iVar10 = local_18[uVar9];
-      local_18[uVar9] = local_18[0];
-      local_18[0] = iVar10;
+      iVar10 = frame_4b.local_18[uVar9];
+      frame_4b.local_18[uVar9] = frame_4b.local_18[0];
+      frame_4b.local_18[0] = iVar10;
     }
     if (((fight->field_0x2e & 0x1f) == 0) &&
        (uVar8 = game_state.random * 0x24a1 + 0x24df, uVar9 = uVar8 >> 0xd,
@@ -85,7 +84,7 @@ void step_fight(T_fight *fight)
       *(ushort *)&fight->field_0x26 = *(short *)&fight->field_0x26 + sVar13 & 0x7ff;
     }
     relocate_fight(fight,0);
-    frame_4b.local_28 = local_18;
+    frame_4b.local_28 = frame_4b.local_18;
     frame_4b.local_40 = (int)fight->count;
     PART(frame_4b.local_48,4,4) = 0;
     if (0 < frame_4b.local_40) {
@@ -172,7 +171,7 @@ void step_fight(T_fight *fight)
               iVar10 = game_state.random % (frame_4b.local_40 - 1U) + 1;
               frame_4b.local_30 = game_state.random;
             }
-            piVar1 = local_18 + iVar10;
+            piVar1 = frame_4b.local_18 + iVar10;
             iVar12 = *piVar1;
             if ((*(char *)(iVar12 + 0x2c) == '\x19') && (*(char *)(iVar12 + 0x2d) == '\x01')) {
               person->target = *(ushort *)(iVar12 + 0x24);

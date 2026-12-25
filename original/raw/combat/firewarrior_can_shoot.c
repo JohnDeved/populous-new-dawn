@@ -19,8 +19,7 @@ undefined1 firewarrior_can_shoot(T_object *param_1,T_building *param_2,char para
   ushort y;
   undefined1 local_19;
   int local_18;
-  struct __attribute__((packed)) { undefined4 local_14; undefined4 local_10; short local_c; } frame_14;
-  T_position local_8;
+  struct __attribute__((packed)) { undefined4 local_14; undefined4 local_10; short local_c; char gap_8[2]; T_position local_8; } frame_14;
 
   local_19 = 0;
   if (((byte)game_state.game_flags & 2) == 0) {
@@ -66,7 +65,7 @@ undefined1 firewarrior_can_shoot(T_object *param_1,T_building *param_2,char para
   iVar2 = (int)(uVar3 * 0x200) / 2 + 0x38;
   uVar3 = (int)(short)frame_14.local_14 - (int)(short)*a >> 0x1f;
   if (((int)(((int)(short)frame_14.local_14 - (int)(short)*a ^ uVar3) - uVar3) < iVar2) &&
-     (uVar3 = (int)PART(frame_14.local_14,2,2) - (int)(short)param_1->y, uVar5 = (int)uVar3 >> 0x1f,
+     (uVar3 = (int)(short)PART(frame_14.local_14,2,2) - (int)(short)param_1->y, uVar5 = (int)uVar3 >> 0x1f,
      (int)((uVar3 ^ uVar5) - uVar5) < iVar2)) {
     frame_14.local_10 = calc_distance_toroidal((short *)a,(short *)&param_2->x);
     uVar3 = (uint)(ushort)(param_2->x - *a);
@@ -90,19 +89,19 @@ undefined1 firewarrior_can_shoot(T_object *param_1,T_building *param_2,char para
     PART(frame_14.local_10,2,2) = param_1->y;
     frame_14.local_c = param_1->height;
     iVar7 = 0;
-    local_8.x = 0;
-    local_8.y = 0;
-    local_8.height = (short)(((int)param_2->height - (int)param_1->height) / local_18);
-    move_by_angle(&local_8,uVar1 & 0x7ff,(short)iVar2);
+    frame_14.local_8.x = 0;
+    frame_14.local_8.y = 0;
+    frame_14.local_8.height = (short)(((int)param_2->height - (int)param_1->height) / local_18);
+    move_by_angle(&frame_14.local_8,uVar1 & 0x7ff,(short)iVar2);
     local_19 = 1;
     sVar6 = frame_14.local_c;
     uVar1 = (ushort)frame_14.local_10;
     y = PART(frame_14.local_10,2,2);
     if (0 < local_18) {
       do {
-        uVar1 = uVar1 + local_8.x;
-        sVar6 = sVar6 + local_8.height;
-        y = y + local_8.y;
+        uVar1 = uVar1 + frame_14.local_8.x;
+        sVar6 = sVar6 + frame_14.local_8.height;
+        y = y + frame_14.local_8.y;
         iVar2 = calc_point_height(uVar1,y);
         if (sVar6 + 0x8c < (int)(short)iVar2) {
           return 0;

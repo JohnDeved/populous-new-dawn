@@ -23,9 +23,7 @@ undefined4 search_building_site(T_tribe *tribe,ushort *param_2,uint param_3)
   byte bStack_10;
   byte bStack_f;
   undefined2 uStack_e;
-  struct __attribute__((packed)) { char local_c; char local_b; } frame_c;
-  undefined4 local_8;
-  struct __attribute__((packed)) { char local_4; char local_3; } frame_4;
+  struct __attribute__((packed)) { char local_c; char local_b; char gap_8[2]; undefined4 local_8; char local_4; char local_3; } frame_c;
 
   sVar1 = tribe->index;
   iVar8 = 0;
@@ -43,8 +41,8 @@ undefined4 search_building_site(T_tribe *tribe,ushort *param_2,uint param_3)
       uVar4 = computer_base_cell(tribe);
       bStack_10 = (byte)uVar4;
       bStack_f = (byte)((ushort)uVar4 >> 8);
-      frame_4.local_4 = (bStack_10 & 0xfe) + 1;
-      frame_4.local_3 = (bStack_f & 0xfe) + 1;
+      frame_c.local_4 = (bStack_10 & 0xfe) + 1;
+      frame_c.local_3 = (bStack_f & 0xfe) + 1;
       if ((*(char *)((int)param_2 + 9) < '\r') || ('\x0e' < *(char *)((int)param_2 + 9))) {
         iVar9 = 0;
         if ((char)param_2[5] != '\0') {
@@ -54,11 +52,11 @@ undefined4 search_building_site(T_tribe *tribe,ushort *param_2,uint param_3)
             }
             uVar5 = spiral_cell(*param_2,param_2[2],(char)param_2[8]);
             bStack_12 = (byte)uVar5;
-            local_8 = CONCAT22(PART(local_8,2,2),uVar5);
+            frame_c.local_8 = CONCAT22(PART(frame_c.local_8,2,2),uVar5);
             param_2[2] = param_2[2] + 1;
             iVar7 = is_on_build_side(tribe,*param_2,uVar5);
             if ((iVar7 != 0) &&
-               (cVar3 = can_place_building(local_8,*(undefined1 *)((int)param_2 + 9),param_3,
+               (cVar3 = can_place_building(frame_c.local_8,*(undefined1 *)((int)param_2 + 9),param_3,
                                            CONCAT13(bStack_12,
                                                     CONCAT12(bStack_13,CONCAT11(bStack_14,sVar1)))),
                cVar3 != '\0')) {
@@ -66,10 +64,10 @@ undefined4 search_building_site(T_tribe *tribe,ushort *param_2,uint param_3)
               iVar8 = iVar8 + 1;
               frame_c.local_c = (bStack_12 & 0xfe) + 1;
               frame_c.local_b = (bStack_f & 0xfe) + 1;
-              sVar6 = build_corrected_route(person,(uint *)&frame_4.local_4,(uint *)&frame_c.local_c,0);
+              sVar6 = build_corrected_route(person,(uint *)&frame_c.local_4,(uint *)&frame_c.local_c,0);
               if (sVar6 != 0) {
                 apply_plan_to_ground
-                          (local_8,*(undefined1 *)((int)param_2 + 9),param_3,
+                          (frame_c.local_8,*(undefined1 *)((int)param_2 + 9),param_3,
                            CONCAT13(bStack_12,CONCAT12(bStack_13,CONCAT11(bStack_14,sVar1))),2);
                 *param_2 = uVar5;
                 return 1;
@@ -90,12 +88,12 @@ undefined4 search_building_site(T_tribe *tribe,ushort *param_2,uint param_3)
             bStack_12 = (byte)uVar5;
             bStack_11 = (byte)(uVar5 >> 8);
             param_2[2] = param_2[2] + 1;
-            local_8 = CONCAT22(PART(local_8,2,2),uVar5);
+            frame_c.local_8 = CONCAT22(PART(frame_c.local_8,2,2),uVar5);
             iVar9 = is_on_build_side(tribe,*param_2,uVar5);
             if (iVar9 != 0) {
               iVar9 = 0;
               do {
-                cVar3 = can_place_building(local_8,*(undefined1 *)((int)param_2 + 9),iVar9,
+                cVar3 = can_place_building(frame_c.local_8,*(undefined1 *)((int)param_2 + 9),iVar9,
                                            CONCAT13(bStack_12,
                                                     CONCAT12(bStack_13,CONCAT11(bStack_14,sVar1))));
                 if ((cVar3 != '\0') &&
@@ -108,10 +106,10 @@ undefined4 search_building_site(T_tribe *tribe,ushort *param_2,uint param_3)
                   frame_c.local_c = bStack_14 + 1;
                   bStack_13 = bStack_11 & 0xfe;
                   frame_c.local_b = bStack_13 + 1;
-                  sVar6 = build_corrected_route(person,(uint *)&frame_4.local_4,(uint *)&frame_c.local_c,0);
+                  sVar6 = build_corrected_route(person,(uint *)&frame_c.local_4,(uint *)&frame_c.local_c,0);
                   if (sVar6 != 0) {
                     apply_plan_to_ground
-                              (local_8,CONCAT31((int3)(char)((ushort)sVar6 >> 8),
+                              (frame_c.local_8,CONCAT31((int3)(char)((ushort)sVar6 >> 8),
                                                 *(undefined1 *)((int)param_2 + 9)),iVar9,
                                CONCAT13(bStack_12,CONCAT12(bStack_11,CONCAT11(bStack_12,sVar1))) &
                                0xfffefeff,2);

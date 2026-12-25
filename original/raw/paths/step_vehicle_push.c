@@ -21,8 +21,7 @@ void step_vehicle_push(T_object *param_1)
   int iVar13;
   byte bVar14;
   undefined2 local_26;
-  T_position local_10;
-  short frame_8[3];
+  struct __attribute__((packed)) { T_position local_10; char gap_8[2]; short local_8; short local_6; short local_4; } frame_10;
 
   if ((param_1->flags2 & 0x4000) != 0) {
     return;
@@ -35,7 +34,7 @@ void step_vehicle_push(T_object *param_1)
   }
   uVar3 = param_1->x;
   uVar4 = param_1->y;
-  local_10.height = param_1->height;
+  frame_10.local_10.height = param_1->height;
   bVar14 = param_1->physics;
   if ((param_1->flags3 & 8) != 0) {
     param_1->flags3 = param_1->flags3 & 0xfffffff7;
@@ -65,8 +64,8 @@ void step_vehicle_push(T_object *param_1)
   iVar7 = param_1->motion_timer * 0x1c;
   sVar10 = (short)((int)(iVar7 + (iVar7 >> 0x1f & 0x1fU)) >> 5);
   param_1->motion_timer = sVar10;
-  local_10.x = uVar3;
-  local_10.y = uVar4;
+  frame_10.local_10.x = uVar3;
+  frame_10.local_10.y = uVar4;
   if ((uVar2 & 1) != 0) {
     if (sVar10 == 0) {
       *(byte *)&param_1->render_flags = (byte)param_1->render_flags | 0x20;
@@ -88,10 +87,10 @@ void step_vehicle_push(T_object *param_1)
     if ((uVar2 & 1) != 0) goto LAB_004ec09a;
   }
   if ((param_1->field_0x94 & 4) != 0) {
-    terrain_drift(&local_10,frame_8);
-    *psVar1 = *psVar1 + frame_8[0];
-    param_1->push_height = param_1->push_height + frame_8[1];
-    param_1->push_y = param_1->push_y + frame_8[2];
+    terrain_drift(&frame_10.local_10,&frame_10.local_8);
+    *psVar1 = *psVar1 + frame_10.local_8;
+    param_1->push_height = param_1->push_height + frame_10.local_6;
+    param_1->push_y = param_1->push_y + frame_10.local_4;
   }
 LAB_004ec09a:
   sVar10 = movement_types[param_1->physics].x1;
@@ -115,20 +114,20 @@ LAB_004ec09a:
   if ((int)sVar12 < (int)param_1->push_height) {
     param_1->push_height = sVar12;
   }
-  local_10.x = local_10.x + *psVar1;
-  local_10.height = local_10.height + param_1->push_height;
-  local_10.y = local_10.y + param_1->push_y;
+  frame_10.local_10.x = frame_10.local_10.x + *psVar1;
+  frame_10.local_10.height = frame_10.local_10.height + param_1->push_height;
+  frame_10.local_10.y = frame_10.local_10.y + param_1->push_y;
   param_1->push_height = param_1->push_height - movement_types[bVar14].sink_limit;
   if ((param_1->flags2 & 2) == 0) {
-    iVar7 = calc_point_height(local_10.x,local_10.y);
-    if (local_10.height < (short)iVar7) {
-      local_10.height = (short)iVar7;
+    iVar7 = calc_point_height(frame_10.local_10.x,frame_10.local_10.y);
+    if (frame_10.local_10.height < (short)iVar7) {
+      frame_10.local_10.height = (short)iVar7;
     }
   }
-  move_object(param_1,&local_10);
-  local_26 = CONCAT11((char)(local_10.y >> 8),(char)(local_10.x >> 8));
+  move_object(param_1,&frame_10.local_10);
+  local_26 = CONCAT11((char)(frame_10.local_10.y >> 8),(char)(frame_10.local_10.x >> 8));
   iVar7 = ((local_26 & 0xfe) * 2 | local_26 & 0xfe00) * 4;
-  iVar8 = calc_point_height(local_10.x,local_10.y);
+  iVar8 = calc_point_height(frame_10.local_10.x,frame_10.local_10.y);
   sVar10 = (short)iVar8;
   iVar8 = (int)sVar10;
   bVar6 = false;

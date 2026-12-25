@@ -15,21 +15,19 @@ void step_reincarnation_wave(T_object *object)
   int iVar6;
   ushort uVar7;
   int *piVar8;
-  T_position local_33c;
-  T_object *local_334;
-  struct __attribute__((packed)) { undefined8 local_330; int local_328; int local_324; int local_320; ushort local_31c[398]; } frame_330;
+  struct __attribute__((packed)) { T_position local_33c; char gap_334[2]; T_object * local_334; undefined8 local_330; int local_328; int local_324; int local_320; ushort local_31c[398]; } frame_33c;
 
-  local_334 = object;
+  frame_33c.local_334 = object;
   iVar6 = 0;
   bVar2 = false;
-  frame_330.local_324 = object->tribe * 0xc65 + 0x89d1c8;
+  frame_33c.local_324 = object->tribe * 0xc65 + 0x89d1c8;
   if (object->substate == 0) {
     *(undefined2 *)&object->field_0x72 = 0xa0;
-    local_33c.x = object->x;
-    local_33c.y = object->y;
+    frame_33c.local_33c.x = object->x;
+    frame_33c.local_33c.y = object->y;
     uVar7 = 0;
     *(undefined2 *)&object->field_0x74 = 0xa0;
-    local_33c.height = object->height + 200;
+    frame_33c.local_33c.height = object->height + 200;
     do {
       poVar4 = create_object(7,0x3c,object->tribe,(T_position *)&object->x);
       if (poVar4 != (T_object *)0x0) {
@@ -45,26 +43,26 @@ void step_reincarnation_wave(T_object *object)
         uVar1 = poVar4->flags3;
         poVar4->flags3 = uVar1 | 0x100;
         poVar4->flags3 = uVar1 | 0x300;
-        *(ushort *)&local_334->field_0x6e = poVar4->id;
-        local_334 = poVar4;
+        *(ushort *)&frame_33c.local_334->field_0x6e = poVar4->id;
+        frame_33c.local_334 = poVar4;
       }
       iVar6 = iVar6 + 1;
       uVar7 = uVar7 + 0x40 & 0x7ff;
     } while (iVar6 < 0x20);
   }
-  local_334 = (T_object *)((int)*(short *)&object->field_0x72 * (int)*(short *)&object->field_0x72);
-  list_cells_around(&object->x,&frame_330.local_320,&frame_330.local_328);
-  PART(frame_330.local_330,4,4) = 0;
-  if (0 < frame_330.local_328) {
-    piVar8 = &frame_330.local_320;
+  frame_33c.local_334 = (T_object *)((int)*(short *)&object->field_0x72 * (int)*(short *)&object->field_0x72);
+  list_cells_around(&object->x,&frame_33c.local_320,&frame_33c.local_328);
+  PART(frame_33c.local_330,4,4) = 0;
+  if (0 < frame_33c.local_328) {
+    piVar8 = &frame_33c.local_320;
     do {
       uVar7 = *(ushort *)(piVar8 + 1);
-      PART(frame_330.local_330,0,2) = (uVar7 & 0xfe) << 8;
-      local_33c.height = 0;
-      PART(frame_330.local_330,2,2) = uVar7 & 0xfe00;
-      PART(local_33c,0,4) = CONCAT22(uVar7,(ushort)frame_330.local_330) & 0xfe00ffff;
-      iVar6 = calc_squared_distance_toroidal((T_position *)&object->x,(T_position *)&frame_330.local_330);
-      if (iVar6 <= (int)local_334) {
+      PART(frame_33c.local_330,0,2) = (uVar7 & 0xfe) << 8;
+      frame_33c.local_33c.height = 0;
+      PART(frame_33c.local_330,2,2) = uVar7 & 0xfe00;
+      PART(frame_33c.local_33c,0,4) = CONCAT22(uVar7,(ushort)frame_33c.local_330) & 0xfe00ffff;
+      iVar6 = calc_squared_distance_toroidal((T_position *)&object->x,(T_position *)&frame_33c.local_330);
+      if (iVar6 <= (int)frame_33c.local_334) {
         if (*(short *)(*piVar8 + 4) != object->height) {
           step_terrain_height(*piVar8,object->height,0x80,1);
         }
@@ -93,7 +91,7 @@ void step_reincarnation_wave(T_object *object)
             if ((((unit_type_array_scenery[wild->model].flags & 0x200) == 0) &&
                 (bVar2 = true, (*(byte *)((int)wild->orders + 5) & 4) == 0)) &&
                ((unit_type_array_scenery[wild->model].flags & 0x20) != 0)) {
-              create_object(7,5,object->tribe,&local_33c);
+              create_object(7,5,object->tribe,&frame_33c.local_33c);
             }
           }
           else if ((bVar3 == 7) && (wild->model == 0x12)) {
@@ -102,8 +100,8 @@ void step_reincarnation_wave(T_object *object)
         }
       }
       piVar8 = piVar8 + 2;
-      PART(frame_330.local_330,4,4) = PART(frame_330.local_330,4,4) + 1;
-    } while (PART(frame_330.local_330,4,4) < frame_330.local_328);
+      PART(frame_33c.local_330,4,4) = PART(frame_33c.local_330,4,4) + 1;
+    } while (PART(frame_33c.local_330,4,4) < frame_33c.local_328);
   }
   if (object->substate < 0x10) {
     *(short *)&object->field_0x72 = *(short *)&object->field_0x72 + 0xa0;
@@ -131,13 +129,13 @@ void step_reincarnation_wave(T_object *object)
         poVar5->turn_x = poVar4->turn_x;
       }
       poVar4->turn_x = poVar4->turn_x + 0x5b & 0x7ff;
-      local_33c.x = object->x;
-      local_33c.y = object->y;
-      local_33c.height = object->height;
-      move_by_angle(&local_33c,poVar4->turn_x,*(short *)&object->field_0x74);
-      poVar4->velocity_x = local_33c.x - poVar4->x;
-      poVar4->velocity_y = local_33c.y - poVar4->y;
-      move_object(poVar4,&local_33c);
+      frame_33c.local_33c.x = object->x;
+      frame_33c.local_33c.y = object->y;
+      frame_33c.local_33c.height = object->height;
+      move_by_angle(&frame_33c.local_33c,poVar4->turn_x,*(short *)&object->field_0x74);
+      poVar4->velocity_x = frame_33c.local_33c.x - poVar4->x;
+      poVar4->velocity_y = frame_33c.local_33c.y - poVar4->y;
+      move_object(poVar4,&frame_33c.local_33c);
       poVar4 = object_by_id[*(ushort *)&poVar4->field_0x6e];
     } while (object_by_id[0] < poVar4);
   }
@@ -153,7 +151,7 @@ void step_reincarnation_wave(T_object *object)
     }
     *(undefined2 *)&object->field_0x6e = 0;
     if (!bVar2) {
-      *(uint *)(frame_330.local_324 + 0x93d) = *(uint *)(frame_330.local_324 + 0x93d) & 0xfffffffe;
+      *(uint *)(frame_33c.local_324 + 0x93d) = *(uint *)(frame_33c.local_324 + 0x93d) & 0xfffffffe;
       remove_object(object);
     }
   }

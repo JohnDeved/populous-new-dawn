@@ -35,11 +35,7 @@ int collapse_building_faces
   int local_48;
   short local_40;
   int local_3c;
-  T_position local_38;
-  int local_30;
-  int local_2c;
-  int local_28;
-  T_matrix3x3 local_24;
+  struct __attribute__((packed)) { T_position local_38; char gap_30[2]; int local_30; int local_2c; int local_28; T_matrix3x3 local_24; } frame_38;
 
   poVar5 = objs0_mem;
   if (((char)param_4 < '\0') || (param_3 == '\0')) {
@@ -57,8 +53,8 @@ int collapse_building_faces
   sVar1 = *(short *)(param_1 + 0x26);
   uVar7 = objs0_mem[uVar8].scale;
   if (sVar1 != 0) {
-    set_identity_matrix(&local_24);
-    rotate_basis(&local_24,-*(short *)(param_1 + 0x26),'\x02');
+    set_identity_matrix(&frame_38.local_24);
+    rotate_basis(&frame_38.local_24,-*(short *)(param_1 + 0x26),'\x02');
   }
   local_3c = (int)(short)poVar5[uVar8].pnts_num;
   ppVar18 = temp_pnts_related_array;
@@ -73,20 +69,20 @@ int collapse_building_faces
       ppVar18->y = iVar10;
       ppVar18->z = iVar14;
       if (sVar1 != 0) {
-        ppVar18->x = (int)(local_24.a2 * iVar14 + local_24.a1 * iVar10 + local_24.a0 * iVar9) >> 0xe
+        ppVar18->x = (int)(frame_38.local_24.a2 * iVar14 + frame_38.local_24.a1 * iVar10 + frame_38.local_24.a0 * iVar9) >> 0xe
         ;
-        ppVar18->y = (int)(local_24.b2 * iVar14 + local_24.b0 * iVar9 + local_24.b1 * iVar10) >> 0xe
+        ppVar18->y = (int)(frame_38.local_24.b2 * iVar14 + frame_38.local_24.b0 * iVar9 + frame_38.local_24.b1 * iVar10) >> 0xe
         ;
-        ppVar18->z = (int)(local_24.c2 * iVar14 + local_24.c0 * iVar9 + local_24.c1 * iVar10) >> 0xe
+        ppVar18->z = (int)(frame_38.local_24.c2 * iVar14 + frame_38.local_24.c0 * iVar9 + frame_38.local_24.c1 * iVar10) >> 0xe
         ;
       }
-      local_38.x = (short)ppVar18->x * 2 + *(short *)(param_1 + 0x3d);
-      local_38.y = (short)ppVar18->z * 2 + *(short *)(param_1 + 0x3f);
-      uVar3 = CONCAT11((char)(local_38.y >> 8),(char)(local_38.x >> 8));
+      frame_38.local_38.x = (short)ppVar18->x * 2 + *(short *)(param_1 + 0x3d);
+      frame_38.local_38.y = (short)ppVar18->z * 2 + *(short *)(param_1 + 0x3f);
+      uVar3 = CONCAT11((char)(frame_38.local_38.y >> 8),(char)(frame_38.local_38.x >> 8));
       if (((*(byte *)((int)&game_state.cells[0].flags +
                      ((uVar3 & 0xfe) * 2 | uVar3 & 0xfe00) * 4 + 2) & 2) != 0) &&
          ((*(byte *)(param_1 + 0x16) & 0x10) == 0)) {
-        iVar9 = calc_point_height(local_38.x,local_38.y);
+        iVar9 = calc_point_height(frame_38.local_38.x,frame_38.local_38.y);
         ppVar18->y = ppVar18->y + ((int)(short)iVar9 - (int)*(short *)(param_1 + 0x41));
       }
       ppVar18 = ppVar18 + 1;
@@ -188,26 +184,26 @@ int collapse_building_faces
       if ((bVar19) && ((local_48 = local_48 + 1, param_8 < 0 || (param_8 < local_48)))) {
         iVar9 = 0;
         local_70 = local_70 + 1;
-        local_30 = 0;
-        local_2c = 0;
-        local_28 = 0;
+        frame_38.local_30 = 0;
+        frame_38.local_2c = 0;
+        frame_38.local_28 = 0;
         if (pfVar17->num_points != 0) {
           psVar11 = &pfVar17->point_1;
           do {
             iVar9 = iVar9 + 1;
-            local_30 = local_30 + temp_pnts_related_array[*psVar11].x;
-            local_2c = local_2c + temp_pnts_related_array[*psVar11].y;
-            local_28 = local_28 + temp_pnts_related_array[*psVar11].z;
+            frame_38.local_30 = frame_38.local_30 + temp_pnts_related_array[*psVar11].x;
+            frame_38.local_2c = frame_38.local_2c + temp_pnts_related_array[*psVar11].y;
+            frame_38.local_28 = frame_38.local_28 + temp_pnts_related_array[*psVar11].z;
             psVar11 = psVar11 + 1;
           } while (iVar9 < (int)(uint)pfVar17->num_points);
         }
-        local_30 = local_30 / (int)(uint)pfVar17->num_points;
-        local_2c = local_2c / (int)(uint)pfVar17->num_points;
-        local_28 = local_28 / (int)(uint)pfVar17->num_points;
-        local_38.x = (short)local_30 * 2 + *(short *)(param_1 + 0x3d);
-        local_38.height = *(short *)(param_1 + 0x41) + (short)local_2c;
-        local_38.y = (short)local_28 * 2 + *(short *)(param_1 + 0x3f);
-        object = create_object(10,7,*(byte *)(param_1 + 0x2f),&local_38);
+        frame_38.local_30 = frame_38.local_30 / (int)(uint)pfVar17->num_points;
+        frame_38.local_2c = frame_38.local_2c / (int)(uint)pfVar17->num_points;
+        frame_38.local_28 = frame_38.local_28 / (int)(uint)pfVar17->num_points;
+        frame_38.local_38.x = (short)frame_38.local_30 * 2 + *(short *)(param_1 + 0x3d);
+        frame_38.local_38.height = *(short *)(param_1 + 0x41) + (short)frame_38.local_2c;
+        frame_38.local_38.y = (short)frame_38.local_28 * 2 + *(short *)(param_1 + 0x3f);
+        object = create_object(10,7,*(byte *)(param_1 + 0x2f),&frame_38.local_38);
         if (object != (T_object *)0x0) {
           if (param_5 != 0) {
             *(undefined2 *)&object->field_0x9f = *(undefined2 *)(param_5 + 0x24);
@@ -247,7 +243,7 @@ int collapse_building_faces
 LAB_00407f24:
             object->field_0x9e = bVar6;
           }
-          uVar7 = (uint)*(ushort *)(param_1 + 0x3d) - (uint)local_38.x;
+          uVar7 = (uint)*(ushort *)(param_1 + 0x3d) - (uint)frame_38.local_38.x;
           uVar8 = uVar7;
           if ((int)uVar7 < 0) {
             uVar8 = -uVar7;
@@ -256,7 +252,7 @@ LAB_00407f24:
           if (((uVar8 & 0x8000) != 0) && (uVar12 = uVar8 - 0x10000, (int)uVar7 < 1)) {
             uVar12 = 0x10000 - uVar8;
           }
-          uVar7 = (uint)*(ushort *)(param_1 + 0x3f) - (uint)local_38.y;
+          uVar7 = (uint)*(ushort *)(param_1 + 0x3f) - (uint)frame_38.local_38.y;
           uVar8 = uVar7;
           if ((int)uVar7 < 0) {
             uVar8 = -uVar7;
@@ -273,7 +269,7 @@ LAB_00407f24:
               local_4c = local_4c + 1;
               local_40 = (short)((int)uVar12 >> 1);
               *psVar15 = (short)temp_pnts_related_array[*psVar11].x + local_40;
-              psVar15[1] = ((short)temp_pnts_related_array[*psVar11].y - local_38.height) +
+              psVar15[1] = ((short)temp_pnts_related_array[*psVar11].y - frame_38.local_38.height) +
                            *(short *)(param_1 + 0x41);
               psVar15[2] = (short)temp_pnts_related_array[*psVar11].z + (short)((int)uVar13 >> 1);
               psVar11 = psVar11 + 1;

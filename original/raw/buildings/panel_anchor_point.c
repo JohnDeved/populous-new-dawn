@@ -15,26 +15,25 @@ void panel_anchor_point(int param_1,undefined4 param_2,T_building *param_3,undef
   int iVar7;
   int iVar8;
   T_building *building;
-  T_position local_c;
-  ushort place_4[2];
+  struct __attribute__((packed)) { T_position local_c; char gap_4[2]; ushort local_4; ushort local_2; } frame_c;
 
   building = (T_building *)0x0;
   uVar2 = param_3->x;
   uVar5 = param_3->y;
-  local_c.height = param_3->height;
-  local_c.x = uVar2;
-  local_c.y = uVar5;
+  frame_c.local_c.height = param_3->height;
+  frame_c.local_c.x = uVar2;
+  frame_c.local_c.y = uVar5;
   if (param_3->class == 2) {
     pbVar4 = param_3;
     if (param_3->model == 0x13) {
       uVar3 = param_3->x;
       uVar6 = param_3->y;
-      local_c.height = param_3->height;
-      local_c.x = (uVar3 & 0xfe00) + 0x100;
-      local_c.y = (uVar6 & 0xfe00) + 0x100;
+      frame_c.local_c.height = param_3->height;
+      frame_c.local_c.x = (uVar3 & 0xfe00) + 0x100;
+      frame_c.local_c.y = (uVar6 & 0xfe00) + 0x100;
 LAB_005091c9:
-      iVar7 = calc_point_height(local_c.x,local_c.y);
-      local_c.height = (short)iVar7;
+      iVar7 = calc_point_height(frame_c.local_c.x,frame_c.local_c.y);
+      frame_c.local_c.height = (short)iVar7;
       pbVar4 = building;
     }
 LAB_005091d6:
@@ -51,30 +50,30 @@ LAB_005091d6:
       building = pbVar4;
     }
     if (building == (T_building *)0x0) {
-      building_plan_inside_point((T_building_plan *)param_3,(short *)place_4);
-      local_c.height = 0;
-      local_c.x = place_4[0];
-      local_c.y = place_4[1];
+      building_plan_inside_point((T_building_plan *)param_3,(short *)&frame_c.local_4);
+      frame_c.local_c.height = 0;
+      frame_c.local_c.x = frame_c.local_4;
+      frame_c.local_c.y = frame_c.local_2;
       goto LAB_005091c9;
     }
   }
-  iVar7 = building_socket_point(building,unit_type_array_building[building->model].socket,&local_c);
+  iVar7 = building_socket_point(building,unit_type_array_building[building->model].socket,&frame_c.local_c);
   if (iVar7 == 0) {
-    building_inside_point(building,(short *)place_4);
-    local_c.height = 0;
-    local_c.x = place_4[0];
-    local_c.y = place_4[1];
-    iVar7 = calc_point_height(place_4[0],place_4[1]);
-    local_c.height = (short)iVar7;
+    building_inside_point(building,(short *)&frame_c.local_4);
+    frame_c.local_c.height = 0;
+    frame_c.local_c.x = frame_c.local_4;
+    frame_c.local_c.y = frame_c.local_2;
+    iVar7 = calc_point_height(frame_c.local_4,frame_c.local_2);
+    frame_c.local_c.height = (short)iVar7;
   }
   else if (building->state == 1) {
     iVar8 = building->stage * iVar7;
-    local_c.height =
-         local_c.height + ((short)((int)(iVar8 + (iVar8 >> 0x1f & 3U)) >> 2) - (short)iVar7);
+    frame_c.local_c.height =
+         frame_c.local_c.height + ((short)((int)(iVar8 + (iVar8 >> 0x1f & 3U)) >> 2) - (short)iVar7);
   }
 LAB_00509267:
   sVar1 = *(short *)(param_1 + 8);
-  *param_4 = CONCAT22(local_c.y,local_c.x);
-  *(short *)(param_4 + 1) = local_c.height + sVar1;
+  *param_4 = CONCAT22(frame_c.local_c.y,frame_c.local_c.x);
+  *(short *)(param_4 + 1) = frame_c.local_c.height + sVar1;
   return;
 }

@@ -28,9 +28,7 @@ void begin_land_shaping(void)
   ushort local_2a;
   int local_28;
   int local_24;
-  T_position local_20;
-  T_position local_18;
-  undefined1 local_10 [16];
+  struct __attribute__((packed)) { T_position local_20; char gap_18[2]; T_position local_18; char gap_10[2]; undefined1 local_10[16]; } frame_20;
 
   if ((game_state.game_flags & 0x20) == 0) {
     game_state.game_flags = game_state.game_flags | 0x20;
@@ -42,13 +40,13 @@ void begin_land_shaping(void)
       if (*(char *)(local_28 + 0xc20) != '\0') {
         puVar1 = (ushort *)(local_28 + 0x911);
         mark_reincarnation_site(puVar1,0xffffffff,0);
-        local_18.x = puVar1[0];
-        local_18.y = puVar1[1];
-        local_18.height = *(short *)(local_28 + 0x915);
+        frame_20.local_18.x = puVar1[0];
+        frame_20.local_18.y = puVar1[1];
+        frame_20.local_18.height = *(short *)(local_28 + 0x915);
         iVar9 = *(int *)(local_28 + 0x89d);
         if (iVar9 != 0) {
-          PART(local_18,0,4) = *(undefined4 *)(iVar9 + 0x3d);
-          local_18.height = *(short *)(iVar9 + 0x41);
+          PART(frame_20.local_18,0,4) = *(undefined4 *)(iVar9 + 0x3d);
+          frame_20.local_18.height = *(short *)(iVar9 + 0x41);
           remove_person(*(T_person **)(local_28 + 0x89d));
         }
         iVar9 = 8;
@@ -67,27 +65,27 @@ void begin_land_shaping(void)
           iVar9 = iVar9 + -1;
         } while (iVar9 != 0);
         *(uint *)(local_28 + 0x93d) = *(uint *)(local_28 + 0x93d) & 0xfffffffe;
-        puVar1[0] = local_18.x;
-        puVar1[1] = local_18.y;
-        *(short *)(local_28 + 0x915) = local_18.height;
-        uVar4 = CONCAT11(PART(local_18.y,1,1),PART(local_18.x,1,1)) & 0xfefe;
+        puVar1[0] = frame_20.local_18.x;
+        puVar1[1] = frame_20.local_18.y;
+        *(short *)(local_28 + 0x915) = frame_20.local_18.height;
+        uVar4 = CONCAT11(PART(frame_20.local_18.y,1,1),PART(frame_20.local_18.x,1,1)) & 0xfefe;
         local_34 = uVar4 << 0x10;
         cStack_2e = (char)uVar4;
         cStack_2d = (char)(uVar4 >> 8);
         wrapped_cell_rectangle
-                  (local_10,CONCAT13(cStack_2b,
+                  (frame_20.local_10,CONCAT13(cStack_2b,
                                      CONCAT12(bStack_2c,CONCAT11(cStack_2d + -5,cStack_2e + -5))),
                    CONCAT13(cStack_2d + -5,
                             CONCAT12(cStack_2e + -5,CONCAT11(cStack_2d + '\x05',cStack_2e + '\x05'))
                            ));
-        local_18.height = average_height(local_10);
-        local_18.height = local_18.height + 10;
-        *(short *)(local_28 + 0xa0b) = local_18.height;
-        create_object(7,8,(byte)local_24,&local_18);
+        frame_20.local_18.height = average_height(frame_20.local_10);
+        frame_20.local_18.height = frame_20.local_18.height + 10;
+        *(short *)(local_28 + 0xa0b) = frame_20.local_18.height;
+        create_object(7,8,(byte)local_24,&frame_20.local_18);
         pasVar10 = reincarnation_offsets;
         mark_reincarnation_site(puVar1,CONCAT31((int3)((uint)puVar8 >> 8),(byte)local_24),1);
         do {
-          local_20.height = *(short *)(local_28 + 0x915);
+          frame_20.local_20.height = *(short *)(local_28 + 0x915);
           local_36 = CONCAT11((char)((uint)*(undefined4 *)puVar1 >> 0x18),
                               (char)((uint)*(undefined4 *)puVar1 >> 8)) & 0xfefe;
           bStack_2c = (byte)local_36;
@@ -95,12 +93,12 @@ void begin_land_shaping(void)
           bStack_2c = bStack_2c + *(char *)&((T_anibl0_struct *)pasVar10)->bl320_sprite_ptr;
           cStack_2b = cStack_2b + *(char *)((int)&((T_anibl0_struct *)pasVar10)->bl320_sprite_ptr + 1)
           ;
-          local_20.x = ((bStack_2c & 0xfe) + 1) * 0x100;
+          frame_20.local_20.x = ((bStack_2c & 0xfe) + 1) * 0x100;
           local_2a = CONCAT11(cStack_2b,bStack_2c) & 0xfefe;
-          local_20.y = ((local_2a >> 8) + 1) * 0x100;
-          iVar9 = calc_point_height(local_20.x,local_20.y);
-          local_20.height = (short)iVar9;
-          poVar7 = create_object(5,0xc,(byte)local_24,&local_20);
+          frame_20.local_20.y = ((local_2a >> 8) + 1) * 0x100;
+          iVar9 = calc_point_height(frame_20.local_20.x,frame_20.local_20.y);
+          frame_20.local_20.height = (short)iVar9;
+          poVar7 = create_object(5,0xc,(byte)local_24,&frame_20.local_20);
           if (poVar7 != (T_object *)0x0) {
             *puVar11 = poVar7->id;
           }

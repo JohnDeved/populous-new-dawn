@@ -36,13 +36,7 @@ void step_vehicle_attack(T_tribe *param_1,int param_2)
   undefined1 uStack_b7;
   undefined1 local_b6;
   undefined1 uStack_b5;
-  struct __attribute__((packed)) { undefined4 local_b4; int local_b0; int local_ac; char local_a8; } frame_b4;
-  uint local_a4;
-  uint local_a0;
-  ushort *local_9c;
-  int local_98;
-  struct __attribute__((packed)) { uint local_94; uint local_90; undefined4 local_8c; int local_88; int local_84; int local_80; uint local_7c; char local_78; } frame_94;
-  struct __attribute__((packed)) { int local_74[9]; int local_50[10]; uint local_28[10]; } frame_74;
+  struct __attribute__((packed)) { undefined4 local_b4; int local_b0; int local_ac; char local_a8; char gap_a4[3]; uint local_a4; uint local_a0; ushort * local_9c; int local_98; uint local_94; uint local_90; undefined4 local_8c; int local_88; int local_84; int local_80; uint local_7c; char local_78; char gap_74[3]; int local_74[9]; int local_50[10]; uint local_28[10]; } frame_b4;
 
   poVar15 = (T_object *)0x0;
   task = param_1->tasks + param_2;
@@ -95,32 +89,32 @@ void step_vehicle_attack(T_tribe *param_1,int param_2)
       case 0:
         frame_b4.local_a8 = '\x02';
         local_c4 = CONCAT11(PART(local_c4,1,1) + '\x06',(char)local_c4);
-        frame_94.local_78 = '\0';
+        frame_b4.local_78 = '\0';
         uVar8 = local_c4;
         break;
       case 1:
         frame_b4.local_a8 = '\0';
         local_c4 = CONCAT11(PART(local_c4,1,1),(char)local_c4 + '\x06');
-        frame_94.local_78 = '\x02';
+        frame_b4.local_78 = '\x02';
         uVar8 = local_c4;
         break;
       case 2:
         frame_b4.local_a8 = -2;
         local_c4 = CONCAT11(PART(local_c4,1,1) + -6,(char)local_c4);
-        frame_94.local_78 = '\0';
+        frame_b4.local_78 = '\0';
         uVar8 = local_c4;
         break;
       case 3:
         frame_b4.local_a8 = '\x02';
         local_c4 = CONCAT11(PART(local_c4,1,1),(char)local_c4 + -6);
-        frame_94.local_78 = -2;
+        frame_b4.local_78 = -2;
         uVar8 = local_c4;
       }
       local_c4 = uVar8;
       iVar13 = 0;
       *(ushort *)&task->field_0x16 = local_c4;
       while( true ) {
-        local_c4 = CONCAT11(PART(local_c4,1,1) + frame_b4.local_a8,(char)local_c4 + frame_94.local_78);
+        local_c4 = CONCAT11(PART(local_c4,1,1) + frame_b4.local_a8,(char)local_c4 + frame_b4.local_78);
         if ((terrain_categories
              [(&game_state.cells[0].category)[((local_c4 & 0xfe) * 2 | local_c4 & 0xfe00) * 4] & 0xf
              ].kind & 2) == 0) break;
@@ -159,11 +153,11 @@ void step_vehicle_attack(T_tribe *param_1,int param_2)
       }
       if (((pvVar4->class == 4) && (param_1->index == pvVar4->tribe)) &&
          (task->field_0x29 == pvVar4->model)) {
-        frame_94.local_8c = pvVar4->navigation_flags & 0xffff02ff;
+        frame_b4.local_8c = pvVar4->navigation_flags & 0xffff02ff;
         bVar6 = vehicle_boardable((T_object *)pvVar4);
-        frame_94.local_7c = (uint)bVar6;
+        frame_b4.local_7c = (uint)bVar6;
         bVar6 = is_vehicle_at_home(param_1,(T_object *)pvVar4);
-        if ((((PART(frame_94.local_8c,1,1) != '\0') && (frame_94.local_7c != 0)) || (CONCAT31(extraout_var,bVar6) != 0))
+        if ((((PART(frame_b4.local_8c,1,1) != '\0') && (frame_b4.local_7c != 0)) || (CONCAT31(extraout_var,bVar6) != 0))
            && ((iVar13 = vehicle_task(pvVar4), iVar13 == 0 && (pvVar4->field_0xa3 == '\0')))) {
           if (pvVar4->passenger_count == 0) {
             frame_b4.local_b0 = param_2 + 1;
@@ -203,17 +197,17 @@ LAB_004cd482:
                 while ('\x01' < (char)bVar6) {
                   iVar13 = launch_vehicle_person(pvVar4,0,&frame_b4.local_b4);
                   if (iVar13 != 0) {
-                    frame_94.local_90 = frame_b4.local_b4;
+                    frame_b4.local_90 = frame_b4.local_b4;
                     local_bc = CONCAT11((char)(frame_b4.local_b4 >> 0x18),(char)(frame_b4.local_b4 >> 8));
                     uVar12 = (local_bc & 0xfe) * 2 | local_bc & 0xfe00;
                     if ((*(byte *)((int)&game_state.cells[0].flags + uVar12 * 4 + 1) & 2) != 0) {
                       building_outside_point
                                 ((T_building *)
                                  object_by_id[(&game_state.cells[0].building)[uVar12 * 2] & 0x3ff],
-                                 (short *)&frame_94.local_90);
+                                 (short *)&frame_b4.local_90);
                     }
-                    *(uint *)(iVar13 + 0x68) = frame_94.local_90;
-                    *(ushort *)(iVar13 + 0x68) = ((ushort)frame_94.local_90 & 0xfe00) + 0x100;
+                    *(uint *)(iVar13 + 0x68) = frame_b4.local_90;
+                    *(ushort *)(iVar13 + 0x68) = ((ushort)frame_b4.local_90 & 0xfe00) + 0x100;
                     *(ushort *)(iVar13 + 0x6a) = (*(ushort *)(iVar13 + 0x6a) & 0xfe00) + 0x100;
                     *(byte *)(iVar13 + 0x82) = *(byte *)(iVar13 + 0x82) & 0xf0;
                     *(undefined1 *)(iVar13 + 0x82) = 0;
@@ -229,17 +223,17 @@ LAB_004cd482:
               while (bVar6 != 0) {
                 iVar13 = launch_vehicle_person(pvVar4,0,&frame_b4.local_b4);
                 if (iVar13 != 0) {
-                  frame_94.local_94 = frame_b4.local_b4;
+                  frame_b4.local_94 = frame_b4.local_b4;
                   local_be = CONCAT11((char)(frame_b4.local_b4 >> 0x18),(char)(frame_b4.local_b4 >> 8));
                   uVar12 = (local_be & 0xfe) * 2 | local_be & 0xfe00;
                   if ((*(byte *)((int)&game_state.cells[0].flags + uVar12 * 4 + 1) & 2) != 0) {
                     building_outside_point
                               ((T_building *)
                                object_by_id[(&game_state.cells[0].building)[uVar12 * 2] & 0x3ff],
-                               (short *)&frame_94.local_94);
+                               (short *)&frame_b4.local_94);
                   }
-                  *(uint *)(iVar13 + 0x68) = frame_94.local_94;
-                  *(ushort *)(iVar13 + 0x68) = ((ushort)frame_94.local_94 & 0xfe00) + 0x100;
+                  *(uint *)(iVar13 + 0x68) = frame_b4.local_94;
+                  *(ushort *)(iVar13 + 0x68) = ((ushort)frame_b4.local_94 & 0xfe00) + 0x100;
                   *(ushort *)(iVar13 + 0x6a) = (*(ushort *)(iVar13 + 0x6a) & 0xfe00) + 0x100;
                   *(byte *)(iVar13 + 0x82) = *(byte *)(iVar13 + 0x82) & 0xf0;
                   *(undefined1 *)(iVar13 + 0x82) = 0;
@@ -317,7 +311,7 @@ LAB_004cd482:
        (*(short *)&task->elapsed = (short)task->elapsed + (short)iVar13, 0 < iVar13)) {
       puVar17 = selected_people + 1;
       frame_b4.local_b0 = param_2 + 1;
-      frame_94.local_80 = iVar13;
+      frame_b4.local_80 = iVar13;
       do {
         poVar15 = object_by_id[*puVar17];
         poVar15->flags4 = poVar15->flags4 & 0xffffffbf;
@@ -332,8 +326,8 @@ LAB_004cd482:
           init_object_state(poVar15);
         }
         puVar17 = puVar17 + 2;
-        frame_94.local_80 = frame_94.local_80 + -1;
-      } while (frame_94.local_80 != 0);
+        frame_b4.local_80 = frame_b4.local_80 + -1;
+      } while (frame_b4.local_80 != 0);
     }
     if (task->field_0x25 == '\a') {
       iVar13 = (uint)*(ushort *)&task->field_0x14 - (int)(short)task->elapsed;
@@ -345,7 +339,7 @@ LAB_004cd482:
          (*(short *)&task->elapsed = (short)task->elapsed + (short)iVar13, 0 < iVar13)) {
         puVar17 = selected_people + 1;
         frame_b4.local_b0 = param_2 + 1;
-        frame_94.local_84 = iVar13;
+        frame_b4.local_84 = iVar13;
         do {
           poVar15 = object_by_id[*puVar17];
           poVar15->flags4 = poVar15->flags4 & 0xffffffbf;
@@ -360,8 +354,8 @@ LAB_004cd482:
             init_object_state(poVar15);
           }
           puVar17 = puVar17 + 2;
-          frame_94.local_84 = frame_94.local_84 + -1;
-        } while (frame_94.local_84 != 0);
+          frame_b4.local_84 = frame_b4.local_84 + -1;
+        } while (frame_b4.local_84 != 0);
       }
       end_selection(param_1,(int)task);
       if ((short)task->elapsed == 0) {
@@ -396,20 +390,20 @@ LAB_004cd482:
     task->selected = 0;
     return;
   case 7:
-    wait_for_attack_group(param_1,task,param_2,frame_74.local_50,frame_74.local_28,0x12,0);
+    wait_for_attack_group(param_1,task,param_2,frame_b4.local_50,frame_b4.local_28,0x12,0);
     return;
   case 8:
-    puVar18 = frame_74.local_28;
+    puVar18 = frame_b4.local_28;
     for (iVar13 = 10; iVar13 != 0; iVar13 = iVar13 + -1) {
       *puVar18 = 0;
       puVar18 = puVar18 + 1;
     }
-    piVar11 = frame_74.local_50;
+    piVar11 = frame_b4.local_50;
     for (iVar13 = 10; iVar13 != 0; iVar13 = iVar13 + -1) {
       *piVar11 = 0;
       piVar11 = piVar11 + 1;
     }
-    close_attack_group(param_1,(int)task,param_2,frame_74.local_50,frame_74.local_28,7,9);
+    close_attack_group(param_1,(int)task,param_2,frame_b4.local_50,frame_b4.local_28,7,9);
     return;
   case 9:
     cast_group_protection(param_1,task,10);
@@ -448,7 +442,7 @@ LAB_004cd482:
     break;
   case 0xd:
     iVar13 = vehicle_cells_around
-                       (frame_74.local_74,*(undefined2 *)((int)&task->elapsed + 2),task->field_0x29);
+                       (frame_b4.local_74,*(undefined2 *)((int)&task->elapsed + 2),task->field_0x29);
     if (iVar13 == 0) {
       *(undefined2 *)((int)&task->elapsed + 2) = 0xffff;
       task->phase = 0xf;
@@ -472,19 +466,19 @@ LAB_004cd482:
           ppVar14 = ppVar3;
         }
         if (ppVar14 != (T_person *)0x0) {
-          piVar11 = frame_74.local_74 + iVar13;
+          piVar11 = frame_b4.local_74 + iVar13;
           local_c0 = (ushort)*piVar11 & 0xfefe;
           iVar13 = iVar13 + 1;
           frame_b4.local_b4 = CONCAT22(((local_c0 >> 8) + 1) * 0x100,(((ushort)*piVar11 & 0xfe) + 1) * 0x100)
           ;
           order_walk_to(ppVar14,&frame_b4.local_b4);
           if (iVar13 < 9) {
-            piVar11 = frame_74.local_74 + iVar13;
+            piVar11 = frame_b4.local_74 + iVar13;
             do {
               if (*piVar11 != -1) break;
               piVar11 = piVar11 + 1;
               iVar13 = iVar13 + 1;
-            } while (piVar11 < frame_74.local_50);
+            } while (piVar11 < frame_b4.local_50);
           }
           if (iVar13 == 9) {
             iVar13 = 0;
@@ -495,7 +489,7 @@ LAB_004cd482:
     } while( true );
   case 0xe:
     iVar13 = count_active_tasks(param_1);
-    local_98 = 1;
+    frame_b4.local_98 = 1;
     task->selected = task->selected + iVar13;
     for (pvVar4 = (T_vehicle *)objects_active; pvVar4 != (T_vehicle *)0x0;
         pvVar4 = (T_vehicle *)pvVar4->next) {
@@ -508,11 +502,11 @@ LAB_004cd482:
           poVar15 = poVar2;
         }
         if ((poVar15 != (T_object *)0x0) && ((person_state_types[poVar15->state].flags & 8) == 0)) {
-          local_98 = 0;
+          frame_b4.local_98 = 0;
         }
       }
     }
-    if ((local_98 != 0) || (0x708 < task->selected)) {
+    if ((frame_b4.local_98 != 0) || (0x708 < task->selected)) {
       if ((task->field_0x2a != '\0') &&
          (pvVar4 = (T_vehicle *)objects_active, task->field_0x29 == '\x03')) {
         for (; pvVar4 != (T_vehicle *)0x0; pvVar4 = (T_vehicle *)pvVar4->next) {
@@ -528,12 +522,12 @@ LAB_004cd482:
               }
             }
             else {
-              frame_94.local_88 = 0xc;
-              local_9c = pvVar4->seats;
+              frame_b4.local_88 = 0xc;
+              frame_b4.local_9c = pvVar4->seats;
               do {
                 poVar15 = (T_object *)0x0;
-                if (((*local_9c != 0) &&
-                    (poVar2 = object_by_id[*local_9c], (poVar2->flags2 & 1) == 0)) &&
+                if (((*frame_b4.local_9c != 0) &&
+                    (poVar2 = object_by_id[*frame_b4.local_9c], (poVar2->flags2 & 1) == 0)) &&
                    (poVar2->class != 0)) {
                   poVar15 = poVar2;
                 }
@@ -542,10 +536,10 @@ LAB_004cd482:
                   launch_vehicle_person(pvVar4,poVar15,&frame_b4.local_b4);
                   poVar15->flags3 = poVar15->flags3 | 0x2000;
                 }
-                local_9c = local_9c + 1;
-                frame_94.local_88 = frame_94.local_88 + -1;
-              } while (frame_94.local_88 != 0);
-              frame_94.local_88 = 0;
+                frame_b4.local_9c = frame_b4.local_9c + 1;
+                frame_b4.local_88 = frame_b4.local_88 + -1;
+              } while (frame_b4.local_88 != 0);
+              frame_b4.local_88 = 0;
             }
           }
         }
@@ -564,33 +558,33 @@ LAB_004cd482:
     task->phase = 0x11;
     return;
   case 0x11:
-    puVar18 = frame_74.local_28;
+    puVar18 = frame_b4.local_28;
     for (iVar13 = 10; iVar13 != 0; iVar13 = iVar13 + -1) {
       *puVar18 = 0;
       puVar18 = puVar18 + 1;
     }
-    piVar11 = frame_74.local_50;
+    piVar11 = frame_b4.local_50;
     for (iVar13 = 10; iVar13 != 0; iVar13 = iVar13 + -1) {
       *piVar11 = 0;
       piVar11 = piVar11 + 1;
     }
-    collect_nearby_targets(param_1,*(undefined2 *)&task->field_0x10,frame_74.local_28,frame_74.local_50,10,7);
-    iVar13 = control_attack_group(param_1,(int)task,param_2 + 1U,(int *)frame_74.local_28,frame_74.local_50,poVar15);
+    collect_nearby_targets(param_1,*(undefined2 *)&task->field_0x10,frame_b4.local_28,frame_b4.local_50,10,7);
+    iVar13 = control_attack_group(param_1,(int)task,param_2 + 1U,(int *)frame_b4.local_28,frame_b4.local_50,poVar15);
     if (iVar13 == 0) {
       set_attack_result(param_1,(uint)*(ushort *)&task->field_0x18,0x33);
       task->phase = 0x12;
       return;
     }
-    if ((frame_74.local_28[0] == 0) && (frame_74.local_50[0] == 0)) {
+    if ((frame_b4.local_28[0] == 0) && (frame_b4.local_50[0] == 0)) {
       uVar12 = game_state.random * 0x24a1 + 0x24df;
-      local_a0 = uVar12 >> 0xd | uVar12 * 0x80000;
+      frame_b4.local_a0 = uVar12 >> 0xd | uVar12 * 0x80000;
       PART(local_c4,0,1) = (char)*(undefined2 *)&task->field_0x1a;
       PART(local_c4,1,1) = (char)((ushort)*(undefined2 *)&task->field_0x1a >> 8);
-      uVar12 = local_a0 * 0x24a1 + 0x24df;
-      local_a4 = uVar12 >> 0xd | uVar12 * 0x80000;
-      local_c4 = CONCAT11(PART(local_c4,1,1) + (char)((ulonglong)local_a4 % 0x1c) + -0xe,
-                          (char)local_c4 + (char)((ulonglong)local_a0 % 0x1c) + -0xe);
-      game_state.random = local_a4;
+      uVar12 = frame_b4.local_a0 * 0x24a1 + 0x24df;
+      frame_b4.local_a4 = uVar12 >> 0xd | uVar12 * 0x80000;
+      local_c4 = CONCAT11(PART(local_c4,1,1) + (char)((ulonglong)frame_b4.local_a4 % 0x1c) + -0xe,
+                          (char)local_c4 + (char)((ulonglong)frame_b4.local_a0 % 0x1c) + -0xe);
+      game_state.random = frame_b4.local_a4;
       *(ushort *)&task->field_0x10 = local_c4;
       task->field_0x2e = task->field_0x2e + '\x01';
     }

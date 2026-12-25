@@ -27,9 +27,7 @@ void step_dock_lane(T_object *object)
   undefined2 local_34e;
   undefined4 local_34c;
   undefined4 local_348;
-  struct __attribute__((packed)) { undefined8 local_344; int local_33c; int local_338; T_shape_entry * local_334; byte * local_330; uint local_32c; uint local_328; T_position local_324; } frame_344;
-  ushort local_31c;
-  byte local_31a [794];
+  struct __attribute__((packed)) { undefined8 local_344; int local_33c; int local_338; T_shape_entry * local_334; byte * local_330; uint local_32c; uint local_328; T_position local_324; char gap_31c[2]; ushort local_31c; byte local_31a[794]; } frame_344;
 
   pbVar14 = (T_building *)0x0;
   bVar4 = false;
@@ -66,7 +64,7 @@ void step_dock_lane(T_object *object)
     frame_344.local_32c = 0;
     frame_344.local_328 = 0;
     if (0 < frame_344.local_33c) {
-      pbVar16 = local_31a;
+      pbVar16 = frame_344.local_31a;
       do {
         if (bVar3) break;
         if ((*pbVar16 & 0x80) != 0) {
@@ -125,7 +123,7 @@ void step_dock_lane(T_object *object)
     }
     PART(frame_344.local_344,4,4) = 0;
     if (0 < frame_344.local_33c) {
-      frame_344.local_330 = local_31a;
+      frame_344.local_330 = frame_344.local_31a;
       do {
         if ((*frame_344.local_330 & 0x80) != 0) {
           local_348 = 6;
