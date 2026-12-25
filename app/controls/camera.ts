@@ -254,6 +254,7 @@ export class CameraMan {
     spot.centreX = view.centre_offset_x
     spot.centreY = view.centre_offset_y
     spot.horizon = view.horizon_row
-    spot.globe = globals.draw_mode === GLOBE ? 1 - globals.globe_flat / FLAT : 0
+    // Never 0 in the world view, also where it lies flat
+    spot.globe = globals.draw_mode === GLOBE ? Math.max(1 - globals.globe_flat / FLAT, 0.001) : 0
   }
 }
