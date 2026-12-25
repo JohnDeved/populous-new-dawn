@@ -123,7 +123,7 @@ export interface Sound extends Part {
 }
 
 export interface Files {
-  /** Fetch packs of game files, such as `core` or `mission 5`. */
+  /** Fetch packs of game files, such as `core`, `mission 5` or `sounds 5`. */
   load(...packs: string[]): Promise<void>
   /** A file in memory, mods first. Lower case, such as `data/hfx0-0.dat`. */
   read(path: string): Uint8Array | undefined

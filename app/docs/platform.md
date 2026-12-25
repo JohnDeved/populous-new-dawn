@@ -27,15 +27,18 @@ Marks: **[T]** tested here with the running original (its real mixer `qmixer.dll
 | levels | 169 | 5,417,237 | 374,313 | with a mission |
 | models 6 | 6 | 758,498 | 127,379 | with missions 3, 5, 16, 22. The others use bank 2, which is in `core` |
 | land X, 21 packs | 11 each (g: 9) | 1.0 to 1.7 M | 0.4 to 1.24 M | with a mission |
-| effects | 1 | 41,954,126 | 24.9 M as FLAC | see Sound |
-| fights | 1 | 996,428 | 943,033 | see Sound |
+| effects | 372 | 19.4 M | 17,208,095 | behind a running mission |
+| ambience | 48 | 7.3 M | 6,493,887 | behind a running mission |
+| ambience g, m, u | 6, 20, 32 | 0.5, 2.1, 8.2 M | 0.5, 1.9, 7.2 M | the same, only in missions 18, 5 and 23 |
+| space | 17 | 4.4 M | 3,407,356 | the same: world view and star map |
+| fights | 1 | 996,428 | 943,033 | behind a running mission |
 | drums 0 to 9 | 1 each | 10,500,960 | 6.7 M as FLAC | one set per mission |
-| drones | 1 | 21,044,153 | is compressed already | one of five per mission, 3.2 to 5.1 M |
+| drone 1 to 5 | 1 each | 3.2 to 5.1 M | is compressed already | one per mission |
 | films | 2 | 75,738,776 | must be converted | when shown |
 
 All 25 missions were started and their file requests recorded [T]. Mission 79 (tutorial), menus, star map, Direct3D sky and sound files come from the level headers, the menu run and file names in the code.
 
-**First start:** program about 0.32 MB (rules, gzip), core and menu 2.1 MB. **Mission 1:** another 1.1 MB plus sound. Everything else follows in the background.
+**First start:** our code 0.34 MB, the rules 0.4 MB (both if the host compresses them), core 1.5 MB. **Mission 1:** another 1.1 MB, then its sounds. The menus will need 0.6 MB more.
 
 - `core`: `start.bin` (tables of the program, see below), `hspr0-0`, `hfx0-0`, `point0-0`, 12 fonts `f00t*-0`, `vstart/vfra/vele-0.ani`, `vspr-0.inf`, `vconfig0`, `mwsearch`, `skylens`, `watdisp`, `alavaa`, `anibl0-0`, `smoke.txt`, `loadlog2`, `shapes`, `lang00`, `d3d/insect.png`, `constant.dat`, `levlspc2.dat`, `objectiv.dat`, models 2. Also `pal0-0`, `pal0-c` and the level files of mission 1: the original starts mission 1 once, unseen, before its main menu, and that has effects on the next one [T].
 - `land X`: `al0`, `bigf0`, `bl320`, `cliff0`, `disp0`, `fade0`, `ghost0`, `pal0` and three `d3d/dsky0-X?.png`. Bank **g** (mission 18) has no sky PNG with `b` and uses `sky0-g.dat`.
@@ -120,8 +123,8 @@ Files are opened in this order: `.hdr`, `cpatr`, `cpscr` (only for new numbers),
 
 1. **The needed original files, unchanged, go into the repository** in `data/original/`: 536 files, 122.9 MB. Then a clone builds and runs without the one server that still has the game, and a preview needs no download. `d3dpoptb.exe` and all DLLs stay out, and the check refuses them.
    The other way: the build downloads the installer with `judge/get_game.py`. It keeps the repository small, but every build then depends on that server. The owner accepted public files; **which of the two is his decision**. Films (76 MB) should come as converted files either way.
-2. **One script, `tools/pack.ts`:** checks each file against its hash in `tools/files.json`, writes the packs of the table above and `index.json` into `packs/`. It is the only importer. `pnpm run dev` runs it, and `vite build --mode game` puts packs and rules into the build. Nothing else is converted yet; effects and drums can still become FLAC (same samples, 40 % smaller) and the two films video files. `effects` has 36.6 MB, too much for a host with a limit of 25 MiB.
-3. **A pack** is the files one after another, gzipped as a whole. `index.json` says for each pack its file name, with a hash of the content such as `land-c.3f9a1c.gz`, and `path: [start, length]` for each game file in it. Such a file never changes, so browsers may keep it for good. It also lists the packs of each mission.
+2. **One script, `tools/pack.ts`:** checks each file against its hash in `tools/files.json`, writes the packs of the table above and `index.json` into `packs/`. It is the only importer. `pnpm run dev` runs it, and `vite build --mode game` puts packs and rules into the build. Nothing is converted. `soundd2.sdt` and `popdrones22.sdt` come apart, because hosts such as Cloudflare Pages take files up to 25 MiB: each sample is a file of its own, `sound/effects/46` or `sound/drones/1`, with its 40 bytes of header. The cue table of the program says which samples are ambience, and `files.load('sounds 5')` fetches those that mission 5 can need. FLAC would save another 40 % of effects and drums, but needs an encoder.
+3. **A pack** is the files one after another, gzipped as a whole. `index.json` says for each pack its file name, with a hash of the content such as `land-c.90ffc629a557.pack` (not `.gz`: some hosts unpack that themselves), and `path: [start, length]` for each game file in it. Such a file never changes, so browsers may keep it for good. It also lists the packs of each mission.
 4. **In the browser** `app/files/files.ts` fetches and unpacks packs and gives out views of them:
 
 ```ts
@@ -296,7 +299,7 @@ mood 2:               part 3; every fourth time part 4, if the set has four
 - **Sound is on by default.** Create the context at once and call `resume()` in the first `pointerup` or `keydown`. Until it runs, drop effects and do not collect them. Music needs no special case: like the original, ask each frame "should music play and none does?" and start it. No "click to turn on sound" text.
 - On `visibilitychange` suspend the context. The original also stands still when another window is in front.
 - Free a voice when `stop` is called, not when the browser reports the end.
-- **Loading:** effects as FLAC in packs by use. All 495 are 24.9 MB: people, buildings, spells and buttons 11.5 MB; ambience 5.4 MB, landscape 30 (only mission 23) 3.1 MB; space 1.8 MB; the two Shamans 2.9 MB. Order: buttons and common voices, this landscape's ambience, the rest. A sound that is not there yet is skipped and loaded first next.
+- **Loading:** `sounds N` when mission N runs, so that nobody waits for it. A sound that is not there yet is skipped: `files.read` gives nothing.
 - Size about 450 lines, of which the voice rules are 150 and can be tested without a browser.
 
 **Tests:** the rules of the ten voices, near, pan and dropping against a recorded list of the original's requests and mixer calls (`posv.py` makes one); one browser run that listens with `OfflineAudioContext` for one placed sound at three positions.
