@@ -90,9 +90,10 @@ export class Sorted {
 
   /**
    * What is added from now on belongs to one thing. `cell` is `cellOf`, `step` counts from STEP.
-   * Of things in one cell the one with the lowest `order` is on top.
+   * Of things in one cell the one with the lowest `order` is on top, and those without one are
+   * behind.
    */
-  begin(bucket: number, cell: number, step: number, order = 0): void {
+  begin(bucket: number, cell: number, step: number, order = ORDERS - 1): void {
     if (this.things === this.next.length) {
       this.next = twice(this.next)
       this.start = twice(this.start)
@@ -350,7 +351,7 @@ function createMaterial(banks: Banks, half: Node<'vec2'>, exact: boolean): NodeM
     const place = of(places.xy, places.zw, middle.xy).toVar()
     // Direct3D 5 had the middle of a pixel on the whole number. A little less, or the edge of a
     // picture goes through the middle of our pixels. `View` has moved the faces already
-    if (exact) place.addAssign(select(isQuad.or(kind.equal(INSECT)), float(0.49), float(0)))
+    if (exact) place.addAssign(select(isQuad.or(kind.equal(INSECT)), float(0.45), float(0)))
     return vec4(
       place.x.div(half.x).sub(1),
       float(1).sub(place.y.div(half.y)),

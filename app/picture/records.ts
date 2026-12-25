@@ -39,7 +39,9 @@ export const DARKER = -0xd00
 export const ROUND = (2 * Math.PI) / 2048
 
 /** `object.render_flags` */
-const [COUNTED, MORPHS, UPRIGHT, OWN_SCALE, HELD, ONCE] = [1, 8, 0x20, 0x200, 0x400, 0x1000]
+const [COUNTED, MORPHS, UPRIGHT, OWN_SCALE, HELD, RUNS_ON, ONCE] = [
+  1, 8, 0x20, 0x200, 0x400, 0x800, 0x1000,
+]
 /** `object.flags2`: a finished model stands on the ground with each of its points. */
 const ON_GROUND = 4
 /** `object.flags3` */
@@ -210,7 +212,8 @@ export class Records {
     const morph = this.morphs + data.getInt8(address + this.at.morph) * MORPH.size
     const last = data.getInt32(morph + MORPH.parts, true) - 1
     const time = data.getUint16(address + this.at.frame_time, true) >> 2
-    const step = flags & HELD ? bytes[address + HELD_STEP]! : time % (this.part(morph, last, 4) + 1)
+    const held = flags & HELD && !(flags & RUNS_ON)
+    const step = held ? bytes[address + HELD_STEP]! : time % (this.part(morph, last, 4) + 1)
     let i = 0
     while (i < last && !(this.part(morph, i, 3) <= step && step <= this.part(morph, i, 4))) i++
     this.from = this.part(morph, i, 0)
@@ -329,9 +332,9 @@ export class Points {
     const scale = data[at + 10]!
     const tilt = data[at + 8]! * ROUND
     const roll = data[at + 9]! * ROUND
-    let x = down((points[one]! + (points[two]! - points[one]!) * way) * scale, exact)
-    let y = down((points[one + 1]! + (points[two + 1]! - points[one + 1]!) * way) * scale, exact)
-    let z = down((points[one + 2]! + (points[two + 2]! - points[one + 2]!) * way) * scale, exact)
+    let x = down(between(points[one]!, points[two]!, way, exact) * scale, exact)
+    let y = down(between(points[one + 1]!, points[two + 1]!, way, exact) * scale, exact)
+    let z = down(between(points[one + 2]!, points[two + 2]!, way, exact) * scale, exact)
     const first = data[at + 16]! & HEADING_FIRST
     if (first) {
       const right = x * c + z * s
@@ -406,6 +409,12 @@ export class Points {
     now[0]! += 2 * down((across / distance) * way, exact)
     now[1]! += 2 * down((away / distance) * way, exact)
   }
+}
+
+/** Some way from one number to another. The original cuts it to a whole number (0040cc60). */
+function between(from: number, to: number, way: number, exact: boolean): number {
+  const step = (to - from) * way
+  return from + (exact ? Math.trunc(step + Math.sign(step) * 0.002) : step)
 }
 
 /** Rounds down in exact pictures. The sum of floats may lie a hair too low. */
