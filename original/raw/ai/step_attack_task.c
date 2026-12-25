@@ -250,7 +250,7 @@ LAB_004cb549:
     sVar1 = *(short *)((int)&task->elapsed + 2);
     if (sVar1 == -1) {
       iVar15 = spell_before_leaving(&task->field_0x1f);
-      if ((iVar15 != 0) && (task->field_0x2f != -1)) {
+      if ((iVar15 != 0) && ((char)task->field_0x2f != -1)) {
         task->phase = 0x15;
         task->next_phase = 7;
         return;
