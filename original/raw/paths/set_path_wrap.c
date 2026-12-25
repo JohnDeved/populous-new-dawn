@@ -4,7 +4,7 @@
 /* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
 /* Set start and goal for one way round the world; list the cells around the goal */
 
-uint32_t set_path_wrap(byte *param_1,byte param_2)
+void set_path_wrap(byte *param_1,byte param_2)
 
 {
   undefined2 local_4;

@@ -3,7 +3,7 @@
 // 004e9dd0
 /* Drop a person's route and walk straight to a point */
 
-uint32_t set_direct_person_destination(T_person *person,uint *point)
+void set_direct_person_destination(T_person *person,uint *point)
 
 {
   uint uVar1;

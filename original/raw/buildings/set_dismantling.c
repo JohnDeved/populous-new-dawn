@@ -3,7 +3,7 @@
 // 0040a0c0
 /* Switch dismantling of a building on or off, and convert or end its orders. */
 
-uint32_t set_dismantling(T_building *building,char on)
+void set_dismantling(T_building *building,char on)
 
 {
   byte *pbVar1;

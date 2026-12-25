@@ -3,7 +3,7 @@
 // 004044b0
 /* Point just outside the door of a building. */
 
-uint32_t building_outside_point(T_building *building,short *point)
+void building_outside_point(T_building *building,short *point)
 
 {
   sbyte sVar1;

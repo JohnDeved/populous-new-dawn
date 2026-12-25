@@ -3,7 +3,7 @@
 // 004bb290
 /* Create the object a shot carries at its target and visit it at once */
 
-T_object * deliver_shot_payload(int param_1)
+void deliver_shot_payload(int param_1)
 
 {
   undefined4 uVar1;
@@ -40,5 +40,5 @@ T_object * deliver_shot_payload(int param_1)
       step_effect(poVar2);
     }
   }
-  return poVar2;
+  return;
 }

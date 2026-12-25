@@ -3,7 +3,7 @@
 // 0044ff80
 /* Set or clear the 77 protected cells of a reincarnation site and lift the fog there */
 
-uint32_t mark_reincarnation_site(short *param_1,sbyte param_2,char param_3)
+void mark_reincarnation_site(short *param_1,sbyte param_2,char param_3)
 
 {
   char cVar1;

@@ -3,7 +3,7 @@
 // 00438730
 /* Write an order's command, target and flags; move coast and building targets where required */
 
-uint32_t fill_order(short order_index,byte command,uint *target,byte flags)
+void fill_order(short order_index,byte command,uint *target,byte flags)
 
 {
   byte *pbVar1;

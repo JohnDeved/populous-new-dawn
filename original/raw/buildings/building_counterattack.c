@@ -3,7 +3,7 @@
 // 0040bce0
 /* Every building looks for attackers to answer */
 
-undefined4 building_counterattack(char param_1)
+void building_counterattack(char param_1)
 
 {
   T_building *building;
@@ -12,5 +12,5 @@ undefined4 building_counterattack(char param_1)
       building = (T_building *)building->next_in_list) {
     tower_counterattack(building);
   }
-  return 0;
+  return;
 }

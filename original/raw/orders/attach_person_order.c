@@ -3,7 +3,7 @@
 // 00436d00
 /* Put an order record into a queue slot, or make it the immediate order (-1) */
 
-uint32_t attach_person_order(T_person *person,ushort order_index,char slot)
+void attach_person_order(T_person *person,ushort order_index,char slot)
 
 {
   short *psVar1;

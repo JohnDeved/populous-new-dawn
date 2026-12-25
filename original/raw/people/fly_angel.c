@@ -5,7 +5,7 @@
 /* WARNING: Removing unreachable block (ram,0x004ddeb2) */
 /* Height, speed, tilt and model of the flying Angel */
 
-uint32_t fly_angel(T_person *person)
+void fly_angel(T_person *person)
 
 {
   short *velocity;

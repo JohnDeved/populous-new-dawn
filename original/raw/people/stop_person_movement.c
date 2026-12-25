@@ -3,7 +3,7 @@
 // 004d4ee0
 /* Speed 0 and idle pose */
 
-uint32_t stop_person_movement(T_person *person)
+void stop_person_movement(T_person *person)
 
 {
   ushort uVar1;

@@ -3,7 +3,7 @@
 // 005028b0
 /* Every second turn: note whether enemies are in the area of a guard order */
 
-byte scan_order_area(T_person *object)
+void scan_order_area(T_person *object)
 
 {
   byte in_AL;
@@ -15,12 +15,12 @@ byte scan_order_area(T_person *object)
                         (object,object->target,(int)(char)object->assignment,
                          (int)*(char *)((int)&object->assignment + 1),0,0);
       *(byte *)&object->cargo = bVar1;
-      return bVar1;
+      return;
     }
     in_AL = detect_combat_threat
                       (object,object->target,(int)(char)object->assignment,
                        (int)*(char *)((int)&object->assignment + 1),0,1);
     *(byte *)&object->cargo = in_AL;
   }
-  return in_AL;
+  return;
 }

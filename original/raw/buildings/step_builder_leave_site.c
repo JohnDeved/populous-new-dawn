@@ -72,7 +72,7 @@ byte step_builder_leave_site(T_person *person)
     }
     break;
   case 6:
-    uVar3 = stand_at_site(person);
+    stand_at_site(person);
     if ((person->counter & 0x1f) == 0) {
       local_10 = CONCAT11((char)(person->y >> 8),(char)(person->x >> 8));
       uVar4 = (local_10 & 0xfe) * 2;
