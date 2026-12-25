@@ -25,6 +25,7 @@ void ensure_repair_plan(T_building *building)
   iVar4 = (int)(short)((int)((int)(short)building->angle +
                             ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9);
   iVar3 = (int)objs0_mem[(short)building->sprite].shapes[iVar4];
+  frame_8.pStack_8.x = building->anchor_x;
   frame_8.pStack_8.y = building->anchor_y;
   local_a = CONCAT11((char)(frame_8.pStack_8.y >> 8),(char)(building->anchor_x >> 8)) & 0xfefe;
   local_a = CONCAT11((char)(local_a >> 8) - shapes[iVar3].origin_y,
