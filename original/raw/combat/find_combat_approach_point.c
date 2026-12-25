@@ -22,10 +22,7 @@ char find_combat_approach_point(T_object *object,byte *param_2,short *param_3)
   ushort local_e;
   char cStack_a;
   char cStack_9;
-  byte bStack_8;
-  byte bStack_7;
-  undefined2 uStack_6;
-  uint local_4;
+  struct __attribute__((packed)) { byte bStack_8; byte bStack_7; undefined2 uStack_6; uint local_4; } frame_8;
 
   bVar3 = false;
   local_f = '\x01';
@@ -55,17 +52,17 @@ char find_combat_approach_point(T_object *object,byte *param_2,short *param_3)
     }
   }
   else {
-    bStack_8 = (byte)*(undefined2 *)(param_2 + 6);
-    bStack_7 = (byte)((ushort)*(undefined2 *)(param_2 + 6) >> 8);
-    *param_3 = ((bStack_8 & 0xfe) + 1) * 0x100;
-    param_3[1] = ((bStack_7 & 0xfe) + 1) * 0x100;
+    frame_8.bStack_8 = (byte)*(undefined2 *)(param_2 + 6);
+    frame_8.bStack_7 = (byte)((ushort)*(undefined2 *)(param_2 + 6) >> 8);
+    *param_3 = ((frame_8.bStack_8 & 0xfe) + 1) * 0x100;
+    param_3[1] = ((frame_8.bStack_7 & 0xfe) + 1) * 0x100;
     cStack_a = (char)*(undefined2 *)(param_2 + 6);
     cStack_9 = (char)((ushort)*(undefined2 *)(param_2 + 6) >> 8);
     cStack_a = cStack_a - param_2[8];
     iVar9 = param_2[8] + 1;
-    bStack_8 = (byte)iVar9;
-    bStack_7 = (byte)((uint)iVar9 >> 8);
-    uStack_6 = 0;
+    frame_8.bStack_8 = (byte)iVar9;
+    frame_8.bStack_7 = (byte)((uint)iVar9 >> 8);
+    frame_8.uStack_6 = 0;
     cStack_9 = cStack_9 - param_2[9];
     cVar6 = cStack_9;
     for (iVar8 = param_2[9] + 1; iVar8 != 0; iVar8 = iVar8 + -1) {
@@ -94,10 +91,10 @@ LAB_0051c20c:
       if ((iVar9 != 0) && (index = start_cell_search('\x02',0,0,0x10), index != 0)) {
         local_f = '\0';
         do {
-          cVar6 = next_search_cell(index,(uint *)&bStack_8,&local_4);
+          cVar6 = next_search_cell(index,(uint *)&frame_8.bStack_8,&frame_8.local_4);
           if (cVar6 == '\0') break;
-          bVar7 = bStack_8 * '\x02' + cStack_a;
-          cVar6 = (char)local_4 * '\x02' + cStack_9;
+          bVar7 = frame_8.bStack_8 * '\x02' + cStack_a;
+          cVar6 = (char)frame_8.local_4 * '\x02' + cStack_9;
           iVar9 = path_cell_blocked(CONCAT11(cVar6,bVar7));
           if (iVar9 == 0) {
             local_f = '\x01';

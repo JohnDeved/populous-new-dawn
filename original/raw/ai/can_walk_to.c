@@ -7,12 +7,11 @@ undefined4 can_walk_to(T_object *object,ushort *cell)
 
 {
   short sVar1;
-  undefined1 local_4;
-  undefined1 local_3;
+  struct __attribute__((packed)) { undefined1 local_4; undefined1 local_3; } frame_4;
 
-  local_4 = (undefined1)(object->x >> 8);
-  local_3 = (undefined1)(object->y >> 8);
-  sVar1 = build_corrected_route((T_person *)object,(uint *)&local_4,(uint *)cell,0);
+  frame_4.local_4 = (undefined1)(object->x >> 8);
+  frame_4.local_3 = (undefined1)(object->y >> 8);
+  sVar1 = build_corrected_route((T_person *)object,(uint *)&frame_4.local_4,(uint *)cell,0);
   if (sVar1 != 0) {
     return 1;
   }

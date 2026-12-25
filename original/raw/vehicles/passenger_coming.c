@@ -22,8 +22,7 @@ undefined1 passenger_coming(T_vehicle *vehicle)
   undefined2 local_10;
   byte local_e;
   byte bStack_d;
-  uint local_8;
-  uint local_4;
+  struct __attribute__((packed)) { uint local_8; uint local_4; } frame_8;
 
   local_11 = 0;
   bVar1 = vehicle->passenger_count;
@@ -35,11 +34,11 @@ undefined1 passenger_coming(T_vehicle *vehicle)
     if (index != 0) {
       local_10 = CONCAT11((char)(vehicle->y >> 8),(char)(vehicle->x >> 8)) & 0xfefe;
       uVar3 = local_10;
-      cVar4 = next_search_cell(index,&local_4,&local_8);
+      cVar4 = next_search_cell(index,&frame_8.local_4,&frame_8.local_8);
       while (cVar4 != '\0') {
         local_e = (byte)uVar3;
         bStack_d = (byte)(uVar3 >> 8);
-        local_10 = CONCAT11((char)local_8 * '\x02' + bStack_d,(char)local_4 * '\x02' + local_e);
+        local_10 = CONCAT11((char)frame_8.local_8 * '\x02' + bStack_d,(char)frame_8.local_4 * '\x02' + local_e);
         uVar7 = (local_10 & 0xfe) * 2 | local_10 & 0xfe00;
         if ((terrain_categories[(&game_state.cells[0].category)[uVar7 * 4] & 0xf].kind & 2) == 0) {
           for (poVar2 = object_by_id[(short)(&game_state.cells[0].first_object)[uVar7 * 2]];
@@ -79,7 +78,7 @@ LAB_00465e77:
             }
           }
         }
-        cVar4 = next_search_cell(index,&local_4,&local_8);
+        cVar4 = next_search_cell(index,&frame_8.local_4,&frame_8.local_8);
       }
 LAB_00465e7c:
       end_cell_search(index);

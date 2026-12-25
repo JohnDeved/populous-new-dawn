@@ -17,13 +17,11 @@ uint32_t fill_order(short order_index,byte command,uint *target,byte flags)
   undefined1 uVar9;
   ushort local_10;
   ushort local_e;
-  ushort local_8;
-  ushort local_6;
-  int local_4;
+  struct __attribute__((packed)) { ushort local_8; ushort local_6; int local_4; } frame_8;
 
   iVar7 = (int)order_index;
   poVar3 = game_state.orders + iVar7;
-  local_4 = 0;
+  frame_8.local_4 = 0;
   if ((poVar3->command != command) ||
      (PART(uVar8,0,2) = game_state.orders[iVar7].a, PART(uVar8,2,2) = game_state.orders[iVar7].b,
      uVar8 != *target)) {
@@ -52,24 +50,24 @@ uint32_t fill_order(short order_index,byte command,uint *target,byte flags)
     iVar2 = uVar8 * 4;
     if (((uVar5 & 0x10000) == 0) &&
        ((terrain_categories[(&game_state.cells[0].category)[iVar2] & 0xf].kind & 0x3c) != 0)) {
-      local_4 = 1;
+      frame_8.local_4 = 1;
       local_10 = local_10 & 0xfefe;
-      local_8 = ((uVar4 & 0xfe) + 1) * 0x100;
-      local_6 = ((local_10 >> 8) + 1) * 0x100;
-      move_point_inland(&local_8,0x200);
-      local_e = local_6;
-      local_10 = local_8;
+      frame_8.local_8 = ((uVar4 & 0xfe) + 1) * 0x100;
+      frame_8.local_6 = ((local_10 >> 8) + 1) * 0x100;
+      move_point_inland(&frame_8.local_8,0x200);
+      local_e = frame_8.local_6;
+      local_10 = frame_8.local_8;
     }
     if (((uVar5 & 0x20000) != 0) &&
        ((*(byte *)((int)&game_state.cells[0].flags + iVar2 + 1) & 2) != 0)) {
-      local_4 = 1;
+      frame_8.local_4 = 1;
       building_outside_point
                 ((T_building *)object_by_id[(&game_state.cells[0].building)[uVar8 * 2] & 0x3ff],
-                 (short *)&local_8);
-      local_e = local_6;
-      local_10 = local_8;
+                 (short *)&frame_8.local_8);
+      local_e = frame_8.local_6;
+      local_10 = frame_8.local_8;
     }
-    if (local_4 != 0) {
+    if (frame_8.local_4 != 0) {
       if ((uVar5 & 1) == 0) {
         uVar6 = (undefined1)(local_10 >> 8);
         uVar9 = (undefined1)(local_e >> 8);

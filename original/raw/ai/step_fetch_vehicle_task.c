@@ -24,23 +24,12 @@ void step_fetch_vehicle_task(T_tribe *param_1,int param_2)
   undefined2 extraout_var_01;
   T_object *poVar12;
   T_person *person;
-  ushort local_1a;
-  ushort uStack_18;
-  byte local_16;
-  byte bStack_15;
-  ushort uStack_14;
-  byte local_12;
-  byte bStack_11;
-  undefined4 local_10;
-  T_object *local_c;
-  ushort local_8;
-  ushort uStack_6;
-  undefined2 uStack_4;
+  struct __attribute__((packed)) { ushort local_1a; ushort uStack_18; byte local_16; byte bStack_15; ushort uStack_14; byte local_12; byte bStack_11; undefined4 local_10; T_object * local_c; ushort local_8; ushort uStack_6; undefined2 uStack_4; } frame_1a;
 
   task = param_1->tasks + param_2;
   uVar2 = param_1->tasks[param_2].target;
   if (uVar2 == 0) {
-    poVar12 = (T_object *)CONCAT22(uStack_6,local_8);
+    poVar12 = (T_object *)CONCAT22(frame_1a.uStack_6,frame_1a.local_8);
   }
   else {
     poVar12 = (T_object *)0x0;
@@ -72,8 +61,8 @@ void step_fetch_vehicle_task(T_tribe *param_1,int param_2)
     }
     *(uint *)(iVar11 + 0x92) = *(uint *)(iVar11 + 0x92) & 0xfffffdff;
     task->target = (uint)*(ushort *)(iVar11 + 0x24);
-    PART(local_10,0,2) = CONCAT11((char)(param_1->start_y >> 8),(char)(param_1->start_x >> 8)) & 0xfefe;
-    *(ushort *)&task->scratch = (ushort)local_10;
+    PART(frame_1a.local_10,0,2) = CONCAT11((char)(param_1->start_y >> 8),(char)(param_1->start_x >> 8)) & 0xfefe;
+    *(ushort *)&task->scratch = (ushort)frame_1a.local_10;
     *(undefined2 *)&task->selected = 2000;
     *(undefined2 *)((int)&task->selected + 2) = 0;
     *(undefined2 *)((int)&task->remaining + 2) = 0x1e;
@@ -85,48 +74,48 @@ void step_fetch_vehicle_task(T_tribe *param_1,int param_2)
   default:
     break;
   case 2:
-    local_c = (T_object *)0x0;
+    frame_1a.local_c = (T_object *)0x0;
     if (((*(ushort *)&task->field_0x18 != 0) &&
         (poVar3 = object_by_id[*(ushort *)&task->field_0x18], (poVar3->flags2 & 1) == 0)) &&
        (poVar3->class != 0)) {
-      local_c = poVar3;
+      frame_1a.local_c = poVar3;
     }
-    if (local_c == (T_object *)0x0) {
+    if (frame_1a.local_c == (T_object *)0x0) {
       end_selection(param_1,(int)task);
       task->phase = 3;
       return;
     }
-    PART(local_10,0,2) = CONCAT11((char)(local_c->y >> 8),(char)(local_c->x >> 8)) & 0xfefe;
-    *(ushort *)&task->field_0x10 = (ushort)local_10;
+    PART(frame_1a.local_10,0,2) = CONCAT11((char)(frame_1a.local_c->y >> 8),(char)(frame_1a.local_c->x >> 8)) & 0xfefe;
+    *(ushort *)&task->field_0x10 = (ushort)frame_1a.local_10;
     bVar6 = (byte)(poVar12->x >> 8);
-    local_16 = bVar6 & 0xfe;
-    local_10 = 0;
+    frame_1a.local_16 = bVar6 & 0xfe;
+    frame_1a.local_10 = 0;
     bVar7 = (byte)(poVar12->y >> 8);
-    bStack_15 = bVar7 & 0xfe;
-    uStack_14 = CONCAT11(bVar7,bVar6) & 0xfefe;
+    frame_1a.bStack_15 = bVar7 & 0xfe;
+    frame_1a.uStack_14 = CONCAT11(bVar7,bVar6) & 0xfefe;
     iVar11 = 8;
     do {
-      uVar9 = spiral_cell(CONCAT22(uStack_14,CONCAT11(bStack_15,local_16)),iVar11,0);
-      (*(uint32_t *)&local_1a) = CONCAT22(uVar9,local_1a);
-      local_12 = (byte)uVar9;
-      bStack_11 = (byte)((ushort)uVar9 >> 8);
-      local_12 = local_12 & 0xfe;
-      bStack_11 = bStack_11 & 0xfe;
-      local_8 = (local_12 + 1) * 0x100;
-      uStack_6 = (bStack_11 + 1) * 0x100;
-      iVar10 = calc_point_height(local_8,uStack_6);
-      uStack_4 = (undefined2)iVar10;
-      cVar8 = standing_collision(&local_8,'\0');
+      uVar9 = spiral_cell(CONCAT22(frame_1a.uStack_14,CONCAT11(frame_1a.bStack_15,frame_1a.local_16)),iVar11,0);
+      (*(uint32_t *)&frame_1a.local_1a) = CONCAT22(uVar9,frame_1a.local_1a);
+      frame_1a.local_12 = (byte)uVar9;
+      frame_1a.bStack_11 = (byte)((ushort)uVar9 >> 8);
+      frame_1a.local_12 = frame_1a.local_12 & 0xfe;
+      frame_1a.bStack_11 = frame_1a.bStack_11 & 0xfe;
+      frame_1a.local_8 = (frame_1a.local_12 + 1) * 0x100;
+      frame_1a.uStack_6 = (frame_1a.bStack_11 + 1) * 0x100;
+      iVar10 = calc_point_height(frame_1a.local_8,frame_1a.uStack_6);
+      frame_1a.uStack_4 = (undefined2)iVar10;
+      cVar8 = standing_collision(&frame_1a.local_8,'\0');
       if (cVar8 == '\0') {
-        uStack_14 = uStack_18;
+        frame_1a.uStack_14 = frame_1a.uStack_18;
         break;
       }
-      local_10 = local_10 + 1;
+      frame_1a.local_10 = frame_1a.local_10 + 1;
       iVar11 = iVar11 + 1;
-    } while ((int)local_10 < 0x10);
-    *(ushort *)&task->field_0x12 = uStack_14;
-    cVar8 = test_straight_line(local_c,CONCAT22(extraout_var,*(undefined2 *)&task->field_0x10),
-                               CONCAT13(bStack_11,CONCAT12(local_12,uStack_14)));
+    } while ((int)frame_1a.local_10 < 0x10);
+    *(ushort *)&task->field_0x12 = frame_1a.uStack_14;
+    cVar8 = test_straight_line(frame_1a.local_c,CONCAT22(extraout_var,*(undefined2 *)&task->field_0x10),
+                               CONCAT13(frame_1a.bStack_11,CONCAT12(frame_1a.local_12,frame_1a.uStack_14)));
     if (cVar8 == '\0') {
       *(undefined2 *)&task->field_0x16 = 0;
       task->phase = 7;
@@ -164,11 +153,11 @@ void step_fetch_vehicle_task(T_tribe *param_1,int param_2)
     acquire_task_selection(param_1,(int)task,6);
     return;
   case 6:
-    local_10 = CONCAT31(((B3 *)((uint8_t *)&(local_10) + 1))->v,(char)(param_1->start_x >> 8)) & 0xfffffffe;
-    local_10 = CONCAT22(PART(local_10,2,2),CONCAT11((char)(param_1->start_y >> 8),(byte)local_10)) &
+    frame_1a.local_10 = CONCAT31(((B3 *)((uint8_t *)&(frame_1a.local_10) + 1))->v,(char)(param_1->start_x >> 8)) & 0xfffffffe;
+    frame_1a.local_10 = CONCAT22(PART(frame_1a.local_10,2,2),CONCAT11((char)(param_1->start_y >> 8),(byte)frame_1a.local_10)) &
                0xfffffeff;
     poVar12 = (T_object *)
-              select_computer_person(param_1,0xffffffff,0xffffffff,0xffffffff,1,local_10,0);
+              select_computer_person(param_1,0xffffffff,0xffffffff,0xffffffff,1,frame_1a.local_10,0);
     if (poVar12 == (T_object *)0x0) {
       task->phase = 10;
       return;
@@ -190,19 +179,19 @@ void step_fetch_vehicle_task(T_tribe *param_1,int param_2)
     if (*(ushort *)&task->field_0x16 != 0) {
       stage_order(param_1,0x16,(uint)*(ushort *)&task->field_0x16,*(ushort *)&task->field_0x1a);
     }
-    local_10 = CONCAT31(((B3 *)((uint8_t *)&(local_10) + 1))->v,(char)(poVar12->x >> 8)) & 0xfffffffe;
-    local_10 = CONCAT22(PART(local_10,2,2),CONCAT11((char)(poVar12->y >> 8),(byte)local_10)) &
+    frame_1a.local_10 = CONCAT31(((B3 *)((uint8_t *)&(frame_1a.local_10) + 1))->v,(char)(poVar12->x >> 8)) & 0xfffffffe;
+    frame_1a.local_10 = CONCAT22(PART(frame_1a.local_10,2,2),CONCAT11((char)(poVar12->y >> 8),(byte)frame_1a.local_10)) &
                0xfffffeff;
-    iVar11 = find_water_near(local_10,&local_1a,2);
+    iVar11 = find_water_near(frame_1a.local_10,&frame_1a.local_1a,2);
     uVar9 = extraout_var_00;
     if (iVar11 != 0) {
-      stage_order(param_1,3,0,local_1a);
+      stage_order(param_1,3,0,frame_1a.local_1a);
       uVar9 = extraout_var_01;
     }
-    local_10 = CONCAT31(((B3 *)((uint8_t *)&(local_10) + 1))->v,(char)(poVar12->x >> 8)) & 0xfffffffe;
-    local_10 = CONCAT22(PART(local_10,2,2),CONCAT11((char)(poVar12->y >> 8),(byte)local_10)) &
+    frame_1a.local_10 = CONCAT31(((B3 *)((uint8_t *)&(frame_1a.local_10) + 1))->v,(char)(poVar12->x >> 8)) & 0xfffffffe;
+    frame_1a.local_10 = CONCAT22(PART(frame_1a.local_10,2,2),CONCAT11((char)(poVar12->y >> 8),(byte)frame_1a.local_10)) &
                0xfffffeff;
-    stage_order(param_1,0x16,CONCAT22(uVar9,poVar12->id),(ushort)local_10);
+    stage_order(param_1,0x16,CONCAT22(uVar9,poVar12->id),(ushort)frame_1a.local_10);
     release_selection(param_1,(int)task);
     commit_person_orders(param_1,0xffffffff,0xffffffff,0xffffffff);
     release_people_in_state(param_1,0xe);
@@ -248,26 +237,26 @@ void step_fetch_vehicle_task(T_tribe *param_1,int param_2)
           if (((byte)game_state.game_flags & 2) == 0) {
             bVar6 = person->model;
 LAB_004ca854:
-            local_10 = CONCAT31(((B3 *)((uint8_t *)&(local_10) + 1))->v,person_types[bVar6].default_state);
+            frame_1a.local_10 = CONCAT31(((B3 *)((uint8_t *)&(frame_1a.local_10) + 1))->v,person_types[bVar6].default_state);
           }
           else {
             bVar6 = person->model;
             if (bVar6 != 7) goto LAB_004ca854;
-            local_10 = CONCAT31(((B3 *)((uint8_t *)&(local_10) + 1))->v,0x27);
+            frame_1a.local_10 = CONCAT31(((B3 *)((uint8_t *)&(frame_1a.local_10) + 1))->v,0x27);
           }
           empty_unit_function(person);
-          person->state = (byte)local_10;
+          person->state = (byte)frame_1a.local_10;
           init_object_state((T_object *)person);
         }
-        PART(local_10,0,2) = person->x;
-        PART(local_10,2,2) = person->y;
-        iVar11 = cell_at_point(&local_10);
+        PART(frame_1a.local_10,0,2) = person->x;
+        PART(frame_1a.local_10,2,2) = person->y;
+        iVar11 = cell_at_point(&frame_1a.local_10);
         if ((*(byte *)(iVar11 + 1) & 2) != 0) {
           building_outside_point
-                    ((T_building *)object_by_id[*(ushort *)(iVar11 + 8) & 0x3ff],(short *)&local_10);
+                    ((T_building *)object_by_id[*(ushort *)(iVar11 + 8) & 0x3ff],(short *)&frame_1a.local_10);
         }
-        person->anchor_x = (ushort)local_10;
-        person->anchor_y = PART(local_10,2,2);
+        person->anchor_x = (ushort)frame_1a.local_10;
+        person->anchor_y = PART(frame_1a.local_10,2,2);
         center_in_cell(&person->anchor_x);
         person->resting_slot = person->resting_slot & 0xf0;
         person->resting_slot = 0;

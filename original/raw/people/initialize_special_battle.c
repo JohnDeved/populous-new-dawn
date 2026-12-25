@@ -14,9 +14,7 @@ void initialize_special_battle(T_person *person)
   uint uVar3;
   uint uVar4;
   uint *puVar5;
-  ushort local_c;
-  ushort local_a;
-  T_position local_8;
+  struct __attribute__((packed)) { ushort local_c; ushort local_a; T_position local_8; } frame_c;
 
   leave_vehicle(person,'\x01');
   if (person->model == 7) {
@@ -24,11 +22,11 @@ void initialize_special_battle(T_person *person)
     person->flags2 = person->flags2 | 0x40000000;
   }
   else {
-    arena_fighter_place(game_state.armageddon,(int)person->link,(int)person->tribe,&local_c);
-    local_8.x = local_c;
-    local_8.y = local_a;
-    local_8.height = 0;
-    move_object((T_object *)person,&local_8);
+    arena_fighter_place(game_state.armageddon,(int)person->link,(int)person->tribe,&frame_c.local_c);
+    frame_c.local_8.x = frame_c.local_c;
+    frame_c.local_8.y = frame_c.local_a;
+    frame_c.local_8.height = 0;
+    move_object((T_object *)person,&frame_c.local_8);
     iVar2 = calc_point_height(person->x,person->y);
     person->height = (short)iVar2;
     person->flags4 = person->flags4 & 0xfffffbff;

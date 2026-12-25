@@ -13,14 +13,12 @@ void reprice_training(T_building *building)
   uint uVar5;
   ushort *puVar6;
   T_object *poVar7;
-  int local_c;
-  int local_8;
-  uint local_4;
+  struct __attribute__((packed)) { int local_c; int local_8; uint local_4; } frame_c;
 
   bVar1 = building->model;
-  local_c = 0;
-  local_4 = (uint)unit_type_array_building[bVar1].product;
-  local_8 = (int)(short)person_types[local_4].population_value;
+  frame_c.local_c = 0;
+  frame_c.local_4 = (uint)unit_type_array_building[bVar1].product;
+  frame_c.local_8 = (int)(short)person_types[frame_c.local_4].population_value;
   iVar4 = 0;
   iVar3 = 0;
   if (building->inside != 0) {
@@ -41,14 +39,14 @@ void reprice_training(T_building *building)
         uVar5 = uVar5 - 1;
       } while (uVar5 != 0);
     }
-    if (local_8 <= iVar4) {
+    if (frame_c.local_8 <= iVar4) {
       iVar3 = iVar4;
     }
   }
-  training_cost(building,&local_c,local_4,iVar3 / local_8);
-  if (0xffff < local_c) {
-    local_c = 0xffff;
+  training_cost(building,&frame_c.local_c,frame_c.local_4,iVar3 / frame_c.local_8);
+  if (0xffff < frame_c.local_c) {
+    frame_c.local_c = 0xffff;
   }
-  building->training_cost = (ushort)local_c;
+  building->training_cost = (ushort)frame_c.local_c;
   return;
 }

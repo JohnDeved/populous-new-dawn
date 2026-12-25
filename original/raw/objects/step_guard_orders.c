@@ -52,22 +52,7 @@ void step_guard_orders(void)
   int local_3cc;
   T_person *local_3c8;
   int local_3a8;
-  short local_3a0;
-  ushort local_39e;
-  int local_39c;
-  int local_398;
-  int local_394;
-  uint local_390;
-  int local_38c;
-  int local_388;
-  int local_384;
-  int local_380;
-  int local_37c;
-  int aiStack_378 [4];
-  int local_368;
-  ushort local_364 [2];
-  int local_360;
-  ushort local_35c;
+  struct __attribute__((packed)) { short local_3a0; ushort local_39e; int local_39c; int local_398; int local_394; uint local_390; int local_38c; int local_388; int local_384; int local_380; int local_37c; int aiStack_378[4]; int local_368; ushort local_364[2]; int local_360; ushort local_35c; } frame_3a0;
   int local_358;
   ushort local_354;
   int local_350;
@@ -100,13 +85,13 @@ void step_guard_orders(void)
               *(uint *)&poVar5->field_0x68 == game_state.turn));
       local_3c8 = (T_person *)0x0;
       local_3d4 = 0;
-      local_394 = (int)poVar5->tribe;
+      frame_3a0.local_394 = (int)poVar5->tribe;
       local_3dc = CONCAT11((char)(poVar5->y >> 8),(char)(poVar5->x >> 8));
       uVar25 = (local_3dc & 0xfe) * 2 | local_3dc & 0xfe00;
-      local_39c = uVar25 * 4 + 0x8a03e4;
+      frame_3a0.local_39c = uVar25 * 4 + 0x8a03e4;
       for (poVar6 = object_by_id[(short)(&game_state.cells[0].first_object)[uVar25 * 2]];
           poVar6 != (T_object *)0x0; poVar6 = object_by_id[poVar6->cell_next]) {
-        if (((poVar6->class == 10) && (poVar6->model == 10)) && (poVar6->tribe == local_394)) {
+        if (((poVar6->class == 10) && (poVar6->model == 10)) && (poVar6->tribe == frame_3a0.local_394)) {
           poVar6->flags3 = poVar6->flags3 | 0x10;
           *(undefined2 *)&poVar6->field_0x6e = *(undefined2 *)&poVar6->field_0x6c;
           if (poVar6->draw_stage == 0) {
@@ -114,10 +99,10 @@ void step_guard_orders(void)
             local_3de = (char)*(undefined2 *)&poVar6->field_0x72;
             cStack_3dd = (char)((ushort)*(undefined2 *)&poVar6->field_0x72 >> 8);
             cStack_3dd = cStack_3dd - (poVar6->field_0x77 + '\x02');
-            local_388 = cVar21 + 3;
-            local_398 = 0;
+            frame_3a0.local_388 = cVar21 + 3;
+            frame_3a0.local_398 = 0;
             for (iVar30 = (char)poVar6->field_0x77 + 3;
-                local_3e2 = CONCAT11(cStack_3dd,local_3de - (cVar21 + '\x02')), iVar26 = local_388,
+                local_3e2 = CONCAT11(cStack_3dd,local_3de - (cVar21 + '\x02')), iVar26 = frame_3a0.local_388,
                 iVar30 != 0; iVar30 = iVar30 + -1) {
               for (; iVar26 != 0; iVar26 = iVar26 + -1) {
                 for (ppVar7 = (T_person *)
@@ -125,7 +110,7 @@ void step_guard_orders(void)
                               [(short)(&game_state.cells[0].first_object)
                                       [((local_3e2 & 0xfe) * 2 | local_3e2 & 0xfe00) * 2]];
                     ppVar7 != (T_person *)0x0; ppVar7 = (T_person *)object_by_id[ppVar7->cell_next]) {
-                  if (((ppVar7->class == 1) && (ppVar7->tribe == local_394)) &&
+                  if (((ppVar7->class == 1) && (ppVar7->tribe == frame_3a0.local_394)) &&
                      (ppVar7->state == 10)) {
                     poVar33 = (T_order *)0x0;
                     uVar28 = (uint)ppVar7->immediate_order;
@@ -137,7 +122,7 @@ void step_guard_orders(void)
                         (poVar33->command == 0xb)) &&
                        ((game_state.orders[ppVar7->orders[ppVar7->order_cursor]].object ==
                          poVar6->id && (ppVar7->order_aux != 0)))) {
-                      local_398 = local_398 + 1;
+                      frame_3a0.local_398 = frame_3a0.local_398 + 1;
                       local_3d4 = local_3d4 + 1;
                       if (local_3c8 == (T_person *)0x0) {
                         ppVar7->link = 0;
@@ -154,7 +139,7 @@ void step_guard_orders(void)
               }
               cStack_3dd = PART(local_3e2,1,1) + '\x02';
             }
-            *(undefined2 *)&poVar6->field_0x6c = (undefined2)local_398;
+            *(undefined2 *)&poVar6->field_0x6c = (undefined2)frame_3a0.local_398;
           }
           *(uint *)&poVar6->field_0x68 = game_state.turn;
         }
@@ -273,10 +258,10 @@ LAB_004efc3d:
       PART(local_3e4,1,1) = PART(local_3e4,1,1) + '\x02';
       local_3e4 = CONCAT11(PART(local_3e4,1,1),(char)local_3e4 + -2);
       uVar23 = local_3e4;
-      local_364[0] = local_3e4;
+      frame_3a0.local_364[0] = local_3e4;
       local_3e4 = CONCAT11(PART(local_3e4,1,1),cVar11);
       uVar12 = local_3e4;
-      local_35c = local_3e4;
+      frame_3a0.local_35c = local_3e4;
       cVar21 = cVar11 + '\x02';
       local_3e4 = CONCAT11(PART(local_3e4,1,1),cVar21);
       uVar13 = local_3e4;
@@ -297,22 +282,22 @@ LAB_004efc3d:
       local_3e4 = CONCAT11(cVar18,cVar11 + -2);
       local_32c = local_3e4;
       local_324 = local_3da;
-      local_368 = ((uVar23 & 0xfe) * 2 | uVar23 & 0xfe00) * 4 + 0x8a03e4;
-      local_360 = ((uVar12 & 0xfe) * 2 | uVar12 & 0xfe00) * 4 + 0x8a03e4;
+      frame_3a0.local_368 = ((uVar23 & 0xfe) * 2 | uVar23 & 0xfe00) * 4 + 0x8a03e4;
+      frame_3a0.local_360 = ((uVar12 & 0xfe) * 2 | uVar12 & 0xfe00) * 4 + 0x8a03e4;
       local_358 = ((uVar13 & 0xfe) * 2 | uVar13 & 0xfe00) * 4 + 0x8a03e4;
       local_350 = ((uVar14 & 0xfe) * 2 | uVar14 & 0xfe00) * 4 + 0x8a03e4;
       local_348 = ((uVar15 & 0xfe) * 2 | uVar15 & 0xfe00) * 4 + 0x8a03e4;
       local_340 = ((uVar16 & 0xfe) * 2 | uVar16 & 0xfe00) * 4 + 0x8a03e4;
       local_338 = ((uVar17 & 0xfe) * 2 | uVar17 & 0xfe00) * 4 + 0x8a03e4;
       local_330 = ((local_3e4 & 0xfe) * 2 | local_3e4 & 0xfe00) * 4 + 0x8a03e4;
-      piVar29 = &local_368;
+      piVar29 = &frame_3a0.local_368;
       bVar9 = true;
       local_328 = ((local_3da & 0xfe) * 2 | local_3da & 0xfe00) * 4 + 0x8a03e4;
       do {
         local_3e0 = (ushort)piVar29[1] & 0xfffe;
-        local_3a0 = local_3e0 << 8;
-        local_39e = (ushort)piVar29[1] & 0xfe00;
-        cVar21 = guard_cell_valid(&local_3a0);
+        frame_3a0.local_3a0 = local_3e0 << 8;
+        frame_3a0.local_39e = (ushort)piVar29[1] & 0xfe00;
+        cVar21 = guard_cell_valid(&frame_3a0.local_3a0);
         if (cVar21 == '\0') {
           bVar9 = false;
           *(uint *)*piVar29 = *(uint *)*piVar29 | 0x40;
@@ -324,41 +309,41 @@ LAB_004efc3d:
         do {
           switch(iVar30) {
           case 0:
-            local_384 = 0;
-            local_380 = 1;
-            local_37c = 2;
+            frame_3a0.local_384 = 0;
+            frame_3a0.local_380 = 1;
+            frame_3a0.local_37c = 2;
             break;
           case 1:
-            local_384 = 2;
-            local_380 = 3;
-            local_37c = 4;
+            frame_3a0.local_384 = 2;
+            frame_3a0.local_380 = 3;
+            frame_3a0.local_37c = 4;
             break;
           case 2:
-            local_384 = 6;
-            local_380 = 5;
-            local_37c = 4;
+            frame_3a0.local_384 = 6;
+            frame_3a0.local_380 = 5;
+            frame_3a0.local_37c = 4;
             break;
           case 3:
-            local_384 = 0;
-            local_380 = 7;
-            local_37c = 6;
+            frame_3a0.local_384 = 0;
+            frame_3a0.local_380 = 7;
+            frame_3a0.local_37c = 6;
           }
-          if ((((**(byte **)(local_364 + local_384 * 4 + -2) & 0x40) == 0) &&
-              ((**(byte **)(local_364 + local_380 * 4 + -2) & 0x40) == 0)) &&
-             ((**(byte **)(local_364 + local_37c * 4 + -2) & 0x40) == 0)) {
-            aiStack_378[iVar30] = (int)*(short *)&poVar5->field_0x74;
+          if ((((**(byte **)(frame_3a0.local_364 + frame_3a0.local_384 * 4 + -2) & 0x40) == 0) &&
+              ((**(byte **)(frame_3a0.local_364 + frame_3a0.local_380 * 4 + -2) & 0x40) == 0)) &&
+             ((**(byte **)(frame_3a0.local_364 + frame_3a0.local_37c * 4 + -2) & 0x40) == 0)) {
+            frame_3a0.aiStack_378[iVar30] = (int)*(short *)&poVar5->field_0x74;
           }
           else {
-            aiStack_378[iVar30] = 0xe0;
+            frame_3a0.aiStack_378[iVar30] = 0xe0;
           }
           iVar30 = iVar30 + 1;
         } while (iVar30 < 4);
       }
       local_3cc = (int)*(short *)&poVar5->field_0x74;
       uVar25 = (uint)(short)poVar5->angle;
-      local_38c = (int)(0x800 / (longlong)(int)local_3d4);
+      frame_3a0.local_38c = (int)(0x800 / (longlong)(int)local_3d4);
       if (0 < (int)local_3d4) {
-        local_390 = local_3d4;
+        frame_3a0.local_390 = local_3d4;
         ppVar34 = local_320;
         do {
           uVar28 = uVar25 & 0x7ff;
@@ -375,8 +360,8 @@ LAB_004f0246:
           }
           else {
             iVar26 = (int)uVar28 >> 9;
-            local_3cc = aiStack_378[iVar26];
-            iVar30 = aiStack_378[iVar26 + 1U & 3];
+            local_3cc = frame_3a0.aiStack_378[iVar26];
+            iVar30 = frame_3a0.aiStack_378[iVar26 + 1U & 3];
             if (iVar30 == local_3cc) {
               iVar26 = *(int *)(maybe_sin + uVar28 * 4) * local_3cc;
               iVar30 = *(int *)(maybe_cos + uVar28 * 4) * local_3cc;
@@ -440,12 +425,12 @@ LAB_004f0246:
           }
           ppVar34->x = ppVar34->x + (short)iVar32;
           ppVar34->y = ppVar34->y + (short)iVar31;
-          uVar25 = uVar28 + local_38c;
-          local_390 = local_390 - 1;
+          uVar25 = uVar28 + frame_3a0.local_38c;
+          frame_3a0.local_390 = frame_3a0.local_390 - 1;
           ppVar34 = (T_position *)&ppVar34[1].y;
-        } while (local_390 != 0);
+        } while (frame_3a0.local_390 != 0);
       }
-      piVar29 = &local_368;
+      piVar29 = &frame_3a0.local_368;
       do {
         puVar8 = (uint *)*piVar29;
         piVar29 = piVar29 + 2;

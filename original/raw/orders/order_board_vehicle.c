@@ -11,8 +11,7 @@ void order_board_vehicle(T_person *person,T_object *object)
   int iVar3;
   T_order *poVar4;
   ushort local_6;
-  ushort local_4;
-  ushort local_2;
+  ushort place_4[2];
 
   iVar3 = 0;
   uVar2 = 0;
@@ -40,11 +39,11 @@ LAB_0043ba56:
       if ((uVar2 & 0xffff) == 0) {
         return;
       }
-      local_4 = object->id;
+      place_4[0] = object->id;
       local_6 = CONCAT11((char)(object->y >> 8),(char)(object->x >> 8)) & 0xfefe;
-      local_2 = local_6;
+      place_4[1] = local_6;
       iVar3 = 0;
-      fill_order((ushort)uVar2,0x16,(uint *)&local_4,0);
+      fill_order((ushort)uVar2,0x16,(uint *)place_4,0);
       person->flags2 = person->flags2 | 0x10;
       person->order_cursor = 0;
       do {

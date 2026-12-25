@@ -24,21 +24,16 @@ uint load_level_files(uint level_num)
   byte unit_class;
   byte bVar15;
   byte bVar16;
-  undefined4 local_25c;
-  int local_258;
-  T_position pStack_254;
+  struct __attribute__((packed)) { undefined4 local_25c; int local_258; T_position pStack_254; } frame_25c;
   int iStack_24c;
   int iStack_248;
-  int local_244 [5];
-  byte abStack_230 [16];
-  char local_220 [272];
-  undefined1 local_110 [272];
+  struct __attribute__((packed)) { int local_244[5]; byte abStack_230[16]; char local_220[272]; undefined1 local_110[272]; } frame_244;
 
-  local_244[0] = 0;
-  local_244[1] = 0;
-  local_244[2] = 0;
-  local_244[3] = 0;
-  local_258 = 0;
+  frame_244.local_244[0] = 0;
+  frame_244.local_244[1] = 0;
+  frame_244.local_244[2] = 0;
+  frame_244.local_244[3] = 0;
+  frame_25c.local_258 = 0;
   if (level_table[0x308] == level_num) {
     load_level_flags = load_level_flags | 0x200;
   }
@@ -47,38 +42,38 @@ uint load_level_files(uint level_num)
   }
   iVar2 = 0;
   do {
-    *(int *)(abStack_230 + iVar2 * 4) = iVar2;
+    *(int *)(frame_244.abStack_230 + iVar2 * 4) = iVar2;
     iVar2 = iVar2 + 1;
   } while (iVar2 < 4);
   clear_terrain_queue();
-  get_global_file_path(local_110,s_LEVELS_0059cd2c,0);
-  _sprintf(local_220,s__s__s_03d__s_00599838,local_110,s_LEVL2_00599848,level_num,&DAT_00599850);
+  get_global_file_path(frame_244.local_110,s_LEVELS_0059cd2c,0);
+  _sprintf(frame_244.local_220,s__s__s_03d__s_00599838,frame_244.local_110,s_LEVL2_00599848,level_num,&DAT_00599850);
   reset_global_palettes_4a3200();
   no_file_message();
-  file_name_validation(global_string_buffer,local_220);
-  iVar2 = open_file(&local_25c,global_string_buffer,0x80000001);
+  file_name_validation(global_string_buffer,frame_244.local_220);
+  iVar2 = open_file(&frame_25c.local_25c,global_string_buffer,0x80000001);
   if (iVar2 != 0) {
-    memcpy_1(local_110,s_LEVELS_0059cd2c,0);
-    _sprintf(local_220,s__s__s_03d__s_00599838,local_110,s_LEVL2_00599848,level_num,&DAT_00599850);
+    memcpy_1(frame_244.local_110,s_LEVELS_0059cd2c,0);
+    _sprintf(frame_244.local_220,s__s__s_03d__s_00599838,frame_244.local_110,s_LEVL2_00599848,level_num,&DAT_00599850);
     reset_global_palettes_4a3200();
     no_file_message();
-    file_name_validation(global_string_buffer,local_220);
-    iVar2 = open_file(&local_25c,global_string_buffer,0x80000001);
+    file_name_validation(global_string_buffer,frame_244.local_220);
+    iVar2 = open_file(&frame_25c.local_25c,global_string_buffer,0x80000001);
     if (iVar2 != 0) {
       return 0;
     }
   }
-  _sprintf(local_220,s__s__s_03d__s_00599838,local_110,s_LEVL2_00599848,level_num,&DAT_00599834);
-  bVar1 = read_level_version(local_220);
+  _sprintf(frame_244.local_220,s__s__s_03d__s_00599838,frame_244.local_110,s_LEVL2_00599848,level_num,&DAT_00599834);
+  bVar1 = read_level_version(frame_244.local_220);
   if (bVar1 == 0) {
-    close_handle(local_25c);
+    close_handle(frame_25c.local_25c);
     return 0;
   }
   if (bVar1 < 10) {
     no_file_message();
-    read_file(local_25c,big_temp_buffer,0x8000,&local_258);
-    if (local_258 != 0x8000) {
-      close_handle(local_25c);
+    read_file(frame_25c.local_25c,big_temp_buffer,0x8000,&frame_25c.local_258);
+    if (frame_25c.local_258 != 0x8000) {
+      close_handle(frame_25c.local_25c);
       return 0;
     }
     iVar6 = 0x4000;
@@ -91,14 +86,14 @@ uint load_level_files(uint level_num)
       iVar2 = iVar2 + 0x10;
     } while (iVar6 != 0);
     queue_terrain_update(0,0x40,1);
-    close_handle(local_25c);
+    close_handle(frame_25c.local_25c);
     sunlight_init_default();
     return 1;
   }
   no_file_message();
-  read_file(local_25c,big_temp_buffer,0x8000,&local_258);
-  if (local_258 != 0x8000) {
-    close_handle(local_25c);
+  read_file(frame_25c.local_25c,big_temp_buffer,0x8000,&frame_25c.local_258);
+  if (frame_25c.local_258 != 0x8000) {
+    close_handle(frame_25c.local_25c);
     return 0;
   }
   iVar6 = 0x4000;
@@ -113,21 +108,21 @@ uint load_level_files(uint level_num)
   queue_terrain_update(0,0x40,0);
   update_walk_masks(0,0x40);
   no_file_message();
-  read_file(local_25c,big_temp_buffer,0x4000,&local_258);
-  if (local_258 != 0x4000) {
-    close_handle(local_25c);
+  read_file(frame_25c.local_25c,big_temp_buffer,0x4000,&frame_25c.local_258);
+  if (frame_25c.local_258 != 0x4000) {
+    close_handle(frame_25c.local_25c);
     return 0;
   }
   no_file_message();
-  read_file(local_25c,big_temp_buffer,0x4000,&local_258);
-  if (local_258 != 0x4000) {
-    close_handle(local_25c);
+  read_file(frame_25c.local_25c,big_temp_buffer,0x4000,&frame_25c.local_258);
+  if (frame_25c.local_258 != 0x4000) {
+    close_handle(frame_25c.local_25c);
     return 0;
   }
   no_file_message();
-  read_file(local_25c,big_temp_buffer,0x4000,&local_258);
-  if (local_258 != 0x4000) {
-    close_handle(local_25c);
+  read_file(frame_25c.local_25c,big_temp_buffer,0x4000,&frame_25c.local_258);
+  if (frame_25c.local_258 != 0x4000) {
+    close_handle(frame_25c.local_25c);
     return 0;
   }
   pcVar7 = game_state.cells;
@@ -142,9 +137,9 @@ uint load_level_files(uint level_num)
     iVar2 = iVar2 + -1;
   } while (iVar2 != 0);
   no_file_message();
-  read_file(local_25c,big_temp_buffer,0x40,&local_258);
-  if (local_258 != 0x40) {
-    close_handle(local_25c);
+  read_file(frame_25c.local_25c,big_temp_buffer,0x40,&frame_25c.local_258);
+  if (frame_25c.local_258 != 0x40) {
+    close_handle(frame_25c.local_25c);
     return 0;
   }
   puVar3 = (undefined2 *)&game_state.tribes[0].field_0x8a1;
@@ -157,9 +152,9 @@ uint load_level_files(uint level_num)
     puVar11 = puVar11 + 8;
   } while (puVar8 < (undefined2 *)((int)&game_state.cells[0x81].building + 1));
   no_file_message();
-  read_file(local_25c,big_temp_buffer,3,&local_258);
-  if (local_258 != 3) {
-    close_handle(local_25c);
+  read_file(frame_25c.local_25c,big_temp_buffer,3,&frame_25c.local_258);
+  if (frame_25c.local_258 != 3) {
+    close_handle(frame_25c.local_25c);
     return 0;
   }
   poVar14 = (T_object *)0x1;
@@ -170,18 +165,18 @@ uint load_level_files(uint level_num)
   do {
     iStack_24c = iVar2;
     no_file_message();
-    read_file(local_25c,big_temp_buffer,0x157c,&local_258);
-    if (local_258 != 0x157c) {
-      close_handle(local_25c);
+    read_file(frame_25c.local_25c,big_temp_buffer,0x157c,&frame_25c.local_258);
+    if (frame_25c.local_258 != 0x157c) {
+      close_handle(frame_25c.local_25c);
       return 0;
     }
     iStack_24c = 100;
     pbVar13 = (byte *)(big_temp_buffer + 1);
     do {
       if (*pbVar13 != 0) {
-        pStack_254.x = *(ushort *)(pbVar13 + 2);
-        pStack_254.y = *(ushort *)(pbVar13 + 4);
-        pStack_254.height = 0;
+        frame_25c.pStack_254.x = *(ushort *)(pbVar13 + 2);
+        frame_25c.pStack_254.y = *(ushort *)(pbVar13 + 4);
+        frame_25c.pStack_254.height = 0;
         if ((int)(char)pbVar13[1] < (int)(uint)game_state.tribes_in_level) {
           if ((*pbVar13 == 7) && (pbVar13[-1] == 0x51)) {
             pbVar13[1] = 0;
@@ -191,7 +186,7 @@ uint load_level_files(uint level_num)
           }
           bVar16 = pbVar13[1];
           if (bVar16 != 0xff) {
-            local_244[(char)bVar16] = local_244[(char)bVar16] + 1;
+            frame_244.local_244[(char)bVar16] = frame_244.local_244[(char)bVar16] + 1;
           }
           bVar15 = *pbVar13;
           if ((((bVar15 != 3) || (((byte)session_flags & 8) == 0)) && (bVar15 != 9)) &&
@@ -212,7 +207,7 @@ uint load_level_files(uint level_num)
             else {
               if (bVar15 == 1) {
                 if (pbVar13[-1] == 7) {
-                  pbVar13[1] = abStack_230[(char)bVar16 * 4];
+                  pbVar13[1] = frame_244.abStack_230[(char)bVar16 * 4];
                 }
                 else if (((byte)session_flags & 8) != 0) {
                   pbVar13[1] = 0xff;
@@ -223,7 +218,7 @@ uint load_level_files(uint level_num)
               bVar15 = pbVar13[-1];
               unit_class = *pbVar13;
             }
-            poVar4 = create_object(unit_class,bVar15,bVar16,&pStack_254);
+            poVar4 = create_object(unit_class,bVar15,bVar16,&frame_25c.pStack_254);
             if (poVar4 != (T_object *)0x0) {
               if (poVar4->class == 0) {
                 pbVar13[-1] = 3;
@@ -275,7 +270,7 @@ uint load_level_files(uint level_num)
     } while (object < unit_array_ptr_end_1);
   }
   update_cell_shading(0,0x40);
-  piVar5 = local_244;
+  piVar5 = frame_244.local_244;
   piVar9 = &game_state.tribes[0].defeat_timer;
   do {
     if (*piVar5 == 0) {
@@ -283,15 +278,15 @@ uint load_level_files(uint level_num)
     }
     piVar9 = (int *)((int)piVar9 + 0xc65);
     piVar5 = piVar5 + 1;
-  } while (piVar5 < local_244 + 4);
+  } while (piVar5 < frame_244.local_244 + 4);
   if (10 < bVar1) {
     no_file_message();
-    read_file(local_25c,big_temp_buffer,0x96,&local_258);
-    if (local_258 != 0x96) {
-      close_handle(local_25c);
+    read_file(frame_25c.local_25c,big_temp_buffer,0x96,&frame_25c.local_258);
+    if (frame_25c.local_258 != 0x96) {
+      close_handle(frame_25c.local_25c);
       return 0;
     }
   }
-  close_handle(local_25c);
+  close_handle(frame_25c.local_25c);
   return 1;
 }

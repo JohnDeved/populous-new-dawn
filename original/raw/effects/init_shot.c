@@ -8,8 +8,7 @@ void init_shot(T_object *object)
 {
   undefined4 uVar1;
   byte bVar2;
-  undefined2 local_4;
-  undefined2 local_2;
+  ushort place_4[2];
 
   switch(object->model) {
   case 1:
@@ -19,9 +18,9 @@ void init_shot(T_object *object)
     *(short *)&object->field_0x7a = object->height;
     *(undefined2 *)&object->field_0x6a = 0x14;
     cell_to_sky_point(CONCAT22(object->tribe >> 7,game_state.tribes[object->tribe].cast_cell),
-                      &local_4);
-    *(undefined2 *)&object->field_0x70 = local_4;
-    *(undefined2 *)&object->field_0x72 = local_2;
+                      place_4);
+    *(undefined2 *)&object->field_0x70 = place_4[0];
+    *(undefined2 *)&object->field_0x72 = place_4[1];
     bVar2 = 1;
     *(undefined2 *)&object->field_0x74 = 0xa80;
     if (object->model == 2) {
@@ -41,9 +40,9 @@ void init_shot(T_object *object)
     *(undefined4 *)&object->field_0x76 = *(undefined4 *)&object->x;
     *(short *)&object->field_0x7a = object->height;
     cell_to_sky_point(CONCAT22(object->tribe >> 7,game_state.tribes[object->tribe].cast_cell),
-                      &local_4);
-    *(undefined2 *)&object->field_0x70 = local_4;
-    *(undefined2 *)&object->field_0x72 = local_2;
+                      place_4);
+    *(undefined2 *)&object->field_0x70 = place_4[0];
+    *(undefined2 *)&object->field_0x72 = place_4[1];
     bVar2 = 1;
     *(undefined2 *)&object->field_0x74 = 0xa80;
     if (object->model == 2) {
@@ -85,10 +84,10 @@ void init_shot(T_object *object)
     *(short *)&object->field_0x7a = object->height;
     *(undefined2 *)&object->field_0x6c = 800;
     cell_to_sky_point(CONCAT22((short)((uint)(object->tribe * 0xb) >> 0x10),
-                               game_state.tribes[object->tribe].cast_cell),&local_4);
+                               game_state.tribes[object->tribe].cast_cell),place_4);
     *(undefined2 *)&object->field_0x74 = 0xa80;
-    *(undefined2 *)&object->field_0x70 = local_4;
-    *(undefined2 *)&object->field_0x72 = local_2;
+    *(undefined2 *)&object->field_0x70 = place_4[0];
+    *(undefined2 *)&object->field_0x72 = place_4[1];
     if ((object->flags2 & 0x100000) == 0) {
       empty_unit_function(object);
       object->state = 5;

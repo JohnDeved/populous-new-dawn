@@ -12,17 +12,15 @@ byte guard_post_allowed(uint param_1,undefined4 param_2,char param_3)
   char cVar4;
   int iVar5;
   byte bStack_d;
-  ushort local_8;
-  short sStack_6;
-  undefined2 local_4;
+  struct __attribute__((packed)) { ushort local_8; short sStack_6; undefined2 local_4; } frame_8;
 
   bVar3 = (byte)(param_1 >> 8);
-  local_8 = ((ushort)param_1 & 0xfe) << 8;
+  frame_8.local_8 = ((ushort)param_1 & 0xfe) << 8;
   bStack_d = bVar3 & 0xfe;
-  sStack_6 = (ushort)bStack_d << 8;
-  iVar5 = calc_point_height(local_8,(bVar3 & 0xfffe) << 8);
-  local_4 = (undefined2)iVar5;
-  cVar4 = standing_collision(&local_8,'\0');
+  frame_8.sStack_6 = (ushort)bStack_d << 8;
+  iVar5 = calc_point_height(frame_8.local_8,(bVar3 & 0xfffe) << 8);
+  frame_8.local_4 = (undefined2)iVar5;
+  cVar4 = standing_collision(&frame_8.local_8,'\0');
   if ((cVar4 == '\0') &&
      (((&game_state.cells[0].building)[((param_1 & 0xfe) * 2 | param_1 & 0xfe00) * 2] & 0x3ff) == 0)
      ) {

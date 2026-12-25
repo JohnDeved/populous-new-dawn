@@ -8,13 +8,11 @@ uint32_t refresh_guard_post(undefined4 param_1)
 {
   T_object *poVar1;
   undefined2 local_6;
-  undefined1 local_4;
-  undefined1 uStack_3;
-  undefined2 local_2;
+  struct __attribute__((packed)) { undefined1 local_4; undefined1 uStack_3; undefined2 local_2; } frame_4;
   undefined1 uStack_1;
 
-  order_target_position(param_1,&local_4);
-  local_6 = CONCAT11(uStack_1,uStack_3);
+  order_target_position(param_1,&frame_4.local_4);
+  local_6 = CONCAT11(uStack_1,frame_4.uStack_3);
   poVar1 = object_by_id
            [(short)(&game_state.cells[0].first_object)
                    [((local_6 & 0xfe) * 2 | local_6 & 0xfe00) * 2]];

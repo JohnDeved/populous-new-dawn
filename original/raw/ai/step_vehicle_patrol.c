@@ -30,11 +30,7 @@ void step_vehicle_patrol(T_tribe *param_1,int param_2)
   T_person *object;
   undefined2 local_1e;
   uint local_18;
-  int local_14;
-  uint local_10;
-  int local_c;
-  int local_8;
-  int local_4;
+  struct __attribute__((packed)) { int local_14; uint local_10; int local_c; int local_8; int local_4; } frame_14;
 
   pcVar1 = param_1->tasks + param_2;
   pcVar1->selected = pcVar1->selected + 1;
@@ -67,7 +63,7 @@ void step_vehicle_patrol(T_tribe *param_1,int param_2)
           (iVar11 = vehicle_task(pvVar6), iVar11 == 0)) &&
          ((pvVar6->field_0xa3 == '\0' && (pvVar6->passenger_count != 0)))) {
         iVar11 = 0;
-        local_14 = 1;
+        frame_14.local_14 = 1;
         if (0 < unit_type_array_vehicle[pvVar6->model].seats) {
           puVar12 = pvVar6->seats;
           do {
@@ -81,13 +77,13 @@ void step_vehicle_patrol(T_tribe *param_1,int param_2)
                (((bVar8 = is_person_in_task(pbVar14,param_2 + 1), CONCAT31(extraout_var,bVar8) != 0
                  || (pbVar14->model != 6)) || ((person_state_types[pbVar14->state].flags & 8) == 0))
                )) {
-              local_14 = 0;
+              frame_14.local_14 = 0;
             }
             puVar12 = puVar12 + 1;
             iVar11 = iVar11 + 1;
           } while (iVar11 < unit_type_array_vehicle[pvVar6->model].seats);
         }
-        if (local_14 != 0) {
+        if (frame_14.local_14 != 0) {
           iVar11 = 0;
           assign_vehicle_to_task(pvVar6,(byte)(param_2 + 1));
           local_18 = local_18 + 1;
@@ -145,9 +141,9 @@ void step_vehicle_patrol(T_tribe *param_1,int param_2)
             }
             if ((int)(uint)(*(ushort *)&pcVar1->field_0x10 >> 1) <= iVar11) {
               sVar13 = 0;
-              local_10 = param_2 + 1;
+              frame_14.local_10 = param_2 + 1;
               iVar11 = 0;
-              assign_vehicle_to_task(vehicle,(byte)local_10);
+              assign_vehicle_to_task(vehicle,(byte)frame_14.local_10);
               if (0 < unit_type_array_vehicle[vehicle->model].seats) {
                 puVar12 = vehicle->seats;
                 sVar13 = 0;
@@ -160,7 +156,7 @@ void step_vehicle_patrol(T_tribe *param_1,int param_2)
                   }
                   if (poVar15 != (T_object *)0x0) {
                     sVar13 = sVar13 + 1;
-                    assign_person_to_task(poVar15,local_10);
+                    assign_person_to_task(poVar15,frame_14.local_10);
                   }
                   puVar12 = puVar12 + 1;
                   iVar11 = iVar11 + 1;
@@ -187,15 +183,15 @@ void step_vehicle_patrol(T_tribe *param_1,int param_2)
               }
               if ((poVar15 != (T_object *)0x0) && (iVar11 = is_person_available(poVar15), iVar11 != 0)
                  ) {
-                local_10 = param_2 + 1;
-                assign_vehicle_to_task(vehicle,(byte)local_10);
+                frame_14.local_10 = param_2 + 1;
+                assign_vehicle_to_task(vehicle,(byte)frame_14.local_10);
                 local_18 = local_18 + 1;
-                find_vehicle_exit((T_object *)vehicle,(ushort *)&local_c);
-                local_4 = 0;
+                find_vehicle_exit((T_object *)vehicle,(ushort *)&frame_14.local_c);
+                frame_14.local_4 = 0;
                 if (vehicle->passenger_count != 0) {
                   do {
                     iVar11 = 0;
-                    local_8 = 0;
+                    frame_14.local_8 = 0;
                     if (0 < unit_type_array_vehicle[vehicle->model].seats) {
                       puVar12 = vehicle->seats;
                       do {
@@ -206,40 +202,40 @@ void step_vehicle_patrol(T_tribe *param_1,int param_2)
                           pbVar14 = pbVar4;
                         }
                         if ((pbVar14 != (T_building *)0x0) &&
-                           (bVar8 = is_person_in_task(pbVar14,local_10),
+                           (bVar8 = is_person_in_task(pbVar14,frame_14.local_10),
                            CONCAT31(extraout_var_01,bVar8) == 0)) {
                           if ((pbVar14->model == 6) &&
                              ((person_state_types[pbVar14->state].flags & 8) != 0)) {
-                            assign_person_to_task(pbVar14,local_10);
-                            local_4 = local_4 + 1;
+                            assign_person_to_task(pbVar14,frame_14.local_10);
+                            frame_14.local_4 = frame_14.local_4 + 1;
                           }
                           else {
-                            local_8 = 1;
+                            frame_14.local_8 = 1;
                           }
                         }
                         puVar12 = puVar12 + 1;
                         iVar11 = iVar11 + 1;
                       } while (iVar11 < unit_type_array_vehicle[vehicle->model].seats);
                     }
-                    if ((local_8 != 0) &&
-                       (iVar11 = launch_vehicle_person(vehicle,0,&local_c), iVar11 != 0)) {
-                      local_14 = local_c;
-                      local_1e = CONCAT11((char)((uint)local_c >> 0x18),(char)((uint)local_c >> 8));
+                    if ((frame_14.local_8 != 0) &&
+                       (iVar11 = launch_vehicle_person(vehicle,0,&frame_14.local_c), iVar11 != 0)) {
+                      frame_14.local_14 = frame_14.local_c;
+                      local_1e = CONCAT11((char)((uint)frame_14.local_c >> 0x18),(char)((uint)frame_14.local_c >> 8));
                       uVar10 = (local_1e & 0xfe) * 2 | local_1e & 0xfe00;
                       if ((*(byte *)((int)&game_state.cells[0].flags + uVar10 * 4 + 1) & 2) != 0) {
                         building_outside_point
                                   ((T_building *)
                                    object_by_id[(&game_state.cells[0].building)[uVar10 * 2] & 0x3ff]
-                                   ,(short *)&local_14);
+                                   ,(short *)&frame_14.local_14);
                       }
-                      *(int *)(iVar11 + 0x68) = local_14;
-                      *(ushort *)(iVar11 + 0x68) = ((ushort)local_14 & 0xfe00) + 0x100;
+                      *(int *)(iVar11 + 0x68) = frame_14.local_14;
+                      *(ushort *)(iVar11 + 0x68) = ((ushort)frame_14.local_14 & 0xfe00) + 0x100;
                       *(ushort *)(iVar11 + 0x6a) = (*(ushort *)(iVar11 + 0x6a) & 0xfe00) + 0x100;
                       *(byte *)(iVar11 + 0x82) = *(byte *)(iVar11 + 0x82) & 0xf0;
                       *(undefined1 *)(iVar11 + 0x82) = 0;
                       *(uint *)(iVar11 + 0xc) = *(uint *)(iVar11 + 0xc) | 0x10;
                     }
-                  } while ((char)vehicle->passenger_count != local_4);
+                  } while ((char)vehicle->passenger_count != frame_14.local_4);
                 }
               }
             }

@@ -24,35 +24,30 @@ byte find_resting_slot(T_person *person)
   undefined2 local_1e;
   byte local_1a;
   undefined2 local_18;
-  short local_14;
-  short local_12;
-  undefined4 local_10;
-  uint local_c;
-  uint local_8;
-  uint local_4;
+  struct __attribute__((packed)) { short local_14; short local_12; undefined4 local_10; uint local_c; uint local_8; uint local_4; } frame_14;
 
   local_25 = '\0';
   bVar4 = start_cell_search('\x02',person->heading,0,0x10);
-  local_c = (uint)bVar4;
+  frame_14.local_c = (uint)bVar4;
   uVar9 = extraout_var;
-  if (local_c != 0) {
-    PART(local_10,0,2) = person->anchor_x;
-    PART(local_10,2,2) = person->anchor_y;
-    local_18 = CONCAT11((char)((ushort)PART(local_10,2,2) >> 8),
-                        (char)((ushort)(undefined2)local_10 >> 8));
+  if (frame_14.local_c != 0) {
+    PART(frame_14.local_10,0,2) = person->anchor_x;
+    PART(frame_14.local_10,2,2) = person->anchor_y;
+    local_18 = CONCAT11((char)((ushort)PART(frame_14.local_10,2,2) >> 8),
+                        (char)((ushort)(undefined2)frame_14.local_10 >> 8));
     uVar7 = (local_18 & 0xfe) * 2 | local_18 & 0xfe00;
     if ((*(byte *)((int)&game_state.cells[0].flags + uVar7 * 4 + 1) & 2) != 0) {
       building_outside_point
                 ((T_building *)object_by_id[(&game_state.cells[0].building)[uVar7 * 2] & 0x3ff],
-                 (short *)&local_10);
+                 (short *)&frame_14.local_10);
     }
-    local_24 = (uint)(CONCAT11((char)((uint)local_10 >> 0x18),(char)((uint)local_10 >> 8)) & 0xfefe)
+    local_24 = (uint)(CONCAT11((char)((uint)frame_14.local_10 >> 0x18),(char)((uint)frame_14.local_10 >> 8)) & 0xfefe)
                << 0x10;
     do {
-      cVar5 = next_search_cell((byte)local_c,&local_8,&local_4);
+      cVar5 = next_search_cell((byte)frame_14.local_c,&frame_14.local_8,&frame_14.local_4);
       if (cVar5 == '\0') break;
-      bVar4 = (char)local_8 * '\x02' + PART(local_24,2,1);
-      bVar6 = (char)local_4 * '\x02' + PART(local_24,3,1);
+      bVar4 = (char)frame_14.local_8 * '\x02' + PART(local_24,2,1);
+      bVar6 = (char)frame_14.local_4 * '\x02' + PART(local_24,3,1);
       local_1e = CONCAT11(bVar6,bVar4);
       uVar7 = (local_1e & 0xfe) * 2 | local_1e & 0xfe00;
       local_1a = local_1a & 0xf;
@@ -62,15 +57,15 @@ byte find_resting_slot(T_person *person)
         do {
           bVar3 = false;
           local_1a = local_1a ^ ((byte)uVar10 ^ local_1a) & 0xf;
-          local_14 = (bVar4 + 1) * 0x100 + resting_circles[6][(uint)local_1a * 2];
-          local_12 = (bVar6 + 1) * 0x100 + (resting_circles[6] + (uint)local_1a * 2)[1];
-          local_24 = CONCAT31(((B3 *)((uint8_t *)&(local_24) + 1))->v,(char)((ushort)local_14 >> 8)) & 0xfffffffe;
+          frame_14.local_14 = (bVar4 + 1) * 0x100 + resting_circles[6][(uint)local_1a * 2];
+          frame_14.local_12 = (bVar6 + 1) * 0x100 + (resting_circles[6] + (uint)local_1a * 2)[1];
+          local_24 = CONCAT31(((B3 *)((uint8_t *)&(local_24) + 1))->v,(char)((ushort)frame_14.local_14 >> 8)) & 0xfffffffe;
           local_24 = CONCAT22(PART(local_24,2,2),
-                              CONCAT11((char)((ushort)local_12 >> 8),(undefined1)local_24)) &
+                              CONCAT11((char)((ushort)frame_14.local_12 >> 8),(undefined1)local_24)) &
                      0xfffffeff;
           sVar1 = *(short *)&movement_types[person->physics].field_0x10;
           iVar8 = terrain_cell_height_range(local_24);
-          if ((iVar8 <= sVar1) && (cVar5 = terrain_supports_person(&local_14), cVar5 != '\0')) {
+          if ((iVar8 <= sVar1) && (cVar5 = terrain_supports_person(&frame_14.local_14), cVar5 != '\0')) {
             bVar3 = true;
           }
           if (bVar3) {
@@ -98,7 +93,7 @@ byte find_resting_slot(T_person *person)
         } while ((int)uVar10 < 7);
       }
     } while (local_25 == '\0');
-    end_cell_search((byte)local_c);
+    end_cell_search((byte)frame_14.local_c);
     uVar9 = extraout_var_00;
   }
   return CONCAT31(uVar9,local_25);

@@ -10,8 +10,7 @@ void order_shaman_start(T_tribe *tribe)
   ushort order_index;
   T_object *poVar1;
   byte bVar2;
-  ushort local_4;
-  ushort local_2;
+  ushort place_4[2];
 
   person = tribe->shaman;
   if ((person == (T_person *)0x0) || (order_index = allocate_person_order(), order_index == 0)) {
@@ -30,9 +29,9 @@ void order_shaman_start(T_tribe *tribe)
     mark_reincarnation_site(&tribe->start_x,0xffffffff,0);
     return;
   }
-  local_4 = tribe->start_x;
-  local_2 = tribe->start_y;
-  fill_order(order_index,0x12,(uint *)&local_4,0x20);
+  place_4[0] = tribe->start_x;
+  place_4[1] = tribe->start_y;
+  fill_order(order_index,0x12,(uint *)place_4,0x20);
   attach_person_order(person,order_index,'\0');
   cancel_obstacle_steering((T_object *)person);
   if ((person->flags2 & 0x100000) != 0) {

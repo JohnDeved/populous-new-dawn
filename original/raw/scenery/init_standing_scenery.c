@@ -25,9 +25,7 @@ void init_standing_scenery(T_object *param_1)
   undefined4 *puVar15;
   undefined2 local_4a;
   undefined4 local_48;
-  undefined4 local_44;
-  int local_40;
-  ushort local_3c;
+  struct __attribute__((packed)) { undefined4 local_44; int local_40; ushort local_3c; } frame_44;
   int local_38;
   ushort local_34;
   int local_30;
@@ -80,10 +78,10 @@ void init_standing_scenery(T_object *param_1)
     cVar13 = PART(local_4a,1,1);
     PART(local_4a,1,1) = PART(local_4a,1,1) + '\x02';
     local_4a = CONCAT11(PART(local_4a,1,1),(char)local_4a + -2);
-    PART(local_44,0,2) = local_4a;
+    PART(frame_44.local_44,0,2) = local_4a;
     local_4a = CONCAT11(PART(local_4a,1,1),cVar6);
     uVar7 = local_4a;
-    local_3c = local_4a;
+    frame_44.local_3c = local_4a;
     cVar1 = cVar6 + '\x02';
     local_4a = CONCAT11(PART(local_4a,1,1),cVar1);
     uVar8 = local_4a;
@@ -104,14 +102,14 @@ void init_standing_scenery(T_object *param_1)
     local_4a = CONCAT11(cVar13,cVar6 + -2);
     local_c = local_4a;
     local_4 = (ushort)local_48;
-    local_40 = ((uVar7 & 0xfe) * 2 | uVar7 & 0xfe00) * 4 + 0x8a03e4;
+    frame_44.local_40 = ((uVar7 & 0xfe) * 2 | uVar7 & 0xfe00) * 4 + 0x8a03e4;
     local_38 = ((uVar8 & 0xfe) * 2 | uVar8 & 0xfe00) * 4 + 0x8a03e4;
     local_30 = ((uVar9 & 0xfe) * 2 | uVar9 & 0xfe00) * 4 + 0x8a03e4;
     local_28 = ((uVar10 & 0xfe) * 2 | uVar10 & 0xfe00) * 4 + 0x8a03e4;
     local_20 = ((uVar11 & 0xfe) * 2 | uVar11 & 0xfe00) * 4 + 0x8a03e4;
     local_18 = ((uVar12 & 0xfe) * 2 | uVar12 & 0xfe00) * 4 + 0x8a03e4;
     local_10 = ((local_4a & 0xfe) * 2 | local_4a & 0xfe00) * 4 + 0x8a03e4;
-    puVar15 = &local_44;
+    puVar15 = &frame_44.local_44;
     puVar14 = (undefined4 *)(((ushort)local_48 & 0xfe) * 2 | (ushort)local_48 & 0xfe00);
     local_8 = (int)puVar14 * 4 + 0x8a03e4;
     do {

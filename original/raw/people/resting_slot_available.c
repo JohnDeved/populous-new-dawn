@@ -16,29 +16,28 @@ undefined1 resting_slot_available(T_person *person,ushort *slot)
   uint uVar8;
   int iVar9;
   short *psVar10;
-  undefined4 local_6;
-  short local_2;
+  struct __attribute__((packed)) { undefined4 local_6; short local_2; } frame_6;
 
   uVar8 = (*slot & 0xfe) * 2 | *slot & 0xfe00;
   cVar7 = resting_cell_available((T_cell *)(&game_state.cells[0].flags + uVar8));
   if (cVar7 != '\0') {
     bVar6 = false;
-    PART(local_6,0,2) = *slot & 0xfefe;
-    uVar5 = (ushort)local_6 >> 8;
+    PART(frame_6.local_6,0,2) = *slot & 0xfefe;
+    uVar5 = (ushort)frame_6.local_6 >> 8;
     bVar2 = (byte)slot[1];
     psVar10 = resting_circles[6];
     if ((bVar2 & 0xf0) != 0) {
       psVar10 = resting_circles[bVar2 >> 4];
     }
     uVar1 = ((*slot & 0xfe) + 1) * 0x100 + psVar10[(uint)(bVar2 & 0xf) * 2];
-    local_6 = (uint)uVar1 << 0x10;
-    local_2 = (uVar5 + 1) * 0x100 + (psVar10 + (uint)(bVar2 & 0xf) * 2)[1];
-    local_6 = CONCAT31(((B3 *)((uint8_t *)&(local_6) + 1))->v,(char)(uVar1 >> 8)) & 0xfffffffe;
-    local_6 = CONCAT22(PART(local_6,2,2),CONCAT11((char)((ushort)local_2 >> 8),(undefined1)local_6)) &
+    frame_6.local_6 = (uint)uVar1 << 0x10;
+    frame_6.local_2 = (uVar5 + 1) * 0x100 + (psVar10 + (uint)(bVar2 & 0xf) * 2)[1];
+    frame_6.local_6 = CONCAT31(((B3 *)((uint8_t *)&(frame_6.local_6) + 1))->v,(char)(uVar1 >> 8)) & 0xfffffffe;
+    frame_6.local_6 = CONCAT22(PART(frame_6.local_6,2,2),CONCAT11((char)((ushort)frame_6.local_2 >> 8),(undefined1)frame_6.local_6)) &
               0xfffffeff;
     sVar3 = *(short *)&movement_types[person->physics].field_0x10;
-    iVar9 = terrain_cell_height_range(local_6);
-    if ((iVar9 <= sVar3) && (cVar7 = terrain_supports_person((int)&local_6 + 2), cVar7 != '\0')) {
+    iVar9 = terrain_cell_height_range(frame_6.local_6);
+    if ((iVar9 <= sVar3) && (cVar7 = terrain_supports_person((int)&frame_6.local_6 + 2), cVar7 != '\0')) {
       bVar6 = true;
     }
     if (bVar6) {

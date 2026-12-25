@@ -21,9 +21,7 @@ void random_walkable_place(ushort *param_1)
   char local_16;
   byte bStack_15;
   undefined2 local_14;
-  ushort local_8;
-  ushort uStack_6;
-  undefined2 local_4;
+  ushort frame_8[3];
 
   bVar8 = false;
   uVar4 = game_state.random * 0x24a1 + 0x24df;
@@ -62,12 +60,12 @@ void random_walkable_place(ushort *param_1)
       local_16 = (char)local_14;
       bStack_15 = (byte)(local_14 >> 8);
       bVar2 = bStack_15;
-      local_8 = ((local_14 & 0xfe) + 1) * 0x100;
+      frame_8[0] = ((local_14 & 0xfe) + 1) * 0x100;
       bStack_15 = bStack_15 & 0xfe;
-      uStack_6 = (bStack_15 + 1) * 0x100;
-      iVar6 = calc_point_height(local_8,uStack_6);
-      local_4 = (undefined2)iVar6;
-      cVar3 = standing_collision(&local_8,'\0');
+      frame_8[1] = (bStack_15 + 1) * 0x100;
+      iVar6 = calc_point_height(frame_8[0],frame_8[1]);
+      frame_8[2] = (undefined2)iVar6;
+      cVar3 = standing_collision(frame_8,'\0');
       bVar8 = cVar3 == '\0';
       bVar7 = bVar7 + 1;
       local_14 = CONCAT11(bVar2 + local_19,local_16 + local_18);
@@ -77,8 +75,8 @@ void random_walkable_place(ushort *param_1)
   } while (local_17 < 4);
   if (bVar8) {
 LAB_00502431:
-    *param_1 = local_8;
-    param_1[1] = uStack_6;
+    *param_1 = frame_8[0];
+    param_1[1] = frame_8[1];
   }
   return;
 }

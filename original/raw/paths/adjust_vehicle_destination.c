@@ -24,8 +24,7 @@ void adjust_vehicle_destination(T_person *person,short *param_2)
   char cStack_f;
   undefined1 uStack_c;
   undefined1 uStack_b;
-  uint local_8;
-  uint local_4;
+  struct __attribute__((packed)) { uint local_8; uint local_4; } frame_8;
 
   if (person->vehicle != 0) {
     poVar2 = object_by_id[person->vehicle];
@@ -48,12 +47,12 @@ void adjust_vehicle_destination(T_person *person,short *param_2)
       iVar14 = (int)(short)game_state.landing_reservation_count;
       do {
         do {
-          cVar7 = next_search_cell(bVar11,&local_8,&local_4);
+          cVar7 = next_search_cell(bVar11,&frame_8.local_8,&frame_8.local_4);
           if (cVar7 == '\0') goto LAB_004ec61d;
           local_10 = (char)uVar3;
-          bVar8 = (char)local_8 * '\x02' + local_10;
+          bVar8 = (char)frame_8.local_8 * '\x02' + local_10;
           cStack_f = (char)(uVar3 >> 8);
-          bVar9 = (char)local_4 * '\x02' + cStack_f;
+          bVar9 = (char)frame_8.local_4 * '\x02' + cStack_f;
           if ((uVar1 & 1) == 0) {
             bVar12 = terrain_categories
                      [(&game_state.cells[0].category)

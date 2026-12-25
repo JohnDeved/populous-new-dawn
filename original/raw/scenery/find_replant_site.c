@@ -19,21 +19,18 @@ byte find_replant_site(ushort *point)
   undefined3 uVar8;
   undefined2 local_1a;
   undefined2 local_16;
-  ushort local_10;
-  ushort uStack_e;
-  undefined2 local_c;
-  uint local_8;
-  uint local_4;
+  ushort frame_10[3];
+  struct __attribute__((packed)) { uint local_8; uint local_4; } frame_8;
 
   bVar2 = false;
   index = start_cell_search('\x02',0,0,0x10);
   uVar8 = extraout_var;
   if (index != 0) {
     local_1a = CONCAT11((char)(point[1] >> 8),(char)(*point >> 8)) & 0xfefe;
-    cVar3 = next_search_cell(index,&local_4,&local_8);
+    cVar3 = next_search_cell(index,&frame_8.local_4,&frame_8.local_8);
     while (cVar3 != '\0') {
-      bVar4 = (char)local_4 * '\x02' + (char)local_1a;
-      bVar5 = (char)local_8 * '\x02' + PART(local_1a,1,1);
+      bVar4 = (char)frame_8.local_4 * '\x02' + (char)local_1a;
+      bVar5 = (char)frame_8.local_8 * '\x02' + PART(local_1a,1,1);
       local_16 = CONCAT11(bVar5,bVar4);
       uVar6 = (local_16 & 0xfe) * 2 | local_16 & 0xfe00;
       if (((terrain_categories[(&game_state.cells[0].category)[uVar6 * 4] & 0xf].kind & 1) != 0) &&
@@ -52,11 +49,11 @@ LAB_004a8572:
           }
         }
         if (bVar2 != false) {
-          local_10 = (bVar4 + 1) * 0x100;
-          uStack_e = (bVar5 + 1) * 0x100;
-          iVar7 = calc_point_height(local_10,uStack_e);
-          local_c = (undefined2)iVar7;
-          cVar3 = standing_collision(&local_10,'\0');
+          frame_10[0] = (bVar4 + 1) * 0x100;
+          frame_10[1] = (bVar5 + 1) * 0x100;
+          iVar7 = calc_point_height(frame_10[0],frame_10[1]);
+          frame_10[2] = (undefined2)iVar7;
+          cVar3 = standing_collision(frame_10,'\0');
           if (cVar3 == '\0') {
             *point = (ushort)bVar4 << 8;
             point[1] = (ushort)bVar5 << 8;
@@ -66,7 +63,7 @@ LAB_004a8572:
         }
       }
 LAB_004a85eb:
-      cVar3 = next_search_cell(index,&local_4,&local_8);
+      cVar3 = next_search_cell(index,&frame_8.local_4,&frame_8.local_8);
     }
     end_cell_search(index);
     uVar8 = extraout_var_00;

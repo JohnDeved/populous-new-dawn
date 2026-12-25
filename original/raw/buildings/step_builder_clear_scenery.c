@@ -16,8 +16,7 @@ undefined1 step_builder_clear_scenery(T_person *person)
   uint uVar8;
   byte bVar9;
   T_object **ppoVar10;
-  int local_324;
-  T_object *local_320 [200];
+  struct __attribute__((packed)) { int local_324; T_object * local_320[200]; } frame_324;
 
   bVar9 = 0;
   uVar5 = person->flags2;
@@ -56,17 +55,17 @@ undefined1 step_builder_clear_scenery(T_person *person)
     }
     poVar6 = object_by_id[person->work_target];
     footprint_cells(CONCAT22((short)((uint)poVar6 >> 0x10),(ushort)(byte)poVar6->field_0x9b),
-                    *(undefined2 *)&poVar6->field_0x68,local_320,&local_324);
+                    *(undefined2 *)&poVar6->field_0x68,frame_324.local_320,&frame_324.local_324);
     iVar7 = 0;
     bVar3 = false;
-    if (0 < local_324) {
-      ppoVar10 = local_320;
+    if (0 < frame_324.local_324) {
+      ppoVar10 = frame_324.local_320;
       do {
         if (bVar3) goto LAB_00495edb;
-        for (local_320[0] = object_by_id[*(short *)((int)&(*ppoVar10)->next + 2)];
-            local_320[0] != (T_object *)0x0; local_320[0] = object_by_id[local_320[0]->cell_next]) {
-          if (((local_320[0]->class == 5) &&
-              ((unit_type_array_scenery[local_320[0]->model].flags & 0x40) != 0)) &&
+        for (frame_324.local_320[0] = object_by_id[*(short *)((int)&(*ppoVar10)->next + 2)];
+            frame_324.local_320[0] != (T_object *)0x0; frame_324.local_320[0] = object_by_id[frame_324.local_320[0]->cell_next]) {
+          if (((frame_324.local_320[0]->class == 5) &&
+              ((unit_type_array_scenery[frame_324.local_320[0]->model].flags & 0x40) != 0)) &&
              ((*(byte *)((int)person->orders + 5) & 4) == 0)) {
             bVar3 = true;
             break;
@@ -74,7 +73,7 @@ undefined1 step_builder_clear_scenery(T_person *person)
         }
         ppoVar10 = ppoVar10 + 2;
         iVar7 = iVar7 + 1;
-      } while (iVar7 < local_324);
+      } while (iVar7 < frame_324.local_324);
     }
     if (!bVar3) {
       return 2;
@@ -82,7 +81,7 @@ undefined1 step_builder_clear_scenery(T_person *person)
 LAB_00495edb:
     person->animation_mode = 0xb;
     *(byte *)&person->assignment = (byte)person->assignment | 0x10;
-    person->target = local_320[0]->id;
+    person->target = frame_324.local_320[0]->id;
     return 0;
   case 0xb:
     cVar2 = approach_timber(person);

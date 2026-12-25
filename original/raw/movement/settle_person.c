@@ -15,25 +15,24 @@ void settle_person(T_object *object,T_position *position)
   T_object *poVar7;
   byte bVar8;
   bool bVar9;
-  undefined4 local_6;
-  undefined2 local_2;
+  struct __attribute__((packed)) { undefined4 local_6; undefined2 local_2; } frame_6;
 
-  local_2 = position->y;
-  local_6 = CONCAT22(position->x,(undefined2)local_6);
-  uVar1 = local_6;
+  frame_6.local_2 = position->y;
+  frame_6.local_6 = CONCAT22(position->x,(undefined2)frame_6.local_6);
+  uVar1 = frame_6.local_6;
   bVar4 = false;
   if ((object->flags4 & 0x400) == 0) {
     bVar8 = object->physics;
     if ((movement_types[bVar8].field_0x18 & 8) == 0) {
-      PART(local_2,1,1) = (byte)(local_2 >> 8);
-      PART(local_6,3,1) = (byte)(position->x >> 8);
-      iVar6 = (uint)PART(local_2,1,1) * 0x100 + (uint)PART(local_6,3,1);
+      PART(frame_6.local_2,1,1) = (byte)(frame_6.local_2 >> 8);
+      PART(frame_6.local_6,3,1) = (byte)(position->x >> 8);
+      iVar6 = (uint)PART(frame_6.local_2,1,1) * 0x100 + (uint)PART(frame_6.local_6,3,1);
       bVar9 = (*(byte *)(game_state.walk_map_pointer + (iVar6 >> 3)) & '\x01' << ((byte)iVar6 & 7))
               == 0;
-      local_6 = uVar1;
+      frame_6.local_6 = uVar1;
     }
     else {
-      iVar6 = terrain_triangle_height_range((int)&local_6 + 2);
+      iVar6 = terrain_triangle_height_range((int)&frame_6.local_6 + 2);
       bVar9 = *(short *)&movement_types[bVar8].field_0x10 < iVar6;
     }
     if ((!bVar9) &&
@@ -45,10 +44,10 @@ void settle_person(T_object *object,T_position *position)
   }
   if (!bVar4) {
     if ((object->flags3 & 0x8000000) != 0) {
-      local_6 = CONCAT31(((B3 *)((uint8_t *)&(local_6) + 1))->v,(char)(local_6 >> 0x18)) & 0xfffffffe;
-      local_6 = CONCAT22(PART(local_6,2,2),CONCAT11((char)(local_2 >> 8),(undefined1)local_6)) &
+      frame_6.local_6 = CONCAT31(((B3 *)((uint8_t *)&(frame_6.local_6) + 1))->v,(char)(frame_6.local_6 >> 0x18)) & 0xfffffffe;
+      frame_6.local_6 = CONCAT22(PART(frame_6.local_6,2,2),CONCAT11((char)(frame_6.local_2 >> 8),(undefined1)frame_6.local_6)) &
                 0xfffffeff;
-      cVar5 = has_non_land(local_6,1);
+      cVar5 = has_non_land(frame_6.local_6,1);
       if (cVar5 != '\0') {
         bVar4 = true;
       }

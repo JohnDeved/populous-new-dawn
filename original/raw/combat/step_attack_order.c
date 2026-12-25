@@ -36,78 +36,46 @@ undefined1 step_attack_order(T_person *person,char *param_2)
   ushort angle;
   char local_7a;
   undefined1 local_78;
-  undefined4 local_77;
-  char local_73;
-  char local_72;
-  char local_71;
-  char local_70;
-  char local_6f;
-  char local_6e;
-  char local_6d;
-  char local_6c;
-  char local_6b;
-  byte local_6a;
-  undefined4 local_69;
-  undefined1 local_65;
-  undefined2 local_64;
-  undefined2 local_62;
-  undefined2 local_60;
-  undefined2 local_5e;
-  undefined2 local_5c;
-  undefined2 local_5a;
-  undefined2 local_58;
-  undefined2 local_56;
-  ushort local_54;
-  ushort local_52;
-  ushort local_50;
-  ushort local_4e;
-  undefined8 local_4c;
-  uint local_44;
-  uint local_40;
-  uint local_3c;
-  uint local_38;
-  uint local_34;
-  undefined4 local_30;
-  T_position local_2c;
+  struct __attribute__((packed)) { undefined4 local_77; char local_73; char local_72; char local_71; char local_70; char local_6f; char local_6e; char local_6d; char local_6c; char local_6b; byte local_6a; undefined4 local_69; undefined1 local_65; undefined2 local_64; undefined2 local_62; undefined2 local_60; undefined2 local_5e; undefined2 local_5c; undefined2 local_5a; undefined2 local_58; undefined2 local_56; ushort local_54; ushort local_52; ushort local_50; ushort local_4e; undefined8 local_4c; uint local_44; uint local_40; uint local_3c; uint local_38; uint local_34; undefined4 local_30; T_position local_2c; } frame_77;
   T_order local_24;
   T_order local_18;
   T_order local_c;
 
-  bVar13 = (byte)local_77;
+  bVar13 = (byte)frame_77.local_77;
   bVar7 = false;
   local_78 = 0;
-  local_73 = '\0';
-  local_6e = '\0';
+  frame_77.local_73 = '\0';
+  frame_77.local_6e = '\0';
   local_7a = '\0';
-  local_70 = '\0';
-  local_6c = '\0';
-  local_71 = '\0';
+  frame_77.local_70 = '\0';
+  frame_77.local_6c = '\0';
+  frame_77.local_71 = '\0';
   bVar18 = false;
-  local_6b = '\x01';
-  local_6f = '\0';
-  uVar17 = local_69 >> 0x10;
-  local_72 = '\0';
-  PART(local_77,0,2) = (ushort)(byte)local_77;
-  local_69 = local_69 & 0xffff0000;
+  frame_77.local_6b = '\x01';
+  frame_77.local_6f = '\0';
+  uVar17 = frame_77.local_69 >> 0x10;
+  frame_77.local_72 = '\0';
+  PART(frame_77.local_77,0,2) = (ushort)(byte)frame_77.local_77;
+  frame_77.local_69 = frame_77.local_69 & 0xffff0000;
   if ((person->tribe == player_tribe) && (combat_mood == 0)) {
     combat_mood = 1;
   }
   if ((person->model == 6) && (bVar7 = true, *param_2 != '\x13')) {
-    local_6f = '\x01';
+    frame_77.local_6f = '\x01';
   }
   if (*param_2 == '\x1c') {
-    local_69 = CONCAT22((short)uVar17,0x100);
+    frame_77.local_69 = CONCAT22((short)uVar17,0x100);
   }
-  uVar10 = (ushort)local_77;
+  uVar10 = (ushort)frame_77.local_77;
   if (*param_2 == '\x15') {
-    PART(local_77,0,2) = CONCAT11(1,bVar13);
-    uVar10 = (ushort)local_77;
+    PART(frame_77.local_77,0,2) = CONCAT11(1,bVar13);
+    uVar10 = (ushort)frame_77.local_77;
   }
-  local_77 = (uint)uVar10;
-  uVar17 = local_77;
-  if (((bVar7) && (PART(local_77,1,1) = (char)(uVar10 >> 8), PART(local_77,1,1) != '\0')) &&
+  frame_77.local_77 = (uint)uVar10;
+  uVar17 = frame_77.local_77;
+  if (((bVar7) && (PART(frame_77.local_77,1,1) = (char)(uVar10 >> 8), PART(frame_77.local_77,1,1) != '\0')) &&
      (person->vehicle != 0)) {
-    local_69 = CONCAT31(((B3 *)((uint8_t *)&(local_69) + 1))->v,1);
+    frame_77.local_69 = CONCAT31(((B3 *)((uint8_t *)&(frame_77.local_69) + 1))->v,1);
   }
   uVar12 = person->flags2;
   person->flags2 = uVar12 | 0x2000000;
@@ -116,12 +84,12 @@ undefined1 step_attack_order(T_person *person,char *param_2)
     person->flags4 = person->flags4 & 0xfffefff8;
     person->assignment = person->assignment & 0xfdff;
   }
-  local_77 = uVar17;
+  frame_77.local_77 = uVar17;
   if (person->substate == 0) {
     if (uVar6 != 0) {
       person->flags2 = uVar12 & 0xbfffffff | 0x2000000;
       bVar18 = true;
-      cVar8 = find_combat_approach_point((T_object *)person,(byte *)param_2,(short *)&local_4c);
+      cVar8 = find_combat_approach_point((T_object *)person,(byte *)param_2,(short *)&frame_77.local_4c);
       if (cVar8 == '\x02') {
         person->flags4 = person->flags4 | 0x80000;
       }
@@ -129,8 +97,8 @@ undefined1 step_attack_order(T_person *person,char *param_2)
         person->flags4 = person->flags4 & 0xfff7ffff;
       }
       if (bVar7) {
-        if (PART(local_77,1,1) == '\0') {
-          set_planned_person_destination(person,&local_4c);
+        if (PART(frame_77.local_77,1,1) == '\0') {
+          set_planned_person_destination(person,&frame_77.local_4c);
           cVar8 = direct_attack_ready(person,(T_order *)param_2);
           if (cVar8 == '\0') {
             uVar17 = (int)movement_types[person->physics].speed >> 2;
@@ -138,9 +106,9 @@ undefined1 step_attack_order(T_person *person,char *param_2)
               uVar17 = 1;
             }
             uVar12 = game_state.random * 0x24a1 + 0x24df;
-            local_34 = uVar12 >> 0xd | uVar12 * 0x80000;
-            sVar11 = (short)((int)movement_types[person->physics].speed + local_34 % uVar17);
-            game_state.random = local_34;
+            frame_77.local_34 = uVar12 >> 0xd | uVar12 * 0x80000;
+            sVar11 = (short)((int)movement_types[person->physics].speed + frame_77.local_34 % uVar17);
+            game_state.random = frame_77.local_34;
             person->speed = sVar11;
             if ((person->flags3 & 0x80000) != 0) {
               person->speed = sVar11 * 2;
@@ -158,7 +126,7 @@ undefined1 step_attack_order(T_person *person,char *param_2)
         }
       }
       else {
-        set_planned_person_destination(person,&local_4c);
+        set_planned_person_destination(person,&frame_77.local_4c);
         cVar8 = direct_attack_ready(person,(T_order *)param_2);
         if (cVar8 == '\0') {
           start_walking(person);
@@ -171,7 +139,7 @@ undefined1 step_attack_order(T_person *person,char *param_2)
     }
     if (bVar18) {
       bVar7 = true;
-      if (PART(local_69,1,1) != '\0') {
+      if (PART(frame_77.local_69,1,1) != '\0') {
         cVar8 = track_explicit_combat_target(person,param_2);
         if (cVar8 == '\x01') {
           bVar7 = false;
@@ -216,9 +184,9 @@ undefined1 step_attack_order(T_person *person,char *param_2)
         }
       }
       if ((bVar7) && (cVar8 = direct_attack_ready(person,(T_order *)param_2), cVar8 != '\0')) {
-        uVar10 = select_attack_target(person,param_2,&local_77,local_69);
+        uVar10 = select_attack_target(person,param_2,&frame_77.local_77,frame_77.local_69);
         if (uVar10 == 0) {
-          if (PART(local_77,1,1) == '\0') {
+          if (PART(frame_77.local_77,1,1) == '\0') {
             local_78 = 1;
           }
           else {
@@ -228,13 +196,13 @@ undefined1 step_attack_order(T_person *person,char *param_2)
             local_c.references = 0;
             local_c.b = CONCAT11(uVar9,uVar9) & 0xfefe;
             uVar10 = CONCAT11((char)(person->y >> 8),(char)(person->x >> 8));
-            local_4e = uVar10 & 0xfefe;
+            frame_77.local_4e = uVar10 & 0xfefe;
             PART(local_c,4,4) = ((uVar10 & 0xfffe) & 0xfeff) << 0x10;
-            uVar10 = select_attack_target(person,&local_c,&local_65,0);
+            uVar10 = select_attack_target(person,&local_c,&frame_77.local_65,0);
             local_7a = '\0';
             if (uVar10 != 0) {
               bVar13 = 0;
-              switch(local_65) {
+              switch(frame_77.local_65) {
               case 1:
                 bVar13 = 1;
                 break;
@@ -262,7 +230,7 @@ undefined1 step_attack_order(T_person *person,char *param_2)
         }
         else {
           bVar13 = 0;
-          switch(local_77 & 0xff) {
+          switch(frame_77.local_77 & 0xff) {
           case 1:
             bVar13 = 1;
             break;
@@ -352,19 +320,19 @@ undefined1 step_attack_order(T_person *person,char *param_2)
     person->substate = 0;
     goto LAB_0051be2d;
   }
-  if ((PART(local_77,1,1) != '\0') && ((person->counter & 3) == 0)) {
+  if ((PART(frame_77.local_77,1,1) != '\0') && ((person->counter & 3) == 0)) {
     local_18.command = 0x15;
     local_18.flags = 0;
     local_18.references = 0;
     local_18.b = 0;
     uVar10 = CONCAT11((char)(person->y >> 8),(char)(person->x >> 8));
-    local_50 = uVar10 & 0xfefe;
+    frame_77.local_50 = uVar10 & 0xfefe;
     PART(local_18,4,4) = ((uVar10 & 0xfffe) & 0xfeff) << 0x10;
-    uVar10 = select_attack_target(person,&local_18,(int)&local_69 + 3,0);
+    uVar10 = select_attack_target(person,&local_18,(int)&frame_77.local_69 + 3,0);
     local_7a = '\0';
     if (uVar10 != 0) {
       bVar13 = 0;
-      switch(local_69 >> 0x18) {
+      switch(frame_77.local_69 >> 0x18) {
       case 1:
         bVar13 = 1;
         break;
@@ -414,7 +382,7 @@ LAB_0051bb95:
           person->timer = 0x40;
           person->order_phase = (byte)person2->anchor_x;
         }
-        local_6b = '\0';
+        frame_77.local_6b = '\0';
         cVar8 = step_combat_pursuit(person,0xe0);
         if (cVar8 == '\0') {
           uVar17 = (int)(short)person->goal_x - (int)(short)person->x;
@@ -434,7 +402,7 @@ LAB_0051bb95:
         else if (cVar8 == '\x01') {
           cVar8 = available_fight_slot((int)person2,(T_object *)person);
           if (cVar8 == '\0') goto LAB_0051ad10;
-          local_73 = '\x01';
+          frame_77.local_73 = '\x01';
         }
         else {
           local_7a = '\x01';
@@ -451,23 +419,23 @@ LAB_0051bb95:
           local_7a = '\x01';
         }
         else {
-          fight_waiting_position((T_object *)person2,(T_object *)person,(ushort *)&local_4c);
-          set_direct_person_destination(person,(uint *)&local_4c);
-          uVar17 = (int)(short)(ushort)local_4c - (int)(short)person->x;
+          fight_waiting_position((T_object *)person2,(T_object *)person,(ushort *)&frame_77.local_4c);
+          set_direct_person_destination(person,(uint *)&frame_77.local_4c);
+          uVar17 = (int)(short)(ushort)frame_77.local_4c - (int)(short)person->x;
           uVar12 = (int)uVar17 >> 0x1f;
           if ((0x6f < (int)((uVar17 ^ uVar12) - uVar12)) ||
-             (uVar17 = (int)(short)PART(local_4c,2,2) - (int)(short)person->y,
+             (uVar17 = (int)(short)PART(frame_77.local_4c,2,2) - (int)(short)person->y,
              uVar12 = (int)uVar17 >> 0x1f, bVar7 = true, 0x6f < (int)((uVar17 ^ uVar12) - uVar12)))
           {
             bVar7 = false;
           }
           if ((bVar7) && ((person->flags4 & 0x400) == 0)) {
-            local_2c.height = 0;
-            local_2c.x = (ushort)local_4c;
-            local_2c.y = PART(local_4c,2,2);
-            iVar16 = calc_point_height((ushort)local_4c,PART(local_4c,2,2));
-            local_2c.height = (short)iVar16;
-            move_object((T_object *)person,&local_2c);
+            frame_77.local_2c.height = 0;
+            frame_77.local_2c.x = (ushort)frame_77.local_4c;
+            frame_77.local_2c.y = PART(frame_77.local_4c,2,2);
+            iVar16 = calc_point_height((ushort)frame_77.local_4c,PART(frame_77.local_4c,2,2));
+            frame_77.local_2c.height = (short)iVar16;
+            move_object((T_object *)person,&frame_77.local_2c);
             stop_person_movement(person);
             person->animation_mode = 0x28;
 LAB_0051ad17:
@@ -504,21 +472,21 @@ LAB_0051ad17:
           stop_person_movement(person);
         }
         if (person->animation_mode == 0x27) {
-          local_6a = 0x28;
+          frame_77.local_6a = 0x28;
           if ((person->counter & 3) == 0) {
             uVar17 = game_state.random * 0x24a1 + 0x24df;
             game_state.random = uVar17 >> 0xd | uVar17 * 0x80000;
             uVar10 = (person->heading - 0x8e) + (short)((ulonglong)game_state.random % 0x11c);
-            local_38 = game_state.random;
+            frame_77.local_38 = game_state.random;
             goto LAB_0051ac84;
           }
         }
-        else if ((person->animation_mode == 0x28) && (local_6a = 0x27, (person->counter & 1) == 0))
+        else if ((person->animation_mode == 0x28) && (frame_77.local_6a = 0x27, (person->counter & 1) == 0))
         {
           uVar17 = game_state.random * 0x24a1 + 0x24df;
           game_state.random = uVar17 >> 0xd | uVar17 * 0x80000;
           uVar10 = (person->heading - 0x38) + (short)((ulonglong)game_state.random % 0x71);
-          local_3c = game_state.random;
+          frame_77.local_3c = game_state.random;
 LAB_0051ac84:
           release_route((T_object *)person);
           person->turn_x = uVar10;
@@ -531,14 +499,14 @@ LAB_0051ac84:
         person->timer = sVar11;
         if (sVar11 == 0) {
           *(byte *)&person->assignment = (byte)person->assignment | 0x10;
-          person->animation_mode = local_6a;
+          person->animation_mode = frame_77.local_6a;
         }
         if ((person->counter & 7) == 0) {
-          fight_waiting_position((T_object *)person2,(T_object *)person,(ushort *)&local_4c);
-          uVar17 = (int)(short)(ushort)local_4c - (int)(short)person->x;
+          fight_waiting_position((T_object *)person2,(T_object *)person,(ushort *)&frame_77.local_4c);
+          uVar17 = (int)(short)(ushort)frame_77.local_4c - (int)(short)person->x;
           uVar12 = (int)uVar17 >> 0x1f;
           if ((0x6f < (int)((uVar17 ^ uVar12) - uVar12)) ||
-             (uVar17 = (int)(short)PART(local_4c,2,2) - (int)(short)person->y,
+             (uVar17 = (int)(short)PART(frame_77.local_4c,2,2) - (int)(short)person->y,
              uVar12 = (int)uVar17 >> 0x1f, bVar7 = true, 0x6f < (int)((uVar17 ^ uVar12) - uVar12)))
           {
             bVar7 = false;
@@ -550,7 +518,7 @@ LAB_0051ad10:
           }
         }
       }
-      if ((local_6b != '\0') && ((byte)person2->anchor_x != person->order_phase)) {
+      if ((frame_77.local_6b != '\0') && ((byte)person2->anchor_x != person->order_phase)) {
         person->animation_mode = 0x22;
         *(byte *)&person->assignment = (byte)person->assignment | 0x10;
       }
@@ -569,19 +537,19 @@ LAB_0051ad10:
         if (person2->life < 1) goto LAB_0051bb95;
         if ((person->flags2 & 0x40000000) != 0) {
           person->target = uVar10;
-          local_70 = '\x01';
+          frame_77.local_70 = '\x01';
           person->timer = 0x40;
           person->flags2 = person->flags2 & 0xbfffffff;
         }
         if ((person->counter & 3) == 0) {
-          local_70 = '\x01';
+          frame_77.local_70 = '\x01';
         }
-        if (local_70 != '\0') {
-          local_56 = CONCAT11((char)(person2->y >> 8),(char)(person2->x >> 8));
-          local_6c = '\x01' - (((&game_state.cells[0].flags)
-                                [(local_56 & 0xfe) * 2 | local_56 & 0xfe00] & 0x200) == 0);
+        if (frame_77.local_70 != '\0') {
+          frame_77.local_56 = CONCAT11((char)(person2->y >> 8),(char)(person2->x >> 8));
+          frame_77.local_6c = '\x01' - (((&game_state.cells[0].flags)
+                                [(frame_77.local_56 & 0xfe) * 2 | frame_77.local_56 & 0xfe00] & 0x200) == 0);
         }
-        if (local_6c == '\0') {
+        if (frame_77.local_6c == '\0') {
           bVar7 = false;
           cVar8 = step_combat_pursuit(person,0xe0);
           if (cVar8 == '\0') {
@@ -597,7 +565,7 @@ LAB_0051ae93:
           }
           else if (cVar8 == '\x01') {
             if (person2->fight == 0) {
-              ((B3 *)((uint8_t *)&(local_77) + 0))->v = CONCAT12(1,(ushort)local_77);
+              ((B3 *)((uint8_t *)&(frame_77.local_77) + 0))->v = CONCAT12(1,(ushort)frame_77.local_77);
             }
             else {
               if (object_by_id[(short)person2->fight]->model == 9) goto LAB_0051ae93;
@@ -613,8 +581,8 @@ LAB_0051ae93:
           }
         }
         else {
-          local_58 = CONCAT11((char)(person2->y >> 8),(char)(person2->x >> 8));
-          uVar10 = (&game_state.cells[0].building)[((local_58 & 0xfe) * 2 | local_58 & 0xfe00) * 2];
+          frame_77.local_58 = CONCAT11((char)(person2->y >> 8),(char)(person2->x >> 8));
+          uVar10 = (&game_state.cells[0].building)[((frame_77.local_58 & 0xfe) * 2 | frame_77.local_58 & 0xfe00) * 2];
           person->substate = 6;
           person->flags2 = person->flags2 | 0x40000000;
           person->target = uVar10 & 0x3ff;
@@ -627,11 +595,11 @@ LAB_0051ae93:
         person->work_target = uVar10;
         if ((person->flags2 & 0x40000000) != 0) {
           person->flags2 = person->flags2 & 0xbfffffff;
-          local_5a = CONCAT11((char)(person->y >> 8),(char)(person->x >> 8));
-          if ((((&game_state.cells[0].building)[((local_5a & 0xfe) * 2 | local_5a & 0xfe00) * 2] &
+          frame_77.local_5a = CONCAT11((char)(person->y >> 8),(char)(person->x >> 8));
+          if ((((&game_state.cells[0].building)[((frame_77.local_5a & 0xfe) * 2 | frame_77.local_5a & 0xfe00) * 2] &
                0x3ff) == (int)(short)uVar10) &&
-             (local_5c = CONCAT11((char)(person2->y >> 8),(char)(person2->x >> 8)),
-             ((&game_state.cells[0].building)[((local_5c & 0xfe) * 2 | local_5c & 0xfe00) * 2] &
+             (frame_77.local_5c = CONCAT11((char)(person2->y >> 8),(char)(person2->x >> 8)),
+             ((&game_state.cells[0].building)[((frame_77.local_5c & 0xfe) * 2 | frame_77.local_5c & 0xfe00) * 2] &
              0x3ff) == (int)(short)uVar10)) {
             bVar7 = true;
           }
@@ -643,8 +611,8 @@ LAB_0051ae93:
         }
         if (bVar7) {
 LAB_0051b054:
-          ((B3 *)((uint8_t *)&(local_77) + 0))->v = CONCAT12(1,(ushort)local_77);
-          local_6e = '\x01';
+          ((B3 *)((uint8_t *)&(frame_77.local_77) + 0))->v = CONCAT12(1,(ushort)frame_77.local_77);
+          frame_77.local_6e = '\x01';
         }
         else {
           sVar11 = person->timer + -1;
@@ -656,8 +624,8 @@ LAB_0051b054:
           else {
             cVar8 = approach_building_door(person,0x38);
             if (cVar8 != '\0') {
-              local_5e = CONCAT11((char)(person2->y >> 8),(char)(person2->x >> 8));
-              if (((&game_state.cells[0].building)[((local_5e & 0xfe) * 2 | local_5e & 0xfe00) * 2]
+              frame_77.local_5e = CONCAT11((char)(person2->y >> 8),(char)(person2->x >> 8));
+              if (((&game_state.cells[0].building)[((frame_77.local_5e & 0xfe) * 2 | frame_77.local_5e & 0xfe00) * 2]
                   & 0x3ff) == (int)(short)person->target) {
                 bVar7 = true;
               }
@@ -681,11 +649,11 @@ LAB_0051b054:
         }
         step_person_idle_gesture(person,8);
         if ((person2->fight == 0) || (object_by_id[(short)person2->fight]->model != 9)) {
-          local_72 = '\x01';
+          frame_77.local_72 = '\x01';
         }
         cVar8 = step_person_wait(person);
         if (cVar8 != '\0') {
-          local_72 = '\x01';
+          frame_77.local_72 = '\x01';
         }
       }
       break;
@@ -700,17 +668,17 @@ LAB_0051b054:
       switch(person->animation_mode) {
       case 0x17:
         if ((person->assignment & 0x10) != 0) {
-          building_inside_point((T_building *)person2,(short *)&local_4c);
+          building_inside_point((T_building *)person2,(short *)&frame_77.local_4c);
           uVar12 = game_state.random * 0x24a1 + 0x24df;
           uVar17 = uVar12 >> 0xd;
           game_state.random = uVar17 | uVar12 * 0x80000;
           uVar10 = (ushort)uVar17 & 0x7ff;
-          local_40 = game_state.random;
+          frame_77.local_40 = game_state.random;
           if (person->model != 7) {
-            move_by_angle((T_position *)&local_4c,uVar10,
+            move_by_angle((T_position *)&frame_77.local_4c,uVar10,
                           unit_type_array_building[person2->model].site_radius);
           }
-          set_direct_person_destination(person,(uint *)&local_4c);
+          set_direct_person_destination(person,(uint *)&frame_77.local_4c);
           if ((person->flags2 & 0x80) != 0) {
             person->turn_x = uVar10;
           }
@@ -761,7 +729,7 @@ LAB_0051b054:
           if (cVar8 != '\0') {
             cVar8 = building_has_defenders(person,(T_building *)person2);
             if (cVar8 == '\0') {
-              local_71 = '\x01';
+              frame_77.local_71 = '\x01';
             }
             else if (person2->state == 1) {
               local_7a = '\x01';
@@ -784,7 +752,7 @@ LAB_0051b054:
         if (person->timer < 1) {
           cVar8 = building_has_defenders(person,(T_building *)person2);
           if (cVar8 == '\0') {
-            local_71 = '\x01';
+            frame_77.local_71 = '\x01';
           }
           else if ((person2->immediate_order & 0x400) != 0) {
             person2 = (T_person *)leave_building_slot((T_object *)person2,0);
@@ -793,8 +761,8 @@ LAB_0051b054:
             }
             else {
               person2->flags2 = person2->flags2 & 0xffffffef;
-              ((B3 *)((uint8_t *)&(local_77) + 0))->v = CONCAT12(1,(ushort)local_77);
-              local_77 = CONCAT13(1,(undefined3)local_77);
+              ((B3 *)((uint8_t *)&(frame_77.local_77) + 0))->v = CONCAT12(1,(ushort)frame_77.local_77);
+              frame_77.local_77 = CONCAT13(1,(undefined3)frame_77.local_77);
             }
           }
         }
@@ -810,8 +778,8 @@ LAB_0051b054:
           person->render_flags = person->render_flags & 0xffef;
           uVar12 = game_state.random * 0x24a1 + 0x24df;
           uVar17 = uVar12 >> 0xd;
-          local_44 = uVar17 | uVar12 * 0x80000;
-          game_state.random = local_44;
+          frame_77.local_44 = uVar17 | uVar12 * 0x80000;
+          game_state.random = frame_77.local_44;
           person->timer = ((ushort)uVar17 & 0xf) + 8;
         }
         shake_building((T_building *)person2,6);
@@ -828,29 +796,29 @@ LAB_0051b054:
         break;
       case 0x34:
         if ((person->assignment & 0x10) != 0) {
-          local_2c.height = 0;
-          local_2c.x = (person2->x & 0xfe00) + 0x100;
-          local_2c.y = (person2->y & 0xfe00) + 0x100;
+          frame_77.local_2c.height = 0;
+          frame_77.local_2c.x = (person2->x & 0xfe00) + 0x100;
+          frame_77.local_2c.y = (person2->y & 0xfe00) + 0x100;
           uVar12 = game_state.random * 0x24a1 + 0x24df;
           uVar17 = uVar12 >> 0xd;
           game_state.random = uVar17 | uVar12 * 0x80000;
           angle = (ushort)uVar17 & 0x7ff;
-          PART(local_4c,4,4) = game_state.random;
-          move_by_angle(&local_2c,angle,unit_type_array_building[0x13].site_radius);
-          local_64 = CONCAT11((char)(local_2c.y >> 8),(char)(local_2c.x >> 8));
-          uVar10 = (&game_state.cells[0].building)[((local_64 & 0xfe) * 2 | local_64 & 0xfe00) * 2];
-          PART(local_4c,0,2) = local_2c.x;
-          PART(local_4c,2,2) = local_2c.y;
-          while (local_2c.x = (ushort)local_4c, local_2c.y = PART(local_4c,2,2), (uVar10 & 0x3ff) != 0)
+          PART(frame_77.local_4c,4,4) = game_state.random;
+          move_by_angle(&frame_77.local_2c,angle,unit_type_array_building[0x13].site_radius);
+          frame_77.local_64 = CONCAT11((char)(frame_77.local_2c.y >> 8),(char)(frame_77.local_2c.x >> 8));
+          uVar10 = (&game_state.cells[0].building)[((frame_77.local_64 & 0xfe) * 2 | frame_77.local_64 & 0xfe00) * 2];
+          PART(frame_77.local_4c,0,2) = frame_77.local_2c.x;
+          PART(frame_77.local_4c,2,2) = frame_77.local_2c.y;
+          while (frame_77.local_2c.x = (ushort)frame_77.local_4c, frame_77.local_2c.y = PART(frame_77.local_4c,2,2), (uVar10 & 0x3ff) != 0)
           {
-            move_by_angle(&local_2c,angle,0x20);
-            local_64 = CONCAT11((char)(local_2c.y >> 8),(char)(local_2c.x >> 8));
-            PART(local_4c,0,2) = local_2c.x;
-            PART(local_4c,2,2) = local_2c.y;
+            move_by_angle(&frame_77.local_2c,angle,0x20);
+            frame_77.local_64 = CONCAT11((char)(frame_77.local_2c.y >> 8),(char)(frame_77.local_2c.x >> 8));
+            PART(frame_77.local_4c,0,2) = frame_77.local_2c.x;
+            PART(frame_77.local_4c,2,2) = frame_77.local_2c.y;
             uVar10 = (&game_state.cells[0].building)
-                     [((local_64 & 0xfe) * 2 | local_64 & 0xfe00) * 2];
+                     [((frame_77.local_64 & 0xfe) * 2 | frame_77.local_64 & 0xfe00) * 2];
           }
-          set_planned_person_destination(person,&local_4c);
+          set_planned_person_destination(person,&frame_77.local_4c);
           uVar4 = *(undefined4 *)&person2->x;
           person->anchor_x = (short)uVar4;
           person->anchor_y = (short)((uint)uVar4 >> 0x10);
@@ -893,7 +861,7 @@ LAB_0051b054:
           drop_spy_disguise(person);
         }
       }
-      if (local_71 != '\0') {
+      if (frame_77.local_71 != '\0') {
         person->animation_mode = 0x17;
         *(byte *)&person->assignment = (byte)person->assignment | 0x10;
       }
@@ -938,16 +906,16 @@ LAB_0051b054:
         }
         uVar9 = *(undefined1 *)((int)&person->x + 1);
         uVar2 = *(undefined1 *)((int)&person->y + 1);
-        local_60 = CONCAT11(uVar2,uVar9);
-        if (((&game_state.cells[0].building)[((local_60 & 0xfe) * 2 | local_60 & 0xfe00) * 2] &
+        frame_77.local_60 = CONCAT11(uVar2,uVar9);
+        if (((&game_state.cells[0].building)[((frame_77.local_60 & 0xfe) * 2 | frame_77.local_60 & 0xfe00) * 2] &
             0x3ff) != person2->id) goto LAB_0051bb95;
         sVar11 = person->timer + -1;
         person->timer = sVar11;
         if ((sVar11 < 1) && (local_7a = '\x01', (person->flags4 & 0x800) == 0)) {
           uVar10 = CONCAT11(uVar2,uVar9);
-          local_52 = uVar10 & 0xfefe;
-          local_30 = CONCAT22(PART(local_30,2,2),uVar10) & 0xfffffefe;
-          apply_plan_to_ground(local_30,0,0,0,3);
+          frame_77.local_52 = uVar10 & 0xfefe;
+          frame_77.local_30 = CONCAT22(PART(frame_77.local_30,2,2),uVar10) & 0xfffffefe;
+          apply_plan_to_ground(frame_77.local_30,0,0,0,3);
         }
       }
       break;
@@ -1039,11 +1007,11 @@ LAB_0051b85c:
             cVar8 = '\0';
             person->frame = 0;
             person->frame_time = 1;
-            local_62 = CONCAT11((char)(person->y >> 8),(char)(person->x >> 8));
+            frame_77.local_62 = CONCAT11((char)(person->y >> 8),(char)(person->x >> 8));
             for (ppVar3 = (T_person *)
                           object_by_id
                           [(short)(&game_state.cells[0].first_object)
-                                  [((local_62 & 0xfe) * 2 | local_62 & 0xfe00) * 2]];
+                                  [((frame_77.local_62 & 0xfe) * 2 | frame_77.local_62 & 0xfe00) * 2]];
                 ppVar3 != (T_person *)0x0; ppVar3 = (T_person *)object_by_id[ppVar3->cell_next]) {
               if ((((person != ppVar3) && (ppVar3->class == 1)) && (ppVar3->model == 6)) &&
                  (ppVar3->tribe == person->tribe)) {
@@ -1094,19 +1062,19 @@ LAB_0051b85c:
     }
   }
   bVar13 = 0;
-  if (local_72 != '\0') {
+  if (frame_77.local_72 != '\0') {
     uVar9 = engagement_range(person);
-    local_6d = '\0';
+    frame_77.local_6d = '\0';
     local_24.command = 0x15;
     local_24.flags = 0;
     local_24.references = 0;
     local_24.b = CONCAT11(uVar9,uVar9) & 0xfefe;
     uVar10 = CONCAT11((char)(person->y >> 8),(char)(person->x >> 8));
-    local_54 = uVar10 & 0xfefe;
+    frame_77.local_54 = uVar10 & 0xfefe;
     PART(local_24,4,4) = ((uVar10 & 0xfffe) & 0xfeff) << 0x10;
-    uVar10 = select_attack_target(person,&local_24,(int)&local_69 + 2,0);
+    uVar10 = select_attack_target(person,&local_24,(int)&frame_77.local_69 + 2,0);
     if (uVar10 != 0) {
-      switch(local_69 >> 0x10 & 0xff) {
+      switch(frame_77.local_69 >> 0x10 & 0xff) {
       case 1:
         bVar13 = 1;
         break;
@@ -1124,43 +1092,43 @@ LAB_0051b85c:
       person->substate = bVar13;
       cVar8 = begin_combat_pursuit(person,&local_24,(int)(short)uVar10);
       if (cVar8 != '\0') {
-        local_6d = '\x01';
+        frame_77.local_6d = '\x01';
       }
     }
-    local_7a = local_6d;
+    local_7a = frame_77.local_6d;
     if (uVar10 == 0) {
       local_7a = '\x01';
     }
   }
-  uVar17 = local_77;
+  uVar17 = frame_77.local_77;
   if (local_7a != '\0') {
     person->substate = 0;
     person->flags2 = person->flags2 | 0x40000000;
-    if (local_6f == '\0') {
+    if (frame_77.local_6f == '\0') {
       return local_78;
     }
     return 1;
   }
-  if (local_73 == '\0') {
-    if (PART(local_77,2,1) == '\0') {
+  if (frame_77.local_73 == '\0') {
+    if (PART(frame_77.local_77,2,1) == '\0') {
       return local_78;
     }
-    uVar12 = local_77 >> 0x18;
-    local_77 = local_77 & 0xffffff00;
-    uVar6 = local_77;
-    ((B3 *)((uint8_t *)&(local_77) + 1))->v = SUB43(uVar17,1);
+    uVar12 = frame_77.local_77 >> 0x18;
+    frame_77.local_77 = frame_77.local_77 & 0xffffff00;
+    uVar6 = frame_77.local_77;
+    ((B3 *)((uint8_t *)&(frame_77.local_77) + 1))->v = SUB43(uVar17,1);
     if ((char)uVar12 == '\0') {
-      if (local_6e != '\0') {
-        local_77 = CONCAT31(((B3 *)((uint8_t *)&(local_77) + 1))->v,2);
-        uVar6 = local_77;
+      if (frame_77.local_6e != '\0') {
+        frame_77.local_77 = CONCAT31(((B3 *)((uint8_t *)&(frame_77.local_77) + 1))->v,2);
+        uVar6 = frame_77.local_77;
       }
     }
     else {
-      local_77 = CONCAT31(((B3 *)((uint8_t *)&(local_77) + 1))->v,1);
-      uVar6 = local_77;
+      frame_77.local_77 = CONCAT31(((B3 *)((uint8_t *)&(frame_77.local_77) + 1))->v,1);
+      uVar6 = frame_77.local_77;
     }
-    local_77 = uVar6;
-    start_meeting(person,person2,(byte)local_77);
+    frame_77.local_77 = uVar6;
+    start_meeting(person,person2,(byte)frame_77.local_77);
     return local_78;
   }
   cVar8 = join_melee_group(person,(int)person2);

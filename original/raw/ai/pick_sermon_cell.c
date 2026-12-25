@@ -15,17 +15,15 @@ undefined4 pick_sermon_cell(T_tribe *param_1,ushort *param_2,uint *param_3)
   int iVar6;
   undefined2 local_e;
   ushort uStack_a;
-  ushort local_8;
-  ushort uStack_6;
-  undefined2 local_4;
+  ushort frame_8[3];
 
   uVar1 = *param_2;
   local_e = uVar1 & 0xfefe;
-  local_8 = ((uVar1 & 0xfe) + 1) * 0x100;
-  uStack_6 = ((local_e >> 8) + 1) * 0x100;
-  iVar3 = calc_point_height(local_8,uStack_6);
-  local_4 = (undefined2)iVar3;
-  cVar2 = standing_collision(&local_8,'\0');
+  frame_8[0] = ((uVar1 & 0xfe) + 1) * 0x100;
+  frame_8[1] = ((local_e >> 8) + 1) * 0x100;
+  iVar3 = calc_point_height(frame_8[0],frame_8[1]);
+  frame_8[2] = (undefined2)iVar3;
+  cVar2 = standing_collision(frame_8,'\0');
   if ((cVar2 == '\0') && (iVar3 = has_sermon_at(param_1,uVar1,0), iVar3 == 0)) {
     iVar3 = 0;
     puVar5 = param_3;
@@ -52,11 +50,11 @@ undefined4 pick_sermon_cell(T_tribe *param_1,ushort *param_2,uint *param_3)
   do {
     uStack_a = spiral_cell(CONCAT22(uStack_a,uVar1),iVar3,0);
     PART(local_e,1,1) = (byte)(uStack_a >> 8) & 0xfe;
-    local_8 = ((uStack_a & 0xfe) + 1) * 0x100;
-    uStack_6 = (PART(local_e,1,1) + 1) * 0x100;
-    iVar4 = calc_point_height(local_8,uStack_6);
-    local_4 = (undefined2)iVar4;
-    cVar2 = standing_collision(&local_8,'\0');
+    frame_8[0] = ((uStack_a & 0xfe) + 1) * 0x100;
+    frame_8[1] = (PART(local_e,1,1) + 1) * 0x100;
+    iVar4 = calc_point_height(frame_8[0],frame_8[1]);
+    frame_8[2] = (undefined2)iVar4;
+    cVar2 = standing_collision(frame_8,'\0');
     if ((cVar2 == '\0') && (iVar4 = has_sermon_at(param_1,uStack_a,0), iVar4 == 0)) {
       iVar4 = 0;
       puVar5 = param_3;

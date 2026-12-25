@@ -12,9 +12,7 @@ void place_arena_shamans(T_object *param_1)
   int iVar4;
   int iVar5;
   int iVar6;
-  ushort local_c;
-  ushort local_a;
-  T_position local_8;
+  struct __attribute__((packed)) { ushort local_c; ushort local_a; T_position local_8; } frame_c;
 
   iVar5 = 0x89d1c8;
   iVar6 = 0;
@@ -30,11 +28,11 @@ void place_arena_shamans(T_object *param_1)
           }
         }
         if (*(int *)(iVar5 + 0x89d) != 0) {
-          arena_fighter_place(param_1,0,(int)*(char *)(*(int *)(iVar5 + 0x89d) + 0x2f),&local_c);
-          local_8.height = 0;
-          local_8.x = local_c;
-          local_8.y = local_a;
-          move_object(*(T_object **)(iVar5 + 0x89d),&local_8);
+          arena_fighter_place(param_1,0,(int)*(char *)(*(int *)(iVar5 + 0x89d) + 0x2f),&frame_c.local_c);
+          frame_c.local_8.height = 0;
+          frame_c.local_8.x = frame_c.local_c;
+          frame_c.local_8.y = frame_c.local_a;
+          move_object(*(T_object **)(iVar5 + 0x89d),&frame_c.local_8);
           iVar3 = *(int *)(iVar5 + 0x89d);
           iVar4 = calc_point_height(*(ushort *)(iVar3 + 0x3d),*(ushort *)(iVar3 + 0x3f));
           *(short *)(iVar3 + 0x41) = (short)iVar4;

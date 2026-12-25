@@ -22,8 +22,7 @@ byte can_place_building(undefined4 param_1,byte param_2,byte param_3,char param_
   byte bStack_23;
   undefined2 uStack_22;
   T_shape_entry *local_20;
-  ushort local_1c;
-  short local_1a;
+  struct __attribute__((packed)) { ushort local_1c; short local_1a; } place_1c;
   int local_14;
   uint local_10;
   int local_c;
@@ -117,9 +116,9 @@ LAB_004b9c13:
     if (iVar9 != 0) {
       bStack_24 = (byte)((uint)local_2a >> 0x10);
       bStack_23 = (byte)((uint)local_2a >> 0x18);
-      local_1c = (ushort)(bStack_24 & 0xfe) * 0x100 + local_20->outside_x * 0x40;
-      local_1a = (ushort)(bStack_23 & 0xfe) * 0x100 + local_20->outside_y * 0x40;
-      cVar3 = standing_collision(&local_1c,'\0');
+      place_1c.local_1c = (ushort)(bStack_24 & 0xfe) * 0x100 + local_20->outside_x * 0x40;
+      place_1c.local_1a = (ushort)(bStack_23 & 0xfe) * 0x100 + local_20->outside_y * 0x40;
+      cVar3 = standing_collision(&place_1c.local_1c,'\0');
       if (cVar3 != '\0') {
         local_2a = 0;
       }

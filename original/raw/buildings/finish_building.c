@@ -19,9 +19,7 @@ void finish_building(T_building *building)
   int iVar10;
   char local_326;
   char cStack_325;
-  undefined2 uStack_324;
-  undefined2 uStack_322;
-  undefined4 local_320;
+  struct __attribute__((packed)) { undefined2 uStack_324; undefined2 uStack_322; undefined4 local_320; } frame_324;
 
   obj = &building->sprite;
   building->stage = 4;
@@ -45,16 +43,16 @@ void finish_building(T_building *building)
   sVar1 = objs0_mem[(short)*obj].shapes
           [(short)((int)((int)(short)building->angle +
                         ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
-  local_320 = CONCAT31(((B3 *)((uint8_t *)&(local_320) + 1))->v,
+  frame_324.local_320 = CONCAT31(((B3 *)((uint8_t *)&(frame_324.local_320) + 1))->v,
                        (char)((ushort)(((short)shapes[sVar1].outside_x +
                                        (ushort)shapes[sVar1].origin_x * -4) * 0x40 +
                                       building->anchor_x) >> 8)) & 0xfffffffe;
-  local_320 = CONCAT22(PART(local_320,2,2),
+  frame_324.local_320 = CONCAT22(PART(frame_324.local_320,2,2),
                        CONCAT11((char)((ushort)(((short)shapes[sVar1].outside_y +
                                                 (ushort)shapes[sVar1].origin_y * -4) * 0x40 +
-                                               building->anchor_y) >> 8),(undefined1)local_320)) &
+                                               building->anchor_y) >> 8),(undefined1)frame_324.local_320)) &
               0xfffffeff;
-  end_timber_search(&building->wood_search,local_320);
+  end_timber_search(&building->wood_search,frame_324.local_320);
   bVar2 = building->model;
   if (((bVar2 != 4) && (0xc < bVar2)) && (bVar2 < 0xf)) {
     iVar9 = (int)(short)((int)((int)(short)building->angle +
@@ -63,11 +61,11 @@ void finish_building(T_building *building)
     uVar6 = anchor_to_cell(&building->anchor_x);
     local_326 = (char)uVar6;
     cStack_325 = (char)((ushort)uVar6 >> 8);
-    shape_cells(iVar10,CONCAT22(uStack_324,
+    shape_cells(iVar10,CONCAT22(frame_324.uStack_324,
                                 CONCAT11(cStack_325 - shapes[iVar10].origin_y,
-                                         local_326 - shapes[iVar10].origin_x)),&local_320,
-                &uStack_324);
-    cVar5 = dock_lane_is_clear(&local_320,CONCAT22(uStack_322,uStack_324),iVar9);
+                                         local_326 - shapes[iVar10].origin_x)),&frame_324.local_320,
+                &frame_324.uStack_324);
+    cVar5 = dock_lane_is_clear(&frame_324.local_320,CONCAT22(frame_324.uStack_322,frame_324.uStack_324),iVar9);
     if (cVar5 == '\0') {
       create_object(7,0x53,building->tribe,(T_position *)&building->x);
     }

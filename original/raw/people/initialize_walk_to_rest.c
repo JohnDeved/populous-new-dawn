@@ -19,11 +19,8 @@ void initialize_walk_to_rest(T_person *person)
   uint uVar10;
   char local_18;
   char cStack_17;
-  undefined4 uStack_14;
-  undefined2 local_10;
-  uint local_c;
-  uint local_8;
-  uint local_4;
+  struct __attribute__((packed)) { undefined4 uStack_14; undefined2 local_10; } frame_14;
+  struct __attribute__((packed)) { uint local_c; uint local_8; uint local_4; } frame_c;
 
   if (person->vehicle == 0) {
     bVar2 = true;
@@ -46,32 +43,32 @@ void initialize_walk_to_rest(T_person *person)
       bVar2 = false;
       puVar1 = &person->anchor_x;
       bVar5 = (byte)(*puVar1 >> 8);
-      PART(uStack_14,0,1) = bVar5 & 0xfe;
+      PART(frame_14.uStack_14,0,1) = bVar5 & 0xfe;
       bVar4 = (byte)(person->anchor_y >> 8);
-      PART(uStack_14,1,1) = bVar4 & 0xfe;
+      PART(frame_14.uStack_14,1,1) = bVar4 & 0xfe;
       uVar7 = CONCAT11(bVar4,bVar5) & 0xfefe;
       bVar5 = start_cell_search('\x02',0,0,0x20);
-      local_8 = (uint)bVar5;
-      if (local_8 != 0) {
+      frame_c.local_8 = (uint)bVar5;
+      if (frame_c.local_8 != 0) {
         do {
-          cVar3 = next_search_cell((byte)local_8,&local_c,&local_4);
+          cVar3 = next_search_cell((byte)frame_c.local_8,&frame_c.local_c,&frame_c.local_4);
           if (cVar3 == '\0') break;
           local_18 = (char)uVar7;
           cStack_17 = (char)(uVar7 >> 8);
-          cell_center(CONCAT13(PART(uStack_14,1,1),
-                               CONCAT12((byte)uStack_14,
-                                        CONCAT11((char)local_4 * '\x02' + cStack_17,
-                                                 (char)local_c * '\x02' + local_18))),&uStack_14);
-          cVar3 = standing_collision((ushort *)&uStack_14,'\0');
+          cell_center(CONCAT13(PART(frame_14.uStack_14,1,1),
+                               CONCAT12((byte)frame_14.uStack_14,
+                                        CONCAT11((char)frame_c.local_4 * '\x02' + cStack_17,
+                                                 (char)frame_c.local_c * '\x02' + local_18))),&frame_14.uStack_14);
+          cVar3 = standing_collision((ushort *)&frame_14.uStack_14,'\0');
           if (cVar3 == '\0') {
             bVar2 = true;
           }
         } while (!bVar2);
-        end_cell_search((byte)local_8);
+        end_cell_search((byte)frame_c.local_8);
       }
       if (bVar2) {
-        *puVar1 = CONCAT11(PART(uStack_14,1,1),(byte)uStack_14);
-        person->anchor_y = PART(uStack_14,2,2);
+        *puVar1 = CONCAT11(PART(frame_14.uStack_14,1,1),(byte)frame_14.uStack_14);
+        person->anchor_y = PART(frame_14.uStack_14,2,2);
       }
       set_planned_person_destination(person,puVar1);
     }
@@ -81,19 +78,19 @@ void initialize_walk_to_rest(T_person *person)
         bVar5 = 0x11;
         uVar7 = allocate_person_order();
         if (uVar7 != 0) {
-          PART(local_c,0,2) = person->anchor_x;
-          PART(local_c,2,2) = person->anchor_y;
+          PART(frame_c.local_c,0,2) = person->anchor_x;
+          PART(frame_c.local_c,2,2) = person->anchor_y;
           if ((person->flags2 & 0x800000) != 0) {
             object = (T_building *)building_at_person((T_object *)person,'\x04');
             if (object != (T_building *)0x0) {
               bVar5 = 0x1f;
-              building_inside_point(object,(short *)&local_c);
+              building_inside_point(object,(short *)&frame_c.local_c);
             }
           }
-          PART(uStack_14,0,1) = (byte)local_c;
-          PART(uStack_14,1,1) = (byte)(local_c >> 8);
-          PART(uStack_14,2,2) = (ushort)(local_c >> 0x10);
-          fill_order(uVar7,bVar5,&uStack_14,0);
+          PART(frame_14.uStack_14,0,1) = (byte)frame_c.local_c;
+          PART(frame_14.uStack_14,1,1) = (byte)(frame_c.local_c >> 8);
+          PART(frame_14.uStack_14,2,2) = (ushort)(frame_c.local_c >> 0x10);
+          fill_order(uVar7,bVar5,&frame_14.uStack_14,0);
           iVar9 = person_task_2(person);
           if (iVar9 == 0) {
             person->flags3 = person->flags3 | 1;
@@ -118,11 +115,11 @@ void initialize_walk_to_rest(T_person *person)
           cVar3 = '\x13';
         }
         if (((uVar8 & 0x2004) != 0) || (((person->counter & 0xf) == 0 && ((uVar8 & 0x800) != 0)))) {
-          PART(uStack_14,2,2) = person->anchor_y;
-          PART(uStack_14,0,1) = (byte)person->anchor_x;
-          PART(uStack_14,1,1) = (byte)(person->anchor_x >> 8);
-          local_10 = 0;
-          cVar6 = standing_collision((ushort *)&uStack_14,'\0');
+          PART(frame_14.uStack_14,2,2) = person->anchor_y;
+          PART(frame_14.uStack_14,0,1) = (byte)person->anchor_x;
+          PART(frame_14.uStack_14,1,1) = (byte)(person->anchor_x >> 8);
+          frame_14.local_10 = 0;
+          cVar6 = standing_collision((ushort *)&frame_14.uStack_14,'\0');
           if (cVar6 != '\0') {
             person->flags2 = person->flags2 | 0x10;
           }

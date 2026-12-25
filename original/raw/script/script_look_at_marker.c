@@ -9,8 +9,7 @@ void script_look_at_marker(T_tribe *param_1,T_tribe_spscr *param_2)
   ushort *puVar1;
   uint uVar2;
   byte bStack_5;
-  short local_4;
-  short local_2;
+  short place_4[2];
 
   puVar1 = param_2->code_position;
   param_2->code_position = puVar1 + 1;
@@ -20,10 +19,10 @@ void script_look_at_marker(T_tribe *param_1,T_tribe_spscr *param_2)
     process_cmd(0x15,0,0);
   }
   bStack_5 = (byte)(level_header.markers[uVar2] >> 8) & 0xfe;
-  local_4 = ((level_header.markers[uVar2] & 0xfe) + 1) * 0x100;
-  local_2 = (bStack_5 + 1) * 0x100;
+  place_4[0] = ((level_header.markers[uVar2] & 0xfe) + 1) * 0x100;
+  place_4[1] = (bStack_5 + 1) * 0x100;
   if ((PART(level_flags_1,3,1) & 1) == 0) {
-    request_camera_focus(&local_4,0xffffffff,0);
+    request_camera_focus(place_4,0xffffffff,0);
   }
   return;
 }

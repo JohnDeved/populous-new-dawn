@@ -16,12 +16,8 @@ void move_effect(T_object *object)
   int iVar8;
   ushort uVar9;
   int iVar10;
-  ushort local_1c;
-  ushort local_1a;
-  T_position local_18;
-  undefined2 local_10;
-  short local_e;
-  short local_c;
+  struct __attribute__((packed)) { ushort local_1c; ushort local_1a; T_position local_18; } frame_1c;
+  short frame_10[3];
   undefined4 local_8;
   short local_4;
 
@@ -30,25 +26,25 @@ void move_effect(T_object *object)
   }
   uVar3 = object->x;
   uVar4 = object->y;
-  local_18.height = object->height;
+  frame_1c.local_18.height = object->height;
   bVar2 = object->physics;
   bVar5 = false;
-  local_18.x = uVar3;
-  local_18.y = uVar4;
+  frame_1c.local_18.x = uVar3;
+  frame_1c.local_18.y = uVar4;
   if ((object->flags2 & 0x2000) != 0) {
     bVar5 = true;
     limit_push_velocity(object,&object->push_x);
-    add_velocity_to_position(&object->push_x,&local_18);
+    add_velocity_to_position(&object->push_x,&frame_1c.local_18);
     object->push_height = object->push_height - movement_types[bVar2].sink_limit;
     if ((movement_types[bVar2].field_0x18 & 4) == 0) {
-      bounce_off_obstacle(object,&local_18,'\0');
+      bounce_off_obstacle(object,&frame_1c.local_18,'\0');
     }
   }
   if (bVar5) {
     if ((object->flags2 & 2) == 0) {
-      raise_vehicle_to_ground(&local_18);
+      raise_vehicle_to_ground(&frame_1c.local_18);
     }
-    move_object(object,&local_18);
+    move_object(object,&frame_1c.local_18);
   }
   if ((object->flags2 & 0x80000) == 0) {
     object->push_x = 0;
@@ -58,21 +54,21 @@ void move_effect(T_object *object)
     }
     if (-1 < object->speed) {
       if ((object->flags2 & 0x80) == 0) {
-        direction_to_3d(&local_1a,&local_1c,&local_18,&object->turn_x);
+        direction_to_3d(&frame_1c.local_1a,&frame_1c.local_1c,&frame_1c.local_18,&object->turn_x);
       }
       else {
-        local_1a = object->turn_x;
-        local_1c = object->turn_y;
+        frame_1c.local_1a = object->turn_x;
+        frame_1c.local_1c = object->turn_y;
       }
       local_8 = 0;
       local_4 = 0;
       iVar10 = (int)object->speed;
       if (iVar10 != 0) {
-        iVar6 = (local_1c & 0x7ff) * 4;
+        iVar6 = (frame_1c.local_1c & 0x7ff) * 4;
         local_4 = (short)((uint)(*(int *)(maybe_cos + iVar6) * (iVar10 >> 1)) >> 0x10);
         iVar10 = *(int *)(maybe_sin + iVar6) * iVar10 >> 0x10;
         if (iVar10 != 0) {
-          iVar6 = (local_1a & 0x7ff) * 4;
+          iVar6 = (frame_1c.local_1a & 0x7ff) * 4;
           local_8 = CONCAT22((short)((uint)(*(int *)(maybe_cos + iVar6) * iVar10) >> 0x10),
                              (short)((uint)(*(int *)(maybe_sin + iVar6) * iVar10) >> 0x10));
         }
@@ -115,20 +111,20 @@ void move_effect(T_object *object)
         object->push_y = object->push_y + -2;
       }
       limit_walk_velocity(object,&object->push_x);
-      local_18.x = local_18.x + object->push_x;
-      local_18.height = local_18.height + *psVar1;
-      local_18.y = local_18.y + object->push_y;
+      frame_1c.local_18.x = frame_1c.local_18.x + object->push_x;
+      frame_1c.local_18.height = frame_1c.local_18.height + *psVar1;
+      frame_1c.local_18.y = frame_1c.local_18.y + object->push_y;
     }
     object->flags4 = object->flags4 | 0x400;
-    iVar10 = calc_point_height(local_18.x,local_18.y);
-    if (local_18.height <= (short)iVar10) {
+    iVar10 = calc_point_height(frame_1c.local_18.x,frame_1c.local_18.y);
+    if (frame_1c.local_18.height <= (short)iVar10) {
       object->flags4 = object->flags4 & 0xfffffbff;
       object->push_height = 0;
     }
     goto LAB_004e7eb2;
   }
-  iVar10 = calc_point_height(local_18.x,local_18.y);
-  if ((short)iVar10 < local_18.height) {
+  iVar10 = calc_point_height(frame_1c.local_18.x,frame_1c.local_18.y);
+  if ((short)iVar10 < frame_1c.local_18.height) {
     object->flags4 = object->flags4 | 0x400;
     if ((object->flags2 & 0x40000) == 0) {
       object->push_height = object->push_height - movement_types[bVar2].sink_limit;
@@ -174,14 +170,14 @@ LAB_004e7e68:
       }
     }
     object->flags4 = object->flags4 & 0xfffffbff;
-    terrain_drift(&local_18,&local_10);
-    object->push_x = object->push_x + local_10;
-    object->push_height = object->push_height + local_e;
-    local_c = object->push_y + local_c;
-    object->push_y = local_c;
-    local_10 = CONCAT11((char)(local_18.y >> 8),(char)(local_18.x >> 8));
+    terrain_drift(&frame_1c.local_18,frame_10);
+    object->push_x = object->push_x + frame_10[0];
+    object->push_height = object->push_height + frame_10[1];
+    frame_10[2] = object->push_y + frame_10[2];
+    object->push_y = frame_10[2];
+    frame_10[0] = CONCAT11((char)(frame_1c.local_18.y >> 8),(char)(frame_1c.local_18.x >> 8));
     if ((terrain_categories
-         [(&game_state.cells[0].category)[((local_10 & 0xfe) * 2 | local_10 & 0xfe00) * 4] & 0xf].
+         [(&game_state.cells[0].category)[((frame_10[0] & 0xfe) * 2 | frame_10[0] & 0xfe00) * 4] & 0xf].
          kind & 0x3e) == 0) {
       uVar9 = *(ushort *)&movement_types[bVar2].field_0x14;
     }
@@ -189,7 +185,7 @@ LAB_004e7e68:
       uVar9 = *(ushort *)&movement_types[bVar2].field_0x16;
     }
     sVar7 = object->push_x;
-    iVar8 = (int)local_c;
+    iVar8 = (int)frame_10[2];
     iVar6 = (int)sVar7;
     iVar10 = iVar6;
     if (iVar6 < 0) {
@@ -210,7 +206,7 @@ LAB_004e7e68:
       iVar10 = -iVar8;
     }
     if (iVar10 < (int)(uint)uVar9) {
-      object->push_y = object->push_y - local_c;
+      object->push_y = object->push_y - frame_10[2];
     }
     else {
       if (0 < iVar8) goto LAB_004e7e68;
@@ -218,18 +214,18 @@ LAB_004e7e68:
     }
   }
   limit_walk_velocity(object,&object->push_x);
-  local_18.x = local_18.x + object->push_x;
-  local_18.height = local_18.height + object->push_height;
-  local_18.y = local_18.y + object->push_y;
-  bounce_off_obstacle(object,&local_18,'\x01');
-  settle_person(object,&local_18);
+  frame_1c.local_18.x = frame_1c.local_18.x + object->push_x;
+  frame_1c.local_18.height = frame_1c.local_18.height + object->push_height;
+  frame_1c.local_18.y = frame_1c.local_18.y + object->push_y;
+  bounce_off_obstacle(object,&frame_1c.local_18,'\x01');
+  settle_person(object,&frame_1c.local_18);
 LAB_004e7eb2:
   if ((object->flags2 & 2) == 0) {
-    iVar10 = calc_point_height(local_18.x,local_18.y);
-    if (local_18.height < (short)iVar10) {
-      local_18.height = (short)iVar10;
+    iVar10 = calc_point_height(frame_1c.local_18.x,frame_1c.local_18.y);
+    if (frame_1c.local_18.height < (short)iVar10) {
+      frame_1c.local_18.height = (short)iVar10;
     }
   }
-  move_object(object,&local_18);
+  move_object(object,&frame_1c.local_18);
   return;
 }

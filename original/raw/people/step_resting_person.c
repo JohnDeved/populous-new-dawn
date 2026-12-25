@@ -26,14 +26,8 @@ byte step_resting_person(T_person *person)
   ushort local_2a;
   ushort local_28;
   ushort local_26;
-  ushort local_20;
-  ushort local_1e;
-  uint local_1c;
-  short local_10;
-  short local_e;
-  short local_c;
-  short local_a;
-  T_position local_8;
+  struct __attribute__((packed)) { ushort local_20; ushort local_1e; uint local_1c; } frame_20;
+  struct __attribute__((packed)) { short local_10; short local_e; short local_c; short local_a; T_position local_8; } frame_10;
 
   bVar4 = false;
   local_2d = 0;
@@ -56,11 +50,11 @@ byte step_resting_person(T_person *person)
         local_2d = 1;
       }
       else {
-        resting_slot_position(&person->resting_cell,&local_c);
-        uVar8 = (int)local_c - (int)(short)person->x;
+        resting_slot_position(&person->resting_cell,&frame_10.local_c);
+        uVar8 = (int)frame_10.local_c - (int)(short)person->x;
         uVar13 = (int)uVar8 >> 0x1f;
         if ((0x2f < (int)((uVar8 ^ uVar13) - uVar13)) ||
-           (uVar8 = (int)local_a - (int)(short)person->y, uVar13 = (int)uVar8 >> 0x1f, bVar3 = true,
+           (uVar8 = (int)frame_10.local_a - (int)(short)person->y, uVar13 = (int)uVar8 >> 0x1f, bVar3 = true,
            0x2f < (int)((uVar8 ^ uVar13) - uVar13))) {
           bVar3 = false;
         }
@@ -89,19 +83,19 @@ byte step_resting_person(T_person *person)
     if ((bVar1 & 0xf0) != 0) {
       psVar9 = resting_circles[bVar1 >> 4];
     }
-    local_20 = ((person->resting_cell & 0xfe) + 1) * 0x100 + psVar9[(uint)(bVar1 & 0xf) * 2];
-    local_1e = ((local_26 >> 8) + 1) * 0x100 + (psVar9 + (uint)(bVar1 & 0xf) * 2)[1];
-    uVar8 = (int)(short)local_20 - (int)(short)person->x;
+    frame_20.local_20 = ((person->resting_cell & 0xfe) + 1) * 0x100 + psVar9[(uint)(bVar1 & 0xf) * 2];
+    frame_20.local_1e = ((local_26 >> 8) + 1) * 0x100 + (psVar9 + (uint)(bVar1 & 0xf) * 2)[1];
+    uVar8 = (int)(short)frame_20.local_20 - (int)(short)person->x;
     uVar13 = (int)uVar8 >> 0x1f;
     if (((int)((uVar8 ^ uVar13) - uVar13) < 0xd8) &&
-       (uVar8 = (int)(short)local_1e - (int)(short)person->y, uVar13 = (int)uVar8 >> 0x1f,
+       (uVar8 = (int)(short)frame_20.local_1e - (int)(short)person->y, uVar13 = (int)uVar8 >> 0x1f,
        (int)((uVar8 ^ uVar13) - uVar13) < 0xd8)) {
       person->flags2 = person->flags2 | 0x20;
     }
     else {
       person->flags2 = person->flags2 & 0xffffffdf;
     }
-    set_direct_person_destination(person,(uint *)&local_20);
+    set_direct_person_destination(person,(uint *)&frame_20.local_20);
 LAB_004d75b9:
     bVar4 = true;
     cVar5 = resting_slot_available(person,&person->resting_cell);
@@ -109,11 +103,11 @@ LAB_004d75b9:
       person->substate = 0;
     }
     else {
-      resting_slot_position(&person->resting_cell,&local_10);
-      uVar8 = (int)local_10 - (int)(short)person->x;
+      resting_slot_position(&person->resting_cell,&frame_10.local_10);
+      uVar8 = (int)frame_10.local_10 - (int)(short)person->x;
       uVar13 = (int)uVar8 >> 0x1f;
       if ((0x2f < (int)((uVar8 ^ uVar13) - uVar13)) ||
-         (uVar8 = (int)local_e - (int)(short)person->y, uVar13 = (int)uVar8 >> 0x1f, bVar3 = true,
+         (uVar8 = (int)frame_10.local_e - (int)(short)person->y, uVar13 = (int)uVar8 >> 0x1f, bVar3 = true,
          0x2f < (int)((uVar8 ^ uVar13) - uVar13))) {
         bVar3 = false;
       }
@@ -149,13 +143,13 @@ LAB_004d75b9:
     if ((bVar1 & 0xf0) != 0) {
       psVar9 = resting_circles[bVar1 >> 4];
     }
-    local_20 = ((uVar12 & 0xfe) + 1) * 0x100 + psVar9[(uint)(bVar1 & 0xf) * 2];
-    local_1e = ((local_28 >> 8) + 1) * 0x100 + (psVar9 + (uint)(bVar1 & 0xf) * 2)[1];
-    local_8.x = local_20;
-    local_8.y = local_1e;
-    iVar7 = calc_point_height(local_20,local_1e);
-    local_8.height = (short)iVar7;
-    move_object((T_object *)person,&local_8);
+    frame_20.local_20 = ((uVar12 & 0xfe) + 1) * 0x100 + psVar9[(uint)(bVar1 & 0xf) * 2];
+    frame_20.local_1e = ((local_28 >> 8) + 1) * 0x100 + (psVar9 + (uint)(bVar1 & 0xf) * 2)[1];
+    frame_10.local_8.x = frame_20.local_20;
+    frame_10.local_8.y = frame_20.local_1e;
+    iVar7 = calc_point_height(frame_20.local_20,frame_20.local_1e);
+    frame_10.local_8.height = (short)iVar7;
+    move_object((T_object *)person,&frame_10.local_8);
     person->speed = 0;
     person->flags4 = person->flags4 & 0xfffffbff;
     set_person_animation_row(person,(person->cargo == 0) - 1U & 4);
@@ -166,9 +160,9 @@ LAB_004d75b9:
       if ((person->resting_slot & 0xf0) != 0) {
         psVar9 = resting_circles[person->resting_slot >> 4];
       }
-      local_20 = ((uVar12 & 0xfe) + 1) * 0x100 + *psVar9;
-      local_1e = ((local_2a >> 8) + 1) * 0x100 + psVar9[1];
-      set_direct_person_destination(person,(uint *)&local_20);
+      frame_20.local_20 = ((uVar12 & 0xfe) + 1) * 0x100 + *psVar9;
+      frame_20.local_1e = ((local_2a >> 8) + 1) * 0x100 + psVar9[1];
+      set_direct_person_destination(person,(uint *)&frame_20.local_20);
       uVar12 = person->heading;
       if ((person->flags2 & 0x80) != 0) {
         person->turn_x = uVar12;
@@ -238,9 +232,9 @@ LAB_004d75b9:
   case 6:
     person->substate = 7;
     uVar8 = game_state.random * 0x24a1 + 0x24df;
-    local_1c = uVar8 >> 0xd | uVar8 * 0x80000;
-    uVar11 = (short)((ulonglong)local_1c % 0x1c) + 4;
-    game_state.random = local_1c;
+    frame_20.local_1c = uVar8 >> 0xd | uVar8 * 0x80000;
+    uVar11 = (short)((ulonglong)frame_20.local_1c % 0x1c) + 4;
+    game_state.random = frame_20.local_1c;
     person->timer = uVar11;
     uVar12 = person->heading;
     release_route((T_object *)person);
@@ -261,9 +255,9 @@ LAB_004d75b9:
       if ((person->resting_slot & 0xf0) != 0) {
         psVar9 = resting_circles[person->resting_slot >> 4];
       }
-      local_20 = ((person->resting_cell & 0xfe) + 1) * 0x100 + *psVar9;
-      local_1e = ((local_2c >> 8) + 1) * 0x100 + psVar9[1];
-      set_direct_person_destination(person,(uint *)&local_20);
+      frame_20.local_20 = ((person->resting_cell & 0xfe) + 1) * 0x100 + *psVar9;
+      frame_20.local_1e = ((local_2c >> 8) + 1) * 0x100 + psVar9[1];
+      set_direct_person_destination(person,(uint *)&frame_20.local_20);
       person->flags2 = person->flags2 & 0xffdfffff;
     }
     break;

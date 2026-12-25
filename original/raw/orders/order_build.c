@@ -12,8 +12,7 @@ void order_build(T_person *person,T_object *object)
   int iVar4;
   T_order *poVar5;
   ushort local_6;
-  ushort local_4;
-  ushort local_2;
+  ushort place_4[2];
 
   cVar2 = '\0';
   if ((person->flags4 & 0x800) == 0) {
@@ -49,11 +48,11 @@ void order_build(T_person *person,T_object *object)
       }
     }
     if ((uVar3 & 0xffff) != 0) {
-      local_4 = object->id;
+      place_4[0] = object->id;
       local_6 = CONCAT11((char)(object->y >> 8),(char)(object->x >> 8)) & 0xfefe;
-      local_2 = local_6;
+      place_4[1] = local_6;
       iVar4 = 0;
-      fill_order((ushort)uVar3,6,(uint *)&local_4,0);
+      fill_order((ushort)uVar3,6,(uint *)place_4,0);
       person->order_cursor = 0;
       person->flags2 = person->flags2 | 0x10;
       do {

@@ -21,8 +21,7 @@ void find_log_drop_cell(short *param_1)
   char cStack_17;
   undefined2 local_16;
   uint local_14;
-  uint local_8;
-  uint local_4;
+  struct __attribute__((packed)) { uint local_8; uint local_4; } frame_8;
 
   local_19 = '\0';
   index = start_cell_search('\x02',0,0,0x10);
@@ -31,12 +30,12 @@ void find_log_drop_cell(short *param_1)
     local_14 = (CONCAT11((char)((ushort)param_1[1] >> 8),(char)((ushort)*param_1 >> 8)) & 0xfffe) &
                0xfffffeff;
     do {
-      cVar1 = next_search_cell(index,&local_8,&local_4);
+      cVar1 = next_search_cell(index,&frame_8.local_8,&frame_8.local_4);
       if (cVar1 == '\0') goto LAB_004a883d;
       local_18 = (char)local_14;
-      bVar2 = (char)local_8 * '\x02' + local_18;
+      bVar2 = (char)frame_8.local_8 * '\x02' + local_18;
       cStack_17 = (char)(local_14 >> 8);
-      bVar3 = (char)local_4 * '\x02' + cStack_17;
+      bVar3 = (char)frame_8.local_4 * '\x02' + cStack_17;
       local_16 = CONCAT11(bVar3,bVar2);
       uVar4 = (local_16 & 0xfe) * 2 | local_16 & 0xfe00;
       if ((terrain_categories[(&game_state.cells[0].category)[uVar4 * 4] & 0xf].kind & 0x3c) == 0) {

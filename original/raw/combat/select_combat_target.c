@@ -50,15 +50,8 @@ ushort select_combat_target(T_object *object,char *param_2,byte *param_3)
   undefined4 *local_348;
   int local_344;
   undefined4 *local_338;
-  int local_32c;
-  undefined4 *local_328;
-  undefined4 *local_324;
-  undefined4 *local_320;
-  undefined4 *local_31c;
-  undefined4 *local_318;
-  undefined4 local_300;
-  int local_2fc [2];
-  undefined1 local_2f4 [756];
+  struct __attribute__((packed)) { int local_32c; undefined4 * local_328; undefined4 * local_324; undefined4 * local_320; undefined4 * local_31c; undefined4 * local_318; } frame_32c;
+  struct __attribute__((packed)) { undefined4 local_300; int local_2fc[2]; undefined1 local_2f4[756]; } frame_300;
 
   local_338 = (undefined4 *)0x0;
   local_356 = 0;
@@ -76,7 +69,7 @@ ushort select_combat_target(T_object *object,char *param_2,byte *param_3)
     bVar7 = true;
   }
   *param_3 = 0;
-  piVar31 = &local_32c;
+  piVar31 = &frame_32c.local_32c;
   for (iVar22 = 0xcb; iVar22 != 0; iVar22 = iVar22 + -1) {
     *piVar31 = 0;
     piVar31 = piVar31 + 1;
@@ -86,7 +79,7 @@ ushort select_combat_target(T_object *object,char *param_2,byte *param_3)
   local_354 = (char)*(undefined2 *)(param_2 + 6);
   bVar2 = param_2[8];
   iVar22 = (byte)param_2[9] + 1;
-  local_344 = local_32c;
+  local_344 = frame_32c.local_32c;
   while ((iVar22 != 0 && (!bVar5))) {
     bVar5 = false;
     iVar33 = bVar2 + 1;
@@ -94,13 +87,13 @@ ushort select_combat_target(T_object *object,char *param_2,byte *param_3)
     while ((PART(local_352,1,1) = (char)(uVar8 >> 8), iVar33 != 0 && (!bVar5))) {
       uVar19 = (uVar8 & 0xfe) * 2 | uVar8 & 0xfe00;
       person = (T_person *)object_by_id[(short)(&game_state.cells[0].first_object)[uVar19 * 2]];
-      local_32c = local_344;
+      frame_32c.local_32c = local_344;
       while ((person != (T_person *)0x0 && (!bVar5))) {
         if ((person->class == 10) && (person->model == 8)) {
 LAB_0051c734:
-          local_2fc[local_32c * 3] = (int)person;
-          local_32c = local_32c + 1;
-          bVar5 = 0x3f < local_32c;
+          frame_300.local_2fc[frame_32c.local_32c * 3] = (int)person;
+          frame_32c.local_32c = frame_32c.local_32c + 1;
+          bVar5 = 0x3f < frame_32c.local_32c;
         }
         else if ((person->class == 1) && ((person->flags2 & 0x800000) == 0)) {
           bVar34 = false;
@@ -160,9 +153,9 @@ LAB_0051c71f:
           if (((uVar23 != 0) || ((uVar26 & 0x400) != 0)) &&
              ((poVar25 = object_by_id[(&game_state.cells[0].building)[uVar19 * 2] & 0x3ff],
               uVar23 != 0 || (cVar18 = may_attack_plan(poVar25,object), cVar18 != '\0')))) {
-            puVar32 = &local_300;
+            puVar32 = &frame_300.local_300;
             bVar34 = false;
-            for (iVar20 = local_32c; iVar20 != 0; iVar20 = iVar20 + -1) {
+            for (iVar20 = frame_32c.local_32c; iVar20 != 0; iVar20 = iVar20 + -1) {
               if (bVar34) goto LAB_0051c860;
               bVar34 = (T_object *)puVar32[1] == poVar25;
               puVar32 = puVar32 + 3;
@@ -170,9 +163,9 @@ LAB_0051c71f:
             if ((!bVar34) &&
                (((poVar25->class != 2 || (poVar25->model != 10)) ||
                 (game_state.tribes[object->tribe].player_type != 1)))) {
-              local_2fc[local_32c * 3] = (int)poVar25;
-              local_32c = local_32c + 1;
-              bVar5 = 0x3f < local_32c;
+              frame_300.local_2fc[frame_32c.local_32c * 3] = (int)poVar25;
+              frame_32c.local_32c = frame_32c.local_32c + 1;
+              bVar5 = 0x3f < frame_32c.local_32c;
             }
           }
         }
@@ -182,14 +175,14 @@ LAB_0051c860:
       local_352 = CONCAT11(PART(local_352,1,1),(char)local_352 + '\x02');
       iVar33 = iVar33 + -1;
       uVar8 = local_352;
-      local_344 = local_32c;
+      local_344 = frame_32c.local_32c;
     }
     iVar22 = iVar22 + -1;
     cStack_353 = PART(local_352,1,1) + '\x02';
   }
   if (local_344 != 0) {
-    puVar32 = &local_300;
-    local_32c = local_344;
+    puVar32 = &frame_300.local_300;
+    frame_32c.local_32c = local_344;
     do {
       iVar22 = calc_distance_toroidal((short *)&object->x,(short *)(puVar32[1] + 0x3d));
       local_344 = local_344 + -1;
@@ -198,10 +191,10 @@ LAB_0051c860:
     } while (local_344 != 0);
     do {
       iVar22 = 1;
-      puVar24 = local_2f4;
+      puVar24 = frame_300.local_2f4;
       bVar5 = true;
       bVar6 = true;
-      if (1 < local_32c) {
+      if (1 < frame_32c.local_32c) {
         do {
           bVar5 = bVar6;
           uVar19 = *(uint *)(puVar24 + 8);
@@ -216,37 +209,37 @@ LAB_0051c860:
           iVar22 = iVar22 + 1;
           puVar24 = puVar24 + 0xc;
           bVar6 = bVar5;
-        } while (iVar22 < local_32c);
+        } while (iVar22 < frame_32c.local_32c);
       }
     } while (!bVar5);
-    puVar32 = &local_300;
-    for (iVar22 = local_32c; iVar22 != 0; iVar22 = iVar22 + -1) {
-      puVar32[2] = (uint)(puVar32[2] - local_2fc[1]) >> 9;
+    puVar32 = &frame_300.local_300;
+    for (iVar22 = frame_32c.local_32c; iVar22 != 0; iVar22 = iVar22 + -1) {
+      puVar32[2] = (uint)(puVar32[2] - frame_300.local_2fc[1]) >> 9;
       puVar32 = puVar32 + 3;
     }
-    puVar32 = &local_300;
+    puVar32 = &frame_300.local_300;
     puVar28 = (undefined4 *)0x0;
     puVar30 = (undefined4 *)0x0;
     puVar9 = local_338;
-    for (iVar22 = local_32c; iVar22 != 0; iVar22 = iVar22 + -1) {
+    for (iVar22 = frame_32c.local_32c; iVar22 != 0; iVar22 = iVar22 + -1) {
       *puVar32 = 0;
       puVar27 = puVar28;
       puVar29 = puVar30;
       puVar10 = local_34c;
       puVar11 = local_348;
       local_338 = puVar9;
-      puVar12 = local_328;
-      puVar13 = local_324;
-      puVar14 = local_320;
-      puVar15 = local_31c;
-      puVar16 = local_318;
+      puVar12 = frame_32c.local_328;
+      puVar13 = frame_32c.local_324;
+      puVar14 = frame_32c.local_320;
+      puVar15 = frame_32c.local_31c;
+      puVar16 = frame_32c.local_318;
       switch(*(undefined1 *)(puVar32[1] + 0x2a)) {
       case 1:
         puVar29 = puVar32;
         puVar14 = puVar32;
         if (puVar30 != (undefined4 *)0x0) {
           *puVar30 = puVar32;
-          puVar14 = local_320;
+          puVar14 = frame_32c.local_320;
         }
         break;
       case 2:
@@ -254,7 +247,7 @@ LAB_0051c860:
         puVar15 = puVar32;
         if (local_34c != (undefined4 *)0x0) {
           *local_34c = puVar32;
-          puVar15 = local_31c;
+          puVar15 = frame_32c.local_31c;
         }
         break;
       case 9:
@@ -262,22 +255,22 @@ LAB_0051c860:
         puVar16 = puVar32;
         if (local_348 != (undefined4 *)0x0) {
           *local_348 = puVar32;
-          puVar16 = local_318;
+          puVar16 = frame_32c.local_318;
         }
         break;
       case 10:
         cVar18 = available_fight_slot(puVar32[1],object);
-        puVar12 = local_328;
-        puVar13 = local_324;
-        puVar14 = local_320;
-        puVar15 = local_31c;
-        puVar16 = local_318;
+        puVar12 = frame_32c.local_328;
+        puVar13 = frame_32c.local_324;
+        puVar14 = frame_32c.local_320;
+        puVar15 = frame_32c.local_31c;
+        puVar16 = frame_32c.local_318;
         if (cVar18 == '\0') {
           local_338 = puVar32;
           puVar13 = puVar32;
           if (puVar9 != (undefined4 *)0x0) {
             *puVar9 = puVar32;
-            puVar13 = local_324;
+            puVar13 = frame_32c.local_324;
           }
         }
         else {
@@ -285,15 +278,15 @@ LAB_0051c860:
           puVar12 = puVar32;
           if (puVar28 != (undefined4 *)0x0) {
             *puVar28 = puVar32;
-            puVar12 = local_328;
+            puVar12 = frame_32c.local_328;
           }
         }
       }
-      local_318 = puVar16;
-      local_31c = puVar15;
-      local_320 = puVar14;
-      local_324 = puVar13;
-      local_328 = puVar12;
+      frame_32c.local_318 = puVar16;
+      frame_32c.local_31c = puVar15;
+      frame_32c.local_320 = puVar14;
+      frame_32c.local_324 = puVar13;
+      frame_32c.local_328 = puVar12;
       local_348 = puVar11;
       local_34c = puVar10;
       puVar32 = puVar32 + 3;
@@ -301,11 +294,11 @@ LAB_0051c860:
       puVar30 = puVar29;
       puVar9 = local_338;
     }
-    if (((local_328 == (undefined4 *)0x0) && (local_320 == (undefined4 *)0x0)) &&
-       ((local_31c == (undefined4 *)0x0 && (local_318 == (undefined4 *)0x0)))) {
-      if (local_324 != (undefined4 *)0x0) {
+    if (((frame_32c.local_328 == (undefined4 *)0x0) && (frame_32c.local_320 == (undefined4 *)0x0)) &&
+       ((frame_32c.local_31c == (undefined4 *)0x0 && (frame_32c.local_318 == (undefined4 *)0x0)))) {
+      if (frame_32c.local_324 != (undefined4 *)0x0) {
         bVar5 = false;
-        puVar32 = local_324;
+        puVar32 = frame_32c.local_324;
         do {
           if (puVar32 == (undefined4 *)0x0) break;
           if ((person_types[object->model].flags & 0x40) == 0) {
@@ -325,7 +318,7 @@ LAB_0051c860:
           local_350 = (T_object *)puVar32[1];
         }
         else if (bVar7) {
-          local_350 = (T_object *)local_324[1];
+          local_350 = (T_object *)frame_32c.local_324[1];
         }
         if (local_350 != (T_object *)0x0) {
           poVar25 = (T_object *)0x0;
@@ -356,10 +349,10 @@ LAB_0051c860:
       do {
         if (iVar22 != 0) goto LAB_0051cd11;
         uVar19 = 0;
-        puVar28 = local_328;
-        puVar30 = local_320;
-        local_34c = local_31c;
-        local_348 = local_318;
+        puVar28 = frame_32c.local_328;
+        puVar30 = frame_32c.local_320;
+        local_34c = frame_32c.local_31c;
+        local_348 = frame_32c.local_318;
         do {
           if (((puVar28 == (undefined4 *)0x0) && (puVar30 == (undefined4 *)0x0)) &&
              ((local_34c == (undefined4 *)0x0 && (local_348 == (undefined4 *)0x0)))) break;

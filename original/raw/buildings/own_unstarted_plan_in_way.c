@@ -14,21 +14,19 @@ byte own_unstarted_plan_in_way(undefined2 param_1,char param_2,char param_3,sbyt
   int *piVar6;
   char local_326;
   char cStack_325;
-  undefined2 uStack_324;
-  undefined2 uStack_322;
-  int local_320 [200];
+  struct __attribute__((packed)) { undefined2 uStack_324; undefined2 uStack_322; int local_320[200]; } frame_324;
 
   cVar3 = '\0';
   iVar2 = (int)objs0_mem[unit_type_array_building[param_2].first_model].shapes[param_3];
   local_326 = (char)param_1;
   cStack_325 = (char)((ushort)param_1 >> 8);
-  footprint_cells(iVar2,CONCAT22(uStack_324,
+  footprint_cells(iVar2,CONCAT22(frame_324.uStack_324,
                                  CONCAT11(cStack_325 - shapes[iVar2].origin_y,
-                                          local_326 - shapes[iVar2].origin_x)),local_320,&uStack_324
+                                          local_326 - shapes[iVar2].origin_x)),frame_324.local_320,&frame_324.uStack_324
                  );
   iVar2 = 0;
-  if (0 < CONCAT22(uStack_322,uStack_324)) {
-    piVar6 = local_320;
+  if (0 < CONCAT22(frame_324.uStack_322,frame_324.uStack_324)) {
+    piVar6 = frame_324.local_320;
     do {
       if (cVar3 != '\0') break;
       if ((*(byte *)(*piVar6 + 1) & 4) != 0) {
@@ -45,7 +43,7 @@ byte own_unstarted_plan_in_way(undefined2 param_1,char param_2,char param_3,sbyt
       }
       piVar6 = piVar6 + 2;
       iVar2 = iVar2 + 1;
-    } while (iVar2 < CONCAT22(uStack_322,uStack_324));
+    } while (iVar2 < CONCAT22(frame_324.uStack_322,frame_324.uStack_324));
   }
   return CONCAT31((int3)((uint)iVar2 >> 8),cVar3);
 }

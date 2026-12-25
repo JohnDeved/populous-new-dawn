@@ -19,12 +19,8 @@ search_timber_route(T_person *person,ushort *point,byte first_ring,byte last_rin
   undefined2 local_22;
   T_position local_20;
   int local_18;
-  byte local_14;
-  undefined1 local_13;
-  undefined4 local_10;
-  uint local_c;
-  uint local_8;
-  uint local_4;
+  struct __attribute__((packed)) { byte local_14; undefined1 local_13; } frame_14;
+  struct __attribute__((packed)) { undefined4 local_10; uint local_c; uint local_8; uint local_4; } frame_10;
 
   poVar7 = (T_object *)0x0;
   if (kind == 0) {
@@ -43,12 +39,12 @@ search_timber_route(T_person *person,ushort *point,byte first_ring,byte last_rin
     iVar8 = CONCAT22(local_20.y,local_20.x);
   }
   bVar3 = start_cell_search('\x02',person->heading,first_ring,last_ring);
-  local_c = (uint)bVar3;
-  if (local_c != 0) {
+  frame_10.local_c = (uint)bVar3;
+  if (frame_10.local_c != 0) {
     local_24 = CONCAT11((char)(point[1] >> 8),(char)(*point >> 8)) & 0xfefe;
-    while (cVar4 = next_search_cell((byte)local_c,&local_8,&local_4), cVar4 != '\0') {
-      local_22 = CONCAT11((char)local_4 * '\x02' + PART(local_24,1,1),
-                          (char)local_8 * '\x02' + (char)local_24);
+    while (cVar4 = next_search_cell((byte)frame_10.local_c,&frame_10.local_8,&frame_10.local_4), cVar4 != '\0') {
+      local_22 = CONCAT11((char)frame_10.local_4 * '\x02' + PART(local_24,1,1),
+                          (char)frame_10.local_8 * '\x02' + (char)local_24);
       for (poVar1 = object_by_id
                     [(short)(&game_state.cells[0].first_object)
                             [((local_22 & 0xfe) * 2 | local_22 & 0xfe00) * 2]];
@@ -76,12 +72,12 @@ search_timber_route(T_person *person,ushort *point,byte first_ring,byte last_rin
               person_step_collision(person,&local_20);
             }
             else {
-              PART(local_10,0,1) = (undefined1)(person->x >> 8);
-              PART(local_10,1,1) = (undefined1)(person->y >> 8);
-              local_14 = (byte)(poVar1->x >> 8);
-              local_13 = (undefined1)(poVar1->y >> 8);
-              correct_route_endpoints(person,&local_10,&local_14);
-              sVar5 = build_person_route(person,(ushort *)&local_10,&local_14,0);
+              PART(frame_10.local_10,0,1) = (undefined1)(person->x >> 8);
+              PART(frame_10.local_10,1,1) = (undefined1)(person->y >> 8);
+              frame_14.local_14 = (byte)(poVar1->x >> 8);
+              frame_14.local_13 = (undefined1)(poVar1->y >> 8);
+              correct_route_endpoints(person,&frame_10.local_10,&frame_14.local_14);
+              sVar5 = build_person_route(person,(ushort *)&frame_10.local_10,&frame_14.local_14,0);
               if (sVar5 == 0) {
                 person->flags4 = person->flags4 & 0xefffffff;
               }
@@ -92,7 +88,7 @@ search_timber_route(T_person *person,ushort *point,byte first_ring,byte last_rin
       if (poVar7 != (T_object *)0x0) break;
     }
 LAB_004a770e:
-    end_cell_search((byte)local_c);
+    end_cell_search((byte)frame_10.local_c);
   }
   return poVar7;
 }

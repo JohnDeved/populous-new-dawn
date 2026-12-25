@@ -274,7 +274,6 @@ def main():
     names = options.names or sorted(functions)
     if unknown := [n for n in names if n not in functions]:
         parser.error(f'not built: {" ".join(unknown)}')
-    host.SECONDS = 1
     end = time.time() + options.seconds
     mission = load(options.game, options.mission)
     memory = Memory(mission.o)
@@ -287,6 +286,7 @@ def main():
         calls = record(mission, memory, functions, names, options)
         names = [n for n in names if calls[n]]
     memory.look()
+    host.SECONDS = 1  # a single call is short
     children = {}
     for worker in range(min(options.workers, len(names))):
         read, write = os.pipe()

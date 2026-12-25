@@ -11,12 +11,11 @@ void step_spy_task(T_tribe *tribe,int param_2)
   ushort uVar2;
   T_object *object;
   T_building *building;
-  undefined2 uStack_4;
-  undefined2 local_2;
+  ushort place_4[2];
 
   task = tribe->tasks + param_2;
   if (task->phase == 0) {
-    building = (T_building *)CONCAT22(local_2,uStack_4);
+    building = (T_building *)CONCAT22(place_4[1],place_4[0]);
   }
   else {
     uVar2 = (ushort)task->scratch;
@@ -64,10 +63,10 @@ void step_spy_task(T_tribe *tribe,int param_2)
     return;
   case 5:
     stage_order(tribe,0x10,(uint)(ushort)(short)building->tribe,0);
-    building_outside_point(building,&uStack_4);
-    stage_order(tribe,9,0,CONCAT11(PART(local_2,1,1),PART(uStack_4,1,1)) & 0xfefe);
-    building_inside_point(building,&uStack_4);
-    stage_order(tribe,0xf,task->scratch,CONCAT11(PART(local_2,1,1),PART(uStack_4,1,1)) & 0xfefe);
+    building_outside_point(building,place_4);
+    stage_order(tribe,9,0,CONCAT11(PART(place_4[1],1,1),PART(place_4[0],1,1)) & 0xfefe);
+    building_inside_point(building,place_4);
+    stage_order(tribe,0xf,task->scratch,CONCAT11(PART(place_4[1],1,1),PART(place_4[0],1,1)) & 0xfefe);
     uVar2 = computer_base_cell(tribe);
     stage_order(tribe,3,0,uVar2);
     release_selection(tribe,(int)task);

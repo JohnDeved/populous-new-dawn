@@ -14,21 +14,20 @@ void recruit_marching_people(T_person *formation,T_person *leader,T_object *obje
   ushort *puVar5;
   undefined2 local_c;
   undefined2 local_a;
-  uint local_8;
-  uint local_4;
+  struct __attribute__((packed)) { uint local_8; uint local_4; } frame_8;
 
-  local_4 = 0;
-  local_8 = 0;
+  frame_8.local_4 = 0;
+  frame_8.local_8 = 0;
   if (leader != (T_person *)0x0) {
     leader->flags3 = leader->flags3 & 0xffffffef;
   }
   index = start_cell_search('\x02',0,0,3);
   if (index != 0) {
     local_c = CONCAT11((char)(object->y >> 8),(char)(object->x >> 8)) & 0xfefe;
-    cVar3 = next_search_cell(index,&local_4,&local_8);
+    cVar3 = next_search_cell(index,&frame_8.local_4,&frame_8.local_8);
     while (cVar3 != '\0') {
-      local_a = CONCAT11((char)local_8 * '\x02' + PART(local_c,1,1),
-                         (char)local_4 * '\x02' + (char)local_c);
+      local_a = CONCAT11((char)frame_8.local_8 * '\x02' + PART(local_c,1,1),
+                         (char)frame_8.local_4 * '\x02' + (char)local_c);
       for (poVar2 = object_by_id
                     [(short)(&game_state.cells[0].first_object)
                             [((local_a & 0xfe) * 2 | local_a & 0xfe00) * 2]];
@@ -51,7 +50,7 @@ void recruit_marching_people(T_person *formation,T_person *leader,T_object *obje
           poVar2->speed = formation->speed / 2;
         }
       }
-      cVar3 = next_search_cell(index,&local_4,&local_8);
+      cVar3 = next_search_cell(index,&frame_8.local_4,&frame_8.local_8);
     }
     end_cell_search(index);
   }

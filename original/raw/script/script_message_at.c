@@ -13,8 +13,7 @@ void script_message_at(T_tribe *param_1,T_tribe_spscr *param_2)
   uint uVar5;
   uint uVar6;
   byte bStack_7;
-  short local_4;
-  short local_2;
+  short place_4[2];
 
   puVar2 = param_2->code_position;
   param_2->code_position = puVar2 + 1;
@@ -30,8 +29,8 @@ void script_message_at(T_tribe *param_1,T_tribe_spscr *param_2)
   uVar6 = script_read_value(param_1,param_2,&param_2->field_base[puVar2[1]].kind);
   param_2->code_position = param_2->code_position + 1;
   bStack_7 = (byte)uVar5 & 0xfe;
-  local_4 = (((byte)uVar4 & 0xfe) + 1) * 0x100;
-  local_2 = (bStack_7 + 1) * 0x100;
+  place_4[0] = (((byte)uVar4 & 0xfe) + 1) * 0x100;
+  place_4[1] = (bStack_7 + 1) * 0x100;
   if ((PART(level_flags_1,3,1) & 1) != 0) {
     return;
   }
@@ -49,7 +48,7 @@ LAB_004911ba:
     }
   }
   else {
-    set_message_place(newest_message,&local_4,uVar6);
+    set_message_place(newest_message,place_4,uVar6);
     if (newest_message != -1) {
       set_message_lifetime(newest_message,3000);
       goto LAB_004911ba;

@@ -24,10 +24,7 @@ undefined1 step_sermon_order(T_person *person,int param_2)
   char local_20;
   char cStack_1f;
   ushort local_1e;
-  undefined4 local_10;
-  ushort local_c [2];
-  uint local_8;
-  uint local_4;
+  struct __attribute__((packed)) { undefined4 local_10; ushort local_c[2]; uint local_8; uint local_4; } frame_10;
 
   bVar3 = false;
   local_26 = 0;
@@ -90,17 +87,17 @@ undefined1 step_sermon_order(T_person *person,int param_2)
         local_1e = CONCAT11((char)((ushort)*(undefined2 *)(param_2 + 8) >> 8),
                             (char)((ushort)*(undefined2 *)(param_2 + 6) >> 8)) & 0xfefe;
         do {
-          cVar7 = next_search_cell(bVar6,&local_4,&local_8);
+          cVar7 = next_search_cell(bVar6,&frame_10.local_4,&frame_10.local_8);
           if (cVar7 == '\0') goto LAB_0043a6ed;
           local_20 = (char)local_1e;
           cStack_1f = (char)(local_1e >> 8);
-          local_10 = CONCAT22(((byte)((char)local_8 * '\x02' + cStack_1f) + 1) * 0x100,
-                              ((byte)((char)local_4 * '\x02' + local_20) + 1) * 0x100);
-          cVar7 = sermon_place_free(person,&local_10,0);
+          frame_10.local_10 = CONCAT22(((byte)((char)frame_10.local_8 * '\x02' + cStack_1f) + 1) * 0x100,
+                              ((byte)((char)frame_10.local_4 * '\x02' + local_20) + 1) * 0x100);
+          cVar7 = sermon_place_free(person,&frame_10.local_10,0);
         } while (cVar7 == '\0');
         bVar3 = true;
-        person->goal_x = (undefined2)local_10;
-        person->goal_y = PART(local_10,2,2);
+        person->goal_x = (undefined2)frame_10.local_10;
+        person->goal_y = PART(frame_10.local_10,2,2);
 LAB_0043a6ed:
         end_cell_search(bVar6);
       }
@@ -273,7 +270,7 @@ LAB_0043a6ed:
 switchD_0043a55d_default:
   if ((bVar5) && ((person->counter & 1) == 0)) {
     puVar13 = &person->assignment;
-    iVar11 = collect_sermon_listeners(person,(uint)person->order_aux,(uint *)local_c);
+    iVar11 = collect_sermon_listeners(person,(uint)person->order_aux,(uint *)frame_10.local_c);
     if (iVar11 == 0) {
       *puVar13 = *puVar13 & 0xffbf;
     }
@@ -282,7 +279,7 @@ switchD_0043a55d_default:
       lose_invisibility((T_object *)person);
       if ((person->disguise & 2) != 0) {
         release_route((T_object *)person);
-        person->turn_x = local_c[0];
+        person->turn_x = frame_10.local_c[0];
         uVar12 = person->flags2;
         person->flags2 = uVar12 | 0x80;
         person->flags2 = uVar12 | 0x1080;

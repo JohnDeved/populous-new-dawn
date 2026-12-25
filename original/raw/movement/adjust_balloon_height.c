@@ -12,29 +12,27 @@ void adjust_balloon_height(T_object *object)
   short sVar4;
   int iVar5;
   int iVar6;
-  undefined4 local_10;
-  short local_c;
-  undefined4 local_8;
-  short local_4;
+  struct __attribute__((packed)) { undefined4 local_10; short local_c; } frame_10;
+  struct __attribute__((packed)) { undefined4 local_8; short local_4; } frame_8;
 
   iVar6 = 0;
-  PART(local_10,0,2) = object->x;
-  PART(local_10,2,2) = object->y;
-  local_c = object->height;
-  local_8 = local_10;
-  local_4 = local_c;
+  PART(frame_10.local_10,0,2) = object->x;
+  PART(frame_10.local_10,2,2) = object->y;
+  frame_10.local_c = object->height;
+  frame_8.local_8 = frame_10.local_10;
+  frame_8.local_4 = frame_10.local_c;
   if (((object->field_0x92 & 4) == 0) && (object->speed != 0)) {
     iVar5 = 3;
     sVar4 = object->speed * 2;
     do {
       if (sVar4 != 0) {
         iVar2 = (uint)(object->heading & 0x7ff) * 4;
-        local_10 = CONCAT22(PART(local_10,2,2) +
+        frame_10.local_10 = CONCAT22(PART(frame_10.local_10,2,2) +
                             (short)((uint)(*(int *)(maybe_cos + iVar2) * (int)sVar4) >> 0x10),
-                            (ushort)local_10 +
+                            (ushort)frame_10.local_10 +
                             (short)((uint)(*(int *)(maybe_sin + iVar2) * (int)sVar4) >> 0x10));
       }
-      iVar2 = balloon_height(object,(ushort *)&local_10);
+      iVar2 = balloon_height(object,(ushort *)&frame_10.local_10);
       if (iVar6 < iVar2) {
         iVar6 = iVar2;
       }
@@ -42,7 +40,7 @@ void adjust_balloon_height(T_object *object)
     } while (iVar5 != 0);
   }
   else {
-    iVar6 = balloon_height(object,(ushort *)&local_8);
+    iVar6 = balloon_height(object,(ushort *)&frame_8.local_8);
   }
   sVar4 = object->height;
   if (iVar6 != sVar4) {

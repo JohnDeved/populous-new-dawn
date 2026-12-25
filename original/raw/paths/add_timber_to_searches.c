@@ -21,17 +21,15 @@ void add_timber_to_searches(T_object *object)
   undefined2 local_e;
   byte bStack_b;
   undefined2 local_a;
-  short local_8;
-  short local_6;
-  int local_4;
+  struct __attribute__((packed)) { short local_8; short local_6; int local_4; } frame_8;
 
-  local_4 = 0;
+  frame_8.local_4 = 0;
   iVar8 = 0x93a7a0;
   if (0 < (int)PART(game_state,644600,4)) {
     do {
       if ((*(byte *)(iVar8 + 3) & 1) != 0) {
         b = &object->x;
-        local_4 = local_4 + 1;
+        frame_8.local_4 = frame_8.local_4 + 1;
         local_e = CONCAT11((char)(object->y >> 8),(char)(*b >> 8));
         bVar2 = true;
         if ((((((byte)session_flags & 8) == 0) && (*(sbyte *)(iVar8 + 2) == player_tribe)) &&
@@ -41,9 +39,9 @@ void add_timber_to_searches(T_object *object)
         }
         if (bVar2) {
           bStack_b = (byte)(*(ushort *)(iVar8 + 4) >> 8) & 0xfe;
-          local_8 = ((*(ushort *)(iVar8 + 4) & 0xfe) + 1) * 0x100;
-          local_6 = (bStack_b + 1) * 0x100;
-          iVar3 = calc_distance_toroidal(&local_8,(short *)b);
+          frame_8.local_8 = ((*(ushort *)(iVar8 + 4) & 0xfe) + 1) * 0x100;
+          frame_8.local_6 = (bStack_b + 1) * 0x100;
+          iVar3 = calc_distance_toroidal(&frame_8.local_8,(short *)b);
           if (iVar3 < (char)(&DAT_005ca2df)[*(char *)(iVar8 + 1) * 2] * 0x200) {
             local_10 = (byte)*(undefined2 *)(iVar8 + 4);
             local_a = CONCAT11((char)(object->y >> 8),(char)(*b >> 8)) & 0xfcfc;
@@ -121,7 +119,7 @@ void add_timber_to_searches(T_object *object)
         }
       }
       iVar8 = iVar8 + 0x18;
-    } while (local_4 < (int)PART(game_state,644600,4));
+    } while (frame_8.local_4 < (int)PART(game_state,644600,4));
   }
   return;
 }

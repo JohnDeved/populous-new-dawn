@@ -15,12 +15,7 @@ ushort angel_find_target_in_reach(T_building *building)
   ushort *puVar7;
   T_object *poVar8;
   int iVar9;
-  byte local_f;
-  ushort local_e;
-  char local_c;
-  undefined3 uStack_b;
-  int local_8;
-  undefined2 local_4;
+  struct __attribute__((packed)) { byte local_f; ushort local_e; char local_c; undefined3 uStack_b; int local_8; undefined2 local_4; } frame_f;
 
   uVar5 = 0;
   if (building->finished_model == 0) {
@@ -28,15 +23,15 @@ ushort angel_find_target_in_reach(T_building *building)
     if (1 < (byte)building->anchor_y) {
       uVar3 = 8;
     }
-    (*(uint32_t *)&local_c) = CONCAT31(uVar3,0x13);
-    local_4 = 0xc0c;
+    (*(uint32_t *)&frame_f.local_c) = CONCAT31(uVar3,0x13);
+    frame_f.local_4 = 0xc0c;
     uVar4 = CONCAT11((char)(building->y >> 8),(char)(building->x >> 8));
-    local_e = uVar4 & 0xfefe;
-    local_8 = ((uVar4 & 0xfffe) & 0xfeff) << 0x10;
-    uVar4 = select_firewarrior_target((T_object *)building,&local_c,&local_f,0);
+    frame_f.local_e = uVar4 & 0xfefe;
+    frame_f.local_8 = ((uVar4 & 0xfffe) & 0xfeff) << 0x10;
+    uVar4 = select_firewarrior_target((T_object *)building,&frame_f.local_c,&frame_f.local_f,0);
     uVar5 = (uint)uVar4;
-    if ((uVar5 != 0) && (local_f != 2)) {
-      if (local_f != 3) {
+    if ((uVar5 != 0) && (frame_f.local_f != 2)) {
+      if (frame_f.local_f != 3) {
         return 0;
       }
       poVar8 = (T_object *)0x0;

@@ -12,16 +12,15 @@ undefined1 approach_building_door(T_person *person,int distance)
   uint uVar2;
   undefined1 uVar3;
   uint uVar4;
-  short local_4;
-  short local_2;
+  short place_4[2];
 
   uVar3 = 0;
   if ((person->assignment & 0x10) != 0) {
     person->assignment = person->assignment & 0xffef;
-    building_outside_point((T_building *)object_by_id[person->work_target],&local_4);
-    set_planned_person_destination(person,&local_4);
-    uVar4 = (uint)(ushort)(local_4 - person->x);
-    uVar2 = (uint)(ushort)(local_2 - person->y);
+    building_outside_point((T_building *)object_by_id[person->work_target],place_4);
+    set_planned_person_destination(person,place_4);
+    uVar4 = (uint)(ushort)(place_4[0] - person->x);
+    uVar2 = (uint)(ushort)(place_4[1] - person->y);
     if (0x7fff < uVar4) {
       uVar4 = uVar4 - 0x10000;
     }

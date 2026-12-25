@@ -17,8 +17,7 @@ void cast_group_protection(T_tribe *param_1,int param_2,undefined2 param_3)
   undefined3 extraout_var_00;
   int iVar7;
   undefined4 local_c;
-  short local_4;
-  short local_2;
+  short place_4[2];
 
   bVar1 = false;
   bVar2 = false;
@@ -75,9 +74,9 @@ void cast_group_protection(T_tribe *param_1,int param_2,undefined2 param_3)
     if ((!bVar1) || (param_1->mana < iVar7)) {
       uVar4 = computer_base_cell(param_1);
       local_c = uVar4 & 0xfffffefe;
-      local_4 = (ushort)(byte)local_c << 8;
-      local_2 = (ushort)PART(local_c,1,1) << 8;
-      order_walk_to(person,(uint *)&local_4);
+      place_4[0] = (ushort)(byte)local_c << 8;
+      place_4[1] = (ushort)PART(local_c,1,1) << 8;
+      order_walk_to(person,(uint *)place_4);
       assign_person_to_task(person,0);
     }
     *(undefined2 *)(param_2 + 0x42) = param_3;

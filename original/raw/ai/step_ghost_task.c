@@ -19,9 +19,7 @@ void step_ghost_task(T_tribe *tribe,int param_2)
   undefined1 uVar10;
   T_person *ppVar11;
   T_person *ppVar12;
-  byte bStack_4;
-  byte bStack_3;
-  undefined2 uStack_2;
+  struct __attribute__((packed)) { byte bStack_4; byte bStack_3; undefined2 uStack_2; } frame_4;
 
   task = tribe->tasks + param_2;
   if ((task->flags & 2) != 0) {
@@ -82,9 +80,9 @@ void step_ghost_task(T_tribe *tribe,int param_2)
     iVar7 = random_building_of(game_state.tribes);
     if ((iVar7 != 0) || (iVar7 = random_person_of(game_state.tribes), iVar7 != 0)) {
       bVar9 = (byte)((ushort)*(undefined2 *)(iVar7 + 0x3d) >> 8);
-      bStack_4 = bVar9 & 0xfe;
+      frame_4.bStack_4 = bVar9 & 0xfe;
       bVar6 = (byte)((ushort)*(undefined2 *)(iVar7 + 0x3f) >> 8);
-      bStack_3 = bVar6 & 0xfe;
+      frame_4.bStack_3 = bVar6 & 0xfe;
       *(ushort *)&task->selected = CONCAT11(bVar6,bVar9) & 0xfefe;
       stage_order(tribe,3,0,CONCAT11(bVar6,bVar9) & 0xfefe);
       release_selection(tribe,(int)task);
@@ -102,11 +100,11 @@ void step_ghost_task(T_tribe *tribe,int param_2)
 LAB_004ccd02:
       if (((ppVar12->flags4 & 0x800) == 0) || (ppVar12->state != 10)) goto LAB_004ccd4c;
       uVar1 = (undefined2)task->selected;
-      bStack_4 = (byte)uVar1;
-      bStack_3 = (byte)((ushort)uVar1 >> 8);
+      frame_4.bStack_4 = (byte)uVar1;
+      frame_4.bStack_3 = (byte)((ushort)uVar1 >> 8);
       iVar7 = cell_distance_squared
-                        (CONCAT22(uStack_2,uVar1),
-                         CONCAT13(bStack_3,CONCAT12(bStack_4,CONCAT11((char)(ppVar12->y >> 8),
+                        (CONCAT22(frame_4.uStack_2,uVar1),
+                         CONCAT13(frame_4.bStack_3,CONCAT12(frame_4.bStack_4,CONCAT11((char)(ppVar12->y >> 8),
                                                                       (char)(ppVar12->x >> 8)))) &
                          0xfffffefe);
       if (0x121 < iVar7) goto LAB_004ccd4c;
@@ -122,19 +120,19 @@ LAB_004ccd02:
           }
           uVar2 = ppVar12->x;
           uVar4 = ppVar12->y;
-          bStack_4 = (byte)uVar2;
-          bStack_3 = (byte)((ushort)uVar2 >> 8);
+          frame_4.bStack_4 = (byte)uVar2;
+          frame_4.bStack_3 = (byte)((ushort)uVar2 >> 8);
           uVar10 = (undefined1)((ushort)uVar4 >> 8);
-          uVar8 = (CONCAT11(uVar10,bStack_3) & 0xfe) * 2 | CONCAT11(uVar10,bStack_3) & 0xfe00;
-          uStack_2 = uVar4;
+          uVar8 = (CONCAT11(uVar10,frame_4.bStack_3) & 0xfe) * 2 | CONCAT11(uVar10,frame_4.bStack_3) & 0xfe00;
+          frame_4.uStack_2 = uVar4;
           if ((*(byte *)((int)&game_state.cells[0].flags + uVar8 * 4 + 1) & 2) != 0) {
             building_outside_point
                       ((T_building *)object_by_id[(&game_state.cells[0].building)[uVar8 * 2] & 0x3ff],
-                       (short *)&bStack_4);
+                       (short *)&frame_4.bStack_4);
           }
-          ppVar11->anchor_x = CONCAT11(bStack_3,bStack_4);
-          ppVar11->anchor_y = uStack_2;
-          ppVar11->anchor_x = (bStack_3 & 0xfe) * 0x100 + 0x100;
+          ppVar11->anchor_x = CONCAT11(frame_4.bStack_3,frame_4.bStack_4);
+          ppVar11->anchor_y = frame_4.uStack_2;
+          ppVar11->anchor_x = (frame_4.bStack_3 & 0xfe) * 0x100 + 0x100;
           ppVar11->anchor_y = (ppVar11->anchor_y & 0xfe00) + 0x100;
           ppVar11->resting_slot = ppVar11->resting_slot & 0xf0;
           ppVar11->resting_slot = 0;

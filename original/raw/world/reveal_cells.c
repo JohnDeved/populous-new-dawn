@@ -17,8 +17,7 @@ void reveal_cells(int param_1,ushort param_2)
   int iVar9;
   char local_c;
   char cStack_b;
-  undefined2 auStack_8 [2];
-  uint local_4;
+  struct __attribute__((packed)) { undefined2 auStack_8[2]; uint local_4; } frame_8;
 
   switch(param_1) {
   case 0:
@@ -69,12 +68,12 @@ void reveal_cells(int param_1,ushort param_2)
     }
     bVar3 = start_cell_search('\x02',0,0,bVar3);
     if (bVar3 != 0) {
-      cVar4 = next_search_cell(bVar3,&local_4,(uint *)auStack_8);
+      cVar4 = next_search_cell(bVar3,&frame_8.local_4,(uint *)frame_8.auStack_8);
       while (cVar4 != '\0') {
         local_c = (char)param_2;
-        local_c = (char)local_4 * '\x02' + local_c;
+        local_c = (char)frame_8.local_4 * '\x02' + local_c;
         cStack_b = (char)(param_2 >> 8);
-        cStack_b = (char)auStack_8[0] * '\x02' + cStack_b;
+        cStack_b = (char)frame_8.auStack_8[0] * '\x02' + cStack_b;
         uVar6 = (CONCAT11(cStack_b,local_c) & 0xfe) * 2 | CONCAT11(cStack_b,local_c) & 0xfe00;
         puVar1 = &game_state.cells[0].flags + uVar6;
         uVar2 = *puVar1;
@@ -93,7 +92,7 @@ void reveal_cells(int param_1,ushort param_2)
             update_cell_shading(CONCAT11(cStack_b,local_c),1);
           }
         }
-        cVar4 = next_search_cell(bVar3,&local_4,(uint *)auStack_8);
+        cVar4 = next_search_cell(bVar3,&frame_8.local_4,(uint *)frame_8.auStack_8);
       }
       end_cell_search(bVar3);
       return;

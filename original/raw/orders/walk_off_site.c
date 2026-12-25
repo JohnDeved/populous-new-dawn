@@ -16,10 +16,7 @@ byte walk_off_site(T_person *person)
   undefined1 uVar4;
   uint uVar5;
   undefined2 local_12;
-  short local_8;
-  short local_6;
-  short local_4;
-  short local_2;
+  short frame_8[4];
 
   uVar4 = 0;
   uVar1 = person->assignment;
@@ -33,10 +30,10 @@ byte walk_off_site(T_person *person)
       game_state.random = uVar5;
     }
     else {
-      building_plan_outside_point(plan,&local_4);
-      building_plan_inside_point(plan,&local_8);
-      uVar5 = (uint)(ushort)(local_4 - local_8);
-      uVar2 = (uint)(ushort)(local_2 - local_6);
+      building_plan_outside_point(plan,&frame_8[2]);
+      building_plan_inside_point(plan,frame_8);
+      uVar5 = (uint)(ushort)(frame_8[2] - frame_8[0]);
+      uVar2 = (uint)(ushort)(frame_8[3] - frame_8[1]);
       if (0x7fff < uVar5) {
         uVar5 = uVar5 - 0x10000;
       }

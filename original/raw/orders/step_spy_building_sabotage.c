@@ -23,8 +23,7 @@ byte step_spy_building_sabotage(T_person *person,int param_2)
   undefined1 uVar9;
   T_building *building;
   undefined2 local_12;
-  undefined8 local_10;
-  T_position local_8;
+  struct __attribute__((packed)) { undefined8 local_10; T_position local_8; } frame_10;
 
   uVar7 = in_EAX & 0xffffff00;
   local_12 = CONCAT11((char)((ushort)*(undefined2 *)(param_2 + 8) >> 8),
@@ -45,12 +44,12 @@ byte step_spy_building_sabotage(T_person *person,int param_2)
       if ((person->flags2 & 0x40000000) != 0) {
         person->flags2 = person->flags2 & 0xbfffffff;
         start_walking(person);
-        building_sabotage_point(building,(T_position *)&local_10);
-        set_planned_person_destination(person,&local_10);
+        building_sabotage_point(building,(T_position *)&frame_10.local_10);
+        set_planned_person_destination(person,&frame_10.local_10);
         if ((person->flags4 & 0x10000000) != 0) {
           person->flags4 = person->flags4 & 0xefffffff;
-          building_outside_point(building,(short *)&local_10);
-          set_planned_person_destination(person,&local_10);
+          building_outside_point(building,(short *)&frame_10.local_10);
+          set_planned_person_destination(person,&frame_10.local_10);
         }
       }
       uVar5 = (int)(short)person->goal_x - (int)(short)person->x;
@@ -82,9 +81,9 @@ byte step_spy_building_sabotage(T_person *person,int param_2)
         person->flags2 = person->flags2 | 0x40000000;
       }
       else if (((person->counter & 3) == 0) || ((char)uVar7 != '\0')) {
-        building_inside_point(building,(short *)&local_10);
-        uVar7 = (uint)(ushort)((ushort)local_10 - person->x);
-        uVar5 = (uint)(ushort)(PART(local_10,2,2) - person->y);
+        building_inside_point(building,(short *)&frame_10.local_10);
+        uVar7 = (uint)(ushort)((ushort)frame_10.local_10 - person->x);
+        uVar5 = (uint)(ushort)(PART(frame_10.local_10,2,2) - person->y);
         if (0x7fff < uVar7) {
           uVar7 = uVar7 - 0x10000;
         }
@@ -130,9 +129,9 @@ byte step_spy_building_sabotage(T_person *person,int param_2)
       sVar4 = person->timer + -1;
       person->timer = sVar4;
       if (sVar4 < 1) {
-        building_inside_point(building,(short *)&local_10);
-        uVar7 = (uint)(ushort)((ushort)local_10 - person->x);
-        uVar5 = (uint)(ushort)(PART(local_10,2,2) - person->y);
+        building_inside_point(building,(short *)&frame_10.local_10);
+        uVar7 = (uint)(ushort)((ushort)frame_10.local_10 - person->x);
+        uVar5 = (uint)(ushort)(PART(frame_10.local_10,2,2) - person->y);
         if (0x7fff < uVar7) {
           uVar7 = uVar7 - 0x10000;
         }
@@ -140,11 +139,11 @@ byte step_spy_building_sabotage(T_person *person,int param_2)
           uVar5 = uVar5 - 0x10000;
         }
         uVar8 = calc_angle(uVar7,-uVar5);
-        local_8.height = person->height;
-        local_8.x = person->x;
-        local_8.y = person->y;
-        move_by_angle(&local_8,uVar8 & 0x7ff,0x50);
-        create_object(7,0x1d,person->tribe,&local_8);
+        frame_10.local_8.height = person->height;
+        frame_10.local_8.x = person->x;
+        frame_10.local_8.y = person->y;
+        move_by_angle(&frame_10.local_8,uVar8 & 0x7ff,0x50);
+        create_object(7,0x1d,person->tribe,&frame_10.local_8);
         play_sound(person,0x36,0);
         person->substate = 3;
         person->flags2 = person->flags2 | 0x40000000;
@@ -212,7 +211,7 @@ byte step_spy_building_sabotage(T_person *person,int param_2)
         face_building_inside((T_object *)person,building);
         if (((game_state.tribes[person->tribe].player_type != 1) &&
             (uVar7 = game_state.random * 0x24a1 + 0x24df,
-            game_state.random = uVar7 >> 0xd | uVar7 * 0x80000, PART(local_10,4,4) = game_state.random,
+            game_state.random = uVar7 >> 0xd | uVar7 * 0x80000, PART(frame_10.local_10,4,4) = game_state.random,
             game_state.random % 100 <
             (uint)game_state.computer_attributes[game_state.tribes[building->tribe].index][0x28]))
            && (((byte)session_flags & 8) == 0)) {

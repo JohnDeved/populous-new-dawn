@@ -27,11 +27,7 @@ byte angel_circle_target(T_person *person,T_person *person2)
   bool local_22;
   bool local_21;
   undefined1 local_1e;
-  ushort local_1c;
-  ushort local_1a;
-  undefined4 local_18;
-  uint local_14;
-  uint local_10;
+  struct __attribute__((packed)) { ushort local_1c; ushort local_1a; undefined4 local_18; uint local_14; uint local_10; } frame_1c;
   T_position local_8;
 
   local_1e = 0;
@@ -53,23 +49,23 @@ byte angel_circle_target(T_person *person,T_person *person2)
       uVar11 = uVar9 >> 0xd;
       game_state.random = uVar11 | uVar9 * 0x80000;
       bVar4 = (byte)uVar11 & 1;
-      local_10 = game_state.random;
+      frame_1c.local_10 = game_state.random;
     }
     person->order_phase = bVar4;
   }
   if (bVar12) {
-    local_18 = 0xc00;
+    frame_1c.local_18 = 0xc00;
     person->anchor_y = person2->height;
   }
   else {
     person->anchor_y = person2->support_height + person2->height + 0x10;
     poVar8 = building_at_person((T_object *)person2,'\x04');
     if (poVar8 == (T_object *)0x0) {
-      local_18 = 0x500;
+      frame_1c.local_18 = 0x500;
       person->anchor_y = person->anchor_y + 0x30c;
     }
     else {
-      local_18 = 0xa00;
+      frame_1c.local_18 = 0xa00;
       person->anchor_y = person->anchor_y + 0x249;
     }
   }
@@ -100,10 +96,10 @@ byte angel_circle_target(T_person *person,T_person *person2)
       local_8.y = person2->y;
       local_8.height = person2->height;
       move_by_angle(&local_8,(-(ushort)(person->order_phase == 0) & 0xff90) + 0x38 + (uVar6 & 0x7ff)
-                             & 0x7ff,(short)local_18);
-      local_1c = local_8.x;
-      local_1a = local_8.y;
-      set_direct_person_destination(person,(uint *)&local_1c);
+                             & 0x7ff,(short)frame_1c.local_18);
+      frame_1c.local_1c = local_8.x;
+      frame_1c.local_1a = local_8.y;
+      set_direct_person_destination(person,(uint *)&frame_1c.local_1c);
       uVar11 = (int)(short)person->goal_x - (int)(short)person->x;
       uVar9 = (int)uVar11 >> 0x1f;
       if (((int)((uVar11 ^ uVar9) - uVar9) < 0x438) &&
@@ -112,8 +108,8 @@ byte angel_circle_target(T_person *person,T_person *person2)
         bVar2 = true;
         uVar9 = game_state.random * 0x24a1 + 0x24df;
         uVar11 = uVar9 >> 0xd;
-        local_14 = uVar11 | uVar9 * 0x80000;
-        game_state.random = local_14;
+        frame_1c.local_14 = uVar11 | uVar9 * 0x80000;
+        game_state.random = frame_1c.local_14;
         if (((byte)uVar11 & 0xf) == 1) {
           person->orders[5] = 3;
         }
@@ -133,7 +129,7 @@ byte angel_circle_target(T_person *person,T_person *person2)
   local_8.height = person2->height;
   local_8.x = person2->x;
   local_8.y = person2->y;
-  move_by_angle(&local_8,uVar6 & 0x7ff,-(short)local_18);
+  move_by_angle(&local_8,uVar6 & 0x7ff,-(short)frame_1c.local_18);
   local_22 = person->timer != 0 || local_22;
   if ((int)person->height < (short)person->anchor_y + -0x20) {
     local_21 = false;
@@ -151,7 +147,7 @@ LAB_004dafab:
     local_8.x = person2->x;
     local_8.y = person2->y;
     local_8.height = person2->height;
-    move_by_angle(&local_8,uVar6 & 0x7ff,(short)local_18);
+    move_by_angle(&local_8,uVar6 & 0x7ff,(short)frame_1c.local_18);
   }
   else {
     cVar5 = angel_path_clear((T_object *)person,(T_object *)person2);
@@ -162,9 +158,9 @@ LAB_004dafab:
     if (bVar1) goto LAB_004dafab;
     bVar3 = true;
   }
-  local_1c = local_8.x;
-  local_1a = local_8.y;
-  set_direct_person_destination(person,(uint *)&local_1c);
+  frame_1c.local_1c = local_8.x;
+  frame_1c.local_1a = local_8.y;
+  set_direct_person_destination(person,(uint *)&frame_1c.local_1c);
   uVar11 = (int)(short)person->goal_x - (int)(short)person->x;
   uVar9 = (int)uVar11 >> 0x1f;
   if (((int)((uVar11 ^ uVar9) - uVar9) < 0x70) &&

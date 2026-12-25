@@ -16,9 +16,7 @@ void start_firewarrior_response(T_person *person)
   bool bStack_b;
   undefined1 uStack_8;
   undefined1 uStack_7;
-  ushort local_4;
-  undefined1 local_2;
-  undefined1 local_1;
+  struct __attribute__((packed)) { ushort local_4; undefined1 local_2; undefined1 local_1; } frame_4;
 
   bStack_c = 0x20;
   cVar3 = '\0';
@@ -47,10 +45,10 @@ void start_firewarrior_response(T_person *person)
         if (cVar3 == '\x03') {
           bStack_c = 0x22;
         }
-        local_4 = CONCAT11(uVar2,uVar1) & 0xfefe;
-        local_2 = uStack_8;
-        local_1 = uStack_8;
-        fill_order(order_index,0x15,(uint *)&local_4,bStack_c);
+        frame_4.local_4 = CONCAT11(uVar2,uVar1) & 0xfefe;
+        frame_4.local_2 = uStack_8;
+        frame_4.local_1 = uStack_8;
+        fill_order(order_index,0x15,(uint *)&frame_4.local_4,bStack_c);
         person->flags2 = person->flags2 | 0x10;
         attach_person_order(person,order_index,-1);
         share_combat_order(person,(uint)order_index);

@@ -17,8 +17,7 @@ undefined1 resume_saved_vehicle(T_person *person)
   T_object *object;
   undefined1 local_7;
   ushort local_6;
-  ushort local_4;
-  ushort local_2;
+  ushort place_4[2];
 
   local_7 = 0;
   uVar1 = person->saved_vehicle;
@@ -75,13 +74,13 @@ undefined1 resume_saved_vehicle(T_person *person)
           }
           if ((uVar7 & 0xffff) != 0) {
             local_7 = 1;
-            local_4 = person->saved_vehicle;
+            place_4[0] = person->saved_vehicle;
             uVar1 = object->x;
             uVar2 = object->y;
             person->order_cursor = 0;
             local_6 = CONCAT11((char)(uVar2 >> 8),(char)(uVar1 >> 8)) & 0xfefe;
-            local_2 = local_6;
-            fill_order((ushort)uVar7,0x16,(uint *)&local_4,0x20);
+            place_4[1] = local_6;
+            fill_order((ushort)uVar7,0x16,(uint *)place_4,0x20);
             attach_person_order(person,(ushort)uVar7,person->order_cursor);
           }
         }

@@ -23,8 +23,7 @@ undefined1 find_balloon_landing(T_vehicle *vehicle,uint *param_2,uint *param_3)
   ushort local_18;
   undefined4 local_14;
   uint local_c;
-  uint local_8;
-  uint local_4;
+  struct __attribute__((packed)) { uint local_8; uint local_4; } frame_8;
 
   local_1b = 0;
   local_c = *param_2;
@@ -53,11 +52,11 @@ undefined1 find_balloon_landing(T_vehicle *vehicle,uint *param_2,uint *param_3)
   if ((!bVar6) && (index = start_cell_search('\x02',0,0,0x10), index != 0)) {
     local_14 = (CONCAT11(uVar11,uVar4) & 0xfffe) & 0xfffffeff;
     do {
-      cVar7 = next_search_cell(index,&local_8,&local_4);
+      cVar7 = next_search_cell(index,&frame_8.local_8,&frame_8.local_4);
       if (cVar7 == '\0') goto LAB_00465418;
-      sVar9 = ((byte)((char)local_8 * '\x02' + (char)local_14) + 1) * 0x100;
+      sVar9 = ((byte)((char)frame_8.local_8 * '\x02' + (char)local_14) + 1) * 0x100;
       bVar6 = false;
-      sVar12 = ((byte)((char)local_4 * '\x02' + PART(local_14,1,1)) + 1) * 0x100;
+      sVar12 = ((byte)((char)frame_8.local_4 * '\x02' + PART(local_14,1,1)) + 1) * 0x100;
       local_18 = CONCAT11((char)((ushort)sVar12 >> 8),(char)((ushort)sVar9 >> 8)) & 0xfefe;
       uVar10 = (local_18 & 0xfe) * 2 | local_18 & 0xfe00;
       puVar1 = &game_state.cells[0].flags + uVar10;

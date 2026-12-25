@@ -20,19 +20,15 @@ byte raise_arena_ground(T_object *object)
   char cStack_1b;
   byte local_1a;
   byte bStack_19;
-  ushort local_14;
-  ushort local_12;
-  ushort *local_10;
-  int local_c;
-  T_position local_8;
+  struct __attribute__((packed)) { ushort local_14; ushort local_12; ushort * local_10; int local_c; T_position local_8; } frame_14;
 
   uVar5 = (undefined2)((uint)in_EAX >> 0x10);
   camera_shake = 0x10;
   load_level_flags = load_level_flags | 0x40;
   if (*(short *)&object->field_0x72 == 0x80) {
     play_sound(object,0xb0,0);
-    local_10 = &object->x;
-    local_c = 0x18;
+    frame_14.local_10 = &object->x;
+    frame_14.local_c = 0x18;
     uVar1 = CONCAT11((char)(object->y >> 8),(char)(object->x >> 8)) & 0xfefe;
     local_1c = (char)uVar1;
     cStack_1b = (char)(uVar1 >> 8);
@@ -41,12 +37,12 @@ byte raise_arena_ground(T_object *object)
       iVar7 = 0x18;
       local_1a = local_1c - 0x16;
       do {
-        local_14 = (ushort)local_1a << 8;
-        local_8.height = 0;
-        local_12 = (ushort)bStack_19 << 8;
-        local_8.x = local_14;
-        local_8.y = local_12;
-        iVar3 = calc_distance_toroidal((short *)&local_14,(short *)local_10);
+        frame_14.local_14 = (ushort)local_1a << 8;
+        frame_14.local_8.height = 0;
+        frame_14.local_12 = (ushort)bStack_19 << 8;
+        frame_14.local_8.x = frame_14.local_14;
+        frame_14.local_8.y = frame_14.local_12;
+        iVar3 = calc_distance_toroidal((short *)&frame_14.local_14,(short *)frame_14.local_10);
         if (iVar3 < 0x1601) {
           for (object_00 = object_by_id
                            [(short)(&game_state.cells[0].first_object)
@@ -65,7 +61,7 @@ byte raise_arena_ground(T_object *object)
             else if (((object_00->class == 5) &&
                      ((unit_type_array_scenery[object_00->model].flags & 0x10) != 0)) &&
                     ((object_00->field_0x90 & 4) == 0)) {
-              create_object(7,5,object_00->tribe,&local_8);
+              create_object(7,5,object_00->tribe,&frame_14.local_8);
             }
           }
         }
@@ -77,17 +73,17 @@ byte raise_arena_ground(T_object *object)
         local_1a = local_1a + 2;
         iVar7 = iVar7 + -1;
       } while (iVar7 != 0);
-      local_c = local_c + -1;
+      frame_14.local_c = frame_14.local_c + -1;
       bStack_19 = bStack_19 + 2;
-    } while (local_c != 0);
+    } while (frame_14.local_c != 0);
   }
   if (*(short *)&object->field_0x72 < 0x41) {
     if (*(short *)&object->field_0x72 == 0x40) {
       object->field_0x88 = 1;
     }
-    local_10 = &object->x;
+    frame_14.local_10 = &object->x;
     uVar1 = CONCAT11((char)(object->y >> 8),(char)(object->x >> 8)) & 0xfefe;
-    local_c = 0x18;
+    frame_14.local_c = 0x18;
     puVar6 = &DAT_0059dea6;
     local_1c = (char)uVar1;
     cStack_1b = (char)(uVar1 >> 8);
@@ -96,9 +92,9 @@ byte raise_arena_ground(T_object *object)
       iVar7 = 0x18;
       local_1a = local_1c - 0x16;
       do {
-        local_14 = (ushort)local_1a << 8;
-        local_12 = (ushort)bStack_19 << 8;
-        iVar3 = calc_distance_toroidal((short *)&local_14,(short *)local_10);
+        frame_14.local_14 = (ushort)local_1a << 8;
+        frame_14.local_12 = (ushort)bStack_19 << 8;
+        iVar3 = calc_distance_toroidal((short *)&frame_14.local_14,(short *)frame_14.local_10);
         if (iVar3 < 0x1601) {
           uVar4 = (CONCAT11(bStack_19,local_1a) & 0xfe) * 2 | CONCAT11(bStack_19,local_1a) & 0xfe00;
           sVar2 = (&game_state.cells[0].height)[uVar4 * 2];
@@ -110,9 +106,9 @@ byte raise_arena_ground(T_object *object)
         iVar7 = iVar7 + -1;
         local_1a = local_1a + 2;
       } while (iVar7 != 0);
-      local_c = local_c + -1;
+      frame_14.local_c = frame_14.local_c + -1;
       bStack_19 = bStack_19 + 2;
-    } while (local_c != 0);
+    } while (frame_14.local_c != 0);
     queue_terrain_update(uVar1,0x10,1);
     notify_terrain_objects(1,uVar1,0x10,0xffffffff);
     uVar5 = 0;

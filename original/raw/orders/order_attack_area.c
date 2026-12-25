@@ -10,9 +10,7 @@ void order_attack_area(T_person *person,ushort param_2)
   uint uVar2;
   int iVar3;
   T_order *poVar4;
-  ushort local_4;
-  undefined1 local_2;
-  undefined1 local_1;
+  struct __attribute__((packed)) { ushort local_4; undefined1 local_2; undefined1 local_1; } frame_4;
 
   iVar3 = 0;
   uVar2 = 0;
@@ -40,11 +38,11 @@ LAB_0043b586:
       if ((uVar2 & 0xffff) == 0) {
         return;
       }
-      local_4 = param_2;
-      local_2 = 4;
+      frame_4.local_4 = param_2;
+      frame_4.local_2 = 4;
       iVar3 = 0;
-      local_1 = 4;
-      fill_order((ushort)uVar2,0x13,(uint *)&local_4,0);
+      frame_4.local_1 = 4;
+      fill_order((ushort)uVar2,0x13,(uint *)&frame_4.local_4,0);
       person->flags2 = person->flags2 | 0x10;
       person->order_cursor = 0;
       do {

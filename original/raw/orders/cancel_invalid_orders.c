@@ -14,14 +14,13 @@ void cancel_invalid_orders(void)
   int iVar6;
   int iVar7;
   undefined2 local_a;
-  int local_8;
-  undefined1 local_4 [4];
+  struct __attribute__((packed)) { int local_8; undefined1 local_4[4]; } frame_8;
 
   poVar5 = game_state.orders;
   iVar7 = (int)(short)game_state.order_count;
   do {
     if (iVar7 == 0) {
-      local_8 = 4;
+      frame_8.local_8 = 4;
       iVar7 = 0x89d1c8;
       do {
         if (*(char *)(iVar7 + 0x8bf) != '\0') {
@@ -49,8 +48,8 @@ void cancel_invalid_orders(void)
           }
         }
         iVar7 = iVar7 + 0xc65;
-        local_8 = local_8 + -1;
-      } while (local_8 != 0);
+        frame_8.local_8 = frame_8.local_8 + -1;
+      } while (frame_8.local_8 != 0);
       return;
     }
     if (poVar5->references != 0) {
@@ -70,12 +69,12 @@ void cancel_invalid_orders(void)
         switch(poVar5->command) {
         case 0xb:
         case 0x19:
-          order_target_position(poVar5,local_4);
-          cVar2 = guard_cell_valid(local_4);
+          order_target_position(poVar5,frame_8.local_4);
+          cVar2 = guard_cell_valid(frame_8.local_4);
           if (cVar2 == '\0') {
             poVar5->flags = poVar5->flags | 1;
-            order_target_position(poVar5,&local_8);
-            local_a = CONCAT11((char)((uint)local_8 >> 0x18),(char)((uint)local_8 >> 8));
+            order_target_position(poVar5,&frame_8.local_8);
+            local_a = CONCAT11((char)((uint)frame_8.local_8 >> 0x18),(char)((uint)frame_8.local_8 >> 8));
             for (poVar4 = object_by_id
                           [(short)(&game_state.cells[0].first_object)
                                   [((local_a & 0xfe) * 2 | local_a & 0xfe00) * 2]];

@@ -27,9 +27,7 @@ void step_path_obstacle(int param_1)
   byte local_20;
   undefined1 uStack_1f;
   int local_1c;
-  uint local_18;
-  uint local_14;
-  undefined2 local_10;
+  struct __attribute__((packed)) { uint local_18; uint local_14; undefined2 local_10; } frame_18;
   T_path_node local_c;
 
   param_1 = param_1 * 0xa43;
@@ -80,7 +78,7 @@ void step_path_obstacle(int param_1)
     PART(local_48,9,1) = (path_followers + param_1 + 0xa34)[1];
     uVar3 = *(uint *)(path_followers + param_1 + 0x14);
     uVar4 = *(uint *)(path_followers + param_1 + 0x18);
-    local_10 = *(undefined2 *)(path_followers + param_1 + 0x1c);
+    frame_18.local_10 = *(undefined2 *)(path_followers + param_1 + 0x1c);
     local_34 = *(uint *)(path_followers + param_1 + 0xa22);
     local_30 = *(uint *)(path_followers + param_1 + 0xa26);
     local_2c = *(undefined2 *)(path_followers + param_1 + 0xa2a);
@@ -91,8 +89,8 @@ void step_path_obstacle(int param_1)
     else {
       DAT_006513d7 = 1;
     }
-    local_18 = uVar3;
-    local_14 = uVar4;
+    frame_18.local_18 = uVar3;
+    frame_18.local_14 = uVar4;
     cVar6 = probe_path_step(&local_48,local_28,(int *)pbVar1);
     if (cVar6 == '\0') {
       local_38 = 1;
@@ -104,11 +102,11 @@ void step_path_obstacle(int param_1)
         local_24 = local_48.y;
         local_20 = local_48.in_vehicle;
         uStack_1f = PART(local_48,9,1);
-        if ((bVar9) && ((char)local_10 == '\0')) {
+        if ((bVar9) && ((char)frame_18.local_10 == '\0')) {
           local_28 = local_48.x & 0xfffffffe;
           local_24 = local_48.y & 0xfffffffe;
-          local_18 = (uint)(CONCAT21((ushort)(byte)local_24 << 8,(char)local_48.x) & 0xfffffe) << 8;
-          cVar6 = vehicle_can_land(*(undefined4 *)(path_followers + param_1 + 4),&local_18);
+          frame_18.local_18 = (uint)(CONCAT21((ushort)(byte)local_24 << 8,(char)local_48.x) & 0xfffffe) << 8;
+          cVar6 = vehicle_can_land(*(undefined4 *)(path_followers + param_1 + 4),&frame_18.local_18);
           if (cVar6 != '\0') {
             iVar8 = 0;
             puVar7 = &DAT_00651370;

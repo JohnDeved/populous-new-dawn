@@ -20,16 +20,10 @@ void update_terrain_lights(void)
   T_terrain_light *ptVar12;
   int iVar13;
   int iVar14;
-  undefined1 local_22;
-  undefined1 uStack_21;
-  undefined2 uStack_20;
-  ushort local_1e;
-  uint local_1c;
-  int local_18;
-  int local_14;
+  struct __attribute__((packed)) { undefined1 local_22; undefined1 uStack_21; undefined2 uStack_20; ushort local_1e; uint local_1c; int local_18; int local_14; } frame_22;
   int local_8;
 
-  local_1c = game_state.random;
+  frame_22.local_1c = game_state.random;
   if (((PART(level_flags_2,1,1) & 8) != 0) && (((byte)game_state.turn & 7) == 7)) {
     game_state.sun_angle = game_state.sun_angle + 1;
     game_state.sun_direction[0] =
@@ -44,7 +38,7 @@ void update_terrain_lights(void)
   if (((((byte)session_flags & 2) == 0) && ((PART(level_flags_2,1,1) & 0x10) != 0)) &&
      (iVar6 = (int)(short)game_state.light_count, iVar6 != 0)) {
     clear_all_terrain_lights();
-    local_18 = 0;
+    frame_22.local_18 = 0;
     local_8 = 0;
     ptVar12 = game_state.lights;
     do {
@@ -77,40 +71,40 @@ void update_terrain_lights(void)
           local_8 = local_8 + 1;
           iVar13 = 0;
           ptVar12->height = game_state.objects[ptVar12->object_id].height;
-          local_1e = CONCAT11((char)(ptVar12->y >> 8),(char)(ptVar12->x >> 8)) & 0xfefe;
-          PART(uStack_20,0,1) = (char)local_1e;
-          cVar1 = (char)uStack_20 + -6;
-          PART(uStack_20,1,1) = (char)(local_1e >> 8);
-          (*(uint32_t *)&local_22) = CONCAT13(PART(uStack_20,1,1) + -6,(uint3)CONCAT11(PART(uStack_20,1,1),cVar1) << 0x10);
-          uVar7 = local_1c * 0x24a1 + 0x24df;
-          local_1c = uVar7 >> 0xd | uVar7 * 0x80000;
+          frame_22.local_1e = CONCAT11((char)(ptVar12->y >> 8),(char)(ptVar12->x >> 8)) & 0xfefe;
+          PART(frame_22.uStack_20,0,1) = (char)frame_22.local_1e;
+          cVar1 = (char)frame_22.uStack_20 + -6;
+          PART(frame_22.uStack_20,1,1) = (char)(frame_22.local_1e >> 8);
+          (*(uint32_t *)&frame_22.local_22) = CONCAT13(PART(frame_22.uStack_20,1,1) + -6,(uint3)CONCAT11(PART(frame_22.uStack_20,1,1),cVar1) << 0x10);
+          uVar7 = frame_22.local_1c * 0x24a1 + 0x24df;
+          frame_22.local_1c = uVar7 >> 0xd | uVar7 * 0x80000;
           bVar2 = ptVar12->flicker;
-          local_14 = 7;
-          (*(uint32_t *)&local_22) = CONCAT22(uStack_20,uStack_20);
+          frame_22.local_14 = 7;
+          (*(uint32_t *)&frame_22.local_22) = CONCAT22(frame_22.uStack_20,frame_22.uStack_20);
           do {
             iVar11 = 7;
             iVar14 = iVar13;
             do {
-              uVar4 = (*(uint32_t *)&local_22);
+              uVar4 = (*(uint32_t *)&frame_22.local_22);
               iVar11 = iVar11 + -1;
               iVar13 = iVar14 + 1;
-              apply_light_to_cell((ushort)(*(uint32_t *)&local_22),ptVar12,iVar14,
-                                  (short)(local_1c % (uint)bVar2) - (ushort)(bVar2 >> 1));
-              (*(uint32_t *)&local_22) = CONCAT31((*(uint32_t *)&uStack_21),local_22 + '\x02');
+              apply_light_to_cell((ushort)(*(uint32_t *)&frame_22.local_22),ptVar12,iVar14,
+                                  (short)(frame_22.local_1c % (uint)bVar2) - (ushort)(bVar2 >> 1));
+              (*(uint32_t *)&frame_22.local_22) = CONCAT31((*(uint32_t *)&frame_22.uStack_21),frame_22.local_22 + '\x02');
               iVar14 = iVar13;
             } while (iVar11 != 0);
-            PART(uStack_20,0,1) = SUB41(uVar4,2);
-            uVar5 = (char)uStack_20;
-            local_14 = local_14 + -1;
-            uStack_21 = SUB41(uVar4,1);
-            uStack_20 = SUB42(uVar4,2);
-            (*(uint32_t *)&local_22) = CONCAT31(CONCAT21(uStack_20,uStack_21 + '\x02'),uVar5);
-          } while (local_14 != 0);
+            PART(frame_22.uStack_20,0,1) = SUB41(uVar4,2);
+            uVar5 = (char)frame_22.uStack_20;
+            frame_22.local_14 = frame_22.local_14 + -1;
+            frame_22.uStack_21 = SUB41(uVar4,1);
+            frame_22.uStack_20 = SUB42(uVar4,2);
+            (*(uint32_t *)&frame_22.local_22) = CONCAT31(CONCAT21(frame_22.uStack_20,frame_22.uStack_21 + '\x02'),uVar5);
+          } while (frame_22.local_14 != 0);
         }
       }
       ptVar12 = ptVar12 + 1;
-      local_18 = local_18 + 1;
-    } while (local_18 < 0x32);
+      frame_22.local_18 = frame_22.local_18 + 1;
+    } while (frame_22.local_18 < 0x32);
   }
   return;
 }

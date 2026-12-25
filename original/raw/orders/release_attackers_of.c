@@ -14,9 +14,7 @@ void release_attackers_of(T_building *building)
   int iVar5;
   char local_326;
   char cStack_325;
-  undefined2 uStack_324;
-  undefined2 uStack_322;
-  int local_320 [200];
+  struct __attribute__((packed)) { undefined2 uStack_324; undefined2 uStack_322; int local_320[200]; } frame_324;
 
   uVar1 = building->id;
   iVar3 = (int)objs0_mem[(short)building->sprite].shapes
@@ -26,11 +24,11 @@ void release_attackers_of(T_building *building)
   local_326 = (char)uVar2;
   cStack_325 = (char)(uVar2 >> 8);
   iVar5 = 0;
-  shape_cells(iVar3,CONCAT22(uStack_324,
+  shape_cells(iVar3,CONCAT22(frame_324.uStack_324,
                              CONCAT11(cStack_325 - shapes[iVar3].origin_y,
-                                      local_326 - shapes[iVar3].origin_x)),local_320,&uStack_324);
-  if (0 < CONCAT22(uStack_322,uStack_324)) {
-    piVar4 = local_320;
+                                      local_326 - shapes[iVar3].origin_x)),frame_324.local_320,&frame_324.uStack_324);
+  if (0 < CONCAT22(frame_324.uStack_322,frame_324.uStack_324)) {
+    piVar4 = frame_324.local_320;
     do {
       for (person = (T_person *)object_by_id[*(short *)(*piVar4 + 6)]; person != (T_person *)0x0;
           person = (T_person *)object_by_id[person->cell_next]) {
@@ -48,7 +46,7 @@ void release_attackers_of(T_building *building)
       }
       piVar4 = piVar4 + 2;
       iVar5 = iVar5 + 1;
-    } while (iVar5 < CONCAT22(uStack_322,uStack_324));
+    } while (iVar5 < CONCAT22(frame_324.uStack_322,frame_324.uStack_324));
   }
   return;
 }

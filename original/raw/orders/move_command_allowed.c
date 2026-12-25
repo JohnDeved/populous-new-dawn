@@ -16,9 +16,7 @@ void move_command_allowed(void)
   uint uVar8;
   uint uVar9;
   byte bStack_d;
-  ushort local_8;
-  ushort uStack_6;
-  undefined2 local_4;
+  ushort frame_8[3];
 
   uVar3 = click_context;
   iVar5 = (int)player_tribe;
@@ -99,12 +97,12 @@ LAB_00438264:
     switch(uVar8) {
     case 3:
       bStack_d = (byte)(DAT_00895e8e >> 8) & 0xfe;
-      local_8 = ((DAT_00895e8e & 0xfe) + 1) * 0x100;
-      uStack_6 = (bStack_d + 1) * 0x100;
-      iVar6 = calc_point_height(local_8,uStack_6);
-      local_4 = (undefined2)iVar6;
+      frame_8[0] = ((DAT_00895e8e & 0xfe) + 1) * 0x100;
+      frame_8[1] = (bStack_d + 1) * 0x100;
+      iVar6 = calc_point_height(frame_8[0],frame_8[1]);
+      frame_8[2] = (undefined2)iVar6;
       if ((game_state.tribes[player_tribe].flags & 0x20) == 0) {
-        cVar4 = standing_collision(&local_8,'\x01');
+        cVar4 = standing_collision(frame_8,'\x01');
         if (cVar4 != '\0') {
           if (cVar4 == '\x04') {
             if ((game_state.tribes[iVar5].flags & 0x40) == 0) {
@@ -117,7 +115,7 @@ LAB_00438264:
         }
       }
       else {
-        cVar4 = standing_collision(&local_8,'\0');
+        cVar4 = standing_collision(frame_8,'\0');
         if (cVar4 != '\0') {
           click_allowed = 0;
         }

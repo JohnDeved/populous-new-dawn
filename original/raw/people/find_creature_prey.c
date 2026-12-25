@@ -13,8 +13,7 @@ T_object * find_creature_prey(T_object *object,byte class,byte model)
   T_object *poVar4;
   undefined2 local_10;
   undefined2 local_e;
-  uint local_8;
-  uint local_4;
+  struct __attribute__((packed)) { uint local_8; uint local_4; } frame_8;
 
   poVar3 = (T_object *)0x0;
   index = start_cell_search('\x02',object->angle,0,
@@ -23,11 +22,11 @@ T_object * find_creature_prey(T_object *object,byte class,byte model)
     local_10 = CONCAT11((char)(object->y >> 8),(char)(object->x >> 8)) & 0xfefe;
     poVar4 = poVar3;
     do {
-      cVar2 = next_search_cell(index,&local_8,&local_4);
+      cVar2 = next_search_cell(index,&frame_8.local_8,&frame_8.local_4);
       poVar3 = poVar4;
       if (cVar2 == '\0') break;
-      local_e = CONCAT11((char)local_4 * '\x02' + PART(local_10,1,1),
-                         (char)local_8 * '\x02' + (char)local_10);
+      local_e = CONCAT11((char)frame_8.local_4 * '\x02' + PART(local_10,1,1),
+                         (char)frame_8.local_8 * '\x02' + (char)local_10);
       poVar1 = object_by_id
                [(short)(&game_state.cells[0].first_object)
                        [((local_e & 0xfe) * 2 | local_e & 0xfe00) * 2]];

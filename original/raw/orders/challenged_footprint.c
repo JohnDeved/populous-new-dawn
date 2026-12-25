@@ -18,9 +18,7 @@ char challenged_footprint(T_person *person,byte param_2)
   char local_327;
   char local_326;
   char cStack_325;
-  undefined2 uStack_324;
-  undefined2 uStack_322;
-  uint local_320 [200];
+  struct __attribute__((packed)) { undefined2 uStack_324; undefined2 uStack_322; uint local_320[200]; } frame_324;
 
   local_327 = '\0';
   if (person->class == 2) {
@@ -39,9 +37,9 @@ char challenged_footprint(T_person *person,byte param_2)
     uVar5 = (uint)(byte)person->immediate_order;
   }
   iVar7 = 0;
-  footprint_cells(uVar5,uVar6,local_320,&uStack_324);
-  if (0 < CONCAT22(uStack_322,uStack_324)) {
-    puVar8 = local_320;
+  footprint_cells(uVar5,uVar6,frame_324.local_320,&frame_324.uStack_324);
+  if (0 < CONCAT22(frame_324.uStack_322,frame_324.uStack_324)) {
+    puVar8 = frame_324.local_320;
     do {
       if (local_327 != '\0') {
         return local_327;
@@ -65,7 +63,7 @@ char challenged_footprint(T_person *person,byte param_2)
       }
       puVar8 = puVar8 + 2;
       iVar7 = iVar7 + 1;
-    } while (iVar7 < CONCAT22(uStack_322,uStack_324));
+    } while (iVar7 < CONCAT22(frame_324.uStack_322,frame_324.uStack_324));
   }
   return local_327;
 }

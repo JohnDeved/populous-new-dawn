@@ -15,8 +15,7 @@ int missing_wood(T_building *building,uint *param_2,int *param_3,int *param_4,by
   T_object *poVar7;
   uint uVar8;
   int iVar9;
-  ushort local_4;
-  ushort local_2;
+  ushort place_4[2];
 
   uVar8 = 0;
   iVar9 = 0;
@@ -52,18 +51,18 @@ int missing_wood(T_building *building,uint *param_2,int *param_3,int *param_4,by
   iVar9 = (int)(short)building->training_cost;
 LAB_0040b5ec:
   if (building->class == 9) {
-    building_plan_outside_point(building,&local_4);
+    building_plan_outside_point(building,place_4);
   }
   else {
     sVar2 = objs0_mem[(short)building->sprite].shapes
             [(short)((int)((int)(short)building->angle +
                           ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
-    local_4 = building->anchor_x + (ushort)shapes[sVar2].origin_x * -0x100 +
+    place_4[0] = building->anchor_x + (ushort)shapes[sVar2].origin_x * -0x100 +
               shapes[sVar2].outside_x * 0x40;
-    local_2 = building->anchor_y + (ushort)shapes[sVar2].origin_y * -0x100 +
+    place_4[1] = building->anchor_y + (ushort)shapes[sVar2].origin_y * -0x100 +
               shapes[sVar2].outside_y * 0x40;
   }
-  iVar4 = sum_timber_in_cell((T_position *)&local_4);
+  iVar4 = sum_timber_in_cell((T_position *)place_4);
   iVar5 = (uVar8 - iVar9) - iVar4;
   if (iVar5 < 0) {
     iVar5 = 0;

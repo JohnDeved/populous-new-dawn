@@ -36,15 +36,7 @@ void step_swarm(T_object *object)
   byte bStack_3e;
   byte bStack_3d;
   undefined2 local_3c;
-  undefined4 local_28;
-  uint local_24;
-  uint local_20;
-  uint local_1c;
-  uint local_18;
-  uint local_14;
-  int local_10;
-  int local_c;
-  T_position local_8;
+  struct __attribute__((packed)) { undefined4 local_28; uint local_24; uint local_20; uint local_1c; uint local_18; uint local_14; int local_10; int local_c; T_position local_8; } frame_28;
 
   if ((object->flags4 & 0x10) == 0) {
     play_sound(object,0xa4,0x40);
@@ -64,21 +56,21 @@ void step_swarm(T_object *object)
       if (sVar13 == 0) {
         uVar17 = game_state.random * 0x24a1 + 0x24df;
         uVar21 = uVar17 >> 0xd;
-        local_1c = uVar21 | uVar17 * 0x80000;
-        game_state.random = local_1c;
+        frame_28.local_1c = uVar21 | uVar17 * 0x80000;
+        game_state.random = frame_28.local_1c;
         *(ushort *)&object->field_0x70 = (ushort)uVar21 & 0x1f;
         uVar21 = game_state.random * 0x24a1 + 0x24df;
         uVar21 = uVar21 >> 0xd | uVar21 * 0x80000;
         game_state.random = uVar21;
-        local_20 = uVar21;
+        frame_28.local_20 = uVar21;
         goto LAB_005102d4;
       }
     }
     else {
       uVar17 = game_state.random * 0x24a1 + 0x24df;
       uVar21 = uVar17 >> 0xd;
-      local_14 = uVar21 | uVar17 * 0x80000;
-      game_state.random = local_14;
+      frame_28.local_14 = uVar21 | uVar17 * 0x80000;
+      game_state.random = frame_28.local_14;
       *(ushort *)&object->field_0x70 = (ushort)uVar21 & 0x1f;
       uVar21 = game_state.random * 0x24a1 + 0x24df;
       uVar5 = uVar21 >> 0xd;
@@ -91,7 +83,7 @@ void step_swarm(T_object *object)
       if (0x7fff < uVar17) {
         uVar17 = uVar17 - 0x10000;
       }
-      local_18 = game_state.random;
+      frame_28.local_18 = game_state.random;
       sVar13 = calc_angle(uVar21,-uVar17);
       uVar21 = (uint)(ushort)((sVar13 + ((ushort)uVar5 & 0x7f)) - 0x40);
 LAB_005102d4:
@@ -99,14 +91,14 @@ LAB_005102d4:
       object->turn_x = (ushort)uVar21 & 0x7ff;
     }
     if ((object->field_0x6c & 0x3f) == 0) {
-      local_10 = 1;
+      frame_28.local_10 = 1;
       bVar8 = (byte)((ushort)*(undefined2 *)puVar1 >> 8);
       bStack_3e = bVar8 & 0xfe;
       iVar19 = 0;
       bVar9 = (byte)((ushort)*(undefined2 *)&object->field_0x77 >> 8);
       bStack_3d = bVar9 & 0xfe;
 LAB_00510312:
-      if (local_10 != 0) {
+      if (frame_28.local_10 != 0) {
         uVar12 = spiral_cell(CONCAT22(local_3c,CONCAT11(bVar9,bVar8)) & 0xfffffefe,iVar19,0);
         for (poVar16 = object_by_id
                        [(short)(&game_state.cells[0].first_object)
@@ -146,10 +138,10 @@ LAB_00510312:
         object->field_0x8d = 1;
         break;
       case 1:
-        building_outside_point(object_00,(short *)&local_28);
+        building_outside_point(object_00,(short *)&frame_28.local_28);
         object->field_0x8d = 2;
-        object->goal_x = (undefined2)local_28;
-        object->goal_y = PART(local_28,2,2);
+        object->goal_x = (undefined2)frame_28.local_28;
+        object->goal_y = PART(frame_28.local_28,2,2);
         uVar21 = object->flags2;
         object->flags2 = uVar21 | 0x1000;
         object->flags2 = uVar21 & 0xffffff7f | 0x1000;
@@ -164,7 +156,7 @@ LAB_00510312:
         }
         break;
       case 3:
-        building_inside_point(object_00,(short *)&local_28);
+        building_inside_point(object_00,(short *)&frame_28.local_28);
         poVar16 = object_by_id[*(ushort *)&object->field_0x6e];
         if (object_by_id[0] < poVar16) {
           do {
@@ -172,8 +164,8 @@ LAB_00510312:
             uVar12 = object->goal_y;
             poVar16->waypoint_x = object->goal_x;
             poVar16->waypoint_y = uVar12;
-            poVar16->goal_x = (undefined2)local_28;
-            poVar16->goal_y = PART(local_28,2,2);
+            poVar16->goal_x = (undefined2)frame_28.local_28;
+            poVar16->goal_y = PART(frame_28.local_28,2,2);
             poVar16 = object_by_id[*(ushort *)&poVar16->field_0x6e];
           } while (object_by_id[0] < poVar16);
         }
@@ -195,7 +187,7 @@ LAB_00510312:
         break;
       case 5:
         if (object_00->inside != 0) {
-          local_c = 6;
+          frame_28.local_c = 6;
           puVar18 = object_00->occupants;
           do {
             ppVar20 = (T_person *)0x0;
@@ -223,8 +215,8 @@ LAB_00510312:
               }
             }
             puVar18 = puVar18 + 1;
-            local_c = local_c + -1;
-          } while (local_c != 0);
+            frame_28.local_c = frame_28.local_c + -1;
+          } while (frame_28.local_c != 0);
         }
         object->field_0x8d = 6;
         *(undefined2 *)&object->field_0x70 = 4;
@@ -364,11 +356,11 @@ switchD_0051014f_default:
     else {
       uVar12 = object->turn_x;
     }
-    local_8.height = object->height;
-    local_8.x = object->x;
-    local_8.y = object->y;
-    move_by_angle(&local_8,uVar12,object->speed);
-    move_object(object,&local_8);
+    frame_28.local_8.height = object->height;
+    frame_28.local_8.x = object->x;
+    frame_28.local_8.y = object->y;
+    move_by_angle(&frame_28.local_8,uVar12,object->speed);
+    move_object(object,&frame_28.local_8);
     iVar19 = calc_point_height(object->x,object->y);
     object->height = (short)iVar19;
     object->flags4 = object->flags4 & 0xfffffbff;
@@ -436,9 +428,9 @@ LAB_005103aa:
   uVar21 = game_state.random * 0x24a1 + 0x24df;
   game_state.random = uVar21 >> 0xd | uVar21 * 0x80000;
   uVar21 = game_state.random % 10;
-  local_24 = game_state.random;
+  frame_28.local_24 = game_state.random;
 LAB_005103f7:
-  local_10 = 0;
+  frame_28.local_10 = 0;
   *(ushort *)(&object->field_0x79 + uVar21 * 2) = uVar12;
   object->substate = 2;
   object->field_0x8d = 0;

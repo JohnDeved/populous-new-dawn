@@ -38,13 +38,7 @@ void advance_route(T_person *person)
   byte local_1f;
   char local_1e;
   char local_1d;
-  undefined4 local_1c;
-  undefined4 local_18;
-  undefined4 local_14;
-  undefined4 local_10;
-  int local_c;
-  undefined2 local_8;
-  short local_6;
+  struct __attribute__((packed)) { undefined4 local_1c; undefined4 local_18; undefined4 local_14; undefined4 local_10; int local_c; undefined2 local_8; short local_6; } frame_1c;
 
   poVar23 = (T_object *)0x0;
   if (person->route == 0) {
@@ -66,7 +60,7 @@ void advance_route(T_person *person)
   iVar15 = (int)person->route;
   iVar24 = (int)(char)person->route_step;
   iVar16 = iVar15 * 0x6d;
-  local_c = iVar16 + 0x955c35;
+  frame_1c.local_c = iVar16 + 0x955c35;
   bVar25 = game_state.routes[iVar15].point_count == 0;
   if (bVar25) {
     prVar10 = game_state.routes + iVar15;
@@ -76,12 +70,12 @@ void advance_route(T_person *person)
     PART(iVar21,3,1) = prVar10->field_0x7;
   }
   else {
-    iVar21 = *(int *)(local_c + iVar24 * 4);
+    iVar21 = *(int *)(frame_1c.local_c + iVar24 * 4);
   }
   uVar20 = (uint)game_state.routes[iVar15].point_count;
-  PART(local_1c,2,1) = (char)((uint)iVar21 >> 0x10);
+  PART(frame_1c.local_1c,2,1) = (char)((uint)iVar21 >> 0x10);
   if (iVar24 < (int)(uVar20 - 1)) {
-    cVar12 = '\x02' - (PART(local_1c,2,1) == '\0');
+    cVar12 = '\x02' - (PART(frame_1c.local_1c,2,1) == '\0');
     if (iVar24 + 1 < (int)uVar20) {
       local_1e = '\x02' - (*(char *)(iVar16 + 0x955c3b + iVar24 * 4) == '\0');
     }
@@ -96,10 +90,10 @@ void advance_route(T_person *person)
     bVar7 = true;
     cVar12 = '\x03';
     if ((game_state.routes[iVar15].flags & 2) == 0) {
-      cVar12 = '\x02' - (PART(local_1c,2,1) == '\0');
+      cVar12 = '\x02' - (PART(frame_1c.local_1c,2,1) == '\0');
     }
   }
-  local_1c = iVar21;
+  frame_1c.local_1c = iVar21;
   if (!bVar5) {
     if (cVar12 != '\x01') {
       if (cVar12 == '\x02') {
@@ -111,7 +105,7 @@ void advance_route(T_person *person)
       }
       goto LAB_004eaf51;
     }
-    local_1c = 0xe0;
+    frame_1c.local_1c = 0xe0;
     if (local_1e == '\x02') {
       local_1f = 1;
       local_1d = '\x02';
@@ -124,50 +118,50 @@ void advance_route(T_person *person)
       bVar6 = true;
     }
     else {
-      if ((cVar12 != '\x02') || (local_1c = 0xe0, local_1e == '\x02')) goto LAB_004eaf59;
+      if ((cVar12 != '\x02') || (frame_1c.local_1c = 0xe0, local_1e == '\x02')) goto LAB_004eaf59;
       bVar4 = true;
     }
 LAB_004eaf51:
-    local_1c = 0x240;
+    frame_1c.local_1c = 0x240;
   }
 LAB_004eaf59:
   if (bVar25) {
     PART(uVar14,0,1) = game_state.routes[iVar15].from_x;
     PART(uVar14,1,1) = game_state.routes[iVar15].from_y;
-    local_18 = uVar14 & 0xfffffffe;
-    uVar14 = (ushort)local_18;
-    bVar17 = (byte)(local_18 >> 8);
+    frame_1c.local_18 = uVar14 & 0xfffffffe;
+    uVar14 = (ushort)frame_1c.local_18;
+    bVar17 = (byte)(frame_1c.local_18 >> 8);
   }
   else {
-    local_18 = *(ushort *)(local_c + ((uint)local_1f + iVar24) * 4) & 0xfffffffe;
-    uVar14 = (ushort)local_18;
-    bVar17 = (byte)(local_18 >> 8);
+    frame_1c.local_18 = *(ushort *)(frame_1c.local_c + ((uint)local_1f + iVar24) * 4) & 0xfffffffe;
+    uVar14 = (ushort)frame_1c.local_18;
+    bVar17 = (byte)(frame_1c.local_18 >> 8);
   }
   uVar14 = ((uVar14 & 0xff) + 1) * 0x100;
   uVar13 = ((bVar17 & 0xfe) + 1) * 0x100;
-  local_14 = CONCAT22(uVar13,uVar14);
+  frame_1c.local_14 = CONCAT22(uVar13,uVar14);
   if (poVar23 == (T_object *)0x0) {
-    PART(local_18,0,2) = person->x;
-    PART(local_18,2,2) = person->y;
+    PART(frame_1c.local_18,0,2) = person->x;
+    PART(frame_1c.local_18,2,2) = person->y;
   }
   else {
-    PART(local_18,0,2) = poVar23->x;
-    PART(local_18,2,2) = poVar23->y;
+    PART(frame_1c.local_18,0,2) = poVar23->x;
+    PART(frame_1c.local_18,2,2) = poVar23->y;
     uVar20 = *(uint *)&poVar23->field_0x92;
     *(uint *)&poVar23->field_0x92 = uVar20 & 0xfffffffe;
     *(uint *)&poVar23->field_0x92 = uVar20 & 0xfffffefe;
     uVar14 = (uVar14 & 0xfe00) + 0x100;
     uVar13 = (uVar13 & 0xfe00) + 0x100;
-    local_14 = CONCAT22(uVar13,uVar14);
+    frame_1c.local_14 = CONCAT22(uVar13,uVar14);
     if (bVar4) {
-      uVar20 = (int)(short)local_18 - (int)(short)uVar14 >> 0x1f;
-      iVar16 = ((int)(short)local_18 - (int)(short)uVar14 ^ uVar20) - uVar20;
+      uVar20 = (int)(short)frame_1c.local_18 - (int)(short)uVar14 >> 0x1f;
+      iVar16 = ((int)(short)frame_1c.local_18 - (int)(short)uVar14 ^ uVar20) - uVar20;
       if (0x7fff < iVar16) {
         iVar16 = 0xffff - iVar16;
       }
       if (iVar16 < 0x281) {
-        uVar20 = (int)PART(local_18,2,2) - (int)(short)uVar13 >> 0x1f;
-        iVar16 = ((int)PART(local_18,2,2) - (int)(short)uVar13 ^ uVar20) - uVar20;
+        uVar20 = (int)PART(frame_1c.local_18,2,2) - (int)(short)uVar13 >> 0x1f;
+        iVar16 = ((int)PART(frame_1c.local_18,2,2) - (int)(short)uVar13 ^ uVar20) - uVar20;
         if (0x7fff < iVar16) {
           iVar16 = 0xffff - iVar16;
         }
@@ -176,21 +170,21 @@ LAB_004eaf59:
           poVar23->turn_y = uVar13;
           uVar20 = *(uint *)&poVar23->field_0x92;
           *(uint *)&poVar23->field_0x92 = uVar20 | 1;
-          if ((((uVar14 ^ (short)local_18) & 0xfe00) == 0) &&
-             (((uVar13 ^ PART(local_18,2,2)) & 0xfe00) == 0)) {
+          if ((((uVar14 ^ (short)frame_1c.local_18) & 0xfe00) == 0) &&
+             (((uVar13 ^ PART(frame_1c.local_18,2,2)) & 0xfe00) == 0)) {
             *(uint *)&poVar23->field_0x92 = uVar20 | 0x101;
           }
         }
       }
     }
   }
-  uVar20 = (int)(short)local_18 - (int)(short)local_14 >> 0x1f;
-  iVar16 = ((int)(short)local_18 - (int)(short)local_14 ^ uVar20) - uVar20;
+  uVar20 = (int)(short)frame_1c.local_18 - (int)(short)frame_1c.local_14 >> 0x1f;
+  iVar16 = ((int)(short)frame_1c.local_18 - (int)(short)frame_1c.local_14 ^ uVar20) - uVar20;
   if (0x7fff < iVar16) {
     iVar16 = 0xffff - iVar16;
   }
-  iVar21 = local_1c + 1;
-  local_1c = iVar21;
+  iVar21 = frame_1c.local_1c + 1;
+  frame_1c.local_1c = iVar21;
   if (iVar21 <= iVar16) {
 LAB_004eb8b4:
     if (!bVar5) {
@@ -201,10 +195,10 @@ LAB_004eb8b4:
       }
     }
     else if (((bVar4) && ((person->counter & 3) == 0)) &&
-            (cVar12 = vehicle_can_float(poVar23,&local_14), cVar12 == '\0')) {
-      if ((bVar7) && (cVar12 = find_boat_landing(poVar23,&local_14,&local_1c), cVar12 != '\0')) {
-        person->goal_x = (ushort)local_1c;
-        person->goal_y = PART(local_1c,2,2);
+            (cVar12 = vehicle_can_float(poVar23,&frame_1c.local_14), cVar12 == '\0')) {
+      if ((bVar7) && (cVar12 = find_boat_landing(poVar23,&frame_1c.local_14,&frame_1c.local_1c), cVar12 != '\0')) {
+        person->goal_x = (ushort)frame_1c.local_1c;
+        person->goal_y = PART(frame_1c.local_1c,2,2);
       }
       iVar16 = (int)unit_type_array_vehicle[poVar23->model].seats;
       if (0 < iVar16) {
@@ -225,18 +219,18 @@ LAB_004eb8b4:
     }
     return;
   }
-  uVar20 = (int)PART(local_18,2,2) - (int)PART(local_14,2,2) >> 0x1f;
-  iVar16 = ((int)PART(local_18,2,2) - (int)PART(local_14,2,2) ^ uVar20) - uVar20;
+  uVar20 = (int)PART(frame_1c.local_18,2,2) - (int)PART(frame_1c.local_14,2,2) >> 0x1f;
+  iVar16 = ((int)PART(frame_1c.local_18,2,2) - (int)PART(frame_1c.local_14,2,2) ^ uVar20) - uVar20;
   if (0x7fff < iVar16) {
     iVar16 = 0xffff - iVar16;
   }
   if (iVar21 <= iVar16) goto LAB_004eb8b4;
   bVar4 = (int)(game_state.routes[iVar15].point_count - 1) <= (int)((uint)local_1f + iVar24);
-  local_18 = CONCAT31(((B3 *)((uint8_t *)&(local_18) + 1))->v,bVar4);
-  PART(local_1c,2,2) = (undefined2)((uint)iVar21 >> 0x10);
+  frame_1c.local_18 = CONCAT31(((B3 *)((uint8_t *)&(frame_1c.local_18) + 1))->v,bVar4);
+  PART(frame_1c.local_1c,2,2) = (undefined2)((uint)iVar21 >> 0x10);
   if (local_1d != '\0') {
-    PART(local_1c,0,2) = CONCAT11((char)((uint)local_14 >> 0x18),(char)((uint)local_14 >> 8));
-    iVar16 = (((ushort)local_1c & 0xfe) * 2 | (ushort)local_1c & 0xfe00) * 4 + 0x8a03e4;
+    PART(frame_1c.local_1c,0,2) = CONCAT11((char)((uint)frame_1c.local_14 >> 0x18),(char)((uint)frame_1c.local_14 >> 8));
+    iVar16 = (((ushort)frame_1c.local_1c & 0xfe) * 2 | (ushort)frame_1c.local_1c & 0xfe00) * 4 + 0x8a03e4;
     if (local_1d == '\x02') {
       vehicle = (T_vehicle *)boarding_boat((T_object *)person,iVar16);
     }
@@ -250,17 +244,17 @@ LAB_004eb8b4:
     if ((uVar20 & 0x80000000) != 0) {
       return;
     }
-    if ((char)local_18 == '\0') {
+    if ((char)frame_1c.local_18 == '\0') {
       bVar17 = person->route_step;
       person->route_step = bVar17 + 1;
       if (local_1f != 0) {
         person->route_step = bVar17 + 2;
       }
-      PART(local_8,1,1) = game_state.routes[person->route].points[(char)person->route_step].y & 0xfe;
+      PART(frame_1c.local_8,1,1) = game_state.routes[person->route].points[(char)person->route_step].y & 0xfe;
       person->waypoint_x =
            ((*(byte *)(person->route * 0x6d + 0x955c35 + (char)person->route_step * 4) & 0xfe) + 1)
            * 0x100;
-      person->waypoint_y = (PART(local_8,1,1) + 1) * 0x100;
+      person->waypoint_y = (PART(frame_1c.local_8,1,1) + 1) * 0x100;
       uVar14 = person->waypoint_y;
       person->turn_x = person->waypoint_x;
       person->turn_y = uVar14;
@@ -269,8 +263,8 @@ LAB_004eb8b4:
       return;
     }
     if ((local_1d != '\x03') &&
-       ((*(char *)((int)&person->goal_x + 1) != PART(local_14,1,1) ||
-        (*(char *)((int)&person->goal_y + 1) != PART(local_14,3,1))))) {
+       ((*(char *)((int)&person->goal_x + 1) != PART(frame_1c.local_14,1,1) ||
+        (*(char *)((int)&person->goal_y + 1) != PART(frame_1c.local_14,3,1))))) {
       person->flags2 = uVar20 | 0x80000000;
       return;
     }
@@ -293,32 +287,32 @@ LAB_004eb8b4:
   }
   if (bVar6) {
     person->route_step = person->route_step + 1;
-    puVar1 = (undefined2 *)(local_c + iVar24 * 4);
+    puVar1 = (undefined2 *)(frame_1c.local_c + iVar24 * 4);
     if (local_1e == '\x01') {
       uVar8 = puVar1[2];
-      local_1c = CONCAT22(PART(local_1c,2,2),uVar8);
-      uVar11 = local_1c;
-      PART(local_1c,0,1) = (byte)uVar8;
-      ((B3 *)((uint8_t *)&(local_1c) + 1))->v = SUB43(uVar11,1);
-      local_1c = CONCAT31(((B3 *)((uint8_t *)&(local_1c) + 1))->v,(byte)local_1c) & 0xfffffefe;
+      frame_1c.local_1c = CONCAT22(PART(frame_1c.local_1c,2,2),uVar8);
+      uVar11 = frame_1c.local_1c;
+      PART(frame_1c.local_1c,0,1) = (byte)uVar8;
+      ((B3 *)((uint8_t *)&(frame_1c.local_1c) + 1))->v = SUB43(uVar11,1);
+      frame_1c.local_1c = CONCAT31(((B3 *)((uint8_t *)&(frame_1c.local_1c) + 1))->v,(byte)frame_1c.local_1c) & 0xfffffefe;
     }
     else {
       uVar8 = *puVar1;
-      local_1c = CONCAT22(PART(local_1c,2,2),uVar8);
-      uVar11 = local_1c;
-      PART(local_1c,0,1) = (byte)uVar8;
-      ((B3 *)((uint8_t *)&(local_1c) + 1))->v = SUB43(uVar11,1);
-      local_1c = CONCAT31(((B3 *)((uint8_t *)&(local_1c) + 1))->v,(byte)local_1c) & 0xfffffefe;
+      frame_1c.local_1c = CONCAT22(PART(frame_1c.local_1c,2,2),uVar8);
+      uVar11 = frame_1c.local_1c;
+      PART(frame_1c.local_1c,0,1) = (byte)uVar8;
+      ((B3 *)((uint8_t *)&(frame_1c.local_1c) + 1))->v = SUB43(uVar11,1);
+      frame_1c.local_1c = CONCAT31(((B3 *)((uint8_t *)&(frame_1c.local_1c) + 1))->v,(byte)frame_1c.local_1c) & 0xfffffefe;
     }
-    local_8 = ((byte)local_1c + 1) * 0x100;
-    local_6 = (PART(local_1c,1,1) + 1) * 0x100;
-    local_10 = CONCAT22(local_6,local_8);
-    cVar12 = standing_collision(&local_8,'\x01');
+    frame_1c.local_8 = ((byte)frame_1c.local_1c + 1) * 0x100;
+    frame_1c.local_6 = (PART(frame_1c.local_1c,1,1) + 1) * 0x100;
+    frame_1c.local_10 = CONCAT22(frame_1c.local_6,frame_1c.local_8);
+    cVar12 = standing_collision(&frame_1c.local_8,'\x01');
     if (cVar12 != '\0') {
-      find_vehicle_exit(poVar23,(ushort *)&local_10);
+      find_vehicle_exit(poVar23,(ushort *)&frame_1c.local_10);
     }
-    person->waypoint_x = (undefined2)local_10;
-    person->waypoint_y = PART(local_10,2,2);
+    person->waypoint_x = (undefined2)frame_1c.local_10;
+    person->waypoint_y = PART(frame_1c.local_10,2,2);
     sVar18 = person->route;
     iVar16 = (int)unit_type_array_vehicle[poVar23->model].seats;
     if (0 < iVar16) {
@@ -379,7 +373,7 @@ LAB_004eb8b4:
       return;
     }
     do {
-      local_1c = local_1c & 0xffffff00;
+      frame_1c.local_1c = frame_1c.local_1c & 0xffffff00;
       iVar16 = (int)unit_type_array_vehicle[poVar23->model].seats;
       if (0 < iVar16) {
         puVar19 = (ushort *)&poVar23->field_0x7a;
@@ -391,8 +385,8 @@ LAB_004eb8b4:
           }
           if (poVar22 != (T_object *)0x0) {
             if (poVar22->route == person->route) {
-              local_1c = CONCAT31(((B3 *)((uint8_t *)&(local_1c) + 1))->v,1);
-              launch_vehicle_person(poVar23,poVar22,&local_10);
+              frame_1c.local_1c = CONCAT31(((B3 *)((uint8_t *)&(frame_1c.local_1c) + 1))->v,1);
+              launch_vehicle_person(poVar23,poVar22,&frame_1c.local_10);
             }
             else {
               poVar22->flags2 = poVar22->flags2 | 0x80000000;
@@ -402,22 +396,22 @@ LAB_004eb8b4:
           iVar16 = iVar16 + -1;
         } while (iVar16 != 0);
       }
-    } while ((byte)local_1c != '\0');
+    } while ((byte)frame_1c.local_1c != '\0');
     return;
   }
   if (bVar4) {
     if (poVar23 == (T_object *)0x0) {
 LAB_004eb238:
-      PART(local_1c,0,2) = CONCAT11((char)(person->goal_y >> 8),(char)(person->goal_x >> 8));
+      PART(frame_1c.local_1c,0,2) = CONCAT11((char)(person->goal_y >> 8),(char)(person->goal_x >> 8));
     }
     else {
-      PART(local_18,0,1) = '\x01';
-      cVar12 = vehicle_can_float(poVar23,&local_14);
+      PART(frame_1c.local_18,0,1) = '\x01';
+      cVar12 = vehicle_can_float(poVar23,&frame_1c.local_14);
       if (cVar12 == '\0') {
-        PART(local_18,0,1) = '\0';
-        if ((bVar7) && (cVar12 = find_boat_landing(poVar23,&local_14,&local_1c), cVar12 != '\0')) {
-          person->goal_x = (ushort)local_1c;
-          person->goal_y = PART(local_1c,2,2);
+        PART(frame_1c.local_18,0,1) = '\0';
+        if ((bVar7) && (cVar12 = find_boat_landing(poVar23,&frame_1c.local_14,&frame_1c.local_1c), cVar12 != '\0')) {
+          person->goal_x = (ushort)frame_1c.local_1c;
+          person->goal_y = PART(frame_1c.local_1c,2,2);
         }
         iVar16 = (int)unit_type_array_vehicle[poVar23->model].seats;
         if (0 < iVar16) {
@@ -436,15 +430,15 @@ LAB_004eb238:
           } while (iVar16 != 0);
         }
       }
-      if ((char)local_18 == '\0') goto LAB_004eb373;
+      if ((char)frame_1c.local_18 == '\0') goto LAB_004eb373;
       if (poVar23 == (T_object *)0x0) goto LAB_004eb238;
       bVar9 = true;
-      PART(local_1c,0,2) =
-           (ushort)*(undefined4 *)(local_c + -4 + (uint)game_state.routes[iVar15].point_count * 4);
+      PART(frame_1c.local_1c,0,2) =
+           (ushort)*(undefined4 *)(frame_1c.local_c + -4 + (uint)game_state.routes[iVar15].point_count * 4);
     }
-    PART(local_1c,0,2) = (ushort)local_1c & 0xfefe;
-    if ((((byte)((uint)local_14 >> 8) & 0xfe) != (byte)local_1c) ||
-       (PART(local_1c,1,1) != ((byte)((uint)local_14 >> 0x18) & 0xfe))) {
+    PART(frame_1c.local_1c,0,2) = (ushort)frame_1c.local_1c & 0xfefe;
+    if ((((byte)((uint)frame_1c.local_14 >> 8) & 0xfe) != (byte)frame_1c.local_1c) ||
+       (PART(frame_1c.local_1c,1,1) != ((byte)((uint)frame_1c.local_14 >> 0x18) & 0xfe))) {
       person->flags2 = person->flags2 | 0x80000000;
       goto LAB_004eb373;
     }
@@ -461,15 +455,15 @@ LAB_004eb238:
       }
     }
     if (bVar9) {
-      person->goal_x = (short)local_14;
-      person->goal_y = PART(local_14,2,2);
+      person->goal_x = (short)frame_1c.local_14;
+      person->goal_y = PART(frame_1c.local_14,2,2);
     }
     else {
-      PART(local_14,0,2) = person->goal_x;
-      PART(local_14,2,2) = person->goal_y;
+      PART(frame_1c.local_14,0,2) = person->goal_x;
+      PART(frame_1c.local_14,2,2) = person->goal_y;
     }
-    person->waypoint_x = (short)local_14;
-    person->waypoint_y = (short)((uint)local_14 >> 0x10);
+    person->waypoint_x = (short)frame_1c.local_14;
+    person->waypoint_y = (short)((uint)frame_1c.local_14 >> 0x10);
     uVar14 = person->waypoint_y;
     person->turn_x = person->waypoint_x;
     person->turn_y = uVar14;
@@ -477,13 +471,13 @@ LAB_004eb238:
   else {
     bVar17 = person->route_step + 1;
     person->route_step = bVar17;
-    local_1c = CONCAT11(game_state.routes[person->route].points[(char)bVar17].y,
+    frame_1c.local_1c = CONCAT11(game_state.routes[person->route].points[(char)bVar17].y,
                         *(undefined1 *)(person->route * 0x6d + 0x955c35 + (char)bVar17 * 4)) &
                0xfffffffe;
-    uVar14 = (ushort)local_1c;
-    PART(local_1c,1,1) = (byte)(local_1c >> 8) & 0xfe;
+    uVar14 = (ushort)frame_1c.local_1c;
+    PART(frame_1c.local_1c,1,1) = (byte)(frame_1c.local_1c >> 8) & 0xfe;
     person->waypoint_x = ((uVar14 & 0xff) + 1) * 0x100;
-    person->waypoint_y = (PART(local_1c,1,1) + 1) * 0x100;
+    person->waypoint_y = (PART(frame_1c.local_1c,1,1) + 1) * 0x100;
     uVar14 = person->waypoint_y;
     person->turn_x = person->waypoint_x;
     person->turn_y = uVar14;

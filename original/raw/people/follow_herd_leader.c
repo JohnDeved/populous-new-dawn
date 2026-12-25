@@ -13,9 +13,7 @@ char follow_herd_leader(T_object *object)
   T_object *poVar5;
   uint uVar6;
   uint uVar7;
-  short local_8;
-  short local_6;
-  ushort local_4 [2];
+  struct __attribute__((packed)) { short local_8; short local_6; ushort local_4[2]; } frame_8;
 
   if (((object->model == 1) && (*(short *)&object->field_0x8a < 1)) &&
      (cVar2 = find_creature_food(object,0), cVar2 != '\0')) {
@@ -36,10 +34,10 @@ char follow_herd_leader(T_object *object)
       if ((object->counter & 0xf) == 0) {
         *(uint *)&object->field_0x7e = *(uint *)&object->field_0x7e | 0x800;
         cVar2 = reserve_creature_water
-                          (&object->x,local_4,object->angle,
+                          (&object->x,frame_8.local_4,object->angle,
                            unit_type_creature_ARRAY_005a7848[object->model].field_0x17,object);
         if (cVar2 != '\0') {
-          set_planned_person_destination(object,local_4);
+          set_planned_person_destination(object,frame_8.local_4);
           *(uint *)&object->field_0x7e = *(uint *)&object->field_0x7e & 0xfffff7ff;
           return '\x03';
         }
@@ -124,12 +122,12 @@ char follow_herd_leader(T_object *object)
       }
       uVar7 = game_state.random * 0x24a1 + 0x24df;
       uVar6 = uVar7 >> 0xd;
-      local_8 = ((ushort)uVar6 & 0x7ff) + poVar5->x + -0x400;
+      frame_8.local_8 = ((ushort)uVar6 & 0x7ff) + poVar5->x + -0x400;
       uVar7 = (uVar6 | uVar7 * 0x80000) * 0x24a1 + 0x24df;
       uVar6 = uVar7 >> 0xd;
       game_state.random = uVar6 | uVar7 * 0x80000;
-      local_6 = ((ushort)uVar6 & 0x7ff) + poVar5->y + -0x400;
-      set_planned_person_destination(object,&local_8);
+      frame_8.local_6 = ((ushort)uVar6 & 0x7ff) + poVar5->y + -0x400;
+      set_planned_person_destination(object,&frame_8.local_8);
       return '\0';
     }
   }

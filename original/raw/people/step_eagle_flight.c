@@ -22,9 +22,7 @@ void step_eagle_flight(T_object *object)
   uint uVar12;
   int iVar13;
   int iVar14;
-  byte local_1a;
-  byte local_19;
-  T_position local_18;
+  struct __attribute__((packed)) { byte local_1a; byte local_19; T_position local_18; } frame_1a;
   int local_10;
   int local_c;
   int local_8;
@@ -95,34 +93,34 @@ LAB_0044896b:
   }
   uVar1 = object->x;
   uVar4 = object->y;
-  local_18.height = object->height;
-  local_18.x = uVar1;
-  local_18.y = uVar4;
-  move_by_angle(&local_18,object->heading,object->speed);
-  move_object(object,&local_18);
+  frame_1a.local_18.height = object->height;
+  frame_1a.local_18.x = uVar1;
+  frame_1a.local_18.y = uVar4;
+  move_by_angle(&frame_1a.local_18,object->heading,object->speed);
+  move_object(object,&frame_1a.local_18);
   cell_top_height(object->x,object->y);
   if (local_8 == 0) {
-    local_18.height = object->height;
-    local_19 = 0x20;
+    frame_1a.local_18.height = object->height;
+    frame_1a.local_19 = 0x20;
     uVar2 = object->x;
     uVar5 = object->y;
     sVar8 = object->speed << 5;
     uVar7 = object->angle;
-    local_18.x = uVar2;
-    local_18.y = uVar5;
+    frame_1a.local_18.x = uVar2;
+    frame_1a.local_18.y = uVar5;
   }
   else {
-    local_18.height = object->height;
-    local_19 = 1;
+    frame_1a.local_18.height = object->height;
+    frame_1a.local_19 = 1;
     uVar3 = object->x;
     uVar6 = object->y;
     sVar8 = object->speed;
     uVar7 = movement_types[object->physics].turn_rate + object->angle & 0x7ff;
-    local_18.x = uVar3;
-    local_18.y = uVar6;
+    frame_1a.local_18.x = uVar3;
+    frame_1a.local_18.y = uVar6;
   }
-  move_by_angle(&local_18,uVar7,sVar8);
-  sVar8 = average_top_height(local_18.x,local_18.y);
+  move_by_angle(&frame_1a.local_18,uVar7,sVar8);
+  sVar8 = average_top_height(frame_1a.local_18.x,frame_1a.local_18.y);
   iVar13 = (-(uint)((uVar11 & 0x20000) == 0) & 0x32) + (int)sVar8;
   iVar14 = (int)*(short *)&object->field_0x95;
   sVar8 = object->height;
@@ -141,7 +139,7 @@ LAB_0044896b:
   }
   if (local_10 < iVar14) {
     if (object->field_0x98 == '\0') {
-      uVar11 = (iVar14 - local_10) / (int)(uint)local_19;
+      uVar11 = (iVar14 - local_10) / (int)(uint)frame_1a.local_19;
       object->field_0x98 = (char)uVar11;
       if ((int)(uVar11 & 0xff) < (int)local_4) {
         object->field_0x98 = (undefined1)local_4;
@@ -198,8 +196,8 @@ LAB_0044896b:
     }
   }
 LAB_00448bfc:
-  sVar8 = point_top_height(object->x,object->y,&local_1a);
-  if ((object->height < sVar8) && (local_1a == 0)) {
+  sVar8 = point_top_height(object->x,object->y,&frame_1a.local_1a);
+  if ((object->height < sVar8) && (frame_1a.local_1a == 0)) {
     *(short *)&object->field_0x93 = sVar8 + 400;
     empty_unit_function(object);
     object->state = 0x16;

@@ -22,9 +22,7 @@ void step_vehicle_push(T_object *param_1)
   byte bVar14;
   undefined2 local_26;
   T_position local_10;
-  short local_8;
-  short local_6;
-  short local_4;
+  short frame_8[3];
 
   if ((param_1->flags2 & 0x4000) != 0) {
     return;
@@ -90,10 +88,10 @@ void step_vehicle_push(T_object *param_1)
     if ((uVar2 & 1) != 0) goto LAB_004ec09a;
   }
   if ((param_1->field_0x94 & 4) != 0) {
-    terrain_drift(&local_10,&local_8);
-    *psVar1 = *psVar1 + local_8;
-    param_1->push_height = param_1->push_height + local_6;
-    param_1->push_y = param_1->push_y + local_4;
+    terrain_drift(&local_10,frame_8);
+    *psVar1 = *psVar1 + frame_8[0];
+    param_1->push_height = param_1->push_height + frame_8[1];
+    param_1->push_y = param_1->push_y + frame_8[2];
   }
 LAB_004ec09a:
   sVar10 = movement_types[param_1->physics].x1;

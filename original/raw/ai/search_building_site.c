@@ -23,11 +23,9 @@ undefined4 search_building_site(T_tribe *tribe,ushort *param_2,uint param_3)
   byte bStack_10;
   byte bStack_f;
   undefined2 uStack_e;
-  char local_c;
-  char local_b;
+  struct __attribute__((packed)) { char local_c; char local_b; } frame_c;
   undefined4 local_8;
-  char local_4;
-  char local_3;
+  struct __attribute__((packed)) { char local_4; char local_3; } frame_4;
 
   sVar1 = tribe->index;
   iVar8 = 0;
@@ -45,8 +43,8 @@ undefined4 search_building_site(T_tribe *tribe,ushort *param_2,uint param_3)
       uVar4 = computer_base_cell(tribe);
       bStack_10 = (byte)uVar4;
       bStack_f = (byte)((ushort)uVar4 >> 8);
-      local_4 = (bStack_10 & 0xfe) + 1;
-      local_3 = (bStack_f & 0xfe) + 1;
+      frame_4.local_4 = (bStack_10 & 0xfe) + 1;
+      frame_4.local_3 = (bStack_f & 0xfe) + 1;
       if ((*(char *)((int)param_2 + 9) < '\r') || ('\x0e' < *(char *)((int)param_2 + 9))) {
         iVar9 = 0;
         if ((char)param_2[5] != '\0') {
@@ -66,9 +64,9 @@ undefined4 search_building_site(T_tribe *tribe,ushort *param_2,uint param_3)
                cVar3 != '\0')) {
               bStack_f = (byte)(uVar5 >> 8);
               iVar8 = iVar8 + 1;
-              local_c = (bStack_12 & 0xfe) + 1;
-              local_b = (bStack_f & 0xfe) + 1;
-              sVar6 = build_corrected_route(person,(uint *)&local_4,(uint *)&local_c,0);
+              frame_c.local_c = (bStack_12 & 0xfe) + 1;
+              frame_c.local_b = (bStack_f & 0xfe) + 1;
+              sVar6 = build_corrected_route(person,(uint *)&frame_4.local_4,(uint *)&frame_c.local_c,0);
               if (sVar6 != 0) {
                 apply_plan_to_ground
                           (local_8,*(undefined1 *)((int)param_2 + 9),param_3,
@@ -107,10 +105,10 @@ undefined4 search_building_site(T_tribe *tribe,ushort *param_2,uint param_3)
                                         (int)*(char *)((int)param_2 + 9)), iVar7 == 0)))) {
                   iVar8 = iVar8 + 1;
                   bStack_14 = bStack_12 & 0xfe;
-                  local_c = bStack_14 + 1;
+                  frame_c.local_c = bStack_14 + 1;
                   bStack_13 = bStack_11 & 0xfe;
-                  local_b = bStack_13 + 1;
-                  sVar6 = build_corrected_route(person,(uint *)&local_4,(uint *)&local_c,0);
+                  frame_c.local_b = bStack_13 + 1;
+                  sVar6 = build_corrected_route(person,(uint *)&frame_4.local_4,(uint *)&frame_c.local_c,0);
                   if (sVar6 != 0) {
                     apply_plan_to_ground
                               (local_8,CONCAT31((int3)(char)((ushort)sVar6 >> 8),

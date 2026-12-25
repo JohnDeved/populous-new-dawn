@@ -26,9 +26,7 @@ uint step_patrol_task(T_tribe *param_1,int param_2)
   char local_12;
   char cStack_11;
   undefined2 uStack_10;
-  ushort local_8;
-  ushort uStack_6;
-  undefined2 local_4;
+  ushort frame_8[3];
 
   uVar1 = param_1->tasks[param_2].phase;
   task = param_1->tasks + param_2;
@@ -77,11 +75,11 @@ uint step_patrol_task(T_tribe *param_1,int param_2)
       PART(local_16,3,1) = (byte)((ushort)uVar6 >> 8);
       uVar5 = CONCAT12(PART(local_16,2,1),uVar6);
       local_16 = CONCAT13(PART(local_16,3,1),uVar5) & 0xfefeffff;
-      local_8 = (PART(local_16,2,1) + 1) * 0x100;
-      uStack_6 = (PART(local_16,3,1) + 1) * 0x100;
-      iVar9 = calc_point_height(local_8,uStack_6);
-      local_4 = (undefined2)iVar9;
-      uVar7 = standing_collision(&local_8,'\0');
+      frame_8[0] = (PART(local_16,2,1) + 1) * 0x100;
+      frame_8[1] = (PART(local_16,3,1) + 1) * 0x100;
+      iVar9 = calc_point_height(frame_8[0],frame_8[1]);
+      frame_8[2] = (undefined2)iVar9;
+      uVar7 = standing_collision(frame_8,'\0');
       if ((char)uVar7 == '\0') {
         iVar9 = is_own_territory(param_1,((uVar5 & 0xfe) * 2 | uVar5 & 0xfe00) * 4 + 0x8a03e4);
         uVar7 = 0;

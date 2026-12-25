@@ -24,14 +24,7 @@ uint32_t mark_reincarnation_site(short *param_1,sbyte param_2,char param_3)
   undefined4 *puVar16;
   byte bStack_37f;
   undefined2 local_37e;
-  short local_37c;
-  short local_37a;
-  undefined4 local_378;
-  int local_374;
-  uint local_370;
-  uint local_36c;
-  undefined4 local_368;
-  ushort local_364;
+  struct __attribute__((packed)) { short local_37c; short local_37a; undefined4 local_378; int local_374; uint local_370; uint local_36c; undefined4 local_368; ushort local_364; } frame_37c;
   int local_360;
   ushort local_35c;
   int local_358;
@@ -48,26 +41,25 @@ uint32_t mark_reincarnation_site(short *param_1,sbyte param_2,char param_3)
   ushort local_32c;
   int local_328;
   ushort local_324;
-  undefined4 local_320;
-  ushort local_31c [398];
+  struct __attribute__((packed)) { undefined4 local_320; ushort local_31c[398]; } frame_320;
 
-  local_37c = *param_1;
-  local_37a = param_1[1];
-  list_cells_around(&local_37c,&local_320,&local_374);
-  local_378 = 0;
-  if (0 < local_374) {
-    puVar15 = local_31c;
+  frame_37c.local_37c = *param_1;
+  frame_37c.local_37a = param_1[1];
+  list_cells_around(&frame_37c.local_37c,&frame_320.local_320,&frame_37c.local_374);
+  frame_37c.local_378 = 0;
+  if (0 < frame_37c.local_374) {
+    puVar15 = frame_320.local_31c;
     do {
       uVar3 = *puVar15 & 0xfe;
-      local_37c = uVar3 << 8;
+      frame_37c.local_37c = uVar3 << 8;
       bVar13 = (byte)(*puVar15 >> 8);
       bStack_37f = bVar13 & 0xfe;
-      local_37a = (ushort)bStack_37f << 8;
+      frame_37c.local_37a = (ushort)bStack_37f << 8;
       cVar12 = (char)uVar3;
       cVar14 = bStack_37f + 2;
       local_37e = CONCAT11(cVar14,cVar12 + -2);
       uVar3 = local_37e;
-      local_364 = local_37e;
+      frame_37c.local_364 = local_37e;
       local_37e = CONCAT11(cVar14,cVar12);
       uVar5 = local_37e;
       local_35c = local_37e;
@@ -93,7 +85,7 @@ uint32_t mark_reincarnation_site(short *param_1,sbyte param_2,char param_3)
       local_32c = local_37e;
       local_37e = CONCAT11(bVar13,cVar12) & 0xfeff;
       local_324 = local_37e;
-      local_368 = ((uVar3 & 0xfe) * 2 | uVar3 & 0xfe00) * 4 + 0x8a03e4;
+      frame_37c.local_368 = ((uVar3 & 0xfe) * 2 | uVar3 & 0xfe00) * 4 + 0x8a03e4;
       local_360 = ((uVar5 & 0xfe) * 2 | uVar5 & 0xfe00) * 4 + 0x8a03e4;
       local_358 = ((uVar6 & 0xfe) * 2 | uVar6 & 0xfe00) * 4 + 0x8a03e4;
       local_350 = ((uVar7 & 0xfe) * 2 | uVar7 & 0xfe00) * 4 + 0x8a03e4;
@@ -101,7 +93,7 @@ uint32_t mark_reincarnation_site(short *param_1,sbyte param_2,char param_3)
       local_340 = ((uVar9 & 0xfe) * 2 | uVar9 & 0xfe00) * 4 + 0x8a03e4;
       local_338 = ((uVar10 & 0xfe) * 2 | uVar10 & 0xfe00) * 4 + 0x8a03e4;
       local_330 = ((uVar11 & 0xfe) * 2 | uVar11 & 0xfe00) * 4 + 0x8a03e4;
-      puVar16 = &local_368;
+      puVar16 = &frame_37c.local_368;
       local_328 = ((local_37e & 0xfe) * 2 | local_37e & 0xfe00) * 4 + 0x8a03e4;
       do {
         puVar2 = (uint *)*puVar16;
@@ -115,26 +107,26 @@ uint32_t mark_reincarnation_site(short *param_1,sbyte param_2,char param_3)
           }
         }
         puVar16 = puVar16 + 2;
-      } while (puVar16 < &local_320);
+      } while (puVar16 < &frame_320.local_320);
       puVar15 = puVar15 + 4;
-      local_378 = local_378 + 1;
-    } while (local_378 < local_374);
+      frame_37c.local_378 = frame_37c.local_378 + 1;
+    } while (frame_37c.local_378 < frame_37c.local_374);
   }
   if ((((((byte)level_flags & 4) != 0) && (param_3 == '\x01')) && (param_2 == player_tribe)) &&
      (bVar13 = start_cell_search('\x02',0,0,7), bVar13 != 0)) {
-    local_368 = CONCAT31(((B3 *)((uint8_t *)&(local_368) + 1))->v,(char)((ushort)*param_1 >> 8)) & 0xfffffffe;
-    local_368 = CONCAT22(PART(local_368,2,2),CONCAT11((char)((ushort)param_1[1] >> 8),(char)local_368))
+    frame_37c.local_368 = CONCAT31(((B3 *)((uint8_t *)&(frame_37c.local_368) + 1))->v,(char)((ushort)*param_1 >> 8)) & 0xfffffffe;
+    frame_37c.local_368 = CONCAT22(PART(frame_37c.local_368,2,2),CONCAT11((char)((ushort)param_1[1] >> 8),(char)frame_37c.local_368))
                 & 0xfffffeff;
-    cVar14 = next_search_cell(bVar13,&local_36c,&local_370);
+    cVar14 = next_search_cell(bVar13,&frame_37c.local_36c,&frame_37c.local_370);
     while (cVar14 != '\0') {
-      PART(local_368,1,1) = (char)(local_368 >> 8);
-      uVar4 = (uint)local_378 >> 0x10;
-      PART(local_378,2,2) = (undefined2)uVar4;
-      PART(local_378,0,2) =
-           CONCAT11((char)local_370 * '\x02' + PART(local_368,1,1),
-                    (char)local_36c * '\x02' + (char)local_368);
-      reveal_cells(3,local_378);
-      cVar14 = next_search_cell(bVar13,&local_36c,&local_370);
+      PART(frame_37c.local_368,1,1) = (char)(frame_37c.local_368 >> 8);
+      uVar4 = (uint)frame_37c.local_378 >> 0x10;
+      PART(frame_37c.local_378,2,2) = (undefined2)uVar4;
+      PART(frame_37c.local_378,0,2) =
+           CONCAT11((char)frame_37c.local_370 * '\x02' + PART(frame_37c.local_368,1,1),
+                    (char)frame_37c.local_36c * '\x02' + (char)frame_37c.local_368);
+      reveal_cells(3,frame_37c.local_378);
+      cVar14 = next_search_cell(bVar13,&frame_37c.local_36c,&frame_37c.local_370);
     }
     end_cell_search(bVar13);
   }

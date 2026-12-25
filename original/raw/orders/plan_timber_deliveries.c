@@ -21,58 +21,49 @@ void plan_timber_deliveries(T_person *person)
   ushort *puVar11;
   ushort *puVar12;
   int *piVar13;
-  byte local_425;
-  int local_424;
-  int local_420;
-  uint local_41c;
-  ushort *local_418;
-  int local_408;
-  int local_404;
-  int local_400;
-  undefined4 local_3fc;
-  undefined4 local_3f8;
-  int local_3f4 [253];
+  struct __attribute__((packed)) { byte local_425; int local_424; int local_420; uint local_41c; ushort * local_418; } frame_425;
+  struct __attribute__((packed)) { int local_408; int local_404; int local_400; undefined4 local_3fc; undefined4 local_3f8; int local_3f4[253]; } frame_408;
 
   iVar9 = 0;
-  piVar10 = &local_400;
-  local_420 = 0;
-  local_424 = person->tribe * 0xc65 + 0x89d1c8;
+  piVar10 = &frame_408.local_400;
+  frame_425.local_420 = 0;
+  frame_425.local_424 = person->tribe * 0xc65 + 0x89d1c8;
   do {
-    if (local_420 == 0) {
-      building = *(T_building **)(local_424 + 0x889);
+    if (frame_425.local_420 == 0) {
+      building = *(T_building **)(frame_425.local_424 + 0x889);
     }
     else {
-      building = *(T_building **)(local_424 + 0x885);
+      building = *(T_building **)(frame_425.local_424 + 0x885);
     }
     if (building != (T_building *)0x0) {
-      local_418 = &person->x;
+      frame_425.local_418 = &person->x;
       piVar13 = piVar10;
       do {
-        iVar6 = calc_distance_toroidal((short *)local_418,(short *)&building->x);
+        iVar6 = calc_distance_toroidal((short *)frame_425.local_418,(short *)&building->x);
         piVar10 = piVar13;
         if ((iVar6 < 0x2801) &&
-           (uVar5 = missing_wood(building,&local_41c,&local_408,&local_404,&local_425),
-           local_41c != 0)) {
+           (uVar5 = missing_wood(building,&frame_425.local_41c,&frame_408.local_408,&frame_408.local_404,&frame_425.local_425),
+           frame_425.local_41c != 0)) {
           *piVar13 = (int)building;
           piVar10 = piVar13 + 4;
           iVar9 = iVar9 + 1;
-          *(short *)(piVar13 + 1) = (short)local_41c;
+          *(short *)(piVar13 + 1) = (short)frame_425.local_41c;
           *(undefined2 *)((int)piVar13 + 6) = uVar5;
-          *(short *)(piVar13 + 2) = (short)local_408;
-          *(short *)((int)piVar13 + 10) = (short)local_404;
-          piVar13[3] = (uint)local_425 * iVar6;
+          *(short *)(piVar13 + 2) = (short)frame_408.local_408;
+          *(short *)((int)piVar13 + 10) = (short)frame_408.local_404;
+          piVar13[3] = (uint)frame_425.local_425 * iVar6;
           if (0x3f < iVar9) break;
         }
         building = (T_building *)building->next_in_list;
         piVar13 = piVar10;
       } while (building != (T_building *)0x0);
     }
-    local_420 = local_420 + 1;
-  } while (local_420 < 2);
+    frame_425.local_420 = frame_425.local_420 + 1;
+  } while (frame_425.local_420 < 2);
   do {
     bVar7 = true;
     if (1 < iVar9) {
-      piVar10 = &local_400;
+      piVar10 = &frame_408.local_400;
       iVar6 = iVar9 + -1;
       do {
         if (piVar10[7] < piVar10[3]) {
@@ -100,8 +91,8 @@ void plan_timber_deliveries(T_person *person)
   puVar12 = &person->anchor_x;
   do {
     if (0xf < iVar8) break;
-    piVar10 = &local_400;
-    local_424 = 0;
+    piVar10 = &frame_408.local_400;
+    frame_425.local_424 = 0;
     puVar11 = puVar12;
     if (0 < iVar9) {
       do {
@@ -129,9 +120,9 @@ void plan_timber_deliveries(T_person *person)
           *puVar11 = *(ushort *)(*piVar10 + 0x24);
         }
         piVar10 = piVar10 + 4;
-        local_424 = local_424 + 1;
+        frame_425.local_424 = frame_425.local_424 + 1;
         puVar11 = puVar12;
-      } while (local_424 < iVar9);
+      } while (frame_425.local_424 < iVar9);
     }
     iVar6 = iVar6 + 1;
   } while (iVar6 < 2);
