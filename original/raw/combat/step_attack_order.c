@@ -36,10 +36,7 @@ undefined1 step_attack_order(T_person *person,char *param_2)
   ushort angle;
   char local_7a;
   undefined1 local_78;
-  struct __attribute__((packed)) { undefined4 local_77; char local_73; char local_72; char local_71; char local_70; char local_6f; char local_6e; char local_6d; char local_6c; char local_6b; byte local_6a; undefined4 local_69; undefined1 local_65; undefined2 local_64; undefined2 local_62; undefined2 local_60; undefined2 local_5e; undefined2 local_5c; undefined2 local_5a; undefined2 local_58; undefined2 local_56; ushort local_54; ushort local_52; ushort local_50; ushort local_4e; undefined8 local_4c; uint local_44; uint local_40; uint local_3c; uint local_38; uint local_34; undefined4 local_30; T_position local_2c; } frame_77;
-  T_order local_24;
-  T_order local_18;
-  T_order local_c;
+  struct __attribute__((packed)) { undefined4 local_77; char local_73; char local_72; char local_71; char local_70; char local_6f; char local_6e; char local_6d; char local_6c; char local_6b; byte local_6a; undefined4 local_69; undefined1 local_65; undefined2 local_64; undefined2 local_62; undefined2 local_60; undefined2 local_5e; undefined2 local_5c; undefined2 local_5a; undefined2 local_58; undefined2 local_56; ushort local_54; ushort local_52; ushort local_50; ushort local_4e; undefined8 local_4c; uint local_44; uint local_40; uint local_3c; uint local_38; uint local_34; undefined4 local_30; T_position local_2c; char gap_24[2]; T_order local_24; char gap_18[2]; T_order local_18; char gap_c[2]; T_order local_c; } frame_77;
 
   bVar13 = (byte)frame_77.local_77;
   bVar7 = false;
@@ -191,14 +188,14 @@ undefined1 step_attack_order(T_person *person,char *param_2)
           }
           else {
             uVar9 = engagement_range(person);
-            local_c.command = 0x15;
-            local_c.flags = 0;
-            local_c.references = 0;
-            local_c.b = CONCAT11(uVar9,uVar9) & 0xfefe;
+            frame_77.local_c.command = 0x15;
+            frame_77.local_c.flags = 0;
+            frame_77.local_c.references = 0;
+            frame_77.local_c.b = CONCAT11(uVar9,uVar9) & 0xfefe;
             uVar10 = CONCAT11((char)(person->y >> 8),(char)(person->x >> 8));
             frame_77.local_4e = uVar10 & 0xfefe;
-            PART(local_c,4,4) = ((uVar10 & 0xfffe) & 0xfeff) << 0x10;
-            uVar10 = select_attack_target(person,&local_c,&frame_77.local_65,0);
+            PART(frame_77.local_c,4,4) = ((uVar10 & 0xfffe) & 0xfeff) << 0x10;
+            uVar10 = select_attack_target(person,&frame_77.local_c,&frame_77.local_65,0);
             local_7a = '\0';
             if (uVar10 != 0) {
               bVar13 = 0;
@@ -218,7 +215,7 @@ undefined1 step_attack_order(T_person *person,char *param_2)
               person->work_target = uVar10;
               person->substate = bVar13;
               person->flags2 = person->flags2 | 0x40000000;
-              cVar8 = begin_combat_pursuit(person,&local_c,(int)(short)uVar10);
+              cVar8 = begin_combat_pursuit(person,&frame_77.local_c,(int)(short)uVar10);
               if (cVar8 != '\0') {
                 local_7a = '\x01';
               }
@@ -321,14 +318,14 @@ undefined1 step_attack_order(T_person *person,char *param_2)
     goto LAB_0051be2d;
   }
   if ((PART(frame_77.local_77,1,1) != '\0') && ((person->counter & 3) == 0)) {
-    local_18.command = 0x15;
-    local_18.flags = 0;
-    local_18.references = 0;
-    local_18.b = 0;
+    frame_77.local_18.command = 0x15;
+    frame_77.local_18.flags = 0;
+    frame_77.local_18.references = 0;
+    frame_77.local_18.b = 0;
     uVar10 = CONCAT11((char)(person->y >> 8),(char)(person->x >> 8));
     frame_77.local_50 = uVar10 & 0xfefe;
-    PART(local_18,4,4) = ((uVar10 & 0xfffe) & 0xfeff) << 0x10;
-    uVar10 = select_attack_target(person,&local_18,(int)&frame_77.local_69 + 3,0);
+    PART(frame_77.local_18,4,4) = ((uVar10 & 0xfffe) & 0xfeff) << 0x10;
+    uVar10 = select_attack_target(person,&frame_77.local_18,(int)&frame_77.local_69 + 3,0);
     local_7a = '\0';
     if (uVar10 != 0) {
       bVar13 = 0;
@@ -348,7 +345,7 @@ undefined1 step_attack_order(T_person *person,char *param_2)
       person->work_target = uVar10;
       person->substate = bVar13;
       person->flags2 = person->flags2 | 0x40000000;
-      cVar8 = begin_combat_pursuit(person,&local_18,(int)(short)uVar10);
+      cVar8 = begin_combat_pursuit(person,&frame_77.local_18,(int)(short)uVar10);
       if (cVar8 != '\0') {
         local_7a = '\x01';
       }
@@ -1065,14 +1062,14 @@ LAB_0051b85c:
   if (frame_77.local_72 != '\0') {
     uVar9 = engagement_range(person);
     frame_77.local_6d = '\0';
-    local_24.command = 0x15;
-    local_24.flags = 0;
-    local_24.references = 0;
-    local_24.b = CONCAT11(uVar9,uVar9) & 0xfefe;
+    frame_77.local_24.command = 0x15;
+    frame_77.local_24.flags = 0;
+    frame_77.local_24.references = 0;
+    frame_77.local_24.b = CONCAT11(uVar9,uVar9) & 0xfefe;
     uVar10 = CONCAT11((char)(person->y >> 8),(char)(person->x >> 8));
     frame_77.local_54 = uVar10 & 0xfefe;
-    PART(local_24,4,4) = ((uVar10 & 0xfffe) & 0xfeff) << 0x10;
-    uVar10 = select_attack_target(person,&local_24,(int)&frame_77.local_69 + 2,0);
+    PART(frame_77.local_24,4,4) = ((uVar10 & 0xfffe) & 0xfeff) << 0x10;
+    uVar10 = select_attack_target(person,&frame_77.local_24,(int)&frame_77.local_69 + 2,0);
     if (uVar10 != 0) {
       switch(frame_77.local_69 >> 0x10 & 0xff) {
       case 1:
@@ -1090,7 +1087,7 @@ LAB_0051b85c:
       person->flags2 = person->flags2 | 0x40000000;
       person->work_target = uVar10;
       person->substate = bVar13;
-      cVar8 = begin_combat_pursuit(person,&local_24,(int)(short)uVar10);
+      cVar8 = begin_combat_pursuit(person,&frame_77.local_24,(int)(short)uVar10);
       if (cVar8 != '\0') {
         frame_77.local_6d = '\x01';
       }

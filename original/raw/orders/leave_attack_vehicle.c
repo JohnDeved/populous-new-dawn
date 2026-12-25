@@ -17,8 +17,7 @@ char leave_attack_vehicle(T_person *person,short *param_2,char param_3)
   uint uVar6;
   T_object *object;
   undefined2 local_12;
-  struct __attribute__((packed)) { undefined4 local_10; undefined4 local_c; short local_8; } frame_10;
-  undefined4 local_4;
+  struct __attribute__((packed)) { undefined4 local_10; undefined4 local_c; short local_8; char gap_4[2]; undefined4 local_4; } frame_10;
 
   object = (T_object *)0x0;
   if (((person->vehicle != 0) && (poVar1 = object_by_id[person->vehicle], (poVar1->flags2 & 1) == 0)
@@ -52,16 +51,16 @@ char leave_attack_vehicle(T_person *person,short *param_2,char param_3)
     if ((param_3 != '\0') || (cVar2 = '\0', cVar3 != '\0')) {
       frame_10.local_10 = frame_10.local_c;
       launch_vehicle_person(object,person,&frame_10.local_10);
-      local_4 = frame_10.local_10;
+      frame_10.local_4 = frame_10.local_10;
       local_12 = CONCAT11((char)((uint)frame_10.local_10 >> 0x18),(char)((uint)frame_10.local_10 >> 8));
       uVar6 = (local_12 & 0xfe) * 2 | local_12 & 0xfe00;
       if ((*(byte *)((int)&game_state.cells[0].flags + uVar6 * 4 + 1) & 2) != 0) {
         building_outside_point
                   ((T_building *)object_by_id[(&game_state.cells[0].building)[uVar6 * 2] & 0x3ff],
-                   (short *)&local_4);
+                   (short *)&frame_10.local_4);
       }
-      person->anchor_x = (undefined2)local_4;
-      person->anchor_y = PART(local_4,2,2);
+      person->anchor_x = (undefined2)frame_10.local_4;
+      person->anchor_y = PART(frame_10.local_4,2,2);
       center_in_cell(&person->anchor_x);
       person->resting_slot = person->resting_slot & 0xf0;
       person->resting_slot = 0;

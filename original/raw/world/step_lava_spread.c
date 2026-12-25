@@ -48,8 +48,7 @@ void step_lava_spread(T_object *object)
   undefined1 local_38;
   char cStack_37;
   byte bStack_35;
-  struct __attribute__((packed)) { undefined1 local_30[3]; char cStack_2d; } frame_30;
-  ushort local_2a;
+  struct __attribute__((packed)) { undefined1 local_30[3]; char cStack_2d; char gap_2a[2]; ushort local_2a; } frame_30;
   int local_10;
   T_position local_8;
   byte bVar22;
@@ -283,12 +282,12 @@ LAB_00512f43:
   else if (object->substate == 1) {
     uVar6 = object->x;
     uVar8 = object->y;
-    local_2a = CONCAT11((char)((ushort)uVar8 >> 8),(char)((ushort)uVar6 >> 8)) & 0xfefe;
+    frame_30.local_2a = CONCAT11((char)((ushort)uVar8 >> 8),(char)((ushort)uVar6 >> 8)) & 0xfefe;
     cVar13 = (char)*(short *)&object->field_0x74;
-    cStack_37 = (char)(local_2a >> 8);
+    cStack_37 = (char)(frame_30.local_2a >> 8);
     cVar4 = cStack_37 + cVar13 * -2;
     iVar3 = *(short *)&object->field_0x74 * 2 + 1;
-    for (iVar26 = iVar3; iVar27 = iVar3, local_3c = (char)local_2a + cVar13 * -2, iVar26 != 0;
+    for (iVar26 = iVar3; iVar27 = iVar3, local_3c = (char)frame_30.local_2a + cVar13 * -2, iVar26 != 0;
         iVar26 = iVar26 + -1) {
       for (; iVar27 != 0; iVar27 = iVar27 + -1) {
         uVar18 = (CONCAT11(cVar4,local_3c) & 0xfe) * 2 | CONCAT11(cVar4,local_3c) & 0xfe00;

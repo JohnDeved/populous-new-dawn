@@ -29,18 +29,17 @@ void step_lightning_bolt(T_object *object)
   int local_40;
   int local_30;
   int local_28;
-  T_position local_10;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_10; char gap_8[2]; T_position local_8; } frame_10;
 
   sVar3 = *(short *)&object->field_0x6c + 1;
   uVar14 = *(uint *)&object->field_0x72;
   *(short *)&object->field_0x6c = sVar3;
   bVar2 = false;
   if (sVar3 == 1) {
-    local_10.x = object->turn_x;
-    local_10.y = object->turn_y;
-    local_10.height = *(short *)&object->field_0x5b;
-    local_42 = CONCAT11((char)(local_10.y >> 8),(char)(local_10.x >> 8)) & 0xfefe;
+    frame_10.local_10.x = object->turn_x;
+    frame_10.local_10.y = object->turn_y;
+    frame_10.local_10.height = *(short *)&object->field_0x5b;
+    local_42 = CONCAT11((char)(frame_10.local_10.y >> 8),(char)(frame_10.local_10.x >> 8)) & 0xfefe;
     uVar6 = (local_42 & 0xfe) * 2 | local_42 & 0xfe00;
     building = (T_building *)object_by_id[(&game_state.cells[0].building)[uVar6 * 2] & 0x3ff];
     if ((building != (T_building *)0x0) && (building->class == 2)) {
@@ -55,11 +54,11 @@ void step_lightning_bolt(T_object *object)
       }
     }
     if ((!bVar2) &&
-       (scenery = (T_scenery *)create_object(5,10,object->tribe,&local_10), scenery != (T_scenery *)0x0)
+       (scenery = (T_scenery *)create_object(5,10,object->tribe,&frame_10.local_10), scenery != (T_scenery *)0x0)
        ) {
       set_fire_lifetime(scenery,0x18);
     }
-    poVar7 = create_object(7,1,object->tribe,&local_10);
+    poVar7 = create_object(7,1,object->tribe,&frame_10.local_10);
     if (poVar7 != (T_object *)0x0) {
       *(undefined4 *)&poVar7->field_0x68 = 3;
       *(undefined2 *)&poVar7->field_0x70 = 2;
@@ -125,10 +124,10 @@ void step_lightning_bolt(T_object *object)
   *(short *)&object->field_0x7c = object->height;
   if ((byte)object->field_0x76 != 1 && -1 < (int)((byte)object->field_0x76 - 1)) {
     do {
-      local_8.x = *(ushort *)pbVar15;
-      local_8.height = *(short *)(pbVar15 + 4);
-      local_8.y = *(ushort *)(pbVar15 + 2);
-      poVar7 = create_object(7,0x2a,object->tribe,&local_8);
+      frame_10.local_8.x = *(ushort *)pbVar15;
+      frame_10.local_8.height = *(short *)(pbVar15 + 4);
+      frame_10.local_8.y = *(ushort *)(pbVar15 + 2);
+      poVar7 = create_object(7,0x2a,object->tribe,&frame_10.local_8);
       if (poVar7 != (T_object *)0x0) {
         poVar7->push_x = *(short *)(pbVar15 + 6) - *(short *)pbVar15;
         poVar7->push_y = *(short *)(pbVar15 + 8) - *(short *)(pbVar15 + 2);

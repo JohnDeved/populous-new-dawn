@@ -18,33 +18,27 @@ void move_passengers(T_vehicle *vehicle)
   uint uVar7;
   T_object *object;
   int iVar8;
-  T_position local_20;
-  uint local_18;
-  int local_14;
-  ushort *local_10;
-  ushort *local_c;
-  int local_8;
-  uint local_4;
+  struct __attribute__((packed)) { T_position local_20; char gap_18[2]; uint local_18; int local_14; ushort * local_10; ushort * local_c; int local_8; uint local_4; } frame_20;
 
-  local_14 = 0;
+  frame_20.local_14 = 0;
   angle = vehicle->angle;
-  local_c = vehicle->seats;
-  local_8 = (int)unit_type_array_vehicle[vehicle->model].seats;
-  local_4 = (int)(short)angle + 0x200U & 0x7ff;
-  if (0 < local_8) {
+  frame_20.local_c = vehicle->seats;
+  frame_20.local_8 = (int)unit_type_array_vehicle[vehicle->model].seats;
+  frame_20.local_4 = (int)(short)angle + 0x200U & 0x7ff;
+  if (0 < frame_20.local_8) {
     do {
       object = (T_object *)0x0;
-      if (((*local_c != 0) && (poVar1 = object_by_id[*local_c], (poVar1->flags2 & 1) == 0)) &&
+      if (((*frame_20.local_c != 0) && (poVar1 = object_by_id[*frame_20.local_c], (poVar1->flags2 & 1) == 0)) &&
          (poVar1->class != 0)) {
         object = poVar1;
       }
       if (object != (T_object *)0x0) {
-        iVar8 = local_14 + (char)unit_type_array_vehicle[vehicle->model].seat_layout * 0xc;
-        local_20.x = vehicle->x;
-        local_20.y = vehicle->y;
-        local_20.height = vehicle->height;
-        move_by_angle(&local_20,angle,vehicle_seats[iVar8 * 3 + 1]);
-        move_by_angle(&local_20,(ushort)local_4,vehicle_seats[iVar8 * 3]);
+        iVar8 = frame_20.local_14 + (char)unit_type_array_vehicle[vehicle->model].seat_layout * 0xc;
+        frame_20.local_20.x = vehicle->x;
+        frame_20.local_20.y = vehicle->y;
+        frame_20.local_20.height = vehicle->height;
+        move_by_angle(&frame_20.local_20,angle,vehicle_seats[iVar8 * 3 + 1]);
+        move_by_angle(&frame_20.local_20,(ushort)frame_20.local_4,vehicle_seats[iVar8 * 3]);
         iVar8 = (int)vehicle_seats[iVar8 * 3 + 2] + (int)vehicle->height;
         if (object->field_0x7e == '\0') {
           if ((object->field_0x77 & 2) == 0) {
@@ -62,8 +56,8 @@ void move_passengers(T_vehicle *vehicle)
         }
         else {
           vehicle->navigation_flags = vehicle->navigation_flags | 2;
-          uVar7 = (uint)(ushort)(local_20.x - object->x);
-          uVar6 = (uint)(ushort)(local_20.y - object->y);
+          uVar7 = (uint)(ushort)(frame_20.local_20.x - object->x);
+          uVar6 = (uint)(ushort)(frame_20.local_20.y - object->y);
           if (0x7fff < uVar7) {
             uVar7 = uVar7 - 0x10000;
           }
@@ -71,14 +65,14 @@ void move_passengers(T_vehicle *vehicle)
             uVar6 = uVar6 - 0x10000;
           }
           uVar2 = calc_angle(uVar7,-uVar6);
-          iVar5 = calc_distance_toroidal((short *)&object->x,(short *)&local_20);
-          local_10 = &object->x;
-          local_20.x = object->x;
-          local_20.y = object->y;
-          local_20.height = object->height;
-          move_by_angle(&local_20,uVar2 & 0x7ff,(short)(iVar5 / (int)(uint)(byte)object->field_0x7e)
+          iVar5 = calc_distance_toroidal((short *)&object->x,(short *)&frame_20.local_20);
+          frame_20.local_10 = &object->x;
+          frame_20.local_20.x = object->x;
+          frame_20.local_20.y = object->y;
+          frame_20.local_20.height = object->height;
+          move_by_angle(&frame_20.local_20,uVar2 & 0x7ff,(short)(iVar5 / (int)(uint)(byte)object->field_0x7e)
                        );
-          iVar8 = iVar8 + (iVar8 - local_20.height) / (int)(uint)(byte)object->field_0x7e;
+          iVar8 = iVar8 + (iVar8 - frame_20.local_20.height) / (int)(uint)(byte)object->field_0x7e;
           switch((uint)(byte)object->field_0x7e) {
           case 1:
             iVar8 = iVar8 + 0x28;
@@ -94,8 +88,8 @@ void move_passengers(T_vehicle *vehicle)
           }
           sVar3 = angle_distance(angle,object->heading);
           sVar4 = turn_direction(angle,object->heading);
-          local_18 = (uint)(byte)object->field_0x7e;
-          uVar2 = (short)((int)sVar3 / (int)local_18) * sVar4 + object->heading & 0x7ff;
+          frame_20.local_18 = (uint)(byte)object->field_0x7e;
+          uVar2 = (short)((int)sVar3 / (int)frame_20.local_18) * sVar4 + object->heading & 0x7ff;
           if ((object->flags2 & 0x80) != 0) {
             object->turn_x = uVar2;
           }
@@ -111,13 +105,13 @@ void move_passengers(T_vehicle *vehicle)
             vehicle->dip_step = 1;
           }
         }
-        local_20.height = (short)iVar8;
-        move_object(object,&local_20);
+        frame_20.local_20.height = (short)iVar8;
+        move_object(object,&frame_20.local_20);
         object->flags2 = object->flags2 | 0x4000;
       }
-      local_c = local_c + 1;
-      local_14 = local_14 + 1;
-    } while (local_14 < local_8);
+      frame_20.local_c = frame_20.local_c + 1;
+      frame_20.local_14 = frame_20.local_14 + 1;
+    } while (frame_20.local_14 < frame_20.local_8);
   }
   return;
 }

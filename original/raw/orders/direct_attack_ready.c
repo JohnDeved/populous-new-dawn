@@ -84,7 +84,7 @@ byte direct_attack_ready(T_person *person,T_order *order)
     uVar7 = (int)(short)person->x - (int)(short)local_4;
     uVar9 = (int)uVar7 >> 0x1f;
     if (((int)((uVar7 ^ uVar9) - uVar9) < iVar6 + 0x38) &&
-       (uVar7 = (int)(short)person->y - (int)PART(local_4,2,2), uVar9 = (int)uVar7 >> 0x1f,
+       (uVar7 = (int)(short)person->y - (int)(short)PART(local_4,2,2), uVar9 = (int)uVar7 >> 0x1f,
        (int)((uVar7 ^ uVar9) - uVar9) < iVar6 + 0x38)) {
       return 1;
     }

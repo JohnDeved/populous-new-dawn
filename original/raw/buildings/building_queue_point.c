@@ -23,13 +23,7 @@ void building_queue_point(T_building *param_1,int param_2,ushort *param_3)
   T_shape_entry *psVar13;
   uint uVar14;
   uint uVar15;
-  struct __attribute__((packed)) { ushort local_2c; ushort local_2a; T_position local_28; } frame_2c;
-  T_position local_20;
-  uint local_18;
-  uint local_14;
-  uint local_e;
-  uint local_8;
-  int local_4;
+  struct __attribute__((packed)) { ushort local_2c; ushort local_2a; T_position local_28; char gap_20[2]; T_position local_20; char gap_18[2]; uint local_18; uint local_14; char gap_e[2]; uint local_e; char gap_8[2]; uint local_8; int local_4; } frame_2c;
 
   uVar5 = param_1->anchor_x;
   psVar13 = shapes + objs0_mem[(short)param_1->sprite].shapes
@@ -39,7 +33,7 @@ void building_queue_point(T_building *param_1,int param_2,ushort *param_3)
   bVar2 = psVar13->origin_y;
   sVar3 = psVar13->inside_y;
   uVar7 = param_1->anchor_y;
-  local_e = CONCAT22(PART(local_e,2,2),param_1->anchor_y + (ushort)bVar2 * -0x100);
+  frame_2c.local_e = CONCAT22(PART(frame_2c.local_e,2,2),param_1->anchor_y + (ushort)bVar2 * -0x100);
   sVar4 = psVar13->inside_x;
   uVar6 = param_1->anchor_x;
   building_outside_point(param_1,(short *)&frame_2c.local_2c);
@@ -79,16 +73,16 @@ LAB_004098d4:
   }
   frame_2c.local_28.height = 0;
   if (0 < param_2) {
-    local_4 = param_2;
-    local_14 = (uint)(ushort)(uVar5 + (ushort)bVar1 * -0x100);
-    local_8 = local_e & 0xffff;
+    frame_2c.local_4 = param_2;
+    frame_2c.local_14 = (uint)(ushort)(uVar5 + (ushort)bVar1 * -0x100);
+    frame_2c.local_8 = frame_2c.local_e & 0xffff;
     do {
       uVar15 = uVar14 + 0x200 & 0x7ff;
-      local_20.x = frame_2c.local_28.x;
-      local_20.y = frame_2c.local_28.y;
-      local_20.height = frame_2c.local_28.height;
-      move_by_angle(&local_20,(ushort)uVar15,0x80);
-      uVar9 = local_14 - local_20.x;
+      frame_2c.local_20.x = frame_2c.local_28.x;
+      frame_2c.local_20.y = frame_2c.local_28.y;
+      frame_2c.local_20.height = frame_2c.local_28.height;
+      move_by_angle(&frame_2c.local_20,(ushort)uVar15,0x80);
+      uVar9 = frame_2c.local_14 - frame_2c.local_20.x;
       uVar8 = uVar9;
       if ((int)uVar9 < 0) {
         uVar8 = -uVar9;
@@ -97,7 +91,7 @@ LAB_004098d4:
       if (((uVar8 & 0x8000) != 0) && (uVar10 = uVar8 - 0x10000, (int)uVar9 < 1)) {
         uVar10 = 0x10000 - uVar8;
       }
-      uVar9 = local_8 - local_20.y;
+      uVar9 = frame_2c.local_8 - frame_2c.local_20.y;
       uVar8 = uVar9;
       if ((int)uVar9 < 0) {
         uVar8 = -uVar9;
@@ -112,18 +106,18 @@ LAB_004098d4:
       if ((int)uVar12 < 0) {
         uVar12 = -uVar12;
       }
-      local_18 = (int)(uVar10 + ((int)uVar10 >> 0x1f & 0x1ffU)) >> 9;
+      frame_2c.local_18 = (int)(uVar10 + ((int)uVar10 >> 0x1f & 0x1ffU)) >> 9;
       if ((psVar13->mask
-           [local_18 + (uint)psVar13->width * ((int)(uVar12 + ((int)uVar12 >> 0x1f & 0x1ffU)) >> 9)]
+           [frame_2c.local_18 + (uint)psVar13->width * ((int)(uVar12 + ((int)uVar12 >> 0x1f & 0x1ffU)) >> 9)]
           & 1) == 0) {
         uVar14 = uVar15;
       }
-      local_20.x = frame_2c.local_28.x;
-      local_20.y = frame_2c.local_28.y;
-      local_20.height = frame_2c.local_28.height;
-      move_by_angle(&local_20,(ushort)uVar14,0x80);
-      uVar9 = local_14 - local_20.x;
-      local_18 = local_18 & 0xffffff00;
+      frame_2c.local_20.x = frame_2c.local_28.x;
+      frame_2c.local_20.y = frame_2c.local_28.y;
+      frame_2c.local_20.height = frame_2c.local_28.height;
+      move_by_angle(&frame_2c.local_20,(ushort)uVar14,0x80);
+      uVar9 = frame_2c.local_14 - frame_2c.local_20.x;
+      frame_2c.local_18 = frame_2c.local_18 & 0xffffff00;
       uVar8 = uVar9;
       if ((int)uVar9 < 0) {
         uVar8 = -uVar9;
@@ -132,7 +126,7 @@ LAB_004098d4:
       if (((uVar8 & 0x8000) != 0) && (uVar15 = uVar8 - 0x10000, (int)uVar9 < 1)) {
         uVar15 = 0x10000 - uVar8;
       }
-      iVar11 = wrapped_coordinate_difference(local_e,CONCAT22(local_20.height,local_20.y));
+      iVar11 = wrapped_coordinate_difference(frame_2c.local_e,CONCAT22(frame_2c.local_20.height,frame_2c.local_20.y));
       if ((int)uVar15 < 0) {
         uVar15 = -uVar15;
       }
@@ -142,14 +136,14 @@ LAB_004098d4:
       if ((psVar13->mask
            [((int)(uVar15 + ((int)uVar15 >> 0x1f & 0x1ffU)) >> 9) +
             (uint)psVar13->width * ((int)(iVar11 + (iVar11 >> 0x1f & 0x1ffU)) >> 9)] & 4) != 0) {
-        local_18 = CONCAT31(((B3 *)((uint8_t *)&(local_18) + 1))->v,1);
+        frame_2c.local_18 = CONCAT31(((B3 *)((uint8_t *)&(frame_2c.local_18) + 1))->v,1);
       }
-      if ((char)local_18 == '\0') {
+      if ((char)frame_2c.local_18 == '\0') {
         uVar14 = uVar14 - 0x200 & 0x7ff;
       }
       move_by_angle(&frame_2c.local_28,(ushort)uVar14,0x80);
-      local_4 = local_4 + -1;
-    } while (local_4 != 0);
+      frame_2c.local_4 = frame_2c.local_4 + -1;
+    } while (frame_2c.local_4 != 0);
   }
 LAB_00409ad5:
   *param_3 = frame_2c.local_28.x;

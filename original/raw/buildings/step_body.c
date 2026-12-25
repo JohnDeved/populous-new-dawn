@@ -19,8 +19,7 @@ void step_body(T_person *person)
   T_object *poVar9;
   uint uVar10;
   int iVar11;
-  T_position local_c;
-  undefined4 local_4;
+  struct __attribute__((packed)) { T_position local_c; char gap_4[2]; undefined4 local_4; } frame_c;
 
   switch(person->substate) {
   case 0:
@@ -81,14 +80,14 @@ void step_body(T_person *person)
     }
     cVar7 = terrain_supports_person(&person->x);
     if (cVar7 == '\0') {
-      local_c.height = person->height;
+      frame_c.local_c.height = person->height;
       x = person->x;
       y = person->y;
-      local_c.x = x;
-      local_c.y = y;
+      frame_c.local_c.x = x;
+      frame_c.local_c.y = y;
       iVar11 = calc_point_height(x,y);
-      local_c.height = (short)iVar11;
-      create_object(7,0x41,person->tribe,&local_c);
+      frame_c.local_c.height = (short)iVar11;
+      create_object(7,0x41,person->tribe,&frame_c.local_c);
       return;
     }
     break;
@@ -177,20 +176,20 @@ void step_body(T_person *person)
         bVar5 = false;
       }
       else {
-        PART(local_4,0,2) = person->x;
-        PART(local_4,2,2) = person->y;
-        random_walkable_place(&local_4);
-        local_c.height = 0;
-        local_c.x = (ushort)local_4;
-        local_c.y = PART(local_4,2,2);
+        PART(frame_c.local_4,0,2) = person->x;
+        PART(frame_c.local_4,2,2) = person->y;
+        random_walkable_place(&frame_c.local_4);
+        frame_c.local_c.height = 0;
+        frame_c.local_c.x = (ushort)frame_c.local_4;
+        frame_c.local_c.y = PART(frame_c.local_4,2,2);
       }
     }
     else {
       uVar2 = game_state.tribes[*(int *)&person->anchor_x].start_x;
       uVar4 = game_state.tribes[*(int *)&person->anchor_x].start_y;
-      local_c.height = game_state.tribes[*(int *)&person->anchor_x].start_height;
-      local_c.x = uVar2;
-      local_c.y = uVar4;
+      frame_c.local_c.height = game_state.tribes[*(int *)&person->anchor_x].start_height;
+      frame_c.local_c.x = uVar2;
+      frame_c.local_c.y = uVar4;
     }
     if (!bVar5) {
       remove_object((T_object *)person);
@@ -201,7 +200,7 @@ void step_body(T_person *person)
     if ((cVar7 != '\a') || (game_state.tribes[*(int *)&person->anchor_x].shaman == (T_person *)0x0)) {
       PART(uVar3,0,2) = person->anchor_x;
       PART(uVar3,2,2) = person->anchor_y;
-      iVar11 = create_person_with_burst(cVar7,uVar3,&local_c,0);
+      iVar11 = create_person_with_burst(cVar7,uVar3,&frame_c.local_c,0);
     }
     if (iVar11 != 0) {
       if ((*(char *)(iVar11 + 0x2b) == '\a') && (*(sbyte *)(iVar11 + 0x2f) == player_tribe)) {

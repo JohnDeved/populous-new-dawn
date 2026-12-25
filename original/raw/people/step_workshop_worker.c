@@ -17,8 +17,7 @@ undefined1 step_workshop_worker(T_person *person)
   uint uVar9;
   T_building *building;
   undefined1 local_d;
-  T_position local_c;
-  uint local_4;
+  struct __attribute__((packed)) { T_position local_c; char gap_4[2]; uint local_4; } frame_c;
 
   building = (T_building *)0x0;
   local_d = 0;
@@ -49,8 +48,8 @@ undefined1 step_workshop_worker(T_person *person)
         person->assignment = person->assignment & 0xffef;
         draw_walk_speed(person);
         set_person_animation_row(person,(-(uint)(person->cargo == 0) & 0xfffffffc) + 5);
-        building_inside_point(building,(short *)&local_c);
-        set_direct_person_destination(person,(uint *)&local_c);
+        building_inside_point(building,(short *)&frame_c.local_c);
+        set_direct_person_destination(person,(uint *)&frame_c.local_c);
       }
       if ((person->counter & 1) == 0) {
         uVar8 = (int)(short)person->goal_x - (int)(short)person->x;
@@ -73,8 +72,8 @@ undefined1 step_workshop_worker(T_person *person)
         person->assignment = person->assignment & 0xffef;
         draw_walk_speed(person);
         set_person_animation_row(person,(-(uint)(person->cargo == 0) & 0xfffffffc) + 5);
-        workshop_vehicle_point(building,&local_c.x);
-        set_direct_person_destination(person,(uint *)&local_c);
+        workshop_vehicle_point(building,&frame_c.local_c.x);
+        set_direct_person_destination(person,(uint *)&frame_c.local_c);
       }
       if (((person->counter & 1) == 0) &&
          (cVar5 = points_within_box(&person->x,0x38,&person->goal_x,0x200), cVar5 != '\0')) {
@@ -86,14 +85,14 @@ undefined1 step_workshop_worker(T_person *person)
     case 0x30:
       if ((person->assignment & 0x10) != 0) {
         person->assignment = person->assignment & 0xffef;
-        workshop_vehicle_point(building,&local_c.x);
+        workshop_vehicle_point(building,&frame_c.local_c.x);
         uVar9 = game_state.random * 0x24a1 + 0x24df;
         uVar8 = uVar9 >> 0xd;
         game_state.random = uVar8 | uVar9 * 0x80000;
         uVar7 = (ushort)uVar8 & 0x7ff;
-        local_4 = game_state.random;
-        move_by_angle(&local_c,uVar7,unit_type_array_building[building->model].workshop_radius);
-        set_direct_person_destination(person,(uint *)&local_c);
+        frame_c.local_4 = game_state.random;
+        move_by_angle(&frame_c.local_c,uVar7,unit_type_array_building[building->model].workshop_radius);
+        set_direct_person_destination(person,(uint *)&frame_c.local_c);
         if ((person->flags2 & 0x80) != 0) {
           person->turn_x = uVar7;
         }

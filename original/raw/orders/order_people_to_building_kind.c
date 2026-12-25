@@ -28,8 +28,7 @@ char order_people_to_building_kind(T_tribe *tribe,byte param_2)
   int local_2b4;
   int local_2b0;
   T_person *local_2ac;
-  struct __attribute__((packed)) { undefined2 local_2a8[2]; int local_2a4[9]; int local_280; } frame_2a8;
-  short local_27a [317];
+  struct __attribute__((packed)) { undefined2 local_2a8[2]; int local_2a4[9]; int local_280; char gap_27a[2]; short local_27a[317]; } frame_2a8;
 
   iVar11 = 0;
   local_2ac = (T_person *)0x0;

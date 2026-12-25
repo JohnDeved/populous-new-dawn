@@ -24,10 +24,7 @@ void step_spell_windup(T_object *object)
   T_object *poVar13;
   undefined2 local_22;
   T_object *local_1c;
-  T_position local_18;
-  undefined4 local_10;
-  undefined2 local_c;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_18; char gap_10[2]; undefined4 local_10; undefined2 local_c; char gap_8[2]; T_position local_8; } frame_18;
 
   tribe_index = object->tribe;
   bVar4 = false;
@@ -61,8 +58,8 @@ void step_spell_windup(T_object *object)
     }
     switch(object->substate) {
     case 0:
-      tribe_sky_point(tribe_index,&local_18);
-      iVar11 = fire_spell_shot(object,spell_table[uVar7].sky_shot,object->tribe,&local_18,
+      tribe_sky_point(tribe_index,&frame_18.local_18);
+      iVar11 = fire_spell_shot(object,spell_table[uVar7].sky_shot,object->tribe,&frame_18.local_18,
                                (uint *)&object->field_0x6c,*(ushort *)&object->field_0x6a,0);
       if (iVar11 != 0) {
         *(byte *)(iVar11 + 0x35) = *(byte *)(iVar11 + 0x35) | 0x40;
@@ -115,15 +112,15 @@ void step_spell_windup(T_object *object)
       }
       if (bVar3) {
 LAB_004c1fe4:
-        local_18.height = *(short *)&object->field_0x70;
-        local_18.x = *(ushort *)&object->field_0x6c;
-        local_18.y = *(ushort *)&object->field_0x6e;
+        frame_18.local_18.height = *(short *)&object->field_0x70;
+        frame_18.local_18.x = *(ushort *)&object->field_0x6c;
+        frame_18.local_18.y = *(ushort *)&object->field_0x6e;
         uVar10 = game_state.random * 0x24a1 + 0x24df;
         uVar2 = uVar10 >> 0xd;
         game_state.random = uVar2 | uVar10 * 0x80000;
-        move_by_angle(&local_18,(ushort)uVar2 & 0x7ff,0x1000);
+        move_by_angle(&frame_18.local_18,(ushort)uVar2 & 0x7ff,0x1000);
         iVar11 = fire_spell_shot(object,spell_table[uVar7].shot,local_1c->tribe,
-                                 (T_position *)&object->field_0x6c,(uint *)&local_18,0,0);
+                                 (T_position *)&object->field_0x6c,(uint *)&frame_18.local_18,0,0);
         if (iVar11 != 0) goto switchD_004c1de0_default;
       }
       else {
@@ -132,9 +129,9 @@ LAB_004c1fe4:
           cVar1 = *(char *)(uVar7 * 0x3e + 0x5a80f8 + iVar11);
           if (cVar1 != '\0') {
             if (cVar1 == '\x14') {
-              local_8.x = *(ushort *)&object->field_0x6c;
-              local_8.y = *(ushort *)&object->field_0x6e;
-              local_8.height = *(short *)&object->field_0x70;
+              frame_18.local_8.x = *(ushort *)&object->field_0x6c;
+              frame_18.local_8.y = *(ushort *)&object->field_0x6e;
+              frame_18.local_8.height = *(short *)&object->field_0x70;
               puVar9 = (ushort *)&object->field_0x72;
             }
             else {
@@ -144,18 +141,18 @@ LAB_004c1fe4:
               else {
                 puVar8 = (undefined4 *)&object->field_0x6c;
               }
-              PART(local_8,0,4) = *puVar8;
-              local_8.height = *(short *)(puVar8 + 1);
+              PART(frame_18.local_8,0,4) = *puVar8;
+              frame_18.local_8.height = *(short *)(puVar8 + 1);
               puVar9 = &object->turn_x;
             }
-            local_10 = *(undefined4 *)puVar9;
-            local_c = puVar9[2];
+            frame_18.local_10 = *(undefined4 *)puVar9;
+            frame_18.local_c = puVar9[2];
             poVar13 = create_object(7,*(byte *)(uVar7 * 0x3e + 0x5a80f8 + iVar11),tribe_index,
-                                    &local_8);
+                                    &frame_18.local_8);
             if (poVar13 != (T_object *)0x0) {
-              poVar13->turn_x = (undefined2)local_10;
-              poVar13->turn_y = PART(local_10,2,2);
-              *(undefined2 *)&poVar13->field_0x5b = local_c;
+              poVar13->turn_x = (undefined2)frame_18.local_10;
+              poVar13->turn_y = PART(frame_18.local_10,2,2);
+              *(undefined2 *)&poVar13->field_0x5b = frame_18.local_c;
             }
           }
           iVar11 = iVar11 + 1;

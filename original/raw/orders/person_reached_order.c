@@ -37,7 +37,7 @@ byte person_reached_order(T_person *person,byte *param_2)
     uVar2 = 0xffff - uVar2;
   }
   if ((int)uVar2 < iVar3 + 0x38) {
-    uVar1 = (int)(short)person->y - (int)PART(local_4,2,2);
+    uVar1 = (int)(short)person->y - (int)(short)PART(local_4,2,2);
     uVar2 = (int)uVar1 >> 0x1f;
     uVar2 = (uVar1 ^ uVar2) - uVar2;
     if (0x7fff < (int)uVar2) {

@@ -24,8 +24,7 @@ void step_fetch_person_task(T_tribe *tribe,int param_2)
   T_person *person;
   T_object *object;
   uint uVar13;
-  struct __attribute__((packed)) { undefined4 local_e; undefined2 local_a; char local_8; char local_7; } frame_e;
-  struct __attribute__((packed)) { char local_4; char local_3; } frame_4;
+  struct __attribute__((packed)) { undefined4 local_e; undefined2 local_a; char local_8; char local_7; char gap_4[2]; char local_4; char local_3; } frame_e;
 
   object = (T_object *)0x0;
   task = tribe->tasks + param_2;
@@ -152,11 +151,11 @@ LAB_004c9e83:
         PART(frame_e.local_e,2,1) = (char)*(undefined2 *)&task->field_0x1a;
         PART(frame_e.local_e,3,1) = (char)((ushort)*(undefined2 *)&task->field_0x1a >> 8);
         frame_e.local_e = CONCAT13(PART(frame_e.local_e,3,1),CONCAT12(PART(frame_e.local_e,2,1),(ushort)frame_e.local_e)) & 0xfefeffff;
-        frame_4.local_4 = PART(frame_e.local_e,2,1) + '\x01';
-        frame_4.local_3 = PART(frame_e.local_e,3,1) + '\x01';
+        frame_e.local_4 = PART(frame_e.local_e,2,1) + '\x01';
+        frame_e.local_3 = PART(frame_e.local_e,3,1) + '\x01';
         frame_e.local_8 = (char)frame_e.local_a + '\x01';
         frame_e.local_7 = PART(frame_e.local_a,1,1) + '\x01';
-        sVar6 = build_corrected_route(person,(uint *)&frame_4.local_4,(uint *)&frame_e.local_8,0);
+        sVar6 = build_corrected_route(person,(uint *)&frame_e.local_4,(uint *)&frame_e.local_8,0);
         iVar8 = (int)sVar6;
         if (iVar8 == 0) {
           release_selected_to_idle(tribe);

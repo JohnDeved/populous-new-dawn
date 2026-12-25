@@ -52,22 +52,7 @@ void step_guard_orders(void)
   int local_3cc;
   T_person *local_3c8;
   int local_3a8;
-  struct __attribute__((packed)) { short local_3a0; ushort local_39e; int local_39c; int local_398; int local_394; uint local_390; int local_38c; int local_388; int local_384; int local_380; int local_37c; int aiStack_378[4]; int local_368; ushort local_364[2]; int local_360; ushort local_35c; } frame_3a0;
-  int local_358;
-  ushort local_354;
-  int local_350;
-  ushort local_34c;
-  int local_348;
-  ushort local_344;
-  int local_340;
-  ushort local_33c;
-  int local_338;
-  ushort local_334;
-  int local_330;
-  ushort local_32c;
-  int local_328;
-  ushort local_324;
-  T_position local_320 [133];
+  struct __attribute__((packed)) { short local_3a0; ushort local_39e; int local_39c; int local_398; int local_394; uint local_390; int local_38c; int local_388; int local_384; int local_380; int local_37c; int aiStack_378[4]; int local_368; ushort local_364[2]; int local_360; ushort local_35c; char gap_358[2]; int local_358; ushort local_354; char gap_350[2]; int local_350; ushort local_34c; char gap_348[2]; int local_348; ushort local_344; char gap_340[2]; int local_340; ushort local_33c; char gap_338[2]; int local_338; ushort local_334; char gap_330[2]; int local_330; ushort local_32c; char gap_328[2]; int local_328; ushort local_324; char gap_320[2]; T_position local_320[133]; } frame_3a0;
 
   iVar24 = (int)(short)game_state.order_count;
   poVar19 = game_state.orders;
@@ -265,34 +250,34 @@ LAB_004efc3d:
       cVar21 = cVar11 + '\x02';
       local_3e4 = CONCAT11(PART(local_3e4,1,1),cVar21);
       uVar13 = local_3e4;
-      local_354 = local_3e4;
+      frame_3a0.local_354 = local_3e4;
       local_3e4 = CONCAT11(cVar18,cVar21);
       uVar14 = local_3e4;
-      local_34c = local_3e4;
+      frame_3a0.local_34c = local_3e4;
       cVar3 = cVar18 + -2;
       local_3e4 = CONCAT11(cVar3,cVar21);
       uVar15 = local_3e4;
-      local_344 = local_3e4;
+      frame_3a0.local_344 = local_3e4;
       local_3e4 = CONCAT11(cVar3,cVar11);
       uVar16 = local_3e4;
-      local_33c = local_3e4;
+      frame_3a0.local_33c = local_3e4;
       local_3e4 = CONCAT11(cVar3,cVar11 + -2);
       uVar17 = local_3e4;
-      local_334 = local_3e4;
+      frame_3a0.local_334 = local_3e4;
       local_3e4 = CONCAT11(cVar18,cVar11 + -2);
-      local_32c = local_3e4;
-      local_324 = local_3da;
+      frame_3a0.local_32c = local_3e4;
+      frame_3a0.local_324 = local_3da;
       frame_3a0.local_368 = ((uVar23 & 0xfe) * 2 | uVar23 & 0xfe00) * 4 + 0x8a03e4;
       frame_3a0.local_360 = ((uVar12 & 0xfe) * 2 | uVar12 & 0xfe00) * 4 + 0x8a03e4;
-      local_358 = ((uVar13 & 0xfe) * 2 | uVar13 & 0xfe00) * 4 + 0x8a03e4;
-      local_350 = ((uVar14 & 0xfe) * 2 | uVar14 & 0xfe00) * 4 + 0x8a03e4;
-      local_348 = ((uVar15 & 0xfe) * 2 | uVar15 & 0xfe00) * 4 + 0x8a03e4;
-      local_340 = ((uVar16 & 0xfe) * 2 | uVar16 & 0xfe00) * 4 + 0x8a03e4;
-      local_338 = ((uVar17 & 0xfe) * 2 | uVar17 & 0xfe00) * 4 + 0x8a03e4;
-      local_330 = ((local_3e4 & 0xfe) * 2 | local_3e4 & 0xfe00) * 4 + 0x8a03e4;
+      frame_3a0.local_358 = ((uVar13 & 0xfe) * 2 | uVar13 & 0xfe00) * 4 + 0x8a03e4;
+      frame_3a0.local_350 = ((uVar14 & 0xfe) * 2 | uVar14 & 0xfe00) * 4 + 0x8a03e4;
+      frame_3a0.local_348 = ((uVar15 & 0xfe) * 2 | uVar15 & 0xfe00) * 4 + 0x8a03e4;
+      frame_3a0.local_340 = ((uVar16 & 0xfe) * 2 | uVar16 & 0xfe00) * 4 + 0x8a03e4;
+      frame_3a0.local_338 = ((uVar17 & 0xfe) * 2 | uVar17 & 0xfe00) * 4 + 0x8a03e4;
+      frame_3a0.local_330 = ((local_3e4 & 0xfe) * 2 | local_3e4 & 0xfe00) * 4 + 0x8a03e4;
       piVar29 = &frame_3a0.local_368;
       bVar9 = true;
-      local_328 = ((local_3da & 0xfe) * 2 | local_3da & 0xfe00) * 4 + 0x8a03e4;
+      frame_3a0.local_328 = ((local_3da & 0xfe) * 2 | local_3da & 0xfe00) * 4 + 0x8a03e4;
       do {
         local_3e0 = (ushort)piVar29[1] & 0xfffe;
         frame_3a0.local_3a0 = local_3e0 << 8;
@@ -303,7 +288,7 @@ LAB_004efc3d:
           *(uint *)*piVar29 = *(uint *)*piVar29 | 0x40;
         }
         piVar29 = piVar29 + 2;
-      } while (piVar29 < local_320);
+      } while (piVar29 < frame_3a0.local_320);
       if (!bVar9) {
         iVar30 = 0;
         do {
@@ -344,7 +329,7 @@ LAB_004efc3d:
       frame_3a0.local_38c = (int)(0x800 / (longlong)(int)local_3d4);
       if (0 < (int)local_3d4) {
         frame_3a0.local_390 = local_3d4;
-        ppVar34 = local_320;
+        ppVar34 = frame_3a0.local_320;
         do {
           uVar28 = uVar25 & 0x7ff;
           *(undefined1 *)&ppVar34->height = 1;
@@ -435,11 +420,11 @@ LAB_004f0246:
         puVar8 = (uint *)*piVar29;
         piVar29 = piVar29 + 2;
         *puVar8 = *puVar8 & 0xffffffbf;
-      } while (piVar29 < local_320);
+      } while (piVar29 < frame_3a0.local_320);
       for (; local_3c8 != (T_person *)0x0; local_3c8 = (T_person *)object_by_id[local_3c8->link]) {
         if (bVar35) {
           uVar28 = 0;
-          ppVar34 = local_320;
+          ppVar34 = frame_3a0.local_320;
           uVar25 = 0xffffffff;
           local_3a8 = 0xfffffff;
           if (0 < (int)local_3d4) {
@@ -459,15 +444,15 @@ LAB_004f0246:
             game_state.random = uVar25 >> 0xd | uVar25 * 0x80000;
             uVar25 = game_state.random % local_3d4;
           }
-          *(undefined1 *)((int)local_320 + uVar25 * 8 + 4) = 0;
+          *(undefined1 *)((int)frame_3a0.local_320 + uVar25 * 8 + 4) = 0;
           local_3c8->guard_place = (byte)uVar25;
         }
         local_3c8->flags2 = local_3c8->flags2 | 0x200;
-        puVar8 = (uint *)((int)local_320 + (uint)local_3c8->guard_place * 8);
+        puVar8 = (uint *)((int)frame_3a0.local_320 + (uint)local_3c8->guard_place * 8);
         uVar25 = (int)(short)*puVar8 - (int)(short)local_3c8->x;
         uVar28 = (int)uVar25 >> 0x1f;
         if ((0xb < (int)((uVar25 ^ uVar28) - uVar28)) ||
-           (uVar25 = (int)*(short *)((int)local_320 + (uint)local_3c8->guard_place * 8 + 2) -
+           (uVar25 = (int)*(short *)((int)frame_3a0.local_320 + (uint)local_3c8->guard_place * 8 + 2) -
                      (int)(short)local_3c8->y, uVar28 = (int)uVar25 >> 0x1f, bVar9 = true,
            0xb < (int)((uVar25 ^ uVar28) - uVar28))) {
           bVar9 = false;

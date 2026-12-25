@@ -160,8 +160,8 @@ LAB_004eaf59:
         iVar16 = 0xffff - iVar16;
       }
       if (iVar16 < 0x281) {
-        uVar20 = (int)PART(frame_1c.local_18,2,2) - (int)(short)uVar13 >> 0x1f;
-        iVar16 = ((int)PART(frame_1c.local_18,2,2) - (int)(short)uVar13 ^ uVar20) - uVar20;
+        uVar20 = (int)(short)PART(frame_1c.local_18,2,2) - (int)(short)uVar13 >> 0x1f;
+        iVar16 = ((int)(short)PART(frame_1c.local_18,2,2) - (int)(short)uVar13 ^ uVar20) - uVar20;
         if (0x7fff < iVar16) {
           iVar16 = 0xffff - iVar16;
         }
@@ -219,8 +219,8 @@ LAB_004eb8b4:
     }
     return;
   }
-  uVar20 = (int)PART(frame_1c.local_18,2,2) - (int)PART(frame_1c.local_14,2,2) >> 0x1f;
-  iVar16 = ((int)PART(frame_1c.local_18,2,2) - (int)PART(frame_1c.local_14,2,2) ^ uVar20) - uVar20;
+  uVar20 = (int)(short)PART(frame_1c.local_18,2,2) - (int)(short)PART(frame_1c.local_14,2,2) >> 0x1f;
+  iVar16 = ((int)(short)PART(frame_1c.local_18,2,2) - (int)(short)PART(frame_1c.local_14,2,2) ^ uVar20) - uVar20;
   if (0x7fff < iVar16) {
     iVar16 = 0xffff - iVar16;
   }

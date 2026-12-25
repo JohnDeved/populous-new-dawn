@@ -26,15 +26,13 @@ void step_balloon_physics(T_object *param_1)
   undefined2 local_20;
   ushort uStack_1c;
   short local_14;
-  T_position local_10;
-  undefined4 local_8;
-  short local_4;
+  struct __attribute__((packed)) { T_position local_10; char gap_8[2]; undefined4 local_8; short local_4; } frame_10;
 
   *(byte *)&param_1->render_flags = (byte)param_1->render_flags | 0x20;
   if ((param_1->flags2 & 0x4000) == 0) {
-    local_10.x = param_1->x;
-    local_10.y = param_1->y;
-    local_10.height = param_1->height;
+    frame_10.local_10.x = param_1->x;
+    frame_10.local_10.y = param_1->y;
+    frame_10.local_10.height = param_1->height;
     sVar5 = param_1->speed;
     if (1 < sVar5) {
       poVar12 = (T_object *)0x0;
@@ -46,17 +44,17 @@ void step_balloon_physics(T_object *param_1)
       if (poVar12 == (T_object *)0x0) {
         if (sVar5 != 0) {
           uVar11 = (uint)(param_1->heading & 0x7ff);
-          local_10.y = local_10.y +
+          frame_10.local_10.y = frame_10.local_10.y +
                        (short)((uint)(*(int *)(maybe_cos + uVar11 * 4) * (int)sVar5) >> 0x10);
-          local_10.x = local_10.x +
+          frame_10.local_10.x = frame_10.local_10.x +
                        (short)((uint)(*(int *)(maybe_sin + uVar11 * 4) * (int)sVar5) >> 0x10);
         }
-        cVar3 = vehicle_can_land(param_1,&local_10);
+        cVar3 = vehicle_can_land(param_1,&frame_10.local_10);
         if (cVar3 == '\0') {
           param_1->speed = 0;
         }
         else {
-          move_object(param_1,&local_10);
+          move_object(param_1,&frame_10.local_10);
         }
       }
       else {
@@ -74,17 +72,17 @@ void step_balloon_physics(T_object *param_1)
             sVar5 = param_1->speed;
             if (sVar5 != 0) {
               iVar7 = (uint)(param_1->heading & 0x7ff) * 4;
-              local_10.y = local_10.y +
+              frame_10.local_10.y = frame_10.local_10.y +
                            (short)((uint)(*(int *)(maybe_cos + iVar7) * (int)sVar5) >> 0x10);
-              local_10.x = local_10.x +
+              frame_10.local_10.x = frame_10.local_10.x +
                            (short)((uint)(*(int *)(maybe_sin + iVar7) * (int)sVar5) >> 0x10);
             }
-            cVar3 = balloon_step_blocked(param_1,&local_10);
+            cVar3 = balloon_step_blocked(param_1,&frame_10.local_10);
             if (cVar3 != '\0') {
               param_1->field_0x9f = 9;
               *(uint *)&param_1->field_0x92 = *(uint *)&param_1->field_0x92 | 0x80000;
             }
-            move_object(param_1,&local_10);
+            move_object(param_1,&frame_10.local_10);
           }
           if ((((poVar12->waypoint_x ^ param_1->x) & 0xfe00) != 0) ||
              (((poVar12->waypoint_y ^ param_1->y) & 0xfe00) != 0)) {
@@ -130,7 +128,7 @@ void step_balloon_physics(T_object *param_1)
             iVar7 = param_1->speed * 0x18;
             bVar2 = false;
             param_1->speed = (short)((int)(iVar7 + (iVar7 >> 0x1f & 0x1fU)) >> 5);
-            local_20 = CONCAT11(PART(local_10.y,1,1),PART(local_10.x,1,1));
+            local_20 = CONCAT11(PART(frame_10.local_10.y,1,1),PART(frame_10.local_10.x,1,1));
             for (poVar1 = object_by_id
                           [(short)(&game_state.cells[0].first_object)
                                   [((local_20 & 0xfe) * 2 | local_20 & 0xfe00) * 2]];
@@ -174,22 +172,22 @@ void step_balloon_physics(T_object *param_1)
           sVar5 = param_1->speed;
           if (sVar5 != 0) {
             iVar7 = (uint)(*(ushort *)&param_1->field_0x9c & 0x7ff) * 4;
-            local_10.y = local_10.y +
+            frame_10.local_10.y = frame_10.local_10.y +
                          (short)((uint)(*(int *)(maybe_cos + iVar7) * (int)sVar5) >> 0x10);
-            local_10.x = local_10.x +
+            frame_10.local_10.x = frame_10.local_10.x +
                          (short)((uint)(*(int *)(maybe_sin + iVar7) * (int)sVar5) >> 0x10);
           }
-          move_object(param_1,&local_10);
+          move_object(param_1,&frame_10.local_10);
         }
         if ((((byte)level_flags & 4) != 0) && (poVar12->tribe == player_tribe)) {
           iVar10 = 0;
           bVar2 = false;
-          PART(local_8,0,2) = poVar12->x;
-          PART(local_8,2,2) = poVar12->y;
-          local_4 = poVar12->height;
+          PART(frame_10.local_8,0,2) = poVar12->x;
+          PART(frame_10.local_8,2,2) = poVar12->y;
+          frame_10.local_4 = poVar12->height;
           iVar7 = (poVar12->heading & 0x7ff) * 4;
-          sVar5 = (undefined2)local_8;
-          sVar9 = PART(local_8,2,2);
+          sVar5 = (undefined2)frame_10.local_8;
+          sVar9 = PART(frame_10.local_8,2,2);
           do {
             local_22 = CONCAT11((char)((ushort)sVar9 >> 8),(char)((ushort)sVar5 >> 8));
             if (((&game_state.cells[0].flags)[(local_22 & 0xfe) * 2 | local_22 & 0xfe00] & 8) == 0)

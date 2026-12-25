@@ -15,8 +15,7 @@ void start_person_orders(T_person *person)
   int iVar6;
   T_object *object;
   char local_19;
-  struct __attribute__((packed)) { undefined8 local_18; T_position local_10; } frame_18;
-  T_position local_8;
+  struct __attribute__((packed)) { undefined8 local_18; T_position local_10; char gap_8[2]; T_position local_8; } frame_18;
 
   if ((person->orders[person->order_cursor] == 0) && (person->immediate_order == 0)) {
     return;
@@ -54,20 +53,20 @@ void start_person_orders(T_person *person)
         }
         if (object != (T_object *)0x0) {
           angle = direction_between(&person->x,&frame_18.local_10.height);
-          local_8.x = person->x;
-          local_8.y = person->y;
-          local_8.height = person->height;
-          move_by_angle(&local_8,angle,0x300);
-          cVar2 = standing_collision(&local_8.x,'\0');
+          frame_18.local_8.x = person->x;
+          frame_18.local_8.y = person->y;
+          frame_18.local_8.height = person->height;
+          move_by_angle(&frame_18.local_8,angle,0x300);
+          cVar2 = standing_collision(&frame_18.local_8.x,'\0');
           if (cVar2 != '\0') {
             local_19 = find_vehicle_exit(object,(ushort *)&frame_18.local_18);
-            local_8.height = 0;
-            local_8.x = (ushort)frame_18.local_18;
-            local_8.y = PART(frame_18.local_18,2,2);
+            frame_18.local_8.height = 0;
+            frame_18.local_8.x = (ushort)frame_18.local_18;
+            frame_18.local_8.y = PART(frame_18.local_18,2,2);
           }
           if (local_19 == '\0') goto LAB_00432487;
-          PART(frame_18.local_18,0,2) = local_8.x;
-          PART(frame_18.local_18,2,2) = local_8.y;
+          PART(frame_18.local_18,0,2) = frame_18.local_8.x;
+          PART(frame_18.local_18,2,2) = frame_18.local_8.y;
           launch_vehicle_person(object,person,&frame_18.local_18);
           frame_18.local_10.x = (ushort)frame_18.local_18;
           frame_18.local_10.y = PART(frame_18.local_18,2,2);

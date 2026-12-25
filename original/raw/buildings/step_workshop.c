@@ -26,15 +26,7 @@ void step_workshop(T_building *building)
   ushort local_396;
   undefined4 local_394;
   int local_390;
-  struct __attribute__((packed)) { undefined4 local_38c; ushort local_388; ushort local_386; uint local_384; uint local_380; int local_37c; int local_378; int local_374; uint local_370; int local_36c; short local_368; } frame_38c;
-  ushort local_364;
-  ushort local_360;
-  short local_35c;
-  T_position local_358;
-  T_position local_350;
-  T_position local_348;
-  T_position local_340;
-  struct __attribute__((packed)) { int local_338[6]; undefined1 local_320[4]; ushort uStack_31c; ushort local_31a[397]; } frame_338;
+  struct __attribute__((packed)) { undefined4 local_38c; ushort local_388; ushort local_386; uint local_384; uint local_380; int local_37c; int local_378; int local_374; uint local_370; int local_36c; short local_368; char gap_364[2]; ushort local_364; char gap_360[2]; ushort local_360; char gap_35c[2]; short local_35c; char gap_358[2]; T_position local_358; char gap_350[2]; T_position local_350; char gap_348[2]; T_position local_348; char gap_340[2]; T_position local_340; char gap_338[2]; int local_338[6]; undefined1 local_320[4]; ushort uStack_31c; ushort local_31a[397]; } frame_38c;
 
   iVar14 = 0;
   frame_38c.local_378 = 0;
@@ -52,7 +44,7 @@ void step_workshop(T_building *building)
     }
   }
   if (building->inside != 0) {
-    piVar15 = frame_338.local_338;
+    piVar15 = frame_38c.local_338;
     puVar13 = building->occupants;
     frame_38c.local_36c = 6;
     do {
@@ -89,15 +81,15 @@ void step_workshop(T_building *building)
     *(byte *)&building->building_flags = (byte)building->building_flags | 0x20;
     bVar16 = (unit_type_array_building[building->model].flags & 0x200) == 0;
     if (iVar14 < 2) {
-      if ((*(char *)(frame_338.local_338[0] + 0xa9) == '\0') &&
-         (local_390 = 0, 0x4f < *(short *)(frame_338.local_338[0] + 0x70))) {
-        *(undefined1 *)(frame_338.local_338[0] + 0xa8) = 0x1f;
-        *(byte *)(frame_338.local_338[0] + 0x76) = *(byte *)(frame_338.local_338[0] + 0x76) | 0x10;
+      if ((*(char *)(frame_38c.local_338[0] + 0xa9) == '\0') &&
+         (local_390 = 0, 0x4f < *(short *)(frame_38c.local_338[0] + 0x70))) {
+        *(undefined1 *)(frame_38c.local_338[0] + 0xa8) = 0x1f;
+        *(byte *)(frame_38c.local_338[0] + 0x76) = *(byte *)(frame_38c.local_338[0] + 0x76) | 0x10;
       }
     }
     else {
       if (frame_38c.local_374 < (iVar14 + 1) / 2) {
-        iVar14 = frame_338.local_338[local_390];
+        iVar14 = frame_38c.local_338[local_390];
         *(undefined1 *)(iVar14 + 0xa8) = 0x1f;
         pbVar1 = (byte *)(iVar14 + 0x76);
         *pbVar1 = *pbVar1 | 0x10;
@@ -107,27 +99,27 @@ void step_workshop(T_building *building)
         case 0xd:
         case 0xe:
           frame_38c.local_368 = 0x200;
-          local_364 = building->angle & 0x7ff;
+          frame_38c.local_364 = building->angle & 0x7ff;
           break;
         case 0xf:
         case 0x10:
           frame_38c.local_368 = 0x500;
-          local_364 = building->angle - 0x200 & 0x7ff;
+          frame_38c.local_364 = building->angle - 0x200 & 0x7ff;
         }
         sVar2 = objs0_mem[(short)building->sprite].shapes
                 [(short)((int)((int)(short)building->angle +
                               ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
-        local_348.y = ((short)shapes[sVar2].inside_y + (ushort)shapes[sVar2].origin_y * -4) * 0x40 +
+        frame_38c.local_348.y = ((short)shapes[sVar2].inside_y + (ushort)shapes[sVar2].origin_y * -4) * 0x40 +
                       building->anchor_y;
-        local_348.x = ((short)shapes[sVar2].inside_x + (ushort)shapes[sVar2].origin_x * -4) * 0x40 +
+        frame_38c.local_348.x = ((short)shapes[sVar2].inside_x + (ushort)shapes[sVar2].origin_x * -4) * 0x40 +
                       building->anchor_x;
-        local_348.height = 0;
-        move_by_angle(&local_348,local_364,frame_38c.local_368);
-        frame_38c.local_388 = local_348.x;
-        frame_38c.local_386 = local_348.y;
-        local_358.y = local_348.y;
-        local_358.height = 0;
-        local_358.x = local_348.x;
+        frame_38c.local_348.height = 0;
+        move_by_angle(&frame_38c.local_348,frame_38c.local_364,frame_38c.local_368);
+        frame_38c.local_388 = frame_38c.local_348.x;
+        frame_38c.local_386 = frame_38c.local_348.y;
+        frame_38c.local_358.y = frame_38c.local_348.y;
+        frame_38c.local_358.height = 0;
+        frame_38c.local_358.x = frame_38c.local_348.x;
         *(uint *)creation_args_top = (uint)unit_type_array_building[building->model].product;
         *(undefined4 *)&creation_args_top->field_0x4 = 0;
         creation_args_top->unit_ptr = (T_object *)0x0;
@@ -135,7 +127,7 @@ void step_workshop(T_building *building)
         *(undefined4 *)&creation_args_top->field_0x10 = 0;
         creation_args_top = creation_args_top + 1;
         has_creation_args = 1;
-        poVar8 = create_object(6,7,building->tribe,&local_358);
+        poVar8 = create_object(6,7,building->tribe,&frame_38c.local_358);
         if (poVar8 != (T_object *)0x0) {
           building->workpiece = poVar8->id;
         }
@@ -156,10 +148,10 @@ void step_workshop(T_building *building)
            CONCAT11(PART(local_394,1,1) - shapes[iVar9].origin_y,
                     (char)local_394 - shapes[iVar9].origin_x);
       local_394 = CONCAT22(uVar7,(undefined2)local_394) & 0xfefeffff;
-      shape_cells(iVar9,local_394,frame_338.local_320,&frame_38c.local_37c);
+      shape_cells(iVar9,local_394,frame_38c.local_320,&frame_38c.local_37c);
       bVar4 = false;
       if (0 < frame_38c.local_37c) {
-        puVar13 = frame_338.local_31a;
+        puVar13 = frame_38c.local_31a;
         do {
           if ((*puVar13 & 0x10) != 0) {
             bVar4 = true;
@@ -175,38 +167,38 @@ void step_workshop(T_building *building)
           switch(building->model) {
           case 0xd:
           case 0xe:
-            local_35c = 0x200;
-            local_360 = building->angle & 0x7ff;
+            frame_38c.local_35c = 0x200;
+            frame_38c.local_360 = building->angle & 0x7ff;
             break;
           case 0xf:
           case 0x10:
-            local_35c = 0x500;
-            local_360 = building->angle - 0x200 & 0x7ff;
+            frame_38c.local_35c = 0x500;
+            frame_38c.local_360 = building->angle - 0x200 & 0x7ff;
           }
           sVar2 = objs0_mem[(short)building->sprite].shapes
                   [(short)((int)((int)(short)building->angle +
                                 ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
-          local_340.y = ((short)shapes[sVar2].inside_y + (ushort)shapes[sVar2].origin_y * -4) * 0x40
+          frame_38c.local_340.y = ((short)shapes[sVar2].inside_y + (ushort)shapes[sVar2].origin_y * -4) * 0x40
                         + building->anchor_y;
-          local_340.x = ((short)shapes[sVar2].inside_x + (ushort)shapes[sVar2].origin_x * -4) * 0x40
+          frame_38c.local_340.x = ((short)shapes[sVar2].inside_x + (ushort)shapes[sVar2].origin_x * -4) * 0x40
                         + building->anchor_x;
-          local_340.height = 0;
-          move_by_angle(&local_340,local_360,local_35c);
-          local_358.x = local_340.x;
-          local_358.y = local_340.y;
-          local_358.height = 0;
+          frame_38c.local_340.height = 0;
+          move_by_angle(&frame_38c.local_340,frame_38c.local_360,frame_38c.local_35c);
+          frame_38c.local_358.x = frame_38c.local_340.x;
+          frame_38c.local_358.y = frame_38c.local_340.y;
+          frame_38c.local_358.height = 0;
         }
         else {
-          local_396 = (&frame_338.uStack_31c)[iVar14 * 4] & 0xfefe;
-          local_358.x = (((&frame_338.uStack_31c)[iVar14 * 4] & 0xfe) + 1) * 0x100;
-          local_358.y = ((local_396 >> 8) + 1) * 0x100;
-          iVar14 = calc_point_height(local_358.x,local_358.y);
-          local_358.height = (short)iVar14;
+          local_396 = (&frame_38c.uStack_31c)[iVar14 * 4] & 0xfefe;
+          frame_38c.local_358.x = (((&frame_38c.uStack_31c)[iVar14 * 4] & 0xfe) + 1) * 0x100;
+          frame_38c.local_358.y = ((local_396 >> 8) + 1) * 0x100;
+          iVar14 = calc_point_height(frame_38c.local_358.x,frame_38c.local_358.y);
+          frame_38c.local_358.height = (short)iVar14;
         }
-        frame_38c.local_388 = local_358.x;
-        frame_38c.local_386 = local_358.y;
+        frame_38c.local_388 = frame_38c.local_358.x;
+        frame_38c.local_386 = frame_38c.local_358.y;
         clear_dock_ground_flag(building,(int)&frame_38c.local_388);
-        ppVar11 = (T_person *)frame_338.local_338[local_390];
+        ppVar11 = (T_person *)frame_38c.local_338[local_390];
         *(undefined4 *)creation_args_top = 1;
         *(undefined4 *)&creation_args_top->field_0x4 = 0;
         creation_args_top->unit_ptr = (T_object *)0x0;
@@ -216,13 +208,13 @@ void step_workshop(T_building *building)
         has_creation_args = 1;
         vehicle = (T_vehicle *)
                   create_object(4,unit_type_array_building[building->model].product,building->tribe,
-                                &local_358);
+                                &frame_38c.local_358);
         if (vehicle != (T_vehicle *)0x0) {
           if (building->workpiece != 0) {
             delete_object(object_by_id[(short)building->workpiece]);
             building->workpiece = 0;
           }
-          move_object((T_object *)vehicle,&local_358);
+          move_object((T_object *)vehicle,&frame_38c.local_358);
           iVar14 = calc_point_height(vehicle->x,vehicle->y);
           vehicle->height = (short)iVar14;
           vehicle->flags4 = vehicle->flags4 & 0xfffffbff;
@@ -254,28 +246,28 @@ void step_workshop(T_building *building)
           ppVar11->velocity_height = 0;
           ppVar11->velocity_y = 0;
           if (bVar16) {
-            local_350.y = local_358.y;
-            local_350.x = local_358.x;
-            local_350.height = local_358.height;
+            frame_38c.local_350.y = frame_38c.local_358.y;
+            frame_38c.local_350.x = frame_38c.local_358.x;
+            frame_38c.local_350.height = frame_38c.local_358.height;
             uVar10 = game_state.random * 0x24a1 + 0x24df;
             uVar3 = uVar10 >> 0xd;
             game_state.random = uVar3 | uVar10 * 0x80000;
             frame_38c.local_380 = game_state.random;
-            move_by_angle(&local_350,(ushort)uVar3 & 0x7ff,0xc00);
-            PART(frame_38c.local_38c,0,2) = local_350.x;
-            PART(frame_38c.local_38c,2,2) = local_350.y;
+            move_by_angle(&frame_38c.local_350,(ushort)uVar3 & 0x7ff,0xc00);
+            PART(frame_38c.local_38c,0,2) = frame_38c.local_350.x;
+            PART(frame_38c.local_38c,2,2) = frame_38c.local_350.y;
             find_vehicle_landing((T_object *)vehicle,&frame_38c.local_38c,&frame_38c.local_384,0);
           }
           else {
             cVar5 = find_vehicle_landing
                               ((T_object *)vehicle,(uint *)&vehicle->x,&frame_38c.local_384,(int)ppVar11);
             if (cVar5 == '\0') {
-              local_350.y = local_358.y;
-              local_350.x = local_358.x;
-              local_350.height = local_358.height;
-              move_by_angle(&local_350,building->angle,0xc00);
-              PART(frame_38c.local_38c,0,2) = local_350.x;
-              PART(frame_38c.local_38c,2,2) = local_350.y;
+              frame_38c.local_350.y = frame_38c.local_358.y;
+              frame_38c.local_350.x = frame_38c.local_358.x;
+              frame_38c.local_350.height = frame_38c.local_358.height;
+              move_by_angle(&frame_38c.local_350,building->angle,0xc00);
+              PART(frame_38c.local_38c,0,2) = frame_38c.local_350.x;
+              PART(frame_38c.local_38c,2,2) = frame_38c.local_350.y;
               find_boat_landing(vehicle,&frame_38c.local_38c,&frame_38c.local_384);
             }
           }

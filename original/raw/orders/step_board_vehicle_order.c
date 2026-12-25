@@ -19,8 +19,7 @@ char step_board_vehicle_order(T_person *person,int param_2)
   uint uVar8;
   char cVar9;
   T_vehicle *vehicle;
-  struct __attribute__((packed)) { T_object * local_14; undefined4 local_10; short local_c; } frame_14;
-  struct __attribute__((packed)) { T_object * local_8; undefined4 local_4; } frame_8;
+  struct __attribute__((packed)) { T_object * local_14; undefined4 local_10; short local_c; char gap_8[2]; T_object * local_8; undefined4 local_4; } frame_14;
 
   cVar9 = '\0';
   vehicle = (T_vehicle *)0x0;
@@ -54,13 +53,13 @@ LAB_0043552b:
       person->flags2 = person->flags2 & 0xbfffffff;
       start_walking(person);
       if (((uVar4 & 1) == 0) || (cVar3 = standing_collision(&vehicle->x,'\x01'), cVar3 != '\0')) {
-        find_vehicle_exit((T_object *)vehicle,(ushort *)&frame_8.local_4);
+        find_vehicle_exit((T_object *)vehicle,(ushort *)&frame_14.local_4);
       }
       else {
-        PART(frame_8.local_4,0,2) = vehicle->x;
-        PART(frame_8.local_4,2,2) = vehicle->y;
+        PART(frame_14.local_4,0,2) = vehicle->x;
+        PART(frame_14.local_4,2,2) = vehicle->y;
       }
-      set_planned_person_destination(person,&frame_8.local_4);
+      set_planned_person_destination(person,&frame_14.local_4);
     }
     if ((uVar4 & 1) == 0) {
       uVar7 = (int)(short)person->goal_x - (int)(short)person->x;
@@ -108,13 +107,13 @@ LAB_00435311:
           move_by_angle((T_position *)&frame_14.local_10,uVar4 & 0x7ff,0x300);
           cVar3 = standing_collision((ushort *)&frame_14.local_10,'\0');
           if (cVar3 != '\0') {
-            find_vehicle_exit(frame_14.local_14,(ushort *)&frame_8.local_8);
-            frame_14.local_10 = frame_8.local_8;
+            find_vehicle_exit(frame_14.local_14,(ushort *)&frame_14.local_8);
+            frame_14.local_10 = frame_14.local_8;
             frame_14.local_c = 0;
           }
-          frame_8.local_8 = frame_14.local_10;
-          launch_vehicle_person(frame_14.local_14,person,&frame_8.local_8);
-          frame_14.local_14 = frame_8.local_8;
+          frame_14.local_8 = frame_14.local_10;
+          launch_vehicle_person(frame_14.local_14,person,&frame_14.local_8);
+          frame_14.local_14 = frame_14.local_8;
           iVar6 = cell_at_point(&frame_14.local_14);
           if ((*(byte *)(iVar6 + 1) & 2) != 0) {
             building_outside_point

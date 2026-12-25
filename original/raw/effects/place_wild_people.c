@@ -13,24 +13,23 @@ void place_wild_people(T_object *object)
   T_object *object_00;
   int iVar5;
   uint uVar6;
-  T_position local_c;
-  int local_4;
+  struct __attribute__((packed)) { T_position local_c; char gap_4[2]; int local_4; } frame_c;
 
   if (lsme_wilds_per_shot != 0) {
     uVar6 = 0;
-    local_4 = (int)(0x800 / (longlong)lsme_wilds_per_shot);
+    frame_c.local_4 = (int)(0x800 / (longlong)lsme_wilds_per_shot);
     if (0 < lsme_wilds_per_shot) {
       iVar5 = lsme_wilds_per_shot;
       do {
-        local_c.height = object->height;
+        frame_c.local_c.height = object->height;
         uVar1 = object->x;
         uVar3 = object->y;
-        local_c.x = uVar1;
-        local_c.y = uVar3;
-        move_by_angle(&local_c,(ushort)uVar6,0x78);
-        iVar4 = calc_point_height(local_c.x,local_c.y);
-        local_c.height = (short)iVar4;
-        object_00 = create_object(1,1,0xff,&local_c);
+        frame_c.local_c.x = uVar1;
+        frame_c.local_c.y = uVar3;
+        move_by_angle(&frame_c.local_c,(ushort)uVar6,0x78);
+        iVar4 = calc_point_height(frame_c.local_c.x,frame_c.local_c.y);
+        frame_c.local_c.height = (short)iVar4;
+        object_00 = create_object(1,1,0xff,&frame_c.local_c);
         if (object_00 != (T_object *)0x0) {
           release_route(object_00);
           uVar2 = object_00->flags2;
@@ -38,7 +37,7 @@ void place_wild_people(T_object *object)
           object_00->flags2 = uVar2 | 0x1080;
           object_00->turn_x = (ushort)uVar6;
         }
-        uVar6 = uVar6 + local_4 & 0x7ff;
+        uVar6 = uVar6 + frame_c.local_4 & 0x7ff;
         iVar5 = iVar5 + -1;
       } while (iVar5 != 0);
     }

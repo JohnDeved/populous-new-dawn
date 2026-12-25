@@ -58,7 +58,7 @@ byte step_guard_shaman_order(T_person *person)
       uVar4 = (int)(short)local_4 - (int)(short)person->x;
       uVar5 = (int)uVar4 >> 0x1f;
       if (((int)((uVar4 ^ uVar5) - uVar5) < 0x338) &&
-         (uVar4 = (int)PART(local_4,2,2) - (int)(short)person->y, uVar5 = (int)uVar4 >> 0x1f,
+         (uVar4 = (int)(short)PART(local_4,2,2) - (int)(short)person->y, uVar5 = (int)uVar4 >> 0x1f,
          (int)((uVar4 ^ uVar5) - uVar5) < 0x338)) {
         person->flags2 = person->flags2 & 0xfdffffff;
         return 0;
@@ -67,7 +67,7 @@ byte step_guard_shaman_order(T_person *person)
       uVar4 = (int)(short)person->goal_x - (int)(short)local_4;
       uVar5 = (int)uVar4 >> 0x1f;
       if ((0x1b7 < (int)((uVar4 ^ uVar5) - uVar5)) ||
-         (uVar4 = (int)(short)person->goal_y - (int)PART(local_4,2,2), uVar5 = (int)uVar4 >> 0x1f,
+         (uVar4 = (int)(short)person->goal_y - (int)(short)PART(local_4,2,2), uVar5 = (int)uVar4 >> 0x1f,
          0x1b7 < (int)((uVar4 ^ uVar5) - uVar5))) {
         set_planned_person_destination(person,&local_4);
       }

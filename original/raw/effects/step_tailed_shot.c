@@ -32,15 +32,13 @@ void step_tailed_shot(T_object *object)
   ushort uStack_16;
   undefined2 local_14;
   undefined2 uStack_12;
-  T_position local_10;
-  int local_8;
-  int local_4;
+  struct __attribute__((packed)) { T_position local_10; char gap_8[2]; int local_8; int local_4; } frame_10;
 
-  local_8 = 0;
+  frame_10.local_8 = 0;
   bVar9 = false;
   uVar10 = object->render_flags;
   bVar1 = object->substate;
-  local_4 = (int)object->speed;
+  frame_10.local_4 = (int)object->speed;
   if (bVar1 == 0) {
     object->substate = 1;
     move_object(object,(T_position *)&object->field_0x70);
@@ -90,7 +88,7 @@ void step_tailed_shot(T_object *object)
   }
   else if (bVar1 != 1) {
     if (bVar1 == 2) {
-      local_8 = 1;
+      frame_10.local_8 = 1;
     }
     goto LAB_004bcb18;
   }
@@ -102,10 +100,10 @@ void step_tailed_shot(T_object *object)
        uVar15 = (int)uVar14 >> 0x1f, (int)((uVar14 ^ uVar15) - uVar15) < 0x408)) &&
       (uVar14 = (int)*(short *)&object->draw_stage - (int)(short)object->y,
       uVar15 = (int)uVar14 >> 0x1f, (int)((uVar14 ^ uVar15) - uVar15) < 0x408)) &&
-     (iVar16 = calc_distance_3d((T_position *)a,(T_position *)puVar19), iVar16 < local_4)) {
+     (iVar16 = calc_distance_3d((T_position *)a,(T_position *)puVar19), iVar16 < frame_10.local_4)) {
     object->substate = object->substate + 1;
     bVar9 = true;
-    local_4 = iVar16;
+    frame_10.local_4 = iVar16;
   }
   sVar2 = object->height;
   uVar14 = (uint)(ushort)(*(short *)a - *puVar19);
@@ -132,19 +130,19 @@ void step_tailed_shot(T_object *object)
   uStack_16 = uVar10 & 0x7ff;
   uVar11 = calc_angle(uVar17,((int)sVar3 - (int)sVar2) * -2);
   local_18 = uVar11 & 0x7ff;
-  local_10.height = object->height;
+  frame_10.local_10.height = object->height;
   uVar4 = object->x;
   uVar7 = object->y;
-  local_10.x = uVar4;
-  local_10.y = uVar7;
-  move_by_heading_and_pitch(&local_10,uVar10 & 0x7ff,uVar11 & 0x7ff,local_4);
-  iVar16 = calc_point_height(local_10.x,local_10.y);
-  if (local_10.height < (short)iVar16) {
-    local_10.height = (short)iVar16;
+  frame_10.local_10.x = uVar4;
+  frame_10.local_10.y = uVar7;
+  move_by_heading_and_pitch(&frame_10.local_10,uVar10 & 0x7ff,uVar11 & 0x7ff,frame_10.local_4);
+  iVar16 = calc_point_height(frame_10.local_10.x,frame_10.local_10.y);
+  if (frame_10.local_10.height < (short)iVar16) {
+    frame_10.local_10.height = (short)iVar16;
   }
-  move_object(object,&local_10);
+  move_object(object,&frame_10.local_10);
 LAB_004bcb18:
-  if (local_8 == 0) {
+  if (frame_10.local_8 == 0) {
     if (bVar9) {
       puVar19 = (ushort *)&object->field_0x94;
       iVar16 = 2;
@@ -181,7 +179,7 @@ LAB_004bcb18:
     }
     else {
       iVar16 = 0;
-      local_8 = calc_distance_3d((T_position *)&object->x,(T_position *)&object->field_0x70);
+      frame_10.local_8 = calc_distance_3d((T_position *)&object->x,(T_position *)&object->field_0x70);
       if (0 < *(short *)&object->field_0x6a) {
         do {
           local_14 = 0;
@@ -193,15 +191,15 @@ LAB_004bcb18:
             uStack_12 = (undefined2)((uint)poVar13 >> 0x10);
           }
           if (CONCAT22(uStack_12,local_14) != 0) {
-            local_10.height = object->height;
+            frame_10.local_10.height = object->height;
             uVar5 = object->x;
             uVar8 = object->y;
             iVar18 = (int)*(short *)&object->field_0x6c * (iVar16 + 1);
-            local_10.x = uVar5;
-            local_10.y = uVar8;
-            move_by_heading_and_pitch(&local_10,uStack_16,local_18,-iVar18);
-            if (iVar18 - local_8 == 0 || iVar18 < local_8) {
-              move_object((T_object *)CONCAT22(uStack_12,local_14),&local_10);
+            frame_10.local_10.x = uVar5;
+            frame_10.local_10.y = uVar8;
+            move_by_heading_and_pitch(&frame_10.local_10,uStack_16,local_18,-iVar18);
+            if (iVar18 - frame_10.local_8 == 0 || iVar18 < frame_10.local_8) {
+              move_object((T_object *)CONCAT22(uStack_12,local_14),&frame_10.local_10);
             }
           }
           iVar16 = iVar16 + 1;

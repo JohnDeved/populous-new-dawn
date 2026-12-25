@@ -37,8 +37,7 @@ void step_fireball_shot(T_object *object)
   ushort uStack_36;
   T_object *local_2c;
   int local_28;
-  T_position local_10;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_10; char gap_8[2]; T_position local_8; } frame_10;
 
   bVar10 = false;
   bVar11 = false;
@@ -109,9 +108,9 @@ void step_fireball_shot(T_object *object)
     local_28 = iVar24;
   }
   if (bVar10) {
-    local_10.height = *(short *)&object->field_0x7a;
-    local_10.x = (ushort)*(undefined4 *)a;
-    local_10.y = (ushort)((uint)*(undefined4 *)a >> 0x10);
+    frame_10.local_10.height = *(short *)&object->field_0x7a;
+    frame_10.local_10.x = (ushort)*(undefined4 *)a;
+    frame_10.local_10.y = (ushort)((uint)*(undefined4 *)a >> 0x10);
   }
   else {
     sVar3 = object->height;
@@ -141,16 +140,16 @@ void step_fireball_shot(T_object *object)
     uStack_36 = uVar15 & 0x7ff;
     uVar5 = object->x;
     uVar8 = object->y;
-    local_10.height = object->height;
-    local_10.x = uVar5;
-    local_10.y = uVar8;
-    move_by_heading_and_pitch(&local_10,uVar14 & 0x7ff,uVar15 & 0x7ff,local_28);
+    frame_10.local_10.height = object->height;
+    frame_10.local_10.x = uVar5;
+    frame_10.local_10.y = uVar8;
+    move_by_heading_and_pitch(&frame_10.local_10,uVar14 & 0x7ff,uVar15 & 0x7ff,local_28);
   }
-  iVar24 = calc_point_height(local_10.x,local_10.y);
-  if (local_10.height < (short)iVar24) {
-    local_10.height = (short)iVar24;
+  iVar24 = calc_point_height(frame_10.local_10.x,frame_10.local_10.y);
+  if (frame_10.local_10.height < (short)iVar24) {
+    frame_10.local_10.height = (short)iVar24;
   }
-  move_object(object,&local_10);
+  move_object(object,&frame_10.local_10);
 LAB_004bb6ff:
   if (bVar11) {
     remove_object(object);
@@ -202,17 +201,17 @@ LAB_004bb6ff:
           local_2c = poVar21;
         }
         if (local_2c != (T_object *)0x0) {
-          local_10.height = object->height;
+          frame_10.local_10.height = object->height;
           uVar6 = object->x;
           uVar9 = object->y;
           iVar24 = iVar24 + *(short *)&object->field_0x6c;
-          local_10.x = uVar6;
-          local_10.y = uVar9;
+          frame_10.local_10.x = uVar6;
+          frame_10.local_10.y = uVar9;
           move_by_heading_and_pitch
-                    (&local_10,local_38,uStack_36,
+                    (&frame_10.local_10,local_38,uStack_36,
                      -((iVar22 + 1) * (int)*(short *)&object->field_0x6c));
           if (iVar24 < iVar18) {
-            move_object(local_2c,&local_10);
+            move_object(local_2c,&frame_10.local_10);
           }
         }
         iVar22 = iVar22 + 1;
@@ -222,21 +221,21 @@ LAB_004bb6ff:
       iVar22 = 0;
       do {
         iVar22 = iVar22 + 1;
-        local_8.x = local_10.x;
-        local_8.y = local_10.y;
-        local_8.height = local_10.height;
+        frame_10.local_8.x = frame_10.local_10.x;
+        frame_10.local_8.y = frame_10.local_10.y;
+        frame_10.local_8.height = frame_10.local_10.height;
         iVar24 = iVar24 + *(short *)&object->field_0x6c * 2;
         move_by_heading_and_pitch
-                  (&local_8,local_38,uStack_36,*(short *)&object->field_0x6c * iVar22 * -2);
+                  (&frame_10.local_8,local_38,uStack_36,*(short *)&object->field_0x6c * iVar22 * -2);
         if (iVar24 < iVar18) {
           uVar19 = game_state.random * 0x24a1 + 0x24df;
           uVar16 = uVar19 >> 0xd;
           uVar20 = (uVar16 | uVar19 * 0x80000) * 0x24a1 + 0x24df;
           uVar19 = uVar20 >> 0xd;
           game_state.random = uVar19 | uVar20 * 0x80000;
-          local_8.y = local_8.y + (8 - ((ushort)uVar19 & 0xf));
-          local_8.x = local_8.x + (8 - ((ushort)uVar16 & 0xf));
-          poVar21 = create_object(7,3,object->tribe,&local_8);
+          frame_10.local_8.y = frame_10.local_8.y + (8 - ((ushort)uVar19 & 0xf));
+          frame_10.local_8.x = frame_10.local_8.x + (8 - ((ushort)uVar16 & 0xf));
+          poVar21 = create_object(7,3,object->tribe,&frame_10.local_8);
           if (poVar21 != (T_object *)0x0) {
             if ((uVar2 & 0x40) != 0) {
               *(byte *)&poVar21->render_flags = (byte)poVar21->render_flags | 0x40;
@@ -253,16 +252,16 @@ LAB_004bb6ff:
     }
     if ((object->field_0x6e & 2) != 0) {
       poVar21 = (T_object *)0x0;
-      local_8.y = local_10.y;
-      local_8.x = local_10.x;
-      local_8.height = local_10.height;
+      frame_10.local_8.y = frame_10.local_10.y;
+      frame_10.local_8.x = frame_10.local_10.x;
+      frame_10.local_8.height = frame_10.local_10.height;
       if (((*(ushort *)&object->field_0x94 != 0) &&
           (poVar7 = object_by_id[*(ushort *)&object->field_0x94], (poVar7->flags2 & 1) == 0)) &&
          (poVar7->class != 0)) {
         poVar21 = poVar7;
       }
       if (poVar21 != (T_object *)0x0) {
-        move_object(poVar21,&local_8);
+        move_object(poVar21,&frame_10.local_8);
         poVar21->flags3 = poVar21->flags3 | 0x100;
         sVar3 = object->velocity_y;
         poVar21->velocity_x = object->velocity_x;
