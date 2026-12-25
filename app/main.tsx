@@ -55,7 +55,7 @@ const message = document.getElementById('message')!
 
 /** Says why nothing goes on. */
 function fail(error: unknown): void {
-  message.textContent = String(error)
+  message.textContent = error instanceof Error ? error.message : String(error)
   console.error(error)
 }
 
