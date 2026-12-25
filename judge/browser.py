@@ -154,7 +154,12 @@ def different_memory(original, ours):
         name, block = waiting.pop()
         content = original.read(block, original.sizes[block])
         content = content[:-15] + content[-15:].rstrip(b'\0')  # it asks for whole 16 bytes
-        yield from compare(f'what {name} points to', content, ours.read(found[block], len(content)))
+        try:
+            theirs = ours.read(found[block], len(content))
+        except RuntimeError:  # a wrong address
+            yield f'what {name} points to lies outside the memory'
+            continue
+        yield from compare(f'what {name} points to', content, theirs)
 
 
 def main():

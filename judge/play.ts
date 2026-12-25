@@ -4,10 +4,10 @@ import { createInterface } from 'node:readline'
 import { createFiles } from '../app/files/files.ts'
 import type { EventName } from '../game/events.ts'
 import { Game } from '../game/game.ts'
-import { readProgram } from '../game/built.ts'
+import { readPack, readProgram } from '../game/built.ts'
 
 const program = readProgram()
-const files = createFiles(async name => new Response(readFileSync(`packs/${name}`)))
+const files = createFiles(async name => new Response(readPack(name)))
 const game = new Game(program, { readFile: files.read })
 const calls: Record<string, number> = {}
 for (const [name, { outside }] of Object.entries(program.description.functions)) {
@@ -83,7 +83,7 @@ for await (const line of createInterface({ input: process.stdin })) {
   }
   try {
     if (message && 'at' in message && !Array.isArray(message)) {
-      answer(game.rules.bytes.subarray(message.at, message.at + message.size))
+      answer(new Uint8Array(game.rules.bytes.buffer, message.at, message.size))
       continue
     }
     if (!setup) await setUp((setup = message as Setup))
