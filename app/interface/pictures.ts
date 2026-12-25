@@ -69,7 +69,9 @@ export function pictureOf(file: string, number: number): Picture {
   if (!content) return NOTHING
   return (pictures[number] ??= RAW[file]
     ? rawPicture(content, ...RAW[file])
-    : unpack(content, number))
+    : file.startsWith('hfx')
+      ? coarse(unpack(content, number))
+      : unpack(content, number))
 }
 
 function rawPicture(content: Uint8Array, width: number, height: number, hole = HOLE): Picture {
@@ -99,4 +101,46 @@ function unpack(content: Uint8Array, number: number): Picture {
     }
   }
   return { width, height, pixels }
+}
+
+/** Side of the largest texture for a picture. */
+const LARGEST = 64
+
+/**
+ * The original halves a picture until its covered part fits into a texture (004608a0, 00476a30),
+ * and stretches it again. So large sparkles look coarse. It keeps every second row, and every
+ * second pixel counted from the start of each run.
+ */
+function coarse(picture: Picture): Picture {
+  const { width, height, pixels } = picture
+  let [left, top, right, bottom] = [width, height, 0, 0]
+  for (let at = 0; at < pixels.length; at++) {
+    if (pixels[at] === HOLE) continue
+    const [x, y] = [at % width, Math.floor(at / width)]
+    left = Math.min(left, x)
+    right = Math.max(right, x + 1)
+    top = Math.min(top, y)
+    bottom = Math.max(bottom, y + 1)
+  }
+  const [wide, high] = [right - left, bottom - top]
+  let step = 1
+  while (Math.max(wide, high) > LARGEST * step) step *= 2
+  if (step === 1) return picture
+  const [across, down] = [Math.ceil(wide / step), Math.ceil(high / step)]
+  const small = new Int16Array(across * down).fill(HOLE)
+  for (let y = Math.ceil(top / step) * step; y < bottom; y += step) {
+    const to = Math.floor((y - top) / step) * across
+    for (let x = left, run = 0; x < right; x++) {
+      const value = pixels[y * width + x]!
+      if (value === HOLE) run = 0
+      else if (run++ % step === 0) small[to + Math.floor((x - left) / step)] = value
+    }
+  }
+  const large = new Int16Array(pixels.length).fill(HOLE)
+  for (let y = 0; y < high; y++) {
+    const from = Math.floor((y * down) / high) * across
+    for (let x = 0; x < wide; x++)
+      large[(top + y) * width + left + x] = small[from + Math.floor((x * across) / wide)]!
+  }
+  return { width, height, pixels: large }
 }

@@ -27,6 +27,8 @@ export function createInterface(
   let screen: Screen | undefined
   /** The lists belong to an older tick or to another screen. */
   let old = true
+  /** The rules have played a turn that is not shown yet. */
+  let early = false
 
   addEventListener('pointermove', ({ clientX, clientY }) => {
     if (!screen) return
@@ -50,7 +52,7 @@ export function createInterface(
     }
     for (const name of names) {
       try {
-        stage.get(name)!.show(layouts.get(name)!(game, on))
+        stage.get(name)!.show(layouts.get(name)!(game, on), early)
       } catch (error) {
         game.complain(error, name)
       }
@@ -71,11 +73,14 @@ export function createInterface(
       // The colours can be others
       forget()
       old = true
+      early = false
     },
     turn() {
+      early = false
       for (const element of stage.values()) element.turn()
     },
-    tick() {
+    tick({ turn }) {
+      early ||= turn
       // Not only once per picture: what glides needs its place in every tick
       if (screen) show(screen)
     },
