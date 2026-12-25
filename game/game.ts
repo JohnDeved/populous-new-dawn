@@ -69,6 +69,10 @@ const OBJECTS = 2000
 const NO_LAND = 0xff
 /** Bit of `game_flags`: single missions. */
 const NO_CAMPAIGN = 1
+/** `change_display_setting`: one of the five views of the land. */
+const NEW_VIEW = 12
+/** Number of a text: the level starts again. */
+const RESTARTED = 239
 /** `interface_state` for a mission, and `interface_state_3` when it runs and when it is left. */
 const [PLAYING, RUNNING, LEFT] = [2, 3, 5]
 /** After so many errors a whole mod is switched off. */
@@ -170,40 +174,67 @@ export class Game {
    * Start a mission from the game's files. `campaign` is the way through the star map: Blue
    * knows what he has learned in the campaign, `start_campaign` begins one. `single` is the
    * original's menu for single levels. Throws if a file is missing. Then no mission runs, and
-   * it can be called again once the file is there.
+   * it can be called again once the file is there. `restart` is for the mission that runs.
    */
   start(mission: number, how: 'campaign' | 'single'): void {
     if (how === 'campaign' && this.state.game_flags & NO_CAMPAIGN)
       throw new Error('No campaign has begun')
-    const address = (name: string) => this.rules.address(name)
+    this.load(mission, () => {
+      const address = (name: string) => this.rules.address(name)
+      this.input.start()
+      if (how === 'single') {
+        this.write('level_number', mission)
+        this.run('start_single_level')
+      } else {
+        this.rules.call('start_campaign_level', mission)
+        this.rules.call('set_interface_state_2_3', PLAYING)
+      }
+      // The menu may still be open, over a mission that ends here
+      this.run('leave_pause_menu')
+      // The original does the rest in its first picture of the mission (004a4960)
+      this.rules.call('release_frame_limit', 0xff)
+      this.run('set_interface_state_3_1', 'load_landscape_colors')
+      // From the textures of the land (004bd230, 0042af10) the rules need only how long tiles
+      // and flames move, and the light on all cells
+      const [file, tiles] = [address('anibl0_filename_template'), address('anibl0_mem')]
+      this.rules.call('read_file_to_mem', file, tiles, TILES_SIZE, 0)
+      this.run('reset_animated_tiles')
+      this.write('landscape_mode', TILED_LAND)
+      this.rules.call('update_cell_shading', 0, WHOLE_MAP)
+      this.run('apply_view_preset')
+      this.rules.call('set_interface_state_3', RUNNING)
+      this.rules.call('set_draw_mode', this.read('draw_mode'), 0)
+      this.run('queue_order_packet', 'clear_staged_packets')
+      if (this.read('sound_on')) this.run('turn_sound_on')
+    })
+  }
+
+  /**
+   * Restart Level of the menu over the game (004583e0), for the mission that runs. It closes the
+   * menu, and there is no opening flight.
+   */
+  restart(): void {
+    const { globals, rules } = this
+    this.load(globals.level_number, () => {
+      const place = rules.call('level_number_to_index', globals.level_number)
+      rules.call('init_level_from_campaign', place)
+      rules.call('change_display_setting', NEW_VIEW, 0, 1)
+      this.run('stop_sounds_at_once')
+      const { flags } = this.view('level_header', globals.level_header)
+      rules.call('start_level', globals.landscape_bank, globals.current_obj_num, flags)
+      this.run('clear_pause_text')
+      const text = rules.data.getUint32(globals.texts + 4 * RESTARTED, true)
+      rules.call('show_status_text', text, 16, -1, 0)
+      this.run('leave_pause_menu', 'start_level_music')
+    })
+  }
+
+  /** The rules set up a mission. */
+  private load(mission: number, setUp: () => void): void {
     this.starting = mission
+    this.shake = undefined
     try {
-      this.rules.guarded(() => {
-        this.input.start()
-        this.shake = undefined
-        if (how === 'single') {
-          this.write('level_number', mission)
-          this.run('start_single_level')
-        } else {
-          this.rules.call('start_campaign_level', mission)
-          this.rules.call('set_interface_state_2_3', PLAYING)
-        }
-        // The original does the rest in its first picture of the mission (004a4960)
-        this.rules.call('release_frame_limit', 0xff)
-        this.run('set_interface_state_3_1', 'load_landscape_colors')
-        // From the textures of the land (004bd230, 0042af10) the rules need only how long tiles
-        // and flames move, and the light on all cells
-        const [file, tiles] = [address('anibl0_filename_template'), address('anibl0_mem')]
-        this.rules.call('read_file_to_mem', file, tiles, TILES_SIZE, 0)
-        this.run('reset_animated_tiles')
-        this.write('landscape_mode', TILED_LAND)
-        this.rules.call('update_cell_shading', 0, WHOLE_MAP)
-        this.run('apply_view_preset')
-        this.rules.call('set_interface_state_3', RUNNING)
-        this.rules.call('set_draw_mode', this.read('draw_mode'), 0)
-        this.run('queue_order_packet', 'clear_staged_packets')
-        if (this.read('sound_on')) this.run('turn_sound_on')
-      })
+      this.rules.guarded(setUp)
     } catch (error) {
       // The original notes the land as loaded before it opens the files
       this.write('landscape_bank', NO_LAND)
