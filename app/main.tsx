@@ -42,7 +42,7 @@ async function start() {
   const files = createFiles()
   const game = new Game(await loadProgram(), { readFile: files.read })
   const picture = await createPicture(game, files, canvas)
-  const interfaces = createInterface(game, root)
+  const interfaces = createInterface(game, files, root, picture.project)
   const controls = createControls(game, picture, interfaces)
   const sound = createSound(game, files, picture)
   const camera = new CameraMan(game)
@@ -51,6 +51,7 @@ async function start() {
   Object.assign(globalThis, { game, picture })
 
   const { image, milliseconds } = await loadScene(address.get('scene') ?? 'panel-spells')
+  await files.load('core')
   game.restore(image)
   game.milliseconds = milliseconds
   for (const part of parts) part.mission?.()
