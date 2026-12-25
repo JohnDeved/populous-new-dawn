@@ -18,10 +18,11 @@ interface Common {
    */
   glide?: string
   /**
-   * What x and y count from: the pointer, or a point of the map. The items stay there in
-   * every picture, also between two ticks. Missing: the corner of the screen.
+   * What x and y count from: the pointer, the place where the middle button went down, or a
+   * point of the map. The items stay there in every picture, also between two ticks. Missing:
+   * the corner of the screen.
    */
-  at?: 'pointer' | Spot
+  at?: 'pointer' | 'drag' | Spot
 }
 
 /** A point of the map. Items next to each other with the same `name` share a canvas and its place. */
@@ -163,6 +164,9 @@ export const inset = ({ x, y, width, height }: Box, by: number): Box => ({
   width: width - 2 * by,
   height: height - 2 * by,
 })
+
+export const isIn = ({ x, y, width, height }: Box, atX: number, atY: number): boolean =>
+  atX >= x && atX < x + width && atY >= y && atY < y + height
 
 /** Side of a tile of the glass box. */
 export const TILE = 16

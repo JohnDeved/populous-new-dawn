@@ -25,13 +25,21 @@ export const Element = memo(function Element({ name, stage }: { name: string; st
 
 export type Stage = Map<string, Drawn>
 
+interface Point {
+  x: number
+  y: number
+}
+
 /** What the canvases need to know in every picture. */
 export interface View {
   game: Game
   screen: Screen
   moment: Moment
   project: Picture['project']
-  pointer: { x: number; y: number }
+  /** Missing while it is outside of the page. */
+  pointer: Point | undefined
+  /** Where the pointer was when the middle button went down. */
+  drag: Point | undefined
 }
 
 /** The canvases of an element: one for what stands still, one for each part that moves. */
@@ -59,6 +67,17 @@ export class Drawn {
       if (there !== sheet.canvas) this.place.insertBefore(sheet.canvas, there ?? null)
       sheet.show(part, early)
     }
+  }
+
+  /** Somebody else shows it. */
+  set hidden(hidden: boolean) {
+    this.place.hidden = hidden
+  }
+
+  /** Where a point of the map with this name stands now, if something hangs on it. */
+  anchor(name: string): Point | undefined {
+    for (const sheet of this.sheets.values()) if (sheet.name === name) return sheet.anchor
+    return undefined
   }
 
   /** The shown time has reached the last turn, see game/clock.ts. */
@@ -95,10 +114,18 @@ class Sheet {
   /** The point of the map where it stands at the end of the shown turn. */
   private spot?: Spot | undefined
   private painted: { items: readonly Item[]; box: Box; enlarged: number } | undefined
+  /** The place on the screen that the items count from. */
+  anchor: Point | undefined
   private readonly shown = { left: NaN, top: NaN, width: NaN, height: NaN, ratio: 0 }
 
   constructor() {
     Object.assign(this.canvas.style, { position: 'absolute', inset: '0 auto auto 0' })
+  }
+
+  /** Of the point of the map that the items count from. */
+  get name(): string | undefined {
+    const { at } = this.items[0]!
+    return typeof at === 'object' ? at.name : undefined
   }
 
   show(items: readonly Item[], early: boolean): void {
@@ -152,15 +179,16 @@ class Sheet {
   }
 
   /** Place and size are whole pixels of the display, or the edges would turn soft. */
-  private move({ screen: { scale, ratio }, moment, project, pointer }: View): void {
+  private move({ screen: { scale, ratio }, moment, project, pointer, drag }: View): void {
     const { glide, at } = this.items[0]!
     const { spot } = this
-    let anchor = at === 'pointer' ? pointer : undefined
+    let anchor = at === 'pointer' ? pointer : at === 'drag' ? drag : undefined
     if (spot) {
       const { x, y, height, way = NO_WAY } = spot
       const back = moment.turnPart - 1
       anchor = project(x + way.x * back, y + way.y * back, height + way.height * back)
     }
+    this.anchor = anchor
     this.canvas.hidden = at !== undefined && !anchor
     let { x, y } = this.box
     if (glide && this.from) {
