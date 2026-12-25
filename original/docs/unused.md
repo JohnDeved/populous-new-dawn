@@ -35,25 +35,19 @@ This page lists things that are in the program (`d3dpoptb.exe`) or its files, bu
 
 ## Animals
 
-![The Eagle beating its wings](unused/eagle.gif)
-
-*The Eagle. The wings move at the speed of the original.*
-
-![Front pictures of the land animals, a sheep, four words and an editor button](unused/animals.png)
-
-*Top: the front pictures of the land animals, and the horns. Below: leftovers of an older animal system, and the animal button of the level editor.*
-
 - **What it is:** Seven animals with their own rules: Bear, Buffalo, Wolf, Eagle, Rabbit, Beaver and Fish. They wander, look for water and food, graze, form herds, run away and hunt.
 
-| Animal | What it does | Look |
-| --- | --- | --- |
-| **Eagle** | Glides and flaps over the land, rises over hills. Harms nobody | **finished 3D model with moving wings**, loaded in every mission |
-| **Bear** | Eats at the shore, then from trees, then **people**. Fears nothing | one front picture |
-| **Wolf** | Hunts Rabbits, Beavers and people. But it also fears people, so it runs from its prey | one front picture |
-| **Buffalo** | Grazes in herds of up to 51 followers | one front picture, and horns in 5 views |
-| **Rabbit** | Grazes. Runs from almost everything | one front picture |
-| **Beaver** | Eats at the shore. Does nothing with trees | one front picture |
-| **Fish** | Only the name is a fish: it walks on land, eats from trees and drowns in water | none, a coloured square |
+| | Animal | What it does | Look |
+| --- | --- | --- | --- |
+| ![Eagle](unused/eagle.gif) | **Eagle** | Glides and flaps over the land, rises over hills. Harms nobody | **finished 3D model with moving wings**, loaded in every mission |
+| ![Bear](unused/bear.png) | **Bear** | Eats at the shore, then from trees, then **people**. Fears nothing | one front picture |
+| ![Wolf](unused/wolf.png) | **Wolf** | Hunts Rabbits, Beavers and people. But it also fears people, so it runs from its prey | one front picture |
+| ![Buffalo](unused/buffalo.png) | **Buffalo** | Grazes in herds of up to 51 followers | one front picture, and horns in 5 views: ![Horns of the Buffalo in five views](unused/buffalo-horns.png) |
+| ![Rabbit](unused/rabbit.png) | **Rabbit** | Grazes. Runs from almost everything | one front picture |
+| ![Beaver](unused/beaver.png) | **Beaver** | Eats at the shore. Does nothing with trees | one front picture |
+|  | **Fish** | Only the name is a fish: it walks on land, eats from trees and drowns in water | none, a coloured square |
+
+The wings of the Eagle move here at the speed of the original.
 
 - **How complete:** The rules are complete. Tested: one of each lived through 3000 turns without trouble. Hungry Bears killed 9 people in 1200 turns in a forced test. Wolves killed nobody until their fear of people was set to 0; then they killed 3. Animals never die of hunger, have no young, and weapons do them no damage: Blast, Lightning, Firestorm and Volcano only throw them into the air. But they drown when they land in water or when an Earthquake sinks the ground. Without new pictures the five land animals would look like a walking wild man, because their picture numbers point to him.
 - **How we know it is unused:** No level holds an animal and nothing makes one. It is no network feature either: network games skip animals while loading.
@@ -67,27 +61,33 @@ An animal that stands on a building plan already holds up the builders until it 
 
 ## New looks for levels
 
-![Nine trees in three styles](unused/trees.png)
+Finished scenery that no level uses.
 
-*The three sets of trees. A bank is a model set.*
+![Nine turning trees in three styles](unused/trees.gif)
+
+**Three sets of trees:** flat bent trees, broad trees with thick roots, tall trees with round crowns. (Model sets 3, 4, 5.)
 
 ![Ten small views of an island in different colours](unused/landscapes.png)
 
-*Ten of the fourteen landscapes, by the letter or number of their set.*
+**Fourteen landscapes:** ground colours, planet colours and sky. Among them pale sand, orange, yellow, turquoise and a blue-grey peak with a green shore. (Sets 0, 2, 3, 7, e, f, k, q, r, v to z. The last five are almost the same green. Set 0 has only an older sky picture, in a size the other sets do not use.) The picture shows ten of them.
 
-- **What it is:** Finished scenery that no level uses.
-  - **Three sets of trees:** flat bent trees, broad trees with thick roots, tall trees with round crowns. (Model sets 3, 4, 5.)
-  - **Fourteen landscapes:** ground colours, planet colours and sky. Among them pale sand, orange, yellow, turquoise and a blue-grey peak with a green shore. (Sets 0, 2, 3, 7, e, f, k, q, r, v to z. The last five are almost the same green. Set 0 has only an older sky picture, in a size the other sets do not use.)
-  - **Free decoration:** two scenery kinds that can show any 3D model, chosen by the level file. Three stone frames and three rock spires are ready and also unused. (Scenery 18 and 19; models 39 to 44.)
+![Three stone frames and three rock spires](unused/decoration.gif)
+
+**Free decoration:** two scenery kinds that can show any 3D model, chosen by the level file. Three stone frames and three rock spires are ready and also unused. (Scenery 18 and 19; models 39 to 44.)
+
 - **How complete:** Complete. The tree sets and the decoration were tested.
 - **How we know it is unused:** The 41 level files use other tree and landscape numbers, and none has scenery 18 or 19.
 - **To bring it back:** One number in the head of a level file for trees or landscape (bytes 0x61 and 0x60), or one object record for decoration. This is the cheapest item on the page.
 
 ## Two other Shamans
 
+They move here at the speed of the original, 12 pictures per second. Only falling, striking and kicking pause at the end.
+
+### The older Shaman
+
 ![The older Shaman walking, seen from eight sides](unused/shaman-walk.gif)
 
-*The older Shaman walks.*
+**An older Shaman** with a long braid, a headband and a staff. She stands, walks, casts in two ways, strikes with the staff, kicks, falls and flies through the air. 14 animations in 8 directions and four tribe colours, about 1437 pictures.
 
 | Standing | Casting | Second way to cast |
 | --- | --- | --- |
@@ -97,68 +97,79 @@ An animal that stands on a building plan already holds up the builders until it 
 | **Falling** | **Thrown** | **Flying** |
 | ![The older Shaman: falling](unused/shaman-fall.gif) | ![The older Shaman: thrown](unused/shaman-thrown.gif) | ![The older Shaman: flying](unused/shaman-fly.gif) |
 
-![The hooded medicine man walking, seen from five sides](unused/medicine-man-walk.gif)
+### The hooded medicine man
 
-*The hooded medicine man walks.*
+![The hooded medicine man walking, seen from five sides](unused/medicine-man-walk.gif)
 
 ![The hooded medicine man casting, seen from five sides](unused/medicine-man-cast.gif)
 
-*When he casts, he rises into the air.*
+**A hooded medicine man** with a brown cloak and a curved staff. When he casts, his eyes glow, lightning runs around him and he floats. He can walk, stand, crouch and cast. Pictures for fighting and falling are missing.
+
+### The Shaman with the feather crown
 
 ![A Shaman with a feather crown walking, seen from five sides](unused/crown-walk.gif)
 
-*The Shaman with the feather crown.*
+**A Shaman with a feather crown** and a red dress. Only 8 walking steps exist.
 
-The people move at the speed of the original, 12 pictures per second. Falling, striking and kicking pause at the end here.
+### All three
 
-- **What it is:**
-  - **An older Shaman** with a long braid, a headband and a staff. She stands, walks, casts in two ways, strikes with the staff, kicks, falls and flies through the air. 14 animations in 8 directions and four tribe colours, about 1437 pictures.
-  - **A hooded medicine man** with a brown cloak and a curved staff. When he casts, his eyes glow, lightning runs around him and he floats. He can walk, stand, crouch and cast. Pictures for fighting and falling are missing.
-  - **A Shaman with a feather crown** and a red dress. Only 8 walking steps exist.
 - **How complete:** The older Shaman is complete. The hooded man is partial. The code for resting poses and for footprints still asks for the older Shaman's picture numbers.
 - **How we know it is unused:** No entry in the animation table leads to these pictures.
 - **To bring it back:** Add table entries. The older Shaman could be a choice of look. The hooded man would fit a new enemy, a hero or a mission character. (`hspr0-0.dat`: older Shaman about 2411 to 4340, groups 208 to 368; hooded man 2131 to 2410; feather crown 4444 to 4483. Table 005a6858.)
 
 ## The old 3D models
 
-| Bird airship | Golden dragon |
-| --- | --- |
-| ![A big bird beats its wings and carries a boat](unused/bird-airship.gif) | ![A flying dragon](unused/dragon.gif) |
+One extra set of 3D models that no level loads (set 8, dated 11 August 1998; all others 7 October 1998). 123 of its 163 models are in no other set. What they show is our reading of drawn pictures; the files have no names. We drew them with the surfaces of the finished game, so the colours may differ from what was planned. The yellow numbers are the model numbers in set 8.
 
-*The movements are from the files, the speed is our choice. The surface of the dragon is lost: its number now leads to another picture with holes in it. We filled the holes.*
+### Bird airship
 
-![Bird airship, two balloons, two boats, dragon, eagle and cloud](unused/vehicles-dragon.png)
+![A big bird beats its wings and carries a boat](unused/bird-airship.gif)
 
-*Vehicles, the dragon and a cloud. The eagle (7) is [the one that already works](#animals).*
+A big bird carrying a boat as its basket, with flapping wings. (Models 64 to 68.) The program knows nothing about it. The game has two kinds of airship, but both look like the balloon. The movement is from the files, the speed is our choice.
 
-![Six portals, two islands and four bridges](unused/portals-islands-bridges.png)
+### Golden dragon
 
-*Portals, islands and bridges.*
+![A flying dragon](unused/dragon.gif)
 
-![Nine buildings, a gate, a wall and two rocks](unused/buildings.png)
+A dragon with a flight movement. (Models 151 to 157.) The program knows nothing about it. The movement is from the files, the speed is our choice. The surface of the dragon is lost: its number now leads to another picture with holes in it. We filled the holes.
 
-*Buildings, and in the bottom row the gate (27), the wall (25) and the two rocks (26).*
+### Portals
 
-The models are drawn with the surfaces of the finished game, so the colours may differ from what was planned.
+![Six turning portals](unused/portals.gif)
 
-- **What it is:** One extra set of 3D models that no level loads (set 8, dated 11 August 1998; all others 7 October 1998). 123 of its 163 models are in no other set. What they show is our reading of drawn pictures; the files have no names.
+Gates of stone, rock and bone with a glowing middle. (Models 84, 100 to 129.) The program still has the scenery "Portal". It can block a cell or let people pass, but nothing opens it and there is no travel code.
 
-| Models | Number in set 8 | What the program still knows |
-| --- | --- | --- |
-| **Bird airship**: a big bird carrying a basket, with flapping wings | 64 to 68 | nothing. The game has two kinds of airship, but both look like the balloon |
-| **Golden dragon** with a flight movement | 151 to 157 | nothing |
-| **Portals**: gates of stone, rock and bone with a glowing middle | 84, 100 to 129 | scenery "Portal". It can block a cell or let people pass, but nothing opens it and there is no travel code |
-| **Six islands and eight long bridges** | 44 to 57 | scenery "Island" and "Bridge", with their own way of drawing. Today they point to an empty model and a tree |
-| **Wall, a round gate with a door, two low rocks with a gap** | 25, 27, 26 | see [Walls and gates](#walls-and-gates). The scenery "Portal" asks for number 26, so in this set it would show the two rocks, not a glowing gate |
-| **Boats and balloons**: open boat, sail boat, grey balloon, striped balloon | 40, 41, 37, 38 | see [Second boat and second balloon](#second-boat-and-second-balloon) |
-| **Buildings**: temple with four towers, blue dome with stairs, hut on stilts, pyramid with a moving top, stacked houses | 137, 20, 133, 73, 135, 158 | nothing |
-| **Others**: stone heads, a cloud, a torch, dead trees, trees with red fruit | 2, 3, 5, 21 to 24; 85; 138; 159, 160, 163; 16 to 18 | trees 4 to 6 are named "Fruit Tree", but the ones in the game have no fruit and behave like other trees |
+### Islands and bridges
+
+![Three islands and three bridges, turning](unused/islands-bridges.gif)
+
+Six islands and eight long bridges. (Models 44 to 57.) The program still has the scenery "Island" and "Bridge", with their own way of drawing. Today they point to an empty model and a tree.
+
+### Buildings
+
+![Nine turning buildings](unused/buildings.gif)
+
+A temple with four towers (137), a blue dome with stairs (20), a hut on stilts (133), a pyramid with a moving top (73), stacked houses (135, 158), a hut with a chimney (134) and two houses with round walls (139, 140). The program knows nothing about them.
+
+### Other models
+
+![Stone heads, a torch, a cloud, dead trees and a tree with fruit](unused/other-models.gif)
+
+Stone heads (2, 3, 5, 21 to 24), a torch (138), a cloud (85), dead trees (159, 160, 163) and trees with red fruit (16 to 18). Trees 4 to 6 are named "Fruit Tree", but the ones in the game have no fruit and behave like other trees.
+
+The walls are shown under [Walls and gates](#walls-and-gates), the boats and balloons under [Second boat and second balloon](#second-boat-and-second-balloon).
+
+### All old models
 
 - **How complete:** The models are complete, the rules are not. Buildings exist in blue only.
 - **How we know it is unused:** The level file names its model set. The shipped ones ask for 0 (which loads 2), 2, 6 and 7. No level holds scenery 14, 15 or 16 and nothing makes one.
 - **To bring it back:** Copy single models into the normal sets, which have 28 free places, and check their surfaces. As decoration this is easy. A working portal, a bridge people can cross or a flyable dragon need new rules. Set 8 cannot simply be switched on: its numbers do not match, so buildings would show wrong models.
 
 ## Walls and gates
+
+![A wall, a round gate with a door, and two low rocks, turning](unused/walls-gate.gif)
+
+*Wall (25), gate (27) and two low rocks with a gap (26) from the [old models](#the-old-3d-models). The scenery "Portal" asks for number 26, so in that set it would show the two rocks, not a glowing gate.*
 
 - **What it is:** A wall built piece by piece, one cell each, and a gate for it.
 - **How complete:** Partial.
@@ -188,7 +199,7 @@ The models are drawn with the surfaces of the finished game, so the colours may 
 | **Small blast** (effect 56) | A push in one cell only. Took 50 of a Warrior's 1768 life; the normal wave killed him | complete, tested | create it |
 | **Fireball** (effect 68) | A tumbling fireball, 16 turns. The rocks of a Volcano use the same pictures | complete | create it |
 | **Clear a cell, place a Shaman** (land tools 28, 29) | Two more tools for shaping the land before a network game | rules complete, tested. 0 uses, no icons, no texts | give them uses, icons and texts |
-| **Wrath of God** | A picture of the words and the name of effect 25 | leftover, no code at all | invent it |
+| **Wrath of God** | ![The words Wrath of God](unused/wrath-of-god.png) A picture of the words, and the name of effect 25 | leftover, no code at all | invent it |
 
 - **How we know it is unused:** Burn is taken away from every tribe when a level starts (0042ca00), and no gift gives it. Nothing puts a person into state 37. The others are in no level, no spell uses them and nothing makes them. (Spell table 005a80d0.)
 
@@ -200,6 +211,10 @@ The models are drawn with the surfaces of the finished game, so the colours may 
 - **To bring it back:** Bind it to the mouse, take the mana and move the ground. The code that moves the ground works in the network game, where players shape the land before the fight. (Actions 0x67 to 0x69, orders 0x63 to 0x65, test 0047bf00, price 005aa464. Working code: 00513d20.)
 
 ## Second boat and second balloon
+
+![An open boat, a sail boat, a grey balloon and a striped balloon, turning](unused/boats-balloons.gif)
+
+*The finished game shows both kinds alike. These older vehicles (40, 41, 37, 38) are in the [old models](#the-old-3d-models).*
 
 - **What it is:** A second Boat House that makes "Boat 2", and a second Balloon Hut that makes "Airship 2".
 - **How complete:** Complete. Tested: Braves built both houses, and both made their vehicle. But the new vehicles have the same look, life and seats as the known ones. Only the wood price differs: Boat House 1100 instead of 500, boat 600 instead of 400, Balloon Hut 800 instead of 1100, airship 1000 instead of 300.
@@ -256,32 +271,62 @@ No level or script uses any of these. All are complete in the code except the sl
 
 # Part 2. Smaller leftovers
 
+### Title picture "The Third Coming"
+
 ![Title picture: Populous, The Third Coming](unused/title.png)
 
-*The old title picture.*
+Full screen picture with a hut, a fire bowl and a woman (`data/backpic.dat`, `backpal.dat`). The program never names the file. **Complete picture.**
+
+### Older animals
+
+![A sheep-like animal in five views](unused/sheep.png)
+
+![The words Eat, Drink, Mate and Run](unused/sheep-words.png)
+
+A sheep in 5 views and the words EAT, DRINK, MATE, RUN (`hfx0-0.dat` 4 to 8, 15 to 18). **Leftover.**
+
+### Early people pictures
 
 ![Small early pictures of people, flags, sheep and a big tree](unused/early-pictures.png)
 
-*Some of the early pictures from `hspr0-1.dat`.*
+47 different small pictures: walkers, warriors with horned helmets, flags, a big tree (`hspr0-1.dat`, old format). **Leftover.**
 
-![Words such as Wrath of God, Sabotage and Portal, and four coloured posts](unused/words-and-posts.png)
+### Rising grey figure
 
-*Names of spells, words for the mouse pointer, and four coloured posts.*
+![A grey figure gets up from the ground, seen from five sides](unused/grey-figure.gif)
 
-| Rising grey figure | Spy at rest | Winged man |
-| --- | --- | --- |
-| ![A grey figure gets up from the ground, seen from five sides](unused/grey-figure.gif) | ![A Spy sits, gets up and stretches](unused/spy-rest.gif) | ![A man with wings and a golden bar](unused/winged-man.png) |
+A body that gets up from the ground, 5 steps in 5 directions (`hspr0-0.dat` 1190 to 1214). **Partial.**
+
+### Winged man
+
+![A man with wings and a golden bar](unused/winged-man.png)
+
+A man with wings and a golden bar (`hspr0-0.dat` 6877). The Angel of Death in the game is a 3D model. **One picture.**
+
+### Animations nobody plays
+
+![A Spy sits, gets up and stretches](unused/spy-rest.gif)
+
+The Spy at rest (164; 004d73e0 picks a gesture for Brave, Warrior and Firewarrior only), a second sermon loop (96), a pointing Shaman (165). **Complete.**
+
+### Words as pictures
+
+![Sabotage, Disguise, Preach, Portal, In, Out](unused/pointer-words.png)
+
+![Angel of Death, Earthquake, Flatten, Volcano, Wrath of God](unused/spell-names.png)
+
+Moving pointers with SABOTAGE, DISGUISE, PREACH, PORTAL, IN and OUT, and names of spells. **Leftover.**
+
+### Coloured posts
+
+![Four posts in blue, red, yellow and green](unused/posts.png)
+
+A post with a round top in the four tribe colours (`hfx0-0.dat` 294 to 297). **Leftover.**
+
+### Without a picture
 
 | What | What there is | State |
 | --- | --- | --- |
-| Title picture "Populous: **The Third Coming**" | full screen picture with a hut, a fire bowl and a woman (`data/backpic.dat`, `backpal.dat`). The program never names the file | complete picture |
-| Older animals | a sheep in 5 views and the words EAT, DRINK, MATE, RUN (`hfx0-0.dat` 4 to 8, 15 to 18) | leftover |
-| Early people pictures | 47 different small pictures: walkers, warriors with horned helmets, flags, a big tree (`hspr0-1.dat`, old format) | leftover |
-| Animations nobody plays | the Spy at rest (164; 004d73e0 picks a gesture for Brave, Warrior and Firewarrior only), a second sermon loop (96), a pointing Shaman (165) | complete |
-| Rising grey figure | a body that gets up from the ground, 5 steps in 5 directions (`hspr0-0.dat` 1190 to 1214) | partial |
-| Winged man | a man with wings and a golden bar (`hspr0-0.dat` 6877). The Angel of Death in the game is a 3D model | one picture |
-| Words as pictures | moving pointers with SABOTAGE, DISGUISE, PREACH, PORTAL, IN and OUT, and names of spells | leftover |
-| Coloured posts | a post with a round top in the four tribe colours (`hfx0-0.dat` 294 to 297) | leftover |
 | Moving lava | a half-transparent flowing layer. It is loaded and prepared, but the last drawing step is empty (`alavaa.dat`, 00472d80) | partial |
 | Spinning conversion | a wild man turns on the spot, then becomes a Brave (person state 32) | complete, no start |
 | Bigger huts, more mana | factors 100, 110, 120 % for the three hut sizes. Also factors for people in training, at home and at work, and amounts named `SOUL_GRAB` and `CONVERT_MANA`. Nothing reads them | numbers |
