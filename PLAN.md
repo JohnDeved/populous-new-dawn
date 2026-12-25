@@ -14,7 +14,7 @@ The game rules become clean C++, taken from the original program and proven agai
 | Original code | In this public repo, for the rules only: everything that decides what happens in the game. That includes which people a selection catches, what an order does, and when a message or sound starts. Library code and Windows glue stay out. |
 | Exactness | Classic mode matches the original, quirks included. Fixes for original bugs are on by default and can be switched off. |
 | Rendering | New, in Three.js with `WebGPURenderer`, which falls back to WebGL2 by itself. The standard picture has the original's look. Modern light, shadows, water, shaders and post effects are options the player turns on. |
-| Interface | New, in React with plain Vite. The original's pictures, fonts, positions and behaviour, filling wide screens and with crisp text, like the version before the big delete (`77228bbf`). |
+| Interface | New, in React with plain Vite, but it must look and behave exactly like the original: frames, spacing, line breaks, transparency, timing. Only two things differ: text and pictures are drawn crisply at any size, and the layout fills wide screens. The version before the big delete was too different in places, for example its message boxes, so it is not the template. |
 | Extras that stay | Modern displays, extra camera controls and keys, touch controls for tablets. |
 | Extras that go | Help and hint texts, invented UI, accessibility attributes the original has no use for. The all-missions list moves to the developer menu. |
 | Controls | Camera, pointer, keys and touch are new TypeScript with the original's exact numbers, independent of the frame rate, and tested against the original. |
@@ -94,8 +94,8 @@ The owner put this first: a rule that works is good enough to play with, clean o
 - **Picture:** Three.js reads the state after each turn and blends between turns at the screen's own rate. Land, models, people, effects, sky, globe and minimap.
 - **Interface:** main menu, star map, control panel, info panels and messages in React.
 - **Controls:** camera, pointer, keys, touch.
-- **Reference pictures:** the original draws its own pictures in the emulator. Every menu, panel and scene is compared with the picture the original makes of the same game state.
-- **Reuse:** parts of the old version's interface and picture code may come back if they are good, small and fit this plan.
+- **Reference pictures:** the original draws its own pictures in the emulator. Every menu, panel and scene is compared with the picture the original makes of the same game state. An element is done when it matches at 640 x 480; then it is scaled and placed for larger screens.
+- **Reuse:** code of the old version (`77228bbf`) may come back only where it passes the comparison with the original.
 - **Preview links** for the owner, separate from the live site.
 - **Developer menu:** all missions, spells, judge view, speed test.
 
