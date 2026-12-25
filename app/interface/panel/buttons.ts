@@ -24,13 +24,11 @@ const NO_PANEL = 4
 /** `interface_state` */
 const IN_MISSION = 2
 
-/** Nothing in menus, and where the original hides the panel. */
-const isShown = ({ globals }: Game) =>
-  globals.interface_state === IN_MISSION && !(globals.session_flags & NO_PANEL)
+export const inMission = ({ globals }: Game) => globals.interface_state === IN_MISSION
 
 /** Visits the panels from back to front, with their addresses. */
 export function eachPanel(game: Game, visit: (panel: number, glass: boolean) => void): void {
-  if (!isShown(game)) return
+  if (!inMission(game) || game.globals.session_flags & NO_PANEL) return
   const { data } = game.rules
   for (let i = 1; i < data.getInt16(COUNT, true); i++) {
     const panel = PANELS + PANEL_SIZE * data.getInt16(ORDER + 6 * i, true)

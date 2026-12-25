@@ -9,6 +9,7 @@ import {
   drawnBy,
   eachButton,
   eachPanel,
+  inMission,
   panelAt,
   panelBox,
 } from './buttons.ts'
@@ -48,10 +49,14 @@ export function panel(layouts: Places<Layout>): void {
   layouts.add('panel.lower', lower, { instead: ['draw_panel_background'] })
   add(tabParts)
   layouts.add('panel.mark', marked, { instead: ['draw_pulsing_frame'] })
-  layouts.add('reward.arrival', arrival, { instead: ['step_reward_flights'] })
-  layouts.add('reward.sparkles', sparkles, { instead: ['step_mana_reward_flight'] })
-  layouts.add('reward.building', buildingReward, { instead: ['step_building_reward_flight'] })
-  layouts.add('reward.spell', spellReward, { instead: ['draw_spell_reward'] })
+  const fly = (name: string, layout: Layout, by: string) =>
+    layouts.add(name, (game, screen) => (inMission(game) ? layout(game, screen) : []), {
+      instead: [by],
+    })
+  fly('reward.arrival', arrival, 'step_reward_flights')
+  fly('reward.sparkles', sparkles, 'step_mana_reward_flight')
+  fly('reward.building', buildingReward, 'step_building_reward_flight')
+  fly('reward.spell', spellReward, 'draw_spell_reward')
 }
 
 const buttonsOf =

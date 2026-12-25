@@ -5,9 +5,8 @@
 import type { Game } from '../../../game/game.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { GLASS, HFX, sprite, type SpriteItem } from '../items.ts'
-import { colour } from '../looks.ts'
 import { coveredPart, pictureOf } from '../pictures.ts'
-import { piecesOfModel, wholeModel } from './model.ts'
+import { modelOf } from './model.ts'
 import { rowOf } from './parts.ts'
 
 /** The original's picture, and the control panel at its left. */
@@ -31,16 +30,18 @@ export function inOriginal(screen: Screen, x: number, y: number) {
   return { x: Math.round(place), y: Math.round(y - shift(screen, place).y) }
 }
 
-/** Colour of what is tinted with a row of the table AL (00516270). */
-const tint = (game: Game, row: number) =>
-  colour(game, game.rules.bytes[game.globals.al0_mem + row * 0x1000 + 0x2f82]!)
+/** Number of the colour of what is tinted with a row of the table AL (00516270). */
+const tint = ({ rules, globals }: Game, row: number) =>
+  rules.bytes[globals.al0_mem + row * 0x1000 + 0x2f82]!
 
 /** A sparkle stands on its lower third. */
 function spark(game: Game, picture: number, x: number, y: number, row: number): SpriteItem {
   const { width, height } = pictureOf(HFX, picture)
   const lift = Math.trunc((height * 176) / 256)
-  const look = { blend: 'table', colour: tint(game, row) } as const
-  return sprite(picture, x - (width >> 1), y - lift, look)
+  return sprite(picture, x - (width >> 1), y - lift, {
+    blend: 'table',
+    palette: tint(game, row),
+  })
 }
 
 /** The pulse on the button where something arrives. */
@@ -64,7 +65,11 @@ export const sparkles: Layout = (game, screen) => {
   if (!flight.active) return items
   for (let i = 0; i < TRAILS; i++) {
     const trail = rowOf(game, flight.trails, 'sparkle_trail', i)
-    const picture = sprite(TRAIL + trail.age, 0, 0, { opacity: GLASS })
+    // They stay behind where the sparkles were, so they need no places in between
+    const picture = sprite(TRAIL + trail.age, 0, 0, {
+      opacity: GLASS,
+      flies: 0,
+    })
     const [right, down] = [picture.width >> 1, picture.height >> 1]
     for (let k = 0; k < trail.count; k++) {
       const at = trail.points + POINT_SIZE * k
@@ -81,7 +86,10 @@ export const sparkles: Layout = (game, screen) => {
     const picture = one.picture + ((one.frame || one.frames) - 1)
     const [x, y] = [data.getInt16(one.place, true), data.getInt16(one.place + 2, true)]
     const more = shift(screen, x)
-    items.push(spark(game, picture, x + more.x, y + more.y, one.colour))
+    items.push({
+      ...spark(game, picture, x + more.x, y + more.y, one.colour),
+      flies: i + 1,
+    })
   }
   // Trails fly far beyond the edges
   return items.filter(
@@ -97,21 +105,18 @@ export const spellReward: Layout = (game, screen) => {
   const flight = game.view('spell_flight', game.rules.address('spell_reward_flight'))
   if (!flight.active) return []
   const type = rowOf(game, game.globals.spell_table, 'spell_type', flight.spell)
-  const picture = pictureOf(HFX, type.reward_sprite)
+  const part = coveredPart(pictureOf(HFX, type.reward_sprite))
   const scale = flight.size / 32
   let [x, y] = [data.getInt16(flight.now, true), data.getInt16(flight.now + 2, true)]
   const more = shift(screen, x)
   x += more.x
   y += more.y
   const { angle } = flight
-  // The original forgets the middle of a picture that is not turned
-  const part = angle ? coveredPart(picture) : { x: 0, y: 0, ...picture }
   const [width, height] = [part.width * scale, part.height * scale]
-  if (angle) {
-    x += part.x * scale - width / 2
-    y += part.y * scale - height / 2
-  }
-  return [sprite(type.reward_sprite, x, y, { width, height, turn: angle, glide: 'spell' })]
+  // The original forgets the middle of a picture that is not turned
+  x += part.x * scale - (angle ? width / 2 : 0)
+  y += part.y * scale - (angle ? height / 2 : 0)
+  return [sprite(type.reward_sprite, x, y, { width, height, turn: { angle, part }, flies: 1 })]
 }
 
 /** Kinds of steps of the flight: it turns as a whole, and flies to its button. */
@@ -131,10 +136,9 @@ export const buildingReward: Layout = (game, screen) => {
     !(game.globals.session_flags & PAUSED) &&
     (kind === TURNS || (kind === ARRIVES && flight.frames <= STILL_WHOLE))
   const more = shift(screen, flight.now_x)
-  const place = { x: flight.now_x + more.x, y: flight.now_y + more.y, size: flight.size }
   const target = {
     x: data.getInt16(flight.target, true),
     y: data.getInt16(flight.target + 2, true),
   }
-  return whole ? wholeModel(game, flight, place) : piecesOfModel(game, flight, place, target)
+  return [modelOf(game, flight, whole, flight.now_x + more.x, flight.now_y + more.y, target)]
 }

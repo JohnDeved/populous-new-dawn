@@ -11,9 +11,11 @@
  */
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import type { Box, Item } from '../app/interface/items.ts'
+import type { Box, Item, ModelItem, PaintedItem, SpriteItem } from '../app/interface/items.ts'
 import { allLayouts } from '../app/interface/layouts.ts'
-import { readPicturesFrom } from '../app/interface/pictures.ts'
+import { colour } from '../app/interface/looks.ts'
+import { eachTriangle } from '../app/interface/panel/model.ts'
+import { pictureOf, readPicturesFrom } from '../app/interface/pictures.ts'
 import { screenOf } from '../app/screen.ts'
 import { readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
@@ -21,15 +23,22 @@ import { readImage } from '../game/image.ts'
 import { readGameFile } from './files.ts'
 import { scenesIn } from './scenes.ts'
 
-export type Drawn = Item & { by: string; layer?: string; texture?: string }
+/** As the original's lists have it: `tile` and `glow` are those of a triangle of a model. */
+type Like<One> = One extends unknown
+  ? Omit<One, 'turn'> & { turn?: number; tile?: number; glow?: string }
+  : never
+type Plain = Like<PaintedItem>
+export type Drawn = Plain & { by: string; layer?: string; texture?: string }
 export type Pointer = { x: number; y: number } | null
 
 /** REFERENCE names another folder with scenes. */
 const FOLDER = process.env.REFERENCE ?? '.tools/reference'
 /** Only one of the two lists has these. They follow from the rest or say how, not what. */
-const NOTES = new Set(['by', 'layer', 'count', 'box', 'texture', 'glide', 'at'])
+const NOTES = new Set(['by', 'layer', 'count', 'box', 'texture', 'glide', 'at', 'flies'])
 /** What the original's list leaves out. */
 const USUAL: Record<string, unknown> = { colour: '#ffffff', opacity: 1, turn: 0, glow: '#000000' }
+/** So large is a triangle with corners in 1/256 that show only an edge, when they are rounded. */
+const EDGE = 1 / 8
 /** Places of triangles have fractions. Half of an 1/16 pixel is no difference. */
 const CLOSE = 1 / 32
 /** Models have places in 1/256. So none of them lies in the middle, to be rounded either way. */
@@ -57,24 +66,90 @@ const describe = (item: object) => {
     typeof value === 'number' ? Math.round((value + ASIDE) / CLOSE) * CLOSE : value
   )
 }
+
+// What the graphics card draws has other numbers in our lists
+
+/** The original gives a picture that is not turned a box for all of it, also for what is empty. */
+function turned(item: SpriteItem): Plain {
+  const { turn, ...more } = item
+  if (!turn || turn.angle) return turn ? { ...more, turn: turn.angle } : more
+  const { part } = turn
+  const [across, down] = [item.width / part.width, item.height / part.height]
+  const { width, height } = pictureOf(item.file, item.picture)
+  return {
+    ...more,
+    x: item.x - part.x * across,
+    y: item.y - part.y * down,
+    width: width * across,
+    height: height * down,
+  }
+}
+
+const hex = (...parts: number[]) =>
+  `#${parts.map(part => part.toString(16).padStart(2, '0')).join('')}`
+
+/** The triangles of a model. Light up to 31 is a shade, more of it a warm glow (0046c340). */
+function trianglesOf(game: Game, model: ModelItem): Plain[] {
+  const items: Plain[] = []
+  eachTriangle(game, model, model, 1, (corners, { tile, opacity }, light) => {
+    const [a, b, c] = [0, 4, 8].map(at => [corners[at]!, corners[at + 1]!]) as [
+      number[],
+      number[],
+      number[],
+    ]
+    const shade = Math.min(255, light * 8)
+    const more = Math.min(256, Math.max(0, light * 5 - 160))
+    items.push({
+      kind: 'triangles',
+      // The original turns those that show their back
+      points: areaOf([a, b, c]) < 0 ? [c, b, a] : [a, b, c],
+      colour: hex(shade, shade, shade),
+      ...(tile < 256 && {
+        tile,
+        glow: hex(...[0xfd, 0xb9, 0x35].map(part => (part * more) >> 8)),
+        // 0 shows even the empty texels, 1 blends by their opacity
+        ...(opacity === 1 ? { blend: 'table' as const } : opacity && { opacity }),
+      }),
+    })
+  })
+  return items
+}
+
+function plain(game: Game, item: Item): Plain[] {
+  if (item.kind === 'model') return trianglesOf(game, item)
+  if (item.kind !== 'sprite') return [item]
+  const { palette, ...more } = turned(item) as SpriteItem
+  if (item.blend !== 'table' || palette === undefined) return [{ ...more, palette } as Plain]
+  return [{ ...more, colour: colour(game, palette) } as Plain]
+}
+
+/** Twice the size of a shape, below 0 if it shows its back. */
+const areaOf = (points: number[][]) =>
+  points.reduce((sum, [x, y], i) => {
+    const [nextX, nextY] = points[(i + 1) % points.length]!
+    return sum + x! * nextY! - nextX! * y!
+  }, 0)
+
 const SCREEN = { x: 0, y: 0, width: 640, height: 480 }
 /** What lies outside of the screen, bars of no length, and the same solid thing painted twice, cannot be seen. */
-const visible = (item: Item, i: number, all: Item[]) => {
+const visible = (item: Plain, i: number, all: Plain[]) => {
   // The original copies the wall behind the menus without a drawing function
   if (item.kind === 'sprite' && item.file.startsWith('febackg')) return false
   if (i && !('opacity' in item) && describe(item) === describe(all[i - 1]!)) return false
   if (typeof item.at !== 'object' && !overlap(item, SCREEN)) return false
-  if (item.kind !== 'triangles') return item.kind === 'text' || item.width * item.height !== 0
-  return !item.points || new Set(item.points.map(([x]) => x)).size > 1
+  return item.kind === 'triangles' || item.kind === 'text' || item.width * item.height !== 0
 }
+/** The original also draws faces that show only their edge. We leave them out. */
+const isEdge = (item: Plain) =>
+  item.kind === 'triangles' && item.points && Math.abs(areaOf(item.points)) < EDGE
 /** What hangs at the pointer, counted from the corner of the screen like the original's. */
-const fromCorner = (item: Item, pointer: { x: number; y: number } | null) =>
+const fromCorner = (item: Plain, pointer: { x: number; y: number } | null) =>
   item.at === 'pointer' && pointer && 'x' in item
     ? { ...item, x: item.x + pointer.x, y: item.y + pointer.y }
     : item
-const place = (item: Item | Box) =>
+const place = (item: Plain | Box) =>
   'x' in item ? [item.x, item.y, item.width, item.height] : undefined
-const overlap = (a: Item, b: Item | Box) => {
+const overlap = (a: Plain, b: Plain | Box) => {
   const [one, two] = [place(a), place(b)]
   if (!one || !two) return true
   const apart = (i: 0 | 1) => one[i]! + one[i + 2]! <= two[i]! || two[i]! + two[i + 2]! <= one[i]!
@@ -82,17 +157,17 @@ const overlap = (a: Item, b: Item | Box) => {
 }
 
 /** Lines that say what is wrong, none if the lists agree. */
-function differences(theirs: Drawn[], ours: Item[]): string[] {
+function differences(theirs: Drawn[], ours: Plain[]): string[] {
   const found: string[] = []
   const left = ours.map((item, i) => ({ item, i, text: describe(item) }))
-  const matched: { item: Item; i: number }[] = []
+  const matched: { item: Plain; i: number }[] = []
   for (const item of theirs) {
     const text = describe(item)
     const at = left.findIndex(other => other.text === text)
-    if (at < 0) found.push(`- ${text}  (${item.by})`)
-    else matched.push(left.splice(at, 1)[0]!)
+    if (at >= 0) matched.push(left.splice(at, 1)[0]!)
+    else if (!isEdge(item)) found.push(`- ${text}  (${item.by})`)
   }
-  found.push(...left.map(({ text }) => `+ ${text}`))
+  found.push(...left.filter(({ item }) => !isEdge(item)).map(({ text }) => `+ ${text}`))
   for (let i = 1; i < matched.length; i++) {
     for (let j = 0; j < i; j++) {
       const [a, b] = [matched[j]!, matched[i]!]
@@ -117,7 +192,9 @@ export function* compare(game: Game, all: Drawn[], pointer: Pointer) {
   const screen = screenOf({ width: 640, height: 480, ratio: 1 })
   for (const name of layouts.names()) {
     const wanted = theirs.filter(item => elementOf(item) === name)
-    const ours = layouts.get(name)!(game, screen).map(item => fromCorner(item, pointer))
+    const ours = layouts.get(name)!(game, screen)
+      .flatMap(item => plain(game, item))
+      .map(item => fromCorner(item, pointer))
     const found = differences(wanted, ours.filter(visible))
     yield { name, count: wanted.length, found }
   }
