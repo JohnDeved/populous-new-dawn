@@ -234,7 +234,7 @@ Each piece carries the numbers of its object, 96 bytes, written once per tick. T
 - **Construction and damage:** the stage of the object chooses its faces. A cut face takes tile 250 and shows both sides. [T, one building site]
 - **Hover:** light 25 or 32 instead of its own, no darkening. That is grey 0xc8 and white. [T]
 - **Moving tiles** (flames): a table of 256 numbers says which tile is shown for a tile. No texture changes.
-- **Blast wobble:** counts pictures in the original. We use ticks: three steps of 25 ms. The rules count them (`draw_land`), the shader pushes the points away. [T]
+- **Blast wobble:** counts pictures in the original. We use ticks: three steps of 25 ms. The rules count them (`draw_land`), the shader pushes the points away. [T] The count goes on only in the original's own window. In the wider part of ours nothing shakes, and what runs on to a frame (Stone Heads, the Eagle) stands in it at once: there nothing would ever stop it.
 - **Debris** (kind 12): one triangle or square each, always in the sorted list. Between two turns it goes on turning, which the original does not do. [T]
 
 Models in the encyclopaedia (`drawModel`) are drawn with the next picture. All their faces go through a sorted list of their own, with the flat projection of drawing.md chapter 6. They are drawn into a corner of the world canvas and copied into a small one for the interface (`plan.md` 8). Three.js can only draw into a second canvas itself with WebGPU, not with WebGL2 [T].
