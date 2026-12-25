@@ -59,7 +59,7 @@ const localBindingConfig = {
     : [],
 };
 
-export default defineConfig(async () => {
+export default defineConfig(async ({ command }) => {
   // Keep Wrangler and Miniflare state project-local. These are non-secret tool
   // settings; application environment belongs in ignored `.env*` files.
   process.env.WRANGLER_WRITE_LOGS ??= "false";
@@ -85,7 +85,13 @@ export default defineConfig(async () => {
         viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },
         ...(process.env.PND_CLOUDFLARE === "1"
           ? { configPath: "./wrangler.cloudflare.jsonc" }
-          : { config: localBindingConfig }),
+          : {
+              // Deployed hosts supply ASSETS. The trailer route needs it locally too.
+              config:
+                command === "serve"
+                  ? { ...localBindingConfig, assets: { binding: "ASSETS" } }
+                  : localBindingConfig,
+            }),
       }),
     ],
   };
