@@ -35,7 +35,7 @@ hud-building-held | hud-building-tooltip | press mouse_left; frames 2 | Hut butt
 build-preview | hud-building-tooltip | key mouse_left 2; point 140 330; frames 5 | Hut in hand over free ground
 build-blocked | build-preview | point 180 300; frames 5 | Hut in hand over a place that does not allow it
 build-plan | build-preview | key mouse_left 2; frames 2; key mouse_right 2; point 130 325; frames 10 | Placed plan with tooltip and info panel
-build-site | build-plan | point 600 100; turns 428; goto building 1 1; frames 1; point 376 206; frames 6 | Building under construction with its info panel
+build-site | build-plan | point 600 100; turns 428; goto building 1 1; frames 1; point 376 206; frames 6 | Hut under construction with its first wood, stage 0, and its info panel
 spell-tooltip | m1 | point 48 455; frames 8 | Pointer on the Blast button, tooltip, spell range on the ground
 spell-cursor | spell-tooltip | key mouse_left 2; point 300 300; frames 3 | Blast in hand
 select-one | m1 | click 420 214; frames 4 | One brave selected, pointer still on him
@@ -118,8 +118,9 @@ m25 | | mission 25; intro; point 600 100; frames 3 | Mission 25: army and town, 
 m10-near | m10 | point 130 60; key =; frames 40 | View preset near, with a village
 spell-blast-flies | m10 | cast 2 2 -1; wait shot 4; turns 1; frames 3 | Blast on its way
 spell-blast | m10 | cast 2 2 -1; wait effect 78; turns 1; frames 2 | Blast hits
-spell-lightning | m10 | cast 3 1 -1; wait effect 17; turns 1; frames 1 | Lightning strikes a hut
-spell-lightning-fire | spell-lightning | turns 8; frames 3 | Fire after a Lightning
+spell-lightning | m10 | goto building 3 1 1536; frames 3; cast 3; wait effect 17; turns 1; frames 1 | Lightning strikes a hut
+spell-lightning-fire | spell-lightning | turns 35; frames 3 | The hut burns after the Lightning
+spell-lightning-late | spell-lightning-fire | turns 115; frames 3 | The fire is out, the hut has lost a stage
 spell-tornado | m10 | cast 4 1 0; wait effect 20; turns 20; frames 3 | Tornado
 spell-tornado-late | spell-tornado | turns 110; frames 3 | Tornado has torn at the village
 spell-swarm | m10 | cast 5 1 0; wait effect 21; turns 5; frames 3 | Swarm
@@ -133,7 +134,7 @@ spell-erode-late | spell-erode | turns 120; frames 3 | Land after Erode
 spell-swamp | m10 | cast 11 2 -1; wait effect 18; turns 6; frames 3 | Swamp
 spell-bridge | m1 | cast 12 14 2; look 7718 52144 256; wait effect 24; turns 25; frames 3 | Land Bridge rises
 spell-bridge-late | spell-bridge | turns 80; frames 3 | Land Bridge stands
-spell-angel-beam | m10 | cast 13 2 -1; wait effect 72; turns 5; frames 3 | Beam of the Angel of Death
+spell-angel-beam | m10 | cast 13 2 -1; wait effect 72; turns 5; frames 3 | Cloud of light before the Angel of Death
 spell-angel | spell-angel-beam | turns 30; frames 3 | Angel of Death
 spell-earthquake | m10 | cast 14 0 1; wait effect 26; turns 40; frames 3 | Earthquake shakes
 spell-earthquake-late | spell-earthquake | turns 50; frames 3 | Crack of the Earthquake with lava, damaged and falling houses
@@ -164,8 +165,8 @@ fight-late | fight | turns 40; frames 3 | Warriors fight, some are dead
 fight-fire | m10 | create person 6 -1 2 3 8; create person 6 2 -2 0 8; turns 14; frames 3 | Firewarriors shoot at each other
 fight-big | m25 | create person 3 -1 -1 1 40; create person 3 -1 -2 0 40; create person 6 -2 1 1 10; turns 40; frames 3 | Big fight
 fight-big-near | fight-big | key =; frames 40 | Big fight, view preset near
-stage-1 | m10 | goto building 3; create effect 14; turns 2; frames 3 | A hut has lost its first stage: faces fly
-stage-2 | stage-1 | create effect 14; turns 12; frames 3 | A hut damaged twice more
+stage-1 | m10 | goto building 3; create effect 14; turns 2; frames 3 | A hut has lost its first piece of wood, stage 2: faces fly
+stage-2 | stage-1 | create effect 14; turns 12; frames 3 | The hut has lost another one, stage 1
 panel-wood | m1 | create scenery 11 2 -1; turns 2; goto scenery 11 1 256; click 370 232 right; frames 8 | Wood on the ground: info panel
 swamp | m1 | cast 11 2 -1; wait effect 18; turns 10; frames 3 | Swamp on open ground
 panel-swamp | swamp | goto effect 18 1 256; click 370 250 right; frames 8 | Swamp: info panel
@@ -176,8 +177,8 @@ guard-post | guard-cursor | key mouse_left 2; frames 4; key mouse_right 2; frame
 panel-guard | guard-post | click 270 290 right; frames 8 | Guard post: info panel
 held-tab | m10 | point 17 105; press mouse_left; frames 3 | Tab Buildings held
 held-followers-tab | m10 | point 82 105; press mouse_left; frames 3 | Tab Followers held
-held-globe | m10 | point 16 130; press mouse_left; frames 3 | Globe button held
-held-nearby | hud-followers | point 16 130; press mouse_left; frames 3 | Panel Followers, button left of the portrait held
+held-globe | m10 | point 16 130; press mouse_left; frames 3 | Globe button held: people of the whole map or only nearby
+held-nearby | hud-followers | point 16 130; press mouse_left; frames 3 | The same button held, in the panel Followers
 held-portrait | m10 | point 47 130; press mouse_left; frames 3 | Portrait held
 held-spell | m10 | point 80 455; press mouse_left; frames 3 | Spell button held
 held-class | m10 | point 39 170; press mouse_left; frames 3 | Class of followers held
@@ -192,10 +193,14 @@ tooltip-class | m10 | point 39 170; frames 8 | Tooltip of a class of followers
 tooltip-reward | three-enemies | set tooltip_delay 2; point 33 230; frames 8 | Tooltip of a reward that is not found yet
 tooltip-scrolls | m10 | bits level_flags 0x40000; set tooltip_delay 2; point 370 280; frames 60 | Tooltip as one scrolling line
 build-crew | build-plan | point 600 100; turns 250; frames 3 | Braves level the ground for a hut
-build-site-2 | build-site | point 600 100; turns 50; frames 3 | Building under construction, next stage
-build-site-3 | build-site-2 | turns 25; frames 3 | Building under construction, a later stage
-build-leave | build-site-3 | turns 35; frames 3 | The hut is finished, its builders walk out
+build-site-2 | build-site | point 600 200; built 1 2 | Hut under construction, stage 2: two of three pieces of wood
+build-leave | build-site-2 | turns 22; frames 3 | The hut is finished, its builders walk out
 build-done | build-leave | turns 150; point 376 206; frames 8 | The new hut
+build-tower | | mission 1; set tooltip_delay 2; intro; set game_state.profiles[0].buildings -1; key insert; point 70 233; frames 9; key mouse_left 2; point 140 330; frames 6; key mouse_left 2; frames 2; key mouse_right 2; point 600 200; frames 4; built 4 0; frames 4; goto building 4; frames 3 | Tower under construction, stage 0. The buttons of all buildings
+build-tower-1 | build-tower | built 4 1 | Tower under construction, stage 1
+build-tower-2 | build-tower-1 | built 4 2 | Tower under construction, stage 2
+build-tower-3 | build-tower-2 | built 4 3 | Tower under construction, stage 3
+build-tower-done | build-tower-3 | built 4 4; turns 10; frames 3 | The new tower
 boat-board | m10 | order 0x48 0 0; goto vehicle 1; click 372 245; turns 150; frames 3 | People board a boat
 boat-sails | boat-board | order 0x48 0 0; turns 2; look 0x3000 0x0400 0; frames 2; click 370 250; turns 60; goto vehicle 1; frames 3 | Boat at sea
 balloon | m22 | goto vehicle 3 1 0 2; key -; frames 40 | Balloon from above
