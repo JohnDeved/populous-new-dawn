@@ -20,6 +20,30 @@ export function modelTextureUV(tile: number, u: number, v: number) {
   ]
 }
 
+// 00471a80 offsets a flagged tile by its owner. Keep each face's position within
+// the tile and read the neighbouring tribe tile from the same atlas.
+export function retiledModelUV(data: NativeModel, tile: (source: number) => number) {
+  const uv: number[] = []
+  for (let face = 0, vertex = 0; face < data.tiles.length; face++) {
+    const count = data.faces[face * 2] === 3 ? 3 : 6
+    if (modelFaceVisible(data, face, 4)) {
+      const source = data.tiles[face],
+        target = tile(source)
+      for (let corner = 0; corner < count; corner++) {
+        const u = data.uv[(vertex + corner) * 2],
+          v = data.uv[(vertex + corner) * 2 + 1]
+        const localU = u * 8 - (source & 7),
+          localV = (1 - v) * 32 - (source >> 3)
+        uv.push(
+          ...modelTextureUV(target, ((target & 7) + localU) / 8, 1 - ((target >> 3) + localV) / 32)
+        )
+      }
+    }
+    vertex += count
+  }
+  return new Float32Array(uv)
+}
+
 export function modelCapUV(corner: number) {
   const edge = (0x200000 - 2) / 0x200000
   const u = corner === 1 || corner === 2 ? edge : 0

@@ -91,11 +91,11 @@ test('pause and land-pause hold, JSON checkpoint continuation preserves exact ne
 
 test('renderer consumes mesh/serialized phase, not Warrior source or simulation age', () => {
   const source = readFileSync(new URL('../app/scene-effects.ts', import.meta.url), 'utf8')
-  assert.ok(source.includes('g.add(nativeModel(69, 2, 4, false, scene.environment))'))
+  assert.ok(source.includes('g.add(angelModel(scene, f, 69))'))
   assert.ok(source.includes('f.angel.presentation?.displayedFrame ?? 0'))
   assert.ok(source.includes('position.copyArray(positions)'))
   assert.ok(source.includes('angelPosePositions(pose)'))
-  assert.ok(source.includes('nativeModel(pose.object, 2, 4, false, scene.environment)'))
+  assert.ok(source.includes('mesh = angelModel(scene, f, pose.object)'))
   assert.ok(source.includes('scene.releaseGroup(mesh)'))
   assert.ok(!source.includes("nativeUnits.animations['blue-warrior'].stagger"))
   assert.ok(!source.includes('f.angel.heading, g.userData.directions, f.age'))
