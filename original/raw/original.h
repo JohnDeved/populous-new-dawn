@@ -17,6 +17,7 @@ typedef uint32_t wint_t;
 #define false 0
 #define PART(x, at, n) (*(P##n *)((uint8_t *)&(x) + (at)))
 typedef uint8_t P1; typedef uint16_t P2; typedef uint32_t P4;
+#define PARTF(x, at) (*(float *)((uint8_t *)&(x) + (at)))
 #define CONCAT11(h, l) ((uint16_t)((uint16_t)(uint8_t)(h) << 8 | (uint8_t)(l)))
 #define CONCAT12(h, l) ((uint32_t)(uint8_t)(h) << 16 | (uint16_t)(l))
 #define CONCAT13(h, l) ((uint32_t)(uint8_t)(h) << 24 | ((uint32_t)(l) & 0xffffff))
@@ -5649,6 +5650,7 @@ extern int16_t level_number;
 extern uint8_t pointer_tool;
 extern uint8_t vconfig_index_start;
 extern int8_t player_tribe;
+extern uint32_t render_state_flags;
 extern uint8_t global_palette_indexes;
 extern char global_string_buffer[270];
 extern uint8_t current_frame_buffer;
@@ -5874,8 +5876,8 @@ extern uint32_t DAT_00d0a874;
 extern uint8_t *PTR_008922e8;
 extern uint8_t *PTR_DAT_005da060;
 extern uint32_t _DAT_0058f2e8;
-extern uint32_t _DAT_0058f2f0;
-extern uint32_t _DAT_0058f2f8;
+extern double _DAT_0058f2f0;
+extern float _DAT_0058f2f8;
 extern uint32_t _DAT_0058f2fc;
 extern uint32_t _DAT_0058f300;
 extern uint32_t _DAT_0058f304;
@@ -7500,7 +7502,7 @@ void reset_flyby(void);
 undefined4 script_condition(T_tribe *tribe,T_tribe_spscr *script);
 void stop_countdown(void);
 void set_message_save_buttons(char param_1);
-undefined4 step_flyby_look_at(void);
+bool step_flyby_look_at(void);
 void script_flyby_zoom(T_tribe *param_1,T_tribe_spscr *param_2);
 uint run_script_command(T_tribe *tribe,T_tribe_spscr *param_2);
 undefined1 end_flyby_track_at_once(void);
@@ -7659,7 +7661,7 @@ void step_eagle_flight(T_object *object);
 undefined4 step_creature_walk_to_shore_food(T_object *object);
 void prepare_person_turn(T_person *person);
 void turn_to_heading(T_object *param_1,ushort param_2);
-uint step_angel(T_person *person);
+char step_angel(T_person *person);
 void enter_dying_state(T_person *person);
 uint reset_water_delay(int param_1);
 void start_listening(T_person *param_1);
@@ -7724,7 +7726,7 @@ void resting_slot_position(ushort *slot,short *point);
 byte find_marching_formation(T_object *object,T_object **param_2);
 undefined1 check_tower_sight(T_person *person);
 undefined1 person_selectable(int param_1,char param_2);
-uint32_t call_resting_people(T_object *param_1,int param_2);
+void call_resting_people(T_object *shaman,int limit);
 void set_flag_on_tribe_people(char param_1,uint param_2);
 void init_creature(T_object *object);
 uint angel_find_target_in_reach(T_building *building);
@@ -7746,7 +7748,7 @@ void recruit_marching_people(T_person *formation,T_person *leader,T_object *obje
 undefined4 resting_cell_available(T_cell *cell);
 undefined4 person_is_drowning(T_person *person);
 uint32_t fly_angel(T_person *person);
-uint step_celebration(T_person *person);
+char step_celebration(T_person *person);
 void initialize_walk_to_rest(T_person *person);
 uint32_t stop_person_movement(T_person *person);
 void create_resting_slots(void);

@@ -273,7 +273,7 @@ uint step_imprisoned_shaman(T_person *person)
         bVar8 = true;
       }
     }
-    uVar18 = call_resting_people(person,200);
+    call_resting_people(person,200);
   }
   if (bVar8) {
     uVar16 = person->flags2;
