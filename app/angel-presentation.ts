@@ -2,7 +2,23 @@ import { setAnimationObject, stepObjectAnimation, type AnimatedUnit } from './an
 import { morphCoordinate } from './morph.ts'
 import data from './original-angel-presentation.json' with { type: 'json' }
 import strike from './original-angel-strike.json' with { type: 'json' }
-import type { AngelState, World } from './world-types.ts'
+import rules from './original-rules.json' with { type: 'json' }
+import { retiledModelUV } from './model-faces.ts'
+import { tribeForTeam, type AngelState, type Team, type World } from './world-types.ts'
+
+// 00471a80 adds the owner to tiles flagged at 005aa218: 162 and 170 on both models.
+const tribeUV = new Map<string, Float32Array>()
+export function angelTribeUV(object: AngelDisplayPose['object'], team: Team) {
+  const key = `${object}:${team}`
+  let uv = tribeUV.get(key)
+  if (!uv) {
+    uv = retiledModelUV((object === 62 ? strike : data).baseGeometry, tile =>
+      rules.textureFlags[tile] & 1 ? tile + tribeForTeam(team) : tile
+    )
+    tribeUV.set(key, uv)
+  }
+  return uv
+}
 
 // Raw controller state 6/substate 2 is the proved 28-tick striking phase.
 // Seeking still uses the initial model adapter: no guessed native pursuit mode.

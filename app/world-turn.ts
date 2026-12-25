@@ -492,6 +492,7 @@ import rules from './original-rules.json' with { type: 'json' }
 import { unitKindFromModel, type UnitKind } from './unit-kinds.ts'
 import { refreshSpyTowerMarkers } from './spy-tower-markers.ts'
 import { stepArmageddon } from './armageddon.ts'
+import { requestCameraShake } from './camera-shake.ts'
 
 // M7's Vault has one authored link: row 2 -> row 1, kind 11 subtype 1.
 function isInvisibilityKnowledge(w: World, head: number | undefined, reward: string) {
@@ -896,7 +897,7 @@ function stepTurn(w: World, metrics?: { steps: number }) {
     if (fx.earthquake) {
       const alive = stepEarthquake(w.land, fx.earthquake, w, {
         sound: cue => sound(w, cue, fx),
-        shake: () => {},
+        shake: amount => requestCameraShake(w, amount),
         buildings: cell =>
           w.buildings.filter(b => {
             if (b.hp <= 0) return false
@@ -935,10 +936,10 @@ function stepTurn(w: World, metrics?: { steps: number }) {
         w.effects.at(-1)!.team = fx.team
       }
       // ponytail: reuse live fire/trail effects until the downstream native
-      // rock, lava-gloop and camera-shake controllers are recovered.
+      // rock and lava-gloop controllers are recovered.
       const alive = stepVolcano(w.land, fx.volcano, w, {
         sound: cue => sound(w, cue, fx),
-        shake: () => {},
+        shake: amount => requestCameraShake(w, amount),
         people: cell => w.units.filter(u => u.hp > 0 && u.inside === null && cellOf(u) === cell),
         exempt: u => u.kind === 'shaman' && u.team === fx.team,
         disturb: (u, tribe) => disturbLiveVolcanoPerson(w, u, tribe),

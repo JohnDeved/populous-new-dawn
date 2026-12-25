@@ -69,9 +69,10 @@ test('return uses existing Credits row marker and entry focuses the actual scree
   const button = label => ({ getAttribute: () => label, focus() { focused.push(label) } })
   const screen = { focus() { focused.push('screen') } }
   const dialog = { current: { querySelectorAll: () => [button('New Game'), button('Credits')], querySelector: selector => { assert.equal(selector, '[data-panel-back]'); return screen } } }
-  const context = { dialog, returnFocus: { current: 'Credits' }, first: { current: button('first') } }
+  const context = { dialog, returnFocus: { current: 'Credits' }, first: { current: button('first') }, trailerOpen: false }
   execute(call.arguments[0].getText(ast), { ...context, panel: 'main' })()
   execute(call.arguments[0].getText(ast), { ...context, panel: 'credits' })()
+  execute(call.arguments[0].getText(ast), { ...context, trailerOpen: true, panel: 'main' })()
   assert.deepEqual(focused, ['Credits', 'screen'])
   assert.match(source, /returnFocus\.current = row\.label/)
 })

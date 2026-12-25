@@ -1,4 +1,9 @@
-import { angelPosePositions, INITIAL_ANGEL_POSE } from './angel-presentation.ts'
+import {
+  angelPosePositions,
+  angelTribeUV,
+  INITIAL_ANGEL_POSE,
+  type AngelDisplayPose,
+} from './angel-presentation.ts'
 import { makeTornado, drawTornado } from './scene-tornado.ts'
 import type { GameScene } from './scene.ts'
 import * as THREE from 'three'
@@ -57,6 +62,14 @@ export function makeVaultKnowledgeMarker(frame: number) {
 export function animateVaultKnowledgeMarker(scene: GameScene, g: THREE.Group, visible: boolean) {
   g.visible = visible
   if (visible) scene.animatePerson(g, 0, g.userData.directions, 0)
+}
+
+function angelModel(scene: GameScene, f: Effect, object: AngelDisplayPose['object']) {
+  const mesh = nativeModel(object, 2, 4, false, scene.environment)
+  const uv = mesh.geometry.getAttribute('uv') as THREE.BufferAttribute
+  uv.copyArray(angelTribeUV(object, f.team ?? 'blue'))
+  uv.needsUpdate = true
+  return mesh
 }
 
 export function makeFx(scene: GameScene, f: Effect) {
@@ -173,7 +186,7 @@ export function makeFx(scene: GameScene, f: Effect) {
     g.name = 'angel-of-death'
     // Native class 6/model 8 starts with original model 69, not a Warrior sprite.
     // Strike requests can switch to model 62; seeking-flight ownership remains unported.
-    g.add(nativeModel(69, 2, 4, false, scene.environment))
+    g.add(angelModel(scene, f, 69))
     return g
   }
   if (f.unit) {
@@ -357,7 +370,7 @@ export function animateFx(scene: GameScene, g: THREE.Group, f: Effect) {
       const fallbackId = mesh.userData.painterFallbackId ?? mesh.id
       mesh.removeFromParent()
       scene.releaseGroup(mesh)
-      mesh = nativeModel(pose.object, 2, 4, false, scene.environment)
+      mesh = angelModel(scene, f, pose.object)
       mesh.userData.painterFallbackId = fallbackId
       g.add(mesh)
     }

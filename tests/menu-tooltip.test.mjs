@@ -66,7 +66,7 @@ const reasons = [
 ].map(match => match[1])
 
 test('native tooltip font covers every main-menu reason without widening the frame', () => {
-  assert.ok(reasons.length >= 10, 'six checkpoint states and four inactive choices')
+  assert.ok(reasons.length >= 9, 'six checkpoint states and three inactive choices')
   for (const reason of reasons) {
     const glyphs = [...reason].map(c => provenance.fonts.tooltip.glyphs[c.charCodeAt(0)-32])
     assert.ok(glyphs.every(Boolean))
