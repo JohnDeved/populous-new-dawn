@@ -12,7 +12,7 @@ void fly_insect_near_swarm(T_object *object,T_object *object2)
   int iVar4;
   int iVar5;
   int iVar6;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   iVar2 = (int)(short)object2->x - (int)(short)object->x;
   if (iVar2 < 0x8001) {
@@ -60,10 +60,10 @@ void fly_insect_near_swarm(T_object *object,T_object *object2)
   if (0x80 < object->push_y) {
     object->push_y = 0x80;
   }
-  local_8.x = object->push_x + object->x;
-  local_8.height = object->height;
-  local_8.y = object->push_y + object->y;
-  move_object(object,&local_8);
+  frame_8.local_8.x = object->push_x + object->x;
+  frame_8.local_8.height = object->height;
+  frame_8.local_8.y = object->push_y + object->y;
+  move_object(object,&frame_8.local_8);
   iVar2 = calc_point_height(object->x,object->y);
   sVar1 = (short)iVar2;
   iVar2 = (int)*(short *)&object->field_0x72 + (int)sVar1;

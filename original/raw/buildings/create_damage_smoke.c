@@ -12,7 +12,7 @@ T_object * create_damage_smoke(T_building *building)
   int iVar4;
   uint uVar5;
   T_object *local_c;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   uVar5 = 0;
   local_c = (T_object *)0x0;
@@ -32,13 +32,13 @@ T_object * create_damage_smoke(T_building *building)
     uVar3 = game_state.random * 0x24a1 + 0x24df;
     game_state.random = uVar3 >> 0xd | uVar3 * 0x80000;
     iVar4 = (game_state.random % uVar5) * 3;
-    local_8.x = (ushort)shapes[sVar1].fire_points[iVar4] * 0x20 +
+    frame_8.local_8.x = (ushort)shapes[sVar1].fire_points[iVar4] * 0x20 +
                 building->anchor_x + (ushort)shapes[sVar1].origin_x * -0x100;
-    local_8.y = (ushort)shapes[sVar1].fire_points[iVar4 + 2] * 0x20 +
+    frame_8.local_8.y = (ushort)shapes[sVar1].fire_points[iVar4 + 2] * 0x20 +
                 building->anchor_y + (ushort)shapes[sVar1].origin_y * -0x100;
-    iVar4 = calc_point_height(local_8.x,local_8.y);
-    local_8.height = (short)iVar4;
-    local_c = create_object(7,0x4c,building->tribe,&local_8);
+    iVar4 = calc_point_height(frame_8.local_8.x,frame_8.local_8.y);
+    frame_8.local_8.height = (short)iVar4;
+    local_c = create_object(7,0x4c,building->tribe,&frame_8.local_8);
   }
   return local_c;
 }

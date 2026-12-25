@@ -50,7 +50,7 @@ ushort select_combat_target(T_object *object,char *param_2,byte *param_3)
   undefined4 *local_348;
   int local_344;
   undefined4 *local_338;
-  struct __attribute__((packed)) { int local_32c; undefined4 * local_328; undefined4 * local_324; undefined4 * local_320; undefined4 * local_31c; undefined4 * local_318; } frame_32c;
+  struct __attribute__((packed)) { int local_32c; undefined4 * local_328; undefined4 * local_324; undefined4 * local_320; undefined4 * local_31c; undefined4 * local_318; char tail[8]; } frame_32c;
   struct __attribute__((packed)) { undefined4 local_300; int local_2fc[2]; undefined1 local_2f4[756]; } frame_300;
 
   local_338 = (undefined4 *)0x0;

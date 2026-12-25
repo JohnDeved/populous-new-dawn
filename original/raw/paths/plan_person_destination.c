@@ -19,7 +19,7 @@ void plan_person_destination(T_person *person,uint *param_2)
   uint uVar10;
   int iVar11;
   int iVar12;
-  struct __attribute__((packed)) { undefined4 local_16; char gap_10[2]; undefined4 local_10; undefined4 local_c; int local_8; undefined2 local_4; } frame_16;
+  struct __attribute__((packed)) { undefined4 local_16; char gap_10[2]; undefined4 local_10; undefined4 local_c; int local_8; undefined2 local_4; char tail[2]; } frame_16;
 
   bVar4 = false;
   iVar11 = 0;

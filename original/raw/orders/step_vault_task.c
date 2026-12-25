@@ -19,7 +19,7 @@ char step_vault_task(T_person *person)
   ushort anim_index_1;
   ushort anim_index_2;
   undefined2 local_12;
-  struct __attribute__((packed)) { undefined4 local_10; undefined4 local_c; T_position local_8; } frame_10;
+  struct __attribute__((packed)) { undefined4 local_10; undefined4 local_c; T_position local_8; char tail[2]; } frame_10;
 
   cVar9 = '\0';
   if (person->substate == 0) {

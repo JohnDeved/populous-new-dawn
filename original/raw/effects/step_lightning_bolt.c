@@ -29,7 +29,7 @@ void step_lightning_bolt(T_object *object)
   int local_40;
   int local_30;
   int local_28;
-  struct __attribute__((packed)) { T_position local_10; char gap_8[2]; T_position local_8; } frame_10;
+  struct __attribute__((packed)) { T_position local_10; char gap_8[2]; T_position local_8; char tail[2]; } frame_10;
 
   sVar3 = *(short *)&object->field_0x6c + 1;
   uVar14 = *(uint *)&object->field_0x72;

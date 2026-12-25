@@ -17,7 +17,7 @@ void init_firewarrior_shot(T_object *object)
   int iVar7;
   T_creation_args *pcVar8;
   bool bVar9;
-  struct __attribute__((packed)) { ushort local_10; ushort local_e; int local_c; undefined4 local_8; undefined2 local_4; } frame_10;
+  struct __attribute__((packed)) { ushort local_10; ushort local_e; int local_c; undefined4 local_8; undefined2 local_4; char tail[2]; } frame_10;
 
   bVar5 = false;
   pcVar8 = (T_creation_args *)0x0;

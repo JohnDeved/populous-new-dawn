@@ -21,7 +21,7 @@ void step_teleport(T_object *param_1)
   ushort local_2a;
   undefined2 local_28;
   undefined2 local_26;
-  struct __attribute__((packed)) { uint local_24; uint local_20; uint local_1c; sbyte local_18; char gap_14[3]; int local_14; T_position local_10; } frame_24;
+  struct __attribute__((packed)) { uint local_24; uint local_20; uint local_1c; sbyte local_18; char gap_14[3]; int local_14; T_position local_10; char tail[4]; } frame_24;
   ushort local_6;
 
   bVar3 = false;

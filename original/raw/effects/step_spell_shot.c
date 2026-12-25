@@ -22,7 +22,7 @@ void step_spell_shot(T_object *object)
   uint uVar11;
   uint uVar12;
   int local_10;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   bVar4 = false;
   uVar1 = object->render_flags;
@@ -42,13 +42,13 @@ void step_spell_shot(T_object *object)
       *(short *)&object->field_0x9a = *(short *)&object->field_0x9a + 1;
       uVar8 = game_state.random * 0x24a1 + 0x24df;
       uVar10 = uVar8 >> 0xd;
-      local_8.x = (object->x - ((ushort)uVar10 & 0xf)) + 8;
-      local_8.height = object->height;
+      frame_8.local_8.x = (object->x - ((ushort)uVar10 & 0xf)) + 8;
+      frame_8.local_8.height = object->height;
       uVar8 = (uVar10 | uVar8 * 0x80000) * 0x24a1 + 0x24df;
       uVar10 = uVar8 >> 0xd;
       game_state.random = uVar10 | uVar8 * 0x80000;
-      local_8.y = (object->y - ((ushort)uVar10 & 0xf)) + 8;
-      poVar9 = create_object(7,4,object->tribe,&local_8);
+      frame_8.local_8.y = (object->y - ((ushort)uVar10 & 0xf)) + 8;
+      poVar9 = create_object(7,4,object->tribe,&frame_8.local_8);
       if ((poVar9 != (T_object *)0x0) &&
          (*(ushort *)&poVar9->field_0x6c = (ushort)(byte)object->field_0x7f, (uVar1 & 0x40) != 0)) {
         *(byte *)&poVar9->render_flags = (byte)poVar9->render_flags | 0x40;

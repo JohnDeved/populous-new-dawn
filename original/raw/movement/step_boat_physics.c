@@ -24,7 +24,7 @@ void step_boat_physics(T_object *object)
   uint uVar14;
   int iVar15;
   ushort *puVar16;
-  struct __attribute__((packed)) { T_position local_30; char gap_28[2]; undefined4 local_28; short local_24; char gap_20[2]; uint local_20; undefined4 local_1c; T_person * local_18; uint local_14; int local_10; int local_c; T_position local_8; } frame_30;
+  struct __attribute__((packed)) { T_position local_30; char gap_28[2]; undefined4 local_28; short local_24; char gap_20[2]; uint local_20; undefined4 local_1c; T_person * local_18; uint local_14; int local_10; int local_c; T_position local_8; char tail[2]; } frame_30;
 
   uVar14 = 0;
   frame_30.local_c = 0;

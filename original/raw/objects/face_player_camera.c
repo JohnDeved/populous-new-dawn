@@ -12,15 +12,15 @@ void face_player_camera(T_object *object)
   int iVar2;
   uint uVar3;
   uint uVar4;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   iVar2 = (int)player_tribe;
-  local_8.x = game_state.tribes[iVar2].camera_x;
-  local_8.y = game_state.tribes[iVar2].camera_y;
-  local_8.height = *(short *)&game_state.tribes[iVar2].field_0x28;
-  move_by_angle(&local_8,game_state.tribes[iVar2].camera_angle + 0x400 & 0x7ff,0x4000);
-  uVar4 = (uint)(ushort)(local_8.x - object->x);
-  uVar3 = (uint)(ushort)(local_8.y - object->y);
+  frame_8.local_8.x = game_state.tribes[iVar2].camera_x;
+  frame_8.local_8.y = game_state.tribes[iVar2].camera_y;
+  frame_8.local_8.height = *(short *)&game_state.tribes[iVar2].field_0x28;
+  move_by_angle(&frame_8.local_8,game_state.tribes[iVar2].camera_angle + 0x400 & 0x7ff,0x4000);
+  uVar4 = (uint)(ushort)(frame_8.local_8.x - object->x);
+  uVar3 = (uint)(ushort)(frame_8.local_8.y - object->y);
   if (0x7fff < uVar4) {
     uVar4 = uVar4 - 0x10000;
   }

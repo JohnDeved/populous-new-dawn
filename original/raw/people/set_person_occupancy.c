@@ -12,7 +12,7 @@ void set_person_occupancy(T_person *person,char param_2)
   T_building *building;
   T_object *poVar3;
   int iVar4;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   switch(param_2) {
   case '\0':
@@ -27,11 +27,11 @@ void set_person_occupancy(T_person *person,char param_2)
     person->flags2 = uVar1 | 0x804000;
     building = (T_building *)building_at_person((T_object *)person,'\x04');
     if (building != (T_building *)0x0) {
-      sVar2 = building_socket_point(building,'\x01',&local_8);
+      sVar2 = building_socket_point(building,'\x01',&frame_8.local_8);
       person->support_height = sVar2;
-      iVar4 = calc_point_height(local_8.x,local_8.y);
-      local_8.height = (short)iVar4;
-      move_object((T_object *)person,&local_8);
+      iVar4 = calc_point_height(frame_8.local_8.x,frame_8.local_8.y);
+      frame_8.local_8.height = (short)iVar4;
+      move_object((T_object *)person,&frame_8.local_8);
       return;
     }
     if (((person->model != 7) ||

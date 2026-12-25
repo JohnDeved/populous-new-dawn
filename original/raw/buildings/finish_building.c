@@ -19,7 +19,7 @@ void finish_building(T_building *building)
   int iVar10;
   char local_326;
   char cStack_325;
-  struct __attribute__((packed)) { undefined2 uStack_324; undefined2 uStack_322; undefined4 local_320; } frame_324;
+  struct __attribute__((packed)) { undefined2 uStack_324; undefined2 uStack_322; undefined4 local_320; char tail[8]; } frame_324;
 
   obj = &building->sprite;
   building->stage = 4;

@@ -13,22 +13,22 @@ void step_guard_post(T_object *post)
   uint uVar5;
   T_object *poVar6;
   undefined2 local_16;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   iVar4 = calc_point_height(post->x,post->y);
   post->flags4 = post->flags4 & 0xfffffbff;
   post->height = (short)iVar4;
   uVar5 = cosmetic_random * 0x24a1 + 0x24df;
   uVar2 = uVar5 >> 0xd;
-  local_8.x = (((ushort)uVar2 & 0x3f) + post->x) - 0x20;
+  frame_8.local_8.x = (((ushort)uVar2 & 0x3f) + post->x) - 0x20;
   uVar5 = (uVar2 | uVar5 * 0x80000) * 0x24a1 + 0x24df;
   uVar2 = uVar5 >> 0xd;
   cosmetic_random = uVar2 | uVar5 * 0x80000;
-  local_8.y = (((ushort)uVar2 & 0x3f) + post->y) - 0x20;
-  local_8.height = post->height + 0x6e;
+  frame_8.local_8.y = (((ushort)uVar2 & 0x3f) + post->y) - 0x20;
+  frame_8.local_8.height = post->height + 0x6e;
   if ((((guard_post_smoke_interval != 0) && ((guard_post_smoke_interval - 1 & post->counter) == 0))
       && (cVar3 = secondary_pool_has_room(7,3), cVar3 != '\0')) &&
-     (poVar6 = create_secondary_object(7,3,player_tribe,&local_8), poVar6 != (T_object *)0x0)) {
+     (poVar6 = create_secondary_object(7,3,player_tribe,&frame_8.local_8), poVar6 != (T_object *)0x0)) {
     uVar5 = cosmetic_random * 0x24a1 + 0x24df;
     uVar2 = uVar5 >> 0xd;
     cosmetic_random = uVar2 | uVar5 * 0x80000;

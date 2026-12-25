@@ -19,7 +19,7 @@ void step_beam_light(T_object *object)
   int iVar11;
   uint uVar12;
   T_object *poVar13;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   poVar13 = (T_object *)0x0;
   if (((*(ushort *)&object->field_0x6e != 0) &&
@@ -36,13 +36,13 @@ void step_beam_light(T_object *object)
     }
     iVar10 = (uint)*(ushort *)&object->draw_stage * 4;
     iVar11 = (int)(*(int *)(maybe_cos + iVar9 * 4) * (uint)*(ushort *)&object->field_0x76) >> 0x10;
-    local_8.x = uVar2 + (short)((uint)(*(int *)(maybe_cos + iVar10) * iVar11) >> 0x10);
-    local_8.y = uVar5 + (short)((uint)(*(int *)(maybe_sin + iVar10) * iVar11) >> 0x10);
-    local_8.height =
+    frame_8.local_8.x = uVar2 + (short)((uint)(*(int *)(maybe_cos + iVar10) * iVar11) >> 0x10);
+    frame_8.local_8.y = uVar5 + (short)((uint)(*(int *)(maybe_sin + iVar10) * iVar11) >> 0x10);
+    frame_8.local_8.height =
          poVar13->height +
          (short)((int)(*(int *)(maybe_sin + iVar9 * 4) * (uint)*(ushort *)&object->field_0x76) >>
                 0x11);
-    move_object(object,&local_8);
+    move_object(object,&frame_8.local_8);
     uVar8 = *(short *)&object->field_0x74 + *(short *)&object->draw_stage;
     *(ushort *)&object->draw_stage = uVar8;
     *(ushort *)&object->draw_stage = uVar8 & 0x7ff;
@@ -70,19 +70,19 @@ void step_beam_light(T_object *object)
     object->flags3 = object->flags3 | 0x100;
     object->push_height = ((ushort)uVar7 & 0x7f) + 0x100;
   }
-  local_8.height = object->push_height + -0x20;
+  frame_8.local_8.height = object->push_height + -0x20;
   uVar3 = object->x;
   uVar6 = object->y;
-  object->push_height = local_8.height;
-  local_8.x = uVar3 + object->push_x;
-  local_8.y = uVar6 + object->push_y;
-  local_8.height = object->height + local_8.height;
-  iVar9 = calc_point_height(local_8.x,local_8.y);
-  if (local_8.height < (short)iVar9) {
-    local_8.height = (short)iVar9;
+  object->push_height = frame_8.local_8.height;
+  frame_8.local_8.x = uVar3 + object->push_x;
+  frame_8.local_8.y = uVar6 + object->push_y;
+  frame_8.local_8.height = object->height + frame_8.local_8.height;
+  iVar9 = calc_point_height(frame_8.local_8.x,frame_8.local_8.y);
+  if (frame_8.local_8.height < (short)iVar9) {
+    frame_8.local_8.height = (short)iVar9;
     remove_object(object);
     return;
   }
-  move_object(object,&local_8);
+  move_object(object,&frame_8.local_8);
   return;
 }

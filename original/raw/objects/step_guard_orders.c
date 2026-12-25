@@ -52,7 +52,7 @@ void step_guard_orders(void)
   int local_3cc;
   T_person *local_3c8;
   int local_3a8;
-  struct __attribute__((packed)) { short local_3a0; ushort local_39e; int local_39c; int local_398; int local_394; uint local_390; int local_38c; int local_388; int local_384; int local_380; int local_37c; int aiStack_378[4]; int local_368; ushort local_364[2]; int local_360; ushort local_35c; char gap_358[2]; int local_358; ushort local_354; char gap_350[2]; int local_350; ushort local_34c; char gap_348[2]; int local_348; ushort local_344; char gap_340[2]; int local_340; ushort local_33c; char gap_338[2]; int local_338; ushort local_334; char gap_330[2]; int local_330; ushort local_32c; char gap_328[2]; int local_328; ushort local_324; char gap_320[2]; T_position local_320[133]; } frame_3a0;
+  struct __attribute__((packed)) { short local_3a0; ushort local_39e; int local_39c; int local_398; int local_394; uint local_390; int local_38c; int local_388; int local_384; int local_380; int local_37c; int aiStack_378[4]; int local_368; ushort local_364[2]; int local_360; ushort local_35c; char gap_358[2]; int local_358; ushort local_354; char gap_350[2]; int local_350; ushort local_34c; char gap_348[2]; int local_348; ushort local_344; char gap_340[2]; int local_340; ushort local_33c; char gap_338[2]; int local_338; ushort local_334; char gap_330[2]; int local_330; ushort local_32c; char gap_328[2]; int local_328; ushort local_324; char gap_320[2]; T_position local_320[133]; char tail[2]; } frame_3a0;
 
   iVar24 = (int)(short)game_state.order_count;
   poVar19 = game_state.orders;

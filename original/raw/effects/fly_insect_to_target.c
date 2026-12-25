@@ -12,7 +12,7 @@ undefined4 fly_insect_to_target(T_object *object,short *param_2,int param_3,int 
   short sVar4;
   int iVar5;
   int iVar6;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   iVar5 = (int)*param_2 - (int)(short)object->x;
   iVar6 = (int)param_2[1] - (int)(short)object->y;
@@ -48,10 +48,10 @@ undefined4 fly_insect_to_target(T_object *object,short *param_2,int param_3,int 
   if (0x40 < object->push_y) {
     object->push_y = 0x40;
   }
-  local_8.height = object->height;
-  local_8.x = object->push_x + object->x;
-  local_8.y = object->push_y + object->y;
-  move_object(object,&local_8);
+  frame_8.local_8.height = object->height;
+  frame_8.local_8.x = object->push_x + object->x;
+  frame_8.local_8.y = object->push_y + object->y;
+  move_object(object,&frame_8.local_8);
   iVar5 = calc_point_height(object->x,object->y);
   sVar1 = (short)iVar5;
   iVar5 = (int)*(short *)&object->field_0x72 + (int)sVar1;

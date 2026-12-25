@@ -9,7 +9,7 @@ int find_route_to_cell(T_object *object,ushort param_2)
   short sVar1;
   int iVar2;
   undefined2 local_a;
-  struct __attribute__((packed)) { char local_8; char local_7; char gap_4[2]; undefined1 local_4; undefined1 local_3; } frame_8;
+  struct __attribute__((packed)) { char local_8; char local_7; char gap_4[2]; undefined1 local_4; undefined1 local_3; char tail[2]; } frame_8;
 
   frame_8.local_4 = (undefined1)(object->x >> 8);
   frame_8.local_3 = (undefined1)(object->y >> 8);

@@ -11,7 +11,7 @@ byte step_tornado_carry(T_object *object,ushort tornado)
   uint uVar3;
   uint uVar4;
   T_object *object_00;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   object_00 = (T_object *)0x0;
   if (((tornado != 0) && (poVar2 = object_by_id[tornado], (poVar2->flags2 & 1) == 0)) &&
@@ -24,13 +24,13 @@ byte step_tornado_carry(T_object *object,ushort tornado)
   }
   else if (object_00 != (T_object *)0x0) {
     if (bVar1 < 0x13) {
-      local_8.x = object->x;
-      local_8.y = object->y;
+      frame_8.local_8.x = object->x;
+      frame_8.local_8.y = object->y;
       object->flags2 = object->flags2 | 0x4000;
-      local_8.height = object->height;
-      place_in_tornado(object_00,(short *)&local_8,(uint)bVar1);
+      frame_8.local_8.height = object->height;
+      place_in_tornado(object_00,(short *)&frame_8.local_8,(uint)bVar1);
       object->substate = object->substate + 1;
-      move_object(object,&local_8);
+      move_object(object,&frame_8.local_8);
     }
     return 1;
   }

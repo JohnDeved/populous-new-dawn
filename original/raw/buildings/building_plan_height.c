@@ -21,7 +21,7 @@ void building_plan_height(T_building_plan *building_plan)
   T_object *poVar13;
   byte local_332;
   byte bStack_331;
-  struct __attribute__((packed)) { T_position pStack_330; char gap_328[2]; ushort local_328; ushort uStack_326; undefined2 uStack_324; undefined2 uStack_322; undefined2 local_320; } frame_330;
+  struct __attribute__((packed)) { T_position pStack_330; char gap_328[2]; ushort local_328; ushort uStack_326; undefined2 uStack_324; undefined2 uStack_322; undefined2 local_320; char tail[8]; } frame_330;
 
   bVar5 = false;
   uVar1 = *(undefined1 *)((int)&building_plan->x + 1);

@@ -12,7 +12,7 @@ byte guard_post_allowed(uint param_1,undefined4 param_2,char param_3)
   char cVar4;
   int iVar5;
   byte bStack_d;
-  struct __attribute__((packed)) { ushort local_8; short sStack_6; undefined2 local_4; } frame_8;
+  struct __attribute__((packed)) { ushort local_8; short sStack_6; undefined2 local_4; char tail[2]; } frame_8;
 
   bVar3 = (byte)(param_1 >> 8);
   frame_8.local_8 = ((ushort)param_1 & 0xfe) << 8;

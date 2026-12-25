@@ -14,18 +14,18 @@ void face_tribe_camera(T_person *person)
   ushort uVar2;
   uint uVar3;
   uint uVar4;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   if ((((byte)session_flags & 8) == 0) && (((byte)demo_flags & 0x10) == 0)) {
     uVar2 = person->angle;
     sVar1 = person->tribe;
     if (sVar1 != -1) {
-      local_8.x = game_state.tribes[sVar1].camera_x;
-      local_8.y = game_state.tribes[sVar1].camera_y;
-      local_8.height = *(short *)&game_state.tribes[sVar1].field_0x28;
-      move_by_angle(&local_8,game_state.tribes[sVar1].camera_angle + 0x400 & 0x7ff,0x4000);
-      uVar4 = (uint)(ushort)(local_8.x - person->x);
-      uVar3 = (uint)(ushort)(local_8.y - person->y);
+      frame_8.local_8.x = game_state.tribes[sVar1].camera_x;
+      frame_8.local_8.y = game_state.tribes[sVar1].camera_y;
+      frame_8.local_8.height = *(short *)&game_state.tribes[sVar1].field_0x28;
+      move_by_angle(&frame_8.local_8,game_state.tribes[sVar1].camera_angle + 0x400 & 0x7ff,0x4000);
+      uVar4 = (uint)(ushort)(frame_8.local_8.x - person->x);
+      uVar3 = (uint)(ushort)(frame_8.local_8.y - person->y);
       if (0x7fff < uVar4) {
         uVar4 = uVar4 - 0x10000;
       }
@@ -45,12 +45,12 @@ void face_tribe_camera(T_person *person)
   uVar2 = person->angle;
   sVar1 = person->tribe;
   if (sVar1 != -1) {
-    local_8.x = game_state.tribes[sVar1].camera_x;
-    local_8.y = game_state.tribes[sVar1].camera_y;
-    local_8.height = *(short *)&game_state.tribes[sVar1].field_0x28;
-    move_by_angle(&local_8,game_state.tribes[sVar1].camera_angle + 0x400 & 0x7ff,0x4000);
-    uVar4 = (uint)(ushort)(local_8.x - person->x);
-    uVar3 = (uint)(ushort)(local_8.y - person->y);
+    frame_8.local_8.x = game_state.tribes[sVar1].camera_x;
+    frame_8.local_8.y = game_state.tribes[sVar1].camera_y;
+    frame_8.local_8.height = *(short *)&game_state.tribes[sVar1].field_0x28;
+    move_by_angle(&frame_8.local_8,game_state.tribes[sVar1].camera_angle + 0x400 & 0x7ff,0x4000);
+    uVar4 = (uint)(ushort)(frame_8.local_8.x - person->x);
+    uVar3 = (uint)(ushort)(frame_8.local_8.y - person->y);
     if (0x7fff < uVar4) {
       uVar4 = uVar4 - 0x10000;
     }

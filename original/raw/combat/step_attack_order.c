@@ -36,7 +36,7 @@ undefined1 step_attack_order(T_person *person,char *param_2)
   ushort angle;
   char local_7a;
   undefined1 local_78;
-  struct __attribute__((packed)) { undefined4 local_77; char local_73; char local_72; char local_71; char local_70; char local_6f; char local_6e; char local_6d; char local_6c; char local_6b; byte local_6a; undefined4 local_69; undefined1 local_65; undefined2 local_64; undefined2 local_62; undefined2 local_60; undefined2 local_5e; undefined2 local_5c; undefined2 local_5a; undefined2 local_58; undefined2 local_56; ushort local_54; ushort local_52; ushort local_50; ushort local_4e; undefined8 local_4c; uint local_44; uint local_40; uint local_3c; uint local_38; uint local_34; undefined4 local_30; T_position local_2c; char gap_24[2]; T_order local_24; char gap_18[2]; T_order local_18; char gap_c[2]; T_order local_c; } frame_77;
+  struct __attribute__((packed)) { undefined4 local_77; char local_73; char local_72; char local_71; char local_70; char local_6f; char local_6e; char local_6d; char local_6c; char local_6b; byte local_6a; undefined4 local_69; undefined1 local_65; undefined2 local_64; undefined2 local_62; undefined2 local_60; undefined2 local_5e; undefined2 local_5c; undefined2 local_5a; undefined2 local_58; undefined2 local_56; ushort local_54; ushort local_52; ushort local_50; ushort local_4e; undefined8 local_4c; uint local_44; uint local_40; uint local_3c; uint local_38; uint local_34; undefined4 local_30; T_position local_2c; char gap_24[2]; T_order local_24; char gap_18[2]; T_order local_18; char gap_c[2]; T_order local_c; char tail[2]; } frame_77;
 
   bVar13 = (byte)frame_77.local_77;
   bVar7 = false;

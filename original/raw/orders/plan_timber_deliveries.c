@@ -21,7 +21,7 @@ void plan_timber_deliveries(T_person *person)
   ushort *puVar11;
   ushort *puVar12;
   int *piVar13;
-  struct __attribute__((packed)) { byte local_425; int local_424; int local_420; uint local_41c; ushort * local_418; } frame_425;
+  struct __attribute__((packed)) { byte local_425; int local_424; int local_420; uint local_41c; ushort * local_418; char tail[8]; } frame_425;
   struct __attribute__((packed)) { int local_408; int local_404; int local_400; undefined4 local_3fc; undefined4 local_3f8; int local_3f4[253]; } frame_408;
 
   iVar9 = 0;

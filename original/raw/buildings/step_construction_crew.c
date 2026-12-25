@@ -26,7 +26,7 @@ void step_construction_crew(T_person *param_1)
   T_object *local_e0;
   int *local_d8;
   uint local_d4;
-  struct __attribute__((packed)) { int local_c8[7]; int local_ac; } frame_c8;
+  struct __attribute__((packed)) { int local_c8[7]; int local_ac; char tail[8]; } frame_c8;
   struct __attribute__((packed)) { int local_a0[20]; int local_50[20]; } frame_a0;
 
   bVar6 = false;

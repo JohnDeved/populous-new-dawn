@@ -18,6 +18,7 @@ OUT = HERE / 'out/x86'
 HEADER = OUT / 'original.pch'
 BASE = 0x04000000  # where the new code sits in the emulated memory
 FLAGS = ('-m32 -O1 -ffreestanding -fshort-wchar -fno-pic -fno-stack-protector -fno-strict-aliasing -fwrapv '
+         '-fno-delete-null-pointer-checks '
          '-fno-asynchronous-unwind-tables -ftrivial-auto-var-init=zero').split()
 C = ['-std=gnu11', '-w', '-Wno-error=int-conversion', '-Wno-error=incompatible-pointer-types',
      '-Wno-error=incompatible-function-pointer-types', '-Wno-error=return-type']

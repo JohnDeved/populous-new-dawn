@@ -20,7 +20,7 @@ fire_spell_shot(T_object *object,byte param_2,byte param_3,T_position *param_4,u
   uint uVar7;
   uint uVar8;
   short sVar9;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   poVar6 = create_object(8,param_2,param_3,param_4);
   if (poVar6 != (T_object *)0x0) {
@@ -55,10 +55,10 @@ fire_spell_shot(T_object *object,byte param_2,byte param_3,T_position *param_4,u
     *(ushort *)&object->field_0x6a = param_6;
     if (object->model == 3) {
       *(short *)&poVar6->field_0x7a = *(short *)&poVar6->field_0x7a + 0x400;
-      PART(local_8,0,4) = *(undefined4 *)puVar1;
-      local_8.height = *(short *)&poVar6->field_0x7a;
-      uVar8 = (uint)(ushort)(param_4->x - local_8.x);
-      uVar7 = (uint)(ushort)(param_4->y - local_8.y);
+      PART(frame_8.local_8,0,4) = *(undefined4 *)puVar1;
+      frame_8.local_8.height = *(short *)&poVar6->field_0x7a;
+      uVar8 = (uint)(ushort)(param_4->x - frame_8.local_8.x);
+      uVar7 = (uint)(ushort)(param_4->y - frame_8.local_8.y);
       if (0x7fff < uVar8) {
         uVar8 = uVar8 - 0x10000;
       }
@@ -67,7 +67,7 @@ fire_spell_shot(T_object *object,byte param_2,byte param_3,T_position *param_4,u
       }
       sVar9 = 0x600;
       uVar5 = calc_angle(uVar8,-uVar7);
-      move_by_angle(&local_8,uVar5 & 0x7ff,sVar9);
+      move_by_angle(&frame_8.local_8,uVar5 & 0x7ff,sVar9);
       poVar6->turn_x = (short)*(undefined4 *)puVar1;
       poVar6->turn_y = (short)((uint)*(undefined4 *)puVar1 >> 0x10);
       *(undefined2 *)&poVar6->field_0x5b = *(undefined2 *)&poVar6->field_0x7a;
@@ -75,11 +75,11 @@ fire_spell_shot(T_object *object,byte param_2,byte param_3,T_position *param_4,u
       object->turn_x = (short)uVar2;
       object->turn_y = (short)((uint)uVar2 >> 0x10);
       *(undefined2 *)&object->field_0x5b = *(undefined2 *)&poVar6->field_0x7a;
-      *(undefined4 *)puVar1 = PART(local_8,0,4);
-      *(short *)&poVar6->field_0x7a = local_8.height;
-      *(ushort *)&object->field_0x6c = local_8.x;
-      *(ushort *)&object->field_0x6e = local_8.y;
-      *(short *)&object->field_0x70 = local_8.height;
+      *(undefined4 *)puVar1 = PART(frame_8.local_8,0,4);
+      *(short *)&poVar6->field_0x7a = frame_8.local_8.height;
+      *(ushort *)&object->field_0x6c = frame_8.local_8.x;
+      *(ushort *)&object->field_0x6e = frame_8.local_8.y;
+      *(short *)&object->field_0x70 = frame_8.local_8.height;
     }
     object->substate = 2;
     object->flags2 = object->flags2 | 0x40000000;

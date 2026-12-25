@@ -38,7 +38,7 @@ void advance_route(T_person *person)
   byte local_1f;
   char local_1e;
   char local_1d;
-  struct __attribute__((packed)) { undefined4 local_1c; undefined4 local_18; undefined4 local_14; undefined4 local_10; int local_c; undefined2 local_8; short local_6; } frame_1c;
+  struct __attribute__((packed)) { undefined4 local_1c; undefined4 local_18; undefined4 local_14; undefined4 local_10; int local_c; undefined2 local_8; short local_6; char tail[4]; } frame_1c;
 
   poVar23 = (T_object *)0x0;
   if (person->route == 0) {

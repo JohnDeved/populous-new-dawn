@@ -18,7 +18,7 @@ void step_stranded_vehicle(T_building_plan *building_plan)
   ushort uVar8;
   uint uVar9;
   uint uVar10;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   bVar5 = false;
   if ((building_plan->flags2 & 4) != 0) {
@@ -64,12 +64,12 @@ void step_stranded_vehicle(T_building_plan *building_plan)
         uVar9 = game_state.random * 0x24a1 + 0x24df;
         uVar10 = uVar9 >> 0xd;
         game_state.random = uVar10 | uVar9 * 0x80000;
-        local_8.x = building_plan->x;
-        local_8.y = building_plan->y;
-        local_8.height = building_plan->height;
-        move_by_angle(&local_8,(ushort)uVar10 & 0x7ff,0x1000);
-        *puVar1 = local_8.x;
-        building_plan->goal_y = local_8.y;
+        frame_8.local_8.x = building_plan->x;
+        frame_8.local_8.y = building_plan->y;
+        frame_8.local_8.height = building_plan->height;
+        move_by_angle(&frame_8.local_8,(ushort)uVar10 & 0x7ff,0x1000);
+        *puVar1 = frame_8.local_8.x;
+        building_plan->goal_y = frame_8.local_8.y;
       }
       else {
         building_plan->worker_count = 0x80;

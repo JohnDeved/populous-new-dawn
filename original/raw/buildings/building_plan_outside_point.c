@@ -15,7 +15,7 @@ void building_plan_outside_point(int param_1,short *param_2)
   int iVar7;
   undefined2 local_e;
   undefined4 local_c;
-  short place_8[2];
+  short place_8[4];
 
   psVar2 = shapes;
   if (*(char *)(param_1 + 0x9e) != '\n') {

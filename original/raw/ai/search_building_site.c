@@ -23,7 +23,7 @@ undefined4 search_building_site(T_tribe *tribe,ushort *param_2,uint param_3)
   byte bStack_10;
   byte bStack_f;
   undefined2 uStack_e;
-  struct __attribute__((packed)) { char local_c; char local_b; char gap_8[2]; undefined4 local_8; char local_4; char local_3; } frame_c;
+  struct __attribute__((packed)) { char local_c; char local_b; char gap_8[2]; undefined4 local_8; char local_4; char local_3; char tail[2]; } frame_c;
 
   sVar1 = tribe->index;
   iVar8 = 0;

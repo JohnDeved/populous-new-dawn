@@ -9,7 +9,7 @@ void step_insect(T_object *object)
   byte bVar1;
   T_object *poVar2;
   T_object *object_00;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   bVar1 = object->substate;
   if (3 < bVar1) {
@@ -20,12 +20,12 @@ void step_insect(T_object *object)
       object_00 = poVar2;
     }
     if ((bVar1 != 0x17) && (object_00 != (T_object *)0x0)) {
-      local_8.x = object->x;
-      local_8.y = object->y;
-      local_8.height = object->height;
-      place_in_tornado(object_00,(short *)&local_8,bVar1 - 3);
+      frame_8.local_8.x = object->x;
+      frame_8.local_8.y = object->y;
+      frame_8.local_8.height = object->height;
+      place_in_tornado(object_00,(short *)&frame_8.local_8,bVar1 - 3);
       object->substate = object->substate + 1;
-      move_object(object,&local_8);
+      move_object(object,&frame_8.local_8);
       return;
     }
     object->substate = 0;

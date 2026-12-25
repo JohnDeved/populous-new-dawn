@@ -23,7 +23,7 @@ byte step_spy_building_sabotage(T_person *person,int param_2)
   undefined1 uVar9;
   T_building *building;
   undefined2 local_12;
-  struct __attribute__((packed)) { undefined8 local_10; T_position local_8; } frame_10;
+  struct __attribute__((packed)) { undefined8 local_10; T_position local_8; char tail[2]; } frame_10;
 
   uVar7 = in_EAX & 0xffffff00;
   local_12 = CONCAT11((char)((ushort)*(undefined2 *)(param_2 + 8) >> 8),

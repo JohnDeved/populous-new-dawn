@@ -25,7 +25,7 @@ void init_standing_scenery(T_object *param_1)
   undefined4 *puVar15;
   undefined2 local_4a;
   undefined4 local_48;
-  struct __attribute__((packed)) { undefined4 local_44; int local_40; ushort local_3c; char gap_38[2]; int local_38; ushort local_34; char gap_30[2]; int local_30; ushort local_2c; char gap_28[2]; int local_28; ushort local_24; char gap_20[2]; int local_20; ushort local_1c; char gap_18[2]; int local_18; ushort local_14; char gap_10[2]; int local_10; ushort local_c; char gap_8[2]; int local_8; ushort local_4; } frame_44;
+  struct __attribute__((packed)) { undefined4 local_44; int local_40; ushort local_3c; char gap_38[2]; int local_38; ushort local_34; char gap_30[2]; int local_30; ushort local_2c; char gap_28[2]; int local_28; ushort local_24; char gap_20[2]; int local_20; ushort local_1c; char gap_18[2]; int local_18; ushort local_14; char gap_10[2]; int local_10; ushort local_c; char gap_8[2]; int local_8; ushort local_4; char tail[2]; } frame_44;
 
   object = param_1;
   bVar3 = param_1->model;

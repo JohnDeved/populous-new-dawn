@@ -15,7 +15,7 @@ void measure_search_path(int *param_1)
   T_path_node *ppVar7;
   undefined2 local_22;
   uint local_20;
-  struct __attribute__((packed)) { T_path_node local_1c; char gap_10[2]; int local_10; T_path_node local_c; } frame_1c;
+  struct __attribute__((packed)) { T_path_node local_1c; char gap_10[2]; int local_10; T_path_node local_c; char tail[2]; } frame_1c;
 
   uVar6 = 0;
   if (*(char *)((int)param_1 + 6) != '\0') {

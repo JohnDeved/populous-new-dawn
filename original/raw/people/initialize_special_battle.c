@@ -14,7 +14,7 @@ void initialize_special_battle(T_person *person)
   uint uVar3;
   uint uVar4;
   uint *puVar5;
-  struct __attribute__((packed)) { ushort local_c; ushort local_a; T_position local_8; } frame_c;
+  struct __attribute__((packed)) { ushort local_c; ushort local_a; T_position local_8; char tail[2]; } frame_c;
 
   leave_vehicle(person,'\x01');
   if (person->model == 7) {

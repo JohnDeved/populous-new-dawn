@@ -18,7 +18,7 @@ byte step_route_recovery(T_person *person)
   uint uVar7;
   uint extraout_EAX_01;
   bool bVar9;
-  struct __attribute__((packed)) { undefined1 local_8; undefined1 local_7; char gap_4[2]; undefined1 local_4; undefined1 local_3; } frame_8;
+  struct __attribute__((packed)) { undefined1 local_8; undefined1 local_7; char gap_4[2]; undefined1 local_4; undefined1 local_3; char tail[2]; } frame_8;
 
   bVar9 = false;
   if ((person->counter & 7) == 0) {

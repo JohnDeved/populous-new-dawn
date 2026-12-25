@@ -11,7 +11,7 @@ void update_placement_preview(void)
   int iVar3;
   byte bStack_d;
   uint local_c;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   if (pointer_tool == 7) {
     session_flags = session_flags & 0xffdfffff;
@@ -43,12 +43,12 @@ void update_placement_preview(void)
       }
       else {
         bStack_d = (byte)(minimap_state_and_cache >> 8) & 0xfe;
-        local_8.x = (((ushort)minimap_state_and_cache & 0xfe) + 1) * 0x100;
-        local_8.y = (bStack_d + 1) * 0x100;
-        iVar3 = calc_point_height(local_8.x,local_8.y);
-        local_8.height = (short)iVar3;
+        frame_8.local_8.x = (((ushort)minimap_state_and_cache & 0xfe) + 1) * 0x100;
+        frame_8.local_8.y = (bStack_d + 1) * 0x100;
+        iVar3 = calc_point_height(frame_8.local_8.x,frame_8.local_8.y);
+        frame_8.local_8.height = (short)iVar3;
         if ((guard_post_preview == (T_object *)0x0) &&
-           (guard_post_preview = create_secondary_object(10,0x10,player_tribe,&local_8),
+           (guard_post_preview = create_secondary_object(10,0x10,player_tribe,&frame_8.local_8),
            guard_post_preview != (T_object *)0x0)) {
           guard_post_preview->render_flags = guard_post_preview->render_flags & 0xff7f;
           *(undefined2 *)&guard_post_preview->field_0x70 = 0;
@@ -59,7 +59,7 @@ void update_placement_preview(void)
           session_flags = session_flags | 0x200000;
         }
         if (guard_post_preview != (T_object *)0x0) {
-          move_object(guard_post_preview,&local_8);
+          move_object(guard_post_preview,&frame_8.local_8);
           return;
         }
       }

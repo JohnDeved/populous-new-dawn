@@ -27,7 +27,7 @@ char step_start_order(T_person *person,byte *param_2)
   char local_1f;
   ushort local_1e;
   undefined4 local_1c;
-  struct __attribute__((packed)) { T_position local_18; char gap_10[2]; undefined4 local_10; } frame_18;
+  struct __attribute__((packed)) { T_position local_18; char gap_10[2]; undefined4 local_10; char tail[8]; } frame_18;
 
   sVar3 = person->tribe;
   local_1f = '\0';

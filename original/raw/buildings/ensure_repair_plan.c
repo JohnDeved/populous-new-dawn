@@ -11,7 +11,7 @@ void ensure_repair_plan(T_building *building)
   int iVar3;
   int iVar4;
   undefined2 local_a;
-  T_position pStack_8;
+  struct __attribute__((packed)) { T_position pStack_8; char tail[2]; } frame_8;
 
   if (building->plan != 0) {
     poVar1 = object_by_id[building->plan];
@@ -25,8 +25,8 @@ void ensure_repair_plan(T_building *building)
   iVar4 = (int)(short)((int)((int)(short)building->angle +
                             ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9);
   iVar3 = (int)objs0_mem[(short)building->sprite].shapes[iVar4];
-  pStack_8.y = building->anchor_y;
-  local_a = CONCAT11((char)(pStack_8.y >> 8),(char)(building->anchor_x >> 8)) & 0xfefe;
+  frame_8.pStack_8.y = building->anchor_y;
+  local_a = CONCAT11((char)(frame_8.pStack_8.y >> 8),(char)(building->anchor_x >> 8)) & 0xfefe;
   local_a = CONCAT11((char)(local_a >> 8) - shapes[iVar3].origin_y,
                      (char)local_a - shapes[iVar3].origin_x);
   *(int *)creation_args_top = iVar3;
@@ -36,7 +36,7 @@ void ensure_repair_plan(T_building *building)
   *(undefined4 *)&creation_args_top->field_0x10 = 0;
   creation_args_top = creation_args_top + 1;
   has_creation_args = 1;
-  poVar1 = create_object(9,1,building->tribe,&pStack_8);
+  poVar1 = create_object(9,1,building->tribe,&frame_8.pStack_8);
   if (poVar1 != (T_object *)0x0) {
     building->plan = poVar1->id;
     *(ushort *)&poVar1->field_0x92 = building->id;

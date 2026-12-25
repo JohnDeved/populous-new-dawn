@@ -16,7 +16,7 @@ void step_path_obstacle(int param_1)
   uint *puVar7;
   int iVar8;
   bool bVar9;
-  struct __attribute__((packed)) { T_path_node local_48; char gap_3c[2]; int local_3c; int local_38; uint local_34; uint local_30; undefined2 local_2c; char gap_28[2]; uint local_28; uint local_24; byte local_20; undefined1 uStack_1f; char gap_1c[2]; int local_1c; uint local_18; uint local_14; undefined2 local_10; char gap_c[2]; T_path_node local_c; } frame_48;
+  struct __attribute__((packed)) { T_path_node local_48; char gap_3c[2]; int local_3c; int local_38; uint local_34; uint local_30; undefined2 local_2c; char gap_28[2]; uint local_28; uint local_24; byte local_20; undefined1 uStack_1f; char gap_1c[2]; int local_1c; uint local_18; uint local_14; undefined2 local_10; char gap_c[2]; T_path_node local_c; char tail[2]; } frame_48;
 
   param_1 = param_1 * 0xa43;
   pbVar1 = path_followers + param_1;

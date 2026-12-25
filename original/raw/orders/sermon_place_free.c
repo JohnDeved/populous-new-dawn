@@ -16,17 +16,17 @@ bool sermon_place_free(T_person *param_1,uint *param_2,char param_3)
   undefined2 local_10;
   undefined2 local_e;
   uint local_c;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   bVar1 = true;
-  local_8.height = 0;
-  local_8.x = (ushort)*param_2;
-  local_8.y = *(ushort *)((int)param_2 + 2);
-  cVar3 = person_step_collision(param_1,&local_8);
+  frame_8.local_8.height = 0;
+  frame_8.local_8.x = (ushort)*param_2;
+  frame_8.local_8.y = *(ushort *)((int)param_2 + 2);
+  cVar3 = person_step_collision(param_1,&frame_8.local_8);
   if (cVar3 != '\0') {
     if (cVar3 == '\x01') {
       bVar1 = false;
-      uVar2 = CONCAT11((char)(local_8.y >> 8),(char)(local_8.x >> 8));
+      uVar2 = CONCAT11((char)(frame_8.local_8.y >> 8),(char)(frame_8.local_8.x >> 8));
       local_10 = uVar2 & 0xfefe;
       uVar4 = (local_10 & 0xfe) * 2 | local_10 & 0xfe00;
       if ((((*(byte *)((int)&game_state.cells[0].flags + uVar4 * 4 + 1) & 2) != 0) &&

@@ -19,7 +19,7 @@ byte step_special_battle_person(T_person *person)
   uint uVar4;
   int iVar5;
   uint uVar7;
-  struct __attribute__((packed)) { undefined4 local_18; uint local_14; uint local_10; uint local_c; uint local_8; } frame_18;
+  struct __attribute__((packed)) { undefined4 local_18; uint local_14; uint local_10; uint local_c; uint local_8; char tail[4]; } frame_18;
 
   uVar7 = (uint)person->substate;
   switch(uVar7) {

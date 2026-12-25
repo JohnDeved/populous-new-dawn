@@ -36,13 +36,13 @@ void fly_angel(T_person *person)
   undefined2 local_34;
   undefined2 uStack_30;
   short local_c;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   velocity = &person->push_x;
   bVar8 = false;
   uVar6 = person->x;
   uVar7 = person->y;
-  local_8.height = person->height;
+  frame_8.local_8.height = person->height;
   bVar9 = false;
   bVar10 = false;
   uVar4 = person->anchor_y;
@@ -55,8 +55,8 @@ void fly_angel(T_person *person)
   if ((person->substate == 6) && (person->animation_mode == 2)) {
     bVar9 = true;
   }
-  local_8.x = uVar6;
-  local_8.y = uVar7;
+  frame_8.local_8.x = uVar6;
+  frame_8.local_8.y = uVar7;
   uVar15 = (uint)uVar5;
   switch(person->route_step) {
   case 0:
@@ -160,7 +160,7 @@ LAB_004dde42:
     }
   }
   if ((person->flags2 & 0x2000) != 0) {
-    step_push(person,&local_8);
+    step_push(person,&frame_8.local_8);
     person->flags2 = person->flags2 & 0xffffdfff;
   }
   if ((person->flags2 & 0x80000) == 0) {
@@ -217,9 +217,9 @@ LAB_004dde42:
       if ((int)sVar12 < (int)person->push_height) {
         person->push_height = sVar12;
       }
-      local_8.x = local_8.x + *velocity;
-      local_8.height = local_8.height + person->push_height;
-      local_8.y = local_8.y + person->push_y;
+      frame_8.local_8.x = frame_8.local_8.x + *velocity;
+      frame_8.local_8.height = frame_8.local_8.height + person->push_height;
+      frame_8.local_8.y = frame_8.local_8.y + person->push_y;
     }
   }
   else {
@@ -276,12 +276,12 @@ LAB_004de0e7:
       person->flags2 = person->flags2 & 0xfff7ffff;
     }
     else {
-      local_8.x = local_8.x + *velocity;
-      local_8.height = local_8.height + person->push_height;
-      local_8.y = local_8.y + person->push_y;
+      frame_8.local_8.x = frame_8.local_8.x + *velocity;
+      frame_8.local_8.height = frame_8.local_8.height + person->push_height;
+      frame_8.local_8.y = frame_8.local_8.y + person->push_y;
     }
   }
-  uVar21 = (int)(short)uVar4 - (int)local_8.height;
+  uVar21 = (int)(short)uVar4 - (int)frame_8.local_8.height;
   uVar19 = uVar21;
   if ((int)uVar21 < 0) {
     uVar19 = -uVar21;
@@ -300,30 +300,30 @@ LAB_004de0e7:
   if ((int)uVar21 < 1) {
     sVar13 = -sVar13;
   }
-  local_8.height = local_8.height + sVar13;
-  iVar20 = calc_point_height(local_8.x,local_8.y);
+  frame_8.local_8.height = frame_8.local_8.height + sVar13;
+  iVar20 = calc_point_height(frame_8.local_8.x,frame_8.local_8.y);
   sVar13 = (short)iVar20;
-  sVar12 = height_of_thing_at(CONCAT22(local_8.y,local_8.x),CONCAT22(local_8.height,local_8.y));
+  sVar12 = height_of_thing_at(CONCAT22(frame_8.local_8.y,frame_8.local_8.x),CONCAT22(frame_8.local_8.height,frame_8.local_8.y));
   if ((bVar22) || (iVar20 = (int)sVar12, bVar9)) {
     iVar20 = (int)sVar13;
   }
   iVar20 = iVar20 + 100;
-  if (local_8.height <= iVar20) {
-    if (iVar20 - local_8.height < 0x40) {
-      local_8.height = (short)iVar20;
+  if (frame_8.local_8.height <= iVar20) {
+    if (iVar20 - frame_8.local_8.height < 0x40) {
+      frame_8.local_8.height = (short)iVar20;
     }
     else {
-      local_8.height = local_8.height + 0x40;
+      frame_8.local_8.height = frame_8.local_8.height + 0x40;
     }
   }
-  if ((int)sVar13 < (int)local_8.height) {
+  if ((int)sVar13 < (int)frame_8.local_8.height) {
     person->flags4 = person->flags4 | 0x400;
   }
   else {
     person->flags4 = person->flags4 & 0xfffffbff;
-    local_8.height = sVar13;
+    frame_8.local_8.height = sVar13;
   }
-  move_object((T_object *)person,&local_8);
+  move_object((T_object *)person,&frame_8.local_8);
 LAB_004de205:
   if ((((byte)level_flags & 4) != 0) && (person->tribe == player_tribe)) {
     uVar2 = *(undefined1 *)((int)&person->x + 1);

@@ -20,7 +20,7 @@ byte raise_arena_ground(T_object *object)
   char cStack_1b;
   byte local_1a;
   byte bStack_19;
-  struct __attribute__((packed)) { ushort local_14; ushort local_12; ushort * local_10; int local_c; T_position local_8; } frame_14;
+  struct __attribute__((packed)) { ushort local_14; ushort local_12; ushort * local_10; int local_c; T_position local_8; char tail[2]; } frame_14;
 
   uVar5 = (undefined2)((uint)in_EAX >> 0x10);
   camera_shake = 0x10;

@@ -37,7 +37,7 @@ void step_fireball_shot(T_object *object)
   ushort uStack_36;
   T_object *local_2c;
   int local_28;
-  struct __attribute__((packed)) { T_position local_10; char gap_8[2]; T_position local_8; } frame_10;
+  struct __attribute__((packed)) { T_position local_10; char gap_8[2]; T_position local_8; char tail[2]; } frame_10;
 
   bVar10 = false;
   bVar11 = false;

@@ -17,7 +17,7 @@ undefined1 angel_path_clear(T_object *object,T_object *object2)
   ushort uVar9;
   undefined2 local_1c;
   undefined2 local_1a;
-  struct __attribute__((packed)) { T_path_node local_18; char gap_c[2]; T_path_node local_c; } frame_18;
+  struct __attribute__((packed)) { T_path_node local_18; char gap_c[2]; T_path_node local_c; char tail[2]; } frame_18;
 
   uVar9 = 0;
   poVar5 = building_at_person(object2,'\0');

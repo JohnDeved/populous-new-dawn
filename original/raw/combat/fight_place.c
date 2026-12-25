@@ -8,10 +8,10 @@ void fight_place(ushort *param_1,T_person *person,char param_3)
 {
   char cVar1;
   ushort angle;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
-  local_8.x = person->x;
-  local_8.y = person->y;
+  frame_8.local_8.x = person->x;
+  frame_8.local_8.y = person->y;
   cVar1 = (char)person->anchor_x;
   if (cVar1 == '\x02') {
     if (param_3 != '\x01') goto LAB_0051e490;
@@ -39,9 +39,9 @@ void fight_place(ushort *param_1,T_person *person,char param_3)
       angle = person->angle + 0x555;
     }
   }
-  move_by_angle(&local_8,angle,0xb4);
+  move_by_angle(&frame_8.local_8,angle,0xb4);
 LAB_0051e490:
-  *param_1 = local_8.x;
-  param_1[1] = local_8.y;
+  *param_1 = frame_8.local_8.x;
+  param_1[1] = frame_8.local_8.y;
   return;
 }

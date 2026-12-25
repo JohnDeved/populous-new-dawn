@@ -11,18 +11,18 @@ void place_shaman(T_object *object)
   int iVar3;
   T_person *ppVar4;
   byte bStack_9;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   bVar1 = (byte)(object->x >> 8);
   bVar2 = (byte)(object->y >> 8);
   bStack_9 = bVar2 & 0xfe;
-  PART(local_8.x,1,1) = bVar1 & 0xfe;
-  PART(local_8.x,0,1) = 0;
-  local_8.y = (ushort)bStack_9 << 8;
+  PART(frame_8.local_8.x,1,1) = bVar1 & 0xfe;
+  PART(frame_8.local_8.x,0,1) = 0;
+  frame_8.local_8.y = (ushort)bStack_9 << 8;
   iVar3 = calc_point_height((bVar1 & 0xfe) << 8,(bVar2 & 0xfffe) << 8);
-  local_8.height = (short)iVar3;
+  frame_8.local_8.height = (short)iVar3;
   if (level_header.tribe_count < 4) {
-    ppVar4 = (T_person *)create_object(1,7,object->tribe,&local_8);
+    ppVar4 = (T_person *)create_object(1,7,object->tribe,&frame_8.local_8);
     if (ppVar4 != (T_person *)0x0) {
       iVar3 = calc_point_height(ppVar4->x,ppVar4->y);
       ppVar4->height = (short)iVar3;

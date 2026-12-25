@@ -9,7 +9,7 @@ void step_replant(T_object *object)
   char cVar1;
   int iVar2;
   T_object *object_00;
-  struct __attribute__((packed)) { undefined4 local_c; T_position local_8; } frame_c;
+  struct __attribute__((packed)) { undefined4 local_c; T_position local_8; char tail[2]; } frame_c;
 
   iVar2 = *(int *)&object->field_0x6c + -1;
   *(int *)&object->field_0x6c = iVar2;

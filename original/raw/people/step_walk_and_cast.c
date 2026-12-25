@@ -18,15 +18,15 @@ byte step_walk_and_cast(T_person *person)
   undefined3 extraout_var_01;
   uint uVar8;
   undefined2 local_a;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   uVar8 = (uint)person->animation_mode;
-  PART(local_8.x,0,1) = (person->animation_mode & 0x80) != 0;
-  if ((bool)(undefined1)local_8.x) {
+  PART(frame_8.local_8.x,0,1) = (person->animation_mode & 0x80) != 0;
+  if ((bool)(undefined1)frame_8.local_8.x) {
     uVar8 = uVar8 - 0x80;
   }
-  local_8.y = 0;
-  PART(local_8.x,1,1) = 0;
+  frame_8.local_8.y = 0;
+  PART(frame_8.local_8.x,1,1) = 0;
   bVar6 = person->substate;
   if (bVar6 == 0) {
     if ((person->flags2 & 0x40000000) != 0) {
@@ -49,7 +49,7 @@ byte step_walk_and_cast(T_person *person)
     if (iVar7 < 1) {
       return 0;
     }
-    if (CONCAT22(local_8.y,CONCAT11(PART(local_8.x,1,1),(undefined1)local_8.x)) != 0) {
+    if (CONCAT22(frame_8.local_8.y,CONCAT11(PART(frame_8.local_8.x,1,1),(undefined1)frame_8.local_8.x)) != 0) {
       person->substate = 2;
       person->flags2 = person->flags2 | 0x40000000;
       return 0;
@@ -69,10 +69,10 @@ byte step_walk_and_cast(T_person *person)
          (bVar6 = get_spell_stock((int)person->tribe,uVar8), (uint)(byte)bVar6 != 0))
       {
         PART(local_a,1,1) = (byte)(person->goal_y >> 8) & 0xfe;
-        local_8.x = ((person->goal_x >> 8 & 0xfe) + 1) * 0x100;
-        local_8.y = (PART(local_a,1,1) + 1) * 0x100;
-        iVar7 = calc_point_height(local_8.x,local_8.y);
-        local_8.height = (short)iVar7;
+        frame_8.local_8.x = ((person->goal_x >> 8 & 0xfe) + 1) * 0x100;
+        frame_8.local_8.y = (PART(local_a,1,1) + 1) * 0x100;
+        iVar7 = calc_point_height(frame_8.local_8.x,frame_8.local_8.y);
+        frame_8.local_8.height = (short)iVar7;
         local_a = CONCAT11((char)(person->y >> 8),(char)(person->x >> 8)) & 0xfefe;
         game_state.tribes[person->tribe].cast_cell = local_a;
         *(undefined4 *)creation_args_top = 0;
@@ -82,7 +82,7 @@ byte step_walk_and_cast(T_person *person)
         *(undefined4 *)&creation_args_top->field_0x10 = 0;
         creation_args_top = creation_args_top + 1;
         has_creation_args = 1;
-        create_object(0xb,(byte)uVar8,person->tribe,&local_8);
+        create_object(0xb,(byte)uVar8,person->tribe,&frame_8.local_8);
         bVar6 = get_spell_stock((int)person->tribe,uVar8);
         if ((uint)(byte)bVar6 != 0) {
           set_spell_stock((int)person->tribe,uVar8,(uint)(byte)bVar6 + -1);
@@ -111,15 +111,15 @@ byte step_walk_and_cast(T_person *person)
   person->timer = 2;
   uVar3 = person->x;
   uVar4 = person->y;
-  PART(local_8.x,0,1) = (undefined1)uVar3;
-  PART(local_8.x,1,1) = (undefined1)((ushort)uVar3 >> 8);
-  local_8.y = uVar4;
-  iVar7 = cell_at_point(&local_8);
+  PART(frame_8.local_8.x,0,1) = (undefined1)uVar3;
+  PART(frame_8.local_8.x,1,1) = (undefined1)((ushort)uVar3 >> 8);
+  frame_8.local_8.y = uVar4;
+  iVar7 = cell_at_point(&frame_8.local_8);
   if ((*(byte *)(iVar7 + 1) & 2) != 0) {
     building_outside_point
-              ((T_building *)object_by_id[*(ushort *)(iVar7 + 8) & 0x3ff],(short *)&local_8);
+              ((T_building *)object_by_id[*(ushort *)(iVar7 + 8) & 0x3ff],(short *)&frame_8.local_8);
   }
-  set_person_anchor(person,&local_8.x);
+  set_person_anchor(person,&frame_8.local_8.x);
   if (((byte)game_state.game_flags & 2) == 0) {
     bVar6 = person->model;
 LAB_004df855:

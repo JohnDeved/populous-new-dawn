@@ -26,8 +26,8 @@ byte step_resting_person(T_person *person)
   ushort local_2a;
   ushort local_28;
   ushort local_26;
-  struct __attribute__((packed)) { ushort local_20; ushort local_1e; uint local_1c; } frame_20;
-  struct __attribute__((packed)) { short local_10; short local_e; short local_c; short local_a; T_position local_8; } frame_10;
+  struct __attribute__((packed)) { ushort local_20; ushort local_1e; uint local_1c; char tail[8]; } frame_20;
+  struct __attribute__((packed)) { short local_10; short local_e; short local_c; short local_a; T_position local_8; char tail[2]; } frame_10;
 
   bVar4 = false;
   local_2d = 0;

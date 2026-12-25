@@ -25,7 +25,7 @@ void step_tornado(T_object *object)
   undefined2 local_42;
   undefined2 local_40;
   undefined2 local_3e;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   sVar8 = *(short *)&object->field_0x72 + -1;
   *(short *)&object->field_0x72 = sVar8;
@@ -36,19 +36,19 @@ void step_tornado(T_object *object)
     if ((object->flags4 & 0x10) == 0) {
       play_sound(object,0xa3,0x40);
     }
-    local_8.x = object->x;
-    local_8.y = object->y;
-    local_8.height = object->height;
-    move_by_angle(&local_8,object->heading,object->speed);
-    move_object(object,&local_8);
+    frame_8.local_8.x = object->x;
+    frame_8.local_8.y = object->y;
+    frame_8.local_8.height = object->height;
+    move_by_angle(&frame_8.local_8,object->heading,object->speed);
+    move_object(object,&frame_8.local_8);
     iVar4 = calc_point_height(object->x,object->y);
     object->flags4 = object->flags4 & 0xfffffbff;
     object->height = (short)iVar4;
     if (object->substate == 0) {
       poVar10 = (T_object *)0x0;
-      local_8.x = object->x;
-      local_8.y = object->y;
-      local_8.height = object->height + 0x5a0;
+      frame_8.local_8.x = object->x;
+      frame_8.local_8.y = object->y;
+      frame_8.local_8.height = object->height + 0x5a0;
       if (*(ushort *)&object->field_0x74 != 0) {
         poVar10 = object_by_id[*(ushort *)&object->field_0x74];
       }
@@ -58,16 +58,16 @@ void step_tornado(T_object *object)
         uVar9 = (uVar6 | uVar5 * 0x80000) * 0x24a1 + 0x24df;
         uVar5 = uVar9 >> 0xd;
         game_state.random = uVar5 | uVar9 * 0x80000;
-        local_8.height = local_8.height + -0x5a;
-        local_8.y = local_8.y + (((ushort)uVar5 & 0x27) - 0x14);
-        local_8.x = local_8.x + (((ushort)uVar6 & 0x27) - 0x14);
-        move_object(poVar10,&local_8);
+        frame_8.local_8.height = frame_8.local_8.height + -0x5a;
+        frame_8.local_8.y = frame_8.local_8.y + (((ushort)uVar5 & 0x27) - 0x14);
+        frame_8.local_8.x = frame_8.local_8.x + (((ushort)uVar6 & 0x27) - 0x14);
+        move_object(poVar10,&frame_8.local_8);
         if (*(ushort *)&poVar10->field_0x74 != 0) {
           poVar10->palette = object_by_id[*(ushort *)&poVar10->field_0x74]->palette;
         }
         if (*(ushort *)&poVar10->field_0x74 == 0) break;
       }
-      local_3e = CONCAT11(PART(local_8.y,1,1),PART(local_8.x,1,1));
+      local_3e = CONCAT11(PART(frame_8.local_8.y,1,1),PART(frame_8.local_8.x,1,1));
       uVar6 = (local_3e & 0xfe) * 2 | local_3e & 0xfe00;
       iVar4 = uVar6 * 4;
       if (poVar10 != (T_object *)0x0) {
@@ -220,10 +220,10 @@ void step_tornado(T_object *object)
       if (*(short *)&object->field_0x72 < 0xc) {
         stop_object_sound(0xa3,object);
       }
-      local_8.x = object->x;
-      local_8.y = object->y;
+      frame_8.local_8.x = object->x;
+      frame_8.local_8.y = object->y;
       poVar10 = (T_object *)0x0;
-      local_8.height = object->height + (*(short *)&object->field_0x72 + -8) * 0x5a;
+      frame_8.local_8.height = object->height + (*(short *)&object->field_0x72 + -8) * 0x5a;
       if (*(ushort *)&object->field_0x74 != 0) {
         poVar10 = object_by_id[*(ushort *)&object->field_0x74];
       }
@@ -233,16 +233,16 @@ void step_tornado(T_object *object)
         uVar9 = (uVar6 | uVar5 * 0x80000) * 0x24a1 + 0x24df;
         uVar5 = uVar9 >> 0xd;
         game_state.random = uVar5 | uVar9 * 0x80000;
-        local_8.height = local_8.height + -0x5a;
-        local_8.y = local_8.y + (((ushort)uVar5 & 0x27) - 0x14);
-        local_8.x = local_8.x + (((ushort)uVar6 & 0x27) - 0x14);
-        move_object(poVar10,&local_8);
+        frame_8.local_8.height = frame_8.local_8.height + -0x5a;
+        frame_8.local_8.y = frame_8.local_8.y + (((ushort)uVar5 & 0x27) - 0x14);
+        frame_8.local_8.x = frame_8.local_8.x + (((ushort)uVar6 & 0x27) - 0x14);
+        move_object(poVar10,&frame_8.local_8);
         if (*(ushort *)&poVar10->field_0x74 != 0) {
           poVar10->palette = object_by_id[*(ushort *)&poVar10->field_0x74]->palette;
         }
         if (*(ushort *)&poVar10->field_0x74 == 0) break;
       }
-      local_42 = CONCAT11(PART(local_8.y,1,1),PART(local_8.x,1,1));
+      local_42 = CONCAT11(PART(frame_8.local_8.y,1,1),PART(frame_8.local_8.x,1,1));
       iVar4 = ((local_42 & 0xfe) * 2 | local_42 & 0xfe00) * 4;
       if (poVar10 != (T_object *)0x0) {
         if ((terrain_categories[(&game_state.cells[0].category)[iVar4] & 0xf].kind & 2) == 0) {
@@ -275,7 +275,7 @@ void step_tornado(T_object *object)
         delete_object(poVar10);
       }
     }
-    poVar10 = create_object(7,0x2b,object->tribe,&local_8);
+    poVar10 = create_object(7,0x2b,object->tribe,&frame_8.local_8);
     if (poVar10 != (T_object *)0x0) {
       poVar10->flags4 = poVar10->flags4 | 0x400000;
     }

@@ -13,18 +13,18 @@ void move_bridge_corner(T_object *object,ushort cell,byte tribe,int turn,int goa
   T_object *poVar5;
   uint uVar6;
   undefined2 local_a;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   local_a = cell & 0xfffe;
-  local_8.x = local_a;
+  frame_8.local_8.x = local_a;
   uVar3 = (cell & 0xfe) * 2 | cell & 0xfe00;
   bVar1 = (byte)(local_a >> 8);
   PART(local_a,1,1) = bVar1 & 0xfe;
-  local_8.x = local_8.x << 8;
-  local_8.y = (ushort)PART(local_a,1,1) << 8;
-  iVar4 = calc_point_height(local_8.x,(bVar1 & 0xfffe) << 8);
-  local_8.height = (short)iVar4;
-  poVar5 = create_object(7,3,tribe,&local_8);
+  frame_8.local_8.x = frame_8.local_8.x << 8;
+  frame_8.local_8.y = (ushort)PART(local_a,1,1) << 8;
+  iVar4 = calc_point_height(frame_8.local_8.x,(bVar1 & 0xfffe) << 8);
+  frame_8.local_8.height = (short)iVar4;
+  poVar5 = create_object(7,3,tribe,&frame_8.local_8);
   if (poVar5 != (T_object *)0x0) {
     *(undefined2 *)&poVar5->field_0x6c = 2;
   }

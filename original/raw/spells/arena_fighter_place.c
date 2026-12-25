@@ -11,11 +11,11 @@ void arena_fighter_place(T_object *object,int param_2,int param_3,ushort *param_
   uint uVar2;
   short length;
   ushort local_c;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
-  local_8.x = object->x;
-  local_8.y = object->y;
-  local_8.height = object->height;
+  frame_8.local_8.x = object->x;
+  frame_8.local_8.y = object->y;
+  frame_8.local_8.height = object->height;
   switch((&object->field_0x80)[param_3]) {
   case 0:
     local_c = 0;
@@ -47,12 +47,12 @@ void arena_fighter_place(T_object *object,int param_2,int param_3,ushort *param_
     if (iVar1 < 6) {
       iVar1 = 6;
     }
-    move_by_angle(&local_8,((short)((param_2 + -1) % iVar1) * (short)(0xaa / (longlong)iVar1) +
+    move_by_angle(&frame_8.local_8,((short)((param_2 + -1) % iVar1) * (short)(0xaa / (longlong)iVar1) +
                            local_c) - 0x55 & 0x7ff,0xa00);
     length = (short)((param_2 + -1) / iVar1) * 0xa0;
   }
-  move_by_angle(&local_8,local_c,length);
-  *param_4 = local_8.x;
-  param_4[1] = local_8.y;
+  move_by_angle(&frame_8.local_8,local_c,length);
+  *param_4 = frame_8.local_8.x;
+  param_4[1] = frame_8.local_8.y;
   return;
 }

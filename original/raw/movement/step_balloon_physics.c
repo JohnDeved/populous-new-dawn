@@ -26,7 +26,7 @@ void step_balloon_physics(T_object *param_1)
   undefined2 local_20;
   ushort uStack_1c;
   short local_14;
-  struct __attribute__((packed)) { T_position local_10; char gap_8[2]; undefined4 local_8; short local_4; } frame_10;
+  struct __attribute__((packed)) { T_position local_10; char gap_8[2]; undefined4 local_8; short local_4; char tail[2]; } frame_10;
 
   *(byte *)&param_1->render_flags = (byte)param_1->render_flags | 0x20;
   if ((param_1->flags2 & 0x4000) == 0) {

@@ -24,7 +24,7 @@ void step_spell_windup(T_object *object)
   T_object *poVar13;
   undefined2 local_22;
   T_object *local_1c;
-  struct __attribute__((packed)) { T_position local_18; char gap_10[2]; undefined4 local_10; undefined2 local_c; char gap_8[2]; T_position local_8; } frame_18;
+  struct __attribute__((packed)) { T_position local_18; char gap_10[2]; undefined4 local_10; undefined2 local_c; char gap_8[2]; T_position local_8; char tail[2]; } frame_18;
 
   tribe_index = object->tribe;
   bVar4 = false;

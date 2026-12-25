@@ -32,7 +32,7 @@ void step_melee_encounter(T_melee_encounter *encounter)
   T_building *local_28;
   uint local_24;
   int local_20;
-  struct __attribute__((packed)) { undefined4 local_1c; uint local_18; uint local_14; short local_10; short local_e; ushort local_c; ushort local_a; T_position local_8; } frame_1c;
+  struct __attribute__((packed)) { undefined4 local_1c; uint local_18; uint local_14; short local_10; short local_e; ushort local_c; ushort local_a; T_position local_8; char tail[2]; } frame_1c;
 
   person = (T_person *)0x0;
   bVar2 = false;

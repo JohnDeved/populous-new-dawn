@@ -14,7 +14,7 @@ void update_occupancy_smoke(T_building *building)
   byte unit_type;
   uint uVar6;
   uint uVar7;
-  T_position local_8;
+  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
 
   if (building->tribe != player_tribe) {
     return;
@@ -54,12 +54,12 @@ LAB_0040c58b:
       sVar1 = objs0_mem[(short)building->sprite].shapes
               [(short)((int)((int)(short)building->angle +
                             ((int)(short)building->angle >> 0x1f & 0x1ffU)) >> 9)];
-      local_8.height = 0;
-      local_8.y = ((short)shapes[sVar1].inside_y + (ushort)shapes[sVar1].origin_y * -4) * 0x40 +
+      frame_8.local_8.height = 0;
+      frame_8.local_8.y = ((short)shapes[sVar1].inside_y + (ushort)shapes[sVar1].origin_y * -4) * 0x40 +
                   building->anchor_y;
-      local_8.x = ((short)shapes[sVar1].inside_x + (ushort)shapes[sVar1].origin_x * -4) * 0x40 +
+      frame_8.local_8.x = ((short)shapes[sVar1].inside_x + (ushort)shapes[sVar1].origin_x * -4) * 0x40 +
                   building->anchor_x;
-      poVar4 = create_secondary_object(7,unit_type,building->tribe,&local_8);
+      poVar4 = create_secondary_object(7,unit_type,building->tribe,&frame_8.local_8);
       if (poVar4 != (T_object *)0x0) {
         building->smoke = poVar4->id;
       }

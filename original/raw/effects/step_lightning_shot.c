@@ -21,7 +21,7 @@ void step_lightning_shot(T_object *object)
   uint uVar11;
   uint uVar12;
   int local_20;
-  struct __attribute__((packed)) { T_position local_10; char gap_8[2]; T_position local_8; } frame_10;
+  struct __attribute__((packed)) { T_position local_10; char gap_8[2]; T_position local_8; char tail[2]; } frame_10;
 
   bVar1 = object->substate;
   if (bVar1 == 0) {
