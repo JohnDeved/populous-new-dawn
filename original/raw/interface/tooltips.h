@@ -1,10 +1,8 @@
 // The one tooltip. Whoever wants it names himself and his subject; after a while it is shown
 #pragma once
-#include "../original.h"
+#include "common.h"
 
 enum { NO_OWNER, BUTTON_OWNER, CELL_OWNER, OBJECT_OWNER = 4, STATUS_OWNER, MESSAGE_OWNER, PLACEMENT_OWNER };
-
-#define SMALL static inline __attribute__((always_inline))
 
 // About a second of the rate at the first tooltip of the program, kept from then on
 SMALL int delay_frames(void)

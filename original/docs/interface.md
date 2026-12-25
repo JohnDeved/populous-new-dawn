@@ -143,6 +143,7 @@ Rules that are easy to miss:
 
 - A click acts on the **press**. The release only ends the held picture. For kind 2 the function runs on every frame from the 6th on, or once at release if it was shorter.
 - `close_open_tab` 0044b890 looks for the open tab in the second panel, where no tabs are. So it does nothing, and `press_button` closes the old tab.
+- Drawing a tab enables it again (`draw_tab_button` 004a18c0), except in the tutorial. So only there does script command 1143 keep the other two tabs closed.
 - Places are stored as 16.16 parts of 640 x 480 (`v * 65536 / 640`, cut off) and turned into pixels when used: width cut off (0044a1f0), height rounded (0044a210). At 640 x 480 this moves some buttons by one pixel. X and Y stretch separately; pictures scale by **width** only.
 - A window is nine 4 x 4 pieces that repeat, never stretch (`draw_window_frame`). Piece order in a table: top left, top, top right, left, middle, right, bottom left, bottom, bottom right. Picture numbers from a base b: corners b to b+3, top b+4, bottom b+5, left b+6, right b+7, middle b+8. Meters have middle 0 = none.
 - Frame choice (004a1dd0): button held, else pointer over, else normal. A tool in use does not change the frame. Disabled buttons are drawn, half transparent, and show no number.

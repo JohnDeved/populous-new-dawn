@@ -42,9 +42,10 @@ The original draws at most 40 pictures and plays 12 turns per second. Parts of t
 `point` says what is under the pointer: ground, person, thing, an info panel and its entry, a link or button of the encyclopaedia, a row of a menu. `key` and `mouse` pass on what the player does. The rules decide what that means: they find the button of the control panel under the pointer, know when a tooltip shows, which key fits first, what a box around people catches and whether a building fits. The interface only reads the result: `panels` and `buttons`, `tooltip_text` and `tooltip_shown`, `help_topic`, `menu`, the reward flights.
 
 - The place of the pointer counts in pixels of 640 x 480, whatever the window has.
-- `pressButton(38)` presses a button of the control panel without the mouse. The ids are in `fixed_panel_buttons`.
+- `pressButton(38)` presses a button of the control panel without the mouse, in the next tick. The ids are in `fixed_panel_buttons`. The press is lost where a click is: while the input is locked or the menu is open.
 - `action(number)` runs one action directly. The numbers are the cases in `process_cmd`; `original/docs/interface.md` describes them.
 - The interface lays out texts, so it tells the rules three results: `message_box_places` (or it uses `pressBoxButton`), `help_scroll_end` and the last picture place of a reward (`reward_flight_start_point`, which a hook can replace).
+- With the option of scrolling tooltips the interface counts `tooltip_scroll_wait` down and then moves `tooltip_scroll`. The rules only set both back.
 - `shake` is what an earthquake adds to the camera in this tick. The camera in memory does not have it.
 
 ## A mod

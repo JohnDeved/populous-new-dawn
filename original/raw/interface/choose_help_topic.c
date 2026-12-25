@@ -1,11 +1,5 @@
 #include "help.h"
 
-SMALL T_object *living(uint16_t id)
-{
-  T_object *object = id ? object_by_id[id] : 0;
-  return object && !(object->flags2 & 1) && object->class ? object : 0;
-}
-
 SMALL int topic_of_object(const T_object *object)
 {
   switch (object->class) {

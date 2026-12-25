@@ -1,16 +1,12 @@
 // Keys and mouse buttons. keys_held, keys_down and keys_up go by scan code, 0xf0 to 0xf2 is the mouse
 #pragma once
-#include "../original.h"
+#include "common.h"
 
 enum { ON_PRESS = 1, WHILE_HELD = 2, ON_RELEASE = 4, SCAN_CODE = 8 };  // key_binding.events
 enum { SHIFT = 1, CTRL = 2, ALT = 4, ANY_MODIFIER = 0x40 };            // key_binding.modifiers
 enum { LEFT_BUTTON = 0xf0, RIGHT_BUTTON, MIDDLE_BUTTON };
 enum { INPUT_LOCKED = 0x10000000, LOCK_REQUESTED = 0x8000000, UNLOCK_REQUESTED = 0x4000000,
        STATISTICS_OPEN = 0x20 };                                       // level_flags_1
-
-#define SMALL static inline __attribute__((always_inline))
-
-SMALL int key_is_down(int key) { return keys_down[key] && !keys_up[key]; }
 
 // Shift, Ctrl and Alt as key_binding.modifiers counts them, without left and right
 SMALL int modifiers(void)

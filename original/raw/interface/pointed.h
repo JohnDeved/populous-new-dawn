@@ -1,17 +1,9 @@
 // What is under the pointer, for the conditions of default_key_bindings
 #pragma once
-#include "../original.h"
+#include "common.h"
 
 enum { NO_TOOL = 0, BUILDING_TOOL = 7, BOX_TOOL = 9, PEOPLE_TOOL = 0xc, SPELL_TOOL = 0xd, PRESS_PERSON = 0xf,
        PRESS_GROUND = 0x10, HELP_TOOL = 0x11 };  // pointer_tool
-
-#define SMALL static inline __attribute__((always_inline))
-
-SMALL T_object *living(uint16_t id)
-{
-  T_object *object = id ? object_by_id[id] : 0;
-  return object && !(object->flags2 & 1) && object->class ? object : 0;
-}
 
 SMALL int on_target(void) { return pointer_target_flags & 1; }
 

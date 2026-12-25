@@ -7,7 +7,7 @@ enum { FORWARD = 1, BACK = 2, LEFT = 4, RIGHT = 8, TURN_LEFT = 0x10, TURN_RIGHT 
 void move_camera_by_key(int action)
 {
   if (held_input_flags & 0x29 || pointer_tool == 4 || key_is_down(0x10)) return;
-  int swap = key_is_down(0x1d) || key_is_down(0x9d);
+  int swap = ctrl_is_down();
   if (rotation_option_on()) swap = !swap;
   if (swap && action >= 3 && action <= 6) action = action < 5 ? action + 2 : action - 2;
   int move;
@@ -25,5 +25,5 @@ void move_camera_by_key(int action)
   default: return;
   }
   merge_camera_input(2, move, 0);
-  if (key_is_down(0x2a) || key_is_down(0x36)) merge_camera_input(2, FAST, 0);
+  if (shift_is_down()) merge_camera_input(2, FAST, 0);
 }

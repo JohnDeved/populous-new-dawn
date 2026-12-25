@@ -382,9 +382,10 @@ Rule: C decides **what happens**, also what a key, a click or a held button mean
 | `point(pointed)` | before each tick, and before a click that was made somewhere else | place in pixels of 640 x 480; ground, person and thing from the picture; entry of an info panel, link, window button or menu row from the interface |
 | `key(code, down)` | inside `controls` of `tick` | scan code. For keys that go by letter, such as Z and Y, `key_layout` chooses the original's table of the player's keyboard |
 | `mouse(button, down)` | the same | 0xf0 left, 0xf1 right, 0xf2 middle |
-| `pressButton(id)` | any time | a button of the control panel, for touch or a mod |
+| `pressButton(id)` | any time, happens in the next tick | a button of the control panel, for touch or a mod |
 
-- **Locked input:** when the rules lock the input in a tick, `key` and `mouse` ignore what still waits, as the original does.
+- **Locked input:** when the rules lock the input in a tick, or a key closes the menu, `key` and `mouse` ignore what still waits, as the original does. `pressButton` does nothing while the input is locked or the menu is open, like a click there.
+- **Menu:** the game or the menu gets all keys and clicks of a tick, whichever was open when the tick began.
 - **Focus lost:** send a release for every key and button that is down.
 - **The player's own hands** on the camera (chapter 2) go in through hooks on `step_camera_input`, `move_camera_forward`, `move_camera_sideways` and `turn_camera` (`plan.md` 5).
 - **The map** moves the pointer to its middle after a click (`move_mouse_pointer`), so holding the button stops there. A browser cannot move the pointer. Release the button for the rules after such a click.

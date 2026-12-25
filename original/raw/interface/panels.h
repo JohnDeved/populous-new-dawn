@@ -1,6 +1,6 @@
 // The control panel. `panels` and `buttons` hold what is alive now, `panel_table` how it starts.
 #pragma once
-#include "../original.h"
+#include "common.h"
 
 enum { PANEL_FREE, PANEL_OPENS, PANEL_OPEN, PANEL_CLOSES };
 enum { BUTTON_CLICK = 1, BUTTON_REPEAT, BUTTON_TOGGLE, BUTTON_TAB = 5, BUTTON_HOLD = 8, BUTTON_END };
@@ -8,13 +8,6 @@ enum { HUD_HIDDEN = 4, NETWORK_GAME = 8 };  // bits of session_flags
 
 #define EACH_BUTTON(b, panel) \
   for (T_button *b = &buttons[(panel)->first_button]; b != buttons; b = &buttons[b->next])
-
-#define SMALL static inline __attribute__((always_inline))
-
-SMALL int key_is_down(int key) { return keys_down[key] && !keys_up[key]; }
-SMALL int shift_is_down(void) { return key_is_down(0x2a) || key_is_down(0x36); }
-SMALL int ctrl_is_down(void) { return key_is_down(0x1d) || key_is_down(0x9d); }
-SMALL int alt_is_down(void) { return key_is_down(0x38) || key_is_down(0xb8); }
 
 SMALL int pointer_inside(const int32_t *place, const int32_t *size)
 {

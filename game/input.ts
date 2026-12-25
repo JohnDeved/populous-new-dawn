@@ -2,6 +2,7 @@
  * What the player's devices do, for the rules: where the pointer is and what is under it, keys and
  * mouse buttons. What a key or click means is decided by the rules (`handle_input` 004aa4e0).
  */
+import type { Game } from './game.ts'
 import type { Globals, Records } from './names.ts'
 import type { Rules } from './rules.ts'
 import type { Views } from './views.ts'
@@ -39,15 +40,17 @@ export const MOUSE = { left: 0xf0, right: 0xf1, middle: 0xf2 }
 
 /** Bit of `level_flags_1`: the menu over the game is open. */
 export const MENU_OPEN = 0x80000000
+/** Bytes of a row of a menu. */
+const ROW = 8
 /** Bit of `render_state_flags`: there is ground under the pointer. */
 const GROUND = 4
-/** Bytes of a menu and of a row. */
-const [MENU, ROW] = [0x20, 8]
+/** Bit of `level_flags_1`: the rules take no input, for example while a flight or a box shows. */
+const LOCKED = 0x10000000
 /** Kinds of rows. The others only show something. */
 const SLIDER = 13
 const CLICKABLE = new Set([4, 5, 8, 9, 10, 11, 12, SLIDER])
-/** Bytes of an info panel, and its phase between opening and closing. */
-const [INFO_PANEL, OPEN] = [0x9e, 1]
+/** `phase` of an info panel between opening and closing. */
+const OPEN = 1
 /** American keyboard, see `key_layouts`. */
 const AMERICAN = 0x14
 
@@ -55,15 +58,22 @@ export class Input {
   private readonly rules: Rules
   private readonly globals: Globals
   private readonly view: Views
+  private readonly infoPanels: Records['info_panel'][]
+  private readonly menus: Records['menu'][]
+  /** The rows of the menu with the number `rowsOf`. */
+  private rows: { kind: number; item: Records['menu_item'] }[] = []
+  private rowsOf = -1
   /** The two texts of the encyclopaedia with their links: the topic, then the contents. */
   private readonly texts: Records['help_text'][]
   private pointed: Pointed = { screen: { x: 0, y: 0 } }
 
-  constructor(rules: Rules, view: Views) {
+  constructor(rules: Rules, view: Views, list: Game['list']) {
     this.rules = rules
     this.globals = view('globals', 0)
     this.view = view
     this.texts = ['help_page', 'help_contents'].map(name => view('help_text', rules.address(name)))
+    this.infoPanels = list('info_panels', 'info_panel')
+    this.menus = list('menus', 'menu')
   }
 
   /** Answers for functions that ask Windows or the picture. */
@@ -75,22 +85,39 @@ export class Input {
       this.rules.data.setUint16(point + 2, y, true)
     },
     window_in_front: () => 1,
-    /** The rules only ask to throw away what waits, when they lock the input. */
+    /** The rules only ask to throw away what waits: they lock the input, or a menu closes. */
     next_input_event: () => {
-      this.locked = true
+      this.dropped = true
       return 0
     },
   }
-  /** The input was locked in this tick, so the keys and clicks that wait for it are lost. */
-  private locked = false
+  /** The rest of the keys and clicks of this tick are lost. */
+  private dropped = false
+  /** The menu was open when the tick began, so it gets all keys and clicks of the tick. */
+  private toMenu = false
+  /** A button of the control panel that waits to be pressed. */
+  private button = 0
 
   /** A tick begins. */
   open(): void {
-    this.locked = false
+    this.dropped = false
+    this.toMenu = this.menuOpen
   }
 
-  /** What the program sets up at its start. */
+  /** The rules read what the player did. A press is lost where a click on the panel is. */
+  deliver(): void {
+    if (!this.button) return
+    const { globals } = this
+    if (!this.dropped && !this.toMenu && !(globals.level_flags_1 & LOCKED)) {
+      globals.button_to_press = this.button
+      this.rules.call('step_hud')
+    }
+    this.button = 0
+  }
+
+  /** What the program sets up once, at its start. */
   start(): void {
+    if (this.view('help_history', this.rules.address('help_history')).topics) return
     this.globals.key_layout = AMERICAN
     this.globals.window_button = -1
     this.globals.help_topic = 984
@@ -117,30 +144,34 @@ export class Input {
     globals.entry_number = entry?.number ?? 0
     globals.pointed_status = pointed.explains ?? 0
     if (pointed.panel !== undefined) {
-      const panel = this.view('info_panel', globals.info_panels + INFO_PANEL * pointed.panel)
+      const panel = this.infoPanels[pointed.panel]!
       if (panel.phase === OPEN) panel.frames_left = panel.stay_frames
     }
     globals.window_button = pointed.button ?? -1
-    this.texts.forEach((text, i) => {
-      text.link = link && link.contents === (i === 1) ? link.topic : -1
+    for (const text of this.texts) text.link = -1
+    if (link) {
+      const text = this.texts[link.contents ? 1 : 0]!
+      const place = text.link_place
+      text.link = link.topic
       // The click must be on the link. The pointer is, so the whole screen will do
-      ;[0, 0, 0x7fffffff, 0x7fffffff].forEach((side, k) =>
-        data.setInt32(text.link_place + 4 * k, side, true)
-      )
-    })
+      data.setInt32(place, 0, true)
+      data.setInt32(place + 4, 0, true)
+      data.setInt32(place + 8, 0x7fffffff, true)
+      data.setInt32(place + 12, 0x7fffffff, true)
+    }
     if (this.menuOpen) this.pointAtRow(pointed)
     rules.call('resolve_pointer_target')
   }
 
   key(code: number, down: boolean): void {
-    if (this.locked) return
-    this.rules.call(this.menuOpen ? 'menu_key' : 'handle_key', code, Number(down))
+    if (this.dropped) return
+    this.rules.call(this.toMenu ? 'menu_key' : 'handle_key', code, Number(down))
   }
 
   mouse(button: number, down: boolean): void {
-    if (this.locked) return
+    if (this.dropped) return
     const { x, y } = this.pointed.screen
-    if (this.menuOpen) this.rules.call('menu_mouse_button', button, Number(down))
+    if (this.toMenu) this.rules.call('menu_mouse_button', button, Number(down))
     else this.rules.call('handle_mouse_button', button, Number(down), x, y)
   }
 
@@ -149,19 +180,30 @@ export class Input {
   }
 
   private pointAtRow({ row: pointed, handle }: Pointed): void {
-    const { row_count, rows } = this.view('menu', this.globals.menus + MENU * this.globals.menu)
+    const { menu } = this.globals
+    if (menu !== this.rowsOf) this.readRows(menu)
     this.globals.menu_pointer_on_row = Number(pointed !== undefined)
-    for (let row = 0; row < row_count; row++) {
-      const { kind, item: at } = this.view('menu_row', rows + ROW * row)
-      const item = this.view('menu_item', at)
+    for (let row = 0; row < this.rows.length; row++) {
+      const { kind, item } = this.rows[row]!
       if (CLICKABLE.has(kind)) item.pointed = Number(row === pointed)
       if (kind === SLIDER) item.handle_pointed = Number(row === pointed && handle)
     }
   }
 
-  /** Press a button of the control panel by its id, the same as with the mouse. */
+  private readRows(menu: number): void {
+    const { row_count: count, rows } = this.menus[menu]!
+    this.rowsOf = menu
+    this.rows = Array.from({ length: count }, (_, i) => {
+      const { kind, item } = this.view('menu_row', rows + ROW * i)
+      return { kind, item: this.view('menu_item', item) }
+    })
+  }
+
+  /**
+   * Press a button of the control panel by its id, the same as with the mouse: the rules read it
+   * with the other input. While the input is locked or the menu is open the press is lost.
+   */
   pressButton(id: number): void {
-    this.globals.button_to_press = id
-    this.rules.call('step_hud')
+    this.button = id
   }
 }

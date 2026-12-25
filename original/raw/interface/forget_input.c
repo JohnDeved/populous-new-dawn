@@ -1,9 +1,11 @@
 #include "../original.h"
 
 // 004a9c50
-/* Drop all keys and buttons and the pointer tool */
+/* Drop all keys and buttons, those that wait too, and the pointer tool */
 void forget_input(void)
 {
+  uint8_t event[12];
+  while (next_input_event(event)) {}
   for (int key = 0; key < 256; key++) {
     keys_held[key] = 0;
     keys_down[key] = 0;

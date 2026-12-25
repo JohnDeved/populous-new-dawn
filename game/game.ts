@@ -92,7 +92,10 @@ export class Game {
     this.answers = {
       ...library(() => this.rules, readFile ?? (() => undefined)),
       timeGetTime: () => this.milliseconds,
-      deliver_input_events: () => this.controls.now?.(),
+      deliver_input_events: () => {
+        this.input.deliver()
+        this.controls.now?.()
+      },
       operator_new: size => this.rules.allocate(size!),
       // No pixels here: button n is at (n, 0), see pressBoxButton
       lay_out_message_box: () => {
@@ -122,7 +125,7 @@ export class Game {
     this.view = views(this.rules)
     this.hooks = new Hooks(this.rules, this.view, complain)
     this.globals = this.view('globals', 0)
-    this.input = new Input(this.rules, this.view)
+    this.input = new Input(this.rules, this.view, this.list.bind(this))
     Object.assign(this.answers, this.input.answers)
     this.complain = complain
   }
@@ -254,9 +257,13 @@ export class Game {
     this.input.mouse(button, down)
   }
 
-  /** Press a button of the control panel by its id, for example 38, 39 and 40 for the tabs. */
+  /**
+   * Press a button of the control panel by its id, for example 38, 39 and 40 for the tabs. It
+   * happens in the next tick, and is lost where a click is: while the input is locked or the menu
+   * is open.
+   */
   pressButton(id: number): void {
-    this.rules.guarded(() => this.input.pressButton(id))
+    this.input.pressButton(id)
   }
 
   /** Press a button of the open message box, 0 for the first. `message_box_buttons` counts them. */
