@@ -45,6 +45,8 @@ import { paintOf } from './view.ts'
  * shows even the empty texels of a tile.
  */
 const STRIDE = 16
+/** Added to the kind of a picture that is turned. */
+const TURNED = 4
 /** From this kind on an entry is a triangle with a model tile, and its tint is its light. */
 const TILE_KIND = 16
 const WHITE = -1
@@ -121,6 +123,38 @@ export class Sorted {
     this.corner(at, 0, x, y, start, v)
     this.corner(at, 1, x + width, y, end, v)
     this.corner(at, 2, x, y + height, start, v + heights[number]!)
+  }
+
+  /**
+   * A part of a picture in a box, turned to the left around its middle. `angle` is in radians. As
+   * in the original the middles of the outer texels lie on the edges of the box.
+   */
+  turned(
+    file: number,
+    number: number,
+    part: { x: number; y: number; width: number; height: number },
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    angle: number,
+    opacity: number
+  ): void {
+    const { left, top } = this.banks.pictures[file]!
+    const at = this.entry(opacity, WHITE, 2 * file + TURNED)
+    const [sin, cos] = [Math.sin(angle), Math.cos(angle)]
+    for (let i = 0; i < 3; i++) {
+      const [across, along] = [Number(i === 1), Number(i === 2)]
+      const [right, down] = [(across - 0.5) * width, (along - 0.5) * height]
+      this.corner(
+        at,
+        i,
+        x + width / 2 + right * cos + down * sin,
+        y + height / 2 - right * sin + down * cos,
+        left[number]! + part.x + 0.5 + across * (part.width - 1),
+        top[number]! + part.y + 0.5 + along * (part.height - 1)
+      )
+    }
   }
 
   /** A triangle with a model tile, or white. Set its three corners next. */
@@ -281,19 +315,30 @@ function createMaterial(banks: Banks, half: Node<'vec2'>, exact: boolean): NodeM
    * The original's cards blended everywhere, but only in pictures that are not in their own
    * size.
    */
-  const picture = Fn(([kind, tint]: [Node<'float'>, Node<'float'>]) => {
+  const picture = Fn(([given, tint]: [Node<'float'>, Node<'float'>]) => {
+    const turned = given.greaterThanEqual(TURNED)
+    const kind = select(turned, given.sub(TURNED), given).toVar()
     const size = fwidth(uv).toVar()
     const seam = floor(uv.add(0.5))
     const sharp = seam.add(uv.sub(seam).div(size.max(0.0001)).clamp(-0.5, 0.5)).sub(0.5)
     const plain = size.sub(1).abs().length().lessThan(0.01)
     const original = select(plain, floor(uv.add(0.1)), uv.sub(0.5))
-    const place = (exact ? original : sharp).toVar()
+    const place = select(turned, uv.sub(0.5), exact ? original : sharp).toVar()
     const corner = floor(place).toVar()
     const part = place.sub(corner).toVar()
     const at = (x: number, y: number) => texel(corner.add(vec2(x, y)), kind)
-    const sum = mix(mix(at(0, 0), at(1, 0), part.x), mix(at(0, 1), at(1, 1), part.x), part.y)
+    const sum = mix(
+      mix(at(0, 0), at(1, 0), part.x),
+      mix(at(0, 1), at(1, 1), part.x),
+      part.y
+    ).toVar()
+    // The original leaves out what is covered by less than half
+    const cover = sum.a.sub(0.5).div(exact ? 0.0001 : fwidth(sum.a).max(0.0001))
+    const cut = sum.mul(cover.add(0.5).clamp())
     const colour = textureLoad(colours, ivec2(int(tint.max(0)), int(0)), int(0))
-    return sum.mul(select(tint.lessThan(0), vec4(float(1)), vec4(colour.rgb, 1)))
+    return select(turned, cut, sum).mul(
+      select(tint.lessThan(0), vec4(float(1)), vec4(colour.rgb, 1))
+    )
   })
   const tile = Fn(([number, light]: [Node<'float'>, Node<'float'>]) => {
     const colour = litTile(tiles, number, uv, light).toVar()

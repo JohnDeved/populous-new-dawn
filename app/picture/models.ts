@@ -23,7 +23,6 @@ import {
 } from 'three/tsl'
 import {
   BufferAttribute,
-  Color,
   DoubleSide,
   DynamicDrawUsage,
   InstancedBufferGeometry,
@@ -32,7 +31,6 @@ import {
   LessDepth,
   Mesh,
   NodeMaterial,
-  OrthographicCamera,
   Scene,
   type DataTexture,
   type Node,
@@ -63,6 +61,7 @@ import {
   STRIDE,
   Triangles,
 } from './records.ts'
+import { drawOn } from './over.ts'
 import { litTile, Sorted, SortedDrawing } from './sorted.ts'
 import { PASS, type Stage } from './stage.ts'
 import { STEP } from './view.ts'
@@ -277,16 +276,10 @@ class Flat {
   }
 }
 
-/**
- * Models for the interface, such as in the encyclopaedia. Three.js can draw on another canvas
- * only with WebGPU. So they are drawn on the world's canvas and copied, before the world covers
- * them.
- */
+/** Models for the interface, such as in the encyclopaedia. */
 export class PanelModels {
   private readonly stage: Stage
   private readonly scene = new Scene()
-  private readonly camera = new OrthographicCamera()
-  private readonly background = new Color()
   private readonly records: Records
   private readonly view = new Flat()
   private readonly faces: Triangles
@@ -328,8 +321,6 @@ export class PanelModels {
     scale: number
   ): void {
     const { records, list, view, faces } = this
-    const { renderer } = this.stage
-    const { width, height } = target
     records.count = 0
     records.from = records.to = model
     records.put(model, 0, 0, 0, angle, 0, 0, 0, 0, FLAT_PITCH, 0, 1, HEADING_FIRST, tribe, -1, -1)
@@ -339,18 +330,8 @@ export class PanelModels {
       faces.of(records.data, at, 1)
       faces.addTo(list, true)
     }
-    this.drawing.show(width, height)
-    // The canvas of the interface shows through around the model
-    renderer.getClearColor(this.background)
-    renderer.setClearColor(0, 0)
-    renderer.setViewport(0, 0, width, height)
-    renderer.render(this.scene, this.camera)
-    renderer.setClearColor(this.background, 1)
-    const { domElement } = renderer
-    renderer.setViewport(0, 0, domElement.width, domElement.height)
-    const context = target.getContext('2d')!
-    context.clearRect(0, 0, width, height)
-    context.drawImage(domElement, 0, 0, width, height, 0, 0, width, height)
+    this.drawing.show(target.width, target.height)
+    drawOn(this.stage.renderer, this.scene, target)
   }
 }
 

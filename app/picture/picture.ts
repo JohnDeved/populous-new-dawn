@@ -16,6 +16,7 @@ import { land } from './land.ts'
 import { map } from './map.ts'
 import { models, PanelModels } from './models.ts'
 import { objects, Things } from './objects.ts'
+import { Over } from './over.ts'
 import { overlays } from './overlays.ts'
 import { shadows } from './shadows.ts'
 import { sky } from './sky.ts'
@@ -45,6 +46,7 @@ export async function createPicture(
   let layers: Part[] = []
   let running = false
   let panelModels: PanelModels | undefined
+  let over: Over | undefined
 
   async function build() {
     const renderer = new WebGPURenderer({ canvas, antialias: !exact, forceWebGL: webgl })
@@ -73,6 +75,7 @@ export async function createPicture(
     const made = stage
     layers = LAYERS.map(layer => layer(made))
     panelModels = new PanelModels(made)
+    over = new Over(made)
   }
 
   /** The card took everything away, for example after sleep. A lost canvas never comes back. */
@@ -95,6 +98,7 @@ export async function createPicture(
     ground.mission()
     await Promise.all(layers.map(layer => layer.mission?.()))
     panelModels!.mission()
+    over!.mission()
   }
 
   /** What shows where nothing is drawn: the sky's colour, or black around the globe (0047a930). */
@@ -128,6 +132,7 @@ export async function createPicture(
       view.look(moment, exact ? matrixOf(game) : undefined)
       ground.part.value = moment.turnPart
       panelModels?.flush()
+      over?.flush(moment)
       for (const layer of layers) layer.draw?.(moment)
       renderer.render(scene, camera)
     },
@@ -138,6 +143,7 @@ export async function createPicture(
     pick: (x, y) => ({ screen: { x, y } }),
     heard: { all: 0, sea: 0, low: 0, high: 0, trees: false, shield: false, weak: [] },
     drawModel: (...given) => panelModels?.add(...given),
+    drawOver: (...given) => over?.add(...given),
   }
 }
 
