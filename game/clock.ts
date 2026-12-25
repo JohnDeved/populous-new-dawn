@@ -2,8 +2,6 @@
 export interface Tick {
   /** A turn of the rules belongs to this tick. */
   turn: boolean
-  /** Length of the tick in seconds. */
-  seconds: number
 }
 
 /**
@@ -29,9 +27,8 @@ export class Clock {
   private shown = 0
   private tickBefore = 0
   private lastTick = 0
-  // The first tick has a turn, as in the original (004a5590)
-  private lastTurn = -TURN
-  private shownTurn = -TURN
+  private lastTurn = 0
+  private shownTurn = 0
 
   /** Way from the tick before to the last one, 0 to 1. */
   get tickPart(): number {
@@ -48,10 +45,14 @@ export class Clock {
    * after each tick, because the rules change it.
    */
   *advance(now: number, tickLength: () => number): Generator<Tick | typeof SHOW_TURN> {
-    this.forgotten ??= now
+    let length = tickLength()
+    if (this.forgotten === undefined) {
+      this.forgotten = now
+      // The first tick has a turn, and the time of the others counts from there (004a5590)
+      this.lastTurn = this.shownTurn = length - TURN
+    }
     this.forgotten = Math.max(this.forgotten, now - this.lastTick - LONGEST)
     const time = now - this.forgotten
-    let length = tickLength()
     while (this.lastTick + length <= time) {
       this.tickBefore = this.lastTick
       this.lastTick += length
@@ -61,7 +62,7 @@ export class Clock {
         if (this.shownTurn !== this.lastTurn) yield* this.showTurn()
         this.lastTurn += TURN
       }
-      yield { turn, seconds: length / 1000 }
+      yield { turn }
       length = tickLength()
     }
     // A longer tick must not let the shown time jump back
