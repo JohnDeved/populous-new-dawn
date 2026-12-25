@@ -60,7 +60,8 @@ test('Mission 7: earn the crossing, worship at the Vault and retain Invisibility
   move(-89, 125)
   for (let z = -123; z <= -67; z += 8) move(-89, z)
   for (const x of [-97, -105, -113, -121, 127, 119, 111, 103, 97]) move(x, -67)
-  // Chumara's registered builder routes advance the shared RNG, so her walks take longer.
+  // Chumara's registered builder routes shift her position by two native units before the
+  // (127,-67) to (119,-67) leg, which then takes a detour over the hill (#1785).
   assert.equal(w.turn, 5011)
   api.select(w, 'shaman')
   assert.ok(api.command(w, vault))

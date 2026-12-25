@@ -4,10 +4,10 @@ import { createWorld, tick } from '../app/model.ts'
 import { unitAnimationSource } from '../app/unit-animation-source.ts'
 
 const person = u => unitAnimationSource(u) ?? u.native
-// Early Convert casts leave Matak four Warriors at the 6766 raid check. Six qualify
-// at the next one, 1024 turns later, and the raid takes task slot 1 (index 0).
+// The raid needs more than five Warriors. Early Convert casts leave Matak five at the
+// 6766 check and seven at the next one, 1024 turns later.
 const recruits = [9, 1816, 1817, 1847, 1905]
-const slot = 1
+const slot = 2
 const byId = (w,id) => w.units.find(u => u.id === id)
 const order = u => person(u)?.computerAssignment ?? 0
 
@@ -20,11 +20,15 @@ test('authored Mission 6 raid stamps its own recruits, then dispatch releases on
   }
   assert.equal(w.turn, 7797)
   const ai = w.campaignAIs[3]
-  const task = ai.tasks[slot - 1]
+  const task = ai.tasks[0]
+  // Supplied: the raid now starts in the first slot. Move it to the second before
+  // recruitment so a constant owner of 1 cannot pass.
+  ai.tasks[0] = ai.tasks[1]
+  ai.tasks[1] = task
   assert.deepEqual([task.flags & 1, task.type, task.phase], [1, 20, 3])
   assert.ok(recruits.every(id => order(byId(w,id)) === 0))
-  tick(w, 1/12)
-  assert.equal(w.turn, 7798)
+  for (let i = 0; i < 2; i++) tick(w, 1/12)
+  assert.equal(w.turn, 7799)
   assert.deepEqual([task.flags & 1, task.phase], [1, 4])
   assert.deepEqual([...task.members].sort((a,b)=>a-b), recruits)
   const cohort = recruits.map(id => byId(w,id))
@@ -48,7 +52,7 @@ test('authored Mission 6 raid stamps its own recruits, then dispatch releases on
     person(u).flags3 |= 0x2000
   }
   task.phase = 23
-  for (let i = 0; i < 13 && (task.flags & 1) && w.turn < 7811; i++) {
+  for (let i = 0; i < 13 && (task.flags & 1) && w.turn < 7812; i++) {
     const before = w.turn
     tick(w, 1/12)
     assert.equal(w.turn, before + 1, 'controlled retirement must advance each visit')
