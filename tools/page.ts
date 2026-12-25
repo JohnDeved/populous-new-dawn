@@ -12,7 +12,15 @@ const [address = '', out = 'work/page.png', wait = '1500', width = '640', height
   process.argv.slice(2)
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium',
-  args: ['--no-sandbox', '--enable-unsafe-webgpu', '--use-angle=swiftshader'],
+  args: [
+    '--no-sandbox',
+    '--use-angle=swiftshader',
+    // Without Vulkan what WebGPU draws stays black
+    '--enable-unsafe-webgpu',
+    '--enable-features=Vulkan',
+    '--use-vulkan=swiftshader',
+    '--use-webgpu-adapter=swiftshader',
+  ],
 })
 const page = await browser.newPage({ viewport: { width: Number(width), height: Number(height) } })
 page.on('console', message => {

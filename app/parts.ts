@@ -15,7 +15,7 @@ import type { Item } from './interface/items.ts'
 /** What the main loop calls. */
 export interface Part {
   /** A new mission or a loaded save stands in memory. Forget everything from before. */
-  mission?(): void
+  mission?(): void | Promise<void>
   /** After each tick of the rules. */
   tick?(tick: Tick): void
   /** Take over the places of everything that moves with the turns, see game/clock.ts. */
