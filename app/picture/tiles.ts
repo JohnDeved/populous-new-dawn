@@ -70,7 +70,7 @@ export class Tiles {
   update(): void {
     const { painter, pixels, places, renderer } = this
     if (!painter.count) return
-    const { texels } = painter
+    const { side: texels } = painter
     if (texels !== this.texels.value) {
       this.texels.value = texels
       this.map.setSize(MAP * texels, MAP * texels)

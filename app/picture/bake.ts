@@ -33,31 +33,31 @@ const CELL_SIZE = 512
  */
 export class Painter {
   /** Pixels along each side of a cell now. */
-  texels = FINE
+  side = FINE
   /** The cells to paint, `count` of them. */
   readonly changed = new Uint16Array(CELLS)
   count = 0
 
   private readonly waiting = new Uint8Array(CELLS)
-  private readonly rows = new Int32Array(CELLS)
-  private readonly darkness = new Int32Array(CELLS)
-  private readonly cliffs = new Int32Array(CELLS)
-  private readonly seen = new Int32Array(CELLS)
+  protected readonly rows = new Int32Array(CELLS)
+  protected readonly darkness = new Int32Array(CELLS)
+  protected readonly cliffs = new Int32Array(CELLS)
+  protected readonly seen = new Int32Array(CELLS)
   /** The newest footprint of each cell. */
   private readonly newest = new Int32Array(CELLS)
   private readonly marks = new Uint8Array(FINE * FINE)
   /** How strong the detail shows in each row. */
-  private readonly strength = Int32Array.from({ length: 1152 }, (_, row) =>
+  protected readonly strength = Int32Array.from({ length: 1152 }, (_, row) =>
     Math.min(Math.max(3 * row - 64, 320), 1024)
   )
-  private heights: Uint8Array = new Uint8Array()
-  private slopes: Uint8Array = new Uint8Array()
-  private fades: Uint8Array = new Uint8Array()
-  private detail: Int8Array = new Int8Array()
-  private pixels = new Uint32Array()
-  private readonly footprints: Footprints
+  protected heights: Uint8Array = new Uint8Array()
+  protected slopes: Uint8Array = new Uint8Array()
+  protected fades: Uint8Array = new Uint8Array()
+  protected detail: Int8Array = new Int8Array()
+  protected pixels = new Uint32Array()
+  private readonly footprints: Footprints | undefined
 
-  constructor(footprints: Footprints) {
+  constructor(footprints?: Footprints) {
     this.footprints = footprints
   }
 
@@ -78,15 +78,15 @@ export class Painter {
     const { rows, darkness, cliffs, seen, newest, footprints } = this
     const { fog } = ground
     const { level_flags_2: options } = game.globals
-    if (options & NO_FOOTPRINTS) footprints.clear()
-    const texels = options & FINE_LAND ? FINE : COARSE
-    if (texels !== this.texels) {
-      this.texels = texels
+    if (options & NO_FOOTPRINTS) footprints?.clear()
+    const side = options & FINE_LAND ? FINE : COARSE
+    if (side !== this.side) {
+      this.side = side
       this.addAll()
     }
     let cell = game.state.cells
     for (let i = 0; i < CELLS; i++, cell += CELL) {
-      if (newest[i] !== footprints.last[i]) {
+      if (footprints && newest[i] !== footprints.last[i]) {
         newest[i] = footprints.last[i]!
         this.add(i)
       }
@@ -129,7 +129,7 @@ export class Painter {
   /** Paint a cell into a picture that is `width` wide, from the pixel `at` on. */
   paint(cell: number, out: Uint32Array, at: number, width: number): void {
     const { rows, darkness, cliffs, seen, strength, heights, slopes, fades, detail, pixels } = this
-    const { texels, marks } = this
+    const { side: texels, marks } = this
     const marked = this.countMarks(cell)
     // The corners: this one, to the right, below, and both
     const a = cell
@@ -182,10 +182,10 @@ export class Painter {
 
   /** How many rows brighter each pixel of a cell is. False if nobody has walked here. */
   private countMarks(cell: number): boolean {
-    const { marks, texels } = this
-    const { first, next, place } = this.footprints
-    let mark = first[cell]!
+    const { marks, side: texels } = this
+    let mark = this.footprints?.first[cell] ?? -1
     if (mark < 0) return false
+    const { next, place } = this.footprints!
     marks.fill(0)
     const size = CELL_SIZE / texels
     for (; mark >= 0; mark = next[mark]!) {
@@ -199,4 +199,4 @@ export class Painter {
 }
 
 /** The next cell to the right (1) or left (-1), around the world. */
-const beside = (cell: number, way: number) => (cell & -MAP) | ((cell + way) & (MAP - 1))
+export const beside = (cell: number, way: number) => (cell & -MAP) | ((cell + way) & (MAP - 1))
