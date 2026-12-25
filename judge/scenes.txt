@@ -218,3 +218,10 @@ tutorial | tutorial-box | key enter; frames 12; key enter; frames 60; point 600 
 mark-tab | m10 | set highlighted_button 39; frames 5 | Glowing mark of the tutorial round the tab Buildings
 mark-spell | m10 | set highlighted_button 14; frames 9 | Glowing mark of the tutorial round a spell button
 mark-hut | hud-buildings | set highlighted_button 2; frames 9 | Glowing mark of the tutorial round the hut button
+sky-flash | m10 | set last_defeated_tribe 1; set sky_flash_counter 19; frames 1 | The sky flashes red: a tribe is defeated
+spell-volcano-early | m10 | cast 16 1 1; wait effect 15; turns 30; frames 3 | The land begins to rise for a Volcano
+spell-erode-early | m10 | cast 10 2 0; wait effect 23; turns 12; frames 3 | Erode begins
+spell-flatten-early | m10 | cast 15 -4 -3; wait effect 31; turns 4; frames 3 | Flatten begins
+spell-bridge-early | m1 | cast 12 14 2; look 7718 52144 256; wait effect 24; turns 8; frames 3 | Land Bridge leaves the shore
+ring-near | m10-near | point 48 455; frames 8 | Spell range on the ground, view preset near
+ring-high | view-high-10 | point 48 455; frames 8 | Spell range on the ground, view preset high
