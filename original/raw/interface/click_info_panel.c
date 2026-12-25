@@ -40,18 +40,18 @@ undefined1 click_info_panel(int param_1,byte param_2,int param_3)
   bVar6 = false;
   bVar7 = false;
   if (entry_pointed == '\0') {
-    DAT_00895faf = 0;
+    entry_pressed = 0;
     return 0;
   }
   if (param_3 != 0) {
-    DAT_00895faf = 0;
+    entry_pressed = 0;
     return 1;
   }
   if ((param_1 != 0xf0) && (param_1 != 0xf1)) {
-    DAT_00895faf = 0;
+    entry_pressed = 0;
     return 1;
   }
-  DAT_00895faf = 1;
+  entry_pressed = 1;
   poVar4 = object_by_id[entry_object];
   switch(poVar4->class) {
   case 1:
@@ -114,7 +114,7 @@ LAB_0047b5c4:
     }
     if (entry_number < 0) {
       if (param_1 != 0xf0) {
-        DAT_00895faf = 0;
+        entry_pressed = 0;
         goto sw_0047b4e3_caseD_3;
       }
       if (entry_number != -1) {
