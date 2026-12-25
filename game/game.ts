@@ -293,7 +293,7 @@ export class Game {
   list<Name extends RecordName>(global: GlobalName, record: Name, count?: number): Records[Name][] {
     const [address, type] = this.rules.description.globals[global]!
     const length = count ?? Number(type.match(/\[(\d+)\]$/)?.[1] ?? 0)
-    const start = type.includes('*') ? this.rules.data.getUint32(address, true) : address
+    const start = type.endsWith('*') ? this.rules.data.getUint32(address, true) : address
     return Array.from({ length }, (_, i) => this.view(record, start + i * this.sizeOf(record)))
   }
 
