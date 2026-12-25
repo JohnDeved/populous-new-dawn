@@ -15,7 +15,7 @@ export const SHOW_TURN = 'show turn'
 /** Milliseconds. The original divides 1000 by 12 and cuts off. */
 export const TURN = 83
 /** Time that a slow or hidden page has missed beyond this is forgotten. */
-const LONGEST = 250
+export const LONGEST = 250
 
 /**
  * The clock of the game, in milliseconds. Everything is shown one tick late, so the end of
