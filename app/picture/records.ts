@@ -230,7 +230,7 @@ export class Records {
     const attacked = group === BUILDING && !own && bytes[address + DISGUISE]! & 0x10
     if (angel && own) return -1
     if (!(busy || own || group === VEHICLE || tribe === -1 || angel || attacked)) return -1
-    return game.state.order_turn & 2 ? WHITE : GREY
+    return globals.hover_blink ? WHITE : GREY
   }
 }
 

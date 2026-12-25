@@ -29,11 +29,16 @@ const [TRAIL, SEE_THROUGH, IN_FLIGHT] = [0x40, 0x4000, 0xa000]
 /** `object.flags3` */
 const [OWN_BIAS, SHIMMER, SHIELD, BLOODLUST] = [0x400, 0x1000, 0x8000, 0x80000]
 /** `object.flags4` */
-const [DISGUISED, HYPNOTISED, UNSEEN] = [0x20, 0x4000, 0x400000]
+const [DISGUISED, GONE, HYPNOTISED, UNSEEN] = [0x20, 0x800, 0x4000, 0x400000]
+/** `render_state_flags`: the key that shows how hurt people are. */
+const LIVES = 8
 /** Element bits. */
 const [MIRRORED, SHADOW] = [1, 4]
 /** Pictures over people. */
 const [ARROW, BLOODLUST_LIGHT, SHIMMER_LIGHT, HYPNOTISE_LIGHT] = [53, 1478, 1489, 1553]
+
+/** Group numbers: their middle, their height, and how far apart they stand. */
+const DIGIT = { middle: 3, height: 15, next: 11 }
 
 /** What is needed to list the sprites, without a graphics card. */
 export type Painted = Pick<Stage, 'game' | 'banks' | 'view' | 'exact' | 'things' | 'sorted'>
@@ -164,6 +169,11 @@ export class Sprites {
     if (!coloured) animation += tribe * 8
 
     const frame = animations.frames[animations.start[animation]! + step]!
+    const height = this.size(animations.height[frame]!)
+    if (game.globals.render_state_flags & LIVES && group === 1 && own === me) {
+      if (!(flags3 & SHIMMER || flags4 & GONE))
+        this.life(address, x, y - Math.trunc((height * 24) / 32))
+    }
     this.layers(
       frame,
       animations.mirrored[animation] !== 0,
@@ -175,7 +185,6 @@ export class Sprites {
     )
 
     // Lights around him, in the original's order
-    const height = this.size(animations.height[frame]!)
     const width = this.size(animations.width[frame]!)
     this.things.painted(i, x - Math.trunc(width / 2), y - height, width, height, this.bucket)
     const clock = game.globals.frame_counter
@@ -192,6 +201,32 @@ export class Sprites {
     const shown = flags4 & DISGUISED ? own : tribe
     if (shown === me && group === 1 && bytes[address + at.selection_flags]! & 0x80) {
       this.light(ARROW, x, y, height)
+    }
+    if (tribe === me && group === 1) {
+      this.groups(bytes[address + at.selection_flags]!, x, y, height, tribe)
+    }
+  }
+
+  /** While their keys are held, people have the numbers of their groups over them. */
+  private groups(flags: number, x: number, y: number, height: number, tribe: number): void {
+    const { rules } = this.game
+    const { digits } = this.banks
+    const timers = rules.address('group_number_timers')
+    const colour = rules.bytes[rules.address('tribe_palette') + 5 * tribe]!
+    let top = y - DIGIT.height - (flags & 0x80 ? height : Math.trunc((height * 24) / 32))
+    for (let number = 6; number; number--) {
+      if (!(flags & (1 << number)) || !rules.bytes[timers + number - 1]) continue
+      const lines = digits[number]!
+      for (let i = 0; i < lines.length; i += 3) {
+        this.sorted.area(
+          x - DIGIT.middle + lines[i]!,
+          top + lines[i + 1]!,
+          lines[i + 2]!,
+          1,
+          colour
+        )
+      }
+      top -= DIGIT.next
     }
   }
 
@@ -235,6 +270,24 @@ export class Sprites {
         bits & SHADOW || flags & SEE_THROUGH ? GHOST : 1
       )
     }
+  }
+
+  /** Hurt people have a bar while its key is held (00525450). `y` is its foot. */
+  private life(address: number, x: number, y: number): void {
+    const { at, sorted } = this
+    const { data } = this.game.rules
+    const [life, most] = [
+      data.getInt16(address + at.life, true),
+      data.getInt16(address + at.max_life, true),
+    ]
+    if (life >= most) return
+    sorted.area(x - 2, y - 25, 4, 24, 0x9a, 171 / 255)
+    sorted.area(x - 3, y - 26, 1, 26, 0x9d)
+    sorted.area(x - 3, y - 26, 6, 1, 0x9d)
+    sorted.area(x + 2, y - 26, 1, 25, 0x96)
+    sorted.area(x - 3, y - 1, 6, 1, 0x96)
+    const full = Math.trunc((life * 24) / (most || 1))
+    sorted.area(x - 2, y - 1 - full, 4, full, this.game.globals.global_palette_indexes)
   }
 
   private shield(phase: number, x: number, y: number, height: number, tribe: number): void {
