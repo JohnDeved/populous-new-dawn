@@ -7,6 +7,8 @@ This folder runs the converted rules (`original/raw/`) as WebAssembly. It is the
     node --test                                                          tests of this folder
     python judge/browser.py .tools/game --mission 5 --turns 300 --seed 1 compares every turn with the original
     python judge/input.py .tools/game --mission 5 --ticks 300 --seed 1   the same with keys, clicks and the control panel
+    node judge/page.ts                                                   plays missions in Chromium and in Node, and compares the memory
+    pnpm exec vite build --mode game                                     dist/: the page with rules and packs, for any folder of a static host
 
 | File | Holds |
 | --- | --- |
@@ -100,3 +102,5 @@ Compare a start without any help of the emulator with the original:
 After loading, the whole state and all globals that the rules use must be the same, and everything they point to: texts, models, shapes, animations, the lists of sprites. `OUTSIDE` in `judge/browser.py` lists the exceptions: the control panel, the star map and other things for the picture and the interface. Then every turn must be the same.
 
 A saved game is a copy of parts of the memory with their addresses, see `restore`.
+
+In the page `play(mission, how)` of `app/main.tsx` does all of this, again and again without a reload. `?mission=5` starts one, `?missions` shows a row with all of them, and `&state` a line with the turn.
