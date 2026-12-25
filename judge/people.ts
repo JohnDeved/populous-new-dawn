@@ -11,7 +11,7 @@
 import { Sprites } from '../app/picture/sprites.ts'
 import { describe, type Drawn, scenes, written } from './scene.ts'
 
-/** Shadows on the ground, swamp, tornado and the ring around the Shaman: effects.ts. */
+/** Shadows on the ground, swamp, tornado and the ring around the Shaman: shadows.ts and spells.ts. */
 const OTHERS = [
   [22, 22],
   [70, 71],

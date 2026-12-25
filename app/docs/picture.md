@@ -65,7 +65,8 @@ The picture **only reads** the state. It never writes to it. Two kinds of drawin
 | `models.ts` | shader and draw call of the closed faces, models for the interface | 420 |
 | `sprites.ts` | people and simple effects | 310 |
 | `sorted.ts` | the sorted list and its shaders | 340 |
-| `effects.ts` | shadows, halo, swamp, lightning, tornado, debris | |
+| `shadows.ts` | shadows, halo, swamp, footprints | |
+| `spells.ts` | lightning, tornado, debris, wobbling models | |
 | `sky.ts` | backdrop, clouds, flash | 330 |
 | `globe.ts`, `map.ts` | chapter 8 | 500 |
 | `picture.ts`, `stage.ts` | renderer, passes, size, lost card, what mods use | 350 |

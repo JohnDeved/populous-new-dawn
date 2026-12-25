@@ -10,7 +10,6 @@ import type { Game } from '../../game/game.ts'
 import type { Files, Part, Picture, Screen } from '../parts.ts'
 import { Banks } from './banks.ts'
 import { Colours } from './colours.ts'
-import { shadows } from './shadows.ts'
 import { globe } from './globe.ts'
 import { Ground } from './ground.ts'
 import { land } from './land.ts'
@@ -18,9 +17,10 @@ import { map } from './map.ts'
 import { models, PanelModels } from './models.ts'
 import { objects, Things } from './objects.ts'
 import { overlays } from './overlays.ts'
+import { shadows } from './shadows.ts'
 import { sky } from './sky.ts'
-import { spells } from './spells.ts'
 import { sorted, Sorted } from './sorted.ts'
+import { spells } from './spells.ts'
 import { sprites } from './sprites.ts'
 import type { Stage } from './stage.ts'
 import { View } from './view.ts'
@@ -29,7 +29,7 @@ import { View } from './view.ts'
  * The order in which the layers prepare a picture. PASS says who is painted first. Between
  * `objects` and `sorted` each can add to the sorted list.
  */
-const LAYERS = [objects, sky, land, sprites, models, effects, overlays, sorted, globe, map]
+const LAYERS = [objects, sky, land, sprites, models, shadows, spells, overlays, sorted, globe, map]
 
 /** Everything drawn with Three.js. */
 export async function createPicture(
