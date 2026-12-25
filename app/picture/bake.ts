@@ -34,10 +34,12 @@ const CELL_SIZE = 512
 export class Painter {
   /** Pixels along each side of a cell now. */
   side = FINE
-  /** The cells to paint, `count` of them. */
-  readonly changed = new Uint16Array(CELLS)
+  /** How many cells have to be painted. */
   count = 0
 
+  /** These cells, in the order of their change: a ring that begins at `oldest`. */
+  private readonly changed = new Uint16Array(CELLS)
+  private oldest = 0
   private readonly waiting = new Uint8Array(CELLS)
   protected readonly rows = new Int32Array(CELLS)
   protected readonly darkness = new Int32Array(CELLS)
@@ -113,16 +115,20 @@ export class Painter {
   private add(cell: number): void {
     if (this.waiting[cell]) return
     this.waiting[cell] = 1
-    this.changed[this.count++] = cell
+    this.changed[(this.oldest + this.count++) & (CELLS - 1)] = cell
   }
 
   private addAll(): void {
     for (let i = 0; i < CELLS; i++) this.add(i)
   }
 
-  /** The cells from this place of the list on are painted. */
-  done(first = 0): void {
-    while (this.count > first) this.waiting[this.changed[--this.count]!] = 0
+  /** The cell that waits longest. The caller paints it. */
+  take(): number {
+    const cell = this.changed[this.oldest]!
+    this.oldest = (this.oldest + 1) & (CELLS - 1)
+    this.count--
+    this.waiting[cell] = 0
+    return cell
   }
 
   /** Paint a cell into a picture that is `width` wide, from the pixel `at` on. */
