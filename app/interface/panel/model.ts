@@ -6,7 +6,7 @@
 import type { Game } from '../../../game/game.ts'
 import type { Records } from '../../../game/names.ts'
 import { between, type ModelItem, turning } from '../items.ts'
-import { cosine, sine } from '../lines.ts'
+import { angleOf, cosine, sine } from '../lines.ts'
 import { rowOf } from './parts.ts'
 
 /** A face of the model, and what it does when the model is broken. */
@@ -99,7 +99,7 @@ export function modelOf(
     }
   })
   const { size, angle, pitch } = flight
-  return { kind: 'model', flies: 1, x, y, size, angle, pitch, target, faces }
+  return { kind: 'model', x, y, size, angle, pitch, target, faces }
 }
 
 /** Nine numbers in three rows. 1 is 0x4000. */
@@ -158,6 +158,19 @@ const triangles: number[] = []
 const faceOf: number[] = []
 const lightOf: number[] = []
 
+/** The picture shows the end of a tick, so all numbers are cut to whole ones. */
+let exact = false
+const cut = (value: number) => (exact ? Math.trunc(value) : value)
+
+/** Turns the corner in SEEN that begins at `from`. */
+function multiply(matrix: Matrix, from: number): void {
+  const [x, y, z] = [SEEN[from]!, SEEN[from + 1]!, SEEN[from + 2]!]
+  for (let row = 0; row < 3; row++) {
+    const sum = matrix[3 * row]! * x + matrix[3 * row + 1]! * y + matrix[3 * row + 2]! * z
+    SEEN[from + row] = exact ? sum >> 14 : sum / ONE
+  }
+}
+
 export type DrawTriangle = (corners: Float64Array, face: Face, light: number) => void
 
 /** Gives the triangles between two ticks to `draw`, from back to front. */
@@ -168,15 +181,7 @@ export function eachTriangle(
   part: number,
   draw: DrawTriangle
 ): void {
-  const exact = part === 1
-  const cut = (value: number) => (exact ? Math.trunc(value) : value)
-  const multiply = (matrix: Matrix, points: Float64Array, from: number) => {
-    const [x, y, z] = [points[from]!, points[from + 1]!, points[from + 2]!]
-    for (let row = 0; row < 3; row++) {
-      const sum = matrix[3 * row]! * x + matrix[3 * row + 1]! * y + matrix[3 * row + 2]! * z
-      points[from + row] = exact ? sum >> 14 : sum / ONE
-    }
-  }
+  exact = part === 1
   const pitch = turning(before.pitch, now.pitch, part)
   look(game, VIEW, turning(before.angle, now.angle, part), pitch)
   const fullSize = between(before.size, now.size, part)
@@ -194,7 +199,7 @@ export function eachTriangle(
     const distance = between(old.distance, face.distance, part)
     if (distance) {
       // Away from the middle of the model, to the side where the face lies
-      const angle = angleOf(game, SEEN[0]!, -SEEN[2]!) - turning(old.heading, face.heading, part)
+      const angle = angleOf(SEEN[0]!, -SEEN[2]!) - turning(old.heading, face.heading, part)
       const right = sine(game, angle) * distance
       const away = cosine(game, angle) * distance
       for (let k = 0; k < length; k += 3) {
@@ -222,7 +227,7 @@ export function eachTriangle(
         SEEN[k]! -= x
         SEEN[k + 1]! -= y
         SEEN[k + 2]! -= z
-        multiply(TURN, SEEN, k)
+        multiply(TURN, k)
         SEEN[k]! += x
         SEEN[k + 1]! += y
         SEEN[k + 2]! += z
@@ -233,7 +238,7 @@ export function eachTriangle(
     const flies = face.left < WAITS
     let view = VIEW
     if (flies) look(game, (view = OWN), face.heading, pitch)
-    for (let k = 0; k < length; k += 3) multiply(view, SEEN, k)
+    for (let k = 0; k < length; k += 3) multiply(view, k)
     let [x, y, size] = [startX, startY, fullSize]
     if (flies) {
       // It shrinks on its way, and by a tenth when it leaves. The first corner leads
@@ -281,10 +286,6 @@ export function eachTriangle(
   }
 }
 
-/** Only the lower half of the 64 bits it returns is the angle. */
-const angleOf = ({ rules }: Game, x: number, y: number) =>
-  Number(BigInt(rules.call('calc_angle', x, y)) & 0x7ffn)
-
 /** The table of light has 32 steps all around. */
 const step = (angle: number) => ((angle + 32) >> 6) & 31
 
@@ -295,9 +296,10 @@ function lightOn(game: Game): number {
   const [bX, bY, bZ] = [SEEN[6]! - SEEN[0]!, SEEN[7]! - SEEN[1]!, SEEN[8]! - SEEN[2]!]
   const right = Math.trunc(aY * bZ - aZ * bY)
   const away = Math.trunc(aX * bY - bX * aY)
-  const side = angleOf(game, away, -right)
-  const flat = rules.call('isqrt', (Math.imul(away, away) + Math.imul(right, right)) | 0)
-  const up = angleOf(game, bX * aZ - aX * bZ, -flat)
+  const side = angleOf(away, -right)
+  // The original has only 32 bits for the squares
+  const flat = Math.floor(Math.sqrt((Math.imul(away, away) + Math.imul(right, right)) >>> 0))
+  const up = angleOf(bX * aZ - aX * bZ, -flat)
   const sun = rules.bytes[rules.address('sun_light_table') + step(up) * 32 + step(side)]!
   const near = SEEN[2]!
   return Math.min(63, Math.max(0, near >= 400 ? sun - 20 : near < -399 ? sun + 4 : sun))

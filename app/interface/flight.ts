@@ -26,7 +26,7 @@ export class Flight {
 
   show(items: readonly Item[]): void {
     this.before.clear()
-    for (const item of this.items) if (item.flies) this.before.set(item.flies, item)
+    for (const item of this.items) if (item.flies) this.before.set(Math.abs(item.flies), item)
     this.items = items
   }
 

@@ -21,8 +21,9 @@ export function charge(
   const inside = inset(bar, 1)
   const items: Item[] = []
   const fill = (ink: string, wanted: number) => {
-    const width = Math.min(inside.width, wanted)
-    if (width > 0) items.push(area(ink, { ...inside, width }))
+    // Also a bar without length, so the list keeps its length and little is painted again
+    const width = Math.max(0, Math.min(inside.width, wanted))
+    items.push(area(ink, { ...inside, width }))
     return inside.x + width
   }
   let [part, darker] = [Math.trunc(cost / inside.width), 0]

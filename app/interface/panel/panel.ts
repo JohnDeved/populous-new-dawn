@@ -15,7 +15,7 @@ import {
 } from './buttons.ts'
 import { figure, fixedParts, lowerPanel, mark } from './fixed.ts'
 import type { Part } from './parts.ts'
-import { arrival, buildingReward, sparkles, spellReward } from './reward.ts'
+import { arrival, flights } from './reward.ts'
 import { tabParts } from './tabs.ts'
 
 const parts = { ...fixedParts, ...tabParts }
@@ -49,14 +49,14 @@ export function panel(layouts: Places<Layout>): void {
   layouts.add('panel.lower', lower, { instead: ['draw_panel_background'] })
   add(tabParts)
   layouts.add('panel.mark', marked, { instead: ['draw_pulsing_frame'] })
-  const fly = (name: string, layout: Layout, by: string) =>
-    layouts.add(name, (game, screen) => (inMission(game) ? layout(game, screen) : []), {
-      instead: [by],
-    })
-  fly('reward.arrival', arrival, 'step_reward_flights')
-  fly('reward.sparkles', sparkles, 'step_mana_reward_flight')
-  fly('reward.building', buildingReward, 'step_building_reward_flight')
-  fly('reward.spell', spellReward, 'draw_spell_reward')
+  const reward = (name: string, layout: Layout, instead: string[]) =>
+    layouts.add(name, (game, screen) => (inMission(game) ? layout(game, screen) : []), { instead })
+  reward('reward.arrival', arrival, ['step_reward_flights'])
+  reward('reward.flights', flights, [
+    'step_mana_reward_flight',
+    'step_building_reward_flight',
+    'draw_spell_reward',
+  ])
 }
 
 const buttonsOf =
