@@ -299,6 +299,8 @@ class Picture:
         """Put the camera at a map place (0 to 65535), facing an angle (0 to 2047)."""
         self.o.write(place := self.o.allocate(4), struct.pack('<2H', x, y))
         self.call('request_camera_focus', place, angle, 1)
+        # The game fits the drawn land to a new angle when it turns the camera itself
+        self.bits('render_state_flags', 0x80)
 
     def objects(self, kind, model, tribe=None):
         """Addresses of all objects of a class and model."""
