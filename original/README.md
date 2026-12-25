@@ -2,15 +2,16 @@
 
 `names.json` is the one place for names of functions, globals and records in `d3dpoptb.exe`. `docs/` explains each system: how it works and what is easy to miss.
 
-`raw/` holds the rules as converted C, one function per file. That includes the parts of the interface that decide something: what a click or key means, which people a box catches, when a message appears, how the camera moves by itself. What only draws or plays sound is not converted. The functions of the program's start (`init_all`, `init_lang`, `load_game_sprites`, `start_campaign`, `create_campaign_record`) leave out windows, video, fonts, network and files on disk. The code was made once from the decompiled program and is now edited by hand. Clean C++ replaces it file by file, in folders per topic beside it.
+`raw/` holds the rules as converted C, one function per file. That includes the parts of the interface that decide something: what a click or key means, which people a box catches, when a message appears, how the camera moves by itself. What only draws or plays sound is not converted. Some functions of the original take a step and draw it, such as `draw_hud`, `draw_globe` and the reward flights. Here they only take the step. The functions of the program's start (`init_all`, `init_lang`, `load_game_sprites`, `start_campaign`, `create_campaign_record`) leave out windows, video, fonts, network and files on disk. The code was made once from the decompiled program and is now edited by hand. Clean C++ replaces it file by file, in folders per topic beside it.
 
     python original/build.py
     python original/build.py wasm
     python judge/calls.py .tools/game NAME --mission 5
     python judge/swap.py .tools/game --mission 5 --turns 300 --seed 1 --narrow
+    python judge/input.py .tools/game --mission 5 --ticks 300 --seed 1
     python judge/picture.py .tools/game --out help.png --do "mission 1; intro; key f1; frames 3"
 
-The first command compiles everything for the emulator, the second for the browser (see [game](../game/README.md)). `calls.py` repeats real calls of single functions in the original and in ours, and shows how much of each function ran. `swap.py` puts all functions into the running original, plays both games side by side with random orders, and traces a difference to the function that causes it. `browser.py` does the same with the rules in WebAssembly. `picture.py` lets the original draw any situation and lists every sprite, text and triangle batch; `--all FOLDER` makes the reference pictures for the interface.
+The first command compiles everything for the emulator, the second for the browser (see [game](../game/README.md)). `calls.py` repeats real calls of single functions in the original and in ours, and shows how much of each function ran. `swap.py` puts all functions into the running original, plays both games side by side with random orders, and traces a difference to the function that causes it. `browser.py` does the same with the rules in WebAssembly. `input.py` plays random keys, clicks, drags, buttons and menus in both, and compares the interface too, picture by picture. `--opening` starts with the tour of the mission. A normal run hardly reads the encyclopaedia, so after a change there also run it with `--more help=30,script=3 --ticks 700` and a few seeds. `picture.py` lets the original draw any situation and lists every sprite, text and triangle batch; `--all FOLDER` makes the reference pictures for the interface.
 
 ## Where the two may differ
 
@@ -21,6 +22,8 @@ In these places the original uses memory it never set, so its result is chance. 
 | `step_guard_orders` | A guard who joins with an old place number gets a goal from beyond the table of places |
 | `order_forced_attack` | `b` of the order is never set, but `step_attack_order` reads it to group people on the march |
 | `available_fight_slot` | With a wild person in the fight it writes one byte before its array and damages a register of its caller. `select_combat_target` then loses a target |
+
+Keys: the original sorts `default_key_bindings` into lists by key when it starts, and own keys change these lists. Ours reads the table itself, so own keys change its rows. `key_layout` chooses the keyboard: 0x14 American, 6 German, 5 French and so on.
 
 With orders that make no sense, such as leaving a building that is not one, the original can crash in `set_person_occupancy`. Or it takes some other memory for a person, even the background picture of the star map, which we do not load.
 

@@ -39,7 +39,7 @@ undefined1 click_info_panel(int param_1,byte param_2,int param_3)
   bVar17 = false;
   bVar6 = false;
   bVar7 = false;
-  if (DAT_00895fb0 == '\0') {
+  if (entry_pointed == '\0') {
     DAT_00895faf = 0;
     return 0;
   }
@@ -52,11 +52,11 @@ undefined1 click_info_panel(int param_1,byte param_2,int param_3)
     return 1;
   }
   DAT_00895faf = 1;
-  poVar4 = object_by_id[DAT_00895fb3];
+  poVar4 = object_by_id[entry_object];
   switch(poVar4->class) {
   case 1:
     if (param_1 != 0xf1) goto sw_0047b4e3_caseD_3;
-    order = game_state.orders + *(ushort *)(&poVar4->field_0x8b + DAT_00895fb5 * 2);
+    order = game_state.orders + *(ushort *)(&poVar4->field_0x8b + entry_number * 2);
     poVar14 = (T_object *)order_target_object(order);
     if (poVar14 == (T_object *)0x0) {
       cVar8 = order_target_position(order,&frame_8.local_8);
@@ -90,7 +90,7 @@ LAB_0047b5c4:
   case 9:
     if ((poVar4->class == 2) &&
        (iVar9 = find_building_attacker(poVar4,(int)player_tribe), iVar9 != 0)) {
-      poVar14 = object_by_id[DAT_00895fb5];
+      poVar14 = object_by_id[entry_number];
       if (param_1 == 0xf0) {
         bVar1 = poVar14->field_0x7a;
         uVar2 = poVar4->x;
@@ -112,18 +112,18 @@ LAB_0047b5c4:
       }
       goto sw_0047b4e3_caseD_3;
     }
-    if (DAT_00895fb5 < 0) {
+    if (entry_number < 0) {
       if (param_1 != 0xf0) {
         DAT_00895faf = 0;
         goto sw_0047b4e3_caseD_3;
       }
-      if (DAT_00895fb5 != -1) {
-        if ((DAT_00895fb5 == -2) &&
-           (cVar8 = vehicle_unload_ready((T_vehicle *)object_by_id[DAT_00895fb3],'\x01','\x01'),
+      if (entry_number != -1) {
+        if ((entry_number == -2) &&
+           (cVar8 = vehicle_unload_ready((T_vehicle *)object_by_id[entry_object],'\x01','\x01'),
            cVar8 != '\0')) {
           play_sound(0,0x6a,1);
           uVar15 = (uint)(byte)player_tribe;
-          uVar11 = (uint)DAT_00895fb3;
+          uVar11 = (uint)entry_object;
           if (((session_flags & 0x800) == 0) && (temp_tribe_command_buffer[uVar15].command == 0)) {
             temp_tribe_command_buffer[uVar15].command = 0x60;
             temp_tribe_command_buffer[uVar15].arg1 = uVar11;
@@ -149,20 +149,20 @@ LAB_0047b5c4:
     }
     switch(poVar4->class) {
     case 2:
-      uVar15 = (uint)*(short *)(&poVar4->field_0x86 + DAT_00895fb5 * 2);
+      uVar15 = (uint)*(short *)(&poVar4->field_0x86 + entry_number * 2);
       break;
     case 4:
-      uVar15 = (uint)*(ushort *)(&poVar4->field_0x7a + DAT_00895fb5 * 2);
+      uVar15 = (uint)*(ushort *)(&poVar4->field_0x7a + entry_number * 2);
       break;
     case 5:
-      frame_8.local_4 = (int)DAT_00895fb5;
+      frame_8.local_4 = (int)entry_number;
       iVar9 = next_worshipper(poVar4,&frame_8.local_4,player_tribe);
       if (iVar9 != 0) {
         uVar15 = (uint)*(ushort *)(iVar9 + 0x24);
       }
       break;
     case 9:
-      uVar15 = (uint)*(ushort *)(&poVar4->field_0x6a + DAT_00895fb5 * 2);
+      uVar15 = (uint)*(ushort *)(&poVar4->field_0x6a + entry_number * 2);
     }
     if (uVar15 == 0) goto sw_0047b4e3_caseD_3;
     if (param_1 != 0xf0) {
@@ -182,13 +182,13 @@ LAB_0047b5c4:
     }
     else {
       bVar1 = object_by_id[uVar15]->field_0x7a;
-      set_tribe_command(player_tribe,poVar4->class == 5 ? 0x71 : 0x61,(uint)((bVar1 & 0x80) == 0),(uint)DAT_00895fb3);
+      set_tribe_command(player_tribe,poVar4->class == 5 ? 0x71 : 0x61,(uint)((bVar1 & 0x80) == 0),(uint)entry_object);
     }
     play_sound(0,0x6a,1);
   default:
     goto sw_0047b4e3_caseD_3;
   case 10:
-    poVar14 = object_by_id[DAT_00895fb5];
+    poVar14 = object_by_id[entry_number];
     if (param_1 == 0xf0) {
       bVar1 = poVar14->field_0x7a;
       uVar2 = poVar4->x;

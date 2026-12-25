@@ -253,7 +253,7 @@ HFX 712 repeated, frame over it. Opening a tab plays 0x6d. The three panels star
 
 ### 4.8 Reward flight
 
-Numbers are in `drawing.md` (Reward flight). For the interface: open the tab at the start and at the arrival, pulse HFX 1288 to 1293 on the target, one per frame, and call the C at the arrival, because it sets the reward's countdown to 1.
+Numbers are in `drawing.md` (Reward flight). The C steps it (`step_reward_flights`), opens the tabs and gives the reward. The interface only draws what the records say: `spell_reward_flight`, `building_reward_flight` with its pieces, `reward_sparkles` with trails and colours, `reward_light` behind the panel, `arrival_light` and `arrival_picture`. All places count in 640 x 480. `arrival_picture` is the pulse on the target, HFX 1288 to 1293.
 
 ## 5. Message tabs
 

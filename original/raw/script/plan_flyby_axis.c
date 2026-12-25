@@ -1,53 +1,35 @@
 #include "../original.h"
 
 // 0044a070
-/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
-/* Speed up, cruise and brake values of one flyby axis */
-
-void plan_flyby_axis(int param_1,int param_2,float *param_3,float *param_4)
-
+/* Speed up, cruise and brake values of one flyby axis. The original's processor calculates in
+   double precision and rounds only what it stores, which decides the last bit */
+void plan_flyby_axis(int distance, int frames, float *track, float *times)
 {
-  float fVar1;
-  float fVar2;
-  float local_18;
-  float local_14;
-  float local_10;
-  float local_c;
-  float local_4;
-
-  fVar1 = (float)param_2;
-  local_14 = (float)param_2 * _DAT_0058f2fc * _DAT_0058f300;
-  if (local_14 < _DAT_0058f304) {
-    local_14 = 1.0;
+  double all = frames, exact = all * _DAT_0058f2fc * _DAT_0058f300;
+  float brake_time = exact < _DAT_0058f304 ? 1.0 : exact;
+  exact = (double)(distance / frames) / brake_time;
+  float speed_up = exact == _DAT_0058f2e8 ? 1.0 : exact;
+  float before = track[3], brake, cruise = 0, start_time = 0;
+  float extra = (double)before * before / ((double)speed_up * _DAT_0058f308);
+  if ((distance < 0 && extra < (double)distance) || (distance > 0 && (double)distance < extra)) {
+    // Too fast to stop there: brake all the way
+    track[3] = (float)distance / all;
+    exact = track[3] / all;
+    brake = exact == _DAT_0058f2e8 ? 1.0 : exact;
+    brake_time = all;
+    speed_up = 0;
+  } else {
+    exact = brake_time - (double)before / speed_up;
+    start_time = exact;
+    exact = ((double)distance + extra) / (all - exact - brake_time + brake_time);
+    cruise = exact;
+    speed_up = (exact - before) / start_time;
+    brake = (double)cruise / brake_time;
   }
-  local_c = (float)(param_1 / param_2) / local_14;
-  if (local_c == _DAT_0058f2e8) {
-    local_c = 1.0;
-  }
-  fVar2 = (param_3[3] * param_3[3]) / (local_c * _DAT_0058f308);
-  if (((param_1 < 0) && (fVar2 < (float)param_1)) || ((0 < param_1 && ((float)param_1 < fVar2)))) {
-    local_18 = (float)param_1;
-    local_4 = 0.0;
-    local_c = 0.0;
-    local_10 = 0.0;
-    param_3[3] = local_18 / fVar1;
-    local_18 = param_3[3] / fVar1;
-    local_14 = fVar1;
-    if (local_18 == _DAT_0058f2e8) {
-      local_18 = 1.0;
-    }
-  }
-  else {
-    local_4 = -(param_3[3] / local_c) + local_14;
-    local_10 = ((float)param_1 + fVar2) / (((fVar1 - local_4) - local_14) + local_14);
-    local_c = (local_10 - param_3[3]) / local_4;
-    local_18 = local_10 / local_14;
-  }
-  param_3[4] = param_3[3];
-  param_3[2] = local_10;
-  *param_3 = local_c;
-  param_3[1] = local_18;
-  *param_4 = local_4;
-  param_4[1] = fVar1 - local_14;
-  return;
+  track[4] = track[3];
+  track[2] = cruise;
+  track[0] = speed_up;
+  track[1] = brake;
+  times[0] = start_time;
+  times[1] = all - brake_time;
 }

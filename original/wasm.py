@@ -87,7 +87,8 @@ class Compiler:
     def compile(self, source):
         """Compile one file, or take over what the last build made of it."""
         ir, target, notes = (PARTS / f'{source.stem}.{end}' for end in ('ll', 'o', 'json'))
-        if not notes.exists() or notes.stat().st_mtime < max(p.stat().st_mtime for p in (source, HEADER, Path(__file__))):
+        needs = source, HEADER, Path(__file__), *source.parent.glob('*.h')
+        if not notes.exists() or notes.stat().st_mtime < max(p.stat().st_mtime for p in needs):
             notes.write_text(json.dumps(self.translate(source, ir, target)))
         called, valued = json.loads(notes.read_text())
         self.functions |= {n: t for n, t in called.items() if n in self.own or n not in self.functions}
@@ -192,12 +193,12 @@ class Compiler:
                 answer = f'%w.{name}'
             cases.append((self.address[name], name, '\n'.join([*body, f'  ret i32 {answer}'])))
         lines += [
-            'declare void @unknown_function(ptr)',
+            'declare i32 @unknown_function(ptr, i32)',
             f'define i32 @call_address(ptr %f, {", ".join(f"i32 %a{i}" for i in range(ARGUMENTS))}) {{',
             '  %at = ptrtoint ptr %f to i32',
             '  switch i32 %at, label %unknown [' + ' '.join(f'i32 {at}, label %{name}' for at, name, _ in cases) + ']',
             *(body for *_, body in cases),
-            'unknown:\n  call void @unknown_function(ptr %f)\n  ret i32 0\n}']
+            'unknown:\n  %answer = call i32 @unknown_function(ptr %f, i32 %a0)\n  ret i32 %answer\n}']
         (PARTS / 'slots.ll').write_text('\n'.join(lines) + '\n')
         run('clang', *IR, '-o', PARTS / 'slots.o', PARTS / 'slots.ll')
 
