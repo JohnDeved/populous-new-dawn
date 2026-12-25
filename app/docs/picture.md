@@ -139,7 +139,7 @@ Pass 3 and 4 together replace the original's sorting of leaves and fences. The t
 | --- | --- | --- |
 | `corners`: height and light now and one turn ago | 128 x 128, 4 floats | every turn (262 KB) |
 | `cells`: bits for diagonal, footprint, sea, "models follow the ground"; map height | 128 x 128, 4 floats | when cells change |
-| `land`: baked colours | 4096 x 4096 RGBA8, 32 texels per cell (64 MB); 2048 x 2048 in exact mode or as low quality | changed cells |
+| `land`: baked colours | 4096 x 4096 RGBA8, 32 texels per cell (64 MB); 2048 x 2048 as low quality | changed cells |
 | `water` | 256 x 256 RGBA8 | per level |
 
 Practically every device we target allows 4096. If not, use 16 texels per cell.
@@ -470,16 +470,20 @@ Colours are full: land, water, models, sprites, sky and lightning are not rounde
 Two comparisons:
 
 1. **Numbers,** in Node, no browser: our list of sprite rectangles (place, size, order) must be equal; projected model corners within 1/16 to 1 pixel; land corners within 1/16.
-2. **Pixels,** in Chromium: `node judge/look.ts m1 'spell-*'`. It opens the page at 640 x 480 with `exact`, on both backends, and compares everything right of the control panel. Scenes in `-16` get `tile=16`. It prints the numbers and writes ours, theirs and the difference side by side into `work/look`. `--look 'tile=16'` tries any other options.
+2. **Pixels,** in Chromium: `node judge/look.ts m1 'spell-*'`. It opens the page at 640 x 480 with `exact`, on both backends, and compares everything right of the control panel. Scenes in `-16` get `tile=16`. It prints the numbers and writes ours, theirs and the difference side by side into `work/look`. A scene that does not start or does not stand still counts as wrong. `--look 'tile=16'` tries any other options, without judging them.
 
-A pixel's difference is that of its worst colour, 0 to 255.
+A pixel's difference is that of its worst colour, 0 to 255. "Far" is the share of pixels that are off by more than 32: an average over a whole area hides a missing spell.
 
-| Area | The trial | Limit to start with |
+| Area | The trial: average, far | Limits: average, far |
 | --- | --- | --- |
-| Below the horizon (row 195 in the normal view): average difference | mission 5: 0.6, 22: 1.0, 10: 1.7, 1: 4.0 | 2 |
-| Below the horizon: pixels off by more than 32 | 0.12, 0.16, 0.36, 1.61 % | 0.5 % |
-| More than 45 rows above the horizon, mostly sky: average | 2.2, 9.3, 6.2, 7.5 | 3 |
-| WebGPU against WebGL2, below the horizon: pixels off by more than 32 | none | 0.1 % |
+| Land: below the horizon (row 195 in the normal view), and the whole world view | mission 5: 0.6, 0.12 %; 22: 1.0, 0.16 %; 10: 1.7, 0.36 %; 1: 4.0, 1.61 % | 2, 0.5 % |
+| Edge: the 45 rows above the horizon, with hills, buildings and people | not measured | 3, 1 % |
+| Sky: all above | 2.2, 9.3, 6.2, 7.5 | 2, 0.5 % |
+| WebGPU against WebGL2, land | none | far 0.1 % |
+
+The edge has wider limits, because the far land is only a few rows high there and every row holds many texels. Scenes that look right have an average up to 2.9 and up to 0.9 % far, most of them below 0.4 %.
+
+Not yet among the scenes: a coast with waves seen from near, Armageddon, a workshop with staff, an enemy building under attack.
 
 The trial's numbers belong to its own four moments of 1998 colours; `look.ts` gives the same ones for them. The scene with 1.6 % is the one with large sparkles. For it, exact mode needs the halved sprites too. The exact way of halving is not known yet; the average of the covered texels came closest. The rest is edge pixels, chosen differently by another rasteriser, and the Shaman, whose picture is enlarged and filtered.
 
@@ -516,7 +520,7 @@ The pictures of the original are game art. Whether they may lie in the repositor
 
 - Speed on any real graphics card, Safari, Firefox, tablets.
 - In the trial are **not** drawn: ground shadows, halo, swamp, lightning, tornado, debris, construction stages, morphs, overlays, hover, fog, footprints, globe, minimap. Their rules come from drawing.md and the code.
-- The changing views, and presets 2, 3 and 4 as pictures. Their reach was calculated only.
+- The changing views, and presets 2, 3 and 4, against the original. Their pictures exist (`view-*`, `turned-*`, `globe-*`, `world-view`), but their reach was calculated only.
 - Blending, the one tick delay, sharp bilinear, the single sorted list with model faces, uploads of baked tiles.
 - A second output for distance next to our paint depth, shadow maps, and all other options.
 - All of chapter 13.

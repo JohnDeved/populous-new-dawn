@@ -84,10 +84,9 @@ async function start() {
     const { tickPart, turnPart } = standing ? { tickPart: 1, turnPart: 1 } : clock
     const moment: Moment = { dt, tickPart, turnPart, camera: camera.at(tickPart), screen }
     for (const part of parts) part.draw?.(moment)
+    Object.assign(globalThis, { drawn: true })
   }
   requestAnimationFrame(draw)
-  // judge/look.ts waits for the first picture
-  requestAnimationFrame(() => Object.assign(globalThis, { drawn: true }))
 }
 
 if (address.has('viewer')) {
