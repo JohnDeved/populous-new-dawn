@@ -37,7 +37,7 @@ export function views(rules: Rules): Views {
     if (!fields) throw new Error(`The original has no record ${record}`)
     const made = {}
     for (const [offset, type, name] of fields) {
-      const number = type.includes('*') ? NUMBERS.u32 : NUMBERS[type]
+      const number = type.endsWith('*') ? NUMBERS.u32 : NUMBERS[type]
       Object.defineProperty(
         made,
         name,
