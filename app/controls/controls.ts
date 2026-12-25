@@ -3,7 +3,7 @@ import { MENU_OPEN, MOUSE } from '../../game/input.ts'
 import type { Controls, Interface, Moment, Picture } from '../parts.ts'
 import type { CameraMan } from './camera.ts'
 import { BACK, type Drag, FORWARD, LEFT, merge, NO_DRAG, RIGHT } from './hands.ts'
-import { Keys } from './keys.ts'
+import { FIND, Keys } from './keys.ts'
 
 /** Bit of `level_flags_1`: a script, the camera or a message box holds the input. */
 const INPUT_LOCKED = 0x10000000
@@ -259,7 +259,7 @@ export function createControls(
       if (!ctrlKey && !altKey && !keys.types) {
         const spell = SPELL_KEYS[place]
         if (spell) pushExtra(() => take(spell))
-        else if (typed.toLowerCase() === 'f') pushExtra(find)
+        else if (code === FIND) pushExtra(find)
       }
     }
     if (keys.takes(event)) event.preventDefault()

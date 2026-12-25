@@ -126,6 +126,7 @@ def play(steps):
     steps.press('click on a brave', LEFT)
     steps.on(brave(1))
     steps.press('Ctrl, click on another', LEFT, CTRL)
+    steps.press('click on him again', LEFT)
     steps.on(brave(2))
     steps.press('Shift, click on a third', LEFT, SHIFT)
     steps.on(brave(0), (-3000, 1000))

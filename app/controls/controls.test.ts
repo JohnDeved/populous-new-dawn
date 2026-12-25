@@ -7,7 +7,7 @@ import type { CameraMan } from './camera.ts'
 import { createControls } from './controls.ts'
 import { Field, pretendPage } from './pretend.ts'
 
-const [START, END, INSPECTED, NEARER, HIGHER] = [0x99, 0x9a, 0x73, 0x2a, 0x2b]
+const [START, END, INSPECTED, NEARER, HIGHER, HOME] = [0x99, 0x9a, 0x73, 0x2a, 0x2b, 0x96]
 const [LEFT, MIDDLE, RIGHT] = [0, 1, 2]
 const [UP, FORWARD, HELD] = [0xc8, 1, 1000]
 const [LOCKED, OFF_MAP] = [0x10000000, 300]
@@ -54,6 +54,7 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
       },
     },
     list: () => [...LETTERS].map(row),
+    player: { people: 0 },
     point: ({ screen }: { screen: { x: number; y: number } }) => heard.push([screen.x, screen.y]),
     action: (number: number) => heard.push(`action ${number}`),
     key: (code: number, down: boolean) =>
@@ -138,6 +139,10 @@ test('keys go by letter, those that move by place', () => {
   assert.equal(heard('KeyY', 'z'), '2c')
   assert.equal(heard('KeyZ', 'y'), '15')
   assert.equal(heard('BracketRight', '+'), 'd')
+  assert.equal(heard('BracketRight', '*'), 'd')
+  assert.equal(heard('Slash', '_'), 'c')
+  // Swedish
+  assert.equal(heard('Minus', '?'), 'd')
   // Dvorak
   assert.equal(heard('KeyB', 'x'), '2d')
   assert.equal(heard('KeyI', 'c'), '2e')
@@ -148,11 +153,24 @@ test('keys go by letter, those that move by place', () => {
   assert.equal(heard('Digit6', '-'), '7')
   // Greek
   assert.equal(heard('KeyH', 'η'), '23')
+  assert.equal(heard('KeyI', 'ι'), '1f')
+  assert.equal(heard('KeyR', 'ρ'), '20')
+  key('KeyF', 'φ')
+  assert.deepEqual(actions(tick()), [HOME])
+  tick()
+  // Colemak: F lies on the place of E, which turns the camera
+  key('KeyE', 'f')
+  assert.deepEqual(actions(tick()), [])
+  tick()
+  key('KeyF', 't')
+  assert.deepEqual(actions(tick()), [HOME])
+  tick()
   assert.equal(heard('Tab', 'Tab'), undefined)
 
   controls.originalKeys = true
   assert.equal(heard('KeyS', 's'), '1f')
   assert.equal(heard('KeyD', 'd'), '20')
+  assert.equal(heard('KeyS', 'σ'), '1f')
   assert.equal(heard('KeyI', 'i'), '17')
   controls.originalKeys = false
   assert.equal(heard('KeyS', 's'), '50')

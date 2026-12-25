@@ -228,7 +228,7 @@ First match wins. "Ctrl+Alt" always counts like Shift for choosing orders.
 | Left press | vehicle | nothing yet | |
 | Left release | vehicle, no tool, no modifier | select its crew | 0x67 (1, vehicle) |
 | Left release | own vehicle whose first passenger is not selected, Shift | one passenger leaves | 0x60 (vehicle, 0) |
-| Left release | tool 0xf | select only him; Ctrl: add or remove him. Not a person in a vehicle or finished tower | 0x7b (0 or 1, person) |
+| Left release | tool 0xf | select only him, unless he is selected already; Ctrl: add or remove him. Not a person in a vehicle or finished tower | 0x7b (0 or 1, person) |
 | Left release | tool 9 | box, chapter 4.3 | 0x6d, Ctrl 0x79 |
 | Left release | tool 0xc or 0x10 | order; Ctrl: plan one more | 0x57, 0x37 + n |
 | Left release | spell in hand, in reach | cast; Ctrl keeps the spell | 0x51 |
@@ -248,7 +248,7 @@ Seen in the emulator: selecting, Ctrl adding, order to ground, hut, tree, planne
 
 **Before all this,** a button event is offered to: message box, control panel, message tabs, info panels. Exception: while a box is dragged or a person is pressed, the control panel does not take the release.
 
-**Double click:** the original has none. A second click on a selected person selects only him again.
+**Double click:** the original has none. A plain click on a person who is already selected changes nothing: the others stay selected too.
 
 ### 4.2 What a click means as an order: stays converted C
 
@@ -377,8 +377,8 @@ W, A, S, D, Q and E move the camera from the start. What the original has on the
 
 - **For the rules they are the keypad** (8, 2, 4, 6, 7, 9): the same speed, fast with Shift or together with the arrow of the same direction, and they end flights. The arrows always move.
 - **The switch** is `controls.originalKeys`, kept in the browser as `original keys`. If the browser keeps nothing, it lasts until the page closes. With it the six keys are what they were, S and D included. It acts at once. The page of options does not show it yet.
-- **By place or by letter.** Movement, digits, function keys and `.` `\` go by the place on the keyboard. Letters, `+` and `-` go by what the key types, because on a German keyboard Z and `+` lie elsewhere. If the typed letter does nothing, the place decides: on a French keyboard Z lies on the place of W and moves, so the camera place of Z goes to where Z lies on an American one. The same rule serves Greek or Russian keyboards.
-- **Keypad `+` and `-`** are `+` and `-` too. The original wants the row of the digits: there `=` is `+`, because it looks at the key and not at Shift.
+- **By place or by letter.** Movement, digits, function keys and `.` `\` go by the place on the keyboard. Letters, `+` and `-` go by what the key types, because on a German keyboard Z and `+` lie elsewhere. If the typed letter does nothing, the key counts as the letter that an American keyboard has there: on a French one Z lies on the place of W and moves, so the camera place of Z goes to where the American Z lies. The same rule serves Greek or Russian keyboards, also for I, R and F.
+- **Keypad `+` and `-`** are `+` and `-` too. The original wants the row of the digits: there `=` is `+`, because it looks at the key and not at Shift. So the key of `+` stays `+` with Shift, for the game speed, also where it types `*` (German, Spanish, Italian) or `?` (Swedish) then, and `_` is `-`.
 - While a text is typed all keys are letters.
 
 ### 5.2 Extras from `app/README.md`
@@ -481,7 +481,7 @@ Details:
 
 | Comparison | Checks |
 | --- | --- |
-| `python judge/clicks.py .tools/game` | 43 clicks, drags and keys, one by one: select, add, box, orders to ground, hut and tree, planned order, guard, groups, plan placed and removed, Blast near and far, panel, map, statistics. The original and our page get the same, and after each of about 500 ticks all data are the same, orders that wait included. It prints the orders |
+| `python judge/clicks.py .tools/game` | 44 clicks, drags and keys, one by one: select, add, box, orders to ground, hut and tree, planned order, guard, groups, plan placed and removed, Blast near and far, panel, map, statistics. The original and our page get the same, and after each of about 500 ticks all data are the same, orders that wait included. It prints the orders |
 | `python judge/input.py .tools/game --page new` | the same with random hands. `--page original` with the switch of 5.1 |
 | `node --test` | places and order of clicks, keyboards of other countries, lost focus, drags, wheel, edges (`app/controls/controls.test.ts`); keys and drags at 40, 60 and 144 pictures per second through the real rules, against the original's own code (`judge/hands.test.ts`) |
 | `node judge/page-hands.ts` | a real browser with mouse and keyboard: select, box, walk, build, cast, train |
