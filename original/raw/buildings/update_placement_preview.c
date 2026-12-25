@@ -23,16 +23,16 @@ void update_placement_preview(void)
     }
     preview_turn = build_menu_models[(char)preview_menu_entry * 0x12 + 2];
     iVar3 = (char)preview_menu_entry * 0x12;
-    preview_cell = minimap_state_and_cache;
-    if ((minimap_state_and_cache & 0x10000) != 0) {
+    preview_cell = ground_cell;
+    if ((ground_cell & 0x10000) != 0) {
       if (sVar1 != 0x11) {
         apply_plan_to_ground
-                  (minimap_state_and_cache,
+                  (ground_cell,
                    CONCAT22((short)((uint)iVar3 >> 0x10),*(undefined2 *)(build_menu_models + iVar3))
                    ,preview_turn,player_tribe,0);
         return;
       }
-      local_c = minimap_state_and_cache & 0xffff;
+      local_c = ground_cell & 0xffff;
       cVar2 = guard_post_allowed(local_c,0,0);
       if (cVar2 == '\0') {
         session_flags = session_flags | 0x200000;
@@ -42,8 +42,8 @@ void update_placement_preview(void)
         }
       }
       else {
-        bStack_d = (byte)(minimap_state_and_cache >> 8) & 0xfe;
-        frame_8.local_8.x = (((ushort)minimap_state_and_cache & 0xfe) + 1) * 0x100;
+        bStack_d = (byte)(ground_cell >> 8) & 0xfe;
+        frame_8.local_8.x = (((ushort)ground_cell & 0xfe) + 1) * 0x100;
         frame_8.local_8.y = (bStack_d + 1) * 0x100;
         iVar3 = calc_point_height(frame_8.local_8.x,frame_8.local_8.y);
         frame_8.local_8.height = (short)iVar3;
@@ -53,7 +53,7 @@ void update_placement_preview(void)
           guard_post_preview->render_flags = guard_post_preview->render_flags & 0xff7f;
           *(undefined2 *)&guard_post_preview->field_0x70 = 0;
         }
-        local_c = minimap_state_and_cache & 0xffff;
+        local_c = ground_cell & 0xffff;
         cVar2 = guard_post_allowed(local_c,0,0);
         if (cVar2 == '\0') {
           session_flags = session_flags | 0x200000;

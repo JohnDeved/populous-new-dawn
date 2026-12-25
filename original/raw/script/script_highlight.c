@@ -94,7 +94,7 @@ void script_highlight(T_tribe *param_1,T_tribe_spscr *param_2)
     case 0x21:
       uVar6 = 0x15;
     }
-    puVar4 = (uint *)FUN_0044bd80(uVar6);
+    puVar4 = (uint *)spell_button(uVar6);
     uVar6 = 0xffffffff;
     if (puVar4 != (uint *)0x0) {
       uVar6 = *puVar4;

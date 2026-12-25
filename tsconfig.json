@@ -12,7 +12,8 @@
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
-  "include": ["app", "vite.config.ts"]
+  "include": ["app", "game", "judge", "vite.config.ts"]
 }

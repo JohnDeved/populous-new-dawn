@@ -29,19 +29,19 @@ void step_earthquake(T_object *object)
   T_position place;
   undefined4 music [38];
 
-  FUN_0056e070(music);
+  reset_music_settings(music);
   *turns_left = *turns_left + -1;
   if (*turns_left == 0) {
-    FUN_0056e0d0((int)music,DAT_005e4bfc);
-    FUN_0056d200(sound_related,(int)music);
+    set_music_value((int)music,DAT_005e4bfc);
+    set_effect_music(sound_related,(int)music);
     remove_object(object);
     return;
   }
   if ((object->flags4 & 0x10) == 0) {
     random = cosmetic_random * 0x24a1 + 0x24df;
     cosmetic_random = random >> 0xd | random << 0x13;
-    FUN_0056e0f0((int)music,(undefined4 *)(&PTR_DAT_005da060)[cosmetic_random & 3]);
-    FUN_0056d200(sound_related,(int)music);
+    choose_music_section((int)music,(undefined4 *)(&PTR_DAT_005da060)[cosmetic_random & 3]);
+    set_effect_music(sound_related,(int)music);
     play_sound(object,0xad,2);
   }
   phase = *turns_left;

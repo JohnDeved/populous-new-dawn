@@ -196,7 +196,7 @@ void process_terrain_updates(void)
       }
     }
     if (((byte *)land_conditional_array)[n] != 0) {
-      set_landscape_c_4_2(marked_cells[n]);
+      shade_cell(marked_cells[n]);
     }
   }
   for (n = 0; n < (int)level_land_counter_1; n = n + 1) {
