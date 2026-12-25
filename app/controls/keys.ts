@@ -37,6 +37,8 @@ for (const [place, code] of Object.entries({
 for (const place of ['Tab', 'F5']) codes.delete(place)
 
 const codeOf = (place: string) => codes.get(place)!
+/** Flies to the first selected person. The original has nothing on it. */
+export const FIND = codeOf('KeyF')
 
 /**
  * Keys that move the camera besides the arrows, by their place: forward, left, back, right, and
@@ -55,6 +57,8 @@ const LETTERS = new Map([
   ['i', 's'],
   ['r', 'd'],
 ])
+/** What the key of + types with Shift, by its place, where that is not + or =. */
+const SHIFTED_PLUS = new Set(['BracketRight*', 'BracketLeft*', 'Minus?'])
 
 /** Keys that mean something together with Ctrl or Alt. The browser may use all others itself. */
 const WITH_CTRL = new Set(
@@ -110,7 +114,8 @@ export class Keys {
       rows
         .filter(({ events, gate }) => events & BY_LETTER && !(gate & CHEAT))
         .map(({ key }) => String.fromCharCode(key).toLowerCase())
-    )
+        .filter(key => key >= 'a' && key <= 'z')
+    ).add('f')
   }
 
   /** A text is typed. */
@@ -152,20 +157,21 @@ export class Keys {
   }
 
   /**
-   * Movement goes by the place of the key, everything else by its letter, if the letter does
-   * something. Else a French keyboard could not reach Z, which lies on the place of W.
+   * Movement goes by the place of the key, everything else by the letter that it types. If that
+   * does nothing, as on a Russian keyboard, the key counts as the letter that an American one has
+   * there. So a French keyboard reaches Z too, which lies on the place of W.
    */
   private find(place: string, typed: string): number | undefined {
     const { types } = this
     const moves = !types && !this.original
     if (moves && MOVING.has(place)) return MOVING.get(place)
     if (place.startsWith('Digit')) return codes.get(place)
-    if (typed === '+' || typed === '=') return codeOf('Equal')
-    if (typed === '-') return codeOf('Minus')
-    if (!/^[a-z]$/.test(typed)) return codes.get(place)
-    const letter = (moves && LETTERS.get(typed)) || typed
-    return types || this.letters.has(letter)
-      ? codeOf(`Key${letter.toUpperCase()}`)
-      : codes.get(place)
+    if (typed === '+' || typed === '=' || SHIFTED_PLUS.has(place + typed)) return codeOf('Equal')
+    if (typed === '-' || typed === '_') return codeOf('Minus')
+    if (types) return codes.get(/^[a-z]$/.test(typed) ? `Key${typed.toUpperCase()}` : place)
+    const letter = [typed, place.replace('Key', '').toLowerCase()]
+      .map(one => (moves && LETTERS.get(one)) || one)
+      .find(one => this.letters.has(one))
+    return codes.get(letter ? `Key${letter.toUpperCase()}` : place)
   }
 }
