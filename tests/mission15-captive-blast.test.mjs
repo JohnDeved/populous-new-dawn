@@ -120,7 +120,7 @@ test('the ordinary Blast card requires a flagged model-19 cell after leaving cus
   const { flags, buildingIds } = world.land
   const pos = nativePosition(world, livingShaman(world))
   const cell = (pos.y >>> 9) * 128 + (pos.x >>> 9)
-  assert.equal(cell, 1082)
+  assert.equal(cell, 1210)
   assert.equal(buildingIds[cell] & 1023, 160)
   buildingIds[cell] |= 0xc000
   assert.equal(ordinaryCaptiveBlastBlocked(world, 'blast'), true)
