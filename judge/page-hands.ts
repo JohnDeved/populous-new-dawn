@@ -21,10 +21,14 @@ const FOLDER = 'work/hands'
 const [PERSON, BUILDING, PLAN, SPELL] = [1, 2, 9, 11]
 const [BRAVE, FIREWARRIOR, SHAMAN, FIREWARRIOR_CAMP] = [2, 6, 7, 8]
 const BOX_OPEN = 2
+/** Bit of `session_flags`: the building in hand cannot stand there. */
+const BLOCKED = 0x200000
 /** `set_tribe_command`: an order to all who are selected. */
 const ORDER = 0x57
 /** Milliseconds until a brave has walked to the camp and is trained. */
 const TRAINS = 60_000
+/** Units around a person in which a click may still find him once he has moved. */
+const ROOM = 30
 
 mkdirSync(FOLDER, { recursive: true })
 const browser = await chromium.launch({
@@ -56,7 +60,7 @@ function report(good: boolean, what: string, seen: unknown) {
 /** The state after a step, as far as the hands change it. */
 const state = () =>
   page.evaluate(
-    ([person, building, plan, spell]) => {
+    ([person, building, plan, spell, flag]) => {
       const own = { people: 0, buildings: 0, plans: 0, spells: 0 }
       game.each(({ class: kind, tribe, state: phase }) => {
         if (tribe !== game.globals.player_tribe) return
@@ -74,13 +78,13 @@ const state = () =>
         box: globals.message_box_state,
         locked: (globals.level_flags_1 & 0x10000000) !== 0,
         paused: (globals.session_flags & 2) !== 0,
-        blocked: (globals.session_flags & 0x200000) !== 0,
+        blocked: (globals.session_flags & flag) !== 0,
         x: player.camera_x,
         y: player.camera_y,
         angle: player.camera_angle,
       }
     },
-    [PERSON, BUILDING, PLAN, SPELL] as const
+    [PERSON, BUILDING, PLAN, SPELL, BLOCKED] as const
   )
 type State = Awaited<ReturnType<typeof state>>
 
@@ -171,9 +175,41 @@ const boxButton = () =>
     return { x: (middle(0) + aside) * unit, y: middle(4) * unit }
   })
 
+/** Keep what the orders of clicks are about: the id of a thing, or 0 for the ground. */
+const listen = () =>
+  page.evaluate(first => {
+    const orders: number[] = []
+    game.mod().hook('set_tribe_command', {
+      before({ args: [, command, order] }) {
+        if (command === first) orders.push(order! >>> 16)
+      },
+    })
+    Object.assign(globalThis, { orders })
+  }, ORDER)
+const orders = () => page.evaluate(() => Reflect.get(globalThis, 'orders') as number[])
+
+/** Click until the selected people have the right order. Somebody may walk under the pointer. */
+async function send(
+  what: string,
+  where: () => Promise<Spot | undefined>,
+  right: (order: number) => boolean
+) {
+  const before = (await orders()).length
+  let given: number[] = []
+  for (let i = 0; i < 3 && !given.some(right); i++) {
+    await click(await where())
+    for (let waits = 0; waits < 20 && !given.some(right); waits++) {
+      await wait(50)
+      given = (await orders()).slice(before)
+    }
+  }
+  report(given.some(right), what, given)
+}
+
 async function open(mission: number) {
   await page.goto(`${process.env.PAGE ?? 'http://localhost:5173/'}?mission=${mission}&state`)
   await page.waitForFunction(() => 'drawn' in globalThis, undefined, { timeout: 60_000 })
+  await listen()
   // Boxes and tours at the start
   for (let i = 0; i < 40; i++) {
     const now = await until(({ box, locked }) => box === BOX_OPEN || !locked, 5)
@@ -188,36 +224,61 @@ async function open(mission: number) {
 
 /** A place on the screen with nothing but ground, towards the middle. */
 const openGround = () =>
-  page.evaluate(() => {
+  page.evaluate(room => {
+    const people: Spot[] = []
+    game.each(person => {
+      const foot = picture.project(person.x, person.y, person.height)
+      if (foot) people.push({ x: foot.x, y: foot.y - 8 })
+    }, 1)
     const unit = Math.min(innerWidth / 640, innerHeight / 480)
     const [middleX, middleY] = [innerWidth / unit / 2 + 50, innerHeight / unit / 2]
     for (let i = 4; i < 200; i++) {
       const [x, y] = [middleX + i * Math.cos(i) * 1.2, middleY + i * Math.sin(i)]
+      if (people.some(one => Math.hypot(one.x - x, one.y - y) < room)) continue
       const { ground, person, thing } = picture.pick(x, y)
       if (ground && !person && !thing) return { x: x * unit, y: y * unit }
     }
     return undefined
-  })
+  }, ROOM)
 
-/** Move what is in hand over the ground around the camera until it can stand there. */
+/**
+ * Move the building in hand to the nearest place where it can stand. The first island has few of
+ * them, and not in every view.
+ */
 async function freeGround() {
-  for (let i = 8; i < 400; i++) {
-    const at = await page.evaluate(number => {
-      const { camera_x, camera_y } = game.player
-      const far = 512 * Math.sqrt(number) * 0.8
-      const [x, y] = [
-        camera_x + far * Math.cos(2.4 * number),
-        camera_y + far * Math.sin(2.4 * number),
-      ]
+  const cells = await page.evaluate(
+    ([blocked, far]) => {
+      const { globals, rules, player } = game
+      const entry = rules.address('build_menu_models') + 18 * globals.preview_menu_entry
+      const [model, turn] = [rules.data.getInt16(entry, true), rules.bytes[entry + 2]!]
+      const found: { x: number; y: number; way: number }[] = []
+      for (let i = -far; i <= far; i++) {
+        for (let j = -far; j <= far; j++) {
+          const x = ((player.camera_x + 512 * i) & 0xfe00) + 256
+          const y = ((player.camera_y + 512 * j) & 0xfe00) + 256
+          const plan = [0x10000 | y | (x >> 8), model, turn, globals.player_tribe] as const
+          globals.session_flags &= ~blocked
+          rules.call('apply_plan_to_ground', ...plan, 0)
+          if (!(globals.session_flags & blocked)) found.push({ x, y, way: Math.hypot(i, j) })
+          rules.call('apply_plan_to_ground', ...plan, 1)
+        }
+      }
+      return found.toSorted((one, other) => one.way - other.way)
+    },
+    [BLOCKED, 16] as const
+  )
+  for (const cell of cells) {
+    await look(cell)
+    const at = await page.evaluate(({ x, y }) => {
       const place = picture.project(x, y, game.rules.call('calc_point_height', x, y))
       const unit = Math.min(innerWidth / 640, innerHeight / 480)
-      if (!place || place.x < 110 || !picture.pick(place.x, place.y).ground) return undefined
-      return { x: place.x * unit, y: place.y * unit }
-    }, i)
+      return place && { x: place.x * unit, y: place.y * unit }
+    }, cell)
     if (!at) continue
     await mouse.move(at.x, at.y)
-    await wait(150)
-    if (!(await state()).blocked) return at
+    // The rules look at the place once the pointer is there
+    const { turn } = await state()
+    if (!(await until(now => now.turn > turn + 2)).blocked) return at
   }
   return undefined
 }
@@ -265,8 +326,7 @@ async function missionOne() {
   const boxed = await step('a box around them', now => now.selected > 2)
 
   const before = await places()
-  const goal = await openGround()
-  await click(goal)
+  await send('they are sent there', openGround, order => order === 0)
   await wait(3000)
   const after = await places()
   const moved = Object.keys(before).filter(id => before[id] !== after[id]).length
@@ -284,7 +344,11 @@ async function missionOne() {
     now => now.plans === first.plans + 1 && now.tool === SELECTED
   )
   // People still are selected: they build it
-  await click(spot)
+  await send(
+    'they are sent to the plan',
+    async () => spot,
+    order => order > 0
+  )
   await keyboard.down('Shift')
   for (let i = 0; i < 4; i++) await keyboard.press('Equal')
   await keyboard.up('Shift')
@@ -307,28 +371,21 @@ async function missionOne() {
   await photo('blast')
   await step('nothing in hand', now => now.tool === NOTHING)
 
-  let now = await state()
+  await rest()
+  const start = await state()
   await keyboard.down('KeyW')
-  await wait(700)
+  await step('W moves', now => way(start, now).some(Boolean))
   await keyboard.up('KeyW')
-  await wait(500)
-  let then = await state()
-  report(then.x !== now.x || then.y !== now.y, 'W moves', way(now, then))
-  now = then
   await keyboard.down('KeyE')
-  await wait(500)
+  await step('E turns', now => now.angle !== start.angle)
   await keyboard.up('KeyE')
-  await wait(300)
-  then = await state()
-  report(then.angle !== now.angle, 'E turns', [now.angle, then.angle])
-  now = then
+  await rest()
+  const now = await state()
   await mouse.move(size.width / 2, size.height / 3)
   await mouse.down({ button: 'middle' })
   await mouse.move(size.width / 2 + 60, size.height / 3 + 20, { steps: 6 })
   await mouse.up({ button: 'middle' })
-  await wait(300)
-  then = await state()
-  report(then.x !== now.x || then.y !== now.y, 'the middle button moves', way(now, then))
+  await step('the middle button moves', then => way(now, then).some(Boolean))
 }
 
 /** Ids of the player's own objects of a kind. */
@@ -344,17 +401,21 @@ const own = (kind: number, model: number) =>
     },
     [kind, model] as const
   )
-/** The camera to an object, once nothing else moves it, and until it rests there. */
-async function look(id: number) {
+/** The camera to a place on the map, once nothing else moves it, and until it rests there. */
+async function look(place: Spot) {
   await rest()
-  await page.evaluate(number => {
+  await page.evaluate(({ x, y }) => {
     const { player } = game
-    const { x, y } = game.object(number)!
     player.camera_x = x
     player.camera_y = y
-  }, id)
+  }, place)
   await rest()
 }
+const spotOf = (id: number) =>
+  page.evaluate(number => {
+    const { x, y } = game.object(number)!
+    return { x, y }
+  }, id)
 /** Wait until the camera stands still. */
 async function rest() {
   let before = await state()
@@ -378,19 +439,6 @@ const placeOf = (thing: number) =>
     }
     return undefined
   }, thing)
-/** The orders that clicks give, from now on. */
-const listen = () =>
-  page.evaluate(first => {
-    const orders: number[] = []
-    game.mod().hook('set_tribe_command', {
-      before({ args: [, command, order] }) {
-        // The upper half is the thing that the order is about
-        if (command === first) orders.push(order! >>> 16)
-      },
-    })
-    Object.assign(globalThis, { orders })
-  }, ORDER)
-const orders = () => page.evaluate(() => Reflect.get(globalThis, 'orders') as number[])
 
 /** A mission in which the player has a camp and braves from the start. */
 async function training() {
@@ -401,20 +449,16 @@ async function training() {
   const braves = await own(PERSON, BRAVE)
   await select('a brave selected', 1, async () => {
     const id = braves.pop()!
-    await look(id)
+    await look(await spotOf(id))
     return (await shown(BRAVE)).find(one => one.id === id)
   })
-  await look(camp!)
+  await look(await spotOf(camp!))
   await photo('camp')
-  await listen()
-  // Somebody may walk through the picture just then
-  let given: number[] = []
-  for (let i = 0; i < 3 && given.at(-1) !== camp; i++) {
-    await click(await placeOf(camp!))
-    await wait(300)
-    given = await orders()
-  }
-  report(given.at(-1) === camp, 'he is sent to the camp', { given, camp })
+  await send(
+    'he is sent to the camp',
+    () => placeOf(camp!),
+    order => order === camp
+  )
   let now = before
   for (const end = Date.now() + TRAINS; now === before && Date.now() < end;) {
     await wait(200)
