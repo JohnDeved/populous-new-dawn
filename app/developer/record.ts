@@ -26,6 +26,8 @@ export class Recorder {
   private readonly game: Game
   private readonly land: boolean
   private recording: Recording | undefined
+  /** Another mission has begun. */
+  private over = false
   private now: Moment = { tick: 0 }
   /** What a tick is in which nothing changes. */
   private rest = ''
@@ -42,7 +44,7 @@ export class Recorder {
     this.game = game
     this.land = land
     const { rules } = game
-    const { point, key, mouse, pressButton, order, action, pressBoxButton, tick } = game
+    const { point, key, mouse, pressButton, order, action, pressBoxButton, tick, restore } = game
     const { call } = rules
     game.point = pointed => this.note(['point', pointed], () => point.call(game, pointed))
     game.key = (code, down) =>
@@ -68,8 +70,19 @@ export class Recorder {
       })
       this.finish(Boolean(given.turn))
     }
+    game.restore = image => {
+      this.stop()
+      restore.call(game, image)
+    }
 
     const mod = game.mod()
+    // A start in either way, and Restart Level
+    for (const name of [
+      'start_single_level',
+      'start_campaign_level',
+      'init_level_from_campaign',
+    ] as const)
+      mod.hook(name, { before: () => this.stop() })
     const before = { x: 0, y: 0, angle: 0 }
     mod.hook('step_camera_input', {
       before() {
@@ -120,10 +133,20 @@ export class Recorder {
     ).join('')
   }
 
-  /** The game so far. */
+  /** The recorded game ends here. */
+  private stop(): void {
+    if (this.over) return
+    this.recording = this.result
+    this.over = this.recording !== undefined
+  }
+
+  /**
+   * The game so far. If something has reached the rules since the last tick, the sum at the end is
+   * missing: the recording ends with that tick.
+   */
   get result(): Recording | undefined {
-    const { recording, game } = this
-    if (!recording) return undefined
+    const { recording, game, now, over } = this
+    if (!recording || over || now.before?.some(step => !isPoint(step))) return recording
     const sums = recording.sums.filter(([ticks]) => ticks < recording.ticks)
     return { ...recording, sums: [...sums, [recording.ticks, checksum(game)]] }
   }
@@ -168,7 +191,7 @@ export class Recorder {
   private finish(turn: boolean): void {
     const { now, recording } = this
     this.now = { tick: now.tick + 1 }
-    if (!recording) return
+    if (!recording || this.over) return
     recording.ticks++
     this.sinceTurn++
     const { before = [], during = [], hands, flights } = now
@@ -218,9 +241,8 @@ export function createRecorder(game: Game): Part {
   return {
     // The camera stands in the rules only with the first picture, so this comes before any tick
     mission() {
-      // Another mission begins with traces of this one, and a recording does not hold them
-      if (recorder.result) button.remove()
-      else recorder.start()
+      // Another mission begins with traces of the first one, and a recording does not hold them
+      if (!recorder.result) recorder.start()
     },
   }
 }

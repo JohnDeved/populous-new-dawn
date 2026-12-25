@@ -7,6 +7,9 @@ import { CameraMan } from '../app/controls/camera.ts'
 import { Recorder } from '../app/developer/record.ts'
 import { checksum, pack, Playback, type Recording } from '../app/developer/recording.ts'
 
+/** An action of the original: remember the place of the camera. */
+const KEEP_PLACE = 0x20
+
 const skip = !isBuilt() || !isPacked()
 
 test('a recorded game plays again, and a missing key is noticed', { skip }, async () => {
@@ -39,4 +42,18 @@ test('a recorded game plays again, and a missing key is noticed', { skip }, asyn
   )
   clicks!.during = []
   assert.notEqual(await play(), sum)
+
+  // What comes after the last tick is not in the file, so the sum at the end is not either
+  const { ticks } = recording
+  assert.equal(recorder.result!.sums.at(-1)![0], ticks)
+  game.action(KEEP_PLACE)
+  assert.ok(recorder.result!.sums.at(-1)![0] < ticks)
+  person.wait(10)
+
+  // Another start ends the recording and keeps it
+  const before = await pack(recorder.result!)
+  game.start(9, 'campaign')
+  person.wait(10)
+  assert.equal(recorder.result!.ticks, ticks + 10)
+  assert.deepEqual(await pack(recorder.result!), before)
 })
