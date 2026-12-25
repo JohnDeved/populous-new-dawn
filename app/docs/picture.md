@@ -480,10 +480,11 @@ The developer menu's speed test shows: time of rules, picture CPU, picture GPU (
 
 **Reference:** `cap.py` and `cap2.py` start a mission in the emulator, hold the camera at a place, leave out the interface, and save the picture, the list of draw calls and the memory at the start of drawing. About 10 to 40 seconds per scene. Our picture is made from **the same memory**, so nothing needs to be equal by luck. The emulated card has 16-bit textures. Its option for 32-bit pictures is broken and must not be used.
 
-Two comparisons:
+Three comparisons:
 
 1. **Numbers,** in Node, no browser, `node judge/people.ts` and `node judge/models.ts`: our list of sprite rectangles (place, size, order) must be equal; projected model corners within 0.4 pixels, with the same light and tile, and models, people and land painted in the same order wherever they overlap; land corners within 1/16.
-2. **Pixels,** in Chromium, exact mode, 540 x 480 beside the control panel.
+2. **Steps,** `python judge/drawn.py`: splashes, dust, morphs and the wobble after a blast, which the original makes while it draws. The state of the game after it must be the same byte by byte.
+3. **Pixels,** in Chromium, exact mode, 540 x 480 beside the control panel.
 
 **Land, water and sky alone** [T]: the original drew 37 scenes without objects and interface, and sky and water in full colours. These are the starts of all 25 missions, the near and high views, four pictures while the view changes, another angle, and the trial's four places.
 
@@ -496,29 +497,15 @@ Two comparisons:
 
 What is left are footprints, single pixels on the edges of triangles, and the fine places of texture, which the original's card takes from corners cut to 1/16 pixel.
 
-**With models and people** [T]: the whole view below row 195, exact mode, WebGPU, against the references in full colours. The limits are the same, 2.0 and 0.5 %.
+**With models, people and effects** [T]: `judge/look.ts` on the 42 scenes of spells, fights, falling buildings and the open Vault, on both backends, with the shadows of `shadows.ts`. All are within the limits, and WebGPU and WebGL2 give the same numbers. The largest are:
 
-| Scene | Average difference | Off by more than 32 |
+| Area | Average difference | Off by more than 32 |
 | --- | ---: | ---: |
-| m1 | 0.67 | 0.08 % |
-| m10 | 0.66 | 0.17 % |
-| m15 | 0.30 | 0.01 % |
-| training | 0.38 | 0.04 % |
-| worship | 0.69 | 0.09 % |
-| build-site | 0.87 | 0.20 % |
-| panel-boat | 0.44 | 0.04 % |
-| three-enemies | 0.68 | 0.04 % |
-| fight-big | 0.46 | 0.08 % |
-| fight-big-near | 1.03 | 0.49 % |
-| spell-bloodlust | 0.61 | 0.33 % |
-| spell-shield | 0.61 | 0.32 % |
-| spell-angel | 0.70 | 0.23 % |
-| view-near | 0.73 | 0.38 % |
-| stage-1, stage-2 (without their debris) | 0.65, 0.57 | 0.36, 0.24 % |
+| Land, from the horizon down | 1.40, `spell-earthquake-late` | 0.43 %, the same |
+| 45 rows above the horizon | 1.64, `spell-ghosts` | 0.77 %, `spell-volcano-lava` |
+| Sky above them | 1.01, `fight-big-near` | 0.32 %, the same |
 
-Over the limit are scenes with things that are not drawn yet: `spell-swarm` (1.21 %, insects; the original also lacks land at the left there) and `spell-volcano` (5.2 %, flying debris).
-
-The address needs `&part=`: how far the original was on the way to its last turn, `moment.turnPart` in `judge/scene.ts`. Without it walking people stand elsewhere. WebGPU and WebGL2 differ by more than 32 in 19 to 207 pixels of a scene, at most 0.08 %. The rest is enlarged people, whose pictures the original filters differently, and single pixels at edges.
+`look.ts` gives the address `&part=`: how far the original was on the way to its last turn, `turnPartOf` in `judge/scene.ts`. Without it walking people stand elsewhere. What is left are single pixels at edges, and the outlines of people in near views.
 
 The trial's numbers for the starts of missions 1, 5, 10 and 22:
 
@@ -527,7 +514,7 @@ The trial's numbers for the starts of missions 1, 5, 10 and 22:
 | Below row 195: average difference | mission 5: 0.6, 22: 1.0, 10: 1.7, 1: 4.0 | 2.0 |
 | Below row 195: pixels off by more than 32 | 0.12, 0.16, 0.36, 1.61 % | 0.5 % |
 
-The scene with 1.6 % is the one with large sparkles. For it, exact mode needs the halved sprites too. The exact way of halving is not known yet; the average of the covered texels came closest. The rest is edge pixels, chosen differently by another rasteriser, and the Shaman, whose picture is enlarged and filtered.
+The scene with 1.6 % is the one with large sparkles. Exact mode has the halved sprites now.
 
 Chromium needs `--enable-features=Vulkan --use-vulkan=swiftshader --use-webgpu-adapter=swiftshader` for WebGPU without a graphics card. Without them everything WebGPU draws stays black.
 
