@@ -90,7 +90,8 @@ class Surface:
         """Raw values and their colours from 0 to 1, kept until the surface changes."""
         if self.decoded[0] != (now := (self.version, id(self.card.palette))):
             raw = self.pixels()
-            self.decoded = now, (raw, colours(raw, self.kind, self.card.palette))
+            full = self.card.full.get(raw.tobytes())
+            self.decoded = now, (raw, colours(raw, self.kind, self.card.palette) if full is None else full)
         return self.decoded[1]
 
 
@@ -131,6 +132,7 @@ class Display:
         self.o = o
         self.objects, self.tables, self.states, self.log = {}, {}, {}, []
         self.recording, self.shown, self.palette, self.pointer = False, None, None, True
+        self.full = {}  # rounded pixels of a picture and its real colours
         self.on_create = lambda surface: None
         for name, methods in INTERFACES.items():
             methods = re.findall(r'([A-Z]\w*?)(\d)(?=\s|$)', methods)
@@ -157,6 +159,18 @@ class Display:
         for table, numbers in (plain, range(256)), (mixed_table, mixed), (white, [WHITE] * 256):
             alpha = np.frombuffer(self.o.read(table, 1024), '<u4') & 0xF000
             self.o.write(table, (np.array(numbers, '<u4') | NUMBERED['4444'][1] | alpha).tobytes())
+
+    def keep_colours(self, source, rounded):
+        """The game copied a picture of 24 or 32 bits into one of 16. Both are given by the address
+        of their record: pixels, width, height, bytes per row, masks, bits."""
+        def pixels(at):
+            memory, width, height, pitch, *_, bits = struct.unpack('<9I', self.o.read(at, 36))
+            rows = np.frombuffer(self.o.read(memory, pitch * height), np.uint8).reshape(height, pitch)
+            return rows[:, :width * bits // 8].reshape(height, width, -1)
+        full = pixels(source)[..., [2, 1, 0, 3][:self.o.u32(source + 32) // 8]] / np.float32(255)
+        if full.shape[2] == 3:
+            full = np.dstack([full, np.ones(full.shape[:2], np.float32)])
+        self.full[pixels(rounded).tobytes()] = full
 
     # Objects -----------------------------------------------------------------
     def _new(self, name, value=None):
