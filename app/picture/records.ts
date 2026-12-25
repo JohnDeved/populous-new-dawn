@@ -14,6 +14,7 @@ import {
   TILES,
   TRIBE_TILE,
 } from './banks.ts'
+import { BIT, type Ground } from './ground.ts'
 import { FROM_BELOW, MODEL, STAGED, type Things } from './objects.ts'
 import type { Sorted } from './sorted.ts'
 import type { Stage } from './stage.ts'
@@ -55,9 +56,6 @@ const MORPH = { size: 0x170, parts: 4, lengths: 0x58, prepared: 0xa8, part: 10 }
 export const DIRECTION = Math.PI / 16
 /** Depth that the original adds to that of each corner on the ground. */
 const MIDDLE = 0x7000
-
-/** Bits of a cell: cut the other way, and models follow the ground here. */
-const [CROSSED, FOLLOWED] = [1, 0x20000]
 
 /** Light of a model under the pointer: white, or grey 0xc8. */
 const [WHITE, GREY] = [32, 25]
@@ -241,21 +239,18 @@ export class Points {
   middleY = 0
   base = 0
   angle = 0
-  private readonly game: Game
   private readonly banks: Banks
   private readonly exact: boolean
-  /** Address of the cells of the map. */
-  private readonly cells: number
+  private readonly ground: Ground
   private data!: Float32Array
   private at = 0
   private sin = 0
   private cos = 0
 
-  constructor({ game, banks, exact }: Pick<Stage, 'game' | 'banks' | 'exact'>) {
-    this.game = game
+  constructor({ banks, exact, ground }: Pick<Stage, 'banks' | 'exact' | 'ground'>) {
     this.banks = banks
     this.exact = exact
-    this.cells = game.state.cells
+    this.ground = ground
   }
 
   /** Choose a record. */
@@ -302,26 +297,22 @@ export class Points {
     this.x = this.middleX + 2 * this.whole(x)
     this.y = this.middleY + 2 * this.whole(z)
     let { base } = this
-    if (data[at + 16]! & FOLLOW)
-      base = followed(this.game.rules.data, this.cells, this.x, this.y, base)
+    if (data[at + 16]! & FOLLOW) base = followed(this.ground, this.x, this.y, base)
     this.height = this.whole(y) + (exact ? Math.floor(base) : base)
   }
 }
 
 /** Height of the ground at a place of the map, or `other` where models do not follow it. */
-function followed(data: DataView, cells: number, x: number, y: number, other: number): number {
+function followed(ground: Ground, x: number, y: number, other: number): number {
   const column = Math.floor(x / 512)
   const row = Math.floor(y / 512)
-  const cell = (across: number, down: number) =>
-    cells + 16 * (((row + down) & 127) * 128 + ((column + across) & 127))
-  const height = (across: number, down: number) => data.getInt16(cell(across, down) + 4, true)
-  const flags = data.getUint32(cell(0, 0), true)
-  if (!(flags & FOLLOWED)) return other
+  const bits = ground.bitsAt(column, row)
+  if (!(bits & BIT.followed)) return other
   const u = x / 512 - column
   const v = y / 512 - row
-  const [here, across] = [height(0, 0), height(1, 1)]
-  const [right, below] = [height(1, 0), height(0, 1)]
-  if (flags & CROSSED) {
+  const [here, across] = [ground.level(column, row), ground.level(column + 1, row + 1)]
+  const [right, below] = [ground.level(column + 1, row), ground.level(column, row + 1)]
+  if (bits & BIT.crossed) {
     return u + v < 1
       ? here + (right - here) * u + (below - here) * v
       : across + (below - across) * (1 - u) + (right - across) * (1 - v)
@@ -353,7 +344,7 @@ export class Triangles {
 
   /** `flat` has a view for models on the interface: they have light from one side only. */
   constructor(
-    stage: Pick<Stage, 'game' | 'banks' | 'view' | 'exact'>,
+    stage: Pick<Stage, 'game' | 'banks' | 'view' | 'exact' | 'ground'>,
     flat?: Pick<View, 'locate' | 'found'>
   ) {
     this.banks = stage.banks
