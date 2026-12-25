@@ -6,77 +6,71 @@
 void update_timber_availability(T_timber_search *search)
 
 {
-  byte bVar1;
-  ushort uVar2;
-  T_object *poVar3;
-  bool bVar4;
-  bool bVar5;
-  char cVar6;
-  ushort *puVar7;
-  uint uVar8;
-  ushort local_10;
-  undefined2 local_e;
-  T_timber_candidate *local_c;
-  ushort local_8 [4];
+  T_timber_candidate *candidate;
+  T_object *object;
+  ushort cells [4];
+  ushort entrance_block;
+  ushort cell;
+  byte x;
+  byte y;
+  uint index;
+  bool visible;
+  bool outside;
+  int i;
 
-  bVar1 = search->flags;
-  search->flags = bVar1 & 0xef;
-  local_c = search->first;
-  search->flags = bVar1 & 0xcf;
-  local_10 = search->cell & 0xfcfc;
-  if (local_c == (T_timber_candidate *)0x0) {
+  search->flags = search->flags & 0xcf;
+  candidate = search->first;
+  entrance_block = search->cell & 0xfcfc;
+  if (candidate == (T_timber_candidate *)0x0) {
     return;
   }
   do {
-    if ((local_c->flags & 4) == 0) {
+    if ((candidate->flags & 4) == 0) {
       search->flags = search->flags | 0x10;
-      local_8[0] = local_c->cell;
-      if (local_8[0] != local_10) {
+      cell = candidate->cell;
+      if (cell != entrance_block) {
         search->flags = search->flags | 0x20;
         return;
       }
-      PART(local_e,1,1) = (char)(local_8[0] >> 8);
-      cVar6 = PART(local_e,1,1);
-      PART(local_e,1,1) = PART(local_e,1,1) + '\x02';
-      PART(local_e,0,1) = (char)local_8[0];
-      local_8[1] = local_e;
-      bVar5 = false;
-      PART(local_e,0,1) = (char)local_e + '\x02';
-      local_8[2] = local_e;
-      local_e = CONCAT11(cVar6,(char)local_e);
-      local_8[3] = local_e;
-      puVar7 = local_8;
+      x = (byte)cell;
+      y = (byte)(cell >> 8);
+      cells[0] = cell;
+      cells[1] = CONCAT11(y + 2,x);
+      cells[2] = CONCAT11(y + 2,x + 2);
+      cells[3] = CONCAT11(y,x + 2);
+      outside = false;
+      i = 0;
       do {
-        if (bVar5) goto LAB_00495507;
-        uVar2 = *puVar7;
-        if (uVar2 != search->cell) {
-          uVar8 = (uVar2 & 0xfe) * 2 | uVar2 & 0xfe00;
-          bVar4 = true;
+        if (outside) goto wood_outside;
+        cell = cells[i];
+        if (cell != search->cell) {
+          index = (cell & 0xfe) * 2 | cell & 0xfe00;
+          visible = true;
           if ((((((byte)session_flags & 8) == 0) && (search->tribe == player_tribe)) &&
-              ((level_flags & 4) != 0)) && (((&game_state.cells[0].flags)[uVar8] & 8) == 0)) {
-            bVar4 = false;
+              ((level_flags & 4) != 0)) && (((&game_state.cells[0].flags)[index] & 8) == 0)) {
+            visible = false;
           }
-          if (bVar4) {
-            poVar3 = object_by_id[(short)(&game_state.cells[0].first_object)[uVar8 * 2]];
-            while ((poVar3 != (T_object *)0x0 && (!bVar5))) {
-              if ((poVar3->class == 5) && ((unit_type_array_scenery[poVar3->model].flags & 4) != 0))
+          if (visible) {
+            object = object_by_id[(short)(&game_state.cells[0].first_object)[index * 2]];
+            while ((object != (T_object *)0x0 && (!outside))) {
+              if ((object->class == 5) && ((unit_type_array_scenery[object->model].flags & 4) != 0))
               {
-                bVar5 = true;
+                outside = true;
               }
-              poVar3 = object_by_id[poVar3->cell_next];
+              object = object_by_id[object->cell_next];
             }
           }
         }
-        puVar7 = puVar7 + 1;
-      } while (puVar7 < &stack0x00000000);
-      if (bVar5) {
-LAB_00495507:
+        i = i + 1;
+      } while (i < 4);
+      if (outside) {
+wood_outside:
         search->flags = search->flags | 0x20;
         return;
       }
     }
-    local_c = local_c->next;
-    if (local_c == (T_timber_candidate *)0x0) {
+    candidate = candidate->next;
+    if (candidate == (T_timber_candidate *)0x0) {
       return;
     }
   } while( true );
