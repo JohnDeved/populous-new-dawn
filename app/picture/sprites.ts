@@ -9,7 +9,7 @@ import { bucketOf, STEP, type View } from './view.ts'
 /** Depth of a sprite's anchor becomes a bucket with this. It stands before its own ground. */
 const BIAS = -300
 /** Opacity of shadows and ghosts. */
-const GHOST = 85 / 255
+export const GHOST = 85 / 255
 /** `sprite` that means: nothing. */
 const NOTHING = 0x650
 /** This one stands lower. */
@@ -17,7 +17,7 @@ const SUNK = 0x518
 /** Values of `palette`: up to here the normal palette, from there on not drawn. */
 const [NORMAL, NEVER] = [-16, 16]
 /** `level_flags_1`: sprites grow and shrink with the camera. */
-const SCALED = 0x380
+export const SCALED = 0x380
 /** Size steps to a pixel, if we do not have to round like the original. */
 const FINE = 64
 /** `View` moves exact pictures by this, but not the original its sprites. */
@@ -48,6 +48,7 @@ export class Sprites {
   private readonly sorted: Sorted
   private readonly at
   private readonly type
+  private readonly preset
   /** Of the sprite that is being drawn. */
   private bucket = 0
   private camera!: Camera
@@ -65,6 +66,7 @@ export class Sprites {
     this.sorted = sorted
     this.at = { ...offsets(game, 'object'), ...offsets(game, 'person') }
     this.type = offsets(game, 'draw_type')
+    this.preset = game.view('vconfig_struct', game.rules.address('current_view'))
   }
 
   draw({ camera, screen, turnPart }: Moment): void {
@@ -72,8 +74,8 @@ export class Sprites {
     const { data } = game.rules
     this.camera = camera
     this.scaled = (game.globals.level_flags_1 & SCALED) !== 0
-    this.referenceScale = game.globals.sprite_reference_scale
-    this.enlargement = game.globals.sprite_enlargement
+    this.referenceScale = this.preset.sprite_reference_scale
+    this.enlargement = this.preset.sprite_enlargement
     for (let i = 0; i < things.count; i++) {
       const kind = things.kind[i]!
       if (kind !== EFFECT && kind !== PERSON) continue
@@ -89,19 +91,12 @@ export class Sprites {
       const own = data.getUint32(address + at.flags3, true) & OWN_BIAS
       this.bucket = bucketOf(found.depth, own ? data.getInt8(address + at.morph) * 16 : BIAS)
       this.enlarged = false
-      const x = this.snap(found.x, screen.panel, screen.scale)
-      const y = this.snap(found.y, 0, screen.scale)
+      const x = snapped(found.x, screen.panel, screen.scale, this.exact)
+      const y = snapped(found.y, 0, screen.scale, this.exact)
       this.sorted.begin(this.bucket, things.cell[i]!, STEP.sprite)
       if (kind === EFFECT) this.effect(address, things.type[i]!, x, y)
       else this.person(address, things.type[i]!, x, y)
     }
-  }
-
-  /** Sprites stand on whole pixels: the screen's, or the original's in exact pictures. */
-  private snap(place: number, start: number, scale: number): number {
-    return this.exact
-      ? start + Math.trunc(place - EXACT_SHIFT - start)
-      : Math.round(place * scale) / scale
   }
 
   private effect(address: number, type: number, x: number, y: number): void {
@@ -286,11 +281,7 @@ export class Sprites {
     let size = value * fine
     if (!scaled) return Math.trunc((enlargement * size) / 256) / fine
     const steps = enlarged ? 256 : 16
-    size = Math.trunc((this.camera.scale * size * steps) / this.referenceScale)
-    // The original counts its buckets from 1 here
-    if (bucket >= 0x6ff) {
-      size += Math.trunc((Math.trunc((size * 14) / 16) * (bucket - 0x6ff)) / -0x700)
-    }
+    size = sizeByCamera(size * steps, bucket, this.camera.scale, this.referenceScale)
     if (enlarged) size = Math.trunc((enlargement * size) / 256)
     size = Math.floor(size / steps) / fine
     return Math.max(-256, Math.min(size, 256))
@@ -306,8 +297,25 @@ export class Sprites {
   }
 }
 
+/** Sprites stand on whole pixels: the screen's, or the original's in exact pictures. */
+export const snapped = (place: number, start: number, scale: number, exact: boolean): number =>
+  exact ? start + Math.trunc(place - EXACT_SHIFT - start) : Math.round(place * scale) / scale
+
+/** Size of a sprite in views that follow the camera's scale (00476090). */
+export function sizeByCamera(
+  size: number,
+  bucket: number,
+  scale: number,
+  reference: number
+): number {
+  const near = Math.trunc((size * scale) / reference)
+  // The original counts its buckets from 1 here
+  if (bucket < 0x6ff) return near
+  return near + Math.trunc((Math.trunc((near * 14) / 16) * (bucket - 0x6ff)) / -0x700)
+}
+
 /** Room around the picture for the largest sprites, in units. */
-const FAR = 260
+export const FAR = 260
 
 /** People, effects and everything half transparent, sorted. */
 export function sprites(stage: Stage): Part {

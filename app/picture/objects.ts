@@ -13,6 +13,7 @@ const JUMP = 1024
 
 /** `draw_type.kind` */
 export const [EFFECT, MODEL, STAGED, PERSON, LINKED, FROM_BELOW] = [1, 3, 4, 10, 14, 15] as const
+export const [DEBRIS, TORNADO, SWAMP] = [12, 17, 19] as const
 /** `object.render_flags` */
 const HIDDEN = 0x10
 /** `object.flags3`: moves smoothly between two turns. */
