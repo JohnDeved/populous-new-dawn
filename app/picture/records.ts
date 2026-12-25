@@ -179,10 +179,13 @@ export class Records {
   private blastY = 0
   private push = 0
 
-  /** The rules count the pictures after a blast, and mark what they have counted already. */
+  /**
+   * The rules count the pictures after a blast, but only of the models in the original's window.
+   * They mark those. Beside it a count would never end, so nothing shakes there.
+   */
   private shaken(address: number, flags: number): void {
     const { data, bytes } = this.game.rules
-    const pictures = bytes[address + this.at.recovery_counter]! - (flags & COUNTED)
+    const pictures = flags & COUNTED ? bytes[address + this.at.recovery_counter]! - 1 : 0
     this.push = pictures > 0 && pictures < 4 ? 2 ** -pictures : 0
     // The middle of a cell
     const cell = data.getUint16(address + BLAST_CELL, true)
@@ -212,7 +215,8 @@ export class Records {
     const morph = this.morphs + data.getInt8(address + this.at.morph) * MORPH.size
     const last = data.getInt32(morph + MORPH.parts, true) - 1
     const time = data.getUint16(address + this.at.frame_time, true) >> 2
-    const held = flags & HELD && !(flags & RUNS_ON)
+    // What runs on to a frame is stopped there by `draw_land`. Beside its window it stands there
+    const held = flags & HELD && !(flags & RUNS_ON && flags & COUNTED)
     const step = held ? bytes[address + HELD_STEP]! : time % (this.part(morph, last, 4) + 1)
     let i = 0
     while (i < last && !(this.part(morph, i, 3) <= step && step <= this.part(morph, i, 4))) i++

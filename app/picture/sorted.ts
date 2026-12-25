@@ -387,8 +387,10 @@ function createMaterial(banks: Banks, half: Node<'vec2'>, exact: boolean): NodeM
     const at = (x: number, y: number) => texel(corner.add(vec2(x, y)), kind)
     const sum = mix(mix(at(0, 0), at(1, 0), part.x), mix(at(0, 1), at(1, 1), part.x), part.y)
     const colour = textureLoad(colours, ivec2(int(tint.max(0)), int(0)), int(0))
-    // The original leaves out pixels of blended pictures that are less than half covered
-    const gone = blended.and(kind.mod(2).lessThan(0.5)).and(sum.a.lessThan(0.498))
+    // The original leaves out pixels of blended pictures that are less than half covered, but not
+    // of pictures with opacity
+    const solid = kind.mod(2).lessThan(0.5).and(look.y.greaterThan(0.99))
+    const gone = blended.and(solid).and(sum.a.lessThan(0.498))
     return sum
       .mul(select(tint.lessThan(0), vec4(float(1)), vec4(colour.rgb, 1)))
       .mul(select(gone, 0, 1))
