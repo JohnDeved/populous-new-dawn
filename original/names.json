@@ -2714,6 +2714,7 @@
   "00895efd": {"name": "resting_points", "type": "i16[88]", "confidence": "confirmed", "purpose": "44 points: circles of 1 to 8 people, center first"},
   "00895fad": {"name": "info_panel_count", "type": "u8", "confidence": "confirmed"},
   "00895fb0": {"name": "entry_pointed", "type": "u8", "confidence": "confirmed", "purpose": "an entry of an info panel is under the pointer"},
+  "00895fb1": {"name": "info_panel_pointed", "type": "u8", "confidence": "confirmed", "purpose": "2 while the pointer is on an info panel, counts down with every picture"},
   "00895fb3": {"name": "entry_object", "type": "u16", "confidence": "confirmed", "purpose": "what the panel is about"},
   "00895fb5": {"name": "entry_number", "type": "i16", "confidence": "confirmed", "purpose": "-1 takes a building down, -2 empties a vehicle"},
   "00895fb9": {"name": "info_panels", "type": "info_panel[32]", "confidence": "confirmed"},
