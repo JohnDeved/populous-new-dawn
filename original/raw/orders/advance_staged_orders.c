@@ -34,7 +34,7 @@ void advance_staged_orders(void)
   }
   iVar2 = (int)game_state.tribes[iVar2].staged_count;
   if (((&DAT_00895e03)[iVar2 * 0x10] & 1) != 0) {
-    empty_4199b0(&DAT_00895df6 + iVar2 * 4);
+    empty_4199b0((uint8_t *)&DAT_00895df6 + iVar2 * 4);
   }
   return;
 }

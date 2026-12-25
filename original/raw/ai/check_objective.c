@@ -24,7 +24,7 @@ void check_objective(ushort *param_1,int param_2,int param_3,int param_4)
   bVar4 = (byte)param_3;
   switch((char)objective_table[param_2][0]) {
   case '\x01':
-    if (*(int *)(&DAT_0089ce80 + objective_table[param_2][1] * 0xc65) == 0) {
+    if (*(int *)((uint8_t *)&DAT_0089ce80 + objective_table[param_2][1] * 0xc65) == 0) {
       if (param_4 != 0) {
         load_level_flags = load_level_flags | 1 << (bVar3 & 0x1f);
       }

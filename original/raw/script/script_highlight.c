@@ -28,7 +28,7 @@ void script_highlight(T_tribe *param_1,T_tribe_spscr *param_2)
     local_4 = 0;
   }
   param_2->code_position = puVar2 + 2;
-  uVar6 = (uint)*(ushort *)(&DAT_005ae448 + uVar3 * 2);
+  uVar6 = (uint)*(ushort *)((uint8_t *)&DAT_005ae448 + uVar3 * 2);
   if ((0x10 < (int)uVar3) && ((int)uVar3 < 0x24)) {
     switch(uVar6) {
     case 0xd:

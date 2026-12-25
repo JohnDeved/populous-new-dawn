@@ -94,7 +94,7 @@ uint script_read_value(T_tribe *tribe,T_tribe_spscr *param_2,int *param_3)
     case 0x426:
     case 0x427:
     case 0x428:
-      return *(uint *)(&DAT_00598304 + iVar6 * 0x3e);
+      return *(uint *)((uint8_t *)&DAT_00598304 + iVar6 * 0x3e);
     case 0x429:
       return spell_table[0x12].cost;
     case 0x42a:
