@@ -132,7 +132,6 @@ export class MapLand {
     )
     this.turned.value.set(Math.cos(angle), Math.sin(angle)).divideScalar(ENLARGED)
     if (this.exact) {
-      const moved = (camera: number, size: number) => ((even(camera + 0x8000) * size) >> 8) % size
       this.middle.value.set(moved(x, WIDTH), moved(y, HEIGHT))
     } else this.middle.value.set(x / 512, y / 512)
   }
@@ -151,9 +150,7 @@ export class MapLand {
     const pixel = floor(at.add(0.001))
     const column = mod(pixel.x.add(this.middle.x), WIDTH)
     const row = float(HEIGHT - 1).sub(mod(pixel.y.sub(this.middle.y), HEIGHT))
-    const cells = (number: Node<'float'>, size: number) =>
-      floor(floor(number.mul(Math.trunc(2 ** 24 / size)).div(65536)).div(2)).add(0.5)
-    return vec2(cells(column, WIDTH), cells(row, HEIGHT))
+    return vec2(cellOf(column, WIDTH), cellOf(row, HEIGHT))
   }
 
   /** Look at all cells again. */
@@ -170,6 +167,12 @@ export class MapLand {
     if (changed) this.picture.needsUpdate = true
   }
 }
+
+/** By how many pixels the original moves a side of the map for a camera there. */
+export const moved = (camera: number, size: number) => (even(camera + 0x8000) * size) >> 8
+/** The cell that it shows at a pixel of a side. */
+const cellOf = (pixel: Node<'float'>, size: number) =>
+  floor(floor(pixel.mul(Math.trunc(2 ** 24 / size)).div(65536)).div(2)).add(0.5)
 
 /** The colour of each cell, as a number of the palette. */
 export function landOf({ rules, state, globals }: Game, colours: Colours, out: Uint8Array): void {
