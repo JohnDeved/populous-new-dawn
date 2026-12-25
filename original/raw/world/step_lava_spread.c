@@ -48,9 +48,7 @@ void step_lava_spread(T_object *object)
   undefined1 local_38;
   char cStack_37;
   byte bStack_35;
-  struct __attribute__((packed)) { undefined1 local_30[3]; char cStack_2d; char gap_2a[2]; ushort local_2a; char tail[24]; } frame_30;
-  int local_10;
-  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
+  struct __attribute__((packed)) { undefined1 local_30[3]; char cStack_2d; char gap_2a[2]; ushort local_2a; char gap_10[24]; int local_10; char gap_8[4]; T_position local_8; char tail[2]; } frame_30;
   byte bVar22;
 
   uVar20 = (ushort)((uint)in_EAX >> 0x10);
@@ -127,15 +125,15 @@ void step_lava_spread(T_object *object)
     bStack_3f = bStack_35 + cVar4 * -2;
     iVar26 = iVar3;
     local_40 = bVar21;
-    local_10 = iVar3;
+    frame_30.local_10 = iVar3;
     if (iVar3 != 0) {
       do {
         while (iVar26 == 0) {
-          local_10 = local_10 + -1;
+          frame_30.local_10 = frame_30.local_10 + -1;
           bStack_3f = bStack_3f + 2;
           iVar26 = iVar3;
           local_40 = bVar21;
-          if (local_10 == 0) {
+          if (frame_30.local_10 == 0) {
             return;
           }
         }
@@ -147,10 +145,10 @@ void step_lava_spread(T_object *object)
         uVar24 = uVar15 >> 0xd;
         game_state.random = uVar24 | uVar15 * 0x80000;
         if ((uVar24 & 0x7f) == 0) {
-          frame_8.local_8.x = (local_40 + 1) * 0x100;
-          frame_8.local_8.y = (bStack_3f + 1) * 0x100;
-          iVar16 = calc_point_height(frame_8.local_8.x,frame_8.local_8.y);
-          frame_8.local_8.height = (short)iVar16;
+          frame_30.local_8.x = (local_40 + 1) * 0x100;
+          frame_30.local_8.y = (bStack_3f + 1) * 0x100;
+          iVar16 = calc_point_height(frame_30.local_8.x,frame_30.local_8.y);
+          frame_30.local_8.height = (short)iVar16;
           uVar15 = game_state.random * 0x24a1 + 0x24df;
           uVar24 = uVar15 >> 0xd;
           game_state.random = uVar24 | uVar15 * 0x80000;
@@ -160,7 +158,7 @@ void step_lava_spread(T_object *object)
           else {
             bVar23 = 0x40;
           }
-          poVar17 = create_object(7,bVar23,object->tribe,&frame_8.local_8);
+          poVar17 = create_object(7,bVar23,object->tribe,&frame_30.local_8);
           if ((poVar17 != (T_object *)0x0) &&
              (poVar17->flags4 = poVar17->flags4 | 0x400000, poVar17->model == 0x41)) {
             poVar17->palette = 0xfe;

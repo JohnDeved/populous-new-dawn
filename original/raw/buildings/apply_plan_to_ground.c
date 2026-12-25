@@ -38,17 +38,14 @@ void apply_plan_to_ground(uint param_1,uint param_2,byte param_3,undefined4 para
   int local_24;
   byte bStack_1f;
   T_object *local_1c;
-  struct __attribute__((packed)) { undefined4 local_18; char tail[4]; } frame_18;
-  int local_10;
-  int local_c;
-  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
+  struct __attribute__((packed)) { undefined4 local_18; char gap_10[4]; int local_10; int local_c; T_position local_8; char tail[2]; } frame_18;
 
   psVar18 = (T_shape_entry *)CONCAT22(uStack_32,uStack_34);
   bVar10 = true;
   bVar11 = true;
   iVar15 = (int)(char)(byte)param_4;
   bVar9 = false;
-  local_c = 0;
+  frame_18.local_c = 0;
   local_24 = 0;
   puVar3 = &game_state.tribes[iVar15].flags;
   *puVar3 = *puVar3 & 0x803fffff;
@@ -82,8 +79,8 @@ LAB_004b922f:
     bStack_37 = bStack_37 - psVar18->origin_y;
     break;
   case '\x02':
-    frame_8.local_8.x = (ushort)bStack_38 << 8;
-    frame_8.local_8.y = (ushort)bStack_37 << 8;
+    frame_18.local_8.x = (ushort)bStack_38 << 8;
+    frame_18.local_8.y = (ushort)bStack_37 << 8;
     cancel_plans_in_way(param_1,param_2,frame_18.local_18,param_4,1);
     psVar18 = shapes + iVar17;
     bStack_38 = bStack_38 - psVar18->origin_x;
@@ -95,7 +92,7 @@ LAB_004b922f:
     *(undefined4 *)&creation_args_top->field_0x10 = 0;
     creation_args_top = creation_args_top + 1;
     has_creation_args = 1;
-    local_2c = create_object(9,1,(byte)param_4,&frame_8.local_8);
+    local_2c = create_object(9,1,(byte)param_4,&frame_18.local_8);
     if (local_2c == (T_object *)0x0) {
       bVar9 = true;
     }
@@ -125,7 +122,7 @@ LAB_004b922f:
   }
   uStack_34 = SUB42(psVar18,0);
   if (!bVar9) {
-    local_10 = 0;
+    frame_18.local_10 = 0;
     bStack_35 = bStack_37;
     pbVar19 = psVar18->mask;
     frame_18.local_18 = (uint)psVar18->width;
@@ -140,7 +137,7 @@ LAB_004b922f:
           puVar3 = &game_state.cells[0].flags + uVar13;
           if ((param_5 == '\0') || (param_5 == '\x01')) {
             if ((((int)psVar18->outside_x << 5) >> 8 == local_30) &&
-               (((int)psVar18->outside_y << 5) >> 8 == local_10)) {
+               (((int)psVar18->outside_y << 5) >> 8 == frame_18.local_10)) {
               if (param_5 == '\0') {
                 *puVar3 = *puVar3 | 0x800;
               }
@@ -152,7 +149,7 @@ LAB_004b922f:
                (cVar12 = cell_has_blocking_scenery
                                    (CONCAT22(uStack_34,CONCAT11(bStack_35,bStack_36))),
                cVar12 != '\0')) {
-              local_c = 1;
+              frame_18.local_c = 1;
               puVar4 = &game_state.tribes[iVar15].flags;
               *puVar4 = *puVar4 | 0x20000000;
             }
@@ -226,9 +223,9 @@ switchD_004b958d_default:
           pbVar19 = pbVar19 + 1;
           bStack_36 = bStack_36 + 2;
         }
-        local_10 = local_10 + 1;
+        frame_18.local_10 = frame_18.local_10 + 1;
         bStack_35 = bStack_35 + 2;
-      } while (local_10 < (int)(uint)bVar6);
+      } while (frame_18.local_10 < (int)(uint)bVar6);
     }
     if (param_5 == '\0') {
       if (bVar10) {
@@ -257,11 +254,11 @@ switchD_004b958d_default:
           }
         }
       }
-      if ((((local_24 == 0) || (!bVar11)) && (local_c = 1, local_24 == 0)) &&
+      if ((((local_24 == 0) || (!bVar11)) && (frame_18.local_c = 1, local_24 == 0)) &&
          (uVar13 = game_state.tribes[iVar15].flags, (uVar13 & 0x800000) == 0)) {
         game_state.tribes[iVar15].flags = uVar13 | 0x400000;
       }
-      if (local_c != 0) {
+      if (frame_18.local_c != 0) {
         session_flags = session_flags | 0x200000;
         pbVar19 = psVar18->mask;
         bVar5 = psVar18->width;

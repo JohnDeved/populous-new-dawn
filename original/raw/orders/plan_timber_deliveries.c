@@ -21,11 +21,10 @@ void plan_timber_deliveries(T_person *person)
   ushort *puVar11;
   ushort *puVar12;
   int *piVar13;
-  struct __attribute__((packed)) { byte local_425; int local_424; int local_420; uint local_41c; ushort * local_418; char tail[12]; } frame_425;
-  struct __attribute__((packed)) { int local_408; int local_404; int local_400; undefined4 local_3fc; undefined4 local_3f8; int local_3f4[253]; } frame_408;
+  struct __attribute__((packed)) { byte local_425; int local_424; int local_420; uint local_41c; ushort * local_418; char gap_408[12]; int local_408; int local_404; int local_400; undefined4 local_3fc; undefined4 local_3f8; int local_3f4[253]; } frame_425;
 
   iVar9 = 0;
-  piVar10 = &frame_408.local_400;
+  piVar10 = &frame_425.local_400;
   frame_425.local_420 = 0;
   frame_425.local_424 = person->tribe * 0xc65 + 0x89d1c8;
   do {
@@ -42,15 +41,15 @@ void plan_timber_deliveries(T_person *person)
         iVar6 = calc_distance_toroidal((short *)frame_425.local_418,(short *)&building->x);
         piVar10 = piVar13;
         if ((iVar6 < 0x2801) &&
-           (uVar5 = missing_wood(building,&frame_425.local_41c,&frame_408.local_408,&frame_408.local_404,&frame_425.local_425),
+           (uVar5 = missing_wood(building,&frame_425.local_41c,&frame_425.local_408,&frame_425.local_404,&frame_425.local_425),
            frame_425.local_41c != 0)) {
           *piVar13 = (int)building;
           piVar10 = piVar13 + 4;
           iVar9 = iVar9 + 1;
           *(short *)(piVar13 + 1) = (short)frame_425.local_41c;
           *(undefined2 *)((int)piVar13 + 6) = uVar5;
-          *(short *)(piVar13 + 2) = (short)frame_408.local_408;
-          *(short *)((int)piVar13 + 10) = (short)frame_408.local_404;
+          *(short *)(piVar13 + 2) = (short)frame_425.local_408;
+          *(short *)((int)piVar13 + 10) = (short)frame_425.local_404;
           piVar13[3] = (uint)frame_425.local_425 * iVar6;
           if (0x3f < iVar9) break;
         }
@@ -63,7 +62,7 @@ void plan_timber_deliveries(T_person *person)
   do {
     bVar7 = true;
     if (1 < iVar9) {
-      piVar10 = &frame_408.local_400;
+      piVar10 = &frame_425.local_400;
       iVar6 = iVar9 + -1;
       do {
         if (piVar10[7] < piVar10[3]) {
@@ -91,7 +90,7 @@ void plan_timber_deliveries(T_person *person)
   puVar12 = &person->anchor_x;
   do {
     if (0xf < iVar8) break;
-    piVar10 = &frame_408.local_400;
+    piVar10 = &frame_425.local_400;
     frame_425.local_424 = 0;
     puVar11 = puVar12;
     if (0 < iVar9) {

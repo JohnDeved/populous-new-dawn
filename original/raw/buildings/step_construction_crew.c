@@ -26,8 +26,7 @@ void step_construction_crew(T_person *param_1)
   T_object *local_e0;
   int *local_d8;
   uint local_d4;
-  struct __attribute__((packed)) { int local_c8[7]; int local_ac; char tail[8]; } frame_c8;
-  struct __attribute__((packed)) { int local_a0[20]; int local_50[20]; } frame_a0;
+  struct __attribute__((packed)) { int local_c8[7]; int local_ac; char gap_a0[8]; int local_a0[20]; int local_50[20]; } frame_c8;
 
   bVar6 = false;
   local_e0 = (T_object *)0x0;
@@ -59,7 +58,7 @@ void step_construction_crew(T_person *param_1)
     uVar12 = (uint)*(byte *)((int)param_1->orders + 0xf);
     if (uVar12 != 0) {
       puVar13 = &param_1->anchor_y;
-      piVar9 = frame_a0.local_a0;
+      piVar9 = frame_c8.local_a0;
       do {
         piVar10 = piVar9;
         if (*puVar13 != 0) {
@@ -76,10 +75,10 @@ void step_construction_crew(T_person *param_1)
       *piVar9 = 0;
       piVar9 = piVar9 + 1;
     }
-    count_builder_tasks(param_1,frame_a0.local_a0,frame_c8.local_c8,frame_a0.local_50);
+    count_builder_tasks(param_1,frame_c8.local_a0,frame_c8.local_c8,frame_c8.local_50);
     if ((((param_1->counter & 0xf) == 0) && (local_e0 != (T_object *)0x0)) &&
        ((local_e0->state == 4 && (local_e8 = 0, local_d4 != 0)))) {
-      local_d8 = frame_a0.local_a0;
+      local_d8 = frame_c8.local_a0;
       do {
         poVar4 = (T_object *)*local_d8;
         local_ea = CONCAT11((char)(poVar4->y >> 8),(char)(poVar4->x >> 8));
@@ -117,7 +116,7 @@ LAB_004b8dee:
     if (local_e8 < uVar2) {
       bVar6 = true;
       if (((iVar11 != 0) && (frame_c8.local_c8[2] < (int)local_e8)) && (local_e8 != 0)) {
-        piVar9 = frame_a0.local_a0;
+        piVar9 = frame_c8.local_a0;
         uVar8 = local_e8;
         do {
           iVar15 = *piVar9;
@@ -143,7 +142,7 @@ LAB_004b8dee:
         iVar15 = iVar11;
       }
       if (0 < frame_c8.local_c8[2]) {
-        piVar9 = frame_a0.local_50;
+        piVar9 = frame_c8.local_50;
         do {
           if (iVar15 < 1) break;
           iVar5 = *piVar9;
@@ -163,7 +162,7 @@ LAB_004b8ec2:
   if ((bVar6) && (iVar11 < 1)) {
     bVar6 = true;
     if ((local_e8 != 0) && (local_e8 != 0)) {
-      piVar9 = frame_a0.local_a0;
+      piVar9 = frame_c8.local_a0;
       do {
         iVar11 = *piVar9;
         if (*(char *)(iVar11 + 0x2d) != '\x01') {

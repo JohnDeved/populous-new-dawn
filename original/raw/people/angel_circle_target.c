@@ -27,8 +27,7 @@ byte angel_circle_target(T_person *person,T_person *person2)
   bool local_22;
   bool local_21;
   undefined1 local_1e;
-  struct __attribute__((packed)) { ushort local_1c; ushort local_1a; undefined4 local_18; uint local_14; uint local_10; char tail[4]; } frame_1c;
-  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
+  struct __attribute__((packed)) { ushort local_1c; ushort local_1a; undefined4 local_18; uint local_14; uint local_10; char gap_8[4]; T_position local_8; char tail[2]; } frame_1c;
 
   local_1e = 0;
   bVar3 = false;
@@ -92,13 +91,13 @@ byte angel_circle_target(T_person *person,T_person *person2)
         uVar9 = uVar9 - 0x10000;
       }
       uVar6 = calc_angle(uVar11,-uVar9);
-      frame_8.local_8.x = person2->x;
-      frame_8.local_8.y = person2->y;
-      frame_8.local_8.height = person2->height;
-      move_by_angle(&frame_8.local_8,(-(ushort)(person->order_phase == 0) & 0xff90) + 0x38 + (uVar6 & 0x7ff)
+      frame_1c.local_8.x = person2->x;
+      frame_1c.local_8.y = person2->y;
+      frame_1c.local_8.height = person2->height;
+      move_by_angle(&frame_1c.local_8,(-(ushort)(person->order_phase == 0) & 0xff90) + 0x38 + (uVar6 & 0x7ff)
                              & 0x7ff,(short)frame_1c.local_18);
-      frame_1c.local_1c = frame_8.local_8.x;
-      frame_1c.local_1a = frame_8.local_8.y;
+      frame_1c.local_1c = frame_1c.local_8.x;
+      frame_1c.local_1a = frame_1c.local_8.y;
       set_direct_person_destination(person,(uint *)&frame_1c.local_1c);
       uVar11 = (int)(short)person->goal_x - (int)(short)person->x;
       uVar9 = (int)uVar11 >> 0x1f;
@@ -126,10 +125,10 @@ byte angel_circle_target(T_person *person,T_person *person2)
     uVar9 = uVar9 - 0x10000;
   }
   uVar6 = calc_angle(uVar11,-uVar9);
-  frame_8.local_8.height = person2->height;
-  frame_8.local_8.x = person2->x;
-  frame_8.local_8.y = person2->y;
-  move_by_angle(&frame_8.local_8,uVar6 & 0x7ff,-(short)frame_1c.local_18);
+  frame_1c.local_8.height = person2->height;
+  frame_1c.local_8.x = person2->x;
+  frame_1c.local_8.y = person2->y;
+  move_by_angle(&frame_1c.local_8,uVar6 & 0x7ff,-(short)frame_1c.local_18);
   local_22 = person->timer != 0 || local_22;
   if ((int)person->height < (short)person->anchor_y + -0x20) {
     local_21 = false;
@@ -144,10 +143,10 @@ LAB_004dafab:
     else {
       uVar6 = uVar6 + 0x38;
     }
-    frame_8.local_8.x = person2->x;
-    frame_8.local_8.y = person2->y;
-    frame_8.local_8.height = person2->height;
-    move_by_angle(&frame_8.local_8,uVar6 & 0x7ff,(short)frame_1c.local_18);
+    frame_1c.local_8.x = person2->x;
+    frame_1c.local_8.y = person2->y;
+    frame_1c.local_8.height = person2->height;
+    move_by_angle(&frame_1c.local_8,uVar6 & 0x7ff,(short)frame_1c.local_18);
   }
   else {
     cVar5 = angel_path_clear((T_object *)person,(T_object *)person2);
@@ -158,8 +157,8 @@ LAB_004dafab:
     if (bVar1) goto LAB_004dafab;
     bVar3 = true;
   }
-  frame_1c.local_1c = frame_8.local_8.x;
-  frame_1c.local_1a = frame_8.local_8.y;
+  frame_1c.local_1c = frame_1c.local_8.x;
+  frame_1c.local_1a = frame_1c.local_8.y;
   set_direct_person_destination(person,(uint *)&frame_1c.local_1c);
   uVar11 = (int)(short)person->goal_x - (int)(short)person->x;
   uVar9 = (int)uVar11 >> 0x1f;

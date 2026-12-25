@@ -14,8 +14,7 @@ void cast_at_target_cells(T_tribe *param_1,T_object *param_2)
   uint spell_type;
   byte *pbVar5;
   ushort *puVar6;
-  struct __attribute__((packed)) { ushort local_36; undefined2 uStack_34; undefined2 uStack_32; int local_30; int local_2c; undefined1 local_28[4]; int local_24; char tail[8]; } frame_36;
-  ushort local_18;
+  struct __attribute__((packed)) { ushort local_36; undefined2 uStack_34; undefined2 uStack_32; int local_30; int local_2c; undefined1 local_28[4]; int local_24; char gap_18[8]; ushort local_18; char tail[22]; } frame_36;
 
   bVar1 = false;
   frame_36.local_2c = 0;
@@ -26,12 +25,12 @@ void cast_at_target_cells(T_tribe *param_1,T_object *param_2)
     }
     if (*puVar6 != 0) {
       summarize_spell_enemies(param_1,frame_36.local_28,*puVar6,4,0);
-      local_18 = *puVar6;
+      frame_36.local_18 = *puVar6;
       if (frame_36.local_24 != 0) {
         frame_36.uStack_34 = 0;
         frame_36.uStack_32 = 0;
         pbVar5 = param_1->spell_entries + 8;
-        filter_spell_entries(param_1,local_18,frame_36.local_28);
+        filter_spell_entries(param_1,frame_36.local_18,frame_36.local_28);
         frame_36.local_30 = 0;
         do {
           if (CONCAT22(frame_36.uStack_32,frame_36.uStack_34) != 0) break;
@@ -49,7 +48,7 @@ void cast_at_target_cells(T_tribe *param_1,T_object *param_2)
               uVar4 = 0;
               bVar2 = terrain_categories
                       [(&game_state.cells[0].category)
-                       [((local_18 & 0xfe) * 2 | local_18 & 0xfe00) * 4] & 0xf].kind & 1;
+                       [((frame_36.local_18 & 0xfe) * 2 | frame_36.local_18 & 0xfe00) * 4] & 0xf].kind & 1;
             }
             else {
               bVar2 = 1;

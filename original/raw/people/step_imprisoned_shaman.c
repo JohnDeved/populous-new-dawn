@@ -32,10 +32,7 @@ byte step_imprisoned_shaman(T_person *person)
   uint uVar18;
   T_object *poVar20;
   ushort local_26;
-  struct __attribute__((packed)) { undefined4 local_24; uint local_20; uint local_1c; char tail[4]; } frame_24;
-  uint local_14;
-  uint local_10;
-  struct __attribute__((packed)) { T_position local_8; char tail[2]; } frame_8;
+  struct __attribute__((packed)) { undefined4 local_24; uint local_20; uint local_1c; char gap_14[4]; uint local_14; uint local_10; char gap_8[4]; T_position local_8; char tail[2]; } frame_24;
 
   bVar8 = false;
   bVar9 = person->substate;
@@ -98,11 +95,11 @@ byte step_imprisoned_shaman(T_person *person)
           uVar16 = game_state.random * 0x24a1 + 0x24df;
           uVar18 = uVar16 >> 0xd;
           uVar16 = uVar16 * 0x80000;
-          local_10 = uVar18 | uVar16;
+          frame_24.local_10 = uVar18 | uVar16;
           uVar18 = uVar18 & 0xffff007f;
           sVar14 = (short)uVar18 + 0x40;
           uVar15 = CONCAT22((ushort)(uVar18 >> 0x10) | (ushort)(uVar16 >> 0x10),sVar14);
-          game_state.random = local_10;
+          game_state.random = frame_24.local_10;
           person->timer = sVar14;
         }
         uVar19 = (undefined2)((uint)uVar15 >> 0x10);
@@ -127,14 +124,14 @@ byte step_imprisoned_shaman(T_person *person)
             uVar18 = game_state.random * 0x24a1 + 0x24df;
             uVar18 = uVar18 >> 0xd | uVar18 * 0x80000;
             game_state.random = uVar18;
-            local_14 = uVar18;
+            frame_24.local_14 = uVar18;
           }
-          frame_8.local_8.height = 0;
-          frame_8.local_8.x = (ushort)frame_24.local_24;
-          frame_8.local_8.y = PART(frame_24.local_24,2,2);
-          move_by_angle(&frame_8.local_8,(ushort)uVar18 & 0x7ff,
+          frame_24.local_8.height = 0;
+          frame_24.local_8.x = (ushort)frame_24.local_24;
+          frame_24.local_8.y = PART(frame_24.local_24,2,2);
+          move_by_angle(&frame_24.local_8,(ushort)uVar18 & 0x7ff,
                         unit_type_array_building[0x13].workshop_radius);
-          frame_24.local_24 = CONCAT22(frame_8.local_8.y,frame_8.local_8.x);
+          frame_24.local_24 = CONCAT22(frame_24.local_8.y,frame_24.local_8.x);
           set_direct_person_destination(person,&frame_24.local_24);
           uVar19 = extraout_var;
         }
@@ -181,17 +178,17 @@ byte step_imprisoned_shaman(T_person *person)
           draw_walk_speed(person);
           set_person_animation_row(person,(-(uint)(person->cargo == 0) & 0xfffffffc) + 5);
           iVar17 = person->speed * 0xd;
-          frame_8.local_8.y = PART(frame_24.local_24,2,2);
+          frame_24.local_8.y = PART(frame_24.local_24,2,2);
           person->speed = (short)((int)(iVar17 + (iVar17 >> 0x1f & 7U)) >> 3);
-          frame_8.local_8.x = (ushort)frame_24.local_24;
-          frame_8.local_8.height = 0;
+          frame_24.local_8.x = (ushort)frame_24.local_24;
+          frame_24.local_8.height = 0;
           uVar16 = game_state.random * 0x24a1 + 0x24df;
           uVar18 = uVar16 >> 0xd;
           game_state.random = uVar18 | uVar16 * 0x80000;
           frame_24.local_1c = game_state.random;
-          move_by_angle(&frame_8.local_8,(ushort)((uVar18 & 3) << 9),
+          move_by_angle(&frame_24.local_8,(ushort)((uVar18 & 3) << 9),
                         unit_type_array_building[0x13].site_radius);
-          frame_24.local_24 = CONCAT22(frame_8.local_8.y,frame_8.local_8.x);
+          frame_24.local_24 = CONCAT22(frame_24.local_8.y,frame_24.local_8.x);
           set_direct_person_destination(person,&frame_24.local_24);
         }
         uVar16 = (int)(short)person->goal_x - (int)(short)person->x;
