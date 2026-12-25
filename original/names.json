@@ -2531,7 +2531,7 @@
   "0089d178": {"name": "game_state", "type": "game_state", "confidence": "confirmed", "purpose": "Everything a save holds: random, turn, tribes, cells, objects, orders, routes"},
   "0096eae0": {"name": "fade0_mem", "type": "u8[16384]", "confidence": "hint"},
   "00972ae8": {"name": "sermon_seats", "type": "i16[96]", "confidence": "confirmed", "purpose": "48 x and y offsets around a Preacher"},
-  "00972ba8": {"name": "texts", "type": "wchar **", "confidence": "confirmed", "purpose": "language texts by number"},
+  "00972ba8": {"name": "texts", "type": "wchar *[1318]", "confidence": "confirmed", "purpose": "language texts by number"},
   "00973024": {"name": "landscape_string_src_1", "type": "u32", "confidence": "hint"},
   "00973048": {"name": "landscape_string_src_2", "type": "u32", "confidence": "hint"},
   "0097304c": {"name": "landscape_string_src_4", "type": "u32", "confidence": "hint"},
