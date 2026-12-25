@@ -1,7 +1,174 @@
+/**
+ * Land and water around the camera: one draw of the same disc of cells for every view. The
+ * shader looks up the corners (0046cb90), and paints a triangle where the original would
+ * (0046e930).
+ */
+import {
+  attribute,
+  float,
+  Fn,
+  max,
+  min,
+  select,
+  mod,
+  texture,
+  uniform,
+  varyingProperty,
+  vec3,
+  vec4,
+} from 'three/tsl'
+import {
+  BufferAttribute,
+  DataTexture,
+  FrontSide,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
+  LinearFilter,
+  Mesh,
+  NodeMaterial,
+  RepeatWrapping,
+  Vector2,
+} from 'three/webgpu'
 import type { Part } from '../parts.ts'
-import type { Stage } from './stage.ts'
+import { type Colours, glow, shade } from './colours.ts'
+import { BIT, has, MAP } from './ground.ts'
+import { PASS, type Stage } from './stage.ts'
+import { Tiles } from './tiles.ts'
+import { SUB } from './view.ts'
+
+/** Cells from the camera to the edge. More than any view shows, also on very wide screens. */
+const REACH = 44
+/** Units of depth that ground under a building is painted earlier. */
+const FOOTPRINT = 0x100
+/** Pixels along each side of the water. It covers 8 x 8 cells. */
+const WATER = 256
 
 /** Land and water. */
-export function land(_stage: Stage): Part {
-  return {}
+export function land(stage: Stage): Part {
+  const { game, view, ground, colours, exact } = stage
+  const tiles = new Tiles(stage.renderer)
+  const water = new DataTexture(new Uint8Array(WATER ** 2 * 4), WATER, WATER)
+  water.magFilter = water.minFilter = LinearFilter
+  water.wrapS = water.wrapT = RepeatWrapping
+  /** Where light begins to fall with the distance, and how fast. */
+  const dimming = uniform(new Vector2())
+
+  const material = new NodeMaterial()
+  material.side = FrontSide
+  const weight = varyingProperty('float', 'landWeight')
+  const place = varyingProperty('vec2', 'landPlace')
+  const lit = varyingProperty('float', 'landLit')
+  const warm = varyingProperty('vec3', 'landWarm')
+  const cell = varyingProperty('vec2', 'landCell')
+  const sea = varyingProperty('float', 'landSea')
+
+  material.vertexNode = Fn(() => {
+    const here = attribute<'vec2'>('cell', 'vec2').add(view.cell).toVar()
+    const bits = ground.cell(here).x.toVar()
+    const crossed = has(bits, BIT.crossed).greaterThan(0.5)
+    const find = (name: string) => {
+      const both = attribute<'vec4'>(name, 'vec4')
+      const corner = select(crossed, both.zw, both.xy).toVar()
+      const at = here.add(corner).toVar()
+      const { x: height, y: light } = ground.corner(at).toVar()
+      const bent = view.bend(view.worldPoint(at.mul(512), height)).toVar()
+      return { corner, light, bent, footprint: has(ground.cell(at).x, BIT.footprint) }
+    }
+    const [a, b, c] = [find('first'), find('second'), find('third')]
+    const own = attribute<'vec3'>('position', 'vec3')
+    const bent = a.bent.mul(own.x).add(b.bent.mul(own.y)).add(c.bent.mul(own.z)).toVar()
+    const corner = a.corner.mul(own.x).add(b.corner.mul(own.y)).add(c.corner.mul(own.z))
+    const far = max(bent.z.sub(dimming.x), 0).div(256)
+    const lost = min(far.mul(far).mul(dimming.y), 32)
+    const light = a.light
+      .mul(own.x)
+      .add(b.light.mul(own.y))
+      .add(c.light.mul(own.z))
+      .sub(exact ? lost.floor() : lost)
+      .toVar()
+
+    const flat = view.weight(bent).toVar()
+    weight.assign(flat)
+    place.assign(corner.mul(flat))
+    lit.assign(shade(light).mul(flat))
+    warm.assign(glow(light).mul(flat))
+    cell.assign(mod(here, MAP))
+    sea.assign(has(bits, BIT.sea))
+    const bias = max(a.footprint, b.footprint, c.footprint).mul(FOOTPRINT)
+    const bucket = view.bucket(vec3(a.bent.z, b.bent.z, c.bent.z), bias)
+    return view.clip(bent, view.paint(bucket, SUB.land))
+  })()
+
+  material.fragmentNode = Fn(() => {
+    const inside = place.div(weight).clamp(0, 1).toVar()
+    const whole = cell.round().toVar()
+    const wet = texture(water, whole.add(inside).div(8)).level(float(0)).rgb
+    const dry = tiles.colour(whole, inside)
+    const colour = select(sea.greaterThan(0.5), wet, dry)
+    return vec4(colour.mul(lit.div(weight)).add(warm.div(weight)), 1)
+  })()
+
+  const mesh = new Mesh(disc(), material)
+  mesh.frustumCulled = false
+  mesh.renderOrder = PASS.land
+  stage.scene.add(mesh)
+
+  const paint = () => {
+    tiles.painter.look(game, ground)
+    tiles.update()
+  }
+  return {
+    mission() {
+      tiles.painter.load(colours)
+      paint()
+      paintWater(water, colours)
+    },
+    turn: paint,
+    draw({ camera }) {
+      mesh.visible = camera.globe === 0
+      const { land_darkening_start: start, land_distance_darkening: strength } = game.globals
+      dimming.value.set(start, strength / 256)
+    },
+  }
+}
+
+/** Two triangles, once for each cell of the disc. */
+function disc(): InstancedBufferGeometry {
+  const geometry = new InstancedBufferGeometry()
+  // Which corner of its triangle a vertex is
+  geometry.setAttribute(
+    'position',
+    new BufferAttribute(new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1]), 3)
+  )
+  // Every vertex knows the whole triangle: column and row of a corner in a normal, then in a
+  // crossed cell
+  const add = (name: string, upper: number[], lower: number[]) => {
+    const corners = [upper, upper, upper, lower, lower, lower].flat()
+    geometry.setAttribute(name, new BufferAttribute(new Float32Array(corners), 4))
+  }
+  add('first', [0, 0, 1, 0], [1, 1, 0, 1])
+  add('second', [1, 1, 0, 1], [0, 0, 1, 0])
+  add('third', [0, 1, 0, 0], [1, 0, 1, 1])
+
+  const cells: [x: number, y: number][] = []
+  for (let y = -REACH; y <= REACH; y++) {
+    for (let x = -REACH; x <= REACH; x++) if (Math.hypot(x, y) <= REACH) cells.push([x, y])
+  }
+  // Near cells first, so the card can skip what they hide
+  cells.sort(([ax, ay], [bx, by]) => Math.hypot(ax, ay) - Math.hypot(bx, by))
+  geometry.setAttribute('cell', new InstancedBufferAttribute(new Float32Array(cells.flat()), 2))
+  geometry.instanceCount = cells.length
+  return geometry
+}
+
+/** The water's picture, made once per landscape. It does not move; the corners do (004bdcb0). */
+function paintWater(water: DataTexture, colours: Colours): void {
+  const heights = colours.file('bigf0')
+  const { buffer, byteOffset, length } = colours.file('disp0')
+  const detail = new Int8Array(buffer, byteOffset, length)
+  const pixels = new Uint32Array(water.image.data!.buffer)
+  for (let i = 0; i < pixels.length; i++) {
+    pixels[i] = colours.pixels[heights[((75 + ((425 * detail[i]!) >> 10)) << 8) + 128]!]!
+  }
+  water.needsUpdate = true
 }

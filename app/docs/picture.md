@@ -25,7 +25,8 @@ What to build in Three.js, how it stays equal to the original, and where modern 
 | Point numbers in faces | Count from **0**. Only "first face" and "first point" of a model count from 1 | [T] |
 | `skylens.dat` | **26 rows of 81 points, two i32 each** (not 52 rows of i16). Column c, row r: `x = -(c - 40) * a(r)`, `y = b(r)`, exact to 1. It is a flat cloud plane in perspective, so more columns for wide screens are a straight continuation | [T] |
 | Cloud layers | Opacity falls toward the horizon: `255 - 160 * y / horizon`. A sky of type 1 (one opaque layer) instead gets darker: `255 - 64 * y / horizon` [R] | [T] |
-| Cloud pictures | The 512 x 512 files are shrunk to 128 x 128 while loading. The backdrop is drawn **without** filtering, the clouds with | [T] |
+| Sky pictures | Shrunk while loading (004b60d0): clouds from 512 x 512 to 128 x 128, the backdrop from 128 x 128 to **16 x 16**. Both are drawn with filtering, the backdrop clamped at its edges | [T] |
+| Height of the sky | The 31 points have their horizon at **180**, not at 192. Clouds end a bit below it, at 192 | [T] |
 | Texture mapping | All vertices carry w = 1. So textures and light run **straight across the screen**, without perspective | [T] |
 | Which model faces are see-through | Modes 4, 7, 22, 32 are blended. Mode 6, the most common after 7, and mode 3 are **opaque**: their empty texels show the colour copied into them, or black | 6, 7 [T], rest [R] |
 | Large sprites | Pictures wider or higher than 64 are stored at **half size** (004608a0) and stretched again, so big glows look coarse. All pictures are first cut to their covered part | [T] with HFX 1289 |
@@ -50,16 +51,18 @@ The picture **only reads** the state. It never writes to it. Two kinds of drawin
 
 | File in `app/picture/` | Holds | Lines, about |
 | --- | --- | ---: |
-| `assets.ts` | decode palettes, tiles, sprites, animations, models, sky; PNG without the browser's decoder | 450 |
-| `view.ts` | presets, camera matrix, projection on CPU and as TSL functions, paint depth | 250 |
-| `land.ts`, `bake.ts` | land mesh, corner table, tile baking, footprints, overlays | 450 |
+| `view.ts` | camera matrix, projection on CPU and as TSL functions, paint depth | 180 |
+| `ground.ts` | tables of all corners and cells, copied once per turn, and how shaders read them | 150 |
+| `land.ts`, `bake.ts`, `tiles.ts` | land mesh and water; painting of a cell; the texture of all cells on the card | 450 |
+| `colours.ts`, `png.ts` | palette of the landscape, light; PNG without the browser's decoder | 130 |
+| `banks.ts`, `objects.ts` | sprites, animations, model tiles; what is copied per object and turn | 450 |
 | `models.ts` | triangle tables, instances, morphs, construction stages, debris | 450 |
 | `sprites.ts` | people layers, effects, shadows, halo, swamp, lightning, tornado; sorting | 600 |
-| `sky.ts` | backdrop, clouds, flash | 150 |
-| `globe.ts`, `minimap.ts` | chapter 8 | 500 |
-| `picture.ts` | renderer, passes, size, options, what mods use | 350 |
+| `sky.ts` | backdrop, clouds, flash | 330 |
+| `globe.ts`, `map.ts` | chapter 8 | 500 |
+| `picture.ts`, `stage.ts` | renderer, passes, size, lost card, what mods use | 350 |
 
-About 3,200 lines.
+About 3,500 lines.
 
 **Rules for all of it**
 
@@ -88,7 +91,7 @@ clip = ( w * (cx/halfWidth - 1) + v.x * k / halfWidth,
 
 - `cx`, `cy`: middle of the view plus the preset's offset. Half width and height are in original pixels.
 - To compare with the original add 0.5 to `cx` and `cy` for land and models: Direct3D 5 puts pixel centres on whole numbers. [T]
-- **Exact mode** rounds `v` and rotated points down as the original does. Normal mode does not, or slow camera motion would tremble.
+- **Exact mode** takes the original's own matrix from the tribe record, and rounds `v` and rotated points down as the original does. With the original's sixteenths of a pixel on top (`View.locate`) all 1,873 corners of the land in seven scenes are where the original has them [T]; the shader leaves out that last step. A matrix from sine and cosine is up to 0.7 pixels off in the near view: the original turns in whole numbers and rounds after every step. Normal mode does not, or slow camera motion would tremble.
 - Texture coordinates and light run straight across the screen in exact mode: send `value * w` and `w`, divide in the pixel shader. [T] Normal mode uses correct perspective: large fences and walls no longer bend along their diagonal.
 - Positions are always sent relative to the camera cell. So 32-bit floats are enough and the map wraps without a seam.
 
@@ -138,8 +141,8 @@ Pass 3 and 4 together replace the original's sorting of leaves and fences. The t
 | Table | Size | Changes |
 | --- | --- | --- |
 | `corners`: height and light now and one turn ago | 128 x 128, 4 floats | every turn (262 KB) |
-| `cells`: bits for diagonal, footprint, sea, "models follow the ground"; map height | 128 x 128, 4 floats | when cells change |
-| `land`: baked colours | 4096 x 4096 RGBA8, 32 texels per cell (64 MB); 2048 x 2048 in exact mode or as low quality | changed cells |
+| `cells`: bits for diagonal, footprint, sea, "models follow the ground"; map height | 128 x 128, 4 floats | when a cell changes (262 KB) |
+| `land`: baked colours | 4096 x 4096 RGBA8, 32 texels per cell (64 MB); 2048 x 2048 as low quality | changed cells |
 | `water` | 256 x 256 RGBA8 | per level |
 
 Practically every device we target allows 4096. If not, use 16 texels per cell.
@@ -166,18 +169,13 @@ Hills and towers behind the edge rise a little above it. 44 covers them all, and
 
 ### Baking tiles
 
-Three steps. The results of the first are kept, because slopes change rarely and footprints often:
+Three steps: the formula of drawing.md chapter 5 up to the palette number, then the `FADE` row for fog and footprints (`32 + min(12, 3 * marks)`), then the palette. Footprints are not in yet; they come with step 13.
 
-1. `base` (one byte per texel, in WebAssembly memory): the formula of drawing.md chapter 5 up to the palette number.
-2. `FADE` row for fog and footprints: `32 + min(12, 3 * marks)`.
-3. Palette, four bytes per texel.
+Changed cells are packed side by side into one staging texture of 16 x 16 cells. One instanced draw copies them to their places in the big texture. The whole map goes the same way when a mission loads, in 64 draws.
 
-Changed cells are packed side by side into one staging texture with a single upload per turn. One instanced draw copies them to their places in the big texture.
-
-- A cell changes when its own or a neighbouring corner's height, `darkness` or `cliff` changes, or when somebody leaves footprints. Compare height, darkness and cliff with last turn's copy: 16,384 cells, far below 1 ms. We do not need the original's "tile outdated" bits.
-- `update_cell_shading` 004bdd40 (`darkness`) is not in `original/raw` yet. The picture needs it. **Convert it to C and call it where the original does.**
+- A cell changes when its own or a neighbouring corner's height, `darkness` or `cliff` changes, or its fog. Reading all corners and comparing them takes about 0.4 ms per turn. We do not need the original's "tile outdated" bits.
 - `add_footprints` 004bf630 is an import: it tells the picture "marks at x, y". The picture keeps the ring of 65,536 marks and at most 1,500 per cell.
-- Cost in plain JavaScript on this busy machine: 11 µs per cell at 16 texels, 54 µs at 32 [T, whole map]. 200 people on the move touch some 200 cells per turn, so this belongs into WebAssembly.
+- Cost in TypeScript on this busy machine: 7 µs per cell at 32 texels, 0.12 s for the whole map [T, Node]. 200 people on the move touch some 200 cells per turn, that is 1.4 ms. A version in C is not needed.
 
 The original's coarse 8 x 8 tiles for cells it had no time for are not copied. The globe needs an own small 1024 x 1024 texture.
 
@@ -246,14 +244,15 @@ Blend, project, bucket, sort, write: `x, y, width, height, source rectangle, col
 
 ### Sky
 
-31 points and 42 triangles per layer at 0058f910 and 0058fa08, in a 640 x 192 grid, stretched to the horizon row. Coordinates with our own turn and drift are equal to the original's to four digits [T]. The remaining difference in sky pixels is 2 to 9 of 255 on average and not explained; to the eye they are the same.
+31 points and 42 triangles per layer at 0058f910 and 0058fa08, 640 wide with the horizon at 180, stretched to the horizon row. Coordinates with our own turn and drift are equal to the original's to four digits [T]. The average difference is 0.1 to 1.4 of 255 when the original's card gets the sky in full colours; with its 16 bits it is 1.5 to 6.5 [T].
 
-- The original stretches the sky over the whole screen, also behind the control panel. So x starts at -100 in the 540 wide view.
-- **Wide screens:** add grid columns at both sides with the same spacing (130 and 120) and continue the lens formula. For views taller than 480 continue it upward: `1/b(r)` is close to a straight line.
-- **Below the horizon row** repeat the lowest row. At 32:9 the land's edge falls to row 349 at the sides [T].
-- `x`, `y` and angle of the sky are smooth values of ours: half the camera's turn, all of its way, wind 17 and 9 units per 512 of the sky clock.
-- Full size clouds (512 x 512) in normal mode, the shrunk ones in exact mode.
-- No sky picture (mission 18): one opaque layer from `sky0-g.dat`.
+- One mesh and one draw for backdrop, both layers and the flash. The shader mixes them.
+- The original stretches the sky over the whole screen, also behind the control panel.
+- **Wide screens:** eight more columns of 130 at each side, with the lens formula continued. For windows taller than 480 it goes on upward, up to 640 above: `1/b(r)` is close to a straight line. The backdrop is mirrored at its sides, and its first row goes on above.
+- **Below the horizon** the cloud plane goes on for 48 units and its opacity falls to 0. Below that only the lowest row of the backdrop shows. At 32:9 the land's edge falls to row 349 at the sides [T].
+- `x`, `y` and angle of the sky are smooth values of ours: half the camera's turn, all of its way, wind 17 and 9 units per 512 of the sky clock. They start from what the memory holds.
+- Full size pictures in normal mode, the shrunk ones in exact mode. In three of the cloud pictures the last row does not fit to its neighbours. The original's shrinking hides that; we replace that row in the full pictures.
+- No sky picture (mission 18): one opaque layer from `sky0-g.dat`, its numbers plus 112. It is dithered, so we always shrink it like the original.
 
 ### Globe
 
@@ -327,6 +326,7 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 - `S` may be any number. Whole and half steps look best for people.
 - The pixel ratio of the display is part of the canvas size. Let the player lower the resolution of the world to 75 or 50 % without touching the interface.
 - Check size and pixel ratio every picture. Moving to another monitor sends no event.
+- A lost card (sleep, driver, too much memory) takes all textures with it, and a lost canvas never works again. Then a new canvas takes the place of the old one, and all layers are built again from the game's memory. Tried twice in a row with both backends: the picture is the same [T]. So nobody may keep the canvas or a texture outside the layers.
 
 ## 11. Where we do not match exactly
 
@@ -334,7 +334,6 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 | --- | --- |
 | 16-bit colours of 1998 (5-6-5 for land, 4-4-4-4 for models and people) | not wanted. We use the full palette. The test switch cuts colours the same way |
 | Smooth places instead of whole pixels, correct perspective on textures | needed for smooth motion; exact mode has the old way |
-| 32 texels per land cell instead of 16 | the original's own option for high detail, off by default. Same picture, finer. Owner's choice |
 | Far land first coarse, then sharp | a weakness of the tile cache |
 | Sprites above 64 pixels keep their full size | the original halves them to save memory. Glows look finer, not different |
 | Edges are smoothed (4 samples) | jagged edges are not a look anyone misses; can be switched off |
@@ -344,7 +343,7 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 | Colour of alpha sprites, one step of 16 | open question, chapter 2 |
 | Nothing missing when very much is on screen | the original stops drawing |
 
-**Exact mode** is one switch: floor, w trick, 16 texels, cut colours, shrunk clouds, halved large sprites, no smoothing, S = 1. It exists for the tests and is not a player option.
+**Exact mode** is one switch, `&exact` in the address: floor, w trick, shrunk sky pictures, halved large sprites, no smoothing. The window has to be 640 x 480. Land has 32 texels per cell as in the reference pictures. Colours are not cut: the reference pictures have them in full, except for sky and water as long as `judge/display.py` cuts those. It exists for the tests and is not a player option.
 
 ## 12. Modern options
 
@@ -452,20 +451,33 @@ The developer menu's speed test shows: time of rules, picture CPU, picture GPU (
 Two comparisons:
 
 1. **Numbers,** in Node, no browser: our list of sprite rectangles (place, size, order) must be equal; projected model corners within 1/16 to 1 pixel; land corners within 1/16.
-2. **Pixels,** in Chromium, exact mode, 540 x 480. The scenes are the start of missions 1, 5, 10 and 22:
+2. **Pixels,** in Chromium, exact mode, 540 x 480 beside the control panel.
+
+**Land, water and sky alone** [T]: the original drew 34 scenes without objects and interface, and sky and water in full colours. These are the starts of all 25 missions, the near and high views, a change of view half way, another angle, and the trial's four places.
+
+| Area | Now | Limit |
+| --- | --- | --- |
+| Land, from 7 rows below the horizon: average difference | 0.4 to 1.4 | 2.0 |
+| Land: pixels off by more than 32 | 0 to 0.09 % | 0.5 % |
+| Sky, to 38 rows above the horizon: average | 0.1 to 1.4 | 2.0 |
+| WebGPU against WebGL2 | at most 1 of 255 in any pixel, in 11 scenes | 0.1 % off by more than 32 |
+
+What is left are footprints, single pixels on the edges of triangles, and the fine places of texture, which the original's card takes from corners cut to 1/16 pixel.
+
+**With models and people,** the trial's numbers for the starts of missions 1, 5, 10 and 22:
 
 | Area | Now | Limit to start with |
 | --- | --- | --- |
 | Below row 195: average difference | mission 5: 0.6, 22: 1.0, 10: 1.7, 1: 4.0 | 2.0 |
 | Below row 195: pixels off by more than 32 | 0.12, 0.16, 0.36, 1.61 % | 0.5 % |
-| Rows 0 to 150, mostly sky: average | 2.2, 9.3, 6.2, 7.5 | 10, then lower it when the sky is explained |
-| WebGPU against WebGL2, below row 195 | no difference in the scores | 0.1 % |
 
 The scene with 1.6 % is the one with large sparkles. For it, exact mode needs the halved sprites too. The exact way of halving is not known yet; the average of the covered texels came closest. The rest is edge pixels, chosen differently by another rasteriser, and the Shaman, whose picture is enlarged and filtered.
 
+Chromium needs `--enable-features=Vulkan --use-vulkan=swiftshader --use-webgpu-adapter=swiftshader` for WebGPU without a graphics card. Without them everything WebGPU draws stays black.
+
 **Scenes needed,** about 30: each view preset at two angles; a change of view half way; globe closed, half open, open; each landscape bank once; coast and fog (missions 9, 18); construction stages 0 to 3 and damage; each spell at three moments; tornado, swamp, shield, Bloodlust, ghost, flying people; boats and balloons; hover, plan, marks; a crowd of 200; stone heads and Angel.
 
-**Without the original:** wide and tall windows show no clear colour (paint it magenta and count); 40, 60, 144 and uneven pictures give the same places for the same time; 1,000 pictures make no garbage worth mentioning; a mission loaded ten times keeps its memory.
+**Without the original:** wide windows show no sky below land (paint it magenta and count: none at 1920 x 1080 and 3440 x 1440 in missions 1 and 10, in views 0, 2, 3 and 4 at two angles each [T]); 40, 60, 144 and uneven pictures give the same places for the same time; 1,000 pictures make no garbage worth mentioning; a mission loaded ten times keeps its memory.
 
 The pictures of the original are game art. Whether they may lie in the repository goes with the owner's decision on the original files (`platform.md`). Until then the comparison runs where the game is installed, and `pnpm run check` stays without it.
 
@@ -490,16 +502,15 @@ The pictures of the original are game art. Whether they may lie in the repositor
 
 ## 18. For the owner to decide
 
-1. **Land at 32 texels per cell as standard?** I recommend yes. It is the original's own fine setting and suits large screens.
-2. **Same section of the world on every screen size, scaled up?** I recommend yes, with more at the sides. The original's own large modes show much more land with tiny people.
-3. **Smooth edges on by default?** I recommend yes, with a switch.
+1. **Same section of the world on every screen size, scaled up?** I recommend yes, with more at the sides. The original's own large modes show much more land with tiny people.
+2. **Smooth edges on by default?** I recommend yes, with a switch.
 
 ## 19. Not checked
 
 - Speed on any real graphics card, Safari, Firefox, tablets.
-- In the trial are **not** drawn: ground shadows, halo, swamp, lightning, tornado, debris, construction stages, morphs, overlays, hover, fog, footprints, globe, minimap. Their rules come from drawing.md and the code.
-- The changing views, and presets 2, 3 and 4 as pictures. Their reach was calculated only.
-- Blending, the one tick delay, sharp bilinear, the single sorted list with model faces, uploads of baked tiles.
+- In the trial are **not** drawn: ground shadows, halo, swamp, lightning, tornado, debris, construction stages, morphs, overlays, hover, footprints, globe, minimap. Their rules come from drawing.md and the code.
+- View 4 as a picture of the original. Views 2 and 3 and one moment of a change were compared for land and sky.
+- Blending, the one tick delay, sharp bilinear, the single sorted list with model faces.
 - A second output for distance next to our paint depth, shadow maps, and all other options.
 - All of chapter 13.
 - Whether real cards of 1998 drew land edges with clamping or with the inset.
