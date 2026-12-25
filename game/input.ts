@@ -28,7 +28,10 @@ export interface Pointed {
   explains?: number
   /** Button of an open window. In the encyclopaedia: back, forward, home, close, up, down, handle. */
   button?: number
-  /** Row of an open menu, and whether the pointer is on the handle of its slider. */
+  /**
+   * Row of an open menu, and whether the pointer is on the handle of its slider. Headings count
+   * too: they take a click, and nothing happens.
+   */
   row?: number
   handle?: boolean
   /** Topic of a link in the encyclopaedia, counted from 983, and which of the two texts it is in. */
@@ -40,6 +43,8 @@ export const MOUSE = { left: 0xf0, right: 0xf1, middle: 0xf2 }
 
 /** Bit of `level_flags_1`: the menu over the game is open. */
 export const MENU_OPEN = 0x80000000
+/** Bit of `session_flags`: the control panel is hidden, for example after the end of a level. */
+export const NO_PANEL = 4
 /** Bytes of a row of a menu. */
 const ROW = 8
 /** Bit of `render_state_flags`: there is ground under the pointer. */
@@ -104,11 +109,12 @@ export class Input {
     this.toMenu = this.menuOpen
   }
 
-  /** The rules read what the player did. A press is lost where a click on the panel is. */
+  /** The rules read what the player did. */
   deliver(): void {
     if (!this.button) return
     const { globals } = this
-    if (!this.dropped && !this.toMenu && !(globals.level_flags_1 & LOCKED)) {
+    const locked = globals.level_flags_1 & LOCKED || globals.session_flags & NO_PANEL
+    if (!this.dropped && !this.toMenu && !locked) {
       globals.button_to_press = this.button
       this.rules.call('step_hud')
     }
@@ -200,8 +206,9 @@ export class Input {
   }
 
   /**
-   * Press a button of the control panel by its id, the same as with the mouse: the rules read it
-   * with the other input. While the input is locked or the menu is open the press is lost.
+   * Press a button of the control panel by its id: the rules read it with the other input. The
+   * press is lost while the input is locked, the menu is open or the panel is hidden. Only a real
+   * click there also asks for help or closes the statistics.
    */
   pressButton(id: number): void {
     this.button = id

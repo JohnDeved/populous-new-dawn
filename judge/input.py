@@ -1,6 +1,7 @@
 """Plays the same keys, mouse buttons, drags and clicks in the original and in the browser's rules.
 
-python judge/input.py GAME_FOLDER [--mission 1] [--ticks 300] [--seed 1] [--opening] [--show]
+python judge/input.py GAME_FOLDER [--mission 1] [--ticks 300] [--seed 1] [--opening]
+                      [--more help=30,menu=20] [--show]
 
 Build first with original/build.py wasm; needs node 24. The original runs its own main loop, with a
 pretend graphics card (picture.py). Only the land and what stands on it are not drawn, so this judge
@@ -9,7 +10,8 @@ must agree: the state of the game, tool and selection, control panel, tooltips, 
 reward flights and the encyclopaedia. judge/input.ts is the other half.
 
 --opening begins with the tour at the start of the mission, while the input is locked. Otherwise the
-tour is skipped. --show prints what the player does.
+tour is skipped. --more changes how often the player does something, see KINDS for the names and the
+usual numbers. --show prints what the player does.
 """
 import argparse
 import bisect
@@ -259,13 +261,16 @@ class Pair:
         """The row of an open menu under the pointer, as the original has drawn it."""
         if not self.get('level_flags_1') >> 31:
             return {}
-        number = self.get('menu')
+        number, others = self.get('menu'), []
         for row in range(self.o.u32(address('menus') + size('menu') * number + offset('menu', 'row_count'))):
             item = self.item(number, row)
+            if item['kind'] not in CLICKABLE:
+                others.append(row)
             handle = item['kind'] == 13 and item['handle_pointed'] != 0
             if item['kind'] in CLICKABLE and not item['flags'] & 1 and (item['pointed'] or handle):
                 return dict(row=row, handle=handle)
-        return {}
+        # The original does not say which heading the pointer is on. For the rules all are the same
+        return dict(row=others[0]) if self.get('menu_pointer_on_row') else {}
 
     def help_buttons(self):
         """Left, top, width and height of the buttons of the encyclopaedia: Back, Forward, Home, Close, the
@@ -598,9 +603,18 @@ KINDS = dict(click=30, drag=10, panel=18, tab=12, key=22, rest=5, message=4, ent
              reward=3, menu=2, script=1)
 
 
-def play(pair, hands, ticks, show):
+def habits(text):
+    """What the player does more or less often than usual, such as help=30,menu=20."""
+    found = {name: int(weight) for name, weight in (one.split('=') for one in text.split(','))}
+    if unknown := found.keys() - KINDS.keys():
+        raise ValueError(f'unknown: {unknown}')
+    return found
+
+
+def play(pair, hands, ticks, show, more):
     """Returns the differences of the first tick that has any."""
-    names, weights = list(KINDS), list(KINDS.values())
+    kinds = KINDS | more
+    names, weights = list(kinds), list(kinds.values())
     while pair.ticks < ticks:
         box = pair.o.u8(address('message_box_state')) in (2, 3)
         paused = pair.get('session_flags') & 2 and hands.random.random() < .3
@@ -632,11 +646,12 @@ def main():
     parser.add_argument('--ticks', type=int, default=300)
     parser.add_argument('--seed', type=int, default=1)
     parser.add_argument('--opening', action='store_true')
+    parser.add_argument('--more', type=habits, default={})
     parser.add_argument('--show', action='store_true')
     options = parser.parse_args()
     pair = Pair(options.game, options.mission, options.opening)
     try:
-        found = play(pair, Hands(pair, options.seed), options.ticks, options.show)
+        found = play(pair, Hands(pair, options.seed), options.ticks, options.show, options.more)
     except (Halt, RuntimeError) as error:
         found = [str(error)[:600]]
     result = f'tick {pair.ticks}, turn {pair.picture.turn}: {len(found)} bytes differ' if found else \

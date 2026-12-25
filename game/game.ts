@@ -4,7 +4,7 @@
  */
 import { type EventName, Events, ignored, type Listener, shown } from './events.ts'
 import { Hooks, type RuleHook } from './hooks.ts'
-import { Input, MENU_OPEN, type Pointed } from './input.ts'
+import { Input, MENU_OPEN, NO_PANEL, type Pointed } from './input.ts'
 import { library, type ReadFile } from './library.ts'
 import type { FunctionName, GlobalName, Globals, RecordName, Records } from './names.ts'
 import { type Answer, type Description, Rules } from './rules.ts'
@@ -56,8 +56,6 @@ const [BOX_OPEN, BOX_OPENS, BOX_CLOSES] = [2, 3, 4]
 const TILED_LAND = 3
 /** Bit of `load_level_flags`: the ground shakes in this tick. */
 const SHAKES = 0x20
-/** Bit of `session_flags`: the control panel is gone. */
-const NO_PANEL = 4
 /** Bytes of the table of moving tiles, `anibl0_mem`. */
 const TILES_SIZE = 500
 /** Cells from the middle of the map to its edge. */
@@ -259,8 +257,8 @@ export class Game {
 
   /**
    * Press a button of the control panel by its id, for example 38, 39 and 40 for the tabs. It
-   * happens in the next tick, and is lost where a click is: while the input is locked or the menu
-   * is open.
+   * happens in the next tick, and is lost while the input is locked, the menu is open or the panel
+   * is hidden. A click that asks for help or closes the statistics needs `point` and `mouse`.
    */
   pressButton(id: number): void {
     this.input.pressButton(id)
