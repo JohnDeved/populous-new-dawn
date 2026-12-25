@@ -87,6 +87,7 @@ def record(mission, functions, turns):
             cpu.hook_del(hooks.pop(at))
     for at in names:
         hooks[at] = mission.o.cpu.hook_add(4, hit, begin=at, end=at)
+    mission.o.cpu.ctl_flush_tb()  # code already used while loading would not call the hooks
     for _ in range(turns):
         mission.step()
         states.append(mission.state())
