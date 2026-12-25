@@ -66,7 +66,10 @@ test('live worship shares an order, occupies exact slots, prays, earns gifts and
     'standing admission does not depend on the browser work marker'
   )
   w.units[0].work = head.id
-  advance(w, clock, 90)
+  // The gift lands on the 242nd turn (234th before #1059 shifted the opening's draws).
+  advance(w, clock, 91)
+  assert.deepEqual([head.uses, w.shots.bridge], [1, 0])
+  advance(w, clock, 1)
   assert.ok(head.uses >= 1 && w.shots.bridge >= 1)
   const victim = w.units[1]
   victim.hp = 0

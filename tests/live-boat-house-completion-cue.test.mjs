@@ -45,19 +45,20 @@ test('authored M20 Boat House queues one positional completion bell', () => {
 test('authored M16 Balloon Hut model 15 completes without a model 13/14 bell', () => {
   const { w, b } = plan(16, 'balloonHut', 0, 25, -35)
   assert.equal(buildingModel(b), 15)
-  advance(w, 981)
+  advance(w, 965)
   assert.equal(b.progress, 10 / 11)
   assert.equal(b.logs, 10)
   const serial = w.soundSerial
-  advance(w, 982)
+  advance(w, 966)
   // Yellow's Temple draw at turn 62 changes the builders' shared RNG stream.
-  // The last delivery now completes at 984. Check the original boundary too.
+  // The native single-marker guards (#1059) change it again, so the last delivery
+  // now completes at 968. Check the preceding turns too.
   assert.deepEqual([b.progress, b.logs], [10 / 11, 10])
   assert.deepEqual(bells(w), [])
-  advance(w, 983)
+  advance(w, 967)
   assert.deepEqual([b.progress, b.logs], [10 / 11, 10])
   assert.deepEqual(bells(w), [])
-  advance(w, 984)
+  advance(w, 968)
   assert.ok(w.buildings.includes(b))
   assert.deepEqual([b.progress, b.logs], [1, 11])
   assert.deepEqual(bells(w).filter(s => s.serial > serial), [])

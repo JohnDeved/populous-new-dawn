@@ -28,7 +28,7 @@ const fixture = housing => {
 
 // Same normal order and reward on both schedules. Preserve the previous
 // arrival and sample as a control with Red's housing state disabled.
-for (const [housing, arrival, sample] of [[false, 176, 180], [true, 174, 176]]) {
+for (const [housing, arrival, sample] of [[false, 178, 180], [true, 176, 180]]) {
   const route = housing ? 'stock' : 'housing gate off'
   test(route + ': authored M1 bridge-head order arrives at the first standing slot on foot', () => {
     const { world, head, brave, person, order, advance } = fixture(housing)

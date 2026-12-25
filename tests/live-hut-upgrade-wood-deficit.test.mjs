@@ -12,7 +12,7 @@ test('an occupied Hut matures only with sufficient wood in its entrance cell', (
     while (world.turn < 175) tick(world, 1 / 12)
     const hut = world.buildings.find(o => o.id === 36)
     assert.equal(hut.counter, 175)
-    assert.deepEqual(world.units.filter(u => u.inside === hut.id).map(u => u.id), [1186])
+    assert.deepEqual(world.units.filter(u => u.inside === hut.id).map(u => u.id), [1188])
     const door = buildingOutsidePoint(buildingPose(hut))
     if (amount) {
       world.trees.push({ id: world.nextId++, model: 11, logs: amount / 100,
