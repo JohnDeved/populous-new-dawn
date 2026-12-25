@@ -10,8 +10,17 @@ export type Kind = 'i32' | 'i8' | 'u8' | 'i16' | 'u16' | 'i64' | 'f32' | 'f64' |
 export interface Description {
   functions: Record<
     string,
-    { address: number; parameters: Kind[]; result: Kind; outside?: boolean }
+    {
+      address: number
+      parameters: Kind[]
+      result: Kind
+      outside?: boolean
+      /** Names of the parameters and the records they point to, as far as they are known. */
+      names?: [name: string | null, record: string | null][]
+    }
   >
+  /** Addresses of functions of the original that are not part of the rules. */
+  others: Record<string, number>
   /** Name to address and type. */
   globals: Record<string, [number, string]>
   records: Record<string, { size: number; fields: [number, string, string][] }>
@@ -69,7 +78,8 @@ export class Rules {
 
   /** Address of a global of the original, or of a function. */
   address(name: string): number {
-    const found = this.description.globals[name]?.[0] ?? this.description.functions[name]?.address
+    const { globals, functions, others } = this.description
+    const found = globals[name]?.[0] ?? functions[name]?.address ?? others[name]
     if (found === undefined) throw new Error(`The original has no ${name}`)
     return found
   }

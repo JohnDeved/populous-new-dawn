@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { Clock, SHOW_TURN } from './clock.ts'
+
+/** Plays `seconds` with a picture at each of the given distances, over and over. */
+function play(seconds: number, distances: number[], length = (_time: number) => 25) {
+  const clock = new Clock()
+  let [ticks, turns, shown] = [0, 0, 0]
+  const places: { now: number; tick: number; turn: number }[] = []
+  for (let now = 0, i = 0; now <= seconds * 1000; now += distances[i++ % distances.length]!) {
+    for (const due of clock.advance(now, () => length(now))) {
+      if (due === SHOW_TURN) assert.equal(++shown, turns, 'the memory still holds the shown turn')
+      else {
+        ticks++
+        if (due.turn) turns++
+      }
+    }
+    places.push({ now, tick: ticks - 1 + clock.tickPart, turn: shown - 1 + clock.turnPart })
+  }
+  return { ticks, turns, places }
+}
+
+test('40 ticks and 12 turns per second at any rate', () => {
+  for (const distances of [[1000 / 30], [1000 / 60], [1000 / 144], [3, 40, 11, 90]]) {
+    const { ticks, turns } = play(10, distances)
+    assert.ok(Math.abs(ticks - 400) <= 4, `${ticks} ticks`)
+    assert.ok(Math.abs(turns - 120) <= 1, `${turns} turns`)
+  }
+})
+
+test('what is shown moves evenly', () => {
+  for (const distances of [[1000 / 60], [1000 / 144], [3, 40, 11, 90]]) {
+    const { places } = play(5, distances)
+    for (const { now, tick, turn } of places.slice(20)) {
+      assert.ok(Math.abs(tick - (now / 25 - 1)) < 1e-6)
+      // Between two turns the way of the last one is shown
+      assert.ok(Math.abs(turn - ((now - 25) / 83 - 1)) < 1e-6)
+    }
+  }
+})
+
+test('shown time never jumps back when ticks get longer', () => {
+  const { places } = play(3, [1000 / 144], now => (now > 1000 && now < 2000 ? 41 : 25))
+  for (let i = 1; i < places.length; i++) {
+    assert.ok(places[i]!.tick >= places[i - 1]!.tick - 1e-9)
+    assert.ok(places[i]!.turn >= places[i - 1]!.turn - 1e-9)
+  }
+})
+
+test('a hidden page is not caught up with', () => {
+  const { ticks } = play(60, [1000 / 60, 1000 / 60, 10_000])
+  assert.ok(ticks < 100)
+})

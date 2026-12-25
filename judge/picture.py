@@ -35,9 +35,14 @@ is the world or the small map. Missing too: colour white, opacity 1, blend off.
 `repeat` says how often a picture fits, `shape_only` that only its outline counts,
 `clip` the left, top, right and bottom end of what may be seen, `palette` a colour
 number, blend `shade` darkens what is below.
+
+Behind them goes a .memory: what the game's memory held when this drawing began. Our own
+drawing starts from it (judge/lists.ts), so a difference is never the game's. It is packed
+with gzip: a line of JSON with the parts [address, length], then their contents.
 """
 import argparse
 import bisect
+import gzip
 import json
 import os
 import re
@@ -50,9 +55,12 @@ from PIL import Image
 from unicorn import UC_HOOK_CODE
 from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EIP, UC_X86_REG_ESP, UC_X86_REG_FPCW
 
+import host
 from display import VERTEX, Display
 from host import STACK, STACK_SIZE, WINDOWS, Original
 from names import FUNCTIONS, NAMES, address, offset, size
+
+host.HEAP = 0x05000000  # low, because WebAssembly memory starts at 0
 
 FUNCTION = {item['name']: at for at, item in FUNCTIONS.items() if item.get('name')}
 STARTS = sorted(FUNCTIONS)
@@ -66,6 +74,8 @@ ABSENT = (
     0x523170,  # opening movies
     0x526D20, 0x526D70,  # threads that read keyboard and mouse
 )
+DRAW = 0x522570  # draws one picture of a running mission
+PROGRAM_DATA, PAGE = (0x580000, 0xD0D000), 0x1000
 EVENTS, POINTER = 0xD05940, 0xD0597C  # what those threads fill
 SOFTWARE_DRAWING = 0x5DA078  # drawing into memory instead of Direct3D
 SHIFTS = address('vertex_shift_x'), address('vertex_shift_y')
@@ -271,12 +281,31 @@ class Picture:
 
     # Result ------------------------------------------------------------------
     def save(self, path):
+        path = Path(path)
+        running = self.o.u8(address('interface_state')) == 2
+        remember = lambda *_: path.with_suffix('.memory').write_bytes(self.memory())
+        watch = self.o.cpu.hook_add(UC_HOOK_CODE, remember, begin=DRAW, end=DRAW) if running else remember()
         self.display.recording = True
         items = self.list.record(self.frame)
         self.display.recording = False
-        path = Path(path)
+        if running:
+            self.o.cpu.hook_del(watch)
         Image.fromarray(self.display.shown).save(path)
         path.with_suffix('.json').write_text(self.describe(items))
+
+    def memory(self):
+        """All pages with something in them, joined where they touch."""
+        parts, contents = [], []
+        for start, end in PROGRAM_DATA, (host.HEAP, self.o.heap_next):
+            for at in range(start, end, PAGE):
+                if any(content := self.o.read(at, PAGE)):
+                    if parts and sum(parts[-1]) == at:
+                        parts[-1][1] += PAGE
+                    else:
+                        parts.append([at, PAGE])
+                    contents.append(content)
+        head = json.dumps(dict(milliseconds=self.o.milliseconds, parts=parts))
+        return gzip.compress(head.encode() + b'\n' + b''.join(contents), 4, mtime=0)
 
     def describe(self, items):
         o = self.o

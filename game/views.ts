@@ -1,10 +1,16 @@
+import type { Globals, RecordName, Records } from './names.ts'
 import type { Rules } from './rules.ts'
 
 /**
  * A record of the original in memory. Fields have the names of original/names.json. Numbers
  * are read and written in place. An array, a text or a record inside gives its address.
  */
-export type View = { readonly address: number } & Record<string, number>
+export interface Views {
+  <Name extends RecordName>(record: Name, address: number): Records[Name]
+  (record: 'globals', address: 0): Globals
+  (record: string, address: number): View
+}
+type View = { readonly address: number }
 
 const NUMBERS: Record<string, [size: number, read: string, write: string]> = {
   u8: [1, 'getUint8', 'setUint8'],
@@ -19,7 +25,7 @@ const NUMBERS: Record<string, [size: number, read: string, write: string]> = {
 type Access = Record<string, (at: number, ...rest: (number | boolean)[]) => number>
 
 /** Makes views. Every kind of record gets one prototype, so views are cheap. */
-export function views(rules: Rules): (record: string, address: number) => View {
+export function views(rules: Rules): Views {
   const { records, globals } = rules.description
   const prototypes = new Map<string, object>()
 
@@ -55,7 +61,7 @@ export function views(rules: Rules): (record: string, address: number) => View {
     return made
   }
 
-  return (record, address) => {
+  return (record: string, address: number) => {
     const view = Object.create(prototypes.get(record) ?? prototype(record))
     Object.defineProperty(view, 'address', { value: address })
     return view

@@ -15,5 +15,5 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["app", "game", "judge", "vite.config.ts"]
+  "include": ["app", "game", "judge", "tools", "vite.config.ts"]
 }

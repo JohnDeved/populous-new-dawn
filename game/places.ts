@@ -1,0 +1,81 @@
+import { type Active, combine, type Hook } from './combine.ts'
+
+// oxlint-disable-next-line typescript/no-explicit-any -- any function fits
+type Any = (...given: any[]) => any
+
+export type PlaceHook<T extends Any> = Hook<Parameters<T>, ReturnType<T>>
+
+interface Place<T extends Any> {
+  /** The newest one counts. A mod that adds a name we have takes our place until it goes. */
+  contents: T[]
+  hooks: Active<Parameters<T>, ReturnType<T>>[]
+  run: T
+}
+
+/**
+ * Functions with names: layouts, keys, sounds. Our own parts add theirs here and mods hook or
+ * replace them, with the same words as for the rules.
+ */
+export class Places<T extends Any> {
+  /** Functions of the original that one of ours stands for. */
+  readonly stands = new Map<string, string>()
+  private readonly places = new Map<string, Place<T>>()
+  private readonly complain: (error: unknown, name: string) => void
+
+  constructor(complain: (error: unknown, name: string) => void = console.error) {
+    this.complain = complain
+  }
+
+  /** `instead` names the functions of the original that this one is written for. */
+  add(name: string, content: T, { instead = [] as string[] } = {}): () => void {
+    const place = this.place(name)
+    place.contents.push(content)
+    for (const original of instead) this.stands.set(original, name)
+    this.renew(place)
+    return () => {
+      place.contents.splice(place.contents.lastIndexOf(content), 1)
+      this.renew(place)
+    }
+  }
+
+  hook(name: string, hook: PlaceHook<T>, complain = this.complain): () => void {
+    const place = this.place(name)
+    const active = { hook, off: false, complain: (error: unknown) => complain(error, name) }
+    place.hooks.push(active)
+    this.renew(place)
+    return () => {
+      place.hooks.splice(place.hooks.indexOf(active), 1)
+      this.renew(place)
+    }
+  }
+
+  /** The function as it is now, hooks included. */
+  get(name: string): T | undefined {
+    const place = this.places.get(name)
+    return place?.contents.length ? place.run : undefined
+  }
+
+  names(): string[] {
+    return [...this.places].filter(([, { contents }]) => contents.length).map(([name]) => name)
+  }
+
+  private place(name: string): Place<T> {
+    let place = this.places.get(name)
+    if (!place) this.places.set(name, (place = { contents: [], hooks: [], run: undefined! }))
+    return place
+  }
+
+  private renew(place: Place<T>): void {
+    const content = place.contents.at(-1)
+    if (!content) return
+    place.run = (
+      place.hooks.length
+        ? combine<Parameters<T>, ReturnType<T>, unknown>(content, place.hooks, {
+            call: args => ({ args, result: undefined!, skip: false }),
+            args: args => args,
+            result: result => result,
+          })
+        : content
+    ) as T
+  }
+}

@@ -1,3 +1,93 @@
-import { createRoot } from 'react-dom/client'
+import { Clock, SHOW_TURN } from '../game/clock.ts'
+import { Game, type Program } from '../game/game.ts'
+import { readImage } from '../game/image.ts'
+import { CameraMan } from './controls/camera.ts'
+import { createControls } from './controls/controls.ts'
+import { createFiles } from './files/files.ts'
+import { createInterface } from './interface/interface.tsx'
+import type { Moment, Part } from './parts.ts'
+import { createPicture } from './picture/picture.ts'
+import { screenOf } from './screen.ts'
+import { createSound } from './sound/sound.ts'
 
-createRoot(document.getElementById('root')!).render(<p>Populous: New Dawn is being rebuilt.</p>)
+/** Bit of `session_flags`: the control panel is gone. */
+const NO_PANEL = 4
+
+const address = new URLSearchParams(location.search)
+const canvas = document.querySelector('canvas')!
+const root = document.getElementById('interface')!
+
+async function fetched(path: string): Promise<Response> {
+  const response = await fetch(`${import.meta.env.BASE_URL}${path}`)
+  if (!response.ok) throw new Error(`${path}: ${response.status}`)
+  return response
+}
+
+async function loadProgram(): Promise<Program> {
+  const [module, description] = await Promise.all([
+    WebAssembly.compileStreaming(fetched('rules/rules.wasm')),
+    fetched('rules/rules.json').then(file => file.json()),
+  ])
+  return { module, description }
+}
+
+/** A moment of the original, saved by judge/picture.py. For work on single things. */
+async function loadScene(name: string) {
+  const { body } = await fetched(`reference/${name}.memory`)
+  const unpacked = body!.pipeThrough(new DecompressionStream('gzip'))
+  return readImage(new Uint8Array(await new Response(unpacked).arrayBuffer()))
+}
+
+async function start() {
+  const files = createFiles()
+  const game = new Game(await loadProgram(), { readFile: files.read })
+  const picture = await createPicture(game, files, canvas)
+  const interfaces = createInterface(game, root)
+  const controls = createControls(game, picture, interfaces)
+  const sound = createSound(game, files, picture)
+  const camera = new CameraMan(game)
+  const parts: Part[] = [picture, interfaces, controls, sound]
+  // For the console, and for the browser runs of the judge
+  Object.assign(globalThis, { game, picture })
+
+  const { image, milliseconds } = await loadScene(address.get('scene') ?? 'panel-spells')
+  game.restore(image)
+  game.milliseconds = milliseconds
+  for (const part of parts) part.mission?.()
+  /** A scene stands still, unless `&run` is in the address. */
+  const standing = address.has('scene') && !address.has('run')
+
+  const clock = new Clock()
+  let last = performance.now()
+  const draw = (now: number) => {
+    requestAnimationFrame(draw)
+    const dt = (now - last) / 1000
+    last = now
+    controls.move(dt)
+    if (!standing) {
+      for (const due of clock.advance(now, () => game.tickLength)) {
+        if (due === SHOW_TURN) {
+          for (const part of parts) part.turn?.()
+          continue
+        }
+        camera.before()
+        game.tick({ turn: due.turn, controls: () => controls.deliver() })
+        camera.after()
+        for (const part of parts) part.tick?.(due)
+      }
+    }
+    const screen = screenOf(
+      { width: innerWidth, height: innerHeight, ratio: devicePixelRatio },
+      game.globals.session_flags & NO_PANEL ? { panel: 0 } : {}
+    )
+    const { tickPart, turnPart } = standing ? { tickPart: 1, turnPart: 1 } : clock
+    const moment: Moment = { dt, tickPart, turnPart, camera: camera.at(tickPart), screen }
+    for (const part of parts) part.draw?.(moment)
+  }
+  requestAnimationFrame(draw)
+}
+
+start().catch((error: unknown) => {
+  root.textContent = String(error)
+  throw error
+})
