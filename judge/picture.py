@@ -427,7 +427,7 @@ class DrawList:
         draw_shadow_glyph fade_mask set_sprite_index_tbl sprite_transform_outer init_sprite_quad
         add_polygon_quad_sprite_5a add_polygon_quad_sprite_5a_2 add_polygon_quad_sprite_5a_3
         add_polygon_quad_sprite_5a_4 add_polygon_quad_sprite_5a_5 add_polygon_triangle_texture_80
-        add_polygon_quad_texture_a0'''.split())
+        add_polygon_quad_texture_a0 draw_hfx_sprites'''.split())
     # Which function makes a texture says what is on it.
     TEXTURES = dict(landscape_texture_cache_init='land', load_model_tile_textures='model tile', init_minimap='minimap',
                     load_sky='sky', init_lightning='lightning', init_sprites='sprites', load_star_map_texture='planet',
@@ -516,12 +516,9 @@ class DrawList:
 
     # What is drawn -----------------------------------------------------------
     def _text(self, at, _, stack):
-        x, y, text = struct.unpack_from('<2iI', stack)
-        data = bytearray()
-        while (character := self.o.read(text + len(data), 2)) != b'\0\0':
-            data += character
-        x, y = self._shifted(x, y)
-        self.whole = self._add('text', text=data.decode('utf-16le'), x=x, y=y, font='', width=0, waiting=True)
+        """The letters come one by one. Those outside a tooltip never come."""
+        x, y = self._shifted(*struct.unpack_from('<2i', stack))
+        self.whole = self._add('text', text='', x=x, y=y, font='', width=0, waiting=True)
 
     def _window(self, at, _, stack):
         area, pictures = struct.unpack_from('<2I', stack)
@@ -543,7 +540,10 @@ class DrawList:
         if not whole:
             return self._add('sprite', x=x, y=y, width=width, height=height, **picture, **more, waiting=waiting)
         if whole['kind'] == 'text':  # one of its letters
-            whole['width'] = max(whole['width'], x + width - whole['x'])
+            if not whole['text']:
+                whole['x'] = x
+            whole['text'] += chr(picture['picture'] + 32)
+            whole['width'] = x + width - whole['x']
             whole |= more | dict(height=height, font=picture['file'])
         whole['waiting'] &= waiting
         return whole
