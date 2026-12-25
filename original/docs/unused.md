@@ -35,6 +35,10 @@ This page lists things that are in the program (`d3dpoptb.exe`) or its files, bu
 
 ## Animals
 
+![Front pictures of the land animals, a sheep, four words and an editor button](unused/animals.png)
+
+*Top: the front pictures of the land animals, and the horns. Below: leftovers of an older animal system, and the animal button of the level editor.*
+
 - **What it is:** Seven animals with their own rules: Bear, Buffalo, Wolf, Eagle, Rabbit, Beaver and Fish. They wander, look for water and food, graze, form herds, run away and hunt.
 
 | Animal | What it does | Look |
@@ -59,6 +63,14 @@ An animal that stands on a building plan already holds up the builders until it 
 
 ## New looks for levels
 
+![Nine trees in three styles](unused/trees.png)
+
+*The three sets of trees. A bank is a model set.*
+
+![Ten small views of an island in different colours](unused/landscapes.png)
+
+*Ten of the fourteen landscapes, by the letter or number of their set.*
+
 - **What it is:** Finished scenery that no level uses.
   - **Three sets of trees:** flat bent trees, broad trees with thick roots, tall trees with round crowns. (Model sets 3, 4, 5.)
   - **Fourteen landscapes:** ground colours, planet colours and sky. Among them pale sand, orange, yellow, turquoise and a blue-grey peak with a green shore. (Sets 0, 2, 3, 7, e, f, k, q, r, v to z. The last five are almost the same green. Set 0 has only an older sky picture, in a size the other sets do not use.)
@@ -69,6 +81,18 @@ An animal that stands on a building plan already holds up the builders until it 
 
 ## Two other Shamans
 
+![Animation steps of the older Shaman](unused/older-shaman.png)
+
+*The older Shaman, seen from one side.*
+
+![The hooded man standing, crouching and casting](unused/medicine-man.png)
+
+*The hooded medicine man. From 2251 on he casts.*
+
+![A grey figure getting up, a winged man, and a Shaman with a feather crown](unused/figures.png)
+
+*Bottom: the Shaman with the feather crown. Top: two figures from [part 2](#part-2-smaller-leftovers), the rising grey figure and the winged man.*
+
 - **What it is:**
   - **An older Shaman** with a long braid, a headband and a staff. She stands, walks, casts in two ways, strikes with the staff, kicks, falls and flies through the air. 14 animations in 8 directions and four tribe colours, about 1437 pictures.
   - **A hooded medicine man** with a brown cloak and a curved staff. When he casts, his eyes glow and lightning runs around him. He can walk, stand, crouch and cast. Pictures for fighting and falling are missing.
@@ -78,6 +102,20 @@ An animal that stands on a building plan already holds up the builders until it 
 - **To bring it back:** Add table entries. The older Shaman could be a choice of look. The hooded man would fit a new enemy, a hero or a mission character. (`hspr0-0.dat`: older Shaman about 2411 to 4340, groups 208 to 368; hooded man 2131 to 2410; feather crown 4444 to 4483. Table 005a6858.)
 
 ## The old 3D models
+
+![Bird airship, two balloons, two boats, dragon, eagle and cloud](unused/vehicles-dragon.png)
+
+*Vehicles, the dragon and a cloud. The eagle (7) is [the one that already works](#animals).*
+
+![Six portals, two islands and four bridges](unused/portals-islands-bridges.png)
+
+*Portals, islands and bridges.*
+
+![Nine buildings, a gate, a wall and two rocks](unused/buildings.png)
+
+*Buildings, and in the bottom row the gate (27), the wall (25) and the two rocks (26).*
+
+The models are drawn with the surfaces of the finished game, so the colours may differ from what was planned.
 
 - **What it is:** One extra set of 3D models that no level loads (set 8, dated 11 August 1998; all others 7 October 1998). 123 of its 163 models are in no other set. What they show is our reading of drawn pictures; the files have no names.
 
@@ -194,6 +232,18 @@ No level or script uses any of these. All are complete in the code except the sl
 
 # Part 2. Smaller leftovers
 
+![Title picture: Populous, The Third Coming](unused/title.png)
+
+*The old title picture.*
+
+![Small early pictures of people, flags, sheep and a big tree](unused/early-pictures.png)
+
+*Some of the early pictures from `hspr0-1.dat`.*
+
+![Words such as Wrath of God, Sabotage and Portal, and four coloured posts](unused/words-and-posts.png)
+
+*Names of spells, words for the mouse pointer, and four coloured posts.*
+
 | What | What there is | State |
 | --- | --- | --- |
 | Title picture "Populous: **The Third Coming**" | full screen picture with a hut, a fire bowl and a woman (`data/backpic.dat`, `backpal.dat`). The program never names the file | complete picture |
@@ -201,6 +251,9 @@ No level or script uses any of these. All are complete in the code except the sl
 | Early people pictures | 47 different small pictures: walkers, warriors with horned helmets, flags, a big tree (`hspr0-1.dat`, old format) | leftover |
 | Animations nobody plays | the Spy at rest (164; 004d73e0 picks a gesture for Brave, Warrior and Firewarrior only), a second sermon loop (96), a pointing Shaman (165) | complete |
 | Rising grey figure | a body that gets up from the ground, 5 steps in 5 directions (`hspr0-0.dat` 1190 to 1214) | partial |
+| Winged man | a man with wings and a golden bar (`hspr0-0.dat` 6877). The Angel of Death in the game is a 3D model | one picture |
+| Words as pictures | moving pointers with SABOTAGE, DISGUISE, PREACH, PORTAL, IN and OUT, and names of spells | leftover |
+| Coloured posts | a post with a round top in the four tribe colours (`hfx0-0.dat` 294 to 297) | leftover |
 | Moving lava | a half-transparent flowing layer. It is loaded and prepared, but the last drawing step is empty (`alavaa.dat`, 00472d80) | partial |
 | Spinning conversion | a wild man turns on the spot, then becomes a Brave (person state 32) | complete, no start |
 | Bigger huts, more mana | factors 100, 110, 120 % for the three hut sizes. Also factors for people in training, at home and at work, and amounts named `SOUL_GRAB` and `CONVERT_MANA`. Nothing reads them | numbers |
