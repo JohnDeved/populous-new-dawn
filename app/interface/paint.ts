@@ -4,17 +4,8 @@
  */
 import type { Game } from '../../game/game.ts'
 import { letter } from './fonts.ts'
-import type { Box, Item, SpriteItem } from './items.ts'
-import {
-  contentOf,
-  coveredPart,
-  FAINT,
-  HOLE,
-  type Picture,
-  pictureOf,
-  tileOf,
-  withEdges,
-} from './pictures.ts'
+import type { Box, Item, PaintedItem, SpriteItem } from './items.ts'
+import { contentOf, HOLE, type Picture, pictureOf } from './pictures.ts'
 
 /** Red, green, blue and opacity of every pixel, for the part of the screen in `box`. */
 export interface Painting {
@@ -22,12 +13,14 @@ export interface Painting {
   readonly pixels: Uint8ClampedArray<ArrayBuffer>
 }
 
-/** What a picture's byte does to the pixel at `at`. `smooth` gets a place on the picture. */
-type Dot = (at: number, value: number, down: number) => void
+/** What a picture's byte does to the pixel at `at`. */
+type Dot = (at: number, value: number) => void
 /** Gives the way an item colours its pixels. */
-type Ink = (item: Item) => Dot
+type Ink = (item: PaintedItem) => Dot
 
-export function paint(game: Game, items: readonly Item[], box: Box): Painting {
+/** Leaves models out, they belong to the graphics card. */
+export function paint(game: Game, all: readonly Item[], box: Box): Painting {
+  const items = all.filter(item => item.kind !== 'model')
   const pixels = new Uint8ClampedArray(4 * box.width * box.height)
   const wall = items.find(item => item.kind === 'sprite' && item.file.startsWith(WALL))
   if (wall) paintMenu(pixels, items, box, (wall as { file: string }).file.slice(WALL.length))
@@ -35,16 +28,7 @@ export function paint(game: Game, items: readonly Item[], box: Box): Painting {
   return { box, pixels }
 }
 
-/** Red, green and blue of `#rrggbb`. */
-function split(colour: string): number[] {
-  const code = parseInt(colour.slice(1), 16)
-  return [code >> 16, (code >> 8) & 255, code & 255]
-}
-
 // Colours ------------------------------------------------------------------------------------
-
-/** Less than this of a pixel is cut off at the edge of a turned picture. */
-const ENOUGH = 0.5
 
 /** Everything but the menus before a game: full colours, one over the other. */
 function colours({ rules, globals }: Game, pixels: Uint8ClampedArray): Ink {
@@ -53,13 +37,6 @@ function colours({ rules, globals }: Game, pixels: Uint8ClampedArray): Ink {
 
   const put = (at: number, red: number, green: number, blue: number, opacity: number) => {
     const to = 4 * at
-    if (opacity === 1) {
-      pixels[to] = red
-      pixels[to + 1] = green
-      pixels[to + 2] = blue
-      pixels[to + 3] = 255
-      return
-    }
     const below = pixels[to + 3]! / 255
     const all = opacity + below * (1 - opacity)
     const share = all && opacity / all
@@ -69,87 +46,16 @@ function colours({ rules, globals }: Game, pixels: Uint8ClampedArray): Ink {
     pixels[to + 3] = 255 * all
   }
 
-  /** Both hold opacity in the lower half of a byte, and one of 16 colours in the upper half. */
-  const mixed = (value: number) => (value >> 4 === 15 ? 0 : 4 * tints[(value | 15) << 8]!)
-
-  const smoothed = new Map<Picture, Uint8ClampedArray>()
-  /** Red, green, blue and opacity of a picture. `soft`: the lower half of a byte is its opacity. */
-  function inkOf(picture: Picture, soft: boolean): Uint8ClampedArray {
-    let ink = smoothed.get(picture)
-    if (ink) return ink
-    smoothed.set(picture, (ink = new Uint8ClampedArray(4 * picture.pixels.length)))
-    picture.pixels.forEach((value, at) => {
-      if (value === HOLE) return
-      const from = soft ? mixed(value & 255) : 4 * (value & 255)
-      for (let k = 0; k < 3; k++) ink![4 * at + k] = palette[from + k]!
-      if (value < FAINT) ink![4 * at + 3] = soft ? (value & 15) * 17 : 255
-    })
-    return ink
-  }
-
-  /** A picture that is not just enlarged by whole numbers: a pixel mixes the four nearest texels. */
-  const smooth = (
-    picture: Picture,
-    soft: boolean,
-    edges: 'cut' | 'faded' | 'none',
-    opacity = 1,
-    colour = '#ffffff',
-    light = '#000000'
-  ): Dot => {
-    const ink = inkOf(picture, soft)
-    const row = 4 * picture.width
-    const [lastX, lastY] = [picture.width - 1, picture.height - 1]
-    const [red, green, blue] = split(colour).map(part => part / 255) as [number, number, number]
-    const [addRed, addGreen, addBlue] = split(light) as [number, number, number]
-    return (at, across, along) => {
-      // Rounding can lead a little over the edge
-      const x = Math.min(lastX, Math.max(0, across))
-      const y = Math.min(lastY, Math.max(0, along))
-      const left = Math.floor(x)
-      const top = Math.floor(y)
-      const right = x - left
-      const down = y - top
-      // The four texels. On the last column and row what comes behind weighs nothing
-      const a = top * row + 4 * left
-      const b = right ? a + 4 : a
-      const c = down ? a + row : a
-      const d = down ? b + row : b
-      const weightA = (1 - right) * (1 - down)
-      const weightB = right * (1 - down)
-      const weightC = (1 - right) * down
-      const weightD = right * down
-      const mix = (k: number) =>
-        ink[a + k]! * weightA +
-        ink[b + k]! * weightB +
-        ink[c + k]! * weightC +
-        ink[d + k]! * weightD
-      const part = edges === 'none' ? 1 : Math.min(1, mix(3) / 255)
-      if (!part || (edges === 'cut' && part < ENOUGH)) return
-      put(
-        at,
-        Math.min(255, mix(0) * red + addRed),
-        Math.min(255, mix(1) * green + addGreen),
-        Math.min(255, mix(2) * blue + addBlue),
-        part * opacity
-      )
-    }
-  }
-
   return item => {
-    if (item.kind === 'triangles' && item.tile !== undefined) {
-      const soft = rules.data.getUint32(rules.address('tile_is_alpha') + 4 * item.tile, true) !== 0
-      const tile = tileOf(`bl320-${globals.landscape_bank.toString(36)}`, item.tile, soft)
-      return smooth(tile, soft, item.blend ? 'faded' : 'none', item.opacity, item.colour, item.glow)
-    }
-    if (item.kind === 'sprite' && item.turn !== undefined)
-      return smooth(withEdges(pictureOf(item.file, item.picture)), false, 'cut', item.opacity)
     const {
       opacity = 1,
       colour = '#ffffff',
       palette: number,
       ...look
     } = item as Partial<SpriteItem>
-    const [red, green, blue] = number === undefined ? split(colour) : palette.subarray(4 * number)
+    const code = parseInt(colour.slice(1), 16)
+    const tint = [code >> 16, (code >> 8) & 255, code & 255]
+    const [red, green, blue] = number === undefined ? tint : palette.subarray(4 * number)
     const solid = item.kind === 'area' || item.kind === 'triangles' || look.shape_only
     if (solid) return at => put(at, red!, green!, blue!, opacity)
 
@@ -161,10 +67,9 @@ function colours({ rules, globals }: Game, pixels: Uint8ClampedArray): Ink {
         (palette[from + 2]! * blue!) / 255,
         part
       )
+    // The upper half of the byte is a colour of the table, the lower half its opacity
     if (look.blend === 'table')
-      return (at, value) => {
-        if (value & 15) dye(at, mixed(value), ((value & 15) / 15) * opacity)
-      }
+      return (at, value) => dye(at, 4 * tints[(value | 15) << 8]!, ((value & 15) / 15) * opacity)
     return (at, value) => dye(at, 4 * value, opacity)
   }
 }
@@ -180,7 +85,7 @@ const LAST_LINE = 479
  */
 function paintMenu(
   pixels: Uint8ClampedArray<ArrayBuffer>,
-  items: readonly Item[],
+  items: readonly PaintedItem[],
   box: Box,
   set: string
 ): void {
@@ -204,20 +109,15 @@ function paintMenu(
 
 // Shapes -------------------------------------------------------------------------------------
 
-function draw(items: readonly Item[], box: Box, ink: Ink): void {
+function draw(items: readonly PaintedItem[], box: Box, ink: Ink): void {
   for (const item of items) {
     const dot = ink(item)
     const view = clipped(box, item.clip)
-    const points =
-      item.kind === 'triangles'
-        ? item.points
-        : item.kind === 'sprite' && item.turn !== undefined && cornersOf(item)
-    if (points) {
-      for (let i = 2; i < points.length; i++)
-        triangle(points[0]!, points[i - 1]!, points[i]!, box, view, dot)
+    if (item.kind === 'triangles') {
+      for (let i = 2; i < item.points.length; i++)
+        triangle(item.points[0]!, item.points[i - 1]!, item.points[i]!, box, view, dot)
       continue
     }
-    if (item.kind === 'triangles') continue
     const { x, y, width, height } = item
     // The original does not cut a picture at the end of `clip`: it squeezes it into what is left
     const place = (picture: Picture, at: Box, repeat?: [number, number], mirror?: string) =>
@@ -248,7 +148,7 @@ function fill(
 ): void {
   for (let y = Math.max(top, view.top); y < Math.min(bottom, view.bottom); y++) {
     for (let x = Math.max(left, view.left); x < Math.min(right, view.right); x++)
-      dot((y - box.y) * box.width + x - box.x, 0, 0)
+      dot((y - box.y) * box.width + x - box.x, 0)
   }
 }
 
@@ -309,32 +209,9 @@ function texels(
 
 let [columns, rows] = [new Int16Array(2048), new Int16Array(2048)]
 
-/** Where a picture has pixels. Most letters and sparkles are nearly empty. */
-const covered = new WeakMap<Picture, Int32Array>()
-function coveredBy(picture: Picture): Int32Array {
-  let places = covered.get(picture)
-  if (!places) {
-    const all: number[] = []
-    picture.pixels.forEach((value, at) => value !== HOLE && all.push(at))
-    covered.set(picture, (places = Int32Array.from(all)))
-  }
-  return places
-}
-
-/** A picture in its own size. */
-function stamp(picture: Picture, at: Box, box: Box, view: View, dot: Dot): void {
-  const { width, pixels } = picture
-  for (const place of coveredBy(picture)) {
-    const row = Math.floor(place / width)
-    const [x, y] = [at.x + place - row * width, at.y + row]
-    if (x < view.left || x >= view.right || y < view.top || y >= view.bottom) continue
-    dot((y - box.y) * box.width + x - box.x, pixels[place]!, 0)
-  }
-}
-
 /** A picture in a box: stretched, or repeated as often as `repeat` says. */
 function stretch(
-  picture: Picture,
+  { width, height, pixels }: Picture,
   at: Box,
   [across, down]: [number, number] = [1, 1],
   mirror: string | undefined,
@@ -342,11 +219,7 @@ function stretch(
   view: View,
   dot: Dot
 ): void {
-  const { width, height, pixels } = picture
   if (!width || !height) return
-  const { width: wide, height: high } = at
-  if (wide === width && high === height && !mirror && across === 1 && down === 1)
-    return stamp(picture, at, box, view, dot)
   const [left, right] = [Math.max(at.x, view.left), Math.min(at.x + at.width, view.right)]
   const [top, bottom] = [Math.max(at.y, view.top), Math.min(at.y + at.height, view.bottom)]
   if (right - left > columns.length) columns = new Int16Array(right - left)
@@ -360,7 +233,7 @@ function stretch(
     for (let x = left; x < right; x++) {
       const column = columns[x - left]!
       const value = column === HOLE ? HOLE : pixels[row * width + column]!
-      if (value !== HOLE) dot(to + x, value, 0)
+      if (value !== HOLE) dot(to + x, value)
     }
   }
 }
@@ -422,80 +295,26 @@ function nine(
   corner(bottomRight, endX - bottomLeft.width, endY - bottomLeft.height)
 }
 
-/** Corners of a picture that is turned around the middle of its covered part (004f9bc0). */
-function cornersOf({ x, y, width, height, turn = 0, file, picture: number }: SpriteItem) {
-  const picture = pictureOf(file, number)
-  const part = coveredPart(picture)
-  let [middleX, middleY, wide, high] = [x + width / 2, y + height / 2, width, height]
-  if (!turn) {
-    const [across, down] = [width / picture.width, height / picture.height]
-    ;[wide, high] = [part.width * across, part.height * down]
-    ;[middleX, middleY] = [x + part.x * across + wide / 2, y + part.y * down + high / 2]
-  }
-  const [sin, cos] = [Math.sin((turn * Math.PI) / 1024), Math.cos((turn * Math.PI) / 1024)]
-  return [
-    [0, 0],
-    [1, 0],
-    [1, 1],
-    [0, 1],
-  ].map(([right, down]) => {
-    const [a, b] = [(right! - 0.5) * wide, (down! - 0.5) * high]
-    return [
-      middleX + a * cos + b * sin,
-      middleY - a * sin + b * cos,
-      part.x + right! * (part.width - 1),
-      part.y + down! * (part.height - 1),
-    ]
-  })
-}
-
 /** Twice the size of the triangle of an edge and a point. Its sign says on which side it lies. */
 const side = (from: number[], to: number[], x: number, y: number) =>
   (to[0]! - from[0]!) * (y - from[1]!) - (to[1]! - from[1]!) * (x - from[0]!)
 
-/** Whether points on this edge belong to the triangle, as on a graphics card: top and left. */
-const isOwn = (from: number[], to: number[]) =>
-  to[1]! < from[1]! || (!(to[1]! - from[1]!) && to[0]! > from[0]!)
-
-/** Fills a triangle. Corners with a place on a picture behind x and y give each pixel its own. */
+/** A pixel belongs to the triangle on whose top or left edge it lies, as on a graphics card. */
 function triangle(a: number[], b: number[], c: number[], box: Box, view: View, dot: Dot): void {
   const size = side(a, b, c[0]!, c[1]!)
   if (!size) return
-  if (size < 0) return triangle(a, c, b, box, view, dot)
-  const [ownA, ownB, ownC] = [isOwn(b, c), isOwn(c, a), isOwn(a, b)]
-  const [uA, uB, uC] = [(a[2] ?? 0) / size, (b[2] ?? 0) / size, (c[2] ?? 0) / size]
-  const [vA, vB, vC] = [(a[3] ?? 0) / size, (b[3] ?? 0) / size, (c[3] ?? 0) / size]
-  const left = Math.max(Math.ceil(Math.min(a[0]!, b[0]!, c[0]!)), view.left)
-  const right = Math.min(Math.ceil(Math.max(a[0]!, b[0]!, c[0]!)), view.right)
-  const top = Math.max(Math.ceil(Math.min(a[1]!, b[1]!, c[1]!)), view.top)
-  const bottom = Math.min(Math.ceil(Math.max(a[1]!, b[1]!, c[1]!)), view.bottom)
-  // A corner weighs as much as the edge opposite to it is far away. So much more with each pixel
-  const [stepA, stepB, stepC] = [b[1]! - c[1]!, c[1]! - a[1]!, a[1]! - b[1]!]
-  for (let y = top; y < bottom; y++) {
-    const to = (y - box.y) * box.width - box.x
-    const [startA, startB, startC] = [side(b, c, 0, y), side(c, a, 0, y), side(a, b, 0, y)]
-    // Left of `from` some weight is below 0, and from `end` on
-    let [from, end] = [left, right]
-    for (const [start, step] of [
-      [startA, stepA],
-      [startB, stepB],
-      [startC, stepC],
-    ] as const) {
-      if (step > 0) from = Math.max(from, Math.ceil(-start / step - ROUNDING))
-      else if (step < 0) end = Math.min(end, Math.floor(-start / step + ROUNDING) + 1)
-      else if (start < 0) end = from
-    }
-    for (let x = from; x < end; x++) {
-      const weightA = startA + x * stepA
-      const weightB = startB + x * stepB
-      const weightC = startC + x * stepC
-      if (weightA < 0 || weightB < 0 || weightC < 0) continue
-      if ((!weightA && !ownA) || (!weightB && !ownB) || (!weightC && !ownC)) continue
-      dot(
-        to + x,
-        weightA * uA + weightB * uB + weightC * uC,
-        weightA * vA + weightB * vB + weightC * vC
-      )
+  const corners = size > 0 ? [a, b, c] : [a, c, b]
+  const least = (axis: 0 | 1) => Math.ceil(Math.min(a[axis]!, b[axis]!, c[axis]!))
+  const most = (axis: 0 | 1) => Math.ceil(Math.max(a[axis]!, b[axis]!, c[axis]!))
+  for (let y = Math.max(least(1), view.top); y < Math.min(most(1), view.bottom); y++) {
+    for (let x = Math.max(least(0), view.left); x < Math.min(most(0), view.right); x++) {
+      const inside = corners.every((from, i) => {
+        const to = corners[(i + 1) % 3]!
+        const weight = side(from, to, x, y)
+        const [dx, dy] = [to[0]! - from[0]!, to[1]! - from[1]!]
+        return weight > 0 || (!weight && (dy < 0 || (!dy && dx > 0)))
+      })
+      if (inside) dot((y - box.y) * box.width + x - box.x, 0)
     }
   }
 }

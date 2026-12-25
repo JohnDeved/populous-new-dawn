@@ -47,8 +47,8 @@ export function messages(layouts: Places<Layout>): void {
 | a rectangle, its outline, a line | `area(colour, box)`, `outline(colour, box)`, `line(game, from, to, colour)` | `items.ts`, `lines.ts` |
 | a colour | `colour(game, 'dark')`, `colour(game, 0x98)`, `tribeColour(game, tribe, PEOPLE)`, `cream(game)` | `looks.ts` |
 | opacity | `{ opacity: GLASS }` at each item | `items.ts` |
-| a turned picture | `sprite(1068, x, y, { width, height, turn })`, 2048 for all around, to the left. The box is the one of the part that is not empty (`coveredPart`), and it turns around its middle. Its texels are mixed, not hard. `turn: 0` is allowed: then the box holds the whole picture | `items.ts` |
-| a model | `kind: 'triangles'` with `tile`, `glow` and places on the tile. `panel/model.ts` makes them | |
+| something that flies, turns or is a model | `{ flies: 1 }` at the item, a number for each thing. The graphics card draws it between its places of the last two ticks, over the whole window. Only pictures of HFX and models can fly. Only then a sprite may have `turn: { angle, part }`: that part of the picture, usually `coveredPart`, fills the box and turns to the left around its middle, 2048 for all around | `items.ts`, `flight.ts` |
+| the model of a building | `kind: 'model'`, always with `flies`. `modelOf` makes it | `panel/model.ts` |
 | to cut at a border | `clip: [left, top, right, bottom]` at each item. As in the original a picture there is squeezed, not cut | |
 | the size of a picture | `pictureOf(HFX, 705).width` | `pictures.ts` |
 | the live buttons of a panel | `eachButton`, `boxOf`, `buttonAt` | `panel/buttons.ts` |
@@ -60,14 +60,14 @@ export function messages(layouts: Places<Layout>): void {
 - Read state, tables and texts from the memory: `game.globals`, `game.state`, `game.player`, `game.list`, `game.view`, `game.text`. A table without a name is a constant address with a comment.
 - What the C decides comes from C: `game.rules.call('spell_order', slot)`. A layout must not change the memory.
 - **Order over each other:** `ORDER` in `layouts.ts`. `messageBox.buttons` belongs to `messageBox`; within a group the order of `layouts.add` counts.
-- **What moves smoothly** between two ticks gets a name for each part that moves alone: `{ glide: 'tab 3' }` at all its items. It then has its own canvas, which glides from the place in the last tick to the one in this. Its picture still changes with the ticks. The order of the list still counts: items behind the part in the list lie over it.
+- **What moves smoothly** between two ticks gets a name for each part that moves alone: `{ glide: 'tab 3' }` at all its items. It then has its own canvas, which glides from the place in the last tick to the one in this. Its picture still changes with the ticks. For many small things, and for all that turns, use `flies` instead. The order of the list still counts: items behind the part in the list lie over it.
 - **What stands on the world or at the pointer** says so. The places of the item count from there, and it stays there in every picture:
   - `at: above(object, distance)` goes with an object, also between two turns, on the same way as its picture. Each distance has a canvas of its own.
   - `at: { name, x, y, height }` is another point of the map. The name must stay the same while the point moves, or the canvas is made anew each time. Two points need two names: a canvas stands where its first item says.
   - `at: 'pointer'`.
   - `judge/lists.ts` adds the pointer; for points of the map it still needs the picture's `project`.
 - **Menus before a game** are one element that begins with the wall: `sprite(0, 0, 0, { file: 'febackg0' })`. Then everything is painted with 256 colours as in chapter 8.1. Shadows and glow have `blend: 'shade'`, boxes and slider bars `blend: 'mix'`.
-- Sprites with `blend: 'table'` (sparkles) carry their own opacity; `colour` tints them.
+- Sprites with `blend: 'table'` (sparkles) carry their own opacity; `colour` or `palette` tints them. With `flies` it must be `palette`.
 - Clicks: `Interface.at` names the element at a place. The panel answers with its click places; others add theirs in `interface.tsx`.
 
 **Checks**
@@ -75,6 +75,7 @@ export function messages(layouts: Places<Layout>): void {
 - `node judge/lists.ts box panel` compares the lists of all elements with the original's, in the same memory. `REFERENCE=folder` takes scenes from another folder, for example your own from `judge/picture.py`.
 - `python judge/sequence.py .tools/game press` plays a short scene in the original and in our rules, with the same clicks in the same ticks, and compares the panel and the flying rewards after each tick. `SEQUENCES` in it says what there is.
 - `node judge/paint.ts` paints the original's lists with our painter and compares the pixels, glass over `NAME.world.png`. Use it when you change a tool, not for a layout.
+- `node judge/flight.ts` compares what the graphics card draws over the interface with the original's picture. It needs the running page.
 - `node judge/buttons.ts` presses every button of the control panel in the running page with the real mouse, and compares the memory with the same press given straight to the rules.
 - `node tools/page.ts '?scene=box' work/box.png 1500 1920 1080` shows it in the browser. Look at 1.5, 2.25 and 3 times the size too.
 
@@ -82,7 +83,7 @@ export function messages(layouts: Places<Layout>): void {
 
 **Large pictures are coarse.** The original halves a picture of HFX whose covered part is wider or higher than 64 and stretches it again, for example the sparkles 1288 to 1293. `pictures.ts` does the same, so layouts need not care.
 
-**Turned pictures and models** lie anywhere between the units, so they are painted with every pixel of the display. They need a canvas of their own: an element with nothing else, or a `glide`.
+**What flies** changes in every picture, so the painter has no part in it. `flight.ts` gives it to `Picture.drawOver`, which draws it with the shaders of the world and copies it into a canvas over the window.
 
 ## 1. The points that decide the look
 
@@ -343,7 +344,11 @@ Numbers are in `drawing.md` (Reward flight). The C steps it (`step_reward_flight
 
 The two lights, `reward_light` and `arrival_light`, are counted but never drawn by the Direct3D version: the end of 00481290 only counts their rings. [C, E]
 
-All places count in 640 x 480. On other screens the buttons keep their place and the middle of the original's view goes to the middle of ours, everything between moves in proportion (`shift`). The flight begins where the player sees the picture of the reward: a hook on `reward_flight_start_point` answers with its place. If he does not see it, it begins in the middle of the round map, 50,48. [E]
+All places count in 640 x 480. On other screens the buttons keep their place and the middle of the original's view goes to the middle of ours, everything between moves in proportion (`shift`). The flight begins where the player sees the picture of the reward: a hook on `reward_flight_start_point` answers with its place. If he does not see it, or looks at the globe, which shows no rewards, it begins in the middle of the round map, 50,48. [E]
+
+Between two ticks everything lies between its last two places. The trails do not: they stand still where the sparkles were.
+
+When two rewards fly at once and one of them opens another tab, the original shows that tab one picture later than we do: it has drawn the panel before it moves the flights. [E]
 
 ## 5. Message tabs
 

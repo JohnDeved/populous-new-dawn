@@ -103,49 +103,6 @@ function unpack(content: Uint8Array, number: number): Picture {
   return { width, height, pixels }
 }
 
-/** A pixel that is not there, but has a colour for the pixels between it and its neighbours. */
-export const FAINT = 256
-
-/**
- * Empty pixels take the colour of a neighbour, beside them or else below or above. Without it
- * the edges of smooth pictures would be dark (00476cb0, 004b6e60).
- */
-export function withEdges({ width, height, pixels: old }: Picture): Picture {
-  const pixels = old.slice()
-  const fill = (step: number, place: (at: number) => number, last: number) => {
-    const before = pixels.slice()
-    for (let at = 0; at < pixels.length; at++) {
-      if (before[at] !== HOLE) continue
-      const next = place(at) < last ? before[at + step]! : HOLE
-      const near = next === HOLE && place(at) ? before[at - step]! : next
-      if (near !== HOLE) pixels[at] = near | FAINT
-    }
-  }
-  fill(1, at => at % width, width - 1)
-  fill(width, at => Math.floor(at / width), height - 1)
-  return { width, height, pixels }
-}
-
-/** Side of a tile of the models, 0 to 255. Its file has 8 in a row. */
-const TILE_SIDE = 32
-
-/** A tile of the models. `soft`: the lower half of a byte is its opacity. */
-export function tileOf(file: string, tile: number, soft: boolean): Picture {
-  const { content, pictures } = bankOf(file)
-  if (!content) return NOTHING
-  return (pictures[tile] ??= withEdges(readTile(content, tile, soft)))
-}
-
-function readTile(content: Uint8Array, tile: number, soft: boolean): Picture {
-  const [size, across] = [TILE_SIDE, 8 * TILE_SIDE]
-  const from = (tile >> 3) * size * across + (tile & 7) * size
-  const pixels = Int16Array.from({ length: size * size }, (_, at) => {
-    const byte = content[from + (at >> 5) * across + (at & 31)]!
-    return (soft ? byte & 15 : byte) ? byte : HOLE
-  })
-  return { width: size, height: size, pixels }
-}
-
 /** The part of a picture that is not empty. */
 export function coveredPart({ width, height, pixels }: Picture) {
   let [left, top, right, bottom] = [width, height, 0, 0]

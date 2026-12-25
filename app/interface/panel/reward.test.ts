@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { turning } from '../items.ts'
 import { inOriginal, shift } from './reward.ts'
 
 /** The judge sees only 640 x 480. */
@@ -30,4 +31,10 @@ test('a reward starts where the player sees it', () => {
       assert.ok(Math.abs(start.x + more.x - x) <= 2 && Math.abs(start.y + more.y - y) <= 2)
     }
   }
+})
+
+test('what flies turns the shorter way around, and arrives', () => {
+  assert.equal(turning(2040, 8, 0.5), 2048)
+  assert.equal(turning(8, 2040, 0.25) & 2047, 4)
+  assert.equal(turning(1000, 100, 1), 100)
 })

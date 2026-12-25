@@ -9,6 +9,9 @@ import { elementAt, mapPlace } from './panel/panel.ts'
 import { inOriginal } from './panel/reward.ts'
 import { forgetOldFiles, readPicturesFrom } from './pictures.ts'
 
+/** `draw_mode` */
+const ON_GROUND = 0
+
 /**
  * Everything over the world: panel, messages, menus. After each tick every layout says what its
  * element shows. Only what has changed is painted again.
@@ -45,7 +48,9 @@ export function createInterface(
   game.hooks.add('reward_flight_start_point', {
     replace(original, place, reward) {
       const { x, y, height } = game.view('object', reward!)
-      const at = screen && picture.project(x, y, height)
+      // In the world view a reward has no picture
+      const near = game.globals.draw_mode === ON_GROUND
+      const at = near && screen ? picture.project(x, y, height) : undefined
       const seen =
         at && at.x > screen!.panel && at.x < screen!.width && at.y > 0 && at.y < screen!.height
       if (!seen) return original(place!, reward!)
@@ -107,7 +112,8 @@ export function createInterface(
     draw(moment: Moment) {
       if (old || !sameScreen(moment.screen)) show(moment.screen)
       ;({ screen } = moment)
-      const view: View = { game, screen, moment, project: picture.project, pointer }
+      const { project, drawOver } = picture
+      const view: View = { game, screen, moment, project, drawOver, pointer }
       for (const element of stage.values()) element.draw(view)
     },
     at: (x, y) => elementAt(game, x, y),
