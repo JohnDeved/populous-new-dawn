@@ -62,6 +62,7 @@ function fail(error: unknown): void {
 async function start() {
   const files = createFiles(name => fetched(`packs/${name}`))
   const scene = address.get('scene')
+  /** The mission to begin with. Without a number there is the list of them. */
   const first = Number(address.get('mission') ?? (address.has('missions') ? 0 : 1))
   // All at once. An error comes up where the files are needed
   if (first && !scene) files.load('core', `mission ${first}`).catch(() => {})
@@ -83,6 +84,8 @@ async function start() {
   if (address.has('state')) parts.push(createState(game))
   if (address.has('numbers')) parts.push(createNumbers())
 
+  /** A scene stands still, unless `&run` is in the address. */
+  let standing = scene !== null && !address.has('run')
   let clock = new Clock()
   /** A mission or a scene stands in memory, and all parts know it. */
   let ready = false
@@ -97,8 +100,8 @@ async function start() {
     clock = new Clock()
   }
 
-  /** Starts a mission in place of the one that runs, or the same one again. */
-  function play(mission: number, how: 'campaign' | 'single' = 'single'): Promise<void> {
+  /** Starts a mission in place of the one that runs, or lets that one begin `again`. */
+  function play(mission: number, how: 'campaign' | 'single' | 'again' = 'single'): Promise<void> {
     const wish = ++wishes
     ready = false
     message.textContent = ''
@@ -107,23 +110,24 @@ async function start() {
     busy = busy.then(async () => {
       if (wish !== wishes) return
       await files.load('core', `mission ${mission}`)
-      if (!booted) game.boot()
-      booted = true
-      game.start(mission, how)
+      if (how === 'again') game.restart()
+      else {
+        if (!booted) game.boot()
+        booted = true
+        standing = false
+        game.start(mission, how)
+      }
       await enter()
-      again = () => play(mission, how)
       ready = wish === wishes
     })
-    busy = busy.catch(fail)
+    // An older wish does not matter any more
+    busy = busy.catch(error => void (wish === wishes && fail(error)))
     return busy
   }
-  let again: (() => void) | undefined
-  game.events.on('restart_level', () => again?.())
+  game.events.on('restart_level', () => void play(game.globals.level_number, 'again'))
   const missions = createMissions(play)
-  missions.show(address.has('missions'))
+  missions.show(address.has('missions') || (!scene && !first))
 
-  /** A scene stands still, unless `&run` is in the address. */
-  const standing = scene !== null && !address.has('run')
   /** `&part=0.4` shows people that far on the way of the last turn, as in the original's picture. */
   const still = { tickPart: 1, turnPart: Number(address.get('part') ?? 1) }
 

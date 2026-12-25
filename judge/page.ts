@@ -3,10 +3,11 @@
  * the same random player (player.ts). After each mission the memory must be the same, and the page
  * must not have grown.
  *
- *     node judge/page.ts [mission ...] [--seconds 20] [--rates 60,144] [--seed 1] [--webgl] [--draw]
+ *     node judge/page.ts [mission|again ...] [--seconds 20] [--rates 60,144] [--seed 1] [--webgl] [--draw]
  *                        [--battle] [--profile NAME]
  *
- * Without missions it plays 1, 5 and 1 again. The page gets its time from here, so it plays as fast as
+ * `again` is Restart Level. Without missions it plays 1, that again, 5 and 1. All but the first begin
+ * while the menu over the game is open. The page gets its time from here, so it plays as fast as
  * it can: a second at each of the rates in turn, with a hitch in between. The graphics card does
  * nothing unless --draw is given, but everything before it runs. --battle adds 400 people who fight
  * where the camera is. --profile writes NAME.cpuprofile and NAME.heapprofile, which Chrome's
@@ -21,6 +22,7 @@ import { CameraMan } from '../app/controls/camera.ts'
 import { createFiles, type PackIndex } from '../app/files/files.ts'
 import { readPack, readProgram } from '../game/built.ts'
 import { Game, type Pointed } from '../game/game.ts'
+import { MENU_OPEN } from '../game/input.ts'
 import { openBrowser } from '../tools/browser.ts'
 import { createBattle, createPlayer } from './player.ts'
 
@@ -36,7 +38,15 @@ const { values, positionals } = parseArgs({
     profile: { type: 'string' },
   },
 })
-const missions = positionals.length ? positionals.map(Number) : [1, 5, 1]
+interface Start {
+  mission: number
+  how: 'single' | 'again'
+}
+let running = 1
+const starts = (positionals.length ? positionals : ['1', 'again', '5', '1']).map((word): Start => {
+  if (word === 'again') return { mission: running, how: 'again' }
+  return { mission: (running = Number(word)), how: 'single' }
+})
 const seconds = Number(values.seconds)
 const rates = values.rates.split(',').map(Number)
 /** All data of the original, the state among it. */
@@ -58,7 +68,7 @@ interface Played {
 interface Probe {
   /** The next picture, so many milliseconds after the last. */
   picture(milliseconds: number): void
-  play(mission: number, seed: number, battle: boolean): Promise<void>
+  play(start: Start, seed: number, battle: boolean): Promise<void>
   played(from: number, to: number): Played
   /** Textures and buffers of the graphics card that exist now. */
   alive: { textures: number; buffers: number }
@@ -66,7 +76,7 @@ interface Probe {
 interface InPage {
   probe: Probe
   game: Game
-  play(mission: number): Promise<void>
+  play(mission: number, how: Start['how']): Promise<void>
 }
 
 /** Runs in the page before anything else. */
@@ -138,13 +148,14 @@ function prepare(draws: boolean) {
       waiting.clear()
       for (const callback of due) callback(now)
     },
-    async play(mission, seed, battle) {
-      if (!act) listen()
+    async play({ mission, how }, seed, battle) {
+      if (act) page.game.rules.call('open_pause_menu')
+      else listen()
       const player = await import('/judge/player.ts' as string)
       act = player.createPlayer(page.game, seed)
       steps = []
       places = []
-      await page.play(mission)
+      await page.play(mission, how)
       if (battle) player.createBattle(page.game)
     },
     played: (from, to) => ({
@@ -184,11 +195,18 @@ const camera = new CameraMan(game)
 let booted = false
 
 /** The same game without a page. Gives the addresses of the bytes that differ. */
-async function replay(mission: number, seed: number, { steps: played, places, memory }: Played) {
+async function replay(
+  { mission, how }: Start,
+  seed: number,
+  { steps: played, places, memory }: Played
+) {
   await files.load('core', `mission ${mission}`)
-  if (!booted) game.boot()
+  if (booted) game.rules.call('open_pause_menu')
+  else game.boot()
   booted = true
-  game.start(mission, 'single')
+  if (how === 'again') game.restart()
+  else game.start(mission, how)
+  if (game.globals.level_flags_1 & MENU_OPEN) report(true, 'the menu stays open')
   camera.mission()
   if (values.battle) createBattle(game)
   const act = createPlayer(game, seed)
@@ -276,12 +294,12 @@ async function startProfile() {
 }
 const steps = [...pictures()]
 let first: number | undefined
-for (const [i, mission] of missions.entries()) {
+for (const [i, start] of starts.entries()) {
   const seed = Number(values.seed) + i
   const before = performance.now()
   await page.evaluate(
     ([one, two, three]) => (globalThis as unknown as InPage).probe.play(one, two, three),
-    [mission, seed, values.battle] as const
+    [start, seed, values.battle] as const
   )
   // Not too many at once, or nothing else gets a turn in the page
   for (let from = 0; from < steps.length; from += 100) {
@@ -298,10 +316,10 @@ for (const [i, mission] of missions.entries()) {
     ([from, to]) => (globalThis as unknown as InPage).probe.played(from, to),
     [DATA, DATA_END] as const
   )
-  const wrong = await replay(mission, seed, played)
+  const wrong = await replay(start, seed, played)
   await tools.send('HeapProfiler.collectGarbage')
   const { usedSize, backingStorageSize = 0 } = await tools.send('Runtime.getHeapUsage')
-  const loaded = sizeOfFiles(missions.slice(0, i + 1))
+  const loaded = sizeOfFiles(starts.slice(0, i + 1).map(({ mission }) => mission))
   const megabytes = (usedSize + backingStorageSize) / 2 ** 20 - loaded
   first ??= megabytes
   const [message, alive, rules] = await page.evaluate(() => {
@@ -315,7 +333,7 @@ for (const [i, mission] of missions.entries()) {
   const { turn } = game.state
   report(
     wrong.length > 0 || message !== '' || megabytes > first + GROWTH,
-    `mission ${mission}: ${played.steps.filter(step => step === END).length} ticks, turn ${turn}, people ${people()}, ` +
+    `mission ${start.mission}${start.how === 'again' ? ' again' : ''}: ${played.steps.filter(step => step === END).length} ticks, turn ${turn}, people ${people()}, ` +
       `${took.toFixed(1)} s; heap ${megabytes.toFixed(1)} MB and files ${loaded.toFixed(1)} MB, rules ${rules} MB, ` +
       `${alive.textures} textures, ${alive.buffers} buffers ${message}` +
       (wrong.length ? `\n     differs: ${named(wrong)}` : '')

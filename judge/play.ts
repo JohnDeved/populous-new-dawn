@@ -30,7 +30,7 @@ interface Setup {
 }
 interface Start {
   mission: number
-  how: 'single' | 'campaign'
+  how: 'single' | 'campaign' | 'again'
 }
 interface Read {
   at: number
@@ -50,6 +50,10 @@ async function setUp({ parts, milliseconds = 0 }: Setup) {
 
 let campaign = false
 async function start({ mission, how }: Start) {
+  if (how === 'again') {
+    game.rules.call('open_pause_menu')
+    return game.restart()
+  }
   await files.load(`mission ${mission}`)
   if (how === 'campaign' && !campaign) game.rules.call('start_campaign')
   campaign = how === 'campaign'
