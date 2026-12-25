@@ -9,8 +9,8 @@ void start_globe_recentre(byte x,byte y)
   undefined2 local_2;
 
   globe_turn_frames();
-  DAT_005fe434 = (int)DAT_0089d172;
-  DAT_005fe428 = (int)(DAT_005fe434 * 4 + (DAT_005fe434 * 4 >> 0x1f & 7U)) >> 3;
+  globe_recentre_left = (int)transition_pictures;
+  DAT_005fe428 = (int)(globe_recentre_left * 4 + (globe_recentre_left * 4 >> 0x1f & 7U)) >> 3;
   if (DAT_005fe428 < 6) {
     DAT_005fe428 = 6;
   }
@@ -30,7 +30,7 @@ void start_globe_recentre(byte x,byte y)
   if ((int)globe_coord_centre_y < -0x80) {
     globe_coord_centre_y = globe_coord_centre_y + 0x100;
   }
-  globe_coord_centre_x = (int)(globe_coord_centre_x * -0x100) / DAT_005fe434;
-  globe_coord_centre_y = (int)(globe_coord_centre_y * -0x100) / DAT_005fe434;
+  globe_coord_centre_x = (int)(globe_coord_centre_x * -0x100) / globe_recentre_left;
+  globe_coord_centre_y = (int)(globe_coord_centre_y * -0x100) / globe_recentre_left;
   return;
 }

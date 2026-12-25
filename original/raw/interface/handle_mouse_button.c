@@ -42,7 +42,7 @@ int handle_mouse_button(int button, int down, int x, int y)
     end_demo(down);
   } else if (level_flags_1 & STATISTICS_OPEN && down) {
     if (!(session_flags & 0x6000000)) action = 0x63;
-  } else if ((DAT_0098e910 == 1 || DAT_0098e910 == 2) && button == MIDDLE_BUTTON && !down) {
+  } else if ((camera_drag == 1 || camera_drag == 2) && button == MIDDLE_BUTTON && !down) {
     action = match_key_binding(0, MIDDLE_BUTTON, modifiers(), ON_RELEASE);
   } else {
     action = action_of_click(button, down, x, y);

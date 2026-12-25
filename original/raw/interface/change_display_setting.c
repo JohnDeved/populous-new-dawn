@@ -192,7 +192,7 @@ LAB_0047a3a2:
       if (4 < vconfig_index_start) {
         vconfig_index_start = 0;
       }
-      DAT_0089ce34 = view_transition_frames();
+      view_change_left = view_transition_frames();
       pvVar7 = &vconfig_struct_0088f004;
       piVar8 = &DAT_0088f062;
       for (iVar3 = 0x17; iVar3 != 0; iVar3 = iVar3 + -1) {

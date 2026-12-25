@@ -11,15 +11,15 @@ void start_camera_turn(short param_1)
   short sVar2;
   int iVar3;
 
-  DAT_0089d172 = (byte)((int)(frames_last_second * 3 + ((int)(frames_last_second * 3) >> 0x1f & 3U))
+  transition_pictures = (byte)((int)(frames_last_second * 3 + ((int)(frames_last_second * 3) >> 0x1f & 3U))
                        >> 2) & 0xfe;
-  if ((char)DAT_0089d172 < '\b') {
-    DAT_0089d172 = 8;
+  if ((char)transition_pictures < '\b') {
+    transition_pictures = 8;
   }
-  if (' ' < (char)DAT_0089d172) {
-    DAT_0089d172 = 0x20;
+  if (' ' < (char)transition_pictures) {
+    transition_pictures = 0x20;
   }
-  iVar3 = (int)(char)DAT_0089d172;
+  iVar3 = (int)(char)transition_pictures;
   if ((PART(level_flags_1,2,1) & 0x10) != 0) {
     iVar3 = (iVar3 << 8) / DAT_0089c6a9;
   }

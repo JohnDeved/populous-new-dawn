@@ -22,18 +22,18 @@ void step_world_view(void)
     DAT_0089c6eb = vconfig_index_start;
     session_flags = session_flags | 0x100000;
     vconfig_index_start = 4;
-    DAT_0089d172 = (byte)((int)(frames_last_second * 3 +
+    transition_pictures = (byte)((int)(frames_last_second * 3 +
                                ((int)(frames_last_second * 3) >> 0x1f & 3U)) >> 2) & 0xfe;
-    if ((char)DAT_0089d172 < '\b') {
-      DAT_0089d172 = 8;
+    if ((char)transition_pictures < '\b') {
+      transition_pictures = 8;
     }
-    if (' ' < (char)DAT_0089d172) {
-      DAT_0089d172 = 0x20;
+    if (' ' < (char)transition_pictures) {
+      transition_pictures = 0x20;
     }
     if ((PART(level_flags_1,2,1) & 0x10) != 0) {
-      DAT_0089d172 = (byte)(((int)(char)DAT_0089d172 << 8) / DAT_0089c6a9);
+      transition_pictures = (byte)(((int)(char)transition_pictures << 8) / DAT_0089c6a9);
     }
-    DAT_0089ce34 = DAT_0089d172;
+    view_change_left = transition_pictures;
     pvVar5 = &vconfig_struct_0088f004;
     piVar6 = &DAT_0088f062;
     for (iVar4 = 0x17; iVar4 != 0; iVar4 = iVar4 + -1) {
@@ -44,15 +44,15 @@ void step_world_view(void)
     *(short *)piVar6 = (short)pvVar5->curvature;
     world_view_step = 0xc;
     remember_camera_angle();
-    DAT_0089d172 = (byte)((int)(frames_last_second * 3 +
+    transition_pictures = (byte)((int)(frames_last_second * 3 +
                                ((int)(frames_last_second * 3) >> 0x1f & 3U)) >> 2) & 0xfe;
-    if ((char)DAT_0089d172 < '\b') {
-      DAT_0089d172 = 8;
+    if ((char)transition_pictures < '\b') {
+      transition_pictures = 8;
     }
-    if (' ' < (char)DAT_0089d172) {
-      DAT_0089d172 = 0x20;
+    if (' ' < (char)transition_pictures) {
+      transition_pictures = 0x20;
     }
-    iVar4 = (int)(char)DAT_0089d172;
+    iVar4 = (int)(char)transition_pictures;
     if ((PART(level_flags_1,2,1) & 0x10) != 0) {
       iVar4 = (iVar4 << 8) / DAT_0089c6a9;
     }
@@ -65,7 +65,7 @@ void step_world_view(void)
     DAT_0089c6c9 = (short)((int)(short)(sVar2 * sVar3) / iVar4);
     return;
   case 0xc:
-    if (DAT_0089ce34 == '\x01') {
+    if (view_change_left == '\x01') {
       set_draw_mode(2,player_tribe * 'e' - 0x38);
       begin_globe_morph();
       world_view_step = 0;
@@ -75,18 +75,18 @@ void step_world_view(void)
   case 0xe:
     session_flags = session_flags | 0x100000;
     vconfig_index_start = DAT_0089c6eb;
-    DAT_0089d172 = (byte)((int)(frames_last_second * 3 +
+    transition_pictures = (byte)((int)(frames_last_second * 3 +
                                ((int)(frames_last_second * 3) >> 0x1f & 3U)) >> 2) & 0xfe;
-    if ((char)DAT_0089d172 < '\b') {
-      DAT_0089d172 = 8;
+    if ((char)transition_pictures < '\b') {
+      transition_pictures = 8;
     }
-    if (' ' < (char)DAT_0089d172) {
-      DAT_0089d172 = 0x20;
+    if (' ' < (char)transition_pictures) {
+      transition_pictures = 0x20;
     }
     if ((PART(level_flags_1,2,1) & 0x10) != 0) {
-      DAT_0089d172 = (byte)(((int)(char)DAT_0089d172 << 8) / DAT_0089c6a9);
+      transition_pictures = (byte)(((int)(char)transition_pictures << 8) / DAT_0089c6a9);
     }
-    DAT_0089ce34 = DAT_0089d172;
+    view_change_left = transition_pictures;
     pvVar5 = &vconfig_struct_0088f004;
     piVar6 = &DAT_0088f062;
     for (iVar4 = 0x17; iVar4 != 0; iVar4 = iVar4 + -1) {
@@ -97,15 +97,15 @@ void step_world_view(void)
     *(short *)piVar6 = (short)pvVar5->curvature;
     world_view_step = 0xf;
     sVar2 = remembered_camera_angle();
-    DAT_0089d172 = (byte)((int)(frames_last_second * 3 +
+    transition_pictures = (byte)((int)(frames_last_second * 3 +
                                ((int)(frames_last_second * 3) >> 0x1f & 3U)) >> 2) & 0xfe;
-    if ((char)DAT_0089d172 < '\b') {
-      DAT_0089d172 = 8;
+    if ((char)transition_pictures < '\b') {
+      transition_pictures = 8;
     }
-    if (' ' < (char)DAT_0089d172) {
-      DAT_0089d172 = 0x20;
+    if (' ' < (char)transition_pictures) {
+      transition_pictures = 0x20;
     }
-    iVar4 = (int)(char)DAT_0089d172;
+    iVar4 = (int)(char)transition_pictures;
     if ((PART(level_flags_1,2,1) & 0x10) != 0) {
       iVar4 = (iVar4 << 8) / DAT_0089c6a9;
     }
@@ -118,7 +118,7 @@ void step_world_view(void)
     DAT_0089c6c9 = (short)((int)(short)(sVar3 * sVar2) / iVar4);
     return;
   case 0xf:
-    if (DAT_0089ce34 == '\0') {
+    if (view_change_left == '\0') {
       world_view_step = 0x10;
       return;
     }

@@ -411,25 +411,25 @@ void process_cmd(int cmd,int arg_1,int arg_2)
     if ((int)((short)screen_height * 0xd + ((short)screen_height * 0xd >> 0x1f & 0xfU)) >> 4 < arg_2
        ) {
       middle_drag = 2;
-      if (DAT_0098e910 == '\0') {
-        DAT_0098e910 = '\x02';
+      if (camera_drag == '\0') {
+        camera_drag = '\x02';
       }
-      _DAT_0098e911 = arg_1;
-      _DAT_0098e915 = arg_2;
+      camera_drag_x = arg_1;
+      camera_drag_y = arg_2;
       move_mouse_pointer(arg_1,arg_2);
     }
     else {
       middle_drag = 1;
-      if (DAT_0098e910 == '\0') {
-        DAT_0098e910 = '\x01';
+      if (camera_drag == '\0') {
+        camera_drag = '\x01';
       }
-      _DAT_0098e911 = arg_1;
-      _DAT_0098e915 = arg_2;
+      camera_drag_x = arg_1;
+      camera_drag_y = arg_2;
       move_mouse_pointer(arg_1,arg_2);
     }
     break;
   case 0x9a:
-    DAT_0098e910 = '\0';
+    camera_drag = '\0';
     middle_drag = 0;
     break;
   case 0x9b:

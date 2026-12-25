@@ -60,7 +60,7 @@ void pause_for_message_box(void)
         }
         set_pointer_tool(0,game_state.tribes + player_tribe);
         held_input_flags = held_input_flags & 0xf3ff;
-        DAT_0098e910 = 0;
+        camera_drag = 0;
         middle_drag = 0;
         return;
       }

@@ -4,5 +4,5 @@
 /* Condition: the camera is being dragged */
 int middle_drag_on(void)
 {
-  return DAT_0098e910 == 1 || DAT_0098e910 == 2;
+  return camera_drag == 1 || camera_drag == 2;
 }
