@@ -11,6 +11,7 @@ const FOLDERS = {
   '/game/': '.tools/game',
   '/reference/': '.tools/reference',
 }
+const UNWATCHED = ['.tools', 'dist', 'original', 'packs', 'work']
 const TYPES: Record<string, string> = { '.wasm': 'application/wasm', '.json': 'application/json' }
 
 function localFiles(): Plugin {
@@ -60,5 +61,9 @@ export default defineConfig({
   base: './',
   // Three.js is large, and all of it is needed at once
   build: { chunkSizeWarningLimit: 1500 },
+  // Thousands of files that are no part of the page
+  server: {
+    watch: { ignored: UNWATCHED.map(folder => join(import.meta.dirname, folder, '**')) },
+  },
   plugins: [react(), localFiles(), gameFiles()],
 })
