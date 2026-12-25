@@ -16,9 +16,7 @@ import argparse
 import gzip
 import json
 import struct
-import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -26,9 +24,9 @@ import numpy as np
 from unicorn import UC_HOOK_CODE
 from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP
 
-import host
+import input
 from host import Halt
-from input import CLICKABLE, DATA, GROUND, Pair, named, watched
+from input import CLICKABLE, DATA, Pair, named, watched
 from names import FUNCTIONS, address, offset, size
 from original import OBJECT_COUNT, OBJECT_SIZE, STATE, STATE_SIZE
 from picture import FRAME, FRAME_DEADLINES, FRAME_DRAWN, FRAME_END, FUNCTION, POINTER, Picture
@@ -96,33 +94,18 @@ def reward_places(state):
             for i in np.flatnonzero(np.isin(kind, (REWARD[0], FREE)) & (model == REWARD[1])) for at in REWARD_PLACE]
 
 
-class Browser:
-    """judge/replay.ts. It begins with the memory that the original has now, or starts the mission itself."""
+class Browser(input.Browser):
+    """judge/replay.ts. It begins with the memory that the original has now, or `alone` with its own."""
 
-    def __init__(self, file, o=None):
-        self.node = subprocess.Popen(['node', HERE / 'replay.ts', '--memory', file],
-                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-        if not o:
-            self.tick()
-            return
-        with tempfile.TemporaryDirectory() as folder:
-            parts = []
-            for start, end in (DATA, (host.HEAP, o.heap_next)):
-                parts.append(dict(address=start, file=f'{folder}/{start:x}'))
-                Path(parts[-1]['file']).write_bytes(o.read(start, end - start))
-            self.tick(parts=parts)
+    def __init__(self, file, o, alone=False):
+        self.command, self.alone = (HERE / 'replay.ts', '--memory', file), alone
+        super().__init__(o)
 
-    def tick(self, ranges=(DATA,), **start):
+    def tick(self, message=None, ranges=(DATA,)):
         """Play a tick. Keeps these parts of the memory after it, each from a first to a last address."""
-        self.node.stdin.write(json.dumps(dict(ranges=ranges, **start)).encode() + b'\n')
-        self.node.stdin.flush()
-        head = self.node.stdout.read(4)
-        if len(head) < 4:
-            raise RuntimeError('node stopped, see above')
-        length, = struct.unpack('<I', head)
-        answer = self.node.stdout.read(length)
-        if length != sum(end - start for start, end in ranges):
-            raise RuntimeError(answer.decode())
+        if self.alone:
+            message = None
+        answer = self.ask(dict(message or {}, ranges=ranges), sum(end - start for start, end in ranges))
         self.parts = []
         for start, end in ranges:
             self.parts.append((start, end, answer[:end - start]))
@@ -146,11 +129,12 @@ class Replay(Pair):
         self.o = o = picture.o
         picture.turning = not recording['land']  # do not draw the land
         picture.answer(FUNCTION['measure_frame_rate'], 0)
-        for name in DRAWS:
+        # The recording says where the pointer is. A browser cannot move it, for example after a click on the map
+        for name in ('move_mouse_pointer', *DRAWS):
             self._leave_out(FUNCTION[name])
         self.moments = {moment['tick']: moment for moment in recording['moments']}
         self.turns = set(np.cumsum(recording['turns']) - 1)
-        self.ticks, self.now, self.told, self.button, self.under = 0, {}, {}, 0, dict(screen=dict(x=0, y=0))
+        self.ticks, self.now, self.told, self.button, self.under = 0, {}, {}, 0, {}
         self.dropped = self.to_menu = self.panning = False
         self.end = None
         self._begin()
@@ -218,7 +202,7 @@ class Replay(Pair):
             o.call(FUNCTION[values[0]], *map(int, values[1:]))
         elif kind in ('key', 'mouse') and not self.dropped:
             code, down = values
-            x, y = self.under['screen'].values()
+            x, y = struct.unpack('<2i', o.read(POINTER, 8))
             if kind == 'key':
                 o.call(FUNCTION['menu_key' if self.to_menu else 'handle_key'], code, down, 0)
             elif self.to_menu:
@@ -227,24 +211,9 @@ class Replay(Pair):
                 o.call(FUNCTION['handle_mouse_button'], code, down, x, y, 0)
 
     def point_at(self, point):
-        """The same as `Input.point` in game/input.ts."""
-        o, self.under = self.o, point
-        x, y = (int(point['screen'][axis]) for axis in 'xy')
-        point['screen'] = dict(x=x, y=y)
-        ground, entry, link = (point.get(name) for name in ('ground', 'entry', 'link'))
-        flags = address('render_state_flags')
-        o.set_u32(flags, o.u32(flags) & ~GROUND | (GROUND if ground else 0))
-        if ground:
-            o.set_u8(address('pointer_cell_x'), int(ground['x']) >> 8)
-            o.set_u8(address('pointer_cell_y'), int(ground['y']) >> 8)
-        o.write(POINTER, struct.pack('<2i', x, y))
-        for name, value in dict(hovered_person=point.get('person', 0), hovered_model=point.get('thing', 0),
-                                entry_object=entry['object'] if entry else 0,
-                                entry_number=entry['number'] if entry else 0,
-                                pointed_status=point.get('explains', 0),
-                                window_button=point.get('button', -1)).items():
-            o.set_u16(address(name), value)
-        o.set_u8(address('entry_pointed'), bool(entry))
+        super().point_at(point)
+        o, self.under, link = self.o, point, point.get('link')
+        o.set_u16(address('window_button'), point.get('button', -1))
         if 'panel' in point:
             panel = address('info_panels') + size('info_panel') * point['panel']
             if o.u8(panel + offset('info_panel', 'phase')) == 1:
@@ -350,7 +319,7 @@ class Replay(Pair):
             o.write(at, browser.read(at, end - at))
         rate = next((rate for bit, rate in SLOW if self.limiters & bit), 40)
         o.set_u32(address('frames_last_second'), round(1000 / (1000 // rate)))
-        browser.tick((DATA,) if whole else FROM_OURS)
+        browser.tick(ranges=(DATA,) if whole else FROM_OURS)
         rest = {when: [step for step in self.now.get(when, ()) if step[0] == 'point'] for when in ('before', 'during')}
         self.now = self.moments.get(self.ticks, rest)
         self.flights = [*self.now.get('flights', ())]
@@ -393,7 +362,7 @@ class Replay(Pair):
 
     def start_differences(self):
         """How the state differs when each starts the mission itself."""
-        theirs, ours = self.browser.memory, Browser(self.file).memory
+        theirs, ours = self.browser.memory, Browser(self.file, self.o, alone=True).memory
         changed = np.flatnonzero(np.frombuffer(theirs, np.uint8) != np.frombuffer(ours, np.uint8)) + DATA[0]
         return [f'{named(at, theirs)}: {theirs[at - DATA[0]]} -> {ours[at - DATA[0]]}'
                 for at in map(int, changed) if STATE <= at < STATE + STATE_SIZE]
@@ -408,6 +377,11 @@ class Replay(Pair):
                 theirs[at - DATA[0]:end - DATA[0]] = self.browser.read(at, end - at)
         for at in reward_places(theirs[STATE - DATA[0]:]):
             theirs[STATE - DATA[0] + at] = self.browser.memory[STATE - DATA[0] + at]
+        for i in range(32):  # a message that is gone keeps its flags until a new one clears them
+            message = address('messages') + i * size('message') - DATA[0]
+            if theirs[message + offset('message', 'kind')] == 0:
+                flags = slice(message + offset('message', 'flags'), message + offset('message', 'flags') + 4)
+                theirs[flags] = self.browser.memory[flags]
         found = self.compare(theirs, self.browser.memory)
         if self.ticks == 1:
             found = [line for line in found if not line.startswith(FIRST_PICTURE)]
