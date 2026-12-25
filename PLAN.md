@@ -25,7 +25,7 @@ The simulation is rewritten from the original program. Everything that does not 
 ## Rules
 
 1. **Original first.** A game rule needs an address in the original. Without one, it is a listed fix, a listed extra, or it goes.
-2. **Delete, don't wrap.** No adapters, compatibility layers or old copies. The tag `before-rebuild` keeps everything.
+2. **Delete, don't wrap.** No adapters, compatibility layers or old copies. Commit `77228bbf` keeps everything.
 3. **One place per fact.** Names, constants and tables come from one source.
 4. **The simulation knows nothing about drawing.** It runs at the original's 12 turns per second. Everything on screen is blended between turns at the display's own refresh rate.
 5. **Readable code.** Clear names instead of decompiler names. Comments say why, not what. An address is allowed where it proves a rule.
@@ -53,7 +53,7 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 
 ### 1. Safe point and judge trial
 
-- Deploy current main, check it, and tag it `before-rebuild`.
+- Deploy current main and check it. Commit `77228bbf` is the safe point.
 - Decompile the whole program again. Start the names file from the confirmed names we already have.
 - Trial: load Mission 1 into the emulated original, run 1,000 turns without input, then with recorded orders. Export the full state after each turn.
 - Stub only what touches Windows: files, timers, sound, drawing and input.
@@ -61,6 +61,17 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 **Done when** two runs give the same state on every turn, and a deliberately changed byte is found at the right turn and field.
 
 **If it fails:** stop and ask. The fallback is judging single functions with the same tool.
+
+**Result (25 December 2026):** passed.
+
+- The live site runs commit `77228bbf`, checked in a browser.
+- The emulated original starts in about a second and plays about 500 turns per second.
+- 1,000 turns of Mission 1 repeat exactly, with and without player orders.
+- A changed byte is found at the right turn, object and field.
+- Animation frames between turns do not affect people or random numbers, in runs without fights or spells.
+- All 25 missions load and run 500 turns.
+- None of the 932 game functions reached in a turn calls Windows directly.
+- With the same starting random number, today's remake leaves the original at turn 5 in Mission 1, and at turn 1 in Missions 2, 3, 5 and 6.
 
 ### 2. Deep delete
 
@@ -107,7 +118,7 @@ In this order: random numbers and object lists, terrain, people and orders, path
 ## The judge
 
 - One command: `judge <mission> [recording]`. It prints the first difference as turn, object, field, expected and actual value.
-- It runs in classic mode.
+- It runs in classic mode. Player orders go in through the game's own command queue.
 - It replaces the 431 separate check scripts and is the only measure of progress. A generated page lists the matching turns per mission and the functions ported.
 - Recorded results from the original are small files, so the normal check runs without the game program.
 
@@ -125,7 +136,7 @@ Next to it there are only a few tests: build and types, one browser run per main
 | Risk | Answer |
 | --- | --- |
 | The original cannot run whole turns in the emulator | Phase 1 finds out before anything is deleted |
-| Main is not playable for a long stretch | The live site keeps today's version; the tag restores it |
+| Main is not playable for a long stretch | The live site keeps today's version; commit `77228bbf` restores it |
 | Findings are lost in the big delete | They are checked and moved first; history keeps the rest |
 | Exact matching stalls on one system | Fix the first difference only, then rerun; ask if a phase stops moving |
 | Speed cannot be measured here | Built-in speed test for real PCs |
