@@ -33,7 +33,7 @@ CASES = {
     'opening-space': ('mission 1; set tooltip_delay 2; frames 3; turns 5', 'press space; 1; release space; 120'),
     'tour': ('mission 1; set tooltip_delay 2; until message_box_state 2', 'press enter; 1; release enter; 400'),
     # With changes of the zoom
-    'tour-zoom': ('mission 4; set tooltip_delay 2; until game_state.frame_limiters 1', '500'),
+    'tour-zoom': ('mission 4; set tooltip_delay 2; until message_box_state 2', 'press enter; 1; release enter; 680'),
     'flights': (INTRO, 'fly 30000 60000 -1; 45; fly 30100 60050 700; 20; fly 60000 5000 1500; 12; fly 100 65000 0; 50; '
                        'fly 100 32867 -1; 45; fly 1300 32867 100; 30; at 40000 40000 900; 3'),
     'flight-keys': (INTRO, 'fly 30000 60000 700; 8; press left; 3; release left; 40; '
