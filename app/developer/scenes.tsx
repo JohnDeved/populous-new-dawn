@@ -125,6 +125,9 @@ function Scenes() {
               key={scene.name}
               href={`#${scene.name}`}
               className={scene.name === name ? 'chosen' : ''}
+              ref={link => {
+                if (scene.name === name) link?.scrollIntoView({ block: 'nearest' })
+              }}
             >
               {scene.name} <small>{scene.shows}</small>
             </a>
