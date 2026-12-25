@@ -180,6 +180,7 @@ export class Game {
     try {
       this.rules.guarded(() => {
         this.input.start()
+        this.shake = undefined
         if (how === 'single') {
           this.write('level_number', mission)
           this.run('start_single_level')
