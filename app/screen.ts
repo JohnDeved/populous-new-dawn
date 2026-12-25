@@ -1,8 +1,8 @@
 import type { Screen } from './parts.ts'
 
 /** The original's picture. All its layouts are made for this size. */
-const WIDTH = 640
-const HEIGHT = 480
+export const WIDTH = 640
+export const HEIGHT = 480
 /** Width of the control panel. */
 export const PANEL = 100
 

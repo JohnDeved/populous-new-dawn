@@ -2,7 +2,7 @@
 import { memo } from 'react'
 import type { Game } from '../../game/game.ts'
 import type { Moment, Picture, Screen } from '../parts.ts'
-import { type Box, type Item, partsOf, type Spot } from './items.ts'
+import { type Box, type Item, originOf, partsOf, type Spot } from './items.ts'
 import { paint } from './paint.ts'
 
 /** The place of an element between the others. Its canvases come and go inside. */
@@ -152,7 +152,8 @@ class Sheet {
   }
 
   /** Place and size are whole pixels of the display, or the edges would turn soft. */
-  private move({ screen: { scale, ratio }, moment, project, pointer }: View): void {
+  private move({ screen, moment, project, pointer }: View): void {
+    const { scale, ratio } = screen
     const { glide, at } = this.items[0]!
     const { spot } = this
     let anchor = at === 'pointer' ? pointer : undefined
@@ -161,11 +162,15 @@ class Sheet {
       const back = moment.turnPart - 1
       anchor = project(x + way.x * back, y + way.y * back, height + way.height * back)
     }
+    anchor &&= originOf(this.items[0]!, anchor, screen)
     this.canvas.hidden = at !== undefined && !anchor
     let { x, y } = this.box
     if (glide && this.from) {
-      x = this.from.x + (x - this.from.x) * moment.tickPart
-      y = this.from.y + (y - this.from.y) * moment.tickPart
+      // Its middle moves evenly, also while it grows
+      const { from, box } = this
+      const back = 1 - moment.tickPart
+      x += (from.x - x + (from.width - box.width) / 2) * back
+      y += (from.y - y + (from.height - box.height) / 2) * back
     }
     if (anchor) {
       x += anchor.x
