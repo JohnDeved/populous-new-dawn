@@ -66,22 +66,24 @@ export class Tiles {
     this.scene.add(mesh)
   }
 
-  /** Paint all cells that have changed. */
-  update(): void {
+  /** Paint cells that have changed, no more than `most`. */
+  update(most: number): void {
     const { painter, pixels, places, renderer } = this
     if (!painter.count) return
     const { side: texels } = painter
+    let first = Math.max(painter.count - most, 0)
     if (texels !== this.texels.value) {
       this.texels.value = texels
       this.map.setSize(MAP * texels, MAP * texels)
+      first = 0
     }
     const before = renderer.autoClear
     renderer.autoClear = false
     renderer.setRenderTarget(this.map)
-    for (let done = 0; done < painter.count; done += CARRIED ** 2) {
-      const count = Math.min(painter.count - done, CARRIED ** 2)
+    for (let start = first; start < painter.count; start += CARRIED ** 2) {
+      const count = Math.min(painter.count - start, CARRIED ** 2)
       for (let i = 0; i < count; i++) {
-        const cell = painter.changed[done + i]!
+        const cell = painter.changed[start + i]!
         const row = Math.floor(i / CARRIED)
         painter.paint(cell, pixels, (row * WIDTH + (i % CARRIED)) * texels, WIDTH)
         places.setXY(i, cell % MAP, Math.floor(cell / MAP))
@@ -93,7 +95,7 @@ export class Tiles {
     }
     renderer.setRenderTarget(null)
     renderer.autoClear = before
-    painter.done()
+    painter.done(first)
   }
 
   /** Colour of the ground. `cell`: column and row on the map, `place`: 0 to 1 inside the cell. */

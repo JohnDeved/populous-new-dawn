@@ -120,10 +120,9 @@ export class Painter {
     for (let i = 0; i < CELLS; i++) this.add(i)
   }
 
-  /** The cells are painted. */
-  done(): void {
-    this.waiting.fill(0)
-    this.count = 0
+  /** The cells from this place of the list on are painted. */
+  done(first = 0): void {
+    while (this.count > first) this.waiting[this.changed[--this.count]!] = 0
   }
 
   /** Paint a cell into a picture that is `width` wide, from the pixel `at` on. */

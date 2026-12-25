@@ -42,6 +42,11 @@ import { cellNode, STEP } from './view.ts'
 const REACH = 44
 /** Units of depth that ground under a building is painted earlier. */
 const FOOTPRINT = 0x100
+/**
+ * Changed cells that are painted for a picture. More wait for the next one, so a Volcano never holds
+ * the picture up. The original paints 150.
+ */
+const PAINTED = 200
 /** Pixels along each side of the water. It covers 8 x 8 cells. */
 const WATER = 256
 
@@ -118,10 +123,6 @@ export function land(stage: Stage): Part {
   mesh.renderOrder = PASS.land
   stage.scene.add(mesh)
 
-  const paint = () => {
-    tiles.painter.look(game, ground)
-    tiles.update()
-  }
   const isDrawn = originalPart(game)
   const cells = geometry.getAttribute('cell') as InstancedBufferAttribute
   const all = cells.array.slice()
@@ -137,13 +138,15 @@ export function land(stage: Stage): Part {
   return {
     mission() {
       tiles.painter.load(colours)
-      paint()
+      tiles.painter.look(game, ground)
+      tiles.update(Infinity)
       paintWater(water, colours)
     },
-    turn: paint,
+    turn: () => tiles.painter.look(game, ground),
     draw({ camera }) {
       mesh.visible = camera.globe === 0
       if (exact) leaveOut()
+      tiles.update(PAINTED)
       const { land_darkening_start: start, land_distance_darkening: strength } = game.globals
       dimming.value.set(start, strength / 256)
     },
