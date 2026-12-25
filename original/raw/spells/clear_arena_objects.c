@@ -4,7 +4,7 @@
 /* Remove vehicles, triggers, stone heads, effects, wild people and Angels before Armageddon; trees
    stay */
 
-void clear_arena_objects(void)
+void clear_arena_objects(T_object *object)
 
 {
   byte bVar1;

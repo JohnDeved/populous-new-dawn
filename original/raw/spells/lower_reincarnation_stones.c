@@ -4,7 +4,7 @@
 /* Start sinking the reincarnation stones of each living tribe that has them; delete all its ghosts
     */
 
-byte lower_reincarnation_stones(void)
+byte lower_reincarnation_stones(T_object *object)
 
 {
   int iVar1;
