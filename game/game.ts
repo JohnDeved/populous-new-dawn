@@ -69,6 +69,12 @@ const INPUT_LOCKED = 0x10000000
 const [BOX_OPEN, BOX_OPENS, BOX_CLOSES] = [2, 3, 4]
 /** `landscape_mode` with its own texture for each cell, the normal one. */
 const TILED_LAND = 3
+/** `draw_mode` in the world view. */
+const GLOBE = 2
+/** Largest speed of the globe after a drag, per tick. */
+const GLOBE_SPEED = 2048
+/** `world_view_step`: the globe has rolled out, now down to the ground. */
+const BACK_TO_GROUND = 14
 /** Bytes of the table of moving tiles, `anibl0_mem`. */
 const TILES_SIZE = 500
 /** Cells from the middle of the map to its edge. */
@@ -197,13 +203,14 @@ export class Game {
       this.run('step_pointer_mark', 'step_click_context')
       controls()
       if (!(this.read('level_flags_1') & INPUT_LOCKED)) this.run('step_pointer_input')
-      this.run('process_video_commands', 'set_player_transform_matrix')
+      this.run('process_video_commands', 'apply_camera_shake', 'set_player_transform_matrix')
       this.run('update_placement_preview', 'queue_computer_packets')
       if (turn) this.playTurn()
       this.run('clear_queued_flags')
       camera()
       this.run('step_info_panels', 'announce_combat_marches', 'step_group_number_timers')
-      this.run('step_animations', 'step_animated_tiles')
+      if (this.read('draw_mode') === GLOBE) this.stepGlobe()
+      this.run('step_animations', 'step_animated_tiles', 'remove_camera_shake')
       // The message box grows out of its tab and back, a step per picture
       const box = this.read('message_box_state')
       if (box === BOX_OPENS) this.write('message_box_step', this.read('message_box_step') + 1)
@@ -323,6 +330,39 @@ export class Game {
   private beginPicture(): void {
     this.write('frame_counter', this.read('frame_counter') + 1)
     this.write('turn_played', 0)
+  }
+
+  /** What the original moves while it draws the globe (0041cee0). */
+  private stepGlobe(): void {
+    const { globals } = this
+    const globe = this.view('tex_struct_1', this.rules.address('globe_tex_struct'))
+    if (globals.globe_recentre_left) {
+      const left = --globals.globe_recentre_left
+      this.moveGlobe(globals.globe_coord_centre_x, globals.globe_coord_centre_y, 0, 0)
+      if (left === globals.transition_pictures >> 1) {
+        this.rules.call('begin_globe_return', 0, BACK_TO_GROUND)
+      }
+    }
+    if (globals.globe_rolls) this.run('step_globe_morph')
+    if (!globe.dragged) {
+      this.moveGlobe(globe.speed_x, globe.speed_y, globe.speed_x, globe.speed_y)
+    }
+    this.player.camera_x = globe.x
+    this.player.camera_y = globe.y
+  }
+
+  /** Move the globe, and let it go on with a speed. */
+  private moveGlobe(x: number, y: number, speedX: number, speedY: number): void {
+    const globe = this.view('tex_struct_1', this.rules.address('globe_tex_struct'))
+    this.rules.call(
+      'move_star_layers',
+      globe.address,
+      globe.x + x,
+      globe.y + y,
+      speedX,
+      speedY,
+      GLOBE_SPEED
+    )
   }
 
   /** The original's main loop (004a5590) for a game on one computer. */
