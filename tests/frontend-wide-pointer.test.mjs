@@ -27,7 +27,7 @@ function fixture(width, height, reduced = false, panel = 'main') {
   let next = 0, draws = 0, hovered = 'Options'
   const context = {
     frame: { current: { getBoundingClientRect: () => ({ left: (width - 640 * scale) / 2, top: (height - 480 * scale) / 2 }) } },
-    panel, scale, pointer, pointerMode, animation, glowFrame,
+    panel, scale, pointer, pointerMode, animation, glowFrame, trailerOpen: false,
     pointerDraw: { current: null }, glowStamp: { current: null },
     performance: { time: 0, now() { return this.time } },
     requestAnimationFrame: fn => { pending.set(++next, fn); return next },
@@ -236,4 +236,14 @@ test('Credits owns pointer motion and suspends the menu glow until returning to 
     assert.equal(f.pending.size, 0)
     assert.equal(f.timers.size, 0)
   }
+})
+
+test('the retained menu does not animate behind an open Coming Soon movie', () => {
+  const timerEffect = effects.find(node => node.getText(parsed).includes('setTimeout'))
+  const f = fixture(1920, 1080)
+  f.context.trailerOpen = true
+  const cleanup = compile(timerEffect, f.context)()
+  assert.equal(f.timers.size, 0)
+  cleanup()
+  assert.equal(f.pending.size, 0)
 })

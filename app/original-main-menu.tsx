@@ -11,6 +11,7 @@ import assets from './original-frontend.json'
 import { frontendBadges, frontendBadgeBounds, frontendBadgePixels } from './frontend-badges'
 import { MenuTooltip } from './menu-tooltip'
 import { menuTooltipProps } from './menu-tooltip-layout'
+import { ComingSoon } from './coming-soon'
 import type { FrontendAssets } from './frontend-assets'
 import styles from './original-main-menu.module.css'
 import type { CheckpointReadStatus } from './game-store.ts'
@@ -161,6 +162,8 @@ export function OriginalMainMenu({
     'main' | 'options' | 'quit' | 'tutorial-recommendation' | 'credits'
   >('main')
   if (panel === 'credits' && !renderCredits) setPanel('main')
+  const [trailerOpen, setTrailerOpen] = useState(false)
+  const finishTrailer = useCallback(() => setTrailerOpen(false), [])
   const [optionRows, setOptionRows] = useState<FrontendTextRow[]>([])
   const [{ scale, canvasWidth }, setViewport] = useState({ scale: 1, canvasWidth: 640 })
   const [vectorFailures, setVectorFailures] = useState(
@@ -244,7 +247,11 @@ export function OriginalMainMenu({
     const cancelTimer = () => {
       if (timer !== undefined) window.clearTimeout(timer)
     }
-    if (panel !== 'credits' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (
+      !trailerOpen &&
+      panel !== 'credits' &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
       // 004591dd skips the clock in keyboard mode. A late pointer draw
       // advances once and starts a fresh interval from that draw.
       let last = glowStamp.current ?? Math.floor(performance.now())
@@ -273,8 +280,9 @@ export function OriginalMainMenu({
       cancelTimer()
       cancelAnimationFrame(animation.current)
     }
-  }, [draw, panel])
+  }, [draw, panel, trailerOpen])
   useEffect(() => {
+    if (trailerOpen) return
     // Back keeps the question unanswered. Each new visit accepts one choice.
     if (panel === 'tutorial-recommendation') recommendationCommitted.current = false
     if (panel === 'main') {
@@ -283,7 +291,7 @@ export function OriginalMainMenu({
       ].find(button => button.getAttribute('aria-label') === returnFocus.current)
       ;(previous ?? first.current)?.focus()
     } else dialog.current?.querySelector<HTMLElement>('[data-panel-back]')?.focus()
-  }, [panel])
+  }, [panel, trailerOpen])
   function back() {
     setPanel('main')
   }
@@ -350,7 +358,7 @@ export function OriginalMainMenu({
       unavailable: renderCredits ? undefined : 'Original credits are not yet restored',
       action: renderCredits ? () => setPanel('credits') : undefined,
     },
-    { label: 'Coming Soon', unavailable: 'Original preview is not yet restored' },
+    { label: 'Coming Soon', action: () => setTrailerOpen(true) },
     { label: 'Quit', action: () => setPanel('quit') },
   ]
   return (
@@ -655,6 +663,7 @@ export function OriginalMainMenu({
           </section>
         )}
       </div>
+      {trailerOpen && <ComingSoon onComplete={finishTrailer} />}
     </dialog>
   )
 }
