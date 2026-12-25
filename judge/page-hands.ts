@@ -21,6 +21,10 @@ const FOLDER = 'work/hands'
 const [PERSON, BUILDING, PLAN, SPELL] = [1, 2, 9, 11]
 const [BRAVE, FIREWARRIOR, SHAMAN, FIREWARRIOR_CAMP] = [2, 6, 7, 8]
 const BOX_OPEN = 2
+/** `set_tribe_command`: an order to all who are selected. */
+const ORDER = 0x57
+/** Milliseconds until a brave has walked to the camp and is trained. */
+const TRAINS = 60_000
 
 mkdirSync(FOLDER, { recursive: true })
 const browser = await chromium.launch({
@@ -340,16 +344,53 @@ const own = (kind: number, model: number) =>
     },
     [kind, model] as const
   )
-/** The camera to an object. */
+/** The camera to an object, once nothing else moves it, and until it rests there. */
 async function look(id: number) {
+  await rest()
   await page.evaluate(number => {
     const { player } = game
     const { x, y } = game.object(number)!
     player.camera_x = x
     player.camera_y = y
   }, id)
-  await wait(500)
+  await rest()
 }
+/** Wait until the camera stands still. */
+async function rest() {
+  let before = await state()
+  for (let i = 0, still = 0; i < 60 && still < 3; i++) {
+    await wait(150)
+    const now = await state()
+    const moves = way(before, now).some(Boolean) || now.angle !== before.angle || now.locked
+    still = moves ? 0 : still + 1
+    before = now
+  }
+}
+
+/** A place where the picture shows this thing, in CSS pixels. */
+const placeOf = (thing: number) =>
+  page.evaluate(id => {
+    const scale = Math.min(innerWidth / 640, innerHeight / 480)
+    for (let y = 5; y < innerHeight / scale; y += 6) {
+      for (let x = 110; x < innerWidth / scale; x += 6) {
+        if (picture.pick(x, y).thing === id) return { x: x * scale, y: y * scale }
+      }
+    }
+    return undefined
+  }, thing)
+/** The orders that clicks give, from now on. */
+const listen = () =>
+  page.evaluate(first => {
+    const orders: number[] = []
+    game.mod().hook('set_tribe_command', {
+      before({ args: [, command, order] }) {
+        // The upper half is the thing that the order is about
+        if (command === first) orders.push(order! >>> 16)
+      },
+    })
+    Object.assign(globalThis, { orders })
+  }, ORDER)
+const orders = () => page.evaluate(() => Reflect.get(globalThis, 'orders') as number[])
 
 /** A mission in which the player has a camp and braves from the start. */
 async function training() {
@@ -364,19 +405,18 @@ async function training() {
     return (await shown(BRAVE)).find(one => one.id === id)
   })
   await look(camp!)
-  const door = await page.evaluate(id => {
-    const scale = Math.min(innerWidth / 640, innerHeight / 480)
-    for (let y = 5; y < innerHeight / scale; y += 6) {
-      for (let x = 110; x < innerWidth / scale; x += 6) {
-        if (picture.pick(x, y).thing === id) return { x: x * scale, y: y * scale }
-      }
-    }
-    return undefined
-  }, camp)
   await photo('camp')
-  await click(door)
+  await listen()
+  // Somebody may walk through the picture just then
+  let given: number[] = []
+  for (let i = 0; i < 3 && given.at(-1) !== camp; i++) {
+    await click(await placeOf(camp!))
+    await wait(300)
+    given = await orders()
+  }
+  report(given.at(-1) === camp, 'he is sent to the camp', { given, camp })
   let now = before
-  for (let i = 0; i < 600 && now === before; i++) {
+  for (const end = Date.now() + TRAINS; now === before && Date.now() < end;) {
     await wait(200)
     now = (await own(PERSON, FIREWARRIOR)).length
   }
