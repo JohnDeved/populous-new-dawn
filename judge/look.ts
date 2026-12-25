@@ -142,7 +142,14 @@ function readScene(scene: string) {
   const game = new Game(program)
   game.restore(readImage(gunzipSync(readFileSync(`${file}.memory`))).image)
   const nearGround = game.globals.draw_mode === 0
-  return { theirs, whole, horizon: nearGround ? game.view('vconfig_struct', VIEW).horizon_row : 0 }
+  const { speed_x, speed_y } = game.view('tex_struct_1', game.rules.address('globe_tex_struct'))
+  /** Then the original's round map is one picture behind, and cannot be compared. */
+  const turns = !nearGround && (game.globals.globe_recentre_left || speed_x || speed_y)
+  return {
+    theirs,
+    whole: turns ? undefined : whole,
+    horizon: nearGround ? game.view('vconfig_struct', VIEW).horizon_row : 0,
+  }
 }
 
 const scenes = scenesIn(values.from, '.world.png', positionals)
@@ -211,7 +218,7 @@ for (const scene of scenes) {
         const parts = Object.entries(areas).map(([area, [top, bottom]]) =>
           judged(area as keyof typeof areas, score(ours, theirs, top, bottom))
         )
-        parts.push(judged('map', score(all, whole, 0, MAP_ROWS, 0, PANEL)))
+        if (whole) parts.push(judged('map', score(all, whole, 0, MAP_ROWS, 0, PANEL)))
         report(wrong, `${name}: ${parts.join(', ')}`)
       } catch (error) {
         report(true, `${name}: ${(error as Error).message}`)
