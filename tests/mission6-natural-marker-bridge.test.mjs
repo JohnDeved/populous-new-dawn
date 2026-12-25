@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createGameStore } from '../app/game-store.ts'
 import { cast, command, selectUnit, cancelInteraction, tick, findPath } from '../app/model.ts'
+import { campaignPersonCount } from '../app/campaign-runtime.ts'
 import { currentPersonOrder } from '../app/person-orders.ts'
 import { spellInRange } from '../app/spell-casting.ts'
 import { missionData } from '../app/mission-data.ts'
@@ -34,6 +35,7 @@ test('ordinary Mission6 stages at marker0 and bridges to marker16 with checkpoin
   for (let i = 0; i < 3000 && !world.shots.convertWild; i++) tick(world, 1 / 12)
   assert.ok(world.shots.convertWild > 0)
   assert.equal(world.turn, 566)
+  assert.equal(world.spellCasts[3][17], 3, 'Matak has already paid for three Converts')
   const wrap = value => ((((value + 128) % 256) + 256) % 256) - 128
   for (let n = 0; n < 4 && world.shots.convertWild > 0; n++) {
     const wild = world.units
@@ -53,20 +55,44 @@ test('ordinary Mission6 stages at marker0 and bridges to marker16 with checkpoin
     selectShaman()
     assert.ok(cast(world, 'convertWild', { x: wild.x, z: wild.z }))
     assert.equal(world.shots.convertWild, stock - 1)
-    for (let i = 0; i < 1200 && population('blue') <= before; i++) tick(world, 1 / 12)
+    // Matak's effects advance the shared allocation counter. The same Blue
+    // target now reaches the first scan one visit after the effect appears.
+    const blueEffect = () => world.effects.find(fx => fx.convertWild?.tribe === 0)?.convertWild
+    while (world.turn < 575 && !blueEffect()) tick(world, 1 / 12)
+    assert.deepEqual([world.turn, blueEffect()?.counter, population('blue')], [575, 215, before])
+    tick(world, 1 / 12)
+    assert.equal(blueEffect()?.counter, 216)
     assert.ok(population('blue') > before)
   }
-  // The Shaman now stops and faces the door during closing. The same
-  // nearest target (219) converts two turns earlier from the new position.
-  assert.equal(world.turn, 578)
+  assert.equal(world.turn, 576)
   const home = { x: -49, z: -121 },
     markers = missionData(6).level.markers
   assert.equal(findPath(world, shaman, home).length, 0)
-  const raidLimit = world.turn + 15000
-  while (world.turn < raidLimit && !raid() && world.status === 'playing') tick(world, 1 / 12)
+  // Script 15 words 681–750 require over five Warriors on a 1024-turn
+  // schedule. Distinguish a genuinely missed visit from an ineligible roster.
+  const gate = () => [
+    world.campaignAIs[3].variables[20], world.campaignAIs[3].variables[32],
+    world.manaTribes[3].mana > 150000, campaignPersonCount(world, 3),
+    campaignPersonCount(world, 3, 3), world.spellCasts[3][17],
+  ]
+  const untilGate = turn => {
+    while (world.turn < turn && !raid() && world.status === 'playing') tick(world, 1 / 12)
+    assert.equal(world.turn, turn)
+    assert.equal((world.turn + 3 + 399) & 1023, 0)
+    assert.equal(raid(), undefined)
+  }
+  untilGate(6766)
+  assert.deepEqual(gate(), [0, 150000, true, 26, 4, 5])
+  tick(world, 1 / 12)
+  assert.equal(world.turn, 6767)
+  assert.equal(raid(), undefined)
+  untilGate(7790)
+  assert.deepEqual(gate(), [0, 150000, true, 33, 6, 5])
+  tick(world, 1 / 12)
   const task = raid()
   assert.ok(task)
-  assert.equal(world.turn, 6767)
+  assert.equal(world.turn, 7791)
+  assert.equal(world.campaignAIs[3].variables[20], 1)
   assert.deepEqual(task.spells, [12, 3, 2])
   assert.equal(task.stagingMarker, markers[0])
   assert.equal(task.spellMarker, 16)
@@ -90,7 +116,8 @@ test('ordinary Mission6 stages at marker0 and bridges to marker16 with checkpoin
   assert.ok(projectile, 'authored marker branch must allocate its real Bridge')
   assert.ok(phases.has(8) && phases.has(21), 'actual group stages before marker casting')
   const green = world.units.find(u => u.id === projectile.caster)
-  assert.deepEqual([world.turn, green.id], [7189, 9])
+  const bridgeTurn = world.turn
+  assert.deepEqual([bridgeTurn, green.id], [8376, 9])
   assert.ok(task.members.includes(green.id))
   assert.equal(world.objectCells.objects.get(green.id), green.native)
   assert.deepEqual(projectile.source, { x: green.x, z: green.z })
@@ -114,14 +141,9 @@ test('ordinary Mission6 stages at marker0 and bridges to marker16 with checkpoin
     findPath(queryWorld, queryShaman, home).length > 0,
     'actual terrain connects original Matak land'
   )
-  // Current deterministic campaign trace after native ground-cast ownership.
-  // The original-source contract is staging/marker16 allocation and real terrain
-  // connectivity above, not the former browser-only cast's global RNG schedule.
-  // Raid recruitment now publishes +af (0x4cb7e4), so the turn-6790 marker task
-  // no longer drafts staged raid members 1263/1293 (previously 7339).
-  // With the Vault stop, recruitment still begins at 6767. Green 9 casts
-  // on 7189 rather than 7252 and the terrain takes the same 71 turns.
-  assert.equal(world.turn, 7260)
+  // Exact port trace. The same terrain controller still takes 71 turns.
+  assert.equal(world.turn, 8447)
+  assert.equal(world.turn - bridgeTurn, 71)
   await store.saveCheckpoint()
   assert.ok(store.loadCheckpoint())
   assert.deepEqual(store.getWorld(), world)

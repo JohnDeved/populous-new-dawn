@@ -139,7 +139,7 @@ async function checkWood(browser) {
   })
   const target = await groundBuildPoint(page, 'camp', { x: -99, z: -105 })
   await page.getByLabel('Select brave').click({ modifiers: ['Shift'] })
-  await page.getByLabel('buildings B', { exact: true }).click()
+  await page.getByLabel('buildings', { exact: true }).click()
   await page.getByRole('button', { name: 'Warrior Training Hut, 8 wood', exact: true }).click()
   await page.mouse.click(target.x, target.y)
   const plan = await page.evaluate(async before => {

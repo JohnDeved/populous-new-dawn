@@ -6,6 +6,7 @@ import { pageEffect, messageBoxBindings } from './support/follower-nearby-page.m
 import { overviewShortcut, quickCameraAction, quickCameraTarget } from '../app/quick-camera-shortcuts.ts'
 import { instantOverview } from '../app/instant-overview.ts'
 import { followerGroupShortcut } from '../app/follower-groups.ts'
+import { ordinaryCaptiveBlastBlocked } from '../app/live-command.ts'
 
 // Execute the shipped Page listener and camera entry/exit functions. Scene
 // preparation and completed-transition boundaries are supplied explicitly.
@@ -69,6 +70,7 @@ function fixture(overrides = {}) {
     setTab: value => tabs.push(value), update: () => updates++,
     openMenu: noOp, cancelInteraction: noOp, guardShaman: noOp, quickCameraAction, quickCameraTarget,
     overviewShortcut, HOME: {}, tutorialLevel: 79, rotateBuildingPlan: () => false,
+    ordinaryCaptiveBlastBlocked,
     ...overrides,
   }
   const cleanup = pageEffect("window.addEventListener('keydown', key)", bindings)()

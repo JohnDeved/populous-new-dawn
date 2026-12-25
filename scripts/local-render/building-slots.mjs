@@ -41,7 +41,7 @@ export default async function ({ browser, url, output }) {
       await settleOpeningMessages(page)
       const resume = button('Resume game')
       if (await resume.isVisible()) await resume.click()
-      await button('buildings B').click()
+      await button('buildings').click()
       await page.mouse.move(501, 381)
       await guard.waitFor()
       const cards = await page.locator('.building-card').evaluateAll(buttons =>

@@ -136,7 +136,7 @@ export default async function followerTasks({ browser, page, url, output, receip
   assert.equal(await page.evaluate(id => window.testSceneRef.current.objectPanels.panels.has(id), nextFocus), true)
   await page.getByRole('button', { name: 'Select brave', exact: true }).click({ button: 'right' })
   assert.equal(await page.evaluate(() => window.testSceneRef.current.hudTaskFocus[14]), nextFocus)
-  for (const tab of ['spells','buildings','followers','spells','followers']) await page.locator('.dock-tabs').getByRole('button', { name: tab === 'buildings' ? 'buildings B' : tab, exact: true }).click()
+  for (const tab of ['spells','buildings','followers','spells','followers']) await page.locator('.dock-tabs').getByRole('button', { name: tab, exact: true }).click()
   assert.equal(await page.locator('.follower-tasks button').count(), 24)
   assert.equal(await page.evaluate(() => window.testSceneRef.current.hudTaskFocus[14]), nextFocus)
 

@@ -60,13 +60,13 @@ test('public camp prefix preserves Shift selection, actual tab labels and mode p
   const calls = [], value = { mode: null, speed: 1, paused: false, unlockedCamp: true, selected: [57, 1000], braves: [{ id: 1000 }] }
   const page = { getByLabel(name, options) {
     assert.equal(options.exact, true)
-    return { async click(options) { calls.push(name); if (name === 'Select brave') assert.deepEqual(options.modifiers, ['Shift']); else { assert.equal(name, 'buildings B'); value.mode = null } } }
+    return { async click(options) { calls.push(name); if (name === 'Select brave') assert.deepEqual(options.modifiers, ['Shift']); else { assert.equal(name, 'buildings'); value.mode = null } } }
   }, getByRole(role, options) {
     assert.equal(role, 'button'); assert.equal(options.name, 'Warrior Training Hut, 8 wood'); assert.equal(options.exact, true)
     return { async click() { calls.push(options.name); value.mode = 'camp' } }
   }, async evaluate(fn) { assert.equal(fn, campStartup); return value } }
   const result = await selectCampPlan({ page, action: async (_label, run) => run(), remaining: () => 100 })
-  assert.deepEqual(calls, ['Select brave', 'buildings B', 'Warrior Training Hut, 8 wood']); assert.equal(result.mode, 'camp')
+  assert.deepEqual(calls, ['Select brave', 'buildings', 'Warrior Training Hut, 8 wood']); assert.equal(result.mode, 'camp')
   value.selected = [57]
   await assert.rejects(selectCampPlan({ page, action: async (_label, run) => run(), remaining: () => 100 }), /eligible Brave/)
 })

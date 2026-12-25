@@ -53,6 +53,7 @@ import {
   canOrder,
   cancelInteraction,
   recordPreviousSelection,
+  selectionBuilding,
   selectionPeople,
 } from './selection-runtime.ts'
 import { release } from './world-tasks.ts'
@@ -315,10 +316,10 @@ export function walkable(terrain: number[], p: Point) {
   return Math.abs(p.x) < 47 && Math.abs(p.z) < 47 && height(terrain, p.x, p.z) > 0.45
 }
 
-function planRoute(w: World, u: Unit, end: Point) {
+function planRoute(w: World, u: Unit, end: Point, owner?: LivePerson) {
   syncNativeTerrain(w)
   syncLandscapeObjects(w)
-  return planLivePath(w, u, end)
+  return planLivePath(w, u, end, owner)
 }
 
 export function findPath(w: World, start: Unit, end: Point): Point[] {
@@ -327,13 +328,13 @@ export function findPath(w: World, start: Unit, end: Point): Point[] {
   return findLivePath(w, start, end)
 }
 
-export function route(w: World, u: Unit, end: Point, preserveOrders = false) {
+export function route(w: World, u: Unit, end: Point, preserveOrders = false, owner?: LivePerson) {
   const person = u.native ?? u.fight?.motion
   if (!preserveOrders && person?.guardInputPending) cancelLiveOrder(w, u)
   cancelLiveResting(w, u)
   if (!preserveOrders && (!person || currentPersonOrder(w.buildingOrders, person)?.model !== 28))
     cancelLiveOrder(w, u)
-  return acceptLivePath(w, u, planRoute(w, u, end))
+  return acceptLivePath(w, u, planRoute(w, u, end, owner))
 }
 
 export function tell(w: World, message: string, presentation: 'banner' | 'order' = 'banner') {
@@ -854,12 +855,35 @@ export function joinTutorialPlan(w: World, u: Unit) {
   }
 }
 
+function insideLivePrison(w: World, shaman: Unit) {
+  const prisonId = shaman.inside
+  return (
+    prisonId !== undefined &&
+    prisonId !== null &&
+    w.buildings.some(b => b.id === prisonId && b.hp > 0 && b.kind === 'prison')
+  )
+}
+
+// Ordinary card selection (0049e61d → 0040a3f0) checks the current cell.
+// A Move can clear inside before the Shaman leaves the Prison footprint.
+export function ordinaryCaptiveBlastBlocked(w: World, spell: Spell) {
+  if (spell !== 'blast' || w.manaWorld.gameFlags & 32) return false
+  const caster = w.units.find(u => u.team === 'blue' && canOrder(u) && isShaman(u))
+  return (
+    !!caster &&
+    (insideLivePrison(w, caster) || selectionBuilding(w, nativePosition(w, caster))?.model === 19)
+  )
+}
+
 // Shared browser target adapter: cursor feedback and click rejection must agree.
 export function spellTargetError(w: World, spell: Spell, p: Point) {
   const spec = SPELLS.find(s => s.id === spell),
     shaman = w.units.find(u => u.team === 'blue' && canOrder(u) && isShaman(u))
   if (!spec) return { code: -1, message: '' }
   if (!shaman) return { code: -1, message: 'Your shaman is reincarnating.' }
+  // Direct targeting outside captivity is separate from selecting the card.
+  if (spell === 'blast' && !(w.manaWorld.gameFlags & 32) && insideLivePrison(w, shaman))
+    return { code: -1, message: 'Your shaman must escape the Prison before casting Blast.' }
   if (
     shaman.lift > 0 ||
     shaman.casting ||

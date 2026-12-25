@@ -54,6 +54,7 @@ import {
   cancelInteraction,
   tell,
   guardShaman,
+  ordinaryCaptiveBlastBlocked,
   scatterSelected,
   releasePlayerPatrols,
   resetGuardPostChain,
@@ -66,6 +67,7 @@ import {
 } from './model'
 import { routeNoticeText } from './route-notice'
 import { createGameStore } from './game-store'
+import { callToArms } from './call-to-arms'
 import { overviewShortcut, quickCameraAction, quickCameraTarget } from './quick-camera-shortcuts'
 import { isAngelCameraShortcut } from './angel-camera.ts'
 import { WorldSelector } from './world-selector'
@@ -855,7 +857,7 @@ export default function Home() {
       const s =
         !e.code.startsWith('Numpad') &&
         SPELLS.find(s => s.key === e.key && spellHudVisibility(world, s) === 'visible')
-      if (s && !e.repeat) {
+      if (s && !e.repeat && !ordinaryCaptiveBlastBlocked(world, s.id)) {
         store.change(w => {
           w.mode = w.mode === s.id ? null : s.id
         })
@@ -934,11 +936,20 @@ export default function Home() {
         const u = world.units.find(u => world.selected.includes(u.id))
         camera?.focus(u ?? HOME, { animate: true })
       }
-      if (e.key.toLowerCase() === 'b') {
-        setTab('buildings')
-        store.change(w => {
-          w.mode = null
-        })
+      // Plain B (005d61d8) calls the player's tower defenders.
+      if (
+        e.key.toLowerCase() === 'b' &&
+        !e.repeat &&
+        !e.shiftKey &&
+        !e.defaultPrevented &&
+        !e.isComposing &&
+        !selectorOpen &&
+        world.status === 'playing' &&
+        engine.current?.world === world &&
+        !(e.target as HTMLElement).closest('textarea,select,a,[contenteditable],[role="textbox"]')
+      ) {
+        e.preventDefault()
+        callToArms(world)
       }
       if (e.code === 'Space' && !(e.target as HTMLElement).closest('button,summary')) {
         e.preventDefault()
@@ -1717,7 +1728,7 @@ export default function Home() {
           {(['buildings', 'spells', 'followers'] as const).map((t, i) => (
             <button
               key={t}
-              aria-label={t === 'buildings' ? 'buildings B' : t}
+              aria-label={t}
               data-tooltip-hud={t}
               aria-describedby={`hud-tab-${t}-instructions`}
               aria-keyshortcuts={HUD_TAB_SHORTCUTS[t].code}
@@ -1873,7 +1884,7 @@ export default function Home() {
                     progress: world.manaTribes[player].spellProgress[s.model],
                   })
                 const chooseSpell = () => {
-                  if (!interactive) return
+                  if (!interactive || ordinaryCaptiveBlastBlocked(world, s.id)) return
                   store.change(w => {
                     w.mode = w.mode === s.id ? null : s.id
                   })

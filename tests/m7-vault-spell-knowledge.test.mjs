@@ -60,15 +60,17 @@ test('Mission 7: earn the crossing, worship at the Vault and retain Invisibility
   move(-89, 125)
   for (let z = -123; z <= -67; z += 8) move(-89, z)
   for (const x of [-97, -105, -113, -121, 127, 119, 111, 103, 97]) move(x, -67)
-  assert.equal(w.turn, 4889)
+  // Chumara's registered builder routes shift her position by two native units before the
+  // (127,-67) to (119,-67) leg, which then takes a detour over the hill (#1785).
+  assert.equal(w.turn, 5011)
   api.select(w, 'shaman')
   assert.ok(api.command(w, vault))
-  until(5370)
+  until(5495)
   assert.equal(vault.uses, 1)
   assert.equal(w.gifts.find(g => g.reward === 'invisibility').remaining, 82)
-  until(5451)
+  until(5576)
   assert.deepEqual(state(), [mask, 0, 0, 0, 'undiscovered'])
-  until(5452)
+  until(5577)
   assert.deepEqual(state(), [mask | 64, 1, 0, 1, 'visible'])
 
   // Departure controls when the Vault starts closing. From that visit the
@@ -102,7 +104,7 @@ test('Mission 7: earn the crossing, worship at the Vault and retain Invisibility
   assert.ok(api.cast(w, 'invisibility', shaman))
   assert.equal(w.stats.cast, casts + 1)
   assert.deepEqual(state(), [mask | 64, 0, 0, 1, 'visible'])
-  until(5912)
+  until(6037)
   assert.equal(spellHudVisibility(w, spell('invisibility')), 'visible')
 })
 

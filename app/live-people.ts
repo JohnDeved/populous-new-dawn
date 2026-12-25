@@ -49,6 +49,8 @@ import {
   randomPersonSpeed,
   stateAfterFight,
   personAnimationObject,
+  recoverPersonMovement,
+  stopPersonMovement,
   stepElectrocution,
   type StatefulPerson,
 } from './person-state.ts'
@@ -103,6 +105,7 @@ import {
 } from './building-occupants.ts'
 import {
   personStepCollision,
+  restingCellCollision,
   buildingBlocksPerson,
   type CollisionWorld,
   type CollisionObject,
@@ -1024,7 +1027,7 @@ export function initializeLiveCelebration(w: World, u: Unit) {
   w.randomState = ctx.state.randomState
 }
 
-export function collisionWorld(w: World): CollisionWorld {
+export function collisionWorld(w: World, plan?: number | null): CollisionWorld {
   // Native footprint cells are shared; object/plan lifecycle is still adapted.
   let objects: Map<number, CollisionObject> | undefined
   return {
@@ -1038,7 +1041,8 @@ export function collisionWorld(w: World): CollisionWorld {
           state: b.progress === 1 ? 2 : 1,
           flags2: 0,
           tribe: tribeForTeam(b.team),
-          related: 0,
+          // A builder's unfinished plan and allocated building share an ID here.
+          related: b.progress < 1 && b.id === plan ? b.id : 0,
         })
       for (const shrine of w.shrines)
         if (shrine.kind === 'vault' && shrine.model)
@@ -1233,12 +1237,28 @@ export function stepLivePhysics(w: World, u: Unit, p: LivePerson, initializeOwne
   stepLivePhysicsImpl(w, u, p, false, initializeOwner)
 }
 
+// Construction shares the original pre-dispatch physics visit. Transient states
+// keep their native queue and skip the construction controller until state 10.
+export function stepLiveBuilderPhysics(w: World, u: Unit, p: LivePerson, dispatch: () => void) {
+  // A split builder can still be registered after its cell links were removed.
+  // Rejoin before the first move, which assumes a linked source even on crossing.
+  if (
+    p.state === 10 &&
+    !p.vehicle &&
+    !(p.flags2 & 0x20000) &&
+    w.objectCells.objects.get(p.id) === p
+  )
+    insertObjectIntoCell(w.objectCells, p, p)
+  stepLivePhysicsImpl(w, u, p, false, undefined, dispatch)
+}
+
 function stepLivePhysicsImpl(
   w: World,
   u: Unit,
   p: LivePerson,
   ownedImpulse = false,
-  initializeOwner?: () => void
+  initializeOwner?: () => void,
+  builderDispatch?: () => void
 ) {
   const fighting = p.state === 25 || p.state === 29,
     recovering = p.state === 33
@@ -1269,7 +1289,7 @@ function stepLivePhysicsImpl(
   })
   stepPersonReaction(p)
   markPersonAirborne(w.land, p)
-  const collision = collisionWorld(w)
+  const collision = collisionWorld(w, builderDispatch ? u.work : null)
   const stepPhysics: typeof stepPersonPhysics = ownedImpulse
     ? (world, person, effects, mask) =>
         stepOwnedPersonPhysics(
@@ -1310,11 +1330,13 @@ function stepLivePhysicsImpl(
         if (unitClass !== 7 || model !== 3) throw new Error('Unsupported airborne allocation')
         emitGroundSpark(w, to)
       },
-      // Path-group and fight-resumption ownership remain open.
+      // Fight resumption and non-builder path ownership remain open.
       reveal: (mode, cell) => {
         if (mode === 2) revealExploredLand(w.land.flags, w.indexedSearch, cell)
       },
-      path: () => {},
+      path: () => {
+        if (builderDispatch) stepLiveRoute(w, u)
+      },
       class3: () => {},
       canFight: () => false,
       readyToFight: () => false,
@@ -1325,6 +1347,13 @@ function stepLivePhysicsImpl(
   if (p.vehicle) p.flags2 = (p.flags2 & ~0x82000) >>> 0
   // Native dispatch selects the current state once after physics. A state
   // controller transition must not cause another controller visit this turn.
+  if (builderDispatch && p.state === 10) {
+    // The construction controller reads browser positions and draws directly from w.
+    if (ctx) w.randomState = ctx.state.randomState
+    Object.assign(u, browserPosition(p))
+    builderDispatch()
+    return publishLivePhysics(u, p)
+  }
   const resting = p.state === 1 || p.state === 17 || p.state === 19
   if (p.state === 25 || p.state === 29) {
     const group = p.workFlags && w.fights.some(b => b.id === p.workFlags)
@@ -1378,6 +1407,10 @@ function stepLivePhysicsImpl(
     stepLiveRestingState(w, u, p)
     u.cargo = p.cargo / 100
   }
+  publishLivePhysics(u, p)
+}
+
+function publishLivePhysics(u: Unit, p: LivePerson) {
   p.flags2 = (p.flags2 & ~0x2004) >>> 0
   Object.assign(u, browserPosition(p))
   u.heading = Math.PI - (p.angle * Math.PI) / 1024
@@ -1691,6 +1724,102 @@ export function moveLivePerson(w: World, u: Unit, p: LivePerson) {
     Object.assign(u, browserPosition(next))
   }
   stepLiveRoute(w, u) // Native routes advance after position, before the state controller.
+}
+
+// Shared by Convert effects in one turn only. A later scan or Load must not
+// turn an old, refused entry into a new one.
+export interface WildShoreVisits {
+  created: Set<LivePerson>
+  entered: Set<LivePerson>
+}
+
+// Bounded 0x4d60d0 substate 3 visit for the ordinary, authoritative ground owner.
+// An unresolved cold visit never becomes eligible merely because its clock changes.
+export function stepLiveWildShore(w: World, u: Unit, visits?: WildShoreVisits) {
+  const p = u.native
+  if (
+    !p ||
+    p.class !== 1 ||
+    p.model !== 1 ||
+    p.state !== 8 ||
+    p.substate !== 3 ||
+    u.inside !== null ||
+    u.flight ||
+    u.fight ||
+    u.entry ||
+    u.builder ||
+    u.lift ||
+    u.casting ||
+    p.vehicle ||
+    p.immediateCommand ||
+    p.commands.some(Boolean) ||
+    p.flags2 & 0x886015 ||
+    p.h !== terrainPointHeight(w.land, p)
+  )
+    return false
+
+  const route = w.pathfinding.people.get(u.id)
+  if (route ? route !== p : !!(p.motionGroup || u.path.length)) return false
+
+  const entering = !!(p.flags2 & 0x40000000),
+    counter = (p.counter + 1) & 255
+  // 0x4d6167: an unevidenced first phase-zero visit can transition to state 5/6.
+  // After the first owned substate-3 visit, both cooldown bytes were set to 16;
+  // the largest subsequent pre-switch decrement is one, so they cannot preempt.
+  if (entering ? !visits?.entered.has(p) || !(counter & 15) : p.timer < 0 || p.timer >= 64)
+    return false
+
+  // The first scan can create the person before ordinary cell reconciliation.
+  // Publish only its new, admitted record, never displacing another owner.
+  const owner = w.objectCells.objects.get(u.id)
+  if (owner !== p) {
+    if (owner || !entering || !visits?.created.has(p) || p.flags2 & 0x20000) return false
+    registerLivePerson(w, p)
+  }
+
+  p.counter = counter
+  const animation = (_person: StatefulPerson, object: number) =>
+    setLivePersonAnimation(w, p, object)
+  preparePersonTurn(p, w.manaWorld.gameFlags, {
+    initialize: () => changeLivePersonState(w, u),
+    animation: () => {
+      const object = personAnimationObject(p)
+      if (object !== -1) animation(p, object)
+    },
+    destination: to => replanLivePath(w, u, p, to),
+  })
+  stepPersonReaction(p)
+  moveLivePerson(w, u, p)
+
+  if (entering) {
+    p.flags2 = (p.flags2 & ~0x40000000) >>> 0
+    p.timer = 64
+  }
+  if (entering || !(p.counter & 3)) {
+    const cell = ((p.y & 65535) >> 9) * 128 + ((p.x & 65535) >> 9),
+      category = w.land.categories[cell]
+    if (
+      restingCellCollision({ flags: w.land.flags[cell], category }, w.land.walkMasks[0], p) === 4
+    ) {
+      p.timer = 64
+      const direction = rules.terrainCategoryDirections[category & 15],
+        heading = direction < 0 ? 0 : ((direction + 4) & 7) << 8
+      if (w.pathfinding.people.get(u.id) === p) clearLivePath(w, u)
+      else releasePersonRoute(w.motionRoutes, p)
+      p.heading = heading
+      p.turnAngle = heading
+      p.flags2 = (p.flags2 | 0x1080) >>> 0
+      p.angle = p.flags2 & 0x8000 ? (heading + 1024) & 2047 : heading
+      recoverPersonMovement(w, p, animation)
+    } else stopPersonMovement(p, animation)
+  }
+  p.timer = short(p.timer - 1)
+  if (p.timer < 0) {
+    p.substate = 0
+    p.flags2 = (p.flags2 | 0x40000000) >>> 0
+  }
+  u.heading = Math.PI - (p.angle * Math.PI) / 1024
+  return true
 }
 
 export function stepLivePerson(w: World, u: Unit) {

@@ -43,7 +43,7 @@ import {
   orderEffects,
   adoptLiveOrders,
 } from './live-movement.ts'
-import { cellDistanceSquared, random, spiralCell, short } from './native-math.ts'
+import { cellDistanceSquared, cellsNear, random, spiralCell, short } from './native-math.ts'
 import { isShaman, SPELLS } from './world-rules.ts'
 import {
   campaignPersonCount,
@@ -453,7 +453,11 @@ function stepConvertedReturn(w: World, tribe: number, index: number) {
   }
 }
 
-// 0x4c7370: native type2 task, scoped to Mission3 until other producers are integrated.
+function usesComputerConvertTask(level: number, tribe: number) {
+  return level === 3 || (level === 6 && tribe === 3)
+}
+
+// 0x4c7370: native type-2 task.
 function stepComputerConvert(w: World, tribe: number, index: number) {
   const task = w.ai.tasks[index],
     unit = w.units.find(u => u.hp > 0 && u.team === campaignTeam(w, tribe) && isShaman(u)),
@@ -478,10 +482,10 @@ function stepComputerConvert(w: World, tribe: number, index: number) {
   }
   if (!unit || !p) return
   if (task.phase === 0) {
-    // Mission 3's stored fallback is the authored Shaman's loaded cell.
+    // Without a construction base, use the authored Shaman's loaded cell.
     const origin =
-      tribe === 2 && w.ai.constructionBase === undefined
-        ? nativePosition(w, campaignPosition(w, 'yellow'))
+      (tribe === 2 || w.outcome.level === 6) && w.ai.constructionBase === undefined
+        ? nativePosition(w, campaignPosition(w, TRIBE_TEAMS[tribe]))
         : p
     task.target = w.ai.constructionBase ?? ((origin.x >>> 8) & 254) | (origin.y & 0xfe00)
     let target: number | null
@@ -863,11 +867,18 @@ function computerAttackSettled(w: World, index: number) {
   return settled
 }
 
-function computerAttackHasOrder(w: World, index: number, model: number, target: number) {
+function computerAttackHasOrder(
+  w: World,
+  index: number,
+  model: number,
+  target: number,
+  except?: Unit
+) {
   const units = computerAttackUnits(w, index)
   return (
     units.length > 0 &&
     units.every(u => {
+      if (u === except) return true
       const p = registeredAttackPerson(w, u) ?? u.native ?? u.fight?.motion
       const order = p && currentPersonOrder(w.buildingOrders, p)
       return order?.model === model && order.a === target
@@ -888,24 +899,30 @@ function computerAttackTargetsRemain(w: World, tribe: number, target: number) {
   return targets.people.length > 0 || targets.buildings.length > 0
 }
 
+// The 0x5d5500 table in 0x4e59a0 matches the school switch in 0x4c8490.
+const schoolPreference: Readonly<Record<number, number>> = { 5: 6, 6: 5, 7: 7, 8: 8 }
+
+function missionTrainingSchools(level: number, tribe: number) {
+  // Keep the 0x5d5508 order when more than one school qualifies for the draw.
+  if (tribe === 2 && level === 16) return [5, 6, 7, 8]
+  if (tribe === 2 && (level === 6 || level === 7)) return [5, 7]
+  return [7]
+}
+
 function produceMissionTraining(w: World, tribe: number) {
   if (w.ai.tasks.every(task => task.flags & 1)) return false
   if (!(w.ai.states & (1 << 6))) return false
   const population = campaignPersonCount(w, tribe),
-    eligible = [
-      ...([6, 7].includes(w.outcome.level) && tribe === 2
-        ? [{ model: 4, building: 5, preference: 6 }]
-        : []),
-      { model: 3, building: 7, preference: 7 },
-    ]
-      .map(candidate => ({
-        ...candidate,
-        target: computerTrainingBuilding(w, candidate.building, tribe),
+    eligible = missionTrainingSchools(w.outcome.level, tribe)
+      .map(building => ({
+        building,
+        model: rules.buildingTrainedModel[building],
+        target: computerTrainingBuilding(w, building, tribe),
       }))
       .filter(
         candidate =>
           candidate.target &&
-          Math.trunc((w.ai.attributes[candidate.preference] * population) / 100) >
+          Math.trunc((w.ai.attributes[schoolPreference[candidate.building]] * population) / 100) >
             campaignPersonCount(w, tribe, candidate.model)
       )
   if (!eligible.length) return false
@@ -1363,11 +1380,12 @@ function stepComputerConstruction(w: World, tribe: number, index: number) {
   }
 }
 
-export function computerMarkerOrderCount(
+function scanComputerMarkerOrders(
   w: World,
   tribe: number,
   marker: number,
-  secondary: number
+  secondary: number,
+  visit?: (u: Unit, p: LivePerson) => void
 ) {
   const level = missionData(w.outcome.level).level
   const team = campaignTeam(w, tribe),
@@ -1392,10 +1410,55 @@ export function computerMarkerOrderCount(
       flags & 0x800
         ? matches(position, primary)
         : flags & 1 && (matches(position, primary) || matches(position, alternate))
-    )
+    ) {
       count++
+      visit?.(u, p)
+    }
   }
   return count
+}
+
+export function computerMarkerOrderCount(
+  w: World,
+  tribe: number,
+  marker: number,
+  secondary: number
+) {
+  return scanComputerMarkerOrders(w, tribe, marker, secondary)
+}
+
+// 0x492090 / 0x4f3720: marker-entry arguments identify guards, not entries to erase.
+export function recallComputerMarkerGuards(w: World, tribe: number, indices: number[]) {
+  const team = campaignTeam(w, tribe)
+  if (team === 'wild') throw new RangeError('Invalid computer tribe')
+  // 0x4f6020: a chosen construction base overrides the stored tribe origin.
+  const origin = nativePosition(w, campaignPosition(w, team)),
+    cell = w.ai.constructionBase ?? ((origin.x >>> 8) & 254) | (origin.y & 0xfe00),
+    point = { x: (cell & 254) << 8, y: cell & 0xfe00 }
+  for (const index of indices) {
+    if (index === -1) continue
+    const entry = w.ai.markerEntries[index]
+    if (!entry) throw new RangeError('Invalid computer marker entry')
+    if (entry.marker === -1) continue
+    scanComputerMarkerOrders(w, tribe, entry.marker, entry.secondary, (u, p) => {
+      // 0x43b2a0 allocates before touching the guard, then replaces all orders.
+      const id = allocatePersonOrder(w.buildingOrders)
+      if (!id) return
+      prepareMovementOrder(w.buildingOrders.records[id], point, 0, w.land, buildingId =>
+        buildingOutsidePoint(buildingPose(w.buildings.find(b => b.id === buildingId)!))
+      )
+      p.flags2 = (p.flags2 | 0x10) >>> 0
+      p.commandCursor = 0
+      const effects = orderEffects(w)
+      for (let slot = 0; slot < 8; slot++)
+        if (p.commands[slot]) removePersonOrder(w.buildingOrders, p, slot, effects)
+      if (p.immediateCommand) removePersonOrder(w.buildingOrders, p, -1, effects)
+      p.flags2 = (p.flags2 & ~0x8000000) >>> 0
+      p.flags3 = (p.flags3 & ~0x200) >>> 0
+      attachPersonOrder(w.buildingOrders, p, id, 0, effects)
+      adoptLiveOrders(w, u, p)
+    })
+  }
 }
 
 function allocateComputerSpell(w: World, u: Unit, model: number, cell: number) {
@@ -1480,21 +1543,23 @@ function castAttackMarkerSpell(w: World, tribe: number, task: ComputerTask, home
   return 'finished' as const
 }
 
-function castAttackTaskSpell(w: World, tribe: number, index: number) {
-  const task = w.ai.tasks[index],
-    models = task.spells ?? [],
-    team = campaignTeam(w, tribe),
-    shaman = w.units.find(
-      u => u.team === team && isShaman(u) && u.hp > 0 && task.members.includes(u.id)
-    )
-  if (!shaman) return null
-  // 0x4d152a..153b admits the Shaman assigned to this task. Phase 21
-  // uses the tribe pointer separately, without this membership test.
-  const owner = registeredAttackPerson(w, shaman)
-  if (!owner || owner.computerAssignment !== index + 1) return null
+function castAttackTaskSpell(
+  w: World,
+  tribe: number,
+  task: ComputerTask,
+  home: number,
+  shaman: Unit,
+  owner: LivePerson
+) {
+  const combat = task.phase === 16,
+    position = nativePosition(w, shaman),
+    shamanCell = ((position.x >>> 8) & 254) | (position.y & 0xfe00)
+  // 0x4ce8c0..93e approaches the entry cell before checking the slots.
+  if (combat && rules.personStateFlags[owner.state] & 8 && !cellsNear(task.target, shamanCell, 5))
+    returnLivePerson(w, shaman, { x: (task.target & 254) << 8, y: task.target & 0xfe00 }, owner)
   // 0x4d1549 precedes casting. beginCast can replace combat state with 22
   // before the settlement pass visits this member again.
-  if (forcesAttackTimeout(owner)) task.elapsed = 1801
+  if (!combat && forcesAttackTimeout(owner)) task.elapsed = 1801
   const person = combatPerson(shaman),
     casting = w.castingTribes[tribe],
     caster = {
@@ -1506,34 +1571,48 @@ function castAttackTaskSpell(w: World, tribe: number, index: number) {
     }
   if (shaman.casting) caster.flags4 |= 0x400
   let model = 0
-  for (const candidate of models) {
+  for (const candidate of task.spells ?? []) {
     if (!candidate || candidate === 6 || candidate === 19) continue
     if (computerSpellAllowed(casting, w.ai.flags, w.manaWorld.gameFlags, candidate)) {
       model = candidate
       break
     }
   }
-  if (!model || !canShamanCast(casting, caster.playerType, caster)) return null
+  if (!model) {
+    // 0x4cea71: no permitted spell at entry. Allocate before replacing
+    // the queue, then release the Shaman even if the order pool was full.
+    if (combat) {
+      returnLivePerson(w, shaman, { x: (home & 254) << 8, y: home & 0xfe00 }, owner)
+      // +7f bit zero was already clear on entry. Preserve unknown bytes.
+      owner.computerAssignment = 0
+      owner.flags3 = (owner.flags3 & ~0x2000) >>> 0
+      task.members = task.members.filter(id => id !== shaman.id)
+    }
+    return null
+  }
   const stock = w.manaWorld.spells[tribe],
     payment = spellPaymentType(w.manaWorld.gameFlags, casting.flags, stock, model)
-  if (payment !== 3 && w.manaTribes[tribe].mana < rules.spellCharging[model].cost) return null
+  // 0x4ce98f consumes an unaffordable slot before readiness and cadence.
+  // Staging retains it for a later visit.
+  if (payment !== 3 && w.manaTribes[tribe].mana < rules.spellCharging[model].cost)
+    return combat ? model : null
+  if (!canShamanCast(casting, caster.playerType, caster)) return null
   // 0x4d164c checks the incremented visit count before range and targeting.
   if ((task.attackVisits ?? 0) & 3) return null
-  const position = nativePosition(w, shaman),
-    shamanCell = ((position.x >>> 8) & 254) | (position.y & 0xfe00),
-    center = person.state === 25 || person.state === 29 ? shamanCell : task.target & 65535
-  if (
-    !computerSpellInRange(
-      w.manaWorld.gameFlags,
-      casting.flags,
-      { ...caster, x: person.x, y: person.y },
-      center,
-      model
-    )
-  )
+  const center = person.state === 25 || person.state === 29 ? shamanCell : task.target & 65535
+  if (!computerSpellInRange(w.manaWorld.gameFlags, casting.flags, caster, center, model))
     return null
   const target = chooseSpellTarget(computerSpellWorld(w, tribe), model, center, null)
   if (!target.accepted) return null
+  // 0x4cea39 checks the chosen cell again. A miss redirects the raid
+  // without spending the spell or clearing its slot.
+  if (
+    combat &&
+    !computerSpellInRange(w.manaWorld.gameFlags, casting.flags, caster, target.cell, model)
+  ) {
+    task.target = target.cell
+    return null
+  }
   allocateComputerSpell(w, shaman, model, target.cell)
   return model
 }
@@ -2325,6 +2404,7 @@ export function stepComputerTasks(w: World, tribe: number) {
   const matakTimber = w.outcome.level === 9 && tribe === 2 && !!w.ai.timberSearch
   const housing = matakTimber || (w.outcome.level === 1 && tribe === 1)
   const earlyResponse = matakTimber || (w.outcome.level >= 1 && w.outcome.level <= 3)
+  const convertTask = usesComputerConvertTask(w.outcome.level, tribe)
   if (earlyResponse) {
     //0x461f90 invalidates targets even when another task gets this turn's visit.
     for (const task of w.ai.tasks) {
@@ -2371,14 +2451,14 @@ export function stepComputerTasks(w: World, tribe: number) {
   }
   if (phase === 'produce') {
     const redWorkshop = w.outcome.level === 19 && tribe === 1
-    if (earlyResponse || redWorkshop || (w.outcome.level === 7 && tribe === 2)) {
+    if (earlyResponse || convertTask || redWorkshop || (w.outcome.level === 7 && tribe === 2)) {
       produceComputerTasks(
         w.ai,
         (id, slot) => {
           if (id === 10 && w.outcome.level === 3 && tribe === 2)
             return requestConvertedReturn(w, tribe, slot)
           if (id === 1) return produceMissionBuilding(w, tribe)
-          if (id === 0 && w.outcome.level === 3)
+          if (id === 0 && convertTask)
             return requestConvertTask(
               w.ai,
               w.ai.states,
@@ -2446,7 +2526,7 @@ export function stepComputerTasks(w: World, tribe: number) {
     }
     if (w.outcome.level === 3 && tribe === 2 && task.type === 5)
       return stepConvertedReturn(w, tribe, index)
-    if (w.outcome.level === 3 && task.type === 2) {
+    if (convertTask && task.type === 2) {
       stepComputerConvert(w, tribe, index)
       return
     }
@@ -2700,7 +2780,8 @@ export function stepComputerTasks(w: World, tribe: number) {
     if (task.type === 20) {
       let selection: ReturnType<typeof computerSelectionWorld> | undefined,
         loadedOrigin: number | undefined
-      const recruiting = task.phase === 3
+      const recruiting = task.phase === 3,
+        combat = task.phase === 16 && task.attackVisits !== undefined
       if (w.ai.constructionBase === undefined && [1, 2, 3, 4, 5, 6, 7].includes(w.outcome.level)) {
         const team = campaignTeam(w, tribe)
         if (team === 'wild') throw new Error('Invalid computer staging tribe')
@@ -2721,6 +2802,20 @@ export function stepComputerTasks(w: World, tribe: number) {
             : shamanPosition
               ? ((shamanPosition.x >>> 8) & 254) | (shamanPosition.y & 0xfe00)
               : 0),
+        // 0x4d152a and 0x4ce32d need the registered member of this
+        // task. Phase 21 uses the tribal Shaman independently.
+        owner =
+          (combat || task.phase === 6) && task.spells && shaman && task.members.includes(shaman.id)
+            ? registeredAttackPerson(w, shaman)
+            : undefined,
+        caster =
+          shaman &&
+          owner &&
+          owner.computerAssignment === index + 1 &&
+          (!combat || (!(owner.flags2 & 1) && !((shaman.nativeFlags7f ?? 0) & 1)))
+            ? { shaman, owner }
+            : undefined,
+        combatCaster = combat ? caster?.shaman : undefined,
         actions = stepAttackTask(w.ai, index, {
           staging,
           ready: () => computerAttackUnits(w, index).every(computerAttackReady),
@@ -2728,7 +2823,7 @@ export function stepComputerTasks(w: World, tribe: number) {
           // Native 0x4f5950 collects targets independently of member commands;
           // mixed raids legitimately retain Preacher17 alongside Warrior19.
           targetsRemain: target => computerAttackTargetsRemain(w, tribe, target),
-          attackOrdersCurrent: target => computerAttackHasOrder(w, index, 19, target),
+          attackOrdersCurrent: target => computerAttackHasOrder(w, index, 19, target, combatCaster),
           random: () => random(w),
           entity: id => campaignAttackEntity(w, id),
           tracking: id => computerAttackHasOrder(w, index, 28, id),
@@ -2747,7 +2842,9 @@ export function stepComputerTasks(w: World, tribe: number) {
             return shaman.id
           },
           markerSpell: () => castAttackMarkerSpell(w, tribe, task, staging),
-          taskSpell: () => castAttackTaskSpell(w, tribe, index),
+          taskSpell: caster
+            ? () => castAttackTaskSpell(w, tribe, task, staging, caster.shaman, caster.owner)
+            : undefined,
           select: (model, count, destination) => {
             let recruitmentOrigin = destination
             if (w.outcome.level === 3) {
@@ -2810,7 +2907,7 @@ export function stepComputerTasks(w: World, tribe: number) {
           }
           if (action.kind === 'attack') {
             const preachers = units.filter(unit => unit.kind === 'preacher'),
-              attackers = units.filter(unit => unit.kind !== 'preacher')
+              attackers = units.filter(unit => unit.kind !== 'preacher' && unit !== combatCaster)
             Object.assign(order, { model: 19, a: action.target, b: 0x0808 })
             if (attackers.length) appendLiveOrders(w, attackers, order, action.replace)
             for (const preacher of preachers) {
@@ -2823,6 +2920,17 @@ export function stepComputerTasks(w: World, tribe: number) {
               appendLiveOrders(w, [preacher], sermon, action.replace)
             }
             continue
+          }
+          // 0x4cc2c9 queues the retreat without restarting a Shaman who
+          // just began casting. Unlike the empty selector, it keeps +af.
+          if (combat && shaman) {
+            const member = units.indexOf(shaman),
+              owner = registeredAttackPerson(w, shaman)
+            if (member !== -1 && owner?.computerAssignment === index + 1) {
+              returnLivePerson(w, shaman, { x: (staging & 254) << 8, y: staging & 0xfe00 }, owner)
+              shaman.target = null
+              units.splice(member, 1)
+            }
           }
           writePersonOrder(order, 3, 0, action.target, 0)
           const issued = units.length ? appendLiveOrders(w, units, order, action.replace) : null
@@ -2849,7 +2957,7 @@ export function stepComputerTasks(w: World, tribe: number) {
     let selection: ReturnType<typeof computerSelectionWorld> | undefined
     const actions = stepTrainingTask(w.ai, index, target, {
       tribe,
-      preference: w.ai.attributes[trainedModel === 4 ? 6 : 7],
+      preference: w.ai.attributes[(target && schoolPreference[target.model]) ?? 7],
       population: campaignPersonCount(w, tribe),
       trained: campaignPersonCount(w, tribe, trainedModel),
       committed: target ? committedTraining(w, index, target.model, tribe) : 0,
@@ -3010,7 +3118,7 @@ export function stepComputerSpells(w: World, tribe = campaignTribe(w)) {
     gameFlags: w.manaWorld.gameFlags,
     aiFlags: w.ai.flags,
     aiStates: w.ai.states,
-    nativeConvertTask: w.outcome.level === 3,
+    nativeConvertTask: usesComputerConvertTask(w.outcome.level, tribe),
     coordinateTarget: w.ai.coordinateLatch,
     blastFrequency: w.ai.attributes[32],
     stock: w.manaWorld.spells[tribe],

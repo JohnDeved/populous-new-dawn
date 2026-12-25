@@ -389,7 +389,7 @@ export default async function mission22Clearance({ page, context, url, output })
       '6619354d44926ca7f242f152581cedb187aef4aba5245ea6428280101bf2bd56'
     )
   }
-  await button('buildings B').click()
+  await button('buildings').click()
   await clickAt('place', { x: -19.5, z: -32.5 }, null, { id: 'hut', name: 'Hut, 3 wood' })
   const hut = await page.evaluate(async () => {
     const { buildingFootprintCells, buildingPose } = await import('/app/building-shapes.ts')

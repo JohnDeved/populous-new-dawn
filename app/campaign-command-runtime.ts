@@ -17,6 +17,7 @@ import {
   computerTrainingBuilding,
   requestComputerPreacher,
   returnComputerGuards,
+  recallComputerMarkerGuards,
 } from './computer-runtime.ts'
 import { availableTrainingPeople } from './computer-selection.ts'
 import {
@@ -125,6 +126,7 @@ export function campaignCommand(
       1082: 2,
       1091: 7,
       1092: 4,
+      1093: 4,
       1074: 1,
       1103: 0,
       1095: 2,
@@ -454,6 +456,10 @@ export function campaignCommand(
   }
   if (opcode === 1103) {
     returnComputerGuards(w, campaignTribe(w))
+    return
+  }
+  if (opcode === 1093) {
+    recallComputerMarkerGuards(w, campaignTribe(w), args.map(read))
     return
   }
   if (opcode === 1092) {
@@ -1181,6 +1187,7 @@ export function campaignRules(w: World) {
                                     1003,
                                     // Native timer-expiry gate, input lock, enemy Lightning task, and flyby.
                                     ...script.codes.slice(552, 622),
+                                    ...script.codes.slice(636, 678),
                                     // Native EVERY-15 Prison-exists query and timer cancellation.
                                     ...script.codes.slice(770, 789),
                                     ...script.codes.slice(795, 800),
@@ -1226,9 +1233,9 @@ export function campaignRules(w: World) {
     boundCampaignScript.codes = [12, 1003, ...script.codes.slice(655, 729), 1004, 1004, 1019]
   }
   if (w.outcome.level === 16 && tribe === 2) {
-    // Original Yellow EVERY255/offset127 and both population-gated Tower groups.
-    // Later patrol, guard and expansion siblings remain outside this projection.
-    boundCampaignScript.codes = [12, 1003, ...script.codes.slice(570, 613), 1004, 1004, 1019]
+    // Original Yellow EVERY255/offset127: Tower staffing then population-gated patrols.
+    // Later nearby-count, guard and expansion siblings remain outside this projection.
+    boundCampaignScript.codes = [12, 1003, ...script.codes.slice(570, 639), 1004, 1004, 1019]
   }
   if (w.outcome.level === 16 && tribe === 3) {
     boundCampaignScript.codes = [

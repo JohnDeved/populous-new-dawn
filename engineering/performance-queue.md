@@ -102,6 +102,33 @@ share no writable resources with that job. This does not recover the old queue o
 establish machine idleness; timing/performance claims remain blocked. Browser work
 also needs its reviewed same-invocation process guardian and private resources.
 
+### Collect orphaned test processes on Linux
+
+The detached-child and controller-crash tests deliberately leave children
+without their original parent. If the host's init process never collects their
+exits, recovery can still see an exited child and refuse to advance. For a
+local foreground run, an optional parent can collect those exits itself.
+
+```sh
+python3 -IB scripts/orchestration/test-subreaper.py -- \
+  node --test --test-concurrency=1 tests/performance-queue.test.mjs tests/performance-queue-protocol.test.mjs
+python3 -IB scripts/orchestration/test-subreaper.py -- pnpm run check
+```
+
+The parent verifies Linux child subreaper support before starting the command.
+It preserves arguments, standard streams and the direct command's exit or signal.
+It forwards HUP, INT and TERM to the live direct child only. An interruption
+still fails the run if the command exits successfully. The parent waits for all
+its adopted children, including detached ones. A later exit cannot replace a
+command failure.
+
+Use this only for foreground commands expected to finish with their descendants.
+A live child can keep the parent waiting. Keep external deadlines, supervision
+and queue checks in place. Completion gives no clearance to recover a lock or
+reuse another job's resources. Record the wrapper and its inputs with the command
+receipt and keep any earlier failure. To test the parent itself, run
+`python3 -IB tests/test-subreaper.test.py` on Linux.
+
 ### Same-invocation test-throughput comparisons
 
 For the bounded test-workflow comparison, predeclare the order within one foreground

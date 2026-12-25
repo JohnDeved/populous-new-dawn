@@ -94,9 +94,9 @@ The current browser integration consumes the linked spell-reward templates in au
 
 ## Distinction from Mission 5
 
-Mission 5's authored head index 97 clones a class 7/model 91 statue and class 7/model 88 remote marker. Those clones are inert in combat. The direct native activation boundary from that authored Mission 5 pair to class 1/model 8 remains unresolved, including its exact initial `+0x97`/parameter.
+The [Mission 5 paired probe](mission5-angel.md#linked-reward-from-a-supplied-blue-completion) traces head 97 from supplied completion. Class 7/model 91 creates the local Angel and class 7/model 88 moves the Shaman.
 
-Mission 14 instead awards ordinary model-13 spell stock, whose generic native chain is now directly demonstrated: delayed class 6/model 2 gift → class 11/model 13 cast → class 8/model 1 projectile → class 7/model 19 effect → class 7/model 72 presentation → class 1/model 8 Angel. Mission 5's unresolved authored activation must not be used to block or redefine this ordinary casting path.
+Mission 14 awards ordinary model-13 spell stock. Its native chain runs from delayed class 6/model 2 gift → class 11/model 13 cast → class 8/model 1 projectile → class 7/model 19 effect → class 7/model 72 presentation → class 1/model 8 Angel.
 
 ## Native leaves and integration limits
 

@@ -87,7 +87,7 @@ export default async function ({ page, signal, output, receipt }) {
     assert.ok(start.selected.length)
     await input.view({ x, z })
     await sample('view')
-    await button('buildings B').click()
+    await button('buildings').click()
     await button(name).click()
     await input.settle()
     await sample('mode')

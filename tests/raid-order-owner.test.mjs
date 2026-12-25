@@ -22,12 +22,13 @@ const localSource = [
   declaration(runtime, 'computerAttackUnits'),
   declaration(runtime, 'registeredAttackPerson'),
   declaration(runtime, 'computerAttackHasOrder'),
+  declaration(runtime, 'usesComputerConvertTask'),
   declaration(runtime, 'stepComputerTasks'),
   declaration(orders, 'currentPersonOrder'),
 ].join('\n')
 const ready = runtime.match(/const computerAttackReady = [\s\S]*?(?=\nconst unsignedAttackField)/)?.[0]
 assert.ok(ready, 'actual readiness declaration is present')
-assert.match(localSource, /attackOrdersCurrent: target => computerAttackHasOrder\(w, index, 19, target\)/)
+assert.match(localSource, /attackOrdersCurrent: target => computerAttackHasOrder\(w, index, 19, target, combatCaster\)/)
 assert.match(localSource, /tracking: id => computerAttackHasOrder\(w, index, 28, id\)/)
 
 function bindings() {
