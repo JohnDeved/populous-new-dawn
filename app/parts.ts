@@ -75,7 +75,7 @@ export interface Picture extends Part {
   /** Place of a point of the map on the screen, in units, or nothing if it is behind. */
   project(x: number, y: number, height: number): { x: number; y: number } | undefined
   /** What is at this place of the screen, in units. */
-  pick(x: number, y: number): Omit<Pointed, 'onPanel'>
+  pick(x: number, y: number): Pointed
   /** For the sound: triangles in the near half of the picture, and who is in view. */
   readonly heard: Heard
   /** Where the round map belongs, in units. The control panel sets it. */
