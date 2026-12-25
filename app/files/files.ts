@@ -3,8 +3,9 @@ import type { Files } from '../parts.ts'
 /** index.json of the packs, written by tools/pack.ts. */
 export interface PackIndex {
   packs: Record<string, { file: string; files: Record<string, [start: number, length: number]> }>
-  /** The packs that a mission needs besides `core`. */
+  /** The packs that a mission needs besides `core`, and those with its sounds. */
   missions: Record<number, string[]>
+  sounds: Record<number, string[]>
 }
 
 /**
@@ -50,10 +51,10 @@ export function createFiles(fetched: (name: string) => Promise<Response>): Files
 
   return {
     async load(...names) {
-      const { missions } = await readIndex()
+      const { missions, sounds } = await readIndex()
       const packs = names.flatMap(name => {
-        const mission = name.match(/^mission (\d+)$/)?.[1]
-        return mission ? (missions[Number(mission)] ?? [name]) : [name]
+        const [, kind, mission] = name.match(/^(mission|sounds) (\d+)$/) ?? []
+        return (kind === 'sounds' ? sounds : missions)[Number(mission)] ?? [name]
       })
       await Promise.all(packs.map(load))
     },
