@@ -147,8 +147,24 @@ class Picture:
             source, rounded = struct.unpack('<2I', self.o.read(cpu.reg_read(UC_X86_REG_ESP) + 4, 8))
             if self.o.u32(source + 32) >= 24:
                 self.display.keep_colours(source, rounded)
+
+        def row(cpu, at, *_):
+            """A row of the water or of a model's tile. Bytes with opacity get their colour from a table."""
+            stack = cpu.reg_read(UC_X86_REG_ESP)
+            back, source, out, layout, palette, count, *more = struct.unpack('<8I', self.o.read(stack, 32))
+            data = np.frombuffer(self.o.read(source, count), np.uint8).astype(np.uint16)
+            opacity, empty = np.where(data == more[0], 0, 15), True
+            palette = self.o.read(palette, 1024)
+            if at == FUNCTION['convert_al_texture_row']:
+                opacity, data = data & 15, [self.o.u8(more[0] + 256 * (int(v) | 15)) if v & 15 else 0 for v in data]
+                empty = max(palette[:3]) < 16  # else the clear parts have the colour 0 of the palette
+            kind = '4444' if self.o.u32(layout + 0x18) else '565'
+            self.display.write_numbers(out, kind, data, opacity, palette, empty)
+            cpu.reg_write(UC_X86_REG_ESP, stack + 4)
+            cpu.reg_write(UC_X86_REG_EIP, back)
         for at, hook in ((FUNCTION['copy_palette_2'], at_entry), (0x42FE6C, simple_table), (0x476906, sprite_tables),
-                         (0x4306C4, sky)):
+                         (0x4306C4, sky), (FUNCTION['convert_texture_row'], row),
+                         (FUNCTION['convert_al_texture_row'], row)):
             self.o.cpu.hook_add(UC_HOOK_CODE, hook, begin=at, end=at)
 
     def answer(self, function, value, pop=0, when=lambda: True):
@@ -692,7 +708,8 @@ def make_all(picture, folder, only):
 def write_index(folder):
     lines = ['# Pictures the original draws itself', '',
              'Made with `judge/picture.py`, which also explains the steps. Next to each `name.png` lies `name.json`,',
-             'the list of what was drawn. Original artwork: do not commit these files.', '',
+             'the list of what was drawn, `name.memory`, and for missions `name.world.png`, without the interface.',
+             'Original artwork: do not commit these files.', '',
              '| Picture | Shows | Steps |', '| --- | --- | --- |']
     lines += [f'| {name} | {text} | `{all_steps(name)}` |' for name, (_, _, text) in scenes().items()
               if (folder / f'{name}.png').exists()]

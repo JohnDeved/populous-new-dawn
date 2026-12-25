@@ -122,7 +122,7 @@ spell-lightning | m10 | cast 3 1 -1; wait effect 17; turns 1; frames 1 | Lightni
 spell-lightning-fire | spell-lightning | turns 8; frames 3 | Fire after a Lightning
 spell-tornado | m10 | cast 4 1 0; wait effect 20; turns 20; frames 3 | Tornado
 spell-tornado-late | spell-tornado | turns 110; frames 3 | Tornado has torn at the village
-spell-swarm | m10 | cast 5 1 0; wait effect 21; turns 25; frames 3 | Swarm
+spell-swarm | m10 | cast 5 1 0; wait effect 21; turns 5; frames 3 | Swarm
 spell-invisible | m10-near | cast 6 0 1; wait effect 13; turns 10; frames 3 | Invisibility on own people
 spell-hypnotise | m10 | goto person 3 1 256 3; cast 7; wait effect 16; turns 3; frames 3 | Hypnotise
 spell-firestorm | m10 | cast 8 0 0; wait effect 22; turns 40; frames 3 | Firestorm rains
@@ -131,7 +131,7 @@ spell-ghosts | m10 | cast 9 1 0; wait effect 12; turns 6; frames 3 | Ghost Army
 spell-erode | m10 | cast 10 2 0; wait effect 23; turns 60; frames 3 | Erode eats the land
 spell-erode-late | spell-erode | turns 120; frames 3 | Land after Erode
 spell-swamp | m10 | cast 11 2 -1; wait effect 18; turns 6; frames 3 | Swamp
-spell-bridge | m1 | cast 12 14 2; wait effect 24; turns 25; frames 3 | Land Bridge rises
+spell-bridge | m1 | cast 12 14 2; look 7718 52144 256; wait effect 24; turns 25; frames 3 | Land Bridge rises
 spell-bridge-late | spell-bridge | turns 80; frames 3 | Land Bridge stands
 spell-angel-beam | m10 | cast 13 2 -1; wait effect 72; turns 5; frames 3 | Beam of the Angel of Death
 spell-angel | spell-angel-beam | turns 30; frames 3 | Angel of Death
@@ -144,15 +144,15 @@ spell-volcano-late | spell-volcano-lava | turns 80; frames 3 | Volcano after the
 spell-convert | m17 | cast 17 1 -4; wait effect 73; turns 3; frames 3 | Convert on wild people
 spell-shield | m10-near | cast 19 0 1; wait effect 82; turns 10; frames 3 | Magical Shield on own people
 spell-bloodlust | m10-near | cast 20 0 1; wait effect 87; turns 10; frames 3 | Bloodlust on own people
-spell-teleport | m10 | cast 21 2 -1; wait effect 88; turns 2; frames 3 | Teleport
+spell-teleport | m10 | cast 21 2 -1; wait effect 88; turns 8; frames 3 | Teleport
 view-high-10 | m10 | key -; frames 40 | View preset high, with a village
 view-changes | m10 | key -; frames 3 | Half way to the view preset high
 view-changes-near | m10 | key =; frames 3 | Half way to the view preset near
 turned | m10 | set game_state.tribes[0].camera_angle 700; frames 3 | Village from another side
 turned-near | m10-near | set game_state.tribes[0].camera_angle 1300; frames 3 | View preset near, another side
 turned-high | view-high-10 | set game_state.tribes[0].camera_angle 1300; frames 3 | View preset high, another side
-globe-leaves | m10 | key enter; frames 5 | The view leaves for the globe
-globe-half | m10 | key enter; until draw_mode 2; frames 2 | The globe is closing
+globe-leaves | m10 | key enter; frames 1 | The view leaves for the globe
+globe-half | m10 | key enter; until draw_mode 2; frames 3 | The globe is closing
 globe-returns | world-view | key enter; frames 10 | Back from the globe to the ground
 m1-16 | m1 | detail 16; frames 2 | As m1, with the coarse land
 m5-16 | m5 | detail 16; frames 2 | As m5, with the coarse land
@@ -166,12 +166,14 @@ fight-big | m25 | create person 3 -1 -1 1 40; create person 3 -1 -2 0 40; create
 fight-big-near | fight-big | key =; frames 40 | Big fight, view preset near
 stage-1 | m10 | goto building 3; create effect 14; turns 2; frames 3 | A hut has lost its first stage: faces fly
 stage-2 | stage-1 | create effect 14; turns 12; frames 3 | A hut damaged twice more
-panel-wood | m1 | create scenery 11 2 -1; turns 2; goto scenery 11 1 256; click 370 250 right; frames 8 | Wood on the ground: info panel
+panel-wood | m1 | create scenery 11 2 -1; turns 2; goto scenery 11 1 256; click 370 232 right; frames 8 | Wood on the ground: info panel
 swamp | m1 | cast 11 2 -1; wait effect 18; turns 10; frames 3 | Swamp on open ground
 panel-swamp | swamp | goto effect 18 1 256; click 370 250 right; frames 8 | Swamp: info panel
 panel-prison | m15 | goto building 19 1 0 2; click 370 200 right; frames 8 | Prison: info panel
-panel-guard-cursor | m1 | key insert; point 25 447; frames 8; key mouse_left 2; point 300 300; frames 5 | Guard post in hand
-guard-post | guard-cursor | key mouse_left 2; frames 4; key mouse_right 2; frames 8 | Guard post with its info panel
+panel-vault | | mission 1; set tooltip_delay 2; intro; goto building 18 1 0 255; click 370 200 right; frames 8 | Vault of Knowledge: tooltip and info panel
+guard-cursor | m1 | key insert; point 25 447; frames 8; key mouse_left 2; point 300 300; frames 5 | Guard post in hand
+guard-post | guard-cursor | key mouse_left 2; frames 4; key mouse_right 2; frames 8 | Guard post with its fire
+panel-guard | guard-post | click 270 290 right; frames 8 | Guard post: info panel
 held-tab | m10 | point 17 105; press mouse_left; frames 3 | Tab Buildings held
 held-followers-tab | m10 | point 82 105; press mouse_left; frames 3 | Tab Followers held
 held-globe | m10 | point 16 130; press mouse_left; frames 3 | Globe button held
@@ -191,18 +193,22 @@ tooltip-reward | three-enemies | set tooltip_delay 2; point 33 230; frames 8 | T
 tooltip-scrolls | m10 | bits level_flags 0x40000; set tooltip_delay 2; point 370 280; frames 60 | Tooltip as one scrolling line
 build-crew | build-plan | point 600 100; turns 250; frames 3 | Braves level the ground for a hut
 build-site-2 | build-site | point 600 100; turns 50; frames 3 | Building under construction, next stage
-build-site-3 | build-site-2 | turns 60; frames 3 | Building under construction, last stage
-build-done | build-site-3 | turns 150; point 376 206; frames 8 | The new hut
+build-site-3 | build-site-2 | turns 25; frames 3 | Building under construction, a later stage
+build-leave | build-site-3 | turns 35; frames 3 | The hut is finished, its builders walk out
+build-done | build-leave | turns 150; point 376 206; frames 8 | The new hut
 boat-board | m10 | order 0x48 0 0; goto vehicle 1; click 372 245; turns 150; frames 3 | People board a boat
 boat-sails | boat-board | order 0x48 0 0; turns 2; look 0x3000 0x0400 0; frames 2; click 370 250; turns 60; goto vehicle 1; frames 3 | Boat at sea
 balloon | m22 | goto vehicle 3 1 0 2; key -; frames 40 | Balloon from above
 balloons | m10 | create vehicle 3 -2 5; create vehicle 4 2 6; create vehicle 2 9 6; turns 60; frames 3 | Balloons and a large boat behind the village
-tutorial | | mission 79; intro; point 600 100; frames 3 | The tutorial
-tutorial-mark | tutorial | set highlighted_button 5; frames 5 | Tutorial, glowing mark round a button
-vault | m1 | goto building 18 1 256 255; cast 21 1 -3; turns 40; click 47 130; click 370 200; point 600 100; turns 250; frames 3 | The Shaman prays at the Vault of Knowledge
+vault | | mission 1; set tooltip_delay 2; intro; goto building 18 1 256 255; cast 21 1 -3; turns 40; click 47 130; click 370 200; point 600 100; turns 250; frames 3 | The Shaman prays at the Vault of Knowledge
 vault-open | vault | turns 115; frames 8 | The Vault is open, the Shaman inside
 reward-building | vault-open | frames 45 | A building reward: sparkles, the icon breaks up
 reward-building-pieces | reward-building | frames 27 | A building reward in pieces
 reward-building-whole | reward-building-pieces | frames 36 | A building reward, joined and turning
 reward-building-lands | reward-building-whole | frames 34 | A building reward flies to its button in pieces, the button pulses
 won-found | reward-building-lands | frames 80; set game_state.tribes[0].flags 0x40000; turns 40; until draw_mode 0; frames 50; key space; frames 8 | Result with a found reward
+tutorial-box | | mission 79; set tooltip_delay 2; until message_box_state 2; key enter; frames 20; until message_box_state 2; frames 2 | Tutorial, message box over the world view
+tutorial | tutorial-box | key enter; frames 12; key enter; frames 60; point 600 100; frames 3 | Tutorial, on the ground: most of the control panel is off
+mark-tab | m10 | set highlighted_button 39; frames 5 | Glowing mark of the tutorial round the tab Buildings
+mark-spell | m10 | set highlighted_button 14; frames 9 | Glowing mark of the tutorial round a spell button
+mark-hut | hud-buildings | set highlighted_button 2; frames 9 | Glowing mark of the tutorial round the hut button
