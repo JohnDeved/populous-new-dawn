@@ -25,8 +25,7 @@ What to build in Three.js, how it stays equal to the original, and where modern 
 | Point numbers in faces | Count from **0**. Only "first face" and "first point" of a model count from 1 | [T] |
 | `skylens.dat` | **26 rows of 81 points, two i32 each** (not 52 rows of i16). Column c, row r: `x = -(c - 40) * a(r)`, `y = b(r)`, exact to 1. It is a flat cloud plane in perspective, so more columns for wide screens are a straight continuation | [T] |
 | Cloud layers | Opacity falls toward the horizon: `255 - 160 * y / horizon`. A sky of type 1 (one opaque layer) instead gets darker: `255 - 64 * y / horizon` [R] | [T] |
-| Sky pictures | Shrunk while loading, by averages: clouds from 512 to 128 x 128, the backdrop from 128 to **16 x 16**. Both are drawn with filtering, the backdrop clamped (render states and textures of the running original) | [T] |
-| Fine land | The program's first start chooses it on a fast computer (004c54e0, "Quick Defaults"), so our references have 32 texels per cell | [T] |
+| Cloud pictures | The 512 x 512 files are shrunk to 128 x 128 while loading. The backdrop is drawn **without** filtering, the clouds with | [T] |
 | Texture mapping | All vertices carry w = 1. So textures and light run **straight across the screen**, without perspective | [T] |
 | Which model faces are see-through | Modes 4, 7, 22, 32 are blended. Mode 6, the most common after 7, and mode 3 are **opaque**: their empty texels show the colour copied into them, or black | 6, 7 [T], rest [R] |
 | Large sprites | Pictures wider or higher than 64 are stored at **half size** (004608a0) and stretched again, so big glows look coarse. All pictures are first cut to their covered part | [T] with HFX 1289 |
@@ -140,7 +139,7 @@ Pass 3 and 4 together replace the original's sorting of leaves and fences. The t
 | --- | --- | --- |
 | `corners`: height and light now and one turn ago | 128 x 128, 4 floats | every turn (262 KB) |
 | `cells`: bits for diagonal, footprint, sea, "models follow the ground"; map height | 128 x 128, 4 floats | when cells change |
-| `land`: baked colours | 4096 x 4096 RGBA8, 32 texels per cell (64 MB); 2048 x 2048 with `tile=16` or as low quality | changed cells |
+| `land`: baked colours | 4096 x 4096 RGBA8, 32 texels per cell (64 MB); 2048 x 2048 in exact mode or as low quality | changed cells |
 | `water` | 256 x 256 RGBA8 | per level |
 
 Practically every device we target allows 4096. If not, use 16 texels per cell.
@@ -456,7 +455,7 @@ The developer menu's speed test shows: time of rules, picture CPU, picture GPU (
 | `NAME.json` | what was drawn, in order |
 | `NAME.memory` | the game's memory when drawing began. Our picture is made from it, so nothing needs to be equal by luck |
 
-Colours are full, also in the sky; the emulated card's 16-bit textures do not round them. Land has 32 texels per cell. Four scenes end in `-16` and have the coarse land.
+Colours are full: land, water, models, sprites, sky and lightning are not rounded by the emulated card's 16-bit textures. Land has 32 texels per cell. Four scenes end in `-16` and have the coarse land.
 
 **Options in the address of the page.** The picture reads them once, at its start. `?scene=NAME` shows a scene.
 
@@ -477,9 +476,9 @@ A pixel's difference is that of its worst colour, 0 to 255.
 
 | Area | The trial | Limit to start with |
 | --- | --- | --- |
-| Below the horizon (row 195 in the normal view): average difference | mission 5: 0.6, 22: 1.0, 10: 1.7, 1: 4.0 | 2.0 |
+| Below the horizon (row 195 in the normal view): average difference | mission 5: 0.6, 22: 1.0, 10: 1.7, 1: 4.0 | 2 |
 | Below the horizon: pixels off by more than 32 | 0.12, 0.16, 0.36, 1.61 % | 0.5 % |
-| Up to 45 rows above the horizon, mostly sky: average | 2.2, 9.3, 6.2, 7.5 | 10, then lower it when the sky is explained |
+| More than 45 rows above the horizon, mostly sky: average | 2.2, 9.3, 6.2, 7.5 | 3 |
 | WebGPU against WebGL2, below the horizon: pixels off by more than 32 | none | 0.1 % |
 
 The trial's numbers belong to its own four moments of 1998 colours; `look.ts` gives the same ones for them. The scene with 1.6 % is the one with large sparkles. For it, exact mode needs the halved sprites too. The exact way of halving is not known yet; the average of the covered texels came closest. The rest is edge pixels, chosen differently by another rasteriser, and the Shaman, whose picture is enlarged and filtered.

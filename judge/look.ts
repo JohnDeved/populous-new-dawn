@@ -28,7 +28,7 @@ const [WIDTH, HEIGHT] = [640, 480]
 /** The world's edge and hills rise a little above the horizon. The sky is measured above them. */
 const EDGE = 45
 /** Average difference of 255, and share of the pixels that are off by more than 32. */
-const LIMITS = { land: 2, far: 0.005, sky: 10, backends: 0.001 }
+const LIMITS = { land: 2, far: 0.005, sky: 3, backends: 0.001 }
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
