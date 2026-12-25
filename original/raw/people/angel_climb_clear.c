@@ -26,9 +26,9 @@ undefined1 angel_climb_clear(T_object *object,ushort param_2)
   PART(local_22,0,1) = (byte)uVar2;
   frame_20.local_20.x = (int)(byte)local_22;
   PART(local_22,1,1) = (byte)(uVar2 >> 8);
-  frame_20.local_20.y = (int)(char)PART(local_22,1,1);
+  frame_20.local_20.y = (int)(byte)PART(local_22,1,1);
   frame_20.local_c.x = (int)(byte)local_24;
-  frame_20.local_c.y = (int)(char)PART(local_24,1,1);
+  frame_20.local_c.y = (int)(byte)PART(local_24,1,1);
   initialize_path_line(&frame_20.local_20,&frame_20.local_c);
   while( true ) {
     if ((frame_20.local_c.x == frame_20.local_20.x) && (frame_20.local_c.y == frame_20.local_20.y)) {
