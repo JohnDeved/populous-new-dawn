@@ -14,6 +14,7 @@ void queue_cell_objects(T_cell *cell)
     T_object *shown = kind == 14 ? object_by_id[*(ushort *)&object->field_0x68] : object;
     if (kind != 3 && kind != 14 || !shown || shown->render_flags & 1) continue;
     shown->render_flags |= 1;
+    if (shown->render_flags & 8) morph_model(shown);
     draw_model(shown);
   }
 }
