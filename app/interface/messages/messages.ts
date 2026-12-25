@@ -1,8 +1,8 @@
 import type { Game, Pointed } from '../../../game/game.ts'
 import type { Places } from '../../../game/places.ts'
 import type { Layout, Screen } from '../../parts.ts'
-import { HEIGHT } from '../../screen.ts'
-import { aside, isInBox, messageBox, OPEN, OPENS } from './box.ts'
+import { HEIGHT, WIDTH } from '../../screen.ts'
+import { aside, isInBox, messageBox } from './box.ts'
 import { countdown, question, resultLine, status } from './lines.ts'
 import { inTabs, lower, messageTabs, tabAt } from './tabs.ts'
 import { tooltip } from './tooltip.ts'
@@ -49,8 +49,7 @@ export function placeInRules(
   const tab = tabAt(game, screen, x, y)
   if (tab) return { screen: { x, y: y - lower(game, screen, tab) } }
   if (isInBox(game, screen, x, y)) return { screen: { x: x - aside(screen), y } }
-  const { message_box_state: box } = game.globals
   const tall = Math.floor(screen.height) > HEIGHT
-  const near = box === OPEN || box === OPENS || (tall && inTabs(x))
-  return near ? { screen: { x, y: NOTHING } } : {}
+  const byAccident = isInBox(game, { ...screen, width: WIDTH }, x, y) || (tall && inTabs(x))
+  return byAccident ? { screen: { x, y: NOTHING } } : {}
 }
