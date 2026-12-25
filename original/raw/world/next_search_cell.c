@@ -6,98 +6,75 @@
 char next_search_cell(byte index,uint *x_out,uint *y_out)
 
 {
-  int iVar1;
-  byte bVar2;
-  byte bVar3;
-  uint uVar4;
-  int iVar5;
-  uint uVar6;
-  uint uVar7;
-  short sVar8;
-  char local_5;
-  uint local_4;
+  T_cell_search *search = &cell_search_ARRAY_0089290d[index];
+  short *step = (short *)&search->field_0x6;
+  short *entry = (short *)&search->field_0xa;
+  short *ring;  /* start of its cells in the table, number of cells */
+  int skipped;
+  uint x;
+  uint y;
+  char found;
 
-  uVar4 = (uint)index;
-  local_5 = '\x01';
-  uVar7 = local_4;
-  if (cell_search_ARRAY_0089290d[uVar4].type == 1) {
-    switch(cell_search_ARRAY_0089290d[uVar4].field_0x5) {
+  found = '\x01';
+  if (search->type == 1) {  /* square rings: radius 4, side 5, step 6 */
+    switch(search->field_0x5) {
     case 0:
-      local_4 = (int)*(short *)&cell_search_ARRAY_0089290d[uVar4].field_0x6 -
-                (uint)(byte)cell_search_ARRAY_0089290d[uVar4].field_0x4;
-      uVar7 = (uint)(byte)cell_search_ARRAY_0089290d[uVar4].field_0x4;
+      x = (int)*step - (uint)search->field_0x4;
+      y = (uint)search->field_0x4;
       break;
     case 1:
-      local_4 = (uint)(byte)cell_search_ARRAY_0089290d[uVar4].field_0x4;
-      uVar7 = local_4 - (int)*(short *)&cell_search_ARRAY_0089290d[uVar4].field_0x6;
+      x = (uint)search->field_0x4;
+      y = x - (int)*step;
       break;
     case 2:
-      local_4 = (uint)(byte)cell_search_ARRAY_0089290d[uVar4].field_0x4 -
-                (int)*(short *)&cell_search_ARRAY_0089290d[uVar4].field_0x6;
-      uVar7 = -(uint)(byte)cell_search_ARRAY_0089290d[uVar4].field_0x4;
+      x = (uint)search->field_0x4 - (int)*step;
+      y = -(uint)search->field_0x4;
       break;
     case 3:
-      local_4 = -(uint)(byte)cell_search_ARRAY_0089290d[uVar4].field_0x4;
-      uVar7 = (int)*(short *)&cell_search_ARRAY_0089290d[uVar4].field_0x6 -
-              (uint)(byte)cell_search_ARRAY_0089290d[uVar4].field_0x4;
+      x = -(uint)search->field_0x4;
+      y = (int)*step - (uint)search->field_0x4;
     }
-    sVar8 = *(short *)&cell_search_ARRAY_0089290d[uVar4].field_0x6 + 1;
-    *(short *)&cell_search_ARRAY_0089290d[uVar4].field_0x6 = sVar8;
-    if ((int)((uint)(byte)cell_search_ARRAY_0089290d[uVar4].field_0x4 * 2) <= (int)sVar8) {
-      *(undefined2 *)&cell_search_ARRAY_0089290d[uVar4].field_0x6 = 0;
-      bVar3 = cell_search_ARRAY_0089290d[uVar4].field_0x5 + 1;
-      cell_search_ARRAY_0089290d[uVar4].field_0x5 = bVar3;
-      if (3 < bVar3) {
-        cell_search_ARRAY_0089290d[uVar4].field_0x5 = 0;
-        bVar3 = cell_search_ARRAY_0089290d[uVar4].field_0x4 + 1;
-        cell_search_ARRAY_0089290d[uVar4].field_0x4 = bVar3;
-        if ((byte)cell_search_ARRAY_0089290d[uVar4].field_0x3 < bVar3) {
-          local_5 = '\0';
+    *step = *step + 1;
+    if ((int)((uint)search->field_0x4 * 2) <= (int)*step) {
+      *step = 0;
+      search->field_0x5 = search->field_0x5 + 1;
+      if (3 < search->field_0x5) {
+        search->field_0x5 = 0;
+        search->field_0x4 = search->field_0x4 + 1;
+        if (search->field_0x3 < search->field_0x4) {
+          found = '\0';
         }
       }
     }
   }
-  else if (cell_search_ARRAY_0089290d[uVar4].type == 2) {
-    uVar6 = (uint)(char)mwsearch_mem[*(short *)&cell_search_ARRAY_0089290d[uVar4].field_0xa + 0x80];
-    uVar7 = (uint)(char)mwsearch_mem[*(short *)&cell_search_ARRAY_0089290d[uVar4].field_0xa + 0x81];
-    bVar3 = cell_search_ARRAY_0089290d[uVar4].field_0x2;
-    sVar8 = *(short *)&cell_search_ARRAY_0089290d[uVar4].field_0x6 + 1;
-    *(short *)&cell_search_ARRAY_0089290d[uVar4].field_0x6 = sVar8;
-    local_4 = (uint)(byte)cell_search_ARRAY_0089290d[uVar4].field_0x2;
-    if (*(short *)(mwsearch_mem + local_4 * 4 + 2) < sVar8) {
-      bVar3 = cell_search_ARRAY_0089290d[uVar4].field_0x2 + 1;
-      cell_search_ARRAY_0089290d[uVar4].field_0x2 = bVar3;
-      if ((byte)cell_search_ARRAY_0089290d[uVar4].field_0x3 < bVar3) {
-        local_5 = '\0';
-        local_4 = uVar6;
+  else if (search->type == 2) {  /* rings of the table: ring 2, last ring 3, turn 4, end 8 */
+    x = (uint)(char)mwsearch_mem[*entry + 0x80];
+    y = (uint)(char)mwsearch_mem[*entry + 0x81];
+    ring = (short *)(mwsearch_mem + (uint)search->field_0x2 * 4);
+    *step = *step + 1;
+    if (ring[1] < *step) {
+      search->field_0x2 = search->field_0x2 + 1;
+      if (search->field_0x3 < search->field_0x2) {
+        found = '\0';
       }
       else {
-        *(undefined2 *)&cell_search_ARRAY_0089290d[uVar4].field_0x6 = 0;
-        iVar1 = (uint)bVar3 * 4;
-        *(short *)&cell_search_ARRAY_0089290d[uVar4].field_0x8 =
-             *(short *)(mwsearch_mem + (uint)bVar3 * 4 + 2) * 2 + *(short *)(mwsearch_mem + iVar1);
-        iVar5 = (int)*(short *)&cell_search_ARRAY_0089290d[uVar4].field_0x4 *
-                (int)*(short *)(mwsearch_mem + iVar1 + 2);
-        *(short *)&cell_search_ARRAY_0089290d[uVar4].field_0xa =
-             (short)((int)(iVar5 + (iVar5 >> 0x1f & 0x7ffU)) >> 0xb) * 2 +
-             *(short *)(mwsearch_mem + iVar1);
-        local_4 = uVar6;
+        *step = 0;
+        ring = (short *)(mwsearch_mem + (uint)search->field_0x2 * 4);
+        *(short *)&search->field_0x8 = ring[1] * 2 + ring[0];
+        skipped = (int)*(short *)&search->field_0x4 * (int)ring[1];
+        *entry = (short)((skipped + (skipped >> 0x1f & 0x7ffU)) >> 0xb) * 2 + ring[0];
       }
     }
     else {
-      sVar8 = *(short *)&cell_search_ARRAY_0089290d[uVar4].field_0xa + 2;
-      *(short *)&cell_search_ARRAY_0089290d[uVar4].field_0xa = sVar8;
-      local_4 = uVar6;
-      if (*(short *)&cell_search_ARRAY_0089290d[uVar4].field_0x8 <= sVar8) {
-        bVar2 = (mwsearch_mem + (uint)bVar3 * 4)[1];
-        cell_search_ARRAY_0089290d[uVar4].field_0xa = (mwsearch_mem + (uint)bVar3 * 4)[0];
-        cell_search_ARRAY_0089290d[uVar4].field_0xb = bVar2;
+      *entry = *entry + 2;
+      if (*(short *)&search->field_0x8 <= *entry) {
+        *entry = ring[0];
       }
     }
   }
-  if (local_5 != '\0') {
-    *x_out = local_4;
-    *y_out = uVar7;
+  if (found != '\0') {
+    *x_out = x;
+    *y_out = y;
   }
-  return local_5;
+  return found;
 }
