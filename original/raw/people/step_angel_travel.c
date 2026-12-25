@@ -17,7 +17,7 @@ byte step_angel_travel(T_person *person)
   uint uVar7;
   int iVar8;
   undefined1 local_29;
-  struct __attribute__((packed)) { ushort local_28; ushort uStack_26; undefined2 local_24; undefined2 uStack_22; uint local_20; uint local_1c; uint local_18; uint local_14; int local_10; ushort local_c[2]; T_position local_8; char tail[2]; } frame_28;
+  struct __attribute__((packed)) { ushort local_28; ushort uStack_26; int local_24; uint local_20; uint local_1c; uint local_18; uint local_14; int local_10; ushort local_c[2]; T_position local_8; char tail[2]; } frame_28;
 
   local_29 = 0;
   if ((person->assignment & 0x10) != 0) {
@@ -37,10 +37,10 @@ byte step_angel_travel(T_person *person)
     frame_28.local_10 = 8;
     uVar7 = frame_28.local_14 - 0xe3;
     do {
-      measure_ground_ahead((T_object *)person,(ushort)(uVar7 & 0x7ff),(int *)&frame_28.local_24,frame_28.local_c);
-      if (CONCAT22(frame_28.uStack_22,frame_28.local_24) <= iVar8) {
+      measure_ground_ahead((T_object *)person,(ushort)(uVar7 & 0x7ff),&frame_28.local_24,frame_28.local_c);
+      if (frame_28.local_24 <= iVar8) {
         bVar1 = true;
-        if (CONCAT22(frame_28.uStack_22,frame_28.local_24) == iVar8) {
+        if (frame_28.local_24 == iVar8) {
           uVar5 = game_state.random * 0x24a1 + 0x24df;
           uVar4 = uVar5 >> 0xd;
           game_state.random = uVar4 | uVar5 * 0x80000;
@@ -48,13 +48,13 @@ byte step_angel_travel(T_person *person)
           frame_28.local_18 = game_state.random;
         }
         if (bVar1) {
-          iVar8 = CONCAT22(frame_28.uStack_22,frame_28.local_24);
+          iVar8 = frame_28.local_24;
           frame_28.local_28 = frame_28.local_c[0];
           frame_28.uStack_26 = frame_28.local_c[1];
         }
       }
-      if (iVar6 < CONCAT22(frame_28.uStack_22,frame_28.local_24)) {
-        iVar6 = CONCAT22(frame_28.uStack_22,frame_28.local_24);
+      if (iVar6 < frame_28.local_24) {
+        iVar6 = frame_28.local_24;
       }
       uVar7 = (uVar7 & 0x7ff) + 0x38;
       frame_28.local_10 = frame_28.local_10 + -1;
