@@ -5,6 +5,7 @@ import ts from 'typescript'
 import { createWorld } from '../app/world-initialization.ts'
 import { missionNumbers, tutorialLevel } from '../app/mission-data.ts'
 import * as campaign from '../app/world-selector-data.ts'
+import * as art from '../app/world-selector-art.ts'
 import { withStorage } from './support/profile-storage.mjs'
 import { evaluatePage, pageEffect, pageNode, pageSource } from './support/follower-nearby-page.mjs'
 
@@ -21,6 +22,7 @@ const renderSelector = evaluatePage(
   selectorFunction.getText(selectorSource).replace(/^export /, ''),
   {
     ...campaign,
+    ...art,
     useRef: current => ({ current }),
     useId: () => 'selector-profile',
     useLayoutEffect() {},

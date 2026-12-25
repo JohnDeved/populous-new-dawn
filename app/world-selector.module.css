@@ -42,8 +42,10 @@
 .selectedTitle p { margin: 0 0 12px; font-size: 14px; }
 .panel { position: absolute; width: calc(var(--panel-width) * 638 / 640); aspect-ratio: 638 / 61; bottom: 0; left: 50%; transform: translateX(-50%); }
 .panelArt { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
-.selector .panelGlyph { position: absolute; top: calc(var(--panel-width) * 10 / 640); width: calc(var(--panel-width) * 20 / 640); height: calc(var(--panel-width) * 44 / 640); min-height: 0; padding: 0; border: 0; background: transparent; }
-.panelGlyph img { position: absolute; left: calc(var(--panel-width) * 5 / 640); top: calc(var(--panel-width) * 16 / 640); width: calc(var(--panel-width) * 10 / 640); height: calc(var(--panel-width) * 12 / 640); image-rendering: pixelated; }
+.selector .panelGlyph { --pad-x: 5; --hit-y: 10; --hit-height: 44; position: absolute; left: calc(var(--panel-width) * (var(--x) - var(--pad-x)) / 640); top: calc(var(--panel-width) * var(--hit-y) / 640); width: calc(var(--panel-width) * (var(--width) + 2 * var(--pad-x)) / 640); height: calc(var(--panel-width) * var(--hit-height) / 640); min-height: 0; padding: 0; border: 0; background: transparent; }
+/* The branch stacks up to four worlds. Taller hit areas would cover neighbours. */
+.selector .branchGlyph { --pad-x: 0; --hit-y: var(--y); --hit-height: var(--height); }
+.panelGlyph img { position: absolute; left: calc(var(--panel-width) * var(--pad-x) / 640); top: calc(var(--panel-width) * (var(--y) - var(--hit-y)) / 640); width: calc(var(--panel-width) * var(--width) / 640); height: calc(var(--panel-width) * var(--height) / 640); image-rendering: pixelated; }
 .panelGlyph:active img { transform: translate(1px, 1px); }
 .selector .start { position: absolute; left: calc(576 / 638 * 100%); top: calc(11 / 61 * 100%); width: calc(37 / 638 * 100%); height: calc(37 / 61 * 100%); min-width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; }
 .start img { position: absolute; left: 0; top: 0; width: calc(var(--panel-width) * 37 / 640); height: calc(var(--panel-width) * 37 / 640); opacity: 0; image-rendering: pixelated; }

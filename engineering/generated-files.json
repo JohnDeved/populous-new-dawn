@@ -247,6 +247,24 @@
       "recording": "Only hash-verified TRAILER.TGQ. All 2425 decoded frames must equal the both-axis expanded source; retain conversion identity and audio decoder limitations. Split only the verified lossless WebM into four exact byte parts, verify reassembly, and copy the emitted manifest unchanged. Do not put the intact 80054836-byte file into static assets. Worker/browser acceptance remains required. Never regenerate BLOGO or other assets."
     },
     {
+      "id": "world-selector-manifest",
+      "kind": "imported-assets",
+      "generator": { "executable": "python3", "args": ["scripts/import-world-selector-manifest.py", "<verified-game-root>"] },
+      "callers": ["scripts/import-world-selector-manifest.py", "app/world-selector-art.ts"],
+      "inputs": ["decomp/research/world-selector-manifest/sources.json", "scripts/import-world-selector-text.py", "scripts/check-static-world-selector.py", "scripts/check-static-mission18-sky.py", "scripts/import-original.py"],
+      "outputs": [{ "path": "app/original-world-selector.json", "type": "file", "tracked": true, "protected": true }],
+      "recording": "Validate every pinned source first. --check is read-only. Write a differing candidate to a new --output path for review."
+    },
+    {
+      "id": "world-selector-native-art",
+      "kind": "imported-assets",
+      "generator": { "executable": "python3", "args": ["scripts/import-world-selector-art.py", "<verified-game-root>"] },
+      "callers": ["scripts/import-world-selector-art.py", "app/world-selector-art.ts"],
+      "inputs": ["app/original-world-selector.json", "decomp/research/world-selector-manifest/sources.json", "scripts/import-world-selector-manifest.py", "scripts/import-world-selector-text.py", "scripts/import-original.py", "public/original/world-selector/panel/provenance.json", "public/original/world-selector/text/provenance.json"],
+      "outputs": [{ "path": "public/original/world-selector/native", "type": "directory", "tracked": true, "protected": true }],
+      "recording": "Re-derive the pinned manifest before emitting only missing selector PNGs. Reuse identical opening art unmodified. --check is read-only. Write a differing candidate to a new --output directory for review."
+    },
+    {
       "id": "startup-logo",
       "kind": "imported-assets",
       "generator": { "executable": "python3", "args": ["scripts/import-startup-logo.py", "<verified-game-root>", "<new-output-directory>"] },

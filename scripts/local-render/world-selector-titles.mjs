@@ -140,7 +140,8 @@ export default async function selectorTitles({ page, context, browser, url, outp
   await page.keyboard.press('Tab')
   assert.equal(await inspector.evaluate(node => node === document.activeElement), true)
   // Test native type-ahead without opening a platform menu in a headless browser.
-  await page.keyboard.type('Mission 1')
+  // The last space keeps the prefix from matching Missions 10-19 first.
+  await page.keyboard.type('Mission 1 ')
   await page.locator('[data-selector-label="Mission 1 : Available"]').waitFor({ timeout: 5000 })
   assert.equal(await inspector.inputValue(), '1')
   assert.equal(await button('Start Mission 1').isEnabled(), true)

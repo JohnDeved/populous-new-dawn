@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {readFileSync} from 'node:fs'
 import ts from 'typescript'
-import {selectorWorlds,selectorWorldPosition,openingMissionAvailable,openingRecommendedMission} from '../app/world-selector-data.ts'
+import {selectorWorlds,selectorWorldPosition,campaignMissionAvailable,campaignMissions,recommendedCampaignMission} from '../app/world-selector-data.ts'
 import * as campaign from '../app/world-selector-data.ts'
+import * as art from '../app/world-selector-art.ts'
 
 test('native selector body hierarchy retains all 25 worlds and first-three moons', () => {
   assert.equal(selectorWorlds.length,25)
@@ -20,16 +21,40 @@ test('native selector body hierarchy retains all 25 worlds and first-three moons
   assert.throws(()=>selectorWorldPosition(25),RangeError)
 })
 
-test('opening campaign availability reflects completion without hiding replay access', () => {
-  assert.deepEqual([1,2,3].map(n=>openingMissionAvailable(n,[])),[true,false,false])
-  assert.deepEqual([1,2,3].map(n=>openingMissionAvailable(n,[1])),[true,true,false])
-  assert.deepEqual([1,2,3].map(n=>openingMissionAvailable(n,[1,2])),[true,true,true])
-  assert.equal(openingMissionAvailable(3,[3]),true)
-  assert.equal(openingMissionAvailable(4,[1,2,3]),false)
-  assert.equal(openingRecommendedMission([]),1)
-  assert.equal(openingRecommendedMission([1]),2)
-  assert.equal(openingRecommendedMission([1,2]),3)
-  assert.equal(openingRecommendedMission([1,2,3]),3)
+const wins = last => Array.from({ length: last }, (_, i) => i + 1)
+const offered = completed =>
+  campaignMissions.filter(
+    mission => !completed.includes(mission) && campaignMissionAvailable(mission, completed)
+  )
+
+// Outcomes traced from 00412960 in decomp/research/native-campaign-progression.
+test('campaign wins unlock the original sequence, both branches and their joins', () => {
+  for (let last = 0; last < 15; last++) assert.deepEqual(offered(wins(last)), [last + 1])
+  for (const [extra, open] of [
+    [[], [16, 17, 18, 19]],
+    [[17], [16, 18, 19]],
+    [[16, 18], [17, 19]],
+    [[16, 17], [18, 19, 20]],
+    [[18, 19], [16, 17, 21]],
+    [[16, 17, 20], [18, 19]],
+    [[18, 19, 21], [16, 17]],
+    [[16, 17, 18, 19], [20, 21]],
+    [[16, 17, 18, 19, 21], [20]],
+  ]) {
+    const completed = [...wins(15), ...extra]
+    assert.deepEqual(offered(completed), open, `after 15 and ${extra}`)
+    assert.equal(recommendedCampaignMission(completed), open[0])
+  }
+  for (let last = 21; last < 25; last++) assert.deepEqual(offered(wins(last)), [last + 1])
+  assert.deepEqual(offered(wins(25)), [])
+  assert.equal(recommendedCampaignMission(wins(25)), 25)
+})
+
+test('completed worlds stay replayable, including direct-access wins', () => {
+  assert.ok(wins(25).every(mission => campaignMissionAvailable(mission, wins(25))))
+  assert.equal(campaignMissionAvailable(3, [3]), true)
+  assert.deepEqual(offered([3]), [1, 4])
+  for (const mission of [0, 26, 79]) assert.equal(campaignMissionAvailable(mission, [79]), false)
 })
 
 // Exercise the actual shipped selector's handlers and state. React/DOM focus are
@@ -42,7 +67,7 @@ const selectorFunction = selectorSource.statements.find(node =>
 const selectorCode = ts.transpileModule(selectorFunction.getText(selectorSource).replace(/^export /, ''), {
   compilerOptions: {target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React},
 }).outputText
-function selectorFixture(completed) {
+function selectorFixture(completed, missions = [1, 2, 3]) {
   const states = [], refs = [], buttons = new Map(), launches = []
   let hook = 0, refHook = 0, active, tree, effects = [], mounted = new Set()
   const root = {
@@ -55,7 +80,7 @@ function selectorFixture(completed) {
   const container = {current: root}
   const React = {createElement: (type, props, ...children) => ({type, props: props ?? {}, children})}
   const bindings = {
-    ...campaign, React, useId: () => 'selector-keyboard',
+    ...campaign, ...art, React, useId: () => 'selector-keyboard',
     useRef(initial) {
       const index = refHook++
       return refs[index] ??= index === 0 ? container : {current: initial}
@@ -81,7 +106,7 @@ function selectorFixture(completed) {
       })
       .join('')
   }
-  let voiceExample
+  let voiceExample, status
   function visit(node) {
     if (!node || typeof node !== 'object') return
     if (Array.isArray(node)) return node.forEach(visit)
@@ -100,6 +125,7 @@ function selectorFixture(completed) {
     if (node.type === 'p' && label(node).startsWith('Voice control')) {
       voiceExample = node.children.at(-1)?.props.text
     }
+    if (node.type === 'p' && node.props.role === 'status') status = label(node)
     if (node.type === 'button') {
       const name = node.props['aria-label'] ?? label(node)
       if (name) {
@@ -117,7 +143,7 @@ function selectorFixture(completed) {
   }
   function render() {
     hook = 0; refHook = 0; effects = []; mounted = new Set()
-    tree = component({missions: [1, 2, 3], completed, hasCheckpoint: false,
+    tree = component({missions, completed, hasCheckpoint: false,
       onStart: mission => launches.push(mission), onTutorial() {}, onLoad() {}, onBack() {}})
     visit(tree)
     if (active && !mounted.has(active)) active = undefined
@@ -131,6 +157,7 @@ function selectorFixture(completed) {
   render()
   return {
     launches,
+    get status() {return status},
     get voiceExample() {
       return voiceExample
     },
@@ -180,6 +207,32 @@ test('arrows search from the inspected world, skip locked worlds and wrap in eit
     assert.equal(f.selected, expected, 'activation does not return to the inspected locked world')
     assert.deepEqual(f.launches, [])
   }
+})
+
+test('the panel offers all 25 worlds and starts only available playable missions', () => {
+  const f = selectorFixture([...wins(15), 17], wins(23))
+  assert.equal(f.selected, 16)
+  f.click('Panel Mission 16')
+  f.key('ArrowRight')
+  f.key('ArrowRight')
+  assert.equal(f.focused, 'Panel Mission 18', 'branch worlds share ordinary arrow movement')
+  f.click('Panel Mission 19')
+  f.click('Start Mission 19')
+  assert.deepEqual(f.launches, [19])
+  f.click('Panel Mission 20')
+  f.focus('Start Mission 20')
+  assert.equal(f.focusProps.disabled, true)
+  assert.equal(f.status, 'Complete Mission 16 to continue.')
+  f.click('Panel Mission 22')
+  assert.equal(f.status, 'Complete Missions 20 and 21 to continue.')
+
+  const last = selectorFixture(wins(23), wins(23))
+  assert.equal(last.selected, 24)
+  last.focus('Start Mission 24')
+  assert.equal(last.focusProps.disabled, true)
+  assert.equal(last.status, 'Not playable in this version')
+  last.click('Panel Mission 25')
+  assert.equal(last.status, 'Complete Mission 24 to continue.')
 })
 
 test('repeated panel arrows stay synchronized while Start keeps its launch focus', () => {
