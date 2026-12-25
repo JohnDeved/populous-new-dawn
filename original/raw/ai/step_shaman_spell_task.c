@@ -27,7 +27,7 @@ void step_shaman_spell_task(T_tribe *param_1,int param_2)
   }
   else {
     cVar3 = spell_payment_type(task->target,(int)param_1->index);
-    if ((CONCAT31(extraout_var,cVar3) != 3) && (param_1->mana < spell_table[task->target].cost)) {
+    if (((uint)(byte)cVar3 != 3) && (param_1->mana < spell_table[task->target].cost)) {
       task->phase = 7;
     }
     switch(task->phase) {

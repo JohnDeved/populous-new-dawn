@@ -55,7 +55,7 @@ void refresh_scenery_shadow(T_object *object)
           cell = (T_cell *)(&game_state.cells[0].flags + uVar5);
           cell->flags = cell->flags | 0x10;
           bVar3 = calc_cell_shade(cell);
-          iVar6 = CONCAT31(extraout_var,bVar3);
+          iVar6 = (uint)(byte)bVar3;
           if (0xf < iVar6) {
             iVar6 = 0xf;
           }

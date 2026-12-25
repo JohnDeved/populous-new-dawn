@@ -200,7 +200,7 @@ LAB_004c5fc8:
     if (ppVar10 != (T_person *)0x0) {
       do {
         bVar2 = is_person_in_task((T_building *)ppVar10,param_2 + 1U);
-        if ((CONCAT31(extraout_var,bVar2) != 0) && ((ppVar10->flags2 & 1) == 0)) {
+        if (((uint)(byte)bVar2 != 0) && ((ppVar10->flags2 & 1) == 0)) {
           if ((task->elapsed != 0) && ((ppVar10->state == 0x19 || (ppVar10->state == 0x1d)))) {
             task->elapsed = 0;
             frame_64.local_54 = CONCAT31(((B3 *)((uint8_t *)&(frame_64.local_54) + 1))->v,(char)(ppVar10->x >> 8)) & 0xfffffffe;
@@ -211,7 +211,7 @@ LAB_004c5fc8:
             for (person = param_1->people; person != (T_person *)0x0;
                 person = (T_person *)person->next_in_list) {
               bVar2 = is_person_in_task((T_building *)person,param_2 + 1U);
-              if (CONCAT31(extraout_var_00,bVar2) != 0) {
+              if ((uint)(byte)bVar2 != 0) {
                 order_attack_area(person,*(ushort *)&task->field_0x10);
               }
             }
@@ -279,7 +279,7 @@ LAB_004c6554:
       if (ppVar10 != (T_person *)0x0) {
         do {
           bVar2 = is_person_in_task((T_building *)ppVar10,param_2 + 1);
-          if (CONCAT31(extraout_var_01,bVar2) != 0) {
+          if ((uint)(byte)bVar2 != 0) {
             order_walk_to(ppVar10,&frame_64.local_58);
           }
           ppVar10 = (T_person *)ppVar10->next_in_list;

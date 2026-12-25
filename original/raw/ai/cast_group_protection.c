@@ -36,7 +36,7 @@ void cast_group_protection(T_tribe *param_1,int param_2,undefined2 param_3)
     }
     else {
       cVar3 = spell_payment_type(iVar5,(int)param_1->index);
-      if ((CONCAT31(extraout_var,cVar3) == 3) || (spell_table[iVar5].cost <= param_1->mana)) {
+      if (((uint)(byte)cVar3 == 3) || (spell_table[iVar5].cost <= param_1->mana)) {
         iVar7 = cast_spell_on_own_people(param_1,iVar5);
         if (iVar7 == 0) {
           remove_attack_spell(param_2 + 0x1f,iVar5);
@@ -62,7 +62,7 @@ void cast_group_protection(T_tribe *param_1,int param_2,undefined2 param_3)
         bVar1 = true;
         cVar3 = spell_payment_type((uint)*(byte *)(param_2 + 0x1f + iVar5),(int)param_1->index);
         iVar6 = 0;
-        if (CONCAT31(extraout_var_00,cVar3) != 3) {
+        if ((uint)(byte)cVar3 != 3) {
           iVar6 = spell_table[*(byte *)(param_2 + 0x1f + iVar5)].cost;
         }
         if (iVar6 <= iVar7) {

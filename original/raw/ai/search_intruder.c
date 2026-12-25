@@ -26,7 +26,7 @@ int search_intruder(T_tribe *param_1,int param_2)
     bVar5 = *(byte *)(param_2 + 0x11);
     if (game_state.tribe_count <= bVar5) break;
     if (((int)param_1->index != (uint)bVar5) &&
-       (bVar5 = is_ally(param_1,bVar5), CONCAT31(extraout_var,bVar5) == 0)) {
+       (bVar5 = is_ally(param_1,bVar5), (uint)(byte)bVar5 == 0)) {
       if (*(char *)(param_2 + 0x10) == '\x01') {
         person = (T_person *)game_state.tribes[*(byte *)(param_2 + 0x11)].buildings;
       }

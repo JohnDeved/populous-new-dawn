@@ -254,7 +254,7 @@ void distribute_mana(T_tribe *tribe)
                  (iVar9 = spell_is_unpaused(iVar12,frame_28.local_18), iVar9 != 0)) {
                 frame_28.local_24 = spell_stock_cap(frame_28.local_18);
                 bVar6 = get_spell_stock(iVar12,frame_28.local_18);
-                iVar9 = CONCAT31(extraout_var,bVar6);
+                iVar9 = (uint)(byte)bVar6;
                 if (iVar9 < frame_28.local_24) {
                   *piVar15 = *piVar15 + iVar8;
                   tribe->mana_available = tribe->mana_available - iVar8;
@@ -267,7 +267,7 @@ void distribute_mana(T_tribe *tribe)
                     frame_28.local_1c = (T_spell_type *)0x1;
                     *piVar15 = *piVar15 - psVar16->cost;
                     bVar6 = get_spell_stock(iVar12,frame_28.local_18);
-                    iVar9 = CONCAT31(extraout_var_00,bVar6);
+                    iVar9 = (uint)(byte)bVar6;
                   } while (iVar9 < frame_28.local_24);
                 }
                 if ((frame_28.local_1c != (T_spell_type *)0x0) && (frame_28.local_24 <= iVar9)) {

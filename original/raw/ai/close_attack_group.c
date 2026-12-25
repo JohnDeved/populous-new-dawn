@@ -29,7 +29,7 @@ close_attack_group(T_tribe *tribe,int param_2,int param_3,int *param_4,uint *par
   if (ppVar7 != (T_person *)0x0) {
     do {
       bVar3 = is_person_in_task((T_building *)ppVar7,param_3 + 1);
-      if (CONCAT31(extraout_var,bVar3) != 0) {
+      if ((uint)(byte)bVar3 != 0) {
         bVar3 = (byte)(ppVar7->x >> 8);
         local_18 = -1;
         bVar2 = false;
@@ -83,7 +83,7 @@ LAB_004d19fc:
                     ppVar7 != (T_person *)0x0; ppVar7 = (T_person *)object_by_id[ppVar7->cell_next]) {
                   if (((ppVar7->class == 1) && (tribe->index == ppVar7->tribe)) &&
                      ((bVar3 = is_person_in_task((T_building *)ppVar7,param_3 + 1),
-                      CONCAT31(extraout_var_00,bVar3) != 0 &&
+                      (uint)(byte)bVar3 != 0 &&
                       ((person_state_types[ppVar7->state].flags & 8) != 0)))) {
                     order_walk_to(ppVar7,(uint *)&place_4.local_4);
                     break;

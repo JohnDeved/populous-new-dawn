@@ -76,10 +76,10 @@ void step_computer_spells(T_tribe *tribe)
          (iVar7 = computer_spell_allowed(frame_28.local_10,3), iVar7 != 0)))) &&
        (poVar8 = tribe_get_shaman(game_state.tribes + tribe->spell_target_tribe),
        poVar8 != (T_object *)0x0)) &&
-      ((bVar3 = is_ally(tribe,poVar8->tribe), CONCAT31(extraout_var,bVar3) == 0 &&
+      ((bVar3 = is_ally(tribe,poVar8->tribe), (uint)(byte)bVar3 == 0 &&
        ((poVar8->flags2 & 0x82007) == 0)))) &&
      (((poVar8->flags4 & 0x400) == 0 &&
-      ((cVar4 = spell_payment_type(3,(int)tribe->index), CONCAT31(extraout_var_00,cVar4) == 3 ||
+      ((cVar4 = spell_payment_type(3,(int)tribe->index), (uint)(byte)cVar4 == 3 ||
        (spell_table[3].cost <= tribe->mana)))))) {
     frame_28.local_14 = CONCAT31(((B3 *)((uint8_t *)&(frame_28.local_14) + 1))->v,(char)(poVar8->x >> 8)) & 0xfffffffe;
     frame_28.local_14 = CONCAT22(PART(frame_28.local_14,2,2),CONCAT11((char)(poVar8->y >> 8),(undefined1)frame_28.local_14)) &
@@ -98,7 +98,7 @@ void step_computer_spells(T_tribe *tribe)
       (iVar7 = can_shaman_cast(frame_28.local_10), iVar7 != 0)) &&
      ((((frame_28.local_14 * 4 - 1 & (int)tribe->index + frame_28.local_14 * 2 + game_state.turn) == 0 &&
        (iVar7 = computer_spell_allowed(frame_28.local_10,3), iVar7 != 0)) &&
-      ((cVar4 = spell_payment_type(3,(int)tribe->index), CONCAT31(extraout_var_01,cVar4) == 3 ||
+      ((cVar4 = spell_payment_type(3,(int)tribe->index), (uint)(byte)cVar4 == 3 ||
        (spell_table[3].cost <= tribe->mana)))))) {
     for (object = game_state.tribes[tribe->spell_target_tribe].buildings; object != (T_building *)0x0;
         object = (T_building *)object->next_in_list) {
@@ -164,7 +164,7 @@ void step_computer_spells(T_tribe *tribe)
         while ((person != (T_person *)0x0 && (bVar1))) {
           if (((person->class == 1) &&
               (((person->model != 1 && (tribe->index != person->tribe)) &&
-               (bVar3 = is_ally(tribe,person->tribe), CONCAT31(extraout_var_02,bVar3) == 0)))) &&
+               (bVar3 = is_ally(tribe,person->tribe), (uint)(byte)bVar3 == 0)))) &&
              (((person->flags4 & 0x1000) == 0 &&
               (iVar7 = spy_shows_tribe(person,(int)tribe->index), iVar7 == 0)))) {
             frame_28.local_18 = frame_28.uStack_16;
@@ -200,7 +200,7 @@ void step_computer_spells(T_tribe *tribe)
               iVar7 = can_shaman_cast(frame_28.local_10);
               if (iVar7 != 0) {
                 cVar4 = spell_payment_type(2,(int)tribe->index);
-                if (((CONCAT31(extraout_var_03,cVar4) != 0) && (spell_table[2].cost <= tribe->mana))
+                if ((((uint)(byte)cVar4 != 0) && (spell_table[2].cost <= tribe->mana))
                    && (iVar7 = computer_spell_allowed(frame_28.local_10,2), iVar7 != 0)) {
                   bVar3 = (byte)(person->x >> 8);
                   frame_28.local_24 = bVar3 & 0xfe;
@@ -221,7 +221,7 @@ void step_computer_spells(T_tribe *tribe)
                 }
                 if (!bVar2) {
                   cVar4 = spell_payment_type(5,(int)tribe->index);
-                  if (((CONCAT31(extraout_var_04,cVar4) != 0) &&
+                  if ((((uint)(byte)cVar4 != 0) &&
                       (spell_table[5].cost <= tribe->mana)) &&
                      (iVar7 = computer_spell_allowed(frame_28.local_10,5), iVar7 != 0)) {
                     bVar3 = (byte)(person->x >> 8);
@@ -243,7 +243,7 @@ void step_computer_spells(T_tribe *tribe)
                   }
                   if (((!bVar2) &&
                       (cVar4 = spell_payment_type(3,(int)tribe->index),
-                      CONCAT31(extraout_var_05,cVar4) != 0)) &&
+                      (uint)(byte)cVar4 != 0)) &&
                      ((spell_table[3].cost <= tribe->mana &&
                       (iVar7 = computer_spell_allowed(frame_28.local_10,3), iVar7 != 0)))) {
                     bVar3 = (byte)(person->x >> 8);

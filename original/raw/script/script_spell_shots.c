@@ -34,6 +34,6 @@ void script_spell_shots(T_tribe *param_1,T_tribe_spscr *param_2)
   uVar1 = *puVar5;
   param_2->code_position = puVar2 + 2;
   bVar4 = get_spell_stock(tribe_num,spell_type);
-  param_2->variables[psVar3[uVar1].value] = CONCAT31(extraout_var,bVar4);
+  param_2->variables[psVar3[uVar1].value] = (uint)(byte)bVar4;
   return;
 }

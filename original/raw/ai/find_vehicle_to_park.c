@@ -30,7 +30,7 @@ T_object * find_vehicle_to_park(T_tribe *param_1)
           ('\0' < (char)object->field_0x9e)) &&
          (((object->field_0xa3 == '\0' && (iVar5 = vehicle_task(object), iVar5 == 0)) &&
           (((object->field_0x93 & 2) == 0 &&
-           (bVar4 = is_vehicle_at_home(param_1,object), CONCAT31(extraout_var,bVar4) == 0)))))) {
+           (bVar4 = is_vehicle_at_home(param_1,object), (uint)(byte)bVar4 == 0)))))) {
         return object;
       }
     }
