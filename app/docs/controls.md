@@ -173,7 +173,7 @@ The original decides while painting from back to front: everything that is paint
 2. Give each its paint bucket, as in `original/docs/drawing.md` chapter 4: people anchor depth - 300, models and land the mean of three corners, land with a building footprint + 0x100, models minus their bias.
 3. The nearest bucket wins. In one bucket the one queued **first** is on top.
 
-`app/picture/pick.ts` does this. `judge/pointed.py` asks the original for 400 places in each of 174 scenes, half of them on people and things, and `judge/pointed.ts` compares: the numbers are in `picture.md`, chapter 16.
+`app/picture/pick.ts` does this. `judge/pointed.py` asks the original for 400 places in each scene, half of them on people and things, and `judge/pointed.ts` compares: the numbers are in `picture.md`, chapter 16.
 
 So a hill hides people behind it, and a person in front of a hut wins over the hut. Effect sprites share the slot of people: the original's name `hovered_person` means "sprite".
 

@@ -288,19 +288,25 @@ export class Points {
     return this.exact ? Math.floor(value + 0.002) : value
   }
 
+  /** On the way from the first shape to the second. The original cuts the way (0040cc60). */
+  private between(one: number, two: number, way: number): number {
+    const { points } = this.banks.models
+    const step = (points[two]! - points[one]!) * way
+    return points[one]! + (this.exact ? Math.trunc(step + Math.sign(step) * 0.001) : step)
+  }
+
   /** Work out where a point of the chosen model is. */
   take(number: number): void {
     const { data, at, exact, sin: s, cos: c } = this
-    const { points } = this.banks.models
     const one = 4 * (data[at + 14]! + number)
     const two = 4 * (data[at + 15]! + number)
     const way = data[at + 11]!
     const scale = data[at + 10]!
     const tilt = data[at + 8]! * ROUND
     const roll = data[at + 9]! * ROUND
-    let x = this.whole((points[one]! + (points[two]! - points[one]!) * way) * scale)
-    let y = this.whole((points[one + 1]! + (points[two + 1]! - points[one + 1]!) * way) * scale)
-    let z = this.whole((points[one + 2]! + (points[two + 2]! - points[one + 2]!) * way) * scale)
+    let x = this.whole(this.between(one, two, way) * scale)
+    let y = this.whole(this.between(one + 1, two + 1, way) * scale)
+    let z = this.whole(this.between(one + 2, two + 2, way) * scale)
     const first = data[at + 16]! & HEADING_FIRST
     if (first) [x, z] = [x * c + z * s, z * c - x * s]
     if (tilt || roll) {

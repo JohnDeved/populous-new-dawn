@@ -30,8 +30,6 @@ type Row = [number, number, number, number, number, ...number[]]
 const CLOSE = 1
 /** `draw_mode` in the world view. Only the cell counts there. */
 const GLOBE = 2
-/** At the edge of a Stone Head whose shape changes: the original cuts the way between two shapes. */
-const KNOWN = new Set(['build-tower-done 579 120'])
 /** Side of a cell, and how far from it the original's point lies when it has hit a line. */
 const [CELL, BESIDE] = [512, 64]
 
@@ -60,7 +58,7 @@ function isDrawn(game: Game, x: number, y: number): boolean {
   return column >= data.getInt16(at, true) && column < data.getInt16(at + 2, true)
 }
 
-let [good, bad, known, lines, beyond, scenesSeen, time, picks] = [0, 0, 0, 0, 0, 0, 0, 0]
+let [good, bad, lines, beyond, scenesSeen, time, picks] = [0, 0, 0, 0, 0, 0, 0]
 for (const { name, moment, stage } of scenes(positionals)) {
   const path = `${values.from}/${name}.json`
   if (!existsSync(path)) continue
@@ -108,7 +106,6 @@ for (const { name, moment, stage } of scenes(positionals)) {
     }
     const { cell = 0 } = pointed.ground ?? {}
     if (same) good++
-    else if (KNOWN.has(`${name} ${x} ${y}`)) known++
     else if (row[4] && isLine(row)) lines++
     // We draw more land than the original
     else if (cell && !isDrawn(game, (cell & 255) >> 1, cell >> 9)) beyond++
@@ -122,9 +119,7 @@ for (const { name, moment, stage } of scenes(positionals)) {
   console.log(`${name}: ${wrong} differ`)
   for (const line of noise.slice(0, values.all ? Infinity : 4)) console.log(line)
 }
-console.log(
-  `${known} known, ${lines} times it hit a line, ${beyond} times we have land where it draws none`
-)
+console.log(`${lines} times it hit a line, ${beyond} times we have land where it draws none`)
 console.log(
   `${scenesSeen} scenes, ${good} places agree, ${bad} differ, ${(time / picks).toFixed(3)} ms for each`
 )
