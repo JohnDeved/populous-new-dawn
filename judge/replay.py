@@ -42,6 +42,8 @@ GLOBE = 2
 LOADS = [2, 1]  # interface_state and interface_state_3 before the first picture of a mission
 MIX = 0x9E3779B1
 NEW_ROUTE = 0xB8654  # the route that is being built
+REWARD = 6, 2  # class and model. The drawing notes there where it is on the screen (0046f080)
+REWARD_PLACE = range(0x68, 0x6C)
 SLOW = (2, 14), (4, 20), (1, 24)  # pictures per second by the bits of frame_limiters; the first one counts
 # What the pointer is on. In the world view the original finds it itself as it draws, and also if it draws
 # the land. Ours is told by the page, and so both get that before each tick
@@ -66,6 +68,8 @@ def checksum(state):
     flags = offset('game_state', 'objects') + offset('object', 'render_flags')
     for at in range(flags, flags + OBJECT_COUNT * OBJECT_SIZE, OBJECT_SIZE):
         content[at] &= 0xFE
+    for at in reward_places(content):
+        content[at] = 0
     words = np.frombuffer(content, np.uint32)
     factors = np.arange(len(words), dtype=np.uint32) * np.uint32(MIX) | np.uint32(1)
     return int((words * factors).sum(dtype=np.uint32))
@@ -80,6 +84,15 @@ def never_set(state):
         for at in range(start, start + count * size(record), size(record)):
             yield from (at + i for i in places if filler(at + i, state))
     yield from (NEW_ROUTE + 7, NEW_ROUTE + 11)
+
+
+def reward_places(state):
+    """Only the start of a reward's flight reads them, and that is in the recording."""
+    start = offset('game_state', 'objects')
+    objects = np.frombuffer(state, np.uint8, OBJECT_COUNT * OBJECT_SIZE, start).reshape(-1, OBJECT_SIZE)
+    kind, model = (objects[:, offset('object', name)] for name in ('class', 'model'))
+    return [start + int(i) * OBJECT_SIZE + at
+            for i in np.flatnonzero((kind == REWARD[0]) & (model == REWARD[1])) for at in REWARD_PLACE]
 
 
 class Browser:
@@ -392,6 +405,8 @@ class Replay(Pair):
         if self.recording['land'] or self.in_globe or theirs[address('draw_mode') - DATA[0]] == GLOBE:
             for at, end in FROM_OURS:
                 theirs[at - DATA[0]:end - DATA[0]] = self.browser.read(at, end - at)
+        for at in reward_places(theirs[STATE - DATA[0]:]):
+            theirs[STATE - DATA[0] + at] = self.browser.memory[STATE - DATA[0] + at]
         found = self.compare(theirs, self.browser.memory)
         if self.ticks == 1:
             found = [line for line in found if not line.startswith(FIRST_PICTURE)]
