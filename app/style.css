@@ -18,3 +18,8 @@ canvas,
 #interface {
   pointer-events: none;
 }
+
+/* The game draws its own pointer */
+body:has([data-element='pointer'] canvas) {
+  cursor: none;
+}
