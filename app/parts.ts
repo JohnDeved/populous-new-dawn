@@ -107,11 +107,8 @@ export interface Heard {
 export interface Interface extends Part {
   /** Name of the element at this place, in units. */
   at(x: number, y: number): string | undefined
-  /**
-   * What the rules want to know of it. `screen` is there if the message box or a message tab has
-   * another place on the original's screen. It counts more than the pointer's own place.
-   */
-  under?(x: number, y: number): Partial<Pointed>
+  /** What the rules want to know of it. */
+  under(x: number, y: number): Partial<Pointed>
   /** A mouse button goes down or up. True: the click is used up. */
   press(x: number, y: number, button: number, down: boolean): boolean
 }

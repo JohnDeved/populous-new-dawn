@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isBuilt, readProgram } from '../../../game/built.ts'
 import { Game } from '../../../game/game.ts'
+import type { Camera } from '../../parts.ts'
+import { landBefore } from '../horizon.ts'
 import { readPicturesFrom } from '../pictures.ts'
 import { stepCursor } from './cursor.ts'
 import { measurePanel, pointedEntry } from './info-panels.ts'
@@ -24,6 +26,7 @@ function newGame() {
   readPicturesFrom(() => pictures)
   const game = new Game(program)
   const { rules, globals } = game
+  game.view('vconfig_struct', rules.address('current_view')).draw_diameter = 50
   const object = (id: number, kind: number, model: number) => {
     const address = rules.allocate(game.sizeOf('object'))
     rules.data.setUint32(globals.object_by_id + 4 * id, address, true)
@@ -55,11 +58,57 @@ test('an entry keeps the number of its seat, and foreign people have none', { sk
   const at = (x: number, y: number) =>
     pointedEntry(game, () => ({ x: 300, y: 200 }), 300 + x, 200 + y)
   assert.deepEqual(at(-30, -40).entry, { object: 1, number: 1 })
-  assert.equal(at(-30, -40).panel, 0)
+  assert.equal(at(-30, -40).panel, true)
+  assert.deepEqual(at(-30, -40).stays, [0])
   assert.equal(at(-15, -40).entry, undefined)
   assert.equal(at(-15, -40).explains, 0x359)
   assert.deepEqual(at(30, -40).entry, { object: 1, number: -2 })
   assert.deepEqual(at(-30, -10), {})
+})
+
+test(
+  'the empty room of a panel hides nothing behind it, and does not keep it open',
+  { skip },
+  () => {
+    const { game, object } = newGame()
+    const { globals } = game
+    const brave = game.view('person', object(1, 1, 2).address)
+    const post = object(2, 10, 3)
+    brave.life = brave.max_life = 10
+    const panels = game.list('info_panels', 'info_panel')
+    for (const [i, about] of [brave, post].entries()) {
+      object(3 + i, 10, 3)
+      const panel = panels[i]!
+      Object.assign(panel, { used: 1, phase: 1, object: about.id, panel_object: 3 + i })
+      measurePanel(game, panel.address, about.address)
+    }
+    globals.info_panel_count = 2
+    // The guard post is farther away, and 60 to the right on the screen
+    post.y = game.object(4)!.y = 512
+    const at = (x: number, y: number) =>
+      pointedEntry(game, ({ name }) => ({ x: name === 'panel 4' ? 360 : 300, y: 200 }), x, y)
+    assert.deepEqual(at(360, 160), { panel: true, explains: 0x35a, stays: [1, 0] })
+    assert.deepEqual(at(335, 160), { panel: true })
+  }
+)
+
+/** A unit of height is a pixel, and the ground is at 300. */
+const fromTheSide = (_: number, y: number, height: number) => ({
+  x: 0,
+  y: 300 - height - y / 5120,
+})
+
+test('land that rises before the eye covers what is behind it', { skip }, () => {
+  const { game } = newGame()
+  const { rules, state } = game
+  const camera = { x: 0, y: 0, angle: 0, pitch: 0 } as Camera
+  const view = { game, moment: { camera }, screen: { height: 480 }, project: fromTheSide }
+  const edge = () => landBefore(view, { x: 256, y: 20 * 512 }, 0)
+  const flat = edge()
+  assert.ok(flat > 260 && flat < 270)
+  for (let i = 0; i < 128; i++)
+    rules.data.setInt16(state.cells + (128 * 10 + i) * 16 + 4, 200, true)
+  assert.ok(edge() < 130)
 })
 
 test(

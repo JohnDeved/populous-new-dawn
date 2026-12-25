@@ -22,8 +22,10 @@ export interface Pointed {
    * -1 takes a building down, -2 empties a vehicle.
    */
   entry?: { object: number; number: number }
-  /** Number of the info panel under the pointer, in `info_panels`. It stays open. */
-  panel?: number
+  /** It is on an info panel, or on the empty room beside it: the world behind does not light up. */
+  panel?: boolean
+  /** Numbers of the info panels that stay open for it, in `info_panels`. */
+  stays?: number[]
   /** Number of the text that explains what is pointed at in an info panel. */
   explains?: number
   /** Button of an open window. In the encyclopaedia: back, forward, home, close, up, down, handle. */
@@ -149,9 +151,9 @@ export class Input {
     globals.entry_object = entry?.object ?? 0
     globals.entry_number = entry?.number ?? 0
     globals.pointed_status = pointed.explains ?? 0
-    globals.info_panel_pointed = pointed.panel === undefined ? 0 : 2
-    if (pointed.panel !== undefined) {
-      const panel = this.infoPanels[pointed.panel]!
+    globals.info_panel_pointed = pointed.panel ? 2 : 0
+    for (const number of pointed.stays ?? []) {
+      const panel = this.infoPanels[number]!
       if (panel.phase === OPEN) panel.frames_left = panel.stay_frames
     }
     globals.window_button = pointed.button ?? -1

@@ -17,10 +17,11 @@ export class SystemPointer {
   private items: readonly Item[] = []
   /** Around the items, counted from the pointer. */
   private box: Box = { x: 0, y: 0, width: 0, height: 0 }
-  /** What is on the picture, and for which screen `cursor` was made. */
+  /** What is on the picture. */
   private key = ''
-  private readonly from = { key: '', scale: 0, ratio: 0 }
-  private cursor = ''
+  /** For which screen the pictures were made. */
+  private scale = 0
+  private ratio = 0
   private shown = ''
 
   /** Take over a new list, once per tick. */
@@ -33,7 +34,6 @@ export class SystemPointer {
   /** The colours can be others now. */
   forget(): void {
     this.made.clear()
-    this.from.key = ''
   }
 
   /** Once per picture. False: the browser cannot show it here, so it must be drawn. */
@@ -50,21 +50,16 @@ export class SystemPointer {
       const size = Math.max(box.width, box.height) * unit
       const over = at && (at.x + box.x + box.width > width || at.y + box.y + box.height > height)
       whole = size <= ANYWHERE || (size <= LARGEST && !over)
-      const { from } = this
-      if (from.key !== this.key || from.scale !== scale || from.ratio !== ratio) {
-        Object.assign(from, { key: this.key, scale, ratio })
-        this.cursor = this.picture(game, scale, ratio)
-      }
-      if (whole) ({ cursor } = this)
+      if (this.scale !== scale || this.ratio !== ratio) this.forget()
+      this.scale = scale
+      this.ratio = ratio
+      if (whole) cursor = this.made.get(this.key) ?? this.picture(game, scale, ratio)
     }
     if (cursor !== this.shown) document.body.style.cursor = this.shown = cursor
     return whole
   }
 
   private picture(game: Game, scale: number, ratio: number): string {
-    const key = `${scale} ${ratio} ${this.key}`
-    let made = this.made.get(key)
-    if (made) return made
     const { box } = this
     const { width, height } = box
     const small = new OffscreenCanvas(width, height)
@@ -83,8 +78,8 @@ export class SystemPointer {
     last.imageSmoothingQuality = 'high'
     last.drawImage(large, 0, 0, canvas.width, canvas.height)
     const [x, y] = [box.x, box.y].map(way => Math.round((-way * scale) / ratio))
-    made = `image-set(url("${canvas.toDataURL()}") ${ratio}x) ${x} ${y}, auto`
-    this.made.set(key, made)
+    const made = `image-set(url("${canvas.toDataURL()}") ${ratio}x) ${x} ${y}, auto`
+    this.made.set(this.key, made)
     return made
   }
 }

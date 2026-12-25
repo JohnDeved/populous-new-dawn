@@ -34,6 +34,8 @@ export interface Spot {
   height: number
   /** The way it has come in the last turn. In between it is shown on this way. */
   way?: { x: number; y: number; height: number }
+  /** Land in front of the point covers what hangs on it. */
+  behindLand?: boolean
 }
 
 export interface Box {

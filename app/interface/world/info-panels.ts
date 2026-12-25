@@ -43,8 +43,8 @@ const [WELL_GLASS, SMOKE_GLASS] = [171 / 255, 170 / 255]
 const [BAR, CHARGE] = [6, 6]
 /** From so many places on they stand in two rows. */
 const TWO_ROWS = 8
-/** Cells around the camera in which things have panels. */
-const REACH = 45
+/** Units of a cell. */
+const CELL = 512
 /** `draw_mode` of the world view. */
 const GLOBE = 2
 
@@ -348,12 +348,29 @@ const wider = ({ x, y, width, height }: Box): Box => ({
 
 const way = (from: number, to: number) => ((to - from) << 16) >> 16
 
+/**
+ * How far ahead of the camera things still have panels. The original draws a panel with the cell
+ * below it, and this is where its land ends (0046e450, 0046e510). To the sides our picture can
+ * be wider than its land.
+ */
+function reach({ rules, view }: Game): number {
+  const {
+    bounds_kind: cornered,
+    corners,
+    draw_diameter: diameter,
+  } = view('vconfig_struct', rules.address('current_view'))
+  // The last cells lie before the last row of corners. The round land has one row less
+  const cells = cornered ? rules.data.getInt16(corners + 10, true) - 1 : diameter / 2 - 1.5
+  return cells * CELL
+}
+
 /** The shown panels, the farthest first, with what they are about and where they hang. */
 function shown(game: Game) {
-  const { globals, player, rules } = game
+  const { globals, player } = game
   if (!globals.info_panel_count) return []
-  // The last row of the camera's matrix says how far away something is
-  const [aheadX, aheadY] = [24, 32].map(at => rules.data.getInt32(player.address + at, true))
+  const angle = (player.camera_angle * Math.PI) / 1024
+  const [aheadX, aheadY] = [Math.sin(angle), Math.cos(angle)]
+  const far = globals.draw_mode === GLOBE ? Infinity : reach(game)
   const found = []
   for (const [number, panel] of game.list('info_panels', 'info_panel').entries()) {
     if (!panel.used || panel.phase < 0) continue
@@ -361,14 +378,15 @@ function shown(game: Game) {
     const helper = game.object(panel.panel_object)
     if (!object || !helper) continue
     const [x, y] = [way(player.camera_x, helper.x), way(player.camera_y, helper.y)]
-    if (globals.draw_mode !== GLOBE && Math.hypot(x, y) > REACH * 512) continue
+    const depth = x * aheadX + y * aheadY
+    if (depth > far) continue
     found.push({
       number,
       panel,
       object,
       helper: game.view('panel_helper', helper.address),
       at: hangsOn(object, helper),
-      depth: x * aheadX! + y * aheadY!,
+      depth,
     })
   }
   return found.toSorted((a, b) => b.depth - a.depth)
@@ -377,9 +395,9 @@ function shown(game: Game) {
 /** People and vehicles take their panel along, on their own way between two turns. */
 function hangsOn(object: Thing, helper: Thing): Spot {
   if (object.class === PERSON || object.class === VEHICLE)
-    return above(object, helper.height - object.height)
+    return { ...above(object, helper.height - object.height), behindLand: true }
   const { id, x, y, height } = helper
-  return { name: `panel ${id}`, x, y, height }
+  return { name: `panel ${id}`, x, y, height, behindLand: true }
 }
 
 export const infoPanels: Layout = game =>
@@ -388,29 +406,33 @@ export const infoPanels: Layout = game =>
   )
 
 /**
- * What the pointer means on an info panel, for `Game.point`. `anchor` says where the point with
- * this name is on the screen now. The nearest panel wins.
+ * What the pointer means on an info panel, for `Game.point`. `placeOf` says where a point of the
+ * map is on the screen now. A nearer panel wins, but only where it shows something.
  */
 export function pointedEntry(
   game: Game,
-  anchor: (name: string) => { x: number; y: number } | undefined,
+  placeOf: (at: Spot) => { x: number; y: number } | undefined,
   x: number,
   y: number
 ): Partial<Pointed> {
-  let pointed: Partial<Pointed> = {}
+  const pointed: Partial<Pointed> = {}
+  const stays: number[] = []
   for (const { panel, number, object, helper, at } of shown(game)) {
-    const from = anchor(at.name)
+    const from = placeOf(at)
     if (!from) continue
     const [right, down] = [x - from.x, y - from.y]
     const { marks, box } = new PanelLayout(game, panel, object, helper)
-    if (!isIn(box, right, down)) continue
-    pointed = { panel: number }
+    // The box can be too small for all parts
+    if (isIn(box, right, down)) pointed.panel = true
     for (const mark of marks) {
       if (!isIn(mark, right, down)) continue
       if (mark.text !== undefined) pointed.explains = mark.text
       if (mark.entry !== undefined) pointed.entry = { object: object.id, number: mark.entry }
     }
+    // The original asks after each panel, so the nearer ones stay open as well
+    if (pointed.explains !== undefined) stays.push(number)
   }
+  if (stays.length) pointed.stays = stays
   return pointed
 }
 

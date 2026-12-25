@@ -410,9 +410,9 @@ Appears after "pictures per second, at least 12" frames, so one second; [P] 1000
 
 ### 7.2 Info panels, 00504bc0
 
-They belong to the picture: they stand in the view (add 100 to x), bottom centre above their object, and move with it. Height of the anchor: 00509000. The original sorts them into the world, so a tree close to the viewer can cover a panel. Ours lie above the world, the nearest on top. A walking person carries his panel in steps in the original, but smoothly in ours.
+They belong to the picture: they stand in the view (add 100 to x), bottom centre above their object, and move with it. Height of the anchor: 00509000. The original sorts them into the world. So a far panel sinks behind the horizon, and a hill or a tree close to the viewer can cover one. Ours lie above the world, the nearest on top, and are cut where land in front of them begins (`app/interface/horizon.ts`). Trees and buildings do not cover them. Things farther ahead than the original's land have no panel: 39 cells in the normal view, half of `draw_diameter` in round views. A walking person carries his panel in steps in the original, but smoothly in ours.
 
-Built in `app/interface/world/info-panels.ts`. The rules open and close the panels. They ask for the size **once, when a panel opens** (`draw_info_panel` with "only measure"), and place it by that size. So a panel whose content grows afterwards moves to the right and down. What the pointer means on a panel is the answer of `Interface.under`.
+Built in `app/interface/world/info-panels.ts`. The rules open and close the panels. They ask for the size **once, when a panel opens** (`draw_info_panel` with "only measure"), and place it by that size. So a panel whose content grows afterwards moves to the right and down. What the pointer means on a panel is the answer of `Interface.under`: each part answers for itself, also where it reaches out of the box, and a nearer part replaces a farther one. The empty room of a person's panel answers nothing, but the world behind the whole box does not light up.
 
 Everything is a **well**: fill 0x9a at 171/255, one pixel smaller on each side, and opaque lines: 0x9d at left and top, 0x96 at right and bottom. Parts stand side by side from the left:
 
@@ -430,7 +430,7 @@ Everything is a **well**: fill 0x9a at 171/255, one pixel smaller on each side, 
 - Bars: hut birth green, growth, health white, worship and training. Over a training panel a separate flat bar, 6 high, with the same gold and blue steps as a spell's charge.
 - **Stem** HFX 52 (16 x 34, the little whirl of smoke) under the middle at 170/255: x = left + (total - 16) / 2. It is part of every panel with people, orders or wood.
 - Under the pointer: well colour 0x9a behind the person; pressing flashes his shape white; selected: HFX 53 above him. Click acts on **release**.
-- Life in frames: 3 opening, 20 staying (16 buildings, plans, vehicles, effects), 3 closing; pointing at it renews. The program computes a dissolve pattern for opening and closing, but the Direct3D version never uses it: the panel is just there. [C, E]
+- Life in frames: 3 opening, 20 staying (16 buildings, plans, vehicles, effects), 3 closing; pointing at a part that explains itself renews that panel and all nearer ones. The program computes a dissolve pattern for opening and closing, but the Direct3D version never uses it: the panel is just there. [C, E]
 - Kinds and data: switch at the top of 00504bc0, one case per kind; tooltips 853 to 867.
 
 Examples [E]: Brave: health 255,137 6 x 29 and order 261,137 23 x 29, stem at 261,166. School: place 21 x 28 and button 27 x 28. Boat: 89 x 28 with 5 places and the leave button. Stone head: bar 6 x 28, place 21 x 28.

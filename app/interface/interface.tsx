@@ -75,7 +75,7 @@ export function createInterface(
   }
 
   const under = (x: number, y: number) =>
-    pointedEntry(game, name => stage.get('infoPanels')?.anchor(name), x, y)
+    pointedEntry(game, ({ name }) => stage.get('infoPanels')?.anchor(name), x, y)
 
   const sameScreen = (now: Screen) =>
     screen?.scale === now.scale &&
@@ -113,7 +113,7 @@ export function createInterface(
       for (const element of stage.values()) element.draw(view)
     },
     at: (x, y) =>
-      elementAt(game, x, y) ?? (under(x, y).panel === undefined ? undefined : 'infoPanels'),
+      elementAt(game, x, y) ?? (under(x, y).explains === undefined ? undefined : 'infoPanels'),
     under: (x, y) => (elementAt(game, x, y) ? {} : under(x, y)),
     press: () => false,
   }
