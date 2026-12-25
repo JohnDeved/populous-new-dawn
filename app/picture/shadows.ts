@@ -86,6 +86,7 @@ export class Shadows {
   draw(moment: Moment): void {
     const { things, at } = this
     const { rules, globals } = this.stage.game
+    if (moment.camera.globe) return
     this.moment = moment
     this.scaled = (globals.level_flags_1 & SCALED) !== 0
     for (let i = 0; i < things.count; i++) {
