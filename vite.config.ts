@@ -56,5 +56,9 @@ function gameFiles(): Plugin {
 }
 
 export default defineConfig({
+  // The build runs from any folder of a host
+  base: './',
+  // Three.js is large, and all of it is needed at once
+  build: { chunkSizeWarningLimit: 1500 },
   plugins: [react(), localFiles(), gameFiles()],
 })
