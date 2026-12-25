@@ -34,7 +34,10 @@ for (const { name, world, moment, stage } of scenes(process.argv.slice(2))) {
   new Sprites(stage).draw(moment)
   stage.sorted.finish()
   const list = (all: Drawn[]) => all.filter(one => !outside(one) && !isOther(one)).map(describe)
-  const [wanted, found] = [list(theirs), list(written(stage.banks, stage.sorted) as Drawn[])]
+  const [wanted, found] = [
+    list(theirs),
+    list(written(stage.banks, stage.sorted).filter(one => one !== undefined)),
+  ]
   total += wanted.length
   const at = wanted.findIndex((text, i) => text !== found[i])
   if (at < 0 && wanted.length === found.length) {
