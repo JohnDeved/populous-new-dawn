@@ -4085,7 +4085,7 @@
   "00459e50": {"group": "frontend", "confidence": "none", "size": 5},
   "00459e60": {"group": "frontend", "confidence": "none", "size": 10},
   "00459e70": {"name": "read_ghost0", "group": "frontend", "confidence": "hint", "size": 201, "params": ["i32 param_1", "i32 param_2", "char ** param_3"], "returns": "void"},
-  "00459f40": {"group": "frontend", "confidence": "none", "size": 1101},
+  "00459f40": {"name": "set_up_menus", "group": "interface", "confidence": "confirmed", "size": 1101, "purpose": "Count the rows of all menus, before the first one opens"},
   "0045a3c0": {"name": "open_menu", "group": "frontend", "confidence": "confirmed", "size": 267, "purpose": "Show a menu and set up its items"},
   "0045a500": {"name": "menu_key", "group": "interface", "confidence": "confirmed", "size": 1842, "purpose": "Cursor keys, Enter and Esc in menus"},
   "0045adb0": {"group": "interface", "confidence": "none", "size": 116},

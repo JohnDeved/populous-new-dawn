@@ -27,5 +27,7 @@ export function boot(game: Game, readFile: (path: string) => Uint8Array | undefi
     game.rules.call('apply_default_options')
     game.rules.call('init_lang', ENGLISH)
     game.rules.call('init_all')
+    // This belongs to the first picture of the main menu
+    game.rules.call('set_up_menus')
   })
 }
