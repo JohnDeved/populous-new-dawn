@@ -24,9 +24,9 @@ interface Common {
   at?: 'pointer' | Spot
 }
 
-/** A point of the map. Items next to each other with the same `name` share a canvas. */
+/** A point of the map. Items next to each other with the same `name` share a canvas and its place. */
 export interface Spot {
-  /** Stays the same while the point moves. */
+  /** Stays the same while the point moves. Two points at once need two names. */
   name: string
   x: number
   y: number
@@ -90,7 +90,7 @@ const SMOOTH = 0x100
 export function above(object: Thing, distance = 0): Spot {
   const way = { x: object.velocity_x, y: object.velocity_y, height: object.velocity_height }
   const spot = { x: object.x, y: object.y, height: object.height + distance }
-  const name = `object ${object.id}`
+  const name = `object ${object.id} ${distance}`
   if (object.flags3 & SMOOTH) return { name, ...spot, way }
   return { name, x: spot.x - way.x, y: spot.y - way.y, height: spot.height - way.height }
 }

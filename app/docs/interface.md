@@ -60,8 +60,8 @@ export function messages(layouts: Places<Layout>): void {
 - **Order over each other:** `ORDER` in `layouts.ts`. `messageBox.buttons` belongs to `messageBox`; within a group the order of `layouts.add` counts.
 - **What moves smoothly** between two ticks gets a name for each part that moves alone: `{ glide: 'tab 3' }` at all its items. It then has its own canvas, which glides from the place in the last tick to the one in this. Its picture still changes with the ticks. The order of the list still counts: items behind the part in the list lie over it.
 - **What stands on the world or at the pointer** says so. The places of the item count from there, and it stays there in every picture:
-  - `at: above(object, distance)` goes with an object, also between two turns, on the same way as its picture.
-  - `at: { name, x, y, height }` is another point of the map. The name must stay the same while the point moves, or the canvas is made anew each time.
+  - `at: above(object, distance)` goes with an object, also between two turns, on the same way as its picture. Each distance has a canvas of its own.
+  - `at: { name, x, y, height }` is another point of the map. The name must stay the same while the point moves, or the canvas is made anew each time. Two points need two names: a canvas stands where its first item says.
   - `at: 'pointer'`.
   - `judge/lists.ts` adds the pointer; for points of the map it still needs the picture's `project`.
 - **Menus before a game** are one element that begins with the wall: `sprite(0, 0, 0, { file: 'febackg0' })`. Then everything is painted with 256 colours as in chapter 8.1. Shadows and glow have `blend: 'shade'`, boxes and slider bars `blend: 'mix'`.
@@ -76,7 +76,9 @@ export function messages(layouts: Places<Layout>): void {
 
 **How it gets on the screen.** `paint.ts` paints one pixel per unit, without a browser. `element.tsx` doubles these pixels hard to the next whole scale above ours (3 at 2.25) and lets the browser reduce the canvas to its real size, so all strokes stay even. Every canvas begins and ends at a whole pixel of the display. Neighbours therefore meet without a gap.
 
-**Not there:** pictures that turn. Only the flight of a found reward has them: its icon and its sparkles.
+**Large pictures are coarse.** The original halves a picture of HFX whose covered part is wider or higher than 64 and stretches it again, for example the sparkles 1288 to 1293. `pictures.ts` does the same, so layouts need not care.
+
+**Not there:** pictures that turn. Only the flight of a found reward has one: its icon.
 
 ## 1. The points that decide the look
 

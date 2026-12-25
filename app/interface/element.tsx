@@ -43,8 +43,8 @@ export class Drawn {
     this.place = place
   }
 
-  /** Take over a new list, once per tick. */
-  show(items: readonly Item[]): void {
+  /** Take over a new list, once per tick. `early`: it shows a turn before its time. */
+  show(items: readonly Item[], early = false): void {
     const parts = new Map(partsOf(items))
     for (const [key, sheet] of this.sheets) {
       if (parts.has(key)) continue
@@ -57,7 +57,7 @@ export class Drawn {
       if (!sheet) this.sheets.set(key, (sheet = new Sheet()))
       const there = this.place.children[i++]
       if (there !== sheet.canvas) this.place.insertBefore(sheet.canvas, there ?? null)
-      sheet.show(part)
+      sheet.show(part, early)
     }
   }
 
@@ -73,6 +73,14 @@ export class Drawn {
 }
 
 const NO_WAY = { x: 0, y: 0, height: 0 }
+
+/** Where a point was one turn ago, as far as we know: on the same way. */
+function turnBefore(spot: Spot | undefined): Spot | undefined {
+  if (!spot?.way) return spot
+  const { x, y, height, way } = spot
+  return { ...spot, x: x - way.x, y: y - way.y, height: height - way.height }
+}
+
 /** Pixels at 1 to 1 on their way to a canvas. */
 const scratch = document.createElement('canvas').getContext('2d')!
 
@@ -93,12 +101,14 @@ class Sheet {
     Object.assign(this.canvas.style, { position: 'absolute', inset: '0 auto auto 0' })
   }
 
-  show(items: readonly Item[]): void {
+  show(items: readonly Item[], early: boolean): void {
     this.items = items
     const box = around(items)
     this.from = this.from ? this.box : box
     this.box = box
-    if (!this.spot) this.turn()
+    if (this.spot) return
+    this.turn()
+    if (early) this.spot = turnBefore(this.spot)
   }
 
   turn(): void {

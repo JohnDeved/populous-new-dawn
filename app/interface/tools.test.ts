@@ -112,6 +112,10 @@ test('a canvas keeps its name while its object walks', () => {
   })
   assert.equal(keys[0], keys[1])
   assert.equal(above({ ...person, x: 100, flags3: 0 }).x, 91)
+  const [low, high] = [0, 100].map(distance =>
+    area('red', box, { at: above({ ...person, x: 100, flags3: 0 }, distance) })
+  )
+  assert.equal([...partsOf([low!, high!])].length, 2)
 })
 
 test('a file that comes later or is replaced is read again', () => {
