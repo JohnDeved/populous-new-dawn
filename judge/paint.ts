@@ -11,7 +11,7 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { crc32, deflateSync, gunzipSync, inflateSync } from 'node:zlib'
-import type { Box, Item } from '../app/interface/items.ts'
+import { around, type Box, isSmooth, type Item } from '../app/interface/items.ts'
 import { paint } from '../app/interface/paint.ts'
 import { pictureOf, readPicturesFrom } from '../app/interface/pictures.ts'
 import { readProgram } from '../game/built.ts'
@@ -36,9 +36,12 @@ const ANYTHING = 255
 
 const edges = ({ x, y, width, height }: Box): Edges => [x, y, x + width, y + height]
 
-/** Places of the map and of models. They are not in the picture behind, so glass there does not count. */
+/** A triangle of a model over the interface. */
+const isTile = (item: Drawn) => 'tile' in item
+
+/** Places of the map and other textures. They are not in the picture behind, so glass there does not count. */
 const foreign = ({ draws }: List): Edges[] =>
-  draws.flatMap(({ layer, texture, box }) => (!layer && texture && box ? [box] : []))
+  draws.flatMap(one => (!one.layer && one.texture && one.box && !isTile(one) ? [one.box] : []))
 
 /** How far a pixel may be off. */
 function limits({ draws, pointer, size: [width, height] }: List): Uint8Array {
@@ -54,7 +57,8 @@ function limits({ draws, pointer, size: [width, height] }: List): Uint8Array {
   if (pointer) allow(edges({ ...pointer, ...sizeOf(pointer) }), CLOSE_16_BIT)
   for (const item of draws) {
     if (item.layer) continue
-    if (item.texture && item.box) allow(item.box, item.by === 'draw_minimap' ? CLOSE : ANYTHING)
+    if (item.texture && item.box && !isTile(item))
+      allow(item.box, item.by === 'draw_minimap' ? CLOSE : ANYTHING)
     if (item.kind !== 'sprite') continue
     if (item.file === 'plspanel') allow(edges(item), CLOSE_16_BIT)
     // Beside a mirrored picture the original shows what lies next to it in the texture
@@ -125,8 +129,21 @@ function writePng(path: string, width: number, height: number, pixels: Uint8Arra
   )
 }
 
+/** From a place on the texture of a tile to its texel. The first one has its middle at a half. */
+const onTile = (place: number) => place * 32 - 0.5
+/** The list rounds places. Those of smooth things are whole numbers of 1/256. */
+const exact = (place: number) => Math.round(place * 256) / 256
+
 /** The list leaves white out and rounds how often a picture fits. */
 function whole(item: Drawn): Item {
+  if (item.kind === 'triangles' && isTile(item)) {
+    const points = item.points.map(([x, y, u, v]) => [exact(x!), exact(y!), onTile(u!), onTile(v!)])
+    return { ...item, points, colour: item.colour ?? '#ffffff' }
+  }
+  if (item.kind === 'sprite' && item.turn) {
+    const [x, y, width, height] = [item.x, item.y, item.width, item.height].map(exact)
+    return { ...item, x: x!, y: y!, width: width!, height: height! }
+  }
   if (item.kind === 'sprite' && item.repeat) {
     const { width, height } = pictureOf(item.file, item.picture)
     const [across, down] = [item.width / width, item.height / height]
@@ -155,7 +172,7 @@ for (const file of readdirSync(FOLDER).toSorted()) {
   if (width !== 640) continue // Like judge/lists.ts
   const game = new Game(program)
   game.restore(readImage(gunzipSync(readFileSync(`${FOLDER}/${scene}.memory`))).image)
-  const items = list.draws.filter(({ layer, texture }) => !layer && !texture).map(whole)
+  const items = list.draws.filter(one => !one.layer && (!one.texture || isTile(one))).map(whole)
   // The wall behind the menus is copied and never drawn
   if (list.draws.some(({ by }) => by === 'draw_main_menu')) {
     const wall = scene === 'title' ? 'febackg1' : 'febackg0'
@@ -168,11 +185,14 @@ for (const file of readdirSync(FOLDER).toSorted()) {
   const world = existsSync(behind) && readPng(behind).pixels
   const limit = limits(list)
   const others = foreign(list)
+  // Around a turned picture the world must show too
+  const smooth = items.filter(isSmooth).map(item => edges(around([item])))
   let [seen, glass, wrong, most] = [0, 0, 0, 0]
   const shown = Uint8Array.from(wanted, value => value >> 1)
   for (let i = 0; i < width * height; i++) {
     const opacity = pixels[4 * i + 3]! / 255
-    if (!opacity || (opacity < 1 && !world)) continue
+    const empty = !opacity && !isIn(smooth, i % width, Math.floor(i / width))
+    if (empty || (opacity < 1 && !world)) continue
     if (opacity < 1 && isIn(others, i % width, Math.floor(i / width))) continue
     seen++
     if (opacity < 1) glass++

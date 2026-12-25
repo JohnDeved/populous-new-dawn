@@ -11,7 +11,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import type { Item } from '../app/interface/items.ts'
+import type { Box, Item } from '../app/interface/items.ts'
 import { allLayouts } from '../app/interface/layouts.ts'
 import { readPicturesFrom } from '../app/interface/pictures.ts'
 import { screenOf } from '../app/screen.ts'
@@ -21,19 +21,20 @@ import { readImage } from '../game/image.ts'
 import { readGameFile } from './files.ts'
 import { scenesIn } from './scenes.ts'
 
-type Drawn = Item & { by: string; layer?: string }
+export type Drawn = Item & { by: string; layer?: string; texture?: string }
+export type Pointer = { x: number; y: number } | null
 
 /** REFERENCE names another folder with scenes. */
 const FOLDER = process.env.REFERENCE ?? '.tools/reference'
 /** Only one of the two lists has these. They follow from the rest or say how, not what. */
 const NOTES = new Set(['by', 'layer', 'count', 'box', 'texture', 'glide', 'at'])
 /** What the original's list leaves out. */
-const USUAL: Record<string, unknown> = { colour: '#ffffff', opacity: 1 }
+const USUAL: Record<string, unknown> = { colour: '#ffffff', opacity: 1, turn: 0, glow: '#000000' }
 /** Places of triangles have fractions. Half of an 1/16 pixel is no difference. */
 const CLOSE = 1 / 32
+/** Models have places in 1/256. So none of them lies in the middle, to be rounded either way. */
+const ASIDE = 1 / 512
 
-const named = process.argv.slice(2).filter(name => !name.startsWith('--'))
-const showAll = process.argv.includes('--all')
 const program = readProgram()
 readPicturesFrom(readGameFile)
 const layouts = allLayouts((error, name) => console.error(name, error))
@@ -43,7 +44,7 @@ const describe = (item: object) => {
     .filter(([key, value]) => !NOTES.has(key) && value !== undefined && value !== USUAL[key])
     .filter(([key, value]) => !(key === 'blend' && value === 'on'))
     .map(([key, value]) => [key, key === 'opacity' ? Math.round(value * 255) : value])
-    // The places on a texture that is not there
+    // Not the places on a texture
     .map(([key, value]) => [
       key,
       key === 'points' ? value.map((at: number[]) => at.slice(0, 2)) : value,
@@ -53,14 +54,16 @@ const describe = (item: object) => {
     return JSON.stringify(kept.filter(([key]) => key !== 'width' && key !== 'height').toSorted())
   }
   return JSON.stringify(kept.toSorted(), (_, value) =>
-    typeof value === 'number' ? Math.round(value / CLOSE) * CLOSE : value
+    typeof value === 'number' ? Math.round((value + ASIDE) / CLOSE) * CLOSE : value
   )
 }
-/** Bars of no length, and the same solid thing painted twice, cannot be seen. */
+const SCREEN = { x: 0, y: 0, width: 640, height: 480 }
+/** What lies outside of the screen, bars of no length, and the same solid thing painted twice, cannot be seen. */
 const visible = (item: Item, i: number, all: Item[]) => {
   // The original copies the wall behind the menus without a drawing function
   if (item.kind === 'sprite' && item.file.startsWith('febackg')) return false
   if (i && !('opacity' in item) && describe(item) === describe(all[i - 1]!)) return false
+  if (typeof item.at !== 'object' && !overlap(item, SCREEN)) return false
   if (item.kind !== 'triangles') return item.kind === 'text' || item.width * item.height !== 0
   return !item.points || new Set(item.points.map(([x]) => x)).size > 1
 }
@@ -69,8 +72,9 @@ const fromCorner = (item: Item, pointer: { x: number; y: number } | null) =>
   item.at === 'pointer' && pointer && 'x' in item
     ? { ...item, x: item.x + pointer.x, y: item.y + pointer.y }
     : item
-const place = (item: Item) => ('x' in item ? [item.x, item.y, item.width, item.height] : undefined)
-const overlap = (a: Item, b: Item) => {
+const place = (item: Item | Box) =>
+  'x' in item ? [item.x, item.y, item.width, item.height] : undefined
+const overlap = (a: Item, b: Item | Box) => {
   const [one, two] = [place(a), place(b)]
   if (!one || !two) return true
   const apart = (i: 0 | 1) => one[i]! + one[i + 2]! <= two[i]! || two[i]! + two[i + 2]! <= one[i]!
@@ -100,35 +104,55 @@ function differences(theirs: Drawn[], ours: Item[]): string[] {
   return found
 }
 
-let [good, bad] = [0, 0]
-const covered = new Set<string>()
-const seen = new Set<string>()
-for (const scene of scenesIn(FOLDER, '.memory', named)) {
-  const list = JSON.parse(readFileSync(`${FOLDER}/${scene}.json`, 'utf8')) as {
-    size: [number, number]
-    pointer: { x: number; y: number } | null
-    draws: Drawn[]
-  }
-  const theirs = list.draws.filter(({ layer }) => layer !== 'world').filter(visible)
-  for (const { by } of theirs) (layouts.stands.has(by) ? covered : seen).add(by)
-  const game = new Game(program)
-  game.restore(readImage(gunzipSync(readFileSync(`${FOLDER}/${scene}.memory`))).image)
-  const screen = { ...screenOf({ width: 640, height: 480, ratio: 1 }) }
-  if (list.size[0] !== 640) continue // The original lays larger screens out differently, we do not
+/** By address, so a scene stays good when a function gets another name. */
+const { functions, others } = program.description
+const addressOf = (name: string) =>
+  functions[name]?.address ?? others[name] ?? (Number(`0x${name}`) || name)
+const elements = new Map([...layouts.stands].map(([by, name]) => [addressOf(by), name]))
+const elementOf = ({ by }: Drawn) => elements.get(addressOf(by))
+
+/** Compares every element. `theirs` is all that the original drew. */
+export function* compare(game: Game, all: Drawn[], pointer: Pointer) {
+  const theirs = all.filter(({ layer }) => layer !== 'world').filter(visible)
+  const screen = screenOf({ width: 640, height: 480, ratio: 1 })
   for (const name of layouts.names()) {
-    const wanted = theirs.filter(({ by }) => layouts.stands.get(by) === name)
-    const ours = layouts.get(name)!(game, screen).filter(visible)
-    const found = differences(
-      wanted,
-      ours.map(item => fromCorner(item, list.pointer))
-    )
-    if (found.length) bad++
-    else if (wanted.length) good++
-    if (found.length) console.log(`${scene}: ${name} differs\n  ${found.slice(0, 12).join('\n  ')}`)
-    else if (showAll && wanted.length)
-      console.log(`${scene}: ${name}, ${wanted.length} items agree`)
+    const wanted = theirs.filter(item => elementOf(item) === name)
+    const ours = layouts.get(name)!(game, screen).map(item => fromCorner(item, pointer))
+    const found = differences(wanted, ours.filter(visible))
+    yield { name, count: wanted.length, found }
   }
 }
-console.log(`${good} elements agree, ${bad} differ`)
-if (seen.size) console.log(`Nobody draws yet: ${[...seen].toSorted().join(' ')}`)
-process.exitCode = bad ? 1 : 0
+
+function main() {
+  const named = process.argv.slice(2).filter(name => !name.startsWith('--'))
+  const showAll = process.argv.includes('--all')
+  let [good, bad] = [0, 0]
+  const seen = new Set<string>()
+  for (const scene of scenesIn(FOLDER, '.memory', named)) {
+    const list = JSON.parse(readFileSync(`${FOLDER}/${scene}.json`, 'utf8')) as {
+      size: [number, number]
+      pointer: Pointer
+      draws: Drawn[]
+    }
+    for (const item of list.draws) if (item.layer !== 'world' && !elementOf(item)) seen.add(item.by)
+    if (list.size[0] !== 640) continue // The original lays larger screens out differently, we do not
+    const game = new Game(program)
+    game.restore(readImage(gunzipSync(readFileSync(`${FOLDER}/${scene}.memory`))).image)
+    // The original moves these while it draws them, so after the memory was written
+    if (game.globals.interface_state === IN_MISSION) game.rules.call('step_reward_flights', 0)
+    for (const { name, count, found } of compare(game, list.draws, list.pointer)) {
+      if (found.length) bad++
+      else if (count) good++
+      if (found.length)
+        console.log(`${scene}: ${name} differs\n  ${found.slice(0, 12).join('\n  ')}`)
+      else if (showAll && count) console.log(`${scene}: ${name}, ${count} items agree`)
+    }
+  }
+  console.log(`${good} elements agree, ${bad} differ`)
+  if (seen.size) console.log(`Nobody draws yet: ${[...seen].toSorted().join(' ')}`)
+  process.exitCode = bad ? 1 : 0
+}
+/** `interface_state` */
+const IN_MISSION = 2
+
+if (import.meta.main) main()

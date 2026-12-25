@@ -4,6 +4,8 @@ import { createInterface } from 'node:readline'
 import { readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
 import type { Pointed } from '../game/input.ts'
+import type { Drawn } from './lists.ts'
+import type { Watch } from './sequence.ts'
 
 interface Start {
   parts: { address: number; file: string }[]
@@ -17,6 +19,8 @@ interface Tick {
   point: Pointed
   keys: [code: number, down: number][]
   turn: boolean
+  /** From sequence.py: what the original drew in this tick. Then a second answer says what we miss. */
+  draws?: Drawn[]
 }
 
 const game = new Game(readProgram(), {
@@ -32,6 +36,7 @@ function answer(content: Uint8Array) {
 
 let start: Start | undefined
 let now = 0
+let watch: Watch | undefined
 for await (const line of createInterface({ input: process.stdin })) {
   try {
     if (!start) {
@@ -42,11 +47,15 @@ for await (const line of createInterface({ input: process.stdin })) {
       game.answers.lay_out_message_box = () => {}
       game.answers.timeGetTime = () => now
     } else {
-      const { milliseconds, set, calls, point, keys, turn } = JSON.parse(line) as Tick
+      const { milliseconds, set, calls, point, keys, turn, draws } = JSON.parse(line) as Tick
       now = milliseconds
       for (const [address, hex] of set) game.rules.bytes.set(Buffer.from(hex, 'hex'), address)
       for (const [name, ...given] of calls) game.rules.call(name, ...given)
       game.point(point)
+      if (draws) {
+        watch ??= new (await import('./sequence.ts')).Watch(game)
+        watch.wanted = { draws, pointer: point.screen }
+      }
       game.tick({
         turn,
         controls() {
@@ -57,6 +66,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       })
     }
     answer(game.rules.bytes.subarray(...start.data))
+    if (watch) answer(Buffer.from(JSON.stringify(watch.found)))
   } catch (error) {
     answer(Buffer.from(String((error as Error).stack)))
   }

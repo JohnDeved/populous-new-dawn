@@ -42,7 +42,9 @@ drawing, later ones on top:
 is the world or the small map. Missing too: colour white, opacity 1, blend off.
 `repeat` says how often a picture fits, `shape_only` that only its outline counts,
 `clip` the left, top, right and bottom end of what may be seen, `palette` a colour
-number, blend `shade` darkens what is below.
+number, blend `shade` darkens what is below, `mix` is the glass of the menus. `turn` is
+the angle of a turned picture, 2048 for all around. A triangle of a model over the
+interface has its `tile` and `glow`, the light that is added to it.
 
 A running mission also gives a .world.png: the same picture without the interface.
 
@@ -424,6 +426,7 @@ class DrawList:
     HELPERS = set('''draw_sprite draw_sprite_silhouette draw_sprite_scaled draw_glyph_d3d draw_glyph_silhouette_d3d
         draw_glyph_software draw_glyph_silhouette render_text_unicode draw_wide_line draw_line draw_vertical_line
         draw_rect_outline fill_rect fill_or_outline_rect draw_window_frame draw_button_frame draw_dialog_button_frame
+        draw_panel_model draw_panel_model_pieces draw_panel_model_triangles draw_panel_textured_triangle
         draw_shadow_glyph fade_mask set_sprite_index_tbl sprite_transform_outer init_sprite_quad
         add_polygon_quad_sprite_5a add_polygon_quad_sprite_5a_2 add_polygon_quad_sprite_5a_3
         add_polygon_quad_sprite_5a_4 add_polygon_quad_sprite_5a_5 add_polygon_triangle_texture_80
@@ -456,11 +459,13 @@ class DrawList:
             FUNCTION['render_text_unicode']: self._text, 0x5279C5: self._end,
             FUNCTION['draw_window_frame']: self._window, 0x4A24BC: self._end,
             FUNCTION['init_sprite_quad']: self._sprite, FUNCTION['submit_sprite_quad']: self._sprite_ready,
+            FUNCTION['add_sprite_to_landscape_storage']: self._tile,
             FUNCTION['add_polygon_triangle_texture_80']: lambda *a: self._triangles(3, *a),
             FUNCTION['add_polygon_quad_texture_a0']: lambda *a: self._triangles(4, *a),
             # The menus are drawn without Direct3D, straight into the 8-bit picture.
             FUNCTION['set_sprite_index_tbl']: self._plain_sprite, 0x52C300: self._plain_sprite,
             FUNCTION['sprite_transform_outer']: self._plain_sprite, FUNCTION['fade_mask']: self._plain_sprite,
+            FUNCTION['read_ghost0']: self._plain_sprite,
             0x527E50: self._plain_area, 0x527D90: self._plain_area,
             # The star map talks to Direct3D directly.
             FUNCTION['draw_planet']: self._planet, FUNCTION['d3d_draw_indexed_primitives']: self._star_panel,
@@ -488,21 +493,31 @@ class DrawList:
 
     # Who asked ---------------------------------------------------------------
     def _callers(self):
-        """The functions that led here, nearest first."""
+        """The functions that led here, nearest first. Old return addresses still lie on the stack in between.
+        A right one belongs to a chain of calls that begins in the main loop."""
         o, cpu = self.o, self.o.cpu
         inside = STARTS[bisect.bisect(STARTS, cpu.reg_read(UC_X86_REG_EIP)) - 1]
-        stack = o.read(at := cpu.reg_read(UC_X86_REG_ESP), (STACK + STACK_SIZE - at) & ~3)
-        for value, in struct.iter_unpack('<I', stack):
-            if not STARTS[0] <= value < 0x590000:
-                continue
-            code = o.read(value - 6, 6)
-            if code[1] == 0xE8:
-                if (value + struct.unpack('<i', code[2:])[0]) & 0xFFFFFFFF != inside:
-                    continue
-            elif not (code[0] == 0xFF or code[3] == 0xFF or code[4] == 0xFF):
-                continue
-            inside = STARTS[bisect.bisect(STARTS, value) - 1]
-            yield FUNCTIONS[inside].get('name') or f'{inside:x}'
+        stack = np.frombuffer(o.read(at := cpu.reg_read(UC_X86_REG_ESP), (STACK + STACK_SIZE - at) & ~3), np.uint32)
+        code = stack[(stack >= STARTS[0]) & (stack < 0x590000)]
+        chains, called = [], {STARTUP}  # functions that a chain has reached, None for all
+        for caller, target in reversed([call for call in map(self._call, map(int, code)) if call]):
+            if caller in called or None in called:
+                called.add(target)
+                chains.append((caller, target))
+        for caller, target in reversed(chains):
+            if target in (inside, None):
+                inside = caller
+                yield FUNCTIONS[inside].get('name') or f'{inside:x}'
+
+    @cache
+    def _call(self, back):
+        """Caller and target of the call before a return address, if there is one."""
+        code = self.o.read(back - 6, 6)
+        caller = STARTS[bisect.bisect(STARTS, back) - 1]
+        if code[1] == 0xE8:
+            return caller, back + struct.unpack('<i', code[2:])[0] & 0xFFFFFFFF
+        if any(code[i] == 0xFF and code[i + 1] >> 3 & 7 == 2 for i in (0, 2, 3, 4)):
+            return caller, None  # through a pointer
 
     def _add(self, kind, **item):
         by = next((name for name in self._callers() if name not in self.HELPERS), '')
@@ -571,6 +586,17 @@ class DrawList:
             colour, mode = self.o.u32(command + 0x4E), self.o.u32(command + 0xC)
             item['waiting'] = False
             item |= shade(colour) | dict(blend='on' if mode & 0x40 else 'table' if mode & 2 else 'off')
+            turn, = struct.unpack('<f', self.o.read(command + 0x56, 4))
+            if turn:  # the part of the picture that is not empty, and its place before it turns
+                x, y, width, height = (struct.unpack('<f', self.o.read(command + at, 4))[0]
+                                       for at in (0x24, 0x28, 0x46, 0x4A))
+                item |= dict(x=tidy(x - width / 2), y=tidy(y - height / 2), width=tidy(width), height=tidy(height),
+                             turn=round(turn * 1024 / math.pi))
+
+    def _tile(self, at, _, stack):
+        """The next triangle shows this tile of the models."""
+        tiles = np.frombuffer(self.o.read(address('bl320_sprite_bank_2'), 1024), np.uint32)
+        self.tile = next(map(int, np.flatnonzero(tiles == struct.unpack_from('<I', stack)[0])), None)
 
     def _triangles(self, corners, at, _, stack):
         *places, texture, mode = struct.unpack_from(f'<{corners + 2}I', stack)
@@ -579,12 +605,15 @@ class DrawList:
         name = getattr(surface, 'name', None)
         x, y = points['x'], points['y']
         box = [tidy(v) for v in (x.min(), y.min(), x.max(), y.max())]
-        look = dict(blend='on' if mode & 0x40 else 'off')
+        look = dict(blend='on' if mode & 0x40 else 'table' if mode & 2 and texture else 'off')
         if len(set(points['colour'])) == 1:
             look |= shade(int(points['colour'][0]))
         key = name, mode, self.layer
         last = self.items[-1] if self.items else {}
-        if last.get('key') == key and (texture or self.layer == 'world'):
+        piece = name and name.startswith('model tile') and self.layer != 'world'  # a model over the interface
+        if piece:
+            look |= dict(tile=self.tile, glow=f"#{int(points['glow'][0]) & 0xFFFFFF:06x}")
+        if last.get('key') == key and (texture or self.layer == 'world') and not piece:
             last['count'] += corners - 2
             last['box'] = [*map(min, last['box'][:2], box[:2]), *map(max, last['box'][2:], box[2:])]
             for detail in ('points', 'colour', 'opacity'):
@@ -605,6 +634,8 @@ class DrawList:
             width, height = a, b
         elif at == FUNCTION['fade_mask']:
             more['blend'] = 'shade'
+        elif at == FUNCTION['read_ghost0']:
+            more['blend'] = 'mix'
         elif at == 0x52C300:
             more |= dict(shape_only=True, palette=a & 255)
         self._put(x, y, width, height, picture, **more)
