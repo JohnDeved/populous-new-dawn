@@ -35,7 +35,12 @@ def load(game, number):
 
 def swap(mission, functions, name):
     old, new = functions[name]
-    mission.o.write(old, b'\xe9' + struct.pack('<i', new - old - 5))  # jmp new
+    patch(mission, old, b'\xe9' + struct.pack('<i', new - old - 5))  # jmp new
+
+
+def patch(mission, at, code):
+    mission.o.write(at, code)
+    mission.o.cpu.ctl_remove_cache(at, at + len(code))  # the emulator keeps translated code
 
 
 def filler(at):
