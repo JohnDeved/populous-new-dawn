@@ -149,6 +149,7 @@ export class Input {
     globals.entry_object = entry?.object ?? 0
     globals.entry_number = entry?.number ?? 0
     globals.pointed_status = pointed.explains ?? 0
+    globals.info_panel_pointed = pointed.panel === undefined ? 0 : 2
     if (pointed.panel !== undefined) {
       const panel = this.infoPanels[pointed.panel]!
       if (panel.phase === OPEN) panel.frames_left = panel.stay_frames
