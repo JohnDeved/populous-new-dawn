@@ -3,7 +3,7 @@
 // 004c6da0
 /* Task 0: find a site, place the plan, send and refill 2 Braves */
 
-void step_build_task(T_tribe *tribe,int param_2)
+void step_build_task(T_tribe *tribe,int task_index)
 
 {
   undefined1 *puVar1;
@@ -15,18 +15,14 @@ void step_build_task(T_tribe *tribe,int param_2)
   ushort uVar6;
   uint uVar7;
   uint uVar8;
-  undefined4 uVar9;
-  int iVar10;
+  undefined4 wanted;
+  int result;
   T_object *poVar11;
-  ushort *puVar12;
-  ushort local_1a;
-  undefined1 local_8;
-  undefined1 uStack_7;
-  undefined2 local_6;
-  undefined1 uStack_5;
-  int local_4;
+  ushort *next_selected;
+  ushort door [2];
+  int people_left;
 
-  task = tribe->tasks + param_2;
+  task = tribe->tasks + task_index;
   switch(task->phase) {
   case 0:
     task->phase = 2;
@@ -46,7 +42,7 @@ void step_build_task(T_tribe *tribe,int param_2)
     }
     cVar2 = *(char *)((int)&task->remaining + 1);
     if (cVar2 == '\x04') {
-      if ((task->extra == 0) && (iVar10 = has_tower_cell(tribe), iVar10 != 0)) {
+      if ((task->extra == 0) && (result = has_tower_cell(tribe), result != 0)) {
         *(ushort *)&task->scratch = tribe->tower_cell;
       }
       *(undefined2 *)((int)&task->scratch + 2) = 2000;
@@ -70,8 +66,8 @@ void step_build_task(T_tribe *tribe,int param_2)
     *(undefined1 *)((int)&task->elapsed + 3) = 0;
   case 2:
 sw_004c6dca_caseD_2:
-    iVar10 = search_building_site(tribe,(ushort *)task,(uint)*(byte *)((int)&task->elapsed + 2));
-    if (iVar10 == 1) {
+    result = search_building_site(tribe,(ushort *)task,(uint)*(byte *)((int)&task->elapsed + 2));
+    if (result == 1) {
       if (*(char *)((int)&task->remaining + 1) != '\x04') {
         task->phase = 4;
         *(undefined1 *)&task->elapsed = 0;
@@ -80,7 +76,7 @@ sw_004c6dca_caseD_2:
       task->phase = 3;
       return;
     }
-    if (iVar10 != 2) {
+    if (result != 2) {
       return;
     }
     task->phase = 9;
@@ -96,11 +92,10 @@ sw_004c6dca_caseD_2:
         poVar11 = poVar5;
       }
       if (poVar11 != (T_object *)0x0) {
-        building_plan_outside_point(poVar11,&local_8);
+        building_plan_outside_point(poVar11,door);
         tribe->base_radius = 0;
         tribe->base_set = 1;
-        local_1a = CONCAT11(uStack_5,uStack_7) & 0xfefe;
-        tribe->base_cell = local_1a;
+        tribe->base_cell = CONCAT11(door[1] >> 8,door[0] >> 8) & 0xfefe;
       }
     }
     task->phase = 4;
@@ -110,26 +105,27 @@ sw_004c6dca_caseD_2:
     acquire_task_selection(tribe,(int)task,5);
     return;
   case 5:
-    uVar9 = builders_wanted(tribe,(int)*(char *)((int)&task->remaining + 1),selected_people);
-    local_4 = select_computer_people(tribe,2,2,0xffffffff,1,(short)task->scratch,0,uVar9);
-    if (local_4 == 0) {
+    wanted = builders_wanted(tribe,(int)*(char *)((int)&task->remaining + 1));
+    people_left = select_computer_people(tribe,2,2,0xffffffff,1,(short)task->scratch,0,wanted,
+                                     selected_people);
+    if (people_left == 0) {
       task->phase = 9;
       return;
     }
-    *(char *)&task->elapsed = (char)task->elapsed + (char)local_4;
-    if (0 < local_4) {
-      puVar12 = selected_people + 1;
+    *(char *)&task->elapsed = (char)task->elapsed + (char)people_left;
+    if (0 < people_left) {
+      next_selected = selected_people + 1;
       do {
-        poVar11 = object_by_id[*puVar12];
+        poVar11 = object_by_id[*next_selected];
         if ((poVar11->flags2 & 0x100000) == 0) {
           poVar11->field_0x7d = poVar11->state;
           empty_unit_function(poVar11);
           poVar11->state = 0xe;
           init_object_state(poVar11);
         }
-        puVar12 = puVar12 + 2;
-        local_4 = local_4 + -1;
-      } while (local_4 != 0);
+        next_selected = next_selected + 2;
+        people_left = people_left + -1;
+      } while (people_left != 0);
     }
     task->phase = 6;
     tribe->command_delay = 0x14;
@@ -199,8 +195,8 @@ sw_004c6dca_caseD_2:
       check_site_progress(tribe,task);
     }
     bVar3 = poVar11->field_0x9a;
-    iVar10 = builders_wanted(tribe,(int)*(char *)((int)&task->remaining + 1));
-    if ((int)(uint)bVar3 < iVar10) {
+    result = builders_wanted(tribe,(int)*(char *)((int)&task->remaining + 1));
+    if ((int)(uint)bVar3 < result) {
       bVar4 = *(byte *)((int)&task->elapsed + 1);
       if (bVar4 < 0x10) {
         *(byte *)((int)&task->elapsed + 1) = bVar4 + 1;
