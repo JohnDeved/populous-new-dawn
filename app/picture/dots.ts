@@ -4,6 +4,7 @@ import type { Colours } from './colours.ts'
 import { type Flat, rgb, SHAPE } from './flat.ts'
 import { Moving } from './moving.ts'
 import type { Stage } from './stage.ts'
+import { way } from './view.ts'
 
 /** The small map in pixels. It holds the whole world, 128 x 128 cells. */
 export const [WIDTH, HEIGHT] = [100, 96]
@@ -12,7 +13,8 @@ const [PERSON, BUILDING, SPECIAL, HELPER] = [1, 2, 6, 10]
 /** Models of people, of specials and of helpers. */
 const [SHAMAN, GIFT, FIGHT] = [7, 2, 8]
 /** Bits of `level_flags`, a cell's flags, `level_flags_2` and `flags4`. */
-const [FOG, SEEN, HIDES_PEOPLE, HIDES_BUILDINGS, AWAY] = [4, 8, 0x100, 0x200, 0x40000000]
+export const [FOG, SEEN] = [4, 8]
+const [HIDES_PEOPLE, HIDES_BUILDINGS, AWAY] = [0x100, 0x200, 0x40000000]
 /** Bit of `order_turn`: marks of fights blink. */
 const BLINKS = 4
 /** Pictures of HFX: a mark for a fight, and a disk and a ring 5 pixels wide. */
@@ -49,6 +51,7 @@ export class Dots {
     const { data, bytes } = rules
     const fog = (globals.level_flags & FOG) !== 0
     const { level_flags_2: options, tribe_palette } = globals
+    const shows = rules.occupant('shows_on_minimap')
     const dark = rgb(this.colours, bytes[rules.address('global_palette_indexes') + DARK]!)
     flat.clear()
     // The original forgets to set the size for buildings: they take that of the dot before, and
@@ -68,12 +71,12 @@ export class Dots {
         if (tribe < 0) small = true
         else {
           if (data.getUint32(object + at.flags4, true) & AWAY) continue
-          if (options & HIDES_PEOPLE && !rules.call('shows_on_minimap', object)) continue
+          if (options & HIDES_PEOPLE && !shows(object)) continue
           small = false
           colour = bytes[tribe_palette + 5 * tribe + PEOPLE]!
         }
       } else if (kind === BUILDING) {
-        if (options & HIDES_BUILDINGS && !rules.call('shows_on_minimap', object)) continue
+        if (options & HIDES_BUILDINGS && !shows(object)) continue
         colour = bytes[tribe_palette + 5 * tribe + BUILDINGS]!
       } else if (kind === SPECIAL) {
         if (model !== GIFT) continue
@@ -108,13 +111,11 @@ export class Dots {
       this.left = (across * WIDTH) >> 8
       this.top = HEIGHT - ((up * HEIGHT) >> 8)
     } else {
-      this.left = around(x - cameraX) * WIDTH - size / 2
-      this.top = HEIGHT - around(y - cameraY) * HEIGHT - size / 2
+      this.left = (way(x - cameraX) / 65536 + 0.5) * WIDTH - size / 2
+      this.top = HEIGHT - (way(y - cameraY) / 65536 + 0.5) * HEIGHT - size / 2
     }
   }
 }
 
 /** Cells times 2. */
 export const even = (place: number) => (place >> 8) & 0xfe
-/** 0 to 1 across the map, with the camera in the middle. */
-const around = (way: number) => way / 65536 + 0.5 - Math.floor(way / 65536 + 0.5)

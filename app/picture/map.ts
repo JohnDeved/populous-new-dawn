@@ -4,7 +4,6 @@ import {
   floor,
   Fn,
   fwidth,
-  mod,
   texture,
   uniform,
   varying,
@@ -26,10 +25,11 @@ import {
 import type { Game } from '../../game/game.ts'
 import type { Camera, Part, Picture, Screen } from '../parts.ts'
 import type { Colours } from './colours.ts'
-import { Dots, even, HEIGHT, WIDTH } from './dots.ts'
+import { Dots, FOG, HEIGHT, SEEN, WIDTH } from './dots.ts'
 import { Flat } from './flat.ts'
 import { MAP } from './ground.ts'
 import { ON_GLOBE, PASS, type Stage } from './stage.ts'
+import { wholeMap } from './whole-map.ts'
 
 type MapPlace = NonNullable<Picture['mapAt']>
 
@@ -37,8 +37,6 @@ type MapPlace = NonNullable<Picture['mapAt']>
 const ENLARGED = 6 / 5
 /** Bytes of a cell, and where its parts are. */
 const [CELL, CELL_HEIGHT, CLIFF, DARKNESS] = [16, 4, 10, 13]
-/** Bits of `level_flags` and of a cell's flags. */
-const [FOG, SEEN] = [4, 8]
 /** Rows of `bigf0` where flat ground and cliffs begin, its last row, and the column of flat ground. */
 const [GROUND_ROW, CLIFF_ROW, LAST_ROW, PLAIN] = [120, 140, 1151, 64]
 /** The dark colour in `global_palette_indexes`. */
@@ -68,6 +66,10 @@ export function map(stage: Stage): Part {
       land.mesh.visible = seen
       if (seen) dots.draw(camera.x, camera.y, turnPart)
       else flat.clear()
+      if (exact) {
+        land.whole(stage, flat, camera)
+        flat.clear()
+      }
       const angle = ((2047 - camera.angle) * Math.PI) / 1024
       flat.turn(place, angle, ENLARGED)
       flat.show(width, height)
@@ -79,19 +81,22 @@ export function map(stage: Stage): Part {
 /** The ground of the small map, one colour for each cell (004206e0). */
 export class MapLand {
   readonly mesh: Mesh
-  /** Numbers of the palette, and their colours. */
+  /** Numbers of the palette, and their colours. In exact pictures the colours of the whole map. */
   private readonly numbers = new Uint8Array(MAP * MAP)
-  private readonly pixels = new Uint32Array(MAP * MAP)
-  private readonly picture = new DataTexture(new Uint8Array(this.pixels.buffer), MAP, MAP)
+  private readonly pixels: Uint32Array<ArrayBuffer>
+  private readonly picture: DataTexture
   private readonly exact: boolean
   /** Left, top, width and height, from -1 to 1 across the screen. */
   private readonly place = uniform(new Vector4())
   private readonly turned = uniform(new Vector2())
-  /** The cell in the middle, with fractions. In exact pictures how far the map is moved, in pixels. */
+  /** The cell in the middle, with fractions. */
   private readonly middle = uniform(new Vector2())
 
   constructor(exact: boolean) {
     this.exact = exact
+    const [across, down] = exact ? [WIDTH, HEIGHT] : [MAP, MAP]
+    this.pixels = new Uint32Array(across * down)
+    this.picture = new DataTexture(new Uint8Array(this.pixels.buffer), across, down)
     const { picture, place, turned } = this
     picture.magFilter = picture.minFilter = LinearFilter
     picture.wrapS = picture.wrapT = RepeatWrapping
@@ -113,8 +118,8 @@ export class MapLand {
         way.x.mul(turned.x).add(way.y.mul(turned.y)),
         way.y.mul(turned.x).sub(way.x.mul(turned.y))
       ).add(vec2(WIDTH / 2, HEIGHT / 2))
-      const cell = exact ? this.wholeCell(at) : this.sharpCell(at)
-      return vec4(texture(picture, cell.div(MAP)).level(float(0)).rgb, 1)
+      const texel = exact ? floor(at.add(0.001)).add(0.5) : this.sharpCell(at)
+      return vec4(texture(picture, texel.div(vec2(across, down))).level(float(0)).rgb, 1)
     })()
     const geometry = new BufferGeometry()
     const corners = new Float32Array([0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0])
@@ -131,9 +136,7 @@ export class MapLand {
       (-2 * at.height) / height
     )
     this.turned.value.set(Math.cos(angle), Math.sin(angle)).divideScalar(ENLARGED)
-    if (this.exact) {
-      this.middle.value.set(moved(x, WIDTH), moved(y, HEIGHT))
-    } else this.middle.value.set(x / 512, y / 512)
+    this.middle.value.set(x / 512, y / 512)
   }
 
   /** A place in the picture, in cells. Colours only mix within a pixel of the screen. */
@@ -145,18 +148,17 @@ export class MapLand {
     return seam.add(cell.sub(seam).div(fwidth(cell)).clamp(-0.5, 0.5))
   }
 
-  /** The original paints its map in whole pixels, and so it leaves out some cells. */
-  private wholeCell(at: Node<'vec2'>): Node<'vec2'> {
-    const pixel = floor(at.add(0.001))
-    const column = mod(pixel.x.add(this.middle.x), WIDTH)
-    const row = float(HEIGHT - 1).sub(mod(pixel.y.sub(this.middle.y), HEIGHT))
-    return vec2(cellOf(column, WIDTH), cellOf(row, HEIGHT))
+  /** Exact pictures turn the map with its dots, as the original does. */
+  whole({ colours, banks }: Pick<Stage, 'colours' | 'banks'>, dots: Flat, camera: Camera): void {
+    wholeMap(colours, banks, this.numbers, dots, camera, this.pixels)
+    this.picture.needsUpdate = true
   }
 
   /** Look at all cells again. */
   paint(game: Game, colours: Colours): void {
     const { numbers, pixels } = this
     landOf(game, colours, numbers)
+    if (this.exact) return
     let changed = false
     for (let i = 0; i < numbers.length; i++) {
       const pixel = colours.pixels[numbers[i]!]!
@@ -167,12 +169,6 @@ export class MapLand {
     if (changed) this.picture.needsUpdate = true
   }
 }
-
-/** By how many pixels the original moves a side of the map for a camera there. */
-export const moved = (camera: number, size: number) => (even(camera + 0x8000) * size) >> 8
-/** The cell that it shows at a pixel of a side. */
-const cellOf = (pixel: Node<'float'>, size: number) =>
-  floor(floor(pixel.mul(Math.trunc(2 ** 24 / size)).div(65536)).div(2)).add(0.5)
 
 /** The colour of each cell, as a number of the palette. */
 export function landOf({ rules, state, globals }: Game, colours: Colours, out: Uint8Array): void {

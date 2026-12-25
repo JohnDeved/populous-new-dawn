@@ -2,6 +2,7 @@ import type { Game } from '../../game/game.ts'
 import type { Records } from '../../game/names.ts'
 import type { Moment } from '../parts.ts'
 import type { Flat } from './flat.ts'
+import { way } from './view.ts'
 
 /** The original has 1,000 in a picture of 640 x 480. Larger ones get more. */
 const [STARS, PIXELS, MOST] = [1000, 640 * 480, 5000]
@@ -92,6 +93,3 @@ export class Stars {
     flat.show(width, height)
   }
 }
-
-/** The short way around the world. */
-const way = (distance: number) => distance - 65536 * Math.floor(distance / 65536 + 0.5)

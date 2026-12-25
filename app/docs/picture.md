@@ -68,8 +68,9 @@ The picture **only reads** the state. It never writes to it. Two kinds of drawin
 | `shadows.ts` | shadows, halo, swamp, footprints | |
 | `spells.ts` | lightning, tornado, debris, wobbling models | |
 | `sky.ts` | backdrop, clouds, flash | 330 |
-| `globe.ts`, `globe-land.ts`, `small.ts`, `stars.ts`, `disc.ts` | world view, its land, stars and projection | 500 |
-| `marks.ts` | everything that lies on the globe | 640 |
+| `globe.ts`, `globe-land.ts`, `small.ts`, `stars.ts`, `disc.ts` | world view, its land, stars and projection | 480 |
+| `globe-mesh.ts`, `whole-map.ts` | the original's triangles of the globe and pixels of the round map, for exact pictures | 190 |
+| `marks.ts` | everything that lies on the globe | 690 |
 | `map.ts`, `dots.ts` | round map and its dots | 310 |
 | `flat.ts`, `moving.ts` | lists of flat shapes and pictures; places between two turns on both maps | 330 |
 | `picture.ts`, `stage.ts` | renderer, passes, size, lost card, what mods use | 350 |
@@ -300,14 +301,15 @@ All 3,594 vertices of a globe picture had exactly these values [T]. We calculate
 - **Land:** `small.ts` paints all cells with 8 x 8 texels into one picture of 1024 x 1024, 25 to 60 ms for a whole map on this busy machine, once per mission. Later it paints only changed cells.
 - **Stars, marks, dots of the small map** go into lists of flat shapes (`flat.ts`), one draw each. Marks and pictures keep their size in units, and move smoothly between two turns. The original shows people where they were at the last turn.
 - **Wide screens:** the globe keeps its radius of 192 units, and there are more stars, as many per area. When it lies flat, the disc is cut off after 40 cells in the original. Ours grows with the window as it opens, up to 63 cells, so no black corners show before the ground view takes over.
-- **Exact pictures** interpolate place and light in the original's triangles, from corners on whole pixels. Without that the noise of the land gives an average difference of 4 to 6 instead of 1 to 2.
+- **Sharp marks:** while the globe rests, what stands still lies on whole pixels of the display. What moves is blended, and so are all marks while the globe moves.
+- **Exact pictures** draw the original's triangles (`globe-mesh.ts`), with corners on whole pixels. Without that the noise of the land gives an average difference of 4 to 6.
 - `camera.globe` is never 0 in the world view, also when the globe lies flat. Meshes choose their side with `layers`, see `ON_GLOBE` in `stage.ts`.
 
 ### Minimap
 
 A 128 x 128 texture, one texel per cell. It is drawn into the world canvas at the place of the map (`Picture.mapAt`), under a hole in the control panel, and scrolled and turned in the shader. Dots are drawn over it and turn with it. Colours, dots and who shows: `original/docs/drawing.md`, chapter 11.
 
-- The original counts in cells and whole pixels, and its map jumps from cell to cell. Ours moves smoothly, with land and dots at their true places; that is at most 1.5 pixels of 640 x 480 away.
+- The original counts in cells and whole pixels, and its map jumps from cell to cell. Ours moves smoothly, with land and dots at their true places; that is at most 1.5 pixels of 640 x 480 away. Exact pictures first put land and dots into the original's 100 x 96 pixels (`whole-map.ts`) and turn those.
 - We keep the size of building dots as it is, with the original's bug.
 
 ## 9. Time
@@ -530,9 +532,9 @@ The address needs `&part=`: how far the original was on the way to its last turn
 
 **World view and round map** [T]:
 
-- `node judge/globe.ts`: in 15 scenes of the world view every picture, tint, ring and mark has the same place, size, opacity and order as in the original's list, and so have all stars. The scenes show the globe round, half open and flat on both ways, fog, a fight, Swarm, Firestorm, Angel of Death, Invisibility, a plan, a range and Towers. The small tiles of the land are equal to the last texel, but for 2 cells in mission 10 and 18, where the original's are older than its land.
-- `node judge/map.ts`: the round map before it is turned is equal in every pixel in all 196 scenes that have one.
-- `node judge/look.ts`: the world view differs by 0.6 to 1.7 on average, with 0.18 to 0.38 % of the pixels off by more than 32, on WebGPU and WebGL2 alike. What is left are lines at the edges of the original's triangles, one place where it cuts them smaller in another way, and pictures at the edge of the globe, which are not in their own size. The round map, now with the control panel over it: 0.02 to 0.20, at most 0.14 %. While the globe moves, the original's map is one picture behind it; then it is not compared.
+- `node judge/globe.ts`: in 17 scenes of the world view every picture, tint, ring and mark has the same place, size, opacity and order as in the original's list, and so have all stars. Each square of land is cut into as many triangles in the same place. The scenes show the globe round, half open and flat on both ways, fog, a fight, Swarm, Firestorm, Angel of Death, Invisibility, a plan, a range, Towers, and missions with many buildings and people. The small tiles of the land are equal to the last texel, but for 2 cells in mission 10 and 18, where the original's are older than its land. Painted again they are equal.
+- `node judge/map.ts`: the round map before it is turned is equal in every pixel in all 208 scenes that have one.
+- `node judge/look.ts`: the round globe differs by 0.0 to 0.3 on average, with 0.01 to 0.25 % of the pixels off by more than 32, on WebGPU and WebGL2 alike; on its way from or to the flat map by 0.6 to 1.1, with 0.02 to 0.16 %. What is left are single pixels at the edges of triangles, and pictures at the edge of the globe, which are not in their own size. The round map, now with the control panel over it: at most 0.02, with 0.04 %. While the globe moves, the original's map is one picture behind it; then it is not compared.
 - `judge/globe.test.ts`: at 60 and 144 pictures per second a thrown globe and one that opens are within 0.6 units of the same way at 1,000 pictures per second.
 
 The trial's numbers for the starts of missions 1, 5, 10 and 22:

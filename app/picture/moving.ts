@@ -1,5 +1,6 @@
 import { offsets } from './banks.ts'
 import type { Stage } from './stage.ts'
+import { way } from './view.ts'
 
 /** An object this far from its shown place has just come there. */
 const JUMP = 1024
@@ -9,6 +10,8 @@ export class Moving {
   /** Found by `locate`. */
   x = 0
   y = 0
+  /** It has not moved in the last turn. */
+  still = true
   private readonly stage: Pick<Stage, 'game' | 'things' | 'exact'>
   private readonly at
 
@@ -25,7 +28,10 @@ export class Moving {
     this.y = data.getUint16(object + at.y, true)
     if (stage.exact) return
     const { things } = stage
-    things.locate(data.getUint16(object + at.id, true), turnPart, false)
+    const id = data.getUint16(object + at.id, true)
+    this.still = !things.dx[id] && !things.dy[id]
+    if (this.still) return
+    things.locate(id, turnPart, false)
     const x = way(things.shownX - this.x)
     const y = way(things.shownY - this.y)
     if (Math.abs(x) > JUMP || Math.abs(y) > JUMP) return
@@ -33,6 +39,3 @@ export class Moving {
     this.y += y
   }
 }
-
-/** The short way around the world. */
-const way = (distance: number) => distance - 65536 * Math.round(distance / 65536)

@@ -1,9 +1,11 @@
 import type { Game } from '../../game/game.ts'
+import type { GameFunction } from '../../game/rules.ts'
 import type { Records } from '../../game/names.ts'
 import type { Moment } from '../parts.ts'
 import { type Banks, EFFECTS, offsets } from './banks.ts'
 import type { Colours } from './colours.ts'
 import { type Disc, RADIUS } from './disc.ts'
+import { FOG, SEEN } from './dots.ts'
 import { ALPHA, type Flat, PICTURE, rgb, SHAPE } from './flat.ts'
 import { Moving } from './moving.ts'
 import type { Stage } from './stage.ts'
@@ -19,8 +21,8 @@ const [STONE_HEAD, REINCARNATION_SITE] = [9, 12]
 const [BLAST_RING, SMOKE, FIRE, BLACK_SMOKE, SWARM] = [2, 3, 4, 10, 27]
 const [INSECTS, INSECT_PLACES] = [5, 0x76]
 const FIGHT = 8
-/** Bits of `level_flags` and of a cell's flags. */
-const [FOG, SEEN, BLOCKED, PREVIEW, FOOTPRINT, PLAN] = [4, 8, 0x100, 0x80, 0x200, 0x400]
+/** Bits of a cell's flags. */
+const [BLOCKED, PREVIEW, FOOTPRINT, PLAN] = [0x100, 0x80, 0x200, 0x400]
 /** `flags2`, `flags4` and `render_flags` of objects. */
 const [INSIDE, SHOWN_INSIDE, AWAY, HIDDEN, UNSEEN] = [0x800000, 0x20000, 0x40000000, 0x10, 0x20000]
 const INVISIBLE = 0x800
@@ -110,6 +112,14 @@ export class Marks {
   /** Buildings with a cell on the globe that may be seen, by id. */
   private readonly standing = new Uint8Array(2048)
   private turnPart = 1
+  /** Asked for each object, so found once per picture. */
+  private showsIcon!: GameFunction
+  private shownTribe!: GameFunction
+  private copiedTribe!: GameFunction
+  private showsSpy!: GameFunction
+  /** Pixels of the display in a unit while the globe rests, or 0. */
+  private pixels = 0
+  private readonly before = { x: 0, y: 0, flat: 0 }
   private pulse = 0
   /** The points of a circle on the screen, and which of them are on the globe. */
   private readonly pointX = new Float32Array(STEPS + 1)
@@ -156,8 +166,18 @@ export class Marks {
     this.places = game.list('unit_type_array_building', 'unit_type_building')[TOWER]!.slots
   }
 
-  draw({ dt, turnPart }: Moment): void {
-    const { globe_ring_angle, sky_tick_counter } = this.game.globals
+  draw({ dt, turnPart, screen }: Moment): void {
+    const { game, disc, before } = this
+    const { globe_ring_angle, sky_tick_counter } = game.globals
+    this.showsIcon = game.rules.occupant('can_show_unit_icon')
+    this.shownTribe = game.rules.occupant('shown_tribe')
+    this.copiedTribe = game.rules.occupant('copied_tribe')
+    this.showsSpy = game.rules.occupant('spy_disguise_pending')
+    const rests = disc.x === before.x && disc.y === before.y && disc.flat === before.flat
+    this.pixels = rests ? screen.scale : 0
+    before.x = disc.x
+    before.y = disc.y
+    before.flat = disc.flat
     this.turnPart = turnPart
     this.pulse = this.exact
       ? globe_ring_angle + (sky_tick_counter >> 4)
@@ -216,7 +236,10 @@ export class Marks {
     const { x: middleX, y: middleY } = disc.locate(x, y)
     const inside = disc.shows(x, y)
     for (let i = 0; i < STEPS; i++) {
-      const [ax, ay, bx, by] = [pointX[i]!, pointY[i]!, pointX[i + 1]!, pointY[i + 1]!]
+      const ax = pointX[i]!
+      const ay = pointY[i]!
+      const bx = pointX[i + 1]!
+      const by = pointY[i + 1]!
       // Beyond the edge it folds back
       const front = (bx - ax) * (middleY - by) <= (by - ay) * (middleX - bx)
       if (front && (inside || shown[i] || shown[i + 1]))
@@ -255,12 +278,14 @@ export class Marks {
     const { game, disc } = this
     const { data } = game.rules
     const start = game.state.cells
+    // The original goes in steps of 2 from half a cell of the camera, and asks there
+    const [halfX, halfY] = [disc.x & 256, disc.y & 256]
     const fog = (game.globals.level_flags & FOG) !== 0
     const [left, top] = [Math.floor(disc.x / 512), Math.floor(disc.y / 512)]
     const reach = Math.ceil(disc.edge)
     for (let row = top - reach; row <= top + reach; row++) {
       for (let column = left - reach; column <= left + reach; column++) {
-        if (!disc.shows(column * 512, row * 512)) continue
+        if (!disc.shows(column * 512 + halfX, row * 512 + halfY)) continue
         const cell = start + 16 * ((row & 127) * 128 + (column & 127))
         const flags = data.getUint32(cell, true)
         if (flags & (PREVIEW | FOOTPRINT | PLAN) && (!fog || flags & SEEN))
@@ -283,7 +308,7 @@ export class Marks {
       const building = data.getUint32(game.globals.object_by_id + 4 * id, true)
       if (!building) return
       if (flags & FOOTPRINT) {
-        if (!game.rules.call('can_show_unit_icon', building, cell)) return
+        if (!this.showsIcon(building, cell)) return
         this.standing[id] = 1
       }
       tribe = data.getInt8(building + at.tribe)
@@ -322,7 +347,7 @@ export class Marks {
         continue
       }
       const mark = this.kindOf(object, kind, model)
-      if (mark < 0 || !game.rules.call('can_show_unit_icon', object, cell)) continue
+      if (mark < 0 || !this.showsIcon(object, cell)) continue
       this.collect(mark, object)
       if (mark !== DOTS) continue
       const { x, y } = this
@@ -353,7 +378,7 @@ export class Marks {
   }
 
   private push(kind: number, object: number): void {
-    const { x, y } = this.disc.locate(this.x, this.y)
+    const { x, y } = this.placed()
     if (this.count === this.kinds.length) {
       this.kinds = twice(this.kinds)
       this.objects = twice(this.objects)
@@ -374,6 +399,17 @@ export class Marks {
     this.y = moving.y
   }
 
+  /** Where the point found by `locate` is on the screen. What stands still is sharp. */
+  private placed(): { x: number; y: number } {
+    const { disc, moving, pixels } = this
+    const place = disc.locate(this.x, this.y)
+    if (pixels && moving.still) {
+      place.x = Math.round(place.x * pixels) / pixels
+      place.y = Math.round(place.y * pixels) / pixels
+    }
+    return place
+  }
+
   /** Buildings, vehicles and Stone Heads. Toward the edge they shrink to half their size. */
   private pictures(): void {
     const { game, at, disc, flat, banks, exact } = this
@@ -392,7 +428,7 @@ export class Marks {
       this.locate(object)
       if (fog && !this.seen(this.x, this.y)) continue
       if (data.getUint8(object + at.class) !== BUILDING && !disc.shows(this.x, this.y)) continue
-      const { x, y } = disc.locate(this.x, this.y)
+      const { x, y } = this.placed()
       let [width, height] = [widths[picture]!, heights[picture]!]
       const [right, down] = [width >> 1, height >> 1]
       const far = ((x - right - disc.centre.x) ** 2 + (y - down - disc.centre.y) ** 2) / RADIUS ** 2
@@ -522,9 +558,9 @@ export class Marks {
     if (model === SPY) {
       if (!mine) {
         model = BRAVE
-        tribe = rules.call('shown_tribe', object)
-      } else if (!rules.call('spy_disguise_pending', object) || !(state.turn & 2)) {
-        tribe = rules.call('copied_tribe', object)
+        tribe = this.shownTribe(object)
+      } else if (!this.showsSpy(object) || !(state.turn & 2)) {
+        tribe = this.copiedTribe(object)
       }
     }
     const colour =

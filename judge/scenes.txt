@@ -228,3 +228,5 @@ globe-hidden | m10 | cast 6 0 0; wait effect 13; turns 10; key enter; frames 60 
 globe-crew | build-crew | key enter; frames 60 | World view with a building plan
 globe-range | world-view | point 45 455; frames 4 | World view, pointer on a spell: its range
 globe-tower | build-tower-done | key enter; frames 60 | World view of an own Tower
+globe-enemies | three-enemies | key enter; frames 60 | World view with three enemies: icons and people near the edge
+globe-crowd | m25 | key enter; frames 60 | World view and round map with a large army
