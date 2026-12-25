@@ -619,6 +619,16 @@ def habits(text):
     return found
 
 
+def pieces(keys):
+    """Our page never lets go of a key or button in the tick of its press."""
+    ticks = [[]]
+    for code, down in keys:
+        if Browser.page and not down and (code, 1) in ticks[-1]:
+            ticks.append([])
+        ticks[-1].append((code, down))
+    return ticks
+
+
 def play(pair, hands, ticks, show, more):
     """Returns the differences of the first tick that has any."""
     kinds = KINDS | more
@@ -640,8 +650,10 @@ def play(pair, hands, ticks, show, more):
             calls = [one[1:] for one in step if one[0] == 'call']
             if show and step:
                 print('   ', step, pair.pointer, pair.under, flush=True)
-            if found := pair.tick([one for one in step if one[0] != 'call'], calls):
-                return found
+            for keys in pieces([one for one in step if one[0] != 'call']):
+                if found := pair.tick(keys, calls):
+                    return found
+                calls = ()
             if pair.ticks >= ticks:
                 break
     return []

@@ -43,8 +43,10 @@ const BUTTONS = [MOUSE.left, MOUSE.middle, MOUSE.right]
 interface Event {
   /** Where a click was made, in units, and what was there. */
   at?: { x: number; y: number; pointed: Pointed }
-  /** A key and its place in `keys_held`, `keys_down` and `keys_up` after the event, or before. */
-  key?: number
+  /** Code of a key or a mouse button, and whether it goes down. */
+  code?: number
+  down?: boolean
+  /** Of a key: `keys_held`, `keys_down` and `keys_up` after the event, or before it. */
   state?: [held: number, down: number, up: number]
   act(): unknown
   /** The rules drop what else comes in the tick. */
@@ -140,9 +142,9 @@ export function createControls(
     ...interfaces.under?.(pointer.x, pointer.y),
   })
 
-  function pushKey(key: number, down: boolean) {
+  function pushKey(code: number, down: boolean) {
     const held = Number(down)
-    waiting.push({ key, state: [held, held, 1 - held], act: () => game.key(key, down) })
+    waiting.push({ code, down, state: [held, held, 1 - held], act: () => game.key(code, down) })
   }
   /** What the original has no key for, so it does not look whether the input is locked. */
   function pushExtra(act: () => void) {
@@ -152,11 +154,12 @@ export function createControls(
   /** A click happens where the pointer was, on the picture that the player saw. */
   function click(button: number, down: boolean) {
     const { x, y } = pointer
+    const code = BUTTONS[button]!
     waiting.push({
       at: { x, y, pointed: look() },
-      act() {
-        if (!interfaces.press(x, y, button, down)) game.mouse(BUTTONS[button]!, down)
-      },
+      code,
+      down,
+      act: () => interfaces.press(x, y, button, down) || game.mouse(code, down),
     })
   }
 
@@ -204,7 +207,7 @@ export function createControls(
     if (!state) return
     const { bytes } = rules
     for (let i = 0; i < state.length; i++) {
-      const at = states[i]! + event.key!
+      const at = states[i]! + event.code!
       const now = bytes[at]!
       bytes[at] = state[i]!
       state[i] = now
@@ -369,8 +372,13 @@ export function createControls(
 
     deliver() {
       let spot: Event['at']
+      const fresh: number[] = []
       while (waiting.length) {
-        const { at, act, last } = waiting[0]!
+        const { at, code, down, act, last } = waiting[0]!
+        // A press lasts a tick at least, or a tap on a trackpad draws a box from where the last
+        // one began
+        if (!down && fresh.includes(code!)) return
+        if (down) fresh.push(code!)
         // The rules look at one place in a tick
         if (at && spot && (at.x !== spot.x || at.y !== spot.y)) return
         spot ??= at
