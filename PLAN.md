@@ -74,7 +74,7 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 ### 2. Deep delete (done)
 
 - Ten system documents in `original/docs/` hold what years of research found out. Every statement was checked against the original program by one agent and attacked by another.
-- `original/names.json` holds names for functions, globals and records. All 1,449 functions with game rules have a name and a purpose, checked in the code. Names are still checked again when a function is cleaned.
+- `original/names.json` holds names for functions, globals and records. All 1,450 functions with game rules have a name and a purpose, checked in the code. Names are still checked again when a function is cleaned.
 - The old simulation, its tests, all evidence, tooling, ledgers and outdated documents are deleted.
 - One GitHub workflow remains: check. Nothing publishes to the live site by itself any more. Preview links return in phase 4, and production in phase 6, each with a workflow the owner approves.
 
@@ -84,7 +84,7 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 - **First trial:** can the decompiled C of all rule functions be made to compile as it is? If so, the whole game could run early and be cleaned file by file. If not, Mission 1 needs its functions clean first.
 - **Swap tool:** compiles one function, puts it into the running original and compares every turn. Tried by hand on `is_guarding` and `count_marker_guards`: clean versions match over 1,000 turns, wrong ones are caught.
 - **Records first:** objects, people, buildings, tribes, orders, land. One header per topic, with checked sizes and offsets.
-- **Then the functions,** system by system. 1,000 turns of Mission 1 without input use 325 of the 1,449 rule functions. Player orders, building, spells and a full win add more, so recordings for those come first.
+- **Then the functions,** system by system. 1,000 turns of Mission 1 without input use 325 of the 1,450 rule functions. Player orders, building, spells and a full win add more, so recordings for those come first.
 - One file per topic, for example `original/people/orders.cpp`. Each function keeps its original address in a comment.
 - Functions that no recording reaches are marked as unproven.
 

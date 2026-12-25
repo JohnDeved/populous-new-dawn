@@ -21,7 +21,7 @@ They help on modern machines and leave the rules alone.
 - **Colours are raw screen values.** The original filters, lights and blends palette colours as they are, without gamma steps. In Three.js: palette textures without a colour space, no output conversion, no tone mapping, no mipmaps. Otherwise light and half transparent parts come out wrong.
 - **Sprites stay data.** A browser that decodes a PNG with alpha changes the colours of see-through pixels.
 - **Wide views, presets 0 and 3:** the drawn part of the land ends inside the picture. Widen only the x values of its corners. Moving the near or far edge fills the picture with false ground from behind the camera. Far out, the curvature term overflows 32 bits. Limits: `widenGroundBounds` in the old `app/viewport-bounds.ts`.
-- **Round views, preset 2 and zooming:** add the cells next to the edge that can still reach the screen (`DisplayGroundFootprint`, same file).
+- **Round views, preset 2 and zooming (and preset 3 at 640 x 480):** add the cells next to the edge that can still reach the screen (`DisplayGroundFootprint`, same file).
 - **Sky:** it ends at the horizon row. Continue its lowest pixel row to the bottom, or gaps beside the land show the clear colour.
 - **Menu backgrounds** are 640 x 480. Cropping them to fill very wide screens was tried and rejected: the face becomes a close-up with the title on it.
 - **Moving the window to another monitor** changes the pixel ratio without a resize event. Check it every frame.

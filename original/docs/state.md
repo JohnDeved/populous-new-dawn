@@ -4,7 +4,7 @@ Addresses are in `d3dpoptb.exe`. "Turn" is one run of `main_loop_inner` (004ec6f
 
 ## How it works as a whole
 
-- **The rules use whole numbers only.** Of all rule functions, only the opening flyby (00449760, 004499e0, 00449b30, 00449d80, 0044a070) and 0042cfd0 use floating point.
+- **The rules use whole numbers only.** Of all rule functions, only the opening flyby (00449760, 004499e0, 00449b30, 00449d80, 0044a070) uses floating point.
 - All rules data sits in one flat block, `game_state`, 0xd1964 bytes: random number, turn counters, 4 tribes, 128 x 128 cells, 2000 object records, orders, routes, walk maps, statistics. A saved game is this block written to disk, with a few pointers turned into numbers.
 - Everything that lives on the map is a 179-byte object record. Ten or so classes reuse the bytes after 0x68 in their own way.
 - Objects refer to each other by number (`object_by_id`), never by pointer. The pointers in records and tribes only link lists, and lists are rebuilt.

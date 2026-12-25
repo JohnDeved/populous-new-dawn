@@ -66,7 +66,7 @@ Reference values (640x480, preset 0, heading 0, view 540x480; input is already h
 | 0x30, 0x32 | u16 | resolution of the record |
 | 0x34 | u16 | sprite enlargement / 256. **Overwritten with 280 for all records** after loading (00417000) |
 | 0x44 | i16[8] | 4 corners (x, y) in cells of the drawn quadrilateral |
-| 0x54 | u8 | 0 round area, 1 quadrilateral |
+| 0x54 | u8 | 0 round area, 1 quadrilateral. Preset 3 is round in the 640 x 480 record only |
 | 0x5d | u8 | 1 = scale sprites with distance (level_flags_1 bit 0x100) |
 - `004171f0` takes the exact resolution, else the smallest **signed** product of the two size differences. Larger screens can therefore pick odd records. `00416e50` replaces the corners for 800x600, 1024x768, 1280x1024 and uses one default for everything else.
 - Zoom transition (00417510): 3/4 of the measured fps, made even, 8 to 32 frames. The centre offset moves by `(target - value) / frames left`, all other fields by `(target - value) / (frames left - 1)`. The drawn area is round with diameter 50 while it runs. The fly-by zoom (0041c700) blends preset 0 to 2 (positive) or 3 (negative).

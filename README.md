@@ -31,7 +31,7 @@ pnpm install --frozen-lockfile
 pnpm run check
 ```
 
-The judge needs Python 3 and the original game. The second command downloads it from a community server into `.tools/game` and checks it:
+The judge needs Python 3 and the original game. `get_game.py` downloads it from a community server into `.tools/game` and checks it:
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate

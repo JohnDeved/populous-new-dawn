@@ -8,7 +8,9 @@ from pathlib import Path
 NAMES = json.loads((Path(__file__).parents[1] / 'original/names.json').read_text())
 RECORDS = NAMES['structs']
 FORMATS = dict(u8='B', i8='b', char='c', u16='H', i16='h', wchar='H', u32='I', i32='i', f32='f', f64='d')
-OBJECT_CLASSES = {1: 'person', 2: 'building', 4: 'vehicle', 5: 'scenery'}
+# Classes 6 and 10 hold several kinds of record, chosen by model.
+OBJECT_CLASSES = {1: 'person', 2: 'building', 4: 'vehicle', 5: 'scenery', 7: 'effect', 8: 'shot',
+                  9: 'building_plan', 11: 'cast_spell'}
 
 
 @cache

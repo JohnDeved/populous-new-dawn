@@ -32,7 +32,7 @@ Once the rules, menus and drawing are clean C++, this script and Ghidra are no l
 - `group` is the system a function belongs to. It is judged from its place in the program and its callers.
 - Record fields are `[offset, type, name, note]`. Types: `u8` to `u32`, `i8` to `i32`, `f32`, `f64`, `char`, `wchar`, other records, with `*` and `[n]`.
 - `purpose` says what a function or global is for, `params` and `returns` are its types, `size` is in bytes.
-- `object` is the common part of all 179-byte object records. `person`, `building`, `building_plan`, `vehicle`, `scenery` and `blast_wave` are the same record with the fields of that class.
+- `object` is the common part of all 179-byte object records. All other records of `0xb3` bytes, such as `person`, `building` or `shot`, are the same record with the fields of that class or model.
 
 There is no random number function: the program repeats `r = r * 0x24A1 + 0x24DF`, then rotates `r` right by 13 bits, wherever it draws. `game_state.random` belongs to the simulation, `cosmetic_random` to sound, messages and some effects.
 

@@ -29,8 +29,8 @@ def files(archive):
 
 def main():
     target = Path(sys.argv[1] if len(sys.argv) > 1 else '.tools/game')
-    if (target / 'd3dpoptb.exe').exists():
-        raise SystemExit(f'{target} already holds the game')
+    if target.exists():
+        raise SystemExit(f'{target} exists already')
     print('Downloading 320 MB ...', flush=True)
     with urllib.request.urlopen(URL) as response:
         data = response.read()
