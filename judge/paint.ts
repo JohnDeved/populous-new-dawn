@@ -5,9 +5,9 @@
  *     node judge/paint.ts             all scenes in .tools/reference
  *     node judge/paint.ts m1 box      scenes whose name starts so
  *
- * Where our picture is not opaque the world shines through. Such pixels count only if a picture
- * of the scene without its interface lies in the folder WORLDS. A picture with what differs in
- * red goes to work/. The map and the models of the encyclopaedia belong to others.
+ * Where our picture is not opaque the world shines through. It comes from NAME.world.png, the
+ * scene without its interface; without that file such pixels do not count. A picture with what
+ * differs in red goes to work/. The map and the models of the encyclopaedia belong to others.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { crc32, deflateSync, gunzipSync, inflateSync } from 'node:zlib'
@@ -28,7 +28,6 @@ interface List {
 }
 
 const FOLDER = process.env.REFERENCE ?? '.tools/reference'
-const WORLDS = process.env.WORLDS ?? ''
 /** Our colours are rounded to 256 steps after each layer, the original's at the end. */
 const CLOSE = 2
 /** The pointer and the panel of the star map went through 16-bit surfaces. */
@@ -36,6 +35,10 @@ const CLOSE_16_BIT = 8
 const ANYTHING = 255
 
 const edges = ({ x, y, width, height }: Box): Edges => [x, y, x + width, y + height]
+
+/** Places of the map and of models. They are not in the picture behind, so glass there does not count. */
+const foreign = ({ draws }: List): Edges[] =>
+  draws.flatMap(({ layer, texture, box }) => (!layer && texture && box ? [box] : []))
 
 /** How far a pixel may be off. */
 function limits({ draws, pointer, size: [width, height] }: List): Uint8Array {
@@ -59,6 +62,11 @@ function limits({ draws, pointer, size: [width, height] }: List): Uint8Array {
   }
   return limit
 }
+
+const isIn = (boxes: Edges[], x: number, y: number) =>
+  boxes.some(
+    ([left, top, right, bottom]) => x >= left - 1 && x <= right && y >= top - 1 && y <= bottom
+  )
 
 /** Width, height and the red, green and blue of every pixel. Reads only what Pillow writes. */
 function readPng(path: string) {
@@ -156,13 +164,16 @@ for (const file of readdirSync(FOLDER).toSorted()) {
   if (list.pointer) items.push({ kind: 'sprite', ...list.pointer, ...sizeOf(list.pointer) })
   const { pixels } = paint(game, items, { x: 0, y: 0, width, height })
   const wanted = readPng(`${FOLDER}/${scene}.png`).pixels
-  const world = existsSync(`${WORLDS}/${scene}.png`) && readPng(`${WORLDS}/${scene}.png`).pixels
+  const behind = `${FOLDER}/${scene}.world.png`
+  const world = existsSync(behind) && readPng(behind).pixels
   const limit = limits(list)
+  const others = foreign(list)
   let [seen, glass, wrong, most] = [0, 0, 0, 0]
   const shown = Uint8Array.from(wanted, value => value >> 1)
   for (let i = 0; i < width * height; i++) {
     const opacity = pixels[4 * i + 3]! / 255
     if (!opacity || (opacity < 1 && !world)) continue
+    if (opacity < 1 && isIn(others, i % width, Math.floor(i / width))) continue
     seen++
     if (opacity < 1) glass++
     let off = 0

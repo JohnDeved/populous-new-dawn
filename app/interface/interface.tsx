@@ -6,7 +6,7 @@ import type { Files, Interface, Layout, Moment, Picture, Screen } from '../parts
 import { Element, type Stage, type View } from './element.tsx'
 import { allLayouts, fromBackToFront } from './layouts.ts'
 import { elementAt } from './panel/panel.ts'
-import { readPicturesFrom } from './pictures.ts'
+import { forgetOldFiles, readPicturesFrom } from './pictures.ts'
 
 /**
  * Everything over the world: panel, messages, menus. After each tick every layout says what its
@@ -34,7 +34,12 @@ export function createInterface(
     pointer.y = (clientY * screen.ratio) / screen.scale
   })
 
+  function forget() {
+    for (const element of stage.values()) element.show([])
+  }
+
   function show(on: Screen) {
+    if (forgetOldFiles()) forget()
     const wanted = layouts.names()
     if (wanted.length !== names.length || wanted.some((name, i) => name !== names[i])) {
       names = wanted
@@ -63,9 +68,12 @@ export function createInterface(
   return {
     layouts,
     mission() {
-      // Colours and files can be others
-      for (const element of stage.values()) element.show([])
+      // The colours can be others
+      forget()
       old = true
+    },
+    turn() {
+      for (const element of stage.values()) element.turn()
     },
     tick() {
       // Not only once per picture: what glides needs its place in every tick

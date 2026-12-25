@@ -58,8 +58,12 @@ export function messages(layouts: Places<Layout>): void {
 - Read state, tables and texts from the memory: `game.globals`, `game.state`, `game.player`, `game.list`, `game.view`, `game.text`. A table without a name is a constant address with a comment.
 - What the C decides comes from C: `game.rules.call('spell_order', slot)`. A layout must not change the memory.
 - **Order over each other:** `ORDER` in `layouts.ts`. `messageBox.buttons` belongs to `messageBox`; within a group the order of `layouts.add` counts.
-- **What moves smoothly** between two ticks gets a name for each part that moves alone: `{ glide: 'tab 3' }` at all its items. It then has its own canvas, which glides from the place in the last tick to the one in this. Its picture still changes with the ticks.
-- **What stands on the world or at the pointer** says so: `at: { x, y, height }` in units of the map, or `at: 'pointer'`. The places of the item count from there, and it stays there in every picture. `judge/lists.ts` adds the pointer; for points of the map it still needs the picture's `project`.
+- **What moves smoothly** between two ticks gets a name for each part that moves alone: `{ glide: 'tab 3' }` at all its items. It then has its own canvas, which glides from the place in the last tick to the one in this. Its picture still changes with the ticks. The order of the list still counts: items behind the part in the list lie over it.
+- **What stands on the world or at the pointer** says so. The places of the item count from there, and it stays there in every picture:
+  - `at: above(object, distance)` goes with an object, also between two turns, on the same way as its picture.
+  - `at: { name, x, y, height }` is another point of the map. The name must stay the same while the point moves, or the canvas is made anew each time.
+  - `at: 'pointer'`.
+  - `judge/lists.ts` adds the pointer; for points of the map it still needs the picture's `project`.
 - **Menus before a game** are one element that begins with the wall: `sprite(0, 0, 0, { file: 'febackg0' })`. Then everything is painted with 256 colours as in chapter 8.1. Shadows and glow have `blend: 'shade'`, boxes and slider bars `blend: 'mix'`.
 - Sprites with `blend: 'table'` (sparkles) carry their own opacity; `colour` tints them.
 - Clicks: `Interface.at` names the element at a place. The panel answers with its click places; others add theirs in `interface.tsx`.
@@ -67,7 +71,7 @@ export function messages(layouts: Places<Layout>): void {
 **Checks**
 
 - `node judge/lists.ts box panel` compares the lists of all elements with the original's, in the same memory. `REFERENCE=folder` takes scenes from another folder, for example your own from `judge/picture.py`.
-- `node judge/paint.ts` paints the original's lists with our painter and compares the pixels. Use it when you change a tool, not for a layout.
+- `node judge/paint.ts` paints the original's lists with our painter and compares the pixels, glass over `NAME.world.png`. Use it when you change a tool, not for a layout.
 - `node tools/page.ts '?scene=box' work/box.png 1500 1920 1080` shows it in the browser. Look at 1.5, 2.25 and 3 times the size too.
 
 **How it gets on the screen.** `paint.ts` paints one pixel per unit, without a browser. `element.tsx` doubles these pixels hard to the next whole scale above ours (3 at 2.25) and lets the browser reduce the canvas to its real size, so all strokes stay even. Every canvas begins and ends at a whole pixel of the display. Neighbours therefore meet without a gap.
@@ -306,7 +310,7 @@ HFX 712 repeated, frame over it. Opening a tab plays 0x6d. The three panels star
 | known | frame, shots, icon, charge bar |
 
 - Shots: 4 x 6 pictures at y + 2, x offsets for up to 4: 5, 10, 15, 20 (general rule below). Gifts HFX 65 first, own shots 54, free places 55 (held 68; in a gift frame 66, held 67).
-- Icon: `spell_table[model]` +0x10 ready, +0x12 inactive (paused **and** without a shot), +0x14 held. Centred, at y + 9 in a normal button.
+- Icon: `spell_table[model]` +0x10 ready, +0x12 inactive, +0x14 held. A disabled button always shows the inactive one. Held comes next, also for a paused spell. Not held, a spell that is paused **and** without a shot is inactive. [E] Centred, at y + 9 in a normal button.
 - Charge bar, only for a known, unpaused, not held spell: frame x + 2, y + 34, 26 x 5; inside x + 3, y + 35, 24 wide, 3 high. Cost is split into powers: with `d = cost / 24` reduced until it is at most 24, for each step a bar in colours 0xf0 - n ... 0xef (gold, brighter each) of length `mana % step * 24 / step`; last the whole charge in tribe colour 4 over it. The gold bar therefore races from left to right while the blue one grows.
 - Sparkle: while mana flows in, 1 frame in 8 draws HFX 1300 to 1303, 100 x 100, in the cream colour, at the end of the last gold bar and under the blue one. [E]
 - Shot places for n shots: 0049daf0 fills table 0098db10 once per resolution; copy the loop, it fits up to 5.

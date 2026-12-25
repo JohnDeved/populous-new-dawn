@@ -3,6 +3,7 @@
  * fields are those of the lists of judge/picture.py, so judge/lists.ts can compare ours with
  * the original's. Places are whole units, x and y the top left corner.
  */
+import type { Records } from '../../game/names.ts'
 import { lineHeight, widthOf } from './fonts.ts'
 import { pictureOf } from './pictures.ts'
 
@@ -17,12 +18,22 @@ interface Common {
    */
   glide?: string
   /**
-   * What x and y count from: a point of the map, or the pointer. The items stay there in
+   * What x and y count from: the pointer, or a point of the map. The items stay there in
    * every picture, also between two ticks. Missing: the corner of the screen.
    */
-  at?: Anchor
+  at?: 'pointer' | Spot
 }
-export type Anchor = 'pointer' | { x: number; y: number; height: number }
+
+/** A point of the map. Items next to each other with the same `name` share a canvas. */
+export interface Spot {
+  /** Stays the same while the point moves. */
+  name: string
+  x: number
+  y: number
+  height: number
+  /** The way it has come in the last turn. In between it is shown on this way. */
+  way?: { x: number; y: number; height: number }
+}
 
 export interface Box {
   x: number
@@ -68,6 +79,22 @@ export type Item =
   /** A shape with straight sides, as a list of its corners x, y. */
   | (Common & { kind: 'triangles'; points: number[][]; colour: string })
 
+type Thing = Pick<
+  Records['object'],
+  'id' | 'x' | 'y' | 'height' | 'velocity_x' | 'velocity_y' | 'velocity_height' | 'flags3'
+>
+/** Bit of `flags3`: the object is drawn on its way. All others are drawn a step behind. */
+const SMOOTH = 0x100
+
+/** So far above an object, wherever the picture shows it. */
+export function above(object: Thing, distance = 0): Spot {
+  const way = { x: object.velocity_x, y: object.velocity_y, height: object.velocity_height }
+  const spot = { x: object.x, y: object.y, height: object.height + distance }
+  const name = `object ${object.id}`
+  if (object.flags3 & SMOOTH) return { name, ...spot, way }
+  return { name, x: spot.x - way.x, y: spot.y - way.y, height: spot.height - way.height }
+}
+
 export const HFX = 'hfx0-0'
 /** Opacity of the original's glass: message box, disabled buttons, question marks. */
 export const GLASS = 85 / 255
@@ -106,7 +133,7 @@ export function centredText(font: string, words: string, box: Box, y: number): I
   return text(font, words, box.x + half(box.width - widthOf(font, words)), y)
 }
 
-/** Frame of nine pictures of HFX, see `frames.ts`. */
+/** Frame of nine pictures of HFX, see `looks.ts`. */
 export function frame(pictures: number[], { x, y, width, height }: Box, more: Common = {}): Item {
   return { kind: 'window', file: HFX, pictures, x, y, width, height, ...more }
 }
@@ -162,3 +189,17 @@ export function glass(x: number, y: number, columns: number, rows: number): Item
     items.push(sprite(1462, x + TILE, y + TILE, { ...look, ...inside, repeat }))
   return items
 }
+
+/** Items next to each other with the same name lie on one canvas. */
+export function* partsOf(items: readonly Item[]): Generator<[key: string, part: Item[]]> {
+  const times = new Map<string, number>()
+  for (let from = 0, to = 0; from < items.length; from = to) {
+    const name = nameOf(items[from]!)
+    while (to < items.length && nameOf(items[to]!) === name) to++
+    const time = times.get(name) ?? 0
+    times.set(name, time + 1)
+    yield [`${name} ${time}`, items.slice(from, to)]
+  }
+}
+
+const nameOf = ({ glide = '', at }: Item) => glide + (typeof at === 'object' ? at.name : (at ?? ''))

@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Game } from '../../game/game.ts'
 import { wrap } from './fonts.ts'
-import type { Item } from './items.ts'
+import { above, area, type Item, partsOf } from './items.ts'
 import { paint } from './paint.ts'
-import { readPicturesFrom } from './pictures.ts'
+import { forgetOldFiles, pictureOf, readPicturesFrom } from './pictures.ts'
 
 /** A picture file with pictures of one colour each. */
 function pictureFile(sizes: [width: number, height: number, value: number][]): Uint8Array {
@@ -33,7 +33,8 @@ const frames = pictureFile([
   [0, 0, 0],
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [4, 4, n] as [number, number, number]),
 ])
-readPicturesFrom(path => (path.includes('f00t') ? font : frames))
+let other: Uint8Array | undefined
+readPicturesFrom(path => (path.includes('f00t') ? font : path.includes('other') ? other : frames))
 
 /** Colour n of the palette is n, n, n. */
 const game = {
@@ -83,4 +84,40 @@ test('each item is glass of its own', () => {
     [33, 192],
     [0, 0],
   ])
+})
+
+test('what lies over a gliding part gets a canvas behind it', () => {
+  const box = { x: 0, y: 0, width: 1, height: 1 }
+  const items = [
+    area('red', box),
+    area('green', box, { glide: 'tab' }),
+    area('lime', box, { glide: 'tab' }),
+    area('blue', box),
+  ]
+  const parts = [...partsOf(items)]
+  assert.deepEqual(
+    parts.map(([, part]) => part.length),
+    [1, 2, 1]
+  )
+  assert.equal(new Set(parts.map(([key]) => key)).size, 3)
+})
+
+test('a canvas keeps its name while its object walks', () => {
+  const box = { x: 0, y: 0, width: 1, height: 1 }
+  const person = { id: 7, y: 0, height: 0, velocity_x: 9, velocity_y: 0, velocity_height: 0 }
+  const keys = [100, 109].map(x => {
+    const at = above({ ...person, x, flags3: 0x100 }, 5)
+    assert.equal(at.height, 5)
+    return [...partsOf([area('red', box, { at })])][0]![0]
+  })
+  assert.equal(keys[0], keys[1])
+  assert.equal(above({ ...person, x: 100, flags3: 0 }).x, 91)
+})
+
+test('a file that comes later or is replaced is read again', () => {
+  assert.equal(pictureOf('other', 1).width, 0)
+  other = frames
+  assert.ok(forgetOldFiles())
+  assert.equal(pictureOf('other', 1).pixels[0], 1)
+  assert.ok(!forgetOldFiles())
 })

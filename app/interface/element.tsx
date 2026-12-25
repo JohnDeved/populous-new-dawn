@@ -2,7 +2,7 @@
 import { memo } from 'react'
 import type { Game } from '../../game/game.ts'
 import type { Moment, Picture, Screen } from '../parts.ts'
-import type { Box, Item } from './items.ts'
+import { type Box, type Item, partsOf, type Spot } from './items.ts'
 import { paint } from './paint.ts'
 
 /** The place of an element between the others. Its canvases come and go inside. */
@@ -34,7 +34,7 @@ export interface View {
   pointer: { x: number; y: number }
 }
 
-/** The canvases of an element: one for all that stands still, one for each part that moves. */
+/** The canvases of an element: one for what stands still, one for each part that moves. */
 export class Drawn {
   private readonly place: HTMLElement
   private readonly sheets = new Map<string, Sheet>()
@@ -45,14 +45,7 @@ export class Drawn {
 
   /** Take over a new list, once per tick. */
   show(items: readonly Item[]): void {
-    const parts = new Map<string, Item[]>()
-    for (const item of items) {
-      const { at = '' } = item
-      const key = item.glide ?? (typeof at === 'string' ? at : `${at.x} ${at.y} ${at.height}`)
-      const part = parts.get(key)
-      if (part) part.push(item)
-      else parts.set(key, [item])
-    }
+    const parts = new Map(partsOf(items))
     for (const [key, sheet] of this.sheets) {
       if (parts.has(key)) continue
       sheet.canvas.remove()
@@ -68,12 +61,18 @@ export class Drawn {
     }
   }
 
+  /** The shown time has reached the last turn, see game/clock.ts. */
+  turn(): void {
+    for (const sheet of this.sheets.values()) sheet.turn()
+  }
+
   /** Paint what has changed and put everything in its place, once per picture. */
   draw(view: View): void {
     for (const sheet of this.sheets.values()) sheet.draw(view)
   }
 }
 
+const NO_WAY = { x: 0, y: 0, height: 0 }
 /** Pixels at 1 to 1 on their way to a canvas. */
 const scratch = document.createElement('canvas').getContext('2d')!
 
@@ -85,6 +84,8 @@ class Sheet {
   private box: Box = { x: 0, y: 0, width: 0, height: 0 }
   /** Where it was in the last tick. */
   private from?: Box
+  /** The point of the map where it stands at the end of the shown turn. */
+  private spot?: Spot | undefined
   private painted: { items: readonly Item[]; box: Box; enlarged: number } | undefined
   private readonly shown = { left: NaN, top: NaN, width: NaN, height: NaN, ratio: 0 }
 
@@ -97,6 +98,12 @@ class Sheet {
     const box = around(items)
     this.from = this.from ? this.box : box
     this.box = box
+    if (!this.spot) this.turn()
+  }
+
+  turn(): void {
+    const { at } = this.items[0]!
+    this.spot = typeof at === 'object' ? at : undefined
   }
 
   draw(view: View): void {
@@ -137,7 +144,13 @@ class Sheet {
   /** Place and size are whole pixels of the display, or the edges would turn soft. */
   private move({ screen: { scale, ratio }, moment, project, pointer }: View): void {
     const { glide, at } = this.items[0]!
-    const anchor = !at ? undefined : at === 'pointer' ? pointer : project(at.x, at.y, at.height)
+    const { spot } = this
+    let anchor = at === 'pointer' ? pointer : undefined
+    if (spot) {
+      const { x, y, height, way = NO_WAY } = spot
+      const back = moment.turnPart - 1
+      anchor = project(x + way.x * back, y + way.y * back, height + way.height * back)
+    }
     this.canvas.hidden = at !== undefined && !anchor
     let { x, y } = this.box
     if (glide && this.from) {
@@ -224,6 +237,8 @@ function sameItem(a: Item, b: Item, right: number, down: number): boolean {
     b as unknown as Record<string, unknown>,
   ]
   for (const key in one) {
+    // Says where the canvas stands, not what is on it
+    if (key === 'at') continue
     const shift = key === 'x' ? right : key === 'y' ? down : 0
     if (shift ? (one[key] as number) + shift !== two[key] : !same(one[key], two[key])) return false
   }
