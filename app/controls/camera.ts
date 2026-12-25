@@ -18,8 +18,6 @@ const ROUNDING = 8
 const SLIDE = 0.1
 /** `draw_mode` in the world view, and `globe_flat` when it lies flat like the ground. */
 const [GLOBE, FLAT] = [2, 0x100]
-/** Bit of `load_level_flags`: the ground has asked for a shaken picture. */
-const SHAKEN = 0x20
 /** Bit of `level_flags_2`: the camera glides on after a movement. */
 const GLIDES = 0x400
 /** Bit of `flags2` of a person who rides or is inside something. */
@@ -67,8 +65,6 @@ export class CameraMan {
   private ticked = false
   /** What the hands have moved in this tick. */
   private readonly given = { x: 0, y: 0, angle: 0 }
-  private readonly shaken = { x: 0, y: 0, angle: 0 }
-  private shakes = false
   /** The portrait person at the end of the shown turn, and his way in it if he has walked it. */
   private readonly person = { id: 0, x: 0, y: 0, wayX: 0, wayY: 0, known: false }
   /** The rules have the camera on that person, and the last picture showed it there. */
@@ -128,7 +124,7 @@ export class CameraMan {
   /** Another mission or a loaded save stands in memory. */
   mission(): void {
     this.hands.stop()
-    this.ticked = this.shakes = this.follows = this.onPerson = this.person.known = false
+    this.ticked = this.follows = this.onPerson = this.person.known = false
     this.person.id = this.apart.x = this.apart.y = this.fades.x = this.fades.y = 0
   }
 
@@ -150,14 +146,11 @@ export class CameraMan {
 
   /** Around each tick of the rules. */
   before(): void {
-    const { load_level_flags, camera_shake, draw_mode } = this.game.globals
     this.read(this.old)
     this.given.x = this.given.y = this.given.angle = 0
-    this.shakes = Boolean(load_level_flags & SHAKEN && camera_shake) && draw_mode !== GLOBE
   }
   after(): void {
-    const { old, now, step, given, shaken } = this
-    const { globals } = this.game
+    const { old, now, step, given } = this
     this.read(now)
     this.ticked = true
     this.follows = this.sitsOnPerson()
@@ -170,11 +163,6 @@ export class CameraMan {
     if (Math.max(Math.abs(step.curvature), Math.abs(step.scale)) > OTHER_VIEW) {
       for (const field of VIEW) step[field] = 0
     }
-    // The original shakes the one picture that it draws after this tick
-    if (!this.shakes) return
-    shaken.x = globals.camera_shake_x
-    shaken.y = globals.camera_shake_y
-    shaken.angle = globals.camera_shake_heading
   }
 
   /** Take over the places of everything that moves with the turns. */
@@ -236,7 +224,7 @@ export class CameraMan {
     shown.y = wrap(shown.y + apart.y + hands.y, WORLD)
     shown.angle = wrap(shown.angle + hands.angle, CIRCLE)
     shown.preset = this.game.globals.vconfig_index_start
-    shown.shake = this.shakes ? this.shaken : undefined
+    shown.shake = this.game.shake
     return shown
   }
 
