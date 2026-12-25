@@ -100,8 +100,8 @@ async function start() {
     clock = new Clock()
   }
 
-  /** Starts a mission in place of the one that runs, or lets that one begin `again`. */
-  function play(mission: number, how: 'campaign' | 'single' | 'again' = 'single'): Promise<void> {
+  /** Lets a mission begin in place of what is there now. */
+  function begin(setUp: () => void | Promise<void>): Promise<void> {
     const wish = ++wishes
     ready = false
     message.textContent = ''
@@ -109,14 +109,7 @@ async function start() {
     // One after the other, because the parts need time to take a mission over
     busy = busy.then(async () => {
       if (wish !== wishes) return
-      await files.load('core', `mission ${mission}`)
-      if (how === 'again') game.restart()
-      else {
-        if (!booted) game.boot()
-        booted = true
-        standing = false
-        game.start(mission, how)
-      }
+      await setUp()
       await enter()
       ready = wish === wishes
     })
@@ -124,7 +117,20 @@ async function start() {
     busy = busy.catch(error => void (wish === wishes && fail(error)))
     return busy
   }
-  game.events.on('restart_level', () => void play(game.globals.level_number, 'again'))
+
+  /** Starts a mission. */
+  const play = (mission: number, how: 'campaign' | 'single' = 'single') =>
+    begin(async () => {
+      await files.load('core', `mission ${mission}`)
+      if (!booted) game.boot()
+      booted = true
+      standing = false
+      game.start(mission, how)
+    })
+
+  /** Restart Level, for the mission that runs. While none does there is nothing to restart. */
+  const restart = () => (ready ? begin(() => game.restart()) : busy)
+  game.events.on('restart_level', () => void restart())
   const missions = createMissions(play)
   missions.show(address.has('missions') || (!scene && !first))
 
@@ -193,7 +199,7 @@ async function start() {
   }
 
   // For the console, and for the browser runs of the judge
-  Object.assign(globalThis, { game, picture, camera, play })
+  Object.assign(globalThis, { game, picture, camera, play, restart })
   if (scene) await show(scene)
   else if (first) await play(first)
   requestAnimationFrame(loop)

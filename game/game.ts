@@ -71,8 +71,8 @@ const NO_LAND = 0xff
 const NO_CAMPAIGN = 1
 /** `change_display_setting`: one of the five views of the land. */
 const NEW_VIEW = 12
-/** Number of a text: the level starts again. */
-const RESTARTED = 239
+/** Number of the text "Generating Level". */
+const GENERATING = 239
 /** `interface_state` for a mission, and `interface_state_3` when it runs and when it is left. */
 const [PLAYING, RUNNING, LEFT] = [2, 3, 5]
 /** After so many errors a whole mod is switched off. */
@@ -223,7 +223,7 @@ export class Game {
       const { flags } = this.view('level_header', globals.level_header)
       rules.call('start_level', globals.landscape_bank, globals.current_obj_num, flags)
       this.run('clear_pause_text')
-      const text = rules.data.getUint32(globals.texts + 4 * RESTARTED, true)
+      const text = rules.data.getUint32(globals.texts + 4 * GENERATING, true)
       rules.call('show_status_text', text, 16, -1, 0)
       this.run('leave_pause_menu', 'start_level_music')
     })
