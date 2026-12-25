@@ -121,16 +121,18 @@ test('ordinary Yellow trains Preachers and dispatches moving patrol/sermon order
     preachers
       .map(u => currentPersonOrder(w.buildingOrders, person(u))?.model)
       .sort((a, b) => a - b),
-    [11, 11, 25]
+    [17, 17, 25]
   )
+  // Single-marker Preachers take only the native command-3 move (0x4cedd0 phase 5,
+  // #1059) and preach on arrival, on the markers they previously guarded.
   assert.deepEqual(
     preachers
-      .filter(u => currentPersonOrder(w.buildingOrders, person(u))?.model === 11)
+      .filter(u => currentPersonOrder(w.buildingOrders, person(u))?.model === 17)
       .map(u => [u.x, u.z])
       .sort(([a], [b]) => a - b),
     [
-      [-97, 37],
-      [-81, 29],
+      [-97, 36.99609375],
+      [-81.0078125, 28.99609375],
     ]
   )
   for (const u of preachers) {

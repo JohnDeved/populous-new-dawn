@@ -41,8 +41,16 @@ test('first visit and non-browser rendering keep the existing defaults without w
 
 test('versioned zero/full volume restores without truthiness fallback or autoplay data', () => {
   const local = storage(JSON.stringify({ version: 1, volume: 0, musicVolume: 1, enabled: true }))
-  assert.deepEqual(readAudioPreferences(), { volume: 0, musicVolume: 1 })
+  assert.deepEqual(readAudioPreferences(), { volume: 0, musicVolume: 1, sound: true })
   assert.deepEqual(local.writes, [])
+})
+
+test('sound is on until the player turns it off, including in records from before the setting', () => {
+  assert.equal(DEFAULT_AUDIO_PREFERENCES.sound, true)
+  for (const [sound, expected] of [[undefined, true], [true, true], ['no', true], [null, true], [false, false]]) {
+    storage(JSON.stringify({ version: 1, volume: 0.2, musicVolume: 0.4, sound }))
+    assert.deepEqual(readAudioPreferences(), { volume: 0.2, musicVolume: 0.4, sound: expected })
+  }
 })
 
 test('malformed, unsupported and unsafe values fall back without overwriting the record', () => {
@@ -73,11 +81,11 @@ test('only an explicit valid change writes the known preference fields and leave
   const local = storage('{broken')
   local.values.set('hud-size', '2')
   local.values.set('profile-sentinel', 'unchanged')
-  assert.equal(saveAudioPreferences({ volume: 0.15, musicVolume: 0.8, enabled: true }), true)
+  assert.equal(saveAudioPreferences({ volume: 0.15, musicVolume: 0.8, sound: false, enabled: true }), true)
   assert.deepEqual(local.writes, [
-    [AUDIO_PREFERENCES_KEY, '{"version":1,"volume":0.15,"musicVolume":0.8}'],
+    [AUDIO_PREFERENCES_KEY, '{"version":1,"volume":0.15,"musicVolume":0.8,"sound":false}'],
   ])
-  assert.deepEqual(readAudioPreferences(), { volume: 0.15, musicVolume: 0.8 })
+  assert.deepEqual(readAudioPreferences(), { volume: 0.15, musicVolume: 0.8, sound: false })
   assert.equal(local.values.get('hud-size'), '2')
   assert.equal(local.values.get('profile-sentinel'), 'unchanged')
 })

@@ -168,13 +168,14 @@ test('supplied-focus current Mission22 queued person target moves its transport 
   // seated (55, 121) balloon move arms the native 8-turn formation countdown
   // (0x5016f0) rather than a stale value, moving seated recruitment from turn 2518
   // to 2523; the later chronology, including the guard reinforcements, follows.
-  assert.equal(departure, 3912)
-  assert.equal(firstFight, 3913)
+  // The native single-marker guards (#1059) shift the shared RNG from turn 10, so
+  // the chase is longer and Green patrol Warriors 10 and 12 reinforce in turn.
+  assert.equal(departure, 3952)
+  assert.equal(firstFight, 3953)
   assert.deepEqual(encounters, [
-    [3913, 17],
-    [3931, 12],
-    [3939, 10],
-    [3943, 11],
+    [3953, 17],
+    [3988, 10],
+    [4004, 12],
   ])
   assert.equal(firstOpponent, 17)
   assert.equal(firstOpponentTeam, 'green')
@@ -183,7 +184,7 @@ test('supplied-focus current Mission22 queued person target moves its transport 
   // The existing mode1 grounded attack adapter remains;
   // observed death retires command 28 while the selected Preacher 17 survives.
   // This is a browser outcome, not a native damage/landing parity claim.
-  assert.equal(death, 3951)
+  assert.equal(death, 4004)
   assert.equal(targetDeath, 0)
   assert.equal(shaman.hp, 0)
   assert.equal(world.units.includes(shaman), false)

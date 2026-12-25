@@ -238,20 +238,37 @@ export const selectorWorlds: readonly SelectorWorld[] = [
   },
 ]
 
-export const openingCampaignMissions = [1, 2, 3] as const
+export const campaignMissions: readonly number[] = Array.from({ length: 25 }, (_, i) => i + 1)
 
-// Native 00412960's opening sequential branch, restricted to this delivered slice.
+// Native 00412960 usually unlocks the next world. Winning Mission 15 opens
+// all of 16-19, then each pair opens its own branch until both meet at 22.
+// See decomp/research/world-selector.md.
+const branchPrerequisites: Readonly<Record<number, readonly number[]>> = {
+  1: [],
+  17: [15],
+  18: [15],
+  19: [15],
+  20: [16, 17],
+  21: [18, 19],
+  22: [20, 21],
+}
+
+export function missingPrerequisites(mission: number, completed: readonly number[]) {
+  const required = branchPrerequisites[mission] ?? [mission - 1]
+  return required.filter(value => !completed.includes(value))
+}
+
 // Existing completed worlds remain replayable; the separate all-missions view
 // preserves this recreation's direct-access compatibility without calling it native.
-export function openingMissionAvailable(mission: number, completed: readonly number[]) {
+export function campaignMissionAvailable(mission: number, completed: readonly number[]) {
   return (
-    openingCampaignMissions.some(value => value === mission) &&
-    (mission === 1 || completed.includes(mission) || completed.includes(mission - 1))
+    campaignMissions.includes(mission) &&
+    (completed.includes(mission) || missingPrerequisites(mission, completed).length === 0)
   )
 }
 
-export function openingRecommendedMission(completed: readonly number[]) {
-  return openingCampaignMissions.find(mission => !completed.includes(mission)) ?? 3
+export function recommendedCampaignMission(completed: readonly number[]) {
+  return campaignMissions.find(mission => !completed.includes(mission)) ?? 25
 }
 
 // 004125a0 starts each orbit at cos(angle)*radius, sin(angle)*radius

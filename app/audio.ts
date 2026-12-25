@@ -493,7 +493,8 @@ export class Soundscape {
       this.nextAccent += 1 / 24
     }
   }
-  async enable() {
+  // The first cue confirms an explicit Enable sound press, not an automatic start.
+  async enable(confirm = true) {
     if (this.disposed) return false
     const { generation } = this
     if (!this.context) {
@@ -552,7 +553,7 @@ export class Soundscape {
     this.master!.gain.setValueAtTime(this.volume, ctx.currentTime)
     await this.setPaused(this.paused)
     if (this.disposed || generation !== this.generation) return false
-    this.cue(0x66)
+    if (confirm) this.cue(0x66)
     return true
   }
   stopAll() {

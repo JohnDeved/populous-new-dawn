@@ -22,13 +22,13 @@ function events() {
 
 // Execute actual JSX callbacks, layout effects and the real session. Supplied
 // hook/DOM/media boundaries are not mounted React, trusted input or decoder proof.
-function fixture() {
+function fixture({ sound = true, volume = .35 } = {}) {
   const refs = [], states = [], effects = []
   let refIndex = 0, stateIndex = 0, completions = 0
   const document = { ...events(), hidden: false, body: {}, activeElement: null }, window = events()
   document.activeElement = document.body
   const media = {
-    muted: true, error: null, plays: 0, pauses: 0, loads: 0,
+    muted: !sound, error: null, plays: 0, pauses: 0, loads: 0,
     play() { this.plays++; if (this.throw) throw this.throw; return this.next ?? Promise.resolve() },
     pause() { this.pauses++ }, load() { this.loads++ },
     removeAttribute(name) { assert.equal(name, 'src'); delete this.src },
@@ -55,7 +55,7 @@ function fixture() {
   function render() {
     refIndex = stateIndex = 0
     effects.length = 0
-    const tree = module.exports.ComingSoon({ onComplete: () => completions++ })
+    const tree = module.exports.ComingSoon({ sound, volume, onComplete: () => completions++ })
     tree.props.ref.current = modal
     nodes(tree).find(node => node.type === 'video').props.ref.current = media
     const playbackButton = nodes(tree).find(node => node.type === 'button' && node.props.ref)
@@ -130,8 +130,17 @@ test('pointer skip absorbs matching release/cancel/capture loss and stops propag
   }
 })
 
+test('the trailer follows the saved sound choice and volume', () => {
+  for (const sound of [true, false]) {
+    const f = fixture({ sound })
+    assert.equal(nodes(f.tree).find(node => node.type === 'video').props.muted, !sound)
+    assert.equal(f.media.volume, .35)
+    f.cleanup()
+  }
+})
+
 test('sound control uses only this media element and remains keyboard accessible', () => {
-  const f = fixture(), control = { closest: () => ({}) }
+  const f = fixture({ sound: false }), control = { closest: () => ({}) }
   const enter = event({ key: 'Enter', target: control })
   f.tree.props.onKeyDown(enter)
   assert.equal(enter.prevented, false)

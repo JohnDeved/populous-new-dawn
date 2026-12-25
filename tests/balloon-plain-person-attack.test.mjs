@@ -115,12 +115,13 @@ async function assertPlainPersonAttack({ store, world, shaman, balloon }, histor
   assert.equal(target.kind, 'preacher')
   // Supplied team-only boundary, not an ordinary mixed-campaign claim:
   // the existing grounded Brave keeps legacy targeting beside the real passenger.
-  // The same Green Brave born at 7,127 is fresh allocation 271: cycling computer
-  // marker patrols move through 0x5018c0 and allocate more marching formations first.
+  // The same Green Brave born at 7,127 is fresh allocation 286: cycling computer
+  // marker patrols move through 0x5018c0 and allocate more marching formations first,
+  // and the native single-marker guards (#1059) shift that allocation order again.
   const mixed = structuredClone(world),
     mixedShaman = mixed.units.find(u => u.id === shaman.id),
     mixedPerson = mixedShaman.native,
-    grounded = mixed.units.find(u => u.id === (historical ? 173 : referenceId(271)))
+    grounded = mixed.units.find(u => u.id === (historical ? 173 : referenceId(286)))
   assert.equal(grounded.kind, 'brave')
   assert.ok(grounded.hp > 0)
   assert.ok(!grounded.native && !grounded.flight && !grounded.entry)
@@ -316,16 +317,19 @@ async function assertPlainPersonAttack({ store, world, shaman, balloon }, histor
     // Preacher17 now cycles with the Green marker patrol (0x4366b0), so the
     // transport follows a moving target before the grounded departure. The seated
     // balloon move arms the native 8-turn formation countdown (0x5016f0) rather
-    // than a stale value, moving seated recruitment from turn 2518 to 2523.
-    assert.equal(departure, 3916)
-    assert.equal(firstFight, 3917)
+    // than a stale value, moving seated recruitment from turn 2518 to 2523. The
+    // native single-marker guards (#1059) shift the shared RNG from turn 10, so the
+    // chase is longer and patrol Warriors 10 and 11 make the fatal interception.
+    assert.equal(departure, 3996)
+    assert.equal(firstFight, 3999)
     assert.equal(firstOpponent, 17)
     assert.equal(firstOpponentTeam, 'green')
     assert.deepEqual(encounters, [
-      [3917, 17],
-      [3941, 10],
+      [3999, 17],
+      [4019, 10],
+      [4024, 11],
     ])
-    assert.equal(death, 3952)
+    assert.equal(death, 4033)
     assert.equal(targetDeath, 0)
     assert.equal(shaman.hp, 0)
     assert.equal(world.objectCells.objects.has(shaman.id), false)

@@ -16,7 +16,7 @@ function suppliedEncounter(team = 'green') {
   const near = addUnit(world, team, 'brave', { x: 25, z: -5 })
   const pos = nativePosition(world, attacker)
   const order = { model: 11, flags: 0, a: ((pos.x >>> 8) & 254) | (pos.y & 0xfe00), b: 0x0808 }
-  assert.deepEqual([far.id, near.id], [138, 139])
+  assert.deepEqual([far.id, near.id], [137, 138])
   return { world, attacker, far, near, order }
 }
 

@@ -38,12 +38,12 @@ test('Mission 1 Hut 36 keeps its residents until the outside search completes, i
     tick(w, 1 / 12)
     if (!housing) w.ai.states &= ~8
     tick(w, 2559 / 12)
-    assert.deepEqual(occupants(w), housing ? [2171, 2184, 2194] : [2171, 2179, 2191])
+    assert.deepEqual(occupants(w), housing ? [2173, 2235, 2283] : [2173, 2230, 2280])
     assert.equal(hut(w).woodUnavailable, true)
-    assert.deepEqual([cache(w).flags, cache(w).person, cache(w).idle], [3, 2171, 0])
+    assert.deepEqual([cache(w).flags, cache(w).person, cache(w).idle], [3, 2173, 0])
     for (const world of [w, migrateCheckpoint(structuredClone(w))]) {
       const b = hut(world),
-        resident = world.units.find(u => u.id === 2171)
+        resident = world.units.find(u => u.id === 2173)
       tick(world, 127 / 12)
       assert.equal(cache(world).flags & 32, 32)
       assert.equal(cache(world).unchecked, 0)
@@ -64,7 +64,7 @@ test('Mission 1 Hut 36 keeps its residents until the outside search completes, i
 test('a move order can interrupt the first Mission 1 timber trip without collecting wood', () => {
   const w = createWorld(1, 'scalable')
   tick(w, 2688 / 12)
-  const resident = w.units.find(u => u.id === 2171)
+  const resident = w.units.find(u => u.id === 2173)
   assert.deepEqual([resident.work, resident.tree], [36, 25])
   const tree = w.trees.find(t => t.id === 25)
   const before = tree.logs
@@ -101,7 +101,7 @@ test('Mission 22 Yellow Hut 66 still dispatches its resident without a player se
   const w = createWorld(22, 'scalable')
   tick(w, 2815 / 12)
   const hut = w.buildings.find(o => o.id === 66)
-  const resident = w.units.find(u => u.id === 1054)
+  const resident = w.units.find(u => u.id === 1056)
   assert.equal(liveTimberWorld(w).building(hut.id).needed, 0)
   assert.deepEqual([hut.team, resident.inside, resident.tree], ['yellow', 66, null])
   tick(w, 1 / 12)

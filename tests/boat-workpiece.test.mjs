@@ -40,7 +40,7 @@ test('Mission 15 builds a neutral boat in four stages, keeps its visit phase on 
   const changes = [],
     disposed = []
   try {
-    while (w.turn < 609) {
+    while (w.turn < 611) {
       tick(w, 1 / 12)
       if (restored) {
         tick(restored, 1 / 12)
@@ -50,17 +50,17 @@ test('Mission 15 builds a neutral boat in four stages, keeps its visit phase on 
         )
       }
       const piece = house.boatWorkpiece
-      if (w.turn === 258) {
+      if (w.turn === 254) {
         assert.equal(house.boatTimber, 100)
         assert.equal(piece, null)
-        assert.equal(w.nextId, 1101)
+        assert.equal(w.nextId, 1072)
       }
-      if (w.turn === 259) {
-        assert.equal(w.nextId, 1101)
+      if (w.turn === 255) {
+        assert.equal(w.nextId, 1072)
         assert.equal(w.boatWorkpieceSeed, 4)
       }
-      if (w.turn === 375) {
-        assert.deepEqual(piece, { counter: 119, stage: 1 })
+      if (w.turn === 379) {
+        assert.deepEqual(piece, { counter: 127, stage: 1 })
         assert.equal(house.boatTimber, 200)
         assert.ok(await store.saveCheckpoint())
         const reader = createGameStore({
@@ -75,7 +75,7 @@ test('Mission 15 builds a neutral boat in four stages, keeps its visit phase on 
         restored = reader.getWorld()
         assert.deepEqual(restored, w)
       }
-      if (w.turn < 609) assert.equal(w.vehicles.length, 0)
+      if (w.turn < 611) assert.equal(w.vehicles.length, 0)
       if (piece?.stage === previous?.userData.stage) continue
       render()
       if (previous) assert.equal(previous.parent, null)
@@ -104,10 +104,10 @@ test('Mission 15 builds a neutral boat in four stages, keeps its visit phase on 
       assert.equal(model(), group)
     }
     assert.deepEqual(changes, [
-      [259, 3, 0, 24],
-      [264, 8, 1, 34],
-      [376, 120, 2, 50],
-      [496, 240, 3, 56],
+      [255, 3, 0, 24],
+      [260, 8, 1, 34],
+      [380, 128, 2, 50],
+      [500, 248, 3, 56],
     ])
     assert.deepEqual(disposed, [0, 1, 2, 3])
     assert.equal(house.boatWorkpiece, null)
@@ -141,7 +141,7 @@ test('reject malformed saves without writes and keep the boat until the empty do
       return true
     },
   })
-  while (w.turn < 264) tick(w, 1 / 12)
+  while (w.turn < 260) tick(w, 1 / 12)
   assert.ok(await store.saveCheckpoint())
   for (const damage of [
     b => delete b.boatWorkpiece,

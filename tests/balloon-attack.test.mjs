@@ -227,18 +227,20 @@ async function assertTowerContinuation({ store, world, shaman, balloon }, expect
 // draw other speeds (+6 turns). Its seated balloon move order arms the native
 // 8-turn formation countdown (0x5016f0) rather than a stale value, so seated
 // recruitment moves from turn 2518 to 2523 and patrol Warrior11 intercepts first.
+// The native single-marker guards (#1059) shift that RNG again from turn 10, so
+// the flight point is 6 turns later and the later chronology is re-measured.
 test('fresh supplied-focus Balloon tower attack is intercepted before Tower damage and cleans up through Save/Load', async () => {
   await assertTowerContinuation(prepareEarnedFlight(), {
-    inputPhase: [3541, 213],
-    cancel: 3561,
-    cancelRest: [16128, 32512],
-    departure: 3828,
-    fight: 3898,
+    inputPhase: [3547, 219],
+    cancel: 3567,
+    cancelRest: [16640, 32512],
+    departure: 3836,
+    fight: 3922,
     opponent: 11,
     targetHp: 260,
     targetDeath: 0,
-    retired: 3950,
-    death: 3950,
+    retired: 3975,
+    death: 3975,
   })
 })
 

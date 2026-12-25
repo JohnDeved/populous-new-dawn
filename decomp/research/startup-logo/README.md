@@ -72,7 +72,9 @@ python3 scripts/import-startup-logo.py GAME_ROOT NEW_OUTPUT_DIRECTORY
 
 Explicit compatibility choices:
 
-- Muted autoplay with an accessible, user-activated sound control. This does
+- Playback starts with sound at the saved master volume, or muted if the player
+  turned sound off. When the browser refuses sound before the first click or key,
+  it plays muted with an accessible, user-activated sound control. This does
   not change saved game sound preferences. Refused autoplay offers a real resume
   action. Decode failure offers a truthful message and working Skip.
 - Fresh keydown skips, while browser repeat events are consumed without skipping.

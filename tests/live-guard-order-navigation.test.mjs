@@ -5,7 +5,7 @@ import { appendLiveGuardOrders, startLiveOrder, stepLiveMovement } from '../app/
 import { allocatePersonOrder, createPersonOrderPool, currentPersonOrder } from '../app/person-orders.ts'
 import { boardingTargetLeftOrigin } from '../app/vehicle-boarding-orders.ts'
 
-test('the guard adapter commits both queued slots in order and shares their ownership', () => {
+test('the guard adapter replaces one shared Warrior guard with a two-slot cycling route', () => {
   const world = createWorld(10)
   for (let n = 0; n < 100; n++) tick(world, 1 / 12)
   assert.deepEqual([world.turn, world.inputMask], [100, 0])
@@ -16,22 +16,22 @@ test('the guard adapter commits both queued slots in order and shares their owne
   for (const u of units) assert.ok(u.native.commands.every(id => id === 0))
 
   assert.equal(appendLiveGuardOrders(world, units, 0xfa9b), true)
-  const first = units[0].native.commands.slice(0, 2)
-  assert.ok(first.every(Boolean) && first[0] !== first[1])
+  // 0x4cf150 commits the approach separately and only to model 4.
+  const [guard] = units[0].native.commands
+  assert.ok(guard)
   for (const u of units)
-    assert.deepEqual(u.native.commands, [...first, 0, 0, 0, 0, 0, 0])
+    assert.deepEqual(u.native.commands, [guard, 0, 0, 0, 0, 0, 0, 0])
   const fields = ({ model, flags, references, a, b }) => [model, flags, references, a, b]
-  assert.deepEqual(first.map(id => fields(world.buildingOrders.records[id])), [
-    [3, 0, 2, 39808, 64128], [11, 0, 2, 64155, 1542],
-  ])
+  assert.deepEqual(fields(world.buildingOrders.records[guard]), [11, 0, 2, 64155, 1542])
   assert.equal(appendLiveGuardOrders(world, units, 0xfa9b, 0xfaa3), true)
   const second = units[0].native.commands.slice(0, 2)
+  assert.ok(second.every(Boolean) && second[0] !== second[1])
   for (const u of units)
     assert.deepEqual(u.native.commands, [...second, 0, 0, 0, 0, 0, 0])
   assert.deepEqual(second.map(id => fields(world.buildingOrders.records[id])), [
     [25, 0, 2, 39424, 64000], [25, 0, 2, 41472, 64000],
   ])
-  assert.ok(first.every(id => world.buildingOrders.records[id].references === 0))
+  assert.equal(world.buildingOrders.records[guard].references, 0)
   assert.ok(unrelated.native.commands.every(id => id === 0))
 })
 

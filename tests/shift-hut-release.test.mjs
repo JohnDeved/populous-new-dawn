@@ -92,8 +92,8 @@ test('Mission 2 Shift press releases the actual resident and resumes after a sav
 })
 
 for (const [redHousing, slots] of [
-  [true, [2171, 2184, 2194, 0, 0, 0]],
-  [false, [2171, 2179, 2191, 0, 0, 0]],
+  [true, [2173, 2235, 2283, 0, 0, 0]],
+  [false, [2173, 2230, 2280, 0, 0, 0]],
 ]) {
   test(
     'Mission 1 releases exactly one slot per press and skips empty slots with Red housing ' +

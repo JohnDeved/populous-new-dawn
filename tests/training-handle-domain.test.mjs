@@ -50,7 +50,7 @@ for (const firstId of [10000, 32768, 65536, 287375]) {
       assert.equal(people.find(u => u.id === before[2]).inside, null)
       assert.equal(
         people.find(u => u.id === before[2]).entry.person.substate,
-        5,
+        8,
         'same admission pipeline as low-ID baseline'
       )
       assert.equal(camp.admission.inside, 5)

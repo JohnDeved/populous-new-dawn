@@ -98,6 +98,16 @@ test('a late failed enable cleans only its captured Music and leaves a newer suc
   assert.equal(sound.enabled, true)
 })
 
+test('only an explicit enable plays the confirmation cue', async t => {
+  const { sound } = fixture(t), cues = []
+  sound.cue = id => cues.push(id)
+  assert.equal(await sound.enable(false), true)
+  assert.deepEqual(cues, [])
+  sound.mute()
+  assert.equal(await sound.enable(), true)
+  assert.deepEqual(cues, [0x66])
+})
+
 test('successful mute and explicit re-enable reuse loaded audio without another fetch', async t => {
   const { sound, state } = fixture(t)
   assert.equal(await sound.enable(), true)

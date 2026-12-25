@@ -40,7 +40,7 @@ const renderMenu = evaluatePage(menuFunction.getText(menuSource).replace(/^expor
 const homeMenu = pageNode(node => ts.isJsxSelfClosingElement(node) && node.tagName.getText(pageSource) === 'OriginalMainMenu')
 function menu(store, overrides = {}) {
   const home = evaluatePage(homeMenu.getText(pageSource), {
-    OriginalMainMenu: 'OriginalMainMenu', store, frontendAssets: { fonts: false, lowFont: false, logo: false },
+    OriginalMainMenu: 'OriginalMainMenu', store, audioPreferences: { sound: true }, volume: .35, frontendAssets: { fonts: false, lowFont: false, logo: false },
     setStartupCampaign: () => assert.fail('lookup must not navigate to campaign selection'),
     startMission: () => assert.fail('lookup must not start a mission'), tutorialLevel: 79,
     loadCheckpoint: () => assert.fail('lookup must not load a checkpoint'), ...overrides,

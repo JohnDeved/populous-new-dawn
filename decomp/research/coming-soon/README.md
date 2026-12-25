@@ -108,8 +108,8 @@ audio preference is created or changed. BLOGO, New Game intros, Credits, Rolling
 Demo and other entry owners are unchanged.
 
 The movie uniformly fits a centered 4:3 frame. Minimal browser recovery controls
-appear on hover/focus or blocked playback. It starts muted, with an explicit sound
-control following BLOGO's compatibility policy. A refused play offers resume;
+appear on hover/focus or blocked playback. It starts with sound at the saved master
+volume, or muted if the player turned sound off, with a sound control. A refused play offers resume;
 decode errors retain a truthful message and Skip. This does not imply native menu
 movie volume or current saved game sound preferences have been recovered.
 

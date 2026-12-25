@@ -39,8 +39,8 @@ test('Options exposes the existing audio control with stable accessible state an
   assert.ok(button, 'real Options audio control must remain discoverable')
   const a = attrs(button)
   assert.equal(expression(a.get('onClick')), 'toggleSound')
-  for (const sound of [false, true])
-    assert.equal(evaluate(expression(a.get('aria-label')), { sound }), sound ? '♪ Sound on' : '♫ Enable sound')
+  for (const soundOn of [false, true])
+    assert.equal(evaluate(expression(a.get('aria-label')), { soundOn }), soundOn ? '♪ Sound on' : '♫ Enable sound')
   for (const soundPending of [false, true]) {
     assert.equal(evaluate(expression(a.get('disabled')), { soundPending }), soundPending)
     assert.equal(evaluate(expression(a.get('aria-busy')), { soundPending }), soundPending)
@@ -49,21 +49,26 @@ test('Options exposes the existing audio control with stable accessible state an
   assert.match(text, /audioStartNotice && <p role="status">\{audioStartNotice\}<\/p>/)
 })
 
-function toggleFixture({ sound = false, enable = async () => true } = {}) {
+const [, audioStartFailure] = source.text.match(/const audioStartFailure =\s*'([^']+)'/)
+function toggleFixture({ sound = false, loading = false, enable = async () => true } = {}) {
   let enables = 0
   const events = [], world = {}, environment = {}
   const engine = { current: { soundEnvironment: () => environment } }
   const audio = { current: { enable: () => { enables++; return enable() }, mute: () => events.push(['mute']) } }
   const code = ts.transpileModule(functions.get('toggleSound').getText(source), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
-  const bindings = { sound, audio, world, engine,
+  const automaticSoundTried = { current: false }
+  const bindings = { soundOn: sound || loading, automaticSoundTried, audio, world, engine,
+    audioStartFailure, audioPreferences: { volume: .2, musicVolume: .4, sound },
+    changeAudioPreferences: value => { assert.deepEqual([value.volume, value.musicVolume], [.2, .4]); events.push(['preference', value.sound]) },
     setAudioStartNotice: value => events.push(['notice', value]),
     setSound: value => events.push(['sound', value]),
+    setAutomaticSoundPending: value => events.push(['automatic', value]),
     setSoundPending: value => events.push(['pending', value]),
     tell: (owner, message) => { assert.equal(owner, world); events.push(['tell', message]) },
     update: () => events.push(['update']),
   }
   const toggle = new Function(...Object.keys(bindings), `${code}; return toggleSound`)(...Object.values(bindings))
-  return { toggle, events, audio, environment, enables: () => enables }
+  return { toggle, events, audio, automaticSoundTried, environment, enables: () => enables }
 }
 
 test('actual audio retry reports the surviving Options route and clears pending after failure', async () => {
@@ -71,9 +76,9 @@ test('actual audio retry reports the surviving Options route and clears pending 
   await f.toggle()
   assert.equal(f.enables(), 1)
   assert.equal(f.audio.current.environment, f.environment)
-  assert.deepEqual(f.events.map(e => e[0]), ['notice', 'pending', 'mute', 'notice', 'tell', 'update', 'pending'])
-  assert.match(f.events[3][1], /Menu > Options > Game > Browser compatibility and help/)
-  assert.equal(f.events[3][1], f.events[4][1])
+  assert.deepEqual(f.events.map(e => e[0]), ['notice', 'pending', 'preference', 'mute', 'notice', 'tell', 'update', 'pending'])
+  assert.match(f.events[4][1], /Menu > Options > Game > Browser compatibility and help/)
+  assert.equal(f.events[4][1], f.events[5][1])
   assert.deepEqual(f.events.at(-1), ['pending', false])
 })
 
@@ -82,10 +87,18 @@ test('actual enable and mute transitions retain existing behavior', async () => 
   await enabled.toggle()
   assert.equal(enabled.enables(), 1)
   assert.equal(enabled.audio.current.environment, enabled.environment)
-  assert.deepEqual(enabled.events, [['notice', ''], ['pending', true], ['sound', true], ['pending', false]])
+  assert.deepEqual(enabled.events, [['notice', ''], ['pending', true], ['preference', true], ['sound', true], ['pending', false]])
   const muted = toggleFixture({ sound: true })
   await muted.toggle()
-  assert.deepEqual(muted.events, [['notice', ''], ['mute'], ['sound', false]])
+  assert.deepEqual(muted.events, [['notice', ''], ['mute'], ['sound', false], ['automatic', false], ['preference', false]])
+  assert.ok(enabled.automaticSoundTried.current && muted.automaticSoundTried.current, 'the button takes over from the automatic start')
+})
+
+test('turning sound off works while the first automatic start is still loading', async () => {
+  const f = toggleFixture({ loading: true })
+  await f.toggle()
+  assert.equal(f.enables(), 0)
+  assert.deepEqual(f.events, [['notice', ''], ['mute'], ['sound', false], ['automatic', false], ['preference', false]])
 })
 
 // Execute the shipped capture handler before the actual opening callback. The

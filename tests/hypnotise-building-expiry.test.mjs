@@ -28,8 +28,12 @@ function until(w, condition, limit = 500) {
 
 for (const checkpoint of [false, true]) {
   test(`Hypnotise expiry releases a housed follower's exact slot${checkpoint ? ' after checkpoint migration' : ''}`, () => {
-    // Pin the return fight and the challenged 19 to 8 transition.
-    const scenario = housed(startWithoutRedHousing()), id = scenario.converted.id
+    // Pin the return fight and the challenged 19 to 8 transition. The first blow's
+    // direction draw decides whether the fight leaves the door after about 24 or
+    // 39 turns; #1059 shifted the opening's draws, so supply the original state.
+    const opening = startWithoutRedHousing()
+    opening.randomState = 1190084180
+    const scenario = housed(opening), id = scenario.converted.id
     const w = checkpoint ? migrateCheckpoint(structuredClone(scenario.w)) : scenario.w
     const b = w.buildings.find(b => b.id === scenario.b.id)
     const u = w.units.find(u => u.id === id), slot = u.resident.slot

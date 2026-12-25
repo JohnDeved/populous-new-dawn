@@ -32,11 +32,16 @@ function run(accelerated, disguiseTurn = 170, commandTurn = 251, source = fixtur
   return { w, spy, target, rows }
 }
 
-test('historical accelerated hut birth reproduces reveal283 and live combat handoff284', async () => {
+// The M1 opening's single-marker guard (0x4cedd0, #1059) no longer takes a
+// command-3 leg, which shifts the shared RNG and allocation IDs: the newborn
+// detector is 2179 and the reveal/handoff turns are 281/286 (were 283/284).
+test('historical accelerated hut birth reproduces reveal281 and live combat handoff286', async () => {
   const historical = await createSpySourceFixture('a'.repeat(40), { historicalOpening: true })
-  const { rows } = run(true, 170, 251, historical), reveal = rows.find(r => r.turn === 283), handoff = rows.find(r => r.turn === 284)
+  const { rows } = run(true, 170, 251, historical), reveal = rows.find(r => r.turn === 281), handoff = rows.find(r => r.turn === 286)
+  assert.equal(rows.find(r => r.person.disguise === 0), reveal, 'first undisguised visit')
+  assert.equal(rows.find(r => !r.native), handoff, 'first combat-owned visit')
   assert.equal(reveal.person.disguise, 0); assert.equal(reveal.person.timer, 9)
-  const detector = reveal.actors.find(u => u.id === 2178)
+  const detector = reveal.actors.find(u => u.id === 2179)
   assert.equal(detector.kind, 'brave')
   for (const axis of ['x', 'y']) {
     const a = (detector[axis] & 65535) >> 9, b = (reveal.person[axis] & 65535) >> 9
@@ -47,18 +52,24 @@ test('historical accelerated hut birth reproduces reveal283 and live combat hand
   assert.equal(handoff.fight.motion.id, historical.spyId)
 })
 
-test('accelerated birth with live Red housing reveals the Spy and starts combat on turn 270', () => {
+test('accelerated birth with live Red housing reveals the Spy on turn 280 and starts combat on turn 282', () => {
   const { rows } = run(true)
-  const before = rows.at(-2), handoff = rows.at(-1)
-  assert.equal(before.turn, 269)
+  // The shifted detector (see above) meets the Spy at work, so the reveal is now
+  // its own visit before the first combat-owned one instead of the same visit.
+  const revealed = rows.findIndex(r => r.person.disguise === 0)
+  const before = rows[revealed - 1], reveal = rows[revealed], handoff = rows.at(-1)
+  assert.equal(reveal.turn, 280)
+  assert.equal(reveal.person.timer, 9)
+  assert.equal(rows.find(r => !r.native), handoff, 'first combat-owned visit')
+  assert.equal(before.turn, 279)
   assert.equal(before.person.disguise, 64)
-  const detector = before.actors.find(u => u.id === 2178)
+  const detector = before.actors.find(u => u.id === 2179)
   assert.equal(detector.kind, 'brave')
   for (const axis of ['x', 'y']) {
     const a = (detector[axis] & 65535) >> 9, b = (before.person[axis] & 65535) >> 9
     assert.ok(Math.abs(((a - b + 64) & 127) - 64) <= 1)
   }
-  assert.equal(handoff.turn, 270)
+  assert.equal(handoff.turn, 282)
   assert.equal(handoff.person.disguise, 0)
   assert.equal(handoff.native, false)
   assert.equal(handoff.hp, 30)

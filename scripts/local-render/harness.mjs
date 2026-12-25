@@ -1,3 +1,4 @@
+import { soundOffStorage } from '../browser-sound-off.mjs'
 import { dependencyReceipt } from '../orchestration/dependency-profile.mjs'
 import { openCampaignFromMainMenu, waitForStartupMenu } from '../browser-new-game.mjs'
 import { spawn } from 'node:child_process'
@@ -536,7 +537,10 @@ export async function runLocalBrowser(options, scenario, report) {
       browser = context.browser()
     } else {
       browser = launched
-      context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+      context = await browser.newContext({
+        viewport: { width: 1440, height: 1000 },
+        storageState: soundOffStorage(url),
+      })
     }
     abort.signal.throwIfAborted()
     markWorkPhase('context-ready')

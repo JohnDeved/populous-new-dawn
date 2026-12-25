@@ -12,9 +12,9 @@ const sail = (turn, spacing, departure, boat, crew) => [
 // A fixed-turn player route. These IDs are the result of training, conversion
 // and boat production on this route. Never substitute, create or revive an actor.
 export function rescueOrders(attack) {
-  const preachers = [1263, 1264, 1265, 1266, 1267]
-  const first = [1284, 1285, 1286, 1287, 1288]
-  const last = [1444, 1445, 1446, 1447, 1448]
+  const preachers = [1154, 1155, 1156, 1157, 1158]
+  const first = [1167, 1168, 1169, 1170, 1171]
+  const last = [1251, 1252, 1253, 1254, 1255]
   const orders = [
     [116, [61, 62, 63, 64, 65, 66, 67, 68, 69, 70], 115],
     [128, [71, 72, 73, 74], 120],
@@ -22,22 +22,22 @@ export function rescueOrders(attack) {
     [784, [72], [-59, -23]],
     [846, preachers, [-57, -25]],
     [906, [72], [-57, -25]],
-    ...sail(1058, 15, 1170, 1147, preachers),
+    ...sail(1058, 15, 1170, 1098, preachers),
     [1250, first, [-57, -25]],
-    [1382, [74], [-59, -23]],
-    [1508, [74], [-57, -25]],
-    ...sail(1550, 10, 1630, 1356, first),
+    [1382, [73], [-59, -23]],
+    [1508, [73], [-57, -25]],
+    ...sail(1550, 10, 1630, 1183, first),
     [1650, last, [-57, -25]],
-    [1740, preachers, [125, -27]],
-    [1767, preachers, [123, -27]],
-    [1982, [73], [-59, -23]],
-    [2108, [73], [-57, -25]],
-    ...sail(2150, 10, 2220, 1535, last),
+    // Yellow Preacher 4 preaches where they land, on its marker (#1059).
+    [1780, preachers, [125, -27]],
+    [1982, [74], [-59, -23]],
+    [2108, [74], [-57, -25]],
+    ...sail(2150, 10, 2220, 1272, last),
     [2370, first, [125, -27]],
     [2400, first, 121],
-    [2510, [1766], 158],
+    [2510, [1530], 158],
     [2510, first, 159],
-    [2510, [1263], [115, -27]],
+    [2510, [1154], [115, -27]],
     [2790, first, 160],
     [2800, last, [125, -27]],
     [2834, last, 160],
@@ -303,19 +303,19 @@ export default async function followerRescue({ page, openMission, output, receip
   }
   await advance(116)
   await attempt('captive', 116, false)
-  for (const end of [1170, 1630, 2220, 2834, 4584]) {
+  for (const end of [1170, 1630, 2220, 2834, 4399]) {
     const pending = orders.slice(report.commands.length).filter(([turn]) => turn <= end)
     await advance(end, pending)
   }
-  assert.equal(report.commands.length, attack ? 40 : 38)
+  assert.equal(report.commands.length, attack ? 39 : 37)
   await focus()
-  const last = await capture('final-captive-turn', 4584)
-  assert.equal(last.prison[3], attack ? 21997 : 1881)
-  await advance(4585)
-  await attempt(attack ? 'rescued' : 'withheld', 4585, attack)
-  await advance(4591)
-  const end = await capture('countdown', 4591, attack, attack)
-  assert.equal(end.timer, attack ? null : 809)
+  const last = await capture('final-captive-turn', 4399)
+  assert.equal(last.prison[3], attack ? 21964 : 1723)
+  await advance(4400)
+  await attempt(attack ? 'rescued' : 'withheld', 4400, attack)
+  await advance(4415)
+  const end = await capture('countdown', 4415, attack, attack)
+  assert.equal(end.timer, attack ? null : 985)
   if (!attack) {
     await advance(5400)
     assert.equal((await capture('deadline', 5400)).timer, 0)

@@ -34,15 +34,39 @@ only `0047ed20`-eligible levels. Return enters `0047e500`; Escape returns throug
 mission minus one; the latter returns 3 when the completion bit is set, otherwise 0.
 `00412960`'s normal-entry branch finds the first uncompleted mission and marks it
 available. Its victorious sequential branch for Missions 1–15 scans forward to the
-next incomplete mission through 16. Later missions branch in groups; they are
-explicitly outside this first-three implementation, and must not be replaced with
-a guessed global linear campaign rule.
+next incomplete mission through 16. When that is 16, it also opens 17–19
+(`00412a73`–`00412a88`). A win in 16–19 recommends the first incomplete of the
+four. The common tail at `00412da8` opens 20 after 16 and 17, and 21 after 18 and
+19. Only when 20 and 21 are both complete does the scan continue through 22–25.
+Fresh profiles only open Mission 1 (`004c34b7`). These rules were traced from
+[the retained listings](native-campaign-progression/), made with GNU objdump 2.44
+(`-d -Mintel`) from the verified executable above. No original code was executed.
 
-The browser adapter reads the existing completed-mission profile. Missions 1–3
-are available when first, completed, or immediately preceded by a completed world.
+The browser derives these unlocks from the existing completed-mission profile.
+Native availability bits are not stored. For every profile reachable by winning
+offered missions, the completed list gives the same offered worlds and the same
+recommendation. Direct wins through All missions can complete worlds out of order.
+They open the worlds that follow them, as before. Missions without browser support
+(24 and 25) keep their original socket, but Start stays disabled.
 A separate direct-access view preserves existing playable missions. Direct access
 is a compatibility feature and is not native unlock fidelity. No changes to the
 profile store, campaign runtime, victory producer, or saved format belong here.
+
+## All 25 worlds
+
+`app/original-world-selector.json` holds the 25 bodies, panel sockets, palette
+banks and titles from the 51 inputs pinned in
+[sources.json](world-selector-manifest/sources.json).
+`scripts/import-world-selector-manifest.py` writes it. Panel rows start at
+`0059dff8`. Titles follow the switch at `004c3c40`, not a guessed ID sequence.
+`scripts/import-world-selector-art.py` writes the socket sprites and titles that
+the opening importers do not cover to `public/original/world-selector/native`.
+Both files' "inactive" and "opt-in" limits describe the import, not this selector.
+The outputs are the exact bytes reviewed in #732. They were not imported again
+when the selector was connected, because the original game files were absent.
+
+Missions 16–21 use exact socket sizes as hit areas because their sprites overlap.
+Other worlds keep the taller browser hit area. Locked worlds can still be inspected.
 
 ## Asset evidence and remaining boundary
 
@@ -62,7 +86,7 @@ Run `python3 scripts/check-static-world-selector.py /path/to/d3dpoptb.exe` with
 adjacent original data. This checks pinned executable identity, resource consumers,
 and exact checked-in body data against the decoded original file, without running
 the executable. `node --test tests/world-selector.test.mjs` checks the opening
-positions and isolated first-three availability adapter. Neither test proves live
+positions and campaign availability. Neither test proves live
 campaign completion, reload, keyboard/pointer flow or original visual parity.
 
 Scoped Ghidra 12.1.3 exports were made in a separate ignored task project from
@@ -71,7 +95,7 @@ exploratory `004121d0` export landed inside `00411790` and is excluded from evid
 No installer, Wine, original process, Actions, parity recording, shared art
 regeneration, or original binary publication was used.
 
-## Delivered first-three UI and verification boundary
+## First delivery (Missions 1 to 3) and verification boundary
 
 The dedicated selector is reachable at startup and through Select Level during a
 mission or at its result screen. Back returns to the existing paused world/menu;
@@ -169,8 +193,8 @@ and 1920, the probe checks each queued texture at y = 400 and
 All 138 traces use the original font and callbacks. The setup does not run
 campaign progression, globe selection, the texture uploader or the GPU.
 
-`Home` mounts `WorldSelector`. The first three campaign worlds keep their
-precomposed titles, launch rules and bottom panel. Browser controls → All missions
+`Home` mounts `WorldSelector`. All 25 campaign worlds have their precomposed
+titles, unlock rules and bottom panel. Browser controls → All missions
 uses the 23 numbered English strings from `app/original-result-ui.json` and
 the selector's own advances. When Browser controls open, the renderer copies
 one central 640 × 480 frame if the scene is ready. All missions dims that

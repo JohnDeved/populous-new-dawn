@@ -16,7 +16,8 @@ export default {
     viteEnvironment: { name: 'rsc', childEnvironments: ['ssr'] },
     config: {
       main: resolve(root, 'worker/index.ts'),
-      compatibility_flags: ['nodejs_compat'],
+      compatibility_flags: ['nodejs_compat', 'enable_request_signal'],
+      assets: { binding: 'ASSETS' },
       d1_databases: hosting.d1 ? [{ binding: hosting.d1, database_name: 'local-render-test', database_id: '00000000-0000-4000-8000-000000000000' }] : [],
       r2_buckets: hosting.r2 ? [{ binding: hosting.r2, bucket_name: 'local-render-test' }] : [],
     },

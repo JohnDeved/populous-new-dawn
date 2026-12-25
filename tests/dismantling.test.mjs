@@ -190,7 +190,10 @@ test('automatic combat pauses shared dismantling and resumes its retained order'
 test('automatic combat completion follows the native circular dismantling queue', () => {
   const {w,b,people:[u]}=queuedSite(0,1);issueWork(w,b);until(w,()=>isDismantling(w,u))
   const p=ownedPerson(u),dismantle=p.commands[1],tail=p.commands[2]
-  const enemy=addUnit(w,'red','shaman',{x:u.x+.25,z:u.z});p.flags3|=0x800;tick(w,1/12)
+  const enemy=addUnit(w,'red','shaman',{x:u.x+.25,z:u.z});p.flags3|=0x800
+  // The worker is mid-step at this opening phase (RNG shifted by #1059), and the
+  // step clears the supplied flag. The ordinary scan-mask turn then responds.
+  for(let i=0;i<3;i++){assert.equal(p.immediateCommand,0);tick(w,1/12)}
   assert.ok(p.immediateCommand);enemy.hp=0
   until(w,()=>p.commandStatus===3&&p.commandCursor===2)
   assert.equal(p.commands[1],dismantle);assert.equal(w.buildingOrders.records[dismantle].references,1);assert.equal(p.commands[2],tail)
