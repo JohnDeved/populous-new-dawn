@@ -28,49 +28,49 @@ void list_path_wraps(byte *param_1)
   path_nodes[1].x = param_1[4] + 0x1400;
   path_nodes[1].y = param_1[5] + 0x1400;
   if (*param_1 + 0x1480 < (uint)path_nodes[1].x) {
-    _DAT_00651348 = -0x100;
+    (*(uint32_t *)&DAT_00651348) = -0x100;
   }
   else if (param_1[4] + 0x1480 < (uint)path_nodes[0].x) {
-    _DAT_00651348 = 0x100;
+    (*(uint32_t *)&DAT_00651348) = 0x100;
 LAB_00420ea0:
     _DAT_00651352 = 0;
   }
   else if ((uint)path_nodes[0].x < (uint)path_nodes[1].x) {
-    _DAT_00651348 = 0;
+    (*(uint32_t *)&DAT_00651348) = 0;
     _DAT_00651352 = -0x100;
   }
   else {
     if ((uint)path_nodes[0].x <= (uint)path_nodes[1].x) {
-      _DAT_00651348 = 0;
+      (*(uint32_t *)&DAT_00651348) = 0;
       goto LAB_00420ea0;
     }
-    _DAT_00651348 = 0;
+    (*(uint32_t *)&DAT_00651348) = 0;
     _DAT_00651352 = 0x100;
   }
   if (param_1[1] + 0x1480 < (uint)path_nodes[1].y) {
-    _DAT_0065134c = -0x100;
+    (*(uint32_t *)&DAT_0065134c) = -0x100;
   }
   else if (param_1[5] + 0x1480 < (uint)path_nodes[0].y) {
-    _DAT_0065134c = 0x100;
+    (*(uint32_t *)&DAT_0065134c) = 0x100;
   }
   else {
     if ((uint)path_nodes[0].y < (uint)path_nodes[1].y) {
-      _DAT_0065134c = 0;
+      (*(uint32_t *)&DAT_0065134c) = 0;
       iVar1 = -0x100;
       goto LAB_00420f04;
     }
     if ((uint)path_nodes[1].y < (uint)path_nodes[0].y) {
-      _DAT_0065134c = 0;
+      (*(uint32_t *)&DAT_0065134c) = 0;
       iVar1 = 0x100;
       goto LAB_00420f04;
     }
-    _DAT_0065134c = 0;
+    (*(uint32_t *)&DAT_0065134c) = 0;
   }
   iVar1 = 0;
 LAB_00420f04:
-  if ((_DAT_00651352 != _DAT_00651348) && (iVar1 != _DAT_0065134c)) {
-    _DAT_00651356 = _DAT_0065134c;
-    _DAT_0065135c = _DAT_00651348;
+  if ((_DAT_00651352 != (*(uint32_t *)&DAT_00651348)) && (iVar1 != (*(uint32_t *)&DAT_0065134c))) {
+    _DAT_00651356 = (*(uint32_t *)&DAT_0065134c);
+    _DAT_0065135c = (*(uint32_t *)&DAT_00651348);
     _DAT_00651360 = iVar1;
     _DAT_00651366 = _DAT_00651352;
     _DAT_0065136a = iVar1;
@@ -78,11 +78,11 @@ LAB_00420f04:
     return;
   }
   DAT_006513d5 = 2;
-  if (_DAT_00651352 != _DAT_00651348) {
-    _DAT_00651356 = _DAT_0065134c;
+  if (_DAT_00651352 != (*(uint32_t *)&DAT_00651348)) {
+    _DAT_00651356 = (*(uint32_t *)&DAT_0065134c);
     return;
   }
-  _DAT_00651352 = _DAT_00651348;
+  _DAT_00651352 = (*(uint32_t *)&DAT_00651348);
   _DAT_00651356 = iVar1;
   return;
 }

@@ -52,11 +52,11 @@ int solve_person_path(void)
   *(short *)(&game_state.field_0xb863e + *(char *)(PART(game_state,755280,4) + 0x2f) * 2) =
        *(short *)(&game_state.field_0xb863e + *(char *)(PART(game_state,755280,4) + 0x2f) * 2) + 1;
   PART(local_c,0,2) = CONCAT11((undefined1)path_nodes[0].y,uVar1);
-  _DAT_0064f4a4 = 0;
+  (*(uint32_t *)&DAT_0064f4a4) = 0;
   uVar6 = ((ushort)local_c & 0xfe) * 2 | (ushort)local_c & 0xfe00;
   if (((terrain_categories[(&game_state.cells[0].category)[uVar6 * 4] & 0xf].kind & 1) == 0) &&
      (iVar4 = boat_in_cell(uVar6 * 4 + 0x8a03e4), iVar4 != 0)) {
-    _DAT_0064f4a4 = iVar4;
+    (*(uint32_t *)&DAT_0064f4a4) = iVar4;
   }
 LAB_0042122f:
   DAT_0064f4a0 = 0;
@@ -121,7 +121,7 @@ LAB_0042122f:
         uVar9 = local_40.x & 0xfffffffe;
         local_14 = (ushort)((byte)local_40.x & 0xfe) << 8;
         local_12 = (ushort)((byte)local_40.y & 0xfe) << 8;
-        cVar3 = vehicle_can_land(_DAT_0064f4a4,&local_14);
+        cVar3 = vehicle_can_land((*(uint32_t *)&DAT_0064f4a4),&local_14);
         if (cVar3 != '\0') {
           iVar4 = 0;
           puVar5 = &DAT_00651370;

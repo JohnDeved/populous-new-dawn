@@ -69,7 +69,7 @@ int collect_sermon_listeners(T_person *person,int param_2,uint *param_3)
                       game_state.tribes[0].flags = game_state.tribes[0].flags | 0x80000000;
                       local_16 = CONCAT11((char)(person_00->y >> 8),(char)(person_00->x >> 8)) &
                                  0xfefe;
-                      _DAT_0098cecc = local_16;
+                      (*(uint32_t *)&DAT_0098cecc) = local_16;
                     }
                     add_alert(person,person->tribe,person_00->tribe,2);
                     bVar4 = true;

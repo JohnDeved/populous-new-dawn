@@ -32,7 +32,7 @@ byte measure_timber_route(ushort from,ushort block,T_person *person,short *lengt
 
   local_18 = 0;
   local_14 = 0;
-  ordered_timber_cells(local_10,_from,_block);
+  ordered_timber_cells(local_10,_from,(*(uint32_t *)&block));
   puVar7 = local_e;
   local_1c = 0;
   do {

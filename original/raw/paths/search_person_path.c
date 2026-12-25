@@ -40,7 +40,7 @@ search_person_path(uint param_1,T_person *person,ushort *start,ushort *goal,int 
   if (((terrain_categories[(&game_state.cells[0].category)[uVar8 * 4] & 0xf].kind & 1) == 0) &&
      (iVar9 = boat_in_cell(uVar8 * 4 + 0x8a03e4), iVar9 != 0)) {
     *(undefined1 *)(start + 1) = 1;
-    _DAT_0064f4a4 = iVar9;
+    (*(uint32_t *)&DAT_0064f4a4) = iVar9;
   }
   else {
     *(undefined1 *)(start + 1) = 0;
@@ -198,7 +198,7 @@ LAB_00420bca:
           game_state.walk_map_pointer = 0x96aaba;
           return 1;
         }
-        if (_DAT_0064f4a4 == 0) {
+        if ((*(uint32_t *)&DAT_0064f4a4) == 0) {
           game_state.walk_map_pointer = 0x96aaba;
           return 1;
         }
