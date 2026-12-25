@@ -384,7 +384,7 @@ Rule: C decides **what happens**, also what a key, a click or a held button mean
 | `mouse(button, down)` | the same | 0xf0 left, 0xf1 right, 0xf2 middle |
 | `pressButton(id)` | any time, happens in the next tick | a button of the control panel, for touch or a mod |
 
-- **Locked input:** when the rules lock the input in a tick, or a key closes the menu, `key` and `mouse` ignore what still waits, as the original does. `pressButton` does nothing while the input is locked or the menu is open, like a click there.
+- **Locked input:** when the rules lock the input in a tick, or a key closes the menu, `key` and `mouse` ignore what still waits, as the original does. `pressButton` does nothing while the input is locked, the menu is open or the panel is hidden, like a click there. With the help pointer, the encyclopaedia or the statistics open it is not the same as a click: a click shows the help page of the button, or closes the statistics. There touch uses `point` and `mouse`.
 - **Menu:** the game or the menu gets all keys and clicks of a tick, whichever was open when the tick began.
 - **Focus lost:** send a release for every key and button that is down.
 - **The player's own hands** on the camera (chapter 2) go in through hooks on `step_camera_input`, `move_camera_forward`, `move_camera_sideways` and `turn_camera` (`plan.md` 5).
