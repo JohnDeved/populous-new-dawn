@@ -1,4 +1,4 @@
-import { Clock, SHOW_TURN } from '../game/clock.ts'
+import { Clock, LONGEST, SHOW_TURN } from '../game/clock.ts'
 import { Game, type Program } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
 import { CameraMan } from './controls/camera.ts'
@@ -61,7 +61,7 @@ async function start() {
   let last = performance.now()
   const draw = (now: number) => {
     requestAnimationFrame(draw)
-    const dt = (now - last) / 1000
+    const dt = Math.min(now - last, LONGEST) / 1000
     last = now
     controls.move(dt)
     if (!standing) {
