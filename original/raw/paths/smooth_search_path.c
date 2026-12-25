@@ -7,70 +7,53 @@
 undefined1 smooth_search_path(T_path_node *nodes,uint first)
 
 {
-  undefined2 uVar1;
-  bool bVar2;
-  undefined1 uVar3;
-  char cVar4;
-  int iVar5;
+  bool again;
+  undefined1 changed;
+  int skip;
   T_path_node *to;
-  uint uVar6;
-  undefined1 local_19;
-  T_path_node *local_18;
-  uint local_10;
-  T_path_node local_c;
-  undefined2 uStack_2;
+  T_path_node *kept;
+  T_path_node from;
+  uint at;
+  uint count;
 
-  local_19 = 0;
+  changed = 0;
   do {
-    local_10 = first;
+    count = first;
     if (first == 0) {
-      uVar1 = *(undefined2 *)&nodes->in_vehicle;
-      local_c.x = nodes->x;
-      local_c.y = nodes->y;
+      from = nodes[0];
     }
     else {
-      local_c.y = nodes[first + 1].y;
-      local_c.x = nodes[first + 1].x;
-      uVar1 = *(undefined2 *)&nodes[first + 1].in_vehicle;
+      from = nodes[first + 1];
     }
-    stack0xfffffffc = CONCAT22(uStack_2,uVar1);
-    bVar2 = false;
-    if (first < (uint)nodes[0x102].x) {
-      local_18 = nodes + first + 2;
-      uVar6 = first;
+    again = false;
+    if (first < (uint)nodes[0x102].x) { /* behind the points: their number */
+      kept = nodes + first + 2;
+      at = first;
       do {
-        iVar5 = 4;
-        to = nodes + uVar6 + 6;
+        skip = 4;
+        to = nodes + at + 6;
         do {
-          if ((uVar6 + iVar5 < (uint)nodes[0x102].x) && (to->in_vehicle == local_c.in_vehicle)) {
-            cVar4 = path_segment_clear(&local_c,to,local_c.in_vehicle);
-            if (cVar4 != '\0') {
-              uVar6 = uVar6 + iVar5;
-              bVar2 = true;
-              local_19 = 1;
-              goto LAB_00421c72;
-            }
+          if (((at + skip < (uint)nodes[0x102].x) && (to->in_vehicle == from.in_vehicle)) &&
+             (path_segment_clear(&from,to,from.in_vehicle) != '\0')) {
+            at = at + skip;
+            again = true;
+            changed = 1;
+            goto next;
           }
           to = to + -1;
-          iVar5 = iVar5 + -1;
-        } while (iVar5 != 0);
-        local_18->x = nodes[uVar6 + 2].x;
-        local_18->y = nodes[uVar6 + 2].y;
-        uVar3 = nodes[uVar6 + 2].field_0x9;
-        local_18->in_vehicle = nodes[uVar6 + 2].in_vehicle;
-        local_18->field_0x9 = uVar3;
-        local_c.x = local_18->x;
-        uVar6 = uVar6 + 1;
-        local_c.y = local_18->y;
-        local_10 = local_10 + 1;
-        stack0xfffffffc = CONCAT22(uStack_2,*(undefined2 *)&local_18->in_vehicle);
-        local_18 = local_18 + 1;
-LAB_00421c72:
-      } while (uVar6 < (uint)nodes[0x102].x);
+          skip = skip + -1;
+        } while (skip != 0);
+        *kept = nodes[at + 2];
+        from = *kept;
+        at = at + 1;
+        count = count + 1;
+        kept = kept + 1;
+next:   ;
+      } while (at < (uint)nodes[0x102].x);
     }
-    nodes[0x102].x = local_10;
-    if (!bVar2) {
-      return local_19;
+    nodes[0x102].x = count;
+    if (!again) {
+      return changed;
     }
   } while( true );
 }
