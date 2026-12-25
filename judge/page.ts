@@ -6,7 +6,7 @@
  *     node judge/page.ts [mission ...] [--seconds 20] [--rates 60,144] [--seed 1] [--webgl] [--draw]
  *                        [--battle] [--profile NAME]
  *
- * Without missions it plays 1, 5 and 25. The page gets its time from here, so it plays as fast as
+ * Without missions it plays 1, 5 and 1 again. The page gets its time from here, so it plays as fast as
  * it can: a second at each of the rates in turn, with a hitch in between. The graphics card does
  * nothing unless --draw is given, but everything before it runs. --battle adds 400 people who fight
  * where the camera is. --profile writes NAME.cpuprofile and NAME.heapprofile, which Chrome's
@@ -18,7 +18,7 @@ import { parseArgs } from 'node:util'
 import type { Page } from 'playwright-core'
 import { createServer } from 'vite'
 import { CameraMan } from '../app/controls/camera.ts'
-import { createFiles } from '../app/files/files.ts'
+import { createFiles, type PackIndex } from '../app/files/files.ts'
 import { readPack, readProgram } from '../game/built.ts'
 import { Game, type Pointed } from '../game/game.ts'
 import { openBrowser } from '../tools/browser.ts'
@@ -36,7 +36,7 @@ const { values, positionals } = parseArgs({
     profile: { type: 'string' },
   },
 })
-const missions = positionals.length ? positionals.map(Number) : [1, 5, 25]
+const missions = positionals.length ? positionals.map(Number) : [1, 5, 1]
 const seconds = Number(values.seconds)
 const rates = values.rates.split(',').map(Number)
 /** All data of the original, the state among it. */
@@ -166,6 +166,18 @@ function* pictures(): Generator<number> {
   }
 }
 
+/** Megabytes that the page may grow by from one mission to the next ones. Shaders are kept. */
+const GROWTH = 4
+const { packs, missions: needed } = JSON.parse(readPack('index.json').toString()) as PackIndex
+/** Megabytes of the files that these missions need. They stay in memory. */
+function sizeOfFiles(played: number[]): number {
+  const names = new Set(['core', ...played.flatMap(mission => needed[mission]!)])
+  const sizes = [...names].flatMap(name =>
+    Object.values(packs[name]!.files).map(([, size]) => size)
+  )
+  return sizes.reduce((sum, size) => sum + size, 0) / 2 ** 20
+}
+
 const files = createFiles(async name => new Response(readPack(name)))
 const game = new Game(readProgram(), { readFile: files.read })
 const camera = new CameraMan(game)
@@ -251,7 +263,7 @@ async function open(): Promise<Page> {
 
 const page = await open()
 const tools = await page.context().newCDPSession(page)
-/** From the second hundred pictures on, so without loading. */
+/** In the second half of the first mission, when the browser has compiled what runs often. */
 async function startProfile() {
   await tools.send('Profiler.enable')
   await tools.send('Profiler.setSamplingInterval', { interval: 200 })
@@ -263,6 +275,7 @@ async function startProfile() {
   })
 }
 const steps = [...pictures()]
+let first: number | undefined
 for (const [i, mission] of missions.entries()) {
   const seed = Number(values.seed) + i
   const before = performance.now()
@@ -272,7 +285,7 @@ for (const [i, mission] of missions.entries()) {
   )
   // Not too many at once, or nothing else gets a turn in the page
   for (let from = 0; from < steps.length; from += 100) {
-    if (values.profile && !i && from === 100) await startProfile()
+    if (values.profile && !i && from === Math.floor(steps.length / 200) * 100) await startProfile()
     await page.evaluate(
       some => {
         for (const step of some) (globalThis as unknown as InPage).probe.picture(step)
@@ -288,7 +301,9 @@ for (const [i, mission] of missions.entries()) {
   const wrong = await replay(mission, seed, played)
   await tools.send('HeapProfiler.collectGarbage')
   const { usedSize, backingStorageSize = 0 } = await tools.send('Runtime.getHeapUsage')
-  const megabytes = (usedSize + backingStorageSize) / 2 ** 20
+  const loaded = sizeOfFiles(missions.slice(0, i + 1))
+  const megabytes = (usedSize + backingStorageSize) / 2 ** 20 - loaded
+  first ??= megabytes
   const [message, alive, rules] = await page.evaluate(() => {
     const { probe, game: there } = globalThis as unknown as InPage
     return [
@@ -299,9 +314,9 @@ for (const [i, mission] of missions.entries()) {
   })
   const { turn } = game.state
   report(
-    wrong.length > 0 || message !== '',
+    wrong.length > 0 || message !== '' || megabytes > first + GROWTH,
     `mission ${mission}: ${played.steps.filter(step => step === END).length} ticks, turn ${turn}, people ${people()}, ` +
-      `${took.toFixed(1)} s; heap ${megabytes.toFixed(1)} MB, rules ${rules} MB, ` +
+      `${took.toFixed(1)} s; heap ${megabytes.toFixed(1)} MB and files ${loaded.toFixed(1)} MB, rules ${rules} MB, ` +
       `${alive.textures} textures, ${alive.buffers} buffers ${message}` +
       (wrong.length ? `\n     differs: ${named(wrong)}` : '')
   )
