@@ -199,7 +199,7 @@ export class Recorder {
 /** The short way around the map. */
 const short = (way: number) => (way << 16) >> 16
 
-/** `?record` in the address: a button that saves the game since the start of the mission. */
+/** `?record` in the address: a button that saves the first game since the page was loaded. */
 export function createRecorder(game: Game): Part {
   const recorder = new Recorder(game)
   const button = document.createElement('button')
@@ -215,6 +215,12 @@ export function createRecorder(game: Game): Part {
     URL.revokeObjectURL(link.href)
   })
   document.body.append(button)
-  // The camera stands in the rules only with the first picture, so this comes before any tick
-  return { mission: () => recorder.start() }
+  return {
+    // The camera stands in the rules only with the first picture, so this comes before any tick
+    mission() {
+      // Another mission begins with traces of this one, and a recording does not hold them
+      if (recorder.result) button.remove()
+      else recorder.start()
+    },
+  }
 }

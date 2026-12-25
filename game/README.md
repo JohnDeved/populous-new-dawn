@@ -11,7 +11,7 @@ This folder runs the converted rules (`original/raw/`) as WebAssembly. It is the
     node judge/replay.ts                                                 plays recorded games again, and compares the state with what was recorded
     python judge/replay.py .tools/game judge/recordings/mission-2.gz     the same game in the original, every tick compared
 
-The page records too: with `?mission=1&record` in the address it has a button that saves the game since the start of the mission. A recording holds what reached the rules and a checksum of the state every 24 turns, no part of the original.
+The page records too: with `?mission=1&record` in the address it has a button that saves the game since the start of the mission. It is gone after another start, which carries traces of the game before; load the page again. A recording holds what reached the rules and a checksum of the state every 24 turns, no part of the original.
 
 | File | Holds |
 | --- | --- |
