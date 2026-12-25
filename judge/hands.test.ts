@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { isBuilt, isPacked, readPack, readProgram } from '../game/built.ts'
 import { Clock, SHOW_TURN } from '../game/clock.ts'
 import { Game } from '../game/game.ts'
-import { MOUSE } from '../game/input.ts'
+import { MOUSE, type Pointed } from '../game/input.ts'
 import { createFiles } from '../app/files/files.ts'
 import type { Interface, Moment, Picture } from '../app/parts.ts'
 import { CameraMan } from '../app/controls/camera.ts'
@@ -13,6 +13,7 @@ import { createControls } from '../app/controls/controls.ts'
 import { pretendPage } from '../app/controls/pretend.ts'
 
 const [LOCKED, BOX_OPEN, ENTER] = [0x10000000, 2, 0x1c]
+const [PERSON, BRAVE] = [1, 2]
 /** Milliseconds: while a key is held or the mouse moves, and until the camera has come to rest. */
 const [HELD, REST] = [500, 700]
 /** The mouse rests before its button comes up: the original forgets the last way of a drag. */
@@ -106,13 +107,13 @@ function original(game: Game, { keys = [], drag }: Deed) {
   return where(game)
 }
 
-/** The page at so many pictures per second. */
-function ours(game: Game, { keys = [], drag }: Deed, rate: number) {
+/** Our controls on a page of 640 x 480, with what is under the pointer. */
+function connect(game: Game, under: () => Omit<Pointed, 'screen'> = () => ({})) {
   const page = pretendPage()
   const camera = new CameraMan(game)
   const controls = createControls(
     game,
-    { pick: () => ({}) } as unknown as Picture,
+    { pick: under } as unknown as Picture,
     { at: () => undefined, press: () => false } as unknown as Interface,
     camera
   )
@@ -121,6 +122,12 @@ function ours(game: Game, { keys = [], drag }: Deed, rate: number) {
     screen: { ratio: 1, scale: 1, width: 640, height: 480, panel: 100 },
   } as Moment)
   camera.at(1, 1)
+  return { page, camera, controls }
+}
+
+/** The page at so many pictures per second. */
+function ours(game: Game, { keys = [], drag }: Deed, rate: number) {
+  const { page, camera, controls } = connect(game)
   const clock = new Clock()
   let pressed = false
   const dt = 1000 / rate
@@ -149,28 +156,58 @@ function ours(game: Game, { keys = [], drag }: Deed, rate: number) {
   return where(game)
 }
 
-test(
-  'keys and drags move the camera as far as the original',
-  { skip: !isBuilt() || !isPacked() },
-  async t => {
-    const game = await begin()
-    const start = game.rules.bytes.slice()
-    for (const [name, deed] of Object.entries(DEEDS)) {
-      game.rules.bytes.set(start)
-      const wanted = original(game, deed)
-      for (const rate of [40, 60, 144]) {
-        await t.test(`${name} at ${rate}`, () => {
-          const copy = new Game(readProgram())
-          copy.restore([{ address: 0, content: start }])
-          const found = ours(copy, deed, rate)
-          const far = Math.hypot(
-            apart(found.x, wanted.x, 0x10000),
-            apart(found.y, wanted.y, 0x10000)
-          )
-          assert.ok(far < FAR, `${far} units`)
-          assert.ok(apart(found.angle, wanted.angle, 2048) <= TURNED)
-        })
-      }
+const skip = !isBuilt() || !isPacked()
+
+test('a click that the window loses is no order, and no key stays down', { skip }, async () => {
+  const game = await begin()
+  const { globals, rules, player } = game
+  const order = game.view('order_packet', rules.address('temp_tribe_command_buffer'))
+  let brave: { id: number; x: number; y: number } | undefined
+  game.each(({ id, model, tribe, x, y }) => {
+    if (model === BRAVE && tribe === globals.player_tribe) brave = { id, x, y }
+  }, PERSON)
+  const { id, x, y } = brave!
+  let under: Omit<Pointed, 'screen'> = { person: id, ground: { x, y } }
+  const { page, controls } = connect(game, () => under)
+  const tick = (turn: boolean) => {
+    controls.move(0.025)
+    controls.aim()
+    game.tick({ turn, controls: () => controls.deliver() })
+  }
+  page.fire('pointermove', { clientX: 300, clientY: 200 })
+  page.fire('mousedown', { button: 0 })
+  page.fire('mouseup', { button: 0 })
+  for (let i = 0; i < 6; i++) tick(i % 2 === 1)
+  assert.equal(player.selected_count, 1)
+
+  under = { ground: { x: x + 2000, y } }
+  page.fire('mousedown', { button: 0 })
+  page.fire('keydown', { code: 'ArrowUp', key: 'ArrowUp' })
+  tick(false)
+  assert.equal(rules.bytes[rules.address('keys_held') + 0xc8], 1)
+  page.fire('blur')
+  page.fire('mouseup', { button: 0 })
+  tick(false)
+  tick(false)
+  assert.equal(rules.bytes[rules.address('keys_held') + 0xc8], 0)
+  assert.deepEqual([order.command, player.selected_count], [0, 1])
+})
+
+test('keys and drags move the camera as far as the original', { skip }, async t => {
+  const game = await begin()
+  const start = game.rules.bytes.slice()
+  for (const [name, deed] of Object.entries(DEEDS)) {
+    game.rules.bytes.set(start)
+    const wanted = original(game, deed)
+    for (const rate of [40, 60, 144]) {
+      await t.test(`${name} at ${rate}`, () => {
+        const copy = new Game(readProgram())
+        copy.restore([{ address: 0, content: start }])
+        const found = ours(copy, deed, rate)
+        const far = Math.hypot(apart(found.x, wanted.x, 0x10000), apart(found.y, wanted.y, 0x10000))
+        assert.ok(far < FAR, `${far} units`)
+        assert.ok(apart(found.angle, wanted.angle, 2048) <= TURNED)
+      })
     }
   }
-)
+})
