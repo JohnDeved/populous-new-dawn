@@ -10,6 +10,18 @@
 
 The first command compiles everything. `calls.py` repeats real calls of single functions in the original and in ours, and shows how much of each function ran. `swap.py` puts all functions into the running original, plays both games side by side with random orders, and traces a difference to the function that causes it.
 
+## Where the two may differ
+
+In these places the original uses memory it never set, so its result is chance. Ours uses 0 or keeps the sensible value.
+
+| Function | The original |
+| --- | --- |
+| `step_guard_orders` | A guard who joins with an old place number gets a goal from beyond the table of places |
+| `order_forced_attack` | `b` of the order is never set, but `step_attack_order` reads it to group people on the march |
+| `available_fight_slot` | With a wild person in the fight it writes one byte before its array and damages a register of its caller. `select_combat_target` then loses a target |
+
+With orders that make no sense, such as leaving a building that is not one, the original can crash in `set_person_occupancy`.
+
 ## Decompile
 
 `decompile.py` turns the whole program into C, using the names. The result goes to `original/out/` and is not committed. The first run takes about 4 minutes, later ones under 2.
