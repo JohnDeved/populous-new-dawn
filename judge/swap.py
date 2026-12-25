@@ -1,11 +1,10 @@
-"""Swaps our functions into the running original and compares every turn.
+"""Plays a mission twice, side by side: in the original, and with our functions swapped in.
 
-python judge/swap.py GAME_FOLDER each        every function a mission reaches, one at a time
-python judge/swap.py GAME_FOLDER together    all of them at once, except those that failed alone
-python judge/swap.py GAME_FOLDER together NAME...   exactly these
+python judge/swap.py GAME_FOLDER [NAME...] [--mission 1] [--turns 150] [--seed N] [--narrow]
 
-Build first with original/build.py. A difference is shown as turn and field. The
-results of `each` go to original/out/x86/proven.json.
+Build first with original/build.py. Without names it swaps in every function. The
+two games must agree after every turn. With --seed a player gives random orders.
+With --narrow a difference is traced to the functions that cause it.
 """
 import argparse
 import json
@@ -18,6 +17,7 @@ from pathlib import Path
 from host import Halt
 from names import offset, place, size
 from original import STATE, Mission
+from player import Player
 
 BUILD = Path(__file__).parents[1] / 'original/out/x86'
 CODE, CODE_SIZE = 0x04000000, 0x400000
@@ -47,8 +47,8 @@ def patch(mission, at, code):
 
 def filler(at, state):
     """Bytes the original copies from scratch memory and never reads."""
-    if ORDERS <= at < ORDERS + 800 * ORDER:  # only half of the target of "enter a building" is set
-        return (at - ORDERS) % ORDER in (8, 9) and state[at - (at - ORDERS) % ORDER] == 8
+    if ORDERS <= at < ORDERS + 800 * ORDER:  # "enter a building" and "guard the Shaman" set only a
+        return (at - ORDERS) % ORDER in (8, 9) and state[at - (at - ORDERS) % ORDER] in (8, 0x1E)
     if 0 <= at - PATH_WRAPS < 80:
         return (at - PATH_WRAPS) % 10 in (8, 9)
     if ROUTES <= at < ROUTES + ROUTE_COUNT * ROUTE:
@@ -68,93 +68,95 @@ def difference(expected, actual):
     return f'{place("game_state", at, expected)} {expected[at]} -> {actual[at]}, {len(changed)} bytes'
 
 
-def compare(mission, functions, chosen, states):
-    """Play with the chosen functions swapped in. Return the first difference, or 'same'."""
-    for name in chosen:
-        swap(mission, functions, name)
-    for turn, expected in enumerate(states, 1):
+def play(original, ours, player, turns, deadline):
+    """Step both games. Return (orders given, first difference or None)."""
+    orders = []
+    for turn in range(1, turns + 1):
+        orders.append(player.command() if player and turn > 10 else None)
         try:
-            mission.step()
+            original.step(orders[-1])
         except (Halt, RuntimeError) as error:
-            return f'turn {turn}: stops, {str(error)[:120]}'
-        if found := difference(expected, mission.state()):
-            return f'turn {turn}: {found}'
-    return 'same'
+            return orders[:-1], f'the original stops at turn {turn}: {str(error)[:200]}'
+        if found := step(ours, orders[-1], original.state()):
+            return orders, f'turn {turn}: {found}'
+        if time.time() > deadline:
+            return orders, None
+    return orders, None
 
 
-def record(mission, functions, turns):
-    """Play the original. Return the functions it reaches and the state after each turn."""
-    names = {old: name for name, (old, _) in functions.items()}
-    reached, hooks, states = set(), {}, []
-
-    def hit(cpu, at, *_):
-        if at in hooks:
-            reached.add(names[at])
-            cpu.hook_del(hooks.pop(at))
-    for at in names:
-        hooks[at] = mission.o.cpu.hook_add(4, hit, begin=at, end=at)
-    mission.o.cpu.ctl_flush_tb()  # code already used while loading would not call the hooks
-    for _ in range(turns):
-        mission.step()
-        states.append(mission.state())
-    return sorted(reached), states
+def step(ours, order, expected):
+    try:
+        ours.step(order)
+    except (Halt, RuntimeError) as error:
+        return f'ours stops, {str(error)[:200]}'
+    return difference(expected, ours.state())
 
 
-def each(mission, functions, chosen, states, workers, deadline):
-    """Test every function in its own copy of this process."""
-    results, running, waiting = {}, {}, list(chosen)
-    while waiting or running:
-        if waiting and time.time() > deadline:
-            print(f'out of time, {len(waiting)} functions not tested')
-            waiting = []
-        while waiting and len(running) < workers:
-            name = waiting.pop()
-            read, write = os.pipe()
-            if (child := os.fork()) == 0:
-                os.write(write, compare(mission, functions, [name], states).encode())
-                os._exit(0)
-            os.close(write)
-            running[child] = name, read
-        child, status = os.wait()
-        name, read = running.pop(child)
-        results[name] = os.read(read, 4000).decode() or f'crashed ({status})'
-        os.close(read)
-    return results
+def narrow(fresh, functions, names, orders, expected):
+    """Leave functions out for as long as the last turn still differs."""
+    def differs(some):
+        """Play in a copy of this process."""
+        read, write = os.pipe()
+        if (child := os.fork()) == 0:
+            for name in some:
+                swap(fresh, functions, name)
+            found = None
+            for order in orders[:-1]:
+                try:
+                    fresh.step(order)
+                except (Halt, RuntimeError):
+                    found = True
+                    break
+            os.write(write, b'x' if found or step(fresh, orders[-1], expected) else b'-')
+            os._exit(0)
+        os.close(write)
+        with os.fdopen(read, 'rb') as result:
+            answer = result.read()
+        os.waitpid(child, 0)
+        return answer != b'-'
+
+    parts = 2
+    while len(names) > 1:
+        length = -(-len(names) // parts)
+        groups = [names[i:i + length] for i in range(0, len(names), length)]
+        for group in groups:
+            if differs(group):
+                names, parts = group, 2
+                break
+            if parts > 2 and differs(rest := [n for n in names if n not in group]):
+                names, parts = rest, parts - 1
+                break
+        else:
+            if length == 1:
+                break
+            parts = min(len(names), parts * 2)
+    return names
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('game', type=Path)
-    parser.add_argument('how', choices=('each', 'together'))
     parser.add_argument('names', nargs='*')
     parser.add_argument('--mission', type=int, default=1)
     parser.add_argument('--turns', type=int, default=150)
-    parser.add_argument('--workers', type=int, default=os.cpu_count())
-    parser.add_argument('--seconds', type=int, default=50, help='stop starting new tests after this time')
+    parser.add_argument('--seed', type=int)
+    parser.add_argument('--narrow', action='store_true')
+    parser.add_argument('--seconds', type=int, default=50, help='stop playing after this time')
     options = parser.parse_args()
-    start = time.time()
     functions = json.loads((BUILD / 'functions.json').read_text())
     if unknown := [n for n in options.names if n not in functions]:
         parser.error(f'not built: {" ".join(unknown)}')
-    fresh = load(options.game, options.mission)
-    reached, states = record(load(options.game, options.mission), functions, options.turns)
-    chosen = [n for n in reached if n in options.names] if options.names else reached
-    proven = json.loads(path.read_text()) if (path := BUILD / 'proven.json').exists() else {}
-    if options.how == 'together':
-        failed = {n for n, r in proven.items() if any(v != 'same' for v in r.values())}
-        chosen = [n for n in chosen if options.names or n not in failed]
-        result = compare(fresh, functions, chosen, states)
-        print(f'mission {options.mission}, {len(chosen)} functions together, {options.turns} turns: {result}')
-        sys.exit(result != 'same')
-    results = each(fresh, functions, chosen, states, options.workers, start + options.seconds)
-    for name, result in sorted(results.items()):
-        proven.setdefault(name, {})[str(options.mission)] = result
-        if result != 'same':
-            print(f'{name}: {result}')
-    path.write_text(json.dumps(proven, indent=0, sort_keys=True))
-    good = sum(r == 'same' for r in results.values())
-    print(f'mission {options.mission}: {good} of {len(results)} the same over {options.turns} turns, {time.time() - start:.0f} s')
-    sys.exit(good != len(results))
+    names = options.names or sorted(functions)
+    original, ours = (load(options.game, options.mission) for _ in range(2))
+    for name in names:
+        swap(ours, functions, name)
+    player = Player(original, options.seed) if options.seed is not None else None
+    orders, found = play(original, ours, player, options.turns, time.time() + options.seconds)
+    seed = f' seed {options.seed}' if player else ''
+    print(f'mission {options.mission}{seed}: {found or f"the same for {len(orders)} turns"}', flush=True)
+    if found and options.narrow and not found.startswith('the original'):
+        print('  because of', *narrow(load(options.game, options.mission), functions, names, orders, original.state()))
+    sys.exit(bool(found))
 
 
 if __name__ == '__main__':

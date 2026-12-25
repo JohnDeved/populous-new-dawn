@@ -5,7 +5,7 @@
    count, free the reservation. A ghost leaves a puff and a sound, an Angel its visible model, a
    Shaman clears the tribe's pointer */
 
-uint32_t remove_person(T_person *person)
+void remove_person(T_person *person)
 
 {
   short *psVar1;

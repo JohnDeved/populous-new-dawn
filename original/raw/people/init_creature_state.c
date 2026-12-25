@@ -30,14 +30,14 @@ uint init_creature_state(T_object *object)
   uVar6 = object->state - 1;
   switch(uVar6) {
   case 0:
-    uVar6 = init_deadly_water_state(object);
+    init_deadly_water_state(object);
     object->flags2 = object->flags2 | 0x100000;
     break;
   case 1:
     *(undefined2 *)&object->field_0x86 = 0;
     break;
   case 2:
-    uVar6 = cancel_obstacle_steering(object);
+    cancel_obstacle_steering(object);
     *(undefined2 *)&object->field_0x84 = 0x80;
     break;
   case 3:
@@ -57,7 +57,7 @@ uint init_creature_state(T_object *object)
     *(short *)&object->field_0x84 = (short)((ulonglong)uVar5 % 0xf) + 0xf;
     break;
   case 5:
-    uVar6 = cancel_obstacle_steering(object);
+    cancel_obstacle_steering(object);
     *(undefined2 *)&object->field_0x84 = 0x80;
     break;
   case 6:
@@ -69,7 +69,7 @@ uint init_creature_state(T_object *object)
     *(short *)&object->field_0x84 = (short)((ulonglong)uVar5 % 0xf) + 0xf;
     break;
   case 10:
-    uVar6 = cancel_obstacle_steering(object);
+    cancel_obstacle_steering(object);
     *(undefined2 *)&object->field_0x84 = 0x80;
     break;
   case 0xb:
@@ -79,7 +79,7 @@ uint init_creature_state(T_object *object)
     *(ushort *)&object->field_0x84 = (ushort)bVar1;
     break;
   case 0xc:
-    uVar6 = cancel_obstacle_steering(object);
+    cancel_obstacle_steering(object);
     *(undefined2 *)&object->field_0x84 = 0x80;
     break;
   case 0xd:
@@ -91,7 +91,7 @@ uint init_creature_state(T_object *object)
     *(short *)&object->field_0x84 = (short)((ulonglong)uVar5 % 0xf) + 0xf;
     break;
   case 0xe:
-    uVar6 = init_creature_flee(object);
+    init_creature_flee(object);
     break;
   case 0xf:
     cancel_obstacle_steering(object);
@@ -102,7 +102,7 @@ uint init_creature_state(T_object *object)
     object->speed = uVar4;
     break;
   case 0x10:
-    uVar6 = init_creature_kill(object);
+    init_creature_kill(object);
     break;
   case 0x11:
     uVar6 = game_state.random * 0x24a1 + 0x24df;
@@ -125,7 +125,7 @@ uint init_creature_state(T_object *object)
     object->turn_x = (ushort)uVar2;
     break;
   case 0x12:
-    uVar6 = release_animation(object);
+    release_animation(object);
     *(uint *)&object->field_0x7e = *(uint *)&object->field_0x7e & 0xfffdffff;
     break;
   case 0x13:
@@ -141,7 +141,7 @@ uint init_creature_state(T_object *object)
     uVar6 = extraout_EAX;
     break;
   case 0x15:
-    uVar6 = release_animation(object);
+    release_animation(object);
     break;
   case 0x16:
     object->speed = 0;
@@ -162,7 +162,7 @@ uint init_creature_state(T_object *object)
     }
   }
   if ((object->render_flags & 0x100) == 0) {
-    uVar6 = set_creature_animation(object);
+    set_creature_animation(object);
   }
   return uVar6;
 }

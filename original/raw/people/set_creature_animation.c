@@ -3,7 +3,7 @@
 // 00448200
 /* Set a creature's animation by model and whether it stands, moves or is in the air */
 
-uint32_t set_creature_animation(T_object *object)
+void set_creature_animation(T_object *object)
 
 {
   short sVar1;

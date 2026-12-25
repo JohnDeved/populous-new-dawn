@@ -40,6 +40,7 @@ LAB_004b99f9:
       }
       poVar1 = object_by_id[poVar1->cell_next];
     }
+    return bVar2;
   }
-  return;
+  return false;
 }

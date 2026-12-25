@@ -3,7 +3,7 @@
 // 004a7860
 /* Move wood between person, tree, log, plan and workshop */
 
-uint32_t timber_transfer(int param_1,T_object *object,int param_3)
+void timber_transfer(int param_1,T_object *object,int param_3)
 
 {
   char cVar1;

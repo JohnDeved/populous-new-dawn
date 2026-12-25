@@ -3,7 +3,7 @@
 // 00446b60
 /* State 15: flee for 30 turns in a random direction at six times the speed, with the herd */
 
-uint32_t init_creature_flee(T_object *object)
+void init_creature_flee(T_object *object)
 
 {
   int iVar1;

@@ -3,7 +3,7 @@
 // 00446e40
 /* State 17: stop, then set a person's life to 0 or delete other prey */
 
-uint32_t init_creature_kill(T_object *object)
+void init_creature_kill(T_object *object)
 
 {
   T_object *poVar1;

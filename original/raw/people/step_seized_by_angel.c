@@ -38,7 +38,7 @@ byte step_seized_by_angel(T_person *person)
       set_person_animation(person,person_animation_rows[person->model + 0x6c]);
       return extraout_EAX & 0xffffff00;
     }
-    poVar3 = (T_object *)delete_object(person);
+    delete_object((T_object *)person);
   }
   return (uint)poVar3 & 0xffffff00;
 }

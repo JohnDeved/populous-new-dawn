@@ -33,6 +33,5 @@ uint32_t cell_distance(undefined2 param_1,undefined2 param_2)
   if (0x80 < iVar2) {
     iVar4 = 0x100 - iVar2;
   }
-  isqrt(iVar3 * 0x100 * iVar3 * 0x100 + iVar4 * 0x100 * iVar4 * 0x100);
-  return;
+  return isqrt(iVar3 * 0x100 * iVar3 * 0x100 + iVar4 * 0x100 * iVar4 * 0x100);
 }

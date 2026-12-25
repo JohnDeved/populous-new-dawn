@@ -15,6 +15,7 @@ uint32_t select_computer_people
   int iVar4;
   int iVar5;
   int iVar6;
+  int selected;
   ushort *puVar7;
   bool bVar8;
   bool bVar9;
@@ -97,6 +98,7 @@ LAB_004f8796:
       if (iVar6 <= param_8) {
         param_8 = iVar6;
       }
+      selected = param_8;
       if (0 < param_8) {
         do {
           object_by_id[param_9[1]]->flags3 = object_by_id[param_9[1]]->flags3 & 0xfffffffe;
@@ -104,7 +106,7 @@ LAB_004f8796:
           param_9 = param_9 + 2;
         } while (param_8 != 0);
       }
-      return;
+      return selected;
     }
   } while( true );
 }

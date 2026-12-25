@@ -111,6 +111,6 @@ LAB_004d5f7c:
   if (person->damage_attacker != -1) {
     count_kill((int)person->damage_attacker,(T_object *)person);
   }
-  uVar2 = remove_person(person);
+  remove_person(person);
   return uVar2 & 0xffffff00;
 }
