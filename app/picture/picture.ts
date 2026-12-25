@@ -10,6 +10,7 @@ import type { Game } from '../../game/game.ts'
 import type { Files, Part, Picture, Screen } from '../parts.ts'
 import { Banks } from './banks.ts'
 import { Colours } from './colours.ts'
+import { Disc } from './disc.ts'
 import { globe } from './globe.ts'
 import { Ground } from './ground.ts'
 import { land } from './land.ts'
@@ -22,7 +23,7 @@ import { sky } from './sky.ts'
 import { sorted, Sorted } from './sorted.ts'
 import { spells } from './spells.ts'
 import { sprites } from './sprites.ts'
-import type { Stage } from './stage.ts'
+import { ON_GLOBE, type Stage } from './stage.ts'
 import { View } from './view.ts'
 
 /**
@@ -64,6 +65,7 @@ export async function createPicture(
       scene: new Scene(),
       exact,
       view: new View(exact),
+      disc: new Disc(exact),
       colours,
       ground: new Ground(game, files),
       banks,
@@ -128,10 +130,15 @@ export async function createPicture(
       view.look(moment, exact ? matrixOf(game) : undefined)
       ground.part.value = moment.turnPart
       panelModels?.flush()
+      camera.layers.set(moment.camera.globe ? ON_GLOBE : 0)
       for (const layer of layers) layer.draw?.(moment)
       renderer.render(scene, camera)
     },
     project(x, y, height) {
+      if (stage && camera.layers.isEnabled(ON_GLOBE)) {
+        const { disc } = stage
+        return disc.shows(x, y) ? { ...disc.locate(x, y) } : undefined
+      }
       const view = stage?.view
       return view?.locate(x, y, height) ? { x: view.found.x, y: view.found.y } : undefined
     },
