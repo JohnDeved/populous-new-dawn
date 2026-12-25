@@ -5,5 +5,5 @@
 void take_sound_row(T_menu_item *row)
 {
   sound_on = row->value != 0;
-  if (!sound_on) stop_all_sounds(1);
+  if (!sound_on) stop_sounds_at_once();
 }
