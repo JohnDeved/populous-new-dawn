@@ -128,6 +128,7 @@ Wishes of the owner for after the game matches the original. None of them belong
 - **Two new computer opponents:** a varied one that is fun, and a very hard one that does not cheat.
 - **An endless campaign** of generated maps.
 - **Better path finding** as an option.
+- **Things the original never finished,** for example its animals, portals or a second Shaman. [What there is and what each would take](original/docs/unused.md).
 
 ## The judge
 
