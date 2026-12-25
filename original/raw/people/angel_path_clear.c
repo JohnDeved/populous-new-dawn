@@ -30,9 +30,9 @@ undefined1 angel_path_clear(T_object *object,T_object *object2)
   PART(local_1a,0,1) = (byte)uVar2;
   frame_18.local_18.x = (int)(byte)local_1a;
   PART(local_1a,1,1) = (byte)(uVar2 >> 8);
-  frame_18.local_18.y = (int)(char)PART(local_1a,1,1);
+  frame_18.local_18.y = (int)(byte)PART(local_1a,1,1);
   frame_18.local_c.x = (int)(byte)local_1c;
-  frame_18.local_c.y = (int)(char)PART(local_1c,1,1);
+  frame_18.local_c.y = (int)(byte)PART(local_1c,1,1);
   initialize_path_line(&frame_18.local_18,&frame_18.local_c);
   while( true ) {
     if ((frame_18.local_c.x == frame_18.local_18.x) && (frame_18.local_c.y == frame_18.local_18.y)) {
