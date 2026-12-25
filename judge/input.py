@@ -1,7 +1,7 @@
 """Plays the same keys, mouse buttons, drags and clicks in the original and in the browser's rules.
 
 python judge/input.py GAME_FOLDER [--mission 1] [--ticks 300] [--seed 1] [--opening]
-                      [--more help=30,menu=20] [--show]
+                      [--more help=30,menu=20] [--page new] [--show]
 
 Build first with original/build.py wasm; needs node 24. The original runs its own main loop, with a
 pretend graphics card (picture.py). Only the land and what stands on it are not drawn, so this judge
@@ -11,7 +11,8 @@ reward flights and the encyclopaedia. judge/input.ts is the other half.
 
 --opening begins with the tour at the start of the mission, while the input is locked. Otherwise the
 tour is skipped. --more changes how often the player does something, see KINDS for the names and the
-usual numbers. --show prints what the player does.
+usual numbers. --page new gives our side the keys and clicks as events of a browser, through app/controls,
+--page original the same with the original's meaning of W, A, S, D, Q and E. --show prints what the player does.
 """
 import argparse
 import bisect
@@ -138,6 +139,7 @@ def named(at, data):
 
 class Browser:
     """The rules in WebAssembly, from the memory that the original has now."""
+    page = None
 
     def __init__(self, o):
         with tempfile.TemporaryDirectory() as folder:
@@ -147,7 +149,7 @@ class Browser:
                 Path(parts[-1]['file']).write_bytes(o.read(start, end - start))
             self.node = subprocess.Popen(['node', Path(__file__).with_name('input.ts')],
                                          stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-            self.tick(dict(parts=parts, data=DATA))
+            self.tick(dict(parts=parts, data=DATA, page=self.page))
 
     def tick(self, message):
         """Send what happens in a tick. Returns the memory after it."""
@@ -174,6 +176,8 @@ class Pair:
         self.pointer, self.under, self.ticks, self.in_globe = (320, 240), {}, 0, False
         point = FUNCTION['locate_pointer_in_cell']
         self.o.cpu.hook_add(UC_HOOK_CODE, self._ground_point, begin=point, end=point)
+        moved = FUNCTION['move_mouse_pointer']
+        self.o.cpu.hook_add(UC_HOOK_CODE, self._move_pointer, begin=moved, end=moved)
         shown = FUNCTION['apply_pointer_move_request']
         self.o.cpu.hook_add(UC_HOOK_CODE, self._keep, begin=shown, end=shown)
         self.o.cpu.ctl_flush_tb()  # the emulator has translated the function already
@@ -183,6 +187,10 @@ class Pair:
         spaces in its text. Keep all as it was."""
         for name, length in ('tooltip_shown', 4), ('tooltip_text', 4096), ('messages', 32 * size('message')):
             self.before.setdefault(address(name) - DATA[0], self.o.read(address(name), length))
+
+    def _move_pointer(self, cpu, *_):
+        """After a click on the map the pointer goes to its middle, and a drag puts it where it is."""
+        self.pointer = struct.unpack('<2i', self.o.read(cpu.reg_read(UC_X86_REG_ESP) + 4, 8))
 
     def _ground_point(self, cpu, *_):
         """The exact point under the pointer comes from the picture of the land, which is not drawn."""
@@ -647,8 +655,10 @@ def main():
     parser.add_argument('--seed', type=int, default=1)
     parser.add_argument('--opening', action='store_true')
     parser.add_argument('--more', type=habits, default={})
+    parser.add_argument('--page', choices=('new', 'original'))
     parser.add_argument('--show', action='store_true')
     options = parser.parse_args()
+    Browser.page = options.page
     pair = Pair(options.game, options.mission, options.opening)
     try:
         found = play(pair, Hands(pair, options.seed), options.ticks, options.show, options.more)

@@ -1,8 +1,9 @@
-import type { Game } from '../../game/game.ts'
+import type { Game, Pointed } from '../../game/game.ts'
+import { MENU_OPEN, MOUSE } from '../../game/input.ts'
 import type { Controls, Interface, Moment, Picture } from '../parts.ts'
 import type { CameraMan } from './camera.ts'
-import { BACK, type Drag, FORWARD, LEFT, merge, NO_DRAG, PANS, RIGHT, TURNS_VIEW } from './hands.ts'
-import { Keys, TYPES } from './keys.ts'
+import { BACK, type Drag, FORWARD, LEFT, merge, NO_DRAG, RIGHT } from './hands.ts'
+import { Keys } from './keys.ts'
 
 /** Bit of `level_flags_1`: a script, the camera or a message box holds the input. */
 const INPUT_LOCKED = 0x10000000
@@ -10,10 +11,10 @@ const INPUT_LOCKED = 0x10000000
 const GLOBE = 2
 /** Window of the encyclopaedia. */
 const ENCYCLOPAEDIA = 2
-/** The game's own screen. Its last pixels scroll, so the game never hears of them. */
+/** The game's own screen. Its last pixels scroll. */
 const [WIDTH, HEIGHT] = [640, 480]
-/** Below this row the middle button turns the view, above it moves it. */
-const TURNS_BELOW = (HEIGHT * 13) >> 4
+/** A place on the control panel without a button. A click there does nothing. */
+const NOWHERE = { x: 1, y: HEIGHT - 2 }
 /** Way in units before a press of the right button becomes a drag. */
 const DRAG_STARTS = 6
 /**
@@ -24,14 +25,33 @@ const DRAG_STARTS = 6
 const [NOTCH, SWIPE] = [30, 100]
 /** CSS pixels in a line. Some browsers count the wheel in lines. */
 const LINE = 33
-/** Numbers of actions of the original (process_cmd), and of camera commands. */
-const [DRAG_START, DRAG_END, NEARER, HIGHER, HOME] = [0x99, 0x9a, 0x2a, 0x2b, 0x96]
-const [MOVES, FLIES] = [2, 0x16]
+/** Numbers of actions of the original (process_cmd), and of a camera command. */
+const [DRAG_START, DRAG_END, INSPECT_END] = [0x99, 0x9a, 0x73]
+const [NEARER, HIGHER, HOME] = [0x2a, 0x2b, 0x96]
+const FLIES = 0x16
 /** Bit of `selection_flags`. */
 const SELECTED = 0x80
+/** Spells that the original has no key for: Firestorm, Earthquake, Tornado, Magical Shield. */
+const SPELL_KEYS: Record<string, number> = { Digit7: 8, Digit8: 14, Digit9: 4, Digit0: 19 }
+/** `spell_button_state`: there is a shot. */
+const READY = 3
+/** The browser's numbers of the mouse buttons. */
 const [MIDDLE, SECOND] = [1, 2]
+const BUTTONS = [MOUSE.left, MOUSE.middle, MOUSE.right]
 
-/** Mouse and keyboard, as far as they move the camera. */
+/** Something that the player did since the last tick. */
+interface Event {
+  /** Where a click was made, in units, and what was there. */
+  at?: { x: number; y: number; pointed: Pointed }
+  /** A key and its place in `keys_held`, `keys_down` and `keys_up` after the event, or before. */
+  key?: number
+  state?: [held: number, down: number, up: number]
+  act(): unknown
+  /** The rules drop what else comes in the tick. */
+  last?: boolean
+}
+
+/** Mouse and keyboard. The rules decide what a key or a click means. */
 export function createControls(
   game: Game,
   picture: Picture,
@@ -40,57 +60,156 @@ export function createControls(
 ): Controls {
   const { globals, rules } = game
   const keys = new Keys(game)
-  /** The pointer in units, and its way since the last picture. */
+  /** The pointer in units, and its way in a drag that the camera has not made yet. */
   const pointer = { x: 0, y: 0, wayX: 0, wayY: 0, inside: false }
-  /** Units per CSS pixel, and the height of the window in units. */
+  /** From our pointer to the one of the rules. They move it, a browser cannot. */
+  const shift = { x: 0, y: 0 }
+  /** What the rules know of the pointer, in pixels of their screen. */
+  let told = { x: 0, y: 0 }
+  /** Units per CSS pixel, and the size of the window in units. */
   let unit = 1
-  let height = HEIGHT
-  let drag: Drag = NO_DRAG
-  /** The button that drags. */
-  let dragger = MIDDLE
+  const size = { width: WIDTH, height: HEIGHT, panel: 0 }
+  let leftDown = false
+  /** The middle button is down, or the right one drags. */
+  let drags = false
   /** Where the right button went down, until it drags or comes up. */
   let pressed: { x: number; y: number } | undefined
+  /** The right button drags. */
+  let turns = false
   /** The way of the wheel, the time of its last event, and whether it has made its step. */
   const wheel = { way: 0, time: 0, done: false }
   /** By the browser's own key. The page's own way there sets `fullscreenElement`. */
   const fullscreen = matchMedia('(display-mode: fullscreen)')
-  /** Movement since the last tick. */
-  let asked = 0
-  /** What the next tick has to do, in order. */
-  const waiting: (() => void)[] = []
+  /** In order. */
+  const waiting: Event[] = []
 
-  const locked = () => Boolean(globals.level_flags_1 & INPUT_LOCKED)
-  /** The pointer on the game's own screen. */
-  const column = () => Math.min(Math.max(Math.trunc(pointer.x), 1), WIDTH - 2)
-  const row = () => Math.min(Math.max(Math.trunc((pointer.y * HEIGHT) / height), 1), HEIGHT - 2)
+  const mod = game.mod()
+  const states = [rules.address('keys_held'), rules.address('keys_down'), rules.address('keys_up')]
+  /** While we ask for the movement: what the held keys have asked for. */
+  let asked: number | undefined
+  mod.hook('merge_camera_input', {
+    before(call) {
+      if (asked === undefined) return
+      asked = merge(asked, call.args[1]!)
+      call.skip = true
+    },
+  })
+  // After a click on the map the pointer goes to its middle. A held button moves on from there
+  mod.on('move_mouse_pointer', (x, y) => {
+    if (!leftDown || drags) return
+    shift.x += x - told.x
+    shift.y += y - told.y
+  })
 
-  function startDrag(kind: Drag, button: number) {
-    drag = kind
-    dragger = button
-    pointer.wayX = pointer.wayY = 0
-    // The height tells the original which of the two it is
-    waiting.push(() => game.action(DRAG_START, column(), kind === TURNS_VIEW ? HEIGHT - 1 : 0))
-  }
-  function endDrag() {
-    pressed = undefined
-    if (!drag) return
-    drag = NO_DRAG
-    waiting.push(() => game.action(DRAG_END))
-  }
-  function letGo() {
-    keys.release()
-    endDrag()
-  }
+  const locked = () => Boolean(globals.level_flags_1 & (INPUT_LOCKED | MENU_OPEN))
 
   /** The outermost pixels scroll in fullscreen. In a window they are too hard to hit. */
   function edges(): number {
-    if (!pointer.inside || drag) return 0
+    if (!pointer.inside || globals.camera_drag || shift.x || shift.y) return 0
     if (!fullscreen.matches && !document.fullscreenElement) return 0
     const { x, y } = pointer
     const [right, bottom] = [(innerWidth - 1) * unit, (innerHeight - 1) * unit]
     const sideways = x < unit ? LEFT : x >= right ? RIGHT : 0
     const bits = sideways | (y < unit ? FORWARD : y >= bottom ? BACK : 0)
     return bits && !rules.call('window_is_open', ENCYCLOPAEDIA) ? bits : 0
+  }
+
+  /** The pointer on the game's own screen. */
+  function onScreen(): Pointed['screen'] {
+    let { x, y } = pointer
+    if (!interfaces.at(x, y)) {
+      if (globals.draw_mode === GLOBE) {
+        // It stands in the middle, and its way counts
+        x -= (size.width - WIDTH) / 2
+        y -= (size.height - HEIGHT) / 2
+      } else {
+        y *= HEIGHT / size.height
+        // In a tall window there is land below the panel
+        if (x < size.panel) x = WIDTH / 2
+      }
+    }
+    const edge = edges()
+    return {
+      x: along(x + shift.x, WIDTH - 1, edge & LEFT, edge & RIGHT),
+      y: along(y + shift.y, HEIGHT - 1, edge & FORWARD, edge & BACK),
+    }
+  }
+  const look = (): Pointed => ({
+    ...picture.pick(pointer.x, pointer.y),
+    screen: onScreen(),
+    ...interfaces.under?.(pointer.x, pointer.y),
+  })
+
+  function pushKey(key: number, down: boolean) {
+    const held = Number(down)
+    waiting.push({ key, state: [held, held, 1 - held], act: () => game.key(key, down) })
+  }
+  /** What the original has no key for, so it does not look whether the input is locked. */
+  function pushExtra(act: () => void) {
+    waiting.push({ act: () => locked() || act() })
+  }
+
+  /** A click happens where the pointer was, on the picture that the player saw. */
+  function click(button: number, down: boolean) {
+    const { x, y } = pointer
+    waiting.push({
+      at: { x, y, pointed: look() },
+      act() {
+        if (!interfaces.press(x, y, button, down)) game.mouse(BUTTONS[button]!, down)
+      },
+    })
+  }
+
+  /** The right button turns the view. Its release must not let the selected people go. */
+  function startTurning() {
+    pressed = undefined
+    drags = turns = true
+    pointer.wayX = pointer.wayY = 0
+    pushExtra(() => game.action(INSPECT_END))
+    pushExtra(() => game.action(DRAG_START, NOWHERE.x, NOWHERE.y))
+    waiting.push({
+      at: { x: -1, y: -1, pointed: { screen: NOWHERE } },
+      act: () => game.mouse(MOUSE.right, false),
+    })
+  }
+
+  /** The window is no longer in front: the original drops everything (004a4450). */
+  function forget() {
+    keys.forget()
+    pressed = undefined
+    leftDown = drags = turns = false
+    shift.x = shift.y = waiting.length = 0
+    waiting.push({
+      act() {
+        rules.call('cancel_pointer_tool')
+        game.action(DRAG_END)
+        rules.call('forget_input')
+      },
+      last: true,
+    })
+  }
+
+  /** Movement that the keys ask for, as the rules will find it in the next tick. */
+  function movement(): number {
+    if (locked()) return 0
+    for (const event of waiting) exchange(event)
+    asked = 0
+    rules.call('run_held_key_bindings', 0, states[0]!, 0)
+    const bits = asked
+    asked = undefined
+    for (let i = waiting.length; i > 0;) exchange(waiting[--i]!)
+    return bits
+  }
+  function exchange(event: Event) {
+    const { state } = event
+    if (!state) return
+    const { bytes } = rules
+    for (let i = 0; i < state.length; i++) {
+      const at = states[i]! + event.key!
+      const now = bytes[at]!
+      bytes[at] = state[i]!
+      state[i] = now
+    }
   }
 
   /** Fly to the first selected person, or home. */
@@ -109,44 +228,95 @@ export function createControls(
     game.action(HOME)
   }
 
+  /** Take a spell in hand, as its button does. */
+  function take(spell: number) {
+    const button = rules.call('spell_button', spell)
+    if (button && rules.call('spell_button_state', spell) === READY) {
+      rules.call('click_spell_button', button)
+    }
+  }
+
   addEventListener('keydown', event => {
+    const { code: place, key: typed, metaKey, ctrlKey, altKey, repeat } = event
     // On a Mac no key comes up again while Command is held
-    if (event.metaKey) return keys.release()
-    if (event.repeat || locked() || globals.pointer_tool === TYPES) return
-    if (event.target instanceof Element && event.target.matches('input, textarea')) return
-    if (keys.press(event.code, true)) event.preventDefault()
-    else if (event.ctrlKey || event.altKey) return
-    else if (event.code === 'KeyF') waiting.push(find)
-    else if (event.key === '=') waiting.push(() => game.action(NEARER))
+    if (metaKey && typed !== 'Meta') return keys.forget().forEach(code => pushKey(code, false))
+    if (isOn(event, 'input, textarea')) return
+    if (!repeat) {
+      const code = keys.press(place, typed)
+      if (code !== undefined) pushKey(code, true)
+      if (!ctrlKey && !altKey && !keys.types) {
+        const spell = SPELL_KEYS[place]
+        if (spell) pushExtra(() => take(spell))
+        else if (typed.toLowerCase() === 'f') pushExtra(find)
+      }
+    }
+    if (keys.takes(event)) event.preventDefault()
   })
-  addEventListener('keyup', event => keys.press(event.code, false))
-  addEventListener('blur', letGo)
+  addEventListener('keyup', event => {
+    const code = keys.release(event.code)
+    if (code === undefined) return
+    pushKey(code, false)
+    // Alt alone opens the browser's menu
+    event.preventDefault()
+  })
+  // Ctrl+W closes the page, and both are keys of the game
+  addEventListener('beforeunload', event => {
+    if (keys.anyDown) event.preventDefault()
+  })
+  addEventListener('blur', forget)
   addEventListener('contextmenu', event => event.preventDefault())
+
   addEventListener('pointermove', event => {
     const [x, y] = [event.clientX * unit, event.clientY * unit]
-    pointer.wayX += x - pointer.x
-    pointer.wayY += y - pointer.y
+    if (drags) {
+      pointer.wayX += x - pointer.x
+      pointer.wayY += y - pointer.y
+    }
     pointer.x = x
     pointer.y = y
     pointer.inside = true
-    if (pressed && !drag && Math.hypot(x - pressed.x, y - pressed.y) > DRAG_STARTS) {
-      startDrag(TURNS_VIEW, SECOND)
-    }
+    if (!pressed || Math.hypot(x - pressed.x, y - pressed.y) <= DRAG_STARTS) return
+    if (!locked()) startTurning()
   })
   document.documentElement.addEventListener('pointerleave', () => (pointer.inside = false))
+  // Outside of the window too the pointer is ours until the button comes up
+  addEventListener('pointerdown', ({ target, pointerId }) => {
+    if (target instanceof Element) target.setPointerCapture(pointerId)
+  })
   // A second button makes no pointerdown while the first is held, but a mousedown
   addEventListener('mousedown', event => {
     const { button, shiftKey, ctrlKey, altKey } = event
+    if (!(button in BUTTONS) || isOn(event, 'a, button, input, select')) return
     // Else the middle button scrolls the page
     if (button === MIDDLE) event.preventDefault()
-    if (locked() || globals.draw_mode === GLOBE || shiftKey || ctrlKey || altKey) return
-    if (interfaces.at(pointer.x, pointer.y)) return
-    if (button === MIDDLE) startDrag(row() > TURNS_BELOW ? TURNS_VIEW : PANS, MIDDLE)
-    else if (button === SECOND && !drag) pressed = { x: pointer.x, y: pointer.y }
+    click(button, true)
+    if (button === MIDDLE) {
+      drags = true
+      pointer.wayX = pointer.wayY = 0
+    } else if (button !== SECOND) {
+      leftDown = true
+    } else if (!drags && !shiftKey && !ctrlKey && !altKey) {
+      if (globals.draw_mode === GLOBE || interfaces.at(pointer.x, pointer.y)) return
+      pressed = { x: pointer.x, y: pointer.y }
+    }
   })
-  addEventListener('mouseup', ({ button }) => {
-    if (button === SECOND) pressed = undefined
-    if (button === dragger) endDrag()
+  addEventListener('mouseup', event => {
+    const { button } = event
+    if (!(button in BUTTONS) || isOn(event, 'a, button, input, select')) return
+    if (button === SECOND && turns) {
+      drags = turns = false
+      waiting.push({ act: () => game.action(DRAG_END) })
+      return
+    }
+    click(button, false)
+    if (button === MIDDLE) {
+      drags = false
+    } else if (button === SECOND) {
+      pressed = undefined
+    } else {
+      leftDown = false
+      shift.x = shift.y = 0
+    }
   })
 
   addEventListener('wheel', ({ deltaY, deltaMode, ctrlKey, timeStamp }) => {
@@ -162,45 +332,68 @@ export function createControls(
     // Until the running change is half done nothing counts but the direction
     if (globals.view_change_left * 2 > globals.transition_pictures) wheel.way = Math.sign(deltaY)
     if (wheel.done || Math.abs(wheel.way) < NOTCH) return
-    waiting.push(() => game.action(deltaY < 0 ? NEARER : HIGHER))
+    pushExtra(() => game.action(deltaY < 0 ? NEARER : HIGHER))
     wheel.done = true
   })
 
   return {
+    get originalKeys() {
+      return keys.original
+    },
+    set originalKeys(wanted) {
+      keys.original = wanted
+    },
+
     mission() {
       keys.mission()
       camera.mission()
-      drag = NO_DRAG
       pressed = undefined
-      asked = waiting.length = 0
+      leftDown = drags = turns = false
+      shift.x = shift.y = waiting.length = 0
     },
 
     move(dt) {
-      const still = locked()
-      if (still) letGo()
-      const bits = still ? 0 : merge(keys.movement(), edges())
-      asked |= bits
-      camera.move(dt, bits, drag, pointer.wayX, pointer.wayY)
-      pointer.wayX = pointer.wayY = 0
+      const bits = merge(movement(), locked() ? 0 : edges())
+      // The rules say in the next tick whether it is a drag, and which one
+      const drag = drags || pointer.wayX || pointer.wayY ? globals.camera_drag : NO_DRAG
+      camera.move(dt, bits, drag as Drag, pointer.wayX, pointer.wayY)
+      if (drag || !drags) pointer.wayX = pointer.wayY = 0
+    },
+
+    aim() {
+      const { pointed } = waiting.find(({ at }) => at)?.at ?? { pointed: look() }
+      told = pointed.screen
+      game.point(pointed)
     },
 
     deliver() {
-      game.point({
-        ...picture.pick(pointer.x, pointer.y),
-        // The interface has the size of the original's, only the world is larger
-        screen: { x: column(), y: interfaces.at(pointer.x, pointer.y) ? pointer.y : row() },
-      })
-      for (const act of waiting.splice(0)) act()
-      // The rules have to know that the player moves the camera, but the way is ours
-      if (asked && !locked()) rules.call('merge_camera_input', MOVES, asked, 0)
-      asked = 0
+      let spot: Event['at']
+      while (waiting.length) {
+        const { at, act, last } = waiting[0]!
+        // The rules look at one place in a tick
+        if (at && spot && (at.x !== spot.x || at.y !== spot.y)) return
+        spot ??= at
+        waiting.shift()
+        act()
+        if (last) return
+      }
     },
 
     turn: () => camera.turn(),
 
-    draw({ screen: { ratio, scale, height: units } }: Moment) {
+    draw({ screen: { ratio, scale, width, height, panel } }: Moment) {
       unit = ratio / scale
-      height = units
+      size.width = width
+      size.height = height
+      size.panel = panel
     },
   }
 }
+
+/** A coordinate of the pointer. On the edge the rules scroll, so only a real one counts. */
+const along = (way: number, last: number, low: number, high: number) =>
+  low ? 0 : high ? last : Math.min(Math.max(Math.floor(way), 1), last - 1)
+
+/** The event belongs to such an element of the page, not to the game. */
+const isOn = ({ target }: UIEvent, elements: string) =>
+  target instanceof Element && target.closest(elements) !== null

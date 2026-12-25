@@ -5,170 +5,289 @@ import type { Game } from '../../game/game.ts'
 import type { Interface, Moment, Picture } from '../parts.ts'
 import type { CameraMan } from './camera.ts'
 import { createControls } from './controls.ts'
+import { Field, pretendPage } from './pretend.ts'
 
-const [START, END, NEARER, HIGHER] = [0x99, 0x9a, 0x2a, 0x2b]
+const [START, END, INSPECTED, NEARER, HIGHER] = [0x99, 0x9a, 0x73, 0x2a, 0x2b]
 const [LEFT, MIDDLE, RIGHT] = [0, 1, 2]
-/** An input field. */
-class Field {
-  matches = () => true
-}
+const [UP, FORWARD, HELD] = [0xc8, 1, 1000]
+const [LOCKED, OFF_MAP] = [0x10000000, 300]
 
-/** A page without a browser, and as much of the rules as the controls touch. */
-function pretend() {
-  const listeners: Record<string, ((event: object) => void)[]> = {}
-  const listen = (name: string, listener: (event: object) => void) =>
-    void (listeners[name] ??= []).push(listener)
-  const media = { matches: false }
-  Object.assign(globalThis, {
-    addEventListener: listen,
-    document: { documentElement: { addEventListener: listen } },
-    matchMedia: () => media,
-    Element: Field,
-    innerWidth: 640,
-    innerHeight: 480,
-  })
+const row = (key: string) => ({ key: key.charCodeAt(0), events: 0x11, gate: 0 })
+
+/** A page, and as much of the rules as the controls touch. */
+function pretend(size = { width: 640, height: 480 }) {
+  const page = pretendPage()
+  Object.assign(globalThis, { innerWidth: size.width, innerHeight: size.height })
   const globals = {
     level_flags_1: 0,
-    level_flags: 0,
     draw_mode: 0,
     pointer_tool: 0,
-    held_input_flags: 0,
     view_change_left: 0,
     transition_pictures: 30,
+    camera_drag: 0,
   }
-  const actions: number[] = []
+  const hooks: Record<string, (call: object) => void> = {}
+  const told: Record<string, (...given: number[]) => void> = {}
+  const bytes = new Uint8Array(2000)
+  let heard: unknown[] = []
   const game = {
     globals,
-    rules: { address: () => 1, call: () => 0 },
-    list: () => [{ key: 0xc8, condition: 1, action: 1 }],
-    point: () => {},
-    action: (number: number) => void actions.push(number),
+    mod: () => ({
+      hook: (name: string, { before }: { before(call: object): void }) => (hooks[name] = before),
+      on: (name: string, listener: () => void) => (told[name] = listener),
+    }),
+    rules: {
+      bytes,
+      address: (name: string) => ({ keys_held: HELD, keys_down: 1300, keys_up: 1600 })[name],
+      call(name: string) {
+        if (name === 'run_held_key_bindings' && bytes[HELD + UP]) {
+          hooks.merge_camera_input!({ args: [2, FORWARD] })
+        }
+        if (name === 'forget_input') heard.push('forget')
+        return 0
+      },
+    },
+    list: () => [...'sdzxcvhy'].map(row),
+    point: ({ screen }: { screen: { x: number; y: number } }) => heard.push([screen.x, screen.y]),
+    action: (number: number) => heard.push(`action ${number}`),
+    key: (code: number, down: boolean) =>
+      heard.push(`${code.toString(16)} ${down ? 'down' : 'up'}`),
+    mouse: (code: number, down: boolean) =>
+      heard.push(`${code.toString(16)} ${down ? 'down' : 'up'}`),
   }
-  const moves: number[] = []
+  const moves: number[][] = []
   const controls = createControls(
     game as unknown as Game,
     { pick: () => ({}) } as unknown as Picture,
-    { at: (x: number) => (x < 100 ? 'panel' : undefined) } as unknown as Interface,
+    {
+      at: (x: number) => (x < 100 ? 'panel' : undefined),
+      press: () => false,
+    } as unknown as Interface,
     {
       mission: () => {},
-      move: (_: number, bits: number) => void moves.push(bits),
+      move: (...given: number[]) => void moves.push(given.slice(1)),
     } as unknown as CameraMan
   )
   controls.mission!()
-  controls.draw!({ screen: { ratio: 1, scale: 1, height: 480 } } as Moment)
-  let prevented = 0
+  controls.draw!({ screen: { ratio: 1, scale: 1, ...size } } as Moment)
   return {
+    ...page,
     globals,
-    media,
-    fire(name: string, event: object = {}) {
-      for (const listener of listeners[name]!) {
-        listener({ timeStamp: 1000, deltaMode: 0, preventDefault: () => prevented++, ...event })
-      }
+    controls,
+    told: (name: string, ...given: number[]) => told[name]!(...given),
+    at: (x: number, y: number) => page.fire('pointermove', { clientX: x, clientY: y }),
+    key(code: string, key: string, more: object = {}) {
+      page.fire('keydown', { code, key, ...more })
+      page.fire('keyup', { code, key, ...more })
     },
-    /** One tick. Gives the actions that the rules get. */
+    /** One picture with a tick. Gives what the rules hear in it, first the place. */
     tick() {
       controls.move(0.025)
+      controls.aim()
       controls.deliver()
-      return actions.splice(0)
+      const all = heard
+      heard = []
+      return all
     },
-    moves: () => moves.at(-1),
-    prevented: () => prevented,
+    moves: () => moves.at(-1)!,
   }
 }
 
-test('the middle button drags beside the others and ends with its own release', () => {
-  const { fire, tick } = pretend()
-  fire('pointermove', { clientX: 300, clientY: 200 })
+const actions = (heard: unknown[]) =>
+  heard
+    .filter(one => typeof one === 'string' && one.startsWith('action '))
+    .map(one => Number((one as string).slice(7)))
+
+test('clicks keep their order and their places, one place in a tick', () => {
+  const { fire, at, tick } = pretend()
+  at(200, 100)
   fire('mousedown', { button: LEFT })
-  fire('mousedown', { button: MIDDLE })
-  assert.deepEqual(tick(), [START])
-  fire('mousedown', { button: RIGHT })
   fire('mouseup', { button: LEFT })
-  assert.deepEqual(tick(), [])
-  fire('mouseup', { button: MIDDLE })
-  fire('pointermove', { clientX: 400, clientY: 200 })
-  assert.deepEqual(tick(), [END])
+  at(300, 200)
+  fire('mousedown', { button: LEFT })
+  fire('keydown', { code: 'Space', key: ' ' })
+  at(400, 300)
+  assert.deepEqual(tick(), [[200, 100], 'f0 down', 'f0 up'])
+  assert.deepEqual(tick(), [[300, 200], 'f0 down', '39 down'])
+  assert.deepEqual(tick(), [[400, 300]])
 })
 
-test('the right button drags after a few pixels', () => {
-  const { fire, tick } = pretend()
-  fire('pointermove', { clientX: 300, clientY: 200 })
-  fire('mousedown', { button: RIGHT })
-  fire('pointermove', { clientX: 304, clientY: 200 })
-  assert.deepEqual(tick(), [])
-  fire('pointermove', { clientX: 310, clientY: 200 })
-  fire('mouseup', { button: RIGHT })
-  assert.deepEqual(tick(), [START, END])
-})
-
-test('no drag starts on the panel or with Shift, Ctrl or Alt', () => {
-  const { fire, tick } = pretend()
-  fire('pointermove', { clientX: 300, clientY: 200 })
-  for (const held of ['shiftKey', 'ctrlKey', 'altKey']) {
-    fire('mousedown', { button: MIDDLE, [held]: true })
-    fire('mouseup', { button: MIDDLE })
+test('keys go by letter, those that move by place', () => {
+  const { key, tick, controls } = pretend()
+  const heard = (...given: Parameters<typeof key>) => {
+    key(...given)
+    return (tick()[1] as string | undefined)?.split(' ')[0]
   }
-  fire('pointermove', { clientX: 50, clientY: 200 })
+  assert.equal(heard('KeyW', 'w'), '48')
+  assert.equal(heard('KeyS', 'S'), '50')
+  // Statistics and scatter
+  assert.equal(heard('KeyI', 'i'), '1f')
+  assert.equal(heard('KeyR', 'r'), '20')
+  // German: Z and Y have changed places, and + stands elsewhere
+  assert.equal(heard('KeyY', 'z'), '2c')
+  assert.equal(heard('BracketRight', '+'), 'd')
+  // French: Z lies where W is, so its function goes to the place where Z was
+  assert.equal(heard('KeyW', 'z'), '48')
+  assert.equal(heard('KeyZ', 'w'), '2c')
+  assert.equal(heard('Digit6', '-'), '7')
+  // Greek
+  assert.equal(heard('KeyH', 'η'), '23')
+  assert.equal(heard('Tab', 'Tab'), undefined)
+
+  controls.originalKeys = true
+  assert.equal(heard('KeyS', 's'), '1f')
+  assert.equal(heard('KeyD', 'd'), '20')
+  assert.equal(heard('KeyI', 'i'), '17')
+  controls.originalKeys = false
+  assert.equal(heard('KeyS', 's'), '50')
+})
+
+test('the browser keeps its own keys, and those that the player needs are ours', () => {
+  const { key, prevented } = pretend()
+  key('F5', 'F5')
+  key('KeyC', 'c', { ctrlKey: true })
+  const before = prevented()
+  key('KeyS', 's', { ctrlKey: true })
+  key('Tab', 'Tab')
+  key('Space', ' ')
+  // Going down and coming up
+  assert.deepEqual([before, prevented() - before], [1, 5])
+})
+
+test('keys belong to the text that is typed', () => {
+  const { fire, key, tick, globals, moves, prevented } = pretend()
+  fire('keydown', { code: 'KeyW', key: 'w', target: new Field() })
+  assert.deepEqual([tick().length, prevented()], [1, 0])
+  globals.pointer_tool = 4
+  key('KeyW', 'w')
+  key('KeyF', 'f')
+  assert.deepEqual(tick().slice(1), ['11 down', '11 up', '21 down', '21 up'])
+  assert.equal(moves()[0], 0)
+})
+
+test('movement begins with the key, not with the next tick', () => {
+  const { fire, controls, moves, tick, globals } = pretend()
+  fire('keydown', { code: 'ArrowUp', key: 'ArrowUp' })
+  controls.move(0.007)
+  assert.equal(moves()[0], FORWARD)
+  fire('keyup', { code: 'ArrowUp' })
+  controls.move(0.007)
+  assert.equal(moves()[0], 0)
+  fire('keydown', { code: 'ArrowUp', key: 'ArrowUp' })
+  globals.level_flags_1 = LOCKED
+  controls.move(0.007)
+  assert.equal(moves()[0], 0)
+  assert.deepEqual(tick().slice(1), ['c8 down', 'c8 up', 'c8 down'])
+})
+
+test('Command lets all keys go, because they never come up again', () => {
+  const { fire, tick } = pretend()
+  fire('keydown', { code: 'ArrowUp', key: 'ArrowUp' })
+  fire('keydown', { code: 'MetaLeft', key: 'Meta', metaKey: true })
+  fire('keydown', { code: 'ArrowUp', key: 'ArrowUp', metaKey: true })
+  assert.deepEqual(tick().slice(1), ['c8 down', '1d down', 'c8 up', '1d up'])
+})
+
+test('without the window everything is dropped, and nothing counts as a click', () => {
+  const { fire, at, tick, key } = pretend()
+  at(200, 100)
+  fire('mousedown', { button: LEFT })
+  fire('keydown', { code: 'ShiftLeft', key: 'Shift' })
+  fire('blur')
+  key('KeyH', 'h')
+  assert.deepEqual(tick(), [[200, 100], `action ${END}`, 'forget'])
+  assert.deepEqual(tick().slice(1), ['23 down', '23 up'])
+})
+
+test('the way of a drag waits until the rules know which one it is', () => {
+  const { fire, at, tick, moves, globals } = pretend()
+  at(300, 200)
   fire('mousedown', { button: MIDDLE })
-  assert.deepEqual(tick(), [])
+  at(310, 200)
+  assert.deepEqual(tick(), [[300, 200], 'f2 down'])
+  assert.deepEqual(moves().slice(1), [0, 10, 0])
+  globals.camera_drag = 1
+  at(315, 204)
+  tick()
+  assert.deepEqual(moves().slice(1), [1, 15, 4])
+  fire('mousedown', { button: RIGHT })
+  fire('mouseup', { button: RIGHT })
+  at(316, 204)
+  fire('mouseup', { button: MIDDLE })
+  at(400, 204)
+  tick()
+  assert.deepEqual(moves().slice(1), [1, 1, 0])
+  tick()
+  assert.deepEqual(moves().slice(1), [0, 0, 0])
+})
+
+test('the right button turns after a few pixels, and its release is no click', () => {
+  const { fire, at, tick } = pretend()
+  at(300, 200)
+  fire('mousedown', { button: RIGHT })
+  at(304, 200)
+  assert.deepEqual(tick(), [[300, 200], 'f1 down'])
+  at(310, 200)
+  fire('mouseup', { button: RIGHT })
+  // The rules hear of the release where it does nothing
+  const heard = tick()
+  assert.deepEqual(actions(heard), [INSPECTED, START, END])
+  assert.deepEqual([heard[0], heard.includes('f1 up')], [[1, 478], true])
+  // Not on the panel
+  at(50, 200)
+  fire('mousedown', { button: RIGHT })
+  at(80, 200)
+  fire('mouseup', { button: RIGHT })
+  assert.deepEqual([...tick(), ...tick()], [[50, 200], 'f1 down', [80, 200], 'f1 up'])
 })
 
 test('one swipe or quick turn of the wheel is one step', () => {
   const { fire, tick, globals } = pretend()
+  const steps = () => actions(tick())
   for (let i = 0; i < 60; i++) fire('wheel', { deltaY: 4, timeStamp: 1000 + 16 * i })
-  assert.deepEqual(tick(), [HIGHER])
+  assert.deepEqual(steps(), [HIGHER])
   for (let i = 0; i < 4; i++) fire('wheel', { deltaY: 100, timeStamp: 3000 })
-  assert.deepEqual(tick(), [HIGHER])
+  assert.deepEqual(steps(), [HIGHER])
   // Back at once, and with a browser that counts lines
   fire('wheel', { deltaY: -3, deltaMode: 1, timeStamp: 3050 })
-  assert.deepEqual(tick(), [NEARER])
+  assert.deepEqual(steps(), [NEARER])
   globals.view_change_left = 20
   fire('wheel', { deltaY: -100, timeStamp: 4000 })
-  assert.deepEqual(tick(), [])
+  assert.deepEqual(steps(), [])
   globals.view_change_left = 15
   fire('wheel', { deltaY: -1, timeStamp: 60_000 })
-  assert.deepEqual(tick(), [])
+  assert.deepEqual(steps(), [])
   fire('wheel', { deltaY: -100, timeStamp: 60_200 })
-  assert.deepEqual(tick(), [NEARER])
+  assert.deepEqual(steps(), [NEARER])
+  // The browser zooms the page
+  fire('wheel', { deltaY: 100, ctrlKey: true, timeStamp: 70_000 })
+  assert.deepEqual(steps(), [])
 })
 
-test('the wheel with Ctrl belongs to the browser', () => {
-  const { fire, tick } = pretend()
-  fire('wheel', { deltaY: 100, ctrlKey: true })
-  assert.deepEqual(tick(), [])
-})
-
-test('keys belong to the text that is typed', () => {
-  const { fire, tick, globals, moves, prevented } = pretend()
-  const type = (target?: object) => {
-    for (const code of ['ArrowUp', 'KeyF', 'KeyQ', 'Equal']) {
-      fire('keydown', { code, key: code === 'Equal' ? '=' : '', target })
-    }
-  }
-  type(new Field())
-  globals.pointer_tool = 4
-  type()
-  globals.pointer_tool = 0
-  assert.deepEqual([tick(), moves(), prevented()], [[], 0, 0])
-})
-
-test('Command lets all keys go, because they never come up again', () => {
-  const { fire, tick, moves } = pretend()
-  fire('keydown', { code: 'ArrowUp' })
-  tick()
-  assert.equal(moves(), 1)
-  fire('keydown', { code: 'MetaLeft', metaKey: true })
-  fire('keydown', { code: 'ArrowUp', metaKey: true })
-  tick()
-  assert.equal(moves(), 0)
-})
-
-test('the edges of the screen scroll only in fullscreen', () => {
-  const { fire, tick, moves, media } = pretend()
-  fire('pointermove', { clientX: 0, clientY: 200 })
-  tick()
-  assert.equal(moves(), 0)
+test('the edges of the screen scroll only in fullscreen, and wide ones have theirs further out', () => {
+  const { at, tick, moves, media } = pretend({ width: 853, height: 480 })
+  at(0, 200)
+  assert.deepEqual([tick()[0], moves()[0]], [[1, 200], 0])
   media.matches = true
+  assert.deepEqual([tick()[0], moves()[0]], [[0, 200], 4])
+  at(700, 200)
+  assert.deepEqual([tick()[0], moves()[0]], [[638, 200], 0])
+  at(852, 479)
+  assert.deepEqual([tick()[0], moves()[0]], [[639, 479], 10])
+})
+
+test('a held click on the map goes on from its middle', () => {
+  const { fire, at, tick, told } = pretend()
+  at(20, 70)
+  fire('mousedown', { button: LEFT })
   tick()
-  assert.equal(moves(), 4)
+  told('move_mouse_pointer', 50, 47)
+  at(23, 70)
+  assert.deepEqual(tick()[0], [53, 47])
+  at(OFF_MAP, 70)
+  told('move_mouse_pointer', 50, 47)
+  assert.deepEqual(tick()[0], [OFF_MAP - 23 + 50, 47])
+  fire('mouseup', { button: LEFT })
+  tick()
+  assert.deepEqual(tick()[0], [OFF_MAP, 70])
 })

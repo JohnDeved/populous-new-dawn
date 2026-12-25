@@ -8,9 +8,9 @@ They help on modern machines and leave the rules alone.
 
 | Extra key | Does | In the original |
 | --- | --- | --- |
-| W, A, S | forward, left, back. There is no D, it scatters | S shows statistics, so the owner decides which one wins. A is a cheat tool |
-| Q, E or right mouse drag | turn | the keys are free; a right press inspects, its release deselects |
-| Mouse wheel, `=` | nearer or higher view; `=` is + without Shift | the wheel is ignored |
+| W, A, S, D | forward, left, back, right. A switch brings back the original keys | S shows statistics, now on I. D scatters, now on R. A is a cheat tool |
+| Q, E or right mouse drag | turn | Q stops the arrow keys, E is free; a right press inspects, its release deselects |
+| Mouse wheel, keypad + and - | nearer or higher view | the wheel is ignored, + and - are in the row of the digits |
 | F | go to the first selected person, or home if there is none | free |
 | 7, 8, 9, 0 | take Firestorm, Earthquake, Tornado, Magical Shield in hand, if available | 7 and 0 are cheat tools |
 

@@ -5,7 +5,7 @@ What to build in TypeScript, what stays converted C, and the exact numbers. Addr
 **Marks.** (run) = seen in the emulator in this work. (code) = only read in the decompiled code.
 **Units.** Map: 512 per cell, 65,536 around the world. Angle: 2,048 per full turn. A **tick** is one picture of the original at its default 40 pictures per second, 25 ms. A **turn** is one step of the rules, 12 per second.
 
-**Built:** `app/controls/hands.ts` holds the keys, the screen edge and the middle button of chapter 2, `camera.ts` shows them together with what the converted C does. Flights, following, views, scripts and the globe stay C (`app/docs/plan.md`, chapter 5). `judge/camera.py` records the original, `node judge/camera.ts` compares.
+**Built:** `app/controls/controls.ts` passes the browser's mouse and keyboard on to the rules, `keys.ts` knows which key is which (chapter 5). `hands.ts` holds the movements of chapter 2, `camera.ts` shows them together with what the converted C does. Flights, following, views, scripts and the globe stay C (`app/docs/plan.md`, chapter 5). Chapter 10 lists the comparisons with the original. Touch is not built.
 
 ## 1. The most important points
 
@@ -54,7 +54,7 @@ Movement is a set of bits per picture: 1 forward, 2 back, 4 left, 8 right, 16 tu
 - **After letting go** the speed is multiplied by k and rounded toward zero every tick. `k = clamp(option * 8 + 120, 0, 255) / 256`, option 0x895dad, default 4: **k = 0.59375**. So 192, 114, 67, 39, 23, 13, 7, 4, 2, 1: 270 more units, half a cell, in a quarter of a second (run).
 - The same bits turn first and then move along the new angle.
 - **Screen edge:** pointer x <= 0, x >= width - 1, y <= 0, y >= height - 1. Both axes at once are possible. It also works over the control panel, with a tool in hand and while a box is dragged. Not during middle drag and not while the encyclopaedia is open.
-- Movement keys do nothing during text entry, and while the key Q is held (a leftover; drop it, Q becomes an extra key).
+- Movement keys do nothing during text entry. With the original's keys they also do nothing while Q is held.
 - In the world view, Left and Right move sideways instead of turning. The camera angle there is 0.
 
 **Independent of the frame rate** (`Glide`, `Hands`):
@@ -122,7 +122,7 @@ What ends a flight: moving by key or edge, and the middle button, both pan and t
 
 ### 2.7 Map, scripts, start, end, shake
 
-- **Click on the round map:** goes there **at once**, to the centre of the cell (run, one point). Cells = `trunc(pixels from the map centre * 0.83) * 128 / 100` for each axis, turned by the camera angle, plus the camera's cell. Then the original puts the pointer back on the map centre and repeats from the 6th picture while the button is held. So holding works like a joystick. A browser cannot move the pointer: after the first jump use the pointer's **movement** with the same factor, and keep the fractions (the original loses slow movement here). Hide our pointer or draw it at the centre.
+- **Click on the round map:** goes there **at once**, to the centre of the cell (run, one point). Cells = `trunc(pixels from the map centre * 0.83) * 128 / 100` for each axis, turned by the camera angle, plus the camera's cell. Then the original puts the pointer back on the map centre and repeats from the 6th picture while the button is held. So holding works like a joystick. A browser cannot move the pointer: when the C asks for it (`move_mouse_pointer`), `controls.ts` adds the way from then on to what it tells the C, until the button comes up. So the C sees the pointer in the middle, and only movement counts. Fractions are kept (the original loses slow movement here). Our own pointer stays where it is.
 - **Script flights** (flyby): converted C, 24 steps per second, really one every 41 ms. It measures the frame rate for 6 pictures and scales all times with it, so give it `frames_last_second` = 24 and call `step_flyby` 24 times per second. Blend its results over one step. Input is locked. Space skips to the end in 2 seconds where the level allows it.
 - **Level start,** kind 1: 4 ticks, then the globe centres on the start cell and opens to the ground, input free 16 ticks later (run). Start cell and angle are in the level header. Kind 2 is the tutorial's tour.
 - **Result:** input locked, a flight to the start cell of the decided tribe, input free again. The statistics follow from the interface.
@@ -284,7 +284,7 @@ arg2 = (angle >> 1) | (direction >> 1) << 10 | (diagonal >> 3) << 20
 
 - So the rules calculate the box again from rounded values. Draw the box from the same rounded values, or a person at the edge can look caught and is not.
 - **Who is caught decides C:** own people in the box who may be selected, not in a finished tower, not walking into a building; a person or vehicle in the box brings the whole crew. The old selection goes only when the first one is found. An empty box changes nothing.
-- `cancel` (window loses focus, Esc, world view) ends the box as if released.
+- `cancel_pointer_tool` (window loses focus, menu, message box, world view) ends the box as if released.
 
 ### 4.4 Spells
 
@@ -360,21 +360,34 @@ Cheats (Tab+F11, `swirl`) go into the developer menu instead: 0, 7, A, O, T, `[`
 
 While input is **locked** (flights of scripts, result, demo, message box) only Esc, Shift+Esc, Space and the box's Enter work. Locking drops all held keys and waiting events, ends a drag and puts the building away. Keep the owner bits (0089c6b1) in C, because rules lock and unlock.
 
-**Own keys:** the original can only change letter keys, groups, places, view and Space. We store a list `action -> keys` in the browser, for all actions.
+**Own keys:** the original can only change letter keys, groups, places, view and Space. Not built. The C reads `default_key_bindings`, so a changed row works at once.
 
-### 5.1 Extras from `app/README.md`
+### 5.1 Keys that move the camera
+
+W, A, S, D, Q and E move the camera from the start. What the original has on them moves to letters that are free in its table:
+
+| Key | Does | In the original |
+| --- | --- | --- |
+| W, S | forward, back | W free |
+| A, D | left, right, also with Ctrl | A is a cheat |
+| Q, E | turn left, right, also with Ctrl | Q stops the arrow keys, E is free |
+| **I**, for information | statistics | S |
+| **R**, for run | scatter | D |
+
+- **For the rules they are the keypad** (8, 2, 4, 6, 7, 9): the same speed, fast with Shift or together with the arrow of the same direction, and they end flights. The arrows always move.
+- **The switch** is `controls.originalKeys`, kept in the browser as `original keys`. With it the six keys are what they were, S and D included. It acts at once. The page of options does not show it yet.
+- **By place or by letter.** Movement, digits, function keys and `.` `\` go by the place on the keyboard. Letters, `+` and `-` go by what the key types, because on a German keyboard Z and `+` lie elsewhere. If the typed letter does nothing, the place decides: on a French keyboard Z lies on the place of W and moves, so the camera place of Z goes to where Z lies on an American one. The same rule serves Greek or Russian keyboards.
+- **Keypad `+` and `-`** are `+` and `-` too. The original wants the row of the digits: there `=` is `+`, because it looks at the key and not at Shift.
+- While a text is typed all keys are letters.
+
+### 5.2 Extras from `app/README.md`
 
 | Extra | Rule |
 | --- | --- |
 | Wheel up, down | one step of `+` or `-` per 30 CSS pixels, a third of a notch of most mice (browser zoom makes notches smaller). Events less than 100 ms apart are one swipe and make one step. Until the running change is half done notches are thrown away. With Ctrl, and for a pinch on a trackpad, which arrives as the same event, the game does nothing: the browser zooms the page |
-| `=` | like `+` |
-| Q, E | turn left, right, same speed as the arrow keys. The original's block on Q goes |
-| Right mouse drag | turn, 1.59 units per pixel as in 2.3. It starts after 6 pixels. Then the release must **not** deselect. The press still inspects as in the original, but a started drag closes that panel |
+| Right mouse drag | turn, 1.59 units per pixel as in 2.3. It starts after 6 pixels, on the land only. Then the release does **not** deselect: the rules hear of it on an empty corner of the control panel. The press still inspects as in the original, but a started drag closes that panel |
 | F | fly to the first selected person, else home |
-| W, A, S, D | forward, left, back, right, only with the option in the options menu, because S and D are keys of the original (chapter 9) |
-| 7 8 9 0 | Firestorm, Earthquake, Tornado, Magical Shield in hand, through the same function as the button |
-
-They use the bits of 2.2, so a second key for the same direction makes it fast as in the original.
+| 7 8 9 0 | Firestorm, Earthquake, Tornado, Magical Shield in hand if there is a shot, through the same function as the button (`click_spell_button`) |
 
 ## 6. Where C ends and TypeScript begins
 
@@ -384,22 +397,24 @@ Rule: C decides **what happens**, also what a key, a click or a held button mean
 
 | TypeScript calls (`game/game.ts`) | When | With |
 | --- | --- | --- |
-| `point(pointed)` | before each tick, and before a click that was made somewhere else | place in pixels of 640 x 480; ground, person and thing from the picture; entry of an info panel, link, window button or menu row from the interface |
+| `point(pointed)` | before each tick. A tick has one place: that of the first click that waits, else that of the pointer | place in pixels of 640 x 480; ground, person and thing from the picture; entry of an info panel, link, window button or menu row from the interface |
 | `key(code, down)` | inside `controls` of `tick` | scan code. For keys that go by letter, such as Z and Y, `key_layout` chooses the original's table of the player's keyboard |
 | `mouse(button, down)` | the same | 0xf0 left, 0xf1 right, 0xf2 middle |
 | `pressButton(id)` | any time, happens in the next tick | a button of the control panel, for touch or a mod |
 
 - **Locked input:** when the rules lock the input in a tick, or a key closes the menu, `key` and `mouse` ignore what still waits, as the original does. `pressButton` does nothing while the input is locked, the menu is open or the panel is hidden, like a click there. With the help pointer, the encyclopaedia or the statistics open it is not the same as a click: a click shows the help page of the button, or closes the statistics. There touch uses `point` and `mouse`.
 - **Menu:** the game or the menu gets all keys and clicks of a tick, whichever was open when the tick began.
-- **Focus lost:** send a release for every key and button that is down.
+- **Clicks** are picked at once, on the picture that the player sees, and wait with their place for the next tick. Clicks at another place wait for the tick after it, because the C looks at the place at the start of a tick, for example to choose the order. Keys keep their order between the clicks.
+- **Focus lost:** as in the original's main loop (004a4450): `cancel_pointer_tool` ends a box as if released and puts a building away, then `forget_input` drops all keys, buttons and what waits. A release for each button would be wrong: with people selected it would be an order.
+- **Command** on a Mac is Ctrl. While it is held no key comes up any more, so all others are released.
 - **The player's own hands** on the camera (chapter 2) go in through hooks on `step_camera_input`, `move_camera_forward`, `move_camera_sideways` and `turn_camera` (`plan.md` 5).
-- **The map** moves the pointer to its middle after a click (`move_mouse_pointer`), so holding the button stops there. A browser cannot move the pointer. Release the button for the rules after such a click.
+- **The map** moves the pointer to its middle after a click (`move_mouse_pointer`), so holding the button stops there. How a held button goes on from there is in 2.7.
 
 | Part | Holds |
 | --- | --- |
 | `camera.ts` | chapter 2: hands, blending |
-| `keys.ts` | scan codes for the browser's keys, extra keys, own keys |
-| `controls.ts` | mouse and keyboard, waiting clicks |
+| `keys.ts` | scan codes for the browser's keys, and the switch of 5.1 |
+| `controls.ts` | mouse and keyboard, waiting clicks, extras |
 | `touch.ts` | chapter 8 |
 
 **Mods** hook the functions of the original by name, for example `process_cmd` for every action, `match_key_binding` for keys and `choose_context_command` for what a click means. The pointer picture then follows by itself.
@@ -407,7 +422,7 @@ Rule: C decides **what happens**, also what a key, a click or a held button mean
 ### 6.7 Tests worth keeping
 
 1. `camera.ts` against small recordings of the original (keys, drag, 20 flights, following) at 40, 60, 144 and uneven pictures.
-2. Packets: about 25 clicks from `c7.py`, recorded as "state + event = packet".
+2. What the browser reports and what the rules hear of it: `controls.test.ts`. What the rules make of it needs the original: chapter 10.
 3. Box: drawn corners equal to the corners C calculates from the packet.
 
 ## 7. Browser details
@@ -415,11 +430,11 @@ Rule: C decides **what happens**, also what a key, a click or a held button mean
 - Fullscreen: the screen edge works as in the original. With several monitors the pointer leaves the edge, so offer **pointer lock** in fullscreen with our own cursor. Then the map joystick (2.7) also works exactly.
 - In a window: edge scrolling while the pointer is inside the outermost pixel is hard to hit. Proposal: count the outermost 2 pixels, and stop when the pointer leaves the page.
 - Release outside the window: `mouseup` comes to the window by itself, touch needs pointer capture on press. Lost capture, `blur` or a hidden page ends a drag as if released and puts the building away, as the original does when it loses the window.
-- Prevent the context menu, middle-click scrolling, `Space`, `F1`, `F3`, `Backspace`, `Tab`, `Ctrl+D`, `Ctrl+S`.
-- **Ctrl+W closes the browser tab and cannot be stopped in a window.** Ctrl is a normal key here (plan orders, add people), so with the option for W, A, S and D, moving forward while holding Ctrl ends the game. Ask before leaving (`beforeunload`) during a level, and use `Keyboard Lock` in fullscreen, which only Chromium has. Ctrl + 1 to 6 changes the tab in a window for the same reason. This speaks for the arrow keys as the default.
-- On a Mac, Ctrl+click is a right click. Accept Cmd as Ctrl.
-- Alt alone opens the browser menu on Windows: prevent the default on Alt release.
-- AltGr arrives as Ctrl+Alt. Read `getModifierState('AltGraph')` and ignore it for orders.
+- The browser does not get the context menu, middle-click scrolling, Tab, and the keys of the game. Together with Ctrl or Alt it keeps all but those that mean something there: movement, 1 to 6, Enter, Esc. F5, F11 and F12 are always the browser's.
+- **Ctrl+W closes the browser tab and cannot be stopped in a window.** Ctrl is a normal key here (plan orders, add people), and W moves. So the page asks before it closes while a key of the game is down (`beforeunload`). `Keyboard Lock` in fullscreen, which only Chromium has, would stop it; not built. Ctrl + 1 to 6 changes the tab in some browsers for the same reason.
+- On a Mac, Ctrl+click is a right click. Cmd counts as Ctrl.
+- Alt alone opens the browser menu on Windows, so its release is ours.
+- AltGr arrives as Ctrl+Alt, in the original too, and gives the order to guard.
 - Use events between two pictures (`getCoalescedEvents`) only for the drag distance, not for picks.
 
 ## 8. Touch, a proposal
@@ -453,7 +468,7 @@ Details:
 
 ## 9. For the owner to decide
 
-1. **S and A.** S is the statistics key in the original. Proposal: the original keys are the default. An option "WASD moves the camera" turns W, A, S **and D** into movement, and then Shift+S shows the statistics and Shift+D scatters. Mind Ctrl+W in chapter 7.
+1. **W, A, S, D.** Decided: they move the camera from the start, Q and E turn it. A switch brings back the original keys (5.1).
 2. **Lost clicks.** Only one order per turn (83 ms) counts. Classic mode keeps this. Proposal for the list of fixes, on by default: keep a second and third packet for the next turns.
 3. **Double click** does not exist in the original. Proposal: leave it out, or offer "all of the same kind nearby" as a listed extra.
 4. **Edge scrolling in a window:** on, as in chapter 7, or only in fullscreen?
