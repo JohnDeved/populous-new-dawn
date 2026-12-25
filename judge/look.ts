@@ -25,8 +25,8 @@ const OUT = 'work/look'
 /** Width of the control panel. The world begins there. */
 const PANEL = 100
 const [WIDTH, HEIGHT] = [640, 480]
-/** Near the horizon land and sky mix. Both are measured beside it. */
-const [ABOVE, BELOW] = [38, 7]
+/** The world's edge and hills rise a little above the horizon. The sky is measured above them. */
+const EDGE = 45
 /** Average difference of 255, and share of the pixels that are off by more than 32. */
 const LIMITS = { land: 2, far: 0.005, sky: 10, backends: 0.001 }
 
@@ -144,7 +144,8 @@ for (const scene of scenes) {
   const theirs = readPng(readFileSync(`${values.from}/${scene}.world.png`))
   if (theirs.width !== WIDTH) continue // The original lays larger screens out differently, we do not
   const horizon = horizonOf(scene)
-  for (const look of values.look) {
+  for (const options of values.look) {
+    const look = scene.endsWith('-16') ? `${options}&tile=16` : options
     const pictures: Pixels[] = []
     for (const backend of backends) {
       const ours = await photograph(
@@ -154,21 +155,21 @@ for (const scene of scenes) {
       pictures.push(ours)
       const name = [
         scene,
-        ...(look === 'exact' ? [] : [look.replaceAll(/\W+/g, '-')]),
+        ...(options === 'exact' ? [] : [options.replaceAll(/\W+/g, '-')]),
         backend,
       ].join('.')
       writeFileSync(`${OUT}/${name}.png`, writePng(sideBySide(ours, theirs)))
-      const land = score(ours, theirs, horizon && horizon + BELOW, HEIGHT)
-      const sky = score(ours, theirs, 0, Math.max(horizon - ABOVE, 0))
+      const land = score(ours, theirs, horizon, HEIGHT)
+      const sky = score(ours, theirs, 0, Math.max(horizon - EDGE, 0))
       const wrong =
-        look === 'exact' &&
+        options === 'exact' &&
         (land.mean > LIMITS.land || land.far > LIMITS.far || sky.mean > LIMITS.sky)
       if (wrong) bad++
       console.log(`${wrong ? 'BAD ' : '    '}${name}: land ${show(land)}, sky ${show(sky)}`)
     }
     const [one, two] = pictures
     if (!one || !two) continue
-    const { far } = score(one, two, horizon && horizon + BELOW, HEIGHT)
+    const { far } = score(one, two, horizon, HEIGHT)
     if (far > LIMITS.backends) {
       bad++
       console.log(
