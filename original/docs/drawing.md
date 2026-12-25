@@ -116,7 +116,7 @@ Dry land is 32 + the cell's light. So **slopes are not lit by vertices**; shadin
 **Land and water get darker with distance** (0046e930). For camera depth z above -800: `value -= min(((z + 800)^2 >> 16) * 15 * 256 >> 16, 32)` per vertex. At the screen centre (z = 0) nothing is lost, at z = 2400 it is 9, at 5000 it is 30, and from about 5200 (20 cells behind the camera point) plain land is black. The start and the 15 are options (0089ce45, 0089ce41) with these defaults; nothing but debug keys changes them.
 
 ### Land tiles
-Every cell has its own texture, built from tables of the landscape bank: 16x16, or 32x32 with high detail (level_flags_2 bit 31, off by default). This is the 32x32 case; 16x16 reads every second DISP value. For each pixel, bilinear between the 4 corners:
+Every cell has its own texture, built from tables of the landscape bank: 16x16, or 32x32 with high detail (level_flags_2 bit 31). The table of options says off, but the first start applies "Quick Defaults" (004c54e0) and turns it on when the computer is fast. This is the 32x32 case; 16x16 reads every second DISP value. For each pixel, bilinear between the 4 corners:
 
 ```
 dark  = clamp(cell.darkness + ((DISP[down one row, right one pixel] - DISP[here]) >> 2), 0, 255)
@@ -233,7 +233,7 @@ Sprites and finished models blend x, y, height; models also their angle (+0x28 i
 - Local lights (level_flags_2 bit 12, on by default): 50 slots of 0x3d bytes in the game state, within 20.5 cells of the camera. Each lights 7x7 corners by `strength * ((0x24c000 - distance²) * 31 / 0xc4000) * 3 / 128 + flicker` (distance in 3D, about 3 cells at most), clamps the sum to 31, stores what it added and subtracts it first next time. Flicker takes its numbers from a **copy** of `game_state.random`, one step per light, so it does not disturb the simulation.
 
 ## 9. Sky
-Ground view: backdrop `data/d3d/dsky0-Xb.png` (128x128) stretched from the top to the horizon row, then cloud layers X1 and X2 (512x512), if level_flags_2 bit 15 is on. All stay behind land because they are queued first. The clear colour behind them is palette index 120.
+Ground view: backdrop `data/d3d/dsky0-Xb.png` (128x128) shrunk to 16x16 while loading and stretched, filtered, from the top to the horizon row, then cloud layers X1 and X2 (512x512), if level_flags_2 bit 15 is on. All stay behind land because they are queued first. The clear colour behind them is palette index 120.
 - 31 screen points in 640x192, scaled to the horizon height. UV come from `skylens.dat`: 52 rows of 81 (i16 x, y), 26 used. Layer 1 has grid scale 256, layer 2 has 192. UV unit = 1 / 2^25.
 - The sky turns **half** as far as the camera. It moves with the camera and drifts by 17 and 9 units per 512 of the sky clock (milliseconds * 64).
 - Without the backdrop file the type is 1: one opaque layer from `sky0-X.dat` (512x512 indexed), averaged 4x4. Mission 18 (bank g) does this.

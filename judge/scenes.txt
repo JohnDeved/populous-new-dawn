@@ -1,0 +1,220 @@
+# name | starts from | steps | what it shows. Without the last it is only a start for others.
+# The steps are explained in judge/picture.py.
+title | | frames 4 | Title page with the legal text, before the main menu
+menu | | menu |
+main-menu | menu | point 320 212; frames 3 | Main menu, pointer on Load Game
+new-game-question | menu | click 320 152; point 330 350; frames 3 | Question before the first game, pointer on Yes
+load-empty | menu | menu 3; point 560 440; frames 3 | Load page without saved games
+options-game | menu | menu 13; point 560 300; frames 3 | Options, page Game
+options-sound | options-game | click 320 434; point 320 217; frames 3 | Options, page Sound, pointer on a slider
+options-graphics | options-game | click 440 434; point 560 300; frames 3 | Options, page Graphics
+level-list | menu | menu 15; point 200 255; frames 3 | List of single levels, pointer on a row
+multiplayer | menu | menu 4; point 560 300; frames 3 | Multiplayer page without services
+quit-question | menu | menu 1; point 320 204; frames 3 | Quit question, pointer on Yes
+credits | menu | call set_interface_state_2_3 12; frames 100 | Credits, scrolling
+star-map | menu | call start_campaign; frames 400; point 500 300; frames 2 | Star map of a new campaign, camera has arrived
+star-map-tooltip | star-map | point 41 448; frames 30 | Star map, pointer on the first world, tooltip
+star-map-menu | star-map | key esc; frames 25; point 320 180; frames 3 | Menu over the star map
+star-map-launch | star-map | click 598 448; frames 28 | Start pressed, the camera flies to the world
+star-map-won | menu | call start_campaign; frames 3; set campaign_record[96] 5; set campaign_record[260] 5; set campaign_record[424] 5; set campaign_record[588] 4; frames 5; key right; frames 400 | Star map, three worlds won, the fourth open
+world-start | | mission 1; set tooltip_delay 2; frames 3 | First picture of mission 1: globe, panel, note about the flight
+globe-morph | world-start | turns 5; key space; frames 2 | The globe has rolled out flat
+globe-lands | globe-morph | frames 14 | The view tilts down to the ground
+tab-falls | globe-lands | until message_count 1; frames 5 | A new message tab falls down the left edge
+box-opens | tab-falls | until message_box_state 3; frames 1 | Message box grows out of its tab
+box | box-opens | until message_box_state 2; frames 2 | Message box, button OK
+box-button | box | point 232 148; frames 3 | Message box, pointer on OK
+m1 | | mission 1; set tooltip_delay 2; intro; point 600 100; frames 3 | Mission 1 after its opening
+tooltip-tree | m1 | point 480 340; frames 8 | Tree: tooltip and info panel with its wood
+panel-hut | m1 | click 345 380 right; frames 8 | Hut: tooltip and info panel
+panel-brave | m1 | click 420 214 right; frames 8 | Brave: tooltip and info panel
+panel-shaman | m1 | click 387 214 right; frames 8 | Shaman: tooltip and info panel
+tooltip-ground | m1 | point 300 240; frames 8 | Ground with a name: reincarnation site
+hud-building-tooltip | m1 | key insert; point 16 230; frames 8 | Panel Buildings, pointer on Hut, tooltip
+hud-building-held | hud-building-tooltip | press mouse_left; frames 2 | Hut button held down
+build-preview | hud-building-tooltip | key mouse_left 2; point 140 330; frames 5 | Hut in hand over free ground
+build-blocked | build-preview | point 180 300; frames 5 | Hut in hand over a place that does not allow it
+build-plan | build-preview | key mouse_left 2; frames 2; key mouse_right 2; point 130 325; frames 10 | Placed plan with tooltip and info panel
+build-site | build-plan | point 600 100; turns 428; goto building 1 1; frames 1; point 376 206; frames 6 | Hut under construction with its first wood, stage 0, and its info panel
+spell-tooltip | m1 | point 48 455; frames 8 | Pointer on the Blast button, tooltip, spell range on the ground
+spell-cursor | spell-tooltip | key mouse_left 2; point 300 300; frames 3 | Blast in hand
+select-one | m1 | click 420 214; frames 4 | One brave selected, pointer still on him
+order-cursor | select-one | point 480 270; frames 5 | Pointer for an order with the number of people
+order-hut | select-one | point 345 380; frames 8 | Pointer on a hut with people selected
+order-planned | order-cursor | press ctrl; frames 2; key mouse_left 2; point 300 300; frames 5 | A planned order: pointer counts it
+select-box | m1 | point 250 290; frames 2; press mouse_left; frames 2; point 330 250; frames 2; point 480 190; frames 3 | Selection box while it is dragged
+select-all | select-box | release mouse_left; frames 8 | People selected by the box
+group-number | select-all | key shift+1; frames 3; key 1; call process_cmd 0xB7 0 0; frames 3 | Group 1 stored and picked. The small numbers over the people show only with a cheat key
+worship | select-all | goto scenery 9 2; point 370 200; frames 4; key mouse_left 2; frames 5; turns 250; frames 3 | Stone Head at work: info panel, order pointer
+reward | worship | turns 250; frames 2 | Reward of the Stone Head grows on the screen
+reward-lands | reward | frames 16 | The reward flies to its button
+panel-stone-head | m1 | goto scenery 9; point 370 200; frames 8 | Stone Head: tooltip and info panel
+follow-shaman | m1 | click 47 130 right; frames 30 | Camera after a right click on the portrait
+view-near | m1 | key =; frames 40 | View preset near
+view-high | m1 | key -; frames 40 | View preset high
+encyclopaedia | m1 | key f1; frames 3 | Encyclopaedia, start page
+encyclopaedia-topic | encyclopaedia | click 175 128; frames 4; click 406 98; frames 4 | Encyclopaedia, a building page with its picture
+encyclopaedia-scrolled | encyclopaedia-topic | point 613 193; frames 2; press mouse_left; frames 12 | Encyclopaedia, text scrolled, lower arrow held
+help-pointer | m1 | click 69 119; point 345 380; frames 5 | Pointer that asks for help
+statistics | m1 | key s; frames 3 | Statistics during a mission
+paused | m1 | key p; frames 3 | Paused
+game-menu | m1 | key esc; frames 30; point 320 180; frames 3 | Menu over the game
+game-menu-options | game-menu | click 320 263; point 560 330; frames 3 | Options over the game
+game-menu-save | game-menu | click 320 233; frames 5 | Save page
+game-menu-restart | game-menu | click 320 293; frames 5 | Question before a restart
+game-menu-quit | game-menu | click 320 323; frames 5 | Question before leaving the game
+save-name | game-menu-save | click 200 173; frames 4; key a; key b; key c; frames 3 | Name of a saved game is typed
+quick-save-question | m1 | key f9; frames 9 | Question before a quick save
+quick-saved | quick-save-question | key y; frames 6 | Note after a quick save
+won | m1 | set game_state.tribes[0].flags 0x40000; turns 40; until draw_mode 0; frames 50 | Mission won: the camera has arrived. The note at the bottom blinks
+won-statistics | won | key space; frames 8 | Result with statistics
+lost-statistics | m1 | set game_state.tribes[0].flags 0x20000; turns 60; key space; frames 8 | Result of a lost mission
+m10 | | mission 10; set tooltip_delay 2; intro; point 600 100; frames 3 | Mission 10: tribe with several classes, warm sky, objective tab
+tab-tooltip | m10 | point 115 466; frames 8 | Tooltip of a message tab
+objective-box | m10 | click 115 466; until message_box_state 2; frames 2 | Objective, longer box with its buttons
+box-save | m10 | set messages[0].flags 0x120011; until message_box_state 2; frames 2 | Box with OK, Save and Menu, as at the end of the tutorial
+all-tabs | m10 | call add_message 1; call add_message 3; call add_message 4; call add_message 5; call add_message 6; call add_message 7; call add_message 8; call add_message 9; frames 120 | Every kind of message tab in one pile
+hud-buildings | m10 | key insert; frames 3 | Panel Buildings with most buttons
+hud-followers | m10 | key pageup; frames 3 | Panel Followers
+hud-followers-tooltip | hud-followers | point 24 260; frames 8 | Panel Followers, tooltip of a cell
+hud-spells-all | m10 | set game_state.profiles[0].spells -1; set game_state.profiles[0].spell_stock[3] 2; set game_state.profiles[0].spell_stock[4] 0x20; set game_state.profiles[0].spell_stock[5] 0x11; click 80 410 right; point 600 100; frames 3 | Every spell known, with shots and gifts, one paused
+panel-temple | m10 | goto building 5; click 370 200 right; frames 12 | Temple: info panel
+panel-firewarriors | m10 | goto building 8; click 370 200 right; frames 12 | Firewarrior training hut: info panel
+panel-tower | m10 | goto building 4; click 370 200 right; frames 12 | Tower: info panel
+panel-boat-hut | m10 | goto building 13; click 370 200 right; frames 12 | Boat hut: info panel
+panel-boat | m10 | goto vehicle 1; click 372 245 right; frames 12 | Boat: info panel with free places
+m15 | | mission 15; set tooltip_delay 2; intro; frames 2 | Mission 15: countdown, Vault, dark sky
+followers-picked | m15 | key pageup; frames 3; point 24 262; frames 2; press shift; frames 2; key mouse_left 2; release shift; frames 3 | All idle braves picked in the panel Followers
+order-train | followers-picked | goto building 7; point 340 235; frames 8 | Pointer on the Warrior training hut with people selected
+training | order-train | key mouse_left 2; frames 3; point 200 400; turns 100; frames 3 | Hut that trains: its info panel opens by itself
+world-view | m10 | key enter; frames 60 | World view of a settled world
+fog | | mission 9; intro; point 600 100; frames 3 | Mission with fog of war: see the small map
+three-enemies | | mission 16; intro; point 600 100; frames 3 | Three enemy tribes, desert
+night | | mission 20; intro; point 600 100; frames 3 | Dark land
+size-800 | | size 800 600; mission 10; intro; frames 3 | 800 x 600
+size-1024 | | size 1024 768; mission 10; intro; frames 3 | 1024 x 768
+size-1280 | | size 1280 1024; mission 10; intro; frames 3 | 1280 x 1024
+size-1600 | | size 1600 1200; mission 10; intro; frames 3 | 1600 x 1200, the largest size of the original
+size-1024-box | size-1024 | click 185 748; until message_box_state 2; frames 2 | Message box at 1024 x 768
+m5 | | mission 5; intro; point 600 100; frames 3 | Mission 5: first with an enemy fort
+m2 | | mission 2; intro; point 600 100; frames 3 | Mission 2
+m3 | | mission 3; intro; point 600 100; frames 3 | Mission 3
+m4 | | mission 4; intro; point 600 100; frames 3 | Mission 4
+m6 | | mission 6; intro; point 600 100; frames 3 | Mission 6
+m7 | | mission 7; intro; point 600 100; frames 3 | Mission 7
+m8 | | mission 8; intro; point 600 100; frames 3 | Mission 8
+m11 | | mission 11; intro; point 600 100; frames 3 | Mission 11
+m12 | | mission 12; intro; point 600 100; frames 3 | Mission 12
+m13 | | mission 13; intro; point 600 100; frames 3 | Mission 13
+m14 | | mission 14; intro; point 600 100; frames 3 | Mission 14
+m17 | | mission 17; intro; point 600 100; frames 3 | Mission 17
+m18 | | mission 18; intro; point 600 100; frames 3 | Mission 18
+m19 | | mission 19; intro; point 600 100; frames 3 | Mission 19
+m21 | | mission 21; intro; point 600 100; frames 3 | Mission 21
+m22 | | mission 22; intro; point 600 100; frames 3 | Mission 22
+m23 | | mission 23; intro; point 600 100; frames 3 | Mission 23
+m24 | | mission 24; intro; point 600 100; frames 3 | Mission 24
+m25 | | mission 25; intro; point 600 100; frames 3 | Mission 25: army and town, no Shaman
+m10-near | m10 | point 130 60; key =; frames 40 | View preset near, with a village
+spell-blast-flies | m10 | cast 2 2 -1; wait shot 4; turns 1; frames 3 | Blast on its way
+spell-blast | m10 | cast 2 2 -1; wait effect 78; turns 1; frames 2 | Blast hits
+spell-lightning | m10 | goto building 3 1 1536; frames 3; cast 3; wait effect 17; turns 1; frames 1 | Lightning strikes a hut
+spell-lightning-fire | spell-lightning | turns 35; frames 3 | The hut burns after the Lightning
+spell-lightning-late | spell-lightning-fire | turns 115; frames 3 | The fire is out, the hut has lost a stage
+spell-tornado | m10 | cast 4 1 0; wait effect 20; turns 20; frames 3 | Tornado
+spell-tornado-late | spell-tornado | turns 110; frames 3 | Tornado has torn at the village
+spell-swarm | m10 | cast 5 1 0; wait effect 21; turns 5; frames 3 | Swarm
+spell-invisible | m10-near | cast 6 0 1; wait effect 13; turns 10; frames 3 | Invisibility on own people
+spell-hypnotise | m10 | goto person 3 1 256 3; cast 7; wait effect 16; turns 3; frames 3 | Hypnotise
+spell-firestorm | m10 | cast 8 0 0; wait effect 22; turns 40; frames 3 | Firestorm rains
+spell-firestorm-late | spell-firestorm | turns 120; frames 3 | Village burns in a Firestorm
+spell-ghosts | m10-near | cast 9 1.5 -4; wait effect 12; turns 6; frames 3 | Ghost Army: six ghosts of Braves appear in sparks
+spell-ghosts-late | spell-ghosts | turns 14; frames 3 | The six ghosts stand on open ground
+spell-erode | m10 | cast 10 2 0; wait effect 23; turns 60; frames 3 | Erode eats the land
+spell-erode-late | spell-erode | turns 120; frames 3 | Land after Erode
+spell-swamp | m10 | cast 11 2 -1; wait effect 18; turns 6; frames 3 | Swamp
+spell-bridge | m1 | cast 12 14 2; look 7718 52144 256; wait effect 24; turns 25; frames 3 | Land Bridge rises
+spell-bridge-late | spell-bridge | turns 80; frames 3 | Land Bridge stands
+spell-angel-beam | m10 | cast 13 2 -1; wait effect 72; turns 5; frames 3 | Cloud of light before the Angel of Death
+spell-angel | spell-angel-beam | turns 30; frames 3 | Angel of Death
+spell-earthquake | m10 | cast 14 0 1; wait effect 26; turns 40; frames 3 | Earthquake shakes
+spell-earthquake-late | spell-earthquake | turns 50; frames 3 | Crack of the Earthquake with lava, damaged and falling houses
+spell-flatten | m10 | cast 15 -4 -3; wait effect 31; turns 20; frames 3 | Flatten
+spell-volcano | m10 | cast 16 1 1; wait effect 15; turns 105; frames 3 | Volcano grows
+spell-volcano-lava | spell-volcano | turns 25; frames 3 | Volcano throws rocks, lava, houses fall
+spell-volcano-late | spell-volcano-lava | turns 80; frames 3 | Volcano after the eruption
+spell-convert | m17 | cast 17 1 -4; wait effect 73; turns 3; frames 3 | Convert on wild people
+spell-shield | m10-near | cast 19 0 1; wait effect 82; turns 10; frames 3 | Magical Shield on own people
+spell-bloodlust | m10-near | cast 20 0 1; wait effect 87; turns 10; frames 3 | Bloodlust on own people
+spell-teleport | m10 | cast 21 2 -1; wait effect 88; turns 8; frames 3 | Teleport
+view-high-10 | m10 | key -; frames 40 | View preset high, with a village
+view-changes | m10 | key -; frames 3 | Half way to the view preset high
+view-changes-near | m10 | key =; frames 3 | Half way to the view preset near
+turned | m10 | set game_state.tribes[0].camera_angle 700; frames 3 | Village from another side
+turned-near | m10-near | set game_state.tribes[0].camera_angle 1300; frames 3 | View preset near, another side
+turned-high | view-high-10 | set game_state.tribes[0].camera_angle 1300; frames 3 | View preset high, another side
+globe-leaves | m10 | key enter; frames 1 | The view leaves for the globe
+globe-half | m10 | key enter; until draw_mode 2; frames 3 | The globe is closing
+globe-returns | world-view | key enter; frames 10 | Back from the globe to the ground
+m1-16 | m1 | detail 16; frames 2 | As m1, with the coarse land
+m5-16 | m5 | detail 16; frames 2 | As m5, with the coarse land
+m10-16 | m10 | detail 16; frames 2 | As m10, with the coarse land
+m22-16 | m22 | detail 16; frames 2 | As m22, with the coarse land
+army-selected | m25 | order 0x48 0 0; frames 6 | Everybody selected in a large army
+fight | m10 | create person 3 1 0 3 12; create person 3 1 -1 0 12; turns 30; frames 3 | Warriors fight
+fight-late | fight | turns 40; frames 3 | Warriors fight, some are dead
+fight-fire | m10 | create person 6 -1 2 3 8; create person 6 2 -2 0 8; turns 14; frames 3 | Firewarriors shoot at each other
+fight-big | m25 | create person 3 -1 -1 1 40; create person 3 -1 -2 0 40; create person 6 -2 1 1 10; turns 40; frames 3 | Big fight
+fight-big-near | fight-big | key =; frames 40 | Big fight, view preset near
+stage-1 | m10 | goto building 3; create effect 14; turns 2; frames 3 | A hut has lost its first piece of wood, stage 2: faces fly
+stage-2 | stage-1 | create effect 14; turns 12; frames 3 | The hut has lost another one, stage 1
+panel-wood | m1 | create scenery 11 2 -1; turns 2; goto scenery 11 1 256; click 370 232 right; frames 8 | Wood on the ground: info panel
+swamp | m1 | cast 11 2 -1; wait effect 18; turns 10; frames 3 | Swamp on open ground
+panel-swamp | swamp | goto effect 18 1 256; click 370 250 right; frames 8 | Swamp: info panel
+panel-prison | m15 | goto building 19 1 0 2; click 370 200 right; frames 8 | Prison: info panel
+panel-vault | | mission 1; set tooltip_delay 2; intro; goto building 18 1 0 255; click 370 200 right; frames 8 | Vault of Knowledge: tooltip and info panel
+guard-cursor | m1 | key insert; point 25 447; frames 8; key mouse_left 2; point 300 300; frames 5 | Guard post in hand
+guard-post | guard-cursor | key mouse_left 2; frames 4; key mouse_right 2; frames 8 | Guard post with its fire
+panel-guard | guard-post | click 270 290 right; frames 8 | Guard post: info panel
+held-tab | m10 | point 17 105; press mouse_left; frames 3 | Tab Buildings held
+held-followers-tab | m10 | point 82 105; press mouse_left; frames 3 | Tab Followers held
+held-globe | m10 | point 16 130; press mouse_left; frames 3 | Globe button held: people of the whole map or only nearby
+held-nearby | hud-followers | point 16 130; press mouse_left; frames 3 | The same button held, in the panel Followers
+held-portrait | m10 | point 47 130; press mouse_left; frames 3 | Portrait held
+held-spell | m10 | point 80 455; press mouse_left; frames 3 | Spell button held
+held-class | m10 | point 39 170; press mouse_left; frames 3 | Class of followers held
+held-cell | hud-followers | point 24 260; press mouse_left; frames 3 | Cell of the panel Followers held
+held-message-tab | m10 | point 115 466; press mouse_left; frames 3 | Message tab held
+held-box-button | box-button | press mouse_left; frames 3 | OK of a message box held
+held-help-button | encyclopaedia | point 328 75; press mouse_left; frames 3 | Button of the encyclopaedia held
+held-tribe | m15 | point 87 131; press mouse_left; frames 3 | Bar of an enemy held
+tooltip-tribe | m15 | point 87 131; frames 8 | Tooltip of an enemy
+tooltip-mana | m10 | point 40 196; frames 8 | Tooltip of the mana bar
+tooltip-class | m10 | point 39 170; frames 8 | Tooltip of a class of followers
+tooltip-reward | three-enemies | set tooltip_delay 2; point 33 230; frames 8 | Tooltip of a reward that is not found yet
+tooltip-scrolls | m10 | bits level_flags 0x40000; set tooltip_delay 2; point 370 280; frames 60 | Tooltip as one scrolling line
+build-crew | build-plan | point 600 100; turns 250; frames 3 | Braves level the ground for a hut
+build-site-2 | build-site | point 600 200; built 1 2 | Hut under construction, stage 2: two of three pieces of wood
+build-leave | build-site-2 | turns 22; frames 3 | The hut is finished, its builders walk out
+build-done | build-leave | turns 150; point 376 206; frames 8 | The new hut
+build-tower | | mission 1; set tooltip_delay 2; intro; set game_state.profiles[0].buildings -1; key insert; point 70 233; frames 9; key mouse_left 2; point 140 330; frames 6; key mouse_left 2; frames 2; key mouse_right 2; point 600 200; frames 4; built 4 0; frames 4; goto building 4; frames 3 | Tower under construction, stage 0. The buttons of all buildings
+build-tower-1 | build-tower | built 4 1 | Tower under construction, stage 1
+build-tower-2 | build-tower-1 | built 4 2 | Tower under construction, stage 2
+build-tower-3 | build-tower-2 | built 4 3 | Tower under construction, stage 3
+build-tower-done | build-tower-3 | built 4 4; turns 10; frames 3 | The new tower
+boat-board | m10 | order 0x48 0 0; goto vehicle 1; click 372 245; turns 150; frames 3 | People board a boat
+boat-sails | boat-board | order 0x48 0 0; turns 2; look 0x3000 0x0400 0; frames 2; click 370 250; turns 60; goto vehicle 1; frames 3 | Boat at sea
+balloon | m22 | goto vehicle 3 1 0 2; key -; frames 40 | Balloon from above
+balloons | m10 | create vehicle 3 -2 5; create vehicle 4 2 6; create vehicle 2 9 6; turns 60; frames 3 | Balloons and a large boat behind the village
+vault | | mission 1; set tooltip_delay 2; intro; goto building 18 1 256 255; cast 21 1 -3; turns 40; click 47 130; click 370 200; point 600 100; turns 250; frames 3 | The Shaman prays at the Vault of Knowledge
+vault-open | vault | turns 115; frames 8 | The Vault is open, the Shaman inside
+reward-building | vault-open | frames 45 | A building reward: sparkles, the icon breaks up
+reward-building-pieces | reward-building | frames 27 | A building reward in pieces
+reward-building-whole | reward-building-pieces | frames 36 | A building reward, joined and turning
+reward-building-lands | reward-building-whole | frames 34 | A building reward flies to its button in pieces, the button pulses
+won-found | reward-building-lands | frames 80; set game_state.tribes[0].flags 0x40000; turns 40; until draw_mode 0; frames 50; key space; frames 8 | Result with a found reward
+tutorial-box | | mission 79; set tooltip_delay 2; until message_box_state 2; key enter; frames 20; until message_box_state 2; frames 2 | Tutorial, message box over the world view
+tutorial | tutorial-box | key enter; frames 12; key enter; frames 60; point 600 100; frames 3 | Tutorial, on the ground: most of the control panel is off
+mark-tab | m10 | set highlighted_button 39; frames 5 | Glowing mark of the tutorial round the tab Buildings
+mark-spell | m10 | set highlighted_button 14; frames 9 | Glowing mark of the tutorial round a spell button
+mark-hut | hud-buildings | set highlighted_button 2; frames 9 | Glowing mark of the tutorial round the hut button

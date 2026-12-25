@@ -2,14 +2,14 @@
  * Compares what our interface shows with what the original drew, in the same memory.
  *
  *     node judge/lists.ts                 all scenes in .tools/reference
- *     node judge/lists.ts box panel       scenes whose name starts so
+ *     node judge/lists.ts box 'panel*'    these scenes
  *     node judge/lists.ts box --all       also the scenes and elements that agree
  *
  * judge/picture.py makes the scenes: `--all .tools/reference`. An element names the functions
  * of the original it stands for (app/interface/layouts.ts). Everything they drew must be in
  * our list and nothing else. The order counts only where two things of one element overlap.
  */
-import { readdirSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import type { Item } from '../app/interface/items.ts'
 import { allLayouts } from '../app/interface/layouts.ts'
@@ -17,6 +17,7 @@ import { screenOf } from '../app/screen.ts'
 import { readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
+import { scenesIn } from './scenes.ts'
 
 type Drawn = Item & { by: string; layer?: string }
 
@@ -77,10 +78,7 @@ function differences(theirs: Drawn[], ours: Item[]): string[] {
 let [good, bad] = [0, 0]
 const covered = new Set<string>()
 const seen = new Set<string>()
-for (const file of readdirSync(FOLDER).toSorted()) {
-  const scene = file.slice(0, -'.memory'.length)
-  if (!file.endsWith('.memory')) continue
-  if (named.length && !named.some(name => scene.startsWith(name))) continue
+for (const scene of scenesIn(FOLDER, '.memory', named)) {
   const list = JSON.parse(readFileSync(`${FOLDER}/${scene}.json`, 'utf8')) as {
     size: [number, number]
     draws: Drawn[]
@@ -88,7 +86,7 @@ for (const file of readdirSync(FOLDER).toSorted()) {
   const theirs = list.draws.filter(({ layer }) => layer !== 'world')
   for (const { by } of theirs) (layouts.stands.has(by) ? covered : seen).add(by)
   const game = new Game(program)
-  game.restore(readImage(gunzipSync(readFileSync(`${FOLDER}/${file}`))).image)
+  game.restore(readImage(gunzipSync(readFileSync(`${FOLDER}/${scene}.memory`))).image)
   const screen = { ...screenOf({ width: 640, height: 480, ratio: 1 }) }
   if (list.size[0] !== 640) continue // The original lays larger screens out differently, we do not
   for (const name of layouts.names()) {
