@@ -129,7 +129,12 @@ export async function createPicture(
       ground.part.value = moment.turnPart
       panelModels?.flush()
       for (const layer of layers) layer.draw?.(moment)
+      // The control panel hides what is behind it
+      const left = Math.floor(moment.screen.panel * moment.screen.scale)
+      renderer.setScissor(left, 0, canvas.width - left, canvas.height)
+      renderer.setScissorTest(left > 0)
       renderer.render(scene, camera)
+      renderer.setScissorTest(false)
     },
     project(x, y, height) {
       const view = stage?.view
