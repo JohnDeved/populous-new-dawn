@@ -60,6 +60,8 @@ export const TOLD = [
   ['tooltip_scroll_wait', 1],
 ] as const satisfies [GlobalName, number][]
 
+/** `class` and `model` of a reward. The original's drawing notes there where it is on the screen. */
+const [GENERAL, REWARD, REWARD_PLACE] = [6, 2, [0x68, 0x69, 0x6a, 0x6b]]
 /** Places in the state that the original fills from memory it never set. */
 const [OBJECTS, ORDERS, ROUTES, FAILED_ROUTES] = [2000, 800, 401, 8]
 /** The route that is being built, from the start of the state. */
@@ -72,7 +74,7 @@ const GLOBE = 2
 
 /**
  * One number for the whole state of the game. Left out are bytes that the original copies from
- * memory it never set, and its note about what it has drawn. judge/replay.py has the same.
+ * memory it never set, and its notes about what it has drawn. judge/replay.py has the same.
  */
 export function checksum(game: Game): number {
   const { rules, state } = game
@@ -86,8 +88,15 @@ export function checksum(game: Game): number {
   clear(state.failed_routes, game.sizeOf('failed_route'), FAILED_ROUTES, [4, 5, 8, 9])
   const [objects, size] = [state.objects - state.address, game.sizeOf('object')]
   const { fields } = rules.description.records.object!
-  const flags = objects + fields.find(([, , name]) => name === 'render_flags')![0]
-  for (let i = 0; i < OBJECTS; i++) content[flags + i * size]! &= 0xfe
+  const [flags, kind, model] = ['render_flags', 'class', 'model'].map(
+    wanted => objects + fields.find(([, , name]) => name === wanted)![0]
+  ) as [number, number, number]
+  for (let i = 0; i < OBJECTS; i++) {
+    const at = i * size
+    content[flags + at]! &= 0xfe
+    if (content[kind + at] === GENERAL && content[model + at] === REWARD)
+      clear(state.objects + at, 0, 1, REWARD_PLACE)
+  }
   for (let i = 0; i < ORDERS; i++) {
     const at = state.orders + i * game.sizeOf('order')
     const [command, , low, high] = content.subarray(at - state.address)
