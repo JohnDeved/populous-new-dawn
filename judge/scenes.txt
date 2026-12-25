@@ -218,3 +218,15 @@ tutorial | tutorial-box | key enter; frames 12; key enter; frames 60; point 600 
 mark-tab | m10 | set highlighted_button 39; frames 5 | Glowing mark of the tutorial round the tab Buildings
 mark-spell | m10 | set highlighted_button 14; frames 9 | Glowing mark of the tutorial round a spell button
 mark-hut | hud-buildings | set highlighted_button 2; frames 9 | Glowing mark of the tutorial round the hut button
+panel-pointed | boat-board | point 334 138; frames 3 | Pointer on a person in the info panel of a boat
+panel-pressed | panel-pointed | press mouse_left; frames 2; release mouse_left | The same person flashes as the button comes up
+panel-take-down | panel-hut | point 378 304; frames 3 | Pointer on the button that takes a hut down
+panel-goes | panel-take-down | key mouse_left 2; point 600 100; turns 2; frames 2 | The hut is taken down, its button blinks
+panel-site | build-tower | click 373 232 right; frames 8 | Site of a tower: two rows of places and its wood
+panel-orders | order-planned | point 200 300; frames 2; key mouse_left 2; release ctrl; frames 2; turns 1; goto person 2 7; panel person 2 7; point 375 152; frames 6 | Brave with several orders, pointer on the second
+panel-attacked | m10 | goto building 3 1 0 3; create person 3 0 1 0 8; frames 3; order 0x48 0 0; frames 4; click 370 200; turns 60; look 3810 53522; panel building 3 1 3; point 600 300; frames 6 | Hut of an enemy under attack
+cursor-spell-far | spell-cursor | point 320 180; frames 3 | Blast in hand over a place that is too far away
+cursor-spell-panel | spell-cursor | point 50 300; frames 3 | Blast in hand over the control panel
+cursor-build-panel | guard-cursor | point 50 300; frames 3 | Guard post in hand over the control panel
+drag-moves | order-cursor | point 300 200; frames 2; press mouse_middle; frames 2; point 330 220 | The middle button moves the view
+drag-turns | order-cursor | point 300 430; frames 2; press mouse_middle; frames 2; point 330 440 | The middle button turns the view

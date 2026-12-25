@@ -11,9 +11,12 @@
  */
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import type { Item } from '../app/interface/items.ts'
+import { CameraMan } from '../app/controls/camera.ts'
+import { type Item, sprite, type Spot } from '../app/interface/items.ts'
 import { allLayouts } from '../app/interface/layouts.ts'
 import { readPicturesFrom } from '../app/interface/pictures.ts'
+import type { Screen } from '../app/parts.ts'
+import { View } from '../app/picture/view.ts'
 import { screenOf } from '../app/screen.ts'
 import { readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
@@ -22,6 +25,7 @@ import { readGameFile } from './files.ts'
 import { scenesIn } from './scenes.ts'
 
 type Drawn = Item & { by: string; layer?: string }
+type Point = { x: number; y: number }
 
 /** REFERENCE names another folder with scenes. */
 const FOLDER = process.env.REFERENCE ?? '.tools/reference'
@@ -62,13 +66,31 @@ const visible = (item: Item, i: number, all: Item[]) => {
   if (item.kind === 'sprite' && item.file.startsWith('febackg')) return false
   if (i && !('opacity' in item) && describe(item) === describe(all[i - 1]!)) return false
   if (item.kind !== 'triangles') return item.kind === 'text' || item.width * item.height !== 0
-  return !item.points || new Set(item.points.map(([x]) => x)).size > 1
+  return !item.points || [0, 1].every(axis => new Set(item.points.map(at => at[axis])).size > 1)
 }
-/** What hangs at the pointer, counted from the corner of the screen like the original's. */
-const fromCorner = (item: Item, pointer: { x: number; y: number } | null) =>
-  item.at === 'pointer' && pointer && 'x' in item
-    ? { ...item, x: item.x + pointer.x, y: item.y + pointer.y }
-    : item
+/** Where the original has a point of the map, in whole units. */
+function projected(game: Game, screen: Screen, { x, y, height }: Spot) {
+  const view = new View(true)
+  const camera = new CameraMan(game).at(1, 1)
+  const matrix = new Int32Array(game.rules.memory.buffer, game.player.address, 9)
+  view.look({ dt: 0, tickPart: 1, turnPart: 1, camera, screen }, matrix)
+  const { found } = view
+  if (!view.locate(x, y, height)) return undefined
+  // The view has the middle of a pixel at a half. The original cuts, counting from the world's corner
+  const across = Math.trunc(found.x - screen.panel - 0.5)
+  return { x: screen.panel + across, y: Math.trunc(found.y - 0.5) }
+}
+const placeOf = (game: Game, screen: Screen, at: Item['at'], pointer: Point | null) => {
+  if (at === 'pointer') return pointer
+  if (at === 'drag') return { x: game.globals.middle_drag_x, y: game.globals.middle_drag_y }
+  return at && projected(game, screen, at)
+}
+/** What hangs at the pointer or on the map, counted from the corner of the screen like the original's. */
+function fromCorner(game: Game, item: Item, pointer: Point | null, screen: Screen): Item[] {
+  if (!item.at || !('x' in item)) return [item]
+  const from = placeOf(game, screen, item.at, pointer)
+  return from ? [{ ...item, x: item.x + from.x, y: item.y + from.y }] : []
+}
 const place = (item: Item) => ('x' in item ? [item.x, item.y, item.width, item.height] : undefined)
 const overlap = (a: Item, b: Item) => {
   const [one, two] = [place(a), place(b)]
@@ -106,10 +128,14 @@ const seen = new Set<string>()
 for (const scene of scenesIn(FOLDER, '.memory', named)) {
   const list = JSON.parse(readFileSync(`${FOLDER}/${scene}.json`, 'utf8')) as {
     size: [number, number]
-    pointer: { x: number; y: number } | null
+    pointer: (Point & { file: string; picture: number }) | null
     draws: Drawn[]
   }
   const theirs = list.draws.filter(({ layer }) => layer !== 'world').filter(visible)
+  if (list.pointer) {
+    const { picture, x, y, file } = list.pointer
+    theirs.push({ ...sprite(picture, x, y, { file }), by: 'update_screen_2' })
+  }
   for (const { by } of theirs) (layouts.stands.has(by) ? covered : seen).add(by)
   const game = new Game(program)
   game.restore(readImage(gunzipSync(readFileSync(`${FOLDER}/${scene}.memory`))).image)
@@ -120,7 +146,7 @@ for (const scene of scenesIn(FOLDER, '.memory', named)) {
     const ours = layouts.get(name)!(game, screen).filter(visible)
     const found = differences(
       wanted,
-      ours.map(item => fromCorner(item, list.pointer))
+      ours.flatMap(item => fromCorner(game, item, list.pointer, screen))
     )
     if (found.length) bad++
     else if (wanted.length) good++
