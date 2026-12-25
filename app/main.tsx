@@ -57,7 +57,7 @@ async function start() {
   const parts: Part[] = [picture, interfaces, controls, sound]
   if (address.has('state')) parts.push(createState(game))
   if (address.has('numbers')) parts.push(createNumbers())
-  if (address.has('record')) parts.push(createRecorder(game))
+  if (address.has('record') && !address.has('scene')) parts.push(createRecorder(game))
   // For the console, and for the browser runs of the judge
   Object.assign(globalThis, { game, picture, camera })
 
