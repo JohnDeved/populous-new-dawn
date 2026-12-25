@@ -43,12 +43,12 @@ async function start() {
   const game = new Game(await loadProgram(), { readFile: files.read })
   const picture = await createPicture(game, files, canvas)
   const interfaces = createInterface(game, root)
-  const controls = createControls(game, picture, interfaces)
-  const sound = createSound(game, files, picture)
   const camera = new CameraMan(game)
+  const controls = createControls(game, picture, interfaces, camera)
+  const sound = createSound(game, files, picture)
   const parts: Part[] = [picture, interfaces, controls, sound]
   // For the console, and for the browser runs of the judge
-  Object.assign(globalThis, { game, picture })
+  Object.assign(globalThis, { game, picture, camera })
 
   const { image, milliseconds } = await loadScene(address.get('scene') ?? 'panel-spells')
   game.restore(image)
@@ -81,7 +81,7 @@ async function start() {
       game.globals.session_flags & NO_PANEL ? { panel: 0 } : {}
     )
     const { tickPart, turnPart } = standing ? { tickPart: 1, turnPart: 1 } : clock
-    const moment: Moment = { dt, tickPart, turnPart, camera: camera.at(tickPart), screen }
+    const moment: Moment = { dt, tickPart, turnPart, camera: camera.at(tickPart, turnPart), screen }
     for (const part of parts) part.draw?.(moment)
   }
   requestAnimationFrame(draw)
