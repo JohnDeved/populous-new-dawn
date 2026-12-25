@@ -1,18 +1,14 @@
 // The other half of browser.py: plays turns as told on stdin, and writes the state after each.
-import { readdirSync, readFileSync, writeSync } from 'node:fs'
+import { readFileSync, writeSync } from 'node:fs'
 import { createInterface } from 'node:readline'
+import { createFiles } from '../app/files/files.ts'
 import type { EventName } from '../game/events.ts'
 import { Game } from '../game/game.ts'
-import { readProgram } from '../game/built.ts'
+import { readPack, readProgram } from '../game/built.ts'
 
 const program = readProgram()
-const files = new Map<string, string>()
-const game = new Game(program, {
-  readFile(path) {
-    const file = files.get(path)
-    return file ? readFileSync(file) : undefined
-  },
-})
+const files = createFiles(async name => new Response(readPack(name)))
+const game = new Game(program, { readFile: files.read })
 const calls: Record<string, number> = {}
 for (const [name, { outside }] of Object.entries(program.description.functions)) {
   if (outside) game.events.on(name as EventName, () => (calls[name] = (calls[name] ?? 0) + 1))
@@ -25,48 +21,75 @@ function answer(content: Uint8Array) {
   }
 }
 
-let start: { state: number; size: number } | undefined
+/** Where the state is, and a copy of the original's memory. Without one the game starts itself. */
+interface Setup {
+  state: number
+  size: number
+  parts?: { address: number; file: string }[]
+  milliseconds?: number
+}
+interface Start {
+  mission: number
+  how: 'single' | 'campaign'
+}
+interface Read {
+  at: number
+  size: number
+}
+type Order = [command: number, first: number, second: number]
+
+async function setUp({ parts, milliseconds = 0 }: Setup) {
+  if (parts) {
+    game.restore(parts.map(({ address, file }) => ({ address, content: readFileSync(file) })))
+  } else {
+    await files.load('core')
+    game.boot()
+  }
+  game.milliseconds = milliseconds
+}
+
+let campaign = false
+async function start({ mission, how }: Start) {
+  await files.load(`mission ${mission}`)
+  if (how === 'campaign' && !campaign) game.rules.call('start_campaign')
+  campaign = how === 'campaign'
+  game.start(mission, how)
+}
+
 let turns = 0
 let busy = 0
+function play(order: Order | null) {
+  if (order) {
+    // Like the judge does it in the original: straight into the player's slot
+    const { data } = game.rules
+    const slot = game.rules.address('temp_tribe_command_buffer')
+    const [command, first, second] = order
+    data.setUint32(slot + 4, first, true)
+    data.setUint32(slot + 8, second, true)
+    data.setUint8(slot + 12, command)
+  }
+  const before = performance.now()
+  game.turn()
+  busy += performance.now() - before
+  turns++
+}
+
+let setup: Setup | undefined
 for await (const line of createInterface({ input: process.stdin })) {
-  const message = JSON.parse(line)
+  const message = JSON.parse(line) as Setup | Start | Read | Order | 'stop' | null
   if (message === 'stop') {
-    const milliseconds = busy / Math.max(turns, 1)
-    answer(Buffer.from(JSON.stringify({ milliseconds, calls })))
+    answer(Buffer.from(JSON.stringify({ milliseconds: busy / Math.max(turns, 1), calls })))
     break
   }
   try {
-    if (!start) {
-      start = message as { state: number; size: number }
-      game.restore(
-        message.parts.map(({ address, file }: { address: number; file: string }) => ({
-          address,
-          content: readFileSync(file),
-        }))
-      )
-      game.milliseconds = message.milliseconds
-      if (message.mission) {
-        for (const entry of readdirSync(message.game, { recursive: true, encoding: 'utf8' })) {
-          files.set(entry.toLowerCase(), `${message.game}/${entry}`)
-        }
-        game.load(message.mission)
-      }
-    } else {
-      if (message) {
-        // Like the judge does it in the original: straight into the player's slot
-        const { data } = game.rules
-        const slot = game.rules.address('temp_tribe_command_buffer')
-        const [command, first, second] = message as [number, number, number]
-        data.setUint32(slot + 4, first, true)
-        data.setUint32(slot + 8, second, true)
-        data.setUint8(slot + 12, command)
-      }
-      const before = performance.now()
-      game.turn()
-      busy += performance.now() - before
-      turns++
+    if (message && 'at' in message && !Array.isArray(message)) {
+      answer(new Uint8Array(game.rules.bytes.buffer, message.at, message.size))
+      continue
     }
-    answer(game.rules.bytes.subarray(start.state, start.state + start.size))
+    if (!setup) await setUp((setup = message as Setup))
+    else if (message && 'mission' in message) await start(message)
+    else play(message as Order | null)
+    answer(game.rules.bytes.subarray(setup.state, setup.state + setup.size))
   } catch (error) {
     answer(Buffer.from(String((error as Error).stack)))
   }

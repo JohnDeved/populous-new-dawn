@@ -10,6 +10,8 @@ import type { Answer, Rules } from './rules.ts'
 export type ReadFile = (path: string) => Uint8Array | undefined
 
 const NO_FILE = 0xffffffff
+/** Flag of a resource: a file of pictures. */
+const SPRITES = 1
 const SPACE = 8 // the kind of character that _iswctype is asked for
 
 export function library(rules: () => Rules, readFile: ReadFile): Record<string, Answer> {
@@ -54,26 +56,74 @@ export function library(rules: () => Rules, readFile: ReadFile): Record<string, 
         .replace(/^[a-z]:\/+(pop3\.cd\/+|game\/+)?/, '')
         .replace(/^\/+/, '')
     )
-  /** The entries of a list of files that belong together, such as the parts of all models. */
-  function* entries(list: number) {
-    const { records } = rules().description
-    const { size, fields } = records.sprite_container!
+  /** A place in a list of files that belong together, such as the parts of all models. */
+  const resource = (at: number) => {
+    const { size, fields } = rules().description.records.sprite_container!
     const [memory, end, length, flags] = ['mem_start', 'obj3', 'obj_size', 'flag'].map(
-      name => fields.find(field => field[2] === name)![0]
+      name => at + fields.find(field => field[2] === name)![0]
     ) as [number, number, number, number]
-    for (; text(list)[0] !== '!'; list += size) {
-      const { data } = rules()
-      yield {
-        path: list,
-        memory: data.getUint32(list + memory, true),
-        end: data.getUint32(list + end, true),
-        length: list + length,
-        flags: data.getUint16(list + flags, true),
-      }
+    const { data } = rules()
+    return {
+      path: text(at),
+      next: at + size,
+      memory: data.getUint32(memory, true),
+      end: data.getUint32(end, true),
+      length,
+      sprites: Boolean(data.getUint16(flags, true) & SPRITES),
     }
   }
-  /** Memory of each entry. The next file for it takes the same place if it fits. */
-  const places = new Map<number, { at: number; size: number }>()
+  function loadResource(at: number) {
+    const { path, memory, end, length, sprites } = resource(at)
+    // A name with a star is only a wish for memory
+    const wanted = path.startsWith('*')
+    const content = wanted ? undefined : find(at)
+    if (!wanted && !content) return 0
+    const size = content?.length ?? rules().data.getUint32(length, true)
+    const place = allocate(size)
+    const { data, bytes } = rules()
+    if (content) bytes.set(content, place)
+    if (sprites) {
+      // The file has width, height and place in the file of each picture. The rules expect
+      // the address of the pixels first
+      for (let entry = place + 8, left = data.getUint32(place + 4, true); left; left--) {
+        const [shape, pixels] = [data.getUint32(entry, true), data.getUint32(entry + 4, true)]
+        data.setUint32(entry, place + pixels, true)
+        data.setUint32(entry + 4, shape, true)
+        entry += 8
+      }
+    }
+    data.setUint32(memory, place, true)
+    if (end) {
+      data.setUint32(end, sprites ? place + 8 : place + size, true)
+      data.setUint32(length, size, true)
+    }
+    return 1
+  }
+  function freeResource(at: number) {
+    const { memory, end } = resource(at)
+    const { data } = rules()
+    release(data.getUint32(memory, true))
+    data.setUint32(memory, 0, true)
+    if (end) data.setUint32(end, 0, true)
+  }
+  function* resources(list: number) {
+    for (; text(list)[0] !== '!'; list = resource(list).next) yield list
+  }
+  /** Memory that the rules have asked for, and what they have given back. */
+  const used = new Map<number, number>()
+  const free = new Map<number, number>()
+  const allocate = (size: number) => {
+    let at = [...free.keys()].find(place => free.get(place)! >= size)
+    const room = at === undefined ? size : free.get(at)!
+    if (at === undefined) at = rules().allocate(size)
+    free.delete(at)
+    used.set(at, room)
+    return at
+  }
+  const release = (at: number) => {
+    if (used.has(at)) free.set(at, used.get(at)!)
+    used.delete(at)
+  }
   const files = new Map<number, { content: Uint8Array; at: number }>()
   let handles = 0
 
@@ -124,29 +174,18 @@ export function library(rules: () => Rules, readFile: ReadFile): Record<string, 
       const content = find(path!)
       return Number(content?.length === 0x44 && content[0] === version)
     },
-    load_resource_list(list) {
-      for (const { path, memory, end, length } of entries(list!)) {
-        const content = find(path)
-        if (!content) return 0
-        let place = places.get(path)
-        if (!place || place.size < content.length) {
-          place = { at: rules().allocate(content.length), size: content.length }
-          places.set(path, place)
-        }
-        rules().bytes.set(content, place.at)
-        const { data } = rules()
-        data.setUint32(memory, place.at, true)
-        data.setUint32(length, content.length, true)
-        if (end) data.setUint32(end, place.at + content.length, true)
-      }
-      return 1
+    load_resource: at => loadResource(at!),
+    load_resource_list: list => {
+      let loaded = 1
+      for (const at of resources(list!)) loaded &= loadResource(at)
+      return loaded
     },
-    free_sprite_array(list) {
-      for (const { memory, end } of entries(list!)) {
-        rules().data.setUint32(memory, 0, true)
-        if (end) rules().data.setUint32(end, 0, true)
-      }
+    free_sprite_2: at => freeResource(at!),
+    free_sprite_array: list => {
+      for (const at of resources(list!)) freeResource(at)
     },
+    malloc_1: size => allocate(size!),
+    free_1: at => release(at!),
     open_file(handle, path) {
       const content = find(path!)
       rules().data.setUint32(handle!, content ? ++handles : NO_FILE, true)
@@ -162,6 +201,7 @@ export function library(rules: () => Rules, readFile: ReadFile): Record<string, 
       if (done) rules().data.setUint32(done, part.length, true)
       return part.length === length ? 0 : NO_FILE
     },
+    get_file_size: handle => files.get(handle!)!.content.length,
     close_handle: handle => (files.delete(handle!), 0),
   }
 }

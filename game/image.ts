@@ -16,3 +16,17 @@ export function readImage(content: Uint8Array): { milliseconds: number; image: I
   }))
   return { milliseconds, image }
 }
+
+/** The other way, for tools/pack.ts. */
+export function writeImage({ milliseconds, image }: { milliseconds: number; image: Image }) {
+  const parts = image.map(({ address, content }) => [address, content.length])
+  const head = new TextEncoder().encode(`${JSON.stringify({ milliseconds, parts })}\n`)
+  const result = new Uint8Array(image.reduce((sum, part) => sum + part.content.length, head.length))
+  result.set(head)
+  let at = head.length
+  for (const { content } of image) {
+    result.set(content, at)
+    at += content.length
+  }
+  return result
+}
