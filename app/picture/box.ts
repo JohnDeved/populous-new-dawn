@@ -1,9 +1,10 @@
 import type { Game } from '../../game/game.ts'
-import { side } from './facet.ts'
+import type { Moment, Screen } from '../parts.ts'
+import { isInPicture, side } from './facet.ts'
 import { BIT, type Ground, MAP } from './ground.ts'
 import type { Sorted } from './sorted.ts'
 import type { Stage } from './stage.ts'
-import { bucketOf, cellOf, REACH, STEP, type View } from './view.ts'
+import { bucketOf, cellOf, REACH, STEP, type View, way } from './view.ts'
 
 /** Light that shows a tile as it is. */
 export const FULL = 32
@@ -41,9 +42,8 @@ const AROUND = [
   [1, 1],
   [1, 0],
 ] as const
-
-/** Shortest way on the round map. */
-const shortest = (way: number) => ((way + 0x8000) & 0xffff) - 0x8000
+/** The first corner of each of the four whole triangles of a cell. */
+const FIRST = [0, 0, 2, 1] as const
 
 /**
  * The box that selects people, while it is dragged (00422fc0): from one point of the map to another
@@ -54,7 +54,7 @@ export class Box {
   private readonly view: View
   private readonly ground: Ground
   private readonly sorted: Sorted
-  /** Is told where the corners are on the screen. */
+  /** Is told where the corners are on the screen, one after the other. */
   private readonly reach: (x: number, y: number, depth: number) => void
 
   /** The start of the box, the camera's turn, and its ends as seen: near, left, far, right. */
@@ -66,6 +66,8 @@ export class Box {
   private points = new Float64Array(3 * 8)
   private cut = new Float64Array(3 * 8)
   private count = 0
+  private isCut = false
+  private picture!: Screen
   /** Its corners on the screen, their depths, and the ends of the box that they lie on, as bits. */
   private readonly screen = new Float64Array(2 * 8)
   private readonly depths = new Float64Array(8)
@@ -79,8 +81,7 @@ export class Box {
     this.reach = reach
   }
 
-  /** `angle` is the camera's. */
-  draw(angle: number): void {
+  draw({ camera, screen }: Moment): void {
     const { game, view, frame } = this
     const { globals, player, rules } = game
     if (globals.pointer_tool !== DRAG) return
@@ -88,15 +89,15 @@ export class Box {
     if (rules.data.getInt32(from, true) === -1 || rules.data.getInt32(from + 4, true) === -1) return
     const at = (i: number) => rules.data.getUint16(from + 2 * i, true)
     const [startX, startY] = [at(0), at(1)]
-    const [wayX, wayY] = [shortest(at(2) - startX), shortest(at(3) - startY)]
+    const [wayX, wayY] = [way(at(2) - startX), way(at(3) - startY)]
     frame.x = startX
     frame.y = startY
-    frame.sin = Math.sin((angle * Math.PI) / 1024)
-    frame.cos = Math.cos((angle * Math.PI) / 1024)
-    const [across, ahead] = [
-      wayX * frame.cos - wayY * frame.sin,
-      wayX * frame.sin + wayY * frame.cos,
-    ]
+    frame.sin = Math.sin((camera.angle * Math.PI) / 1024)
+    frame.cos = Math.cos((camera.angle * Math.PI) / 1024)
+    // As the rules take it when they select: the angle of the diagonal in whole steps
+    const turn = ((this.angleOf(wayX, wayY) - camera.angle) * Math.PI) / 1024
+    const length = Math.floor(Math.hypot(wayX, wayY))
+    const [across, ahead] = [length * Math.sin(turn), length * Math.cos(turn)]
     frame.ends[0] = Math.min(ahead, 0)
     frame.ends[1] = Math.min(across, 0)
     frame.ends[2] = Math.max(ahead, 0)
@@ -104,11 +105,14 @@ export class Box {
     if (Math.abs(across) < 1 || Math.abs(ahead) < 1) return
     this.edged = Math.min(Math.abs(across), Math.abs(ahead)) > NARROW
     this.cornersDone = 0
+    this.picture = screen
 
     let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity]
     for (let i = 0; i < 4; i++) {
-      const u = frame.ends[i & 1 ? 1 : 3]!
-      const v = frame.ends[i & 2 ? 0 : 2]!
+      // Around the box from its start, the way round that the original takes
+      const corner = across * ahead > 0 ? (4 - i) & 3 : i
+      const u = corner === 1 || corner === 2 ? across : 0
+      const v = corner >= 2 ? ahead : 0
       const x = u * frame.cos + v * frame.sin
       const y = v * frame.cos - u * frame.sin
       left = Math.min(left, x)
@@ -134,8 +138,9 @@ export class Box {
           this.corner(1, column, row, (i + 1) & 3)
           this.put(2, column + 0.5, row + 0.5, middle)
           this.count = 3
+          this.isCut = false
           for (let end = 0; end < 4 && this.count; end++) this.clip(end)
-          if (this.count) this.fill()
+          if (this.count) this.fill(this.isCut ? this.first() : FIRST[i]!)
         }
       }
     }
@@ -177,6 +182,7 @@ export class Box {
         kept++
       }
       if (here * next < 0) {
+        this.isCut = true
         const part = here / (here - next)
         for (let k = 0; k < 3; k++) {
           cut[3 * kept + k] = points[a + k]! + (points[b + k]! - points[a + k]!) * part
@@ -190,16 +196,17 @@ export class Box {
     this.cut = points
   }
 
-  /** Paint a part of the box, with light along the ends of the box (00423900). */
-  private fill(): void {
+  /** Paint a part of the box from its point `first`, with light along the ends of the box (00423900). */
+  private fill(first: number): void {
     const { points, count, frame, view, screen, depths, on } = this
     const { x: startX, y: startY, sin, cos, ends } = frame
-    const first = this.first()
     let wet = 0
     for (let i = 0; i < count; i++) {
       const from = 3 * ((i + first) % count)
       const [u, v] = [points[from]!, points[from + 1]!]
-      const [x, y] = [startX + u * cos + v * sin, startY + v * cos - u * sin]
+      // Whole units, as the original has them. The sums may lie a hair too low
+      const x = Math.floor(startX + u * cos + v * sin + 0.01)
+      const y = Math.floor(startY + v * cos - u * sin + 0.01)
       if (!view.locate(x, y, points[from + 2]!)) return
       screen[2 * i] = view.found.x
       screen[2 * i + 1] = view.found.y
@@ -212,15 +219,19 @@ export class Box {
       if (!this.isLand(x, y)) wet |= 1 << i
     }
     for (let i = 1; i < count - 1; i++) {
+      if (!isInPicture(screen, 0, i, i + 1, this.picture, view.shift)) continue
       const deepest = Math.max(depths[0]!, depths[i]!, depths[i + 1]!)
       const nearer = wet & (1 | (3 << i)) ? ON_WATER : 0
       const bucket = Math.max(bucketOf(deepest, BEFORE_GROUND) - nearer, 0)
       const front = this.isFront(0, i, i + 1)
       if (front) this.part(bucket, i)
       if (!this.edged || (!front && bucket > FAR)) continue
-      this.edge(bucket, 0, i)
-      this.edge(bucket, 0, i + 1)
-      this.edge(bucket, i, i + 1)
+      for (let end = 0; end < 4; end++) {
+        const [a, b, c] = [on[0]! >> end, on[i]! >> end, on[i + 1]! >> end]
+        if (a & b & 1) this.edge(bucket, end, 0, i)
+        else if (a & c & 1) this.edge(bucket, end, 0, i + 1)
+        else if (b & c & 1) this.edge(bucket, end, i, i + 1)
+      }
       this.light(bucket, 0)
       this.light(bucket, i)
       this.light(bucket, i + 1)
@@ -228,12 +239,11 @@ export class Box {
   }
 
   /**
-   * The point where a part is cut into triangles from. The original takes the first one around its
+   * The point that all triangles of a cut part share. The original takes the first one around its
    * middle, from the second axis of the map (00424ab0). The triangles have their own depths.
    */
   private first(): number {
     const { points, count, frame } = this
-    if (count === 3) return 0
     let [sumU, sumV] = [0, 0]
     for (let i = 0; i < count; i++) {
       sumU += points[3 * i]! / count
@@ -243,10 +253,15 @@ export class Box {
     for (let i = 0; i < count; i++) {
       const [u, v] = [points[3 * i]! - sumU, points[3 * i + 1]! - sumV]
       const [x, y] = [u * frame.cos + v * frame.sin, v * frame.cos - u * frame.sin]
-      const angle = (Math.atan2(x, y) + 2 * Math.PI) % (2 * Math.PI)
+      const angle = this.angleOf(x, y)
       if (angle < least) [best, least] = [i, angle]
     }
     return best
+  }
+
+  /** Whole steps, 2048 in a circle. */
+  private angleOf(x: number, y: number): number {
+    return Number(BigInt.asUintN(11, BigInt(this.game.rules.call('calc_angle', x, -y))))
   }
 
   private isFront(a: number, b: number, c: number): boolean {
@@ -262,17 +277,13 @@ export class Box {
     sorted.corner(entry, 2, screen[2 * i + 2]!, screen[2 * i + 3]!, 0, 1)
   }
 
-  /** Light along the line between two points, if both lie on the same end of the box. */
-  private edge(bucket: number, a: number, b: number): void {
-    const { screen, on } = this
-    const both = on[a]! & on[b]!
-    for (let end = 0; end < 4; end++) {
-      if (!(both & (1 << end))) continue
-      const [outX, outY] = OUT[end]!
-      const [ax, ay] = [screen[2 * a]!, screen[2 * a + 1]!]
-      const [bx, by] = [screen[2 * b]!, screen[2 * b + 1]!]
-      this.strip(bucket, EDGE, ax, ay, bx, by, bx + outX, by + outY, ax + outX, ay + outY)
-    }
+  /** Light along the line between two points on an end of the box. */
+  private edge(bucket: number, end: number, a: number, b: number): void {
+    const { screen } = this
+    const [outX, outY] = OUT[end]!
+    const [ax, ay] = [screen[2 * a]!, screen[2 * a + 1]!]
+    const [bx, by] = [screen[2 * b]!, screen[2 * b + 1]!]
+    this.strip(bucket, EDGE, ax, ay, bx, by, bx + outX, by + outY, ax + outX, ay + outY)
   }
 
   /** Light around a corner of the box. */

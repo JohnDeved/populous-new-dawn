@@ -114,25 +114,38 @@ class Scene:
                 *struct.unpack('<2H', o.read(address('target_point'), 4))]
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+def chosen(about):
+    """The words of the command, and the files of the scenes in them that show the world."""
+    parser = argparse.ArgumentParser(description=about, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('game', type=Path)
     parser.add_argument('out', type=Path)
     parser.add_argument('names', nargs='*', default=['*'])
     parser.add_argument('--from', type=Path, default='.tools/reference', dest='folder')
     options = parser.parse_args()
     options.out.mkdir(parents=True, exist_ok=True)
-    o = host.Original(options.game)
+    files = []
+    for file in sorted(options.folder.glob('*.memory')):
+        drawn = json.loads(file.with_suffix('.json').read_text())
+        if (any(fnmatch(file.stem, pattern) for pattern in options.names) and drawn['size'] == [WIDTH, HEIGHT]
+                and any(item.get('layer') == 'world' for item in drawn['draws'])):
+            files.append(file)
+    return options, files
+
+
+def original(game):
+    """The program, painting nothing."""
+    o = host.Original(game)
     for name, bytes_ in PAINTERS.items():
         o.write(FUNCTION[name], b'\xc2' + struct.pack('<H', bytes_))
+    return o
+
+
+def main():
+    options, files = chosen(__doc__)
+    o = original(options.game)
     o.write(MARK_ON_GLOBE, b'\xc2\4\0')
-    for file in sorted(options.folder.glob('*.memory')):
+    for file in files:
         name, began = file.stem, time.time()
-        drawn = json.loads(file.with_suffix('.json').read_text())
-        if not any(fnmatch(name, pattern) for pattern in options.names) or drawn['size'] != [WIDTH, HEIGHT]:
-            continue
-        if not any(item.get('layer') == 'world' for item in drawn['draws']):
-            continue
         scene = Scene(o, file)
         found = [scene.pointed(*place) for place in [*scene.places(random.Random(name))]]
         (options.out / f'{name}.json').write_text(json.dumps(found))

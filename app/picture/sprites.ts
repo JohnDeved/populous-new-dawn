@@ -20,8 +20,6 @@ const [NORMAL, NEVER] = [-16, 16]
 const SCALED = 0x380
 /** Size steps to a pixel, if we do not have to round like the original. */
 const FINE = 64
-/** `View` moves exact pictures by this, but not the original its sprites. */
-const EXACT_SHIFT = 0.5
 const [SHAMAN, ANGLE_OF_VIEW] = [7, 0x380]
 
 /** `object.render_flags` */
@@ -38,7 +36,7 @@ const [MIRRORED, SHADOW] = [1, 4]
 const [ARROW, BLOODLUST_LIGHT, SHIMMER_LIGHT, HYPNOTISE_LIGHT] = [53, 1478, 1489, 1553]
 
 /** Group numbers: their middle, their height, and how far apart they stand. */
-const DIGIT = { middle: 3, height: 15, next: 11 }
+const DIGIT = { middle: 4, height: 15, next: 11 }
 
 /** What is needed to list the sprites, without a graphics card. */
 export type Painted = Pick<Stage, 'game' | 'banks' | 'view' | 'exact' | 'things' | 'sorted'>
@@ -102,10 +100,10 @@ export class Sprites {
     }
   }
 
-  /** Sprites stand on whole pixels: the screen's, or the original's in exact pictures. */
+  /** Sprites stand on whole pixels: the screen's, or in exact pictures the original's, not moved. */
   private snap(place: number, start: number, scale: number): number {
     return this.exact
-      ? start + Math.trunc(place - EXACT_SHIFT - start)
+      ? start + Math.trunc(place - this.view.shift - start)
       : Math.round(place * scale) / scale
   }
 

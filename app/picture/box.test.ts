@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isBuilt, readProgram } from '../../game/built.ts'
 import { Game } from '../../game/game.ts'
+import type { Moment } from '../parts.ts'
 import { Box } from './box.ts'
 import type { Ground } from './ground.ts'
 import type { Sorted } from './sorted.ts'
@@ -10,6 +11,7 @@ import type { View } from './view.ts'
 
 /** A view straight down on a flat world: a unit of the map is one of the screen. */
 class Plan {
+  readonly shift = 0
   readonly found = { x: 0, y: 0, depth: 0, size: 1 }
   locate(x: number, y: number): boolean {
     Object.assign(this.found, { x, y: -y })
@@ -22,6 +24,9 @@ const [FROM, TO] = [
   { x: 67300, y: -1700 },
 ]
 const FILL = 15
+const WIDE = { panel: -Infinity, width: Infinity, height: Infinity }
+/** The original's table of angles: 2048 in a circle, for 256 steps from 0 to 1. It is not in the build. */
+const ANGLES = 0x5861b4
 
 test(
   'the box covers its whole place once, however the camera is turned',
@@ -30,6 +35,9 @@ test(
     const game = new Game(readProgram())
     game.globals.pointer_tool = 9
     const { data } = game.rules
+    for (let i = 0; i <= 256; i++) {
+      data.setUint16(ANGLES + 2 * i, Math.round((Math.atan(i / 256) * 1024) / Math.PI), true)
+    }
     const ends = [FROM.x, FROM.y, TO.x, TO.y]
     ends.forEach((end, i) =>
       data.setUint16(game.player.address + 0x8b3 + 2 * i, end & 0xffff, true)
@@ -61,13 +69,14 @@ test(
       } as unknown as Ground
       const places: number[] = []
       const stage = { game, view: new Plan() as unknown as View, ground, sorted }
-      new Box(stage, x => places.push(x)).draw(angle)
+      new Box(stage, x => places.push(x)).draw({ camera: { angle }, screen: WIDE } as Moment)
       const turn = (angle * Math.PI) / 1024
       const [x, y] = [TO.x - FROM.x, TO.y - FROM.y]
+      // Whole steps of its angle move its far end a little
       const across = x * Math.cos(turn) - y * Math.sin(turn)
       const ahead = x * Math.sin(turn) + y * Math.cos(turn)
       assert.equal(places.length, 4)
-      assert.ok(Math.abs(area - Math.abs(across * ahead)) < 1, `${area} at ${angle}`)
+      assert.ok(Math.abs(area / Math.abs(across * ahead) - 1) < 0.01, `${area} at ${angle}`)
     }
   }
 )
