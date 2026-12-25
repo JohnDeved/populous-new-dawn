@@ -9,7 +9,6 @@ byte approach_timber(T_person *person)
 
 {
   ushort *puVar1;
-  ushort extraout_AX;
   ushort uVar2;
   undefined4 in_EAX;
   undefined2 uVar6;
@@ -37,8 +36,7 @@ byte approach_timber(T_person *person)
     if (0x7fff < uVar3) {
       uVar3 = uVar3 - 0x10000;
     }
-    calc_angle(uVar8,-uVar3);
-    uVar2 = extraout_AX & 0x7ff;
+    uVar2 = calc_angle(uVar8,-uVar3) & 0x7ff;
     if ((person->flags2 & 0x80) != 0) {
       person->turn_x = uVar2;
     }
