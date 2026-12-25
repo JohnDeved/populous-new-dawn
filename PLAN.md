@@ -81,10 +81,10 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 ### 3. Clean C++ for Mission 1
 
 - **Automatic check:** `pnpm run check` also compiles the C++ and compares it with recorded results of the original, without needing the game.
-- **First trial: yes, the converted C runs.** 1,334 of the 1,450 rule functions compiled after an automatic conversion. 255 of them, all that Mission 1 used and that passed alone, then played 1,000 turns together exactly like the original. So the whole game can run early on converted C and be cleaned file by file while it stays playable.
+- **The converted C runs.** All 1,450 rule functions compile. With all of them swapped in at once, every mission plays at least 200 turns without input exactly like the original, and Mission 1 plays 1,000. So the whole game can run early on converted C and be cleaned file by file while it stays playable.
 - **Converted C** lives in `original/raw/`, one function per file. A file is deleted when its clean version is proven. Every function of the rules stays, also the ones the finished game never uses: the owner may want to bring them back (`original/docs/unused.md`).
-- **Tools:** `original/build.py` compiles everything. `judge/swap.py` puts any selection into the running original and compares every turn.
-- **First goal:** all functions compile, and all of them together leave every mission unchanged.
+- **Tools:** `original/build.py` compiles everything. `judge/swap.py` plays the original and our version side by side, with random orders if wanted, and finds the function behind a difference. `judge/calls.py` compares single calls and shows how much of a function ran.
+- **First goal:** long games with random orders match in all missions, and every function that no game reaches is compared by direct calls.
 - **Records first:** objects, people, buildings, tribes, orders, land. One header per topic, with checked sizes and offsets.
 - **Then the functions,** system by system. 1,000 turns of Mission 1 without input use 325 of the 1,450 rule functions. Player orders, building, spells and a full win add more, so recordings for those come first.
 - One file per topic, for example `original/people/orders.cpp`. Each function keeps its original address in a comment.
