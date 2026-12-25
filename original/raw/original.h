@@ -7257,6 +7257,7 @@ undefined4 read_level_info(undefined4 param_1,undefined4 param_2,uint *param_3,u
 void clear_orders(void);
 void link_level_triggers(void);
 void open_star_map_menu(void);
+void close_star_map_menu(void);
 void set_level_shamanless(char param_1);
 void load_objective_table(void);
 void init_level_from_campaign(int param_1);
@@ -8928,6 +8929,8 @@ extern T_help_text help_page;
 extern T_help_text help_contents;
 extern T_help_history help_history;
 extern int32_t help_page_changed;
+extern wchar_t *help_text_shown;
+void update_help_text(void);
 extern int32_t help_contents_changed;
 extern int32_t key_layout;
 extern T_key_character *key_layouts[22];

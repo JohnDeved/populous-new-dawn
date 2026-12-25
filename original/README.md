@@ -11,7 +11,7 @@
     python judge/input.py .tools/game --mission 5 --ticks 300 --seed 1
     python judge/picture.py .tools/game --out help.png --do "mission 1; intro; key f1; frames 3"
 
-The first command compiles everything for the emulator, the second for the browser (see [game](../game/README.md)). `calls.py` repeats real calls of single functions in the original and in ours, and shows how much of each function ran. `swap.py` puts all functions into the running original, plays both games side by side with random orders, and traces a difference to the function that causes it. `browser.py` does the same with the rules in WebAssembly. `input.py` plays random keys, clicks, drags, buttons and menus in both, and compares the interface too, picture by picture. `picture.py` lets the original draw any situation and lists every sprite, text and triangle batch; `--all FOLDER` makes the reference pictures for the interface.
+The first command compiles everything for the emulator, the second for the browser (see [game](../game/README.md)). `calls.py` repeats real calls of single functions in the original and in ours, and shows how much of each function ran. `swap.py` puts all functions into the running original, plays both games side by side with random orders, and traces a difference to the function that causes it. `browser.py` does the same with the rules in WebAssembly. `input.py` plays random keys, clicks, drags, buttons and menus in both, and compares the interface too, picture by picture. `--opening` starts with the tour of the mission. `picture.py` lets the original draw any situation and lists every sprite, text and triangle batch; `--all FOLDER` makes the reference pictures for the interface.
 
 ## Where the two may differ
 

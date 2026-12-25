@@ -1,7 +1,7 @@
 // Menus. Rows and what they do come from tables of the original. The interface draws them and says
 // which row the pointer is on. Not here: lists of saved games and levels, and lines to type into
 #pragma once
-#include "../original.h"
+#include "common.h"
 
 enum { PAGE = 1, OPENS_MENU = 4, BUTTON = 5, VALUE_BUTTON = 8, CHOICE = 10, ON_OFF = 11, SLIDER = 13 };  // menu_row.kind
 enum { ABSENT = 1, NOT_CHOSEN = 2, GREY = 0x10, HELD = 0x10 };                       // menu_item.flags
@@ -9,8 +9,6 @@ enum { LEFT_DOWN = 1, DOUBLE = 2, RIGHT_DOWN = 4, MOVES = 0x10, MOUSE_MODE = 0x2
 enum { ENTER = 1, NEXT, PREVIOUS };                                                  // menu_key_pressed
 enum { OPTIONS_MENU = 13, PAUSE_MENU = 16, STAR_MAP_MENU = 21 };
 enum { MENU_OPEN = 0x80000000 };  // level_flags_1
-
-#define SMALL static inline __attribute__((always_inline))
 
 #define EACH_ROW(row, number) \
   for (T_menu_row *row = menus[number].rows; row < &menus[number].rows[menus[number].row_count]; row++)

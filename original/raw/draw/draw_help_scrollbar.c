@@ -5,6 +5,7 @@
    handle here, which happens outside */
 void draw_help_scrollbar(void)
 {
+  if (!help_scroll_end) return;
   if (!keys_down[0xf0] || keys_up[0xf0]) help_drag_y = 0;
   if (!help_drag_y) return;
   help_scroll += (int)screen_coord_3_y - help_drag_y;

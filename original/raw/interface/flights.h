@@ -1,11 +1,9 @@
 // Pictures that fly to the control panel. The rules wait for them: when one arrives, its reward
 // is given. All places are pixels of the original's screen. Drawing happens outside
 #pragma once
-#include "../original.h"
+#include "common.h"
 
 enum { PAUSED = 2, NETWORK = 8 };  // session_flags
-
-#define SMALL static inline __attribute__((always_inline))
 
 #define PLAN(flight, ...)                                         \
   do {                                                            \
@@ -70,7 +68,7 @@ SMALL void show_arrival(const int16_t *place, int life)
 // The object that waits to give its reward
 SMALL T_object *waiting_reward(uint16_t id)
 {
-  T_object *object = id ? object_by_id[id] : 0;
-  return object && !(object->flags2 & 1) && object->class == 6 && object->model == 2 ? object : 0;
+  T_object *object = living(id);
+  return object && object->class == 6 && object->model == 2 ? object : 0;
 }
 #define REWARD_TIMER(object) PART(*(object), 0x7a, 2)
