@@ -123,11 +123,14 @@ async function photograph(browser: Browser, address: string, mustStand: boolean)
 const program = readProgram()
 /** The view preset in use. */
 const VIEW = 0x88f004
-/** Row of the horizon, or 0 in the world view, where all is land. */
-function horizonOf(scene: string): number {
+/** The original's picture, and its row of the horizon: 0 in the world view, where all is land. */
+function readScene(scene: string) {
+  const file = `${values.from}/${scene}`
+  const theirs = readPng(readFileSync(`${file}.world.png`))
   const game = new Game(program)
-  game.restore(readImage(gunzipSync(readFileSync(`${values.from}/${scene}.memory`))).image)
-  return game.globals.draw_mode === 0 ? game.view('vconfig_struct', VIEW).horizon_row : 0
+  game.restore(readImage(gunzipSync(readFileSync(`${file}.memory`))).image)
+  const nearGround = game.globals.draw_mode === 0
+  return { theirs, horizon: nearGround ? game.view('vconfig_struct', VIEW).horizon_row : 0 }
 }
 
 const scenes = scenesIn(values.from, '.world.png', positionals)
@@ -158,12 +161,18 @@ const report = (wrong: boolean, text: string) => {
 
 console.log('Average difference of 255, and share of pixels off by more than 32')
 for (const scene of scenes) {
-  const theirs = readPng(readFileSync(`${values.from}/${scene}.world.png`))
+  let original: ReturnType<typeof readScene>
+  try {
+    original = readScene(scene)
+  } catch (error) {
+    report(true, `${scene}: ${(error as Error).message}`)
+    continue
+  }
+  const { theirs, horizon } = original
   if (theirs.width !== WIDTH) {
     skipped.push(scene)
     continue
   }
-  const horizon = horizonOf(scene)
   const edge = Math.max(horizon - EDGE, 0)
   const areas = { land: [horizon, HEIGHT], edge: [edge, horizon], sky: [0, edge] } as const
   for (const options of values.look) {
@@ -177,10 +186,10 @@ for (const scene of scenes) {
         backend,
       ].join('.')
       const address = `${root}?scene=${scene}&${look}${backend === 'webgl' ? '&webgl' : ''}`
-      compared++
       try {
         const ours = await photograph(browser, address, exact)
         pictures.push(ours)
+        compared++
         writeFileSync(`${OUT}/${name}.png`, writePng(sideBySide(ours, theirs)))
         let wrong = false
         const parts = Object.entries(areas).map(([area, [top, bottom]]) => {
@@ -204,5 +213,5 @@ for (const scene of scenes) {
 await browser.close()
 await server?.close()
 if (skipped.length) console.log(`Skipped, not ${WIDTH} x ${HEIGHT}: ${skipped.join(' ')}`)
-console.log(`${compared} pictures compared, ${bad} BAD`)
+console.log(`${compared} pictures compared, BAD ${bad} times`)
 process.exitCode = bad || !compared ? 1 : 0
