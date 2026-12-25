@@ -4,6 +4,8 @@
     python judge/picture.py .tools/game --all pictures
     python judge/picture.py .tools/game --all pictures --only box menu
 
+`--all` takes the pictures listed in scenes.txt.
+
 The program runs its own main loop in the emulator, with a pretend graphics card
 (display.py), keyboard and mouse. Every step is a method of `Picture`:
 
@@ -15,7 +17,10 @@ The program runs its own main loop in the emulator, with a pretend graphics card
     point X Y, pointer 0  move the mouse pointer, or hide it
     click X Y [right]     also `press NAME`, `release NAME`, `key NAME`, `key shift+1`
     look X Y [ANGLE]      place the camera. `key =` and `key -` change the view
-    goto KIND MODEL [N]   place the camera at an own person, building or vehicle
+    detail 16             coarse land, as on a slow computer of its time
+    goto KIND MODEL [N] [ANGLE] [TRIBE]   place the camera at a thing
+    cast SPELL [X Y]      cast a spell at the middle of the picture, or cells beside it
+    wait KIND MODEL       play until there is such a thing, for example an effect
     order KIND A B        give an order, as in judge/original.py
     set NAME VALUE        change a value, such as game_state.tribes[0].mana
     call NAME ...         call a function of the game
@@ -35,6 +40,8 @@ is the world or the small map. Missing too: colour white, opacity 1, blend off.
 `repeat` says how often a picture fits, `shape_only` that only its outline counts,
 `clip` the left, top, right and bottom end of what may be seen, `palette` a colour
 number, blend `shade` darkens what is below.
+
+A running mission also gives a .world.png: the same picture without the interface.
 
 Behind them goes a .memory: what the game's memory held when this drawing began. Our own
 drawing starts from it (judge/lists.ts), so a difference is never the game's. It is packed
@@ -80,7 +87,12 @@ EVENTS, POINTER = 0xD05940, 0xD0597C  # what those threads fill
 SOFTWARE_DRAWING = 0x5DA078  # drawing into memory instead of Direct3D
 SHIFTS = address('vertex_shift_x'), address('vertex_shift_y')
 TURN = address('game_state') + offset('game_state', 'turn')
-OBJECT_CLASSES = 'none person building creature vehicle scenery'.split()
+OBJECT_CLASSES = 'none person building creature vehicle scenery special effect shot plan helper spell debris'.split()
+# Everything that is not the world: panel, messages, tooltips, pointer, info panels.
+INTERFACE = '''step_reward_flights draw_message_tabs draw_hud draw_tooltip draw_pointer_cursor draw_status_text
+    draw_statistics render_some_text_5 render_some_text_4 mld_turn draw_countdown render_resync_text
+    some_text_rendering_2 render_per_tribe_text draw_info_panel'''.split()
+CHANGE_DETAIL = 0x4C5280  # what the option "Landscape Detail" calls
 LAND = 'draw_land', 'draw_sky'  # not needed to play turns
 KEYS = {name: code for code, name in enumerate(
     'none esc 1 2 3 4 5 6 7 8 9 0 - = backspace tab q w e r t y u i o p [ ] enter ctrl a s d f g h j k l ; \' ` '
@@ -127,7 +139,12 @@ class Picture:
             tables = struct.unpack('<3I', self.o.read(cpu.reg_read(UC_X86_REG_EAX), 12))
             mixed = [self.o.u8(mixed + 256 * (i | 15)) for i in range(256)]
             self.display.number_colours(self.o.read(palette, 1024), *tables, mixed=mixed)
-        for at, hook in (FUNCTION['copy_palette_2'], at_entry), (0x42FE6C, simple_table), (0x476906, sprite_tables):
+        def sky(cpu, *_):
+            source, rounded = struct.unpack('<2I', self.o.read(cpu.reg_read(UC_X86_REG_ESP) + 4, 8))
+            if self.o.u32(source + 32) >= 24:
+                self.display.keep_colours(source, rounded)
+        for at, hook in ((FUNCTION['copy_palette_2'], at_entry), (0x42FE6C, simple_table), (0x476906, sprite_tables),
+                         (0x4306C4, sky)):
             self.o.cpu.hook_add(UC_HOOK_CODE, hook, begin=at, end=at)
 
     def answer(self, function, value, pop=0, when=lambda: True):
@@ -248,22 +265,46 @@ class Picture:
             elif locked & 0xC0 and not box:
                 self.key('space')
 
+    def detail(self, pixels):
+        """Land with 16 or 32 pixels per cell. The game takes 32 when it starts on a fast computer."""
+        self.o.set_u32((row := self.o.allocate(64)) + 0x28, pixels == 32)
+        self.o.call(CHANGE_DETAIL, row)
+
     def look(self, x, y, angle=0):
         """Put the camera at a map place (0 to 65535), facing an angle (0 to 2047)."""
         self.o.write(place := self.o.allocate(4), struct.pack('<2H', x, y))
         self.call('request_camera_focus', place, angle, 1)
 
-    def goto(self, kind, model, number=1, angle=0):
-        """Look at an own person, building or vehicle, or at scenery, by its model and which one of them.
-        It then stands at 370, 250 of a 640 x 480 picture."""
+    def objects(self, kind, model, tribe=None):
+        """Addresses of all objects of a class and model."""
         wanted = OBJECT_CLASSES.index(kind), model
         for at in struct.unpack('<2000I', self.o.read(address('object_by_id'), 8000)):
-            if at and (self.o.u8(at + 0x2A), self.o.u8(at + 0x2B)) == wanted and (
-                    kind == 'scenery' or self.o.u8(at + 0x2F) == 0):
-                number -= 1
-                if not number:
-                    return self.look(*struct.unpack('<2H', self.o.read(at + 0x3D, 4)), angle)
-        raise SystemExit(f'there is no such {kind}')
+            if at and (self.o.u8(at + 0x2A), self.o.u8(at + 0x2B)) == wanted and tribe in (None, self.o.u8(at + 0x2F)):
+                yield at
+
+    def goto(self, kind, model, number=1, angle=0, tribe=0):
+        """Look at an own person, building or vehicle, or at anything else, by its model and which one of them.
+        It then stands at 370, 250 of a 640 x 480 picture."""
+        found = list(self.objects(kind, model, tribe if kind in ('person', 'building', 'vehicle') else None))
+        if len(found) < number:
+            raise SystemExit(f'there are only {len(found)} of {kind} {model}')
+        self.look(*struct.unpack('<2H', self.o.read(found[number - 1] + 0x3D, 4)), angle)
+
+    def wait(self, kind, model, limit=300):
+        """Play turns until there is such an object, for example the effect of a spell."""
+        while not any(self.objects(kind, model)):
+            if not (limit := limit - 1):
+                raise SystemExit(f'no {kind} {model} came')
+            self.turns(1)
+
+    def cast(self, spell, x=0, y=0):
+        """Cast a spell at the middle of the picture, or some cells beside it. The Shaman gets a shot for it."""
+        tribe = address('game_state') + offset('game_state', 'tribes')
+        self.o.set_u8(locate(f'game_state.profiles[0].spell_stock[{spell}]')[0], 1)
+        cell_x, cell_y, place_x, place_y = (self.o.u16(tribe + offset('tribe', name)) for name in (
+            'camera_x', 'camera_y') * 2)
+        place = (place_x + 512 * x & 0xFFFF) | (place_y + 512 * y & 0xFFFF) << 16
+        self.order(0x51, spell << 27 | cell_y >> 8 << 8 | cell_x >> 8, place)
 
     def order(self, kind, a=0, b=0):
         """Give an order through the game's own queue, as judge/original.py does."""
@@ -283,6 +324,8 @@ class Picture:
     def save(self, path):
         path = Path(path)
         running = self.o.u8(address('interface_state')) == 2
+        if running:
+            copy(lambda: self.save_world(path.with_suffix('.world.png')))
         remember = lambda *_: path.with_suffix('.memory').write_bytes(self.memory())
         watch = self.o.cpu.hook_add(UC_HOOK_CODE, remember, begin=DRAW, end=DRAW) if running else remember()
         self.display.recording = True
@@ -292,6 +335,16 @@ class Picture:
             self.o.cpu.hook_del(watch)
         Image.fromarray(self.display.shown).save(path)
         path.with_suffix('.json').write_text(self.describe(items))
+
+    def save_world(self, path):
+        """The same picture without the interface, and with every land tile finished."""
+        for name in INTERFACE:
+            self.answer(FUNCTION[name], 0)
+        self.o.cpu.ctl_flush_tb()
+        self.o.set_u32(address('rebuild_all_near_tiles'), 1)
+        self.display.pointer, self.display.recording = False, True
+        self.frame()
+        Image.fromarray(self.display.shown).save(path)
 
     def memory(self):
         """All pages with something in them, joined where they touch."""
@@ -566,109 +619,10 @@ def shade(argb):
     return dict(colour=f'#{argb & 0xFFFFFF:06x}', opacity=round((argb >> 24) / 255, 3))
 
 
-# name | starts from | steps | what it shows. Without the last it is only a start for others.
-SCENES = """
-title | | frames 4 | Title page with the legal text, before the main menu
-menu | | menu |
-main-menu | menu | point 320 212; frames 3 | Main menu, pointer on Load Game
-new-game-question | menu | click 320 152; point 330 350; frames 3 | Question before the first game, pointer on Yes
-load-empty | menu | menu 3; point 560 440; frames 3 | Load page without saved games
-options-game | menu | menu 13; point 560 300; frames 3 | Options, page Game
-options-sound | options-game | click 320 434; point 320 217; frames 3 | Options, page Sound, pointer on a slider
-options-graphics | options-game | click 440 434; point 560 300; frames 3 | Options, page Graphics
-level-list | menu | menu 15; point 200 255; frames 3 | List of single levels, pointer on a row
-multiplayer | menu | menu 4; point 560 300; frames 3 | Multiplayer page without services
-quit-question | menu | menu 1; point 320 204; frames 3 | Quit question, pointer on Yes
-credits | menu | call set_interface_state_2_3 12; frames 100 | Credits, scrolling
-star-map | menu | call start_campaign; frames 400; point 500 300; frames 2 | Star map of a new campaign, camera has arrived
-star-map-tooltip | star-map | point 41 448; frames 30 | Star map, pointer on the first world, tooltip
-star-map-menu | star-map | key esc; frames 25; point 320 180; frames 3 | Menu over the star map
-star-map-launch | star-map | click 598 448; frames 28 | Start pressed, the camera flies to the world
-star-map-won | menu | call start_campaign; frames 3; set campaign_record[96] 5; set campaign_record[260] 5; set campaign_record[424] 5; set campaign_record[588] 4; frames 5; key right; frames 400 | Star map, three worlds won, the fourth open
-world-start | | mission 1; set tooltip_delay 2; frames 3 | First picture of mission 1: globe, panel, note about the flight
-globe-morph | world-start | turns 5; key space; frames 2 | The globe has rolled out flat
-globe-lands | globe-morph | frames 14 | The view tilts down to the ground
-tab-falls | globe-lands | until message_count 1; frames 5 | A new message tab falls down the left edge
-box-opens | tab-falls | until message_box_state 3; frames 1 | Message box grows out of its tab
-box | box-opens | until message_box_state 2; frames 2 | Message box, button OK
-box-button | box | point 232 148; frames 3 | Message box, pointer on OK
-m1 | | mission 1; set tooltip_delay 2; intro; point 600 100; frames 3 | Mission 1 after its opening
-tooltip-tree | m1 | point 480 340; frames 8 | Tree: tooltip and info panel with its wood
-panel-hut | m1 | click 345 380 right; frames 8 | Hut: tooltip and info panel
-panel-brave | m1 | click 420 214 right; frames 8 | Brave: tooltip and info panel
-panel-shaman | m1 | click 387 214 right; frames 8 | Shaman: tooltip and info panel
-tooltip-ground | m1 | point 300 240; frames 8 | Ground with a name: reincarnation site
-hud-building-tooltip | m1 | key insert; point 16 230; frames 8 | Panel Buildings, pointer on Hut, tooltip
-hud-building-held | hud-building-tooltip | press mouse_left; frames 2 | Hut button held down
-build-preview | hud-building-tooltip | key mouse_left 2; point 140 330; frames 5 | Hut in hand over free ground
-build-blocked | build-preview | point 180 300; frames 5 | Hut in hand over a place that does not allow it
-build-plan | build-preview | key mouse_left 2; frames 2; key mouse_right 2; point 130 325; frames 10 | Placed plan with tooltip and info panel
-build-site | build-plan | point 600 100; turns 428; goto building 1 1; frames 1; point 376 206; frames 6 | Building under construction with its info panel
-spell-tooltip | m1 | point 48 455; frames 8 | Pointer on the Blast button, tooltip, spell range on the ground
-spell-cursor | spell-tooltip | key mouse_left 2; point 300 300; frames 3 | Blast in hand
-select-one | m1 | click 420 214; frames 4 | One brave selected, pointer still on him
-order-cursor | select-one | point 480 270; frames 5 | Pointer for an order with the number of people
-order-hut | select-one | point 345 380; frames 8 | Pointer on a hut with people selected
-order-planned | order-cursor | press ctrl; frames 2; key mouse_left 2; point 300 300; frames 5 | A planned order: pointer counts it
-select-box | m1 | point 250 290; frames 2; press mouse_left; frames 2; point 330 250; frames 2; point 480 190; frames 3 | Selection box while it is dragged
-select-all | select-box | release mouse_left; frames 8 | People selected by the box
-group-number | select-all | key shift+1; frames 3; key 1; call process_cmd 0xB7 0 0; frames 3 | Group 1 stored and picked. The small numbers over the people show only with a cheat key
-worship | select-all | goto scenery 9 2; point 370 200; frames 4; key mouse_left 2; frames 5; turns 250; frames 3 | Stone Head at work: info panel, order pointer
-reward | worship | turns 250; frames 2 | Reward of the Stone Head grows on the screen
-reward-lands | reward | frames 16 | The reward flies to its button
-panel-stone-head | m1 | goto scenery 9; point 370 200; frames 8 | Stone Head: tooltip and info panel
-follow-shaman | m1 | click 47 130 right; frames 30 | Camera after a right click on the portrait
-view-near | m1 | key =; frames 40 | View preset near
-view-high | m1 | key -; frames 40 | View preset high
-encyclopaedia | m1 | key f1; frames 3 | Encyclopaedia, start page
-encyclopaedia-topic | encyclopaedia | click 175 128; frames 4; click 406 98; frames 4 | Encyclopaedia, a building page with its picture
-encyclopaedia-scrolled | encyclopaedia-topic | point 613 193; frames 2; press mouse_left; frames 12 | Encyclopaedia, text scrolled, lower arrow held
-help-pointer | m1 | click 69 119; point 345 380; frames 5 | Pointer that asks for help
-statistics | m1 | key s; frames 3 | Statistics during a mission
-paused | m1 | key p; frames 3 | Paused
-game-menu | m1 | key esc; frames 30; point 320 180; frames 3 | Menu over the game
-game-menu-options | game-menu | click 320 263; point 560 330; frames 3 | Options over the game
-game-menu-save | game-menu | click 320 233; frames 5 | Save page
-game-menu-restart | game-menu | click 320 293; frames 5 | Question before a restart
-game-menu-quit | game-menu | click 320 323; frames 5 | Question before leaving the game
-save-name | game-menu-save | click 200 173; frames 4; key a; key b; key c; frames 3 | Name of a saved game is typed
-quick-save-question | m1 | key f9; frames 9 | Question before a quick save
-quick-saved | quick-save-question | key y; frames 6 | Note after a quick save
-won | m1 | set game_state.tribes[0].flags 0x40000; turns 40; until draw_mode 0; frames 50 | Mission won: the camera has arrived. The note at the bottom blinks
-won-statistics | won | key space; frames 8 | Result with statistics
-lost-statistics | m1 | set game_state.tribes[0].flags 0x20000; turns 60; key space; frames 8 | Result of a lost mission
-m10 | | mission 10; set tooltip_delay 2; intro; point 600 100; frames 3 | Mission 10: tribe with several classes, warm sky, objective tab
-tab-tooltip | m10 | point 115 466; frames 8 | Tooltip of a message tab
-objective-box | m10 | click 115 466; until message_box_state 2; frames 2 | Objective, longer box with its buttons
-box-save | m10 | set messages[0].flags 0x120011; until message_box_state 2; frames 2 | Box with OK, Save and Menu, as at the end of the tutorial
-all-tabs | m10 | call add_message 1; call add_message 3; call add_message 4; call add_message 5; call add_message 6; call add_message 7; call add_message 8; call add_message 9; frames 120 | Every kind of message tab in one pile
-hud-buildings | m10 | key insert; frames 3 | Panel Buildings with most buttons
-hud-followers | m10 | key pageup; frames 3 | Panel Followers
-hud-followers-tooltip | hud-followers | point 24 260; frames 8 | Panel Followers, tooltip of a cell
-hud-spells-all | m10 | set game_state.profiles[0].spells -1; set game_state.profiles[0].spell_stock[3] 2; set game_state.profiles[0].spell_stock[4] 0x20; set game_state.profiles[0].spell_stock[5] 0x11; click 80 410 right; point 600 100; frames 3 | Every spell known, with shots and gifts, one paused
-panel-temple | m10 | goto building 5; click 370 200 right; frames 12 | Temple: info panel
-panel-firewarriors | m10 | goto building 8; click 370 200 right; frames 12 | Firewarrior training hut: info panel
-panel-tower | m10 | goto building 4; click 370 200 right; frames 12 | Tower: info panel
-panel-boat-hut | m10 | goto building 13; click 370 200 right; frames 12 | Boat hut: info panel
-panel-boat | m10 | goto vehicle 1; click 372 245 right; frames 12 | Boat: info panel with free places
-m15 | | mission 15; set tooltip_delay 2; intro; frames 2 | Mission 15: countdown, Vault, dark sky
-followers-picked | m15 | key pageup; frames 3; point 24 262; frames 2; press shift; frames 2; key mouse_left 2; release shift; frames 3 | All idle braves picked in the panel Followers
-order-train | followers-picked | goto building 7; point 340 235; frames 8 | Pointer on the Warrior training hut with people selected
-training | order-train | key mouse_left 2; frames 3; point 200 400; turns 100; frames 3 | Hut that trains: its info panel opens by itself
-world-view | m10 | key enter; frames 60 | World view of a settled world
-fog | | mission 9; intro; point 600 100; frames 3 | Mission with fog of war: see the small map
-three-enemies | | mission 16; intro; point 600 100; frames 3 | Three enemy tribes, desert
-night | | mission 20; intro; point 600 100; frames 3 | Dark land
-size-800 | | size 800 600; mission 10; intro; frames 3 | 800 x 600
-size-1024 | | size 1024 768; mission 10; intro; frames 3 | 1024 x 768
-size-1280 | | size 1280 1024; mission 10; intro; frames 3 | 1280 x 1024
-size-1600 | | size 1600 1200; mission 10; intro; frames 3 | 1600 x 1200, the largest size of the original
-size-1024-box | size-1024 | click 185 748; until message_box_state 2; frames 2 | Message box at 1024 x 768
-"""
-
-
+@cache
 def scenes():
-    rows = [[part.strip() for part in line.split('|')] for line in SCENES.strip().splitlines()]
+    lines = Path(__file__).with_name('scenes.txt').read_text().splitlines()
+    rows = [[part.strip() for part in line.split('|')] for line in lines if line and line[0] != '#']
     return {name: (start, steps, text) for name, start, steps, text in rows}
 
 
@@ -677,24 +631,26 @@ def all_steps(name):
     return f'{all_steps(start)}; {steps}' if start else steps
 
 
+def copy(work):
+    """Do something in a copy of this process, so that nothing here changes."""
+    if os.fork():
+        os.wait()
+        return
+    try:
+        work()
+    except (Exception, SystemExit) as error:
+        print(f'failed: {error!r}', flush=True)
+    os._exit(0)
+
+
 def make_all(picture, folder, only):
     """Take every picture of the list. A scene goes on in a copy of the process that made its start, and a
     picture is taken in yet another copy, so the steps in the index give exactly the same picture."""
     table = scenes()
-    wanted = {name for name in table if not only or any(name.startswith(start) for start in only)}
+    wanted = {name for name in table if not only or any(name== start for start in only)}
     for name in list(wanted):
         while name := table[name][0]:
             wanted.add(name)
-
-    def copy(work):
-        if os.fork():
-            os.wait()
-            return
-        try:
-            work()
-        except (Exception, SystemExit) as error:
-            print(f'failed: {error!r}', flush=True)
-        os._exit(0)
 
     def go_on(name, steps, text):
         picture.do(steps)
