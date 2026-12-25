@@ -95,7 +95,7 @@ What ends a flight: moving by key or edge, and the middle button, both pan and t
 
 `set_follow_camera_mode` 00419a60, `start_portrait_follow` 00419a20, `step_follow_camera` 00419a90. The followed person is the **portrait person**, normally the one selected or inspected last.
 
-- **Place:** more than 2,048 units away: 2,048 per tick straight toward him. Nearer: at most 192 per tick (times game speed + 1). Below 64: exactly on him, as he is drawn between two turns. A walking person is therefore simply the centre. In the original he is, but both move unevenly: it counts pictures since the last turn, 3 or 4 of them, so a brave who walks 83 units per turn makes steps of 9 to 34 per tick (run). We draw people evenly, so while the C has the camera on him we put it on the person as we draw him. That is decided once per tick: the C is on him if it is no further from his place than his last step. The way between the two places is made up in about 0.1 s, so nothing jumps when following begins or ends.
+- **Place:** more than 2,048 units away: 2,048 per tick straight toward him. Nearer: at most 192 per tick (times game speed + 1). Below 64: exactly on him, as he is drawn between two turns. A walking person is therefore simply the centre. In the original he is, but both move unevenly: it counts pictures since the last turn, 3 or 4 of them, so a brave who walks 83 units per turn makes steps of 9 to 34 per tick (run). We draw people evenly, so while the C has the camera on him we put it on the person as we draw him. That is decided once per tick: the C is on him if it is no further from his place than his last step. The way between the two places is made up in about 0.1 s, so nothing jumps when following begins or ends. If he is moved further in a turn than anybody walks (192 per step along x or y, `movement_types`), the camera flies to him as the C does.
 - **Angle,** mode 3: every 4 ticks `find_follow_angle` 0041a0a0 chooses the wished angle: his heading +768 or -768, whichever is nearer. If ground hides him there, the present angle, then angles around it in steps of 93.
 - The camera turns only when it is more than 68 units (12 degrees) off. It waits 3 ticks, then turns by `34 / n` per tick with n = 7, 6, 5, 4, 3, 2, 1, 1 ... Once it is within 68 units it stops pushing, and the last speed fades by 0.72 per tick. A half turn takes about a second.
 - Mode 0 no turning, 1 a fixed angle, 2 constant turning; scripts and the Angel use them.
@@ -366,15 +366,15 @@ While input is **locked** (flights of scripts, result, demo, message box) only E
 
 | Extra | Rule |
 | --- | --- |
-| Wheel up, down | one step of `+` or `-` per 30 CSS pixels, a third of a notch of most mice (browser zoom makes notches smaller). Events less than 100 ms apart are one swipe and make one step. No new step until the running change is half done |
+| Wheel up, down | one step of `+` or `-` per 30 CSS pixels, a third of a notch of most mice (browser zoom makes notches smaller). Events less than 100 ms apart are one swipe and make one step. Until the running change is half done notches are thrown away. With Ctrl, and for a pinch on a trackpad, which arrives as the same event, the game does nothing: the browser zooms the page |
 | `=` | like `+` |
 | Q, E | turn left, right, same speed as the arrow keys. The original's block on Q goes |
 | Right mouse drag | turn, 1.59 units per pixel as in 2.3. It starts after 6 pixels. Then the release must **not** deselect. The press still inspects as in the original, but a started drag closes that panel |
 | F | fly to the first selected person, else home |
-| W, A, S | forward, left, back; there is no D, it scatters |
+| W, A, S, D | forward, left, back, right, only with the option in the options menu, because S and D are keys of the original (chapter 9) |
 | 7 8 9 0 | Firestorm, Earthquake, Tornado, Magical Shield in hand, through the same function as the button |
 
-Q, E, W, A and S use the bits of 2.2, so a second key for the same direction makes it fast as in the original. S is taken by the statistics, see chapter 9.
+They use the bits of 2.2, so a second key for the same direction makes it fast as in the original.
 
 ## 6. Where C ends and TypeScript begins
 
@@ -484,7 +484,7 @@ One picture: read `dt` (at most 0.25 s) - events in order - held keys and edge -
 - In a window: edge scrolling while the pointer is inside the outermost pixel is hard to hit. Proposal: count the outermost 2 pixels, and stop when the pointer leaves the page.
 - Release outside the window: `mouseup` comes to the window by itself, touch needs pointer capture on press. Lost capture, `blur` or a hidden page ends a drag as if released and puts the building away, as the original does when it loses the window.
 - Prevent the context menu, middle-click scrolling, `Space`, `F1`, `F3`, `Backspace`, `Tab`, `Ctrl+D`, `Ctrl+S`.
-- **Ctrl+W closes the browser tab and cannot be stopped in a window.** Ctrl is a normal key here (plan orders, add people), so moving with the extra key W while holding Ctrl ends the game. Ask before leaving (`beforeunload`) during a level, and use `Keyboard Lock` in fullscreen, which only Chromium has. Ctrl + 1 to 6 changes the tab in a window for the same reason. This speaks for the arrow keys as the default.
+- **Ctrl+W closes the browser tab and cannot be stopped in a window.** Ctrl is a normal key here (plan orders, add people), so with the option for W, A, S and D, moving forward while holding Ctrl ends the game. Ask before leaving (`beforeunload`) during a level, and use `Keyboard Lock` in fullscreen, which only Chromium has. Ctrl + 1 to 6 changes the tab in a window for the same reason. This speaks for the arrow keys as the default.
 - On a Mac, Ctrl+click is a right click. Accept Cmd as Ctrl.
 - Alt alone opens the browser menu on Windows: prevent the default on Alt release.
 - AltGr arrives as Ctrl+Alt. Read `getModifierState('AltGraph')` and ignore it for orders.
