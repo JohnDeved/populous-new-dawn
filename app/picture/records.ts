@@ -303,24 +303,11 @@ export class Points {
 }
 
 /** Height of the ground at a place of the map, or `other` where models do not follow it. */
-function followed(ground: Ground, x: number, y: number, other: number): number {
-  const column = Math.floor(x / 512)
-  const row = Math.floor(y / 512)
-  const bits = ground.bitsAt(column, row)
-  if (!(bits & BIT.followed)) return other
-  const u = x / 512 - column
-  const v = y / 512 - row
-  const [here, across] = [ground.level(column, row), ground.level(column + 1, row + 1)]
-  const [right, below] = [ground.level(column + 1, row), ground.level(column, row + 1)]
-  if (bits & BIT.crossed) {
-    return u + v < 1
-      ? here + (right - here) * u + (below - here) * v
-      : across + (below - across) * (1 - u) + (right - across) * (1 - v)
-  }
-  return v > u
-    ? here + (below - here) * v + (across - below) * u
-    : here + (right - here) * u + (across - right) * v
-}
+const followed = (ground: Ground, x: number, y: number, other: number) =>
+  ground.bitsAt(Math.floor(x / 512), Math.floor(y / 512)) & BIT.followed
+    ? ground.heightAt(x, y, unrounded)
+    : other
+const unrounded = (value: number) => value
 
 /** One triangle at a time as the vertex shader has it, for the sorted list and the pointer. */
 export class Triangles {
