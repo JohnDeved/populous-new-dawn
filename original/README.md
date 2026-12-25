@@ -5,10 +5,10 @@
 `raw/` holds the rules as converted C, one function per file. It was made once from the decompiled program and is now edited by hand. Clean C++ replaces it file by file, in folders per topic beside it.
 
     python original/build.py
-    python judge/swap.py .tools/game each NAME --mission 1
-    python judge/swap.py .tools/game together --mission 5 --turns 300
+    python judge/calls.py .tools/game NAME --mission 5
+    python judge/swap.py .tools/game --mission 5 --turns 300 --seed 1 --narrow
 
-The first command compiles everything. The others put functions into the running original and compare every turn.
+The first command compiles everything. `calls.py` repeats real calls of single functions in the original and in ours, and shows how much of each function ran. `swap.py` puts all functions into the running original, plays both games side by side with random orders, and traces a difference to the function that causes it.
 
 ## Decompile
 
