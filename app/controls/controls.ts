@@ -191,7 +191,6 @@ export function createControls(
 
   /** Movement that the keys ask for, as the rules will find it in the next tick. */
   function movement(): number {
-    if (locked()) return 0
     for (const event of waiting) exchange(event)
     asked = 0
     rules.call('run_held_key_bindings', 0, states[0]!, 0)
@@ -353,9 +352,11 @@ export function createControls(
     },
 
     move(dt) {
-      const bits = merge(movement(), locked() ? 0 : edges())
+      const free = !locked()
+      const bits = free ? merge(movement(), edges()) : 0
       // The rules say in the next tick whether it is a drag, and which one
-      const drag = drags || pointer.wayX || pointer.wayY ? globals.camera_drag : NO_DRAG
+      const moves = free && (drags || pointer.wayX || pointer.wayY)
+      const drag = moves ? globals.camera_drag : NO_DRAG
       camera.move(dt, bits, drag as Drag, pointer.wayX, pointer.wayY)
       if (drag || !drags) pointer.wayX = pointer.wayY = 0
     },
