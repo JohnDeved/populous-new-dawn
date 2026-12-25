@@ -1,0 +1,117 @@
+name: Preview publish
+
+# Uploads the page that "Preview" has built for a pull request and shows its address there.
+# GitHub builds, Cloudflare only gets the finished files. This runs from main, the only branch
+# that may use the token. Nothing from the pull request runs here, its page is only copied.
+# The live site keeps its version: "versions upload" never moves visitors.
+on:
+  workflow_run:
+    workflows: [Preview]
+    types: [requested, completed]
+
+permissions: {}
+
+concurrency:
+  group: preview-publish-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+
+env:
+  PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+  BRANCH: ${{ github.event.workflow_run.head_branch }}
+  COMMIT: ${{ github.event.workflow_run.head_sha }}
+
+jobs:
+  publish:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.pull_requests[0]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: cloudflare-worker
+    permissions:
+      actions: read
+    outputs:
+      output: ${{ steps.upload.outputs.command-output }}
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: page
+          path: page
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Settings
+        id: settings
+        run: |
+          cat > wrangler.json <<'END'
+          {
+            "name": "populous-new-dawn",
+            "account_id": "19321bcee0ed17a93b709cb602dd070c",
+            "compatibility_date": "2026-09-17",
+            "workers_dev": true,
+            "preview_urls": true,
+            "assets": { "directory": "page" }
+          }
+          END
+          # A name that fits into an address, and stays the same for the branch
+          name=$(tr '[:upper:]' '[:lower:]' <<< "$BRANCH" | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g' | cut -c1-25 | sed 's/-*$//')
+          echo "alias=b-$name-$(printf %s "$BRANCH" | sha256sum | cut -c1-8)" >> "$GITHUB_OUTPUT"
+      - uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        id: upload
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          wranglerVersion: '4.136.1'
+          command: versions upload --config wrangler.json --preview-alias ${{ steps.settings.outputs.alias }} --tag ${{ env.COMMIT }}
+
+  comment:
+    needs: publish
+    if: >-
+      always() &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.pull_requests[0]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Comment on the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTION: ${{ github.event.action }}
+          OUTPUT: ${{ needs.publish.outputs.output }}
+          BUILT: ${{ github.event.workflow_run.conclusion }}
+          BUILD: ${{ github.event.workflow_run.html_url }}
+          LOGS: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
+        run: |
+          # Only the newest commit counts, also when somebody runs an old build again
+          [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)" = "$COMMIT" ] || exit 0
+          mark='<!-- populous-cloudflare-preview:v1 -->'
+          commit=$(grep -oP '^Version Preview URL: \Khttps://[a-z0-9-]+-populous-new-dawn\.webtorrent\.workers\.dev$' <<< "$OUTPUT" || true)
+          branch=$(grep -oP '^Version Preview Alias URL: \Khttps://[a-z0-9-]+-populous-new-dawn\.webtorrent\.workers\.dev$' <<< "$OUTPUT" || true)
+          heading='' line='' links=''
+          if [ "$ACTION" = requested ]; then status='⏳ Deployment in progress'
+          elif [ "$commit" ] && [ "$branch" ]; then
+            status='✅ Deployment successful!' heading=' Preview URL |' line='-|'
+            links=" <a href='$commit'>Commit Preview URL</a><br><br><a href='$branch'>Branch Preview URL</a> |"
+          elif [ "$BUILT" = cancelled ]; then status='⚠️ Deployment cancelled'
+          else status='❌ Deployment failed'; fi
+          [ "$BUILT" = success ] || LOGS=$BUILD
+          body=$(cat <<END
+          $mark
+
+          ## Deploying with &nbsp;<a href="https://workers.dev"><img alt="Cloudflare Workers" src="https://workers.cloudflare.com/logo.svg" width="16"></a> &nbsp;Cloudflare Workers
+          The latest updates on your project. Learn more about [integrating Git with Workers](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/).
+
+          | Status | Name | Latest Commit |$heading Updated (UTC) |
+          | -|-|-|$line-|
+          | $status <br>[View logs]($LOGS) | populous-new-dawn | ${COMMIT::8} |$links $(LC_ALL=C date -u '+%b %d %Y, %I:%M %p') |
+          END
+          )
+          comments="repos/$GITHUB_REPOSITORY/issues/$PR/comments"
+          old=$(gh api "$comments?per_page=100" --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$mark\"))) | .id][0] // empty")
+          if [ "$old" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$old" -f body="$body" --silent
+          else
+            gh api "$comments" -f body="$body" --silent
+          fi
