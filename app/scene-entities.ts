@@ -794,7 +794,7 @@ export function updateUnitsFrame(scene: GameScene) {
       {
         remaining: u.shield ?? 0,
         counter: person?.counter ?? 0,
-        unitIndex: u.id,
+        unitIndex: g.userData.unit,
         animationFrame: scene.gameClock.animationFrame,
         owner: g.userData.owner,
         frameHeight: g.userData.frameHeight,
