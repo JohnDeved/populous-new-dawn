@@ -1,0 +1,42 @@
+// Needs `python original/build.py wasm` and the packs of tools/pack.ts.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { gunzipSync } from 'node:zlib'
+import { isBuilt, isPacked } from '../game/built.ts'
+import { CameraMan } from '../app/controls/camera.ts'
+import { Recorder } from '../app/developer/record.ts'
+import { checksum, pack, Playback, type Recording } from '../app/developer/recording.ts'
+
+const skip = !isBuilt() || !isPacked()
+
+test('a recorded game plays again, and a missing key is noticed', { skip }, async () => {
+  const { begin } = await import('./replay.ts')
+  const { Person } = await import('./person.ts')
+  const start = { mission: 9, start: 'campaign', land: false } as const
+  const game = await begin(start)
+  const person = new Person(game, new CameraMan(game))
+  const recorder = new Recorder(game, false)
+  recorder.start()
+  person.begin()
+  person.select(person.own(1).slice(0, 2))
+  person.send({ x: game.player.camera_x + 3000, y: game.player.camera_y })
+  person.wait(60)
+
+  const file = await pack(recorder.result!)
+  const recording = JSON.parse(gunzipSync(file).toString()) as Recording
+  assert.ok(file.length < 5000)
+  const play = async () => {
+    const again = await begin(recording)
+    const playback = new Playback(again, recording)
+    while (playback.step());
+    return checksum(again)
+  }
+  const [, sum] = recording.sums.at(-1)!
+  assert.equal(await play(), sum)
+
+  const clicks = recording.moments.findLast(({ during }) =>
+    during?.some(([kind]) => kind === 'mouse')
+  )
+  clicks!.during = []
+  assert.notEqual(await play(), sum)
+})
