@@ -5,7 +5,7 @@ What to build in TypeScript, what stays converted C, and the exact numbers. Addr
 **Marks.** (run) = seen in the emulator in this work. (code) = only read in the decompiled code.
 **Units.** Map: 512 per cell, 65,536 around the world. Angle: 2,048 per full turn. A **tick** is one picture of the original at its default 40 pictures per second, 25 ms. A **turn** is one step of the rules, 12 per second.
 
-**Reference code:** `/tmp/claude-0/s/029295391233/scratchpad/playable/input/camera.mjs`, 218 lines without dependencies. It holds every formula of chapter 2 and passes the comparisons in 2.8. Port it as it is.
+**Built:** `app/controls/hands.ts` holds the keys, the screen edge and the middle button of chapter 2, `camera.ts` shows them together with what the converted C does. Flights, following, views, scripts and the globe stay C (`app/docs/plan.md`, chapter 5). `judge/camera.py` records the original, `node judge/camera.ts` compares.
 
 ## 1. The most important points
 
@@ -69,6 +69,7 @@ Movement is a set of bits per picture: 1 forward, 2 back, 4 left, 8 right, 16 tu
 - Pan: 12 units per pixel, and the glide of k times that runs **in the same picture**. The real figure is `12 * (1 + k)` = **19.1 units per pixel** (run). The land follows the hand: pointer right moves the view left, pointer down moves it forward. At the screen centre land moves about 1.9 times as far as the pointer sideways.
 - Turn: 1 unit per pixel, really `1 + k` = 1.59. Pointer right turns right.
 - Holding still stops at once. After release the last 25 ms glide on.
+- A press does nothing in the world view, with Shift, Ctrl or Alt held, and on the control panel (run). Other buttons that are held do not matter: it starts beside them, and its own release ends it (run). In a browser that needs `mousedown` and `mouseup`, because there is only one `pointerdown` for all buttons together.
 - **Pixels are pixels of the 640 x 480 picture.** Divide the pointer movement by (view height / 480), or a 4K screen flies four times as fast.
 - Per picture: `step = movement * 12 * (1 + k)`. For the glide use the sum of the last 25 ms, not of the last picture, because mice report less often than 144 times per second (`Glide.drag`).
 
@@ -86,20 +87,20 @@ Plan (00417d80), done once at the start:
 
 Results: 18 to 36 ticks, 0.45 to 0.9 s, straight line, shortest way around the world. Very short ways (about 100 units) jump. **Quirk to keep:** without a turn the count for turning ends at -1, which stretches short flights (run).
 
-**Independent of the frame rate:** calculate all ticks when the flight starts (`flight`), then read the place by time with a cubic curve through the ticks that never overshoots (`between`). The curve leaves the straight line between two ticks by at most 101 units, a fifth of a cell. It only removes the 40-per-second jerks.
+**Shown:** the C flies in ticks, and the picture goes straight from one tick to the next, one tick late.
 
-What ends a flight: moving by key or edge, and the middle button, both pan and turn. **Turning by key does not**, because the original looks at the present angle in every tick. Then add the turned angle and calculate the remaining ticks again.
+What ends a flight: moving by key or edge, and the middle button, both pan and turn. **Turning by key does not**, because the original looks at the present angle in every tick.
 
 ### 2.5 Following a person (Backslash)
 
 `set_follow_camera_mode` 00419a60, `start_portrait_follow` 00419a20, `step_follow_camera` 00419a90. The followed person is the **portrait person**, normally the one selected or inspected last.
 
-- **Place:** more than 2,048 units away: 2,048 per tick straight toward him. Nearer: at most 192 per tick (times game speed + 1). Below 64: exactly on him, as he is drawn between two turns. A walking person is therefore simply the centre. Time version: `followPlace`.
+- **Place:** more than 2,048 units away: 2,048 per tick straight toward him. Nearer: at most 192 per tick (times game speed + 1). Below 64: exactly on him, as he is drawn between two turns. A walking person is therefore simply the centre. In the original he is, but both move unevenly: it counts pictures since the last turn, 3 or 4 of them, so a brave who walks 83 units per turn makes steps of 9 to 34 per tick (run). We draw people evenly, so while the C has the camera on him we put it on the person as we draw him. That is decided once per tick: the C is on him if it is no further from his place than his last step. The way between the two places is made up in about 0.1 s, so nothing jumps when following begins or ends. If he is moved further in a turn than anybody walks (192 per step along x or y, `movement_types`), the camera flies to him as the C does.
 - **Angle,** mode 3: every 4 ticks `find_follow_angle` 0041a0a0 chooses the wished angle: his heading +768 or -768, whichever is nearer. If ground hides him there, the present angle, then angles around it in steps of 93.
 - The camera turns only when it is more than 68 units (12 degrees) off. It waits 3 ticks, then turns by `34 / n` per tick with n = 7, 6, 5, 4, 3, 2, 1, 1 ... Once it is within 68 units it stops pushing, and the last speed fades by 0.72 per tick. A half turn takes about a second.
 - Mode 0 no turning, 1 a fixed angle, 2 constant turning; scripts and the Angel use them.
 - It ends when he dies, after 9 ticks of standing still (not when a script set flag 8), when another person is selected, when the player moves the camera, and when a tool other than "people selected" is taken. Turning by hand only switches the turning off.
-- `FollowTurn` runs in ticks, one tick ahead, and the picture blends between two ticks. So there is no delay. Compared over 133 ticks: identical (run).
+- The turning is C too and is blended like a flight.
 
 ### 2.6 Views and zoom
 
@@ -117,16 +118,16 @@ What ends a flight: moving by key or edge, and the middle button, both pan and t
 - **Change of view: 30 ticks, 0.75 s, a straight blend** (run). Part = `min(1, t / 0.725)` for all fields, `min(1, (t - 0.025) / 0.725)` for the centre offset. The drawn land is round with 50 cells while it runs. Pressing again starts a new 30 ticks from the present values. The original's whole-number steps leave this line by at most 4 % of the way.
 - **World view** (Enter): 30 ticks change to preset 4 while the angle turns to 0 in equal steps, then the ground bends into the globe in 15 ticks. Back: the globe opens in 15 ticks, then 30 ticks to the old preset and the old angle. Taking a tool or a drag ends at the start; a building in hand comes back afterwards. Shift+Enter or Ctrl+Enter: at once.
 - Those 15 ticks come from the frame rate measured when the globe was last centred: half the ticks of a view change, at least 6. The emulator, which starts with an assumed 20 pictures per second, used 7 (run).
-- On the globe: left drag turns it by `12,800 / disc radius` units per pixel (66.7 at 480 lines) and it **keeps turning** with the last speed, at most 2,048 per tick, until the next press. Keys move it as on the ground. Left click on the map goes there. Right click: 30 ticks centring, after half of them the return to the ground begins (code).
+- On the globe: left drag turns it by `12,800 / disc radius` units per pixel (66.7 at 480 lines) and it **keeps turning** with the last speed, at most 2,048 per tick, until the next press. Keys move it as on the ground, but it stops at once when they are released (run). Left click on the map goes there. Right click: 30 ticks centring, after half of them the return to the ground begins (run). All of this happens while the original **draws** the globe (0041cee0), also the opening at the start of a level.
 
 ### 2.7 Map, scripts, start, end, shake
 
 - **Click on the round map:** goes there **at once**, to the centre of the cell (run, one point). Cells = `trunc(pixels from the map centre * 0.83) * 128 / 100` for each axis, turned by the camera angle, plus the camera's cell. Then the original puts the pointer back on the map centre and repeats from the 6th picture while the button is held. So holding works like a joystick. A browser cannot move the pointer: after the first jump use the pointer's **movement** with the same factor, and keep the fractions (the original loses slow movement here). Hide our pointer or draw it at the centre.
 - **Script flights** (flyby): converted C, 24 steps per second, really one every 41 ms. It measures the frame rate for 6 pictures and scales all times with it, so give it `frames_last_second` = 24 and call `step_flyby` 24 times per second. Blend its results over one step. Input is locked. Space skips to the end in 2 seconds where the level allows it.
-- **Level start,** kind 1: 4 ticks, then the globe centres on the start cell and opens to the ground, input free 16 ticks later (code; the lock was seen). Start cell and angle are in the level header. Kind 2 is the tutorial's tour.
+- **Level start,** kind 1: 4 ticks, then the globe centres on the start cell and opens to the ground, input free 16 ticks later (run). Start cell and angle are in the level header. Kind 2 is the tutorial's tour.
 - **Result:** input locked, a flight to the start cell of the decided tribe, input free again. The statistics follow from the interface.
 - **Armageddon** turns the camera all the time by 1 to 4 units per tick, so 40 to 160 per second. The value is byte +0x88 of its object (code).
-- **Shake:** Earthquake up to strength 181, Volcano up to 90, arena 16, rising island up to 32. An effect asks once per turn, and **exactly one picture** after that turn is moved (run). x and y: `random % s - s/2`, angle: `random % (s/16) - s/32`. The numbers come from the simulation's random value **without changing it**. Do the same on a copy: after each asking turn show the offset for 25 ms, then none. At 144 pictures per second these are 3 or 4 equal pictures. Never write the shaken place into the tribe record.
+- **Shake:** Earthquake up to strength 181, Volcano up to 90, arena 16, rising island up to 32. An effect asks once per turn, and **exactly one picture** after that turn is moved (run). x and y: `random % s - s/2`, angle: `random % (s/16) - s/32`. The numbers come from the simulation's random value **without changing it**. The C does it (0047f510, 0047f6d0) in the tick after the asking turn: before that tick's turn, and back at its end. Show the offset for that tick. At 144 pictures per second these are 3 or 4 equal pictures. 
 
 ### 2.8 Proof
 
@@ -149,7 +150,11 @@ Our formulas against the original's own code in the emulator, in map units and a
 
 The remaining error is the original's rounding down in every step (up to 1 unit per axis and tick). It does not grow with the frame rate. The worst case is a fifth of a cell after more than 20 cells of way. At 144 and 0.1 s the press itself is 14 pictures, not exactly 0.1 s.
 
-"0" for flights holds for the whole program in `cmp_flights.mjs`: all 120 plans, lengths and places are the same.
+These numbers come from the first trial. What runs now, against recordings of the original's whole main loop:
+
+- **What the C moves is the same after every tick** (`node judge/camera.ts`): opening, script tours of missions 1 and 4, the second with changes of the zoom, 6 flights, flights broken off by keys, view changes, world view in and out, right click on the globe, following, turning, result, shake and the map edge. 16 recordings, 3,220 pictures: place, angle, all fields of the view and the globe.
+- **The hands** at 40, 60 and 144 pictures per second, worst: the same as in the table, for the middle button 30 units on a way of 1,049, and 2 of 2,048 when turning. All of this is the original's rounding.
+- **Evenness** (`app/controls/camera.test.ts`): at 40, 60, 144 and very uneven pictures the shown speed is constant, also over the map edge, and behind a person at every game speed.
 
 ## 3. The pointer
 
@@ -361,15 +366,15 @@ While input is **locked** (flights of scripts, result, demo, message box) only E
 
 | Extra | Rule |
 | --- | --- |
-| Wheel up, down | one step of `+` or `-` per notch. Ignore more notches until the running change is half done |
+| Wheel up, down | one step of `+` or `-` per 30 CSS pixels, a third of a notch of most mice (browser zoom makes notches smaller). Events less than 100 ms apart are one swipe and make one step. Until the running change is half done notches are thrown away. With Ctrl, and for a pinch on a trackpad, which arrives as the same event, the game does nothing: the browser zooms the page |
 | `=` | like `+` |
 | Q, E | turn left, right, same speed as the arrow keys. The original's block on Q goes |
 | Right mouse drag | turn, 1.59 units per pixel as in 2.3. It starts after 6 pixels. Then the release must **not** deselect. The press still inspects as in the original, but a started drag closes that panel |
 | F | fly to the first selected person, else home |
-| W, A, S | forward, left, back; there is no D, it scatters |
+| W, A, S, D | forward, left, back, right, only with the option in the options menu, because S and D are keys of the original (chapter 9) |
 | 7 8 9 0 | Firestorm, Earthquake, Tornado, Magical Shield in hand, through the same function as the button |
 
-Q, E, W, A and S use the bits of 2.2, so a second key for the same direction makes it fast as in the original. S is taken by the statistics, see chapter 9.
+They use the bits of 2.2, so a second key for the same direction makes it fast as in the original.
 
 ## 6. Where C ends and TypeScript begins
 
@@ -409,9 +414,9 @@ Rule: C decides **what happens**, also what a key, a click or a held button mean
 
 - Fullscreen: the screen edge works as in the original. With several monitors the pointer leaves the edge, so offer **pointer lock** in fullscreen with our own cursor. Then the map joystick (2.7) also works exactly.
 - In a window: edge scrolling while the pointer is inside the outermost pixel is hard to hit. Proposal: count the outermost 2 pixels, and stop when the pointer leaves the page.
-- `pointerup` outside the window: use pointer capture on press. Lost capture, `blur` or a hidden page ends a drag as if released and puts the building away, as the original does when it loses the window.
+- Release outside the window: `mouseup` comes to the window by itself, touch needs pointer capture on press. Lost capture, `blur` or a hidden page ends a drag as if released and puts the building away, as the original does when it loses the window.
 - Prevent the context menu, middle-click scrolling, `Space`, `F1`, `F3`, `Backspace`, `Tab`, `Ctrl+D`, `Ctrl+S`.
-- **Ctrl+W closes the browser tab and cannot be stopped in a window.** Ctrl is a normal key here (plan orders, add people), so moving with the extra key W while holding Ctrl ends the game. Ask before leaving (`beforeunload`) during a level, and use `Keyboard Lock` in fullscreen, which only Chromium has. Ctrl + 1 to 6 changes the tab in a window for the same reason. This speaks for the arrow keys as the default.
+- **Ctrl+W closes the browser tab and cannot be stopped in a window.** Ctrl is a normal key here (plan orders, add people), so with the option for W, A, S and D, moving forward while holding Ctrl ends the game. Ask before leaving (`beforeunload`) during a level, and use `Keyboard Lock` in fullscreen, which only Chromium has. Ctrl + 1 to 6 changes the tab in a window for the same reason. This speaks for the arrow keys as the default.
 - On a Mac, Ctrl+click is a right click. Accept Cmd as Ctrl.
 - Alt alone opens the browser menu on Windows: prevent the default on Alt release.
 - AltGr arrives as Ctrl+Alt. Read `getModifierState('AltGraph')` and ignore it for orders.

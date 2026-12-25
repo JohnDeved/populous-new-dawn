@@ -15,10 +15,10 @@ void set_player_transform_matrix(void)
      ((game_state.armageddon)->field_0x88 != 0)) {
     turn_camera((uint)(game_state.armageddon)->field_0x88,0);
   }
-  *(short *)&tribe->field_0x2e = vconfig_struct_0088f004.pitch;
+  tribe->camera_pitch = vconfig_struct_0088f004.pitch;
   tribe->camera_scale = vconfig_struct_0088f004.scale;
   set_identity_matrix(rotation);
   rotate_basis(rotation,tribe->camera_angle,'\x02');
-  rotate_basis(rotation,-*(short *)&tribe->field_0x2e,'\x01');
+  rotate_basis(rotation,-tribe->camera_pitch,'\x01');
   return;
 }
