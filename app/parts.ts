@@ -76,7 +76,7 @@ export interface Picture extends Part {
   project(x: number, y: number, height: number): { x: number; y: number } | undefined
   /** What is at this place of the screen, in units. */
   pick(x: number, y: number): Pointed
-  /** For the sound: triangles in the near half of the picture, and who is in view. */
+  /** What of the world is in view, for the sound. */
   readonly heard: Heard
   /** Where the round map belongs, in units. The control panel sets it. */
   mapAt?: { x: number; y: number; width: number; height: number }
@@ -93,15 +93,22 @@ export interface Picture extends Part {
   ): void
 }
 
+/** The part of the world that the original would show now at 640 x 480. */
 export interface Heard {
-  all: number
-  sea: number
-  low: number
-  high: number
-  trees: boolean
-  shield: boolean
-  /** Ids of weak people in view. */
-  weak: number[]
+  /** Count again. The numbers stay until then. */
+  look(): void
+  /** Triangles of land in the near half: all, open sea, low land and high land. */
+  readonly all: number
+  readonly sea: number
+  readonly low: number
+  readonly high: number
+  /** Trees, or people with a Magical Shield, near enough to be heard. */
+  readonly trees: boolean
+  readonly shield: boolean
+  /** Ids of weak people in view, in the order of painting. */
+  readonly weak: readonly number[]
+  /** Is this person in view? */
+  sees(id: number): boolean
 }
 
 export interface Interface extends Part {
