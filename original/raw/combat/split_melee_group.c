@@ -3,7 +3,7 @@
 // 0051df90
 /* Move one person of each side to a new fight when both sides have two */
 
-T_object * split_melee_group(int param_1)
+void split_melee_group(int param_1)
 
 {
   byte bVar1;
@@ -82,5 +82,5 @@ T_object * split_melee_group(int param_1)
     *(undefined2 *)(param_1 + 0x70 + local_13 * 2) = 0;
     *(undefined2 *)(param_1 + 0x70 + local_14 * 2) = 0;
   }
-  return poVar7;
+  return;
 }

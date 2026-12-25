@@ -3,7 +3,7 @@
 // 004f6800
 /* Same tribe, wild, or allied */
 
-byte is_ally(T_tribe *tribe,byte param_2)
+uint is_ally(T_tribe *tribe,byte param_2)
 
 {
   byte bVar1;

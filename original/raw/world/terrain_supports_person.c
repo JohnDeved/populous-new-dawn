@@ -3,7 +3,7 @@
 // 0044f980
 /* Test whether a point is on land, using the shape mask on coast cells */
 
-uint terrain_supports_person(ushort *param_1)
+byte terrain_supports_person(ushort *param_1)
 
 {
   uint uVar1;

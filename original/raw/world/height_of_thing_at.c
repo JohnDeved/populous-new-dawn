@@ -3,7 +3,7 @@
 // 0044e860
 /* Ground height plus half the height of a building or scenery there */
 
-undefined4 height_of_thing_at(ushort param_1,undefined4 param_2)
+ushort height_of_thing_at(ushort param_1,undefined4 param_2)
 
 {
   T_object *poVar1;

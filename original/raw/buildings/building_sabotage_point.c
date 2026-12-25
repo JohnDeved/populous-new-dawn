@@ -5,7 +5,7 @@
 /* WARNING: Removing unreachable block (ram,0x0040a8ae) */
 /* Point where a Spy stands to sabotage: the marked shape cell, else the door cell. */
 
-char building_sabotage_point(T_building *building,T_position *point)
+void building_sabotage_point(T_building *building,T_position *point)
 
 {
   sbyte sVar1;
@@ -100,5 +100,5 @@ char building_sabotage_point(T_building *building,T_position *point)
   local_328 = CONCAT22(sVar5,sVar9) & 0xfe00fe00;
   point->x = (short)local_328 + local_320[0];
   point->y = PART(local_328,2,2) + sVar6;
-  return cVar10;
+  return;
 }

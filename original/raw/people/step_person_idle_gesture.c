@@ -3,7 +3,7 @@
 // 004d4da0
 /* Play one of the three idle gestures (rows 21 to 23) at random */
 
-uint step_person_idle_gesture(T_person *person,uint param_2)
+void step_person_idle_gesture(T_person *person,uint param_2)
 
 {
   short index_obj_indexes_table;
@@ -19,7 +19,7 @@ uint step_person_idle_gesture(T_person *person,uint param_2)
       person->flags2 = person->flags2 & 0xffff7fff;
     }
     set_person_animation(person,person_animation_rows[(uint)person->model + (short)uVar1 * 9]);
-    return extraout_EAX;
+    return;
   }
   uVar2 = game_state.random * 0x24a1 + 0x24df;
   game_state.random = uVar2 >> 0xd | uVar2 * 0x80000;
@@ -35,5 +35,5 @@ uint step_person_idle_gesture(T_person *person,uint param_2)
     uVar2 = (uint)uVar1;
     person->animation_turns = (sbyte)uVar1;
   }
-  return uVar2;
+  return;
 }

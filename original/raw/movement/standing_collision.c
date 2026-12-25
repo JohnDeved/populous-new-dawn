@@ -3,7 +3,7 @@
 // 00518200
 /* Test a point's cell for standing: 0 free, 1 building, 2 blocked, 3 steep, 4 water. */
 
-undefined4 standing_collision(ushort *point,char allow_coast)
+byte standing_collision(ushort *point,char allow_coast)
 
 {
   byte bVar1;

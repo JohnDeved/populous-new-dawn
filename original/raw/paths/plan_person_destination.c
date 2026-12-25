@@ -4,7 +4,7 @@
 /* WARNING: Type propagation algorithm not settling */
 /* Set a person's goal, take a shared or new route there and its first waypoint */
 
-int plan_person_destination(T_person *person,uint *param_2)
+void plan_person_destination(T_person *person,uint *param_2)
 
 {
   byte *pbVar1;
@@ -173,7 +173,7 @@ LAB_004e9f4e:
     person->flags2 = person->flags2 | 0x80000000;
   }
   if (iVar11 != 0) {
-    return iVar11;
+    return;
   }
 LAB_004ea291:
   if (person->route != 0) {
@@ -193,5 +193,5 @@ LAB_004ea291:
   uVar3 = person->goal_y;
   person->waypoint_x = person->goal_x;
   person->waypoint_y = uVar3;
-  return 0;
+  return;
 }

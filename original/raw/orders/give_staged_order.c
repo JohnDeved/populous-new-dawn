@@ -3,7 +3,7 @@
 // 00435cb0
 /* Give one staged order to all selected people whose model may carry it out */
 
-undefined1 give_staged_order(T_tribe *tribe,byte slot)
+void give_staged_order(T_tribe *tribe,byte slot)
 
 {
   T_order *poVar1;
@@ -107,5 +107,5 @@ undefined1 give_staged_order(T_tribe *tribe,byte slot)
   else if (poVar1->command == 0x22) {
     local_29 = order_people_to_building_kind(tribe,(byte)poVar1->a);
   }
-  return local_29;
+  return;
 }

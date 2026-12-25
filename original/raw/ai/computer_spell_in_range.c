@@ -3,7 +3,7 @@
 // 004f3040
 /* Test whether a cell is within the range of a spell cast by a Shaman */
 
-bool computer_spell_in_range(T_object *object,uint param_2,uint param_3)
+uint computer_spell_in_range(T_object *object,uint param_2,uint param_3)
 
 {
   int iVar1;

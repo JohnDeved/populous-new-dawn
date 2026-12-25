@@ -3,7 +3,7 @@
 // 004ea4c0
 /* Cell centre of a numbered T_route point, or of the route's start when past the end */
 
-bool route_point_position(int route,int step,ushort *pos)
+void route_point_position(int route,int step,ushort *pos)
 
 {
   int iVar1;
@@ -24,5 +24,5 @@ bool route_point_position(int route,int step,ushort *pos)
   bStack_1 = bStack_1 & 0xfe;
   *pos = ((local_2 & 0xfe) + 1) * 0x100;
   pos[1] = (bStack_1 + 1) * 0x100;
-  return !bVar2;
+  return;
 }

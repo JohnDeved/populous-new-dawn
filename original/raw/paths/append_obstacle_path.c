@@ -4,7 +4,7 @@
 /* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
 /* Append the points of an obstacle follower to the route; 0 when it is full */
 
-undefined4 append_obstacle_path(int param_1)
+byte append_obstacle_path(int param_1)
 
 {
   int iVar1;

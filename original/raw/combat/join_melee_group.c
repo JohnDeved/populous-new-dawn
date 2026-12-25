@@ -3,7 +3,7 @@
 // 0051ddc0
 /* Take a place in a fight, send out a replaced fighter and enter the fight state */
 
-undefined4 join_melee_group(T_person *person,int param_2)
+byte join_melee_group(T_person *person,int param_2)
 
 {
   ushort *puVar1;

@@ -3,7 +3,7 @@
 // 004f4f60
 /* First of an attack's 3 spells that is not Invisibility or Shield and is under its use limit */
 
-undefined1 next_attack_spell(int param_1,T_object *object)
+uint next_attack_spell(int param_1,T_object *object)
 
 {
   sbyte sVar1;

@@ -3,7 +3,7 @@
 // 004f5020
 /* Invisibility or Shield in an attack's spell list */
 
-undefined1 next_protection_spell(int param_1)
+uint next_protection_spell(int param_1)
 
 {
   int iVar1;

@@ -3,7 +3,7 @@
 // 004da9e0
 /* True while wild people and all tribes together are fewer than at the start of the mission */
 
-uint wild_respawn_allowed(void)
+byte wild_respawn_allowed(void)
 
 {
   uint in_EAX;

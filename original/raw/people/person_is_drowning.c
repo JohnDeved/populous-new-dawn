@@ -3,7 +3,7 @@
 // 004eeff0
 /* Test whether a person on the ground is on water that cannot carry him. */
 
-undefined4 person_is_drowning(T_person *person)
+byte person_is_drowning(T_person *person)
 
 {
   ushort *puVar1;

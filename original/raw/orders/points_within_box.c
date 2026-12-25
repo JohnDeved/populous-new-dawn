@@ -3,7 +3,7 @@
 // 00432da0
 /* Compare two points per axis with the sum of two radii; does not wrap at the world seam */
 
-uint points_within_box(short *param_1,int param_2,short *param_3,int param_4)
+byte points_within_box(short *param_1,int param_2,short *param_3,int param_4)
 
 {
   uint uVar1;

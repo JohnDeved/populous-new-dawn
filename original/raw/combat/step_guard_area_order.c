@@ -6,7 +6,7 @@
 /* Order 11: attack enemies in the area, else stand in the guard circle; attack again when the post
    reports enemies */
 
-uint step_guard_area_order(T_person *person,int param_2)
+byte step_guard_area_order(T_person *person,int param_2)
 
 {
   byte *pbVar1;

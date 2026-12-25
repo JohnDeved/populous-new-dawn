@@ -3,7 +3,7 @@
 // 00433800
 /* Order 4: walk after a person or object, or to the door of the building it is in */
 
-uint step_follow_object_order(T_person *person)
+byte step_follow_object_order(T_person *person)
 
 {
   ushort *point;

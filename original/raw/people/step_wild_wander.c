@@ -4,7 +4,7 @@
 /* State 8 of wild people: wander, stand, look for a tree or a shore, walk ashore for Convert Wild
     */
 
-uint step_wild_wander(T_person *person)
+byte step_wild_wander(T_person *person)
 
 {
   ushort *puVar1;

@@ -3,7 +3,7 @@
 // 0043b790
 /* Replace all orders of a person by order 17: preach at a cell */
 
-undefined4 order_sermon(T_person *person,ushort param_2)
+void order_sermon(T_person *person,ushort param_2)
 
 {
   bool bVar1;
@@ -38,7 +38,7 @@ LAB_0043b7d6:
         }
       }
       if ((uVar2 & 0xffff) == 0) {
-        return 0;
+        return;
       }
       local_6 = param_2 & 0xfefe;
       local_4 = ((param_2 & 0xfe) + 1) * 0x100;
@@ -59,7 +59,7 @@ LAB_0043b7d6:
       person->flags2 = person->flags2 & 0xf7ffffff;
       person->flags4 = person->flags4 & 0xfffffdff;
       attach_person_order(person,(ushort)uVar2,person->order_cursor);
-      return 1;
+      return;
     }
   }
   bVar1 = true;

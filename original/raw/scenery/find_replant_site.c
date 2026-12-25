@@ -3,7 +3,7 @@
 // 004a8440
 /* Find the nearest free land cell where a tree can grow. */
 
-undefined4 find_replant_site(ushort *point)
+byte find_replant_site(ushort *point)
 
 {
   T_object *poVar1;

@@ -3,7 +3,7 @@
 // 00517e50
 /* 6 when another balloon is in the cell */
 
-undefined4 balloon_step_blocked(T_object *param_1,undefined2 *param_2)
+byte balloon_step_blocked(T_object *param_1,undefined2 *param_2)
 
 {
   undefined4 uVar1;

@@ -3,7 +3,7 @@
 // 00439a00
 /* Order 13: a Spy sets a tree on fire */
 
-undefined4 step_spy_tree_sabotage(T_person *person,int param_2)
+byte step_spy_tree_sabotage(T_person *person,int param_2)
 
 {
   ushort uVar1;

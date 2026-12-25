@@ -3,7 +3,7 @@
 // 004dab60
 /* 24 turns of turning left and right */
 
-undefined4 step_angel_look_around(T_person *person)
+byte step_angel_look_around(T_person *person)
 
 {
   ushort uVar1;

@@ -3,7 +3,7 @@
 // 004d7fd0
 /* Replace a wild person with a new Brave of a tribe on the same spot. */
 
-T_object * convert_wild_person(T_person *wild,byte tribe,short *goal)
+void convert_wild_person(T_person *wild,byte tribe,short *goal)
 
 {
   char cVar1;
@@ -38,5 +38,5 @@ T_object * convert_wild_person(T_person *wild,byte tribe,short *goal)
     }
     remove_person(wild);
   }
-  return object;
+  return;
 }

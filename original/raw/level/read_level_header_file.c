@@ -3,7 +3,7 @@
 // 00486910
 /* Read a level's header file into a buffer; 1 when it could be read */
 
-undefined4 read_level_header_file(T_level_header *header,int level)
+void read_level_header_file(T_level_header *header,int level)
 
 {
   int iVar1;
@@ -25,8 +25,8 @@ undefined4 read_level_header_file(T_level_header *header,int level)
     file_name_validation(global_string_buffer,local_110);
     iVar1 = read_file_to_mem(global_string_buffer,header,0xfffffff,local_224);
     if (iVar1 != 0) {
-      return 0;
+      return;
     }
   }
-  return 1;
+  return;
 }

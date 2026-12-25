@@ -9,7 +9,7 @@
 /* WARNING: Removing unreachable block (ram,0x004db1f1) */
 /* Circle the target and line up. Returns 1 when the dive may start */
 
-undefined4 angel_circle_target(T_person *person,T_person *person2)
+byte angel_circle_target(T_person *person,T_person *person2)
 
 {
   bool bVar1;

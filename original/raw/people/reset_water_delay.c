@@ -3,7 +3,7 @@
 // 004d4870
 /* New random delay until the next visit to the shore */
 
-uint reset_water_delay(int param_1)
+void reset_water_delay(int param_1)
 
 {
   byte bVar1;
@@ -14,5 +14,5 @@ uint reset_water_delay(int param_1)
   game_state.random = uVar2 >> 0xd | uVar2 * 0x80000;
   uVar2 = game_state.random / bVar1;
   *(byte *)(param_1 + 0x7c) = bVar1 + (char)(game_state.random % (uint)bVar1);
-  return uVar2;
+  return;
 }

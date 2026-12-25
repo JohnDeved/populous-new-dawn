@@ -5,7 +5,7 @@
 /* WARNING: Removing unreachable block (ram,0x004e6bed) */
 /* Turn an angle toward a point by at most a given step */
 
-uint turn_toward_point(short *param_1,short *param_2,short param_3,short param_4)
+ushort turn_toward_point(short *param_1,short *param_2,short param_3,short param_4)
 
 {
   ushort uVar1;

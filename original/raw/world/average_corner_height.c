@@ -3,7 +3,7 @@
 // 0044fd80
 /* Average height of a list of corners */
 
-int average_corner_height(int param_1,int param_2)
+short average_corner_height(int param_1,int param_2)
 
 {
   ushort uVar1;

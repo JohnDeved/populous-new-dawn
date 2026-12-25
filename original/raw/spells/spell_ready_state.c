@@ -3,7 +3,7 @@
 // 004c28a0
 /* 0 not usable, 1 pay with mana, 3 pay from stock (or free) */
 
-char spell_ready_state(T_tribe *tribe,int param_2)
+int spell_ready_state(T_tribe *tribe,int param_2)
 
 {
   byte bVar1;

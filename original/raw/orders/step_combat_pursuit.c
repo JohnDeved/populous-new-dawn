@@ -5,7 +5,7 @@
 /* WARNING: Removing unreachable block (ram,0x004398c8) */
 /* Follow a moving target: 1 in range, 2 gone, aboard a vehicle or too long, 3 no route */
 
-undefined4 step_combat_pursuit(T_person *person,int distance)
+byte step_combat_pursuit(T_person *person,int distance)
 
 {
   ushort *puVar1;

@@ -3,7 +3,7 @@
 // 004d3dd0
 /* Test whether two positions lie in the same cell. */
 
-uint positions_share_cell(ushort *point_1,ushort *point_2)
+byte positions_share_cell(ushort *point_1,ushort *point_2)
 
 {
   ushort *puVar1;

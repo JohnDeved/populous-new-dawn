@@ -4,7 +4,7 @@
 /* WARNING: Removing unreachable block (ram,0x00446b24) */
 /* State 13: walk to a coast cell, then refill the food counter */
 
-undefined4 step_creature_walk_to_shore_food(T_object *object)
+byte step_creature_walk_to_shore_food(T_object *object)
 
 {
   ushort uVar1;

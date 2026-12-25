@@ -3,7 +3,7 @@
 // 004e9050
 /* Make an object slide if it was pushed or its ground changed and is unwalkable */
 
-undefined1 mark_person_airborne(T_object *object)
+void mark_person_airborne(T_object *object)
 
 {
   byte bVar1;
@@ -28,5 +28,5 @@ undefined1 mark_person_airborne(T_object *object)
       uVar3 = 1;
     }
   }
-  return uVar3;
+  return;
 }

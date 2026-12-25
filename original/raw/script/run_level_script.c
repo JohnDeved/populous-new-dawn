@@ -3,7 +3,7 @@
 // 0048c6b0
 /* Run the level script blocks that are due this turn */
 
-uint run_level_script(T_tribe *tribe,T_tribe_spscr *param_2)
+void run_level_script(T_tribe *tribe,T_tribe_spscr *param_2)
 
 {
   ushort uVar1;
@@ -143,5 +143,5 @@ uint run_level_script(T_tribe *tribe,T_tribe_spscr *param_2)
     param_2->code_position = puVar3 + 1;
     uVar1 = puVar3[1];
   }
-  return 1;
+  return;
 }

@@ -5,7 +5,7 @@
 /* WARNING: Removing unreachable block (ram,0x00439612) */
 /* Walk in a random direction until off T_building cells; at shore sites roughly door outward */
 
-undefined4 walk_off_site(T_person *person)
+byte walk_off_site(T_person *person)
 
 {
   T_building_plan *plan;

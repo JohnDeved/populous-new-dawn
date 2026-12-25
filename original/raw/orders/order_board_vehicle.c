@@ -3,7 +3,7 @@
 // 0043ba10
 /* Replace all orders of a person by order 22: board this vehicle */
 
-undefined4 order_board_vehicle(T_person *person,T_object *object)
+void order_board_vehicle(T_person *person,T_object *object)
 
 {
   bool bVar1;
@@ -38,7 +38,7 @@ LAB_0043ba56:
         }
       }
       if ((uVar2 & 0xffff) == 0) {
-        return 0;
+        return;
       }
       local_4 = object->id;
       local_6 = CONCAT11((char)(object->y >> 8),(char)(object->x >> 8)) & 0xfefe;
@@ -59,7 +59,7 @@ LAB_0043ba56:
       person->flags2 = person->flags2 & 0xf7ffffff;
       person->flags4 = person->flags4 & 0xfffffdff;
       attach_person_order(person,(ushort)uVar2,person->order_cursor);
-      return 1;
+      return;
     }
   }
   bVar1 = true;

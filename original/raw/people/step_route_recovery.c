@@ -3,7 +3,7 @@
 // 004d9650
 /* Wait and retry a blocked route */
 
-uint step_route_recovery(T_person *person)
+byte step_route_recovery(T_person *person)
 
 {
   byte bVar1;

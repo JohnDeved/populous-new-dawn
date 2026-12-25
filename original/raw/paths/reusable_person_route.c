@@ -3,7 +3,7 @@
 // 004ea550
 /* Find an existing route to share */
 
-undefined4 reusable_person_route(int param_1,byte *param_2,byte *param_3)
+ushort reusable_person_route(int param_1,byte *param_2,byte *param_3)
 
 {
   short sVar1;

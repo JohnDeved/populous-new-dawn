@@ -3,7 +3,7 @@
 // 00450d50
 /* Shade that buildings and scenery cast on a cell */
 
-byte calc_cell_shade(T_cell *cell)
+uint calc_cell_shade(T_cell *cell)
 
 {
   T_object *poVar1;

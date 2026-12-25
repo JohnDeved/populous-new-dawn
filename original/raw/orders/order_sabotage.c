@@ -3,7 +3,7 @@
 // 0043b8e0
 /* Replace all orders of a person by order 15: sabotage this building */
 
-undefined4 order_sabotage(T_person *person,T_object *object)
+void order_sabotage(T_person *person,T_object *object)
 
 {
   bool bVar1;
@@ -36,7 +36,7 @@ LAB_0043b926:
         }
       }
       if ((uVar2 & 0xffff) == 0) {
-        return 0;
+        return;
       }
       building_inside_point((T_building *)object,(short *)&local_4);
       iVar3 = 0;
@@ -55,7 +55,7 @@ LAB_0043b926:
       person->flags2 = person->flags2 & 0xf7ffffff;
       person->flags4 = person->flags4 & 0xfffffdff;
       attach_person_order(person,(ushort)uVar2,person->order_cursor);
-      return 1;
+      return;
     }
   }
   bVar1 = true;

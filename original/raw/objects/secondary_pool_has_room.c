@@ -3,7 +3,7 @@
 // 004edae0
 /* Test for a short-lived record, keeping some back depending on class and model */
 
-undefined4 secondary_pool_has_room(char param_1,char param_2)
+byte secondary_pool_has_room(char param_1,char param_2)
 
 {
   int iVar1;

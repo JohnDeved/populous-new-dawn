@@ -3,7 +3,7 @@
 // 004b98f0
 /* Test whether a guard post may stand on a cell */
 
-uint32_t guard_post_allowed(uint param_1,undefined4 param_2,char param_3)
+byte guard_post_allowed(uint param_1,undefined4 param_2,char param_3)
 
 {
   T_object *poVar1;

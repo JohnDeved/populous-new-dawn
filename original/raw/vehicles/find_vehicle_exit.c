@@ -3,7 +3,7 @@
 // 00466190
 /* Find a free landing point beside a vehicle, trying up to eight directions */
 
-undefined4 find_vehicle_exit(T_object *object,ushort *param_2)
+byte find_vehicle_exit(T_object *object,ushort *param_2)
 
 {
   ushort uVar1;

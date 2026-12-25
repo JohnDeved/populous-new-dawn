@@ -3,7 +3,7 @@
 // 00518560
 /* Get the state a person takes once his fight is gone, or 0 while it exists */
 
-uint state_after_fight(T_person *person)
+byte state_after_fight(T_person *person)
 
 {
   byte bVar1;

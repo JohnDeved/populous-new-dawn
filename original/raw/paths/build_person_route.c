@@ -3,7 +3,7 @@
 // 004ea970
 /* Build and store a new route */
 
-undefined4 build_person_route(T_person *person,ushort *param_2,byte *param_3,uint param_4)
+ushort build_person_route(T_person *person,ushort *param_2,byte *param_3,uint param_4)
 
 {
   byte *pbVar1;

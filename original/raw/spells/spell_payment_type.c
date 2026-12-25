@@ -3,7 +3,7 @@
 // 004c29a0
 /* 0 unavailable, 1 allowed but no stock, 3 pay from stock (or free) */
 
-char spell_payment_type(int spell_type,int tribe_num)
+int spell_payment_type(int spell_type,int tribe_num)
 
 {
   char cVar1;

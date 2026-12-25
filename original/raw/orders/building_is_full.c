@@ -3,7 +3,7 @@
 // 0043d690
 /* Test whether a training building has a queue or no room */
 
-undefined4 building_is_full(T_building *building)
+byte building_is_full(T_building *building)
 
 {
   if (building->queue_head == 0) {

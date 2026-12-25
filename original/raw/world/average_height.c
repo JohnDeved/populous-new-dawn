@@ -4,7 +4,7 @@
 /* Average of the ground heights in a rectangle; its end minus start, in half cells, is used as a
    number of cells */
 
-int average_height(undefined1 *param_1)
+short average_height(undefined1 *param_1)
 
 {
   int iVar1;

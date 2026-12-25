@@ -3,7 +3,7 @@
 // 0051e9a0
 /* Firewarrior reacts to a target in range with an automatic attack order */
 
-char start_firewarrior_response(T_person *person)
+void start_firewarrior_response(T_person *person)
 
 {
   undefined1 uVar1;
@@ -57,5 +57,5 @@ char start_firewarrior_response(T_person *person)
       }
     }
   }
-  return cVar3;
+  return;
 }

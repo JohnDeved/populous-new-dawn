@@ -3,7 +3,7 @@
 // 00515d80
 /* Test whether an effect of a model is at a point */
 
-undefined4 effect_at_point(ushort *param_1,byte param_2)
+byte effect_at_point(ushort *param_1,byte param_2)
 
 {
   undefined4 uVar1;

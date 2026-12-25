@@ -4,7 +4,7 @@
 /* Housing limit before a birth: people + 1 must be below the smaller of 200 and the room in the
    huts */
 
-uint birth_allowed(char param_1,char param_2)
+byte birth_allowed(char param_1,char param_2)
 
 {
   int iVar1;

@@ -3,7 +3,7 @@
 // 00438af0
 /* Test whether the person's vehicle is ready and the attack order's target is in range */
 
-undefined4 direct_attack_ready(T_person *person,T_order *order)
+byte direct_attack_ready(T_person *person,T_order *order)
 
 {
   byte bVar1;

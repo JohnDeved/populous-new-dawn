@@ -3,7 +3,7 @@
 // 0048f130
 /* Compare two script values with one of the six operators 1012 to 1017 */
 
-bool script_compare(T_tribe *param_1,T_tribe_spscr *param_2)
+uint script_compare(T_tribe *param_1,T_tribe_spscr *param_2)
 
 {
   ushort uVar1;

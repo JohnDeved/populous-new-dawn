@@ -4,7 +4,7 @@
 /* State 31: run around burning, lose 1/32 of the type life each turn. Deadly within 35 turns except
    under Bloodlust */
 
-undefined4 step_burning_panic(T_person *person)
+byte step_burning_panic(T_person *person)
 
 {
   byte bVar1;

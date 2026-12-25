@@ -4,7 +4,7 @@
 /* WARNING: Removing unreachable block (ram,0x00439460) */
 /* Walk backwards for the turns in timer, then stop; true when over */
 
-undefined4 step_walk_backwards(T_person *person)
+byte step_walk_backwards(T_person *person)
 
 {
   ushort uVar1;

@@ -3,7 +3,7 @@
 // 00409580
 /* Remove everyone from a building's queue who no longer waits there; returns how many stay. */
 
-int prune_building_queue(T_building *building)
+void prune_building_queue(T_building *building)
 
 {
   byte *pbVar1;
@@ -84,5 +84,5 @@ int prune_building_queue(T_building *building)
   pbVar1 = (byte *)((int)&building->building_flags + 1);
   *pbVar1 = *pbVar1 | 0x20;
   building->queue_from = (byte)local_10;
-  return iVar5;
+  return;
 }

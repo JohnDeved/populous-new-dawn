@@ -3,7 +3,7 @@
 // 0051ee10
 /* Look for enemy ghosts and Shamans in an area */
 
-undefined4 detect_ghost_threat(T_object *object,ushort param_2,int param_3,int param_4)
+byte detect_ghost_threat(T_object *object,ushort param_2,int param_3,int param_4)
 
 {
   byte bVar1;

@@ -3,7 +3,7 @@
 // 004d6be0
 /* State 15 */
 
-uint step_wild_chop(T_person *person)
+byte step_wild_chop(T_person *person)
 
 {
   byte bVar1;

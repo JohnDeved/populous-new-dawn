@@ -3,7 +3,7 @@
 // 00447110
 /* Every 16 turns look for food by model and return the state that goes there */
 
-undefined4 find_creature_food(T_object *object,int at_once)
+byte find_creature_food(T_object *object,int at_once)
 
 {
   undefined2 uVar1;

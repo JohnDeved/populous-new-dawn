@@ -4,7 +4,7 @@
 /* Get the route length to wood in a block; returns 1 without a route, 2 if it crosses foreign
    territory */
 
-byte measure_timber_route(ushort from,ushort block,T_person *person,short *length,sbyte tribe)
+uint measure_timber_route(ushort from,ushort block,T_person *person,short *length,sbyte tribe)
 
 {
   T_object *object;

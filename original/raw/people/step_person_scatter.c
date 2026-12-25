@@ -3,7 +3,7 @@
 // 004e2fe0
 /* State 43: run in a random direction for 12 turns or until an obstacle. */
 
-undefined4 step_person_scatter(T_person *person)
+byte step_person_scatter(T_person *person)
 
 {
   short sVar1;

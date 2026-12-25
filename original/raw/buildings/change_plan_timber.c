@@ -3,7 +3,7 @@
 // 004ba2c0
 /* Add wood to a plan or take it, and update the T_building stage; finishes it when full. */
 
-undefined1 change_plan_timber(T_building_plan *plan,int amount)
+uint change_plan_timber(T_building_plan *plan,int amount)
 
 {
   sbyte sVar1;

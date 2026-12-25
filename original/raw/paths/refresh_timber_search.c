@@ -3,7 +3,7 @@
 // 004935c0
 /* Find or start the wood search for an entrance cell and note its walker */
 
-int refresh_timber_search(sbyte *search,ushort cell,ushort angle,T_person *person)
+void refresh_timber_search(sbyte *search,ushort cell,ushort angle,T_person *person)
 
 {
   byte *pbVar1;
@@ -86,16 +86,16 @@ LAB_00493714:
     }
   }
   if (iVar5 == -1) {
-    return -1;
+    return;
   }
 LAB_0049371e:
   *search = (sbyte)iVar5;
   if (person == (T_person *)0x0) {
     game_state.timber_searches[iVar5].tribe = -1;
     game_state.timber_searches[iVar5].person = 0;
-    return iVar5;
+    return;
   }
   game_state.timber_searches[iVar5].tribe = person->tribe;
   game_state.timber_searches[iVar5].person = person->id;
-  return iVar5;
+  return;
 }

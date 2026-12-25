@@ -3,7 +3,7 @@
 // 0044e940
 /* Interpolated ground height at a point */
 
-int calc_point_height(ushort x,ushort y)
+short calc_point_height(ushort x,ushort y)
 
 {
   short sVar1;

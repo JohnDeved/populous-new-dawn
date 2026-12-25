@@ -5,7 +5,7 @@
 /* WARNING: Removing unreachable block (ram,0x00497979) */
 /* Builder task 9: walk off the site, through the door if a building stands there, and wait. */
 
-uint step_builder_leave_site(T_person *person)
+byte step_builder_leave_site(T_person *person)
 
 {
   ulonglong uVar1;

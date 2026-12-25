@@ -3,7 +3,7 @@
 // 004f3b20
 /* Parked vehicle next to own territory */
 
-byte is_vehicle_at_home(T_tribe *tribe,T_object *object)
+uint is_vehicle_at_home(T_tribe *tribe,T_object *object)
 
 {
   char cVar1;

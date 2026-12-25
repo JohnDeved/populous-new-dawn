@@ -3,7 +3,7 @@
 // 005092e0
 /* Whether a school of the local player trains or its people pray at a Vault or Head */
 
-uint is_activity_panel_wanted(T_building *building)
+byte is_activity_panel_wanted(T_building *building)
 
 {
   byte bVar1;

@@ -3,7 +3,7 @@
 // 0040c880
 /* Load the building shape table from objects/shapes.dat and turn its mask offsets into pointers */
 
-undefined1 load_shapes(void)
+void load_shapes(void)
 
 {
   byte *masks;
@@ -17,5 +17,5 @@ undefined1 load_shapes(void)
       }
     }
   }
-  return 1;
+  return;
 }

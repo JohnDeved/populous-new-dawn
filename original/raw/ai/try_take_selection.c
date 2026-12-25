@@ -3,7 +3,7 @@
 // 004f63a0
 /* Take the selection lock without changing the phase */
 
-bool try_take_selection(T_tribe *tribe,int param_2)
+uint try_take_selection(T_tribe *tribe,int param_2)
 
 {
   int iVar1;

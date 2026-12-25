@@ -3,7 +3,7 @@
 // 00447580
 /* Every 64 turns a lone creature decides by chance whether to look for a herd */
 
-uint decide_creature_herding(T_object *object)
+void decide_creature_herding(T_object *object)
 
 {
   uint uVar1;
@@ -17,9 +17,9 @@ uint decide_creature_herding(T_object *object)
     if (game_state.random % 100 <
         (uint)(byte)unit_type_creature_ARRAY_005a7848[object->model].field_0x16) {
       *(uint *)&object->field_0x7e = *(uint *)&object->field_0x7e | 0x100;
-      return uVar1;
+      return;
     }
     *(uint *)&object->field_0x7e = *(uint *)&object->field_0x7e & 0xfffffeff;
   }
-  return uVar1;
+  return;
 }

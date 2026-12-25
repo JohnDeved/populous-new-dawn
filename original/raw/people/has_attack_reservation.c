@@ -4,7 +4,7 @@
 /* Test for step 1 of attack orders 19 and 21, in which a person holds a reservation on his target
     */
 
-undefined1 has_attack_reservation(T_person *person)
+uint has_attack_reservation(T_person *person)
 
 {
   uint uVar1;

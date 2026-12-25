@@ -7,7 +7,7 @@
 /* WARNING: Removing unreachable block (ram,0x004e2a74) */
 /* State 42 */
 
-uint step_imprisoned_shaman(T_person *person)
+byte step_imprisoned_shaman(T_person *person)
 
 {
   undefined2 uVar1;

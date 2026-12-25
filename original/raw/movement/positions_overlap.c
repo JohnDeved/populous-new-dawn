@@ -3,7 +3,7 @@
 // 004e7a10
 /* Test whether two squares, each a centre and half size, overlap, with world wrap */
 
-uint positions_overlap(short *first,int first_size,short *second,int second_size)
+byte positions_overlap(short *first,int first_size,short *second,int second_size)
 
 {
   uint uVar1;

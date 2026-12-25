@@ -3,7 +3,7 @@
 // 0043b120
 /* Test whether a valid order waits in the slots after the cursor */
 
-undefined1 has_following_person_order(T_person *person)
+uint has_following_person_order(T_person *person)
 
 {
   uint uVar1;

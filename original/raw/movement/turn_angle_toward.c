@@ -3,7 +3,7 @@
 // 004e6c80
 /* Turn an angle toward another by at most a given step */
 
-uint turn_angle_toward(short angle,short wanted,short step)
+ushort turn_angle_toward(short angle,short wanted,short step)
 
 {
   short sVar1;

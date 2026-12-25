@@ -3,7 +3,7 @@
 // 0043bb60
 /* Test arrival at an order's target */
 
-uint person_reached_order(T_person *person,byte *param_2)
+byte person_reached_order(T_person *person,byte *param_2)
 
 {
   uint uVar1;

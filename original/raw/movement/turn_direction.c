@@ -3,7 +3,7 @@
 // 004e9ba0
 /* Sign of the shortest turn from second to first heading: -1, 0 or 1 */
 
-uint turn_direction(short to,short from)
+ushort turn_direction(short to,short from)
 
 {
   uint in_EAX;

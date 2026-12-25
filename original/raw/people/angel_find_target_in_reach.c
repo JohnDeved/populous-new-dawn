@@ -3,7 +3,7 @@
 // 004dac20
 /* Next target of the Angel within 12 cells: a person, or an occupant of the chosen building */
 
-uint angel_find_target_in_reach(T_building *building)
+ushort angel_find_target_in_reach(T_building *building)
 
 {
   T_object *poVar1;

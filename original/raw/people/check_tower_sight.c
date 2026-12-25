@@ -4,7 +4,7 @@
 /* Every 16 turns: alarm for an enemy in a tower's range, reveal a Spy in the range of a tower held
    by a Spy of the copied tribe */
 
-undefined1 check_tower_sight(T_person *person)
+void check_tower_sight(T_person *person)
 
 {
   int iVar1;
@@ -18,21 +18,21 @@ undefined1 check_tower_sight(T_person *person)
 
   uVar3 = 0;
   if ((person->counter & 0xf) != 0) {
-    return 0;
+    return;
   }
   if (DAT_008922dc == person) {
     if (person->tribe == -1) {
-      return 0;
+      return;
     }
     PART(local_8,0,2) = CONCAT11((char)(person->y >> 8),(char)(person->x >> 8));
     iVar1 = (((ushort)local_8 & 0xfe) * 2 | (ushort)local_8 & 0xfe00) * 4;
     if (((int)(char)(&game_state.cells[0].site_and_towers)[iVar1] &
          ~(1 << (person->tribe + 4U & 0x1f)) & 0xf0U) == 0) {
-      return 0;
+      return;
     }
     uVar4 = 0;
     if (game_state.tribes_in_level == 0) {
-      return 0;
+      return;
     }
     do {
       if (((1 << ((byte)uVar4 & 0x1f) & (uint)(&game_state.cells[0].territory)[iVar1]) != 0) &&
@@ -49,14 +49,14 @@ undefined1 check_tower_sight(T_person *person)
       }
       uVar4 = uVar4 + 1;
     } while ((int)uVar4 < (int)(uint)game_state.tribes_in_level);
-    return 0;
+    return;
   }
   if (person->state == 0x17) {
-    return 0;
+    return;
   }
   bVar2 = person->tribe;
   if (bVar2 == 0xff) {
-    return 0;
+    return;
   }
   PART(local_8,0,2) = CONCAT11((char)(person->y >> 8),(char)(person->x >> 8));
   iVar1 = (((ushort)local_8 & 0xfe) * 2 | (ushort)local_8 & 0xfe00) * 4;
@@ -114,7 +114,7 @@ LAB_004da45a:
       }
       uVar4 = uVar4 + 1;
     } while ((int)uVar4 < (int)(uint)game_state.tribes_in_level);
-    return uVar3;
+    return;
   }
-  return uVar3;
+  return;
 }

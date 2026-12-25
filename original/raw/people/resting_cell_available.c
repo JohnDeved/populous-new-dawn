@@ -3,7 +3,7 @@
 // 004d55a0
 /* Test whether people may rest in a cell: land, not blocked, no boat there. */
 
-undefined4 resting_cell_available(T_cell *cell)
+byte resting_cell_available(T_cell *cell)
 
 {
   T_person *person;

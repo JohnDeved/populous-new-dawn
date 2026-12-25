@@ -3,7 +3,7 @@
 // 00493560
 /* Flag 0x10 (any wood) or 0x20 (wood away from the entrance) of a wood search */
 
-uint timber_available(char param_1,char param_2)
+byte timber_available(char param_1,char param_2)
 
 {
   uint in_EAX;
