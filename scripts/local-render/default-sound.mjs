@@ -6,14 +6,17 @@ import { openCampaignFromMainMenu } from '../browser-new-game.mjs'
 import { audioOptionsControl, closeAudioOptions, observeOptionsAudio, openAudioOptions } from '../browser-options-audio.mjs'
 
 // A fresh visitor hears the game without opening Options. Turning sound off is
-// remembered on the next visit. Audio state is observed, never set.
+// remembered on the next visit, and works while the first samples still load.
+// Audio state is observed, never set.
 export default async function defaultSound({ browser, url, output }) {
-  const context = await browser.newContext({ viewport: { width: 1024, height: 768 } })
+  const newContext = () => browser.newContext({ viewport: { width: 1024, height: 768 } })
+  const context = await newContext()
+  let slow
   const checks = [], errors = []
   try {
     const page = await context.newPage()
     page.on('pageerror', error => errors.push(String(error)))
-    const play = async () => {
+    const play = async page => {
       await openCampaignFromMainMenu(page)
       await page.getByRole('button', { name: 'Start Mission 1', exact: true }).click()
       await bindGame(page)
@@ -38,7 +41,7 @@ export default async function defaultSound({ browser, url, output }) {
     await trailer.waitFor({ state: 'hidden' })
     checks.push('the trailer plays with sound at the saved volume, without game music under it')
 
-    await play()
+    await play(page)
     const playing = { enabled: true, paused: false, context: 'running', mediaPaused: false, backgroundScheduled: true }
     await page.waitForFunction(observeOptionsAudio, playing, { timeout: 30000 })
     checks.push('a mission plays sound and music without opening Options')
@@ -55,12 +58,36 @@ export default async function defaultSound({ browser, url, output }) {
     await page.reload({ waitUntil: 'domcontentloaded' })
     await page.locator('[data-startup-logo]').waitFor()
     await page.keyboard.press('a')
-    await play()
+    await play(page)
     await page.waitForTimeout(2000)
     assert.deepEqual([(await audio()).enabled, (await audio()).context], [false, null])
     checks.push('turning sound off is remembered on the next visit')
+
+    slow = await newContext()
+    const held = []
+    await slow.route('**/original/audio/**', route => { held.push(route) })
+    const slowPage = await slow.newPage()
+    slowPage.on('pageerror', error => errors.push(String(error)))
+    await slowPage.goto(url, { waitUntil: 'domcontentloaded' })
+    await slowPage.locator('[data-startup-logo]').waitFor()
+    await slowPage.keyboard.press('a')
+    await play(slowPage)
+    await settleOpeningMessages(slowPage)
+    assert.ok(held.length > 0, 'samples are still loading')
+    const slowEntry = await openAudioOptions(slowPage)
+    const slowControl = audioOptionsControl(slowPage)
+    assert.equal(await slowControl.getAttribute('aria-label'), '♪ Sound on')
+    await slowControl.click()
+    await slowPage.waitForFunction(() => document.querySelector('[data-option-key="audio"]')?.getAttribute('aria-label') === '♫ Enable sound')
+    await closeAudioOptions(slowPage, slowEntry)
+    await slow.unroute('**/original/audio/**')
+    await Promise.all(held.map(route => route.continue().catch(() => {})))
+    await slowPage.waitForTimeout(5000)
+    assert.equal((await slowPage.evaluate(observeOptionsAudio)).enabled, false)
+    checks.push('sound can be turned off while its samples load, and stays off')
     assert.deepEqual(errors, [])
   } finally {
+    await slow?.close()
     await context.close()
   }
   const result = { checks, limits: ['Audio state only; nothing was measured acoustically', 'Desktop Chromium'] }

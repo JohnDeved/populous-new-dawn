@@ -2,10 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DEFAULT_AUDIO_PREFERENCES } from '../app/audio-preferences.ts'
 import { soundOffStorage } from '../scripts/browser-sound-off.mjs'
-import { pageEffect } from './support/follower-nearby-page.mjs'
+import ts from 'typescript'
+import { evaluatePage, pageEffect, pageNode, pageSource } from './support/follower-nearby-page.mjs'
+import { readFileSync } from 'node:fs'
 
 // The shipped Home effect with supplied listeners and audio owner. Real browser
 // activation and playback are covered by scripts/local-render/default-sound.mjs.
+const declared = name => pageNode(node => ts.isVariableDeclaration(node) && node.name.getText(pageSource) === name).initializer.getText(pageSource)
 function fixture({ enable = async () => true, automatic = true, isActive = true } = {}) {
   const listeners = new Map(), events = [], tried = { current: false }
   const navigator = { userActivation: { isActive } }
@@ -19,7 +22,7 @@ function fixture({ enable = async () => true, automatic = true, isActive = true 
       },
     },
     audio: { current: { enable(confirm) { events.push(['enable', confirm]); return enable() }, mute() { events.push(['mute']) } } },
-    setSoundPending: value => events.push(['pending', value]),
+    setAutomaticSoundPending: value => events.push(['pending', value]),
     setSound: value => events.push(['sound', value]),
     setAudioStartNotice: value => events.push(['notice', value]),
   }
@@ -66,6 +69,46 @@ test('a failed automatic start stays quiet in play and leaves the Options retry 
   f.listeners.get('pointerdown')()
   await settled()
   assert.deepEqual(f.events, [['pending', true], ['enable', false], ['mute'], ['notice', 'failed'], ['pending', false]])
+})
+
+test('a start the player cancelled never changes the newer sound state', async () => {
+  const f = fixture({ enable: async () => false })
+  f.run()
+  f.listeners.get('pointerdown')()
+  await settled()
+  assert.deepEqual(f.events, [['pending', true], ['enable', false], ['pending', false]])
+})
+
+test('sound waits for the saved choice, starts by default and respects a saved off', () => {
+  const automatic = (startup, saved, sound) => evaluatePage(declared('startSoundAutomatically'), { startup, sound, audioPreferences: { sound: saved } })
+  for (const startup of ['choice', 'playing']) {
+    assert.equal(automatic(startup, DEFAULT_AUDIO_PREFERENCES.sound, false), true)
+    assert.equal(automatic(startup, false, false), false)
+    assert.equal(automatic(startup, true, true), false)
+  }
+  assert.equal(automatic('loading', true, false), false)
+  for (const sound of [false, true]) for (const automaticSoundPending of [false, true])
+    assert.equal(evaluatePage(declared('soundOn'), { sound, automaticSoundPending }), sound || automaticSoundPending)
+})
+
+test('the logo, the menu and its trailer receive the saved choice and volume', () => {
+  const menu = ts.createSourceFile('menu.tsx', readFileSync(new URL('../app/original-main-menu.tsx', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  let trailer
+  const visit = node => {
+    if (ts.isJsxSelfClosingElement(node) && node.tagName.getText(menu) === 'ComingSoon') trailer = node
+    ts.forEachChild(node, visit)
+  }
+  visit(menu)
+  const element = name => pageNode(node => ts.isJsxSelfClosingElement(node) && node.tagName.getText(pageSource) === name).getText(pageSource)
+  const supplied = new Proxy({}, { get: () => () => {} })
+  for (const sound of [false, true]) {
+    const audioPreferences = { sound }
+    const logo = evaluatePage(element('StartupLogo'), { StartupLogo: 'logo', audioPreferences, volume: .2, finishStartupLogo() {} })
+    const home = evaluatePage(element('OriginalMainMenu'), { OriginalMainMenu: 'menu', audioPreferences, volume: .2, frontendAssets: {},
+      store: { hasCheckpoint: () => false, getCheckpointReadStatus: () => 'empty' }, setStartupCampaign: supplied.a, startMission: supplied.a, tutorialLevel: 79, loadCheckpoint: supplied.a })
+    const film = evaluatePage(trailer.getText(menu), { ComingSoon: 'trailer', sound: home.props.sound, volume: home.props.volume, finishTrailer() {} })
+    for (const { props } of [logo, home, film]) assert.deepEqual([props.sound, props.volume], [sound, .2])
+  }
 })
 
 test('browser scenarios can start from a saved sound-off choice', () => {

@@ -95,7 +95,7 @@ exploratory `004121d0` export landed inside `00411790` and is excluded from evid
 No installer, Wine, original process, Actions, parity recording, shared art
 regeneration, or original binary publication was used.
 
-## Delivered first-three UI and verification boundary
+## First delivery (Missions 1 to 3) and verification boundary
 
 The dedicated selector is reachable at startup and through Select Level during a
 mission or at its result screen. Back returns to the existing paused world/menu;
@@ -193,8 +193,8 @@ and 1920, the probe checks each queued texture at y = 400 and
 All 138 traces use the original font and callbacks. The setup does not run
 campaign progression, globe selection, the texture uploader or the GPU.
 
-`Home` mounts `WorldSelector`. The first three campaign worlds keep their
-precomposed titles, launch rules and bottom panel. Browser controls → All missions
+`Home` mounts `WorldSelector`. All 25 campaign worlds have their precomposed
+titles, unlock rules and bottom panel. Browser controls → All missions
 uses the 23 numbered English strings from `app/original-result-ui.json` and
 the selector's own advances. When Browser controls open, the renderer copies
 one central 640 × 480 frame if the scene is ready. All missions dims that

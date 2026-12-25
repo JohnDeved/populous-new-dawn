@@ -134,7 +134,7 @@ function selectorFixture(completed, missions = [1, 2, 3]) {
           focus() {active = buttons.get(key)},
           hasAttribute(attribute) {return this.props[attribute] !== undefined},
         })
-        buttons.get(key).props = node.props
+        buttons.get(key).props = { ...node.props, children: node.children }
         buttons.get(key).name = name
         mounted.add(buttons.get(key))
       }
@@ -233,6 +233,21 @@ test('the panel offers all 25 worlds and starts only available playable missions
   assert.equal(last.status, 'Not playable in this version')
   last.click('Panel Mission 25')
   assert.equal(last.status, 'Complete Mission 24 to continue.')
+})
+
+test('each world draws its own won or available glyph in its own socket', () => {
+  const f = selectorFixture([...wins(15), 17], wins(23))
+  for (const mission of campaignMissions) {
+    f.focus(`Panel Mission ${mission}${mission <= 15 || mission === 17 ? ', completed' : ''}`)
+    const { style, children } = f.focusProps
+    const { localXY, width, height, availableFrame, completedFrame } = art.selectorWorld(mission).panel
+    assert.deepEqual(style, { '--x': localXY[0], '--y': localXY[1], '--width': width, '--height': height })
+    const image = children.flat().find(child => child?.type === 'img')
+    const { panel } = art.selectorArt(16)
+    if (mission <= 15 || mission === 17) assert.equal(image.props.src, panel[completedFrame])
+    else if ([16, 18, 19].includes(mission)) assert.equal(image.props.src, panel[availableFrame])
+    else assert.equal(image, undefined, `locked Mission ${mission} shows an empty socket`)
+  }
 })
 
 test('repeated panel arrows stay synchronized while Start keeps its launch focus', () => {

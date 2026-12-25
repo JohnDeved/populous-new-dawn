@@ -1038,6 +1038,9 @@ export default function Home() {
   // Browsers refuse audio before a click or key press. Start with the first one.
   const startSoundAutomatically = startup !== 'loading' && audioPreferences.sound && !sound
   const automaticSoundTried = useRef(false)
+  const [automaticSoundPending, setAutomaticSoundPending] = useState(false)
+  // The first start loads every sample. Turning sound off must not wait for it.
+  const soundOn = sound || automaticSoundPending
   useEffect(() => {
     if (!startSoundAutomatically || automaticSoundTried.current) return
     const events = ['pointerdown', 'pointerup', 'keydown'] as const
@@ -1051,23 +1054,31 @@ export default function Home() {
       if (!scape) return
       stop()
       automaticSoundTried.current = true
-      setSoundPending(true)
+      setAutomaticSoundPending(true)
       void scape
         .enable(false)
-        .then(setSound, () => {
-          scape.mute()
-          setAudioStartNotice(audioStartFailure)
-        })
-        .finally(() => setSoundPending(false))
+        .then(
+          started => {
+            // False means the player turned sound off, or on again, meanwhile.
+            if (started) setSound(true)
+          },
+          () => {
+            scape.mute()
+            setAudioStartNotice(audioStartFailure)
+          }
+        )
+        .finally(() => setAutomaticSoundPending(false))
     }
     for (const event of events) globalThis.addEventListener(event, start, true)
     return stop
   }, [startSoundAutomatically])
   async function toggleSound() {
     setAudioStartNotice('')
-    if (sound) {
+    automaticSoundTried.current = true
+    if (soundOn) {
       audio.current?.mute()
       setSound(false)
+      setAutomaticSoundPending(false)
       changeAudioPreferences({ ...audioPreferences, sound: false })
     } else {
       setSoundPending(true)
@@ -2502,12 +2513,12 @@ export default function Home() {
                     <button
                       className="secondary-button"
                       data-option-key="audio"
-                      aria-label={sound ? '♪ Sound on' : '♫ Enable sound'}
+                      aria-label={soundOn ? '♪ Sound on' : '♫ Enable sound'}
                       onClick={toggleSound}
                       disabled={soundPending}
                       aria-busy={soundPending}
                     >
-                      {sound ? '♪ Sound on' : '♫ Enable sound'}
+                      {soundOn ? '♪ Sound on' : '♫ Enable sound'}
                     </button>
                   </div>
                   {audioStorageNotice && <p role="status">{audioStorageNotice}</p>}
