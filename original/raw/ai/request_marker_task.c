@@ -3,45 +3,45 @@
 // 004e6550
 /* Start a task that sends guards or patrols for up to four guard entries */
 
-void request_marker_task(T_tribe *param_1,int param_2,undefined4 param_3,undefined4 param_4,
-                        undefined4 param_5,undefined1 param_6)
+void request_marker_task(T_tribe *tribe,int entry_1,undefined4 entry_2,undefined4 entry_3,
+                        undefined4 entry_4,undefined1 flag)
 
 {
-  int iVar1;
+  int entry;
   int index;
-  int *piVar2;
-  int *piVar3;
-  int iVar4;
-  int local_10 [4];
+  int *next_entry;
+  int *cells;
+  int slot;
+  int entries [4];
 
-  index = find_free_task(param_1);
+  index = find_free_task(tribe);
   if (index != -1) {
-    set_task(param_1,index,0x18,0,0,0,0);
-    local_10[0] = param_2;
-    local_10[1] = param_3;
-    local_10[2] = param_4;
-    local_10[3] = param_5;
-    iVar4 = 0;
-    piVar3 = &param_1->tasks[index].remaining;
-    piVar2 = local_10;
+    set_task(tribe,index,0x18,0,0,0,0);
+    entries[0] = entry_1;
+    entries[1] = entry_2;
+    entries[2] = entry_3;
+    entries[3] = entry_4;
+    slot = 0;
+    cells = &tribe->tasks[index].remaining;
+    next_entry = entries;
     do {
-      *(short *)piVar3 = -1;
-      iVar1 = *piVar2;
-      if (iVar1 != -1) {
-        *(short *)piVar3 = (short)(char)param_1->guard_entries[iVar1 * 8];
-        *(short *)(piVar3 + 2) = (short)(char)param_1->guard_entries[iVar1 * 8 + 1];
-        param_1->tasks[index].shares[iVar4 + -0x30] = param_1->guard_entries[iVar1 * 8 + 2];
-        param_1->tasks[index].shares[iVar4 + -0x2c] = param_1->guard_entries[iVar1 * 8 + 3];
-        param_1->tasks[index].shares[iVar4 + -0x28] = param_1->guard_entries[iVar1 * 8 + 4];
-        param_1->tasks[index].shares[iVar4 + -0x24] = param_1->guard_entries[iVar1 * 8 + 5];
+      *(short *)cells = -1;
+      entry = *next_entry;
+      if (entry != -1) {
+        *(short *)cells = (short)(char)tribe->guard_entries[entry * 8];
+        *(short *)(cells + 2) = (short)(char)tribe->guard_entries[entry * 8 + 1];
+        tribe->tasks[index].shares[slot + -0x30] = tribe->guard_entries[entry * 8 + 2];
+        tribe->tasks[index].shares[slot + -0x2c] = tribe->guard_entries[entry * 8 + 3];
+        tribe->tasks[index].shares[slot + -0x28] = tribe->guard_entries[entry * 8 + 4];
+        tribe->tasks[index].shares[slot + -0x24] = tribe->guard_entries[entry * 8 + 5];
       }
-      piVar3 = (int *)((int)piVar3 + 2);
-      piVar2 = piVar2 + 1;
-      iVar4 = iVar4 + 1;
-    } while (piVar2 < &stack0x00000000);
-    param_1->tasks[index].field_0x29 = 0;
-    param_1->tasks[index].field_0x2a = param_6;
-    param_1->tasks[index].scratch = -1;
+      cells = (int *)((int)cells + 2);
+      next_entry = next_entry + 1;
+      slot = slot + 1;
+    } while (next_entry < entries + 4);
+    tribe->tasks[index].field_0x29 = 0;
+    tribe->tasks[index].field_0x2a = flag;
+    tribe->tasks[index].scratch = -1;
   }
   return;
 }

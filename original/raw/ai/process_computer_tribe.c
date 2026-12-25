@@ -8,9 +8,8 @@ void process_computer_tribe(T_tribe *tribe)
 {
   int *piVar1;
   ushort uVar2;
-  T_person *ppVar3;
+  T_person *person;
   T_object *poVar4;
-  undefined2 uVar5;
   byte bVar6;
   char cVar7;
   short sVar8;
@@ -18,15 +17,15 @@ void process_computer_tribe(T_tribe *tribe)
   int iVar10;
   uint uVar11;
   uint *puVar12;
-  undefined3 extraout_var;
-  undefined2 extraout_var_00;
-  T_object *object;
+  T_object *parked;
   byte *pbVar13;
-  T_building *pbVar14;
-  ushort local_c;
-  undefined1 uStack_9;
-  undefined4 local_8;
-  undefined4 local_4;
+  T_building *own_building;
+  ushort building_cell;
+  int radius;
+  ushort point [2];
+  ushort cell;
+  ushort shore;
+  ushort guard_cell;
 
   if (tribe->spell_delay != 0) {
     tribe->spell_delay = tribe->spell_delay - 1;
@@ -52,25 +51,21 @@ void process_computer_tribe(T_tribe *tribe)
   if ((iVar9 + 0xdU & 0x3f) == 0) {
     if (tribe->base_set != 0) {
       uVar2 = tribe->base_cell;
-      pbVar14 = tribe->buildings;
-      local_8 = CONCAT22(PART(local_8,2,2),uVar2);
-      local_4 = 0;
-      if (pbVar14 != (T_building *)0x0) {
-        PART(local_8,1,1) = (byte)(uVar2 >> 8);
-        local_8 = (uint)PART(local_8,1,1);
+      own_building = tribe->buildings;
+      radius = 0;
+      if (own_building != (T_building *)0x0) {
         do {
-          local_c = CONCAT11((char)(pbVar14->y >> 8),(char)(pbVar14->x >> 8)) & 0xfefe;
-          iVar9 = byte_distance_wrapped((char)uVar2,(char)local_c);
-          uStack_9 = (undefined1)(local_c >> 8);
-          iVar10 = byte_distance_wrapped(local_8,uStack_9);
+          building_cell = CONCAT11(own_building->y >> 8,own_building->x >> 8) & 0xfefe;
+          iVar9 = byte_distance_wrapped(uVar2 & 0xff,building_cell & 0xff);
+          iVar10 = byte_distance_wrapped(uVar2 >> 8,building_cell >> 8);
           iVar9 = iVar10 * iVar10 + iVar9 * iVar9;
-          if (local_4 < iVar9) {
-            local_4 = iVar9;
+          if (radius < iVar9) {
+            radius = iVar9;
           }
-          pbVar14 = (T_building *)pbVar14->next_in_list;
-        } while (pbVar14 != (T_building *)0x0);
+          own_building = (T_building *)own_building->next_in_list;
+        } while (own_building != (T_building *)0x0);
       }
-      iVar9 = isqrt(local_4);
+      iVar9 = isqrt(radius);
       iVar9 = (iVar9 >> 1) + (uint)game_state.computer_attributes[tribe->index][0xe];
       if ((int)(uint)tribe->base_radius < iVar9) {
         tribe->base_radius = (byte)iVar9;
@@ -78,7 +73,7 @@ void process_computer_tribe(T_tribe *tribe)
     }
   }
   else if ((iVar9 + 1U & 0x3f) == 0) {
-    produce_computer_tasks();
+    produce_computer_tasks(tribe);
   }
   else {
     step_computer_task(tribe);
@@ -101,14 +96,14 @@ void process_computer_tribe(T_tribe *tribe)
   iVar9 = -1;
 LAB_004617de:
   if (((tribe->index * 2 + game_state.turn) - 5 & 0xf) == 0) {
-    for (ppVar3 = tribe->people; ppVar3 != (T_person *)0x0; ppVar3 = (T_person *)ppVar3->next_in_list) {
-      iVar10 = is_route_blocked(ppVar3);
+    for (person = tribe->people; person != (T_person *)0x0; person = (T_person *)person->next_in_list) {
+      iVar10 = is_route_blocked(person);
       if (iVar10 != 0) {
-        iVar10 = is_guarding_2(ppVar3);
-        if ((iVar10 == 0) && (cVar7 = has_sermon_order(ppVar3), cVar7 == '\0')) {
-          if (((iVar9 != -1) && (iVar10 = is_person_being_fetched(tribe,ppVar3), iVar10 == 0)) &&
+        iVar10 = is_guarding_2(person);
+        if ((iVar10 == 0) && (cVar7 = has_sermon_order(person), cVar7 == '\0')) {
+          if (((iVar9 != -1) && (iVar10 = is_person_being_fetched(tribe,person), iVar10 == 0)) &&
              (iVar10 = can_start_task(tribe,0x11,0), iVar10 != 0)) {
-            uVar2 = ppVar3->id;
+            uVar2 = person->id;
             uVar11 = tribe->tasks[iVar9].flags;
             tribe->tasks[iVar9].flags = uVar11 | 1;
             tribe->tasks[iVar9].flags = uVar11 & 0xfffffffd | 1;
@@ -122,39 +117,38 @@ LAB_004617de:
           }
         }
         else {
-          clear_person_orders(ppVar3);
-          cancel_obstacle_steering((T_object *)ppVar3);
-          if ((ppVar3->flags2 & 0x100000) == 0) {
-            ppVar3->previous_state = ppVar3->state;
+          clear_person_orders(person);
+          cancel_obstacle_steering((T_object *)person);
+          if ((person->flags2 & 0x100000) == 0) {
+            person->previous_state = person->state;
             if (((byte)game_state.game_flags & 2) == 0) {
-              bVar6 = ppVar3->model;
+              bVar6 = person->model;
 LAB_004618f9:
               bVar6 = person_types[bVar6].default_state;
             }
             else {
-              bVar6 = ppVar3->model;
+              bVar6 = person->model;
               if (bVar6 != 7) goto LAB_004618f9;
               bVar6 = 0x27;
             }
-            empty_unit_function(ppVar3);
-            ppVar3->state = bVar6;
-            init_object_state((T_object *)ppVar3);
+            empty_unit_function(person);
+            person->state = bVar6;
+            init_object_state((T_object *)person);
           }
-          PART(local_8,0,2) = ppVar3->x;
-          PART(local_8,2,2) = ppVar3->y;
-          PART(local_4,0,2) =
-               CONCAT11((char)((ushort)PART(local_8,2,2) >> 8),(char)((ushort)(short)local_8 >> 8));
-          uVar11 = ((ushort)local_4 & 0xfe) * 2 | (ushort)local_4 & 0xfe00;
+          point[0] = person->x;
+          point[1] = person->y;
+          cell = CONCAT11(point[1] >> 8,point[0] >> 8);
+          uVar11 = (cell & 0xfe) * 2 | cell & 0xfe00;
           if ((*(byte *)((int)&game_state.cells[0].flags + uVar11 * 4 + 1) & 2) != 0) {
             building_outside_point
                       ((T_building *)object_by_id[(&game_state.cells[0].building)[uVar11 * 2] & 0x3ff]
-                       ,(short *)&local_8);
+                       ,(short *)point);
           }
-          ppVar3->anchor_x = (short)local_8;
-          ppVar3->anchor_y = PART(local_8,2,2);
-          center_in_cell(&ppVar3->anchor_x);
-          ppVar3->resting_slot = ppVar3->resting_slot & 0xf0;
-          ppVar3->resting_slot = 0;
+          person->anchor_x = point[0];
+          person->anchor_y = point[1];
+          center_in_cell(&person->anchor_x);
+          person->resting_slot = person->resting_slot & 0xf0;
+          person->resting_slot = 0;
         }
       }
     }
@@ -171,20 +165,20 @@ LAB_004618f9:
     iVar9 = -1;
 LAB_004619f3:
     if (iVar9 != -1) {
-      for (ppVar3 = tribe->people; ppVar3 != (T_person *)0x0; ppVar3 = (T_person *)ppVar3->next_in_list)
+      for (person = tribe->people; person != (T_person *)0x0; person = (T_person *)person->next_in_list)
       {
-        uVar2 = ppVar3->vehicle;
-        if ((uVar2 != 0) && ((person_state_types[ppVar3->state].flags & 8) != 0)) {
-          object = (T_object *)0x0;
+        uVar2 = person->vehicle;
+        if ((uVar2 != 0) && ((person_state_types[person->state].flags & 8) != 0)) {
+          parked = (T_object *)0x0;
           if ((uVar2 != 0) &&
              ((poVar4 = object_by_id[uVar2], (poVar4->flags2 & 1) == 0 && (poVar4->class != 0)))) {
-            object = poVar4;
+            parked = poVar4;
           }
-          if ((((object != (T_object *)0x0) && (ppVar3->id == *(ushort *)&object->field_0x7a)) &&
-              ('\0' < (char)object->field_0x9e)) &&
-             (((object->field_0xa3 == '\0' && (iVar10 = vehicle_task(object), iVar10 == 0)) &&
-              (((object->field_0x93 & 2) == 0 &&
-               (bVar6 = is_vehicle_at_home(tribe,object), CONCAT31(extraout_var,bVar6) == 0)))))) {
+          if ((((parked != (T_object *)0x0) && (person->id == *(ushort *)&parked->field_0x7a)) &&
+              ('\0' < (char)parked->field_0x9e)) &&
+             (((parked->field_0xa3 == '\0' && (iVar10 = vehicle_task(parked), iVar10 == 0)) &&
+              (((parked->field_0x93 & 2) == 0 &&
+               is_vehicle_at_home(tribe,parked) == 0))))) {
             uVar11 = tribe->tasks[iVar9].flags;
             tribe->tasks[iVar9].flags = uVar11 | 1;
             tribe->tasks[iVar9].flags = uVar11 & 0xfffffffd | 1;
@@ -195,7 +189,7 @@ LAB_004619f3:
             tribe->tasks[iVar9].phase = 3;
             clear_task_objects(tribe,iVar9);
             *(undefined2 *)&tribe->tasks[iVar9].field_0x18 = 0;
-            *(ushort *)&tribe->tasks[iVar9].field_0x16 = object->id;
+            *(ushort *)&tribe->tasks[iVar9].field_0x16 = parked->id;
             break;
           }
         }
@@ -203,34 +197,28 @@ LAB_004619f3:
     }
   }
   if ((sbyte)(tribe->index * '\x02' + (char)game_state.turn) == -0x11) {
-    for (pbVar14 = tribe->buildings; pbVar14 != (T_building *)0x0;
-        pbVar14 = (T_building *)pbVar14->next_in_list) {
-      if (pbVar14->model == 0xd) {
-        local_8 = CONCAT31(((B3 *)((uint8_t *)&(local_8) + 1))->v,(char)(pbVar14->anchor_x >> 8)) & 0xfffffffe;
-        local_8 = CONCAT22(PART(local_8,2,2),CONCAT11((char)(pbVar14->anchor_y >> 8),(char)local_8)) &
-                  0xfffffeff;
-        cVar7 = PART(local_8,1,1);
-        uVar5 = PART(local_8,2,2);
-        switch((short)((int)((int)(short)pbVar14->angle +
-                            ((int)(short)pbVar14->angle >> 0x1f & 0x1ffU)) >> 9)) {
+    for (own_building = tribe->buildings; own_building != (T_building *)0x0;
+        own_building = (T_building *)own_building->next_in_list) {
+      if (own_building->model == 0xd) {
+        shore = CONCAT11(own_building->anchor_y >> 8,own_building->anchor_x >> 8) & 0xfefe;
+        switch((short)((int)((int)(short)own_building->angle +
+                            ((int)(short)own_building->angle >> 0x1f & 0x1ffU)) >> 9)) {
         case 0:
-          PART(local_8,0,2) = CONCAT11(cVar7 + '\x06',(char)local_8);
-          local_8 = CONCAT22(uVar5,(short)local_8);
+          PART(shore,1,1) = PART(shore,1,1) + 6;
           break;
         case 1:
-          local_8 = CONCAT31(((B3 *)((uint8_t *)&(local_8) + 1))->v,(char)local_8 + '\x06');
+          PART(shore,0,1) = PART(shore,0,1) + 6;
           break;
         case 2:
-          PART(local_8,0,2) = CONCAT11(cVar7 + -6,(char)local_8);
-          local_8 = CONCAT22(uVar5,(short)local_8);
+          PART(shore,1,1) = PART(shore,1,1) - 6;
           break;
         case 3:
-          local_8 = CONCAT31(((B3 *)((uint8_t *)&(local_8) + 1))->v,(char)local_8 + -6);
+          PART(shore,0,1) = PART(shore,0,1) - 6;
         }
-        iVar9 = count_connected_water(local_8,100);
+        iVar9 = count_connected_water(shore,100);
         if (iVar9 < 100) {
           if (game_state.computer_attributes[tribe->index][0x2c] != 0) {
-            set_dismantling(pbVar14,'\x01');
+            set_dismantling(own_building,'\x01');
           }
           game_state.computer_attributes[tribe->index][0x2d] = 1;
         }
@@ -256,8 +244,8 @@ LAB_004619f3:
         tribe->computer_flags = tribe->computer_flags & 0xfff7ffff;
         return;
       }
-      local_8 = CONCAT22(PART(local_8,2,2),tribe->shot_victim_cell);
-      find_free_cell_towards(&local_8,5,CONCAT22(extraout_var_00,tribe->shot_cell));
+      guard_cell = tribe->shot_victim_cell;
+      find_free_cell_towards(&guard_cell,5,tribe->shot_cell);
       iVar9 = 0;
       puVar12 = &tribe->tasks[0].flags;
       do {
@@ -289,7 +277,7 @@ LAB_00461c7a:
         tribe->tasks[iVar9].field_0x24 = 0;
         tribe->tasks[iVar9].field_0x29 = 0;
         tribe->tasks[iVar9].field_0x2a = 0;
-        tribe->tasks[iVar9].scratch = local_8 & 0xffff;
+        tribe->tasks[iVar9].scratch = guard_cell;
         return;
       }
     }

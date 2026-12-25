@@ -3,7 +3,7 @@
 // 004cb400
 /* Computer task: attack */
 
-void __attribute__((fastcall)) step_attack_task(undefined4 param_1,undefined4 param_2,T_tribe *param_3,int param_4)
+void step_attack_task(T_tribe *param_3,int param_4)
 
 {
   T_computer_task *task;
@@ -82,7 +82,7 @@ void __attribute__((fastcall)) step_attack_task(undefined4 param_1,undefined4 pa
   uint local_50 [10];
   int local_28 [10];
 
-  uVar7 = (undefined2)((uint)param_2 >> 0x10);
+  uVar7 = 0;
   task = param_3->tasks + param_4;
   if (task->travel != 0) {
     step_vehicle_attack(param_3,param_4);
