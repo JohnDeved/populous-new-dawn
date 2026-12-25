@@ -62,6 +62,8 @@ export const TOLD = [
 
 /** `class` and `model` of a reward. The original's drawing notes there where it is on the screen. */
 const [GENERAL, REWARD, REWARD_PLACE] = [6, 2, [0x68, 0x69, 0x6a, 0x6b]]
+/** `class` of a free record. It keeps the rest of what it was, until a new object clears it. */
+const FREE = 0
 /** Places in the state that the original fills from memory it never set. */
 const [OBJECTS, ORDERS, ROUTES, FAILED_ROUTES] = [2000, 800, 401, 8]
 /** The route that is being built, from the start of the state. */
@@ -94,7 +96,7 @@ export function checksum(game: Game): number {
   for (let i = 0; i < OBJECTS; i++) {
     const at = i * size
     content[flags + at]! &= 0xfe
-    if (content[kind + at] === GENERAL && content[model + at] === REWARD)
+    if ([GENERAL, FREE].includes(content[kind + at]!) && content[model + at] === REWARD)
       clear(state.objects + at, 0, 1, REWARD_PLACE)
   }
   for (let i = 0; i < ORDERS; i++) {
