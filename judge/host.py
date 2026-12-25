@@ -179,14 +179,16 @@ class Original:
             esi=UC_X86_REG_ESI, edi=UC_X86_REG_EDI, ebp=UC_X86_REG_EBP, esp=UC_X86_REG_ESP).items()}
         return f'{self.cpu.reg_read(UC_X86_REG_EIP):x} from {" ".join(found[:12])} {registers}'
 
-    def replace(self, address, action=0):
-        """Answer a cdecl function ourselves: a fixed result or a Python function."""
+    def replace(self, address, action=0, pop=0):
+        """Answer a function ourselves: a fixed result or a Python function.
+
+        `pop` is the number of argument bytes the original removes itself."""
         def hook(cpu, _address, _size, _data):
             esp = cpu.reg_read(UC_X86_REG_ESP)
             args = lambda i: self.u32(esp + 4 + 4 * i)
             result = action(args) if callable(action) else action
             cpu.reg_write(UC_X86_REG_EAX, (result or 0) & 0xFFFFFFFF)
-            cpu.reg_write(UC_X86_REG_ESP, esp + 4)
+            cpu.reg_write(UC_X86_REG_ESP, esp + 4 + pop)
             cpu.reg_write(UC_X86_REG_EIP, self.u32(esp))
         self.cpu.hook_add(UC_HOOK_CODE, hook, begin=address, end=address)
 

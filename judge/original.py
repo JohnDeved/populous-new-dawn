@@ -25,6 +25,7 @@ class Mission:
         o.call(o.entry, until=0x4A4450)
         for address in SKIPPED:
             o.replace(address)
+        o.replace(0x56D200, pop=4)  # Earthquake and Volcano switch the music here
         o.run(0x4A4450, 0x4A4586)  # the program's own startup, up to its main loop
         o.set_u16(MISSION, number)
         o.call(0x410D00)           # start a single-player mission
