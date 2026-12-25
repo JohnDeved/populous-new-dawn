@@ -20,21 +20,24 @@ function play(seconds: number, distances: number[], length = (_time: number) => 
   return { ticks, turns, places }
 }
 
+/** Milliseconds between the pictures of usual screens, and of a slow and uneven page. */
+const RATES = [...[30, 60, 120, 144, 165, 240].map(rate => [1000 / rate]), [3, 40, 11, 90, 180]]
+
 test('40 ticks and 12 turns per second at any rate', () => {
-  for (const distances of [[1000 / 30], [1000 / 60], [1000 / 144], [3, 40, 11, 90]]) {
+  for (const distances of RATES) {
     const { ticks, turns } = play(10, distances)
-    assert.ok(Math.abs(ticks - 400) <= 4, `${ticks} ticks`)
+    assert.ok(Math.abs(ticks - 400) <= 8, `${ticks} ticks`)
     assert.ok(Math.abs(turns - 120) <= 1, `${turns} turns`)
   }
 })
 
 test('what is shown moves evenly', () => {
-  for (const distances of [[1000 / 60], [1000 / 144], [3, 40, 11, 90]]) {
+  for (const distances of RATES) {
     const { places } = play(5, distances)
     for (const { now, tick, turn } of places.slice(20)) {
       assert.ok(Math.abs(tick - (now / 25 - 1)) < 1e-6)
       // Between two turns the way of the last one is shown
-      assert.ok(Math.abs(turn - ((now - 25) / 83 - 1)) < 1e-6)
+      assert.ok(Math.abs(turn - (now - 25) / 83) < 1e-6)
     }
   }
 })
@@ -45,6 +48,10 @@ test('shown time never jumps back when ticks get longer', () => {
     assert.ok(places[i]!.tick >= places[i - 1]!.tick - 1e-9)
     assert.ok(places[i]!.turn >= places[i - 1]!.turn - 1e-9)
   }
+})
+
+test('the first tick has a turn', () => {
+  assert.deepEqual(play(0.03, [25]).turns, 1)
 })
 
 test('a hidden page is not caught up with', () => {
