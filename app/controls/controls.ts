@@ -36,7 +36,7 @@ const SPELL_KEYS: Record<string, number> = { Digit7: 8, Digit8: 14, Digit9: 4, D
 /** `spell_button_state`: there is a shot. */
 const READY = 3
 /** The browser's numbers of the mouse buttons. */
-const [MIDDLE, SECOND] = [1, 2]
+const [FIRST, MIDDLE, SECOND] = [0, 1, 2]
 const BUTTONS = [MOUSE.left, MOUSE.middle, MOUSE.right]
 
 /** Something that the player did since the last tick. */
@@ -71,7 +71,8 @@ export function createControls(
   /** Units per CSS pixel, and the size of the window in units. */
   let unit = 1
   const size = { width: WIDTH, height: HEIGHT, panel: 0 }
-  let leftDown = false
+  /** Mouse buttons that are down. */
+  const buttons = new Set<number>()
   /** The middle button is down, or the right one drags. */
   let drags = false
   /** Where the right button went down, until it drags or comes up. */
@@ -98,7 +99,7 @@ export function createControls(
   })
   // After a click on the map the pointer goes to its middle. A held button moves on from there
   mod.on('move_mouse_pointer', (x, y) => {
-    if (!leftDown || drags) return
+    if (!buttons.has(FIRST) || drags) return
     shift.x += x - told.x
     shift.y += y - told.y
   })
@@ -179,8 +180,9 @@ export function createControls(
   /** The window is no longer in front: the original drops everything (004a4450). */
   function forget() {
     keys.forget()
+    buttons.clear()
     pressed = undefined
-    leftDown = drags = turns = false
+    drags = turns = false
     shift.x = shift.y = waiting.length = 0
     waiting.push({
       act() {
@@ -291,20 +293,19 @@ export function createControls(
     if (!(button in BUTTONS) || isOn(event, 'a, button, input, select')) return
     // Else the middle button scrolls the page
     if (button === MIDDLE) event.preventDefault()
+    buttons.add(button)
     click(button, true)
     if (button === MIDDLE) {
       drags = true
       pointer.wayX = pointer.wayY = 0
-    } else if (button !== SECOND) {
-      leftDown = true
-    } else if (!drags && !shiftKey && !ctrlKey && !altKey) {
+    } else if (button === SECOND && !drags && !shiftKey && !ctrlKey && !altKey) {
       if (globals.draw_mode === GLOBE || interfaces.at(pointer.x, pointer.y)) return
       pressed = { x: pointer.x, y: pointer.y }
     }
   })
-  addEventListener('mouseup', event => {
-    const { button } = event
-    if (!(button in BUTTONS) || isOn(event, 'a, button, input, select')) return
+  addEventListener('mouseup', ({ button }) => {
+    // The window may have lost it since. Alone it would be an order
+    if (!buttons.delete(button)) return
     if (button === SECOND && turns) {
       drags = turns = false
       waiting.push({ act: () => game.action(DRAG_END) })
@@ -316,7 +317,6 @@ export function createControls(
     } else if (button === SECOND) {
       pressed = undefined
     } else {
-      leftDown = false
       shift.x = shift.y = 0
     }
   })
@@ -349,8 +349,9 @@ export function createControls(
     mission() {
       keys.mission()
       camera.mission()
+      buttons.clear()
       pressed = undefined
-      leftDown = drags = turns = false
+      drags = turns = false
       shift.x = shift.y = waiting.length = 0
     },
 
