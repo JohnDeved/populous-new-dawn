@@ -68,10 +68,10 @@ The picture **only reads** the state. It never writes to it. Two kinds of drawin
 | `shadows.ts` | shadows, halo, swamp, footprints | |
 | `spells.ts` | lightning, tornado, debris, wobbling models | |
 | `sky.ts` | backdrop, clouds, flash | 330 |
-| `globe.ts`, `globe-land.ts`, `small.ts`, `stars.ts`, `disc.ts` | world view, its land, stars and projection | 440 |
-| `marks.ts` | everything that lies on the globe | 520 |
-| `map.ts`, `dots.ts` | round map and its dots | 290 |
-| `flat.ts`, `moving.ts` | lists of flat shapes and pictures; places between two turns on both maps | 310 |
+| `globe.ts`, `globe-land.ts`, `small.ts`, `stars.ts`, `disc.ts` | world view, its land, stars and projection | 500 |
+| `marks.ts` | everything that lies on the globe | 640 |
+| `map.ts`, `dots.ts` | round map and its dots | 310 |
+| `flat.ts`, `moving.ts` | lists of flat shapes and pictures; places between two turns on both maps | 330 |
 | `picture.ts`, `stage.ts` | renderer, passes, size, lost card, what mods use | 350 |
 
 About 3,500 lines.
@@ -528,6 +528,13 @@ Over the limit are scenes with things that are not drawn yet: `spell-swarm` (1.2
 
 The address needs `&part=`: how far the original was on the way to its last turn, `moment.turnPart` in `judge/scene.ts`. Without it walking people stand elsewhere. WebGPU and WebGL2 differ by more than 32 in 19 to 207 pixels of a scene, at most 0.08 %. The rest is enlarged people, whose pictures the original filters differently, and single pixels at edges.
 
+**World view and round map** [T]:
+
+- `node judge/globe.ts`: in 15 scenes of the world view every picture, tint, ring and mark has the same place, size, opacity and order as in the original's list, and so have all stars. The scenes show the globe round, half open and flat on both ways, fog, a fight, Swarm, Firestorm, Angel of Death, Invisibility, a plan, a range and Towers. The small tiles of the land are equal to the last texel, but for 2 cells in mission 10 and 18, where the original's are older than its land.
+- `node judge/map.ts`: the round map before it is turned is equal in every pixel in all 196 scenes that have one.
+- `node judge/look.ts`: the world view differs by 0.6 to 1.7 on average, with 0.18 to 0.38 % of the pixels off by more than 32, on WebGPU and WebGL2 alike. What is left are lines at the edges of the original's triangles, one place where it cuts them smaller in another way, and pictures at the edge of the globe, which are not in their own size. The round map, now with the control panel over it: 0.02 to 0.20, at most 0.14 %. While the globe moves, the original's map is one picture behind it; then it is not compared.
+- `judge/globe.test.ts`: at 60 and 144 pictures per second a thrown globe and one that opens are within 0.6 units of the same way at 1,000 pictures per second.
+
 The trial's numbers for the starts of missions 1, 5, 10 and 22:
 
 | Area | Now | Limit to start with |
@@ -572,7 +579,7 @@ The pictures of the original are game art. Whether they may lie in the repositor
 ## 19. Not checked
 
 - Speed on any real graphics card, Safari, Firefox, tablets.
-- **Not** drawn yet: ground shadows, halo, swamp, lightning, tornado, debris, blast wobble, overlays, footprints, globe, minimap. Their rules come from drawing.md and the code.
+- **Not** drawn yet: ground shadows, halo, swamp, lightning, tornado, debris, blast wobble, overlays, footprints. Their rules come from drawing.md and the code.
 - Drawn, but in no scene yet: smoke trails, models lit from below, linked objects.
 - View 4 as a picture of the original. Views 2 and 3 and four moments of a change (two to near, two to high) were compared for land and sky.
 - A second output for distance next to our paint depth, shadow maps, and all other options.
