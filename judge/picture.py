@@ -58,11 +58,10 @@ from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EIP, UC
 import host
 from display import VERTEX, Display
 from host import STACK, STACK_SIZE, WINDOWS, Original
-from names import FUNCTIONS, NAMES, address, offset, size
+from names import FUNCTION, FUNCTIONS, NAMES, address, offset, size
 
 host.HEAP = 0x05000000  # low, because WebAssembly memory starts at 0
 
-FUNCTION = {item['name']: at for at, item in FUNCTIONS.items() if item.get('name')}
 STARTS = sorted(FUNCTIONS)
 # The main loop, from its first line to the wait for the next frame.
 STARTUP, LOOP_READY, FRAME, FRAME_DRAWN, FRAME_END = 0x4A4450, 0x4A458C, 0x4A4594, 0x4A4792, 0x4A47CC

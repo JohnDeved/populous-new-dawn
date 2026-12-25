@@ -8,7 +8,15 @@
  * says where each file lies, and which packs a mission needs.
  */
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { TABLES } from '../game/boot.ts'
@@ -83,7 +91,11 @@ function main(folder = '.tools/game', target = 'packs') {
     if (pack === 'core') contents.push([TABLES, Buffer.from(tables(read(PROGRAM, PROGRAM_HASH)))])
     const whole = Buffer.concat(contents.map(([, content]) => content))
     const file = `${pack.replaceAll(' ', '-')}.${hash(whole).slice(0, 12)}.gz`
-    if (!existsSync(join(target, file))) writeFileSync(join(target, file), gzipSync(whole))
+    if (!existsSync(join(target, file))) {
+      // Under its name only when complete: a name that exists is never written again
+      writeFileSync(join(target, 'new'), gzipSync(whole))
+      renameSync(join(target, 'new'), join(target, file))
+    }
     index.packs[pack] = { file, files: {} }
     let at = 0
     for (const [name, { length }] of contents) {

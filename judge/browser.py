@@ -6,11 +6,13 @@ python judge/browser.py GAME_FOLDER [--mission 1] [--turns 200] [--seed N] [--se
 Build first with original/build.py wasm; needs node 24. The browser part starts from a copy
 of the original's memory after the mission is loaded. With --start it knows nothing of the
 original: it starts the program and the mission itself, from the packs of tools/pack.ts, by the
-menu for single missions or by the star map of a new campaign. Then all texts and all globals
-that the rules use must agree too. --after plays 50 turns of another mission first. Both get the same random orders if there is a seed, and must
-agree after every turn. judge/play.ts is the other half.
+menu for single missions or by the star map of a new campaign. Then all globals that the rules
+use must agree too, with the texts, models, shapes and animations they point to. --after plays 50
+turns of another mission first. Both get the same random orders if there is a seed, and must agree
+after every turn. judge/play.ts is the other half.
 """
 import argparse
+import bisect
 import json
 import re
 import struct
@@ -19,6 +21,8 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+
+import numpy as np
 
 import host
 
@@ -42,7 +46,9 @@ OUTSIDE = {
     'screen': 'screen_pixel_bits',
     'a list of files, with what the original remembers of an open one':
         'data_point0_0_dat_sprite model_files shapes_resource sky_0_filename_template',
-    'scratch memory': 'global_string_buffer'}
+    'a small file that nothing reads': 'vspr_0_loaded vspr_related',
+    'an address far behind the texts': 'text_memory_end',
+    'scratch memory': 'big_temp_buffer global_string_buffer polypool_mem_end_2 polypool_mem_ptr_2'}
 
 
 class Browser:
@@ -108,28 +114,47 @@ def used_globals():
             yield name, at, size(kind)
 
 
-def different_globals(original, ours):
-    """Names of the globals that differ, with the number of bytes. An address in the memory that
-    the program asked for may be another one."""
-    expected, actual = (o.read(GLOBALS, GLOBALS_END - GLOBALS) for o in (original, ours))
+def different_memory(original, ours):
+    """Names of the globals that differ, with the number of bytes. Memory that the program asked for
+    lies elsewhere in ours, so an address there is followed, and what it points to is compared."""
+    blocks, found, waiting = sorted(original.sizes), {}, []
+
+    def follow(name, x, y):
+        """Whether both addresses are the same place of the same block."""
+        if not (host.HEAP <= x < original.heap_next and GLOBALS_END <= y < host.HEAP):
+            return False
+        i = bisect.bisect(blocks, x)
+        block, before = blocks[i - 1], blocks[i - 2]
+        if x == block and found.get(before) == y - (x - before):
+            return True  # the end of the block before
+        if block not in found:
+            found[block] = y - (x - block)
+            waiting.append((name, block))
+        return found[block] == y - (x - block)
+
+    def compare(name, a, b):
+        left = done = 0
+        for i in np.flatnonzero(np.frombuffer(a, np.uint8) != np.frombuffer(b, np.uint8)).tolist():
+            if i < done:
+                continue
+            for at in range(min(i, len(a) - 4), max(i - 4, done - 1, -1), -1):  # records may be packed
+                if follow(name, *(struct.unpack_from('<I', data, at)[0] for data in (a, b))):
+                    done = at + 4
+                    break
+            else:
+                left += 1
+        if left:
+            yield f'{name} {left}'
+
     outside = ' '.join(OUTSIDE.values()).split()
     for name, at, length in used_globals():
-        a, b = (data[at - GLOBALS:][:length] for data in (expected, actual))
-        if a == b or name in outside:
-            continue
-        words = [struct.unpack(f'<{length // 4}I', data[:length & ~3]) for data in (a, b)]
-        left = [i for i, (x, y) in enumerate(zip(*words)) if x != y and not (x >= host.HEAP and y >= GLOBALS_END)]
-        if left or a[length & ~3:] != b[length & ~3:]:
-            yield f'{name} {len(left)}'
-    if texts(original.read) != texts(ours.read):
-        yield 'texts'
-
-
-def texts(read):
-    """The language file in memory, and where each text begins in it."""
-    start, end = struct.unpack('<2I', read(address('text_memory'), 8))
-    places = struct.unpack('<1318I', read(address('texts'), 4 * 1318))
-    return read(start, (end - start) // 2), [place - start for place in places]
+        if name not in outside:
+            yield from compare(name, original.read(at, length), ours.read(at, length))
+    while waiting:
+        name, block = waiting.pop()
+        content = original.read(block, original.sizes[block])
+        content = content[:-15] + content[-15:].rstrip(b'\0')  # it asks for whole 16 bytes
+        yield from compare(f'what {name} points to', content, ours.read(found[block], len(content)))
 
 
 def main():
@@ -157,8 +182,8 @@ def main():
         if found := difference(original.state(), ours.state()):
             print(f'mission {options.mission} after loading: {found}')
             sys.exit(1)
-        if found := [*different_globals(original.o, ours)]:
-            print(f'mission {options.mission} after loading, bytes in globals: {", ".join(found)}')
+        if found := [*different_memory(original.o, ours)]:
+            print(f'mission {options.mission} after loading, different bytes: {", ".join(found)}')
             sys.exit(1)
     else:
         ours = Browser(original.o)

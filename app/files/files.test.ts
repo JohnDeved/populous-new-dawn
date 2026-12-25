@@ -19,22 +19,24 @@ const folder: Record<string, Uint8Array<ArrayBuffer>> = {
   'land-c.2.gz': new Uint8Array(gzipSync('c')),
 }
 
-test('packs are fetched once, a mission brings its packs, and a failed one is tried again', async () => {
+test('packs are fetched once, a mission brings its packs, and what failed is tried again', async () => {
   const asked: string[] = []
-  let broken = true
+  let broken = 'index.json'
   const files = createFiles(async name => {
     asked.push(name)
-    if (name === 'land-c.2.gz' && broken) throw new Error('offline')
+    if (name === broken) throw new Error('offline')
     return new Response(folder[name]!)
   })
+  await assert.rejects(files.load('core'), /offline/)
+  broken = 'land-c.2.gz'
   assert.equal(files.read('data/a.dat'), undefined)
   await Promise.all([files.load('core'), files.load('core')])
   assert.equal(text(files.read('data/b.dat')), 'bbb')
   await assert.rejects(files.load('mission 5'), /offline/)
-  broken = false
+  broken = ''
   await files.load('mission 5')
   assert.equal(text(files.read('data/c.dat')), 'c')
-  assert.deepEqual(asked, ['index.json', 'core.1.gz', 'land-c.2.gz', 'land-c.2.gz'])
+  assert.deepEqual(asked, ['index.json', 'index.json', 'core.1.gz', 'land-c.2.gz', 'land-c.2.gz'])
   await assert.rejects(files.load('mission 7'), /no pack mission 7/)
 })
 
