@@ -11,3 +11,10 @@ export const readProgram = (): Program => ({
   module: new WebAssembly.Module(readFileSync(built('rules.wasm'))),
   description: JSON.parse(readFileSync(built('rules.json'), 'utf8')),
 })
+
+const pack = (name: string) => new URL(`../packs/${name}`, import.meta.url)
+
+/** False until `node tools/pack.ts` has run. */
+export const isPacked = () => existsSync(pack('index.json'))
+
+export const readPack = (name: string) => readFileSync(pack(name))

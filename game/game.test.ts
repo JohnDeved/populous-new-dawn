@@ -70,8 +70,8 @@ test('an error in a mod does not stop the game', { skip }, () => {
   assert.deepEqual(errors, ['angle_distance', 'angle_distance'])
 })
 
-test('a mission without its files does not start', { skip }, () => {
-  assert.throws(() => newGame().start(5, 'single'), /Mission 5 is not loaded/)
+test('a mission does not start without its files', { skip }, () => {
+  assert.throws(() => newGame().start(5, 'single'), /Mission 5: .* is not loaded/)
 })
 
 test('events carry the arguments of the rules', { skip }, () => {

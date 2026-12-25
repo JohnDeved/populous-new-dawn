@@ -17,7 +17,7 @@ This folder runs the converted rules (`original/raw/`) as WebAssembly. It is the
 | `library.ts` | Files, texts and memory for the rules |
 | `views.ts` | Records in memory as objects with named fields |
 | `rules.ts` | The WebAssembly module, its memory and its slots |
-| `built.ts` | Reads the built files, for tests in Node |
+| `built.ts` | Reads the built files and the packs, for tests in Node |
 
 ## How it works
 
@@ -78,7 +78,7 @@ The original draws at most 40 pictures and plays 12 turns per second. Parts of t
 1. **The tables of the program,** from `start.bin`. `tools/pack.ts` cuts them out of `d3dpoptb.exe`: the sections `.rdata` and `.data`, and two small tables that lie between the code. No code of the program is in it.
 2. **The original's own start,** converted: options (`apply_default_options`), texts (`init_lang`) and everything else (`init_all`). As in the original, mission 1 is started once on the way, unseen. That leaves traces: without it, the computer tribes keep a spell in the first campaign mission that they should lose.
 
-`start(mission, 'single')` is the original's menu for single missions, `start(mission, 'campaign')` its star map: Blue knows what he has learned, and gets two extra spells in some missions. A new campaign begins with `game.rules.call('start_campaign')`. Both load the mission with the original's code, which asks `readFile` for its files by name and at once. So the packs must be there before, and `start` stops with an error if the level is not. The names of all packs, their files and hashes are in `tools/files.json`; `mission 5` stands for the packs that mission needs besides `core`. `start` works again at any time, for the next mission or the same one.
+`start(mission, 'single')` is the original's menu for single missions, `start(mission, 'campaign')` its star map: Blue knows what he has learned, and gets two extra spells in some missions. A new campaign begins with `game.rules.call('start_campaign')`. Both load the mission with the original's code, which asks `readFile` for its files by name and at once. So the packs must be there before. `start` throws an error with the name of the first file that is missing; load the packs and call it again. The names of all packs, their files and hashes are in `tools/files.json`; `mission 5` stands for the packs that mission needs besides `core`. `start` works again at any time, for the next mission or the same one.
 
 Compare a start without any help of the emulator with the original:
 
