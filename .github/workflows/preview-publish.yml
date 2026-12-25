@@ -85,7 +85,8 @@ jobs:
           LOGS: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
         run: |
           # Only the newest commit counts, also when somebody runs an old build again
-          [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)" = "$COMMIT" ] || exit 0
+          head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)
+          [ "$head" = "$COMMIT" ] || exit 0
           mark='<!-- populous-cloudflare-preview:v1 -->'
           commit=$(grep -oP '^Version Preview URL: \Khttps://[a-z0-9-]+-populous-new-dawn\.webtorrent\.workers\.dev$' <<< "$OUTPUT" || true)
           branch=$(grep -oP '^Version Preview Alias URL: \Khttps://[a-z0-9-]+-populous-new-dawn\.webtorrent\.workers\.dev$' <<< "$OUTPUT" || true)
