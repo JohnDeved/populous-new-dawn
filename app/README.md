@@ -1,6 +1,6 @@
 # The browser part
 
-Notes for phase 4 that the original program cannot tell us. They come from the old version (commit `77228bbf`) and were not measured again.
+Notes for phase 3 that the original program cannot tell us. They come from the old version (commit `77228bbf`) and were not measured again.
 
 ## Extras we keep
 

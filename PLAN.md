@@ -76,41 +76,44 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 - Ten system documents in `original/docs/` hold what years of research found out. Every statement was checked against the original program by one agent and attacked by another.
 - `original/names.json` holds names for functions, globals and records. All 1,450 functions with game rules have a name and a purpose, checked in the code. Names are still checked again when a function is cleaned.
 - The old simulation, its tests, all evidence, tooling, ledgers and outdated documents are deleted.
-- One GitHub workflow remains: check. Nothing publishes to the live site by itself any more. Preview links return in phase 4, and production in phase 6, each with a workflow the owner approves.
+- One GitHub workflow remains: check. Nothing publishes to the live site by itself any more. Preview links return in phase 3, and production in phase 6, each with a workflow the owner approves.
 
-### 3. Clean C++ for Mission 1
+### 3. Playable in the browser
 
-- **Automatic check:** `pnpm run check` also compiles the C++ and compares it with recorded results of the original, without needing the game.
-- **The converted C runs.** All 1,450 rule functions compile. With all of them swapped in at once, every mission plays at least 200 turns without input exactly like the original, and Mission 1 plays 1,000. So the whole game can run early on converted C and be cleaned file by file while it stays playable.
-- **Converted C** lives in `original/raw/`, one function per file. A file is deleted when its clean version is proven. Every function of the rules stays, also the ones the finished game never uses: the owner may want to bring them back (`original/docs/unused.md`).
+The owner put this first: a rule that works is good enough to play with, clean or not.
+
+- **Rules:** the converted C in `original/raw/`, compiled to WebAssembly with the game state at the original addresses. The judge can then compare browser and original byte by byte.
+- **The converted C runs.** All 1,450 rule functions compile. With all of them swapped in at once, every mission plays at least 200 turns without input exactly like the original, and Mission 1 plays 1,000.
 - **Tools:** `original/build.py` compiles everything. `judge/swap.py` plays the original and our version side by side, with random orders if wanted, and finds the function behind a difference. `judge/calls.py` compares single calls and shows how much of a function ran.
-- **First goal:** long games with random orders match in all missions, and every function that no game reaches is compared by direct calls.
-- **Records first:** objects, people, buildings, tribes, orders, land. One header per topic, with checked sizes and offsets.
-- **Then the functions,** system by system. 1,000 turns of Mission 1 without input use 325 of the 1,450 rule functions. Player orders, building, spells and a full win add more, so recordings for those come first.
-- One file per topic, for example `original/people/orders.cpp`. Each function keeps its original address in a comment.
-- Functions that no recording reaches are marked as unproven.
-
-**Done when** every rule function that a recorded Mission 1 win uses is clean and proven, and all of them together leave the original unchanged.
-
-### 4. Mission 1 in the browser
-
-- **Rules:** the same C++, compiled to WebAssembly with the game state at the original addresses. The judge can then compare browser and original byte by byte.
+- **All missions at once:** the rules cover all 25, so none of them waits for its own phase. Long games with random orders find what is still wrong.
 - **Data:** read the original level, model, sprite, text and sound files directly. A save is a copy of the state.
 - **Drawing:** Three.js reads the state after each turn and blends between turns. The original's drawing order and lighting.
 - **Feel:** camera, input, selection, animation rhythm and sound triggers, from the original code. Where the original moves in steps, the steps stay and the picture blends between them.
-- **Interface:** main menu, star map, HUD, panels and messages, from the original code, art and positions. That code is cleaned here.
+- **Interface:** main menu, star map, HUD, panels and messages, from the original code, art and positions. It may start as converted C too.
 - **Preview links** for the owner, separate from the live site.
 - **Developer menu:** all missions, spells, judge view, speed test.
 
-**Done when** the recorded win matches on every turn, it looks and controls like the original, and the owner has played it.
 
-### 5. Missions 2 to 25
+**Done when** the owner can play the campaign from the main menu, it looks and controls like the original, and long games with random orders match in all missions.
 
-- Each mission brings in the rule functions it needs. Without input, all 25 missions reach 664 (1,000 turns of Mission 1, 500 of the others). Most later missions add fewer than 20.
-- Per mission, the judge checks a run without input and a recorded win.
-- The tutorial follows once its systems exist.
+### 4. Every rule proven
 
-**Done when** all 25 missions match in both runs, and Ghidra is no longer needed for rules, menus or drawing.
+- A recorded win of every mission, started like the campaign starts it.
+- Every function that no game reaches is compared by direct calls, or marked as unproven.
+- **Automatic check:** `pnpm run check` compiles the rules and compares them with recorded results of the original, without needing the game.
+- The tutorial.
+
+**Done when** all 25 missions match in a run without input and in a recorded win.
+
+### 5. Clean C++
+
+Runs on the side from now on, whenever it does not hold up phases 3 and 4. The game stays playable and matching after every step.
+
+- **Records first:** objects, people, buildings, tribes, orders, land. One header per topic, with checked sizes and offsets.
+- **Then the functions,** system by system, one file per topic, for example `original/people/orders.cpp`. Each function keeps its original address in a comment.
+- A converted file is deleted when its clean version is proven. Every function of the rules stays, also the ones the finished game never uses: the owner may want to bring them back (`original/docs/unused.md`).
+
+**Done when** no converted C is left, and Ghidra is no longer needed for rules, menus or drawing.
 
 ### 6. Finish
 
@@ -132,7 +135,7 @@ Wishes of the owner for after the game matches the original. None of them belong
 
 ## The judge
 
-Today `judge/trial.py` shows that the original can be stepped, repeated and compared. Phase 3 turns it into the judge:
+Today `judge/trial.py` shows that the original can be stepped, repeated and compared. It becomes the judge:
 
 - One command: `judge <mission> [recording]`. It prints the first difference as turn, object, field, expected and actual value.
 - It will ignore the few filler bytes the original never sets and never reads. They hold leftovers from scratch memory, so any new code changes them. At most 16 of 858,468 bytes in the runs so far.
