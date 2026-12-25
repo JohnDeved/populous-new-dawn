@@ -8,21 +8,27 @@ import {
 } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
 import type { Files, Part, Picture, Screen } from '../parts.ts'
+import { Banks } from './banks.ts'
 import { Colours } from './colours.ts'
 import { effects } from './effects.ts'
 import { globe } from './globe.ts'
 import { Ground } from './ground.ts'
 import { land } from './land.ts'
 import { map } from './map.ts'
-import { models } from './models.ts'
+import { models, PanelModels } from './models.ts'
+import { objects, Things } from './objects.ts'
 import { overlays } from './overlays.ts'
 import { sky } from './sky.ts'
+import { sorted, Sorted } from './sorted.ts'
 import { sprites } from './sprites.ts'
 import type { Stage } from './stage.ts'
 import { View } from './view.ts'
 
-/** Back to front. */
-const LAYERS = [sky, land, models, sprites, effects, overlays, globe, map]
+/**
+ * The order in which the layers prepare a picture. PASS says who is painted first. Between
+ * `objects` and `sorted` each can add to the sorted list.
+ */
+const LAYERS = [objects, sky, land, sprites, models, effects, overlays, sorted, globe, map]
 
 /** Everything drawn with Three.js. */
 export async function createPicture(
@@ -37,6 +43,7 @@ export async function createPicture(
   let stage: Stage | undefined
   let layers: Part[] = []
   let running = false
+  let panelModels: PanelModels | undefined
 
   async function build() {
     const renderer = new WebGPURenderer({ canvas, antialias: !exact, forceWebGL: webgl })
@@ -47,6 +54,8 @@ export async function createPicture(
     renderer.onDeviceLost = () =>
       void rebuild().catch((error: unknown) => game.complain(error, 'picture'))
     await renderer.init()
+    const colours = new Colours(game, files)
+    const banks = new Banks(game, files, colours)
     stage = {
       game,
       files,
@@ -54,11 +63,15 @@ export async function createPicture(
       scene: new Scene(),
       exact,
       view: new View(exact),
-      colours: new Colours(game, files),
+      colours,
       ground: new Ground(game, files),
+      banks,
+      things: new Things(game),
+      sorted: new Sorted(banks),
     }
     const made = stage
     layers = LAYERS.map(layer => layer(made))
+    panelModels = new PanelModels(made)
   }
 
   /** The card took everything away, for example after sleep. A lost canvas never comes back. */
@@ -80,6 +93,7 @@ export async function createPicture(
     colours.mission()
     ground.mission()
     await Promise.all(layers.map(layer => layer.mission?.()))
+    panelModels!.mission()
   }
 
   /** What shows where nothing is drawn: the sky's colour, or black around the globe (0047a930). */
@@ -112,6 +126,7 @@ export async function createPicture(
       clear(stage)
       view.look(moment, exact ? matrixOf(game) : undefined)
       ground.part.value = moment.turnPart
+      panelModels?.flush()
       for (const layer of layers) layer.draw?.(moment)
       renderer.render(scene, camera)
     },
@@ -121,7 +136,7 @@ export async function createPicture(
     },
     pick: (x, y) => ({ screen: { x, y } }),
     heard: { all: 0, sea: 0, low: 0, high: 0, trees: false, shield: false, weak: [] },
-    drawModel: () => {},
+    drawModel: (...given) => panelModels?.add(...given),
   }
 }
 

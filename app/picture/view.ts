@@ -5,7 +5,20 @@
  * Camera units are half a unit of the map across the ground, so a cell is 256 wide. Heights
  * are the map's own. The camera is at 0, 0, 0 and looks along z.
  */
-import { clamp, dot, float, floor, mod, uniform, vec3, vec4 } from 'three/tsl'
+import {
+  clamp,
+  dot,
+  float,
+  floor,
+  max,
+  min,
+  mod,
+  select,
+  uniform,
+  vec2,
+  vec3,
+  vec4,
+} from 'three/tsl'
 import { type Node, Vector2, Vector3 } from 'three/webgpu'
 import type { Moment } from '../parts.ts'
 
@@ -20,10 +33,39 @@ const TURN = Math.PI / 1024
 const [BUCKET, LAST_BUCKET] = [16, 3584]
 /** Added to a depth, so that places behind the camera's point still have a bucket. */
 const NEAR = 0x7000
-/** Steps within a bucket, see SUB. */
-const STEPS = 256
-/** Who is in front within one bucket. Smaller is nearer. The faces of a model count up from `model`. */
-export const SUB = { sprite: 4, model: 8, mark: 239, land: 240 }
+/** Cells from the camera to the farthest thing that is drawn. */
+export const REACH = 45
+/** The buckets of everything between the eye and there. */
+const [FIRST_BUCKET, BUCKETS] = [1280, 1280]
+/**
+ * Within a bucket the original paints cell by cell, row by row, and what came first ends on
+ * top. This is the order in a cell. Models have several steps, see `Models` in banks.ts.
+ */
+export const STEP = { sprite: 0, model: 1, mark: 8, land: 9 }
+const STEPS = 10
+const SIDE = 2 * REACH + 1
+/** Number of a cell, row by row, counted from the camera's cell. */
+export const cellOf = (column: number, row: number): number => (row + REACH) * SIDE + column + REACH
+export const cellNode = (cell: Node<'vec2'>): Node<'float'> => dot(cell.add(REACH), vec2(1, SIDE))
+/**
+ * The card's depth has no room for all cells in each bucket. So here a row counts as this many
+ * columns. That is right for things less than this far apart, and others do not touch.
+ */
+const ROW = 6
+/** Room of a bucket. */
+const PLACES = (SIDE * ROW + SIDE) * STEPS
+/** So each place is a whole number for the card's depth of 24 bits. */
+const DEEPEST = 2 ** 23
+
+/** The bucket of a depth. `bias` is in units of depth. */
+export const bucketOf = (depth: number, bias: number): number =>
+  Math.min(Math.max(Math.floor((depth + NEAR + bias) / BUCKET), 0), LAST_BUCKET)
+
+/** As `View.paint`. */
+export function paintOf(bucket: number, cell: number, step: number): number {
+  const place = (cell - Math.floor(cell / SIDE) * (SIDE - ROW)) * STEPS + step
+  return (Math.min(Math.max(bucket - FIRST_BUCKET, 0), BUCKETS - 1) * PLACES + place) / DEEPEST
+}
 
 export class View {
   /** Point under the camera, in units of the map. */
@@ -49,7 +91,7 @@ export class View {
     this.whole = exact ? Math.floor : value => value
   }
 
-  /** The first cell of the picture is the one under the camera. */
+  /** The cell under the camera. The order in a bucket counts from it. */
   readonly cell = uniform(new Vector2())
 
   /**
@@ -112,45 +154,62 @@ export class View {
     return vec3(x, turned.y.sub(this.exact ? floor(drop) : drop), z)
   }
 
-  /** Bucket of a triangle from the depths of its corners. `bias` is in units of depth. */
-  bucket(depths: Node<'vec3'>, bias: Node<'float'>): Node<'float'> {
+  /**
+   * The original paints from back to front and has no depth in its triangles. So the depth of
+   * a whole triangle is one number: its place in that order, 0 in front and 1 behind. It comes
+   * from the depths of its corners, `bias` in units of depth, its cell and its step there.
+   */
+  paint(
+    depths: Node<'vec3'>,
+    bias: Node<'float'>,
+    cell: Node<'float'>,
+    step: Node<'float'> | number
+  ): Node<'float'> {
     const mean = floor(
       dot(depths, vec3(1))
         .add(3 * NEAR)
         .mul(85 / 256)
     ).add(bias)
-    return clamp(floor(mean.div(BUCKET)), 0, LAST_BUCKET)
-  }
-
-  /**
-   * The original paints from back to front and has no depth in its triangles. So the depth of
-   * a whole triangle is one number: its place in that order, 0 in front and 1 behind.
-   */
-  paint(bucket: Node<'float'>, sub: Node<'float'> | number): Node<'float'> {
-    return bucket
+    const bucket = clamp(floor(mean.div(BUCKET)).sub(FIRST_BUCKET), 0, BUCKETS - 1)
+    const row = floor(cell.add(0.5).div(SIDE))
+    const place = cell
+      .sub(row.mul(SIDE - ROW))
       .mul(STEPS)
-      .add(sub)
-      .add(1)
-      .div((LAST_BUCKET + 2) * STEPS)
-  }
-
-  /** Place of a bent point on the screen. */
-  clip(bent: Node<'vec3'>, paint: Node<'float'>): Node<'vec4'> {
-    const eye = this.eye(bent)
-    return vec4(this.middle.mul(eye).add(bent.xy.mul(this.zoom)), paint.mul(eye), eye)
+      .add(step)
+    // Behind the eye: too deep to be drawn
+    const nearest = min(depths.x, depths.y, depths.z)
+    return select(
+      nearest.lessThan(1 - EYE),
+      2,
+      bucket
+        .mul(PLACES)
+        .add(place)
+        .mul(1 / DEEPEST)
+    )
   }
 
   /**
-   * The original runs light and textures straight across a triangle on the screen, without
-   * perspective. For that a corner multiplies its values with this weight, and a pixel divides
-   * them by it.
+   * Place of a bent point on the screen. It divides by the distance itself: if the card did,
+   * the depths of two triangles at the same place would come out differently.
+   */
+  clip(bent: Node<'vec3'>, paint: Node<'float'>): Node<'vec4'> {
+    const eye = max(bent.z.add(EYE), 1)
+    return vec4(this.middle.add(bent.xy.mul(this.zoom).div(eye)), paint, 1)
+  }
+
+  /**
+   * For perspective inside a triangle a corner multiplies its values with this weight, and a
+   * pixel divides them by it. The original runs light and textures straight across.
    */
   weight(bent: Node<'vec3'>): Node<'float'> {
-    return this.exact ? this.eye(bent) : float(1)
+    return this.exact ? float(1) : float(EYE).div(max(bent.z.add(EYE), 1))
   }
 
-  /** The last place found by `locate`: units of the screen, and the depth for `bucketAt`. */
-  readonly found = { x: 0, y: 0, depth: 0 }
+  /**
+   * The last place found by `locate`: units of the screen, the depth for `bucketOf`, and the size
+   * of a camera unit there.
+   */
+  readonly found = { x: 0, y: 0, depth: 0, size: 0 }
 
   /** Puts a place of the map on the screen, into `found`. False if it is behind the eye. */
   locate(x: number, y: number, height: number): boolean {
@@ -165,6 +224,7 @@ export class View {
     found.x = this.centre.x + this.enlarged(across, depth)
     found.y = this.centre.y - this.enlarged(above, depth)
     found.depth = depth
+    found.size = this.scale / (depth + EYE)
     return true
   }
 
@@ -174,15 +234,6 @@ export class View {
     const inverse = Math.trunc(0x8000000 / (depth + EYE))
     const large = Math.floor((distance * this.scale) / (ZOOM * 4096))
     return Math.floor((large * inverse) / 65536) / 16
-  }
-
-  /** The bucket of a single place, such as a sprite. `bias` is in units of depth. */
-  bucketAt(depth: number, bias: number): number {
-    return Math.min(Math.max(Math.floor((depth + NEAR + bias) / BUCKET), 0), LAST_BUCKET)
-  }
-
-  private eye(bent: Node<'vec3'>): Node<'float'> {
-    return bent.z.add(EYE)
   }
 }
 

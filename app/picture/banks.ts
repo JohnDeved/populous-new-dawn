@@ -1,0 +1,486 @@
+import {
+  DataArrayTexture,
+  DataTexture,
+  FloatType,
+  LinearFilter,
+  RedFormat,
+  RepeatWrapping,
+  RGBAFormat,
+  RGFormat,
+} from 'three/webgpu'
+import type { Game } from '../../game/game.ts'
+import type { RecordName, Records } from '../../game/names.ts'
+import type { Files } from '../parts.ts'
+import { type Colours, needed } from './colours.ts'
+import { STEP } from './view.ts'
+
+/** Files with pictures. The number is also the layer of `Banks.store`. */
+export const PEOPLE = 0
+export const EFFECTS = 1
+const PICTURES = ['data/hspr0-0.dat', 'data/hfx0-0.dat']
+const ANIMATIONS = ['data/vstart-0.ani', 'data/vfra-0.ani', 'data/vele-0.ani']
+const STORE = 2048
+/** Model tiles: 256 of 32 x 32, 8 in a row. */
+const TILE = 32
+export const TILES = 256
+/** Texels in a row of the tables of points and triangles. */
+export const ROW = 1024
+
+/** Bits of a triangle, next to its tile. See `Models`. */
+export const TRIBE_TILE = 0x100
+export const NORMAL = 0x200
+/** With empty or half transparent texels: leaves and fences. */
+export const SOFT = 0x400
+/** Glass. */
+export const GLASS = 0x800
+export const BRIGHT = 0x1000
+export const PLAIN = 0x2000
+export const FROM_BELOW = 0x4000
+/** The second half of a square: its corners are the 1st, 3rd and 4th. */
+export const SECOND = 0x8000
+/** Steps of a model in a bucket, see STEP in view.ts. A few models have more changes. */
+const MOST_STEPS = STEP.mark - STEP.model - 1
+/** Modes of faces: original/docs/drawing.md, chapter 6. */
+const MODES: Record<number, number> = {
+  1: PLAIN,
+  3: BRIGHT,
+  4: BRIGHT | SOFT,
+  7: SOFT,
+  22: SOFT | GLASS,
+  32: BRIGHT | SOFT,
+}
+
+/** Place of each picture of a file in the store. */
+export interface Pictures {
+  width: Uint16Array
+  height: Uint16Array
+  left: Uint16Array
+  top: Uint16Array
+}
+
+/** Animations of people. A frame is a chain of elements, each one picture. */
+export interface Animations {
+  /**
+   * Where the frames of an animation and direction begin in `frames`, and whether they are
+   * mirrored. Some people count on into the frames behind, in the original too.
+   */
+  start: Uint32Array
+  mirrored: Uint16Array
+  frames: Uint16Array
+  /** Size and first element of each frame. */
+  width: Uint8Array
+  height: Uint8Array
+  element: Uint16Array
+  /** Picture of an element, -1 for none, its place, bits and the next element, 0 at the end. */
+  picture: Int16Array
+  x: Int16Array
+  y: Int16Array
+  bits: Uint16Array
+  following: Uint16Array
+}
+
+/**
+ * Models as triangles. Four texels each:
+ *
+ *     point, point, point      tile and bits
+ *     u, v of the first point  u, v of the second
+ *     u, v of the third        bias in buckets, its step and 256 * its stages
+ *     light from the sun and 64 * light from below, one for each quarter turn
+ *
+ * With the bit NORMAL the light follows the present direction of the face. Then the last two
+ * numbers are its second and third point: both halves of a square have the light of the first.
+ *
+ * In one bucket the first face of a model is on top. Among closed faces the order of drawing
+ * sees to that, and among soft ones the sorted list. Between both it is the step: it counts up
+ * at each change from one to the other.
+ */
+export interface Models {
+  triangles: Float32Array
+  /** x, y (up), z and nothing. */
+  points: Float32Array
+  /** First triangle and point, and how many, of each model. */
+  first: Uint32Array
+  count: Uint32Array
+  firstPoint: Uint32Array
+  pointCount: Uint32Array
+  scale: Float32Array
+  flags: Uint16Array
+}
+
+/** Addresses of the fields of a record. For loops that read many of them. */
+export function offsets<Name extends RecordName>(game: Game, record: Name) {
+  const { fields } = game.rules.description.records[record]!
+  return Object.fromEntries(fields.map(([at, , name]) => [name, at])) as Record<
+    Exclude<keyof Records[Name], 'address'>,
+    number
+  >
+}
+
+/** Pictures, animations, tiles and models of the original, ready for the graphics card. */
+export class Banks {
+  pictures: Pictures[] = []
+  animations!: Animations
+  models!: Models
+
+  /** One layer per file, two bytes per texel: the original's byte, and covered or not. */
+  store!: DataArrayTexture
+  /**
+   * Two ways to read a byte. Upper row: number in the palette. Lower row: 16 colours, with
+   * opacity in the low half.
+   */
+  readonly colours = new DataTexture(new Uint8Array(256 * 2 * 4), 256, 2)
+  tiles!: DataArrayTexture
+  /** Which tile is shown for a tile now: flames move. */
+  readonly shownTiles = new DataTexture(new Float32Array(TILES), TILES, 1, RedFormat, FloatType)
+  /** Light of a face by its direction: 32 steps around, 32 up and down. From the sun, from below. */
+  readonly lights = new DataTexture(new Float32Array(32 * 32 * 2), 32, 32, RGFormat, FloatType)
+  triangles!: DataTexture
+  points!: DataTexture
+
+  /** `AL` of the landscape: colour, opacity, background give a palette number. */
+  private mixed!: Uint8Array
+  private readonly game: Game
+  private readonly files: Files
+  private readonly landscape: Colours
+  /** The files that were read last. A mod can give new ones. */
+  private read: (Uint8Array | undefined)[] = []
+
+  constructor(game: Game, files: Files, landscape: Colours) {
+    this.game = game
+    this.files = files
+    this.landscape = landscape
+  }
+
+  /** Read what the mission in memory needs. */
+  load(): void {
+    const { pictures, game } = this
+    if (this.changed(0, ...PICTURES)) {
+      const texels = new Uint8Array(STORE * STORE * 2 * PICTURES.length)
+      PICTURES.forEach((path, layer) => {
+        const place = texels.subarray(layer * STORE * STORE * 2, (layer + 1) * STORE * STORE * 2)
+        pictures[layer] = unpackPictures(needed(this.files, path), place)
+      })
+      this.store?.dispose()
+      this.store = new DataArrayTexture(texels, STORE, STORE, PICTURES.length)
+      this.store.format = RGFormat
+      this.store.needsUpdate = true
+    }
+    if (this.changed(2, ...ANIMATIONS)) {
+      const [starts, frames, elements] = ANIMATIONS.map(path => needed(this.files, path))
+      this.animations = readAnimations(starts!, frames!, elements!)
+    }
+    this.mixed = this.landscape.file('al0')
+    this.readColours(this.landscape.palette)
+    this.tiles?.dispose()
+    this.tiles = new DataArrayTexture(
+      this.readTiles(this.landscape.file('bl320')),
+      TILE,
+      TILE,
+      TILES
+    )
+    this.tiles.magFilter = this.tiles.minFilter = LinearFilter
+    this.tiles.wrapS = this.tiles.wrapT = RepeatWrapping
+    this.tiles.needsUpdate = true
+    const [sun, below] = [
+      game.rules.address('sun_light_table'),
+      game.rules.address('under_light_table'),
+    ]
+    const lights = this.lights.image.data as Float32Array
+    for (let i = 0; i < 32 * 32; i++) {
+      lights[2 * i] = game.rules.bytes[sun + i]!
+      lights[2 * i + 1] = game.rules.bytes[below + i]!
+    }
+    this.lights.needsUpdate = true
+    this.models = readModels(game)
+    this.triangles?.dispose()
+    this.points?.dispose()
+    this.triangles = table(this.models.triangles)
+    this.points = table(this.models.points)
+    this.moveTiles()
+  }
+
+  /** Flames and the like: the rules count, once per tick. */
+  moveTiles(): void {
+    const shown = this.shownTiles.image.data as Float32Array
+    const { game } = this
+    shown.forEach((_, tile) => (shown[tile] = tile))
+    for (const moving of game.list('anibl0_mem', 'anibl0_struct')) {
+      if (moving.flags & 1) break
+      if (moving.frame_count > 0)
+        shown[moving.tile] = game.rules.bytes[moving.frames + moving.counter]!
+    }
+    this.shownTiles.needsUpdate = true
+  }
+
+  /** Palette number of the tint that an object's `palette` from -2 to 15 means. */
+  tint(value: number): number {
+    return this.mix(((value === 15 ? 0 : value) + 2) << 4, 0x82)
+  }
+
+  /** Palette number of one of the 16 colours at full opacity. */
+  private mix(byte: number, background = 0): number {
+    // The original replaces the last colour by the first of the palette (004bdb50)
+    return byte >> 4 === 15 ? 0 : this.mixed[(byte | 15) * 256 + background]!
+  }
+
+  private readColours(palette: Uint8Array): void {
+    const out = this.colours.image.data as Uint8Array
+    for (let byte = 0; byte < 256; byte++) {
+      out.set(palette.subarray(byte * 4, byte * 4 + 3), byte * 4)
+      out[byte * 4 + 3] = 255
+      const mixed = this.mix(byte) * 4
+      out.set(palette.subarray(mixed, mixed + 3), 1024 + byte * 4)
+      out[1024 + byte * 4 + 3] = (byte & 15) * 17
+    }
+    this.colours.needsUpdate = true
+  }
+
+  /** Colours of the model tiles. Empty texels next to seen ones get their colour, or edges are dark. */
+  private readTiles(content: Uint8Array): Uint8Array<ArrayBuffer> {
+    const { rules } = this.game
+    const alpha = rules.address('tile_is_alpha')
+    const out = new Uint8Array(TILES * TILE * TILE * 4)
+    const colours = this.colours.image.data as Uint8Array
+    const filled = new Uint8Array(TILE * TILE)
+    for (let tile = 0; tile < TILES; tile++) {
+      const row = rules.data.getUint32(alpha + 4 * tile, true) ? 1024 : 0
+      const from = (tile >> 3) * TILE * 256 + (tile & 7) * TILE
+      const start = tile * TILE * TILE * 4
+      for (let i = 0; i < TILE * TILE; i++) {
+        const byte = content[from + (i >> 5) * 256 + (i & 31)]!
+        const seen = row ? byte & 15 : byte
+        filled[i] = seen ? 1 : 0
+        const colour = row + byte * 4
+        if (seen) out.set(colours.subarray(colour, colour + 4), start + i * 4)
+      }
+      for (let i = 0; i < TILE * TILE; i++) {
+        if (filled[i]) continue
+        const near = neighbour(filled, i)
+        if (near >= 0) out.copyWithin(start + i * 4, start + near * 4, start + near * 4 + 3)
+      }
+    }
+    return out
+  }
+
+  private changed(from: number, ...paths: string[]): boolean {
+    const now = paths.map(path => this.files.read(path))
+    const same = now.every((content, i) => content && content === this.read[from + i])
+    this.read.splice(from, now.length, ...now)
+    return !same
+  }
+}
+
+/** Around a texel, in the original's order. */
+const AROUND = [
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1],
+  [-1, -1],
+  [1, -1],
+  [-1, 1],
+  [1, 1],
+] as const
+
+function neighbour(filled: Uint8Array, at: number): number {
+  for (const [x, y] of AROUND) {
+    const [column, row] = [(at & 31) + x, (at >> 5) + y]
+    if (column < 0 || row < 0 || column >= TILE || row >= TILE) continue
+    if (filled[row * TILE + column]) return row * TILE + column
+  }
+  return -1
+}
+
+const view = (content: Uint8Array) =>
+  new DataView(content.buffer, content.byteOffset, content.byteLength)
+
+/** A table for `textureLoad`, four numbers per texel. */
+function table(numbers: Float32Array): DataTexture {
+  const texture = new DataTexture(
+    numbers as Float32Array<ArrayBuffer>,
+    ROW,
+    numbers.length / 4 / ROW,
+    RGBAFormat,
+    FloatType
+  )
+  texture.needsUpdate = true
+  return texture
+}
+
+/** Packs all pictures of a file side by side, the high ones first. A free texel lies between them. */
+export function unpackPictures(content: Uint8Array, out: Uint8Array): Pictures {
+  const data = view(content)
+  const count = data.getUint32(4, true)
+  const [width, height, left, top] = Array.from({ length: 4 }, () => new Uint16Array(count)) as [
+    Uint16Array,
+    Uint16Array,
+    Uint16Array,
+    Uint16Array,
+  ]
+  for (let i = 0; i < count; i++) {
+    width[i] = data.getUint16(8 + 8 * i, true)
+    height[i] = data.getUint16(10 + 8 * i, true)
+  }
+  const order = Uint16Array.from({ length: count }, (_, i) => i)
+  order.sort((a, b) => height[b]! - height[a]! || a - b)
+  let [x, y, shelf] = [1, 1, 0]
+  for (const i of order) {
+    if (x + width[i]! + 1 > STORE) {
+      ;[x, y, shelf] = [1, y + shelf, 0]
+    }
+    shelf = Math.max(shelf, height[i]! + 1)
+    if (y + shelf > STORE) throw new Error('Too many pictures for the store')
+    left[i] = x
+    top[i] = y
+    unpack(data, data.getUint32(12 + 8 * i, true), height[i]!, out, (y * STORE + x) * 2)
+    x += width[i]! + 1
+  }
+  return { width, height, left, top }
+}
+
+/** Rows of signed bytes: 0 ends the row, -n skips n texels, n copies n. */
+function unpack(data: DataView, at: number, rows: number, out: Uint8Array, start: number): void {
+  for (let row = 0; row < rows; row++) {
+    let to = start + row * STORE * 2
+    for (let run; (run = data.getInt8(at++));) {
+      if (run < 0) to -= run * 2
+      else
+        for (; run > 0; run--) {
+          out[to++] = data.getUint8(at++)
+          out[to++] = 255
+        }
+    }
+  }
+}
+
+function readAnimations(starts: Uint8Array, frames: Uint8Array, elements: Uint8Array): Animations {
+  const column = (content: Uint8Array, size: number, at: number) => {
+    const data = view(content)
+    return Uint16Array.from({ length: content.length / size }, (_, i) =>
+      data.getUint16(i * size + at, true)
+    )
+  }
+  // The file chains the frames of each animation in a ring (0042c320)
+  const first = column(starts, 4, 0)
+  const next = column(frames, 8, 6)
+  const all: number[] = []
+  const known: number[] = []
+  const start = Uint32Array.from(first, (frame, i) => {
+    const same = first.indexOf(frame)
+    if (same < i) return known[same]!
+    known[i] = all.length
+    for (let one = frame; one; one = next[one] === frame ? 0 : next[one]!) all.push(one)
+    return known[i]!
+  })
+  return {
+    start,
+    mirrored: column(starts, 4, 2),
+    frames: Uint16Array.from(all),
+    element: column(frames, 8, 0),
+    width: Uint8Array.from(column(frames, 8, 2)),
+    height: Uint8Array.from(column(frames, 8, 2), size => size >> 8),
+    // The file counts six bytes per picture, from 1
+    picture: Int16Array.from(column(elements, 10, 0), place => place / 6 - 1),
+    x: Int16Array.from(column(elements, 10, 2)),
+    y: Int16Array.from(column(elements, 10, 4)),
+    bits: column(elements, 10, 6),
+    following: column(elements, 10, 8),
+  }
+}
+
+/** Numbers for whole rows of a table. */
+const rows = (texels: number) => new Float32Array(Math.ceil(texels / ROW) * ROW * 4)
+/** One in the original's texture coordinates. */
+const WHOLE = 0x1fffff
+
+/** All models of the bank in memory. The rules load them with the mission. */
+function readModels(game: Game): Models {
+  const { rules, globals } = game
+  const { data, bytes } = rules
+  const [model, face] = [offsets(game, 'objs0_struct'), offsets(game, 'facs0_struct')]
+  const [modelSize, faceSize] = [game.sizeOf('objs0_struct'), game.sizeOf('facs0_struct')]
+  const [sun, below, tribes] = (
+    ['sun_light_table', 'under_light_table', 'tile_has_tribe_versions'] as const
+  ).map(name => rules.address(name)) as [number, number, number]
+  const start = globals.objs0_mem
+  const total = Math.floor((globals.obj_mem_end - start) / modelSize)
+  const u16 = (at: number) => data.getUint16(at, true)
+
+  const column = () => new Uint32Array(total)
+  const [first, count, firstPoint, pointCount] = [column(), column(), column(), column()]
+  const scale = new Float32Array(total)
+  const flags = new Uint16Array(total)
+  let [triangles, points] = [0, 0]
+  for (let i = 0; i < total; i++) {
+    const at = start + i * modelSize
+    triangles += 2 * u16(at + model.facs_num)
+    firstPoint[i] = points
+    points += pointCount[i] = u16(at + model.pnts_num)
+    scale[i] = data.getUint32(at + model.scale, true) / 256
+    flags[i] = u16(at + model.flags)
+  }
+  const out = rows(4 * triangles)
+  const places = rows(points)
+
+  let next = 0
+  for (let i = 0; i < total; i++) {
+    const at = start + i * modelSize
+    first[i] = next
+    let [step, soft] = [-1, -1]
+    const from = data.getUint32(at + model.pnts0_ptr, true)
+    for (let p = 0; p < pointCount[i]!; p++) {
+      for (let axis = 0; axis < 3; axis++) {
+        places[(firstPoint[i]! + p) * 4 + axis] = data.getInt16(from + 6 * p + 2 * axis, true)
+      }
+    }
+    const faces = data.getUint32(at + model.facs0_ptr, true)
+    for (let f = 0; f < u16(at + model.facs_num); f++) {
+      const it = faces + f * faceSize
+      const mode = bytes[it + face.mode]!
+      if (!mode) continue
+      const tile = u16(it + face.tile) & 255
+      const stages = bytes[it + face.stages]!
+      const bits =
+        tile +
+        (MODES[mode] ?? 0) +
+        (bytes[tribes + tile]! & 1 ? TRIBE_TILE : 0) +
+        (u16(it + face.flags) & 1 ? NORMAL : 0) +
+        (stages & 1 || flags[i]! & 2 ? FROM_BELOW : 0)
+      if (soft !== (bits & SOFT)) step++
+      soft = bits & SOFT
+      const corner = (k: number) => data.getInt16(it + face.point_1 + 2 * k, true)
+      const uv = (k: number) => [
+        data.getInt32(it + face.point_1_u + 8 * k, true) / WHOLE,
+        data.getInt32(it + face.point_1_u + 8 * k + 4, true) / WHOLE,
+      ]
+      const bias = data.getInt8(at + model.depth_bias) + data.getInt8(it + face.depth_bias)
+      const light = [0, 1, 2, 3].map(quarter => {
+        const normal = u16(it + face.light_index_by_quarter + 2 * quarter) & 1023
+        return bytes[sun + normal]! + 64 * bytes[below + normal]!
+      })
+      if (bits & NORMAL) light.splice(2, 2, corner(1), corner(2))
+      for (let second = 1; second < bytes[it + face.num_points]! - 1; second++) {
+        const [b, c] = [second, second + 1]
+        // prettier-ignore
+        out.set([
+          corner(0), corner(b), corner(c), bits + (second > 1 ? SECOND : 0),
+          ...uv(0), ...uv(b),
+          ...uv(c), bias, Math.min(step, MOST_STEPS) + 256 * stages,
+          ...light,
+        ], next * 16)
+        next++
+      }
+    }
+    count[i] = next - first[i]!
+  }
+  return {
+    triangles: out,
+    points: places,
+    first,
+    count,
+    firstPoint,
+    pointCount,
+    scale,
+    flags,
+  }
+}
