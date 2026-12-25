@@ -495,7 +495,7 @@ The developer menu's speed test shows: time of rules, picture CPU, picture GPU (
 
 Three comparisons:
 
-1. **The pointer,** in Node: `python judge/pointed.py`, then `node judge/pointed.ts`. PLACES places in SCENES scenes: person, thing, ground, cell, exact point and target of a click are the original's in all but one, a pixel at the edge of a Stone Head that is changing its shape. LINES times the original hit one of its lines at the horizon, and BEYOND times we have land where it draws none.
+1. **The pointer,** in Node: `python judge/pointed.py`, then `node judge/pointed.ts`. 77,200 places in 196 scenes, on the ground and in the world view: person, thing, ground, cell, exact point and target of a click are the original's in 77,061 [T]. 107 times the original hit one of its lines at the horizon, and 32 times we have land where it draws none.
 2. **Numbers,** in Node, no browser, `node judge/people.ts` and `node judge/models.ts`: our list of sprite rectangles (place, size, order) must be equal; projected model corners within 0.4 pixels, with the same light and tile, and models, people and land painted in the same order wherever they overlap; land corners within 1/16.
 3. **Pixels,** in Chromium, exact mode, 540 x 480 beside the control panel.
 
