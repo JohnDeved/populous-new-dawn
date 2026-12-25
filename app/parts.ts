@@ -112,8 +112,6 @@ export interface Interface extends Part {
    * another place on the original's screen. It counts more than the pointer's own place.
    */
   under?(x: number, y: number): Partial<Pointed>
-  /** A mouse button goes down or up. True: the click is used up. */
-  press(x: number, y: number, button: number, down: boolean): boolean
 }
 
 export interface Controls extends Part {
