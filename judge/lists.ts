@@ -8,6 +8,7 @@
  * judge/picture.py makes the scenes: `--all .tools/reference`. An element names the functions
  * of the original it stands for (app/interface/layouts.ts). Everything they drew must be in
  * our list and nothing else. The order counts only where two things of one element overlap.
+ * What the pointer finds on info panels must be the same as well.
  */
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
@@ -15,6 +16,7 @@ import { CameraMan } from '../app/controls/camera.ts'
 import { type Item, sprite, type Spot } from '../app/interface/items.ts'
 import { allLayouts } from '../app/interface/layouts.ts'
 import { readPicturesFrom } from '../app/interface/pictures.ts'
+import { pointedEntry } from '../app/interface/world/info-panels.ts'
 import type { Screen } from '../app/parts.ts'
 import { View } from '../app/picture/view.ts'
 import { screenOf } from '../app/screen.ts'
@@ -122,6 +124,35 @@ function differences(theirs: Drawn[], ours: Item[]): string[] {
   return found
 }
 
+/** What the original found under the pointer on info panels while it drew them, and what we find. */
+function pointedOnPanels(game: Game, screen: Screen, { x, y }: Point): [string, string] {
+  const { globals } = game
+  const {
+    panel,
+    entry,
+    explains,
+    stays = [],
+  } = pointedEntry(game, at => projected(game, screen, at), x, y)
+  const theirs = {
+    panel: globals.info_panel_pointed === 2,
+    entry: globals.entry_pointed && [globals.entry_object, globals.entry_number],
+    explains: globals.pointed_status,
+    // Panels that stay for another reason do not count. One frame has gone since
+    stays: game
+      .list('info_panels', 'info_panel')
+      .flatMap(({ frames_left, stay_frames }, i) =>
+        stays.includes(i) && frames_left === stay_frames - 1 ? [i] : []
+      ),
+  }
+  const ours = {
+    panel: panel === true,
+    entry: entry ? [entry.object, entry.number] : 0,
+    explains: explains ?? 0,
+    stays: stays.toSorted((a, b) => a - b),
+  }
+  return [JSON.stringify(theirs), JSON.stringify(ours)]
+}
+
 let [good, bad] = [0, 0]
 const covered = new Set<string>()
 const seen = new Set<string>()
@@ -141,6 +172,13 @@ for (const scene of scenesIn(FOLDER, '.memory', named)) {
   game.restore(readImage(gunzipSync(readFileSync(`${FOLDER}/${scene}.memory`))).image)
   const screen = { ...screenOf({ width: 640, height: 480, ratio: 1 }) }
   if (list.size[0] !== 640) continue // The original lays larger screens out differently, we do not
+  if (list.pointer && game.globals.info_panel_count) {
+    const [found, ours] = pointedOnPanels(game, screen, list.pointer)
+    if (found === ours) good++
+    else bad++
+    if (found !== ours) console.log(`${scene}: pointer on panels\n  - ${found}\n  + ${ours}`)
+    else if (showAll) console.log(`${scene}: pointer on panels agrees, ${found}`)
+  }
   for (const name of layouts.names()) {
     const wanted = theirs.filter(({ by }) => layouts.stands.get(by) === name)
     const ours = layouts.get(name)!(game, screen).filter(visible)
