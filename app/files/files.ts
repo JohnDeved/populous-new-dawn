@@ -18,8 +18,17 @@ export function createFiles(fetched: (name: string) => Promise<Response>): Files
   const loading = new Map<string, Promise<void>>()
   let index: Promise<PackIndex> | undefined
 
+  function readIndex(): Promise<PackIndex> {
+    if (!index) {
+      index = fetched('index.json').then(file => file.json())
+      // The next try fetches it again
+      index.catch(() => (index = undefined))
+    }
+    return index
+  }
+
   async function unpack(name: string) {
-    const pack = (await index!).packs[name]
+    const pack = (await readIndex()).packs[name]
     if (!pack) throw new Error(`There is no pack ${name}`)
     const { body } = await fetched(pack.file)
     const unpacked = body!.pipeThrough(new DecompressionStream('gzip'))
@@ -34,7 +43,6 @@ export function createFiles(fetched: (name: string) => Promise<Response>): Files
     if (!pack) {
       pack = unpack(name)
       loading.set(name, pack)
-      // The next try fetches it again
       pack.catch(() => loading.delete(name))
     }
     return pack
@@ -42,8 +50,7 @@ export function createFiles(fetched: (name: string) => Promise<Response>): Files
 
   return {
     async load(...names) {
-      index ??= fetched('index.json').then(file => file.json())
-      const { missions } = await index
+      const { missions } = await readIndex()
       const packs = names.flatMap(name => {
         const mission = name.match(/^mission (\d+)$/)?.[1]
         return mission ? (missions[Number(mission)] ?? [name]) : [name]

@@ -13,6 +13,8 @@ import { createSound } from './sound/sound.ts'
 
 /** Bit of `session_flags`: the control panel is gone. */
 const NO_PANEL = 4
+/** What the screens besides a mission need, by `interface_state`: menus, star map, credits. */
+const SCREENS: Record<number, string[]> = { 7: ['menu'], 10: ['menu', 'star map'], 12: ['menu'] }
 
 const address = new URLSearchParams(location.search)
 const canvas = document.querySelector('canvas')!
@@ -57,7 +59,8 @@ async function start() {
     const { image, milliseconds } = await loadScene(scene)
     game.restore(image)
     game.milliseconds = milliseconds
-    await files.load('core', `mission ${game.read('level_number')}`)
+    const packs = SCREENS[game.read('interface_state')] ?? [`mission ${game.read('level_number')}`]
+    await files.load('core', ...packs)
   } else {
     const mission = Number(address.get('mission') ?? 1)
     await files.load('core', `mission ${mission}`)

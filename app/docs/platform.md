@@ -4,16 +4,6 @@ How the game gets its data, plays sound, saves, moves through the campaign and l
 
 Marks: **[T]** tested here with the running original (its real mixer `qmixer.dll` included) or with real files. **[R]** only read in the code. **[P]** a proposal.
 
-Data next to this page, in `platform/`:
-
-| File | Content |
-| --- | --- |
-| `files.json` | every needed file with its size, by pack |
-| `missions.json` | the files each mission opened when the original started it |
-| `cues.json` | the 229 sound cues with sample names |
-| `pan.json` | the original's stereo: gains for 128 positions, four filters |
-| `campaign.json` | 182 cases of "mission won": what opens and what is selected |
-
 ## The short version
 
 1. **48.4 MB of original files are enough for all missions, menus and the star map, without sound and films.** Compressed that is 24.4 MB, and the first mission needs only about 3 MB of it. Sound adds 74.5 MB in the original's form, or about 54 MB with lossless compression.
@@ -27,18 +17,18 @@ Data next to this page, in `platform/`:
 
 ### What is needed
 
-Sizes in bytes. "Packed" is gzip, unless noted. Brotli would save only another 3 to 5 %, and browsers have no general way to unpack it themselves.
+`tools/files.json` names every needed file with its hash, by pack. Sizes in bytes. "Packed" is gzip, unless noted. Brotli would save only another 3 to 5 %, and browsers have no general way to unpack it themselves.
 
 | Pack | Files | Raw | Packed | Loaded |
 | --- | ---: | ---: | ---: | --- |
 | core | 49 | 4,862,315 | 1,500,935 | at start |
-| menu | 28 | 1,394,560 | 562,880 | at start |
-| star map | 75 | 7,063,894 | 2,074,963 | when the menu stands |
+| menu | 28 | 1,394,560 | 565,125 | at start |
+| star map | 75 | 7,063,894 | 2,095,371 | when the menu stands |
 | levels | 169 | 5,417,237 | 374,313 | with a mission |
 | models 6 | 6 | 758,498 | 127,379 | with missions 3, 5, 16, 22. The others use bank 2, which is in `core` |
 | land X, 21 packs | 11 each (g: 9) | 1.0 to 1.7 M | 0.4 to 1.24 M | with a mission |
 | effects | 1 | 41,954,126 | 24.9 M as FLAC | see Sound |
-| fights | 1 | 996,428 | 943,027 | see Sound |
+| fights | 1 | 996,428 | 943,033 | see Sound |
 | drums 0 to 9 | 1 each | 10,500,960 | 6.7 M as FLAC | one set per mission |
 | drones | 1 | 21,044,153 | is compressed already | one of five per mission, 3.2 to 5.1 M |
 | films | 2 | 75,738,776 | must be converted | when shown |
@@ -74,7 +64,7 @@ Bank of each mission (header byte 96):
 
 ### Formats
 
-There is no general compression. Every table below was read from the real files, and all sprites, animations, models and texts were decoded to the end without a bad reference [T] (`platform/verify.py`). Meanings of tiles, layers and tables are in `original/docs/drawing.md` and `missions.md`; they are not repeated here. All numbers are little endian.
+There is no general compression. Every table below was read from the real files, and all sprites, animations, models and texts were decoded to the end without a bad reference [T]. Meanings of tiles, layers and tables are in `original/docs/drawing.md` and `missions.md`; they are not repeated here. All numbers are little endian.
 
 | File | Format |
 | --- | --- |
@@ -171,7 +161,7 @@ With the bit always 0, the rules ask for a lasting sound again in **every** turn
 
 ### Playing a cue
 
-A cue is a row of table 005acf60 (`cues.json`): first sample, number of variants, animation frame to wait for, priority, volume, bank. The sample is `first + random(count)`. Cues with sample 0 are silent. Cues marked `fight_bank` take the number from `popfightnew.sdt`.
+A cue is a row of table 005acf60: first sample, number of variants, animation frame to wait for, priority, volume, bank. The sample is `first + random(count)`. Cues with sample 0 are silent. Cues marked `fight_bank` take the number from `popfightnew.sdt`.
 
 The table also has a pitch change in percent. **It has no effect:** the number is worked out and stored, but no start function reads it, and the mixer got no pitch setting in the recorded games. Do the same.
 
@@ -233,7 +223,7 @@ So everything with `near` above 106 (closer than about 4,880 units) has full lou
 - Cue 0x19 ("yes") of the own Shaman is always heard. Beyond the range `near` is 31, so the gain is 0.21.
 - Sounds without a place: gain `volume * sound_volume / 127 / 127`, in the middle. The original also works out a random side for gulls and trees, but never uses it [R]. Their loudness is random: `random(volume)`; also for cue 0x54.
 
-**Stereo** [T]. The original's mixer imitates a wide room between two speakers. `pan.json` holds it for all 128 positions as measured. In short:
+**Stereo** [T]. The original's mixer imitates a wide room between two speakers. As measured:
 
 | pan | -> left | -> right |
 | --- | ---: | ---: |
@@ -400,7 +390,7 @@ This path, not the single mission start of the judge (00410d00), is what the gam
 
 ### What opens next (`unlock_next_levels` 00412960)
 
-Converted by now (`original/raw/frontend`), so the C is used and `campaign.json` tests it. These rules give the original's answer in all 182 cases of 60 random campaigns, won in any possible order and with repeats [T]:
+Converted by now (`original/raw/frontend`), so the C is used. These rules give the original's answer in all 182 cases of 60 random campaigns, won in any possible order and with repeats [T]:
 
 ```
 after winning n:
@@ -509,8 +499,8 @@ Not now: automatic updates, a mod store, settings pages for mods, code for sever
 
 | File | Lines, about | Needs |
 | --- | ---: | --- |
-| `scripts/pack.mjs` | 150 | the owner's decision on the files |
-| `app/platform/files.ts` | 120 | |
+| `tools/pack.ts` | 130 | the owner's decision on the files |
+| `app/files/files.ts` | 70 | |
 | `app/platform/rules-files.ts`, the imports of the C loaders | 100 | start tables as C |
 | `app/platform/sound.ts`, `voices.ts`, `ambience.ts`, `music.ts` | 450 | events, counts from the picture |
 | `app/platform/saves.ts` | 150 | |

@@ -162,6 +162,10 @@ export class Game {
    * original's menu for single levels.
    */
   start(mission: number, how: 'campaign' | 'single'): void {
+    // Without them the original starts an empty world
+    const files = `levels/levl2${String(mission).padStart(3, '0')}`
+    for (const kind of ['hdr', 'dat', 'ver'])
+      if (!this.readFile(`${files}.${kind}`)) throw new Error(`Mission ${mission} is not loaded`)
     const address = (name: string) => this.rules.address(name)
     this.rules.guarded(() => {
       if (how === 'single') {
