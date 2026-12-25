@@ -5,7 +5,7 @@ python judge/trial.py GAME_FOLDER rules|missions
 1. Two runs of Mission 1 give the same state on each of 1,000 turns, without
    input and with player orders.
 2. One changed byte is found at its exact turn, object and field.
-3. Animation frames between turns do not change people or random numbers.
+3. Extra frames between turns do not change people or random numbers.
 4. All 25 missions load and run.
 """
 import sys
@@ -15,7 +15,6 @@ from compare import first_difference, object_map
 from original import Mission
 
 SELECT, ORDER, MOVE = 0x2A, 0x57, 3
-ANIMATE = 0x4EE770
 GAME = sys.argv[1] if len(sys.argv) > 1 else ''
 
 
@@ -39,7 +38,7 @@ def play(orders=False, tamper=None, frames=0, number=1, turns=1000):
             mission.o.set_u8(health, mission.o.u8(health) ^ 1)
         mission.step(script.get(turn))
         for _ in range(frames):
-            mission.o.call(ANIMATE)
+            mission.extra_frame()
         digests.append(mission.digest())
         rules.append(mission.random)
         if turn % 20 == 0:
@@ -75,7 +74,7 @@ def rules(pool):
     found = first_difference(orders[0]['kept'][0], tampered['kept'][0], orders[0]['kept'][1])
     yield check(f'changed byte found: turn {turn}, {found}',
                 turn == 500 and found[0] == f'object {tampered["tampered"]}, health')
-    yield check('animation frames change the picture but not the rules',
+    yield check('extra frames change the picture but not the rules',
                 frames['rules'] == orders[0]['rules'] and frames['digests'] != orders[0]['digests'])
 
 

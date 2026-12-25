@@ -8,6 +8,7 @@ STATE, STATE_END = 0x89D178, 0x96EAD0  # the game's own state block; its saves s
 RANDOM, TURN, TURNS_PER_SECOND = 0x89D178, 0x89D188, 0x89D161
 OBJECT_TABLE, OBJECT_SLOTS = 0x890390, 0x800
 COMMAND_BUFFER, MISSION = 0x897997, 0x89C6DD
+FRAME, TURN_PLAYED = 0x897981, 0x89D163
 WRITABLE, WRITABLE_END = 0x596000, 0xD0B9A0
 
 # Parts of the program that only reach hardware or the network.
@@ -45,10 +46,21 @@ class Mission:
             kind, a, b = command
             o.write(COMMAND_BUFFER, struct.pack('<IIIBBB', 0, a & 0xFFFFFFFF, b & 0xFFFFFFFF, kind, 0, 0))
         o.milliseconds += 1000 // o.u8(TURNS_PER_SECOND) + 1
+        self._begin_frame()
         o.call(0x43E3C0)           # queue each tribe's command
         o.call(0x4A5590)           # the main loop's turn step
         if self.turn != before + 1:
             raise RuntimeError(f'expected turn {before + 1}, got {self.turn}')
+        o.call(0x4EE770)           # animations; people advance only in a frame with a turn
+
+    def extra_frame(self):
+        """A picture between two turns, as on a fast display."""
+        self._begin_frame()
+        self.o.call(0x4EE770)
+
+    def _begin_frame(self):
+        self.o.set_u32(FRAME, self.o.u32(FRAME) + 1)
+        self.o.set_u8(TURN_PLAYED, 0)
 
     def state(self): return self.o.read(STATE, STATE_END - STATE)
 

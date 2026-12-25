@@ -1,0 +1,51 @@
+"""Downloads the original game and unpacks its files. The installer never runs.
+
+python judge/get_game.py [FOLDER]     default: .tools/game
+"""
+import hashlib
+import io
+import sys
+import urllib.request
+import zipfile
+from pathlib import Path, PurePosixPath
+
+from refinery.lib.inno.archive import InnoArchive
+
+URL = 'https://the-beginning.b-cdn.net/wp-content/downloads/other/PopulousTB-Setup.zip'
+SHA256 = '6aa6c366809ea1d9575ec1d31a24527a95c7332f0a1d2ab692f7a602e7e10702'
+INSTALLER = 'setup_populous_the_beginning.exe'
+BASE_GAME = ('', 'Component0')  # the other components belong to the expansion
+
+
+def files(archive):
+    """Yield (path, content) of each file of the base game."""
+    for entry in archive.files:
+        if entry.path.startswith('data/{app}/') and entry.setup.Condition.Components in BASE_GAME:
+            path = PurePosixPath(entry.path.removeprefix('data/{app}/').lstrip('/').lower())
+            if '..' in path.parts or '\\' in str(path):
+                raise SystemExit(f'Unsafe path in the installer: {path}')
+            yield path, archive.read_file_and_check(entry)
+
+
+def main():
+    target = Path(sys.argv[1] if len(sys.argv) > 1 else '.tools/game')
+    if (target / 'd3dpoptb.exe').exists():
+        raise SystemExit(f'{target} already holds the game')
+    print('Downloading 320 MB ...', flush=True)
+    with urllib.request.urlopen(URL) as response:
+        data = response.read()
+    if hashlib.sha256(data).hexdigest() != SHA256:
+        raise SystemExit('The download is not the expected file')
+    with zipfile.ZipFile(io.BytesIO(data)) as package:
+        name = next(n for n in package.namelist() if n.lower().endswith(INSTALLER))
+        archive = InnoArchive(bytearray(package.read(name)))
+    count = 0
+    for path, content in files(archive):
+        (target / path).parent.mkdir(parents=True, exist_ok=True)
+        (target / path).write_bytes(content)
+        count += 1
+    print(f'{count} files in {target}')
+
+
+if __name__ == '__main__':
+    main()

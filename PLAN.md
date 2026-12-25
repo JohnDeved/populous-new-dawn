@@ -2,7 +2,7 @@
 
 **Goal:** a small, fast codebase that plays exactly like Populous: The Beginning.
 
-The game rules become clean C++, taken from the original program and proven against it. Everything that does not serve the game is deleted. This file replaces `GOAL.md`, `AGENTS.md` and both parity ledgers in phase 2.
+The game rules become clean C++, taken from the original program and proven against it. Everything that does not serve the game is deleted.
 
 ## Decisions
 
@@ -27,7 +27,7 @@ The game rules become clean C++, taken from the original program and proven agai
 
 1. **Original first.** This also counts for feel: how the camera moves, a click reacts or a sound starts is taken from the original, not approximated. A game rule needs an address in the original. Without one, it is a listed fix, a listed extra, or it goes.
 2. **Clean code is proven code.** A function counts as done when it reads like normal code, compiles, and leaves the running original unchanged when swapped in.
-3. **Delete, don't wrap.** No adapters, compatibility layers or old copies. Commit `77228bbf` keeps everything.
+3. **Delete, don't wrap.** No adapters, compatibility layers or old copies. Commit `77228bbf` keeps the old project.
 4. **One place per fact.** Names, constants and tables come from one source.
 5. **The simulation knows nothing about drawing.** It runs at the original's 12 turns per second. Everything on screen is blended between turns at the display's own refresh rate.
 6. **Readable code.** Clear names instead of decompiler names. Comments say why, not what. An address is allowed where it proves a rule.
@@ -36,17 +36,17 @@ The game rules become clean C++, taken from the original program and proven agai
 
 ## Size budget
 
-| Area | Now | Target |
-| --- | ---: | ---: |
-| TypeScript and styles | 93k | 25k |
-| Level and data files in `app/` | 57k | 0; original files are loaded directly |
-| Original code in C++: rules, menus, drawing | 118k raw | about 90k, clean |
-| Decomp research and names | 133k | 12k |
-| Tests | 314k | 5k |
-| Scripts: judge, importers, build | 253k | 12k |
-| References, evidence, QA | 163k | 0 |
-| Docs, ledgers, configuration, lock files | 80k | 10k |
-| **Total** | **about 1.2M** | **about 155k** |
+| Area | Before | After phase 2 | Goal |
+| --- | ---: | ---: | ---: |
+| TypeScript and styles | 93k | almost 0 | 25k |
+| Level and data files in `app/` | 57k | 0 | 0; original files are read directly |
+| Original code in C++: rules, menus, drawing | 118k raw | 0 | about 90k, clean |
+| Names, decompiler and system documents | 133k | 11k | 12k |
+| Tests | 314k | 0 | 5k |
+| Scripts: judge, importers, build | 253k | 1k | 12k |
+| References, evidence, QA | 163k | 0 | 0 |
+| Docs, configuration, lock file | 80k | 1.5k | 10k |
+| **Total** | **about 1.2M** | **about 14k** | **about 155k** |
 
 The C++ estimate comes from 108k raw lines of rules, 45k of menus and HUD, and part of 75k of drawing code. Raw output shrinks a lot when it is cleaned.
 
@@ -61,49 +61,30 @@ The C++ estimate comes from 108k raw lines of rules, 45k of menus and HUD, and p
 
 Each phase ends with a summary, numbers and, once something runs, a preview link. The owner then decides whether to go on.
 
-### 1. Safe point and judge trial
-
-- Deploy current main and check it. Commit `77228bbf` is the safe point.
-- Decompile the whole program again. Start the names file from the confirmed names we already have.
-- Trial: load Mission 1 into the emulated original, run 1,000 turns without input, then with recorded orders. Export the full state after each turn.
-- Stub only what touches Windows: files, timers, sound, drawing and input.
-
-**Done when** two runs give the same state on every turn, and a deliberately changed byte is found at the right turn and field.
-
-**If it fails:** stop and ask. The fallback is judging single functions with the same tool.
-
-**Result (25 December 2026):** passed.
+### 1. Safe point and judge trial (done)
 
 - The live site runs commit `77228bbf`, checked in a browser.
 - The emulated original starts in about a second and plays 70 to 700 turns per second, depending on the mission. The game itself needs 12.
-- 1,000 turns of Mission 1 repeat exactly, with and without player orders.
-- A changed byte is found at the right turn, object and field.
-- Animation frames between turns do not affect people or random numbers, in runs without fights or spells.
+- All 25 missions load and run 500 turns. 1,000 turns of Mission 1 repeat exactly, with and without player orders. A changed byte is found at the right turn, object and field.
+- The original moves people's animation once per turn, and trees and effects once per frame. Extra frames change neither people nor random numbers, in runs without fights or spells.
 - An Earthquake and 20 other effect types run in the judge.
-- All 25 missions load and run 500 turns.
-- None of the 930 rule functions reached from the turn function calls Windows directly.
 - Every mission starts from a fixed random number, so each one is fully repeatable.
-- The whole program decompiles with one command: 5,901 functions, about 300,000 lines of C. 1,497 of the functions are game rules. We know what 881 of those do, 92 have an unchecked community name, and 524 are unknown.
-- The names file is `decomp2/names.json`. It is a first version: a spot check found one wrong name, so each name is checked when its function is cleaned.
-- With the same starting random number, the old remake leaves the original at turn 5 in Mission 1, and at turn 1 in Missions 2, 3, 5 and 6.
+- The whole program decompiles with one command.
 
-### 2. Deep delete
+### 2. Deep delete (done)
 
-- First, agents read the research, the old core's comments and both ledgers. They check each finding against the original and move confirmed ones into the names file or one of about ten short system docs.
-- Then delete the old simulation with its tests, level code and saves, and all evidence, tooling, ledgers and outdated docs.
-- `decomp2/` replaces `decomp/` and becomes `original/`.
-- 17 GitHub workflows become 2: check and deploy.
-- Close the 134 open issues with a note and open a short new list.
-- List all 641 branches. Delete them after the owner's approval. Branches with work that is in no pull request are named separately.
-
-**Done when** the repo is under 240k lines, builds, and no file is left without a reason.
+- Ten system documents in `original/docs/` hold what years of research found out. Every statement was checked against the original program by one agent and attacked by another.
+- `original/names.json` holds names for functions, globals and records. Of the 1,496 functions with game rules, 1,351 are understood, 42 have only an unchecked community name, and 103 are still unknown. Names are still checked again when a function is cleaned.
+- The old simulation, its tests, all evidence, tooling, ledgers and outdated documents are deleted.
+- One GitHub workflow remains: check. Nothing publishes to the live site by itself any more. Preview links return in phase 4, and production in phase 6, each with a workflow the owner approves.
 
 ### 3. Clean C++ for Mission 1
 
+- **Automatic check:** `pnpm run check` also compiles the C++ and compares it with recorded results of the original, without needing the game.
 - **First trial:** can the decompiled C of all rule functions be made to compile as it is? If so, the whole game could run early and be cleaned file by file. If not, Mission 1 needs its functions clean first.
 - **Swap tool:** compiles one function, puts it into the running original and compares every turn. Tried by hand on `is_guarding` and `count_marker_guards`: clean versions match over 1,000 turns, wrong ones are caught.
 - **Records first:** objects, people, buildings, tribes, orders, land. One header per topic, with checked sizes and offsets.
-- **Then the functions,** system by system. 1,000 turns of Mission 1 without input use 323 of the 1,497 rule functions. Player orders, building, spells and a full win add more, so recordings for those come first.
+- **Then the functions,** system by system. 1,000 turns of Mission 1 without input use 323 of the 1,496 rule functions. Player orders, building, spells and a full win add more, so recordings for those come first.
 - One file per topic, for example `original/people/orders.cpp`. Each function keeps its original address in a comment.
 - Functions that no recording reaches are marked as unproven.
 
@@ -116,6 +97,7 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 - **Drawing:** Three.js reads the state after each turn and blends between turns. The original's drawing order and lighting.
 - **Feel:** camera, input, selection, animation rhythm and sound triggers, from the original code. Where the original moves in steps, the steps stay and the picture blends between them.
 - **Interface:** main menu, star map, HUD, panels and messages, from the original code, art and positions. That code is cleaned here.
+- **Preview links** for the owner, separate from the live site.
 - **Developer menu:** all missions, spells, judge view, speed test.
 
 **Done when** the recorded win matches on every turn, it looks and controls like the original, and the owner has played it.
@@ -136,12 +118,22 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 
 **Done when** the speed goal is met on real hardware and the owner approves the switch.
 
+## Later
+
+Wishes of the owner for after the game matches the original. None of them belongs in classic mode.
+
+- **Many thousands of followers.** The original has room for 1,999 objects and 800 orders, and our records sit at its addresses. This needs its own mode with larger tables, so no code may assume those limits outside the record headers.
+- **Two new computer opponents:** a varied one that is fun, and a very hard one that does not cheat.
+- **An endless campaign** of generated maps.
+- **Better path finding** as an option.
+
 ## The judge
 
 - One command: `judge <mission> [recording]`. It prints the first difference as turn, object, field, expected and actual value.
 - It ignores the few filler bytes the original never sets and never reads. They hold leftovers from scratch memory, so any new code changes them. At most 16 of 858,456 bytes in the runs so far.
+- One step is one turn plus one frame, in the order of the original's main loop.
 - It runs in classic mode. Player orders go in through the game's own command queue.
-- It replaces the 431 separate check scripts and is the only measure of progress. A generated page lists the matching turns per mission and the functions that are clean and proven.
+- It is the only measure of progress. A generated page lists the matching turns per mission and the functions that are clean and proven.
 - Recorded results from the original are small files, so the normal check runs without the game program.
 
 Next to it there are only a few tests: build and types, one browser run per main screen, saves, and drawing at uneven frame rates.
@@ -161,6 +153,7 @@ Next to it there are only a few tests: build and types, one browser run per main
 | Main is not playable for a long stretch | The live site keeps today's version; commit `77228bbf` restores it |
 | Findings are lost in the big delete | They are checked and moved first; history keeps the rest |
 | A rights holder objects to the public code | The owner chose to accept this. A private repo is the fallback |
+| The one server with the original game goes away | The owner keeps a private copy of the archive |
 | Clean code hides a mistake no recording reaches | Unproven functions are marked, and more recordings are made |
 | The C++ grows complicated | The short list of allowed features, and a reviewer who rejects the rest |
 | Exact matching stalls on one system | Fix the first difference only, then rerun; ask if a phase stops moving |

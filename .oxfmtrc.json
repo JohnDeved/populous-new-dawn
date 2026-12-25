@@ -2,13 +2,7 @@
   "singleQuote": true,
   "semi": false,
   "printWidth": 100,
-  "tabWidth": 2,
   "trailingComma": "es5",
   "arrowParens": "avoid",
-  "ignorePatterns": [
-    "app/level-*.ts",
-    "!app/level-start.ts",
-    "!app/level-start-runtime.ts",
-    "app/original-*.json"
-  ]
+  "ignorePatterns": ["**/*.md", "original/**", "public/**"]
 }
