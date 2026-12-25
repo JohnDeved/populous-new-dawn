@@ -14,7 +14,7 @@
 import type { Screen } from '../app/parts.ts'
 import { TILES } from '../app/picture/banks.ts'
 import { Records, STRIDE, Triangles } from '../app/picture/records.ts'
-import { Sorted } from '../app/picture/sorted.ts'
+import { LAST, Sorted } from '../app/picture/sorted.ts'
 import { Sprites } from '../app/picture/sprites.ts'
 import { bucketOf, cellOf, STEP } from '../app/picture/view.ts'
 import { describe, type Drawn, type Scene, scenes, written } from './scene.ts'
@@ -203,7 +203,7 @@ for (const scene of scenes(named)) {
       if (distance(data, i * ENTRY, corners) > CLOSE) continue
       // Of several at the same place: this light, this tile, the first painted
       let wrong = 0
-      if (!land && !sameLight(data[i * ENTRY + 14]!, colour)) wrong += 2
+      if (!land && !sameLight(data[i * ENTRY + 14]! % LAST, colour)) wrong += 2
       if (!land && (tiles.get(texture!) ?? kind + TILE_KIND) !== kind + TILE_KIND) wrong += 1
       if (wrong < least) [best, least] = [i, wrong]
     }
@@ -216,7 +216,7 @@ for (const scene of scenes(named)) {
     place(best, drawn)
     if (land) return
     here.agree++
-    const [light, kind] = [data[best * ENTRY + 14]!, data[best * ENTRY + 15]!]
+    const [light, kind] = [data[best * ENTRY + 14]! % LAST, data[best * ENTRY + 15]!]
     if (!sameLight(light, colour)) {
       here.light++
       if (Math.abs(parseInt(colour.slice(1, 3), 16) / 8 - light) > NEXT) here.wrong++

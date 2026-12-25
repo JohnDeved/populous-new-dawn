@@ -53,7 +53,7 @@ const WHITE = -1
 export const COLOUR = 64
 export const RED = COLOUR + 256
 /** The tint of an entry with a tile is the light of its last corner times this, and that of the others. */
-const LAST = 1024
+export const LAST = 1024
 const BUCKETS = 3585
 
 /**
