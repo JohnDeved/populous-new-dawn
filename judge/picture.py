@@ -21,6 +21,7 @@ The program runs its own main loop in the emulator, with a pretend graphics card
     goto KIND MODEL [N] [ANGLE] [TRIBE]   place the camera at a thing
     cast SPELL [R A]      cast a spell at the middle of the picture, or R cells right and A away
     wait KIND MODEL       play until there is such a thing, for example an effect
+    built MODEL STAGE     play until an own building is at this stage: 0 to 3, 4 is finished
     order KIND A B        give an order, as in judge/original.py
     create KIND MODEL [R A] [TRIBE] [COUNT]   put people or things there
     set NAME VALUE        change a value, such as game_state.tribes[0].mana
@@ -92,10 +93,11 @@ SOFTWARE_DRAWING = 0x5DA078  # drawing into memory instead of Direct3D
 SHIFTS = address('vertex_shift_x'), address('vertex_shift_y')
 TURN = address('game_state') + offset('game_state', 'turn')
 OBJECT_CLASSES = 'none person building creature vehicle scenery special effect shot plan helper spell debris'.split()
-# Everything that is not the world: panel, messages, tooltips, pointer, info panels.
+# Everything that is not the world: panel, messages, tooltips, pointer, info panels, encyclopaedia, menu.
 INTERFACE = '''step_reward_flights draw_message_tabs draw_hud draw_tooltip draw_pointer_cursor draw_status_text
     draw_statistics render_some_text_5 render_some_text_4 mld_turn draw_countdown render_resync_text
     some_text_rendering_2 render_per_tribe_text draw_info_panel'''.split()
+ENCYCLOPAEDIA, GAME_MENU = 0x45E730, 0x4581C0
 FINE_LAND = 0x80000000  # bit of level_flags_2, the option "Landscape Detail"
 LAND = 'draw_land', 'draw_sky'  # not needed to play turns
 KEYS = {name: code for code, name in enumerate(
@@ -319,6 +321,15 @@ class Picture:
                 raise SystemExit(f'no {kind} {model} came')
             self.turns(1)
 
+    def built(self, model, stage, limit=8000):
+        """Play until an own building is at a stage. In short steps, because a stage may last only one turn."""
+        self.turning = True
+        while not any(self.o.u8(at + offset('building', 'stage')) == stage for at in self.objects('building', model, 0)):
+            if not (limit := limit - 1):
+                raise SystemExit(f'no building {model} came to stage {stage}')
+            self.frame()
+        self.turning = False
+
     def _beside(self, right, away):
         """Map place some cells beside the middle of the picture."""
         x, y, angle = (self.o.u16(address('game_state') + offset('game_state', 'tribes') + offset('tribe', field))
@@ -375,8 +386,8 @@ class Picture:
 
     def save_world(self, path):
         """The same picture without the interface, and with every land tile finished."""
-        for name in INTERFACE:
-            self.answer(FUNCTION[name], 0)
+        for function in (*map(FUNCTION.get, INTERFACE), ENCYCLOPAEDIA, GAME_MENU):
+            self.answer(function, 0)
         self.o.cpu.ctl_flush_tb()
         self.o.set_u32(address('rebuild_all_near_tiles'), 1)
         self.display.pointer, self.display.recording = False, True
@@ -686,7 +697,11 @@ def make_all(picture, folder, only):
     """Take every picture of the list. A scene goes on in a copy of the process that made its start, and a
     picture is taken in yet another copy, so the steps in the index give exactly the same picture."""
     table = scenes()
-    wanted = {name for name in table if not only or any(fnmatch(name, pattern) for pattern in only)}
+    wanted = set() if only else set(table)
+    for pattern in only:
+        if not (found := {name for name in table if fnmatch(name, pattern)}):
+            raise SystemExit(f'no scene {pattern}')
+        wanted |= found
     for name in list(wanted):
         while name := table[name][0]:
             wanted.add(name)
