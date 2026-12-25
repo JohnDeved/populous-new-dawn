@@ -1,12 +1,14 @@
 /**
  * Compares the world view with the original's of the same memory: every picture that lies on
- * the globe, and every batch of triangles by its number and its place. Then the stars and the
- * small tiles of the land, which the memory still holds.
+ * the globe, and every batch of triangles by its number and its place. The same for the triangles
+ * of each square of land. Then the stars and the small tiles of the land, which the memory still
+ * holds.
  *
  *     node judge/globe.ts                  all scenes of the world view in .tools/reference
  *     node judge/globe.ts world-view       scenes whose name starts so
  *
- * A few tiles are older than the land in the memory: the original does not always notice.
+ * A few tiles are older than the land in the memory: the original does not always notice. Painted
+ * again (004bdff0) they are equal to ours.
  */
 import { CameraMan } from '../app/controls/camera.ts'
 import type { Files, Moment } from '../app/parts.ts'
@@ -15,6 +17,7 @@ import type { Colours } from '../app/picture/colours.ts'
 import { Disc } from '../app/picture/disc.ts'
 import { Flat, PLAIN, SHAPE, STRIDE } from '../app/picture/flat.ts'
 import { flatCell } from '../app/picture/globe.ts'
+import { CORNER, GlobeMesh } from '../app/picture/globe-mesh.ts'
 import { Ground } from '../app/picture/ground.ts'
 import { Marks } from '../app/picture/marks.ts'
 import { SmallLand, TEXELS } from '../app/picture/small.ts'
@@ -30,6 +33,16 @@ const OLD = 4
 
 type Batch = { count: number; box: [number, number, number, number] }
 const isBatch = (one: string | Batch): one is Batch => typeof one !== 'string'
+
+/** Knows its triangles: a quad whose corners fall together still counts as two. */
+class Counted extends Flat {
+  readonly triangles = new Set<number>()
+
+  override triangle(...given: Parameters<Flat['triangle']>): void {
+    this.triangles.add(this.count)
+    super.triangle(...given)
+  }
+}
 
 type Place = Pick<Drawn, 'x' | 'y' | 'width' | 'height'>
 /** The original drops some of these, and some not. */
@@ -61,7 +74,7 @@ function theirs(draws: Drawn[]): string[] {
   return list.map(one => (isBatch(one) ? batch(one) : one))
 }
 
-function ours({ data, count }: Flat, { pictures }: Banks): string[] {
+function ours({ data, count, triangles }: Counted, { pictures }: Banks): string[] {
   const list: (string | Batch)[] = []
   const { left, top } = pictures[1]!
   const numbers = new Map(Array.from(left, (x, i) => [`${x} ${top[i]}`, i]))
@@ -72,7 +85,7 @@ function ours({ data, count }: Flat, { pictures }: Banks): string[] {
       const xs = [ax!, bx!, cx!, dx!]
       const ys = [ay!, by!, cy!, dy!]
       const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
-      add(list, cx === dx && cy === dy ? 1 : 2, box as Batch['box'])
+      add(list, triangles.has(at / STRIDE) ? 1 : 2, box as Batch['box'])
     } else {
       const place = { x: ax!, y: ay!, width: cx! - ax!, height: cy! - ay! }
       if (isOutside(place)) continue
@@ -82,6 +95,33 @@ function ours({ data, count }: Flat, { pictures }: Banks): string[] {
     }
   }
   return list.map(one => (isBatch(one) ? batch(one) : one))
+}
+
+/** The land by squares of 4 x 4 cells: each has a texture of the original. */
+function squares(disc: Disc): string[] {
+  const land = new GlobeMesh()
+  land.look(disc)
+  const list: string[] = []
+  let [square, count, xs, ys]: [number, number, number[], number[]] = [-1, 0, [], []]
+  const close = () => {
+    const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
+    if (count) list.push(`${count} triangles in ${box.join(' ')}`)
+  }
+  for (let i = 0; i < land.count * 3; i += 3) {
+    const corners = [0, 1, 2].map(k =>
+      land.corners.subarray((i + k) * CORNER, (i + k + 1) * CORNER)
+    )
+    const [column, row] = [2, 3].map(k => Math.min(...corners.map(corner => corner[k]!)) >> 5)
+    if (row! * 32 + column! !== square) {
+      close()
+      ;[square, count, xs, ys] = [row! * 32 + column!, 0, [], []]
+    }
+    count++
+    xs.push(...corners.map(corner => disc.centre.x + corner[0]!))
+    ys.push(...corners.map(corner => disc.centre.y - corner[1]!))
+  }
+  close()
+  return list
 }
 
 const sprite = (d: Partial<Drawn>, colour: string) =>
@@ -149,7 +189,14 @@ for (const { name, draws, moment, stage } of scenes(process.argv.slice(2))) {
   const disc = new Disc(true)
   disc.look(moment, flatCell(game))
 
-  const flat = new Flat(banks, true)
+  const land = draws
+    .filter(one => one.by === 'draw_globe_triangle')
+    .map(one => batch(one as Drawn & Batch))
+  const ourLand = squares(disc)
+  const cut = land.filter((text, i) => text !== ourLand[i]).length
+  if (cut || land.length !== ourLand.length) wrong.push(`${cut} squares of land are cut otherwise`)
+
+  const flat = new Counted(banks, true)
   const marks = new Marks({ ...stage, disc }, flat)
   marks.mission()
   marks.draw(moment)

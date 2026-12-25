@@ -1,4 +1,5 @@
 import type { Moment } from '../parts.ts'
+import { way } from './view.ts'
 
 /** Radius on the screen in units: 40 % of the original's 480 rows. */
 export const RADIUS = 192
@@ -56,8 +57,10 @@ export class Disc {
   readonly found = { x: 0, y: 0 }
 
   locate(x: number, y: number): { x: number; y: number } {
-    const [across, up] = [way(x - this.x), way(y - this.y)]
-    const [right, above] = [across / CELL, up / CELL]
+    const across = way(x - this.x)
+    const up = way(y - this.y)
+    const right = across / CELL
+    const above = up / CELL
     const size = (2 * EDGE * RADIUS) / (right * right + above * above + EDGE * EDGE)
     return this.blended(right * size, above * size, across, up)
   }
@@ -68,30 +71,28 @@ export class Disc {
    */
   clamped(x: number, y: number): { x: number; y: number } {
     if (this.shows(x, y)) return this.locate(x, y)
-    const [across, up] = [way(x - this.x), way(y - this.y)]
+    const across = way(x - this.x)
+    const up = way(y - this.y)
     const size = RADIUS / Math.hypot(across, up)
     return this.blended(across * size, -up * size, across, -up)
   }
 
   private blended(right: number, above: number, across: number, up: number) {
-    const { found, centre, flat, cell, exact } = this
-    if (exact) {
-      const mixed = (round: number, straight: number, middle: number) =>
-        flat
-          ? Math.floor(
-              (1 - flat) * (middle + Math.round(round)) +
-                flat * (middle + Math.floor((straight * cell) / CELL))
-            )
-          : middle + Math.round(round)
-      found.x = mixed(right, across, centre.x)
-      found.y = 2 * centre.y - mixed(above, up, centre.y)
-      return found
+    const { found, centre, flat, cell } = this
+    if (this.exact) {
+      found.x = this.rounded(right, across, centre.x)
+      found.y = 2 * centre.y - this.rounded(above, up, centre.y)
+    } else {
+      found.x = centre.x + (1 - flat) * right + (flat * across * cell) / CELL
+      found.y = centre.y - (1 - flat) * above - (flat * up * cell) / CELL
     }
-    found.x = centre.x + (1 - flat) * right + (flat * across * cell) / CELL
-    found.y = centre.y - (1 - flat) * above - (flat * up * cell) / CELL
     return found
   }
-}
 
-/** The short way around the world. */
-const way = (distance: number) => distance - 65536 * Math.floor(distance / 65536 + 0.5)
+  private rounded(round: number, straight: number, middle: number): number {
+    const { flat, cell } = this
+    const onGlobe = middle + Math.round(round)
+    if (!flat) return onGlobe
+    return Math.floor((1 - flat) * onGlobe + flat * (middle + Math.floor((straight * cell) / CELL)))
+  }
+}

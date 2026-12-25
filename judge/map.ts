@@ -5,17 +5,15 @@
  *     node judge/map.ts            all scenes in .tools/reference
  *     node judge/map.ts m1 fog     scenes whose name starts so
  */
-import { EFFECTS } from '../app/picture/banks.ts'
 import { Dots, HEIGHT, WIDTH } from '../app/picture/dots.ts'
-import { Flat, PICTURE, PLAIN, rgb, STRIDE } from '../app/picture/flat.ts'
-import { landOf, moved } from '../app/picture/map.ts'
+import { Flat } from '../app/picture/flat.ts'
+import { MAP } from '../app/picture/ground.ts'
+import { landOf } from '../app/picture/map.ts'
+import { wholeMap } from '../app/picture/whole-map.ts'
 import { scenes } from './scene.ts'
 
 /** Bytes in a row of the original's picture. */
 const ROW = 256
-
-/** The cell at a pixel of a side. */
-const cells = (pixel: number, size: number) => (pixel * Math.trunc(2 ** 24 / size)) >> 17
 
 let [good, bad, pixels] = [0, 0, 0]
 for (const { name, moment, stage } of scenes(process.argv.slice(2))) {
@@ -23,41 +21,18 @@ for (const { name, moment, stage } of scenes(process.argv.slice(2))) {
   const { rules } = game
   const start = rules.data.getUint32(rules.address('landscape_texture_minimap_rect'), true)
   if (!start) continue
-  const ours = new Int32Array(WIDTH * HEIGHT)
+  const ours = new Uint32Array(WIDTH * HEIGHT)
 
-  // One pixel is a bit more than a cell, so some cells are left out. The map moves in whole pixels
-  const numbers = new Uint8Array(128 * 128)
-  landOf(game, colours, numbers)
-  const { x: cameraX, y: cameraY } = moment.camera
-  for (let y = 0; y < HEIGHT; y++) {
-    const row = HEIGHT - 1 - ((y - moved(cameraY, HEIGHT) + 2 * HEIGHT) % HEIGHT)
-    for (let x = 0; x < WIDTH; x++) {
-      const column = (x + moved(cameraX, WIDTH)) % WIDTH
-      const cell = cells(row, HEIGHT) * 128 + cells(column, WIDTH)
-      ours[y * WIDTH + x] = rgb(colours, numbers[cell]!)
-    }
-  }
-
-  const flat = new Flat(banks, true)
-  new Dots(stage, flat).draw(cameraX, cameraY, 1)
-  const texels = banks.store.image.data as Uint8Array
-  const size = banks.store.image.width
-  for (let at = 0; at < flat.count * STRIDE; at += STRIDE) {
-    const [left, top, , , right, bottom, , , u, v] = flat.data.subarray(at) as unknown as number[]
-    const [colour, , kind] = flat.data.subarray(at + 12) as unknown as number[]
-    for (let y = Math.max(top!, 0); y < Math.min(bottom!, HEIGHT); y++) {
-      for (let x = Math.max(left!, 0); x < Math.min(right!, WIDTH); x++) {
-        const texel = 2 * ((EFFECTS * size + v! + y - top!) * size + u! + x - left!)
-        if (kind !== PLAIN && !texels[texel + 1]) continue
-        ours[y * WIDTH + x] = kind === PICTURE ? rgb(colours, texels[texel]!) : colour!
-      }
-    }
-  }
+  const cells = new Uint8Array(MAP * MAP)
+  landOf(game, colours, cells)
+  const dots = new Flat(banks, true)
+  new Dots(stage, dots).draw(moment.camera.x, moment.camera.y, 1)
+  wholeMap(colours, banks, cells, dots, moment.camera, ours)
 
   let off = 0
   for (let i = 0; i < ours.length; i++) {
     const theirs = rules.bytes[start + Math.floor(i / WIDTH) * ROW + (i % WIDTH)]!
-    if (ours[i] !== rgb(colours, theirs)) off++
+    if (ours[i] !== colours.pixels[theirs]) off++
   }
   pixels += ours.length
   if (off) {
