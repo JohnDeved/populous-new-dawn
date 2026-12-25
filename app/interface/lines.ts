@@ -7,6 +7,17 @@ export const sine = ({ rules, globals }: Game, angle: number) =>
 export const cosine = ({ rules, globals }: Game, angle: number) =>
   rules.data.getInt32(globals.maybe_cos + 4 * (angle & 2047), true)
 
+/** Heading of a way on the screen: 2048 for all around, 0 is up. Cut like calc_angle (00586074). */
+export function angleOf(x: number, y: number): number {
+  const [across, down] = [Math.abs(x), Math.abs(y)]
+  if (!across && !down) return 0
+  const slope = Math.floor((256 * Math.min(across, down)) / Math.max(across, down)) / 256
+  const small = Math.trunc((Math.atan(slope) * 1024) / Math.PI)
+  const quarter = across < down ? small : 512 - small
+  const half = y < 0 ? quarter : 1024 - quarter
+  return x < 0 ? (2048 - half) & 2047 : half
+}
+
 /** A point on a circle around 0, 0, as the original rounds it. */
 export function onCircle(game: Game, radius: number, angle: number): [x: number, y: number] {
   return [(cosine(game, angle) * radius) >> 16, (sine(game, angle) * radius) >> 16]
@@ -20,9 +31,7 @@ export function line(
   colour: string,
   { width = 1, opacity = 1 } = {}
 ): Item {
-  // Only the lower half of the 64 bits it returns is the angle
-  const angle =
-    Number(BigInt.asIntN(16, BigInt(game.rules.call('calc_angle', x2 - x1, y2 - y1)))) - 512
+  const angle = angleOf(x2 - x1, y2 - y1) - 512
   const across = -sine(game, angle) * (width / 131072)
   const down = cosine(game, angle) * (width / 131072)
   const points = [

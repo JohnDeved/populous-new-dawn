@@ -21,7 +21,8 @@ interface Common {
   /**
    * The graphics card draws the item, anew in every picture, together with its neighbours that
    * have this field (flight.ts). Between two ticks a thing is between its places. This is the
-   * number of the thing, or 0 for what stands still until the next tick.
+   * number of the thing, or 0 for what stands still until the next tick. Below 0 in the first
+   * tick of a new thing: it does not come from where the last one with this number was.
    */
   flies?: number
   /**

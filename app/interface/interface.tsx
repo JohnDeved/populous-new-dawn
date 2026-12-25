@@ -6,7 +6,7 @@ import type { Files, Interface, Layout, Moment, Picture, Screen } from '../parts
 import { Element, type Stage, type View } from './element.tsx'
 import { allLayouts, fromBackToFront } from './layouts.ts'
 import { elementAt, mapPlace } from './panel/panel.ts'
-import { inOriginal } from './panel/reward.ts'
+import { inOriginal, isDrawn } from './panel/reward.ts'
 import { forgetOldFiles, readPicturesFrom } from './pictures.ts'
 
 /** `draw_mode` */
@@ -44,13 +44,13 @@ export function createInterface(
     for (const element of stage.values()) element.show([])
   }
 
-  // A reward flies from where the player sees it. If he does not, it begins on the round map
+  // A reward flies from where it is drawn. If it is not, it begins on the round map
   game.hooks.add('reward_flight_start_point', {
     replace(original, place, reward) {
       const { x, y, height } = game.view('object', reward!)
       // In the world view a reward has no picture
-      const near = game.globals.draw_mode === ON_GROUND
-      const at = near && screen ? picture.project(x, y, height) : undefined
+      const drawn = game.globals.draw_mode === ON_GROUND && isDrawn(game, x, y)
+      const at = drawn && screen ? picture.project(x, y, height) : undefined
       const seen =
         at && at.x > screen!.panel && at.x < screen!.width && at.y > 0 && at.y < screen!.height
       if (!seen) return original(place!, reward!)

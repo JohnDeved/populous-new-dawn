@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import type { Game } from '../../../game/game.ts'
 import { turning } from '../items.ts'
-import { inOriginal, shift } from './reward.ts'
+import { inOriginal, isDrawn, shift } from './reward.ts'
 
 /** The judge sees only 640 x 480. */
 const SCREENS = [
@@ -30,6 +31,29 @@ test('a reward starts where the player sees it', () => {
       const more = shift(screen, start.x)
       assert.ok(Math.abs(start.x + more.x - x) <= 2 && Math.abs(start.y + more.y - y) <= 2)
     }
+  }
+})
+
+test('a reward is drawn up to 39 cells ahead, whichever way the camera looks', () => {
+  const corners = new DataView(new ArrayBuffer(16))
+  corners.setInt16(10, 39, true)
+  // Where the camera stood and looked when the original began a flight at a reward, or did not
+  for (const [x, y, angle, drawn] of [
+    [768, 37632, 0, true],
+    [768, 37120, 0, false],
+    [51228, 45617, 300, true],
+    [49598, 44377, 300, false],
+    [46848, 57088, 512, true],
+    [45824, 57088, 512, false],
+    [17364, 47953, 1700, true],
+    [19158, 46965, 1700, false],
+  ] as const) {
+    const game = {
+      player: { camera_x: x, camera_y: y, camera_angle: angle },
+      rules: { data: corners, address: () => 0 },
+      view: () => ({ corners: 0 }),
+    } as unknown as Game
+    assert.equal(isDrawn(game, 768, 57088), drawn, `${x} ${y} ${angle}`)
   }
 })
 

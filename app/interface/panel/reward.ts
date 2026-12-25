@@ -30,6 +30,21 @@ export function inOriginal(screen: Screen, x: number, y: number) {
   return { x: Math.round(place), y: Math.round(y - shift(screen, place).y) }
 }
 
+/** Place of the last corners of the drawn land in `corners`, and units of the map in a cell. */
+const [FAR_EDGE, CELL] = [10, 512]
+/** The short way around the world. */
+const way = (distance: number) => (distance << 16) >> 16
+
+/** Whether the original draws what is so far ahead, also if the land in front hides it. */
+export function isDrawn(game: Game, x: number, y: number): boolean {
+  const { player, rules } = game
+  const { corners } = game.view('vconfig_struct', rules.address('current_view'))
+  const angle = (player.camera_angle * Math.PI) / 1024
+  const right = way(x - player.camera_x) * Math.sin(angle)
+  const down = way(y - player.camera_y) * Math.cos(angle)
+  return right + down < rules.data.getInt16(corners + FAR_EDGE, true) * CELL
+}
+
 /** Number of the colour of what is tinted with a row of the table AL (00516270). */
 const tint = ({ rules, globals }: Game, row: number) =>
   rules.bytes[globals.al0_mem + row * 0x1000 + 0x2f82]!
@@ -57,8 +72,15 @@ const TRAIL = 318
 const TRAILS = 4
 const POINT_SIZE = 8
 
+/** Numbers of the building and the icon, behind those of the sparkles. */
+const [BUILDING, ICON] = [201, 202]
+
+/** The number of a thing for `flies`, below 0 when its flight has just begun. */
+const flying = ({ step, frames }: { step: number; frames: number }, thing: number) =>
+  step < 2 && frames < 2 ? -thing : thing
+
 /** Mana, and what sparkles around other rewards. */
-export const sparkles: Layout = (game, screen) => {
+const sparkles: Layout = (game, screen) => {
   const { data } = game.rules
   const flight = game.view('mana_flight', game.rules.address('reward_sparkles'))
   const items: SpriteItem[] = []
@@ -88,7 +110,7 @@ export const sparkles: Layout = (game, screen) => {
     const more = shift(screen, x)
     items.push({
       ...spark(game, picture, x + more.x, y + more.y, one.colour),
-      flies: i + 1,
+      flies: flying(flight, i + 1),
     })
   }
   // Trails fly far beyond the edges
@@ -100,7 +122,7 @@ export const sparkles: Layout = (game, screen) => {
 const MOST = 200
 
 /** The icon of a spell grows, spins and flies to its button (00484870). */
-export const spellReward: Layout = (game, screen) => {
+const spellReward: Layout = (game, screen) => {
   const { data } = game.rules
   const flight = game.view('spell_flight', game.rules.address('spell_reward_flight'))
   if (!flight.active) return []
@@ -116,7 +138,8 @@ export const spellReward: Layout = (game, screen) => {
   // The original forgets the middle of a picture that is not turned
   x += part.x * scale - (angle ? width / 2 : 0)
   y += part.y * scale - (angle ? height / 2 : 0)
-  return [sprite(type.reward_sprite, x, y, { width, height, turn: { angle, part }, flies: 1 })]
+  const flies = flying(flight, ICON)
+  return [sprite(type.reward_sprite, x, y, { width, height, turn: { angle, part }, flies })]
 }
 
 /** Kinds of steps of the flight: it turns as a whole, and flies to its button. */
@@ -127,7 +150,7 @@ const STILL_WHOLE = 12
 const PAUSED = 2
 
 /** The building breaks into its faces, joins, and leaves in pieces. */
-export const buildingReward: Layout = (game, screen) => {
+const buildingReward: Layout = (game, screen) => {
   const { data } = game.rules
   const flight = game.view('building_flight', game.rules.address('building_reward_flight'))
   if (!flight.active) return []
@@ -140,5 +163,13 @@ export const buildingReward: Layout = (game, screen) => {
     x: data.getInt16(flight.target, true),
     y: data.getInt16(flight.target + 2, true),
   }
-  return [modelOf(game, flight, whole, flight.now_x + more.x, flight.now_y + more.y, target)]
+  const model = modelOf(game, flight, whole, flight.now_x + more.x, flight.now_y + more.y, target)
+  return [{ ...model, flies: flying(flight, BUILDING) }]
 }
+
+/** All that flies, in the order of the original. */
+export const flights: Layout = (game, screen) => [
+  ...sparkles(game, screen),
+  ...buildingReward(game, screen),
+  ...spellReward(game, screen),
+]

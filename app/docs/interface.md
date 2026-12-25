@@ -47,7 +47,7 @@ export function messages(layouts: Places<Layout>): void {
 | a rectangle, its outline, a line | `area(colour, box)`, `outline(colour, box)`, `line(game, from, to, colour)` | `items.ts`, `lines.ts` |
 | a colour | `colour(game, 'dark')`, `colour(game, 0x98)`, `tribeColour(game, tribe, PEOPLE)`, `cream(game)` | `looks.ts` |
 | opacity | `{ opacity: GLASS }` at each item | `items.ts` |
-| something that flies, turns or is a model | `{ flies: 1 }` at the item, a number for each thing. The graphics card draws it between its places of the last two ticks, over the whole window. Only pictures of HFX and models can fly. Only then a sprite may have `turn: { angle, part }`: that part of the picture, usually `coveredPart`, fills the box and turns to the left around its middle, 2048 for all around | `items.ts`, `flight.ts` |
+| something that flies, turns or is a model | `{ flies: 1 }` at the item, a number for each thing, below 0 in its first tick. The graphics card draws it between its places of the last two ticks, over the whole window. Only pictures of HFX and models can fly. Only then a sprite may have `turn: { angle, part }`: that part of the picture, usually `coveredPart`, fills the box and turns to the left around its middle, 2048 for all around | `items.ts`, `flight.ts` |
 | the model of a building | `kind: 'model'`, always with `flies`. `modelOf` makes it | `panel/model.ts` |
 | to cut at a border | `clip: [left, top, right, bottom]` at each item. As in the original a picture there is squeezed, not cut | |
 | the size of a picture | `pictureOf(HFX, 705).width` | `pictures.ts` |
@@ -344,9 +344,9 @@ Numbers are in `drawing.md` (Reward flight). The C steps it (`step_reward_flight
 
 The two lights, `reward_light` and `arrival_light`, are counted but never drawn by the Direct3D version: the end of 00481290 only counts their rings. [C, E]
 
-All places count in 640 x 480. On other screens the buttons keep their place and the middle of the original's view goes to the middle of ours, everything between moves in proportion (`shift`). The flight begins where the player sees the picture of the reward: a hook on `reward_flight_start_point` answers with its place. If he does not see it, or looks at the globe, which shows no rewards, it begins in the middle of the round map, 50,48. [E]
+All places count in 640 x 480. On other screens the buttons keep their place and the middle of the original's view goes to the middle of ours, everything between moves in proportion (`shift`). The flight begins at the picture of the reward: a hook on `reward_flight_start_point` answers with its place. The original draws rewards up to 39 cells ahead of the camera (`corners` of the view), also those that the land hides behind the horizon, so flights can come up from there. If the reward is farther away or beside the screen, or the player looks at the globe, which shows no rewards, the flight begins in the middle of the round map, 50,48. [E]
 
-Between two ticks everything lies between its last two places. The trails do not: they stand still where the sparkles were.
+Between two ticks everything lies between its last two places. The trails do not: they stand still where the sparkles were. Nor does the first tick of a flight: a second reward can begin while the first one still flies, and has nothing to do with its place.
 
 When two rewards fly at once and one of them opens another tab, the original shows that tab one picture later than we do: it has drawn the panel before it moves the flights. [E]
 
