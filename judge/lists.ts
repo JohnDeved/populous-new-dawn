@@ -11,9 +11,12 @@
  */
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import type { Item } from '../app/interface/items.ts'
+import { CameraMan } from '../app/controls/camera.ts'
+import { type Item, originOf, type Spot } from '../app/interface/items.ts'
 import { allLayouts } from '../app/interface/layouts.ts'
 import { readPicturesFrom } from '../app/interface/pictures.ts'
+import type { Screen } from '../app/parts.ts'
+import { View } from '../app/picture/view.ts'
 import { screenOf } from '../app/screen.ts'
 import { readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
@@ -22,11 +25,12 @@ import { readGameFile } from './files.ts'
 import { scenesIn } from './scenes.ts'
 
 type Drawn = Item & { by: string; layer?: string }
+type Point = { x: number; y: number }
 
 /** REFERENCE names another folder with scenes. */
 const FOLDER = process.env.REFERENCE ?? '.tools/reference'
 /** Only one of the two lists has these. They follow from the rest or say how, not what. */
-const NOTES = new Set(['by', 'layer', 'count', 'box', 'texture', 'glide', 'at'])
+const NOTES = new Set(['by', 'layer', 'count', 'box', 'texture', 'glide', 'at', 'keep'])
 /** What the original's list leaves out. */
 const USUAL: Record<string, unknown> = { colour: '#ffffff', opacity: 1 }
 /** Places of triangles have fractions. Half of an 1/16 pixel is no difference. */
@@ -64,11 +68,24 @@ const visible = (item: Item, i: number, all: Item[]) => {
   if (item.kind !== 'triangles') return item.kind === 'text' || item.width * item.height !== 0
   return !item.points || new Set(item.points.map(([x]) => x)).size > 1
 }
-/** What hangs at the pointer, counted from the corner of the screen like the original's. */
-const fromCorner = (item: Item, pointer: { x: number; y: number } | null) =>
-  item.at === 'pointer' && pointer && 'x' in item
-    ? { ...item, x: item.x + pointer.x, y: item.y + pointer.y }
-    : item
+/** Where the original has a point of the map, in whole units. */
+function projected(game: Game, screen: Screen, { x, y, height }: Spot) {
+  const view = new View(true)
+  const camera = new CameraMan(game).at(1, 1)
+  const matrix = new Int32Array(game.rules.memory.buffer, game.player.address, 9)
+  view.look({ dt: 0, tickPart: 1, turnPart: 1, camera, screen }, matrix)
+  const { found } = view
+  if (!view.locate(x, y, height)) return undefined
+  // The view has the middle of a pixel at a half
+  return { x: Math.floor(found.x - 0.5), y: Math.floor(found.y - 0.5) }
+}
+/** What hangs at the pointer or on the map, counted from the corner of the screen like the original's. */
+function fromCorner(game: Game, item: Item, pointer: Point | null, screen: Screen): Item[] {
+  if (!item.at || !('x' in item)) return [item]
+  const anchor = item.at === 'pointer' ? pointer : projected(game, screen, item.at)
+  const from = anchor && originOf(item, anchor, screen)
+  return from ? [{ ...item, x: item.x + from.x, y: item.y + from.y }] : []
+}
 const place = (item: Item) => ('x' in item ? [item.x, item.y, item.width, item.height] : undefined)
 const overlap = (a: Item, b: Item) => {
   const [one, two] = [place(a), place(b)]
@@ -100,27 +117,33 @@ function differences(theirs: Drawn[], ours: Item[]): string[] {
   return found
 }
 
+/** By address, so a scene stays good when a function gets another name. */
+const { functions, others } = program.description
+const addressOf = (name: string) =>
+  functions[name]?.address ?? others[name] ?? (Number(`0x${name}`) || name)
+const elements = new Map([...layouts.stands].map(([by, name]) => [addressOf(by), name]))
+const elementOf = ({ by }: Drawn) => elements.get(addressOf(by))
+
 let [good, bad] = [0, 0]
-const covered = new Set<string>()
 const seen = new Set<string>()
 for (const scene of scenesIn(FOLDER, '.memory', named)) {
   const list = JSON.parse(readFileSync(`${FOLDER}/${scene}.json`, 'utf8')) as {
     size: [number, number]
-    pointer: { x: number; y: number } | null
+    pointer: Point | null
     draws: Drawn[]
   }
   const theirs = list.draws.filter(({ layer }) => layer !== 'world').filter(visible)
-  for (const { by } of theirs) (layouts.stands.has(by) ? covered : seen).add(by)
+  for (const item of theirs) if (!elementOf(item)) seen.add(item.by)
   const game = new Game(program)
   game.restore(readImage(gunzipSync(readFileSync(`${FOLDER}/${scene}.memory`))).image)
   const screen = { ...screenOf({ width: 640, height: 480, ratio: 1 }) }
   if (list.size[0] !== 640) continue // The original lays larger screens out differently, we do not
   for (const name of layouts.names()) {
-    const wanted = theirs.filter(({ by }) => layouts.stands.get(by) === name)
+    const wanted = theirs.filter(item => elementOf(item) === name)
     const ours = layouts.get(name)!(game, screen).filter(visible)
     const found = differences(
       wanted,
-      ours.map(item => fromCorner(item, list.pointer))
+      ours.flatMap(item => fromCorner(game, item, list.pointer, screen))
     )
     if (found.length) bad++
     else if (wanted.length) good++
