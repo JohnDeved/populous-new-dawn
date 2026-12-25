@@ -1,3 +1,4 @@
+import { soundOffStorage } from './browser-sound-off.mjs'
 import { openCampaignFromMainMenu, waitForStartupMenu } from './browser-new-game.mjs'
 // Explicit public-UI setup for checks that start an arbitrary mission.
 // Campaign progression acceptance uses native panel selection + Start instead.
@@ -128,12 +129,13 @@ export async function selectShamanByPortrait(page) {
 }
 
 export async function openGame(browser, mission = 1) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } }),
+  const url = process.env.POPULOUS_URL ?? 'http://localhost:3000'
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, storageState: soundOffStorage(url) }),
     page = await context.newPage()
   const errors = []
   page.on('pageerror', error => errors.push(error.stack ?? error.message))
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
-  await page.goto(process.env.POPULOUS_URL ?? 'http://localhost:3000', { waitUntil: 'networkidle' })
+  await page.goto(url, { waitUntil: 'networkidle' })
   // Direct-access setup is explicit; campaign selector checks exercise its gating separately.
   await showAllMissions(page)
   await page.getByRole('button', { name: `Mission ${mission}`, exact: true }).focus()

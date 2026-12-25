@@ -34,6 +34,8 @@ import {
 
 interface Props {
   prepared: FrontendAssets
+  sound: boolean
+  volume: number
   hasCheckpoint: boolean
   checkpointReadStatus: CheckpointReadStatus
   onRetryCheckpoint: () => void
@@ -134,6 +136,8 @@ function MenuText({
 
 export function OriginalMainMenu({
   prepared,
+  sound,
+  volume,
   hasCheckpoint,
   checkpointReadStatus,
   onRetryCheckpoint,
@@ -663,7 +667,7 @@ export function OriginalMainMenu({
           </section>
         )}
       </div>
-      {trailerOpen && <ComingSoon onComplete={finishTrailer} />}
+      {trailerOpen && <ComingSoon sound={sound} volume={volume} onComplete={finishTrailer} />}
     </dialog>
   )
 }

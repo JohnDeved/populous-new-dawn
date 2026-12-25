@@ -1401,7 +1401,7 @@ test('actual fixed audio entries preserve abort/deadline rejection, close admitt
       const output = fixture(t), abort = new AbortController(), reason = Error('audio stopped')
       let contexts = 0, closed = 0
       if (boundary === 'aborted') abort.abort(reason)
-      const args = { output, receipt: {}, signal: abort.signal, deadlineAt: boundary === 'expired' ? Date.now() - 1 : Date.now() + 90000,
+      const args = { output, url: 'http://127.0.0.1:4188', receipt: {}, signal: abort.signal, deadlineAt: boundary === 'expired' ? Date.now() - 1 : Date.now() + 90000,
         // No caller-provided mode can relabel the fixed export.
         mode: 'wrong', browser: { async newContext() {
           contexts++; abort.abort(reason)

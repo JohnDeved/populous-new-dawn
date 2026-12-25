@@ -4,14 +4,14 @@ import test from 'node:test'
 
 // Execute the actual Home effect without importing React, Three or application state.
 const source = readFileSync(new URL('../app/page.tsx', import.meta.url), 'utf8')
-const marker = '.setPaused(world.paused || document.hidden)'
+const marker = '.setPaused(world.paused || document.hidden || startup !== \'playing\')'
 assert.equal(source.split(marker).length, 2, 'identify exactly one audio pause effect')
 const point = source.indexOf(marker)
 const start = source.lastIndexOf('  useEffect(() => {', point)
 const end = source.indexOf('\n  useEffect(', point)
 assert.ok(start >= 0 && end > point)
 const effectSource = source.slice(start, end)
-const register = new Function('useEffect', 'world', 'audio', 'document', 'setSound', effectSource)
+const register = new Function('useEffect', 'world', 'audio', 'document', 'setSound', 'startup', effectSource)
 
 function deferred() {
   let resolve, reject
@@ -38,16 +38,17 @@ function fixture({ hidden = false, paused = false } = {}) {
       listeners.delete(listener)
     },
   }
-  let world = { paused }
-  function commit(nextWorld = world) {
+  let world = { paused }, startup = 'playing'
+  function commit(nextWorld = world, nextStartup = startup) {
     world = nextWorld
+    startup = nextStartup
     register((effect, next) => {
       if (!dependencies || next.some((value, index) => !Object.is(value, dependencies[index]))) {
         cleanup?.()
         dependencies = next
         cleanup = effect()
       }
-    }, world, audio, document, value => values.push(value))
+    }, world, audio, document, value => values.push(value), startup)
   }
   commit()
   return {
@@ -90,6 +91,17 @@ test('the pause state at initial setup still combines hidden and world pause', (
     assert.deepEqual(f.calls, [hidden || paused])
     f.unmount()
   }
+})
+
+test('menus keep the game sound paused until a mission is playing', () => {
+  const f = fixture()
+  f.commit(f.world, 'choice')
+  f.visibility(true)
+  f.visibility(false)
+  f.commit(f.world, 'playing')
+  assert.deepEqual(f.calls, [false, true, true, true, false])
+  assert.equal(f.listeners.size, 1)
+  f.unmount()
 })
 
 test('world replacement with the same pause value replaces the captured world', () => {

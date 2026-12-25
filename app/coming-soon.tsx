@@ -2,14 +2,22 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { createComingSoonSession, type TrailerPlayback } from './coming-soon-session'
 import styles from './coming-soon.module.css'
 
-export function ComingSoon({ onComplete }: { onComplete: () => void }) {
+export function ComingSoon({
+  sound,
+  volume,
+  onComplete,
+}: {
+  sound: boolean
+  volume: number
+  onComplete: () => void
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const video = useRef<HTMLVideoElement>(null)
   const playbackControl = useRef<HTMLButtonElement>(null)
   const session = useRef<ReturnType<typeof createComingSoonSession> | null>(null)
   const complete = useRef(onComplete)
   const [playback, setPlayback] = useState<TrailerPlayback>('playing')
-  const [muted, setMuted] = useState(true)
+  const [muted, setMuted] = useState(!sound)
 
   useLayoutEffect(() => {
     complete.current = onComplete
@@ -32,6 +40,7 @@ export function ComingSoon({ onComplete }: { onComplete: () => void }) {
     session.current = playbackSession
     modal.showModal()
     modal.focus()
+    media.volume = volume
     media.src = '/original/coming-soon/trailer.webm'
     document.addEventListener('visibilitychange', playbackSession.visibilityChanged)
     window.addEventListener('blur', playbackSession.blur)
@@ -43,7 +52,7 @@ export function ComingSoon({ onComplete }: { onComplete: () => void }) {
       playbackSession.dispose()
       modal.close()
     }
-  }, [])
+  }, [volume])
 
   let status = muted ? 'Coming Soon · sound off' : 'Coming Soon'
   let playbackAction = muted ? 'Enable trailer sound' : 'Mute trailer'

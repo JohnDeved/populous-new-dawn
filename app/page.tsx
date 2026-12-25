@@ -201,6 +201,9 @@ const HUD_TAB_SHORTCUTS = {
   followers: { code: 'PageUp', label: 'Page Up' },
 } as const
 
+const audioStartFailure =
+  'Audio could not start. Retry Enable sound in Menu > Options > Game > Browser compatibility and help.'
+
 export default function Home() {
   const [store] = useState(() => createGameStore(undefined, () => globalThis.innerHeight))
   useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
@@ -1012,7 +1015,8 @@ export default function Home() {
     const sound = audio.current
     if (!sound) return
     const refresh = () => {
-      void sound.setPaused(world.paused || document.hidden).catch(() => {
+      // Menus, the opening logo and the trailer own their silence or their own sound.
+      void sound.setPaused(world.paused || document.hidden || startup !== 'playing').catch(() => {
         if (audio.current !== sound) return
         sound.mute()
         setSound(false)
@@ -1021,7 +1025,7 @@ export default function Home() {
     refresh()
     document.addEventListener('visibilitychange', refresh)
     return () => document.removeEventListener('visibilitychange', refresh)
-  }, [world, world.paused])
+  }, [world, world.paused, startup])
   useEffect(() => {
     const refresh = () => {
       if (audio.current?.enabled && engine.current)
@@ -1031,26 +1035,51 @@ export default function Home() {
     const timer = setInterval(refresh, 250)
     return () => clearInterval(timer)
   }, [])
+  // Browsers refuse audio before a click or key press. Start with the first one.
+  const startSoundAutomatically = startup !== 'loading' && audioPreferences.sound && !sound
+  const automaticSoundTried = useRef(false)
+  useEffect(() => {
+    if (!startSoundAutomatically || automaticSoundTried.current) return
+    const events = ['pointerdown', 'pointerup', 'keydown'] as const
+    const stop = () => {
+      for (const event of events) globalThis.removeEventListener(event, start, true)
+    }
+    const start = () => {
+      // Touch presses and Escape do not count as user activation.
+      if (navigator.userActivation && !navigator.userActivation.isActive) return
+      const scape = audio.current
+      if (!scape) return
+      stop()
+      automaticSoundTried.current = true
+      setSoundPending(true)
+      void scape
+        .enable(false)
+        .then(setSound, () => {
+          scape.mute()
+          setAudioStartNotice(audioStartFailure)
+        })
+        .finally(() => setSoundPending(false))
+    }
+    for (const event of events) globalThis.addEventListener(event, start, true)
+    return stop
+  }, [startSoundAutomatically])
   async function toggleSound() {
     setAudioStartNotice('')
     if (sound) {
       audio.current?.mute()
       setSound(false)
+      changeAudioPreferences({ ...audioPreferences, sound: false })
     } else {
       setSoundPending(true)
+      changeAudioPreferences({ ...audioPreferences, sound: true })
       try {
         if (engine.current && audio.current)
           audio.current.environment = engine.current.soundEnvironment()
         setSound(!!(await audio.current?.enable()))
       } catch {
         audio.current?.mute()
-        setAudioStartNotice(
-          'Audio could not start. Retry Enable sound in Menu > Options > Game > Browser compatibility and help.'
-        )
-        tell(
-          world,
-          'Audio could not start. Retry Enable sound in Menu > Options > Game > Browser compatibility and help.'
-        )
+        setAudioStartNotice(audioStartFailure)
+        tell(world, audioStartFailure)
         update()
       } finally {
         setSoundPending(false)
@@ -2084,10 +2113,18 @@ export default function Home() {
         </div>
       </aside>
 
-      {startup === 'choice' && !startupLogoDone && <StartupLogo onComplete={finishStartupLogo} />}
+      {startup === 'choice' && !startupLogoDone && (
+        <StartupLogo
+          sound={audioPreferences.sound}
+          volume={volume}
+          onComplete={finishStartupLogo}
+        />
+      )}
       {startup === 'choice' && startupLogoDone && !startupCampaign && frontendAssets && (
         <OriginalMainMenu
           prepared={frontendAssets}
+          sound={audioPreferences.sound}
+          volume={volume}
           hasCheckpoint={store.hasCheckpoint()}
           checkpointReadStatus={store.getCheckpointReadStatus()}
           onRetryCheckpoint={() => {

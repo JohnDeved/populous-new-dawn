@@ -171,8 +171,7 @@ try {
     DEFAULT_AUDIO_PREFERENCES.musicVolume,
     'first-visit-defaults'
   )
-  assert.equal(defaults.enabled, false)
-  assert.equal(defaults.context, null)
+  assert.equal(defaults.enabled, true)
   assert.equal(await page.evaluate(key => localStorage.getItem(key), AUDIO_PREFERENCES_KEY), null)
   await page.evaluate(() => localStorage.setItem('audio-preference-test-sentinel', 'preserve'))
   const before = await gameplay(page)
@@ -187,11 +186,10 @@ try {
   )
   assert.deepEqual(
     await page.evaluate(key => JSON.parse(localStorage.getItem(key)), AUDIO_PREFERENCES_KEY),
-    { version: 1, volume: 0.2, musicVolume: 0.4 }
+    { version: 1, volume: 0.2, musicVolume: 0.4, sound: true }
   )
 
   report.stage = 'real-audio-enable-gains'
-  await page.locator('.audio-settings button').click()
   await expect(page.locator('.audio-settings button')).toHaveText('♪ Sound on', { timeout: 90000 })
   const enabled = await assertValues(page, 0.2, 0.4, 'real-audio-gains')
   assert.equal(enabled.enabled, true)

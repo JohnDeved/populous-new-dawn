@@ -15,7 +15,7 @@ const emitted = ts.transpileModule(source, {
 
 // The production component, with media/DOM/hook boundaries supplied. Actual
 // decoding, trusted events, click-through, geometry and Home are browser checks.
-function fixture() {
+function fixture({ sound = true, volume = .35, play } = {}) {
   const refs = [], states = [], effects = [], listeners = new Map()
   let refIndex, stateIndex, completions = 0
   const document = {
@@ -27,8 +27,8 @@ function fixture() {
     },
   }
   const media = {
-    plays: 0, pauses: 0, loads: 0, muted: true, error: null,
-    play() { this.plays++; return this.nextPlay ?? Promise.resolve() },
+    plays: 0, pauses: 0, loads: 0, muted: !sound, error: null,
+    play() { this.plays++; return play?.(this) ?? this.nextPlay ?? Promise.resolve() },
     pause() { this.pauses++ },
     load() { this.loads++ },
     removeAttribute(name) { assert.equal(name, 'src'); delete this.src },
@@ -53,7 +53,7 @@ function fixture() {
   const render = () => {
     refIndex = stateIndex = 0
     effects.length = 0
-    const tree = component.exports.StartupLogo({ onComplete: () => completions++ })
+    const tree = component.exports.StartupLogo({ sound, volume, onComplete: () => completions++ })
     refs[0].current = modal
     refs[1].current = media
     return tree
@@ -179,7 +179,7 @@ test('natural completion and accessible Skip use the same one-shot exit', () => 
 })
 
 test('Tab and the explicit sound control remain accessible without skipping or restarting', () => {
-  const f = fixture(), tab = event({ key: 'Tab' })
+  const f = fixture({ sound: false }), tab = event({ key: 'Tab' })
   f.tree.props.onKeyDown(tab)
   assert.equal(tab.prevented, false)
   const sound = nodes(f.tree).find(node => node.type === 'button' && node.props.children === 'Enable logo sound')
@@ -192,6 +192,22 @@ test('Tab and the explicit sound control remain accessible without skipping or r
   assert.equal(f.media.plays, 1)
   assert.equal(f.completions, 0)
   assert.equal(f.states[1], false)
+  f.cleanup()
+})
+
+test('the logo starts with sound at the saved volume and falls back to muted when the browser refuses', async () => {
+  const refuse = media => media.muted ? Promise.resolve() : Promise.reject(Object.assign(Error('gesture'), { name: 'NotAllowedError' }))
+  for (const [options, muted, plays] of [[{}, false, 1], [{ play: refuse }, true, 2], [{ sound: false, play: refuse }, true, 1]]) {
+    const f = fixture(options)
+    await new Promise(setImmediate)
+    assert.deepEqual([f.media.muted, f.states[1], f.media.plays, f.media.volume, f.states[0]], [muted, muted, plays, .35, 'playing'])
+    const video = nodes(f.render()).find(node => node.type === 'video')
+    assert.equal(video.props.muted, muted)
+    f.cleanup()
+  }
+  const f = fixture({ play: () => Promise.reject(Object.assign(Error('stopped'), { name: 'AbortError' })) })
+  await new Promise(setImmediate)
+  assert.deepEqual([f.media.muted, f.media.plays, f.states[0]], [false, 1, 'blocked'])
   f.cleanup()
 })
 

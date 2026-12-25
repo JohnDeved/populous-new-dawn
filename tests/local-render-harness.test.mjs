@@ -1,3 +1,4 @@
+import { soundOffStorage } from '../scripts/browser-sound-off.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { launchOptions, parseOptions } from '../scripts/local-render/harness.mjs'
@@ -259,6 +260,7 @@ async function lateScenarioResult(trigger, phaseTimings = false, deferredNavigat
     )
   const sandbox = {
     waitForStartupMenu,
+    soundOffStorage,
     // This VM supplies fixture filesystem bytes; dependency metadata is an explicit boundary stub.
     dependencyReceipt: () => ({ installedLockSha256: createHash('sha256').update('fixture bytes').digest('hex') }),
     sourceReceipt: () => ({ fingerprint: 'fixed-clean-identity' }),
@@ -538,6 +540,7 @@ async function startupFixture({
   require.resolve = () => '/fixture/package.json'
   const sandbox = {
     waitForStartupMenu,
+    soundOffStorage,
     // This VM supplies fixture filesystem bytes; dependency metadata is an explicit boundary stub.
     dependencyReceipt: () => ({ installedLockSha256: createHash('sha256').update('fixture bytes').digest('hex') }),
     resolve,

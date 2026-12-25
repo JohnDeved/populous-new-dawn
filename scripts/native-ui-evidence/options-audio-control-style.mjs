@@ -1,3 +1,4 @@
+import { soundOffStorage } from '../browser-sound-off.mjs'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { writeFileSync } from 'node:fs'
@@ -226,7 +227,7 @@ async function runAudioStyle({ browser, url, root, output, receipt, signal, dead
     for (const mode of modes) {
       const fallback = mode === 'fallback'
       remaining()
-      const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: fallback ? 2 : 1 })
+      const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: fallback ? 2 : 1, storageState: soundOffStorage(url) })
       let blockedArt = 0, contextFailed = false, entry, worldSnapshot
       try {
         remaining()

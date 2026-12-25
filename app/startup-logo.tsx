@@ -5,14 +5,22 @@ const source = '/original/startup/blogo.webm'
 
 // Only the boot logo. New Game's language-selected intro is a separate native
 // caller; neither it nor the mission camera introduction belongs in this stage.
-export function StartupLogo({ onComplete }: { onComplete: () => void }) {
+export function StartupLogo({
+  sound,
+  volume,
+  onComplete,
+}: {
+  sound: boolean
+  volume: number
+  onComplete: () => void
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const video = useRef<HTMLVideoElement>(null)
   const playbackControl = useRef<HTMLButtonElement>(null)
   const completed = useRef(false)
   const pointer = useRef<number | null>(null)
   const [playback, setPlayback] = useState<'playing' | 'blocked' | 'failed'>('playing')
-  const [muted, setMuted] = useState(true)
+  const [muted, setMuted] = useState(!sound)
   const changePlayback = useCallback((next: 'playing' | 'blocked' | 'failed') => {
     // Keep keyboard focus in the logo before a failed control is unmounted.
     // Other controls and outside focus retain their current owner.
@@ -36,6 +44,7 @@ export function StartupLogo({ onComplete }: { onComplete: () => void }) {
     pointer.current = null
     modal.showModal()
     modal.focus()
+    media.volume = volume
     media.src = source
     const play = () => {
       if (document.hidden || completed.current || pointer.current !== null) return
@@ -43,9 +52,14 @@ export function StartupLogo({ onComplete }: { onComplete: () => void }) {
         () => {
           if (active && !completed.current) setPlayback('playing')
         },
-        () => {
-          if (active && !completed.current && !document.hidden && pointer.current === null)
-            changePlayback(media.error ? 'failed' : 'blocked')
+        (error: unknown) => {
+          if (!active || completed.current || document.hidden || pointer.current !== null) return
+          // Browsers refuse audible playback before the page's first click or key.
+          if (!media.muted && error instanceof Error && error.name === 'NotAllowedError') {
+            media.muted = true
+            setMuted(true)
+            play()
+          } else changePlayback(media.error ? 'failed' : 'blocked')
         }
       )
     }
@@ -64,7 +78,7 @@ export function StartupLogo({ onComplete }: { onComplete: () => void }) {
       media.load()
       modal.close()
     }
-  }, [changePlayback])
+  }, [changePlayback, volume])
 
   function playFromControl() {
     const media = video.current
