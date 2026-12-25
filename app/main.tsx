@@ -8,6 +8,7 @@ import { createState } from './developer/state.ts'
 import { createFiles } from './files/files.ts'
 import { createInterface } from './interface/interface.tsx'
 import type { Moment, Part } from './parts.ts'
+import { landscapeFiles } from './picture/colours.ts'
 import { createPicture } from './picture/picture.ts'
 import { screenOf } from './screen.ts'
 import { createSound } from './sound/sound.ts'
@@ -45,7 +46,9 @@ async function loadScene(name: string) {
 async function start() {
   const files = createFiles(name => fetched(`packs/${name}`))
   const game = new Game(await loadProgram(), { readFile: files.read })
-  const picture = await createPicture(game, files, canvas)
+  // For comparing with the original, see app/docs/picture.md
+  const look = { exact: address.has('exact'), webgl: address.has('webgl') }
+  const picture = await createPicture(game, files, canvas, look)
   const interfaces = createInterface(game, root)
   const controls = createControls(game, picture, interfaces)
   const sound = createSound(game, files, picture)
@@ -68,7 +71,7 @@ async function start() {
     game.boot()
     game.start(mission, 'single')
   }
-  for (const part of parts) part.mission?.()
+  await Promise.all(parts.map(part => part.mission?.()))
   /** A scene stands still, unless `&run` is in the address. */
   const standing = scene !== null && !address.has('run')
 
