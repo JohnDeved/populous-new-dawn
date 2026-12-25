@@ -1,39 +1,31 @@
 #include "../original.h"
 
 // 0049c7a0
-/* List all cells within search radius 3 of a position */
+/* List all cells within search radius 3 of a position. An entry is a pointer to the cell and its
+   position, 8 bytes */
 
-void list_cells_around(undefined2 *param_1,int param_2,int *param_3)
+void list_cells_around(undefined2 *position,undefined4 *list,int *count_out)
 
 {
   byte index;
-  char cVar1;
-  int iVar2;
-  ushort *puVar3;
-  undefined2 local_c;
-  undefined2 local_a;
-  uint local_8;
-  uint local_4;
+  int count;
+  ushort center;
+  ushort cell;
+  uint x;
+  uint y;
 
-  iVar2 = 0;
+  count = 0;
   index = start_cell_search('\x02',0,0,3);
   if (index != 0) {
-    local_c = CONCAT11((char)((ushort)param_1[1] >> 8),(char)((ushort)*param_1 >> 8)) & 0xfefe;
-    cVar1 = next_search_cell(index,&local_4,&local_8);
-    if (cVar1 != '\0') {
-      puVar3 = (ushort *)(param_2 + 4);
-      do {
-        iVar2 = iVar2 + 1;
-        local_a = CONCAT11((char)local_8 * '\x02' + PART(local_c,1,1),
-                           (char)local_4 * '\x02' + (char)local_c);
-        *puVar3 = local_a;
-        *(uint *)(puVar3 + -2) = ((local_a & 0xfe) * 2 | local_a & 0xfe00) * 4 + 0x8a03e4;
-        cVar1 = next_search_cell(index,&local_4,&local_8);
-        puVar3 = puVar3 + 4;
-      } while (cVar1 != '\0');
+    center = CONCAT11(position[1] >> 8,position[0] >> 8) & 0xfefe;
+    while (next_search_cell(index,&x,&y) != '\0') {
+      cell = CONCAT11((char)y * 2 + (center >> 8),(char)x * 2 + (char)center);
+      *(ushort *)&list[1] = cell;
+      list[0] = (undefined4)&game_state.cells[(cell & 0xfe) >> 1 | (cell & 0xfe00) >> 2];
+      count = count + 1;
+      list = list + 2;
     }
     cell_search_ARRAY_0089290d[index].enabled = 0;
   }
-  *param_3 = iVar2;
-  return;
+  *count_out = count;
 }

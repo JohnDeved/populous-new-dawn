@@ -55,7 +55,7 @@ void step_land_shape(T_object *object)
         if (0x400 < (&game_state.cells[0].height)[uVar6 * 2]) {
           (&game_state.cells[0].height)[uVar6 * 2] = 0x400;
         }
-        uVar7 = notify_terrain_objects(1,CONCAT22(uStack_4,CONCAT11(cVar2,local_6)),1,0xffffffff);
+        notify_terrain_objects(1,CONCAT22(uStack_4,CONCAT11(cVar2,local_6)),1,0xffffffff);
       }
       local_6 = local_6 + '\x02';
     }
