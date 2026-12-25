@@ -39,12 +39,12 @@ def main():
     with zipfile.ZipFile(io.BytesIO(data)) as package:
         name = next(n for n in package.namelist() if n.lower().endswith(INSTALLER))
         archive = InnoArchive(bytearray(package.read(name)))
-    count = 0
+    partial = target.with_name(target.name + '.partial')  # renamed when complete
     for path, content in files(archive):
-        (target / path).parent.mkdir(parents=True, exist_ok=True)
-        (target / path).write_bytes(content)
-        count += 1
-    print(f'{count} files in {target}')
+        (partial / path).parent.mkdir(parents=True, exist_ok=True)
+        (partial / path).write_bytes(content)
+    partial.rename(target)
+    print(f'The game is in {target}')
 
 
 if __name__ == '__main__':

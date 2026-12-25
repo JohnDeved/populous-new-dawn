@@ -20,7 +20,7 @@ The project is being rebuilt. The game rules are rewritten in small C++ from the
 | --- | --- |
 | `original/` | The original program: names, records, one short document per system, and later its rules in C++ |
 | `judge/` | Runs the original program in an emulator and compares every turn |
-| `app/` | The browser part |
+| `app/` | The browser part, for now an empty page and notes |
 
 ## Run it
 
@@ -34,6 +34,7 @@ pnpm run check
 The judge needs Python 3 and the original game. The second command downloads it from a community server into `.tools/game` and checks it:
 
 ```sh
+python3 -m venv .venv && . .venv/bin/activate
 pip install -r judge/requirements.txt
 python judge/get_game.py
 python judge/trial.py .tools/game rules

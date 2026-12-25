@@ -17,7 +17,7 @@ The goal is a small, fast codebase that plays exactly like the original. Read [P
 ## Before a merge
 
 1. `pnpm run check` passes. It is the one check, and it stays fast.
-2. **The judge is not worse.** Every mission matches the original for at least as many turns as before. Never weaken the judge to pass.
+2. **The judge is not worse** (from phase 3 on). Every mission matches the original for at least as many turns as before. Never weaken the judge to pass.
 3. The change deletes what it replaces.
 4. **One independent review.** Someone who did not write the change compares it with the original and tries to break it. A repair goes back to the same reviewer.
 

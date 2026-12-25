@@ -4,6 +4,7 @@ Windows calls are answered by the small functions below. The program itself is
 data: nothing from it runs on the real CPU. A call without an answer stops with
 its name, so gaps are always visible.
 """
+import fnmatch
 import hashlib
 import struct
 from pathlib import Path
@@ -19,6 +20,7 @@ STUBS, STACK, HEAP, SYSTEM = 0x01000000, 0x02000000, 0x10000000, 0x03000000
 STACK_SIZE, HEAP_SIZE = 0x200000, 0x08000000
 STOP = STUBS + 0xFFF0
 INVALID = 0xFFFFFFFF
+SECONDS = 15  # a longer single call counts as a hang
 
 
 class Halt(Exception):
@@ -26,11 +28,9 @@ class Halt(Exception):
 
 
 class Original:
-    def __init__(self, game, trace=False):
+    def __init__(self, game):
         self.game = Path(game)
-        self.trace = trace
         self.milliseconds = 0
-        self.seconds = 15  # a longer single call counts as a hang
         self.heap_next = HEAP
         self.sizes = {}
         self.files = {}
@@ -38,9 +38,7 @@ class Original:
         self.next_handle = 0x100
         self.last_error = 0
         self.tls = {}
-        self.calls = {}
         self.written = {}
-        self.missing = set()
         self.error = None
         self.cpu = Uc(UC_ARCH_X86, UC_MODE_32)
         self._load()
@@ -138,24 +136,22 @@ class Original:
         self.cpu.reg_write(UC_X86_REG_ESP, STACK + STACK_SIZE - 0x1000)
 
     # Running --------------------------------------------------------------
-    def call(self, address, *args, ecx=None, limit=0, until=STOP):
+    def call(self, address, *args, until=STOP):
         """Call an original function and return eax."""
         cpu = self.cpu
         saved = cpu.reg_read(UC_X86_REG_ESP)
         stack = (saved - 4 * (len(args) + 1)) & ~3
         self.write(stack, struct.pack(f'<{len(args) + 1}I', STOP, *(a & 0xFFFFFFFF for a in args)))
         cpu.reg_write(UC_X86_REG_ESP, stack)
-        if ecx is not None:
-            cpu.reg_write(UC_X86_REG_ECX, ecx)
-        self.run(address, until, limit)
+        self.run(address, until)
         if until == STOP:
             cpu.reg_write(UC_X86_REG_ESP, saved)
         return cpu.reg_read(UC_X86_REG_EAX)
 
-    def run(self, address, until, limit=0):
+    def run(self, address, until):
         self.error = None
         try:
-            self.cpu.emu_start(address, until, timeout=self.seconds * 1_000_000, count=limit)
+            self.cpu.emu_start(address, until, timeout=SECONDS * 1_000_000)
         except UcError as error:
             raise self.error or Halt(f'{error} at {self.where()}') from None
         if self.error:
@@ -179,15 +175,11 @@ class Original:
             esi=UC_X86_REG_ESI, edi=UC_X86_REG_EDI, ebp=UC_X86_REG_EBP, esp=UC_X86_REG_ESP).items()}
         return f'{self.cpu.reg_read(UC_X86_REG_EIP):x} from {" ".join(found[:12])} {registers}'
 
-    def replace(self, address, action=0, pop=0):
-        """Answer a function ourselves: a fixed result or a Python function.
-
-        `pop` is the number of argument bytes the original removes itself."""
+    def skip(self, address, pop=0):
+        """Let a function return 0 at once. `pop`: argument bytes it removes itself."""
         def hook(cpu, _address, _size, _data):
             esp = cpu.reg_read(UC_X86_REG_ESP)
-            args = lambda i: self.u32(esp + 4 + 4 * i)
-            result = action(args) if callable(action) else action
-            cpu.reg_write(UC_X86_REG_EAX, (result or 0) & 0xFFFFFFFF)
+            cpu.reg_write(UC_X86_REG_EAX, 0)
             cpu.reg_write(UC_X86_REG_ESP, esp + 4 + pop)
             cpu.reg_write(UC_X86_REG_EIP, self.u32(esp))
         self.cpu.hook_add(UC_HOOK_CODE, hook, begin=address, end=address)
@@ -201,7 +193,6 @@ class Original:
             cpu.emu_stop()
             return
         library, symbol = self.stubs.get(address, ('?', hex(address)))
-        self.calls[symbol] = self.calls.get(symbol, 0) + 1
         answer = WINDOWS.get(symbol)
         if answer is None:
             self.error = Halt(f'no answer for {library}!{symbol} at {self.where()}')
@@ -216,8 +207,6 @@ class Original:
             self.error = error
             cpu.emu_stop()
             return
-        if self.trace:
-            print(f'{symbol}({", ".join(hex(w) for w in words[1:])}) = {result}')
         cpu.reg_write(UC_X86_REG_EAX, (result or 0) & 0xFFFFFFFF)
         cpu.reg_write(UC_X86_REG_ESP, esp + 4 + 4 * count)
         cpu.reg_write(UC_X86_REG_EIP, words[0])
@@ -478,8 +467,6 @@ def CreateFileA(o, name, access, share, security, mode, flags, template):
     path = o.find_file(name)
     if path is None or path.is_dir():
         o.last_error = 2
-        if o.trace: print('missing file', name)
-        o.missing.add(name)
         return INVALID
     return o.handle(File(path.read_bytes(), name))
 
@@ -525,7 +512,6 @@ def GetFileAttributesA(o, name):
 
 @answer(2)
 def FindFirstFileA(o, name, p):
-    import fnmatch
     folder, _, pattern = o.text(name).replace('/', '\\').rpartition('\\')
     path = o.find_file(folder)
     found = sorted((f for f in path.iterdir() if fnmatch.fnmatch(f.name.lower(), pattern.lower())),

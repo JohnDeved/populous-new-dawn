@@ -264,17 +264,3 @@ Cue table 005acf60, 229 rows of 12: first sample, first sample of the alternate 
 
 **Music.** At level start (0048b500): drone 2 to 5 and one of ten drum sets, by `cosmetic_random`. Drone 1 is the menu. A drum set has 3 or 4 parts: 1 when quiet (silence in all ten sets: only the drone plays), 2 with activity, 3 in battle, and every fourth time 4 if there is one. After a battle part 2 plays once, then part 1 once, before the state counts again. Music is stopped with a long fade in the world view. Mode 2 is music from the CD.
 Files: `popdrones22.sdt` holds the 5 drones, 22 kHz stereo MPEG layer II (flags 0x25), up to 6 minutes each. Browsers do not play that format reliably, so convert them once to AAC or Opus. `popdrum022.sdt` to `popdrum922.sdt` are the ten drum sets, plain PCM. A part lasts 3.84 s, in set 2 7.68 s; the silence too.
-
-## Extras the remake keeps
-
-**Not original.** These help on modern machines and leave the rules alone.
-
-| Extra key | Does | In the original |
-| --- | --- | --- |
-| W, A, S | forward, left, back. There is no D, it scatters | **S is statistics**, so it must be decided which one wins. A is a cheat tool |
-| Q, E or right mouse drag | turn | the keys are free; a right press inspects, its release deselects |
-| Mouse wheel, `=` | nearer or higher view; `=` is + without Shift | the wheel is ignored |
-| F | go to the first selected person, or home if there is none | free |
-| 7, 8, 9, 0 | take Firestorm, Earthquake, Tornado, Magical Shield in hand, if available | 7 and 0 are cheat tools |
-
-**Size of the interface.** The original stretches the panel to the screen, X and Y separately. The remake scales both by one factor. The largest that fits is `min(width / 640, height / 480)`. The automatic size is this value rounded down to a half step, from 1 to 2.5; the player can also choose a fixed size. The result is never larger than what fits, nor than `height / 500`, which leaves room for a 14 pixel line below the 480 pixel panel.

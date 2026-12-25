@@ -3,30 +3,41 @@ import hashlib
 import struct
 
 from host import Original
+from names import address, offset, place, size, value
 
-STATE, STATE_END = 0x89D178, 0x96EAD0  # the game's own state block; its saves store it
-RANDOM, TURN, TURNS_PER_SECOND = 0x89D178, 0x89D188, 0x89D161
-OBJECT_TABLE, OBJECT_SLOTS = 0x890390, 0x800
-COMMAND_BUFFER, MISSION = 0x897997, 0x89C6DD
+STATE = address('game_state')
+STATE_SIZE = size('game_state')
+RANDOM = STATE + offset('game_state', 'random')
+TURN = STATE + offset('game_state', 'turn')
+OBJECTS, OBJECT_COUNT = address('object_by_id'), 2000
+OBJECT_SIZE = size('object')
+
+TURNS_PER_SECOND, MISSION = 0x89D161, 0x89C6DD
+COMMAND_BUFFER = 0x897997
 FRAME, TURN_PLAYED = 0x897981, 0x89D163
-WRITABLE, WRITABLE_END = 0x596000, 0xD0B9A0
 
-# Parts of the program that only reach hardware or the network.
-SKIPPED = {
-    0x42EF60: 'list video devices', 0x42F190: 'choose video device', 0x4A3AC0: 'single instance check',
-    0x48B950: 'open sound device', 0x413DB0: 'network lobby', 0x523170: 'opening movies',
-    0x458790: 'start network', 0x5002E0: 'open window', 0x458B00: 'network services', 0x429BA0: 'drawing surfaces',
-    0x4FCA00: 'mouse cursor',
-}
+HARDWARE = (
+    0x42EF60,  # list video devices
+    0x42F190,  # choose a video device
+    0x4A3AC0,  # is the game running already?
+    0x48B950,  # open the sound device
+    0x413DB0,  # network lobby
+    0x523170,  # opening movies
+    0x458790,  # start the network
+    0x5002E0,  # open the window
+    0x458B00,  # network services
+    0x429BA0,  # drawing surfaces
+    0x4FCA00,  # mouse cursor
+)
 
 
 class Mission:
     def __init__(self, game, number):
         self.o = o = Original(game)
         o.call(o.entry, until=0x4A4450)
-        for address in SKIPPED:
-            o.replace(address)
-        o.replace(0x56D200, pop=4)  # Earthquake and Volcano switch the music here
+        for function in HARDWARE:
+            o.skip(function)
+        o.skip(0x56D200, pop=4)    # Earthquake and Volcano switch the music here
         o.run(0x4A4450, 0x4A4586)  # the program's own startup, up to its main loop
         o.set_u16(MISSION, number)
         o.call(0x410D00)           # start a single-player mission
@@ -62,20 +73,20 @@ class Mission:
         self.o.set_u32(FRAME, self.o.u32(FRAME) + 1)
         self.o.set_u8(TURN_PLAYED, 0)
 
-    def state(self): return self.o.read(STATE, STATE_END - STATE)
+    def state(self): return self.o.read(STATE, STATE_SIZE)
 
     def digest(self): return hashlib.sha256(self.state()).hexdigest()
 
-    def memory_digest(self):
-        """Every byte the program can write, not only the saved state."""
-        return hashlib.sha256(self.o.read(WRITABLE, WRITABLE_END - WRITABLE)).hexdigest()
-
     def objects(self):
-        """(slot, class, model, state, owner, x, y, height, health) of each live object."""
-        o = self.o
-        for slot, at in enumerate(struct.unpack(f'<{OBJECT_SLOTS}I', o.read(OBJECT_TABLE, OBJECT_SLOTS * 4))):
-            if at:
-                b = o.read(at, 0xB3)
-                if b[0x2A]:
-                    x, y, h = struct.unpack_from('<HHh', b, 0x3D)
-                    yield slot, b[0x2A], b[0x2B], b[0x2C], struct.unpack_from('<b', b, 0x2F)[0], x, y, h, struct.unpack_from('<h', b, 0x6E)[0]
+        """Yield the record of each object on the map."""
+        for at in struct.unpack(f'<{OBJECT_COUNT}I', self.o.read(OBJECTS, OBJECT_COUNT * 4)):
+            if at and value('object', 'class', record := self.o.read(at, OBJECT_SIZE)):
+                yield record
+
+
+def first_difference(expected, actual):
+    """Return (field, expected byte, actual byte) of the first difference between two states."""
+    if expected == actual:
+        return None
+    at = next(i for i, (a, b) in enumerate(zip(expected, actual)) if a != b)
+    return place('game_state', at, expected), expected[at], actual[at]

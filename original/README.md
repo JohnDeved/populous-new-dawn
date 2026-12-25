@@ -14,6 +14,8 @@
 | [Ghidra 12.1.3](https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.1.3_build/ghidra_12.1.3_PUBLIC_20260817.zip) | `93a5d11a9ad510622acaaf908c556a7b9b764d338e78a7567f3689bf5081fd54` |
 | [JDK 21 for Linux x64](https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.12.1%2B1/OpenJDK21U-jdk_x64_linux_hotspot_21.0.12.1_1.tar.gz) | `ce79869e1307ed8ee1e2baa86a412b1eb5b75d10a01006d788a6f968bcfaee94` |
 
+`--fresh` starts over, `--graph-only` skips the C, `--threads` sets the number of threads. `graph.json` lists who calls whom. `reach.json` lists what a turn and the loading of a level can reach.
+
 Once the rules, menus and drawing are clean C++, this script and Ghidra are no longer needed.
 
 ## Names
@@ -21,7 +23,7 @@ Once the rules, menus and drawing are clean C++, this script and Ghidra are no l
 | `confidence` | Meaning |
 | --- | --- |
 | `confirmed` | Checked in the code |
-| `hint` | Name from the community project [pop3-rev](https://github.com/hrttf111/pop3-rev/tree/60408e4e99b76ab2e5461897c8e1b33756360eaa), not checked |
+| `hint` | Not checked. Mostly a name from the community project [pop3-rev](https://github.com/hrttf111/pop3-rev/tree/60408e4e99b76ab2e5461897c8e1b33756360eaa) |
 | `library` | C runtime, recognised by Ghidra |
 | `none` | Unknown. Only its group is given |
 
@@ -29,6 +31,17 @@ Once the rules, menus and drawing are clean C++, this script and Ghidra are no l
 - A `hint` field next to `name` is the community name we replaced.
 - `group` is the system a function belongs to. It is judged from its place in the program and its callers.
 - Record fields are `[offset, type, name, note]`. Types: `u8` to `u32`, `i8` to `i32`, `f32`, `f64`, `char`, `wchar`, other records, with `*` and `[n]`.
+- `purpose` says what a function or global is for, `params` and `returns` are its types, `size` is in bytes.
 - `object` is the common part of all 179-byte object records. `person`, `building`, `building_plan`, `vehicle`, `scenery` and `blast_wave` are the same record with the fields of that class.
 
 There is no random number function: the program repeats `r = r * 0x24A1 + 0x24DF`, then rotates `r` right by 13 bits, wherever it draws. `game_state.random` belongs to the simulation, `cosmetic_random` to sound, messages and some effects.
+
+## Other sources, not checked
+
+- [populous-recomp](https://github.com/veritr1x/populous-recomp): the original recompiled for the browser. It expects another build of the program.
+- [OpenPopTB-MacOS](https://github.com/iagodemacedo/OpenPopTB-MacOS): the software version, recompiled for Mac.
+- [faithful](https://github.com/hrttf111/faithful): land, water and animation in Rust, GPL.
+- [Pop World Editor by PopRe](https://github.com/PopRe/Pop-World-Editor): compiler and decompiler for the level scripts.
+- [Rendering notes](https://github.com/peterderivaz/populous) by peterderivaz.
+- `manual.pdf` and `quick reference card.pdf` in the game folder.
+- Our old research by topic: `git ls-tree --name-only 77228bbf decomp/research/`. Parts of it are wrong. The documents here win.

@@ -7,8 +7,7 @@ __pycache__/
 # Scratch space, and the original game with other local tools. Never commit these.
 /work/
 /.tools/
+/.venv/
 
 # Generated
-*.tsbuildinfo
-/.wrangler/
 /original/out/

@@ -10,7 +10,7 @@ How the original (`d3dpoptb.exe`) sets up and runs a mission. Addresses are func
 4. Every 16 turns `process_outcome` 00418e30 checks who is out of people. That, or a flag set by a script, decides the mission.
 5. A win is stored in the campaign record and unlocks the next level on the star map.
 
-Two start paths exist. The campaign uses `start_campaign_level` 004858f0. The single-level menu uses 00410d00, sets flag 1 of `game_flags`, never unlocks anything and lacks the two bonus spells below. `judge/original.py` starts missions through 00410d00. The tutorial uses 004b1e10 (no C, disassemble it).
+Two start paths exist. The campaign uses `start_campaign_level` 004858f0. The single-level menu uses 00410d00, sets flag 1 of `game_flags`, never unlocks anything and lacks the two bonus spells below. `judge/original.py` starts missions through 00410d00. The tutorial uses 004b1e10.
 
 ## Files
 
@@ -262,6 +262,9 @@ Mission 21: every 32 turns the script compares a marker's height with the start 
 | 4 | The Shaman earns 4 Converts and turns a wild man into a Brave, learns the Tower at a Vault, has one built and manned. Then she and all Braves attack the Matak one after the other. |
 | 5 | A Warrior earns Convert. The Shaman casts it from the Tower at a wild man near the cut-off Boat head; he earns the Boat. Six followers pray at one Totem, the Shaman at the other. She Blasts her way to the Angel site. The Angel kills the Dakini Shaman, and the special rule wins. |
 | 6 | Learn Convert, make Braves, build a Warrior Hut. Warriors kill the Chumara, Shaman first. Rebuild with huts, move the army to the Matak. Earn 3 Hypnotises and Firestorm, use them with Lightning and Blast, take lived-in huts first, then hunt the rest. A long game, about 40 minutes. |
+| 17 | Blue has only the Shaman, and there are 200 wild people. Convert them, build an army larger than any enemy's, earn Armageddon and cast it. |
+| 21 | Pause all spells but Convert, convert the wild people nearby and send three followers to the Flatten head before turn 1951. That seals the first fault. No full win known. |
+| 22 | The Shaman takes the empty Red boat to the 600,000 mana gift, builds her way to the empty Yellow balloon, flies to the 1,000,000 mana head and back. No full win known. |
 
 ## Tutorial (level 79, script 57)
 

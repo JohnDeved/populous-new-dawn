@@ -8,7 +8,7 @@ The game rules become clean C++, taken from the original program and proven agai
 
 | Topic | Decision |
 | --- | --- |
-| Size | Whole repo from about 1.2M lines to under 240k, including the C++. Hand-written TypeScript from about 92k to 25k or less. The C++ has no size limit: it is as long as the original needs. |
+| Size | Whole repo from about 1.2M lines to at most 240k, including the C++. The estimate below is 155k. Hand-written TypeScript from about 92k to 25k or less. The C++ has no size limit: it is as long as the original needs. |
 | Simulation | Small, modern C++ in `original/`, compiled to WebAssembly. Drawing, interface and tools stay TypeScript. The old core is deleted, not migrated. |
 | Judge | The original program, run in a CPU emulator and compared turn by turn. Its files are checked against known hashes. |
 | Original code | In this public repo. Rules first, then everything the player feels: camera, mouse and keyboard, selection, animation rhythm, sound triggers, menus, HUD and the drawing that decides how things look. Library code and Windows glue stay out. |
@@ -65,7 +65,7 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 
 - The live site runs commit `77228bbf`, checked in a browser.
 - The emulated original starts in about a second and plays 70 to 700 turns per second, depending on the mission. The game itself needs 12.
-- All 25 missions load and run 500 turns. 1,000 turns of Mission 1 repeat exactly, with and without player orders. A changed byte is found at the right turn, object and field.
+- All 25 missions load and run 500 turns; the regular trial plays 100. 1,000 turns of Mission 1 repeat exactly, with and without player orders. A changed byte is found at the right turn, object and field.
 - The original moves people's animation once per turn, and trees and effects once per frame. Extra frames change neither people nor random numbers, in runs without fights or spells.
 - An Earthquake and 20 other effect types run in the judge.
 - Every mission starts from a fixed random number, so each one is fully repeatable.
@@ -84,7 +84,7 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 - **First trial:** can the decompiled C of all rule functions be made to compile as it is? If so, the whole game could run early and be cleaned file by file. If not, Mission 1 needs its functions clean first.
 - **Swap tool:** compiles one function, puts it into the running original and compares every turn. Tried by hand on `is_guarding` and `count_marker_guards`: clean versions match over 1,000 turns, wrong ones are caught.
 - **Records first:** objects, people, buildings, tribes, orders, land. One header per topic, with checked sizes and offsets.
-- **Then the functions,** system by system. 1,000 turns of Mission 1 without input use 323 of the 1,496 rule functions. Player orders, building, spells and a full win add more, so recordings for those come first.
+- **Then the functions,** system by system. 1,000 turns of Mission 1 without input use 325 of the 1,496 rule functions. Player orders, building, spells and a full win add more, so recordings for those come first.
 - One file per topic, for example `original/people/orders.cpp`. Each function keeps its original address in a comment.
 - Functions that no recording reaches are marked as unproven.
 
@@ -104,7 +104,7 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 
 ### 5. Missions 2 to 25
 
-- Each mission brings in the rule functions it needs. Without input, all 25 missions reach 643. Most later missions add fewer than 20.
+- Each mission brings in the rule functions it needs. Without input, all 25 missions reach 664 (1,000 turns of Mission 1, 500 of the others). Most later missions add fewer than 20.
 - Per mission, the judge checks a run without input and a recorded win.
 - The tutorial follows once its systems exist.
 
@@ -129,11 +129,14 @@ Wishes of the owner for after the game matches the original. None of them belong
 
 ## The judge
 
+Today `judge/trial.py` shows that the original can be stepped, repeated and compared. Phase 3 turns it into the judge:
+
 - One command: `judge <mission> [recording]`. It prints the first difference as turn, object, field, expected and actual value.
-- It ignores the few filler bytes the original never sets and never reads. They hold leftovers from scratch memory, so any new code changes them. At most 16 of 858,456 bytes in the runs so far.
+- It will ignore the few filler bytes the original never sets and never reads. They hold leftovers from scratch memory, so any new code changes them. At most 16 of 858,468 bytes in the runs so far.
 - One step is one turn plus one frame, in the order of the original's main loop.
 - It runs in classic mode. Player orders go in through the game's own command queue.
-- It is the only measure of progress. A generated page lists the matching turns per mission and the functions that are clean and proven.
+- It starts a mission like the original's single-level menu. The campaign's own start also gives two bonus spells, so recordings of a win must start that way.
+- It is the only measure of progress. A generated page will list the matching turns per mission and the functions that are clean and proven.
 - Recorded results from the original are small files, so the normal check runs without the game program.
 
 Next to it there are only a few tests: build and types, one browser run per main screen, saves, and drawing at uneven frame rates.
