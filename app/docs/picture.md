@@ -146,7 +146,7 @@ paint = ((bucket - 1280) * 6370 + cell * 10 + step) / 2^23      // 0 near, 1 far
 
 **The sorted list** (`sorted.ts`) is one instanced draw. The card paints instances in their order, so half transparent pictures blend correctly. The CPU sorts by bucket with linked lists, the original's method: 3,585 heads, the last one queued is painted first. A layer that comes later finds the place of its things by cell and step, so layers can add in any order. No garbage.
 
-An entry has three corners with their places in a texture, 64 bytes: a rectangle, a slanted strip or a triangle with a model tile. Every layer can add to it in its `draw`: `begin(bucket, cell, step)` for a thing, then `picture(...)` or `triangle(...)` for its parts, which stay together. A new effect is a new caller, not a new draw call.
+An entry has three corners with their places in a texture, 64 bytes: a rectangle, a slanted strip or a triangle with a model tile. A triangle has a light, another one for its last corner if wanted, or a colour of the palette (`area`). Every layer can add to it in its `draw`: `begin(bucket, cell, step)` for a thing, then `picture(...)` or `triangle(...)` for its parts, which stay together. A new effect is a new caller, not a new draw call.
 
 Its material needs `forceSinglePass`. Without it Three.js draws a transparent mesh with two sides twice, first all backs and then all fronts, and the order is lost [T, `stage-1`].
 
