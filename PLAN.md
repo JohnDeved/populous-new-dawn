@@ -21,7 +21,7 @@ The game rules become clean C++, taken from the original program and proven agai
 | Live site | Today's version is deployed once and stays until the new core beats it. |
 | Git | History stays. Old branches are deleted. |
 | Speed | 144 fps at 1440p on a mid-range PC and 60 fps on an older laptop, in a full battle. One turn in under 2 ms. |
-| Team | One lead and about 8 agents. The owner decides at the end of each phase. |
+| Team | One lead and as many agents as the work can use. Reading and checking fan out widely. Emulator, build and browser runs are limited by this machine's 4 cores. The owner decides at the end of each phase. |
 
 ## Rules
 
