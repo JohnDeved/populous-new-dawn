@@ -38,7 +38,7 @@ readPicturesFrom(path => (path.includes('f00t') ? font : frames))
 /** Colour n of the palette is n, n, n. */
 const game = {
   rules: { bytes: Uint8Array.from({ length: 1024 }, (_, i) => i >> 2) },
-  globals: { system_palette_mem: 0, al0_mem: 0 },
+  globals: { pal0_mem: 0, al0_mem: 0 },
 } as unknown as Game
 
 test('a word fits only if the space behind it begins inside the limit', () => {

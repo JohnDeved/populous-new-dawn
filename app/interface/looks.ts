@@ -23,7 +23,7 @@ export function colour({ rules, globals }: Game, wanted: number | keyof typeof N
     typeof wanted === 'number'
       ? wanted
       : rules.bytes[rules.address('global_palette_indexes') + NAMED[wanted]]!
-  const at = globals.system_palette_mem + 4 * number
+  const at = globals.pal0_mem + 4 * number
   return hex(rules.bytes[at]!, rules.bytes[at + 1]!, rules.bytes[at + 2]!)
 }
 
