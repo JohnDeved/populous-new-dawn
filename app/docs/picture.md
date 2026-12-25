@@ -67,6 +67,8 @@ The picture **only reads** the state. It never writes to it. Two kinds of drawin
 | `sorted.ts` | the sorted list and its shaders | 340 |
 | `shadows.ts` | shadows, halo, swamp, footprints | |
 | `spells.ts` | lightning, tornado, debris, wobbling models | |
+| `overlays.ts` | places for buildings, plans, selection box, brackets, beam of light | 560 |
+| `pick.ts`, `facet.ts` | what is under the pointer; a triangle of the land for the processor | 380 |
 | `sky.ts` | backdrop, clouds, flash | 330 |
 | `globe.ts`, `map.ts` | chapter 8 | 500 |
 | `picture.ts`, `stage.ts` | renderer, passes, size, lost card, what mods use | 350 |
@@ -136,7 +138,7 @@ paint = ((bucket - 1280) * 6370 + cell * 10 + step) / 2^23      // 0 near, 1 far
 | 1 | sky: backdrop, two cloud layers | at far depth | no |
 | 2 | land and water | yes | yes |
 | 3 | closed faces of models | yes | yes |
-| 4 | overlays on the land | yes | no |
+| 4 | free for flat things on the land | yes | no |
 | 5 | **the sorted list**: sprites, shadows, bolts, and faces of modes 4, 7, 22, 32 and cut surfaces | yes | no |
 | 6 | selection box, brackets, halo | no | no |
 
@@ -260,7 +262,25 @@ Blend, project, bucket, sort, write. In 189 of 190 reference scenes with a view 
 | Swamp, halo, insects, tornado, swarm | more sprites, numbers in drawing.md |
 | Lightning | quads between points; the 32 x 32 blue texture is calculated (004b7de0). Branches: random numbers from **our own** generator, new ones per tick |
 | Reward pictures and flights | sprites and pieces of models above all; 20 steps per second, blended |
-| Drag box, brackets, markers | drawn last; `controls.md` says when |
+
+### Marks
+
+All are entries of the sorted list, with the original's buckets [T, chapter 16].
+
+| Mark | How |
+| --- | --- |
+| Place for the building in hand, plans | the triangles of the land again, right on top of them, with a tile that follows from the neighbours. Red where it is not allowed. The entrance has an arrow |
+| Selection box | 4 triangles per cell around its middle, cut at the box. 0x160 of depth before the ground, 13 buckets more on water. Along its ends and around its corners a strip of light, 8 pixels wide |
+| Beam of light | the original also paints one from above the picture onto the marked place and onto the box (00474870), until the building stands. It points at the corners farthest left and right: a fan of 16 triangles, dim outside, bright in the middle |
+| Brackets around a person | lines of one pixel around his rectangle, at -400. They show while a click means something for him |
+| Bars of hurt people, group numbers | with the pictures of the person, while a key is held |
+| White and grey models | their light, see chapter 6 |
+
+### Pointer
+
+The original finds what is under the pointer while it paints (`controls.md` 3.1). `Pointer` in `pick.ts` does the same with only what lies at the pointer: rectangles that `Sprites` has kept in `Things`, boxes and triangles of the models near it, and the cells that the line of sight crosses. It takes the places of the last picture, so it finds what the player sees, in any window. 0.1 to 0.6 ms in Node on a busy machine [T].
+
+Not repeated: the original rounds the corners of a triangle first. At the horizon some shrink to a line, and it then finds ground everywhere along that line, even in the sky.
 
 **Limits:** the original stops drawing when its memory for commands is full. We do not. Buffers start at 8,192 layers and double when needed.
 
@@ -473,10 +493,11 @@ The developer menu's speed test shows: time of rules, picture CPU, picture GPU (
 
 **Reference:** `cap.py` and `cap2.py` start a mission in the emulator, hold the camera at a place, leave out the interface, and save the picture, the list of draw calls and the memory at the start of drawing. About 10 to 40 seconds per scene. Our picture is made from **the same memory**, so nothing needs to be equal by luck. The emulated card has 16-bit textures. Its option for 32-bit pictures is broken and must not be used.
 
-Two comparisons:
+Three comparisons:
 
-1. **Numbers,** in Node, no browser, `node judge/people.ts` and `node judge/models.ts`: our list of sprite rectangles (place, size, order) must be equal; projected model corners within 0.4 pixels, with the same light and tile, and models, people and land painted in the same order wherever they overlap; land corners within 1/16.
-2. **Pixels,** in Chromium, exact mode, 540 x 480 beside the control panel.
+1. **The pointer,** in Node: `python judge/pointed.py`, then `node judge/pointed.ts`. PLACES places in SCENES scenes: person, thing, ground, cell, exact point and target of a click are the original's in all but one, a pixel at the edge of a Stone Head that is changing its shape. LINES times the original hit one of its lines at the horizon, and BEYOND times we have land where it draws none.
+2. **Numbers,** in Node, no browser, `node judge/people.ts` and `node judge/models.ts`: our list of sprite rectangles (place, size, order) must be equal; projected model corners within 0.4 pixels, with the same light and tile, and models, people and land painted in the same order wherever they overlap; land corners within 1/16.
+3. **Pixels,** in Chromium, exact mode, 540 x 480 beside the control panel.
 
 **Land, water and sky alone** [T]: the original drew 37 scenes without objects and interface, and sky and water in full colours. These are the starts of all 25 missions, the near and high views, four pictures while the view changes, another angle, and the trial's four places.
 

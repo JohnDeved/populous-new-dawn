@@ -34,6 +34,7 @@ hud-building-tooltip | m1 | key insert; point 16 230; frames 8 | Panel Buildings
 hud-building-held | hud-building-tooltip | press mouse_left; frames 2 | Hut button held down
 build-preview | hud-building-tooltip | key mouse_left 2; point 140 330; frames 5 | Hut in hand over free ground
 build-blocked | build-preview | point 180 300; frames 5 | Hut in hand over a place that does not allow it
+build-turned | build-preview | set game_state.tribes[0].camera_angle 900; point 300 300; frames 3; key mouse_right 2; frames 3 | Hut in hand, turned once, camera turned
 build-plan | build-preview | key mouse_left 2; frames 2; key mouse_right 2; point 130 325; frames 10 | Placed plan with tooltip and info panel
 build-site | build-plan | point 600 100; turns 428; goto building 1 1; frames 1; point 376 206; frames 6 | Hut under construction with its first wood, stage 0, and its info panel
 spell-tooltip | m1 | point 48 455; frames 8 | Pointer on the Blast button, tooltip, spell range on the ground
@@ -43,6 +44,8 @@ order-cursor | select-one | point 480 270; frames 5 | Pointer for an order with 
 order-hut | select-one | point 345 380; frames 8 | Pointer on a hut with people selected
 order-planned | order-cursor | press ctrl; frames 2; key mouse_left 2; point 300 300; frames 5 | A planned order: pointer counts it
 select-box | m1 | point 250 290; frames 2; press mouse_left; frames 2; point 330 250; frames 2; point 480 190; frames 3 | Selection box while it is dragged
+select-box-turned | m1 | set game_state.tribes[0].camera_angle 700; frames 2; point 560 250; frames 2; press mouse_left; frames 2; point 400 200; frames 2; point 330 190; frames 3 | Selection box from right to left, camera turned, over water
+select-box-near | m10-near | point 250 200; frames 2; press mouse_left; frames 2; point 400 300; frames 3 | Selection box in the view preset near
 select-all | select-box | release mouse_left; frames 8 | People selected by the box
 group-number | select-all | key shift+1; frames 3; key 1; call process_cmd 0xB7 0 0; frames 3 | Group 1 stored and picked. The small numbers over the people show only with a cheat key
 worship | select-all | goto scenery 9 2; point 370 200; frames 4; key mouse_left 2; frames 5; turns 250; frames 3 | Stone Head at work: info panel, order pointer
@@ -162,6 +165,8 @@ m10-16 | m10 | detail 16; frames 2 | As m10, with the coarse land
 m22-16 | m22 | detail 16; frames 2 | As m22, with the coarse land
 army-selected | m25 | order 0x48 0 0; frames 6 | Everybody selected in a large army
 fight | m10 | create person 3 1 0 3 12; create person 3 1 -1 0 12; turns 30; frames 3 | Warriors fight
+lives | fight | bits render_state_flags 8; frames 3 | Bars over hurt people, as while their key is held
+enemy-pointed | m10-near | order 0x48 0 0; frames 4; create person 3 1 0 2 2; turns 2; point 370 280; frames 4 | Brackets around an enemy, with people selected
 fight-late | fight | turns 40; frames 3 | Warriors fight, some are dead
 fight-fire | m10 | create person 6 -1 2 3 8; create person 6 2 -2 0 8; turns 14; frames 3 | Firewarriors shoot at each other
 fight-big | m25 | create person 3 -1 -1 1 40; create person 3 -1 -2 0 40; create person 6 -2 1 1 10; turns 40; frames 3 | Big fight

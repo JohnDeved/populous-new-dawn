@@ -1,0 +1,300 @@
+import type { Game } from '../../game/game.ts'
+import { side } from './facet.ts'
+import { BIT, type Ground, MAP } from './ground.ts'
+import type { Sorted } from './sorted.ts'
+import type { Stage } from './stage.ts'
+import { bucketOf, cellOf, REACH, STEP, type View } from './view.ts'
+
+/** Light that shows a tile as it is. */
+export const FULL = 32
+/** Marks that belong to no cell come behind all others of their bucket. */
+export const LAST_CELL = cellOf(REACH, REACH)
+/** `pointer_tool` */
+const DRAG = 9
+/** Where the record of a tribe has two corners of the box, x and y of each. */
+const ENDS = 0x8b3
+/** Bytes of a cell, and where its height and its kind are. */
+const [CELL, HEIGHT, CATEGORY] = [16, 4, 12]
+/** Tiles: what the box is filled with, and the light along its ends and around its corners. */
+const [FILL, EDGE, CORNER] = [15, 23, 31]
+/** Units of depth that it is before the ground. */
+const BEFORE_GROUND = -0x160
+/** Buckets that a box is nearer on water, and its corners. */
+const [ON_WATER, CORNERS] = [13, 8]
+/** Behind this bucket the back of a box has no edge. */
+const FAR = 0x8c0
+/** Width of the edge of a box. */
+const WIDE = 8
+/** A box with a side below this has no edge. */
+const NARROW = 32
+/** Directions of the edges and corners of a box on the screen: near, left, far, right. */
+const OUT = [
+  [0, WIDE],
+  [-WIDE, 0],
+  [0, -WIDE],
+  [WIDE, 0],
+] as const
+/** The corners of a cell, around it. */
+const AROUND = [
+  [0, 0],
+  [0, 1],
+  [1, 1],
+  [1, 0],
+] as const
+
+/** Shortest way on the round map. */
+const shortest = (way: number) => ((way + 0x8000) & 0xffff) - 0x8000
+
+/**
+ * The box that selects people, while it is dragged (00422fc0): from one point of the map to another
+ * and along the camera, laid on the ground.
+ */
+export class Box {
+  private readonly game: Game
+  private readonly view: View
+  private readonly ground: Ground
+  private readonly sorted: Sorted
+  /** Is told where the corners are on the screen. */
+  private readonly reach: (x: number, y: number, depth: number) => void
+
+  /** The start of the box, the camera's turn, and its ends as seen: near, left, far, right. */
+  private readonly frame = { x: 0, y: 0, sin: 0, cos: 0, ends: [0, 0, 0, 0] }
+  /** Has the box an edge, and which of its corners have their light already? */
+  private edged = false
+  private cornersDone = 0
+  /** A part of the box in a triangle of the land: way to the right, way ahead and height. */
+  private points = new Float64Array(3 * 8)
+  private cut = new Float64Array(3 * 8)
+  private count = 0
+  /** Its corners on the screen, their depths, and the ends of the box that they lie on, as bits. */
+  private readonly screen = new Float64Array(2 * 8)
+  private readonly depths = new Float64Array(8)
+  private readonly on = new Uint8Array(8)
+
+  constructor(stage: Pick<Stage, 'game' | 'view' | 'ground' | 'sorted'>, reach: Box['reach']) {
+    this.game = stage.game
+    this.view = stage.view
+    this.ground = stage.ground
+    this.sorted = stage.sorted
+    this.reach = reach
+  }
+
+  /** `angle` is the camera's. */
+  draw(angle: number): void {
+    const { game, view, frame } = this
+    const { globals, player, rules } = game
+    if (globals.pointer_tool !== DRAG) return
+    const from = player.address + ENDS
+    if (rules.data.getInt32(from, true) === -1 || rules.data.getInt32(from + 4, true) === -1) return
+    const at = (i: number) => rules.data.getUint16(from + 2 * i, true)
+    const [startX, startY] = [at(0), at(1)]
+    const [wayX, wayY] = [shortest(at(2) - startX), shortest(at(3) - startY)]
+    frame.x = startX
+    frame.y = startY
+    frame.sin = Math.sin((angle * Math.PI) / 1024)
+    frame.cos = Math.cos((angle * Math.PI) / 1024)
+    const [across, ahead] = [
+      wayX * frame.cos - wayY * frame.sin,
+      wayX * frame.sin + wayY * frame.cos,
+    ]
+    frame.ends[0] = Math.min(ahead, 0)
+    frame.ends[1] = Math.min(across, 0)
+    frame.ends[2] = Math.max(ahead, 0)
+    frame.ends[3] = Math.max(across, 0)
+    if (Math.abs(across) < 1 || Math.abs(ahead) < 1) return
+    this.edged = Math.min(Math.abs(across), Math.abs(ahead)) > NARROW
+    this.cornersDone = 0
+
+    let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity]
+    for (let i = 0; i < 4; i++) {
+      const u = frame.ends[i & 1 ? 1 : 3]!
+      const v = frame.ends[i & 2 ? 0 : 2]!
+      const x = u * frame.cos + v * frame.sin
+      const y = v * frame.cos - u * frame.sin
+      left = Math.min(left, x)
+      right = Math.max(right, x)
+      top = Math.min(top, y)
+      bottom = Math.max(bottom, y)
+      const height = rules.call('calc_point_height', (startX + x) & 0xffff, (startY + y) & 0xffff)
+      const { found } = view
+      if (view.locate(startX + x, startY + y, (height << 16) >> 16)) {
+        this.reach(found.x, found.y, found.depth)
+      }
+    }
+    const [firstX, firstY] = [Math.floor((startX + left) / 512), Math.floor((startY + top) / 512)]
+    const [lastX, lastY] = [Math.floor((startX + right) / 512), Math.floor((startY + bottom) / 512)]
+    for (let row = firstY; row <= lastY; row++) {
+      for (let column = firstX; column <= lastX; column++) {
+        // Four triangles around the middle of a cell, which lies on the line that cuts it
+        const crossed = this.ground.bitsAt(column, row) & BIT.crossed
+        const [one, two] = crossed ? [1, 3] : [0, 2]
+        const middle = (this.level(column, row, one) + this.level(column, row, two)) / 2
+        for (let i = 0; i < 4; i++) {
+          this.corner(0, column, row, i)
+          this.corner(1, column, row, (i + 1) & 3)
+          this.put(2, column + 0.5, row + 0.5, middle)
+          this.count = 3
+          for (let end = 0; end < 4 && this.count; end++) this.clip(end)
+          if (this.count) this.fill()
+        }
+      }
+    }
+  }
+
+  /** Height of the map at a corner of a cell, counted around it. */
+  private level(column: number, row: number, i: number): number {
+    const { cells } = this.game.state
+    const [x, y] = [(column + AROUND[i]![0]) & (MAP - 1), (row + AROUND[i]![1]) & (MAP - 1)]
+    return this.game.rules.data.getInt16(cells + CELL * (y * MAP + x) + HEIGHT, true)
+  }
+
+  private corner(to: number, column: number, row: number, i: number): void {
+    const [x, y] = AROUND[i]!
+    this.put(to, column + x, row + y, this.level(column, row, i))
+  }
+
+  /** A point in cells of the map, seen from the start of the box. */
+  private put(to: number, x: number, y: number, height: number): void {
+    const { points, frame } = this
+    const [right, down] = [x * 512 - frame.x, y * 512 - frame.y]
+    points[3 * to] = right * frame.cos - down * frame.sin
+    points[3 * to + 1] = right * frame.sin + down * frame.cos
+    points[3 * to + 2] = height
+  }
+
+  /** Cut off what lies behind an end of the box. */
+  private clip(end: number): void {
+    const { points, cut, count, frame } = this
+    const axis = end & 1 ? 0 : 1
+    const sign = end < 2 ? 1 : -1
+    let kept = 0
+    for (let i = 0; i < count; i++) {
+      const [a, b] = [3 * i, 3 * ((i + 1) % count)]
+      const here = (points[a + axis]! - frame.ends[end]!) * sign
+      const next = (points[b + axis]! - frame.ends[end]!) * sign
+      if (here >= 0) {
+        for (let k = 0; k < 3; k++) cut[3 * kept + k] = points[a + k]!
+        kept++
+      }
+      if (here * next < 0) {
+        const part = here / (here - next)
+        for (let k = 0; k < 3; k++) {
+          cut[3 * kept + k] = points[a + k]! + (points[b + k]! - points[a + k]!) * part
+        }
+        cut[3 * kept + axis] = frame.ends[end]!
+        kept++
+      }
+    }
+    this.count = kept
+    this.points = cut
+    this.cut = points
+  }
+
+  /** Paint a part of the box, with light along the ends of the box (00423900). */
+  private fill(): void {
+    const { points, count, frame, view, screen, depths, on } = this
+    const { x: startX, y: startY, sin, cos, ends } = frame
+    let wet = 0
+    for (let i = 0; i < count; i++) {
+      const [u, v] = [points[3 * i]!, points[3 * i + 1]!]
+      const [x, y] = [startX + u * cos + v * sin, startY + v * cos - u * sin]
+      if (!view.locate(x, y, points[3 * i + 2]!)) return
+      screen[2 * i] = view.found.x
+      screen[2 * i + 1] = view.found.y
+      depths[i] = view.found.depth
+      on[i] =
+        Number(v === ends[0]) |
+        (Number(u === ends[1]) << 1) |
+        (Number(v === ends[2]) << 2) |
+        (Number(u === ends[3]) << 3)
+      if (!this.isLand(x, y)) wet |= 1 << i
+    }
+    for (let i = 1; i < count - 1; i++) {
+      const deepest = Math.max(depths[0]!, depths[i]!, depths[i + 1]!)
+      const nearer = wet & (1 | (3 << i)) ? ON_WATER : 0
+      const bucket = Math.max(bucketOf(deepest, BEFORE_GROUND) - nearer, 0)
+      const front = this.isFront(0, i, i + 1)
+      if (front) this.part(bucket, i)
+      if (!this.edged || (!front && bucket > FAR)) continue
+      this.edge(bucket, 0, i)
+      this.edge(bucket, 0, i + 1)
+      this.edge(bucket, i, i + 1)
+      this.light(bucket, 0)
+      this.light(bucket, i)
+      this.light(bucket, i + 1)
+    }
+  }
+
+  private isFront(a: number, b: number, c: number): boolean {
+    return side(this.screen, 2 * a, 2 * b, this.screen[2 * c]!, this.screen[2 * c + 1]!) > 0
+  }
+
+  private part(bucket: number, i: number): void {
+    const { screen, sorted } = this
+    sorted.begin(bucket, LAST_CELL, STEP.mark)
+    const entry = sorted.triangle(FILL, FULL, 1)
+    sorted.corner(entry, 0, screen[0]!, screen[1]!, 0, 0)
+    sorted.corner(entry, 1, screen[2 * i]!, screen[2 * i + 1]!, 1, 1)
+    sorted.corner(entry, 2, screen[2 * i + 2]!, screen[2 * i + 3]!, 0, 1)
+  }
+
+  /** Light along the line between two points, if both lie on the same end of the box. */
+  private edge(bucket: number, a: number, b: number): void {
+    const { screen, on } = this
+    const both = on[a]! & on[b]!
+    for (let end = 0; end < 4; end++) {
+      if (!(both & (1 << end))) continue
+      const [outX, outY] = OUT[end]!
+      const [ax, ay] = [screen[2 * a]!, screen[2 * a + 1]!]
+      const [bx, by] = [screen[2 * b]!, screen[2 * b + 1]!]
+      this.strip(bucket, EDGE, ax, ay, bx, by, bx + outX, by + outY, ax + outX, ay + outY)
+    }
+  }
+
+  /** Light around a corner of the box. */
+  private light(bucket: number, i: number): void {
+    const { screen, on } = this
+    for (let corner = 0; corner < 4; corner++) {
+      const [one, two] = [corner, (corner + 1) & 3]
+      const bit = 1 << corner
+      const here = (1 << one) | (1 << two)
+      if ((on[i]! & here) !== here || this.cornersDone & bit) continue
+      this.cornersDone |= bit
+      const [x, y] = [screen[2 * i]!, screen[2 * i + 1]!]
+      const [oneX, oneY] = OUT[one]!
+      const [twoX, twoY] = OUT[two]!
+      // prettier-ignore
+      this.strip(
+        Math.max(bucket - CORNERS, 0), CORNER,
+        x, y, x + oneX, y + oneY, x + oneX + twoX, y + oneY + twoY, x + twoX, y + twoY
+      )
+    }
+  }
+
+  /** The lower half of a tile between four points. */
+  // prettier-ignore
+  private strip(
+    bucket: number, tile: number,
+    ax: number, ay: number, bx: number, by: number,
+    cx: number, cy: number, dx: number, dy: number
+  ): void {
+    const { sorted } = this
+    sorted.begin(bucket, LAST_CELL, STEP.land)
+    const one = sorted.triangle(tile, FULL, 1)
+    sorted.corner(one, 0, ax, ay, 0, 0.5)
+    sorted.corner(one, 1, bx, by, 1, 0.5)
+    sorted.corner(one, 2, cx, cy, 1, 1)
+    const two = sorted.triangle(tile, FULL, 1)
+    sorted.corner(two, 0, ax, ay, 0, 0.5)
+    sorted.corner(two, 1, cx, cy, 1, 1)
+    sorted.corner(two, 2, dx, dy, 0, 1)
+  }
+
+  /** Is the cell at this place of the map all land? */
+  private isLand(x: number, y: number): boolean {
+    const { rules, state } = this.game
+    const [column, row] = [Math.floor(x / 512) & (MAP - 1), Math.floor(y / 512) & (MAP - 1)]
+    const kind = rules.bytes[state.cells + CELL * (row * MAP + column) + CATEGORY]! & 15
+    return (rules.bytes[rules.address('terrain_categories') + 14 * kind]! & 1) !== 0
+  }
+}

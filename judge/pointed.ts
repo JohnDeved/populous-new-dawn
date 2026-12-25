@@ -13,7 +13,8 @@ import { Ground } from '../app/picture/ground.ts'
 import { Pointer } from '../app/picture/pick.ts'
 import { Records } from '../app/picture/records.ts'
 import { Sprites } from '../app/picture/sprites.ts'
-import { files, isDrawn, scenes } from './scene.ts'
+import type { Game } from '../game/game.ts'
+import { files, scenes } from './scene.ts'
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -44,6 +45,19 @@ function isLine([, , , , , x, y, cell]: Row): boolean {
     return way < -BESIDE || way > CELL + BESIDE
   }
   return beside(x!, (cell! & 0xfe) << 8) || beside(y!, cell! & 0xfe00)
+}
+
+/** Column or row in the original's window of 220 cells around the camera. */
+const inWindow = (cells: number) => ((cells + 192) & 127) - 64 + 110
+
+/** Does the original draw this cell? It has the first and last column of each row of 220 around the camera. */
+function isDrawn(game: Game, x: number, y: number): boolean {
+  const { camera_x, camera_y } = game.player
+  const column = inWindow(x - (camera_x >> 9))
+  const row = inWindow(y - (camera_y >> 9))
+  const at = game.rules.address('mesh_render_bounds_related_array') + 4 * (row + 1)
+  const { data } = game.rules
+  return column >= data.getInt16(at, true) && column < data.getInt16(at + 2, true)
 }
 
 let [good, bad, known, lines, beyond, scenesSeen, time, picks] = [0, 0, 0, 0, 0, 0, 0, 0]

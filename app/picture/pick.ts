@@ -6,7 +6,8 @@
 import type { Pointed } from '../../game/game.ts'
 import type { Moment } from '../parts.ts'
 import { offsets } from './banks.ts'
-import { BIT, MAP } from './ground.ts'
+import { Facet, HALVES, side } from './facet.ts'
+import { MAP } from './ground.ts'
 import { FRAME, FROM_BELOW } from './objects.ts'
 import { Points, STRIDE, Triangles } from './records.ts'
 import type { Stage } from './stage.ts'
@@ -20,8 +21,6 @@ const [RADIUS, EDGE] = [192, 40]
 const POINTED = 0x80
 /** `object.class` of people. */
 const PERSON = 1
-/** Depth that the original adds to that of each corner on the ground, and under a building. */
-const [MIDDLE, FOOTPRINT] = [0x7000, 0x100]
 /** Between these heights there may be land. */
 const [LOWEST, HIGHEST] = [-300, 1500]
 /** Along the line of sight, in units of depth: half a cell. */
@@ -32,13 +31,6 @@ const SLOPE = 300
 const [SPRITE, FACE, BOX, LAND] = [0, 1, 2, 3]
 /** The original remembers the last three boxes around models that the pointer is in. */
 const BOXES = 3
-/** The two triangles of a cell, column and row of each corner. The second pair is for crossed cells. */
-const HALVES = [
-  [0, 0, 0, 1, 1, 1],
-  [1, 1, 1, 0, 0, 0],
-  [1, 0, 0, 0, 0, 1],
-  [0, 1, 1, 1, 1, 0],
-] as const
 /** `View` moves exact pictures by this. */
 const EXACT_SHIFT = 0.5
 
@@ -51,6 +43,7 @@ export class Pointer {
   private readonly stage: Pointable
   private readonly points: Points
   private readonly faces: Triangles
+  private readonly facet: Facet
   private readonly at
   /** Middle of the world view. */
   private readonly globe
@@ -76,6 +69,7 @@ export class Pointer {
     this.stage = stage
     this.points = new Points(stage)
     this.faces = new Triangles(stage)
+    this.facet = new Facet(stage)
     this.at = offsets(stage.game, 'object')
     this.globe = stage.game.view('tex_struct_1', stage.game.rules.address('globe_tex_struct'))
   }
@@ -292,47 +286,30 @@ export class Pointer {
     const cell = cellOf(column, row)
     if (this.visited[cell] === this.visit) return
     this.visited[cell] = this.visit
-    const { ground, view } = this.stage
-    const crossed = ground.bitsAt(column + view.cell.value.x, row + view.cell.value.y) & BIT.crossed
-    const first = crossed ? 2 : 0
+    const { facet, triangle } = this
+    const first = facet.first(column, row)
     for (let half = first; half < first + 2; half++) {
-      const bucket = this.place(column, row, half)
-      if (bucket < 0) continue
-      const { triangle } = this
-      for (let k = 0; k < 6; k++) triangle[k] = this.round(triangle[k]!)
-      if (this.isInside(true)) this.add(LAND, 4 * cell + half, bucket, cell)
+      if (!facet.place(column, row, half)) continue
+      for (let k = 0; k < 6; k += 2) {
+        triangle[k] = this.round(this.onScreenX(facet.screen[k]!))
+        triangle[k + 1] = this.round(this.onScreenY(facet.screen[k + 1]!))
+      }
+      if (this.isInside(true)) this.add(LAND, 4 * cell + half, facet.bucket, cell)
     }
-  }
-
-  /** Bring a triangle of the land onto the screen. Its bucket, or -1 if we see its back. */
-  private place(column: number, row: number, half: number): number {
-    const { triangle, stage } = this
-    const { ground, view } = stage
-    const { cell, odd, found } = view
-    let [sum, bias] = [0, 0]
-    for (let k = 0; k < 6; k += 2) {
-      const across = column + HALVES[half]![k]! + cell.value.x
-      const down = row + HALVES[half]![k + 1]! + cell.value.y
-      const height = ground.cornerAt(across, down)
-      if (!view.locate(across * 512 + odd.value.x, down * 512 + odd.value.y, height)) return -1
-      triangle[k] = this.onScreenX(found.x)
-      triangle[k + 1] = this.onScreenY(found.y)
-      sum += found.depth
-      if (ground.bitsAt(across, down) & BIT.footprint) bias = FOOTPRINT
-    }
-    if (this.edge(0, 2, triangle[4]!, triangle[5]!) <= 0) return -1
-    return bucketOf(Math.floor(((sum + 3 * MIDDLE) * 85) / 256) - MIDDLE, bias)
   }
 
   /** The point of the map in a triangle of the land. Straight across the screen, as in 00473c90. */
   private pointOf(land: number): Pointed['ground'] {
-    const { triangle, stage } = this
+    const { facet, triangle, stage } = this
     const cell = land >> 2
     const half = land & 3
-    const side = 2 * REACH + 1
-    const [column, row] = [(cell % side) - REACH, Math.floor(cell / side) - REACH]
-    this.place(column, row, half)
-    for (let k = 0; k < 6; k++) triangle[k] = this.cut(triangle[k]!)
+    const width = 2 * REACH + 1
+    const [column, row] = [(cell % width) - REACH, Math.floor(cell / width) - REACH]
+    facet.place(column, row, half)
+    for (let k = 0; k < 6; k += 2) {
+      triangle[k] = this.cut(this.onScreenX(facet.screen[k]!))
+      triangle[k + 1] = this.cut(this.onScreenY(facet.screen[k + 1]!))
+    }
     const [ax, ay, bx, by, cx, cy] = triangle as unknown as Six
     const [x, y] = [this.x - ax, this.y - ay]
     const [rightX, rightY, downX, downY] = [bx - ax, by - ay, cx - ax, cy - ay]
@@ -366,20 +343,13 @@ export class Pointer {
 
   /** Is the pointer in the triangle, seen from its front or its back? */
   private isInside(front: boolean): boolean {
-    const { x, y } = this
-    const side = front ? 1 : -1
+    const { x, y, triangle } = this
+    const sign = front ? 1 : -1
     return (
-      this.edge(0, 2, x, y) * side >= 0 &&
-      this.edge(2, 4, x, y) * side >= 0 &&
-      this.edge(4, 0, x, y) * side >= 0
+      side(triangle, 0, 2, x, y) * sign >= 0 &&
+      side(triangle, 2, 4, x, y) * sign >= 0 &&
+      side(triangle, 4, 0, x, y) * sign >= 0
     )
-  }
-
-  /** On which side of an edge of the triangle a point lies. Inside is above 0. */
-  private edge(from: number, to: number, x: number, y: number): number {
-    const { triangle: t } = this
-    const [ax, ay, bx, by] = [t[from]!, t[from + 1]!, t[to]!, t[to + 1]!]
-    return (bx - ax) * (y - ay) - (by - ay) * (x - ax)
   }
 
   /** From units of the window to the original's count. */

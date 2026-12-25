@@ -7,6 +7,7 @@ import {
   int,
   ivec2,
   mix,
+  mod,
   select,
   texture,
   textureLoad,
@@ -48,6 +49,11 @@ const STRIDE = 16
 /** From this kind on an entry is a triangle with a model tile, and its tint is its light. */
 const TILE_KIND = 16
 const WHITE = -1
+/** Lights of a tile. From here on it is a colour of the palette, and `RED` is for marks. */
+export const COLOUR = 64
+export const RED = COLOUR + 256
+/** The tint of an entry with a tile is the light of its last corner times this, and that of the others. */
+const LAST = 1024
 const BUCKETS = 3585
 
 /**
@@ -124,8 +130,21 @@ export class Sorted {
   }
 
   /** A triangle with a model tile, or white. Set its three corners next. */
-  triangle(tile: number, light: number, opacity: number): number {
-    return this.entry(opacity, light, TILE_KIND + tile)
+  triangle(tile: number, light: number, opacity: number, last = light): number {
+    return this.entry(opacity, last * LAST + light, TILE_KIND + tile)
+  }
+
+  /** A rectangle in a colour of the palette. */
+  area(x: number, y: number, width: number, height: number, colour: number, opacity = 1): void {
+    const [right, bottom] = [x + width, y + height]
+    const one = this.triangle(TILES, COLOUR + colour, opacity)
+    this.corner(one, 0, x, y, 0, 0)
+    this.corner(one, 1, right, y, 0, 0)
+    this.corner(one, 2, x, bottom, 0, 0)
+    const two = this.triangle(TILES, COLOUR + colour, opacity)
+    this.corner(two, 0, x, bottom, 0, 0)
+    this.corner(two, 1, right, y, 0, 0)
+    this.corner(two, 2, right, bottom, 0, 0)
   }
 
   corner(entry: number, corner: number, x: number, y: number, u: number, v: number): void {
@@ -254,7 +273,10 @@ function createMaterial(banks: Banks, half: Node<'vec2'>, exact: boolean): NodeM
       )
     }
     uv.assign(of(middle.zw, source.xy, source.zw))
-    look.assign(attribute<'vec4'>('look', 'vec4'))
+    const given = attribute<'vec4'>('look', 'vec4')
+    const { z: tint } = given
+    const light = select(corner.equal(2), floor(tint.div(LAST)), mod(tint, LAST))
+    look.assign(vec4(given.x, given.y, select(kind.lessThan(TILE_KIND), tint, light), given.w))
     const place = of(places.xy, places.zw, middle.xy).toVar()
     // Direct3D 5 had the middle of a pixel on the whole number. A little less, or the edge of a
     // picture goes through the middle of our pixels. `View` has moved the triangles already
@@ -296,8 +318,19 @@ function createMaterial(banks: Banks, half: Node<'vec2'>, exact: boolean): NodeM
     return sum.mul(select(tint.lessThan(0), vec4(float(1)), vec4(colour.rgb, 1)))
   })
   const tile = Fn(([number, light]: [Node<'float'>, Node<'float'>]) => {
-    const colour = litTile(tiles, number, uv, light).toVar()
-    return vec4(colour.rgb, 1).mul(select(look.y.greaterThan(0), colour.a.mul(look.y), 1))
+    const lit = litTile(tiles, number, uv, light.min(32)).toVar()
+    const own = textureLoad(colours, ivec2(int(light.sub(COLOUR - 0.5).clamp(0, 255)), int(0)))
+    const marked = select(
+      light.lessThan(RED - 0.5),
+      own.rgb,
+      lit.rgb.mul(vec3(1, 32 / 255, 32 / 255))
+    )
+    const colour = select(
+      light.lessThan(COLOUR - 0.5),
+      litTile(tiles, number, uv, light).rgb,
+      marked
+    )
+    return vec4(colour, 1).mul(select(look.y.greaterThan(0), lit.a.mul(look.y), 1))
   })
   material.fragmentNode = Fn(() => {
     const kind = floor(look.w.add(0.5)).toVar()
@@ -336,5 +369,8 @@ export function litTile(
   const inside = place.mul(31 / 32).add(1 / 64)
   const texel = texture(tiles, inside).depth(layer).level(int(0)).toVar()
   const colour = select(layer.equal(TILES), vec3(1), texel.rgb)
-  return vec4(colour.mul(shade(light)).add(glow(light)).min(1), texel.a)
+  return vec4(
+    colour.mul(shade(light)).add(glow(light)).min(1),
+    select(layer.equal(TILES), 1, texel.a)
+  )
 }
