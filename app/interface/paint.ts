@@ -30,7 +30,7 @@ export function paint(game: Game, items: readonly Item[], box: Box): Painting {
 
 /** Everything but the menus before a game: full colours, one over the other. */
 function colours({ rules, globals }: Game, pixels: Uint8ClampedArray): Ink {
-  const palette = rules.bytes.subarray(globals.system_palette_mem)
+  const palette = rules.bytes.subarray(globals.pal0_mem)
   const tints = rules.bytes.subarray(globals.al0_mem)
 
   const put = (at: number, red: number, green: number, blue: number, opacity: number) => {
