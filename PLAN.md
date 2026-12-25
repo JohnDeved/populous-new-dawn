@@ -81,8 +81,10 @@ Each phase ends with a summary, numbers and, once something runs, a preview link
 ### 3. Clean C++ for Mission 1
 
 - **Automatic check:** `pnpm run check` also compiles the C++ and compares it with recorded results of the original, without needing the game.
-- **First trial:** can the decompiled C of all rule functions be made to compile as it is? If so, the whole game could run early and be cleaned file by file. If not, Mission 1 needs its functions clean first.
-- **Swap tool:** compiles one function, puts it into the running original and compares every turn. Tried by hand on `is_guarding` and `count_marker_guards`: clean versions match over 1,000 turns, wrong ones are caught.
+- **First trial: yes, the converted C runs.** 1,334 of the 1,450 rule functions compiled after an automatic conversion. 255 of them, all that Mission 1 used and that passed alone, then played 1,000 turns together exactly like the original. So the whole game can run early on converted C and be cleaned file by file while it stays playable.
+- **Converted C** lives in `original/raw/`, one function per file. A file is deleted when its clean version is proven. Every function of the rules stays, also the ones the finished game never uses: the owner may want to bring them back (`original/docs/unused.md`).
+- **Tools:** `original/build.py` compiles everything. `judge/swap.py` puts any selection into the running original and compares every turn.
+- **First goal:** all functions compile, and all of them together leave every mission unchanged.
 - **Records first:** objects, people, buildings, tribes, orders, land. One header per topic, with checked sizes and offsets.
 - **Then the functions,** system by system. 1,000 turns of Mission 1 without input use 325 of the 1,450 rule functions. Player orders, building, spells and a full win add more, so recordings for those come first.
 - One file per topic, for example `original/people/orders.cpp`. Each function keeps its original address in a comment.

@@ -1,6 +1,14 @@
 # The original program
 
-`names.json` is the one place for names of functions, globals and records in `d3dpoptb.exe`. `docs/` explains each system: how it works and what is easy to miss. The rules in C++ will follow here.
+`names.json` is the one place for names of functions, globals and records in `d3dpoptb.exe`. `docs/` explains each system: how it works and what is easy to miss.
+
+`raw/` holds the rules as converted C, one function per file. It was made once from the decompiled program and is now edited by hand. Clean C++ replaces it file by file, in folders per topic beside it.
+
+    python original/build.py
+    python judge/swap.py .tools/game each NAME --mission 1
+    python judge/swap.py .tools/game together --mission 5 --turns 300
+
+The first command compiles everything. The others put functions into the running original and compare every turn.
 
 ## Decompile
 
