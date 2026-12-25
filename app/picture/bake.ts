@@ -26,19 +26,19 @@ export class Painter {
   count = 0
 
   private readonly waiting = new Uint8Array(CELLS)
-  private readonly rows = new Int32Array(CELLS)
-  private readonly darkness = new Int32Array(CELLS)
-  private readonly cliffs = new Int32Array(CELLS)
-  private readonly seen = new Int32Array(CELLS)
+  protected readonly rows = new Int32Array(CELLS)
+  protected readonly darkness = new Int32Array(CELLS)
+  protected readonly cliffs = new Int32Array(CELLS)
+  protected readonly seen = new Int32Array(CELLS)
   /** How strong the detail shows in each row. */
-  private readonly strength = Int32Array.from({ length: 1152 }, (_, row) =>
+  protected readonly strength = Int32Array.from({ length: 1152 }, (_, row) =>
     Math.min(Math.max(3 * row - 64, 320), 1024)
   )
-  private heights: Uint8Array = new Uint8Array()
-  private slopes: Uint8Array = new Uint8Array()
-  private fades: Uint8Array = new Uint8Array()
-  private detail: Int8Array = new Int8Array()
-  private pixels = new Uint32Array()
+  protected heights: Uint8Array = new Uint8Array()
+  protected slopes: Uint8Array = new Uint8Array()
+  protected fades: Uint8Array = new Uint8Array()
+  protected detail: Int8Array = new Int8Array()
+  protected pixels = new Uint32Array()
 
   /** Take the tables of a landscape. All cells have to be painted. */
   load(colours: Colours): void {
@@ -141,4 +141,4 @@ const step = (a: number, b: number, c: number, d: number, y: number) =>
   (b - a) * TEXELS + (d - c - b + a) * y
 
 /** The next cell to the right (1) or left (-1), around the world. */
-const beside = (cell: number, way: number) => (cell & -MAP) | ((cell + way) & (MAP - 1))
+export const beside = (cell: number, way: number) => (cell & -MAP) | ((cell + way) & (MAP - 1))
