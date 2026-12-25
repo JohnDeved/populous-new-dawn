@@ -47,6 +47,8 @@ export function messages(layouts: Places<Layout>): void {
 | a rectangle, its outline, a line | `area(colour, box)`, `outline(colour, box)`, `line(game, from, to, colour)` | `items.ts`, `lines.ts` |
 | a colour | `colour(game, 'dark')`, `colour(game, 0x98)`, `tribeColour(game, tribe, PEOPLE)`, `cream(game)` | `looks.ts` |
 | opacity | `{ opacity: GLASS }` at each item | `items.ts` |
+| a turned picture | `sprite(1068, x, y, { width, height, turn })`, 2048 for all around, to the left. The box is the one of the part that is not empty (`coveredPart`), and it turns around its middle. Its texels are mixed, not hard. `turn: 0` is allowed: then the box holds the whole picture | `items.ts` |
+| a model | `kind: 'triangles'` with `tile`, `glow` and places on the tile. `panel/model.ts` makes them | |
 | to cut at a border | `clip: [left, top, right, bottom]` at each item. As in the original a picture there is squeezed, not cut | |
 | the size of a picture | `pictureOf(HFX, 705).width` | `pictures.ts` |
 | the live buttons of a panel | `eachButton`, `boxOf`, `buttonAt` | `panel/buttons.ts` |
@@ -71,14 +73,16 @@ export function messages(layouts: Places<Layout>): void {
 **Checks**
 
 - `node judge/lists.ts box panel` compares the lists of all elements with the original's, in the same memory. `REFERENCE=folder` takes scenes from another folder, for example your own from `judge/picture.py`.
+- `python judge/sequence.py .tools/game press` plays a short scene in the original and in our rules, with the same clicks in the same ticks, and compares the panel and the flying rewards after each tick. `SEQUENCES` in it says what there is.
 - `node judge/paint.ts` paints the original's lists with our painter and compares the pixels, glass over `NAME.world.png`. Use it when you change a tool, not for a layout.
+- `node judge/buttons.ts` presses every button of the control panel in the running page with the real mouse, and compares the memory with the same press given straight to the rules.
 - `node tools/page.ts '?scene=box' work/box.png 1500 1920 1080` shows it in the browser. Look at 1.5, 2.25 and 3 times the size too.
 
 **How it gets on the screen.** `paint.ts` paints one pixel per unit, without a browser. `element.tsx` doubles these pixels hard to the next whole scale above ours (3 at 2.25) and lets the browser reduce the canvas to its real size, so all strokes stay even. Every canvas begins and ends at a whole pixel of the display. Neighbours therefore meet without a gap.
 
 **Large pictures are coarse.** The original halves a picture of HFX whose covered part is wider or higher than 64 and stretches it again, for example the sparkles 1288 to 1293. `pictures.ts` does the same, so layouts need not care.
 
-**Not there:** pictures that turn. Only the flight of a found reward has one: its icon.
+**Turned pictures and models** lie anywhere between the units, so they are painted with every pixel of the display. They need a canvas of their own: an element with nothing else, or a `glide`.
 
 ## 1. The points that decide the look
 
@@ -297,7 +301,7 @@ Six fields. First: everybody, then Brave HFX 666, Warrior 668, Firewarrior 670, 
 
 ### 4.5 Portrait
 
-Frame, then a field 34,115 to 59,145: dark; dark red while `F & 4` in states 25 and 29 when her health is within 225 of the maximum (the original's odd test); **white while the button is held** (the frame then stays normal). Then her real sprite, current animation frame, standing at x = middle, y = bottom - 22/256 of the height. It is **not cut** at the frame: hair, staff and magic stick out over tabs and panel. No Shaman: only the field.
+Frame 32,113 30 x 35, then a field 34,115 to 59,145: dark; dark red while `F & 4` in states 25 and 29 when her health is within 225 of the maximum (the original's odd test); **white while the button is held** (the frame then stays normal). Then her real sprite, current animation frame, standing at x = middle, y = bottom - 22/256 of the height. It is **not cut** at the frame: hair, staff and magic stick out over tabs and panel. No Shaman: only the field.
 
 ### 4.6 Lower part, 0,203 100 x 277
 
@@ -328,7 +332,18 @@ HFX 712 repeated, frame over it. Opening a tab plays 0x6d. The three panels star
 
 ### 4.8 Reward flight
 
-Numbers are in `drawing.md` (Reward flight). The C steps it (`step_reward_flights`), opens the tabs and gives the reward. The interface only draws what the records say: `spell_reward_flight`, `building_reward_flight` with its pieces, `reward_sparkles` with trails and colours, `reward_light` behind the panel, `arrival_light` and `arrival_picture`. All places count in 640 x 480. `arrival_picture` is the pulse on the target, HFX 1288 to 1293.
+Numbers are in `drawing.md` (Reward flight). The C steps it (`step_reward_flights`), opens the tabs and gives the reward. The interface (`panel/reward.ts`) draws what the records say, over the control panel and the tooltip, in this order. [E]
+
+| Record | Drawn |
+| --- | --- |
+| `arrival_picture` | the pulse on the target, HFX 1288 to 1293, 100 x 100, tinted cream by the table AL. It stands with 176/256 of its height above the point |
+| `reward_sparkles` | up to 4 trails: HFX 318 to 321 by their age, centred, 85/255. Then up to 200 sparkles like the pulse, each with the row of the table AL of its colour |
+| `building_reward_flight` | the model without perspective: `x + right * size / 256`. Whole in step 5 and the first 12 pictures of step 6, else in faces that show from both sides. In the pause always in faces [C] |
+| `spell_reward_flight` | the icon of the reward, `size / 32` times as large, turned around the middle of its covered part. **Original bug:** a picture with the angle 0, the first and the last ones, stands with its corner at the point |
+
+The two lights, `reward_light` and `arrival_light`, are counted but never drawn by the Direct3D version: the end of 00481290 only counts their rings. [C, E]
+
+All places count in 640 x 480. On other screens the buttons keep their place and the middle of the original's view goes to the middle of ours, everything between moves in proportion (`shift`). The flight begins where the player sees the picture of the reward: a hook on `reward_flight_start_point` answers with its place. If he does not see it, it begins in the middle of the round map, 50,48. [E]
 
 ## 5. Message tabs
 
@@ -643,7 +658,7 @@ One number `k` for the whole interface; one **unit** is one original pixel.
 
 | Element | On a wide screen |
 | --- | --- |
-| Control panel | left, 100 units wide, full height; both directions with the same k (the original's x 3 / x 2.25 distortion is dropped) |
+| Control panel | left, 100 units wide, full height; both directions with the same k (the original's x 3 / x 2.25 distortion is dropped). On windows higher than 4:3 the lower part's background and frame go on to the end, the buttons keep their places |
 | Message tabs | at x 100, falling to the bottom edge |
 | Message box | laid out with Vw = 540 whatever the width, so **same size and same line breaks as at 640 x 480**, centred in the real view, y 15 |
 | Encyclopaedia | laid out with 540 x 480, centred in the real view |

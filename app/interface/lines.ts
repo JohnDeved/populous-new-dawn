@@ -2,9 +2,9 @@ import type { Game } from '../../game/game.ts'
 import type { Item } from './items.ts'
 
 /** The game's sine table: 2048 steps around, 65536 for 1. The cosine starts a quarter later. */
-const sine = ({ rules, globals }: Game, angle: number) =>
+export const sine = ({ rules, globals }: Game, angle: number) =>
   rules.data.getInt32(globals.maybe_sin + 4 * (angle & 2047), true)
-const cosine = ({ rules, globals }: Game, angle: number) =>
+export const cosine = ({ rules, globals }: Game, angle: number) =>
   rules.data.getInt32(globals.maybe_cos + 4 * (angle & 2047), true)
 
 /** A point on a circle around 0, 0, as the original rounds it. */

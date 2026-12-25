@@ -62,6 +62,11 @@ export type SpriteItem = Common &
     repeat?: [number, number]
     mirror?: 'x' | 'y' | 'b'
     /**
+     * Turned to the left around its middle, 2048 for all around. The box is then the one of the
+     * part that is not empty, see `coveredPart`, before it turns.
+     */
+    turn?: number
+    /**
      * What the bytes of the picture are, if not colours. `table`: colour and opacity, by the
      * table AL. Only in the menus before a game: `shade` darkens or brightens what is below,
      * `mix` is the carved glass of their boxes and sliders.
@@ -76,8 +81,84 @@ export type Item =
   /** Nine pictures: corners stay, sides and middle repeat. 0: none. */
   | (Common & Box & { kind: 'window'; file: string; pictures: number[] })
   | (Common & Box & { kind: 'area'; colour: string })
-  /** A shape with straight sides, as a list of its corners x, y. */
-  | (Common & { kind: 'triangles'; points: number[][]; colour: string })
+  /**
+   * A shape with straight sides, as a list of its corners x, y. With `tile` a triangle of a
+   * model: a corner has its place on that tile behind them, 0 to 31. `colour` is its shade, and
+   * `glow` light on top of it.
+   */
+  | (Common & {
+      kind: 'triangles'
+      points: number[][]
+      colour: string
+      tile?: number
+      /** The tile has opacity, by the table AL. */
+      blend?: 'table'
+      glow?: string
+    })
+
+/**
+ * Turned pictures and models lie anywhere between the units, so they are painted with every
+ * pixel of the display. They need a canvas of their own.
+ */
+export const isSmooth = (item: Item): boolean =>
+  item.kind === 'triangles' ? item.tile !== undefined : 'turn' in item
+
+/** The same, so many times as large. The middles of the first pixels stay together. */
+export function enlarge(item: Item, times: number): Item {
+  const at = (place: number) => place * times + (times - 1) / 2
+  if (item.kind === 'triangles') {
+    const points = item.points.map(([x, y, ...tile]) => [at(x!), at(y!), ...tile])
+    return { ...item, points }
+  }
+  const { x, y, width, height } = item
+  return { ...item, x: at(x), y: at(y), width: width * times, height: height * times }
+}
+
+type Edges = [left: number, top: number, right: number, bottom: number]
+
+function edgesOf(item: Item): Edges {
+  if (item.kind === 'triangles') {
+    const [x, y] = [item.points.map(point => point[0]!), item.points.map(point => point[1]!)]
+    return [
+      Math.floor(Math.min(...x)),
+      Math.floor(Math.min(...y)),
+      Math.ceil(Math.max(...x)),
+      Math.ceil(Math.max(...y)),
+    ]
+  }
+  if (item.kind === 'sprite' && item.turn !== undefined) {
+    const [x, y] = [item.x + item.width / 2, item.y + item.height / 2]
+    // As far as a corner reaches
+    const reach = Math.hypot(item.width, item.height) / 2
+    return [
+      Math.floor(x - reach),
+      Math.floor(y - reach),
+      Math.ceil(x + reach),
+      Math.ceil(y + reach),
+    ]
+  }
+  const { x, y, width, height, clip = [-Infinity, -Infinity, Infinity, Infinity] } = item
+  const [left, top] = [Math.max(x, clip[0]), Math.max(y, clip[1])]
+  return [
+    left,
+    top,
+    Math.max(left, Math.min(x + width, clip[2])),
+    Math.max(top, Math.min(y + height, clip[3])),
+  ]
+}
+
+/** The box around some items. */
+export function around(items: readonly Item[]): Box {
+  const all: Edges = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const item of items) {
+    const [left, top, right, bottom] = edgesOf(item)
+    all[0] = Math.min(all[0], left)
+    all[1] = Math.min(all[1], top)
+    all[2] = Math.max(all[2], right)
+    all[3] = Math.max(all[3], bottom)
+  }
+  return { x: all[0], y: all[1], width: all[2] - all[0], height: all[3] - all[1] }
+}
 
 type Thing = Pick<
   Records['object'],
