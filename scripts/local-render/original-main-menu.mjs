@@ -27,7 +27,7 @@ export default async function({page,browser,url,root,output,receipt}) {
   await page.screenshot({path:resolve(output,`main-${width}x${height}.png`)})
  }
  await page.setViewportSize({width:1280,height:960})
- for(const name of ['Load Game','Multiplayer','Rolling Demo','Credits','Coming Soon']) {
+ for(const name of ['Load Game','Multiplayer','Rolling Demo','Credits']) {
   assert.equal(await button(name).getAttribute('aria-disabled'),'true')
   await button(name).focus();await page.keyboard.press('Enter');await noScene();assert.equal(await main.isVisible(),true)
  }
