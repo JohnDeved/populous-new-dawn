@@ -6,7 +6,7 @@ __pycache__/
 
 # Scratch space, and the original game with other local tools. Never commit these.
 /work/
-/.tools/
+/.tools
 /.venv/
 
 # Generated
