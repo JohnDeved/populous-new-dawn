@@ -7,8 +7,9 @@
     python original/build.py
     python judge/calls.py .tools/game NAME --mission 5
     python judge/swap.py .tools/game --mission 5 --turns 300 --seed 1 --narrow
+    python judge/picture.py .tools/game --out help.png --do "mission 1; intro; key f1; frames 3"
 
-The first command compiles everything. `calls.py` repeats real calls of single functions in the original and in ours, and shows how much of each function ran. `swap.py` puts all functions into the running original, plays both games side by side with random orders, and traces a difference to the function that causes it.
+The first command compiles everything. `calls.py` repeats real calls of single functions in the original and in ours, and shows how much of each function ran. `swap.py` puts all functions into the running original, plays both games side by side with random orders, and traces a difference to the function that causes it. `picture.py` lets the original draw any situation and lists every sprite, text and triangle batch; `--all FOLDER` makes the reference pictures for the interface.
 
 ## Where the two may differ
 
