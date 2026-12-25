@@ -63,8 +63,8 @@ const spell: ButtonLayout = (button, game) => {
   }
 
   const waits = number !== 0 && !(profile.paused_spells & (1 << (number - 1)))
-  const ready = button.enabled && (waits || shots)
-  const icon = !ready ? type.icon_inactive : held ? type.icon_pressed : type.icon
+  const off = !button.enabled || (!held && !waits && !shots)
+  const icon = off ? type.icon_inactive : held ? type.icon_pressed : type.icon
   const bar = chargeBox(box)
   // In the middle between shots and bar
   const { height } = sprite(ROOM, 0, 0)

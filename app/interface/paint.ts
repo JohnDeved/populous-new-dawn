@@ -3,7 +3,7 @@
  * unit; element.tsx enlarges the result. It needs no browser, so tests run it too.
  */
 import type { Game } from '../../game/game.ts'
-import { letter, lineHeight } from './fonts.ts'
+import { letter } from './fonts.ts'
 import type { Box, Item, SpriteItem } from './items.ts'
 import { contentOf, HOLE, type Picture, pictureOf } from './pictures.ts'
 
@@ -81,7 +81,12 @@ const LAST_LINE = 479
  * The menus before a game. The original paints them in 256 colours: shadows, glow and carved
  * glass are tables that say what becomes of the colour below.
  */
-function paintMenu(pixels: Uint8ClampedArray, items: readonly Item[], box: Box, set: string): void {
+function paintMenu(
+  pixels: Uint8ClampedArray<ArrayBuffer>,
+  items: readonly Item[],
+  box: Box,
+  set: string
+): void {
   const [palette, fade, mix] = ['fepal', 'fefade', 'feghost'].map(name => contentOf(name + set)!)
   const screen = new Uint8Array(box.width * box.height)
   const last = (LAST_LINE - box.y) * box.width
@@ -92,10 +97,12 @@ function paintMenu(pixels: Uint8ClampedArray, items: readonly Item[], box: Box, 
       return (at, row) => void (at < last && (screen[at] = table[(row << 8) | screen[at]!]!))
     return shape_only ? at => void (screen[at] = number) : (at, value) => void (screen[at] = value)
   })
-  for (let at = 0; at < screen.length; at++) {
-    pixels.set(palette!.subarray(4 * screen[at]!, 4 * screen[at]! + 3), 4 * at)
-    pixels[4 * at + 3] = 255
-  }
+  // Four bytes at once: this is every pixel of the window, in every tick
+  const opaque = new Uint8Array(palette!.subarray(0, 4 * 256))
+  for (let opacity = 3; opacity < opaque.length; opacity += 4) opaque[opacity] = 255
+  const full = new Uint32Array(opaque.buffer)
+  const out = new Uint32Array(pixels.buffer)
+  for (let at = 0; at < screen.length; at++) out[at] = full[screen[at]!]!
 }
 
 // Shapes -------------------------------------------------------------------------------------
@@ -118,14 +125,10 @@ function draw(items: readonly Item[], box: Box, ink: Ink): void {
     else if (item.kind === 'window') nine(item.file, item.pictures, item, place)
     else if (item.kind === 'area') fill(x, y, x + width, y + height, box, view, dot)
     else {
-      let [right, down] = [x, y]
+      let right = x
       for (let i = 0; i < item.text.length; i++) {
-        if (item.text[i] === '\n') {
-          ;[right, down] = [x, down + lineHeight(item.font)]
-          continue
-        }
         const picture = letter(item.font, item.text, i)
-        place(picture, { x: right, y: down, width: picture.width, height: picture.height })
+        place(picture, { x: right, y, width: picture.width, height: picture.height })
         right += picture.width
       }
     }

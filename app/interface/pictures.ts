@@ -30,8 +30,7 @@ export function readPicturesFrom(source: typeof read): void {
   read = source
 }
 
-/** A file of the interface by its name without folder and ending, such as `hfx0-0`. */
-export function contentOf(name: string): Uint8Array | undefined {
+function find(name: string): Uint8Array | undefined {
   const folder = /^(fe|igm)/.test(name) ? 'data/fenew' : 'data'
   return read(`${folder}/${name}.dat`) ?? read(`${folder}/${name}.spr`)
 }
@@ -40,16 +39,35 @@ interface Bank {
   content: Uint8Array | undefined
   pictures: (Picture | undefined)[]
 }
+/** Every file that somebody has asked for. */
 const banks = new Map<string, Bank>()
+
+function bankOf(name: string): Bank {
+  let bank = banks.get(name)
+  if (!bank) banks.set(name, (bank = { content: find(name), pictures: [] }))
+  return bank
+}
+
+/** A file of the interface by its name without folder and ending, such as `hfx0-0`. */
+export const contentOf = (name: string): Uint8Array | undefined => bankOf(name).content
+
+/**
+ * Forgets files that a mod has replaced since the last call. True: there were some, and what
+ * is painted may be old.
+ */
+export function forgetOldFiles(): boolean {
+  let some = false
+  for (const [name, { content }] of banks) {
+    if (find(name) !== content) some = banks.delete(name)
+  }
+  return some
+}
 
 /** A picture of a file by its number. One that does not exist has no size. */
 export function pictureOf(file: string, number: number): Picture {
-  let bank = banks.get(file)
-  const content = contentOf(file)
-  // A mod can put another file in its place at any time
-  if (!bank || bank.content !== content) banks.set(file, (bank = { content, pictures: [] }))
+  const { content, pictures } = bankOf(file)
   if (!content) return NOTHING
-  return (bank.pictures[number] ??= RAW[file]
+  return (pictures[number] ??= RAW[file]
     ? rawPicture(content, ...RAW[file])
     : unpack(content, number))
 }
