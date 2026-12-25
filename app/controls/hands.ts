@@ -1,0 +1,141 @@
+/**
+ * How the player's hands move the camera, with the original's numbers at any frame rate. No
+ * browser and no game here. Units: 512 per cell, 2048 per full turn. app/docs/controls.md 2.2.
+ */
+
+/** Seconds of one picture of the original. All its numbers count pictures. */
+const TICK = 1 / 40
+/** Per second: 15 cells, or a turn of 112.5 degrees. */
+const MOVE = 7680
+const SPIN = 640
+const FASTER = 4
+/** Units per pixel of the 640 x 480 picture while the middle button pans. */
+const PAN = 12
+
+/** The original's bits for a movement (merge_camera_input). */
+export const [FORWARD, BACK, LEFT, RIGHT, TURN_LEFT, TURN_RIGHT, FAST] = [1, 2, 4, 8, 16, 32, 64]
+/** Bits of two movements together. The same direction asked twice is fast. */
+export const merge = (bits: number, more: number) => bits | more | (bits & more ? FAST : 0)
+
+/** What the middle mouse button does, numbered like `middle_drag`. */
+export type Drag = 0 | 1 | 2
+export const [NO_DRAG, PANS, TURNS_VIEW] = [0, 1, 2] as const
+
+/** One axis: forward, sideways or turn. */
+class Glide {
+  private speed = 0
+  /** Still to travel after letting go. */
+  private left = 0
+  /** The pictures of a drag, newest last, as far as the last tick reaches. */
+  private readonly times: number[] = []
+  private readonly ways: number[] = []
+
+  /** A key held at `speed` per second, or 0 to glide on. Gives the way of this picture. */
+  step(dt: number, speed: number, keep: number): number {
+    this.times.length = this.ways.length = 0
+    if (speed) {
+      this.speed = speed
+      return speed * dt
+    }
+    if (this.speed) this.left = rest(this.speed * TICK, keep)
+    this.speed = 0
+    if (!this.left) return 0
+    const way = this.left * (1 - keep ** (dt / TICK))
+    this.left -= way
+    if (Math.abs(this.left) >= 0.5) return way
+    const last = this.left
+    this.left = 0
+    return way + last
+  }
+
+  /**
+   * Dragged by `units`. The original moves by them and in the same picture by `keep` times
+   * as much. What glides on after letting go comes from the last tick: mice report less
+   * often than a fast screen draws.
+   */
+  drag(dt: number, units: number, keep: number): number {
+    const { times, ways } = this
+    this.speed = 0
+    times.push(dt)
+    ways.push(units)
+    let time = 0
+    let way = 0
+    let i = times.length
+    while (i > 0 && time < TICK) {
+      const length = times[--i]!
+      const used = Math.min(1, (TICK - time) / length)
+      time += length * used
+      way += ways[i]! * used
+    }
+    for (; i > 0; i--) {
+      times.shift()
+      ways.shift()
+    }
+    this.left = rest(Math.trunc(way * keep), keep)
+    return units * (1 + keep)
+  }
+
+  stop(): void {
+    this.speed = this.left = 0
+  }
+}
+
+/** What a speed per tick still travels: the original multiplies and cuts off in each tick. */
+function rest(speed: number, keep: number): number {
+  let sum = 0
+  for (let v = Math.trunc(speed * keep); v; v = Math.trunc(v * keep)) sum += v
+  return sum
+}
+
+export class Hands {
+  /** Moved, but not yet handed to the rules. */
+  x = 0
+  y = 0
+  angle = 0
+  /** Part of the speed that is left after a tick, from the option for scrolling. */
+  keep = 0.59375
+  private readonly forward = new Glide()
+  private readonly left = new Glide()
+  private readonly turn = new Glide()
+
+  /**
+   * One picture. `heading` is the angle of the camera before it, `dx` and `dy` the way of
+   * the mouse in units of the screen if a button drags.
+   */
+  move(dt: number, heading: number, bits: number, drag: Drag = NO_DRAG, dx = 0, dy = 0): void {
+    if (dt <= 0) return
+    const { keep } = this
+    const move = bits & FAST ? MOVE * FASTER : MOVE
+    let forward, left
+    if (drag === PANS) {
+      forward = this.forward.drag(dt, dy * PAN, keep)
+      left = this.left.drag(dt, dx * PAN, keep)
+    } else {
+      forward = this.forward.step(dt, side(bits, FORWARD, BACK) * move, keep)
+      left = this.left.step(dt, side(bits, LEFT, RIGHT) * move, keep)
+    }
+    const turn =
+      drag === TURNS_VIEW
+        ? this.turn.drag(dt, dx, keep)
+        : this.turn.step(dt, side(bits, TURN_RIGHT, TURN_LEFT) * SPIN, keep)
+    // The original turns first and then moves along the new angle: it leads by half a tick
+    const along = ((heading + turn * (0.5 + TICK / (2 * dt))) * Math.PI) / 1024
+    const sin = Math.sin(along)
+    const cos = Math.cos(along)
+    this.x += forward * sin - left * cos
+    this.y += forward * cos + left * sin
+    this.angle += turn
+  }
+
+  /** End every glide and forget what the rules have not got yet. */
+  stop(): void {
+    this.x = this.y = this.angle = 0
+    this.forward.stop()
+    this.left.stop()
+    this.turn.stop()
+  }
+}
+
+/** 1 or -1 for a direction, 0 for none. If both are asked, the first one wins. */
+const side = (bits: number, plus: number, minus: number) =>
+  bits & plus ? 1 : bits & minus ? -1 : 0

@@ -97,7 +97,7 @@ clip = ( cx/halfWidth - 1 + v.x * k / halfWidth / w,
          1 - cy/halfHeight + v.y * k / halfHeight / w,  paint,  1 )
 ```
 
-- **While the view changes**, `scale` and the pitch come from the tribe record (`camera_scale`, and the 16 bits at 0x2e, behind the scale), the rest from the preset. The original fills the record before it moves the preset one step (0047f480, 00417510), so these two are one tick behind. With the preset's pitch or scale the land is many pixels off. [T]
+- **While the view changes**, `scale` and the pitch come from the tribe record (`camera_scale`, `camera_pitch`), the rest from the preset. The original fills the record before it moves the preset one step (0047f480, 00417510), so these two are one tick behind. With the preset's pitch or scale the land is many pixels off. [T]
 - The shader divides by `w` itself. If the card did, two triangles with the same `paint` would get depths that differ by a rounding, and their order would be noise. A triangle with a corner behind the eye gets a depth beyond the far end and is not drawn.
 - `cx`, `cy`: middle of the view plus the preset's offset. Half width and height are in original pixels.
 - To compare with the original add 0.5 to `cx` and `cy` for land and models: Direct3D 5 puts pixel centres on whole numbers. [T]

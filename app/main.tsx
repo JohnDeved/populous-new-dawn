@@ -1,8 +1,9 @@
-import { Clock, SHOW_TURN } from '../game/clock.ts'
+import { Clock, LONGEST, SHOW_TURN } from '../game/clock.ts'
 import { Game, type Program } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
 import { CameraMan } from './controls/camera.ts'
 import { createControls } from './controls/controls.ts'
+import { createNumbers } from './controls/numbers.ts'
 import { showScenes } from './developer/scenes.tsx'
 import { createState } from './developer/state.ts'
 import { createFiles } from './files/files.ts'
@@ -49,13 +50,14 @@ async function start() {
   const look = { exact: address.has('exact'), webgl: address.has('webgl') }
   const picture = await createPicture(game, files, canvas, look)
   const interfaces = createInterface(game, files, root, picture.project)
-  const controls = createControls(game, picture, interfaces)
-  const sound = createSound(game, files, picture)
   const camera = new CameraMan(game)
+  const controls = createControls(game, picture, interfaces, camera)
+  const sound = createSound(game, files, picture)
   const parts: Part[] = [picture, interfaces, controls, sound]
   if (address.has('state')) parts.push(createState(game))
+  if (address.has('numbers')) parts.push(createNumbers())
   // For the console, and for the browser runs of the judge
-  Object.assign(globalThis, { game, picture })
+  Object.assign(globalThis, { game, picture, camera })
 
   const scene = address.get('scene')
   if (scene) {
@@ -82,7 +84,7 @@ async function start() {
   let last = performance.now()
   const draw = (now: number) => {
     requestAnimationFrame(draw)
-    const dt = (now - last) / 1000
+    const dt = Math.min(now - last, LONGEST) / 1000
     last = now
     controls.move(dt)
     if (!standing) {
@@ -102,7 +104,7 @@ async function start() {
       game.globals.session_flags & NO_PANEL ? { panel: 0 } : {}
     )
     const { tickPart, turnPart } = standing ? still : clock
-    const moment: Moment = { dt, tickPart, turnPart, camera: camera.at(tickPart), screen }
+    const moment: Moment = { dt, tickPart, turnPart, camera: camera.at(tickPart, turnPart), screen }
     for (const part of parts) part.draw?.(moment)
     Reflect.set(globalThis, 'drawn', true)
   }

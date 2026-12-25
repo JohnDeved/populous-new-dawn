@@ -88,7 +88,7 @@ function prepare(game: Game) {
     dt: 0,
     tickPart: 1,
     turnPart: turnPartOf(game),
-    camera: new CameraMan(game).at(1),
+    camera: new CameraMan(game).at(1, turnPartOf(game)),
     screen: screenOf({ width: 640, height: 480, ratio: 1 }, { panel }),
   }
   // The camera's rotation starts the record of the tribe
