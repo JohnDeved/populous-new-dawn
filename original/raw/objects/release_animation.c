@@ -3,7 +3,7 @@
 // 0040cbf0
 /* Let a held morph run again, unless it is a one-off morph */
 
-uint32_t release_animation(T_object *object)
+void release_animation(T_object *object)
 
 {
   if ((object->render_flags & 0x1000) == 0) {

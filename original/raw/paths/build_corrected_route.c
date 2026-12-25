@@ -11,6 +11,5 @@ ushort build_corrected_route(T_person *person,uint *from,uint *to,uint param_4)
   frame_8.local_4 = *from;
   frame_8.local_8 = *to;
   correct_route_endpoints(person,&frame_8.local_4,(byte *)&frame_8.local_8);
-  build_person_route(person,(ushort *)&frame_8.local_4,(byte *)&frame_8.local_8,param_4);
-  return;
+  return build_person_route(person,(ushort *)&frame_8.local_4,(byte *)&frame_8.local_8,param_4);
 }

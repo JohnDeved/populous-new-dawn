@@ -83,7 +83,7 @@ byte step_drop_from_sky(T_person *person)
   uVar5 = CONCAT22((short)(uVar5 >> 0x10),sVar2);
   person->timer = sVar2;
   if (0 < sVar2) goto LAB_004df660;
-  uVar5 = cancel_obstacle_steering((T_object *)person);
+  cancel_obstacle_steering((T_object *)person);
   if ((person->flags2 & 0x100000) == 0) {
     person->previous_state = person->state;
     if (((byte)game_state.game_flags & 2) == 0) {

@@ -59,7 +59,7 @@ byte step_wild_converting(T_person *person)
           order_enter_building(person_00,(int)local_4);
           person->flags3 = person->flags3 | 1;
         }
-        poVar3 = (T_object *)remove_person(person);
+        remove_person(person);
       }
     }
   }

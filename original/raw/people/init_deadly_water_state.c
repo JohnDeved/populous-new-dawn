@@ -3,7 +3,7 @@
 // 004ef100
 /* Shared entry of states 2 and 27. Deletes a ghost */
 
-uint32_t init_deadly_water_state(int param_1)
+void init_deadly_water_state(int param_1)
 
 {
   uint uVar1;

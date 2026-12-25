@@ -3,7 +3,7 @@
 // 004e9b40
 /* End obstacle steering and ask for a new heading */
 
-uint32_t cancel_obstacle_steering(T_object *object)
+void cancel_obstacle_steering(T_object *object)
 
 {
   uint uVar1;

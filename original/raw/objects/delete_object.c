@@ -3,7 +3,7 @@
 // 004ef180
 /* Remove an object with the cleanup of its class */
 
-uint32_t delete_object(T_person *param_1)
+void delete_object(T_person *param_1)
 
 {
   char cVar1;

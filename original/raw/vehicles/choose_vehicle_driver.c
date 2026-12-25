@@ -3,7 +3,7 @@
 // 00466760
 /* Clean the seats and swap the first passenger with an order into the driver's seat */
 
-uint32_t choose_vehicle_driver(int param_1)
+T_object * choose_vehicle_driver(int param_1)
 
 {
   uint *puVar1;
@@ -13,6 +13,7 @@ uint32_t choose_vehicle_driver(int param_1)
   int iVar5;
   T_object *poVar6;
   T_object *poVar7;
+  T_object *driver = (T_object *)0x0;
   int iVar8;
   ushort *puVar9;
   int iVar10;
@@ -43,8 +44,8 @@ uint32_t choose_vehicle_driver(int param_1)
         iVar8 = iVar8 + -1;
       } while (iVar8 != 0);
     }
-    iVar8 = fill_driver_seat(param_1);
-    if (iVar8 != 0) {
+    driver = fill_driver_seat(param_1);
+    if (driver != (T_object *)0x0) {
       iVar8 = 0;
       if (0 < iVar5) {
         do {
@@ -73,6 +74,7 @@ LAB_0046686d:
         uVar4 = *(undefined2 *)(param_1 + 0x7a);
         *(undefined2 *)(param_1 + 0x7a) = *puVar2;
         *puVar2 = uVar4;
+        driver = object_by_id[*(ushort *)(param_1 + 0x7a)];
         if (object_by_id[*(ushort *)(param_1 + 0x7a)]->route == 0) {
           puVar1 = &object_by_id[*(ushort *)(param_1 + 0x7a)]->flags2;
           *puVar1 = *puVar1 | 0x80000000;
@@ -80,5 +82,5 @@ LAB_0046686d:
       }
     }
   }
-  return;
+  return driver;
 }
