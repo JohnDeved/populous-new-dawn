@@ -45,6 +45,6 @@ undefined4 append_obstacle_path(int param_1)
       pbVar6 = pbVar6 + 10;
     } while (iVar8 < iVar1);
   }
-  _DAT_0064f4a4 = *(undefined4 *)(path_followers + param_1 + 4);
+  (*(uint32_t *)&DAT_0064f4a4) = *(undefined4 *)(path_followers + param_1 + 4);
   return uVar3;
 }

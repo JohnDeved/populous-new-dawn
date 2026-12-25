@@ -28,11 +28,11 @@ char test_straight_line(undefined4 param_1,ushort param_2,undefined2 param_3)
   local_1a = CONCAT11((undefined1)local_18.y,(undefined1)local_18.x);
   uVar3 = (local_1a & 0xfe) * 2 | local_1a & 0xfe00;
   if (((terrain_categories[(&game_state.cells[0].category)[uVar3 * 4] & 0xf].kind & 1) == 0) &&
-     (_DAT_0064f4a4 = boat_in_cell(uVar3 * 4 + 0x8a03e4), _DAT_0064f4a4 != 0)) {
+     ((*(uint32_t *)&DAT_0064f4a4) = boat_in_cell(uVar3 * 4 + 0x8a03e4), (*(uint32_t *)&DAT_0064f4a4) != 0)) {
     local_18.in_vehicle = 1;
   }
   else {
-    _DAT_0064f4a4 = 0;
+    (*(uint32_t *)&DAT_0064f4a4) = 0;
     local_18.in_vehicle = 0;
   }
   DAT_006513d8 = local_18.in_vehicle;

@@ -33,7 +33,7 @@ typedef uint8_t P1; typedef uint16_t P2; typedef uint32_t P4;
 #define SEXT24(x) ((int32_t)(int16_t)(x))
 #define SUB43(x, n) ((uint32_t)(x) >> 8 * (n) & 0xffffff)
 #define ZEXT12(x) ((uint16_t)(uint8_t)(x))
-#define SBORROW4(a, b) __builtin_sub_overflow_p((int32_t)(a), (int32_t)(b), (int32_t)0)
+#define SBORROW4(a, b) (((int32_t)(a) < 0) != ((int32_t)(b) < 0) && ((int32_t)((uint32_t)(a) - (uint32_t)(b)) < 0) != ((int32_t)(a) < 0))
 #define CARRY4(a, b) ((uint32_t)((uint32_t)(a) + (uint32_t)(b)) < (uint32_t)(a))
 #define ABS(x) __builtin_abs(x)
 
@@ -5379,7 +5379,7 @@ _Static_assert(sizeof(T_angel) == 0xb3, "angel");
 extern uint32_t mldplay_ptr;
 extern uint32_t path_step_limit;
 extern T_path_node path_directions[4];
-extern void *flyby_track_functions[14];
+extern code *flyby_track_functions[];
 extern T_task_producer default_task_producers[12];
 extern uint32_t big_temp_buffer;
 extern T_shape_entry *shapes;
@@ -6150,7 +6150,7 @@ extern wchar_t u__s_____0059ccb4[];
 extern wchar_t u__s____d_0059cc84[];
 extern wchar_t u__s___s_0059cc2c[];
 extern wchar_t u__s___s_0059cc3c[];
-extern uint32_t unit_type_creature_ARRAY_005a7848;
+extern T_unit_type_creature unit_type_creature_ARRAY_005a7848[];
 extern uint32_t vconfig_struct_0088f004;
 void clear_blue_selection_marks(void);
 ushort get_people_lost_to_conversion(T_tribe *tribe);
@@ -6715,7 +6715,7 @@ void mul_matrix_vector(int *out,T_matrix3x3 *matrix,int *vector);
 void rotate_matrix_y(ushort angle,T_matrix3x3 *param_2);
 void matrix3x3_mul(T_matrix3x3 *out,T_matrix3x3 *in_1,T_matrix3x3 *in_2);
 void rotate_matrix_z(ushort angle,T_matrix3x3 *mat_out);
-undefined8 __attribute__((fastcall)) isqrt(undefined4 param_1,undefined4 param_2,uint param_3);
+uint isqrt(uint number);
 void circle_point(int radius,int steps,int index,int *x,int *y);
 ulonglong calc_angle(int param_1,int param_2);
 void set_identity_matrix(T_matrix3x3 *param_1);
@@ -7321,7 +7321,7 @@ uint32_t build_corrected_route(T_person *person,uint *from,uint *to,uint param_4
 char test_straight_line(undefined4 param_1,ushort param_2,undefined2 param_3);
 undefined4 build_person_route(T_person *person,ushort *param_2,byte *param_3,uint param_4);
 void expand_timber_search(T_timber_search *search);
-void memcpy_1(char *param_1,char *param_2);
+void memcpy_1();
 int close_handle(HANDLE param_1);
 void free_1(void *param_1);
 undefined1 read_obj_hdr(undefined4 param_1,int param_2);
