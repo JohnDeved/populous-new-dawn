@@ -271,7 +271,7 @@ Blend, project, bucket, sort, write. In 189 of 190 reference scenes with a view 
 31 points and 42 triangles per layer at 0058f910 and 0058fa08, 640 wide with the horizon at 180, stretched to the horizon row. Coordinates with our own turn and drift are equal to the original's to four digits [T]. The average difference is 0.1 to 1.4 of 255 when the original's card gets the sky in full colours; with its 16 bits it is 1.5 to 6.5 [T].
 
 - One mesh and one draw for backdrop, both layers and the flash. The shader mixes them.
-- The original stretches the sky over the whole screen, also behind the control panel.
+- The original stretches the sky over the whole screen, also behind the control panel. We place it the same way, but draw nothing of the world behind the panel. The round map there needs its own pass with its own `setScissor`.
 - **Wide screens:** eight more columns of 130 at each side, with the lens formula continued. For windows taller than 480 it goes on upward: `1/b(r)` is close to a straight line. These rows shrink with the horizon like all others, so they reach far up, or a gap shows above them while the view changes to the high one. The backdrop is mirrored at its sides, and its first row goes on above.
 - **Below the horizon** the cloud plane goes on for 48 units and its opacity falls to 0. Below that only the lowest row of the backdrop shows. At 32:9 the land's edge falls to row 349 at the sides [T].
 - `x`, `y` and angle of the sky are smooth values of ours: half the camera's turn, all of its way, wind 17 and 9 units per 512 of the sky clock. They start from what the memory holds.
