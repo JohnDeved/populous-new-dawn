@@ -4,16 +4,6 @@ How the game gets its data, plays sound, saves, moves through the campaign and l
 
 Marks: **[T]** tested here with the running original (its real mixer `qmixer.dll` included) or with real files. **[R]** only read in the code. **[P]** a proposal.
 
-Data next to this page, in `platform/`:
-
-| File | Content |
-| --- | --- |
-| `files.json` | every needed file with its size, by pack |
-| `missions.json` | the files each mission opened when the original started it |
-| `cues.json` | the 229 sound cues with sample names |
-| `pan.json` | the original's stereo: gains for 128 positions, four filters |
-| `campaign.json` | 182 cases of "mission won": what opens and what is selected |
-
 ## The short version
 
 1. **48.4 MB of original files are enough for all missions, menus and the star map, without sound and films.** Compressed that is 24.4 MB, and the first mission needs only about 3 MB of it. Sound adds 74.5 MB in the original's form, or about 54 MB with lossless compression.
@@ -27,29 +17,29 @@ Data next to this page, in `platform/`:
 
 ### What is needed
 
-Sizes in bytes. "Packed" is gzip, unless noted. Brotli would save only another 3 to 5 %, and browsers have no general way to unpack it themselves.
+`tools/files.json` names every needed file with its hash, by pack. Sizes in bytes. "Packed" is gzip, unless noted. Brotli would save only another 3 to 5 %, and browsers have no general way to unpack it themselves.
 
 | Pack | Files | Raw | Packed | Loaded |
 | --- | ---: | ---: | ---: | --- |
-| core | 30 | 3,480,215 | 1,174,598 | at start |
-| menu | 28 | 1,394,560 | 562,880 | at start |
-| star map | 75 | 7,063,894 | 2,074,963 | when the menu stands |
-| levels | 151 | 5,634,390 | 377,411 | when the menu stands |
-| models 2; models 6 | 5 each | 763,962; 758,430 | 124,211; 123,387 | with a mission. 6 only in missions 3, 5, 16, 22 |
+| core | 49 | 4,862,315 | 1,500,935 | at start |
+| menu | 28 | 1,394,560 | 565,125 | at start |
+| star map | 75 | 7,063,894 | 2,095,371 | when the menu stands |
+| levels | 169 | 5,417,237 | 374,313 | with a mission |
+| models 6 | 6 | 758,498 | 127,379 | with missions 3, 5, 16, 22. The others use bank 2, which is in `core` |
 | land X, 21 packs | 11 each (g: 9) | 1.0 to 1.7 M | 0.4 to 1.24 M | with a mission |
 | effects | 1 | 41,954,126 | 24.9 M as FLAC | see Sound |
-| fights | 1 | 996,428 | 943,027 | see Sound |
-| drums | 10 | 10,500,960 | 6.7 M as FLAC | one set per mission |
+| fights | 1 | 996,428 | 943,033 | see Sound |
+| drums 0 to 9 | 1 each | 10,500,960 | 6.7 M as FLAC | one set per mission |
 | drones | 1 | 21,044,153 | is compressed already | one of five per mission, 3.2 to 5.1 M |
 | films | 2 | 75,738,776 | must be converted | when shown |
 
 All 25 missions were started and their file requests recorded [T]. Mission 79 (tutorial), menus, star map, Direct3D sky and sound files come from the level headers, the menu run and file names in the code.
 
-**First start:** program about 0.32 MB (rules, gzip), core and menu 1.7 MB. **Mission 1:** another 1.3 MB plus sound. Everything else follows in the background.
+**First start:** program about 0.32 MB (rules, gzip), core and menu 2.1 MB. **Mission 1:** another 1.1 MB plus sound. Everything else follows in the background.
 
-- `core`: `hspr0-0`, `hfx0-0`, `point0-0`, 12 fonts `f00t*-0`, `vstart/vfra/vele-0.ani`, `vspr-0.inf`, `vconfig0`, `mwsearch`, `skylens`, `watdisp`, `alavaa`, `anibl0-0`, `smoke.txt`, `loadlog2`, `shapes`, `lang00`, `d3d/insect.png`.
+- `core`: `start.bin` (tables of the program, see below), `hspr0-0`, `hfx0-0`, `point0-0`, 12 fonts `f00t*-0`, `vstart/vfra/vele-0.ani`, `vspr-0.inf`, `vconfig0`, `mwsearch`, `skylens`, `watdisp`, `alavaa`, `anibl0-0`, `smoke.txt`, `loadlog2`, `shapes`, `lang00`, `d3d/insect.png`, `constant.dat`, `levlspc2.dat`, `objectiv.dat`, models 2. Also `pal0-0`, `pal0-c` and the level files of mission 1: the original starts mission 1 once, unseen, before its main menu, and that has effects on the next one [T].
 - `land X`: `al0`, `bigf0`, `bl320`, `cliff0`, `disp0`, `fade0`, `ghost0`, `pal0` and three `d3d/dsky0-X?.png`. Bank **g** (mission 18) has no sky PNG with `b` and uses `sky0-g.dat`.
-- `levels`: per mission `levl2NNN.dat` and `.hdr`, `cpscr` and `cpatr` of its tribes; once `constant.dat`, `levlspc2.dat`, `objectiv.dat`. The loader also asks for `levl2NNN.ver`. Byte 0 is 11 in all 25, so the file layer can answer from a constant. Same for `objs0-*.ver` and `shapes.ver`.
+- `levels`: per mission `levl2NNN.dat`, `.hdr` and `.ver`, `cpscr` and `cpatr` of its tribes.
 
 Bank of each mission (header byte 96):
 
@@ -74,7 +64,7 @@ Bank of each mission (header byte 96):
 
 ### Formats
 
-There is no general compression. Every table below was read from the real files, and all sprites, animations, models and texts were decoded to the end without a bad reference [T] (`platform/verify.py`). Meanings of tiles, layers and tables are in `original/docs/drawing.md` and `missions.md`; they are not repeated here. All numbers are little endian.
+There is no general compression. Every table below was read from the real files, and all sprites, animations, models and texts were decoded to the end without a bad reference [T]. Meanings of tiles, layers and tables are in `original/docs/drawing.md` and `missions.md`; they are not repeated here. All numbers are little endian.
 
 | File | Format |
 | --- | --- |
@@ -115,9 +105,9 @@ There is no general compression. Every table below was read from the real files,
 
 Files are opened in this order: `.hdr`, `cpatr`, `cpscr` (only for new numbers), `pal0-X` (only to see whether the bank exists), `.dat`, `.ver`. The rules need these imports and nothing else for files: `open_file`, `read_file`, `close_handle`, `read_file_to_mem`, `get_file_attrs`, `get_global_file_path`, `file_name_validation`, `memcpy_1`, `_sprintf`. They must answer **at once**. So all files of a mission are in memory before the call.
 
-Two things the rules read are loaded by functions that are not in `original/raw` yet: models and morphs (`load_model_bank_files` 0040c690) and the balance values (`read_levels_const` 0049c1a0). **[P]** Convert both to C as well: the numbers then come from one place, also for mods.
+**The start tables** are not in a file of the game: the rules read about 0.4 MB from the program's own data sections (costs, people, buildings, curves, buttons, texts). `tools/pack.ts` cuts them out of `d3dpoptb.exe` without any of its code and puts them into `core` as `start.bin`. Later, with clean C++, they become named arrays.
 
-**[P] Not a file of the game, but needed:** the rules read start tables from the program's own data section, 362 KB, 168 KB packed (costs, people, buildings, curves). The program file is never committed, so these tables have to become C arrays with names in `original/`. That is the larger part of the work still open here; the file layer cannot replace it.
+**The start of the program** is converted too: `init_all` (004a4f70) and what it calls. `game/boot.ts` and `game/README.md` describe it. State, texts and globals after it, and after loading any mission, are those of the original [T].
 
 ### How the old version did it
 
@@ -130,12 +120,12 @@ Two things the rules read are loaded by functions that are not in `original/raw`
 
 1. **The needed original files, unchanged, go into the repository** in `data/original/`: 536 files, 122.9 MB. Then a clone builds and runs without the one server that still has the game, and a preview needs no download. `d3dpoptb.exe` and all DLLs stay out, and the check refuses them.
    The other way: the build downloads the installer with `judge/get_game.py`. It keeps the repository small, but every build then depends on that server. The owner accepted public files; **which of the two is his decision**. Films (76 MB) should come as converted files either way.
-2. **One script, `scripts/pack.mjs`,** about 150 lines: checks each file's hash, writes the packs of the table above and `index.json`. It is the only importer. Nothing else is converted beforehand, except effects and drums to FLAC (same samples, 40 % smaller) and two films to video files.
-3. **A pack** is the files one after another, gzipped as a whole. `index.json` says `path: [pack, start, length]` and gives each pack a name with its hash, for example `land-c.3f9a1c.gz`. Such a file never changes, so browsers may keep it for good. Unpack with `DecompressionStream('gzip')`. Do not count on the host to compress unknown file types.
-4. **In the browser** `files.ts` (about 120 lines) keeps packs in the Cache API and gives out views of them:
+2. **One script, `tools/pack.ts`:** checks each file against its hash in `tools/files.json`, writes the packs of the table above and `index.json` into `packs/`. It is the only importer. `pnpm run dev` runs it, and `vite build --mode game` puts packs and rules into the build. Nothing else is converted yet; effects and drums can still become FLAC (same samples, 40 % smaller) and the two films video files. `effects` has 36.6 MB, too much for a host with a limit of 25 MiB.
+3. **A pack** is the files one after another, gzipped as a whole. `index.json` says for each pack its file name, with a hash of the content such as `land-c.3f9a1c.gz`, and `path: [start, length]` for each game file in it. Such a file never changes, so browsers may keep it for good. It also lists the packs of each mission.
+4. **In the browser** `app/files/files.ts` fetches and unpacks packs and gives out views of them:
 
 ```ts
-await files.load('core', 'land c', 'models 2', 'levels')  // with progress
+await files.load('core', 'mission 5')
 files.read('data/pal0-c.dat')                              // Uint8Array, at once
 ```
 
@@ -171,7 +161,7 @@ With the bit always 0, the rules ask for a lasting sound again in **every** turn
 
 ### Playing a cue
 
-A cue is a row of table 005acf60 (`cues.json`): first sample, number of variants, animation frame to wait for, priority, volume, bank. The sample is `first + random(count)`. Cues with sample 0 are silent. Cues marked `fight_bank` take the number from `popfightnew.sdt`.
+A cue is a row of table 005acf60: first sample, number of variants, animation frame to wait for, priority, volume, bank. The sample is `first + random(count)`. Cues with sample 0 are silent. Cues marked `fight_bank` take the number from `popfightnew.sdt`.
 
 The table also has a pitch change in percent. **It has no effect:** the number is worked out and stored, but no start function reads it, and the mixer got no pitch setting in the recorded games. Do the same.
 
@@ -233,7 +223,7 @@ So everything with `near` above 106 (closer than about 4,880 units) has full lou
 - Cue 0x19 ("yes") of the own Shaman is always heard. Beyond the range `near` is 31, so the gain is 0.21.
 - Sounds without a place: gain `volume * sound_volume / 127 / 127`, in the middle. The original also works out a random side for gulls and trees, but never uses it [R]. Their loudness is random: `random(volume)`; also for cue 0x54.
 
-**Stereo** [T]. The original's mixer imitates a wide room between two speakers. `pan.json` holds it for all 128 positions as measured. In short:
+**Stereo** [T]. The original's mixer imitates a wide room between two speakers. As measured:
 
 | pan | -> left | -> right |
 | --- | ---: | ---: |
@@ -400,7 +390,7 @@ This path, not the single mission start of the judge (00410d00), is what the gam
 
 ### What opens next (`unlock_next_levels` 00412960)
 
-Converted by now (`original/raw/frontend`), so the C is used and `campaign.json` tests it. These rules give the original's answer in all 182 cases of 60 random campaigns, won in any possible order and with repeats [T]:
+Converted by now (`original/raw/frontend`), so the C is used. These rules give the original's answer in all 182 cases of 60 random campaigns, won in any possible order and with repeats [T]:
 
 ```
 after winning n:
@@ -509,8 +499,8 @@ Not now: automatic updates, a mod store, settings pages for mods, code for sever
 
 | File | Lines, about | Needs |
 | --- | ---: | --- |
-| `scripts/pack.mjs` | 150 | the owner's decision on the files |
-| `app/platform/files.ts` | 120 | |
+| `tools/pack.ts` | 130 | the owner's decision on the files |
+| `app/files/files.ts` | 70 | |
 | `app/platform/rules-files.ts`, the imports of the C loaders | 100 | start tables as C |
 | `app/platform/sound.ts`, `voices.ts`, `ambience.ts`, `music.ts` | 450 | events, counts from the picture |
 | `app/platform/saves.ts` | 150 | |

@@ -2,6 +2,7 @@
  * The connection between the rules of the game and everything else: interface, picture,
  * sound, controls and mods. All of them use this class.
  */
+import { boot } from './boot.ts'
 import { type EventName, Events, type Listener } from './events.ts'
 import { Hooks, type RuleHook } from './hooks.ts'
 import { library, type ReadFile } from './library.ts'
@@ -74,6 +75,12 @@ const TILES_SIZE = 500
 /** Cells from the middle of the map to its edge. */
 const WHOLE_MAP = 64
 const OBJECTS = 2000
+/** No `landscape_bank` has this number. */
+const NO_LAND = 0xff
+/** Bit of `game_flags`: single missions. */
+const NO_CAMPAIGN = 1
+/** `interface_state` for a mission, and `interface_state_3` when it runs. */
+const [PLAYING, RUNNING] = [2, 3]
 /** After so many errors a whole mod is switched off. */
 const TOO_MANY_ERRORS = 3
 /** The original keeps the pointer here, x and y as i32. */
@@ -93,12 +100,25 @@ export class Game {
   /** Every global of the original by its name in names.json. */
   readonly globals: Globals
   readonly complain: (error: unknown, name: string) => void
+  private readonly readFile: ReadFile
+  /** The mission that `start` is loading now. */
+  private starting: number | undefined
   private pointed: Pointed = { screen: { x: 0, y: 0 }, onPanel: false }
 
-  constructor(program: Program, { readFile, complain = console.error }: Options = {}) {
+  constructor(
+    program: Program,
+    { readFile = () => undefined, complain = console.error }: Options = {}
+  ) {
+    this.readFile = path => {
+      const content = readFile(path)
+      // The original goes on without it, and stops much later or shows the wrong colors
+      if (!content && this.starting !== undefined)
+        throw new Error(`Mission ${this.starting}: ${path} is not loaded`)
+      return content
+    }
     this.events = new Events(complain)
     this.answers = {
-      ...library(() => this.rules, readFile ?? (() => undefined)),
+      ...library(() => this.rules, this.readFile),
       timeGetTime: () => this.milliseconds,
       pointer_position: () => POINTER,
       pointer_on_hud: () => Number(this.pointed.onPanel),
@@ -141,24 +161,54 @@ export class Game {
     for (const { address, content } of image) this.rules.bytes.set(content, address)
   }
 
+  /** Set the memory up as the original does when it starts, from its files. */
+  boot(): void {
+    boot(this, this.readFile)
+  }
+
   /**
-   * Load a mission from the game's files, like the original's menu for single levels. The
-   * memory must hold what the program sets up when it starts, see README.md.
+   * Start a mission from the game's files. `campaign` is the way through the star map: Blue
+   * knows what he has learned in the campaign, `start_campaign` begins one. `single` is the
+   * original's menu for single levels. Throws if a file is missing. Then no mission runs, and
+   * it can be called again once the file is there.
    */
-  load(mission: number): void {
+  start(mission: number, how: 'campaign' | 'single'): void {
+    if (how === 'campaign' && this.state.game_flags & NO_CAMPAIGN)
+      throw new Error('No campaign has begun')
     const address = (name: string) => this.rules.address(name)
-    this.rules.guarded(() => {
-      this.write('level_number', mission)
-      this.run('start_single_level')
-      this.run('load_landscape_colors')
-      // The rest happens in the original while it loads the textures of the land
-      // (004bd230, 0042af10): how long tiles and flames move, and the light on all cells
-      const [file, tiles] = [address('anibl0_filename_template'), address('anibl0_mem')]
-      this.rules.call('read_file_to_mem', file, tiles, TILES_SIZE, 0)
-      this.run('reset_animated_tiles')
-      this.write('landscape_mode', TILED_LAND)
-      this.rules.call('update_cell_shading', 0, WHOLE_MAP)
-    })
+    this.starting = mission
+    try {
+      this.rules.guarded(() => {
+        if (how === 'single') {
+          this.write('level_number', mission)
+          this.run('start_single_level')
+        } else {
+          this.rules.call('start_campaign_level', mission)
+          this.rules.call('set_interface_state_2_3', PLAYING)
+        }
+        // The original does the rest in its first picture of the mission (004a4960)
+        this.rules.call('release_frame_limit', 0xff)
+        this.run('set_interface_state_3_1', 'load_landscape_colors')
+        // From the textures of the land (004bd230, 0042af10) the rules need only how long tiles
+        // and flames move, and the light on all cells
+        const [file, tiles] = [address('anibl0_filename_template'), address('anibl0_mem')]
+        this.rules.call('read_file_to_mem', file, tiles, TILES_SIZE, 0)
+        this.run('reset_animated_tiles')
+        this.write('landscape_mode', TILED_LAND)
+        this.rules.call('update_cell_shading', 0, WHOLE_MAP)
+        this.run('apply_view_preset')
+        this.rules.call('set_interface_state_3', RUNNING)
+        this.rules.call('set_draw_mode', this.read('draw_mode'), 0)
+        this.run('queue_order_packet', 'clear_staged_packets')
+        if (this.read('sound_on')) this.run('turn_sound_on')
+      })
+    } catch (error) {
+      // The original notes the land as loaded before it opens the files
+      this.write('landscape_bank', NO_LAND)
+      throw error
+    } finally {
+      this.starting = undefined
+    }
   }
 
   /**
@@ -293,7 +343,7 @@ export class Game {
   list<Name extends RecordName>(global: GlobalName, record: Name, count?: number): Records[Name][] {
     const [address, type] = this.rules.description.globals[global]!
     const length = count ?? Number(type.match(/\[(\d+)\]$/)?.[1] ?? 0)
-    const start = type.includes('*') ? this.rules.data.getUint32(address, true) : address
+    const start = type.endsWith('*') ? this.rules.data.getUint32(address, true) : address
     return Array.from({ length }, (_, i) => this.view(record, start + i * this.sizeOf(record)))
   }
 

@@ -2,7 +2,7 @@
 
 `names.json` is the one place for names of functions, globals and records in `d3dpoptb.exe`. `docs/` explains each system: how it works and what is easy to miss.
 
-`raw/` holds the rules as converted C, one function per file. That includes the parts of the interface that decide something: what a click or key means, which people a box catches, when a message appears, how the camera moves by itself. What only draws or plays sound is not converted. The code was made once from the decompiled program and is now edited by hand. Clean C++ replaces it file by file, in folders per topic beside it.
+`raw/` holds the rules as converted C, one function per file. That includes the parts of the interface that decide something: what a click or key means, which people a box catches, when a message appears, how the camera moves by itself. What only draws or plays sound is not converted. The functions of the program's start (`init_all`, `init_lang`, `load_game_sprites`, `start_campaign`, `create_campaign_record`) leave out windows, video, fonts, network and files on disk. The code was made once from the decompiled program and is now edited by hand. Clean C++ replaces it file by file, in folders per topic beside it.
 
     python original/build.py
     python original/build.py wasm
@@ -22,7 +22,7 @@ In these places the original uses memory it never set, so its result is chance. 
 | `order_forced_attack` | `b` of the order is never set, but `step_attack_order` reads it to group people on the march |
 | `available_fight_slot` | With a wild person in the fight it writes one byte before its array and damages a register of its caller. `select_combat_target` then loses a target |
 
-With orders that make no sense, such as leaving a building that is not one, the original can crash in `set_person_occupancy`.
+With orders that make no sense, such as leaving a building that is not one, the original can crash in `set_person_occupancy`. Or it takes some other memory for a person, even the background picture of the star map, which we do not load.
 
 ## Decompile
 
