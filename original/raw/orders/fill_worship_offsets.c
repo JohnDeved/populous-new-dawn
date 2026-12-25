@@ -25,7 +25,7 @@ void fill_worship_offsets(void)
     local_4 = (int)(0x11c / (longlong)(local_18 + -1));
     if (0 < local_18) {
       iVar1 = 1;
-      puVar2 = (ushort *)(&DAT_00974048 + local_14 * 4);
+      puVar2 = (ushort *)((uint8_t *)&DAT_00974048 + local_14 * 4);
       do {
         if ((ushort *)0x97410f < puVar2) break;
         if (iVar1 < 0) {

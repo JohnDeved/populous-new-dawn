@@ -13,10 +13,10 @@ uint32_t set_path_wrap(byte *param_1,byte param_2)
   path_nodes[1].in_vehicle = param_1[6];
   path_nodes[0].x = *param_1 + 0x1400;
   path_nodes[0].y = param_1[1] + 0x1400;
-  path_nodes[1].x = param_1[4] + 0x1400 + *(int *)(&DAT_00651348 + (uint)param_2 * 10);
+  path_nodes[1].x = param_1[4] + 0x1400 + *(int *)((uint8_t *)&DAT_00651348 + (uint)param_2 * 10);
   DAT_0065138e = path_nodes[1].x & 0xfffffffe;
   DAT_00651370 = DAT_0065138e - 2;
-  path_nodes[1].y = param_1[5] + 0x1400 + *(int *)(&DAT_0065134c + (uint)param_2 * 10);
+  path_nodes[1].y = param_1[5] + 0x1400 + *(int *)((uint8_t *)&DAT_0065134c + (uint)param_2 * 10);
   DAT_0065137e = path_nodes[1].y & 0xfffffffe;
   DAT_00651374 = DAT_0065137e - 2;
   DAT_00651378 = local_4;

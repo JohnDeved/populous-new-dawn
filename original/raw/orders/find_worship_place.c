@@ -57,7 +57,7 @@ char find_worship_place(T_object *head,T_person *person,uint *place,uint *index)
         do {
           local_1c = sVar7;
           if (local_14 != 0) break;
-          uVar3 = *(undefined4 *)(&DAT_00974048 + local_18 * 4);
+          uVar3 = *(undefined4 *)((uint8_t *)&DAT_00974048 + local_18 * 4);
           PART(local_c,6,2) = (short)((uint)uVar3 >> 0x10);
           PART(local_c,4,2) = (short)uVar3;
           switch((short)((int)((int)(short)uVar1 + ((int)(short)uVar1 >> 0x1f & 0x1ffU)) >> 9)) {

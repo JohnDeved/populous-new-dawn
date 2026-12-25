@@ -25,7 +25,7 @@ T_object * next_worshipper(T_object *head,int *index,sbyte tribe)
   uVar3 = head->y;
   local_14 = *index;
   if (local_14 < 0x32) {
-    local_10 = (undefined4 *)(&DAT_00974048 + local_14 * 4);
+    local_10 = (undefined4 *)((uint8_t *)&DAT_00974048 + local_14 * 4);
     do {
       sVar4 = (short)*local_10;
       sStack_a = (short)((uint)*local_10 >> 0x10);
