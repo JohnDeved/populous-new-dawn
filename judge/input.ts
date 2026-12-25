@@ -30,6 +30,9 @@ function answer(content: Uint8Array) {
     for (let done = 0; done < part.length;) done += writeSync(1, part, done)
 }
 
+// The original of this judge does not draw its land, so it makes no splashes
+game.mod().hook('draw_land', { replace: () => 0 })
+
 let start: Start | undefined
 let now = 0
 for await (const line of createInterface({ input: process.stdin })) {

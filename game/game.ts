@@ -279,6 +279,11 @@ export class Game {
   /** Steps that the original takes while it draws. */
   private stepPictures(): void {
     if (this.globals.draw_mode === GLOBE) this.run('draw_globe')
+    else {
+      this.rules.call('set_land_view', this.rules.address('current_view'))
+      // Splashes around boats, dust around what sinks, and the wobble after a blast
+      this.run('draw_land')
+    }
     this.rules.call('step_reward_flights', 1)
     if (!(this.globals.session_flags & NO_PANEL)) this.run('draw_hud')
     this.rules.call('step_reward_flights', 0)
