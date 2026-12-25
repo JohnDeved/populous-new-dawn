@@ -4,6 +4,7 @@ import { gunzipSync } from 'node:zlib'
 import { CameraMan } from '../app/controls/camera.ts'
 import { Banks, PEOPLE } from '../app/picture/banks.ts'
 import { Colours } from '../app/picture/colours.ts'
+import { originalPart } from '../app/picture/exact.ts'
 import { Ground } from '../app/picture/ground.ts'
 import { Things } from '../app/picture/objects.ts'
 import { Sorted } from '../app/picture/sorted.ts'
@@ -82,7 +83,7 @@ function prepare(game: Game) {
   colours.mission()
   const banks = new Banks(game, files, colours)
   banks.load()
-  const things = new Things(game)
+  const things = new Things(game, originalPart(game))
   const view = new View(true)
   const panel = game.globals.session_flags & NO_PANEL ? 0 : 100
   const moment: Moment = {
@@ -96,7 +97,6 @@ function prepare(game: Game) {
   view.look(moment, new Int32Array(game.rules.memory.buffer, game.player.address, 9))
   things.mission()
   things.gather(view.cell.value.x, view.cell.value.y)
-  keepDrawn(game, things)
   const ground = new Ground(game, files)
   ground.mission()
   const sorted = new Sorted(banks)
@@ -116,33 +116,6 @@ export function turnPartOf(game: Game): number {
   const [usual = 0] = [...since].toSorted((a, b) => b[1] - a[1])[0] ?? []
   return frames_last_second ? (usual * turns_last_second) / frames_last_second : 0
 }
-
-/**
- * The original draws land only in a part of the map that just fills the picture, and leaves
- * out who stands outside. We draw more land, so we draw these people too. Here they go.
- */
-function keepDrawn(game: Game, things: Things): void {
-  const { data } = game.rules
-  const rows = game.rules.address('mesh_render_bounds_related_array')
-  const { camera_x, camera_y } = game.player
-  let kept = 0
-  for (let i = 0; i < things.count; i++) {
-    const address = things.address[i]!
-    const column = near((data.getUint16(address + things.at.x, true) >> 9) - (camera_x >> 9))
-    const row = near((data.getUint16(address + things.at.y, true) >> 9) - (camera_y >> 9))
-    const at = rows + 4 * (row + 1)
-    if (column < data.getInt16(at, true) || column >= data.getInt16(at + 2, true)) continue
-    things.address[kept] = address
-    things.id[kept] = things.id[i]!
-    things.cell[kept] = things.cell[i]!
-    things.kind[kept] = things.kind[i]!
-    things.type[kept++] = things.type[i]!
-  }
-  things.count = kept
-}
-
-/** Column or row in the original's window of 220 cells around the camera. */
-const near = (cells: number) => ((cells + 192) & 127) - 64 + 110
 
 /** The pictures in the sorted list as the original's list writes them, nothing for triangles. */
 export function written(banks: Banks, { buffer }: Sorted): (Drawn | undefined)[] {

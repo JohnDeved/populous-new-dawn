@@ -32,6 +32,7 @@ import {
 } from 'three/webgpu'
 import type { Part } from '../parts.ts'
 import { type Colours, glow, shade } from './colours.ts'
+import { originalPart } from './exact.ts'
 import { BIT, has, MAP } from './ground.ts'
 import { PASS, type Stage } from './stage.ts'
 import { Tiles } from './tiles.ts'
@@ -111,7 +112,8 @@ export function land(stage: Stage): Part {
     return vec4(colour.mul(lit.div(weight)).add(warm.div(weight)), 1)
   })()
 
-  const mesh = new Mesh(disc(), material)
+  const geometry = disc()
+  const mesh = new Mesh(geometry, material)
   mesh.frustumCulled = false
   mesh.renderOrder = PASS.land
   stage.scene.add(mesh)
@@ -119,6 +121,18 @@ export function land(stage: Stage): Part {
   const paint = () => {
     tiles.painter.look(game, ground)
     tiles.update()
+  }
+  const isDrawn = originalPart(game)
+  const cells = geometry.getAttribute('cell') as InstancedBufferAttribute
+  const all = cells.array.slice()
+  /** Leave out what the original does not draw. */
+  const leaveOut = () => {
+    let count = 0
+    for (let i = 0; i < all.length; i += 2) {
+      if (isDrawn(all[i]!, all[i + 1]!)) cells.setXY(count++, all[i]!, all[i + 1]!)
+    }
+    cells.needsUpdate = true
+    geometry.instanceCount = count
   }
   return {
     mission() {
@@ -129,6 +143,7 @@ export function land(stage: Stage): Part {
     turn: paint,
     draw({ camera }) {
       mesh.visible = camera.globe === 0
+      if (exact) leaveOut()
       const { land_darkening_start: start, land_distance_darkening: strength } = game.globals
       dimming.value.set(start, strength / 256)
     },

@@ -51,6 +51,7 @@ export class Things {
   /** The offsets of the fields of an object. */
   readonly at
   private readonly game: Game
+  private readonly isDrawn: ((column: number, row: number) => boolean) | undefined
   /** Class, model and address of the object whose place is known. */
   private readonly known = new Int32Array(IDS)
   private turnBefore = 0
@@ -59,8 +60,10 @@ export class Things {
   private cellY = 0
   private readonly around = circle(REACH)
 
-  constructor(game: Game) {
+  /** `isDrawn` can leave out cells, counted from the camera's. */
+  constructor(game: Game, isDrawn?: (column: number, row: number) => boolean) {
     this.game = game
+    this.isDrawn = isDrawn
     this.at = offsets(game, 'object')
   }
 
@@ -121,7 +124,7 @@ export class Things {
     this.cellY = cellY
     this.version++
     this.count = 0
-    const { game, at, around } = this
+    const { game, at, around, isDrawn } = this
     const { data, bytes } = game.rules
     const cells = game.state.cells
     const table = game.globals.object_by_id
@@ -134,6 +137,7 @@ export class Things {
       let id = data.getUint16(cell + FIRST_OBJECT, true)
       const number = cellOf(around[i]!, around[i + 1]!)
       if (!id || (fog && !(bytes[cell]! & SEEN))) continue
+      if (isDrawn && !isDrawn(around[i]!, around[i + 1]!)) continue
       for (let left = IDS; id && left; left--) {
         let address = data.getUint32(table + 4 * id, true)
         if (!address) break

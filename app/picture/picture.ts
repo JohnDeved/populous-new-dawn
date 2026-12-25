@@ -10,6 +10,7 @@ import type { Game } from '../../game/game.ts'
 import type { Files, Part, Picture, Screen } from '../parts.ts'
 import { Banks } from './banks.ts'
 import { Colours } from './colours.ts'
+import { originalPart } from './exact.ts'
 import { Footprints } from './footprints.ts'
 import { globe } from './globe.ts'
 import { Ground } from './ground.ts'
@@ -71,7 +72,7 @@ export async function createPicture(
       ground: new Ground(game, files),
       footprints,
       banks,
-      things: new Things(game),
+      things: new Things(game, exact ? originalPart(game) : undefined),
       sorted: new Sorted(banks),
     }
     const made = stage
