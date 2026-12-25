@@ -406,8 +406,8 @@ void process_cmd(int cmd,int arg_1,int arg_2)
     }
     break;
   case 0x99:
-    DAT_0089ce6a = (undefined2)arg_2;
-    DAT_0089ce68 = (undefined2)arg_1;
+    middle_drag_y = (undefined2)arg_2;
+    middle_drag_x = (undefined2)arg_1;
     if ((int)((short)screen_height * 0xd + ((short)screen_height * 0xd >> 0x1f & 0xfU)) >> 4 < arg_2
        ) {
       middle_drag = 2;
