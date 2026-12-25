@@ -115,7 +115,7 @@ export class Game {
         this.controls.now?.()
       },
       operator_new: size => this.rules.allocate(size!),
-      // No pixels here: button n is at (n, 0), see pressBoxButton
+      // No texts here: button n is at (n, 0). The interface lays out the real box
       lay_out_message_box: () => {
         const places = this.rules.address('message_box_places')
         for (let i = 0; i < 12; i++)
@@ -241,6 +241,7 @@ export class Game {
       // The interface has shown the last tick by now
       this.write('tooltip_shown', 0)
       this.run('draw_message_tabs')
+      this.stepMessageBox()
       this.write('frames_last_second', Math.round(1000 / this.tickLength))
       this.run('update_hud_width', 'step_messages', 'step_flyby', 'step_message_box')
       this.run('step_pointer_mark')
@@ -284,10 +285,13 @@ export class Game {
     this.rules.call('step_reward_flights', 0)
     if (this.rules.call('window_is_open', ENCYCLOPAEDIA)) this.run('draw_encyclopaedia')
     this.run('draw_status_text')
-    // The message box grows out of its tab and back
-    const box = this.read('message_box_state')
-    if (box === BOX_OPENS) this.write('message_box_step', this.read('message_box_step') + 1)
-    if (box === BOX_CLOSES) this.write('message_box_step', this.read('message_box_step') - 1)
+  }
+
+  /** The message box grows out of its tab and back. */
+  private stepMessageBox(): void {
+    const { message_box_state: state } = this.globals
+    if (state === BOX_OPENS) this.globals.message_box_step++
+    if (state === BOX_CLOSES) this.globals.message_box_step--
   }
 
   /** Tell the rules what is under the pointer. */
@@ -316,7 +320,10 @@ export class Game {
 
   /** Press a button of the open message box, 0 for the first. `message_box_buttons` counts them. */
   pressBoxButton(place: number): void {
-    this.rules.guarded(() => this.rules.call('click_message_box', place, 0))
+    const { data } = this.rules
+    const corner = this.rules.address('message_box_places') + 16 * place
+    const [x, y] = [data.getInt32(corner, true), data.getInt32(corner + 4, true)]
+    this.rules.guarded(() => this.rules.call('click_message_box', x, y))
   }
 
   /**
