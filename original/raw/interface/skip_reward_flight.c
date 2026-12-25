@@ -1,35 +1,21 @@
-#include "../original.h"
+#include "flights.h"
 
 // 00483930
-/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
-/* Space during a reward flight */
-
+/* Space during a reward flight: at once to its end */
 void skip_reward_flight(void)
-
 {
-  if (DAT_00988a96 < 2) {
-    _DAT_00988a97 = 0;
-    DAT_00988a9b = 1;
-    _DAT_00988a9f = 0;
-    DAT_00988a9d = 0;
-    DAT_00988aa1 = 5;
-    _DAT_00988a99 = 2;
-    _DAT_00988abf = 0;
-    _DAT_00988aa3 = 0xc;
-    _DAT_00988ac3 = 0;
-    _DAT_00988ac9 = *(undefined2 *)((uint8_t *)&DAT_00988ac3 + DAT_00988abd * 6);
-    _DAT_00988ac7 = 8;
-    _DAT_00988ac5 = 0;
-    DAT_00988abd = 1;
+  T_mana_flight *mana = &reward_sparkles;
+  T_spell_flight *spell = &spell_reward_flight;
+  if (mana->active < 2) {
+    mana->step = 0;
+    PLAN(mana, STEP(0, 0), STEP(5, 12));
+    mana->colour_change = 0;
+    mana->colour_frames = 0;
+    mana->colours[0] = (T_colour_change){0, 8, mana->colours[mana->colour_changes - 1].colour};
+    mana->colour_changes = 1;
   }
-  if (DAT_0098c5b6 != '\0') {
-    _DAT_0098c5b7 = 0;
-    _DAT_0098c5bf = 0;
-    DAT_0098c5bb = 1;
-    _DAT_0098c5c3 = 1;
-    DAT_0098c5bd = 0;
-    DAT_0098c5c1 = 5;
-    _DAT_0098c5b9 = 2;
+  if (spell->active) {
+    spell->step = 0;
+    PLAN(spell, STEP(0, 0), STEP(5, 1));
   }
-  return;
 }

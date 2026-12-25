@@ -13,7 +13,7 @@ What to build in TypeScript, what stays converted C, and the exact numbers. Addr
 2. **Almost all camera motion of the original counts pictures, not time.** Keys are adjusted for the frame rate, but gliding, flights, following, turning, shake and morphs are not. At 60 pictures per second the original itself behaves differently. We take 40 as the truth and run everything from it by time.
 3. **One order per turn.** A click writes one packet. If a packet is already waiting for this turn, the click is lost without a sound (00479cf0).
 4. **There is no double click, no key repeat and no mouse wheel in the original.** Orders and spells happen on **release**, selecting and dragging start on **press**, buttons of the control panel act on **press**.
-5. **Several rule functions behind the controls are not converted yet**, among them the box selection itself. Chapter 6 lists them.
+5. **What a key or click means is decided by converted C.** Chapter 6 says what is left for TypeScript.
 6. Two statements in `original/docs/interface.md` need a correction: middle drag moves 19.1 units per pixel, not 12 (2.3), and Alt + group key glides to the group, it does not jump (4.6).
 
 ## 2. Camera
@@ -373,99 +373,31 @@ Q, E, W, A and S use the bits of 2.2, so a second key for the same direction mak
 
 ## 6. Where C ends and TypeScript begins
 
-Rule: C decides **what happens**. TypeScript decides **what the player means and what he sees**. TypeScript never writes into people, buildings or cells. It writes the few input values below and sends packets.
+Rule: C decides **what happens**, also what a key, a click or a held button means. TypeScript says where the pointer is, what is under it, and which key or button changed. It never writes into people, buildings or cells.
 
-### 6.1 TypeScript calls C
+`handle_input` 004aa4e0 is converted with all it needs: the key table and its conditions, the control panel, tooltips, message tabs, info panels, pointer tools, middle drag, screen edge, the globe, the encyclopaedia and the menu over the game. `judge/input.py` compares it with the original.
 
-| Function | Arguments | For |
+| TypeScript calls (`game/game.ts`) | When | With |
 | --- | --- | --- |
-| `set_tribe_command` 00479cf0 | tribe, command, arg1, arg2 | every packet; first one per turn wins |
-| `finish_pick` (rest of 0046e250) | sprite, model, has land, cell, x, y | 3.1 |
-| `update_click_context` 00437010 | 1 | order under the pointer |
-| `keep_command_for_next_stage` 004386d0, `advance_staged_orders` 004358f0 | | planned orders |
-| `spell_target_allowed` 004c24f0 | tribe, 1, spell, point address, hint 0 or 1 | reach |
-| `spell_ready_state` 004c28a0 | tribe address, spell | shots |
-| `spell_would_work` 00499ac0 | spell, point address | warning |
-| `sky_shot_start` 004bb160 | tribe address, point address | packet 0x51 |
-| `update_placement_preview` 004b8f50, `clear_placement_preview` 004b9150, `clear_guard_post_preview` 004ba5d0 | | building tool |
-| `guard_post_allowed` 004b98f0 | cell, tribe, 0 | |
-| `guard_post_in_cell` 004ba640 | cell | |
-| `own_unstarted_plan_in_way` 004ba6b0 | cell, model and turn, turn, tribe | red preview |
-| `person_in_completed_tower` 004de610 | person address | |
-| `owned_swamp_at` 0049a220 | cell, tribe | |
-| `calc_point_height` 0044e940 | x, y | markers, follow angle |
-| `find_follow_angle` 0041a0a0 | angle, person address, address for "hidden" | every 4th tick |
-| `create_secondary_object` 004edbd0 | 7, 0x3d, tribe, point address | click marker; its height - 0xa0, field +0x6c = 4 |
-| `delete_object` 004ef180 | address | guard posts |
-| `step_flyby` 00449320, `skip_flyby` 00449080, `cancel_flyby` 00448fa0 | | 24 per second |
+| `point(pointed)` | before each tick, and before a click that was made somewhere else | place in pixels of 640 x 480; ground, person and thing from the picture; entry of an info panel, link, window button or menu row from the interface |
+| `key(code, down)` | inside `controls` of `tick` | scan code. For keys that go by letter, such as Z and Y, `key_layout` chooses the original's table of the player's keyboard |
+| `mouse(button, down)` | the same | 0xf0 left, 0xf1 right, 0xf2 middle |
+| `pressButton(id)` | any time, happens in the next tick | a button of the control panel, for touch or a mod |
 
-### 6.2 Values TypeScript writes before it calls
+- **Locked input:** when the rules lock the input in a tick, or a key closes the menu, `key` and `mouse` ignore what still waits, as the original does. `pressButton` does nothing while the input is locked, the menu is open or the panel is hidden, like a click there. With the help pointer, the encyclopaedia or the statistics open it is not the same as a click: a click shows the help page of the button, or closes the statistics. There touch uses `point` and `mouse`.
+- **Menu:** the game or the menu gets all keys and clicks of a tick, whichever was open when the tick began.
+- **Focus lost:** send a release for every key and button that is down.
+- **The player's own hands** on the camera (chapter 2) go in through hooks on `step_camera_input`, `move_camera_forward`, `move_camera_sideways` and `turn_camera` (`plan.md` 5).
+- **The map** moves the pointer to its middle after a click (`move_mouse_pointer`), so holding the button stops there. A browser cannot move the pointer. Release the button for the rules after such a click.
 
-| Value | Address | Who reads it |
-| --- | --- | --- |
-| camera x, y, angle | tribe +0x24, +0x26, +0x32 | rules, see chapter 1 |
-| pick results | 0087caba to 0087cae5 | `finish_pick` writes them |
-| `pointer_tool` | 0089c6e7 | preview, death of a person |
-| `held_input_flags` | 0098e908: 0x400 Shift, 0x800 Alt | click context |
-| Ctrl | `keys_down`, `keys_up` at 0x1d and 0x9d (00984591, 00984691) | click context |
-| `selected_spell` | 0089ce81 | cleared by C |
-| `preview_menu_entry`, turn in `build_menu_models` | 00895de0, 005a8858 | preview |
-| chosen tribe or building kind on the panel | 005cae80 (-1 none), 005cae74 (0 none) | orders 16 and 34 |
-| `draw_mode` | 0089c6c1: 0 ground, 2 globe | scripts, flights |
-| flight running, target | 0089bc17, 0089bbff, 0089bc01 | `end_land_shaping` |
-
-**C can move the camera too** (scripts, level load, land shaping). After every turn compare the three values with what we wrote. If they differ, C wins and the camera jumps or blends there.
-
-### 6.3 C calls TypeScript
-
-Converted C calls these, so they are imports of the WebAssembly module. TypeScript implements them. Each is also an event for mods.
-
-| Import | Called by |
+| Part | Holds |
 | --- | --- |
-| `request_camera_focus(point, angle, at once)`, `plan_camera_motion(point, angle)` | scripts, Armageddon |
-| `start_portrait_follow(flags)`, `set_follow_camera_mode(mode, angle, speed)`, `set_portrait_person(person)` | scripts, Angel, selection |
-| `turn_camera(angle, glide)` | Armageddon |
-| `begin_result_camera(tribe)` | win and loss |
-| `camera_config(zoom, range)` | script zoom: -0x4000 near to 0x4000 high |
-| `set_world_view_at_once(on)`, `change_display_setting(kind, a, b)`, `process_cmd(action, x, y)` | scripts, flights, pause |
-| `lock_input(owner)`, `unlock_input(owner)` | scripts, flights, result |
-| `set_pointer_tool(tool, tribe)` | after each selection and order packet, when the Shaman dies |
-| `pointer_on_hud()` returns 0 or 1 | order and spell tests |
-| `show_hint(bit, text)`, `play_sound(object, cue, flags)` | many |
+| `camera.ts` | chapter 2: hands, blending |
+| `keys.ts` | scan codes for the browser's keys, extra keys, own keys |
+| `controls.ts` | mouse and keyboard, waiting clicks |
+| `touch.ts` | chapter 8 |
 
-### 6.4 Not converted yet, but part of the rules
-
-These decide what happens. They sit in the original's interface group and are missing in `original/raw`. The browser needs them for step 2 of phase 3:
-
-- `select_people_in_box` 004449d0 with 004440a0, 00444270, 00444430, 004445d0
-- `carry_out_order_packet` 00444f60 (gives every player order)
-- `select_person_and_crew` 00445750, `mark_person_selected` 004458d0, `select_transport_passengers` 004e31f0
-- `order_shaman_guard` 00443b40
-- `within_nearby_radius` 00451ac0, `next_follower` 00451720, `nearest_person_by_task` 004518c0, `classify_follower_task` 004513e0, `nearest_crewed_vehicle` 004514f0
-- `owned_swamp_at` 0049a220, `spell_would_work` 00499ac0
-- `set_tribe_command` 00479cf0, `take_interface_order` 0047aac0, `clear_staged_packets` 0047ac30
-- the end of 0046e250 as `finish_pick`
-- Not a rule, but easier in C because it reads 22 ground heights per try: `find_follow_angle` 0041a0a0
-
-Note: the statement "all 1,450 rule functions" does not cover them. In the comparison so far the original's own versions ran.
-
-### 6.5 New TypeScript, replaces these originals
-
-`handle_input` 004aa4e0, `handle_key` 004a9d90, `handle_mouse_button` 004aa1c0, `match_key_binding` 00489470, `process_cmd` 004aab80, `step_pointer_input` 004adbb0, `move_camera_by_key` 004ae200, `issue_click_order` 004aa8b0, `step_box_drag` 00443d30, `group_key` 0047c350, `set_pointer_tool` 0047a550, all of chapter 2, the picking in 004673b0.
-
-### 6.6 Suggested parts
-
-| Part | Holds | Lines, about |
-| --- | --- | ---: |
-| `camera.ts` | chapter 2, no browser, no game: input `dt` and bits, output place, angle, view | 350 |
-| `pick.ts` | 3.1; gets the projection and the drawn list from the picture | 150 |
-| `tools.ts` | chapter 4: state machine of the pointer tool and packets | 300 |
-| `actions.ts` | named actions with default keys, one function each | 250 |
-| `devices.ts` | mouse, keyboard, touch to actions; the only part that knows the browser | 250 |
-
-One picture: read `dt` (at most 0.25 s) - events in order - held keys and edge - `Hands.step` - write the camera - due turns - compare the camera - flight, following, view - shake - draw - pick for hovering.
-
-**Mods** use the same names: `actions.add('name', keys, run)`, before / after / instead of every action, `pick`, `sendPacket` and `flyTo`. What a click means is changed by taking over `choose_context_command` in C, and the pointer picture then follows by itself. Our interface calls the same actions as the keys.
+**Mods** hook the functions of the original by name, for example `process_cmd` for every action, `match_key_binding` for keys and `choose_context_command` for what a click means. The pointer picture then follows by itself.
 
 ### 6.7 Tests worth keeping
 

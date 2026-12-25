@@ -6,12 +6,14 @@ This folder runs the converted rules (`original/raw/`) as WebAssembly. It is the
     node tools/pack.ts                                                   packs the game's files into packs/
     node --test                                                          tests of this folder
     python judge/browser.py .tools/game --mission 5 --turns 300 --seed 1 compares every turn with the original
+    python judge/input.py .tools/game --mission 5 --ticks 300 --seed 1   the same with keys, clicks and the control panel
 
 | File | Holds |
 | --- | --- |
-| `game.ts` | Start of a mission, turns, ticks, orders, pointer, reading and writing the state, mods |
+| `game.ts` | Start of a mission, turns, ticks, orders, reading and writing the state, mods |
 | `boot.ts` | What the program does before the main menu |
 | `image.ts` | Reads and writes copies of the memory |
+| `input.ts` | Pointer, keys and mouse buttons for the rules |
 | `hooks.ts` | What a mod can do with a function of the game |
 | `events.ts` | Everything the rules ask the outside to show or play |
 | `library.ts` | Files, texts and memory for the rules |
@@ -24,21 +26,30 @@ This folder runs the converted rules (`original/raw/`) as WebAssembly. It is the
 - **Same addresses.** Every global sits where the original has it. So names, addresses and record layouts all come from `original/names.json`, a save is a copy of the memory, and the judge compares byte by byte.
 - **Slots.** Every call from one game function to another goes through a variable that holds the function to call. A mod replaces its content. Functions without a hook stay as fast as before.
 - **Pointers to functions.** Tables in the program hold addresses of the original's functions, for example what computer tribes can plan, the tracks of a flyby or the settings. The memory keeps these addresses. A call through a pointer goes to `call_address`, which finds the function that belongs to the address, and its slot. So nothing is translated when a mission loads.
-- **Outside.** What only shows something is not converted. The rules call it, and the call becomes an event. A few functions must give an answer, such as "is the pointer on the control panel?". They are in `Game.answers`.
+- **Outside.** What only shows something is not converted. The rules call it, and the call becomes an event. A few functions must give an answer, such as the time. They are in `Game.answers`. Tables name such functions too, for example what a row of a menu does; these calls become events the same way.
 
 ## One second
 
 The original draws at most 40 pictures and plays 12 turns per second. Parts of the interface, the camera, trees and effects count in pictures. Each of these pictures is a tick here. `clock.ts` says when a tick is due and if it has a turn, and faster screens blend between two ticks.
 
+    game.point({ screen: { x: 320, y: 200 }, ground: { x, y }, person: 12 })
     game.tick({
       turn: true,
       controls() {
-        game.point({ ground: { x, y }, person: 12, screen: { x: 320, y: 200 }, onPanel: false })
-        game.action(0x7e) // the click that gives an order
+        game.key(0x1f, true) // S, the statistics
+        game.mouse(MOUSE.left, true)
+        game.mouse(MOUSE.left, false)
       },
     })
 
-`point` says what the picture has under the pointer. The rules decide what a click there means, what a box around people catches and whether a building fits. The numbers of the actions are the cases in `process_cmd`; `original/docs/interface.md` describes them.
+`point` says what is under the pointer: ground, person, thing, an info panel and its entry, a link or button of the encyclopaedia, a row of a menu. `key` and `mouse` pass on what the player does. The rules decide what that means: they find the button of the control panel under the pointer, know when a tooltip shows, which key fits first, what a box around people catches and whether a building fits. The interface only reads the result: `panels` and `buttons`, `tooltip_text` and `tooltip_shown`, `help_topic`, `menu`, the reward flights.
+
+- The place of the pointer counts in pixels of 640 x 480, whatever the window has.
+- `pressButton(38)` presses a button of the control panel without the mouse, in the next tick. The ids are in `fixed_panel_buttons`. The press is lost while the input is locked, the menu is open or the panel is hidden, like a click. With the help pointer, the encyclopaedia or the statistics open use `point` and `mouse`: a click then shows the help page of the button, or closes the statistics, and `pressButton` does not.
+- `action(number)` runs one action directly. The numbers are the cases in `process_cmd`; `original/docs/interface.md` describes them.
+- The interface lays out texts, so it tells the rules three results: `message_box_places` (or it uses `pressBoxButton`), `help_scroll_end` and the last picture place of a reward (`reward_flight_start_point`, which a hook can replace).
+- With the option of scrolling tooltips the interface counts `tooltip_scroll_wait` down and then moves `tooltip_scroll`. The rules only set both back.
+- `shake` is what an earthquake adds to the camera in this tick. The camera in memory does not have it.
 
 ## A mod
 

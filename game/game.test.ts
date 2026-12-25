@@ -102,8 +102,9 @@ test(
       .filter(name => !ignored.has(name))
     assert.deepEqual(unknown, [])
     const own = new Set(['mission', 'tick'])
+    const { functions, others } = program.description
     const gone = Object.keys(shown).filter(
-      name => !program.description.functions[name] && !own.has(name)
+      name => !(name in functions || name in others || own.has(name))
     )
     assert.deepEqual(gone, [])
   }

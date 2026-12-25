@@ -65,12 +65,12 @@ LAB_00479f1d:
     }
     _swprintf(local_100,u__d_x__d_x__d_0059dec4,(int)(short)screen_width,(int)(short)screen_height,
               (int)(short)screen_pixel_bits);
-    _DAT_008922ee = _DAT_008922ee | 1;
-    _wcsncpy((wchar_t *)&DAT_008922f2,local_100,0x50);
-    DAT_00892394 = 0xff;
-    _DAT_00892390 = 0;
+    status_flags = status_flags | 1;
+    _wcsncpy(status_line.text,local_100,0x50);
+    status_line.tribe = 0xff;
+    status_line.text[79] = 0;
     status_text_time = 0x30;
-    _DAT_008922f0 = 0;
+    status_line.kind = 0;
     return;
   case 2:
   case 3:
@@ -110,32 +110,32 @@ LAB_00479f1d:
     uVar4 = session_flags & 2;
     if (uVar4 == 0) {
       resume_sounds();
-      _DAT_008922ee = _DAT_008922ee & 0xfffd;
-      _DAT_00892397 = 0;
-      _DAT_00892395 = 0;
+      status_flags = status_flags & 0xfffd;
+      pause_line.text[0] = 0;
+      pause_line.kind = 0;
       if (cVar2 == '\0') {
-        _DAT_00892395 = 0;
-        _DAT_00892397 = 0;
+        pause_line.kind = 0;
+        pause_line.text[0] = 0;
         return;
       }
       swap_clock_form();
       return;
     }
     pause_sounds();
-    _DAT_008922ee = _DAT_008922ee | 2;
-    _wcsncpy((wchar_t *)&DAT_00892397,DAT_00972f44,0x50);
-    _DAT_00892435 = 0;
+    status_flags = status_flags | 2;
+    _wcsncpy(pause_line.text,DAT_00972f44,0x50);
+    pause_line.text[79] = 0;
     if (player_tribe == local_101) {
       local_101 = -1;
     }
     else if (local_101 != -1) {
       local_101 = (&DAT_008956ab)[local_101];
     }
-    DAT_00892439 = local_101;
-    _DAT_00892395 = 0;
+    pause_line.tribe = local_101;
+    pause_line.kind = 0;
     if ((char)('\x01' - (uVar4 == 0)) == cVar2) {
-      _DAT_00892395 = 0;
-      _DAT_00892435 = 0;
+      pause_line.kind = 0;
+      pause_line.text[79] = 0;
       return;
     }
     swap_clock_form();
@@ -173,10 +173,10 @@ LAB_0047a3a2:
     if ((session_flags & 0x400) != 0) {
       return;
     }
-    _DAT_008922f2 = 0;
-    _DAT_008922f0 = 0;
+    status_line.text[0] = 0;
+    status_line.kind = 0;
     status_text_time = 0;
-    _DAT_008922ee = _DAT_008922ee & 0xfffe;
+    status_flags = status_flags & 0xfffe;
     return;
   case 10:
     session_flags = session_flags ^ 0x10000;

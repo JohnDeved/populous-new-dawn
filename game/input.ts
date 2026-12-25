@@ -1,0 +1,216 @@
+/**
+ * What the player's devices do, for the rules: where the pointer is and what is under it, keys and
+ * mouse buttons. What a key or click means is decided by the rules (`handle_input` 004aa4e0).
+ */
+import type { Game } from './game.ts'
+import type { Globals, Records } from './names.ts'
+import type { Rules } from './rules.ts'
+import type { Views } from './views.ts'
+
+/** What the pointer is on, as the picture and the interface see it. */
+export interface Pointed {
+  /** Pointer in pixels of a screen of `screen_width` by `screen_height`. */
+  screen: { x: number; y: number }
+  /** Ground point under the pointer, in units of the map (0x10000 around the world). */
+  ground?: { x: number; y: number }
+  /** Id of the person under the pointer. */
+  person?: number
+  /** Id of the building, tree, vehicle or other thing under the pointer. */
+  thing?: number
+  /**
+   * Entry of an info panel: the object that the panel is about, and the number of the entry.
+   * -1 takes a building down, -2 empties a vehicle.
+   */
+  entry?: { object: number; number: number }
+  /** Number of the info panel under the pointer, in `info_panels`. It stays open. */
+  panel?: number
+  /** Number of the text that explains what is pointed at in an info panel. */
+  explains?: number
+  /** Button of an open window. In the encyclopaedia: back, forward, home, close, up, down, handle. */
+  button?: number
+  /**
+   * Row of an open menu, and whether the pointer is on the handle of its slider. Headings count
+   * too: they take a click, and nothing happens.
+   */
+  row?: number
+  handle?: boolean
+  /** Topic of a link in the encyclopaedia, counted from 983, and which of the two texts it is in. */
+  link?: { topic: number; contents: boolean }
+}
+
+/** `code` of a mouse button for `Input.key`. */
+export const MOUSE = { left: 0xf0, right: 0xf1, middle: 0xf2 }
+
+/** Bit of `level_flags_1`: the menu over the game is open. */
+export const MENU_OPEN = 0x80000000
+/** Bit of `session_flags`: the control panel is hidden, for example after the end of a level. */
+export const NO_PANEL = 4
+/** Bytes of a row of a menu. */
+const ROW = 8
+/** Bit of `render_state_flags`: there is ground under the pointer. */
+const GROUND = 4
+/** Bit of `level_flags_1`: the rules take no input, for example while a flight or a box shows. */
+const LOCKED = 0x10000000
+/** Kinds of rows. The others only show something. */
+const SLIDER = 13
+const CLICKABLE = new Set([4, 5, 8, 9, 10, 11, 12, SLIDER])
+/** `phase` of an info panel between opening and closing. */
+const OPEN = 1
+/** American keyboard, see `key_layouts`. */
+const AMERICAN = 0x14
+
+export class Input {
+  private readonly rules: Rules
+  private readonly globals: Globals
+  private readonly view: Views
+  private readonly infoPanels: Records['info_panel'][]
+  private readonly menus: Records['menu'][]
+  /** The rows of the menu with the number `rowsOf`. */
+  private rows: { kind: number; item: Records['menu_item'] }[] = []
+  private rowsOf = -1
+  /** The two texts of the encyclopaedia with their links: the topic, then the contents. */
+  private readonly texts: Records['help_text'][]
+  private pointed: Pointed = { screen: { x: 0, y: 0 } }
+
+  constructor(rules: Rules, view: Views, list: Game['list']) {
+    this.rules = rules
+    this.globals = view('globals', 0)
+    this.view = view
+    this.texts = ['help_page', 'help_contents'].map(name => view('help_text', rules.address(name)))
+    this.infoPanels = list('info_panels', 'info_panel')
+    this.menus = list('menus', 'menu')
+  }
+
+  /** Answers for functions that ask Windows or the picture. */
+  readonly answers = {
+    pointer_position: () => this.globals.mouse_pointer,
+    locate_pointer_in_cell: (point: number) => {
+      const { x, y } = this.pointed.ground ?? { x: 0, y: 0 }
+      this.rules.data.setUint16(point, x, true)
+      this.rules.data.setUint16(point + 2, y, true)
+    },
+    window_in_front: () => 1,
+    /** The rules only ask to throw away what waits: they lock the input, or a menu closes. */
+    next_input_event: () => {
+      this.dropped = true
+      return 0
+    },
+  }
+  /** The rest of the keys and clicks of this tick are lost. */
+  private dropped = false
+  /** The menu was open when the tick began, so it gets all keys and clicks of the tick. */
+  private toMenu = false
+  /** A button of the control panel that waits to be pressed. */
+  private button = 0
+
+  /** A tick begins. */
+  open(): void {
+    this.dropped = false
+    this.toMenu = this.menuOpen
+  }
+
+  /** The rules read what the player did. */
+  deliver(): void {
+    if (!this.button) return
+    const { globals } = this
+    const locked = globals.level_flags_1 & LOCKED || globals.session_flags & NO_PANEL
+    if (!this.dropped && !this.toMenu && !locked) {
+      globals.button_to_press = this.button
+      this.rules.call('step_hud')
+    }
+    this.button = 0
+  }
+
+  /** What the program sets up once, at its start. */
+  start(): void {
+    if (this.view('help_history', this.rules.address('help_history')).topics) return
+    this.globals.key_layout = AMERICAN
+    this.globals.window_button = -1
+    this.globals.help_topic = 984
+    this.rules.call('init_help_history')
+  }
+
+  point(pointed: Pointed): void {
+    this.pointed = pointed
+    const { globals, rules } = this
+    const { screen, ground, entry, link } = pointed
+    const { data } = rules
+    const flags = globals.render_state_flags
+    globals.render_state_flags = ground ? flags | GROUND : flags & ~GROUND
+    if (ground) {
+      globals.pointer_cell_x = ground.x >> 8
+      globals.pointer_cell_y = ground.y >> 8
+    }
+    globals.hovered_person = pointed.person ?? 0
+    globals.hovered_model = pointed.thing ?? 0
+    data.setInt32(globals.mouse_pointer, screen.x, true)
+    data.setInt32(globals.mouse_pointer + 4, screen.y, true)
+    globals.entry_pointed = entry ? 1 : 0
+    globals.entry_object = entry?.object ?? 0
+    globals.entry_number = entry?.number ?? 0
+    globals.pointed_status = pointed.explains ?? 0
+    if (pointed.panel !== undefined) {
+      const panel = this.infoPanels[pointed.panel]!
+      if (panel.phase === OPEN) panel.frames_left = panel.stay_frames
+    }
+    globals.window_button = pointed.button ?? -1
+    for (const text of this.texts) text.link = -1
+    if (link) {
+      const text = this.texts[link.contents ? 1 : 0]!
+      const place = text.link_place
+      text.link = link.topic
+      // The click must be on the link. The pointer is, so the whole screen will do
+      data.setInt32(place, 0, true)
+      data.setInt32(place + 4, 0, true)
+      data.setInt32(place + 8, 0x7fffffff, true)
+      data.setInt32(place + 12, 0x7fffffff, true)
+    }
+    if (this.menuOpen) this.pointAtRow(pointed)
+    rules.call('resolve_pointer_target')
+  }
+
+  key(code: number, down: boolean): void {
+    if (this.dropped) return
+    this.rules.call(this.toMenu ? 'menu_key' : 'handle_key', code, Number(down))
+  }
+
+  mouse(button: number, down: boolean): void {
+    if (this.dropped) return
+    const { x, y } = this.pointed.screen
+    if (this.toMenu) this.rules.call('menu_mouse_button', button, Number(down))
+    else this.rules.call('handle_mouse_button', button, Number(down), x, y)
+  }
+
+  private get menuOpen(): boolean {
+    return (this.globals.level_flags_1 & MENU_OPEN) !== 0
+  }
+
+  private pointAtRow({ row: pointed, handle }: Pointed): void {
+    const { menu } = this.globals
+    if (menu !== this.rowsOf) this.readRows(menu)
+    this.globals.menu_pointer_on_row = Number(pointed !== undefined)
+    for (let row = 0; row < this.rows.length; row++) {
+      const { kind, item } = this.rows[row]!
+      if (CLICKABLE.has(kind)) item.pointed = Number(row === pointed)
+      if (kind === SLIDER) item.handle_pointed = Number(row === pointed && handle)
+    }
+  }
+
+  private readRows(menu: number): void {
+    const { row_count: count, rows } = this.menus[menu]!
+    this.rowsOf = menu
+    this.rows = Array.from({ length: count }, (_, i) => {
+      const { kind, item } = this.view('menu_row', rows + ROW * i)
+      return { kind, item: this.view('menu_item', item) }
+    })
+  }
+
+  /**
+   * Press a button of the control panel by its id: the rules read it with the other input. The
+   * press is lost while the input is locked, the menu is open or the panel is hidden. Only a real
+   * click there also asks for help or closes the statistics.
+   */
+  pressButton(id: number): void {
+    this.button = id
+  }
+}

@@ -105,7 +105,7 @@ LAB_004adc52:
     else {
       uVar8 = 0xcb;
 LAB_004ade20:
-      FUN_004ae5b0(uVar8,0,1);
+      prompt_key(uVar8,0,1);
     }
     DAT_005cdb74 = DVar4 + 0x32;
     break;

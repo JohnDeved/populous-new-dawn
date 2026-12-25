@@ -55,50 +55,12 @@ export const shown = {
   add_footprints: event('A person leaves a footprint', 'object'),
 
   // Texts
-  show_status_text: event(
-    'A line at the lower edge of the screen',
-    'text',
-    'frames',
-    'tribe',
-    'kind'
-  ),
-  show_fixed_tooltip: event(
-    'A tooltip at a thing (1 head, 2 building, 3 Shaman) or cell',
-    'kind',
-    'cell',
-    'frames'
-  ),
   lay_out_message_box: event(
     'The message box has a new text: see message_box_text, message_box_mode'
   ),
-  switch_tooltips_on: event('Tooltips are allowed'),
-  switch_tooltips_off: event('Tooltips are forbidden'),
-  toggle_encyclopaedia: event('Open or close the encyclopaedia', 'page'),
   layout_statistics: event('The statistics are open'),
 
   // Control panel
-  init_hud: event('A new level: the panel starts over'),
-  init_level_hud: event('The same for the mouse over it'),
-  show_spells_tab: event('Open the spells tab'),
-  show_buildings_tab: event('Open the buildings tab'),
-  show_followers_tab: event('Open the followers tab'),
-  enable_all_tabs: event('The player may open every tab'),
-  disable_buildings_tab: event('The player may not open the buildings tab'),
-  disable_followers_tab: event('The player may not open the followers tab'),
-  choose_spells_panel: event(
-    'The spells tab shows the spells for shaping land, or the normal ones',
-    'shaping'
-  ),
-  open_panel: event('Open a panel of the control panel', 'panel'),
-  close_panel: event('Close it', 'panel'),
-  close_open_tab: event('Close the panel of the open tab'),
-  start_reward_flight: event('A reward flies to the control panel', 'reward'),
-  start_death_mana_flight: event(
-    'Mana flies between tribes; one of them is the player',
-    'from',
-    'to'
-  ),
-  start_foreign_mana_flight: event('Mana flies between two other tribes', 'from', 'to'),
   start_panel_effect: event(
     'An info panel appears or vanishes',
     'effect',
@@ -111,10 +73,9 @@ export const shown = {
   step_panel_effect: event('One frame of that', 'effect'),
 
   // Screens, saves and films
-  open_menu: event('Show a menu', 'menu'),
-  open_pause_menu: event('Show the menu of the running game'),
-  open_window: event('A screen is open', 'window'),
   open_text_prompt: event('A line to type into', 'kind', 'purpose'),
+  prompt_key: event('A key while that line is open', 'key', 'modifiers', 'down'),
+  stop_demo: event('A key or click ends the demo'),
   start_rolling_demo: event('Start the demo', 'unused0', 'unused1'),
   play_video: event('Play a film', 'file', 'unused1', 'unused2', 'unused3', 'volume'),
   autosave: event('The moment for an automatic save, every turn'),
@@ -127,6 +88,22 @@ export const shown = {
   centre_pointer: event('Put it in the middle'),
   change_screen_mode: event('Another resolution', 'width', 'height', 'bits'),
   exit_program: event('The game cannot go on', 'reason'),
+
+  // Rows of the menu over the game whose work is not part of the rules. They get their item
+  restart_level: event('Start the level again', 'item'),
+  list_games_to_load: event('Menu 3 opens', 'item'),
+  pick_game_to_load: event('A click on a saved game', 'item'),
+  load_picked_game: event('Load', 'item'),
+  list_games_to_save: event('Menu 14 opens', 'item'),
+  pick_place_to_save: event('A click on a place', 'item'),
+  save_picked_game: event('OK', 'item'),
+  cancel_name: event('Cancel', 'item'),
+  show_resolution_row: event('Options open: size of the interface', 'item'),
+  take_resolution_row: event('Another size', 'item'),
+  show_quick_defaults_row: event('Options open: how good the picture is', 'item'),
+  take_quick_defaults_row: event('A better or faster picture', 'item'),
+  show_device_row: event('Options open: graphics card', 'item'),
+  take_device_row: event('Another graphics card', 'item'),
 
   // Told by our own loop
   mission: event('A mission or a saved game stands in memory and is about to run'),
@@ -147,19 +124,20 @@ export type Listener<Name extends EventName> = (
 ) => void
 
 /**
- * Calls without a meaning here: the network, memory of the original's drawing code,
- * and functions that do nothing.
+ * Calls without a meaning here: options that are never shown, the network, memory of the
+ * original's drawing code, and functions that do nothing.
  */
 export const ignored = new Set(
-  `FUN_00413db0 FUN_004142c0 FUN_004143c0 FUN_00414610 FUN_00414810 FUN_00414a20 FUN_00414f20
-  FUN_004154a0 FUN_00415580 FUN_00415610 FUN_00415990 FUN_004162f0 FUN_004164b0 FUN_00416550
-  FUN_00458710 FUN_004a2950 FUN_004ae5b0 FUN_004c3c40 _fclose _fread _fwrite blank_screen
-  clear_modifier_keys clear_panel_effects clear_resolution_related clear_tribe_session
-  copy_palette_to_global d3d_palette_chanage draw_info_panel empty_42b930
-  free_landscape_texture_memory load_al0 load_network_save mldplay_func_1
-  no_file_message refresh_screen_layout reset_global_palettes_4a3200 set_font_polypool_mem_ptr
-  set_global_resource set_global_resources update_palettes_4 update_palettes_5 update_screen_2
-  update_screen_4 write_gamnt_dat_ver`.split(/\s+/)
+  `show_reduced_screen_row show_palette_row show_sky_detail_row show_filtering_row
+  show_smooth_edges_row FUN_00413db0 FUN_004142c0 FUN_004143c0 FUN_00414610 FUN_00414810
+  FUN_00414a20 FUN_00414f20 FUN_004154a0 FUN_00415580 FUN_00415610 FUN_00415990 FUN_004162f0
+  FUN_004164b0 FUN_00416550 FUN_00458710 FUN_004a2950 FUN_004c3c40 _fclose _fread _fwrite
+  blank_screen clear_panel_effects clear_tribe_session copy_palette_to_global
+  d3d_palette_chanage draw_info_panel empty_42b930 free_landscape_texture_memory load_al0
+  load_network_save mldplay_func_1 no_file_message refresh_screen_layout
+  reset_global_palettes_4a3200 set_font_polypool_mem_ptr set_global_resource
+  set_global_resources update_palettes_4 update_palettes_5 update_screen_2 update_screen_4
+  write_gamnt_dat_ver`.split(/\s+/)
 )
 
 type Complain = (error: unknown, name: string) => void
