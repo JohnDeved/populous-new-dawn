@@ -33,13 +33,19 @@ import {
   Vector2,
   Vector4,
 } from 'three/webgpu'
-import { type Banks, EFFECTS } from './banks.ts'
+import { type Banks, EFFECTS, STORE } from './banks.ts'
 import type { Colours } from './colours.ts'
 import { twice } from './twice.ts'
 
-/** Numbers per entry: four corners, the part of the picture, colour, opacity, kind and nothing. */
+/**
+ * Numbers per entry: four corners, the part of the picture, colour, opacity, kind, and whether the
+ * card blends its texels.
+ */
 export const STRIDE = 16
 export const [PLAIN, PICTURE, SHAPE, ALPHA] = [0, 1, 2, 3] as const
+
+/** From the original's middle of a pixel, a whole number, to ours. */
+const SHIFT = 0.45
 
 /** A number of the palette as 0xrrggbb. */
 export function rgb({ pixels }: Colours, number: number): number {
@@ -160,6 +166,39 @@ export class Flat {
     data[at + 12] = colour
     data[at + 13] = opacity
     data[at + 14] = kind
+    data[at + 15] = 0
+    if (this.exact && (width !== widths[number] || height !== heights[number])) this.scale(at)
+  }
+
+  /**
+   * The original draws a picture in another size without its empty border, and from the middle of
+   * the first texel to the middle of the last.
+   */
+  protected scale(at: number): void {
+    const { data } = this
+    const texels = this.banks.store.image.data as Uint8Array
+    const [x, y, u, v] = [data[at]!, data[at + 1]!, data[at + 8]!, data[at + 9]!]
+    const [columns, rows] = [data[at + 10]! - u, data[at + 11]! - v]
+    const [across, down] = [(data[at + 4]! - x) / columns, (data[at + 5]! - y) / rows]
+    let [left, top, right, bottom] = [columns, rows, 0, 0]
+    for (let row = 0; row < rows; row++) {
+      for (let column = 0; column < columns; column++) {
+        if (!texels[2 * ((EFFECTS * STORE + v + row) * STORE + u + column) + 1]) continue
+        left = Math.min(left, column)
+        top = Math.min(top, row)
+        right = Math.max(right, column + 1)
+        bottom = Math.max(bottom, row + 1)
+      }
+    }
+    data[at] = data[at + 6] = x + left * across
+    data[at + 1] = data[at + 3] = y + top * down
+    data[at + 2] = data[at + 4] = x + right * across
+    data[at + 5] = data[at + 7] = y + bottom * down
+    data[at + 8] = u + left + 0.5
+    data[at + 9] = v + top + 0.5
+    data[at + 10] = u + right - 0.5
+    data[at + 11] = v + bottom - 0.5
+    data[at + 15] = 1
   }
 
   private entry(
@@ -224,7 +263,7 @@ export class Flat {
     const { half, from, to, turned, window, exact } = this
     const { store, colours } = this.banks
     const [uv, tint] = [varying(vec2(0)), varying(vec4(0))]
-    const [kind, at] = [varying(float(0)), varying(vec2(0))]
+    const [kind, blends, at] = [varying(float(0)), varying(float(0)), varying(vec2(0))]
     const material = new NodeMaterial()
     material.vertexNode = Fn(() => {
       const [upper, lower] = [
@@ -245,13 +284,14 @@ export class Flat {
       const blue = colour.sub(red.mul(65536)).sub(green.mul(256))
       tint.assign(vec4(vec3(red, green, blue).div(255), 1).mul(opacity))
       kind.assign(look.z)
+      blends.assign(look.w)
       const way = of(upper.xy, upper.zw, lower.xy, lower.zw).sub(from).toVar()
       const across = way.x.mul(turned.x).sub(way.y.mul(turned.y))
       const down = way.x.mul(turned.y).add(way.y.mul(turned.x))
       const place = to.add(vec2(across, down)).toVar()
       // The original's card had pixel centres at whole numbers. A little less, or the edge of a
       // picture goes through the middle of our pixels
-      if (exact) place.addAssign(0.45)
+      if (exact) place.addAssign(SHIFT)
       at.assign(place)
       return vec4(place.x.div(half.x).sub(1), float(1).sub(place.y.div(half.y)), 0, 1)
     })()
@@ -265,12 +305,14 @@ export class Flat {
     }
     material.fragmentNode = Fn(() => {
       const kindOf = floor(kind.add(0.5)).toVar()
+      const scaled = blends.greaterThan(0.5)
       // Sharp at any size: blends only within a pixel of the screen at each edge of a texel. The
       // original's card blended everywhere, but only in pictures that are not in their own size
       const size = fwidth(uv).toVar()
       const seam = floor(uv.add(0.5))
       const sharp = seam.add(uv.sub(seam).div(size.max(0.0001)).clamp(-0.5, 0.5)).sub(0.5)
-      const place = (exact ? floor(uv) : sharp).toVar()
+      const original = select(scaled, uv.sub(size.mul(0.5 - SHIFT)).sub(0.5), floor(uv))
+      const place = (exact ? original : sharp).toVar()
       const corner = floor(place).toVar()
       const part = place.sub(corner)
       const near = (x: number, y: number) => texel(corner.add(vec2(x, y)), kindOf)
@@ -278,7 +320,9 @@ export class Flat {
         mix(near(0, 0), near(1, 0), part.x),
         mix(near(0, 1), near(1, 1), part.x),
         part.y
-      )
+      ).toVar()
+      // It left out what is less than half covered
+      if (exact) sum.mulAssign(select(scaled, step(0.5, sum.a), 1))
       const inside = step(window.xy, at).mul(step(at, window.zw))
       return select(kindOf.equal(PLAIN), vec4(1), sum).mul(tint).mul(inside.x.mul(inside.y))
     })()
