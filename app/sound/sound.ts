@@ -10,8 +10,8 @@ import { LEAVING, Music } from './music.ts'
 const WISHES = ['pointerup', 'mousedown', 'keydown'] as const
 
 const random = (below: number) => Math.floor(Math.random() * below)
-/** `interface_state`: a mission runs. */
-const PLAYING = 2
+/** `interface_state`: a mission runs, star map. The other screens have no ambience. */
+const [PLAYING, STAR_MAP] = [2, 10]
 /** Bit of `level_flags`: the option Sound Quality, with ambience and fades. */
 const GOOD_SOUND = 0x4000000
 
@@ -66,7 +66,11 @@ export function createSound(game: Game, files: Files, picture: Picture): Sound {
       files.load(...packs).catch((error: unknown) => game.complain(error, 'sound'))
     },
     tick() {
-      if (!leaves()) return desk.tick()
+      if (!leaves()) {
+        const screen = game.read('interface_state')
+        if (screen === PLAYING || screen === STAR_MAP) desk.tick()
+        return
+      }
       desk.voices.stopAll(true)
       band.fade()
     },
