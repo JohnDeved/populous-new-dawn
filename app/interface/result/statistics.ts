@@ -137,7 +137,9 @@ export const statistics: Layout = (game, screen) => {
   const write = (words: string, x: number, y: number) => items.push(text(PLAIN, words, x, y))
   const middle = { ...box, x: box.x + Math.trunc((box.width - inside) / 2), width: inside }
   let y = box.y + EDGE + Math.trunc((box.height - height) / 2)
-  items.push(centredText(PLAIN, levelName(game, globals.level_number), middle, y))
+  // The tutorial has no name
+  const name = levelName(game, globals.level_number)
+  if (name) items.push(centredText(PLAIN, name, middle, y))
   y += LINE
   items.push(centredText(PLAIN, `${game.text(PLAYER)} ${player_tribe + 1}.`, middle, y))
   y += LINE
