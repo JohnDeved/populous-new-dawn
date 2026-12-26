@@ -584,6 +584,7 @@ Same rows and places as menu 16: Continue Game 220,159, Load Game 247,189, Save 
 - **Fades in**: everything times `sin(t)`, quarter wave in 512 ms (angle + 1000 / pictures per second per picture, up to 512 of 2048). Starts at 0 whenever menu 16 opens, also on the way back from Options. No fade out.
 - Lists stand on the glass box of 3.3: Load Game 80,159 30 x 12.
 - Sliders: `igmslidr`, bar at 170/255, knob opaque and without the fade. The bar is wider than a texture, so it is halved like the large pictures of HFX. Knob as in chapter 8: picture 2 under the pointer, 1 right and down while it is held.
+- The world keeps the pointer where it was when the menu opened: `pointer_x` stands still and only `menu_pointer_x` moves. Who stands at that place in the grown view is marked, nobody under the menu's pointer is [T].
 - An earlier pause survives. Closing brings back the panel.
 
 **What the options do** (`app/options.ts`). All rows of the pages Game and Sound and the rows Sky, Footsteps and Landscape Detail are the original's: converted C sets the bit or the number, and picture and sound read it. The browser keeps them, and gives them back right after `apply_default_options`, where the original reads `config00.dat`. The default is the original's on a fast computer: fine land and good sound. `node judge/options.ts` changes every row in the running page with the mouse, looks at memory and picture, and loads the page again.
