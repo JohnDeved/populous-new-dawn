@@ -9,7 +9,7 @@ import { menuUnder } from './menus/menus.ts'
 import { placeButtons } from './messages/box.ts'
 import { nameAt, placeInRules } from './messages/messages.ts'
 import { runTooltip } from './messages/tooltip.ts'
-import { elementAt, mapPlace } from './panel/panel.ts'
+import { elementAt as panelAt, mapPlace } from './panel/panel.ts'
 import { inOriginal, isDrawn } from './panel/reward.ts'
 import { forgetOldFiles, readPicturesFrom } from './pictures.ts'
 import { repeatCredits } from './result/credits.ts'
@@ -17,6 +17,14 @@ import { underStarMap } from './star-map/star-map.ts'
 import { stepCursor } from './world/cursor.ts'
 import { measurePanel, pointedEntry, stepPanels } from './world/info-panels.ts'
 import { SystemPointer } from './world/system-pointer.ts'
+import {
+  forgetPages,
+  isBookOpen,
+  isInBook,
+  pointedInBook,
+  scrollBook,
+  stepBook,
+} from './encyclopaedia/encyclopaedia.ts'
 
 /** `draw_mode` */
 const ON_GROUND = 0
@@ -80,6 +88,7 @@ export function createInterface(
   })
 
   function forget() {
+    forgetPages()
     elements.clear()
     names = []
   }
@@ -115,6 +124,17 @@ export function createInterface(
 
   const under = (x: number, y: number) =>
     pointedEntry(game, ({ name }) => elements.get('infoPanels')?.anchor(name), x, y)
+
+  const BOOK = 'encyclopaedia'
+  const elementAt: typeof panelAt = (one, x, y) =>
+    screen && isInBook(one, screen, x, y) ? BOOK : panelAt(one, x, y)
+  /** What the open book makes of the pointer, unless something else lies over it. */
+  function inBook(covered: string | undefined, x: number, y: number) {
+    if (!isBookOpen(game)) return {}
+    // The hand that drags its handle goes on over everything
+    if (covered && covered !== BOOK && !game.globals.help_drag_y) return {}
+    return pointedInBook(game, screen!, x, y)
+  }
 
   const sameScreen = (now: Screen) =>
     screen?.scale === now.scale &&
@@ -153,6 +173,7 @@ export function createInterface(
       if (!inMission()) return
       runTooltip(game)
       stepCursor(game)
+      if (screen) stepBook(game, screen.panel)
       stepPanels(game)
       stepFade(game)
       if (!game.globals.middle_drag) drag = pointer
@@ -181,7 +202,16 @@ export function createInterface(
       if (!inMission()) return elsewhere(x, y)
       if (isOpen(game)) return underGameMenu(game, screen, x, y)
       const covered = nameAt(game, screen, x, y) ?? elementAt(game, x, y)
-      return { ...(covered ? {} : under(x, y)), ...placeInRules(game, screen, x, y) }
+      return {
+        ...(covered ? {} : under(x, y)),
+        ...placeInRules(game, screen, x, y),
+        ...inBook(covered, x, y),
+      }
+    },
+    wheel(by) {
+      if (!screen || !isBookOpen(game)) return false
+      scrollBook(game, screen.panel, by)
+      return true
     },
   }
   picture.over = (card, moment) => made.over(card, moment)
