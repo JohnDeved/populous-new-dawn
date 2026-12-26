@@ -9,7 +9,7 @@ const SHARED = ['app/parts.ts', 'app/screen.ts']
 const TOP = ['app/main.tsx', 'app/parts.ts', 'app/imports.test.ts']
 /** Packages and who may use them. */
 const PACKAGES: Record<string, string[]> = {
-  react: ['app/interface/', 'app/developer/'],
+  react: ['app/windows/', 'app/developer/scenes.tsx'],
   three: ['app/picture/'],
 }
 

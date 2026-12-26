@@ -23,7 +23,7 @@ export interface Place {
   height: number
 }
 
-/** What it needs of the `View` of element.tsx. */
+/** What it needs of the `View` of element.ts. */
 interface Seen {
   game: Game
   moment: { camera: Camera }

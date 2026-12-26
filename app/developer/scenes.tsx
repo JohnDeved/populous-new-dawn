@@ -166,17 +166,13 @@ function Scenes() {
             <iframe
               key={`${name} ${look} ${world}`}
               title="ours"
-              src={`./?scene=${name}&${look}${name.endsWith('-16') ? '&tile=16' : ''}`}
+              src={`./?scene=${name}&${look}${name.endsWith('-16') ? '&tile=16' : ''}${world ? '&world' : ''}`}
               style={{
                 width,
                 height,
                 border: 0,
                 transform: `scale(${zoom})`,
                 transformOrigin: '0 0',
-              }}
-              onLoad={event => {
-                const ours = event.currentTarget.contentDocument?.getElementById('interface')
-                if (ours) ours.hidden = world
               }}
             />
             <img

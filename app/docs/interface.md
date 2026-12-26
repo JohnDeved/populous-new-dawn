@@ -8,6 +8,8 @@ All places are pixels at 640 x 480, `x, y, width x height`, from the top left. "
 
 ## How to write an element
 
+**All that the original shows is painted, and there is one canvas on the page:** the world's. The interface is drawn into the same picture, over the world. React is only for new windows that the original does not have ("New windows" below). It neither holds nor places anything of this page.
+
 An element is a **layout**: a function that reads the game's memory and returns a list of items, from back to front. Nothing else. It keeps no state, knows nothing of the browser, and gives the same list for the same memory. After every tick the list is made again, and only what has changed in it is painted again.
 
 ```ts
@@ -60,17 +62,17 @@ export function messages(layouts: Places<Layout>): void {
 - Read state, tables and texts from the memory: `game.globals`, `game.state`, `game.player`, `game.list`, `game.view`, `game.text`. A table without a name is a constant address with a comment.
 - What the C decides comes from C: `game.rules.call('spell_order', slot)`. A layout must not change the memory.
 - **Order over each other:** `ORDER` in `layouts.ts`. `messageBox.buttons` belongs to `messageBox`; within a group the order of `layouts.add` counts.
-- **What moves smoothly** between two ticks gets a name for each part that moves alone: `{ glide: 'tab 3' }` at all its items. It then has its own canvas, which glides from the place in the last tick to the one in this. Its picture still changes with the ticks. For many small things, and for all that turns, use `flies` instead. The order of the list still counts: items behind the part in the list lie over it.
+- **What moves smoothly** between two ticks gets a name for each part that moves alone: `{ glide: 'tab 3' }` at all its items. It then has its own sheet, which glides from the place in the last tick to the one in this. Its picture still changes with the ticks. For many small things, and for all that turns, use `flies` instead. The order of the list still counts: items behind the part in the list lie over it.
 - **What stands on the world or at the pointer** says so. The places of the item count from there, and it stays there in every picture:
-  - `at: above(object, distance)` goes with an object, also between two turns, on the same way as its picture. Each distance has a canvas of its own.
-  - `at: { name, x, y, height }` is another point of the map. The name must stay the same while the point moves, or the canvas is made anew each time. Two points need two names: a canvas stands where its first item says.
+  - `at: above(object, distance)` goes with an object, also between two turns, on the same way as its picture. Each distance has a sheet of its own.
+  - `at: { name, x, y, height }` is another point of the map. The name must stay the same while the point moves, or the sheet is painted anew each time. Two points need two names: a sheet stands where its first item says.
   - `at: 'pointer'`.
   - `keep: box` holds that box on the screen, and the items go with it, such as a tooltip at the edge.
   - `judge/lists.ts` adds the pointer and the points of the map.
   - `at: 'pointer'`, and `at: 'drag'` for the place where the middle button went down.
 - **Menus before a game** are one element that begins with the wall: `sprite(0, 0, 0, { file: 'febackg0' })`. Then everything is painted with 256 colours as in chapter 8.1. Shadows and glow have `blend: 'shade'`, boxes and slider bars `blend: 'mix'`.
 - Sprites with `blend: 'table'` (sparkles) carry their own opacity; `colour` or `palette` tints them. With `flies` it must be `palette`.
-- Clicks: `Interface.at` names the element at a place. The panel answers with its click places; others add theirs in `interface.tsx`.
+- Clicks: `Interface.at` names the element at a place. The panel answers with its click places; others add theirs in `interface.ts`.
 
 **Checks**
 
@@ -78,15 +80,67 @@ export function messages(layouts: Places<Layout>): void {
 - `python judge/sequence.py .tools/game press` plays a short scene in the original and in our rules, with the same clicks in the same ticks, and compares the panel and the flying rewards after each tick. `SEQUENCES` in it says what there is.
 - `node judge/paint.ts` paints the original's lists with our painter and compares the pixels, glass over `NAME.world.png`. Use it when you change a tool, not for a layout.
 - `node judge/flight.ts` compares what the graphics card draws over the interface with the original's picture. It needs the running page.
+- `node judge/windows.ts` tries new windows in the running page.
 - `node judge/buttons.ts` presses every button of the control panel in the running page with the real mouse, and compares the memory with the same press given straight to the rules.
 - `python judge/texts.py .tools/game` lets the original draw every text of the game as a message box and as a tooltip, and compares.
 - `node tools/page.ts '?scene=box' work/box.png 1500 1920 1080` shows it in the browser. Look at 1.5, 2.25 and 3 times the size too.
 
-**How it gets on the screen.** `paint.ts` paints one pixel per unit, without a browser. `element.tsx` doubles these pixels hard to the next whole scale above ours (3 at 2.25) and lets the browser reduce the canvas to its real size, so all strokes stay even. Every canvas begins and ends at a whole pixel of the display. Neighbours therefore meet without a gap.
+**How it gets on the screen.** Items next to each other that stand still, or glide or hang together, share a **sheet** (`element.ts`). `paint.ts` paints it, one pixel per unit, without a browser. The graphics card keeps all sheets on one texture (`app/picture/sheets.ts`). When a list changes, only the part that looks different is painted and sent again. In every picture each sheet is one rectangle, and all of them are one draw in the same picture as the world. So a moving part costs four numbers, and world and interface can never show different moments.
+
+The shader doubles the pixels of a sheet hard to the next whole scale above ours (3 at 2.25) and then blends them to the real size, so all strokes stay even. Every sheet begins and ends at a whole pixel of the display. Neighbours therefore meet without a gap. A straight line in the shader cuts a panel where land covers it.
+
+**Why with the world, and not on a canvas of its own.** Both were built and measured, against many small canvases that the browser puts together, as it was before (33 scenes at four scales and three pixel ratios; processor times in Chromium at 1920 x 1080, average and worst 1 %, the middle one of three runs, on a busy machine without a graphics card):
+
+| | many small canvases | one 2D canvas, changed areas | with the world |
+| --- | --- | --- | --- |
+| Pixels | at ratio 2 and 3 the browser moved some parts by a pixel | at every ratio as the small canvases at ratio 1 (8 scenes) | the same (33 scenes). 1 of 255 apart by rounding; a few pixels more at the edges of what flies or is cut by land |
+| Same moment as the world | the browser's choice; flights were a copy, one picture late | the browser's choice, the same copy | always |
+| ms per picture, quiet mission | 0.9 / 9.2 | 0.8 / 7.0 | 0.45 / 4.9 |
+| ten info panels, the view turns | 1.1 / 8.9 | 1.5 / 9.8 | 0.8 / 7.1 |
+| a message box opens | 1.0 / 12.7 | 1.2 / 9.5 | 0.5 / 6.4 |
+| all work of the page per picture, ten panels | 9.0 | 10.5 | 5.6 |
+| Pixels blended again in every picture, quiet mission | 0.4 million | 2.1 million, the whole window | 0.4 million |
+
+The last row counts on phones. The speed of real cards has not been measured.
 
 **Large pictures are coarse.** The original halves a picture of HFX whose covered part is wider or higher than 64 and stretches it again, for example the sparkles 1288 to 1293. `pictures.ts` does the same, so layouts need not care.
 
-**What flies** changes in every picture, so the painter has no part in it. `flight.ts` gives it to `Picture.drawOver`, which draws it with the shaders of the world and copies it into a canvas over the window.
+**What flies** changes in every picture, so the painter has no part in it. `flight.ts` gives it to the graphics card, which draws it with the shaders of the world, between the sheets.
+
+**To see the world alone,** put `&world` into the address.
+
+## New windows
+
+A window that the original does not have is a React component in `app/windows/`. It lies over the canvas. Keys and clicks inside of it never reach the game, everything beside it does, and for the game the pointer is outside of the page while it is over a window. An error takes only this window away. React is loaded with the first window, so import the file only when it is wanted:
+
+```tsx
+// app/windows/followers.tsx
+import { useState } from 'react'
+import { useGame } from './place.tsx'
+
+const LOOK = { position: 'absolute', right: 16, top: 16, padding: 12, background: '#000a' } as const
+
+/** How many follow the player. */
+export function Followers() {
+  const [open, setOpen] = useState(true)
+  const all = useGame(game => game.player.people_count)
+  const selected = useGame(game => game.player.selected_count)
+  return (
+    <div style={LOOK}>
+      <button onClick={() => setOpen(!open)}>{all} followers</button>
+      {open && <p>{selected} of them are selected</p>}
+    </div>
+  )
+}
+
+// Where it is wanted, for example in main.tsx
+const { Followers } = await import('./windows/followers.tsx')
+const remove = windows.add('followers', Followers)
+```
+
+- `useGame` reads after every tick, and the component is drawn anew only when what it reads is another number, text, or list or record of them. A window only reads. To change something it calls the game: `game.action(...)`, `game.order(...)`.
+- A mod gets the same through `Api.windows` (`parts.ts`). Code without a build takes React from there: `const { createElement, useGame } = await windows.react()`.
+- `windows` is also in the page's console. `node judge/windows.ts` tries all of this in the running page.
 
 ## 1. The points that decide the look
 

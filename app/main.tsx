@@ -8,15 +8,15 @@ import { createNumbers } from './controls/numbers.ts'
 import { createMissions } from './developer/missions.ts'
 import { createPerformance, showPerformance } from './developer/performance.ts'
 import { createRecorder } from './developer/record.ts'
-import { showScenes } from './developer/scenes.tsx'
 import { SPEED_MISSION, SpeedTest } from './developer/speedtest.ts'
 import { createState } from './developer/state.ts'
 import { createFiles } from './files/files.ts'
-import { createInterface } from './interface/interface.tsx'
+import { createInterface } from './interface/interface.ts'
 import type { Moment, Part } from './parts.ts'
 import { createPicture } from './picture/picture.ts'
 import { screenOf } from './screen.ts'
 import { createSound } from './sound/sound.ts'
+import { createWindows } from './windows/windows.ts'
 
 /** `draw_mode`: the world view. */
 const GLOBE = 2
@@ -27,7 +27,6 @@ const SCREENS: Record<number, string[]> = { 7: ['menu'], 10: ['menu', 'star map'
 
 const address = new URLSearchParams(location.search)
 if (address.has('speedtest')) address.set('mission', String(SPEED_MISSION))
-const root = document.getElementById('interface')!
 
 /** A file next to the page. Only names with a hash stay the same for good. */
 async function fetched(path: string): Promise<Response> {
@@ -84,7 +83,8 @@ async function start() {
       throw new Error('This browser has neither WebGPU nor WebGL 2, or they are switched off')
     }
   )
-  const interfaces = createInterface(game, files, root, picture)
+  const interfaces = createInterface(game, files, picture)
+  if (address.has('world')) delete picture.over
   const camera = new CameraMan(game)
   const test = address.has('speedtest') ? new SpeedTest(game, camera) : undefined
   const controls = test ?? createControls(game, picture, interfaces, camera)
@@ -227,11 +227,12 @@ async function start() {
   }
 
   // For the console, and for the browser runs of the judge
-  Object.assign(globalThis, { game, picture, camera, play, restart })
+  const windows = createWindows(game)
+  Object.assign(globalThis, { game, picture, camera, windows, play, restart })
   if (scene) await show(scene)
   else if (first) await play(first)
   requestAnimationFrame(loop)
 }
 
-if (address.has('viewer')) showScenes()
+if (address.has('viewer')) void import('./developer/scenes.tsx').then(viewer => viewer.showScenes())
 else start().catch(fail)

@@ -1,6 +1,6 @@
 /**
  * Paints a list of items, pixel by pixel like the original's graphics card. One pixel is one
- * unit; element.tsx enlarges the result. It needs no browser, so tests run it too.
+ * unit; the graphics card enlarges the result. It needs no browser, so tests run it too.
  */
 import type { Game } from '../../game/game.ts'
 import { letter } from './fonts.ts'

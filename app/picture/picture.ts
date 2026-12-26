@@ -30,7 +30,7 @@ import { sky } from './sky.ts'
 import { sorted, Sorted } from './sorted.ts'
 import { spells } from './spells.ts'
 import { sprites } from './sprites.ts'
-import { ON_GLOBE, ON_PANEL, type Stage } from './stage.ts'
+import { ON_GLOBE, ON_PANEL, OVER, type Stage } from './stage.ts'
 import { View } from './view.ts'
 
 /**
@@ -162,33 +162,34 @@ export async function createPicture(
       view.look(moment, exact ? matrixOf(game) : undefined)
       ground.part.value = moment.turnPart
       panelModels?.flush()
-      over?.flush(moment)
       const onGlobe = moment.camera.globe > 0
       layers.forEach((layer, i) => {
         if (!onGlobe || EVERYWHERE.includes(LAYERS[i])) layer.draw?.(moment)
       })
       pointer?.look(moment)
-      // The control panel hides the world behind it. Only its round map is drawn there
+      over?.look(moment, picture.over)
+      // The control panel hides the world behind it. Only its round map is drawn there,
+      // together with the interface
       const left = Math.floor(moment.screen.panel * moment.screen.scale)
       renderer.setScissor(left, 0, canvas.width - left, canvas.height)
       renderer.setScissorTest(left > 0)
       camera.layers.set(onGlobe ? ON_GLOBE : 0)
+      if (!left) camera.layers.enable(OVER)
       renderer.render(scene, camera)
       if (left) {
-        renderer.setScissor(0, 0, left, canvas.height)
+        renderer.setScissorTest(false)
         renderer.autoClear = false
         camera.layers.set(ON_PANEL)
+        camera.layers.enable(OVER)
         renderer.render(scene, camera)
         renderer.autoClear = true
       }
-      renderer.setScissorTest(false)
     },
     project: (x, y, height, found) => pointer?.project(x, y, height, found),
     pick: (x, y) => pointer?.pick(x, y) ?? { screen: { x, y } },
     heard: new Look(game, files),
     inside: () => inside,
     drawModel: (...given) => panelModels?.add(...given),
-    drawOver: (...given) => over?.add(...given),
   }
   return picture
 }

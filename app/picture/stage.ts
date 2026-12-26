@@ -48,6 +48,8 @@ export interface Stage {
 export const ON_GLOBE = 1
 /** The round map, the only thing behind the control panel. */
 export const ON_PANEL = 2
+/** The interface and what flies over it, in all views. */
+export const OVER = 4
 
 /** Order of the meshes. All share one depth buffer, see `paint` in view.ts. */
 export const PASS = {
@@ -61,6 +63,6 @@ export const PASS = {
   marks: 4,
   /** Everything half transparent, sorted by the processor. */
   sorted: 5,
-  /** Over all. No depth. */
+  /** Over all. No depth. Behind it come the map, and from 10 more on what is OVER. */
   over: 6,
 }

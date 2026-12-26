@@ -262,7 +262,7 @@ const portrait: ButtonLayout = (button, game) => {
 }
 
 /**
- * The Shaman over it. Her hair and staff reach over the frame. She has a canvas of her own, so the
+ * The Shaman over it. Her hair and staff reach over the frame. She has a sheet of her own, so the
  * frame stands still on screens where a unit is no whole number of pixels.
  */
 export const figure: ButtonLayout = (button, game) => {

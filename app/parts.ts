@@ -99,14 +99,37 @@ export interface Picture extends Part {
     tribe: number,
     scale: number
   ): void
-  /** Calls `draw` with the next picture. `target` lies over the whole window and gets its size. */
-  drawOver(target: HTMLCanvasElement, draw: (card: Card, moment: Moment) => void): void
+  /** Draws over the world in every picture, once `project` knows where all is. The interface sets it. */
+  over?: (card: Card, moment: Moment) => void
   /** For measuring. Another one after the card was lost. */
   inside(): Inside | undefined
 }
 
-/** What the graphics card can draw over the interface, from back to front. Places are units. */
+/** A painted picture. The graphics card keeps it, and asks for what it does not have. */
+export interface Sheet {
+  /** Its size, in units. x and y are where `changed` and `paint` count from. */
+  readonly box: Box
+  /** What looks different since the card has asked for it. */
+  changed?: Box | undefined
+  /** Red, green, blue and opacity of a part, row by row. */
+  paint(part: Box): Uint8ClampedArray<ArrayBuffer>
+}
+
+/** What the graphics card can draw over the world, from back to front. Places are units. */
 export interface Card {
+  /**
+   * A sheet in a box of whole, real pixels of the window. `left` and `right` say how much of its
+   * height is seen at its sides, from above. The line between them is straight.
+   */
+  sheet(
+    sheet: Sheet,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    left?: number,
+    right?: number
+  ): void
   /**
    * A picture of HFX in a box. With `tint`, a number of the palette, its bytes are colour and
    * opacity.
@@ -165,6 +188,8 @@ export interface Heard {
 }
 
 export interface Interface extends Part {
+  /** The work for a picture. The picture calls it, see `Picture.over`. */
+  over(card: Card, moment: Moment): void
   /** Name of the element at this place, in units. */
   at(x: number, y: number): string | undefined
   /**
@@ -202,6 +227,14 @@ export interface Files {
   set(path: string, content: Uint8Array): () => void
 }
 
+/** New windows over the game. What the original has is a `Layout`. */
+export interface Windows {
+  /** Shows a component until the answer is called. An error takes only this window away. */
+  add(name: string, content: React.ComponentType): () => void
+  /** React for those who bring their own code, and `useGame` of app/windows/place.tsx. */
+  react(): Promise<typeof React & { useGame<T>(read: (game: Game) => T): T }>
+}
+
 /** What an element of the interface shows now. It only reads, and gives the same for the same memory. */
 export type Layout = (game: Game, screen: Screen) => Item[]
 /** What a named action does, with the key's or mouse button's state. */
@@ -217,7 +250,8 @@ export interface Api extends Pick<Mod, 'hook' | 'on'> {
   layout: Access<Layout>
   action: Access<Action>
   cue: Access<Cue>
-  react: typeof React
+  /** They go away with the mod. A second React in the page would break the hooks of the first. */
+  windows: Windows
   three: typeof THREE
   tsl: typeof TSL
 }

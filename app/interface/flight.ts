@@ -2,27 +2,15 @@
  * What flies to the control panel. It turns and bends too much for the painter, so the graphics
  * card draws it, anew in every picture and between the places of the last two ticks.
  */
-import type { Game } from '../../game/game.ts'
-import type { Card, Moment } from '../parts.ts'
-import type { View } from './element.tsx'
+import type { Card } from '../parts.ts'
+import type { View } from './element.ts'
 import { between, type Item, type ModelItem, type SpriteItem, turning } from './items.ts'
 import { type DrawTriangle, eachTriangle } from './panel/model.ts'
 
 export class Flight {
-  /** It covers the window. */
-  readonly canvas = document.createElement('canvas')
   private items: readonly Item[] = []
   /** The things of the last tick by their numbers. */
   private readonly before = new Map<number, Item>()
-  private game!: Game
-
-  constructor() {
-    Object.assign(this.canvas.style, {
-      position: 'absolute',
-      inset: '0',
-      width: '100%',
-    })
-  }
 
   show(items: readonly Item[]): void {
     this.before.clear()
@@ -30,18 +18,12 @@ export class Flight {
     this.items = items
   }
 
-  draw({ game, drawOver }: View): void {
-    this.game = game
-    drawOver(this.canvas, this.fly)
-  }
-
-  private readonly fly = (card: Card, { tickPart }: Moment): void => {
+  draw({ game, moment: { tickPart } }: View, card: Card): void {
     const triangle: DrawTriangle = (corners, { tile, opacity }, light) =>
       card.triangle(corners, tile, light, opacity)
     for (const now of this.items) {
       const before = this.before.get(now.flies!) ?? now
-      if (now.kind === 'model')
-        eachTriangle(this.game, before as ModelItem, now, tickPart, triangle)
+      if (now.kind === 'model') eachTriangle(game, before as ModelItem, now, tickPart, triangle)
       else if (now.kind === 'sprite') drawSprite(card, before as SpriteItem, now, tickPart)
     }
   }

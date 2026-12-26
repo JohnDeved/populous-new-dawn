@@ -86,7 +86,7 @@ test('each item is glass of its own', () => {
   ])
 })
 
-test('what lies over a gliding part gets a canvas behind it', () => {
+test('what lies over a gliding part gets a sheet behind it', () => {
   const box = { x: 0, y: 0, width: 1, height: 1 }
   const items = [
     area('red', box),
@@ -102,7 +102,7 @@ test('what lies over a gliding part gets a canvas behind it', () => {
   assert.equal(new Set(parts.map(([key]) => key)).size, 3)
 })
 
-test('a canvas keeps its name while its object walks', () => {
+test('a sheet keeps its name while its object walks', () => {
   const box = { x: 0, y: 0, width: 1, height: 1 }
   const person = { id: 7, y: 0, height: 0, velocity_x: 9, velocity_y: 0, velocity_height: 0 }
   const keys = [100, 109].map(x => {
