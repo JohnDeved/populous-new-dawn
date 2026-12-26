@@ -18,8 +18,9 @@ export class Rhythm {
   private readonly gaps = new Float64Array(EMPTY)
   private left = 0
   private last = 0
-  /** Milliseconds between pictures, when they made it ask the last time. */
-  private heard = 0
+  /** The last answer in milliseconds, and the rhythms of the game that made it ask since then. */
+  private answer = 0
+  private readonly heard: number[] = []
 
   constructor(meter: Meter) {
     this.meter = meter
@@ -27,7 +28,7 @@ export class Rhythm {
 
   ask(): void {
     this.left = MOST
-    this.heard = this.meter.screen = 0
+    this.meter.screen = 0
   }
 
   /** A picture begins. True if it has to stay empty. */
@@ -37,17 +38,24 @@ export class Rhythm {
     this.gaps[this.left % EMPTY] = now - this.last
     this.last = now
     // The first gap is the one before it asked
-    if (MOST - this.left > EMPTY) this.meter.screen = rhythmOf(this.gaps)
-    if (this.meter.screen) this.left = 0
+    const found = MOST - this.left > EMPTY ? rhythmOf(this.gaps) : 0
+    if (!found) return true
+    this.left = 0
+    // On another screen the same rhythm can mean something else, but not the one just heard
+    if (!alike(found, this.answer)) this.heard.splice(0, this.heard.length - 1)
+    this.answer = this.meter.screen = found
     return true
   }
 
-  /** Asks again, once, when the game keeps to another rhythm: the screen may have changed. */
+  /**
+   * Asks again when the game keeps to another rhythm: the screen may have changed. Only once for
+   * each rhythm, or a slow game that goes to and fro would be stopped every time.
+   */
   hear({ steady }: Summary): void {
-    const { screen } = this.meter
-    if (!steady || this.left || alike(steady, screen) || alike(steady, this.heard)) return
+    if (!steady || this.left || alike(steady, this.meter.screen)) return
+    if (this.heard.some(rhythm => alike(steady, rhythm))) return
+    this.heard.push(steady)
     this.ask()
-    this.heard = steady
   }
 }
 

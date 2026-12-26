@@ -108,7 +108,7 @@ test('the rhythm of the screen, also with a clock in whole milliseconds', () => 
   assert.equal(rhythmOf(Float64Array.from({ length: 16 }, (_, i) => 5 * i)), 0)
 })
 
-test('it asks at first, and once when the game keeps to another rhythm', () => {
+test('it asks at first, and once for each other rhythm that the game keeps to', () => {
   let [now, screen, slowest] = [0, 1000 / 120, 0]
   const meter = new Meter(() => now)
   const rhythm = new Rhythm(meter)
@@ -137,4 +137,16 @@ test('it asks at first, and once when the game keeps to another rhythm', () => {
   slowest = 1000 / 30
   assert.deepEqual(run(30), [17, 60])
   assert.ok(meter.summary(meter.recent(10_000), meter.count).missed > 290)
+  slowest = 1000 / 20
+  assert.deepEqual(run(20), [17, 60])
+  for (const rate of [30, 20, 30, 20]) {
+    slowest = 1000 / rate
+    assert.deepEqual(run(20), [0, 60])
+  }
+  // The screen changes to and fro
+  slowest = 0
+  for (const rate of [120, 60, 120, 60]) {
+    screen = 1000 / rate
+    assert.deepEqual(run(20), [17, rate])
+  }
 })
