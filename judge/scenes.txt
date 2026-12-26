@@ -13,6 +13,9 @@ level-list-keys | menu | menu 15; point 600 40; frames 3; key tab; frames 2; key
 multiplayer | menu | menu 4; point 560 300; frames 3 | Multiplayer page without services
 quit-question | menu | menu 1; point 320 204; frames 3 | Quit question, pointer on Yes
 credits | menu | call set_interface_state_2_3 12; frames 100 | Credits, scrolling
+credits-middle | credits | set credits_y -2000; key space; frames 3 | Credits, among the names, faster for a moment after Space
+credits-end | credits | set credits_y -10900; frames 3 | Credits, the last lines
+loading | menu | set level_number 10; call start_single_level; frames 1 | Loading picture between menu and mission
 star-map | menu | call start_campaign; frames 400; point 500 300; frames 2 | Star map of a new campaign, camera has arrived
 star-map-tooltip | star-map | point 41 448; frames 30 | Star map, pointer on the first world, tooltip
 star-map-menu | star-map | key esc; frames 25; point 320 180; frames 3 | Menu over the star map
@@ -86,7 +89,10 @@ save-name | game-menu-save | click 200 173; frames 4; key a; key b; key c; frame
 quick-save-question | m1 | key f9; frames 9 | Question before a quick save
 quick-saved | quick-save-question | key y; frames 6 | Note after a quick save
 won | m1 | set game_state.tribes[0].flags 0x40000; turns 40; until draw_mode 0; frames 50 | Mission won: the camera has arrived. The note at the bottom blinks
+won-blinks | won | turns 6; key space; frames 8 | Result with statistics, its state and the note have blinked away
 won-statistics | won | key space; frames 8 | Result with statistics
+statistics-rewards | m10 | set game_state.statistics[0][10] -1; set game_state.statistics[0][11] -1; set game_state.permanent_spell_rewards 0x1c08; set game_state.permanent_building_rewards 0x2040; set game_state.level_reward_count 8; set game_state.permanent_reward_count 8; set game_state.statistics[0][3] 1234; set game_state.level_clock -8000000; key s; frames 3 | Statistics with more rewards than fit side by side, some not found
+statistics-tutorial | tutorial | bits level_flags_1 0x20; frames 3 | Statistics of the tutorial, which no key opens there
 lost-statistics | m1 | set game_state.tribes[0].flags 0x20000; turns 60; key space; frames 8 | Result of a lost mission
 m10 | | mission 10; set tooltip_delay 2; intro; point 600 100; frames 3 | Mission 10: tribe with several classes, warm sky, objective tab
 tab-tooltip | m10 | point 115 466; frames 8 | Tooltip of a message tab

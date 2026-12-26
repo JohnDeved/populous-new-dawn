@@ -12,6 +12,7 @@ import { runTooltip } from './messages/tooltip.ts'
 import { elementAt, mapPlace } from './panel/panel.ts'
 import { inOriginal, isDrawn } from './panel/reward.ts'
 import { forgetOldFiles, readPicturesFrom } from './pictures.ts'
+import { repeatCredits } from './result/credits.ts'
 import { underStarMap } from './star-map/star-map.ts'
 import { stepCursor } from './world/cursor.ts'
 import { measurePanel, pointedEntry, stepPanels } from './world/info-panels.ts'
@@ -32,6 +33,7 @@ export function createInterface(
   readPicturesFrom(files.read)
   const layouts = allLayouts(game.complain)
   game.answers.lay_out_message_box = () => placeButtons(game)
+  game.answers.draw_credits_text = () => repeatCredits(game, screen)
   /** From back to front. */
   let elements = new Map<string, Element>()
   let names: readonly string[] = []

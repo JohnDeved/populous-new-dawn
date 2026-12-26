@@ -234,7 +234,7 @@ Not in the table: sound quality, screen resolution, landscape detail, gamma, qui
 - Bodies move by 10 x speed degrees per second, flat orbits, times are capped at 1 s per frame. Projection: x = 320 + 400 X/Z, y = 240 - 400 Y/Z. The camera stands on the line from the sun through the chosen body and slides there with growing speed. When the map opens with another body than last time it comes from high above the sun, else it is there at once. If the sun itself is chosen, the camera circles it at 5 degrees per second.
 - The stone panel `plspanel.spr` is 638 x 61 at the bottom. Buttons per level: table 0059dff8, 28 bytes. A level shows only when finished or available. Left and right keys step through available levels, Enter starts, Esc opens menu 21.
 - After Start the camera closes in for 30 **frames** (beginning after 200 ms, but only at the first start since the program runs), then the level loads.
-- Level flags at 0089a365 + level * 0xa4: bit 0 finished, bit 2 available. Entering a fresh map plays `pop3mask.tgq`; winning 24 plays `outro.tgq`; winning 25 goes to the credits.
+- Level flags at 0089a365 + level * 0xa4: bit 0 finished, bit 2 available. Losing a campaign mission plays `pop3mask.tgq`, but leaving one by the menu does not; winning 24 plays `outro.tgq`; winning 25 goes to the credits.
 
 ## Result and credits
 

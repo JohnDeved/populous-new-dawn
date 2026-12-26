@@ -105,6 +105,8 @@ export const shown = {
   show_sky_detail_row: event('Our row: is this the full screen', 'item'),
   take_sky_detail_row: event('Full screen on or off', 'item'),
 
+  draw_credits_text: event('The credits have moved'),
+
   // Told by our own loop
   mission: event('A mission or a saved game stands in memory and is about to run'),
   tick: event('A tick is over, see clock.ts', 'turn'),

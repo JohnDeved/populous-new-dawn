@@ -81,6 +81,7 @@ export function messages(layouts: Places<Layout>): void {
 
 - `node judge/lists.ts box panel` compares the lists of all elements with the original's, in the same memory. `REFERENCE=folder` takes scenes from another folder, for example your own from `judge/picture.py`.
 - `python judge/sequence.py .tools/game press` plays a short scene in the original and in our rules, with the same clicks in the same ticks, and compares the panel and the flying rewards after each tick. `SEQUENCES` in it says what there is.
+- The same script with `victory`, `defeat` and the like plays the end of a mission: the line, the numbers and the way to the next screen. `node judge/end.ts` does it in the running page.
 - `node judge/paint.ts` paints the original's lists with our painter and compares the pixels, glass over `NAME.world.png`. Use it when you change a tool, not for a layout.
 - `node judge/flight.ts` compares what the graphics card draws over the interface with the original's picture. It needs the running page.
 - `node judge/windows.ts` tries new windows in the running page.
@@ -694,14 +695,16 @@ Same rows and places as menu 16: Continue Game 220,159, Load Game 247,189, Save 
 
 **Statistics** 00523fa0, layout 0042b940. Glass 178,56 24 x 23, font f3, text in own colours. [E]
 **After winning or losing the control panel and the tabs disappear** as soon as the statistics open. The view is then 640 wide, and everything here stands 50 further left: glass at 128,56. The places below are those during a mission. [E]
-Lines centred over the inner width: `"09 : Fire in the Mist"` y 69, `"Player 1."` 87, `"Level Status: On Going"` 105. Then left at 195: "Time Taken" 132, 742 "Fights Won" 157, 175, 200, 218, 236, 254, 279, 297, 315, 340 (order 005add30, groups separated by 7). Colons at x 455, numbers centred in the width of `222` at 485: `0` at 504. Time `": 00:00:02"`. Line 18, group gap 7.
-Rewards of the level below: fields 36 x 43 from 195,363, white at 85/255 with a dark outline; found ones their icon, others HFX 1027 (25 x 28), centred; step `36 + 10`, tighter if they do not fit.
-After a decision "Press Space Bar" (250) blinks centred below the glass, `box bottom + 4` = 428 [E], or on the last line if there is no room.
-From turn 11 on key S; any key closes; after a result only Space.
+Lines centred over the inner width: `"09 : Fire in the Mist"` y 69, `"Player 1."` 87, `"Level Status: On Going"` 105. Then left at 195: "Time Taken" 132, 742 "Fights Won" 157, 175, 200, 218, 236, 254, 279, 297, 315, 340 (order 005add30, groups separated by 7). Colons at x 455, numbers centred in the width of `222` at 485: `0` at 504. Time `":  00:00:02"` with two spaces. Line 18, group gap 7.
+Rewards of the level below: fields 36 x 43 from 195,363, white at 85/255 with a dark outline; the icons of the found ones first, spells before buildings, then HFX 1027 (25 x 28) for each that is missing; step `36 + 10`, tighter if they do not fit. Only rewards that stay for good count (`permanent_reward_count`).
+After a decision two things blink: "Press Space Bar" (250) below the glass, `box bottom + 4` = 428, or on the last line if there is no room (00897989), and the word behind "Level Status:", which leaves the rest of the line where it is (0089798b). [E]
+From turn 11 on key S, here I; any key closes; after a result only Space.
 
-**Credits** 004a9380. [E for the look, C for the movement] Background is the "dark" colour f5, `0b0f0b`, not black. The world view has the same one behind its stars; the star map and the loading picture are really black. Headings f9, names f3, all centred on the screen, 30 pixels extra above each heading. Moves up 1 pixel per 16 ms, 4 ms right after Space, restarts at height + 1 when all has gone. Esc or a mouse button ends it.
+**From the result to the next screen** [E, `judge/sequence.py`]. The rules do all of it: `Space` pauses the game, hides the panel and opens the statistics. `Space` again gives the order to start level 54, which stands for "no mission" (`start_campaign_level`). After a single mission that asks for the menus. In the campaign it opens what comes next and asks for the star map, after mission 25 for the credits; after mission 24 it plays the outro first. After a lost campaign mission the film `pop3mask` comes before the star map. The mission stays open and is proposed again; there is no question about a restart, only Restart Level in the menu over the game.
 
-**Loading** 00522c00. [E] Black. `loadlog2.dat` 130 x 161 in the middle: 255,159 at 640 x 480. "Loading..." (text 515) above it, centred, at 279,133 in `838383` and at 280,134 in white, `feft20` shape in one colour. No bar, no percentage.
+**Credits** 004a9380. [E] Background is the "dark" colour f5, `0b0f0b`, not black. The world view has the same one behind its stars; the star map and the loading picture are really black. Headings f9, names f3, all centred on the screen, 30 pixels extra above each heading. Moves up 1 pixel per 16 ms, in a picture after Space, and while it is held, 1 per 4 ms, and begins again at height + 1 when all has gone. A line vanishes as soon as its top is more than 20 pixels above the screen. Esc or a mouse button ends it, in the menus. `draw_credits` in C takes the steps.
+
+**Loading** 00522c00. [E] Black. `loadlog2.dat` 130 x 161 in the middle: 255,159 at 640 x 480. "Loading..." (text 515) above it, centred, at 279,133 in `838383` and at 280,134 in white, `feft20we` shape in one colour. It shows while the files of the next screen come. No bar, no percentage. Before the first menu and before the credits there is only black. The original is also only black between the credits and the menus.
 
 **Films** fill the screen; any key or button skips.
 
@@ -803,7 +806,7 @@ HFX has 1,615 pictures, HSPR 7,953, POINT 162. `pictures.ts` reads them.
 
 **Drawn and measured:** panel with all tabs, hover on tab, spell, follower; box in three modes, hovered buttons, closing; tabs of all 9 kinds, falling and lying; tooltips; info panels of all kinds, also pointed at and pressed; pointers for orders, buildings, spells, blocked and too far, the middle button; box drag; statistics; encyclopaedia; pause, countdown, Call To Arms, flyby line; in-game menu with options and lists; menus 0 to 4, 6, 9 to 21; star map with level 1; loading; 1024 x 768 and 1920 x 1080.
 
-**Only read in code or tables:** credits; the panel of a Stone Head or Vault that rests; charge sparkle; tutorial mark; result line and rewards found; scrolling tooltips; star map tooltip, hover of holes and won levels; question line of quick save; held pictures of most buttons; network screens (left out on purpose).
+**Only read in code or tables:** the panel of a Stone Head or Vault that rests; charge sparkle; tutorial mark; scrolling tooltips; star map tooltip, hover of holes and won levels; question line of quick save; held pictures of most buttons; network screens (left out on purpose).
 
 **For the owner to decide**
 

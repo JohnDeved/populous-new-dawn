@@ -174,7 +174,8 @@ class Pair:
     def __init__(self, game, mission, opening=False):
         self.picture = Picture(game)
         self.picture.answer(FUNCTION['measure_frame_rate'], 0)
-        self.picture.do(f'mission {mission}' + ('' if opening else '; intro'))
+        start = mission if str(mission).startswith('campaign') else f'mission {mission}'
+        self.picture.do(start + ('' if opening else '; intro'))
         self.o = self.picture.o
         self.scratch = self.o.allocate(OBJECT_SIZE)  # a reward without an object behind it
         self.browser = self.browser_half(self.o)

@@ -34,8 +34,9 @@ import { flatCell } from '../app/picture/globe.ts'
 import { View } from '../app/picture/view.ts'
 import { screenOf } from '../app/screen.ts'
 import { readProgram } from '../game/built.ts'
-import { Game } from '../game/game.ts'
+import { CREDITS, Game, PLAYING, STAR_MAP } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
+import { NO_PANEL } from '../game/input.ts'
 import { readGameFile } from './files.ts'
 import { scenesIn } from './scenes.ts'
 
@@ -152,8 +153,10 @@ const areaOf = (points: number[][]) =>
 const SCREEN = { x: 0, y: 0, width: 640, height: 480 }
 /** What lies outside of the screen, bars of no length, and the same solid thing painted twice, cannot be seen. */
 const visible = (item: Plain, i: number, all: Plain[]) => {
-  // The original copies the wall behind the menus without a drawing function
+  // The original copies the wall behind the menus without a drawing function, or fills the screen
   if (item.kind === 'sprite' && item.file.startsWith('febackg')) return false
+  if (item.kind === 'area' && !('opacity' in item) && item.width >= 640 && item.height >= 480)
+    return false
   if (i && !('opacity' in item) && describe(item) === describe(all[i - 1]!)) return false
   if (!overlap(item, SCREEN)) return false
   return item.kind === 'triangles' || item.kind === 'text' || item.width * item.height !== 0
@@ -229,17 +232,26 @@ const { functions, others } = program.description
 const addressOf = (name: string) =>
   functions[name]?.address ?? others[name] ?? (Number(`0x${name}`) || name)
 const elements = new Map([...layouts.stands].map(([by, names]) => [addressOf(by), names]))
+const isOn = ({ globals }: Game, name: string) =>
+  belongsTo(name, globals.interface_state, globals.interface_state_3 === SET_UP)
 /** The element that stands for this on the screen that is on. */
-const elementOf = ({ by }: Drawn, { globals }: Game) =>
-  elements.get(addressOf(by))?.find(name => belongsTo(name, globals.interface_state, false))
+const elementOf = ({ by }: Drawn, game: Game) =>
+  elements.get(addressOf(by))?.find(name => isOn(game, name))
+
+/** After a mission is decided the control panel is gone. */
+const screenIn = ({ globals }: Game) =>
+  screenOf(
+    { width: 640, height: 480, ratio: 1 },
+    globals.session_flags & NO_PANEL ? { panel: 0 } : {}
+  )
 
 /** Compares every element. `theirs` is all that the original drew. */
 export function* compare(game: Game, all: Drawn[], pointer: Pointer) {
   const theirs = all.filter(({ layer }) => layer !== 'world').filter(visible)
-  const screen = screenOf({ width: 640, height: 480, ratio: 1 })
+  const screen = screenIn(game)
   for (const name of layouts.names()) {
     const wanted = theirs.filter(item => elementOf(item, game) === name)
-    const shown = belongsTo(name, game.globals.interface_state, false)
+    const shown = isOn(game, name)
     const ours = (shown ? layouts.get(name)!(game, screen) : [])
       .flatMap(item => plain(game, item))
       .flatMap(item => fromCorner(game, item, pointer, screen))
@@ -300,15 +312,19 @@ function main() {
     for (const item of list.draws)
       if (item.layer !== 'world' && !elementOf(item, game)) seen.add(item.by)
     if (list.pointer && game.globals.info_panel_count) {
-      const screen = screenOf({ width: 640, height: 480, ratio: 1 })
+      const screen = screenIn(game)
       const [found, ours] = pointedOnPanels(game, screen, list.pointer)
       if (found === ours) good++
       else bad++
       if (found !== ours) console.log(`${scene}: pointer on panels\n  - ${found}\n  + ${ours}`)
     }
     // The original moves these while it draws them, so after the memory was written
-    if (game.globals.interface_state === IN_MISSION) game.rules.call('step_reward_flights', 0)
-    if (game.globals.interface_state === STAR_MAP) game.rules.call('draw_star_map')
+    const { interface_state, interface_state_3 } = game.globals
+    if (interface_state_3 !== SET_UP) {
+      if (interface_state === PLAYING) game.rules.call('step_reward_flights', 0)
+      if (interface_state === STAR_MAP) game.rules.call('draw_star_map')
+      if (interface_state === CREDITS) game.rules.call('draw_credits')
+    }
     for (const { name, count, found } of compare(game, list.draws, list.pointer)) {
       if (found.length) bad++
       else if (count) good++
@@ -321,7 +337,7 @@ function main() {
   if (seen.size) console.log(`Nobody draws yet: ${[...seen].toSorted().join(' ')}`)
   process.exitCode = bad ? 1 : 0
 }
-/** `interface_state` */
-const [IN_MISSION, STAR_MAP] = [2, 10]
+/** `interface_state_3` before the first picture of a screen. */
+const SET_UP = 1
 
 if (import.meta.main) main()
