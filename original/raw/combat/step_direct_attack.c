@@ -43,7 +43,7 @@ LAB_0051fdfe:
     else {
       bVar5 = game_state.alliances[(char)bVar1] & '\x01' << (bVar5 & 0x1f);
     }
-    if (((((bVar5 != 0) || (bVar1 == person->tribe)) || (person->tribe == 0xff)) ||
+    if (((((bVar5 != 0) || (bVar1 == person->tribe)) || (person->tribe == -1)) ||
         ((iVar6 = spy_shows_tribe(person,(int)(char)bVar1), iVar6 != 0 ||
          (iVar6 = spy_shows_tribe((T_person *)object,(int)person->tribe), iVar6 != 0)))) ||
        ((person->flags4 & 0x1000) != 0)) goto LAB_0051fdfe;

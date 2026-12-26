@@ -41,7 +41,7 @@ void step_opening_camera(void)
       bVar2 = true;
       local_4 = 0xed001b00;
       if (((DAT_0089bc17 != '\0') && (DAT_0089bbff == 0x1b00)) &&
-         ((DAT_0089bc01 == -0x1300 && (cam_1_angle_related == 0x211)))) {
+         ((DAT_0089bc01 == 0xed00 && (cam_1_angle_related == 0x211)))) {
         bVar2 = false;
       }
       if (bVar2) {

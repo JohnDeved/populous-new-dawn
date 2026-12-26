@@ -352,13 +352,13 @@ void step_vehicle_patrol(T_tribe *param_1,int param_2)
     pcVar1->phase = 9;
     return;
   case 9:
-    if (pcVar1->field_0x23 != -1) {
+    if (pcVar1->field_0x23 != 0xff) {
       stage_order(param_1,3,0,level_header.markers[(char)pcVar1->field_0x23]);
     }
-    if (pcVar1->field_0x24 != -1) {
+    if (pcVar1->field_0x24 != 0xff) {
       stage_order(param_1,3,0,level_header.markers[(char)pcVar1->field_0x24]);
     }
-    if (pcVar1->field_0x25 != -1) {
+    if (pcVar1->field_0x25 != 0xff) {
       stage_order(param_1,3,0,level_header.markers[(char)pcVar1->field_0x25]);
     }
     if (pcVar1->travel != 0xff) {

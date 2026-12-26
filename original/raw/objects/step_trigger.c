@@ -401,7 +401,7 @@ LAB_004fb9db:
         poVar17 = create_object(poVar14->class,poVar14->model,bVar2,(T_position *)&poVar14->x);
         if (poVar17 != (T_object *)0x0) {
           copy_object_template(poVar17,poVar14);
-          if ((object->field_0x71 != '\0') && (object->field_0xa0 != -1)) {
+          if ((object->field_0x71 != '\0') && (object->field_0xa0 != 0xff)) {
             poVar17->tribe = bVar2;
           }
           step_object(poVar17);

@@ -25,7 +25,7 @@ export const shown = {
   ),
   stop_object_sound: event('Stop a cue of an object, or of any object if it is 0', 'cue', 'object'),
   slide_voice: event(
-    'Let the pitch of a voice slide; only after play_sound returned a voice',
+    'Let a voice circle around the listener; only after play_sound returned a voice',
     'voice',
     'keep'
   ),
@@ -40,8 +40,8 @@ export const shown = {
   stop_music: event('Music off'),
   pause_music: event('Music waits'),
   resume_music: event('Music goes on'),
-  stop_all_sounds: event('No sounds any more', 'at_once'),
-  stop_sounds_at_once: event('Silence, music too'),
+  stop_all_sounds: event('No sounds any more', 'fade'),
+  stop_sounds_at_once: event('All sounds that play end without a fade; the music goes on'),
   reset_music_settings: event(
     'Earthquake and Volcano change the music: this and the next three',
     'settings'

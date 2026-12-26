@@ -16,6 +16,7 @@ import { originalPart } from './exact.ts'
 import { Footprints } from './footprints.ts'
 import { globe } from './globe.ts'
 import { Ground } from './ground.ts'
+import { Look } from './heard.ts'
 import { land } from './land.ts'
 import { map } from './map.ts'
 import { models, PanelModels } from './models.ts'
@@ -184,7 +185,7 @@ export async function createPicture(
     },
     project: (x, y, height, found) => pointer?.project(x, y, height, found),
     pick: (x, y) => pointer?.pick(x, y) ?? { screen: { x, y } },
-    heard: { all: 0, sea: 0, low: 0, high: 0, trees: false, shield: false, weak: [] },
+    heard: new Look(game, files),
     inside: () => inside,
     drawModel: (...given) => panelModels?.add(...given),
     drawOver: (...given) => over?.add(...given),

@@ -7,11 +7,14 @@ import type { Pointed } from '../game/input.ts'
 import { createHands } from './hands.ts'
 import type { Drawn } from './lists.ts'
 import type { Watch } from './sequence.ts'
+import { Listener } from './sound.ts'
 
 interface Start {
   parts: { address: number; file: string }[]
   data: [number, number]
   page?: 'new' | 'original'
+  /** The game's folder, for sound.py. */
+  sound?: string
 }
 interface Tick {
   milliseconds: number
@@ -23,6 +26,8 @@ interface Tick {
   turn: boolean
   /** From sequence.py: what the original drew in this tick. Then a second answer says what we miss. */
   draws?: Drawn[]
+  /** For sound.py: the original draws its land in this tick. */
+  look?: boolean
 }
 
 const game = new Game(readProgram(), {
@@ -54,6 +59,7 @@ let start: Start | undefined
 let hands: ReturnType<typeof createHands> | undefined
 let now = 0
 let watch: Watch | undefined
+let listener: Listener | undefined
 for await (const line of createInterface({ input: process.stdin })) {
   try {
     if (!start) {
@@ -64,19 +70,23 @@ for await (const line of createInterface({ input: process.stdin })) {
       game.answers.lay_out_message_box = () => {}
       game.answers.timeGetTime = () => now
       if (start.page) hands = createHands(game, start.page)
+      if (start.sound) listener = new Listener(game, start.sound)
     } else {
-      const { milliseconds, set, calls, point, keys, turn, draws } = JSON.parse(line) as Tick
+      const { milliseconds, set, calls, point, keys, turn, draws, look } = JSON.parse(line) as Tick
       now = milliseconds
+      if (listener) listener.now = now
       for (const [address, hex] of set) game.rules.bytes.set(Buffer.from(hex, 'hex'), address)
       for (const [name, ...given] of calls) game.rules.call(name, ...given)
       if (draws) {
         watch ??= new (await import('./sequence.ts')).Watch(game)
         watch.wanted = { draws, pointer: point.screen }
       }
+      listener?.step(milliseconds, look)
       if (hands) hands.tick(turn, point, keys)
       else play(turn, point, keys)
+      listener?.desk.tick()
     }
-    answer(game.rules.bytes.subarray(...start.data))
+    answer(listener ? Buffer.from(listener.answer()) : game.rules.bytes.subarray(...start.data))
     if (watch) answer(Buffer.from(JSON.stringify(watch.found)))
   } catch (error) {
     answer(Buffer.from(String((error as Error).stack)))
