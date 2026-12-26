@@ -1,0 +1,194 @@
+/**
+ * Packs the files of the original game for the browser.
+ *
+ *     node tools/pack.ts [GAME_FOLDER] [PACK_FOLDER]      default: .tools/game packs
+ *
+ * Each file must have the hash given in files.json. A pack is a few files one after the other,
+ * gzipped. Its name holds a hash of its content, so browsers may keep it for good. index.json
+ * says where each file lies, and which packs a mission needs. The effects and the drones come apart,
+ * one file for each sample such as `sound/effects/46`, so that nobody loads the sounds of another
+ * land, and no pack is too large for a host.
+ */
+import { createHash } from 'node:crypto'
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { join } from 'node:path'
+import { gzipSync } from 'node:zlib'
+import { TABLES } from '../game/boot.ts'
+import { writeImage } from '../game/image.ts'
+import type { PackIndex } from '../app/files/files.ts'
+import wantedFiles from './files.json' with { type: 'json' }
+
+const PROGRAM = 'd3dpoptb.exe'
+const PROGRAM_HASH = '3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f'
+/** Sections of the program that hold tables and texts. */
+const SECTIONS = ['.rdata', '.data']
+/** Two tables between the program's code, and the end of each: for isqrt and calc_angle. */
+const LOOSE_TABLES = [
+  [0x586034, 0x586074],
+  [0x5861b4, 0x5863c0],
+] as const
+
+/** The table of cues in the program: rows, bytes of a row, and where its first sample, their number and their file are. */
+const CUES = { address: 0x5acf60, rows: 229, size: 12, count: 5, bank: 11 }
+/** Packs of ambience by cue: in every land, in the world view, and in the lands g, m and u. The rest is `effects`. */
+const AMBIENCE: Record<string, number[]> = {
+  ambience: [0x1c, 0x1d, 0x1e, 0x1f, 0x20, 0x50],
+  space: [0x21, 0x54],
+  'ambience g': [0xd5],
+  'ambience m': [0xc2],
+  'ambience u': [0xc6, 0xc7, 0xc8, 0xc9, 0xca],
+}
+
+/** The second bank of models. The other one is in `core`. */
+const OWN_MODELS = 6
+
+const hash = (content: Uint8Array) => createHash('sha256').update(content).digest('hex')
+
+type Contents = [name: string, content: Buffer][]
+
+/** The sections of the program: where they are in memory and in the file. */
+function sectionsOf(program: Buffer) {
+  const header = program.readUInt32LE(60)
+  const base = program.readUInt32LE(header + 52)
+  const first = header + 24 + program.readUInt16LE(header + 20)
+  return Array.from({ length: program.readUInt16LE(header + 6) }, (_, i) => {
+    const at = first + 40 * i
+    return {
+      name: program.toString('latin1', at, at + 8).replace(/\0+$/, ''),
+      address: base + program.readUInt32LE(at + 12),
+      size: program.readUInt32LE(at + 16),
+      place: program.readUInt32LE(at + 20),
+    }
+  })
+}
+
+/** A piece of the program's memory. */
+function piece(program: Buffer, start: number, end: number): Buffer {
+  const { address, place } = sectionsOf(program).findLast(section => section.address <= start)!
+  return program.subarray(place + start - address, place + end - address)
+}
+
+/** The tables of the program with their addresses. Nothing of its code. */
+function tables(program: Buffer): Uint8Array {
+  const parts = [
+    ...sectionsOf(program)
+      .filter(({ name }) => SECTIONS.includes(name))
+      .map(({ address, size }) => [address, address + size] as const),
+    ...LOOSE_TABLES,
+  ]
+  const image = parts.map(([start, end]) => ({
+    address: start,
+    content: piece(program, start, end),
+  }))
+  return writeImage({ image, milliseconds: 0 })
+}
+
+/** The pack of each sample of the effects that is not in `effects`. */
+function ambience(program: Buffer): Map<number, string> {
+  const { address, rows, size, count, bank } = CUES
+  const cues = piece(program, address, address + rows * size)
+  const packs = new Map<number, string>()
+  for (const [pack, numbers] of Object.entries(AMBIENCE)) {
+    for (const cue of numbers.map(number => cues.subarray(number * size, (number + 1) * size))) {
+      if (cue[bank]) throw new Error('An ambient sound from another file')
+      for (let i = 0; i < cue[count]!; i++) packs.set(cue.readInt16LE() + i, pack)
+    }
+  }
+  return packs
+}
+
+/** A file of sounds as one file for each sample. */
+function* samples(folder: string, bank: Buffer): Generator<Contents[number]> {
+  // They count from 1. Each has 40 bytes of its own before the sound
+  for (let sample = 1; sample <= bank.readUInt32LE(); sample++) {
+    const at = bank.readUInt32LE(4 * sample)
+    yield [`${folder}/${sample}`, bank.subarray(at, at + 40 + bank.readUInt32LE(at + 4))]
+  }
+}
+
+/** The character of a landscape in its file names. */
+const bank = (number: number) => number.toString(36)
+
+function main(folder = '.tools/game', target = 'packs') {
+  if (!existsSync(folder)) throw new Error(`No game in ${folder}, see judge/get_game.py`)
+  const names = new Map(
+    readdirSync(folder, { recursive: true, encoding: 'utf8' }).map(name => [
+      name.toLowerCase().replaceAll('\\', '/'),
+      name,
+    ])
+  )
+  const read = (name: string, wanted: string) => {
+    const content = readFileSync(join(folder, names.get(name) ?? name))
+    if (hash(content) !== wanted) throw new Error(`${name} is not the file of the original game`)
+    return content
+  }
+
+  const program = read(PROGRAM, PROGRAM_HASH)
+  const packs = new Map<string, Contents>()
+  const add = (pack: string, one: Contents[number]) => {
+    if (!packs.has(pack)) packs.set(pack, [])
+    packs.get(pack)!.push(one)
+  }
+  const ambient = ambience(program)
+  for (const [pack, wanted] of Object.entries<Record<string, string>>(wantedFiles)) {
+    for (const [name, sum] of Object.entries(wanted)) {
+      const content = read(name, sum)
+      if (pack === 'effects') {
+        let sample = 0
+        for (const one of samples('sound/effects', content)) add(ambient.get(++sample) ?? pack, one)
+      } else if (pack === 'drones') {
+        let sample = 0
+        for (const one of samples('sound/drones', content)) add(`drone ${++sample}`, one)
+      } else add(pack, [name, content])
+    }
+  }
+  add('core', [TABLES, Buffer.from(tables(program))])
+
+  mkdirSync(target, { recursive: true })
+  const index: PackIndex = { packs: {}, missions: {}, sounds: {} }
+  for (const [pack, contents] of packs) {
+    const whole = Buffer.concat(contents.map(([, content]) => content))
+    // Some hosts unpack what ends in .gz themselves
+    const file = `${pack.replaceAll(' ', '-')}.${hash(whole).slice(0, 12)}.pack`
+    if (!existsSync(join(target, file))) {
+      // Under its name only when complete: a name that exists is never written again
+      writeFileSync(join(target, 'new'), gzipSync(whole))
+      renameSync(join(target, 'new'), join(target, file))
+    }
+    index.packs[pack] = { file, files: {} }
+    let at = 0
+    for (const [name, { length }] of contents) {
+      index.packs[pack].files[name] = [at, length]
+      at += length
+      const mission = name.match(/levl2(\d+)\.hdr$/)?.[1]
+      if (!mission) continue
+      const header = whole.subarray(at - length, at)
+      const land = bank(header[0x60]!)
+      index.missions[Number(mission)] = [
+        'levels',
+        `land ${land}`,
+        ...(header[0x61] === OWN_MODELS ? [`models ${OWN_MODELS}`] : []),
+      ]
+      index.sounds[Number(mission)] = [
+        'effects',
+        'fights',
+        'ambience',
+        'space',
+        ...(packs.has(`ambience ${land}`) ? [`ambience ${land}`] : []),
+      ]
+    }
+  }
+  writeFileSync(join(target, 'index.json'), JSON.stringify(index))
+  const kept = new Set(['index.json', ...Object.values(index.packs).map(({ file }) => file)])
+  for (const old of readdirSync(target)) if (!kept.has(old)) rmSync(join(target, old))
+}
+
+main(...process.argv.slice(2))

@@ -1,0 +1,313 @@
+/**
+ * From the map to the screen, as the original does it (0046dbe0): turn, bend the flat world
+ * down with the distance, divide by the depth. Once as shader functions, once in numbers.
+ *
+ * Camera units are half a unit of the map across the ground, so a cell is 256 wide. Heights
+ * are the map's own. The camera is at 0, 0, 0 and looks along z.
+ */
+import {
+  clamp,
+  dot,
+  float,
+  floor,
+  max,
+  min,
+  mod,
+  select,
+  uniform,
+  vec2,
+  vec3,
+  vec4,
+} from 'three/tsl'
+import { type Node, Vector2, Vector3 } from 'three/webgpu'
+import type { Moment } from '../parts.ts'
+
+/** From the point the camera looks at back to the eye. */
+export const EYE = 6500
+/** The original multiplies with 2048, `scale` has 16 bits of fraction. */
+const ZOOM = 2048 / 65536
+/** The original's middle: half a unit off, because its card had pixel centres at whole numbers. */
+export const EXACT_SHIFT = 0.5
+const TURN = Math.PI / 1024
+/** The original sorts by depth into buckets of 16 units, 0 in front (0046e930). */
+const [BUCKET, LAST_BUCKET] = [16, 3584]
+/** Added to a depth, so that places behind the camera's point still have a bucket. */
+export const NEAR = 0x7000
+/** Cells from the camera to the farthest thing that is drawn. */
+export const REACH = 45
+/** The buckets of everything between the eye and there. */
+export const FIRST_BUCKET = 1280
+const BUCKETS = 1280
+/**
+ * Within a bucket the original paints cell by cell, row by row, and what came first ends on
+ * top. This is the order in a cell. Models have several steps, see `Models` in banks.ts.
+ */
+export const STEP = { sprite: 0, model: 1, mark: 8, land: 9 }
+const STEPS = 10
+const SIDE = 2 * REACH + 1
+/** Number of a cell, row by row, counted from the camera's cell. */
+export const cellOf = (column: number, row: number): number => (row + REACH) * SIDE + column + REACH
+export const cellNode = (cell: Node<'vec2'>): Node<'float'> => dot(cell.add(REACH), vec2(1, SIDE))
+/**
+ * The card's depth has no room for all cells in each bucket. So here a row counts as this many
+ * columns. That is right for things less than this far apart, and others do not touch.
+ */
+const ROW = 6
+/** Room of a bucket. */
+const PLACES = (SIDE * ROW + SIDE) * STEPS
+/** So each place is a whole number for the card's depth of 24 bits. */
+const DEEPEST = 2 ** 23
+
+/** The bucket of a depth. `bias` is in units of depth. */
+export const bucketOf = (depth: number, bias: number): number =>
+  Math.min(Math.max(Math.floor((depth + NEAR + bias) / BUCKET), 0), LAST_BUCKET)
+
+/** As `View.paint`. */
+export function paintOf(bucket: number, cell: number, step: number): number {
+  const place = (cell - Math.floor(cell / SIDE) * (SIDE - ROW)) * STEPS + step
+  return (Math.min(Math.max(bucket - FIRST_BUCKET, 0), BUCKETS - 1) * PLACES + place) / DEEPEST
+}
+
+/** A place on the screen. Its numbers lie in an array, because each fraction in a field is garbage. */
+export class Found {
+  private readonly numbers = new Float64Array(6)
+  set(x: number, y: number, depth: number, size: number, across = 0, above = 0): void {
+    const { numbers } = this
+    numbers[0] = x
+    numbers[1] = y
+    numbers[2] = depth
+    numbers[3] = size
+    numbers[4] = across
+    numbers[5] = above
+  }
+  get x(): number {
+    return this.numbers[0]!
+  }
+  get y(): number {
+    return this.numbers[1]!
+  }
+  get depth(): number {
+    return this.numbers[2]!
+  }
+  get size(): number {
+    return this.numbers[3]!
+  }
+  /** As the camera sees it: to the right and up, in camera units. */
+  get across(): number {
+    return this.numbers[4]!
+  }
+  get above(): number {
+    return this.numbers[5]!
+  }
+}
+
+export class View {
+  /** Point under the camera, in units of the map. */
+  private readonly camera = uniform(new Vector2())
+  private readonly right = uniform(new Vector3())
+  private readonly up = uniform(new Vector3())
+  private readonly ahead = uniform(new Vector3())
+  private readonly curvature = uniform(0)
+  private readonly zoom = uniform(new Vector2())
+  private readonly middle = uniform(new Vector2())
+  /** The same in units of the screen, for the processor. */
+  private scale = 0
+  private centre = { x: 0, y: 0 }
+  /** Exact pictures halve the camera's place for the land. What that cuts off, for all others. */
+  readonly odd = uniform(new Vector2())
+
+  /** Exact pictures are moved by this. */
+  readonly shift: number
+  private readonly exact: boolean
+
+  constructor(exact: boolean) {
+    this.exact = exact
+    this.shift = exact ? EXACT_SHIFT : 0
+  }
+
+  /** The cell under the camera. The order in a bucket counts from it. */
+  readonly cell = uniform(new Vector2())
+
+  /**
+   * Take over the camera and the size of the screen, once per picture. `matrix` is the original's
+   * own, for exact pictures: it turns the camera in whole numbers, 1 is 16384.
+   */
+  look({ camera, screen }: Moment, matrix?: Int32Array): void {
+    const { exact, shift } = this
+    const { x: shakeX, y: shakeY, angle: shakeAngle } = camera.shake ?? { x: 0, y: 0, angle: 0 }
+    this.camera.value.set(wrap(camera.x + shakeX), wrap(camera.y + shakeY))
+    // It halves the place of the camera first
+    if (exact) {
+      this.odd.value.copy(this.camera.value)
+      this.camera.value.divideScalar(2).floor().multiplyScalar(2)
+      this.odd.value.sub(this.camera.value)
+    }
+    this.cell.value.copy(this.camera.value).divideScalar(512).floor()
+
+    const angle = (camera.angle + shakeAngle) * TURN
+    const pitch = -camera.pitch * TURN
+    const [sin, cos, down, level] = [
+      Math.sin(angle),
+      Math.cos(angle),
+      Math.sin(pitch),
+      Math.cos(pitch),
+    ]
+    this.right.value.set(cos, 0, -sin)
+    this.up.value.set(sin * down, level, cos * down)
+    this.ahead.value.set(sin * level, -down, cos * level)
+    if (matrix) {
+      this.right.value.fromArray(matrix, 0).divideScalar(16384)
+      this.up.value.fromArray(matrix, 3).divideScalar(16384)
+      this.ahead.value.fromArray(matrix, 6).divideScalar(16384)
+    }
+    // Distances count twice, as units of the map
+    this.curvature.value = (camera.curvature * 4) / 2 ** 32
+
+    this.centre.x = (screen.panel + screen.width) / 2 + camera.centreX + shift
+    this.centre.y = screen.height / 2 + camera.centreY + shift
+    this.scale = camera.scale * ZOOM
+    const [halfWidth, halfHeight] = [screen.width / 2, screen.height / 2]
+    this.zoom.value.set(this.scale / halfWidth, this.scale / halfHeight)
+    this.middle.value.set(this.centre.x / halfWidth - 1, 1 - this.centre.y / halfHeight)
+  }
+
+  /** A place on the map, any time around the world, seen from the camera on a flat world. */
+  worldPoint(map: Node<'vec2'>, height: Node<'float'>): Node<'vec3'> {
+    const way = mod(map.sub(this.camera).add(32768), 65536).sub(32768).div(2)
+    return vec3(way.x, height, way.y)
+  }
+
+  /** From worldPoint to what the camera sees: x to the right, y up, z away from it. */
+  bend(point: Node<'vec3'>): Node<'vec3'> {
+    const smooth = vec3(dot(point, this.right), dot(point, this.up), dot(point, this.ahead))
+    // Whole numbers come out of this a little too small now and then
+    const turned = (this.exact ? floor(smooth.add(0.001)) : smooth).toVar()
+    const { x, z } = turned
+    const drop = x.mul(x).add(z.mul(z)).mul(this.curvature)
+    return vec3(x, turned.y.sub(this.exact ? floor(drop) : drop), z)
+  }
+
+  /**
+   * The original paints from back to front and has no depth in its triangles. So the depth of
+   * a whole triangle is one number: its place in that order, 0 in front and 1 behind. It comes
+   * from the depths of its corners, `bias` in units of depth, its cell and its step there.
+   */
+  paint(
+    depths: Node<'vec3'>,
+    bias: Node<'float'>,
+    cell: Node<'float'>,
+    step: Node<'float'> | number
+  ): Node<'float'> {
+    const mean = floor(
+      dot(depths, vec3(1))
+        .add(3 * NEAR)
+        .mul(85 / 256)
+    ).add(bias)
+    const bucket = clamp(floor(mean.div(BUCKET)).sub(FIRST_BUCKET), 0, BUCKETS - 1)
+    const row = floor(cell.add(0.5).div(SIDE))
+    const place = cell
+      .sub(row.mul(SIDE - ROW))
+      .mul(STEPS)
+      .add(step)
+    // Behind the eye: too deep to be drawn
+    const nearest = min(depths.x, depths.y, depths.z)
+    return select(
+      nearest.lessThan(1 - EYE),
+      2,
+      bucket
+        .mul(PLACES)
+        .add(place)
+        .mul(1 / DEEPEST)
+    )
+  }
+
+  /**
+   * Place of a bent point on the screen. It divides by the distance itself: if the card did,
+   * the depths of two triangles at the same place would come out differently.
+   */
+  clip(bent: Node<'vec3'>, paint: Node<'float'>): Node<'vec4'> {
+    const eye = max(bent.z.add(EYE), 1)
+    return vec4(this.middle.add(bent.xy.mul(this.zoom).div(eye)), paint, 1)
+  }
+
+  /**
+   * For perspective inside a triangle a corner multiplies its values with this weight, and a
+   * pixel divides them by it. The original runs light and textures straight across.
+   */
+  weight(bent: Node<'vec3'>): Node<'float'> {
+    return this.exact ? float(1) : float(EYE).div(max(bent.z.add(EYE), 1))
+  }
+
+  /**
+   * The last place found by `locate`: units of the screen, the depth for `bucketOf`, and the size
+   * of a camera unit there.
+   */
+  readonly found = new Found()
+
+  /** Puts a place of the map on the screen, into `found`. False if it is behind the eye. */
+  locate(x: number, y: number, height: number): boolean {
+    // Not as arguments of a large function: fractions would be garbage
+    const { map } = this
+    map[0] = x
+    map[1] = y
+    map[2] = height
+    return this.project()
+  }
+
+  private readonly map = new Float64Array(3)
+
+  private project(): boolean {
+    const { found, exact, map } = this
+    const height = map[2]!
+    const { x: rightX, z: rightZ } = this.right.value
+    const { x: upX, y: upY, z: upZ } = this.up.value
+    const { x: aheadX, y: aheadY, z: aheadZ } = this.ahead.value
+    const wayX = whole(way(map[0]! - this.camera.value.x - this.odd.value.x) / 2, exact)
+    const wayY = whole(way(map[1]! - this.camera.value.y - this.odd.value.y) / 2, exact)
+    const across = whole(wayX * rightX + wayY * rightZ, exact)
+    const depth = whole(wayX * aheadX + height * aheadY + wayY * aheadZ, exact)
+    const drop = whole((across * across + depth * depth) * this.curvature.value, exact)
+    const above = whole(wayX * upX + height * upY + wayY * upZ, exact) - drop
+    if (depth + EYE < 1) return false
+    found.set(
+      this.centre.x + this.enlarged(across, depth),
+      this.centre.y - this.enlarged(above, depth),
+      depth,
+      this.scale / (depth + EYE),
+      across,
+      above
+    )
+    return true
+  }
+
+  /** The place found by `reach`, in units of the map. */
+  readonly reached = { x: 0, y: 0, height: 0 }
+
+  /** The other way around: what stands at this place of the screen in this depth. */
+  reach(x: number, y: number, depth: number): void {
+    const { reached, camera, right, up, ahead } = this
+    const unit = (depth + EYE) / this.scale
+    const across = (x - this.centre.x) * unit
+    const drop = (across * across + depth * depth) * this.curvature.value
+    const above = (this.centre.y - y) * unit + drop
+    const wayX = across * right.value.x + above * up.value.x + depth * ahead.value.x
+    const wayY = across * right.value.z + above * up.value.z + depth * ahead.value.z
+    reached.x = camera.value.x + 2 * wayX
+    reached.y = camera.value.y + 2 * wayY
+    reached.height = above * up.value.y + depth * ahead.value.y
+  }
+
+  /** The original divides once per point, and its places are whole sixteenths of a pixel. */
+  private enlarged(distance: number, depth: number): number {
+    if (!this.exact) return (distance * this.scale) / (depth + EYE)
+    const inverse = Math.trunc(0x8000000 / (depth + EYE))
+    const large = Math.floor((distance * this.scale) / (ZOOM * 4096))
+    return Math.floor((large * inverse) / 65536) / 16
+  }
+}
+
+/** The original counts in whole units. That would tremble when the camera moves slowly. */
+const whole = (value: number, exact: boolean) => (exact ? Math.floor(value) : value)
+const wrap = (place: number) => place - 65536 * Math.floor(place / 65536)
+/** The short way around the world. */
+export const way = (distance: number) => distance - 65536 * Math.floor(distance / 65536 + 0.5)

@@ -1,0 +1,156 @@
+import { flushSync } from 'react-dom'
+import { createRoot } from 'react-dom/client'
+import type { Game } from '../../game/game.ts'
+import type { Places } from '../../game/places.ts'
+import type { Files, Interface, Layout, Moment, Picture, Screen } from '../parts.ts'
+import { Element, type Stage, type View } from './element.tsx'
+import { allLayouts, fromBackToFront } from './layouts.ts'
+import { placeButtons } from './messages/box.ts'
+import { nameAt, placeInRules } from './messages/messages.ts'
+import { runTooltip } from './messages/tooltip.ts'
+import { elementAt, mapPlace } from './panel/panel.ts'
+import { inOriginal, isDrawn } from './panel/reward.ts'
+import { forgetOldFiles, readPicturesFrom } from './pictures.ts'
+import { stepCursor } from './world/cursor.ts'
+import { measurePanel, pointedEntry, stepPanels } from './world/info-panels.ts'
+import { SystemPointer } from './world/system-pointer.ts'
+
+/** `draw_mode` */
+const ON_GROUND = 0
+
+/**
+ * Everything over the world: panel, messages, menus. After each tick every layout says what its
+ * element shows. Only what has changed is painted again.
+ */
+export function createInterface(
+  game: Game,
+  files: Files,
+  root: HTMLElement,
+  picture: Picture
+): Interface & { layouts: Places<Layout> } {
+  readPicturesFrom(files.read)
+  const layouts = allLayouts(game.complain)
+  game.answers.lay_out_message_box = () => placeButtons(game)
+  const page = createRoot(root)
+  const stage: Stage = new Map()
+  let names: string[] = []
+  let pointer: View['pointer']
+  let drag: View['drag']
+  const system = new SystemPointer()
+  let screen: Screen | undefined
+  /** The lists belong to an older tick or to another screen. */
+  let old = true
+  /** The rules have played a turn that is not shown yet. */
+  let early = false
+
+  addEventListener('pointermove', ({ clientX, clientY }) => {
+    if (!screen) return
+    pointer = {
+      x: (clientX * screen.ratio) / screen.scale,
+      y: (clientY * screen.ratio) / screen.scale,
+    }
+  })
+  document.documentElement.addEventListener('pointerleave', () => (pointer = undefined))
+  game.answers.draw_info_panel = (...given) => {
+    const [panel, object, , , , , measures] = given as [number, number, ...number[]]
+    if (measures) measurePanel(game, panel, object)
+  }
+
+  function forget() {
+    for (const element of stage.values()) element.show([])
+  }
+
+  // A reward flies from where it is drawn. If it is not, it begins on the round map
+  game.hooks.add('reward_flight_start_point', {
+    replace(original, place, reward) {
+      const { x, y, height } = game.view('object', reward!)
+      // In the world view a reward has no picture
+      const drawn = game.globals.draw_mode === ON_GROUND && isDrawn(game, x, y)
+      const at = drawn && screen ? picture.project(x, y, height) : undefined
+      const seen =
+        at && at.x > screen!.panel && at.x < screen!.width && at.y > 0 && at.y < screen!.height
+      if (!seen) return original(place!, reward!)
+      const start = inOriginal(screen!, at.x, at.y)
+      game.rules.data.setInt16(place!, start.x, true)
+      game.rules.data.setInt16(place! + 2, start.y, true)
+      return 1
+    },
+    priority: -1,
+  })
+
+  function show(on: Screen) {
+    if (forgetOldFiles()) forget()
+    const wanted = layouts.names()
+    if (wanted.length !== names.length || wanted.some((name, i) => name !== names[i])) {
+      names = wanted
+      const elements = fromBackToFront(names).map(name => (
+        <Element key={name} name={name} stage={stage} />
+      ))
+      flushSync(() => page.render(elements))
+    }
+    for (const name of names) {
+      try {
+        const items = layouts.get(name)!(game, on)
+        stage.get(name)!.show(items, early)
+        if (name === 'pointer') system.show(items)
+      } catch (error) {
+        game.complain(error, name)
+      }
+    }
+    const map = mapPlace(game)
+    if (map) picture.mapAt = map
+    else delete picture.mapAt
+    old = false
+  }
+
+  const under = (x: number, y: number) =>
+    pointedEntry(game, ({ name }) => stage.get('infoPanels')?.anchor(name), x, y)
+
+  const sameScreen = (now: Screen) =>
+    screen?.scale === now.scale &&
+    screen.width === now.width &&
+    screen.height === now.height &&
+    screen.panel === now.panel &&
+    screen.ratio === now.ratio
+
+  return {
+    layouts,
+    mission() {
+      // The colours can be others
+      forget()
+      system.forget()
+      old = true
+      early = false
+    },
+    turn() {
+      early = false
+      for (const element of stage.values()) element.turn()
+    },
+    tick({ turn }) {
+      early ||= turn
+      // Not only once per picture: what glides needs its place in every tick
+      if (screen) show(screen)
+      runTooltip(game)
+      stepCursor(game)
+      stepPanels(game)
+      if (!game.globals.middle_drag) drag = pointer
+    },
+    draw(moment: Moment) {
+      if (old || !sameScreen(moment.screen)) show(moment.screen)
+      ;({ screen } = moment)
+      stage.get('pointer')!.hidden = system.draw(game, screen, pointer)
+      const { project, drawOver } = picture
+      const view: View = { game, screen, moment, project, drawOver, pointer, drag }
+      for (const element of stage.values()) element.draw(view)
+    },
+    at: (x, y) =>
+      (screen && nameAt(game, screen, x, y)) ??
+      elementAt(game, x, y) ??
+      (under(x, y).explains === undefined ? undefined : 'infoPanels'),
+    under(x, y) {
+      if (!screen) return {}
+      const covered = nameAt(game, screen, x, y) ?? elementAt(game, x, y)
+      return { ...(covered ? {} : under(x, y)), ...placeInRules(game, screen, x, y) }
+    },
+  }
+}

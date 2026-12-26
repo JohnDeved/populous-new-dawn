@@ -24,7 +24,7 @@ In short: the land is a grid of cells, each with its own small baked texture. Bu
 | A visible model with flags3 0x200000 creates splashes: effect 7/0x41 at up to 2 points per draw, on water only | 004708d0, 00471c40 | In single player it takes **normal object slots** and so changes later slot numbers (emulated: 3 draws, 3 objects, same random number). In network games and demos it uses the short-lived pool. Set on vehicles in state 5, scenery in state 2 and formation objects (00500a30). |
 | The same with flags3 0x400000: dust 7/0x33 around sinking vaults and rising or sinking stones | same | Always the short-lived pool. |
 | `render_flags` bit 0 = "queued in this frame": cleared for all objects before each draw (004eca90), set by the drawer | 0046ec80 | Part of the object record, but no rule reads it. Leave it out when comparing states. |
-| `recovery_counter` (+0x65), the wobble after a Blast, counts **draws** | 004762b0 | 3 visible draws, then 0. Hidden models do not count. |
+| `recovery_counter` (+0x65), the wobble after a Blast, counts **draws** | 004762b0 | 3 visible draws, then 0. Hidden models do not count. Vehicles use the same byte for steering around obstacles (step_obstacle_steering), so a boat in the picture loses that count. |
 | Lightning branches draw from `cosmetic_random` | 00475350 | Rate depends on frame rate. |
 | Cell light (upper 6 bits of `cell.building`) only covers lights near the local camera | 00401350 | View dependent state. |
 
@@ -116,7 +116,7 @@ Dry land is 32 + the cell's light. So **slopes are not lit by vertices**; shadin
 **Land and water get darker with distance** (0046e930). For camera depth z above -800: `value -= min(((z + 800)^2 >> 16) * 15 * 256 >> 16, 32)` per vertex. At the screen centre (z = 0) nothing is lost, at z = 2400 it is 9, at 5000 it is 30, and from about 5200 (20 cells behind the camera point) plain land is black. The start and the 15 are options (0089ce45, 0089ce41) with these defaults; nothing but debug keys changes them.
 
 ### Land tiles
-Every cell has its own texture, built from tables of the landscape bank: 16x16, or 32x32 with high detail (level_flags_2 bit 31, off by default). This is the 32x32 case; 16x16 reads every second DISP value. For each pixel, bilinear between the 4 corners:
+Every cell has its own texture, built from tables of the landscape bank: 16x16, or 32x32 with high detail (level_flags_2 bit 31). The table of options says off, but the first start applies "Quick Defaults" (004c54e0) and turns it on when the computer is fast. This is the 32x32 case; 16x16 reads every second DISP value. For each pixel, bilinear between the 4 corners:
 
 ```
 dark  = clamp(cell.darkness + ((DISP[down one row, right one pixel] - DISP[here]) >> 2), 0, 255)
@@ -139,7 +139,9 @@ pixel = CLIFF[(cliff >> 2) * 128 + BIGF[row * 256 + dark]]
 - Lava has no picture of its own: it is the cell's cliff byte. The code for an extra lava layer (`alavaa.dat`, cell flag 0x40000) ends in an empty function (00472d80).
 
 ### Overlays (00474ba0)
-Building plans and marked cells are land triangles drawn again with a tile from the model atlas. The tile depends on which of the 8 neighbours have the same mark: 7 alone, 3 end, 2 strip, 6 corner, 5 one open side, 0, 1, 4 inner corners, 15 filled; plus 48. Mark 0x100 (invalid) is tinted 0xffff2020. Mark 0x400 shows only for its owner. Tile 242 is the entrance arrow.
+Building plans and marked cells are land triangles drawn again with a tile from the model atlas. The tile depends on which of the 8 neighbours have the same mark: 7 alone, 3 end, 2 strip, 6 corner, 5 one open side, 0, 1, 4 inner corners, 15 filled; plus 48. Mark 0x100 (invalid) is tinted 0xffff2020. Mark 0x400 shows only for its owner. Tile 242 is the entrance arrow, turned with the building.
+
+Over marks 0x80, 0x100 and 0x800, but not over plans, and over the selection box stands a beam of light (00474870): 16 triangles with tile 9 in a fan, from half a picture above the middle of the view toward the marked corners farthest left and right. Only cells with at least one queued triangle count. The corners of the box are cut to the screen (00424d30). It ends a third of the way before them. Light 12 outside, 32 in the middle, -192 of depth. The box itself (00422fc0) is tile 15 on the ground, -352 of depth and 13 buckets nearer over water, with strips of tile 23 along its sides and 31 at its corners, 8 pixels wide.
 
 ## 6. Models
 Files `objects/objs0-N.dat` (54 bytes each), `facs0-N.dat` (60), `pnts0-N.dat` (6: i16 x, y, z), `morph0-N.dat`. The bank comes from level header byte 97; **bank 0 loads bank 2**. Missions 3, 5, 16 and 22 use bank 6. Point and face indices in the file count from 1.
@@ -198,6 +200,8 @@ Element flags: bit 0 mirror, bit 2 draw as alpha sprite (only the standing shado
 Mirrored: `x = -(x + width)` per element. In flight the shadow is HFX 22 on the ground under the person, 2 pixels below the anchor.
 **Size on screen (00476090).** In the normal view sprites have a **fixed pixel size** at every distance. The Shaman is drawn at 280/256. In close and globe-transition views sprites scale with `camera_scale / reference`, and from bucket 0x700 on they shrink to 1/8 at the far end. Each layer offset and size is scaled and rounded alone, then limited to 256 pixels.
 
+**Pictures in another size (004f98a0).** Only the part without the empty border is drawn, at its scaled place, from the middle of its first texel to the middle of its last, blended. What is less than half covered is left out. The icons at the edge of the globe follow this to 0.2 of 255 where nothing covers them [emulated, mission 24].
+
 Extras in this order: health bar (00525450; only own people below full health, only if switched on; a frame of 6 x 26 pixels, inside it a fill 4 wide and 24 * health / max high), body, shimmer HFX 1489-1498 (flags3 0x1000), Magical Shield (flags3 0x8000, three pieces from table 0059d9d8), Bloodlust HFX 1478-1487 (0x80000), Hypnotise HFX 1553-1563 (flags4 0x4000), selection arrow HFX 53 (+0x7a bit 0x80), group digits. Shield and Bloodlust blink for the last 16 counts. A new Spy disguise flickers between both tribes with `turn & 2`.
 
 ### Draw types
@@ -223,29 +227,43 @@ Sprites and finished models blend x, y, height; models also their angle (+0x28 i
 
 ### Special effects
 - Halo (00475a70): 85 sprites HFX 1466-1477 around the Shaman at spell range, 24 angle units apart (the last gap is 32), start angle +8 per frame, each with shadow HFX 70.
-- Lightning: strip of alpha 200 and half-width 4 px, then random branches in steps of 12 px down. The 32x32 blue texture is computed (004b7de0).
+- Lightning: strip of alpha 200 and half-width 4 px, then random branches of half-width 2 px in steps of 12 px down. The 32x32 blue texture is computed (004b7de0), and a strip uses its middle row from 0.2 to 0.8.
+- Insects: a triangle of 7 x 7 px, 5 px left of and 10 px above the place, with `insect.png` in the palette colour at +0x8a. The other five stand beside the object at the offsets from +0x76.
+- Debris: its light comes from the normal **in camera space**, because the points are projected first. The second half of a square is darkened with the distance twice, if the first half was in the picture.
+- Tornado parts (kind 17), insects, debris, bolts and models with light from below are drawn at `position`, not at `position - velocity`.
 - Swamp (0046f290): 9 bubbles at the cell centres of the 3 x 3 block, 32 below the ground, alpha sprites, HFX 1574 + (frame counter + i) % 10. Cells in the order (-1,1) (0,1) (1,1) (1,0) (1,-1) (0,-1) (-1,-1) (-1,0) (0,0). 5 plants on the ground, HFX 537 + (object id + i * variant) % 12, at offsets from 0059d980 (i16 pairs, 4 variants, +0x72). **Plants do not move.** Nothing on sea or where the cliff byte is 128 or more.
 - Reward picture: a Vault shows it all the time, at its socket 1. At any other site it appears only when the trigger fires, 800 above the ground. It is one still HFX icon: spells 1057 to 1073, mana 1056, buildings from their table (+0x0a). The flight starts 6 turns after the trigger (automatic rewards, which is all of them in the campaign). Under it, 80 lower, a second object as glow: draw type 43, HFX 1417 to 1430, one picture per frame, alpha, sorted just behind it, with a terrain light.
-- Reward flight to the control panel, at most 20 fps, starting at the icon's last screen position, or in the middle of the view if that is outside (00481900). Spell (00484320): 13 frames to the middle, growing from 0x34 to 0x100 / 256 and turning, a short stop, then to its button, each frame 1.5 times faster, at most 80 pixels. Building (004839f0): the model breaks into its faces and drifts to the middle (18 frames), hangs in pieces (22), joins (30), turns whole for 12, then sheds up to 4 faces per frame, each flying 10 frames to the button. The button pulses with HFX 1288 to 1293.
+- Reward flight to the control panel, at most 20 fps, starting at the icon's last screen position, or in the middle of the round map if that is outside (00481900). Spell (00484320): 13 frames to the middle, growing from 0x34 to 0x100 / 256 and turning, a short stop, then to its button, each frame 1.5 times faster, at most 80 pixels. Building (004839f0): the model breaks into its faces and drifts to the middle (18 frames), hangs in pieces (22), joins (30), turns whole for 12, then sheds up to 4 faces per frame, each flying 10 frames to the button. The button pulses with HFX 1288 to 1293.
 
 ## 8. Light
 - Sun (00401040): direction (147, 147, 147), ambient 28, strength 15. Model shade = `28 + (15 * max(0, dot) >> 16)`. Tables of 1024 at 0089bc8e and 0089c08e. The second one lights from below. An optional rotating sun (level_flags_2 bit 11, off) moves one step per 8 turns.
 - Local lights (level_flags_2 bit 12, on by default): 50 slots of 0x3d bytes in the game state, within 20.5 cells of the camera. Each lights 7x7 corners by `strength * ((0x24c000 - distance²) * 31 / 0xc4000) * 3 / 128 + flicker` (distance in 3D, about 3 cells at most), clamps the sum to 31, stores what it added and subtracts it first next time. Flicker takes its numbers from a **copy** of `game_state.random`, one step per light, so it does not disturb the simulation.
 
 ## 9. Sky
-Ground view: backdrop `data/d3d/dsky0-Xb.png` (128x128) stretched from the top to the horizon row, then cloud layers X1 and X2 (512x512), if level_flags_2 bit 15 is on. All stay behind land because they are queued first. The clear colour behind them is palette index 120.
+Ground view: backdrop `data/d3d/dsky0-Xb.png` (128x128) shrunk to 16x16 while loading and stretched, filtered, from the top to the horizon row, then cloud layers X1 and X2 (512x512), if level_flags_2 bit 15 is on. All stay behind land because they are queued first. The clear colour behind them is palette index 120.
 - 31 screen points in 640x192, scaled to the horizon height. UV come from `skylens.dat`: 52 rows of 81 (i16 x, y), 26 used. Layer 1 has grid scale 256, layer 2 has 192. UV unit = 1 / 2^25.
 - The sky turns **half** as far as the camera. It moves with the camera and drifts by 17 and 9 units per 512 of the sky clock (milliseconds * 64).
 - Without the backdrop file the type is 1: one opaque layer from `sky0-X.dat` (512x512 indexed), averaged 4x4. Mission 18 (bank g) does this.
 - When a tribe dies the sky flashes in its colour with alpha 48, 72, 96, 72.
 
 ## 10. Globe view
-Not a sphere: a disc of the wrapped map. Radius 40 cells, screen radius 40 % of the height. For offsets in cells: `screen = 80 * radius * d / (dx^2 + dy^2 + 1600)`. Tiles are the 8x8 land tiles in one 1024x1024 atlas. The transition takes 6 steps, or half the zoom frames (section 2) if that is more after a click on the globe; its flat end has 21 pixels per cell going out and 18 coming back. Before it, the ground view moves to preset 4 and turns north. 1000 stars come from seed 123456789 in 16 depth layers. Buildings, vehicles and stone heads are icons, not models. People outside buildings, trees, wood, reincarnation stones and fights are markers. Of the effects only the blast ring (2), smoke and fire trails (3, 4, 10) and insects (27) are shown, together with info panels. Circles show the view of own Towers (and the range of a Preacher or Firewarrior in one), 2 cells around enemy Towers, and the range of the spell in hand.
+Not a sphere: a disc of the wrapped map, north up. Radius 40 cells, screen radius 40 % of the height. For offsets in cells: `screen = 80 * radius * d / (dx^2 + dy^2 + 1600)`, rounded to whole pixels. Beyond 40 cells it folds back inside, so parts that turn their back are left out.
+
+- **Way there:** the ground view moves to preset 4 and turns north. Then the disc is blended with the flat map in 6 steps, or half the zoom frames (section 2) if that is more after a click on the globe. Flat it has 21 pixels per cell going out and 18 coming back. The blend counts in 1/256 and rounds down.
+- **Land:** the 8x8 land tiles in one 1024x1024 atlas, a texture for each 4x4 cells. The mesh (0042ea10) has squares of 4 cells, cut in two by diagonals that alternate. A triangle is halved at its longest side where the middle of that is marked, down to sides of 2 cells: at 80 points on the edge, and in 10 x 10 cells around a point 10 cells right of and below the camera. A marked point marks those that its triangles need (00462ea0). Light: `app/docs/picture.md`, chapter 8. Each corner of the mesh has it, by its place on the screen.
+- **Stars:** 1000 from seed 123456789 in 16 depth layers, one pixel each. None lie in the middle. The nearer a layer, the faster it moves with the map.
+- **Ranges:** circles show the view of own Towers (and the range of a Preacher or Firewarrior in one), 2 cells around enemy Towers, and the range of the spell in hand or under the pointer, which pulses.
+- **Cells** under buildings, plans and a building in hand are tinted in the colour of the tribe. Corners beyond the edge should lie on it, but they come out upside down (0042dd50), so most cells at the edge fold over and are left out.
+- **Which cells:** those whose corner is on the globe, but asked half a cell further on each axis where the camera is in the second half of its cell (0041d730). That decides about tints, building pictures and what stands there.
+- **Pictures:** buildings, vehicles and Stone Heads are HFX icons, not models. Huts show how many people are inside, only for the player; Towers who stands on them. Beyond 0.7 radii they shrink, to half their size at the edge. That counts from their upper left corner.
+- **Marks:** people outside buildings, creatures, trees, wood, reincarnation stones and fights. The shape says what somebody is: Brave, Shaman and wild people a disk, Warrior a diamond, Preacher a cross, Spy a triangle, Firewarrior a square. Enemy Spies look like Braves of the tribe they copy. Of the effects only the blast ring (2), smoke and fire trails (3, 4, 10) and insects (27) are shown, together with info panels.
+- **Order:** ranges, then cell by cell the tints, then the pictures in allocation order, then the marks by kind: stones, trees, creatures, people, insects, blasts, trails, info panels, fights. Of one kind the first cell is on top.
+- **Who shows** (004f1280): enemies not on cells nobody has seen, not where a Spy of theirs stands on a Tower, and not in a vehicle with a Spy.
 
 ## 11. Minimap
-- Land (004206e0): one pixel = `BIGF[(height + 120) * 256 + 64]`; with cliff `BIGF[min(height + 140, 1151) * 256 + cell.darkness]`. Unseen cells black. No detail, no shadow.
-- The picture is scrolled so the camera cell is in the middle, then the quad is rotated with the camera. It shows 5/6 of the map width.
-- Markers (004202d0) in allocation order: people 2x2 (wild 1x1), Shaman ring, buildings, class 6 model 2 (black dot), class 10 model 8 (HFX 59, blinks with `order_turn & 4`). They sit 3 cells off in y (+0x86 instead of +0x80). **Bug:** a building uses the dot size of the object before it, and the first one an uninitialised value.
+- A picture of 100 x 96 pixels at 640 x 480 for the whole map, so some of the 128 cells are left out. Land (004206e0) has one colour per cell: `BIGF[(height + 120) * 256 + 64]`; with cliff `BIGF[min(height + 140, 1151) * 256 + cell.darkness]`. Unseen cells have the dark colour. No detail, no shadow. It is painted before the globe takes its step, so there it is one picture behind.
+- The picture is scrolled in whole pixels so the camera cell is in the middle, then the quad is rotated with the camera and shows 5/6 of the map width, without filtering.
+- Markers (004202d0) in allocation order: people 2x2 (wild 1x1), Shaman ring, buildings 2x2, gifts (class 6 model 2, a black dot), fights (class 10 model 8, HFX 59, blinks with `order_turn & 4`). They are placed 3 cells off in y (+0x86 instead of +0x80). As dots are 2 pixels high and the land is cut to whole cells, they still look about right. **Bug:** a building uses the dot size of the object before it. Before the first object the size is an uninitialised value; in all 208 pictures compared that was 1.
 - By default (level_flags_2 bit 8 for people, bit 9 for buildings) enemies show only in cells the player owns (cell +0xf) or that have bit 4 + player in cell +0xb (004f1370). Wild people always show.
 - Tribe colours: 005a89c8, 5 palette indices per tribe. Column 0 text and flash, 1 people, 2 buildings, 3 AL colour.
 

@@ -257,6 +257,6 @@ The columns below give the **first sprite**, not the animation number. The five 
 - **The camera is an input.** States 2, 14 and 27 turn people toward the camera of their own tribe, state 35 and a new Angel use the local player's camera. The heading is part of the saved state.
 - **Tutorial** (0x89c665 & 0x4000000, level 79): Blue Braves have double life, conversion always succeeds at the first try after the full 200 turns, blocked routes do not hurt, nobody returns as a wild person, converted people do not walk home.
 
-## Can be left out
+## Not used by the finished game
 
-Class 3 "creatures" (0x445940 to 0x448d10): no code creates one and none of the 25 missions contains one. One function between them is needed: effects also use `put_object_on_ground` (0x445c20).
+Class 3 "creatures" (0x445940 to 0x448d10): no code creates one and none of the 25 missions contains one. What they do: [unused](unused.md#animals). One function between them is needed: effects also use `put_object_on_ground` (0x445c20).

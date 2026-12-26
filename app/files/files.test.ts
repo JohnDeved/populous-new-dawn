@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { gzipSync } from 'node:zlib'
+import { createFiles, type PackIndex } from './files.ts'
+
+const text = (content: Uint8Array | undefined) => content && new TextDecoder().decode(content)
+const bytes = (content: string) => new TextEncoder().encode(content)
+
+const index: PackIndex = {
+  packs: {
+    core: { file: 'core.1.pack', files: { 'data/a.dat': [0, 2], 'data/b.dat': [2, 3] } },
+    'land c': { file: 'land-c.2.pack', files: { 'data/c.dat': [0, 1] } },
+  },
+  missions: { 5: ['core', 'land c'] },
+  sounds: { 5: ['core'] },
+}
+const folder: Record<string, Uint8Array<ArrayBuffer>> = {
+  'index.json': bytes(JSON.stringify(index)),
+  'core.1.pack': new Uint8Array(gzipSync('aabbb')),
+  'land-c.2.pack': new Uint8Array(gzipSync('c')),
+}
+
+test('packs are fetched once, a mission brings its packs, and what failed is tried again', async () => {
+  const asked: string[] = []
+  let broken = 'index.json'
+  const files = createFiles(async name => {
+    asked.push(name)
+    if (name === broken) throw new Error('offline')
+    return new Response(folder[name]!)
+  })
+  await assert.rejects(files.load('core'), /offline/)
+  broken = 'land-c.2.pack'
+  assert.equal(files.read('data/a.dat'), undefined)
+  await Promise.all([files.load('core'), files.load('core')])
+  assert.equal(text(files.read('data/b.dat')), 'bbb')
+  await assert.rejects(files.load('mission 5'), /offline/)
+  broken = ''
+  await files.load('mission 5')
+  assert.equal(text(files.read('data/c.dat')), 'c')
+  assert.deepEqual(asked, [
+    'index.json',
+    'index.json',
+    'core.1.pack',
+    'land-c.2.pack',
+    'land-c.2.pack',
+  ])
+  await files.load('sounds 5')
+  assert.equal(asked.length, 5)
+  await assert.rejects(files.load('mission 7'), /no pack mission 7/)
+})
+
+test('the file of a mod comes first, also if its pack loads later', async () => {
+  const files = createFiles(async name => new Response(folder[name]!))
+  const undo = files.set('data/a.dat', bytes('mod'))
+  await files.load('core')
+  assert.equal(text(files.read('data/a.dat')), 'mod')
+  undo()
+  assert.equal(text(files.read('data/a.dat')), 'aa')
+})

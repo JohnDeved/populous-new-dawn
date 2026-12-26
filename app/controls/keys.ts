@@ -1,0 +1,177 @@
+import type { Game } from '../../game/game.ts'
+
+/** The scan codes from 1 on, by the browser's names for the places of the keys. */
+const PLACES =
+  `Escape Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Digit0 Minus Equal
+  Backspace Tab KeyQ KeyW KeyE KeyR KeyT KeyY KeyU KeyI KeyO KeyP BracketLeft BracketRight Enter
+  ControlLeft KeyA KeyS KeyD KeyF KeyG KeyH KeyJ KeyK KeyL Semicolon Quote Backquote ShiftLeft
+  Backslash KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma Period Slash ShiftRight NumpadMultiply AltLeft
+  Space CapsLock F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 NumLock ScrollLock Numpad7 Numpad8 Numpad9
+  NumpadSubtract Numpad4 Numpad5 Numpad6 NumpadAdd Numpad1 Numpad2 Numpad3 Numpad0`.split(/\s+/)
+
+const codes = new Map(PLACES.map((place, i) => [place, i + 1]))
+for (const [place, code] of Object.entries({
+  NumpadEnter: 0x9c,
+  ControlRight: 0x9d,
+  AltRight: 0xb8,
+  Home: 0xc7,
+  ArrowUp: 0xc8,
+  PageUp: 0xc9,
+  ArrowLeft: 0xcb,
+  ArrowRight: 0xcd,
+  End: 0xcf,
+  ArrowDown: 0xd0,
+  PageDown: 0xd1,
+  Insert: 0xd2,
+  Delete: 0xd3,
+  // Command is the Ctrl of a Mac
+  MetaLeft: 0x1d,
+  MetaRight: 0x9d,
+  // Every layout has + and - here. The original knows them only in the row of the digits
+  NumpadAdd: 0x0d,
+  NumpadSubtract: 0x0c,
+})) {
+  codes.set(place, code)
+}
+// Tab opens the cheats, and these belong to the browser
+for (const place of ['Tab', 'F5']) codes.delete(place)
+
+const codeOf = (place: string) => codes.get(place)!
+/** Flies to the first selected person. The original has nothing on it. */
+export const FIND = codeOf('KeyF')
+
+/**
+ * Keys that move the camera besides the arrows, by their place: forward, left, back, right, and
+ * turning. For the rules they are the keypad, which Ctrl and the option Rotation never swap.
+ */
+const MOVING = new Map([
+  ['KeyW', codeOf('Numpad8')],
+  ['KeyA', codeOf('Numpad4')],
+  ['KeyS', codeOf('Numpad2')],
+  ['KeyD', codeOf('Numpad6')],
+  ['KeyQ', codeOf('Numpad7')],
+  ['KeyE', codeOf('Numpad9')],
+])
+/** New letters for what the original has on such a key: statistics and scatter. */
+const LETTERS = new Map([
+  ['i', 's'],
+  ['r', 'd'],
+])
+/** What the key of + types with Shift, by its place, where that is not + or =. */
+const SHIFTED_PLUS = new Set(['BracketRight*', 'BracketLeft*', 'Minus?'])
+
+/** Keys that mean something together with Ctrl or Alt. The browser may use all others itself. */
+const WITH_CTRL = new Set(
+  `Escape Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Enter ControlLeft ControlRight ShiftLeft
+   ShiftRight AltLeft AltRight ArrowUp ArrowDown ArrowLeft ArrowRight Delete PageDown Numpad2 Numpad4
+   Numpad6 Numpad7 Numpad8 Numpad9`
+    .split(/\s+/)
+    .map(codeOf)
+)
+
+/** `events` of a row of the key table: the key goes by its letter. `gate`: only with cheats. */
+const [BY_LETTER, CHEAT] = [0x10, 2]
+/** `pointer_tool` while a text is typed. */
+const TYPES = 4
+/** Where the browser keeps the player's wish. If it refuses, the wish lasts until the page closes. */
+const SETTING = 'original keys'
+/** `interface_state_3` while a mission runs. */
+const RUNNING = 3
+
+/** Which key of the original a key of the browser is, and which are down. */
+export class Keys {
+  private readonly game: Game
+  /** Scan codes by the place of the key. */
+  private readonly down = new Map<string, number>()
+  /** Small letters that do something. */
+  private letters = new Set<string>()
+  private originals = false
+
+  constructor(game: Game) {
+    this.game = game
+    try {
+      this.originals = localStorage.getItem(SETTING) !== null
+    } catch {}
+  }
+
+  /** W, A, S, D, Q and E are what they were in the original, and do not move the camera. */
+  get original(): boolean {
+    return this.originals
+  }
+  set original(wanted: boolean) {
+    this.originals = wanted
+    try {
+      if (wanted) localStorage.setItem(SETTING, 'yes')
+      else localStorage.removeItem(SETTING)
+    } catch {}
+  }
+
+  /** The table lies in memory once a mission does. */
+  mission(): void {
+    this.down.clear()
+    const rows = this.game.list('default_key_bindings', 'key_binding')
+    this.letters = new Set(
+      rows
+        .filter(({ events, gate }) => events & BY_LETTER && !(gate & CHEAT))
+        .map(({ key }) => String.fromCharCode(key).toLowerCase())
+        .filter(key => key >= 'a' && key <= 'z')
+    ).add('f')
+  }
+
+  /** A text is typed. */
+  get types(): boolean {
+    return this.game.globals.pointer_tool === TYPES
+  }
+
+  get anyDown(): boolean {
+    return this.down.size > 0
+  }
+
+  /** Scan code of a key that goes down. Nothing if the original does not know it. */
+  press(place: string, typed: string): number | undefined {
+    const code = this.find(place, typed.toLowerCase())
+    if (code !== undefined) this.down.set(place, code)
+    return code
+  }
+
+  /** Whether the browser must not use this key. */
+  takes({ code: place, ctrlKey, altKey }: KeyboardEvent): boolean {
+    // Tab would leave the page. Without a mission it goes through the buttons there
+    if (place === 'Tab') return this.game.globals.interface_state_3 === RUNNING
+    const code = this.down.get(place)
+    return code !== undefined && (!(ctrlKey || altKey) || WITH_CTRL.has(code))
+  }
+
+  /** Scan code of a key that comes up, unless another key with the same meaning is still down. */
+  release(place: string): number | undefined {
+    const code = this.down.get(place)
+    this.down.delete(place)
+    return [...this.down.values()].includes(code!) ? undefined : code
+  }
+
+  /** No key comes up any more. Gives the scan codes of those that were down. */
+  forget(): number[] {
+    const held = [...this.down.values()]
+    this.down.clear()
+    return held
+  }
+
+  /**
+   * Movement goes by the place of the key, everything else by the letter that it types. If that
+   * does nothing, as on a Russian keyboard, the key counts as the letter that an American one has
+   * there. So a French keyboard reaches Z too, which lies on the place of W.
+   */
+  private find(place: string, typed: string): number | undefined {
+    const { types } = this
+    const moves = !types && !this.original
+    if (moves && MOVING.has(place)) return MOVING.get(place)
+    if (place.startsWith('Digit')) return codes.get(place)
+    if (typed === '+' || typed === '=' || SHIFTED_PLUS.has(place + typed)) return codeOf('Equal')
+    if (typed === '-' || typed === '_') return codeOf('Minus')
+    if (types) return codes.get(/^[a-z]$/.test(typed) ? `Key${typed.toUpperCase()}` : place)
+    const letter = [typed, place.replace('Key', '').toLowerCase()]
+      .map(one => (moves && LETTERS.get(one)) || one)
+      .find(one => this.letters.has(one))
+    return codes.get(letter ? `Key${letter.toUpperCase()}` : place)
+  }
+}

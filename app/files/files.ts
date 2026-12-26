@@ -1,0 +1,68 @@
+import type { Files } from '../parts.ts'
+
+/** index.json of the packs, written by tools/pack.ts. */
+export interface PackIndex {
+  packs: Record<string, { file: string; files: Record<string, [start: number, length: number]> }>
+  /** The packs that a mission needs besides `core`, and those with its sounds. */
+  missions: Record<number, string[]>
+  sounds: Record<number, string[]>
+}
+
+/**
+ * The game's files, all in memory before the rules ask for them. `fetched` gives a file of the
+ * folder with the packs.
+ */
+export function createFiles(fetched: (name: string) => Promise<Response>): Files {
+  const files = new Map<string, Uint8Array>()
+  /** Files of mods. They come before those of the game, also before packs that load later. */
+  const own = new Map<string, Uint8Array>()
+  const loading = new Map<string, Promise<void>>()
+  let index: Promise<PackIndex> | undefined
+
+  function readIndex(): Promise<PackIndex> {
+    if (!index) {
+      index = fetched('index.json').then(file => file.json())
+      // The next try fetches it again
+      index.catch(() => (index = undefined))
+    }
+    return index
+  }
+
+  async function unpack(name: string) {
+    const pack = (await readIndex()).packs[name]
+    if (!pack) throw new Error(`There is no pack ${name}`)
+    const { body } = await fetched(pack.file)
+    const unpacked = body!.pipeThrough(new DecompressionStream('gzip'))
+    const whole = new Uint8Array(await new Response(unpacked).arrayBuffer())
+    for (const [path, [start, length]] of Object.entries(pack.files)) {
+      files.set(path, whole.subarray(start, start + length))
+    }
+  }
+
+  function load(name: string): Promise<void> {
+    let pack = loading.get(name)
+    if (!pack) {
+      pack = unpack(name)
+      loading.set(name, pack)
+      pack.catch(() => loading.delete(name))
+    }
+    return pack
+  }
+
+  return {
+    async load(...names) {
+      const { missions, sounds } = await readIndex()
+      const packs = names.flatMap(name => {
+        const [, kind, mission] = name.match(/^(mission|sounds) (\d+)$/) ?? []
+        return (kind === 'sounds' ? sounds : missions)[Number(mission)] ?? [name]
+      })
+      await Promise.all(packs.map(load))
+    },
+    read: path => own.get(path) ?? files.get(path),
+    set(path, content) {
+      const before = own.get(path)
+      own.set(path, content)
+      return () => void (before ? own.set(path, before) : own.delete(path))
+    },
+  }
+}
