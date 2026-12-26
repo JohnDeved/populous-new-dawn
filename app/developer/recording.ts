@@ -39,6 +39,8 @@ export interface Recording {
   random: number
   frames: number
   milliseconds: number
+  /** What the player had chosen, bits `OF_THE_GAME` of `level_flags`. */
+  options?: number
   /**
    * While it draws the land the original also changes the state: splashes, dust, the wobble after
    * a blast. True if that is a part of this game.

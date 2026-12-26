@@ -8,6 +8,7 @@
 import type { Game } from '../game/game.ts'
 import type { EventName } from '../game/events.ts'
 import type { Globals, Records } from '../game/names.ts'
+import { writeWords } from './interface/messages/words.ts'
 import type { Controls, Part, Picture } from './parts.ts'
 import { HEIGHT, WIDTH } from './screen.ts'
 
@@ -19,7 +20,7 @@ const [SKY, NO_FOOTSTEPS, FINE_LAND] = [0x8000, 0x10000, 0x80000000]
 /** Bit of `level_flags`: the good quality of the sound. */
 const GOOD_SOUND = 0x4000000
 /** Bits of `level_flags`: autocast, tooltips that scroll, flipped rotation, no staying selected, rotation. */
-const OF_THE_GAME = 0x20000 | 0x40000 | 0x80000 | 0x100000 | 0x200000
+export const OF_THE_GAME = 0x20000 | 0x40000 | 0x80000 | 0x100000 | 0x200000
 /** What of a global is kept: these bits, or all of it. */
 const KEPT = {
   level_flags: OF_THE_GAME | GOOD_SOUND,
@@ -76,7 +77,7 @@ export interface Options extends Part {
 
 function read(): Saved {
   try {
-    return JSON.parse(localStorage.getItem(PLACE) ?? '{}') as Saved
+    return { ...JSON.parse(localStorage.getItem(PLACE) ?? '{}') }
   } catch {
     return {}
   }
@@ -84,7 +85,7 @@ function read(): Saved {
 
 const here = () => ({ width: innerWidth, height: innerHeight, ratio: devicePixelRatio })
 
-const isFull = () => document.fullscreenElement !== null
+const isFull = () => Boolean(document.fullscreenElement)
 async function setFull(wanted: boolean) {
   if (!wanted) return document.exitFullscreen()
   await document.documentElement.requestFullscreen()
@@ -93,10 +94,14 @@ async function setFull(wanted: boolean) {
   await keyboard?.lock?.(['Escape'])
 }
 
-export function createOptions(game: Game, picture: Picture, controls: Controls): Options {
+export function createOptions(
+  game: Game,
+  picture: Pick<Picture, 'smooth'>,
+  controls: Pick<Controls, 'originalKeys'>
+): Options {
   const { globals, rules, events } = game
   const saved = read()
-  picture.smooth = !saved.sharp
+  if (saved.sharp !== undefined) picture.smooth = !saved.sharp
 
   /** The program has started here. A scene of the original keeps its own options. */
   let started = false
@@ -137,32 +142,19 @@ export function createOptions(game: Game, picture: Picture, controls: Controls):
   const rowOf = (rows: number, row: number) =>
     game.view('menu_row', rows + row * game.sizeOf('menu_row'))
 
-  function write(at: number, words: string) {
-    for (let i = 0; i <= words.length; i++)
-      rules.data.setUint16(at + 2 * i, words.charCodeAt(i) || 0, true)
-  }
-
   // Screen Resolution
-  /** Sizes at which a pixel of the original is still a pixel of the display. */
-  const fitting = ({ width, height, ratio }: Parameters<Options['size']>[0]) => {
-    const most = SIZES.filter(([w, h]) => w <= width * ratio && h <= height * ratio)
-    return Math.max(most.length, 1)
+  /** This size, or the largest at which a pixel of the original is still a pixel of the display. */
+  function fitting(size: number, { width, height, ratio }: Parameters<Options['size']>[0]): number {
+    while (size && (SIZES[size]![0] > width * ratio || SIZES[size]![1] > height * ratio)) size--
+    return size
   }
-  const shown = (window = here()) => Math.min(saved.size ?? 0, fitting(window) - 1)
-  let words = 0
-  function showSize(item: Item) {
-    // The original also asks for the memory when the row is shown for the first time
-    words ||= rules.allocate(ROOM)
-    write(words, SIZES[shown()]!.join(' x '))
-    item.value = words
-  }
+  const shown = (window = here()) => fitting(saved.size ?? 0, window)
   const onRow = (name: RowEvent, act: (item: Item) => void) =>
     events.on(name, address => act(game.view('menu_item', address)))
-  onRow('show_resolution_row', showSize)
-  onRow('take_resolution_row', item => {
-    const count = fitting(here())
-    note('size', (shown() + (globals.menu_key_pressed === PREVIOUS ? count - 1 : 1)) % count)
-    showSize(item)
+  onRow('take_resolution_row', () => {
+    const last = fitting(SIZES.length - 1, here())
+    const step = globals.menu_key_pressed === PREVIOUS ? last : 1
+    note('size', (shown() + step) % (last + 1))
   })
 
   // Quick Defaults (004c54e0)
@@ -173,7 +165,6 @@ export function createOptions(game: Game, picture: Picture, controls: Controls):
     globals.level_flags_2 |= choice === LOW ? NO_FOOTSTEPS : SKY | FINE_LAND
     if (choice === LOW) globals.level_flags &= ~GOOD_SOUND
     else globals.level_flags |= GOOD_SOUND
-    showSize(itemOf(RESOLUTION))
     for (const [row, show] of [
       [SKY_ROW, 'show_sky_row'],
       [FOOTSTEPS, 'show_footsteps_row'],
@@ -206,7 +197,7 @@ export function createOptions(game: Game, picture: Picture, controls: Controls):
         [SKY_DETAIL, SKY_DETAIL_TEXT, 'Full Screen'],
       ] as const) {
         const at = rules.allocate(2 * name.length + 2)
-        write(at, name)
+        writeWords(game, at, name)
         rules.data.setUint32(texts + 4 * number, at, true)
         itemOf(row).texts = itemOf(SMOOTH_EDGES).texts
       }
@@ -220,6 +211,10 @@ export function createOptions(game: Game, picture: Picture, controls: Controls):
   })
   game.hooks.add('layout_options_menu', {
     after() {
+      // The window can change at any time
+      const resolution = itemOf(RESOLUTION)
+      resolution.value ||= rules.allocate(ROOM)
+      writeWords(game, resolution.value, SIZES[shown()]!.join(' x '))
       if (itemOf(0).pointed !== DIRECT3D) return
       itemOf(FILTERING).flags |= HIDDEN
       for (const [place, row] of OUR_ROWS.entries()) {

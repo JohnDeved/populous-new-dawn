@@ -74,6 +74,8 @@ export function createControls(
   let known = false
   /** From our pointer to the one of the rules. They move it, a browser cannot. */
   const shift = { x: 0, y: 0 }
+  /** What the pointer was on when the menu over the game opened. The original keeps to that. */
+  let behind: Partial<Pointed> = {}
   /** What the rules know of the pointer, in pixels of their screen. */
   let told = { x: 0, y: 0 }
   /** Units per CSS pixel, and the size of the window in units. */
@@ -149,11 +151,13 @@ export function createControls(
       y: along(y + shift.y, HEIGHT - 1, edge & FORWARD, edge & BACK),
     }
   }
-  const look = (): Pointed => ({
-    ...(inMission() && picture.pick(pointer.x, pointer.y)),
-    screen: onScreen(),
-    ...interfaces.under?.(pointer.x, pointer.y),
-  })
+  function look(): Pointed {
+    const { x, y } = pointer
+    const under = interfaces.under?.(x, y)
+    if (!(globals.level_flags_1 & MENU_OPEN))
+      behind = { ...(inMission() && picture.pick(x, y)), ...under }
+    return { ...behind, screen: onScreen(), ...under }
+  }
 
   function pushKey(code: number, down: boolean, typed?: string) {
     const held = Number(down)

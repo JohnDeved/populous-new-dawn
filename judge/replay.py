@@ -9,6 +9,9 @@ places. After every tick all data that our C code knows must agree, as in input.
 is told as turn, object and field. The state must also have the sums that the page wrote down.
 judge/replay.ts is the other half.
 
+The page has rows of its own on the page Direct3D Options, and the original has others. So the two part
+where a player has used that page.
+
 It takes about as long as the game did. --every 100 compares only after each so many ticks, and prints
 how far it is. The first difference then lies somewhere in between.
 """
@@ -37,6 +40,7 @@ FIRST_STEP = 0x4A4AF2  # in draw_main: a new mission is loaded, and what belongs
 CAMERA_MOVED = 0x43E25E  # behind the one call of step_camera_input
 TURN_ENDS = 0x4A4B6F  # behind the one call of main_loop_outer
 GLOBE = 2
+OPTIONS = 0x3E0000  # bits of level_flags, OF_THE_GAME in app/options.ts
 LOADS = [2, 1]  # interface_state and interface_state_3 before the first picture of a mission
 MIX = 0x9E3779B1
 NEW_ROUTE = 0xB8654  # the route that is being built
@@ -192,6 +196,9 @@ class Replay(Pair):
         o.milliseconds = recording['milliseconds']
         o.set_u32(STATE + offset('game_state', 'random'), recording['random'])
         o.set_u32(STATE + offset('game_state', 'level_clock'), recording['milliseconds'])
+        if 'options' in recording:
+            flags = address('level_flags')
+            o.set_u32(flags, o.u32(flags) & ~OPTIONS | recording['options'])
         self.started = o.cpu.context_save()
 
     # What the page does --------------------------------------------------------
