@@ -7,6 +7,7 @@ import { messages } from './messages/messages.ts'
 import { panel } from './panel/panel.ts'
 import { result } from './result/result.ts'
 import { starMap } from './star-map/star-map.ts'
+import { touch } from './touch/touch.ts'
 import { world } from './world/world.ts'
 
 /**
@@ -15,7 +16,17 @@ import { world } from './world/world.ts'
  */
 export function allLayouts(complain?: (error: unknown, name: string) => void): Places<Layout> {
   const layouts = new Places<Layout>(complain)
-  for (const group of [panel, messages, world, menus, gameMenu, starMap, result, encyclopaedia])
+  for (const group of [
+    panel,
+    messages,
+    world,
+    menus,
+    gameMenu,
+    starMap,
+    result,
+    encyclopaedia,
+    touch,
+  ])
     group(layouts)
   return layouts
 }

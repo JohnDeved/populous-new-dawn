@@ -69,6 +69,24 @@ export interface Screen {
   ratio: number
   /** Width of the control panel in units, 0 if it is hidden. The world begins there. */
   panel: number
+  /** The player uses his fingers. */
+  fingers: boolean
+  /**
+   * So much larger than the world is what a mission shows over it. Not 1 only if the player uses his
+   * fingers. Its layouts get a screen of their own from `enlarged` (app/screen.ts), where it is 1.
+   */
+  zoom: number
+  /** From this row on the control panel goes on in a second column. 0: it has only one. */
+  fold: number
+  /** What a notch and round corners take from the window, in units of `enlarged`. */
+  edges: Edges
+}
+
+export interface Edges {
+  left: number
+  top: number
+  right: number
+  bottom: number
 }
 
 export interface Picture extends Part {
@@ -172,6 +190,18 @@ export interface Interface extends Part {
    * another place on the original's screen. It counts more than the pointer's own place.
    */
   under(x: number, y: number): Partial<Pointed>
+  /**
+   * The nearest place that takes a click, not farther away than `room`, all in units. Nothing if
+   * there is none.
+   */
+  near(x: number, y: number, room: number): { x: number; y: number } | undefined
+  /**
+   * The place on the original's control panel for one on ours, which can be larger and in two
+   * columns. `beyond`: a drag began there and goes on beside it.
+   */
+  inPanel(x: number, y: number, beyond?: boolean): { x: number; y: number } | undefined
+  /** Where a finger points, or none. There is no arrow then, only what hangs beside it. */
+  touch(at?: { x: number; y: number }): void
 }
 
 export interface Controls extends Part {

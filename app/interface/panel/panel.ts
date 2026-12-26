@@ -1,6 +1,7 @@
 import type { Game } from '../../../game/game.ts'
 import type { Places } from '../../../game/places.ts'
-import type { Layout } from '../../parts.ts'
+import type { Layout, Screen } from '../../parts.ts'
+import { HEIGHT, PANEL } from '../../screen.ts'
 import type { Box, Item } from '../items.ts'
 import {
   boxOf,
@@ -13,8 +14,9 @@ import {
   panelAt,
   panelBox,
 } from './buttons.ts'
-import { figure, fixedParts, lowerPanel, mark } from './fixed.ts'
+import { background, figure, fixedParts, lowerPanel, mark } from './fixed.ts'
 import type { Part } from './parts.ts'
+import { inPanel, moved, movedBy } from './place.ts'
 import { arrival, flights } from './reward.ts'
 import { tabParts } from './tabs.ts'
 
@@ -61,7 +63,7 @@ export function panel(layouts: Places<Layout>): void {
 
 const buttonsOf =
   (part: Part): Layout =>
-  game => {
+  (game, screen) => {
     const layouts = new Map(
       Object.entries(part).map(([name, draw]) => [addressOf(game, name), draw])
     )
@@ -69,50 +71,74 @@ const buttonsOf =
     eachButton(game, button => {
       if (button.visible) items.push(...(layouts.get(button.draw)?.(button, game) ?? []))
     })
-    return items
+    return moved(screen, items)
   }
 
-/** Height of the original's screen. On a higher one the background goes on to the end. */
-const HEIGHT = 480
-
+/** On a screen higher than the original's the background goes on to the end. */
 const lower: Layout = (game, screen) => {
+  const { edges, fold } = screen
   const items: Item[] = []
-  const background = addressOf(game, 'draw_panel_background')
+  const lowerPanels = addressOf(game, 'draw_panel_background')
+  const height = Math.ceil(screen.height)
   eachPanel(game, (one, glass) => {
-    if (drawnBy(game, one) !== background) return
+    if (drawnBy(game, one) !== lowerPanels) return
     const box = panelBox(game, one)
-    if (box.y + box.height === HEIGHT) box.height += Math.max(0, Math.ceil(screen.height) - HEIGHT)
+    const end = height - movedBy(screen, box.y).y
+    if (box.y + box.height === HEIGHT && end > HEIGHT) box.height = end - box.y
     items.push(...lowerPanel(game, box, glass))
   })
-  return items
+  const all = moved(screen, items)
+  if (!inMission(game) || !screen.panel) return all
+  // Behind the notch, and below the upper part if the lower one stands beside it
+  const { left, top } = edges
+  if (left) all.unshift(background({ x: 0, y: 0, width: left, height }))
+  if (top)
+    all.unshift(background({ x: left, y: 0, width: Math.floor(screen.panel) - left, height: top }))
+  if (fold)
+    all.unshift(background({ x: left, y: top + fold, width: PANEL, height: height - top - fold }))
+  return all
 }
 
 /** The button that a script points at. */
-const marked: Layout = game => {
+const marked: Layout = (game, screen) => {
   let items: Item[] = []
   const { highlighted_button: wanted } = game.globals
   if (wanted < 0) return items
   eachButton(game, button => {
     if (button.id === wanted && button.visible) items = mark(game, clickBoxOf(game, button))
   })
-  return items
+  return moved(screen, items)
 }
 
 /** The place of the round map, if there is one now. */
-export function mapPlace(game: Game): Box | undefined {
+export function mapPlace(game: Game, screen: Screen): Box | undefined {
   let place: Box | undefined
   const map = addressOf(game, 'draw_minimap_button')
   eachButton(game, button => {
     if (button.draw === map && button.visible) place = boxOf(game, button)
   })
-  return place
+  if (!place) return undefined
+  const { x, y } = movedBy(screen, 0)
+  return { ...place, x: place.x + x, y: place.y + y }
 }
 
 /** Name of the element of the panel at a place in units. */
-export function elementAt(game: Game, x: number, y: number): string | undefined {
+export function elementAt(game: Game, screen: Screen, right: number, down: number) {
+  // In network games the original has a bar beside it
+  const { x, y } = inPanel(screen, right, down) ?? { x: right, y: down }
   const button = buttonAt(game, x, y)
   if (!button) return panelAt(game, x, Math.min(y, HEIGHT - 1)) ? 'panel.lower' : undefined
   for (const [name, part] of Object.entries(parts))
     if (Object.keys(part).some(draw => addressOf(game, draw) === button.draw)) return name
   return undefined
+}
+
+/** `kind` of a button that opens a panel. */
+const TAB = 5
+
+/** Whether a click at this place does something. Backgrounds are buttons too. */
+export function takesClick(game: Game, screen: Screen, x: number, y: number): boolean {
+  const place = inPanel(screen, x, y)
+  const button = place && buttonAt(game, place.x, place.y)
+  return Boolean(button && (button.on_left || button.on_right || button.kind === TAB))
 }
