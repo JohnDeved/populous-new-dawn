@@ -1,4 +1,4 @@
-import type { Game } from '../../game/game.ts'
+import { type Game, PLAYING } from '../../game/game.ts'
 import type { Records } from '../../game/names.ts'
 
 /** The scan codes from 1 on, by the browser's names for the places of the keys. */
@@ -38,6 +38,8 @@ for (const [place, code] of Object.entries({
 for (const place of ['Tab', 'F5']) codes.delete(place)
 
 const codeOf = (place: string) => codes.get(place)!
+/** In the menus before a game it goes to a list. */
+const TAB = 0x0f
 /** Flies to the first selected person. The original has nothing on it. */
 export const FIND = codeOf('KeyF')
 
@@ -209,6 +211,7 @@ export class Keys {
    */
   private find(place: string, typed: string): number | undefined {
     const { types } = this
+    if (place === 'Tab') return this.game.globals.interface_state === PLAYING ? undefined : TAB
     const moves = !types && !this.original
     if (moves && MOVING.has(place)) return MOVING.get(place)
     if (place.startsWith('Digit')) return codes.get(place)
