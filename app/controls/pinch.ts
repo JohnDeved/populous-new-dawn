@@ -21,8 +21,8 @@ const SETTLES = 8
 /** Two fingers, nearer to each other or farther apart, change the view without steps. */
 export class Pinch {
   private readonly game: Game
-  /** Carries something out in the next tick. */
-  private readonly later: (act: () => void) => void
+  /** Carries something out in the next tick, `always` even while the input is locked. */
+  private readonly later: (act: () => void, always?: boolean) => void
   /** The way between the fingers when it began, 0 without a pinch, and the place of the view then. */
   private from = 0
   private start = 0
@@ -34,7 +34,7 @@ export class Pinch {
   private left = 0
   private after = 0
 
-  constructor(game: Game, later: (act: () => void) => void) {
+  constructor(game: Game, later: Pinch['later']) {
     this.game = game
     this.later = later
   }
@@ -93,10 +93,9 @@ export class Pinch {
     if (!counts && !left) return
     if (left === 1) {
       this.forget()
-      this.later(() => {
-        rules.call('change_display_setting', VIEW, VIEWS[wanted + 1]!, 1)
-        if (after) this.game.action(after)
-      })
+      // Always, or the view would stay between two for good
+      this.later(() => rules.call('change_display_setting', VIEW, VIEWS[wanted + 1]!, 1), true)
+      if (after) this.later(() => this.game.action(after))
       return
     }
     const place = counts ? wanted : wanted + (shown - wanted) * (1 - 1 / left)
@@ -108,6 +107,6 @@ export class Pinch {
       // This is the normal view, and the others start from it
       rules.call('camera_config', 0, WHOLE)
       if (share) rules.call('camera_config', share, WHOLE)
-    })
+    }, true)
   }
 }

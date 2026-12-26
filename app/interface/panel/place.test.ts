@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { enlarged, HEIGHT, PANEL, screenOf } from '../../screen.ts'
+import { cornerOf, enlarged, HEIGHT, pageOf, PANEL, screenOf, WIDTH } from '../../screen.ts'
 import { inPanel, movedBy } from './place.ts'
 
 const NOTCH = { left: 44, top: 0, right: 44, bottom: 21 }
@@ -59,4 +59,36 @@ test('each place of the panel is found again, and what fills the rest has no but
 test('with a mouse a small window looks as in the original', () => {
   const { zoom, fold, panel } = screenOf({ width: 757, height: 248, ratio: 1 })
   assert.deepEqual([zoom, fold, panel], [1, 0, PANEL])
+})
+
+test('the panel never takes more than a third of a phone', () => {
+  for (const [width, height] of [
+    [568, 320],
+    [667, 331],
+    [480, 260],
+    [360, 300],
+  ] as const) {
+    const { panel, width: all } = screenOf({ width, height, ratio: 1, fingers: true })
+    assert.ok(panel <= all / 3 + 1e-6, `${width} x ${height}: ${panel / all}`)
+  }
+})
+
+test('a page of the menus is large enough for fingers, and all of it comes into the window', () => {
+  const window = { width: 757, height: 248, ratio: 3, fingers: true }
+  const screen = screenOf(window, { panel: 0 })
+  const { below, scale } = pageOf(screen)
+  assert.equal(scale / window.ratio, 1)
+  assert.equal(cornerOf(pageOf(screen)).top, 0)
+  const last = pageOf(screen, below)
+  assert.equal(last.below, 0)
+  assert.equal(cornerOf(last).top + HEIGHT, window.height)
+  // Where all of it is large enough, and with a mouse, it stays as it is
+  const others = [
+    { ...window, height: 390 },
+    { ...window, fingers: false },
+  ].map(other => screenOf(other))
+  for (const other of others) assert.equal(pageOf(other), other)
+  // It never gets wider than the window
+  const upright = pageOf(screenOf({ ...window, width: 390, height: 844 }))
+  assert.ok(upright.width >= WIDTH - 1e-6 && !upright.below)
 })

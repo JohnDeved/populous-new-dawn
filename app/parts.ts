@@ -80,6 +80,9 @@ export interface Screen {
   fold: number
   /** What a notch and round corners take from the window, in units of `enlarged`. */
   edges: Edges
+  /** Rows of a page that are above and below the window, see `pageOf` (app/screen.ts). */
+  above: number
+  below: number
 }
 
 export interface Edges {
@@ -200,6 +203,11 @@ export interface Interface extends Part {
    * columns. `beyond`: a drag began there and goes on beside it.
    */
   inPanel(x: number, y: number, beyond?: boolean): { x: number; y: number } | undefined
+  /**
+   * A page of the menus that is larger than the window moves up by so many units. False: there is no
+   * such page.
+   */
+  movePage(way: number): boolean
   /** Where a finger points, or none. There is no arrow then, only what hangs beside it. */
   touch(at?: { x: number; y: number }): void
 }

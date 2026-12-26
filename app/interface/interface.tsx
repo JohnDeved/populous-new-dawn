@@ -4,7 +4,8 @@ import type { Game } from '../../game/game.ts'
 import type { Places } from '../../game/places.ts'
 import type { Files, Interface, Layout, Moment, Picture, Screen } from '../parts.ts'
 import { Element, type Stage, type View } from './element.tsx'
-import type { Pointed } from '../../game/input.ts'
+import { MENU_OPEN, type Pointed } from '../../game/input.ts'
+import { IN_MISSION } from '../../game/situation.ts'
 import type { Box, Spot } from './items.ts'
 import { allLayouts, fromBackToFront } from './layouts.ts'
 import { isOnButton, placeButtons } from './messages/box.ts'
@@ -18,10 +19,13 @@ import { stepCursor } from './world/cursor.ts'
 import { measurePanel, pointedEntry, stepPanels } from './world/info-panels.ts'
 import { touchButtonAt } from './touch/touch.ts'
 import { SystemPointer } from './world/system-pointer.ts'
-import { nearestPlace, placeOn, type Screens, screensOf, viewOn } from './zoom.ts'
+import { pageOf } from '../screen.ts'
+import { nearestPlace, placeOn, type Screens, screensOf, ScreenView } from './zoom.ts'
 
 /** `draw_mode` */
 const ON_GROUND = 0
+/** `interface_state`: the menus before a game. */
+const MENUS = 7
 
 /** Groups of elements that are larger than the world on a small window, see `screenOf`. */
 const ENLARGED = new Set([
@@ -36,6 +40,8 @@ const ENLARGED = new Set([
   'question',
   'countdown',
 ])
+/** Groups that are a page of the menus, see `pageOf`. */
+const PAGES = new Set(['menu', 'gameMenu'])
 
 const larger = ({ x, y, width, height }: Box, by: number): Box => ({
   x: x * by,
@@ -67,6 +73,10 @@ export function createInterface(
   /** The window as the last picture had it, and the screens that the elements get. */
   let whole: Screen
   let screens: Screens
+  /** The menu that shows, if any, and how many rows of its page are above the window. */
+  let menu: number | undefined
+  let above: number | undefined
+  const [largeView, boxView, pageView] = [new ScreenView(), new ScreenView(), new ScreenView()]
   /** The lists belong to an older tick or to another screen. */
   let old = true
   /** The rules have played a turn that is not shown yet. */
@@ -111,15 +121,27 @@ export function createInterface(
     priority: -1,
   })
 
-  const screenFor = (name: string) =>
-    name === 'messageBox'
-      ? screens.box
-      : ENLARGED.has(name.split('.')[0]!)
-        ? screens.large
-        : screens.plain
+  function screenFor(name: string): Screen {
+    if (name === 'messageBox') return screens.box
+    const group = name.split('.')[0]!
+    if (ENLARGED.has(group)) return screens.large
+    return PAGES.has(group) ? screens.page : screens.plain
+  }
+
+  /** Another menu begins at its top. Over the world there is no title, so in the middle. */
+  function findPage(on: Screen) {
+    const { globals } = game
+    const inMission = globals.interface_state === IN_MISSION
+    const isOpen = inMission ? globals.level_flags_1 & MENU_OPEN : globals.interface_state === MENUS
+    const now = isOpen ? globals.menu : undefined
+    if (now === menu) return
+    menu = now
+    above = now === undefined ? undefined : inMission ? pageOf(on).below / 2 : 0
+  }
 
   function show(on: Screen) {
-    screens = screensOf(game, on)
+    findPage(on)
+    screens = screensOf(game, on, above)
     if (forgetOldFiles()) forget()
     const wanted = layouts.names()
     if (wanted.length !== names.length || wanted.some((name, i) => name !== names[i])) {
@@ -223,11 +245,15 @@ export function createInterface(
       stage.get('pointer')!.hidden = system.draw(game, screen, pointer) || touched
       const { project, drawOver } = picture
       const view: View = { game, screen, moment, project, drawOver, pointer, drag }
-      const largeView = viewOn(view, screens.large)
-      const boxView = viewOn(view, screens.box)
+      const { large, box, page: onto } = screens
+      const [onLarge, onBox, onPage] = [
+        largeView.of(view, large),
+        boxView.of(view, box),
+        pageView.of(view, onto),
+      ]
       for (const [name, element] of stage) {
         const on = screenFor(name)
-        element.draw(on === screen ? view : on === screens.box ? boxView : largeView)
+        element.draw(on === screen ? view : on === box ? onBox : on === onto ? onPage : onLarge)
       }
     },
     at: (x, y) =>
@@ -240,6 +266,14 @@ export function createInterface(
       return inPanel(screens.large, at.x, at.y, beyond)
     },
     near: (x, y, room) => nearestPlace(x, y, room, takesClickAt),
+    movePage(way) {
+      if (!screen || above === undefined) return false
+      const { above: up, below, scale } = screens.page
+      const most = up + below
+      above = Math.min(Math.max(above + (way * screen.scale) / scale, 0), most)
+      old = true
+      return most > 0
+    },
     touch(at) {
       touched = true
       pointer = at

@@ -4,18 +4,27 @@
  * app/controls/touch.ts carries them out.
  */
 import type { Game } from '../../../game/game.ts'
-import { MENU_OPEN } from '../../../game/input.ts'
+import { LOCKED } from '../../../game/input.ts'
 import type { Places } from '../../../game/places.ts'
+import {
+  BUILDING_IN_HAND,
+  GLOBE,
+  IN_MISSION,
+  isCovered,
+  SELECTED,
+  SPELL_IN_HAND,
+} from '../../../game/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
-import { type Box, frame, HFX, isIn, type Item, sprite } from '../items.ts'
+import { area, type Box, frame, HFX, inset, isIn, type Item, outline, sprite } from '../items.ts'
 import { frameRow, SMALL_BUTTON } from '../looks.ts'
 import { pictureOf } from '../pictures.ts'
 
 /**
  * `add` is Ctrl: more people, one more order, the same building again. `guard` is Ctrl and Alt,
- * `away` the right mouse button, `turn` Space for a building, `menu` Esc.
+ * `away` the right mouse button, `turn` Space for a building, `menu` Esc. `up` and `down` show more of
+ * a page that is larger than the window.
  */
-type Name = 'menu' | 'full' | 'away' | 'turn' | 'add' | 'guard'
+type Name = 'menu' | 'full' | 'away' | 'turn' | 'add' | 'guard' | 'up' | 'down'
 
 /** Side in CSS pixels, and the least in units, which is the size of a message tab. */
 const [SIDE, LEAST] = [44, 32]
@@ -26,7 +35,7 @@ const GAP = 4
 const LINE = 26
 
 const POINTERS = 'point0-0'
-const PICTURES: Record<Name, [file: string, picture: number]> = {
+const PICTURES: Partial<Record<Name, [file: string, picture: number]>> = {
   menu: [HFX, 472],
   full: [POINTERS, 28],
   away: [HFX, 449],
@@ -35,25 +44,20 @@ const PICTURES: Record<Name, [file: string, picture: number]> = {
   guard: [POINTERS, 138],
 }
 
-/** `interface_state` of a mission, and `draw_mode` in the world view. */
-const [IN_MISSION, GLOBE] = [2, 2]
-/** `pointer_tool` */
-const [BUILD, SELECTED, SPELL] = [7, 0xc, 0xd]
-/** Bits of `level_flags_1`: the input is locked, the statistics are open. */
-const [LOCKED, STATISTICS_OPEN] = [0x10000000, 0x20]
 /** Bits of `countdown_flags` */
 const COUNTS = 2
-const ENCYCLOPAEDIA = 2
 const [CTRL, ALT] = [0x1d, 0x38]
+/** Of the buttons on a page: every menu has a palette of its own. */
+const [INK, SHADE] = ['#f0dc98', '#000000']
 
 /** For the thumb of the right hand, from below. */
 function tools({ globals, player }: Game): Name[] {
   if (globals.level_flags_1 & LOCKED) return []
   if (globals.draw_mode === GLOBE) return ['away']
   switch (globals.pointer_tool) {
-    case BUILD:
+    case BUILDING_IN_HAND:
       return ['away', 'turn', 'add']
-    case SPELL:
+    case SPELL_IN_HAND:
       return ['away', 'add']
     case SELECTED:
       return player.selected_count ? ['away', 'add', 'guard'] : []
@@ -65,38 +69,72 @@ const canFill = () => document.fullscreenEnabled && !document.fullscreenElement
 
 function* buttons(game: Game, screen: Screen): Generator<{ name: Name; box: Box }> {
   if (!screen.fingers) return
-  const { globals, rules, state } = game
-  const { edges, scale, ratio } = screen
+  const { globals, state } = game
+  const { edges, scale, ratio, above, below } = screen
   const side = Math.max(LEAST, Math.round((SIDE * ratio) / scale))
   const right = Math.floor(screen.width) - edges.right - GAP - side
   const place = (x: number, y: number): Box => ({ x, y, width: side, height: side })
+  const bottom = Math.floor(screen.height) - edges.bottom
+  if (above) yield { name: 'up', box: place(right, bottom - 2 * (side + GAP)) }
+  if (below) yield { name: 'down', box: place(right, bottom - side - GAP) }
   const playing = globals.interface_state === IN_MISSION
-  const covered =
-    globals.message_box_state ||
-    globals.level_flags_1 & (MENU_OPEN | STATISTICS_OPEN) ||
-    rules.call('window_is_open', ENCYCLOPAEDIA)
-  if (playing && covered) return
+  if (playing && (globals.message_box_state || isCovered(game))) return
   const top = edges.top + GAP + (playing && state.countdown_flags & COUNTS ? LINE : 0)
   if (playing) yield { name: 'menu', box: place(right, top) }
   if (canFill()) yield { name: 'full', box: place(right - (playing ? side + GAP : 0), top) }
   if (!playing) return
-  let y = Math.floor(screen.height) - edges.bottom - LINE
+  let y = bottom - LINE
   for (const name of tools(game)) {
     y -= side + GAP
     yield { name, box: place(right, y) }
   }
 }
 
+/** On a page: an arrow, or the corners of a screen. */
+function onPage(name: Name, box: Box): Item[] {
+  const items = [area(SHADE, box, { opacity: 0.4 }), ...outline(INK, box, { opacity: 0.5 })]
+  const { x, y, width } = inset(box, box.width >> 2)
+  if (name !== 'full') {
+    const half = width >> 1
+    // From its tip on it gets wider
+    for (let row = 0; row < half; row++) {
+      const away = row + (half >> 1)
+      const line = { x: x + half - row, y: name === 'up' ? y + away : y + width - away }
+      items.push(area(INK, { ...line, width: 2 * row + 1, height: 1 }))
+    }
+    return items
+  }
+  const thick = Math.max(2, width >> 3)
+  const long = Math.ceil(width / 3)
+  for (const right of [0, 1])
+    for (const low of [0, 1]) {
+      const corner = (across: number, down: number) =>
+        area(INK, {
+          x: x + right * (width - across),
+          y: y + low * (width - down),
+          width: across,
+          height: down,
+        })
+      items.push(corner(long, thick), corner(thick, long))
+    }
+  return items
+}
+
 const buttonsOfFingers: Layout = (game, screen) => {
   const items: Item[] = []
   const { bytes } = game.rules
   const held = game.rules.address('keys_held')
+  const covered = isCovered(game)
   for (const { name, box } of buttons(game, screen)) {
+    if (covered) {
+      items.push(...onPage(name, box))
+      continue
+    }
     const presses =
       bytes[held + CTRL] &&
       (name === 'add' ? !bytes[held + ALT] : name === 'guard' && bytes[held + ALT])
     items.push(frame(frameRow(game, SMALL_BUTTON + (presses ? 1 : 0)), box))
-    const [file, number] = PICTURES[name]
+    const [file, number] = PICTURES[name]!
     const { width, height } = pictureOf(file, number)
     const times = Math.max(1, Math.floor((box.width * FILLED) / Math.max(width, height)))
     const size = { width: width * times, height: height * times }

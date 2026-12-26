@@ -3,7 +3,14 @@
  * hear the difference. app/docs/controls.md, chapter 8, says what each gesture does.
  */
 import type { Game } from '../../game/game.ts'
-import { MENU_OPEN } from '../../game/input.ts'
+import { LOCKED, MENU_OPEN } from '../../game/input.ts'
+import {
+  BUILDING_IN_HAND,
+  GLOBE,
+  isBookOpen,
+  isCovered,
+  SPELL_IN_HAND,
+} from '../../game/situation.ts'
 import type { Interface, Picture } from '../parts.ts'
 import type { CameraMan } from './camera.ts'
 import { Hold } from './hold.ts'
@@ -26,8 +33,10 @@ export interface Hands {
   key(code: number, down: boolean): void
   /** A text is typed. */
   readonly types: boolean
-  /** Carried out in the next tick, in order with the clicks, unless the input is locked. */
-  extra(act: () => void): void
+  /** The camera stands still: a script has it, a message box or the menu is open. */
+  readonly locked: boolean
+  /** Carried out in the next tick, in order with the clicks. Not while `locked`, but `always`. */
+  extra(act: () => void, always?: boolean): void
 }
 
 interface Place {
@@ -59,13 +68,10 @@ const MIDDLE = 8
 const [LEFT, RIGHT] = [0, 2]
 /** Scan codes. */
 const [ESC, CTRL, SHIFT, ALT, SPACE] = [0x01, 0x1d, 0x2a, 0x38, 0x39]
-/** `draw_mode`, `interface_state`, `message_box_state` */
-const [GLOBE, IN_MISSION, BOX_OPEN] = [2, 2, 2]
-/** `pointer_tool` */
-const [BUILD, SPELL] = [7, 0xd]
-/** Bits of `level_flags_1`: the input is locked, the statistics are open. */
-const [LOCKED, STATISTICS_OPEN] = [0x10000000, 0x20]
-const ENCYCLOPAEDIA = 2
+/** `message_box_state` */
+const BOX_OPEN = 2
+/** Part of the window by which a button moves a page. */
+const TURNS_PAGE = 0.6
 /** `object.class` */
 const PERSON = 1
 /** Actions of the original: the middle button goes down at a place, and comes up. */
@@ -88,7 +94,7 @@ const MODIFIERS: Record<string, number[]> = { 'touch.add': [CTRL], 'touch.guard'
  * - `aims`: moves what is in hand
  * - `left`, `right`: is this button of the mouse
  * - `looks`: one or two move the land
- * - `reads`: moves the page of the encyclopaedia
+ * - `reads`: moves a page
  * - `done`: nothing more until all are up
  */
 type Doing =
@@ -114,6 +120,8 @@ export interface Touch {
   tick(): void
   /** Whatever the fingers did is over. */
   forget(): void
+  /** Another mission or screen begins. */
+  mission(): void
 }
 
 const apart = (one: Place, two: Place) => Math.hypot(two.x - one.x, two.y - one.y)
@@ -125,7 +133,7 @@ export function createTouch(
   camera: CameraMan,
   hands: Hands
 ): Touch {
-  const { globals, rules } = game
+  const { globals } = game
   const hold = new Hold(game, picture, camera)
   const pinch = new Pinch(game, hands.extra)
   const typing = new Typing()
@@ -144,18 +152,21 @@ export function createTouch(
   /** The modifier that a finger holds down, or without one, that waits for the next tap. */
   let modifier: { name: string; finger?: number | undefined; time: number } | undefined
 
-  const isBookOpen = () => rules.call('window_is_open', ENCYCLOPAEDIA) !== 0
-  const covered = () =>
-    globals.interface_state !== IN_MISSION ||
-    Boolean(globals.level_flags_1 & (MENU_OPEN | STATISTICS_OPEN)) ||
-    isBookOpen()
-  const holdsTool = () => globals.pointer_tool === BUILD || globals.pointer_tool === SPELL
+  const covered = () => isCovered(game)
+  const holdsTool = () =>
+    globals.pointer_tool === BUILDING_IN_HAND || globals.pointer_tool === SPELL_IN_HAND
 
   // Clicks and keys -------------------------------------------------------------------------------
 
+  function holdModifier(down: boolean) {
+    for (const code of modifier ? MODIFIERS[modifier.name]! : []) hands.key(code, down)
+  }
+  /** Together with Ctrl or Alt it would be another key. */
   function tapKey(code: number) {
+    holdModifier(false)
     hands.key(code, true)
     hands.key(code, false)
+    holdModifier(true)
   }
   function press(button: number) {
     hands.click(button, true)
@@ -168,7 +179,7 @@ export function createTouch(
   }
 
   function release() {
-    for (const code of modifier ? MODIFIERS[modifier.name]! : []) hands.key(code, false)
+    holdModifier(false)
     modifier = undefined
   }
 
@@ -179,9 +190,13 @@ export function createTouch(
       release()
       if (again) return
       modifier = { name, finger: id, time }
-      for (const code of MODIFIERS[name]!) hands.key(code, true)
-    } else if (name === 'touch.menu') tapKey(ESC)
-    else if (name === 'touch.turn') tapKey(SPACE)
+      holdModifier(true)
+    } else if (name === 'touch.menu') {
+      release()
+      tapKey(ESC)
+    } else if (name === 'touch.turn') tapKey(SPACE)
+    else if (name === 'touch.up') interfaces.movePage(-TURNS_PAGE * hands.bottom)
+    else if (name === 'touch.down') interfaces.movePage(TURNS_PAGE * hands.bottom)
     else if (name === 'touch.away') {
       release()
       hands.point()
@@ -292,6 +307,15 @@ export function createTouch(
     hands.extra(() => game.action(DRAG_START, hands.middle.x, MOVES))
   }
 
+  const letGo = () => hands.extra(() => game.action(DRAG_END), true)
+
+  /** The fingers no longer hold the land, whatever they do until they are up. */
+  function stop() {
+    doing = 'done'
+    pinch.end()
+    letGo()
+  }
+
   function comes(finger: Finger) {
     const name = interfaces.at(finger.x, finger.y)
     if (name?.startsWith('touch.')) return pressOwn(name, finger)
@@ -299,10 +323,14 @@ export function createTouch(
       one = finger
       return begin(finger)
     }
-    if (two) return
+    if (two) {
+      // Three that tap show how fast the page is, see app/developer/performance.ts
+      if (!one.moved && !two.moved) stop()
+      return
+    }
     const early = finger.time - one.time < TAP && !one.moved
     if (doing === 'aims' && !early) {
-      if (globals.pointer_tool === BUILD) tapKey(SPACE)
+      if (globals.pointer_tool === BUILDING_IN_HAND) tapKey(SPACE)
     } else if (JOINS.has(doing) && !on) {
       clearTimeout(timer)
       if (doing === 'right') hands.drop()
@@ -323,13 +351,18 @@ export function createTouch(
         return hands.point(finger)
       case 'chooses':
         clearTimeout(timer)
-        if (globals.level_flags_1 & MENU_OPEN || !isBookOpen()) return slides(finger)
+        // Zero: only ask whether there is a page to move
+        const isPage = interfaces.movePage(0)
+        const reads = isBookOpen(game) && !(globals.level_flags_1 & MENU_OPEN)
+        if (!isPage && !reads) return slides(finger)
+        if (isPage) hands.point()
         doing = 'reads'
         line = finger.start.y
         return moves(finger)
       case 'reads':
-        // The page goes with the wheel of a mouse, and under a finger the other way
-        dispatchEvent(new WheelEvent('wheel', { deltaY: (line - finger.y) / hands.unit }))
+        // The encyclopaedia goes with the wheel of a mouse, and under a finger the other way
+        if (!interfaces.movePage(line - finger.y))
+          dispatchEvent(new WheelEvent('wheel', { deltaY: (line - finger.y) / hands.unit }))
         line = finger.y
         return
       case 'aims':
@@ -373,7 +406,7 @@ export function createTouch(
       hands.click(LEFT, false)
       if (modifier && modifier.finger === undefined) release()
     } else if (was === 'right') hands.click(RIGHT, false)
-    else if (was === 'looks') hands.extra(() => game.action(DRAG_END))
+    else if (was === 'looks') letGo()
     if (lost) return
     if (was === 'waits') {
       hands.point(personNear(finger))
@@ -404,7 +437,7 @@ export function createTouch(
       one = undefined
       return ends(last, lost)
     }
-    const isTap = !lost && !one.moved && !two.moved && time - two.time < TAP
+    const isTap = doing === 'looks' && !lost && !one.moved && !two.moved && time - two.time < TAP
     const middle = { x: (one.x + two.x) / 2, y: (one.y + two.y) / 2 }
     // They may have moved since the last picture
     pinch.move(apart(one, two))
@@ -412,7 +445,7 @@ export function createTouch(
     if (one.id === id) one = two
     two = undefined
     if (isTap) {
-      hands.extra(() => game.action(DRAG_END))
+      letGo()
       doing = 'done'
       hands.point(middle)
       press(RIGHT)
@@ -447,7 +480,7 @@ export function createTouch(
     const { x, y } = placeOf(event)
     if (event.pointerId !== one?.id && interfaces.at(x, y) === 'touch.full') fillScreen()
     goes(event.pointerId, event.timeStamp, false)
-    typing.show(hands.types)
+    typing.show(hands.types, true)
   })
   addEventListener('pointercancel', event => goes(event.pointerId, event.timeStamp, true))
   // No second click from the mouse that browsers make up, no zoom, no selected text
@@ -463,6 +496,10 @@ export function createTouch(
 
     move(dt) {
       if (doing !== 'looks' || !one) return false
+      if (hands.locked) {
+        stop()
+        return false
+      }
       if (two) pinch.move(apart(one, two))
       hold.move(dt, one, two)
       return true
@@ -477,7 +514,7 @@ export function createTouch(
       // On a page the row that was touched last stays the chosen one
       if (covered()) return
       // A building in hand stays where the finger has left it, else there is no pointer
-      if (globals.pointer_tool === BUILD) hands.point((aimed ??= hands.middle))
+      if (globals.pointer_tool === BUILDING_IN_HAND) hands.point((aimed ??= hands.middle))
       else {
         aimed = undefined
         hands.point()
@@ -487,9 +524,14 @@ export function createTouch(
     forget() {
       clearTimeout(timer)
       one = two = undefined
-      pinch.forget()
+      pinch.end()
       doing = 'nothing'
       modifier = aimed = undefined
+    },
+
+    mission() {
+      this.forget()
+      pinch.forget()
     },
   }
 }
