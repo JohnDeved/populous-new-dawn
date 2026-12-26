@@ -28,6 +28,7 @@ import { Records } from './records.ts'
 import { shadows } from './shadows.ts'
 import { sky } from './sky.ts'
 import { sorted, Sorted } from './sorted.ts'
+import { space } from './space.ts'
 import { spells } from './spells.ts'
 import { sprites } from './sprites.ts'
 import { ALONE, ON_GLOBE, ON_PANEL, type Stage } from './stage.ts'
@@ -37,7 +38,20 @@ import { View } from './view.ts'
  * The order in which the layers prepare a picture. PASS says who is painted first. Between
  * `objects` and `sorted` each can add to the sorted list.
  */
-const NAMED = { objects, sky, land, sprites, models, shadows, spells, overlays, sorted, globe, map }
+const NAMED = {
+  objects,
+  sky,
+  land,
+  sprites,
+  models,
+  shadows,
+  spells,
+  overlays,
+  sorted,
+  globe,
+  map,
+  space,
+}
 const LAYERS = Object.values(NAMED)
 
 /** These also draw in the world view, all others only on the ground. */
@@ -48,7 +62,7 @@ const EVERYWHERE: readonly unknown[] = [objects, sky, globe, map]
  * the credits. Such a layer is also in NAMED, and has `screen` in place of `mission`. The scene is
  * then seen through the camera's layer ALONE, so its meshes need `layers.set(ALONE)`.
  */
-const ON_SCREEN: Record<number, readonly unknown[]> = {}
+const ON_SCREEN: Record<number, readonly unknown[]> = { 10: [space] }
 
 /** The round map stands here in the original. */
 const MAP_AT = { x: 0, y: 0, width: 100, height: 96 }
