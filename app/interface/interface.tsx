@@ -8,13 +8,23 @@ import { allLayouts, fromBackToFront } from './layouts.ts'
 import { placeButtons } from './messages/box.ts'
 import { nameAt, placeInRules } from './messages/messages.ts'
 import { runTooltip } from './messages/tooltip.ts'
-import { elementAt, mapPlace } from './panel/panel.ts'
+import { elementAt as panelAt, mapPlace } from './panel/panel.ts'
 import { inOriginal, isDrawn } from './panel/reward.ts'
 import { forgetOldFiles, readPicturesFrom } from './pictures.ts'
 import { stepCursor } from './world/cursor.ts'
 import { measurePanel, pointedEntry, stepPanels } from './world/info-panels.ts'
 import { SystemPointer } from './world/system-pointer.ts'
+import {
+  isInBook,
+  isOpen,
+  pointedInBook,
+  scrollBook,
+  stepBook,
+} from './encyclopaedia/encyclopaedia.ts'
+import { MENU_OPEN } from '../../game/input.ts'
 
+/** CSS pixels in a line. Some browsers count the wheel in lines. */
+const LINE = 33
 /** `draw_mode` */
 const ON_GROUND = 0
 
@@ -51,6 +61,14 @@ export function createInterface(
     }
   })
   document.documentElement.addEventListener('pointerleave', () => (pointer = undefined))
+  addEventListener('wheel', ({ deltaY, deltaMode, ctrlKey }) => {
+    if (!screen || ctrlKey || !deltaY || !isOpen(game)) return
+    if (game.globals.level_flags_1 & MENU_OPEN) return
+    const pixels = deltaMode ? deltaY * LINE : deltaY
+    scrollBook(game, screen.panel, (pixels * screen.ratio) / screen.scale)
+    // The page may stand still
+    old = true
+  })
   game.answers.draw_info_panel = (...given) => {
     const [panel, object, , , , , measures] = given as [number, number, ...number[]]
     if (measures) measurePanel(game, panel, object)
@@ -106,6 +124,13 @@ export function createInterface(
   const under = (x: number, y: number) =>
     pointedEntry(game, ({ name }) => stage.get('infoPanels')?.anchor(name), x, y)
 
+  const BOOK = 'encyclopaedia'
+  const elementAt: typeof panelAt = (one, x, y) =>
+    screen && isInBook(one, screen, x, y) ? BOOK : panelAt(one, x, y)
+  /** What the open book makes of the pointer, unless something else lies over it. */
+  const inBook = (covered: string | undefined, x: number, y: number) =>
+    isOpen(game) && (!covered || covered === BOOK) ? pointedInBook(game, screen!, x, y) : {}
+
   const sameScreen = (now: Screen) =>
     screen?.scale === now.scale &&
     screen.width === now.width &&
@@ -133,6 +158,7 @@ export function createInterface(
       runTooltip(game)
       stepCursor(game)
       stepPanels(game)
+      if (screen) stepBook(game, screen.panel)
       if (!game.globals.middle_drag) drag = pointer
     },
     draw(moment: Moment) {
@@ -150,7 +176,11 @@ export function createInterface(
     under(x, y) {
       if (!screen) return {}
       const covered = nameAt(game, screen, x, y) ?? elementAt(game, x, y)
-      return { ...(covered ? {} : under(x, y)), ...placeInRules(game, screen, x, y) }
+      return {
+        ...(covered ? {} : under(x, y)),
+        ...placeInRules(game, screen, x, y),
+        ...inBook(covered, x, y),
+      }
     },
   }
 }
