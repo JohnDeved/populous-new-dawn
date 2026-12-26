@@ -525,6 +525,6 @@ First step: pack, files, mission 1 loads. Second: effects and music. Third: camp
 - `minimp3` with these files, and music in a browser at all.
 - Whether the four save places are enough in every mission and over long games.
 - Mixer behaviour with many voices at once: where the sum of ten loud voices is cut off.
-- The pause menu's restart, the outro after mission 24 and the credits were read, not run.
+- The outro after mission 24 and the credits were read, not run.
 - Boats, balloons, burning buildings, Swamp and Volcano as lasting sounds: read, not seen in the runs.
 - File lists of the tutorial and of the Direct3D sky come from the headers and the code.

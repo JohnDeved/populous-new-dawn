@@ -11,7 +11,7 @@ void open_menu(int number)
     T_menu_item *item = row->item;
     switch (row->kind) {
     case PAGE: run_row(PART(*item, 4, 4), item); break;
-    case 6: run_row(item->value, item); break;
+    case LIST: run_row(item->value, item); break;
     case VALUE_BUTTON: case SLIDER: run_row(item->texts, item); break;
     case CHOICE: run_row(item->position, item); break;
     case ON_OFF: run_row(item->choice, item); break;

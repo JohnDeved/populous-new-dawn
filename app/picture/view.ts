@@ -221,22 +221,22 @@ export class View {
     const drop = whole((across * across + depth * depth) * this.curvature.value)
     const above = whole(wayX * up.value.x + height * up.value.y + wayY * up.value.z) - drop
     if (depth + EYE < 1) return false
-    found.x = this.centre.x + this.enlarged(across, depth)
-    found.y = this.centre.y - this.enlarged(above, depth)
+    const size = this.scale / (depth + EYE)
+    found.x = this.centre.x + (this.exact ? this.enlarged(across, depth) : across * size)
+    found.y = this.centre.y - (this.exact ? this.enlarged(above, depth) : above * size)
     found.depth = depth
-    found.size = this.scale / (depth + EYE)
+    found.size = size
     return true
   }
 
   /** The original divides once per point, and its places are whole sixteenths of a pixel. */
   private enlarged(distance: number, depth: number): number {
-    if (!this.exact) return (distance * this.scale) / (depth + EYE)
     const inverse = Math.trunc(0x8000000 / (depth + EYE))
     const large = Math.floor((distance * this.scale) / (ZOOM * 4096))
     return Math.floor((large * inverse) / 65536) / 16
   }
 }
 
-const wrap = (place: number) => ((place % 65536) + 65536) % 65536
+const wrap = (place: number) => place - 65536 * Math.floor(place / 65536)
 /** The short way around the world. */
 const way = (distance: number) => wrap(distance + 32768) - 32768

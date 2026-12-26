@@ -7,6 +7,8 @@ This folder runs the converted rules (`original/raw/`) as WebAssembly. It is the
     node --test                                                          tests of this folder
     python judge/browser.py .tools/game --mission 5 --turns 300 --seed 1 compares every turn with the original
     python judge/input.py .tools/game --mission 5 --ticks 300 --seed 1   the same with keys, clicks and the control panel
+    node judge/page.ts                                                   plays missions in Chromium and in Node, and compares the memory
+    pnpm exec vite build --mode game                                     dist/: the page with rules and packs, for any folder of a static host
 
 | File | Holds |
 | --- | --- |
@@ -49,6 +51,7 @@ The original draws at most 40 pictures and plays 12 turns per second. Parts of t
 - `action(number)` runs one action directly. The numbers are the cases in `process_cmd`; `original/docs/interface.md` describes them.
 - The interface lays out texts, so it tells the rules three results: `message_box_places` (or it uses `pressBoxButton`), `help_scroll_end` and the last picture place of a reward (`reward_flight_start_point`, which a hook can replace).
 - With the option of scrolling tooltips the interface counts `tooltip_scroll_wait` down and then moves `tooltip_scroll`. The rules only set both back.
+- After `left` turns true the rules have asked for another screen, for example with Space after a result. The mission is over, and no more ticks belong to it.
 - `shake` is what an earthquake adds to the camera in this tick. The camera in memory does not have it.
 
 ## A mod
@@ -89,13 +92,16 @@ The original draws at most 40 pictures and plays 12 turns per second. Parts of t
 1. **The tables of the program,** from `start.bin`. `tools/pack.ts` cuts them out of `d3dpoptb.exe`: the sections `.rdata` and `.data`, and two small tables that lie between the code. No code of the program is in it.
 2. **The original's own start,** converted: options (`apply_default_options`), texts (`init_lang`) and everything else (`init_all`). As in the original, mission 1 is started once on the way, unseen. That leaves traces: without it, the computer tribes keep a spell in the first campaign mission that they should lose.
 
-`start(mission, 'single')` is the original's menu for single missions, `start(mission, 'campaign')` its star map: Blue knows what he has learned, and gets two extra spells in some missions. A new campaign begins with `game.rules.call('start_campaign')`. Both load the mission with the original's code, which asks `readFile` for its files by name and at once. So the packs must be there before. `start` throws an error with the name of the first file that is missing; load the packs and call it again. The names of all packs, their files and hashes are in `tools/files.json`; `mission 5` stands for the packs that mission needs besides `core`. `start` works again at any time, for the next mission or the same one.
+`start(mission, 'single')` is the original's menu for single missions, `start(mission, 'campaign')` its star map: Blue knows what he has learned, and gets two extra spells in some missions. A new campaign begins with `game.rules.call('start_campaign')`. Both load the mission with the original's code, which asks `readFile` for its files by name and at once. So the packs must be there before. `start` throws an error with the name of the first file that is missing; load the packs and call it again. The names of all packs, their files and hashes are in `tools/files.json`; `mission 5` stands for the packs that mission needs besides `core`. `start` works again at any time, for the next mission or the same one. `restart()` is Restart Level of the menu over the game, for the mission that runs.
 
 Compare a start without any help of the emulator with the original:
 
     python judge/browser.py .tools/game --start single --mission 5 --turns 600 --seed 1
     python judge/browser.py .tools/game --start campaign --mission 5 --after 4
+    python judge/browser.py .tools/game --start single --mission 5 --again
 
 After loading, the whole state and all globals that the rules use must be the same, and everything they point to: texts, models, shapes, animations, the lists of sprites. `OUTSIDE` in `judge/browser.py` lists the exceptions: the control panel, the star map and other things for the picture and the interface. Then every turn must be the same.
 
 A saved game is a copy of parts of the memory with their addresses, see `restore`.
+
+In the page `play(mission, how)` and `restart()` of `app/main.tsx` do all of this, again and again without a reload. `?mission=5` starts one, `?missions` shows a row with all of them, and `&state` a line with the turn.

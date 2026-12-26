@@ -7,7 +7,7 @@ export type PlaceHook<T extends Any> = Hook<Parameters<T>, ReturnType<T>>
 
 interface Place<T extends Any> {
   /** The newest one counts. A mod that adds a name we have takes our place until it goes. */
-  contents: T[]
+  contents: { content: T }[]
   hooks: Active<Parameters<T>, ReturnType<T>>[]
   run: T
 }
@@ -29,11 +29,13 @@ export class Places<T extends Any> {
   /** `instead` names the functions of the original that this one is written for. */
   add(name: string, content: T, { instead = [] as string[] } = {}): () => void {
     const place = this.place(name)
-    place.contents.push(content)
+    const added = { content }
+    place.contents.push(added)
     for (const original of instead) this.stands.set(original, name)
     this.renew(place)
+    // A mod may take something back itself, and it goes once more with the mod
     return () => {
-      place.contents.splice(place.contents.lastIndexOf(content), 1)
+      place.contents = place.contents.filter(other => other !== added)
       this.renew(place)
     }
   }
@@ -44,7 +46,7 @@ export class Places<T extends Any> {
     place.hooks.push(active)
     this.renew(place)
     return () => {
-      place.hooks.splice(place.hooks.indexOf(active), 1)
+      place.hooks = place.hooks.filter(other => other !== active)
       this.renew(place)
     }
   }
@@ -66,7 +68,7 @@ export class Places<T extends Any> {
   }
 
   private renew(place: Place<T>): void {
-    const content = place.contents.at(-1)
+    const content = place.contents.at(-1)?.content
     if (!content) return
     place.run = (
       place.hooks.length

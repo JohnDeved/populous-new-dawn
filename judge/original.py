@@ -2,6 +2,9 @@
 import hashlib
 import struct
 
+from unicorn import UC_HOOK_CODE
+from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ESP
+
 from host import Original
 from names import FUNCTION, address, offset, place, size, value
 
@@ -40,8 +43,13 @@ class Mission:
         o.call(o.entry, until=0x4A4450)
         for function in HARDWARE:
             o.skip(function)
+        # The end of malloc_1. Small pieces lie in a bigger block of Windows
+        o.cpu.hook_add(UC_HOOK_CODE, lambda cpu, *_: o.sizes.update(
+            {cpu.reg_read(UC_X86_REG_EAX): o.u32(cpu.reg_read(UC_X86_REG_ESP) + 4)}), begin=0x526644, end=0x526644)
         o.skip(0x56D200, pop=4)    # Earthquake and Volcano switch the music here
         o.run(0x4A4450, 0x4A4586)  # the program's own startup, up to its main loop
+        o.skip(FUNCTION['show_quick_defaults_row'])  # how fast is the processor?
+        o.call(FUNCTION['set_up_menus'])  # a part of 458790
         if started:
             started(o)
         for name in ('frames_last_second', 'frame_rate_without_limit'):
@@ -71,6 +79,11 @@ class Mission:
         o.call(FUNCTION['set_draw_mode'], o.u16(address('draw_mode')), 0)
         o.call(FUNCTION['queue_order_packet'])
         o.call(FUNCTION['clear_staged_packets'])
+
+    def restart(self):
+        """Restart Level in the menu over the game."""
+        self.o.call(FUNCTION['open_pause_menu'])
+        self.o.call(FUNCTION['restart_level'], 0)
 
     @property
     def turn(self): return self.o.u32(TURN)

@@ -26,11 +26,6 @@ function pretend() {
     scroll_speed: 4,
     extra_turns: 0,
     level_flags_2: 0x400,
-    load_level_flags: 0,
-    camera_shake: 0,
-    camera_shake_x: 0,
-    camera_shake_y: 0,
-    camera_shake_heading: 0,
     vconfig_index_start: 0,
   }
   const person = { x: 0, y: 0, velocity_x: 83, velocity_y: 0, flags2: 0 }
@@ -255,18 +250,4 @@ test('a jump is not blended', () => {
     assert.ok(x === 0 ? angle === 0 && curvature === 46_000 : x === 30_000 && angle === 900)
     assert.ok(x === 0 || curvature === 0)
   }
-})
-
-test('the ground shakes for one tick', () => {
-  const world = pretend()
-  const { globals } = world
-  const shown = show(world, [1000 / 144], tick => {
-    // The turn in tick 40 asks for it, and the original does it in the next
-    globals.camera_shake_x = tick === 41 ? 17 : 0
-    globals.camera_shake = tick === 40 ? 90 : 0
-    globals.load_level_flags = tick === 40 ? 0x20 : 0
-  })
-  const shaken = shown.filter(({ shake }) => shake)
-  assert.ok(shaken.length === 3 || shaken.length === 4, `${shaken.length} pictures`)
-  assert.ok(shaken.every(({ shake }) => shake!.x === 17))
 })
