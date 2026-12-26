@@ -1,101 +1,115 @@
-import { attribute, float, instanceIndex, texture, uniform, varying, vec2, vec4 } from 'three/tsl'
-import {
-  BufferAttribute,
-  OrthographicCamera,
-  DataTexture,
-  InstancedBufferAttribute,
-  InstancedBufferGeometry,
-  LinearFilter,
-  Mesh,
-  type Node,
-  NodeMaterial,
-  RenderTarget,
-  Scene,
-  type WebGPURenderer,
-} from 'three/webgpu'
+import { float, texture, uniform } from 'three/tsl'
+import { ExternalTexture, LinearFilter, type Node, type WebGPURenderer } from 'three/webgpu'
 import { FINE, Painter } from './bake.ts'
 import type { Footprints } from './footprints.ts'
 import { MAP } from './ground.ts'
 
-/** Cells along each side of the picture that carries new cells to the card. */
-const CARRIED = 16
-const WIDTH = CARRIED * FINE
+/** Uses of the texture for WebGPU: shaders read it, and we write into it. */
+const USAGE = 4 | 2
+
+/** The parts of a renderer that Three.js keeps to itself. */
+interface Backend {
+  device?: GPUDevice
+  gl?: WebGL2RenderingContext
+  state?: {
+    bindTexture(type: number, texture: WebGLTexture): void
+    unbindTexture(): void
+    pixelStorei(name: number, value: number | boolean): void
+  }
+}
 
 /**
- * The painted ground of the whole map as one texture on the card. New cells are laid side by
- * side into a small picture, and one draw copies them to their places.
+ * The painted ground of the whole map as one texture on the card. Changed cells are written into it
+ * one by one. Three.js would send all of it again, or draw into it, and for that a phone loads and
+ * stores all 64 MB.
  */
 export class Tiles {
   readonly painter: Painter
   /** Pixels along each side of a cell. */
   private readonly texels = uniform(FINE)
-  private readonly map = new RenderTarget(MAP * FINE, MAP * FINE, {
-    depthBuffer: false,
-    magFilter: LinearFilter,
-    minFilter: LinearFilter,
-    generateMipmaps: false,
-  })
-  private readonly pixels = new Uint32Array(WIDTH ** 2)
-  private readonly carrier: DataTexture
-  private readonly places = new InstancedBufferAttribute(new Float32Array(CARRIED ** 2 * 2), 2)
-  private readonly geometry = new InstancedBufferGeometry()
-  private readonly scene = new Scene()
-  private readonly camera = new OrthographicCamera()
-  private readonly renderer: WebGPURenderer
+  private readonly map = new ExternalTexture()
+  /** Cells side by side on their way to the card, up to a whole row of the map. */
+  private readonly pixels = new Uint32Array(MAP * FINE ** 2)
+  private readonly bytes = new Uint8Array(this.pixels.buffer)
+  private readonly backend: Backend
 
   constructor(renderer: WebGPURenderer, footprints: Footprints) {
-    this.renderer = renderer
+    this.backend = renderer.backend as Backend
     this.painter = new Painter(footprints)
-    this.carrier = new DataTexture(new Uint8Array(this.pixels.buffer), WIDTH, WIDTH)
-    const { geometry, places, carrier } = this
-    const corners = new Float32Array([0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0])
-    geometry.setAttribute('position', new BufferAttribute(corners, 3))
-    geometry.setAttribute('place', places)
-
-    const material = new NodeMaterial()
-    material.depthTest = false
-    material.depthWrite = false
-    const corner = attribute<'vec3'>('position', 'vec3').xy
-    const slot = vec2(float(instanceIndex.mod(CARRIED)), float(instanceIndex.div(CARRIED)))
-    const target = attribute<'vec2'>('place', 'vec2').add(corner).div(MAP).mul(2)
-    material.vertexNode = vec4(target.x.sub(1), target.y.oneMinus(), 0, 1)
-    const from = varying(slot.add(corner).mul(this.texels).div(WIDTH))
-    material.fragmentNode = texture(carrier, from).level(float(0))
-    const mesh = new Mesh(geometry, material)
-    mesh.frustumCulled = false
-    this.scene.add(mesh)
+    this.map.magFilter = this.map.minFilter = LinearFilter
+    this.create()
   }
 
   /** Paint cells that have changed, no more than `most`. Those that wait longest come first. */
   update(most: number): void {
-    const { painter, pixels, places, renderer } = this
+    const { painter, pixels } = this
     if (!painter.count) return
     const { side: texels } = painter
-    let left = Math.min(painter.count, most)
     if (texels !== this.texels.value) {
       this.texels.value = texels
-      this.map.setSize(MAP * texels, MAP * texels)
-      left = painter.count
+      this.create()
+      most = painter.count
     }
-    const before = renderer.autoClear
-    renderer.autoClear = false
-    renderer.setRenderTarget(this.map)
-    while (left) {
-      const count = Math.min(left, CARRIED ** 2)
-      left -= count
-      for (let i = 0; i < count; i++) {
-        const cell = painter.take()
-        const row = Math.floor(i / CARRIED)
-        painter.paint(cell, pixels, (row * WIDTH + (i % CARRIED)) * texels, WIDTH)
-        places.setXY(i, cell % MAP, Math.floor(cell / MAP))
+    for (let left = Math.min(painter.count, most); left > 0;) {
+      const cell = painter.take()
+      const column = cell % MAP
+      // Those beside it that come next go with it
+      let run = 1
+      while (run < left && column + run < MAP && painter.next === cell + run) {
+        painter.take()
+        run++
       }
-      this.carrier.needsUpdate = true
-      places.needsUpdate = true
-      this.geometry.instanceCount = count
-      renderer.render(this.scene, this.camera)
+      const width = run * texels
+      for (let i = 0; i < run; i++) painter.paint(cell + i, pixels, i * texels, width)
+      this.write(column * texels, Math.floor(cell / MAP) * texels, width, texels)
+      left -= run
     }
-    renderer.setRenderTarget(null)
-    renderer.autoClear = before
+  }
+
+  /** Makes the texture, with the size that the cells have now. */
+  private create(): void {
+    const { map } = this
+    const { device, gl, state } = this.backend
+    const size = MAP * this.texels.value
+    const old = map.sourceTexture
+    map.dispose()
+    if (device) {
+      ;(old as GPUTexture | null)?.destroy()
+      map.sourceTexture = device.createTexture({
+        size: [size, size],
+        format: 'rgba8unorm',
+        usage: USAGE,
+      })
+    } else {
+      gl!.deleteTexture(old as WebGLTexture | null)
+      map.sourceTexture = gl!.createTexture()
+      state!.bindTexture(gl!.TEXTURE_2D, map.sourceTexture)
+      gl!.texStorage2D(gl!.TEXTURE_2D, 1, gl!.RGBA8, size, size)
+      gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_MIN_FILTER, gl!.LINEAR)
+      gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_MAG_FILTER, gl!.LINEAR)
+      state!.unbindTexture()
+    }
+    map.needsUpdate = true
+  }
+
+  /** Puts what is in `pixels` to its place. */
+  private write(x: number, y: number, width: number, height: number): void {
+    const { bytes, map } = this
+    const { device, gl, state } = this.backend
+    if (device) {
+      device.queue.writeTexture(
+        { texture: map.sourceTexture as GPUTexture, origin: [x, y] },
+        bytes,
+        { bytesPerRow: 4 * width },
+        [width, height]
+      )
+      return
+    }
+    state!.bindTexture(gl!.TEXTURE_2D, map.sourceTexture as WebGLTexture)
+    state!.pixelStorei(gl!.UNPACK_FLIP_Y_WEBGL, false)
+    state!.pixelStorei(gl!.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
+    gl!.texSubImage2D(gl!.TEXTURE_2D, 0, x, y, width, height, gl!.RGBA, gl!.UNSIGNED_BYTE, bytes)
+    state!.unbindTexture()
   }
 
   /** Colour of the ground. `cell`: column and row on the map, `place`: 0 to 1 inside the cell. */
@@ -104,6 +118,6 @@ export class Tiles {
     const { texels } = this
     const inside = place.mul(texels).clamp(0.5, texels.sub(0.5))
     const at = cell.mul(texels).add(inside).div(texels.mul(MAP))
-    return texture(this.map.texture, at).level(float(0)).rgb
+    return texture(this.map, at).level(float(0)).rgb
   }
 }

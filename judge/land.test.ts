@@ -8,7 +8,6 @@ import { FINE, Painter } from '../app/picture/bake.ts'
 import { Colours } from '../app/picture/colours.ts'
 import { Footprints } from '../app/picture/footprints.ts'
 import { Ground, MAP } from '../app/picture/ground.ts'
-import { PAINTED } from '../app/picture/land.ts'
 
 const skip = !isBuilt() || !isPacked()
 /** `object.class` of an effect, and models of effects that change the land. */
@@ -78,6 +77,9 @@ test('painting only what has changed gives the same land', { skip }, async () =>
   }
   assert.ok(painted > 1000, `only ${painted} cells have changed`)
 })
+
+/** Cells that are painted in a turn here. */
+const PAINTED = 200
 
 test('the cells that wait longest are painted first', { skip }, async () => {
   const { game, colours, footprints, ground, painter } = await start()

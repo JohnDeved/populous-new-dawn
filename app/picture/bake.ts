@@ -131,6 +131,11 @@ export class Painter {
     return cell
   }
 
+  /** The cell that `take` gives next, or -1. */
+  get next(): number {
+    return this.count ? this.changed[this.oldest]! : -1
+  }
+
   /** Paint a cell into a picture that is `width` wide, from the pixel `at` on. */
   paint(cell: number, out: Uint32Array, at: number, width: number): void {
     const { rows, darkness, cliffs, seen, strength, heights, slopes, fades, detail, pixels } = this
