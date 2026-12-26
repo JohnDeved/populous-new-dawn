@@ -103,6 +103,20 @@ function unpack(content: Uint8Array, number: number): Picture {
   return { width, height, pixels }
 }
 
+/** The part of a picture that is not empty. */
+export function coveredPart({ width, height, pixels }: Picture) {
+  let [left, top, right, bottom] = [width, height, 0, 0]
+  for (let at = 0; at < pixels.length; at++) {
+    if (pixels[at] === HOLE) continue
+    const [x, y] = [at % width, Math.floor(at / width)]
+    left = Math.min(left, x)
+    right = Math.max(right, x + 1)
+    top = Math.min(top, y)
+    bottom = Math.max(bottom, y + 1)
+  }
+  return { x: left, y: top, width: right - left, height: bottom - top }
+}
+
 /** Side of the largest texture for a picture. */
 const LARGEST = 64
 
@@ -113,16 +127,8 @@ const LARGEST = 64
  */
 function coarse(picture: Picture): Picture {
   const { width, height, pixels } = picture
-  let [left, top, right, bottom] = [width, height, 0, 0]
-  for (let at = 0; at < pixels.length; at++) {
-    if (pixels[at] === HOLE) continue
-    const [x, y] = [at % width, Math.floor(at / width)]
-    left = Math.min(left, x)
-    right = Math.max(right, x + 1)
-    top = Math.min(top, y)
-    bottom = Math.max(bottom, y + 1)
-  }
-  const [wide, high] = [right - left, bottom - top]
+  const { x: left, y: top, width: wide, height: high } = coveredPart(picture)
+  const [right, bottom] = [left + wide, top + high]
   let step = 1
   while (Math.max(wide, high) > LARGEST * step) step *= 2
   if (step === 1) return picture

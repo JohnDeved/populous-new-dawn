@@ -5,6 +5,7 @@
  */
 import type { Records } from '../../game/names.ts'
 import { lineHeight, widthOf } from './fonts.ts'
+import type { Face } from './panel/model.ts'
 import { pictureOf } from './pictures.ts'
 
 interface Common {
@@ -17,6 +18,13 @@ interface Common {
    * place in the last tick to the one in this tick, by whole pixels of the display.
    */
   glide?: string
+  /**
+   * The graphics card draws the item, anew in every picture, together with its neighbours that
+   * have this field (flight.ts). Between two ticks a thing is between its places. This is the
+   * number of the thing, or 0 for what stands still until the next tick. Below 0 in the first
+   * tick of a new thing: it does not come from where the last one with this number was.
+   */
+  flies?: number
   /**
    * What x and y count from: the pointer, or a point of the map. The items stay there in
    * every picture, also between two ticks. Missing: the corner of the screen.
@@ -62,6 +70,11 @@ export type SpriteItem = Common &
     repeat?: [number, number]
     mirror?: 'x' | 'y' | 'b'
     /**
+     * Only with `flies`: a part of the picture fills the box, turned to the left around its
+     * middle, 2048 for all around.
+     */
+    turn?: { angle: number; part: Box }
+    /**
      * What the bytes of the picture are, if not colours. `table`: colour and opacity, by the
      * table AL. Only in the menus before a game: `shade` darkens or brightens what is below,
      * `mix` is the carved glass of their boxes and sliders.
@@ -69,7 +82,25 @@ export type SpriteItem = Common &
     blend?: 'table' | 'shade' | 'mix'
   }
 
-export type Item =
+/** The model of a building without perspective. Only the graphics card draws it, see `flies`. */
+export interface ModelItem extends Common {
+  kind: 'model'
+  /** Its point 0. */
+  x: number
+  y: number
+  /** 256 if a unit of the model is a unit of the screen. */
+  size: number
+  angle: number
+  pitch: number
+  /** The button where its faces fly to. */
+  target: { x: number; y: number }
+  faces: Face[]
+}
+
+export type Item = PaintedItem | ModelItem
+
+/** What paint.ts paints. */
+export type PaintedItem =
   | SpriteItem
   /** Every letter is a picture of the file `font`. Width and height follow from the text. */
   | (Common & Box & Ink & { kind: 'text'; text: string; font: string })
@@ -78,6 +109,12 @@ export type Item =
   | (Common & Box & { kind: 'area'; colour: string })
   /** A shape with straight sides, as a list of its corners x, y. */
   | (Common & { kind: 'triangles'; points: number[][]; colour: string })
+
+/** Between the places of the last two ticks. */
+export const between = (a: number, b: number, part: number) => a + (b - a) * part
+/** The shorter way around, 2048 for all around. */
+export const turning = (a: number, b: number, part: number) =>
+  a + (((b - a + 0xc00) & 0x7ff) - 0x400) * part
 
 type Thing = Pick<
   Records['object'],
@@ -202,4 +239,5 @@ export function* partsOf(items: readonly Item[]): Generator<[key: string, part: 
   }
 }
 
-const nameOf = ({ glide = '', at }: Item) => glide + (typeof at === 'object' ? at.name : (at ?? ''))
+const nameOf = ({ flies, glide = '', at }: Item) =>
+  flies === undefined ? glide + (typeof at === 'object' ? at.name : (at ?? '')) : 'flies'

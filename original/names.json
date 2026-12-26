@@ -4407,7 +4407,7 @@
   "00481490": {"name": "start_reward_sparkles", "group": "interface", "confidence": "confirmed", "size": 177, "purpose": "Set up the sparkles of a reward flight; clears the reward number that the building flight looks up later"},
   "00481550": {"name": "start_reward_flight", "group": "interface", "confidence": "confirmed", "size": 70, "purpose": "A reward of the player leaves the world for the control panel"},
   "004815a0": {"name": "start_mana_reward_flight", "group": "interface", "confidence": "confirmed", "size": 857, "purpose": "Set up the flight of a mana reward to the control panel"},
-  "00481900": {"name": "reward_flight_start_point", "group": "interface", "confidence": "confirmed", "size": 186, "purpose": "Last screen position of a reward, or the middle of the view"},
+  "00481900": {"name": "reward_flight_start_point", "group": "interface", "confidence": "confirmed", "size": 186, "purpose": "Last screen position of a reward, or the middle of the round map"},
   "004819c0": {"name": "start_building_reward_flight", "group": "interface", "confidence": "confirmed", "size": 985, "purpose": "Set up the flight of a building reward"},
   "00481da0": {"name": "start_death_mana_flight", "group": "interface", "confidence": "confirmed", "size": 710, "purpose": "Mana flies between the player and the tribe that killed or lost a Shaman"},
   "00482070": {"name": "start_foreign_mana_flight", "group": "interface", "confidence": "confirmed", "size": 534, "purpose": "Mana flies between two other tribes on the control panel"},

@@ -10,7 +10,7 @@ import type * as TSL from 'three/tsl'
 import type { Tick } from '../game/clock.ts'
 import type { Game, Mod, Pointed } from '../game/game.ts'
 import type { PlaceHook } from '../game/places.ts'
-import type { Item } from './interface/items.ts'
+import type { Box, Item } from './interface/items.ts'
 
 /** What the main loop calls. */
 export interface Part {
@@ -91,6 +91,41 @@ export interface Picture extends Part {
     tribe: number,
     scale: number
   ): void
+  /** Calls `draw` with the next picture. `target` lies over the whole window and gets its size. */
+  drawOver(target: HTMLCanvasElement, draw: (card: Card, moment: Moment) => void): void
+}
+
+/** What the graphics card can draw over the interface, from back to front. Places are units. */
+export interface Card {
+  /**
+   * A picture of HFX in a box. With `tint`, a number of the palette, its bytes are colour and
+   * opacity.
+   */
+  picture(
+    number: number,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    opacity?: number,
+    tint?: number
+  ): void
+  /** A part of a picture in a box, turned to the left around its middle, 2048 for all around. */
+  turned(
+    number: number,
+    part: Box,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    angle: number,
+    opacity?: number
+  ): void
+  /**
+   * With a tile of the models, 256 for white. Each corner is x, y and its place on the tile, 0 to
+   * 1. Light 32 is the tile's own colour. Opacity 0 shows even the empty texels.
+   */
+  triangle(corners: ArrayLike<number>, tile: number, light: number, opacity: number): void
 }
 
 export interface Heard {

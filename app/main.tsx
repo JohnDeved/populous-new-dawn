@@ -80,7 +80,7 @@ async function start() {
       throw new Error('This browser has neither WebGPU nor WebGL 2, or they are switched off')
     }
   )
-  const interfaces = createInterface(game, files, root, picture.project)
+  const interfaces = createInterface(game, files, root, picture)
   const camera = new CameraMan(game)
   const controls = createControls(game, picture, interfaces, camera)
   const sound = createSound(game, files, picture)

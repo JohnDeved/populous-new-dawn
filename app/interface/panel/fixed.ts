@@ -237,10 +237,17 @@ const FIGHTS = [25, 29]
 /** So much of her life may be missing for the blinking. That is odd, but it is the original's. */
 const NEARLY_HEALTHY = 225
 
+/** Inside of the frame of the portrait. */
+const fieldOf = ({ x, y, width, height }: Box): Box => ({
+  x: x + 2,
+  y: y + 2,
+  width: width - 5,
+  height: height - 5,
+})
+
 const portrait: ButtonLayout = (button, game) => {
   const box = boxOf(game, button)
-  const { x, y, width, height } = box
-  const field = { x: x + 2, y: y + 2, width: width - 5, height: height - 5 }
+  const field = fieldOf(box)
   // Held, the frame stays normal and the field turns white
   const row = PORTRAIT + (button.pointer_over && !isHeld(button) ? 2 : 0)
   const items = [frame(frameRow(game, row), box, button.enabled ? {} : { opacity: GLASS })]
@@ -251,10 +258,19 @@ const portrait: ButtonLayout = (button, game) => {
     FIGHTS.includes(shaman.state) &&
     game.globals.frame_counter & 4
   const back = isHeld(button) ? 'white' : blink ? 'darkRed' : 'dark'
-  items.push(area(colour(game, back), field))
+  return [...items, area(colour(game, back), field)]
+}
+
+/**
+ * The Shaman over it. Her hair and staff reach over the frame. She has a canvas of her own, so the
+ * frame stands still on screens where a unit is no whole number of pixels.
+ */
+export const figure: ButtonLayout = (button, game) => {
+  const shaman = button.enabled ? shamanOf(game) : undefined
+  if (!shaman) return []
+  const field = fieldOf(boxOf(game, button))
   const middle = Math.trunc((2 * field.x + field.width) / 2)
-  const feet = field.y + field.height - ((field.height * 22) >> 8)
-  return [...items, ...figure(game, shaman, middle, feet)]
+  return standing(game, shaman, middle, field.y + field.height - ((field.height * 22) >> 8))
 }
 
 /** Animations of the Shaman: eight directions for each tribe. */
@@ -262,7 +278,7 @@ const DIRECTIONS = 8
 const MIRRORS = [undefined, 'x', 'y', 'b'] as const
 
 /** The Shaman as she stands in the world now (00450e60), feet at x, y. Nothing cuts her off. */
-function figure(
+function standing(
   game: Game,
   shaman: { angle: number; sprite: number; tribe: number; frame: number },
   x: number,

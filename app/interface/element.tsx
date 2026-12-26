@@ -2,7 +2,8 @@
 import { memo } from 'react'
 import type { Game } from '../../game/game.ts'
 import type { Moment, Picture, Screen } from '../parts.ts'
-import { type Box, type Item, partsOf, type Spot } from './items.ts'
+import { Flight } from './flight.ts'
+import { type Box, type Item, type PaintedItem, partsOf, type Spot } from './items.ts'
 import { paint } from './paint.ts'
 
 /** The place of an element between the others. Its canvases come and go inside. */
@@ -31,13 +32,22 @@ export interface View {
   screen: Screen
   moment: Moment
   project: Picture['project']
+  drawOver: Picture['drawOver']
   pointer: { x: number; y: number }
+}
+
+/** Sheet or Flight. */
+interface Canvas {
+  readonly canvas: HTMLCanvasElement
+  show(items: readonly Item[], early: boolean): void
+  turn?(): void
+  draw(view: View): void
 }
 
 /** The canvases of an element: one for what stands still, one for each part that moves. */
 export class Drawn {
   private readonly place: HTMLElement
-  private readonly sheets = new Map<string, Sheet>()
+  private readonly sheets = new Map<string, Canvas>()
 
   constructor(place: HTMLElement) {
     this.place = place
@@ -54,7 +64,10 @@ export class Drawn {
     let i = 0
     for (const [key, part] of parts) {
       let sheet = this.sheets.get(key)
-      if (!sheet) this.sheets.set(key, (sheet = new Sheet()))
+      if (!sheet) {
+        sheet = part[0]!.flies === undefined ? new Sheet() : new Flight()
+        this.sheets.set(key, sheet)
+      }
       const there = this.place.children[i++]
       if (there !== sheet.canvas) this.place.insertBefore(sheet.canvas, there ?? null)
       sheet.show(part, early)
@@ -63,7 +76,7 @@ export class Drawn {
 
   /** The shown time has reached the last turn, see game/clock.ts. */
   turn(): void {
-    for (const sheet of this.sheets.values()) sheet.turn()
+    for (const sheet of this.sheets.values()) sheet.turn?.()
   }
 
   /** Paint what has changed and put everything in its place, once per picture. */
@@ -85,23 +98,23 @@ function turnBefore(spot: Spot | undefined): Spot | undefined {
 const scratch = document.createElement('canvas').getContext('2d')!
 
 /** A canvas around some items. */
-class Sheet {
+class Sheet implements Canvas {
   readonly canvas = document.createElement('canvas')
   private readonly context = this.canvas.getContext('2d')!
-  private items: readonly Item[] = []
+  private items: readonly PaintedItem[] = []
   private box: Box = { x: 0, y: 0, width: 0, height: 0 }
   /** Where it was in the last tick. */
   private from?: Box
   /** The point of the map where it stands at the end of the shown turn. */
   private spot?: Spot | undefined
-  private painted: { items: readonly Item[]; box: Box; enlarged: number } | undefined
+  private painted: { items: readonly PaintedItem[]; box: Box; enlarged: number } | undefined
   private readonly shown = { left: NaN, top: NaN, width: NaN, height: NaN, ratio: 0 }
 
   constructor() {
     Object.assign(this.canvas.style, { position: 'absolute', inset: '0 auto auto 0' })
   }
 
-  show(items: readonly Item[], early: boolean): void {
+  show(items: readonly PaintedItem[], early: boolean): void {
     this.items = items
     const box = around(items)
     this.from = this.from ? this.box : box
@@ -164,8 +177,11 @@ class Sheet {
     this.canvas.hidden = at !== undefined && !anchor
     let { x, y } = this.box
     if (glide && this.from) {
-      x = this.from.x + (x - this.from.x) * moment.tickPart
-      y = this.from.y + (y - this.from.y) * moment.tickPart
+      // Its middle moves evenly, also while it grows
+      const { from, box } = this
+      const back = 1 - moment.tickPart
+      x += (from.x - x + (from.width - box.width) / 2) * back
+      y += (from.y - y + (from.height - box.height) / 2) * back
     }
     if (anchor) {
       x += anchor.x
@@ -195,7 +211,7 @@ class Sheet {
 
 type Edges = [left: number, top: number, right: number, bottom: number]
 
-function edgesOf(item: Item): Edges {
+function edgesOf(item: PaintedItem): Edges {
   if (item.kind === 'triangles') {
     const [x, y] = [item.points.map(point => point[0]!), item.points.map(point => point[1]!)]
     return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)].map(Math.ceil) as Edges
@@ -211,7 +227,7 @@ function edgesOf(item: Item): Edges {
 }
 
 /** The box around some items. */
-export function around(items: readonly Item[]): Box {
+export function around(items: readonly PaintedItem[]): Box {
   const all: Edges = [Infinity, Infinity, -Infinity, -Infinity]
   for (const item of items) {
     const [left, top, right, bottom] = edgesOf(item)
@@ -225,23 +241,32 @@ export function around(items: readonly Item[]): Box {
 
 /** The part of the new list that looks different, if any. The whole list may have moved. */
 export function difference(
-  before: readonly Item[],
+  before: readonly PaintedItem[],
   { x, y }: Box,
-  now: readonly Item[],
+  now: readonly PaintedItem[],
   box: Box
 ): Box | undefined {
   const moved = x !== box.x || y !== box.y
   if (before.length !== now.length) return box
-  const changed: Item[] = []
+  const changed: PaintedItem[] = []
   for (let i = 0; i < now.length; i++) {
     if (sameItem(before[i]!, now[i]!, box.x - x, box.y - y)) continue
     if (moved) return box
-    changed.push(before[i]!, now[i]!)
+    const both = [before[i]!, now[i]!]
+    // A gold bar moves on behind the blue one, and nobody sees it
+    const hidden = now.some((top, k) => k > i && hides(top, both) && hides(before[k]!, both))
+    if (!hidden) changed.push(...both)
   }
   return changed.length ? around(changed) : undefined
 }
 
-function sameItem(a: Item, b: Item, right: number, down: number): boolean {
+function hides(top: PaintedItem, items: PaintedItem[]): boolean {
+  if (top.kind !== 'area' || top.opacity || top.clip) return false
+  const all = around([top, ...items])
+  return all.width === top.width && all.height === top.height
+}
+
+function sameItem(a: PaintedItem, b: PaintedItem, right: number, down: number): boolean {
   const [one, two] = [
     a as unknown as Record<string, unknown>,
     b as unknown as Record<string, unknown>,

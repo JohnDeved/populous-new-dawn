@@ -7,7 +7,8 @@
  *
  * Where our picture is not opaque the world shines through. It comes from NAME.world.png, the
  * scene without its interface; without that file such pixels do not count. A picture with what
- * differs in red goes to work/. The map and the models of the encyclopaedia belong to others.
+ * differs in red goes to work/. The map, models and turned pictures belong to the graphics card.
+ * judge/flight.ts compares what flies.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { crc32, deflateSync, gunzipSync, inflateSync } from 'node:zlib'
@@ -39,6 +40,15 @@ const edges = ({ x, y, width, height }: Box): Edges => [x, y, x + width, y + hei
 /** Places of the map and of models. They are not in the picture behind, so glass there does not count. */
 const foreign = ({ draws }: List): Edges[] =>
   draws.flatMap(({ layer, texture, box }) => (!layer && texture && box ? [box] : []))
+
+/** A turned picture reaches as far as a corner of its box, all around. */
+function turned(item: Drawn): Drawn {
+  if (!('turn' in item)) return item
+  const { x, y, width, height } = item
+  const [middleX, middleY, far] = [x + width / 2, y + height / 2, Math.hypot(width, height) / 2]
+  const box: Edges = [middleX - far, middleY - far, middleX + far, middleY + far]
+  return { ...item, texture: 'turned', box }
+}
 
 /** How far a pixel may be off. */
 function limits({ draws, pointer, size: [width, height] }: List): Uint8Array {
@@ -155,6 +165,7 @@ for (const file of readdirSync(FOLDER).toSorted()) {
   if (width !== 640) continue // Like judge/lists.ts
   const game = new Game(program)
   game.restore(readImage(gunzipSync(readFileSync(`${FOLDER}/${scene}.memory`))).image)
+  list.draws = list.draws.map(turned)
   const items = list.draws.filter(({ layer, texture }) => !layer && !texture).map(whole)
   // The wall behind the menus is copied and never drawn
   if (list.draws.some(({ by }) => by === 'draw_main_menu')) {
