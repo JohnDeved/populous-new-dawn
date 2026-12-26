@@ -20,6 +20,8 @@ export const EFFECTS = 1
 const PICTURES = ['data/hspr0-0.dat', 'data/hfx0-0.dat']
 const ANIMATIONS = ['data/vstart-0.ani', 'data/vfra-0.ani', 'data/vele-0.ani']
 export const STORE = 2048
+/** The font of the group numbers. Its letters begin with the space. */
+const [DIGITS, FIRST_LETTER] = ['data/f00t8-0.dat', 32]
 /** Model tiles: 256 of 32 x 32, 8 in a row. */
 const TILE = 32
 export const TILES = 256
@@ -101,6 +103,8 @@ export interface Models {
   /** First triangle and point, and how many, of each model. */
   first: Uint32Array
   count: Uint32Array
+  /** Behind these come triangles that nobody sees. The pointer finds them. */
+  unseen: Uint32Array
   firstPoint: Uint32Array
   pointCount: Uint32Array
   scale: Float32Array
@@ -120,6 +124,8 @@ export function offsets<Name extends RecordName>(game: Game, record: Name) {
 export class Banks {
   pictures: Pictures[] = []
   animations!: Animations
+  /** The digits as lines: x, y and length of each. They have one colour. */
+  digits: number[][] = []
   models!: Models
 
   /** One layer per file, two bytes per texel: the original's byte, and covered or not. */
@@ -169,6 +175,7 @@ export class Banks {
       const [starts, frames, elements] = ANIMATIONS.map(path => needed(this.files, path))
       this.animations = readAnimations(starts!, frames!, elements!)
     }
+    this.digits = Array.from({ length: 10 }, (_, i) => readLines(needed(this.files, DIGITS), i))
     this.mixed = this.landscape.file('al0')
     this.readColours(this.landscape.palette)
     this.tiles?.dispose()
@@ -217,8 +224,8 @@ export class Banks {
     return this.mix(((value === 15 ? 0 : value) + 2) << 4, 0x82)
   }
 
-  /** Palette number of one of the 16 colours at full opacity. */
-  private mix(byte: number, background = 0): number {
+  /** Palette number of one of the 16 colours at full opacity. The colour is in the high half. */
+  mix(byte: number, background = 0): number {
     // The original replaces the last colour by the first of the palette (004bdb50)
     return byte >> 4 === 15 ? 0 : this.mixed[(byte | 15) * 256 + background]!
   }
@@ -353,6 +360,23 @@ function unpack(data: DataView, at: number, rows: number, out: Uint8Array, start
   }
 }
 
+/** The lines of a digit, coded as in `unpack`. */
+function readLines(content: Uint8Array, digit: number): number[] {
+  const data = view(content)
+  const entry = 8 + 8 * (48 - FIRST_LETTER + digit)
+  const lines: number[] = []
+  let at = data.getUint32(entry + 4, true)
+  for (let y = 0; y < data.getUint16(entry + 2, true); y++) {
+    let x = 0
+    for (let run; (run = data.getInt8(at++)); x += Math.abs(run)) {
+      if (run < 0) continue
+      lines.push(x, y, run)
+      at += run
+    }
+  }
+  return lines
+}
+
 function readAnimations(starts: Uint8Array, frames: Uint8Array, elements: Uint8Array): Animations {
   const column = (content: Uint8Array, size: number, at: number) => {
     const data = view(content)
@@ -407,7 +431,8 @@ function readModels(game: Game): Models {
   const u16 = (at: number) => data.getUint16(at, true)
 
   const column = () => new Uint32Array(total)
-  const [first, count, firstPoint, pointCount] = [column(), column(), column(), column()]
+  const [first, count, unseen] = [column(), column(), column()]
+  const [firstPoint, pointCount] = [column(), column()]
   const scale = new Float32Array(total)
   const flags = new Uint16Array(total)
   let [triangles, points] = [0, 0]
@@ -434,10 +459,13 @@ function readModels(game: Game): Models {
       }
     }
     const faces = data.getUint32(at + model.facs0_ptr, true)
-    for (let f = 0; f < u16(at + model.facs_num); f++) {
-      const it = faces + f * faceSize
+    const all = u16(at + model.facs_num)
+    for (let f = 0; f < 2 * all; f++) {
+      const it = faces + (f % all) * faceSize
       const mode = bytes[it + face.mode]!
-      if (!mode) continue
+      if (f === all) count[i] = next - first[i]!
+      // First those with a mode, then those without
+      if (Boolean(mode) !== f < all) continue
       const tile = u16(it + face.tile) & 255
       const stages = bytes[it + face.stages]!
       const bits =
@@ -471,13 +499,14 @@ function readModels(game: Game): Models {
         next++
       }
     }
-    count[i] = next - first[i]!
+    unseen[i] = next - first[i]! - count[i]!
   }
   return {
     triangles: out,
     points: places,
     first,
     count,
+    unseen,
     firstPoint,
     pointCount,
     scale,

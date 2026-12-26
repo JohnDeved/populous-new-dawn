@@ -18,7 +18,7 @@ import { FROM_BELOW, MODEL, STAGED, type Things } from './objects.ts'
 import type { Sorted } from './sorted.ts'
 import type { Stage } from './stage.ts'
 import { twice } from './twice.ts'
-import { bucketOf, STEP, type View } from './view.ts'
+import { bucketOf, NEAR, STEP, type View } from './view.ts'
 
 /** Triangles in one instance. Unused ones take no room on the screen. */
 export const PIECE = 32
@@ -53,9 +53,6 @@ const MORPH = { size: 0x170, parts: 4, lengths: 0x58, prepared: 0xa8, part: 10 }
 
 /** A step of the table of light, `Banks.lights`. */
 export const DIRECTION = Math.PI / 16
-/** Depth that the original adds to that of each corner on the ground. */
-const MIDDLE = 0x7000
-
 /** Bits of a cell: cut the other way, and models follow the ground here. */
 const [CROSSED, FOLLOWED] = [1, 0x20000]
 
@@ -77,6 +74,8 @@ const [WHITE, GREY] = [32, 25]
 export class Records {
   count = 0
   data = new Float32Array(256 * STRIDE)
+  /** The number of each one's object in `Things`. */
+  thing = new Uint16Array(256)
   private readonly game: Game
   private readonly banks: Banks
   private readonly things: Things
@@ -96,6 +95,7 @@ export class Records {
     for (let i = 0; i < things.count; i++) {
       const kind = things.kind[i]!
       if (kind === MODEL || kind === STAGED || kind === FROM_BELOW) {
+        this.adding = i
         this.add(things.id[i]!, things.address[i]!, kind, things.cell[i]!)
       }
     }
@@ -152,7 +152,11 @@ export class Records {
     const [first, total] = [bank.first[model]!, bank.count[model]!]
     for (let done = 0; done < total; done += PIECE) {
       const to = this.count++ * STRIDE
-      if (to === this.data.length) this.data = twice(this.data)
+      if (to === this.data.length) {
+        this.data = twice(this.data)
+        this.thing = twice(this.thing)
+      }
+      this.thing[this.count - 1] = this.adding
       const out = this.data
       out[to] = x; out[to + 1] = y; out[to + 2] = height; out[to + 3] = angle
       out[to + 4] = dx; out[to + 5] = dy; out[to + 6] = dheight; out[to + 7] = dangle
@@ -162,6 +166,8 @@ export class Records {
       out[to + 16] = bits; out[to + 17] = tribe; out[to + 18] = stage; out[to + 19] = light
     }
   }
+
+  private adding = 0
 
   /** Two models whose points are blended, and the way between them. */
   from = 0
@@ -211,9 +217,7 @@ export class Records {
     const { globals } = game
     if (id !== globals.hovered_model || kind === FROM_BELOW) return -1
     const { bytes, data } = game.rules
-    const box = globals.message_box_state
-    if (box === 2 || box === 3 || globals.level_flags_1 & NO_POINTING) return -1
-    if (game.state.game_flags & 0x20 || game.rules.call('window_is_open', 2)) return -1
+    if (globals.level_flags_1 & NO_LIGHT || !isPointing(game)) return -1
     const [tribe, group] = [data.getInt8(address + at.tribe), bytes[address + at.class]!]
     const own = tribe === globals.player_tribe
     const angel = group === 6 && bytes[address + at.model] === 8
@@ -221,14 +225,22 @@ export class Records {
     const attacked = group === BUILDING && !own && bytes[address + DISGUISE]! & 0x10
     if (angel && own) return -1
     if (!(busy || own || group === VEHICLE || tribe === -1 || angel || attacked)) return -1
-    return game.state.order_turn & 2 ? WHITE : GREY
+    return globals.hover_blink ? WHITE : GREY
   }
 }
 
 /** `object.class` */
 const [BUILDING, VEHICLE] = [2, 4]
-/** `level_flags_1`: flights, tours and the like. */
-const NO_POINTING = 0x50000020
+/** `level_flags_1`: a script has the camera, and models under the pointer do not light up. */
+const [SCRIPT, NO_LIGHT] = [0x10000020, 0x40000000]
+
+/** Does the pointer mean something in the world now (0046e030)? */
+export function isPointing({ globals, rules, state }: Game): boolean {
+  const box = globals.message_box_state
+  if (box === 2 || box === 3 || globals.info_panel_pointed) return false
+  if (globals.level_flags_1 & SCRIPT || state.game_flags & 0x20) return false
+  return !rules.call('window_is_open', 2)
+}
 
 /** Places of the points of models for the processor, as the vertex shader has them. */
 export class Points {
@@ -279,19 +291,25 @@ export class Points {
     return this.exact ? Math.floor(value + 0.002) : value
   }
 
+  /** On the way from the first shape to the second. The original cuts the way (0040cc60). */
+  private between(one: number, two: number, way: number): number {
+    const { points } = this.banks.models
+    const step = (points[two]! - points[one]!) * way
+    return points[one]! + (this.exact ? Math.trunc(step + Math.sign(step) * 0.001) : step)
+  }
+
   /** Work out where a point of the chosen model is. */
   take(number: number): void {
     const { data, at, exact, sin: s, cos: c } = this
-    const { points } = this.banks.models
     const one = 4 * (data[at + 14]! + number)
     const two = 4 * (data[at + 15]! + number)
     const way = data[at + 11]!
     const scale = data[at + 10]!
     const tilt = data[at + 8]! * ROUND
     const roll = data[at + 9]! * ROUND
-    let x = this.whole((points[one]! + (points[two]! - points[one]!) * way) * scale)
-    let y = this.whole((points[one + 1]! + (points[two + 1]! - points[one + 1]!) * way) * scale)
-    let z = this.whole((points[one + 2]! + (points[two + 2]! - points[one + 2]!) * way) * scale)
+    let x = this.whole(this.between(one, two, way) * scale)
+    let y = this.whole(this.between(one + 1, two + 1, way) * scale)
+    let z = this.whole(this.between(one + 2, two + 2, way) * scale)
     const first = data[at + 16]! & HEADING_FIRST
     if (first) [x, z] = [x * c + z * s, z * c - x * s]
     if (tilt || roll) {
@@ -336,6 +354,8 @@ export class Triangles {
   /** Places of the three corners on the screen, in units. */
   readonly screen = new Float64Array(6)
   light = 0
+  /** We see its front. The back is seen only of unfinished buildings. */
+  front = true
   bucket = 0
   step = 0
   /** Number of its tile, `TILES` for none. */
@@ -393,7 +413,8 @@ export class Triangles {
     const front =
       (screen[2]! - screen[0]!) * (screen[5]! - screen[1]!) -
       (screen[3]! - screen[1]!) * (screen[4]! - screen[0]!)
-    if (front <= 0 && stage < 0) return false
+    this.front = front > 0
+    if (!this.front && stage < 0) return false
 
     const bits = triangles[t + 3]!
     if (data[at + 19]! >= 0) this.light = data[at + 19]!
@@ -405,8 +426,8 @@ export class Triangles {
       }
     }
     if (bits & BRIGHT && !this.cut) this.light = Math.max(this.light, 32)
-    const depth = Math.floor(((sum + 3 * MIDDLE) * 85) / 256)
-    this.bucket = bucketOf(depth - MIDDLE, -16 * triangles[t + 10]!)
+    const depth = Math.floor(((sum + 3 * NEAR) * 85) / 256)
+    this.bucket = bucketOf(depth - NEAR, -16 * triangles[t + 10]!)
     this.step = STEP.model + (triangles[t + 11]! & 255)
     if (bits & PLAIN && !this.cut) this.tile = TILES
     else {

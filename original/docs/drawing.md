@@ -139,7 +139,9 @@ pixel = CLIFF[(cliff >> 2) * 128 + BIGF[row * 256 + dark]]
 - Lava has no picture of its own: it is the cell's cliff byte. The code for an extra lava layer (`alavaa.dat`, cell flag 0x40000) ends in an empty function (00472d80).
 
 ### Overlays (00474ba0)
-Building plans and marked cells are land triangles drawn again with a tile from the model atlas. The tile depends on which of the 8 neighbours have the same mark: 7 alone, 3 end, 2 strip, 6 corner, 5 one open side, 0, 1, 4 inner corners, 15 filled; plus 48. Mark 0x100 (invalid) is tinted 0xffff2020. Mark 0x400 shows only for its owner. Tile 242 is the entrance arrow.
+Building plans and marked cells are land triangles drawn again with a tile from the model atlas. The tile depends on which of the 8 neighbours have the same mark: 7 alone, 3 end, 2 strip, 6 corner, 5 one open side, 0, 1, 4 inner corners, 15 filled; plus 48. Mark 0x100 (invalid) is tinted 0xffff2020. Mark 0x400 shows only for its owner. Tile 242 is the entrance arrow, turned with the building.
+
+Over marks 0x80, 0x100 and 0x800, but not over plans, and over the selection box stands a beam of light (00474870): 16 triangles with tile 9 in a fan, from half a picture above the middle of the view toward the marked corners farthest left and right. Only cells with at least one queued triangle count. The corners of the box are cut to the screen (00424d30). It ends a third of the way before them. Light 12 outside, 32 in the middle, -192 of depth. The box itself (00422fc0) is tile 15 on the ground, -352 of depth and 13 buckets nearer over water, with strips of tile 23 along its sides and 31 at its corners, 8 pixels wide.
 
 ## 6. Models
 Files `objects/objs0-N.dat` (54 bytes each), `facs0-N.dat` (60), `pnts0-N.dat` (6: i16 x, y, z), `morph0-N.dat`. The bank comes from level header byte 97; **bank 0 loads bank 2**. Missions 3, 5, 16 and 22 use bank 6. Point and face indices in the file count from 1.
