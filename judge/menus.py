@@ -210,8 +210,10 @@ class Hands:
             return
         yield [(LEFT, 1)]
         for _ in range(self.random.randrange(1, 9)):
-            x, y = self.pair.pointer
+            x, y = before = self.pair.pointer
             self.pair.pointer = max(0, min(639, x + self.random.randrange(-40, 41))), max(0, min(479, y + self.random.randrange(-3, 4)))
+            if self.on_other():
+                self.pair.pointer = before
             yield []
         yield [(LEFT, 0)]
 
