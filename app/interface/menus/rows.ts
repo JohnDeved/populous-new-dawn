@@ -43,10 +43,10 @@ export type Part = Words | List | Slider
 /** `menu_row.kind` */
 const [HEADING, LINE, OPENS, BUTTON, LIST] = [2, 3, 4, 5, 6]
 const [VALUE_BUTTON, CHOICE, ON_OFF, SLIDER] = [8, 10, 11, 13]
-/** Bits of `flags` of a row: it is not shown, it does nothing now, or an empty place says so. */
-const [HIDDEN, GREY, TELLS_EMPTY, NUMBERS, SCROLLS] = [2, 0x10, 0x20, 0x20, 0x80]
-/** Bit of `flags` of a list: names are typed into it. */
-const TYPED = 0x10
+/** Bits of `flags` of a row: it is not shown, it does nothing now, its values are no texts. */
+const [HIDDEN, GREY, NUMBERS] = [2, 0x10, 0x20]
+/** Of a slider, and of a list: names are typed into it, empty places say so, it has arrows. */
+const [HELD, TYPED, TELLS_EMPTY, SCROLLS] = [0x10, 0x10, 0x20, 0x80]
 /** Bit of `menu_flags`: the pointer counts, not the cursor keys. */
 const MOUSE_MODE = 0x20
 /** Numbers of texts. */
@@ -97,6 +97,15 @@ const along = (place: number, from: number, size: number) =>
 /** Way back from a place to the start of something that has its start, middle or end there. */
 const back = (align: number, size: number) => (align === 1 ? size >> 1 : align === 2 ? size : 0)
 
+/** The fields that say where a row stands. */
+type Placed = Record<'x' | 'y' | 'from_x' | 'from_y' | 'align_x' | 'align_y', number>
+const place = (row: Placed, width: number, height: number, y = row.y): Box => ({
+  x: along(row.x, row.from_x, WIDTH) - back(row.align_x, width),
+  y: along(y, row.from_y, HEIGHT) - back(row.align_y, height),
+  width,
+  height,
+})
+
 /** As much of a text as fits, from its start or, while it is typed, from its end (004feda0, 004fecd0). */
 function cut(font: string, text: string, limit: number, fromEnd = false): string {
   let width = sizeOf(font).width
@@ -129,9 +138,6 @@ export function wordsAt({ rules: { data } }: Game, at: number): string {
   for (let code; at && (code = data.getUint16(at, true)); at += 2) text += String.fromCharCode(code)
   return text
 }
-
-/** Anchors of a row: two numbers of 16 bits each. */
-const pair = (both: number) => [both & 0xffff, both >> 16] as const
 
 /** Whether the original finds the pointer in a box: its left and top edge do not count. */
 const holds = ({ x, y, width, height }: Box, atX: number, atY: number) =>
@@ -177,46 +183,25 @@ export function* partsOf(game: Game, number: number, fontOf: FontOf): Generator<
       const line = game.view('menu_line', at)
       const font = fontOf(line.size, 'heading')
       const text = cut(font, wordsAt(game, line.words), WIDTH)
-      const [width, height] = [widthOf(font, text), heightOf(font, text)]
-      const left = along(line.x, line.from_x, WIDTH) - back(line.align_x, width)
-      const top = along(line.y, line.from_y, HEIGHT) - back(line.align_y, height)
-      yield { kind: 'text', row, text, font, state: 'heading', x: left, y: top, width, height }
+      const box = place(line, widthOf(font, text), heightOf(font, text))
+      yield { kind: 'text', row, text, font, state: 'heading', ...box }
     } else if ([OPENS, BUTTON, VALUE_BUTTON, CHOICE, ON_OFF].includes(kind)) {
-      const [from, align, size] = [0x18, 0x1c, 0x20].map(field => data.getInt32(at + field, true))
-      const item = game.view('menu_item', at)
-      const text = game.text(item.text) + valueOf(game, kind, item)
-      const plain = fontOf(size!, 'plain')
-      const [width, height] = [widthOf(plain, text), heightOf(plain, text)]
-      const [[fromX, fromY], [alignX, alignY]] = [pair(from!), pair(align!)]
-      const box = {
-        x: along(data.getInt32(at + 0x10, true), fromX, WIDTH) - back(alignX, width),
-        y: along(moved.get(row) ?? item.y, fromY, HEIGHT) - back(alignY, height),
-        width,
-        height,
-      }
-      const grey = item.flags & GREY && kind !== VALUE_BUTTON
-      const state = grey
-        ? kind === BUTTON
-          ? 'off'
-          : 'heading'
-        : byKeys || pointed(box)
-          ? 'lit'
-          : 'plain'
-      yield { kind: 'text', row, text, font: fontOf(size!, state), state, ...box }
+      const button = game.view('menu_button', at)
+      const text = game.text(button.text) + valueOf(game, kind, game.view('menu_item', at))
+      const plain = fontOf(button.size, 'plain')
+      const box = place(button, widthOf(plain, text), heightOf(plain, text), moved.get(row))
+      let state: State = byKeys || pointed(box) ? 'lit' : 'plain'
+      if (button.flags & GREY && kind !== VALUE_BUTTON) state = kind === BUTTON ? 'off' : 'heading'
+      yield { kind: 'text', row, text, font: fontOf(button.size, state), state, ...box }
     } else if (kind === SLIDER) {
-      const item = game.view('menu_item', at)
+      const slider = game.view('menu_slider', at)
       const [bar, knob] = [pictureOf('feslider', 0), pictureOf('feslider', 1)]
-      const [from, align] = [0x24, 0x28].map(field => data.getInt32(at + field, true))
-      const [[fromX, fromY], [alignX, alignY]] = [pair(from!), pair(align!)]
-      const left = along(data.getInt32(at + 0x1c, true), fromX, WIDTH) - back(alignX, bar.width)
-      const top = along(item.slider_y, fromY, HEIGHT) - back(alignY, bar.height)
-      const share = Math.min(Math.max(item.position, 0), 0x10000)
+      const box = place(slider, bar.width, bar.height)
+      const share = Math.min(Math.max(slider.position, 0), 0x10000)
       const way = Math.floor(((bar.width - knob.width) * share) / 0x10000)
-      const handle = { x: left + way, y: top, width: knob.width, height: knob.height }
-      const isHeld = mouse ? (item.flags & GREY) !== 0 : byKeys
-      const lit = isHeld || pointed(handle)
-      const { width, height } = bar
-      yield { kind: 'slider', row, x: left, y: top, width, height, handle, held: isHeld, lit }
+      const handle = { x: box.x + way, y: box.y, width: knob.width, height: knob.height }
+      const isHeld = mouse ? (slider.flags & HELD) !== 0 : byKeys
+      yield { kind: 'slider', row, ...box, handle, held: isHeld, lit: isHeld || pointed(handle) }
     } else if (kind === LIST) {
       yield* listParts(game, row, game.view('menu_list', at), fontOf, pointed, chosen === row)
     }
@@ -247,56 +232,41 @@ function* listParts(
 ): Generator<Part> {
   const { globals } = game
   const { columns, rows, first, count, flags, size } = list
-  const [width, height] = [columns * TILE, rows * TILE]
-  const left = along(list.x, list.from_x, WIDTH) - back(list.align_x, width)
-  const top = along(list.y, list.from_y, HEIGHT) - back(list.align_y, height)
-  yield { kind: 'box', row, x: left, y: top, width, height, columns, rows }
+  const box = place(list, columns * TILE, rows * TILE)
+  yield { kind: 'box', row, ...box, columns, rows }
 
-  const line = Math.trunc((height - 2 * EDGE) / list.shown)
-  const start = left + (list.align_text === 0 ? EDGE : list.align_text === 2 ? -EDGE : 0)
-  const end = left + width - TILE
+  const line = Math.trunc((box.height - 2 * EDGE) / list.shown)
+  const x = box.x + (list.align_text === 0 ? EDGE : list.align_text === 2 ? -EDGE : 0)
+  const end = box.x + box.width - TILE
   const plain = fontOf(size, 'plain')
-  let middle = top + EDGE + (line >> 1)
+  const { height: highest } = sizeOf(plain)
+  const caret = widthOf(plain, CARET)
+  let y = box.y + EDGE + (line >> 1) - (highest >> 1)
   const bytes = game.sizeOf('menu_entry')
-  for (let i = 0; i < Math.min(count, list.shown); i++, middle += line) {
+  for (let i = 0; i < Math.min(count, list.shown); i++, y += line) {
     const at = list.entries + bytes * (first + i)
     const typed = globals.typed_text === at
     let text = wordsAt(game, at)
-    const lit = first + i === list.chosen && (isChosen || !(flags & TYPED))
-    const state = lit || typed ? 'lit' : 'plain'
-    // Nothing to see, and nothing to click
-    if (!text && !typed && !(flags & TELLS_EMPTY)) continue
-    if (typed) text = cut(plain, text, width - 2 * EDGE - widthOf(plain, CARET), true)
-    else if (text) text = cut(plain, text, width - 2 * EDGE, (flags & TYPED) !== 0)
-    else if (flags & TELLS_EMPTY) text = game.text(EMPTY)
-    if (typed && globals.list_caret_on) text += CARET
-    const y = middle - (sizeOf(plain).height >> 1)
-    const high = heightOf(plain, text)
-    const area = { x: start, y, width: end - start, height: high }
-    const font = fontOf(size, state)
-    const wide = widthOf(plain, text)
-    yield {
-      kind: 'text',
-      row,
-      text,
-      font,
-      state,
-      entry: i,
-      area,
-      x: start,
-      y,
-      width: wide,
-      height: high,
-    }
+    if (flags & TYPED) text = cut(plain, text, box.width - 2 * EDGE - caret, true)
+    else text = cut(plain, text, box.width - 2 * EDGE)
+    if (!text && !typed && flags & TELLS_EMPTY) text = game.text(EMPTY)
+    const isLit = typed || (first + i === list.chosen && (isChosen || !(flags & TYPED)))
+    const state = isLit ? 'lit' : 'plain'
+    const words = { kind: 'text', row, font: fontOf(size, state), state, entry: i, y } as const
+    const [width, height] = [widthOf(plain, text), heightOf(plain, text)]
+    // Without a text there is nothing to click
+    if (text) yield { ...words, text, x, width, height, area: { x, y, width: end - x, height } }
+    if (typed && globals.list_caret_on)
+      yield { ...words, text: CARET, x: x + width, width: caret, height: heightOf(plain, CARET) }
   }
   if (!(flags & SCROLLS) || list.shown >= count) return
-  for (const [entry, text, y] of [
-    ['up', '^', top + 3],
-    ['down', 'v', top + height - 22],
+  for (const [entry, text, top] of [
+    ['up', '^', box.y + 3],
+    ['down', 'v', box.y + box.height - 22],
   ] as const) {
-    const box = { x: end, y, width: widthOf(plain, text), height: heightOf(plain, text) }
-    const state = pointed(box) ? 'lit' : 'plain'
-    yield { kind: 'text', row, text, font: fontOf(size, state), state, entry, ...box }
+    const arrow = { x: end, y: top, width: widthOf(plain, text), height: heightOf(plain, text) }
+    const state = pointed(arrow) ? 'lit' : 'plain'
+    yield { kind: 'text', row, text, font: fontOf(size, state), state, entry, ...arrow }
   }
 }
 
