@@ -23,7 +23,7 @@ import {
   sprite,
   type SpriteItem,
 } from '../app/interface/items.ts'
-import { allLayouts } from '../app/interface/layouts.ts'
+import { allLayouts, belongsTo } from '../app/interface/layouts.ts'
 import { colour } from '../app/interface/looks.ts'
 import { eachTriangle } from '../app/interface/panel/model.ts'
 import { pictureOf, readPicturesFrom } from '../app/interface/pictures.ts'
@@ -236,10 +236,10 @@ export function* compare(game: Game, all: Drawn[], pointer: Pointer) {
   const theirs = all.filter(({ layer }) => layer !== 'world').filter(visible)
   const screen = screenIn(game)
   for (const name of layouts.names()) {
-    // While files are on their way nothing else is there
-    if ((name === 'loading') !== (game.globals.interface_state_3 === SET_UP)) continue
     const wanted = theirs.filter(item => elementOf(item) === name)
-    const ours = layouts.get(name)!(game, screen)
+    const { interface_state, interface_state_3 } = game.globals
+    const shown = belongsTo(name, interface_state, interface_state_3 === SET_UP)
+    const ours = (shown ? layouts.get(name)!(game, screen) : [])
       .flatMap(item => plain(game, item))
       .flatMap(item => fromCorner(game, item, pointer, screen))
     const found = differences(wanted, ours.filter(visible))

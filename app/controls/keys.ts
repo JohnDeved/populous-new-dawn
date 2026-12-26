@@ -120,7 +120,8 @@ export class Keys {
 
   /** A text is typed. */
   get types(): boolean {
-    return this.game.globals.pointer_tool === TYPES
+    const { pointer_tool, typed_text } = this.game.globals
+    return pointer_tool === TYPES || typed_text !== 0
   }
 
   get anyDown(): boolean {

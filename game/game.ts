@@ -73,8 +73,12 @@ const NO_CAMPAIGN = 1
 const NEW_VIEW = 12
 /** Number of the text "Generating Level". */
 const GENERATING = 239
-/** `interface_state` for a mission, and `interface_state_3` when it runs and when it is left. */
-const [PLAYING, RUNNING, LEFT] = [2, 3, 5]
+/** `interface_state` for a mission. */
+export const PLAYING = 2
+/** `interface_state_3`: a screen is to be set up, runs, or is to be left. */
+const [SET_UP, RUNNING, LEFT] = [1, 3, 5]
+/** What takes a step of the other screens, by `interface_state`: menus, star map, credits. */
+const SCREENS: Record<number, string> = { 7: 'draw_fe', 10: 'draw_star_map', 12: 'draw_credits' }
 /** After so many errors a whole mod is switched off. */
 const TOO_MANY_ERRORS = 3
 /** `draw_mode`: the world view. */
@@ -120,8 +124,8 @@ export class Game {
     this.answers = {
       ...library(() => this.rules, this.readFile),
       timeGetTime: () => this.milliseconds,
-      deliver_input_events: () => {
-        this.input.deliver()
+      deliver_input_events: handlers => {
+        this.input.deliver(handlers!)
         this.controls()
       },
       operator_new: size => this.rules.allocate(size!),
@@ -176,37 +180,54 @@ export class Game {
    * original's menu for single levels. Throws if a file is missing. Then no mission runs, and
    * it can be called again once the file is there. `restart` is for the mission that runs.
    */
-  start(mission: number, how: 'campaign' | 'single'): void {
+  start(mission: number, how: 'campaign' | 'single' | 'tutorial'): void {
     if (how === 'campaign' && this.state.game_flags & NO_CAMPAIGN)
       throw new Error('No campaign has begun')
     this.load(mission, () => {
-      const address = (name: string) => this.rules.address(name)
       this.input.start()
       if (how === 'single') {
         this.write('level_number', mission)
         this.run('start_single_level')
+      } else if (how === 'tutorial') {
+        this.run('start_tutorial_from_menu')
       } else {
         this.rules.call('start_campaign_level', mission)
         this.rules.call('set_interface_state_2_3', PLAYING)
       }
       // The menu may still be open, over a mission that ends here
       this.run('leave_pause_menu')
-      // The original does the rest in its first picture of the mission (004a4960)
       this.rules.call('release_frame_limit', 0xff)
-      this.run('set_interface_state_3_1', 'load_landscape_colors')
-      // From the textures of the land (004bd230, 0042af10) the rules need only how long tiles
-      // and flames move, and the light on all cells
-      const [file, tiles] = [address('anibl0_filename_template'), address('anibl0_mem')]
-      this.rules.call('read_file_to_mem', file, tiles, TILES_SIZE, 0)
-      this.run('reset_animated_tiles')
-      this.write('landscape_mode', TILED_LAND)
-      this.rules.call('update_cell_shading', 0, WHOLE_MAP)
-      this.run('apply_view_preset')
-      this.rules.call('set_interface_state_3', RUNNING)
-      this.rules.call('set_draw_mode', this.read('draw_mode'), 0)
-      this.run('queue_order_packet', 'clear_staged_packets')
-      if (this.read('sound_on')) this.run('turn_sound_on')
+      this.run('set_interface_state_3_1')
+      this.setUp()
     })
+  }
+
+  /**
+   * What the original does in its first picture of a mission (004a4960). The mission stands in
+   * memory: `start` has made it, a save has brought it, or it was left for a menu.
+   */
+  open(): void {
+    this.load(this.globals.level_number, () => {
+      this.input.start()
+      this.setUp()
+    })
+  }
+
+  private setUp(): void {
+    const address = (name: string) => this.rules.address(name)
+    this.run('load_landscape_colors')
+    // From the textures of the land (004bd230, 0042af10) the rules need only how long tiles
+    // and flames move, and the light on all cells
+    const [file, tiles] = [address('anibl0_filename_template'), address('anibl0_mem')]
+    this.rules.call('read_file_to_mem', file, tiles, TILES_SIZE, 0)
+    this.run('reset_animated_tiles')
+    this.write('landscape_mode', TILED_LAND)
+    this.rules.call('update_cell_shading', 0, WHOLE_MAP)
+    this.run('apply_view_preset')
+    this.rules.call('set_interface_state_3', RUNNING)
+    this.rules.call('set_draw_mode', this.read('draw_mode'), 0)
+    this.run('queue_order_packet', 'clear_staged_packets')
+    if (this.read('sound_on')) this.run('turn_sound_on')
   }
 
   /**
@@ -274,6 +295,7 @@ export class Game {
    * made somewhere else. `camera` moves the camera instead of the original's own code.
    */
   tick({ turn = false, controls = () => {}, camera = () => this.run(...CAMERA) } = {}): void {
+    if (this.globals.interface_state !== PLAYING) return this.step(controls)
     this.rules.guarded(() => {
       this.beginPicture()
       this.input.open()
@@ -306,9 +328,38 @@ export class Game {
     this.events.tell('tick', Number(turn))
   }
 
+  /** The same for the screens without a world. They set themselves up and end by themselves. */
+  private step(controls: () => void): void {
+    const { interface_state: screen, interface_state_3: phase } = this.globals
+    this.rules.guarded(() => {
+      this.milliseconds += this.tickLength
+      this.beginPicture()
+      this.input.open()
+      if (phase === SET_UP) this.input.start()
+      this.controls = controls
+      this.run(SCREENS[screen]!)
+    })
+    this.events.tell('tick', 0)
+  }
+
   /** The rules have asked for another screen, for example after a result. This mission is over. */
   get left(): boolean {
     return this.globals.interface_state_3 === LEFT
+  }
+
+  /** After `left`: the way out of the mission, to the screen that the rules have asked for. */
+  leave(): void {
+    this.rules.guarded(() => {
+      this.rules.call('release_frame_limit', 0xff)
+      this.run('set_interface_state_3_1')
+      this.rules.call('stop_all_sounds', 1)
+      this.run('stop_music')
+    })
+  }
+
+  /** The screen `interface_state` has not begun yet: its files are needed now. */
+  get begins(): boolean {
+    return this.globals.interface_state_3 === SET_UP
   }
 
   /** What an earthquake has added to the camera in this tick, in units of the camera. */
@@ -349,9 +400,12 @@ export class Game {
     this.input.point(pointed)
   }
 
-  /** A key goes down or up, by its scan code. The rules decide what it means. */
-  key(code: number, down: boolean): void {
-    this.input.key(code, down)
+  /**
+   * A key goes down or up, by its scan code. The rules decide what it means. `typed` is the letter
+   * that it types, for names.
+   */
+  key(code: number, down: boolean, typed?: string): void {
+    this.input.key(code, down, typed)
   }
 
   /** A mouse button goes down or up where the pointer is, see `MOUSE` in input.ts. */
