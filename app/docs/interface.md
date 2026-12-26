@@ -625,11 +625,11 @@ Rewards of the level below: fields 36 x 43 from 195,363, white at 85/255 with a 
 After a decision two things blink: "Press Space Bar" (250) below the glass, `box bottom + 4` = 428, or on the last line if there is no room (00897989), and the word behind "Level Status:", which leaves the rest of the line where it is (0089798b). [E]
 From turn 11 on key S, here I; any key closes; after a result only Space.
 
-**From the result to the next screen** [E, `judge/sequence.py`]. The rules do all of it: `Space` pauses the game, hides the panel and opens the statistics. `Space` again gives the order to start level 54, which stands for "no mission" (`start_campaign_level`). After a single mission that asks for the menus. In the campaign it opens what comes next and asks for the star map, after mission 25 for the credits; after mission 24 it plays the outro first. A lost mission stays open and is proposed again; there is no question about a restart, only Restart Level in the menu over the game.
+**From the result to the next screen** [E, `judge/sequence.py`]. The rules do all of it: `Space` pauses the game, hides the panel and opens the statistics. `Space` again gives the order to start level 54, which stands for "no mission" (`start_campaign_level`). After a single mission that asks for the menus. In the campaign it opens what comes next and asks for the star map, after mission 25 for the credits; after mission 24 it plays the outro first. After a lost campaign mission the film `pop3mask` comes before the star map. The mission stays open and is proposed again; there is no question about a restart, only Restart Level in the menu over the game.
 
-**Credits** 004a9380. [E] Background is the "dark" colour f5, `0b0f0b`, not black. The world view has the same one behind its stars; the star map and the loading picture are really black. Headings f9, names f3, all centred on the screen, 30 pixels extra above each heading. Moves up 1 pixel per 16 ms, in the picture after Space 1 per 4 ms, and begins again at height + 1 when all has gone. A line vanishes as soon as its top is more than 20 pixels above the screen. Esc or a mouse button ends it, in the menus. `draw_credits` in C takes the steps.
+**Credits** 004a9380. [E] Background is the "dark" colour f5, `0b0f0b`, not black. The world view has the same one behind its stars; the star map and the loading picture are really black. Headings f9, names f3, all centred on the screen, 30 pixels extra above each heading. Moves up 1 pixel per 16 ms, in a picture after Space, and while it is held, 1 per 4 ms, and begins again at height + 1 when all has gone. A line vanishes as soon as its top is more than 20 pixels above the screen. Esc or a mouse button ends it, in the menus. `draw_credits` in C takes the steps.
 
-**Loading** 00522c00. [E] Black. `loadlog2.dat` 130 x 161 in the middle: 255,159 at 640 x 480. "Loading..." (text 515) above it, centred, at 279,133 in `838383` and at 280,134 in white, `feft20we` shape in one colour. It shows while the files of the next screen come. No bar, no percentage.
+**Loading** 00522c00. [E] Black. `loadlog2.dat` 130 x 161 in the middle: 255,159 at 640 x 480. "Loading..." (text 515) above it, centred, at 279,133 in `838383` and at 280,134 in white, `feft20we` shape in one colour. It shows while the files of the next screen come. No bar, no percentage. Before the first menu and before the credits there is only black. The original is also only black between the credits and the menus.
 
 **Films** fill the screen; any key or button skips.
 
@@ -758,7 +758,7 @@ Its tooltip widths, line breaking rule, message tab pieces, the statistics rows 
 - "Menus: drawn at 640 x 480 in 8-bit colour" holds only before a game. In a game they lie over the 3D picture (chapter 9).
 - A button frame at rest is `821`; `830` is under the pointer and `839` held. The page says the same, but box buttons use `830` blinking.
 - Info panels do not dissolve in the Direct3D version.
-- `pop3mask` and the middle mouse numbers: see `platform.md` and `controls.md`.
+- `pop3mask`: see chapter 12. The middle mouse numbers: see `controls.md`.
 
 ## 18. Proof, tools, open points
 

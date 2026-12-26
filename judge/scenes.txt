@@ -13,7 +13,7 @@ multiplayer | menu | menu 4; point 560 300; frames 3 | Multiplayer page without 
 quit-question | menu | menu 1; point 320 204; frames 3 | Quit question, pointer on Yes
 credits | menu | call set_interface_state_2_3 12; frames 100 | Credits, scrolling
 credits-middle | credits | set credits_y -2000; key space; frames 3 | Credits, among the names, faster for a moment after Space
-credits-end | credits | set credits_y -5000; frames 3 | Credits, the last lines
+credits-end | credits | set credits_y -10900; frames 3 | Credits, the last lines
 loading | menu | set level_number 10; call start_single_level; frames 1 | Loading picture between menu and mission
 star-map | menu | call start_campaign; frames 400; point 500 300; frames 2 | Star map of a new campaign, camera has arrived
 star-map-tooltip | star-map | point 41 448; frames 30 | Star map, pointer on the first world, tooltip
