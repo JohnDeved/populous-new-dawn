@@ -1,37 +1,10 @@
 /** What lies over the world: the painted pictures of the interface, and what flies among them. */
-import {
-  Color,
-  type Object3D,
-  OrthographicCamera,
-  type Scene,
-  type WebGPURenderer,
-} from 'three/webgpu'
+import type { Object3D } from 'three/webgpu'
 import type { Card, Moment, Picture, Sheet } from '../parts.ts'
 import { EFFECTS } from './banks.ts'
 import { Pile, Store } from './sheets.ts'
 import { Sorted, SortedDrawing } from './sorted.ts'
 import { OVER, PASS, type Stage } from './stage.ts'
-
-const camera = new OrthographicCamera()
-const background = new Color()
-
-/**
- * Three.js can draw on another canvas only with WebGPU. So a scene is drawn on the world's canvas
- * and copied, before the world covers it. What lies below `target` shows through around it.
- */
-export function drawOn(renderer: WebGPURenderer, scene: Scene, target: HTMLCanvasElement): void {
-  const { width, height } = target
-  renderer.getClearColor(background)
-  renderer.setClearColor(0, 0)
-  renderer.setViewport(0, 0, width, height)
-  renderer.render(scene, camera)
-  renderer.setClearColor(background, 1)
-  const { domElement } = renderer
-  renderer.setViewport(0, 0, domElement.width, domElement.height)
-  const context = target.getContext('2d')!
-  context.clearRect(0, 0, width, height)
-  context.drawImage(domElement, 0, 0, width, height, 0, 0, width, height)
-}
 
 /** Pictures and triangles of the original, for one draw. */
 interface Flight {
@@ -57,7 +30,7 @@ export class Over implements Card {
 
   constructor(stage: Stage) {
     this.stage = stage
-    this.store = new Store(stage.renderer)
+    this.store = new Store(stage.renderer, stage.game.complain)
     this.pixel = stage.exact ? 0.5 : 0
     this.piles.push(this.newPile())
   }
@@ -76,14 +49,16 @@ export class Over implements Card {
     draw?.(this, moment)
     this.store.look(width * scale, height * scale, Math.ceil(scale - 1e-6))
     this.store.load(this.sheets)
-    this.piles.forEach((pile, i) => {
+    for (let i = 0; i < this.piles.length; i++) {
+      const pile = this.piles[i]!
       if (i < this.usedPiles) pile.show()
       else pile.mesh.visible = false
-    })
-    this.flights.forEach(({ drawing }, i) => {
+    }
+    for (let i = 0; i < this.flights.length; i++) {
+      const { drawing } = this.flights[i]!
       if (i < this.usedFlights) drawing.show(width, height)
       else drawing.mesh.visible = false
-    })
+    }
   }
 
   sheet: Card['sheet'] = (sheet, x, y, width, height, left = 1, right = 1) => {

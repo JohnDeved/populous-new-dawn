@@ -52,10 +52,6 @@ export function createInterface(
     if (measures) measurePanel(game, panel, object)
   }
 
-  function forget() {
-    for (const element of elements.values()) element.show([])
-  }
-
   // A reward flies from where it is drawn. If it is not, it begins on the round map
   game.hooks.add('reward_flight_start_point', {
     replace(original, place, reward) {
@@ -75,13 +71,13 @@ export function createInterface(
   })
 
   function show(on: Screen) {
-    if (forgetOldFiles()) forget()
+    if (forgetOldFiles()) elements.clear()
     const names = fromBackToFront(layouts.names())
     elements = new Map(names.map(name => [name, elements.get(name) ?? new Element(name)]))
     for (const [name, element] of elements) {
       try {
         const items = layouts.get(name)!(game, on)
-        element.show(items, early)
+        element.show(items, early, on)
         if (name === 'pointer') system.show(items)
       } catch (error) {
         game.complain(error, name)
@@ -107,7 +103,7 @@ export function createInterface(
     layouts,
     mission() {
       // The colours can be others
-      forget()
+      elements.clear()
       system.forget()
       old = true
       early = false

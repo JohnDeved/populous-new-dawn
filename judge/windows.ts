@@ -42,8 +42,10 @@ await page.evaluate(async () => {
     count.drawn++
     const [turn] = useGame(({ state }) => [state.turn >> 4])
     const input = createElement('input', { id: 'text' })
+    const button = createElement('button', { id: 'button' }, 'Press')
+    const choice = createElement('input', { id: 'choice', type: 'checkbox' })
     const more = { id: 'mine', style, onClick: () => count.clicks++ }
-    return createElement('div', more, turn, input)
+    return createElement('div', more, turn, input, button, choice)
   })
   windows.add('broken', () => {
     throw new Error('A window breaks')
@@ -83,10 +85,17 @@ const text = await page.inputValue('#text')
 report(text === 'hs', 'the window has the keys', text)
 report((await page.evaluate(() => seen.clicks)) === 2, 'the window has the clicks')
 await page.mouse.click(900, 500)
-await page.evaluate(() => (document.activeElement as HTMLElement).blur())
 await page.keyboard.press('h')
 const outside = await got()
 report(outside.length >= 4, 'the rules hear of what happens beside it', outside)
+for (const name of ['button', 'choice']) {
+  await page.click(`#${name}`)
+  await page.keyboard.press(' ')
+  const keys = await got()
+  const clicks = await page.evaluate(() => seen.clicks)
+  report(keys.length === 2 && clicks === 3, `the rules have the keys again after the ${name}`, keys)
+  await page.evaluate(() => (seen.clicks = 2))
+}
 
 report(
   complaints.some(line => line.includes('A window breaks')),

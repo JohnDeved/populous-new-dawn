@@ -88,6 +88,8 @@ export class MapLand {
   private readonly exact: boolean
   /** Left, top, width and height, from -1 to 1 across the screen. */
   private readonly place = uniform(new Vector4())
+  /** So much of the width is drawn. */
+  private readonly drawn = uniform(1)
   private readonly turned = uniform(new Vector2())
   /** The cell in the middle, with fractions. */
   private readonly middle = uniform(new Vector2())
@@ -97,14 +99,14 @@ export class MapLand {
     const [across, down] = exact ? [WIDTH, HEIGHT] : [MAP, MAP]
     this.pixels = new Uint32Array(across * down)
     this.picture = new DataTexture(new Uint8Array(this.pixels.buffer), across, down)
-    const { picture, place, turned } = this
+    const { picture, place, drawn, turned } = this
     picture.magFilter = picture.minFilter = LinearFilter
     picture.wrapS = picture.wrapT = RepeatWrapping
     const material = new NodeMaterial()
     material.depthTest = material.depthWrite = false
     // Or Three.js draws it before everything half transparent
     material.transparent = true
-    const corner = attribute<'vec3'>('position', 'vec3').xy
+    const corner = attribute<'vec3'>('position', 'vec3').xy.mul(vec2(drawn, 1))
     material.vertexNode = vec4(place.xy.add(corner.mul(place.zw)), 0, 1)
     // The original's card had pixel centres at whole numbers
     const way = varying(
@@ -128,13 +130,15 @@ export class MapLand {
     this.mesh.frustumCulled = false
   }
 
-  look(at: MapPlace, angle: number, { width, height }: Screen, { x, y }: Camera): void {
+  look(at: MapPlace, angle: number, { width, height, scale }: Screen, { x, y }: Camera): void {
     this.place.value.set(
       (2 * at.x) / width - 1,
       1 - (2 * at.y) / height,
       (2 * at.width) / width,
       (-2 * at.height) / height
     )
+    // As the control panel over it, it ends at a whole pixel, or its smoothed edge shows beside it
+    this.drawn.value = (Math.round((at.x + at.width) * scale) / scale - at.x) / at.width
     this.turned.value.set(Math.cos(angle), Math.sin(angle)).divideScalar(ENLARGED)
     this.middle.value.set(x / 512, y / 512)
   }
