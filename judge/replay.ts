@@ -10,6 +10,8 @@
 import { readdirSync, readFileSync, writeSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { gunzipSync } from 'node:zlib'
+import { Keys } from '../app/controls/keys.ts'
+import { ownKeys } from '../app/controls/own-keys.ts'
 import { checksum, leaveLandOut, Playback, type Recording } from '../app/developer/recording.ts'
 import { createFiles } from '../app/files/files.ts'
 import { createOptions, OF_THE_GAME } from '../app/options.ts'
@@ -36,8 +38,9 @@ export async function begin(
       throw error
     },
   })
-  // The page has rows of its own there
+  // The page has rows and a menu of its own there
   createOptions(game, { smooth: true }, { originalKeys: false })
+  ownKeys(game, new Keys(game))
   await files.load('core', `mission ${mission}`)
   game.boot()
   game.milliseconds = milliseconds
