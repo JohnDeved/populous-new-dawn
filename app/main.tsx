@@ -101,6 +101,7 @@ async function start() {
     test?.open()
   }
   const flow = createFlow({ game, files, parts, controls, camera, prepare, fail })
+  for (const press of ['keydown', 'pointerdown']) addEventListener(press, () => flow.retry())
   if (address.has('missions')) createMissions(mission => void flow.play(mission))
 
   /** `&part=0.4` shows people that far on the way of the last turn, as in the original's picture. */
