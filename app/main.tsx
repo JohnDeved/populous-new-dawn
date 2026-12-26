@@ -5,6 +5,7 @@ import { NO_PANEL } from '../game/input.ts'
 import { CameraMan } from './controls/camera.ts'
 import { createControls } from './controls/controls.ts'
 import { createNumbers } from './controls/numbers.ts'
+import { createSaveList } from './developer/saves.ts'
 import { createMissions } from './developer/missions.ts'
 import { createPerformance, showPerformance } from './developer/performance.ts'
 import { createRecorder } from './developer/record.ts'
@@ -17,6 +18,9 @@ import { createOptions, FINE_LAND } from './options.ts'
 import type { Moment, Part } from './parts.ts'
 import { createPicture } from './picture/picture.ts'
 import { screenOf } from './screen.ts'
+import { saveByItself } from './saves/auto.ts'
+import { createSaves, Folder } from './saves/saves.ts'
+import { openStore } from './saves/store.ts'
 import { createSound } from './sound/first.ts'
 import { createWindows } from './windows/windows.ts'
 
@@ -72,7 +76,11 @@ async function start() {
   // All at once. An error comes up where the files are needed
   if (!scene) files.load('core', first ? `mission ${first}` : 'menu').catch(() => {})
 
-  const game = new Game(await loadProgram(), { readFile: files.read })
+  const folder = new Folder()
+  const game = new Game(await loadProgram(), {
+    readFile: path => folder.files.get(path) ?? files.read(path),
+    writeFile: folder.write,
+  })
   // For comparing with the original, see app/docs/picture.md
   const look = { exact: address.has('exact'), webgl: address.has('webgl') }
   const picture = await createPicture(game, files, document.querySelector('canvas')!, look).catch(
@@ -105,6 +113,16 @@ async function start() {
   const flow = createFlow({ game, files, parts, controls, camera, prepare, fail })
   for (const press of ['keydown', 'pointerdown']) addEventListener(press, () => flow.retry())
   if (address.has('missions')) createMissions(mission => void flow.play(mission))
+  const saves = createSaves({
+    game,
+    files,
+    folder,
+    store: openStore(),
+    change: setUp => flow.change(setUp),
+    ready: () => flow.ready,
+  })
+  if (!scene && !test) parts.push(saveByItself(game, saves))
+  if (address.has('missions') || address.has('saves')) createSaveList(saves)
 
   /** `&part=0.4` shows people that far on the way of the last turn, as in the original's picture. */
   const still = { tickPart: 1, turnPart: Number(address.get('part') ?? 1) }
@@ -163,7 +181,7 @@ async function start() {
   // For the console, and for the browser runs of the judge
   const windows = createWindows(game)
   const { play, restart } = flow
-  Object.assign(globalThis, { game, picture, camera, windows, flow, play, restart })
+  Object.assign(globalThis, { game, picture, camera, windows, flow, play, restart, saves })
   requestAnimationFrame(loop)
   if (scene) await show(scene)
   else if (first) await play(first)

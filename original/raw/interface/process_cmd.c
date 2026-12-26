@@ -646,8 +646,8 @@ void process_cmd(int cmd,int arg_1,int arg_2)
     if (iVar16 == 0) {
       toggle_encyclopaedia(1);
     }
-    else if ((((arg_1 < DAT_005a21c6) || ((int)((uint)DAT_005a21ca + (int)DAT_005a21c6) < arg_1)) ||
-             (arg_2 < DAT_005a21c8)) || ((int)((uint)DAT_005a21cc + (int)DAT_005a21c8) < arg_2)) {
+    else if ((((arg_1 < windows[2].x) || (windows[2].x + windows[2].width < arg_1)) ||
+             (arg_2 < windows[2].y)) || (windows[2].y + windows[2].height < arg_2)) {
       toggle_encyclopaedia(1);
     }
     break;

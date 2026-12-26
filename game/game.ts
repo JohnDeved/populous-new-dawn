@@ -6,7 +6,7 @@ import { boot } from './boot.ts'
 import { type EventName, Events, ignored, type Listener, shown } from './events.ts'
 import { Hooks, type RuleHook } from './hooks.ts'
 import { Input, MENU_OPEN, NO_PANEL, type Pointed } from './input.ts'
-import { library, type ReadFile } from './library.ts'
+import { library, type ReadFile, type WriteFile } from './library.ts'
 import type { FunctionName, GlobalName, Globals, RecordName, Records } from './names.ts'
 import { type Answer, type Description, Rules } from './rules.ts'
 import { type Views, views } from './views.ts'
@@ -21,6 +21,8 @@ export interface Program {
 export interface Options {
   /** Where the rules read the files of the game. They have to be in memory already. */
   readFile?: ReadFile
+  /** Told of every file that the rules write: saved games. */
+  writeFile?: WriteFile
   /** Told about an error in a mod or listener. The game goes on. */
   complain?: (error: unknown, name: string) => void
 }
@@ -111,7 +113,7 @@ export class Game {
 
   constructor(
     program: Program,
-    { readFile = () => undefined, complain = console.error }: Options = {}
+    { readFile = () => undefined, writeFile = () => {}, complain = console.error }: Options = {}
   ) {
     this.readFile = path => {
       const content = readFile(path)
@@ -122,7 +124,7 @@ export class Game {
     }
     this.events = new Events(complain)
     this.answers = {
-      ...library(() => this.rules, this.readFile),
+      ...library(() => this.rules, this.readFile, writeFile),
       timeGetTime: () => this.milliseconds,
       deliver_input_events: handlers => {
         this.input.deliver(handlers!)

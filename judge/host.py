@@ -515,8 +515,11 @@ def GetFileAttributesA(o, name):
 def FindFirstFileA(o, name, p):
     folder, _, pattern = o.text(name).replace('/', '\\').rpartition('\\')
     path = o.find_file(folder)
-    found = sorted((f for f in path.iterdir() if fnmatch.fnmatch(f.name.lower(), pattern.lower())),
-                   key=lambda f: f.name.lower()) if path and path.is_dir() else []
+    found = sorted(((f.name, f.is_dir(), f.stat().st_size) for f in path.iterdir()
+                    if fnmatch.fnmatch(f.name.lower(), pattern.lower())),
+                   key=lambda f: f[0].lower()) if path and path.is_dir() else []
+    if written := o.written.get(o.text(name).lower()):
+        found.insert(0, (pattern, False, len(written.data)))
     if not found: o.last_error = 2; return INVALID
     h = o.handle(None); o.finds[h] = found
     FindNextFileA(o, h, p)
@@ -526,9 +529,9 @@ def FindFirstFileA(o, name, p):
 @answer(2)
 def FindNextFileA(o, h, p):
     if not o.finds.get(h): o.last_error = 18; return 0
-    f = o.finds[h].pop(0)
-    o.write(p, struct.pack('<I', 0x10 if f.is_dir() else 0x80) + bytes(24) + struct.pack('<III', 0, f.stat().st_size, 0)
-            + bytes(4) + f.name.encode('latin1')[:259].ljust(260, b'\0') + bytes(14))
+    name, folder, size = o.finds[h].pop(0)
+    o.write(p, struct.pack('<I', 0x10 if folder else 0x80) + bytes(24) + struct.pack('<III', 0, size, 0)
+            + bytes(4) + name.encode('latin1')[:259].ljust(260, b'\0') + bytes(14))
     return 1
 
 
@@ -540,10 +543,21 @@ def FindClose(o, h): o.finds.pop(h, None); return 1
 def GetCurrentDirectoryA(o, size, p): o.write(p, b'C:\\game\0'); return 7
 
 
-fixed(1, 1, 'SetCurrentDirectoryA', 'DeleteFileA', 'SetEndOfFile', 'FlushFileBuffers', 'RemoveDirectoryA')
+@answer(1)
+def DeleteFileA(o, name): return o.written.pop(o.text(name).lower(), None) is not None
+
+
+@answer(3)
+def CopyFileA(o, source, target, only_new):
+    file = o.written.get(o.text(source).lower())
+    if file is None: return 0
+    o.written[o.text(target).lower()] = File(file.data, o.text(target))
+    return 1
+
+
+fixed(1, 1, 'SetCurrentDirectoryA', 'SetEndOfFile', 'FlushFileBuffers', 'RemoveDirectoryA')
 fixed(2, 1, 'CreateDirectoryA', 'SetFileAttributesA')
 fixed(2, 1, 'MoveFileA')
-fixed(3, 1, 'CopyFileA')
 fixed(1, 3, 'GetDriveTypeA')
 
 

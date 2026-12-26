@@ -1,8 +1,8 @@
 #include "../original.h"
 
 // 00426b60
-/* Start a new campaign: an empty record with the first known spells, stored in a slot. The original
-   also deletes the saved levels of the old campaign */
+/* Start a new campaign: an empty record with the first known spells, stored as the current game,
+   whose saved levels go */
 
 uint create_campaign_record(uint slot)
 
@@ -30,6 +30,9 @@ uint create_campaign_record(uint slot)
   PART(campaign_record,5008,4) = PART(campaign_record,5008,4) & 0xfffffeff;
   campaign_record[0x1396] = 0;
   level_number = 0;
-  write_campaign_record(campaign_record,0);
+  if (write_campaign_record(campaign_record,0) == 0) {
+    return 0;
+  }
+  delete_save_levels(0);
   return 1;
 }

@@ -11,6 +11,8 @@ This folder runs the converted rules (`original/raw/`) as WebAssembly. It is the
     node judge/page.ts                                                   plays missions in Chromium and in Node, and compares the memory
     pnpm exec vite build --mode game                                     dist/: the page with rules and packs, for any folder of a static host
     node judge/games.ts                                                  plays whole games as a player would, and writes them to judge/recordings/
+    python judge/saves.py .tools/game --mission 5                        saves and loads in the original and with the rules, and compares files, memory and turns
+    node judge/saves.ts                                                  a loaded game goes on exactly like the saved one, in all missions; --page in Chromium
     node judge/replay.ts                                                 plays recorded games again, and compares the state with what was recorded
     python judge/replay.py .tools/game judge/recordings/mission-2.gz     the same game in the original, every tick compared
 
@@ -21,6 +23,7 @@ The page records too: with `?mission=1&record` in the address it has a button th
 | `game.ts` | Start of a mission, turns, ticks, orders, reading and writing the state, mods |
 | `boot.ts` | What the program does before the main menu |
 | `image.ts` | Reads and writes copies of the memory |
+| `save.ts` | Saved games: what is in one, and how it goes on |
 | `input.ts` | Pointer, keys and mouse buttons for the rules |
 | `hooks.ts` | What a mod can do with a function of the game |
 | `events.ts` | Everything the rules ask the outside to show or play |
@@ -109,6 +112,6 @@ Compare a start without any help of the emulator with the original:
 
 After loading, the whole state and all globals that the rules use must be the same, and everything they point to: texts, models, shapes, animations, the lists of sprites. `OUTSIDE` in `judge/browser.py` lists the exceptions: the control panel, the star map and other things for the picture and the interface. Then every turn must be the same.
 
-A saved game is a copy of parts of the memory with their addresses, see `restore`.
+A saved game is a copy of parts of the memory with their addresses, see `save.ts` and `app/docs/platform.md`. The rules write and read the original's files through `writeFile` and `readFile`; `app/saves` keeps them in the browser.
 
 In the page `play(mission, how)` and `restart()` of `app/flow.ts` do all of this, again and again without a reload. Without anything in the address the page begins with the title page. `?mission=5` starts a mission, `?levels` shows the original's list of single levels, `?missions` shows a row with all of them, and `&state` a line with the turn.
