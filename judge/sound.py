@@ -9,7 +9,8 @@ says when a sample is over by its length. After every tick both must have the sa
 order: cue, object, sample, loudness, side, distance, the place of a circling one and what happens to them,
 and the same music. The original draws its land in every fourth tick, or as --land says: 1 for each, slowly,
 0 for never. What the sound knows of that picture must agree too. --picture 83 is a slow computer with one picture for each turn,
-for longer games: all times then go in such steps. judge/sound.ts is the other half.
+for longer games: all times then go in such steps. A game ends early when the player leaves the mission, after
+the picture in which all sounds begin to fade. judge/sound.ts is the other half.
 
 Five things are changed in the original. Only the last can be heard, as a start one picture later:
 - Its sounds take their random numbers from a stream of their own, as ours do.
@@ -55,9 +56,14 @@ NOT_SEEN = dict.fromkeys('''draw_sky draw_model draw_staged_model draw_model_sec
     draw_sprite_scaled draw_sprite_silhouette draw_person_layers draw_person_layers_tribe
     draw_person_layers_class'''.split(), RETURN) | dict(add_polygon_triangle_texture_80=RETURN_18)
 PLAYING = 0x10  # object.flags4
+LEAVING = 4, 5  # interface_state_3
 
 
 def signed(word): return word - (word >> 31 << 32)
+
+
+class Left(Exception):
+    """The player has left the mission. The original goes on with its menus."""
 
 
 class Bank:
@@ -238,7 +244,7 @@ class SoundPair(player.Pair):
         self.frame, self.picture.frame = self.picture.frame, self.sounding_frame
         for name, end in NOT_SEEN.items():
             o.write(FUNCTION[name], end)
-        self.started = collections.Counter()
+        self.started, self.left = collections.Counter(), False
 
     def hook(self, at, action):
         self.o.cpu.hook_add(UC_HOOK_CODE, lambda *_: action(), begin=at, end=at)
@@ -326,11 +332,16 @@ class SoundPair(player.Pair):
         self.mark(False)
 
     def compare(self, _, ours):
-        theirs = self.sound()
+        theirs, left = self.sound(), self.left
+        self.left = left or self.o.u8(address('interface_state_3')) in LEAVING
+        if left:  # theirs is a picture of the menus already
+            theirs = {name: theirs[name] for name in ('voices', 'log', 'random')}
         self.started.update(cue for what, cue, *_ in theirs['log'] if what == 'play')
         for all_sounds in ours, theirs:
             all_sounds['log'].sort(key=lambda one: one[1] == 'music')
         found = [f'{name}: {theirs[name]} -> {ours[name]}' for name in theirs if theirs[name] != ours[name]]
+        if left and not found:
+            raise Left
         return found and [*found, f'asked: {self.asked} -> {ours["asked"]}']
 
     def sound(self):
@@ -370,10 +381,12 @@ def main():
     pair = SoundPair(options.game, options.mission, options.land)
     try:
         found = player.play(pair, player.Hands(pair, options.seed), options.ticks, options.show, options.more)
+    except Left:
+        found = []
     except (Halt, RuntimeError) as error:
         found = [str(error)[:600]]
     result = f'tick {pair.ticks}, turn {pair.picture.turn}: different' if found else \
-        f'the same for {pair.ticks} ticks, to turn {pair.picture.turn}'
+        f'the same for {pair.ticks} ticks, to turn {pair.picture.turn}' + ', where the player leaves' * pair.left
     print(f'mission {options.mission} seed {options.seed}: {result}, {pair.started.total()} samples '
           f'of {len(pair.started)} cues')
     print(*(f'  {line}' for line in found[:20]), sep='\n', end='\n' if found else '')
