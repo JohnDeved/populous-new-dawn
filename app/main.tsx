@@ -17,6 +17,8 @@ import { createSound } from './sound/sound.ts'
 
 /** `draw_mode`: the world view. */
 const GLOBE = 2
+/** Bit of `level_flags_2`: fine land. The original switches it on at its first start on a fast computer. */
+const FINE_LAND = 0x80000000
 /** What the screens besides a mission need, by `interface_state`: menus, star map, credits. */
 const SCREENS: Record<number, string[]> = { 7: ['menu'], 10: ['menu', 'star map'], 12: ['menu'] }
 
@@ -97,6 +99,7 @@ async function start() {
   let busy = Promise.resolve()
 
   async function enter() {
+    if (address.get('tile') === '16') game.globals.level_flags_2 &= ~FINE_LAND
     await Promise.all(parts.map(part => part.mission?.()))
     game.events.tell('mission')
     clock = new Clock()
@@ -124,7 +127,10 @@ async function start() {
   const play = (mission: number, how: 'campaign' | 'single' = 'single') =>
     begin(async () => {
       await files.load('core', `mission ${mission}`)
-      if (!booted) game.boot()
+      if (!booted) {
+        game.boot()
+        game.globals.level_flags_2 |= FINE_LAND
+      }
       booted = true
       standing = false
       game.start(mission, how)

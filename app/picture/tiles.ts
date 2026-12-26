@@ -1,4 +1,4 @@
-import { attribute, float, instanceIndex, texture, varying, vec2, vec4 } from 'three/tsl'
+import { attribute, float, instanceIndex, texture, uniform, varying, vec2, vec4 } from 'three/tsl'
 import {
   BufferAttribute,
   OrthographicCamera,
@@ -13,25 +13,29 @@ import {
   Scene,
   type WebGPURenderer,
 } from 'three/webgpu'
-import { Painter, TEXELS } from './bake.ts'
+import { FINE, Painter } from './bake.ts'
+import type { Footprints } from './footprints.ts'
 import { MAP } from './ground.ts'
 
 /** Cells along each side of the picture that carries new cells to the card. */
 const CARRIED = 16
+const WIDTH = CARRIED * FINE
 
 /**
  * The painted ground of the whole map as one texture on the card. New cells are laid side by
  * side into a small picture, and one draw copies them to their places.
  */
 export class Tiles {
-  readonly painter = new Painter()
-  private readonly map = new RenderTarget(MAP * TEXELS, MAP * TEXELS, {
+  readonly painter: Painter
+  /** Pixels along each side of a cell. */
+  private readonly texels = uniform(FINE)
+  private readonly map = new RenderTarget(MAP * FINE, MAP * FINE, {
     depthBuffer: false,
     magFilter: LinearFilter,
     minFilter: LinearFilter,
     generateMipmaps: false,
   })
-  private readonly pixels = new Uint32Array((CARRIED * TEXELS) ** 2)
+  private readonly pixels = new Uint32Array(WIDTH ** 2)
   private readonly carrier: DataTexture
   private readonly places = new InstancedBufferAttribute(new Float32Array(CARRIED ** 2 * 2), 2)
   private readonly geometry = new InstancedBufferGeometry()
@@ -39,10 +43,10 @@ export class Tiles {
   private readonly camera = new OrthographicCamera()
   private readonly renderer: WebGPURenderer
 
-  constructor(renderer: WebGPURenderer) {
+  constructor(renderer: WebGPURenderer, footprints: Footprints) {
     this.renderer = renderer
-    const size = CARRIED * TEXELS
-    this.carrier = new DataTexture(new Uint8Array(this.pixels.buffer), size, size)
+    this.painter = new Painter(footprints)
+    this.carrier = new DataTexture(new Uint8Array(this.pixels.buffer), WIDTH, WIDTH)
     const { geometry, places, carrier } = this
     const corners = new Float32Array([0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0])
     geometry.setAttribute('position', new BufferAttribute(corners, 3))
@@ -55,26 +59,34 @@ export class Tiles {
     const slot = vec2(float(instanceIndex.mod(CARRIED)), float(instanceIndex.div(CARRIED)))
     const target = attribute<'vec2'>('place', 'vec2').add(corner).div(MAP).mul(2)
     material.vertexNode = vec4(target.x.sub(1), target.y.oneMinus(), 0, 1)
-    material.fragmentNode = texture(carrier, varying(slot.add(corner).div(CARRIED))).level(float(0))
+    const from = varying(slot.add(corner).mul(this.texels).div(WIDTH))
+    material.fragmentNode = texture(carrier, from).level(float(0))
     const mesh = new Mesh(geometry, material)
     mesh.frustumCulled = false
     this.scene.add(mesh)
   }
 
-  /** Paint all cells that have changed. */
-  update(): void {
+  /** Paint cells that have changed, no more than `most`. Those that wait longest come first. */
+  update(most: number): void {
     const { painter, pixels, places, renderer } = this
     if (!painter.count) return
+    const { side: texels } = painter
+    let left = Math.min(painter.count, most)
+    if (texels !== this.texels.value) {
+      this.texels.value = texels
+      this.map.setSize(MAP * texels, MAP * texels)
+      left = painter.count
+    }
     const before = renderer.autoClear
     renderer.autoClear = false
     renderer.setRenderTarget(this.map)
-    for (let done = 0; done < painter.count; done += CARRIED ** 2) {
-      const count = Math.min(painter.count - done, CARRIED ** 2)
+    while (left) {
+      const count = Math.min(left, CARRIED ** 2)
+      left -= count
       for (let i = 0; i < count; i++) {
-        const cell = painter.changed[done + i]!
+        const cell = painter.take()
         const row = Math.floor(i / CARRIED)
-        const width = CARRIED * TEXELS
-        painter.paint(cell, pixels, (row * width + (i % CARRIED)) * TEXELS, width)
+        painter.paint(cell, pixels, (row * WIDTH + (i % CARRIED)) * texels, WIDTH)
         places.setXY(i, cell % MAP, Math.floor(cell / MAP))
       }
       this.carrier.needsUpdate = true
@@ -84,19 +96,14 @@ export class Tiles {
     }
     renderer.setRenderTarget(null)
     renderer.autoClear = before
-    painter.done()
   }
 
   /** Colour of the ground. `cell`: column and row on the map, `place`: 0 to 1 inside the cell. */
   colour(cell: Node<'vec2'>, place: Node<'vec2'>): Node<'vec3'> {
     // A cell never shows the pixels of the next one
-    const inside = place.mul(TEXELS).clamp(0.5, TEXELS - 0.5)
-    return texture(
-      this.map.texture,
-      cell
-        .mul(TEXELS)
-        .add(inside)
-        .div(MAP * TEXELS)
-    ).level(float(0)).rgb
+    const { texels } = this
+    const inside = place.mul(texels).clamp(0.5, texels.sub(0.5))
+    const at = cell.mul(texels).add(inside).div(texels.mul(MAP))
+    return texture(this.map.texture, at).level(float(0)).rgb
   }
 }

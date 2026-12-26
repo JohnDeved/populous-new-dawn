@@ -20,8 +20,7 @@ export class SmallLand extends Painter {
 
   update(): void {
     if (!this.count) return
-    for (let i = 0; i < this.count; i++) this.paintSmall(this.changed[i]!)
-    this.done()
+    while (this.count) this.paintSmall(this.take())
     this.picture.needsUpdate = true
   }
 

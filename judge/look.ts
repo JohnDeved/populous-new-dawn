@@ -22,6 +22,7 @@ import { Game } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
 import { openBrowser } from '../tools/browser.ts'
 import { readPng, writePng, type Pixels } from './png.ts'
+import { turnPartOf } from './scene.ts'
 import { scenesIn } from './scenes.ts'
 
 const OUT = 'work/look'
@@ -135,7 +136,10 @@ async function photograph(browser: Browser, address: string, mustStand: boolean)
 const program = readProgram()
 /** The view preset in use. */
 const VIEW = 0x88f004
-/** The original's picture, and its row of the horizon: 0 in the world view, where all is land. */
+/**
+ * The original's picture, its row of the horizon: 0 in the world view, where all is land. And how
+ * far people were on the way of the last turn.
+ */
 function readScene(scene: string) {
   const file = `${values.from}/${scene}`
   const theirs = readPng(readFileSync(`${file}.world.png`))
@@ -150,6 +154,7 @@ function readScene(scene: string) {
     theirs,
     whole: turns ? undefined : whole,
     horizon: nearGround ? game.view('vconfig_struct', VIEW).horizon_row : 0,
+    part: turnPartOf(game),
   }
 }
 
@@ -176,7 +181,7 @@ for (const scene of scenes) {
     report(true, `${scene}: ${(error as Error).message}`)
     continue
   }
-  const { theirs, whole, horizon } = original
+  const { theirs, whole, horizon, part } = original
   if (theirs.width !== WIDTH) {
     skipped.push(scene)
     continue
@@ -193,7 +198,7 @@ for (const scene of scenes) {
         ...(exact ? [] : [options.replaceAll(/\W+/g, '-') || 'normal']),
         backend,
       ].join('.')
-      const address = `${root}?scene=${scene}&${look}${backend === 'webgl' ? '&webgl' : ''}`
+      const address = `${root}?scene=${scene}&part=${part}&${look}${backend === 'webgl' ? '&webgl' : ''}`
       try {
         const { world: ours, all } = await photograph(browser, address, exact)
         pictures.push(ours)

@@ -2,7 +2,7 @@
  * What the shaders know about the ground: the corners of all cells, now and one turn ago.
  * A copy of the game's memory, made once per turn.
  */
-import { floor, int, ivec2, mix, mod, textureLoad, uniform } from 'three/tsl'
+import { floor, int, ivec2, mix, mod, textureLoad, uniform, vec2 } from 'three/tsl'
 import { DataTexture, FloatType, type Node, RGBAFormat } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
 import type { Files } from '../parts.ts'
@@ -38,7 +38,7 @@ export class Ground {
   readonly part = uniform(1)
   /** Height and light of each corner now, then the same one turn ago. Waves included. */
   private readonly corners = table()
-  /** Bits, and height of the map without waves. */
+  /** Bits, and height of the map without waves, now and one turn ago. */
   private readonly cells = table()
   /** Two samples of it make a wave. */
   private waves: Uint8Array = new Uint8Array()
@@ -83,8 +83,9 @@ export class Ground {
         (flags & FOOTPRINT && !(flags & MARKED) ? BIT.footprint : 0) |
         (flags & FOLLOWED ? BIT.followed : 0) |
         (kind & ALL_SEA && !fog ? BIT.sea : 0)
-      if (cells[at] !== bits || cells[at + 1] !== height) {
+      if (cells[at] !== bits || cells[at + 1] !== height || cells[at + 2] !== height) {
         cells[at] = bits
+        cells[at + 2] = cells[at + 1]!
         cells[at + 1] = height
         this.cells.needsUpdate = true
       }
@@ -110,15 +111,44 @@ export class Ground {
     return before + (corners[at]! - before) * this.part.value
   }
 
-  /** For the processor: bits of a cell, see BIT. */
-  bitsAt(column: number, row: number): number {
-    const at = 4 * ((row & (MAP - 1)) * MAP + (column & (MAP - 1)))
-    return (this.cells.image.data as Float32Array)[at]!
-  }
-
   /** This mission hides what nobody has seen. */
   get fog(): boolean {
     return (this.game.globals.level_flags & FOG) !== 0
+  }
+
+  /**
+   * Height of the ground as shown at a place of the map, without waves (0044e940). The original
+   * counts in steps of two units, and rounds the way along each side down.
+   */
+  heightAt(x: number, y: number, round: (value: number) => number = Math.floor): number {
+    const column = Math.floor(x / 512)
+    const row = Math.floor(y / 512)
+    const u = round(x / 2) / 256 - column
+    const v = round(y / 2) / 256 - row
+    const here = this.level(column, row)
+    const across = this.level(column + 1, row + 1)
+    const right = this.level(column + 1, row)
+    const below = this.level(column, row + 1)
+    if (this.bitsAt(column, row) & BIT.crossed) {
+      return u + v < 1
+        ? here + round((right - here) * u) + round((below - here) * v)
+        : across + round((below - across) * (1 - u)) + round((right - across) * (1 - v))
+    }
+    return v < u
+      ? here + round((right - here) * u) + round((across - right) * v)
+      : here + round((below - here) * v) + round((across - below) * u)
+  }
+
+  /** Bits of a cell, see BIT. */
+  bitsAt(column: number, row: number): number {
+    return (this.cells.image.data as Float32Array)[placeOf(column, row)]!
+  }
+
+  /** Height of a corner as shown, without waves. */
+  level(column: number, row: number): number {
+    const cells = this.cells.image.data as Float32Array
+    const at = placeOf(column, row)
+    return cells[at + 2]! + (cells[at + 1]! - cells[at + 2]!) * this.part.value
   }
 
   /** x: height, y: light of a corner as shown, given its column and row, any time around the map. */
@@ -127,9 +157,10 @@ export class Ground {
     return mix(both.zw, both.xy, this.part)
   }
 
-  /** x: bits, see BIT. y: height without waves. */
-  cell(place: Node<'vec2'>): Node<'vec4'> {
-    return this.read(this.cells, place)
+  /** x: bits, see BIT. y: height as shown, without waves. */
+  cell(place: Node<'vec2'>): Node<'vec2'> {
+    const cell = this.read(this.cells, place).toVar()
+    return vec2(cell.x, mix(cell.z, cell.y, this.part))
   }
 
   private read(from: DataTexture, place: Node<'vec2'>): Node<'vec4'> {
@@ -137,6 +168,10 @@ export class Ground {
     return textureLoad(from, ivec2(int(x), int(y)))
   }
 }
+
+/** Where the numbers of a cell begin in a table. */
+const placeOf = (column: number, row: number) =>
+  4 * ((row & (MAP - 1)) * MAP + (column & (MAP - 1)))
 
 /** Is a bit of BIT set in this number? */
 export const has = (bits: Node<'float'>, bit: number): Node<'float'> => mod(floor(bits.div(bit)), 2)

@@ -32,6 +32,7 @@ import {
 } from 'three/webgpu'
 import type { Part } from '../parts.ts'
 import { type Colours, glow, shade } from './colours.ts'
+import { originalPart } from './exact.ts'
 import { BIT, has, MAP } from './ground.ts'
 import { PASS, type Stage } from './stage.ts'
 import { Tiles } from './tiles.ts'
@@ -41,13 +42,18 @@ import { cellNode, STEP } from './view.ts'
 const REACH = 44
 /** Units of depth that ground under a building is painted earlier. */
 const FOOTPRINT = 0x100
+/**
+ * Changed cells that are painted for a picture, so a Volcano never holds it up. The others wait for
+ * the next pictures. The original paints 150 (004be330).
+ */
+export const PAINTED = 200
 /** Pixels along each side of the water. It covers 8 x 8 cells. */
 const WATER = 256
 
 /** Land and water. */
 export function land(stage: Stage): Part {
   const { game, view, ground, colours, exact } = stage
-  const tiles = new Tiles(stage.renderer)
+  const tiles = new Tiles(stage.renderer, stage.footprints)
   const water = new DataTexture(new Uint8Array(WATER ** 2 * 4), WATER, WATER)
   water.magFilter = water.minFilter = LinearFilter
   water.wrapS = water.wrapT = RepeatWrapping
@@ -111,24 +117,36 @@ export function land(stage: Stage): Part {
     return vec4(colour.mul(lit.div(weight)).add(warm.div(weight)), 1)
   })()
 
-  const mesh = new Mesh(disc(), material)
+  const geometry = disc()
+  const mesh = new Mesh(geometry, material)
   mesh.frustumCulled = false
   mesh.renderOrder = PASS.land
   stage.scene.add(mesh)
 
-  const paint = () => {
-    tiles.painter.look(game, ground)
-    tiles.update()
+  const isDrawn = originalPart(game)
+  const cells = geometry.getAttribute('cell') as InstancedBufferAttribute
+  const all = cells.array.slice()
+  /** Leave out what the original does not draw. */
+  const leaveOut = () => {
+    let count = 0
+    for (let i = 0; i < all.length; i += 2) {
+      if (isDrawn(all[i]!, all[i + 1]!)) cells.setXY(count++, all[i]!, all[i + 1]!)
+    }
+    cells.needsUpdate = true
+    geometry.instanceCount = count
   }
   return {
     mission() {
       tiles.painter.load(colours)
-      paint()
+      tiles.painter.look(game, ground)
+      tiles.update(Infinity)
       paintWater(water, colours)
     },
-    turn: paint,
+    turn: () => tiles.painter.look(game, ground),
     draw({ camera }) {
       mesh.visible = camera.globe === 0
+      if (exact) leaveOut()
+      tiles.update(PAINTED)
       const { land_darkening_start: start, land_distance_darkening: strength } = game.globals
       dimming.value.set(start, strength / 256)
     },

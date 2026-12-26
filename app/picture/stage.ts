@@ -4,6 +4,7 @@ import type { Files, Picture } from '../parts.ts'
 import type { Banks } from './banks.ts'
 import type { Colours } from './colours.ts'
 import type { Disc } from './disc.ts'
+import type { Footprints } from './footprints.ts'
 import type { Ground } from './ground.ts'
 import type { Things } from './objects.ts'
 import type { Records } from './records.ts'
@@ -29,6 +30,7 @@ export interface Stage {
   mapAt: NonNullable<Picture['mapAt']>
   colours: Colours
   ground: Ground
+  footprints: Footprints
   /** Pictures, models and tiles of the original. */
   banks: Banks
   /** The objects around the camera, and where they are between two turns. */
