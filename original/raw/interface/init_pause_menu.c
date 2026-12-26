@@ -19,5 +19,5 @@ void init_pause_menu(void)
       item_of(PAUSE_MENU, row)->y = y;
       y += 0x1000;
     }
-  DAT_005d5dd8 = 0;
+  menu_fade = 0;
 }

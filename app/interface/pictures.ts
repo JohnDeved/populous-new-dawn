@@ -69,7 +69,7 @@ export function pictureOf(file: string, number: number): Picture {
   if (!content) return NOTHING
   return (pictures[number] ??= RAW[file]
     ? rawPicture(content, ...RAW[file])
-    : file.startsWith('hfx')
+    : /^(hfx|igm)/.test(file)
       ? coarse(unpack(content, number))
       : unpack(content, number))
 }

@@ -4,6 +4,7 @@ import type { Game } from '../../game/game.ts'
 import type { Places } from '../../game/places.ts'
 import type { Files, Interface, Layout, Moment, Picture, Screen } from '../parts.ts'
 import { Element, type Stage, type View } from './element.tsx'
+import { isOpen, stepFade, underMenu } from './game-menu/game-menu.ts'
 import { allLayouts, fromBackToFront } from './layouts.ts'
 import { placeButtons } from './messages/box.ts'
 import { nameAt, placeInRules } from './messages/messages.ts'
@@ -133,6 +134,7 @@ export function createInterface(
       runTooltip(game)
       stepCursor(game)
       stepPanels(game)
+      stepFade(game)
       if (!game.globals.middle_drag) drag = pointer
     },
     draw(moment: Moment) {
@@ -144,11 +146,13 @@ export function createInterface(
       for (const element of stage.values()) element.draw(view)
     },
     at: (x, y) =>
+      (isOpen(game) ? 'gameMenu' : undefined) ??
       (screen && nameAt(game, screen, x, y)) ??
       elementAt(game, x, y) ??
       (under(x, y).explains === undefined ? undefined : 'infoPanels'),
     under(x, y) {
       if (!screen) return {}
+      if (isOpen(game)) return underMenu(game, screen, x, y)
       const covered = nameAt(game, screen, x, y) ?? elementAt(game, x, y)
       return { ...(covered ? {} : under(x, y)), ...placeInRules(game, screen, x, y) }
     },

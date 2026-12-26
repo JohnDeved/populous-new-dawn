@@ -13,6 +13,7 @@ import { SPEED_MISSION, SpeedTest } from './developer/speedtest.ts'
 import { createState } from './developer/state.ts'
 import { createFiles } from './files/files.ts'
 import { createInterface } from './interface/interface.tsx'
+import { createOptions } from './options.ts'
 import type { Moment, Part } from './parts.ts'
 import { createPicture } from './picture/picture.ts'
 import { screenOf } from './screen.ts'
@@ -20,7 +21,7 @@ import { createSound } from './sound/sound.ts'
 
 /** `draw_mode`: the world view. */
 const GLOBE = 2
-/** Bit of `level_flags_2`: fine land. The original switches it on at its first start on a fast computer. */
+/** Bit of `level_flags_2`: fine land. */
 const FINE_LAND = 0x80000000
 /** What the screens besides a mission need, by `interface_state`: menus, star map, credits. */
 const SCREENS: Record<number, string[]> = { 7: ['menu'], 10: ['menu', 'star map'], 12: ['menu'] }
@@ -89,7 +90,8 @@ async function start() {
   const test = address.has('speedtest') ? new SpeedTest(game, camera) : undefined
   const controls = test ?? createControls(game, picture, interfaces, camera)
   const sound = createSound(game, files, picture)
-  const parts: Part[] = [picture, interfaces, controls, sound]
+  const options = createOptions(game, picture, controls)
+  const parts: Part[] = [picture, interfaces, controls, sound, options]
   if (address.has('state')) parts.push(createState(game))
   if (address.has('numbers')) parts.push(createNumbers())
 
@@ -138,10 +140,7 @@ async function start() {
   const play = (mission: number, how: 'campaign' | 'single' = 'single') =>
     begin(async () => {
       await files.load('core', `mission ${mission}`)
-      if (!booted) {
-        game.boot()
-        game.globals.level_flags_2 |= FINE_LAND
-      }
+      if (!booted) game.boot()
       booted = true
       standing = false
       game.start(mission, how)
@@ -204,10 +203,11 @@ async function start() {
       if (!standing) run(time)
     }
     if (ready) {
-      const screen = screenOf(
-        { width: innerWidth, height: innerHeight, ratio: devicePixelRatio },
-        game.globals.session_flags & NO_PANEL ? { panel: 0 } : {}
-      )
+      const window = { width: innerWidth, height: innerHeight, ratio: devicePixelRatio }
+      const screen = screenOf(window, {
+        size: options.screen(window),
+        ...(game.globals.session_flags & NO_PANEL && { panel: 0 }),
+      })
       const { tickPart, turnPart } = standing ? still : clock
       const shown = camera.at(tickPart, turnPart)
       const moment: Moment = { dt, tickPart, turnPart, camera: shown, screen }
