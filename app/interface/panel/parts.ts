@@ -13,13 +13,20 @@ export type Part = Record<string, ButtonLayout>
 
 /** Bit of `game_flags` */
 export const LAND_SHAPING = 0x20
-export const isHeld = (button: Button) => Boolean(button.left_held || button.right_held)
+/** What decides how a button looks. */
+export type Look = Pick<
+  Button,
+  'enabled' | 'left_held' | 'right_held' | 'pointer_over' | 'state' | 'key'
+>
+export const isHeld = (button: Look) => Boolean(button.left_held || button.right_held)
 
 /** Frame of a button: pressed, under the pointer or normal, and glass if it does nothing. */
-export function buttonFrame(game: Game, button: Button, row: number): Item {
+export function frameOf(game: Game, button: Look, row: number, box: Box): Item {
   const pictures = frameRow(game, row + (isHeld(button) ? 1 : button.pointer_over ? 2 : 0))
-  return frame(pictures, boxOf(game, button), button.enabled ? {} : { opacity: GLASS })
+  return frame(pictures, box, button.enabled ? {} : { opacity: GLASS })
 }
+export const buttonFrame = (game: Game, button: Button, row: number): Item =>
+  frameOf(game, button, row, boxOf(game, button))
 
 /** Height of the number at the bottom of a field. */
 const FIELD_NUMBER = 10

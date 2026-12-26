@@ -50,7 +50,7 @@ export function messages(layouts: Places<Layout>): void {
 | a colour | `colour(game, 'dark')`, `colour(game, 0x98)`, `tribeColour(game, tribe, PEOPLE)`, `cream(game)` | `looks.ts` |
 | opacity | `{ opacity: GLASS }` at each item | `items.ts` |
 | something that flies, turns or is a model | `{ flies: 1 }` at the item, a number for each thing, below 0 in its first tick. The graphics card draws it between its places of the last two ticks, over the whole window. Only pictures of HFX and models can fly. Only then a sprite may have `turn`, an angle, 2048 for all around: the part of the picture that is not empty (`coveredPart`) fills the box and turns to the left around its middle | `items.ts`, `flight.ts` |
-| the model of a building | `kind: 'model'`, always with `flies`. `modelOf` makes it | `panel/model.ts` |
+| a model without perspective | `kind: 'model'`, always with `flies`. `modelOf` makes it. With `spin` it turns evenly between two turns | `panel/model.ts` |
 | to cut at a border | `clip: [left, top, right, bottom]` at each item. As in the original a picture there is squeezed, not cut | |
 | the size of a picture | `pictureOf(HFX, 705).width` | `pictures.ts` |
 | something that is the same in most ticks and takes work, such as broken lines | `kept(make)`: gives the last result again while it is given the same | `kept.ts` |
@@ -83,6 +83,8 @@ export function messages(layouts: Places<Layout>): void {
 - `python judge/sequence.py .tools/game press` plays a short scene in the original and in our rules, with the same clicks in the same ticks, and compares the panel and the flying rewards after each tick. `SEQUENCES` in it says what there is.
 - The same script with `victory`, `defeat` and the like plays the end of a mission: the line, the numbers and the way to the next screen. `node judge/end.ts` does it in the running page.
 - `node judge/paint.ts` paints the original's lists with our painter and compares the pixels, glass over `NAME.world.png`. Use it when you change a tool, not for a layout.
+- `python judge/book.py .tools/game` lets the original draw every page of the encyclopaedia from top to end, in a mission where little is known and in one where much is, and compares lists, links and scrolling.
+- `node judge/reader.ts 1280 720` opens every topic in the running page with the real mouse, and asks for help about a button, a person and a building. Run it for a tall window such as `700 900` too.
 - `node judge/flight.ts` compares what the graphics card draws over the interface with the original's picture. It needs the running page.
 - `node judge/windows.ts` tries new windows in the running page.
 - `node judge/buttons.ts` presses every button of the control panel in the running page with the real mouse, and compares the memory with the same press given straight to the rules.
@@ -684,11 +686,14 @@ Same rows and places as menu 16: Continue Game 220,159, Load Game 247,189, Save 
 | Text | 378,38 14 x 25 | 394,54 192 x 368 |
 
 - Each pane is drawn twice (3.3).
-- Buttons 24 x 28 at x 316, y 61, 96, 131, 166: back HFX 439, forward 440, home 442, close 441 (+ 4 while the pointer is over, + 8 held); frame of 3.2 with the blinking of message box buttons.
-- Text: f4, lines 14 apart (10 + 4). Title `<t>`: f3, 23 apart. Bold `<b>`: f3. Links: f10 green, f11 under the pointer, plain f4 when the player does not know the thing yet. Tags in `interface.md`. Text is cut at the pane's top and bottom and 16 beyond its right side.
-- Pictures `<i n>`: HFX, drawn as they are (the bars "Range" and "Mana required" are pictures); as a link with a 1 pixel green outline, red under the pointer.
-- Scroll handle at x 602, 24 wide: top HFX 451, bottom 452 (453, 454 under the pointer), row HFX 455 repeated in between, all glass, drawn twice. Handle length = track * track / text height, at least 22; no handle if all fits. Dragging moves it 1 to 1, arrows 7 pixels per frame while held.
-- Picture pane, middle of the inside: person animation at turn speed; spell button; buildings, vehicles and scenery as models at two thirds of the height, pitch 0x74a, turning `(order_turn & 63) * 32`; stone circle of 8 for the reincarnation site. Topic table 0059a194, 13 bytes per topic. Turns are stopped in pause, so `order_turn` still counts here.
+- Buttons 24 x 28 at x 316, y 61, 96, 131, 166: back HFX 439, forward 440, home 442, close 441, + 8 while held. Under the pointer only the frame blinks, as on message box buttons (3.2). [E]
+- Text: f4, lines 14 apart (10 + 4). Title `<t>`: f3, 23 apart. Bold `<b>` is f4 as well, so nobody sees it. [T] Links: f10 green, f11 over it under the pointer, plain f4 when the player does not know the thing yet. A click there leads to "not discovered". Text is cut at the pane's top and bottom and 16 beyond its right side.
+- **Lines** (00425400) break behind the same characters as in 3.5, but the width is compared after the letter, and a space may stand out at the end. Each tag begins a new piece. Only a break in the last piece counts: without one the whole piece goes to the next line. `text.ts` has the rules, and all 88 topics agree. [E]
+- Pictures `<i n>`: HFX, drawn as they are (the bars "Range" and "Mana required" are pictures). The original can also give them a link and an outline. No text does that, so we leave it out.
+- Scroll handle at x 602, 24 wide: top HFX 451, bottom 452 (453, 454 under the pointer), row HFX 455 repeated in between, all glass, drawn twice. Handle length = track * track / text height, at least 22; no handle if all fits. Dragging moves it 1 to 1, arrows 7 pixels per press. [P] The wheel moves the text by as much as a page in the browser.
+- Picture pane, middle of the inside: person animation at turn speed; spell button; buildings, vehicles and scenery as models at two thirds of the height, pitch 0x74a, turning `(order_turn & 63) * 32`; stone circle of 8 for the reincarnation site. Topic table 0059a194, 13 bytes per topic. Turns are stopped in pause, but `order_turn` still counts. [P] We turn the models evenly between two turns.
+- Opened by the help pointer, the book leaves it as it was: after closing it still asks about the next thing, until Esc or a right click. While the book is open, a click beside it asks too. [C]
+- Topic 1048, "Zoom To Fight", cannot be opened: no link and no button leads there. [T]
 - Sound 0x6a for every click.
 
 ## 12. Result, statistics, credits, loading
