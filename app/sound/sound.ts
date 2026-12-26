@@ -15,7 +15,7 @@ const GOOD_SOUND = 0x4000000
  * Voices, ambience and music. Menus and the star map have them too: they need `mission` once and `draw`,
  * and the star map also `tick`.
  */
-export function openSound(game: Game, files: Files, picture: Picture, cues: Sound['cues']): Sound {
+export function openSound(game: Game, files: Files, picture: Picture, cues: Sound['cues']) {
   const mixer = new Mixer(files)
   const desk = new Desk(
     game,
@@ -45,7 +45,8 @@ export function openSound(game: Game, files: Files, picture: Picture, cues: Soun
   const leaves = () => LEAVING.includes(game.read('interface_state_3'))
 
   return {
-    cues,
+    /** Plays or rests, as it should now. */
+    settle,
     mission() {
       // The original measures the processor before, and gives it to a fast one
       if (first) game.globals.level_flags |= GOOD_SOUND
@@ -71,6 +72,6 @@ export function openSound(game: Game, files: Files, picture: Picture, cues: Soun
       band.step()
       music.step()
     },
-    play: (cue, object = 0, flags = 1) => void desk.voices.play(cue, object, flags),
+    play: (cue: number, object = 0, flags = 1) => void desk.voices.play(cue, object, flags),
   }
 }
