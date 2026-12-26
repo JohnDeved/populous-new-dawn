@@ -38,6 +38,10 @@ game.rules.call('set_interface_state', MENUS, MENUS, 1, 0)
 // What the page adds, see app/flow.ts and app/sound/sound.ts
 game.globals.level_flags |= GOOD_SOUND
 game.globals.level_flags_2 |= FINE_LAND
+// There are no saved games, so there is nothing to load. While the rules do not see to it themselves
+const { rows } = game.list('menus', 'menu')[3]!
+const load = game.view('menu_item', game.view('menu_row', rows + 2 * game.sizeOf('menu_row')).item)
+game.answers.list_games_to_load = () => void (load.flags |= 3)
 const screen = screenOf({ width: 640, height: 480, ratio: 1 }, { panel: 0 })
 
 let begun = false
