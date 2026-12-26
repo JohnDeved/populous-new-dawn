@@ -57,9 +57,11 @@ export class Places<T extends Any> {
     return place?.contents.length ? place.run : undefined
   }
 
-  names(): string[] {
-    return [...this.places].filter(([, { contents }]) => contents.length).map(([name]) => name)
+  /** Of all that have a content. Another list whenever something has changed. */
+  names(): readonly string[] {
+    return this.list
   }
+  private list: readonly string[] = []
 
   private place(name: string): Place<T> {
     let place = this.places.get(name)
@@ -68,6 +70,7 @@ export class Places<T extends Any> {
   }
 
   private renew(place: Place<T>): void {
+    this.list = [...this.places].filter(([, one]) => one.contents.length).map(([name]) => name)
     const content = place.contents.at(-1)?.content
     if (!content) return
     place.run = (

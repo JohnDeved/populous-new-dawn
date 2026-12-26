@@ -3,7 +3,16 @@ import { memo } from 'react'
 import type { Game } from '../../game/game.ts'
 import type { Moment, Picture, Screen } from '../parts.ts'
 import { Flight } from './flight.ts'
-import { type Box, type Item, originOf, type PaintedItem, partsOf, type Spot } from './items.ts'
+import {
+  type Box,
+  isOnePart,
+  type Item,
+  keyOf,
+  originOf,
+  type PaintedItem,
+  partsOf,
+  type Spot,
+} from './items.ts'
 import { landBefore, type Place } from './horizon.ts'
 import { paint } from './paint.ts'
 
@@ -67,6 +76,11 @@ export class Drawn {
 
   /** Take over a new list, once per tick. `early`: it shows a turn before its time. */
   show(items: readonly Item[], early = false): void {
+    // As a rule all stay on the canvas that they had
+    if (this.sheets.size === 1 && items.length && isOnePart(items)) {
+      const [key, sheet] = this.sheets.entries().next().value!
+      if (key === keyOf(items[0]!)) return sheet.show(items, early)
+    }
     const parts = new Map(partsOf(items))
     for (const [key, sheet] of this.sheets) {
       if (parts.has(key)) continue
@@ -88,8 +102,9 @@ export class Drawn {
 
   /** Somebody else shows it. */
   set hidden(hidden: boolean) {
-    this.place.hidden = hidden
+    if (this.isHidden !== hidden) this.place.hidden = this.isHidden = hidden
   }
+  private isHidden = false
 
   /** Where a point of the map with this name stands now, if something hangs on it. */
   anchor(name: string): Point | undefined {
@@ -138,7 +153,7 @@ class Sheet implements Canvas {
   private painted: { items: readonly PaintedItem[]; box: Box; enlarged: number } | undefined
   /** The place on the screen that the items count from. */
   anchor: Point | undefined
-  private readonly shown = { left: NaN, top: NaN, width: NaN, height: NaN, ratio: 0 }
+  private readonly shown = { left: NaN, top: NaN, width: NaN, height: NaN, ratio: 0, hidden: false }
   /** What land in front leaves of it, as a value of `clip-path`. */
   private cut = ''
 
@@ -241,7 +256,8 @@ class Sheet implements Canvas {
     }
     anchor &&= originOf(this.items[0]!, anchor, screen)
     this.anchor = anchor
-    this.canvas.hidden = at !== undefined && !anchor
+    const hidden = at !== undefined && !anchor
+    if (this.shown.hidden !== hidden) this.canvas.hidden = this.shown.hidden = hidden
     let { x, y } = this.box
     if (glide && this.from) {
       // Its middle moves evenly, also while it grows
@@ -276,35 +292,29 @@ class Sheet implements Canvas {
   }
 }
 
-type Edges = [left: number, top: number, right: number, bottom: number]
-
-function edgesOf(item: PaintedItem): Edges {
-  if (item.kind === 'triangles') {
-    const [x, y] = [item.points.map(point => point[0]!), item.points.map(point => point[1]!)]
-    return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)].map(Math.ceil) as Edges
-  }
-  const { x, y, width, height, clip = [-Infinity, -Infinity, Infinity, Infinity] } = item
-  const [left, top] = [Math.max(x, clip[0]), Math.max(y, clip[1])]
-  return [
-    left,
-    top,
-    Math.max(left, Math.min(x + width, clip[2])),
-    Math.max(top, Math.min(y + height, clip[3])),
-  ]
-}
-
 /** The box around some items. */
 export function around(items: readonly PaintedItem[]): Box {
-  const all: Edges = [Infinity, Infinity, -Infinity, -Infinity]
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity]
   for (const item of items) {
-    const [left, top, right, bottom] = edgesOf(item)
-    all[0] = Math.min(all[0], left)
-    all[1] = Math.min(all[1], top)
-    all[2] = Math.max(all[2], right)
-    all[3] = Math.max(all[3], bottom)
+    if (item.kind === 'triangles') {
+      for (const { 0: x, 1: y } of item.points) {
+        left = Math.min(left, Math.ceil(x!))
+        top = Math.min(top, Math.ceil(y!))
+        right = Math.max(right, Math.ceil(x!))
+        bottom = Math.max(bottom, Math.ceil(y!))
+      }
+      continue
+    }
+    const { x, y, width, height, clip = NO_CLIP } = item
+    const [from, above] = [Math.max(x, clip[0]!), Math.max(y, clip[1]!)]
+    left = Math.min(left, from)
+    top = Math.min(top, above)
+    right = Math.max(right, from, Math.min(x + width, clip[2]!))
+    bottom = Math.max(bottom, above, Math.min(y + height, clip[3]!))
   }
-  return { x: all[0], y: all[1], width: all[2] - all[0], height: all[3] - all[1] }
+  return { x: left, y: top, width: right - left, height: bottom - top }
 }
+const NO_CLIP = [-Infinity, -Infinity, Infinity, Infinity]
 
 /** The part of the new list that looks different, if any. The whole list may have moved. */
 export function difference(
@@ -315,16 +325,19 @@ export function difference(
 ): Box | undefined {
   const moved = x !== box.x || y !== box.y
   if (before.length !== now.length) return box
-  const changed: PaintedItem[] = []
+  let changed: PaintedItem[] | undefined
   for (let i = 0; i < now.length; i++) {
     if (sameItem(before[i]!, now[i]!, box.x - x, box.y - y)) continue
     if (moved) return box
-    const both = [before[i]!, now[i]!]
-    // A gold bar moves on behind the blue one, and nobody sees it
-    const hidden = now.some((top, k) => k > i && hides(top, both) && hides(before[k]!, both))
-    if (!hidden) changed.push(...both)
+    if (!isHidden(before, now, i)) (changed ??= []).push(before[i]!, now[i]!)
   }
-  return changed.length ? around(changed) : undefined
+  return changed && around(changed)
+}
+
+/** A gold bar moves on behind the blue one, and nobody sees it. */
+function isHidden(before: readonly PaintedItem[], now: readonly PaintedItem[], i: number): boolean {
+  const both = [before[i]!, now[i]!]
+  return now.some((top, k) => k > i && hides(top, both) && hides(before[k]!, both))
 }
 
 function hides(top: PaintedItem, items: PaintedItem[]): boolean {
@@ -334,10 +347,8 @@ function hides(top: PaintedItem, items: PaintedItem[]): boolean {
 }
 
 function sameItem(a: PaintedItem, b: PaintedItem, right: number, down: number): boolean {
-  const [one, two] = [
-    a as unknown as Record<string, unknown>,
-    b as unknown as Record<string, unknown>,
-  ]
+  const one = a as unknown as Record<string, unknown>
+  const two = b as unknown as Record<string, unknown>
   for (const key in one) {
     // Says where the canvas stands, not what is on it
     if (key === 'at') continue
@@ -353,8 +364,14 @@ function sameItem(a: PaintedItem, b: PaintedItem, right: number, down: number): 
 function same(a: unknown, b: unknown): boolean {
   if (a === b) return true
   if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (a.length !== b.length) return false
+    for (let i = 0; i < a.length; i++) if (!same(a[i], b[i])) return false
+    return true
+  }
   for (const key in a)
     if (!same((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]))
       return false
-  return Object.keys(a).length === Object.keys(b).length
+  for (const key in b) if (!(key in a)) return false
+  return true
 }

@@ -14,8 +14,15 @@ const NAMED = {
   darkRed: 12,
 }
 
-const hex = (red: number, green: number, blue: number) =>
-  `#${((1 << 24) | (red << 16) | (green << 8) | blue).toString(16).slice(1)}`
+/** As text, by the number. Each is asked for again in every tick. */
+const written = new Map<number, string>()
+
+function hex(red: number, green: number, blue: number): string {
+  const number = (1 << 24) | (red << 16) | (green << 8) | blue
+  let text = written.get(number)
+  if (!text) written.set(number, (text = `#${number.toString(16).slice(1)}`))
+  return text
+}
 
 /** A colour of the palette, by its number or by its name. */
 export function colour({ rules, globals }: Game, wanted: number | keyof typeof NAMED): string {
@@ -59,9 +66,19 @@ export const GIFT_BUTTON = 36
 /** Normal, lit and unused for each tribe. */
 export const TRIBE_ICONS = 39
 
-/** Nine pictures at an address of the game. */
+/** The frames that were read last, by their addresses. */
+const frames = new Map<number, number[]>()
+
+/** Nine pictures at an address of the game. The same list again, as long as nobody changes them. */
 export function framePictures({ rules }: Game, address: number): number[] {
-  return Array.from({ length: 9 }, (_, i) => rules.data.getUint16(address + 2 * i, true))
+  const known = frames.get(address)
+  let same = known !== undefined
+  for (let i = 0; i < 9 && same; i++)
+    same = known![i] === rules.data.getUint16(address + 2 * i, true)
+  if (same) return known!
+  const pictures = Array.from({ length: 9 }, (_, i) => rules.data.getUint16(address + 2 * i, true))
+  frames.set(address, pictures)
+  return pictures
 }
 
 /** A row of the table of frames. */
