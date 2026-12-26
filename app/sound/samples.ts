@@ -2,7 +2,7 @@
  * Samples of the original: a header of 40 bytes, then the numbers. Each effect and drone is a file
  * of its own in the packs, see tools/pack.ts. Fights and drums are banks with several.
  */
-const HEADER = 40
+export const HEADER = 40
 /** Bits of the header's flags. */
 const [STEREO, SILENT] = [1, 0x80]
 
