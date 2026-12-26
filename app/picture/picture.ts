@@ -11,6 +11,8 @@ import type { Files, Part, Picture, Screen } from '../parts.ts'
 import { Banks } from './banks.ts'
 import { Colours } from './colours.ts'
 import { Disc } from './disc.ts'
+import { originalPart } from './exact.ts'
+import { Footprints } from './footprints.ts'
 import { globe } from './globe.ts'
 import { Ground } from './ground.ts'
 import { land } from './land.ts'
@@ -50,6 +52,8 @@ export async function createPicture(
   /** The shaders place everything themselves. */
   const camera = new OrthographicCamera()
   const empty = new Color()
+  /** Only here, so they outlive a lost card. */
+  const footprints = new Footprints(game)
   let stage: Stage | undefined
   let layers: Part[] = []
   let running = false
@@ -67,7 +71,7 @@ export async function createPicture(
     await renderer.init()
     const colours = new Colours(game, files)
     const banks = new Banks(game, files, colours)
-    const things = new Things(game)
+    const things = new Things(game, exact ? originalPart(game) : undefined)
     stage = {
       game,
       files,
@@ -79,6 +83,7 @@ export async function createPicture(
       mapAt: MAP_AT,
       colours,
       ground: new Ground(game, files),
+      footprints,
       banks,
       things,
       records: new Records(game, banks, things),
@@ -129,7 +134,10 @@ export async function createPicture(
 
   await build()
   const picture: Picture = {
-    mission,
+    mission() {
+      footprints.mission()
+      return mission()
+    },
     tick: tick => layers.forEach(layer => layer.tick?.(tick)),
     turn() {
       stage?.ground.turn()

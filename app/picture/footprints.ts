@@ -1,0 +1,95 @@
+import type { Game } from '../../game/game.ts'
+import { offsets } from './banks.ts'
+import { MAP } from './ground.ts'
+
+/** Marks on the whole map, and in a cell. More push out the oldest. */
+const [MARKS, MOST] = [0x10000, 1500]
+/** `next` of a mark that is not used, and of the last one of its cell. */
+const [UNUSED, LAST] = [-1, -2]
+const CELLS = MAP * MAP
+/** A person leaves four marks side by side, in units of the map. */
+const MARK = 16
+/** Bytes of a mark and of the list of a cell in the original's memory. */
+const [MARK_SIZE, LIST_SIZE] = [8, 10]
+
+/**
+ * Where people have walked (004bf630). Nothing in the rules depends on it. Every cell has a list
+ * of its marks, the oldest first.
+ */
+export class Footprints {
+  /** The oldest and the newest mark of each cell. A new newest one means new marks. */
+  readonly first = new Int32Array(CELLS)
+  readonly last = new Int32Array(CELLS)
+  readonly next = new Int32Array(MARKS)
+  /** x and 65536 * y of each mark. */
+  readonly place = new Uint32Array(MARKS)
+  private readonly count = new Uint16Array(CELLS)
+  private cursor = 0
+  private readonly game: Game
+
+  constructor(game: Game) {
+    this.game = game
+    const at = offsets(game, 'object')
+    game.events.on('add_footprints', person => {
+      const x = game.rules.data.getUint16(person + at.x, true)
+      const y = game.rules.data.getUint16(person + at.y, true)
+      this.add(x, y)
+      this.add(x - MARK, y)
+      this.add(x - MARK, y - MARK)
+      this.add(x, y - MARK)
+    })
+    this.clear()
+  }
+
+  /** A new mission has none. A saved moment of the original holds its own. */
+  mission(): void {
+    this.clear()
+    const { rules, globals } = this.game
+    const { res_array_5: marks, res_array_6: lists, footprint_cursor } = globals
+    if (!marks || !lists) return
+    for (let i = 0; i < MARKS; i++) {
+      this.place[i] = rules.data.getUint32(marks + i * MARK_SIZE, true)
+      this.next[i] = rules.data.getInt32(marks + i * MARK_SIZE + 4, true)
+    }
+    for (let i = 0; i < CELLS; i++) {
+      this.last[i] = rules.data.getInt32(lists + i * LIST_SIZE, true)
+      this.first[i] = rules.data.getInt32(lists + i * LIST_SIZE + 4, true)
+      this.count[i] = rules.data.getUint16(lists + i * LIST_SIZE + 8, true)
+    }
+    this.cursor = footprint_cursor
+  }
+
+  clear(): void {
+    this.first.fill(-1)
+    this.last.fill(-1)
+    this.next.fill(UNUSED)
+    this.count.fill(0)
+    this.cursor = 0
+  }
+
+  /** One mark. It takes the place of the oldest one, on the map or in a full cell (004bf740). */
+  private add(x: number, y: number): void {
+    const { first, last, next, place, count } = this
+    const cell = cellOf(x, y)
+    let mark = this.cursor
+    this.cursor = (mark + 1) % MARKS
+    if (count[cell]! >= MOST) mark = first[cell]!
+    if (next[mark] !== UNUSED) {
+      const old = cellOf(place[mark]!, place[mark]! >> 16)
+      if (first[old] === last[old]) first[old] = last[old] = -1
+      else {
+        mark = first[old]!
+        first[old] = next[mark]!
+      }
+      count[old]!--
+    }
+    place[mark] = (x & 0xffff) | (y << 16)
+    next[mark] = LAST
+    if (last[cell]! < 0) first[cell] = mark
+    else next[last[cell]!] = mark
+    last[cell] = mark
+    count[cell]!++
+  }
+}
+
+const cellOf = (x: number, y: number) => ((x >> 9) & 127) + ((y >> 9) & 127) * MAP

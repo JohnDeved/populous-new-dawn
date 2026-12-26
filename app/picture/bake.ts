@@ -1,9 +1,12 @@
 import type { Game } from '../../game/game.ts'
 import type { Colours } from './colours.ts'
+import type { Footprints } from './footprints.ts'
 import { type Ground, MAP } from './ground.ts'
 
-/** Pixels along each side of a cell: the original's high landscape detail. */
-export const TEXELS = 32
+/** Pixels along each side of a cell: fine and coarse. The option "Landscape Detail" chooses. */
+export const [FINE, COARSE] = [32, 16]
+/** The tables of the landscape have as many. */
+const DETAIL = 32
 const CELLS = MAP * MAP
 /** Bytes of a cell, and where its parts are. */
 const [CELL, HEIGHT, CLIFF, DARKNESS] = [16, 4, 10, 13]
@@ -13,23 +16,38 @@ const SEEN = 8
 const [GROUND_ROW, CLIFF_ROW, LAST_ROW] = [75, 150, 1022]
 /** Row of `fade0` that changes nothing. Row 0 is ground that nobody has seen. */
 const PLAIN = 32
+/** Each footprint is so many rows brighter, up to the last. */
+const [MARK, MOST_MARKS] = [3, 12]
+/** Bits of `level_flags_2`: fine land, and no footprints. */
+const [FINE_LAND, NO_FOOTPRINTS] = [0x80000000, 0x10000]
 /** Fraction bits of a value on its way through a cell. They hold every step exactly. */
 const FRACTION = 10
+const ONE = 1 << FRACTION
+/** Units of the map along each side of a cell. */
+const CELL_SIZE = 512
 
 /**
  * Paints the ground: every cell has its own picture, made from the corners of the cell and the
- * tables of the landscape (004bf860). The values of the corners run evenly through the cell.
+ * tables of the landscape (004bf860, 004c0380). The values of the corners run evenly through the
+ * cell. Footprints come on top.
  */
 export class Painter {
-  /** The cells to paint, `count` of them. */
-  readonly changed = new Uint16Array(CELLS)
+  /** Pixels along each side of a cell now. */
+  side = FINE
+  /** How many cells have to be painted. */
   count = 0
 
+  /** These cells, in the order of their change: a ring that begins at `oldest`. */
+  private readonly changed = new Uint16Array(CELLS)
+  private oldest = 0
   private readonly waiting = new Uint8Array(CELLS)
   protected readonly rows = new Int32Array(CELLS)
   protected readonly darkness = new Int32Array(CELLS)
   protected readonly cliffs = new Int32Array(CELLS)
   protected readonly seen = new Int32Array(CELLS)
+  /** The newest footprint of each cell. */
+  private readonly newest = new Int32Array(CELLS)
+  private readonly marks = new Uint8Array(FINE * FINE)
   /** How strong the detail shows in each row. */
   protected readonly strength = Int32Array.from({ length: 1152 }, (_, row) =>
     Math.min(Math.max(3 * row - 64, 320), 1024)
@@ -39,6 +57,11 @@ export class Painter {
   protected fades: Uint8Array = new Uint8Array()
   protected detail: Int8Array = new Int8Array()
   protected pixels = new Uint32Array()
+  private readonly footprints: Footprints | undefined
+
+  constructor(footprints?: Footprints) {
+    this.footprints = footprints
+  }
 
   /** Take the tables of a landscape. All cells have to be painted. */
   load(colours: Colours): void {
@@ -48,18 +71,27 @@ export class Painter {
     const { buffer, byteOffset, length } = colours.file('disp0')
     this.detail = new Int8Array(buffer, byteOffset, length)
     this.pixels = colours.pixels
-    for (let i = 0; i < CELLS; i++) this.changed[i] = i
-    this.count = CELLS
-    this.waiting.fill(1)
+    this.addAll()
   }
 
   /** Compare the corners with the memory. A corner belongs to four cells. */
   look(game: Game, ground: Ground): void {
     const { bytes, data } = game.rules
-    const { rows, darkness, cliffs, seen } = this
+    const { rows, darkness, cliffs, seen, newest, footprints } = this
     const { fog } = ground
+    const { level_flags_2: options } = game.globals
+    if (options & NO_FOOTPRINTS) footprints?.clear()
+    const side = options & FINE_LAND ? FINE : COARSE
+    if (side !== this.side) {
+      this.side = side
+      this.addAll()
+    }
     let cell = game.state.cells
     for (let i = 0; i < CELLS; i++, cell += CELL) {
+      if (footprints && newest[i] !== footprints.last[i]) {
+        newest[i] = footprints.last[i]!
+        this.add(i)
+      }
       const height = data.getInt16(cell + HEIGHT, true)
       const cliff = bytes[cell + CLIFF]!
       const row = cliff ? Math.min(height + CLIFF_ROW, LAST_ROW) : height + GROUND_ROW
@@ -83,47 +115,67 @@ export class Painter {
   private add(cell: number): void {
     if (this.waiting[cell]) return
     this.waiting[cell] = 1
-    this.changed[this.count++] = cell
+    this.changed[(this.oldest + this.count++) & (CELLS - 1)] = cell
   }
 
-  /** The cells are painted. */
-  done(): void {
-    this.waiting.fill(0)
-    this.count = 0
+  private addAll(): void {
+    for (let i = 0; i < CELLS; i++) this.add(i)
+  }
+
+  /** The cell that waits longest. The caller paints it. */
+  take(): number {
+    const cell = this.changed[this.oldest]!
+    this.oldest = (this.oldest + 1) & (CELLS - 1)
+    this.count--
+    this.waiting[cell] = 0
+    return cell
   }
 
   /** Paint a cell into a picture that is `width` wide, from the pixel `at` on. */
   paint(cell: number, out: Uint32Array, at: number, width: number): void {
     const { rows, darkness, cliffs, seen, strength, heights, slopes, fades, detail, pixels } = this
+    const { side: texels, marks } = this
+    const marked = this.countMarks(cell)
     // The corners: this one, to the right, below, and both
     const a = cell
     const b = beside(cell, 1)
     const c = (cell + MAP) & (CELLS - 1)
     const d = beside(c, 1)
-    const [detailX, detailY] = [(cell & 7) * TEXELS, ((cell >> 7) & 7) * TEXELS]
-    for (let y = 0; y < TEXELS; y++) {
-      let row = start(rows[a]!, rows[c]!, y)
-      let dark = start(darkness[a]!, darkness[c]!, y)
-      let cliff = start(cliffs[a]!, cliffs[c]!, y)
-      let fade = start(seen[a]!, seen[c]!, y)
-      const rowStep = step(rows[a]!, rows[b]!, rows[c]!, rows[d]!, y)
-      const darkStep = step(darkness[a]!, darkness[b]!, darkness[c]!, darkness[d]!, y)
-      const cliffStep = step(cliffs[a]!, cliffs[b]!, cliffs[c]!, cliffs[d]!, y)
-      const fadeStep = step(seen[a]!, seen[b]!, seen[c]!, seen[d]!, y)
+    const grain = DETAIL / texels
+    const part = ONE / texels
+    // Value at the left edge, y pixels down
+    const start = (values: Int32Array, y: number) =>
+      values[a]! * ONE + (values[c]! - values[a]!) * part * y
+    // How much it changes with each pixel to the right
+    const step = (values: Int32Array, y: number) =>
+      (values[b]! - values[a]!) * part +
+      ((values[d]! - values[c]! - values[b]! + values[a]!) * part * y) / texels
+    const [detailX, detailY] = [(cell & 7) * DETAIL, ((cell >> 7) & 7) * DETAIL]
+    for (let y = 0; y < texels; y++) {
+      let row = start(rows, y)
+      let dark = start(darkness, y)
+      let cliff = start(cliffs, y)
+      let fade = start(seen, y)
+      const rowStep = step(rows, y)
+      const darkStep = step(darkness, y)
+      const cliffStep = step(cliffs, y)
+      const fadeStep = step(seen, y)
       // The detail repeats every 8 cells. Its slope is measured across, down and to the right
-      const here = (detailY + y) << 8
-      const next = ((detailY + y + 1) & 255) << 8
-      for (let x = 0; x < TEXELS; x++) {
-        const bump = detail[here + detailX + x]!
-        const slope = detail[next + ((detailX + x + 1) & 255)]! - bump
+      const here = (detailY + y * grain) << 8
+      const next = ((detailY + (y + 1) * grain) & 255) << 8
+      for (let x = 0; x < texels; x++) {
+        const bump = detail[here + detailX + x * grain]!
+        const slope = detail[next + ((detailX + (x + 1) * grain) & 255)]! - bump
         let shade = (dark >> FRACTION) + (slope >> 2)
         if (shade < 0) shade = 0
         else if (shade > 255) shade = 255
         const flat = row >> FRACTION
         const ground = heights[((flat + ((strength[flat]! * bump) >> 10)) << 8) + shade]!
         // The tables of cliffs have one row for four steps
-        const colour = slopes[((cliff >> (FRACTION + 2)) << 7) + ground]!
-        out[at + x] = pixels[fades[((fade >> FRACTION) << 8) + colour]!]!
+        let colour = slopes[((cliff >> (FRACTION + 2)) << 7) + ground]!
+        colour = fades[((fade >> FRACTION) << 8) + colour]!
+        if (marked) colour = fades[((PLAIN + marks[y * texels + x]!) << 8) + colour]!
+        out[at + x] = pixels[colour]!
         row += rowStep
         dark += darkStep
         cliff += cliffStep
@@ -132,13 +184,24 @@ export class Painter {
       at += width
     }
   }
-}
 
-/** Value at the left edge, `y` pixels down. */
-const start = (a: number, c: number, y: number) => (a << FRACTION) + (c - a) * TEXELS * y
-/** How much it changes with each pixel to the right. */
-const step = (a: number, b: number, c: number, d: number, y: number) =>
-  (b - a) * TEXELS + (d - c - b + a) * y
+  /** How many rows brighter each pixel of a cell is. False if nobody has walked here. */
+  private countMarks(cell: number): boolean {
+    const { marks, side: texels } = this
+    let mark = this.footprints?.first[cell] ?? -1
+    if (mark < 0) return false
+    const { next, place } = this.footprints!
+    marks.fill(0)
+    const size = CELL_SIZE / texels
+    for (; mark >= 0; mark = next[mark]!) {
+      const x = (place[mark]! & (CELL_SIZE - 1)) / size
+      const y = ((place[mark]! >>> 16) & (CELL_SIZE - 1)) / size
+      const pixel = (y | 0) * texels + (x | 0)
+      marks[pixel] = Math.min(marks[pixel]! + MARK, MOST_MARKS)
+    }
+    return true
+  }
+}
 
 /** The next cell to the right (1) or left (-1), around the world. */
 export const beside = (cell: number, way: number) => (cell & -MAP) | ((cell + way) & (MAP - 1))

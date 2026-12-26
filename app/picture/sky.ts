@@ -49,8 +49,11 @@ const [MORE, MORE_WIDTH] = [8, 130]
  * enough for a horizon near the top, as while the view changes to the high one.
  */
 const ABOVE = Array.from({ length: 19 }, (_, i) => (i < 10 ? -640 * 2 ** (10 - i) : 80 * (i - 18)))
-/** Below, where the land falls away at the sides, the clouds go on over these rows and fade. */
-const BELOW = [END, 208, 224, 240]
+/** Below, where the land falls away at the sides, the clouds fade until this row. */
+const GONE = 240
+const BELOW = [END, 208, 224, GONE]
+/** Opacity follows this. It is the row, but grows twice as fast below END, so it is 0 at GONE. */
+const depthOf = (row: number) => row + Math.max(row - END, 0)
 /** Only the backdrop goes on to here. */
 const FAR_DOWN = 4000
 /** Size of the two layers in the table: the second one is lower. */
@@ -96,7 +99,12 @@ export function sky(stage: Stage): Part {
   const behind = backdrop.sample(vec2(place.x, place.y.clamp(0, 1))).level(float(0)).rgb
   const opacity = clamp(depth.mul(160 / 255).oneMinus(), 0, 1).mul(covered)
   const both = mix(mix(behind, near.rgb, near.a.mul(opacity)), far.rgb, far.a.mul(opacity))
-  const alone = near.rgb.mul(clamp(depth.mul(64 / 255).oneMinus(), 0, 1))
+  const kept = at.z
+    .sub(depthOf(GONE))
+    .div(END - depthOf(GONE))
+    .min(1)
+  const bright = clamp(depth.mul(64 / 255).oneMinus(), 0, 1)
+  const alone = mix(behind, near.rgb, varying(kept)).mul(bright)
 
   const material = new NodeMaterial()
   material.side = DoubleSide
@@ -125,8 +133,12 @@ export function sky(stage: Stage): Part {
       cloudy = !back || !!(one && two)
       // The original makes them small while it loads them (004b60d0)
       // The one in palette colours needs it: its dots become shades
-      if (!back) show(clouds[0], shrunk(singleSky(stage), 4))
-      else show(backdrop, shrunk(await readPng(back), exact ? 8 : 1))
+      if (!back) {
+        const cloud = singleSky(stage)
+        show(clouds[0], shrunk(cloud, 4))
+        // One colour is behind it
+        show(backdrop, shrunk(cloud, cloud.width))
+      } else show(backdrop, shrunk(await readPng(back), exact ? 8 : 1))
       if (!back || !one || !two) return
       for (const [i, file] of [one, two].entries()) {
         const cloud = await readPng(file)
@@ -169,17 +181,17 @@ type Point = [x: number, y: number]
 
 /**
  * The original's triangles, and more of the same around them. A corner has its place, and its
- * places in both layers. Opacity follows z. That is y, but it grows twice as fast below END, so
- * the clouds are gone at the last row of BELOW.
+ * places in both layers. Below GONE nothing changes any more.
  */
 function grid(game: Game, file: Uint8Array): BufferGeometry {
   const lens = lensOf(file)
   const places: number[] = []
   const layers: [number[], number[]] = [[], []]
   const corner = ([x, y]: Point) => {
-    places.push(x, y, y + Math.max(y - END, 0))
+    const last = Math.min(y, GONE)
+    places.push(x, y, depthOf(last))
     LAYERS.forEach((scale, i) => {
-      const row = Math.min(y, BELOW.at(-1)!) * scale
+      const row = last * scale
       layers[i]!.push(...lens(x / STEP, (y < 0 ? row : Math.floor(row)) / STEP))
     })
   }

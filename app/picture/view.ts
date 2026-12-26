@@ -27,7 +27,7 @@ export const EYE = 6500
 /** The original multiplies with 2048, `scale` has 16 bits of fraction. */
 const ZOOM = 2048 / 65536
 /** The original's middle: half a unit off, because its card had pixel centres at whole numbers. */
-const EXACT_SHIFT = 0.5
+export const EXACT_SHIFT = 0.5
 const TURN = Math.PI / 1024
 /** The original sorts by depth into buckets of 16 units, 0 in front (0046e930). */
 const [BUCKET, LAST_BUCKET] = [16, 3584]

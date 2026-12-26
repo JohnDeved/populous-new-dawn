@@ -8903,6 +8903,7 @@ byte find_palette_min_element(uint *palette,byte r,byte g,byte b);
 extern uint32_t pal0_mem_2[16];
 extern int32_t DAT_00899fcd;
 extern uint8_t DAT_0098df98;
+extern uint8_t spell_shots_moved;
 extern int32_t DAT_005cd934;
 extern uint8_t DAT_00749c78;
 extern int32_t DAT_0087ca60;
