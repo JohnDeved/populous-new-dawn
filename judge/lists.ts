@@ -34,6 +34,7 @@ import { screenOf } from '../app/screen.ts'
 import { readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
+import { NO_PANEL } from '../game/input.ts'
 import { readGameFile } from './files.ts'
 import { scenesIn } from './scenes.ts'
 
@@ -149,8 +150,10 @@ const areaOf = (points: number[][]) =>
 const SCREEN = { x: 0, y: 0, width: 640, height: 480 }
 /** What lies outside of the screen, bars of no length, and the same solid thing painted twice, cannot be seen. */
 const visible = (item: Plain, i: number, all: Plain[]) => {
-  // The original copies the wall behind the menus without a drawing function
+  // The original copies the wall behind the menus without a drawing function, or fills the screen
   if (item.kind === 'sprite' && item.file.startsWith('febackg')) return false
+  if (item.kind === 'area' && !('opacity' in item) && item.width >= 640 && item.height >= 480)
+    return false
   if (i && !('opacity' in item) && describe(item) === describe(all[i - 1]!)) return false
   if (typeof item.at !== 'object' && !overlap(item, SCREEN)) return false
   return item.kind === 'triangles' || item.kind === 'text' || item.width * item.height !== 0
@@ -221,11 +224,20 @@ const addressOf = (name: string) =>
 const elements = new Map([...layouts.stands].map(([by, name]) => [addressOf(by), name]))
 const elementOf = ({ by }: Drawn) => elements.get(addressOf(by))
 
+/** After a mission is decided the control panel is gone. */
+const screenIn = ({ globals }: Game) =>
+  screenOf(
+    { width: 640, height: 480, ratio: 1 },
+    globals.session_flags & NO_PANEL ? { panel: 0 } : {}
+  )
+
 /** Compares every element. `theirs` is all that the original drew. */
 export function* compare(game: Game, all: Drawn[], pointer: Pointer) {
   const theirs = all.filter(({ layer }) => layer !== 'world').filter(visible)
-  const screen = screenOf({ width: 640, height: 480, ratio: 1 })
+  const screen = screenIn(game)
   for (const name of layouts.names()) {
+    // While files are on their way nothing else is there
+    if ((name === 'loading') !== (game.globals.interface_state_3 === SET_UP)) continue
     const wanted = theirs.filter(item => elementOf(item) === name)
     const ours = layouts.get(name)!(game, screen)
       .flatMap(item => plain(game, item))
@@ -282,16 +294,22 @@ function main() {
     for (const item of list.draws) if (item.layer !== 'world' && !elementOf(item)) seen.add(item.by)
     if (list.size[0] !== 640) continue // The original lays larger screens out differently, we do not
     const game = new Game(program)
-    game.restore(readImage(gunzipSync(readFileSync(`${FOLDER}/${scene}.memory`))).image)
+    const { image, milliseconds } = readImage(gunzipSync(readFileSync(`${FOLDER}/${scene}.memory`)))
+    game.restore(image)
+    game.milliseconds = milliseconds
     if (list.pointer && game.globals.info_panel_count) {
-      const screen = screenOf({ width: 640, height: 480, ratio: 1 })
+      const screen = screenIn(game)
       const [found, ours] = pointedOnPanels(game, screen, list.pointer)
       if (found === ours) good++
       else bad++
       if (found !== ours) console.log(`${scene}: pointer on panels\n  - ${found}\n  + ${ours}`)
     }
     // The original moves these while it draws them, so after the memory was written
-    if (game.globals.interface_state === IN_MISSION) game.rules.call('step_reward_flights', 0)
+    const { interface_state, interface_state_3 } = game.globals
+    if (interface_state_3 !== SET_UP) {
+      if (interface_state === IN_MISSION) game.rules.call('step_reward_flights', 0)
+      if (interface_state === CREDITS) game.rules.call('draw_credits')
+    }
     for (const { name, count, found } of compare(game, list.draws, list.pointer)) {
       if (found.length) bad++
       else if (count) good++
@@ -304,7 +322,7 @@ function main() {
   if (seen.size) console.log(`Nobody draws yet: ${[...seen].toSorted().join(' ')}`)
   process.exitCode = bad ? 1 : 0
 }
-/** `interface_state` */
-const IN_MISSION = 2
+/** `interface_state`, and `interface_state_3` before the first picture of one. */
+const [IN_MISSION, CREDITS, SET_UP] = [2, 12, 1]
 
 if (import.meta.main) main()

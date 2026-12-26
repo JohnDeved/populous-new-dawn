@@ -1,8 +1,8 @@
-// Compares our panel with the original in each tick, for sequence.py
+// Compares our panel and the end of a mission with the original in each tick, for sequence.py
 import type { Game } from '../game/game.ts'
 import { compare, type Drawn, type Pointer } from './lists.ts'
 
-const OURS = /^(panel|reward)\./
+const OURS = /^(panel|reward)\.|^(resultLine|statistics)$/
 /** At random a charge sparkles at its end, with one of these pictures. */
 const SPARKLES = /"picture",130[0-3]\]/
 
