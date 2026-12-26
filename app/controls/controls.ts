@@ -4,6 +4,7 @@ import type { Controls, Interface, Moment, Picture } from '../parts.ts'
 import type { CameraMan } from './camera.ts'
 import { BACK, type Drag, FORWARD, LEFT, merge, NO_DRAG, RIGHT } from './hands.ts'
 import { FIND, Keys } from './keys.ts'
+import { ownKeys } from './own-keys.ts'
 
 /** Bit of `level_flags_1`: a script, the camera or a message box holds the input. */
 const INPUT_LOCKED = 0x10000000
@@ -66,12 +67,18 @@ export function createControls(
 ): Controls {
   const { globals, rules } = game
   const keys = new Keys(game)
+  ownKeys(game, keys)
   /** The pointer in units, and its way in a drag that the camera has not made yet. */
   const pointer = { x: 0, y: 0, wayX: 0, wayY: 0, inside: false }
   /** The browser has told where the pointer is. */
   let known = false
   /** From our pointer to the one of the rules. They move it, a browser cannot. */
   const shift = { x: 0, y: 0 }
+  /**
+   * The place where the menu over the game has found the pointer, and what of the interface was
+   * there. For the world the pointer stays there, as in the original.
+   */
+  let still: { x: number; y: number; under?: Partial<Pointed> } = pointer
   /** What the rules know of the pointer, in pixels of their screen. */
   let told = { x: 0, y: 0 }
   /** Units per CSS pixel, and the size of the window in units. */
@@ -147,11 +154,17 @@ export function createControls(
       y: along(y + shift.y, HEIGHT - 1, edge & FORWARD, edge & BACK),
     }
   }
-  const look = (): Pointed => ({
-    ...(inMission() && picture.pick(pointer.x, pointer.y)),
-    screen: onScreen(),
-    ...interfaces.under?.(pointer.x, pointer.y),
-  })
+  function look(): Pointed {
+    const { x, y } = pointer
+    const under = interfaces.under?.(x, y)
+    if (!(globals.level_flags_1 & MENU_OPEN)) still = { x, y, under }
+    return {
+      ...(inMission() && picture.pick(still.x, still.y)),
+      ...still.under,
+      screen: onScreen(),
+      ...under,
+    }
+  }
 
   function pushKey(code: number, down: boolean, typed?: string) {
     const held = Number(down)

@@ -39,6 +39,8 @@ export interface Recording {
   random: number
   frames: number
   milliseconds: number
+  /** What the player had chosen, bits `GAME_OPTIONS` of `level_flags`. */
+  options?: number
   /**
    * While it draws the land the original also changes the state: splashes, dust, the wobble after
    * a blast. True if that is a part of this game.
@@ -52,8 +54,9 @@ export interface Recording {
   sums: [ticks: number, sum: number][]
 }
 
-/** What the interface tells the rules by writing it, all i32. */
+/** What the interface and the player's own keys tell the rules by writing it, as i32. */
 export const TOLD = [
+  ['default_key_bindings', 564],
   ['message_box_places', 12],
   ['help_scroll_end', 1],
   ['tooltip_scroll', 1],

@@ -15,7 +15,7 @@ int menu_key_event(int key, int down)
   }
   for (int i = 0; i < 6; i++)
     if (key == keys[i][0]) DAT_0059d15c = down ? DAT_0059d15c | keys[i][1] : DAT_0059d15c & ~keys[i][1];
-  DAT_00749e04 = (DAT_0059d15c & 3 ? 1 : 0) | (DAT_0059d15c & 0xc ? 2 : 0) | (DAT_0059d15c & 0x30 ? 4 : 0);
+  menu_modifiers = (DAT_0059d15c & 3 ? 1 : 0) | (DAT_0059d15c & 0xc ? 2 : 0) | (DAT_0059d15c & 0x30 ? 4 : 0);
   menu_key(key, down);
   return 1;
 }

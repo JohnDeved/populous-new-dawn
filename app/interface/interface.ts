@@ -3,6 +3,7 @@ import type { Places } from '../../game/places.ts'
 import type { Pointed } from '../../game/input.ts'
 import type { Files, Interface, Layout, Picture, Screen } from '../parts.ts'
 import { Element, type View } from './element.ts'
+import { isOpen, stepFade, underGameMenu } from './game-menu/game-menu.ts'
 import { allLayouts, belongsTo, fromBackToFront } from './layouts.ts'
 import { menuUnder } from './menus/menus.ts'
 import { placeButtons } from './messages/box.ts'
@@ -146,6 +147,7 @@ export function createInterface(
       runTooltip(game)
       stepCursor(game)
       stepPanels(game)
+      stepFade(game)
       if (!game.globals.middle_drag) drag = pointer
     },
     over(card, moment) {
@@ -160,6 +162,7 @@ export function createInterface(
     },
     at(x, y) {
       if (!inMission()) return undefined
+      if (isOpen(game)) return 'gameMenu'
       return (
         (screen && nameAt(game, screen, x, y)) ??
         elementAt(game, x, y) ??
@@ -169,6 +172,7 @@ export function createInterface(
     under(x, y) {
       if (!screen) return {}
       if (!inMission()) return elsewhere(x, y)
+      if (isOpen(game)) return underGameMenu(game, screen, x, y)
       const covered = nameAt(game, screen, x, y) ?? elementAt(game, x, y)
       return { ...(covered ? {} : under(x, y)), ...placeInRules(game, screen, x, y) }
     },

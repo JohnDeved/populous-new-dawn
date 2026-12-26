@@ -139,7 +139,10 @@ export async function createPicture(
     over = new Over(made)
   }
 
-  /** The card took everything away, for example after sleep. A lost canvas never comes back. */
+  /**
+   * The card took everything away, for example after sleep, or the edges change. A lost canvas
+   * never comes back.
+   */
   async function rebuild() {
     if (!stale) return
     // It may refuse, being gone already

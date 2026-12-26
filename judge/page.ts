@@ -21,10 +21,13 @@ import { createServer } from 'vite'
 import { CameraMan } from '../app/controls/camera.ts'
 import { createFiles, type PackIndex } from '../app/files/files.ts'
 import { placeButtons } from '../app/interface/messages/box.ts'
+import { stepFade } from '../app/interface/game-menu/game-menu.ts'
 import { runTooltip } from '../app/interface/messages/tooltip.ts'
 import { readPicturesFrom } from '../app/interface/pictures.ts'
 import { stepCursor } from '../app/interface/world/cursor.ts'
 import { stepPanels } from '../app/interface/world/info-panels.ts'
+import { createOptions } from '../app/options.ts'
+import type { Controls, Picture } from '../app/parts.ts'
 import { readPack, readProgram } from '../game/built.ts'
 import { Game, type Pointed } from '../game/game.ts'
 import { MENU_OPEN } from '../game/input.ts'
@@ -200,10 +203,11 @@ function sizeOfFiles(): number {
 const files = createFiles(async name => new Response(readPack(name)))
 const game = new Game(readProgram(), { readFile: files.read })
 const camera = new CameraMan(game)
-// What else the page does to the memory: the place of a message box, fine land and good sound
+// The page gives the rules what the player has chosen, and its rows in the menu
+createOptions(game, { smooth: true } as Picture, { originalKeys: false } as Controls)
+// What else it does to the memory: the place of a message box
 readPicturesFrom(files.read)
 game.answers.lay_out_message_box = () => placeButtons(game)
-const [FINE_LAND, GOOD_SOUND] = [0x80000000, 0x4000000]
 let booted = false
 
 /** The same game without a page. Gives the addresses of the bytes that differ. */
@@ -216,8 +220,6 @@ async function replay(
   if (booted) game.rules.call('open_pause_menu')
   else {
     game.boot()
-    game.globals.level_flags_2 |= FINE_LAND
-    game.globals.level_flags |= GOOD_SOUND
   }
   booted = true
   if (how === 'again') game.restart()
@@ -247,6 +249,7 @@ async function replay(
     runTooltip(game)
     stepCursor(game)
     stepPanels(game)
+    stepFade(game)
   }
   const theirs = Buffer.from(memory, 'base64')
   const ours = game.rules.bytes.subarray(DATA, DATA_END)

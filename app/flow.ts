@@ -42,8 +42,6 @@ const GREY = 0x10
 const TUTORIAL = 79
 /** Menu with the single levels. The original has it, but no row that opens it. */
 const LEVELS = 15
-/** Bit of `level_flags_2`: fine land. The original switches it on at its first start on a fast computer. */
-export const FINE_LAND = 0x80000000
 
 /** How a mission is started, see `Game.start`. */
 export type How = Parameters<Game['start']>[1]
@@ -135,7 +133,6 @@ export function createFlow(needs: Needs): Flow {
     await files.load('core')
     if (booted) return
     game.boot()
-    globals.level_flags_2 |= FINE_LAND
     const menus = game.list('menus', 'menu')
     for (const [menu, row] of GONE) {
       const { item } = game.view('menu_row', menus[menu]!.rows + game.sizeOf('menu_row') * row)

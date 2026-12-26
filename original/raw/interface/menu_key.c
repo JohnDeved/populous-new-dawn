@@ -37,7 +37,7 @@ SMALL void type_key(int key)
   }
   int letters = 0;
   while (typed_text[letters]) letters++;
-  int letter = letter_of_key(key, DAT_00749e04) & 0xff;
+  int letter = letter_of_key(key, menu_modifiers) & 0xff;
   if (letter < 0x20 || letters >= typed_text_room) return;
   if (typed_text_flags & 2 && (letter < '0' || letter > '9')) return;
   typed_text[letters] = letter;

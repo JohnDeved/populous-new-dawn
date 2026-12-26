@@ -58,12 +58,12 @@ CLICKABLE = 4, 5, 8, 9, 10, 11, 12, 13  # kinds of rows in a menu; the others on
 # Rows of menus that do not leave the level: Continue, Options, Quit; No, Back; most options. Those for
 # music and the graphics card talk to devices that the judge does not have
 SAFE_ROWS = {16: (1, 4, 6, 7), 17: (2, 3), 18: (2, 3), 19: (2, 3),
-             13: (2, 3, 4, 5, 6, 7, 8, 13, 14, 25, 27, 29, 33)}
+             13: (2, 3, 4, 5, 6, 7, 8, 10, 13, 14, 25, 27, 29, 31, 33)}
 
 # Only the picture runs these. What only they name is not compared
 PICTURE_ONLY = ('set_land_view', 'round_land_bounds', 'quad_land_bounds', 'reset_landscape_mesh_buffers', 'draw_land')
 # Written by the original while it draws, or given to both. Nothing that decides reads them
-LEFT_OUT = set("""cosmetic_random frames_last_second tribe_ptr spell_shots_moved DAT_005d5dd8 DAT_0089270f
+LEFT_OUT = set("""cosmetic_random frames_last_second tribe_ptr spell_shots_moved menu_fade DAT_0089270f
     screen_coord_3_x screen_coord_3_y hovered_person hovered_model window_button entry_pointed entry_object
     entry_number pointed_status pointer_cell_x pointer_cell_y menu_pointer_on_row current_frame_buffer
     temp_pnts_related_array sprite_reference_scale texture_storage_dsky_2x landscape_flags_2
