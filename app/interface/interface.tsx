@@ -13,6 +13,7 @@ import { runTooltip } from './messages/tooltip.ts'
 import { elementAt, mapPlace } from './panel/panel.ts'
 import { inOriginal, isDrawn } from './panel/reward.ts'
 import { forgetOldFiles, readPicturesFrom } from './pictures.ts'
+import { underStarMap } from './star-map/star-map.ts'
 import { stepCursor } from './world/cursor.ts'
 import { measurePanel, pointedEntry, stepPanels } from './world/info-panels.ts'
 import { SystemPointer } from './world/system-pointer.ts'
@@ -20,7 +21,7 @@ import { SystemPointer } from './world/system-pointer.ts'
 /** `draw_mode` */
 const ON_GROUND = 0
 /** `interface_state` */
-const MENUS = 7
+const [MENUS, STAR_MAP] = [7, 10]
 
 /**
  * Everything over the world: panel, messages, menus. After each tick every layout says what its
@@ -95,7 +96,9 @@ export function createInterface(
       flushSync(() => page.render(elements))
     }
     for (const name of names) {
-      if (!belongsTo(name, game.globals.interface_state, loads)) {
+      // A screen has its palette only after its first tick
+      const begins = !loads && game.begins
+      if (begins || !belongsTo(name, game.globals.interface_state, loads)) {
         stage.get(name)!.show([])
         continue
       }
@@ -133,7 +136,9 @@ export function createInterface(
 
   /** What an element of a screen without a world is told about the pointer. */
   function elsewhere(x: number, y: number): Partial<Pointed> {
-    return game.globals.interface_state === MENUS ? menuUnder(game, screen!, x, y) : {}
+    const { interface_state: on } = game.globals
+    if (on === MENUS) return menuUnder(game, screen!, x, y)
+    return on === STAR_MAP ? underStarMap(game, screen!, x, y) : {}
   }
 
   return {

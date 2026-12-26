@@ -19,6 +19,8 @@ import { createPicture } from './picture/picture.ts'
 import { screenOf } from './screen.ts'
 import { createSound } from './sound/sound.ts'
 
+/** `interface_state` */
+const STAR_MAP = 10
 /** `draw_mode`: the world view. */
 const GLOBE = 2
 /** Bit of `level_flags_2`: fine land. */
@@ -115,7 +117,9 @@ async function start() {
       const { image, milliseconds } = await loadScene(name)
       game.restore(image)
       game.milliseconds = milliseconds
-      if (game.globals.interface_state !== PLAYING) return
+      const { interface_state: on } = game.globals
+      if (on === STAR_MAP) game.rules.call('draw_star_map')
+      if (on !== PLAYING) return
       // The original takes the next step of the globe, or of splashes and wobble, while it draws
       game.rules.call(game.globals.draw_mode === GLOBE ? 'draw_globe' : 'draw_land')
       await files.load('core', `mission ${game.globals.level_number}`)
