@@ -1,4 +1,5 @@
 import type { Game } from '../../game/game.ts'
+import { OF_THE_GAME } from '../options.ts'
 import type { Part } from '../parts.ts'
 import {
   checksum,
@@ -123,6 +124,7 @@ export class Recorder {
       random: state.random,
       frames: globals.frame_counter,
       milliseconds: game.milliseconds,
+      options: globals.level_flags & OF_THE_GAME,
       land: this.land,
       ticks: 0,
       turns: [],

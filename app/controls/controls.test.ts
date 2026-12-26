@@ -1,7 +1,8 @@
 // What the browser reports, and what the rules hear of it.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Game } from '../../game/game.ts'
+import type { Game, Pointed } from '../../game/game.ts'
+import { MENU_OPEN } from '../../game/input.ts'
 import type { Interface, Moment, Picture } from '../parts.ts'
 import type { CameraMan } from './camera.ts'
 import { createControls } from './controls.ts'
@@ -34,6 +35,7 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
   const told: Record<string, (...given: number[]) => void> = {}
   const bytes = new Uint8Array(2000)
   let heard: unknown[] = []
+  let last: Pointed | undefined
   const game = {
     globals,
     mod: () => ({
@@ -55,7 +57,10 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
     },
     list: () => [...LETTERS].map(row),
     player: { people: 0 },
-    point: ({ screen }: { screen: { x: number; y: number } }) => heard.push([screen.x, screen.y]),
+    point(pointed: Pointed) {
+      last = pointed
+      heard.push([pointed.screen.x, pointed.screen.y])
+    },
     action: (number: number) => heard.push(`action ${number}`),
     key: (code: number, down: boolean) =>
       heard.push(`${code.toString(16)} ${down ? 'down' : 'up'}`),
@@ -67,7 +72,7 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
   const moves: number[][] = []
   const controls = createControls(
     game as unknown as Game,
-    { pick: () => ({}) } as unknown as Picture,
+    { pick: (x: number) => ({ person: x }) } as unknown as Picture,
     {
       at: (x: number) => (x < 100 ? 'panel' : undefined),
     } as unknown as Interface,
@@ -98,6 +103,7 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
       return all
     },
     moves: () => moves.at(-1)!,
+    pointed: () => last!,
   }
 }
 
@@ -373,4 +379,17 @@ test('a held click on the map goes on from its middle', () => {
   fire('mouseup', { button: LEFT })
   tick()
   assert.deepEqual(tick()[0], [OFF_MAP, 70])
+})
+
+test('the menu over the game leaves the world as the pointer found it', () => {
+  const { globals, at, tick, pointed } = pretend()
+  at(200, 100)
+  tick()
+  globals.level_flags_1 = MENU_OPEN
+  at(300, 200)
+  assert.deepEqual(tick(), [[300, 200]])
+  assert.equal(pointed().person, 200)
+  globals.level_flags_1 = 0
+  tick()
+  assert.equal(pointed().person, 300)
 })
