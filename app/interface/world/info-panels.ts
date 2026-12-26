@@ -47,6 +47,8 @@ const TWO_ROWS = 8
 const CELL = 512
 /** `draw_mode` of the world view. */
 const GLOBE = 2
+/** `level_flags`, and the flag of cells that are to be seen. */
+const [FOG, SEEN] = [4, 8]
 
 const PEOPLE_TEXT: Record<number, number> = {
   [BUILDING]: TEXT.inside,
@@ -364,13 +366,24 @@ function reach({ rules, view }: Game): number {
   return cells * CELL
 }
 
-/** The shown panels, the farthest first, with what they are about and where they hang. */
+const cellOf = (game: Game, { x, y }: Thing) =>
+  game.view(
+    'cell',
+    game.state.cells + (((y >> 9) & 127) * 128 + ((x >> 9) & 127)) * game.sizeOf('cell')
+  )
+
+/**
+ * The shown panels, the farthest first, with what they are about and where they hang. In fog
+ * nothing is drawn, not even a panel. The world view does not ask for its panels.
+ */
 function shown(game: Game) {
   const { globals, player } = game
   if (!globals.info_panel_count) return []
   const angle = (player.camera_angle * Math.PI) / 1024
   const [aheadX, aheadY] = [Math.sin(angle), Math.cos(angle)]
-  const far = globals.draw_mode === GLOBE ? Infinity : reach(game)
+  const globe = globals.draw_mode === GLOBE
+  const far = globe ? Infinity : reach(game)
+  const fog = !globe && globals.level_flags & FOG
   const found = []
   for (const [number, panel] of game.list('info_panels', 'info_panel').entries()) {
     if (!panel.used || panel.phase < 0) continue
@@ -379,7 +392,7 @@ function shown(game: Game) {
     if (!object || !helper) continue
     const [x, y] = [way(player.camera_x, helper.x), way(player.camera_y, helper.y)]
     const depth = x * aheadX + y * aheadY
-    if (depth > far) continue
+    if (depth > far || (fog && !(cellOf(game, helper).flags & SEEN))) continue
     found.push({
       number,
       panel,

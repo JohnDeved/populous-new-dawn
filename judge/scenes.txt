@@ -231,6 +231,7 @@ panel-empty | panel-brave | point 480 130; frames 3 | Pointer on the empty room 
 panel-plan-wood | build-plan-tower | point 380 214; frames 3 | Plan of a tower, pointer on its wood, below the box of the panel
 panel-horizon | training | look 58700 49428; frames 3 | The panel of the training hut sinks behind the sea, 36 cells away
 panel-too-far | training | look 58700 47892; frames 3 | 39 cells away it has no panel
+panel-fog | m18 | look 27648 46080 1300; create scenery 11 1 11; turns 2; panel scenery 11 1; frames 6 | Wood in fog has no panel
 panel-attacked | m10 | goto building 3 1 0 3; create person 3 0 1 0 8; frames 3; order 0x48 0 0; frames 4; click 370 200; turns 60; look 3810 53522; panel building 3 1 3; point 600 300; frames 6 | Hut of an enemy under attack
 cursor-spell-far | spell-cursor | point 320 180; frames 3 | Blast in hand over a place that is too far away
 cursor-spell-panel | spell-cursor | point 50 300; frames 3 | Blast in hand over the control panel

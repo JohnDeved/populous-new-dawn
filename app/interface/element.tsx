@@ -2,7 +2,7 @@
 import { memo } from 'react'
 import type { Game } from '../../game/game.ts'
 import type { Moment, Picture, Screen } from '../parts.ts'
-import { landBefore } from './horizon.ts'
+import { landBefore, type Place } from './horizon.ts'
 import { type Box, type Item, partsOf, type Spot } from './items.ts'
 import { paint } from './paint.ts'
 
@@ -186,20 +186,22 @@ class Sheet {
     this.context.drawImage(scratch.canvas, 0, 0, width, height, left, top, wide, high)
   }
 
-  /** Hides what lies behind land. Its edge is taken as straight. */
-  private coverBy(view: View, anchor: Point): void {
+  /** Hides what lies behind land in front of its place. The edge is taken as straight. */
+  private coverBy(view: View, place: Place, anchor: Point): void {
     const { spot, box } = this
     const { camera } = view.moment
     let cut = ''
     if (spot?.behindLand && !camera.globe) {
-      const { x, y, height } = spot
+      const { x, y, height } = place
       const angle = (camera.angle * Math.PI) / 1024
       const beside = view.project(x + CELL * Math.cos(angle), y - CELL * Math.sin(angle), height)
       const unit = beside && CELL / (beside.x - anchor.x)
       if (unit) {
         const top = anchor.y + box.y
-        const left = share((landBefore(view, spot, box.x * unit) - top) / box.height)
-        const right = share((landBefore(view, spot, (box.x + box.width) * unit) - top) / box.height)
+        const left = share((landBefore(view, place, box.x * unit) - top) / box.height)
+        const right = share(
+          (landBefore(view, place, (box.x + box.width) * unit) - top) / box.height
+        )
         if (left < 1 || right < 1)
           cut = `polygon(0 0, 100% 0, 100% ${percent(right)}, 0 ${percent(left)})`
       }
@@ -217,11 +219,12 @@ class Sheet {
     if (spot) {
       const { x, y, height, way = NO_WAY } = spot
       const back = moment.turnPart - 1
-      anchor = project(x + way.x * back, y + way.y * back, height + way.height * back)
+      const place = { x: x + way.x * back, y: y + way.y * back, height: height + way.height * back }
+      anchor = project(place.x, place.y, place.height)
+      if (anchor) this.coverBy(view, place, anchor)
     }
     this.anchor = anchor
     this.canvas.hidden = at !== undefined && !anchor
-    if (spot && anchor) this.coverBy(view, anchor)
     let { x, y } = this.box
     if (glide && this.from) {
       x = this.from.x + (x - this.from.x) * moment.tickPart
