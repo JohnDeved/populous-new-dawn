@@ -48,6 +48,15 @@ SMALL void move_slider(T_menu_item *item, int to)
   run_row(item->choice, item);
 }
 
+// The end of a text that is typed blinks, 250 milliseconds each way
+SMALL void blink_caret(void)
+{
+  uint32_t now = GetTickCount();
+  if (!typed_text || list_caret_time + 250 >= now) return;
+  list_caret_time = now;
+  list_caret_on = !list_caret_on;
+}
+
 // The menu gets its keys back, and who asked for the text is told
 SMALL void end_typing(int as_before)
 {

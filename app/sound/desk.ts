@@ -2,7 +2,7 @@
  * Everything the original decides about its sound while a game runs: the events of the rules, the
  * ambience and the voices of weak people. It knows nothing of Web Audio, see `Output`.
  */
-import type { Game } from '../../game/game.ts'
+import { type Game, STAR_MAP } from '../../game/game.ts'
 import type { Heard } from '../parts.ts'
 import { type Choose, FLAG, type Output, TREES, type Voice, Voices, WEAK } from './voices.ts'
 
@@ -19,7 +19,6 @@ const LOUDEST = 3
 const [EVERY_GULL, EVERY_TREE, EVERY_SPACE] = [256, 128, 128]
 /** `draw_mode`, `interface_state`, and a bit of `level_flags` and of `object.flags3`. */
 const GLOBE = 2
-const STAR_MAP = 10
 const GOOD_SOUND = 0x4000000
 const IS_WEAK = 0x1000
 

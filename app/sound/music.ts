@@ -2,7 +2,7 @@
  * What the original's music plays: a long, quiet drone, and drums that follow the mood of the
  * fights. What plays them is a `Player`.
  */
-import type { Game } from '../../game/game.ts'
+import { type Game, MENUS, PLAYING } from '../../game/game.ts'
 
 export interface Player {
   /** Starts a drone, 1 to 5, and with it a set of drums, 0 to 9. It asks `next` for each part. */
@@ -17,7 +17,6 @@ export interface Player {
 const MENU_DRONE = 1
 const [DRONES, SETS] = [4, 10]
 /** `interface_state`: a mission runs, menus. The star map is silent. */
-const [PLAYING, MENUS] = [2, 7]
 /** `interface_state_3`: this screen ends, and the next one may be set up already. */
 export const LEAVING = [4, 5]
 /** `draw_mode`: the world view. */

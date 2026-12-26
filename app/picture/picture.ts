@@ -28,16 +28,30 @@ import { Records } from './records.ts'
 import { shadows } from './shadows.ts'
 import { sky } from './sky.ts'
 import { sorted, Sorted } from './sorted.ts'
+import { space } from './space.ts'
 import { spells } from './spells.ts'
 import { sprites } from './sprites.ts'
-import { ALONE, ON_GLOBE, ON_PANEL, OVER, type Stage } from './stage.ts'
+import { ON_GLOBE, ON_PANEL, OVER, type Stage } from './stage.ts'
 import { View } from './view.ts'
 
 /**
  * The order in which the layers prepare a picture. PASS says who is painted first. Between
  * `objects` and `sorted` each can add to the sorted list.
  */
-const NAMED = { objects, sky, land, sprites, models, shadows, spells, overlays, sorted, globe, map }
+const NAMED = {
+  objects,
+  sky,
+  land,
+  sprites,
+  models,
+  shadows,
+  spells,
+  overlays,
+  sorted,
+  globe,
+  map,
+  space,
+}
 const LAYERS = Object.values(NAMED)
 
 /** These also draw in the world view, all others only on the ground. */
@@ -45,10 +59,10 @@ const EVERYWHERE: readonly unknown[] = [objects, sky, globe, map]
 
 /**
  * What draws on a screen without a world, by `interface_state`: 7 the menus, 10 the star map, 12
- * the credits. Such a layer is also in NAMED, and has `screen` in place of `mission`. The scene is
- * then seen through the camera's layer ALONE, so its meshes need `layers.set(ALONE)`.
+ * the credits. Such a layer is also in NAMED, and has `screen` in place of `mission`. Its meshes are
+ * only on this screen with `layers.set(interface_state)`.
  */
-const ON_SCREEN: Record<number, readonly unknown[]> = {}
+const ON_SCREEN: Record<number, readonly unknown[]> = { 10: [space] }
 
 /**
  * From so many pixels per CSS pixel on nobody sees the steps of an edge, and smoothing costs a phone
@@ -255,9 +269,12 @@ export async function createPicture(
       fit(renderer, moment.screen)
       if (moment.loads || game.globals.interface_state !== PLAYING) {
         renderer.setClearColor(empty.setRGB(0, 0, 0), 1)
-        if (!moment.loads) onScreen().forEach(layer => layer.draw?.(moment))
+        camera.layers.disableAll()
+        if (!moment.loads) {
+          onScreen().forEach(layer => layer.draw?.(moment))
+          camera.layers.set(game.globals.interface_state)
+        }
         over?.look(moment, picture.over)
-        camera.layers.set(ALONE)
         camera.layers.enable(OVER)
         renderer.render(scene, camera)
         return

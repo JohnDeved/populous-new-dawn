@@ -1,17 +1,10 @@
-#include "../original.h"
+#include "star_map.h"
 
 // 00412930
-/* Place of a mission among the bodies of the star map, 0 if it has none */
-
-int star_map_body_of(int mission)
-
+/* Number of the body of a level */
+int star_map_body_of(int level)
 {
-  int i;
-
-  for (i = 0; i < (int)pls_num; i = i + 1) {
-    if (*(int *)(pls_entries_1 + 0x28 + i * 0x34) == mission) {
-      return i;
-    }
-  }
+  for (int i = 0; i < star_map_body_count; i++)
+    if (star_map_bodies[i].level == level) return i;
   return 0;
 }

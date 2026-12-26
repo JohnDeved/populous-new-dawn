@@ -2,7 +2,7 @@
  * The original's rules for its voices: what is dropped, which voice makes room, when one ends,
  * and how loud and from which side each is heard. What plays them is an `Output`.
  */
-import type { Game } from '../../game/game.ts'
+import { type Game, STAR_MAP } from '../../game/game.ts'
 
 /** Flags of a request, and of the voice that comes of it. */
 export const FLAG = {
@@ -124,7 +124,6 @@ const AT_ONCE = -1
 const PAUSED = 2
 const GLOBE = 2
 const GONE = 1
-const STAR_MAP = 10
 const GOOD_SOUND = 0x4000000
 
 export class Voices {

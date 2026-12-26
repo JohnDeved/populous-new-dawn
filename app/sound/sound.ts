@@ -1,4 +1,4 @@
-import type { Game } from '../../game/game.ts'
+import { type Game, PLAYING } from '../../game/game.ts'
 import type { Files, Picture, Sound } from '../parts.ts'
 import { Band } from './band.ts'
 import { Desk } from './desk.ts'
@@ -6,8 +6,6 @@ import { Mixer } from './mixer.ts'
 import { LEAVING, Music } from './music.ts'
 
 const random = (below: number) => Math.floor(Math.random() * below)
-/** `interface_state`: a mission runs. */
-const PLAYING = 2
 
 /**
  * Voices, ambience and music. Menus and the star map have them too.

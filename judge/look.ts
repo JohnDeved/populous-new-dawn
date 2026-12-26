@@ -37,7 +37,14 @@ const LIMITS = {
   edge: { mean: 3, far: 0.01 },
   sky: { mean: 2, far: 0.005 },
   map: { mean: 1, far: 0.005 },
+  space: { mean: 1, far: 0.005 },
 }
+/** Scenes of the star map. All of their picture counts, with the panel. */
+const STAR_MAP = 'star-map'
+/** The sun burns by chance. There only the average of each colour is judged, up to its glow. */
+const [SUN, GLOW] = [3, 1.2]
+/** Size of the pointer, which the page leaves to the browser. */
+const POINTER = 27
 /** Rows of the round map in the control panel, down to its buttons. */
 const MAP_ROWS = 84
 /** Share of the land that may be off between WebGPU and WebGL2. */
@@ -63,6 +70,11 @@ interface Score {
   far: number
 }
 
+/** Left, top, right and bottom. */
+type Box = [left: number, top: number, right: number, bottom: number]
+const holds = ([left, top, right, bottom]: Box, x: number, y: number) =>
+  x >= left && x < right && y >= top && y < bottom
+
 /** Difference of two pictures in the rows from `top` to `bottom`, right of the control panel. */
 function score(
   ours: Pixels,
@@ -70,11 +82,13 @@ function score(
   top: number,
   bottom: number,
   left = PANEL,
-  right = WIDTH
+  right = WIDTH,
+  without: Box[] = []
 ): Score {
   let [sum, far] = [0, 0]
   for (let y = top; y < bottom; y++) {
     for (let x = left; x < right; x++) {
+      if (without.some(box => holds(box, x, y))) continue
       const off = worst(ours, theirs, (y * WIDTH + x) * 3)
       sum += off
       if (off > 32) far++
@@ -158,7 +172,14 @@ function readScene(scene: string) {
   }
 }
 
-const scenes = scenesIn(values.from, '.world.png', positionals)
+const ofSpace = (name: string) => name.startsWith(STAR_MAP)
+const chosen = (ending: string, names: string[]) =>
+  names.length || !positionals.length ? scenesIn(values.from, ending, names) : []
+const scenes = chosen(
+  '.world.png',
+  positionals.filter(name => !ofSpace(name))
+)
+const spaces = chosen('.memory', positionals.filter(ofSpace)).filter(ofSpace)
 const server = process.env.PAGE
   ? undefined
   : await (await createServer({ server: { port: 0 }, logLevel: 'error' })).listen()
@@ -172,7 +193,51 @@ const report = (wrong: boolean, text: string) => {
   console.log(`${wrong ? 'BAD ' : '    '}${text}`)
 }
 
+/** Average of red, green and blue in a box. */
+function average({ data }: Pixels, [left, top, right, bottom]: Box): number[] {
+  const sum = [0, 0, 0]
+  for (let y = top; y < bottom; y++)
+    for (let x = left; x < right; x++)
+      for (let i = 0; i < 3; i++) sum[i]! += data[(y * WIDTH + x) * 3 + i]!
+  return sum.map(value => value / (bottom - top) / (right - left))
+}
+
+async function lookAtSpace(scene: string) {
+  const file = `${values.from}/${scene}`
+  const theirs = readPng(readFileSync(`${file}.png`))
+  const { draws, pointer } = JSON.parse(readFileSync(`${file}.json`, 'utf8')) as {
+    draws: { kind: string; x: number; y: number; radius: number; width: number; height: number }[]
+    pointer: { x: number; y: number } | null
+  }
+  // The original draws the sun first
+  const { x, y, radius } = draws[0]!
+  const sun = [x - radius * GLOW, y - radius * GLOW, x + radius * GLOW, y + radius * GLOW].map(
+    Math.round
+  ) as Box
+  const without = [sun]
+  // Near orbits stick out of the glass behind a list. Ours lies over all
+  for (const { kind, x: left, y: top, width, height } of draws)
+    if (kind === 'area') without.push([left, top, left + width, top + height] satisfies Box)
+  if (pointer)
+    without.push([pointer.x, pointer.y, pointer.x + POINTER, pointer.y + POINTER] satisfies Box)
+  for (const backend of backends) {
+    const name = `${scene}.${backend}`
+    const address = `${root}?scene=${scene}&exact${backend === 'webgl' ? '&webgl' : ''}`
+    const { all: ours } = await photograph(browser, address, false)
+    compared++
+    writeFileSync(`${OUT}/${name}.png`, writePng(sideBySide(ours, theirs)))
+    const { mean, far } = score(ours, theirs, 0, HEIGHT, 0, WIDTH, without)
+    const burns = average(theirs, sun)
+    const off = Math.max(...average(ours, sun).map((value, i) => Math.abs(value - burns[i]!)))
+    report(
+      mean > LIMITS.space.mean || far > LIMITS.space.far || off > SUN,
+      `${name}: space ${mean.toFixed(2)} (${(far * 100).toFixed(2)} %), sun ${off.toFixed(1)}`
+    )
+  }
+}
+
 console.log('Average difference of 255, and share of pixels off by more than 32')
+for (const scene of spaces) await lookAtSpace(scene)
 for (const scene of scenes) {
   let original: ReturnType<typeof readScene>
   try {
