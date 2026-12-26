@@ -26,11 +26,15 @@ const cut = Math.trunc
 
 /** The box on a screen of 640 x 480 (004afb00). */
 export function layOut(game: Game, panel: number) {
-  const { message_box_text: number, message_box_buttons: buttons } = game.globals
-  return laidOut(game, panel, game.text(number), buttons, game.rules.data.getUint32(DOES, true))
+  const { message_box_text: number, message_box_buttons: count } = game.globals
+  let labels = ''
+  for (let i = 0; i < count; i++)
+    labels += `${i ? '\n' : ''}${game.text(LABELS[game.rules.bytes[DOES + i]!]!)}`
+  return laidOut(panel, game.text(number), count ? labels : undefined)
 }
 
-const laidOut = kept((game: Game, panel: number, words: string, count: number, does: number) => {
+/** `names`: the labels of the buttons, a line for each. */
+const laidOut = kept((panel: number, words: string, names: string | undefined) => {
   const view = WIDTH - panel
   const limit = view - ((12 * view) >> 5)
   const [letter, line] = [widthOf(PLAIN, 'A'), lineHeight(PLAIN)]
@@ -40,9 +44,7 @@ const laidOut = kept((game: Game, panel: number, words: string, count: number, d
   const most = Math.ceil((view - 4 * line - TOP) / line)
   const lines = wrap(PLAIN, words, limit).slice(0, most)
 
-  const labels = Array.from({ length: count }, (_, i) =>
-    game.text(LABELS[(does >> (8 * i)) & 0xff]!)
-  )
+  const labels = names?.split('\n') ?? []
   const widths = labels.map(label => widthOf(PLAIN, label) + 4 * letter)
   const [all, gaps] = [widths.reduce((a, b) => a + b, 0), labels.length - 1]
   const needed = Math.max(limit, all + 3 * letter * gaps)

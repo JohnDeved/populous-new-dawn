@@ -701,7 +701,7 @@ class DrawList:
         x, y = (self.o.u32(address(f'plspanel_{side}')) for side in ('width', 'height'))
         # Its textures are black where the picture is empty (0047ee90), and nothing shows through (0047f2c0)
         width, height = struct.unpack('<2H', self.o.read(self.o.u32(address('pls_panel_sprites') + 12) + 4, 4))
-        self._add('area', x=x, y=y, width=width, height=height, colour='#000000')
+        self._add('area', x=x, y=y, width=-(-width // 64) * 64, height=height, colour='#000000')  # in pieces of 64
         self._star_sprite(0x4295C0, address('pls_panel_sprites'), struct.pack('<3I', x, y, 0))
 
     def _star_sprite(self, at, this, stack):

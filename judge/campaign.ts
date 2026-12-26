@@ -30,8 +30,15 @@ page.on('pageerror', error => {
   console.log(`  ${error.message}`)
 })
 
-const until = (what: string) =>
-  page.waitForFunction(what, undefined, { timeout: 90_000, polling: 100 })
+/** A film ends with the next key. */
+const FILM = 'document.body.lastElementChild?.style.zIndex === "100"'
+async function until(what: string) {
+  for (;;) {
+    await page.waitForFunction(`${what} || ${FILM}`, undefined, { timeout: 90_000, polling: 100 })
+    if (await page.evaluate(what)) return
+    await page.keyboard.press('Shift')
+  }
+}
 /** It is on, and has had its first tick. */
 const screen = (number: number) =>
   until(`globalThis.flow?.ready && game.globals.interface_state === ${number} && !game.begins`)

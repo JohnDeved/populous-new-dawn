@@ -26,6 +26,8 @@ export function createSound(game: Game, files: Files, picture: Picture): Sound {
     began = true
     sound?.begin()
   }
+  // The rules switch it off while they save, also before the first click
+  game.events.on('turn_sound_on', () => (game.globals.sound_on = 1))
   for (const wish of WISHES) addEventListener(wish, wake, true)
 
   return {

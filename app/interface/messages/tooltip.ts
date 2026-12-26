@@ -6,7 +6,6 @@ import { lineHeight, SMALL, widthOf, wrap } from '../fonts.ts'
 import { above, area, type Box, frame, type Item, type Spot, text } from '../items.ts'
 import { kept } from '../kept.ts'
 import { colour, frameRow, TOOLTIP } from '../looks.ts'
-import { wordsAt } from './words.ts'
 
 /** Bit of `level_flags`: the option of one line that runs through. */
 const ONE_LINE = 0x40000
@@ -28,7 +27,7 @@ function shownText(game: Game): string {
   if (!globals.tooltip_shown || !globals.tooltips_on) return ''
   if (globals.level_flags_1 & STATISTICS_OPEN) return ''
   if (rules.call('window_is_open', ENCYCLOPAEDIA)) return ''
-  return wordsAt(game, globals.tooltip_text)
+  return game.words(globals.tooltip_text)
 }
 
 export const tooltip: Layout = game => {

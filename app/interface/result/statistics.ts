@@ -17,7 +17,6 @@ import {
 } from '../items.ts'
 import { colour } from '../looks.ts'
 import { blink, EVERY_FOUR, EVERY_SIX } from '../messages/lines.ts'
-import { wordsAt } from '../messages/words.ts'
 import { rowOf } from '../panel/parts.ts'
 import { pictureOf } from '../pictures.ts'
 
@@ -139,7 +138,7 @@ export const statistics: Layout = (game, screen) => {
   // The tutorial has no name
   const name = rules.borrow(NAME_SIZE, at => {
     rules.call('level_title', at, globals.level_number, 1)
-    return wordsAt(game, at)
+    return game.words(at)
   })
   if (name) items.push(centredText(PLAIN, name, middle, y))
   y += LINE
