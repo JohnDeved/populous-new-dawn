@@ -5,6 +5,9 @@ import type { Places } from '../../game/places.ts'
 import type { Files, Interface, Layout, Moment, Picture, Screen } from '../parts.ts'
 import { Element, type Stage, type View } from './element.tsx'
 import { allLayouts, fromBackToFront } from './layouts.ts'
+import { placeButtons } from './messages/box.ts'
+import { nameAt, placeInRules } from './messages/messages.ts'
+import { runTooltip } from './messages/tooltip.ts'
 import { elementAt, mapPlace } from './panel/panel.ts'
 import { inOriginal, isDrawn } from './panel/reward.ts'
 import { forgetOldFiles, readPicturesFrom } from './pictures.ts'
@@ -24,6 +27,7 @@ export function createInterface(
 ): Interface & { layouts: Places<Layout> } {
   readPicturesFrom(files.read)
   const layouts = allLayouts(game.complain)
+  game.answers.lay_out_message_box = () => placeButtons(game)
   const page = createRoot(root)
   const stage: Stage = new Map()
   let names: string[] = []
@@ -108,6 +112,7 @@ export function createInterface(
       early ||= turn
       // Not only once per picture: what glides needs its place in every tick
       if (screen) show(screen)
+      runTooltip(game)
     },
     draw(moment: Moment) {
       if (old || !sameScreen(moment.screen)) show(moment.screen)
@@ -116,6 +121,7 @@ export function createInterface(
       const view: View = { game, screen, moment, project, drawOver, pointer }
       for (const element of stage.values()) element.draw(view)
     },
-    at: (x, y) => elementAt(game, x, y),
+    at: (x, y) => (screen && nameAt(game, screen, x, y)) ?? elementAt(game, x, y),
+    under: (x, y) => (screen ? placeInRules(game, screen, x, y) : {}),
   }
 }
