@@ -363,7 +363,7 @@ Cheats (Tab+F11, `swirl`) go into the developer menu instead: 0, 7, A, O, T, `[`
 
 While input is **locked** (flights of scripts, result, demo, message box) only Esc, Shift+Esc, Space and the box's Enter work. Locking drops all held keys and waiting events, ends a drag and puts the building away. Keep the owner bits (0089c6b1) in C, because rules lock and unlock.
 
-**Own keys:** the original can only change letter keys, groups, places, view and Space. Not built. The C reads `default_key_bindings`, so a changed row works at once.
+**Own keys** (`app/controls/own-keys.ts`, page Define Keys behind Options, Graphics, Direct3D Options). The original can change the keys of 46 actions, those with a text in `key_action_texts` 005d66c8: letters, groups, places, view, Space. Its own page for them (00488210, `interface_state` 11, action 0xb1) is a bare list on brown, and nothing in the program opens it: no key and no row of a menu. Ours has the same actions in the list of the other menus. A click or Enter waits for the new key, with Shift, Ctrl and Alt if they are held; Esc gives up. Who had that key before gets the one that is free now. The keys of the camera, F and 7 to 0 cannot be taken. The change goes into `default_key_bindings`, which the C reads, and the browser keeps it as `own keys`.
 
 ### 5.1 Keys that move the camera
 

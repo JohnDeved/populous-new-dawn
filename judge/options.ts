@@ -27,6 +27,10 @@ const [GAME, SOUND, GRAPHICS, DIRECT3D] = [0, 1, 2, 3]
 const PAGES = [25, 27, 29, 31]
 const SLIDER = 13
 const RESOLUTION = 12
+/** Our row for own keys, and the menu it opens. */
+const [DEFINE_KEYS, KEYS] = [20, 5]
+/** Row of the main menu. */
+const MAIN_OPTIONS = 5
 
 interface Case {
   page: number
@@ -151,7 +155,9 @@ async function open() {
 
 /** Clicks at a place of the original's screen, which stands in the middle of the window. */
 async function click(x: number, y: number) {
-  const [across, down] = ((await page.evaluate('resolution()')) as string).split(' x ').map(Number)
+  const inMission = await page.evaluate(() => game.globals.interface_state === 2)
+  const size = inMission ? ((await page.evaluate('resolution()')) as string) : '640 x 480'
+  const [across, down] = size.split(' x ').map(Number)
   const zoom = Math.min(width! / across!, height! / down!)
   await page.mouse.move(width! / 2 + (x - 320) * zoom, height! / 2 + (y - 240) * zoom)
   await ticks(2)
@@ -236,6 +242,71 @@ for (const [one, wanted] of left) {
   const now = await valueOf(one)
   report(now === wanted, `${one.name} after a reload: ${now}`)
 }
+
+// Own keys: Pause gets T, and keeps it
+const pauses = async () => {
+  const paused = () => page.evaluate(() => game.globals.session_flags & 2)
+  const before = await paused()
+  await page.keyboard.press('t')
+  await ticks(4)
+  const after = await paused()
+  await page.keyboard.press('t')
+  await ticks(4)
+  return !before && Boolean(after)
+}
+const leave = async () => {
+  while (await page.evaluate(() => game.globals.level_flags_1 & 0x80000000)) {
+    await page.keyboard.press(ESC)
+    await ticks(4)
+  }
+}
+await clickRow(OPTIONS, PAGES[GRAPHICS]!)
+await clickRow(OPTIONS, PAGES[DIRECT3D]!)
+await clickRow(OPTIONS, DEFINE_KEYS)
+await page.screenshot({ path: 'work/option-keys.png' })
+await click(200, 180)
+await page.screenshot({ path: 'work/option-key-waits.png' })
+await page.keyboard.press('t')
+await ticks(4)
+await page.screenshot({ path: 'work/option-key-taken.png' })
+await leave()
+report(await pauses(), 'Pause is on T')
+await open()
+report(await pauses(), 'Pause is on T after a reload')
+await page.keyboard.press(ESC)
+await ticks(10)
+await clickRow(16, 4)
+await clickRow(OPTIONS, PAGES[GRAPHICS]!)
+await clickRow(OPTIONS, PAGES[DIRECT3D]!)
+await clickRow(OPTIONS, DEFINE_KEYS)
+await clickRow(KEYS, 2)
+await leave()
+report(!(await pauses()), 'Pause is not on T after Reset')
+
+// The same pages in the main menu
+await page.goto(`${PAGE}?webgl`)
+await page.waitForFunction(() => 'drawn' in globalThis, undefined, { timeout: 90_000 })
+await page.waitForTimeout(1000)
+while (await page.evaluate(() => game.globals.menu !== 0)) {
+  await page.keyboard.press('Enter')
+  await ticks(4)
+}
+await clickRow(0, MAIN_OPTIONS)
+for (const [tab, row] of [
+  [GRAPHICS, 13],
+  [DIRECT3D, 24],
+] as const) {
+  await clickRow(OPTIONS, PAGES[tab]!)
+  const one = cases.find(({ page: on, row: at }) => on === tab && at === row)!
+  const before = await valueOf(one)
+  await clickRow(OPTIONS, row)
+  await page.waitForTimeout(2000)
+  const after = await valueOf(one)
+  report(before !== after, `${one.name} in the main menu: ${before} -> ${after}`)
+}
+await page.screenshot({ path: 'work/option-front.png' })
+await clickRow(OPTIONS, DEFINE_KEYS)
+await page.screenshot({ path: 'work/option-front-keys.png' })
 await browser.close()
 console.log(bad ? `${bad} BAD` : 'all good')
 process.exitCode = bad ? 1 : 0
