@@ -10,7 +10,7 @@ import type * as TSL from 'three/tsl'
 import type { Tick } from '../game/clock.ts'
 import type { Game, Mod, Pointed } from '../game/game.ts'
 import type { PlaceHook, Places } from '../game/places.ts'
-import type { Box, Item } from './interface/items.ts'
+import type { Item } from './interface/items.ts'
 
 /** What the main loop calls. */
 export interface Part {
@@ -120,10 +120,12 @@ export interface Card {
     opacity?: number,
     tint?: number
   ): void
-  /** A part of a picture in a box, turned to the left around its middle, 2048 for all around. */
+  /**
+   * The part of a picture that is not empty in a box, turned to the left around its middle, 2048 for
+   * all around.
+   */
   turned(
     number: number,
-    part: Box,
     x: number,
     y: number,
     width: number,

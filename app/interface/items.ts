@@ -75,8 +75,8 @@ export type SpriteItem = Common &
     repeat?: [number, number]
     mirror?: 'x' | 'y' | 'b'
     /**
-     * Only with `flies`: a part of the picture fills the box, turned to the left around its
-     * middle, 2048 for all around.
+     * Only with `flies`: the part of the picture that is not empty fills the box, turned to the left
+     * around its middle, 2048 for all around.
      */
     turn?: { angle: number; part: Box }
     /**
