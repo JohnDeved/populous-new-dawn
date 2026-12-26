@@ -5,16 +5,21 @@
  */
 import type { Game } from '../../game/game.ts'
 import type { Records } from '../../game/names.ts'
+import { writeWords } from '../interface/messages/words.ts'
 import type { Keys } from './keys.ts'
 
 /** Where the browser keeps them. */
 const PLACE = 'own keys'
 /** In `key_action_texts`: this key cannot be changed. */
 const FIXED = 0x4c
+/** `key_binding.gate`: only with cheats. */
+const CHEAT = 2
 /** `key_binding.events`: the key is a scan code, or a letter. */
 const [BY_CODE, BY_LETTER] = [8, 0x10]
-/** `key_binding.modifiers`: the three that it needs, and those that it does not look at. */
-const [NEEDED, IGNORED] = [7, 0x78]
+/** `key_binding.modifiers`: the three that it needs, those that it does not look at, and none at all. */
+const [NEEDED, IGNORED, ANY] = [7, 0x78, 0x40]
+/** All ways to hold them. */
+const HELD = [0, 1, 2, 3, 4, 5, 6, 7]
 const MODIFIERS = ['Shift', 'Ctrl', 'Alt']
 const MODIFIER_KEYS = new Set([0x1d, 0x2a, 0x36, 0x38, 0x9d, 0xb8])
 const ESC = 1
@@ -48,6 +53,10 @@ type Setting = Pick<Row, 'key' | 'events' | 'modifiers'>
 
 const settingOf = ({ key, events, modifiers }: Setting): Setting => ({ key, events, modifiers })
 
+/** Whether an action hears its key while these are held (00489470). */
+const hears = ({ modifiers }: Setting, held: number) =>
+  (modifiers & ANY) !== 0 || ((modifiers ^ held) & NEEDED & ~(modifiers >> 3)) === 0
+
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 
 export function ownKeys(game: Game, keys: Keys): void {
@@ -63,12 +72,27 @@ export function ownKeys(game: Game, keys: Keys): void {
   /** As the program has them, by action. */
   const defaults = new Map<number, Setting>()
 
+  /** Whether an action that nobody can change has this key already. Some share theirs from the start. */
+  function isTaken(action: number, wanted: Setting): boolean {
+    const code = keys.codeOf(wanted)
+    const { modifiers, ...own } = defaults.get(action)!
+    if (keys.codeOf(own) === code && modifiers === wanted.modifiers) return false
+    return table.some(
+      row =>
+        row.key &&
+        nameOf(row) === FIXED &&
+        !(row.gate & CHEAT) &&
+        keys.codeOf(row) === code &&
+        HELD.some(held => hears(row, held) && hears(wanted, held))
+    )
+  }
+
   // The table is fresh after the start of the program
   mod.hook('set_up_menus', {
     before() {
       let saved: Record<string, Setting> = {}
       try {
-        saved = JSON.parse(localStorage.getItem(PLACE) ?? '{}') as typeof saved
+        saved = { ...JSON.parse(localStorage.getItem(PLACE) ?? '{}') }
       } catch {}
       for (const row of rows()) {
         defaults.set(row.action, settingOf(row))
@@ -156,8 +180,7 @@ export function ownKeys(game: Game, keys: Keys): void {
       // Most are like TOGGLE_VIEW
       const name = game.text(nameOf(row)).replaceAll('_', ' ').toLowerCase()
       const words = `${capital(name)}\t${row === waiting ? '' : keyOf(row)}`
-      for (let i = 0; i <= words.length; i++)
-        rules.data.setUint16(entryOf(place) + 2 * i, words.charCodeAt(i) || 0, true)
+      writeWords(game, entryOf(place), words)
     })
   }
 
@@ -168,7 +191,8 @@ export function ownKeys(game: Game, keys: Keys): void {
     fill()
   }
 
-  function change(row: Row, code: number) {
+  /** False: the key is taken, or another action would get one that is. */
+  function change(row: Row, code: number): boolean {
     const letter = rules.data.getInt16(rules.address('key_names') + 2 * code, true)
     const isLetter = letter >= 97 && letter <= 122
     const before = settingOf(row)
@@ -177,11 +201,16 @@ export function ownKeys(game: Game, keys: Keys): void {
     const other = rows().find(
       one => one !== row && keys.codeOf(one) === code && (one.modifiers & NEEDED) === needed
     )
-    row.key = isLetter ? letter : code
-    row.events = (row.events & ~(BY_CODE | BY_LETTER)) | (isLetter ? BY_LETTER : BY_CODE)
-    row.modifiers = (row.modifiers & IGNORED & ~(needed << 3)) | needed
+    const wanted = {
+      key: isLetter ? letter : code,
+      events: (row.events & ~(BY_CODE | BY_LETTER)) | (isLetter ? BY_LETTER : BY_CODE),
+      modifiers: (row.modifiers & IGNORED & ~(needed << 3)) | needed,
+    }
+    if (isTaken(row.action, wanted) || (other && isTaken(other.action, before))) return false
+    Object.assign(row, wanted)
     if (other) Object.assign(other, before)
     keep()
+    return true
   }
 
   mod.on('take_device_row', () => {
@@ -211,10 +240,8 @@ export function ownKeys(game: Game, keys: Keys): void {
       if (!waiting) return
       call.skip = true
       if (!down || MODIFIER_KEYS.has(code)) return
-      const heard = code === ESC ? undefined : keys.heard(code)
-      if (heard === undefined && code !== ESC) return
-      if (heard) change(waiting, heard)
-      wait(undefined)
+      const heard = keys.heard(code)
+      if (code === ESC || (heard !== undefined && change(waiting, heard))) wait(undefined)
     },
   })
   mod.hook('menu_mouse_button', {

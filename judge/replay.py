@@ -342,6 +342,8 @@ class Replay(Pair):
         self.told |= {step[1]: step[2:] for step in self.now.get('before', ()) if step[0] == 'set'}
         for name, values in self.told.items():
             o.write(address(name), struct.pack(f'<{len(values)}i', *values))
+        if any(step[:2] == ['set', 'default_key_bindings'] for step in self.now.get('before', ())):
+            o.call(FUNCTION['load_key_bindings'], 0)  # it asks lists that it has made from the table
         self.before = {}
         for step in self.now.get('before', ()):
             self.take(step)
