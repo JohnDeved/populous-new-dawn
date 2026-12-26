@@ -6,7 +6,9 @@ import { CameraMan } from './controls/camera.ts'
 import { createControls } from './controls/controls.ts'
 import { createNumbers } from './controls/numbers.ts'
 import { createMissions } from './developer/missions.ts'
+import { createPerformance, showPerformance } from './developer/performance.ts'
 import { showScenes } from './developer/scenes.tsx'
+import { SPEED_MISSION, SpeedTest } from './developer/speedtest.ts'
 import { createState } from './developer/state.ts'
 import { createFiles } from './files/files.ts'
 import { createInterface } from './interface/interface.tsx'
@@ -23,6 +25,7 @@ const FINE_LAND = 0x80000000
 const SCREENS: Record<number, string[]> = { 7: ['menu'], 10: ['menu', 'star map'], 12: ['menu'] }
 
 const address = new URLSearchParams(location.search)
+if (address.has('speedtest')) address.set('mission', String(SPEED_MISSION))
 const root = document.getElementById('interface')!
 
 /** A file next to the page. Only names with a hash stay the same for good. */
@@ -82,11 +85,17 @@ async function start() {
   )
   const interfaces = createInterface(game, files, root, picture)
   const camera = new CameraMan(game)
-  const controls = createControls(game, picture, interfaces, camera)
+  const test = address.has('speedtest') ? new SpeedTest(game, camera) : undefined
+  const controls = test ?? createControls(game, picture, interfaces, camera)
   const sound = createSound(game, files, picture)
   const parts: Part[] = [picture, interfaces, controls, sound]
   if (address.has('state')) parts.push(createState(game))
   if (address.has('numbers')) parts.push(createNumbers())
+
+  const watch = createPerformance(game, { picture, interface: interfaces, controls, sound })
+  parts.push(watch)
+  if (test) test.begin(watch)
+  else showPerformance(watch)
 
   /** A scene stands still, unless `&run` is in the address. */
   let standing = scene !== null && !address.has('run')
@@ -134,6 +143,7 @@ async function start() {
       booted = true
       standing = false
       game.start(mission, how)
+      test?.open()
     })
 
   /** Restart Level, for the mission that runs. While none does there is nothing to restart. */
@@ -183,6 +193,7 @@ async function start() {
   /** Of the game, in milliseconds. It stands still while another window is in front. */
   let time = 0
   function draw(now: number) {
+    if (watch.begin(now)) return
     const dt = controls.away ? 0 : Math.min(Math.max(now - last, 0), LONGEST) / 1000
     last = now
     time += dt * 1000

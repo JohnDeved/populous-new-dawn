@@ -516,7 +516,36 @@ The pixel work is small: two texture reads for land, one for models, five for pe
 
 **For thousands of people later:** no table assumes 2,000 objects. The object record has a 32-bit number. Animation lookups are per turn. Only the sort is per picture, and it grows in a straight line.
 
-The developer menu's speed test shows: time of rules, picture CPU, picture GPU (`timestamp-query` where the browser has it), draw calls, uploads, and garbage collections seen as pictures longer than two others.
+### The performance display
+
+F3, `&performance` in the address, or a tap with three fingers shows and hides it (`app/developer/performance.ts`). The browser remembers it. "Copy" gives everything as text, also from the small state. On a small window the long state scrolls and takes the fingers there. Nothing is ever sent.
+
+- **While it is off nothing is measured.** Switching it on puts clocks around the methods of the parts, of the picture's layers and of the renderer (`clocks.ts`), and switching it off takes them out. So no part knows of it. A new layer in `NAMED` of `picture.ts` shows up by itself.
+- **The graph** shows the time from each picture to the next, so a long bar belongs to the work of its own picture. Blue had a tick, orange a turn.
+- **The screen's rhythm** cannot be seen while the game draws, because a slow game keeps an even rhythm of its own. So the display leaves about 17 pictures empty when it is switched on, a quarter of a second at 60 per second, and measures those (`rhythm.ts`). It does so again when the game keeps for some seconds to another rhythm than the screen's, because a phone may have changed its screen to save its battery. It asks once for each such rhythm until the screen really changes, so a slow game that goes to and fro between 30 and 20 is stopped twice at most. These pauses count nowhere. Without an even answer, as in a browser that waits for no screen, it says "not known" and counts no missed pictures.
+- **The rate just now** counts a picture that takes long before it is over.
+- **The processor's time** is the game's own work. What the browser does afterwards, such as putting the interface over the canvas, cannot be measured in the page. It only shows as missed pictures.
+- **The card's time** comes from Three.js (`GPUTimer`): `timestamp-query` with WebGPU, `EXT_disjoint_timer_query_webgl2` with WebGL 2. Chromium cuts it to 0.1 ms. Some browsers offer neither.
+- **Cut clocks:** Chromium counts in steps of 0.1 ms, others in whole milliseconds. Averages over many pictures are still right, single worst values are not.
+
+### The speed test
+
+The button "Speed test", or `?speedtest` in the address, loads the page anew and plays the same game on every machine, about 40 seconds (`speedtest.ts`). Mission 25 has the largest army and towns: 408 people and 857 objects at the start.
+
+| Station | Shows |
+| --- | --- |
+| Village | the own town, nothing happens |
+| Coast | a wide view with much sea |
+| Flight | the camera turns and moves all the time |
+| Battle | 320 more Warriors and Firewarriors fight |
+| Fire | two Firestorms, Volcano, Earthquake, Tornado and Lightning on the town |
+| High view | the same from above |
+
+It stands in the place of the player's hands, so mouse and keys change nothing. It counts ticks, not time: 50 to settle down, then 200 that count. The picture that prepares the next station counts for none. A slow machine plays the same game, only longer. So the checksum of `game_state` at the end is the same everywhere with the same version; another one means that something besides the rules has changed the game.
+
+"Could" is an estimate: 1000 divided by the time of the processor or of the card, whichever is longer. It leaves out the browser's own work, and cards slow down when they have little to do.
+
+`node tools/speed.ts <address> speed.json` plays it in Chromium without a window and saves the numbers. With `--free` it does not wait for a screen, so pictures come in bursts, and only the pictures per second count; `&free` in the address then keeps the page from asking for the screen's rhythm. `tools/speed.ipynb` does that in Google Colab on a Tesla T4. It has not run there yet.
 
 ## 16. Tests
 
