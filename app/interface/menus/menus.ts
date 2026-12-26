@@ -7,12 +7,10 @@ import { letter } from '../fonts.ts'
 import { HEIGHT, WIDTH } from '../../screen.ts'
 import { area, type Item, sprite, text, TILE } from '../items.ts'
 import { pictureOf } from '../pictures.ts'
-import { type FontOf, type Part, partsOf, type State, under } from './rows.ts'
+import { type FontOf, MOUSE_MODE, type Part, partsOf, type State, under } from './rows.ts'
 
 /** Menu 20: the page with the companies has its own set of pictures. */
 const STARTUP = 20
-/** `menu_flags`: the pointer counts, not the cursor keys. */
-const MOUSE_MODE = 0x20
 const SIZES = ['20we', '33we']
 const FONTS: Record<State, string> = { plain: 'feft', lit: 'fehi', heading: 'felo', off: 'feti' }
 const SHADOWS = 'fesd'
@@ -38,16 +36,17 @@ interface Light {
   y: number
 }
 
-/** The pointer, or what the keys have chosen. */
-function lightOf({ globals }: Game, parts: readonly Part[]): Light {
+/** The pointer, or what the keys have chosen: a row, or the whole box of a list. */
+function lightOf(game: Game, parts: readonly Part[]): Light {
+  const { globals, rules } = game
   const light = { x: globals.menu_pointer_x, y: globals.menu_pointer_y }
   if (globals.menu_flags & MOUSE_MODE) return light
+  const { list, lists } = game.list('menus', 'menu')[globals.menu]!
+  const listed = list === -1 ? undefined : rules.data.getInt32(lists + 4 * list, true)
   for (const part of parts) {
     // The original takes every slider for chosen
-    if (
-      part.kind === 'text' ? part.state !== 'lit' || part.entry !== undefined : part.kind === 'box'
-    )
-      continue
+    if (part.kind === 'text' && (part.state !== 'lit' || part.entry !== undefined)) continue
+    if (part.kind === 'box' && part.row !== listed) continue
     const { x, y, width, height } = part.kind === 'slider' ? part.handle : part
     light.x = (2 * x + width) >> 1
     light.y = (2 * y + height) >> 1
@@ -129,25 +128,39 @@ const menu: Layout = (game, screen) => {
   return items
 }
 
+/**
+ * What continues the wall. The title page has it too: its own wall is the same one, with a face and
+ * the signs of the companies on it.
+ */
+const PLAIN_WALL = 'febackg0'
 /** Units of a step of the shade beside the wall, and how dark it gets at the edge of the screen. */
 const [STEP, DARKEST] = [8, 0.4]
+/** It begins so far under the wall. Browsers can leave a gap between two canvases side by side. */
+const UNDER = 2
 
 /** On a wide screen the wall goes on at both sides, on a high one above and below. */
 const beside =
   (side: 'left' | 'right' | 'top' | 'bottom'): Layout =>
-  (game, screen) => {
+  (_game, screen) => {
     const { left, top } = corner(screen)
+    const { width, height, scale } = screen
     const upright = side === 'left' || side === 'right'
-    const room = upright ? left : top
-    /** Something of this length that begins so far from the wall. */
+    const gap = { left, top, right: width - WIDTH - left, bottom: height - HEIGHT - top }[side]
+    const room = gap + UNDER
+    /** Something of this length, so far on the way out. */
     const place = (way: number, length: number) => {
-      if (side === 'left') return { x: left - way - length, y: top }
-      if (side === 'right') return { x: left + WIDTH + way, y: top }
-      return { x: left, y: side === 'top' ? top - way - length : top + HEIGHT + way }
+      const before = UNDER - way - length
+      if (side === 'left') return { x: left + before, y: top }
+      if (side === 'top') return { x: left, y: top + before }
+      const behind = way - UNDER
+      return side === 'right'
+        ? { x: left + WIDTH + behind, y: top }
+        : { x: left, y: top + HEIGHT + behind }
     }
     const items: Item[] = []
-    if (room < 1) return items
-    const file = `${wallOf(game)} ${side}`
+    // Less than half a pixel
+    if (2 * gap * scale < 1) return items
+    const file = `${PLAIN_WALL} ${side}`
     const strip = pictureOf(file, 0)
     const long = upright ? strip.width : strip.height
     for (let way = 0; way <= room; way += long) {
