@@ -93,6 +93,20 @@ class Browser:
         self._send(dict(at=at, size=size))
         return self._answer(size)
 
+    def call(self, name, *given, packs=()):
+        """Call a function of the rules."""
+        self._send(dict(call=name, given=given, packs=packs))
+        return struct.unpack('<i', self._answer(4))[0]
+
+    def file(self, path):
+        """A file that the rules have written, or None."""
+        self._send(dict(file=path))
+        return self.node.stdout.read(struct.unpack('<I', self.node.stdout.read(4))[0]) or None
+
+    def write(self, at, content):
+        self._send(dict(at=at, content=list(content)))
+        self._answer(0)
+
     def state(self): return self.now
 
     def close(self):
