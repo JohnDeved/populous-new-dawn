@@ -5,8 +5,8 @@ python judge/stars.py GAME_FOLDER [--pictures 400] [--seed 1] [--won 1,2,3]
 Build first with original/build.py wasm; needs node 24. Both begin a campaign, with these missions
 won before, and open the star map themselves. After every picture bodies, orbits, camera, panel, tooltip
 and the open levels must agree, and our lists (app/interface/star-map) must hold what the original drew.
-A mission that starts ends at once, won or lost, and the star map opens again. judge/stars.ts is the
-other half.
+A mission that starts ends at once, won or lost, and the star map opens again. So it does when the player
+leaves for the menus. judge/stars.ts is the other half.
 
 Camera and bodies have fractions. The original leaves a part of the calculation with 24 bits to the
 processor, so the last places differ. CLOSE says how much of a value.
@@ -23,7 +23,8 @@ from names import FORMATS, FUNCTION, RECORDS, address, offset, size
 from picture import KEYS, POINTER, Picture
 
 CLOSE = 1e-4
-STAR_MAP, LEFT = 10, 5  # interface_state, interface_state_3
+STAR_MAP, MISSION, LEFT = 10, 2, 5  # interface_state twice, interface_state_3
+MENU_OPEN = 0x100  # star_map_flags
 WON, LOST = 0x2000000, 0x4000000  # session_flags
 # What holds one number. The last three are how the camera moves by itself
 SINGLE = '''star_map_body star_map_next star_map_zoom star_map_flags star_map_tooltip star_map_body_count
@@ -124,6 +125,7 @@ class Pair:
         self.browser = Browser(self.o)
         self.theirs, self.ours = Reader(self.o.read), Reader(self.browser.read)
         self.pictures, self.pointer, self.bad = 0, (320, 240), []
+        self.rows, self.pages = [], set()  # texts of the open menu, and all headings that were seen
 
     def tick(self, keys=()):
         """A picture in both. Keys are codes, and whether they go down."""
@@ -135,8 +137,9 @@ class Pair:
         self.picture.display.recording = True
         drawn = self.picture.list.record(self.picture.frame)
         self.pictures += 1
-        found = self.browser.tick(dict(milliseconds=now, keys=keys, point=dict(screen=dict(
-            zip('xy', self.pointer))), draws=drawn))
+        self.rows = [item for item in drawn if item['by'] == 'draw_menu_text']
+        self.pages |= {self.rows[0]['text']} if self.rows else set()
+        found = self.browser.tick(dict(milliseconds=now, keys=keys, pointer=dict(zip('xy', self.pointer)), draws=drawn))
         self.bad += [f'picture {self.pictures}: {line}' for line in
                      (*differences(self.theirs.star_map(), self.ours.star_map()), *found)]
 
@@ -151,6 +154,14 @@ class Pair:
 
     def come_back(self, won):
         """The mission that has just started ends at once, and the star map opens again."""
+        if self.theirs.one('interface_state_2') == MISSION:
+            self.end_mission(won)
+        else:
+            self.missions.append('menus')
+        # The way out of a mission, and through the menus, belongs to other judges
+        self.set('interface_state', STAR_MAP | STAR_MAP << 8 | 1 << 16)
+
+    def end_mission(self, won):
         level = self.theirs.one('level_number')
         flags = self.theirs.one('session_flags') & ~(WON | LOST)
         self.set('session_flags', flags | (WON if won else LOST))
@@ -160,16 +171,22 @@ class Pair:
             self.browser.tick(dict(set=[at, self.o.u32(at)]))
         self.both('unlock_next_levels', 1)
         self.missions.append(f'{level}{"" if won else " lost"}')
-        # The way out of the mission belongs to another judge
-        self.set('interface_state', STAR_MAP | STAR_MAP << 8 | 1 << 16)
 
 
 def play(pair, pictures, chance):
-    """A player who looks around, chooses worlds and starts them. Two of three missions are won."""
-    left, right, middle, enter = KEYS['left'], KEYS['right'], KEYS['mouse_left'], KEYS['enter']
+    """A player who looks around, uses the menu, chooses worlds and starts them. Two of three missions are won."""
+    left, right, button, enter, esc = (KEYS[name] for name in ('left', 'right', 'mouse_left', 'enter', 'esc'))
     while pair.pictures < pictures and len(pair.bad) < 12:
         keys, what = [], chance.random()
-        if what < .04:
+        if pair.theirs.one('star_map_flags') & MENU_OPEN and pair.rows:
+            if what < .15:
+                row = chance.choice(pair.rows)
+                pair.pointer = row['x'] + row['width'] // 2, row['y'] + row['height'] // 2
+            elif what < .3:
+                keys = [(button, chance.randrange(2))]
+            elif what < .32:
+                keys = [(esc, 1)]
+        elif what < .04:
             x, y = chance.choice(pair.theirs.star_map()['buttons'])[:2]
             pair.pointer = x + chance.randrange(1, 9), y + chance.randrange(1, 9)
         elif what < .05:
@@ -178,11 +195,13 @@ def play(pair, pictures, chance):
             pair.pointer = 590, 450
         elif what < .07:
             pair.tick()
-            keys = [(middle, 1), (middle, 0)][:chance.randrange(1, 3)]
+            keys = [(button, 1), (button, 0)][:chance.randrange(1, 3)]
         elif what < .085:
             keys = [(chance.choice((left, right)), 1)]
         elif what < .09:
             keys = [(enter, 1)]
+        elif what < .11:
+            keys = [(esc, 1)]
         pair.tick(keys)
         if pair.o.u8(address('interface_state_3')) == LEFT:
             pair.come_back(chance.random() < .67)
@@ -202,6 +221,7 @@ def main():
     play(pair, options.pictures, chance)
     pair.browser.node.stdin.close()
     print('Missions:', *pair.missions, sep=', ')
+    print('Menu:', *sorted(pair.pages), sep=', ')
     print(f'{pair.pictures} pictures, {len(pair.bad)} differences', *pair.bad[:20], sep='\n  ')
     sys.exit(bool(pair.bad))
 

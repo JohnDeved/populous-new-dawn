@@ -8,6 +8,7 @@ enum { NEW = 1, PALETTE = 2, CLOSING_IN = 4, START = 8, LEFT_DOWN = 0x20, MENU_O
 enum { STARS = 1, ORBIT = 2, PLANET = 5 };  // star_map_node.kind
 enum { LEVELS = 25, SUN_LEVEL = 25 };
 enum { WON = 1, OPEN = 4 };  // record of a level
+enum { BEGINS = 1, RUNS = 3, ENDS = 4, LEFT = 5 };  // interface_state_3
 enum { ZOOM = 30 };          // pictures of the flight into a level
 
 SMALL int32_t *level_record(int level) { return (int32_t *)(campaign_record + 0x60 + 0xa4 * (level - 1)); }
