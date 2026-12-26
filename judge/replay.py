@@ -105,7 +105,9 @@ class Browser(input.Browser):
         """Play a tick. Keeps these parts of the memory after it, each from a first to a last address."""
         if self.alone:
             message = None
-        answer = self.ask(dict(message or {}, ranges=ranges), sum(end - start for start, end in ranges))
+        answer = self.ask(dict(message or {}, ranges=ranges))
+        if len(answer) != sum(end - start for start, end in ranges):
+            raise RuntimeError(answer.decode())
         self.parts = []
         for start, end in ranges:
             self.parts.append((start, end, answer[:end - start]))
