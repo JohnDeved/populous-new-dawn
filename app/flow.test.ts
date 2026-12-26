@@ -99,12 +99,12 @@ test('only the newest wish is carried out, and nothing moves during a film', { s
   assert.equal(globals.level_number, 1)
   assert.deepEqual(begun, [MISSION])
   await press(0)
-  let ends = () => {}
-  flow.wait(new Promise<void>(resolve => (ends = resolve)))
+  const film = Promise.withResolvers<void>()
+  flow.wait(film.promise)
   const before = globals.frame_counter
   await press(0, 0)
   assert.equal(globals.frame_counter, before)
-  ends()
+  film.resolve()
   await press(0, 0)
   assert.ok(globals.frame_counter > before)
 })

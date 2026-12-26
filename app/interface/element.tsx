@@ -5,7 +5,7 @@ import type { Moment, Picture, Screen } from '../parts.ts'
 import { Flight } from './flight.ts'
 import { type Box, type Item, originOf, type PaintedItem, partsOf, type Spot } from './items.ts'
 import { landBefore, type Place } from './horizon.ts'
-import { paint } from './paint.ts'
+import { isWall, paint } from './paint.ts'
 
 /** The place of an element between the others. Its canvases come and go inside. */
 export const Element = memo(function Element({ name, stage }: { name: string; stage: Stage }) {
@@ -154,7 +154,8 @@ class Sheet implements Canvas {
 
   show(items: readonly PaintedItem[], early: boolean): void {
     this.items = items
-    const box = around(items)
+    // Shadows and glow of a menu reach over the edge of its wall, but are only seen on it
+    const box = around(isWall(items[0]!) ? items.slice(0, 1) : items)
     this.from = this.from ? this.box : box
     this.box = box
     if (this.spot) return
