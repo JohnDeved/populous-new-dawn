@@ -91,6 +91,5 @@ export function createInterface(
       for (const element of stage.values()) element.draw(view)
     },
     at: (x, y) => elementAt(game, x, y),
-    press: () => false,
   }
 }
