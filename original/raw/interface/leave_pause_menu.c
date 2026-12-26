@@ -4,6 +4,10 @@
 /* Back from the menu over the game; keeps an earlier pause */
 void leave_pause_menu(void)
 {
+  if (typed_text) {
+    drop_typed_text();
+    return;
+  }
   if (!(level_flags_1 & MENU_OPEN)) return;
   level_flags_1 &= ~MENU_OPEN;
   forget_input();

@@ -16,6 +16,11 @@ import type { Box, Item } from './interface/items.ts'
 export interface Part {
   /** A new mission or a loaded save stands in memory. Forget everything from before. */
   mission?(): void | Promise<void>
+  /**
+   * A screen without a world begins, see app/flow.ts. `interface_state` says which: 7 the menus,
+   * 10 the star map, 12 the credits.
+   */
+  screen?(): void | Promise<void>
   /** After each tick of the rules. */
   tick?(tick: Tick): void
   /** Take over the places of everything that moves with the turns, see game/clock.ts. */
@@ -34,6 +39,8 @@ export interface Moment {
   turnPart: number
   camera: Camera
   screen: Screen
+  /** Files are on their way: only the loading picture shows. Memory can be empty until then. */
+  loads?: boolean
 }
 
 /** The camera as it is shown, with fractions. Units and names as in the record `tribe`. */

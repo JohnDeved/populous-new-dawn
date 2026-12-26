@@ -1,8 +1,10 @@
-import type { Game } from '../../game/game.ts'
+import { type Game, PLAYING } from '../../game/game.ts'
 import type { Places } from '../../game/places.ts'
+import type { Pointed } from '../../game/input.ts'
 import type { Files, Interface, Layout, Picture, Screen } from '../parts.ts'
 import { Element, type View } from './element.ts'
-import { allLayouts, fromBackToFront } from './layouts.ts'
+import { allLayouts, belongsTo, fromBackToFront } from './layouts.ts'
+import { menuUnder } from './menus/menus.ts'
 import { placeButtons } from './messages/box.ts'
 import { nameAt, placeInRules } from './messages/messages.ts'
 import { runTooltip } from './messages/tooltip.ts'
@@ -15,6 +17,8 @@ import { SystemPointer } from './world/system-pointer.ts'
 
 /** `draw_mode` */
 const ON_GROUND = 0
+/** `interface_state` */
+const MENUS = 7
 
 /**
  * Everything over the world: panel, messages, menus. After each tick every layout says what its
@@ -38,6 +42,8 @@ export function createInterface(
   let old = true
   /** The rules have played a turn that is not shown yet. */
   let early = false
+  let loads = false
+  const inMission = () => game.globals.interface_state === PLAYING
 
   addEventListener('pointermove', ({ clientX, clientY }) => {
     if (!screen) return
@@ -75,6 +81,10 @@ export function createInterface(
     const names = fromBackToFront(layouts.names())
     elements = new Map(names.map(name => [name, elements.get(name) ?? new Element(name)]))
     for (const [name, element] of elements) {
+      if (!belongsTo(name, game.globals.interface_state, loads)) {
+        element.show([], early, on)
+        continue
+      }
       try {
         const items = layouts.get(name)!(game, on)
         element.show(items, early, on)
@@ -83,7 +93,7 @@ export function createInterface(
         game.complain(error, name)
       }
     }
-    const map = mapPlace(game)
+    const map = !loads && inMission() && mapPlace(game)
     if (map) picture.mapAt = map
     else delete picture.mapAt
     old = false
@@ -99,15 +109,23 @@ export function createInterface(
     screen.panel === now.panel &&
     screen.ratio === now.ratio
 
+  /** The colours can be others. */
+  function begin() {
+    elements.clear()
+    system.forget()
+    old = true
+    early = false
+  }
+
+  /** What an element of a screen without a world is told about the pointer. */
+  function elsewhere(x: number, y: number): Partial<Pointed> {
+    return game.globals.interface_state === MENUS ? menuUnder(game, screen!, x, y) : {}
+  }
+
   const made: Interface & { layouts: Places<Layout> } = {
     layouts,
-    mission() {
-      // The colours can be others
-      elements.clear()
-      system.forget()
-      old = true
-      early = false
-    },
+    mission: begin,
+    screen: begin,
     turn() {
       early = false
       for (const element of elements.values()) element.turn()
@@ -116,25 +134,33 @@ export function createInterface(
       early ||= turn
       // Not only once per picture: what glides needs its place in every tick
       if (screen) show(screen)
+      if (!inMission()) return
       runTooltip(game)
       stepCursor(game)
       stepPanels(game)
       if (!game.globals.middle_drag) drag = pointer
     },
     over(card, moment) {
-      if (old || !sameScreen(moment.screen)) show(moment.screen)
+      const changed = loads !== Boolean(moment.loads) || !sameScreen(moment.screen)
+      ;({ loads = false } = moment)
+      if (old || changed) show(moment.screen)
       ;({ screen } = moment)
       elements.get('pointer')!.hidden = system.draw(game, screen, pointer)
       const { project } = picture
       const view: View = { game, screen, moment, project, pointer, drag }
       for (const element of elements.values()) element.draw(view, card)
     },
-    at: (x, y) =>
-      (screen && nameAt(game, screen, x, y)) ??
-      elementAt(game, x, y) ??
-      (under(x, y).explains === undefined ? undefined : 'infoPanels'),
+    at(x, y) {
+      if (!inMission()) return undefined
+      return (
+        (screen && nameAt(game, screen, x, y)) ??
+        elementAt(game, x, y) ??
+        (under(x, y).explains === undefined ? undefined : 'infoPanels')
+      )
+    },
     under(x, y) {
       if (!screen) return {}
+      if (!inMission()) return elsewhere(x, y)
       const covered = nameAt(game, screen, x, y) ?? elementAt(game, x, y)
       return { ...(covered ? {} : under(x, y)), ...placeInRules(game, screen, x, y) }
     },
