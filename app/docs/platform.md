@@ -134,7 +134,7 @@ files.read('data/pal0-c.dat')                              // Uint8Array, at onc
 
    Everything, the C loaders included, reads through `files.read`. Paths are lower case, as in the game folder. That is also where mods replace files.
 5. **Order:** program + core + menu with the original's loading picture (`loadlog2.dat`, black, no invented progress bar) - then in the background star map, levels, models 2, sounds of the interface - on the star map the land and drums of the **chosen** mission, so that the original's 30 frames of zoom usually hide the loading - when a mission runs, the rest of the effects and the lands of the open missions.
-6. **Films:** convert once with FFmpeg to H.264 and AAC in MP4, which all browsers play, `scale=640:352:flags=neighbor`. Needed: `p3intro1` (3:33, plays before a new campaign) and `outro` (2:20, after mission 24). `blogo` and `trailer` are optional. For language 0 the original takes `p3intro1` with sound track 0 [R]. **`pop3mask` is never shown in the campaign:** only a start of level 54 plays it, and the star map has none [T]. `interface.md` says otherwise.
+6. **Films:** convert once with FFmpeg to H.264 and AAC in MP4, which all browsers play, `scale=640:352:flags=neighbor`. Needed: `p3intro1` (3:33, plays before a new campaign), `outro` (2:20, after mission 24) and `pop3mask` (after every lost campaign mission, between the statistics and the star map; `unlock_next_levels` asks for it) [E]. `blogo` and `trailer` are optional. For language 0 the original takes `p3intro1` with sound track 0 [R].
 
 ## 2. Sound
 

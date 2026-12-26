@@ -1,4 +1,4 @@
-"""Compares the control panel and flying rewards with the original, picture by picture.
+"""Compares the control panel, flying rewards and the end of a mission with the original, picture by picture.
 
 python judge/sequence.py GAME_FOLDER [NAME ...]     the sequences of SEQUENCES below, or some of them
 
@@ -16,6 +16,15 @@ import input as player
 from names import address
 from original import OBJECT_SIZE
 from picture import KEYS
+
+LEFT = 5  # interface_state_3
+# These change when the original loads the pictures of a land. Most hold places in memory
+NEXT_LAND = 'sky_0_filename_template', 'anibl0_mem', 'bl320_sprite_pointers', 'global_string_buffer', \
+    'rebuild_all_near_tiles'
+# What a script does when its mission is decided. Then the line, the camera, the numbers, and the next screen
+WINS, LOSES = (f'set game_state.tribes[0].flags {flag:#x}' for flag in (0x40000, 0x20000))
+SPACE = 'press space; frames 2; release space'
+END = f'frames 200; {SPACE}; frames 60; {SPACE}; until_left'
 
 # Name: the mission and what comes before, then what happens while the pictures are compared
 SEQUENCES = {
@@ -35,6 +44,14 @@ SEQUENCES = {
     'mana reward': ('1; intro', 'reward 6 0; frames 80'),
     'foreign mana': ('16; intro', 'call start_foreign_mana_flight 1 2; frames 60'),
     'mana of the dead': ('16; intro', 'call start_death_mana_flight 1 0; frames 60'),
+    # The time goes on, in steps of a second
+    'statistics': ('8; intro', 'press s; frames 2; release s; frames 90; press s; frames 2; release s; frames 5'),
+    'victory': (f'1; intro; {WINS}', END),
+    'defeat': (f'2; intro; {LOSES}', END),
+    'victory in the campaign': (f'campaign 1; intro; {WINS}', END),
+    'defeat in the campaign': (f'campaign 1; intro; {LOSES}', END),
+    'victory in Armageddon': (f'10; intro; create effect 86 1 -1; turns 200; {WINS}', END),
+    'end of the campaign': (f'campaign 25; intro; {WINS}', END),
 }
 
 
@@ -78,10 +95,24 @@ class Sequence(player.Pair):
         self.o.write(self.scratch, bytes(record))
         self.call('start_reward_flight', self.scratch)
 
+    @property
+    def left(self): return self.o.u8(address('interface_state_3')) == LEFT
+
+    def until_left(self):
+        """The rules ask for another screen. It is among the data that must agree."""
+        for _ in range(20):
+            if self.left:
+                return
+            self.frames(1)
+        self.bad.append('the mission goes on')
+
     def frames(self, count):
         for _ in range(count):
             other = self.tick(self.keys, self.calls)
             self.keys, self.calls = [], []
+            if self.left:  # the original still shows this picture, with the view and the land of the next mission
+                other = [line for line in other if not line.startswith(NEXT_LAND)]
+                self.lists.found = []
             if other:
                 self.bad.append(f'picture {self.ticks}: the rules differ: {other[:3]}')
             if self.lists.found:

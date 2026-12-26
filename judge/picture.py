@@ -11,6 +11,7 @@ The program runs its own main loop in the emulator, with a pretend graphics card
 
     menu [N]              main menu, or menu page N
     mission N             start a mission, 79 is the tutorial. `intro` skips its tour and first boxes
+    campaign N            start it as the star map does, in a new campaign
     size W H              picture size, before `mission`: 640 480 to 1600 1200
     frames N, turns N     let time pass: pictures of 25 ms, or game turns
     until NAME VALUE      let time pass until a value of the game is reached
@@ -68,7 +69,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from unicorn import UC_HOOK_CODE
-from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EIP, UC_X86_REG_ESP, UC_X86_REG_FPCW
+from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EDI, UC_X86_REG_EIP, UC_X86_REG_ESP, UC_X86_REG_FPCW
 
 import host
 from display import VERTEX, Display
@@ -92,6 +93,8 @@ DRAW = 0x522570  # draws one picture of a running mission
 PROGRAM_DATA, PAGE = (0x580000, 0xD0D000), 0x1000
 EVENTS, POINTER = 0xD05940, 0xD0597C  # what those threads fill
 INFO_PANEL_DRAWN = 0x504BB6  # behind the call in draw_open_info_panel
+# In draw_loading_picture: it knows the place of the logo and paints it without a drawing function, and it returns
+LOADING_LOGO, LOADING_SHOWN = 0x522EBF, 0x52316A
 SOFTWARE_DRAWING = 0x5DA078  # drawing into memory instead of Direct3D
 SHIFTS = address('vertex_shift_x'), address('vertex_shift_y')
 TURN = address('game_state') + offset('game_state', 'turn')
@@ -271,7 +274,18 @@ class Picture:
         o.set_u8(address('screen_resolution_index'), modes.index(wanted))
         o.set_u16(address('level_number'), number)
         o.call(FUNCTION['start_tutorial_from_menu' if number == 79 else 'start_single_level'])
-        while o.u8(address('interface_state')) != 2 or o.u8(address('interface_state_3')) != 3:
+        self._enter()
+
+    def campaign(self, number):
+        self.frames(1)
+        self.call('start_campaign')
+        self.frames(3)
+        self.call('start_campaign_level', number)
+        self.call('set_interface_state_2_3', 2)
+        self._enter()
+
+    def _enter(self):
+        while self.o.u8(address('interface_state')) != 2 or self.o.u8(address('interface_state_3')) != 3:
             self.frame()
 
     def intro(self):
@@ -383,18 +397,24 @@ class Picture:
     # Result ------------------------------------------------------------------
     def save(self, path):
         path = Path(path)
-        running = self.o.u8(address('interface_state')) == 2
+        running = self.o.u8(address('interface_state')) == 2 and self.o.u8(address('interface_state_3')) == 3
         if running:
             copy(lambda: self.save_world(path.with_suffix('.world.png')))
         remember = lambda *_: path.with_suffix('.memory').write_bytes(self.memory())
         watch = self.o.cpu.hook_add(UC_HOOK_CODE, remember, begin=DRAW, end=DRAW) if running else remember()
         self.display.recording = True
-        items = self.list.record(self.frame)
+        # The first picture of a screen begins with the loading picture, and soon covers it
+        loads = self.o.u8(address('interface_state_3')) == 1
+        items = self.list.record(self._load if loads else self.frame)
         self.display.recording = False
         if running:
             self.o.cpu.hook_del(watch)
         Image.fromarray(self.display.shown).save(path)
         path.with_suffix('.json').write_text(self.describe(items))
+
+    def _load(self):
+        self.o.cpu.context_restore(self.loop)
+        self.o.run(FRAME, LOADING_SHOWN)
 
     def save_world(self, path):
         """The same picture without the interface, and with every land tile finished."""
@@ -462,13 +482,13 @@ class DrawList:
 
     def record(self, draw):
         """Run `draw` and return what it drew."""
-        cpu, self.items, self.queued, self.whole = self.o.cpu, [], {}, None
+        cpu, self.items, self.queued, self.whole, self.loading = self.o.cpu, [], {}, None, False
         self.layer = 'minimap' if self.o.u8(address('interface_state')) == 2 else 'interface'
         watch = {
             FUNCTION['draw_sky']: lambda *_: setattr(self, 'layer', 'world'),
             FUNCTION['step_reward_flights']: lambda *_: setattr(self, 'layer', 'interface'),
             FUNCTION['draw_info_panel']: lambda *_: setattr(self, 'layer', 'interface'),
-            INFO_PANEL_DRAWN: lambda *_: setattr(self, 'layer', 'world'),
+            INFO_PANEL_DRAWN: lambda *_: setattr(self, 'layer', 'world'), LOADING_LOGO: self._loading,
             FUNCTION['render_text_unicode']: self._text, 0x5279C5: self._end,
             FUNCTION['draw_window_frame']: self._window, 0x4A24BC: self._end,
             FUNCTION['init_sprite_quad']: self._sprite, FUNCTION['submit_sprite_quad']: self._sprite_ready,
@@ -543,6 +563,13 @@ class DrawList:
         surface.name = f'{name} {self.made[name]}'
 
     # What is drawn -----------------------------------------------------------
+    def _loading(self, at, _, stack):
+        """The screen is black, and all of this comes twice, once for each buffer."""
+        self.items.clear()
+        self.layer, self.loading = 'interface', True
+        x, y = struct.unpack_from('<i', stack, 0x14)[0], self.o.cpu.reg_read(UC_X86_REG_EDI)
+        self._add('sprite', x=x, y=y, width=130, height=161, file='loadlog2', picture=0, shape_only=True)['by'] = 'draw_loading_picture'
+
     def _text(self, at, _, stack):
         """The letters come one by one. Those outside a tooltip never come."""
         x, y = self._shifted(*struct.unpack_from('<2i', stack))
@@ -651,7 +678,7 @@ class DrawList:
         elif at == FUNCTION['read_ghost0']:
             more['blend'] = 'mix'
         elif at == 0x52C300:
-            more |= dict(shape_only=True, palette=a & 255)
+            more |= dict(shape_only=True) | (dict(colour=f'#{a & 0xFFFFFF:06x}') if self.loading else dict(palette=a & 255))
         self._put(x, y, width, height, picture, **more)
 
     def _plain_area(self, at, _, stack):
