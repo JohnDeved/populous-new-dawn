@@ -40,6 +40,7 @@ const [SCENERY, LAST_TREE] = [5, 6]
 /** The listener is behind the camera, and hears this far (0048b2c0). */
 const [BEHIND, RANGE] = [4096, 0x9000000]
 const IDS = 2000
+const [X, Y, DEPTH] = [0, 1, 2]
 
 /** Corners of a row of cells, as the camera sees them. */
 class Row {
@@ -71,8 +72,10 @@ export class Look implements Heard {
   private readonly buckets = new Uint16Array(2 * SPAN * SPAN)
   private readonly kinds = new Uint8Array(2 * SPAN * SPAN)
   private count = 0
-  private readonly found = { x: 0, y: 0, depth: 0 }
+  /** Of a point on the screen: x, y and depth. An object would leave a number behind for each point. */
+  private readonly found = new Float64Array(3)
   private readonly view = { x: 0, y: 0, width: 0, height: 0, middle: 0, level: 0 }
+  private readonly listener = { x: 0, y: 0 }
   /** For all cells of a look: where they and their categories lie, the waves now, and the fog. */
   private cells = 0
   private readonly categories: number
@@ -119,6 +122,9 @@ export class Look implements Heard {
     view.height = globals.screen_height_2
     view.middle = globals.screen_width_2_half
     view.level = globals.screen_height_2_half
+    const angle = (tribe.camera_angle * Math.PI) / 1024
+    this.listener.x = view.x - BEHIND * Math.sin(angle)
+    this.listener.y = view.y - BEHIND * Math.cos(angle)
     this.looks++
     this.count = 0
     this.trees = this.shield = false
@@ -163,9 +169,9 @@ export class Look implements Heard {
       const x = (column - HALF) * 256 - ((view.x & 0x1fe) >> 1)
       const cell = this.address(column, row)
       this.locate(x, z, this.height(cell))
-      below.x[column] = found.x
-      below.y[column] = found.y
-      below.depth[column] = found.depth
+      below.x[column] = found[X]
+      below.y[column] = found[Y]
+      below.depth[column] = found[DEPTH]
       const flags = data.getUint32(cell, true)
       below.footprint[column] = flags & FOOTPRINT && !(flags & MARKED) ? 1 : 0
     }
@@ -178,15 +184,16 @@ export class Look implements Heard {
     const depth = (z * matrix[8]! + height * matrix[7]! + x * matrix[6]!) >> 14
     const bend = Math.floor(((across * across + depth * depth) * 4 * curvature) / 2 ** 32)
     const up = ((z * matrix[5]! + height * matrix[4]! + x * matrix[3]!) >> 14) - bend
-    found.depth = depth
+    found[DEPTH] = depth
     if (depth + EYE < 1) {
-      found.x = view.middle - 16 * (view.width >> 1)
-      found.y = 17 * view.level
+      found[X] = view.middle - 16 * (view.width >> 1)
+      found[Y] = 17 * view.level
       return
     }
     const inverse = Math.trunc(2 ** 27 / (depth + EYE))
-    found.x = view.middle + Math.floor((Math.floor((scale * across) / 4096) * inverse) / 65536) / 16
-    found.y = view.level - Math.floor((Math.floor((scale * up) / 4096) * inverse) / 65536) / 16
+    found[X] =
+      view.middle + Math.floor((Math.floor((scale * across) / 4096) * inverse) / 65536) / 16
+    found[Y] = view.level - Math.floor((Math.floor((scale * up) / 4096) * inverse) / 65536) / 16
   }
 
   /** Two triangles and the objects of a cell. */
@@ -287,9 +294,9 @@ export class Look implements Heard {
     const z = short(data.getInt16(place + 2, true) - view.y) >> 1
     const height = data.getInt16(place + 4, true) + data.getInt16(object + at.support_height, true)
     this.locate(x, z, height)
-    if (found.y < 0) return
+    if (found[Y] < 0) return
     const bias = flags3 & OWN_DEPTH ? data.getInt8(object + at.morph) << 4 : PERSON_DEPTH
-    const bucket = Math.min(Math.max((found.depth + NEAR + bias) >> 4, 0), LAST_BUCKET)
+    const bucket = Math.min(Math.max((found[DEPTH] + NEAR + bias) >> 4, 0), LAST_BUCKET)
     let i = 0
     while (i < weak.length && weakBuckets[i]! > bucket) i++
     weak.splice(i, 0, id)
@@ -298,12 +305,10 @@ export class Look implements Heard {
 
   /** Can the listener hear it? */
   private near(object: number): boolean {
-    const { game, at } = this
-    const { data } = game.rules
-    const { camera_x, camera_y, camera_angle } = game.player
-    const angle = (camera_angle * Math.PI) / 1024
-    const x = camera_x - BEHIND * Math.sin(angle) - data.getUint16(object + at.x, true)
-    const y = camera_y - BEHIND * Math.cos(angle) - data.getUint16(object + at.y, true)
+    const { at, listener } = this
+    const { data } = this.game.rules
+    const x = listener.x - data.getUint16(object + at.x, true)
+    const y = listener.y - data.getUint16(object + at.y, true)
     return short(x) ** 2 + short(y) ** 2 <= RANGE
   }
 
