@@ -5,6 +5,20 @@ body {
   overflow: hidden;
   background: #000;
   color: #ddd;
+  /* Fingers belong to the game: no scrolling, no zoom, no marked text, no menu */
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Safari types nothing into them otherwise */
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 canvas,
