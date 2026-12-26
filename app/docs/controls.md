@@ -470,7 +470,7 @@ Everything ends in the clicks, keys and movements of chapters 2 to 6, so the rul
 | Add | Ctrl: add people, plan one more order, keep the tool | something is in hand, or people are selected |
 | Guard | Ctrl + Alt | people are selected |
 
-Add and Guard count for the next tap. Held by another finger they count for as long as that stays.
+Add and Guard count for the next tap, and Turn works in between. Held by another finger they count for as long as that stays.
 
 - **On the control panel, in menus and on pages** a button counts when the finger comes up, unlike with the mouse. So a finger that has hit the wrong one slides to the right one, which lights up. Sliders, the arrows and the handle of a page follow the finger at once, and the text of the encyclopaedia moves with a finger on it.
 - **All people of a kind:** rest on their button. That is Shift with a click. After Add a tap takes five.
@@ -479,6 +479,8 @@ Add and Guard count for the next tap. Held by another finger they count for as l
 - **Zoom** goes smoothly from near over normal to high with the original's own blend for flights (0041c700). Twice the way between the fingers is one view. Let go it goes on to the nearest view in 8 ticks. Together beyond the high view opens the world view, apart closes it.
 - **World view:** one finger is the left mouse button.
 - **Without a finger there is no pointer:** nothing blinks, no edge scrolls, no arrow shows. In menus the last row stays lit.
+- **When a script, a message box or the menu takes the camera,** the fingers let the land go, as with a held mouse button. Until they are up they do nothing more. A pinch still ends in one of the views.
+- **Three fingers tap:** only the performance display.
 - **Typing:** names of saved games open the keyboard of the device. A first touch may need a second one on an iPhone, because Safari shows it only in the moment of a touch.
 - **The page** never scrolls, zooms, marks text or opens a menu. `manifest.webmanifest` lets it stand on the home screen, without the bars of the browser.
 - **Mouse and pen** go on working at any time. The device used last decides whether the buttons show and how large the panel is.
@@ -488,8 +490,9 @@ Add and Guard count for the next tap. Held by another finger they count for as l
 The original needs 480 rows. On a phone with the bars of its browser that is half a CSS pixel for each, and a spell button is 16 wide. The world stays like this, because it shows what the original shows. **What a mission has over the world is larger** (`Screen.zoom`, `app/screen.ts`): control panel, message tabs and box, tooltips, info panels, lines of text. They get a screen of their own with fewer units and are laid out as always.
 
 - A unit of the panel is 1 CSS pixel, or as much as fits.
-- **If the whole panel would be smaller than 0.7,** its lower part, with spells, buildings and followers, stands beside the upper one. Then it needs 277 rows instead of 480. Nothing scrolls, so every button is always one tap away, and the picture is the original's in two pieces. A wide, low window has the room.
-- The message box takes the same size if it fits, else less. Menus, star map, statistics and encyclopaedia need all 480 rows and stay as large as the window allows.
+- **If the whole panel would be smaller than 0.7,** its lower part, with spells, buildings and followers, stands beside the upper one, as long as both take no more than a third of the window. Then it needs 277 rows instead of 480. Nothing scrolls, so every button is always one tap away, and the picture is the original's in two pieces. A wide, low window has the room.
+- The message box takes the same size if it fits, else less. Star map, statistics and encyclopaedia need all 480 rows and stay as large as the window allows.
+- **A page of the menus,** before a game and over it, is as large as the panel if a unit of it would be smaller than 0.7 (`pageOf`). It is higher than the window then and moves under the finger; two arrows at the right edge show that there is more and move it too. A row is 30 CSS pixels high instead of 15. A new page begins at its top, the menu over a game in its middle, where its rows are.
 - **Notch and round corners:** the land goes on below them, the panel and the buttons keep away.
 
 | Window | Unit of the world | Unit of the panel | Columns | Panel takes |

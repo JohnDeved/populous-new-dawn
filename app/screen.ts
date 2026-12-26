@@ -11,6 +11,8 @@ const LOWER = 203
  * wide. In a window too low for this many, the lower part of the panel stands beside the upper one.
  */
 const [FINGER, LOW] = [1, 0.7]
+/** Part of the window that a panel in two pieces may take. */
+const WIDEST = 1 / 3
 
 const NO_EDGES: Edges = { left: 0, top: 0, right: 0, bottom: 0 }
 
@@ -37,13 +39,16 @@ export function screenOf(window: Window, { wanted = Infinity, panel = PANEL } = 
   const [width, height] = [Math.round(window.width * ratio), Math.round(window.height * ratio)]
   const scale = Math.min(width / WIDTH, height / HEIGHT, wanted)
   const screen = { width: width / scale, height: height / scale, scale, ratio, panel, fingers }
-  if (!fingers) return { ...screen, zoom: 1, fold: 0, edges: NO_EDGES }
+  if (!fingers) return { ...screen, zoom: 1, fold: 0, edges: NO_EDGES, above: 0, below: 0 }
 
   const unit = scale / ratio
   const free = (window.height - edges.top - edges.bottom) / unit
   const large = Math.max(FINGER / unit, 1)
   let [zoom, fold] = [Math.min(large, free / HEIGHT), 0]
-  if (panel && zoom * unit < LOW) [zoom, fold] = [Math.min(large, free / (HEIGHT - LOWER)), LOWER]
+  if (panel && zoom * unit < LOW) {
+    const room = Math.min(free / (HEIGHT - LOWER), (screen.width * WIDEST) / (2 * panel))
+    if (room > zoom) [zoom, fold] = [Math.min(large, room), LOWER]
+  }
   const inUnits = (edge: number) => Math.ceil(edge / unit / zoom)
   const around = {
     left: inUnits(edges.left),
@@ -58,6 +63,8 @@ export function screenOf(window: Window, { wanted = Infinity, panel = PANEL } = 
     zoom,
     fold,
     edges: around,
+    above: 0,
+    below: 0,
   }
 }
 
@@ -75,22 +82,45 @@ export function enlarged(screen: Screen, zoom = screen.zoom): Screen {
   }
 }
 
+/**
+ * The window for a page of the menus. If a finger is too large for its rows, the page is larger than
+ * the window and moves under the finger. `above`: so many of its units are above the window.
+ */
+export function pageOf(screen: Screen, above = 0): Screen {
+  const { scale, ratio, fingers, width } = screen
+  const unit = scale / ratio
+  if (!fingers || unit >= LOW) return screen
+  const page = enlarged(screen, Math.min(FINGER / unit, width / WIDTH))
+  const more = HEIGHT - page.height
+  if (more < 1) return page
+  const hidden = Math.round(Math.min(Math.max(above, 0), more))
+  return { ...page, height: HEIGHT, above: hidden, below: Math.ceil(more) - hidden }
+}
+
+/** Where the upper left corner of a page of 640 x 480 is: it stands in the middle. */
+export const cornerOf = ({ width, height, above }: Screen) => ({
+  left: Math.floor((width - WIDTH) / 2),
+  top: Math.floor((height - HEIGHT) / 2) - above,
+})
+
 /** What a notch, round corners and the bars of the system cover, in CSS pixels. */
 export function readEdges(): () => Edges {
   const probe = document.createElement('div')
+  // The right side counts twice, so its size also changes if left and right change places
   probe.style.cssText = `position: fixed; visibility: hidden; pointer-events: none; padding:
-    env(safe-area-inset-top, 0) env(safe-area-inset-right, 0)
-    env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0)`
+    env(safe-area-inset-top, 0px) calc(2 * env(safe-area-inset-right, 0px))
+    calc(2 * env(safe-area-inset-bottom, 0px)) env(safe-area-inset-left, 0px)`
   document.body.append(probe)
-  let edges: Edges | undefined
-  // They change with the direction of the device
-  addEventListener('resize', () => (edges = undefined))
-  return () => {
-    if (edges) return edges
+  let edges = NO_EDGES
+  const read = () => {
     const { paddingLeft, paddingTop, paddingRight, paddingBottom } = getComputedStyle(probe)
-    const [left, top, right, bottom] = [paddingLeft, paddingTop, paddingRight, paddingBottom].map(
-      parseFloat
-    ) as [number, number, number, number]
-    return (edges = { left, top, right, bottom })
+    edges = {
+      left: parseFloat(paddingLeft),
+      top: parseFloat(paddingTop),
+      right: parseFloat(paddingRight) / 2,
+      bottom: parseFloat(paddingBottom) / 2,
+    }
   }
+  new ResizeObserver(read).observe(probe, { box: 'border-box' })
+  return () => edges
 }

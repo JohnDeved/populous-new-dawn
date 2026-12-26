@@ -1,11 +1,11 @@
 /** For elements that are larger than the world, on small windows: see `screenOf` in app/screen.ts. */
 import type { Game } from '../../game/game.ts'
-import type { Card, Screen } from '../parts.ts'
-import { enlarged, PANEL } from '../screen.ts'
+import type { Card, Moment, Screen } from '../parts.ts'
+import { enlarged, pageOf, PANEL } from '../screen.ts'
 import type { View } from './element.tsx'
 import { screenOfBox } from './messages/box.ts'
 
-/** On a large window all three are the same. */
+/** On a large window all four are the same. */
 export interface Screens {
   /** For what covers the whole window, and what belongs to the world. The panel is the original's. */
   plain: Screen
@@ -13,13 +13,18 @@ export interface Screens {
   large: Screen
   /** For the message box, which may have less room. */
   box: Screen
+  /** For the menus, see `pageOf`. */
+  page: Screen
 }
 
-export function screensOf(game: Game, screen: Screen): Screens {
-  if (screen.zoom === 1 && screen.panel <= PANEL)
-    return { plain: screen, large: screen, box: screen }
+/** `above`: a page is open, and so many of its rows are above the window. */
+export function screensOf(game: Game, screen: Screen, above?: number): Screens {
+  const page = above === undefined ? screen : pageOf(screen, above)
+  if (page === screen && screen.zoom === 1 && screen.panel <= PANEL)
+    return { plain: screen, large: screen, box: screen, page }
   const plain = { ...screen, panel: Math.min(screen.panel, PANEL) }
-  return { plain, large: enlarged(screen), box: screenOfBox(game, screen) }
+  const large = { ...enlarged(screen), above: page.above, below: page.below }
+  return { plain, large, box: screenOfBox(game, screen), page }
 }
 
 /** A place of the window on one of its screens. */
@@ -28,37 +33,48 @@ export function placeOn({ plain }: Screens, on: Screen, x: number, y: number) {
   return { x: x * less, y: y * less }
 }
 
-/** The same picture in the units of another screen. */
-export function viewOn(view: View, screen: Screen): View {
-  const zoom = screen.scale / view.screen.scale
-  if (zoom === 1) return view
-  const { pointer, drag, project, drawOver } = view
-  const less = (point: View['pointer']) => point && { x: point.x / zoom, y: point.y / zoom }
-  return {
-    ...view,
-    screen,
-    pointer: less(pointer),
-    drag: less(drag),
-    project(...given) {
-      const found = project(...given)
-      if (!found) return undefined
-      found.x /= zoom
-      found.y /= zoom
-      return found
-    },
-    drawOver: (target, draw) =>
-      drawOver(target, (card, moment) => draw(new LargeCard(card, zoom), moment)),
+/** The same picture in the units of another screen. One serves all pictures. */
+export class ScreenView implements View {
+  game!: Game
+  screen!: Screen
+  moment!: Moment
+  pointer: View['pointer']
+  drag: View['drag']
+  private view!: View
+  private zoom = 1
+  private readonly card = new LargeCard()
+
+  of(view: View, screen: Screen): View {
+    const zoom = screen.scale / view.screen.scale
+    if (zoom === 1) return view
+    const { game, moment, pointer, drag } = view
+    Object.assign(this, { view, screen, zoom, game, moment })
+    this.pointer = pointer && { x: pointer.x / zoom, y: pointer.y / zoom }
+    this.drag = drag && { x: drag.x / zoom, y: drag.y / zoom }
+    return this
   }
+
+  readonly project: View['project'] = (x, y, height, given) => {
+    const found = this.view.project(x, y, height, given)
+    if (!found) return undefined
+    found.x /= this.zoom
+    found.y /= this.zoom
+    return found
+  }
+
+  readonly drawOver: View['drawOver'] = (target, draw) =>
+    this.view.drawOver(target, (card, moment) => draw(this.card.on(card, this.zoom), moment))
 }
 
 class LargeCard implements Card {
-  private readonly card: Card
-  private readonly zoom: number
+  private card!: Card
+  private zoom = 1
   private readonly corners = new Float64Array(12)
 
-  constructor(card: Card, zoom: number) {
+  on(card: Card, zoom: number): Card {
     this.card = card
     this.zoom = zoom
+    return this
   }
 
   picture(...given: Parameters<Card['picture']>): void {

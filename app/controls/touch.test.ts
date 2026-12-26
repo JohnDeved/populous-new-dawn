@@ -9,8 +9,11 @@ import { pretendPage } from './pretend.ts'
 
 const [LEFT, RIGHT] = [0, 2]
 const [HUT_IN_HAND, SPELL_IN_HAND, HELD] = [7, 13, 1000]
-const [CTRL, ALT, SPACE] = ['1d', '38', '39']
+const [CTRL, ALT, SPACE, ESC] = ['1d', '38', '39', '1']
+const LOCKED = 0x10000000
 const PANEL = 100
+/** Buttons for fingers from top to bottom, 100 units each. */
+const BUTTONS = ['touch.add', 'touch.turn', 'touch.guard', 'touch.menu']
 /** A finger rests for longer than this. */
 const LONG = 400
 /** Somebody stands there. Fingers find him from around. */
@@ -26,7 +29,8 @@ interface Heard {
 function pretend(context: TestContext) {
   const { timers } = context.mock
   timers.enable({ apis: ['setTimeout'] })
-  const page = pretendPage()
+  const browser = pretendPage()
+  const page = { larger: false, above: 0 }
   const globals = {
     interface_state: 2,
     level_flags_1: 0,
@@ -73,13 +77,17 @@ function pretend(context: TestContext) {
   const pulls: number[][] = []
   const interfaces = {
     at: (x: number, y: number) =>
-      x < PANEL ? 'panel.buildings' : x > 600 ? (y < 100 ? 'touch.add' : 'touch.guard') : undefined,
+      x < PANEL ? 'panel.buildings' : x > 600 ? BUTTONS[Math.floor(y / 100)] : undefined,
     // One button, in the middle of the panel
     near: (x: number, y: number, room: number) =>
       Math.hypot(x - 50, y - 300) < 16 + room ? { x: 50, y: 300 } : undefined,
     inPanel: () => undefined,
     under: () => ({}),
     touch() {},
+    movePage(way: number) {
+      if (page.larger) page.above += way
+      return page.larger
+    },
   }
   const picture = {
     // The land lies flat, and a unit of the map is one of the screen
@@ -107,7 +115,7 @@ function pretend(context: TestContext) {
 
   let time = 1000
   const finger = (name: string, id: number, x: number, y: number) =>
-    page.fire(`pointer${name}`, {
+    browser.fire(`pointer${name}`, {
       pointerType: 'touch',
       pointerId: id,
       clientX: x,
@@ -119,17 +127,22 @@ function pretend(context: TestContext) {
     player,
     controls,
     pulls,
+    page,
     down: (x: number, y: number, id = 1) => finger('down', id, x, y),
     move: (x: number, y: number, id = 1) => finger('move', id, x, y),
     up: (x: number, y: number, id = 1) => finger('up', id, x, y),
+    blur() {
+      browser.fire('blur')
+      browser.fire('focus')
+    },
     lost: (id = 1) => finger('cancel', id, 0, 0),
     wait(milliseconds: number) {
       time += milliseconds
       timers.tick(milliseconds)
     },
     mouse(name: 'down' | 'up' | 'move', x: number, y: number, which = LEFT) {
-      page.fire('pointermove', { pointerType: 'mouse', clientX: x, clientY: y })
-      if (name !== 'move') page.fire(`mouse${name}`, { button: which })
+      browser.fire('pointermove', { pointerType: 'mouse', clientX: x, clientY: y })
+      if (name !== 'move') browser.fire(`mouse${name}`, { button: which })
     },
     /** Everything that the rules hear, tick by tick. */
     listen(ticks = 8) {
@@ -323,4 +336,79 @@ test('what the system takes away does nothing, and mouse and fingers take turns'
   mouse('down', 300, 300)
   assert.equal(controls.fingers, false)
   assert.deepEqual(listen(), [{ what: 'f0 down', at: '300 300' }])
+})
+
+test('the land is let go once a script or the menu takes the camera', context => {
+  const { globals, down, move, up, listen, pulls } = pretend(context)
+  down(400, 250)
+  move(440, 280)
+  listen(1)
+  const before = pulls.length
+  globals.level_flags_1 = LOCKED
+  move(500, 300)
+  assert.deepEqual(words(listen()), ['action 9a'])
+  // Nor does the same finger go on afterwards
+  globals.level_flags_1 = 0
+  move(520, 300)
+  up(520, 300)
+  assert.deepEqual(listen(), [])
+  assert.equal(pulls.length, before)
+})
+
+type Pretended = ReturnType<typeof pretend>
+const INTERRUPTS: [string, (all: Pretended) => void][] = [
+  ['the input is locked', ({ globals }) => (globals.level_flags_1 = LOCKED)],
+  ['another window comes to the front', ({ blur }) => blur()],
+]
+for (const [what, interrupt] of INTERRUPTS)
+  test(`a pinch ends in one of the views, also if ${what}`, context => {
+    const all = pretend(context)
+    const { down, move, up, listen } = all
+    down(300, 250)
+    down(400, 250, 2)
+    // Beyond the first step, but not half way to the next view
+    move(410, 250, 2)
+    listen(1)
+    move(430, 250, 2)
+    assert.match(words(listen(1)).join(), /zoom -/)
+    interrupt(all)
+    listen(1)
+    up(300, 250)
+    up(430, 250, 2)
+    assert.equal(words(listen(12)).at(-1), 'view 0')
+  })
+
+test('a building is turned and the menu opens while Ctrl waits', context => {
+  const { globals, down, up, listen } = pretend(context)
+  globals.pointer_tool = HUT_IN_HAND
+  const tap = (y: number) => {
+    down(620, y, 3)
+    up(620, y, 3)
+    return words(listen())
+  }
+  assert.deepEqual(tap(50), [`${CTRL} down`])
+  assert.deepEqual(tap(150), [`${CTRL} up`, `${SPACE} down`, `${SPACE} up`, `${CTRL} down`])
+  assert.deepEqual(tap(350), [`${CTRL} up`, `${ESC} down`, `${ESC} up`])
+})
+
+test('three fingers that tap let nobody go', context => {
+  const { down, up, listen } = pretend(context)
+  for (const id of [1, 2, 3]) down(300 + 40 * id, 250, id)
+  for (const id of [1, 2, 3]) up(300 + 40 * id, 250, id)
+  assert.ok(words(listen()).every(what => what.startsWith('action')))
+})
+
+test('a page that is larger than the window moves under the finger, and a tap takes a row', context => {
+  const { globals, page, down, move, up, listen } = pretend(context)
+  globals.level_flags_1 = 0x80000000
+  page.larger = true
+  down(300, 250)
+  move(300, 220)
+  move(300, 200)
+  up(300, 200)
+  assert.equal(page.above, 50)
+  assert.deepEqual(listen(), [])
+  down(300, 250)
+  up(300, 250)
+  assert.deepEqual(words(listen()), ['f0 down', 'f0 up'])
 })

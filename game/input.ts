@@ -56,7 +56,7 @@ const ROW = 8
 /** Bit of `render_state_flags`: there is ground under the pointer. */
 const GROUND = 4
 /** Bit of `level_flags_1`: the rules take no input, for example while a flight or a box shows. */
-const LOCKED = 0x10000000
+export const LOCKED = 0x10000000
 /** `message_box_state`: the box is open. */
 const BOX_OPEN = 2
 /** Kinds of rows. The others only show something. */

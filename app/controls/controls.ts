@@ -1,5 +1,5 @@
 import type { Game, Pointed } from '../../game/game.ts'
-import { MENU_OPEN, MOUSE } from '../../game/input.ts'
+import { LOCKED, MENU_OPEN, MOUSE } from '../../game/input.ts'
 import type { Controls, Interface, Moment, Picture } from '../parts.ts'
 import type { CameraMan } from './camera.ts'
 import { BACK, type Drag, FORWARD, LEFT, merge, NO_DRAG, RIGHT } from './hands.ts'
@@ -7,8 +7,6 @@ import { FIND, Keys } from './keys.ts'
 import { isOnPage } from './page.ts'
 import { createTouch } from './touch.ts'
 
-/** Bit of `level_flags_1`: a script, the camera or a message box holds the input. */
-const INPUT_LOCKED = 0x10000000
 /** `draw_mode` in the world view. */
 const GLOBE = 2
 /** Window of the encyclopaedia. */
@@ -112,7 +110,7 @@ export function createControls(
     shift.y += y - told.y
   })
 
-  const locked = () => Boolean(globals.level_flags_1 & (INPUT_LOCKED | MENU_OPEN))
+  const locked = () => Boolean(globals.level_flags_1 & (LOCKED | MENU_OPEN))
 
   /** The outermost pixels scroll in fullscreen. In a window they are too hard to hit. */
   function edges(): number {
@@ -161,8 +159,8 @@ export function createControls(
     waiting.push({ code, down, state: [held, held, 1 - held], act: () => game.key(code, down) })
   }
   /** What the original has no key for, so it does not look whether the input is locked. */
-  function pushExtra(act: () => void) {
-    waiting.push({ act: () => locked() || act() })
+  function pushExtra(act: () => void, always = false) {
+    waiting.push({ act: () => (!always && locked()) || act() })
   }
 
   /** A click happens where the pointer was, on the picture that the player saw. */
@@ -223,6 +221,9 @@ export function createControls(
     key: pushKey,
     get types() {
       return keys.types
+    },
+    get locked() {
+      return locked()
     },
     extra: pushExtra,
   })
@@ -414,7 +415,7 @@ export function createControls(
 
     mission() {
       keys.mission()
-      touch.forget()
+      touch.mission()
       camera.mission()
       buttons.clear()
       pressed = undefined

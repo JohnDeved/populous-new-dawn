@@ -23,9 +23,16 @@ export class Typing {
   private field: HTMLInputElement | undefined
   private known = FILLED
 
-  /** Call it in the moment of a touch, or the browser may refuse. */
-  show(wanted: boolean): void {
-    if (wanted === Boolean(this.field)) return
+  /**
+   * `touched`: this is the moment of a touch, else the browser may refuse. The player may have put
+   * the keyboard away, and only a new focus brings it back.
+   */
+  show(wanted: boolean, touched = false): void {
+    if (wanted === Boolean(this.field)) {
+      if (touched) this.field?.blur()
+      if (touched) this.field?.focus()
+      return
+    }
     this.field?.remove()
     this.field = undefined
     if (!wanted) return
@@ -33,7 +40,8 @@ export class Typing {
     Object.assign(field, { autocomplete: 'off', autocapitalize: 'off', spellcheck: false })
     field.setAttribute('autocorrect', 'off')
     // Smaller letters would make some browsers zoom in
-    field.style.cssText = 'position: fixed; inset: 0 auto auto 0; opacity: 0; font-size: 16px'
+    field.style.cssText = `position: fixed; inset: 0 auto auto 0; opacity: 0; font-size: 16px;
+      pointer-events: none`
     field.addEventListener('input', () => this.hear(field.value))
     field.addEventListener('keydown', ({ key }) => {
       if (key === 'Enter' || key === 'Escape') press(key)

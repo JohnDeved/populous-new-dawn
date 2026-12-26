@@ -21,6 +21,7 @@ The page records too: with `?mission=1&record` in the address it has a button th
 | `boot.ts` | What the program does before the main menu |
 | `image.ts` | Reads and writes copies of the memory |
 | `input.ts` | Pointer, keys and mouse buttons for the rules |
+| `situation.ts` | What the rules show now: the world, a page over it, what is in hand |
 | `hooks.ts` | What a mod can do with a function of the game |
 | `events.ts` | Everything the rules ask the outside to show or play |
 | `library.ts` | Files, texts and memory for the rules |

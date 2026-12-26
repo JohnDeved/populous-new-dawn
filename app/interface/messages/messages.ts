@@ -71,7 +71,7 @@ export function placeInRules(
   if (!inMission(game) || turnsGlobe(game)) return {}
   // The controls centre the globe there and squeeze the land. What is on an element stays
   const theirs = { ...screen, width: WIDTH, height: HEIGHT }
-  const original = { plain: theirs, large: theirs, box: theirs }
+  const original = { plain: theirs, large: theirs, box: theirs, page: theirs }
   const there =
     game.globals.draw_mode === GLOBE
       ? { x: x - (screen.width - WIDTH) / 2, y: y - (screen.height - HEIGHT) / 2 }
