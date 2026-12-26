@@ -159,6 +159,8 @@ export function coveredPart({ width, height, pixels }: Picture) {
 
 /** Side of the largest texture for a picture. */
 const LARGEST = 64
+/** In the file a longer row of pixels is several runs. */
+const LONGEST_RUN = 127
 
 /**
  * The original halves a picture until its covered part fits into a texture (004608a0, 00476a30),
@@ -178,8 +180,9 @@ function coarse(picture: Picture): Picture {
     const to = Math.floor((y - top) / step) * across
     for (let x = left, run = 0; x < right; x++) {
       const value = pixels[y * width + x]!
-      if (value === HOLE) run = 0
-      else if (run++ % step === 0) small[to + Math.floor((x - left) / step)] = value
+      if (value === HOLE || run === LONGEST_RUN) run = 0
+      if (value === HOLE) continue
+      if (run++ % step === 0) small[to + Math.floor((x - left) / step)] = value
     }
   }
   const large = new Int16Array(pixels.length).fill(HOLE)
