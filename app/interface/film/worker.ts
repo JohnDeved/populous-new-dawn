@@ -112,7 +112,8 @@ async function read() {
   tell({ pictures: number })
 }
 
-const fail = (error: unknown) => tell({ problem: String(error) })
+const fail = (error: unknown) =>
+  tell({ problem: error instanceof Error ? error.message : String(error) })
 
 addEventListener('message', ({ data }: MessageEvent<Order>) => {
   if ('files' in data) {
