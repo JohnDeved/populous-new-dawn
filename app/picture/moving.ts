@@ -30,7 +30,7 @@ export class Moving {
     const { things } = stage
     const id = data.getUint16(object + at.id, true)
     this.still = !things.dx[id] && !things.dy[id]
-    if (this.still) return
+    // Also for what stands still: the memory may be a turn ahead of what is shown
     things.locate(id, turnPart, false)
     const x = way(things.shownX - this.x)
     const y = way(things.shownY - this.y)

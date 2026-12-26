@@ -72,7 +72,7 @@ The picture **only reads** the state. It never writes to it. Two kinds of drawin
 | `globe-mesh.ts`, `whole-map.ts` | the original's triangles of the globe and pixels of the round map, for exact pictures | 190 |
 | `marks.ts` | everything that lies on the globe | 690 |
 | `map.ts`, `dots.ts` | round map and its dots | 310 |
-| `flat.ts`, `moving.ts` | lists of flat shapes and pictures; places between two turns on both maps | 330 |
+| `flat.ts`, `moving.ts` | lists of flat shapes and pictures; places between two turns on both maps | 380 |
 | `picture.ts`, `stage.ts` | renderer, passes, size, lost card, what mods use | 350 |
 
 About 3,500 lines.
@@ -299,7 +299,7 @@ colour = texture * min(v, 255) / 255 + white * min(255, (v - 352)² / 200) / 255
 All 3,594 vertices of a globe picture had exactly these values [T]. We calculate it per pixel, which is smoother. While the globe opens, land lies beyond the round light. There the change to dark is spread as wide as the original's triangles, and the bright edge fades.
 
 - **Land:** `small.ts` paints all cells with 8 x 8 texels into one picture of 1024 x 1024, 25 to 60 ms for a whole map on this busy machine, once per mission. Later it paints only changed cells.
-- **Stars, marks, dots of the small map** go into lists of flat shapes (`flat.ts`), one draw each. Marks and pictures keep their size in units, and move smoothly between two turns. The original shows people where they were at the last turn.
+- **Stars, marks, dots of the small map** go into lists of flat shapes (`flat.ts`), one draw each. Marks and pictures keep their size in units, and move smoothly between two turns. The original shows people where they were at the last turn. The memory may already be a turn ahead of the picture, so also the place of somebody who stands comes from `things`.
 - **Wide screens:** the globe keeps its radius of 192 units, and there are more stars, as many per area. When it lies flat, the disc is cut off after 40 cells in the original. Ours grows with the window as it opens, up to 63 cells, so no black corners show before the ground view takes over.
 - **Sharp marks:** while the globe rests, what stands still lies on whole pixels of the display. What moves is blended, and so are all marks while the globe moves.
 - **Exact pictures** draw the original's triangles (`globe-mesh.ts`), with corners on whole pixels. Without that the noise of the land gives an average difference of 4 to 6.
@@ -532,10 +532,10 @@ The address needs `&part=`: how far the original was on the way to its last turn
 
 **World view and round map** [T]:
 
-- `node judge/globe.ts`: in 17 scenes of the world view every picture, tint, ring and mark has the same place, size, opacity and order as in the original's list, and so have all stars. Each square of land is cut into as many triangles in the same place. The scenes show the globe round, half open and flat on both ways, fog, a fight, Swarm, Firestorm, Angel of Death, Invisibility, a plan, a range, Towers, and missions with many buildings and people. The small tiles of the land are equal to the last texel, but for 2 cells in mission 10 and 18, where the original's are older than its land. Painted again they are equal.
+- `node judge/globe.ts`: in 18 scenes of the world view every picture, tint, ring and mark has the same place, size, opacity and order as in the original's list, and so have all stars. Each square of land is cut into as many triangles in the same place. The scenes show the globe round, half open and flat on both ways, fog, a fight, Swarm, Firestorm, Angel of Death, Invisibility, a plan, a range, Towers, and missions with many buildings and people. The small tiles of the land are equal to the last texel, but for 2 cells in mission 10 and 18, where the original's are older than its land. Painted again they are equal.
 - `node judge/map.ts`: the round map before it is turned is equal in every pixel in all 208 scenes that have one.
-- `node judge/look.ts`: the round globe differs by 0.0 to 0.3 on average, with 0.01 to 0.25 % of the pixels off by more than 32, on WebGPU and WebGL2 alike; on its way from or to the flat map by 0.6 to 1.1, with 0.02 to 0.16 %. What is left are single pixels at the edges of triangles, and pictures at the edge of the globe, which are not in their own size. The round map, now with the control panel over it: at most 0.02, with 0.04 %. While the globe moves, the original's map is one picture behind it; then it is not compared.
-- `judge/globe.test.ts`: at 60 and 144 pictures per second a thrown globe and one that opens are within 0.6 units of the same way at 1,000 pictures per second.
+- `node judge/look.ts`: the round globe differs by 0.02 to 0.15 on average, with 0 to 0.07 % of the pixels off by more than 32, on WebGPU and WebGL2 alike; on its way from or to the flat map by 0.6 to 1.1, also with at most 0.07 %. What is left are single pixels at the edges of triangles. The round map, now with the control panel over it: at most 0.02, with 0.04 %. While the globe moves, the original's map is one picture behind it; then it is not compared.
+- `judge/globe.test.ts`: at 60 and 144 pictures per second a thrown globe and one that opens are within 0.6 units of the same way at 1,000 pictures per second. `judge/moving.test.ts`: between two turns people on both maps go only their share of the way, also when they start to walk.
 
 The trial's numbers for the starts of missions 1, 5, 10 and 22:
 
