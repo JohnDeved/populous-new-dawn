@@ -204,7 +204,8 @@ export class Input {
   }
 
   key(code: number, down: boolean, typed = ''): void {
-    this.letter = typed.length === 1 ? typed.charCodeAt(0) : 0
+    // The fonts end there
+    this.letter = typed.length === 1 && typed <= 'ÿ' ? typed.charCodeAt(0) : 0
     this.give(0, code, Number(down))
   }
 

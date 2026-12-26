@@ -9429,3 +9429,4 @@ void place_wild_people(T_object *object);
 void place_in_tornado(T_object *object,short *param_2,int param_3);
 void place_arena_shamans(T_object *param_1);
 void place_new_vehicle(T_object *param_1);
+void list_services(T_menu_list *list);
