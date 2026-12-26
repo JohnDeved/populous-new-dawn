@@ -33,6 +33,7 @@ export async function begin(
   from: Pick<Recording, 'mission' | 'start' | 'land'> & Partial<Recording>
 ) {
   const { mission, start, campaign, milliseconds = 0, frames = 0, random, options, land } = from
+  const { originalKeys = false } = from
   const game = new Game(program, {
     readFile: files.read,
     complain(error) {
@@ -40,8 +41,10 @@ export async function begin(
     },
   })
   // The page has rows and a menu of its own there
-  createOptions(game, { smooth: true }, { originalKeys: false })
-  ownKeys(game, new Keys(game))
+  const keys = new Keys(game)
+  keys.originalKeys = originalKeys
+  createOptions(game, { smooth: true }, keys)
+  ownKeys(game, keys)
   await files.load('core', `mission ${mission}`)
   game.boot()
   game.milliseconds = milliseconds

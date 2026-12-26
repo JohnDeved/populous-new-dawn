@@ -1,6 +1,6 @@
 import type { Game } from '../../game/game.ts'
 import { GAME_OPTIONS } from '../../game/input.ts'
-import type { Part } from '../parts.ts'
+import type { Controls, Part } from '../parts.ts'
 import {
   checksum,
   drawsLand,
@@ -26,6 +26,7 @@ const CAMPAIGN_SIZE = 5016
 export class Recorder {
   private readonly game: Game
   private readonly land: boolean
+  private readonly keys: Pick<Controls, 'originalKeys'>
   private recording: Recording | undefined
   /** Another mission has begun. */
   private over = false
@@ -41,8 +42,13 @@ export class Recorder {
   private busy = false
 
   /** `land`: what drawing the land changes is a part of the game, see `Recording`. */
-  constructor(game: Game, land = drawsLand(game)) {
+  constructor(
+    game: Game,
+    land = drawsLand(game),
+    keys: Pick<Controls, 'originalKeys'> = { originalKeys: false }
+  ) {
     this.game = game
+    this.keys = keys
     this.land = land
     const { rules } = game
     const { point, key, mouse, pressButton, order, action, tick, restore } = game
@@ -125,6 +131,7 @@ export class Recorder {
       frames: globals.frame_counter,
       milliseconds: game.milliseconds,
       options: globals.level_flags & GAME_OPTIONS,
+      originalKeys: this.keys.originalKeys,
       land: this.land,
       ticks: 0,
       turns: [],
@@ -230,8 +237,8 @@ export class Recorder {
 const short = (way: number) => (way << 16) >> 16
 
 /** `?record` in the address: a button that saves the first game since the page was loaded. */
-export function createRecorder(game: Game): Part {
-  const recorder = new Recorder(game)
+export function createRecorder(game: Game, controls: Controls): Part {
+  const recorder = new Recorder(game, undefined, controls)
   const button = document.createElement('button')
   button.textContent = 'Save recording'
   button.style.cssText = 'position: fixed; bottom: 0; right: 0; opacity: 0.6'
