@@ -64,6 +64,10 @@ const EDGE = 6
 /** Letters that fit into the original's buffers. */
 const ROOM = 256
 const CARET = '_'
+/** From the start of an entry to what stands behind a tab in it: the key on our page of keys. */
+const COLUMN = 300
+/** The slider over a game. The one before a game is as large, but only there in memory. */
+const SLIDER_FILE = 'igmslidr'
 /** Characters where a line can end. That character is lost. */
 const ENDS = ' -,.:;'
 /** Largest width and height of the letters of a font. */
@@ -205,7 +209,7 @@ export function* partsOf(game: Game, number: number, fontOf: FontOf): Generator<
       yield { kind: 'text', row, text, font: fontOf(size!, state), state, ...box }
     } else if (kind === SLIDER) {
       const item = game.view('menu_item', at)
-      const [bar, knob] = [pictureOf('feslider', 0), pictureOf('feslider', 1)]
+      const [bar, knob] = [pictureOf(SLIDER_FILE, 0), pictureOf(SLIDER_FILE, 1)]
       const [from, align] = [0x24, 0x28].map(field => data.getInt32(at + field, true))
       const [[fromX, fromY], [alignX, alignY]] = [pair(from!), pair(align!)]
       const left = along(data.getInt32(at + 0x1c, true), fromX, WIDTH) - back(alignX, bar.width)
@@ -274,19 +278,9 @@ function* listParts(
     const high = heightOf(plain, text)
     const area = { x: start, y, width: end - start, height: high }
     const font = fontOf(size, state)
-    const wide = widthOf(plain, text)
-    yield {
-      kind: 'text',
-      row,
-      text,
-      font,
-      state,
-      entry: i,
-      area,
-      x: start,
-      y,
-      width: wide,
-      height: high,
+    for (const [column, words] of text.split('\t').entries()) {
+      const box = { x: start + column * COLUMN, y, width: widthOf(plain, words), height: high }
+      if (words) yield { kind: 'text', row, text: words, font, state, entry: i, area, ...box }
     }
   }
   if (!(flags & SCROLLS) || list.shown >= count) return

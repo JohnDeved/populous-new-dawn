@@ -1,4 +1,5 @@
 import type { Game } from '../../game/game.ts'
+import type { Records } from '../../game/names.ts'
 
 /** The scan codes from 1 on, by the browser's names for the places of the keys. */
 const PLACES =
@@ -57,6 +58,9 @@ const LETTERS = new Map([
   ['i', 's'],
   ['r', 'd'],
 ])
+/** Keys that do something that the original has no key for: find, and spells. */
+const EXTRA = new Set(['KeyF', 'Digit7', 'Digit8', 'Digit9', 'Digit0'])
+const LETTER = /^Key(.)$/
 /** What the key of + types with Shift, by its place, where that is not + or =. */
 const SHIFTED_PLUS = new Set(['BracketRight*', 'BracketLeft*', 'Minus?'])
 
@@ -71,6 +75,8 @@ const WITH_CTRL = new Set(
 
 /** `events` of a row of the key table: the key goes by its letter. `gate`: only with cheats. */
 const [BY_LETTER, CHEAT] = [0x10, 2]
+/** `modifiers` of a row. */
+const CTRL_OR_ALT = 6
 /** `pointer_tool` while a text is typed. */
 const TYPES = 4
 /** Where the browser keeps the player's wish. If it refuses, the wish lasts until the page closes. */
@@ -85,6 +91,8 @@ export class Keys {
   private readonly down = new Map<string, number>()
   /** Small letters that do something. */
   private letters = new Set<string>()
+  /** Keys that the table wants together with Ctrl or Alt. */
+  private combined = new Set<number>()
   private originals = false
 
   constructor(game: Game) {
@@ -106,9 +114,13 @@ export class Keys {
     } catch {}
   }
 
-  /** The table lies in memory once a mission does. */
   mission(): void {
     this.down.clear()
+    this.learn()
+  }
+
+  /** The table of keys has changed, or lies in memory now. */
+  learn(): void {
     const rows = this.game.list('default_key_bindings', 'key_binding')
     this.letters = new Set(
       rows
@@ -116,6 +128,37 @@ export class Keys {
         .map(({ key }) => String.fromCharCode(key).toLowerCase())
         .filter(key => key >= 'a' && key <= 'z')
     ).add('f')
+    this.combined = new Set(
+      rows
+        .filter(({ modifiers, gate }) => modifiers & CTRL_OR_ALT && !(gate & CHEAT))
+        .map(row => this.codeOf(row))
+    )
+  }
+
+  /** Scan code of a row of the table. */
+  codeOf({ events, key }: Pick<Records['key_binding'], 'events' | 'key'>): number {
+    return events & BY_LETTER ? this.game.rules.call('key_layout_scan_code', 0, key) : key
+  }
+
+  /**
+   * What the rules hear in a mission when this key goes down, for the player who chooses a key.
+   * Nothing if it moves the camera, or does something that the original does not know.
+   */
+  heard(code: number): number | undefined {
+    const place = PLACES[code - 1] ?? ''
+    if (EXTRA.has(place) || (!this.original && MOVING.has(place))) return undefined
+    return this.exchanged(code, LETTERS)
+  }
+
+  /** The key that the player presses for this code. */
+  pressed(code: number): number {
+    return this.exchanged(code, new Map([...LETTERS].map(([own, theirs]) => [theirs, own])))
+  }
+
+  private exchanged(code: number, letters: ReadonlyMap<string, string>): number {
+    const letter = LETTER.exec(PLACES[code - 1] ?? '')?.[1]!.toLowerCase()
+    const other = this.original || !letter ? undefined : letters.get(letter)
+    return other ? codeOf(`Key${other.toUpperCase()}`) : code
   }
 
   /** A text is typed. */
@@ -140,7 +183,9 @@ export class Keys {
     // Tab would leave the page. Without a mission it goes through the buttons there
     if (place === 'Tab') return this.game.globals.interface_state_3 === RUNNING
     const code = this.down.get(place)
-    return code !== undefined && (!(ctrlKey || altKey) || WITH_CTRL.has(code))
+    return (
+      code !== undefined && (!(ctrlKey || altKey) || WITH_CTRL.has(code) || this.combined.has(code))
+    )
   }
 
   /** Scan code of a key that comes up, unless another key with the same meaning is still down. */
