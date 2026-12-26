@@ -38,7 +38,7 @@ test('the clocks measure every part, and leave nothing behind', async () => {
     sections.filter(({ average }) => average).map(({ name, average }) => [name, average]),
     [
       ['rules, turns', 5],
-      ['picture', 1],
+      ['picture, without these:', 1],
       ['- land', 3],
       ['to the card', 4],
     ]

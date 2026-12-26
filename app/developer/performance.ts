@@ -4,6 +4,7 @@ import { addButton, addCopy, addText, createBox } from './box.ts'
 import { Clocks, type Watched } from './clocks.ts'
 import { Machine } from './machine.ts'
 import { Meter, PICTURES, type Share, type Summary, TICK, TURN } from './meter.ts'
+import { Rhythm } from './rhythm.ts'
 
 /** Milliseconds: how often the numbers change, and how far they look back. */
 const [EVERY, NOW, LONG] = [250, 1000, 10_000]
@@ -28,11 +29,15 @@ Turns come 12, ticks 40 times a second. Worst 1 %: one picture in a hundred took
 
 export interface Watch extends Part {
   readonly meter: Meter
+  readonly rhythm: Rhythm
   readonly machine: Machine
   /** Whether the browser tells the time of the card. */
   readonly cardAnswers: boolean | undefined
-  /** A picture begins. `now` is the time that the browser gives for it. */
-  begin(now: number): void
+  /**
+   * A picture begins. `now` is the time that the browser gives for it. True if it has to stay
+   * empty, to find out how often the screen changes.
+   */
+  begin(now: number): boolean
   measure(on: boolean): void
 }
 
@@ -42,15 +47,15 @@ export interface Watch extends Part {
  */
 export function createPerformance(game: Game, parts: Watched): Watch {
   const meter = new Meter()
+  const rhythm = new Rhythm(meter)
   /** Asking for the card takes a moment, so only when somebody wants to know. */
   let machine: Machine | undefined
   const clocks = new Clocks(game, parts, meter)
   let measures = false
   document.addEventListener('visibilitychange', () => meter.skip())
-  // It can be on another screen now
-  addEventListener('resize', () => (meter.screen = 0))
   return {
     meter,
+    rhythm,
     get machine() {
       return (machine ??= new Machine(game, parts.picture))
     },
@@ -61,13 +66,20 @@ export function createPerformance(game: Game, parts: Watched): Watch {
       if (on === measures) return
       measures = on
       meter.skip()
-      if (on) clocks.put()
-      else clocks.take()
+      if (!on) return clocks.take()
+      clocks.put()
+      // tools/speed.ts lets the browser draw without waiting for a screen
+      if (!new URLSearchParams(location.search).has('free')) rhythm.ask()
     },
     begin(now) {
-      if (!measures) return
+      if (!measures) return false
+      if (rhythm.begin(now)) {
+        meter.skip()
+        return true
+      }
       clocks.renew()
       meter.begin(now)
+      return false
     },
     // The last of the parts, so all work is done
     draw({ screen }: Moment) {
@@ -105,14 +117,12 @@ export function showPerformance(watch: Watch): void {
     const start = performance.now()
     if (changes++ % COUNTED === 0) watch.machine.count()
     const summary = meter.summary(meter.recent(LONG), meter.count)
-    const now = meter.perSecond(meter.recent(NOW), meter.count)
-    rates.textContent = describeRates(summary, now, meter.screen)
+    watch.rhythm.hear(summary)
+    rates.textContent = describeRates(summary, meter.now(NOW), meter.screen)
     draw(pen, meter)
-    if (!box.classList.contains('less')) {
-      work.textContent = describeWork(summary, watch.cardAnswers)
-      drawn.textContent = watch.machine.drawn()
-      cost.textContent = `${NOTES}\nThis display: ${own.toFixed(1)} ms, 4 times a second.`
-    }
+    work.textContent = describeWork(summary, watch.cardAnswers)
+    drawn.textContent = watch.machine.drawn()
+    cost.textContent = `${NOTES}\nThis display: ${own.toFixed(1)} ms, 4 times a second.`
     own = performance.now() - start
   }
 
@@ -135,6 +145,7 @@ export function showPerformance(watch: Watch): void {
   }
 
   addCopy(box, () => {
+    change()
     const texts = [rates, work, drawn, cost].map(text => text.textContent)
     return [watch.machine.about(), ...texts].join('\n\n')
   })
@@ -168,11 +179,13 @@ const digits = (number: number) => (Number.isFinite(number) ? number.toFixed(1) 
 
 function describeRates(summary: Summary, now: number, screen: number): string {
   const { perSecond, middle, hundredth, worst, missed, pictures } = summary
-  const rhythm = screen ? `${Math.round(1000 / screen)} per second` : 'not known yet'
+  const rhythm = screen
+    ? `${Math.round(1000 / screen)} per second, ${missed} missed`
+    : 'pictures per second not known'
   return [
     `${digits(now)} pictures per second, ${digits(perSecond)} over 10 s`,
     `ms between: middle ${digits(middle)}, worst 1 % ${digits(hundredth)}, worst ${digits(worst)}`,
-    `Screen: ${rhythm}, ${missed} missed, ${pictures} shown`,
+    `Screen: ${rhythm}, ${pictures} shown`,
   ].join('\n')
 }
 
