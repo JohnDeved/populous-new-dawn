@@ -11,7 +11,8 @@ export function pretendPage(refuses = false) {
   Object.assign(globalThis, {
     addEventListener: listen,
     document: { documentElement: { addEventListener: listen } },
-    matchMedia: () => media,
+    // It has a mouse
+    matchMedia: (asked: string) => (asked.includes('pointer') ? { matches: false } : media),
     Element: Field,
     innerWidth: 640,
     innerHeight: 480,

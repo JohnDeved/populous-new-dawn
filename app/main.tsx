@@ -15,7 +15,7 @@ import { createFiles } from './files/files.ts'
 import { createInterface } from './interface/interface.tsx'
 import type { Moment, Part } from './parts.ts'
 import { createPicture } from './picture/picture.ts'
-import { screenOf } from './screen.ts'
+import { readEdges, screenOf } from './screen.ts'
 import { createSound } from './sound/sound.ts'
 
 /** `draw_mode`: the world view. */
@@ -191,6 +191,7 @@ async function start() {
     }
   }
 
+  const edges = readEdges()
   let last = performance.now()
   /** Of the game, in milliseconds. It stands still while another window is in front. */
   let time = 0
@@ -205,7 +206,13 @@ async function start() {
     }
     if (ready) {
       const screen = screenOf(
-        { width: innerWidth, height: innerHeight, ratio: devicePixelRatio },
+        {
+          width: innerWidth,
+          height: innerHeight,
+          ratio: devicePixelRatio,
+          edges: edges(),
+          fingers: controls.fingers,
+        },
         game.globals.session_flags & NO_PANEL ? { panel: 0 } : {}
       )
       const { tickPart, turnPart } = standing ? still : clock

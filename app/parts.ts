@@ -209,6 +209,8 @@ export interface Controls extends Part {
   originalKeys: boolean
   /** Another window is in front: the game stands still, unless others play too. */
   readonly away: boolean
+  /** The player uses his fingers. Then what he hits is larger, see `Screen.zoom`. */
+  readonly fingers: boolean
   /** The player's hands on the camera, once per picture. */
   move(dt: number): void
   /** Before each tick: tell the rules what is under the pointer, or under a waiting click. */
