@@ -3,6 +3,7 @@ import {
   attribute,
   cos,
   cross,
+  dot,
   float,
   floor,
   Fn,
@@ -10,7 +11,6 @@ import {
   int,
   ivec2,
   max,
-  mix,
   mod,
   select,
   sin,
@@ -38,6 +38,7 @@ import {
 import type { Part } from '../parts.ts'
 import {
   BRIGHT,
+  DIRECTION,
   FROM_BELOW as LIT_FROM_BELOW,
   NORMAL,
   PLAIN,
@@ -51,11 +52,11 @@ import {
   BELOW,
   CELL,
   DARKER,
-  DIRECTION,
   FIELDS,
   FOLLOW,
   HEADING_FIRST,
   PIECE,
+  PUSH,
   Records,
   ROUND,
   STRIDE,
@@ -64,27 +65,40 @@ import {
 import { drawOn } from './over.ts'
 import { litTile, Sorted, SortedDrawing } from './sorted.ts'
 import { PASS, type Stage } from './stage.ts'
-import { STEP } from './view.ts'
+import { Found, STEP } from './view.ts'
 
-/** Height of the ground at a place of the map, or `other` where models do not follow it. */
-const followedNode = (ground: Ground, place: Node<'vec2'>, other: Node<'float'>) => {
+/**
+ * Height of the ground at a place of the map, or `other` where models do not follow it. In exact
+ * pictures it is cut like in the original (0044e940).
+ */
+const followedNode = (
+  ground: Ground,
+  place: Node<'vec2'>,
+  other: Node<'float'>,
+  exact: boolean
+) => {
+  const whole = (value: Node<'float'>) => (exact ? floor(value.add(0.002)) : value)
   const cell = floor(place.div(512)).toVar()
-  const part = place.div(512).sub(cell).toVar()
+  const part = place.div(512).sub(cell)
+  const u = whole(part.x.mul(256)).div(256).toVar()
+  const v = whole(part.y.mul(256)).div(256).toVar()
   const here = ground.cell(cell).toVar()
   const height = other.toVar()
   If(has(here.x, BIT.followed).greaterThan(0.5), () => {
     const corner = (x: number, y: number) => ground.cell(cell.add(vec2(x, y))).y.toVar()
     const [right, below, across] = [corner(1, 0), corner(0, 1), corner(1, 1)]
-    const [u, v] = [part.x, part.y]
+    /** From one height some way toward another. */
+    const way = (from: Node<'float'>, to: Node<'float'>, far: Node<'float'>) =>
+      whole(to.sub(from).mul(far))
     const plain = select(
       v.greaterThan(u),
-      here.y.add(below.sub(here.y).mul(v)).add(across.sub(below).mul(u)),
-      here.y.add(right.sub(here.y).mul(u)).add(across.sub(right).mul(v))
+      here.y.add(way(here.y, below, v)).add(way(below, across, u)),
+      here.y.add(way(here.y, right, u)).add(way(right, across, v))
     )
     const crossed = select(
       u.add(v).lessThan(1),
-      here.y.add(right.sub(here.y).mul(u)).add(below.sub(here.y).mul(v)),
-      across.add(below.sub(across).mul(float(1).sub(u))).add(right.sub(across).mul(float(1).sub(v)))
+      here.y.add(way(here.y, right, u)).add(way(here.y, below, v)),
+      across.add(way(across, below, float(1).sub(u))).add(way(across, right, float(1).sub(v)))
     )
     height.assign(select(has(here.x, BIT.crossed).greaterThan(0.5), crossed, plain))
   })
@@ -120,13 +134,17 @@ function createMaterial({ banks, view, ground, exact }: Stage): NodeMaterial {
   const body = field('body')
   const shape = field('shape')
   const look = field('look')
+  const blast = field('blast')
   const headingFirst = isSet(look.x, HEADING_FIRST)
 
   /** A point of the model, turned as it stands: right, up and away on the map, in camera units. */
   const pointOf = (number: Node<'float'>, angle: Node<'float'>) => {
     const one = fetch(points, int(shape.z.add(number))).xyz
     const two = fetch(points, int(shape.w.add(number))).xyz
-    const p = whole(mix(one, two, body.w).mul(body.z)).toVar()
+    const step = two.sub(one).mul(body.w).toVar()
+    // The original cuts the way from one shape to the other to whole numbers (0040cc60)
+    if (exact) step.assign(step.sign().mul(floor(step.abs().add(0.002))))
+    const p = whole(one.add(step).mul(body.z)).toVar()
     const heading = () => void p.assign(turned(p.xzy, angle).xzy)
     If(headingFirst, heading)
     If(body.x.notEqual(0).or(body.y.notEqual(0)), () => {
@@ -197,10 +215,27 @@ function createMaterial({ banks, view, ground, exact }: Stage): NodeMaterial {
           const p = pointOf(number, now.w)
           const height = now.z.toVar()
           If(isSet(look.x, FOLLOW), () => {
-            height.assign(followedNode(ground, now.xy.add(p.xz.mul(2)), height))
+            height.assign(followedNode(ground, now.xy.add(p.xz.mul(2)), height, exact))
             if (exact) height.assign(floor(height))
           })
-          return p.add(vec3(near.x, height, near.z)).toVar()
+          return pushed(p.add(vec3(near.x, height, near.z)))
+        }
+        /** A blast pushes the point away. */
+        const pushed = (point: Node<'vec3'>) => {
+          const p = point.toVar()
+          If(blast.z.greaterThan(0), () => {
+            const centre = view.worldPoint(exact ? blast.xy.sub(view.odd) : blast.xy, float(0)).xz
+            const way = p.xz.sub(exact ? floor(centre) : centre).toVar()
+            const above = p.y
+              .sub(field('place').z)
+              .clamp(0, PUSH.height)
+              .mul(PUSH.most / PUSH.height)
+            const weaker = max(float(1).sub(dot(way, way).div(PUSH.reach ** 2)), 0)
+            const far = (exact ? floor(above) : above).mul(weaker).mul(blast.z)
+            const all = vec3(way.x, 0, way.y).div(max(way.length(), 0.001))
+            p.addAssign(whole(all.mul(exact ? floor(far.add(0.0001)) : far)))
+          })
+          return p
         }
         const corners = [cornerOf(numbers.x), cornerOf(numbers.y), cornerOf(numbers.z)] as const
         const bent = (p: Node<'vec3'>) => view.bend(p).toVar()
@@ -256,7 +291,8 @@ const FLAT_PITCH = 0x74a
 
 /** Models on the interface have no perspective (00472da0). */
 class Flat {
-  readonly found = { x: 0, y: 0, depth: 0, size: 1 }
+  readonly found = new Found()
+  private size = 1
   private x = 0
   private y = 0
 
@@ -264,14 +300,12 @@ class Flat {
   look({ width, height }: HTMLCanvasElement, size: number): void {
     this.x = width / 2
     this.y = height * STANDS_AT
-    this.found.size = size
+    this.size = size
   }
 
   locate(x: number, y: number, height: number): boolean {
-    const { found } = this
-    found.x = this.x + (x / 2) * found.size
-    found.y = this.y - height * found.size
-    found.depth = y / 2
+    const { size } = this
+    this.found.set(this.x + (x / 2) * size, this.y - height * size, y / 2, size)
     return true
   }
 }

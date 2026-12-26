@@ -81,6 +81,8 @@ function prepare(game: Game) {
   colours.mission()
   const banks = new Banks(game, files, colours)
   banks.load()
+  // The original makes splashes and dust while it draws
+  game.rules.guarded(() => game.rules.call('draw_land'))
   const things = new Things(game, originalPart(game))
   const view = new View(true)
   const panel = game.globals.session_flags & NO_PANEL ? 0 : 100
@@ -129,17 +131,25 @@ export function written(banks: Banks, { buffer }: Sorted): (Drawn | undefined)[]
     const [x, y, right, , , bottom, u, v, end, , , , , opacity, tint, kind] = entry
     if (kind! >= 16) return undefined
     const file = kind! >> 1
+    const mirrored = end! < u!
+    const picture = numbers[file]!.get(`${Math.min(u!, end!)} ${v}`)!
+    // Entries leave out the empty margins, the original's list has them
+    const sizes = banks.pictures[file]!
+    const [wide, high] = [sizes.width[picture]!, sizes.height[picture]!]
+    const [cutWide, cutHigh] = [sizes.cutWidth[picture]!, sizes.cutHeight[picture]!]
+    const [across, down] = [(right! - x!) / cutWide, (bottom! - y!) / cutHigh]
+    const before = sizes.cutLeft[picture]!
     const colour = tint! < 0 ? 'ffffff' : hex(palette.subarray(4 * tint!, 4 * tint! + 3))
     return {
       kind: 'sprite',
       by: '',
       file: file === PEOPLE ? 'hspr0-0' : 'hfx0-0',
-      picture: numbers[file]!.get(`${Math.min(u!, end!)} ${v}`)!,
-      x: x!,
-      y: y!,
-      width: right! - x!,
-      height: bottom! - y!,
-      ...(end! < u! && { mirror: 'x' }),
+      picture,
+      x: tidy(x! - (mirrored ? wide - before - cutWide : before) * across),
+      y: tidy(y! - sizes.cutTop[picture]! * down),
+      width: tidy(wide * across),
+      height: tidy(high * down),
+      ...(mirrored && { mirror: 'x' }),
       opacity: Math.round(opacity! * 1000) / 1000,
       colour: `#${colour}`,
       blend: kind! & 1 ? 'table' : opacity! < 1 ? 'on' : 'off',
@@ -147,6 +157,8 @@ export function written(banks: Banks, { buffer }: Sorted): (Drawn | undefined)[]
   })
 }
 
+/** Without what the short numbers of an entry leave. */
+const tidy = (value: number) => Math.round(value * 1000) / 1000 + 0
 const hex = (bytes: Uint8Array) => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
 /** A sprite in words, for comparing. */
 export const describe = (d: Drawn) =>

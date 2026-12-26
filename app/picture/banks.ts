@@ -12,6 +12,7 @@ import type { Game } from '../../game/game.ts'
 import type { RecordName, Records } from '../../game/names.ts'
 import type { Files } from '../parts.ts'
 import { type Colours, needed } from './colours.ts'
+import { readPng } from './png.ts'
 import { STEP } from './view.ts'
 
 /** Files with pictures. The number is also the layer of `Banks.store`. */
@@ -22,9 +23,12 @@ const ANIMATIONS = ['data/vstart-0.ani', 'data/vfra-0.ani', 'data/vele-0.ani']
 export const STORE = 2048
 /** The font of the group numbers. Its letters begin with the space. */
 const [DIGITS, FIRST_LETTER] = ['data/f00t8-0.dat', 32]
+const INSECT = 'data/d3d/insect.png'
 /** Model tiles: 256 of 32 x 32, 8 in a row. */
 const TILE = 32
 export const TILES = 256
+/** A step of the table of light, `Banks.lights`. */
+export const DIRECTION = Math.PI / 16
 /** Texels in a row of the tables of points and triangles. */
 export const ROW = 1024
 
@@ -43,7 +47,7 @@ export const SECOND = 0x8000
 /** Steps of a model in a bucket, see STEP in view.ts. A few models have more changes. */
 const MOST_STEPS = STEP.mark - STEP.model - 1
 /** Modes of faces: original/docs/drawing.md, chapter 6. */
-const MODES: Record<number, number> = {
+export const MODES: Record<number, number> = {
   1: PLAIN,
   3: BRIGHT,
   4: BRIGHT | SOFT,
@@ -52,12 +56,19 @@ const MODES: Record<number, number> = {
   32: BRIGHT | SOFT,
 }
 
-/** Place of each picture of a file in the store. */
+/** Size of each picture of a file, and the place in the store of the part that is not empty. */
 export interface Pictures {
   width: Uint16Array
   height: Uint16Array
   left: Uint16Array
   top: Uint16Array
+  /** Where that part begins in the picture, its size, and its size in the store. */
+  cutLeft: Uint16Array
+  cutTop: Uint16Array
+  cutWidth: Uint16Array
+  cutHeight: Uint16Array
+  storeWidth: Uint16Array
+  storeHeight: Uint16Array
 }
 
 /** Animations of people. A frame is a chain of elements, each one picture. */
@@ -123,6 +134,8 @@ export function offsets<Name extends RecordName>(game: Game, record: Name) {
 /** Pictures, animations, tiles and models of the original, ready for the graphics card. */
 export class Banks {
   pictures: Pictures[] = []
+  /** The picture of an insect, in the store with the effects. Only its opacity counts. */
+  readonly insect = { left: STORE - 15, top: STORE - 15, size: 14 }
   animations!: Animations
   /** The digits as lines: x, y and length of each. They have one colour. */
   digits: number[][] = []
@@ -148,13 +161,16 @@ export class Banks {
   private readonly game: Game
   private readonly files: Files
   private readonly landscape: Colours
+  readonly exact: boolean
   /** The files that were read last. A mod can give new ones. */
   private read: (Uint8Array | undefined)[] = []
 
-  constructor(game: Game, files: Files, landscape: Colours) {
+  /** Exact pictures have the original's small copies of large pictures. */
+  constructor(game: Game, files: Files, landscape: Colours, exact = false) {
     this.game = game
     this.files = files
     this.landscape = landscape
+    this.exact = exact
   }
 
   /** Read what the mission in memory needs. */
@@ -164,7 +180,7 @@ export class Banks {
       const texels = new Uint8Array(STORE * STORE * 2 * PICTURES.length)
       PICTURES.forEach((path, layer) => {
         const place = texels.subarray(layer * STORE * STORE * 2, (layer + 1) * STORE * STORE * 2)
-        pictures[layer] = unpackPictures(needed(this.files, path), place)
+        pictures[layer] = unpackPictures(needed(this.files, path), place, this.exact)
       })
       this.store?.dispose()
       this.store = new DataArrayTexture(texels, STORE, STORE, PICTURES.length)
@@ -206,6 +222,21 @@ export class Banks {
     this.moveTiles()
   }
 
+  /** The one picture that takes a moment to unpack. After `load`. */
+  async loadInsect(): Promise<void> {
+    const { insect, store } = this
+    const { width, data } = await readPng(needed(this.files, INSECT))
+    const texels = store.image.data as Uint8Array
+    // The first row and column once more, because its texels are blended with those beside them
+    for (let y = -1; y < insect.size; y++) {
+      for (let x = -1; x < insect.size; x++) {
+        const at = ((EFFECTS * STORE + insect.top + y) * STORE + insect.left + x) * 2
+        texels[at + 1] = data[4 * (Math.max(y, 0) * width + Math.max(x, 0)) + 3]!
+      }
+    }
+    store.needsUpdate = true
+  }
+
   /** Flames and the like: the rules count, once per tick. */
   moveTiles(): void {
     const shown = this.shownTiles.image.data as Float32Array
@@ -217,6 +248,21 @@ export class Banks {
         shown[moving.tile] = game.rules.bytes[moving.frames + moving.counter]!
     }
     this.shownTiles.needsUpdate = true
+  }
+
+  /**
+   * Light of a face, from the sun or from below. `edges` are the ways from its first corner to the
+   * second and the third. The original has it for 32 directions around and 32 up and down.
+   */
+  lightOf(edges: Float64Array, below: boolean): number {
+    const x = edges[1]! * edges[5]! - edges[2]! * edges[4]!
+    const y = edges[2]! * edges[3]! - edges[0]! * edges[5]!
+    const z = edges[0]! * edges[4]! - edges[1]! * edges[3]!
+    const around = Math.round(Math.atan2(z, x) / DIRECTION) & 31
+    // Its sum of squares does not fit into 32 bits for large faces
+    const flat = Math.sqrt((Math.round(x) ** 2 + Math.round(z) ** 2) % 2 ** 32)
+    const up = Math.round(Math.atan2(y, flat) / DIRECTION) & 31
+    return (this.lights.image.data as Float32Array)[2 * (32 * up + around) + (below ? 1 : 0)]! | 0
   }
 
   /** Palette number of the tint that an object's `palette` from -2 to 15 means. */
@@ -314,48 +360,115 @@ function table(numbers: Float32Array): DataTexture {
   return texture
 }
 
-/** Packs all pictures of a file side by side, the high ones first. A free texel lies between them. */
-export function unpackPictures(content: Uint8Array, out: Uint8Array): Pictures {
+/** The original shrinks the parts of pictures that are larger than this. */
+const LARGE = 64
+
+/**
+ * Packs the pictures of a file side by side, the high ones first, without their empty margins. A
+ * free texel lies between them. `small`: large ones shrink like in the original (00476cb0).
+ */
+export function unpackPictures(content: Uint8Array, out: Uint8Array, small = false): Pictures {
   const data = view(content)
   const count = data.getUint32(4, true)
-  const [width, height, left, top] = Array.from({ length: 4 }, () => new Uint16Array(count)) as [
-    Uint16Array,
-    Uint16Array,
-    Uint16Array,
-    Uint16Array,
-  ]
+  const column = () => new Uint16Array(count)
+  const pictures: Pictures = {
+    width: column(),
+    height: column(),
+    left: column(),
+    top: column(),
+    cutLeft: column(),
+    cutTop: column(),
+    cutWidth: column(),
+    cutHeight: column(),
+    storeWidth: column(),
+    storeHeight: column(),
+  }
+  const { width, height, left, top, storeWidth, storeHeight } = pictures
+  const shrunk = new Uint8Array(count)
   for (let i = 0; i < count; i++) {
     width[i] = data.getUint16(8 + 8 * i, true)
     height[i] = data.getUint16(10 + 8 * i, true)
+    cut(data, data.getUint32(12 + 8 * i, true), i, pictures)
+    storeWidth[i] = pictures.cutWidth[i]!
+    storeHeight[i] = pictures.cutHeight[i]!
+    const most = small ? LARGE : Infinity
+    for (; Math.max(storeWidth[i]!, storeHeight[i]!) > most; shrunk[i]!++) {
+      storeWidth[i] = (storeWidth[i]! + 1) >> 1
+      storeHeight[i] = (storeHeight[i]! + 1) >> 1
+    }
   }
   const order = Uint16Array.from({ length: count }, (_, i) => i)
-  order.sort((a, b) => height[b]! - height[a]! || a - b)
+  order.sort((a, b) => storeHeight[b]! - storeHeight[a]! || a - b)
   let [x, y, shelf] = [1, 1, 0]
   for (const i of order) {
-    if (x + width[i]! + 1 > STORE) {
+    if (x + storeWidth[i]! + 1 > STORE) {
       ;[x, y, shelf] = [1, y + shelf, 0]
     }
-    shelf = Math.max(shelf, height[i]! + 1)
-    if (y + shelf > STORE) throw new Error('Too many pictures for the store')
+    shelf = Math.max(shelf, storeHeight[i]! + 1)
+    if (y + shelf > STORE - 16) throw new Error('Too many pictures for the store')
     left[i] = x
     top[i] = y
-    unpack(data, data.getUint32(12 + 8 * i, true), height[i]!, out, (y * STORE + x) * 2)
-    x += width[i]! + 1
+    unpack(data, data.getUint32(12 + 8 * i, true), i, pictures, shrunk[i]!, out)
+    x += storeWidth[i]! + 1
   }
-  return { width, height, left, top }
+  return pictures
 }
 
-/** Rows of signed bytes: 0 ends the row, -n skips n texels, n copies n. */
-function unpack(data: DataView, at: number, rows: number, out: Uint8Array, start: number): void {
-  for (let row = 0; row < rows; row++) {
-    let to = start + row * STORE * 2
+/**
+ * A picture is rows of signed bytes: 0 ends the row, -n skips n texels, n copies n. Finds the part
+ * of picture `i` that is not empty.
+ */
+function cut(data: DataView, at: number, i: number, pictures: Pictures): void {
+  const { height, cutLeft, cutTop, cutWidth, cutHeight } = pictures
+  let [first, last, top, bottom] = [Infinity, 0, Infinity, 0]
+  for (let row = 0; row < height[i]!; row++) {
+    let x = 0
     for (let run; (run = data.getInt8(at++));) {
-      if (run < 0) to -= run * 2
-      else
-        for (; run > 0; run--) {
-          out[to++] = data.getUint8(at++)
-          out[to++] = 255
+      if (run > 0) {
+        first = Math.min(first, x)
+        last = Math.max(last, x + run)
+        top = Math.min(top, row)
+        bottom = row + 1
+        at += run
+      }
+      x += Math.abs(run)
+    }
+  }
+  if (!last) return
+  cutLeft[i] = first
+  cutTop[i] = top
+  cutWidth[i] = last - first
+  cutHeight[i] = bottom - top
+}
+
+/**
+ * Copies the part that is not empty. With `shrunk` only every 2nd, 4th ... row, and of each run
+ * the first texel and every 2nd, 4th ... after it.
+ */
+function unpack(
+  data: DataView,
+  at: number,
+  number: number,
+  pictures: Pictures,
+  shrunk: number,
+  out: Uint8Array
+): void {
+  const { height, left, top, cutLeft, cutTop } = pictures
+  const step = 1 << shrunk
+  for (let row = 0; row < height[number]!; row++) {
+    const line = (top[number]! + ((row - cutTop[number]!) >> shrunk)) * STORE + left[number]!
+    const end = row & (step - 1) ? 0 : Infinity
+    let x = -cutLeft[number]!
+    for (let run; (run = data.getInt8(at++));) {
+      if (run > 0) {
+        for (let i = 0; i < Math.min(run, end); i += step) {
+          const to = 2 * (line + ((x + i) >> shrunk))
+          out[to] = data.getUint8(at + i)
+          out[to + 1] = 255
         }
+        at += run
+      }
+      x += Math.abs(run)
     }
   }
 }

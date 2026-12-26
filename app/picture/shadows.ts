@@ -109,7 +109,7 @@ export class Shadows {
     const { things } = this
     things.locate(things.id[i]!, this.moment.turnPart, this.stage.exact)
     const { shownX: x, shownY: y } = things
-    if (this.stand(x, y, 0, SHADOW_BIAS, things.cell[i]!, step)) this.dark(picture)
+    if (this.stand(x, y, 0, SHADOW_BIAS, things.cell[i]!, step, i)) this.dark(picture)
   }
 
   /** Nine bubbles and five plants (0046f290). */
@@ -184,7 +184,8 @@ export class Shadows {
     above: number,
     bias: number,
     cell: number,
-    step: number
+    step: number,
+    order?: number
   ): boolean {
     const { view, moment, stage } = this
     const { screen } = moment
@@ -195,7 +196,7 @@ export class Shadows {
     this.x = snapped(found.x, screen.panel, screen.scale, stage.exact)
     this.y = snapped(found.y, 0, screen.scale, stage.exact)
     this.bucket = bucketOf(found.depth, bias)
-    stage.sorted.begin(this.bucket, cell, step)
+    stage.sorted.begin(this.bucket, cell, step, order)
     return true
   }
 

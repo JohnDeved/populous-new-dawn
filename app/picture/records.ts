@@ -14,25 +14,24 @@ import {
   TILES,
   TRIBE_TILE,
 } from './banks.ts'
-import { BIT, type Ground } from './ground.ts'
-import { FROM_BELOW, MODEL, STAGED, type Things } from './objects.ts'
+import { FROM_BELOW, MODEL, shortest, STAGED, type Things } from './objects.ts'
 import type { Sorted } from './sorted.ts'
 import type { Stage } from './stage.ts'
 import { twice } from './twice.ts'
-import { bucketOf, NEAR, STEP, type View } from './view.ts'
+import { bucketOf, STEP, type View } from './view.ts'
 
 /** Triangles in one instance. Unused ones take no room on the screen. */
 export const PIECE = 32
 /** Numbers of an instance, in groups of four. See `Records`. */
-export const FIELDS = ['place', 'step', 'body', 'shape', 'look'] as const
+export const FIELDS = ['place', 'step', 'body', 'shape', 'look', 'blast'] as const
 export const STRIDE = 4 * FIELDS.length
 
 /** Bits of a record. The number above them is the cell, see `cellOf`. */
 export const [FOLLOW, HEADING_FIRST, BELOW, CELL] = [1, 2, 4, 8]
 /** Tile of a cut surface of an unfinished building. */
-const CUT = 250
+export const CUT = 250
 /** Opacity of glass. */
-const PANE = 0xaa / 255
+export const PANE = 0xaa / 255
 /** No model reaches farther than this from its middle, in camera units. */
 const LONGEST = 1100
 /** Nearer than this in camera units, models get darker with distance. */
@@ -40,12 +39,15 @@ export const DARKER = -0xd00
 export const ROUND = (2 * Math.PI) / 2048
 
 /** `object.render_flags` */
-const [MORPHS, UPRIGHT, OWN_SCALE, HELD, ONCE] = [8, 0x20, 0x200, 0x400, 0x1000]
+const [COUNTED, MORPHS, UPRIGHT, OWN_SCALE, HELD, RUNS_ON, ONCE] = [
+  1, 8, 0x20, 0x200, 0x400, 0x800, 0x1000,
+]
 /** `object.flags2`: a finished model stands on the ground with each of its points. */
 const ON_GROUND = 4
 /** `object.flags3` */
 const [LIFTED, SINKING, STAGE_LIFTED] = [0x100000, 0x600000, 0x4000000]
 /** Fields without a name in the record `object`. */
+const BLAST_CELL = 0x61
 const [SCALE, TILT, ROLL, HELD_STEP, LENGTH, FRAME, FROM, TO, DISGUISE, SHOWN_TRIBE] = [
   0x68, 0x6c, 0x6e, 0x70, 0x71, 0x72, 0x74, 0x76, 0x9c, 0xaa,
 ]
@@ -54,12 +56,23 @@ const MORPH = { size: 0x170, parts: 4, lengths: 0x58, prepared: 0xa8, part: 10 }
 
 /** A step of the table of light, `Banks.lights`. */
 export const DIRECTION = Math.PI / 16
+/** Depth that the original adds to that of each corner on the ground. */
+export const MIDDLE = 0x7000
+
+/**
+ * A blast pushes the points of a model away for three pictures, each time half as much
+ * (004762b0): this much at this height and above it, and less with the distance.
+ */
+export const PUSH = { most: 20, height: 256, reach: 1024 }
+
+/** Bits of a cell: cut the other way, and models follow the ground here. */
+const [CROSSED, FOLLOWED] = [1, 0x20000]
 
 /** Light of a model under the pointer: white, or grey 0xc8. */
 const [WHITE, GREY] = [32, 25]
 
 /**
- * What the shaders know of each model around the camera, 20 numbers:
+ * What the shaders know of each model around the camera, 24 numbers:
  *
  *     place  x, y, height and angle at the end of the shown turn
  *     step   their way in that turn
@@ -67,6 +80,7 @@ const [WHITE, GREY] = [32, 25]
  *     shape  first triangle, number of triangles, first point of two shapes
  *     look   bits and 8 * its cell, tribe, construction stage or -1, light instead of
  *            the sun's or -1
+ *     blast  place of the blast that shakes it, and how much: 0 to 0.5
  *
  * A model of more than 32 triangles is in several pieces with the same numbers.
  */
@@ -79,12 +93,14 @@ export class Records {
   private readonly banks: Banks
   private readonly things: Things
   private readonly at
+  private readonly morphs: number
 
   constructor(game: Game, banks: Banks, things: Things) {
     this.game = game
     this.banks = banks
     this.things = things
     this.at = offsets(game, 'object')
+    this.morphs = game.rules.address('morph0_mem')
   }
 
   /** Take the models from the list of objects. */
@@ -118,6 +134,7 @@ export class Records {
     if (!upright && flags3 & SINKING) bits |= HEADING_FIRST
     if (kind === FROM_BELOW) bits |= BELOW
     this.shape(address, model, flags)
+    this.shaken(address, flags)
     this.put(
       model,
       things.x[id]!,
@@ -163,10 +180,28 @@ export class Records {
       out[to + 12] = first + done; out[to + 13] = Math.min(PIECE, total - done)
       out[to + 14] = bank.firstPoint[this.from]!; out[to + 15] = bank.firstPoint[this.to]!
       out[to + 16] = bits; out[to + 17] = tribe; out[to + 18] = stage; out[to + 19] = light
+      out[to + 20] = this.blastX; out[to + 21] = this.blastY; out[to + 22] = this.push
     }
   }
 
   private adding = 0
+  private blastX = 0
+  private blastY = 0
+  private push = 0
+
+  /**
+   * The rules count the pictures after a blast, but only of the models in the original's window.
+   * They mark those. Beside it a count would never end, so nothing shakes there.
+   */
+  private shaken(address: number, flags: number): void {
+    const { data, bytes } = this.game.rules
+    const pictures = flags & COUNTED ? bytes[address + this.at.recovery_counter]! - 1 : 0
+    this.push = pictures > 0 && pictures < 4 ? 2 ** -pictures : 0
+    // The middle of a cell
+    const cell = data.getUint16(address + BLAST_CELL, true)
+    this.blastX = ((cell & 0xfe) + 1) * 256
+    this.blastY = (((cell >> 8) & 0xfe) + 1) * 256
+  }
 
   /** Two models whose points are blended, and the way between them. */
   from = 0
@@ -187,18 +222,24 @@ export class Records {
       this.mix = length ? step / length : 0
       return
     }
-    const morph =
-      this.game.rules.address('morph0_mem') + data.getInt8(address + this.at.morph) * MORPH.size
-    const parts = data.getInt32(morph + MORPH.parts, true)
-    const part = (i: number, field: number) =>
-      data.getUint16(morph + MORPH.prepared + MORPH.part * i + 2 * field, true)
+    const morph = this.morphs + data.getInt8(address + this.at.morph) * MORPH.size
+    const last = data.getInt32(morph + MORPH.parts, true) - 1
     const time = data.getUint16(address + this.at.frame_time, true) >> 2
-    const step = flags & HELD ? bytes[address + HELD_STEP]! : time % (part(parts - 1, 4) + 1)
+    // What runs on to a frame is stopped there by `draw_land`. Beside its window it stands there
+    const held = flags & HELD && !(flags & RUNS_ON && flags & COUNTED)
+    const step = held ? bytes[address + HELD_STEP]! : time % (this.part(morph, last, 4) + 1)
     let i = 0
-    while (i < parts - 1 && !(part(i, 3) <= step && step <= part(i, 4))) i++
-    this.from = part(i, 0)
-    this.to = part(i, 1)
-    this.mix = (step - part(i, 3)) / (data.getInt32(morph + MORPH.lengths + 4 * i, true) + 1)
+    while (i < last && !(this.part(morph, i, 3) <= step && step <= this.part(morph, i, 4))) i++
+    this.from = this.part(morph, i, 0)
+    this.to = this.part(morph, i, 1)
+    const length = data.getInt32(morph + MORPH.lengths + 4 * i, true) + 1
+    this.mix = (step - this.part(morph, i, 3)) / length
+  }
+
+  /** A number of a part of a morph: two models, and from 3 on its first and last step. */
+  private part(morph: number, i: number, field: number): number {
+    const at = morph + MORPH.prepared + MORPH.part * i + 2 * field
+    return this.game.rules.data.getUint16(at, true)
   }
 
   private tribe(address: number, kind: number): number {
@@ -243,90 +284,165 @@ export function isPointing({ globals, rules, state }: Game): boolean {
 
 /** Places of the points of models for the processor, as the vertex shader has them. */
 export class Points {
+  /**
+   * The point, and of the model its middle, height and angle between the two turns, with sine and
+   * cosine. An array, because fractions in fields are garbage.
+   */
+  private readonly now = new Float64Array(9)
   /** Units of the map. */
-  x = 0
-  y = 0
-  height = 0
-  /** Of the model: its middle, height and angle between the two turns. */
-  middleX = 0
-  middleY = 0
-  base = 0
-  angle = 0
+  get x(): number {
+    return this.now[0]!
+  }
+  get y(): number {
+    return this.now[1]!
+  }
+  get height(): number {
+    return this.now[2]!
+  }
+  get middleX(): number {
+    return this.now[3]!
+  }
+  get middleY(): number {
+    return this.now[4]!
+  }
+  get base(): number {
+    return this.now[5]!
+  }
+  get angle(): number {
+    return this.now[6]!
+  }
+  private readonly game: Game
   private readonly banks: Banks
   private readonly exact: boolean
-  private readonly ground: Ground
+  /** Address of the cells of the map. */
+  private readonly cells: number
   private data!: Float32Array
   private at = 0
-  private sin = 0
-  private cos = 0
 
-  constructor({ banks, exact, ground }: Pick<Stage, 'banks' | 'exact' | 'ground'>) {
+  constructor({ game, banks, exact }: Pick<Stage, 'game' | 'banks' | 'exact'>) {
+    this.game = game
     this.banks = banks
     this.exact = exact
-    this.ground = ground
+    this.cells = game.state.cells
   }
 
   /** Choose a record. */
   of(data: Float32Array, at: number, turnPart: number): void {
+    const { now, exact } = this
     this.data = data
     this.at = at
-    this.middleX = this.now(0, turnPart)
-    this.middleY = this.now(1, turnPart)
-    this.base = this.now(2, turnPart)
-    this.angle = ((this.now(3, turnPart) % 2048) + 2048) % 2048
-    this.sin = Math.sin(this.angle * ROUND)
-    this.cos = Math.cos(this.angle * ROUND)
-  }
-
-  private now(i: number, turnPart: number): number {
-    return this.whole(this.data[this.at + i]! + this.data[this.at + 4 + i]! * (turnPart - 1))
-  }
-
-  /** Rounds down in exact pictures. The sum of floats may lie a hair too low. */
-  private whole(value: number): number {
-    return this.exact ? Math.floor(value + 0.002) : value
-  }
-
-  /** On the way from the first shape to the second. The original cuts the way (0040cc60). */
-  private between(one: number, two: number, way: number): number {
-    const { points } = this.banks.models
-    const step = (points[two]! - points[one]!) * way
-    return points[one]! + (this.exact ? Math.trunc(step + Math.sign(step) * 0.001) : step)
+    for (let i = 0; i < 4; i++) {
+      now[3 + i] = down(data[at + i]! + data[at + 4 + i]! * (turnPart - 1), exact)
+    }
+    const angle = ((now[6]! % 2048) + 2048) % 2048
+    now[6] = angle
+    now[7] = Math.sin(angle * ROUND)
+    now[8] = Math.cos(angle * ROUND)
   }
 
   /** Work out where a point of the chosen model is. */
   take(number: number): void {
-    const { data, at, exact, sin: s, cos: c } = this
+    const { data, at, exact, now } = this
+    const { points } = this.banks.models
+    const s = now[7]!
+    const c = now[8]!
     const one = 4 * (data[at + 14]! + number)
     const two = 4 * (data[at + 15]! + number)
     const way = data[at + 11]!
     const scale = data[at + 10]!
     const tilt = data[at + 8]! * ROUND
     const roll = data[at + 9]! * ROUND
-    let x = this.whole(this.between(one, two, way) * scale)
-    let y = this.whole(this.between(one + 1, two + 1, way) * scale)
-    let z = this.whole(this.between(one + 2, two + 2, way) * scale)
+    let x = down(between(points[one]!, points[two]!, way, exact) * scale, exact)
+    let y = down(between(points[one + 1]!, points[two + 1]!, way, exact) * scale, exact)
+    let z = down(between(points[one + 2]!, points[two + 2]!, way, exact) * scale, exact)
     const first = data[at + 16]! & HEADING_FIRST
-    if (first) [x, z] = [x * c + z * s, z * c - x * s]
-    if (tilt || roll) {
-      ;[y, z] = [y * Math.cos(tilt) - z * Math.sin(tilt), y * Math.sin(tilt) + z * Math.cos(tilt)]
-      ;[x, y] = [x * Math.cos(roll) - y * Math.sin(roll), x * Math.sin(roll) + y * Math.cos(roll)]
+    if (first) {
+      const right = x * c + z * s
+      z = z * c - x * s
+      x = right
     }
-    if (!first) [x, z] = [x * c + z * s, z * c - x * s]
-    this.x = this.middleX + 2 * this.whole(x)
-    this.y = this.middleY + 2 * this.whole(z)
-    let { base } = this
-    if (data[at + 16]! & FOLLOW) base = followed(this.ground, this.x, this.y, base)
-    this.height = this.whole(y) + (exact ? Math.floor(base) : base)
+    if (tilt || roll) {
+      const up = y * Math.cos(tilt) - z * Math.sin(tilt)
+      z = y * Math.sin(tilt) + z * Math.cos(tilt)
+      y = x * Math.sin(roll) + up * Math.cos(roll)
+      x = x * Math.cos(roll) - up * Math.sin(roll)
+    }
+    if (!first) {
+      const right = x * c + z * s
+      z = z * c - x * s
+      x = right
+    }
+    x = now[3]! + 2 * down(x, exact)
+    z = now[4]! + 2 * down(z, exact)
+    now[0] = x
+    now[1] = z
+    now[2] = now[5]!
+    if (data[at + 16]! & FOLLOW) this.follow()
+    now[2] = down(y, exact) + (exact ? Math.floor(now[2]) : now[2])
+    if (data[at + 22]) this.shake()
+  }
+
+  /** The height becomes that of the ground there, where models follow it. */
+  private follow(): void {
+    const { now, cells, exact } = this
+    const { data } = this.game.rules
+    const column = Math.floor(now[0]! / 512)
+    const row = Math.floor(now[1]! / 512)
+    const flags = data.getUint32(cells + cellAt(column, row), true)
+    if (!(flags & FOLLOWED)) return
+    // The original counts in half units, and cuts each slope to whole ones (0044e940)
+    let u = now[0]! / 512 - column
+    let v = now[1]! / 512 - row
+    if (exact) {
+      u = Math.floor(u * 256) / 256
+      v = Math.floor(v * 256) / 256
+    }
+    const here = data.getInt16(cells + cellAt(column, row) + HEIGHT, true)
+    const right = data.getInt16(cells + cellAt(column + 1, row) + HEIGHT, true)
+    const below = data.getInt16(cells + cellAt(column, row + 1) + HEIGHT, true)
+    const across = data.getInt16(cells + cellAt(column + 1, row + 1) + HEIGHT, true)
+    if (flags & CROSSED) {
+      now[2] =
+        u + v < 1
+          ? here + down((right - here) * u, exact) + down((below - here) * v, exact)
+          : across +
+            down((below - across) * (1 - u), exact) +
+            down((right - across) * (1 - v), exact)
+    } else {
+      now[2] =
+        v > u
+          ? here + down((below - here) * v, exact) + down((across - below) * u, exact)
+          : here + down((right - here) * u, exact) + down((across - right) * v, exact)
+    }
+  }
+
+  /** Push the point away from the blast. */
+  private shake(): void {
+    const { data, at, now, exact } = this
+    const across = shortest(now[0]! - data[at + 20]!) / 2
+    const away = shortest(now[1]! - data[at + 21]!) / 2
+    const distance = Math.sqrt(across * across + away * away)
+    const height = Math.min(Math.max(now[2]! - data[at + 2]!, 0), PUSH.height)
+    const near = Math.max(1 - (distance / PUSH.reach) ** 2, 0)
+    const way = down(down((height * PUSH.most) / PUSH.height, exact) * near * data[at + 22]!, exact)
+    if (!way || !distance) return
+    now[0]! += 2 * down((across / distance) * way, exact)
+    now[1]! += 2 * down((away / distance) * way, exact)
   }
 }
 
-/** Height of the ground at a place of the map, or `other` where models do not follow it. */
-const followed = (ground: Ground, x: number, y: number, other: number) =>
-  ground.bitsAt(Math.floor(x / 512), Math.floor(y / 512)) & BIT.followed
-    ? ground.heightAt(x, y, unrounded)
-    : other
-const unrounded = (value: number) => value
+/** Some way from one number to another. The original cuts it to a whole number (0040cc60). */
+function between(from: number, to: number, way: number, exact: boolean): number {
+  const step = (to - from) * way
+  return from + (exact ? Math.trunc(step + Math.sign(step) * 0.002) : step)
+}
+
+/** Rounds down in exact pictures. The sum of floats may lie a hair too low. */
+const down = (value: number, exact: boolean) => (exact ? Math.floor(value + 0.002) : value)
+
+/** Where a cell and its height are in the map. */
+const cellAt = (column: number, row: number) => 16 * ((row & 127) * 128 + (column & 127))
+const HEIGHT = 4
 
 /** One triangle at a time as the vertex shader has it, for the sorted list and the pointer. */
 export class Triangles {
@@ -347,12 +463,13 @@ export class Triangles {
   private readonly flat: boolean
   /** Places of the three corners on the map, in units of heights. */
   private readonly corners = new Float64Array(9)
+  private readonly edges = new Float64Array(6)
   private data!: Float32Array
   private at = 0
 
   /** `flat` has a view for models on the interface: they have light from one side only. */
   constructor(
-    stage: Pick<Stage, 'game' | 'banks' | 'view' | 'exact' | 'ground'>,
+    stage: Pick<Stage, 'game' | 'banks' | 'view' | 'exact'>,
     flat?: Pick<View, 'locate' | 'found'>
   ) {
     this.banks = stage.banks
@@ -377,9 +494,10 @@ export class Triangles {
     const stage = data[at + 18]!
     this.cut = stage >= 0 && ((stages >> (stage + 4)) & 1) !== 0
     if (stage >= 0 && !((stages >> stage) & 1)) return false
-    let [sum, nearest] = [0, 0]
+    let sum = 0
+    let nearest = 0
     for (let i = 0; i < 3; i++) {
-      points.take(triangles[t + i]!)
+      points.take(triangles[t + i]! | 0)
       if (!view.locate(points.x, points.y, points.height)) return false
       corners[3 * i] = points.x / 2
       corners[3 * i + 1] = points.height
@@ -395,23 +513,25 @@ export class Triangles {
     this.front = front > 0
     if (!this.front && stage < 0) return false
 
-    const bits = triangles[t + 3]!
-    if (data[at + 19]! >= 0) this.light = data[at + 19]!
-    else if (this.flat) this.light = triangles[t + 12]! & 63
-    else {
-      this.light = this.shine(t, bits, data[at + 16]! & BELOW)
-      if (nearest > DARKER) {
-        this.light = Math.max(this.light + Math.ceil((DARKER - nearest) / 256), 1)
+    const bits = triangles[t + 3]! | 0
+    let light = data[at + 19]!
+    if (light < 0) {
+      if (this.flat) light = triangles[t + 12]! & 63
+      else {
+        light = this.shine(t, bits, data[at + 16]! & BELOW)
+        if (nearest > DARKER) light = Math.max(light + Math.ceil((DARKER - nearest) / 256), 1)
       }
     }
-    if (bits & BRIGHT && !this.cut) this.light = Math.max(this.light, 32)
-    const depth = Math.floor(((sum + 3 * NEAR) * 85) / 256)
-    this.bucket = bucketOf(depth - NEAR, -16 * triangles[t + 10]!)
+    if (bits & BRIGHT && !this.cut) light = Math.max(light, 32)
+    // Kept as whole numbers, because others are garbage
+    this.light = light | 0
+    const depth = Math.floor(((sum + 3 * MIDDLE) * 85) / 256)
+    this.bucket = bucketOf(depth - MIDDLE, -16 * triangles[t + 10]!)
     this.step = STEP.model + (triangles[t + 11]! & 255)
     if (bits & PLAIN && !this.cut) this.tile = TILES
     else {
       const tile = this.cut ? CUT : bits + (bits & TRIBE_TILE ? data[at + 17]! : 0)
-      this.tile = (this.banks.shownTiles.image.data as Float32Array)[tile & 255]!
+      this.tile = (this.banks.shownTiles.image.data as Float32Array)[tile & 255]! | 0
     }
     return true
   }
@@ -427,7 +547,7 @@ export class Triangles {
     const cuts = stage < 0 ? 0 : 1 << (stage + 12)
     for (let triangle = first; triangle < end; triangle++) {
       const t = 16 * triangle
-      const bits = triangles[t + 3]!
+      const bits = triangles[t + 3]! | 0
       if (!all && !(bits & SOFT) && !(triangles[t + 11]! & cuts)) continue
       if (!this.take(triangle)) continue
       list.begin(this.bucket, cell, this.step)
@@ -454,22 +574,21 @@ export class Triangles {
   }
 
   private shine(t: number, bits: number, below: number): number {
-    const { points, corners: c } = this
+    const { points, corners: c, edges } = this
     const { triangles } = this.banks.models
-    const under = below && bits & LIT_FROM_BELOW
+    const under = below !== 0 && (bits & LIT_FROM_BELOW) !== 0
     if (!(bits & NORMAL)) {
       const both = triangles[t + 12 + (points.angle >> 9)]!
       return under ? both >> 6 : both & 63
     }
-    points.take(triangles[t + 14]!)
-    const [ux, uy, uz] = [points.x / 2 - c[0]!, points.height - c[1]!, points.y / 2 - c[2]!]
-    points.take(triangles[t + 15]!)
-    const [vx, vy, vz] = [points.x / 2 - c[0]!, points.height - c[1]!, points.y / 2 - c[2]!]
-    const [x, y, z] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]
-    // The original has light for 32 directions around and 32 up and down
-    const around = Math.round(Math.atan2(z, x) / DIRECTION) & 31
-    const up = Math.round(Math.atan2(y, Math.hypot(x, z)) / DIRECTION) & 31
-    const table = this.banks.lights.image.data as Float32Array
-    return table[2 * (32 * up + around) + (under ? 1 : 0)]!
+    points.take(triangles[t + 14]! | 0)
+    edges[0] = points.x / 2 - c[0]!
+    edges[1] = points.height - c[1]!
+    edges[2] = points.y / 2 - c[2]!
+    points.take(triangles[t + 15]! | 0)
+    edges[3] = points.x / 2 - c[0]!
+    edges[4] = points.height - c[1]!
+    edges[5] = points.y / 2 - c[2]!
+    return this.banks.lightOf(edges, under)
   }
 }
