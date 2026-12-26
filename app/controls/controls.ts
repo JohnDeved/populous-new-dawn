@@ -1,4 +1,4 @@
-import type { Game, Pointed } from '../../game/game.ts'
+import { type Game, PLAYING, type Pointed } from '../../game/game.ts'
 import { MENU_OPEN, MOUSE } from '../../game/input.ts'
 import type { Controls, Interface, Moment, Picture } from '../parts.ts'
 import type { CameraMan } from './camera.ts'
@@ -68,6 +68,8 @@ export function createControls(
   const keys = new Keys(game)
   /** The pointer in units, and its way in a drag that the camera has not made yet. */
   const pointer = { x: 0, y: 0, wayX: 0, wayY: 0, inside: false }
+  /** The browser has told where the pointer is. */
+  let known = false
   /** From our pointer to the one of the rules. They move it, a browser cannot. */
   const shift = { x: 0, y: 0 }
   /** What the rules know of the pointer, in pixels of their screen. */
@@ -110,7 +112,8 @@ export function createControls(
     shift.y += y - told.y
   })
 
-  const locked = () => Boolean(globals.level_flags_1 & (INPUT_LOCKED | MENU_OPEN))
+  const inMission = () => globals.interface_state === PLAYING
+  const locked = () => !inMission() || Boolean(globals.level_flags_1 & (INPUT_LOCKED | MENU_OPEN))
 
   /** The outermost pixels scroll in fullscreen. In a window they are too hard to hit. */
   function edges(): number {
@@ -125,10 +128,11 @@ export function createControls(
 
   /** The pointer on the game's own screen. */
   function onScreen(): Pointed['screen'] {
+    if (!known && !inMission()) return { x: WIDTH / 2, y: HEIGHT / 2 }
     let { x, y } = pointer
     if (!interfaces.at(x, y)) {
-      if (globals.draw_mode === GLOBE) {
-        // It stands in the middle, and its way counts
+      if (globals.draw_mode === GLOBE || !inMission()) {
+        // It stands in the middle, and its way counts. So do the menus
         x -= (size.width - WIDTH) / 2
         y -= (size.height - HEIGHT) / 2
       } else {
@@ -144,14 +148,15 @@ export function createControls(
     }
   }
   const look = (): Pointed => ({
-    ...picture.pick(pointer.x, pointer.y),
+    ...(inMission() && picture.pick(pointer.x, pointer.y)),
     screen: onScreen(),
     ...interfaces.under?.(pointer.x, pointer.y),
   })
 
-  function pushKey(code: number, down: boolean) {
+  function pushKey(code: number, down: boolean, typed?: string) {
     const held = Number(down)
-    waiting.push({ code, down, state: [held, held, 1 - held], act: () => game.key(code, down) })
+    const act = () => game.key(code, down, typed)
+    waiting.push({ code, down, state: [held, held, 1 - held], act })
   }
   /** What the original has no key for, so it does not look whether the input is locked. */
   function pushExtra(act: () => void) {
@@ -255,7 +260,7 @@ export function createControls(
     if (isOn(event)) return
     if (!repeat) {
       const code = keys.press(place, typed)
-      if (code !== undefined) pushKey(code, true)
+      if (code !== undefined) pushKey(code, true, typed)
       if (!ctrlKey && !altKey && !keys.types) {
         const spell = SPELL_KEYS[place]
         if (spell) pushExtra(() => take(spell))
@@ -287,7 +292,7 @@ export function createControls(
     }
     pointer.x = x
     pointer.y = y
-    pointer.inside = true
+    pointer.inside = known = true
     if (!pressed || Math.hypot(x - pressed.x, y - pressed.y) <= DRAG_STARTS) return
     if (!locked()) startTurning()
   })
@@ -304,10 +309,10 @@ export function createControls(
     if (button === MIDDLE) event.preventDefault()
     buttons.add(button)
     click(button, true)
-    if (button === MIDDLE) {
+    if (button === MIDDLE && inMission()) {
       drags = true
       pointer.wayX = pointer.wayY = 0
-    } else if (button === SECOND && !drags && !shiftKey && !ctrlKey && !altKey) {
+    } else if (button === SECOND && inMission() && !drags && !shiftKey && !ctrlKey && !altKey) {
       if (globals.draw_mode === GLOBE || interfaces.at(pointer.x, pointer.y)) return
       pressed = { x: pointer.x, y: pointer.y }
     }
@@ -347,6 +352,15 @@ export function createControls(
     wheel.done = true
   })
 
+  function begin() {
+    keys.mission()
+    camera.mission()
+    buttons.clear()
+    pressed = undefined
+    drags = turns = false
+    shift.x = shift.y = waiting.length = 0
+  }
+
   return {
     get originalKeys() {
       return keys.original
@@ -358,14 +372,8 @@ export function createControls(
       return away && !(globals.session_flags & NETWORK)
     },
 
-    mission() {
-      keys.mission()
-      camera.mission()
-      buttons.clear()
-      pressed = undefined
-      drags = turns = false
-      shift.x = shift.y = waiting.length = 0
-    },
+    mission: begin,
+    screen: begin,
 
     move(dt) {
       const free = !locked()

@@ -49,6 +49,9 @@ export const ON_GLOBE = 1
 /** The round map, the only thing behind the control panel. */
 export const ON_PANEL = 2
 
+/** Screens without a world, such as the star map. */
+export const ALONE = 3
+
 /** Order of the meshes. All share one depth buffer, see `paint` in view.ts. */
 export const PASS = {
   /** Behind everything. No depth. */

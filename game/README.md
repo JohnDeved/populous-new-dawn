@@ -57,7 +57,7 @@ The original draws at most 40 pictures and plays 12 turns per second. Parts of t
 - The interface lays out texts, so it tells the rules three results: `message_box_places` (as on a screen of 640 x 480, whatever the window has), `help_scroll_end` and the last picture place of a reward (`reward_flight_start_point`, which a hook can replace).
 - `pressBoxButton(0)` presses the first button of the message box without the mouse, in the next tick.
 - With the option of scrolling tooltips the interface counts `tooltip_scroll_wait` down and then moves `tooltip_scroll`. The rules only set both back.
-- After `left` turns true the rules have asked for another screen, for example with Space after a result. The mission is over, and no more ticks belong to it.
+- After `left` turns true the rules have asked for another screen, for example with Space after a result. `leave()` ends the mission. `interface_state` then says which screen is on: 7 the menus, 10 the star map, 12 the credits, and `begins` that it is not set up yet. `tick` takes their steps too. `app/flow.ts` does all of this in the page, and loads the files of each screen.
 - `shake` is what an earthquake adds to the camera in this tick. The camera in memory does not have it.
 
 ## A mod
@@ -110,4 +110,4 @@ After loading, the whole state and all globals that the rules use must be the sa
 
 A saved game is a copy of parts of the memory with their addresses, see `restore`.
 
-In the page `play(mission, how)` and `restart()` of `app/main.tsx` do all of this, again and again without a reload. `?mission=5` starts one, `?missions` shows a row with all of them, and `&state` a line with the turn.
+In the page `play(mission, how)` and `restart()` of `app/flow.ts` do all of this, again and again without a reload. Without anything in the address the page begins with the title page. `?mission=5` starts a mission, `?levels` shows the original's list of single levels, `?missions` shows a row with all of them, and `&state` a line with the turn.
