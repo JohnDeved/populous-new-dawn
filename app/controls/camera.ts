@@ -160,6 +160,8 @@ export class CameraMan {
     step.angle = near(now.angle - old.angle - given.angle, CIRCLE)
     if (Math.hypot(step.x, step.y) > FAR) step.x = step.y = step.angle = 0
     if (Math.abs(step.angle) > SUDDEN) step.angle = 0
+    // The world view at once, without the way there
+    if (Math.abs(step.globe) > 0.5) step.globe = 0
     if (Math.max(Math.abs(step.curvature), Math.abs(step.scale)) > OTHER_VIEW) {
       for (const field of VIEW) step[field] = 0
     }
@@ -242,6 +244,7 @@ export class CameraMan {
     spot.centreX = view.centre_offset_x
     spot.centreY = view.centre_offset_y
     spot.horizon = view.horizon_row
-    spot.globe = globals.draw_mode === GLOBE ? 1 - globals.globe_flat / FLAT : 0
+    // Never 0 in the world view, also where it lies flat
+    spot.globe = globals.draw_mode === GLOBE ? Math.max(1 - globals.globe_flat / FLAT, 0.001) : 0
   }
 }

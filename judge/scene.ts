@@ -68,7 +68,7 @@ export function* scenes(named: string[]) {
     if (size[0] !== 640 || !world.length) continue
     const game = new Game(program)
     game.restore(readImage(gunzipSync(readFileSync(`${FOLDER}/${file}`))).image)
-    yield { name, world, ...prepare(game) }
+    yield { name, world, draws, ...prepare(game) }
   }
 }
 
@@ -96,7 +96,10 @@ function prepare(game: Game) {
   things.mission()
   things.gather(view.cell.value.x, view.cell.value.y)
   keepDrawn(game, things)
-  return { moment, stage: { game, banks, things, view, exact: true, sorted: new Sorted(banks) } }
+  return {
+    moment,
+    stage: { game, files, colours, banks, things, view, exact: true, sorted: new Sorted(banks) },
+  }
 }
 
 /** How far the original was on the way to the last turn, in the picture it drew from here. */
