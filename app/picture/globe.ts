@@ -28,7 +28,10 @@ export function globe(stage: Stage): Part {
     mesh.renderOrder = PASS.over + i / 4
     scene.add(mesh)
   })
+  /** The land may have changed since it was painted. */
+  let old = true
   const paint = () => {
+    old = false
     tiles.look(game, ground)
     tiles.update()
   }
@@ -37,13 +40,13 @@ export function globe(stage: Stage): Part {
       tiles.load(colours)
       paint()
       stars.mission()
-      over.mission()
       marks.mission()
     },
-    turn: paint,
+    turn: () => void (old = true),
     draw(moment) {
       const { camera, screen } = moment
       if (!camera.globe) return
+      if (old) paint()
       disc.look(moment, flatCell(game))
       land.look(disc, screen)
       stars.draw(moment)

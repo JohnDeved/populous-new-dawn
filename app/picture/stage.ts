@@ -1,4 +1,4 @@
-import type { Scene, WebGPURenderer } from 'three/webgpu'
+import { OrthographicCamera, Scene, type WebGPURenderer } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
 import type { Files, Picture } from '../parts.ts'
 import type { Banks } from './banks.ts'
@@ -10,6 +10,17 @@ import type { Things } from './objects.ts'
 import type { Records } from './records.ts'
 import type { Sorted } from './sorted.ts'
 import type { View } from './view.ts'
+
+/** Only its layers count, see `ON_GLOBE`. The shaders place everything themselves. */
+export const camera = new OrthographicCamera()
+camera.matrixWorldAutoUpdate = false
+
+/** A scene of which nobody has to work out matrices for each picture. */
+export function flatScene(): Scene {
+  const scene = new Scene()
+  scene.matrixWorldAutoUpdate = false
+  return scene
+}
 
 /** What all layers of the picture share. */
 export interface Stage {

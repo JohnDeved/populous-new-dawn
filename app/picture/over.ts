@@ -1,13 +1,12 @@
 /** Lets the interface draw with the graphics card: models in a pane, and what flies over all. */
-import { Color, OrthographicCamera, Scene, type WebGPURenderer } from 'three/webgpu'
+import { Color, type Scene, type WebGPURenderer } from 'three/webgpu'
 import type { Card, Moment, Picture } from '../parts.ts'
 import { EFFECTS } from './banks.ts'
 import { Sorted, SortedDrawing } from './sorted.ts'
-import type { Stage } from './stage.ts'
+import { camera, flatScene, type Stage } from './stage.ts'
 
 type Draw = Parameters<Picture['drawOver']>[1]
 
-const camera = new OrthographicCamera()
 const background = new Color()
 
 /**
@@ -19,6 +18,7 @@ export function drawOn(renderer: WebGPURenderer, scene: Scene, target: HTMLCanva
   renderer.getClearColor(background)
   renderer.setClearColor(0, 0)
   renderer.setViewport(0, 0, width, height)
+  camera.layers.set(0)
   renderer.render(scene, camera)
   renderer.setClearColor(background, 1)
   const { domElement } = renderer
@@ -32,7 +32,7 @@ export class Over implements Card {
   private readonly stage: Stage
   private readonly list: Sorted
   private readonly drawing: SortedDrawing
-  private readonly scene = new Scene()
+  readonly scene = flatScene()
   private readonly waiting = new Map<HTMLCanvasElement, Draw>()
   /** Direct3D 5 had the middle of a pixel on the whole number. */
   private readonly pixel: number
@@ -43,10 +43,6 @@ export class Over implements Card {
     this.drawing = new SortedDrawing(this.list, stage.banks, stage.exact)
     this.pixel = stage.exact ? 0.5 : 0
     this.scene.add(this.drawing.mesh)
-  }
-
-  mission(): void {
-    this.drawing.mission()
   }
 
   add(target: HTMLCanvasElement, draw: Draw): void {

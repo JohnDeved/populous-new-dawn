@@ -81,9 +81,9 @@ const [WHITE, GREY] = [32, 25]
  */
 export class Records {
   count = 0
-  data = new Float32Array(256 * STRIDE)
+  data = new Float32Array(1024 * STRIDE)
   /** The number of each one's object in `Things`. */
-  thing = new Uint16Array(256)
+  thing = new Uint16Array(1024)
   private readonly game: Game
   private readonly banks: Banks
   private readonly things: Things

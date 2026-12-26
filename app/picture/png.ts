@@ -37,8 +37,8 @@ export async function readPng(file: Uint8Array): Promise<Pixels> {
       else if (kind === 4) rows[start + i]! += nearest(left, up, corner)
     }
     for (let x = 0; x < width; x++) {
-      const at = start + x * size
-      data.set(rows.subarray(at, at + size), (y * width + x) * 4)
+      const [from, to] = [start + x * size, (y * width + x) * 4]
+      for (let i = 0; i < size; i++) data[to + i] = rows[from + i]!
     }
   }
   return { width, height, data }
