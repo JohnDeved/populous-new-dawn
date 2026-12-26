@@ -5,7 +5,6 @@
  */
 import type { Game } from '../../game/game.ts'
 import type { Records } from '../../game/names.ts'
-import { writeWords } from '../interface/messages/words.ts'
 import type { Keys } from './keys.ts'
 
 /** Where the browser keeps them. */
@@ -180,7 +179,7 @@ export function ownKeys(game: Game, keys: Keys): void {
       // Most are like TOGGLE_VIEW
       const name = game.text(nameOf(row)).replaceAll('_', ' ').toLowerCase()
       const words = `${capital(name)}\t${row === waiting ? '' : keyOf(row)}`
-      writeWords(game, entryOf(place), words)
+      rules.writeText(entryOf(place), words)
     })
   }
 

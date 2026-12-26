@@ -7,8 +7,8 @@
  */
 import type { Game } from '../game/game.ts'
 import type { EventName } from '../game/events.ts'
+import { GAME_OPTIONS } from '../game/input.ts'
 import type { Globals, Records } from '../game/names.ts'
-import { writeWords } from './interface/messages/words.ts'
 import type { Controls, Part, Picture } from './parts.ts'
 import { HEIGHT, WIDTH } from './screen.ts'
 
@@ -20,11 +20,9 @@ const [SKY, NO_FOOTSTEPS] = [0x8000, 0x10000]
 export const FINE_LAND = 0x80000000
 /** Bit of `level_flags`: the good quality of the sound. */
 const GOOD_SOUND = 0x4000000
-/** Bits of `level_flags`: autocast, tooltips that scroll, flipped rotation, no staying selected, rotation. */
-export const OF_THE_GAME = 0x20000 | 0x40000 | 0x80000 | 0x100000 | 0x200000
 /** What of a global is kept: these bits, or all of it. */
 const KEPT = {
-  level_flags: OF_THE_GAME | GOOD_SOUND,
+  level_flags: GAME_OPTIONS | GOOD_SOUND,
   level_flags_2: (SKY | NO_FOOTSTEPS | FINE_LAND) >>> 0,
   sound_on: -1,
   music_mode: -1,
@@ -198,7 +196,7 @@ export function createOptions(
         [SKY_DETAIL, SKY_DETAIL_TEXT, 'Full Screen'],
       ] as const) {
         const at = rules.allocate(2 * name.length + 2)
-        writeWords(game, at, name)
+        rules.writeText(at, name)
         rules.data.setUint32(texts + 4 * number, at, true)
         itemOf(row).texts = itemOf(SMOOTH_EDGES).texts
       }
@@ -215,7 +213,7 @@ export function createOptions(
       // The window can change at any time
       const resolution = itemOf(RESOLUTION)
       resolution.value ||= rules.allocate(ROOM)
-      writeWords(game, resolution.value, SIZES[shown()]!.join(' x '))
+      rules.writeText(resolution.value, SIZES[shown()]!.join(' x '))
       if (itemOf(0).pointed !== DIRECT3D) return
       itemOf(FILTERING).flags |= HIDDEN
       for (const [place, row] of OUR_ROWS.entries()) {

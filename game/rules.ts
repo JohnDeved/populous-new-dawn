@@ -83,6 +83,12 @@ export class Rules {
     return at
   }
 
+  /** Write a text with 16 bits per letter and the 0 behind it. The memory there must have room. */
+  writeText(at: number, words: string): void {
+    for (let i = 0; i <= words.length; i++)
+      this.data.setUint16(at + 2 * i, words.charCodeAt(i) || 0, true)
+  }
+
   /** Address of a global of the original, or of a function. */
   address(name: string): number {
     const found = this.addresses.get(name)
