@@ -36,7 +36,7 @@ const [LINK, POINTED] = ['f00t10-0', 'f00t11-0']
 /** Letters may reach so far out of their pane. */
 const ASIDE = 16
 
-export const isOpen = (game: Game): boolean =>
+export const isBookOpen = (game: Game): boolean =>
   game.globals.interface_state === IN_MISSION && game.rules.call('window_is_open', WINDOW) !== 0
 
 // Places. All of them count in the original's picture, and `corner` leads to ours ---------------
@@ -127,10 +127,23 @@ function centredIn(box: Box, picture: number): Item {
 
 // Text ----------------------------------------------------------------------------------------
 
-const read = (game: Game, topic: number, pane: Box): Page =>
-  layOut(game.text(topic), pane.width, number =>
+/** The list of topics and the last page. Everything here asks for them, many times in a tick. */
+const laidOut = new Map<'contents' | 'page', { source: string; width: number; page: Page }>()
+
+function read(game: Game, topic: number, { width }: Box): Page {
+  const source = game.text(topic)
+  const which = topic === CONTENTS ? 'contents' : 'page'
+  const last = laidOut.get(which)
+  if (last?.source === source && last.width === width) return last.page
+  const page = layOut(source, width, number =>
     game.rules.data.getInt32(PICTURES + 4 * number, true)
   )
+  laidOut.set(which, { source, width, page })
+  return page
+}
+
+/** Letters and pictures can have other sizes now. */
+export const forgetPages = (): void => laidOut.clear()
 
 /** Whether the player knows the thing. A link to another one does not look like a link. */
 function isKnown({ rules, view }: Game, topic: number): boolean {
@@ -224,6 +237,9 @@ function handle(game: Game, page: Page, pane: Box): Item[] {
   return items
 }
 
+/** Steps of the handle that the wheel has turned too little for. */
+let rest = 0
+
 /** Turn the wheel over it, by so many units of the text. */
 export function scrollBook(game: Game, panel: number, by: number): void {
   const { globals } = game
@@ -231,13 +247,15 @@ export function scrollBook(game: Game, panel: number, by: number): void {
   const page = read(game, globals.help_topic, pane)
   const { help_scroll: scroll, help_scroll_end: end } = globals
   if (!end) return
-  const way = Math.round((by * end) / (page.height - pane.height)) || Math.sign(by)
-  globals.help_scroll = Math.min(Math.max(scroll + way, 0), end)
+  const way = rest + (by * end) / (page.height - pane.height)
+  const steps = Math.trunc(way)
+  rest = way - steps
+  globals.help_scroll = Math.min(Math.max(scroll + steps, 0), end)
 }
 
 /** Once per tick: tell the rules how far the page scrolls. */
 export function stepBook(game: Game, panel: number): void {
-  if (!isOpen(game)) return
+  if (!isBookOpen(game)) return
   const pane = insideOf(panesOf(panel).page)
   const length = handleLength(read(game, game.globals.help_topic, pane), pane)
   game.globals.help_scroll_end = length && pane.height - length
@@ -253,7 +271,7 @@ const NOTHING = 1
 
 /** Whether the open book or its handle is at a place in units. */
 export function isInBook(game: Game, screen: Screen, x: number, y: number): boolean {
-  if (!isOpen(game)) return false
+  if (!isBookOpen(game)) return false
   const { x: right, y: down } = corner(screen)
   const panes = panesOf(screen.panel)
   if (isIn(panes.all, x - right, y - down)) return true
@@ -310,7 +328,7 @@ export function encyclopaedia(layouts: Places<Layout>): void {
     layouts.add(
       `encyclopaedia.${name}`,
       (game, screen) =>
-        isOpen(game) ? moved(draw(game, panesOf(screen.panel)), corner(screen)) : [],
+        isBookOpen(game) ? moved(draw(game, panesOf(screen.panel)), corner(screen)) : [],
       { instead }
     )
   add(

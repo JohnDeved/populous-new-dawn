@@ -332,16 +332,16 @@ export function createControls(
 
   addEventListener('wheel', ({ deltaY, deltaMode, ctrlKey, timeStamp }) => {
     // With Ctrl, and for a pinch on a trackpad, the browser zooms the page
-    if (!deltaY || ctrlKey || away || locked()) return
-    // It turns the page there
-    if (rules.call('window_is_open', ENCYCLOPAEDIA)) return
+    if (!deltaY || ctrlKey || away) return
+    const way = deltaMode ? deltaY * LINE : deltaY
+    if (interfaces.wheel(way * unit) || locked()) return
     const rested = timeStamp - wheel.time > SWIPE
     wheel.time = timeStamp
     if (deltaY * wheel.way < 0 || (wheel.done && rested)) {
       wheel.way = 0
       wheel.done = false
     }
-    wheel.way += deltaMode ? deltaY * LINE : deltaY
+    wheel.way += way
     // Until the running change is half done nothing counts but the direction
     if (globals.view_change_left * 2 > globals.transition_pictures) wheel.way = Math.sign(deltaY)
     if (wheel.done || Math.abs(wheel.way) < NOTCH) return

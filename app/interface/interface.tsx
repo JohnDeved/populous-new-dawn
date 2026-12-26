@@ -15,16 +15,14 @@ import { stepCursor } from './world/cursor.ts'
 import { measurePanel, pointedEntry, stepPanels } from './world/info-panels.ts'
 import { SystemPointer } from './world/system-pointer.ts'
 import {
+  forgetPages,
+  isBookOpen,
   isInBook,
-  isOpen,
   pointedInBook,
   scrollBook,
   stepBook,
 } from './encyclopaedia/encyclopaedia.ts'
-import { MENU_OPEN } from '../../game/input.ts'
 
-/** CSS pixels in a line. Some browsers count the wheel in lines. */
-const LINE = 33
 /** `draw_mode` */
 const ON_GROUND = 0
 
@@ -61,20 +59,13 @@ export function createInterface(
     }
   })
   document.documentElement.addEventListener('pointerleave', () => (pointer = undefined))
-  addEventListener('wheel', ({ deltaY, deltaMode, ctrlKey }) => {
-    if (!screen || ctrlKey || !deltaY || !isOpen(game)) return
-    if (game.globals.level_flags_1 & MENU_OPEN) return
-    const pixels = deltaMode ? deltaY * LINE : deltaY
-    scrollBook(game, screen.panel, (pixels * screen.ratio) / screen.scale)
-    // The page may stand still
-    old = true
-  })
   game.answers.draw_info_panel = (...given) => {
     const [panel, object, , , , , measures] = given as [number, number, ...number[]]
     if (measures) measurePanel(game, panel, object)
   }
 
   function forget() {
+    forgetPages()
     for (const element of stage.values()) element.show([])
   }
 
@@ -128,8 +119,12 @@ export function createInterface(
   const elementAt: typeof panelAt = (one, x, y) =>
     screen && isInBook(one, screen, x, y) ? BOOK : panelAt(one, x, y)
   /** What the open book makes of the pointer, unless something else lies over it. */
-  const inBook = (covered: string | undefined, x: number, y: number) =>
-    isOpen(game) && (!covered || covered === BOOK) ? pointedInBook(game, screen!, x, y) : {}
+  function inBook(covered: string | undefined, x: number, y: number) {
+    if (!isBookOpen(game)) return {}
+    // The hand that drags its handle goes on over everything
+    if (covered && covered !== BOOK && !game.globals.help_drag_y) return {}
+    return pointedInBook(game, screen!, x, y)
+  }
 
   const sameScreen = (now: Screen) =>
     screen?.scale === now.scale &&
@@ -157,8 +152,8 @@ export function createInterface(
       if (screen) show(screen)
       runTooltip(game)
       stepCursor(game)
-      stepPanels(game)
       if (screen) stepBook(game, screen.panel)
+      stepPanels(game)
       if (!game.globals.middle_drag) drag = pointer
     },
     draw(moment: Moment) {
@@ -181,6 +176,11 @@ export function createInterface(
         ...placeInRules(game, screen, x, y),
         ...inBook(covered, x, y),
       }
+    },
+    wheel(by) {
+      if (!screen || !isBookOpen(game)) return false
+      scrollBook(game, screen.panel, by)
+      return true
     },
   }
 }
