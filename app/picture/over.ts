@@ -32,13 +32,9 @@ export class Over implements Card {
     this.stage = stage
     this.store = new Store(stage.renderer, stage.game.complain)
     this.pixel = stage.exact ? 0.5 : 0
+    // The first ones are there before they are needed, so that their shaders are
     this.piles.push(this.newPile())
-  }
-
-  mission(): void {
-    // The first is there before it is needed, so that its shader is
-    if (this.flights.length) for (const { drawing } of this.flights) drawing.mission()
-    else this.flights.push(this.newFlight())
+    this.flights.push(this.newFlight())
   }
 
   /** Takes down what `draw` wants to show in this picture. */
@@ -100,7 +96,6 @@ export class Over implements Card {
     const { banks, exact } = this.stage
     const list = new Sorted(banks)
     const drawing = new SortedDrawing(list, banks, exact)
-    drawing.mission()
     this.add(drawing.mesh)
     return { list, drawing }
   }
@@ -129,18 +124,8 @@ export class Over implements Card {
       tint
     )
 
-  turned: Card['turned'] = (number, part, x, y, width, height, angle, opacity = 1) =>
-    this.flying().turned(
-      EFFECTS,
-      number,
-      part,
-      x,
-      y,
-      width,
-      height,
-      (angle * Math.PI) / 1024,
-      opacity
-    )
+  turned: Card['turned'] = (number, x, y, width, height, angle, opacity = 1) =>
+    this.flying().turned(EFFECTS, number, x, y, width, height, (angle * Math.PI) / 1024, opacity)
 
   triangle(corners: ArrayLike<number>, tile: number, light: number, opacity: number): void {
     const { pixel } = this

@@ -1,11 +1,11 @@
 import type { Moment, Part } from '../parts.ts'
 import { BRIGHT, GLASS, MODES, offsets, PLAIN, SOFT, TILES } from './banks.ts'
 import { BOLT, DEBRIS, INSECTS } from './objects.ts'
-import { CUT, DARKER, MIDDLE, PANE, ROUND } from './records.ts'
+import { CUT, DARKER, PANE, ROUND } from './records.ts'
 import { FAR, type Painted, snapped } from './sprites.ts'
 import type { Stage } from './stage.ts'
 import { twice } from './twice.ts'
-import { bucketOf, STEP } from './view.ts'
+import { bucketOf, meanOf, STEP } from './view.ts'
 
 /** Added to the depth of bolts and insects. */
 const BIAS = -128
@@ -209,8 +209,7 @@ export class Spells {
       const right = Math.min(screen[0]!, screen[two]!, screen[three]!) >= size.width
       const low = Math.min(screen[1]!, screen[two + 1]!, screen[three + 1]!) >= size.height
       if (left || right || low) continue
-      const sum = screen[2]! + screen[two + 2]! + screen[three + 2]!
-      const depth = Math.floor(((sum + 3 * MIDDLE) * 85) / 256) - MIDDLE
+      const depth = meanOf(screen[2]! + screen[two + 2]! + screen[three + 2]!)
       // The original darkens the second half once more, if the first is in the picture
       if (screen[2]! > DARKER) light = Math.max(light + Math.ceil((DARKER - screen[2]!) / 256), 1)
       const { sorted } = this.stage

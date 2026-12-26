@@ -18,7 +18,7 @@ import { FROM_BELOW, MODEL, shortest, STAGED, type Things } from './objects.ts'
 import type { Sorted } from './sorted.ts'
 import type { Stage } from './stage.ts'
 import { twice } from './twice.ts'
-import { bucketOf, STEP, type View } from './view.ts'
+import { bucketOf, meanOf, STEP, type View } from './view.ts'
 
 /** Triangles in one instance. Unused ones take no room on the screen. */
 export const PIECE = 32
@@ -54,11 +54,6 @@ const [SCALE, TILT, ROLL, HELD_STEP, LENGTH, FRAME, FROM, TO, DISGUISE, SHOWN_TR
 /** `morph0_mem`: size of a morph, number of its parts, their lengths, and the parts prepared. */
 const MORPH = { size: 0x170, parts: 4, lengths: 0x58, prepared: 0xa8, part: 10 }
 
-/** A step of the table of light, `Banks.lights`. */
-export const DIRECTION = Math.PI / 16
-/** Depth that the original adds to that of each corner on the ground. */
-export const MIDDLE = 0x7000
-
 /**
  * A blast pushes the points of a model away for three pictures, each time half as much
  * (004762b0): this much at this height and above it, and less with the distance.
@@ -86,9 +81,9 @@ const [WHITE, GREY] = [32, 25]
  */
 export class Records {
   count = 0
-  data = new Float32Array(256 * STRIDE)
+  data = new Float32Array(1024 * STRIDE)
   /** The number of each one's object in `Things`. */
-  thing = new Uint16Array(256)
+  thing = new Uint16Array(1024)
   private readonly game: Game
   private readonly banks: Banks
   private readonly things: Things
@@ -516,8 +511,7 @@ export class Triangles {
     if (bits & BRIGHT && !this.cut) light = Math.max(light, 32)
     // Kept as whole numbers, because others are garbage
     this.light = light | 0
-    const depth = Math.floor(((sum + 3 * MIDDLE) * 85) / 256)
-    this.bucket = bucketOf(depth - MIDDLE, -16 * triangles[t + 10]!)
+    this.bucket = bucketOf(meanOf(sum), -16 * triangles[t + 10]!)
     this.step = STEP.model + (triangles[t + 11]! & 255)
     if (bits & PLAIN && !this.cut) this.tile = TILES
     else {

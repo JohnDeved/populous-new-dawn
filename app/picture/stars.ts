@@ -52,7 +52,6 @@ export class Stars {
       { length: 8 },
       (_, i) => rules.data.getUint32(table + 4 * i, true) & 0xffffff
     )
-    this.flat.mission()
   }
 
   draw({ camera, screen }: Moment): void {

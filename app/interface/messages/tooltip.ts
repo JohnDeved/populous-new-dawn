@@ -4,6 +4,7 @@ import type { Layout } from '../../parts.ts'
 import { WIDTH } from '../../screen.ts'
 import { lineHeight, SMALL, widthOf, wrap } from '../fonts.ts'
 import { above, area, type Box, frame, type Item, type Spot, text } from '../items.ts'
+import { kept } from '../kept.ts'
 import { colour, frameRow, TOOLTIP } from '../looks.ts'
 import { wordsAt } from './words.ts'
 
@@ -61,7 +62,7 @@ interface Lines {
 }
 
 /** Of 13 widths the one that leaves the least space at the ends of the lines. */
-function wrapped(words: string): Lines {
+const wrapped = kept((words: string): Lines => {
   const all = widthOf(SMALL, words)
   const least = WIDTH >> 3
   const first = Math.max(Math.min(all >> 1, cut((2 * WIDTH) / 5) - 10) - 60, least)
@@ -80,7 +81,7 @@ function wrapped(words: string): Lines {
     width,
     lines: lines.map(line => ({ words: line, x: (width - widthOf(SMALL, line)) >> 1 })),
   }
-}
+})
 
 // One line that runs --------------------------------------------------------------------------
 

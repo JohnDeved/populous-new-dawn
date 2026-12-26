@@ -46,6 +46,8 @@ export class Element {
 
   /** Take over a new list, once per tick. `early`: it shows a turn before its time. */
   show(items: readonly Item[], early: boolean, screen: Screen): void {
+    // As a rule there is still nothing
+    if (!items.length && !this.parts.size) return
     const parts = new Map<string, Part>()
     for (const [key, list] of partsOf(items)) {
       const flies = list[0]!.flies !== undefined
@@ -210,23 +212,6 @@ class Painting implements Part, Sheet {
   }
 }
 
-type Edges = [left: number, top: number, right: number, bottom: number]
-
-function edgesOf(item: PaintedItem): Edges {
-  if (item.kind === 'triangles') {
-    const [x, y] = [item.points.map(point => point[0]!), item.points.map(point => point[1]!)]
-    return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)].map(Math.ceil) as Edges
-  }
-  const { x, y, width, height, clip = [-Infinity, -Infinity, Infinity, Infinity] } = item
-  const [left, top] = [Math.max(x, clip[0]), Math.max(y, clip[1])]
-  return [
-    left,
-    top,
-    Math.max(left, Math.min(x + width, clip[2])),
-    Math.max(top, Math.min(y + height, clip[3])),
-  ]
-}
-
 /** What a box has in common with another. Items may reach over the edge of their sheet. */
 function within(box: Box, other: Box | undefined): Box | undefined {
   if (!other) return undefined
@@ -245,19 +230,36 @@ function nearby(box: Box, screen: Screen): Box {
 
 /** The box around some items, in whole units. */
 export function around(items: readonly PaintedItem[]): Box {
-  const all: Edges = [Infinity, Infinity, -Infinity, -Infinity]
+  let left = Infinity
+  let top = Infinity
+  let right = -Infinity
+  let bottom = -Infinity
   for (const item of items) {
-    const [left, top, right, bottom] = edgesOf(item)
-    all[0] = Math.min(all[0], left)
-    all[1] = Math.min(all[1], top)
-    all[2] = Math.max(all[2], right)
-    all[3] = Math.max(all[3], bottom)
+    if (item.kind === 'triangles') {
+      for (const { 0: x, 1: y } of item.points) {
+        left = Math.min(left, Math.ceil(x!))
+        top = Math.min(top, Math.ceil(y!))
+        right = Math.max(right, Math.ceil(x!))
+        bottom = Math.max(bottom, Math.ceil(y!))
+      }
+      continue
+    }
+    const { x, y, width, height, clip = NO_CLIP } = item
+    const from = Math.max(x, clip[0]!)
+    const above = Math.max(y, clip[1]!)
+    left = Math.min(left, from)
+    top = Math.min(top, above)
+    right = Math.max(right, from, Math.min(x + width, clip[2]!))
+    bottom = Math.max(bottom, above, Math.min(y + height, clip[3]!))
   }
-  const [x, y] = [Math.floor(all[0]), Math.floor(all[1])]
-  const [width, height] = [Math.ceil(all[2]) - x, Math.ceil(all[3]) - y]
+  const x = Math.floor(left)
+  const y = Math.floor(top)
+  const width = Math.ceil(right) - x
+  const height = Math.ceil(bottom) - y
   if (!Number.isFinite(x + y + width + height)) throw new Error('An item without a place')
   return { x, y, width, height }
 }
+const NO_CLIP = [-Infinity, -Infinity, Infinity, Infinity]
 
 /** The part of the new list that looks different, if any. The whole list may have moved. */
 export function difference(
@@ -268,16 +270,19 @@ export function difference(
 ): Box | undefined {
   const moved = x !== box.x || y !== box.y
   if (before.length !== now.length) return box
-  const changed: PaintedItem[] = []
+  let changed: PaintedItem[] | undefined
   for (let i = 0; i < now.length; i++) {
     if (sameItem(before[i]!, now[i]!, box.x - x, box.y - y)) continue
     if (moved) return box
-    const both = [before[i]!, now[i]!]
-    // A gold bar moves on behind the blue one, and nobody sees it
-    const hidden = now.some((top, k) => k > i && hides(top, both) && hides(before[k]!, both))
-    if (!hidden) changed.push(...both)
+    if (!isHidden(before, now, i)) (changed ??= []).push(before[i]!, now[i]!)
   }
-  return changed.length ? around(changed) : undefined
+  return changed && around(changed)
+}
+
+/** A gold bar moves on behind the blue one, and nobody sees it. */
+function isHidden(before: readonly PaintedItem[], now: readonly PaintedItem[], i: number): boolean {
+  const both = [before[i]!, now[i]!]
+  return now.some((top, k) => k > i && hides(top, both) && hides(before[k]!, both))
 }
 
 function hides(top: PaintedItem, items: PaintedItem[]): boolean {
@@ -287,10 +292,9 @@ function hides(top: PaintedItem, items: PaintedItem[]): boolean {
 }
 
 function sameItem(a: PaintedItem, b: PaintedItem, right: number, down: number): boolean {
-  const [one, two] = [
-    a as unknown as Record<string, unknown>,
-    b as unknown as Record<string, unknown>,
-  ]
+  if (a === b) return !(right || down)
+  const one = a as unknown as Record<string, unknown>
+  const two = b as unknown as Record<string, unknown>
   for (const key in one) {
     // Says where the sheet stands, not what is on it
     if (key === 'at') continue
@@ -306,8 +310,14 @@ function sameItem(a: PaintedItem, b: PaintedItem, right: number, down: number): 
 function same(a: unknown, b: unknown): boolean {
   if (a === b) return true
   if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (a.length !== b.length) return false
+    for (let i = 0; i < a.length; i++) if (!same(a[i], b[i])) return false
+    return true
+  }
   for (const key in a)
     if (!same((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]))
       return false
-  return Object.keys(a).length === Object.keys(b).length
+  for (const key in b) if (!(key in a)) return false
+  return true
 }

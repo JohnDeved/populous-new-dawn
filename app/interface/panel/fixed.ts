@@ -52,6 +52,9 @@ function switchFrame(game: Game, button: Button, row: number, enabled = button.e
   return frame(pictures, boxOf(game, button), enabled ? {} : { opacity: GLASS })
 }
 
+/** The last circle around the camera on the map. It hardly ever changes. */
+let circle = { x: 0, y: 0, radius: 0, colour: '', lines: [] as Item[] }
+
 /**
  * Circle, arrow and frame over the round map. The arrow shows from where the camera looks. The
  * map itself is part of the world's picture.
@@ -64,10 +67,13 @@ const map: ButtonLayout = (button, game) => {
     const [right, down] = onCircle(game, away, angle)
     return [x + right, y + down]
   }
-  const items: Item[] = []
   const blue = tribeColour(game, game.globals.player_tribe, LIGHT)
-  for (let angle = 0; angle < 2048; angle += 64)
-    items.push(line(game, point(radius, angle), point(radius, angle + 64), blue))
+  if (circle.x !== x || circle.y !== y || circle.radius !== radius || circle.colour !== blue) {
+    circle = { x, y, radius, colour: blue, lines: [] }
+    for (let angle = 0; angle < 2048; angle += 64)
+      circle.lines.push(line(game, point(radius, angle), point(radius, angle + 64), blue))
+  }
+  const items = [...circle.lines]
   const behind = (turn: number) => 2047 - ((game.player.camera_angle + turn) & 2047)
   const points = [
     point(radius + 4, behind(0x200)),
@@ -140,7 +146,8 @@ const mana: ButtonLayout = (button, game) => {
     const colours = MANA_COLOURS[Number(x >= enough)]!
     const index = rules.bytes[colours + Number(x < end)]!
     const ink = colour(game, blink ? 'red' : index)
-    items.push(area(ink, { x, y: inside.y, width: 1, height: inside.height + 1 }))
+    const { y, height } = inside
+    items.push({ kind: 'area', colour: ink, x, y, width: 1, height: height + 1 })
   }
   return items
 }

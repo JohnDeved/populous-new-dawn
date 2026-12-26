@@ -42,6 +42,9 @@ const [BEHIND, RANGE] = [4096, 0x9000000]
 const IDS = 2000
 const [X, Y, DEPTH] = [0, 1, 2]
 
+/** What it depends on besides the turn. */
+const CAMERA = ['camera_x', 'camera_y', 'camera_angle', 'camera_scale', 'camera_pitch'] as const
+
 /** Corners of a row of cells, as the camera sees them. */
 class Row {
   readonly x = new Float64Array(SPAN + 1)
@@ -80,8 +83,8 @@ export class Look implements Heard {
   private cells = 0
   private readonly categories: number
   private readonly preset: number
-  /** Memory for a place that the rules work out. */
-  private readonly place: number
+  /** Memory for a place that the rules work out, borrowed for a look. */
+  private place = 0
   private waves: Uint8Array = new Uint8Array()
   private turn = 0
   private fog = false
@@ -96,7 +99,6 @@ export class Look implements Heard {
     this.at = offsets(game, 'object')
     this.categories = game.rules.address('terrain_categories')
     this.preset = game.rules.address('current_view')
-    this.place = game.rules.allocate(6)
   }
 
   sees(id: number): boolean {
@@ -104,6 +106,27 @@ export class Look implements Heard {
   }
 
   look(): void {
+    if (this.hasChanged()) this.game.rules.borrow(6, this.lookWith)
+  }
+
+  /** The turn and the camera of the last look. */
+  private readonly last = new Int32Array(CAMERA.length + 1)
+
+  private hasChanged(): boolean {
+    const { last } = this
+    const { state, player } = this.game
+    let changed = last[CAMERA.length] !== state.turn
+    last[CAMERA.length] = state.turn
+    for (let i = 0; i < CAMERA.length; i++) {
+      const now = player[CAMERA[i]!]
+      if (last[i] !== now) changed = true
+      last[i] = now
+    }
+    return changed
+  }
+
+  private readonly lookWith = (place: number): void => {
+    this.place = place
     const { game, view } = this
     const { data } = game.rules
     const { globals, state, player: tribe } = game

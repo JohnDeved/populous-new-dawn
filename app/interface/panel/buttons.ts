@@ -42,15 +42,20 @@ export function eachPanel(game: Game, visit: (panel: number, glass: boolean) => 
   }
 }
 
+/** The buttons of a game by their numbers, so that nobody makes new ones in every tick. */
+const known = new WeakMap<Game, Button[]>()
+
 /** Visits the buttons of the open panels from back to front. */
 export function eachButton(game: Game, visit: (button: Button) => void): void {
   const { data } = game.rules
   const size = game.sizeOf('button')
+  let buttons = known.get(game)
+  if (!buttons) known.set(game, (buttons = []))
   eachPanel(game, panel => {
     if (data.getInt32(panel + STATE, true) !== OPEN) return
     const number = data.getInt16(panel + NUMBER, true)
     for (let next = data.getInt16(panel + FIRST_BUTTON, true); next;) {
-      const button = game.view('button', game.globals.buttons + next * size)
+      const button = (buttons[next] ??= game.view('button', game.globals.buttons + next * size))
       if (button.alive && button.panel === number) visit(button)
       ;({ next } = button)
     }
@@ -62,7 +67,8 @@ export const toX = (place: number) => Math.trunc((place * 640) / 65536)
 export const toY = (place: number) => Math.trunc((place * 480 + 240) / 65536)
 
 function boxAt({ rules }: Game, place: number, size: number): Box {
-  const [left, top] = [rules.data.getInt32(place, true), rules.data.getInt32(place + 4, true)]
+  const left = rules.data.getInt32(place, true)
+  const top = rules.data.getInt32(place + 4, true)
   const right = left + rules.data.getInt32(size, true)
   const bottom = top + rules.data.getInt32(size + 4, true)
   return {

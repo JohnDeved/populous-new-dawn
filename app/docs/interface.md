@@ -49,10 +49,11 @@ export function messages(layouts: Places<Layout>): void {
 | a rectangle, its outline, a line | `area(colour, box)`, `outline(colour, box)`, `line(game, from, to, colour)` | `items.ts`, `lines.ts` |
 | a colour | `colour(game, 'dark')`, `colour(game, 0x98)`, `tribeColour(game, tribe, PEOPLE)`, `cream(game)` | `looks.ts` |
 | opacity | `{ opacity: GLASS }` at each item | `items.ts` |
-| something that flies, turns or is a model | `{ flies: 1 }` at the item, a number for each thing, below 0 in its first tick. The graphics card draws it between its places of the last two ticks, over the whole window. Only pictures of HFX and models can fly. Only then a sprite may have `turn: { angle, part }`: that part of the picture, usually `coveredPart`, fills the box and turns to the left around its middle, 2048 for all around | `items.ts`, `flight.ts` |
+| something that flies, turns or is a model | `{ flies: 1 }` at the item, a number for each thing, below 0 in its first tick. The graphics card draws it between its places of the last two ticks, over the whole window. Only pictures of HFX and models can fly. Only then a sprite may have `turn`, an angle, 2048 for all around: the part of the picture that is not empty (`coveredPart`) fills the box and turns to the left around its middle | `items.ts`, `flight.ts` |
 | the model of a building | `kind: 'model'`, always with `flies`. `modelOf` makes it | `panel/model.ts` |
 | to cut at a border | `clip: [left, top, right, bottom]` at each item. As in the original a picture there is squeezed, not cut | |
 | the size of a picture | `pictureOf(HFX, 705).width` | `pictures.ts` |
+| something that is the same in most ticks and takes work, such as broken lines | `kept(make)`: gives the last result again while it is given the same | `kept.ts` |
 | the live buttons of a panel | `eachButton`, `boxOf`, `buttonAt` | `panel/buttons.ts` |
 | the gold and blue bar of a charge | `charge(game, box, cost, mana)` | `panel/charge.ts` |
 
@@ -789,45 +790,7 @@ HFX has 1,615 pictures, HSPR 7,953, POINT 162. `pictures.ts` reads them.
 
 **Tables in the program** that we copy as data: panels and buttons (4), kinds of messages 0059caf8, menus 005d9c98 with items, star map buttons 0059dff8, cursor rows 005add60, statistics rows 005add30, topics 0059a194, window tables 005ca9b0 to 005cae90. They are part of the memory the game starts with. Read them there by name (`plan.md` 3); do not copy them.
 
-## 16. What the old React version did wrong
-
-Seen in its source (`old/app`). Do not carry these over.
-
-**Message box** (`original-campaign-popup.tsx`, `campaign-popup-layout.ts`)
-
-1. **The parchment is opaque.** `campaign-popup-tiles.png` has only alpha 0 and 255 and nothing lowers it. The original shows it at 85/255. This alone makes it a brown plate instead of glass. The result panel (`result-panel.png`) has the same fault.
-2. **No growing and shrinking** out of the tab; it just appears.
-3. The width follows the browser window: line breaks change with the size and with the frame rate display.
-4. The hovered button is steadily lit instead of blinking; a focus outline is added.
-5. The box shrinks itself to fit instead of keeping one scale with the rest.
-6. Tab and box hang together as a browser `details` element, with a help column of 340 pixels and own rules for small windows.
-
-**Elsewhere**
-
-7. The main menu uses the **startup background** (face, feathers, logos) instead of the plain wall, and draws a bright frame around the chosen row. A "Fullscreen" button stands in the corner.
-8. Nearest neighbour at broken scales, up to 2.5 in half steps, so strokes have uneven width.
-9. The panel leaves a strip at the bottom with buttons and a footer of its own; the lower part has a CSS `ridge` border and `padding` instead of the frame 707 to 711.
-10. The tabs lie above the portrait layer (`z-index: 2`); in the original the Shaman's hair and staff stand out over the tabs.
-11. Status messages, hints, "skip" button, warnings for small windows, frame rate panel and dialogs in Arial with rounded or `outset` borders. None of it exists in the original.
-12. In-game saves show browser explanations in the menu.
-13. Opacity was sometimes set on the whole button, sometimes on the frame. See 3.1.
-14. Places were typed as CSS numbers per element, so scaling by k rounded each one alone. Use the unit grid.
-
-Its tooltip widths, line breaking rule, message tab pieces, the statistics rows and the 2/3 opacity of the in-game menu were right and can be reused after the comparison.
-
-## 17. Corrections to `original/docs/interface.md`
-
-- "Menus: drawn at 640 x 480 in 8-bit colour" holds only before a game. In a game they lie over the 3D picture (chapter 9).
-- A button frame at rest is `821`; `830` is under the pointer and `839` held. The page says the same, but box buttons use `830` blinking.
-- Info panels do not dissolve in the Direct3D version.
-- `pop3mask` and the middle mouse numbers: see `platform.md` and `controls.md`.
-
 ## 18. Proof, tools, open points
-
-**Working folder** `/tmp/claude-0/s/029295391233/scratchpad/playable/iface`:
-
-- `scn3.py` runs a mission in the original with a fake Direct3D and lists every interface draw call with place, picture, text, font, opacity and calling function (`lst`), and paints the picture (`shot`). `men.py` does the same for the 8 bit menus.
-- Pictures from the original: `hud1.png` (box, glass), `boxm1.png`, `boxm2.png`, `hud3.png`, `hud4.png` (tabs), `sp.png` (spells), `tabs.png`, `pan_*.png` (info panels), `cur_*.png`, `stat.png`, `help.png`, `help1006.png`, `pm2.png`, `pm15.png`, `pmsound.png`, `pmload.png` (menu in the game), `men_*.png`, `opt_*.png` (menus), `star1.png`, `loading_back.png`, `r1024.png`, `r1920.png`.
 
 **Drawn and measured:** panel with all tabs, hover on tab, spell, follower; box in three modes, hovered buttons, closing; tabs of all 9 kinds, falling and lying; tooltips; info panels of all kinds, also pointed at and pressed; pointers for orders, buildings, spells, blocked and too far, the middle button; box drag; statistics; encyclopaedia; pause, countdown, Call To Arms, flyby line; in-game menu with options and lists; menus 0 to 4, 6, 9 to 21; star map with level 1; loading; 1024 x 768 and 1920 x 1080.
 

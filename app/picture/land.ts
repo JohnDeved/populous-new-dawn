@@ -43,10 +43,11 @@ const REACH = 44
 /** Units of depth that ground under a building is painted earlier. */
 const FOOTPRINT = 0x100
 /**
- * Changed cells that are painted for a picture, so a Volcano never holds it up. The others wait for
- * the next pictures. The original paints 150 (004be330).
+ * Changed cells that are painted in a second. The others wait, so that footprints never hold a picture
+ * up. When a Volcano changes many it goes faster: all wait about an eighth of a second then. The
+ * original paints 150 in each of its pictures (004be330).
  */
-export const PAINTED = 200
+const [PAINTED, FASTER] = [2400, 8]
 /** Pixels along each side of the water. It covers 8 x 8 cells. */
 const WATER = 256
 
@@ -143,10 +144,10 @@ export function land(stage: Stage): Part {
       paintWater(water, colours)
     },
     turn: () => tiles.painter.look(game, ground),
-    draw({ camera }) {
+    draw({ camera, dt }) {
       mesh.visible = camera.globe === 0
       if (exact) leaveOut()
-      tiles.update(PAINTED)
+      tiles.update(Math.ceil(dt * Math.max(PAINTED, FASTER * tiles.painter.count)) || 1)
       const { land_darkening_start: start, land_distance_darkening: strength } = game.globals
       dimming.value.set(start, strength / 256)
     },

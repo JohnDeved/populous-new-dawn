@@ -75,10 +75,10 @@ export type SpriteItem = Common &
     repeat?: [number, number]
     mirror?: 'x' | 'y' | 'b'
     /**
-     * Only with `flies`: a part of the picture fills the box, turned to the left around its
-     * middle, 2048 for all around.
+     * Only with `flies`: the part of the picture that is not empty fills the box, turned to the left
+     * around its middle, 2048 for all around.
      */
-    turn?: { angle: number; part: Box }
+    turn?: number
     /**
      * What the bytes of the picture are, if not colours. `table`: colour and opacity, by the
      * table AL. Only in the menus before a game: `shade` darkens or brightens what is below,
@@ -265,5 +265,6 @@ export function* partsOf(items: readonly Item[]): Generator<[key: string, part: 
   }
 }
 
-const nameOf = ({ flies, glide = '', at }: Item) =>
+/** The name of the canvas that an item lies on. */
+export const nameOf = ({ flies, glide = '', at }: Item): string =>
   flies === undefined ? glide + (typeof at === 'object' ? at.name : (at ?? '')) : 'flies'

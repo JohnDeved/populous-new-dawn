@@ -8,10 +8,12 @@
  * `pnpm run dev` has to run, or PAGE is the address of the page.
  */
 import { chromium } from 'playwright-core'
+import type { Picture } from '../app/parts.ts'
 import type { Game } from '../game/game.ts'
 
 /** What main.tsx puts into the page, and what `prepare` adds. */
 declare const game: Game
+declare const picture: Picture
 declare const probe: {
   buttons(): { id: number; x: number; y: number }[]
   /** Open a tab. The memory is then what `back` brings back. */
@@ -54,6 +56,8 @@ await page.evaluate(async () => {
   const real = game.tick
   type Given = NonNullable<Parameters<Game['tick']>[0]>
   let waiting: ((given: Given) => void)[] = []
+  // What the last picture shows behind the panel is not the concern of this judge
+  picture.pick = (x, y) => ({ screen: { x, y } })
   // The page's own loop asks for ticks. It gets only those that we want
   game.tick = given => waiting.shift()?.(given!)
   const memory = () => game.rules.bytes.slice(from, to)

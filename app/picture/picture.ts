@@ -50,6 +50,15 @@ const EVERYWHERE: readonly unknown[] = [objects, sky, globe, map]
  */
 const ON_SCREEN: Record<number, readonly unknown[]> = {}
 
+/**
+ * From so many pixels per CSS pixel on nobody sees the steps of an edge, and smoothing costs a phone
+ * the most. WebGPU knows only four samples or none.
+ */
+const FINE = 2.5
+
+/** Room for the pictures of a large battle, because the card's buffer grows anew. */
+const BATTLE = 8192
+
 /** The round map stands here in the original. */
 const MAP_AT = { x: 0, y: 0, width: 100, height: 96 }
 
@@ -60,8 +69,9 @@ export async function createPicture(
   canvas: HTMLCanvasElement,
   { exact = false, webgl = false } = {}
 ): Promise<Picture> {
-  /** The shaders place everything themselves. */
+  /** Only its layers count, see `ON_GLOBE`. The shaders place everything themselves. */
   const camera = new OrthographicCamera()
+  camera.matrixWorldAutoUpdate = false
   const empty = new Color()
   /** Only here, so they outlive a lost card. */
   const footprints = new Footprints(game)
@@ -72,16 +82,35 @@ export async function createPicture(
   let begin: (() => Promise<void>) | undefined
   let pointer: Pointer | undefined
   let over: Over | undefined
+  /** The player's wish, what follows from it, and what there is. */
+  let wish: boolean | undefined
+  const isSmooth = () => !exact && (wish ?? devicePixelRatio < FINE)
+  let wanted = isSmooth()
+  let built = false
+  /** All shaders are there. */
+  let prepared = false
+  /** The card is gone, or the edges are to look different. */
+  let stale = false
 
   async function build() {
-    const renderer = new WebGPURenderer({ canvas, antialias: !exact, forceWebGL: webgl })
+    built = wanted
+    prepared = stale = false
+    const renderer = new WebGPURenderer({
+      canvas,
+      antialias: built,
+      forceWebGL: webgl,
+      // Or a laptop with two cards takes the slow one
+      powerPreference: 'high-performance',
+    })
     // Raw numbers of the palette all the way, see colours.ts
     renderer.outputColorSpace = LinearSRGBColorSpace
     renderer.toneMapping = NoToneMapping
     renderer.setPixelRatio(1)
-    renderer.onDeviceLost = () =>
-      void rebuild().catch((error: unknown) => game.complain(error, 'picture'))
+    renderer.onDeviceLost = renew
     await renderer.init()
+    // Nobody has to work out matrices for each picture
+    const scene = new Scene()
+    scene.matrixWorldAutoUpdate = false
     const colours = new Colours(game, files)
     const banks = new Banks(game, files, colours, exact)
     const things = new Things(game, exact ? originalPart(game) : undefined)
@@ -89,7 +118,7 @@ export async function createPicture(
       game,
       files,
       renderer,
-      scene: new Scene(),
+      scene,
       exact,
       view: new View(exact),
       disc: new Disc(exact),
@@ -100,7 +129,7 @@ export async function createPicture(
       banks,
       things,
       records: new Records(game, banks, things),
-      sorted: new Sorted(banks),
+      sorted: new Sorted(banks, BATTLE),
     }
     const made = stage
     layers = LAYERS.map(layer => layer(made))
@@ -112,6 +141,7 @@ export async function createPicture(
 
   /** The card took everything away, for example after sleep. A lost canvas never comes back. */
   async function rebuild() {
+    if (!stale) return
     // It may refuse, being gone already
     void stage?.renderer.dispose().catch(() => {})
     stage = undefined
@@ -122,14 +152,39 @@ export async function createPicture(
     await begin?.()
   }
 
+  /** Rebuilding and bringing in a mission wait for each other. */
+  let work = Promise.resolve()
+  function next(step: () => Promise<void>): Promise<void> {
+    const done = work.then(step)
+    work = done.catch(() => {})
+    return done
+  }
+
+  function renew() {
+    stale = true
+    next(rebuild).catch((error: unknown) => game.complain(error, 'picture'))
+  }
+
   async function mission() {
-    begin = mission
     if (!stage) return
     const { colours, ground } = stage
-    colours.mission()
-    ground.mission()
-    await Promise.all(layers.map(layer => layer.mission?.()))
-    over!.mission()
+    try {
+      colours.mission()
+      ground.mission()
+      await Promise.all(layers.map(layer => layer.mission?.()))
+      if (!prepared) await prepare(stage)
+      prepared = true
+    } catch (error) {
+      // If the card went meanwhile, the next step does it again
+      if (!stale) throw error
+    }
+  }
+
+  /** Builds the shaders. Else the first picture that needs one would wait for it. */
+  async function prepare({ renderer, scene }: Stage) {
+    camera.layers.enableAll()
+    for (const mesh of scene.children) mesh.visible = true
+    await renderer.compileAsync(scene, camera)
   }
 
   const onScreen = () => {
@@ -138,8 +193,18 @@ export async function createPicture(
   }
 
   async function other() {
-    begin = other
     if (stage) await Promise.all(onScreen().map(layer => layer.screen?.()))
+  }
+
+  /** A mission or another screen begins. */
+  async function bring(step: () => Promise<void>) {
+    begin = step
+    // Browsers also change it when the player zooms, so not in the middle of a mission
+    wanted = isSmooth()
+    stale ||= !stage || built !== wanted
+    await next(() => (stale ? rebuild() : step()))
+    // The card may have gone meanwhile
+    await work
   }
 
   /** What shows where nothing is drawn: the sky's colour, or black around the globe (0047a930). */
@@ -161,9 +226,9 @@ export async function createPicture(
   const picture: Picture = {
     mission() {
       footprints.mission()
-      return mission()
+      return bring(mission)
     },
-    screen: other,
+    screen: () => bring(other),
     tick(tick) {
       const all = game.globals.interface_state === PLAYING ? layers : onScreen()
       all.forEach(layer => layer.tick?.(tick))
@@ -172,8 +237,17 @@ export async function createPicture(
       stage?.ground.turn()
       layers.forEach(layer => layer.turn?.())
     },
+    get smooth(): boolean {
+      return wanted
+    },
+    set smooth(given: boolean | undefined) {
+      wish = given
+      if (isSmooth() === wanted) return
+      wanted = isSmooth()
+      renew()
+    },
     draw(moment) {
-      if (!stage) return
+      if (!stage || stale) return
       const { renderer, view, ground, scene } = stage
       fit(renderer, moment.screen)
       if (moment.loads || game.globals.interface_state !== PLAYING) {

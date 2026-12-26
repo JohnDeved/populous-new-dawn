@@ -13,6 +13,8 @@ const WAVES = 32
  * So land has to be nearer than the panel by this much to cover it.
  */
 const NEARER = 800
+/** Place of the last corner of the land in `corners`. */
+const LAST_CORNER = 10
 /** More rows of cells than there are before the farthest panel. */
 const ROWS = 80
 
@@ -21,6 +23,19 @@ export interface Place {
   x: number
   y: number
   height: number
+}
+
+/**
+ * Cells from the camera to where the land of the original ends straight ahead: at the last row of its
+ * corners, or at the edge of a disc, as in the near and the high view (0046e450, 0046e510).
+ */
+export function landEnd({ rules, view }: Game): number {
+  const {
+    bounds_kind: cornered,
+    corners,
+    draw_diameter: diameter,
+  } = view('vconfig_struct', rules.address('current_view'))
+  return cornered ? rules.data.getInt16(corners + LAST_CORNER, true) : diameter / 2
 }
 
 /** What it needs of the `View` of element.ts. */

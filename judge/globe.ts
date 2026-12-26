@@ -12,7 +12,7 @@
  */
 import { CameraMan } from '../app/controls/camera.ts'
 import type { Files, Moment } from '../app/parts.ts'
-import type { Banks } from '../app/picture/banks.ts'
+import { type Banks, EFFECTS, type Pictures } from '../app/picture/banks.ts'
 import type { Colours } from '../app/picture/colours.ts'
 import { Disc } from '../app/picture/disc.ts'
 import { Flat, PLAIN, SHAPE, STRIDE } from '../app/picture/flat.ts'
@@ -34,20 +34,35 @@ const OLD = 4
 type Batch = { count: number; box: [number, number, number, number] }
 const isBatch = (one: string | Batch): one is Batch => typeof one !== 'string'
 
-/** Knows its triangles: a quad whose corners fall together still counts as two. */
+type Place = Pick<Drawn, 'x' | 'y' | 'width' | 'height'>
+
+/**
+ * Knows its triangles: a quad whose corners fall together still counts as two. And its pictures as
+ * the original's list has them, whole. The card gets only the part that is not empty.
+ */
 class Counted extends Flat {
   readonly triangles = new Set<number>()
+  readonly whole = new Map<number, Place & { picture: number }>()
+  private readonly sizes: Pictures
+
+  constructor(banks: Banks) {
+    super(banks, true)
+    this.sizes = banks.pictures[EFFECTS]!
+  }
 
   override triangle(...given: Parameters<Flat['triangle']>): void {
     this.triangles.add(this.count)
     super.triangle(...given)
   }
 
-  /** The original's list has whole pictures, not only what the card gets. */
-  protected override scale(): void {}
+  override picture(...given: Parameters<Flat['picture']>): void {
+    const { width: widths, height: heights } = this.sizes
+    const [picture, x, y, , , , width = widths[picture]!, height = heights[picture]!] = given
+    this.whole.set(this.count, { picture, x, y, width, height })
+    super.picture(...given)
+  }
 }
 
-type Place = Pick<Drawn, 'x' | 'y' | 'width' | 'height'>
 /** The original drops some of these, and some not. */
 const isOutside = ({ x, y, width, height }: Place) =>
   x >= 640 || y >= 480 || x + width <= 0 || y + height <= 0
@@ -77,12 +92,10 @@ function theirs(draws: Drawn[]): string[] {
   return list.map(one => (isBatch(one) ? batch(one) : one))
 }
 
-function ours({ data, count, triangles }: Counted, { pictures }: Banks): string[] {
+function ours({ data, count, triangles, whole }: Counted): string[] {
   const list: (string | Batch)[] = []
-  const { left, top } = pictures[1]!
-  const numbers = new Map(Array.from(left, (x, i) => [`${x} ${top[i]}`, i]))
   for (let at = 0; at < count * STRIDE; at += STRIDE) {
-    const [ax, ay, bx, by, cx, cy, dx, dy, u, v] = data.subarray(at, at + 10) as unknown as number[]
+    const [ax, ay, bx, by, cx, cy, dx, dy] = data.subarray(at, at + 8) as unknown as number[]
     const [colour, opacity, kind] = data.subarray(at + 12, at + 15) as unknown as number[]
     if (kind === PLAIN) {
       const xs = [ax!, bx!, cx!, dx!]
@@ -90,11 +103,10 @@ function ours({ data, count, triangles }: Counted, { pictures }: Banks): string[
       const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
       add(list, triangles.has(at / STRIDE) ? 1 : 2, box as Batch['box'])
     } else {
-      const place = { x: ax!, y: ay!, width: cx! - ax!, height: cy! - ay! }
+      const place = whole.get(at / STRIDE)!
       if (isOutside(place)) continue
-      const picture = numbers.get(`${u} ${v}`)!
       const paint = kind === SHAPE ? `#${colour!.toString(16).padStart(6, '0')}` : ''
-      list.push(sprite({ ...place, picture, opacity }, paint))
+      list.push(sprite({ ...place, opacity }, paint))
     }
   }
   return list.map(one => (isBatch(one) ? batch(one) : one))
@@ -199,11 +211,11 @@ for (const { name, draws, moment, stage } of scenes(process.argv.slice(2))) {
   const cut = land.filter((text, i) => text !== ourLand[i]).length
   if (cut || land.length !== ourLand.length) wrong.push(`${cut} squares of land are cut otherwise`)
 
-  const flat = new Counted(banks, true)
+  const flat = new Counted(banks)
   const marks = new Marks({ ...stage, disc }, flat)
   marks.mission()
   marks.draw(moment)
-  const [wanted, found] = [theirs(draws), ours(flat, banks)]
+  const [wanted, found] = [theirs(draws), ours(flat)]
   const at = wanted.findIndex((text, i) => text !== found[i])
   if (at >= 0 || wanted.length !== found.length) {
     wrong.push(`${wanted.length} entries, ours ${found.length}. Number ${at}:`)
