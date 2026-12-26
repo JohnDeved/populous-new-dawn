@@ -20,7 +20,8 @@ void draw_star_map_panel(void)
     if (!is_level_open(i + 1)) continue;
     int won = is_level_won(i + 1);
     int picture = (button->kind == 1 ? 3 : button->kind == 2 ? 1 : 5) + (won != 0);
-    button->pointed = is_pointed(button->x, button->y, picture);
+    // A pressed one has moved, and may have left the pointer
+    button->pointed = is_pointed(button->x + button->pressed, button->y + button->pressed, picture);
     if (button->pointed) text = won ? WON_BEFORE : NOT_WON_YET;
   }
   start_button_pointed = is_pointed(START_X, START_Y, START_PICTURE);
