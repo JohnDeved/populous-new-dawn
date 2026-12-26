@@ -4,6 +4,7 @@ import { readImage } from '../game/image.ts'
 import { CameraMan } from './controls/camera.ts'
 import { createControls } from './controls/controls.ts'
 import { createNumbers } from './controls/numbers.ts'
+import { createPerformance, showPerformance } from './developer/performance.ts'
 import { showScenes } from './developer/scenes.tsx'
 import { createState } from './developer/state.ts'
 import { createFiles } from './files/files.ts'
@@ -56,6 +57,9 @@ async function start() {
   const parts: Part[] = [picture, interfaces, controls, sound]
   if (address.has('state')) parts.push(createState(game))
   if (address.has('numbers')) parts.push(createNumbers())
+  const watch = createPerformance(game, { picture, interface: interfaces, controls, sound })
+  parts.push(watch)
+  showPerformance(watch)
   // For the console, and for the browser runs of the judge
   Object.assign(globalThis, { game, picture, camera })
 
@@ -84,6 +88,7 @@ async function start() {
   let last = performance.now()
   const draw = (now: number) => {
     requestAnimationFrame(draw)
+    watch.begin(now)
     const dt = Math.min(now - last, LONGEST) / 1000
     last = now
     controls.move(dt)
