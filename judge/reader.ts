@@ -1,7 +1,7 @@
 /**
  * Reads the encyclopaedia in the page with the real mouse alone: asks for help about a button, a
- * person, a building and the ground, opens every topic by its links, scrolls to its end with the wheel and back with the handle, tries Back, Forward and
- * Home, and closes the book.
+ * person, a building and the ground, opens every topic by its links, scrolls to its end with the
+ * wheel and back with the handle, tries Back, Forward and Home, and closes the book.
  *
  *     node judge/reader.ts [width height]
  *
@@ -157,6 +157,11 @@ async function scrollThrough(topic: number): Promise<void> {
   await ticks()
   const middle = (await state()).scroll
   if (Math.abs(middle - end / 2) > 2) complain(`topic ${topic}: dragged to ${middle} of ${end}`)
+  // Over the control panel
+  await page.mouse.move(50 * scale, y - (end / 2) * scale)
+  await ticks()
+  const beside = (await state()).scroll
+  if (beside !== middle) complain(`topic ${topic}: ${beside} beside the book, not ${middle}`)
   // Beside the book, and far above it
   await page.mouse.move((120 + aside) * scale, 2)
   await ticks()
@@ -186,7 +191,10 @@ for (const [kind, name] of [
     await press('close')
   }
 }
+// The pause comes and goes with a turn
+await ticks(8)
 await click((370 + aside) * scale, height * 0.8)
+await ticks(8)
 const opened = await state()
 if (!opened.open || !opened.paused) complain('the help pointer does not open the book')
 // The world is slow to draw here, and nobody needs it any more

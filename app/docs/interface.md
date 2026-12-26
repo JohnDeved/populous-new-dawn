@@ -78,7 +78,7 @@ export function messages(layouts: Places<Layout>): void {
 - `python judge/sequence.py .tools/game press` plays a short scene in the original and in our rules, with the same clicks in the same ticks, and compares the panel and the flying rewards after each tick. `SEQUENCES` in it says what there is.
 - `node judge/paint.ts` paints the original's lists with our painter and compares the pixels, glass over `NAME.world.png`. Use it when you change a tool, not for a layout.
 - `python judge/book.py .tools/game` lets the original draw every page of the encyclopaedia from top to end, in a mission where little is known and in one where much is, and compares lists, links and scrolling.
-- `node judge/reader.ts 1280 720` opens every topic in the running page with the real mouse, and asks for help about a button, a person and a building.
+- `node judge/reader.ts 1280 720` opens every topic in the running page with the real mouse, and asks for help about a button, a person and a building. Run it for a tall window such as `700 900` too.
 - `node judge/flight.ts` compares what the graphics card draws over the interface with the original's picture. It needs the running page.
 - `node judge/buttons.ts` presses every button of the control panel in the running page with the real mouse, and compares the memory with the same press given straight to the rules.
 - `python judge/texts.py .tools/game` lets the original draw every text of the game as a message box and as a tooltip, and compares.

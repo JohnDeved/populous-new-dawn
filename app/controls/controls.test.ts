@@ -33,6 +33,8 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
   const hooks: Record<string, (call: object) => void> = {}
   const told: Record<string, (...given: number[]) => void> = {}
   const bytes = new Uint8Array(2000)
+  /** It takes the wheel for itself. */
+  const book = { open: false }
   let heard: unknown[] = []
   const game = {
     globals,
@@ -70,6 +72,7 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
     { pick: () => ({}) } as unknown as Picture,
     {
       at: (x: number) => (x < 100 ? 'panel' : undefined),
+      wheel: (by: number) => book.open && heard.push(`scroll ${by}`) > 0,
     } as unknown as Interface,
     {
       mission: () => {},
@@ -80,6 +83,7 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
   controls.draw!({ screen: { ratio: 1, scale: 1, ...size } } as Moment)
   return {
     ...page,
+    book,
     globals,
     controls,
     told: (name: string, ...given: number[]) => told[name]!(...given),
@@ -345,6 +349,16 @@ test('one swipe or quick turn of the wheel is one step', () => {
   // The browser zooms the page
   fire('wheel', { deltaY: 100, ctrlKey: true, timeStamp: 70_000 })
   assert.deepEqual(steps(), [])
+})
+
+test('an open book takes the wheel, also while the rules take no input', () => {
+  const { fire, tick, globals, book } = pretend()
+  book.open = true
+  globals.level_flags_1 = LOCKED
+  fire('wheel', { deltaY: 2 })
+  fire('wheel', { deltaY: -3, deltaMode: 1 })
+  // And no step nearer or farther
+  assert.deepEqual(tick(), ['scroll 2', 'scroll -99', [1, 1]])
 })
 
 test('the edges of the screen scroll only in fullscreen, and wide ones have theirs further out', () => {
