@@ -131,9 +131,11 @@ export async function createPicture(
       for (const layer of layers) layer.draw?.(moment)
       renderer.render(scene, camera)
     },
-    project(x, y, height) {
+    project(x, y, height, found = { x: 0, y: 0 }) {
       const view = stage?.view
-      return view?.locate(x, y, height) ? { x: view.found.x, y: view.found.y } : undefined
+      if (!view?.locate(x, y, height)) return undefined
+      ;({ x: found.x, y: found.y } = view.found)
+      return found
     },
     pick: (x, y) => ({ screen: { x, y } }),
     heard: { all: 0, sea: 0, low: 0, high: 0, trees: false, shield: false, weak: [] },

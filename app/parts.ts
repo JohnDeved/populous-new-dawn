@@ -72,8 +72,16 @@ export interface Screen {
 }
 
 export interface Picture extends Part {
-  /** Place of a point of the map on the screen, in units, or nothing if it is behind. */
-  project(x: number, y: number, height: number): { x: number; y: number } | undefined
+  /**
+   * Place of a point of the map on the screen, in units, or nothing if it is behind. It comes in
+   * `found`, if that is given: for loops that run per picture.
+   */
+  project(
+    x: number,
+    y: number,
+    height: number,
+    found?: { x: number; y: number }
+  ): { x: number; y: number } | undefined
   /** What is at this place of the screen, in units. */
   pick(x: number, y: number): Pointed
   /** For the sound: triangles in the near half of the picture, and who is in view. */
