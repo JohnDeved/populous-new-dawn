@@ -205,7 +205,7 @@ async function start() {
     if (ready) {
       const window = { width: innerWidth, height: innerHeight, ratio: devicePixelRatio }
       const screen = screenOf(window, {
-        size: options.screen(window),
+        size: options.size(window),
         ...(game.globals.session_flags & NO_PANEL && { panel: 0 }),
       })
       const { tickPart, turnPart } = standing ? still : clock
