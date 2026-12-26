@@ -6,7 +6,7 @@ import { test } from 'node:test'
 /** The parts of the app never import each other. What they share is in these files. */
 const SHARED = ['app/parts.ts', 'app/screen.ts']
 /** Files that put the parts together. */
-const TOP = ['app/main.tsx', 'app/parts.ts', 'app/imports.test.ts']
+const TOP = ['app/main.tsx', 'app/parts.ts', 'app/flow.test.ts', 'app/imports.test.ts']
 /** Packages and who may use them. */
 const PACKAGES: Record<string, string[]> = {
   react: ['app/interface/', 'app/developer/'],
