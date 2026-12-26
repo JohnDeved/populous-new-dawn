@@ -17,8 +17,8 @@ interface Place<T extends Any> {
  * replace them, with the same words as for the rules.
  */
 export class Places<T extends Any> {
-  /** Functions of the original that one of ours stands for. */
-  readonly stands = new Map<string, string>()
+  /** Functions of the original that one of ours stands for. Two can share one, on two screens. */
+  readonly stands: [original: string, name: string][] = []
   private readonly places = new Map<string, Place<T>>()
   private readonly complain: (error: unknown, name: string) => void
 
@@ -31,7 +31,7 @@ export class Places<T extends Any> {
     const place = this.place(name)
     const added = { content }
     place.contents.push(added)
-    for (const original of instead) this.stands.set(original, name)
+    for (const original of instead) this.stands.push([original, name])
     this.renew(place)
     // A mod may take something back itself, and it goes once more with the mod
     return () => {
