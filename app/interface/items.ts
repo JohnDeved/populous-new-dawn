@@ -78,7 +78,7 @@ export type SpriteItem = Common &
      * Only with `flies`: the part of the picture that is not empty fills the box, turned to the left
      * around its middle, 2048 for all around.
      */
-    turn?: { angle: number; part: Box }
+    turn?: number
     /**
      * What the bytes of the picture are, if not colours. `table`: colour and opacity, by the
      * table AL. Only in the menus before a game: `shade` darkens or brightens what is below,

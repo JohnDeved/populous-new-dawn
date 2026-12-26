@@ -53,7 +53,7 @@ function drawSprite(card: Card, before: SpriteItem, now: SpriteItem, part: numbe
   const width = between(before.width, now.width, part)
   const height = between(before.height, now.height, part)
   const { picture, opacity, palette, turn } = now
-  if (!turn) return card.picture(picture, x, y, width, height, opacity, palette)
-  const angle = turning((before.turn ?? turn).angle, turn.angle, part)
+  if (turn === undefined) return card.picture(picture, x, y, width, height, opacity, palette)
+  const angle = turning(before.turn ?? turn, turn, part)
   card.turned(picture, x, y, width, height, angle, opacity)
 }
