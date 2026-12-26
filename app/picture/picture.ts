@@ -65,9 +65,9 @@ export async function createPicture(
   let pointer: Pointer | undefined
   let over: Over | undefined
   /** The player's wish, what follows from it, and what there is. */
-  let smoothing: boolean | undefined
-  const smooth = () => !exact && (smoothing ?? devicePixelRatio < FINE)
-  let wanted = smooth()
+  let wish: boolean | undefined
+  const isSmooth = () => !exact && (wish ?? devicePixelRatio < FINE)
+  let wanted = isSmooth()
   let built = false
   /** All shaders are there. */
   let prepared = false
@@ -86,7 +86,7 @@ export async function createPicture(
     renderer.outputColorSpace = LinearSRGBColorSpace
     renderer.toneMapping = NoToneMapping
     renderer.setPixelRatio(1)
-    renderer.onDeviceLost = again
+    renderer.onDeviceLost = renew
     await renderer.init()
     const colours = new Colours(game, files)
     const banks = new Banks(game, files, colours, exact)
@@ -129,13 +129,17 @@ export async function createPicture(
     if (running) await mission()
   }
 
-  const again = () => void rebuild().catch((error: unknown) => game.complain(error, 'picture'))
+  /** One after the other. */
+  let renewed = Promise.resolve()
+  function renew() {
+    renewed = renewed.then(rebuild).catch((error: unknown) => game.complain(error, 'picture'))
+  }
 
   async function mission(): Promise<void> {
     running = true
     if (!stage) return
     // Browsers also change it when the player zooms, so not in the middle of a mission
-    wanted = smooth()
+    wanted = isSmooth()
     if (built !== wanted) return rebuild()
     const { colours, ground } = stage
     colours.mission()
@@ -171,24 +175,26 @@ export async function createPicture(
 
   await build()
   const picture: Picture = {
-    mission() {
+    async mission() {
       footprints.mission()
-      return mission()
+      await renewed
+      await mission()
     },
     tick: tick => layers.forEach(layer => layer.tick?.(tick)),
     turn() {
       stage?.ground.turn()
       layers.forEach(layer => layer.turn?.())
     },
-    get smoothing() {
-      return smoothing
+    get smooth(): boolean {
+      return wanted
     },
-    set smoothing(wish) {
-      smoothing = wish
-      wanted = smooth()
+    set smooth(given: boolean | undefined) {
+      wish = given
+      if (isSmooth() === wanted) return
+      wanted = isSmooth()
+      renew()
     },
     draw(moment) {
-      if (stage && built !== wanted) again()
       if (!stage) return
       const { renderer, view, ground, scene } = stage
       fit(renderer, moment.screen)

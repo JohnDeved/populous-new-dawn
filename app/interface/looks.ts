@@ -10,7 +10,6 @@ const NAMED = {
   blue: 4,
   yellow: 5,
   grey: 9,
-  darkGrey: 10,
   darkRed: 12,
 }
 
