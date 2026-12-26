@@ -28,6 +28,17 @@ const PACKS: Record<number, string[]> = {
 /** Loaded while the player reads the first menu. */
 const SOON = ['star map', 'mission 1']
 const MENUS = 7
+/**
+ * Menu and row of what means nothing in a page: the demo, the trailer of another game, and a service
+ * that is gone. They have the original's colour for what is not available.
+ */
+const GONE = [
+  [0, 6],
+  [0, 8],
+  [4, 4],
+] as const
+/** Bit of `menu_item.flags`. */
+const GREY = 0x10
 /** Number of the tutorial. */
 const TUTORIAL = 79
 /** Menu with the single levels. The original has it, but no row that opens it. */
@@ -116,10 +127,14 @@ export function createFlow(needs: Needs): Flow {
   game.events.on('restart_level', () => void restart())
 
   async function boot() {
-    if (booted) return files.load('core')
-    // The menus count the rows of the levels at their start, and the program sets itself up once
     await files.load('core')
+    if (booted) return
     game.boot()
+    const menus = game.list('menus', 'menu')
+    for (const [menu, row] of GONE) {
+      const { item } = game.view('menu_row', menus[menu]!.rows + game.sizeOf('menu_row') * row)
+      game.view('menu_item', item).flags |= GREY
+    }
     booted = true
   }
 
@@ -162,6 +177,7 @@ export function createFlow(needs: Needs): Flow {
 
   const title = (levels = false) =>
     change(async () => {
+      const first = !booted
       await boot()
       if (levels) await files.load('levels')
       rules.call('set_interface_state', MENUS, MENUS, 1, 0)
@@ -170,7 +186,7 @@ export function createFlow(needs: Needs): Flow {
         await files.load(...PACKS[MENUS]!)
         game.tick()
         rules.call('open_menu', LEVELS)
-      }
+      } else if (first) rules.call('play_opening_film')
       files.load(...SOON).catch(() => {})
     })
 
