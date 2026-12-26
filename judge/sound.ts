@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { Look } from '../app/picture/heard.ts'
 import { allCues } from '../app/sound/cues.ts'
 import { Desk } from '../app/sound/desk.ts'
-import { Music, type Player } from '../app/sound/music.ts'
+import { LEAVING, Music, type Player } from '../app/sound/music.ts'
 import { countOf, describe, fromBank, type Sample } from '../app/sound/samples.ts'
 import { FLAG, type Output, type Voice } from '../app/sound/voices.ts'
 import type { Game } from '../game/game.ts'
@@ -117,6 +117,7 @@ export class Listener implements Output {
   private readonly game: Game
   /** Cue, object and flags of what the rules want to play in this tick, for messages. */
   private asked: number[][] = []
+  private left = false
 
   constructor(game: Game, folder: string) {
     this.game = game
@@ -165,6 +166,15 @@ export class Listener implements Output {
       this.desk.voices.done(voice)
     }
     this.music.step()
+  }
+
+  /** After the rules. The original fades all with the picture after the one in which a mission is left. */
+  tick(): void {
+    if (this.left) {
+      this.desk.voices.stopAll(true)
+      this.band.fade()
+    } else this.desk.tick()
+    this.left = LEAVING.includes(this.game.read('interface_state_3'))
   }
 
   start(voice: Voice): boolean {
