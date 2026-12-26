@@ -49,7 +49,8 @@ The original draws at most 40 pictures and plays 12 turns per second. Parts of t
 - The place of the pointer counts in pixels of 640 x 480, whatever the window has.
 - `pressButton(38)` presses a button of the control panel without the mouse, in the next tick. The ids are in `fixed_panel_buttons`. The press is lost while the input is locked, the menu is open or the panel is hidden, like a click. With the help pointer, the encyclopaedia or the statistics open use `point` and `mouse`: a click then shows the help page of the button, or closes the statistics, and `pressButton` does not.
 - `action(number)` runs one action directly. The numbers are the cases in `process_cmd`; `original/docs/interface.md` describes them.
-- The interface lays out texts, so it tells the rules three results: `message_box_places` (or it uses `pressBoxButton`), `help_scroll_end` and the last picture place of a reward (`reward_flight_start_point`, which a hook can replace).
+- The interface lays out texts, so it tells the rules three results: `message_box_places` (as on a screen of 640 x 480, whatever the window has), `help_scroll_end` and the last picture place of a reward (`reward_flight_start_point`, which a hook can replace).
+- `pressBoxButton(0)` presses the first button of the message box without the mouse.
 - With the option of scrolling tooltips the interface counts `tooltip_scroll_wait` down and then moves `tooltip_scroll`. The rules only set both back.
 - After `left` turns true the rules have asked for another screen, for example with Space after a result. The mission is over, and no more ticks belong to it.
 - `shake` is what an earthquake adds to the camera in this tick. The camera in memory does not have it.

@@ -65,7 +65,8 @@ export function messages(layouts: Places<Layout>): void {
   - `at: above(object, distance)` goes with an object, also between two turns, on the same way as its picture. Each distance has a canvas of its own.
   - `at: { name, x, y, height }` is another point of the map. The name must stay the same while the point moves, or the canvas is made anew each time. Two points need two names: a canvas stands where its first item says.
   - `at: 'pointer'`.
-  - `judge/lists.ts` adds the pointer; for points of the map it still needs the picture's `project`.
+  - `keep: box` holds that box on the screen, and the items go with it, such as a tooltip at the edge.
+  - `judge/lists.ts` adds the pointer and the points of the map.
 - **Menus before a game** are one element that begins with the wall: `sprite(0, 0, 0, { file: 'febackg0' })`. Then everything is painted with 256 colours as in chapter 8.1. Shadows and glow have `blend: 'shade'`, boxes and slider bars `blend: 'mix'`.
 - Sprites with `blend: 'table'` (sparkles) carry their own opacity; `colour` or `palette` tints them. With `flies` it must be `palette`.
 - Clicks: `Interface.at` names the element at a place. The panel answers with its click places; others add theirs in `interface.tsx`.
@@ -77,6 +78,7 @@ export function messages(layouts: Places<Layout>): void {
 - `node judge/paint.ts` paints the original's lists with our painter and compares the pixels, glass over `NAME.world.png`. Use it when you change a tool, not for a layout.
 - `node judge/flight.ts` compares what the graphics card draws over the interface with the original's picture. It needs the running page.
 - `node judge/buttons.ts` presses every button of the control panel in the running page with the real mouse, and compares the memory with the same press given straight to the rules.
+- `python judge/texts.py .tools/game` lets the original draw every text of the game as a message box and as a tooltip, and compares.
 - `node tools/page.ts '?scene=box' work/box.png 1500 1920 1080` shows it in the browser. Look at 1.5, 2.25 and 3 times the size too.
 
 **How it gets on the screen.** `paint.ts` paints one pixel per unit, without a browser. `element.tsx` doubles these pixels hard to the next whole scale above ours (3 at 2.25) and lets the browser reduce the canvas to its real size, so all strokes stay even. Every canvas begins and ends at a whole pixel of the display. Neighbours therefore meet without a gap.
@@ -371,7 +373,8 @@ Heights are parts of 480, made even by adding 0x88; drawn 25, 27, 37, 29 with ro
 
 - Icon centred. With a place (flag 0x20): white corner HFX 177 at x + 21, y (width - 1 - 10).
 - Other tribe (+0x1f): stripe near the bottom: x + 3 to x + 29, from `y + h - 8` to `y + h - 3` (h without the extra drawn pixel), tribe colour 0 at 171/255 with an opaque 1 pixel outline. The stripe is drawn **before** the icon.
-- Fall: position and speed are parts of 65536 of the height. Start above the top, start speed = kind speed + random up to half (visual random). Per frame speed + 0x555. Rules for stack, bounce and serial: 004314c0 and 00431c40. Cues: 0xe3 new, 0xe4 bounce, 0x6a click.
+- Fall: position and speed are parts of 65536 of the height. Start at the upper edge, start speed = kind speed + random up to half (visual random). Per frame speed + 0x555. Rules for stack, bounce and serial: 004314c0 and 00431c40. Cues: 0xe3 new, 0xe4 bounce, 0x6a click.
+- In a tall window the floor is lower than 480. The rules do not know that: a tab is drawn further down. The shift grows with its place in the upper 60 of the rules' 480 lines and is the whole difference below that. So it never depends on the other tabs, and they keep their order. [P]
 - Left press opens, right press jumps, Shift + right deletes (00431140). A tab opens its box by itself after touching the floor.
 
 ## 6. Message box
@@ -406,8 +409,8 @@ Examples, all [E]: 3 lines: box 170,15 25 x 10 tiles, lines at y 41, 60, 79, OK 
 | 1 | OK, Save, Exit (level lost or tutorial end; tab flag 0x100000) |
 | 2 | OK, Delete (323) (removable tab) |
 
-- Buttons: frame 821; **under the pointer it flips between 821 and 830 with `F & 4`**, so 100 ms each; clicking acts on the press.
-- **Opening and closing** from the tab, in `S = clamp(pictures per second / 5, 4, 16)` steps, 8 at 40 a second (200 ms). S is fixed when the box opens (0089d171): read it there. A box that opens in a script flight, such as the first ones of mission 1, has 4 steps of 41 ms. At step s, with the tab rectangle (tx, ty, tw, th) and the box (bx, by, bw, bh): centre = tab centre + (box centre - tab centre) / S * s, size = tab size + (box size - tab size) / S * s, divide first, cut off. On the full step 10 is taken from both sizes. Tiles = size / 16 rounded, only the glass is drawn, **no text and no buttons while it moves**. Closing sequence at 40 a second: 24 x 9 at 169,24 - 22 x 8 at 156,74 - 19 x 7 at 148,128 - 16 x 6 at 140,183 - 13 x 5 at 132,237 - 10 x 4 at 124,292 - 7 x 3 at 116,346 - 4 x 2 at 108,401. [E] [P] Between steps move smoothly, but keep whole tiles.
+- Buttons: frame 821; **under the pointer it flips between 821 and 830 with `F & 4`**, so 100 ms each. While the left button is held on it the frame is 839. **The release acts**, not the press (004aa1c0). [E]
+- **Opening and closing** from the tab, in `S = clamp(pictures per second / 5, 4, 16)` steps, 8 at 40 a second (200 ms). S is fixed when the box opens (0089d171): read it there. A box that opens in a script flight, such as the first ones of mission 1, has 4 steps of 41 ms. At step s, with the tab rectangle (tx, ty, tw, th) and the box (bx, by, bw, bh): centre = tab centre + (box centre - tab centre) / S * s, size = tab size + (box size - tab size) / S * s, divide first, cut off. On the full step 10 is taken from both sizes. Tiles = size / 16 cut off, only the glass is drawn, **no text and no buttons while it moves**. Closing sequence at 40 a second: 24 x 9 at 169,24 - 22 x 8 at 156,74 - 19 x 7 at 148,128 - 16 x 6 at 140,183 - 13 x 5 at 132,237 - 10 x 4 at 124,292 - 7 x 3 at 116,346 - 4 x 2 at 108,401. [E] Between two steps the middle of the box moves evenly, and its size stays in whole tiles until the next step. [P]
 - While open: turns stop, input is locked, the camera and sprites stand. Enter = first button. A click on the box's own tab closes it. Closing always ends the pause.
 - Sound 0x6a. Text above the box: none; there is no title, no picture, no dark backdrop.
 
@@ -427,7 +430,7 @@ clamp x to 0..sw, y to 0..sh; then if x + w >= sw: x = sw - w; if y + height >= 
 
 The clamp is for the text, so the frame may stick out 4 pixels at the left edge. Fixed tooltips (hints at a place) stand at the projected place instead, without the 8 and 20.
 
-Appears after "pictures per second, at least 12" frames, so one second; [P] 1000 ms. Moving to another thing starts again. Option "Scrolling" (level_flags 0x40000): one line, waits 2 s, then runs left by 5 pixels per step of 1/12 s, the part before the colon centred first. Numbers and names are put in by `tooltip_format`.
+Appears after "pictures per second, at least 12" frames, so one second; [P] 1000 ms. Moving to another thing starts again. Option "Scrolling" (level_flags 0x40000): one line, waits 2 s, then runs left by 5 pixels in every 4th picture (at 40 a second), and comes in again at the right. The box is as wide as the part before the colon; a shorter one than 7 letters gets spaces on both sides. A letter that is wholly outside is left out, all others are whole, so the last one can stick out. [E] Numbers and names are put in by `tooltip_format`.
 
 ### 7.2 Info panels, 00504bc0
 
@@ -459,9 +462,10 @@ Examples [E]: Brave: health 255,137 6 x 29 and order 261,137 23 x 29, stem at 26
 | --- | --- | --- | --- |
 | Status: "Paused" 231, "Call To Arms", "Quick Save: ..." | right edge - 2 - width, bottom - 19 | f3 | pause: always while paused; others: given number of frames, mostly 16 |
 | "Flyby mode" 271 | right edge - width, bottom - 19 | f3 | input locked by a script (`0089c6b1 & 0xce`) |
-| Question, `"%s. %s"`: "Quick Load. Sure" or "Quick Save. Sure" (229, 230, 252) | 2, bottom - 19 | f3 | session flag 0x80000000, blinking 00897989; Y or keypad Enter, N or Esc |
+| Question, `"%s. %s"`: "Quit Game", "Quick Load" or "Quick Save" (251, 229, 230), then "Sure" (252) | 2, bottom - 19 | f3 | session flag 0x80000000, blinking 00897989; Y or keypad Enter, N or Esc |
 | Won 248 "Level Complete" / Lost 249 "Level Failed", then 250 "Press Space Bar" | centred in the view; y = 7/8 of (view height - 19) = 403, next line at 422 [E] | f3 | after the decision, blinking 0089798b |
-| "Completed" of the demo | right bottom | f3 | demo, blinking |
+| "Rolling Demo" 334 | right edge - width, bottom - 19 | f3 | `demo_flags` 4, blinking 00897989. Not built: we have no demos |
+| "Forge World" 288 and a time, `%s: %2.2d` | view left, 0 | f3 | `game_flags` 0x20, land shaping, blinking 00897986 in the last 120 turns. Not built: only network games have it |
 | Countdown `%02d:%02d` | right edge - width - 11, y 9 | f3 | `game_state` +0xcd6e8 bit 2, value +0xcd6e4 in turns |
 
 "Paused" does not blink. [E]
@@ -751,12 +755,11 @@ Its tooltip widths, line breaking rule, message tab pieces, the statistics rows 
 **Working folder** `/tmp/claude-0/s/029295391233/scratchpad/playable/iface`:
 
 - `scn3.py` runs a mission in the original with a fake Direct3D and lists every interface draw call with place, picture, text, font, opacity and calling function (`lst`), and paints the picture (`shot`). `men.py` does the same for the 8 bit menus.
-- `formulas.py`: message box and tooltip written only from chapters 3, 6 and 7. Equal to the original's calls for 6 boxes (three texts, 1 to 3 buttons, 640, 1024 and 1920 wide) and 4 tooltips. Turn it into the first unit test.
 - Pictures from the original: `hud1.png` (box, glass), `boxm1.png`, `boxm2.png`, `hud3.png`, `hud4.png` (tabs), `sp.png` (spells), `tabs.png`, `pan_*.png` (info panels), `cur_*.png`, `stat.png`, `help.png`, `help1006.png`, `pm2.png`, `pm15.png`, `pmsound.png`, `pmload.png` (menu in the game), `men_*.png`, `opt_*.png` (menus), `star1.png`, `loading_back.png`, `r1024.png`, `r1920.png`.
 
 **Drawn and measured:** panel with all tabs, hover on tab, spell, follower; box in three modes, hovered buttons, closing; tabs of all 9 kinds, falling and lying; tooltips; info panels of person, school, temple, tower, boat, stone head; cursors for walking, building, blocked; box drag; statistics; encyclopaedia; pause, countdown, Call To Arms, flyby line; in-game menu with options and lists; menus 0 to 4, 6, 9 to 21; star map with level 1; loading; 1024 x 768 and 1920 x 1080.
 
-**Only read in code or tables:** credits; info panels for plans, wood, swamp, prison, guard, workshop, construction and running training; charge sparkle; tutorial mark; result line and rewards found; scrolling tooltips; star map tooltip, hover of holes and won levels; question line of quick save; held pictures of most buttons; network screens (left out on purpose).
+**Only read in code or tables:** credits; info panels for plans, wood, swamp, prison, guard, workshop, construction and running training; charge sparkle; tutorial mark; rewards found; star map tooltip, hover of holes and won levels; held pictures of most buttons; network screens (left out on purpose).
 
 **For the owner to decide**
 

@@ -11,11 +11,22 @@
  */
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import type { Box, Item, ModelItem, PaintedItem, SpriteItem } from '../app/interface/items.ts'
+import { CameraMan } from '../app/controls/camera.ts'
+import {
+  type Box,
+  type Item,
+  type ModelItem,
+  originOf,
+  type PaintedItem,
+  type Spot,
+  type SpriteItem,
+} from '../app/interface/items.ts'
 import { allLayouts } from '../app/interface/layouts.ts'
 import { colour } from '../app/interface/looks.ts'
 import { eachTriangle } from '../app/interface/panel/model.ts'
 import { pictureOf, readPicturesFrom } from '../app/interface/pictures.ts'
+import type { Screen } from '../app/parts.ts'
+import { View } from '../app/picture/view.ts'
 import { screenOf } from '../app/screen.ts'
 import { readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
@@ -34,7 +45,7 @@ export type Pointer = { x: number; y: number } | null
 /** REFERENCE names another folder with scenes. */
 const FOLDER = process.env.REFERENCE ?? '.tools/reference'
 /** Only one of the two lists has these. They follow from the rest or say how, not what. */
-const NOTES = new Set(['by', 'layer', 'count', 'box', 'texture', 'glide', 'at', 'flies'])
+const NOTES = new Set(['by', 'layer', 'count', 'box', 'texture', 'glide', 'at', 'keep', 'flies'])
 /** What the original's list leaves out. */
 const USUAL: Record<string, unknown> = { colour: '#ffffff', opacity: 1, turn: 0, glow: '#000000' }
 /** So large is a triangle with corners in 1/256 that show only an edge, when they are rounded. */
@@ -142,11 +153,24 @@ const visible = (item: Plain, i: number, all: Plain[]) => {
 /** The original also draws faces that show only their edge. We leave them out. */
 const isEdge = (item: Plain) =>
   item.kind === 'triangles' && item.points && Math.abs(areaOf(item.points)) < EDGE
-/** What hangs at the pointer, counted from the corner of the screen like the original's. */
-const fromCorner = (item: Plain, pointer: { x: number; y: number } | null) =>
-  item.at === 'pointer' && pointer && 'x' in item
-    ? { ...item, x: item.x + pointer.x, y: item.y + pointer.y }
-    : item
+/** Where the original has a point of the map, in whole units. */
+function projected(game: Game, screen: Screen, { x, y, height }: Spot) {
+  const view = new View(true)
+  const camera = new CameraMan(game).at(1, 1)
+  const matrix = new Int32Array(game.rules.memory.buffer, game.player.address, 9)
+  view.look({ dt: 0, tickPart: 1, turnPart: 1, camera, screen }, matrix)
+  const { found } = view
+  if (!view.locate(x, y, height)) return undefined
+  // The view has the middle of a pixel at a half
+  return { x: Math.floor(found.x - 0.5), y: Math.floor(found.y - 0.5) }
+}
+/** What hangs at the pointer or on the map, counted from the corner of the screen like the original's. */
+function fromCorner(game: Game, item: Plain, pointer: Pointer, screen: Screen): Plain[] {
+  if (!item.at || !('x' in item)) return [item]
+  const anchor = item.at === 'pointer' ? pointer : projected(game, screen, item.at)
+  const from = anchor && originOf(item, anchor, screen)
+  return from ? [{ ...item, x: item.x + from.x, y: item.y + from.y }] : []
+}
 const place = (item: Plain | Box) =>
   'x' in item ? [item.x, item.y, item.width, item.height] : undefined
 const overlap = (a: Plain, b: Plain | Box) => {
@@ -194,7 +218,7 @@ export function* compare(game: Game, all: Drawn[], pointer: Pointer) {
     const wanted = theirs.filter(item => elementOf(item) === name)
     const ours = layouts.get(name)!(game, screen)
       .flatMap(item => plain(game, item))
-      .map(item => fromCorner(item, pointer))
+      .flatMap(item => fromCorner(game, item, pointer, screen))
     const found = differences(wanted, ours.filter(visible))
     yield { name, count: wanted.length, found }
   }

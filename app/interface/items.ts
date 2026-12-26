@@ -30,6 +30,8 @@ interface Common {
    * every picture, also between two ticks. Missing: the corner of the screen.
    */
   at?: 'pointer' | Spot
+  /** With `at`: this box around the text stays on the screen, and the items go with it. */
+  keep?: Box
 }
 
 /** A point of the map. Items next to each other with the same `name` share a canvas and its place. */
@@ -115,6 +117,24 @@ export const between = (a: number, b: number, part: number) => a + (b - a) * par
 /** The shorter way around, 2048 for all around. */
 export const turning = (a: number, b: number, part: number) =>
   a + (((b - a + 0xc00) & 0x7ff) - 0x400) * part
+/**
+ * Where the places of an item count from, if its pointer or its point of the map is at `anchor`.
+ * With `keep` that is moved back onto the screen. A point outside the view then shows nothing.
+ */
+export function originOf(
+  { at, keep }: Pick<Item, 'at' | 'keep'>,
+  anchor: { x: number; y: number },
+  screen: { width: number; height: number; panel: number }
+): { x: number; y: number } | undefined {
+  if (!keep) return anchor
+  const { width, height, panel } = screen
+  const { x, y } = anchor
+  if (at !== 'pointer' && (x < panel || x >= width || y < 0 || y >= height)) return undefined
+  return {
+    x: Math.min(Math.max(x + keep.x, 0), width - keep.width) - keep.x,
+    y: Math.min(Math.max(y + keep.y, 0), height - keep.height) - keep.y,
+  }
+}
 
 type Thing = Pick<
   Records['object'],
@@ -200,6 +220,9 @@ export const inset = ({ x, y, width, height }: Box, by: number): Box => ({
   width: width - 2 * by,
   height: height - 2 * by,
 })
+
+export const isIn = ({ x, y, width, height }: Box, atX: number, atY: number): boolean =>
+  atX >= x && atX < x + width && atY >= y && atY < y + height
 
 /** Side of a tile of the glass box. */
 export const TILE = 16

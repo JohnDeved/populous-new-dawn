@@ -3,7 +3,7 @@ import { memo } from 'react'
 import type { Game } from '../../game/game.ts'
 import type { Moment, Picture, Screen } from '../parts.ts'
 import { Flight } from './flight.ts'
-import { type Box, type Item, type PaintedItem, partsOf, type Spot } from './items.ts'
+import { type Box, type Item, originOf, type PaintedItem, partsOf, type Spot } from './items.ts'
 import { paint } from './paint.ts'
 
 /** The place of an element between the others. Its canvases come and go inside. */
@@ -165,7 +165,8 @@ class Sheet implements Canvas {
   }
 
   /** Place and size are whole pixels of the display, or the edges would turn soft. */
-  private move({ screen: { scale, ratio }, moment, project, pointer }: View): void {
+  private move({ screen, moment, project, pointer }: View): void {
+    const { scale, ratio } = screen
     const { glide, at } = this.items[0]!
     const { spot } = this
     let anchor = at === 'pointer' ? pointer : undefined
@@ -174,6 +175,7 @@ class Sheet implements Canvas {
       const back = moment.turnPart - 1
       anchor = project(x + way.x * back, y + way.y * back, height + way.height * back)
     }
+    anchor &&= originOf(this.items[0]!, anchor, screen)
     this.canvas.hidden = at !== undefined && !anchor
     let { x, y } = this.box
     if (glide && this.from) {

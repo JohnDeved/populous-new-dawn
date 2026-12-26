@@ -247,3 +247,8 @@ spell-flatten-early | m10 | cast 15 -4 -3; wait effect 31; turns 4; frames 3 | F
 spell-bridge-early | m1 | cast 12 14 2; look 7718 52144 256; wait effect 24; turns 8; frames 3 | Land Bridge leaves the shore
 ring-near | m10-near | point 48 455; frames 8 | Spell range on the ground, view preset near
 ring-high | view-high-10 | point 48 455; frames 8 | Spell range on the ground, view preset high
+box-grows | m10 | look 0x3000 0x0400 0; frames 80; point 115 466; frames 2; key mouse_left; until message_box_state 3; frames 5 | Message box in the middle of its way out of its tab, at 40 pictures a second
+box-closes | box-grows | until message_box_state 2; frames 3; press enter; frames 4 | Message box on its way back
+note-shaman | m1 | call show_fixed_tooltip 3 0 200; frames 2 | Warning at the Shaman, in red
+note-ground | m1 | point 300 300; frames 2; call show_fixed_tooltip 4 0 200; frames 2 | Warning at a place on the ground
+lost | m1 | set game_state.tribes[0].flags 0x20000; turns 60; frames 30 | Mission lost, before the statistics
