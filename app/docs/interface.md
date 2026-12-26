@@ -581,7 +581,7 @@ Same rows and places as menu 16: Continue Game 220,159, Load Game 247,189, Save 
 
 `draw_star_map` 00410e20, 640 x 480. The bodies, orbits, camera, clicks and tooltips are converted C (`original/raw/frontend/`), the picture of space is `app/picture/space.ts`, see `picture.md` 8, the panel `app/interface/star-map/`. Black sky, stars as points. `judge/stars.py` plays it in the original and in ours and compares every picture.
 
-- Panel `plspanel.spr` picture 0 (638 x 61) at 1,419, transparent edge, blended by its own holes only.
+- Panel `plspanel.spr` picture 0 (638 x 61) at 1,419. It hides space in its whole rectangle: where the picture is empty, it is black. [E]
 - Level holes, places relative to 0,418 [T], size by type: small 10 x 12 (picture 5, won 6), middle 13 x 15 (3, 4), large 21 x 21 (1, 2). Only finished or open levels are drawn. Clicked: 1 right and down for one frame.
 
 | Levels | x (y) |
