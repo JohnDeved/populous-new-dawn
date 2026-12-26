@@ -545,6 +545,16 @@ It stands in the place of the player's hands, so mouse and keys change nothing. 
 
 "Could" is an estimate: 1000 divided by the time of the processor or of the card, whichever is longer. It leaves out the browser's own work, and cards slow down when they have little to do.
 
+Measured in Chrome with WebGPU:
+
+| Machine | Pixels | Pictures per second | Processor, ms | Card, ms |
+| --- | --- | --- | --- | --- |
+| MacBook, M1 Pro, 120 Hz | 3600 x 1956 | 120 at all stations | 1.5 to 2.8 | 5.8 to 7.9 |
+| Phone, Mali-G615, 90 Hz | 2271 x 744 | 79 to 90 | 4.7 to 6.2 | 7.0 to 10.2 |
+| Colab, Tesla T4, slow processor, 60 Hz | 2560 x 1440 | 45 to 60 | 5.4 to 16.9 | 1.8 to 6.0 |
+
+In the picture from the T4 the world is black, and only the interface shows. As long as nobody knows why, its card times prove nothing.
+
 `node tools/speed.ts <address> speed.json` plays it in Chromium without a window and saves the numbers. With `--free` it does not wait for a screen, so pictures come in bursts, and only the pictures per second count; `&free` in the address then keeps the page from asking for the screen's rhythm. `tools/speed.ipynb` does that in Google Colab on a Tesla T4. It has not run there yet.
 
 ## 16. Tests
@@ -623,7 +633,7 @@ The pictures of the original are game art. Whether they may lie in the repositor
 
 ## 19. Not checked
 
-- Speed on any real graphics card, Safari, Firefox, tablets.
+- Speed in Safari, Firefox, on tablets and on ordinary Windows PCs.
 - Drawn, but nothing in the game makes one: linked objects (draw type 27). Not drawn, for the same reason: walls (draw type 33, building 10).
 - View 4 as a picture of the original. Views 2 and 3 and four moments of a change (two to near, two to high) were compared for land and sky.
 - A second output for distance next to our paint depth, shadow maps, and all other options.
