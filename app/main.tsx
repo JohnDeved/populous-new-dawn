@@ -5,6 +5,7 @@ import { NO_PANEL } from '../game/input.ts'
 import { CameraMan } from './controls/camera.ts'
 import { createControls } from './controls/controls.ts'
 import { createNumbers } from './controls/numbers.ts'
+import { createSaveList } from './developer/saves.ts'
 import { createMissions } from './developer/missions.ts'
 import { createPerformance, showPerformance } from './developer/performance.ts'
 import { createRecorder } from './developer/record.ts'
@@ -16,6 +17,9 @@ import { createInterface } from './interface/interface.tsx'
 import type { Moment, Part } from './parts.ts'
 import { createPicture } from './picture/picture.ts'
 import { screenOf } from './screen.ts'
+import { saveByItself } from './saves/auto.ts'
+import { createSaves, Folder } from './saves/saves.ts'
+import { openStore } from './saves/store.ts'
 import { createSound } from './sound/sound.ts'
 
 /** `draw_mode`: the world view. */
@@ -75,7 +79,11 @@ async function start() {
   // All at once. An error comes up where the files are needed
   if (first && !scene) files.load('core', `mission ${first}`).catch(() => {})
 
-  const game = new Game(await loadProgram(), { readFile: files.read })
+  const folder = new Folder()
+  const game = new Game(await loadProgram(), {
+    readFile: path => folder.files.get(path) ?? files.read(path),
+    writeFile: folder.write,
+  })
   // For comparing with the original, see app/docs/picture.md
   const look = { exact: address.has('exact'), webgl: address.has('webgl') }
   const picture = await createPicture(game, files, document.querySelector('canvas')!, look).catch(
@@ -134,15 +142,19 @@ async function start() {
     return busy
   }
 
+  async function boot() {
+    await files.load('core')
+    if (booted) return
+    game.boot()
+    game.globals.level_flags_2 |= FINE_LAND
+    booted = true
+  }
+
   /** Starts a mission. */
   const play = (mission: number, how: 'campaign' | 'single' = 'single') =>
     begin(async () => {
-      await files.load('core', `mission ${mission}`)
-      if (!booted) {
-        game.boot()
-        game.globals.level_flags_2 |= FINE_LAND
-      }
-      booted = true
+      await files.load(`mission ${mission}`)
+      await boot()
       standing = false
       game.start(mission, how)
       test?.open()
@@ -152,6 +164,21 @@ async function start() {
   const restart = () => (ready ? begin(() => game.restart()) : busy)
   game.events.on('restart_level', () => void restart())
   const missions = createMissions(play)
+  const saves = createSaves({
+    game,
+    files,
+    folder,
+    store: openStore(),
+    change: setUp =>
+      begin(async () => {
+        await boot()
+        standing = false
+        await setUp()
+      }),
+    ready: () => ready,
+  })
+  if (!scene && !test) parts.push(saveByItself(game, saves))
+  if (address.has('missions') || address.has('saves')) createSaveList(saves)
   missions.show(address.has('missions') || (!scene && !first))
 
   /** `&part=0.4` shows people that far on the way of the last turn, as in the original's picture. */
@@ -181,13 +208,14 @@ async function start() {
       game.tick({ turn: due.turn, controls: () => controls.deliver() })
       camera.after()
       for (const part of parts) part.tick?.(due)
+      // Somebody has asked for another mission on the way
+      if (!ready) return
       if (game.left) {
         // Until there are menus
         ready = false
         missions.show(true)
+        return
       }
-      // Somebody can also have asked for another mission on the way
-      if (!ready) return
     }
   }
 
@@ -227,7 +255,7 @@ async function start() {
   }
 
   // For the console, and for the browser runs of the judge
-  Object.assign(globalThis, { game, picture, camera, play, restart })
+  Object.assign(globalThis, { game, picture, camera, play, restart, saves })
   if (scene) await show(scene)
   else if (first) await play(first)
   requestAnimationFrame(loop)
