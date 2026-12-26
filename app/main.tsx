@@ -151,13 +151,14 @@ async function start() {
     ready = true
   }
 
-  function run(now: number) {
-    for (const due of clock.advance(now, () => game.tickLength)) {
+  function run(time: number) {
+    for (const due of clock.advance(time, () => game.tickLength)) {
       if (due === SHOW_TURN) {
         for (const part of parts) part.turn?.()
         continue
       }
       camera.before()
+      controls.aim()
       game.tick({ turn: due.turn, controls: () => controls.deliver() })
       camera.after()
       for (const part of parts) part.tick?.(due)
@@ -172,12 +173,15 @@ async function start() {
   }
 
   let last = performance.now()
+  /** Of the game, in milliseconds. It stands still while another window is in front. */
+  let time = 0
   function draw(now: number) {
-    const dt = Math.min(Math.max(now - last, 0), LONGEST) / 1000
+    const dt = controls.away ? 0 : Math.min(Math.max(now - last, 0), LONGEST) / 1000
     last = now
+    time += dt * 1000
     if (ready) {
       controls.move(dt)
-      if (!standing) run(now)
+      if (!standing) run(time)
     }
     if (ready) {
       const screen = screenOf(
