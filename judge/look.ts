@@ -15,11 +15,12 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import { parseArgs } from 'node:util'
 import { gunzipSync } from 'node:zlib'
-import { chromium, type Browser } from 'playwright-core'
+import type { Browser } from 'playwright-core'
 import { createServer } from 'vite'
 import { readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
+import { openBrowser } from '../tools/browser.ts'
 import { readPng, writePng, type Pixels } from './png.ts'
 import { scenesIn } from './scenes.ts'
 
@@ -138,19 +139,7 @@ const server = process.env.PAGE
   ? undefined
   : await (await createServer({ server: { port: 0 }, logLevel: 'error' })).listen()
 const root = process.env.PAGE ?? server!.resolvedUrls!.local[0]!
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium',
-  // Drawn in software, so the same on every machine
-  args: [
-    '--no-sandbox',
-    '--ignore-gpu-blocklist',
-    '--enable-unsafe-webgpu',
-    '--use-webgpu-adapter=swiftshader',
-    '--enable-features=Vulkan',
-    '--use-vulkan=swiftshader',
-    '--use-angle=swiftshader',
-  ],
-})
+const browser = await openBrowser()
 mkdirSync(OUT, { recursive: true })
 let [compared, bad] = [0, 0]
 const skipped: string[] = []

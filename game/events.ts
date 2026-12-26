@@ -133,7 +133,7 @@ export const ignored = new Set(
   FUN_00414a20 FUN_00414f20 FUN_004154a0 FUN_00415580 FUN_00415610 FUN_00415990 FUN_004162f0
   FUN_004164b0 FUN_00416550 FUN_00458710 FUN_004a2950 FUN_004c3c40 _fclose _fread _fwrite
   blank_screen clear_panel_effects clear_tribe_session copy_palette_to_global
-  d3d_palette_chanage draw_info_panel empty_42b930 free_landscape_texture_memory load_al0
+  d3d_palette_chanage draw_info_panel empty_42b930 free_landscape_texture_memory
   load_network_save mldplay_func_1 no_file_message refresh_screen_layout
   reset_global_palettes_4a3200 set_font_polypool_mem_ptr set_global_resource
   set_global_resources update_palettes_4 update_palettes_5 update_screen_2 update_screen_4

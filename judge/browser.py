@@ -1,15 +1,16 @@
 """Plays a mission twice, side by side: in the original, and with the rules as the browser runs them.
 
 python judge/browser.py GAME_FOLDER [--mission 1] [--turns 200] [--seed N] [--seconds 50]
-                        [--start single|campaign [--after MISSION]]
+                        [--start single|campaign [--after MISSION | --again]]
 
 Build first with original/build.py wasm; needs node 24. The browser part starts from a copy
 of the original's memory after the mission is loaded. With --start it knows nothing of the
 original: it starts the program and the mission itself, from the packs of tools/pack.ts, by the
 menu for single missions or by the star map of a new campaign. Then all globals that the rules
 use must agree too, with the texts, models, shapes and animations they point to. --after plays 50
-turns of another mission first. Both get the same random orders if there is a seed, and must agree
-after every turn. judge/play.ts is the other half.
+turns of another mission first, --again 50 turns of the same one and then Restart Level. Both get
+the same random orders if there is a seed, and must agree after every turn. judge/play.ts is the
+other half.
 """
 import argparse
 import bisect
@@ -171,18 +172,23 @@ def main():
     parser.add_argument('--calls', action='store_true', help='count the calls that left the rules')
     parser.add_argument('--start', choices=('single', 'campaign'), help='let the browser part start by itself')
     parser.add_argument('--after', type=int, metavar='MISSION', help='with --start: play this one first')
+    parser.add_argument('--again', action='store_true', help='with --start: restart the level after 50 turns')
     options = parser.parse_args()
     campaign = options.start == 'campaign'
     original = Mission(options.game, options.after or options.mission, campaign=campaign)
     if options.start:
         ours = Browser()
         ours.start(options.after or options.mission, options.start)
-        if options.after:
+        if options.after or options.again:
             for game in (original, ours):
                 for _ in range(50):
                     game.step()
-            original.start(options.mission, campaign)
-            ours.start(options.mission, options.start)
+            if options.again:
+                original.restart()
+                ours.start(options.mission, 'again')
+            else:
+                original.start(options.mission, campaign)
+                ours.start(options.mission, options.start)
         if found := difference(original.state(), ours.state()):
             print(f'mission {options.mission} after loading: {found}')
             sys.exit(1)

@@ -3,7 +3,7 @@
 #pragma once
 #include "common.h"
 
-enum { PAGE = 1, OPENS_MENU = 4, BUTTON = 5, VALUE_BUTTON = 8, CHOICE = 10, ON_OFF = 11, SLIDER = 13 };  // menu_row.kind
+enum { PAGE = 1, OPENS_MENU = 4, BUTTON, LIST, COLUMNS, VALUE_BUTTON, CHOICE = 10, ON_OFF = 11, SLIDER = 13 };  // menu_row.kind
 enum { ABSENT = 1, NOT_CHOSEN = 2, GREY = 0x10, HELD = 0x10 };                       // menu_item.flags
 enum { LEFT_DOWN = 1, DOUBLE = 2, RIGHT_DOWN = 4, MOVES = 0x10, MOUSE_MODE = 0x20 };  // menu_flags
 enum { ENTER = 1, NEXT, PREVIOUS };                                                  // menu_key_pressed

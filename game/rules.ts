@@ -41,6 +41,7 @@ export class Rules {
   data!: DataView
   private readonly exports: Record<string, WebAssembly.ExportValue>
   private readonly table: WebAssembly.Table
+  private readonly addresses: Map<string, number>
   private end = HEAP
 
   /** `answer` gives the function that answers calls to a function outside the rules. */
@@ -50,6 +51,12 @@ export class Rules {
     answer: (name: string) => Answer
   ) {
     this.description = description
+    const { globals, functions, others } = description
+    this.addresses = new Map([
+      ...Object.entries(others),
+      ...Object.entries(functions).map(([name, { address }]) => [name, address] as const),
+      ...Object.entries(globals).map(([name, [address]]) => [name, address] as const),
+    ])
     this.memory = new WebAssembly.Memory({ initial: Math.ceil(HEAP / PAGE) + 1 })
     this.reserve(HEAP)
     const env: Record<string, WebAssembly.ImportValue> = { memory: this.memory }
@@ -78,8 +85,7 @@ export class Rules {
 
   /** Address of a global of the original, or of a function. */
   address(name: string): number {
-    const { globals, functions, others } = this.description
-    const found = globals[name]?.[0] ?? functions[name]?.address ?? others[name]
+    const found = this.addresses.get(name)
     if (found === undefined) throw new Error(`The original has no ${name}`)
     return found
   }
@@ -141,10 +147,16 @@ export class Rules {
     return home
   }
 
+  private readonly slots = new Map<string, number>()
+
   private slot(name: string): number {
-    const slot = this.exports[`slot_${name}`] as WebAssembly.Global | undefined
-    if (!slot) throw new Error(`The rules have no function ${name}`)
-    return slot.value
+    let slot = this.slots.get(name)
+    if (slot === undefined) {
+      const found = this.exports[`slot_${name}`] as WebAssembly.Global | undefined
+      if (!found) throw new Error(`The rules have no function ${name}`)
+      this.slots.set(name, (slot = found.value as number))
+    }
+    return slot
   }
 }
 

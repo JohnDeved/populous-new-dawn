@@ -30,11 +30,14 @@ export type { Pointed }
 /** Copies of parts of the memory, with their addresses. */
 export type Image = { address: number; content: Uint8Array }[]
 
-/** Ticks per second by the bits of `frame_limiters`: script flights, flying rewards, the demo. */
+/**
+ * Ticks per second by the bits of `frame_limiters`: the demo, flying rewards, script flights. The
+ * first one that is set counts (0049cfe0).
+ */
 const SLOW = [
-  [1, 24],
-  [4, 20],
   [2, 14],
+  [4, 20],
+  [1, 24],
 ] as const
 
 /** The original's camera code, in its order. */
@@ -66,8 +69,12 @@ const OBJECTS = 2000
 const NO_LAND = 0xff
 /** Bit of `game_flags`: single missions. */
 const NO_CAMPAIGN = 1
-/** `interface_state` for a mission, and `interface_state_3` when it runs. */
-const [PLAYING, RUNNING] = [2, 3]
+/** `change_display_setting`: one of the five views of the land. */
+const NEW_VIEW = 12
+/** Number of the text "Generating Level". */
+const GENERATING = 239
+/** `interface_state` for a mission, and `interface_state_3` when it runs and when it is left. */
+const [PLAYING, RUNNING, LEFT] = [2, 3, 5]
 /** After so many errors a whole mod is switched off. */
 const TOO_MANY_ERRORS = 3
 /** `draw_mode`: the world view. */
@@ -88,12 +95,15 @@ export class Game {
   readonly answers: Record<string, Answer>
   /** Every global of the original by its name in names.json. */
   readonly globals: Globals
+  /** The state of the mission, a part of the memory. */
+  readonly state: Records['game_state']
   readonly complain: (error: unknown, name: string) => void
   private readonly readFile: ReadFile
   /** The mission that `start` is loading now. */
   private starting: number | undefined
   private readonly input: Input
-  private readonly controls: { now?: () => void } = {}
+  /** The `controls` of this tick. */
+  private controls = () => {}
 
   constructor(
     program: Program,
@@ -112,7 +122,7 @@ export class Game {
       timeGetTime: () => this.milliseconds,
       deliver_input_events: () => {
         this.input.deliver()
-        this.controls.now?.()
+        this.controls()
       },
       operator_new: size => this.rules.allocate(size!),
       // No pixels here: button n is at (n, 0), see pressBoxButton
@@ -141,6 +151,7 @@ export class Game {
       }
     })
     this.view = views(this.rules)
+    this.state = this.view('game_state', this.rules.address('game_state'))
     this.hooks = new Hooks(this.rules, this.view, complain)
     this.globals = this.view('globals', 0)
     this.input = new Input(this.rules, this.view, this.list.bind(this))
@@ -163,39 +174,67 @@ export class Game {
    * Start a mission from the game's files. `campaign` is the way through the star map: Blue
    * knows what he has learned in the campaign, `start_campaign` begins one. `single` is the
    * original's menu for single levels. Throws if a file is missing. Then no mission runs, and
-   * it can be called again once the file is there.
+   * it can be called again once the file is there. `restart` is for the mission that runs.
    */
   start(mission: number, how: 'campaign' | 'single'): void {
     if (how === 'campaign' && this.state.game_flags & NO_CAMPAIGN)
       throw new Error('No campaign has begun')
-    const address = (name: string) => this.rules.address(name)
+    this.load(mission, () => {
+      const address = (name: string) => this.rules.address(name)
+      this.input.start()
+      if (how === 'single') {
+        this.write('level_number', mission)
+        this.run('start_single_level')
+      } else {
+        this.rules.call('start_campaign_level', mission)
+        this.rules.call('set_interface_state_2_3', PLAYING)
+      }
+      // The menu may still be open, over a mission that ends here
+      this.run('leave_pause_menu')
+      // The original does the rest in its first picture of the mission (004a4960)
+      this.rules.call('release_frame_limit', 0xff)
+      this.run('set_interface_state_3_1', 'load_landscape_colors')
+      // From the textures of the land (004bd230, 0042af10) the rules need only how long tiles
+      // and flames move, and the light on all cells
+      const [file, tiles] = [address('anibl0_filename_template'), address('anibl0_mem')]
+      this.rules.call('read_file_to_mem', file, tiles, TILES_SIZE, 0)
+      this.run('reset_animated_tiles')
+      this.write('landscape_mode', TILED_LAND)
+      this.rules.call('update_cell_shading', 0, WHOLE_MAP)
+      this.run('apply_view_preset')
+      this.rules.call('set_interface_state_3', RUNNING)
+      this.rules.call('set_draw_mode', this.read('draw_mode'), 0)
+      this.run('queue_order_packet', 'clear_staged_packets')
+      if (this.read('sound_on')) this.run('turn_sound_on')
+    })
+  }
+
+  /**
+   * Restart Level of the menu over the game (004583e0), for the mission that runs. It closes the
+   * menu, and there is no opening flight.
+   */
+  restart(): void {
+    const { globals, rules } = this
+    this.load(globals.level_number, () => {
+      const place = rules.call('level_number_to_index', globals.level_number)
+      rules.call('init_level_from_campaign', place)
+      rules.call('change_display_setting', NEW_VIEW, 0, 1)
+      this.run('stop_sounds_at_once')
+      const { flags } = this.view('level_header', globals.level_header)
+      rules.call('start_level', globals.landscape_bank, globals.current_obj_num, flags)
+      this.run('clear_pause_text')
+      const text = rules.data.getUint32(globals.texts + 4 * GENERATING, true)
+      rules.call('show_status_text', text, 16, -1, 0)
+      this.run('leave_pause_menu', 'start_level_music')
+    })
+  }
+
+  /** The rules set up a mission. */
+  private load(mission: number, setUp: () => void): void {
     this.starting = mission
+    this.shake = undefined
     try {
-      this.rules.guarded(() => {
-        this.input.start()
-        if (how === 'single') {
-          this.write('level_number', mission)
-          this.run('start_single_level')
-        } else {
-          this.rules.call('start_campaign_level', mission)
-          this.rules.call('set_interface_state_2_3', PLAYING)
-        }
-        // The original does the rest in its first picture of the mission (004a4960)
-        this.rules.call('release_frame_limit', 0xff)
-        this.run('set_interface_state_3_1', 'load_landscape_colors')
-        // From the textures of the land (004bd230, 0042af10) the rules need only how long tiles
-        // and flames move, and the light on all cells
-        const [file, tiles] = [address('anibl0_filename_template'), address('anibl0_mem')]
-        this.rules.call('read_file_to_mem', file, tiles, TILES_SIZE, 0)
-        this.run('reset_animated_tiles')
-        this.write('landscape_mode', TILED_LAND)
-        this.rules.call('update_cell_shading', 0, WHOLE_MAP)
-        this.run('apply_view_preset')
-        this.rules.call('set_interface_state_3', RUNNING)
-        this.rules.call('set_draw_mode', this.read('draw_mode'), 0)
-        this.run('queue_order_packet', 'clear_staged_packets')
-        if (this.read('sound_on')) this.run('turn_sound_on')
-      })
+      this.rules.guarded(setUp)
     } catch (error) {
       // The original notes the land as loaded before it opens the files
       this.write('landscape_bank', NO_LAND)
@@ -244,24 +283,31 @@ export class Game {
       this.write('frames_last_second', Math.round(1000 / this.tickLength))
       this.run('update_hud_width', 'step_messages', 'step_flyby', 'step_message_box')
       this.run('step_pointer_mark')
-      this.controls.now = controls
+      this.controls = controls
       if (this.globals.level_flags_1 & MENU_OPEN) this.run('handle_menu_input', 'step_pause_menu')
       else this.run('handle_input')
+      if (this.left) return
       this.run('process_video_commands')
       this.shake = this.shakeCamera()
       this.run('set_player_transform_matrix', 'update_placement_preview', 'queue_computer_packets')
       if (turn) this.playTurn()
       this.run('clear_queued_flags')
       camera()
-      this.run(
-        'step_info_panels',
-        'cheer_for_winner',
-        'announce_combat_marches',
-        'step_group_number_timers'
-      )
+      this.run('step_info_panels')
+      // Flights that lie behind the panel, and below those in front of it
+      this.rules.call('step_reward_flights', 1)
+      this.run('cheer_for_winner', 'announce_combat_marches', 'step_group_number_timers')
       this.stepPictures()
-      this.run('step_animations', 'step_animated_tiles', 'remove_camera_shake')
+      this.run('step_animations')
+      this.rules.call('step_reward_flights', 0)
+      this.run('remove_camera_shake', 'step_animated_tiles')
     })
+    this.events.tell('tick', Number(turn))
+  }
+
+  /** The rules have asked for another screen, for example after a result. This mission is over. */
+  get left(): boolean {
+    return this.globals.interface_state_3 === LEFT
   }
 
   /** What an earthquake has added to the camera in this tick, in units of the camera. */
@@ -279,9 +325,7 @@ export class Game {
   /** Steps that the original takes while it draws. */
   private stepPictures(): void {
     if (this.globals.draw_mode === GLOBE) this.run('draw_globe')
-    this.rules.call('step_reward_flights', 1)
     if (!(this.globals.session_flags & NO_PANEL)) this.run('draw_hud')
-    this.rules.call('step_reward_flights', 0)
     if (this.rules.call('window_is_open', ENCYCLOPAEDIA)) this.run('draw_encyclopaedia')
     this.run('draw_status_text')
     // The message box grows out of its tab and back
@@ -343,11 +387,6 @@ export class Game {
   /** A record in memory as an object with named fields, such as `view('person', address).life`. */
   readonly view: Views
 
-  /** The state of the mission, a part of the memory. */
-  get state(): Records['game_state'] {
-    return this.view('game_state', this.rules.address('game_state'))
-  }
-
   /** A tribe by its number, 0 to 3. */
   tribe(number: number): Records['tribe'] {
     return this.view('tribe', this.state.tribes + number * this.sizeOf('tribe'))
@@ -407,8 +446,12 @@ export class Game {
   }
 
   private beginPicture(): void {
-    this.write('frame_counter', this.read('frame_counter') + 1)
-    this.write('turn_played', 0)
+    const { globals, rules, state } = this
+    globals.frame_counter++
+    globals.turn_played = 0
+    // They turn on and off, each after another number of turns. The second is `hover_blink`
+    const blinks = rules.address('hover_blink') - 1
+    for (let i = 0; i < 7; i++) rules.bytes[blinks + i] = (state.order_turn / (i + 1)) & 1
   }
 
   /** The original's main loop (004a5590) for a game on one computer. */
