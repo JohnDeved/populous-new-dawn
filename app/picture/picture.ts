@@ -31,7 +31,7 @@ import { sorted, Sorted } from './sorted.ts'
 import { space } from './space.ts'
 import { spells } from './spells.ts'
 import { sprites } from './sprites.ts'
-import { ALONE, ON_GLOBE, ON_PANEL, type Stage } from './stage.ts'
+import { ON_GLOBE, ON_PANEL, type Stage } from './stage.ts'
 import { View } from './view.ts'
 
 /**
@@ -59,8 +59,8 @@ const EVERYWHERE: readonly unknown[] = [objects, sky, globe, map]
 
 /**
  * What draws on a screen without a world, by `interface_state`: 7 the menus, 10 the star map, 12
- * the credits. Such a layer is also in NAMED, and has `screen` in place of `mission`. The scene is
- * then seen through the camera's layer ALONE, so its meshes need `layers.set(ALONE)`.
+ * the credits. Such a layer is also in NAMED, and has `screen` in place of `mission`. Its meshes are
+ * only on this screen with `layers.set(interface_state)`.
  */
 const ON_SCREEN: Record<number, readonly unknown[]> = { 10: [space] }
 
@@ -196,7 +196,7 @@ export async function createPicture(
       if (game.globals.interface_state !== PLAYING) {
         renderer.setClearColor(empty.setRGB(0, 0, 0), 1)
         onScreen().forEach(layer => layer.draw?.(moment))
-        camera.layers.set(ALONE)
+        camera.layers.set(game.globals.interface_state)
         renderer.render(scene, camera)
         return
       }

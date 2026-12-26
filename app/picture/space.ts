@@ -43,12 +43,11 @@ import {
   Vector2,
   Vector3,
 } from 'three/webgpu'
-import type { Game } from '../../game/game.ts'
 import type { Records } from '../../game/names.ts'
 import type { Moment, Part } from '../parts.ts'
 import { needed } from './colours.ts'
 import { type Pixels, readPng } from './png.ts'
-import { ALONE, type Stage } from './stage.ts'
+import type { Stage } from './stage.ts'
 
 /** Units on the screen of something as large as its distance. */
 const FOCUS = 400
@@ -92,6 +91,8 @@ const [LIGHT, DARKEST, BRIGHTEST, FULL] = [170, 56, 170, 128]
 type Body = Records['star_map_body']
 type Planet = Records['star_map_planet']
 
+const between = (a: number, b: number, part: number) => a + (b - a) * part
+
 /**
  * How much of a ball the original shows: its last ring lies before the edge. It has more rings the
  * larger it is. Ours grows evenly.
@@ -106,30 +107,6 @@ export function edgeOf(radius: number, exact: boolean): number {
   return Math.sin((Math.PI / 2) * (1 - 1 / shown))
 }
 
-/** Places in the memory after a tick. */
-class Places {
-  /** Eye, and the point it looks at. */
-  readonly camera = new Float64Array(6)
-  /** x, y, z of each body, and how far its texture has turned. */
-  bodies = new Float64Array(0)
-
-  read(game: Game, bodies: readonly Body[], planets: readonly Planet[]): void {
-    const { data } = game.rules
-    const { star_map_eye: eye, star_map_look: look } = game.globals
-    ;[eye, look].forEach((slide, i) => {
-      const at = game.view('star_map_slide', slide).place
-      for (let k = 0; k < 3; k++) this.camera[3 * i + k] = data.getFloat32(at + 4 * k, true)
-    })
-    if (this.bodies.length !== 4 * bodies.length) this.bodies = new Float64Array(4 * bodies.length)
-    bodies.forEach((body, i) => {
-      this.bodies[4 * i] = body.x
-      this.bodies[4 * i + 1] = body.y
-      this.bodies[4 * i + 2] = body.z
-      this.bodies[4 * i + 3] = planets[i]!.across
-    })
-  }
-}
-
 export const space = (stage: Stage): Part => new Space(stage)
 
 class Space implements Part {
@@ -138,12 +115,20 @@ class Space implements Part {
   private bodies: Body[] = []
   private planets: Planet[] = []
   private rings: { ring: Records['star_map_ring']; node: Records['star_map_node'] }[] = []
-  private before = new Places()
-  private now = new Places()
+  /**
+   * After the last two ticks: x, y, z of each body and how far its texture has turned. Behind them
+   * the eye and the point it looks at.
+   */
+  private before = new Float64Array(0)
+  private now = new Float64Array(0)
+  /** Addresses of these two. */
+  private slides: number[] = []
   private ticks = 0
   /** The star map has had its first tick. */
   private shown = false
   private readonly place = new Vector3()
+  /** Meshes and textures. They stay for the next time. */
+  private made: Promise<void> | undefined
 
   private readonly eye = uniform(new Vector3())
   private readonly right = uniform(new Vector3())
@@ -176,7 +161,7 @@ class Space implements Part {
 
   /** The star map opens. */
   async screen(): Promise<void> {
-    const { game, files } = this.stage
+    const { game } = this.stage
     const { globals } = game
     this.shown = !game.begins
     this.bodies = game.list('star_map_bodies', 'star_map_body', globals.star_map_body_count)
@@ -184,9 +169,17 @@ class Space implements Part {
     this.rings = game
       .list('star_map_rings', 'star_map_ring', globals.star_map_ring_count)
       .map(ring => ({ ring, node: game.view('star_map_node', ring.node) }))
+    const { star_map_eye, star_map_look } = globals
+    this.slides = [star_map_eye, star_map_look].map(at => game.view('star_map_slide', at).place)
+    this.before = new Float64Array(4 * (this.bodies.length + this.slides.length))
+    this.now = this.before.slice()
     this.read()
     this.read()
-    if (this.meshes.length) return
+    await (this.made ??= this.make())
+  }
+
+  private async make(): Promise<void> {
+    const { game, files } = this.stage
     const [sun, orbit] = await Promise.all(
       ['sun', 'ring'].map(name => readPng(needed(files, `data/d3d/${name}.png`)))
     )
@@ -194,7 +187,7 @@ class Space implements Part {
     this.depths = numbers(4, this.bodies.length)
     this.orbits = numbers(4, this.rings.length)
     this.colours = numbers(1, this.rings.length)
-    const { points, count } = game.view('star_map_node', globals.star_map_stars)
+    const { points, count } = game.view('star_map_node', game.globals.star_map_stars)
     const stars = new Float32Array(game.rules.memory.buffer, points, 3 * count).slice()
     this.meshes.push(
       this.starsOf(stars),
@@ -204,7 +197,7 @@ class Space implements Part {
     )
     this.meshes.forEach((mesh, i) => {
       mesh.renderOrder = i
-      mesh.layers.set(ALONE)
+      mesh.layers.set(STAR_MAP)
       this.stage.scene.add(mesh)
     })
   }
@@ -219,51 +212,79 @@ class Space implements Part {
 
   private read(): void {
     ;[this.before, this.now] = [this.now, this.before]
-    this.now.read(this.stage.game, this.bodies, this.planets)
+    const { now, bodies, planets, slides } = this
+    const { data } = this.stage.game.rules
+    let to = 0
+    for (let i = 0; i < bodies.length; i++) {
+      const body = bodies[i]!
+      now[to++] = body.x
+      now[to++] = body.y
+      now[to++] = body.z
+      now[to++] = planets[i]!.across
+    }
+    for (const from of slides) {
+      for (let k = 0; k < 3; k++) now[to + k] = data.getFloat32(from + 4 * k, true)
+      to += 4
+    }
+  }
+
+  /** Puts the place of a body or slide between the last two ticks into `into`. */
+  private blend(into: Vector3, i: number, part: number): Vector3 {
+    const { before, now } = this
+    const x = 4 * i
+    const y = x + 1
+    const z = x + 2
+    return into.set(
+      between(before[x]!, now[x]!, part),
+      between(before[y]!, now[y]!, part),
+      between(before[z]!, now[z]!, part)
+    )
   }
 
   draw({ tickPart, dt, screen }: Moment): void {
-    if (!this.isOn) return
+    // After a lost card the meshes can still be on their way
+    if (!this.isOn || !this.meshes.length) return
     for (const mesh of this.meshes) mesh.visible = this.shown
     if (!this.shown) return
-    const { eye, right, up, ahead, before, now, planets, place } = this
+    const { eye, right, up, ahead, before, now, bodies, planets, rings, place } = this
     this.half.value.set(screen.width / 2, screen.height / 2)
     this.pixel.value = 1 / screen.scale
-    const camera = (i: number) =>
-      before.camera[i]! + (now.camera[i]! - before.camera[i]!) * tickPart
-    eye.value.set(camera(0), camera(1), camera(2))
-    ahead.value.set(camera(3), camera(4), camera(5)).sub(eye.value).normalize()
+    this.blend(eye.value, bodies.length, tickPart)
+    this.blend(ahead.value, bodies.length + 1, tickPart)
+    ahead.value.sub(eye.value).normalize()
     right.value.set(ahead.value.z, 0, -ahead.value.x).normalize()
     up.value.crossVectors(ahead.value, right.value).normalize()
 
-    const { exact } = this.stage
-    const at = (i: number) => {
-      const [from, to] = [before.bodies, now.bodies]
-      const part = (k: number) => from[4 * i + k]! + (to[4 * i + k]! - from[4 * i + k]!) * tickPart
-      return place.set(part(0), part(1), part(2))
-    }
-    planets.forEach((planet, i) => {
-      const way = at(i).sub(eye.value)
-      const [x, y, z] = [way.dot(right.value), way.dot(up.value), way.dot(ahead.value)]
+    for (let i = 0; i < planets.length; i++) {
+      this.blend(place, i, tickPart).sub(eye.value)
+      const z = place.dot(ahead.value)
       const scale = z > NEAREST ? FOCUS / z : 0
-      const radius = planet.radius * scale
-      const turn = now.bodies[4 * i + 3]! - before.bodies[4 * i + 3]!
-      const turned = now.bodies[4 * i + 3]! - (turn < 0 ? turn + 1 : turn) * (1 - tickPart)
-      const front = planet.radius * ahead.value.y
-      this.discs.setXYZW(i, x * scale, y * scale, radius, radius && edgeOf(radius, exact))
+      const size = planets[i]!.radius
+      const radius = size * scale
+      const across = now[4 * i + 3]!
+      const turn = across - before[4 * i + 3]!
+      const turned = across - (turn < 0 ? turn + 1 : turn) * (1 - tickPart)
+      const front = size * ahead.value.y
+      const x = place.dot(right.value) * scale
+      const y = place.dot(up.value) * scale
+      this.discs.setXYZW(i, x, y, radius, radius && edgeOf(radius, this.stage.exact))
       this.depths.setXYZW(i, (z + front) * DEPTH, -front * DEPTH, turned, i)
-    })
-    this.rings.forEach(({ ring, node }, i) => {
-      const middle = at(Math.max(ring.parent, 0))
-      this.orbits.setXYZW(i, middle.x, middle.y, middle.z, ring.radius)
+    }
+    for (let i = 0; i < rings.length; i++) {
+      const { ring, node } = rings[i]!
+      this.blend(place, Math.max(ring.parent, 0), tickPart)
+      this.orbits.setXYZW(i, place.x, place.y, place.z, ring.radius)
       this.colours.setX(i, node.colour)
-    })
-    for (const changed of [this.discs, this.depths, this.orbits, this.colours])
-      changed.needsUpdate = true
+    }
+    this.discs.needsUpdate = true
+    this.depths.needsUpdate = true
+    this.orbits.needsUpdate = true
+    this.colours.needsUpdate = true
 
     this.ticks += dt / TICK
+    const { speeds, ticks } = this
     const fire = this.fire.image.data as Uint8Array
-    this.speeds.forEach((speed, i) => (fire[i] = 127.5 + 127.5 * Math.cos(speed * this.ticks)))
+    for (let i = 0; i < speeds.length; i++) fire[i] = 127.5 + 127.5 * Math.cos(speeds[i]! * ticks)
     this.fire.needsUpdate = true
   }
 
