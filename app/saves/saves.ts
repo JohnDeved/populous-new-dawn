@@ -3,7 +3,7 @@
  * `save_game` and `load_game`, whoever calls them: a row of a menu, the message box, F8 and F9.
  * Their files are here in memory, and for good in the browser. game/save.ts says what is in a save.
  */
-import { type Game, STAR_MAP } from '../../game/game.ts'
+import { type Game, PLAYING, STAR_MAP } from '../../game/game.ts'
 import { writeImage } from '../../game/image.ts'
 import {
   canSave,
@@ -56,6 +56,8 @@ interface Needs {
   change(setUp: () => Promise<void>): unknown
   /** Something stands in memory, and it is whole. */
   ready(): boolean
+  /** Shows the player an error where the game has no line for it. */
+  tell(error: unknown): void
 }
 
 type Content = Uint8Array<ArrayBuffer>
@@ -64,7 +66,7 @@ interface Place extends Save {
 }
 
 export function createSaves(needs: Needs): Saves {
-  const { game, files, folder, change, ready } = needs
+  const { game, files, folder, change, ready, tell } = needs
   const { globals, rules } = game
   /** Their records are in `folder` too, where the menus read the names. */
   const places = new Map<number, Place>()
@@ -189,12 +191,12 @@ export function createSaves(needs: Needs): Saves {
       } catch (error) {
         if (!before) throw error
         // What was on goes on. The rules have asked for the screen of the save by now
-        console.error(error)
         rules.call('set_interface_state', screen, screen, 0, 0)
         rules.call('set_interface_state_3', phase)
         globals.session_flags |= session_flags & OUTCOME
-        say(QUICK_LOAD, FAILED)
-        return
+        if (screen !== PLAYING) return tell(error)
+        console.error(error)
+        return say(QUICK_LOAD, FAILED)
       }
       folder.files.set(recordPath(slot), record.slice()).set(statePath(slot, record), state)
       loads = true

@@ -63,7 +63,7 @@ async function loadScene(name: string) {
 
 const message = document.getElementById('message')!
 
-/** Says why nothing goes on. Without an error it does again. */
+/** Says what does not work. Without an error all is well again. */
 function fail(error?: unknown): void {
   message.textContent = error instanceof Error ? error.message : String(error ?? '')
   if (error) console.error(error)
@@ -116,7 +116,8 @@ async function start() {
     test?.open()
   }
   const flow = createFlow({ game, files, parts, controls, camera, prepare, fail })
-  for (const press of ['keydown', 'pointerdown']) addEventListener(press, () => flow.retry())
+  const press = () => (flow.ready ? fail() : flow.retry())
+  for (const name of ['keydown', 'pointerdown']) addEventListener(name, press)
   if (address.has('missions')) createMissions(mission => void flow.play(mission))
   const saves = createSaves({
     game,
@@ -126,6 +127,7 @@ async function start() {
     // With ?missions a save can be the first thing
     change: setUp => flow.change(async () => (await flow.boot(), setUp())),
     ready: () => flow.ready,
+    tell: fail,
   })
   if (!scene && !test) parts.push(saveByItself(game, saves))
   if (address.has('missions') || address.has('saves')) createSaveList(saves)

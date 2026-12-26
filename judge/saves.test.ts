@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
 import { isBuilt, isPacked, readPack, readProgram } from '../game/built.ts'
-import { Game, STAR_MAP } from '../game/game.ts'
+import { Game, MENUS, PLAYING, STAR_MAP } from '../game/game.ts'
 import { createFiles } from '../app/files/files.ts'
 import { AUTOMATIC, createSaves, Folder, QUICK } from '../app/saves/saves.ts'
 import type { Saves } from '../app/parts.ts'
@@ -56,6 +56,7 @@ async function begin(
   await files.load('core', 'mission 1')
   game.boot()
   let changed = Promise.resolve()
+  const told: string[] = []
   const saves = createSaves({
     game,
     files: { load },
@@ -63,6 +64,7 @@ async function begin(
     store,
     change: setUp => (changed = changed.then(setUp)),
     ready: () => true,
+    tell: error => void told.push(String(error)),
   })
   const settled = async () => {
     await saves.opened
@@ -75,7 +77,7 @@ async function begin(
     game.rules.call('start_campaign')
     game.start(1, 'campaign')
   }
-  return { game, saves, kept, folder, start, settled }
+  return { game, saves, kept, folder, start, settled, told }
 }
 
 test('a save is there again after a reload, and goes on in the same turn', { skip }, async () => {
@@ -278,7 +280,7 @@ test('a save from before the storage was open is kept', { skip }, async () => {
 
 test('the game goes on if the files of a save do not come', { skip }, async t => {
   t.mock.method(console, 'error', () => {})
-  const { game, saves, start, settled } = await begin(undefined, {
+  const { game, saves, start, settled, told } = await begin(undefined, {
     load: () => Promise.reject(new Error('No network')),
   })
   start()
@@ -291,6 +293,15 @@ test('the game goes on if the files of a save do not come', { skip }, async t =>
   assert.equal(line(game), 'Quick Load: Failed')
   const { interface_state, interface_state_3 } = game.globals
   assert.deepEqual([interface_state, interface_state_3, game.state.turn], [2, 3, turn])
+  assert.deepEqual(told, [])
+
+  // The menus have no line for it
+  game.rules.call('set_interface_state', MENUS, MENUS, 3, 0)
+  assert.equal(game.rules.call('load_game', QUICK), 1)
+  game.rules.call('set_interface_state_2_3', PLAYING)
+  await settled()
+  assert.deepEqual([game.globals.interface_state, game.globals.interface_state_3], [MENUS, 3])
+  assert.deepEqual(told, ['Error: No network'])
 })
 
 test('the list to load shows automatic saves without scrolling', { skip }, async () => {
