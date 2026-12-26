@@ -229,6 +229,7 @@ export function createRecorder(game: Game): Part {
   button.textContent = 'Save recording'
   button.style.cssText = 'position: fixed; bottom: 0; right: 0; opacity: 0.6'
   button.addEventListener('click', async () => {
+    button.blur() // the keys belong to the game
     const { result } = recorder
     if (!result) return
     const link = document.createElement('a')
