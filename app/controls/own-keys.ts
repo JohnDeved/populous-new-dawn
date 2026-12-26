@@ -52,6 +52,7 @@ const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 
 export function ownKeys(game: Game, keys: Keys): void {
   const { globals, rules, view } = game
+  const mod = game.mod()
   const table = game.list('default_key_bindings', 'key_binding')
   const addressOf = (name: 'take_palette_row' | 'take_filtering_row') =>
     rules.description.others[name]!
@@ -63,7 +64,7 @@ export function ownKeys(game: Game, keys: Keys): void {
   const defaults = new Map<number, Setting>()
 
   // The table is fresh after the start of the program
-  game.hooks.add('set_up_menus', {
+  mod.hook('set_up_menus', {
     before() {
       let saved: Record<string, Setting> = {}
       try {
@@ -183,18 +184,18 @@ export function ownKeys(game: Game, keys: Keys): void {
     keep()
   }
 
-  game.events.on('take_device_row', () => {
+  mod.on('take_device_row', () => {
     list ??= build()
     list.chosen = list.first = 0
     fill()
     game.list('menus', 'menu')[MENU]!.list = 0
     rules.call('open_menu', MENU)
   })
-  game.events.on('take_filtering_row', () => {
+  mod.on('take_filtering_row', () => {
     rules.call('open_menu', OPTIONS)
     rules.call('show_direct3d_options')
   })
-  game.events.on('take_palette_row', item => {
+  mod.on('take_palette_row', item => {
     if (item !== list!.address) {
       for (const row of rows()) Object.assign(row, defaults.get(row.action))
       keep()
@@ -204,7 +205,7 @@ export function ownKeys(game: Game, keys: Keys): void {
     if (globals.menu_key_pressed || globals.menu_flags & BUTTONS)
       wait(rows()[list!.chosen], list!.chosen)
   })
-  game.hooks.add('menu_key', {
+  mod.hook('menu_key', {
     before(call) {
       const [code, down] = call.args as [number, number]
       if (!waiting) return
@@ -216,7 +217,7 @@ export function ownKeys(game: Game, keys: Keys): void {
       wait(undefined)
     },
   })
-  game.hooks.add('menu_mouse_button', {
+  mod.hook('menu_mouse_button', {
     before(call) {
       if (!waiting || !call.args[1]) return
       call.skip = true
