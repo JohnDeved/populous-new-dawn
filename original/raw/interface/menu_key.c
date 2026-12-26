@@ -10,7 +10,8 @@ SMALL void choose_next(T_menu *shown, int step)
   } while (!can_be_chosen(&shown->rows[shown->chosen]) && shown->chosen != before);
 }
 
-// The entry above or below the chosen one. The list goes on at its other end
+// The entry above or below the chosen one. The list goes on at its other end. If the chosen entry
+// was out of view, the box moves only the way the key goes
 SMALL void choose_entry(T_menu_list *list, int step)
 {
   list->chosen += step;
@@ -20,8 +21,8 @@ SMALL void choose_entry(T_menu_list *list, int step)
     if (list->first < 0) list->first = 0;
   } else if (list->chosen >= list->count) {
     list->chosen = list->first = 0;
-  } else if (list->chosen < list->first) {
-    list->first--;
+  } else if (step < 0) {
+    if (list->chosen < list->first) list->first--;
   } else if (list->chosen >= list->first + list->shown && list->first + list->shown < list->count) {
     list->first++;
   }

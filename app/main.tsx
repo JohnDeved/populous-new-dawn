@@ -14,7 +14,7 @@ import { createState } from './developer/state.ts'
 import { createFiles } from './files/files.ts'
 import { createFlow } from './flow.ts'
 import { createInterface } from './interface/interface.tsx'
-import { createOptions } from './options.ts'
+import { createOptions, FINE_LAND } from './options.ts'
 import type { Moment, Part } from './parts.ts'
 import { createPicture } from './picture/picture.ts'
 import { screenOf } from './screen.ts'
@@ -22,8 +22,6 @@ import { createSound } from './sound/sound.ts'
 
 /** `draw_mode`: the world view. */
 const GLOBE = 2
-/** Bit of `level_flags_2`: fine land. */
-const FINE_LAND = 0x80000000
 
 const address = new URLSearchParams(location.search)
 if (address.has('speedtest')) address.set('mission', String(SPEED_MISSION))
@@ -105,6 +103,7 @@ async function start() {
     test?.open()
   }
   const flow = createFlow({ game, files, parts, controls, camera, prepare, fail })
+  for (const press of ['keydown', 'pointerdown']) addEventListener(press, () => flow.retry())
   if (address.has('missions')) createMissions(mission => void flow.play(mission))
 
   /** `&part=0.4` shows people that far on the way of the last turn, as in the original's picture. */

@@ -16,7 +16,11 @@ const TICK = 25
 
 /** The page without a page: it hears which screens begin, and presses keys. */
 function pretend() {
-  const files = createFiles(async name => new Response(readPack(name)))
+  const net = { works: true }
+  const files = createFiles(async name => {
+    if (!net.works) throw new Error('no network')
+    return new Response(readPack(name))
+  })
   const game = new Game(readProgram(), { readFile: files.read })
   const { globals } = game
   const begun: number[] = []
@@ -53,7 +57,7 @@ function pretend() {
   async function settled() {
     while (flow.loads) await new Promise(resolve => setImmediate(resolve))
   }
-  return { game, globals, flow, begun, errors, press, settled }
+  return { game, globals, flow, begun, errors, net, press, settled }
 }
 
 test('title page, main menu, tutorial and back, again and again', { skip }, async () => {
@@ -89,6 +93,27 @@ test('Quit leads to the title page', { skip }, async () => {
   assert.equal(globals.menu, QUIT)
   await press(ENTER, 0, 0)
   assert.deepEqual([globals.interface_state, globals.menu], [MENUS, TITLE])
+})
+
+test('without a network the player can try the same again', { skip }, async () => {
+  const { globals, flow, errors, net, press, settled } = pretend()
+  flow.title()
+  await settled()
+  await press(0, ENTER)
+  net.works = false
+  await press(DOWN, ENTER, 0, 0)
+  flow.retry()
+  await settled()
+  assert.deepEqual([flow.ready, errors.length], [false, 2])
+  net.works = true
+  flow.retry()
+  await settled()
+  assert.deepEqual([globals.interface_state, globals.level_number], [MISSION, 79])
+  const before = globals.frame_counter
+  // Nothing has failed since
+  flow.retry()
+  await press(0, 0)
+  assert.ok(flow.ready && globals.frame_counter > before)
 })
 
 test('only the newest wish is carried out, and nothing moves during a film', { skip }, async () => {

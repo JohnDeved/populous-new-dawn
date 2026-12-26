@@ -28,6 +28,7 @@ const [SHARE, FEW] = [0.1, 4]
 /** Milliseconds: how long to wait for a screen, between two looks, and between two clicks. */
 const [PATIENCE, REST, CLICK] = [60_000, 200, 1000]
 
+const scale = Math.min(width / 640, height / 480)
 const browser = await openBrowser()
 const page = await browser.newPage({ viewport: { width, height } })
 const errors: string[] = []
@@ -59,10 +60,12 @@ async function shows(screen: number, menu?: number) {
   throw new Error(`Waited for screen ${screen}, menu ${menu}. It is ${now}. ${errors.join('; ')}`)
 }
 
-/** A click at a place of the original's screen, which stands in the middle of ours. */
-async function click(x: number, y: number) {
-  const scale = Math.min(width / 640, height / 480)
-  await page.mouse.move(width / 2 + (x - 320) * scale, height / 2 + (y - 240) * scale)
+/**
+ * A click at a place of the original's screen, which stands in the middle of ours. The panel of the
+ * star map stands at the bottom.
+ */
+async function click(x: number, y: number, bottom = height / 2 + 240 * scale) {
+  await page.mouse.move(width / 2 + (x - 320) * scale, bottom + (y - 480) * scale)
   // The original looks once per picture where the pointer is
   await page.waitForTimeout(100)
   await page.mouse.down()
@@ -94,7 +97,7 @@ for (let round = 1; round <= rounds; round++) {
   await click(304, 382)
   await shows(STAR_MAP)
   await page.waitForTimeout(500)
-  await click(598, 448)
+  await click(598, 448, height)
   await shows(MISSION)
   await page.waitForTimeout(2000)
   await page.keyboard.press('Escape', { delay: 100 })

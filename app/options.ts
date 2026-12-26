@@ -16,7 +16,8 @@ import { HEIGHT, WIDTH } from './screen.ts'
 const PLACE = 'options'
 
 /** Bits of `level_flags_2`: sky, no footsteps, fine land. */
-const [SKY, NO_FOOTSTEPS, FINE_LAND] = [0x8000, 0x10000, 0x80000000]
+const [SKY, NO_FOOTSTEPS] = [0x8000, 0x10000]
+export const FINE_LAND = 0x80000000
 /** Bit of `level_flags`: the good quality of the sound. */
 const GOOD_SOUND = 0x4000000
 /** Bits of `level_flags`: autocast, tooltips that scroll, flipped rotation, no staying selected, rotation. */

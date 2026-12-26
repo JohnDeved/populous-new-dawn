@@ -73,8 +73,8 @@ const NO_CAMPAIGN = 1
 const NEW_VIEW = 12
 /** Number of the text "Generating Level". */
 const GENERATING = 239
-/** `interface_state` for a mission. */
-export const PLAYING = 2
+/** `interface_state`: a mission, and the menus before one. */
+export const [PLAYING, MENUS] = [2, 7]
 /** `interface_state_3`: a screen is to be set up, runs, or is to be left. */
 const [SET_UP, RUNNING, LEFT] = [1, 3, 5]
 /** What takes a step of the other screens, by `interface_state`: menus, star map, credits. */

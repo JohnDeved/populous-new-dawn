@@ -23,7 +23,7 @@ from picture import FUNCTION, KEYS, Picture
 FIRST = 0x580000
 FRAME = 25  # milliseconds
 LEFT, RIGHT = 0xF0, 0xF1
-MENUS = 7
+MENUS, RUNNING = 7, 3  # interface_state, interface_state_3
 HEADING, LINE, OPENS, BUTTON, LIST, VALUE, CHOICE, SWITCH, SLIDER = 2, 3, 4, 5, 6, 8, 10, 11, 13
 NAMES = """menu menu_key_pressed slider_held interface_state interface_state_2 interface_state_3
     level_flags level_flags_2 load_level_flags level_number level_number_1b sound_on sound_volume music_mode
@@ -144,7 +144,7 @@ class Pair:
         ours, theirs = self.ours.seen(), self.theirs.seen()
         found = [f'{name}: {value} -> {ours[name]}' for name, value in theirs.items() if value != ours[name]]
         # Another screen, or the end of the program: back to the menus
-        self.calls = []
+        self.calls.clear()
         if theirs['exit_requested']:
             self.calls.append(('stay',))
         if theirs['interface_state_3'] == 5:
@@ -210,8 +210,10 @@ class Hands:
             return
         yield [(LEFT, 1)]
         for _ in range(self.random.randrange(1, 9)):
-            x, y = self.pair.pointer
+            x, y = before = self.pair.pointer
             self.pair.pointer = max(0, min(639, x + self.random.randrange(-40, 41))), max(0, min(479, y + self.random.randrange(-3, 4)))
+            if self.on_other():
+                self.pair.pointer = before
             yield []
         yield [(LEFT, 0)]
 
@@ -225,13 +227,32 @@ class Hands:
                 key = KEYS['down']
             yield from self.press(key, r.randrange(3))
 
+    def scroll(self):
+        """Holds an arrow of the list of single levels, and goes on with the keys: what they have chosen is out of view."""
+        r = self.random
+        if self.menu != 15:
+            yield from self.levels()
+            return
+        self.pair.pointer = 549, r.choice((170, 402))
+        yield []
+        yield []
+        yield from self.press(LEFT, r.randrange(1, 12))
+        for key in ('tab', *r.choices(('up', 'down'), k=r.randrange(1, 6))):
+            yield from self.press(KEYS[key])
+
+    def levels(self):
+        """The list of single levels, which no row opens."""
+        if self.menu == 0 and self.pair.theirs.number(address('interface_state_3'), 1) == RUNNING:
+            self.pair.calls.append(('open_menu', 15))
+        yield []
+
     def rest(self): yield from [[]] * self.random.choice((1, 5, 30))
 
 
 def play(pair, hands, ticks, show):
     """The differences of the first tick that has any."""
     while pair.ticks < ticks:
-        what = hands.random.choices(('click', 'drag', 'keys', 'rest'), (50, 10, 20, 3))[0]
+        what = hands.random.choices(('click', 'drag', 'keys', 'rest', 'levels', 'scroll'), (50, 10, 20, 3, 5, 5))[0]
         for keys in getattr(hands, what)():
             if show:
                 print(f'  tick {pair.ticks}, menu {hands.menu}: {what} {keys} {pair.pointer}', flush=True)
