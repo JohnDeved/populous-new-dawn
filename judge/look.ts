@@ -39,8 +39,8 @@ const LIMITS = {
   map: { mean: 1, far: 0.005 },
   space: { mean: 1, far: 0.005 },
 }
-/** Scenes of the star map. All of their picture counts, down to the name of the level. */
-const [STAR_MAP, SPACE_ROWS] = ['star-map', 395]
+/** Scenes of the star map. All of their picture counts, with the panel. */
+const STAR_MAP = 'star-map'
 /** The sun burns by chance. There only the average of each colour is judged, up to its glow. */
 const [SUN, GLOW] = [3, 1.2]
 /** Size of the pointer, which the page leaves to the browser. */
@@ -226,7 +226,7 @@ async function lookAtSpace(scene: string) {
     const { all: ours } = await photograph(browser, address, false)
     compared++
     writeFileSync(`${OUT}/${name}.png`, writePng(sideBySide(ours, theirs)))
-    const { mean, far } = score(ours, theirs, 0, SPACE_ROWS, 0, WIDTH, without)
+    const { mean, far } = score(ours, theirs, 0, HEIGHT, 0, WIDTH, without)
     const burns = average(theirs, sun)
     const off = Math.max(...average(ours, sun).map((value, i) => Math.abs(value - burns[i]!)))
     report(
