@@ -47,6 +47,8 @@ function play(turn: boolean, point: Tick['point'], keys: Tick['keys']) {
     },
   })
 }
+// The original of this judge does not draw its land, so it makes no splashes
+game.mod().hook('draw_land', { replace: () => 0 })
 
 let start: Start | undefined
 let hands: ReturnType<typeof createHands> | undefined

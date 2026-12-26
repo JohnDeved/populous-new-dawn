@@ -149,10 +149,11 @@ async function start() {
     const { image, milliseconds } = await loadScene(name)
     game.restore(image)
     game.milliseconds = milliseconds
-    // The original takes the globe's next step while it draws, and then shows it
+    // The original takes the next step of the globe, or of splashes and wobble, while it draws
+    const screens = SCREENS[game.read('interface_state')]
     if (game.read('draw_mode') === GLOBE) game.rules.call('draw_globe')
-    const packs = SCREENS[game.read('interface_state')] ?? [`mission ${game.read('level_number')}`]
-    await files.load('core', ...packs)
+    else if (!screens) game.rules.call('draw_land')
+    await files.load('core', ...(screens ?? [`mission ${game.read('level_number')}`]))
     await enter()
     ready = true
   }

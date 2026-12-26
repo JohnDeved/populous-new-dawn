@@ -4,9 +4,6 @@
  *
  *     node judge/people.ts            all scenes in .tools/reference
  *     node judge/people.ts m1 train   scenes whose name starts so
- *
- * One scene differs: in `spell-earthquake-late` the original makes three clouds of dust while it
- * draws (004708d0), after the memory was saved.
  */
 import { TILES } from '../app/picture/banks.ts'
 import { COLOUR, TILE_KIND } from '../app/picture/sorted.ts'
@@ -14,13 +11,11 @@ import { Shadows } from '../app/picture/shadows.ts'
 import { Sprites } from '../app/picture/sprites.ts'
 import { describe, type Drawn, type Scene, scenes, written } from './scene.ts'
 
-/** Tornado and swarm: spells.ts. */
-const OTHERS = [
-  [1136, 1151],
-  [1344, 1359],
-] as const
-const isOther = ({ file, picture }: Drawn) =>
-  file === 'hfx0-0' && OTHERS.some(([first, last]) => picture! >= first && picture! <= last)
+/**
+ * Dust that comes while the original draws, in a cell that it has painted already. It shows only in
+ * the next picture there.
+ */
+const LATE: Record<string, number> = { 'spell-earthquake-late': 1 }
 
 const outside = (d: Drawn) =>
   d.x >= 640 || d.y >= 480 || d.x + d.width <= 100 || d.y + d.height <= 0
@@ -60,13 +55,17 @@ for (const scene of scenes(process.argv.slice(2))) {
   lying.mission()
   lying.draw(moment)
   stage.sorted.finish()
-  const list = (all: Drawn[]) => all.filter(one => !outside(one) && !isOther(one)).map(describe)
+  const list = (all: Drawn[]) => all.filter(one => !outside(one)).map(describe)
   const numbers = digits(scene)
   const wanted = [...list(theirs), ...numbers.wanted]
   const found = [
     ...list(written(stage.banks, stage.sorted).filter(one => one !== undefined)),
     ...numbers.found,
   ]
+  for (let late = LATE[name] ?? 0; late; late--) {
+    const one = found.findIndex(text => !wanted.includes(text))
+    if (one >= 0) found.splice(one, 1)
+  }
   total += wanted.length
   const at = wanted.findIndex((text, i) => text !== found[i])
   if (at < 0 && wanted.length === found.length) {

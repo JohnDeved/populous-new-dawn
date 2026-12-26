@@ -6,7 +6,7 @@
  *     node judge/models.ts m1 train   scenes whose name starts so, with details
  *
  * Fails when a tile or an order is wrong, or a light by more than NEXT. Triangles that are not ours
- * do not count: marks on the ground, debris, and what a blast has shaken.
+ * do not count: marks on the ground.
  *
  * The original's list holds the corners only of triangles that stand alone between other things,
  * a third of all.
@@ -15,6 +15,7 @@ import type { Screen } from '../app/parts.ts'
 import { TILES } from '../app/picture/banks.ts'
 import { Records, STRIDE, Triangles } from '../app/picture/records.ts'
 import { LAST, Sorted } from '../app/picture/sorted.ts'
+import { Spells } from '../app/picture/spells.ts'
 import { Sprites } from '../app/picture/sprites.ts'
 import { bucketOf, cellOf, STEP } from '../app/picture/view.ts'
 import { describe, type Drawn, type Scene, scenes, written } from './scene.ts'
@@ -33,16 +34,13 @@ const [CROSSED, FOOTPRINT, MARKED, EARLIER] = [1, 0x200, 0x100000, 0x100]
 const SIDE = 40
 
 /**
- * Pairs out of order that are known: a triangle whose depth is a hair from the next bucket, two
- * triangles at the same place, and dust that the original makes while it draws.
+ * Pairs out of order that are known: a triangle whose depth is a hair from the next bucket, and two
+ * triangles at the same place.
  */
 const KNOWN: Record<string, number> = {
   m3: 1,
-  'spell-angel': 1,
-  'spell-earthquake-late': 1,
   'spell-firestorm': 2,
   'spell-firestorm-late': 1,
-  'spell-volcano': 1,
 }
 
 const named = process.argv.slice(2)
@@ -51,6 +49,7 @@ const named = process.argv.slice(2)
 function paint({ stage, moment }: Scene): Sorted {
   const list = new Sorted(stage.banks)
   new Sprites({ ...stage, sorted: list }).draw(moment)
+  new Spells({ ...stage, sorted: list }).draw(moment)
   const records = new Records(stage.game, stage.banks, stage.things)
   records.update()
   const faces = new Triangles(stage)
@@ -147,6 +146,10 @@ const overlap = (a: Box, b: Box) =>
 const nameOf = ({ texture, picture, x, y, points }: Drawn) =>
   points ? `${texture} ${points[0]!.slice(0, 2)}` : `picture ${picture} at ${x} ${y}`
 
+/** Some debris is a line. Its light says nothing. */
+const areaOf = ([ax, ay, bx, by, cx, cy]: number[]) =>
+  Math.abs((bx! - ax!) * (cy! - ay!) - (by! - ay!) * (cx! - ax!))
+
 function sameLight(light: number, colour: string): boolean {
   const [theirs, ours] = [parseInt(colour.slice(1, 3), 16), Math.min(light * 8, 255)]
   return Math.abs(theirs - ours) <= 1 || (theirs === 255 && ours >= 248)
@@ -216,11 +219,11 @@ for (const scene of scenes(named)) {
     place(best, drawn)
     if (land) return
     here.agree++
-    const [light, kind] = [data[best * ENTRY + 14]! % LAST, data[best * ENTRY + 15]!]
-    if (!sameLight(light, colour)) {
+    const [light, kind] = [data[best * ENTRY + 14]!, data[best * ENTRY + 15]!]
+    if (!sameLight(light, colour) && areaOf(corners) > 0) {
       here.light++
       if (Math.abs(parseInt(colour.slice(1, 3), 16) / 8 - light) > NEXT) here.wrong++
-      explain(`light ${colour}, ours ${light}`)
+      explain(`light ${colour}, ours ${light} at ${JSON.stringify(points)}`)
     }
     if (!tiles.has(texture!)) tiles.set(texture!, kind)
     if (!textures.has(kind)) textures.set(kind, texture!)

@@ -72,7 +72,7 @@ export async function createPicture(
       void rebuild().catch((error: unknown) => game.complain(error, 'picture'))
     await renderer.init()
     const colours = new Colours(game, files)
-    const banks = new Banks(game, files, colours)
+    const banks = new Banks(game, files, colours, exact)
     const things = new Things(game, exact ? originalPart(game) : undefined)
     stage = {
       game,

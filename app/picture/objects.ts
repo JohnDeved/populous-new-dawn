@@ -14,8 +14,12 @@ const IDS = 2000
 const JUMP = 1024
 
 /** `draw_type.kind` */
-export const [EFFECT, MODEL, STAGED, PERSON, LINKED, FROM_BELOW] = [1, 3, 4, 10, 14, 15] as const
-export const [DEBRIS, TORNADO, SWAMP] = [12, 17, 19] as const
+export const [EFFECT, MODEL, STAGED, PERSON, DEBRIS, INSECTS, LINKED, FROM_BELOW] = [
+  1, 3, 4, 10, 12, 13, 14, 15,
+] as const
+export const [TORNADO, BOLT, SWAMP] = [17, 18, 19] as const
+/** The original draws these where they are, and all others one step behind, as bits. */
+const AT_PLACE = (1 << DEBRIS) | (1 << INSECTS) | (1 << FROM_BELOW) | (1 << TORNADO) | (1 << BOLT)
 /** `object.render_flags` */
 const HIDDEN = 0x10
 /** `object.flags3`: moves smoothly between two turns. */
@@ -56,9 +60,12 @@ export class Things {
   readonly at
   private readonly game: Game
   private readonly isDrawn: ((column: number, row: number) => boolean) | undefined
+  private readonly types: number
   /** Class, model and address of the object whose place is known. */
   private readonly known = new Int32Array(IDS)
   private turnBefore = 0
+  /** Turns that the rules are ahead of the places here: 1 for a moment after each turn. */
+  ahead = 0
   private stale = true
   private cellX = 0
   private cellY = 0
@@ -69,6 +76,7 @@ export class Things {
     this.game = game
     this.isDrawn = isDrawn
     this.at = offsets(game, 'object')
+    this.types = game.rules.address('draw_types')
   }
 
   /** A new mission: forget all places. */
@@ -81,6 +89,7 @@ export class Things {
   /** The rules have moved on. */
   tick(): void {
     this.stale = true
+    this.ahead = this.game.state.turn - this.turnBefore
   }
 
   /** The shown time has reached the last turn: take over where everything goes. */
@@ -89,6 +98,7 @@ export class Things {
     if (turn === this.turnBefore) return this.stand()
     const several = turn - this.turnBefore > 1
     this.turnBefore = turn
+    this.ahead = 0
     const { data } = this.game.rules
     const table = this.game.globals.object_by_id
     for (let id = 1; id < IDS; id++) {
@@ -105,19 +115,25 @@ export class Things {
     this.stale = true
   }
 
-  /** Where an object is shown, found by `locate`. */
-  shownX = 0
-  shownY = 0
-  shownHeight = 0
+  /** Where an object is shown, found by `locate`. An array, because fractions in fields are garbage. */
+  private readonly shown = new Float64Array(3)
+  get shownX(): number {
+    return this.shown[0]!
+  }
+  get shownY(): number {
+    return this.shown[1]!
+  }
+  get shownHeight(): number {
+    return this.shown[2]!
+  }
 
   /** Finds the place of an object between two turns. The original cuts its way to whole units. */
   locate(id: number, turnPart: number, exact: boolean): void {
     const back = turnPart - 1
-    const { dx, dy, dheight } = this
-    this.shownX = this.x[id]! + (exact ? cut(dx[id]!, turnPart) : dx[id]! * back)
-    this.shownY = this.y[id]! + (exact ? cut(dy[id]!, turnPart) : dy[id]! * back)
-    this.shownHeight =
-      this.height[id]! + (exact ? cut(dheight[id]!, turnPart) : dheight[id]! * back)
+    const { dx, dy, dheight, shown } = this
+    shown[0] = this.x[id]! + (exact ? cut(dx[id]!, turnPart) : dx[id]! * back)
+    shown[1] = this.y[id]! + (exact ? cut(dy[id]!, turnPart) : dy[id]! * back)
+    shown[2] = this.height[id]! + (exact ? cut(dheight[id]!, turnPart) : dheight[id]! * back)
   }
 
   /** A layer has painted the picture of a thing here, in units. The pointer finds it by that. */
@@ -144,11 +160,10 @@ export class Things {
     this.cellY = cellY
     this.version++
     this.count = 0
-    const { game, at, around, isDrawn } = this
+    const { game, at, around, types, isDrawn } = this
     const { data, bytes } = game.rules
     const cells = game.state.cells
     const table = game.globals.object_by_id
-    const types = game.rules.address('draw_types')
     const fog = bytes[game.rules.address('level_flags')]! & FOG
     for (let i = 0; i < around.length; i += 2) {
       const column = (cellX + around[i]! + CELLS) & (CELLS - 1)
@@ -211,13 +226,15 @@ export class Things {
 
   /**
    * An object is drawn on its way from the place before its last turn to its place. Its
-   * velocity says how far that was. If several turns were played at once, the way starts
-   * where we have shown it last.
+   * velocity says how far that was. If several turns were played at once, or the original does
+   * not blend it, the way starts where we have shown it last.
    */
   private take(id: number, address: number, several: boolean): void {
     const { at } = this
-    const { data } = this.game.rules
+    const { data, bytes } = this.game.rules
     const key = this.keyOf(address)
+    const kind = bytes[this.types + bytes[address + at.draw_type]! * DRAW_TYPE]!
+    const atPlace = (AT_PLACE >> kind) & 1
     let x = data.getUint16(address + at.x, true)
     let y = data.getUint16(address + at.y, true)
     let height = data.getInt16(address + at.height, true)
@@ -226,11 +243,12 @@ export class Things {
     let dy = data.getInt16(address + at.velocity_y, true)
     let dheight = data.getInt16(address + at.velocity_height, true)
     let dangle = data.getInt16(address + at.angle_change, true)
-    if (!(data.getUint32(address + at.flags3, true) & SMOOTH)) {
+    if (atPlace && this.known[id] !== key) dx = dy = dheight = dangle = 0
+    else if (!atPlace && !(data.getUint32(address + at.flags3, true) & SMOOTH)) {
       // The original leaves these one step behind
       ;[x, y, height, angle] = [x - dx, y - dy, height - dheight, angle - dangle]
       dx = dy = dheight = dangle = 0
-    } else if (several && this.known[id] === key) {
+    } else if ((several || atPlace) && this.known[id] === key) {
       dx = shortest(x - this.x[id]!)
       dy = shortest(y - this.y[id]!)
       dheight = height - this.height[id]!
@@ -265,7 +283,7 @@ const [FIRST_OBJECT, DRAW_TYPE, LINK] = [6, 11, 0x68]
 const cut = (way: number, part: number) => Math.trunc(way * part + Math.sign(way) * 1e-6) - way
 
 /** Shortest way on the round map. */
-const shortest = (way: number) => ((Math.round(way) + 0x8000) & 0xffff) - 0x8000
+export const shortest = (way: number) => ((Math.round(way) + 0x8000) & 0xffff) - 0x8000
 
 /** Cells of a circle, row by row: x and y of each. */
 function circle(radius: number): Int8Array {
@@ -282,6 +300,7 @@ export function objects({ banks, sorted, things, view }: Stage): Part {
     mission() {
       banks.load()
       things.mission()
+      return banks.loadInsect()
     },
     tick() {
       banks.moveTiles()

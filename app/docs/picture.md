@@ -29,7 +29,12 @@ What to build in Three.js, how it stays equal to the original, and where modern 
 | Height of the sky | The 31 points have their horizon at **180**, not at 192. Clouds end a bit below it, at 192 | [T] |
 | Texture mapping | All vertices carry w = 1. So textures and light run **straight across the screen**, without perspective | [T] |
 | Which model faces are see-through | Modes 4, 7, 22, 32 are blended. Mode 6, the most common after 7, and mode 3 are **opaque**: their empty texels show the colour copied into them, or black | 6, 7 [T], rest [R] |
-| Large sprites | Pictures wider or higher than 64 are stored at **half size** (004608a0) and stretched again, so big glows look coarse. All pictures are first cut to their covered part | [T] with HFX 1289 |
+| Large sprites | All pictures are first cut to their covered part. If that is wider or higher than 64, it is halved until it fits (004608a0) and stretched again, so big glows look coarse. **Nothing is averaged** (00476cb0): of the rows every 2nd stays, from the first of the picture on, and of each run of texels the first and every 2nd after it | [T], all scenes with glows, dust and lava |
+| Sprites that are not in their own size | Their texels are blended, from half a texel inside the left and top edge to half a texel inside the right and bottom one. Pixels that are less than half covered are left out, but not in pictures with opacity | [T] near views |
+| Insects | `data/d3d/insect.png`, 14 x 14 texels on a triangle of 7 x 7 pixels, 5 left of and 10 above their place, in a colour of the palette | [T] |
+| Lightning | A strip 8 wide with opacity 200/255, and branches 4 wide without it. The texture's u goes from 0.2 to 0.8 across, so the light rises to the middle: `15 * min(x, 31 - x, 15)`, blue `0xc0 +` a quarter of it. Corners are rounded up to whole pixels | [T] |
+| Things without blending | Insects, debris, bolts, tornadoes, building smoke and models lit from below stand where they are, not one turn behind like all others | [T] |
+| Debris | The second half of a square is darkened with the distance twice | [T] |
 | Standing shadow of people | Element flag 4 means: normal palette at opacity 85/255. It is not an alpha sprite | [T] |
 | Edge of a land tile | With a card that can clamp, the tile runs from 0 to 1 and is clamped. The half texel inset is only for others | [T] |
 | Model darkening | Per **triangle**, from its first corner. So a model has flat light, no gradients | [R] |
@@ -59,14 +64,14 @@ The picture **only reads** the state. It never writes to it. Two kinds of drawin
 | `ground.ts` | tables of all corners and cells, copied once per turn, and how shaders read them | 150 |
 | `land.ts`, `bake.ts`, `tiles.ts`, `footprints.ts` | land mesh and water; painting of a cell; the texture of all cells on the card; where people have walked | 600 |
 | `colours.ts`, `png.ts` | palette of the landscape, light; PNG without the browser's decoder | 130 |
-| `banks.ts` | sprites, animations, model tiles, triangles and points | 480 |
+| `banks.ts` | sprites, animations, model tiles, triangles and points | 580 |
 | `objects.ts` | the objects around the camera in the original's order, and their places between two turns | 270 |
 | `records.ts` | what the shaders know of each model; places of its triangles and light for the processor | 480 |
 | `models.ts` | shader and draw call of the closed faces, models for the interface | 420 |
-| `sprites.ts` | people and simple effects | 310 |
+| `sprites.ts` | people, effects, tornadoes and smoke | 330 |
 | `sorted.ts` | the sorted list and its shaders | 340 |
 | `shadows.ts` | shadows, swamp, the ring of a spell's reach | 270 |
-| `spells.ts` | lightning, tornado, debris, wobbling models | |
+| `spells.ts` | lightning, insects, debris | 270 |
 | `overlays.ts` | places for buildings, plans, selection box, brackets, beam of light | 560 |
 | `pick.ts`, `facet.ts` | what is under the pointer; a triangle of the land for the processor | 380 |
 | `sky.ts` | backdrop, clouds, flash | 330 |
@@ -148,9 +153,9 @@ paint = ((bucket - 1280) * 6370 + cell * 10 + step) / 2^23      // 0 near, 1 far
 
 **Leaves and fences** (mode 7) are half transparent nearly everywhere: only a few of their texels are full. Drawn by the card before the sprites, they vanish behind people who stand behind them. So they are sorted like everything else, as in the original [T, `fight-big-near`, `spell-shield`]. There are 320 to 3,400 such triangles within 45 cells. The processor leaves out models beside the picture and works out the others.
 
-**The sorted list** (`sorted.ts`) is one instanced draw. The card paints instances in their order, so half transparent pictures blend correctly. The CPU sorts by bucket with linked lists, the original's method: 3,585 heads, the last one queued is painted first. A layer that comes later finds the place of its things by cell and step, so layers can add in any order. No garbage.
+**The sorted list** (`sorted.ts`) is one instanced draw. The card paints instances in their order, so half transparent pictures blend correctly. The CPU sorts by bucket with linked lists, the original's method: 3,585 heads, the last one queued is painted first. A layer that comes later finds the place of its things by cell and step, so layers can add in any order. In one cell the order of `Things` decides, which is the original's. No garbage.
 
-An entry has three corners with their places in a texture, 64 bytes: a rectangle, a slanted strip or a triangle with a model tile. A triangle has a light, another one for its last corner if wanted, or a colour of the palette (`area`). Every layer can add to it in its `draw`: `begin(bucket, cell, step)` for a thing, then `picture(...)` or `triangle(...)` for its parts, which stay together. A new effect is a new caller, not a new draw call.
+An entry has three corners with their places in a texture, 64 bytes: a rectangle, a strip of lightning, an insect, or a triangle with a model tile. Every layer can add to it in its `draw`: `begin(bucket, cell, step, order)` for a thing, then `picture(...)`, `strip(...)`, `insect(...)` or `triangle(...)` for its parts, which stay together. A new effect is a new caller, not a new draw call.
 
 Its material needs `forceSinglePass`. Without it Three.js draws a transparent mesh with two sides twice, first all backs and then all fronts, and the order is lost [T, `stage-1`].
 
@@ -220,7 +225,7 @@ The tiles are a texture array of 256 layers of 32 x 32, repeating, filtered, coo
 
 An instance is **a piece of up to 32 triangles of one object**, not a whole object. The vertex shader finds its triangle from `first + vertexIndex / 3`; unused ones collapse. So huts, trees and boats are one draw call, and nothing is grouped by model. The four scenes had 1,800 to 4,400 model triangles in 74 to 166 pieces [T].
 
-Each piece carries the numbers of its object, 80 bytes, written once per tick. The card blends between the turns, so nothing is written per picture. A table of objects next to the pieces was planned; with two or three pieces per object it would save nothing.
+Each piece carries the numbers of its object, 96 bytes, written once per tick. The card blends between the turns, so nothing is written per picture. A table of objects next to the pieces was planned; with two or three pieces per object it would save nothing.
 
 | | |
 | --- | --- |
@@ -228,6 +233,7 @@ Each piece carries the numbers of its object, 80 bytes, written once per tick. T
 | `body` | tilt, roll, scale, and the way from the first shape to the second |
 | `shape` | first triangle, how many, first point of two shapes |
 | `look` | bits, tribe, construction stage, light under the pointer |
+| `blast` | the blast that shakes it: place and strength |
 
 - **Following the ground:** points over cells with flag 0x20000 take the land's height there, with the same split of the cell. [T]
 - **Light:** from the game's own table for the four quarter turns. When face flag bit 0 is set, the shader calculates the direction, rounds it as the original does and looks it up. [T]
@@ -235,8 +241,8 @@ Each piece carries the numbers of its object, 80 bytes, written once per tick. T
 - **Construction and damage:** the stage of the object chooses its faces. A cut face takes tile 250 and shows both sides. [T, one building site]
 - **Hover:** light 25 or 32 instead of its own, no darkening. That is grey 0xc8 and white. [T]
 - **Moving tiles** (flames): a table of 256 numbers says which tile is shown for a tile. No texture changes.
-- **Blast wobble:** counts pictures in the original. We use ticks: three steps of 25 ms.
-- **Debris** (kind 12): one triangle or quad each, in the same tables, with its own rotation.
+- **Blast wobble:** counts pictures in the original. We use ticks: three steps of 25 ms. The rules count them (`draw_land`), the shader pushes the points away. [T] The count goes on only in the original's own window. In the wider part of ours nothing shakes, and what runs on to a frame (Stone Heads, the Eagle) stands in it at once: there nothing would ever stop it.
+- **Debris** (kind 12): one triangle or square each, always in the sorted list. Between two turns it goes on turning, which the original does not do. [T]
 
 Models in the encyclopaedia (`drawModel`) are drawn with the next picture. All their faces go through a sorted list of their own, with the flat projection of drawing.md chapter 6. They are drawn into a corner of the world canvas and copied into a small one for the interface (`plan.md` 8). Three.js can only draw into a second canvas itself with WebGPU, not with WebGL2 [T]. What flies to the control panel goes the same way (`drawOver`), only as large as the window.
 
@@ -265,8 +271,9 @@ Blend, project, bucket, sort, write. In 190 of 191 reference scenes with a view 
 | --- | --- |
 | Shadows (HFX 22, 71 for whole models) | sprites at 85/255, bias -192 instead of -300, two pixels below their place. `render_flags` 0x8000 says who has one [T] |
 | Swamp, ring of a spell's reach | more sprites, numbers in drawing.md [T]. The ring turns with the ticks and is blended between them. In exact pictures its middle is where the Shaman will be at the end of the turn, as in the original; else it is where we show her |
-| Insects, tornado, swarm | more sprites, numbers in drawing.md |
-| Lightning | quads between points; the 32 x 32 blue texture is calculated (004b7de0). Branches: random numbers from **our own** generator, new ones per tick |
+| Tornado, building smoke | sprites with their own width and height, bias -128 |
+| Swarm | six insects per object |
+| Lightning | strips between points. The light across them is a formula in the shader. Branches: the original's row of random numbers, but new ones per tick, not per picture |
 | Reward pictures and flights | sprites and pieces of models above all; 20 steps per second, blended. The interface makes the list, `drawOver` draws it (`over.ts`) |
 
 ### Marks
@@ -350,7 +357,7 @@ A 128 x 128 texture, one texel per cell. It is drawn into the world canvas at th
 
 `controls.md` takes 40 as the truth as well. In script flights a tick is 41 ms, while a reward flies 50 ms (`plan.md` 5). The game loop does, for each tick that is due: counter + 1, the turns that are due, `step_animations`, `step_animated_tiles`. This is the original's order. At 144 pictures per second most pictures have no tick, at 30 some have two. So effects run at the original's speed on every display.
 
-**Belongs to the rules side, not to the picture:** `step_animations` (rules read its results), and the splashes and dust that drawing creates (004708d0). They take object numbers. **[P]** A small C function once per tick does this for the objects in the original's own drawn area, from the camera values in the tribe record. Then the size of a window cannot change the game.
+**Belongs to the rules side, not to the picture:** `step_animations` (rules read its results), and the splashes and dust that drawing creates (004708d0). They take object numbers. The C function `draw_land` does this once per tick for the objects in the original's own drawn area, from the camera values in the tribe record. So the size of a window cannot change the game. `judge/drawn.py` compares it with the original.
 
 ### Blending
 
@@ -407,8 +414,7 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 | Two things in the same bucket, 6 or more columns apart | may swap, but they do not touch |
 | Light of a face just between two directions | may be the next one: the original cuts its angles. 27 of 33,296 triangles |
 | Picture while the frame rate changes, first second, pause | the original jumps |
-| Lightning branches, sparkles by chance | random by design |
-| Colour of alpha sprites, one step of 16 | open question, chapter 2 |
+| Lightning branches, sparkles by chance | random by design. In exact mode the branches are the original's |
 | Nothing missing when very much is on screen | the original stops drawing |
 
 **Exact mode** is one switch, `&exact` in the address: floor, textures straight across, shrunk sky pictures, halved large sprites, no smoothing. It also leaves out all cells, with what stands on them, that the original does not draw (`exact.ts`). The window has to be 640 x 480. Colours are not cut: the reference pictures have them in full, except for sky and water as long as `judge/display.py` cuts those. It exists for the tests and is not a player option.
@@ -516,12 +522,13 @@ The developer menu's speed test shows: time of rules, picture CPU, picture GPU (
 
 **Reference:** `cap.py` and `cap2.py` start a mission in the emulator, hold the camera at a place, leave out the interface, and save the picture, the list of draw calls and the memory at the start of drawing. About 10 to 40 seconds per scene. Our picture is made from **the same memory**, so nothing needs to be equal by luck. The emulated card has 16-bit textures. Its option for 32-bit pictures is broken and must not be used.
 
-Four comparisons:
+Five comparisons:
 
 1. **The pointer,** in Node: `python judge/pointed.py`, then `node judge/pointed.ts`. 77,200 places in 196 scenes, on the ground and in the world view: person, thing, ground, cell, exact point and target of a click are the original's in 77,061 [T]. 107 times the original hit one of its lines at the horizon, and 32 times we have land where it draws none.
 2. **Marks,** in Node: `python judge/marks.py`, then `node judge/marks.ts`. Every triangle of a place, plan, box or beam has the original's tile and light, its bucket or the next one, and lies within a pixel; brackets show in the same scenes: 856 triangles in the 10 reference scenes with marks [T]. In any box thin parts at the border of a cell can differ (chapter 7, Marks): of 13 scenes with a box 7 agree in full, in the others 3 to 13 triangles are missing or too many, of 44 to 662.
 3. **Numbers,** in Node, no browser, `node judge/people.ts` and `node judge/models.ts`: our list of sprite rectangles (place, size, order) and the group numbers must be equal; projected model corners within 0.4 pixels, with the same light and tile, and models, people and land painted in the same order wherever they overlap; land corners within 1/16.
-4. **Pixels,** in Chromium, exact mode, 540 x 480 beside the control panel.
+4. **Steps,** `python judge/drawn.py`: splashes, dust, morphs and the wobble after a blast, which the original makes while it draws. The state of the game after it must be the same byte by byte.
+5. **Pixels,** in Chromium, exact mode, 540 x 480 beside the control panel.
 
 **Land, water and sky alone** [T]: the original drew 37 scenes without objects and interface, and sky and water in full colours. These are the starts of all 25 missions, the near and high views, four pictures while the view changes, another angle, and the trial's four places.
 
@@ -534,36 +541,15 @@ Four comparisons:
 
 What is left are single pixels on the edges of triangles, and the fine places of texture, which the original's card takes from corners cut to 1/16 pixel.
 
-**With models and people** [T]: the whole view below row 195, exact mode, WebGPU, against the references in full colours. The limits are the same, 2.0 and 0.5 %.
+**With models, people and effects** [T]: `judge/look.ts` on the 42 scenes of spells, fights, falling buildings and the open Vault, on both backends, with the shadows of `shadows.ts`. All are within the limits, and WebGPU and WebGL2 give the same numbers. The largest are:
 
-| Scene | Average difference | Off by more than 32 |
+| Area | Average difference | Off by more than 32 |
 | --- | ---: | ---: |
-| m1 | 0.67 | 0.08 % |
-| m10 | 0.66 | 0.17 % |
-| m15 | 0.30 | 0.01 % |
-| training | 0.38 | 0.04 % |
-| worship | 0.69 | 0.09 % |
-| build-site | 0.87 | 0.20 % |
-| panel-boat | 0.44 | 0.04 % |
-| three-enemies | 0.68 | 0.04 % |
-| fight-big | 0.46 | 0.08 % |
-| fight-big-near | 1.03 | 0.49 % |
-| spell-bloodlust | 0.61 | 0.33 % |
-| spell-shield | 0.61 | 0.32 % |
-| spell-angel | 0.70 | 0.23 % |
-| view-near | 0.73 | 0.38 % |
-| stage-1, stage-2 (without their debris) | 0.65, 0.57 | 0.36, 0.24 % |
+| Land, from the horizon down | 1.14, `spell-firestorm` | 0.17 %, `spell-earthquake-late` |
+| 45 rows above the horizon | 1.63, `spell-ghosts` | 0.77 %, `spell-volcano-lava` |
+| Sky above them | 1.01, `fight-big-near` | 0.32 %, the same |
 
-Over the limit are scenes with things that are not drawn yet: `spell-swarm` (1.21 %, insects; the original also lacks land at the left there) and `spell-volcano` (5.2 %, flying debris).
-
-`look.ts` gives the address `&part=`: how far the original was on the way to its last turn, `turnPartOf` in `judge/scene.ts`. Without it walking people stand elsewhere. The rest is enlarged people, whose pictures the original filters differently, and single pixels at edges.
-
-**World view and round map** [T]:
-
-- `node judge/globe.ts`: in 18 scenes of the world view every picture, tint, ring and mark has the same place, size, opacity and order as in the original's list, and so have all stars. Each square of land is cut into as many triangles in the same place. The scenes show the globe round, half open and flat on both ways, fog, a fight, Swarm, Firestorm, Angel of Death, Invisibility, a plan, a range, Towers, and missions with many buildings and people. The small tiles of the land are equal to the last texel, but for 2 cells in mission 10 and 18, where the original's are older than its land. Painted again they are equal.
-- `node judge/map.ts`: the round map before it is turned is equal in every pixel in all 208 scenes that have one.
-- `node judge/look.ts`: the round globe differs by 0.02 to 0.15 on average, with 0 to 0.07 % of the pixels off by more than 32, on WebGPU and WebGL2 alike; on its way from or to the flat map by 0.6 to 1.1, also with at most 0.07 %. What is left are single pixels at the edges of triangles. The round map, now with the control panel over it: at most 0.02, with 0.04 %. While the globe moves, the original's map is one picture behind it; then it is not compared.
-- `judge/globe.test.ts`: at 60 and 144 pictures per second a thrown globe and one that opens are within 0.6 units of the same way at 1,000 pictures per second. `judge/moving.test.ts`: between two turns people on both maps go only their share of the way, also when they start to walk.
+`look.ts` gives the address `&part=`: how far the original was on the way to its last turn, `turnPartOf` in `judge/scene.ts`. Without it walking people stand elsewhere. What is left are single pixels at edges, and the outlines of people in near views.
 
 The trial's numbers for the starts of missions 1, 5, 10 and 22:
 
@@ -572,7 +558,7 @@ The trial's numbers for the starts of missions 1, 5, 10 and 22:
 | Below row 195: average difference | mission 5: 0.6, 22: 1.0, 10: 1.7, 1: 4.0 | 2.0 |
 | Below row 195: pixels off by more than 32 | 0.12, 0.16, 0.36, 1.61 % | 0.5 % |
 
-The scene with 1.6 % is the one with large sparkles. For it, exact mode needs the halved sprites too. The exact way of halving is not known yet; the average of the covered texels came closest. The rest is edge pixels, chosen differently by another rasteriser, and the Shaman, whose picture is enlarged and filtered.
+The scene with 1.6 % is the one with large sparkles. Exact mode has the halved sprites now.
 
 Chromium needs `--enable-features=Vulkan --use-vulkan=swiftshader --use-webgpu-adapter=swiftshader` for WebGPU without a graphics card. Without them everything WebGPU draws stays black.
 
@@ -609,8 +595,7 @@ The pictures of the original are game art. Whether they may lie in the repositor
 ## 19. Not checked
 
 - Speed on any real graphics card, Safari, Firefox, tablets.
-- **Not** drawn yet: lightning, tornado, debris, blast wobble. Their rules come from drawing.md and the code.
-- Drawn, but in no scene yet: smoke trails, models lit from below, linked objects.
+- Drawn, but nothing in the game makes one: linked objects (draw type 27). Not drawn, for the same reason: walls (draw type 33, building 10).
 - View 4 as a picture of the original. Views 2 and 3 and four moments of a change (two to near, two to high) were compared for land and sky.
 - A second output for distance next to our paint depth, shadow maps, and all other options.
 - All of chapter 13.

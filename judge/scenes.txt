@@ -128,9 +128,12 @@ spell-blast | m10 | cast 2 2 -1; wait effect 78; turns 1; frames 2 | Blast hits
 spell-lightning | m10 | goto building 3 1 1536; frames 3; cast 3; wait effect 17; turns 1; frames 1 | Lightning strikes a hut
 spell-lightning-fire | spell-lightning | turns 35; frames 3 | The hut burns after the Lightning
 spell-lightning-late | spell-lightning-fire | turns 115; frames 3 | The fire is out, the hut has lost a stage
+spell-lightning-near | m10-near | cast 3 1 1; wait effect 17; turns 1; frames 1 | Lightning, view preset near
 spell-tornado | m10 | cast 4 1 0; wait effect 20; turns 20; frames 3 | Tornado
 spell-tornado-late | spell-tornado | turns 110; frames 3 | Tornado has torn at the village
+spell-tornado-near | m10-near | cast 4 1 0; wait effect 20; turns 20; frames 3 | Tornado, view preset near
 spell-swarm | m10 | cast 5 1 0; wait effect 21; turns 5; frames 3 | Swarm
+spell-swarm-near | m10-near | cast 5 1 0; wait effect 21; turns 5; frames 3 | Swarm, view preset near
 spell-invisible | m10-near | cast 6 0 1; wait effect 13; turns 10; frames 3 | Invisibility on own people
 spell-hypnotise | m10 | goto person 3 1 256 3; cast 7; wait effect 16; turns 3; frames 3 | Hypnotise
 spell-firestorm | m10 | cast 8 0 0; wait effect 22; turns 40; frames 3 | Firestorm rains
@@ -154,6 +157,10 @@ spell-convert | m17 | cast 17 1 -4; wait effect 73; turns 3; frames 3 | Convert 
 spell-shield | m10-near | cast 19 0 1; wait effect 82; turns 10; frames 3 | Magical Shield on own people
 spell-bloodlust | m10-near | cast 20 0 1; wait effect 87; turns 10; frames 3 | Bloodlust on own people
 spell-teleport | m10 | cast 21 2 -1; wait effect 88; turns 8; frames 3 | Teleport
+armageddon | m10 | create effect 86 1 -1; turns 10; frames 3 | Armageddon has begun
+armageddon-late | armageddon | turns 60; frames 3 | Armageddon: the armies stand in the ring
+lit-from-below | m10 | create scenery 15 1 -1; create scenery 16 -2 -1; turns 2; frames 3 | Two models with light from below. No mission has them
+battle | spell-tornado | cast 8 1 -1; wait effect 22; turns 30; cast 5 -1 0; cast 3 0 1; wait effect 17; turns 1; frames 1 | Tornado, Firestorm, Swarm and Lightning at once
 view-high-10 | m10 | key -; frames 40 | View preset high, with a village
 view-changes | m10 | key -; frames 3 | Half way to the view preset high
 view-changes-near | m10 | key =; frames 3 | Half way to the view preset near
