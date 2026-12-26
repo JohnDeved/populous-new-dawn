@@ -1,7 +1,5 @@
 #include "star_map.h"
 
-enum { BEGINS = 1, RUNS = 3, ENDS = 4, LEFT = 5 };  // interface_state_3
-
 // 00410e20
 /* A picture of the star map, without drawing it */
 void draw_star_map(void)

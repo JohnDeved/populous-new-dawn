@@ -14,6 +14,7 @@ SMALL int is_pointed(int left, int top, int picture)
 /* Which button of the panel is under the pointer, and its tooltip */
 void draw_star_map_panel(void)
 {
+  if (interface_state_3 == LEFT) return;  // after the last picture
   int text = -1;
   for (int i = 0; i < star_map_button_count; i++) {
     T_star_map_button *button = &star_map_buttons[i];
