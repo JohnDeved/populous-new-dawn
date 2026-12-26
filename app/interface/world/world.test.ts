@@ -103,11 +103,17 @@ test('land that rises before the eye covers what is behind it', { skip }, () => 
   const { rules, state } = game
   const camera = { x: 0, y: 0, angle: 0, pitch: 0 } as Camera
   const view = { game, moment: { camera }, screen: { height: 480 }, project: fromTheSide }
-  const edge = () => landBefore(view, { x: 256, y: 20 * 512 }, 0)
+  const edge = () => landBefore(view, { x: 256, y: 20 * 512, height: 0 }, 0)
   const flat = edge()
   assert.ok(flat > 260 && flat < 270)
-  for (let i = 0; i < 128; i++)
-    rules.data.setInt16(state.cells + (128 * 10 + i) * 16 + 4, 200, true)
+  const raise = (row: number) => {
+    for (let i = 0; i < 128; i++)
+      rules.data.setInt16(state.cells + (128 * row + i) * 16 + 4, 200, true)
+  }
+  // The panel hangs a few cells before what it is about
+  raise(18)
+  assert.equal(edge(), flat)
+  raise(10)
   assert.ok(edge() < 130)
 })
 
