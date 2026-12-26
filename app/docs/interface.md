@@ -113,7 +113,7 @@ The last row counts on phones. The speed of real cards has not been measured.
 
 ## New windows
 
-A window that the original does not have is a React component in `app/windows/`. It lies over the canvas. Keys and clicks inside of it never reach the game, everything beside it does, and for the game the pointer is outside of the page while it is over a window. A text field keeps the keys until a click beside it. After a click on a button, or a choice in a list, box or slider, they are the game's again. An error takes only this window away. React is loaded with the first window, so import the file only when it is wanted:
+A window that the original does not have is a React component in `app/windows/`. It lies over the canvas. Keys and clicks inside of it never reach the game, everything beside it does, and for the game the pointer is outside of the page while it is over a window. A text field keeps the keys until a click somewhere else, in the window or beside it. A list keeps them until another entry is chosen. After a click on a button, box or slider they are the game's again. An error takes only this window away. React is loaded with the first window, so import the file only when it is wanted:
 
 ```tsx
 // app/windows/followers.tsx

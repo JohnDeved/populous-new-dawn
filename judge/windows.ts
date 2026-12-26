@@ -88,12 +88,17 @@ await page.mouse.click(900, 500)
 await page.keyboard.press('h')
 const outside = await got()
 report(outside.length >= 4, 'the rules hear of what happens beside it', outside)
-for (const name of ['button', 'choice']) {
-  await page.click(`#${name}`)
+for (const name of ['button', 'choice', 'button after typing']) {
+  if (name.includes('typing')) await page.click('#text')
+  await page.click(`#${name.split(' ')[0]}`)
   await page.keyboard.press(' ')
   const keys = await got()
   const clicks = await page.evaluate(() => seen.clicks)
-  report(keys.length === 2 && clicks === 3, `the rules have the keys again after the ${name}`, keys)
+  report(
+    keys.length === 2 && clicks === (name.includes('typing') ? 4 : 3),
+    `the rules have the keys again after the ${name}`,
+    keys
+  )
   await page.evaluate(() => (seen.clicks = 2))
 }
 
