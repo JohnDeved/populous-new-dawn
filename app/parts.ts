@@ -84,6 +84,8 @@ export interface Picture extends Part {
   ): { x: number; y: number } | undefined
   /** What is at this place of the screen, in units. */
   pick(x: number, y: number): Pointed
+  /** Smooth edges of land and models. Another value takes effect a moment later. */
+  smooth: boolean
   /** What of the world is in view, for the sound. */
   readonly heard: Heard
   /** Where the round map belongs, in units. The control panel sets it. */

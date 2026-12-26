@@ -65,15 +65,15 @@ export async function createPicture(
   let panelModels: PanelModels | undefined
   let pointer: Pointer | undefined
   let over: Over | undefined
+  let smooth = !exact
 
   async function build() {
-    const renderer = new WebGPURenderer({ canvas, antialias: !exact, forceWebGL: webgl })
+    const renderer = new WebGPURenderer({ canvas, antialias: smooth, forceWebGL: webgl })
     // Raw numbers of the palette all the way, see colours.ts
     renderer.outputColorSpace = LinearSRGBColorSpace
     renderer.toneMapping = NoToneMapping
     renderer.setPixelRatio(1)
-    renderer.onDeviceLost = () =>
-      void rebuild().catch((error: unknown) => game.complain(error, 'picture'))
+    renderer.onDeviceLost = renew
     await renderer.init()
     const colours = new Colours(game, files)
     const banks = new Banks(game, files, colours, exact)
@@ -104,7 +104,16 @@ export async function createPicture(
     over = new Over(made)
   }
 
-  /** The card took everything away, for example after sleep. A lost canvas never comes back. */
+  /** One after the other. */
+  let renewed = Promise.resolve()
+  function renew() {
+    renewed = renewed.then(rebuild).catch((error: unknown) => game.complain(error, 'picture'))
+  }
+
+  /**
+   * The card took everything away, for example after sleep, or the edges change. A lost canvas
+   * never comes back.
+   */
   async function rebuild() {
     // It may refuse, being gone already
     void stage?.renderer.dispose().catch(() => {})
@@ -144,6 +153,14 @@ export async function createPicture(
 
   await build()
   const picture: Picture = {
+    get smooth() {
+      return smooth
+    },
+    set smooth(wanted) {
+      if (wanted === smooth || exact) return
+      smooth = wanted
+      renew()
+    },
     mission() {
       footprints.mission()
       return mission()

@@ -100,10 +100,14 @@ export const shown = {
   cancel_name: event('Cancel', 'item'),
   show_resolution_row: event('Options open: size of the interface', 'item'),
   take_resolution_row: event('Another size', 'item'),
-  show_quick_defaults_row: event('Options open: how good the picture is', 'item'),
   take_quick_defaults_row: event('A better or faster picture', 'item'),
-  show_device_row: event('Options open: graphics card', 'item'),
-  take_device_row: event('Another graphics card', 'item'),
+  take_device_row: event('Our row of the options in place of the graphics card: own keys', 'item'),
+  show_smooth_edges_row: event('Options open: smooth edges', 'item'),
+  take_smooth_edges_row: event('Smooth edges on or off', 'item'),
+  show_reduced_screen_row: event('Our row: which keys move the camera', 'item'),
+  take_reduced_screen_row: event('Other keys', 'item'),
+  show_sky_detail_row: event('Our row: is this the full screen', 'item'),
+  take_sky_detail_row: event('Full screen on or off', 'item'),
 
   // Told by our own loop
   mission: event('A mission or a saved game stands in memory and is about to run'),
@@ -128,14 +132,13 @@ export type Listener<Name extends EventName> = (
  * original's drawing code, and functions that do nothing.
  */
 export const ignored = new Set(
-  `show_reduced_screen_row show_palette_row show_sky_detail_row show_filtering_row
-  show_smooth_edges_row FUN_00413db0 FUN_004142c0 FUN_004143c0 FUN_00414610 FUN_00414810
-  FUN_00414a20 FUN_00414f20 FUN_004154a0 FUN_00415580 FUN_00415610 FUN_00415990 FUN_004162f0
-  FUN_004164b0 FUN_00416550 FUN_00458710 FUN_004a2950 FUN_004c3c40 _fclose _fread _fwrite
-  blank_screen clear_panel_effects clear_tribe_session copy_palette_to_global
-  d3d_palette_chanage draw_info_panel empty_42b930 free_landscape_texture_memory
-  load_network_save mldplay_func_1 no_file_message refresh_screen_layout
-  reset_global_palettes_4a3200 set_font_polypool_mem_ptr set_global_resource
+  `show_palette_row show_filtering_row show_quick_defaults_row show_device_row FUN_00413db0
+  FUN_004142c0 FUN_004143c0 FUN_00414610 FUN_00414810 FUN_00414a20 FUN_00414f20 FUN_004154a0
+  FUN_00415580 FUN_00415610 FUN_00415990 FUN_004162f0 FUN_004164b0 FUN_00416550 FUN_00458710
+  FUN_004a2950 FUN_004c3c40 _fclose _fread _fwrite blank_screen clear_panel_effects
+  clear_tribe_session copy_palette_to_global d3d_palette_chanage draw_info_panel empty_42b930
+  free_landscape_texture_memory load_network_save mldplay_func_1 no_file_message
+  refresh_screen_layout reset_global_palettes_4a3200 set_font_polypool_mem_ptr set_global_resource
   set_global_resources update_palettes_4 update_palettes_5 update_screen_2 update_screen_4
   write_gamnt_dat_ver`.split(/\s+/)
 )

@@ -15,6 +15,7 @@
     "data/f00t7-0.dat": "31838b87c4c03bb656375c6fc1eccf3d772953beac53acbd9c62950e58f07bfd",
     "data/f00t8-0.dat": "133d57af1e55af9777a557b3eb6b19e515bd248086c7c8d9ee69f8a773d5a78f",
     "data/f00t9-0.dat": "9ebc84d92250f403977323ba88aae01ff2de98b7790cce8dfebb42b1fc19e168",
+    "data/fenew/igmslidr.spr": "ab91567305e23bdbe9923cd8b9ea49956a562fd06dcf549513f27db1220d63da",
     "data/hfx0-0.dat": "681eb1734fd73f86a6a52a8540415ec69a241a378161b60e9c9da1263d4ee0bf",
     "data/hspr0-0.dat": "62e5cc915a16302670027bac9535f6b90f00e38694575294418dcefb04394655",
     "data/loadlog2.dat": "ef0b112f4fa1d357637380f287e5f517538dd79eff75b1b42b2c0955e9d61a56",
@@ -76,8 +77,7 @@
     "data/fenew/feslider.spr": "99dd18f3d07b7e8b36977b60f1543fe089972523c5f364db7fe19d85dc5667c8",
     "data/fenew/feti20we.spr": "8408de3be1a7649113b0332ffcf64aef8dbb2bc4c98ddd22c660c2b00adec304",
     "data/fenew/feti33we.spr": "89c5d48d6ebf9ded6ce69ee4e04a091146932ce62efe751b2bd314a5840d35d2",
-    "data/fenew/fettwe.spr": "8d76fc1ef0abf454449e77ddaf6aab8b386072d6f037b1f1463a391f110656ad",
-    "data/fenew/igmslidr.spr": "ab91567305e23bdbe9923cd8b9ea49956a562fd06dcf549513f27db1220d63da"
+    "data/fenew/fettwe.spr": "8d76fc1ef0abf454449e77ddaf6aab8b386072d6f037b1f1463a391f110656ad"
   },
   "star map": {
     "data/d3d/pls.png": "1777184a477e9c0cb0e8c681e28b41aeb54489ca09d1445f36f226ff6f1251bb",
