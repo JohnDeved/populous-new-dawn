@@ -6,7 +6,7 @@ import { boot } from './boot.ts'
 import { type EventName, Events, ignored, type Listener, shown } from './events.ts'
 import { Hooks, type RuleHook } from './hooks.ts'
 import { Input, MENU_OPEN, NO_PANEL, type Pointed } from './input.ts'
-import { library, type ReadFile } from './library.ts'
+import { library, type ReadFile, type WriteFile } from './library.ts'
 import type { FunctionName, GlobalName, Globals, RecordName, Records } from './names.ts'
 import { type Answer, type Description, Rules } from './rules.ts'
 import { type Views, views } from './views.ts'
@@ -21,6 +21,8 @@ export interface Program {
 export interface Options {
   /** Where the rules read the files of the game. They have to be in memory already. */
   readFile?: ReadFile
+  /** Told of every file that the rules write: saved games. */
+  writeFile?: WriteFile
   /** Told about an error in a mod or listener. The game goes on. */
   complain?: (error: unknown, name: string) => void
 }
@@ -107,7 +109,7 @@ export class Game {
 
   constructor(
     program: Program,
-    { readFile = () => undefined, complain = console.error }: Options = {}
+    { readFile = () => undefined, writeFile = () => {}, complain = console.error }: Options = {}
   ) {
     this.readFile = path => {
       const content = readFile(path)
@@ -118,7 +120,7 @@ export class Game {
     }
     this.events = new Events(complain)
     this.answers = {
-      ...library(() => this.rules, this.readFile),
+      ...library(() => this.rules, this.readFile, writeFile),
       timeGetTime: () => this.milliseconds,
       deliver_input_events: () => {
         this.input.deliver()
@@ -180,7 +182,6 @@ export class Game {
     if (how === 'campaign' && this.state.game_flags & NO_CAMPAIGN)
       throw new Error('No campaign has begun')
     this.load(mission, () => {
-      const address = (name: string) => this.rules.address(name)
       this.input.start()
       if (how === 'single') {
         this.write('level_number', mission)
@@ -191,22 +192,38 @@ export class Game {
       }
       // The menu may still be open, over a mission that ends here
       this.run('leave_pause_menu')
-      // The original does the rest in its first picture of the mission (004a4960)
       this.rules.call('release_frame_limit', 0xff)
-      this.run('set_interface_state_3_1', 'load_landscape_colors')
-      // From the textures of the land (004bd230, 0042af10) the rules need only how long tiles
-      // and flames move, and the light on all cells
-      const [file, tiles] = [address('anibl0_filename_template'), address('anibl0_mem')]
-      this.rules.call('read_file_to_mem', file, tiles, TILES_SIZE, 0)
-      this.run('reset_animated_tiles')
-      this.write('landscape_mode', TILED_LAND)
-      this.rules.call('update_cell_shading', 0, WHOLE_MAP)
-      this.run('apply_view_preset')
-      this.rules.call('set_interface_state_3', RUNNING)
-      this.rules.call('set_draw_mode', this.read('draw_mode'), 0)
-      this.run('queue_order_packet', 'clear_staged_packets')
-      if (this.read('sound_on')) this.run('turn_sound_on')
+      this.run('set_interface_state_3_1')
+      this.setUp()
     })
+  }
+
+  /**
+   * What the original does in its first picture of a mission (004a4960). The mission stands in
+   * memory: `start` has made it, a save has brought it, or it was left for a menu.
+   */
+  open(): void {
+    this.load(this.globals.level_number, () => {
+      this.input.start()
+      this.setUp()
+    })
+  }
+
+  private setUp(): void {
+    const address = (name: string) => this.rules.address(name)
+    this.run('load_landscape_colors')
+    // From the textures of the land (004bd230, 0042af10) the rules need only how long tiles
+    // and flames move, and the light on all cells
+    const [file, tiles] = [address('anibl0_filename_template'), address('anibl0_mem')]
+    this.rules.call('read_file_to_mem', file, tiles, TILES_SIZE, 0)
+    this.run('reset_animated_tiles')
+    this.write('landscape_mode', TILED_LAND)
+    this.rules.call('update_cell_shading', 0, WHOLE_MAP)
+    this.run('apply_view_preset')
+    this.rules.call('set_interface_state_3', RUNNING)
+    this.rules.call('set_draw_mode', this.read('draw_mode'), 0)
+    this.run('queue_order_packet', 'clear_staged_packets')
+    if (this.read('sound_on')) this.run('turn_sound_on')
   }
 
   /**

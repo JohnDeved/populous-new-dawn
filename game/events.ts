@@ -79,10 +79,7 @@ export const shown = {
   start_rolling_demo: event('Start the demo', 'unused0', 'unused1'),
   play_video: event('Play a film', 'file', 'unused1', 'unused2', 'unused3', 'volume'),
   autosave: event('The moment for an automatic save, every turn'),
-  save_game: event('Save', 'slot'),
-  load_game: event('Load', 'slot'),
   write_gam0_dat_ver: event('Save the campaign', 'slot'),
-  write_campaign_record: event('Save the progress of the campaign', 'slot', 'kind'),
   read_key_def: event('Read own keys', 'file'),
   move_mouse_pointer: event('Put the pointer somewhere', 'x', 'y'),
   centre_pointer: event('Put it in the middle'),
@@ -91,13 +88,6 @@ export const shown = {
 
   // Rows of the menu over the game whose work is not part of the rules. They get their item
   restart_level: event('Start the level again', 'item'),
-  list_games_to_load: event('Menu 3 opens', 'item'),
-  pick_game_to_load: event('A click on a saved game', 'item'),
-  load_picked_game: event('Load', 'item'),
-  list_games_to_save: event('Menu 14 opens', 'item'),
-  pick_place_to_save: event('A click on a place', 'item'),
-  save_picked_game: event('OK', 'item'),
-  cancel_name: event('Cancel', 'item'),
   show_resolution_row: event('Options open: size of the interface', 'item'),
   take_resolution_row: event('Another size', 'item'),
   show_quick_defaults_row: event('Options open: how good the picture is', 'item'),
@@ -137,7 +127,7 @@ export const ignored = new Set(
   load_network_save mldplay_func_1 no_file_message refresh_screen_layout
   reset_global_palettes_4a3200 set_font_polypool_mem_ptr set_global_resource
   set_global_resources update_palettes_4 update_palettes_5 update_screen_2 update_screen_4
-  write_gamnt_dat_ver`.split(/\s+/)
+  write_gamnt_dat_ver type_text keep_typed_text drop_typed_text`.split(/\s+/)
 )
 
 type Complain = (error: unknown, name: string) => void
@@ -150,6 +140,8 @@ interface Listening {
 export class Events {
   private readonly listeners = new Map<string, Set<Listening>>()
   private readonly complain: Complain
+  /** Nobody hears of anything, for work of the rules behind the back of the player. */
+  silent = false
 
   constructor(complain: Complain) {
     this.complain = complain
@@ -178,7 +170,7 @@ export class Events {
 
   tell(name: string, ...given: number[]): void {
     const all = this.listeners.get(name)
-    if (!all) return
+    if (!all || this.silent) return
     for (const listening of all) {
       try {
         listening.listener(...given)

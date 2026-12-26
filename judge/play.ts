@@ -8,7 +8,13 @@ import { readPack, readProgram } from '../game/built.ts'
 
 const program = readProgram()
 const files = createFiles(async name => new Response(readPack(name)))
-const game = new Game(program, { readFile: files.read })
+/** Saved games: what the rules write. */
+const saved = new Map<string, Uint8Array>()
+const game = new Game(program, {
+  readFile: path => saved.get(path) ?? files.read(path),
+  writeFile: (path, content) =>
+    void (content ? saved.set(path, content.slice()) : saved.delete(path)),
+})
 const calls: Record<string, number> = {}
 for (const [name, { outside }] of Object.entries(program.description.functions)) {
   if (outside) game.events.on(name as EventName, () => (calls[name] = (calls[name] ?? 0) + 1))
@@ -35,6 +41,19 @@ interface Start {
 interface Read {
   at: number
   size: number
+}
+interface Write {
+  at: number
+  content: number[]
+}
+/** A function of the rules, with the packs that it needs. */
+interface Call {
+  call: string
+  given: number[]
+  packs: string[]
+}
+interface File {
+  file: string
 }
 type Order = [command: number, first: number, second: number]
 
@@ -80,14 +99,38 @@ function play(order: Order | null) {
 
 let setup: Setup | undefined
 for await (const line of createInterface({ input: process.stdin })) {
-  const message = JSON.parse(line) as Setup | Start | Read | Order | 'stop' | null
+  const message = JSON.parse(line) as
+    | Setup
+    | Start
+    | Read
+    | Write
+    | Call
+    | File
+    | Order
+    | 'stop'
+    | null
   if (message === 'stop') {
     answer(Buffer.from(JSON.stringify({ milliseconds: busy / Math.max(turns, 1), calls })))
     break
   }
   try {
+    if (message && 'content' in message) {
+      game.rules.bytes.set(message.content, message.at)
+      answer(new Uint8Array())
+      continue
+    }
     if (message && 'at' in message && !Array.isArray(message)) {
       answer(new Uint8Array(game.rules.bytes.buffer, message.at, message.size))
+      continue
+    }
+    if (message && 'file' in message) {
+      answer(saved.get(message.file) ?? new Uint8Array())
+      continue
+    }
+    if (message && 'call' in message) {
+      await files.load(...message.packs)
+      const result = game.rules.guarded(() => game.rules.call(message.call, ...message.given))
+      answer(new Uint8Array(new Int32Array([result ?? 0]).buffer))
       continue
     }
     if (!setup) await setUp((setup = message as Setup))
