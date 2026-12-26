@@ -28,7 +28,9 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
     transition_pictures: 30,
     camera_drag: 0,
     session_flags: 0,
+    interface_state: 2,
     interface_state_3: 3,
+    typed_text: 0,
   }
   const hooks: Record<string, (call: object) => void> = {}
   const told: Record<string, (...given: number[]) => void> = {}

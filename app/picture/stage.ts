@@ -51,6 +51,9 @@ export const ON_PANEL = 2
 /** The interface and what flies over it, in all views. */
 export const OVER = 4
 
+/** Screens without a world, such as the star map. */
+export const ALONE = 3
+
 /** Order of the meshes. All share one depth buffer, see `paint` in view.ts. */
 export const PASS = {
   /** Behind everything. No depth. */
