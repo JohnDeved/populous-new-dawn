@@ -72,7 +72,7 @@ LAB_0051ecbc:
                 else {
                   bVar13 = game_state.alliances[(char)bVar11] & '\x01' << (bVar13 & 0x1f);
                 }
-                if ((((bVar13 != 0) || (person->tribe == bVar11)) || (person->tribe == 0xff)) ||
+                if ((((bVar13 != 0) || (person->tribe == bVar11)) || (person->tribe == -1)) ||
                    (((iVar8 = spy_shows_tribe(person,(int)(char)bVar11), iVar8 != 0 ||
                      (iVar8 = spy_shows_tribe(param_1,(int)person->tribe), iVar8 != 0)) ||
                     ((person->flags4 & 0x1000) != 0)))) goto LAB_0051ecbc;

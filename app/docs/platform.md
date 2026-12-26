@@ -142,7 +142,7 @@ files.read('data/pal0-c.dat')                              // Uint8Array, at onc
 
 | Part | Where |
 | --- | --- |
-| "Play cue C for object O with flags F", "stop cue C of object O" | converted C. 88 functions in `original/raw` call `play_sound` 0048a050, 8 call `stop_object_sound` 0048a770. Both stay **imports** and become events |
+| "Play cue C for object O with flags F", "stop cue C of object O" | converted C. 88 functions in `original/raw` call `play_sound` 0048a050, 8 call `stop_object_sound` 0048a770. Both stay **imports** and become events, `app/sound/desk.ts` listens |
 | Answers of selected people (`selection_voices` 00489c40) | convert to C, it is a rule with 60 lines |
 | Battle noise (`update_fight_sounds` 00489e50) | import; called at the start, once per fight and at the end of each turn |
 | Mood of the music (`combat_mood` 0089d167) | converted C writes it: 0 quiet, 1 Blue marches to attack, 2 fight |
@@ -155,12 +155,11 @@ Two rules for a game that repeats exactly:
 - **The sound uses its own random numbers.** In the original it takes them from `cosmetic_random`, which some idle poses also use. The judge runs without a sound device, and `play_sound` then returns before it draws. So our C must leave `cosmetic_random` alone too.
 - **Sound never writes into the state.** The original does: `object.flags4 & 0x10` means "one of its sounds is playing", and 23 rule functions ask it before they start or stop a sound. With sound on, some of them then draw fewer random numbers for idle poses. So the original plays slightly differently with and without sound. **[P]** We leave the bit 0, as the judge does. The game is then the same with sound, without sound and in the judge.
 
-With the bit always 0, the rules ask for a lasting sound again in **every** turn. That is useful:
+With the bit always 0, the rules ask for a lasting sound again in **every** turn. So we apply the bit where the request arrives: these cues are dropped while their object has any voice, also one of another cue: 3, 4, 6, 0x4e, 0x4f, 0x51 to 0x53, 0xa3, 0xa4, 0xa9, 0xaa, 0xad, 0xaf, 0xb5, 0xbe to 0xc0, 0xcf. The voices are then those of the original, turn for turn (`judge/sound.py`).
 
-- **Loops and chains (flags 2, 0x40):** a new request for the same object and cue does not start anything, it only keeps the voice alive. A turn without a request ends it, with the fade. This also replaces the stops that the rules guard with the bit (boats, balloons, guard posts, burning buildings). All 13 such calls in the rules sit behind the bit [R]. In 1,500 turns of missions 5, 10 and 14 seven of these cues were asked for 4,018 times again, always exactly one turn later [T].
-- **Single sounds behind the bit** (0x51 burning, 0x52 prayer, 4, 0xbe, 0xbf wild people): drop them while the object has any voice.
+Stops behind the bit never come, because the rules see 0. They are the guard post, which vanishes in the same moment and so ends its loop anyway, and `init_vehicle_state`: a boat sounds in state 3 only, a balloon in state 4. The sound looks at the state itself.
 
-`play_sound` returns the voice. Only `init_convert_wild` and `init_reincarnation_wave` use it, for a circling sound (`FUN_0048a810`).
+`play_sound` returns the voice. Our rules always get 0, and the sound knows what they would do with it. Some let it circle (`slide_voice` 0048a810), always for the same cues: 0x71, 0x72, 0x9e, 0xb4, 0xcb to 0xce, 0xd0, 0xd1, 0xde. And `step_firewarrior_shot` takes the object off the sound of a hit (0xb2 of an object of class 8), so that it does not end with the shot.
 
 ### Playing a cue
 
@@ -177,7 +176,7 @@ Flags of a request:
 | 4 | layer of the ambience |
 | 0x10 | belongs to a sprite: waits, starts again with each round of the animation, ends when the sprite changes |
 | 0x40 | chain: when a sample ends, another variant of the cue follows without a gap, until stopped (Swarm, Tornado, fires, vehicles). The first one fades in over 5,120 bytes = 0.116 s |
-| 0x800 | also while the game is paused |
+| 0x800 | also while the game is paused. It has no effect: the request passes, but a voice that starts in the pause finds no sample (0048be50). So the clicks of the encyclopaedia are silent in the pause |
 
 In this order the request is **dropped** (0048a050) when:
 
@@ -200,7 +199,9 @@ w = (w << 10) >> copies                          // voices now playing this cue;
 
 Among equal ones the oldest goes. Music is not one of the ten.
 
-**End:** `stop_object_sound(cue, object)` ends the first voice that fits; with object 0 the first one with this cue. Loops and chains whose object is gone end the same way. Such an end fades out in a straight line over 5,120 bytes: 0.116 s for a mono sample [T], so 0.058 s in stereo. A sound that is only played once goes on at its last place when its object is gone. A voice that leaves the hearing range stops at once.
+**End:** `stop_object_sound(cue, object)` ends the first voice that fits; with object 0 the first one with this cue. Loops and chains whose object is gone end the same way. Such an end fades out in a straight line over 5,120 bytes: 0.116 s for a mono sample [T], so 0.058 s in stereo. A sound that is only played once goes on at its last place when its object is gone.
+
+A voice that leaves the hearing range, or makes room for another one, stops without a fade. A single sound stops at once. A loop plays its round to the end, a chain its sample, both as loud as they were. So for a moment there can be more than ten voices.
 
 ### Loudness and direction
 
@@ -236,25 +237,27 @@ So everything with `near` above 106 (closer than about 4,880 units) has full lou
 | 58 to 65 | .7 | .7 |
 | 66, 70, 75, 79 | .65, .6, .55, .5 | .8, .85, .85, .9 |
 | 83, 87, 92, 96 | .4, .3, .2, .1 | .9, .95, .95, 1 |
-| 100 to 127 | filter x .15, .28, .47, .62, .75, .87, 1 (steps at 104, 108, 113, 117, 121, 125) | 1 |
+| 100 to 127 | filter x .15, .28, .46, .62, .75, .87, 1 (steps at 104, 108, 113, 117, 121, 125) | 1 |
+
+From 24 to 31 and from 87 to 99 the far ear also gets a little through the filter, 0.03 next to the ends and then 0.01.
 
 The filter is a short, inverted, slightly late copy on the far side. **Stereo effects** (the wind and sea layers) ignore their place and always pass four fixed filters. **Music** is played as it is.
 
-In Web Audio: per placed voice a source, one gain for each side, and a third gain into one of two **shared** `ConvolverNode`s for the far side. One `ChannelSplitter` with four convolvers serves all stereo effects. A convolver wants the rate of its context, so stretch the filters once at the start. Turn off its `normalize`.
+In Web Audio: per placed voice a source, one gain for each side, and a third gain into one of two **shared** `ConvolverNode`s for the far side. One `ChannelSplitter` with four convolvers serves all stereo effects. The context runs at the rate of the filters. The convolvers must not normalize them.
 
 **Moving voices:** position and side follow every frame. Set gains with `setTargetAtTime`, about 15 ms, against clicks.
 
-**Circling sounds** (rewards, reincarnation, convert): the source moves around the listener at half loudness [T], 60 of 2048 steps per frame. It starts at the right or at the left, by lot, and passes the front first. Behind the listener it is muffled by the same filters. At the original's 20 frames per second while a reward flies that is one round in 1.7 s. Use time, not frames.
+**Circling sounds** (rewards, reincarnation, convert): the source moves around the listener, 60 of 2048 steps per frame. It starts at the right or at the left, by lot, and passes the front first. The mixer gets its place in whole numbers, `cos >> 15` to the right and `sin >> 15` ahead (0047fed0), so -2 to 2 each and 14 places in a round. The gain is 1 / distance: 1 near the sides and in front, 0.35 at the least. In front the ears hear it as in the table above. Behind the listener it is muffled: both ears then get it through the filters that stereo effects pass, `AROUND` in `mixer.ts` has the measured numbers [T]. At the original's 20 frames per second while a reward flies that is one round in 1.7 s. The step comes with each picture of the original, not with ours.
 
-**While drawing** a person with `flags3 & 0x1000` (life at a quarter or less) the original loops cue 0xcf, and stops the person's sound when he is drawn without it (004673b0). So only visible people do it. The picture must report this.
+**While drawing** a person with `flags3 & 0x1000` (life at a quarter or less) the original loops cue 0xcf, and stops the person's sound when he is drawn without it (004673b0). So only visible people do it. `app/picture/heard.ts` reports who is in view.
 
-**After winning** the original asks for cue 0x30 (one shout, `Attk99_a` of the fight bank, no place) in half of all pictures, by lot, as long as `session_flags` 0x2000000 is set (0041c050) [R]. The 250 ms rule spaces the shouts. It is easy to miss, because the call sits in the picture loop and not in the rules. Do it 40 times per second with our own random numbers.
+**After winning** the original asks for cue 0x30 (one shout, `Attk99_a` of the fight bank, no place) in half of all pictures, by lot, as long as `session_flags` 0x2000000 is set (0041c050) [R]. The 250 ms rule spaces the shouts. The converted `cheer_for_winner` asks for it in every tick.
 
 **Battle noise,** cue 0x6c, without place, loop: per turn go through the list of fights; from the **seventh** on add `near / 4`; the sum, at most 127, is the loudness. 0 stops it.
 
 ### Ambience
 
-`step_ambient_sounds` 00489770, once per frame, only with high sound quality. **[P] There is no low quality any more.**
+`step_ambient_sounds` 00489770, once per frame, only with high sound quality. A fast processor gets that by default, and we are one.
 
 Counted are the land triangles in the **nearer half** of the depth range of the picture: `all`, `sea`, `low` (ground up to 0x200), `high`. Landscape 16 is mission 18, 22 is mission 5, 30 is mission 23.
 
@@ -270,9 +273,9 @@ Counted are the land triangles in the **nearer half** of the depth range of the 
 - A layer is a chain of random variants. Each new one overlaps the old one by 30,720 bytes (0.35 s stereo, 0.70 s mono) with a straight cross fade (the number recorded, the shape read in 005770f0). At loudness 0 the chain ends.
 - By lot, each frame: gull 0x50 1 in 256, when all triangles are sea and the landscape is not 30; tree sound 0x1c (landscape 22: 0xc2, 30: 0xc6) 1 in 128, when trees within hearing range are drawn; 0x54 1 in 128 in the world view and on the star map.
 - Cue 0xc3 loops while somebody with a Magical Shield (`flags3 & 0x8000`) is drawn within hearing range (0046ec80).
-- The original draws these lots at up to 40 frames per second. **[P]** Run this step on its own clock of 40 per second, so that a fast screen does not have more birds.
+- The original draws these lots once per picture. Here it happens once per tick of the rules, so a fast screen does not have more birds.
 
-The picture hands over four numbers and two flags; they can be counted from the cells, without the graphics card.
+`app/picture/heard.ts` counts them from the cells, without the graphics card, always for the original's view of 640 x 480. The shore's weight is a number of triangles and not a share, so a wider view would change it. "Nearer half": the original's buckets of depth, and only those before the middle of the first and the last one, less one.
 
 ### Music
 
@@ -287,22 +290,31 @@ mood 1:               part 2
 mood 2:               part 3; every fourth time part 4, if the set has four
 ```
 
-- **Stop:** straight fade over the same 1.74 s. Opening the world view with the animation pauses the music and lets it go on afterwards. **Pausing the game does not stop the music,** only the effects.
-- Loudness `music_volume / 127`. Defaults: sound 127, music 55.
-- **Browsers cannot decode the drones** (Chrome refuses layer II [T]). **[P]** Compile `minimp3` (one C file, public domain) to WebAssembly and decode a few seconds ahead in a worker. The original bytes stay, there is no second lossy step, and memory stays small: a whole drone would be 40 to 64 MB. Not tried here.
+- **Stop:** straight fade over the same 1.74 s. Every screen stops the music when it ends (00457a60, 004a4960), and that of the next one begins when the fade is over. `start_single_level` still asks for music while the menu ends: nothing starts then. Restart Level lets the music go on. Opening the world view with the animation pauses the music and lets it go on afterwards. **Pausing the game does not stop the music,** only the effects.
+- Loudness `music_volume / 127`. Defaults: sound 127, music 55. All settings are globals that the options of the original change: `sound_on`, `sound_volume`, `music_mode` (0 off), `music_volume`, and bit 0x4000000 of `level_flags` for the sound quality: without it no layers of the ambience and no fades.
+- **Browsers cannot decode the drones** (Chrome refuses layer II [T]). `app/sound/layer2.ts` does it, 200 lines. Its window is the one of the original's own decoder, in the tables of the program (`mpeg_window`). It differs from FFmpeg by at most 0.00004 [T]. The drone is decoded about two seconds ahead, one frame of 52 ms per picture, into three buffers that go round.
 - There is **no speech** apart from short calls of the people and the Shaman, which are ordinary cues. Texts are never read aloud. The intro film has its own sound.
 - Echo in Volcano, Earthquake and the world view went only to sound cards with EAX. It is a possible modern option, off by default.
 
 ### Web Audio
 
-- One `AudioContext`, buses for effects and music, then the output. Make buffers with `createBuffer(channels, length, 22050)`, so the browser resamples only once. FLAC decodes to the exact samples in Chrome [T]; Safari and Firefox support it according to their documents, not tried.
-- **Sound is on by default.** Create the context at once and call `resume()` in the first `pointerup` or `keydown`. Until it runs, drop effects and do not collect them. Music needs no special case: like the original, ask each frame "should music play and none does?" and start it. No "click to turn on sound" text.
+- **Two `AudioContext`s,** effects and music, both with 22,050 samples per second. All sounds but two have that rate, the filters of the room were measured at it, and pieces of music meet without a seam. Pausing one of the two is all the original's pause asks for: every voice and fade stands still, and the music goes on.
+- **Sound is on by default.** The contexts are made at once and `resume()` is called in the first `pointerup`, `mousedown` or `keydown`. Until then effects are dropped and not collected. The music needs no special case: its clock stands still. No "click to turn on sound" text.
 - On `visibilitychange` suspend the context. The original also stands still when another window is in front.
 - Free a voice when `stop` is called, not when the browser reports the end.
-- **Loading:** `sounds N` when mission N runs, so that nobody waits for it. A sound that is not there yet is skipped: `files.read` gives nothing.
-- Size about 450 lines, of which the voice rules are 150 and can be tested without a browser.
+- **Loading:** `tools/pack.ts` makes a file of each sample and packs them by use: effects, fights, ambience, the world view, the ambience of three landscapes, and each drone and each set of drums. `load('sounds 5')` brings what mission 5 can play. Nobody waits for it: a sound that is not there yet is left out. A sample is decoded when it is first heard, and kept as long as its file stays the same.
+- **A mod** hooks or replaces a cue by its number: `sound.cues.hook('45', { after: call => ... })`. The answer is the number of a sample, a file `sound/effects/N` with the original's header of 40 bytes. The mod can bring such a file with a new number.
 
-**Tests:** the rules of the ten voices, near, pan and dropping against a recorded list of the original's requests and mixer calls (`posv.py` makes one); one browser run that listens with `OfflineAudioContext` for one placed sound at three positions.
+| File in `app/sound/` | Holds |
+| --- | --- |
+| `voices.ts` | the rules of the voices |
+| `desk.ts` | the events, the ambience, weak people |
+| `music.ts` | which drone and which drums |
+| `mixer.ts`, `room.ts` | voices in Web Audio, the filters |
+| `band.ts`, `layer2.ts` | music in Web Audio, the decoder |
+| `cues.ts`, `samples.ts` | what a cue plays, the original's files |
+
+**Tests:** `judge/sound.py` plays the same game in the original and in ours, by a random player's keys and clicks, and compares all voices after every picture: cue, object, sample, loudness, side, distance, the place of a circling voice, start and end, and the parts of the music.
 
 ## 3. Saves
 
