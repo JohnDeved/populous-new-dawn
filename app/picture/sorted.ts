@@ -224,13 +224,12 @@ export class Sorted {
   }
 
   /**
-   * A part of a picture in a box, turned to the left around its middle. `angle` is in radians. As
-   * in the original the middles of the outer texels lie on the edges of the box.
+   * The part of a picture that is not empty in a box, turned to the left around its middle. `angle`
+   * is in radians. As in the original the middles of the outer texels lie on the edges of the box.
    */
   turned(
     file: number,
     number: number,
-    part: { x: number; y: number; width: number; height: number },
     x: number,
     y: number,
     width: number,
@@ -238,7 +237,7 @@ export class Sorted {
     angle: number,
     opacity: number
   ): void {
-    const { left, top } = this.banks.pictures[file]!
+    const { left, top, storeWidth, storeHeight } = this.banks.pictures[file]!
     const at = this.entry(opacity, WHITE, 2 * file + TURNED)
     const [sin, cos] = [Math.sin(angle), Math.cos(angle)]
     for (let i = 0; i < 3; i++) {
@@ -249,8 +248,8 @@ export class Sorted {
         i,
         x + width / 2 + right * cos + down * sin,
         y + height / 2 - right * sin + down * cos,
-        left[number]! + part.x + 0.5 + across * (part.width - 1),
-        top[number]! + part.y + 0.5 + along * (part.height - 1)
+        left[number]! + 0.5 + across * (storeWidth[number]! - 1),
+        top[number]! + 0.5 + along * (storeHeight[number]! - 1)
       )
     }
   }
@@ -403,7 +402,8 @@ function createMaterial(banks: Banks, half: Node<'vec2'>, exact: boolean): NodeM
     const given = attribute<'vec4'>('look', 'vec4')
     const { z: tint } = given
     const light = select(corner.equal(2), floor(tint.div(LAST)), mod(tint, LAST))
-    look.assign(vec4(given.x, given.y, select(kind.lessThan(TILE_KIND), tint, light), given.w))
+    const isTile = kind.greaterThanEqual(TILE_KIND).and(kind.lessThan(STRIP))
+    look.assign(vec4(given.x, given.y, select(isTile, light, tint), given.w))
     const place = of(places.xy, places.zw, middle.xy).toVar()
     // Direct3D 5 had the middle of a pixel on the whole number. A little less, or the edge of a
     // picture goes through the middle of our pixels. `View` has moved the faces already

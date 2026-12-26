@@ -219,7 +219,7 @@ for (const scene of scenes(named)) {
     place(best, drawn)
     if (land) return
     here.agree++
-    const [light, kind] = [data[best * ENTRY + 14]!, data[best * ENTRY + 15]!]
+    const [light, kind] = [data[best * ENTRY + 14]! % LAST, data[best * ENTRY + 15]!]
     if (!sameLight(light, colour) && areaOf(corners) > 0) {
       here.light++
       if (Math.abs(parseInt(colour.slice(1, 3), 16) / 8 - light) > NEXT) here.wrong++

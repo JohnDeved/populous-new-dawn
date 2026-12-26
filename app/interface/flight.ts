@@ -55,5 +55,5 @@ function drawSprite(card: Card, before: SpriteItem, now: SpriteItem, part: numbe
   const { picture, opacity, palette, turn } = now
   if (!turn) return card.picture(picture, x, y, width, height, opacity, palette)
   const angle = turning((before.turn ?? turn).angle, turn.angle, part)
-  card.turned(picture, turn.part, x, y, width, height, angle, opacity)
+  card.turned(picture, x, y, width, height, angle, opacity)
 }

@@ -82,8 +82,8 @@ export class Over implements Card {
       tint
     )
 
-  turned: Card['turned'] = (number, part, x, y, width, height, angle, opacity = 1) =>
-    this.list.turned(EFFECTS, number, part, x, y, width, height, (angle * Math.PI) / 1024, opacity)
+  turned: Card['turned'] = (number, x, y, width, height, angle, opacity = 1) =>
+    this.list.turned(EFFECTS, number, x, y, width, height, (angle * Math.PI) / 1024, opacity)
 
   triangle(corners: ArrayLike<number>, tile: number, light: number, opacity: number): void {
     const { list, pixel } = this
