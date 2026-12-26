@@ -19,7 +19,7 @@ import { Ground } from './ground.ts'
 import { Look } from './heard.ts'
 import { land } from './land.ts'
 import { map } from './map.ts'
-import { models, PanelModels } from './models.ts'
+import { models } from './models.ts'
 import { objects, Things } from './objects.ts'
 import { Over } from './over.ts'
 import { overlays } from './overlays.ts'
@@ -62,7 +62,6 @@ export async function createPicture(
   let layers: Part[] = []
   let inside: Inside | undefined
   let running = false
-  let panelModels: PanelModels | undefined
   let pointer: Pointer | undefined
   let over: Over | undefined
 
@@ -99,7 +98,6 @@ export async function createPicture(
     layers = LAYERS.map(layer => layer(made))
     const named = Object.fromEntries(Object.keys(NAMED).map((name, i) => [name, layers[i]!]))
     inside = { renderer, timer: new GPUTimer(renderer), layers: named }
-    panelModels = new PanelModels(made)
     pointer = new Pointer(made)
     over = new Over(made)
   }
@@ -123,7 +121,6 @@ export async function createPicture(
     colours.mission()
     ground.mission()
     await Promise.all(layers.map(layer => layer.mission?.()))
-    panelModels!.mission()
     over!.mission()
   }
 
@@ -161,7 +158,6 @@ export async function createPicture(
       stage.mapAt = picture.mapAt ?? MAP_AT
       view.look(moment, exact ? matrixOf(game) : undefined)
       ground.part.value = moment.turnPart
-      panelModels?.flush()
       over?.flush(moment)
       const onGlobe = moment.camera.globe > 0
       layers.forEach((layer, i) => {
@@ -187,7 +183,6 @@ export async function createPicture(
     pick: (x, y) => pointer?.pick(x, y) ?? { screen: { x, y } },
     heard: new Look(game, files),
     inside: () => inside,
-    drawModel: (...given) => panelModels?.add(...given),
     drawOver: (...given) => over?.add(...given),
   }
   return picture

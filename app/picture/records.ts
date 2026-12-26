@@ -458,23 +458,17 @@ export class Triangles {
   /** Shows the cut through an unfinished building. */
   private cut = false
   private readonly banks: Banks
-  private readonly view: Pick<View, 'locate' | 'found'>
+  private readonly view: View
   private readonly points: Points
-  private readonly flat: boolean
   /** Places of the three corners on the map, in units of heights. */
   private readonly corners = new Float64Array(9)
   private readonly edges = new Float64Array(6)
   private data!: Float32Array
   private at = 0
 
-  /** `flat` has a view for models on the interface: they have light from one side only. */
-  constructor(
-    stage: Pick<Stage, 'game' | 'banks' | 'view' | 'exact'>,
-    flat?: Pick<View, 'locate' | 'found'>
-  ) {
+  constructor(stage: Pick<Stage, 'game' | 'banks' | 'view' | 'exact'>) {
     this.banks = stage.banks
-    this.view = flat ?? stage.view
-    this.flat = flat !== undefined
+    this.view = stage.view
     this.points = new Points(stage)
   }
 
@@ -516,11 +510,8 @@ export class Triangles {
     const bits = triangles[t + 3]! | 0
     let light = data[at + 19]!
     if (light < 0) {
-      if (this.flat) light = triangles[t + 12]! & 63
-      else {
-        light = this.shine(t, bits, data[at + 16]! & BELOW)
-        if (nearest > DARKER) light = Math.max(light + Math.ceil((DARKER - nearest) / 256), 1)
-      }
+      light = this.shine(t, bits, data[at + 16]! & BELOW)
+      if (nearest > DARKER) light = Math.max(light + Math.ceil((DARKER - nearest) / 256), 1)
     }
     if (bits & BRIGHT && !this.cut) light = Math.max(light, 32)
     // Kept as whole numbers, because others are garbage

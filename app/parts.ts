@@ -88,17 +88,6 @@ export interface Picture extends Part {
   readonly heard: Heard
   /** Where the round map belongs, in units. The control panel sets it. */
   mapAt?: { x: number; y: number; width: number; height: number }
-  /**
-   * A model for the encyclopaedia, with the next picture. It stands in the middle, two thirds
-   * down. `scale` is the size of a unit of the model in pixels of the canvas.
-   */
-  drawModel(
-    target: HTMLCanvasElement,
-    model: number,
-    angle: number,
-    tribe: number,
-    scale: number
-  ): void
   /** Calls `draw` with the next picture. `target` lies over the whole window and gets its size. */
   drawOver(target: HTMLCanvasElement, draw: (card: Card, moment: Moment) => void): void
   /** For measuring. Another one after the card was lost. */
