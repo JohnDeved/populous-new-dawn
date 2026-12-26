@@ -23,5 +23,5 @@ void draw_fe(void)
   }
   handle_menu_input();
   step_front_menu();
-  draw_main_menu();
+  if (!DAT_0059dee0) draw_main_menu();  // not once another screen is asked for
 }

@@ -26,6 +26,8 @@ const [PILE, BOAT] = [0xb, 1]
 const [MISSION, MENU, STAR_MAP] = [2, 7, 10]
 /** `star_map_flags`: the view flies to a planet, and the menu is open. */
 const [CLOSING_IN, STAR_MAP_MENU] = [4, 0x100]
+/** Bit of `menu_flags`: the cursor keys do not count now. They hide the arrow. */
+const MOUSE_MODE = 0x20
 /** `draw_mode` of the world view. */
 const GLOBE = 2
 /** Bits of `level_flags_1`: the input is locked, and there is no pointer. */
@@ -223,7 +225,7 @@ export const pointer: Layout = ({ globals, rules }) => {
       if (globals.level_flags_1 & NO_POINTER) return []
       return [beside(rules.call('cursor_picture'), 0, 0)]
     case MENU:
-      return menuPointer()
+      return globals.menu_flags & MOUSE_MODE ? menuPointer() : []
     case STAR_MAP:
       if (globals.star_map_flags & STAR_MAP_MENU) return menuPointer()
       return globals.star_map_flags & CLOSING_IN ? [] : [beside(12, 0, 0, 'plspanel')]
