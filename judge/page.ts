@@ -20,6 +20,11 @@ import type { Page } from 'playwright-core'
 import { createServer } from 'vite'
 import { CameraMan } from '../app/controls/camera.ts'
 import { createFiles, type PackIndex } from '../app/files/files.ts'
+import { placeButtons } from '../app/interface/messages/box.ts'
+import { runTooltip } from '../app/interface/messages/tooltip.ts'
+import { readPicturesFrom } from '../app/interface/pictures.ts'
+import { stepCursor } from '../app/interface/world/cursor.ts'
+import { stepPanels } from '../app/interface/world/info-panels.ts'
 import { readPack, readProgram } from '../game/built.ts'
 import { Game, type Pointed } from '../game/game.ts'
 import { MENU_OPEN } from '../game/input.ts'
@@ -180,19 +185,25 @@ function* pictures(): Generator<number> {
 
 /** Megabytes that the page may grow by from one mission to the next ones. Compiled code and shaders stay. */
 const GROWTH = 8
-const { packs, missions: needed } = JSON.parse(readPack('index.json').toString()) as PackIndex
-/** Megabytes of the files that these missions need. They stay in memory. */
-function sizeOfFiles(played: number[]): number {
-  const names = new Set(['core', ...played.flatMap(mission => needed[mission]!)])
-  const sizes = [...names].flatMap(name =>
-    Object.values(packs[name]!.files).map(([, size]) => size)
-  )
+const { packs } = JSON.parse(readPack('index.json').toString()) as PackIndex
+/** What the page has asked for. */
+const asked = new Set<string>()
+/** Megabytes of the game files that the page has fetched. They stay in memory. */
+function sizeOfFiles(): number {
+  const names = new Set([...asked].map(url => url.split('/').at(-1)!))
+  const sizes = Object.values(packs)
+    .filter(({ file }) => names.has(file))
+    .flatMap(pack => Object.values(pack.files).map(([, size]) => size))
   return sizes.reduce((sum, size) => sum + size, 0) / 2 ** 20
 }
 
 const files = createFiles(async name => new Response(readPack(name)))
 const game = new Game(readProgram(), { readFile: files.read })
 const camera = new CameraMan(game)
+// What else the page does to the memory: the place of a message box, fine land and good sound
+readPicturesFrom(files.read)
+game.answers.lay_out_message_box = () => placeButtons(game)
+const [FINE_LAND, GOOD_SOUND] = [0x80000000, 0x4000000]
 let booted = false
 
 /** The same game without a page. Gives the addresses of the bytes that differ. */
@@ -203,7 +214,11 @@ async function replay(
 ) {
   await files.load('core', `mission ${mission}`)
   if (booted) game.rules.call('open_pause_menu')
-  else game.boot()
+  else {
+    game.boot()
+    game.globals.level_flags_2 |= FINE_LAND
+    game.globals.level_flags |= GOOD_SOUND
+  }
   booted = true
   if (how === 'again') game.restart()
   else game.start(mission, how)
@@ -228,6 +243,10 @@ async function replay(
       },
     })
     camera.after()
+    // The interface steps these after each tick
+    runTooltip(game)
+    stepCursor(game)
+    stepPanels(game)
   }
   const theirs = Buffer.from(memory, 'base64')
   const ours = game.rules.bytes.subarray(DATA, DATA_END)
@@ -269,7 +288,6 @@ async function open(): Promise<Page> {
   page.on('console', message => {
     if (message.type() === 'error') report(true, `error: ${message.text()}`)
   })
-  const asked = new Set<string>()
   page.on('request', request => {
     if (asked.has(request.url())) report(true, `loaded twice: ${request.url()}`)
     asked.add(request.url())
@@ -277,6 +295,8 @@ async function open(): Promise<Page> {
   await page.addInitScript(prepare, values.draw)
   await page.goto(`${root}?missions${values.webgl ? '&webgl' : ''}`)
   await page.waitForFunction(() => 'play' in globalThis, undefined, { polling: 100 })
+  // Without a key there is no sound
+  await page.keyboard.press('ShiftLeft')
   return page
 }
 
@@ -320,7 +340,7 @@ for (const [i, start] of starts.entries()) {
   const wrong = await replay(start, seed, played)
   await tools.send('HeapProfiler.collectGarbage')
   const { usedSize, backingStorageSize = 0 } = await tools.send('Runtime.getHeapUsage')
-  const loaded = sizeOfFiles(starts.slice(0, i + 1).map(({ mission }) => mission))
+  const loaded = sizeOfFiles()
   const megabytes = (usedSize + backingStorageSize) / 2 ** 20 - loaded
   first ??= megabytes
   const [message, alive, rules] = await page.evaluate(() => {
