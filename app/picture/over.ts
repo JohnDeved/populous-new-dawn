@@ -14,7 +14,7 @@ const background = new Color()
  * Three.js can draw on another canvas only with WebGPU. So a scene is drawn on the world's canvas
  * and copied, before the world covers it. What lies below `target` shows through around it.
  */
-export function drawOn(renderer: WebGPURenderer, scene: Scene, target: HTMLCanvasElement): void {
+function drawOn(renderer: WebGPURenderer, scene: Scene, target: HTMLCanvasElement): void {
   const { width, height } = target
   renderer.getClearColor(background)
   renderer.setClearColor(0, 0)
