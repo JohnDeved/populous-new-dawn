@@ -28,7 +28,7 @@ interface Part {
   /** Of the point of the map that it hangs on, and where that stands now. */
   readonly name?: string | undefined
   anchor?: Point | undefined
-  show(items: readonly Item[], early: boolean): void
+  show(items: readonly Item[], early: boolean, screen: Screen): void
   turn?(): void
   draw(view: View, card: Card): void
 }
@@ -45,12 +45,12 @@ export class Element {
   }
 
   /** Take over a new list, once per tick. `early`: it shows a turn before its time. */
-  show(items: readonly Item[], early = false): void {
+  show(items: readonly Item[], early: boolean, screen: Screen): void {
     const parts = new Map<string, Part>()
     for (const [key, list] of partsOf(items)) {
       const flies = list[0]!.flies !== undefined
       const part = this.parts.get(key) ?? (flies ? new Flight() : new Painting(this.name))
-      part.show(list, early)
+      part.show(list, early, screen)
       parts.set(key, part)
     }
     this.parts = parts
@@ -70,7 +70,15 @@ export class Element {
   /** Put everything in its place, once per picture. */
   draw(view: View, card: Card): void {
     if (this.hidden) return
-    for (const part of this.parts.values()) part.draw(view, card)
+    for (const [key, part] of this.parts) {
+      try {
+        part.draw(view, card)
+      } catch (error) {
+        // All others go on. The next tick tries again
+        this.parts.delete(key)
+        view.game.complain(error, this.name)
+      }
+    }
   }
 }
 
@@ -115,8 +123,8 @@ class Painting implements Part, Sheet {
     return typeof at === 'object' ? at.name : undefined
   }
 
-  show(items: readonly PaintedItem[], early: boolean): void {
-    const box = around(items)
+  show(items: readonly PaintedItem[], early: boolean, screen: Screen): void {
+    const box = nearby(around(items), screen)
     this.items = items
     this.from = this.from ? this.box : box
     this.box = box
@@ -145,7 +153,8 @@ class Painting implements Part, Sheet {
     const { items, box, spot, from, seen } = this
     const { glide, at } = items[0]!
     let anchor = at === 'pointer' ? pointer : at === 'drag' ? drag : undefined
-    let [left, right] = [1, 1]
+    let left = 1
+    let right = 1
     if (spot) {
       const { x, y, height, way = NO_WAY } = spot
       const back = moment.turnPart - 1
@@ -174,7 +183,8 @@ class Painting implements Part, Sheet {
       this.seen = { items, box }
     }
     // Whole pixels of the display, or the edges would turn soft
-    const [atX, atY] = [Math.round(x * scale), Math.round(y * scale)]
+    const atX = Math.round(x * scale)
+    const atY = Math.round(y * scale)
     // Neighbours that stand still meet at the same pixel. What moves keeps its size
     const still = !glide && !at
     const width = Math.round((still ? x + box.width : box.width) * scale) - (still ? atX : 0)
@@ -223,6 +233,13 @@ function within(box: Box, other: Box | undefined): Box | undefined {
   const width = Math.min(box.x + box.width, other.x + other.width) - x
   const height = Math.min(box.y + box.height, other.y + other.height) - y
   return width > 0 && height > 0 ? { x, y, width, height } : undefined
+}
+
+/** What lies further beside the window than its own size is not painted: nobody ever sees it. */
+function nearby(box: Box, screen: Screen): Box {
+  const [width, height] = [Math.ceil(screen.width), Math.ceil(screen.height)]
+  const near = within(box, { x: -width, y: -height, width: 3 * width, height: 3 * height })
+  return near ?? { ...box, width: 0, height: 0 }
 }
 
 /** The box around some items, in whole units. */

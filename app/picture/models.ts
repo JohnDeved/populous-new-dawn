@@ -31,7 +31,6 @@ import {
   LessDepth,
   Mesh,
   NodeMaterial,
-  Scene,
   type DataTexture,
   type Node,
 } from 'three/webgpu'
@@ -62,10 +61,9 @@ import {
   STRIDE,
   Triangles,
 } from './records.ts'
-import { drawOn } from './over.ts'
-import { litTile, Sorted, SortedDrawing } from './sorted.ts'
+import { litTile } from './sorted.ts'
 import { PASS, type Stage } from './stage.ts'
-import { Found, STEP } from './view.ts'
+import { STEP } from './view.ts'
 
 /**
  * Height of the ground at a place of the map, or `other` where models do not follow it. In exact
@@ -282,91 +280,6 @@ function createMaterial({ banks, view, ground, exact }: Stage): NodeMaterial {
 const front = (a: Node<'vec2'>, b: Node<'vec2'>, c: Node<'vec2'>) => {
   const [one, two] = [b.sub(a).toVar(), c.sub(a).toVar()]
   return one.x.mul(two.y).lessThan(one.y.mul(two.x))
-}
-
-/** They stand below the middle of their canvas. */
-const STANDS_AT = 2 / 3
-/** They are seen a little from above. */
-const FLAT_PITCH = 0x74a
-
-/** Models on the interface have no perspective (00472da0). */
-class Flat {
-  readonly found = new Found()
-  private size = 1
-  private x = 0
-  private y = 0
-
-  /** `size` is the size of a unit of the model in pixels of the canvas. */
-  look({ width, height }: HTMLCanvasElement, size: number): void {
-    this.x = width / 2
-    this.y = height * STANDS_AT
-    this.size = size
-  }
-
-  locate(x: number, y: number, height: number): boolean {
-    const { size } = this
-    this.found.set(this.x + (x / 2) * size, this.y - height * size, y / 2, size)
-    return true
-  }
-}
-
-/** Models for the interface, such as in the encyclopaedia. */
-export class PanelModels {
-  private readonly stage: Stage
-  private readonly scene = new Scene()
-  private readonly records: Records
-  private readonly view = new Flat()
-  private readonly faces: Triangles
-  private readonly list: Sorted
-  private readonly drawing: SortedDrawing
-  private readonly waiting: (() => void)[] = []
-
-  constructor(stage: Stage) {
-    const { game, banks, things, exact } = stage
-    this.stage = stage
-    this.records = new Records(game, banks, things)
-    this.faces = new Triangles(stage, this.view)
-    this.list = new Sorted(banks)
-    this.drawing = new SortedDrawing(this.list, banks, exact)
-    this.scene.add(this.drawing.mesh)
-  }
-
-  mission(): void {
-    this.drawing.mission()
-  }
-
-  /**
-   * Draw a model with the next picture. It stands in the middle, two thirds down. `scale` is
-   * the size of a unit of the model in pixels of the canvas.
-   */
-  add(target: HTMLCanvasElement, model: number, angle: number, tribe: number, scale: number): void {
-    this.waiting.push(() => this.draw(target, model, angle, tribe, scale))
-  }
-
-  flush(): void {
-    for (const draw of this.waiting.splice(0)) draw()
-  }
-
-  private draw(
-    target: HTMLCanvasElement,
-    model: number,
-    angle: number,
-    tribe: number,
-    scale: number
-  ): void {
-    const { records, list, view, faces } = this
-    records.count = 0
-    records.from = records.to = model
-    records.put(model, 0, 0, 0, angle, 0, 0, 0, 0, FLAT_PITCH, 0, 1, HEADING_FIRST, tribe, -1, -1)
-    view.look(target, scale)
-    list.clear()
-    for (let at = 0; at < records.count * STRIDE; at += STRIDE) {
-      faces.of(records.data, at, 1)
-      faces.addTo(list, true)
-    }
-    this.drawing.show(target.width, target.height)
-    drawOn(this.stage.renderer, this.scene, target)
-  }
 }
 
 /** Buildings, trees and other models. */

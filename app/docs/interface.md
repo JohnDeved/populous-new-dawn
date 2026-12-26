@@ -87,6 +87,8 @@ export function messages(layouts: Places<Layout>): void {
 
 **How it gets on the screen.** Items next to each other that stand still, or glide or hang together, share a **sheet** (`element.ts`). `paint.ts` paints it, one pixel per unit, without a browser. The graphics card keeps all sheets on one texture (`app/picture/sheets.ts`). When a list changes, only the part that looks different is painted and sent again. In every picture each sheet is one rectangle, and all of them are one draw in the same picture as the world. So a moving part costs four numbers, and world and interface can never show different moments.
 
+An error in one layout stops no other one: what cannot be drawn is left out and told in the console. What lies further beside the window than its own size is not painted, and the texture never grows beyond what every card can hold.
+
 The shader doubles the pixels of a sheet hard to the next whole scale above ours (3 at 2.25) and then blends them to the real size, so all strokes stay even. Every sheet begins and ends at a whole pixel of the display. Neighbours therefore meet without a gap. A straight line in the shader cuts a panel where land covers it.
 
 **Why with the world, and not on a canvas of its own.** Both were built and measured, against many small canvases that the browser puts together, as it was before (33 scenes at four scales and three pixel ratios; processor times in Chromium at 1920 x 1080, average and worst 1 %, the middle one of three runs, on a busy machine without a graphics card):
@@ -111,7 +113,7 @@ The last row counts on phones. The speed of real cards has not been measured.
 
 ## New windows
 
-A window that the original does not have is a React component in `app/windows/`. It lies over the canvas. Keys and clicks inside of it never reach the game, everything beside it does, and for the game the pointer is outside of the page while it is over a window. An error takes only this window away. React is loaded with the first window, so import the file only when it is wanted:
+A window that the original does not have is a React component in `app/windows/`. It lies over the canvas. Keys and clicks inside of it never reach the game, everything beside it does, and for the game the pointer is outside of the page while it is over a window. A text field keeps the keys until a click beside it. After a click on a button, or a choice in a list, box or slider, they are the game's again. An error takes only this window away. React is loaded with the first window, so import the file only when it is wanted:
 
 ```tsx
 // app/windows/followers.tsx

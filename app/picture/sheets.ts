@@ -31,9 +31,13 @@ import type { Sheet } from '../parts.ts'
 import { twice } from './twice.ts'
 
 type Box = Sheet['box']
+type Complain = (error: unknown, name: string) => void
 
-/** Height of the texture in units, half its width. It doubles if there is more to see at once. */
-const HEIGHT = 1024
+/**
+ * Height of the texture in units, half its width. It doubles if there is more to see at once, but
+ * every card with WebGPU has room for `MOST`.
+ */
+const [HEIGHT, MOST] = [1024, 4096]
 /** What has grown once gets so much room, because it will grow on. */
 const MORE = 1.5
 /** Numbers per entry: box on the screen, box on the texture, how much is seen left and right. */
@@ -47,15 +51,22 @@ export class Store {
   /** A unit has so many pixels in each direction, before they are brought to the real size. */
   private readonly enlarged = uniform(1)
   private readonly renderer: WebGPURenderer
+  private readonly complain: Complain
+  private readonly most: number
   private texture!: DataTexture
   private readonly places = new Map<Sheet, Box>()
   /** Where the next sheet goes, and the height of its row. */
   private x = 0
   private y = 0
   private row = 0
+  /** Not all sheets had room. */
+  private full = false
 
-  constructor(renderer: WebGPURenderer) {
+  constructor(renderer: WebGPURenderer, complain: Complain) {
     this.renderer = renderer
+    this.complain = complain
+    const { device, gl } = renderer.backend as unknown as Backend
+    this.most = device ? MOST : Math.min(MOST, gl.getParameter(gl.MAX_TEXTURE_SIZE) / 2)
     this.grow(HEIGHT)
   }
 
@@ -64,17 +75,30 @@ export class Store {
     this.enlarged.value = enlarged
   }
 
-  placeOf(sheet: Sheet): Box {
-    return this.places.get(sheet)!
+  /** Nothing if there was no room for it. */
+  placeOf(sheet: Sheet): Box | undefined {
+    return this.places.get(sheet)
   }
 
   /** Paints what is new or has changed on all sheets of a picture. */
   load(sheets: readonly Sheet[]): void {
-    for (let again = false; !sheets.every(sheet => this.keep(sheet)); again = true) {
-      if (again) this.grow(2 * this.texture.image.height)
+    let fits = this.keepAll(sheets)
+    // First without the old ones, then with more room
+    const { height: now } = this.texture.image
+    for (let height = now; !fits && height <= this.most; height *= 2) {
+      if (height > now) this.grow(height)
       this.places.clear()
       this.x = this.y = this.row = 0
+      fits = this.keepAll(sheets)
     }
+    if (!fits && !this.full) this.complain(new Error('Too much to show at once'), 'interface')
+    this.full = !fits
+  }
+
+  private keepAll(sheets: readonly Sheet[]): boolean {
+    let fits = true
+    for (const sheet of sheets) if (!this.keep(sheet)) fits = false
+    return fits
   }
 
   private grow(height: number): void {
@@ -82,6 +106,8 @@ export class Store {
     this.texture = new DataTexture(new Uint8Array(4 * 2 * height * height), 2 * height, height)
     this.texture.needsUpdate = true
     this.renderer.initTexture(this.texture)
+    // From now on the card has it, see `send`
+    this.texture.image.data = null
     prepare(this.material, this.texture, this.half, this.enlarged)
   }
 
@@ -158,6 +184,8 @@ export class Pile {
   private readonly store: Store
   private readonly sheets: Sheet[] = []
   private data = new Float32Array(32 * STRIDE)
+  /** The card has other numbers. */
+  private changed = true
   private instances!: InstancedInterleavedBuffer
 
   constructor(store: Store) {
@@ -181,28 +209,43 @@ export class Pile {
     left: number,
     right: number
   ): void {
-    const at = this.sheets.push(sheet) * STRIDE
-    if (at > this.data.length) {
+    const at = (this.sheets.push(sheet) - 1) * STRIDE
+    if (at === this.data.length) {
       this.data = twice(this.data)
       this.allocate()
     }
-    this.data.set([x, y, width, height, 0, 0, 0, 0, left, right], at - STRIDE)
+    this.set(at, x)
+    this.set(at + 1, y)
+    this.set(at + 2, width)
+    this.set(at + 3, height)
+    this.set(at + 8, left)
+    this.set(at + 9, right)
+  }
+
+  private set(at: number, value: number): void {
+    if (this.data[at] === Math.fround(value)) return
+    this.data[at] = value
+    this.changed = true
   }
 
   /** The texture has all sheets now. */
   show(): void {
-    const { sheets, store, instances, data, mesh } = this
+    const { sheets, store, instances, mesh } = this
     for (let i = 0; i < sheets.length; i++) {
-      const { x, y } = store.placeOf(sheets[i]!)
-      const { width, height } = sheets[i]!.box
-      const at = i * STRIDE + 4
-      data[at] = x
-      data[at + 1] = y
-      data[at + 2] = width
-      data[at + 3] = height
+      const sheet = sheets[i]!
+      const at = i * STRIDE
+      const place = store.placeOf(sheet)
+      if (place) {
+        this.set(at + 4, place.x)
+        this.set(at + 5, place.y)
+        this.set(at + 6, sheet.box.width)
+        this.set(at + 7, sheet.box.height)
+      } else this.set(at + 2, 0)
     }
     mesh.geometry.instanceCount = sheets.length
     mesh.visible = true
+    if (!this.changed) return
+    this.changed = false
     instances.clearUpdateRanges()
     instances.addUpdateRange(0, sheets.length * STRIDE)
     instances.needsUpdate = true

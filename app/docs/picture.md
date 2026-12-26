@@ -244,7 +244,7 @@ Each piece carries the numbers of its object, 96 bytes, written once per tick. T
 - **Blast wobble:** counts pictures in the original. We use ticks: three steps of 25 ms. The rules count them (`draw_land`), the shader pushes the points away. [T] The count goes on only in the original's own window. In the wider part of ours nothing shakes, and what runs on to a frame (Stone Heads, the Eagle) stands in it at once: there nothing would ever stop it.
 - **Debris** (kind 12): one triangle or square each, always in the sorted list. Between two turns it goes on turning, which the original does not do. [T]
 
-Models in the encyclopaedia (`drawModel`) are drawn with the next picture. All their faces go through a sorted list of their own, with the flat projection of drawing.md chapter 6. They are drawn into a corner of the world canvas and copied into a small one for the interface (`plan.md` 8). Three.js can only draw into a second canvas itself with WebGPU, not with WebGL2 [T]. What flies to the control panel needs no copy: it is drawn over the world in the same picture (`over.ts`).
+Models in the encyclopaedia and what flies to the control panel are drawn over the world in the same picture (`over.ts`). The interface hands over their triangles and pictures, and they go through a sorted list of their own, between its painted sheets (`plan.md` 8).
 
 ## 7. People, effects, shadows
 
