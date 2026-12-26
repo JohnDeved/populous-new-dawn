@@ -378,7 +378,7 @@ W, A, S, D, Q and E move the camera from the start. What the original has on the
 | **R**, for run | scatter | D |
 
 - **For the rules they are the keypad** (8, 2, 4, 6, 7, 9): the same speed, fast with Shift or together with the arrow of the same direction, and they end flights. The arrows always move.
-- **The switch** is `controls.originalKeys`, kept in the browser as `original keys`. If the browser keeps nothing, it lasts until the page closes. With it the six keys are what they were, S and D included. It acts at once. The page of options does not show it yet.
+- **The switch** is `controls.originalKeys`, kept in the browser as `original keys`. If the browser keeps nothing, it lasts until the page closes. With it the six keys are what they were, S and D included. It acts at once. The page Direct3D Options shows it as the row "W A S D Keys".
 - **By place or by letter.** Movement, digits, function keys and `.` `\` go by the place on the keyboard. Letters, `+` and `-` go by what the key types, because on a German keyboard Z and `+` lie elsewhere. If the typed letter does nothing, the key counts as the letter that an American keyboard has there: on a French one Z lies on the place of W and moves, so the camera place of Z goes to where the American Z lies. The same rule serves Greek or Russian keyboards, also for I, R and F.
 - **Keypad `+` and `-`** are `+` and `-` too. The original wants the row of the digits: there `=` is `+`, because it looks at the key and not at Shift. So the key of `+` stays `+` with Shift, for the game speed, also where it types `*` (German, Spanish, Italian) or `?` (Swedish) then, and `_` is `-`.
 - While a text is typed all keys are letters.

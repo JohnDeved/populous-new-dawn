@@ -20,6 +20,8 @@ import type { Page } from 'playwright-core'
 import { createServer } from 'vite'
 import { CameraMan } from '../app/controls/camera.ts'
 import { createFiles, type PackIndex } from '../app/files/files.ts'
+import { createOptions } from '../app/options.ts'
+import type { Controls, Picture } from '../app/parts.ts'
 import { readPack, readProgram } from '../game/built.ts'
 import { Game, type Pointed } from '../game/game.ts'
 import { MENU_OPEN } from '../game/input.ts'
@@ -193,6 +195,8 @@ function sizeOfFiles(played: number[]): number {
 const files = createFiles(async name => new Response(readPack(name)))
 const game = new Game(readProgram(), { readFile: files.read })
 const camera = new CameraMan(game)
+// The page gives the rules what the player has chosen, and its rows in the menu
+createOptions(game, { smooth: true } as Picture, { originalKeys: false } as Controls)
 let booted = false
 
 /** The same game without a page. Gives the addresses of the bytes that differ. */

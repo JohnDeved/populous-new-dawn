@@ -32,8 +32,6 @@ const MENUS = 7
 const TUTORIAL = 79
 /** Menu with the single levels. The original has it, but no row that opens it. */
 const LEVELS = 15
-/** Bit of `level_flags_2`: fine land. The original switches it on at its first start on a fast computer. */
-const FINE_LAND = 0x80000000
 
 /** How a mission is started, see `Game.start`. */
 export type How = Parameters<Game['start']>[1]
@@ -122,7 +120,6 @@ export function createFlow(needs: Needs): Flow {
     // The menus count the rows of the levels at their start, and the program sets itself up once
     await files.load('core')
     game.boot()
-    globals.level_flags_2 |= FINE_LAND
     booted = true
   }
 

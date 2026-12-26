@@ -4,6 +4,7 @@ import type { Controls, Interface, Moment, Picture } from '../parts.ts'
 import type { CameraMan } from './camera.ts'
 import { BACK, type Drag, FORWARD, LEFT, merge, NO_DRAG, RIGHT } from './hands.ts'
 import { FIND, Keys } from './keys.ts'
+import { ownKeys } from './own-keys.ts'
 
 /** Bit of `level_flags_1`: a script, the camera or a message box holds the input. */
 const INPUT_LOCKED = 0x10000000
@@ -66,6 +67,7 @@ export function createControls(
 ): Controls {
   const { globals, rules } = game
   const keys = new Keys(game)
+  ownKeys(game, keys)
   /** The pointer in units, and its way in a drag that the camera has not made yet. */
   const pointer = { x: 0, y: 0, wayX: 0, wayY: 0, inside: false }
   /** The browser has told where the pointer is. */

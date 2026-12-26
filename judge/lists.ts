@@ -218,15 +218,19 @@ function differences(theirs: Drawn[], ours: Plain[]): string[] {
 const { functions, others } = program.description
 const addressOf = (name: string) =>
   functions[name]?.address ?? others[name] ?? (Number(`0x${name}`) || name)
-const elements = new Map([...layouts.stands].map(([by, name]) => [addressOf(by), name]))
-const elementOf = ({ by }: Drawn) => elements.get(addressOf(by))
+const elements = new Map([...layouts.stands].map(([by, names]) => [addressOf(by), names]))
+/** The element that stands for this on the screen that is on. */
+const elementOf = ({ by }: Drawn, { globals }: Game) => {
+  const names = elements.get(addressOf(by)) ?? []
+  return names.find(name => belongsTo(name, globals.interface_state, false)) ?? names[0]
+}
 
 /** Compares every element. `theirs` is all that the original drew. */
 export function* compare(game: Game, all: Drawn[], pointer: Pointer) {
   const theirs = all.filter(({ layer }) => layer !== 'world').filter(visible)
   const screen = screenOf({ width: 640, height: 480, ratio: 1 })
   for (const name of layouts.names()) {
-    const wanted = theirs.filter(item => elementOf(item) === name)
+    const wanted = theirs.filter(item => elementOf(item, game) === name)
     const shown = belongsTo(name, game.globals.interface_state, false)
     const ours = (shown ? layouts.get(name)!(game, screen) : [])
       .flatMap(item => plain(game, item))
@@ -280,7 +284,8 @@ function main() {
       const { picture, x, y, file } = list.pointer
       list.draws.push({ ...sprite(picture, x, y, { file }), by: 'update_screen_2' } as Drawn)
     }
-    for (const item of list.draws) if (item.layer !== 'world' && !elementOf(item)) seen.add(item.by)
+    for (const item of list.draws)
+      if (item.layer !== 'world' && !elements.has(addressOf(item.by))) seen.add(item.by)
     if (list.size[0] !== 640) continue // The original lays larger screens out differently, we do not
     const game = new Game(program)
     game.restore(readImage(gunzipSync(readFileSync(`${FOLDER}/${scene}.memory`))).image)

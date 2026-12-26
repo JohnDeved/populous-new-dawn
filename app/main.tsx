@@ -14,6 +14,7 @@ import { createState } from './developer/state.ts'
 import { createFiles } from './files/files.ts'
 import { createFlow } from './flow.ts'
 import { createInterface } from './interface/interface.tsx'
+import { createOptions } from './options.ts'
 import type { Moment, Part } from './parts.ts'
 import { createPicture } from './picture/picture.ts'
 import { screenOf } from './screen.ts'
@@ -88,7 +89,8 @@ async function start() {
   const test = address.has('speedtest') ? new SpeedTest(game, camera) : undefined
   const controls = test ?? createControls(game, picture, interfaces, camera)
   const sound = createSound(game, files, picture)
-  const parts: Part[] = [picture, interfaces, controls, sound]
+  const options = createOptions(game, picture, controls)
+  const parts: Part[] = [picture, interfaces, controls, sound, options]
   if (address.has('state')) parts.push(createState(game))
   if (address.has('numbers')) parts.push(createNumbers())
 
@@ -135,10 +137,13 @@ async function start() {
     }
     if (!flow.ready && !flow.loads) return
     const { interface_state, session_flags } = game.globals
-    const screen = screenOf(
-      { width: innerWidth, height: innerHeight, ratio: devicePixelRatio },
-      session_flags & NO_PANEL || interface_state !== PLAYING ? { panel: 0 } : {}
-    )
+    const window = { width: innerWidth, height: innerHeight, ratio: devicePixelRatio }
+    const inMission = interface_state === PLAYING
+    const screen = screenOf(window, {
+      // The other screens are always as large as they can be, as in the original
+      ...(inMission && { size: options.size(window) }),
+      ...((session_flags & NO_PANEL || !inMission) && { panel: 0 }),
+    })
     const { tickPart, turnPart } = standing ? still : flow.clock
     const shown = camera.at(tickPart, turnPart)
     const moment: Moment = { dt, tickPart, turnPart, camera: shown, screen }
