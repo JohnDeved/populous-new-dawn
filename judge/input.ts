@@ -84,7 +84,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       listener?.step(milliseconds, look)
       if (hands) hands.tick(turn, point, keys)
       else play(turn, point, keys)
-      listener?.desk.tick()
+      listener?.tick()
     }
     answer(listener ? Buffer.from(listener.answer()) : game.rules.bytes.subarray(...start.data))
     if (watch) answer(Buffer.from(JSON.stringify(watch.found)))
