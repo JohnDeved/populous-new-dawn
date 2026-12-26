@@ -1,13 +1,14 @@
 import {
   OrthographicCamera,
   Color,
+  GPUTimer,
   LinearSRGBColorSpace,
   NoToneMapping,
   Scene,
   WebGPURenderer,
 } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
-import type { Files, Part, Picture, Screen } from '../parts.ts'
+import type { Files, Inside, Part, Picture, Screen } from '../parts.ts'
 import { Banks } from './banks.ts'
 import { Colours } from './colours.ts'
 import { Disc } from './disc.ts'
@@ -35,7 +36,8 @@ import { View } from './view.ts'
  * The order in which the layers prepare a picture. PASS says who is painted first. Between
  * `objects` and `sorted` each can add to the sorted list.
  */
-const LAYERS = [objects, sky, land, sprites, models, shadows, spells, overlays, sorted, globe, map]
+const NAMED = { objects, sky, land, sprites, models, shadows, spells, overlays, sorted, globe, map }
+const LAYERS = Object.values(NAMED)
 
 /** These also draw in the world view, all others only on the ground. */
 const EVERYWHERE: readonly unknown[] = [objects, sky, globe, map]
@@ -57,6 +59,7 @@ export async function createPicture(
   const footprints = new Footprints(game)
   let stage: Stage | undefined
   let layers: Part[] = []
+  let inside: Inside | undefined
   let running = false
   let panelModels: PanelModels | undefined
   let pointer: Pointer | undefined
@@ -93,6 +96,8 @@ export async function createPicture(
     }
     const made = stage
     layers = LAYERS.map(layer => layer(made))
+    const named = Object.fromEntries(Object.keys(NAMED).map((name, i) => [name, layers[i]!]))
+    inside = { renderer, timer: new GPUTimer(renderer), layers: named }
     panelModels = new PanelModels(made)
     pointer = new Pointer(made)
     over = new Over(made)
@@ -180,6 +185,7 @@ export async function createPicture(
     project: (x, y, height, found) => pointer?.project(x, y, height, found),
     pick: (x, y) => pointer?.pick(x, y) ?? { screen: { x, y } },
     heard: { all: 0, sea: 0, low: 0, high: 0, trees: false, shield: false, weak: [] },
+    inside: () => inside,
     drawModel: (...given) => panelModels?.add(...given),
     drawOver: (...given) => over?.add(...given),
   }
