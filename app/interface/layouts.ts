@@ -1,3 +1,4 @@
+import { MENUS, PLAYING } from '../../game/game.ts'
 import { Places } from '../../game/places.ts'
 import type { Layout } from '../parts.ts'
 import { encyclopaedia } from './encyclopaedia/encyclopaedia.ts'
@@ -58,9 +59,8 @@ export function fromBackToFront(names: string[]): string[] {
   return names.toSorted((a, b) => rank(a) - rank(b))
 }
 
-const MISSION = 2
 /** Groups of the screens without a world, by `interface_state`. The other groups are for missions. */
-const SCREEN_OF: Record<string, number> = { menu: 7, starMap: 10, credits: 12 }
+const SCREEN_OF: Record<string, number> = { menu: MENUS, starMap: 10, credits: 12 }
 /** While files are on their way only this group is asked, and the memory may be empty. */
 const LOADING = 'loading'
 
@@ -68,5 +68,5 @@ const LOADING = 'loading'
 export function belongsTo(name: string, screen: number, loads: boolean): boolean {
   const group = groupOf(name)
   if (loads || group === LOADING) return loads && group === LOADING
-  return !ORDER.includes(group) || (SCREEN_OF[group] ?? MISSION) === screen
+  return !ORDER.includes(group) || (SCREEN_OF[group] ?? PLAYING) === screen
 }
