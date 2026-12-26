@@ -52,12 +52,11 @@ const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 
 export function ownKeys(game: Game, keys: Keys): void {
   const { globals, rules, view } = game
-  const { data } = rules
   const table = game.list('default_key_bindings', 'key_binding')
   const addressOf = (name: 'take_palette_row' | 'take_filtering_row') =>
     rules.description.others[name]!
   const nameOf = ({ action }: Row) =>
-    data.getInt32(rules.address('key_action_texts') + 4 * action, true)
+    rules.data.getInt32(rules.address('key_action_texts') + 4 * action, true)
   const rows = () => table.filter(row => row.key && nameOf(row) !== FIXED)
 
   /** As the program has them, by action. */
@@ -128,7 +127,7 @@ export function ownKeys(game: Game, keys: Keys): void {
       list_count: 1,
       lists: rowsAt + ROW * PARTS.length,
     })
-    data.setInt32(rowsAt + ROW * PARTS.length, LIST, true)
+    rules.data.setInt32(rowsAt + ROW * PARTS.length, LIST, true)
     return Object.assign(view('menu_list', box), {
       flags: SCROLLS,
       count,
@@ -144,7 +143,7 @@ export function ownKeys(game: Game, keys: Keys): void {
 
   function keyOf(row: Row): string {
     const names = rules.address('key_names')
-    const name = data.getInt16(names + 2 * keys.pressed(keys.codeOf(row)), true)
+    const name = rules.data.getInt16(names + 2 * keys.pressed(keys.codeOf(row)), true)
     const needed = MODIFIERS.filter((_, i) => (row.modifiers >> i) & 1)
     const word = name < 0 ? game.text(-name) : String.fromCharCode(name)
     return [...needed, capital(word)].join(' ')
@@ -157,7 +156,7 @@ export function ownKeys(game: Game, keys: Keys): void {
       const name = game.text(nameOf(row)).replaceAll('_', ' ').toLowerCase()
       const words = `${capital(name)}\t${row === waiting ? '' : keyOf(row)}`
       for (let i = 0; i <= words.length; i++)
-        data.setUint16(entryOf(place) + 2 * i, words.charCodeAt(i) || 0, true)
+        rules.data.setUint16(entryOf(place) + 2 * i, words.charCodeAt(i) || 0, true)
     })
   }
 
@@ -169,7 +168,7 @@ export function ownKeys(game: Game, keys: Keys): void {
   }
 
   function change(row: Row, code: number) {
-    const letter = data.getInt16(rules.address('key_names') + 2 * code, true)
+    const letter = rules.data.getInt16(rules.address('key_names') + 2 * code, true)
     const isLetter = letter >= 97 && letter <= 122
     const before = settingOf(row)
     const needed = globals.menu_modifiers & NEEDED

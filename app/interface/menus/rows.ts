@@ -273,14 +273,19 @@ function* listParts(
     if (typed) text = cut(plain, text, width - 2 * EDGE - widthOf(plain, CARET), true)
     else if (text) text = cut(plain, text, width - 2 * EDGE, (flags & TYPED) !== 0)
     else if (flags & TELLS_EMPTY) text = game.text(EMPTY)
-    if (typed && globals.list_caret_on) text += CARET
     const y = middle - (sizeOf(plain).height >> 1)
     const high = heightOf(plain, text)
     const area = { x: start, y, width: end - start, height: high }
     const font = fontOf(size, state)
+    let behind = start
     for (const [column, words] of text.split('\t').entries()) {
       const box = { x: start + column * COLUMN, y, width: widthOf(plain, words), height: high }
       if (words) yield { kind: 'text', row, text: words, font, state, entry: i, area, ...box }
+      behind = box.x + box.width
+    }
+    if (typed && globals.list_caret_on) {
+      const box = { x: behind, y, width: widthOf(plain, CARET), height: heightOf(plain, CARET) }
+      yield { kind: 'text', row, text: CARET, font, state, entry: i, area, ...box }
     }
   }
   if (!(flags & SCROLLS) || list.shown >= count) return
