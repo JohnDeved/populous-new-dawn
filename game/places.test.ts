@@ -6,7 +6,7 @@ test('a place can be hooked, replaced and given back', () => {
   const errors: string[] = []
   const places = new Places<(count: number) => string[]>((_, name) => errors.push(name))
   places.add('box', count => Array(count).fill('ours'), { instead: ['draw_box'] })
-  assert.equal(places.stands.get('draw_box'), 'box')
+  assert.deepEqual(places.stands, [['draw_box', 'box']])
 
   const undo = places.hook('box', { after: call => void call.result.push('mod') })
   assert.deepEqual(places.get('box')!(1), ['ours', 'mod'])
