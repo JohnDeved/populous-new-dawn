@@ -23,8 +23,8 @@ const NAMES = 0x894da6
 const FLYBY_MODE = 271
 
 /** `hover_blink` has neighbours that turn on and off after other numbers of turns. */
-const [EVERY_TWO, EVERY_FOUR, EVERY_SIX] = [0, 2, 4]
-const blink = ({ rules }: Game, which: number) =>
+export const [EVERY_TWO, EVERY_FOUR, EVERY_SIX] = [0, 2, 4]
+export const blink = ({ rules }: Game, which: number) =>
   Boolean(rules.bytes[rules.address('hover_blink') + which])
 
 const bottom = ({ height }: Screen) => Math.floor(height) - lineHeight(PLAIN)

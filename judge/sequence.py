@@ -44,6 +44,8 @@ SEQUENCES = {
     'mana reward': ('1; intro', 'reward 6 0; frames 80'),
     'foreign mana': ('16; intro', 'call start_foreign_mana_flight 1 2; frames 60'),
     'mana of the dead': ('16; intro', 'call start_death_mana_flight 1 0; frames 60'),
+    # The time goes on, in steps of a second
+    'statistics': ('8; intro', 'press s; frames 2; release s; frames 90; press s; frames 2; release s; frames 5'),
     'victory': (f'1; intro; {WINS}', END),
     'defeat': (f'2; intro; {LOSES}', END),
     'victory in the campaign': (f'campaign 1; intro; {WINS}', END),

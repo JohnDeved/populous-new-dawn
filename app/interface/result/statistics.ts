@@ -1,4 +1,4 @@
-/** The page with the numbers of a mission: key S while it runs, Space when it is decided. */
+/** The page with the numbers of a mission: key I (S with the original keys) while it runs, Space when it is decided. */
 import type { Game } from '../../../game/game.ts'
 import type { Layout } from '../../parts.ts'
 import { PLAIN, widthOf } from '../fonts.ts'
@@ -16,9 +16,10 @@ import {
   TILE,
 } from '../items.ts'
 import { colour } from '../looks.ts'
+import { blink, EVERY_FOUR, EVERY_SIX } from '../messages/lines.ts'
+import { wordsAt } from '../messages/words.ts'
 import { rowOf } from '../panel/parts.ts'
 import { pictureOf } from '../pictures.ts'
-import { levelName } from './level-name.ts'
 
 /** `interface_state` */
 const IN_MISSION = 2
@@ -54,10 +55,8 @@ const NOT_FOUND = 1027
 const [SPELLS, BUILDINGS] = [10, 11]
 const [SPELL_KINDS, BUILDING_KINDS] = [22, 20]
 
-/** `hover_blink` has neighbours that turn on and off after other numbers of turns. */
-const [EVERY_FOUR, EVERY_SIX] = [2, 4]
-const blink = ({ rules }: Game, which: number) =>
-  Boolean(rules.bytes[rules.address('hover_blink') + which])
+/** Bytes for the name of a level. */
+const NAME_SIZE = 512
 
 const width = (words: string) => widthOf(PLAIN, words)
 
@@ -83,7 +82,7 @@ function timeTaken(game: Game): string {
   const { level_clock } = game.state
   const stands = session_flags & (WON | LOST | PAUSED) || load_level_flags & CLOCK_STOPPED
   // After loading a long game the start lies before 0
-  const time = stands ? level_clock : game.milliseconds - level_clock
+  const time = stands ? level_clock : Number(game.answers.timeGetTime!()) - level_clock
   const seconds = Math.trunc((time | 0) / 1000)
   return [seconds / 3600, (seconds % 3600) / 60, seconds % 60]
     .map(part => String(Math.trunc(part)).padStart(2, '0'))
@@ -138,7 +137,10 @@ export const statistics: Layout = (game, screen) => {
   const middle = { ...box, x: box.x + Math.trunc((box.width - inside) / 2), width: inside }
   let y = box.y + EDGE + Math.trunc((box.height - height) / 2)
   // The tutorial has no name
-  const name = levelName(game, globals.level_number)
+  const name = rules.borrow(NAME_SIZE, at => {
+    rules.call('level_title', at, globals.level_number, 1)
+    return wordsAt(game, at)
+  })
   if (name) items.push(centredText(PLAIN, name, middle, y))
   y += LINE
   items.push(centredText(PLAIN, `${game.text(PLAYER)} ${player_tribe + 1}.`, middle, y))
