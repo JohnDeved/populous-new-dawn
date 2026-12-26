@@ -34,7 +34,7 @@ Marks: **[T]** tested here with the running original (its real mixer `qmixer.dll
 | fights | 1 | 996,428 | 943,033 | behind a running mission |
 | drums 0 to 9 | 1 each | 10,500,960 | 6.7 M as FLAC | one set per mission |
 | drone 1 to 5 | 1 each | 3.2 to 5.1 M | is compressed already | one per mission |
-| films | 4 | 111,578,820 | 101,869,840 without the sound of other languages, in 9 files | while they play |
+| films | 3 | 79,260,944 | 69,552,024 without the sound of other languages, in 6 files | while they play |
 
 All 25 missions were started and their file requests recorded [T]. Mission 79 (tutorial), menus, star map, Direct3D sky and sound files come from the level headers, the menu run and file names in the code.
 
@@ -143,22 +143,21 @@ files.read('data/pal0-c.dat')                              // Uint8Array, at onc
 | `blogo` | at the start of the program | 188 | 7.5 |
 | `p3intro1` | after "New Game", before the star map | 3,201 | 128 |
 | `outro` | after winning mission 24 | 2,094 | 84 |
-| `trailer` | "Coming Soon" in the main menu | 2,425 | 97 |
 
-`p3intro2` and `p3intro3` are for other languages. `pop3mask` plays only at a start of level 54, which no campaign has [T].
+`p3intro2` and `p3intro3` are for other languages. `trailer` advertises another game: its row "Coming Soon" in the main menu is grey, so it is not in the packs. `pop3mask` plays only at a start of level 54, which no campaign has [T].
 
 - **File:** parts with four letters, u32 length of all, content. `pIQT` a picture, `SCDl` sound, `SCHl` head of a sound track, `SCCl` their number, `SCEl` end. All little endian.
 - **Picture** (0057ce50): u16 width, u16 height, u8 quality, 3 more bytes. Then one MPEG-1 picture of whole blocks in words of 32 bits: squares of 16 x 16 with four blocks of light, one of blue and one of red. The first number of a block counts on from the last one of its kind.
-- **25 pictures a second,** 320 x 352, each pixel twice as wide as high: 640 x 352 in the middle of 640 x 480, black above and below. The trailer has 320 x 240 with double lines. The last 56 pictures of the outro are 640 x 352 and black.
+- **25 pictures a second,** 320 x 352, each pixel twice as wide as high: 640 x 352 in the middle of 640 x 480, black above and below. The last 56 pictures of the outro are 640 x 352 and black.
 - **Colours** are a little darker than the usual ones for such data: 2 x light - 15, with light from 0 to 127. A graphics card that painted the film itself may have shown it brighter.
 - **Sound** (0057d9f0): stereo, 22,050 Hz, 4 bits per sample, 896 and 868 samples in turns. The intro has four tracks for four languages in turns behind each picture. English is the first one. The original takes one part of sound for each picture and drops the rest, so the echo behind the last picture is never heard, 2 to 4 seconds. We leave out both when we pack.
-- **In step** (0057a9a0): the sound begins 0.37 s after the first picture, and each picture comes 28 to 40 ms after the begin of its own part of sound. A late picture is left out.
+- **In step** (0057a9a0): the sound begins 0.37 s after the first picture. A picture comes 25 to 50 ms before the begin of the part of sound with the same number, depending on the timer of Windows [T]. We take 40 ms, the time of one picture. A late picture is left out.
 - **Loudness:** always full. The film does not ask for the options, not even for "sound off".
 - **Before and after:** the music of the menu fades away while the film begins (`stop_music`), the program stands still, any key or mouse button that goes down ends the film. Then the program goes on where it was, and music starts again if the screen has some.
 
-**Ours** is `app/interface/film/`: `tqi.ts` and `adpcm.ts` read the parts, `worker.ts` fetches and unpacks half a second ahead, `films.ts` shows them. No converted copy, so nothing is lost and no tool is needed. The sound is the clock. Without permission to play sound, before the first click, the film runs silent. Any problem ends it: an error, a missing file, or 10 seconds without a new picture. `createFilms(...).play('outro')` answers when it is over and never fails; the main loop must wait while `playing` is true. Films also start by themselves when the rules call `play_video`.
+**Ours** is `app/interface/film/`: `tqi.ts` and `adpcm.ts` read the parts, `worker.ts` fetches and unpacks half a second ahead, `films.ts` shows them. No converted copy, so nothing is lost and no tool is needed. The sound is the clock. Without permission to play sound, before the first click, the film runs silent. If the sound comes late, it joins in. Any problem ends it: an error, a missing file, or 10 seconds without a new picture. `createFilms(...).play('outro')` answers when it is over and never fails; the main loop must wait while `playing` is true. Films also start by themselves when the rules call `play_video`.
 
-**Tests:** `judge/films.py` lets the original's own decoder and ours do the same pictures and parts of sound: all bytes are equal. `judge/films-page.ts` plays the films in Chromium and measures pictures against sound.
+**Tests:** `judge/films.py` lets the original's own decoder and ours do the same pictures and parts of sound: all bytes are equal. `judge/films-clock.py` lets the original's player run by a clock and measures pictures against sound, `judge/films-page.ts` does the same with ours in Chromium.
 
 ## 2. Sound
 

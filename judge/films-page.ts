@@ -1,11 +1,12 @@
 /**
  * Plays the films in Chromium and measures how far pictures and sound are apart.
  *
- *     PAGE=http://localhost:5173/ node judge/films-page.ts [blogo] [p3intro1] [outro] [trailer]
+ *     PAGE=http://localhost:5173/ node judge/films-page.ts [blogo] [p3intro1] [outro]
  *
  * Each picture that is painted gets its number by its colours, which judge/films.py has compared with
  * the original. Its place in the sound comes from the starts of the sounds and the browser's own time of
- * what leaves the speakers. The original shows a picture 28 to 40 ms after the begin of its sound.
+ * what leaves the speakers. The original shows a picture 25 to 50 ms before the begin of the sound with
+ * the same number, see judge/films-clock.py.
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -15,7 +16,7 @@ import { openBrowser } from '../tools/browser.ts'
 
 const PICTURES = 25
 const chosen = process.argv.slice(2)
-const names = chosen.length ? chosen : ['blogo', 'p3intro1', 'outro', 'trailer']
+const names = chosen.length ? chosen : ['blogo', 'p3intro1', 'outro']
 const { films }: PackIndex = JSON.parse(readFileSync('packs/index.json', 'utf8'))
 
 /** The same in the page: a number for all the colours of a picture. */
@@ -49,7 +50,7 @@ for (const name of names) {
   page.on('console', message => message.type() === 'error' && console.log(message.text()))
   await page.goto(`${process.env.PAGE ?? 'http://localhost:5173/'}favicon.ico`)
   const found = await page.evaluate(
-    async ([wanted, code]) => {
+    async ([wanted, parts, code]) => {
       const markOf = new Function(`return ${code}`)() as (pixels: Uint8ClampedArray) => number
       const painted: Painted[] = []
       const starts: number[] = []
@@ -78,13 +79,14 @@ for (const name of names) {
       }
       const path = '/app/interface/film/films.ts'
       const { createFilms } = await import(path)
+      const addresses = parts.map(file => new URL(`/packs/${file}`, location.href).href)
       const problems: string[] = []
       const game = {
         events: { tell() {}, on() {} },
         complain: (error: unknown) => problems.push(String(error)),
       }
       const before = performance.now()
-      await createFilms(game, '/packs/').play(wanted)
+      await createFilms(game, async () => addresses).play(wanted)
       const seconds = (performance.now() - before) / 1000
       const seams = starts.slice(1).map((time, i) => time - starts[i]!)
       return {
@@ -96,7 +98,7 @@ for (const name of names) {
         left: document.body.children.length,
       }
     },
-    [name, mark.toString()] as const
+    [name, films[name]!, mark.toString()] as const
   )
   await page.close()
 
@@ -118,7 +120,7 @@ for (const name of names) {
   console.log(
     `${name}: ${marks.length} pictures, ${found.painted.length} painted, last one ${number}; ` +
       `${found.sounds} sounds, ${gaps.length} breaks; ${found.seconds.toFixed(1)} s. ` +
-      `Picture after its sound: ${at(0)} to ${at(1)} ms, middle ${at(0.5)}, 90 % ${at(0.05)} to ${at(0.95)}, ` +
+      `Picture against the begin of its sound: ${at(0)} to ${at(1)} ms, middle ${at(0.5)}, 90 % ${at(0.05)} to ${at(0.95)}, ` +
       `first 100: ${mean(apart.slice(0, 100))}, last 100: ${mean(apart.slice(-100))}` +
       (found.problems.length ? ` PROBLEMS ${found.problems}` : '')
   )
