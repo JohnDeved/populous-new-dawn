@@ -4,6 +4,8 @@ import type { Controls, Interface, Moment, Picture } from '../parts.ts'
 import type { CameraMan } from './camera.ts'
 import { BACK, type Drag, FORWARD, LEFT, merge, NO_DRAG, RIGHT } from './hands.ts'
 import { FIND, Keys } from './keys.ts'
+import { isOnPage } from './page.ts'
+import { createTouch } from './touch.ts'
 
 /** Bit of `level_flags_1`: a script, the camera or a message box holds the input. */
 const INPUT_LOCKED = 0x10000000
@@ -38,8 +40,6 @@ const READY = 3
 /** The browser's numbers of the mouse buttons. */
 const [FIRST, MIDDLE, SECOND] = [0, 1, 2]
 const BUTTONS = [MOUSE.left, MOUSE.middle, MOUSE.right]
-/** Elements of the page that take keys and clicks themselves. */
-const TAKERS = 'a, button, input, select, textarea'
 /** Bit of `session_flags`: other people play too, so the game never waits. */
 const NETWORK = 8
 
@@ -68,6 +68,8 @@ export function createControls(
   const keys = new Keys(game)
   /** The pointer in units, and its way in a drag that the camera has not made yet. */
   const pointer = { x: 0, y: 0, wayX: 0, wayY: 0, inside: false }
+  /** Between two touches there is no pointer. */
+  let none = false
   /** From our pointer to the one of the rules. They move it, a browser cannot. */
   const shift = { x: 0, y: 0 }
   /** What the rules know of the pointer, in pixels of their screen. */
@@ -126,15 +128,17 @@ export function createControls(
   /** The pointer on the game's own screen. */
   function onScreen(): Pointed['screen'] {
     let { x, y } = pointer
-    if (!interfaces.at(x, y)) {
+    // A held button on the map goes on beside it
+    const holdsMap = (shift.x || shift.y) !== 0
+    const onPanel = interfaces.inPanel(x, y, holdsMap)
+    if (onPanel) ({ x, y } = onPanel)
+    else if (!interfaces.at(x, y)) {
       if (globals.draw_mode === GLOBE) {
         // It stands in the middle, and its way counts
         x -= (size.width - WIDTH) / 2
         y -= (size.height - HEIGHT) / 2
       } else {
         y *= HEIGHT / size.height
-        // In a tall window there is land below the panel
-        if (x < size.panel) x = WIDTH / 2
       }
     }
     const edge = edges()
@@ -143,11 +147,14 @@ export function createControls(
       y: along(y + shift.y, HEIGHT - 1, edge & FORWARD, edge & BACK),
     }
   }
-  const look = (): Pointed => ({
-    ...picture.pick(pointer.x, pointer.y),
-    screen: onScreen(),
-    ...interfaces.under?.(pointer.x, pointer.y),
-  })
+  const look = (): Pointed =>
+    none
+      ? { screen: { x: WIDTH / 2, y: HEIGHT / 2 } }
+      : {
+          ...picture.pick(pointer.x, pointer.y),
+          screen: onScreen(),
+          ...interfaces.under(pointer.x, pointer.y),
+        }
 
   function pushKey(code: number, down: boolean) {
     const held = Number(down)
@@ -170,23 +177,61 @@ export function createControls(
     })
   }
 
-  /** The right button turns the view. Its release must not let the selected people go. */
+  /** The right button turns the view. */
   function startTurning() {
     pressed = undefined
     drags = turns = true
     pointer.wayX = pointer.wayY = 0
     pushExtra(() => game.action(INSPECT_END))
     pushExtra(() => game.action(DRAG_START, NOWHERE.x, NOWHERE.y))
+    dropRight()
+  }
+  /** The release of the right button must not let the selected people go. */
+  function dropRight() {
     waiting.push({
       at: { x: -1, y: -1, pointed: { screen: NOWHERE } },
       act: () => game.mouse(MOUSE.right, false),
     })
   }
 
+  const touch = createTouch(game, picture, interfaces, camera, {
+    get unit() {
+      return unit
+    },
+    get middle() {
+      return { x: (size.panel + size.width) / 2, y: size.height / 2 }
+    },
+    get bottom() {
+      return size.height
+    },
+    point(at, label = at) {
+      none = !at
+      if (at) ({ x: pointer.x, y: pointer.y } = at)
+      interfaces.touch(label)
+    },
+    click(button, down) {
+      if (down) buttons.add(button)
+      else buttons.delete(button)
+      click(button, down)
+      if (button === FIRST && !down) shift.x = shift.y = 0
+    },
+    drop() {
+      buttons.delete(SECOND)
+      pushExtra(() => game.action(INSPECT_END))
+      dropRight()
+    },
+    key: pushKey,
+    get types() {
+      return keys.types
+    },
+    extra: pushExtra,
+  })
+
   /** The window is no longer in front: the original drops everything (004a4450). */
   function forget() {
     away = true
     keys.forget()
+    touch.forget()
     buttons.clear()
     pressed = undefined
     drags = turns = false
@@ -252,7 +297,7 @@ export function createControls(
     const { code: place, key: typed, metaKey, ctrlKey, altKey, repeat } = event
     // On a Mac no key comes up again while Command is held
     if (metaKey && typed !== 'Meta') return keys.forget().forEach(code => pushKey(code, false))
-    if (isOn(event)) return
+    if (isOnPage(event)) return
     if (!repeat) {
       const code = keys.press(place, typed)
       if (code !== undefined) pushKey(code, true)
@@ -280,6 +325,8 @@ export function createControls(
   addEventListener('contextmenu', event => event.preventDefault())
 
   addEventListener('pointermove', event => {
+    if (event.pointerType === 'touch') return
+    none = false
     const [x, y] = [event.clientX * unit, event.clientY * unit]
     if (drags) {
       pointer.wayX += x - pointer.x
@@ -293,13 +340,15 @@ export function createControls(
   })
   document.documentElement.addEventListener('pointerleave', () => (pointer.inside = false))
   // Outside of the window too the pointer is ours until the button comes up
-  addEventListener('pointerdown', ({ target, pointerId }) => {
-    if (target instanceof Element) target.setPointerCapture(pointerId)
+  addEventListener('pointerdown', ({ target, pointerId, pointerType }) => {
+    // Not every phone says that the window is in front again
+    away = false
+    if (target instanceof Element && pointerType !== 'touch') target.setPointerCapture(pointerId)
   })
   // A second button makes no pointerdown while the first is held, but a mousedown
   addEventListener('mousedown', event => {
     const { button, shiftKey, ctrlKey, altKey } = event
-    if (!(button in BUTTONS) || isOn(event)) return
+    if (!(button in BUTTONS) || isOnPage(event)) return
     // Else the middle button scrolls the page
     if (button === MIDDLE) event.preventDefault()
     buttons.add(button)
@@ -333,6 +382,8 @@ export function createControls(
   addEventListener('wheel', ({ deltaY, deltaMode, ctrlKey, timeStamp }) => {
     // With Ctrl, and for a pinch on a trackpad, the browser zooms the page
     if (!deltaY || ctrlKey || away || locked()) return
+    // It turns the page there
+    if (rules.call('window_is_open', ENCYCLOPAEDIA)) return
     const rested = timeStamp - wheel.time > SWIPE
     wheel.time = timeStamp
     if (deltaY * wheel.way < 0 || (wheel.done && rested)) {
@@ -354,12 +405,16 @@ export function createControls(
     set originalKeys(wanted) {
       keys.original = wanted
     },
+    get fingers() {
+      return touch.used
+    },
     get away() {
       return away && !(globals.session_flags & NETWORK)
     },
 
     mission() {
       keys.mission()
+      touch.forget()
       camera.mission()
       buttons.clear()
       pressed = undefined
@@ -368,6 +423,7 @@ export function createControls(
     },
 
     move(dt) {
+      if (touch.move(dt)) return
       const free = !locked()
       const bits = free ? merge(movement(), edges()) : 0
       // The rules say in the next tick whether it is a drag, and which one
@@ -378,6 +434,7 @@ export function createControls(
     },
 
     aim() {
+      touch.tick()
       const { pointed } = waiting.find(({ at }) => at)?.at ?? { pointed: look() }
       told = pointed.screen
       game.point(pointed)
@@ -415,6 +472,3 @@ export function createControls(
 /** A coordinate of the pointer. On the edge the rules scroll, so only a real one counts. */
 const along = (way: number, last: number, low: number, high: number) =>
   low ? 0 : high ? last : Math.min(Math.max(Math.floor(way), 1), last - 1)
-
-/** The event belongs to an element of the page, not to the game. */
-const isOn = ({ target }: UIEvent) => target instanceof Element && target.closest(TAKERS) !== null

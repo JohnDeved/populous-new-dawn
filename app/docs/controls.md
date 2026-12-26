@@ -5,7 +5,7 @@ What to build in TypeScript, what stays converted C, and the exact numbers. Addr
 **Marks.** (run) = seen in the emulator in this work. (code) = only read in the decompiled code.
 **Units.** Map: 512 per cell, 65,536 around the world. Angle: 2,048 per full turn. A **tick** is one picture of the original at its default 40 pictures per second, 25 ms. A **turn** is one step of the rules, 12 per second.
 
-**Built:** `app/controls/controls.ts` passes the browser's mouse and keyboard on to the rules, `keys.ts` knows which key is which (chapter 5). `hands.ts` holds the movements of chapter 2, `camera.ts` shows them together with what the converted C does. Flights, following, views, scripts and the globe stay C (`app/docs/plan.md`, chapter 5). Chapter 10 lists the comparisons with the original. Touch is not built.
+**Built:** `app/controls/controls.ts` passes the browser's mouse and keyboard on to the rules, `keys.ts` knows which key is which (chapter 5). `hands.ts` holds the movements of chapter 2, `camera.ts` shows them together with what the converted C does. Flights, following, views, scripts and the globe stay C (`app/docs/plan.md`, chapter 5). `touch.ts` turns fingers into the same clicks and keys (chapter 8). Chapter 10 lists the comparisons with the original.
 
 ## 1. The most important points
 
@@ -420,7 +420,7 @@ Rule: C decides **what happens**, also what a key, a click or a held button mean
 | `camera.ts` | chapter 2: hands, blending |
 | `keys.ts` | scan codes for the browser's keys, and the switch of 5.1 |
 | `controls.ts` | mouse and keyboard, waiting clicks, extras |
-| `touch.ts` | chapter 8 |
+| `touch.ts`, `hold.ts`, `pinch.ts`, `typing.ts` | chapter 8 |
 
 **Mods** hook the functions of the original by name, for example `process_cmd` for every action, `match_key_binding` for keys and `choose_context_command` for what a click means. The pointer picture then follows by itself.
 
@@ -443,34 +443,64 @@ Rule: C decides **what happens**, also what a key, a click or a held button mean
 - AltGr arrives as Ctrl+Alt, in the original too, and gives the order to guard.
 - Use events between two pictures (`getCoalescedEvents`) only for the drag distance, not for picks.
 
-## 8. Touch, a proposal
+## 8. Touch
 
-Four ideas, no hidden modes. Everything ends in the same actions as the mouse.
+Everything ends in the clicks, keys and movements of chapters 2 to 6, so the rules never hear the difference. `touch.ts` holds the gestures, `hold.ts` how the land sticks to the fingers, `pinch.ts` the zoom, `typing.ts` the keyboard on the glass, `page.ts` the full screen. Lengths are CSS pixels.
 
 | Gesture | Does | Same as |
 | --- | --- | --- |
 | **Tap** | select a person, give the order, press a button | left click |
-| **One finger drag** on land | look around. The land sticks to the finger, 1 to 1, and glides on after letting go | middle drag |
-| **Two fingers**: pinch, twist, move | zoom, turn, look around, all at once | wheel, Q and E |
-| **Hold** 0.35 s, then drag | box, starting where the finger rests | left drag |
-| **Hold** 0.35 s, let go | inspect: panel and name | right click |
-| **Two-finger tap** | put away spell or building, deselect | right click |
+| **One finger moves** on the land | look around. The land sticks to the finger and glides on like after a drag | middle drag |
+| **Two fingers**: together or apart, turn, move | zoom, turn, look around, all at once | wheel, Q and E |
+| **A finger rests** 0.35 s | inspect, for as long as it stays. On a button of the panel or a message tab: what the right button does there | right button |
+| **Rests, then moves** | box, from where the finger went down | left drag |
+| **Two fingers tap** | put away spell or building, deselect | right click |
+| **Tap while the input is locked** | on with the tour, the flight or the result | Space |
 
-**With a spell or building in hand** one finger aims instead of looking around: press shows the target or the building, slide moves it, **let go casts or places**. The building stands 40 points above the finger so that it can be seen. Sliding back onto the control panel cancels. A tap of a second finger while aiming turns the building. Two fingers look around as always.
+**With a spell or building in hand** one finger aims: it moves the target or the building, and **letting go casts or places**. What is in hand rises up to 44 pixels above the finger as soon as that moves, so it can be seen; a tap without a movement means its own place. A tap of another finger turns the building. Back on the control panel the finger puts it away. Two fingers that come together look around as always. The finger can also go straight from the button to the land. A building stays where the last finger has left it; the first time it stands in the middle of the view.
 
-Details:
+**Buttons.** They show at the right edge, only for a player with fingers and only while they do something. The pictures are the original's.
 
-- A tap is under 0.25 s and moves under 10 points. The hold shows the original's marker, so one sees when the box is ready.
-- Pinch moves smoothly between near, normal and high with the original's own blend (0041c700: zoom -0x4000 to 0x4000 between presets 3, 0 and 2), and settles on the nearest preset in 0.2 s. Pinching further out from "high" opens the world view.
-- Twist turns 1 to 1, but only after 8 degrees, so that a pinch does not turn by accident.
-- For looking around 1 to 1: keep the map point under the finger, found by the same `pick`. Glide as in 2.2.
-- Finger tolerance: first the exact pick. If it gives only land, take the nearest own person, then enemy, then model within 22 points of the finger. With people selected, enemies come first.
-- **Three modifiers need a button**, shown at the screen edge only on touch devices and only when they do something: *Add* (Ctrl: add people, plan another order, keep the tool), *Guard* (Ctrl+Alt), and *Put away* (right click). Add and Guard last for one tap, held with a second finger they stay. They use the original's pictures.
-- Followers: one, five with Ctrl, all with Shift: tap one, hold for all.
-- The control panel at the automatic size gives buttons of 46 x 52 original pixels. From factor 1.5 on they are large enough. The follower strip is 16 wide, so its touch area reaches 14 pixels up and down.
-- No hover: the tint shows while the finger is down. Names appear by holding.
-- Page: `touch-action: none`, no text selection, no zoom, safe areas for rounded corners, fullscreen or installed as an app, because the edge gestures of the system otherwise take drags from the border. No screen-edge scrolling on touch.
-- A pen behaves like a mouse. A tablet with keyboard or mouse switches by the last device used.
+| Button | Is | Shows |
+| --- | --- | --- |
+| Menu | Esc | always |
+| Full screen | the page fills the screen, and a phone turns to its side where the browser allows it | if the browser can and does not yet, before a game too |
+| Put away | right click | something is in hand, people are selected, or the world view is open |
+| Turn | Space | a building is in hand |
+| Add | Ctrl: add people, plan one more order, keep the tool | something is in hand, or people are selected |
+| Guard | Ctrl + Alt | people are selected |
+
+Add and Guard count for the next tap. Held by another finger they count for as long as that stays.
+
+- **On the control panel, in menus and on pages** a button counts when the finger comes up, unlike with the mouse. So a finger that has hit the wrong one slides to the right one, which lights up. Sliders, the arrows and the handle of a page follow the finger at once, and the text of the encyclopaedia moves with a finger on it.
+- **All people of a kind:** rest on their button. That is Shift with a click. After Add a tap takes five.
+- **Finger sized.** A button is hit from 14 pixels around, without changing its look; the nearest one counts, and land beside the panel stays land. A person is hit from 22 pixels around if the finger is on nothing but land: one's own while nobody is selected, enemies once somebody is. Otherwise an order beside one's own people would select one of them.
+- **The land sticks** to the finger as a point of the map with its height: `hold.ts` asks where that height is under the finger and moves the camera by the difference, whatever the slope. A finger in the sky holds the first land below it. Two fingers turn the view after 8 degrees, so that a pinch does not turn it by accident, and the land turns around the point between them.
+- **Zoom** goes smoothly from near over normal to high with the original's own blend for flights (0041c700). Twice the way between the fingers is one view. Let go it goes on to the nearest view in 8 ticks. Together beyond the high view opens the world view, apart closes it.
+- **World view:** one finger is the left mouse button.
+- **Without a finger there is no pointer:** nothing blinks, no edge scrolls, no arrow shows. In menus the last row stays lit.
+- **Typing:** names of saved games open the keyboard of the device. A first touch may need a second one on an iPhone, because Safari shows it only in the moment of a touch.
+- **The page** never scrolls, zooms, marks text or opens a menu. `manifest.webmanifest` lets it stand on the home screen, without the bars of the browser.
+- **Mouse and pen** go on working at any time. The device used last decides whether the buttons show and how large the panel is.
+
+### 8.1 Small windows
+
+The original needs 480 rows. On a phone with the bars of its browser that is half a CSS pixel for each, and a spell button is 16 wide. The world stays like this, because it shows what the original shows. **What a mission has over the world is larger** (`Screen.zoom`, `app/screen.ts`): control panel, message tabs and box, tooltips, info panels, lines of text. They get a screen of their own with fewer units and are laid out as always.
+
+- A unit of the panel is 1 CSS pixel, or as much as fits.
+- **If the whole panel would be smaller than 0.7,** its lower part, with spells, buildings and followers, stands beside the upper one. Then it needs 277 rows instead of 480. Nothing scrolls, so every button is always one tap away, and the picture is the original's in two pieces. A wide, low window has the room.
+- The message box takes the same size if it fits, else less. Menus, star map, statistics and encyclopaedia need all 480 rows and stay as large as the window allows.
+- **Notch and round corners:** the land goes on below them, the panel and the buttons keep away.
+
+| Window | Unit of the world | Unit of the panel | Columns | Panel takes |
+| --- | ---: | ---: | ---: | ---: |
+| 757 x 248, phone with bars | 0.52 | 0.90 | 2 | 24 % |
+| 780 x 360, the same in full screen | 0.75 | 0.75 | 1 | 10 % |
+| 844 x 390 | 0.81 | 0.81 | 1 | 10 % |
+| 390 x 844, upright | 0.61 | 1 | 1 | 26 % |
+| 1180 x 820, tablet | 1.71 | 1.71 | 1 | 14 % |
+
+Without fingers a small window looks as before.
 
 ## 9. For the owner to decide
 
@@ -486,7 +516,8 @@ Details:
 | `python judge/clicks.py .tools/game` | 44 clicks, drags and keys, one by one: select, add, box, orders to ground, hut and tree, planned order, guard, groups, plan placed and removed, Blast near and far, panel, map, statistics. The original and our page get the same, and after each of about 500 ticks all data are the same, orders that wait included. It prints the orders |
 | `python judge/input.py .tools/game --page new` | the same with random hands. `--page original` with the switch of 5.1 |
 | `node --test` | places and order of clicks, keyboards of other countries, lost focus, drags, wheel, edges (`app/controls/controls.test.ts`); keys and drags at 40, 60 and 144 pictures per second through the real rules, against the original's own code (`judge/hands.test.ts`) |
-| `node judge/page-hands.ts` | a real browser with mouse and keyboard: select, box, walk, build, cast, train |
+| `node judge/page-hands.ts` | a real browser with mouse and keyboard: message, select, box, walk, build, cast, menu, train. With `--touch` the same with several real fingers, also turning, zooming and the world view |
+| `app/controls/touch.test.ts` | a tap, a box and the other gestures against what the mouse gives the rules |
 | `python judge/camera.py`, `node judge/camera.ts` | chapter 2 |
 
 What is under the pointer is given in the first two; `judge/pointed.py` compares that. The first trials, in `/tmp/claude-0/s/029295391233/scratchpad/playable/input`:
@@ -505,4 +536,4 @@ What is under the pointer is given in the first two; `judge/pointed.py` compares
 | `c9.py` | opening lock, world view in and out, one shaken picture per request |
 | `bind.py` | key table |
 
-**Not tried:** the swamp click, a real keyboard that is not American, a Mac, Firefox and Safari, fullscreen in a real browser, and the touch proposal.
+**Not tried:** the swamp click, a real keyboard that is not American, a Mac, Firefox and Safari, fullscreen in a real browser, and fingers on a real phone or tablet.

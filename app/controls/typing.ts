@@ -1,0 +1,55 @@
+/**
+ * The keyboard on the glass, for names of saved games and players. Browsers only show it for a field,
+ * so there is an unseen one, and what appears in it goes to the game as keys.
+ */
+
+/** Something to delete, because a field that is empty tells nothing of a backspace. */
+const FILLED = '.'.repeat(64)
+
+/** A letter, or a key by its name, goes down and comes up. Its place only counts for A to Z and digits. */
+function press(key: string) {
+  const code =
+    key.length > 1
+      ? key
+      : key === ' '
+        ? 'Space'
+        : /\d/.test(key)
+          ? `Digit${key}`
+          : `Key${/[a-z]/i.test(key) ? key.toUpperCase() : 'A'}`
+  for (const name of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(name, { code, key }))
+}
+
+export class Typing {
+  private field: HTMLInputElement | undefined
+  private known = FILLED
+
+  /** Call it in the moment of a touch, or the browser may refuse. */
+  show(wanted: boolean): void {
+    if (wanted === Boolean(this.field)) return
+    this.field?.remove()
+    this.field = undefined
+    if (!wanted) return
+    const field = (this.field = document.createElement('input'))
+    Object.assign(field, { autocomplete: 'off', autocapitalize: 'off', spellcheck: false })
+    field.setAttribute('autocorrect', 'off')
+    // Smaller letters would make some browsers zoom in
+    field.style.cssText = 'position: fixed; inset: 0 auto auto 0; opacity: 0; font-size: 16px'
+    field.addEventListener('input', () => this.hear(field.value))
+    field.addEventListener('keydown', ({ key }) => {
+      if (key === 'Enter' || key === 'Escape') press(key)
+    })
+    document.body.append(field)
+    field.value = this.known = FILLED
+    field.focus()
+  }
+
+  /** Keyboards change whole words at once. */
+  private hear(value: string): void {
+    const { known } = this
+    let same = 0
+    while (same < known.length && known[same] === value[same]) same++
+    for (let i = same; i < known.length; i++) press('Backspace')
+    for (const letter of value.slice(same)) press(letter)
+    this.known = value
+  }
+}

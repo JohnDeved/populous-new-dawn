@@ -70,6 +70,8 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
     { pick: () => ({}) } as unknown as Picture,
     {
       at: (x: number) => (x < 100 ? 'panel' : undefined),
+      inPanel: () => undefined,
+      under: () => ({}),
     } as unknown as Interface,
     {
       mission: () => {},
