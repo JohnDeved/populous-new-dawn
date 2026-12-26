@@ -1,7 +1,7 @@
 import type { Screen } from '../parts.ts'
 import { BIT, type Ground } from './ground.ts'
 import type { Stage } from './stage.ts'
-import { bucketOf, NEAR, type View } from './view.ts'
+import { bucketOf, meanOf, type View } from './view.ts'
 
 /** Land under a building is this much deeper. */
 const FOOTPRINT = 0x100
@@ -59,7 +59,7 @@ export class Facet {
       if (ground.bitsAt(across + cell.value.x, down + cell.value.y) & BIT.footprint)
         bias = FOOTPRINT
     }
-    this.bucket = bucketOf(Math.floor(((sum + 3 * NEAR) * 85) / 256) - NEAR, bias)
+    this.bucket = bucketOf(meanOf(sum), bias)
     return side(screen, 0, 2, screen[4]!, screen[5]!) > 0
   }
 }

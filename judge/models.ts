@@ -17,7 +17,7 @@ import { Records, STRIDE, Triangles } from '../app/picture/records.ts'
 import { LAST, Sorted } from '../app/picture/sorted.ts'
 import { Spells } from '../app/picture/spells.ts'
 import { Sprites } from '../app/picture/sprites.ts'
-import { bucketOf, cellOf, STEP } from '../app/picture/view.ts'
+import { bucketOf, cellOf, meanOf, STEP } from '../app/picture/view.ts'
 import { describe, type Drawn, type Scene, scenes, written } from './scene.ts'
 
 /** The original rounds more often, at worst by this many pixels. */
@@ -95,8 +95,7 @@ function addLand({ game, view }: Scene['stage'], list: Sorted): void {
           if ((flagsAt(column, row) & (FOOTPRINT | MARKED)) === FOOTPRINT) bias = EARLIER
         }
         if (!seen) continue
-        const depth = Math.floor(((sum + 3 * 0x7000) * 85) / 256) - 0x7000
-        list.begin(bucketOf(depth, bias), cellOf(x, y), STEP.land)
+        list.begin(bucketOf(meanOf(sum), bias), cellOf(x, y), STEP.land)
         const entry = list.triangle(LAND, 0, 1)
         for (let i = 0; i < 3; i++)
           list.corner(entry, i, corners[2 * i]!, corners[2 * i + 1]!, 0, 0)
