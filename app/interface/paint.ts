@@ -220,8 +220,10 @@ function stretch(
   dot: Dot
 ): void {
   if (!width || !height) return
-  const [left, right] = [Math.max(at.x, view.left), Math.min(at.x + at.width, view.right)]
-  const [top, bottom] = [Math.max(at.y, view.top), Math.min(at.y + at.height, view.bottom)]
+  const left = Math.max(at.x, view.left)
+  const right = Math.min(at.x + at.width, view.right)
+  const top = Math.max(at.y, view.top)
+  const bottom = Math.min(at.y + at.height, view.bottom)
   if (right - left > columns.length) columns = new Int16Array(right - left)
   if (bottom - top > rows.length) rows = new Int16Array(bottom - top)
   texels(columns, left, right, at.x, at.width, width, across, mirror === 'x' || mirror === 'b')

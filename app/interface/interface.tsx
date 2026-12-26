@@ -33,7 +33,7 @@ export function createInterface(
   game.answers.lay_out_message_box = () => placeButtons(game)
   const page = createRoot(root)
   const stage: Stage = new Map()
-  let names: string[] = []
+  let names: readonly string[] = []
   let pointer: View['pointer']
   let drag: View['drag']
   const system = new SystemPointer()
@@ -80,9 +80,8 @@ export function createInterface(
 
   function show(on: Screen) {
     if (forgetOldFiles()) forget()
-    const wanted = layouts.names()
-    if (wanted.length !== names.length || wanted.some((name, i) => name !== names[i])) {
-      names = wanted
+    if (names !== layouts.names()) {
+      names = layouts.names()
       const elements = fromBackToFront(names).map(name => (
         <Element key={name} name={name} stage={stage} />
       ))

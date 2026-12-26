@@ -48,7 +48,7 @@ const ORDER = [
 ]
 
 /** Names of elements in the order in which they lie over each other. */
-export function fromBackToFront(names: string[]): string[] {
+export function fromBackToFront(names: readonly string[]): string[] {
   const rank = (name: string) => {
     const at = ORDER.indexOf(name.split('.')[0]!)
     return at < 0 ? ORDER.length : at

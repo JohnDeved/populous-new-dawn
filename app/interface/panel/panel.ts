@@ -14,7 +14,7 @@ import {
   panelBox,
 } from './buttons.ts'
 import { figure, fixedParts, lowerPanel, mark } from './fixed.ts'
-import type { Part } from './parts.ts'
+import type { ButtonLayout, Part } from './parts.ts'
 import { arrival, flights } from './reward.ts'
 import { tabParts } from './tabs.ts'
 
@@ -59,18 +59,18 @@ export function panel(layouts: Places<Layout>): void {
   ])
 }
 
-const buttonsOf =
-  (part: Part): Layout =>
-  game => {
-    const layouts = new Map(
-      Object.entries(part).map(([name, draw]) => [addressOf(game, name), draw])
-    )
+function buttonsOf(part: Part): Layout {
+  let layouts: Map<number, ButtonLayout> | undefined
+  return game => {
+    layouts ??= new Map(Object.entries(part).map(([name, draw]) => [addressOf(game, name), draw]))
     const items: Item[] = []
     eachButton(game, button => {
-      if (button.visible) items.push(...(layouts.get(button.draw)?.(button, game) ?? []))
+      const layout = button.visible ? layouts!.get(button.draw) : undefined
+      if (layout) items.push(...layout(button, game))
     })
     return items
   }
+}
 
 /** Height of the original's screen. On a higher one the background goes on to the end. */
 const HEIGHT = 480
