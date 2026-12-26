@@ -47,10 +47,11 @@ export function messages(layouts: Places<Layout>): void {
 | a rectangle, its outline, a line | `area(colour, box)`, `outline(colour, box)`, `line(game, from, to, colour)` | `items.ts`, `lines.ts` |
 | a colour | `colour(game, 'dark')`, `colour(game, 0x98)`, `tribeColour(game, tribe, PEOPLE)`, `cream(game)` | `looks.ts` |
 | opacity | `{ opacity: GLASS }` at each item | `items.ts` |
-| something that flies, turns or is a model | `{ flies: 1 }` at the item, a number for each thing, below 0 in its first tick. The graphics card draws it between its places of the last two ticks, over the whole window. Only pictures of HFX and models can fly. Only then a sprite may have `turn: { angle, part }`: that part of the picture, usually `coveredPart`, fills the box and turns to the left around its middle, 2048 for all around | `items.ts`, `flight.ts` |
+| something that flies, turns or is a model | `{ flies: 1 }` at the item, a number for each thing, below 0 in its first tick. The graphics card draws it between its places of the last two ticks, over the whole window. Only pictures of HFX and models can fly. Only then a sprite may have `turn`, an angle, 2048 for all around: the part of the picture that is not empty (`coveredPart`) fills the box and turns to the left around its middle | `items.ts`, `flight.ts` |
 | the model of a building | `kind: 'model'`, always with `flies`. `modelOf` makes it | `panel/model.ts` |
 | to cut at a border | `clip: [left, top, right, bottom]` at each item. As in the original a picture there is squeezed, not cut | |
 | the size of a picture | `pictureOf(HFX, 705).width` | `pictures.ts` |
+| something that is the same in most ticks and takes work, such as broken lines | `kept(make)`: gives the last result again while it is given the same | `kept.ts` |
 | the live buttons of a panel | `eachButton`, `boxOf`, `buttonAt` | `panel/buttons.ts` |
 | the gold and blue bar of a charge | `charge(game, box, cost, mana)` | `panel/charge.ts` |
 

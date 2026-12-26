@@ -5,12 +5,13 @@ import type { Layout, Screen } from '../../parts.ts'
 import { HEIGHT, PANEL, WIDTH } from '../../screen.ts'
 import { lineHeight, PLAIN, widthOf, wrap } from '../fonts.ts'
 import { type Box, centredText, frame, glass, isIn, type Item, text, TILE } from '../items.ts'
+import { kept } from '../kept.ts'
 import { BUTTON, frameRow } from '../looks.ts'
 import { messageAt, tabBox } from './tabs.ts'
 
 /** `message_box_state` */
 export const [OPEN, OPENS, CLOSES] = [2, 3, 4]
-/** What each button does, a byte for each of up to three. */
+/** What each button does, a byte for each of three. */
 const DOES = 0x89bbef
 /** Texts for that: OK, Save, Exit and Delete. */
 const LABELS = [227, 278, 279, 323]
@@ -25,7 +26,11 @@ const cut = Math.trunc
 
 /** The box on a screen of 640 x 480 (004afb00). */
 export function layOut(game: Game, panel: number) {
-  const { rules, globals } = game
+  const { message_box_text: number, message_box_buttons: buttons } = game.globals
+  return laidOut(game, panel, game.text(number), buttons, game.rules.data.getUint32(DOES, true))
+}
+
+const laidOut = kept((game: Game, panel: number, words: string, count: number, does: number) => {
   const view = WIDTH - panel
   const limit = view - ((12 * view) >> 5)
   const [letter, line] = [widthOf(PLAIN, 'A'), lineHeight(PLAIN)]
@@ -33,10 +38,11 @@ export function layOut(game: Game, panel: number) {
   const high = (line * 22) >> 4
   // The original mixes up width and height here
   const most = Math.ceil((view - 4 * line - TOP) / line)
-  const lines = wrap(PLAIN, game.text(globals.message_box_text), limit).slice(0, most)
+  const lines = wrap(PLAIN, words, limit).slice(0, most)
 
-  const does = rules.bytes.subarray(DOES, DOES + globals.message_box_buttons)
-  const labels = Array.from(does, kind => game.text(LABELS[kind]!))
+  const labels = Array.from({ length: count }, (_, i) =>
+    game.text(LABELS[(does >> (8 * i)) & 0xff]!)
+  )
   const widths = labels.map(label => widthOf(PLAIN, label) + 4 * letter)
   const [all, gaps] = [widths.reduce((a, b) => a + b, 0), labels.length - 1]
   const needed = Math.max(limit, all + 3 * letter * gaps)
@@ -53,7 +59,15 @@ export function layOut(game: Game, panel: number) {
     return { x: at, y, width, height: high }
   })
   return { x, y: TOP, columns, rows, left, first: TOP + high, lines, labels, buttons }
-}
+})
+
+/** Glass and text of the open box. */
+const page = kept((box: ReturnType<typeof layOut>, right: number): Item[] => [
+  ...glass(box.x + right, box.y, box.columns, box.rows),
+  ...box.lines.map((words, i) =>
+    text(PLAIN, words, box.left + right, box.first + i * lineHeight(PLAIN))
+  ),
+])
 
 /** How far the box stands to the right of its place at 640 x 480: it is in the middle of the view. */
 export const aside = ({ width }: Screen): number => cut((Math.floor(width) - WIDTH) / 2)
@@ -83,14 +97,13 @@ export const messageBox: Layout = (game, screen) => {
   if (state === OPENS || state === CLOSES) return growing(game, screen)
   if (state !== OPEN) return []
   const right = aside(screen)
-  const { x, y, columns, rows, left, first, lines, labels, buttons } = layOut(game, screen.panel)
-  const items = glass(x + right, y, columns, rows)
+  const box = layOut(game, screen.panel)
+  const items = [...page(box, right)]
   const line = lineHeight(PLAIN)
-  lines.forEach((words, i) => items.push(text(PLAIN, words, left + right, first + i * line)))
-  buttons.forEach((button, i) => {
+  box.buttons.forEach((button, i) => {
     const place = { ...button, x: button.x + right }
     items.push(frame(frameRow(game, buttonRow(game, button)), place))
-    items.push(centredText(PLAIN, labels[i]!, place, place.y + cut((place.height - line) / 2)))
+    items.push(centredText(PLAIN, box.labels[i]!, place, place.y + cut((place.height - line) / 2)))
   })
   return items
 }

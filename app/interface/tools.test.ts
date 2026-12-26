@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import type { Game } from '../../game/game.ts'
 import { wrap } from './fonts.ts'
 import { above, area, type Item, partsOf } from './items.ts'
+import { kept } from './kept.ts'
 import { paint } from './paint.ts'
 import { forgetOldFiles, pictureOf, readPicturesFrom } from './pictures.ts'
 
@@ -120,8 +121,13 @@ test('a canvas keeps its name while its object walks', () => {
 
 test('a file that comes later or is replaced is read again', () => {
   assert.equal(pictureOf('other', 1).width, 0)
+  const sizeOf = kept((number: number) => ({ width: pictureOf('other', number).width }))
+  const [nothing, same] = [sizeOf(1), sizeOf(1)]
+  assert.equal(nothing, same)
   other = frames
   assert.ok(forgetOldFiles())
   assert.equal(pictureOf('other', 1).pixels[0], 1)
   assert.ok(!forgetOldFiles())
+  assert.notEqual(sizeOf(1).width, nothing.width)
+  assert.equal(sizeOf(99).width, 0)
 })

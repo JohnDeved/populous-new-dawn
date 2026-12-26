@@ -109,3 +109,13 @@ test(
     assert.deepEqual(gone, [])
   }
 )
+
+test('a text is read again once it has changed', { skip }, () => {
+  const game = newGame()
+  const at = game.rules.allocate(16)
+  for (const words of ['Hut', 'Hut', 'Huts', 'Hu', 'Hat', ''])
+    assert.equal((write(game, at, words), game.words(at)), words)
+  assert.equal(game.words(0), '')
+})
+const write = ({ rules }: Game, at: number, words: string) =>
+  [...`${words}\0`].forEach((one, i) => rules.data.setUint16(at + 2 * i, one.charCodeAt(0), true))

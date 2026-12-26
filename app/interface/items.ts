@@ -265,13 +265,6 @@ export function* partsOf(items: readonly Item[]): Generator<[key: string, part: 
   }
 }
 
-/** Do all of them lie on one canvas, and what is its key? */
-export function isOnePart(items: readonly Item[]): boolean {
-  const name = nameOf(items[0]!)
-  for (const item of items) if (nameOf(item) !== name) return false
-  return true
-}
-export const keyOf = (first: Item): string => `${nameOf(first)} 0`
-
-const nameOf = ({ flies, glide = '', at }: Item) =>
+/** The name of the canvas that an item lies on. */
+export const nameOf = ({ flies, glide = '', at }: Item): string =>
   flies === undefined ? glide + (typeof at === 'object' ? at.name : (at ?? '')) : 'flies'
