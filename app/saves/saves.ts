@@ -11,6 +11,7 @@ import {
   describe,
   filesOf,
   readSave,
+  recordOf,
   recordPath,
   resume,
   save,
@@ -18,6 +19,7 @@ import {
   STAR_MAP,
   statePath,
   TUTORIAL,
+  wonMissions,
 } from '../../game/save.ts'
 import type { Files, Save, Saves } from '../parts.ts'
 import type { Store } from './store.ts'
@@ -30,15 +32,18 @@ export class Folder {
     void (content ? this.files.set(path, content.slice()) : this.files.delete(path))
 }
 
-export const [QUICK, AUTOMATIC] = [9, 10] as const
+export const QUICK = 9
+export const AUTOMATIC = [10, 11] as const
 /** Places of the player. */
 const OWN = 8
 /** Texts of the language file. */
-const [FAILED, QUICK_SAVE] = [228, 230]
+const [FAILED, QUICK_LOAD, QUICK_SAVE] = [228, 229, 230]
 /** Texts that stand for a name: of a save without one, of the quick save, of the automatic one. */
 const [NO_NAME, QUICK_NAME, AUTOMATIC_NAME] = [284, 1183, 264]
 /** Ticks that a note stays at the edge of the screen. */
 const NOTE = 16
+/** Bits of `session_flags`: won, lost. The rules forget them when they load. */
+const OUTCOME = 0x6000000
 /** First byte of a save that is not packed. */
 const OPEN = 0x7b
 
@@ -65,6 +70,8 @@ export function createSaves(needs: Needs): Saves {
   const places = new Map<number, Place>()
   /** If the browser keeps nothing, saves last as long as the page. */
   let store: Store | undefined
+  /** We know what the browser has kept. */
+  let known = false
   /** We load now: the files are there. */
   let loads = false
   /** There is no time to pack it. */
@@ -82,6 +89,7 @@ export function createSaves(needs: Needs): Saves {
         console.error(`Saved game ${slot}:`, error)
       }
     }
+    known = true
   }
 
   function note(slot: number, record: Uint8Array, date: number, content: Promise<Content>) {
@@ -93,19 +101,25 @@ export function createSaves(needs: Needs): Saves {
   /** A save comes from the browser or from a file. */
   async function take(slot: number, content: Content) {
     const saved = readSave(await unpack(content))
-    note(slot, filesOf(saved).record, saved.date, Promise.resolve(content))
+    // The player may have saved there in the meantime
+    if (!places.has(slot)) note(slot, filesOf(saved).record, saved.date, Promise.resolve(content))
   }
 
-  function put(slot: number, content: Content) {
-    if (slot !== AUTOMATIC && !asked) {
+  async function put(slot: number, content: Content) {
+    const byItself = isAutomatic(slot)
+    if (!byItself && !asked) {
       // Or the browser may throw saves away when it needs room. Some ask the player
       asked = true
       void navigator.storage?.persist?.()
     }
-    store?.put(slot, content).catch((error: unknown) => {
+    try {
+      await opened
+      if (!store) throw new Error('This browser keeps no saved games')
+      await store.put(slot, content)
+    } catch (error) {
       console.error(error)
-      if (slot !== AUTOMATIC) say(QUICK_SAVE, FAILED)
-    })
+      if (!byItself) say(QUICK_SAVE, FAILED)
+    }
   }
 
   /** The rules have written the files of a place. */
@@ -116,12 +130,13 @@ export function createSaves(needs: Needs): Saves {
     forgetStates(slot, record)
     const saved = capture(game, state, record)
     const content = writeImage(saved)
-    const packed = hurry ? Promise.resolve(content) : pack(content)
+    const packed = pack(content)
     note(slot, record, saved.date, packed)
-    if (hurry) return put(slot, content)
+    // If the page stays, the packed one takes its place
+    if (hurry) void put(slot, content)
     void packed.then(small => {
       // Unless it is not the newest any more
-      if (places.get(slot)?.content === packed) put(slot, small)
+      if (places.get(slot)?.content === packed) void put(slot, small)
     })
   }
 
@@ -136,16 +151,46 @@ export function createSaves(needs: Needs): Saves {
   function remove(slot: number) {
     places.delete(slot)
     folder.files.delete(recordPath(slot))
-    store?.remove(slot).catch(console.error)
+    opened.then(() => store?.remove(slot)).catch(console.error)
+  }
+
+  /**
+   * An automatic save takes the place of the one that this game goes on from: all missions that are
+   * won there are won here too. If there is none, the one with fewer won missions goes, but never
+   * for a game without any. So neither a new campaign nor a single mission costs an old campaign.
+   */
+  function automaticPlace(): number | undefined {
+    const won = wonMissions(recordOf(game))
+    const all = AUTOMATIC.map(slot => {
+      const record = folder.files.get(recordPath(slot))
+      const before = record ? wonMissions(record) : []
+      return { slot, won: before, date: places.get(slot)?.date ?? 0 }
+    }).toSorted((a, b) => a.won.length - b.won.length || a.date - b.date || b.slot - a.slot)
+    const from = all.findLast(place => place.won.every(mission => won.includes(mission)))
+    return (from ?? (won.length ? all[0] : undefined))?.slot
   }
 
   function load(slot: number): boolean {
     const place = places.get(slot)
     if (!place) return false
+    const { interface_state: screen, interface_state_3: phase, session_flags } = globals
+    const before = ready()
     change(async () => {
       const saved = readSave(await unpack(await place.content))
-      await files.load('core', place.mission ? `mission ${place.mission}` : 'levels')
       const { state, record } = filesOf(saved)
+      const { level } = describe(record)
+      try {
+        await files.load('core', level ? `mission ${level}` : 'levels')
+      } catch (error) {
+        if (!before) throw error
+        // What was on goes on. The rules have asked for the screen of the save by now
+        console.error(error)
+        rules.call('set_interface_state', screen, screen, 0, 0)
+        rules.call('set_interface_state_3', phase)
+        globals.session_flags |= session_flags & OUTCOME
+        say(QUICK_LOAD, FAILED)
+        return
+      }
       folder.files.set(recordPath(slot), record.slice()).set(statePath(slot, record), state)
       loads = true
       try {
@@ -194,7 +239,7 @@ export function createSaves(needs: Needs): Saves {
   const nameOf = ({ slot, name }: Place) =>
     slot === QUICK
       ? game.text(QUICK_NAME)
-      : slot === AUTOMATIC
+      : isAutomatic(slot)
         ? game.text(AUTOMATIC_NAME)
         : name || game.text(NO_NAME)
   const list = () =>
@@ -210,10 +255,12 @@ export function createSaves(needs: Needs): Saves {
     load,
     remove,
     auto(now = false) {
-      if (!ready() || !canSave(game)) return
+      if (!known || !ready() || !canSave(game)) return
+      const slot = automaticPlace()
+      if (!slot) return
       hurry = now
       try {
-        saveQuietly(game, AUTOMATIC)
+        saveQuietly(game, slot)
       } finally {
         hurry = false
       }
@@ -232,11 +279,13 @@ export function createSaves(needs: Needs): Saves {
         console.error(error)
         return undefined
       }
-      put(empty, content)
+      void put(empty, content)
       return empty
     },
   }
 }
+
+const isAutomatic = (slot: number) => slot > QUICK
 
 async function through(content: Content, stream: ReadableWritablePair<Uint8Array, BufferSource>) {
   const changed = new Blob([content]).stream().pipeThrough(stream)

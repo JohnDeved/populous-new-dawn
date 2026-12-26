@@ -7,11 +7,12 @@ void draw_encyclopaedia(void)
 {
   int panel = panel_width(), width = (int16_t)screen_width - panel;
   int margin = width / (width < 401 ? 28 : 14);
-  if (DAT_005a21c6 != panel + margin) help_page_changed = 1;
-  DAT_005a21c6 = panel + margin;
-  DAT_005a21c8 = margin;
-  DAT_005a21ca = width - 2 * margin;
-  DAT_005a21cc = (int16_t)screen_height - 2 * margin;
+  T_window *window = &windows[2];
+  if (window->x != panel + margin) help_page_changed = 1;
+  window->x = panel + margin;
+  window->y = margin;
+  window->width = width - 2 * margin;
+  window->height = (int16_t)screen_height - 2 * margin;
   draw_help_scrollbar();
   update_help_text();
 }

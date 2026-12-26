@@ -8,15 +8,16 @@ import { type Memory, readImage } from './image.ts'
 
 /**
  * What the rules change while a mission runs, besides the state and the campaign record: from, to.
- * Not here: files of the game and addresses inside them, options, held keys, menus, the pages of
- * the encyclopaedia, the sound, and what is counted anew for every picture. judge/saves.ts tells
- * when something is missing.
+ * Not here: files of the game and addresses inside them, options, held keys, menus, the pages that
+ * the encyclopaedia has shown, the sound, and what is counted anew for every picture. judge/saves.ts
+ * tells when something is missing.
  */
 const REST = [
   [0x59bbcc, 0x59bc14], // flight of the camera to a place
   [0x59cd3c, 0x59cd40], // speed of a tour
   [0x59d130, 0x59d138], // before the menu opened
   [0x5a80c0, 0x5a80ce], // what a building site needs
+  [0x5a2180, 0x5a2342], // open windows: the encyclopaedia
   [0x5a9f20, 0x5aa114], // moving tiles of the land
   [0x5cae90, 0x5cae99], // tooltips of huts
   [0x5d4678, 0x5d4680], // special spell
@@ -25,6 +26,8 @@ const REST = [
   [0x64f480, 0x6513e8], // search for paths
   [0x683b70, 0x68c6d6], // messages, panels, buttons, tooltip
   [0x6906d8, 0x6912e8], // land that changes, marked cells
+  [0x749e08, 0x749e0c], // page of the encyclopaedia
+  [0x749e48, 0x749e4a], // spell and tool in hand before it opened
   [0x760d10, 0x761088], // land in view
   [0x87ca1c, 0x87ca20], // whether that is out of date
   [0x88f004, 0x88f0c0], // view
@@ -85,6 +88,8 @@ const QUESTION = 0x80000000
 const [SINGLE, ON_MAP] = [0x100, 0x2000000]
 /** Places in the campaign record. */
 const [NAME, FLAGS, LEVEL] = [0x38, 0x1390, 0x1396]
+/** Flags of the first mission, of which bit 0 is "won", and bytes from one mission to the next. */
+const [RESULT, NEXT] = [0x60, 0xa4]
 const MISSIONS = 25
 const NO_MISSION = 99
 /** Most letters of a name. */
@@ -100,18 +105,34 @@ export const recordPath = (slot: number) => pathOf(slot, 'hdr')
 export const statePath = (slot: number, record: Uint8Array) =>
   pathOf(slot, `l${String(record[LEVEL]).padStart(2, '0')}`)
 
+const flagsOf = (record: Uint8Array) =>
+  new DataView(record.buffer, record.byteOffset).getUint32(FLAGS, true)
+
 /** What a campaign record says about its save. */
 export function describe(record: Uint8Array) {
-  const flags = new DataView(record.buffer, record.byteOffset).getUint32(FLAGS, true)
-  const end = record.indexOf(0, NAME)
+  const flags = flagsOf(record)
   const level = record[LEVEL]!
+  // Missions of the campaign count from 0 there
+  const mission = level === NO_MISSION ? 0 : level + (flags & SINGLE ? 0 : 1)
+  const onMap = Boolean(flags & ON_MAP) && !(flags & SINGLE)
   return {
-    name: String.fromCharCode(...record.subarray(NAME, end)),
-    /** Missions of the campaign count from 0 there. 0 here: the star map after a mission. */
-    mission: level === NO_MISSION ? 0 : level + (flags & SINGLE ? 0 : 1),
-    screen: flags & ON_MAP && !(flags & SINGLE) ? STAR_MAP : PLAYING,
+    name: String.fromCharCode(...record.subarray(NAME, record.indexOf(0, NAME))),
+    /** 0: the star map. */
+    mission: onMap ? 0 : mission,
+    screen: onMap ? STAR_MAP : PLAYING,
+    /** The mission whose files loading needs. After a mission the star map needs none: 0. */
+    level: mission,
   }
 }
+
+/** The won missions of a campaign. A single mission belongs to none. */
+export function wonMissions(record: Uint8Array): number[] {
+  if (flagsOf(record) & SINGLE) return []
+  return Array.from({ length: MISSIONS }, (_, i) => i).filter(i => record[RESULT + i * NEXT]! & 1)
+}
+
+/** The campaign record of the game that runs. */
+export const recordOf = ({ rules }: Game) => rules.bytes.slice(RECORD, RECORD + RECORD_SIZE)
 
 /** The game as it is right after `save_game`, with the two files that this has written. */
 export function capture(game: Game, state: Uint8Array, record: Uint8Array): SavedGame {
@@ -135,8 +156,7 @@ export function readSave(content: Uint8Array): SavedGame {
       ([address, length], i) => image[i]!.address === address && image[i]!.content.length === length
     )
   if (version === VERSION && fits) {
-    const { mission } = describe(image[1]!.content)
-    if (mission <= MISSIONS) return saved as SavedGame
+    if (describe(image[1]!.content).level <= MISSIONS) return saved as SavedGame
   }
   throw new Error('This saved game is damaged or too old')
 }

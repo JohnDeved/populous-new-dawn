@@ -204,11 +204,11 @@ export interface Files {
 
 /** What the lists of saved games show. */
 export interface Save {
-  /** 1 to 8 are the player's places, 9 the quick save, 10 the automatic one. */
+  /** 1 to 8 are the player's places, 9 the quick save, 10 and 11 the automatic ones. */
   slot: number
-  /** As the original's lists show it: places 9 and 10 have a fixed one. */
+  /** As the original's lists show it: places 9 to 11 have fixed ones. */
   name: string
-  /** 0 for the star map after a mission. */
+  /** 0 for the star map. */
   mission: number
   /** When it was saved, in milliseconds as in `Date.now()`. */
   date: number
@@ -226,7 +226,8 @@ export interface Saves {
   load(slot: number): boolean
   remove(slot: number): void
   /**
-   * The automatic save. The game does not notice it. `now`: the page may close at any moment.
+   * The automatic save. The game does not notice it. It never takes the place of a campaign that
+   * has come further. `now`: the page may close at any moment.
    */
   auto(now?: boolean): void
   /** A save as a file to keep. */
