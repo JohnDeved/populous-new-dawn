@@ -17,6 +17,10 @@ star-map-tooltip | star-map | point 41 448; frames 30 | Star map, pointer on the
 star-map-menu | star-map | key esc; frames 25; point 320 180; frames 3 | Menu over the star map
 star-map-launch | star-map | click 598 448; frames 28 | Start pressed, the camera flies to the world
 star-map-won | menu | call start_campaign; frames 3; set campaign_record[96] 5; set campaign_record[260] 5; set campaign_record[424] 5; set campaign_record[588] 4; frames 5; key right; frames 400 | Star map, three worlds won, the fourth open
+star-map-comes | menu | call start_campaign; frames 130 | Star map, the camera comes from high above the sun
+star-map-sun | menu | call start_campaign; frames 3; set campaign_record[752] 5; set campaign_record[916] 5; set campaign_record[1080] 4; set campaign_record[1244] 4; set campaign_record[2556] 5; set campaign_record[4032] 4; frames 5; key left; frames 400; point 590 450; frames 3 | Star map, some worlds of all sizes, the camera circles around the sun, pointer on Start
+star-map-load | star-map-menu | click 320 204; frames 5 | Load page over the star map
+star-map-quit | star-map-menu | click 320 264; frames 5 | Question over the star map before leaving
 world-start | | mission 1; set tooltip_delay 2; frames 3 | First picture of mission 1: globe, panel, note about the flight
 globe-morph | world-start | turns 5; key space; frames 2 | The globe has rolled out flat
 globe-lands | globe-morph | frames 14 | The view tilts down to the ground
