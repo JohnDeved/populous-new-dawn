@@ -19,6 +19,7 @@ The program runs its own main loop in the emulator, with a pretend graphics card
     look X Y [ANGLE]      place the camera. `key =` and `key -` change the view
     detail 16             coarse land, as on a slow computer
     goto KIND MODEL [N] [ANGLE] [TRIBE]   place the camera at a thing
+    panel KIND MODEL [N] [TRIBE]          open its info panel
     cast SPELL [R A]      cast a spell at the middle of the picture, or R cells right and A away
     wait KIND MODEL       play until there is such a thing, for example an effect
     built MODEL STAGE     play until an own building is at this stage: 0 to 3, 4 is finished
@@ -90,6 +91,7 @@ ABSENT = (
 DRAW = 0x522570  # draws one picture of a running mission
 PROGRAM_DATA, PAGE = (0x580000, 0xD0D000), 0x1000
 EVENTS, POINTER = 0xD05940, 0xD0597C  # what those threads fill
+INFO_PANEL_DRAWN = 0x504BB6  # behind the call in draw_open_info_panel
 SOFTWARE_DRAWING = 0x5DA078  # drawing into memory instead of Direct3D
 SHIFTS = address('vertex_shift_x'), address('vertex_shift_y')
 TURN = address('game_state') + offset('game_state', 'turn')
@@ -299,6 +301,8 @@ class Picture:
         """Put the camera at a map place (0 to 65535), facing an angle (0 to 2047)."""
         self.o.write(place := self.o.allocate(4), struct.pack('<2H', x, y))
         self.call('request_camera_focus', place, angle, 1)
+        # The game fits the drawn land to a new angle when it turns the camera itself
+        self.bits('render_state_flags', 0x80)
 
     def objects(self, kind, model, tribe=None):
         """Addresses of all objects of a class and model."""
@@ -307,13 +311,20 @@ class Picture:
             if at and (self.o.u8(at + 0x2A), self.o.u8(at + 0x2B)) == wanted and tribe in (None, self.o.u8(at + 0x2F)):
                 yield at
 
-    def goto(self, kind, model, number=1, angle=0, tribe=0):
-        """Look at an own person, building or vehicle, or at anything else, by its model and which one of them.
-        It then stands at 370, 250 of a 640 x 480 picture."""
+    def _thing(self, kind, model, number, tribe):
         found = list(self.objects(kind, model, tribe if kind in ('person', 'building', 'vehicle') else None))
         if len(found) < number:
             raise SystemExit(f'there are only {len(found)} of {kind} {model}')
-        self.look(*struct.unpack('<2H', self.o.read(found[number - 1] + 0x3D, 4)), angle)
+        return found[number - 1]
+
+    def goto(self, kind, model, number=1, angle=0, tribe=0):
+        """Look at an own person, building or vehicle, or at anything else, by its model and which one of them.
+        It then stands at 370, 250 of a 640 x 480 picture."""
+        self.look(*struct.unpack('<2H', self.o.read(self._thing(kind, model, number, tribe) + 0x3D, 4)), angle)
+
+    def panel(self, kind, model, number=1, tribe=0):
+        """Open the info panel of a thing."""
+        self.call('open_held_info_panel', self._thing(kind, model, number, tribe), 1)
 
     def wait(self, kind, model, limit=300):
         """Play turns until there is such an object, for example the effect of a spell."""
@@ -456,6 +467,8 @@ class DrawList:
         watch = {
             FUNCTION['draw_sky']: lambda *_: setattr(self, 'layer', 'world'),
             FUNCTION['step_reward_flights']: lambda *_: setattr(self, 'layer', 'interface'),
+            FUNCTION['draw_info_panel']: lambda *_: setattr(self, 'layer', 'interface'),
+            INFO_PANEL_DRAWN: lambda *_: setattr(self, 'layer', 'world'),
             FUNCTION['render_text_unicode']: self._text, 0x5279C5: self._end,
             FUNCTION['draw_window_frame']: self._window, 0x4A24BC: self._end,
             FUNCTION['init_sprite_quad']: self._sprite, FUNCTION['submit_sprite_quad']: self._sprite_ready,
@@ -619,7 +632,8 @@ class DrawList:
             for detail in ('points', 'colour', 'opacity'):
                 last.pop(detail, None)
         elif not texture and corners == 4 and len(set(x)) == len(set(y)) == 2 and self.layer != 'world':
-            self._add('area', x=box[0], y=box[1], width=box[2] - box[0], height=box[3] - box[1], **look)
+            left, top = self._shifted(*box[:2])
+            self._add('area', x=left, y=top, width=box[2] - box[0], height=box[3] - box[1], **look)
         else:
             self._add('triangles', texture=name, count=corners - 2, box=box, key=key, **look,
                       points=[[tidy(p[k]) for k in 'xyuv'] for p in points])

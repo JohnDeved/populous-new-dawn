@@ -11,7 +11,7 @@ import { MAP } from './ground.ts'
 import { FRAME, FROM_BELOW } from './objects.ts'
 import { Points, STRIDE, Triangles } from './records.ts'
 import type { Stage } from './stage.ts'
-import { bucketOf, cellOf, EYE, REACH, way } from './view.ts'
+import { bucketOf, cellOf, EYE, REACH } from './view.ts'
 
 /** `draw_mode` in the world view. */
 const GLOBE = 2
@@ -35,7 +35,8 @@ const BOXES = 3
 export type Pointable = Pick<
   Stage,
   'game' | 'banks' | 'view' | 'ground' | 'things' | 'records' | 'exact'
->
+> &
+  Partial<Pick<Stage, 'disc'>>
 
 export class Pointer {
   private readonly stage: Pointable
@@ -78,22 +79,21 @@ export class Pointer {
   }
 
   /** Place of a point of the map on the screen, or nothing if it is behind. */
-  project(x: number, y: number, height: number): { x: number; y: number } | undefined {
-    const { game, view } = this.stage
-    if (game.globals.draw_mode !== GLOBE) {
-      return view.locate(x, y, height) ? { x: view.found.x, y: view.found.y } : undefined
+  project(
+    x: number,
+    y: number,
+    height: number,
+    found = { x: 0, y: 0 }
+  ): { x: number; y: number } | undefined {
+    const { game, view, disc } = this.stage
+    if (game.globals.draw_mode === GLOBE) {
+      if (!disc?.shows(x, y)) return undefined
+      ;({ x: found.x, y: found.y } = disc.locate(x, y))
+    } else {
+      if (!view.locate(x, y, height)) return undefined
+      ;({ x: found.x, y: found.y } = view.found)
     }
-    if (!this.moment) return undefined
-    // The other way around than `onGlobe` (0042dae0)
-    const { globe, moment } = this
-    const { screen } = moment
-    const across = way(x - globe.x) / 512
-    const up = way(y - globe.y) / 512
-    const size = (2 * EDGE * RADIUS) / (across * across + up * up + EDGE * EDGE)
-    return {
-      x: (screen.panel + screen.width) / 2 + across * size,
-      y: screen.height / 2 - up * size,
-    }
+    return found
   }
 
   /** The original's `hovered_person` is any person or effect, and `hovered_model` any model. */

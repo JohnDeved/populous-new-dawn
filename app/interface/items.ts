@@ -26,10 +26,11 @@ interface Common {
    */
   flies?: number
   /**
-   * What x and y count from: the pointer, or a point of the map. The items stay there in
-   * every picture, also between two ticks. Missing: the corner of the screen.
+   * What x and y count from: the pointer, the place where the middle button went down, or a
+   * point of the map. The items stay there in every picture, also between two ticks. Missing:
+   * the corner of the screen.
    */
-  at?: 'pointer' | Spot
+  at?: 'pointer' | 'drag' | Spot
   /** With `at`: this box around the text stays on the screen, and the items go with it. */
   keep?: Box
 }
@@ -43,6 +44,8 @@ export interface Spot {
   height: number
   /** The way it has come in the last turn. In between it is shown on this way. */
   way?: { x: number; y: number; height: number }
+  /** Land in front of the point covers what hangs on it. */
+  behindLand?: boolean
 }
 
 export interface Box {

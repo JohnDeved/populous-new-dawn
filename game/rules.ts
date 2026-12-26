@@ -135,6 +135,18 @@ export class Rules {
     }
   }
 
+  /** Room in memory for what a function writes back. It is free again when `work` has ended. */
+  borrow<T>(size: number, work: (at: number) => T): T {
+    const stack = this.exports['__stack_pointer'] as WebAssembly.Global
+    const before = stack.value
+    stack.value = (before - size) & ~15
+    try {
+      return work(stack.value)
+    } finally {
+      stack.value = before
+    }
+  }
+
   private readonly places = new Map<string, number>()
   private readonly homes = new Map<string, number>()
 

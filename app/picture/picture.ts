@@ -177,7 +177,7 @@ export async function createPicture(
       }
       renderer.setScissorTest(false)
     },
-    project: (x, y, height) => pointer?.project(x, y, height),
+    project: (x, y, height, found) => pointer?.project(x, y, height, found),
     pick: (x, y) => pointer?.pick(x, y) ?? { screen: { x, y } },
     heard: { all: 0, sea: 0, low: 0, high: 0, trees: false, shield: false, weak: [] },
     drawModel: (...given) => panelModels?.add(...given),

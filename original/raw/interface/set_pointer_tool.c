@@ -85,7 +85,7 @@ void set_pointer_tool(short param_1,T_tribe *tribe)
       switch(pointer_tool) {
       case 10:
       case 0xc:
-        cVar1 = DAT_00895e98;
+        cVar1 = order_pointer;
         break;
       default:
         cVar1 = '\x0e';
