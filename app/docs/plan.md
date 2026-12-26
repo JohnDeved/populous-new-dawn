@@ -28,7 +28,8 @@ app/
   screen.ts          size of the window, the one scale, place of the world view
   files/             packs, reading game files
   picture/           Three.js: land, models, people, effects, sky, globe, map
-  interface/         React: panel, messages, menus, star map, encyclopaedia
+  interface/         painted: panel, messages, menus, star map, encyclopaedia
+  windows/           React: new windows that the original does not have
   controls/          mouse, keyboard, touch, camera under the player's hands
   sound/             voices, ambience, music
   saves/             saves, options
@@ -44,7 +45,9 @@ tools/               pack.ts (game files), types.ts (types from names.json)
 | `app/parts.ts` | types from `game/`, `react` and `three` |
 | `app/screen.ts`, `app/files/` | `game/`, `parts.ts` |
 | `app/picture/` | `game/`, `parts.ts`, `screen.ts`, `three` |
-| `app/interface/`, `app/developer/` | `game/`, `parts.ts`, `screen.ts`, `react` |
+| `app/interface/` | `game/`, `parts.ts`, `screen.ts` |
+| `app/windows/`, `app/developer/scenes.tsx` | `game/`, `parts.ts`, `screen.ts`, `react` |
+| the rest of `app/developer/` | `game/`, `parts.ts`, `screen.ts` |
 | `app/controls/`, `app/sound/`, `app/saves/`, `app/mods/` | `game/`, `parts.ts`, `screen.ts` |
 | `app/main.tsx` | everything |
 | `judge/*.ts` | `game/`, and the parts it tests |
@@ -66,10 +69,10 @@ tools/               pack.ts (game files), types.ts (types from names.json)
 
 ### What step 0 settled
 
-- **The interface keeps nothing in React that the original keeps in memory:** open tab, held button, page of the encyclopaedia, scrolling. A layout reads only the memory and the screen. So tests can start from any saved moment, saves hold everything, and mods find it.
+- **The interface keeps nothing for itself that the original keeps in memory:** open tab, held button, page of the encyclopaedia, scrolling. A layout reads only the memory and the screen. So tests can start from any saved moment, saves hold everything, and mods find it.
 - **The control panel runs on the original's tables.** `buttons` holds all live buttons with place, state, and the function that draws them. The functions that open panels, press buttons and count their steps (`step_hud`, `press_button`, `open_panel`, `create_button`, `init_hud`, the tabs) decide, so step 8 converts them to C. The events for them go away.
 - `layouts.add(name, layout, { instead: ['draw_tribe_icon'] })`: `instead` names the original's functions, or addresses such as `4a1e90`, exactly as in the lists of `judge/picture.py`. `node judge/lists.ts` compares.
-- Layouts are `.ts` files, only components are `.tsx`, because Node runs the tests without a build.
+- The interface is `.ts` files, only React components are `.tsx`, because Node runs the tests without a build.
 - `pnpm run dev` serves `.tools/game` under `/game/`, the built rules under `/rules/` and the reference scenes under `/reference/`. `?scene=box` shows a saved moment, `&run` lets it go on. `node tools/page.ts` takes a picture of the page.
 
 ## 3. What the documents say differently, and what counts
@@ -82,7 +85,7 @@ tools/               pack.ts (game files), types.ts (types from names.json)
 | Tables for buttons, menus, messages, sound cues, draw types | `interface.md` 15: a script writes them into a TypeScript file | They are part of the memory the game starts with | Read them from memory by name. No copies. A mod can change them there |
 | Who moves the camera? | `controls.md`: all new TypeScript. `game/`: converted C | Both work. One hook on `step_camera_input` lets our own movement in and keeps the rest of the C, such as "a key ends a flight" [T] | Hands (keys, edge, middle mouse, touch): TypeScript, per picture. Flights, following, view changes, globe, opening, result, scripts: C, per tick, blended. See chapter 5 and the owner's question 1 |
 | 40 ticks always? | `interface.md`, `picture.md`: always. `original/docs`: 24 in script flights, 20 while a reward flies, 14 in the demo | The bits are in `game_state.frame_limiters`, and the C sets them. 40 is the start value of `frame_rate_limit` | The clock follows these bits. `frames_last_second` gets the same number. Steps that are counted from it change too: a message box that opens in a script flight takes 4 steps, not 8 |
-| Who gets a click on the panel? | `interface.md` 14 and an earlier version of this page: real, invisible `<button>`s. `parts.ts`: `Interface.press` | Both at once would run a click twice. The original acts on the press, in a fixed order. `PLAN.md` drops accessibility extras | One way only: `controls` listens on the window and asks `Interface.press` first. All interface canvases have `pointer-events: none`. No `<button>` |
+| Who gets a click on the panel? | `interface.md` 14 and an earlier version of this page: real, invisible `<button>`s. `parts.ts`: `Interface.press` | Both at once would run a click twice. The original acts on the press, in a fixed order. `PLAN.md` drops accessibility extras | One way only: `controls` listens on the window and asks `Interface.press` first. The interface is painted into the world's canvas, so nothing lies in between. No `<button>`. Clicks in the new windows of `app/windows/` stay there |
 | Pictures lost when slow | The original loses turns below 12 pictures per second | | We catch up to 0.25 s, then drop the time. The game never sees it |
 | Fall of message tabs, growth of the message box | `interface.md` gives the formulas | `step_messages`, `step_message_box` and `picture()` in `game/` already do it | C moves, the interface reads and blends |
 | Campaign rules | `platform.md`: 40 lines of TypeScript | `unlock_next_levels` and `store_level_in_campaign` are in C | C. `campaign.json` becomes a test |
@@ -209,12 +212,12 @@ interface Picture extends Part {
   /** For the sound: triangles in the near half, and who is in view. */
   readonly heard: { all: number; sea: number; low: number; high: number; trees: boolean; shield: boolean; weak: number[] }
   mapAt?: { x: number; y: number; width: number; height: number }   // units; the panel sets it, chapter 8
-  drawModel(target: HTMLCanvasElement, model: number, angle: number, tribe: number): void
-  drawStars(target: HTMLCanvasElement, ...): void
+  over?: (card: Card, moment: Moment) => void       // the interface draws over the world, in the same picture
 }
 interface Interface extends Part {
   at(x: number, y: number): string | undefined      // name of the element there
   press(x: number, y: number, button: number, down: boolean): boolean   // true: the click is used up
+  over(card: Card, moment: Moment): void            // hands its sheets and flights to the card, from back to front
 }
 interface Controls extends Part {
   actions: Places<Action>                            // named, with keys, run and what a mod adds
@@ -237,14 +240,16 @@ interface Api {
   picture: { sprites; tiles; models; land; lights; effects; passes; shade(place, change): Undo }  // render.md 13
   interface: {
     layout: Places<Layout>                        // change what an element draws
-    add(place: string, component): Undo           // own React component
-    component: Places<Component>                  // replace or wrap a whole element
+  }
+  windows: {                                      // new windows over the game, made with React
+    add(name: string, component): Undo
+    react(): Promise<React and useGame>           // ours. A second React in the page breaks its hooks
   }
   actions: Places<Action>
   sound: Places<Cue>
   own(path: string): Uint8Array                   // a file of the mod
   data: { read(): unknown; write(value): void }   // kept in the save
-  react; three; tsl                               // our own copies. A second React in the page breaks its hooks
+  three; tsl                                      // our own copies
 }
 
 /** The same three words everywhere. */
@@ -412,10 +417,7 @@ As in `picture.md`: land, models and people each in one or two draw calls, one c
 - Splashes and dust: a small C function per tick, called from `game.tick`.
 - `step_animated_tiles` also belongs into `game.tick`. Today nothing calls it.
 - Land tiles: the first painter is TypeScript. It keeps the first step (`base`) per cell, so a footprint only repeats the cheap steps. The whole map takes about 0.9 s at 32 texels in TypeScript [D], so it is painted during loading, near cells first. The C version comes with step 13.
-- **One GPU canvas, and how small pictures leave it.** Three.js can draw into a second canvas (`CanvasTarget`), but only with WebGPU. With WebGL2 that canvas stays empty [T, 0.188.0]. So:
-  - The world canvas covers the whole window. **The map** is drawn into it at its place; the panel above has a round hole there. No copy.
-  - **Models over the interface** (picture pane of the encyclopaedia, building rewards that fly) are drawn into a corner of the world canvas first, copied with `drawImage` into a small 2D canvas in the same task, and then the world is drawn over the corner. This works with both [T].
-  - The star map is a screen of its own and uses the whole canvas.
+- **One canvas for everything.** World, map, interface and what flies are drawn into it in one picture. **The map** is drawn at its place; the panel above has a round hole there. **Models over the interface** (picture pane of the encyclopaedia, rewards that fly) are items of a layout with `flies` and are drawn between the painted parts. Nothing is copied out of the canvas. The star map is a screen of its own and uses the whole canvas.
 
 ### Interface
 
@@ -432,12 +434,14 @@ type Item =
 type Layout<State> = (state: State, screen: Screen) => Item[]
 ```
 
-- `<Element name="messageBox">` is the one React component that draws. It asks the layout, compares the list with the last one, and redraws its small canvas only if something changed.
-- **Crisp at any size, without seams [T in Chrome]:** the canvas is painted at the next whole scale above ours, pixels doubled hard. The browser then shrinks it to the real size. At scale 2.25 it is painted at 3. So frame pieces meet exactly, all strokes have the same width, and a later pack with finer letters has room for them. Tried with the original's message box at 1.5 and 2.25, cut into two canvases: even strokes, no seam. Place and size of a canvas must be whole screen pixels, or its edge turns soft. Safari and Firefox are not tried.
+- `element.ts` keeps the last list of a layout, compares the new one with it, and paints only the part that looks different. The painted parts, called sheets, lie on one texture; each is a rectangle of whole screen pixels, and all of them are one draw over the world. React has no part in it.
+- **Why not a second canvas, or many:** the numbers are at the top of `interface.md` ("How it gets on the screen").
+- **Crisp at any size, without seams:** the shader doubles the pixels of a sheet hard to the next whole scale above ours and blends them to the real size. At scale 2.25 it starts from 3. So frame pieces meet exactly, all strokes have the same width, and no browser decides how it looks.
 - Opacity belongs to the single item, never to a parent element.
-- What stands on the world (info panels, brackets, health bars, order picture) is moved by `transform` in `draw`, not through React.
+- What stands on the world (info panels, brackets, health bars, order picture) moves in every picture. Its sheet stays as it is, only the rectangle moves.
 - Text, frames, glass and line breaks: one file each, straight from `interface.md` 3. `formulas.py` becomes the first test.
 - Menus before a game are painted in 8 bits at 640 x 480 (`interface.md` 8.1) and use the same enlarging.
+- **React** is for new windows that the original does not have (`app/windows/`): over the canvas, loaded with the first one.
 - The mouse pointer is the browser's own cursor with the picture from `point0-0.dat` at our scale. So it never lags. What hangs beside it (order picture, number, "no" sign) is an element. **Limit [from memory, not tried]:** Chrome shows the system arrow instead when a cursor larger than 32 x 32 would reach over the edge of the page. The arrow is 17 x 17, so this starts at scale 1.9, at the right and bottom edge, just where the screen scrolls. There, and in the opened encyclopaedia and the menus with their larger arrows, hide the cursor and draw it as an element.
 - Touch areas may be larger than the pictures. That is a rule in `Interface.press`, not an element.
 

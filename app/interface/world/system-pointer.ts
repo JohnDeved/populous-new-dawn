@@ -1,6 +1,6 @@
 import type { Game } from '../../../game/game.ts'
 import type { Screen } from '../../parts.ts'
-import { around } from '../element.tsx'
+import { around } from '../element.ts'
 import type { Box, Item, PaintedItem } from '../items.ts'
 import { paint } from '../paint.ts'
 
@@ -66,7 +66,7 @@ export class SystemPointer {
     const small = new OffscreenCanvas(width, height)
     const { pixels } = paint(game, this.items, box)
     small.getContext('2d')!.putImageData(new ImageData(pixels, width, height), 0, 0)
-    // As in element.tsx: hard to the next whole size, then soft to the real one
+    // As in element.ts: hard to the next whole size, then soft to the real one
     const enlarged = Math.ceil(scale - 1e-6)
     const large = new OffscreenCanvas(width * enlarged, height * enlarged)
     const context = large.getContext('2d')!

@@ -14,7 +14,7 @@ interface Common {
   /** Left, top, right and bottom end of what may be seen. */
   clip?: [number, number, number, number]
   /**
-   * Items next to each other with the same name get a canvas of their own. It glides from its
+   * Items next to each other with the same name get a sheet of their own. It glides from its
    * place in the last tick to the one in this tick, by whole pixels of the display.
    */
   glide?: string
@@ -35,7 +35,7 @@ interface Common {
   keep?: Box
 }
 
-/** A point of the map. Items next to each other with the same `name` share a canvas and its place. */
+/** A point of the map. Items next to each other with the same `name` share a sheet and its place. */
 export interface Spot {
   /** Stays the same while the point moves. Two points at once need two names. */
   name: string
@@ -253,7 +253,7 @@ export function glass(x: number, y: number, columns: number, rows: number): Item
   return items
 }
 
-/** Items next to each other with the same name lie on one canvas. */
+/** Items next to each other with the same name lie on one sheet. */
 export function* partsOf(items: readonly Item[]): Generator<[key: string, part: Item[]]> {
   const times = new Map<string, number>()
   for (let from = 0, to = 0; from < items.length; from = to) {

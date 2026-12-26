@@ -64,12 +64,14 @@ export class Clocks {
   private watch(target: object, name: string): void {
     const { meter } = this
     const section = meter.section(name)
-    for (const method of ['move', 'tick', 'turn', 'draw']) {
-      const run = Reflect.get(target, method) as ((given: unknown) => unknown) | undefined
+    for (const method of ['move', 'tick', 'turn', 'draw', 'over']) {
+      const run = Reflect.get(target, method) as
+        | ((given: unknown, more: unknown) => unknown)
+        | undefined
       if (!run) continue
-      this.replace(target, method, (given: unknown) => {
+      this.replace(target, method, (given: unknown, more: unknown) => {
         meter.enter(section)
-        const result = run.call(target, given)
+        const result = run.call(target, given, more)
         meter.leave()
         return result
       })

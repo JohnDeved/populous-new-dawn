@@ -244,7 +244,7 @@ Each piece carries the numbers of its object, 96 bytes, written once per tick. T
 - **Blast wobble:** counts pictures in the original. We use ticks: three steps of 25 ms. The rules count them (`draw_land`), the shader pushes the points away. [T] The count goes on only in the original's own window. In the wider part of ours nothing shakes, and what runs on to a frame (Stone Heads, the Eagle) stands in it at once: there nothing would ever stop it.
 - **Debris** (kind 12): one triangle or square each, always in the sorted list. Between two turns it goes on turning, which the original does not do. [T]
 
-Models in the encyclopaedia (`drawModel`) are drawn with the next picture. All their faces go through a sorted list of their own, with the flat projection of drawing.md chapter 6. They are drawn into a corner of the world canvas and copied into a small one for the interface (`plan.md` 8). Three.js can only draw into a second canvas itself with WebGPU, not with WebGL2 [T]. What flies to the control panel goes the same way (`drawOver`), only as large as the window.
+Models in the encyclopaedia (`drawModel`) are drawn with the next picture. All their faces go through a sorted list of their own, with the flat projection of drawing.md chapter 6. They are drawn into a corner of the world canvas and copied into a small one for the interface (`plan.md` 8). Three.js can only draw into a second canvas itself with WebGPU, not with WebGL2 [T]. What flies to the control panel needs no copy: it is drawn over the world in the same picture (`over.ts`).
 
 ## 7. People, effects, shadows
 
@@ -274,7 +274,7 @@ Blend, project, bucket, sort, write. In 190 of 191 reference scenes with a view 
 | Tornado, building smoke | sprites with their own width and height, bias -128 |
 | Swarm | six insects per object |
 | Lightning | strips between points. The light across them is a formula in the shader. Branches: the original's row of random numbers, but new ones per tick, not per picture |
-| Reward pictures and flights | sprites and pieces of models above all; 20 steps per second, blended. The interface makes the list, `drawOver` draws it (`over.ts`) |
+| Reward pictures and flights | sprites and pieces of models above all; 20 steps per second, blended. The interface makes the list, `over.ts` draws it |
 
 ### Marks
 
@@ -398,7 +398,7 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 **This differs from the original on purpose.** Its large modes keep people and huts at the same number of pixels and show far more land; at 1920 x 1080 this leaves black areas at the sides of the land [T, `draw/b80.png`]. Pictures for 1280 x 1024 have their own presets. We take the 640 x 480 record for all sizes, so the game looks and plays as the owner knows it, only sharper. A "see more" slider is simply a smaller S.
 
 - `S` may be any number. Whole and half steps look best for people.
-- The pixel ratio of the display is part of the canvas size. Let the player lower the resolution of the world to 75 or 50 % without touching the interface.
+- The pixel ratio of the display is part of the canvas size. Let the player lower the resolution of the world to 75 or 50 % without touching the interface: the world then goes into a smaller target first, and the interface is drawn over it at full size.
 - Check size and pixel ratio every picture. Moving to another monitor sends no event.
 - A lost card (sleep, driver, too much memory) takes all textures with it, and a lost canvas never works again. Then a new canvas takes the place of the old one, and all layers are built again from the game's memory. Tried twice in a row with both backends: the picture is the same [T]. So nobody may keep the canvas or a texture outside the layers.
 
@@ -524,7 +524,7 @@ F3, `&performance` in the address, or a tap with three fingers shows and hides i
 - **The graph** shows the time from each picture to the next, so a long bar belongs to the work of its own picture. Blue had a tick, orange a turn.
 - **The screen's rhythm** cannot be seen while the game draws, because a slow game keeps an even rhythm of its own. So the display leaves about 17 pictures empty when it is switched on, a quarter of a second at 60 per second, and measures those (`rhythm.ts`). It does so again when the game keeps for some seconds to another rhythm than the screen's, because a phone may have changed its screen to save its battery. It asks once for each such rhythm until the screen really changes, so a slow game that goes to and fro between 30 and 20 is stopped twice at most. These pauses count nowhere. Without an even answer, as in a browser that waits for no screen, it says "not known" and counts no missed pictures.
 - **The rate just now** counts a picture that takes long before it is over.
-- **The processor's time** is the game's own work. What the browser does afterwards, such as putting the interface over the canvas, cannot be measured in the page. It only shows as missed pictures.
+- **The processor's time** is the game's own work. What the browser does afterwards, such as putting other elements of the page over the canvas, cannot be measured in the page. It only shows as missed pictures.
 - **The card's time** comes from Three.js (`GPUTimer`): `timestamp-query` with WebGPU, `EXT_disjoint_timer_query_webgl2` with WebGL 2. Chromium cuts it to 0.1 ms. Some browsers offer neither.
 - **Cut clocks:** Chromium counts in steps of 0.1 ms, others in whole milliseconds. Averages over many pictures are still right, single worst values are not.
 

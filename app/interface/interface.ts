@@ -1,9 +1,7 @@
-import { flushSync } from 'react-dom'
-import { createRoot } from 'react-dom/client'
 import type { Game } from '../../game/game.ts'
 import type { Places } from '../../game/places.ts'
-import type { Files, Interface, Layout, Moment, Picture, Screen } from '../parts.ts'
-import { Element, type Stage, type View } from './element.tsx'
+import type { Files, Interface, Layout, Picture, Screen } from '../parts.ts'
+import { Element, type View } from './element.ts'
 import { allLayouts, fromBackToFront } from './layouts.ts'
 import { placeButtons } from './messages/box.ts'
 import { nameAt, placeInRules } from './messages/messages.ts'
@@ -25,15 +23,13 @@ const ON_GROUND = 0
 export function createInterface(
   game: Game,
   files: Files,
-  root: HTMLElement,
   picture: Picture
 ): Interface & { layouts: Places<Layout> } {
   readPicturesFrom(files.read)
   const layouts = allLayouts(game.complain)
   game.answers.lay_out_message_box = () => placeButtons(game)
-  const page = createRoot(root)
-  const stage: Stage = new Map()
-  let names: string[] = []
+  /** From back to front. */
+  let elements = new Map<string, Element>()
   let pointer: View['pointer']
   let drag: View['drag']
   const system = new SystemPointer()
@@ -57,7 +53,7 @@ export function createInterface(
   }
 
   function forget() {
-    for (const element of stage.values()) element.show([])
+    for (const element of elements.values()) element.show([])
   }
 
   // A reward flies from where it is drawn. If it is not, it begins on the round map
@@ -80,18 +76,12 @@ export function createInterface(
 
   function show(on: Screen) {
     if (forgetOldFiles()) forget()
-    const wanted = layouts.names()
-    if (wanted.length !== names.length || wanted.some((name, i) => name !== names[i])) {
-      names = wanted
-      const elements = fromBackToFront(names).map(name => (
-        <Element key={name} name={name} stage={stage} />
-      ))
-      flushSync(() => page.render(elements))
-    }
-    for (const name of names) {
+    const names = fromBackToFront(layouts.names())
+    elements = new Map(names.map(name => [name, elements.get(name) ?? new Element(name)]))
+    for (const [name, element] of elements) {
       try {
         const items = layouts.get(name)!(game, on)
-        stage.get(name)!.show(items, early)
+        element.show(items, early)
         if (name === 'pointer') system.show(items)
       } catch (error) {
         game.complain(error, name)
@@ -104,7 +94,7 @@ export function createInterface(
   }
 
   const under = (x: number, y: number) =>
-    pointedEntry(game, ({ name }) => stage.get('infoPanels')?.anchor(name), x, y)
+    pointedEntry(game, ({ name }) => elements.get('infoPanels')?.anchor(name), x, y)
 
   const sameScreen = (now: Screen) =>
     screen?.scale === now.scale &&
@@ -113,7 +103,7 @@ export function createInterface(
     screen.panel === now.panel &&
     screen.ratio === now.ratio
 
-  return {
+  const made: Interface & { layouts: Places<Layout> } = {
     layouts,
     mission() {
       // The colours can be others
@@ -124,7 +114,7 @@ export function createInterface(
     },
     turn() {
       early = false
-      for (const element of stage.values()) element.turn()
+      for (const element of elements.values()) element.turn()
     },
     tick({ turn }) {
       early ||= turn
@@ -135,13 +125,13 @@ export function createInterface(
       stepPanels(game)
       if (!game.globals.middle_drag) drag = pointer
     },
-    draw(moment: Moment) {
+    over(card, moment) {
       if (old || !sameScreen(moment.screen)) show(moment.screen)
       ;({ screen } = moment)
-      stage.get('pointer')!.hidden = system.draw(game, screen, pointer)
-      const { project, drawOver } = picture
-      const view: View = { game, screen, moment, project, drawOver, pointer, drag }
-      for (const element of stage.values()) element.draw(view)
+      elements.get('pointer')!.hidden = system.draw(game, screen, pointer)
+      const { project } = picture
+      const view: View = { game, screen, moment, project, pointer, drag }
+      for (const element of elements.values()) element.draw(view, card)
     },
     at: (x, y) =>
       (screen && nameAt(game, screen, x, y)) ??
@@ -153,4 +143,6 @@ export function createInterface(
       return { ...(covered ? {} : under(x, y)), ...placeInRules(game, screen, x, y) }
     },
   }
+  picture.over = (card, moment) => made.over(card, moment)
+  return made
 }

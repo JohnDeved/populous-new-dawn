@@ -119,14 +119,14 @@ async function photograph(browser: Browser, address: string, mustStand: boolean)
     )
     await page.goto(address)
     await page.waitForFunction('globalThis.drawn', undefined, { timeout: 60_000 })
-    const hidden = await page.addStyleTag({ content: '#interface { display: none }' })
+    await page.evaluate('[globalThis.over, picture.over] = [picture.over, undefined]')
     let [last, now] = ['', '']
     for (let i = 0; i < TRIES && (!now || now !== last); i++) {
       last = now
       now = (await page.screenshot()).toString('base64')
     }
     if (mustStand && now !== last) throw new Error('does not stand still')
-    await hidden.evaluate(style => (style as HTMLElement).remove())
+    await page.evaluate('picture.over = over, new Promise(drawn => setTimeout(drawn, 500))')
     return { world: readPng(Buffer.from(now, 'base64')), all: readPng(await page.screenshot()) }
   } finally {
     await page.close()

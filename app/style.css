@@ -7,16 +7,11 @@ body {
   color: #ddd;
 }
 
-canvas,
-#interface {
+body > canvas {
   position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
-}
-
-#interface {
-  pointer-events: none;
 }
 
 #message {
@@ -24,4 +19,16 @@ canvas,
   inset: 40% 0 auto;
   text-align: center;
   background: #000;
+}
+
+/* New windows. Beside them all belongs to the game */
+#windows {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+#windows > * {
+  pointer-events: auto;
+  cursor: default;
 }

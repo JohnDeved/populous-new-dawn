@@ -1,11 +1,16 @@
-/** Lets the interface draw with the graphics card: models in a pane, and what flies over all. */
-import { Color, OrthographicCamera, Scene, type WebGPURenderer } from 'three/webgpu'
-import type { Card, Moment, Picture } from '../parts.ts'
+/** What lies over the world: the painted pictures of the interface, and what flies among them. */
+import {
+  Color,
+  type Object3D,
+  OrthographicCamera,
+  type Scene,
+  type WebGPURenderer,
+} from 'three/webgpu'
+import type { Card, Moment, Picture, Sheet } from '../parts.ts'
 import { EFFECTS } from './banks.ts'
+import { Pile, Store } from './sheets.ts'
 import { Sorted, SortedDrawing } from './sorted.ts'
-import type { Stage } from './stage.ts'
-
-type Draw = Parameters<Picture['drawOver']>[1]
+import { OVER, PASS, type Stage } from './stage.ts'
 
 const camera = new OrthographicCamera()
 const background = new Color()
@@ -28,48 +33,115 @@ export function drawOn(renderer: WebGPURenderer, scene: Scene, target: HTMLCanva
   context.drawImage(domElement, 0, 0, width, height, 0, 0, width, height)
 }
 
+/** Pictures and triangles of the original, for one draw. */
+interface Flight {
+  list: Sorted
+  drawing: SortedDrawing
+}
+
 export class Over implements Card {
   private readonly stage: Stage
-  private readonly list: Sorted
-  private readonly drawing: SortedDrawing
-  private readonly scene = new Scene()
-  private readonly waiting = new Map<HTMLCanvasElement, Draw>()
+  private readonly store: Store
+  /** All sheets of this picture. */
+  private readonly sheets: Sheet[] = []
+  /** Sheets and flights lie over each other in any order, so there can be several of each. */
+  private readonly piles: Pile[] = []
+  private readonly flights: Flight[] = []
+  private usedPiles = 0
+  private usedFlights = 0
+  /** Where the next thing goes, if it is of the same kind. */
+  private pile: Pile | undefined
+  private flight: Flight | undefined
   /** Direct3D 5 had the middle of a pixel on the whole number. */
   private readonly pixel: number
 
   constructor(stage: Stage) {
     this.stage = stage
-    this.list = new Sorted(stage.banks)
-    this.drawing = new SortedDrawing(this.list, stage.banks, stage.exact)
+    this.store = new Store(stage.renderer)
     this.pixel = stage.exact ? 0.5 : 0
-    this.scene.add(this.drawing.mesh)
+    this.piles.push(this.newPile())
   }
 
   mission(): void {
-    this.drawing.mission()
+    // The first is there before it is needed, so that its shader is
+    if (this.flights.length) for (const { drawing } of this.flights) drawing.mission()
+    else this.flights.push(this.newFlight())
   }
 
-  add(target: HTMLCanvasElement, draw: Draw): void {
-    this.waiting.set(target, draw)
+  /** Takes down what `draw` wants to show in this picture. */
+  look(moment: Moment, draw: Picture['over']): void {
+    const { width, height, scale } = moment.screen
+    this.sheets.length = this.usedPiles = this.usedFlights = 0
+    this.pile = this.flight = undefined
+    draw?.(this, moment)
+    this.store.look(width * scale, height * scale, Math.ceil(scale - 1e-6))
+    this.store.load(this.sheets)
+    this.piles.forEach((pile, i) => {
+      if (i < this.usedPiles) pile.show()
+      else pile.mesh.visible = false
+    })
+    this.flights.forEach(({ drawing }, i) => {
+      if (i < this.usedFlights) drawing.show(width, height)
+      else drawing.mesh.visible = false
+    })
   }
 
-  flush(moment: Moment): void {
-    const { renderer } = this.stage
-    const { width, height } = renderer.domElement
-    for (const [target, draw] of this.waiting) {
-      if (target.width !== width || target.height !== height)
-        Object.assign(target, { width, height })
-      this.list.clear()
-      this.list.begin(0, 0, 0)
-      draw(this, moment)
-      this.drawing.show(moment.screen.width, moment.screen.height)
-      drawOn(renderer, this.scene, target)
-    }
-    this.waiting.clear()
+  sheet: Card['sheet'] = (sheet, x, y, width, height, left = 1, right = 1) => {
+    this.sheets.push(sheet)
+    this.pile ??= this.nextPile()
+    this.pile.add(sheet, x, y, width, height, left, right)
+  }
+
+  private nextPile(): Pile {
+    const next = (this.piles[this.usedPiles++] ??= this.newPile())
+    this.flight = undefined
+    this.put(next.mesh)
+    next.clear()
+    return next
+  }
+
+  /** The list for what flies next. */
+  private flying(): Sorted {
+    this.flight ??= this.nextFlight()
+    return this.flight.list
+  }
+
+  private nextFlight(): Flight {
+    const next = (this.flights[this.usedFlights++] ??= this.newFlight())
+    this.pile = undefined
+    this.put(next.drawing.mesh)
+    next.list.clear()
+    next.list.begin(0, 0, 0)
+    return next
+  }
+
+  private newPile(): Pile {
+    const pile = new Pile(this.store)
+    this.add(pile.mesh)
+    return pile
+  }
+
+  private newFlight(): Flight {
+    const { banks, exact } = this.stage
+    const list = new Sorted(banks)
+    const drawing = new SortedDrawing(list, banks, exact)
+    drawing.mission()
+    this.add(drawing.mesh)
+    return { list, drawing }
+  }
+
+  private add(mesh: Object3D): void {
+    mesh.layers.set(OVER)
+    this.stage.scene.add(mesh)
+  }
+
+  /** On top of the others. */
+  private put(mesh: Object3D): void {
+    mesh.renderOrder = PASS.over + 10 + this.usedPiles + this.usedFlights
   }
 
   picture: Card['picture'] = (number, x, y, width, height, opacity = 1, tint = undefined) =>
-    this.list.picture(
+    this.flying().picture(
       EFFECTS,
       number,
       x,
@@ -83,10 +155,21 @@ export class Over implements Card {
     )
 
   turned: Card['turned'] = (number, part, x, y, width, height, angle, opacity = 1) =>
-    this.list.turned(EFFECTS, number, part, x, y, width, height, (angle * Math.PI) / 1024, opacity)
+    this.flying().turned(
+      EFFECTS,
+      number,
+      part,
+      x,
+      y,
+      width,
+      height,
+      (angle * Math.PI) / 1024,
+      opacity
+    )
 
   triangle(corners: ArrayLike<number>, tile: number, light: number, opacity: number): void {
-    const { list, pixel } = this
+    const { pixel } = this
+    const list = this.flying()
     // The tile that is there now: flames move
     const shown = this.stage.banks.shownTiles.image.data as Float32Array
     const entry = list.triangle(shown[tile] ?? tile, light, opacity)

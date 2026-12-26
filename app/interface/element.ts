@@ -1,0 +1,286 @@
+/** One element on the screen: keeps the list of its layout, and paints it when it changes. */
+import type { Game } from '../../game/game.ts'
+import type { Card, Moment, Picture, Screen, Sheet } from '../parts.ts'
+import { Flight } from './flight.ts'
+import { landBefore, type Place } from './horizon.ts'
+import { type Box, type Item, originOf, type PaintedItem, partsOf, type Spot } from './items.ts'
+import { paint } from './paint.ts'
+
+interface Point {
+  x: number
+  y: number
+}
+
+/** What the parts of an element need to know in every picture. */
+export interface View {
+  game: Game
+  screen: Screen
+  moment: Moment
+  project: Picture['project']
+  /** Missing while it is outside of the page. */
+  pointer: Point | undefined
+  /** Where the pointer was when the middle button went down. */
+  drag: Point | undefined
+}
+
+/** Painting or Flight. */
+interface Part {
+  /** Of the point of the map that it hangs on, and where that stands now. */
+  readonly name?: string | undefined
+  anchor?: Point | undefined
+  show(items: readonly Item[], early: boolean): void
+  turn?(): void
+  draw(view: View, card: Card): void
+}
+
+/** The parts of an element: one for what stands still, one for each that moves. */
+export class Element {
+  /** Somebody else shows it. */
+  hidden = false
+  private readonly name: string
+  private parts = new Map<string, Part>()
+
+  constructor(name: string) {
+    this.name = name
+  }
+
+  /** Take over a new list, once per tick. `early`: it shows a turn before its time. */
+  show(items: readonly Item[], early = false): void {
+    const parts = new Map<string, Part>()
+    for (const [key, list] of partsOf(items)) {
+      const flies = list[0]!.flies !== undefined
+      const part = this.parts.get(key) ?? (flies ? new Flight() : new Painting(this.name))
+      part.show(list, early)
+      parts.set(key, part)
+    }
+    this.parts = parts
+  }
+
+  /** Where a point of the map with this name stands now, if something hangs on it. */
+  anchor(name: string): Point | undefined {
+    for (const part of this.parts.values()) if (part.name === name) return part.anchor
+    return undefined
+  }
+
+  /** The shown time has reached the last turn, see game/clock.ts. */
+  turn(): void {
+    for (const part of this.parts.values()) part.turn?.()
+  }
+
+  /** Put everything in its place, once per picture. */
+  draw(view: View, card: Card): void {
+    if (this.hidden) return
+    for (const part of this.parts.values()) part.draw(view, card)
+  }
+}
+
+/** Units of a cell. */
+const CELL = 512
+/** From 0 to 1. */
+const share = (value: number) => Math.min(Math.max(value, 0), 1)
+
+const NO_WAY = { x: 0, y: 0, height: 0 }
+
+/** Where a point was one turn ago, as far as we know: on the same way. */
+function turnBefore(spot: Spot | undefined): Spot | undefined {
+  if (!spot?.way) return spot
+  const { x, y, height, way } = spot
+  return { ...spot, x: x - way.x, y: y - way.y, height: height - way.height }
+}
+
+/** Some items on one sheet. */
+class Painting implements Part, Sheet {
+  /** Around the items. */
+  box: Box = { x: 0, y: 0, width: 0, height: 0 }
+  changed: Box | undefined
+  /** The place on the screen that the items count from. */
+  anchor: Point | undefined
+  private readonly element: string
+  private items: readonly PaintedItem[] = []
+  private game!: Game
+  /** What the card has seen last. */
+  private seen: { items: readonly PaintedItem[]; box: Box } | undefined
+  /** Where it was in the last tick. */
+  private from?: Box
+  /** The point of the map where it stands at the end of the shown turn. */
+  private spot?: Spot | undefined
+
+  constructor(element: string) {
+    this.element = element
+  }
+
+  /** Of the point of the map that the items count from. */
+  get name(): string | undefined {
+    const { at } = this.items[0]!
+    return typeof at === 'object' ? at.name : undefined
+  }
+
+  show(items: readonly PaintedItem[], early: boolean): void {
+    const box = around(items)
+    this.items = items
+    this.from = this.from ? this.box : box
+    this.box = box
+    if (this.spot) return
+    this.turn()
+    if (early) this.spot = turnBefore(this.spot)
+  }
+
+  turn(): void {
+    const { at } = this.items[0]!
+    this.spot = typeof at === 'object' ? at : undefined
+  }
+
+  paint(part: Box): Uint8ClampedArray<ArrayBuffer> {
+    try {
+      return paint(this.game, this.items, part).pixels
+    } catch (error) {
+      this.game.complain(error, this.element)
+      return new Uint8ClampedArray(4 * part.width * part.height)
+    }
+  }
+
+  draw(view: View, card: Card): void {
+    const { screen, moment, project, pointer, drag } = view
+    const { scale } = screen
+    const { items, box, spot, from, seen } = this
+    const { glide, at } = items[0]!
+    let anchor = at === 'pointer' ? pointer : at === 'drag' ? drag : undefined
+    let [left, right] = [1, 1]
+    if (spot) {
+      const { x, y, height, way = NO_WAY } = spot
+      const back = moment.turnPart - 1
+      const place = { x: x + way.x * back, y: y + way.y * back, height: height + way.height * back }
+      anchor = project(place.x, place.y, place.height)
+      if (anchor && spot.behindLand) [left, right] = this.beforeLand(view, place, anchor)
+    }
+    anchor &&= originOf(items[0]!, anchor, screen)
+    this.anchor = anchor
+    if (at && !anchor) return
+    let { x, y } = box
+    if (glide && from) {
+      // Its middle moves evenly, also while it grows
+      const back = 1 - moment.tickPart
+      x += (from.x - x + (from.width - box.width) / 2) * back
+      y += (from.y - y + (from.height - box.height) / 2) * back
+    }
+    if (anchor) {
+      x += anchor.x
+      y += anchor.y
+    }
+    this.game = view.game
+    if (seen?.items !== items) {
+      const fits = seen?.box.width === box.width && seen.box.height === box.height
+      this.changed = fits ? difference(seen.items, seen.box, items, box) : box
+      this.seen = { items, box }
+    }
+    // Whole pixels of the display, or the edges would turn soft
+    const [atX, atY] = [Math.round(x * scale), Math.round(y * scale)]
+    // Neighbours that stand still meet at the same pixel. What moves keeps its size
+    const still = !glide && !at
+    const width = Math.round((still ? x + box.width : box.width) * scale) - (still ? atX : 0)
+    const height = Math.round((still ? y + box.height : box.height) * scale) - (still ? atY : 0)
+    card.sheet(this, atX, atY, width, height, left, right)
+  }
+
+  /** How much of its height is before land, at the left and at the right. */
+  private beforeLand(view: View, place: Place, anchor: Point): [left: number, right: number] {
+    const { box } = this
+    const { camera } = view.moment
+    if (camera.globe) return [1, 1]
+    const { x, y, height } = place
+    const angle = (camera.angle * Math.PI) / 1024
+    const beside = view.project(x + CELL * Math.cos(angle), y - CELL * Math.sin(angle), height)
+    const unit = beside && CELL / (beside.x - anchor.x)
+    if (!unit) return [1, 1]
+    const top = anchor.y + box.y
+    const seen = (aside: number) =>
+      share((landBefore(view, place, aside * unit) - top) / box.height)
+    return [seen(box.x), seen(box.x + box.width)]
+  }
+}
+
+type Edges = [left: number, top: number, right: number, bottom: number]
+
+function edgesOf(item: PaintedItem): Edges {
+  if (item.kind === 'triangles') {
+    const [x, y] = [item.points.map(point => point[0]!), item.points.map(point => point[1]!)]
+    return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)].map(Math.ceil) as Edges
+  }
+  const { x, y, width, height, clip = [-Infinity, -Infinity, Infinity, Infinity] } = item
+  const [left, top] = [Math.max(x, clip[0]), Math.max(y, clip[1])]
+  return [
+    left,
+    top,
+    Math.max(left, Math.min(x + width, clip[2])),
+    Math.max(top, Math.min(y + height, clip[3])),
+  ]
+}
+
+/** The box around some items, in whole units. */
+export function around(items: readonly PaintedItem[]): Box {
+  const all: Edges = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const item of items) {
+    const [left, top, right, bottom] = edgesOf(item)
+    all[0] = Math.min(all[0], left)
+    all[1] = Math.min(all[1], top)
+    all[2] = Math.max(all[2], right)
+    all[3] = Math.max(all[3], bottom)
+  }
+  const [x, y] = [Math.floor(all[0]), Math.floor(all[1])]
+  const [width, height] = [Math.ceil(all[2]) - x, Math.ceil(all[3]) - y]
+  if (!Number.isFinite(x + y + width + height)) throw new Error('An item without a place')
+  return { x, y, width, height }
+}
+
+/** The part of the new list that looks different, if any. The whole list may have moved. */
+export function difference(
+  before: readonly PaintedItem[],
+  { x, y }: Box,
+  now: readonly PaintedItem[],
+  box: Box
+): Box | undefined {
+  const moved = x !== box.x || y !== box.y
+  if (before.length !== now.length) return box
+  const changed: PaintedItem[] = []
+  for (let i = 0; i < now.length; i++) {
+    if (sameItem(before[i]!, now[i]!, box.x - x, box.y - y)) continue
+    if (moved) return box
+    const both = [before[i]!, now[i]!]
+    // A gold bar moves on behind the blue one, and nobody sees it
+    const hidden = now.some((top, k) => k > i && hides(top, both) && hides(before[k]!, both))
+    if (!hidden) changed.push(...both)
+  }
+  return changed.length ? around(changed) : undefined
+}
+
+function hides(top: PaintedItem, items: PaintedItem[]): boolean {
+  if (top.kind !== 'area' || top.opacity || top.clip) return false
+  const all = around([top, ...items])
+  return all.width === top.width && all.height === top.height
+}
+
+function sameItem(a: PaintedItem, b: PaintedItem, right: number, down: number): boolean {
+  const [one, two] = [
+    a as unknown as Record<string, unknown>,
+    b as unknown as Record<string, unknown>,
+  ]
+  for (const key in one) {
+    // Says where the sheet stands, not what is on it
+    if (key === 'at') continue
+    const shift = key === 'x' ? right : key === 'y' ? down : 0
+    if (shift ? (one[key] as number) + shift !== two[key] : !same(one[key], two[key])) return false
+  }
+  for (const key in two) if (!(key in one)) return false
+  // Lists of places inside have moved as well
+  return !(right || down) || !('points' in a || a.clip)
+}
+
+/** Numbers, texts, and lists and records of them. */
+function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false
+  for (const key in a)
+    if (!same((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]))
+      return false
+  return Object.keys(a).length === Object.keys(b).length
+}
