@@ -69,7 +69,7 @@ LEFT_OUT = set("""cosmetic_random frames_last_second tribe_ptr spell_shots_moved
     DAT_00897681 DAT_0089768d DAT_00897691 DAT_00897695
     DAT_0089bba7 DAT_0089bbaf DAT_0089bbb3 DAT_0089bbb7 DAT_0089bbbb message_box_places
     sprite_enlargement tooltip_scroll tooltip_scroll_wait help_page help_contents help_clicked
-    help_contents_changed help_scroll_end""".split())
+    help_contents_changed help_scroll_end DAT_006513e0""".split())
 # Of these records only the fields with a name are read again. The rest is for the drawing
 NAMED_ONLY = """info_panels arrival_light reward_light arrival_picture reward_sparkles building_reward_flight
     spell_reward_flight""".split()
