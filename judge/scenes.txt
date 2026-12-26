@@ -249,6 +249,7 @@ globe-tower | build-tower-done | key enter; frames 60 | World view of an own Tow
 globe-enemies | three-enemies | key enter; frames 60 | World view with three enemies: icons and people near the edge
 globe-crowd | m25 | key enter; frames 60 | World view and round map with a large army
 globe-icons | m24 | look 0x2300 0xc100 777; frames 3; key enter; frames 60 | World view with many buildings near the edge: shrunk icons
+globe-panel | world-view | panel building 5 1; frames 6 | World view with an info panel over a temple
 sky-flash | m10 | set last_defeated_tribe 1; set sky_flash_counter 19; frames 1 | The sky flashes red: a tribe is defeated
 spell-volcano-early | m10 | cast 16 1 1; wait effect 15; turns 30; frames 3 | The land begins to rise for a Volcano
 spell-erode-early | m10 | cast 10 2 0; wait effect 23; turns 12; frames 3 | Erode begins

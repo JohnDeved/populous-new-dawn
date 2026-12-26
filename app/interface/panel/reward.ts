@@ -4,6 +4,7 @@
  */
 import type { Game } from '../../../game/game.ts'
 import type { Layout, Screen } from '../../parts.ts'
+import { landEnd } from '../horizon.ts'
 import { GLASS, HFX, sprite, type SpriteItem } from '../items.ts'
 import { coveredPart, pictureOf } from '../pictures.ts'
 import { modelOf } from './model.ts'
@@ -30,19 +31,18 @@ export function inOriginal(screen: Screen, x: number, y: number) {
   return { x: Math.round(place), y: Math.round(y - shift(screen, place).y) }
 }
 
-/** Place of the last corners of the drawn land in `corners`, and units of the map in a cell. */
-const [FAR_EDGE, CELL] = [10, 512]
+/** Units of the map in a cell. */
+const CELL = 512
 /** The short way around the world. */
 const way = (distance: number) => (distance << 16) >> 16
 
 /** Whether the original draws what is so far ahead, also if the land in front hides it. */
 export function isDrawn(game: Game, x: number, y: number): boolean {
-  const { player, rules } = game
-  const { corners } = game.view('vconfig_struct', rules.address('current_view'))
+  const { player } = game
   const angle = (player.camera_angle * Math.PI) / 1024
   const right = way(x - player.camera_x) * Math.sin(angle)
   const down = way(y - player.camera_y) * Math.cos(angle)
-  return right + down < rules.data.getInt16(corners + FAR_EDGE, true) * CELL
+  return right + down < landEnd(game) * CELL
 }
 
 /** Number of the colour of what is tinted with a row of the table AL (00516270). */
