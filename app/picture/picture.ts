@@ -71,10 +71,12 @@ export async function createPicture(
   let built = false
   /** All shaders are there. */
   let prepared = false
+  /** The card is gone, or the edges are to look different. */
+  let stale = false
 
   async function build() {
     built = wanted
-    prepared = false
+    prepared = stale = false
     const renderer = new WebGPURenderer({
       canvas,
       antialias: built,
@@ -119,6 +121,7 @@ export async function createPicture(
 
   /** The card took everything away, for example after sleep. A lost canvas never comes back. */
   async function rebuild() {
+    if (!stale) return
     // It may refuse, being gone already
     void stage?.renderer.dispose().catch(() => {})
     stage = undefined
@@ -129,30 +132,38 @@ export async function createPicture(
     if (running) await mission()
   }
 
-  /** One after the other. */
-  let renewed = Promise.resolve()
-  function renew() {
-    renewed = renewed.then(rebuild).catch((error: unknown) => game.complain(error, 'picture'))
+  /** Rebuilding and bringing in a mission wait for each other. */
+  let work = Promise.resolve()
+  function next(step: () => Promise<void>): Promise<void> {
+    const done = work.then(step)
+    work = done.catch(() => {})
+    return done
   }
 
-  async function mission(): Promise<void> {
-    running = true
+  function renew() {
+    stale = true
+    next(rebuild).catch((error: unknown) => game.complain(error, 'picture'))
+  }
+
+  async function mission() {
     if (!stage) return
-    // Browsers also change it when the player zooms, so not in the middle of a mission
-    wanted = isSmooth()
-    if (built !== wanted) return rebuild()
     const { colours, ground } = stage
-    colours.mission()
-    ground.mission()
-    await Promise.all(layers.map(layer => layer.mission?.()))
-    if (!prepared) await prepare(stage)
-    prepared = true
+    try {
+      colours.mission()
+      ground.mission()
+      await Promise.all(layers.map(layer => layer.mission?.()))
+      if (!prepared) await prepare(stage)
+      prepared = true
+    } catch (error) {
+      // If the card went meanwhile, the next step does it again
+      if (!stale) throw error
+    }
   }
 
   /** Builds the shaders. Else the first picture that needs one would wait for it. */
   async function prepare({ renderer, scene }: Stage) {
-    camera.layers.enableAll()
     for (const one of [scene, over!.scene, panelModels!.scene]) {
+      camera.layers.enableAll()
       for (const mesh of one.children) mesh.visible = true
       await renderer.compileAsync(one, camera)
     }
@@ -177,8 +188,13 @@ export async function createPicture(
   const picture: Picture = {
     async mission() {
       footprints.mission()
-      await renewed
-      await mission()
+      running = true
+      // Browsers also change it when the player zooms, so not in the middle of a mission
+      wanted = isSmooth()
+      stale ||= !stage || built !== wanted
+      await next(() => (stale ? rebuild() : mission()))
+      // The card may have gone meanwhile
+      await work
     },
     tick: tick => layers.forEach(layer => layer.tick?.(tick)),
     turn() {
@@ -195,7 +211,7 @@ export async function createPicture(
       renew()
     },
     draw(moment) {
-      if (!stage) return
+      if (!stage || stale) return
       const { renderer, view, ground, scene } = stage
       fit(renderer, moment.screen)
       clear(stage)

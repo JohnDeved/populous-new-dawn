@@ -397,7 +397,7 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 - `S` may be any number. Whole and half steps look best for people.
 - The pixel ratio of the display is part of the canvas size. Let the player lower the resolution of the world to 75 or 50 % without touching the interface.
 - Check size and pixel ratio every picture. Moving to another monitor sends no event.
-- A lost card (sleep, driver, too much memory) takes all textures with it, and a lost canvas never works again. Then a new canvas takes the place of the old one, and all layers are built again from the game's memory. Tried twice in a row with both backends: the picture is the same [T]. So nobody may keep the canvas or a texture outside the layers.
+- A lost card (sleep, driver, too much memory) takes all textures with it, and a lost canvas never works again. Then a new canvas takes the place of the old one, and all layers are built again from the game's memory. `node judge/lost.ts` takes the card away and changes the smoothing at seven moments while missions load and run, on both backends [T]. So nobody may keep the canvas or a texture outside the layers.
 
 ## 11. Where we do not match exactly
 
@@ -600,7 +600,7 @@ Chromium needs `--enable-features=Vulkan --use-vulkan=swiftshader --use-webgpu-a
 
 **Scenes needed,** about 30: each view preset at two angles; a change of view half way; globe closed, half open, open; each landscape bank once; coast and fog (missions 9, 18); construction stages 0 to 3 and damage; each spell at three moments; tornado, swamp, shield, Bloodlust, ghost, flying people; boats and balloons; hover, plan, marks; a crowd of 200; stone heads and Angel.
 
-**Without the original:** wide windows show no sky below land (paint it magenta and count: none at 1920 x 1080 and 3440 x 1440 in missions 1 and 10, in views 0, 2, 3 and 4 at two angles each [T]); 40, 60, 144 and uneven pictures give the same places for the same time; 1,000 pictures make no garbage worth mentioning; a mission loaded ten times keeps its memory.
+**Without the original:** wide windows show no sky below land (paint it magenta and count: none at 1920 x 1080 and 3440 x 1440 in missions 1 and 10, in views 0, 2, 3 and 4 at two angles each [T]); 40, 60, 144 and uneven pictures give the same places for the same time; in mission 10 a picture leaves about 45 KB of garbage and a tick about 50 KB; a mission loaded ten times keeps its memory.
 
 The pictures of the original are game art. Whether they may lie in the repository goes with the owner's decision on the original files (`platform.md`). Until then the comparison runs where the game is installed, and `pnpm run check` stays without it.
 
