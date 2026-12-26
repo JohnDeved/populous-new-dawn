@@ -18,6 +18,7 @@ from original import OBJECT_SIZE
 from picture import KEYS
 
 LEFT = 5  # interface_state_3
+SKY = 'sky_0_filename_template'  # with the place of its picture in memory
 # What a script does when its mission is decided. Then the line, the camera, the numbers, and the next screen
 WINS, LOSES = (f'set game_state.tribes[0].flags {flag:#x}' for flag in (0x40000, 0x20000))
 SPACE = 'press space; frames 2; release space'
@@ -90,10 +91,13 @@ class Sequence(player.Pair):
         self.o.write(self.scratch, bytes(record))
         self.call('start_reward_flight', self.scratch)
 
+    @property
+    def left(self): return self.o.u8(address('interface_state_3')) == LEFT
+
     def until_left(self):
         """The rules ask for another screen. It is among the data that must agree."""
         for _ in range(20):
-            if self.o.u8(address('interface_state_3')) == LEFT:
+            if self.left:
                 return
             self.frames(1)
         self.bad.append('the mission goes on')
@@ -102,6 +106,9 @@ class Sequence(player.Pair):
         for _ in range(count):
             other = self.tick(self.keys, self.calls)
             self.keys, self.calls = [], []
+            if self.left:  # the original still shows this picture, with the view and the sky of the next mission
+                other = [line for line in other if not line.startswith(SKY)]
+                self.lists.found = []
             if other:
                 self.bad.append(f'picture {self.ticks}: the rules differ: {other[:3]}')
             if self.lists.found:

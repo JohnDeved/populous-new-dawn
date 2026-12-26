@@ -1,4 +1,5 @@
 #include "credits.h"
+#include "../windows/plain_input.h"
 
 enum { SET_UP = 1, RUNS = 3, LEAVES = 4, ASKED_TO_LEAVE = 5 };  // interface_state_3
 enum { MENUS = 7 };  // interface_state
@@ -11,6 +12,7 @@ static int pressed(int button) { return keys_down[button] && !keys_up[button]; }
 /* One picture of the credits: they move up by the time, for one step faster after Space */
 void draw_credits(void)
 {
+  read_plain_input();  // the original's main loop does it
   if (interface_state_3 == SET_UP) {
     load_landscape_palette();
     find_basic_colors(pal0_mem, &global_palette_indexes);
