@@ -204,6 +204,17 @@ test('automatic saves do not cost a campaign that has come further', { skip }, a
   assert(won(game)[0])
 })
 
+test('a new campaign and a single mission keep their automatic saves apart', { skip }, async () => {
+  const { game, saves, start } = await begin()
+  start()
+  saves.auto()
+  game.start(1, 'single')
+  game.turn()
+  saves.auto()
+  saves.auto()
+  assert.deepEqual(slots(saves), [10, 11])
+})
+
 test('a game goes on after it was saved over the encyclopaedia', { skip }, async () => {
   const { game, saves, settled, start } = await begin()
   start()

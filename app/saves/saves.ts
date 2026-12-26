@@ -167,7 +167,7 @@ export function createSaves(needs: Needs): Saves {
       const before = record ? wonMissions(record) : []
       const goesOn = record !== undefined && isSameGame(record, now)
       return { slot, goesOn, won: before, date: places.get(slot)?.date ?? 0 }
-    }).toSorted((a, b) => a.won.length - b.won.length || a.date - b.date || b.slot - a.slot)
+    }).toSorted((a, b) => a.won.length - b.won.length || a.date - b.date || a.slot - b.slot)
     const from = all.findLast(
       place => place.goesOn && place.won.every(mission => won.includes(mission))
     )

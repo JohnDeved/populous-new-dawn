@@ -16,7 +16,6 @@ export interface Player {
 /** The drone of the menus. A mission has one of the others. */
 const MENU_DRONE = 1
 const [DRONES, SETS] = [4, 10]
-/** `interface_state`: a mission runs, menus. The star map is silent. */
 /** `interface_state_3`: this screen ends, and the next one may be set up already. */
 export const LEAVING = [4, 5]
 /** `draw_mode`: the world view. */
