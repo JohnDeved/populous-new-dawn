@@ -51,6 +51,9 @@ function bankOf(name: string): Bank {
 /** A file of the interface by its name without folder and ending, such as `hfx0-0`. */
 export const contentOf = (name: string): Uint8Array | undefined => bankOf(name).content
 
+/** Counts how often files were replaced. What is made from them may be old then, see `kept`. */
+export let edition = 0
+
 /**
  * Forgets files that a mod has replaced since the last call. True: there were some, and what
  * is painted may be old.
@@ -60,6 +63,7 @@ export function forgetOldFiles(): boolean {
   for (const [name, { content }] of banks) {
     if (find(name) !== content) some = banks.delete(name)
   }
+  if (some) edition++
   return some
 }
 

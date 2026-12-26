@@ -436,14 +436,27 @@ export class Game {
 
   /** A text of the language file by its number. */
   text(number: number): string {
-    const { data } = this.rules
-    let at = data.getUint32(this.rules.address('texts') + 4 * number, true)
-    let text = ''
-    for (let code; at && (code = data.getUint16(at, true)); at += 2) {
-      text += String.fromCharCode(code)
-    }
-    return text
+    return this.words(this.rules.data.getUint32(this.rules.address('texts') + 4 * number, true))
   }
+
+  /** The text at an address, 16 bits for each letter. The same string again while it stays the same. */
+  words(address: number): string {
+    if (!address) return ''
+    const { data } = this.rules
+    const before = this.known.get(address) ?? ''
+    let length = 0
+    let same = true
+    for (let code; (code = data.getUint16(address + 2 * length, true)); length++)
+      same &&= code === before.charCodeAt(length)
+    if (same && length === before.length) return before
+    let words = ''
+    for (let i = 0; i < length; i++)
+      words += String.fromCharCode(data.getUint16(address + 2 * i, true))
+    this.known.set(address, words)
+    return words
+  }
+  /** What `words` has read last, by address. */
+  private readonly known = new Map<number, string>()
 
   sizeOf(record: RecordName): number {
     return this.rules.description.records[record]!.size

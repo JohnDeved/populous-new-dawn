@@ -5,9 +5,8 @@ import type { Moment, Picture, Screen } from '../parts.ts'
 import { Flight } from './flight.ts'
 import {
   type Box,
-  isOnePart,
   type Item,
-  keyOf,
+  nameOf,
   originOf,
   type PaintedItem,
   partsOf,
@@ -69,6 +68,9 @@ interface Canvas {
 export class Drawn {
   private readonly place: HTMLElement
   private readonly sheets = new Map<string, Canvas>()
+  /** If there is only one, and the name of its items. */
+  private only: Canvas | undefined
+  private name = ''
 
   constructor(place: HTMLElement) {
     this.place = place
@@ -76,11 +78,9 @@ export class Drawn {
 
   /** Take over a new list, once per tick. `early`: it shows a turn before its time. */
   show(items: readonly Item[], early = false): void {
-    // As a rule all stay on the canvas that they had
-    if (this.sheets.size === 1 && items.length && isOnePart(items)) {
-      const [key, sheet] = this.sheets.entries().next().value!
-      if (key === keyOf(items[0]!)) return sheet.show(items, early)
-    }
+    // As a rule there is still nothing, or all stay on the canvas that they had
+    if (!items.length && !this.sheets.size) return
+    if (this.only && this.isOnly(items)) return this.only.show(items, early)
     const parts = new Map(partsOf(items))
     for (const [key, sheet] of this.sheets) {
       if (parts.has(key)) continue
@@ -98,6 +98,15 @@ export class Drawn {
       if (there !== sheet.canvas) this.place.insertBefore(sheet.canvas, there ?? null)
       sheet.show(part, early)
     }
+    this.only = undefined
+    if (parts.size !== 1) return
+    this.name = nameOf(items[0]!)
+    ;[this.only] = this.sheets.values()
+  }
+
+  private isOnly(items: readonly Item[]): boolean {
+    for (const item of items) if (nameOf(item) !== this.name) return false
+    return items.length > 0
   }
 
   /** Somebody else shows it. */
@@ -294,7 +303,10 @@ class Sheet implements Canvas {
 
 /** The box around some items. */
 export function around(items: readonly PaintedItem[]): Box {
-  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity]
+  let left = Infinity
+  let top = Infinity
+  let right = -Infinity
+  let bottom = -Infinity
   for (const item of items) {
     if (item.kind === 'triangles') {
       for (const { 0: x, 1: y } of item.points) {
@@ -306,7 +318,8 @@ export function around(items: readonly PaintedItem[]): Box {
       continue
     }
     const { x, y, width, height, clip = NO_CLIP } = item
-    const [from, above] = [Math.max(x, clip[0]!), Math.max(y, clip[1]!)]
+    const from = Math.max(x, clip[0]!)
+    const above = Math.max(y, clip[1]!)
     left = Math.min(left, from)
     top = Math.min(top, above)
     right = Math.max(right, from, Math.min(x + width, clip[2]!))
@@ -347,6 +360,7 @@ function hides(top: PaintedItem, items: PaintedItem[]): boolean {
 }
 
 function sameItem(a: PaintedItem, b: PaintedItem, right: number, down: number): boolean {
+  if (a === b) return !(right || down)
   const one = a as unknown as Record<string, unknown>
   const two = b as unknown as Record<string, unknown>
   for (const key in one) {
