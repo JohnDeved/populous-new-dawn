@@ -68,6 +68,8 @@ export interface Flow {
    * 1 it is set up first, a mission too: then only the state of the level has to stand in memory.
    */
   change(setUp: () => void | Promise<void>): Promise<void>
+  /** The start of the program, if it has not been yet. For a `setUp` that needs one. */
+  boot(): Promise<void>
   /** The game stands still until this is over, for example a film. */
   wait(until: Promise<unknown>): void
   /** After a change that has failed, for example without a network: the same once more. */
@@ -275,6 +277,7 @@ export function createFlow(needs: Needs): Flow {
     play,
     restart,
     change,
+    boot,
     wait(until) {
       waits++
       const done = () => void waits--

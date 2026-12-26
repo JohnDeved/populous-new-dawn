@@ -195,14 +195,16 @@ def play(pair, pictures, chance):
             pair.pointer = 590, 450
         elif what < .07:
             pair.tick()
-            keys = [(button, 1), (button, 0)][:chance.randrange(1, 3)]
+            if pair.o.u8(address('interface_state_3')) != LEFT:
+                keys = [(button, 1), (button, 0)][:chance.randrange(1, 3)]
         elif what < .085:
             keys = [(chance.choice((left, right)), 1)]
         elif what < .09:
             keys = [(enter, 1)]
         elif what < .11:
             keys = [(esc, 1)]
-        pair.tick(keys)
+        if pair.o.u8(address('interface_state_3')) != LEFT:
+            pair.tick(keys)
         if pair.o.u8(address('interface_state_3')) == LEFT:
             pair.come_back(chance.random() < .67)
 

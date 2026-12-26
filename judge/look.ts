@@ -206,7 +206,15 @@ async function lookAtSpace(scene: string) {
   const file = `${values.from}/${scene}`
   const theirs = readPng(readFileSync(`${file}.png`))
   const { draws, pointer } = JSON.parse(readFileSync(`${file}.json`, 'utf8')) as {
-    draws: { kind: string; x: number; y: number; radius: number; width: number; height: number }[]
+    draws: {
+      by: string
+      x: number
+      y: number
+      radius: number
+      width: number
+      height: number
+      opacity?: number
+    }[]
     pointer: { x: number; y: number } | null
   }
   // The original draws the sun first
@@ -215,9 +223,11 @@ async function lookAtSpace(scene: string) {
     Math.round
   ) as Box
   const without = [sun]
-  // Near orbits stick out of the glass behind a list. Ours lies over all
-  for (const { kind, x: left, y: top, width, height } of draws)
-    if (kind === 'area') without.push([left, top, left + width, top + height] satisfies Box)
+  // Near orbits stick out of the glass behind a list. Ours lies over all. The page has no pointer
+  // on the panel, so no tooltip
+  for (const { by, x: left, y: top, width, height, opacity } of draws)
+    if (opacity !== undefined || by === 'draw_star_map_tooltip')
+      without.push([left, top, left + width, top + height] satisfies Box)
   if (pointer)
     without.push([pointer.x, pointer.y, pointer.x + POINTER, pointer.y + POINTER] satisfies Box)
   for (const backend of backends) {

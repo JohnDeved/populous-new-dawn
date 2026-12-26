@@ -123,7 +123,8 @@ async function start() {
     files,
     folder,
     store: openStore(),
-    change: setUp => flow.change(setUp),
+    // With ?missions a save can be the first thing
+    change: setUp => flow.change(async () => (await flow.boot(), setUp())),
     ready: () => flow.ready,
   })
   if (!scene && !test) parts.push(saveByItself(game, saves))

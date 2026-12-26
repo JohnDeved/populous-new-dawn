@@ -177,7 +177,9 @@ const beside =
 
 /** What the pointer is on, for the rules. */
 export function menuUnder(game: Game, screen: Screen, x: number, y: number): Partial<Pointed> {
-  if (game.globals.slider_held) return {}
+  const { slider_held, menu_flags } = game.globals
+  // While the cursor keys choose, the original looks for nothing under the pointer
+  if (slider_held || !(menu_flags & MOUSE_MODE)) return {}
   const { left, top } = corner(screen)
   const parts = partsOf(game, game.globals.menu, frontFont)
   return under(parts, Math.floor(x) - left, Math.floor(y) - top)

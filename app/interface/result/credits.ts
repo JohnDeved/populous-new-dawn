@@ -5,7 +5,6 @@ import { HEIGHT, WIDTH } from '../../screen.ts'
 import { lineHeight, MENU, PLAIN, widthOf, wrap } from '../fonts.ts'
 import { area, type Item, text } from '../items.ts'
 import { colour } from '../looks.ts'
-import { wordsAt } from '../messages/words.ts'
 
 /** `interface_state_3` while it runs. */
 const RUNS = 3
@@ -36,7 +35,7 @@ function eachLine(
       y += ABOVE_HEADING
       lines(MENU, game.text(heading))
     }
-    if (name) lines(PLAIN, wordsAt(game, name))
+    if (name) lines(PLAIN, game.words(name))
     at = next
   }
 }

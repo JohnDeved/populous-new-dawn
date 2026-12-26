@@ -6,7 +6,6 @@ import { lineHeight, widthOf } from '../fonts.ts'
 import { area, type Item, sprite, text } from '../items.ts'
 import { frontFont } from '../menus/menus.ts'
 import { partsOf, under } from '../menus/rows.ts'
-import { wordsAt } from '../messages/words.ts'
 
 /** Bits of `star_map_flags`: the camera closes in, and a menu is open. */
 const [CLOSING_IN, MENU_OPEN] = [4, 0x100]
@@ -41,7 +40,7 @@ function title(game: Game): string {
   const body = globals.star_map_bodies + globals.star_map_body * game.sizeOf('star_map_body')
   return rules.borrow(TITLE_SIZE, at => {
     rules.call('level_title', at, game.view('star_map_body', body).level, 1)
-    return wordsAt(game, at)
+    return game.words(at)
   })
 }
 
@@ -51,8 +50,10 @@ const panel: Layout = (game, screen) => {
   if (isMenuOpen(game)) return []
   const { x, y } = starMapCorner(screen)
   const stone = sprite(0, x + 1, y + 419, { file: PANEL })
-  // It hides space also where its picture is empty
-  const items: Item[] = [area('#000000', stone), stone]
+  // It hides space also where its picture is empty, in ten pieces of 64 units
+  const { x: left, y: top } = stone
+  const behind = { x: left, y: top, width: 640, height: Math.ceil(screen.height) - top }
+  const items: Item[] = [area('#000000', behind), stone]
   const record = rules.address('campaign_record') + FIRST_RECORD
   game
     .list('star_map_buttons', 'star_map_button', globals.star_map_button_count)

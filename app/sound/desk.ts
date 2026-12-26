@@ -42,11 +42,7 @@ export class Desk {
     events.on('update_fight_sounds', fight => voices.fight(fight))
     events.on('stop_all_sounds', fade => voices.stopAll(fade !== 0))
     events.on('stop_sounds_at_once', () => voices.silence())
-    events.on('turn_sound_on', () => {
-      voices.stopAll(true)
-      // The rules switch it off while they save
-      game.globals.sound_on = 1
-    })
+    events.on('turn_sound_on', () => voices.stopAll(true))
     events.on('pause_sounds', () => output.pause())
     events.on('resume_sounds', () => output.resume())
     // The original does it here, before it draws (004a4960)

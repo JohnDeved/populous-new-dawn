@@ -3,7 +3,6 @@ import type { Game } from '../../../game/game.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { lineHeight, PLAIN, widthOf } from '../fonts.ts'
 import { type Item, text } from '../items.ts'
-import { wordsAt } from './words.ts'
 
 /** `level_flags_1`: the input is locked, the statistics are open. */
 const [LOCKED, STATISTICS_OPEN] = [0x10000000, 0x20]
@@ -44,8 +43,8 @@ export const status: Layout = (game, screen) => {
   const shown = game.view('status_line', status_flags & NOTE ? status_line : pause_line)
   if (shown.kind & NOT_FROM_PLAYERS && shown.tribe !== NOBODY) return []
   if (shown.kind & BLINKS && blink(game, EVERY_TWO)) return []
-  const from = shown.tribe === NOBODY ? '' : `[${wordsAt(game, NAMES + 32 * shown.tribe)}]`
-  return line(from + wordsAt(game, shown.text), EDGE)
+  const from = shown.tribe === NOBODY ? '' : `[${game.words(NAMES + 32 * shown.tribe)}]`
+  return line(from + game.words(shown.text), EDGE)
 }
 
 /** Bit of `game_flags` */
