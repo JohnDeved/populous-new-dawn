@@ -162,7 +162,9 @@ const isEdge = (item: Plain) =>
   item.kind === 'triangles' && item.points && Math.abs(areaOf(item.points)) < EDGE
 /** Where the original has a point of the map, in whole units. */
 function projected(game: Game, screen: Screen, { x, y, height }: Spot) {
-  const camera = new CameraMan(game).at(1, 1)
+  // It only looks. With its hooks it would lead the camera of the game that is compared
+  const mod = { value: () => ({ hook() {} }) }
+  const camera = new CameraMan(Object.create(game, { mod }) as Game).at(1, 1)
   if (camera.globe) {
     const disc = new Disc(true)
     disc.look({ dt: 0, tickPart: 1, turnPart: 1, camera, screen }, flatCell(game))
