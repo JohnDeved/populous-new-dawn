@@ -44,7 +44,7 @@ export class Recorder {
     this.game = game
     this.land = land
     const { rules } = game
-    const { point, key, mouse, pressButton, order, action, pressBoxButton, tick, restore } = game
+    const { point, key, mouse, pressButton, order, action, tick, restore } = game
     const { call } = rules
     game.point = pointed => this.note(['point', pointed], () => point.call(game, pointed))
     game.key = (code, down) =>
@@ -55,7 +55,6 @@ export class Recorder {
     // These become calls of the rules, wherever they are made
     game.order = (...given) => this.reading(() => order.apply(game, given))
     game.action = (...given) => this.reading(() => action.apply(game, given))
-    game.pressBoxButton = place => this.reading(() => pressBoxButton.call(game, place))
     rules.call = (name, ...given) =>
       this.reads && !this.busy
         ? this.note(['call', name, ...given], () => call.call(rules, name, ...given))
@@ -83,6 +82,10 @@ export class Recorder {
       'init_level_from_campaign',
     ] as const)
       mod.hook(name, { before: () => this.stop() })
+    // From pressBoxButton. A click there with the mouse is written down already
+    mod.hook('click_message_box', {
+      before: ({ args }) => this.note(['call', 'click_message_box', ...args], () => {}),
+    })
     const before = { x: 0, y: 0, angle: 0 }
     mod.hook('step_camera_input', {
       before() {

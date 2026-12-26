@@ -115,7 +115,7 @@ export class Game {
         this.controls.now?.()
       },
       operator_new: size => this.rules.allocate(size!),
-      // No pixels here: button n is at (n, 0), see pressBoxButton
+      // No texts here: button n is at (n, 0). The interface lays out the real box
       lay_out_message_box: () => {
         const places = this.rules.address('message_box_places')
         for (let i = 0; i < 12; i++)
@@ -314,9 +314,12 @@ export class Game {
     this.input.pressButton(id)
   }
 
-  /** Press a button of the open message box, 0 for the first. `message_box_buttons` counts them. */
+  /**
+   * Press a button of the open message box in the next tick, 0 for the first. `message_box_buttons`
+   * counts them.
+   */
   pressBoxButton(place: number): void {
-    this.rules.guarded(() => this.rules.call('click_message_box', place, 0))
+    this.input.pressBoxButton(place)
   }
 
   /**
