@@ -6,6 +6,8 @@ export interface PackIndex {
   /** The packs that a mission needs besides `core`, and those with its sounds. */
   missions: Record<number, string[]>
   sounds: Record<number, string[]>
+  /** The files of each film, to be read one after the other. */
+  films: Record<string, string[]>
 }
 
 /**

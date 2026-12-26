@@ -13,6 +13,7 @@ const index: PackIndex = {
   },
   missions: { 5: ['core', 'land c'] },
   sounds: { 5: ['core'] },
+  films: {},
 }
 const folder: Record<string, Uint8Array<ArrayBuffer>> = {
   'index.json': bytes(JSON.stringify(index)),
