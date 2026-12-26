@@ -33,17 +33,25 @@ interface End {
   ends: readonly [number, number]
   /** The screen afterwards. */
   screen: number
+  /** The film before it. */
+  film?: string
 }
 const ENDS: Record<string, End> = {
   victory: { mission: 1, how: 'single', ends: WON, screen: MENUS },
   defeat: { mission: 2, how: 'single', ends: LOST, screen: MENUS },
-  'defeat in the campaign': { mission: 1, how: 'campaign', ends: LOST, screen: STAR_MAP },
+  'defeat in the campaign': {
+    mission: 1,
+    how: 'campaign',
+    ends: LOST,
+    screen: STAR_MAP,
+    film: 'FMV\\pop3mask.tgq',
+  },
 }
 
 const browser = await openBrowser()
 let bad = 0
 for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(ENDS)) {
-  const { mission, how, ends, screen } = ENDS[name]!
+  const { mission, how, ends, screen, film } = ENDS[name]!
   const page = await browser.newPage({ viewport: { width: 640, height: 480 } })
   const problems: string[] = []
   page.on('pageerror', error => problems.push(error.message))
@@ -82,7 +90,13 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys
       if (waits) await page.keyboard.press(waits)
       await page.waitForTimeout(250)
     }
-    await page.evaluate(([flag]) => void (game.player.flags |= flag), ends)
+    await page.evaluate(([flag]) => {
+      game.events.on('play_video', at => {
+        const text = game.rules.bytes.subarray(at)
+        Reflect.set(globalThis, 'film', String.fromCharCode(...text.subarray(0, text.indexOf(0))))
+      })
+      game.player.flags |= flag
+    }, ends)
     await page.waitForFunction(bit => game.globals.session_flags & bit, ends[1], wait)
     await page.waitForFunction(() => !game.globals.input_lock_owners, undefined, wait)
     await page.waitForTimeout(500)
@@ -93,7 +107,11 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys
     await picture('statistics')
     await page.keyboard.press('Space')
     await page.waitForFunction(was => game.globals.interface_state !== was, MISSION, wait)
-    await page.waitForTimeout(4000)
+    await page.waitForTimeout(1000)
+    const asked = await page.evaluate(() => Reflect.get(globalThis, 'film') as string | undefined)
+    if (asked !== film) problems.push(`film ${asked} in place of ${film}`)
+    if (film) await page.keyboard.press('Space')
+    await page.waitForTimeout(3000)
     await picture('next')
     const now = await page.evaluate(() => {
       const { interface_state, campaign_record } = game.globals
