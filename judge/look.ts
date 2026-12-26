@@ -35,7 +35,10 @@ const LIMITS = {
   land: { mean: 2, far: 0.005 },
   edge: { mean: 3, far: 0.01 },
   sky: { mean: 2, far: 0.005 },
+  map: { mean: 1, far: 0.005 },
 }
+/** Rows of the round map in the control panel, down to its buttons. */
+const MAP_ROWS = 84
 /** Share of the land that may be off between WebGPU and WebGL2. */
 const BACKENDS = 0.001
 /** Pictures to take until two are equal. Only `exact` has to stand still: else the clouds move. */
@@ -60,16 +63,23 @@ interface Score {
 }
 
 /** Difference of two pictures in the rows from `top` to `bottom`, right of the control panel. */
-function score(ours: Pixels, theirs: Pixels, top: number, bottom: number): Score {
+function score(
+  ours: Pixels,
+  theirs: Pixels,
+  top: number,
+  bottom: number,
+  left = PANEL,
+  right = WIDTH
+): Score {
   let [sum, far] = [0, 0]
   for (let y = top; y < bottom; y++) {
-    for (let x = PANEL; x < WIDTH; x++) {
+    for (let x = left; x < right; x++) {
       const off = worst(ours, theirs, (y * WIDTH + x) * 3)
       sum += off
       if (off > 32) far++
     }
   }
-  const all = Math.max((bottom - top) * (WIDTH - PANEL), 1)
+  const all = Math.max((bottom - top) * (right - left), 1)
   return { mean: sum / all, far: far / all }
 }
 
@@ -98,8 +108,8 @@ function sideBySide(ours: Pixels, theirs: Pixels): Pixels {
   return out
 }
 
-/** Opens a scene and takes its picture as soon as it stands still. */
-async function photograph(browser: Browser, address: string, mustStand: boolean): Promise<Pixels> {
+/** Opens a scene and takes its picture as soon as it stands still, without and with the interface. */
+async function photograph(browser: Browser, address: string, mustStand: boolean) {
   const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } })
   page.on('pageerror', error => console.log(`  ${address}: ${error.message}`))
   try {
@@ -108,14 +118,15 @@ async function photograph(browser: Browser, address: string, mustStand: boolean)
     )
     await page.goto(address)
     await page.waitForFunction('globalThis.drawn', undefined, { timeout: 60_000 })
-    await page.addStyleTag({ content: '#interface { display: none }' })
+    const hidden = await page.addStyleTag({ content: '#interface { display: none }' })
     let [last, now] = ['', '']
     for (let i = 0; i < TRIES && (!now || now !== last); i++) {
       last = now
       now = (await page.screenshot()).toString('base64')
     }
     if (mustStand && now !== last) throw new Error('does not stand still')
-    return readPng(Buffer.from(now, 'base64'))
+    await hidden.evaluate(style => (style as HTMLElement).remove())
+    return { world: readPng(Buffer.from(now, 'base64')), all: readPng(await page.screenshot()) }
   } finally {
     await page.close()
   }
@@ -128,10 +139,18 @@ const VIEW = 0x88f004
 function readScene(scene: string) {
   const file = `${values.from}/${scene}`
   const theirs = readPng(readFileSync(`${file}.world.png`))
+  const whole = readPng(readFileSync(`${file}.png`))
   const game = new Game(program)
   game.restore(readImage(gunzipSync(readFileSync(`${file}.memory`))).image)
   const nearGround = game.globals.draw_mode === 0
-  return { theirs, horizon: nearGround ? game.view('vconfig_struct', VIEW).horizon_row : 0 }
+  const { speed_x, speed_y } = game.view('tex_struct_1', game.rules.address('globe_tex_struct'))
+  /** Then the original's round map is one picture behind, and cannot be compared. */
+  const turns = !nearGround && (game.globals.globe_recentre_left || speed_x || speed_y)
+  return {
+    theirs,
+    whole: turns ? undefined : whole,
+    horizon: nearGround ? game.view('vconfig_struct', VIEW).horizon_row : 0,
+  }
 }
 
 const scenes = scenesIn(values.from, '.world.png', positionals)
@@ -157,7 +176,7 @@ for (const scene of scenes) {
     report(true, `${scene}: ${(error as Error).message}`)
     continue
   }
-  const { theirs, horizon } = original
+  const { theirs, whole, horizon } = original
   if (theirs.width !== WIDTH) {
     skipped.push(scene)
     continue
@@ -176,17 +195,19 @@ for (const scene of scenes) {
       ].join('.')
       const address = `${root}?scene=${scene}&${look}${backend === 'webgl' ? '&webgl' : ''}`
       try {
-        const ours = await photograph(browser, address, exact)
+        const { world: ours, all } = await photograph(browser, address, exact)
         pictures.push(ours)
         compared++
         writeFileSync(`${OUT}/${name}.png`, writePng(sideBySide(ours, theirs)))
         let wrong = false
-        const parts = Object.entries(areas).map(([area, [top, bottom]]) => {
-          const { mean, far } = score(ours, theirs, top, bottom)
-          const limit = LIMITS[area as keyof typeof LIMITS]
-          wrong ||= exact && (mean > limit.mean || far > limit.far)
+        const judged = (area: keyof typeof LIMITS, { mean, far }: Score) => {
+          wrong ||= exact && (mean > LIMITS[area].mean || far > LIMITS[area].far)
           return `${area} ${mean.toFixed(2)} (${(far * 100).toFixed(2)} %)`
-        })
+        }
+        const parts = Object.entries(areas).map(([area, [top, bottom]]) =>
+          judged(area as keyof typeof areas, score(ours, theirs, top, bottom))
+        )
+        if (whole) parts.push(judged('map', score(all, whole, 0, MAP_ROWS, 0, PANEL)))
         report(wrong, `${name}: ${parts.join(', ')}`)
       } catch (error) {
         report(true, `${name}: ${(error as Error).message}`)

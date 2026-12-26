@@ -239,4 +239,4 @@ export class View {
 
 const wrap = (place: number) => place - 65536 * Math.floor(place / 65536)
 /** The short way around the world. */
-const way = (distance: number) => wrap(distance + 32768) - 32768
+export const way = (distance: number) => distance - 65536 * Math.floor(distance / 65536 + 0.5)

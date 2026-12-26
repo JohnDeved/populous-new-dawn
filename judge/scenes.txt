@@ -218,3 +218,16 @@ tutorial | tutorial-box | key enter; frames 12; key enter; frames 60; point 600 
 mark-tab | m10 | set highlighted_button 39; frames 5 | Glowing mark of the tutorial round the tab Buildings
 mark-spell | m10 | set highlighted_button 14; frames 9 | Glowing mark of the tutorial round a spell button
 mark-hut | hud-buildings | set highlighted_button 2; frames 9 | Glowing mark of the tutorial round the hut button
+globe-opens | world-view | key enter; frames 3 | The globe opens to the ground
+globe-fog | fog | key enter; frames 60 | World view of a mission with fog of war
+globe-fight | fight | key enter; frames 60 | World view with a fight
+globe-swarm | m10 | key enter; frames 60; cast 5 0 0; wait effect 21; turns 5; frames 3 | World view with a Swarm
+globe-fire | m10 | key enter; frames 60; cast 8 0 0; wait effect 22; turns 60; frames 3 | World view under a Firestorm
+globe-angel | m10 | key enter; frames 60; cast 13 1 -1; wait effect 72; turns 40; frames 3 | World view with an Angel of Death
+globe-hidden | m10 | cast 6 0 0; wait effect 13; turns 10; key enter; frames 60 | World view with people under Invisibility
+globe-crew | build-crew | key enter; frames 60 | World view with a building plan
+globe-range | world-view | point 45 455; frames 4 | World view, pointer on a spell: its range
+globe-tower | build-tower-done | key enter; frames 60 | World view of an own Tower
+globe-enemies | three-enemies | key enter; frames 60 | World view with three enemies: icons and people near the edge
+globe-crowd | m25 | key enter; frames 60 | World view and round map with a large army
+globe-icons | m24 | look 0x2300 0xc100 777; frames 3; key enter; frames 60 | World view with many buildings near the edge: shrunk icons

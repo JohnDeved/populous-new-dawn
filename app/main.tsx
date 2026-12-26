@@ -15,6 +15,8 @@ import { createPicture } from './picture/picture.ts'
 import { screenOf } from './screen.ts'
 import { createSound } from './sound/sound.ts'
 
+/** `draw_mode`: the world view. */
+const GLOBE = 2
 /** What the screens besides a mission need, by `interface_state`: menus, star map, credits. */
 const SCREENS: Record<number, string[]> = { 7: ['menu'], 10: ['menu', 'star map'], 12: ['menu'] }
 
@@ -141,6 +143,8 @@ async function start() {
     const { image, milliseconds } = await loadScene(name)
     game.restore(image)
     game.milliseconds = milliseconds
+    // The original takes the globe's next step while it draws, and then shows it
+    if (game.read('draw_mode') === GLOBE) game.rules.call('draw_globe')
     const packs = SCREENS[game.read('interface_state')] ?? [`mission ${game.read('level_number')}`]
     await files.load('core', ...packs)
     await enter()

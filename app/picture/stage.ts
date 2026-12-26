@@ -1,8 +1,9 @@
 import type { Scene, WebGPURenderer } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
-import type { Files } from '../parts.ts'
+import type { Files, Picture } from '../parts.ts'
 import type { Banks } from './banks.ts'
 import type { Colours } from './colours.ts'
+import type { Disc } from './disc.ts'
 import type { Ground } from './ground.ts'
 import type { Things } from './objects.ts'
 import type { Sorted } from './sorted.ts'
@@ -21,6 +22,10 @@ export interface Stage {
    */
   exact: boolean
   view: View
+  /** The same for the world view. */
+  disc: Disc
+  /** Place of the round map, see `Picture`. */
+  mapAt: NonNullable<Picture['mapAt']>
   colours: Colours
   ground: Ground
   /** Pictures, models and tiles of the original. */
@@ -30,6 +35,14 @@ export interface Stage {
   /** Everything half transparent. Each layer adds to it in `draw`. */
   sorted: Sorted
 }
+
+/**
+ * The world is drawn from two sides. Meshes for the world view need `layers.set(ON_GLOBE)`, others
+ * are only on the ground.
+ */
+export const ON_GLOBE = 1
+/** The round map, the only thing behind the control panel. */
+export const ON_PANEL = 2
 
 /** Order of the meshes. All share one depth buffer, see `paint` in view.ts. */
 export const PASS = {

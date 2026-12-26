@@ -10,6 +10,7 @@ import type { Game } from '../../game/game.ts'
 import type { Files, Part, Picture, Screen } from '../parts.ts'
 import { Banks } from './banks.ts'
 import { Colours } from './colours.ts'
+import { Disc } from './disc.ts'
 import { globe } from './globe.ts'
 import { Ground } from './ground.ts'
 import { land } from './land.ts'
@@ -22,7 +23,7 @@ import { sky } from './sky.ts'
 import { sorted, Sorted } from './sorted.ts'
 import { spells } from './spells.ts'
 import { sprites } from './sprites.ts'
-import type { Stage } from './stage.ts'
+import { ON_GLOBE, ON_PANEL, type Stage } from './stage.ts'
 import { View } from './view.ts'
 
 /**
@@ -30,6 +31,12 @@ import { View } from './view.ts'
  * `objects` and `sorted` each can add to the sorted list.
  */
 const LAYERS = [objects, sky, land, sprites, models, shadows, spells, overlays, sorted, globe, map]
+
+/** These also draw in the world view, all others only on the ground. */
+const EVERYWHERE: readonly unknown[] = [objects, sky, globe, map]
+
+/** The round map stands here in the original. */
+const MAP_AT = { x: 0, y: 0, width: 100, height: 96 }
 
 /** Everything drawn with Three.js. */
 export async function createPicture(
@@ -64,6 +71,8 @@ export async function createPicture(
       scene: new Scene(),
       exact,
       view: new View(exact),
+      disc: new Disc(exact),
+      mapAt: MAP_AT,
       colours,
       ground: new Ground(game, files),
       banks,
@@ -113,7 +122,7 @@ export async function createPicture(
   }
 
   await build()
-  return {
+  const picture: Picture = {
     mission,
     tick: tick => layers.forEach(layer => layer.tick?.(tick)),
     turn() {
@@ -125,15 +134,27 @@ export async function createPicture(
       const { renderer, view, ground, scene } = stage
       fit(renderer, moment.screen)
       clear(stage)
+      stage.mapAt = picture.mapAt ?? MAP_AT
       view.look(moment, exact ? matrixOf(game) : undefined)
       ground.part.value = moment.turnPart
       panelModels?.flush()
-      for (const layer of layers) layer.draw?.(moment)
-      // The control panel hides what is behind it
+      const onGlobe = moment.camera.globe > 0
+      layers.forEach((layer, i) => {
+        if (!onGlobe || EVERYWHERE.includes(LAYERS[i])) layer.draw?.(moment)
+      })
+      // The control panel hides the world behind it. Only its round map is drawn there
       const left = Math.floor(moment.screen.panel * moment.screen.scale)
       renderer.setScissor(left, 0, canvas.width - left, canvas.height)
       renderer.setScissorTest(left > 0)
+      camera.layers.set(onGlobe ? ON_GLOBE : 0)
       renderer.render(scene, camera)
+      if (left) {
+        renderer.setScissor(0, 0, left, canvas.height)
+        renderer.autoClear = false
+        camera.layers.set(ON_PANEL)
+        renderer.render(scene, camera)
+        renderer.autoClear = true
+      }
       renderer.setScissorTest(false)
     },
     project(x, y, height) {
@@ -144,6 +165,7 @@ export async function createPicture(
     heard: { all: 0, sea: 0, low: 0, high: 0, trees: false, shield: false, weak: [] },
     drawModel: (...given) => panelModels?.add(...given),
   }
+  return picture
 }
 
 /** The camera's rotation starts the record of the tribe. */

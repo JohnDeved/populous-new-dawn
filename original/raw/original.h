@@ -7860,6 +7860,8 @@ void site_waiting_point(T_building_plan *param_1,T_position *param_2);
 void smoke_socket_offset(uint obj_index,int param_2,uint param_3,short *param_4);
 void clear_placement_preview(void);
 void step_sinking_building(T_building *param_1);
+uint can_show_unit_icon(T_person *object, T_cell *cell);
+uint shows_on_minimap(T_person *person);
 int tower_view_radius(T_building *building);
 void show_damaged_building(T_building *building);
 void scan_order_area(T_person *object);
