@@ -70,7 +70,7 @@ LEFT_OUT = set("""cosmetic_random frames_last_second tribe_ptr spell_shots_moved
     DAT_00897681 DAT_0089768d DAT_00897691 DAT_00897695
     DAT_0089bba7 DAT_0089bbaf DAT_0089bbb3 DAT_0089bbb7 DAT_0089bbbb message_box_places
     sprite_enlargement tooltip_scroll tooltip_scroll_wait help_page help_contents help_clicked
-    help_contents_changed help_scroll_end""".split())
+    help_contents_changed help_scroll_end DAT_006513e0""".split())
 # Of these records only the fields with a name are read again. The rest is for the drawing
 NAMED_ONLY = """info_panels arrival_light reward_light arrival_picture reward_sparkles building_reward_flight
     spell_reward_flight""".split()
@@ -147,7 +147,7 @@ class Browser:
             for start, end in (DATA, (host.HEAP, o.heap_next)):
                 parts.append(dict(address=start, file=f'{folder}/{start:x}'))
                 Path(parts[-1]['file']).write_bytes(o.read(start, end - start))
-            self.node = subprocess.Popen(['node', Path(__file__).with_name('input.ts')],
+            self.node = subprocess.Popen(['node', *self.command],
                                          stdin=subprocess.PIPE, stdout=subprocess.PIPE)
             self.tick(dict(parts=parts, data=DATA, page=self.page, **more))
 
@@ -163,6 +163,8 @@ class Browser:
         self.node.stdin.flush()
         length, = struct.unpack('<I', self.node.stdout.read(4))
         return self.node.stdout.read(length)
+
+    command = Path(__file__).with_name('input.ts'),
 
 
 class Pair:
@@ -214,24 +216,28 @@ class Pair:
 
     def get(self, name): return self.o.u32(address(name))
 
+    def point_at(self, point):
+        """Tell the original what is under the pointer, as `Input.point` in game/input.ts does. The page may
+        give fractions."""
+        o, ground, entry = self.o, point.get('ground'), point.get('entry')
+        o.write(POINTER, struct.pack('<2i', *(int(point['screen'][axis]) for axis in 'xy')))
+        flags = address('render_state_flags')
+        o.set_u32(flags, o.u32(flags) & ~GROUND | (GROUND if ground else 0))
+        if ground:
+            o.set_u8(address('pointer_cell_x'), int(ground['x']) >> 8)
+            o.set_u8(address('pointer_cell_y'), int(ground['y']) >> 8)
+        o.set_u16(address('hovered_person'), point.get('person', 0))
+        o.set_u16(address('hovered_model'), point.get('thing', 0))
+        o.set_u8(address('entry_pointed'), bool(entry))
+        o.set_u16(address('entry_object'), entry['object'] if entry else 0)
+        o.set_u16(address('entry_number'), entry['number'] if entry else 0)
+        o.set_u16(address('pointed_status'), point.get('explains', 0))
+
     def tick(self, keys=(), calls=()):
         """One tick in both. `keys` are pairs of a scan code and 1 for a press, 0 for a release."""
         o, picture = self.o, self.picture
         x, y = self.pointer
-        o.write(POINTER, struct.pack('<2i', x, y))
-        ground = self.under.get('ground')
-        flags = address('render_state_flags')
-        o.set_u32(flags, o.u32(flags) & ~GROUND | (GROUND if ground else 0))
-        if ground:
-            o.set_u8(address('pointer_cell_x'), ground['x'] >> 8)
-            o.set_u8(address('pointer_cell_y'), ground['y'] >> 8)
-        entry = self.under.get('entry')
-        o.set_u16(address('hovered_person'), self.under.get('person', 0))
-        o.set_u16(address('hovered_model'), self.under.get('thing', 0))
-        o.set_u8(address('entry_pointed'), bool(entry))
-        o.set_u16(address('entry_object'), entry['object'] if entry else 0)
-        o.set_u16(address('entry_number'), entry['number'] if entry else 0)
-        o.set_u16(address('pointed_status'), self.under.get('explains', 0))
+        self.point_at(dict(screen=dict(x=x, y=y), **self.under))
         o.call(FUNCTION['resolve_pointer_target'])
         for code, down in keys:
             self.picture.event(code, down)
@@ -244,9 +250,8 @@ class Pair:
             calls=calls, keys=keys, point=dict(screen=dict(x=x, y=y), **self.under, **self.row()))
         button = struct.unpack('<h', o.read(address('window_button'), 2))[0]
         message['point']['button'] = button
-        renewed = self.renewed()
-        if renewed:
-            message['point']['panel'] = renewed[0]
+        message['point']['stays'] = self.renewed()
+        message['point']['panel'] = o.u8(address('info_panel_pointed')) == 2
         link = self.link()
         if link:
             message['point']['link'] = link
