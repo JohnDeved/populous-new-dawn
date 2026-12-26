@@ -22,7 +22,7 @@ type Ink = (item: PaintedItem) => Dot
 export function paint(game: Game, all: readonly Item[], box: Box): Painting {
   const items = all.filter(item => item.kind !== 'model')
   const pixels = new Uint8ClampedArray(4 * box.width * box.height)
-  const wall = items.find(item => item.kind === 'sprite' && WALLS.has(item.file)) as SpriteItem
+  const wall = items.find(isWall)
   if (wall) paintMenu(pixels, items, box, wall)
   else draw(items, box, colours(game, pixels))
   return { box, pixels }
@@ -87,6 +87,8 @@ const WALLS = new Map([
   ['febackg0', '0'],
   ['febackg1', '1'],
 ])
+export const isWall = (item: Item): item is SpriteItem =>
+  item.kind === 'sprite' && WALLS.has(item.file)
 /** Shadows and glass never touch it, in the original too. Counted from the top of the wall. */
 const LAST_LINE = 479
 /** Menu with pictures of its own. */

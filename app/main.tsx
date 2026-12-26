@@ -167,7 +167,8 @@ async function start() {
   requestAnimationFrame(loop)
   if (scene) await show(scene)
   else if (first) await play(first)
-  else await flow.title(address.has('levels'))
+  // With the row of missions the first click there starts something
+  else if (!address.has('missions')) await flow.title(address.has('levels'))
 }
 
 if (address.has('viewer')) showScenes()
