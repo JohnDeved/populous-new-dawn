@@ -105,7 +105,7 @@ async function start() {
   if (address.has('state')) parts.push(createState(game))
   if (address.has('numbers')) parts.push(createNumbers())
 
-  if (address.has('record') && !scene) parts.push(createRecorder(game))
+  if (address.has('record') && !scene) parts.push(createRecorder(game, controls))
   const watch = createPerformance(game, { picture, interface: interfaces, controls, sound })
   parts.push(watch)
   if (test) test.begin(watch)

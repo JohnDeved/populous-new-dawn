@@ -16,6 +16,9 @@ const LETS_GO = 0x100000
 /** `message_box_state` of an open box. */
 const BOX_OPEN = 2
 
+/** The menu that is our page Define Keys, and a scan code. */
+const [KEYS_MENU, W] = [5, 0x11]
+
 const skip = !isBuilt() || !isPacked()
 
 /** The checksum after the recorded game. */
@@ -66,6 +69,27 @@ test('a recorded game plays again, and a missing key is noticed', { skip }, asyn
   person.wait(10)
   assert.equal(recorder.result!.ticks, ticks + 10)
   assert.deepEqual(await pack(recorder.result!), before)
+})
+
+test('a recording knows whether the original keys are on', { skip }, async () => {
+  const { begin } = await import('./replay.ts')
+  /** Whether the page Define Keys takes W: else it moves the camera. */
+  async function takesW(originalKeys: boolean) {
+    const start = { mission: 9, start: 'campaign', land: false, originalKeys } as const
+    const first = new Recorder(await begin(start), false, start)
+    first.start()
+    const game = await begin(first.result!)
+    const { globals, rules, events } = game
+    events.tell('take_device_row', 0)
+    const { rows } = game.list('menus', 'menu')[KEYS_MENU]!
+    const { item: list } = game.view('menu_row', rows + game.sizeOf('menu_row'))
+    globals.menu_key_pressed = 1
+    events.tell('take_palette_row', list)
+    rules.call('menu_key', W, 1)
+    return globals.typed_text === 0
+  }
+  assert.ok(await takesW(true))
+  assert.ok(!(await takesW(false)))
 })
 
 test(
