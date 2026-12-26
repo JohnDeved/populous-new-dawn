@@ -26,11 +26,8 @@ export function library(rules: () => Rules, readFile: ReadFile): Record<string, 
   }
   const store = (at: number, content: string, wide = false) => {
     const { data } = rules()
-    for (let i = 0; i <= content.length; i++) {
-      const code = i < content.length ? content.charCodeAt(i) : 0
-      if (wide) data.setUint16(at + 2 * i, code, true)
-      else data.setUint8(at + i, code)
-    }
+    if (wide) rules().writeText(at, content)
+    else for (let i = 0; i <= content.length; i++) data.setUint8(at + i, content.charCodeAt(i) || 0)
     return content.length
   }
   /** What printf makes of a format and its arguments, which lie in memory one after the other. */

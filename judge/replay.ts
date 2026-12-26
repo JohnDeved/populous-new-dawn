@@ -14,9 +14,10 @@ import { Keys } from '../app/controls/keys.ts'
 import { ownKeys } from '../app/controls/own-keys.ts'
 import { checksum, leaveLandOut, Playback, type Recording } from '../app/developer/recording.ts'
 import { createFiles } from '../app/files/files.ts'
-import { createOptions, OF_THE_GAME } from '../app/options.ts'
+import { createOptions } from '../app/options.ts'
 import { readPack, readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
+import { GAME_OPTIONS } from '../game/input.ts'
 
 const FOLDER = new URL('recordings/', import.meta.url)
 const program = readProgram()
@@ -54,7 +55,7 @@ export async function begin(
   game.start(mission, start)
   if (random !== undefined) game.state.random = random
   const { globals } = game
-  if (options !== undefined) globals.level_flags = (globals.level_flags & ~OF_THE_GAME) | options
+  if (options !== undefined) globals.level_flags = (globals.level_flags & ~GAME_OPTIONS) | options
   return game
 }
 
