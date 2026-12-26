@@ -13,6 +13,7 @@ import { SPEED_MISSION, SpeedTest } from './developer/speedtest.ts'
 import { createState } from './developer/state.ts'
 import { createFiles } from './files/files.ts'
 import { createFlow } from './flow.ts'
+import { createFilms } from './interface/film/films.ts'
 import { createInterface } from './interface/interface.ts'
 import { createOptions, FINE_LAND } from './options.ts'
 import type { Moment, Part } from './parts.ts'
@@ -95,6 +96,10 @@ async function start() {
   const test = address.has('speedtest') ? new SpeedTest(game, camera) : undefined
   const controls = test ?? createControls(game, picture, interfaces, camera)
   const sound = createSound(game, files, picture)
+  const films = createFilms(game, async name => {
+    const folder = new URL(`${import.meta.env.BASE_URL}packs/`, document.baseURI)
+    return (await files.film(name)).map(file => new URL(file, folder).href)
+  })
   const options = createOptions(game, picture, controls)
   const parts: Part[] = [picture, interfaces, controls, sound, options]
   if (address.has('state')) parts.push(createState(game))
@@ -147,6 +152,8 @@ async function start() {
   let time = 0
   function draw(now: number) {
     if (watch.begin(now)) return
+    // The original stands still while it shows one
+    if (films.playing) return
     const dt = controls.away ? 0 : Math.min(Math.max(now - last, 0), LONGEST) / 1000
     last = now
     time += dt * 1000
