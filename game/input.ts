@@ -40,6 +40,8 @@ export interface Pointed {
    */
   row?: number
   handle?: boolean
+  /** On an open list of a menu: the entry, counted from the top one of the box, or an arrow. */
+  entryOfList?: number | 'up' | 'down'
   /** Topic of a link in the encyclopaedia, counted from 983, and which of the two texts it is in. */
   link?: { topic: number; contents: boolean }
 }
@@ -51,6 +53,10 @@ export const MOUSE = { left: 0xf0, right: 0xf1, middle: 0xf2 }
 export const MENU_OPEN = 0x80000000
 /** Bit of `session_flags`: the control panel is hidden, for example after the end of a level. */
 export const NO_PANEL = 4
+/** `interface_state` */
+const [MENUS, STAR_MAP] = [7, 10]
+/** Bit of `star_map_flags`: a menu is open over it. */
+const STAR_MAP_MENU = 0x100
 /** Bytes of a row of a menu. */
 const ROW = 8
 /** Bit of `render_state_flags`: there is ground under the pointer. */
@@ -60,7 +66,7 @@ const LOCKED = 0x10000000
 /** `message_box_state`: the box is open. */
 const BOX_OPEN = 2
 /** Kinds of rows. The others only show something. */
-const SLIDER = 13
+const [LIST, SLIDER] = [6, 13]
 const CLICKABLE = new Set([4, 5, 8, 9, 10, 11, 12, SLIDER])
 /** `phase` of an info panel between opening and closing. */
 const OPEN = 1
@@ -74,11 +80,13 @@ export class Input {
   private readonly infoPanels: Records['info_panel'][]
   private readonly menus: Records['menu'][]
   /** The rows of the menu with the number `rowsOf`. */
-  private rows: { kind: number; item: Records['menu_item'] }[] = []
+  private rows: { kind: number; item: Records['menu_item']; list: Records['menu_list'] }[] = []
   private rowsOf = -1
   /** The two texts of the encyclopaedia with their links: the topic, then the contents. */
   private readonly texts: Records['help_text'][]
   private pointed: Pointed = { screen: { x: 0, y: 0 } }
+  /** Names of functions by their address. */
+  private readonly names = new Map<number, string>()
 
   constructor(rules: Rules, view: Views, list: Game['list']) {
     this.rules = rules
@@ -87,6 +95,8 @@ export class Input {
     this.texts = ['help_page', 'help_contents'].map(name => view('help_text', rules.address(name)))
     this.infoPanels = list('info_panels', 'info_panel')
     this.menus = list('menus', 'menu')
+    for (const [name, { address }] of Object.entries(rules.description.functions))
+      this.names.set(address, name)
   }
 
   /** Answers for functions that ask Windows or the picture. */
@@ -103,11 +113,17 @@ export class Input {
       this.dropped = true
       return 0
     },
+    letter_of_key: () => this.letter,
   }
   /** The rest of the keys and clicks of this tick are lost. */
   private dropped = false
-  /** The menu was open when the tick began, so it gets all keys and clicks of the tick. */
-  private toMenu = false
+  /**
+   * Table with the two functions that get the keys and the mouse buttons of this tick. Each screen
+   * has its own, and so has an open menu.
+   */
+  private handlers = 0
+  /** What the key that goes down now types, if that is one letter. */
+  private letter = 0
   /** A button of the control panel that waits to be pressed. */
   private button = 0
   /** The same for the message box, counted from 0. */
@@ -116,15 +132,15 @@ export class Input {
   /** A tick begins. */
   open(): void {
     this.dropped = false
-    this.toMenu = this.menuOpen
   }
 
-  /** The rules read what the player did. */
-  deliver(): void {
+  /** The rules read what the player did, and say who gets it. */
+  deliver(handlers: number): void {
     const { button, boxButton, globals, rules } = this
     this.button = 0
     this.boxButton = undefined
-    if (this.dropped || this.toMenu) return
+    this.handlers = handlers
+    if (this.dropped || handlers !== rules.address('input_handlers')) return
     const locked = globals.level_flags_1 & LOCKED || globals.session_flags & NO_PANEL
     if (button && !locked) {
       globals.button_to_press = button
@@ -183,35 +199,55 @@ export class Input {
       data.setInt32(place + 8, 0x7fffffff, true)
       data.setInt32(place + 12, 0x7fffffff, true)
     }
-    if (this.menuOpen) this.pointAtRow(pointed)
+    if (this.menuShown) this.pointAtRow(pointed)
     rules.call('resolve_pointer_target')
   }
 
-  key(code: number, down: boolean): void {
-    if (this.dropped) return
-    this.rules.call(this.toMenu ? 'menu_key' : 'handle_key', code, Number(down))
+  key(code: number, down: boolean, typed = ''): void {
+    this.letter = typed.length === 1 ? typed.charCodeAt(0) : 0
+    this.give(0, code, Number(down))
   }
 
   mouse(button: number, down: boolean): void {
-    if (this.dropped) return
     const { x, y } = this.pointed.screen
-    if (this.toMenu) this.rules.call('menu_mouse_button', button, Number(down))
-    else this.rules.call('handle_mouse_button', button, Number(down), x, y)
+    this.give(1, button, Number(down), x, y)
   }
 
-  private get menuOpen(): boolean {
-    return (this.globals.level_flags_1 & MENU_OPEN) !== 0
+  private give(handler: 0 | 1, ...given: number[]): void {
+    if (this.dropped) return
+    const { rules } = this
+    rules.call(this.names.get(rules.data.getUint32(this.handlers + 4 * handler, true))!, ...given)
   }
 
-  private pointAtRow({ row: pointed, handle }: Pointed): void {
+  /** Over the game, over the star map, or before a game. */
+  private get menuShown(): boolean {
+    const { interface_state, level_flags_1, star_map_flags } = this.globals
+    return (
+      interface_state === MENUS ||
+      (level_flags_1 & MENU_OPEN) !== 0 ||
+      (interface_state === STAR_MAP && (star_map_flags & STAR_MAP_MENU) !== 0)
+    )
+  }
+
+  private pointAtRow({ row: pointed, handle, entryOfList }: Pointed): void {
     const { menu } = this.globals
     if (menu !== this.rowsOf) this.readRows(menu)
     this.globals.menu_pointer_on_row = Number(pointed !== undefined)
     for (let row = 0; row < this.rows.length; row++) {
-      const { kind, item } = this.rows[row]!
+      const { kind, item, list } = this.rows[row]!
       if (CLICKABLE.has(kind)) item.pointed = Number(row === pointed)
       if (kind === SLIDER) item.handle_pointed = Number(row === pointed && handle)
+      if (kind === LIST) this.pointAtEntry(list, row === pointed ? entryOfList : undefined)
     }
+  }
+
+  private pointAtEntry(list: Records['menu_list'], pointed: Pointed['entryOfList']): void {
+    list.up_pointed = Number(pointed === 'up')
+    list.down_pointed = Number(pointed === 'down')
+    const { entries, count } = list
+    const size = this.rules.description.records.menu_entry!.size
+    for (let i = 0; i < count; i++)
+      this.view('menu_entry', entries + size * i).pointed = Number(i - list.first === pointed)
   }
 
   private readRows(menu: number): void {
@@ -219,7 +255,7 @@ export class Input {
     this.rowsOf = menu
     this.rows = Array.from({ length: count }, (_, i) => {
       const { kind, item } = this.view('menu_row', rows + ROW * i)
-      return { kind, item: this.view('menu_item', item) }
+      return { kind, item: this.view('menu_item', item), list: this.view('menu_list', item) }
     })
   }
 

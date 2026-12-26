@@ -1,6 +1,6 @@
 const MISSIONS = 25
 
-/** A row of numbers, one for each mission: `?missions` in the address, and after a mission. */
+/** A row of numbers, one for each mission: `?missions` in the address. */
 export function createMissions(play: (mission: number) => void) {
   const row = document.createElement('nav')
   row.style.cssText = 'position: fixed; top: 0; right: 0; background: #000; font: 14px system-ui'
@@ -19,5 +19,4 @@ export function createMissions(play: (mission: number) => void) {
     row.addEventListener(name, event => event.stopPropagation())
   }
   document.body.append(row)
-  return { show: (shown: boolean) => void (row.hidden = !shown) }
 }

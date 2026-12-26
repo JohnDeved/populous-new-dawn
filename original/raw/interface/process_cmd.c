@@ -97,14 +97,14 @@ void process_cmd(int cmd,int arg_1,int arg_2)
     }
     break;
   case 0x15:
-    if (DAT_0059ce08 == 0) {
+    if (enter_used == 0) {
       if ((PART(game_state,838239,1) & 1) == 0) {
         keep_building_tool_over_world_view();
         toggle_world_view();
       }
     }
     else {
-      DAT_0059ce08 = 0;
+      enter_used = 0;
     }
     break;
   case 0x16:
@@ -433,7 +433,7 @@ void process_cmd(int cmd,int arg_1,int arg_2)
     middle_drag = 0;
     break;
   case 0x9b:
-    if (DAT_0059ce08 == 0) {
+    if (enter_used == 0) {
       if ((session_flags & 8) == 0) {
         cancel_pointer_tool();
         if ((level_flags_1 & 0xc00000) != 0) {
@@ -463,7 +463,7 @@ void process_cmd(int cmd,int arg_1,int arg_2)
       }
     }
     else {
-      DAT_0059ce08 = 0;
+      enter_used = 0;
     }
     break;
   case 0x9c:
@@ -664,7 +664,7 @@ void process_cmd(int cmd,int arg_1,int arg_2)
     held_input_flags = held_input_flags & 0xf7ff;
     break;
   case 0xc5:
-    if (DAT_0059ce08 == 0) {
+    if (enter_used == 0) {
       if ((PART(game_state,838239,1) & 1) == 0) {
         keep_building_tool_over_world_view();
         set_world_view_at_once
@@ -673,7 +673,7 @@ void process_cmd(int cmd,int arg_1,int arg_2)
       }
     }
     else {
-      DAT_0059ce08 = 0;
+      enter_used = 0;
     }
     break;
   case 0xcb:

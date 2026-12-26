@@ -76,6 +76,10 @@ export const shown = {
   open_text_prompt: event('A line to type into', 'kind', 'purpose'),
   prompt_key: event('A key while that line is open', 'key', 'modifiers', 'down'),
   stop_demo: event('A key or click ends the demo'),
+  start_demo: event(
+    'The row Rolling Demo, or nobody has touched the main menu for 3 minutes',
+    'kind'
+  ),
   start_rolling_demo: event('Start the demo', 'unused0', 'unused1'),
   play_video: event('Play a film', 'file', 'unused1', 'unused2', 'unused3', 'volume'),
   autosave: event('The moment for an automatic save, every turn'),
@@ -109,6 +113,8 @@ export const shown = {
   mission: event('A mission or a saved game stands in memory and is about to run'),
   tick: event('A tick is over, see clock.ts', 'turn'),
 
+  load_fe: event('Menus before a game: the set of pictures behind them, 0 or 1', 'set'),
+
   // Files for the picture of a level
   load_tiled_landscape: event('Textures of the land'),
   load_topmap_landscape: event('The same, simpler'),
@@ -131,7 +137,7 @@ export const ignored = new Set(
   `show_reduced_screen_row show_palette_row show_sky_detail_row show_filtering_row
   show_smooth_edges_row FUN_00413db0 FUN_004142c0 FUN_004143c0 FUN_00414610 FUN_00414810
   FUN_00414a20 FUN_00414f20 FUN_004154a0 FUN_00415580 FUN_00415610 FUN_00415990 FUN_004162f0
-  FUN_004164b0 FUN_00416550 FUN_00458710 FUN_004a2950 FUN_004c3c40 _fclose _fread _fwrite
+  FUN_004164b0 FUN_00416550 FUN_00458710 FUN_004a2950 _fclose _fread _fwrite
   blank_screen clear_panel_effects clear_tribe_session copy_palette_to_global
   d3d_palette_chanage draw_info_panel empty_42b930 free_landscape_texture_memory
   load_network_save mldplay_func_1 no_file_message refresh_screen_layout
