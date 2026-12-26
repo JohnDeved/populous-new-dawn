@@ -171,7 +171,7 @@ class Painting implements Part, Sheet {
     this.game = view.game
     if (seen?.items !== items) {
       const fits = seen?.box.width === box.width && seen.box.height === box.height
-      this.changed = fits ? difference(seen.items, seen.box, items, box) : box
+      this.changed = fits ? within(box, difference(seen.items, seen.box, items, box)) : box
       this.seen = { items, box }
     }
     // Whole pixels of the display, or the edges would turn soft
@@ -215,6 +215,15 @@ function edgesOf(item: PaintedItem): Edges {
     Math.max(left, Math.min(x + width, clip[2])),
     Math.max(top, Math.min(y + height, clip[3])),
   ]
+}
+
+/** What a box has in common with another. Items may reach over the edge of their sheet. */
+function within(box: Box, other: Box | undefined): Box | undefined {
+  if (!other) return undefined
+  const [x, y] = [Math.max(box.x, other.x), Math.max(box.y, other.y)]
+  const width = Math.min(box.x + box.width, other.x + other.width) - x
+  const height = Math.min(box.y + box.height, other.y + other.height) - y
+  return width > 0 && height > 0 ? { x, y, width, height } : undefined
 }
 
 /** The box around some items, in whole units. */
