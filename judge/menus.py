@@ -232,12 +232,16 @@ class Hands:
         r = self.random
         if self.menu != 15:
             yield from self.levels()
+            yield []
+        if self.menu != 15:
             return
         self.pair.pointer = 549, r.choice((170, 402))
         yield []
         yield []
         yield from self.press(LEFT, r.randrange(1, 12))
-        for key in ('tab', *r.choices(('up', 'down'), k=r.randrange(1, 6))):
+        if self.pair.theirs.number(address('menus') + size('menu') * 15 + offset('menu', 'list'), signed=True) < 0:
+            yield from self.press(KEYS['tab'])
+        for key in r.choices(('up', 'down'), k=r.randrange(1, 6)):
             yield from self.press(KEYS[key])
 
     def levels(self):
@@ -252,7 +256,7 @@ class Hands:
 def play(pair, hands, ticks, show):
     """The differences of the first tick that has any."""
     while pair.ticks < ticks:
-        what = hands.random.choices(('click', 'drag', 'keys', 'rest', 'levels', 'scroll'), (50, 10, 20, 3, 5, 5))[0]
+        what = hands.random.choices(('click', 'drag', 'keys', 'rest', 'levels', 'scroll'), (50, 10, 20, 3, 5, 15))[0]
         for keys in getattr(hands, what)():
             if show:
                 print(f'  tick {pair.ticks}, menu {hands.menu}: {what} {keys} {pair.pointer}', flush=True)
