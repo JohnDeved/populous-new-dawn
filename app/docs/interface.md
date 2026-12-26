@@ -577,7 +577,7 @@ Same rows and places as menu 16: Continue Game 220,159, Load Game 247,189, Save 
 - Sliders: `igmslidr`, bar at 170/255, knob opaque and without the fade. The bar is wider than a texture, so it is halved like the large pictures of HFX. Knob as in chapter 8: picture 2 under the pointer, 1 right and down while it is held.
 - An earlier pause survives. Closing brings back the panel.
 
-**What the options do** (`app/options.ts`). All rows of the pages Game and Sound and the rows Sky, Footsteps and Landscape Detail are the original's: converted C sets the bit or the number, and picture and sound read it. The browser keeps them, and gives them back right after `apply_default_options`, where the original reads `config00.dat`. The default is the original's on a fast computer: fine land and good sound.
+**What the options do** (`app/options.ts`). All rows of the pages Game and Sound and the rows Sky, Footsteps and Landscape Detail are the original's: converted C sets the bit or the number, and picture and sound read it. The browser keeps them, and gives them back right after `apply_default_options`, where the original reads `config00.dat`. The default is the original's on a fast computer: fine land and good sound. `node judge/options.ts` changes every row in the running page with the mouse, looks at memory and picture, and loads the page again.
 
 | Row | Here |
 | --- | --- |
