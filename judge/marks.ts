@@ -6,12 +6,16 @@
  *     node judge/marks.ts                               all scenes in .tools/reference
  *     node judge/marks.ts select build                  scenes whose name starts so
  *
- * SCENES=work/new takes the scenes of another folder, and `--from work/new` for the first one.
+ * Scenes of another folder want their own answers, too:
  *
- * `select-box-turned` differs: a corner of cells lies on the side of the box there, and the original
- * paints a piece beside it twice.
+ *     python judge/marks.py .tools/game work/marks-new --from work/new
+ *     SCENES=work/new node judge/marks.ts --from work/marks-new
+ *
+ * Where a border of the box is close to a corner of cells, thin parts can differ: see chapter 16 of
+ * app/docs/picture.md.
  */
 import { existsSync, readFileSync } from 'node:fs'
+import { parseArgs } from 'node:util'
 import { TILES } from '../app/picture/banks.ts'
 import { Ground } from '../app/picture/ground.ts'
 import { Marks } from '../app/picture/overlays.ts'
@@ -39,6 +43,8 @@ const OUT = [
   [8, 0],
 ] as const
 const CORNER = 31
+/** `draw_mode` in the world view. Nothing is marked there. */
+const GLOBE = 2
 /** What a bucket is in the order of painting. */
 const BUCKET = paintOf(FIRST_BUCKET + 1, 0, 0)
 
@@ -81,12 +87,20 @@ const written = ([tile, bucket, red, ...corners]: Triangle) =>
   `tile ${tile}${red ? ' red' : ''} bucket ${bucket} at ` +
   [0, 4, 8].map(i => `${corners[i]!.toFixed(1)} ${corners[i + 1]!.toFixed(1)}`).join(', ')
 
-let [good, bad, all] = [0, 0, 0]
-for (const { name, moment, stage } of scenes(process.argv.slice(2))) {
-  const file = `work/marks/${name}.json`
-  const theirs = (
-    existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { triangles: [], strips: [] }
-  ) as Marked
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: { from: { type: 'string', default: 'work/marks' } },
+})
+let [good, bad, all, unasked] = [0, 0, 0, 0]
+for (const { name, moment, stage } of scenes(positionals)) {
+  const file = `${values.from}/${name}.json`
+  if (!existsSync(file)) {
+    if (stage.game.globals.draw_mode === GLOBE) continue
+    unasked++
+    console.log(`${name}: not asked`)
+    continue
+  }
+  const theirs = JSON.parse(readFileSync(file, 'utf8')) as Marked
   const ground = new Ground(stage.game, files)
   ground.mission()
   // The brackets go around a person as he was painted
@@ -136,7 +150,10 @@ for (const { name, moment, stage } of scenes(process.argv.slice(2))) {
   for (const one of missing.slice(0, 6)) console.log(`  - ${written(one)}`)
   for (const one of ours.slice(0, 6)) console.log(`  + ${written(one)}`)
 }
-console.log(`${good} scenes agree, ${bad} differ, ${all} triangles`)
-process.exitCode = bad ? 1 : 0
+console.log(
+  `${good} scenes with marks agree, ${bad} differ, ${all} triangles` +
+    (unasked ? `, ${unasked} scenes not asked` : '')
+)
+process.exitCode = bad || unasked ? 1 : 0
 
 type Six = [number, number, number, number, number, number]

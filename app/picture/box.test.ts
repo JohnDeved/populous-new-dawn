@@ -70,13 +70,13 @@ test(
       const places: number[] = []
       const stage = { game, view: new Plan() as unknown as View, ground, sorted }
       new Box(stage, x => places.push(x)).draw({ camera: { angle }, screen: WIDE } as Moment)
-      const turn = (angle * Math.PI) / 1024
       const [x, y] = [TO.x - FROM.x, TO.y - FROM.y]
-      // Whole steps of its angle move its far end a little
-      const across = x * Math.cos(turn) - y * Math.sin(turn)
-      const ahead = x * Math.sin(turn) + y * Math.cos(turn)
+      // The rules know the diagonal by its angle in whole steps and a whole length
+      const steps = Number(BigInt(game.rules.call('calc_angle', x, -y)) & 2047n)
+      const turn = ((steps - angle) * Math.PI) / 1024
+      const whole = Math.abs(Math.floor(Math.hypot(x, y)) ** 2 * Math.sin(turn) * Math.cos(turn))
       assert.equal(places.length, 4)
-      assert.ok(Math.abs(area / Math.abs(across * ahead) - 1) < 0.01, `${area} at ${angle}`)
+      assert.ok(Math.abs(area / whole - 1) < 0.0005, `${area} at ${angle}, not ${whole}`)
     }
   }
 )

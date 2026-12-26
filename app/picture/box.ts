@@ -28,26 +28,19 @@ const FAR = 0x8c0
 const WIDE = 8
 /** A box with a side below this has no edge. */
 const NARROW = 32
-/** Directions of the edges and corners of a box on the screen: near, left, far, right. */
-const OUT = [
-  [0, WIDE],
-  [-WIDE, 0],
-  [0, -WIDE],
-  [WIDE, 0],
-] as const
-/** The corners of a cell, around it. */
-const AROUND = [
-  [0, 0],
-  [0, 1],
-  [1, 1],
-  [1, 0],
-] as const
+/** Directions of the edges of a box on the screen: near, left, far, right. */
+const OUT_X = [0, -WIDE, 0, WIDE] as const
+const OUT_Y = [WIDE, 0, -WIDE, 0] as const
+/** Column and row of the corners of a cell, around it. */
+const ACROSS = [0, 0, 1, 1] as const
+const DOWN = [0, 1, 1, 0] as const
 /** The first corner of each of the four whole triangles of a cell. */
 const FIRST = [0, 0, 2, 1] as const
 
 /**
  * The box that selects people, while it is dragged (00422fc0): from one point of the map to another
- * and along the camera, laid on the ground.
+ * and along the camera, laid on the ground. It can have thousands of parts, so what runs for each
+ * of them makes no arrays, not even to take them apart.
  */
 export class Box {
   private readonly game: Game
@@ -68,6 +61,9 @@ export class Box {
   private count = 0
   private isCut = false
   private picture!: Screen
+  /** Addresses of the cells of the map and of the kinds of land. */
+  private cells = 0
+  private categories = 0
   /** Its corners on the screen, their depths, and the ends of the box that they lie on, as bits. */
   private readonly screen = new Float64Array(2 * 8)
   private readonly depths = new Float64Array(8)
@@ -106,6 +102,8 @@ export class Box {
     this.edged = Math.min(Math.abs(across), Math.abs(ahead)) > NARROW
     this.cornersDone = 0
     this.picture = screen
+    this.cells = game.state.cells
+    this.categories = rules.address('terrain_categories')
 
     let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity]
     for (let i = 0; i < 4; i++) {
@@ -130,9 +128,8 @@ export class Box {
     for (let row = firstY; row <= lastY; row++) {
       for (let column = firstX; column <= lastX; column++) {
         // Four triangles around the middle of a cell, which lies on the line that cuts it
-        const crossed = this.ground.bitsAt(column, row) & BIT.crossed
-        const [one, two] = crossed ? [1, 3] : [0, 2]
-        const middle = (this.level(column, row, one) + this.level(column, row, two)) / 2
+        const one = this.ground.bitsAt(column, row) & BIT.crossed ? 1 : 0
+        const middle = (this.level(column, row, one) + this.level(column, row, one + 2)) / 2
         for (let i = 0; i < 4; i++) {
           this.corner(0, column, row, i)
           this.corner(1, column, row, (i + 1) & 3)
@@ -148,20 +145,20 @@ export class Box {
 
   /** Height of the map at a corner of a cell, counted around it. */
   private level(column: number, row: number, i: number): number {
-    const { cells } = this.game.state
-    const [x, y] = [(column + AROUND[i]![0]) & (MAP - 1), (row + AROUND[i]![1]) & (MAP - 1)]
-    return this.game.rules.data.getInt16(cells + CELL * (y * MAP + x) + HEIGHT, true)
+    const x = (column + ACROSS[i]!) & (MAP - 1)
+    const y = (row + DOWN[i]!) & (MAP - 1)
+    return this.game.rules.data.getInt16(this.cells + CELL * (y * MAP + x) + HEIGHT, true)
   }
 
   private corner(to: number, column: number, row: number, i: number): void {
-    const [x, y] = AROUND[i]!
-    this.put(to, column + x, row + y, this.level(column, row, i))
+    this.put(to, column + ACROSS[i]!, row + DOWN[i]!, this.level(column, row, i))
   }
 
   /** A point in cells of the map, seen from the start of the box. */
   private put(to: number, x: number, y: number, height: number): void {
     const { points, frame } = this
-    const [right, down] = [x * 512 - frame.x, y * 512 - frame.y]
+    const right = x * 512 - frame.x
+    const down = y * 512 - frame.y
     points[3 * to] = right * frame.cos - down * frame.sin
     points[3 * to + 1] = right * frame.sin + down * frame.cos
     points[3 * to + 2] = height
@@ -174,7 +171,8 @@ export class Box {
     const sign = end < 2 ? 1 : -1
     let kept = 0
     for (let i = 0; i < count; i++) {
-      const [a, b] = [3 * i, 3 * ((i + 1) % count)]
+      const a = 3 * i
+      const b = 3 * ((i + 1) % count)
       const here = (points[a + axis]! - frame.ends[end]!) * sign
       const next = (points[b + axis]! - frame.ends[end]!) * sign
       if (here >= 0) {
@@ -203,7 +201,8 @@ export class Box {
     let wet = 0
     for (let i = 0; i < count; i++) {
       const from = 3 * ((i + first) % count)
-      const [u, v] = [points[from]!, points[from + 1]!]
+      const u = points[from]!
+      const v = points[from + 1]!
       // Whole units, as the original has them. The sums may lie a hair too low
       const x = Math.floor(startX + u * cos + v * sin + 0.01)
       const y = Math.floor(startY + v * cos - u * sin + 0.01)
@@ -227,10 +226,10 @@ export class Box {
       if (front) this.part(bucket, i)
       if (!this.edged || (!front && bucket > FAR)) continue
       for (let end = 0; end < 4; end++) {
-        const [a, b, c] = [on[0]! >> end, on[i]! >> end, on[i + 1]! >> end]
-        if (a & b & 1) this.edge(bucket, end, 0, i)
-        else if (a & c & 1) this.edge(bucket, end, 0, i + 1)
-        else if (b & c & 1) this.edge(bucket, end, i, i + 1)
+        const bit = 1 << end
+        if (on[0]! & on[i]! & bit) this.edge(bucket, end, 0, i)
+        else if (on[0]! & on[i + 1]! & bit) this.edge(bucket, end, 0, i + 1)
+        else if (on[i]! & on[i + 1]! & bit) this.edge(bucket, end, i, i + 1)
       }
       this.light(bucket, 0)
       this.light(bucket, i)
@@ -244,17 +243,21 @@ export class Box {
    */
   private first(): number {
     const { points, count, frame } = this
-    let [sumU, sumV] = [0, 0]
+    let sumU = 0
+    let sumV = 0
     for (let i = 0; i < count; i++) {
       sumU += points[3 * i]! / count
       sumV += points[3 * i + 1]! / count
     }
-    let [best, least] = [0, Infinity]
+    let best = 0
+    let least = Infinity
     for (let i = 0; i < count; i++) {
-      const [u, v] = [points[3 * i]! - sumU, points[3 * i + 1]! - sumV]
-      const [x, y] = [u * frame.cos + v * frame.sin, v * frame.cos - u * frame.sin]
-      const angle = this.angleOf(x, y)
-      if (angle < least) [best, least] = [i, angle]
+      const u = points[3 * i]! - sumU
+      const v = points[3 * i + 1]! - sumV
+      const angle = this.angleOf(u * frame.cos + v * frame.sin, v * frame.cos - u * frame.sin)
+      if (angle >= least) continue
+      best = i
+      least = angle
     }
     return best
   }
@@ -280,24 +283,29 @@ export class Box {
   /** Light along the line between two points on an end of the box. */
   private edge(bucket: number, end: number, a: number, b: number): void {
     const { screen } = this
-    const [outX, outY] = OUT[end]!
-    const [ax, ay] = [screen[2 * a]!, screen[2 * a + 1]!]
-    const [bx, by] = [screen[2 * b]!, screen[2 * b + 1]!]
+    const outX = OUT_X[end]!
+    const outY = OUT_Y[end]!
+    const ax = screen[2 * a]!
+    const ay = screen[2 * a + 1]!
+    const bx = screen[2 * b]!
+    const by = screen[2 * b + 1]!
     this.strip(bucket, EDGE, ax, ay, bx, by, bx + outX, by + outY, ax + outX, ay + outY)
   }
 
   /** Light around a corner of the box. */
   private light(bucket: number, i: number): void {
     const { screen, on } = this
-    for (let corner = 0; corner < 4; corner++) {
-      const [one, two] = [corner, (corner + 1) & 3]
-      const bit = 1 << corner
+    for (let one = 0; one < 4; one++) {
+      const two = (one + 1) & 3
       const here = (1 << one) | (1 << two)
-      if ((on[i]! & here) !== here || this.cornersDone & bit) continue
-      this.cornersDone |= bit
-      const [x, y] = [screen[2 * i]!, screen[2 * i + 1]!]
-      const [oneX, oneY] = OUT[one]!
-      const [twoX, twoY] = OUT[two]!
+      if ((on[i]! & here) !== here || this.cornersDone & (1 << one)) continue
+      this.cornersDone |= 1 << one
+      const x = screen[2 * i]!
+      const y = screen[2 * i + 1]!
+      const oneX = OUT_X[one]!
+      const oneY = OUT_Y[one]!
+      const twoX = OUT_X[two]!
+      const twoY = OUT_Y[two]!
       // prettier-ignore
       this.strip(
         Math.max(bucket - CORNERS, 0), CORNER,
@@ -327,9 +335,10 @@ export class Box {
 
   /** Is the cell at this place of the map all land? */
   private isLand(x: number, y: number): boolean {
-    const { rules, state } = this.game
-    const [column, row] = [Math.floor(x / 512) & (MAP - 1), Math.floor(y / 512) & (MAP - 1)]
-    const kind = rules.bytes[state.cells + CELL * (row * MAP + column) + CATEGORY]! & 15
-    return (rules.bytes[rules.address('terrain_categories') + 14 * kind]! & 1) !== 0
+    const { bytes } = this.game.rules
+    const column = Math.floor(x / 512) & (MAP - 1)
+    const row = Math.floor(y / 512) & (MAP - 1)
+    const kind = bytes[this.cells + CELL * (row * MAP + column) + CATEGORY]! & 15
+    return (bytes[this.categories + 14 * kind]! & 1) !== 0
   }
 }
