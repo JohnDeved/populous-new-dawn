@@ -8,10 +8,17 @@
  *              bursts then, so only "per s" counts
  * --software   the processor draws, if there is no graphics card. It proves that everything runs,
  *              and says nothing about speed. Without this it stops when there is no card.
+ *
+ * Times mean nothing if nothing was drawn. So at the end it reads back a picture of the world: what the
+ * card has drawn, what the page finds on its canvas, and what a screenshot shows. The first must not be
+ * empty. The others can be, where a browser without a window cannot show what WebGPU draws.
+ *
+ * speed.ipynb fetches this file alone, so it needs nothing but playwright-core.
  */
 import { existsSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { chromium } from 'playwright-core'
+import type { Picture } from '../app/parts.ts'
 
 const { values: wants, positionals } = parseArgs({
   allowPositionals: true,
@@ -88,14 +95,92 @@ for (let shown = ''; !(await page.evaluate('Boolean(globalThis.speedtest)'));) {
   if (says !== shown) console.log((shown = String(says)))
   await page.waitForTimeout(1000)
 }
+
+/** Colours that a picture of the world has at least. */
+const COLOURS = 100
+const world = await readWorld()
+console.log(
+  `\nColours in the world: ${world.card} on the card, ${world.page} on the page, ${world.screen} in a screenshot`
+)
+if (world.card < COLOURS) {
+  await stop('the card has drawn an empty picture, so its times mean nothing')
+}
+if (Math.min(world.page, world.screen) < COLOURS) {
+  console.log('The world was drawn, but this browser without a window cannot show it.')
+}
+
 const result = await page.evaluate('({ ...speedtest, text: speedtestText })')
 const { text, ...numbers } = result as { text: string; software: boolean }
 console.log(`\n${text}`)
-writeFileSync(out, JSON.stringify(numbers, null, 2))
+writeFileSync(out, JSON.stringify({ ...numbers, colours: world }, null, 2))
 await page.screenshot({ path: out.replace(/(\.json)?$/, '.png'), timeout: LONGEST })
 await browser.close()
 console.log(`\nSaved: ${out}`)
 if (numbers.software && !wants.software) {
   console.error('STOPPED: the game was drawn without the graphics card')
   process.exit(1)
+}
+
+/** How many colours the right half of the next picture has. The control panel has nothing behind it. */
+async function readWorld(): Promise<{ card: number; page: number; screen: number }> {
+  const read = await page.evaluate(copyNextPicture)
+  const hidden = await page.addStyleTag({ content: '#interface, .box { visibility: hidden }' })
+  const clip = { x: width / 2, y: 0, width: width / 2, height }
+  const shot = await page.screenshot({ clip, timeout: LONGEST })
+  await hidden.evaluate(style => (style as HTMLElement).remove())
+  const screen = await page.evaluate(async encoded => {
+    const picture = new Image()
+    picture.src = `data:image/png;base64,${encoded}`
+    await picture.decode()
+    const pen = new OffscreenCanvas(picture.width, picture.height).getContext('2d')!
+    pen.drawImage(picture, 0, 0)
+    const { data } = pen.getImageData(0, 0, picture.width, picture.height)
+    return new Set(new Uint32Array(data.buffer)).size
+  }, shot.toString('base64'))
+  return { ...read, screen }
+}
+
+/** Runs in the page. A canvas can be read only in the moment in which it is drawn. */
+function copyNextPicture(): Promise<{ card: number; page: number }> {
+  const { picture } = globalThis as unknown as { picture: Picture }
+  const canvas = picture.inside()!.renderer.domElement
+  const { device } = picture.inside()!.renderer.backend as { device?: GPUDevice }
+  const [wide, high] = [canvas.width >> 1, canvas.height]
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page knows only this function
+  const count = (bytes: ArrayBufferLike) => new Set(new Uint32Array(bytes)).size
+
+  async function fromCard(): Promise<number> {
+    if (!device) {
+      const gl = canvas.getContext('webgl2')!
+      const pixels = new Uint8Array(4 * wide * high)
+      gl.readPixels(wide, 0, wide, high, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+      return count(pixels.buffer)
+    }
+    const [READ, COPY] = [1, 8]
+    const bytesPerRow = Math.ceil(wide / 64) * 256
+    const buffer = device.createBuffer({ size: bytesPerRow * high, usage: READ | COPY })
+    const commands = device.createCommandEncoder()
+    const texture = (canvas.getContext('webgpu') as GPUCanvasContext).getCurrentTexture()
+    const size = { width: wide, height: high }
+    commands.copyTextureToBuffer({ texture, origin: [wide, 0] }, { buffer, bytesPerRow }, size)
+    device.queue.submit([commands.finish()])
+    await buffer.mapAsync(READ)
+    return count(buffer.getMappedRange())
+  }
+  function fromPage(): number {
+    const pen = new OffscreenCanvas(wide, high).getContext('2d')!
+    pen.drawImage(canvas, -wide, 0)
+    return count(pen.getImageData(0, 0, wide, high).data.buffer)
+  }
+
+  const { draw } = picture
+  return new Promise((done, fail) => {
+    picture.draw = moment => {
+      picture.draw = draw!
+      draw!.call(picture, moment)
+      const card = fromCard()
+      const inPage = fromPage()
+      card.then(colours => done({ card: colours, page: inPage }), fail)
+    }
+  })
 }
