@@ -407,7 +407,7 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 | Smooth places instead of whole pixels, correct perspective on textures | needed for smooth motion; exact mode has the old way |
 | Far land first coarse, then sharp | a weakness of the tile cache |
 | Sprites above 64 pixels keep their full size | the original halves them to save memory. Glows look finer, not different |
-| Edges are smoothed (4 samples) | jagged edges are not a look anyone misses. Not where the display has 2.5 pixels or more for each CSS pixel: nobody sees the steps there, and it costs a phone the most. `Picture.smoothing` overrules that. WebGPU knows only 4 samples or none |
+| Edges are smoothed (4 samples) | jagged edges are not a look anyone misses. Not where the display has 2.5 pixels or more for each CSS pixel: nobody sees the steps there, and it costs a phone the most. `Picture.smooth` overrules that. WebGPU knows only 4 samples or none |
 | Two things in the same bucket, 6 or more columns apart | may swap, but they do not touch |
 | Light of a face just between two directions | may be the next one: the original cuts its angles. 27 of 33,296 triangles |
 | Picture while the frame rate changes, first second, pause | the original jumps |

@@ -20,7 +20,7 @@ export const PEOPLE = 0
 export const EFFECTS = 1
 const PICTURES = ['data/hspr0-0.dat', 'data/hfx0-0.dat']
 const ANIMATIONS = ['data/vstart-0.ani', 'data/vfra-0.ani', 'data/vele-0.ani']
-export const STORE = 2048
+const STORE = 2048
 /** The font of the group numbers. Its letters begin with the space. */
 const [DIGITS, FIRST_LETTER] = ['data/f00t8-0.dat', 32]
 const INSECT = 'data/d3d/insect.png'
