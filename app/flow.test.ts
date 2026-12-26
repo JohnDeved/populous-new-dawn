@@ -1,0 +1,110 @@
+// Needs `python original/build.py wasm` and `node tools/pack.ts`.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { isBuilt, isPacked, readPack, readProgram } from '../game/built.ts'
+import { Game } from '../game/game.ts'
+import { createFiles } from './files/files.ts'
+import { createFlow } from './flow.ts'
+import type { Controls, Part } from './parts.ts'
+
+const skip = !isBuilt() || !isPacked()
+/** `interface_state` */
+const [MISSION, MENUS] = [2, 7]
+const [MAIN, QUIT, TITLE] = [0, 1, 20]
+const [ENTER, DOWN, UP] = [0x1c, 0xd0, 0xc8]
+const TICK = 25
+
+/** The page without a page: it hears which screens begin, and presses keys. */
+function pretend() {
+  const files = createFiles(async name => new Response(readPack(name)))
+  const game = new Game(readProgram(), { readFile: files.read })
+  const { globals } = game
+  const begun: number[] = []
+  const errors: unknown[] = []
+  let keys: number[] = []
+  const part: Part = {
+    mission: () => void begun.push(globals.interface_state),
+    screen: () => void begun.push(globals.interface_state),
+  }
+  const controls = {
+    aim: () => game.point({ screen: { x: 0, y: 0 } }),
+    deliver() {
+      for (const down of [true, false]) for (const key of keys) game.key(key, down)
+      keys = []
+    },
+  } as Controls
+  const flow = createFlow({
+    game,
+    files,
+    parts: [part],
+    controls,
+    camera: { before() {}, after() {} },
+    fail: error => void (error && errors.push(error)),
+  })
+  let time = 0
+  /** One tick for each key, 0 for none. */
+  async function press(...all: number[]) {
+    for (const key of all) {
+      keys = key ? [key] : []
+      flow.run((time += TICK))
+      await settled()
+    }
+  }
+  async function settled() {
+    while (flow.loads) await new Promise(resolve => setImmediate(resolve))
+  }
+  return { game, globals, flow, begun, errors, press, settled }
+}
+
+test('title page, main menu, tutorial and back, again and again', { skip }, async () => {
+  const { game, globals, flow, begun, errors, press, settled } = pretend()
+  flow.title()
+  await settled()
+  await press(0, 0)
+  assert.deepEqual([globals.interface_state, globals.menu], [MENUS, TITLE])
+  await press(ENTER)
+  let memory = 0
+  for (let round = 0; round < 4; round++) {
+    assert.equal(globals.menu, MAIN)
+    // The menu remembers the row
+    await press(round ? 0 : DOWN, ENTER, 0, 0, 0)
+    assert.equal(globals.interface_state, MISSION)
+    assert.equal(globals.level_number, 79)
+    game.rules.call('open_pause_menu')
+    game.rules.call('quit_game')
+    await press(0, 0, 0)
+    assert.equal(globals.interface_state, MENUS)
+    if (round === 1) memory = game.rules.memory.buffer.byteLength
+  }
+  assert.equal(game.rules.memory.buffer.byteLength, memory)
+  assert.deepEqual(begun, [MENUS, ...Array.from({ length: 4 }, () => [MISSION, MENUS]).flat()])
+  assert.deepEqual(errors, [])
+})
+
+test('Quit leads to the title page', { skip }, async () => {
+  const { globals, flow, press, settled } = pretend()
+  flow.title()
+  await settled()
+  await press(0, ENTER, UP, ENTER)
+  assert.equal(globals.menu, QUIT)
+  await press(ENTER, 0, 0)
+  assert.deepEqual([globals.interface_state, globals.menu], [MENUS, TITLE])
+})
+
+test('only the newest wish is carried out, and nothing moves during a film', { skip }, async () => {
+  const { globals, flow, begun, press, settled } = pretend()
+  void flow.play(5)
+  await flow.play(1)
+  await settled()
+  assert.equal(globals.level_number, 1)
+  assert.deepEqual(begun, [MISSION])
+  await press(0)
+  let ends = () => {}
+  flow.wait(new Promise<void>(resolve => (ends = resolve)))
+  const before = globals.frame_counter
+  await press(0, 0)
+  assert.equal(globals.frame_counter, before)
+  ends()
+  await press(0, 0)
+  assert.ok(globals.frame_counter > before)
+})
