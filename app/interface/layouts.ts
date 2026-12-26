@@ -51,7 +51,7 @@ const ORDER = [
 const groupOf = (name: string) => name.split('.')[0]!
 
 /** Names of elements in the order in which they lie over each other. */
-export function fromBackToFront(names: string[]): string[] {
+export function fromBackToFront(names: readonly string[]): string[] {
   const rank = (name: string) => {
     const at = ORDER.indexOf(groupOf(name))
     return at < 0 ? ORDER.length : at

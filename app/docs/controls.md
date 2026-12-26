@@ -489,20 +489,6 @@ Details:
 | `node judge/page-hands.ts` | a real browser with mouse and keyboard: select, box, walk, build, cast, train |
 | `python judge/camera.py`, `node judge/camera.ts` | chapter 2 |
 
-What is under the pointer is given in the first two; `judge/pointed.py` compares that. The first trials, in `/tmp/claude-0/s/029295391233/scratchpad/playable/input`:
-
-| Script | Checks |
-| --- | --- |
-| `frame.py` | the original's own order of one picture in the emulator, without drawing |
-| `t3.py` | keys, edge, drag, H through the whole input path |
-| `c2.py`, `cmp_flights.mjs`, `cmp_between.mjs` | 120 flights |
-| `c3.py`, `cmp_keys.mjs` | keys at 40 and 60 |
-| `c4.py`, `cmp_drag.mjs` | middle drag |
-| `c5.py` | presets, view change, shake offsets |
-| `c6.py -3000 1000`, `cmp_follow.mjs` | following a walking person |
-| `c7.py`, `t8.py` | clicks and their packets, box, building, groups |
-| `c8.py` | far spell, map click, tooltip delay, edge with key |
-| `c9.py` | opening lock, world view in and out, one shaken picture per request |
-| `bind.py` | key table |
+What is under the pointer is given in the first two; `judge/pointed.py` compares that.
 
 **Not tried:** the swamp click, a real keyboard that is not American, a Mac, Firefox and Safari, fullscreen in a real browser, and the touch proposal.

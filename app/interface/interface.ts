@@ -32,6 +32,7 @@ export function createInterface(
   game.answers.lay_out_message_box = () => placeButtons(game)
   /** From back to front. */
   let elements = new Map<string, Element>()
+  let names: readonly string[] = []
   let pointer: View['pointer']
   let drag: View['drag']
   const system = new SystemPointer()
@@ -74,10 +75,19 @@ export function createInterface(
     priority: -1,
   })
 
+  function forget() {
+    elements.clear()
+    names = []
+  }
+
   function show(on: Screen) {
-    if (forgetOldFiles()) elements.clear()
-    const names = fromBackToFront(layouts.names())
-    elements = new Map(names.map(name => [name, elements.get(name) ?? new Element(name)]))
+    if (forgetOldFiles()) forget()
+    if (names !== layouts.names()) {
+      names = layouts.names()
+      elements = new Map(
+        fromBackToFront(names).map(name => [name, elements.get(name) ?? new Element(name)])
+      )
+    }
     for (const [name, element] of elements) {
       if (!belongsTo(name, game.globals.interface_state, loads)) {
         element.show([], early, on)
@@ -109,7 +119,7 @@ export function createInterface(
 
   /** The colours can be others. */
   function begin() {
-    elements.clear()
+    forget()
     system.forget()
     old = true
     early = false

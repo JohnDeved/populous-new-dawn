@@ -23,7 +23,7 @@ const NAMES = 0x894da6
 const FLYBY_MODE = 271
 
 /** `hover_blink` has neighbours that turn on and off after other numbers of turns. */
-const [EVERY_TWO, EVERY_FOUR, EVERY_SIX] = [0, 2, 4]
+const [EVERY_TWO, EVERY_THREE, EVERY_FOUR, EVERY_SIX] = [0, 1, 2, 4]
 const blink = ({ rules }: Game, which: number) =>
   Boolean(rules.bytes[rules.address('hover_blink') + which])
 
@@ -47,6 +47,16 @@ export const status: Layout = (game, screen) => {
   const from = shown.tribe === NOBODY ? '' : `[${wordsAt(game, NAMES + 32 * shown.tribe)}]`
   return line(from + wordsAt(game, shown.text), EDGE)
 }
+
+/** Bit of `game_flags` */
+const ARMAGEDDON = 2
+const ARMAGEDDON_TEXT = 272
+
+/** It blinks in the lower left corner until the end (00522570). */
+export const armageddon: Layout = (game, screen) =>
+  game.state.game_flags & ARMAGEDDON && blink(game, EVERY_THREE)
+    ? [text(PLAIN, game.text(ARMAGEDDON_TEXT), 0, bottom(screen))]
+    : []
 
 /** Bit of `session_flags`: a question waits for yes or no. */
 const ASKS = 0x80000000

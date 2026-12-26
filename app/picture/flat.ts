@@ -33,7 +33,7 @@ import {
   Vector2,
   Vector4,
 } from 'three/webgpu'
-import { type Banks, EFFECTS, STORE } from './banks.ts'
+import { type Banks, EFFECTS } from './banks.ts'
 import type { Colours } from './colours.ts'
 import { twice } from './twice.ts'
 
@@ -60,7 +60,7 @@ export function rgb({ pixels }: Colours, number: number): number {
 export class Flat {
   count = 0
   data = new Float32Array(256 * STRIDE)
-  readonly mesh = new Mesh(new InstancedBufferGeometry(), new NodeMaterial())
+  readonly mesh = new Mesh(new InstancedBufferGeometry())
   private readonly banks: Banks
   private readonly exact: boolean
   /** Half the size of what is drawn on. */
@@ -77,6 +77,8 @@ export class Flat {
     this.banks = banks
     this.exact = exact
     this.mesh.frustumCulled = false
+    this.mesh.material = this.createMaterial()
+    this.allocate()
   }
 
   /**
@@ -156,49 +158,28 @@ export class Flat {
     width = this.banks.pictures[EFFECTS]!.width[number]!,
     height = this.banks.pictures[EFFECTS]!.height[number]!
   ): void {
-    const { width: widths, height: heights, left, top } = this.banks.pictures[EFFECTS]!
-    const at = this.entry(x, y, x + width, y, x + width, y + height, x, y + height)
+    const pictures = this.banks.pictures[EFFECTS]!
+    // The store has only the part that is not empty
+    const across = width / pictures.width[number]!
+    const down = height / pictures.height[number]!
+    const left = x + pictures.cutLeft[number]! * across
+    const top = y + pictures.cutTop[number]! * down
+    const right = left + pictures.cutWidth[number]! * across
+    const bottom = top + pictures.cutHeight[number]! * down
+    // The original draws a picture in another size from the middle of the first texel to the middle
+    // of the last
+    const blended = this.exact && (across !== 1 || down !== 1)
+    const edge = blended ? 0.5 : 0
+    const at = this.entry(left, top, right, top, right, bottom, left, bottom)
     const { data } = this
-    data[at + 8] = left[number]!
-    data[at + 9] = top[number]!
-    data[at + 10] = left[number]! + widths[number]!
-    data[at + 11] = top[number]! + heights[number]!
+    data[at + 8] = pictures.left[number]! + edge
+    data[at + 9] = pictures.top[number]! + edge
+    data[at + 10] = pictures.left[number]! + pictures.storeWidth[number]! - edge
+    data[at + 11] = pictures.top[number]! + pictures.storeHeight[number]! - edge
     data[at + 12] = colour
     data[at + 13] = opacity
     data[at + 14] = kind
-    data[at + 15] = 0
-    if (this.exact && (width !== widths[number] || height !== heights[number])) this.scale(at)
-  }
-
-  /**
-   * The original draws a picture in another size without its empty border, and from the middle of
-   * the first texel to the middle of the last.
-   */
-  protected scale(at: number): void {
-    const { data } = this
-    const texels = this.banks.store.image.data as Uint8Array
-    const [x, y, u, v] = [data[at]!, data[at + 1]!, data[at + 8]!, data[at + 9]!]
-    const [columns, rows] = [data[at + 10]! - u, data[at + 11]! - v]
-    const [across, down] = [(data[at + 4]! - x) / columns, (data[at + 5]! - y) / rows]
-    let [left, top, right, bottom] = [columns, rows, 0, 0]
-    for (let row = 0; row < rows; row++) {
-      for (let column = 0; column < columns; column++) {
-        if (!texels[2 * ((EFFECTS * STORE + v + row) * STORE + u + column) + 1]) continue
-        left = Math.min(left, column)
-        top = Math.min(top, row)
-        right = Math.max(right, column + 1)
-        bottom = Math.max(bottom, row + 1)
-      }
-    }
-    data[at] = data[at + 6] = x + left * across
-    data[at + 1] = data[at + 3] = y + top * down
-    data[at + 2] = data[at + 4] = x + right * across
-    data[at + 5] = data[at + 7] = y + bottom * down
-    data[at + 8] = u + left + 0.5
-    data[at + 9] = v + top + 0.5
-    data[at + 10] = u + right - 0.5
-    data[at + 11] = v + bottom - 0.5
-    data[at + 15] = 1
+    data[at + 15] = blended ? 1 : 0
   }
 
   private entry(
@@ -223,13 +204,6 @@ export class Flat {
     data[at + 6] = dx
     data[at + 7] = dy
     return at
-  }
-
-  /** The banks have new textures. */
-  mission(): void {
-    const old = this.mesh.material as NodeMaterial
-    this.mesh.material = this.createMaterial()
-    old.dispose()
   }
 
   /** Hand the list to the card. It is drawn on something of this size, in units. */

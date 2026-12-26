@@ -20,7 +20,7 @@ export const PEOPLE = 0
 export const EFFECTS = 1
 const PICTURES = ['data/hspr0-0.dat', 'data/hfx0-0.dat']
 const ANIMATIONS = ['data/vstart-0.ani', 'data/vfra-0.ani', 'data/vele-0.ani']
-export const STORE = 2048
+const STORE = 2048
 /** The font of the group numbers. Its letters begin with the space. */
 const [DIGITS, FIRST_LETTER] = ['data/f00t8-0.dat', 32]
 const INSECT = 'data/d3d/insect.png'
@@ -142,20 +142,27 @@ export class Banks {
   models!: Models
 
   /** One layer per file, two bytes per texel: the original's byte, and covered or not. */
-  store!: DataArrayTexture
+  readonly store = new DataArrayTexture(
+    new Uint8Array(STORE * STORE * 2 * PICTURES.length),
+    STORE,
+    STORE,
+    PICTURES.length
+  )
   /**
    * Two ways to read a byte. Upper row: number in the palette. Lower row: 16 colours, with
    * opacity in the low half.
    */
   readonly colours = new DataTexture(new Uint8Array(256 * 2 * 4), 256, 2)
-  tiles!: DataArrayTexture
+  readonly tiles = new DataArrayTexture(new Uint8Array(TILES * TILE * TILE * 4), TILE, TILE, TILES)
   /** Which tile is shown for a tile now: flames move. */
   readonly shownTiles = new DataTexture(new Float32Array(TILES), TILES, 1, RedFormat, FloatType)
   /** Light of a face by its direction: 32 steps around, 32 up and down. From the sun, from below. */
   readonly lights = new DataTexture(new Float32Array(32 * 32 * 2), 32, 32, RGFormat, FloatType)
-  triangles!: DataTexture
-  points!: DataTexture
+  readonly triangles = emptyTable()
+  readonly points = emptyTable()
 
+  private withInsect = false
+  private moving: Records['anibl0_struct'][] = []
   /** `AL` of the landscape: colour, opacity, background give a palette number. */
   private mixed!: Uint8Array
   private readonly game: Game
@@ -171,21 +178,22 @@ export class Banks {
     this.files = files
     this.landscape = landscape
     this.exact = exact
+    this.store.format = RGFormat
+    this.tiles.magFilter = this.tiles.minFilter = LinearFilter
+    this.tiles.wrapS = this.tiles.wrapT = RepeatWrapping
   }
 
-  /** Read what the mission in memory needs. */
+  /** Read what the mission in memory needs. The textures stay the same, so the shaders do too. */
   load(): void {
     const { pictures, game } = this
     if (this.changed(0, ...PICTURES)) {
-      const texels = new Uint8Array(STORE * STORE * 2 * PICTURES.length)
+      const texels = this.store.image.data as Uint8Array
+      texels.fill(0)
+      this.withInsect = false
       PICTURES.forEach((path, layer) => {
         const place = texels.subarray(layer * STORE * STORE * 2, (layer + 1) * STORE * STORE * 2)
         pictures[layer] = unpackPictures(needed(this.files, path), place, this.exact)
       })
-      this.store?.dispose()
-      this.store = new DataArrayTexture(texels, STORE, STORE, PICTURES.length)
-      this.store.format = RGFormat
-      this.store.needsUpdate = true
     }
     if (this.changed(2, ...ANIMATIONS)) {
       const [starts, frames, elements] = ANIMATIONS.map(path => needed(this.files, path))
@@ -194,16 +202,7 @@ export class Banks {
     this.digits = Array.from({ length: 10 }, (_, i) => readLines(needed(this.files, DIGITS), i))
     this.mixed = this.landscape.file('al0')
     this.readColours(this.landscape.palette)
-    this.tiles?.dispose()
-    this.tiles = new DataArrayTexture(
-      this.readTiles(this.landscape.file('bl320')),
-      TILE,
-      TILE,
-      TILES
-    )
-    this.tiles.magFilter = this.tiles.minFilter = LinearFilter
-    this.tiles.wrapS = this.tiles.wrapT = RepeatWrapping
-    this.tiles.needsUpdate = true
+    this.readTiles(this.landscape.file('bl320'))
     const [sun, below] = [
       game.rules.address('sun_light_table'),
       game.rules.address('under_light_table'),
@@ -215,16 +214,20 @@ export class Banks {
     }
     this.lights.needsUpdate = true
     this.models = readModels(game)
-    this.triangles?.dispose()
-    this.points?.dispose()
-    this.triangles = table(this.models.triangles)
-    this.points = table(this.models.points)
+    fill(this.triangles, this.models.triangles)
+    fill(this.points, this.models.points)
+    this.moving = game.list('anibl0_mem', 'anibl0_struct')
+    const shown = this.shownTiles.image.data as Float32Array
+    for (let tile = 0; tile < TILES; tile++) shown[tile] = tile
+    this.shownTiles.needsUpdate = true
     this.moveTiles()
   }
 
   /** The one picture that takes a moment to unpack. After `load`. */
   async loadInsect(): Promise<void> {
     const { insect, store } = this
+    // Its place in the store is empty after new pictures
+    if (this.withInsect) return
     const { width, data } = await readPng(needed(this.files, INSECT))
     const texels = store.image.data as Uint8Array
     // The first row and column once more, because its texels are blended with those beside them
@@ -235,19 +238,20 @@ export class Banks {
       }
     }
     store.needsUpdate = true
+    this.withInsect = true
   }
 
   /** Flames and the like: the rules count, once per tick. */
   moveTiles(): void {
     const shown = this.shownTiles.image.data as Float32Array
-    const { game } = this
-    shown.forEach((_, tile) => (shown[tile] = tile))
-    for (const moving of game.list('anibl0_mem', 'anibl0_struct')) {
+    for (const moving of this.moving) {
       if (moving.flags & 1) break
-      if (moving.frame_count > 0)
-        shown[moving.tile] = game.rules.bytes[moving.frames + moving.counter]!
+      if (moving.frame_count <= 0) continue
+      const now = this.game.rules.bytes[moving.frames + moving.counter]!
+      if (shown[moving.tile] === now) continue
+      shown[moving.tile] = now
+      this.shownTiles.needsUpdate = true
     }
-    this.shownTiles.needsUpdate = true
   }
 
   /**
@@ -289,30 +293,28 @@ export class Banks {
   }
 
   /** Colours of the model tiles. Empty texels next to seen ones get their colour, or edges are dark. */
-  private readTiles(content: Uint8Array): Uint8Array<ArrayBuffer> {
+  private readTiles(content: Uint8Array): void {
     const { rules } = this.game
     const alpha = rules.address('tile_is_alpha')
-    const out = new Uint8Array(TILES * TILE * TILE * 4)
-    const colours = this.colours.image.data as Uint8Array
+    // Whole pixels: opacity is in the highest byte
+    const colours = new Uint32Array((this.colours.image.data as Uint8Array).buffer)
+    const out = new Uint32Array((this.tiles.image.data as Uint8Array).buffer).fill(0)
     const filled = new Uint8Array(TILE * TILE)
     for (let tile = 0; tile < TILES; tile++) {
-      const row = rules.data.getUint32(alpha + 4 * tile, true) ? 1024 : 0
+      const row = rules.data.getUint32(alpha + 4 * tile, true) ? 256 : 0
       const from = (tile >> 3) * TILE * 256 + (tile & 7) * TILE
-      const start = tile * TILE * TILE * 4
+      const start = tile * TILE * TILE
       for (let i = 0; i < TILE * TILE; i++) {
         const byte = content[from + (i >> 5) * 256 + (i & 31)]!
-        const seen = row ? byte & 15 : byte
-        filled[i] = seen ? 1 : 0
-        const colour = row + byte * 4
-        if (seen) out.set(colours.subarray(colour, colour + 4), start + i * 4)
+        filled[i] = (row ? byte & 15 : byte) ? 1 : 0
+        if (filled[i]) out[start + i] = colours[row + byte]!
       }
       for (let i = 0; i < TILE * TILE; i++) {
-        if (filled[i]) continue
-        const near = neighbour(filled, i)
-        if (near >= 0) out.copyWithin(start + i * 4, start + near * 4, start + near * 4 + 3)
+        const near = filled[i] ? -1 : neighbour(filled, i)
+        if (near >= 0) out[start + i] = out[start + near]! & 0xffffff
       }
     }
-    return out
+    this.tiles.needsUpdate = true
   }
 
   private changed(from: number, ...paths: string[]): boolean {
@@ -348,16 +350,14 @@ const view = (content: Uint8Array) =>
   new DataView(content.buffer, content.byteOffset, content.byteLength)
 
 /** A table for `textureLoad`, four numbers per texel. */
-function table(numbers: Float32Array): DataTexture {
-  const texture = new DataTexture(
-    numbers as Float32Array<ArrayBuffer>,
-    ROW,
-    numbers.length / 4 / ROW,
-    RGBAFormat,
-    FloatType
-  )
-  texture.needsUpdate = true
-  return texture
+const emptyTable = () => new DataTexture(new Float32Array(ROW * 4), ROW, 1, RGBAFormat, FloatType)
+
+/** Puts other numbers into a table. With other rows it is made anew on the card. */
+function fill(table: DataTexture, numbers: Float32Array): void {
+  const height = numbers.length / 4 / ROW
+  if (table.image.height !== height) table.dispose()
+  table.image = { data: numbers as Float32Array<ArrayBuffer>, width: ROW, height }
+  table.needsUpdate = true
 }
 
 /** The original shrinks the parts of pictures that are larger than this. */

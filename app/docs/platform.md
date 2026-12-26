@@ -299,7 +299,7 @@ mood 2:               part 3; every fourth time part 4, if the set has four
 ### Web Audio
 
 - **Two `AudioContext`s,** effects and music, both with 22,050 samples per second. All sounds but two have that rate, the filters of the room were measured at it, and pieces of music meet without a seam. Pausing one of the two is all the original's pause asks for: every voice and fade stands still, and the music goes on.
-- **Sound is on by default.** The contexts are made at once and `resume()` is called in the first `pointerup`, `mousedown` or `keydown`. Until then effects are dropped and not collected. The music needs no special case: its clock stands still. No "click to turn on sound" text.
+- **Sound is on by default.** Browsers play nothing before the first click or key and write a warning for each try, so everything is made with the first `pointerup`, `mousedown` or `keydown` (`first.ts`). Later ones wake a sound that the system has suspended. No "click to turn on sound" text.
 - On `visibilitychange` suspend the context. The original also stands still when another window is in front.
 - Free a voice when `stop` is called, not when the browser reports the end.
 - **Loading:** `tools/pack.ts` makes a file of each sample and packs them by use: effects, fights, ambience, the world view, the ambience of three landscapes, and each drone and each set of drums. `load('sounds 5')` brings what mission 5 can play. Nobody waits for it: a sound that is not there yet is left out. A sample is decoded when it is first heard, and kept as long as its file stays the same.
@@ -312,6 +312,7 @@ mood 2:               part 3; every fourth time part 4, if the set has four
 | `music.ts` | which drone and which drums |
 | `mixer.ts`, `room.ts` | voices in Web Audio, the filters |
 | `band.ts`, `layer2.ts` | music in Web Audio, the decoder |
+| `sound.ts`, `first.ts` | puts all together; waits for the first click |
 | `cues.ts`, `samples.ts` | what a cue plays, the original's files |
 
 **Tests:** `judge/sound.py` plays the same game in the original and in ours, by a random player's keys and clicks, and compares all voices after every picture: cue, object, sample, loudness, side, distance, the place of a circling voice, start and end, and the parts of the music.

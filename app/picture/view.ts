@@ -62,6 +62,9 @@ const DEEPEST = 2 ** 23
 export const bucketOf = (depth: number, bias: number): number =>
   Math.min(Math.max(Math.floor((depth + NEAR + bias) / BUCKET), 0), LAST_BUCKET)
 
+/** The original's mean of three depths, from their sum: a hair less than a third. */
+export const meanOf = (sum: number): number => Math.floor(((sum + 3 * NEAR) * 85) / 256) - NEAR
+
 /** As `View.paint`. */
 export function paintOf(bucket: number, cell: number, step: number): number {
   const place = (cell - Math.floor(cell / SIDE) * (SIDE - ROW)) * STEPS + step

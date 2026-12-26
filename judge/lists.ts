@@ -26,9 +26,11 @@ import {
 import { allLayouts, belongsTo } from '../app/interface/layouts.ts'
 import { colour } from '../app/interface/looks.ts'
 import { eachTriangle } from '../app/interface/panel/model.ts'
-import { pictureOf, readPicturesFrom } from '../app/interface/pictures.ts'
+import { coveredPart, pictureOf, readPicturesFrom } from '../app/interface/pictures.ts'
 import { pointedEntry } from '../app/interface/world/info-panels.ts'
 import type { Screen } from '../app/parts.ts'
+import { Disc } from '../app/picture/disc.ts'
+import { flatCell } from '../app/picture/globe.ts'
 import { View } from '../app/picture/view.ts'
 import { screenOf } from '../app/screen.ts'
 import { readProgram } from '../game/built.ts'
@@ -87,11 +89,12 @@ const describe = (item: object) => {
 
 /** The original gives a picture that is not turned a box for all of it, also for what is empty. */
 function turned(item: SpriteItem): Plain {
-  const { turn, ...more } = item
-  if (!turn || turn.angle) return turn ? { ...more, turn: turn.angle } : more
-  const { part } = turn
+  if (item.turn !== 0) return item
+  const { turn: _, ...more } = item
+  const whole = pictureOf(item.file, item.picture)
+  const { width, height } = whole
+  const part = coveredPart(whole)
   const [across, down] = [item.width / part.width, item.height / part.height]
-  const { width, height } = pictureOf(item.file, item.picture)
   return {
     ...more,
     x: item.x - part.x * across,
@@ -152,7 +155,7 @@ const visible = (item: Plain, i: number, all: Plain[]) => {
   // The original copies the wall behind the menus without a drawing function
   if (item.kind === 'sprite' && item.file.startsWith('febackg')) return false
   if (i && !('opacity' in item) && describe(item) === describe(all[i - 1]!)) return false
-  if (typeof item.at !== 'object' && !overlap(item, SCREEN)) return false
+  if (!overlap(item, SCREEN)) return false
   return item.kind === 'triangles' || item.kind === 'text' || item.width * item.height !== 0
 }
 /** The original also draws faces that show only their edge. We leave them out. */
@@ -160,8 +163,15 @@ const isEdge = (item: Plain) =>
   item.kind === 'triangles' && item.points && Math.abs(areaOf(item.points)) < EDGE
 /** Where the original has a point of the map, in whole units. */
 function projected(game: Game, screen: Screen, { x, y, height }: Spot) {
+  // It only looks. With its hooks it would lead the camera of the game that is compared
+  const mod = { value: () => ({ hook() {} }) }
+  const camera = new CameraMan(Object.create(game, { mod }) as Game).at(1, 1)
+  if (camera.globe) {
+    const disc = new Disc(true)
+    disc.look({ dt: 0, tickPart: 1, turnPart: 1, camera, screen }, flatCell(game))
+    return disc.shows(x, y) ? { ...disc.locate(x, y) } : undefined
+  }
   const view = new View(true)
-  const camera = new CameraMan(game).at(1, 1)
   const matrix = new Int32Array(game.rules.memory.buffer, game.player.address, 9)
   view.look({ dt: 0, tickPart: 1, turnPart: 1, camera, screen }, matrix)
   const { found } = view

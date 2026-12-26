@@ -34,7 +34,7 @@ test('a reward starts where the player sees it', () => {
   }
 })
 
-test('a reward is drawn up to 39 cells ahead, whichever way the camera looks', () => {
+test('a reward is drawn up to 39 cells ahead, on a disc of land up to its edge', () => {
   const corners = new DataView(new ArrayBuffer(16))
   corners.setInt16(10, 39, true)
   // Where the camera stood and looked when the original began a flight at a reward, or did not
@@ -51,9 +51,11 @@ test('a reward is drawn up to 39 cells ahead, whichever way the camera looks', (
     const game = {
       player: { camera_x: x, camera_y: y, camera_angle: angle },
       rules: { data: corners, address: () => 0 },
-      view: () => ({ corners: 0 }),
+      view: () => ({ corners: 0, bounds_kind: 1 }),
     } as unknown as Game
     assert.equal(isDrawn(game, 768, 57088), drawn, `${x} ${y} ${angle}`)
+    const near = { ...game, view: () => ({ corners: 0, bounds_kind: 0, draw_diameter: 50 }) }
+    assert.equal(isDrawn(near as unknown as Game, 768, 57088), false)
   }
 })
 

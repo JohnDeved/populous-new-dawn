@@ -286,11 +286,10 @@ const front = (a: Node<'vec2'>, b: Node<'vec2'>, c: Node<'vec2'>) => {
 export function models(stage: Stage): Part {
   const { records, scene, sorted, things } = stage
   const faces = new Triangles(stage)
-  const mesh = new Mesh()
+  const mesh = new Mesh(new InstancedBufferGeometry(), createMaterial(stage))
   mesh.frustumCulled = false
   mesh.renderOrder = PASS.models
   scene.add(mesh)
-  let instances: InstancedInterleavedBuffer | undefined
   let version = -1
 
   /** The card's buffer grows with the list. */
@@ -298,7 +297,7 @@ export function models(stage: Stage): Part {
     const geometry = new InstancedBufferGeometry()
     const nothing = new Float32Array(PIECE * 3 * 3)
     geometry.setAttribute('position', new BufferAttribute(nothing, 3))
-    const made = (instances = new InstancedInterleavedBuffer(data, STRIDE))
+    const made = new InstancedInterleavedBuffer(data, STRIDE)
     made.setUsage(DynamicDrawUsage)
     FIELDS.forEach((name, i) =>
       geometry.setAttribute(name, new InterleavedBufferAttribute(made, 4, 4 * i))
@@ -307,20 +306,17 @@ export function models(stage: Stage): Part {
     mesh.geometry = geometry
     return made
   }
+  let instances = allocate(records.data)
   const upload = ({ data, count }: Records) => {
-    const buffer = instances?.array === data ? instances : allocate(data)
-    ;(mesh.geometry as InstancedBufferGeometry).instanceCount = count
+    if (instances.array !== data) instances = allocate(data)
+    mesh.geometry.instanceCount = count
     mesh.visible = count > 0
-    buffer.clearUpdateRanges()
-    buffer.addUpdateRange(0, count * STRIDE)
-    buffer.needsUpdate = true
+    instances.clearUpdateRanges()
+    instances.addUpdateRange(0, count * STRIDE)
+    instances.needsUpdate = true
   }
 
   return {
-    mission() {
-      ;(mesh.material as NodeMaterial).dispose()
-      mesh.material = createMaterial(stage)
-    },
     draw({ turnPart, screen }) {
       if (things.version !== version) {
         version = things.version
