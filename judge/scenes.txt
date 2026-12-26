@@ -9,6 +9,7 @@ options-game | menu | menu 13; point 560 300; frames 3 | Options, page Game
 options-sound | options-game | click 320 434; point 320 217; frames 3 | Options, page Sound, pointer on a slider
 options-graphics | options-game | click 440 434; point 560 300; frames 3 | Options, page Graphics
 level-list | menu | menu 15; point 200 255; frames 3 | List of single levels, pointer on a row
+level-list-keys | menu | menu 15; point 600 40; frames 3; key tab; frames 2; key up; frames 3 | List of single levels, the keys move in it. The shadows lean away from its middle
 multiplayer | menu | menu 4; point 560 300; frames 3 | Multiplayer page without services
 quit-question | menu | menu 1; point 320 204; frames 3 | Quit question, pointer on Yes
 credits | menu | call set_interface_state_2_3 12; frames 100 | Credits, scrolling
