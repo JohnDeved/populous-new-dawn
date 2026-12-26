@@ -290,7 +290,7 @@ Drawing options and their defaults come from the table at 005a9a60 (20-byte reco
 - **Star map planets**: `data/plstxNNN.dat`, NNN = level: 512x512 palette bytes, **stored as four 256x256 blocks** (top left, top right, bottom left, bottom right). Palette `plspl0-X.dat`, 256 x 4 bytes, X = landscape bank of that level (header byte 96, as in section 12). The planets are textured with a copy shrunk to 128x128 (00428b90). 00412780 also loads `plsft0-X.dat` as fade table (64 rows of 256) and `plscv0-X.dat` (24576 bytes, use unknown).
 - `plsbackg.dat`, 640x480 palette bytes, is a golden stone wall. It is loaded, but no drawing of it was found. It is not the star field.
 - **Loading picture**: `data/loadlog2.dat`, 130x161 bytes, row by row: the Bullfrog logo. 0 is empty, 254 and 255 are both drawn white. It stands in the middle of a black screen (00522c00). Above it stands the loading text, drawn twice: in palette colour 254, here grey (0x83), and again in 255, white, one pixel right and down.
-- **Films**: `fmv/*.tgq`, Electronic Arts TQI video, 15 fps, with stereo ADPCM sound at 22050 Hz. 320x352 with **pixels twice as wide as high**; only `trailer.tgq` is 320x240 with square pixels. Browsers cannot play them, FFmpeg can read them: `ffmpeg -i X.tgq -vf scale=640:352:flags=neighbor,setsar=1 -c:v libvpx-vp9 -c:a libopus X.webm` (no scale for the trailer).
+- **Films**: `fmv/*.tgq`, Electronic Arts TQI video, 25 pictures a second, with stereo ADPCM sound at 22050 Hz. 320x352 with **pixels twice as wide as high**, `trailer.tgq` 320x240 with double lines. More in [app/docs/platform.md](../../app/docs/platform.md#films).
 
 ## 14. Pictures of the original
 For comparing looks. Settings and versions differ and are not known.

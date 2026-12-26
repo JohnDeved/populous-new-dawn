@@ -1,6 +1,5 @@
 /** Films over the whole window, as the original's player (0057a9a0) shows them. */
 import type { Game } from '../../../game/game.ts'
-import type { PackIndex } from '../../files/files.ts'
 import type { FilmPicture } from './tqi.ts'
 import type { Answer, Order } from './worker.ts'
 
@@ -61,8 +60,9 @@ export function createFilms(game: Game, packs: string): Films {
 
   async function filesOf(name: string): Promise<string[]> {
     const folder = new URL(packs, document.baseURI)
-    const index = await fetch(new URL('index.json', folder), { cache: 'no-cache' })
-    const { films }: PackIndex = await index.json()
+    const signal = AbortSignal.timeout(PATIENCE * 1000)
+    const index = await fetch(new URL('index.json', folder), { cache: 'no-cache', signal })
+    const { films }: { films: Record<string, string[]> } = await index.json()
     return films[name]!.map(file => new URL(file, folder).href)
   }
 
@@ -94,28 +94,32 @@ export function createFilms(game: Game, packs: string): Films {
 async function show(files: Promise<string[]>): Promise<void> {
   const film = document.createElement('div')
   film.style.cssText = STYLE.film
-  const canvas = film.appendChild(document.createElement('canvas'))
-  canvas.style.cssText = STYLE.canvas
   document.body.append(film)
-  const context = new AudioContext({ sampleRate: RATE })
-  const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
-  const settle = () => void (document.hidden ? context.suspend() : context.resume()).catch(() => {})
-  document.addEventListener('visibilitychange', settle)
-  settle()
   const ended = Promise.withResolvers<void>()
   const forget = listen(ended.resolve)
-  worker.addEventListener('error', ({ message }) => ended.reject(new Error(message)))
-  const run = new Run(canvas, context, worker, ended)
+  let context: AudioContext | undefined
+  let worker: Worker | undefined
+  let run: Run | undefined
+  const settle = () => {
+    const change = document.hidden ? context?.suspend() : context?.resume()
+    change?.catch(() => {})
+  }
+  document.addEventListener('visibilitychange', settle)
   try {
-    files.then(names => run.go(names), ended.reject)
+    context = new AudioContext({ sampleRate: RATE })
+    settle()
+    worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+    worker.addEventListener('error', ({ message }) => ended.reject(new Error(message)))
+    run = new Run(film, context, worker, ended)
+    files.then(run.go, ended.reject)
     await ended.promise
   } finally {
-    run.over = true
+    if (run) run.over = true
     forget()
     document.removeEventListener('visibilitychange', settle)
-    worker.terminate()
+    worker?.terminate()
+    context?.close().catch(() => {})
     film.remove()
-    context.close().catch(() => {})
   }
 }
 
@@ -141,7 +145,7 @@ function listen(press: () => void): () => void {
 /** Shows the pictures at their time. The sound is the clock. */
 class Run {
   over = false
-  private readonly canvas: HTMLCanvasElement
+  private readonly canvas = document.createElement('canvas')
   private readonly paper: CanvasRenderingContext2D
   private readonly context: AudioContext
   private readonly worker: Worker
@@ -163,13 +167,14 @@ class Run {
   private before = 0
 
   constructor(
-    canvas: HTMLCanvasElement,
+    film: HTMLElement,
     context: AudioContext,
     worker: Worker,
     ended: PromiseWithResolvers<void>
   ) {
-    this.canvas = canvas
-    this.paper = canvas.getContext('2d', { alpha: false })!
+    this.canvas.style.cssText = STYLE.canvas
+    film.append(this.canvas)
+    this.paper = this.canvas.getContext('2d', { alpha: false })!
     this.context = context
     this.worker = worker
     this.ended = ended
@@ -183,7 +188,8 @@ class Run {
     else this.ended.reject(new Error(answer.problem))
   }
 
-  go(files: string[]): void {
+  go = (files: string[]): void => {
+    if (this.over) return
     this.order({ files })
     this.before = performance.now()
     const step = (now: number) => {
