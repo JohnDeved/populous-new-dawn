@@ -238,13 +238,13 @@ So everything with `near` above 106 (closer than about 4,880 units) has full lou
 
 From 24 to 31 and from 87 to 99 the far ear also gets a little through the filter, 0.03 next to the ends and then 0.01.
 
-The filter is a short, inverted, slightly late copy on the far side. **Stereo effects** (the wind and sea layers) ignore their place and always pass four fixed filters. **Music** is played as it is.
+The filter is a short, inverted, slightly late copy on the far side. **Stereo effects** (the wind and sea layers) ignore their side and pass four fixed filters, unless they circle. **Music** is played as it is.
 
-In Web Audio: per placed voice a source, one gain for each side, and a third gain into one of two **shared** `ConvolverNode`s for the far side. One `ChannelSplitter` with four convolvers serves all stereo effects. The context runs at the rate of the filters. The convolvers must not normalize them.
+In Web Audio: per placed voice a source, one gain for each side, and a third gain into one of two **shared** `ConvolverNode`s for the far side. One `ChannelSplitter` with four convolvers serves all stereo effects but the circling one. The context runs at the rate of the filters. The convolvers must not normalize them.
 
 **Moving voices:** position and side follow every frame. Set gains with `setTargetAtTime`, about 15 ms, against clicks.
 
-**Circling sounds** (rewards, reincarnation, convert): the source moves around the listener, 60 of 2048 steps per frame. It starts at the right or at the left, by lot, and passes the front first. The mixer gets its place in whole numbers, `cos >> 15` to the right and `sin >> 15` ahead (0047fed0), so -2 to 2 each and 14 places in a round. The gain is 1 / distance: 1 near the sides and in front, 0.35 at the least. In front the ears hear it as in the table above. Behind the listener it is muffled: both ears then get it through the filters that stereo effects pass, `AROUND` in `mixer.ts` has the measured numbers [T]. At the original's 20 frames per second while a reward flies that is one round in 1.7 s. The step comes with each picture of the original, not with ours.
+**Circling sounds** (rewards, reincarnation, convert): the source moves around the listener, 60 of 2048 steps per frame. It starts at the right or at the left, by lot, and passes the front first. The mixer gets its place in whole numbers, `cos >> 15` to the right and `sin >> 15` ahead (0047fed0), so -2 to 2 each and 14 places in a round. The gain is 1 / distance: 1 near the sides and in front, 0.35 at the least. In front the ears hear it as in the table above. Behind the listener it is muffled: both ears then get it through the filters that stereo effects pass, `AROUND` in `mixer.ts` has the measured numbers [T]. The one stereo sample among them, the mana reward (cue 0x72, sample 168), passes no filter: left stays left, right stays right, and both have the gain min(1, 1 / distance) at all 14 places [T]. At the original's 20 frames per second while a reward flies that is one round in 1.7 s. The step comes with each picture of the original, not with ours.
 
 **While drawing** a person with `flags3 & 0x1000` (life at a quarter or less) the original loops cue 0xcf, and stops the person's sound when he is drawn without it (004673b0). So only visible people do it. `app/picture/heard.ts` reports who is in view.
 

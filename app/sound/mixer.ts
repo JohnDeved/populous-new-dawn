@@ -26,7 +26,7 @@ const SIDES: readonly (readonly [side: number, ways: Ways])[] = [
   [100, [0, 1, 0, 0.15]], [104, [0, 1, 0, 0.28]], [108, [0, 1, 0, 0.46]], [113, [0, 1, 0, 0.62]],
   [117, [0, 1, 0, 0.75]], [121, [0, 1, 0, 0.87]], [125, [0, 1, 0, 1]],
 ]
-/** The same for all places of a voice that circles, with its distance. See `Voice.across`. */
+/** The same for all places of a mono voice that circles, with its distance. See `Voice.across`. */
 // prettier-ignore
 const AROUND: readonly (readonly [across: number, ahead: number, ways: Ways])[] = [
   [2, 0, [0, 0.5, 0, 0.5]], [1, 0, [0, 1, 0, 1]], [1, 1, [0.071, 0.71, 0, 0.022]],
@@ -36,7 +36,7 @@ const AROUND: readonly (readonly [across: number, ahead: number, ways: Ways])[] 
   [-1, -2, [0.165, -0.161, 0, 0, 0.223, 0.386]], [0, -2, [0, 0, 0, 0, 0.353, 0.353]],
   [1, -2, [-0.129, 0.133, 0, 0, 0.374, 0.243]], [1, -1, [-0.354, 0.36, 0, 0, 0.644, 0.287]],
 ]
-/** A stereo voice has one way. */
+/** A stereo voice has one way: through the room, or past it if it circles. */
 const STEREO: Ways = [1]
 /** Sounds nearer than this have their full loudness, in steps of `near`. */
 const FULL = 20.48
@@ -83,10 +83,11 @@ export class Mixer implements Output {
   private readonly files: Files
   private readonly plays = new Map<Voice, Play>()
   private readonly samples = new Map<string, Ready>()
-  /** Where the ways of a voice lead: a mono one with a side, one that circles, and a stereo one. */
+  /** Where the ways of a voice lead: with a side or circling, mono or stereo. */
   private readonly mono: AudioNode[]
   private readonly around: AudioNode[]
   private readonly stereo: AudioNode[]
+  private readonly aroundStereo: AudioNode[]
 
   constructor(files: Files) {
     this.files = files
@@ -113,6 +114,7 @@ export class Mixer implements Output {
       })
     )
     this.stereo = [sides]
+    this.aroundStereo = [context.destination]
     this.around = [...this.mono, filters[LEFT]![LEFT]!, filters[RIGHT]![RIGHT]!]
   }
 
@@ -151,8 +153,10 @@ export class Mixer implements Output {
     const buffer = this.sample(voice)?.buffer
     if (!buffer) return false
     const second = 2 * buffer.numberOfChannels * buffer.sampleRate
-    const mono = voice.turning ? this.around : this.mono
-    const targets = buffer.numberOfChannels === 2 ? this.stereo : mono
+    const [mono, stereo] = voice.turning
+      ? [this.around, this.aroundStereo]
+      : [this.mono, this.stereo]
+    const targets = buffer.numberOfChannels === 2 ? stereo : mono
     const play: Play = {
       parts: [],
       gains: targets.map(target => {
@@ -244,9 +248,10 @@ export class Mixer implements Output {
 
   /** Gives the gains of a voice its loudness and place, if they have changed. */
   private set(voice: Voice, play: Play, smooth: number): void {
-    const far = voice.flags & (FLAG.everywhere | FLAG.layer) || voice.turning ? 0 : 127 - voice.near
-    const loud = (this.level(voice) / 127) * Math.min(1, FULL / far)
     const ways = play.gains.length === 1 ? STEREO : waysOf(voice)
+    // `AROUND` has the distance already
+    const distance = voice.turning && ways !== STEREO ? 1 : distanceOf(voice)
+    const loud = (this.level(voice) / 127) * distance
     if (loud === play.loud && ways === play.ways) return
     play.loud = loud
     play.ways = ways
@@ -281,6 +286,12 @@ export class Mixer implements Output {
     buffer.copyToChannel(Float32Array.from(numbers), 0)
     return new ConvolverNode(this.context, { buffer, disableNormalization: true, ...MONO })
   }
+}
+
+/** How loud a voice is by its distance. */
+function distanceOf({ flags, near, turning, across, ahead }: Voice): number {
+  if (turning) return Math.min(1, 1 / Math.hypot(across, ahead))
+  return flags & (FLAG.everywhere | FLAG.layer) ? 1 : Math.min(1, FULL / (127 - near))
 }
 
 function waysOf({ side, turning, across, ahead }: Voice): Ways {
