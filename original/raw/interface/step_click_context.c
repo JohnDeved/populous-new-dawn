@@ -14,7 +14,7 @@ void step_click_context(void)
   byte bStack_5;
 
   clear_rddata_chunk();
-  DAT_00895faf = 0;
+  entry_pressed = 0;
   if (pointer_tool == 0xc) {
     iVar5 = (int)player_tribe;
     if ((0 < (int)game_state.tribes[iVar5].commanded_count) ||

@@ -294,6 +294,6 @@ LAB_00437706:;
     load_level_flags = load_level_flags & 0xffffffef;
   }
   move_command_allowed();
-  DAT_00895e98 = order_cursor_picture();
+  order_pointer = order_cursor_picture();
   return;
 }

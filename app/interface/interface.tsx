@@ -11,6 +11,9 @@ import { runTooltip } from './messages/tooltip.ts'
 import { elementAt, mapPlace } from './panel/panel.ts'
 import { inOriginal, isDrawn } from './panel/reward.ts'
 import { forgetOldFiles, readPicturesFrom } from './pictures.ts'
+import { stepCursor } from './world/cursor.ts'
+import { measurePanel, pointedEntry, stepPanels } from './world/info-panels.ts'
+import { SystemPointer } from './world/system-pointer.ts'
 
 /** `draw_mode` */
 const ON_GROUND = 0
@@ -31,7 +34,9 @@ export function createInterface(
   const page = createRoot(root)
   const stage: Stage = new Map()
   let names: string[] = []
-  const pointer = { x: 0, y: 0 }
+  let pointer: View['pointer']
+  let drag: View['drag']
+  const system = new SystemPointer()
   let screen: Screen | undefined
   /** The lists belong to an older tick or to another screen. */
   let old = true
@@ -40,9 +45,16 @@ export function createInterface(
 
   addEventListener('pointermove', ({ clientX, clientY }) => {
     if (!screen) return
-    pointer.x = (clientX * screen.ratio) / screen.scale
-    pointer.y = (clientY * screen.ratio) / screen.scale
+    pointer = {
+      x: (clientX * screen.ratio) / screen.scale,
+      y: (clientY * screen.ratio) / screen.scale,
+    }
   })
+  document.documentElement.addEventListener('pointerleave', () => (pointer = undefined))
+  game.answers.draw_info_panel = (...given) => {
+    const [panel, object, , , , , measures] = given as [number, number, ...number[]]
+    if (measures) measurePanel(game, panel, object)
+  }
 
   function forget() {
     for (const element of stage.values()) element.show([])
@@ -78,7 +90,9 @@ export function createInterface(
     }
     for (const name of names) {
       try {
-        stage.get(name)!.show(layouts.get(name)!(game, on), early)
+        const items = layouts.get(name)!(game, on)
+        stage.get(name)!.show(items, early)
+        if (name === 'pointer') system.show(items)
       } catch (error) {
         game.complain(error, name)
       }
@@ -88,6 +102,9 @@ export function createInterface(
     else delete picture.mapAt
     old = false
   }
+
+  const under = (x: number, y: number) =>
+    pointedEntry(game, ({ name }) => stage.get('infoPanels')?.anchor(name), x, y)
 
   const sameScreen = (now: Screen) =>
     screen?.scale === now.scale &&
@@ -101,6 +118,7 @@ export function createInterface(
     mission() {
       // The colours can be others
       forget()
+      system.forget()
       old = true
       early = false
     },
@@ -113,15 +131,26 @@ export function createInterface(
       // Not only once per picture: what glides needs its place in every tick
       if (screen) show(screen)
       runTooltip(game)
+      stepCursor(game)
+      stepPanels(game)
+      if (!game.globals.middle_drag) drag = pointer
     },
     draw(moment: Moment) {
       if (old || !sameScreen(moment.screen)) show(moment.screen)
       ;({ screen } = moment)
+      stage.get('pointer')!.hidden = system.draw(game, screen, pointer)
       const { project, drawOver } = picture
-      const view: View = { game, screen, moment, project, drawOver, pointer }
+      const view: View = { game, screen, moment, project, drawOver, pointer, drag }
       for (const element of stage.values()) element.draw(view)
     },
-    at: (x, y) => (screen && nameAt(game, screen, x, y)) ?? elementAt(game, x, y),
-    under: (x, y) => (screen ? placeInRules(game, screen, x, y) : {}),
+    at: (x, y) =>
+      (screen && nameAt(game, screen, x, y)) ??
+      elementAt(game, x, y) ??
+      (under(x, y).explains === undefined ? undefined : 'infoPanels'),
+    under(x, y) {
+      if (!screen) return {}
+      const covered = nameAt(game, screen, x, y) ?? elementAt(game, x, y)
+      return { ...(covered ? {} : under(x, y)), ...placeInRules(game, screen, x, y) }
+    },
   }
 }

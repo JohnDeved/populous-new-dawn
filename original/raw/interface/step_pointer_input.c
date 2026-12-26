@@ -61,8 +61,8 @@ LAB_004adc52:
     }
     move_camera_forward((puVar2[1] - camera_drag_y) * 0xc,iVar3);
     move_camera_sideways(iVar5 * 0xc,iVar3);
-    DAT_0089ce68 = (undefined2)*puVar2;
-    DAT_0089ce6a = (undefined2)puVar2[1];
+    middle_drag_x = (undefined2)*puVar2;
+    middle_drag_y = (undefined2)puVar2[1];
     camera_drag_x = *puVar2;
     camera_drag_y = puVar2[1];
   }
@@ -71,9 +71,9 @@ LAB_004adc52:
     DAT_0089ce35 = 0;
     start_camera_spin(0);
     set_follow_camera_mode(0,0,0);
-    DAT_0089ce68 = (undefined2)*puVar2;
+    middle_drag_x = (undefined2)*puVar2;
     iVar5 = *puVar2 - camera_drag_x;
-    DAT_0089ce6a = (undefined2)puVar2[1];
+    middle_drag_y = (undefined2)puVar2[1];
     camera_drag_x = *puVar2;
     iVar3 = scroll_speed * 8 + 0x78;
     camera_drag_y = puVar2[1];

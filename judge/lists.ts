@@ -8,6 +8,7 @@
  * judge/picture.py makes the scenes: `--all .tools/reference`. An element names the functions
  * of the original it stands for (app/interface/layouts.ts). Everything they drew must be in
  * our list and nothing else. The order counts only where two things of one element overlap.
+ * What the pointer finds on info panels must be the same as well.
  */
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
@@ -19,12 +20,14 @@ import {
   originOf,
   type PaintedItem,
   type Spot,
+  sprite,
   type SpriteItem,
 } from '../app/interface/items.ts'
 import { allLayouts } from '../app/interface/layouts.ts'
 import { colour } from '../app/interface/looks.ts'
 import { eachTriangle } from '../app/interface/panel/model.ts'
 import { pictureOf, readPicturesFrom } from '../app/interface/pictures.ts'
+import { pointedEntry } from '../app/interface/world/info-panels.ts'
 import type { Screen } from '../app/parts.ts'
 import { View } from '../app/picture/view.ts'
 import { screenOf } from '../app/screen.ts'
@@ -40,7 +43,9 @@ type Like<One> = One extends unknown
   : never
 type Plain = Like<PaintedItem>
 export type Drawn = Plain & { by: string; layer?: string; texture?: string }
-export type Pointer = { x: number; y: number } | null
+type Point = { x: number; y: number }
+export type Pointer = Point | null
+type PointerPicture = (Point & { file: string; picture: number }) | null
 
 /** REFERENCE names another folder with scenes. */
 const FOLDER = process.env.REFERENCE ?? '.tools/reference'
@@ -161,13 +166,19 @@ function projected(game: Game, screen: Screen, { x, y, height }: Spot) {
   view.look({ dt: 0, tickPart: 1, turnPart: 1, camera, screen }, matrix)
   const { found } = view
   if (!view.locate(x, y, height)) return undefined
-  // The view has the middle of a pixel at a half
-  return { x: Math.floor(found.x - 0.5), y: Math.floor(found.y - 0.5) }
+  // The view has the middle of a pixel at a half. The original cuts, counting from the world's corner
+  const across = Math.trunc(found.x - screen.panel - 0.5)
+  return { x: screen.panel + across, y: Math.trunc(found.y - 0.5) }
 }
 /** What hangs at the pointer or on the map, counted from the corner of the screen like the original's. */
 function fromCorner(game: Game, item: Plain, pointer: Pointer, screen: Screen): Plain[] {
   if (!item.at || !('x' in item)) return [item]
-  const anchor = item.at === 'pointer' ? pointer : projected(game, screen, item.at)
+  const anchor =
+    item.at === 'pointer'
+      ? pointer
+      : item.at === 'drag'
+        ? { x: game.globals.middle_drag_x, y: game.globals.middle_drag_y }
+        : projected(game, screen, item.at)
   const from = anchor && originOf(item, anchor, screen)
   return from ? [{ ...item, x: item.x + from.x, y: item.y + from.y }] : []
 }
@@ -224,6 +235,35 @@ export function* compare(game: Game, all: Drawn[], pointer: Pointer) {
   }
 }
 
+/** What the original found under the pointer on info panels while it drew them, and what we find. */
+function pointedOnPanels(game: Game, screen: Screen, { x, y }: Point): [string, string] {
+  const { globals } = game
+  const {
+    panel,
+    entry,
+    explains,
+    stays = [],
+  } = pointedEntry(game, at => projected(game, screen, at), x, y)
+  const theirs = {
+    panel: globals.info_panel_pointed === 2,
+    entry: globals.entry_pointed && [globals.entry_object, globals.entry_number],
+    explains: globals.pointed_status,
+    // Panels that stay for another reason do not count. One frame has gone since
+    stays: game
+      .list('info_panels', 'info_panel')
+      .flatMap(({ frames_left, stay_frames }, i) =>
+        stays.includes(i) && frames_left === stay_frames - 1 ? [i] : []
+      ),
+  }
+  const ours = {
+    panel: panel === true,
+    entry: entry ? [entry.object, entry.number] : 0,
+    explains: explains ?? 0,
+    stays: stays.toSorted((a, b) => a - b),
+  }
+  return [JSON.stringify(theirs), JSON.stringify(ours)]
+}
+
 function main() {
   const named = process.argv.slice(2).filter(name => !name.startsWith('--'))
   const showAll = process.argv.includes('--all')
@@ -232,13 +272,24 @@ function main() {
   for (const scene of scenesIn(FOLDER, '.memory', named)) {
     const list = JSON.parse(readFileSync(`${FOLDER}/${scene}.json`, 'utf8')) as {
       size: [number, number]
-      pointer: Pointer
+      pointer: PointerPicture
       draws: Drawn[]
+    }
+    if (list.pointer) {
+      const { picture, x, y, file } = list.pointer
+      list.draws.push({ ...sprite(picture, x, y, { file }), by: 'update_screen_2' } as Drawn)
     }
     for (const item of list.draws) if (item.layer !== 'world' && !elementOf(item)) seen.add(item.by)
     if (list.size[0] !== 640) continue // The original lays larger screens out differently, we do not
     const game = new Game(program)
     game.restore(readImage(gunzipSync(readFileSync(`${FOLDER}/${scene}.memory`))).image)
+    if (list.pointer && game.globals.info_panel_count) {
+      const screen = screenOf({ width: 640, height: 480, ratio: 1 })
+      const [found, ours] = pointedOnPanels(game, screen, list.pointer)
+      if (found === ours) good++
+      else bad++
+      if (found !== ours) console.log(`${scene}: pointer on panels\n  - ${found}\n  + ${ours}`)
+    }
     // The original moves these while it draws them, so after the memory was written
     if (game.globals.interface_state === IN_MISSION) game.rules.call('step_reward_flights', 0)
     for (const { name, count, found } of compare(game, list.draws, list.pointer)) {

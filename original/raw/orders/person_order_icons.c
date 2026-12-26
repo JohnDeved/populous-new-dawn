@@ -1,9 +1,9 @@
 #include "../original.h"
 
 // 004369f0
-/* List commands and icon numbers of a person's immediate and queued orders */
+/* List commands and icon numbers of a person's immediate and queued orders. Gives how many */
 
-void person_order_icons(T_person *person,byte *commands,uint *icons)
+int person_order_icons(T_person *person,byte *commands,uint *icons)
 
 {
   ushort uVar1;
@@ -82,5 +82,5 @@ void person_order_icons(T_person *person,byte *commands,uint *icons)
     uVar6 = uVar6 + 1;
     cVar3 = cVar4;
   }
-  return;
+  return cVar3;
 }
