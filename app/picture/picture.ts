@@ -18,6 +18,8 @@ import { map } from './map.ts'
 import { models, PanelModels } from './models.ts'
 import { objects, Things } from './objects.ts'
 import { overlays } from './overlays.ts'
+import { Pointer } from './pick.ts'
+import { Records } from './records.ts'
 import { shadows } from './shadows.ts'
 import { sky } from './sky.ts'
 import { sorted, Sorted } from './sorted.ts'
@@ -52,6 +54,7 @@ export async function createPicture(
   let layers: Part[] = []
   let running = false
   let panelModels: PanelModels | undefined
+  let pointer: Pointer | undefined
 
   async function build() {
     const renderer = new WebGPURenderer({ canvas, antialias: !exact, forceWebGL: webgl })
@@ -64,6 +67,7 @@ export async function createPicture(
     await renderer.init()
     const colours = new Colours(game, files)
     const banks = new Banks(game, files, colours)
+    const things = new Things(game)
     stage = {
       game,
       files,
@@ -76,12 +80,14 @@ export async function createPicture(
       colours,
       ground: new Ground(game, files),
       banks,
-      things: new Things(game),
+      things,
+      records: new Records(game, banks, things),
       sorted: new Sorted(banks),
     }
     const made = stage
     layers = LAYERS.map(layer => layer(made))
     panelModels = new PanelModels(made)
+    pointer = new Pointer(made)
   }
 
   /** The card took everything away, for example after sleep. A lost canvas never comes back. */
@@ -142,6 +148,7 @@ export async function createPicture(
       layers.forEach((layer, i) => {
         if (!onGlobe || EVERYWHERE.includes(LAYERS[i])) layer.draw?.(moment)
       })
+      pointer?.look(moment)
       // The control panel hides the world behind it. Only its round map is drawn there
       const left = Math.floor(moment.screen.panel * moment.screen.scale)
       renderer.setScissor(left, 0, canvas.width - left, canvas.height)
@@ -157,11 +164,8 @@ export async function createPicture(
       }
       renderer.setScissorTest(false)
     },
-    project(x, y, height) {
-      const view = stage?.view
-      return view?.locate(x, y, height) ? { x: view.found.x, y: view.found.y } : undefined
-    },
-    pick: (x, y) => ({ screen: { x, y } }),
+    project: (x, y, height) => pointer?.project(x, y, height),
+    pick: (x, y) => pointer?.pick(x, y) ?? { screen: { x, y } },
     heard: { all: 0, sea: 0, low: 0, high: 0, trees: false, shield: false, weak: [] },
     drawModel: (...given) => panelModels?.add(...given),
   }

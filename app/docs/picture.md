@@ -67,6 +67,8 @@ The picture **only reads** the state. It never writes to it. Two kinds of drawin
 | `sorted.ts` | the sorted list and its shaders | 340 |
 | `shadows.ts` | shadows, halo, swamp, footprints | |
 | `spells.ts` | lightning, tornado, debris, wobbling models | |
+| `overlays.ts` | places for buildings, plans, selection box, brackets, beam of light | 560 |
+| `pick.ts`, `facet.ts` | what is under the pointer; a triangle of the land for the processor | 380 |
 | `sky.ts` | backdrop, clouds, flash | 330 |
 | `globe.ts`, `globe-land.ts`, `small.ts`, `stars.ts`, `disc.ts` | world view, its land, stars and projection | 480 |
 | `globe-mesh.ts`, `whole-map.ts` | the original's triangles of the globe and pixels of the round map, for exact pictures | 190 |
@@ -140,7 +142,7 @@ paint = ((bucket - 1280) * 6370 + cell * 10 + step) / 2^23      // 0 near, 1 far
 | 1 | sky: backdrop, two cloud layers | at far depth | no |
 | 2 | land and water | yes | yes |
 | 3 | closed faces of models | yes | yes |
-| 4 | overlays on the land | yes | no |
+| 4 | free for flat things on the land | yes | no |
 | 5 | **the sorted list**: sprites, shadows, bolts, and faces of modes 4, 7, 22, 32 and cut surfaces | yes | no |
 | 6 | selection box, brackets, halo | no | no |
 
@@ -148,7 +150,7 @@ paint = ((bucket - 1280) * 6370 + cell * 10 + step) / 2^23      // 0 near, 1 far
 
 **The sorted list** (`sorted.ts`) is one instanced draw. The card paints instances in their order, so half transparent pictures blend correctly. The CPU sorts by bucket with linked lists, the original's method: 3,585 heads, the last one queued is painted first. A layer that comes later finds the place of its things by cell and step, so layers can add in any order. No garbage.
 
-An entry has three corners with their places in a texture, 64 bytes: a rectangle, a slanted strip or a triangle with a model tile. Every layer can add to it in its `draw`: `begin(bucket, cell, step)` for a thing, then `picture(...)` or `triangle(...)` for its parts, which stay together. A new effect is a new caller, not a new draw call.
+An entry has three corners with their places in a texture, 64 bytes: a rectangle, a slanted strip or a triangle with a model tile. A triangle has a light, another one for its last corner if wanted, or a colour of the palette (`area`). Every layer can add to it in its `draw`: `begin(bucket, cell, step)` for a thing, then `picture(...)` or `triangle(...)` for its parts, which stay together. A new effect is a new caller, not a new draw call.
 
 Its material needs `forceSinglePass`. Without it Three.js draws a transparent mesh with two sides twice, first all backs and then all fronts, and the order is lost [T, `stage-1`].
 
@@ -264,7 +266,29 @@ Blend, project, bucket, sort, write. In 189 of 190 reference scenes with a view 
 | Swamp, halo, insects, tornado, swarm | more sprites, numbers in drawing.md |
 | Lightning | quads between points; the 32 x 32 blue texture is calculated (004b7de0). Branches: random numbers from **our own** generator, new ones per tick |
 | Reward pictures and flights | sprites and pieces of models above all; 20 steps per second, blended |
-| Drag box, brackets, markers | drawn last; `controls.md` says when |
+
+### Marks
+
+All are entries of the sorted list, with the original's buckets [T, chapter 16].
+
+| Mark | How |
+| --- | --- |
+| Place for the building in hand, plans | the triangles of the land again, right on top of them, with a tile that follows from the neighbours. Red where it is not allowed. The entrance has an arrow |
+| Selection box | 4 triangles per cell around its middle, cut at the box. 0x160 of depth before the ground, 13 buckets more on water. Along its ends and around its corners a strip of light, 8 pixels wide. The tiles lie as the original lays them: a part that is cut begins at its point with the smallest angle around its middle |
+| Beam of light | while a building is in hand or a box is dragged, the original also paints one from above the picture onto the place or the box (00474870). A plan has none. It points at the corners farthest left and right, a fan of 16 triangles, dim outside, bright in the middle. Cells whose two triangles are left of, right of or below the picture do not count, and the corners of the box are kept inside it |
+| Brackets around a person | lines of one pixel around his rectangle, at -400. They show while a click means something for him |
+| Bars of hurt people, group numbers | with the pictures of the person, while a key is held. A number begins 4 pixels left of his middle |
+| White and grey models | their light, see chapter 6 |
+
+### Pointer
+
+The original finds what is under the pointer while it paints (`controls.md` 3.1). `Pointer` in `pick.ts` does the same with only what lies at the pointer: rectangles that `Sprites` has kept in `Things`, boxes and triangles of the models near it, and the cells that the line of sight crosses. It takes the places of the last picture, so it finds what the player sees, in any window. 0.1 to 0.6 ms in Node on a busy machine [T].
+
+Not repeated: the original rounds the corners of a triangle first. At the horizon some shrink to a line, and it then finds ground everywhere along that line, even in the sky. On the last pixel at the edge of a model its rounding can also decide otherwise: 2 of 158,000 places.
+
+Nothing is marked behind the menu, a message box or an info panel that the pointer is on: no brackets, no lit model (0046e030, `isPointing` in `records.ts`).
+
+Where a corner of the box or a crossing lies close to the border of a cell, the original's whole numbers decide about a thin part: it drops one, paints one twice, paints a sliver that we do not have, or begins at the next point. We paint each part of the box once. This can happen in any box, and more often in a large one.
 
 **Limits:** the original stops drawing when its memory for commands is full. We do not. Buffers start at 8,192 layers and double when needed.
 
@@ -490,10 +514,12 @@ The developer menu's speed test shows: time of rules, picture CPU, picture GPU (
 
 **Reference:** `cap.py` and `cap2.py` start a mission in the emulator, hold the camera at a place, leave out the interface, and save the picture, the list of draw calls and the memory at the start of drawing. About 10 to 40 seconds per scene. Our picture is made from **the same memory**, so nothing needs to be equal by luck. The emulated card has 16-bit textures. Its option for 32-bit pictures is broken and must not be used.
 
-Two comparisons:
+Four comparisons:
 
-1. **Numbers,** in Node, no browser, `node judge/people.ts` and `node judge/models.ts`: our list of sprite rectangles (place, size, order) must be equal; projected model corners within 0.4 pixels, with the same light and tile, and models, people and land painted in the same order wherever they overlap; land corners within 1/16.
-2. **Pixels,** in Chromium, exact mode, 540 x 480 beside the control panel.
+1. **The pointer,** in Node: `python judge/pointed.py`, then `node judge/pointed.ts`. 77,200 places in 196 scenes, on the ground and in the world view: person, thing, ground, cell, exact point and target of a click are the original's in 77,061 [T]. 107 times the original hit one of its lines at the horizon, and 32 times we have land where it draws none.
+2. **Marks,** in Node: `python judge/marks.py`, then `node judge/marks.ts`. Every triangle of a place, plan, box or beam has the original's tile and light, its bucket or the next one, and lies within a pixel; brackets show in the same scenes: 856 triangles in the 10 reference scenes with marks [T]. In any box thin parts at the border of a cell can differ (chapter 7, Marks): of 13 scenes with a box 7 agree in full, in the others 3 to 13 triangles are missing or too many, of 44 to 662.
+3. **Numbers,** in Node, no browser, `node judge/people.ts` and `node judge/models.ts`: our list of sprite rectangles (place, size, order) and the group numbers must be equal; projected model corners within 0.4 pixels, with the same light and tile, and models, people and land painted in the same order wherever they overlap; land corners within 1/16.
+4. **Pixels,** in Chromium, exact mode, 540 x 480 beside the control panel.
 
 **Land, water and sky alone** [T]: the original drew 37 scenes without objects and interface, and sky and water in full colours. These are the starts of all 25 missions, the near and high views, four pictures while the view changes, another angle, and the trial's four places.
 

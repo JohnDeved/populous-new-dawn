@@ -16,6 +16,7 @@ import { readImage } from '../game/image.ts'
 /** A line of the list of what the original drew. */
 export interface Drawn {
   kind: string
+  text?: string
   layer?: string
   by: string
   x: number
@@ -42,7 +43,7 @@ const names = new Map(
   readdirSync(GAME, { recursive: true, encoding: 'utf8' }).map(name => [name.toLowerCase(), name])
 )
 const contents = new Map<string, Uint8Array>()
-const files = {
+export const files = {
   load: async () => {},
   set: () => () => {},
   read(path: string) {
@@ -74,9 +75,6 @@ export function* scenes(named: string[]) {
 
 /** Our side of the same moment, rounded like the original. */
 function prepare(game: Game) {
-  // The original decides before its turn how a model blinks under the pointer
-  const { state } = game
-  if (Boolean(state.order_turn & 2) !== Boolean(game.globals.hover_blink)) state.order_turn--
   const colours = new Colours(game, files)
   colours.mission()
   const banks = new Banks(game, files, colours)

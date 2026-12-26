@@ -102,6 +102,20 @@ export class Ground {
     this.corners.needsUpdate = true
   }
 
+  /** For the processor: height of a corner as shown, waves included. */
+  cornerAt(column: number, row: number): number {
+    const corners = this.corners.image.data as Float32Array
+    const at = 4 * ((row & (MAP - 1)) * MAP + (column & (MAP - 1)))
+    const before = corners[at + 2]!
+    return before + (corners[at]! - before) * this.part.value
+  }
+
+  /** For the processor: bits of a cell, see BIT. */
+  bitsAt(column: number, row: number): number {
+    const at = 4 * ((row & (MAP - 1)) * MAP + (column & (MAP - 1)))
+    return (this.cells.image.data as Float32Array)[at]!
+  }
+
   /** This mission hides what nobody has seen. */
   get fog(): boolean {
     return (this.game.globals.level_flags & FOG) !== 0

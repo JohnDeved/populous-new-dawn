@@ -167,11 +167,13 @@ The original decides while painting from back to front: everything that is paint
 | Candidate | Hit test | Result |
 | --- | --- | --- |
 | Person, effect, log, gift | rectangle of the picture as drawn (width and height from the frame header, borders included), **not pixels**. Centred on the anchor, standing on it. Only with `render_flags` 0x80 and not a person in a finished tower | person, model = 0 |
-| Building, tree, vehicle, head | first the box around all points of the model, then a front-facing triangle, invisible faces (mode 0) included. Only the last 3 boxes painted count | model, person = 0 |
+| Building, tree, vehicle, head | first the box around all points of the model, then a front-facing triangle, invisible faces (mode 0) included. Only the last 3 boxes painted count, and each box once: if something covers a part of the model, the rest is no longer found | model, person = 0 |
 | Land | front-facing triangle | cell and point, person = model = 0 |
 
 2. Give each its paint bucket, as in `original/docs/drawing.md` chapter 4: people anchor depth - 300, models and land the mean of three corners, land with a building footprint + 0x100, models minus their bias.
 3. The nearest bucket wins. In one bucket the one queued **first** is on top.
+
+`app/picture/pick.ts` does this. `judge/pointed.py` asks the original for 400 places in each scene, half of them on people and things, and `judge/pointed.ts` compares: the numbers are in `picture.md`, chapter 16.
 
 So a hill hides people behind it, and a person in front of a hut wins over the hut. Effect sprites share the slot of people: the original's name `hovered_person` means "sprite".
 
@@ -183,7 +185,7 @@ Then the original finishes the result (0046e250). **Keep this part in C** as `fi
 - The ground point and cell under the pointer are kept separately. Box corners and building places use the ground, orders and spells use the target.
 - With no land and no object the flags are 0.
 
-Over the control panel the land behind it can still be found, but orders and spells are refused through `pointer_on_hud`.
+Over the control panel the land behind it can still be found, but orders and spells are refused through `pointer_on_hud`. Over an info panel, too, but nothing is marked there: `Input.point` writes `Pointed.panel` to `info_panel_pointed` for the picture.
 
 **When:** the original uses the result of the last picture. We pick at the moment of the event with the event's own position, on the picture that is shown. For hovering, once per picture is enough.
 

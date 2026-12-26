@@ -6,6 +6,8 @@ import { twice } from './twice.ts'
 import { cellOf, REACH } from './view.ts'
 
 const CELLS = 128
+/** Numbers of a frame. */
+export const FRAME = 5
 /** Ids of objects are smaller than this. */
 const IDS = 2000
 /** Farther than this in a turn is a jump: two cells. */
@@ -34,6 +36,8 @@ export class Things {
   kind = new Uint8Array(512)
   type = new Int32Array(512)
   cell = new Uint16Array(512)
+  /** Where a person or effect was painted last, see `painted`. */
+  frame = new Float32Array(512 * FRAME)
   /** Counts up whenever the list was made anew. */
   version = 0
 
@@ -110,6 +114,22 @@ export class Things {
     this.shownY = this.y[id]! + (exact ? cut(dy[id]!, turnPart) : dy[id]! * back)
     this.shownHeight =
       this.height[id]! + (exact ? cut(dheight[id]!, turnPart) : dheight[id]! * back)
+  }
+
+  /** A layer has painted the picture of a thing here, in units. The pointer finds it by that. */
+  painted(i: number, x: number, y: number, width: number, height: number, bucket: number): void {
+    const { frame } = this
+    const at = FRAME * i
+    frame[at] = x
+    frame[at + 1] = y
+    frame[at + 2] = width
+    frame[at + 3] = height
+    frame[at + 4] = bucket
+  }
+
+  /** A new picture begins. */
+  clear(): void {
+    this.frame.fill(0, 0, FRAME * this.count)
   }
 
   /** Make the list for the cell under the camera, if something has changed. */
@@ -229,6 +249,7 @@ export class Things {
     this.kind = twice(this.kind)
     this.type = twice(this.type)
     this.cell = twice(this.cell)
+    this.frame = twice(this.frame)
   }
 }
 
@@ -264,6 +285,7 @@ export function objects({ banks, sorted, things, view }: Stage): Part {
     turn: () => things.turn(),
     draw() {
       things.gather(view.cell.value.x, view.cell.value.y)
+      things.clear()
       sorted.clear()
     },
   }
