@@ -97,8 +97,8 @@ async function start() {
   const controls = test ?? createControls(game, picture, interfaces, camera)
   const sound = createSound(game, files, picture)
   const films = createFilms(game, async name => {
-    const folder = new URL(`${import.meta.env.BASE_URL}packs/`, document.baseURI)
-    return (await files.film(name)).map(file => new URL(file, folder).href)
+    const packs = new URL(`${import.meta.env.BASE_URL}packs/`, document.baseURI)
+    return (await files.film(name)).map(file => new URL(file, packs).href)
   })
   const options = createOptions(game, picture, controls)
   const parts: Part[] = [picture, interfaces, controls, sound, options]
