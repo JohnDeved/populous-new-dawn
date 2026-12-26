@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process'
 import { cpSync, createReadStream, readdirSync, statSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import react from '@vitejs/plugin-react'
@@ -54,6 +55,10 @@ function gameFiles(): Plugin {
     },
   }
 }
+
+// The performance display says which version it measures
+const version = "git describe --always --dirty --exclude '*' || echo unknown"
+process.env.VITE_VERSION ??= execSync(version, { encoding: 'utf8' }).trim()
 
 export default defineConfig({
   // The build runs from any folder of a host
