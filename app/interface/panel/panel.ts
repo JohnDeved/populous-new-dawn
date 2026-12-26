@@ -1,18 +1,21 @@
 import type { Game } from '../../../game/game.ts'
 import type { Places } from '../../../game/places.ts'
 import type { Layout } from '../../parts.ts'
-import type { Item } from '../items.ts'
+import type { Box, Item } from '../items.ts'
 import {
+  boxOf,
   buttonAt,
   clickBoxOf,
   drawnBy,
   eachButton,
   eachPanel,
+  inMission,
   panelAt,
   panelBox,
 } from './buttons.ts'
-import { fixedParts, lowerPanel, mark } from './fixed.ts'
+import { figure, fixedParts, lowerPanel, mark } from './fixed.ts'
 import type { Part } from './parts.ts'
+import { arrival, flights } from './reward.ts'
 import { tabParts } from './tabs.ts'
 
 const parts = { ...fixedParts, ...tabParts }
@@ -25,7 +28,6 @@ const addressOf = ({ rules }: Game, name: string) =>
 const HELPERS: Record<string, string[]> = {
   'panel.map': ['516790', 'add_polygons_globe_no_texture'],
   'panel.tabs': ['4a1e90'],
-  'panel.portrait': ['draw_person_layers'],
   'panel.people': ['draw_follower_count'],
 }
 
@@ -41,9 +43,20 @@ export function panel(layouts: Places<Layout>): void {
       })
   }
   add(fixedParts)
+  layouts.add('panel.figure', buttonsOf({ draw_portrait_button: figure }), {
+    instead: ['draw_person_layers'],
+  })
   layouts.add('panel.lower', lower, { instead: ['draw_panel_background'] })
   add(tabParts)
   layouts.add('panel.mark', marked, { instead: ['draw_pulsing_frame'] })
+  const reward = (name: string, layout: Layout, instead: string[]) =>
+    layouts.add(name, (game, screen) => (inMission(game) ? layout(game, screen) : []), { instead })
+  reward('reward.arrival', arrival, ['step_reward_flights'])
+  reward('reward.flights', flights, [
+    'step_mana_reward_flight',
+    'step_building_reward_flight',
+    'draw_spell_reward',
+  ])
 }
 
 const buttonsOf =
@@ -59,12 +72,17 @@ const buttonsOf =
     return items
   }
 
-const lower: Layout = game => {
+/** Height of the original's screen. On a higher one the background goes on to the end. */
+const HEIGHT = 480
+
+const lower: Layout = (game, screen) => {
   const items: Item[] = []
   const background = addressOf(game, 'draw_panel_background')
   eachPanel(game, (one, glass) => {
-    if (drawnBy(game, one) === background)
-      items.push(...lowerPanel(game, panelBox(game, one), glass))
+    if (drawnBy(game, one) !== background) return
+    const box = panelBox(game, one)
+    if (box.y + box.height === HEIGHT) box.height += Math.max(0, Math.ceil(screen.height) - HEIGHT)
+    items.push(...lowerPanel(game, box, glass))
   })
   return items
 }
@@ -80,10 +98,20 @@ const marked: Layout = game => {
   return items
 }
 
+/** The place of the round map, if there is one now. */
+export function mapPlace(game: Game): Box | undefined {
+  let place: Box | undefined
+  const map = addressOf(game, 'draw_minimap_button')
+  eachButton(game, button => {
+    if (button.draw === map && button.visible) place = boxOf(game, button)
+  })
+  return place
+}
+
 /** Name of the element of the panel at a place in units. */
 export function elementAt(game: Game, x: number, y: number): string | undefined {
   const button = buttonAt(game, x, y)
-  if (!button) return panelAt(game, x, y) ? 'panel.lower' : undefined
+  if (!button) return panelAt(game, x, Math.min(y, HEIGHT - 1)) ? 'panel.lower' : undefined
   for (const [name, part] of Object.entries(parts))
     if (Object.keys(part).some(draw => addressOf(game, draw) === button.draw)) return name
   return undefined

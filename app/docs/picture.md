@@ -238,7 +238,7 @@ Each piece carries the numbers of its object, 80 bytes, written once per tick. T
 - **Blast wobble:** counts pictures in the original. We use ticks: three steps of 25 ms.
 - **Debris** (kind 12): one triangle or quad each, in the same tables, with its own rotation.
 
-Models in the encyclopaedia (`drawModel`) are drawn with the next picture. All their faces go through a sorted list of their own, with the flat projection of drawing.md chapter 6. They are drawn into a corner of the world canvas and copied into a small one for the interface (`plan.md` 8). Three.js can only draw into a second canvas itself with WebGPU, not with WebGL2 [T].
+Models in the encyclopaedia (`drawModel`) are drawn with the next picture. All their faces go through a sorted list of their own, with the flat projection of drawing.md chapter 6. They are drawn into a corner of the world canvas and copied into a small one for the interface (`plan.md` 8). Three.js can only draw into a second canvas itself with WebGPU, not with WebGL2 [T]. What flies to the control panel goes the same way (`drawOver`), only as large as the window.
 
 ## 7. People, effects, shadows
 
@@ -267,7 +267,7 @@ Blend, project, bucket, sort, write. In 190 of 191 reference scenes with a view 
 | Swamp, ring of a spell's reach | more sprites, numbers in drawing.md [T]. The ring turns with the ticks and is blended between them. In exact pictures its middle is where the Shaman will be at the end of the turn, as in the original; else it is where we show her |
 | Insects, tornado, swarm | more sprites, numbers in drawing.md |
 | Lightning | quads between points; the 32 x 32 blue texture is calculated (004b7de0). Branches: random numbers from **our own** generator, new ones per tick |
-| Reward pictures and flights | sprites and pieces of models above all; 20 steps per second, blended |
+| Reward pictures and flights | sprites and pieces of models above all; 20 steps per second, blended. The interface makes the list, `drawOver` draws it (`over.ts`) |
 
 ### Marks
 

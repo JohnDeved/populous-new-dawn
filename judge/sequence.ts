@@ -1,0 +1,27 @@
+// Compares our panel with the original in each tick, for sequence.py
+import type { Game } from '../game/game.ts'
+import { compare, type Drawn, type Pointer } from './lists.ts'
+
+const OURS = /^(panel|reward)\./
+/** At random a charge sparkles at its end, with one of these pictures. */
+const SPARKLES = /"picture",130[0-3]\]/
+
+export class Watch {
+  /** What the original has drawn in this tick. */
+  wanted?: { draws: Drawn[]; pointer: Pointer }
+  /** What is not the same. */
+  found: string[] = []
+
+  constructor(game: Game) {
+    // The original draws before it takes the next pictures of the people
+    game.hooks.add('step_animations', { before: () => this.look(game) })
+  }
+
+  private look(game: Game): void {
+    const { draws, pointer } = this.wanted!
+    this.found = [...compare(game, draws, pointer)]
+      .filter(({ name }) => OURS.test(name))
+      .flatMap(({ name, found }) => found.map(line => `${name} ${line}`))
+      .filter(line => !SPARKLES.test(line))
+  }
+}

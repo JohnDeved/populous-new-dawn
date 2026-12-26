@@ -53,9 +53,18 @@ SMALL void play_sliding(int cue)
   if (voice) slide_voice(voice, 0);
 }
 
+// The original draws the picture before it counts on, so the count alone does not tell what has
+// been on the screen. Unused places in the record keep it for the interface: the number of the
+// picture, 0 for none, and its place
+#define SHOWN(picture) PART(*(picture), 4, 2)
+#define SHOWN_PLACE(picture) PART(*(picture), 6, 4)
+
 SMALL void show_arrival(const int16_t *place, int life)
 {
+  int shown = SHOWN(&arrival_picture), place_shown = SHOWN_PLACE(&arrival_picture);
   clear_record(&arrival_picture, sizeof arrival_picture);
+  SHOWN(&arrival_picture) = shown;
+  SHOWN_PLACE(&arrival_picture) = place_shown;
   arrival_picture.active = 1;
   show_panel_to_player();
   arrival_picture.x = place[0];

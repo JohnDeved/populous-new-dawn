@@ -5,8 +5,12 @@ import type { Places } from '../../game/places.ts'
 import type { Files, Interface, Layout, Moment, Picture, Screen } from '../parts.ts'
 import { Element, type Stage, type View } from './element.tsx'
 import { allLayouts, fromBackToFront } from './layouts.ts'
-import { elementAt } from './panel/panel.ts'
+import { elementAt, mapPlace } from './panel/panel.ts'
+import { inOriginal, isDrawn } from './panel/reward.ts'
 import { forgetOldFiles, readPicturesFrom } from './pictures.ts'
+
+/** `draw_mode` */
+const ON_GROUND = 0
 
 /**
  * Everything over the world: panel, messages, menus. After each tick every layout says what its
@@ -16,7 +20,7 @@ export function createInterface(
   game: Game,
   files: Files,
   root: HTMLElement,
-  project: Picture['project']
+  picture: Picture
 ): Interface & { layouts: Places<Layout> } {
   readPicturesFrom(files.read)
   const layouts = allLayouts(game.complain)
@@ -40,6 +44,24 @@ export function createInterface(
     for (const element of stage.values()) element.show([])
   }
 
+  // A reward flies from where it is drawn. If it is not, it begins on the round map
+  game.hooks.add('reward_flight_start_point', {
+    replace(original, place, reward) {
+      const { x, y, height } = game.view('object', reward!)
+      // In the world view a reward has no picture
+      const drawn = game.globals.draw_mode === ON_GROUND && isDrawn(game, x, y)
+      const at = drawn && screen ? picture.project(x, y, height) : undefined
+      const seen =
+        at && at.x > screen!.panel && at.x < screen!.width && at.y > 0 && at.y < screen!.height
+      if (!seen) return original(place!, reward!)
+      const start = inOriginal(screen!, at.x, at.y)
+      game.rules.data.setInt16(place!, start.x, true)
+      game.rules.data.setInt16(place! + 2, start.y, true)
+      return 1
+    },
+    priority: -1,
+  })
+
   function show(on: Screen) {
     if (forgetOldFiles()) forget()
     const wanted = layouts.names()
@@ -57,6 +79,9 @@ export function createInterface(
         game.complain(error, name)
       }
     }
+    const map = mapPlace(game)
+    if (map) picture.mapAt = map
+    else delete picture.mapAt
     old = false
   }
 
@@ -87,7 +112,8 @@ export function createInterface(
     draw(moment: Moment) {
       if (old || !sameScreen(moment.screen)) show(moment.screen)
       ;({ screen } = moment)
-      const view: View = { game, screen, moment, project, pointer }
+      const { project, drawOver } = picture
+      const view: View = { game, screen, moment, project, drawOver, pointer }
       for (const element of stage.values()) element.draw(view)
     },
     at: (x, y) => elementAt(game, x, y),

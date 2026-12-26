@@ -4,7 +4,7 @@
  */
 import type { Game } from '../../game/game.ts'
 import { letter } from './fonts.ts'
-import type { Box, Item, SpriteItem } from './items.ts'
+import type { Box, Item, PaintedItem, SpriteItem } from './items.ts'
 import { contentOf, HOLE, type Picture, pictureOf } from './pictures.ts'
 
 /** Red, green, blue and opacity of every pixel, for the part of the screen in `box`. */
@@ -16,9 +16,11 @@ export interface Painting {
 /** What a picture's byte does to the pixel at `at`. */
 type Dot = (at: number, value: number) => void
 /** Gives the way an item colours its pixels. */
-type Ink = (item: Item) => Dot
+type Ink = (item: PaintedItem) => Dot
 
-export function paint(game: Game, items: readonly Item[], box: Box): Painting {
+/** Leaves models out, they belong to the graphics card. */
+export function paint(game: Game, all: readonly Item[], box: Box): Painting {
+  const items = all.filter(item => item.kind !== 'model')
   const pixels = new Uint8ClampedArray(4 * box.width * box.height)
   const wall = items.find(item => item.kind === 'sprite' && item.file.startsWith(WALL))
   if (wall) paintMenu(pixels, items, box, (wall as { file: string }).file.slice(WALL.length))
@@ -83,7 +85,7 @@ const LAST_LINE = 479
  */
 function paintMenu(
   pixels: Uint8ClampedArray<ArrayBuffer>,
-  items: readonly Item[],
+  items: readonly PaintedItem[],
   box: Box,
   set: string
 ): void {
@@ -107,7 +109,7 @@ function paintMenu(
 
 // Shapes -------------------------------------------------------------------------------------
 
-function draw(items: readonly Item[], box: Box, ink: Ink): void {
+function draw(items: readonly PaintedItem[], box: Box, ink: Ink): void {
   for (const item of items) {
     const dot = ink(item)
     const view = clipped(box, item.clip)

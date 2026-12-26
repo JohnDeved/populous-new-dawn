@@ -3,6 +3,8 @@
 SMALL void step_arrival_picture(void)
 {
   T_arrival_picture *picture = &arrival_picture;
+  SHOWN(picture) = picture->active ? picture->picture + picture->frame : 0;
+  SHOWN_PLACE(picture) = PART(*picture, 0, 4);
   if (!picture->active) return;
   if (--picture->life < 1) picture->active = 0;
   else if (++picture->frame >= picture->frames) picture->frame = 0;
