@@ -90,7 +90,10 @@ async function start() {
   const test = address.has('speedtest') ? new SpeedTest(game, camera) : undefined
   const controls = test ?? createControls(game, picture, interfaces, camera)
   const sound = createSound(game, files, picture)
-  const films = createFilms(game, `${import.meta.env.BASE_URL}packs/`)
+  const films = createFilms(game, async name => {
+    const folder = new URL(`${import.meta.env.BASE_URL}packs/`, document.baseURI)
+    return (await files.film(name)).map(file => new URL(file, folder).href)
+  })
   const parts: Part[] = [picture, interfaces, controls, sound]
   if (address.has('state')) parts.push(createState(game))
   if (address.has('numbers')) parts.push(createNumbers())
