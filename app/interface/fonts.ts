@@ -17,7 +17,7 @@ export function widthOf(font: string, text: string): number {
 export const lineHeight = (font: string): number => letter(font, 'A', 0).height
 
 /** A line can end behind each of these. */
-const ENDS = ' -,.:;'
+export const ENDS = ' -,.:;'
 
 /**
  * Lines as the original breaks them (0045ec10). It looks at the width before it takes the next

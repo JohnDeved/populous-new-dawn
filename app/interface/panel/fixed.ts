@@ -1,5 +1,6 @@
 /** The part of the control panel that is always there. */
 import type { Game } from '../../../game/game.ts'
+import type { Records } from '../../../game/names.ts'
 import {
   area,
   type Box,
@@ -284,19 +285,33 @@ function standing(
   x: number,
   y: number
 ): Item[] {
-  const { rules, globals } = game
   const direction = ((game.player.camera_angle - shaman.angle - 0x380) & 0x700) >> 8
   const row = shaman.sprite + direction + shaman.tribe * DIRECTIONS
-  const start = rowOf(game, globals.vstart_related, 'vstart_struct', row)
-  const step = rules.data.getUint16(start.frames + 2 * shaman.frame, true)
+  const start = rowOf(game, game.globals.vstart_related, 'vstart_struct', row)
+  return layersOf(game, start, shaman.frame, x, y, inPortrait)
+}
+
+type Layer = Records['vele_struct']
+/** The portrait leaves out one kind of layer. */
+const inPortrait = ({ flags }: Layer) => Boolean(flags & 0x1f0) || ((flags >> 8) & 0xfe) !== 2
+
+/** One picture of an animation: the layers that `shows` lets through. */
+export function layersOf(
+  game: Game,
+  start: Records['vstart_struct'],
+  step: number,
+  x: number,
+  y: number,
+  shows: (layer: Layer) => boolean
+): Item[] {
+  const { rules, globals } = game
+  const row = rules.data.getUint16(start.frames + 2 * step, true)
   const items: Item[] = []
-  let next = rowOf(game, globals.vfra_related_2, 'vfra_struct_2', step).first_element
+  let next = rowOf(game, globals.vfra_related_2, 'vfra_struct_2', row).first_element
   while (next) {
     const part = rowOf(game, globals.vele_0_mem, 'vele_struct', next)
     ;({ next } = part)
-    // The portrait leaves out one kind of layer
-    const omitted = !(part.flags & 0x1f0) && ((part.flags >> 8) & 0xfe) === 2
-    if (omitted || !part.sprite) continue
+    if (!part.sprite || !shows(part)) continue
     const picture = part.sprite / 8
     const mirror = MIRRORS[(part.flags & 3) ^ (start.mirrored ? 1 : 0)]
     const left = start.mirrored ? -(part.x + pictureOf('hspr0-0', picture).width) : part.x

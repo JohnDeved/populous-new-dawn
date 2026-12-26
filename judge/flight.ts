@@ -1,6 +1,6 @@
 /**
- * Compares what flies to the control panel with the original's picture, pixel by pixel. The
- * graphics card draws it, so this needs the page.
+ * Compares what flies to the control panel, and the models of the encyclopaedia, with the
+ * original's picture, pixel by pixel. The graphics card draws it, so this needs the page.
  *
  *     node judge/flight.ts                all scenes with a flight, WebGPU and WebGL2
  *     node judge/flight.ts reward-lands   only these
@@ -25,6 +25,8 @@ const FLIGHTS = new Set([
   'step_building_reward_flight',
   'step_mana_reward_flight',
   'draw_spell_reward',
+  // The model on a page of the encyclopaedia
+  'd3d_exec_create',
 ])
 /** The map, signs over things, the tooltip and what hangs at the pointer have other judges. */
 const OTHERS = new Set([

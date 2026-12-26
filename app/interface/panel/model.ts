@@ -54,11 +54,11 @@ const WAITS = FLIGHT + 1
 /** The model as it is after this tick. `x` and `y` are its point 0, `target` the button. */
 export function modelOf(
   game: Game,
-  flight: Records['building_flight'],
+  flight: Pick<Records['building_flight'], 'model' | 'size' | 'angle' | 'pitch' | 'pieces'>,
   whole: boolean,
   x: number,
   y: number,
-  target: ModelItem['target']
+  target: ModelItem['target'] = { x, y }
 ): ModelItem {
   const { rules, globals } = game
   const { data, bytes } = rules

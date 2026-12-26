@@ -450,6 +450,7 @@ class DrawList:
 
     def __init__(self, o, display):
         self.o, self.display, self.files, self.made = o, display, {}, {}
+        self.begins = {STARTUP}
         display.on_create = self._name_texture
         read = WINDOWS['ReadFile'][1]
 
@@ -507,12 +508,12 @@ class DrawList:
     # Who asked ---------------------------------------------------------------
     def _callers(self):
         """The functions that led here, nearest first. Old return addresses still lie on the stack in between.
-        A right one belongs to a chain of calls that begins in the main loop."""
+        A right one belongs to a chain of calls that begins in one of `begins`."""
         o, cpu = self.o, self.o.cpu
         inside = STARTS[bisect.bisect(STARTS, cpu.reg_read(UC_X86_REG_EIP)) - 1]
         stack = np.frombuffer(o.read(at := cpu.reg_read(UC_X86_REG_ESP), (STACK + STACK_SIZE - at) & ~3), np.uint32)
         code = stack[(stack >= STARTS[0]) & (stack < 0x590000)]
-        chains, called = [], {STARTUP}  # functions that a chain has reached, None for all
+        chains, called = [], set(self.begins)  # functions that a chain has reached, None for all
         for caller, target in reversed([call for call in map(self._call, map(int, code)) if call]):
             if caller in called or None in called:
                 called.add(target)

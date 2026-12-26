@@ -12,8 +12,10 @@ import {
   countsNearby,
   FOLLOWERS,
   followers,
+  frameOf,
   isHeld,
   LAND_SHAPING,
+  type Look,
   meter,
   type Part,
   rowOf,
@@ -37,17 +39,21 @@ const SHOTS = [
 ] as const
 
 const spell: ButtonLayout = (button, game) => {
-  const { rules, state } = game
-  const box = boxOf(game, button)
   if (!button.picture) return [buttonFrame(game, button, BUTTON)]
-  const number = rules.call('spell_order', button.key)
+  const number = game.rules.call('spell_order', button.key)
+  return drawSpell(game, button, number, boxOf(game, button))
+}
+
+/** Frame, shots, icon and charge. The encyclopaedia shows spells like this too. */
+export function drawSpell(game: Game, button: Look, number: number, box: Box): Item[] {
+  const { rules, state } = game
   const type = rowOf(game, game.globals.spell_table, 'spell_type', number)
   const profile = rowOf(game, state.profiles, 'tribe_profile', game.globals.player_tribe)
   const shaping = state.game_flags & LAND_SHAPING
   const known = profile.spells & (1 << number)
   // A few shots of a spell that the tribe does not know
   const gift = !shaping && !known && button.state !== REWARD && button.key !== 0
-  const items = [buttonFrame(game, button, gift ? GIFT_BUTTON : BUTTON)]
+  const items = [frameOf(game, button, gift ? GIFT_BUTTON : BUTTON, box)]
   if (button.state === REWARD) return [...items, centred(UNKNOWN_SPELL, box, { opacity: GLASS })]
 
   const held = isHeld(button)
