@@ -7,9 +7,3 @@ export function wordsAt({ rules }: Game, address: number): string {
     words += String.fromCharCode(code)
   return words
 }
-
-/** The memory must have room for the text and the 0 behind it. */
-export function writeWords({ rules }: Game, address: number, words: string): void {
-  for (let i = 0; i <= words.length; i++)
-    rules.data.setUint16(address + 2 * i, words.charCodeAt(i) || 0, true)
-}
