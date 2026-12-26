@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Game } from '../../../game/game.ts'
+import { screenOf } from '../../screen.ts'
 import { turning } from '../items.ts'
 import { inOriginal, isDrawn, shift } from './reward.ts'
 
@@ -9,7 +10,7 @@ const SCREENS = [
   { width: 640, height: 480 },
   { width: 853.3, height: 480 },
   { width: 640, height: 1138 },
-].map(size => ({ ...size, scale: 1, ratio: 1, panel: 100 }))
+].map(size => screenOf({ ...size, ratio: 1 }))
 
 test('a reward flies through the middle of any screen to the same button', () => {
   for (const screen of SCREENS) {

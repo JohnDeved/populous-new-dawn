@@ -4,19 +4,45 @@ import type { Game } from '../../game/game.ts'
 import type { Places } from '../../game/places.ts'
 import type { Files, Interface, Layout, Moment, Picture, Screen } from '../parts.ts'
 import { Element, type Stage, type View } from './element.tsx'
+import type { Pointed } from '../../game/input.ts'
+import type { Box, Spot } from './items.ts'
 import { allLayouts, fromBackToFront } from './layouts.ts'
-import { placeButtons } from './messages/box.ts'
+import { isOnButton, placeButtons } from './messages/box.ts'
 import { nameAt, placeInRules } from './messages/messages.ts'
 import { runTooltip } from './messages/tooltip.ts'
-import { elementAt, mapPlace } from './panel/panel.ts'
+import { elementAt, mapPlace, takesClick } from './panel/panel.ts'
+import { inPanel } from './panel/place.ts'
 import { inOriginal, isDrawn } from './panel/reward.ts'
 import { forgetOldFiles, readPicturesFrom } from './pictures.ts'
 import { stepCursor } from './world/cursor.ts'
 import { measurePanel, pointedEntry, stepPanels } from './world/info-panels.ts'
+import { touchButtonAt } from './touch/touch.ts'
 import { SystemPointer } from './world/system-pointer.ts'
+import { nearestPlace, placeOn, type Screens, screensOf, viewOn } from './zoom.ts'
 
 /** `draw_mode` */
 const ON_GROUND = 0
+
+/** Groups of elements that are larger than the world on a small window, see `screenOf`. */
+const ENLARGED = new Set([
+  'infoPanels',
+  'messageTabs',
+  'panel',
+  'tooltip',
+  'reward',
+  'resultLine',
+  'touch',
+  'status',
+  'question',
+  'countdown',
+])
+
+const larger = ({ x, y, width, height }: Box, by: number): Box => ({
+  x: x * by,
+  y: y * by,
+  width: width * by,
+  height: height * by,
+})
 
 /**
  * Everything over the world: panel, messages, menus. After each tick every layout says what its
@@ -38,13 +64,19 @@ export function createInterface(
   let drag: View['drag']
   const system = new SystemPointer()
   let screen: Screen | undefined
+  /** The window as the last picture had it, and the screens that the elements get. */
+  let whole: Screen
+  let screens: Screens
   /** The lists belong to an older tick or to another screen. */
   let old = true
   /** The rules have played a turn that is not shown yet. */
   let early = false
+  /** The player uses his fingers, and there is no arrow. */
+  let touched = false
 
-  addEventListener('pointermove', ({ clientX, clientY }) => {
-    if (!screen) return
+  addEventListener('pointermove', ({ clientX, clientY, pointerType }) => {
+    if (!screen || pointerType === 'touch') return
+    touched = false
     pointer = {
       x: (clientX * screen.ratio) / screen.scale,
       y: (clientY * screen.ratio) / screen.scale,
@@ -67,10 +99,11 @@ export function createInterface(
       // In the world view a reward has no picture
       const drawn = game.globals.draw_mode === ON_GROUND && isDrawn(game, x, y)
       const at = drawn && screen ? picture.project(x, y, height) : undefined
-      const seen =
-        at && at.x > screen!.panel && at.x < screen!.width && at.y > 0 && at.y < screen!.height
+      const seen = at && at.x > whole.panel && at.x < whole.width && at.y > 0 && at.y < whole.height
       if (!seen) return original(place!, reward!)
-      const start = inOriginal(screen!, at.x, at.y)
+      const { large } = screens
+      const from = placeOn(screens, large, at.x, at.y)
+      const start = inOriginal(large, from.x, from.y)
       game.rules.data.setInt16(place!, start.x, true)
       game.rules.data.setInt16(place! + 2, start.y, true)
       return 1
@@ -78,7 +111,15 @@ export function createInterface(
     priority: -1,
   })
 
+  const screenFor = (name: string) =>
+    name === 'messageBox'
+      ? screens.box
+      : ENLARGED.has(name.split('.')[0]!)
+        ? screens.large
+        : screens.plain
+
   function show(on: Screen) {
+    screens = screensOf(game, on)
     if (forgetOldFiles()) forget()
     const wanted = layouts.names()
     if (wanted.length !== names.length || wanted.some((name, i) => name !== names[i])) {
@@ -90,28 +131,68 @@ export function createInterface(
     }
     for (const name of names) {
       try {
-        const items = layouts.get(name)!(game, on)
+        const items = layouts.get(name)!(game, screenFor(name))
         stage.get(name)!.show(items, early)
         if (name === 'pointer') system.show(items)
       } catch (error) {
         game.complain(error, name)
       }
     }
-    const map = mapPlace(game)
-    if (map) picture.mapAt = map
+    const map = mapPlace(game, screens.large)
+    if (map) picture.mapAt = larger(map, on.zoom)
     else delete picture.mapAt
     old = false
   }
 
-  const under = (x: number, y: number) =>
-    pointedEntry(game, ({ name }) => stage.get('infoPanels')?.anchor(name), x, y)
+  function pointedOnPanels(x: number, y: number) {
+    const at = placeOn(screens, screens.large, x, y)
+    const placeOf = ({ name }: Spot) => stage.get('infoPanels')?.anchor(name)
+    return pointedEntry(game, placeOf, at.x, at.y)
+  }
+
+  /** Name of what covers the world here. */
+  function coverAt(x: number, y: number): string | undefined {
+    if (!screen) return undefined
+    const { large } = screens
+    const at = placeOn(screens, large, x, y)
+    return (
+      nameAt(game, screens, x, y) ??
+      touchButtonAt(game, large, at.x, at.y) ??
+      elementAt(game, large, at.x, at.y)
+    )
+  }
+
+  const under = (x: number, y: number): Partial<Pointed> =>
+    screen
+      ? {
+          ...(coverAt(x, y) ? {} : pointedOnPanels(x, y)),
+          ...placeInRules(game, screens, x, y),
+        }
+      : {}
+
+  /** A click here does something, apart from the world. */
+  function takesClickAt(x: number, y: number): boolean {
+    const name = coverAt(x, y)
+    if (!name) {
+      const { entry, row, button, link } = under(x, y)
+      return (entry ?? row ?? button ?? link) !== undefined
+    }
+    if (name === 'messageBox') {
+      const at = placeOn(screens, screens.box, x, y)
+      return isOnButton(game, screens.box, at.x, at.y)
+    }
+    const at = placeOn(screens, screens.large, x, y)
+    return !name.startsWith('panel.') || takesClick(game, screens.large, at.x, at.y)
+  }
 
   const sameScreen = (now: Screen) =>
-    screen?.scale === now.scale &&
-    screen.width === now.width &&
-    screen.height === now.height &&
-    screen.panel === now.panel &&
-    screen.ratio === now.ratio
+    whole?.scale === now.scale &&
+    whole.width === now.width &&
+    whole.height === now.height &&
+    whole.panel === now.panel &&
+    whole.ratio === now.ratio &&
+    whole.fingers === now.fingers &&
+    whole.fold === now.fold
 
   return {
     layouts,
@@ -129,7 +210,7 @@ export function createInterface(
     tick({ turn }) {
       early ||= turn
       // Not only once per picture: what glides needs its place in every tick
-      if (screen) show(screen)
+      if (screen) show(whole)
       runTooltip(game)
       stepCursor(game)
       stepPanels(game)
@@ -137,20 +218,31 @@ export function createInterface(
     },
     draw(moment: Moment) {
       if (old || !sameScreen(moment.screen)) show(moment.screen)
-      ;({ screen } = moment)
-      stage.get('pointer')!.hidden = system.draw(game, screen, pointer)
+      whole = moment.screen
+      screen = screens.plain
+      stage.get('pointer')!.hidden = system.draw(game, screen, pointer) || touched
       const { project, drawOver } = picture
       const view: View = { game, screen, moment, project, drawOver, pointer, drag }
-      for (const element of stage.values()) element.draw(view)
+      const largeView = viewOn(view, screens.large)
+      const boxView = viewOn(view, screens.box)
+      for (const [name, element] of stage) {
+        const on = screenFor(name)
+        element.draw(on === screen ? view : on === screens.box ? boxView : largeView)
+      }
     },
     at: (x, y) =>
-      (screen && nameAt(game, screen, x, y)) ??
-      elementAt(game, x, y) ??
-      (under(x, y).explains === undefined ? undefined : 'infoPanels'),
-    under(x, y) {
-      if (!screen) return {}
-      const covered = nameAt(game, screen, x, y) ?? elementAt(game, x, y)
-      return { ...(covered ? {} : under(x, y)), ...placeInRules(game, screen, x, y) }
+      coverAt(x, y) ??
+      (screen && pointedOnPanels(x, y).explains !== undefined ? 'infoPanels' : undefined),
+    under,
+    inPanel(x, y, beyond) {
+      if (!screen) return undefined
+      const at = placeOn(screens, screens.large, x, y)
+      return inPanel(screens.large, at.x, at.y, beyond)
+    },
+    near: (x, y, room) => nearestPlace(x, y, room, takesClickAt),
+    touch(at) {
+      touched = true
+      pointer = at
     },
   }
 }
