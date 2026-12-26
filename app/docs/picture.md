@@ -478,6 +478,23 @@ F3, `&performance` in the address, or a tap with three fingers shows and hides i
 - **The card's time** comes from Three.js (`GPUTimer`): `timestamp-query` with WebGPU, `EXT_disjoint_timer_query_webgl2` with WebGL 2. Chromium cuts it to 0.1 ms. Some browsers offer neither.
 - **Cut clocks:** Chromium counts in steps of 0.1 ms, others in whole milliseconds. Averages over many pictures are still right, single worst values are not.
 
+### The speed test
+
+The button "Speed test", or `?speedtest` in the address, loads the page anew and plays the same game on every machine, about 40 seconds (`speedtest.ts`). Mission 25 has the largest army and towns: 408 people and 857 objects at the start.
+
+| Station | Shows |
+| --- | --- |
+| Village | the own town, nothing happens |
+| Coast | a wide view with much sea |
+| Flight | the camera turns and moves all the time |
+| Battle | 320 more Warriors and Firewarriors fight |
+| Fire | two Firestorms, Volcano, Earthquake, Tornado and Lightning on the town |
+| High view | the same from above |
+
+It stands in the place of the player's hands, so mouse and keys change nothing. It counts ticks, not time: 50 to settle down, then 200 that count. A slow machine plays the same game, only longer. So the checksum of `game_state` at the end is the same everywhere with the same version; another one means that something besides the rules has changed the game.
+
+"Could" is an estimate: 1000 divided by the time of the processor or of the card, whichever is longer. It leaves out the browser's own work, and cards slow down when they have little to do.
+
 ## 16. Tests
 
 **Reference:** `cap.py` and `cap2.py` start a mission in the emulator, hold the camera at a place, leave out the interface, and save the picture, the list of draw calls and the memory at the start of drawing. About 10 to 40 seconds per scene. Our picture is made from **the same memory**, so nothing needs to be equal by luck. The emulated card has 16-bit textures. Its option for 32-bit pictures is broken and must not be used.

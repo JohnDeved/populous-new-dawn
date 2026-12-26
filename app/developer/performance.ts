@@ -138,6 +138,7 @@ export function showPerformance(watch: Watch): void {
     const texts = [rates, work, drawn, cost].map(text => text.textContent)
     return [watch.machine.about(), ...texts].join('\n\n')
   })
+  addButton(box, 'Speed test', startSpeedTest)
   const size = addButton(box, '', () => showLess(!box.classList.contains('less')))
   addButton(box, 'Close', () => show(false))
   showLess(remembers(LESS) ?? innerWidth < NARROW)
@@ -155,6 +156,12 @@ export function showPerformance(watch: Watch): void {
   )
   onThreeFingers(() => show(!box.isConnected))
   if (new URLSearchParams(location.search).has('performance') || remembers(SHOWN)) show(true)
+}
+
+/** The test wants a fresh page, so that it finds the same game on every machine. */
+function startSpeedTest() {
+  const webgl = new URLSearchParams(location.search).has('webgl')
+  location.search = webgl ? '?speedtest&webgl' : '?speedtest'
 }
 
 const digits = (number: number) => (Number.isFinite(number) ? number.toFixed(1) : '-')

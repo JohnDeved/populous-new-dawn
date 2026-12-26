@@ -6,6 +6,7 @@ import { createControls } from './controls/controls.ts'
 import { createNumbers } from './controls/numbers.ts'
 import { createPerformance, showPerformance } from './developer/performance.ts'
 import { showScenes } from './developer/scenes.tsx'
+import { SPEED_MISSION, SpeedTest } from './developer/speedtest.ts'
 import { createState } from './developer/state.ts'
 import { createFiles } from './files/files.ts'
 import { createInterface } from './interface/interface.tsx'
@@ -20,6 +21,7 @@ const NO_PANEL = 4
 const SCREENS: Record<number, string[]> = { 7: ['menu'], 10: ['menu', 'star map'], 12: ['menu'] }
 
 const address = new URLSearchParams(location.search)
+if (address.has('speedtest')) address.set('mission', String(SPEED_MISSION))
 const canvas = document.querySelector('canvas')!
 const root = document.getElementById('interface')!
 
@@ -52,14 +54,16 @@ async function start() {
   const picture = await createPicture(game, files, canvas, look)
   const interfaces = createInterface(game, files, root, picture.project)
   const camera = new CameraMan(game)
-  const controls = createControls(game, picture, interfaces, camera)
+  const test = address.has('speedtest') ? new SpeedTest(game, camera) : undefined
+  const controls = test ?? createControls(game, picture, interfaces, camera)
   const sound = createSound(game, files, picture)
   const parts: Part[] = [picture, interfaces, controls, sound]
   if (address.has('state')) parts.push(createState(game))
   if (address.has('numbers')) parts.push(createNumbers())
   const watch = createPerformance(game, { picture, interface: interfaces, controls, sound })
   parts.push(watch)
-  showPerformance(watch)
+  if (test) test.begin(watch)
+  else showPerformance(watch)
   // For the console, and for the browser runs of the judge
   Object.assign(globalThis, { game, picture, camera })
 
@@ -75,6 +79,7 @@ async function start() {
     await files.load('core', `mission ${mission}`)
     game.boot()
     game.start(mission, 'single')
+    test?.open()
   }
   await Promise.all(parts.map(part => part.mission?.()))
   /**
