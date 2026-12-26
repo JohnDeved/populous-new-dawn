@@ -73,7 +73,7 @@ const panel: Layout = (game, screen) => {
   return items
 }
 
-/** What a click on a level does. The original has no box behind it, but keeps room for one. */
+/** What a click does. The original has no box behind it, but keeps room for one. */
 const tooltip: Layout = game => {
   const { globals, milliseconds } = game
   const { star_map_tooltip: number, star_map_flags: flags } = globals

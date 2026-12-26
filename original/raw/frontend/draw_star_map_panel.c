@@ -1,6 +1,6 @@
 #include "star_map.h"
 
-enum { NOT_WON_YET = 0x3d3, WON_BEFORE = 0x3d4 };  // texts
+enum { BEGIN_WORLD = 0x3d2, NOT_WON_YET, WON_BEFORE };  // texts
 enum { START_X = 577, START_Y = 430, START_PICTURE = 11 };
 
 SMALL int is_pointed(int left, int top, int picture)
@@ -24,5 +24,6 @@ void draw_star_map_panel(void)
     if (button->pointed) text = won ? WON_BEFORE : NOT_WON_YET;
   }
   start_button_pointed = is_pointed(START_X, START_Y, START_PICTURE);
+  if (start_button_pointed) text = BEGIN_WORLD;
   if (!(star_map_flags & CLOSING_IN)) draw_star_map_tooltip(text);
 }

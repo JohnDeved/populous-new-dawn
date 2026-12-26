@@ -405,7 +405,7 @@ This path, not the single mission start of the judge (00410d00), is what the gam
 
 ### What opens next (`unlock_next_levels` 00412960)
 
-Converted by now (`original/raw/frontend`), so the C is used. These rules give the original's answer in all 182 cases of 60 random campaigns, won in any possible order and with repeats [T]:
+The C in `original/raw/frontend` decides. These rules give the original's answer in all 182 cases of 60 random campaigns, won in any possible order and with repeats [T]. `game/campaign.json` holds the cases, and `node judge/campaign.ts` plays the whole way in the page, from New Game to the credits:
 
 ```
 after winning n:

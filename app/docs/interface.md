@@ -594,7 +594,7 @@ Same rows and places as menu 16: Continue Game 220,159, Load Game 247,189, Save 
 - Start button (hand), 37 x 37, at 577,430: picture 10, lit, only under the pointer, clicked at 578,431. Else it is a part of the panel.
 - Name `"%02d : %s"`, `felo20`, gold, centred at x 320, y 400.
 - Pointer: `plspanel` picture 12 (26 x 27).
-- Tooltip of a hole after 500 ms, texts 979 and 980 (not won, won): `fettwe`, **without a box**: the code for its frame is empty. But it keeps room for one, in steps of 4 pixels, on the screen: centred on the pointer, 30 above it. The half second starts again only with the other text. [E]
+- Tooltip after 500 ms, texts 978 (start button), 979 and 980 (hole of a world not won, won): `fettwe`, **without a box**: the code for its frame is empty. But it keeps room for one, in steps of 4 pixels, on the screen: centred on the pointer, 30 above it. The half second starts again only with the other text. [E]
 - Start: the camera closes in for 30 frames, before the first start of all it waits 200 ms.
 
 ## 11. Encyclopaedia
