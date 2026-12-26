@@ -70,6 +70,8 @@ export interface Flow {
   change(setUp: () => void | Promise<void>): Promise<void>
   /** The game stands still until this is over, for example a film. */
   wait(until: Promise<unknown>): void
+  /** After a change that has failed, for example without a network: the same once more. */
+  retry(): void
   /** An error: what stands in memory may be broken, so it does not go on. */
   stop(error: unknown): void
 }
@@ -98,6 +100,8 @@ export function createFlow(needs: Needs): Flow {
   /** Counts the changes: only the newest one is carried out. */
   let changes = 0
   let busy = Promise.resolve()
+  /** The change that has failed last, if nothing has begun since. */
+  let failed: (() => void | Promise<void>) | undefined
   /** Films and the like that run now. */
   let waits = 0
   /** We start a mission now, and its files are there. */
@@ -159,7 +163,7 @@ export function createFlow(needs: Needs): Flow {
 
   function change(setUp: () => void | Promise<void>): Promise<void> {
     const own = ++changes
-    wanted = undefined
+    wanted = failed = undefined
     ready = false
     loads = true
     fail()
@@ -173,7 +177,11 @@ export function createFlow(needs: Needs): Flow {
       loads = false
     })
     // An older one does not matter any more
-    busy = busy.catch(error => void (own === changes && stop(error)))
+    busy = busy.catch(error => {
+      if (own !== changes) return
+      failed = setUp
+      stop(new Error(`${error.message}. A key or a click tries again.`, { cause: error }))
+    })
     return busy
   }
 
@@ -263,6 +271,9 @@ export function createFlow(needs: Needs): Flow {
       waits++
       const done = () => void waits--
       until.then(done, done)
+    },
+    retry() {
+      if (failed) void change(failed)
     },
     stop,
   }
