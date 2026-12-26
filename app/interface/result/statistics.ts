@@ -82,7 +82,9 @@ function timeTaken(game: Game): string {
   const { session_flags, load_level_flags } = game.globals
   const { level_clock } = game.state
   const stands = session_flags & (WON | LOST | PAUSED) || load_level_flags & CLOCK_STOPPED
-  const seconds = Math.trunc((stands ? level_clock : game.milliseconds - level_clock) / 1000)
+  // After loading a long game the start lies before 0
+  const time = stands ? level_clock : game.milliseconds - level_clock
+  const seconds = Math.trunc((time | 0) / 1000)
   return [seconds / 3600, (seconds % 3600) / 60, seconds % 60]
     .map(part => String(Math.trunc(part)).padStart(2, '0'))
     .join(':')

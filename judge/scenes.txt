@@ -80,7 +80,7 @@ won | m1 | set game_state.tribes[0].flags 0x40000; turns 40; until draw_mode 0; 
 won-blinks | won | turns 6; key space; frames 8 | Result with statistics, its state and the note have blinked away
 won-statistics | won | key space; frames 8 | Result with statistics
 statistics-rewards | m10 | set game_state.statistics[0][10] -1; set game_state.statistics[0][11] -1; set game_state.permanent_spell_rewards 0x1c08; set game_state.permanent_building_rewards 0x2040; set game_state.level_reward_count 8; set game_state.permanent_reward_count 8; set game_state.statistics[0][3] 1234; set game_state.level_clock -8000000; key s; frames 3 | Statistics with more rewards than fit side by side, some not found
-statistics-tutorial | tutorial | key s; frames 3 | Statistics of the tutorial
+statistics-tutorial | tutorial | bits level_flags_1 0x20; frames 3 | Statistics of the tutorial, which no key opens there
 lost-statistics | m1 | set game_state.tribes[0].flags 0x20000; turns 60; key space; frames 8 | Result of a lost mission
 m10 | | mission 10; set tooltip_delay 2; intro; point 600 100; frames 3 | Mission 10: tribe with several classes, warm sky, objective tab
 tab-tooltip | m10 | point 115 466; frames 8 | Tooltip of a message tab

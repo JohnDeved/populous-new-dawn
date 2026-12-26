@@ -3,8 +3,9 @@
  * and the screen after them. judge/sequence.py compares each tick of the same way with the original;
  * here the loop of the page, its files and its pictures are what counts.
  *
- *     node judge/end.ts ['victory in the campaign' ...]
+ *     node judge/end.ts ['defeat in the campaign' ...]
  *
+ * judge/campaign.ts wins the whole campaign this way.
  * `pnpm run dev` has to run, or PAGE is the address of the page. Pictures go to work/end-*.png.
  */
 import type { Game } from '../game/game.ts'
@@ -20,49 +21,29 @@ const [WON, LOST] = [
   [0x40000, 0x2000000],
   [0x20000, 0x4000000],
 ] as const
-const [MENUS, STAR_MAP, CREDITS] = [7, 10, 12]
-/** `level_flags_1`, and what a record of the campaign says of its missions. */
+const [MISSION, MENUS, STAR_MAP] = [2, 7, 10]
+/** `level_flags_1` */
 const STATISTICS = 0x20
-const [FINISHED, OPEN] = [1, 4]
+/** What the record of the campaign says of a mission that can be played and is not won. */
+const OPEN = 4
 
 interface End {
   mission: number
   how: 'campaign' | 'single'
   ends: readonly [number, number]
-  /** The screen afterwards, and the last mission with something in its record. */
+  /** The screen afterwards. */
   screen: number
-  record?: [mission: number, flags: number]
 }
 const ENDS: Record<string, End> = {
   victory: { mission: 1, how: 'single', ends: WON, screen: MENUS },
   defeat: { mission: 2, how: 'single', ends: LOST, screen: MENUS },
-  'victory in the campaign': {
-    mission: 1,
-    how: 'campaign',
-    ends: WON,
-    screen: STAR_MAP,
-    record: [2, OPEN],
-  },
-  'defeat in the campaign': {
-    mission: 1,
-    how: 'campaign',
-    ends: LOST,
-    screen: STAR_MAP,
-    record: [1, OPEN],
-  },
-  'end of the campaign': {
-    mission: 25,
-    how: 'campaign',
-    ends: WON,
-    screen: CREDITS,
-    record: [25, FINISHED],
-  },
+  'defeat in the campaign': { mission: 1, how: 'campaign', ends: LOST, screen: STAR_MAP },
 }
 
 const browser = await openBrowser()
 let bad = 0
 for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(ENDS)) {
-  const { mission, ends, screen, record } = ENDS[name]!
+  const { mission, how, ends, screen } = ENDS[name]!
   const page = await browser.newPage({ viewport: { width: 640, height: 480 } })
   const problems: string[] = []
   page.on('pageerror', error => problems.push(error.message))
@@ -71,10 +52,25 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys
   try {
     await page.goto(`${process.env.PAGE ?? 'http://localhost:5173/'}?mission=${mission}&webgl`)
     await page.waitForFunction(() => 'drawn' in globalThis, undefined, { timeout: 60000 })
-    await page.evaluate(async start => {
-      if (start.how === 'campaign') game.rules.call('start_campaign')
-      await play(start.mission, start.how)
-    }, ENDS[name]!)
+    const wait = { timeout: 90000 }
+    const until = (number: number) =>
+      page.waitForFunction(
+        wanted => {
+          const { interface_state, interface_state_3 } = game.globals
+          return flow.ready && interface_state === wanted && interface_state_3 === 3
+        },
+        number,
+        wait
+      )
+    if (how === 'campaign') {
+      // A film comes before the star map, and any key ends it
+      await page.evaluate(() => void game.rules.call('start_campaign'))
+      await page.waitForTimeout(1500)
+      await page.keyboard.press('Space')
+      await until(STAR_MAP)
+      await page.evaluate(number => play(number, 'campaign'), mission)
+      await until(MISSION)
+    }
     // Through the tour and the first messages: a mission stands still while a box is open
     for (let quiet = 0; quiet < 8;) {
       const waits = await page.evaluate(() => {
@@ -87,7 +83,6 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys
       await page.waitForTimeout(250)
     }
     await page.evaluate(([flag]) => void (game.player.flags |= flag), ends)
-    const wait = { timeout: 90000 }
     await page.waitForFunction(bit => game.globals.session_flags & bit, ends[1], wait)
     await page.waitForFunction(() => !game.globals.input_lock_owners, undefined, wait)
     await page.waitForTimeout(500)
@@ -97,20 +92,15 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys
     await page.waitForTimeout(500)
     await picture('statistics')
     await page.keyboard.press('Space')
-    await page.waitForFunction(() => game.globals.interface_state !== 2 && flow.ready, null, wait)
-    await page.waitForTimeout(3000)
+    await page.waitForFunction(was => game.globals.interface_state !== was, MISSION, wait)
+    await page.waitForTimeout(4000)
     await picture('next')
     const now = await page.evaluate(() => {
       const { interface_state, campaign_record } = game.globals
-      const flags = Array.from(
-        { length: 25 },
-        (_, i) => game.rules.bytes[campaign_record + 0x60 + 0xa4 * i]!
-      )
-      return { screen: interface_state, last: flags.findLastIndex(Boolean) + 1, flags }
+      return [interface_state, ...game.rules.bytes.subarray(campaign_record + 0x60).slice(0, 1)]
     })
-    if (now.screen !== screen) problems.push(`screen ${now.screen} in place of ${screen}`)
-    const wrong = record && (now.last !== record[0] || !(now.flags[record[0] - 1]! & record[1]))
-    if (wrong) problems.push(`the record of the campaign is ${now.flags.join(' ')}`)
+    if (now[0] !== screen) problems.push(`screen ${now[0]} in place of ${screen}`)
+    if (how === 'campaign' && now[1] !== OPEN) problems.push(`the campaign says ${now[1]}`)
   } catch (error) {
     problems.push(String(error))
   }
