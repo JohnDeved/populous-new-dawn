@@ -49,6 +49,9 @@ export interface Voice {
   /** Circles around the listener: where it is, 2048 around, and its steps. */
   angle: number
   turning: number
+  /** The same as the mixer gets it: how far to the right and ahead, -2 to 2 in whole numbers. */
+  across: number
+  ahead: number
 }
 
 /** Plays samples. It asks `next` and `done` of the voices about their ends. */
@@ -221,6 +224,8 @@ export class Voices {
       over: false,
       angle: 0,
       turning: 0,
+      across: 0,
+      ahead: 0,
     }
     if (flags & FLAG.layer) voice.volume = this.layer(voice)
     else if (!(flags & FLAG.everywhere)) this.place(voice)
@@ -229,7 +234,7 @@ export class Voices {
     if (cue === HIT && this.thing.class === SHOT) voice.object = 0
     if (CIRCLING.has(cue)) {
       voice.turning = this.random(2) ? CIRCLE_STEP : -CIRCLE_STEP
-      voice.angle = voice.turning > 0 ? 0 : HALF_TURN
+      this.turnTo(voice, voice.turning > 0 ? 0 : HALF_TURN)
     }
     this.all.unshift(voice)
     return voice
@@ -339,15 +344,23 @@ export class Voices {
     if (!(voice.flags & FLAG.everywhere) && voice.object) {
       if (!here) {
         if (voice.flags & (FLAG.loop | FLAG.chain)) this.end(voice, true)
-      } else if (this.place(voice)) output.move(voice)
-      else return this.end(voice, false)
+      } else if (!this.place(voice)) return this.end(voice, false)
+      else if (!voice.turning) output.move(voice)
     }
     if (voice.turning) this.circle(voice)
   }
 
   private circle(voice: Voice): void {
     this.output.move(voice)
-    voice.angle = (voice.angle + voice.turning) & (TURN - 1)
+    this.turnTo(voice, (voice.angle + voice.turning) & (TURN - 1))
+  }
+
+  /** 0047fed0 */
+  private turnTo(voice: Voice, angle: number): void {
+    const { data } = this.game.rules
+    voice.angle = angle
+    voice.across = data.getInt32(this.cosine + 4 * angle, true) >> 15
+    voice.ahead = data.getInt32(this.sine + 4 * angle, true) >> 15
   }
 
   /** Stop a voice (0048b010). At once, loops and chains still play their sample to its end. */

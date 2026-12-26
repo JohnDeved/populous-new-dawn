@@ -234,7 +234,9 @@ So everything with `near` above 106 (closer than about 4,880 units) has full lou
 | 58 to 65 | .7 | .7 |
 | 66, 70, 75, 79 | .65, .6, .55, .5 | .8, .85, .85, .9 |
 | 83, 87, 92, 96 | .4, .3, .2, .1 | .9, .95, .95, 1 |
-| 100 to 127 | filter x .15, .28, .47, .62, .75, .87, 1 (steps at 104, 108, 113, 117, 121, 125) | 1 |
+| 100 to 127 | filter x .15, .28, .46, .62, .75, .87, 1 (steps at 104, 108, 113, 117, 121, 125) | 1 |
+
+From 24 to 31 and from 87 to 99 the far ear also gets a little through the filter, 0.03 next to the ends and then 0.01.
 
 The filter is a short, inverted, slightly late copy on the far side. **Stereo effects** (the wind and sea layers) ignore their place and always pass four fixed filters. **Music** is played as it is.
 
@@ -242,7 +244,7 @@ In Web Audio: per placed voice a source, one gain for each side, and a third gai
 
 **Moving voices:** position and side follow every frame. Set gains with `setTargetAtTime`, about 15 ms, against clicks.
 
-**Circling sounds** (rewards, reincarnation, convert): the source moves around the listener at half loudness [T], 60 of 2048 steps per frame. It starts at the right or at the left, by lot, and passes the front first. Behind the listener it is muffled by the same filters. At the original's 20 frames per second while a reward flies that is one round in 1.7 s. The step comes with each picture of the original, not with ours.
+**Circling sounds** (rewards, reincarnation, convert): the source moves around the listener, 60 of 2048 steps per frame. It starts at the right or at the left, by lot, and passes the front first. The mixer gets its place in whole numbers, `cos >> 15` to the right and `sin >> 15` ahead (0047fed0), so -2 to 2 each and 14 places in a round. The gain is 1 / distance: 1 near the sides and in front, 0.35 at the least. In front the ears hear it as in the table above. Behind the listener it is muffled: both ears then get it through the filters that stereo effects pass, `AROUND` in `mixer.ts` has the measured numbers [T]. At the original's 20 frames per second while a reward flies that is one round in 1.7 s. The step comes with each picture of the original, not with ours.
 
 **While drawing** a person with `flags3 & 0x1000` (life at a quarter or less) the original loops cue 0xcf, and stops the person's sound when he is drawn without it (004673b0). So only visible people do it. `app/picture/heard.ts` reports who is in view.
 
@@ -285,7 +287,7 @@ mood 1:               part 2
 mood 2:               part 3; every fourth time part 4, if the set has four
 ```
 
-- **Stop:** straight fade over the same 1.74 s. Opening the world view with the animation pauses the music and lets it go on afterwards. **Pausing the game does not stop the music,** only the effects.
+- **Stop:** straight fade over the same 1.74 s. Every screen stops the music when it ends (00457a60, 004a4960), and that of the next one begins when the fade is over. `start_single_level` still asks for music while the menu ends: nothing starts then. Restart Level lets the music go on. Opening the world view with the animation pauses the music and lets it go on afterwards. **Pausing the game does not stop the music,** only the effects.
 - Loudness `music_volume / 127`. Defaults: sound 127, music 55. All settings are globals that the options of the original change: `sound_on`, `sound_volume`, `music_mode` (0 off), `music_volume`, and bit 0x4000000 of `level_flags` for the sound quality: without it no layers of the ambience and no fades.
 - **Browsers cannot decode the drones** (Chrome refuses layer II [T]). `app/sound/layer2.ts` does it, 200 lines. Its window is the one of the original's own decoder, in the tables of the program (`mpeg_window`). It differs from FFmpeg by at most 0.00004 [T]. The drone is decoded about two seconds ahead, one frame of 52 ms per picture, into three buffers that go round.
 - There is **no speech** apart from short calls of the people and the Shaman, which are ordinary cues. Texts are never read aloud. The intro film has its own sound.
@@ -297,7 +299,7 @@ mood 2:               part 3; every fourth time part 4, if the set has four
 - **Sound is on by default.** The contexts are made at once and `resume()` is called in the first `pointerup`, `mousedown` or `keydown`. Until then effects are dropped and not collected. The music needs no special case: its clock stands still. No "click to turn on sound" text.
 - On `visibilitychange` suspend the context. The original also stands still when another window is in front.
 - Free a voice when `stop` is called, not when the browser reports the end.
-- **Loading:** `tools/pack.ts` makes a file of each sample and packs them by use: effects, fights, ambience, the world view, the ambience of three landscapes, and each drone and each set of drums. `load('sounds 5')` brings what mission 5 can play. Nobody waits for it: a sound that is not there yet is left out. A sample is decoded when it is first heard, and kept.
+- **Loading:** `tools/pack.ts` makes a file of each sample and packs them by use: effects, fights, ambience, the world view, the ambience of three landscapes, and each drone and each set of drums. `load('sounds 5')` brings what mission 5 can play. Nobody waits for it: a sound that is not there yet is left out. A sample is decoded when it is first heard, and kept as long as its file stays the same.
 - **A mod** hooks or replaces a cue by its number: `sound.cues.hook('45', { after: call => ... })`. The answer is the number of a sample, a file `sound/effects/N` with the original's header of 40 bytes. The mod can bring such a file with a new number.
 
 | File in `app/sound/` | Holds |
@@ -309,7 +311,7 @@ mood 2:               part 3; every fourth time part 4, if the set has four
 | `band.ts`, `layer2.ts` | music in Web Audio, the decoder |
 | `cues.ts`, `samples.ts` | what a cue plays, the original's files |
 
-**Tests:** `judge/sound.py` plays the same game in the original and in ours, by a random player's keys and clicks, and compares all voices after every picture: cue, object, sample, loudness, side, distance, start and end, and the parts of the music.
+**Tests:** `judge/sound.py` plays the same game in the original and in ours, by a random player's keys and clicks, and compares all voices after every picture: cue, object, sample, loudness, side, distance, the place of a circling voice, start and end, and the parts of the music.
 
 ## 3. Saves
 

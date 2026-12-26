@@ -6,9 +6,9 @@ python judge/sound.py GAME_FOLDER [--mission 1] [--ticks 2000] [--seed 1] [--lan
 Build first with original/build.py wasm; needs node 24. The player and both games are those of
 input.py. The original gets a pretend sound library here: it notes what the program hands over, and
 says when a sample is over by its length. After every tick both must have the same voices in the same
-order: cue, object, sample, loudness, side, distance and what happens to them, and the same music. The
-original draws its land in every fourth tick, or as --land says: 1 for each, slowly, 0 for never. What the
-sound knows of that picture must agree too. --picture 83 is a slow computer with one picture for each turn,
+order: cue, object, sample, loudness, side, distance, the place of a circling one and what happens to them,
+and the same music. The original draws its land in every fourth tick, or as --land says: 1 for each, slowly,
+0 for never. What the sound knows of that picture must agree too. --picture 83 is a slow computer with one picture for each turn,
 for longer games: all times then go in such steps. judge/sound.ts is the other half.
 
 Five things are changed in the original. Only the last can be heard, as a start one picture later:
@@ -97,7 +97,9 @@ class Mixer:
     def request(self, at):
         words = struct.unpack('<17iI20I', self.o.read(at, 0x98))
         r = dict(zip(('sample', 'bank', 'group', 'flags', 'chance', 'mask'), words))
+        across, _, ahead = struct.unpack('<3f', self.o.read(at + 0x38, 12))
         return r | dict(volume=words[12], side=signed(words[17]), away=words[18], loops=words[32], user=words[33],
+                        turns=(across, ahead) if across or ahead else None,
                         chain=words[34], done=words[35], fade=words[9], overlap=words[8])
 
     def link(self, _o, channel, at):
@@ -128,6 +130,8 @@ class Mixer:
 
     def change(self, _o, channel, at):
         r, c = self.request(at), self.channels.get(channel)
+        if c and r['mask'] & 1 and r['turns']:
+            self.note('turn', c, *map(int, r['turns']))
         if c and r['mask'] & 0x8000 and r['flags'] & 0x2000:
             c['fades'] = self.o.milliseconds + r['fade'] / c['pace']
             self.note('fade', c)

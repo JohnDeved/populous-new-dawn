@@ -10,23 +10,36 @@ import { FLAG, type Output, type Voice } from './voices.ts'
 /** Samples per second of nearly all sounds, and of the room's filters. */
 export const RATE = 22050
 /**
- * From this side on: loudness left, right, and through the filter for the ear that is turned away.
- * 0 is left, 127 right.
+ * How loud a mono voice is on its ways to the ears: left, right, from the left to the right ear and from
+ * the right to the left ear, and for sounds behind the listener into the left and into the right ear. The
+ * last four pass a filter of the room.
  */
+type Ways = readonly number[]
+/** From this side on, 0 is left and 127 right. */
 // prettier-ignore
-const SIDES = [
-  [0, 1, 0, 1], [3, 1, 0, 0.83], [7, 1, 0, 0.69], [11, 1, 0, 0.52], [15, 1, 0, 0.29], [20, 1, 0, 0.16],
-  [24, 1, 0.1, 0], [28, 0.95, 0.2, 0], [32, 0.95, 0.3, 0], [36, 0.9, 0.4, 0], [41, 0.9, 0.5, 0],
-  [45, 0.85, 0.55, 0], [49, 0.85, 0.6, 0], [53, 0.8, 0.65, 0], [58, 0.7, 0.7, 0], [66, 0.65, 0.8, 0],
-  [70, 0.6, 0.85, 0], [75, 0.55, 0.85, 0], [79, 0.5, 0.9, 0], [83, 0.4, 0.9, 0], [87, 0.3, 0.95, 0],
-  [92, 0.2, 0.95, 0], [96, 0.1, 1, 0], [100, 0, 1, 0.15], [104, 0, 1, 0.28], [108, 0, 1, 0.47],
-  [113, 0, 1, 0.62], [117, 0, 1, 0.75], [121, 0, 1, 0.87], [125, 0, 1, 1],
-] as const
+const SIDES: readonly (readonly [side: number, ways: Ways])[] = [
+  [0, [1, 0, 1]], [3, [1, 0, 0.83]], [7, [1, 0, 0.69]], [11, [1, 0, 0.52]], [15, [1, 0, 0.29]],
+  [20, [1, 0, 0.16]], [24, [1, 0.1, 0.03]], [28, [0.95, 0.2, 0.01]], [32, [0.95, 0.3]], [36, [0.9, 0.4]],
+  [41, [0.9, 0.5]], [45, [0.85, 0.55]], [49, [0.85, 0.6]], [53, [0.8, 0.65]], [58, [0.7, 0.7]],
+  [66, [0.65, 0.8]], [70, [0.6, 0.85]], [75, [0.55, 0.85]], [79, [0.5, 0.9]], [83, [0.4, 0.9]],
+  [87, [0.3, 0.95, 0, 0.01]], [92, [0.2, 0.95, 0, 0.01]], [96, [0.1, 1, 0, 0.03]],
+  [100, [0, 1, 0, 0.15]], [104, [0, 1, 0, 0.28]], [108, [0, 1, 0, 0.46]], [113, [0, 1, 0, 0.62]],
+  [117, [0, 1, 0, 0.75]], [121, [0, 1, 0, 0.87]], [125, [0, 1, 0, 1]],
+]
+/** The same for all places of a voice that circles, with its distance. See `Voice.across`. */
+// prettier-ignore
+const AROUND: readonly (readonly [across: number, ahead: number, ways: Ways])[] = [
+  [2, 0, [0, 0.5, 0, 0.5]], [1, 0, [0, 1, 0, 1]], [1, 1, [0.071, 0.71, 0, 0.022]],
+  [0, 1, [0.7, 0.7]], [0, 2, [0.35, 0.35]], [-1, 1, [0.672, 0.141, 0.009]],
+  [-2, 1, [0.447, 0, 0.13]], [-2, 0, [0.5, 0, 0.5]],
+  [-2, -1, [0.345, -0.342, 0, 0, 0.093, 0.436]], [-2, -2, [0.204, -0.201, 0, 0, 0.126, 0.329]],
+  [-1, -2, [0.165, -0.161, 0, 0, 0.223, 0.386]], [0, -2, [0, 0, 0, 0, 0.353, 0.353]],
+  [1, -2, [-0.129, 0.133, 0, 0, 0.374, 0.243]], [1, -1, [-0.354, 0.36, 0, 0, 0.644, 0.287]],
+]
+/** A stereo voice has one way. */
+const STEREO: Ways = [1]
 /** Sounds nearer than this have their full loudness, in steps of `near`. */
 const FULL = 20.48
-/** Loudness of a voice that circles. */
-const CIRCLING = 0.5
-const MIDDLE = 64
 /** Lengths of fades, in bytes of the sound: the ends of voices, and from layer to layer. */
 const [FADE, CROSSING] = [0x1400, 0x7800]
 /** Changes of loudness take about this long, in seconds, or they would click. */
@@ -41,16 +54,24 @@ interface Part {
   start: number
   end: number
 }
+/** A sample, decoded once. */
+interface Ready {
+  /** A mod can bring another one. */
+  file: Uint8Array
+  buffer: AudioBuffer
+  loopStart: number
+  loopEnd: number
+}
 interface Play {
   parts: Part[]
-  /** Mono: left, right, and the filters for sounds from the left and from the right. Stereo: one. */
+  /** One for each way. */
   gains: GainNode[]
   chain: boolean
   /** Seconds from one sample of a chain into the next. */
   crossing: number
-  /** Loudness and side that are set. */
+  /** What the gains are set to. */
   loud: number
-  side: number
+  ways: Ways
   fadesUntil: number
 }
 
@@ -61,10 +82,11 @@ export class Mixer implements Output {
   level: (voice: Voice) => number = () => 0
   private readonly files: Files
   private readonly plays = new Map<Voice, Play>()
-  private readonly buffers = new Map<string, AudioBuffer>()
-  /** Where the gains of a mono voice go, in the order of `Play.gains`, and those of a stereo voice. */
+  private readonly samples = new Map<string, Ready>()
+  /** Where the ways of a voice lead: a mono one with a side, one that circles, and a stereo one. */
   private readonly mono: AudioNode[]
-  private readonly stereo: AudioNode
+  private readonly around: AudioNode[]
+  private readonly stereo: AudioNode[]
 
   constructor(files: Files) {
     this.files = files
@@ -83,12 +105,15 @@ export class Mixer implements Output {
       into(LEFT, this.filter(FAR_FROM_RIGHT)),
     ]
     const sides = new ChannelSplitterNode(context, { numberOfOutputs: 2 })
-    for (const [side, filters] of [FROM_LEFT, FROM_RIGHT].entries()) {
-      for (const [ear, filter] of filters.entries()) {
-        sides.connect(into(ear, this.filter(filter)), side)
-      }
-    }
-    this.stereo = sides
+    const filters = [FROM_LEFT, FROM_RIGHT].map((both, side) =>
+      both.map((filter, ear) => {
+        const node = into(ear, this.filter(filter))
+        sides.connect(node, side)
+        return node
+      })
+    )
+    this.stereo = [sides]
+    this.around = [...this.mono, filters[LEFT]![LEFT]!, filters[RIGHT]![RIGHT]!]
   }
 
   get now(): number {
@@ -105,7 +130,8 @@ export class Mixer implements Output {
     for (const [voice, play] of this.plays) {
       const last = play.parts.at(-1)!
       if (play.chain && play.fadesUntil > time && last.end - play.crossing - AHEAD < time) {
-        const start = last.end - play.crossing
+        // Later if the page stood still
+        const start = Math.max(last.end - play.crossing, time)
         play.chain = this.next(voice) && this.begin(voice, play, start, play.crossing)
         if (play.chain && play.crossing) {
           last.swell.gain.setValueAtTime(1, start).linearRampToValueAtTime(0, last.end)
@@ -122,10 +148,11 @@ export class Mixer implements Output {
   }
 
   start(voice: Voice): boolean {
-    const buffer = this.buffer(voice)
+    const buffer = this.sample(voice)?.buffer
     if (!buffer) return false
     const second = 2 * buffer.numberOfChannels * buffer.sampleRate
-    const targets = buffer.numberOfChannels === 2 ? [this.stereo] : this.mono
+    const mono = voice.turning ? this.around : this.mono
+    const targets = buffer.numberOfChannels === 2 ? this.stereo : mono
     const play: Play = {
       parts: [],
       gains: targets.map(target => {
@@ -136,7 +163,7 @@ export class Mixer implements Output {
       chain: (voice.flags & (FLAG.chain | FLAG.layer)) !== 0,
       crossing: voice.flags & FLAG.layer ? CROSSING / second : 0,
       loud: -1,
-      side: -1,
+      ways: STEREO,
       fadesUntil: Infinity,
     }
     this.plays.set(voice, play)
@@ -200,11 +227,11 @@ export class Mixer implements Output {
 
   /** Plays the sample of a voice from `start` on, louder and louder for `swells` seconds. */
   private begin(voice: Voice, play: Play, start: number, swells: number): boolean {
-    const buffer = this.buffer(voice)
-    if (!buffer) return false
+    const sample = this.sample(voice)
+    if (!sample) return false
     const { context } = this
     const loop = (voice.flags & FLAG.loop) !== 0
-    const { loopStart, loopEnd } = this.loops.get(buffer)!
+    const { buffer, loopStart, loopEnd } = sample
     const source = new AudioBufferSourceNode(context, { buffer, loop, loopStart, loopEnd })
     const swell = new GainNode(context, { gain: swells ? 0 : 1 })
     if (swells) swell.gain.setValueAtTime(0, start).linearRampToValueAtTime(1, start + swells)
@@ -215,49 +242,37 @@ export class Mixer implements Output {
     return true
   }
 
-  /** Gives the gains of a voice its loudness and side, if they have changed. */
+  /** Gives the gains of a voice its loudness and place, if they have changed. */
   private set(voice: Voice, play: Play, smooth: number): void {
-    const far = voice.flags & (FLAG.everywhere | FLAG.layer) ? 0 : 127 - voice.near
-    const near = voice.turning ? CIRCLING : Math.min(1, FULL / far)
-    const loud = (this.level(voice) / 127) * near
-    const side = voice.turning
-      ? MIDDLE + Math.trunc((MIDDLE - 1) * Math.cos((voice.angle * Math.PI) / 1024))
-      : voice.side
-    if (loud === play.loud && side === play.side) return
+    const far = voice.flags & (FLAG.everywhere | FLAG.layer) || voice.turning ? 0 : 127 - voice.near
+    const loud = (this.level(voice) / 127) * Math.min(1, FULL / far)
+    const ways = play.gains.length === 1 ? STEREO : waysOf(voice)
+    if (loud === play.loud && ways === play.ways) return
     play.loud = loud
-    play.side = side
+    play.ways = ways
     const time = this.context.currentTime
-    const to = (gain: GainNode | undefined, value: number) => {
-      if (smooth) gain?.gain.setTargetAtTime(value, time, smooth)
-      else gain?.gain.setValueAtTime(value, time)
+    for (let i = 0; i < play.gains.length; i++) {
+      const { gain } = play.gains[i]!
+      const value = loud * (ways[i] ?? 0)
+      if (smooth) gain.setTargetAtTime(value, time, smooth)
+      else gain.setValueAtTime(value, time)
     }
-    if (play.gains.length === 1) return to(play.gains[0], loud)
-    let i = SIDES.length - 1
-    while (SIDES[i]![0] > side) i--
-    const [, left, right, away] = SIDES[i]!
-    to(play.gains[0], loud * left)
-    to(play.gains[1], loud * right)
-    to(play.gains[2], side < MIDDLE ? loud * away : 0)
-    to(play.gains[3], side < MIDDLE ? 0 : loud * away)
   }
 
-  private readonly loops = new WeakMap<AudioBuffer, { loopStart: number; loopEnd: number }>()
-
-  /** The sample of a voice, decoded once. Nothing if it is not loaded. */
-  private buffer({ sample, fights }: Voice): AudioBuffer | undefined {
-    const name = fights ? `fight ${sample}` : String(sample)
-    const known = this.buffers.get(name)
-    if (known) return known
-    const bank = fights ? this.files.read('sound/popfightnew.sdt') : undefined
-    const file = fights
-      ? bank && fromBank(bank, sample)
-      : this.files.read(`sound/effects/${sample}`)
-    if (!file) return undefined
-    const buffer = toBuffer(file)
-    const { loopStart, loopEnd, rate } = describe(file)
-    this.loops.set(buffer, { loopStart: loopStart / rate, loopEnd: loopEnd / rate })
-    this.buffers.set(name, buffer)
-    return buffer
+  /** Nothing if it is not loaded. */
+  private sample({ sample, fights }: Voice): Ready | undefined {
+    const name = fights ? 'sound/popfightnew.sdt' : `sound/effects/${sample}`
+    const key = fights ? `fight ${sample}` : name
+    const file = this.files.read(name)
+    const known = this.samples.get(key)
+    if (!file || file === known?.file) return known
+    const one = fights ? fromBank(file, sample) : file
+    if (!one) return undefined
+    const { loopStart, loopEnd, rate } = describe(one)
+    const buffer = toBuffer(one)
+    const ready = { file, buffer, loopStart: loopStart / rate, loopEnd: loopEnd / rate }
+    this.samples.set(key, ready)
+    return ready
   }
 
   /** A filter of the room as the original had it, so not made louder or quieter. */
@@ -266,6 +281,15 @@ export class Mixer implements Output {
     buffer.copyToChannel(Float32Array.from(numbers), 0)
     return new ConvolverNode(this.context, { buffer, disableNormalization: true, ...MONO })
   }
+}
+
+function waysOf({ side, turning, across, ahead }: Voice): Ways {
+  if (turning) {
+    for (const [x, z, ways] of AROUND) if (x === across && z === ahead) return ways
+  }
+  let i = SIDES.length - 1
+  while (SIDES[i]![0] > side) i--
+  return SIDES[i]![1]
 }
 
 const MONO = { channelCount: 1, channelCountMode: 'explicit' } as const

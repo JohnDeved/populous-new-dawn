@@ -125,22 +125,31 @@ export class Look implements Heard {
     this.weak.length = this.weakBuckets.length = 0
 
     // First and last cell of each row in view
-    const bounds = game.rules.address('mesh_render_bounds_related_array')
-    const start = (row: number) => data.getInt16(bounds + 4 * row, true)
-    const end = (row: number) => data.getInt16(bounds + 4 * row + 2, true)
+    let bounds = game.rules.address('mesh_render_bounds_related_array') + 4
     let row = 0
-    while (row < SPAN && start(row + 1) >= end(row + 1)) row++
-    this.project(row, start(row + 1), end(row + 1))
-    for (; row < SPAN && start(row + 1) < end(row + 1); row++) {
-      const [first, last] = [start(row + 1), end(row + 1)]
-      const more = start(row + 2) < end(row + 2)
-      ;[this.above, this.below] = [this.below, this.above]
+    while (row < SPAN && data.getInt16(bounds, true) >= data.getInt16(bounds + 2, true)) {
+      row++
+      bounds += 4
+    }
+    let first = data.getInt16(bounds, true)
+    let last = data.getInt16(bounds + 2, true)
+    this.project(row, first, last)
+    for (; row < SPAN && first < last; row++) {
+      bounds += 4
+      const nextFirst = data.getInt16(bounds, true)
+      const nextLast = data.getInt16(bounds + 2, true)
+      const more = nextFirst < nextLast
+      const { above } = this
+      this.above = this.below
+      this.below = above
       this.project(
         row + 1,
-        more ? Math.min(first, start(row + 2)) : first,
-        more ? Math.max(last, end(row + 2)) : last
+        more ? Math.min(first, nextFirst) : first,
+        more ? Math.max(last, nextLast) : last
       )
       for (let column = first; column < last; column++) this.cell(column, row)
+      first = nextFirst
+      last = nextLast
     }
     this.sum()
   }
@@ -221,7 +230,8 @@ export class Look implements Heard {
 
   private sum(): void {
     const { buckets, kinds, count } = this
-    let [nearest, farthest] = [0xffff, 0]
+    let nearest = 0xffff
+    let farthest = 0
     for (let i = 0; i < count; i++) {
       nearest = Math.min(nearest, buckets[i]!)
       farthest = Math.max(farthest, buckets[i]!)

@@ -18,6 +18,8 @@ const MENU_DRONE = 1
 const [DRONES, SETS] = [4, 10]
 /** `interface_state`: a mission runs, menus. The star map is silent. */
 const [PLAYING, MENUS] = [2, 7]
+/** `interface_state_3`: this screen ends, and the next one may be set up already. */
+export const LEAVING = [4, 5]
 /** `draw_mode`: the world view. */
 const GLOBE = 2
 /** `combat_mood` */
@@ -58,8 +60,8 @@ export class Music {
 
   /** 0048b500 */
   private start(): void {
-    const { music_mode, interface_state } = this.game.globals
-    if (this.plays || !music_mode) return
+    const { music_mode, interface_state, interface_state_3 } = this.game.globals
+    if (this.plays || !music_mode || LEAVING.includes(interface_state_3)) return
     this.plays = true
     this.fought = this.calms = false
     const drone = 2 + this.random(DRONES)

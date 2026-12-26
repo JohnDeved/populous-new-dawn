@@ -7,7 +7,7 @@ import type { Files } from '../parts.ts'
 import { FRAME, Layer2 } from './layer2.ts'
 import { RATE, settle, toBuffer } from './mixer.ts'
 import type { Player } from './music.ts'
-import { countOf, fromBank } from './samples.ts'
+import { countOf, fromBank, HEADER } from './samples.ts'
 
 /** Seconds of the drone in the beginning and of all in the end. */
 const FADE = 0x25800 / (4 * RATE)
@@ -15,7 +15,8 @@ const FADE = 0x25800 / (4 * RATE)
 const [FRAMES, PIECES] = [20, 3]
 /** Drums are made ready so long before they are heard, in seconds. */
 const AHEAD = 0.3
-const HEADER = 40
+/** What comes too late, because the page stood still, starts after so many seconds. */
+const SOON = 0.05
 const HALF_WINDOW = 257
 
 export class Band implements Player {
@@ -113,8 +114,10 @@ export class Band implements Player {
     this.droneEnd = this.play(piece, this.droneOut, this.droneEnd)
   }
 
-  /** Returns when it ends. */
-  private play(buffer: AudioBuffer, out: AudioNode, start: number): number {
+  /** Plays it when the part before ends. Returns when it ends itself. */
+  private play(buffer: AudioBuffer, out: AudioNode, end: number): number {
+    const { currentTime } = this.context
+    const start = end < currentTime ? currentTime + SOON : end
     const source = new AudioBufferSourceNode(this.context, { buffer })
     source.connect(out)
     source.start(start)

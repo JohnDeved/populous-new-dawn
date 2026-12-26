@@ -196,7 +196,10 @@ export class Listener implements Output {
     this.log.push([what, voice.cue, ...more])
   }
 
-  move(): void {}
+  /** The original tells its mixer the place of a circling voice with each picture. */
+  move(voice: Voice): void {
+    if (voice.turning) this.log.push(['turn', voice.cue, voice.across, voice.ahead])
+  }
 
   fade(voice: Voice): void {
     const play = this.plays.get(voice)
