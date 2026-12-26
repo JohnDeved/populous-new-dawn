@@ -8,9 +8,9 @@ export { React }
 const OWN =
   'pointerdown pointerup pointermove mousedown mouseup click contextmenu wheel keydown'.split(' ')
 
-/** These need the keys, or the browser's own press. After a choice the game has the keys again. */
-const FIELD = 'input, select, textarea, [contenteditable]'
+/** Text fields keep the keys, and a list while it is open. All else gives them back to the game. */
 const CHOICE = 'select, [type=checkbox], [type=radio], [type=range]'
+const TEXT = `input:not(${CHOICE}), textarea, [contenteditable]`
 
 let game: Game
 let root: Root
@@ -26,10 +26,12 @@ export function open(given: Game): void {
   place.id = 'windows'
   for (const event of OWN) place.addEventListener(event, one => one.stopPropagation())
   place.addEventListener('pointerenter', leave)
-  // A button that was pressed would keep the keys
-  place.addEventListener('mousedown', event => {
-    if (!(event.target as Element).closest(FIELD)) event.preventDefault()
-  })
+  // A button that was pressed would keep the keys. Its press may end beside the window
+  const release = () => {
+    const at = document.activeElement
+    if (at instanceof HTMLElement && place.contains(at) && !at.matches(`${TEXT}, select`)) at.blur()
+  }
+  addEventListener('mouseup', release, true)
   place.addEventListener('change', ({ target }) => {
     if (target instanceof HTMLElement && target.matches(CHOICE)) target.blur()
   })
