@@ -16,8 +16,7 @@ const PLAYING = 2
 const GOOD_SOUND = 0x4000000
 
 /**
- * Voices, ambience and music. Menus and the star map have them too: they need `mission` once and `draw`,
- * and the star map also `tick`.
+ * Voices, ambience and music. Menus and the star map have them too.
  */
 export function createSound(game: Game, files: Files, picture: Picture): Sound {
   const cues = allCues(game, random, game.complain)
@@ -50,21 +49,25 @@ export function createSound(game: Game, files: Files, picture: Picture): Sound {
   let first = true
   const leaves = () => LEAVING.includes(game.read('interface_state_3'))
 
+  /** A mission or another screen begins. */
+  function begin() {
+    // The original measures the processor before, and gives it to a fast one
+    if (first) game.globals.level_flags |= GOOD_SOUND
+    first = false
+    desk.voices.stopAll(true)
+    // The mission before may have been left in a pause or in the world view
+    mixer.resume()
+    band.resume()
+    const plays = game.read('interface_state') === PLAYING
+    const packs = plays ? [`sounds ${game.read('level_number')}`] : ['effects', 'space']
+    // Nobody waits for the sounds: a voice without its sample is left out
+    files.load(...packs).catch((error: unknown) => game.complain(error, 'sound'))
+  }
+
   return {
     cues,
-    mission() {
-      // The original measures the processor before, and gives it to a fast one
-      if (first) game.globals.level_flags |= GOOD_SOUND
-      first = false
-      desk.voices.stopAll(true)
-      // The mission before may have been left in a pause or in the world view
-      mixer.resume()
-      band.resume()
-      const plays = game.read('interface_state') === PLAYING
-      const packs = plays ? [`sounds ${game.read('level_number')}`] : ['effects', 'space']
-      // Nobody waits for the sounds: a voice without its sample is left out
-      files.load(...packs).catch((error: unknown) => game.complain(error, 'sound'))
-    },
+    mission: begin,
+    screen: begin,
     tick() {
       if (!leaves()) return desk.tick()
       desk.voices.stopAll(true)

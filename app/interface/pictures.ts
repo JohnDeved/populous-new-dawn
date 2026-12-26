@@ -23,6 +23,9 @@ const RAW: Record<string, [width: number, height: number, hole?: number]> = {
   loadlog2: [130, 161, 0],
 }
 
+/** Width of the strip of a wall that is repeated beside it on a wide screen. */
+const STRIP = 100
+
 let read: (path: string) => Uint8Array | undefined = () => undefined
 
 /** Where the game's files come from. Ask before anything is drawn. */
@@ -60,11 +63,48 @@ export function forgetOldFiles(): boolean {
   for (const [name, { content }] of banks) {
     if (find(name) !== content) some = banks.delete(name)
   }
+  if (some) sides.clear()
   return some
 }
 
-/** A picture of a file by its number. One that does not exist has no size. */
+/**
+ * What continues a wall of the menus at one of its sides: its outer strip mirrored, and that again
+ * as it is.
+ */
+function beyond(wall: string, side: string): Picture {
+  const whole = pictureOf(wall, 0)
+  const upright = side === 'left' || side === 'right'
+  const last = (upright ? whole.width : whole.height) - 1
+  const width = upright ? 2 * STRIP : whole.width
+  const height = upright ? whole.height : 2 * STRIP
+  const pixels = new Int16Array(width * height)
+  // `way` counts from the edge outwards. Left and above the picture ends at the edge
+  const place = (at: number) => {
+    const first = side === 'left' || side === 'top'
+    const way = first ? 2 * STRIP - 1 - at : at
+    const from = way < STRIP ? way : 2 * STRIP - 1 - way
+    return first ? from : last - from
+  }
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const from = upright ? y * whole.width + place(x) : place(y) * whole.width + x
+      pixels[y * width + x] = whole.pixels[from]!
+    }
+  return { width, height, pixels }
+}
+const sides = new Map<string, Picture>()
+
+/**
+ * A picture of a file by its number. One that does not exist has no size. `febackg0 left` is what
+ * continues that wall on a wide screen, also right, top and bottom.
+ */
 export function pictureOf(file: string, number: number): Picture {
+  const [wall, side] = file.split(' ') as [string, string?]
+  if (side) {
+    let strip = sides.get(file)
+    if (!strip) sides.set(file, (strip = beyond(wall, side)))
+    return strip
+  }
   const { content, pictures } = bankOf(file)
   if (!content) return NOTHING
   return (pictures[number] ??= RAW[file]
