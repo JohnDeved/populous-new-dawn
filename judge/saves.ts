@@ -3,13 +3,14 @@
  * single missions and from the star map: a random player (player.ts) plays, the game is saved, he
  * plays on; then another copy of the program loads the save, and he plays the same again.
  *
- *     node judge/saves.ts [mission ...] [--turns 300] [--more 200] [--seed 1] [--menu] [--page]
+ *     node judge/saves.ts [mission ...] [--turns 300] [--more 200] [--seed 1] [--open menu|book]
+ *                         [--page]
  *
  * After loading and at the end the whole memory is compared, not only the state. `NOT_KEPT` lists
- * what a save leaves out. Every second copy has played another mission before. --menu saves from
- * the menu over the game, as a player does. --page does all of this in Chromium, where the page is
- * loaded again in between: the automatic save must have the last turn then. PAGE is the address of a
- * running page; without it this starts its own.
+ * what a save leaves out. Every second copy has played another mission before, and has the menu or
+ * the encyclopaedia open. --open saves while one of them is open. --page does all of this in
+ * Chromium, where the page is loaded again in between: the automatic save must have the last turn
+ * then. PAGE is the address of a running page; without it this starts its own.
  */
 import { parseArgs } from 'node:util'
 import type { Page } from 'playwright-core'
@@ -29,7 +30,7 @@ const { values, positionals } = parseArgs({
     turns: { type: 'string', default: '300' },
     more: { type: 'string', default: '200' },
     seed: { type: 'string', default: '1' },
-    menu: { type: 'boolean', default: false },
+    open: { type: 'string' },
     page: { type: 'boolean', default: false },
   },
 })
@@ -39,12 +40,11 @@ const NOT_KEPT = {
   hands: `keys_down keys_up keys_held hud_button_under_pointer pointer_x pointer_y`,
   // These go on as they are, like the options
   menus: `menu direct_draw_global_1 star_map_flags plsnoise_mem menu_idle_since`,
-  encyclopaedia: `help_topic help_history help_text_shown help_contents_changed spell_before_help
-    tool_before_help key_layouts`,
+  encyclopaedia: 'help_history help_text_shown help_page_changed help_contents_changed help_scroll',
   // Loading chooses the body of the mission
   starMap: 'pls_num_2 pls_num_3 star_map_body star_map_next star_map_look',
   // The note "Quick Load: OK" stays
-  note: 'status_line',
+  note: 'status_line status_text_time',
   // Counted anew for every picture
   picture: `sprite_reference_scale sprite_enlargement scaling_correction
     minimap_interpolation_adj_1 minimap_interpolation_adj_2 minimap_ref_1 minimap_ref_2
@@ -56,6 +56,10 @@ const notKept = new Set(Object.values(NOT_KEPT).join(' ').split(/\s+/))
 /** All data of the original, the state among it. */
 const [DATA, DATA_END] = [0x580000, 0xd0d000]
 const MISSIONS = 25
+/** This bit of it says that there is the note. */
+const NOTE = { name: 'status_flags', bit: 1 }
+/** What opens over a game. */
+const OPENS: Record<string, string> = { menu: 'open_pause_menu', book: 'toggle_encyclopaedia' }
 /** Every how many ticks there is a turn. */
 const TURN = 3
 /** Places for saving, and how long a mission runs before another game is loaded. */
@@ -101,6 +105,11 @@ async function run(kept: Map<number, Uint8Array>) {
       if (how === 'campaign') game.rules.call('start_campaign')
       game.start(mission, how)
     },
+    /** The pause of the encyclopaedia comes with the second turn. */
+    open(what: string) {
+      game.rules.call(OPENS[what]!)
+      for (let i = 0; i < 2 * TURN; i++) game.tick({ turn: i % TURN === 0 })
+    },
     async load(slot: number) {
       if (!saves.load(slot)) throw new Error('There is no such save')
       await changed
@@ -122,6 +131,7 @@ function difference(a: Uint8Array, b: Uint8Array): string[] {
   for (let i = 0; i < a.length; i++) {
     if (a[i] === b[i]) continue
     const { name } = globals.findLast(({ at }) => at <= DATA + i)!
+    if (name === NOTE.name && (a[i]! ^ b[i]!) === NOTE.bit) continue
     if (!notKept.has(name)) found.set(name, (found.get(name) ?? 0) + 1)
   }
   return [...found].map(([name, bytes]) => `${name} ${bytes}`)
@@ -147,7 +157,7 @@ async function inNode(mission: number, how: How, seed: number): Promise<Result> 
   await one.start(mission, how)
   one.play(turns, seed)
   const { turn } = one.game.state
-  if (values.menu) one.game.rules.call('open_pause_menu')
+  if (values.open) one.open(values.open)
   if (!one.saves.save(PLACE, 'Judge')) throw new Error('Saving does not work')
   const before = one.memory()
   one.saves.auto()
@@ -160,7 +170,7 @@ async function inNode(mission: number, how: How, seed: number): Promise<Result> 
   if (how === 'single') {
     await two.start((mission % MISSIONS) + 1, 'campaign')
     two.play(BEFORE, seed)
-    two.game.rules.call('open_pause_menu')
+    two.open(mission % 2 ? 'menu' : 'book')
   }
   await two.load(PLACE)
   const loaded = difference(one.memory(), two.memory())
@@ -241,7 +251,7 @@ async function inPage(page: Page, mission: number, how: How, seed: number): Prom
   const end = await page.evaluate(() => (globalThis as unknown as InPage).game.state.turn)
   await page.reload()
   await open()
-  const automatic = await load(AUTOMATIC)
+  const automatic = await load(AUTOMATIC[0])
   await load(PLACE)
   const two = await play(more, -seed)
   return {

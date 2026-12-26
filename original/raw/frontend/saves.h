@@ -3,7 +3,7 @@
 #include "../interface/menus.h"
 
 enum { LOAD_MENU = 3, SAVE_MENU = 14 };
-enum { OWN_PLACES = 8, QUICK_SAVE, AUTOMATIC_SAVE };
+enum { OWN_PLACES = 8, QUICK_SAVE, AUTOMATIC_SAVE, LAST_AUTOMATIC_SAVE };
 enum { SCROLLS = 0x80 };  // flags of a list
 
 typedef struct {
@@ -19,7 +19,10 @@ typedef struct {
   int count;
   T_save_entry *entries;
   int chosen;
-  uint8_t box[48];
+  uint8_t box[16];
+  int shown;  // rows that the box has room for
+  int first;
+  uint8_t arrows[24];
   int typed;  // entry whose name is typed
 } T_save_list;
 
