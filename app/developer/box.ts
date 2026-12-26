@@ -1,5 +1,5 @@
 /** In the box these are not for the game. It may hear that a key comes up, which it saw go down. */
-const OWN = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'wheel', 'keydown']
+const OWN = 'pointerdown pointerup mousedown mouseup click contextmenu wheel keydown'.split(' ')
 
 const STYLE = `
 .box {
