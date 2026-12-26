@@ -34,7 +34,7 @@ read_level_info(undefined4 param_1,undefined4 param_2,uint *param_3,undefined4 *
   if (bVar1 < 10) {
     return 0;
   }
-  FUN_004c3c40(param_2,param_1,1);
+  level_title(param_2,param_1,1);
   iVar2 = 0;
   *param_3 = (uint)frame_48c.local_210;
   *param_4 = 1;

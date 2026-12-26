@@ -22,8 +22,8 @@ type Ink = (item: PaintedItem) => Dot
 export function paint(game: Game, all: readonly Item[], box: Box): Painting {
   const items = all.filter(item => item.kind !== 'model')
   const pixels = new Uint8ClampedArray(4 * box.width * box.height)
-  const wall = items.find(item => item.kind === 'sprite' && item.file.startsWith(WALL))
-  if (wall) paintMenu(pixels, items, box, (wall as { file: string }).file.slice(WALL.length))
+  const wall = items.find(isWall)
+  if (wall) paintMenu(pixels, items, box, wall)
   else draw(items, box, colours(game, pixels))
   return { box, pixels }
 }
@@ -32,7 +32,10 @@ export function paint(game: Game, all: readonly Item[], box: Box): Painting {
 
 /** Everything but the menus before a game: full colours, one over the other. */
 function colours({ rules, globals }: Game, pixels: Uint8ClampedArray): Ink {
-  const palette = rules.bytes.subarray(globals.pal0_mem)
+  // Before a game the arrow and the sides have the colours of the wall
+  const { interface_state: screen, menu } = globals
+  const own = screen === MENUS && contentOf(menu === STARTUP ? 'fepal1' : 'fepal0')
+  const palette = own || rules.bytes.subarray(globals.pal0_mem)
   const tints = rules.bytes.subarray(globals.al0_mem)
 
   const put = (at: number, red: number, green: number, blue: number, opacity: number) => {
@@ -74,10 +77,22 @@ function colours({ rules, globals }: Game, pixels: Uint8ClampedArray): Ink {
   }
 }
 
-/** Backgrounds of the menus before a game. Such a list is painted with 256 colours. */
-const WALL = 'febackg'
-/** Shadows and glass never touch it, in the original too. */
+/** `interface_state` */
+const MENUS = 7
+/**
+ * Backgrounds of the menus before a game, and the number of their palette and tables. Such a list
+ * is painted with 256 colours.
+ */
+const WALLS = new Map([
+  ['febackg0', '0'],
+  ['febackg1', '1'],
+])
+export const isWall = (item: Item): item is SpriteItem =>
+  item.kind === 'sprite' && WALLS.has(item.file)
+/** Shadows and glass never touch it, in the original too. Counted from the top of the wall. */
 const LAST_LINE = 479
+/** Menu with pictures of its own. */
+const STARTUP = 20
 
 /**
  * The menus before a game. The original paints them in 256 colours: shadows, glow and carved
@@ -87,11 +102,13 @@ function paintMenu(
   pixels: Uint8ClampedArray<ArrayBuffer>,
   items: readonly PaintedItem[],
   box: Box,
-  set: string
+  { file, x: left, y: top, width, height }: SpriteItem
 ): void {
-  const [palette, fade, mix] = ['fepal', 'fefade', 'feghost'].map(name => contentOf(name + set)!)
+  const [palette, fade, mix] = ['fepal', 'fefade', 'feghost'].map(name =>
+    contentOf(name + WALLS.get(file)!)!
+  )
   const screen = new Uint8Array(box.width * box.height)
-  const last = (LAST_LINE - box.y) * box.width
+  const last = (top + LAST_LINE - box.y) * box.width
   draw(items, box, item => {
     const { blend, shape_only, palette: number = 0 } = item as Partial<SpriteItem>
     const table = blend === 'shade' ? fade! : blend === 'mix' ? mix! : undefined
@@ -104,7 +121,12 @@ function paintMenu(
   for (let opacity = 3; opacity < opaque.length; opacity += 4) opaque[opacity] = 255
   const full = new Uint32Array(opaque.buffer)
   const out = new Uint32Array(pixels.buffer)
-  for (let at = 0; at < screen.length; at++) out[at] = full[screen[at]!]!
+  // Shadows and the glow reach over the edge of the wall, but they are only seen on it
+  const inside = clipped(box, [left, top, left + width, top + height])
+  for (let y = inside.top; y < inside.bottom; y++) {
+    const row = (y - box.y) * box.width - box.x
+    for (let at = row + inside.left; at < row + inside.right; at++) out[at] = full[screen[at]!]!
+  }
 }
 
 // Shapes -------------------------------------------------------------------------------------

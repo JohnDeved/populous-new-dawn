@@ -7,7 +7,7 @@ import {
   Scene,
   WebGPURenderer,
 } from 'three/webgpu'
-import type { Game } from '../../game/game.ts'
+import { type Game, PLAYING } from '../../game/game.ts'
 import type { Files, Inside, Part, Picture, Screen } from '../parts.ts'
 import { Banks } from './banks.ts'
 import { Colours } from './colours.ts'
@@ -30,7 +30,7 @@ import { sky } from './sky.ts'
 import { sorted, Sorted } from './sorted.ts'
 import { spells } from './spells.ts'
 import { sprites } from './sprites.ts'
-import { ON_GLOBE, ON_PANEL, OVER, type Stage } from './stage.ts'
+import { ALONE, ON_GLOBE, ON_PANEL, OVER, type Stage } from './stage.ts'
 import { View } from './view.ts'
 
 /**
@@ -42,6 +42,13 @@ const LAYERS = Object.values(NAMED)
 
 /** These also draw in the world view, all others only on the ground. */
 const EVERYWHERE: readonly unknown[] = [objects, sky, globe, map]
+
+/**
+ * What draws on a screen without a world, by `interface_state`: 7 the menus, 10 the star map, 12
+ * the credits. Such a layer is also in NAMED, and has `screen` in place of `mission`. The scene is
+ * then seen through the camera's layer ALONE, so its meshes need `layers.set(ALONE)`.
+ */
+const ON_SCREEN: Record<number, readonly unknown[]> = {}
 
 /** The round map stands here in the original. */
 const MAP_AT = { x: 0, y: 0, width: 100, height: 96 }
@@ -61,7 +68,8 @@ export async function createPicture(
   let stage: Stage | undefined
   let layers: Part[] = []
   let inside: Inside | undefined
-  let running = false
+  /** What the layers were told last, for the case that the card is lost. */
+  let begin: (() => Promise<void>) | undefined
   let panelModels: PanelModels | undefined
   let pointer: Pointer | undefined
   let over: Over | undefined
@@ -113,11 +121,11 @@ export async function createPicture(
     canvas.replaceWith(fresh)
     canvas = fresh
     await build()
-    if (running) await mission()
+    await begin?.()
   }
 
   async function mission() {
-    running = true
+    begin = mission
     if (!stage) return
     const { colours, ground } = stage
     colours.mission()
@@ -125,6 +133,16 @@ export async function createPicture(
     await Promise.all(layers.map(layer => layer.mission?.()))
     panelModels!.mission()
     over!.mission()
+  }
+
+  const onScreen = () => {
+    const drawn = ON_SCREEN[game.globals.interface_state] ?? []
+    return layers.filter((_, i) => drawn.includes(LAYERS[i]))
+  }
+
+  async function other() {
+    begin = other
+    if (stage) await Promise.all(onScreen().map(layer => layer.screen?.()))
   }
 
   /** What shows where nothing is drawn: the sky's colour, or black around the globe (0047a930). */
@@ -148,7 +166,11 @@ export async function createPicture(
       footprints.mission()
       return mission()
     },
-    tick: tick => layers.forEach(layer => layer.tick?.(tick)),
+    screen: other,
+    tick(tick) {
+      const all = game.globals.interface_state === PLAYING ? layers : onScreen()
+      all.forEach(layer => layer.tick?.(tick))
+    },
     turn() {
       stage?.ground.turn()
       layers.forEach(layer => layer.turn?.())
@@ -157,6 +179,15 @@ export async function createPicture(
       if (!stage) return
       const { renderer, view, ground, scene } = stage
       fit(renderer, moment.screen)
+      if (moment.loads || game.globals.interface_state !== PLAYING) {
+        renderer.setClearColor(empty.setRGB(0, 0, 0), 1)
+        if (!moment.loads) onScreen().forEach(layer => layer.draw?.(moment))
+        over?.look(moment, picture.over)
+        camera.layers.set(ALONE)
+        camera.layers.enable(OVER)
+        renderer.render(scene, camera)
+        return
+      }
       clear(stage)
       stage.mapAt = picture.mapAt ?? MAP_AT
       view.look(moment, exact ? matrixOf(game) : undefined)

@@ -4,7 +4,7 @@ import type { Card, Moment, Picture, Screen, Sheet } from '../parts.ts'
 import { Flight } from './flight.ts'
 import { landBefore, type Place } from './horizon.ts'
 import { type Box, type Item, originOf, type PaintedItem, partsOf, type Spot } from './items.ts'
-import { paint } from './paint.ts'
+import { isWall, paint } from './paint.ts'
 
 interface Point {
   x: number
@@ -116,7 +116,8 @@ class Painting implements Part, Sheet {
   }
 
   show(items: readonly PaintedItem[], early: boolean): void {
-    const box = around(items)
+    // Shadows and glow of a menu reach over the edge of its wall, but are only seen on it
+    const box = around(isWall(items[0]!) ? items.slice(0, 1) : items)
     this.items = items
     this.from = this.from ? this.box : box
     this.box = box

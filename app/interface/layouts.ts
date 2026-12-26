@@ -47,11 +47,26 @@ const ORDER = [
   'loading',
 ]
 
+const groupOf = (name: string) => name.split('.')[0]!
+
 /** Names of elements in the order in which they lie over each other. */
 export function fromBackToFront(names: string[]): string[] {
   const rank = (name: string) => {
-    const at = ORDER.indexOf(name.split('.')[0]!)
+    const at = ORDER.indexOf(groupOf(name))
     return at < 0 ? ORDER.length : at
   }
   return names.toSorted((a, b) => rank(a) - rank(b))
+}
+
+const MISSION = 2
+/** Groups of the screens without a world, by `interface_state`. The other groups are for missions. */
+const SCREEN_OF: Record<string, number> = { menu: 7, starMap: 10, credits: 12 }
+/** While files are on their way only this group is asked, and the memory may be empty. */
+const LOADING = 'loading'
+
+/** Whether an element belongs to this screen. What is not in ORDER, for example of a mod, shows everywhere. */
+export function belongsTo(name: string, screen: number, loads: boolean): boolean {
+  const group = groupOf(name)
+  if (loads || group === LOADING) return loads && group === LOADING
+  return !ORDER.includes(group) || (SCREEN_OF[group] ?? MISSION) === screen
 }
