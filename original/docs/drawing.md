@@ -198,6 +198,8 @@ Element flags: bit 0 mirror, bit 2 draw as alpha sprite (only the standing shado
 Mirrored: `x = -(x + width)` per element. In flight the shadow is HFX 22 on the ground under the person, 2 pixels below the anchor.
 **Size on screen (00476090).** In the normal view sprites have a **fixed pixel size** at every distance. The Shaman is drawn at 280/256. In close and globe-transition views sprites scale with `camera_scale / reference`, and from bucket 0x700 on they shrink to 1/8 at the far end. Each layer offset and size is scaled and rounded alone, then limited to 256 pixels.
 
+**Pictures in another size (004f98a0).** Only the part without the empty border is drawn, at its scaled place, from the middle of its first texel to the middle of its last, blended. What is less than half covered is left out. The icons at the edge of the globe follow this to 0.2 of 255 where nothing covers them [emulated, mission 24].
+
 Extras in this order: health bar (00525450; only own people below full health, only if switched on; a frame of 6 x 26 pixels, inside it a fill 4 wide and 24 * health / max high), body, shimmer HFX 1489-1498 (flags3 0x1000), Magical Shield (flags3 0x8000, three pieces from table 0059d9d8), Bloodlust HFX 1478-1487 (0x80000), Hypnotise HFX 1553-1563 (flags4 0x4000), selection arrow HFX 53 (+0x7a bit 0x80), group digits. Shield and Bloodlust blink for the last 16 counts. A new Spy disguise flickers between both tribes with `turn & 2`.
 
 ### Draw types

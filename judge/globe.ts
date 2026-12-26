@@ -42,6 +42,9 @@ class Counted extends Flat {
     this.triangles.add(this.count)
     super.triangle(...given)
   }
+
+  /** The original's list has whole pictures, not only what the card gets. */
+  protected override scale(): void {}
 }
 
 type Place = Pick<Drawn, 'x' | 'y' | 'width' | 'height'>

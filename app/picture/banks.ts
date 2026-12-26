@@ -19,7 +19,7 @@ export const PEOPLE = 0
 export const EFFECTS = 1
 const PICTURES = ['data/hspr0-0.dat', 'data/hfx0-0.dat']
 const ANIMATIONS = ['data/vstart-0.ani', 'data/vfra-0.ani', 'data/vele-0.ani']
-const STORE = 2048
+export const STORE = 2048
 /** Model tiles: 256 of 32 x 32, 8 in a row. */
 const TILE = 32
 export const TILES = 256

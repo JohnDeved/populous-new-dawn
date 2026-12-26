@@ -230,3 +230,4 @@ globe-range | world-view | point 45 455; frames 4 | World view, pointer on a spe
 globe-tower | build-tower-done | key enter; frames 60 | World view of an own Tower
 globe-enemies | three-enemies | key enter; frames 60 | World view with three enemies: icons and people near the edge
 globe-crowd | m25 | key enter; frames 60 | World view and round map with a large army
+globe-icons | m24 | look 0x2300 0xc100 777; frames 3; key enter; frames 60 | World view with many buildings near the edge: shrunk icons
