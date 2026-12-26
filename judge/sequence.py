@@ -1,4 +1,4 @@
-"""Compares the control panel and flying rewards with the original, picture by picture.
+"""Compares the control panel, flying rewards and the end of a mission with the original, picture by picture.
 
 python judge/sequence.py GAME_FOLDER [NAME ...]     the sequences of SEQUENCES below, or some of them
 
@@ -16,6 +16,12 @@ import input as player
 from names import address
 from original import OBJECT_SIZE
 from picture import KEYS
+
+LEFT = 5  # interface_state_3
+# What a script does when its mission is decided. Then the line, the camera, the numbers, and the next screen
+WINS, LOSES = (f'set game_state.tribes[0].flags {flag:#x}' for flag in (0x40000, 0x20000))
+SPACE = 'press space; frames 2; release space'
+END = f'frames 200; {SPACE}; frames 60; {SPACE}; until_left'
 
 # Name: the mission and what comes before, then what happens while the pictures are compared
 SEQUENCES = {
@@ -35,6 +41,12 @@ SEQUENCES = {
     'mana reward': ('1; intro', 'reward 6 0; frames 80'),
     'foreign mana': ('16; intro', 'call start_foreign_mana_flight 1 2; frames 60'),
     'mana of the dead': ('16; intro', 'call start_death_mana_flight 1 0; frames 60'),
+    'victory': (f'1; intro; {WINS}', END),
+    'defeat': (f'2; intro; {LOSES}', END),
+    'victory in the campaign': (f'campaign 1; intro; {WINS}', END),
+    'defeat in the campaign': (f'campaign 1; intro; {LOSES}', END),
+    'victory in Armageddon': (f'10; intro; create effect 86 1 -1; turns 200; {WINS}', END),
+    'end of the campaign': (f'campaign 25; intro; {WINS}', END),
 }
 
 
@@ -77,6 +89,14 @@ class Sequence(player.Pair):
         record[0x7C], record[0x74] = kind, model
         self.o.write(self.scratch, bytes(record))
         self.call('start_reward_flight', self.scratch)
+
+    def until_left(self):
+        """The rules ask for another screen. It is among the data that must agree."""
+        for _ in range(20):
+            if self.o.u8(address('interface_state_3')) == LEFT:
+                return
+            self.frames(1)
+        self.bad.append('the mission goes on')
 
     def frames(self, count):
         for _ in range(count):
