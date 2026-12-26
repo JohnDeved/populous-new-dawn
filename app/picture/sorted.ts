@@ -74,8 +74,8 @@ const ORDERS = 4096
  */
 export class Sorted {
   /** The finished entries, in the order of painting. */
-  readonly buffer = { count: 0, data: new Float32Array(1024 * STRIDE) }
-  private entries = new Float32Array(1024 * STRIDE)
+  readonly buffer
+  private entries
   private used = 0
   /** Linked lists from back to front: a thing is a run of entries that stay together. */
   private readonly head = new Int32Array(BUCKETS).fill(-1)
@@ -87,8 +87,11 @@ export class Sorted {
   private readonly paint = new Float64Array(1)
   private readonly banks: Banks
 
-  constructor(banks: Banks) {
+  /** `room`: for so many entries at first. */
+  constructor(banks: Banks, room = 256) {
     this.banks = banks
+    this.entries = new Float32Array(room * STRIDE)
+    this.buffer = { count: 0, data: new Float32Array(room * STRIDE) }
   }
 
   clear(): void {
@@ -313,35 +316,23 @@ export class Sorted {
 export function sorted({ banks, exact, scene, sorted: list }: Stage): Part {
   const drawing = new SortedDrawing(list, banks, exact)
   scene.add(drawing.mesh)
-  return {
-    mission: () => drawing.mission(),
-    draw: ({ screen }) => drawing.show(screen.width, screen.height),
-  }
+  return { draw: ({ screen }) => drawing.show(screen.width, screen.height) }
 }
 
 /** The mesh of a list. */
 export class SortedDrawing {
   readonly mesh = new Mesh(new InstancedBufferGeometry())
   private readonly list: Sorted
-  private readonly banks: Banks
-  private readonly exact: boolean
   /** Half the size of the picture, in units. */
   private readonly half = uniform(new Vector2())
   private instances?: InstancedInterleavedBuffer
 
   constructor(list: Sorted, banks: Banks, exact: boolean) {
     this.list = list
-    this.banks = banks
-    this.exact = exact
+    this.mesh.material = createMaterial(banks, this.half, exact)
     this.mesh.frustumCulled = false
     this.mesh.renderOrder = PASS.sorted
-  }
-
-  /** The banks have new textures. */
-  mission(): void {
-    const old = this.mesh.material as NodeMaterial
-    this.mesh.material = createMaterial(this.banks, this.half, this.exact)
-    old.dispose()
+    this.allocate(list.buffer.data)
   }
 
   /** Bring all into order for a picture of this size, in units. */

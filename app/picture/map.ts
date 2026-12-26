@@ -54,10 +54,7 @@ export function map(stage: Stage): Part {
     scene.add(mesh)
   })
   return {
-    mission() {
-      land.paint(game, colours)
-      flat.mission()
-    },
+    mission: () => land.paint(game, colours),
     turn: () => land.paint(game, colours),
     draw({ camera, screen, turnPart }) {
       const { mapAt: place } = stage

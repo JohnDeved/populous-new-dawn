@@ -60,7 +60,7 @@ export function rgb({ pixels }: Colours, number: number): number {
 export class Flat {
   count = 0
   data = new Float32Array(256 * STRIDE)
-  readonly mesh = new Mesh(new InstancedBufferGeometry(), new NodeMaterial())
+  readonly mesh = new Mesh(new InstancedBufferGeometry())
   private readonly banks: Banks
   private readonly exact: boolean
   /** Half the size of what is drawn on. */
@@ -77,6 +77,8 @@ export class Flat {
     this.banks = banks
     this.exact = exact
     this.mesh.frustumCulled = false
+    this.mesh.material = this.createMaterial()
+    this.allocate()
   }
 
   /**
@@ -202,13 +204,6 @@ export class Flat {
     data[at + 6] = dx
     data[at + 7] = dy
     return at
-  }
-
-  /** The banks have new textures. */
-  mission(): void {
-    const old = this.mesh.material as NodeMaterial
-    this.mesh.material = this.createMaterial()
-    old.dispose()
   }
 
   /** Hand the list to the card. It is drawn on something of this size, in units. */

@@ -101,6 +101,8 @@ export interface Picture extends Part {
   ): void
   /** Calls `draw` with the next picture. `target` lies over the whole window and gets its size. */
   drawOver(target: HTMLCanvasElement, draw: (card: Card, moment: Moment) => void): void
+  /** Smooth edges. Undefined: yes, but not on a display with very small pixels. */
+  smoothing: boolean | undefined
   /** For measuring. Another one after the card was lost. */
   inside(): Inside | undefined
 }

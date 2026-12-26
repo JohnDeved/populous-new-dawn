@@ -1,12 +1,4 @@
-import {
-  OrthographicCamera,
-  Color,
-  GPUTimer,
-  LinearSRGBColorSpace,
-  NoToneMapping,
-  Scene,
-  WebGPURenderer,
-} from 'three/webgpu'
+import { Color, GPUTimer, LinearSRGBColorSpace, NoToneMapping, WebGPURenderer } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
 import type { Files, Inside, Part, Picture, Screen } from '../parts.ts'
 import { Banks } from './banks.ts'
@@ -30,7 +22,7 @@ import { sky } from './sky.ts'
 import { sorted, Sorted } from './sorted.ts'
 import { spells } from './spells.ts'
 import { sprites } from './sprites.ts'
-import { ON_GLOBE, ON_PANEL, type Stage } from './stage.ts'
+import { camera, flatScene, ON_GLOBE, ON_PANEL, type Stage } from './stage.ts'
 import { View } from './view.ts'
 
 /**
@@ -43,6 +35,15 @@ const LAYERS = Object.values(NAMED)
 /** These also draw in the world view, all others only on the ground. */
 const EVERYWHERE: readonly unknown[] = [objects, sky, globe, map]
 
+/**
+ * From so many pixels per CSS pixel on nobody sees the steps of an edge, and smoothing costs a phone
+ * the most. WebGPU knows only four samples or none.
+ */
+const FINE = 2.5
+
+/** Room for the pictures of a large battle, because the card's buffer grows anew. */
+const BATTLE = 8192
+
 /** The round map stands here in the original. */
 const MAP_AT = { x: 0, y: 0, width: 100, height: 96 }
 
@@ -53,8 +54,6 @@ export async function createPicture(
   canvas: HTMLCanvasElement,
   { exact = false, webgl = false } = {}
 ): Promise<Picture> {
-  /** The shaders place everything themselves. */
-  const camera = new OrthographicCamera()
   const empty = new Color()
   /** Only here, so they outlive a lost card. */
   const footprints = new Footprints(game)
@@ -65,15 +64,29 @@ export async function createPicture(
   let panelModels: PanelModels | undefined
   let pointer: Pointer | undefined
   let over: Over | undefined
+  /** The player's wish, what follows from it, and what there is. */
+  let smoothing: boolean | undefined
+  const smooth = () => !exact && (smoothing ?? devicePixelRatio < FINE)
+  let wanted = smooth()
+  let built = false
+  /** All shaders are there. */
+  let prepared = false
 
   async function build() {
-    const renderer = new WebGPURenderer({ canvas, antialias: !exact, forceWebGL: webgl })
+    built = wanted
+    prepared = false
+    const renderer = new WebGPURenderer({
+      canvas,
+      antialias: built,
+      forceWebGL: webgl,
+      // Or a laptop with two cards takes the slow one
+      powerPreference: 'high-performance',
+    })
     // Raw numbers of the palette all the way, see colours.ts
     renderer.outputColorSpace = LinearSRGBColorSpace
     renderer.toneMapping = NoToneMapping
     renderer.setPixelRatio(1)
-    renderer.onDeviceLost = () =>
-      void rebuild().catch((error: unknown) => game.complain(error, 'picture'))
+    renderer.onDeviceLost = again
     await renderer.init()
     const colours = new Colours(game, files)
     const banks = new Banks(game, files, colours, exact)
@@ -82,7 +95,7 @@ export async function createPicture(
       game,
       files,
       renderer,
-      scene: new Scene(),
+      scene: flatScene(),
       exact,
       view: new View(exact),
       disc: new Disc(exact),
@@ -93,7 +106,7 @@ export async function createPicture(
       banks,
       things,
       records: new Records(game, banks, things),
-      sorted: new Sorted(banks),
+      sorted: new Sorted(banks, BATTLE),
     }
     const made = stage
     layers = LAYERS.map(layer => layer(made))
@@ -116,15 +129,29 @@ export async function createPicture(
     if (running) await mission()
   }
 
-  async function mission() {
+  const again = () => void rebuild().catch((error: unknown) => game.complain(error, 'picture'))
+
+  async function mission(): Promise<void> {
     running = true
     if (!stage) return
+    // Browsers also change it when the player zooms, so not in the middle of a mission
+    wanted = smooth()
+    if (built !== wanted) return rebuild()
     const { colours, ground } = stage
     colours.mission()
     ground.mission()
     await Promise.all(layers.map(layer => layer.mission?.()))
-    panelModels!.mission()
-    over!.mission()
+    if (!prepared) await prepare(stage)
+    prepared = true
+  }
+
+  /** Builds the shaders. Else the first picture that needs one would wait for it. */
+  async function prepare({ renderer, scene }: Stage) {
+    camera.layers.enableAll()
+    for (const one of [scene, over!.scene, panelModels!.scene]) {
+      for (const mesh of one.children) mesh.visible = true
+      await renderer.compileAsync(one, camera)
+    }
   }
 
   /** What shows where nothing is drawn: the sky's colour, or black around the globe (0047a930). */
@@ -153,7 +180,15 @@ export async function createPicture(
       stage?.ground.turn()
       layers.forEach(layer => layer.turn?.())
     },
+    get smoothing() {
+      return smoothing
+    },
+    set smoothing(wish) {
+      smoothing = wish
+      wanted = smooth()
+    },
     draw(moment) {
+      if (stage && built !== wanted) again()
       if (!stage) return
       const { renderer, view, ground, scene } = stage
       fit(renderer, moment.screen)
