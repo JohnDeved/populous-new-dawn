@@ -6,10 +6,16 @@ const LOADING = 515
 const FONT = 'feft20we'
 const PICTURE = 'loadlog2'
 const [GREY, WHITE] = ['#838383', '#ffffff']
+/** `interface_state` */
+const [MENUS, CREDITS] = [7, 12]
 
-/** While the files of the next screen come (00522c00). The first of all is only black: it has no files yet. */
+/** While the files of the next screen come (00522c00). */
 export const loading: Layout = (game, screen) => {
   const [width, height] = [Math.floor(screen.width), Math.floor(screen.height)]
+  const black = area('#000000', { x: 0, y: 0, width: width + 1, height: height + 1 })
+  const { interface_state, menus_to_set_up } = game.globals
+  // Nothing more before the first menu and before the credits
+  if (interface_state === CREDITS || (interface_state === MENUS && menus_to_set_up)) return [black]
   const logo = sprite(0, 0, 0, { file: PICTURE, shape_only: true, colour: WHITE })
   logo.x = (width - logo.width) >> 1
   logo.y = (height - logo.height) >> 1
@@ -18,7 +24,7 @@ export const loading: Layout = (game, screen) => {
   const letters = lineHeight(FONT)
   const y = logo.y - letters + 2 - (letters >> 1)
   return [
-    area('#000000', { x: 0, y: 0, width: width + 1, height: height + 1 }),
+    black,
     logo,
     text(FONT, words, x, y, { shape_only: true, colour: GREY }),
     text(FONT, words, x + 1, y + 1, { shape_only: true, colour: WHITE }),
