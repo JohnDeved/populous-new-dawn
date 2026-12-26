@@ -28,9 +28,10 @@ void step_star_map(void)
   star_map_seconds = (passed > 1000 ? 1000 : passed) * .001;
   star_map_time = now;
   if (!(star_map_flags & MENU_OPEN)) {
-    // The original finds the button under the pointer at the end of a picture, so a quick click misses
+    // The original finds the button under the pointer only after the click, so a quick click misses
     draw_star_map_panel();
     click_star_map_panel();
+    draw_star_map_panel();
   }
   aim_star_map_camera();
   move_star_map_camera();
