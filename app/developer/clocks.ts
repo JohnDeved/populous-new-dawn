@@ -40,7 +40,7 @@ export class Clocks {
       meter.leave()
     })
     this.inside = parts.picture.inside()
-    this.watch(parts.picture, 'picture')
+    this.watch(parts.picture, 'picture, without these:')
     if (this.inside) {
       for (const [name, layer] of Object.entries(this.inside.layers)) this.watch(layer, `- ${name}`)
       this.watchCard(this.inside)

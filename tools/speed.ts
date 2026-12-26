@@ -79,6 +79,7 @@ if (!wants.software && /swiftshader|llvmpipe/i.test(used)) {
 const test = new URL(address)
 test.searchParams.set('speedtest', '')
 if (wants.webgl) test.searchParams.set('webgl', '')
+if (wants.free) test.searchParams.set('free', '')
 await page.goto(test.href)
 const start = performance.now()
 for (let shown = ''; !(await page.evaluate('Boolean(globalThis.speedtest)'));) {

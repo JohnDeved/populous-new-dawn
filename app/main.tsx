@@ -93,7 +93,7 @@ async function start() {
   let last = performance.now()
   const draw = (now: number) => {
     requestAnimationFrame(draw)
-    watch.begin(now)
+    if (watch.begin(now)) return
     const dt = Math.min(now - last, LONGEST) / 1000
     last = now
     controls.move(dt)

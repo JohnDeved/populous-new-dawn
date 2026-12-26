@@ -188,7 +188,8 @@ export class SpeedTest implements Controls {
     // The pictures from the next one on
     if (tick === SETTLES) this.from = watch.meter.count
     if (tick === 0) {
-      this.to = watch.meter.count
+      // Without this one, which prepares the next station
+      this.to = watch.meter.count - 1
       if (number === STATIONS.length) this.checksum = checksum(game)
       if (number) watch.machine.count()
     }
@@ -275,11 +276,12 @@ const digits = (number: number | undefined, places = 1) => number?.toFixed(place
 
 function describe(result: SpeedResult): string {
   const { stations, warnings, checksum: sum, screen, width, height, webgpu, card } = result
+  const rhythm = screen ? `, screen ${Math.round(screen)} per second` : ''
   return [
     ...warnings.map(warning => `WARNING: ${warning}\n`),
     'Speed test',
     `${webgpu ? 'WebGPU' : 'WebGL 2'}: ${card}`,
-    `${width} x ${height} pixels, screen ${Math.round(screen)} per second\n`,
+    `${width} x ${height} pixels${rhythm}\n`,
     row('', 'per s', 'middle', '1 %', 'cpu', 'card', 'could'),
     ...stations.map(({ name, perSecond, middle, hundredth, work, card: drawn, possible }) =>
       row(

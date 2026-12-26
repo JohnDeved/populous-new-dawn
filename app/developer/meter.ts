@@ -1,11 +1,11 @@
+import { alike } from './rhythm.ts'
+
 /** Pictures that are remembered. At 240 per second these are 17 seconds. */
 export const PICTURES = 4096
 /** Sections of the work, and how deep they can lie in each other. */
 const [SECTIONS, DEPTH] = [32, 16]
-/** So many pictures tell how often the screen changes. */
-const ENOUGH = 30
-/** A gap this much longer than the screen's is still the same rhythm. */
-const SAME = 1.15
+/** Seconds after which an even rhythm counts as steady. */
+const STEADY = 5
 
 /** What was due in a picture. */
 export const [NOTHING, TICK, TURN] = [0, 1, 2]
@@ -24,6 +24,8 @@ export interface Summary {
   middle: number
   hundredth: number
   worst: number
+  /** The middle, if most pictures took as long for some seconds, otherwise 0. */
+  steady: number
   /** Pictures that the screen could have shown besides. */
   missed: number
   /** Work of the processor: all of it, and by section. The rest comes last. */
@@ -48,7 +50,7 @@ export class Meter {
   readonly due = new Uint8Array(PICTURES)
   /** Time of the card, below 0 as long as it is unknown. */
   readonly card = new Float32Array(PICTURES)
-  /** Milliseconds between two changes of the screen, 0 as long as it is unknown. */
+  /** Milliseconds between two changes of the screen, 0 as long as it is unknown. See `Rhythm`. */
   screen = 0
   private readonly names: string[] = []
   private readonly work = new Float32Array(PICTURES)
@@ -133,7 +135,7 @@ export class Meter {
 
   /** Number of the first picture of the last seconds. */
   recent(milliseconds: number): number {
-    const end = this.time[(this.count - 1) % PICTURES]! - milliseconds
+    const end = this.clock() - milliseconds
     let first = this.count - 1
     while (this.has(first - 1) && this.time[(first - 1) % PICTURES]! >= end) first--
     return first
@@ -144,24 +146,29 @@ export class Meter {
     return number >= 0 && number > this.count - PICTURES && number < this.count
   }
 
-  perSecond(from: number, to: number): number {
+  /** Pictures per second just now. A picture that takes long counts before it is over. */
+  now(milliseconds: number): number {
+    const newest = this.count - 1
     let [gaps, total] = [0, 0]
-    for (let number = from; number < to; number++) {
+    // One more, because its time reaches into this one
+    for (let number = Math.max(this.recent(milliseconds) - 1, 0); number < newest; number++) {
       const gap = this.gap[number % PICTURES]!
       if (gap > 0) gaps++
       total += gap
     }
-    return total ? (gaps * 1000) / total : 0
+    const since = this.broken ? 0 : this.clock() - this.time[newest % PICTURES]!
+    return 1000 * Math.min(gaps / total, (gaps + 1) / (total + since))
   }
 
   /** The pictures from one number up to another, without the last. Of too many only the newest. */
   summary(from: number, to: number): Summary {
     from = Math.max(from, this.count - PICTURES + 1)
     const { gap, work, parts, card, sorted, names } = this
-    let [gaps, all, most, cards, cardTotal, cardMost] = [0, 0, 0, 0, 0, 0]
+    let [gaps, time, all, most, cards, cardTotal, cardMost] = [0, 0, 0, 0, 0, 0, 0]
     for (let number = from; number < to; number++) {
       const at = number % PICTURES
       if (gap[at]! > 0) sorted[gaps++] = gap[at]!
+      time += gap[at]!
       all += work[at]!
       most = Math.max(most, work[at]!)
       if (card[at]! < 0) continue
@@ -170,7 +177,6 @@ export class Meter {
       cardMost = Math.max(cardMost, card[at]!)
     }
     sorted.subarray(0, gaps).sort()
-    this.findScreen(gaps)
     const pictures = to - from
     const sections = names.map((name, section) => {
       let [sum, worst] = [0, 0]
@@ -188,10 +194,13 @@ export class Meter {
     for (let i = 0; i < gaps && this.screen; i++) {
       missed += Math.max(Math.round(sorted[i]! / this.screen) - 1, 0)
     }
+    const middle = sorted[gaps >> 1]!
+    const even = alike(sorted[Math.floor(gaps * 0.1)]!, sorted[Math.floor(gaps * 0.9)]!)
     return {
       pictures,
-      perSecond: this.perSecond(from, to),
-      middle: sorted[gaps >> 1]!,
+      perSecond: (gaps * 1000) / time || 0,
+      middle,
+      steady: even && time > STEADY * 1000 ? middle : 0,
       hundredth: sorted[Math.floor(gaps * 0.99)]!,
       worst: sorted[gaps - 1]!,
       missed,
@@ -199,21 +208,6 @@ export class Meter {
       sections,
       ...(cards ? { card: { name: 'card', average: cardTotal / cards, worst: cardMost } } : {}),
     }
-  }
-
-  /** The shortest time between pictures that comes again and again is the rhythm of the screen. */
-  private findScreen(gaps: number): void {
-    if (gaps < ENOUGH) return
-    const short = this.sorted[Math.floor(gaps / 20)]!
-    let [sum, count] = [0, 0]
-    // One more, because a clock in whole milliseconds turns 6.9 into 6 and 7
-    for (let i = 0; i < gaps && this.sorted[i]! <= short * SAME + 1; i++) {
-      if (this.sorted[i]! < short / SAME - 1) continue
-      sum += this.sorted[i]!
-      count++
-    }
-    const found = sum / count
-    if (!this.screen || found < this.screen) this.screen = found
   }
 }
 
