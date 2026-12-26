@@ -70,8 +70,11 @@ export function createControls(
   const pointer = { x: 0, y: 0, wayX: 0, wayY: 0, inside: false }
   /** From our pointer to the one of the rules. They move it, a browser cannot. */
   const shift = { x: 0, y: 0 }
-  /** What the pointer was on when the menu over the game opened. The original keeps to that. */
-  let behind: Partial<Pointed> = {}
+  /**
+   * The place where the menu over the game has found the pointer, and what of the interface was
+   * there. For the world the pointer stays there, as in the original.
+   */
+  let still: { x: number; y: number; under?: Partial<Pointed> } = pointer
   /** What the rules know of the pointer, in pixels of their screen. */
   let told = { x: 0, y: 0 }
   /** Units per CSS pixel, and the size of the window in units. */
@@ -148,8 +151,8 @@ export function createControls(
   function look(): Pointed {
     const { x, y } = pointer
     const under = interfaces.under?.(x, y)
-    if (!(globals.level_flags_1 & MENU_OPEN)) behind = { ...picture.pick(x, y), ...under }
-    return { ...behind, screen: onScreen(), ...under }
+    if (!(globals.level_flags_1 & MENU_OPEN)) still = { x, y, under }
+    return { ...picture.pick(still.x, still.y), ...still.under, screen: onScreen(), ...under }
   }
 
   function pushKey(code: number, down: boolean) {
