@@ -1,0 +1,225 @@
+/**
+ * A recorded game: how the mission began and everything that reached the rules since, tick by
+ * tick. The rules do the rest, so a few kilobytes repeat a whole game.
+ *
+ * The page writes one (record.ts), judge/replay.ts plays it in Node and judge/replay.py in the
+ * original program.
+ */
+import type { Game, Pointed } from '../../game/game.ts'
+import type { FunctionName, GlobalName } from '../../game/names.ts'
+
+export type Start = 'campaign' | 'single'
+
+/** Something that reaches the rules, as a call of `Game`, of a function of the rules, or a value. */
+export type Step =
+  | ['point', Pointed]
+  | ['key' | 'mouse', code: number, down: number]
+  | ['button', id: number]
+  | ['call', name: string, ...given: number[]]
+  | ['set', name: string, ...values: number[]]
+
+/** A tick in which something changed. In all others the pointer rests as in the last one. */
+export interface Moment {
+  tick: number
+  /** Before the tick, and where the rules read their input. */
+  before?: Step[]
+  during?: Step[]
+  /** Way of the camera by the player's hands: x, y and angle. */
+  hands?: [x: number, y: number, angle: number]
+  /** Where rewards began to fly, and whether the player saw them there. */
+  flights?: [x: number, y: number, seen: number][]
+}
+
+export interface Recording {
+  mission: number
+  start: Start
+  /** `campaign_record` in hex: what Blue brings from earlier missions. */
+  campaign?: string
+  /** `game_state.random`, `frame_counter` and the clock of the rules when the mission began. */
+  random: number
+  frames: number
+  milliseconds: number
+  /**
+   * While it draws the land the original also changes the state: splashes, dust, the wobble after
+   * a blast. True if that is a part of this game.
+   */
+  land: boolean
+  ticks: number
+  /** Ticks from one turn to the next, the first counted from the beginning. */
+  turns: number[]
+  moments: Moment[]
+  /** `checksum` after this many ticks. */
+  sums: [ticks: number, sum: number][]
+}
+
+/** What the interface tells the rules by writing it, all i32. */
+export const TOLD = [
+  ['message_box_places', 12],
+  ['help_scroll_end', 1],
+  ['tooltip_scroll', 1],
+  ['tooltip_scroll_wait', 1],
+] as const satisfies [GlobalName, number][]
+
+/** `class` and `model` of a reward. The original's drawing notes there where it is on the screen. */
+const [GENERAL, REWARD, REWARD_PLACE] = [6, 2, [0x68, 0x69, 0x6a, 0x6b]]
+/** `class` of a free record. It keeps the rest of what it was, until a new object clears it. */
+const FREE = 0
+/** Places in the state that the original fills from memory it never set. */
+const [OBJECTS, ORDERS, ROUTES, FAILED_ROUTES] = [2000, 800, 401, 8]
+/** The route that is being built, from the start of the state. */
+const NEW_ROUTE = 0xb8654
+/** Orders whose `b` is never set: enter a building, guard the Shaman. */
+const WITHOUT_B = new Set([8, 0x1e])
+const MIX = 0x9e3779b1
+/** `draw_mode` in the world view. */
+const GLOBE = 2
+
+/**
+ * One number for the whole state of the game. Left out are bytes that the original copies from
+ * memory it never set, and its notes about what it has drawn. judge/replay.py has the same.
+ */
+export function checksum(game: Game): number {
+  const { rules, state } = game
+  const content = rules.bytes.slice(state.address, state.address + game.sizeOf('game_state'))
+  const clear = (start: number, size: number, count: number, places: number[]) => {
+    for (let i = 0; i < count; i++)
+      for (const place of places) content[start - state.address + i * size + place] = 0
+  }
+  clear(state.routes, game.sizeOf('route'), ROUTES, [7, 11])
+  clear(state.address + NEW_ROUTE, 0, 1, [7, 11])
+  clear(state.failed_routes, game.sizeOf('failed_route'), FAILED_ROUTES, [4, 5, 8, 9])
+  const [objects, size] = [state.objects - state.address, game.sizeOf('object')]
+  const { fields } = rules.description.records.object!
+  const [flags, kind, model] = ['render_flags', 'class', 'model'].map(
+    wanted => objects + fields.find(([, , name]) => name === wanted)![0]
+  ) as [number, number, number]
+  for (let i = 0; i < OBJECTS; i++) {
+    const at = i * size
+    content[flags + at]! &= 0xfe
+    if ([GENERAL, FREE].includes(content[kind + at]!) && content[model + at] === REWARD)
+      clear(state.objects + at, 0, 1, REWARD_PLACE)
+  }
+  for (let i = 0; i < ORDERS; i++) {
+    const at = state.orders + i * game.sizeOf('order')
+    const [command, , low, high] = content.subarray(at - state.address)
+    if (WITHOUT_B.has(command!) || (!command && !low && !high)) clear(at, 0, 1, [8, 9])
+  }
+  const words = new Int32Array(content.buffer)
+  let sum = 0
+  for (let i = 0; i < words.length; i++) sum += Math.imul(words[i]!, Math.imul(i, MIX) | 1)
+  return sum >>> 0
+}
+
+/** Whether these rules do what the drawing of the land changes, see `Recording.land`. */
+export function drawsLand({ rules }: Game): boolean {
+  const { draw_land: known } = rules.description.functions
+  return known !== undefined && !known.outside
+}
+/** Leave it out. Then a game only follows from the rules and the player. */
+export function leaveLandOut(game: Game): void {
+  if (drawsLand(game)) game.mod().hook('draw_land' as FunctionName, { replace: () => 0 })
+}
+
+/** The pointer rests where it was until the next one of these. */
+export const isPoint = ([kind]: Step) => kind === 'point'
+
+/** Plays a recording in a game whose mission has just begun. */
+export class Playback {
+  /** Ticks played so far. */
+  ticks = 0
+  private readonly game: Game
+  private readonly recording: Recording
+  private readonly turns = new Set<number>()
+  private readonly told = new Map<string, number[]>()
+  private next = 0
+  private now: Moment = { tick: 0 }
+
+  constructor(game: Game, recording: Recording) {
+    this.game = game
+    this.recording = recording
+    let last = -1
+    for (const ticks of recording.turns) this.turns.add((last += ticks))
+
+    const mod = game.mod()
+    const { globals, rules } = game
+    mod.hook('reward_flight_start_point', {
+      replace: (original, place, reward) => {
+        const flight = this.now.flights?.shift()
+        if (!flight) return original(place!, reward!)
+        rules.data.setInt16(place!, flight[0], true)
+        rules.data.setInt16(place! + 2, flight[1], true)
+        return flight[2]
+      },
+    })
+    // The way of the camera is known. The rules still see the keys and drags, see CameraMan
+    mod.hook('step_pointer_input', {
+      before() {
+        const pointer = rules.call('pointer_position')
+        globals.camera_drag_x = rules.data.getInt32(pointer, true)
+        globals.camera_drag_y = rules.data.getInt32(pointer + 4, true)
+      },
+    })
+    const globe = game.view('tex_struct_1', rules.address('globe_tex_struct'))
+    const place = { x: 0, y: 0, angle: 0, globeX: 0, globeY: 0 }
+    mod.hook('step_camera_input', {
+      before() {
+        const { camera_x: x, camera_y: y, camera_angle: angle } = game.player
+        Object.assign(place, { x, y, angle, globeX: globe.x, globeY: globe.y })
+      },
+      after: () => {
+        const { player } = game
+        const [x, y, angle] = this.now.hands ?? [0, 0, 0]
+        player.camera_x = place.x + x
+        player.camera_y = place.y + y
+        player.camera_angle = (place.angle + angle) & 2047
+        const onGlobe = globals.draw_mode === GLOBE
+        const [wayX, wayY] = [place.globeX + x - globe.x, place.globeY + y - globe.y]
+        if (onGlobe && (wayX | 0 || wayY | 0)) rules.call('pan_globe', wayX, wayY)
+      },
+    })
+  }
+
+  /** Play the next tick. False: the recording is over. */
+  step(): boolean {
+    const { game, recording, told } = this
+    if (this.ticks === recording.ticks) return false
+    const moment = recording.moments[this.next]
+    if (moment?.tick === this.ticks) {
+      this.now = { ...moment, flights: moment.flights?.slice() }
+      this.next++
+    } else {
+      const { tick, before, during } = this.now
+      this.now = { tick, before: before?.filter(isPoint), during: during?.filter(isPoint) }
+    }
+    const { before = [], during = [] } = this.now
+    for (const [kind, name, ...values] of before) if (kind === 'set') told.set(name, values)
+    for (const [name, values] of told) {
+      const at = game.rules.address(name)
+      values.forEach((value, i) => game.rules.data.setInt32(at + 4 * i, value, true))
+    }
+    for (const step of before) this.take(step)
+    game.tick({
+      turn: this.turns.has(this.ticks),
+      controls: () => during.forEach(step => this.take(step)),
+    })
+    this.ticks++
+    return true
+  }
+
+  private take(step: Step): void {
+    const { game } = this
+    if (step[0] === 'point') game.point(step[1])
+    else if (step[0] === 'key') game.key(step[1], step[2] !== 0)
+    else if (step[0] === 'mouse') game.mouse(step[1], step[2] !== 0)
+    else if (step[0] === 'button') game.pressButton(step[1])
+    else if (step[0] === 'call') game.rules.call(step[1], ...step.slice(2).map(Number))
+  }
+}
+
+/** The recording as a file: JSON, packed. */
+export async function pack(recording: Recording): Promise<Uint8Array> {
+  const packed = new Blob([JSON.stringify(recording)])
+    .stream()
+    .pipeThrough(new CompressionStream('gzip'))
+  return new Uint8Array(await new Response(packed).arrayBuffer())
+}

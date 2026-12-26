@@ -368,12 +368,12 @@ export class Game {
     this.input.pressButton(id)
   }
 
-  /** Press a button of the open message box, 0 for the first. `message_box_buttons` counts them. */
+  /**
+   * Press a button of the open message box in the next tick, 0 for the first. `message_box_buttons`
+   * counts them.
+   */
   pressBoxButton(place: number): void {
-    const { data } = this.rules
-    const corner = this.rules.address('message_box_places') + 16 * place
-    const [x, y] = [data.getInt32(corner, true), data.getInt32(corner + 4, true)]
-    this.rules.guarded(() => this.rules.call('click_message_box', x, y))
+    this.input.pressBoxButton(place)
   }
 
   /**

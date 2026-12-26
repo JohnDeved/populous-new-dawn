@@ -57,6 +57,8 @@ const ROW = 8
 const GROUND = 4
 /** Bit of `level_flags_1`: the rules take no input, for example while a flight or a box shows. */
 const LOCKED = 0x10000000
+/** `message_box_state`: the box is open. */
+const BOX_OPEN = 2
 /** Kinds of rows. The others only show something. */
 const SLIDER = 13
 const CLICKABLE = new Set([4, 5, 8, 9, 10, 11, 12, SLIDER])
@@ -108,6 +110,8 @@ export class Input {
   private toMenu = false
   /** A button of the control panel that waits to be pressed. */
   private button = 0
+  /** The same for the message box, counted from 0. */
+  private boxButton: number | undefined
 
   /** A tick begins. */
   open(): void {
@@ -117,14 +121,20 @@ export class Input {
 
   /** The rules read what the player did. */
   deliver(): void {
-    if (!this.button) return
-    const { globals } = this
-    const locked = globals.level_flags_1 & LOCKED || globals.session_flags & NO_PANEL
-    if (!this.dropped && !this.toMenu && !locked) {
-      globals.button_to_press = this.button
-      this.rules.call('step_hud')
-    }
+    const { button, boxButton, globals, rules } = this
     this.button = 0
+    this.boxButton = undefined
+    if (this.dropped || this.toMenu) return
+    const locked = globals.level_flags_1 & LOCKED || globals.session_flags & NO_PANEL
+    if (button && !locked) {
+      globals.button_to_press = button
+      rules.call('step_hud')
+    }
+    if (boxButton !== undefined && globals.message_box_state === BOX_OPEN) {
+      const corner = rules.address('message_box_places') + 16 * boxButton
+      const [x, y] = [rules.data.getInt32(corner, true), rules.data.getInt32(corner + 4, true)]
+      rules.call('click_message_box', x, y)
+    }
   }
 
   /** What the program sets up once, at its start. */
@@ -220,5 +230,10 @@ export class Input {
    */
   pressButton(id: number): void {
     this.button = id
+  }
+
+  /** Press a button of the message box, also with the other input: the box moves in every tick. */
+  pressBoxButton(place: number): void {
+    this.boxButton = place
   }
 }

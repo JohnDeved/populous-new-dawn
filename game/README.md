@@ -9,6 +9,11 @@ This folder runs the converted rules (`original/raw/`) as WebAssembly. It is the
     python judge/input.py .tools/game --mission 5 --ticks 300 --seed 1   the same with keys, clicks and the control panel
     node judge/page.ts                                                   plays missions in Chromium and in Node, and compares the memory
     pnpm exec vite build --mode game                                     dist/: the page with rules and packs, for any folder of a static host
+    node judge/games.ts                                                  plays whole games as a player would, and writes them to judge/recordings/
+    node judge/replay.ts                                                 plays recorded games again, and compares the state with what was recorded
+    python judge/replay.py .tools/game judge/recordings/mission-2.gz     the same game in the original, every tick compared
+
+The page records too: with `?mission=1&record` in the address it has a button that saves the game since the start of the mission. After another start or Restart Level it still saves the first game: the next one carries traces of it, so load the page again to record that. A recording holds what reached the rules and a checksum of the state every 24 turns, no part of the original.
 
 | File | Holds |
 | --- | --- |
@@ -50,7 +55,7 @@ The original draws at most 40 pictures and plays 12 turns per second. Parts of t
 - `pressButton(38)` presses a button of the control panel without the mouse, in the next tick. The ids are in `fixed_panel_buttons`. The press is lost while the input is locked, the menu is open or the panel is hidden, like a click. With the help pointer, the encyclopaedia or the statistics open use `point` and `mouse`: a click then shows the help page of the button, or closes the statistics, and `pressButton` does not.
 - `action(number)` runs one action directly. The numbers are the cases in `process_cmd`; `original/docs/interface.md` describes them.
 - The interface lays out texts, so it tells the rules three results: `message_box_places` (as on a screen of 640 x 480, whatever the window has), `help_scroll_end` and the last picture place of a reward (`reward_flight_start_point`, which a hook can replace).
-- `pressBoxButton(0)` presses the first button of the message box without the mouse.
+- `pressBoxButton(0)` presses the first button of the message box without the mouse, in the next tick.
 - With the option of scrolling tooltips the interface counts `tooltip_scroll_wait` down and then moves `tooltip_scroll`. The rules only set both back.
 - After `left` turns true the rules have asked for another screen, for example with Space after a result. The mission is over, and no more ticks belong to it.
 - `shake` is what an earthquake adds to the camera in this tick. The camera in memory does not have it.
