@@ -64,7 +64,7 @@ for await (const line of createInterface({ input: process.stdin })) {
             else game.key(code, down > 0)
         },
       })
-      listener?.desk.tick()
+      listener?.tick()
     }
     answer(listener ? Buffer.from(listener.answer()) : game.rules.bytes.subarray(...start.data))
   } catch (error) {
