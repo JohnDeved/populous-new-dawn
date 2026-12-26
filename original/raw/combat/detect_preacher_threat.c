@@ -63,7 +63,7 @@ LAB_0051f22a:
                     bVar6 = game_state.alliances[(char)bVar2] & '\x01' << (bVar6 & 0x1f);
                   }
                   if ((((bVar6 != 0) || (bVar2 == ppVar3->tribe)) ||
-                      ((ppVar3->tribe == 0xff ||
+                      ((ppVar3->tribe == -1 ||
                        ((iVar9 = spy_shows_tribe(ppVar3,(int)(char)bVar2), iVar9 != 0 ||
                         (iVar9 = spy_shows_tribe(param_1,(int)ppVar3->tribe), iVar9 != 0)))))) ||
                      ((ppVar3->flags4 & 0x1000) != 0)) goto LAB_0051f22a;
@@ -128,7 +128,7 @@ LAB_0051f3eb:
                 bVar6 = game_state.alliances[(char)bVar2] & '\x01' << (bVar6 & 0x1f);
               }
               if ((((bVar6 != 0) || (param_1->tribe == bVar2)) ||
-                  ((param_1->tribe == 0xff ||
+                  ((param_1->tribe == -1 ||
                    ((iVar9 = spy_shows_tribe(param_1,(int)(char)bVar2), iVar9 != 0 ||
                     (iVar9 = spy_shows_tribe(ppVar3,(int)param_1->tribe), iVar9 != 0)))))) ||
                  ((param_1->flags4 & 0x1000) != 0)) goto LAB_0051f3eb;

@@ -24,7 +24,7 @@ void level_cell_ground(T_object *object)
   cVar6 = (char)local_4;
   PART(local_2,1,1) = (char)(local_4 >> 8);
   cVar2 = PART(local_2,1,1);
-  if ((cVar6 == -2) || (PART(local_2,1,1) == -2)) {
+  if ((cVar6 == -2) || (PART(local_2,1,1) == 0xfe)) {
     PART(local_2,1,1) = PART(local_2,1,1) + '\x02';
     local_2 = CONCAT11(PART(local_2,1,1),cVar6);
     uVar7 = (uint)local_2;
