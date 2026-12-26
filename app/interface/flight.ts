@@ -15,6 +15,8 @@ export class Flight {
   /** The things of the last tick by their numbers. */
   private readonly before = new Map<number, Item>()
   private game!: Game
+  /** The items belong to a turn that is not shown yet, see game/clock.ts. */
+  private early = false
 
   constructor() {
     Object.assign(this.canvas.style, {
@@ -24,10 +26,18 @@ export class Flight {
     })
   }
 
-  show(items: readonly Item[]): void {
+  show(items: readonly Item[], early: boolean): void {
+    this.early = early
     this.before.clear()
     for (const item of this.items) if (item.flies) this.before.set(Math.abs(item.flies), item)
+    for (const item of items)
+      if (item.kind === 'model' && item.spin)
+        this.before.set(item.flies!, { ...item, angle: item.angle - item.spin })
     this.items = items
+  }
+
+  turn(): void {
+    this.early = false
   }
 
   draw({ game, drawOver }: View): void {
@@ -35,14 +45,16 @@ export class Flight {
     drawOver(this.canvas, this.fly)
   }
 
-  private readonly fly = (card: Card, { tickPart }: Moment): void => {
+  private readonly fly = (card: Card, { tickPart, turnPart }: Moment): void => {
     const triangle: DrawTriangle = (corners, { tile, opacity }, light) =>
       card.triangle(corners, tile, light, opacity)
     for (const now of this.items) {
       const before = this.before.get(now.flies!) ?? now
-      if (now.kind === 'model')
-        eachTriangle(this.game, before as ModelItem, now, tickPart, triangle)
-      else if (now.kind === 'sprite') drawSprite(card, before as SpriteItem, now, tickPart)
+      if (now.kind === 'model') {
+        const part = now.spin ? turnPart - Number(this.early) : tickPart
+        eachTriangle(this.game, before as ModelItem, now, part, triangle)
+      }
+      if (now.kind === 'sprite') drawSprite(card, before as SpriteItem, now, tickPart)
     }
   }
 }

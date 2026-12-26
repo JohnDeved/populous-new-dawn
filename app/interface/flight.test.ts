@@ -27,7 +27,7 @@ test('a thing flies evenly between two ticks, but a new flight begins at its own
     return shown
   }
   const places = [thing(-1, 400), thing(1, 420), thing(-1, 50), thing(1, 60)].map(now => {
-    flight.show([now])
+    flight.show([now], false)
     return middle()
   })
   assert.deepEqual(places, [400, 410, 50, 55])
