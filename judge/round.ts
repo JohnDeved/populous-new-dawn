@@ -22,10 +22,11 @@ declare const picture: Picture
 const [rounds = 3, width = 640, height = 480] = process.argv.slice(2).map(Number)
 /** `interface_state` */
 const [MISSION, MENUS, STAR_MAP] = [2, 7, 10]
-const [MAIN, QUESTION, OVER_GAME, QUIT, TITLE] = [0, 2, 16, 19, 20]
+const [MAIN, QUESTION, OVER_GAME, QUIT] = [0, 2, 16, 19]
 /** Things of the browser that come and go. More than this is growth: a share, and a number. */
 const [SHARE, FEW] = [0.1, 4]
-const PATIENCE = 60_000
+/** Milliseconds: how long to wait for a screen, between two looks, and between two clicks. */
+const [PATIENCE, REST, CLICK] = [60_000, 200, 1000]
 
 const browser = await openBrowser()
 const page = await browser.newPage({ viewport: { width, height } })
@@ -34,29 +35,28 @@ page.on('pageerror', error => errors.push(error.message))
 page.on('console', message => message.type() === 'error' && errors.push(message.text()))
 await page.goto(process.env.PAGE ?? 'http://localhost:5173/')
 
-/** Until this screen runs, and this menu is open. */
+/** Until this screen runs, and this menu is open. A click in the corner ends films and the title page. */
 async function shows(screen: number, menu?: number) {
   const wanted = [screen, menu] as const
-  await page
-    .waitForFunction(
+  for (let waited = 0; waited < PATIENCE; waited += REST) {
+    const there = await page.evaluate(
       ([on, open]) =>
         'flow' in globalThis &&
         flow.ready &&
         game.globals.interface_state === on &&
         game.globals.interface_state_3 === 3 &&
         (open === undefined || game.globals.menu === open),
-      wanted,
-      { timeout: PATIENCE }
+      wanted
     )
-    .catch(async () => {
-      const now = await page.evaluate(() => {
-        const { globals } = game
-        return `${globals.interface_state} (${globals.interface_state_3}), menu ${globals.menu}, ready ${flow.ready}`
-      })
-      throw new Error(
-        `Waited for screen ${screen}, menu ${menu}. It is ${now}. ${errors.join('; ')}`
-      )
-    })
+    if (there) return
+    await page.waitForTimeout(REST)
+    if (waited % CLICK === 0) await click(4, 4)
+  }
+  const now = await page.evaluate(() => {
+    const { globals } = game
+    return `${globals.interface_state} (${globals.interface_state_3}), menu ${globals.menu}, ready ${flow.ready}`
+  })
+  throw new Error(`Waited for screen ${screen}, menu ${menu}. It is ${now}. ${errors.join('; ')}`)
 }
 
 /** A click at a place of the original's screen, which stands in the middle of ours. */
@@ -86,8 +86,6 @@ async function used() {
   return { heap: usedSize, ...more }
 }
 
-await shows(MENUS, TITLE)
-await click(320, 240)
 let before: Awaited<ReturnType<typeof used>> | undefined
 for (let round = 1; round <= rounds; round++) {
   await shows(MENUS, MAIN)
