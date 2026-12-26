@@ -58,6 +58,8 @@ export const credits: Layout = (game, screen) => {
 
 /** After each step: when the last line has gone, the first one comes from below again. */
 export function repeatCredits(game: Game, screen: Pick<Screen, 'height'> | undefined): void {
+  // The first line still waits below the screen
+  if (game.globals.credits_y >= HEIGHT) return
   let some = false
   eachLine(game, Math.floor(screen?.height ?? HEIGHT), () => (some = true))
   if (!some) game.globals.credits_y = HEIGHT + 1
