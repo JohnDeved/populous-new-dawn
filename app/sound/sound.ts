@@ -1,4 +1,4 @@
-import { type Game, PLAYING } from '../../game/game.ts'
+import { type Game, PLAYING, STAR_MAP } from '../../game/game.ts'
 import type { Files, Picture, Sound } from '../parts.ts'
 import { Band } from './band.ts'
 import { Desk } from './desk.ts'
@@ -55,7 +55,11 @@ export function openSound(game: Game, files: Files, picture: Picture, cues: Soun
     settle,
     begin,
     tick() {
-      if (!leaves()) return desk.tick()
+      if (!leaves()) {
+        const screen = game.read('interface_state')
+        if (screen === PLAYING || screen === STAR_MAP) desk.tick()
+        return
+      }
       desk.voices.stopAll(true)
       band.fade()
     },

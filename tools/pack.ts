@@ -7,7 +7,8 @@
  * gzipped. Its name holds a hash of its content, so browsers may keep it for good. index.json
  * says where each file lies, and which packs a mission needs. The effects and the drones come apart,
  * one file for each sample such as `sound/effects/46`, so that nobody loads the sounds of another
- * land, and no pack is too large for a host.
+ * land, and no pack is too large for a host. The films are no packs, but come in a few files that are
+ * played while they load.
  */
 import { createHash } from 'node:crypto'
 import {
@@ -25,6 +26,7 @@ import { TABLES } from '../game/boot.ts'
 import { writeImage } from '../game/image.ts'
 import type { PackIndex } from '../app/files/files.ts'
 import wantedFiles from './files.json' with { type: 'json' }
+import { cutFilm } from './films.ts'
 
 const PROGRAM = 'd3dpoptb.exe'
 const PROGRAM_HASH = '3a5065c7420b3fcde208bf220bc86dfbac95e025ab2492caf9c7ea5308dfbe4f'
@@ -51,6 +53,9 @@ const AMBIENCE: Record<string, number[]> = {
 const OWN_MODELS = 6
 
 const hash = (content: Uint8Array) => createHash('sha256').update(content).digest('hex')
+/** The name of a file that never changes. */
+const nameOf = (name: string, content: Uint8Array, kind: string) =>
+  `${name.replaceAll(' ', '-')}.${hash(content).slice(0, 12)}.${kind}`
 
 type Contents = [name: string, content: Buffer][]
 
@@ -133,6 +138,7 @@ function main(folder = '.tools/game', target = 'packs') {
 
   const program = read(PROGRAM, PROGRAM_HASH)
   const packs = new Map<string, Contents>()
+  const films = new Map<string, Buffer[]>()
   const add = (pack: string, one: Contents[number]) => {
     if (!packs.has(pack)) packs.set(pack, [])
     packs.get(pack)!.push(one)
@@ -147,22 +153,25 @@ function main(folder = '.tools/game', target = 'packs') {
       } else if (pack === 'drones') {
         let sample = 0
         for (const one of samples('sound/drones', content)) add(`drone ${++sample}`, one)
-      } else add(pack, [name, content])
+      } else if (pack === 'films') films.set(name.match(/(\w+)\.tgq$/)![1]!, cutFilm(content))
+      else add(pack, [name, content])
     }
   }
   add('core', [TABLES, Buffer.from(tables(program))])
 
   mkdirSync(target, { recursive: true })
-  const index: PackIndex = { packs: {}, missions: {}, sounds: {} }
+  const index: PackIndex = { packs: {}, missions: {}, sounds: {}, films: {} }
+  const write = (file: string, content: () => Uint8Array) => {
+    if (existsSync(join(target, file))) return
+    // Under its name only when complete: a name that exists is never written again
+    writeFileSync(join(target, 'new'), content())
+    renameSync(join(target, 'new'), join(target, file))
+  }
   for (const [pack, contents] of packs) {
     const whole = Buffer.concat(contents.map(([, content]) => content))
     // Some hosts unpack what ends in .gz themselves
-    const file = `${pack.replaceAll(' ', '-')}.${hash(whole).slice(0, 12)}.pack`
-    if (!existsSync(join(target, file))) {
-      // Under its name only when complete: a name that exists is never written again
-      writeFileSync(join(target, 'new'), gzipSync(whole))
-      renameSync(join(target, 'new'), join(target, file))
-    }
+    const file = nameOf(pack, whole, 'pack')
+    write(file, () => gzipSync(whole))
     index.packs[pack] = { file, files: {} }
     let at = 0
     for (const [name, { length }] of contents) {
@@ -186,8 +195,19 @@ function main(folder = '.tools/game', target = 'packs') {
       ]
     }
   }
+  for (const [film, files] of films) {
+    index.films[film] = files.map((content, i) => {
+      const file = nameOf(`${film}-${i + 1}`, content, 'film')
+      write(file, () => content)
+      return file
+    })
+  }
   writeFileSync(join(target, 'index.json'), JSON.stringify(index))
-  const kept = new Set(['index.json', ...Object.values(index.packs).map(({ file }) => file)])
+  const kept = new Set([
+    'index.json',
+    ...Object.values(index.packs).map(({ file }) => file),
+    ...Object.values(index.films).flat(),
+  ])
   for (const old of readdirSync(target)) if (!kept.has(old)) rmSync(join(target, old))
 }
 

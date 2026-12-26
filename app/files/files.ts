@@ -6,13 +6,20 @@ export interface PackIndex {
   /** The packs that a mission needs besides `core`, and those with its sounds. */
   missions: Record<number, string[]>
   sounds: Record<number, string[]>
+  /** The files of each film. */
+  films: Record<string, string[]>
+}
+
+export interface PackedFiles extends Files {
+  /** The names of the files of a film, to be played one after the other. */
+  film(name: string): Promise<string[]>
 }
 
 /**
  * The game's files, all in memory before the rules ask for them. `fetched` gives a file of the
  * folder with the packs.
  */
-export function createFiles(fetched: (name: string) => Promise<Response>): Files {
+export function createFiles(fetched: (name: string) => Promise<Response>): PackedFiles {
   const files = new Map<string, Uint8Array>()
   /** Files of mods. They come before those of the game, also before packs that load later. */
   const own = new Map<string, Uint8Array>()
@@ -59,6 +66,11 @@ export function createFiles(fetched: (name: string) => Promise<Response>): Files
       await Promise.all(packs.map(load))
     },
     read: path => own.get(path) ?? files.get(path),
+    async film(name) {
+      const found = (await readIndex()).films[name]
+      if (!found) throw new Error(`There is no film ${name}`)
+      return found
+    },
     set(path, content) {
       const before = own.get(path)
       own.set(path, content)

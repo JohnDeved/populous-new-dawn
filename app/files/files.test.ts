@@ -13,6 +13,7 @@ const index: PackIndex = {
   },
   missions: { 5: ['core', 'land c'] },
   sounds: { 5: ['core'] },
+  films: { outro: ['outro-1.3.film', 'outro-2.4.film'] },
 }
 const folder: Record<string, Uint8Array<ArrayBuffer>> = {
   'index.json': bytes(JSON.stringify(index)),
@@ -47,6 +48,8 @@ test('packs are fetched once, a mission brings its packs, and what failed is tri
   await files.load('sounds 5')
   assert.equal(asked.length, 5)
   await assert.rejects(files.load('mission 7'), /no pack mission 7/)
+  assert.deepEqual(await files.film('outro'), ['outro-1.3.film', 'outro-2.4.film'])
+  await assert.rejects(files.film('intro'), /no film intro/)
 })
 
 test('the file of a mod comes first, also if its pack loads later', async () => {

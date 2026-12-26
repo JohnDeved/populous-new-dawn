@@ -34,7 +34,7 @@ Marks: **[T]** tested here with the running original (its real mixer `qmixer.dll
 | fights | 1 | 996,428 | 943,033 | behind a running mission |
 | drums 0 to 9 | 1 each | 10,500,960 | 6.7 M as FLAC | one set per mission |
 | drone 1 to 5 | 1 each | 3.2 to 5.1 M | is compressed already | one per mission |
-| films | 2 | 75,738,776 | must be converted | when shown |
+| films | 3 | 79,260,944 | 69,552,024 without the sound of other languages, in 6 files | while they play |
 
 All 25 missions were started and their file requests recorded [T]. Mission 79 (tutorial), menus, star map, Direct3D sky and sound files come from the level headers, the menu run and file names in the code.
 
@@ -82,7 +82,7 @@ There is no general compression. Every table below was read from the real files,
 | `lang00.dat` | UTF-16, texts end in 0, 1,318 texts. Entry 0 is `shift` |
 | `plsdata.dat` | text, byte i: plain = NOT (byte XOR 1 << ((i - 3) & 7)) |
 | `levl2NNN.hdr` 616, `.dat` 192,137, `cpatr` 144, `cpscr` 12,552 | see `missions.md` |
-| `*.tgq` | video 320 x 352, 15 pictures per second, stereo ADPCM 22,050 Hz |
+| `*.tgq` | films, see [below](#films) |
 
 **Sound bank `.sdt`** [T]: u32 count, count x u32 offset. Sample numbers start at **1**: number n is the offset at byte 4 x n. At the offset:
 
@@ -122,7 +122,7 @@ Files are opened in this order: `.hdr`, `cpatr`, `cpscr` (only for new numbers),
 ### [P] Delivery
 
 1. **The needed original files, unchanged, go into the repository** in `data/original/`: 536 files, 122.9 MB. Then a clone builds and runs without the one server that still has the game, and a preview needs no download. `d3dpoptb.exe` and all DLLs stay out, and the check refuses them.
-   The other way: the build downloads the installer with `judge/get_game.py`. It keeps the repository small, but every build then depends on that server. The owner accepted public files; **which of the two is his decision**. Films (76 MB) should come as converted files either way.
+   The other way: the build downloads the installer with `judge/get_game.py`. It keeps the repository small, but every build then depends on that server. The owner accepted public files; **which of the two is his decision**.
 2. **One script, `tools/pack.ts`:** checks each file against its hash in `tools/files.json`, writes the packs of the table above and `index.json` into `packs/`. It is the only importer. `pnpm run dev` runs it, and `vite build --mode game` puts packs and rules into the build. Nothing is converted. `soundd2.sdt` and `popdrones22.sdt` come apart, because hosts such as Cloudflare Pages take files up to 25 MiB: each sample is a file of its own, `sound/effects/46` or `sound/drones/1`, with its 40 bytes of header. The cue table of the program says which samples are ambience, and `files.load('sounds 5')` fetches those that mission 5 can need. FLAC would save another 40 % of effects and drums, but needs an encoder.
 3. **A pack** is the files one after another, gzipped as a whole. `index.json` says for each pack its file name, with a hash of the content such as `land-c.90ffc629a557.pack` (not `.gz`: some hosts unpack that themselves), and `path: [start, length]` for each game file in it. Such a file never changes, so browsers may keep it for good. It also lists the packs of each mission.
 4. **In the browser** `app/files/files.ts` fetches and unpacks packs and gives out views of them:
@@ -134,7 +134,31 @@ files.read('data/pal0-c.dat')                              // Uint8Array, at onc
 
    Everything, the C loaders included, reads through `files.read`. Paths are lower case, as in the game folder. That is also where mods replace files.
 5. **Order:** program + core + menu with the original's loading picture (`loadlog2.dat`, black, no invented progress bar) - then in the background star map, levels, models 2, sounds of the interface - on the star map the land and drums of the **chosen** mission, so that the original's 30 frames of zoom usually hide the loading - when a mission runs, the rest of the effects and the lands of the open missions.
-6. **Films:** convert once with FFmpeg to H.264 and AAC in MP4, which all browsers play, `scale=640:352:flags=neighbor`. Needed: `p3intro1` (3:33, plays before a new campaign), `outro` (2:20, after mission 24) and `pop3mask` (after every lost campaign mission, between the statistics and the star map; `unlock_next_levels` asks for it) [E]. `blogo` and `trailer` are optional. For language 0 the original takes `p3intro1` with sound track 0 [R].
+6. **Films:** cut into files of at most 16 MB and played while they load, see below.
+
+### Films
+
+| Film | Plays | Pictures | Seconds |
+| --- | --- | ---: | ---: |
+| `blogo` | at the start of the program | 188 | 7.5 |
+| `p3intro1` | after "New Game", before the star map | 3,201 | 128 |
+| `outro` | after winning mission 24 | 2,094 | 84 |
+| `pop3mask` | after losing a campaign mission, before the star map (`unlock_next_levels`) | 300 | 12 |
+
+`p3intro2` and `p3intro3` are for other languages. `trailer` advertises another game: its row "Coming Soon" in the main menu is grey, so it is not in the packs.
+
+- **File:** parts with four letters, u32 length of all, content. `pIQT` a picture, `SCDl` sound, `SCHl` head of a sound track, `SCCl` their number, `SCEl` end. All little endian.
+- **Picture** (0057ce50): u16 width, u16 height, u8 quality, 3 more bytes. Then one MPEG-1 picture of whole blocks in words of 32 bits: squares of 16 x 16 with four blocks of light, one of blue and one of red. The first number of a block counts on from the last one of its kind.
+- **25 pictures a second,** 320 x 352, each pixel twice as wide as high: 640 x 352 in the middle of 640 x 480, black above and below. The last 56 pictures of the outro are 640 x 352 and black.
+- **Colours** are a little darker than the usual ones for such data: 2 x light - 15, with light from 0 to 127. A graphics card that painted the film itself may have shown it brighter.
+- **Sound** (0057d9f0): stereo, 22,050 Hz, 4 bits per sample, 896 and 868 samples in turns. The intro has four tracks for four languages in turns behind each picture. English is the first one. The original takes one part of sound for each picture and drops the rest, so the echo behind the last picture is never heard, 2 to 4 seconds. We leave out both when we pack.
+- **In step** (0057a9a0): the sound begins 0.37 s after the first picture. A picture comes 25 to 50 ms before the begin of the part of sound with the same number, depending on the timer of Windows [T]. We take 40 ms, the time of one picture. A late picture is left out.
+- **Loudness:** always full. The film does not ask for the options, not even for "sound off".
+- **Before and after:** the music of the menu fades away while the film begins (`stop_music`), the program stands still, any key or mouse button that goes down ends the film. Then the program goes on where it was, and music starts again if the screen has some.
+
+**Ours** is `app/interface/film/`: `tqi.ts` and `adpcm.ts` read the parts, `worker.ts` fetches and unpacks half a second ahead, `films.ts` shows them. No converted copy, so nothing is lost and no tool is needed. The sound is the clock. Without permission to play sound, before the first click, the film runs silent. If the sound comes late, it joins in. Any problem ends it: an error, a missing file, or 10 seconds without a new picture. `createFilms(...).play('outro')` answers when it is over and never fails; the main loop must wait while `playing` is true. Films also start by themselves when the rules call `play_video`.
+
+**Tests:** `judge/films.py` lets the original's own decoder and ours do the same pictures and parts of sound: all bytes are equal. `judge/films-clock.py` lets the original's player run by a clock and measures pictures against sound, `judge/films-page.ts` does the same with ours in Chromium.
 
 ## 2. Sound
 
@@ -293,6 +317,7 @@ mood 2:               part 3; every fourth time part 4, if the set has four
 - **Stop:** straight fade over the same 1.74 s. Every screen stops the music when it ends (00457a60, 004a4960), and that of the next one begins when the fade is over. `start_single_level` still asks for music while the menu ends: nothing starts then. Restart Level lets the music go on. Opening the world view with the animation pauses the music and lets it go on afterwards. **Pausing the game does not stop the music,** only the effects.
 - Loudness `music_volume / 127`. Defaults: sound 127, music 55. All settings are globals that the options of the original change: `sound_on`, `sound_volume`, `music_mode` (0 off), `music_volume`, and bit 0x4000000 of `level_flags` for the sound quality: without it no layers of the ambience and no fades.
 - **Browsers cannot decode the drones** (Chrome refuses layer II [T]). `app/sound/layer2.ts` does it, 200 lines. Its window is the one of the original's own decoder, in the tables of the program (`mpeg_window`). It differs from FFmpeg by at most 0.00004 [T]. The drone is decoded about two seconds ahead, one frame of 52 ms per picture, into three buffers that go round.
+- **Where music plays:** in missions and in the menus. The star map has only its ambience (wind of space and single sounds), the title page the music of the menus, the statistics that of their mission, the credits nothing.
 - There is **no speech** apart from short calls of the people and the Shaman, which are ordinary cues. Texts are never read aloud. The intro film has its own sound.
 - Echo in Volcano, Earthquake and the world view went only to sound cards with EAX. It is a possible modern option, off by default.
 

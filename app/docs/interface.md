@@ -711,7 +711,7 @@ From turn 11 on key S, here I; any key closes; after a result only Space.
 
 **Loading** 00522c00. [E] Black. `loadlog2.dat` 130 x 161 in the middle: 255,159 at 640 x 480. "Loading..." (text 515) above it, centred, at 279,133 in `838383` and at 280,134 in white, `feft20we` shape in one colour. It shows while the files of the next screen come. No bar, no percentage. Before the first menu and before the credits there is only black. The original is also only black between the credits and the menus.
 
-**Films** fill the screen; any key or button skips.
+**Films** stand on black over the whole window; any key or button skips. See platform.md.
 
 ## 13. Sounds of the interface
 
