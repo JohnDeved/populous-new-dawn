@@ -206,7 +206,7 @@ Hints (00499d90) are one bit each at 0089b739 in the campaign save. There are tw
 
 ## Menus
 
-Drawn at 640 x 480 in 8-bit colour, from `data\fenew`: background, palette, fade table, mixing table per set. Set 0 is the plain background of all menus, set 1 the startup page. Order: background, text shadows, title shadow, pointer glow, text, title. Shadows are masks: each mask value picks a row of the fade table for the pixel below. Shadows lean away from the pointer by 1/32 of its distance. The glow (8 pictures, 100 ms each) disappears on the first cursor key and returns when the mouse moves.
+Before a game drawn at 640 x 480 in 8-bit colour, in a game over the 3D picture. From `data\fenew`: background, palette, fade table, mixing table per set. Set 0 is the plain background of all menus, set 1 the startup page. Order: background, text shadows, title shadow, pointer glow, text, title. Shadows are masks: each mask value picks a row of the fade table for the pixel below. Shadows lean away from the pointer by 1/32 of its distance. The glow (8 pictures, 100 ms each) disappears on the first cursor key and returns when the mouse moves.
 
 Menu records: 32 bytes at 005d9c98 (item list +8, "back" function +0xc); items are pairs (kind, descriptor), end 0x80000000. Kind 4 opens a menu (number at +0x28), kind 5 calls a function; 6 list, 9 text field, 10 choice, 11 on/off, 12 number, 13 slider. Item text at +0x24.
 
