@@ -68,7 +68,9 @@ export function messages(layouts: Places<Layout>): void {
   - `keep: box` holds that box on the screen, and the items go with it, such as a tooltip at the edge.
   - `judge/lists.ts` adds the pointer and the points of the map.
   - `at: 'pointer'`, and `at: 'drag'` for the place where the middle button went down.
+- **Which screen an element belongs to** follows from its group, see `SCREEN_OF` in `layouts.ts`: `menu` to the menus before a game, `starMap`, `credits`, all others to a mission. Only the elements of the screen that is on are asked. The group `loading` shows while files are on their way. `app/flow.ts` says how the screens follow each other, and what else belongs to one.
 - **Menus before a game** are one element that begins with the wall: `sprite(0, 0, 0, { file: 'febackg0' })`. Then everything is painted with 256 colours as in chapter 8.1. Shadows and glow have `blend: 'shade'`, boxes and slider bars `blend: 'mix'`.
+- **Rows of a menu:** `partsOf(game, number, fontOf)` in `menus/rows.ts` gives the place and the text of everything in a menu, on any screen, and `under` what the pointer is on.
 - Sprites with `blend: 'table'` (sparkles) carry their own opacity; `colour` or `palette` tints them. With `flies` it must be `palette`.
 - Clicks: `Interface.at` names the element at a place. The panel answers with its click places; others add theirs in `interface.tsx`.
 
@@ -79,6 +81,8 @@ export function messages(layouts: Places<Layout>): void {
 - `node judge/paint.ts` paints the original's lists with our painter and compares the pixels, glass over `NAME.world.png`. Use it when you change a tool, not for a layout.
 - `node judge/flight.ts` compares what the graphics card draws over the interface with the original's picture. It needs the running page.
 - `node judge/buttons.ts` presses every button of the control panel in the running page with the real mouse, and compares the memory with the same press given straight to the rules.
+- `python judge/menus.py .tools/game --seed 1` plays the menus before a game with random keys, clicks and drags, in the original and in ours, both from the start of the program, and compares after each tick.
+- `node judge/round.ts` goes from the title page to the first mission and back in the running page, several times, and looks for errors and growing memory.
 - `python judge/texts.py .tools/game` lets the original draw every text of the game as a message box and as a tooltip, and compares.
 - `node tools/page.ts '?scene=box' work/box.png 1500 1920 1080` shows it in the browser. Look at 1.5, 2.25 and 3 times the size too.
 
@@ -521,9 +525,9 @@ Selection box: a textured overlay laid on the ground (00422fc0), not a rectangle
 
 The masks are ordinary pictures whose bytes are row numbers instead of colours. They never change the last line of the screen. `paint.ts` does it in 8 bit exactly like this. Approximating with CSS shadows and gradients is what made the old menus look flat.
 
-- **Shadow place**: `x - ((px - width/2 - x) >> 5)`, same in y, with px, py the pointer: the shadow leans away from it. Shadow of each letter on its own, from `fesd20we` / `fesd33we`; title shadow `felgsden` at `felgsd` place. With the pointer at the left bottom the title shadow stands at 173,1. [E]
+- **Shadow place**: `x - ((px - width/2 - x) >> 5)`, same in y, with px, py the pointer: the shadow leans away from it. With the cursor keys the middle of the chosen row takes the place of the pointer. Shadow of each letter on its own, from `fesd20we` / `fesd33we`; title shadow `felgsden` at `felgsd` place. With the pointer at the left bottom the title shadow stands at 173,1. [E]
 - **Title** `felgspen`: picture 0 (279 x 101) at 181,10, picture 1 ("TM", 11 x 6) at 460,10.
-- **Glow** `fecursor`, 8 pictures 128 x 128, 100 ms each, centred on the pointer. The arrow itself is `fepointe` (26 x 27). With the cursor keys: glow at the chosen row, arrow hidden; the first mouse movement brings it back.
+- **Glow** `fecursor`, 8 pictures 128 x 128, 100 ms each, centred on the pointer. The arrow itself is `fepointe` (26 x 27). The cursor keys hide both (00459100); the first mouse movement brings them back.
 
 ### 8.2 Fonts
 
@@ -557,11 +561,16 @@ Plus `feft15we` and `fettwe` (small tooltip of the star map). Same container and
 
 Numbers 4 to 12 are network screens. Only the first look of 4 is needed, because "Multiplayer" stands in the main menu: gold "No multiplayer services available", a dark row "Play on Internet Matchup Service", Back (reference picture `multiplayer`).
 
-- Options text: `"%s : <%s>"`. A click goes to the next value.
+- Options text: `"%s : <%s>"`. A click goes to the next value, the right button to the one before.
+- **Headings break their lines in their own way** (004febc0), not as in 3.5: a line counts from the width of the widest letter of the font (29 in the large one), and the character where it breaks is lost, a comma too. The rows of the question about the tutorial and the next paragraphs of the startup page begin below the last line (`placed` in the record `menu_heading`).
+- **What the pointer is on:** the box around the letters, without its left and top edge. In a list the whole width of the box up to the arrows. A click on a heading does nothing, but it does not reach what the keys have chosen either.
+- **Keys:** cursor keys, Enter, Esc. Tab goes to a list and back: the cursor keys then move in the list. Esc in the main menu goes back to the star map, or to a level that was left for the menu, unless the player has quit.
 - Box: `feboxes`, only its pictures 0 to 10, all 16 x 16: corners TL 1, TR 4, BL 6, BR 9; top 2 in odd columns, 3 in even; bottom 7 / 8; left 10, right 5, middle 0. Row height `(16 * rows - 12) / count`, first row 6 below the top, text 6 from the left. Drawn as mask, so the wall shows through and the frame looks carved.
 - Slider: bar 308 x 19 (mask), knob picture 1 (23 x 22), picture 2 when held or hovered; held also moves 1 right and down. Knob x = left + (308 - 23) * value.
 - Text entry (names of saves): caret `_` behind the text, 250 ms on and off, at most 31 letters.
-- Esc = Back. Cursor keys move, Enter chooses. After 3 minutes without mouse movement menus 0 and 1 start the demo.
+- Esc = Back. Cursor keys move, Enter chooses. After 3 minutes without mouse movement menus 0 and 1 start the demo. We have none yet.
+- Not available with us, in the colour of `feti33we`: Rolling Demo, Coming Soon, Play on Internet Matchup Service (`GONE` in `app/flow.ts`). Quit goes back to the title page.
+- Menu 15 has no row that opens it, in the original too. `?levels` in the address does.
 - **Sound:** the menus play **no** click sound; only drone 1 runs. [C]
 
 ## 9. Menu during the game
@@ -683,7 +692,7 @@ One number `k` for the whole interface; one **unit** is one original pixel.
 | Status, countdown | real right and bottom edges |
 | In-game menu | 640 x 480 stage in the middle of the whole screen |
 | Info panels, brackets, health bars, cursors | k, at the projected place. For very high k the player may want them smaller: one extra setting, default 1 |
-| Menus | 640 x 480 stage in the middle. The wall is continued at both sides: mirror the outer 100 pixels, repeat, and darken to 60 % outwards. Do not crop, do not stretch. Text, shadows, title and glow only in the middle |
+| Menus | 640 x 480 stage in the middle. The wall goes on at both sides: its outer 100 pixels mirrored, then as they are, and so on, getting darker to 60 % at the edge of the screen. The same above and below on a high screen. Text, shadows, title and glow only in the middle |
 | Star map | the projection keeps its 400 units and centre, more sky left and right; panel 638 wide in the middle at the bottom |
 | Loading, credits | black, centred |
 | Safe areas, touch | tabs, panel buttons and box buttons react 6 units outside their picture when touched; pictures do not grow |

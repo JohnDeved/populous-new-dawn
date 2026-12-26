@@ -7,6 +7,7 @@ This folder runs the converted rules (`original/raw/`) as WebAssembly. It is the
     node --test                                                          tests of this folder
     python judge/browser.py .tools/game --mission 5 --turns 300 --seed 1 compares every turn with the original
     python judge/input.py .tools/game --mission 5 --ticks 300 --seed 1   the same with keys, clicks and the control panel
+    python judge/menus.py .tools/game --seed 1                           the menus before a game, from the start of the program
     node judge/page.ts                                                   plays missions in Chromium and in Node, and compares the memory
     pnpm exec vite build --mode game                                     dist/: the page with rules and packs, for any folder of a static host
     node judge/games.ts                                                  plays whole games as a player would, and writes them to judge/recordings/
