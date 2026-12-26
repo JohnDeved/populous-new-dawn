@@ -26,7 +26,7 @@ import {
 import { allLayouts } from '../app/interface/layouts.ts'
 import { colour } from '../app/interface/looks.ts'
 import { eachTriangle } from '../app/interface/panel/model.ts'
-import { pictureOf, readPicturesFrom } from '../app/interface/pictures.ts'
+import { coveredPart, pictureOf, readPicturesFrom } from '../app/interface/pictures.ts'
 import { pointedEntry } from '../app/interface/world/info-panels.ts'
 import type { Screen } from '../app/parts.ts'
 import { Disc } from '../app/picture/disc.ts'
@@ -89,11 +89,12 @@ const describe = (item: object) => {
 
 /** The original gives a picture that is not turned a box for all of it, also for what is empty. */
 function turned(item: SpriteItem): Plain {
-  const { turn, ...more } = item
-  if (!turn || turn.angle) return turn ? { ...more, turn: turn.angle } : more
-  const { part } = turn
+  if (item.turn !== 0) return item
+  const { turn: _, ...more } = item
+  const whole = pictureOf(item.file, item.picture)
+  const { width, height } = whole
+  const part = coveredPart(whole)
   const [across, down] = [item.width / part.width, item.height / part.height]
-  const { width, height } = pictureOf(item.file, item.picture)
   return {
     ...more,
     x: item.x - part.x * across,

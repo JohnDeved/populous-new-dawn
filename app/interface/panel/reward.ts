@@ -139,7 +139,7 @@ const spellReward: Layout = (game, screen) => {
   x += part.x * scale - (angle ? width / 2 : 0)
   y += part.y * scale - (angle ? height / 2 : 0)
   const flies = flying(flight, ICON)
-  return [sprite(type.reward_sprite, x, y, { width, height, turn: { angle, part }, flies })]
+  return [sprite(type.reward_sprite, x, y, { width, height, turn: angle, flies })]
 }
 
 /** Kinds of steps of the flight: it turns as a whole, and flies to its button. */
