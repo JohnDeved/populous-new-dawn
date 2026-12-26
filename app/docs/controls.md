@@ -518,6 +518,7 @@ Without fingers a small window looks as before.
 | `node --test` | places and order of clicks, keyboards of other countries, lost focus, drags, wheel, edges (`app/controls/controls.test.ts`); keys and drags at 40, 60 and 144 pictures per second through the real rules, against the original's own code (`judge/hands.test.ts`) |
 | `node judge/page-hands.ts` | a real browser with mouse and keyboard: message, select, box, walk, build, cast, menu, train. With `--touch` the same with several real fingers, also turning, zooming and the world view |
 | `app/controls/touch.test.ts` | a tap, a box and the other gestures against what the mouse gives the rules |
+| `judge/fingers.test.ts` | mission 1 through the real rules, once with the mouse and once with fingers: select, add, walk, let go, box, hut, Blast. The orders are the same, number by number |
 | `python judge/camera.py`, `node judge/camera.ts` | chapter 2 |
 
 What is under the pointer is given in the first two; `judge/pointed.py` compares that. The first trials, in `/tmp/claude-0/s/029295391233/scratchpad/playable/input`:
