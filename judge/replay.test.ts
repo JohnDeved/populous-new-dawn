@@ -10,7 +10,19 @@ import { checksum, pack, Playback, type Recording } from '../app/developer/recor
 /** An action of the original: remember the place of the camera. */
 const KEEP_PLACE = 0x20
 
+/** `message_box_state` of an open box. */
+const BOX_OPEN = 2
+
 const skip = !isBuilt() || !isPacked()
+
+/** The checksum after the recorded game. */
+async function play(recording: Recording): Promise<number> {
+  const { begin } = await import('./replay.ts')
+  const game = await begin(recording)
+  const playback = new Playback(game, recording)
+  while (playback.step());
+  return checksum(game)
+}
 
 test('a recorded game plays again, and a missing key is noticed', { skip }, async () => {
   const { begin } = await import('./replay.ts')
@@ -28,20 +40,14 @@ test('a recorded game plays again, and a missing key is noticed', { skip }, asyn
   const file = await pack(recorder.result!)
   const recording = JSON.parse(gunzipSync(file).toString()) as Recording
   assert.ok(file.length < 5000)
-  const play = async () => {
-    const again = await begin(recording)
-    const playback = new Playback(again, recording)
-    while (playback.step());
-    return checksum(again)
-  }
   const [, sum] = recording.sums.at(-1)!
-  assert.equal(await play(), sum)
+  assert.equal(await play(recording), sum)
 
   const clicks = recording.moments.findLast(({ during }) =>
     during?.some(([kind]) => kind === 'mouse')
   )
   clicks!.during = []
-  assert.notEqual(await play(), sum)
+  assert.notEqual(await play(recording), sum)
 
   // What comes after the last tick is not in the file, so the sum at the end is not either
   const { ticks } = recording
@@ -57,3 +63,24 @@ test('a recorded game plays again, and a missing key is noticed', { skip }, asyn
   assert.equal(recorder.result!.ticks, ticks + 10)
   assert.deepEqual(await pack(recorder.result!), before)
 })
+
+test(
+  'a button of the message box is pressed in the next tick, and recorded',
+  { skip },
+  async () => {
+    const { begin } = await import('./replay.ts')
+    const game = await begin({ mission: 9, start: 'campaign', land: false })
+    const recorder = new Recorder(game, false)
+    recorder.start()
+    const { globals } = game
+    for (let i = 0; i < 100 && globals.message_box_state !== BOX_OPEN; i++)
+      game.tick({ turn: true })
+    assert.equal(globals.message_box_state, BOX_OPEN)
+    game.pressBoxButton(0)
+    assert.equal(globals.message_box_state, BOX_OPEN)
+    game.tick()
+    assert.notEqual(globals.message_box_state, BOX_OPEN)
+    const recording = recorder.result!
+    assert.equal(await play(recording), recording.sums.at(-1)![1])
+  }
+)
