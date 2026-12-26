@@ -3,7 +3,7 @@
 // 004a4f70
 /* Set up everything after the options and texts are known, up to the main menu. The first level is
    loaded too, and what it leaves behind can be seen in the next one. Left out: windows, network,
-   video, sound, keyboard and fonts */
+   video, sound, keyboard, fonts, and the pictures of the star map */
 
 undefined4 init_all(void)
 
@@ -51,6 +51,7 @@ undefined4 init_all(void)
   fill_worship_offsets();
   clear_selected_spell();
   start_campaign_level_direct();
+  load_star_map_data();
   vconfig_index = get_vconfig_index((short)screen_width,(short)screen_height);
   apply_view_preset();
   set_resolution_class();
