@@ -48,7 +48,7 @@ const [HIDDEN, GREY, NUMBERS] = [2, 0x10, 0x20]
 /** Of a slider, and of a list: names are typed into it, empty places say so, it has arrows. */
 const [HELD, TYPED, TELLS_EMPTY, SCROLLS] = [0x10, 0x10, 0x20, 0x80]
 /** Bit of `menu_flags`: the pointer counts, not the cursor keys. */
-const MOUSE_MODE = 0x20
+export const MOUSE_MODE = 0x20
 /** Numbers of texts. */
 const EMPTY = 345
 /** Texts for on and off, by the kind of the row. */

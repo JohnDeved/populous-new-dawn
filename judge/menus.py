@@ -210,8 +210,10 @@ class Hands:
             return
         yield [(LEFT, 1)]
         for _ in range(self.random.randrange(1, 9)):
-            x, y = self.pair.pointer
+            x, y = before = self.pair.pointer
             self.pair.pointer = max(0, min(639, x + self.random.randrange(-40, 41))), max(0, min(479, y + self.random.randrange(-3, 4)))
+            if self.on_other():
+                self.pair.pointer = before
             yield []
         yield [(LEFT, 0)]
 
@@ -225,6 +227,23 @@ class Hands:
                 key = KEYS['down']
             yield from self.press(key, r.randrange(3))
 
+    def scroll(self):
+        """Holds an arrow of the list of single levels, and goes on with the keys: what they have chosen is out of view."""
+        r = self.random
+        if self.menu != 15:
+            yield from self.levels()
+            yield []
+        if self.menu != 15:
+            return
+        self.pair.pointer = 549, r.choice((170, 402))
+        yield []
+        yield []
+        yield from self.press(LEFT, r.randrange(1, 12))
+        if self.pair.theirs.number(address('menus') + size('menu') * 15 + offset('menu', 'list'), signed=True) < 0:
+            yield from self.press(KEYS['tab'])
+        for key in r.choices(('up', 'down'), k=r.randrange(1, 6)):
+            yield from self.press(KEYS[key])
+
     def levels(self):
         """The list of single levels, which no row opens."""
         if self.menu == 0 and self.pair.theirs.number(address('interface_state_3'), 1) == RUNNING:
@@ -237,7 +256,7 @@ class Hands:
 def play(pair, hands, ticks, show):
     """The differences of the first tick that has any."""
     while pair.ticks < ticks:
-        what = hands.random.choices(('click', 'drag', 'keys', 'rest', 'levels'), (50, 10, 20, 3, 5))[0]
+        what = hands.random.choices(('click', 'drag', 'keys', 'rest', 'levels', 'scroll'), (50, 10, 20, 3, 5, 15))[0]
         for keys in getattr(hands, what)():
             if show:
                 print(f'  tick {pair.ticks}, menu {hands.menu}: {what} {keys} {pair.pointer}', flush=True)

@@ -2,7 +2,7 @@
  * Paints a list of items, pixel by pixel like the original's graphics card. One pixel is one
  * unit; the graphics card enlarges the result. It needs no browser, so tests run it too.
  */
-import type { Game } from '../../game/game.ts'
+import { type Game, MENUS } from '../../game/game.ts'
 import { letter } from './fonts.ts'
 import type { Box, Item, PaintedItem, SpriteItem } from './items.ts'
 import { contentOf, HOLE, type Picture, pictureOf } from './pictures.ts'
@@ -77,8 +77,6 @@ function colours({ rules, globals }: Game, pixels: Uint8ClampedArray): Ink {
   }
 }
 
-/** `interface_state` */
-const MENUS = 7
 /**
  * Backgrounds of the menus before a game, and the number of their palette and tables. Such a list
  * is painted with 256 colours.
