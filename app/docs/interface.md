@@ -76,6 +76,7 @@ export function messages(layouts: Places<Layout>): void {
 
 - `node judge/lists.ts box panel` compares the lists of all elements with the original's, in the same memory. `REFERENCE=folder` takes scenes from another folder, for example your own from `judge/picture.py`.
 - `python judge/sequence.py .tools/game press` plays a short scene in the original and in our rules, with the same clicks in the same ticks, and compares the panel and the flying rewards after each tick. `SEQUENCES` in it says what there is.
+- The same script with `victory`, `defeat` and the like plays the end of a mission: the line, the numbers and the way to the next screen. `node judge/end.ts` does it in the running page.
 - `node judge/paint.ts` paints the original's lists with our painter and compares the pixels, glass over `NAME.world.png`. Use it when you change a tool, not for a layout.
 - `node judge/flight.ts` compares what the graphics card draws over the interface with the original's picture. It needs the running page.
 - `node judge/buttons.ts` presses every button of the control panel in the running page with the real mouse, and compares the memory with the same press given straight to the rules.

@@ -18,7 +18,9 @@ from original import OBJECT_SIZE
 from picture import KEYS
 
 LEFT = 5  # interface_state_3
-SKY = 'sky_0_filename_template'  # with the place of its picture in memory
+# These change when the original loads the pictures of a land. Most hold places in memory
+NEXT_LAND = 'sky_0_filename_template', 'anibl0_mem', 'bl320_sprite_pointers', 'global_string_buffer', \
+    'rebuild_all_near_tiles'
 # What a script does when its mission is decided. Then the line, the camera, the numbers, and the next screen
 WINS, LOSES = (f'set game_state.tribes[0].flags {flag:#x}' for flag in (0x40000, 0x20000))
 SPACE = 'press space; frames 2; release space'
@@ -106,8 +108,8 @@ class Sequence(player.Pair):
         for _ in range(count):
             other = self.tick(self.keys, self.calls)
             self.keys, self.calls = [], []
-            if self.left:  # the original still shows this picture, with the view and the sky of the next mission
-                other = [line for line in other if not line.startswith(SKY)]
+            if self.left:  # the original still shows this picture, with the view and the land of the next mission
+                other = [line for line in other if not line.startswith(NEXT_LAND)]
                 self.lists.found = []
             if other:
                 self.bad.append(f'picture {self.ticks}: the rules differ: {other[:3]}')
