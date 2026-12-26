@@ -37,7 +37,8 @@ export class Facet {
   /** Find a corner of a cell on the screen, counted from the camera's cell. `View.found` has it. */
   corner(column: number, row: number): boolean {
     const { cell, odd } = this.view
-    const [across, down] = [column + cell.value.x, row + cell.value.y]
+    const across = column + cell.value.x
+    const down = row + cell.value.y
     const height = this.ground.cornerAt(across, down)
     return this.view.locate(across * 512 + odd.value.x, down * 512 + odd.value.y, height)
   }
@@ -46,7 +47,8 @@ export class Facet {
   place(column: number, row: number, half: number): boolean {
     const { screen, depths, ground, view } = this
     const { cell, found } = view
-    let [sum, bias] = [0, 0]
+    let sum = 0
+    let bias = 0
     for (let i = 0; i < 3; i++) {
       const across = column + HALVES[half]![2 * i]!
       const down = row + HALVES[half]![2 * i + 1]!
@@ -67,8 +69,9 @@ export class Facet {
  * Inside, or if we see its front, it is above 0.
  */
 export function side(at: Float64Array, from: number, to: number, x: number, y: number): number {
-  const [ax, ay, bx, by] = [at[from]!, at[from + 1]!, at[to]!, at[to + 1]!]
-  return (bx - ax) * (y - ay) - (by - ay) * (x - ax)
+  const ax = at[from]!
+  const ay = at[from + 1]!
+  return (at[to]! - ax) * (y - ay) - (at[to + 1]! - ay) * (x - ax)
 }
 
 /**
@@ -83,7 +86,9 @@ export function isInPicture(
   { panel, width, height }: Screen,
   shift: number
 ): boolean {
-  const [ax, bx, cx] = [at[2 * a]! - shift, at[2 * b]! - shift, at[2 * c]! - shift]
+  const ax = at[2 * a]! - shift
+  const bx = at[2 * b]! - shift
+  const cx = at[2 * c]! - shift
   if (Math.max(ax, bx, cx) < panel || Math.min(ax, bx, cx) >= width) return false
   return Math.min(at[2 * a + 1]!, at[2 * b + 1]!, at[2 * c + 1]!) - shift < height
 }

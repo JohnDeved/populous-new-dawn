@@ -284,7 +284,7 @@ Not repeated: the original rounds the corners of a triangle first. At the horizo
 
 Nothing is marked behind the menu, a message box or an info panel that the pointer is on: no brackets, no lit model (0046e030, `isPointing` in `records.ts`).
 
-Where the corner of the box or a crossing lies within one unit of the border of a cell, the original drops a thin part or paints one twice. We paint each part once.
+Where a corner of the box or a crossing lies close to the border of a cell, the original's whole numbers decide about a thin part: it drops one, paints one twice, paints a sliver that we do not have, or begins at the next point. We paint each part of the box once. This can happen in any box, and more often in a large one.
 
 **Limits:** the original stops drawing when its memory for commands is full. We do not. Buffers start at 8,192 layers and double when needed.
 
@@ -500,7 +500,7 @@ The developer menu's speed test shows: time of rules, picture CPU, picture GPU (
 Four comparisons:
 
 1. **The pointer,** in Node: `python judge/pointed.py`, then `node judge/pointed.ts`. 77,200 places in 196 scenes, on the ground and in the world view: person, thing, ground, cell, exact point and target of a click are the original's in 77,061 [T]. 107 times the original hit one of its lines at the horizon, and 32 times we have land where it draws none.
-2. **Marks,** in Node: `python judge/marks.py`, then `node judge/marks.ts`. Every triangle of a place, plan, box or beam has the original's tile and light, its bucket or the next one, and lies within a pixel; brackets show in the same scenes: 856 triangles in the 10 reference scenes with marks [T]. Only `select-box-turned` differs, in 7 of 299 triangles beside a corner of cells that lies on the side of the box.
+2. **Marks,** in Node: `python judge/marks.py`, then `node judge/marks.ts`. Every triangle of a place, plan, box or beam has the original's tile and light, its bucket or the next one, and lies within a pixel; brackets show in the same scenes: 856 triangles in the 10 reference scenes with marks [T]. In any box thin parts at the border of a cell can differ (chapter 7, Marks): of 13 scenes with a box 7 agree in full, in the others 3 to 13 triangles are missing or too many, of 44 to 662.
 3. **Numbers,** in Node, no browser, `node judge/people.ts` and `node judge/models.ts`: our list of sprite rectangles (place, size, order) and the group numbers must be equal; projected model corners within 0.4 pixels, with the same light and tile, and models, people and land painted in the same order wherever they overlap; land corners within 1/16.
 4. **Pixels,** in Chromium, exact mode, 540 x 480 beside the control panel.
 

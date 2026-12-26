@@ -3,9 +3,10 @@
     python judge/marks.py .tools/game work/marks              all scenes in .tools/reference
     python judge/marks.py .tools/game work/marks 'select-*'   these scenes
 
-It queues a scene from its saved memory, and writes the commands to NAME.json, but only if there are
-any. A triangle is: tile, bucket, 1 if it is red, and x, y, u, v of each corner. A strip of light: 23 for an edge or 31
-for a corner, bucket, which one, x and y of its ends. Brackets: only how many.
+It queues a scene from its saved memory, and writes the commands to NAME.json, also if there are
+none. The world view has no marks and gets no file. A triangle is: tile, bucket, 1 if it is red, and
+x, y, u, v of each corner. A strip of light: 23 for an edge or 31 for a corner, bucket, which one,
+x and y of its ends. Brackets: only how many.
 Parts of the box that it sees from behind are queued, too, but it does not paint them.
 """
 import json
@@ -45,8 +46,8 @@ def main():
         if Scene(o, file).globe:
             continue
         found = marks(o)
+        (options.out / f'{file.stem}.json').write_text(json.dumps(found))
         if any(found.values()):
-            (options.out / f'{file.stem}.json').write_text(json.dumps(found))
             print(f'{file.stem}: {len(found["triangles"])} triangles, {len(found["strips"])} strips, '
                   f'{found["brackets"]} brackets', flush=True)
 

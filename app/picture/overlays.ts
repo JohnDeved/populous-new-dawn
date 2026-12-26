@@ -195,21 +195,25 @@ export class Marks {
 
   /** The marks of a kind grow together. */
   private shape(cell: number, kind: number, first: number): void {
-    const missing = (i: number) =>
-      this.has(cell, SIDES[2 * i]!, SIDES[2 * i + 1]!, kind) ? 0 : 1 << (i & 3)
-    const sides = missing(0) + missing(1) + missing(2) + missing(3)
-    const corners = sides ? 0 : missing(4) + missing(5) + missing(6) + missing(7)
-    const [tile, turn] = (corners && INNER[corners]) || SHAPES[sides]!
-    this.tile = MARK + tile
-    this.turn = (turn + (first ? 3 : 0)) & 3
+    const sides = this.missing(cell, kind, 0)
+    const corners = sides ? 0 : this.missing(cell, kind, 4)
+    const shape = (corners && INNER[corners]) || SHAPES[sides]!
+    this.tile = MARK + shape[0]
+    this.turn = (shape[1] + (first ? 3 : 0)) & 3
   }
 
-  /** Has the cell beside this one some of these bits? */
-  private has(cell: number, x: number, y: number, bits: number): boolean {
+  /** Which of four neighbours, from this one in `SIDES` on, have none of these bits? */
+  private missing(cell: number, bits: number, from: number): number {
     const { cells } = this.game.state
-    const i = (cell - cells) / CELL
-    const [column, row] = [(i + x) & (MAP - 1), ((i >> 7) + y) & (MAP - 1)]
-    return (this.game.rules.data.getUint32(cells + CELL * (row * MAP + column), true) & bits) !== 0
+    const { data } = this.game.rules
+    const number = (cell - cells) / CELL
+    let missing = 0
+    for (let i = 0; i < 4; i++) {
+      const column = (number + SIDES[2 * (from + i)]!) & (MAP - 1)
+      const row = ((number >> 7) + SIDES[2 * (from + i) + 1]!) & (MAP - 1)
+      if (!(data.getUint32(cells + CELL * (row * MAP + column), true) & bits)) missing |= 1 << i
+    }
+    return missing
   }
 
   /** The ends of what a beam of light falls on. */
@@ -253,23 +257,21 @@ export class Marks {
     const bucket = bucketOf(sum - NEAR, BEFORE_BEAM)
     // From the top and from below to both ends, each in four steps, all around the middle
     for (let line = 0; line < 4; line++) {
-      const [fromX, fromY] = line < 2 ? [topX, topY] : [lowX, lowY]
-      const [toX, toY] = [endX[line & 1]!, endY[line & 1]!]
-      const [stepX, stepY] = [whole((toX - fromX) / 4), whole((toY - fromY) / 4)]
+      const fromX = line < 2 ? topX : lowX
+      const fromY = line < 2 ? topY : lowY
+      const toX = endX[line & 1]!
+      const toY = endY[line & 1]!
+      const stepX = whole((toX - fromX) / 4)
+      const stepY = whole((toY - fromY) / 4)
       for (let i = 0; i < 4; i++) {
-        const [x, y] = [start + fromX + stepX * i, shift + fromY + stepY * i]
-        const last = i === 3
+        const x = start + fromX + stepX * i
+        const y = shift + fromY + stepY * i
+        const nextX = i === 3 ? start + toX : x + stepX
+        const nextY = i === 3 ? shift + toY : y + stepY
         sorted.begin(bucket, LAST_CELL, STEP.land)
         const entry = sorted.triangle(BEAM, DIM, 1, FULL)
         sorted.corner(entry, 0, x, y, 0, 1)
-        sorted.corner(
-          entry,
-          1,
-          last ? start + toX : x + stepX,
-          last ? shift + toY : y + stepY,
-          0,
-          0
-        )
+        sorted.corner(entry, 1, nextX, nextY, 0, 0)
         sorted.corner(entry, 2, start + middleX, shift + middleY, 1, 0)
       }
     }
