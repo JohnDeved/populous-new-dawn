@@ -10,6 +10,9 @@ import { checksum, pack, Playback, type Recording } from '../app/developer/recor
 /** An action of the original: remember the place of the camera. */
 const KEEP_PLACE = 0x20
 
+/** Bit of `level_flags`: people do not stay selected after an order. */
+const LETS_GO = 0x100000
+
 /** `message_box_state` of an open box. */
 const BOX_OPEN = 2
 
@@ -31,6 +34,7 @@ test('a recorded game plays again, and a missing key is noticed', { skip }, asyn
   const game = await begin(start)
   const person = new Person(game, new CameraMan(game))
   const recorder = new Recorder(game, false)
+  game.globals.level_flags ^= LETS_GO
   recorder.start()
   person.begin()
   person.select(person.own(1).slice(0, 2))

@@ -8,8 +8,6 @@ import { LEAVING, Music } from './music.ts'
 const random = (below: number) => Math.floor(Math.random() * below)
 /** `interface_state`: a mission runs. */
 const PLAYING = 2
-/** Bit of `level_flags`: the option Sound Quality, with ambience and fades. */
-const GOOD_SOUND = 0x4000000
 
 /**
  * Voices, ambience and music. Menus and the star map have them too.
@@ -40,14 +38,10 @@ export function openSound(game: Game, files: Files, picture: Picture, cues: Soun
   // The music ends with its screen, and that of the next one begins after it (00457a60, 004a4960)
   game.hooks.add('set_interface_state_3_1', { after: () => band.fade() })
 
-  let first = true
   const leaves = () => LEAVING.includes(game.read('interface_state_3'))
 
   /** A mission or another screen begins. */
   function begin() {
-    // The original measures the processor before, and gives it to a fast one
-    if (first) game.globals.level_flags |= GOOD_SOUND
-    first = false
     desk.voices.stopAll(true)
     // The mission before may have been left in a pause or in the world view
     mixer.resume()

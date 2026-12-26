@@ -640,8 +640,17 @@ Same rows and places as menu 16: Continue Game 220,159, Load Game 247,189, Save 
 - Opacity: **2/3 normal, full under the pointer or chosen, 1/3 unavailable**, headings full. Lists the same, with font f3.
 - **Fades in**: everything times `sin(t)`, quarter wave in 512 ms (angle + 1000 / pictures per second per picture, up to 512 of 2048). Starts at 0 whenever menu 16 opens, also on the way back from Options. No fade out.
 - Lists stand on the glass box of 3.3: Load Game 80,159 30 x 12.
-- Sliders: `igmslidr`, bar at 170/255, knob opaque.
+- Sliders: `igmslidr`, bar at 170/255, knob opaque and without the fade. The bar is wider than a texture, so it is halved like the large pictures of HFX. Knob as in chapter 8: picture 2 under the pointer, 1 right and down while it is held.
+- The world keeps the pointer where it was when the menu opened: `pointer_x` stands still and only `menu_pointer_x` moves. Who stands at that place in the grown view is marked, nobody under the menu's pointer is [T].
 - An earlier pause survives. Closing brings back the panel.
+
+**What the options do** (`app/options.ts`). All rows of the pages Game and Sound and the rows Sky, Footsteps and Landscape Detail are the original's: converted C sets the bit or the number, and picture and sound read it. The browser keeps them, and gives them back right after `apply_default_options`, where the original reads `config00.dat`. The default is the original's on a fast computer: fine land and good sound. `node judge/options.ts` changes every row in the running page with the mouse, looks at memory and picture, and loads the page again.
+
+| Row | Here |
+| --- | --- |
+| Screen Resolution | 640 x 480, 800 x 600, 1024 x 768, 1280 x 960: so large a screen of the original fits into the window, in a mission only. A larger one shows more of the world, and all of it smaller, text and panel too. Only those are offered at which a pixel of the original is still a pixel of the display |
+| Quick Defaults | as in the original: Low is no sky, no footsteps, coarse land and simple sound; High is also 800 x 600 |
+| Direct3D Options | the original's rows for the graphics card and for filtering are gone. In their place stand rows that the original has in its table and never shows: Anti-Aliasing, and with words of ours Full Screen and W A S D Keys. Define Keys is a text of the original without a row; it opens the page of `controls.md` 5 |
 
 ## 10. Star map
 

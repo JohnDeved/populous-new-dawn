@@ -51,6 +51,11 @@ export const MOUSE = { left: 0xf0, right: 0xf1, middle: 0xf2 }
 
 /** Bit of `level_flags_1`: the menu over the game is open. */
 export const MENU_OPEN = 0x80000000
+/**
+ * Bits of `level_flags`, chosen by the player in the options: autocast, tooltips that scroll, flipped
+ * rotation, no staying selected, rotation.
+ */
+export const GAME_OPTIONS = 0x20000 | 0x40000 | 0x80000 | 0x100000 | 0x200000
 /** Bit of `session_flags`: the control panel is hidden, for example after the end of a level. */
 export const NO_PANEL = 4
 /** `interface_state` */

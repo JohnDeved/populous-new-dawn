@@ -97,7 +97,10 @@ export interface Picture extends Part {
   mapAt?: { x: number; y: number; width: number; height: number }
   /** Draws over the world in every picture, once `project` knows where all is. The interface sets it. */
   over?: (card: Card, moment: Moment) => void
-  /** Smooth edges. Undefined: only where the pixels are large enough to see the steps. */
+  /**
+   * Smooth edges of land and models. Another value takes effect a moment later. Undefined: only
+   * where the pixels are large enough to see the steps.
+   */
   get smooth(): boolean
   set smooth(wish: boolean | undefined)
   /** For measuring. Another one after the card was lost. */

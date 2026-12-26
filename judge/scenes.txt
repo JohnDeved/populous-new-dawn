@@ -68,6 +68,13 @@ statistics | m1 | key s; frames 3 | Statistics during a mission
 paused | m1 | key p; frames 3 | Paused
 game-menu | m1 | key esc; frames 30; point 320 180; frames 3 | Menu over the game
 game-menu-options | game-menu | click 320 263; point 560 330; frames 3 | Options over the game
+game-menu-fades | m1 | key esc; frames 8 | Menu over the game while it comes out of nothing
+game-menu-keys | game-menu | key down; key down; key down; frames 2 | Menu over the game, a row chosen with the cursor keys
+game-menu-sound | game-menu-options | click 320 434; frames 2; point 460 180; frames 3 | Options over the game, page Sound, pointer on the knob of a slider
+game-menu-slides | game-menu-sound | press mouse_left; frames 2; point 330 190; frames 3 | The knob is held and moved
+game-menu-graphics | game-menu-options | click 470 434; frames 3; point 320 183; frames 3 | Options over the game, page Graphics, pointer on Sky
+game-menu-direct3d | game-menu-graphics | click 320 404; frames 3; point 320 330; frames 3 | Options over the game, page Direct3D Options
+game-menu-load | game-menu | click 320 203; frames 5 | Load page without saved games, over the game
 game-menu-save | game-menu | click 320 233; frames 5 | Save page
 game-menu-restart | game-menu | click 320 293; frames 5 | Question before a restart
 game-menu-quit | game-menu | click 320 323; frames 5 | Question before leaving the game

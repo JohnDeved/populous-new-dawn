@@ -64,6 +64,10 @@ const EDGE = 6
 /** Letters that fit into the original's buffers. */
 const ROOM = 256
 const CARET = '_'
+/** From the start of an entry to what stands behind a tab in it: the key on our page of keys. */
+const COLUMN = 300
+/** The slider over a game. The one before a game is as large, but only there in memory. */
+const SLIDER_FILE = 'igmslidr'
 /** Characters where a line can end. That character is lost. */
 const ENDS = ' -,.:;'
 /** Largest width and height of the letters of a font. */
@@ -195,7 +199,7 @@ export function* partsOf(game: Game, number: number, fontOf: FontOf): Generator<
       yield { kind: 'text', row, text, font: fontOf(button.size, state), state, ...box }
     } else if (kind === SLIDER) {
       const slider = game.view('menu_slider', at)
-      const [bar, knob] = [pictureOf('feslider', 0), pictureOf('feslider', 1)]
+      const [bar, knob] = [pictureOf(SLIDER_FILE, 0), pictureOf(SLIDER_FILE, 1)]
       const box = place(slider, bar.width, bar.height)
       const share = Math.min(Math.max(slider.position, 0), 0x10000)
       const way = Math.floor(((bar.width - knob.width) * share) / 0x10000)
@@ -253,11 +257,17 @@ function* listParts(
     const isLit = typed || (first + i === list.chosen && (isChosen || !(flags & TYPED)))
     const state = isLit ? 'lit' : 'plain'
     const words = { kind: 'text', row, font: fontOf(size, state), state, entry: i, y } as const
-    const [width, height] = [widthOf(plain, text), heightOf(plain, text)]
-    // Without a text there is nothing to click
-    if (text) yield { ...words, text, x, width, height, area: { x, y, width: end - x, height } }
+    const height = heightOf(plain, text)
+    const area = { x, y, width: end - x, height }
+    let behind = x
+    for (const [column, part] of text.split('\t').entries()) {
+      const [left, width] = [x + column * COLUMN, widthOf(plain, part)]
+      // Without a text there is nothing to click
+      if (part) yield { ...words, text: part, x: left, width, height, area }
+      behind = left + width
+    }
     if (typed && globals.list_caret_on)
-      yield { ...words, text: CARET, x: x + width, width: caret, height: heightOf(plain, CARET) }
+      yield { ...words, text: CARET, x: behind, width: caret, height: heightOf(plain, CARET) }
   }
   if (!(flags & SCROLLS) || list.shown >= count) return
   for (const [entry, text, top] of [

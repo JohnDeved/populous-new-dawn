@@ -363,7 +363,7 @@ Cheats (Tab+F11, `swirl`) go into the developer menu instead: 0, 7, A, O, T, `[`
 
 While input is **locked** (flights of scripts, result, demo, message box) only Esc, Shift+Esc, Space and the box's Enter work. Locking drops all held keys and waiting events, ends a drag and puts the building away. Keep the owner bits (0089c6b1) in C, because rules lock and unlock.
 
-**Own keys:** the original can only change letter keys, groups, places, view and Space. Not built. The C reads `default_key_bindings`, so a changed row works at once.
+**Own keys** (`app/controls/own-keys.ts`, page Define Keys behind Options, Graphics, Direct3D Options). The original can change the keys of 46 actions, those with a text in `key_action_texts` 005d66c8: letters, groups, places, view, Space. Its own page for them (00488210, `interface_state` 11, action 0xb1) is a bare list on brown, and nothing in the program opens it: no key and no row of a menu. Ours has the same actions in the list of the other menus. A click or Enter waits for the new key, with Shift, Ctrl and Alt if they are held; Esc gives up. Who had that key before gets the one that is free now. The keys of the camera, F and 7 to 0 cannot be taken, nor can those of the other actions, such as G, Y, Home and Space: the page goes on waiting. The change goes into `default_key_bindings`, which the C reads, and the browser keeps it as `own keys`.
 
 ### 5.1 Keys that move the camera
 
@@ -378,7 +378,7 @@ W, A, S, D, Q and E move the camera from the start. What the original has on the
 | **R**, for run | scatter | D |
 
 - **For the rules they are the keypad** (8, 2, 4, 6, 7, 9): the same speed, fast with Shift or together with the arrow of the same direction, and they end flights. The arrows always move.
-- **The switch** is `controls.originalKeys`, kept in the browser as `original keys`. If the browser keeps nothing, it lasts until the page closes. With it the six keys are what they were, S and D included. It acts at once. The page of options does not show it yet.
+- **The switch** is `controls.originalKeys`, kept in the browser as `original keys`. If the browser keeps nothing, it lasts until the page closes. With it the six keys are what they were, S and D included. It acts at once. The page Direct3D Options shows it as the row "W A S D Keys".
 - **By place or by letter.** Movement, digits, function keys and `.` `\` go by the place on the keyboard. Letters, `+` and `-` go by what the key types, because on a German keyboard Z and `+` lie elsewhere. If the typed letter does nothing, the key counts as the letter that an American keyboard has there: on a French one Z lies on the place of W and moves, so the camera place of Z goes to where the American Z lies. The same rule serves Greek or Russian keyboards, also for I, R and F.
 - **Keypad `+` and `-`** are `+` and `-` too. The original wants the row of the digits: there `=` is `+`, because it looks at the key and not at Shift. So the key of `+` stays `+` with Shift, for the game speed, also where it types `*` (German, Spanish, Italian) or `?` (Swedish) then, and `_` is `-`.
 - While a text is typed all keys are letters.

@@ -1,4 +1,5 @@
 import type { Game } from '../../game/game.ts'
+import { GAME_OPTIONS } from '../../game/input.ts'
 import type { Part } from '../parts.ts'
 import {
   checksum,
@@ -47,8 +48,8 @@ export class Recorder {
     const { point, key, mouse, pressButton, order, action, tick, restore } = game
     const { call } = rules
     game.point = pointed => this.note(['point', pointed], () => point.call(game, pointed))
-    game.key = (code, down) =>
-      this.note(['key', code, Number(down)], () => key.call(game, code, down))
+    game.key = (code, down, typed) =>
+      this.note(['key', code, Number(down)], () => key.call(game, code, down, typed))
     game.mouse = (button, down) =>
       this.note(['mouse', button, Number(down)], () => mouse.call(game, button, down))
     game.pressButton = id => this.note(['button', id], () => pressButton.call(game, id))
@@ -123,6 +124,7 @@ export class Recorder {
       random: state.random,
       frames: globals.frame_counter,
       milliseconds: game.milliseconds,
+      options: globals.level_flags & GAME_OPTIONS,
       land: this.land,
       ticks: 0,
       turns: [],

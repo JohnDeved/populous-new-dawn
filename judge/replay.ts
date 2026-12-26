@@ -10,13 +10,19 @@
 import { readdirSync, readFileSync, writeSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { gunzipSync } from 'node:zlib'
+import { Keys } from '../app/controls/keys.ts'
+import { ownKeys } from '../app/controls/own-keys.ts'
 import { checksum, leaveLandOut, Playback, type Recording } from '../app/developer/recording.ts'
 import { createFiles } from '../app/files/files.ts'
+import { createOptions } from '../app/options.ts'
 import { readPack, readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
+import { GAME_OPTIONS } from '../game/input.ts'
 
 const FOLDER = new URL('recordings/', import.meta.url)
 const program = readProgram()
+// The options ask it for its size
+Object.assign(globalThis, { innerWidth: 640, innerHeight: 480, devicePixelRatio: 1, document: {} })
 const files = createFiles(async name => new Response(readPack(name)))
 
 export const readRecording = (file: string | URL): Recording =>
@@ -26,13 +32,16 @@ export const readRecording = (file: string | URL): Recording =>
 export async function begin(
   from: Pick<Recording, 'mission' | 'start' | 'land'> & Partial<Recording>
 ) {
-  const { mission, start, campaign, milliseconds = 0, frames = 0, random, land } = from
+  const { mission, start, campaign, milliseconds = 0, frames = 0, random, options, land } = from
   const game = new Game(program, {
     readFile: files.read,
     complain(error) {
       throw error
     },
   })
+  // The page has rows and a menu of its own there
+  createOptions(game, { smooth: true }, { originalKeys: false })
+  ownKeys(game, new Keys(game))
   await files.load('core', `mission ${mission}`)
   game.boot()
   game.milliseconds = milliseconds
@@ -45,6 +54,8 @@ export async function begin(
   if (!land) leaveLandOut(game)
   game.start(mission, start)
   if (random !== undefined) game.state.random = random
+  const { globals } = game
+  if (options !== undefined) globals.level_flags = (globals.level_flags & ~GAME_OPTIONS) | options
   return game
 }
 
