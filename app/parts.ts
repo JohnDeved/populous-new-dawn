@@ -239,6 +239,40 @@ export interface Windows {
   react(): Promise<typeof React & { useGame<T>(read: (game: Game) => T): T }>
 }
 
+/** What the lists of saved games show. */
+export interface Save {
+  /** 1 to 8 are the player's places, 9 the quick save, 10 and 11 the automatic ones. */
+  slot: number
+  /** As the original's lists show it: places 9 to 11 have fixed ones. */
+  name: string
+  /** 0 for the star map. */
+  mission: number
+  /** When it was saved, in milliseconds as in `Date.now()`. */
+  date: number
+}
+
+export interface Saves {
+  /** Over when the browser has given back what it keeps. Until then the lists are empty. */
+  readonly opened: Promise<void>
+  /** All that can be loaded, by place. */
+  list(): Save[]
+  newest(): Save | undefined
+  /** Save the game that runs, or the star map that is open. False if it did not work. */
+  save(slot: number, name?: string): boolean
+  /** Load it, in place of what is on. False if there is no such save: then nothing happens. */
+  load(slot: number): boolean
+  remove(slot: number): void
+  /**
+   * The automatic save. The game does not notice it. It never takes the place of a campaign that
+   * has come further. `now`: the page may close at any moment.
+   */
+  auto(now?: boolean): void
+  /** A save as a file to keep. */
+  file(slot: number): Promise<Blob | undefined>
+  /** Puts such a file into the first empty place. Without an answer it is no save or all are full. */
+  add(file: Blob): Promise<number | undefined>
+}
+
 /** What an element of the interface shows now. It only reads, and gives the same for the same memory. */
 export type Layout = (game: Game, screen: Screen) => Item[]
 /** What a named action does, with the key's or mouse button's state. */

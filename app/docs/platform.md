@@ -336,27 +336,41 @@ Test [T]: the original played missions 1, 5 and 14 for 200 to 300 turns with ran
 | 008979d3 | 6,024 | `tribe_commands`: orders that wait for the next turn |
 | 0089bc72 | 4 | `cosmetic_random`, used by idle poses |
 
-About 25 more places outside the state change during a game, 8 to 12 KB in all: path finding work space, marked cells, open messages, counters of the interface. In these three runs none of them was needed. **[P]** Save them too (`extra` below), because 40 to 60 turns of three missions do not prove that they never matter.
+About 25 more places outside the state change during a game, 8 to 12 KB in all: path finding work space, marked cells, open messages, counters of the interface. In these three runs none of them was needed. In 300 turns with keys and views some are: the bounds of the land in view, for example, decide which objects get the mark of a drawn one.
 
-### [P] Our save
+### Our save
 
-One record in IndexedDB:
+The rules save and load with the original's converted functions: `save_game`, `load_game`, and the rows of menus 3 and 14. They write and read the original's two files, `savgamNN.hdr` and `savgamNN.lMM`, in a folder that lies in memory (`app/saves/saves.ts`). `judge/saves.py` compares both files and the memory with the original, before, after saving and after loading.
 
-```ts
-{ slot, name, mission, turn, playedMs, savedAt, build,
-  state,      // game_state, gzip: 67 KB of 858,468 bytes (mission 5, turn 400) [T]
-  extra,      // [address, bytes] of the places above, gzip
-  campaign,   // campaign record, 5,016 bytes
-  interface,  // open messages, tab, view: JSON
-  mods }      // id, version, own data of each mod
-```
+**The original does not go on exactly where it was.** It leaves out or makes anew:
 
-- Save **between two turns**, copy first and compress afterwards. The copy of 0.9 MB takes well under a millisecond.
-- Pointers may stay as they are. The browser keeps the original addresses, also for functions. Nothing of the original's conversion (004434e0) is needed, but the mission clock is: `state+0xccc4a` is a start time. **[P]** Let the import `timeGetTime` return a clock of our own that is saved and stops in pause. Then this needs nothing either.
-- **So a loaded game goes on exactly as if it had never been left.** The original does not: it sorts the object list anew, pays mana twice and loses open messages (`original/docs/state.md`). These are flaws of its save format. I would not copy them, not even in classic mode.
-- Slots as in the original: 1 to 8 for saving, and 9 in the loading list. 9 and 10 were its automatic saves every 64 turns, which the campaign switches off. **[P]** One automatic save, when the page is hidden and every five minutes. It takes slot 9 in the list.
-- Check on loading: `build` names the layout of the state, not the version of the program. Cleaning C to C++ does not change it. Refuse another layout with one plain sentence.
-- **Safari deletes the storage of a page not visited for seven days**, unless it was added to the home screen. Ask for `navigator.storage.persist()` and offer "export" and "import" of a save as a file. The menu entry for that is not in the original; put it into the developer menu until the owner decides.
+| What | The original | Here |
+| --- | --- | --- |
+| Order of the object lists | by number, highest first. So the random numbers of the rules differ soon | as it was |
+| Mana | paid a second time if the saved turn divides by 4 | as it was |
+| Messages, message box | gone | as they were |
+| Orders that wait for the next turn, searches for paths, marked cells | gone or left from the game before | as they were |
+| Info panels, building or spell in hand, chosen people | gone, or left from the game before | as they were |
+| Rewards on their way to the control panel | stop | go on |
+| Camera, camera places | saved | saved |
+| View, world view | saved, and flies there | as it was |
+| Pause, menu | as it is when loading | a pause of the player stays, the menu closes |
+| Encyclopaedia, and the tool and spell in hand before it opened | open or closed as it is when loading | as they were, on the same page |
+| Gifts from the campaign in the header of the mission | gone, so Restart Level takes them away | as they were |
+| Options, sound, the pages behind Back in the encyclopaedia, note at the edge of the screen | as they are when loading | the same |
+
+So after the state and the record come about 100 KB of other places, listed in `REST` of `game/save.ts`. Loading runs the original's `load_game` first, which fetches the files of the mission, and then puts these places back. The addresses in a save stay right: the browser keeps those of the original. Addresses of loaded files are not in a save, because they change from page to page. `judge/saves.ts` plays all missions in both ways, and finds every global that is missing.
+
+- One save is one gzip file of 53 to 135 KB: a line of JSON (version, date, clock, list of parts), then the parts. The list of parts must be exactly ours, and gzip has a checksum. So a damaged save, one of another version, or a strange file is refused before anything is changed. A damaged one counts as an empty place; F8 then says "Quick Load: Failed" as in the original. Only the save made when the page is hidden is first kept unpacked, without a checksum, because the page may close at any moment. If it stays, the packed one takes its place.
+- If the files of the saved mission cannot be fetched, the game that runs goes on, and the note is "Quick Load: Failed" too.
+- They are kept in IndexedDB, base `populous-new-dawn`, one record for each place. If the browser keeps nothing, saves last as long as the page, and the note says "Quick Save: Failed".
+- Places as in the original: 1 to 8 for saving, 9 the quick save (F9, F8, Save in a message box). **Places 10 and 11 are automatic saves:** every three minutes, when the page is hidden or closed, and on the star map after a mission. The game does not notice them. The original wrote automatic saves to 9 and 10 every 64 turns, which the campaign switches off.
+- An automatic save takes the place of the one that the game goes on from: every mission won there is won in this game too. If there is none, the one with fewer won missions goes, but never for a game without any. So a new campaign or a single mission does not cost a campaign that has come further.
+- The box of the original's list has room for its 9 places. If there are automatic saves, empty places are left out, so all can be seen; with more than 9 saves the list scrolls. An automatic save is called "Auto Quick Save" (text 264), with the number of the mission where the game goes on.
+- The original's list shows only names. We know the date too, for the list with `?saves`.
+- The original also collects the states of the current campaign as place 0, `savgam00.l00` to `.l29` and `.l99`, and a new campaign deletes them. Nothing ever reads them, so they are there only while the rules save or load. On the star map after a mission the level index is 99. The original writes that state only to place 0, so a save from there has just the record, and the map then proposes the first mission that is not won. Ours has the state too. The record of place 0 is written at each start of a mission, and nothing reads that either.
+- Safari deletes the storage of a page not visited for seven days, unless it was added to the home screen. With the first save of the player the page asks for `navigator.storage.persist()`. `?saves` and `?missions` in the address show all saves, with buttons to keep them as files and to open such files.
+- The Save button of a message box writes a file in the original that it never reads, `write_gam0_dat_ver`. Here it is a quick save. The tutorial cannot be saved, as in the original.
 - Options go into `localStorage` as one JSON object with the original's defaults.
 
 ### Campaign record, 0x1398 bytes at 0089a3a9
@@ -371,7 +385,7 @@ One record in IndexedDB:
 
 Record of a mission: +0 people killed by each tribe (8 bytes), **+8 flags**, +0xc the 48 attributes of three computer tribes, +0xa0 alliances. Flags: 1 won, 4 open, 0x200 << n bonus n reached. A mission can be chosen on the star map when 1 or 4 is set. The missing ones are not shown.
 
-Only the flags matter for the progress. The converted C fills the record when a mission is won (`store_level_in_campaign`). **[P]** Keep the original's bytes; TypeScript reads them with a typed view. Write the campaign to storage at once when a mission is won, not only with the next mission as the original does.
+Only the flags matter for the progress. The converted C fills the record when a mission is won (`store_level_in_campaign`). The automatic save on the star map keeps it at once.
 
 ## 4. Campaign
 

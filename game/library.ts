@@ -8,13 +8,19 @@ import type { Answer, Rules } from './rules.ts'
 
 /** Gives the content of a game file, for example `levels/levl2001.dat`, or nothing. */
 export type ReadFile = (path: string) => Uint8Array | undefined
+/** Keeps a file, such as `save/savgam01.hdr`, or forgets it. The content is a view of the memory. */
+export type WriteFile = (path: string, content: Uint8Array | undefined) => void
 
 const NO_FILE = 0xffffffff
 /** Flag of a resource: a file of pictures. */
 const SPRITES = 1
 const SPACE = 8 // the kind of character that _iswctype is asked for
 
-export function library(rules: () => Rules, readFile: ReadFile): Record<string, Answer> {
+export function library(
+  rules: () => Rules,
+  readFile: ReadFile,
+  writeFile: WriteFile
+): Record<string, Answer> {
   const text = (at: number, wide = false) => {
     const { data } = rules()
     let result = ''
@@ -45,14 +51,13 @@ export function library(rules: () => Rules, readFile: ReadFile): Record<string, 
       return part.padStart(Number(width), zero || ' ')
     })
   /** The original's paths start with a drive, or with the folder of the game or the CD. */
-  const find = (path: number) =>
-    readFile(
-      text(path)
-        .toLowerCase()
-        .replaceAll('\\', '/')
-        .replace(/^[a-z]:\/+(pop3\.cd\/+|game\/+)?/, '')
-        .replace(/^\/+/, '')
-    )
+  const pathAt = (path: number) =>
+    text(path)
+      .toLowerCase()
+      .replaceAll('\\', '/')
+      .replace(/^[a-z]:\/+(pop3\.cd\/+|game\/+)?/, '')
+      .replace(/^\/+/, '')
+  const find = (path: number) => readFile(pathAt(path))
   /** A place in a list of files that belong together, such as the parts of all models. */
   const resource = (at: number) => {
     const { size, fields } = rules().description.records.sprite_container!
@@ -166,6 +171,17 @@ export function library(rules: () => Rules, readFile: ReadFile): Record<string, 
       if (length) rules().data.setUint32(length, content.length, true)
       return 0
     },
+    write_to_file: (path, from, length) => (
+      writeFile(pathAt(path!), rules().bytes.subarray(from, from! + length!)),
+      0
+    ),
+    copy_file(from, to) {
+      const content = find(from!)
+      if (!content) return NO_FILE
+      writeFile(pathAt(to!), content)
+      return 0
+    },
+    delete_file: path => (writeFile(pathAt(path!), undefined), 0),
     /** A `.ver` file has the version of the files beside it in its first number. */
     read_obj_hdr(path, version) {
       const content = find(path!)
