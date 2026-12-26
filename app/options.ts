@@ -71,7 +71,7 @@ type Saved = Partial<Record<Kept | 'size' | 'sharp' | 'quality', number>>
 
 export interface Options extends Part {
   /** So large the original's screen is that fits into the window. Larger ones show all things smaller. */
-  screen(window: { width: number; height: number; ratio: number }): readonly [number, number]
+  size(window: { width: number; height: number; ratio: number }): readonly [number, number]
 }
 
 function read(): Saved {
@@ -144,7 +144,7 @@ export function createOptions(game: Game, picture: Picture, controls: Controls):
 
   // Screen Resolution
   /** Sizes at which a pixel of the original is still a pixel of the display. */
-  const fitting = ({ width, height, ratio }: Parameters<Options['screen']>[0]) => {
+  const fitting = ({ width, height, ratio }: Parameters<Options['size']>[0]) => {
     const most = SIZES.filter(([w, h]) => w <= width * ratio && h <= height * ratio)
     return Math.max(most.length, 1)
   }
@@ -233,7 +233,7 @@ export function createOptions(game: Game, picture: Picture, controls: Controls):
   })
 
   return {
-    screen: window => SIZES[shown(window)]!,
+    size: window => SIZES[shown(window)]!,
     tick: keep,
   }
 }
