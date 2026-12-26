@@ -151,19 +151,16 @@ class Browser:
 
     def tick(self, message):
         """Send what happens in a tick. Returns the memory after it."""
-        return self.ask(message, DATA[1] - DATA[0])
-
-    def ask(self, message, expected):
-        self.node.stdin.write(json.dumps(message).encode() + b'\n')
-        self.node.stdin.flush()
-        head = self.node.stdout.read(4)
-        if len(head) < 4:
-            raise RuntimeError('node stopped, see above')
-        length, = struct.unpack('<I', head)
-        answer = self.node.stdout.read(length)
-        if length != expected:
+        answer = self.ask(message)
+        if len(answer) != DATA[1] - DATA[0]:
             raise RuntimeError(answer.decode())
         return answer
+
+    def ask(self, message):
+        self.node.stdin.write(json.dumps(message).encode() + b'\n')
+        self.node.stdin.flush()
+        length, = struct.unpack('<I', self.node.stdout.read(4))
+        return self.node.stdout.read(length)
 
     command = Path(__file__).with_name('input.ts'),
 
