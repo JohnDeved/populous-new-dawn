@@ -467,7 +467,16 @@ The pixel work is small: two texture reads for land, one for models, five for pe
 
 **For thousands of people later:** no table assumes 2,000 objects. The object record has a 32-bit number. Animation lookups are per turn. Only the sort is per picture, and it grows in a straight line.
 
-The developer menu's speed test shows: time of rules, picture CPU, picture GPU (`timestamp-query` where the browser has it), draw calls, uploads, and garbage collections seen as pictures longer than two others.
+### The performance display
+
+F3, `&performance` in the address, or a tap with three fingers shows and hides it (`app/developer/performance.ts`). The browser remembers it. "Copy" gives everything as text. Nothing is ever sent.
+
+- **While it is off nothing is measured.** Switching it on puts clocks around the methods of the parts, of the picture's layers and of the renderer (`clocks.ts`), and switching it off takes them out. So no part knows of it. A new layer in `NAMED` of `picture.ts` shows up by itself.
+- **The graph** shows the time from each picture to the next, so a long bar belongs to the work of its own picture. Blue had a tick, orange a turn.
+- **The screen's rhythm** is the shortest time between pictures that comes again and again. A game that never reaches the rhythm of the screen makes it look slower than it is.
+- **The processor's time** is the game's own work. What the browser does afterwards, such as putting the interface over the canvas, cannot be measured in the page. It only shows as missed pictures.
+- **The card's time** comes from Three.js (`GPUTimer`): `timestamp-query` with WebGPU, `EXT_disjoint_timer_query_webgl2` with WebGL 2. Chromium cuts it to 0.1 ms. Some browsers offer neither.
+- **Cut clocks:** Chromium counts in steps of 0.1 ms, others in whole milliseconds. Averages over many pictures are still right, single worst values are not.
 
 ## 16. Tests
 

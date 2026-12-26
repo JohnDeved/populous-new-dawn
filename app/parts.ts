@@ -91,6 +91,16 @@ export interface Picture extends Part {
     tribe: number,
     scale: number
   ): void
+  /** For measuring. Another one after the card was lost. */
+  inside(): Inside | undefined
+}
+
+/** What the performance display looks at. */
+export interface Inside {
+  renderer: THREE.WebGPURenderer
+  /** The clock of the card. */
+  timer: THREE.GPUTimer
+  layers: Record<string, Part>
 }
 
 export interface Heard {
