@@ -295,12 +295,9 @@ export class Game {
       this.run('clear_queued_flags')
       camera()
       this.run('step_info_panels')
-      // Flights that lie behind the panel, and below those in front of it
-      this.rules.call('step_reward_flights', 1)
       this.run('cheer_for_winner', 'announce_combat_marches', 'step_group_number_timers')
       this.stepPictures()
       this.run('step_animations')
-      this.rules.call('step_reward_flights', 0)
       this.run('remove_camera_shake', 'step_animated_tiles')
     })
     this.events.tell('tick', Number(turn))
@@ -331,8 +328,10 @@ export class Game {
       // Splashes around boats, dust around what sinks, and the wobble after a blast
       this.run('draw_land')
     }
+    // Flights that lie behind the panel, and those in front of it
     this.rules.call('step_reward_flights', 1)
     if (!(this.globals.session_flags & NO_PANEL)) this.run('draw_hud')
+    this.rules.call('step_reward_flights', 0)
     if (this.rules.call('window_is_open', ENCYCLOPAEDIA)) this.run('draw_encyclopaedia')
     this.run('draw_status_text')
   }
