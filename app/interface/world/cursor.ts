@@ -1,11 +1,12 @@
 /** The pointer, and what hangs beside it: an order, a building or a spell in hand (00524cf0). */
-import type { Game } from '../../../game/game.ts'
+import { type Game, MENUS, PLAYING } from '../../../game/game.ts'
 import type { Records } from '../../../game/names.ts'
 import { MENU_OPEN } from '../../../game/input.ts'
 import type { Layout } from '../../parts.ts'
 import { NUMBERS, SMALL, widthOf } from '../fonts.ts'
 import { type Item, sprite, text } from '../items.ts'
 import { rowOf } from '../panel/parts.ts'
+import { MOUSE_MODE } from '../menus/rows.ts'
 
 const POINTERS = 'point0-0'
 /** Pictures at the place where the middle button went down: for moving, and for turning. */
@@ -23,11 +24,9 @@ const [VEHICLE, SCENERY] = [4, 5]
 const [PILE, BOAT] = [0xb, 1]
 
 /** `interface_state` */
-const [MISSION, MENU, STAR_MAP] = [2, 7, 10]
+const STAR_MAP = 10
 /** `star_map_flags`: the view flies to a planet, and the menu is open. */
 const [CLOSING_IN, STAR_MAP_MENU] = [4, 0x100]
-/** Bit of `menu_flags`: the cursor keys do not count now. They hide the arrow. */
-const MOUSE_MODE = 0x20
 /** `draw_mode` of the world view. */
 const GLOBE = 2
 /** Bits of `level_flags_1`: the input is locked, and there is no pointer. */
@@ -80,7 +79,7 @@ const isOpen = ({ rules }: Game) => WINDOWS.some(window => rules.call('window_is
 /** Is anything beside the pointer now? */
 function isShown(game: Game): boolean {
   const { interface_state: state, level_flags_1: flags, draw_mode: mode } = game.globals
-  return state === MISSION && mode !== GLOBE && !(flags & MENU_OPEN) && !isOpen(game)
+  return state === PLAYING && mode !== GLOBE && !(flags & MENU_OPEN) && !isOpen(game)
 }
 
 const beside = (picture: number, x: number, y: number, file = POINTERS): Item =>
@@ -211,7 +210,7 @@ export function stepCursor(game: Game): void {
 /** Where the middle button went down. */
 export const middleDrag: Layout = ({ globals }) => {
   const picture = MIDDLE[globals.middle_drag - 1]
-  if (!picture || globals.interface_state !== MISSION) return []
+  if (!picture || globals.interface_state !== PLAYING) return []
   return [sprite(picture, 0, 0, { file: POINTERS, at: 'drag' })]
 }
 
@@ -221,10 +220,11 @@ const menuPointer = (): Item[] => [beside(0, 0, 0, 'fepointe')]
 /** The pointer itself. */
 export const pointer: Layout = ({ globals, rules }) => {
   switch (globals.interface_state) {
-    case MISSION:
+    case PLAYING:
       if (globals.level_flags_1 & NO_POINTER) return []
       return [beside(rules.call('cursor_picture'), 0, 0)]
-    case MENU:
+    case MENUS:
+      // The cursor keys hide the arrow
       return globals.menu_flags & MOUSE_MODE ? menuPointer() : []
     case STAR_MAP:
       if (globals.star_map_flags & STAR_MAP_MENU) return menuPointer()

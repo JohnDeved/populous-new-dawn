@@ -12,7 +12,7 @@ import { showScenes } from './developer/scenes.tsx'
 import { SPEED_MISSION, SpeedTest } from './developer/speedtest.ts'
 import { createState } from './developer/state.ts'
 import { createFiles } from './files/files.ts'
-import { createFlow } from './flow.ts'
+import { createFlow, FINE_LAND } from './flow.ts'
 import { createInterface } from './interface/interface.tsx'
 import type { Moment, Part } from './parts.ts'
 import { createPicture } from './picture/picture.ts'
@@ -21,8 +21,6 @@ import { createSound } from './sound/sound.ts'
 
 /** `draw_mode`: the world view. */
 const GLOBE = 2
-/** Bit of `level_flags_2`: fine land. */
-const FINE_LAND = 0x80000000
 
 const address = new URLSearchParams(location.search)
 if (address.has('speedtest')) address.set('mission', String(SPEED_MISSION))
