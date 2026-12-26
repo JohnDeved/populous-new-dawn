@@ -5,8 +5,6 @@ What to build in Three.js, how it stays equal to the original, and where modern 
 **Marks.** **[T]** tested here, against pictures or draw lists of the running original. **[R]** only read in the code. **[P]** a proposal, not tried.
 **Units.** Map: 512 per cell. **Camera units**: half of that, 256 per cell; heights are not halved. **Original pixel**: one pixel at 640 x 480. A **tick** is 1/40 second, a **turn** 1/12 second.
 
-**Working trial:** `/tmp/claude-0/s/029295391233/scratchpad/playable/render/`, see its `README.txt`. `www/load.js` (49 lines) reads the original files, `www/proto.js` (180 dense lines) draws land, water, models, people, simple effect sprites and sky from a memory dump of the original. Three.js 0.188.0, WebGPU and WebGL2. It is a trial to prove the method, not code to ship. Pictures: `show_1080.png` (our large picture), `w1607.png` (32:9), `d_*.png` (ours, original, difference x 4).
-
 ## 1. The short version
 
 1. **The original's look can be matched on the graphics card, without sorting triangles on the CPU.** Four scenes from four missions were drawn by both programs from the same memory. Below the horizon the average difference is 0.6 to 1.7 of 255 in three scenes. It is 4.0 in the fourth, which is full of large sparkles: the original stores those at half size, we do not (chapter 2) [T].
@@ -16,7 +14,6 @@ What to build in Three.js, how it stays equal to the original, and where modern 
 5. **Very wide screens have no holes.** All cells within 44 cells around the camera are drawn, in every view. At 32:9, drawing 60 cells instead changed no pixel by more than 8 of 255 [T, normal view]. The other views were calculated only.
 6. **Smooth motion:** everything is shown between its last two turns, at the display's own rate, one tick late. Effects still change picture 40 times per second as in the original.
 7. **WebGPU and WebGL2 use the same shaders**, written once in TSL. In all four scenes the scores below the horizon were equal on both [T].
-8. **No speed was measured.** This machine draws in software. Only the CPU part of people was timed: 0.4 ms per picture for 5,000 people [T].
 
 ## 2. Corrections and additions to drawing.md
 
@@ -198,11 +195,11 @@ Hills and towers behind the edge rise a little above it. 44 covers them all, and
 
 Three steps: the formula of drawing.md chapter 5 up to the palette number, then the `FADE` rows for fog and after it for footprints (`32 + min(12, 3 * marks)`), then the palette. `judge/tiles.py` calls the original's four painting functions with a saved memory: every pixel is equal, with 32 and 16 texels, with fog and footprints [T].
 
-Changed cells are packed side by side into one staging texture of 16 x 16 cells. One instanced draw copies them to their places in the big texture. The whole map goes the same way when a mission loads, in 64 draws.
+Changed cells are written into the big texture one by one (`tiles.ts`), those beside each other together. Three.js would send the whole texture again, or need a pass that draws into it: on a phone such a pass loads and stores all 64 MB, for a single footprint.
 
 - A cell changes when its own or a neighbouring corner's height, `darkness` or `cliff` changes, or its fog. Reading all corners and comparing them takes about 0.4 ms per turn. We do not need the original's "tile outdated" bits.
 - The event `add_footprints` says that a person leaves four marks. `footprints.ts` keeps the ring of 65,536 marks and at most 1,500 per cell, outside the layers, so they outlive a lost card. A saved moment of the original holds its own. The option "Footsteps" (bit 16 of `level_flags_2` is "off") clears them. As in the original, a mark that is pushed out stays visible until its cell is painted again.
-- Cost in TypeScript on this busy machine: 7 to 9 µs per cell at 32 texels, 0.13 to 0.24 s for the whole map, 0.2 to 0.5 ms to look for changes [T, Node]. In 150 turns each: a big fight changes 93 cells in the middle turn and 166 in the worst (1.7 and 3.7 ms), a Volcano 164 and 590 (1.5 and about 5 ms), an Earthquake at most 149. At most 200 cells are painted for one picture, those that wait longest first, so nothing holds a picture up. The original does the same with 150. The worst case tried is three Volcanoes at once with only one picture per turn: up to 1,316 cells wait, and none longer than 6 turns [T, Node]. At 60 pictures per second there are five in a turn. A version in C is not needed.
+- Cost in TypeScript on this busy machine: 7 to 9 µs per cell at 32 texels, 0.13 to 0.24 s for the whole map, 0.2 to 0.5 ms to look for changes [T, Node]. In 150 turns each: a big fight changes 93 cells in the middle turn and 166 in the worst (1.7 and 3.7 ms), a Volcano 164 and 590 (1.5 and about 5 ms), an Earthquake at most 149. 2,400 cells are painted in a second, those that wait longest first, and more when many wait: then each waits about an eighth of a second. So the footprints of a crowd never hold a picture up. The original paints at most 150 in a picture. A version in C is not needed.
 - `judge/land.test.ts` plays Volcano, Erode and Flatten for 150 turns: painting only the changed cells gives the same land as painting all. With three Volcanoes and the limit it also checks how long a cell waits.
 
 The original's coarse 8 x 8 tiles for cells it had no time for are not copied. The globe has them, see chapter 8.
@@ -219,7 +216,7 @@ All models of the bank in two float textures: **points** (scaled x, y, z) and **
 | 1, 2 | three texture coordinates; depth bias of model + face; step in the bucket (chapter 4); construction stages |
 | 3 | brightness for each of the four quarter turns, already looked up |
 
-The tiles are a texture array of 256 layers of 32 x 32, repeating, filtered, coordinates `uv * 31/32 + 1/64`. Animated tiles (flames) copy one layer per tick.
+The tiles are a texture array of 256 layers of 32 x 32, repeating, filtered, coordinates `uv * 31/32 + 1/64`.
 
 ### Drawing everything with one call
 
@@ -331,7 +328,7 @@ colour = texture * min(v, 255) / 255 + white * min(255, (v - 352)² / 200) / 255
 
 All 3,594 vertices of a globe picture had exactly these values [T]. We calculate it per pixel, which is smoother. While the globe opens, land lies beyond the round light. There the change to dark is spread as wide as the original's triangles, and the bright edge fades.
 
-- **Land:** `small.ts` paints all cells with 8 x 8 texels into one picture of 1024 x 1024, 25 to 60 ms for a whole map on this busy machine, once per mission. Later it paints only changed cells.
+- **Land:** `small.ts` paints all cells with 8 x 8 texels into one picture of 1024 x 1024, 25 to 60 ms for a whole map on this busy machine, once per mission. Later it paints only changed cells, and only while the globe shows.
 - **Stars, marks, dots of the small map** go into lists of flat shapes (`flat.ts`), one draw each. Marks and pictures keep their size in units, and move smoothly between two turns. The original shows people where they were at the last turn. The memory may already be a turn ahead of the picture, so also the place of somebody who stands comes from `things`.
 - **Wide screens:** the globe keeps its radius of 192 units, and there are more stars, as many per area. When it lies flat, the disc is cut off after 40 cells in the original. Ours grows with the window as it opens, up to 63 cells, so no black corners show before the ground view takes over.
 - **Sharp marks:** while the globe rests, what stands still lies on whole pixels of the display. What moves is blended, and so are all marks while the globe moves.
@@ -410,7 +407,7 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 | Smooth places instead of whole pixels, correct perspective on textures | needed for smooth motion; exact mode has the old way |
 | Far land first coarse, then sharp | a weakness of the tile cache |
 | Sprites above 64 pixels keep their full size | the original halves them to save memory. Glows look finer, not different |
-| Edges are smoothed (4 samples) | jagged edges are not a look anyone misses; can be switched off |
+| Edges are smoothed (4 samples) | jagged edges are not a look anyone misses. Not where the display has 2.5 pixels or more for each CSS pixel: nobody sees the steps there, and it costs a phone the most. `Picture.smoothing` overrules that. WebGPU knows only 4 samples or none |
 | Two things in the same bucket, 6 or more columns apart | may swap, but they do not touch |
 | Light of a face just between two directions | may be the next one: the original cuts its angles. 27 of 33,296 triangles |
 | Picture while the frame rate changes, first second, pause | the original jumps |
@@ -510,7 +507,7 @@ Models turn by `x' = x cos + z sin`, `z' = z cos - x sin` with the object's angl
 | Upload per picture | 48 bytes per layer, 12 per piece | |
 | Memory of the card at 1440p | about 90 MB of textures with 32 texels per cell (40 MB with 16), plus about 130 MB for a smoothed picture (45 MB without) | calculated |
 
-CPU per picture for people, measured in Node while other work ran [T, `bench.mjs`]: 500 people 0.05 ms, 5,000 people 0.4 ms, 20,000 people 1.4 ms.
+CPU per picture for people, measured in Node while other work ran [T]: 500 people 0.05 ms, 5,000 people 0.4 ms, 20,000 people 1.4 ms.
 
 The pixel work is small: two texture reads for land, one for models, five for people. So the resolution decides, not the number of people. If a laptop is too slow, lower the world's resolution first.
 
@@ -553,13 +550,13 @@ Measured in Chrome with WebGPU:
 | Phone, Mali-G615, 90 Hz | 2271 x 744 | 79 to 90 | 4.7 to 6.2 | 7.0 to 10.2 |
 | Colab, Tesla T4, slow processor, 60 Hz | 2560 x 1440 | 45 to 60 | 5.4 to 16.9 | 1.8 to 6.0 |
 
-In the picture from the T4 the world is black, and only the interface shows. As long as nobody knows why, its card times prove nothing.
+In the screenshot from the T4 the world is black, and only the interface shows. The test now reads back what the card has drawn, so the next run will tell if only the screenshot is wrong.
 
-`node tools/speed.ts <address> speed.json` plays it in Chromium without a window and saves the numbers. With `--free` it does not wait for a screen, so pictures come in bursts, and only the pictures per second count; `&free` in the address then keeps the page from asking for the screen's rhythm. `tools/speed.ipynb` does that in Google Colab on a Tesla T4. It has not run there yet.
+`node tools/speed.ts <address> speed.json` plays it in Chromium without a window and saves the numbers. With `--free` it does not wait for a screen, so pictures come in bursts, and only the pictures per second count; `&free` in the address then keeps the page from asking for the screen's rhythm. `tools/speed.ipynb` does that in Google Colab on a Tesla T4. At the end it reads back a picture of the world from the card, from the page's canvas and from a screenshot, and counts the colours. If the card has drawn an empty picture it fails.
 
 ## 16. Tests
 
-**Reference:** `cap.py` and `cap2.py` start a mission in the emulator, hold the camera at a place, leave out the interface, and save the picture, the list of draw calls and the memory at the start of drawing. About 10 to 40 seconds per scene. Our picture is made from **the same memory**, so nothing needs to be equal by luck. The emulated card has 16-bit textures. Its option for 32-bit pictures is broken and must not be used.
+**Reference:** `judge/picture.py` lets the original draw a scene in the emulator, and saves the picture, the list of draw calls and the memory at the start of drawing. Our picture is made from **the same memory**, so nothing needs to be equal by luck.
 
 Five comparisons:
 
@@ -606,25 +603,6 @@ Chromium needs `--enable-features=Vulkan --use-vulkan=swiftshader --use-webgpu-a
 **Without the original:** wide windows show no sky below land (paint it magenta and count: none at 1920 x 1080 and 3440 x 1440 in missions 1 and 10, in views 0, 2, 3 and 4 at two angles each [T]); 40, 60, 144 and uneven pictures give the same places for the same time; 1,000 pictures make no garbage worth mentioning; a mission loaded ten times keeps its memory.
 
 The pictures of the original are game art. Whether they may lie in the repository goes with the owner's decision on the original files (`platform.md`). Until then the comparison runs where the game is installed, and `pnpm run check` stays without it.
-
-## 17. Order of work
-
-1. `assets`, `view`, `land`, sky. Test 1 and 2 for four scenes.
-2. Models, people, effect sprites, blending. **Mission 1 moves.**
-3. Overlays, hover, construction, shadows, all effects of chapter 7.
-4. Globe, minimap.
-5. Hooks for mods with one example; levels for weak devices.
-6. Modern options, one at a time.
-
-**Needed from others**
-
-| From | What |
-| --- | --- |
-| Connection | read access to the state; `turn`, `order_turn`, `frame_counter`; loop with 40 ticks; due time of the last turn |
-| Rules in C | `update_cell_shading`, splashes and dust per tick; `add_footprints` as an import |
-| Controls | camera with fractions, view presets while they blend, hover and shake |
-| Interface | place of the view, canvas for the minimap and for models on the panel |
-| Gives to controls | `project`, `unproject`, and the sorted list with rectangles and buckets for picking |
 
 ## 18. For the owner to decide
 
