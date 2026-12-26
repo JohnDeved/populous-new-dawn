@@ -495,6 +495,8 @@ It stands in the place of the player's hands, so mouse and keys change nothing. 
 
 "Could" is an estimate: 1000 divided by the time of the processor or of the card, whichever is longer. It leaves out the browser's own work, and cards slow down when they have little to do.
 
+`node tools/speed.ts <address> speed.json` plays it in Chromium without a window and saves the numbers. With `--free` it does not wait for a screen, so pictures come in bursts, and only the pictures per second count. `tools/speed.ipynb` does that in Google Colab on a Tesla T4. It has not run there yet.
+
 ## 16. Tests
 
 **Reference:** `cap.py` and `cap2.py` start a mission in the emulator, hold the camera at a place, leave out the interface, and save the picture, the list of draw calls and the memory at the start of drawing. About 10 to 40 seconds per scene. Our picture is made from **the same memory**, so nothing needs to be equal by luck. The emulated card has 16-bit textures. Its option for 32-bit pictures is broken and must not be used.
