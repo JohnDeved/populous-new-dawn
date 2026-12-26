@@ -7,6 +7,7 @@ import type { Game, Pointed } from '../../../game/game.ts'
 import type { Records } from '../../../game/names.ts'
 import type { Layout } from '../../parts.ts'
 import { above, area, type Box, GLASS, HFX, isIn, type Item, sprite, type Spot } from '../items.ts'
+import { landEnd } from '../horizon.ts'
 import { colour } from '../looks.ts'
 import { charge } from '../panel/charge.ts'
 import { pictureOf } from '../pictures.ts'
@@ -49,6 +50,8 @@ const CELL = 512
 const GLOBE = 2
 /** `level_flags`, and the flag of cells that are to be seen. */
 const [FOG, SEEN] = [4, 8]
+/** `render_flags` and `flags4` of what the world view leaves out. */
+const [HIDDEN, UNSEEN] = [0x10, 0x20000]
 
 const PEOPLE_TEXT: Record<number, number> = {
   [BUILDING]: TEXT.inside,
@@ -350,22 +353,6 @@ const wider = ({ x, y, width, height }: Box): Box => ({
 
 const way = (from: number, to: number) => ((to - from) << 16) >> 16
 
-/**
- * How far ahead of the camera things still have panels. The original draws a panel with the cell
- * below it, and this is where its land ends (0046e450, 0046e510). To the sides our picture can
- * be wider than its land.
- */
-function reach({ rules, view }: Game): number {
-  const {
-    bounds_kind: cornered,
-    corners,
-    draw_diameter: diameter,
-  } = view('vconfig_struct', rules.address('current_view'))
-  // The last cells lie before the last row of corners. The round land has one row less
-  const cells = cornered ? rules.data.getInt16(corners + 10, true) - 1 : diameter / 2 - 1.5
-  return cells * CELL
-}
-
 const cellOf = (game: Game, { x, y }: Thing) =>
   game.view(
     'cell',
@@ -373,17 +360,27 @@ const cellOf = (game: Game, { x, y }: Thing) =>
   )
 
 /**
- * The shown panels, the farthest first, with what they are about and where they hang. In fog
- * nothing is drawn, not even a panel. The world view does not ask for its panels.
+ * Has what a panel hangs on a cell that is drawn? A panel is drawn with the cell below it, and a disc
+ * of land has one row less. To the sides our picture can be wider than the original's land.
  */
+function isDrawn(game: Game, helper: Thing, depth: number): boolean {
+  const { globals, rules, view } = game
+  const cell = cellOf(game, helper)
+  if (globals.draw_mode === GLOBE) {
+    if (helper.render_flags & HIDDEN || helper.flags4 & UNSEEN) return false
+    return rules.call('can_show_unit_icon', helper.address, cell.address) !== 0
+  }
+  const { bounds_kind } = view('vconfig_struct', rules.address('current_view'))
+  if (depth > (landEnd(game) - (bounds_kind ? 1 : 1.5)) * CELL) return false
+  return !(globals.level_flags & FOG) || (cell.flags & SEEN) !== 0
+}
+
+/** The shown panels, the farthest first, with what they are about and where they hang. */
 function shown(game: Game) {
   const { globals, player } = game
   if (!globals.info_panel_count) return []
   const angle = (player.camera_angle * Math.PI) / 1024
   const [aheadX, aheadY] = [Math.sin(angle), Math.cos(angle)]
-  const globe = globals.draw_mode === GLOBE
-  const far = globe ? Infinity : reach(game)
-  const fog = !globe && globals.level_flags & FOG
   const found = []
   for (const [number, panel] of game.list('info_panels', 'info_panel').entries()) {
     if (!panel.used || panel.phase < 0) continue
@@ -392,7 +389,7 @@ function shown(game: Game) {
     if (!object || !helper) continue
     const [x, y] = [way(player.camera_x, helper.x), way(player.camera_y, helper.y)]
     const depth = x * aheadX + y * aheadY
-    if (depth > far || (fog && !(cellOf(game, helper).flags & SEEN))) continue
+    if (!isDrawn(game, helper, depth)) continue
     found.push({
       number,
       panel,

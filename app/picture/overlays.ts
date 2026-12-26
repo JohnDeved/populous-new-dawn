@@ -27,6 +27,8 @@ const [PLACED, REFUSED, ENTRANCE, PLAN] = [0x80, 0x100, 0x800, 0x400]
 const [CELL, OWNER] = [16, 11]
 /** Tiles: the first of the marks, the entrance, and light. */
 const [MARK, ARROW, BEAM] = [48, 242, 9]
+/** Of the way from what is marked to the top. The original has it as a short number, just above 1/3. */
+const THIRD = Math.fround(1 / 3)
 /** Light far from the middle of a beam. */
 const DIM = 12
 /** Places of a tile for the corners of a triangle, turned by quarters (005a2f30). */
@@ -244,7 +246,7 @@ export class Marks {
     // The original counts from the left of the world
     const start = panel + shift
     const [topX, topY] = [whole(width / 2), -whole(height / 2)]
-    const toward = (from: number, to: number) => whole(from + (to - from) / 3)
+    const toward = (from: number, to: number) => whole(from + (to - from) * THIRD)
     const endX = [toward(left.x - start, topX), toward(right.x - start, topX)]
     const endY = [toward(left.y - shift, topY), toward(right.y - shift, topY)]
     const [meanX, meanY] = [whole((endX[0]! + endX[1]!) / 2), whole((endY[0]! + endY[1]!) / 2)]
