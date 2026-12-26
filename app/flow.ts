@@ -16,7 +16,7 @@
  * - `Part.screen` tells the parts that a screen without a world begins, `Part.mission` a mission.
  */
 import { Clock, SHOW_TURN, type Tick } from '../game/clock.ts'
-import { type Game, PLAYING } from '../game/game.ts'
+import { type Game, MENUS, PLAYING } from '../game/game.ts'
 import type { Controls, Files, Part } from './parts.ts'
 
 /** Packs that the screens besides a mission need, by `interface_state`. */
@@ -27,7 +27,6 @@ const PACKS: Record<number, string[]> = {
 }
 /** Loaded while the player reads the first menu. */
 const SOON = ['star map', 'mission 1']
-const MENUS = 7
 /**
  * Menu and row of what means nothing in a page: the demo, the trailer of another game, and a service
  * that is gone. They have the original's colour for what is not available.
@@ -44,7 +43,7 @@ const TUTORIAL = 79
 /** Menu with the single levels. The original has it, but no row that opens it. */
 const LEVELS = 15
 /** Bit of `level_flags_2`: fine land. The original switches it on at its first start on a fast computer. */
-const FINE_LAND = 0x80000000
+export const FINE_LAND = 0x80000000
 
 /** How a mission is started, see `Game.start`. */
 export type How = Parameters<Game['start']>[1]

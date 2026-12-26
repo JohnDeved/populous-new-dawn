@@ -1,6 +1,6 @@
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
-import { type Game, PLAYING } from '../../game/game.ts'
+import { type Game, MENUS, PLAYING } from '../../game/game.ts'
 import type { Places } from '../../game/places.ts'
 import type { Pointed } from '../../game/input.ts'
 import type { Files, Interface, Layout, Moment, Picture, Screen } from '../parts.ts'
@@ -19,8 +19,6 @@ import { SystemPointer } from './world/system-pointer.ts'
 
 /** `draw_mode` */
 const ON_GROUND = 0
-/** `interface_state` */
-const MENUS = 7
 
 /**
  * Everything over the world: panel, messages, menus. After each tick every layout says what its

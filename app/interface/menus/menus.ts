@@ -7,12 +7,10 @@ import { letter } from '../fonts.ts'
 import { HEIGHT, WIDTH } from '../../screen.ts'
 import { area, type Item, sprite, text, TILE } from '../items.ts'
 import { pictureOf } from '../pictures.ts'
-import { type FontOf, type Part, partsOf, type State, under } from './rows.ts'
+import { type FontOf, MOUSE_MODE, type Part, partsOf, type State, under } from './rows.ts'
 
 /** Menu 20: the page with the companies has its own set of pictures. */
 const STARTUP = 20
-/** `menu_flags`: the pointer counts, not the cursor keys. */
-const MOUSE_MODE = 0x20
 const SIZES = ['20we', '33we']
 const FONTS: Record<State, string> = { plain: 'feft', lit: 'fehi', heading: 'felo', off: 'feti' }
 const SHADOWS = 'fesd'
