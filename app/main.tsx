@@ -16,7 +16,7 @@ import { createInterface } from './interface/interface.tsx'
 import type { Moment, Part } from './parts.ts'
 import { createPicture } from './picture/picture.ts'
 import { screenOf } from './screen.ts'
-import { createSound } from './sound/sound.ts'
+import { createSound } from './sound/first.ts'
 
 /** `draw_mode`: the world view. */
 const GLOBE = 2

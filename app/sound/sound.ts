@@ -1,13 +1,9 @@
 import type { Game } from '../../game/game.ts'
 import type { Files, Picture, Sound } from '../parts.ts'
 import { Band } from './band.ts'
-import { allCues } from './cues.ts'
 import { Desk } from './desk.ts'
 import { Mixer } from './mixer.ts'
 import { LEAVING, Music } from './music.ts'
-
-/** What the browser takes as a wish to hear something. */
-const WISHES = ['pointerup', 'mousedown', 'keydown'] as const
 
 const random = (below: number) => Math.floor(Math.random() * below)
 /** `interface_state`: a mission runs. */
@@ -19,8 +15,7 @@ const GOOD_SOUND = 0x4000000
  * Voices, ambience and music. Menus and the star map have them too: they need `mission` once and `draw`,
  * and the star map also `tick`.
  */
-export function createSound(game: Game, files: Files, picture: Picture): Sound {
-  const cues = allCues(game, random, game.complain)
+export function openSound(game: Game, files: Files, picture: Picture, cues: Sound['cues']): Sound {
   const mixer = new Mixer(files)
   const desk = new Desk(
     game,
@@ -42,7 +37,6 @@ export function createSound(game: Game, files: Files, picture: Picture): Sound {
     band.settle()
   }
   document.addEventListener('visibilitychange', settle)
-  for (const wish of WISHES) addEventListener(wish, () => !mixer.ready && settle(), true)
 
   // The music ends with its screen, and that of the next one begins after it (00457a60, 004a4960)
   game.hooks.add('set_interface_state_3_1', { after: () => band.fade() })
