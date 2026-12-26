@@ -3,7 +3,7 @@
  * `save_game` and `load_game`, whoever calls them: a row of a menu, the message box, F8 and F9.
  * Their files are here in memory, and for good in the browser. game/save.ts says what is in a save.
  */
-import type { Game } from '../../game/game.ts'
+import { type Game, STAR_MAP } from '../../game/game.ts'
 import { writeImage } from '../../game/image.ts'
 import {
   canSave,
@@ -17,7 +17,6 @@ import {
   resume,
   save,
   saveQuietly,
-  STAR_MAP,
   statePath,
   TUTORIAL,
   wonMissions,

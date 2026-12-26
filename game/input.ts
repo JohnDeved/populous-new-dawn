@@ -2,7 +2,7 @@
  * What the player's devices do, for the rules: where the pointer is and what is under it, keys and
  * mouse buttons. What a key or click means is decided by the rules (`handle_input` 004aa4e0).
  */
-import type { Game } from './game.ts'
+import { type Game, MENUS, STAR_MAP } from './game.ts'
 import type { Globals, Records } from './names.ts'
 import type { Rules } from './rules.ts'
 import type { Views } from './views.ts'
@@ -58,8 +58,6 @@ export const MENU_OPEN = 0x80000000
 export const GAME_OPTIONS = 0x20000 | 0x40000 | 0x80000 | 0x100000 | 0x200000
 /** Bit of `session_flags`: the control panel is hidden, for example after the end of a level. */
 export const NO_PANEL = 4
-/** `interface_state` */
-const [MENUS, STAR_MAP] = [7, 10]
 /** Bit of `star_map_flags`: a menu is open over it. */
 const STAR_MAP_MENU = 0x100
 /** Bytes of a row of a menu. */

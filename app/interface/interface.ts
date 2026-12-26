@@ -1,4 +1,4 @@
-import { type Game, MENUS, PLAYING } from '../../game/game.ts'
+import { type Game, MENUS, PLAYING, STAR_MAP } from '../../game/game.ts'
 import type { Places } from '../../game/places.ts'
 import type { Pointed } from '../../game/input.ts'
 import type { Files, Interface, Layout, Picture, Screen } from '../parts.ts'
@@ -12,6 +12,7 @@ import { runTooltip } from './messages/tooltip.ts'
 import { elementAt, mapPlace } from './panel/panel.ts'
 import { inOriginal, isDrawn } from './panel/reward.ts'
 import { forgetOldFiles, readPicturesFrom } from './pictures.ts'
+import { underStarMap } from './star-map/star-map.ts'
 import { stepCursor } from './world/cursor.ts'
 import { measurePanel, pointedEntry, stepPanels } from './world/info-panels.ts'
 import { SystemPointer } from './world/system-pointer.ts'
@@ -89,8 +90,10 @@ export function createInterface(
         fromBackToFront(names).map(name => [name, elements.get(name) ?? new Element(name)])
       )
     }
+    // A screen has its palette only after its first tick
+    const begins = !loads && game.begins
     for (const [name, element] of elements) {
-      if (!belongsTo(name, game.globals.interface_state, loads)) {
+      if (begins || !belongsTo(name, game.globals.interface_state, loads)) {
         element.show([], early, on)
         continue
       }
@@ -128,7 +131,9 @@ export function createInterface(
 
   /** What an element of a screen without a world is told about the pointer. */
   function elsewhere(x: number, y: number): Partial<Pointed> {
-    return game.globals.interface_state === MENUS ? menuUnder(game, screen!, x, y) : {}
+    const { interface_state: on } = game.globals
+    if (on === MENUS) return menuUnder(game, screen!, x, y)
+    return on === STAR_MAP ? underStarMap(game, screen!, x, y) : {}
   }
 
   const made: Interface & { layouts: Places<Layout> } = {

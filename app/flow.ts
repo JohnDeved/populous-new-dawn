@@ -22,7 +22,7 @@ import type { Controls, Files, Part } from './parts.ts'
 /** Packs that the screens besides a mission need, by `interface_state`. */
 const PACKS: Record<number, string[]> = {
   7: ['menu'],
-  10: ['menu', 'star map'],
+  10: ['menu', 'star map', 'levels'],
   12: ['menu'],
 }
 /** Loaded while the player reads the first menu. */
@@ -40,6 +40,8 @@ const GONE = [
 const GREY = 0x10
 /** Number of the tutorial. */
 const TUTORIAL = 79
+/** With this number a result leads back to the star map. */
+const NO_MISSION = 54
 /** Menu with the single levels. The original has it, but no row that opens it. */
 const LEVELS = 15
 
@@ -109,8 +111,9 @@ export function createFlow(needs: Needs): Flow {
 
   const ask = (how: How, number: (given: number[]) => number) => ({
     replace(original: (...given: number[]) => number, ...given: number[]) {
-      if (starts) return original(...given)
-      wanted = { mission: number(given), how }
+      const mission = number(given)
+      if (starts || mission === NO_MISSION) return original(...given)
+      wanted = { mission, how }
       return 0
     },
     priority: -1,
@@ -128,6 +131,14 @@ export function createFlow(needs: Needs): Flow {
     ask('tutorial', () => TUTORIAL)
   )
   game.events.on('restart_level', () => void restart())
+  // The camera is on its way into a planet: time enough for most of its files
+  game.hooks.add('launch_level', {
+    after() {
+      const { star_map_bodies: bodies, star_map_body: chosen } = globals
+      const { level } = game.view('star_map_body', bodies + chosen * game.sizeOf('star_map_body'))
+      files.load(`mission ${level}`).catch(() => {})
+    },
+  })
 
   async function boot() {
     await files.load('core')

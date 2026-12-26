@@ -41,7 +41,10 @@ OUTSIDE = {
     'history of the encyclopaedia, a small piece of a bigger block in the original': 'help_history',
     'info panels': 'DAT_0089768d DAT_00897691 DAT_00897695',
     'names of keys': 'DAT_008957b9 DAT_008957f9',
-    'star map': 'fepointe_sprite_file_ext pls_entries_1 pls_num pls_tx_mem star_map_flags',
+    'star map, which stars.py compares':
+        'fepointe_sprite_file_ext pls_panel_sprites pls_tx_mem star_map_bodies star_map_buttons star_map_button_count '
+        'star_map_circle_missing star_map_cosines star_map_eye star_map_flags star_map_handlers star_map_look '
+        'star_map_nodes star_map_node_count star_map_rings star_map_seconds star_map_sines star_map_stars star_map_time',
     'land tiles': 'anibl0_mem bl320_sprite_pointers',
     'screen': 'screen_pixel_bits',
     'a list of files, with what the original remembers of an open one':

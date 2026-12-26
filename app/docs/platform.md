@@ -420,7 +420,7 @@ This path, not the single mission start of the judge (00410d00), is what the gam
 
 ### What opens next (`unlock_next_levels` 00412960)
 
-Converted by now (`original/raw/frontend`), so the C is used. These rules give the original's answer in all 182 cases of 60 random campaigns, won in any possible order and with repeats [T]:
+The C in `original/raw/frontend` decides. These rules give the original's answer in all 182 cases of 60 random campaigns, won in any possible order and with repeats [T]. `game/campaign.json` holds the cases, and `node judge/campaign.ts` plays the whole way in the page, from New Game to the credits:
 
 ```
 after winning n:
@@ -439,7 +439,7 @@ after a mission that was not won: select the first unwon mission of 1..25
 
 ### State of the star map
 
-Only this: the campaign record, the selected body (`pls_num_2` for the camera, `pls_num_3` for the proposal) and "coming from the menu" or "coming from a mission". Bodies start at the angles in `plsdata.dat` each time. Left and right arrow go through the available missions **by number** and wrap around. The game is saved from the star map with flag 0x2000000 and comes back there.
+Only this: the campaign record, the selected body (`star_map_body` for the camera, `star_map_next` for the proposal) and "coming from the menu" or "coming from a mission". Bodies start at the angles in `plsdata.dat` each time. Left and right arrow go through the available missions **by number** and wrap around. The game is saved from the star map with flag 0x2000000 and comes back there.
 
 Screens as one small table in TypeScript: `menu -> star map -> mission -> result -> star map ... -> credits -> menu`, in the numbers of the original (7, 10, 2, 12), because mods and the documents name them.
 

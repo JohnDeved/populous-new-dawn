@@ -1,10 +1,5 @@
-#include "../original.h"
+#include "star_map.h"
 
 // 00412920
-/* The body that the star map proposes */
-
-void set_next_star_map_body(int body)
-
-{
-  pls_num_3 = body;
-}
+/* The star map opens with this body */
+void set_next_star_map_body(int body) { star_map_next = body; }

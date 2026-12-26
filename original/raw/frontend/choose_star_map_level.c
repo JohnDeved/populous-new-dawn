@@ -1,17 +1,9 @@
-#include "../original.h"
+#include "star_map.h"
 
 // 00412f00
-/* The star map begins at the body of a mission, if it has one */
-
-void choose_star_map_level(int mission)
-
+/* Choose the body of a level, if it has one */
+void choose_star_map_level(int level)
 {
-  int i;
-
-  for (i = 0; i < (int)pls_num; i = i + 1) {
-    if (*(int *)(pls_entries_1 + 0x28 + i * 0x34) == mission) {
-      pls_num_2 = i;
-      return;
-    }
-  }
+  int body = star_map_body_of(level);
+  if (star_map_bodies[body].level == level) star_map_body = body;
 }

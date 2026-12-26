@@ -42,7 +42,7 @@ const NOT_KEPT = {
   menus: `menu direct_draw_global_1 star_map_flags plsnoise_mem menu_idle_since`,
   encyclopaedia: 'help_history help_text_shown help_page_changed help_contents_changed help_scroll',
   // Loading chooses the body of the mission
-  starMap: 'pls_num_2 pls_num_3 star_map_body star_map_next star_map_look',
+  starMap: 'star_map_body star_map_next star_map_look',
   // The note "Quick Load: OK" stays
   note: 'status_line status_text_time',
   // Counted anew for every picture

@@ -230,10 +230,8 @@ const addressOf = (name: string) =>
   functions[name]?.address ?? others[name] ?? (Number(`0x${name}`) || name)
 const elements = new Map([...layouts.stands].map(([by, names]) => [addressOf(by), names]))
 /** The element that stands for this on the screen that is on. */
-const elementOf = ({ by }: Drawn, { globals }: Game) => {
-  const names = elements.get(addressOf(by)) ?? []
-  return names.find(name => belongsTo(name, globals.interface_state, false)) ?? names[0]
-}
+const elementOf = ({ by }: Drawn, { globals }: Game) =>
+  elements.get(addressOf(by))?.find(name => belongsTo(name, globals.interface_state, false))
 
 /** Compares every element. `theirs` is all that the original drew. */
 export function* compare(game: Game, all: Drawn[], pointer: Pointer) {
@@ -294,11 +292,13 @@ function main() {
       const { picture, x, y, file } = list.pointer
       list.draws.push({ ...sprite(picture, x, y, { file }), by: 'update_screen_2' } as Drawn)
     }
-    for (const item of list.draws)
-      if (item.layer !== 'world' && !elements.has(addressOf(item.by))) seen.add(item.by)
     if (list.size[0] !== 640) continue // The original lays larger screens out differently, we do not
     const game = new Game(program)
-    game.restore(readImage(gunzipSync(readFileSync(`${FOLDER}/${scene}.memory`))).image)
+    const { image, milliseconds } = readImage(gunzipSync(readFileSync(`${FOLDER}/${scene}.memory`)))
+    game.restore(image)
+    game.milliseconds = milliseconds
+    for (const item of list.draws)
+      if (item.layer !== 'world' && !elementOf(item, game)) seen.add(item.by)
     if (list.pointer && game.globals.info_panel_count) {
       const screen = screenOf({ width: 640, height: 480, ratio: 1 })
       const [found, ours] = pointedOnPanels(game, screen, list.pointer)
@@ -308,6 +308,7 @@ function main() {
     }
     // The original moves these while it draws them, so after the memory was written
     if (game.globals.interface_state === IN_MISSION) game.rules.call('step_reward_flights', 0)
+    if (game.globals.interface_state === STAR_MAP) game.rules.call('draw_star_map')
     for (const { name, count, found } of compare(game, list.draws, list.pointer)) {
       if (found.length) bad++
       else if (count) good++
@@ -321,6 +322,6 @@ function main() {
   process.exitCode = bad ? 1 : 0
 }
 /** `interface_state` */
-const IN_MISSION = 2
+const [IN_MISSION, STAR_MAP] = [2, 10]
 
 if (import.meta.main) main()

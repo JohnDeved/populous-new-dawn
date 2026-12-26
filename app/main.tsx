@@ -1,5 +1,5 @@
 import { LONGEST } from '../game/clock.ts'
-import { Game, PLAYING, type Program } from '../game/game.ts'
+import { Game, PLAYING, type Program, STAR_MAP } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
 import { NO_PANEL } from '../game/input.ts'
 import { CameraMan } from './controls/camera.ts'
@@ -134,7 +134,9 @@ async function start() {
       const { image, milliseconds } = await loadScene(name)
       game.restore(image)
       game.milliseconds = milliseconds
-      if (game.globals.interface_state !== PLAYING) return
+      const { interface_state: on } = game.globals
+      if (on === STAR_MAP) game.rules.call('draw_star_map')
+      if (on !== PLAYING) return
       // The original takes the next step of the globe, or of splashes and wobble, while it draws
       game.rules.call(game.globals.draw_mode === GLOBE ? 'draw_globe' : 'draw_land')
       await files.load('core', `mission ${game.globals.level_number}`)

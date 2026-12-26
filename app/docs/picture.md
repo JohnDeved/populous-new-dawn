@@ -75,6 +75,7 @@ The picture **only reads** the state. It never writes to it. Two kinds of drawin
 | `globe.ts`, `globe-land.ts`, `small.ts`, `stars.ts`, `disc.ts` | world view, its land, stars and projection | 480 |
 | `globe-mesh.ts`, `whole-map.ts` | the original's triangles of the globe and pixels of the round map, for exact pictures | 190 |
 | `marks.ts` | everything that lies on the globe | 690 |
+| `space.ts` | the star map | 500 |
 | `map.ts`, `dots.ts` | round map and its dots | 310 |
 | `flat.ts`, `moving.ts` | lists of flat shapes and pictures; places between two turns on both maps | 380 |
 | `picture.ts`, `stage.ts` | renderer, passes, size, lost card, what mods use | 350 |
@@ -335,6 +336,18 @@ All 3,594 vertices of a globe picture had exactly these values [T]. We calculate
 - **Exact pictures** draw the original's triangles (`globe-mesh.ts`), with corners on whole pixels. Without that the noise of the land gives an average difference of 4 to 6.
 - `camera.globe` is never 0 in the world view, also when the globe lies flat. Meshes choose their side with `layers`, see `ON_GLOBE` in `stage.ts`.
 
+### Star map
+
+`space.ts` draws the screen `interface_state` 10 alone: sun, 24 planets and moons, 22 orbits, 1,000 stars, four draw calls. The rules move bodies and camera in ticks, and the picture blends between two of them. The projection keeps the original's 400 units, so a wide window shows more space at the sides. What the original does in 004e3bc0, 00455810 and 004e35c0:
+
+- **Balls** are flat discs with a texture that is bent like a ball: the place on it goes with the angle to the front, a quarter of the texture for each radian, half of it for the sun. The original makes them of `floor(1.2 / a)` rings, and `a` falls from pi/5 to pi/17 with the size. The last ring lies before the edge, so a small planet shows only 0.7 of its radius, and it jumps while it grows. Ours has the same size on average and grows evenly.
+- **Light** is the one of the globe with other numbers. It comes from the right above, wherever the sun is: `v = clamp(170 * L, 56, 170)`, `n^4 / 5`, rim `4 * (d - 0.9)`. The colour is `texture * min(2v, 255) + max(0, 2v - 256)`.
+- **Textures** turn by 1/50 in every tick. The original shrinks them from 512 to 128 texels, ours keep 512 with smaller copies for far planets.
+- **The sun's fire:** the original moves each corner of its triangles on the texture by chance, up to 0.03. Ours has a small grid of such movements. Its glow is a red ring from 0.8 to 1.2 radii, strongest at 0.96, and hides the orbits behind it.
+- **Orbits** are ribbons, 2 units wide in space, which face the camera. They get darker until a distance of 2,000. The original has 100 pieces, ours 400. Ribbons thinner than a pixel stay one pixel wide and get weaker. The original draws them with gaps.
+- **Depth** counts as in the original: a ball is a cone for the card, its front `radius * sin(pitch)` nearer than its edge. So an orbit goes in at the middle of its planet and comes out behind it.
+- **Exact pictures** have the original's sizes, 100 pieces and the small textures. `judge/look.ts 'star-map*'` compares them: 0.2 to 0.4 of 255 on average. The sun is judged by its average colours only.
+
 ### Minimap
 
 A 128 x 128 texture, one texel per cell. It is drawn into the world canvas at the place of the map (`Picture.mapAt`), under a hole in the control panel, and scrolled and turned in the shader. Dots are drawn over it and turn with it. Colours, dots and who shows: `original/docs/drawing.md`, chapter 11.
@@ -413,6 +426,7 @@ The original's 540 x 480 view sits in the middle, scaled by S. Whatever remains 
 | Picture while the frame rate changes, first second, pause | the original jumps |
 | Lightning branches, sparkles by chance | random by design. In exact mode the branches are the original's |
 | Nothing missing when very much is on screen | the original stops drawing |
+| Star map: the glass behind a list lies over everything | in the original near orbits stick out of it, because it lies at a fixed depth |
 
 **Exact mode** is one switch, `&exact` in the address: floor, textures straight across, shrunk sky pictures, halved large sprites, no smoothing. It also leaves out all cells, with what stands on them, that the original does not draw (`exact.ts`). The window has to be 640 x 480. Colours are not cut: the reference pictures have them in full, except for sky and water as long as `judge/display.py` cuts those. It exists for the tests and is not a player option.
 

@@ -455,9 +455,11 @@ class Display:
         if primitive == 1:
             triangles = []
             for i in order:
-                x, y = int(vertices['x'][i]), int(vertices['y'][i])
+                # A point fills the nearest pixel, whose middle is a whole number
+                x, y = int(vertices['x'][i] + .5), int(vertices['y'][i] + .5)
                 if 0 <= x < self.shape[1] and 0 <= y < self.shape[0]:
-                    self.image[y, x] = argb(vertices['colour'][i])[:3]
+                    if not self.states.get(state.DEPTH_TEST) or vertices['z'][i] * 65535 <= self.depth[y, x]:
+                        self.image[y, x] = argb(vertices['colour'][i])[:3]
         elif primitive == 4:
             triangles = [order[i:i + 3] for i in range(0, len(order) - 2, 3)]
         elif primitive == 5:

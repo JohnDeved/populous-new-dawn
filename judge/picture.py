@@ -482,7 +482,7 @@ class DrawList:
             0x527E50: self._plain_area, 0x527D90: self._plain_area,
             # The star map talks to Direct3D directly.
             FUNCTION['draw_planet']: self._planet, FUNCTION['d3d_draw_indexed_primitives']: self._star_panel,
-            0x4295C0: self._star_sprite, 0x4296F0: self._star_sprite}
+            FUNCTION['draw_star_map_box']: self._star_box, 0x4295C0: self._star_sprite, 0x4296F0: self._star_sprite}
 
         def hook(cpu, at, *_):
             stack = self.o.read(cpu.reg_read(UC_X86_REG_ESP) + 4, 40)
@@ -665,8 +665,15 @@ class DrawList:
         surface = self.display.objects.get(self.display.states.get(1))
         self._add('planet', x=tidy(x), y=tidy(y), radius=tidy(radius), texture=getattr(surface, 'name', None))
 
+    def _star_box(self, at, _, stack):
+        x, y, columns, rows = struct.unpack_from('<4i', stack)
+        self._add('area', x=x, y=y, width=16 * columns, height=16 * rows, colour='#e18100', opacity=130 / 255)
+
     def _star_panel(self, *_):
         x, y = (self.o.u32(address(f'plspanel_{side}')) for side in ('width', 'height'))
+        # Its textures are black where the picture is empty (0047ee90), and nothing shows through (0047f2c0)
+        width, height = struct.unpack('<2H', self.o.read(self.o.u32(address('pls_panel_sprites') + 12) + 4, 4))
+        self._add('area', x=x, y=y, width=width, height=height, colour='#000000')
         self._star_sprite(0x4295C0, address('pls_panel_sprites'), struct.pack('<3I', x, y, 0))
 
     def _star_sprite(self, at, this, stack):

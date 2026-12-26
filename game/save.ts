@@ -3,7 +3,7 @@
  * 00427730). What it leaves out or makes anew is kept here too, so that a loaded game goes on
  * exactly like the one that was saved.
  */
-import type { Game } from './game.ts'
+import { type Game, PLAYING, STAR_MAP } from './game.ts'
 import { type Memory, readImage } from './image.ts'
 
 /**
@@ -77,8 +77,6 @@ const VERSION = 1
 
 /** `interface_state_3`: the mission runs. */
 const RUNNING = 3
-/** `interface_state` of a mission and of the star map. */
-export const [PLAYING, STAR_MAP] = [2, 10] as const
 /** Bit of `load_level_flags`. */
 export const TUTORIAL = 0x4000000
 /** Bit of `session_flags` and of `status_flags`: the game is paused. */

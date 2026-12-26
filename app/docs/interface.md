@@ -654,9 +654,9 @@ Same rows and places as menu 16: Continue Game 220,159, Load Game 247,189, Save 
 
 ## 10. Star map
 
-`draw_star_map` 00410e20, 640 x 480. Bodies and camera: `interface.md` (Star map) and `platform.md`. Black sky, stars as points.
+`draw_star_map` 00410e20, 640 x 480. The bodies, orbits, camera, clicks and tooltips are converted C (`original/raw/frontend/`), the picture of space is `app/picture/space.ts`, see `picture.md` 8, the panel `app/interface/star-map/`. Black sky, stars as points. `judge/stars.py` plays it in the original and in ours and compares every picture.
 
-- Panel `plspanel.spr` picture 0 (638 x 61) at 1,419, transparent edge, blended by its own holes only.
+- Panel `plspanel.spr` picture 0 (638 x 61) at 1,419. It hides space in its whole rectangle: where the picture is empty, it is black. [E]
 - Level holes, places relative to 0,418 [T], size by type: small 10 x 12 (picture 5, won 6), middle 13 x 15 (3, 4), large 21 x 21 (1, 2). Only finished or open levels are drawn. Clicked: 1 right and down for one frame.
 
 | Levels | x (y) |
@@ -666,11 +666,11 @@ Same rows and places as menu 16: Continue Game 220,159, Load Game 247,189, Save 
 | 16 to 21, middle | 408 (8), 412 (19), 412 (30), 408 (41), 442 (12), 442 (38) |
 | 22 to 25, large | 466, 495, 523, 551 (23) |
 
-- Start button (hand) picture 11, 37 x 37, at 577,430; lit only under the pointer, clicked 578.
+- Start button (hand), 37 x 37, at 577,430: picture 10, lit, only under the pointer, clicked at 578,431. Else it is a part of the panel.
 - Name `"%02d : %s"`, `felo20`, gold, centred at x 320, y 400.
 - Pointer: `plspanel` picture 12 (26 x 27).
-- Tooltip of a hole after 500 ms: `fettwe`, in a frame of 4 x 4 pieces from the same file, centred on the pointer, 30 above it, kept on the screen.
-- Start: 200 ms, then the camera closes in for 30 frames.
+- Tooltip after 500 ms, texts 978 (start button), 979 and 980 (hole of a world not won, won): `fettwe`, **without a box**: the code for its frame is empty. But it keeps room for one, in steps of 4 pixels, on the screen: centred on the pointer, 30 above it. The half second starts again only with the other text. [E]
+- Start: the camera closes in for 30 frames, before the first start of all it waits 200 ms.
 
 ## 11. Encyclopaedia
 

@@ -140,9 +140,9 @@ export function library(
     ),
     _iswctype: (code, kind) => Number(kind === SPACE && /\s/.test(String.fromCharCode(code!))),
     _sscanf(from, format, given) {
-      // Only %s and %d occur, with a space or " = " in between
+      // Only %s, %d and %f occur, with a space or " = " in between
       const { data } = rules()
-      const kinds = text(format!).match(/%l?[sd]/g) ?? []
+      const kinds = text(format!).match(/%l?[sdf]/g) ?? []
       const words = text(from!)
         .trim()
         .split(/[\s=]+/)
@@ -150,7 +150,8 @@ export function library(
       for (; found < kinds.length && words[found]; found++) {
         const to = data.getUint32(given! + 4 * found, true)
         if (kinds[found] === '%s') store(to, words[found]!)
-        else if (Number.isNaN(Number.parseInt(words[found]!))) break
+        else if (Number.isNaN(Number.parseFloat(words[found]!))) break
+        else if (kinds[found] === '%f') data.setFloat32(to, Number.parseFloat(words[found]!), true)
         else data.setInt32(to, Number.parseInt(words[found]!), true)
       }
       return found
