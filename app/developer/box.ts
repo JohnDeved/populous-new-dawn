@@ -17,11 +17,12 @@ const STYLE = `
 }
 .box textarea { pointer-events: auto; display: block; width: 100%; height: 8em; font: inherit }
 .box.less .more { display: none }
+.box.scrolls { pointer-events: auto; overflow: auto; max-height: calc(100dvh - 8px) }
 @media (max-height: 700px) and (min-width: 640px) {
-  .box:not(.less) { width: 60em; columns: 2 }
+  .box:not(.less, .scrolls) { width: 60em; columns: 2 }
 }
 @media (max-height: 420px) and (min-width: 640px) {
-  .box:not(.less) { width: 80em; columns: 3; column-gap: 1em; font-size: 10px }
+  .box:not(.less, .scrolls) { width: 80em; columns: 3; column-gap: 1em; font-size: 10px }
 }`
 
 /** A dark box over the game, with small text. Only its buttons take clicks. */
