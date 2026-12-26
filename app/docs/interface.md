@@ -525,7 +525,7 @@ Selection box: a textured overlay laid on the ground (00422fc0), not a rectangle
 
 The masks are ordinary pictures whose bytes are row numbers instead of colours. They never change the last line of the screen. `paint.ts` does it in 8 bit exactly like this. Approximating with CSS shadows and gradients is what made the old menus look flat.
 
-- **Shadow place**: `x - ((px - width/2 - x) >> 5)`, same in y, with px, py the pointer: the shadow leans away from it. With the cursor keys the middle of the chosen row takes the place of the pointer. Shadow of each letter on its own, from `fesd20we` / `fesd33we`; title shadow `felgsden` at `felgsd` place. With the pointer at the left bottom the title shadow stands at 173,1. [E]
+- **Shadow place**: `x - ((px - width/2 - x) >> 5)`, same in y, with px, py the pointer: the shadow leans away from it. With the cursor keys the middle of the chosen row takes the place of the pointer, and after Tab the middle of the box of the list. Shadow of each letter on its own, from `fesd20we` / `fesd33we`; title shadow `felgsden` at `felgsd` place. With the pointer at the left bottom the title shadow stands at 173,1. [E]
 - **Title** `felgspen`: picture 0 (279 x 101) at 181,10, picture 1 ("TM", 11 x 6) at 460,10.
 - **Glow** `fecursor`, 8 pictures 128 x 128, 100 ms each, centred on the pointer. The arrow itself is `fepointe` (26 x 27). The cursor keys hide both (00459100); the first mouse movement brings them back.
 
@@ -564,9 +564,9 @@ Numbers 4 to 12 are network screens. Only the first look of 4 is needed, because
 - Options text: `"%s : <%s>"`. A click goes to the next value, the right button to the one before.
 - **Headings break their lines in their own way** (004febc0), not as in 3.5: a line counts from the width of the widest letter of the font (29 in the large one), and the character where it breaks is lost, a comma too. The rows of the question about the tutorial and the next paragraphs of the startup page begin below the last line (`placed` in the record `menu_heading`).
 - **What the pointer is on:** the box around the letters, without its left and top edge. In a list the whole width of the box up to the arrows. A click on a heading does nothing, but it does not reach what the keys have chosen either.
-- **Keys:** cursor keys, Enter, Esc. Tab goes to a list and back: the cursor keys then move in the list. Esc in the main menu goes back to the star map, or to a level that was left for the menu, unless the player has quit.
+- **Keys:** cursor keys, Enter, Esc. Tab goes to a list and back: the cursor keys then move in the list. Its box follows by one entry, and only the way the key goes: an entry that was scrolled out of view can stay out of view. Esc in the main menu goes back to the star map, or to a level that was left for the menu, unless the player has quit.
 - Box: `feboxes`, only its pictures 0 to 10, all 16 x 16: corners TL 1, TR 4, BL 6, BR 9; top 2 in odd columns, 3 in even; bottom 7 / 8; left 10, right 5, middle 0. Row height `(16 * rows - 12) / count`, first row 6 below the top, text 6 from the left. Drawn as mask, so the wall shows through and the frame looks carved.
-- Slider: bar 308 x 19 (mask), knob picture 1 (23 x 22), picture 2 when held or hovered; held also moves 1 right and down. Knob x = left + (308 - 23) * value.
+- Slider: bar 308 x 19 (mask), knob picture 1 (23 x 22), picture 2 when held or hovered; held also moves 1 right and down. Knob x = left + (308 - 23) * value. If the window loses the focus while the knob is held, the release is lost and the knob follows the pointer until the next click, in the original too.
 - Text entry (names of saves): caret `_` behind the text, 250 ms on and off, at most 31 letters.
 - Esc = Back. Cursor keys move, Enter chooses. After 3 minutes without mouse movement menus 0 and 1 start the demo. We have none yet.
 - Not available with us, in the colour of `feti33we`: Rolling Demo, Coming Soon, Play on Internet Matchup Service (`GONE` in `app/flow.ts`). Quit goes back to the title page.
@@ -692,7 +692,7 @@ One number `k` for the whole interface; one **unit** is one original pixel.
 | Status, countdown | real right and bottom edges |
 | In-game menu | 640 x 480 stage in the middle of the whole screen |
 | Info panels, brackets, health bars, cursors | k, at the projected place. For very high k the player may want them smaller: one extra setting, default 1 |
-| Menus | 640 x 480 stage in the middle. The wall goes on at both sides: its outer 100 pixels mirrored, then as they are, and so on, getting darker to 60 % at the edge of the screen. The same above and below on a high screen. Text, shadows, title and glow only in the middle |
+| Menus | 640 x 480 stage in the middle. The wall goes on at both sides: the outer 100 pixels of `febackg0` mirrored, then as they are, and so on, on the title page too, getting darker to 60 % at the edge of the screen. The same above and below on a high screen. Text, shadows, title and glow only in the middle |
 | Star map | the projection keeps its 400 units and centre, more sky left and right; panel 638 wide in the middle at the bottom |
 | Loading, credits | black, centred |
 | Safe areas, touch | tabs, panel buttons and box buttons react 6 units outside their picture when touched; pictures do not grow |
