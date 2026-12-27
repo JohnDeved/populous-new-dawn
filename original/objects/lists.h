@@ -3,8 +3,6 @@
 #include "records/state.h"
 #include "world/world.h"
 
-inline Cell &cell_of(const Object &object) { return cell_at(object.position.point().half_cell()); }
-
 /** Become the first in the list of a cell. */
 inline void enter_cell(Object &object, HalfCell place) {
   Cell &cell = cell_at(place);

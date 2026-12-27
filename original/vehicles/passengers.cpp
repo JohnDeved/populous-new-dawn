@@ -257,7 +257,7 @@ static i32 height_of_jump(i32 turns_left) {
 static void face(Object &person, u16 angle) {
   if (person.has(Flag2::turns_to_angle)) person.turn_to.x = angle;
   person.heading = angle;
-  person.angle = person.has(Flag2::walks_backwards) ? (angle + 1024) & 2047 : angle;
+  person.angle = angle_when_moving(person, angle);
 }
 
 /** One turn of the jump toward a seat: a part of the way that is left, and of the turn to the front. */

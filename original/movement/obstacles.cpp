@@ -39,7 +39,7 @@ GAME_FUNCTION u8 building_blocks_person(const Object *person, const Cell *cell) 
   if (person->has(Flag4::follows_target_inside)) {
     const Object *const target = find_living(part.target);
     if (!target) return true;
-    const ObjectId building_of_target = cell_at(target->position.point().half_cell()).building_id();
+    const ObjectId building_of_target = cell_of(*target).building_id();
     return building_of_target == ObjectId::none || building_of_target != id;
   }
   return false;

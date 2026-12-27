@@ -55,7 +55,7 @@ GAME_FUNCTION u8 vehicle_can_land(const Object *vehicle, const MapPoint *point) 
 // 00465650
 GAME_FUNCTION u8 vehicle_boardable(const Object *vehicle) {
   if (vehicle->as_vehicle.has(NavigationFlag::breaks)) return false;
-  const Cell &cell = cell_at(vehicle->position.point().half_cell());
+  const Cell &cell = cell_of(*vehicle);
   if (cell.has(CellFlag::closed) || cell.has(CellFlag::unknown_100000)) return false;
   const bool is_near_ground = type_of_vehicle(*vehicle).flies() ? is_ground(cell) && !cell.has(CellFlag::building)
                                                                 : terrain_of(cell).is(Terrain::coast);
@@ -64,7 +64,7 @@ GAME_FUNCTION u8 vehicle_boardable(const Object *vehicle) {
 
 // 00465750
 GAME_FUNCTION u8 balloon_can_board(const Object *balloon) {
-  const Cell &cell = cell_at(balloon->position.point().half_cell());
+  const Cell &cell = cell_of(*balloon);
   return !balloon->as_vehicle.has(NavigationFlag::breaks) && is_ground(cell) && is_open(cell) &&
          !cell.has(CellFlag::scenery);
 }

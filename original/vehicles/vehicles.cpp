@@ -98,7 +98,7 @@ static void begin_voyage(Object &boat) {
   part.clear(NavigationFlag::in_landing_cell);
   part.avoid_turn = 0;
   // At rest it lies along the shore, and it leaves backwards. A new one does not
-  boat.heading = part.has(NavigationFlag::is_new) ? boat.angle : (boat.angle + 1024) & 2047;
+  boat.heading = part.has(NavigationFlag::is_new) ? boat.angle : opposite_angle(boat.angle);
   part.clear(NavigationFlag::is_new);
   raise_vehicle_to_ground(&boat.position);
   refresh_passenger_poses(&boat);
@@ -389,8 +389,7 @@ GAME_FUNCTION void step_grounded_boat(Object *boat) {
   boat->clear(RenderFlag::stays_level);
   if (boat->has(Flag2::ground_changed))
     boat->position.height = larger(boat->position.height, calc_point_height(boat->position.x, boat->position.y));
-  if (!terrain_of(cell_at(boat->position.point().half_cell())).is(Terrain::land))
-    return enter_state(*boat, type_of_vehicle(*boat).rest_state);
+  if (!terrain_of(cell_of(*boat)).is(Terrain::land)) return enter_state(*boat, type_of_vehicle(*boat).rest_state);
   // It tips over until it lies on its side
   u16 &roll = boat->as_vehicle.roll;
   if (roll > 0 && roll < 512) roll += 8;
@@ -436,8 +435,7 @@ GAME_FUNCTION void age_vehicle(Object *vehicle) {
       !vehicle_boardable(vehicle))
     enter_state(*vehicle, VehicleState::stranded);
   if ((vehicle->counter % 16 == 0 || was_disturbed(*vehicle)) && !type.flies() &&
-      vehicle->vehicle_state != VehicleState::grounded &&
-      terrain_of(cell_at(vehicle->position.point().half_cell())).is(Terrain::land))
+      vehicle->vehicle_state != VehicleState::grounded && terrain_of(cell_of(*vehicle)).is(Terrain::land))
     enter_state(*vehicle, VehicleState::grounded);
 }
 

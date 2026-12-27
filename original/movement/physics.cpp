@@ -69,9 +69,7 @@ static void shoot_on_landing(Object &person) {
   person.clear(Flag3::shoots_on_landing);
   const Object *const target = find_living(person.as_person.target);
   if (!target || !firewarrior_can_shoot(&person, target, true) || !firewarrior_loaded(&person)) return;
-  if (person.has(Flag2::state_is_locked)) return;
-  person.as_person.previous_state = person.state;
-  enter_state(person, PersonState::shoots);
+  change_state(person, PersonState::shoots);
 }
 
 // 004e9160
@@ -90,10 +88,7 @@ GAME_FUNCTION void settle_person(Object *object, const Position *place) {
 
   stop_steering(*object);
   object->motion_mode = 0;
-  if (object->has(Flag2::state_is_locked)) return;
-  object->as_person.previous_state = object->state;
-  const bool fights_to_the_end = game_state.has(GameFlag::final_battle) && object->person_model == PersonModel::shaman;
-  enter_state(*object, fights_to_the_end ? PersonState::final_battle : type_of_person(*object).default_state);
+  change_state(*object, state_after_interruption(*object));
 }
 
 static u16 wanted_heading(const Object &object, const Position &place) {
@@ -172,8 +167,7 @@ static void step_on_foot(Object &object, Position &place) {
     still_turns = turn_to_goal(object, place);
     if (!still_turns) object.clear(Flag2::turns_now);
   }
-  if (!object.has(Flag2::keeps_angle))
-    object.angle = object.has(Flag2::walks_backwards) ? opposite_angle(object.heading) : object.heading;
+  if (!object.has(Flag2::keeps_angle)) object.angle = angle_when_moving(object, object.heading);
 
   if (calc_point_height(place.x, place.y) < place.height) return drop(object, place);
   if (object.has(Flag4::above_ground)) create_object(Kind::effect, u8(EffectModel::dust), u8(object.tribe), &place);
@@ -237,7 +231,7 @@ static void slide_downhill(Object &object, Position &place) {
   limit_walk_velocity(&object, &object.push_x);
   add_push(object, place);
   object.heading = direction_to(object.position.point(), place.point());
-  object.angle = object.has(Flag2::walks_backwards) ? opposite_angle(object.heading) : object.heading;
+  object.angle = angle_when_moving(object, object.heading);
 }
 
 static void step_airborne(Object &object, Position &place) {
@@ -250,7 +244,7 @@ static void step_airborne(Object &object, Position &place) {
 /** Only buildings with a platform hold somebody above the ground. */
 static void check_support(Object &object) {
   if (object.support_height == 0) return;
-  const Cell &cell = cell_at(object.position.point().half_cell());
+  const Cell &cell = cell_of(object);
   if (!cell.has(CellFlag::building) || type_of_building(*find(cell.building_id())).platform_height == 0)
     object.support_height = 0;
 }
