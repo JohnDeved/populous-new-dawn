@@ -67,7 +67,7 @@ POINTED = ('target_cell', 4), ('pointer_cell_x', 0x2E), ('preview_cell', 4), ('r
 # The drawing also takes random numbers of this kind
 FROM_OURS = [(address(name), address(name) + length) for name, length in (('cosmetic_random', 4), *POINTED)]
 # The original sets some of these when it draws a new mission for the first time
-FIRST_PICTURE = 'spell_shots_moved', 'globe_tex_struct', 'landscape_texture_minimap', '899f8b (pal0_mem_2_size'
+FIRST_PICTURE = 'spell_shots_moved', 'globe_tex_struct', 'landscape_texture_minimap', 'pal0_mem_2_size'
 # These too, and they change later: textures of models, which judge/input.py compares, and names of files
 CHANGED_BY_PICTURES = ('bl320_sprite_bank_1', 1024), ('bl320_sprite_bank_2', 1024), ('global_string_buffer', 270)
 # These only draw. Without them the original plays several times as fast
@@ -456,6 +456,13 @@ class Replay(Pair):
     def turn(self): return self.picture.turn
 
 
+def confirm(recording, file):
+    """Write a recording that has the sums of the original."""
+    file.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(recording | dict(confirmed=True), separators=(',', ':'), ensure_ascii=False)
+    file.write_bytes(gzip.compress(text.encode(), mtime=0))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('game', type=Path)
@@ -490,9 +497,7 @@ def main():
     print(f'{options.file.name}, mission {recording["mission"]}: {result}')
     print(*(f'  {line}' for line in found[:20]), sep='\n', end='\n' if found else '')
     if options.confirm and not found and last == recording['ticks']:
-        options.confirm.mkdir(parents=True, exist_ok=True)
-        text = json.dumps(recording | dict(sums=theirs, confirmed=True), separators=(',', ':'), ensure_ascii=False)
-        (options.confirm / options.file.name).write_bytes(gzip.compress(text.encode(), mtime=0))
+        confirm(recording | dict(sums=theirs), options.confirm / options.file.name)
     sys.exit(bool(found))
 
 
