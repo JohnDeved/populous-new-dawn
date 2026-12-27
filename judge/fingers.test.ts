@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isBuilt, isPacked } from '../game/built.ts'
+import { BUILDING_IN_HAND, SELECTED, SPELL_IN_HAND } from '../game/situation.ts'
 import type { Interface, Moment, Picture } from '../app/parts.ts'
 import { CameraMan } from '../app/controls/camera.ts'
 import { createControls } from '../app/controls/controls.ts'
@@ -12,7 +13,7 @@ import { begin } from './first.ts'
 const [PERSON, BRAVE, SHAMAN] = [1, 2, 7]
 /** Buttons of the control panel. */
 const [HUT, BUILDINGS, SPELLS, BLAST] = [2, 39, 38, 14]
-const [NOTHING, HUT_IN_HAND, SELECTED, SPELL_IN_HAND] = [0, 7, 12, 13]
+const NOTHING = 0
 /** Bit of `session_flags`: the building in hand cannot stand there. */
 const BLOCKED = 0x200000
 /** Units of the map for one of the screen, and the middle of the world on the screen. */
@@ -222,7 +223,7 @@ test('fingers give the same orders as the mouse', { skip }, async context => {
 
     game.pressButton(BUILDINGS)
     run(40)
-    step('hut in hand', () => game.pressButton(HUT), HUT_IN_HAND)
+    step('hut in hand', () => game.pressButton(HUT), BUILDING_IN_HAND)
     step('hut', () => hand.turnAndPut(freePlace()), NOTHING)
     game.pressButton(SPELLS)
     run(40)
