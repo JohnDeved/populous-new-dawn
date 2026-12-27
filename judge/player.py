@@ -94,7 +94,8 @@ class Player:
         who, house, here = value('object', 'id', person), value('object', 'id', building), cell(person)
         model = value('object', 'model', person)
         if code in (0x2B, 0x43):
-            return house, who
+            # Without a building nobody. A person would be read like one, and memory that nobody has set
+            return house if building is not person else 0, who
         if code in (0x2A, 0x4E, 0x7B):
             return r.randrange(8), who
         if code in (0x40, 0x61, 0x67):

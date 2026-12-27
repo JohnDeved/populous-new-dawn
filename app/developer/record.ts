@@ -15,7 +15,7 @@ import {
 } from './recording.ts'
 
 /** Turns between two checksums. */
-const SUM_EVERY = 24
+export const SUM_EVERY = 24
 const CAMPAIGN_SIZE = 5016
 
 /**

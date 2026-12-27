@@ -22,10 +22,10 @@ export function complainer(write: (...words: unknown[]) => void = console.error)
  * mission and no screen, so an error at their begin is passed on.
  */
 export function careful(part: Part, name: string, complain: Complain, needed = false): Part {
-  const guard = <Given extends unknown[]>(step: (...given: Given) => void | Promise<void>) => {
-    return (...given: Given) => {
+  const guard = <Given = void>(step: (given: Given) => void) => {
+    return (given: Given) => {
       try {
-        return step(...given)
+        step(given)
       } catch (error) {
         complain(error, name)
       }

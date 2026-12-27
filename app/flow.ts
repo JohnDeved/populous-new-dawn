@@ -68,7 +68,7 @@ export interface Flow {
   boot(): Promise<void>
   /**
    * After a change that has failed, for example without a network: the same once more. After an error
-   * of the rules: the last save.
+   * of the rules: see `rescue`.
    */
   retry(): void
 }
@@ -84,9 +84,9 @@ interface Needs {
   /** Before the parts take a mission over. */
   prepare?(): void
   /** Says why nothing goes on, and what a key does then. Nothing: all is well again. */
-  fail(error?: unknown, key?: 'tries again' | 'brings back the last save'): void
-  /** What a key does after an error of the rules: something that is whole takes the place. */
-  rescue(): void
+  fail(error?: unknown, key?: 'tries again'): void
+  /** Says that the rules have broken. The answer is what a key does: something whole takes the place. */
+  rescue(error: unknown): () => void
 }
 
 /** After the start of the program: the row of `GONE` cannot be chosen. */
@@ -223,7 +223,8 @@ export function createFlow(needs: Needs): Flow {
     busy = busy.catch(error => {
       if (own !== changes) return
       failed = () => void change(setUp)
-      halt(error, 'tries again')
+      ready = loads = false
+      fail(error, 'tries again')
     })
     return busy
   }
@@ -282,14 +283,10 @@ export function createFlow(needs: Needs): Flow {
       ? change(() => game.restart())
       : busy
 
-  function halt(...[error, key]: Parameters<Needs['fail']>) {
-    ready = loads = false
-    fail(error, key)
-  }
   /** An error of the rules: what stands in memory may be broken, so it does not go on. */
   function stop(error: unknown) {
-    failed = rescue
-    halt(error, 'brings back the last save')
+    ready = loads = false
+    failed = rescue(error)
   }
 
   function tick(due: Tick) {

@@ -2,6 +2,7 @@
  * Plays recorded games with the rules in WebAssembly, and compares the state with what was recorded.
  *
  *     node judge/replay.ts [FILE ...]      without files: all of judge/recordings/
+ *     node judge/replay.ts --wins [FILE ...]   check the clock and time the first victory
  *
  * The page writes such files with `?record` in its address, judge/games.ts makes some without a page.
  * The sums in a file say between which turns the state goes another way. judge/replay.py says what
@@ -10,6 +11,7 @@
 import { readdirSync, readFileSync, writeSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { gunzipSync } from 'node:zlib'
+import { SUM_EVERY } from '../app/developer/record.ts'
 import {
   checksum,
   leaveLandOut,
@@ -19,9 +21,12 @@ import {
 } from '../app/developer/recording.ts'
 import { createFiles } from '../app/files/files.ts'
 import { readPack, readProgram } from '../game/built.ts'
+import { Clock, SHOW_TURN, TURN } from '../game/clock.ts'
 import { Game } from '../game/game.ts'
+import { LOST, WON } from '../game/situation.ts'
 
 const FOLDER = new URL('recordings/', import.meta.url)
+const BLAST = 2
 const program = readProgram()
 const files = createFiles(async name => new Response(readPack(name)))
 
@@ -54,18 +59,104 @@ export async function begin(
   return game
 }
 
-/** Returns the turns between which the first difference came, or nothing. */
-async function replay(recording: Recording) {
+/**
+ * Mana lost when the rules split it between training and spells, including rounding.
+ * A finished charge moves mana from progress to stock. Count both sides of that move.
+ */
+function watchMana(game: Game, unused: (amount: number) => void) {
+  const { rules } = game
+  const blue = game.tribe(0)
+  const costs = game.list('spell_table', 'spell_type').map(spell => spell.cost)
+  const balance = () =>
+    blue.mana_pending +
+    blue.mana_available +
+    blue.spell_progress_total +
+    rules.call('stored_training_mana', blue.address) +
+    costs.reduce((total, cost, i) => total + cost * rules.call('get_spell_stock', 0, i), 0)
+  let before = 0
+  return game.hooks.add('distribute_mana', {
+    before({ tribe }) {
+      if (tribe.address === blue.address) before = balance()
+    },
+    after({ tribe }) {
+      if (tribe.address === blue.address) unused(Math.max(0, before - balance()))
+    },
+  })
+}
+
+/** Count the first tick with the flag. The recording runs on to show the celebration. */
+export async function replay(recording: Recording, requireWin = false) {
   const game = await begin(recording)
   const playback = new Playback(game, recording)
+  let won: number | undefined
+  let blastFull = 0
+  let unusedMana = 0
+  const stop =
+    requireWin &&
+    watchMana(game, amount => {
+      if (won === undefined) unusedMana += amount
+    })
+  const result = (difference?: string) => {
+    if (stop) stop()
+    return { game, won, blastFull, unusedMana, difference }
+  }
+  const { sums, turns, moments } = recording
+  if (sums[0]?.[0] !== 0) return result('missing first checksum')
+  if (requireWin) {
+    // Recorder can stop mid-tick on a level change. Only a timed win needs the final sum.
+    if (sums.at(-1)?.[0] !== recording.ticks) return result('missing last checksum')
+    let last = -1
+    for (const { tick } of moments) {
+      if (!Number.isSafeInteger(tick) || tick <= last || tick >= recording.ticks)
+        return result(`bad input tick ${tick}`)
+      last = tick
+    }
+  }
+
+  // Watch follows the clock of the page, whereas Playback follows the recorded turn lengths.
+  const clock = new Clock()
+  const length = () => game.tickLength
+  clock.advance(0, length).next()
+  const cap = requireWin ? game.rules.call('spell_stock_cap', BLAST) : 0
+  let measured = 0
+  let time = 0
+  let previous = 0
+  let next = 0
   let agreed = 0
-  for (const [ticks, sum] of recording.sums) {
-    while (playback.ticks < ticks) playback.step()
+  let lastCheck = -1
+  for (const [ticks, sum] of sums) {
+    if (!Number.isSafeInteger(ticks) || ticks <= lastCheck || ticks > recording.ticks)
+      return result(`bad checksum tick ${ticks}`)
+    lastCheck = ticks
+    while (playback.ticks < ticks) {
+      if (requireWin) {
+        time += length()
+        for (const due of clock.advance(time, length)) {
+          if (due === SHOW_TURN || !due.turn) continue
+          const tick = playback.ticks + 1
+          if (turns[next++] !== tick - previous) return result(`wrong turn timing at tick ${tick}`)
+          if (next % SUM_EVERY === 0 && tick !== ticks)
+            return result(`missing checksum at tick ${tick}`)
+          previous = tick
+        }
+      }
+      playback.step()
+      // Other spells and training may still spend mana while Blast is full.
+      if (requireWin && won === undefined && game.state.turn !== measured) {
+        measured = game.state.turn
+        if (game.rules.call('get_spell_stock', 0, BLAST) >= cap) blastFull++
+      }
+      if (game.globals.session_flags & WON) won ??= game.state.turn
+      if (requireWin && game.globals.session_flags & LOST) return result('lost the mission')
+    }
     const { turn } = game.state
-    if (checksum(game) !== sum) return { game, difference: `turns ${agreed} to ${turn} differ` }
+    if (checksum(game) !== sum) return result(`turns ${agreed} to ${turn} differ`)
     agreed = turn
   }
-  return { game }
+  if (requireWin && next !== turns.length) return result('extra turns')
+  if (requireWin && (won === undefined || !(game.globals.session_flags & WON)))
+    return result('no victory')
+  return result()
 }
 
 const answer = (content: Uint8Array) => {
@@ -106,28 +197,36 @@ async function besideTheOriginal(file: string) {
   }
 }
 
-async function main(names: string[]) {
+async function main(names: string[], wins = false) {
   const wanted = names.length
     ? names
     : readdirSync(FOLDER)
-        .filter(name => name.endsWith('.gz'))
+        .filter(name => (wins ? /^speedrun-\d+\.gz$/.test(name) : name.endsWith('.gz')))
         .toSorted()
         .map(name => new URL(name, FOLDER))
+  if (!wanted.length) throw new Error('No recordings found')
   for (const name of wanted) {
     const before = performance.now()
     const recording = readRecording(name)
-    const { game, difference } = await replay(recording)
+    const { game, difference, won, blastFull, unusedMana } = await replay(recording, wins)
     if (difference) process.exitCode = 1
     const people = Array.from({ length: game.state.tribe_count }, (_, i) => game.tribe(i))
     console.log(
       `${difference ? 'BAD ' : '    '}${String(name).replace(/.*\//, '')}: mission ${recording.mission}, ` +
         `${recording.ticks} ticks, ${game.state.turn} turns, people ${people.map(tribe => tribe.people_count).join(' ')}, ` +
-        `${((performance.now() - before) / 1000).toFixed(1)} s: ${difference ?? 'the same'}`
+        `${((performance.now() - before) / 1000).toFixed(1)} s: ${difference ?? 'the same'}` +
+        (wins && !difference && won !== undefined
+          ? `, ${recording.start}, seed ${recording.random}, ${recording.sums.length} checks, ` +
+            `Blast full for ${blastFull} turns, ${unusedMana} unused mana, ` +
+            `won on turn ${won} (${((won * TURN) / 1000).toFixed(3)} s)`
+          : '')
     )
   }
 }
 
 if (import.meta.main) {
   const [first, ...rest] = process.argv.slice(2)
-  await (first === '--memory' ? besideTheOriginal(rest[0]!) : main(process.argv.slice(2)))
+  if (first === '--memory') await besideTheOriginal(rest[0]!)
+  else if (first === '--wins') await main(rest, true)
+  else await main(process.argv.slice(2))
 }

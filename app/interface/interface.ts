@@ -27,7 +27,7 @@ import { stepFade, underGameMenu } from './game-menu/game-menu.ts'
 import type { Box, Item } from './items.ts'
 import { allLayouts, belongsTo, fromBackToFront, groupOf } from './layouts.ts'
 import { menuUnder, prepareWalls } from './menus/menus.ts'
-import { isButton, typedAt } from './menus/rows.ts'
+import { isButton, scrollList, typedAt } from './menus/rows.ts'
 import { isOnButton, placeButtons } from './messages/box.ts'
 import { nameAt, placeInRules } from './messages/messages.ts'
 import { runTooltip } from './messages/tooltip.ts'
@@ -400,8 +400,10 @@ export function createInterface(
       return inPanel(screens.large, at.x, at.y, beyond)
     },
     near: (x, y, room) => (screen ? nearestPlace(x, y, room, takesClickAt) : undefined),
-    wheel(by) {
-      if (!screen || !isBookOpen(game)) return false
+    wheel(by, notches) {
+      if (!screen) return false
+      if (page?.startsWith('menu')) return scrollList(game, notches)
+      if (!isBookOpen(game)) return false
       const { panel, scale } = screens.page
       scrollBook(game, panel, (by * screen.scale) / scale)
       return true

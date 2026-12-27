@@ -3,7 +3,7 @@ import { type Content, same, type Store } from '../app/saves/store.ts'
 
 export class Storage {
   readonly kept: Map<number, Content>
-  /** The tabs that are open, and the numbers they hold. */
+  /** The tabs that are open, and the places they hold. */
   private readonly tabs = new Map<Store, Set<number>>()
 
   constructor(kept = new Map<number, Content>()) {
@@ -24,11 +24,12 @@ export class Storage {
         for (const tab of tabs.keys()) if (tab !== store) tab.changed?.()
         return true
       },
-      async hold(number) {
-        if (locks && [...tabs.values()].some(held => held.has(number))) return false
-        own.add(number)
+      async hold(slot) {
+        if (locks && [...tabs.values()].some(held => held.has(slot))) return false
+        own.add(slot)
         return true
       },
+      release: async slot => void own.delete(slot),
     }
     tabs.set(store, own)
     return store
