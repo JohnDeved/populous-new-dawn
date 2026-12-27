@@ -9,6 +9,7 @@ import type { Ground } from './ground.ts'
 import { FAR, GHOST, SCALED, sizeByCamera, snapped } from './sprites.ts'
 import type { Stage } from './stage.ts'
 import { bucketOf, REACH, STEP, type View } from './view.ts'
+import { SPELL_IN_HAND } from '../../game/situation.ts'
 
 /** Depth of a shadow and of everything else here becomes a bucket with these. */
 const [SHADOW_BIAS, BIAS] = [-192, -300]
@@ -35,8 +36,8 @@ const [LAVA, ALL_SEA] = [128, 2]
 /** Lights of the ring, the angle between them, and how far they turn in a tick. */
 const [LIGHTS, APART, TURN] = [85, 24, 8]
 const [LIGHT, LIGHT_PICTURES] = [1466, 12]
-/** `pointer_tool` with a spell in hand, and the bit of a spell without a ring. */
-const [SPELL_IN_HAND, NO_RING] = [13, 0x80]
+/** Bit of a spell without a ring. */
+const NO_RING = 0x80
 /** The ring is queued after all cells, so land in the same bucket covers it. */
 const AFTER_ALL = (2 * REACH + 2) * (2 * REACH + 1) - 1
 

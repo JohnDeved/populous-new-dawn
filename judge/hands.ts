@@ -51,7 +51,7 @@ export function createHands(game: Game, kind: 'new' | 'original') {
     game,
     { pick: () => point } as unknown as Picture,
     // Everything is where the original has it, and the right button never turns the view
-    { at: () => 'all' } as unknown as Interface,
+    { at: () => 'all', inPanel: () => undefined, under: () => ({}) } as unknown as Interface,
     // The rules move the camera
     { mission: () => {}, move: () => {} } as unknown as CameraMan
   )

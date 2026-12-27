@@ -127,6 +127,24 @@ export class Hands {
     this.angle += turn
   }
 
+  /**
+   * One picture in which fingers hold the land: it moves by exactly this, in units of the map. What
+   * glides on afterwards is the same as after a drag.
+   */
+  pull(dt: number, heading: number, x: number, y: number, turn: number): void {
+    if (dt <= 0) return
+    const along = (heading * Math.PI) / 1024
+    const [sin, cos] = [Math.sin(along), Math.cos(along)]
+    const { keep } = this
+    const share = 1 / (1 + keep)
+    this.forward.drag(dt, (x * sin + y * cos) * share, keep)
+    this.left.drag(dt, (y * sin - x * cos) * share, keep)
+    this.turn.drag(dt, turn * share, keep)
+    this.x += x
+    this.y += y
+    this.angle += turn
+  }
+
   /** End every glide and forget what the rules have not got yet. */
   stop(): void {
     this.x = this.y = this.angle = 0

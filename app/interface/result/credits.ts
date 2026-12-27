@@ -1,5 +1,6 @@
 /** The credits: headings and names that move up over a dark screen, and begin again at the end. */
-import { CREDITS, type Game } from '../../../game/game.ts'
+import type { Game } from '../../../game/game.ts'
+import { CREDITS } from '../../../game/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { HEIGHT, WIDTH } from '../../screen.ts'
 import { lineHeight, MENU, PLAIN, widthOf, wrap } from '../fonts.ts'

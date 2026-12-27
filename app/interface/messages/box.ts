@@ -1,16 +1,15 @@
 /** The message box: as large as its text needs. It grows out of the tab that it belongs to. */
 import type { Game } from '../../../game/game.ts'
-import { MOUSE, NO_PANEL } from '../../../game/input.ts'
+import { MOUSE } from '../../../game/input.ts'
+import { BOX_CLOSES, BOX_OPEN, BOX_OPENS, NO_PANEL } from '../../../game/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
-import { HEIGHT, PANEL, WIDTH } from '../../screen.ts'
+import { enlarged, HEIGHT, PANEL, WIDTH } from '../../screen.ts'
 import { lineHeight, PLAIN, widthOf, wrap } from '../fonts.ts'
 import { type Box, centredText, frame, glass, isIn, type Item, text, TILE } from '../items.ts'
 import { kept } from '../kept.ts'
 import { BUTTON, frameRow } from '../looks.ts'
 import { messageAt, tabBox } from './tabs.ts'
 
-/** `message_box_state` */
-export const [OPEN, OPENS, CLOSES] = [2, 3, 4]
 /** What each button does, a byte for each of three. */
 const DOES = 0x89bbef
 /** Texts for that: OK, Save, Exit and Delete. */
@@ -24,13 +23,13 @@ const TOP = HEIGHT >> 5
 
 const cut = Math.trunc
 
-/** The box on a screen of 640 x 480 (004afb00). */
-export function layOut(game: Game, panel: number) {
+/** The box on a screen of 640 x 480 (004afb00). `beside`: beside a control panel. */
+export function layOut(game: Game, beside: boolean) {
   const { message_box_text: number, message_box_buttons: count } = game.globals
   let labels = ''
   for (let i = 0; i < count; i++)
     labels += `${i ? '\n' : ''}${game.text(LABELS[game.rules.bytes[DOES + i]!]!)}`
-  return laidOut(panel, game.text(number), count ? labels : undefined)
+  return laidOut(beside ? PANEL : 0, game.text(number), count ? labels : undefined)
 }
 
 /** `names`: the labels of the buttons, a line for each. */
@@ -72,21 +71,37 @@ const page = kept((box: ReturnType<typeof layOut>, right: number): Item[] => [
 ])
 
 /** How far the box stands to the right of its place at 640 x 480: it is in the middle of the view. */
-export const aside = ({ width }: Screen): number => cut((Math.floor(width) - WIDTH) / 2)
+export const aside = ({ width, panel }: Screen): number =>
+  cut((Math.floor(width) - WIDTH + (panel && Math.ceil(panel) - PANEL)) / 2)
+
+/** The screen for the box: as large as the rest of the interface, if the view has the room. */
+export function screenOfBox(game: Game, screen: Screen): Screen {
+  const { zoom, width, height, panel } = screen
+  if (zoom === 1 || !game.globals.message_box_state) return enlarged(screen)
+  const { columns, rows } = layOut(game, panel > 0)
+  const room = Math.min((width - panel) / (columns * TILE), height / (rows * TILE + TOP))
+  return enlarged(screen, Math.max(1, Math.min(zoom, room)))
+}
 
 /** Whether the open box is at a place in units. */
 export function isInBox(game: Game, screen: Screen, x: number, y: number): boolean {
-  if (game.globals.message_box_state !== OPEN) return false
-  const box = layOut(game, screen.panel)
+  if (game.globals.message_box_state !== BOX_OPEN) return false
+  const box = layOut(game, screen.panel > 0)
   const size = { width: box.columns * TILE, height: box.rows * TILE }
   return isIn({ x: box.x + aside(screen), y: box.y, ...size }, x, y)
+}
+
+/** Whether a place in units is on a button of the open box. */
+export function isOnButton(game: Game, screen: Screen, x: number, y: number): boolean {
+  const right = x - aside(screen)
+  return layOut(game, screen.panel > 0).buttons.some(button => isIn(button, right, y))
 }
 
 /** Tell the rules where the buttons are, for clicks. They think of a screen of 640 x 480. */
 export function placeButtons(game: Game): void {
   const { rules, globals } = game
   const places = rules.address('message_box_places')
-  layOut(game, globals.session_flags & NO_PANEL ? 0 : PANEL).buttons.forEach((button, i) => {
+  layOut(game, !(globals.session_flags & NO_PANEL)).buttons.forEach((button, i) => {
     const { x, y, width, height } = button
     ;[x, y, x + width, y + height].forEach((edge, j) =>
       rules.data.setInt32(places + 16 * i + 4 * j, edge, true)
@@ -96,10 +111,10 @@ export function placeButtons(game: Game): void {
 
 export const messageBox: Layout = (game, screen) => {
   const { message_box_state: state } = game.globals
-  if (state === OPENS || state === CLOSES) return growing(game, screen)
-  if (state !== OPEN) return []
+  if (state === BOX_OPENS || state === BOX_CLOSES) return growing(game, screen)
+  if (state !== BOX_OPEN) return []
   const right = aside(screen)
-  const box = layOut(game, screen.panel)
+  const box = layOut(game, screen.panel > 0)
   const items = [...page(box, right)]
   const line = lineHeight(PLAIN)
   box.buttons.forEach((button, i) => {
@@ -126,7 +141,7 @@ function growing(game: Game, screen: Screen): Item[] {
   const { message_box_step: step, message_box_tab: number } = globals
   const steps = rules.bytes[STEPS]!
   const tab = tabBox(screen, messageAt(game, number))
-  const { x, y, columns, rows } = layOut(game, screen.panel)
+  const { x, y, columns, rows } = layOut(game, screen.panel > 0)
   const way = (from: number, to: number) => from + cut((to - from) / steps) * step
   const size = (from: number, tiles: number) =>
     way(from, tiles * TILE) - (step === steps ? SMALLER : 0)

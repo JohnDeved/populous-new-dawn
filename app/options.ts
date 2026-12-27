@@ -10,7 +10,7 @@ import type { EventName } from '../game/events.ts'
 import { GAME_OPTIONS } from '../game/input.ts'
 import type { Globals, Records } from '../game/names.ts'
 import type { Controls, Part, Picture } from './parts.ts'
-import { HEIGHT, WIDTH } from './screen.ts'
+import { fillScreen, HEIGHT, WIDTH } from './screen.ts'
 
 /** Where the browser keeps them. */
 const PLACE = 'options'
@@ -85,13 +85,6 @@ function read(): Saved {
 const here = () => ({ width: innerWidth, height: innerHeight, ratio: devicePixelRatio })
 
 const isFull = () => Boolean(document.fullscreenElement)
-async function setFull(wanted: boolean) {
-  if (!wanted) return document.exitFullscreen()
-  await document.documentElement.requestFullscreen()
-  // Else Esc leaves it and never opens the menu. Only Chromium can
-  const { keyboard } = navigator as { keyboard?: { lock?(keys: string[]): Promise<void> } }
-  await keyboard?.lock?.(['Escape'])
-}
 
 export function createOptions(
   game: Game,
@@ -184,7 +177,8 @@ export function createOptions(
   onRow('show_sky_detail_row', item => (item.value = Number(isFull())))
   onRow('take_sky_detail_row', item => {
     // Where a page may not have the full screen the row goes back
-    setFull(item.value !== 0).catch(() => {})
+    if (item.value) void fillScreen()
+    else document.exitFullscreen().catch(() => {})
   })
 
   game.hooks.add('set_up_menus', {

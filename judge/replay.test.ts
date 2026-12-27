@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
 import { isBuilt, isPacked } from '../game/built.ts'
+import { BOX_OPEN } from '../game/situation.ts'
 import { CameraMan } from '../app/controls/camera.ts'
 import { Recorder } from '../app/developer/record.ts'
 import { checksum, pack, Playback, type Recording } from '../app/developer/recording.ts'
@@ -12,9 +13,6 @@ const KEEP_PLACE = 0x20
 
 /** Bit of `level_flags`: people do not stay selected after an order. */
 const LETS_GO = 0x100000
-
-/** `message_box_state` of an open box. */
-const BOX_OPEN = 2
 
 const skip = !isBuilt() || !isPacked()
 

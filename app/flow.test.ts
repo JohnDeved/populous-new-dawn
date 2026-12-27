@@ -3,13 +3,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isBuilt, isPacked, readPack, readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
+import { MENUS, PLAYING } from '../game/situation.ts'
 import { createFiles } from './files/files.ts'
 import { createFlow } from './flow.ts'
 import type { Controls, Part } from './parts.ts'
 
 const skip = !isBuilt() || !isPacked()
 /** `interface_state` */
-const [MISSION, MENUS] = [2, 7]
 const [MAIN, QUIT, TITLE] = [0, 1, 20]
 const [ENTER, DOWN, UP] = [0x1c, 0xd0, 0xc8]
 const TICK = 25
@@ -72,7 +72,7 @@ test('title page, main menu, tutorial and back, again and again', { skip }, asyn
     assert.equal(globals.menu, MAIN)
     // The menu remembers the row
     await press(round ? 0 : DOWN, ENTER, 0, 0, 0)
-    assert.equal(globals.interface_state, MISSION)
+    assert.equal(globals.interface_state, PLAYING)
     assert.equal(globals.level_number, 79)
     game.rules.call('open_pause_menu')
     game.rules.call('quit_game')
@@ -81,7 +81,7 @@ test('title page, main menu, tutorial and back, again and again', { skip }, asyn
     if (round === 1) memory = game.rules.memory.buffer.byteLength
   }
   assert.equal(game.rules.memory.buffer.byteLength, memory)
-  assert.deepEqual(begun, [MENUS, ...Array.from({ length: 4 }, () => [MISSION, MENUS]).flat()])
+  assert.deepEqual(begun, [MENUS, ...Array.from({ length: 4 }, () => [PLAYING, MENUS]).flat()])
   assert.deepEqual(errors, [])
 })
 
@@ -108,7 +108,7 @@ test('without a network the player can try the same again', { skip }, async () =
   net.works = true
   flow.retry()
   await settled()
-  assert.deepEqual([globals.interface_state, globals.level_number], [MISSION, 79])
+  assert.deepEqual([globals.interface_state, globals.level_number], [PLAYING, 79])
   const before = globals.frame_counter
   // Nothing has failed since
   flow.retry()
@@ -122,7 +122,7 @@ test('only the newest wish is carried out, and nothing moves during a film', { s
   await flow.play(1)
   await settled()
   assert.equal(globals.level_number, 1)
-  assert.deepEqual(begun, [MISSION])
+  assert.deepEqual(begun, [PLAYING])
   await press(0)
   const film = Promise.withResolvers<void>()
   flow.wait(film.promise)

@@ -3,8 +3,9 @@
  * 00427730). What it leaves out or makes anew is kept here too, so that a loaded game goes on
  * exactly like the one that was saved.
  */
-import { type Game, PLAYING, STAR_MAP } from './game.ts'
+import type { Game } from './game.ts'
 import { type Memory, readImage } from './image.ts'
+import { PAUSED, PLAYING, STAR_MAP } from './situation.ts'
 
 /**
  * What the rules change while a mission runs, besides the state and the campaign record: from, to.
@@ -79,8 +80,6 @@ const VERSION = 1
 const RUNNING = 3
 /** Bit of `load_level_flags`. */
 export const TUTORIAL = 0x4000000
-/** Bit of `session_flags` and of `status_flags`: the game is paused. */
-const PAUSED = 2
 /** Bit of `session_flags`: a question waits for yes or no. */
 const QUESTION = 0x80000000
 /** Bits of the flags in the campaign record: a single mission, saved on the star map. */

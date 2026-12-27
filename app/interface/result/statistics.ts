@@ -1,5 +1,6 @@
 /** The page with the numbers of a mission: key I (S with the original keys) while it runs, Space when it is decided. */
 import type { Game } from '../../../game/game.ts'
+import { inMission, LOST, PAUSED, STATISTICS_OPEN, WON } from '../../../game/situation.ts'
 import type { Layout } from '../../parts.ts'
 import { PLAIN, widthOf } from '../fonts.ts'
 import {
@@ -20,12 +21,6 @@ import { blink, EVERY_FOUR, EVERY_SIX } from '../messages/lines.ts'
 import { rowOf } from '../panel/parts.ts'
 import { pictureOf } from '../pictures.ts'
 
-/** `interface_state` */
-const IN_MISSION = 2
-/** Bit of `level_flags_1` */
-const OPEN = 0x20
-/** Bits of `session_flags` */
-const [PAUSED, WON, LOST] = [2, 0x2000000, 0x4000000]
 /** Bit of `load_level_flags`: the clock already shows the time that has gone. */
 const CLOCK_STOPPED = 0x200
 
@@ -108,8 +103,8 @@ function found(game: Game, statistic: (number: number) => number): number[] {
 export const statistics: Layout = (game, screen) => {
   const { globals, state, rules } = game
   const { level_flags_1, load_level_flags, session_flags, player_tribe } = globals
-  if (globals.interface_state !== IN_MISSION) return []
-  if (!(level_flags_1 & OPEN) || load_level_flags & CLOCK_STOPPED) return []
+  if (!inMission(game)) return []
+  if (!(level_flags_1 & STATISTICS_OPEN) || load_level_flags & CLOCK_STOPPED) return []
   const decided = session_flags & (WON | LOST)
   const rows = rowsOf(game)
   const statistic = (number: number) =>
@@ -129,7 +124,7 @@ export const statistics: Layout = (game, screen) => {
   const box: Box = { x: 0, y: 0, width: columns * TILE, height: lines * TILE }
   const view = Math.floor(screen.width) - screen.panel
   box.x = screen.panel + Math.trunc((view - box.width) / 2)
-  box.y = Math.trunc((Math.floor(screen.height) - box.height) / 2)
+  box.y = Math.trunc((Math.floor(screen.height) - box.height) / 2) - screen.above
   const items: Item[] = glass(box.x, box.y, columns, lines)
 
   const write = (words: string, x: number, y: number) => items.push(text(PLAIN, words, x, y))
@@ -181,7 +176,10 @@ export const statistics: Layout = (game, screen) => {
   }
 
   if (decided && blink(game, EVERY_FOUR)) {
-    const [below, end] = [box.y + box.height + (LINE >> 2), Math.floor(screen.height)]
+    const [below, end] = [
+      box.y + box.height + (LINE >> 2),
+      Math.floor(screen.height) - screen.above,
+    ]
     items.push(
       centredText(PLAIN, game.text(PRESS_SPACE), box, below > end ? end - LINE - 2 : below)
     )
