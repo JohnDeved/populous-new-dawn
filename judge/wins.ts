@@ -10,6 +10,7 @@ import { apart, type Place } from './eye.ts'
 import { winThree } from './mission3.ts'
 import { winFour } from './mission4.ts'
 import { winFive } from './mission5.ts'
+import { winSix } from './mission6.ts'
 import { cell, near, type Quick, runRoute, type Someone, type Thing } from './quick.ts'
 import { winOne } from './speedrun.ts'
 
@@ -372,6 +373,7 @@ if (import.meta.main) {
     3: winThree,
     4: winFour,
     5: winFive,
+    6: winSix,
   }
   for (const mission of positionals)
     if (!Object.hasOwn(wins, mission)) throw new Error(`No route for mission ${mission}`)
