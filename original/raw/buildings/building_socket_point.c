@@ -30,7 +30,7 @@ int building_socket_point(T_building *building,char socket,T_position *point)
     smoke_socket_offset((int)(short)building->sprite,frame_8.local_8,(int)socket,(short *)&frame_8.local_8);
     point->x = point->x + (short)frame_8.local_8;
     point->y = point->y + frame_8.local_4;
-    iVar5 = iVar5 + PART(frame_8.local_8,2,2);
+    iVar5 = iVar5 + (short)PART(frame_8.local_8,2,2);
   }
   iVar3 = calc_point_height(point->x,point->y);
   point->height = (short)iVar3;
