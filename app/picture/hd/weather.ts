@@ -244,6 +244,12 @@ export class Weather {
   /** Water on the ground, and fresh snow on ground and roofs. */
   readonly wet = uniform(0)
   readonly fresh = uniform(0)
+  /** So many times stronger than its own the wind of any weather is. */
+  strength = 1
+  /** Beside the usual wind. */
+  get wind(): number {
+    return this.now.wind * this.strength
+  }
   /** Seconds of the wind: it runs faster in a storm. */
   blown = 0
   /** How far lines and flakes have fallen, and how strong the present flash is. */
@@ -343,13 +349,13 @@ export class Weather {
     const part = this.lasts ? Math.min(this.since / this.lasts, 1) : 1
     const soft = part * part * (3 - 2 * part)
     for (const name of PARTS) now[name] = from[name] + (to[name] - from[name]) * soft
-    this.blown += seconds * (0.7 + 0.3 * now.wind)
+    this.blown += seconds * (0.7 + 0.3 * this.wind)
     this.lines =
       (this.lines + seconds * (now.dust > now.rain ? DUST : RAIN * (0.85 + 0.35 * now.rain))) %
       ROUND
     const calm = Math.sin(this.blown * 0.7) + Math.sin(this.blown * 1.13 + 2)
-    this.gust = 1 + 0.09 * Math.min(now.wind, 2.5) * calm
-    this.flakes = (this.flakes + seconds * SNOW * (0.8 + 0.5 * now.wind)) % ROUND
+    this.gust = 1 + 0.09 * Math.min(this.wind, 2.5) * calm
+    this.flakes = (this.flakes + seconds * SNOW * (0.8 + 0.5 * this.wind)) % ROUND
     const near = (has: number, wanted: number, up: number, down: number) =>
       wanted > has ? Math.min(has + seconds / up, wanted) : Math.max(has - seconds / down, wanted)
     wet.value = near(wet.value, Math.min(now.rain * 2, 1), WETS, DRIES)

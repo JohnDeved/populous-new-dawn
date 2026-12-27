@@ -175,6 +175,23 @@ export function graphicsSettings(picture: Picture): Setting[] {
     strength('2d-hd blur', 'hdBlur', 'Soft distance'),
     strength('2d-hd glow', 'hdGlow', 'Glow'),
     {
+      name: '2d-hd time',
+      page: PAGE,
+      group: HD,
+      label: 'Day and night',
+      hint: 'A mission begins in its own light, and from there a day takes 10 minutes. Only for the eye.',
+      choices: [
+        [false, 'As in the mission'],
+        [true, 'Running'],
+      ],
+      standard: false,
+      set(runs) {
+        picture.sky.runs = runs
+        if (!runs) picture.sky.hour = undefined
+      },
+      shown: value => value('2d-hd') !== 'off',
+    },
+    {
       name: '2d-hd depth',
       page: PAGE,
       group: HD,

@@ -22,6 +22,12 @@ export interface Hues {
   isClosed: boolean
 }
 
+export const brightness = ({ r, g, b }: Pick<Color, 'r' | 'g' | 'b'>) => 0.3 * r + 0.6 * g + 0.1 * b
+/** A sky is that of a night if the brightest of its colours at the horizon is darker, in linear light. */
+const NIGHT = 0.15
+export const isNight = ({ rows }: Pick<Hues, 'rows'>) =>
+  Math.max(rows[0]!, rows[1]!, rows[2]!) < NIGHT
+
 export async function huesOf(files: Files, colours: Colours): Promise<Hues> {
   const picture = async (name: string) => {
     const file = files.read(`data/d3d/dsky0-${colours.bank}${name}.png`)

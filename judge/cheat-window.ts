@@ -50,16 +50,18 @@ const got = async () => {
   return page.evaluate(() => (Reflect.get(globalThis, 'got') as string[]).splice(0))
 }
 const button = (name: string) => page.locator(WINDOW).getByRole('button', { name, exact: true })
+const row = (label: string) =>
+  page.locator(`${WINDOW} .pop-row`).filter({ hasText: label }).getByRole('button')
 const hour = () => page.evaluate(() => picture.sky.hour)
 
 await button('Dusk').click()
 report((await hour()) === 17.5, 'the hour after Dusk:', await hour())
-await page.locator(`${WINDOW} input`).fill('3')
+await page.locator(`${WINDOW} input`).first().fill('3')
 report((await hour()) === 3, 'the hour after the slider:', await hour())
-await button('Off').nth(1).click()
+await row('Time runs').click()
 await page.waitForTimeout(1500)
 report((await hour())! > 3, 'the hour while the time runs:', await hour())
-await button('Off').first().click()
+await row('As in the mission').click()
 report((await hour()) === undefined, 'no hour as the mission has it')
 const heard = await got()
 report(heard.length === 0, 'the rules hear nothing of that', heard)
@@ -73,7 +75,7 @@ const tap = (code: number, digit: number) => [
 report(await button('All spells').isDisabled(), 'the cheats are grey at first')
 const same = (keys: string[], wanted: string[]) =>
   keys.length === wanted.length && wanted.every((one, i) => keys[i]!.startsWith(one))
-await button('Off').last().click()
+await row('Switched on').click()
 const on = await got()
 report(same(on, tap(0x0f, 0x57)), 'Tab with F11 switches them on', on)
 await button('Free spells').click()

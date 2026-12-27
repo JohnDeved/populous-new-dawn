@@ -19,9 +19,9 @@ const MARKS = [
   ['Night', 22],
 ] as const
 /** How long a day can be, in minutes. */
-const DAYS = [1, 2, 5, 10, 20].map(one => [one, `${one} min`] as const)
-/** The setting for the weather. */
-const WEATHER = '2d-hd weather'
+const DAYS = [1, 2, 5, 10, 20, 40].map(one => [one, `${one} min`] as const)
+/** The settings for the weather, and whether the time runs. */
+const [WEATHER, RUNS] = ['2d-hd weather', '2d-hd time']
 /** The digit of each, see `CHEATS` in app/controls/keys.ts. */
 const [ON_OFF, FREE] = [0, 2]
 const CHEATS = [
@@ -144,7 +144,7 @@ function Look({ picture, settings }: Needs) {
         value={sky.hour ?? USUAL}
         from={0}
         to={24}
-        step={0.25}
+        step={1 / 12}
         show={hour => (isOwn ? '' : clock(hour))}
         onChange={hour => change({ hour })}
       />
@@ -158,13 +158,21 @@ function Look({ picture, settings }: Needs) {
       <Row label="As in the mission">
         <Switch
           value={isOwn}
-          onChange={own => change(own ? { hour: undefined, runs: false } : { hour: USUAL })}
+          onChange={own => {
+            settings.set(RUNS, false)
+            change({ hour: own ? undefined : USUAL })
+          }}
         />
       </Row>
       <Row label="Time runs">
         <Switch
           value={sky.runs}
-          onChange={runs => change({ runs, ...(runs && { hour: sky.hour ?? USUAL }) })}
+          onChange={runs => {
+            // It goes on from the hour that is there, and stops at it
+            const { hour } = sky
+            settings.set(RUNS, runs)
+            change({ hour })
+          }}
         />
       </Row>
       {sky.runs && (
@@ -182,6 +190,16 @@ function Look({ picture, settings }: Needs) {
               </Chosen>
             ))}
           </nav>
+          <Row label="Wind">
+            <Slider
+              value={sky.wind}
+              from={0}
+              to={3}
+              step={0.1}
+              show={wind => `${wind.toFixed(1)} x`}
+              onChange={wind => change({ wind })}
+            />
+          </Row>
         </>
       )}
     </section>

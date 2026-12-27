@@ -260,13 +260,15 @@ export interface Looks {
 /** The weather of 2D-HD: one that comes and goes, always the same one, or none. */
 export type Weathers = 'changing' | 'clear' | 'sun' | 'rain' | 'storm' | 'snow' | 'off'
 
-/** The time of the day in 2D-HD. Anybody may write it, at any time. */
+/** The time of the day and the wind in 2D-HD. Anybody may write it, at any time. */
 export interface Sky {
   /** 0 to 24, or nothing: as the mission has it. */
   hour: number | undefined
   /** The time goes on, and a day takes so many minutes of the game. */
   runs: boolean
   minutes: number
+  /** So many times stronger than its own the wind of any weather is. */
+  wind: number
 }
 
 /** How much the look 2D-HD asks of the card. */

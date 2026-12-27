@@ -21,7 +21,7 @@
     cursor: move;
   }
   > div {
-    width: calc(196 * var(--u));
+    width: calc(214 * var(--u));
     overflow: hidden auto;
     scrollbar-width: none;
     touch-action: pan-y;
@@ -30,6 +30,9 @@
     width: 100%;
     height: var(--row);
     grid-template-columns: 1fr calc(34 * var(--u));
+  }
+  .pop-row .pop-slider {
+    width: calc(120 * var(--u));
   }
   .pop-choice {
     width: calc(90 * var(--u));
@@ -46,6 +49,7 @@
     .pop-button {
       flex: 1 1 auto;
       white-space: nowrap;
+      border-width: calc(3 * var(--u)) calc(4 * var(--u));
     }
     :disabled {
       opacity: 0.5;

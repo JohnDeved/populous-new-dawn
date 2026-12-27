@@ -44,7 +44,7 @@ import {
 } from 'three/webgpu'
 import type { Camera, HdLevel } from '../../parts.ts'
 import { ramp, type View } from '../view.ts'
-import { type Hues, ROWS } from './hues.ts'
+import { brightness, type Hues, isNight, ROWS } from './hues.ts'
 import { compile, covering } from './light.ts'
 import { type Air, PLAIN } from './moods.ts'
 import type { Region } from './region.ts'
@@ -76,8 +76,6 @@ interface Level {
 const [BELOW, BESIDE] = [4, 16]
 /** Radians from the horizon to the top of the original's picture. */
 const HIGH = 0.13
-/** A sky is that of a night if the brightest of its colours at the horizon is darker, in linear light. */
-const NIGHT = 0.15
 /** Octaves farther than in the normal view: between them the sky turns into space. */
 const OUT = [1, 2.3] as const
 /** The air over the edge of the whole world loses a third of its light in so many radians: near and far. */
@@ -238,8 +236,7 @@ export class Heaven {
     beside(ROWS >> 1, air.middle.value)
     beside(ROWS - 1, air.high.value)
     air.haze.value.copy(air.low.value)
-    const { r, g, b } = air.low.value
-    air.night.value = Math.max(r, g, b) < NIGHT ? 1 : 0
+    air.night.value = Number(isNight({ rows }))
     air.closed.value = Number(isClosed)
     air.cover.value.fromArray(isClosed ? CLOSED : PLAIN.cover)
     const [bright, body, dark] = clouds
@@ -378,5 +375,3 @@ const aside = (to: Node<'float'>, from: Node<'float'>): Node<'float'> => {
   const turns = to.sub(from).div(2 * Math.PI)
   return turns.sub(turns.add(0.5).floor()).mul(2 * Math.PI)
 }
-
-const brightness = ({ r, g, b }: Color) => 0.3 * r + 0.6 * g + 0.1 * b

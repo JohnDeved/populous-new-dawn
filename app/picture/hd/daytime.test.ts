@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Color } from 'three/webgpu'
+import { Color, Vector3 } from 'three/webgpu'
 import type { Sky } from '../../parts.ts'
-import { Daytime, huesAt, lightAt, placeAt, USUAL } from './daytime.ts'
+import { Daytime, huesAt, later, lightAt, MOONLIT, placeAt, USUAL } from './daytime.ts'
 import type { Heaven } from './heaven.ts'
 import { type Hues, ROWS } from './hues.ts'
 import { Air, PLAIN } from './moods.ts'
+import { lie } from './sun.ts'
 
 const own: Hues = {
   rows: Float32Array.from(
@@ -15,46 +16,70 @@ const own: Hues = {
   clouds: [new Color('#fff'), new Color('#ccd'), new Color('#99a')],
   isClosed: false,
 }
-const day = (hour?: number): Sky => ({ hour, runs: false, minutes: 1 })
+const night = { ...own, rows: own.rows.map(one => one * 0.1) }
+const day = (hour?: number): Sky => ({ hour, runs: false, minutes: 10, wind: 1 })
+const running = (): Sky => ({ ...day(), runs: true })
 /** Shows a sky, and what the heaven has got. */
-function begin() {
+function begin(sky = day(), hues = own, turn = 0) {
   const got: Hues[] = []
-  const heaven = { dye: (hues: Hues) => void got.push(hues) } as unknown as Heaven
   const [air, time] = [new Air(), new Daytime()]
+  const dye = (given: Hues) => {
+    got.push(given)
+    air.cover.value.fromArray(PLAIN.cover)
+  }
   air.show(PLAIN)
-  time.mission(own)
-  return { air, got, look: (seconds: number, sky: Sky) => time.look(seconds, sky, air, heaven) }
+  time.mission(hues, turn, sky)
+  // A turn each time, unless one is given
+  let turns = turn
+  const look = (seconds: number, next = ++turns) =>
+    time.look(seconds, next, sky, air, { dye } as unknown as Heaven)
+  return { air, got, sky, look }
 }
 const bright = ({ r, g, b }: Color) => 0.3 * r + 0.6 * g + 0.1 * b
 const minutes = Array.from({ length: 24 * 60 }, (_, i) => i / 60)
+/** All that is seen, as numbers. What has no light has no direction. */
+function seen({ air, got }: ReturnType<typeof begin>): number[] {
+  const { light, toSun, above, below, hazy, lamps, cover } = air
+  const { rows, clouds } = got.at(-1)!
+  const sun = toSun.value.toArray().map(one => one * bright(light.value))
+  const colours = [light.value, above.value, below.value, ...clouds]
+  const all = [...sun, ...colours.flatMap(one => one.toArray()), hazy.value, lamps.value, ...rows]
+  return [...all, cover.value.y]
+}
+const most = (one: number[], two: number[]) =>
+  Math.max(...one.map((value, i) => Math.abs(value - two[i]!)))
 
 test('without an hour the light of the mission is not touched, and it comes back whole', () => {
-  const { air, got, look } = begin()
-  const state = () =>
-    JSON.stringify(
-      [air.toSun, air.light, air.above, air.below, air.hazy, air.lamps].map(one => one.value)
-    )
+  const { air, got, sky, look } = begin()
+  air.cover.value.fromArray(PLAIN.cover)
+  const parts = [air.toSun, air.light, air.above, air.below, air.hazy, air.lamps, air.cover]
+  const state = () => JSON.stringify([...parts.map(one => one.value), air.rise])
   const before = state()
-  assert.ok(!look(0, day()))
+  assert.ok(!look(0))
   assert.equal(got.length, 0)
-  assert.ok(look(1, day(22)))
-  assert.ok(!look(1, day(22)))
+  sky.hour = 22
+  assert.ok(look(1))
+  assert.ok(!look(1))
   assert.notEqual(state(), before)
-  assert.ok(look(2, day()))
+  sky.hour = undefined
+  assert.ok(look(2))
   assert.equal(state(), before)
   assert.equal(got.at(-1), own)
 })
 
-test('the sun stands at its usual place at the usual hour', () => {
-  const [around, high] = placeAt(USUAL)
-  assert.equal(around, PLAIN.sun[0])
-  assert.ok(Math.abs(high - PLAIN.sun[1]) < 0.2)
+test('sun and moon stand where the light of a mission comes from', () => {
+  for (const hour of [USUAL, MOONLIT]) {
+    const [around, high] = placeAt(hour)
+    assert.ok(Math.abs(around - PLAIN.sun[0]) < 1e-9)
+    assert.ok(Math.abs(high - PLAIN.sun[1]) < 1e-9)
+  }
 })
 
 test('flat ground is never near black, and brightest by day', () => {
-  const { air, look } = begin()
+  const { air, sky, look } = begin()
   const flat = (hour: number) => {
-    look(0, day(hour))
+    sky.hour = hour
+    look(0)
     return bright(air.light.value) * air.toSun.value.y + bright(air.above.value)
   }
   const all = minutes.map(flat)
@@ -63,40 +88,93 @@ test('flat ground is never near black, and brightest by day', () => {
   assert.ok(flat(22) < 0.4 * flat(12))
 })
 
-test('nothing jumps from one minute to the next', () => {
-  const { air, got, look } = begin()
-  const now = (hour: number) => {
-    look(0, day(hour))
-    const { rows, clouds } = got.at(-1)!
-    // The light on what faces it. Its direction may change where it has none
-    const { light, toSun, above, below, hazy, lamps } = air
-    const sun = toSun.value.toArray().map(one => one * bright(light.value))
-    const colours = [light.value, above.value, below.value, ...clouds]
-    return [...sun, ...colours.flatMap(one => one.toArray()), hazy.value, lamps.value, ...rows]
-  }
-  let last = now(minutes.at(-1)!)
+test('nothing jumps from one minute of the day to the next', () => {
+  const begun = begin(day(minutes.at(-1)))
+  begun.look(0)
+  let last = seen(begun)
   for (const hour of minutes) {
-    const next = now(hour)
-    const step = Math.max(...next.map((one, i) => Math.abs(one - last[i]!)))
-    assert.ok(step < 0.05, `${step} at ${hour}`)
+    begun.sky.hour = hour
+    begun.look(0)
+    const next = seen(begun)
+    assert.ok(most(next, last) < 0.06, `${most(next, last)} at ${hour}`)
     last = next
   }
 })
 
-test('the time runs with the clock of the game and stands still with it', () => {
-  const { look } = begin()
-  const sky = { ...day(), runs: true }
-  look(10, sky)
-  look(10.5, sky)
-  assert.equal(sky.hour, USUAL + 0.2)
-  look(10.5, sky)
-  // Another game was loaded
-  look(500, sky)
-  assert.equal(sky.hour, USUAL + 0.2)
+test('while the time runs the sun moves in every picture, always as far', () => {
+  const { air, sky, look } = begin(running())
+  const steps: number[] = []
+  look(0)
+  let last = air.around
+  for (let picture = 1; picture < 600; picture++) {
+    look(picture / 60)
+    steps.push(air.around - last)
+    last = air.around
+  }
+  const usual = (((-12.8 * 15) / 390 / 60) * Math.PI) / 180
+  for (const step of steps) assert.ok(Math.abs(step - usual) < 1e-9, `${step}`)
+  assert.ok(sky.hour! > USUAL)
+})
+
+test('a mission begins in its own light, and goes on from there without a jump', () => {
+  const usual = new Air()
+  usual.show(PLAIN)
+  for (const [hues, hour] of [
+    [own, USUAL],
+    [night, MOONLIT],
+  ] as const) {
+    const begun = begin(running(), hues)
+    begun.look(0)
+    assert.equal(begun.sky.hour, hour)
+    const { air, got } = begun
+    assert.ok(most([...got.at(-1)!.rows], [...hues.rows]) < 1e-6)
+    assert.ok(most(air.light.value.toArray(), usual.light.value.toArray()) < 1e-6)
+    assert.ok(most(air.toSun.value.toArray(), usual.toSun.value.toArray()) < 1e-6)
+    let last = seen(begun)
+    for (let picture = 1; picture < 70 * 30; picture++) {
+      begun.look(picture / 30)
+      const next = seen(begun)
+      assert.ok(most(next, last) < 0.003, `${most(next, last)} after ${picture / 30}`)
+      last = next
+    }
+  }
+})
+
+test('a day has its minutes, and more of them for the sun', () => {
+  assert.ok(Math.abs(later(9, 600, 10) - 9) < 1e-9)
+  assert.ok(Math.abs(later(5.6, 390, 10) - 18.4) < 1e-9)
+  assert.ok(Math.abs(later(18.4, 209.999, 10) - 5.6) < 1e-3)
+})
+
+test('the time stands still with the game, and a saved game has its hour again', () => {
+  const { sky, look } = begin(running())
+  look(10, 7)
+  look(10.2, 7)
+  const { hour } = sky
+  assert.ok(hour! > USUAL)
+  look(10.6, 7)
+  look(11, 7)
+  assert.equal(sky.hour, hour)
+  assert.equal(begin(running(), own, 3000).sky.hour, later(USUAL, 249, 10))
 })
 
 test('a mission in the evening has a sky of the day at noon', () => {
-  const dark = { ...own, rows: own.rows.map(one => one * 0.05) }
-  assert.ok(huesAt(lightAt(12), dark).rows[1]! > 0.4)
   assert.equal(huesAt(lightAt(12), own).rows[1], own.rows[1])
+  const { got, look } = begin(day(12), night)
+  look(0)
+  assert.ok(got[0]!.rows[1]! > 0.4)
+})
+
+test('the grid of the shadows stays on the land, whatever the hour', () => {
+  const [air, across, up] = [new Air(), new Vector3(), new Vector3()]
+  for (const hour of [7, USUAL, 12, 17]) {
+    air.show({ ...PLAIN, sun: placeAt(hour) })
+    const { value: sun } = air.toSun
+    lie(sun, across, up)
+    assert.ok(Math.abs(across.x - Math.SQRT1_2) < 1e-9 && Math.abs(up.x + Math.SQRT1_2) < 1e-9)
+    // All along a ray of light lies on one place of the map
+    assert.ok(Math.abs(across.dot(sun)) < 1e-9 && Math.abs(up.dot(sun)) < 1e-9)
+    // The light of a mission falls along the map
+    if (hour === USUAL) assert.ok(Math.abs(across.y) < 1e-9)
+  }
 })

@@ -1,11 +1,13 @@
 /**
  * The light of an hour of the day, over the light that the mission has. Without an hour all stays as the
- * mission has it. It is only for the eye: the rules know nothing of it.
+ * mission has it. While the time runs, each picture has the light of its own moment, without steps. It is
+ * only for the eye: the rules know nothing of it.
  */
 import { Color } from 'three/webgpu'
+import { TURN } from '../../../game/clock.ts'
 import type { Sky } from '../../parts.ts'
 import type { Heaven } from './heaven.ts'
-import { type Hues, ROWS } from './hues.ts'
+import { brightness, type Hues, isNight, ROWS } from './hues.ts'
 import { type Air, PLAIN } from './moods.ts'
 
 /** What an hour looks like. */
@@ -27,20 +29,26 @@ interface Light {
   night: number
 }
 
-/** The hour at which the sun stands where the mission has it. */
-export const USUAL = 9
-/** The sun gives no light after the second and before the first, and the moon only then. */
+/** Hours at which the sun, and the moon, stand where the light of a mission comes from. */
+export const [USUAL, MOONLIT] = [9, 21.375]
+/** The sun gives light from the first to the second, and the moon from there to the first. */
 const [MORNING, EVENING] = [5.6, 18.4]
+/** Hours of a day, and so much of its time belongs to the sun. */
+const DAY = 24
+const SUNNY = 0.65
 /** Degrees of sun and moon at their highest, and how long they stay low: so `USUAL` has the usual height. */
-const [HIGHEST, LONG] = [64, 1.5]
+const LONG = 1.5
+const HIGHEST = PLAIN.sun[1] / Math.SQRT1_2 ** LONG
 /** The light on the land is never flatter than this, in degrees, or all would lie in shadow. */
-const FLATTEST = 13
+const FLATTEST = 16
 /** What is lit from the side is never lit more than this height of the sun would do, as a sine. */
 const STEEP = 0.36
-/** The clock goes in minutes, a quarter of a degree each: the shadows make one small step and rest. */
-const STEPS = 60
-/** Hours of a day. */
-const DAY = 24
+/** Clouds have their full shadow when so much light falls on flat ground. */
+const CASTS = 0.25
+/** Seconds of the game from the light of the mission to that of the hour. */
+const BLENDS = 60
+/** Seconds without a turn after which the game stands still. */
+const STANDS = 0.3
 
 const DAYLIGHT: Light = {
   light: ['#fff8ee', 1.15 * Math.sin((PLAIN.sun[1] * Math.PI) / 180)],
@@ -100,7 +108,7 @@ const DAWN: Light = {
 }
 const DUSK: Light = {
   light: ['#ffa45a', 0.6],
-  sky: ['#c8bcf0', '#d8a890', 0.4],
+  sky: ['#c8bcf0', '#d8a890', 0.45],
   hues: ['#f0a070', '#b87c94', '#54609c'],
   glow: ['#ff8038', 0.7],
   clouds: ['#ffbc88', '#dc9088', '#66587e'],
@@ -122,87 +130,160 @@ const HOURS: [hour: number, light: Light][] = [
   [19.8, NIGHT],
 ]
 
-/** Between two lights. All colours are linear. */
-function between(one: Light, two: Light, part: number) {
-  const colour = (from: string, to: string) => new Color(from).lerp(new Color(to), part)
-  const number = (from: number, to: number) => from + (to - from) * part
-  const three = (from: Light['hues'], to: Light['hues']) =>
-    from.map((own, i) => colour(own, to[i]!)) as [Color, Color, Color]
+const COLOURS = [
+  'light',
+  'above',
+  'below',
+  'low',
+  'middle',
+  'high',
+  'glow',
+  'bright',
+  'body',
+  'dark',
+] as const
+const NUMBERS = ['flat', 'open', 'share', 'haze', 'lamps', 'night'] as const
+/** The same, all linear. */
+type Shown = Record<(typeof COLOURS)[number], Color> & Record<(typeof NUMBERS)[number], number>
+
+function shownOf({ light, sky, hues, glow, clouds, share, haze, lamps, night }: Light): Shown {
+  const [low, middle, high] = hues.map(one => new Color(one)) as [Color, Color, Color]
+  const [bright, body, dark] = clouds.map(one => new Color(one)) as [Color, Color, Color]
   return {
-    light: colour(one.light[0], two.light[0]),
-    flat: number(one.light[1], two.light[1]),
-    above: colour(one.sky[0], two.sky[0]),
-    below: colour(one.sky[1], two.sky[1]),
-    open: number(one.sky[2], two.sky[2]),
-    hues: three(one.hues, two.hues),
-    glow: colour(one.glow[0], two.glow[0]).multiplyScalar(number(one.glow[1], two.glow[1])),
-    clouds: three(one.clouds, two.clouds),
-    share: number(one.share, two.share),
-    haze: number(one.haze, two.haze),
-    lamps: number(one.lamps, two.lamps),
-    night: number(one.night, two.night),
+    light: new Color(light[0]),
+    flat: light[1],
+    above: new Color(sky[0]),
+    below: new Color(sky[1]),
+    open: sky[2],
+    low,
+    middle,
+    high,
+    bright,
+    body,
+    dark,
+    share,
+    haze,
+    lamps,
+    night,
+    glow: new Color(glow[0]).multiplyScalar(glow[1]),
   }
 }
+const SHOWN = HOURS.map(([hour, light]) => [hour, shownOf(light)] as const)
+const PLAINLY = shownOf(DAYLIGHT)
 
-/** The light of an hour, 0 to 24. */
-export function lightAt(hour: number) {
-  const next = HOURS.findIndex(([at]) => at > hour)
-  const [to, last] = [HOURS[Math.max(next, 0)]!, HOURS.at(next < 0 ? -1 : next - 1)!]
-  const long = (to[0] - last[0] + DAY) % DAY
-  const part = ((hour - last[0] + DAY) % DAY) / long
-  return between(last[1], to[1], part * part * (3 - 2 * part))
+/** Made once, because it is worked out for every picture. */
+const now = shownOf(DAYLIGHT)
+/** The light of an hour, 0 to 24. The next call changes it. */
+export function lightAt(hour: number): Shown {
+  const next = SHOWN.findIndex(([at]) => at > hour)
+  const [to, two] = SHOWN[Math.max(next, 0)]!
+  const [from, one] = SHOWN.at(next < 0 ? -1 : next - 1)!
+  const way = ((hour - from + DAY) % DAY) / ((to - from + DAY) % DAY)
+  const part = way * way * (3 - 2 * way)
+  for (const name of COLOURS) now[name].lerpColors(one[name], two[name], part)
+  for (const name of NUMBERS) now[name] = one[name] + (two[name] - one[name]) * part
+  return now
 }
 
 /**
  * Where sun or moon stand, in degrees: around as in `Mood`, and above the horizon. They rise on the right
- * of the map and sink on its left.
+ * of the map and sink on its left. One goes down on one side as the other comes up on the other.
  */
 export function placeAt(hour: number): [around: number, high: number] {
-  const isDay = hour >= MORNING && hour < EVENING
   const noon = DAY / 2
+  const isDay = hour >= MORNING && hour < EVENING
   const since = isDay
     ? hour - noon
-    : ((hour > noon ? hour - DAY : hour) * noon) / (DAY - EVENING + MORNING)
+    : ((hour > noon ? hour - DAY : hour) * (EVENING - noon)) / MORNING
   const way = Math.cos((since * Math.PI) / noon)
-  return [-15 * since, HIGHEST * Math.sign(way) * Math.abs(way) ** LONG]
+  return [-15 * since, HIGHEST * (way > 0 ? way ** LONG : way)]
+}
+
+/** The hour after so many seconds, if a day takes so many minutes. */
+export function later(hour: number, seconds: number, minutes: number): number {
+  let [at, left] = [hour, seconds / (60 * minutes)]
+  // The night goes faster. A change between them may lie on the way
+  while (left > 0) {
+    const isDay = at >= MORNING && at < EVENING
+    const pace = isDay ? (EVENING - MORNING) / SUNNY : (DAY - EVENING + MORNING) / (1 - SUNNY)
+    const until = isDay ? EVENING - at : (MORNING - at + DAY) % DAY
+    const step = Math.min(left * pace, until)
+    left = step < until ? 0 : left - step / pace
+    at = step < until ? (at + step) % DAY : isDay ? EVENING : MORNING
+  }
+  return at
 }
 
 export class Daytime {
   private hues: Hues | undefined
-  /** What the sky shows, in minutes, or nothing if it is the mission's own. */
+  /** What the sky shows: an hour, or nothing if it is the mission's own light, and how much is left of that. */
   private shown: number | undefined
-  /** The time of the last picture. */
+  private shownRest = 0
+  /** Seconds until the light of the mission is gone. */
+  private rest = 0
+  /** The time of the last picture, the last turn, and when that was. */
   private time = NaN
+  private turn = NaN
+  private played = NaN
 
-  /** Another mission begins. The heaven has just taken these colours. */
-  mission(hues: Hues): void {
+  /** Another mission begins, after so many turns if it was saved. The heaven has just taken these colours. */
+  mission(hues: Hues, turn: number, sky: Sky): void {
     this.hues = hues
     this.shown = undefined
     this.time = NaN
+    if (!sky.runs) return
+    const seconds = (turn * TURN) / 1000
+    sky.hour = later(this.first, seconds, sky.minutes)
+    this.rest = Math.max(BLENDS - seconds, 0)
   }
 
-  /** A new picture at this time of the game, in seconds. Says whether all of the light was written anew. */
-  look(time: number, sky: Sky, air: Air, heaven: Heaven): boolean {
+  /** The hour with which the light of the mission goes on. */
+  private get first(): number {
+    return this.hues && isNight(this.hues) ? MOONLIT : USUAL
+  }
+
+  /**
+   * A new picture at this time of the game, in seconds. Says whether all of the light was written anew.
+   */
+  look(time: number, turn: number, sky: Sky, air: Air, heaven: Heaven): boolean {
     // After loading a game the time may be another one
     const step = time - this.time
     this.time = time
-    if (sky.runs && step > 0 && step < 1) {
-      sky.hour = ((sky.hour ?? USUAL) + (step * DAY) / (60 * sky.minutes)) % DAY
+    if (turn !== this.turn) this.played = time
+    this.turn = turn
+    if (!sky.runs) this.rest = 0
+    else if (sky.hour === undefined) {
+      sky.hour = this.first
+      this.rest = BLENDS
+    } else if (step > 0 && step < 1 && time - this.played < STANDS) {
+      sky.hour = later(sky.hour, step, sky.minutes)
+      this.rest = Math.max(this.rest - step, 0)
     }
-    const { hues, shown } = this
-    const wanted = sky.hour === undefined ? undefined : Math.round(sky.hour * STEPS) % (DAY * STEPS)
-    if (!hues || wanted === shown) return false
-    this.shown = wanted
-    if (wanted === undefined) {
+    const { hues, rest } = this
+    const { hour } = sky
+    if (!hues || (hour === this.shown && rest === this.shownRest)) return false
+    this.shown = hour
+    this.shownRest = rest
+    if (hour === undefined) {
       air.show(PLAIN)
       heaven.dye(hues)
-    } else shine(wanted / STEPS, hues, air, heaven)
+    } else shine(hour % DAY, rest / BLENDS, hues, air, heaven)
     return true
   }
 }
 
-function shine(hour: number, own: Hues, air: Air, heaven: Heaven): void {
-  const now = lightAt(hour)
+/** `rest`: so much is left of the light of the mission, 0 to 1. */
+function shine(hour: number, rest: number, own: Hues, air: Air, heaven: Heaven): void {
+  lightAt(hour)
+  now.share = Math.max(now.share, 0.9 * (1 - dayOf(own)))
+  const soft = rest * rest * (3 - 2 * rest)
+  for (const name of ['light', 'above', 'below'] as const) now[name].lerp(PLAINLY[name], soft)
+  for (const name of ['flat', 'open', 'haze', 'lamps'] as const)
+    now[name] += (PLAINLY[name] - now[name]) * soft
+  now.night += (Number(isNight(own)) - now.night) * soft
+  now.share *= 1 - soft
+  now.glow.multiplyScalar(1 - soft)
+
   const [around, high] = placeAt(hour)
   const held = Math.max(high, FLATTEST)
   const steep = Math.max(Math.sin((held * Math.PI) / 180), STEEP)
@@ -217,31 +298,48 @@ function shine(hour: number, own: Hues, air: Air, heaven: Heaven): void {
   air.rise = (high * Math.PI) / 180
   heaven.dye(huesAt(now, own))
   air.night.value = now.night
+  // They turn from the sun to the moon while neither has light
+  air.cover.value.y *= Math.min(now.flat / CASTS, 1)
 }
 
-/** The colours of the sky: those of the hour, with something of the mission's own. */
-export function huesAt(now: ReturnType<typeof lightAt>, own: Hues): Hues {
-  // A mission in the evening has no sky of the day, so by day it takes ours
-  const dark = 1 - Math.min(Math.max(...own.rows.subarray(0, 3)) / 0.4, 1)
-  const share = Math.max(now.share, dark)
-  const rows = new Float32Array(own.rows.length)
-  const [low, middle, high] = now.hues
-  const [colour, beside, under] = [new Color(), new Color(), new Color()]
+const part = (value: number) => Math.min(Math.max(value, 0), 1)
+/** 1 for a sky of the day, 0 for one of an evening or a night: those are red or dark. */
+function dayOf({ rows }: Hues): number {
+  const middle = 6 * (ROWS >> 1)
+  const [red, green, blue] = [rows[middle]!, rows[middle + 1]!, rows[middle + 2]!]
+  return (
+    part((blue - red) * 10 + 0.5) * part((brightness({ r: red, g: green, b: blue }) - 0.06) / 0.06)
+  )
+}
+
+const seen: Hues = {
+  rows: new Float32Array(ROWS * 6),
+  clouds: [new Color(), new Color(), new Color()],
+  isClosed: false,
+}
+const [colour, beside, under] = [new Color(), new Color(), new Color()]
+/** The colours of the sky: those of the hour, with something of the mission's own. The next call changes them. */
+export function huesAt(
+  { low, middle, high, glow, bright, body, dark, share }: Shown,
+  own: Hues
+): Hues {
+  const { rows } = seen
   for (let row = 0; row < ROWS; row++) {
     const up = row / (ROWS - 1)
-    if (up < 0.5) colour.copy(low).lerp(middle, 2 * up)
-    else colour.copy(middle).lerp(high, 2 * up - 1)
+    if (up < 0.5) colour.lerpColors(low, middle, 2 * up)
+    else colour.lerpColors(middle, high, 2 * up - 1)
     beside.fromArray(own.rows, 6 * row)
     // What is painted under the sun goes with the day, or it would jump from the sun to the moon
     under.fromArray(own.rows, 6 * row + 3).lerp(beside, share)
     beside.lerp(colour, share).toArray(rows, 6 * row)
     under.lerp(colour, share)
     const near = (1 - up) ** 2
-    under.r += now.glow.r * near
-    under.g += now.glow.g * near
-    under.b += now.glow.b * near
+    under.r += glow.r * near
+    under.g += glow.g * near
+    under.b += glow.b * near
     under.toArray(rows, 6 * row + 3)
   }
-  const clouds = own.clouds.map((one, i) => one.clone().lerp(now.clouds[i]!, share))
-  return { rows, clouds: clouds as Hues['clouds'], isClosed: own.isClosed }
+  ;[bright, body, dark].forEach((one, i) => seen.clouds[i]!.lerpColors(own.clouds[i]!, one, share))
+  seen.isClosed = own.isClosed
+  return seen
 }
