@@ -260,7 +260,7 @@ Mission 21: every 32 turns the script compares a marker's height with the start 
 
 ### Routes to try for a win
 
-The first six are recorded single missions. See [tactics](tactics.md) for the times, how to repeat them and which tricks were checked in the original program. The later missions were tried in an inexact copy, so fights may go differently.
+The first seven are recorded single missions. See [tactics](tactics.md) for the times, how to repeat them and which tricks were checked in the original program. The later missions were tried in an inexact copy, so fights may go differently.
 
 | No. | What the player does |
 | ---: | --- |
@@ -270,6 +270,7 @@ The first six are recorded single missions. See [tactics](tactics.md) for the ti
 | 4 | Send the eight new Braves past the hut and on to the pass. Call all Braves again to bring the new recruit. Have them approach the tower from the south and the Shaman from the north. Blast the woodcutter on the narrow bank, then the builders. Chase the Matak Shaman west and turn back for the last fight. |
 | 5 | Send a Warrior to earn Convert and the Shaman to the Tower. Cast Convert across the strait. A new Brave prays for a Boat and sails back to pick up the Shaman. Queue open water west of the small island before the Angel statue. Swarm the patrol from the Boat. Shift-click the statue as soon as the beach is clear and cover the climb with two more Swarms. |
 | 6 | Queue wood, construction, training and the march south while the Shaman learns Convert. Recruit the wild people on the way. Blast the guard off the island. Send one new Brave for Firestorm and Blast another to the Totem to make the bridge. Send the Warriors across to the Matak while the Shaman and the Braves fight the Chumara. Hit the standing hut with Firestorm. |
+| 7 | Convert the two groups along the shore. Keep the Braves walking to charge Land Bridge. Cast at the west tip and send the Braves to the pond as the land rises. Share mana between Blast and Convert. Recruit three more Braves below the hill on the far bank. Blast clusters of defenders clear of the fight. |
 | 17 | Blue has only the Shaman, and there are 200 wild people. Convert them, build an army larger than any enemy's, earn Armageddon and cast it. |
 | 21 | Pause all spells but Convert, convert the wild people nearby and send three followers to the Flatten head before turn 1951. That seals the first fault. No full win known. |
 | 22 | The Shaman takes the empty Red boat to the 600,000 mana gift, builds her way to the empty Yellow balloon, flies to the 1,000,000 mana head and back. No full win known. |
