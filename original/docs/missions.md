@@ -260,7 +260,7 @@ Mission 21: every 32 turns the script compares a marker's height with the start 
 
 ### Routes to try for a win
 
-The first five are recorded single missions. See [tactics](tactics.md) for the times, how to repeat them and which tricks were checked in the original program. The later missions were tried in an inexact copy, so fights may go differently.
+The first six are recorded single missions. See [tactics](tactics.md) for the times, how to repeat them and which tricks were checked in the original program. The later missions were tried in an inexact copy, so fights may go differently.
 
 | No. | What the player does |
 | ---: | --- |
@@ -269,7 +269,7 @@ The first five are recorded single missions. See [tactics](tactics.md) for the t
 | 3 | Queue (18,72) and (14,61) for all twelve Braves, then turn west towards (116,48). Send the three nearest the pass after the Chumara Shaman before she can Convert anyone. The rest fight the builders. Blast the tower once, follow the builders up the hill with two shots and aim beside the path of the last one. |
 | 4 | Send the eight new Braves past the hut and on to the pass. Call all Braves again to bring the new recruit. Have them approach the tower from the south and the Shaman from the north. Blast the woodcutter on the narrow bank, then the builders. Chase the Matak Shaman west and turn back for the last fight. |
 | 5 | Send a Warrior to earn Convert and the Shaman to the Tower. Cast Convert across the strait. A new Brave prays for a Boat and sails back to pick up the Shaman. Queue open water west of the small island before the Angel statue. Swarm the patrol from the Boat. Shift-click the statue as soon as the beach is clear and cover the climb with two more Swarms. |
-| 6 | Learn Convert, make Braves, build a Warrior Hut. Warriors kill the Chumara, Shaman first. Rebuild with huts, move the army to the Matak. Earn 3 Hypnotises and Firestorm, use them with Lightning and Blast, take lived-in huts first, then hunt the rest. A long game, about 40 minutes. |
+| 6 | Queue wood, construction, training and the march south while the Shaman learns Convert. Recruit the wild people on the way. Blast the guard off the island. Send one new Brave for Firestorm and Blast another to the Totem to make the bridge. Send the Warriors across to the Matak while the Shaman and the Braves fight the Chumara. Hit the standing hut with Firestorm. |
 | 17 | Blue has only the Shaman, and there are 200 wild people. Convert them, build an army larger than any enemy's, earn Armageddon and cast it. |
 | 21 | Pause all spells but Convert, convert the wild people nearby and send three followers to the Flatten head before turn 1951. That seals the first fault. No full win known. |
 | 22 | The Shaman takes the empty Red boat to the 600,000 mana gift, builds her way to the empty Yellow balloon, flies to the 1,000,000 mana head and back. No full win known. |
