@@ -1,3 +1,5 @@
+// oxlint-disable-next-line import/no-unassigned-import -- it stops all that comes after it
+import './too-old.ts'
 import { LONGEST } from '../game/clock.ts'
 import { showsDemo } from '../game/demo.ts'
 import { Game, type Program } from '../game/game.ts'
@@ -152,7 +154,7 @@ async function start() {
       steady: Boolean(test ?? player),
     })
   )
-  const page = createSettingsWindow(game, windows, settings, PRESETS, controls.ownKeys)
+  const page = createSettingsWindow(game, windows, settings, PRESETS, controls.ownKeys, notes.fail)
   add('settings window', page)
   if (address.has('performance')) measure(true)
 
