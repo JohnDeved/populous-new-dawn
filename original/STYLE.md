@@ -1,0 +1,88 @@
+# How the C++ is written
+
+The C in `raw/` becomes C++ that a stranger can read, with the same results to the bit: state, random numbers, order of effects, quirks. [PLAN.md](../PLAN.md) says which parts of C++ are allowed, and it wins over this page.
+
+## Before and after
+
+```c
+void draw_walk_speed(int param_1)
+{
+  short sVar1; uint uVar2; uint uVar3;
+  uVar3 = (int)movement_types[*(byte *)(param_1 + 0x30)].speed >> 2;
+  if (uVar3 == 0) {
+    uVar3 = 1;
+  }
+  uVar2 = game_state.random * 0x24a1 + 0x24df;
+  game_state.random = uVar2 >> 0xd | uVar2 * 0x80000;
+  sVar1 = movement_types[*(byte *)(param_1 + 0x30)].speed + (short)(game_state.random % uVar3);
+  *(short *)(param_1 + 0x5f) = sVar1;
+  if ((*(byte *)(param_1 + 0x16) & 8) != 0) {
+    *(short *)(param_1 + 0x5f) = sVar1 * 2;
+  }
+  return;
+}
+```
+
+```cpp
+// 004d6660
+/** Draw a new walking speed: up to a quarter above the lowest. Bloodlust doubles it. */
+GAME_FUNCTION void draw_walk_speed(Object *person) {
+  const i32 lowest = movement_types[person->physics].speed;
+  u32 range = lowest >> 2;
+  if (range == 0) range = 1;
+  person->speed = lowest + next_random(game_state.random) % range;
+  if (person->has(Flag3::bloodlust)) person->speed *= 2;
+}
+```
+
+## Files and functions
+
+- Records are in `records/`, code is in one file per topic, such as `people/orders.cpp`, with a header for what other topics call. Numbers are `u8` to `u32` and `i8` to `i32`.
+- **One function of the original is one function here,** with its address and purpose above it. `GAME_FUNCTION` makes it `extern "C"` and weak. Without weak the compiler builds one function into another of the same file, and then hooks and `judge/swap.py` miss the call.
+- **At this border only numbers, enums and pointers are passed.** Even a record of 2 bytes, passed or returned by value, breaks the call from C. Width and sign stay as in `raw/original.h`; the linker does not notice a wrong sign. A yes or no that comes in is a `u8` or `i8`, not a `bool`, because a mod can pass 2.
+- Helpers are `static` and small, one question or one step each: `is_past`, `can_leave_obstacle`, `count_vehicle`. Inside, a reference means that there is an object, a pointer that there may be none. Return early, no `goto`.
+- A test that the original repeats in many functions becomes one `inline` helper in the header of its topic, such as `is_friend` or `may_attack`. First compare every copy. They often differ in one detail.
+
+## Names
+
+- A function, global or field has the name it has in `names.json`. TypeScript, the judge and mods use it too. Change a missing or wrong name there first. `class` is a word of C++, so the field is called `kind`.
+- Say what a thing is in the game: `shooter`, `lowest`, `range`. No abbreviations. Yes or no begins with `is`, `has`, `may` or `can`.
+- Do not guess. What nobody understands is called `unknown`.
+- Comments give the reason, the unit or the quirk. **A quirk always gets one,** or somebody will tidy it away: a tribe of -1 or 255 as an index, a range test that passes everything, a counter that nobody reads.
+
+## Records
+
+- Every object is an `Object`. Bytes 0x68 on are a union with one part per kind: `object.person.life`, `object.vehicle.seats`. No casts between records, no byte offsets in functions.
+- Each record has a `static_assert` for its size, and for the offset of each part and of the first field after a gap. Gaps are written with offsets: `u8 unknown[0x9c - 0x68];`.
+- Numbers of objects are `ObjectId`, tribes `TribeId`. `find(id)` looks one up, `find_living(id)` also tests that it is still there. Use the one the original has.
+- How many objects, orders or people there can be is written only in the records. No function has a 2000, an own table by object number, or a number of an object in fewer than 16 bits.
+
+## Flags, lists, cells, angles, numbers
+
+| What | How |
+| --- | --- |
+| Flags | One `enum class` per flag word, `Flag2`, `Flag3`, `Flag4`: `person->has(Flag4::ghost)`, `set`, `clear`. The type finds the word. Bits that are always tested together get one name. States, models and kinds are `enum class` too |
+| Lists | `for (Object *o = first; o; o = o->next_in_list)`, in a cell `o = next_in_cell(*o)`. Some loops of the original read the next object before the body, most after it. Keep that. `add_to(list, object)` puts one in front |
+| Cells | `PackedCell` in records and at the border. To calculate: `unpacked(cell).moved(2, 0)`, a `HalfCell` whose `u8` wrap at the edge of the map by themselves. Then `cell_at(place)`. One cell is 2 half cells or 512 units |
+| Angles | `u16`, 0 to 2047, 0 is +y and 512 is +x. After adding `& 2047`. `calc_angle` counts y the other way: pass `dx, -dy` |
+| Fixed numbers | Say the unit: `share` of 256, sines of 65536. Keep where each term is rounded and cut to 16 bits. `>> 8` rounds down, `/ 256` toward zero, and `%` of a `u32` differs from that of an `i32` |
+| Random | `next_random(game_state.random)`, or `cosmetic_random` where the original uses that. As many draws, in the same order, under the same conditions. **One draw per statement:** C++ does not say which half of a sum or which argument comes first. The same goes for calls that change something |
+| Tables | The original's table in memory, not a copy in the code. Mods can change it |
+
+## What may be faster
+
+1. **Free:** what makes the code simpler and changes no result. Locals instead of the decompiler's `frame_` records and `PART`, a formula instead of a walk, no test for a case that the formula covers.
+2. **Not without the owner:** fewer or reordered calls of game functions, because a mod can hook them, also when the function only reads. Results that differ, such as better paths. Write it down as an idea.
+3. **Never:** a value from memory kept in a local across a call that may change it.
+4. **Everything else needs a number:** caches, tables of our own, SIMD, a second path for a common case. Play the same turns with the C and the C++ in turn, at least 8 times. The smallest time of each turn counts. Report the mean, the 99 % value and the dearest turn, and the C against the same C. A gain that is not clearly larger than that difference does not count, and the simpler code stays. A trick that stays gets a comment with its reason.
+
+Time goes into path searches: the dearest turns try over 100,000 steps. Most other functions cannot be felt in a turn, so write them for the reader.
+
+## Proof, then delete
+
+1. Read the C, the page in `docs/` and all callers. Write the C++ and delete the C file in the same change. Its line in `raw/original.h` stays: C callers and `judge/calls.py` read it.
+2. Build both: `python original/build.py` and `python original/build.py wasm`.
+3. `judge/calls.py .tools/game NAME` with missions that use the function. Look at "covered". Use `--invent` for what no game reaches, and say so in the pull request.
+4. `judge/swap.py --narrow` and `judge/browser.py`, both with `--seed`, in several missions that use it. `judge/input.py` too if it belongs to the interface.
+5. Put a small mistake into the C++ once. If the tests do not notice, they prove nothing yet.
+6. Somebody else compares it with the C line by line: signs, order of calls, quirks. `pnpm run check` passes.
