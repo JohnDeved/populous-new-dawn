@@ -88,7 +88,9 @@ class Player {
   /** Turns, the dearest first. */
   dearest(): number[] {
     const { times } = this
-    return Array.from({ length: this.played }, (_, i) => i).sort((a, b) => times[b]! - times[a]!)
+    return Array.from({ length: this.played }, (_, i) => i).toSorted(
+      (a, b) => times[b]! - times[a]!
+    )
   }
 
   describe(): string {
@@ -126,7 +128,7 @@ function profile(player: Player, wanted: (turn: number) => boolean): string {
   session.disconnect()
   const all = [...shares.values()].reduce((a, b) => a + b, 0)
   return [...shares]
-    .sort((a, b) => b[1] - a[1])
+    .toSorted((a, b) => b[1] - a[1])
     .slice(0, listed)
     .map(([name, time]) => `${name} ${((100 * time) / all).toFixed(1)} %`)
     .join(', ')
@@ -150,7 +152,7 @@ function calls(player: Player, wanted: number): string {
     for (const remove of hooks) remove()
   })
   return [...counts]
-    .sort((a, b) => b[1] - a[1])
+    .toSorted((a, b) => b[1] - a[1])
     .slice(0, 2 * listed)
     .map(([name, count]) => `${name} ${count}`)
     .join(', ')
