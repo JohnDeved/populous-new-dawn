@@ -15,6 +15,13 @@ export interface PackedFiles extends Files {
   film(name: string): Promise<string[]>
 }
 
+/** Names of packs, also for those that a mission needs. */
+const packsOf = ({ missions, sounds }: PackIndex, names: string[]) =>
+  names.flatMap(name => {
+    const [, kind, mission] = name.match(/^(mission|sounds) (\d+)$/) ?? []
+    return (kind === 'sounds' ? sounds : missions)[Number(mission)] ?? [name]
+  })
+
 /**
  * The game's files, all in memory before the rules ask for them. `fetched` gives a file of the
  * folder with the packs.
@@ -58,12 +65,16 @@ export function createFiles(fetched: (name: string) => Promise<Response>): Packe
 
   return {
     async load(...names) {
-      const { missions, sounds } = await readIndex()
-      const packs = names.flatMap(name => {
-        const [, kind, mission] = name.match(/^(mission|sounds) (\d+)$/) ?? []
-        return (kind === 'sounds' ? sounds : missions)[Number(mission)] ?? [name]
-      })
-      await Promise.all(packs.map(load))
+      await Promise.all(packsOf(await readIndex(), names).map(load))
+    },
+    async keep(...names) {
+      const known = await readIndex()
+      const kept = new Set(packsOf(known, names))
+      for (const name of loading.keys()) {
+        if (kept.has(name)) continue
+        loading.delete(name)
+        for (const path of Object.keys(known.packs[name]!.files)) files.delete(path)
+      }
     },
     read: path => own.get(path) ?? files.get(path),
     async film(name) {
