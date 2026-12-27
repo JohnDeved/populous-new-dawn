@@ -5,7 +5,7 @@
 import { type Game, MENUS } from '../../game/game.ts'
 import { letter } from './fonts.ts'
 import type { Box, Item, PaintedItem, SpriteItem } from './items.ts'
-import { contentOf, HOLE, type Picture, pictureOf } from './pictures.ts'
+import { contentOf, HOLE, type Picture, pictureOf, WALL } from './pictures.ts'
 
 /** Red, green, blue and opacity of every pixel, for the part of the screen in `box`. */
 export interface Painting {
@@ -32,7 +32,7 @@ export function paint(game: Game, all: readonly Item[], box: Box): Painting {
 
 /** Everything but the menus before a game: full colours, one over the other. */
 function colours({ rules, globals }: Game, pixels: Uint8ClampedArray): Ink {
-  // Before a game the arrow and the sides have the colours of the wall
+  // Before a game the arrow has the colours of the wall
   const { interface_state: screen, menu } = globals
   const own = screen === MENUS && contentOf(menu === STARTUP ? 'fepal1' : 'fepal0')
   const palette = own || rules.bytes.subarray(globals.pal0_mem)
@@ -82,31 +82,33 @@ function colours({ rules, globals }: Game, pixels: Uint8ClampedArray): Ink {
  * is painted with 256 colours.
  */
 const WALLS = new Map([
-  ['febackg0', '0'],
+  [WALL, '0'],
   ['febackg1', '1'],
 ])
 export const isWall = (item: Item): item is SpriteItem =>
   item.kind === 'sprite' && WALLS.has(item.file)
-/** Shadows and glass never touch it, in the original too. Counted from the top of the wall. */
-const LAST_LINE = 479
 /** Menu with pictures of its own. */
 const STARTUP = 20
 
 /**
- * The menus before a game. The original paints them in 256 colours: shadows, glow and carved
- * glass are tables that say what becomes of the colour below.
+ * The menus before a game, on the whole screen. The original paints them in 256 colours: shadows,
+ * glow and carved glass are tables that say what becomes of the colour below.
  */
 function paintMenu(
   pixels: Uint8ClampedArray<ArrayBuffer>,
   items: readonly PaintedItem[],
   box: Box,
-  { file, x: left, y: top, width, height }: SpriteItem
+  { file }: SpriteItem
 ): void {
   const [palette, fade, mix] = ['fepal', 'fefade', 'feghost'].map(name =>
     contentOf(name + WALLS.get(file)!)!
   )
   const screen = new Uint8Array(box.width * box.height)
-  const last = (top + LAST_LINE - box.y) * box.width
+  // Shadows and glass never touch the last line of the screen, in the original too
+  let end = 0
+  for (const item of items)
+    if (item.kind === 'sprite' && !item.blend) end = Math.max(end, item.y + item.height)
+  const last = (end - 1 - box.y) * box.width
   draw(items, box, item => {
     const { blend, shape_only, palette: number = 0 } = item as Partial<SpriteItem>
     const table = blend === 'shade' ? fade! : blend === 'mix' ? mix! : undefined
@@ -119,12 +121,7 @@ function paintMenu(
   for (let opacity = 3; opacity < opaque.length; opacity += 4) opaque[opacity] = 255
   const full = new Uint32Array(opaque.buffer)
   const out = new Uint32Array(pixels.buffer)
-  // Shadows and the glow reach over the edge of the wall, but they are only seen on it
-  const inside = clipped(box, [left, top, left + width, top + height])
-  for (let y = inside.top; y < inside.bottom; y++) {
-    const row = (y - box.y) * box.width - box.x
-    for (let at = row + inside.left; at < row + inside.right; at++) out[at] = full[screen[at]!]!
-  }
+  for (let at = 0; at < out.length; at++) out[at] = full[screen[at]!]!
 }
 
 // Shapes -------------------------------------------------------------------------------------

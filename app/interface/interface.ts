@@ -46,6 +46,8 @@ export function createInterface(
   let elements = new Map<string, Element>()
   let names: readonly string[] = []
   let pointer: View['pointer']
+  /** Where it was last, also after it has left the page. */
+  let last: View['pointer']
   let drag: View['drag']
   const system = new SystemPointer()
   let screen: Screen | undefined
@@ -58,7 +60,7 @@ export function createInterface(
 
   addEventListener('pointermove', ({ clientX, clientY }) => {
     if (!screen) return
-    pointer = {
+    last = pointer = {
       x: (clientX * screen.ratio) / screen.scale,
       y: (clientY * screen.ratio) / screen.scale,
     }
@@ -109,7 +111,7 @@ export function createInterface(
         continue
       }
       try {
-        const items = layouts.get(name)!(game, on)
+        const items = layouts.get(name)!(game, on, last)
         element.show(items, early, on)
         if (name === 'pointer') system.show(items)
       } catch (error) {

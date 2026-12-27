@@ -275,8 +275,12 @@ export interface Saves {
   add(file: Blob): Promise<number | undefined>
 }
 
-/** What an element of the interface shows now. It only reads, and gives the same for the same memory. */
-export type Layout = (game: Game, screen: Screen) => Item[]
+/**
+ * What an element of the interface shows now. It only reads, and gives the same for the same memory.
+ * The rules know the pointer on their own screen only. `pointer` says where it is on ours, in units,
+ * once it has moved.
+ */
+export type Layout = (game: Game, screen: Screen, pointer?: { x: number; y: number }) => Item[]
 /** What a named action does, with the key's or mouse button's state. */
 export type Action = (game: Game, down: boolean) => void
 /** Chooses the sample for a cue, or none. */
