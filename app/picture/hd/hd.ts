@@ -113,6 +113,8 @@ const SOLID = 0.6
  * from all sides they get.
  */
 const [AROUND, GAIN, ALL] = [0.15, 1.5, 0.8]
+/** Light that comes back from the sunny ground to a side that is turned away from the sun, at the most. */
+const BOUNCE = 0.3
 /** How much the relief changes the sun on it, and in the shade the light from above. */
 const [ROUGH, UPWARD] = [0.8, 0.45]
 /**
@@ -422,7 +424,8 @@ export class Hd {
       .mul(tilt.y.mul(UPWARD).add(1).max(0.3))
       .mul(ALL)
     const sun = mix(facing, THROUGH, thin).mul(reached).mul(rough).mul(GAIN)
-    return air.light.mul(sun).add(this.open(normal).mul(open)).add(this.tamed(near.rgb))
+    const around = this.open(normal).add(air.light.mul(toSun.negate().max(0)).mul(BOUNCE))
+    return air.light.mul(sun).add(around.mul(open)).add(this.tamed(near.rgb))
   }
 
   /**
