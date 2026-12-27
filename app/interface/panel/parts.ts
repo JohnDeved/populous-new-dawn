@@ -3,6 +3,7 @@ import type { Game } from '../../../game/game.ts'
 import type { RecordName } from '../../../game/names.ts'
 import { widthOf } from '../fonts.ts'
 import { type Box, centred, frame, GLASS, type Item, text } from '../items.ts'
+import { keptFor } from '../kept.ts'
 import { frameRow, METER } from '../looks.ts'
 import { type Button, boxOf } from './buttons.ts'
 
@@ -20,31 +21,38 @@ export type Look = Pick<
 >
 export const isHeld = (button: Look) => Boolean(button.left_held || button.right_held)
 
-/** Frame of a button: pressed, under the pointer or normal, and glass if it does nothing. */
-export function frameOf(game: Game, button: Look, row: number, box: Box): Item {
-  const pictures = frameRow(game, row + (isHeld(button) ? 1 : button.pointer_over ? 2 : 0))
-  return frame(pictures, box, button.enabled ? {} : { opacity: GLASS })
-}
+/** A frame of nine pictures around a button, glass if it does nothing. */
+export const windowOf = keptFor((box: Box, pictures: number[], enabled: boolean) =>
+  frame(pictures, box, enabled ? {} : { opacity: GLASS })
+)
+/** A picture in the middle of a button. */
+export const iconOf = keptFor((box: Box, picture: number): Item => centred(picture, box))
+
+/** Row of the frame of a button: pressed, under the pointer or normal. */
+export const rowFor = (button: Look, row: number) =>
+  row + (isHeld(button) ? 1 : button.pointer_over ? 2 : 0)
 export const buttonFrame = (game: Game, button: Button, row: number): Item =>
-  frameOf(game, button, row, boxOf(game, button))
+  windowOf(boxOf(game, button), frameRow(game, rowFor(button, row)), Boolean(button.enabled))
 
 /** Height of the number at the bottom of a field. */
 const FIELD_NUMBER = 10
 
-/** A follower in a field, with his number below. 0 shows no number. */
-export function followers(game: Game, box: Box, picture: number, count: number): Item[] {
-  const icon = centred(picture, box)
-  icon.y -= Math.trunc((icon.height + 8) / 2) - Math.trunc(icon.height / 2)
-  return count ? [icon, number(game, box, count)] : [icon]
-}
-
 /** A number at the bottom of a field. Its font says if it counts only people nearby. */
-export function number(game: Game, box: Box, count: number): Item {
-  const font = `f00t${(count > 99 ? 6 : 4) + Number(countsNearby(game))}-0`
+export const number = keptFor((box: Box, count: number, nearby: boolean): Item => {
+  const font = `f00t${(count > 99 ? 6 : 4) + Number(nearby)}-0`
   const words = String(count).padStart(2, '0')
   const x = box.x + Math.trunc((box.width - widthOf(font, words)) / 2)
   return text(font, words, x, box.y + box.height - FIELD_NUMBER)
-}
+})
+
+/** A follower in a field, with his number below. 0 shows no number. */
+export const followers = keptFor(
+  (box: Box, picture: number, count: number, nearby: boolean): Item[] => {
+    const icon = centred(picture, box)
+    icon.y -= Math.trunc((icon.height + 8) / 2) - Math.trunc(icon.height / 2)
+    return count ? [icon, number(box, count, nearby)] : [icon]
+  }
+)
 
 /** Bit of `tribe.flags`: the panel counts only what is near the camera. */
 export const countsNearby = ({ player }: Game) => (player.flags & 0x80) !== 0

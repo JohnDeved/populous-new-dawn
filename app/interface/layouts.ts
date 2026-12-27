@@ -48,7 +48,13 @@ const ORDER = [
   'loading',
 ]
 
-const groupOf = (name: string) => name.split('.')[0]!
+/** Groups by the names of their elements: each is asked for in every tick. */
+const groups = new Map<string, string>()
+function groupOf(name: string): string {
+  let group = groups.get(name)
+  if (group === undefined) groups.set(name, (group = name.split('.')[0]!))
+  return group
+}
 
 /** Names of elements in the order in which they lie over each other. */
 export function fromBackToFront(names: readonly string[]): string[] {

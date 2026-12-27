@@ -33,12 +33,9 @@ export function readPicturesFrom(source: typeof read): void {
   read = source
 }
 
-function find(name: string): Uint8Array | undefined {
-  const folder = /^(fe|igm)/.test(name) ? 'data/fenew' : 'data'
-  return read(`${folder}/${name}.dat`) ?? read(`${folder}/${name}.spr`)
-}
-
 interface Bank {
+  /** Its file has one of these two names. */
+  paths: [string, string]
   content: Uint8Array | undefined
   pictures: (Picture | undefined)[]
 }
@@ -47,9 +44,14 @@ const banks = new Map<string, Bank>()
 
 function bankOf(name: string): Bank {
   let bank = banks.get(name)
-  if (!bank) banks.set(name, (bank = { content: find(name), pictures: [] }))
+  if (!bank) {
+    const path = `${/^(fe|igm)/.test(name) ? 'data/fenew' : 'data'}/${name}`
+    const paths: Bank['paths'] = [`${path}.dat`, `${path}.spr`]
+    banks.set(name, (bank = { paths, content: find(paths), pictures: [] }))
+  }
   return bank
 }
+const find = ([dat, spr]: Bank['paths']) => read(dat) ?? read(spr)
 
 /** A file of the interface by its name without folder and ending, such as `hfx0-0`. */
 export const contentOf = (name: string): Uint8Array | undefined => bankOf(name).content
@@ -63,8 +65,8 @@ export let edition = 0
  */
 export function forgetOldFiles(): boolean {
   let some = false
-  for (const [name, { content }] of banks) {
-    if (find(name) !== content) some = banks.delete(name)
+  for (const [name, { paths, content }] of banks) {
+    if (find(paths) !== content) some = banks.delete(name)
   }
   if (some) sides.clear()
   if (some) edition++
@@ -103,10 +105,10 @@ const sides = new Map<string, Picture>()
  * continues that wall on a wide screen, also right, top and bottom.
  */
 export function pictureOf(file: string, number: number): Picture {
-  const [wall, side] = file.split(' ') as [string, string?]
-  if (side) {
+  const space = file.indexOf(' ')
+  if (space > 0) {
     let strip = sides.get(file)
-    if (!strip) sides.set(file, (strip = beyond(wall, side)))
+    if (!strip) sides.set(file, (strip = beyond(file.slice(0, space), file.slice(space + 1))))
     return strip
   }
   const { content, pictures } = bankOf(file)

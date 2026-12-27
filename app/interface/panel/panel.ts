@@ -80,7 +80,7 @@ const lower: Layout = (game, screen) => {
   const background = addressOf(game, 'draw_panel_background')
   eachPanel(game, (one, glass) => {
     if (drawnBy(game, one) !== background) return
-    const box = panelBox(game, one)
+    const box = { ...panelBox(game, one) }
     if (box.y + box.height === HEIGHT) box.height += Math.max(0, Math.ceil(screen.height) - HEIGHT)
     items.push(...lowerPanel(game, box, glass))
   })
@@ -108,11 +108,17 @@ export function mapPlace(game: Game): Box | undefined {
   return place
 }
 
+/** Names of the elements by the address of the function that draws their buttons. */
+let elements: Map<number, string> | undefined
+
 /** Name of the element of the panel at a place in units. */
 export function elementAt(game: Game, x: number, y: number): string | undefined {
   const button = buttonAt(game, x, y)
   if (!button) return panelAt(game, x, Math.min(y, HEIGHT - 1)) ? 'panel.lower' : undefined
-  for (const [name, part] of Object.entries(parts))
-    if (Object.keys(part).some(draw => addressOf(game, draw) === button.draw)) return name
-  return undefined
+  elements ??= new Map(
+    Object.entries(parts).flatMap(([name, part]) =>
+      Object.keys(part).map(draw => [addressOf(game, draw), name])
+    )
+  )
+  return elements.get(button.draw)
 }
