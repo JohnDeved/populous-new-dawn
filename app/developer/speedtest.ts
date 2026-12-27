@@ -119,7 +119,9 @@ interface Moves {
 export class SpeedTest implements Controls {
   /** It goes on without a player. */
   readonly away = false
-  readonly originalKeys = false
+  originalKeys = false
+  edge = 'off' as const
+  readonly ownKeys = { list: () => [], change: () => false, reset() {} }
   readonly fingers = false
   readonly game: Game
   private readonly camera: Moves

@@ -363,7 +363,7 @@ Cheats (Tab+F11, `swirl`) go into the developer menu instead: 0, 7, A, O, T, `[`
 
 While input is **locked** (flights of scripts, result, demo, message box) only Esc, Shift+Esc, Space and the box's Enter work. Locking drops all held keys and waiting events, ends a drag and puts the building away. Keep the owner bits (0089c6b1) in C, because rules lock and unlock.
 
-**Own keys** (`app/controls/own-keys.ts`, page Define Keys behind Options, Graphics, Direct3D Options). The original can change the keys of 46 actions, those with a text in `key_action_texts` 005d66c8: letters, groups, places, view, Space. Its own page for them (00488210, `interface_state` 11, action 0xb1) is a bare list on brown, and nothing in the program opens it: no key and no row of a menu. Ours has the same actions in the list of the other menus. A click or Enter waits for the new key, with Shift, Ctrl and Alt if they are held; Esc gives up. Who had that key before gets the one that is free now. The keys of the camera, F, T and 7 to 0 cannot be taken, nor can those of the other actions, such as G, Y, Home and Space: the page goes on waiting. The change goes into `default_key_bindings`, which the C reads, and the browser keeps it as `own keys`.
+**Own keys** (`app/controls/own-keys.ts`, at the end of the page Controls of `settings.md`). The original can change the keys of 46 actions, those with a text in `key_action_texts` 005d66c8: letters, groups, places, view, Space. Its own page for them (00488210, `interface_state` 11, action 0xb1) is a bare list on brown, and nothing in the program opens it: no key and no row of a menu. Ours has the same actions. A click or Enter waits for the new key, with Shift, Ctrl and Alt if they are held; Esc gives up. Who had that key before gets the one that is free now. The keys of the camera, F, T and 7 to 0 cannot be taken, nor can those of the other actions, such as G, Y, Home and Space: the page says "Taken" and goes on waiting. The change goes into `default_key_bindings`, which the C reads, and the browser keeps it as `own keys`.
 
 ### 5.1 Keys that move the camera
 
@@ -378,7 +378,7 @@ W, A, S, D, Q and E move the camera from the start. What the original has on the
 | **R**, for run | scatter | D |
 
 - **For the rules they are the keypad** (8, 2, 4, 6, 7, 9): the same speed, fast with Shift or together with the arrow of the same direction, and they end flights. The arrows always move.
-- **The switch** is `controls.originalKeys`, kept in the browser as `original keys`. If the browser keeps nothing, it lasts until the page closes. With it the six keys are what they were, S and D included. It acts at once. The page Direct3D Options shows it as the row "W A S D Keys".
+- **The switch** is `controls.originalKeys`, the setting "Move with" (`settings.md`). With it the six keys are what they were, S and D included. It acts at once.
 - **By place or by letter.** Movement, digits, function keys and `.` `\` go by the place on the keyboard. Letters, `+` and `-` go by what the key types, because on a German keyboard Z and `+` lie elsewhere. If the typed letter does nothing, the key counts as the letter that an American keyboard has there: on a French one Z lies on the place of W and moves, so the camera place of Z goes to where the American Z lies. The same rule serves Greek or Russian keyboards, also for I, R, F and T.
 - **Keypad `+` and `-`** are `+` and `-` too. The original wants the row of the digits: there `=` is `+`, because it looks at the key and not at Shift. So the key of `+` stays `+` with Shift, for the game speed, also where it types `*` (German, Spanish, Italian) or `?` (Swedish) then, and `_` is `-`.
 - While a text is typed all keys are letters.
@@ -434,7 +434,7 @@ Rule: C decides **what happens**, also what a key, a click or a held button mean
 ## 7. Browser details
 
 - Fullscreen: the screen edge works as in the original. With several monitors the pointer leaves the edge, so offer **pointer lock** in fullscreen with our own cursor. Then the map joystick (2.7) also works exactly.
-- In a window: edge scrolling while the pointer is inside the outermost pixel is hard to hit. Proposal: count the outermost 2 pixels, and stop when the pointer leaves the page.
+- In a window: the outermost 6 CSS pixels scroll, because the pointer does not stop at the last one, and it ends when the pointer leaves the page. The tutorial tells the player to do it, so it is on. The setting "Edge scrolling" also has only in the full screen, and never.
 - Release outside the window: `mouseup` comes to the window by itself, touch needs pointer capture on press. Lost capture, `blur` or a hidden page ends a drag as if released and puts the building away, as the original does when it loses the window.
 - Buttons, links and fields of the page keep their clicks and keys, and without a mission Tab goes through them.
 - The browser does not get the context menu, middle-click scrolling, Tab in a mission, and the keys of the game. Together with Ctrl or Alt it keeps all but those that mean something there: movement, 1 to 6, Enter, Esc. F5, F11 and F12 are always the browser's.
@@ -446,7 +446,7 @@ Rule: C decides **what happens**, also what a key, a click or a held button mean
 
 ### 7.1 Full screen
 
-`app/full-screen.ts` is the only place that asks the browser for it. The key, the button, the first tap and the row of the options call it. Nobody keeps the state: Esc, F11 or a gesture of the phone can end it at any time, so the button, the row and the edge scrolling ask the browser each time (`isFull`).
+`app/full-screen.ts` is the only place that asks the browser for it. The key, the button, the first tap and the setting call it. Nobody keeps the state: Esc, F11 or a gesture of the phone can end it at any time, so the button, the setting and the edge scrolling ask the browser each time (`isFull`).
 
 - **F** toggles it everywhere: in menus, on the star map, in a mission, in the encyclopaedia, during films and while the input is locked. Neither the rules nor a film hear of the key. It goes by the rule of 5.1, so it is the same key on German, French and Russian keyboards. With Ctrl, Alt or Command it belongs to the browser, and while a text is typed it is a letter. On Colemak the letter F lies on the place of E and turns the view.
 - **The button** stands in the upper right corner of all menus before a game, beside the title, where the original has nothing. For a mouse it is 32 units with only the corners of a screen, for fingers it is 44 CSS pixels high and has the words. A page that has moved up shows only the corners, because its rows pass there. In a mission and on the star map only players with fingers have it, beside the button of the menu (chapter 8). It is gone while the page is full, on the home screen, and where the browser cannot do it.
@@ -504,7 +504,7 @@ The original needs 480 rows. On a phone with the bars of its browser that is hal
 - A unit of the panel is 1 CSS pixel, or as much as fits.
 - **If the whole panel would be smaller than 0.7,** its lower part, with spells, buildings and followers, stands beside the upper one, as long as both take no more than a third of the window. Then it needs 277 rows instead of 480. Nothing scrolls, so every button is always one tap away, and the picture is the original's in two pieces. A wide, low window has the room.
 - The message box takes the same size if it fits, else less.
-- **A page** is a menu, before a game, over it or over the star map, the encyclopaedia or the statistics. A unit of it is 1 CSS pixel if it would be smaller than 0.7 (`pageOf`), or as much as the width allows. It is higher than the window then and moves under the finger; two arrows at the right edge show that there is more and move it too. A row is 30 CSS pixels high instead of 15. A new page begins at its top, also another page of the options, the menu over a game in its middle, where its rows are. In the encyclopaedia the page moves first, and at its end the text goes on.
+- **A page** is a menu, before a game, over it or over the star map, the encyclopaedia or the statistics. A unit of it is 1 CSS pixel if it would be smaller than 0.7 (`pageOf`), or as much as the width allows. It is higher than the window then and moves under the finger; two arrows at the right edge show that there is more and move it too. A row is 30 CSS pixels high instead of 15. A new page begins at its top, the menu over a game in its middle, where its rows are. In the encyclopaedia the page moves first, and at its end the text goes on.
 - **A name that is typed** moves up to a tenth of the window, or upright to two fifths, because the keyboard on the glass covers what is below.
 - **Star map:** its panel is as large as a page, and the nearest level within 14 pixels counts. Space stays as it is.
 - **Notch and round corners:** the land goes on below them, the panel and the buttons keep away.
@@ -538,7 +538,7 @@ Without fingers a small window looks as before.
 | `judge/fingers.test.ts` | mission 1 through the real rules, once with the mouse and once with fingers: select, add, walk, let go, box, hut, Blast. The orders are the same, number by number |
 | `node judge/fingers-page.ts 757 248` | a real browser with nothing but fingers, at any size: title page, options, star map, saving with a typed name, mission, statistics, encyclopaedia, menu, the end of a mission, loading, and back to the main menu |
 | `app/full-screen.test.ts`, `judge/full-screen.test.ts` | who is offered the full screen, what the browser is asked for, and that the button covers nothing of the original at eleven sizes from 320 x 568 to 32:9 |
-| `node judge/full-screen.ts` | a real browser: F on every screen and in a film, the button, the row of the options, Esc; a phone with fingers; an iPhone, by taking the full screen away from Chromium |
+| `node judge/full-screen.ts` | a real browser: F on every screen and in a film, the button, the setting, Esc; a phone with fingers; an iPhone, by taking the full screen away from Chromium |
 | `python judge/camera.py`, `node judge/camera.ts` | chapter 2 |
 
 What is under the pointer is given in the first two; `judge/pointed.py` compares that.

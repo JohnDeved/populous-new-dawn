@@ -14,7 +14,7 @@ import type { Controls, Interface, Moment, Picture } from '../parts.ts'
 import type { CameraMan } from './camera.ts'
 import { BACK, type Drag, FORWARD, LEFT, merge, NO_DRAG, RIGHT } from './hands.ts'
 import { FIND, Keys } from './keys.ts'
-import { ownKeys } from './own-keys.ts'
+import { createOwnKeys } from './own-keys.ts'
 import { isOnPage } from './page.ts'
 import { createTouch } from './touch.ts'
 
@@ -22,6 +22,8 @@ import { createTouch } from './touch.ts'
 const [WIDTH, HEIGHT] = [640, 480]
 /** A place on the control panel without a button. A click there does nothing. */
 const NOWHERE = { x: 1, y: HEIGHT - 2 }
+/** CSS pixels at the edge that scroll in a window, where the pointer does not stop at the last one. */
+const EDGE = 6
 /** Way in units before a press of the right button becomes a drag. */
 const DRAG_STARTS = 6
 /**
@@ -75,7 +77,7 @@ export function createControls(
 ): Controls {
   const { globals, rules } = game
   const keys = new Keys(game)
-  ownKeys(game, keys)
+  const ownKeys = createOwnKeys(game, keys)
   /** The pointer in units, and its way in a drag that the camera has not made yet. */
   const pointer = { x: 0, y: 0, wayX: 0, wayY: 0, inside: false }
   /** The browser has told where the pointer is. */
@@ -106,6 +108,7 @@ export function createControls(
   const wheel = { way: 0, time: 0, done: false }
   /** Another window is in front. */
   let away = false
+  let scrolls: Controls['edge'] = 'on'
   /** In order. */
   const waiting: Event[] = []
 
@@ -130,14 +133,15 @@ export function createControls(
   const playing = () => inMission(game)
   const locked = () => !playing() || isMenuOpen(game) || Boolean(globals.level_flags_1 & LOCKED)
 
-  /** The outermost pixels scroll in fullscreen. In a window they are too hard to hit. */
+  /** The outermost pixels scroll. */
   function edges(): number {
     if (!pointer.inside || globals.camera_drag || shift.x || shift.y) return 0
-    if (!isFull()) return 0
+    if (scrolls === 'off' || (scrolls === 'full' && !isFull())) return 0
     const { x, y } = pointer
-    const [right, bottom] = [(innerWidth - 1) * unit, (innerHeight - 1) * unit]
-    const sideways = x < unit ? LEFT : x >= right ? RIGHT : 0
-    const bits = sideways | (y < unit ? FORWARD : y >= bottom ? BACK : 0)
+    const wide = isFull() ? 1 : EDGE
+    const [right, bottom] = [(innerWidth - wide) * unit, (innerHeight - wide) * unit]
+    const sideways = x < wide * unit ? LEFT : x >= right ? RIGHT : 0
+    const bits = sideways | (y < wide * unit ? FORWARD : y >= bottom ? BACK : 0)
     return bits && !isBookOpen(game) ? bits : 0
   }
 
@@ -481,6 +485,13 @@ export function createControls(
     set originalKeys(wanted) {
       keys.original = wanted
     },
+    get edge() {
+      return scrolls
+    },
+    set edge(wanted) {
+      scrolls = wanted
+    },
+    ownKeys,
     get fingers() {
       return touch.used
     },

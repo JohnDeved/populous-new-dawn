@@ -55,13 +55,15 @@ export interface Recording {
   sums: [ticks: number, sum: number][]
 }
 
-/** What the interface and the player's own keys tell the rules by writing it, as i32. */
+/** What the interface, the settings and the player's own keys tell the rules by writing it, as i32. */
 export const TOLD = [
   ['default_key_bindings', 564],
   ['message_box_places', 12],
   ['help_scroll_end', 1],
   ['tooltip_scroll', 1],
   ['tooltip_scroll_wait', 1],
+  ['level_flags', 1],
+  ['session_flags_2', 1],
 ] as const satisfies [GlobalName, number][]
 
 /** `class` and `model` of a reward. The original's drawing notes there where it is on the screen. */

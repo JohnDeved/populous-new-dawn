@@ -1,8 +1,11 @@
 import * as React from 'react'
 import { type Root, createRoot } from 'react-dom/client'
 import type { Game } from '../../game/game.ts'
+import type { Art } from '../parts.ts'
+import { type Dress, dress } from './parts/art.ts'
 
 export { React }
+export * as parts from './parts/parts.tsx'
 
 /** In a window these are not for the game. It may hear that a key comes up, which it saw go down. */
 const OWN =
@@ -11,16 +14,24 @@ const OWN =
 /** Text fields keep the keys, and a list while it is open. All else gives them back to the game. */
 const CHOICE = 'select, [type=checkbox], [type=radio], [type=range]'
 const TEXT = `input:not(${CHOICE}), textarea, [contenteditable]`
+/** A window over everything keeps the keys until it closes. Not the game, the parts say what they do. */
+const OVER = '.pop-over'
+/** Parts that make the sound of a button. */
+const PRESSED = '.pop-over button:not(:disabled), .pop-choice span'
 
 let game: Game
 let root: Root
+let look: Dress
 const shown = new Map<string, React.ComponentType>()
 
 /** For the game the pointer is outside of the page now. */
 const leave = () => document.documentElement.dispatchEvent(new PointerEvent('pointerleave'))
 
-/** Puts the place for all windows over the canvas. Beside them every click is the game's. */
-export function open(given: Game): void {
+/**
+ * Puts the place for all windows over the canvas. Beside them every click is the game's. `click`: the
+ * sound of a button.
+ */
+export function open(given: Game, art: Art, click: () => void): void {
   game = given
   const place = document.createElement('div')
   place.id = 'windows'
@@ -29,17 +40,26 @@ export function open(given: Game): void {
   // A button that was pressed would keep the keys. Its press may end beside the window
   const release = () => {
     const at = document.activeElement
-    if (at instanceof HTMLElement && place.contains(at) && !at.matches(`${TEXT}, select`)) at.blur()
+    if (!(at instanceof HTMLElement) || !place.contains(at) || at.closest(OVER)) return
+    if (!at.matches(`${TEXT}, select`)) at.blur()
   }
   addEventListener('mouseup', release, true)
   place.addEventListener('change', ({ target }) => {
-    if (target instanceof HTMLElement && target.matches(CHOICE)) target.blur()
+    if (!(target instanceof HTMLElement) || !target.matches(CHOICE)) return
+    if (target.closest(OVER)) click()
+    else target.blur()
+  })
+  place.addEventListener('click', ({ target }) => {
+    if (target instanceof Element && target.closest(PRESSED)) click()
   })
   document.body.append(place)
+  look = dress(place, art)
+  game.events.on('mission', look.renew)
   root = createRoot(place)
 }
 
 export function put(name: string, Content: React.ComponentType): void {
+  look.renew()
   shown.set(name, Content)
   draw()
 }

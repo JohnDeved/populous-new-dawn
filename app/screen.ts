@@ -25,6 +25,8 @@ interface Window {
   edges?: Edges
   /** The player uses his fingers. */
   fingers?: boolean
+  /** So large he wants what they press, 1 for the usual size. */
+  finger?: number
   full?: Screen['full']
 }
 
@@ -43,7 +45,7 @@ export function screenOf(
   window: Window,
   { size = [WIDTH, HEIGHT] as readonly [number, number], panel = PANEL } = {}
 ): Screen {
-  const { ratio, fingers = false, edges = NO_EDGES, full } = window
+  const { ratio, fingers = false, finger = 1, edges = NO_EDGES, full } = window
   const [width, height] = [Math.round(window.width * ratio), Math.round(window.height * ratio)]
   const scale = Math.min(width / size[0], height / size[1])
   const screen = {
@@ -59,7 +61,7 @@ export function screenOf(
 
   const unit = scale / ratio
   const free = (window.height - edges.top - edges.bottom) / unit
-  const large = Math.max(FINGER / unit, 1)
+  const large = Math.max((finger * FINGER) / unit, 1)
   let [zoom, fold] = [Math.min(large, free / HEIGHT), 0]
   if (panel && zoom * unit < LOW) {
     const room = Math.min(free / (HEIGHT - LOWER), (screen.width * WIDEST) / (2 * panel))
@@ -75,6 +77,7 @@ export function screenOf(
   const columns = fold ? 2 : 1
   return {
     ...screen,
+    finger,
     panel: panel && (panel * columns + around.left) * zoom,
     zoom,
     fold,

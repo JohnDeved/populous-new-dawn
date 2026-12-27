@@ -22,8 +22,6 @@ declare const interfaces: Interface
 const FOLDER = 'work/full-screen'
 /** Numbers of menus. */
 const [MAIN, OPTIONS, TITLE] = [0, 13, 20]
-/** The row Full Screen of the options. */
-const ROW = 22
 /** `window_is_open` */
 const ENCYCLOPAEDIA = 2
 
@@ -136,24 +134,14 @@ async function desktop() {
   await toggles('main menu')
   await page.waitForTimeout(500)
   await photo('main')
-  const row = () =>
-    page.evaluate(
-      ([options, wanted]) => {
-        const { rows } = game.list('menus', 'menu')[options!]!
-        const { item } = game.view('menu_row', rows + wanted! * game.sizeOf('menu_row'))
-        return game.view('menu_item', item).value
-      },
-      [OPTIONS, ROW]
-    )
-  await page.evaluate(number => {
-    game.rules.call('open_menu', number)
-    game.rules.call('show_direct3d_options')
-  }, OPTIONS)
+  await page.evaluate(number => game.rules.call('open_menu', number), OPTIONS)
   await until('options', isMenu(OPTIONS))
-  for (const full of [1, 0]) {
+  await page.click('.pop-tabs button:has-text("Graphics")')
+  for (const full of ['On', 'Off']) {
     await page.keyboard.press('KeyF')
     await page.waitForTimeout(700)
-    const shown = await row()
+    const row = page.locator('.pop-row', { hasText: 'Full screen' })
+    const shown = await row.locator('.pop-switch').textContent()
     say(shown === full, 'the row of the options agrees', shown)
   }
 

@@ -448,11 +448,19 @@ test('an open book takes the wheel, also while the rules take no input', () => {
   assert.deepEqual(tick(), ['scroll 2', 'scroll -99', [1, 1]])
 })
 
-test('the edges of the screen scroll only in fullscreen, and wide ones have theirs further out', () => {
-  const { at, tick, moves, media } = pretend({ width: 853, height: 480 })
-  at(0, 200)
-  assert.deepEqual([tick()[0], moves()[0]], [[1, 200], 0])
+test('the edges of the screen scroll as the player wants, and wide ones have theirs further out', () => {
+  const { at, tick, moves, media, controls } = pretend({ width: 853, height: 480 })
+  // The pointer does not stop at the last pixel of a window
+  at(4, 200)
+  assert.deepEqual([tick()[0], moves()[0]], [[0, 200], 4])
+  controls.edge = 'full'
+  assert.deepEqual([tick()[0], moves()[0]], [[4, 200], 0])
   media.matches = true
+  assert.deepEqual([tick()[0], moves()[0]], [[4, 200], 0])
+  at(0, 200)
+  controls.edge = 'off'
+  assert.deepEqual([tick()[0], moves()[0]], [[1, 200], 0])
+  controls.edge = 'on'
   assert.deepEqual([tick()[0], moves()[0]], [[0, 200], 4])
   at(700, 200)
   assert.deepEqual([tick()[0], moves()[0]], [[638, 200], 0])

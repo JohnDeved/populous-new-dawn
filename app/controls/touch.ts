@@ -502,9 +502,13 @@ export function createTouch(
   addEventListener('pointercancel', event => goes(event.pointerId, event.timeStamp, true))
   // No second click from the mouse that browsers make up, no zoom, no selected text
   for (const name of ['touchstart', 'touchend', 'gesturestart'])
-    addEventListener(name, event => isOnPage(event) || event.preventDefault(), {
-      passive: false,
-    })
+    addEventListener(
+      name,
+      event => isOnPage(event) || !event.cancelable || event.preventDefault(),
+      {
+        passive: false,
+      }
+    )
 
   return {
     get used() {

@@ -11,6 +11,7 @@ import type { Tick } from '../game/clock.ts'
 import type { Game, Mod, Pointed } from '../game/game.ts'
 import type { PlaceHook, Places } from '../game/places.ts'
 import type { Box, Item } from './interface/items.ts'
+import type * as Parts from './windows/parts/parts.tsx'
 
 /** What the main loop calls. */
 export interface Part {
@@ -78,6 +79,8 @@ export interface Screen {
   panel: number
   /** The player uses his fingers. */
   fingers: boolean
+  /** So large he wants what they press. Missing: 1, the usual size. */
+  finger?: number
   /** The button for the full screen shows, or with it how to get there. Nothing: there is no way, or no need. */
   full?: 'button' | 'advice' | undefined
   /**
@@ -188,6 +191,40 @@ export interface Card {
   triangle(corners: ArrayLike<number>, tile: number, light: number, opacity: number): void
 }
 
+/** One thing the player can set. Our own parts and mods add theirs with `Settings.add`. */
+// oxlint-disable-next-line typescript/no-explicit-any -- a list holds settings of all kinds
+export interface Setting<T extends number | string | boolean = any> {
+  /** For the store: short, never changed, such as 'land detail'. */
+  name: string
+  /** Where it stands: a page such as 'Graphics', and a heading on it. */
+  page: string
+  group?: string
+  label: string
+  /** One short sentence, if the label is not enough. */
+  hint?: string
+  /** What there is to choose, or from, to and step of a slider. Neither: on and off. */
+  choices?: readonly (readonly [value: T, label: string])[]
+  range?: { from: number; to: number; step: number; show?(value: number): string }
+  /** What a new player gets. */
+  standard: T
+  /** Carries it out at once, also when the page starts. */
+  set(value: T): void
+  /** Not here, for example on this device: then it is grey, with this reason. */
+  missing?(): string | undefined
+  /** Only of use while this holds, such as the strength of a filter that is on. */
+  shown?(value: (name: string) => unknown): boolean
+}
+export interface Settings {
+  add(setting: Setting): () => void
+  // oxlint-disable-next-line typescript/no-explicit-any -- its type belongs to the setting
+  get(name: string): any
+  // oxlint-disable-next-line typescript/no-explicit-any -- its type belongs to the setting
+  set(name: string, value: any): void
+  /** Tells of every change. */
+  on(change: (name: string) => void): () => void
+  readonly all: readonly Setting[]
+}
+
 /** What the performance display looks at. */
 export interface Inside {
   renderer: THREE.WebGPURenderer
@@ -243,11 +280,15 @@ export interface Interface extends Part {
   movePage(way: number): boolean
   /** Where a finger points, or none. There is no arrow then, only what hangs beside it. */
   touch(at?: { x: number; y: number }): void
+  readonly art: Art
 }
 
 export interface Controls extends Part {
-  /** W, A, S, D, Q and E have the original's meaning and do not move the camera. Kept in the browser. */
+  /** W, A, S, D, Q and E have the original's meaning and do not move the camera. */
   originalKeys: boolean
+  /** Whether the edge of the screen scrolls: always, only if the page fills the screen, or never. */
+  edge: 'on' | 'full' | 'off'
+  readonly ownKeys: OwnKeys
   /** Another window is in front: the game stands still, unless others play too. */
   readonly away: boolean
   /** The player uses his fingers. Then what he hits is larger, see `Screen.zoom`. */
@@ -265,6 +306,8 @@ export interface Sound extends Part {
   play(cue: number, object?: number, flags?: number): void
   /** The sample of each cue, for mods. */
   readonly cues: Places<Cue>
+  /** It is also heard while another window is in front. */
+  behind: boolean
 }
 
 export interface Files {
@@ -279,8 +322,55 @@ export interface Files {
 export interface Windows {
   /** Shows a component until the answer is called. An error takes only this window away. */
   add(name: string, content: React.ComponentType): () => void
-  /** React for those who bring their own code, and `useGame` of app/windows/place.tsx. */
-  react(): Promise<typeof React & { useGame<T>(read: (game: Game) => T): T }>
+  /** React for those who bring their own code, and what app/windows offers with it. */
+  react(): Promise<typeof React & WindowTools>
+}
+
+/** For components, see app/docs/settings.md. */
+export interface WindowTools {
+  /** Something of the game. The component is drawn anew when it is another one. */
+  useGame<T>(read: (game: Game) => T): T
+  /** Ready-made parts in the look of the original. */
+  parts: typeof Parts
+}
+
+/** Red, green, blue and opacity of every pixel. One pixel is a unit. */
+export interface Drawn {
+  width: number
+  height: number
+  pixels: Uint8ClampedArray<ArrayBuffer>
+}
+
+/** Pictures and letters of the original for windows that are not painted. */
+export interface Art {
+  /** Another number: a mission or a mod has brought other colours or pictures. */
+  readonly edition: string
+  pictures(): Record<ArtName, Drawn>
+  /** The letters of a font from the space on, and the height of a line. */
+  letters(font: 'small' | 'plain' | 'large'): { height: number; letters: Drawn[] }
+}
+/** Buttons and the like are frames, so that they fit around everything. */
+export type ArtName =
+  | 'glass'
+  | 'button'
+  | 'button-held'
+  | 'button-lit'
+  | 'tab'
+  | 'tab-open'
+  | 'tab-lit'
+  | 'bar'
+  | 'knob'
+  | 'knob-lit'
+  | 'handle'
+  | 'handle-lit'
+
+/** The keys of the player's own, for the page that changes them. */
+export interface OwnKeys {
+  /** What can have another key, with the name of its key now. */
+  list(): readonly { action: number; name: string; key: string }[]
+  /** False: this key cannot be had. Who had it gets the one that is free now. */
+  change(action: number, event: KeyboardEvent): boolean
+  reset(): void
 }
 
 /** What the lists of saved games show. */
@@ -334,6 +424,7 @@ export interface Api extends Pick<Mod, 'hook' | 'on'> {
   cue: Access<Cue>
   /** They go away with the mod. A second React in the page would break the hooks of the first. */
   windows: Windows
+  settings: Settings
   three: typeof THREE
   tsl: typeof TSL
 }

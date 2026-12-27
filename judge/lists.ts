@@ -36,7 +36,7 @@ import { screenOf } from '../app/screen.ts'
 import { readProgram } from '../game/built.ts'
 import { Game } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
-import { CREDITS, NO_PANEL, PLAYING, STAR_MAP } from '../game/situation.ts'
+import { CREDITS, NO_PANEL, PLAYING, showsOptions, STAR_MAP } from '../game/situation.ts'
 import { readGameFile } from './files.ts'
 import { scenesIn } from './scenes.ts'
 
@@ -309,6 +309,7 @@ function main() {
     const { image, milliseconds } = readImage(gunzipSync(readFileSync(`${FOLDER}/${scene}.memory`)))
     game.restore(image)
     game.milliseconds = milliseconds
+    if (showsOptions(game)) continue // We have settings of our own there
     for (const item of list.draws)
       if (item.layer !== 'world' && !elementOf(item, game)) seen.add(item.by)
     if (list.pointer && game.globals.info_panel_count) {
