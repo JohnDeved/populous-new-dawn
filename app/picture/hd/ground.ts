@@ -43,6 +43,7 @@ import {
   type Painter,
   ramp,
   ROWS,
+  STEEP as SHEER,
   STEPS,
   WANDER,
   WATERY,
@@ -125,6 +126,8 @@ const BANK = 1.1
 const COLD_ROWS = Infinity
 /** The hue of bare earth, as bright as the grass that grew there. */
 const EARTH = vec3(1.3, 0.92, 0.6)
+/** Each square of so many texels of a swamp can have a bubble, that lives so many turns. Few have one. */
+const BUBBLES = { room: 6, slow: 60, few: -0.1, wide: 2.8 }
 /** The class of effects, and which of them is a swamp. It lies on 3 x 3 cells. */
 const [EFFECTS, SWAMP] = [7, 18]
 
@@ -184,6 +187,8 @@ export class Materials {
   readonly snowy = uniform(0)
   /** 0 in a desert, whose pale ground is never snow. */
   private readonly frosty = uniform(1)
+  /** Turns of the game, for what moves. */
+  private readonly turn = uniform(-1)
   /** See DUNES. */
   private readonly dunes = uniform(new Vector2())
   private bank = ''
@@ -198,7 +203,6 @@ export class Materials {
   /** The swamp cells of the last turn, and of this one. */
   private swamps = new Uint8Array(CELLS)
   private marked = new Uint8Array(CELLS)
-  private turn = -1
   /** Where people walk just now. */
   trails: Trails | undefined
   /** What it leaves on the ground. */
@@ -303,8 +307,8 @@ export class Materials {
   /** Swamps come and go without a change of the land. */
   private findSwamps(): void {
     const { game } = this.stage
-    if (game.state.turn === this.turn) return
-    this.turn = game.state.turn
+    if (game.state.turn === this.turn.value) return
+    this.turn.value = game.state.turn
     const { marked, swamps } = this
     marked.fill(0)
     game.each(({ model, x, y }) => {
@@ -386,9 +390,10 @@ export class Materials {
           (((cell >> 7) * FINE + y * step + 2) & 255) * 256 +
             (((cell & 7) * FINE + x * step + 2) & 255)
         ]!
-      const sand = isCoast
-        ? sandA! * ka + sandB! * kb + sandC! * kc + sandD! * kd + wander * WANDER
-        : -1
+      const sand =
+        isCoast && painter.slopeAt(cell, u, v) < SHEER
+          ? sandA! * ka + sandB! * kb + sandC! * kc + sandD! * kd + wander * WANDER
+          : -1
       const beach = ramp(-0.12, 0.12, sand)
       const grown =
         Math.max(plants / 4, 160 * wet) *
@@ -749,6 +754,39 @@ export class Materials {
     return bright
   }
 
+  /** Thick bubbles grow in the water of a swamp and burst, each in whole texels. `still`: its light without them. */
+  private bubbling(
+    place: Node<'vec2'>,
+    pool: Node<'float'>,
+    still: Node<'vec3'>,
+    own: Node<'vec3'>,
+    light: Node<'vec3'>,
+    sunny: Node<'float'>
+  ): Node<'vec3'> {
+    const { room, slow, few, wide } = BUBBLES
+    const texel = place.mul(FINE).toVar()
+    const home = texel.div(room).floor().toVar()
+    const luck = signed(
+      texture(this.details, home.add(0.5).div(SIDE)).depth(int(CHANCE)).level(float(0))
+    ).toVar()
+    const life = this.turn.div(slow).add(luck.x.mul(7)).fract().toVar()
+    const from = texel.sub(home.add(0.5).mul(room)).toVar()
+    const far = from.length().toVar()
+    const size = life.div(0.9).min(1).sqrt().mul(wide).toVar()
+    const isThere = luck.z.greaterThan(few).and(pool.greaterThan(0.4)).and(far.lessThan(size))
+    const high = size.mul(size).sub(far.mul(far)).max(0).sqrt()
+    const facing = dot(normalize(vec3(from.x, high.add(0.3), from.y)), this.air.toSun)
+      .max(0)
+      .toVar()
+    const skin = own
+      .mul(light)
+      .mul(facing.mul(1.1).add(0.35))
+      .add(this.air.light.mul(facing.pow(30)).mul(sunny).mul(0.7))
+    // At its end only a ring is left
+    const ring = far.greaterThan(size.sub(1)).select(own.mul(light).mul(0.9), still)
+    return isThere.select(life.lessThan(0.9).select(skin, ring), still)
+  }
+
   /**
    * Light that comes back from this ground, and how much of it shines. `light` is all that falls on it,
    * `own` its colour, and `eye` the way from the eye to it.
@@ -830,7 +868,7 @@ export class Materials {
       seen.addAssign(GOLDEN.mul(air.light).mul(glints))
     })
     If(rock.greaterThan(0.02), () => {
-      const dull = own.mul(facing.pow(18)).mul(rock.mul(wet.oneMinus())).mul(0.9)
+      const dull = own.mul(facing.pow(18)).mul(rock.mul(wet.oneMinus())).mul(0.45)
       seen.addAssign(dull.mul(air.light).mul(sunny))
     })
     If(wet.greaterThan(0.02), () => {
@@ -838,7 +876,8 @@ export class Materials {
       const mirror = toEye.y.oneMinus().pow(3).mul(0.4).add(0.06).mul(pool)
       const gleam = mix(facing.pow(40).mul(0.12), facing.pow(400).mul(2), pool).mul(sunny)
       const mud = mix(seen.mul(0.62), seen.mul(0.3), pool)
-      const swamp = mix(mud, air.middle.add(own).mul(0.6), mirror).add(air.light.mul(gleam))
+      const still = mix(mud, air.middle.add(own).mul(0.6), mirror).add(air.light.mul(gleam))
+      const swamp = this.bubbling(place, pool, still, own, light, sunny)
       // Lava: a crust that is dark and rough, more of it where it is cooler, and light from the cracks
       const heat = own.r.mul(0.6).add(own.g.mul(0.7)).toVar()
       const from = mix(-0.5, 1, heat.smoothstep(0.02, 0.7))

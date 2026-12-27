@@ -34,20 +34,30 @@ import {
   type WebGPURenderer,
 } from 'three/webgpu'
 import {
+  BARE,
   BESIDE,
+  BY_SEA,
   CALMER,
+  CLIFF_ROW,
   DAMPED,
   DAZZLING,
+  DRY,
   FINE,
+  GROUND_ROW,
+  LAPS,
   LOOSE,
   MARKED,
   MOST_MARKS,
   type Painter,
   RAGGED,
   RIM,
+  SANDY,
   SEA,
   SEEN_ROW,
+  STEEP,
+  TALL,
   WANDER,
+  WIDE,
 } from './bake.ts'
 import { CellTexture } from './cells.ts'
 import type { Colours } from './colours.ts'
@@ -67,8 +77,11 @@ const GRAIN = { dark: 10, row: 16, from: 60, to: 210 }
 const UNEVEN = 60
 /** Footprints are so much brighter than the original's, or they would be lost in the finer detail. */
 const CLEARER = 1.25
-/** Each corner has its fog and its sand in one number: fog up to this, and sand in such steps from the least on. */
-const PACK = { fog: 64, step: 1000, least: -10 }
+/**
+ * Each corner has its fog, its sand and the laps of its cell in one number: fog up to this, laps, see
+ * `Painter.lapsOn`, and sand in such steps from the least on.
+ */
+const PACK = { fog: 64, laps: 16, step: 500, least: -10 }
 /** For 2D-HD: how much brighter sand gets for each step of darkness, and that much its grains differ. */
 const [LIT, UNLIKE] = [-0.0036, 0.05]
 /** The grain's own steps in its texture, see GRAIN in finer.ts. */
@@ -84,7 +97,7 @@ export class Relief {
     TABLE.height,
     TABLE.cliff
   )
-  /** Row, darkness and cliff of each corner, and its fog with its sand, see PACK. */
+  /** Row, darkness and cliff of each corner, and its fog, laps and sand, see PACK. */
   private readonly corners = new DataTexture(
     new Float32Array(4 * MAP * MAP),
     MAP,
@@ -153,7 +166,8 @@ export class Relief {
       for (let i = 0; i < corners.length / 4; i++) {
         const sand = isFlat ? painter.sandAt(i) : PACK.least
         const steps = Math.round((sand - PACK.least) * PACK.step)
-        corners[4 * i + 3] = steps + corners[4 * i + 3]! / PACK.fog
+        const laps = isFlat ? painter.lapsOn(i) : 0
+        corners[4 * i + 3] = steps * PACK.laps + laps + corners[4 * i + 3]! / PACK.fog
       }
       this.shore.value.set(shore.row, shore.land)
       this.sand.value.fromArray(shore.sand).divideScalar(255)
@@ -218,7 +232,14 @@ export class Relief {
       const { x: column, y: row } = mod(cell.add(vec2(x, y)), MAP)
       const read = textureLoad(corners, ivec2(int(column.add(0.5)), int(row.add(0.5)))).toVar()
       const land = vec4(read.xyz, read.w.fract().mul(PACK.fog))
-      return { land, sand: read.w.floor().div(PACK.step).add(PACK.least) }
+      const laps = read.w.floor().mod(PACK.laps).toVar()
+      const sand = read.w
+        .floor()
+        .sub(laps)
+        .div(PACK.laps * PACK.step)
+        .add(PACK.least)
+      const above = read.x.sub(select(read.z.greaterThan(0), CLIFF_ROW, GROUND_ROW)).toVar()
+      return { land, sand, laps, above }
     }
     const [a, b, c, d] = [corner(0, 0), corner(1, 0), corner(0, 1), corner(1, 1)]
     const land = mix(mix(a.land, b.land, part.x), mix(c.land, d.land, part.x), part.y)
@@ -245,9 +266,14 @@ export class Relief {
       .add(rise)
       .add(found.w.mul(GRAIN.row / STEP).mul(uneven))
       .toVar()
+    const sandy = mix(mix(a.sand, b.sand, part.x), mix(c.sand, d.sand, part.x), part.y).toVar()
+    const isBySea = sandy.greaterThan(SANDY - BY_SEA)
     const line = height.add(rise.mul(CALMER)).toVar()
     const isWater = line.lessThan(shore.x)
-    if (wander) row.assign(select(isWater, line.min(shore.y.sub(1)), row.max(shore.y)))
+    if (wander)
+      row.assign(
+        select(isWater, line.min(shore.y.sub(1)), row.max(shore.y.add(select(isBySea, DRY, 0))))
+      )
     const shade = dark
       .add(select(sea, 0, found.y.mul(255)))
       .add(found.z.mul(GRAIN.dark / STEP))
@@ -276,12 +302,34 @@ export class Relief {
     if (!wander) return vec4(colour.mul(clear).mul(path).min(1), 1)
 
     // Bays, tongues and islands of sand. The finest grain gives the loose ones
-    const sandy = mix(mix(a.sand, b.sand, part.x), mix(c.sand, d.sand, part.x), part.y).toVar()
     const loose = found.z
       .div(STEP)
       .clamp(-1, 1)
       .mul(LOOSE / 2)
-    const left = sandy.add(wander(at).mul(WANDER)).sub(rise.mul(RAGGED)).add(loose).toVar()
+    const moved = wander(at).toVar()
+    // Beach goes up to the foot of a slope, and laps a little onto it
+    const lap = moved.mul(LAPS[1]).add(LAPS[0])
+    const lapsFrom = (side: number, isNear: Node<'bool'>) =>
+      a.laps.div(side).floor().mod(2).greaterThan(0.5).and(isNear)
+    const isLapped = lapsFrom(1, part.x.lessThan(lap))
+      .or(lapsFrom(2, part.x.greaterThan(lap.oneMinus())))
+      .or(lapsFrom(4, part.y.lessThan(lap)))
+      .or(lapsFrom(8, part.y.greaterThan(lap.oneMinus())))
+    const slopes = vec2(
+      mix(b.above.sub(a.above), d.above.sub(c.above), part.y),
+      mix(c.above.sub(a.above), d.above.sub(b.above), part.x)
+    )
+    const high = mix(mix(a.above, b.above, part.x), mix(c.above, d.above, part.x), part.y)
+    const isRock = slopes
+      .length()
+      .greaterThan(STEEP * WIDE)
+      .or(high.greaterThan(TALL))
+      .and(isLapped.not())
+    const left = select(
+      isRock,
+      -BARE,
+      sandy.add(moved.mul(WANDER)).sub(rise.mul(RAGGED)).add(loose)
+    ).toVar()
     // Ground beside the sea has no colour of water: dark slopes have that high up
     const isBlue = colour.b
       .greaterThan(max(colour.r, colour.g).mul(1.12))
