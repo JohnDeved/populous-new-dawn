@@ -12,6 +12,9 @@ import { winFour } from './mission4.ts'
 import { winFive } from './mission5.ts'
 import { winSix } from './mission6.ts'
 import { winSeven } from './mission7.ts'
+import { winEight } from './mission8.ts'
+import { winNine } from './mission9.ts'
+import { winTen } from './mission10.ts'
 import { cell, near, type Quick, runRoute, type Someone, type Thing } from './quick.ts'
 import { winOne } from './speedrun.ts'
 
@@ -368,6 +371,7 @@ if (import.meta.main) {
     allowPositionals: true,
     options: { show: { type: 'boolean' }, starts: { type: 'boolean' } },
   })
+  const withLand = { 8: winEight, 9: winNine, 10: winTen }
   const wins: Record<string, (p: Quick, show: boolean) => void> = {
     1: winOne,
     2: winTwo,
@@ -376,9 +380,13 @@ if (import.meta.main) {
     5: winFive,
     6: winSix,
     7: winSeven,
+    ...withLand,
   }
   for (const mission of positionals)
     if (!Object.hasOwn(wins, mission)) throw new Error(`No route for mission ${mission}`)
   for (const mission of positionals.length ? positionals : Object.keys(wins))
-    await runRoute(Number(mission), wins[mission]!, values)
+    await runRoute(Number(mission), wins[mission]!, {
+      ...values,
+      land: Object.hasOwn(withLand, mission),
+    })
 }
