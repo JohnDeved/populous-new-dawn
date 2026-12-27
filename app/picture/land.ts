@@ -127,7 +127,7 @@ export function land(stage: Stage): Layer {
       if (hd && casts) {
         const flat = a.flat.mul(own.x).add(b.flat.mul(own.y)).add(c.flat.mul(own.z)).toVar()
         cast.assign(hd.shadow.height(flat))
-        return hd.shadow.clip(flat)
+        return hd.shadow.clip(flat, true)
       }
       const bent = a.bent.mul(own.x).add(b.bent.mul(own.y)).add(c.bent.mul(own.z)).toVar()
       const corner = a.corner.mul(own.x).add(b.corner.mul(own.y)).add(c.corner.mul(own.z))

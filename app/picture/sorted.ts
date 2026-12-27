@@ -41,6 +41,7 @@ import {
 } from 'three/webgpu'
 import { type Banks, EFFECTS, TILES } from './banks.ts'
 import { glow, shade } from './colours.ts'
+import type { Skin } from './hd/depth.ts'
 import type { Hd } from './hd/hd.ts'
 import { type Layer, PASS, type Stage } from './stage.ts'
 import { twice } from './twice.ts'
@@ -728,8 +729,10 @@ function createMaterial(
     )
     return tinted(mix(sum, round, large), tint)
   })
+  /** For 2D-HD: the square of a tile that is seen, where joints lie deeper. */
+  let square: Node<'vec2'> | undefined
   const tile = Fn(([number, light]: [Node<'float'>, Node<'float'>]) => {
-    const lit = litTile(banks, number, uv, light.min(32)).toVar()
+    const lit = litTile(banks, number, uv, light.min(32), square).toVar()
     const own = textureLoad(colours, ivec2(int(light.sub(COLOUR - 0.5).clamp(0, 255)), int(0)))
     const marked = select(
       light.lessThan(RED - 0.5),
@@ -738,7 +741,7 @@ function createMaterial(
     )
     const colour = select(
       light.lessThan(COLOUR - 0.5),
-      litTile(banks, number, uv, light).rgb,
+      litTile(banks, number, uv, light, square).rgb,
       marked
     )
     return vec4(colour, 1).mul(select(look.y.greaterThan(0), lit.a.mul(look.y), 1))
@@ -785,12 +788,14 @@ function createMaterial(
   }
   if (world && point && falls && stood && above && face) {
     const kind = floor(falls.y.mul(100).add(0.5)).div(100)
-    const shown = Fn(() => {
-      const plain = seen().toVar()
-      const near = max(uv.sub(0.5).mul(2).length().oneMinus(), 0)
-      const dark = vec4(0, 0, 0, min(near.mul(1.7), 1).mul(look.y))
-      return select(kind.equal(DARK), dark, plain)
-    })()
+    const shown = (skin: Skin) =>
+      Fn(() => {
+        square = skin.square
+        const plain = seen().toVar()
+        const near = max(uv.sub(0.5).mul(2).length().oneMinus(), 0)
+        const dark = vec4(0, 0, 0, min(near.mul(1.7), 1).mul(look.y))
+        return select(kind.equal(DARK), dark, plain)
+      })()
     const rim = select(kind.equal(STANDS), atEdge(world.hd), 0)
     material.fragmentNode = world.hd.sorted(shown, kind, {
       point,
@@ -799,7 +804,8 @@ function createMaterial(
       distance: falls.x,
       rim,
       turned: face,
-      skin: () => world.hd.depth.skin(point, uv, look.w.sub(TILE_KIND)),
+      skin: () =>
+        world.hd.depth.skin(point, uv, look.w.sub(TILE_KIND), select(kind.equal(SIDE), 1, 0)),
       // Pictures with opacity that do not shine are smoke
       isSmoke: kind.equal(LIES).and(look.w.lessThan(TILE_KIND)).and(look.w.mod(2).greaterThan(0.5)),
     })
@@ -824,10 +830,11 @@ export function litTile(
   banks: Banks,
   number: Node<'float'>,
   place: Node<'vec2'>,
-  light: Node<'float'>
+  light: Node<'float'>,
+  seen?: Node<'vec2'>
 ): Node<'vec4'> {
   const layer = int(floor(number.add(0.5)))
-  const texel = banks.tile(place, layer).toVar()
+  const texel = banks.tile(place, layer, seen).toVar()
   const colour = select(layer.equal(TILES), vec3(1), texel.rgb)
   return vec4(
     colour.mul(shade(light)).add(glow(light)).min(1),

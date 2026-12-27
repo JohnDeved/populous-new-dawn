@@ -340,9 +340,10 @@ function createMaterial(
   if (hd && place && side) {
     const seen = Fn(() => {
       const tile = uv.xy.div(uv.z).toVar()
-      const colour = toLight(mods.colour('models', litTile(banks, paint.x, tile, float(32)).rgb))
       const at = place.div(uv.z).toVar()
       const skin = hd.depth.skin(at.xyz, tile, paint.x)
+      const painted = litTile(banks, paint.x, tile, float(32), skin.square)
+      const colour = toLight(mods.colour('models', painted.rgb))
       const middle = skin.once(vec4(side.xyz.normalize(), at.w)).toVar()
       const light = hd.onModel(at.xyz, middle.xyz.normalize(), middle.w, skin)
       return colour.mul(light.add(side.w))
