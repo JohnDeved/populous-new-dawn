@@ -32,7 +32,7 @@ import {
   Vector3,
 } from 'three/webgpu'
 import type { HdLevel, Looks, Moment } from '../../parts.ts'
-import { AS_IT_IS, DARK, SHINES, SIDE, STANDS } from '../sorted.ts'
+import { AS_IT_IS, DARK, SHINES, SIDE, SOUL, STANDS } from '../sorted.ts'
 import type { Stage } from '../stage.ts'
 import type { Tiles } from '../tiles.ts'
 import { EYE } from '../view.ts'
@@ -112,6 +112,8 @@ const GONE = 0.52
 const SHARP = [1.1, 1.05] as const
 /** Haze begins so many cells behind the point that the camera looks at, and is full at the last. */
 const HAZE = [6, 13.5] as const
+/** The light of a soul that rises. */
+const SPIRIT = vec3(0.62, 0.82, 1)
 /** No building or tree fades more than this in the haze. */
 const SOLID = 0.6
 /**
@@ -543,6 +545,11 @@ export class Hd {
         shown.assign(mix(colour, strong, blinds))
       })
         .ElseIf(kind.equal(DARK), () => void shown.assign(vec3(0)))
+        // A soul glows a little by itself, in a paler and cooler light than the person had
+        .ElseIf(kind.equal(SOUL), () => {
+          const light = dot(colour, vec3(0.3, 0.6, 0.1))
+          shown.assign(mix(colour, SPIRIT.mul(light), 0.45).mul(1.5).add(SPIRIT.mul(0.12)))
+        })
         .ElseIf(kind.equal(SIDE), () => {
           const flat = cross(across, down).toVar()
           const side = flat.div(flat.length().max(0.000001)).toVar()
@@ -570,7 +577,8 @@ export class Hd {
           const edge = sun.mul(rim).mul(colour.mul(0.6).add(0.08))
           shown.assign(colour.mul(light).add(edge))
         })
-      If(kind.greaterThan(AS_IT_IS), () => void shown.assign(this.hazed(shown, distance, SOLID)))
+      const isHazed = kind.greaterThan(AS_IT_IS).and(kind.equal(SOUL).not())
+      If(isHazed, () => void shown.assign(this.hazed(shown, distance, SOLID)))
       // Feet are hidden by the snow in which they stand
       const covered = float(1).toVar()
       If(kind.equal(STANDS).and(this.materials.snowy.greaterThan(0)), () => {
@@ -581,8 +589,15 @@ export class Hd {
         .mul(plain.a.mul(covered))
         .mul(select(isSmoke, 0.72, 1))
     })().toVar()
-    const shine = select(kind.greaterThanEqual(SHINES), strength.mul(0.35).min(1), 0)
-    return both(all, vec4(distance, shine, 0, 1).mul(all.a))
+    const isSoul = kind.equal(SOUL)
+    const shine = select(
+      kind.greaterThanEqual(SHINES),
+      strength.mul(0.35).min(1),
+      select(isSoul, 0.2, 0)
+    )
+    // A soul is as sharp as its own place, not as the sky that one sees through it
+    const cover = select(isSoul, all.a.mul(4).min(1), all.a)
+    return both(all, vec4(distance, shine, 0, 1).mul(cover))
   }
 
   /** On the screen: where the sun is, for the edges of people. */
