@@ -161,8 +161,13 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
     priority: -1,
   })
 
-  /** What a mod has done to an element goes with its first error, and the element begins anew. */
-  function fail(error: unknown, name: string) {
+  /**
+   * What a mod has done to an element goes with its first error, and the element begins anew. So the
+   * list with the error can say it again, but nobody else goes for that.
+   */
+  function fail(error: unknown, element: Element) {
+    const { name } = element
+    if (elements.get(name) !== element) return
     if (layouts.fail(name, error)) elements.set(name, new Element(name, fail))
     else game.complain(error, name)
   }
@@ -251,7 +256,7 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
         element.show(list, early, its)
         if (name === 'pointer') system.show(list)
       } catch (error) {
-        fail(error, name)
+        fail(error, element)
       }
     }
     const map = !loads && inMission(game) && mapPlace(game, screens.large)

@@ -27,28 +27,38 @@ export class OwnActions extends Places<Action> implements Actions {
   /** Whether the game does something on this key already. own-keys.ts knows it. */
   isTaken = (_key: string): boolean => false
 
-  /** On a key of the game an action would take an order away from the player, so it gets none. */
+  /**
+   * On a key of the game an action would take an order away from the player, and on that of another
+   * action only one of them would work. So it gets none.
+   */
   bind(name: string, { label, key, always = false }: Bound): () => void {
+    this.bound.delete(name)
     const wanted = inOrder(key)
-    const first = this.isTaken(wanted) ? '' : wanted
-    if (!first)
-      console.warn(
-        `${label}: the game uses ${wanted} itself. Choose another key on the page Controls`
-      )
+    const user = this.userOf(wanted)
+    const first = user ? '' : wanted
+    // Without a key too, if another one has got it
     const chosen = read()[name]
-    const own = { label, always, first, key: chosen && !this.isTaken(chosen) ? chosen : first }
+    const own = {
+      label,
+      always,
+      first,
+      key: chosen === undefined || (chosen && this.userOf(chosen)) ? first : chosen,
+    }
+    if (user && !own.key)
+      console.warn(`${label}: ${user} uses ${wanted}. Choose another key on the page Controls`)
     this.bound.set(name, own)
     return () => {
       if (this.bound.get(name) === own) this.bound.delete(name)
     }
   }
 
-  /** The action on this key. With two, the one that came first. */
+  /** The action on this key. */
   find(event: KeyboardEvent): string | undefined {
-    if (!this.bound.size) return undefined
-    const wanted = nameOf(event)
-    for (const [name, { key }] of this.bound) if (key === wanted) return name
-    return undefined
+    return this.bound.size ? this.on(nameOf(event))?.[0] : undefined
+  }
+  private on = (wanted: string) => [...this.bound].find(([, { key }]) => key === wanted)
+  private userOf(key: string): string | undefined {
+    return this.isTaken(key) ? 'the game' : this.on(key)?.[1].label
   }
   isAlways = (name: string): boolean => this.bound.get(name)?.always ?? false
 
@@ -66,7 +76,10 @@ export class OwnActions extends Places<Action> implements Actions {
     this.keep()
   }
   reset(): void {
-    for (const one of this.bound.values()) one.key = one.first
+    const all = [...this.bound.values()]
+    for (const one of all) one.key = ''
+    // Two can have wanted the same one
+    for (const one of all) one.key = one.first && this.on(one.first) ? '' : one.first
     this.keep()
   }
 

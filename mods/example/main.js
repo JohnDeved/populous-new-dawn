@@ -44,7 +44,8 @@ export default async function feast(api) {
     horn[i] = loud * 0.4 * (Math.sin(turn) + Math.sin(2 * turn) / 2 + Math.sin(3 * turn) / 3)
   }
   const sample = await api.sound(horn)
-  api.cue.add('horn', () => sample)
+  // Names of cues, elements and actions are the same for all mods, so they begin with the id of this one
+  api.cue.add('example horn', () => sample)
 
   // Every Brave who is born in a hut of the player counts, and the horn sounds. `replace` runs in place of
   // the game's function and gets it, `after` runs behind it
@@ -62,7 +63,7 @@ export default async function feast(api) {
       if (!isBirth || person.tribe !== game.globals.player_tribe) return
       api.saved.set('born', born() + 1)
       api.kept.set('most', Math.max(api.kept.get('most') ?? 0, born()))
-      api.hear('horn', person.address)
+      api.hear('example horn', person.address)
     },
   })
 
@@ -71,11 +72,11 @@ export default async function feast(api) {
 
   // A key, and something new in the interface. It names no screen, so it asks itself where it is
   let shows = true
-  api.action.add('banner', (_, down) => {
+  api.action.add('example banner', (_, down) => {
     if (down) shows = !shows
   })
-  api.action.key('banner', { label: 'Feast: banner', key: 'J' })
-  api.layout.add('feast', (_, { width }) => {
+  api.action.key('example banner', { label: 'Feast: banner', key: 'J' })
+  api.layout.add('example banner', (_, { width }) => {
     if (!shows || game.globals.interface_state !== 2) return []
     const words = `Born today: ${born()}`
     // Places are whole units, 480 of them from top to bottom
@@ -130,7 +131,7 @@ export default async function feast(api) {
   }
   /** @type {(() => void) | undefined} */
   let close
-  api.action.add('window', (_, down) => {
+  api.action.add('example window', (_, down) => {
     if (!down || close) return
     const remove = api.windows.add('feast', () =>
       createElement(Feast, { onClose: () => close?.() })
@@ -140,7 +141,7 @@ export default async function feast(api) {
       close = undefined
     }
   })
-  api.action.key('window', { label: 'Feast: window', key: 'Shift+J' })
+  api.action.key('example window', { label: 'Feast: window', key: 'Shift+J' })
 
   // A mission: a ring of land around a lake, with a hill in the north
   api.level({

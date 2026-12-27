@@ -49,7 +49,7 @@ const running = () => page.evaluate(() => [...mods.running])
 /** What of the example is there: element, keys, settings, hooks, cue, slots of the huts. */
 const there = () =>
   page.evaluate(() => [
-    interfaces.layouts.names().includes('feast'),
+    interfaces.layouts.names().includes('example banner'),
     settings.all.some(({ name }) => name === 'example mana'),
     game.list('building_types', 'building_type')[3]!.slots,
   ])
@@ -103,7 +103,8 @@ await page.waitForFunction(() => game.state.turn > 60, undefined, { timeout: 60_
 await page.screenshot({ path: 'work/mods-mission.png' })
 const items = () =>
   page.evaluate(
-    () => interfaces.layouts.get('feast')?.(game, { width: 853, height: 480 } as never).length
+    () =>
+      interfaces.layouts.get('example banner')?.(game, { width: 853, height: 480 } as never).length
   )
 const shown = await items()
 // The tour of the mission takes no input, nor does the box that comes a moment after it
@@ -117,7 +118,7 @@ for (let free = 0; free < 3; free++) {
 }
 await page.keyboard.press('j')
 const hides = () =>
-  !interfaces.layouts.get('feast')!(game, { width: 853, height: 480 } as never).length
+  !interfaces.layouts.get('example banner')!(game, { width: 853, height: 480 } as never).length
 const hidden = await page.waitForFunction(hides, undefined, { timeout: 10_000 }).catch(() => false)
 report(shown! > 0 && hidden !== false, 'its key hides its element')
 
@@ -195,11 +196,18 @@ const WRONG: Record<string, [code: string, names: string]> = {
   land: ["api.picture.shade('land', () => {})", 'shade land'],
   world: ["api.picture.shade('world', () => 5)", 'shade world'],
 }
+/** Three items that cannot be drawn, each in a part of its own. */
+const THREE = "...['a', 'b', 'c'].map(glide => api.items.text('f00t3-0', 'abc', NaN, 8, { glide }))"
+const COUNTS = `const count = globalThis.count ??= {}
+  api.layout.hook('panel.lower', { after() { count[api.info.id] = (count[api.info.id] ?? 0) + 1 } })`
 const wrong = (id: string) => ({ id, name: id, version: '1.0', game: 1 })
 const others = {
   ...Object.fromEntries(Object.entries(WRONG).map(([id, [code]]) => [id, code])),
   slow: 'return new Promise(() => {})',
   good: '',
+  first: COUNTS,
+  second: COUNTS,
+  third: `api.layout.hook('panel.lower', { after(call) { call.result = [...call.result, ${THREE}] } })`,
   // Land and models are green, and at the end red and green change places
   shades: `for (const what of ['land', 'models'])
       api.picture.shade(what, (_, { tsl }) => tsl.vec3(0, 1, 0))
@@ -230,6 +238,22 @@ for (const [id, [, name]] of Object.entries(WRONG)) {
   await page.screenshot({ path: `work/mods-wrong-${id}.png` })
   report(told.length === 1 && complaints.length === 1, `${id}: one complaint names it`, complaints)
 }
+complaints = []
+await load('?mission=1&mods=first,second,third')
+await page.waitForFunction(() => game.state.turn > 10, undefined, { timeout: 60_000 })
+const counts = () => page.evaluate(() => ({ ...Reflect.get(globalThis, 'count') }))
+const early = await counts()
+await page.waitForTimeout(1000)
+const late = await counts()
+report(
+  complaints.length === 1 &&
+    complaints[0]!.startsWith('third: panel.lower') &&
+    late.first > early.first &&
+    late.second > early.second,
+  'three wrong items of one mod are one complaint, and the hooks of others go on',
+  [complaints, early, late]
+)
+
 /** How much of the picture is pure red. */
 async function red() {
   const { data } = readPng(await page.screenshot({ path: 'work/mods-shades.png' }))
@@ -360,6 +384,38 @@ report(await page.locator('text=It has no program').isVisible(), 'a mod without 
 await answer('Add')
 await page.waitForFunction(() => mods.running.includes('Songs'))
 report((await page.evaluate(() => mods.all.length)) === 3, 'dropped, and on')
+
+// One that still starts is replaced, and another is taken away
+const start = (code: string) => `export default () => ${code}`
+async function drop(files: Record<string, string>) {
+  await page.evaluate(
+    ([content]) => {
+      const data = new DataTransfer()
+      data.items.add(new File([Uint8Array.from(content!)], 'mod.zip'))
+      dispatchEvent(new DragEvent('drop', { dataTransfer: data }))
+    },
+    [[...zip(files)]]
+  )
+  await page.waitForSelector(QUESTION)
+  await answer('Add')
+}
+const waits = start('new Promise(() => (globalThis.begun = (globalThis.begun ?? 0) + 1))')
+await drop({ 'mod.json': info('mine', 'Mine'), 'main.js': waits })
+await page.waitForFunction(() => Reflect.get(globalThis, 'begun') === 1)
+await drop({ 'mod.json': info('mine', 'Mine', { version: '1.1' }), 'main.js': start('{}') })
+await page.waitForFunction(() => mods.running.includes('Mine'))
+await drop({ 'mod.json': info('away', 'Away'), 'main.js': waits })
+await page.waitForFunction(() => Reflect.get(globalThis, 'begun') === 2)
+await page.evaluate(() => mods.remove('away'))
+await page.waitForTimeout(500)
+const entries = await page.evaluate(() => localStorage.getItem('mods'))
+report(
+  (await message()) === '' && /"mine":true/.test(entries!) && !entries!.includes('away'),
+  'a mod that still starts can be replaced or taken away, and that is no error',
+  [await message(), entries]
+)
+await page.evaluate(() => mods.remove('mine'))
+await page.waitForFunction(() => !mods.running.includes('Mine'))
 
 // A folder
 await openList(page)

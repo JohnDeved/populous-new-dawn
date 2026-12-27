@@ -315,6 +315,30 @@ test('a key that the game uses is not given to a mod', { skip }, async () => {
   assert.equal(actions.keys()[0]!.key, '')
 })
 
+test('two mods cannot have the same key', () => {
+  const kept: Record<string, string> = {}
+  const localStorage = {
+    getItem: (name: string) => kept[name] ?? null,
+    setItem: (name: string, value: string) => void (kept[name] = value),
+    removeItem: (name: string) => void delete kept[name],
+  }
+  Object.defineProperty(globalThis, 'localStorage', { value: localStorage, configurable: true })
+  const actions = new OwnActions()
+  const keyOf = () => Object.fromEntries(actions.keys().map(({ action, key }) => [action, key]))
+  const bind = (name: string) => actions.bind(name, { label: name, key: 'J' })
+  const undo = [bind('one'), bind('two')]
+  assert.deepEqual(keyOf(), { one: 'J', two: '' })
+  actions.change('two', { code: 'KeyJ', key: 'j' } as KeyboardEvent)
+  assert.deepEqual(keyOf(), { one: '', two: 'J' })
+  undo.forEach(one => one())
+  // The next visit
+  bind('one')
+  bind('two')
+  assert.deepEqual(keyOf(), { one: '', two: 'J' })
+  actions.reset()
+  assert.deepEqual(keyOf(), { one: 'J', two: '' })
+})
+
 test('a mission of a mod plays, is saved and loaded', { skip }, async () => {
   const { game, folder, start } = await begin()
   const { api, own } = start()

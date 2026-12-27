@@ -80,6 +80,7 @@ api.change(spells[2], { cost: 1000 })
 
 - Arguments and results are numbers. An address becomes a record with `api.game.view('person', address)`, whose fields can be read and written. Arguments with a known name are there as such: `call.tribe`, `call.building`.
 - `api.game` also has `player`, `tribe(n)`, `each(visit, class)`, `object(id)`, `globals`, `state`, `text(number)`, `order`, `action` and `rules.call('name', ...)`. See [game/README.md](../../game/README.md).
+- Names of elements, actions and cues are the same for all mods. Begin yours with the `id` of the mod, or two mods take each other's place.
 - `api.game.hooks` and `api.game.events` do the same as `api.hook` and `api.on`, but what they add stays when the mod goes. So does what you write into memory without `api.change`.
 - The same game must come out of the same orders. Take random numbers from the game, not from `Math.random`, or recordings and saved games go other ways.
 
@@ -87,7 +88,7 @@ api.change(spells[2], { cost: 1000 })
 
 ```js
 const { items } = api
-api.layout.add('my clock', (game, { width }) => [
+api.layout.add('mine clock', (game, { width }) => [
   items.text('f00t3-0', String(game.state.turn), Math.floor(width) - 60, 8),
 ])
 api.layout.hook('panel.mana', { after: call => call.result.forEach(item => (item.opacity = 0.5)) })
@@ -101,19 +102,19 @@ api.layout.hook('panel.mana', { after: call => call.result.forEach(item => (item
 ### Keys
 
 ```js
-api.action.add('boost', (game, down) => down && game.rules.call('add_mana', game.player.address, 5000))
-api.action.key('boost', { label: 'Boost', key: 'Ctrl+B' })
+api.action.add('mine boost', (game, down) => down && game.rules.call('add_mana', game.player.address, 5000))
+api.action.key('mine boost', { label: 'Boost', key: 'Ctrl+B' })
 ```
 
-A key is a letter, a digit or a `KeyboardEvent.code` such as `F6`, with `Ctrl+`, `Alt+` or `Shift+`. If the game uses it itself, the action has no key, and the console says so. To do something else in place of an order of the game, hook `process_cmd`. The player finds the action on the page Controls and can choose another key. Free letters are J, K, O and U. With `always: true` it also works in the menus. Our own extra keys are the actions `find` and `spell 8`, `spell 14`, `spell 4` and `spell 19`, and can be hooked.
+A key is a letter, a digit or a `KeyboardEvent.code` such as `F6`, with `Ctrl+`, `Alt+` or `Shift+`. If the game or another mod uses it already, the action has no key, and the console says so. To do something else in place of an order of the game, hook `process_cmd`. The player finds the action on the page Controls and can choose another key. The game leaves J, K, O and U free, and most keys with `Ctrl+` or `Alt+`. With `always: true` it also works in the menus. Our own extra keys are the actions `find` and `spell 8`, `spell 14`, `spell 4` and `spell 19`, and can be hooked.
 
 ### Sounds
 
 ```js
 const horn = await api.sound(api.read('horn.ogg')) // WAV, MP3, OGG, or a Float32Array
 api.cue.hook('25', { after: call => (call.result = horn) }) // instead of a sound of the game
-api.cue.add('horn', () => horn) // a cue of your own
-api.hear('horn', person.address) // from a place in the world, or from everywhere without it
+api.cue.add('mine horn', () => horn) // a cue of your own
+api.hear('mine horn', person.address) // from a place in the world, or from everywhere without it
 ```
 
 Cues of the game have numbers, the rows of `sound_cues`. To find one: `game.events.on('play_sound', (object, cue) => console.log(cue))`.

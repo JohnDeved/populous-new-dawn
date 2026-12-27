@@ -13,7 +13,7 @@ const screen = screenOf({ width: 1440, height: 1080, ratio: 1 })
 const show = (element: Element, items: Item[]) => element.show(items, false, screen)
 
 const complaints: string[] = []
-const complain = (_: unknown, name: string) => complaints.push(name)
+const complain = (_: unknown, { name }: Element) => complaints.push(name)
 
 /** Real pixels of the sheets in a picture, and what is to be painted of each. */
 function seen(element: Element, tickPart = 1) {

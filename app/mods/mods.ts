@@ -150,6 +150,8 @@ export function createMods(needs: More): AllMods {
     try {
       const own = await one.files()
       const { ownLevels, guardRecord } = await import('./level.ts')
+      // Somebody has switched it off or taken it away
+      if (!one.on) return
       const mod = game.mod(info.name, error =>
         end(one, 'switched off after three errors, the last one', error)
       )
@@ -161,7 +163,7 @@ export function createMods(needs: More): AllMods {
       if (ownLevels(replaced.map(([path]) => path.slice('files/'.length).toLowerCase())).length)
         guardRecord(game).forEach(undo => mod.keep(undo))
     } catch (error) {
-      end(one, 'did not start', error)
+      if (one.on) end(one, 'did not start', error)
     }
   }
 
@@ -185,8 +187,8 @@ export function createMods(needs: More): AllMods {
       }
       one.runs = one.mod === mod
     } catch (error) {
-      // The player did not want to wait for it, or it has gone after three errors
-      if (one.on) end(one, 'did not start', error)
+      // It has gone meanwhile: switched off, taken away, replaced, or after three errors
+      if (one.mod === mod) end(one, 'did not start', error)
     }
     function mission(number: number, name: string) {
       one.missions = { ...one.missions, [number]: name }
@@ -267,7 +269,10 @@ export function createMods(needs: More): AllMods {
       // If the browser keeps nothing it lasts until the page closes
       await put(found).catch((error: unknown) => game.complain(error, 'mods'))
       const old = all.find(one => one.info.id === info.id)
-      if (old) stop(old)
+      if (old) {
+        old.on = false
+        stop(old)
+      }
       const { missions = {} } = info
       const one: One = {
         info,
@@ -284,6 +289,7 @@ export function createMods(needs: More): AllMods {
     remove(id) {
       const one = all.find(({ info }) => info.id === id)
       if (!one?.added) return
+      one.on = false
       stop(one)
       all = all.filter(other => other !== one)
       keep(id, undefined)
