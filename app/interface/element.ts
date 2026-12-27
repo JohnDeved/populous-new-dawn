@@ -1,6 +1,6 @@
 /** One element on the screen: keeps the list of its layout, and paints it when it changes. */
 import type { Game } from '../../game/game.ts'
-import type { Card, Complain, Moment, Picture, Screen, Sheet } from '../parts.ts'
+import type { Card, Moment, Picture, Screen, Sheet } from '../parts.ts'
 import { Flight } from './flight.ts'
 import { landBefore, type Place } from './horizon.ts'
 import {
@@ -49,9 +49,9 @@ export class Element {
   private parts = new Map<string, Part>()
   private readonly fail: (error: unknown) => void
 
-  constructor(name: string, complain: Complain) {
+  constructor(name: string, fail: (error: unknown, element: Element) => void) {
     this.name = name
-    this.fail = error => complain(error, name)
+    this.fail = error => fail(error, this)
   }
 
   /** Take over a new list, once per tick. `early`: it shows a turn before its time. */
