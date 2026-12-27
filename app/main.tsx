@@ -118,7 +118,15 @@ async function start() {
   const windows = createWindows(game, interfaces.art, () => sound.play(CLICK))
   const settings = createSettings()
   takeOver(settings)
-  for (const setting of graphicsSettings(picture, game)) settings.add(setting)
+  for (const setting of graphicsSettings(picture)) settings.add(setting)
+  // For trying the picture: ?set=land detail:ultra,tube:monitor or ?set=Pixel art
+  const wishes = address.get('set') ?? ''
+  const wanted = PRESETS[wishes] ?? Object.fromEntries(wishes.split(',').map(one => one.split(':')))
+  for (const { name, choices, range, set } of settings.all) {
+    if (!(name in wanted)) continue
+    const known = choices?.find(([choice]) => String(choice) === String(wanted[name]))
+    set(known ? known[0] : range ? Number(wanted[name]) : wanted[name] === 'true')
+  }
   const measure = test ? () => {} : showPerformance(watch, on => settings.set('performance', on))
   /** What the player's fingers press, 1 for the usual size. */
   let finger = 1
@@ -192,7 +200,11 @@ async function start() {
     }
     const playing = inMission(game)
     const hidden = game.globals.session_flags & NO_PANEL || !playing
-    const screen = screenOf(window, hidden ? { panel: 0 } : {})
+    const screen = screenOf(window, {
+      // The other screens are always as large as they can be, as in the original
+      ...(playing && { seen: picture.looks.seen }),
+      ...(hidden && { panel: 0 }),
+    })
     const { tickPart, turnPart } = standing ? still : flow.clock
     const shown = camera.at(tickPart, turnPart)
     const { loads } = flow

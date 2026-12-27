@@ -52,7 +52,7 @@ export function placeInRules(
   x: number,
   y: number
 ): Pick<Partial<Pointed>, 'screen'> {
-  const { plain: screen, large, box } = screens
+  const { own, large, box } = screens
   const name = nameAt(game, screens, x, y)
   if (name === 'messageBox') {
     const at = placeOn(screens, box, x, y)
@@ -66,12 +66,13 @@ export function placeInRules(
   }
   if (!inMission(game) || turnsGlobe(game)) return {}
   // The controls centre the globe there and squeeze the land. What is on an element stays
-  const theirs = { ...screen, width: WIDTH, height: HEIGHT }
-  const original = { plain: theirs, large: theirs, box: theirs, page: theirs }
+  const theirs = { ...own, width: WIDTH, height: HEIGHT }
+  const original = { plain: theirs, own: theirs, large: theirs, box: theirs, page: theirs }
+  const at = placeOn(screens, own, x, y)
   const there =
     game.globals.draw_mode === GLOBE
-      ? { x: x - (screen.width - WIDTH) / 2, y: y - (screen.height - HEIGHT) / 2 }
-      : { x, y: (y * HEIGHT) / screen.height }
-  const byAccident = nameAt(game, original, there.x, there.y) ?? nameAt(game, original, x, y)
+      ? { x: at.x - (own.width - WIDTH) / 2, y: at.y - (own.height - HEIGHT) / 2 }
+      : { x: at.x, y: (at.y * HEIGHT) / own.height }
+  const byAccident = nameAt(game, original, there.x, there.y) ?? nameAt(game, original, at.x, at.y)
   return byAccident ? { screen: { x: there.x, y: NOTHING } } : {}
 }

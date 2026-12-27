@@ -34,7 +34,6 @@ import {
   type DataTexture,
   type Node,
 } from 'three/webgpu'
-import type { Part } from '../parts.ts'
 import {
   BRIGHT,
   DIRECTION,
@@ -62,7 +61,7 @@ import {
   Triangles,
 } from './records.ts'
 import { litTile } from './sorted.ts'
-import { PASS, type Stage } from './stage.ts'
+import { type Layer, PASS, type Stage } from './stage.ts'
 import { STEP } from './view.ts'
 
 /**
@@ -121,7 +120,7 @@ const turned = (p: Node<'vec3'>, angle: Node<'float'>) => {
 
 /** Draws the closed faces. The others are in the sorted list. */
 function createMaterial({ banks, view, ground, exact }: Stage): NodeMaterial {
-  const { triangles, points, tiles, shownTiles, lights: lightTable } = banks
+  const { triangles, points, shownTiles, lights: lightTable } = banks
   // Rounds down in exact pictures. The sum of floats may lie a hair too low
   const whole = (value: Node<'vec3'>) => (exact ? floor(value.add(0.002)) : value)
   /** Place on the tile with the weight of `View`, and the weight. */
@@ -267,7 +266,7 @@ function createMaterial({ banks, view, ground, exact }: Stage): NodeMaterial {
     return out
   })()
 
-  material.fragmentNode = Fn(() => vec4(litTile(tiles, paint.x, uv.xy.div(uv.z), paint.y).rgb, 1))()
+  material.fragmentNode = Fn(() => vec4(litTile(banks, paint.x, uv.xy.div(uv.z), paint.y).rgb, 1))()
   material.side = DoubleSide
   // At the same place in a bucket the first is on top
   material.depthFunc = LessDepth
@@ -283,7 +282,7 @@ const front = (a: Node<'vec2'>, b: Node<'vec2'>, c: Node<'vec2'>) => {
 }
 
 /** Buildings, trees and other models. */
-export function models(stage: Stage): Part {
+export function models(stage: Stage): Layer {
   const { records, scene, sorted, things } = stage
   const faces = new Triangles(stage)
   const mesh = new Mesh(new InstancedBufferGeometry(), createMaterial(stage))
@@ -317,6 +316,10 @@ export function models(stage: Stage): Part {
   }
 
   return {
+    restyle() {
+      mesh.material.dispose()
+      mesh.material = createMaterial(stage)
+    },
     draw({ turnPart, screen }) {
       if (things.version !== version) {
         version = things.version
