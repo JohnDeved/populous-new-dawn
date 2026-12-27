@@ -3,6 +3,7 @@ import type { Records } from '../../game/names.ts'
 import { GLOBE } from '../../game/situation.ts'
 import type { Camera } from '../parts.ts'
 import { type Drag, Hands, NO_DRAG } from './hands.ts'
+import { Views } from './views.ts'
 
 /** Around the world, and around the compass. */
 const [WORLD, CIRCLE] = [0x10000, 0x800]
@@ -59,6 +60,7 @@ export class CameraMan {
   private readonly view: Records['view_settings']
   private readonly globe: Records['tex_struct_1']
   private readonly hands = new Hands()
+  private readonly views: Views
   /** Before and after the last tick, and the way that the rules made in it. */
   private readonly old = nowhere()
   private readonly now = nowhere()
@@ -78,6 +80,7 @@ export class CameraMan {
 
   constructor(game: Game) {
     this.game = game
+    this.views = new Views(game)
     this.state = game.state
     this.view = game.view('view_settings', game.rules.address('current_view'))
     this.globe = game.view('tex_struct_1', game.rules.address('globe_tex_struct'))
@@ -125,6 +128,7 @@ export class CameraMan {
   /** Another mission or a loaded save stands in memory. */
   mission(): void {
     this.hands.stop()
+    this.views.forget()
     this.ticked = this.follows = this.onPerson = this.person.known = false
     this.person.id = this.apart.x = this.apart.y = this.fades.x = this.fades.y = 0
   }
@@ -249,6 +253,14 @@ export class CameraMan {
     shown.preset = this.game.globals.vconfig_index_start
     shown.shake = this.game.shake
     return shown
+  }
+
+  /**
+   * After `at`: that camera shows more of the world, in a window which is so many times as high as wide.
+   * Gives `Screen.seen` for it.
+   */
+  widen(wanted: number, tall: number): number {
+    return this.views.widen(this.shown, wanted, tall)
   }
 
   private read(spot: Spot): void {
