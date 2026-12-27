@@ -56,7 +56,7 @@ REWARD = 6, 2  # class and model. The drawing notes there where it is on the scr
 REWARD_PLACE = range(0x68, 0x6C)
 # Addresses of what the original has loaded itself: pictures of tiles that move, of the globe and of the
 # control panel, and room for letters. Ours has none
-LOADED = *((address('anibl0_mem') + at, 4) for at in range(0, 500, 20)), (address('globe_tex_struct') + 0x24, 8), \
+LOADED = *((address('tile_animations') + at, 4) for at in range(0, 500, 20)), (address('globe_tex_struct') + 0x24, 8), \
     (address('semaphore') + 0x54, 4), (address('screen_sprite_mem') + 0x54, 4), (address('font_temp_mem_ptr'), 4)
 FREE = 0  # class of a free record, which keeps the rest until a new object clears it
 SLOW = (2, 14), (4, 20), (1, 24)  # pictures per second by the bits of frame_limiters; the first one counts
