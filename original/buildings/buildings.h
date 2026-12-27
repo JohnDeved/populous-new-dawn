@@ -35,12 +35,13 @@ extern "C" {
   u8 is_foreign_tower_plan(const Object *plan, i8 tribe);
 
   /** Point on the line through the door that is closest to a place. */
-  void building_approach_point(const Object *building, const Position *from, Position *point);
+  void building_approach_point(const Object *building, const Position *from, MapPoint *point);
   /** Place of one of the six sockets. The answer is its height over the ground. */
   i32 building_socket_point(const Object *building, i8 socket, Position *point);
   /** How far a manned tower sees, in cells. 0 when nobody is in it. */
   i32 tower_view_radius(const Object *tower);
-  void shape_cells(u32 shape, PackedCell place, i32 unknown, i32 *cells);
+  /** List all cells of a ground plan, a row of `shapes`, with its border. */
+  void shape_cells(u32 shape, PackedCell place, FoundCell *cells, i32 *count);
   void allow_building(u8 model, i32 tribe);
   void allow_building_once(u8 model, i32 tribe, i8 allowed);
   void open_activity_panel(Object *object);
