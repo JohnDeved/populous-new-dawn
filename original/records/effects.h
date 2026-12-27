@@ -42,7 +42,8 @@ enum class EffectModel : u8 {
   tornado_part,
   bolt_segment,
   tornado_dust,
-  clear_cell = 52,
+  ground_dust = 51,  // where stones and vaults move
+  clear_cell,
   place_shaman,
   place_wild_people,
   leaves = 57,

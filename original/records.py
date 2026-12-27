@@ -18,7 +18,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 STAMP = HERE / 'out/records.txt'
 PART = 0x68  # where the bytes of one kind of object begin
-OWN = 'HalfCell MapPoint CornerHeights TribeCounts WoodSearches WoodRings RouteMeasure'.split()
+OWN = 'HalfCell MapPoint CornerHeights TribeCounts WoodSearches WoodRings RouteMeasure CameraPlace'.split()
 SIZES = dict(u8=1, i8=1, char=1, u16=2, i16=2, wchar=2, u32=4, i32=4, f32=4, f64=8)
 
 

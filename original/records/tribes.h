@@ -28,6 +28,7 @@ enum class TribeFlag : u32 {
 enum class TribeFlag2 : u32 {
   has_celebrated = 0x1,
   converts_vanish = 0x2,
+  camera_places = 0x3c,  // the four that the player has stored
   forced_attack = 0x40,  // no script and no computer player while it is set
   attacks_shaman = 0x80,
   has_boats = 0x100,
@@ -96,8 +97,9 @@ struct Tribe {
   u16 base_cell;
   u8 base_radius;
   u8 unknown_36d[0x5be - 0x36d];
-  u8 defense_radius;  // of the territory around buildings, in cells
-  u8 unknown_5bf[0x881 - 0x5bf];
+  u8 defense_radius;              // of the territory around buildings, in cells
+  u8 unknown_5bf[0x5c9 - 0x5bf];  // what a computer player remembers ends here
+  u8 unknown_5c9[0x881 - 0x5c9];
 
   // The lists. Each begins with the object that was added last
   Object *people;
