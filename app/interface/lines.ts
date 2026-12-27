@@ -1,4 +1,5 @@
 import type { Game } from '../../game/game.ts'
+import { angleOf } from '../../game/shared.ts'
 import type { Item } from './items.ts'
 
 /** The game's sine table: 2048 steps around, 65536 for 1. The cosine starts a quarter later. */
@@ -6,17 +7,6 @@ export const sine = ({ rules, globals }: Game, angle: number) =>
   rules.data.getInt32(globals.sine_table + 4 * (angle & 2047), true)
 export const cosine = ({ rules, globals }: Game, angle: number) =>
   rules.data.getInt32(globals.cosine_table + 4 * (angle & 2047), true)
-
-/** Heading of a way on the screen: 2048 for all around, 0 is up. Cut like calc_angle (00586074). */
-export function angleOf(x: number, y: number): number {
-  const [across, down] = [Math.abs(x), Math.abs(y)]
-  if (!across && !down) return 0
-  const slope = Math.floor((256 * Math.min(across, down)) / Math.max(across, down)) / 256
-  const small = Math.trunc((Math.atan(slope) * 1024) / Math.PI)
-  const quarter = across < down ? small : 512 - small
-  const half = y < 0 ? quarter : 1024 - quarter
-  return x < 0 ? (2048 - half) & 2047 : half
-}
 
 /** A point on a circle around 0, 0, as the original rounds it. */
 export function onCircle(game: Game, radius: number, angle: number): [x: number, y: number] {

@@ -1,8 +1,7 @@
 // The button for the full screen covers nothing that the original draws on its pages.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createFiles } from '../app/files/files.ts'
-import { isPacked, readPack } from '../game/built.ts'
+import { isPacked } from '../game/built.ts'
 import type { Game } from '../game/game.ts'
 import { MENUS } from '../game/situation.ts'
 import type { Screen } from '../app/parts.ts'
@@ -12,6 +11,7 @@ import type { Box } from '../app/interface/items.ts'
 import { allLayouts } from '../app/interface/layouts.ts'
 import { screensOf } from '../app/interface/zoom.ts'
 import { touchButtonAt } from '../app/interface/touch/touch.ts'
+import { packedFiles } from './packs.ts'
 
 /** Ends of the title with its shadow, and the first row of a menu, on a page of 640 x 480. */
 const [TITLE, ROWS] = [476, 125]
@@ -30,7 +30,7 @@ const SIZES = [
 ] as const
 
 test('it stands beside the title, at every size', { skip: !isPacked() }, async () => {
-  const files = createFiles(async name => new Response(readPack(name)))
+  const files = packedFiles()
   await files.load('core', 'menu')
   readPicturesFrom(files.read)
   const rules = { bytes: [], address: () => 0 }

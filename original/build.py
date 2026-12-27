@@ -79,8 +79,15 @@ def leave_calls_open(ir):
     return '\n'.join(lines)
 
 
+def once(pairs):
+    """An entry of names.json. JSON would quietly take the last of two values with one name."""
+    if len(entry := dict(pairs)) < len(pairs):
+        raise SystemExit(f'A name stands twice in an entry of names.json: {pairs}')
+    return entry
+
+
 def addresses():
-    names = json.loads((HERE / 'names.json').read_text())
+    names = json.loads((HERE / 'names.json').read_text(), object_pairs_hook=once)
     return {item['name']: int(at, 16) for part in ('globals', 'functions') for at, item in names[part].items()
             if item.get('name')}
 

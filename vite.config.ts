@@ -1,6 +1,14 @@
 import { execSync } from 'node:child_process'
-import { cpSync, createReadStream, readdirSync, statSync } from 'node:fs'
-import { extname, join } from 'node:path'
+import {
+  cpSync,
+  createReadStream,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
+import { extname, join, relative } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
@@ -15,10 +23,34 @@ const FOLDERS = {
 const UNWATCHED = ['.tools', 'dist', 'original', 'packs', 'work']
 const TYPES: Record<string, string> = { '.wasm': 'application/wasm', '.json': 'application/json' }
 
+/** Each folder in here with a mod.json is a mod that comes with the page, see app/docs/mods.md. */
+const MODS = 'mods'
+const modFolders = () =>
+  readdirSync(MODS).filter(folder => existsSync(join(MODS, folder, 'mod.json')))
+/** The page cannot look into a folder, so it gets this list. */
+const listOfMods = () =>
+  JSON.stringify(
+    Object.fromEntries(
+      modFolders().map(folder => {
+        const files = readdirSync(join(MODS, folder), {
+          recursive: true,
+          withFileTypes: true,
+        }).flatMap(file =>
+          file.isFile() ? [relative(join(MODS, folder), join(file.parentPath, file.name))] : []
+        )
+        const info = JSON.parse(readFileSync(join(MODS, folder, 'mod.json'), 'utf8'))
+        return [folder, { info, files: files.map(file => file.replaceAll('\\', '/')) }]
+      })
+    )
+  )
+
 function localFiles(): Plugin {
   return {
     name: 'local files',
     configureServer(server) {
+      server.middlewares.use('/mods/index.json', (_, response) => {
+        response.setHeader('Content-Type', 'application/json').end(listOfMods())
+      })
       for (const [path, folder] of Object.entries(FOLDERS)) {
         // The names in the game's folder mix upper and lower case
         let names: Map<string, string> | undefined
@@ -41,7 +73,7 @@ function localFiles(): Plugin {
   }
 }
 
-/** `vite build --mode game` puts rules and packs into the build, so that it can be played. */
+/** `vite build --mode game` puts rules, packs and mods into the build, so that it can be played. */
 function gameFiles(): Plugin {
   return {
     name: 'game files',
@@ -53,6 +85,9 @@ function gameFiles(): Plugin {
           if (statSync(file).isFile()) cpSync(file, join(dir!, path, name))
         }
       }
+      for (const folder of modFolders())
+        cpSync(join(MODS, folder), join(dir!, MODS, folder), { recursive: true })
+      writeFileSync(join(dir!, MODS, 'index.json'), listOfMods())
     },
   }
 }
