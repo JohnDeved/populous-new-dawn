@@ -5,11 +5,15 @@ import struct
 from functools import cache
 from pathlib import Path
 
-NAMES = json.loads((Path(__file__).parents[1] / 'original/names.json').read_text())
+ORIGINAL = Path(__file__).parents[1] / 'original'
+NAMES = json.loads((ORIGINAL / 'names.json').read_text())
 RECORDS = NAMES['structs']
 FUNCTIONS = {int(at, 16): item for at, item in NAMES['functions'].items()}
 FUNCTION = {item['name']: at for at, item in FUNCTIONS.items() if item.get('name')}
 FORMATS = dict(u8='B', i8='b', char='c', u16='H', i16='h', wchar='H', u32='I', i32='i', f32='f', f64='d')
+# The rules as code: C, and the C++ that takes its place
+CODE = [*(ORIGINAL / 'raw').glob('*/*.[ch]'), *(p for p in ORIGINAL.glob('*/*.*') if p.suffix in ('.h', '.cpp')
+                                                and p.parent.name not in ('raw', 'out'))]
 # Classes 6 and 10 hold several kinds of record, chosen by model.
 OBJECT_CLASSES = {1: 'person', 2: 'building', 4: 'vehicle', 5: 'scenery', 7: 'effect', 8: 'shot',
                   9: 'building_plan', 11: 'cast_spell'}
