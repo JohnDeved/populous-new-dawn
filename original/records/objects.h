@@ -69,8 +69,9 @@ enum class Flag3 : u32 {
   set_up = 0x4,
   hit_by_push = 0x8,
   visited = 0x10,  // mark for the walk of one function over a list
-  // A building that lets nobody else in: too many are on their way, or it goes now because it was a template
-  // or hypnosis has replaced it. However it ends, release_building is then left out
+  // A building that lets nobody else in: too many are on their way, or it goes now because it was a template.
+  // However it ends, release_building is then left out.
+  // On a person: hypnosis has put a copy in his place, and affect_nearest_targets deletes him
   closed = 0x40,
   measures_velocity = 0x100,    // velocity is the way of the last move
   measures_whole_turn = 0x200,  // its step function measures it instead of move_object
