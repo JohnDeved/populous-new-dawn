@@ -106,13 +106,13 @@ export class Found {
 
 export class View {
   /** Point under the camera, in units of the map. */
-  private readonly camera = uniform(new Vector2())
-  private readonly right = uniform(new Vector3())
-  private readonly up = uniform(new Vector3())
-  private readonly ahead = uniform(new Vector3())
-  private readonly curvature = uniform(0)
-  private readonly zoom = uniform(new Vector2())
-  private readonly middle = uniform(new Vector2())
+  readonly camera = uniform(new Vector2())
+  readonly right = uniform(new Vector3())
+  readonly up = uniform(new Vector3())
+  readonly ahead = uniform(new Vector3())
+  readonly curvature = uniform(0)
+  readonly zoom = uniform(new Vector2())
+  readonly middle = uniform(new Vector2())
   /** The same in units of the screen, for the processor. */
   private scale = 0
   private centre = { x: 0, y: 0 }
@@ -188,6 +188,14 @@ export class View {
     const { x, z } = turned
     const drop = x.mul(x).add(z.mul(z)).mul(this.curvature)
     return vec3(x, turned.y.sub(this.exact ? floor(drop) : drop), z)
+  }
+
+  /** The way back, from a place on the screen, -1 to 1, and its depth, to the flat world. */
+  unbend(place: Node<'vec2'>, depth: Node<'float'>): Node<'vec3'> {
+    const across = place.sub(this.middle).mul(depth.add(EYE)).div(this.zoom)
+    const { x, y } = across
+    const above = y.add(x.mul(x).add(depth.mul(depth)).mul(this.curvature))
+    return this.right.mul(x).add(this.up.mul(above)).add(this.ahead.mul(depth))
   }
 
   /**

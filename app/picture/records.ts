@@ -25,7 +25,8 @@ import {
   TRIBE_TILE,
 } from './banks.ts'
 import { FROM_BELOW, MODEL, shortest, STAGED, type Things } from './objects.ts'
-import type { Sorted } from './sorted.ts'
+import { LAMP, type Lamps } from './hd/lamps.ts'
+import { SIDE, SHINES, type Sorted } from './sorted.ts'
 import type { Stage } from './stage.ts'
 import { twice } from './twice.ts'
 import { bucketOf, meanOf, STEP, type View } from './view.ts'
@@ -42,6 +43,8 @@ export const [FOLLOW, HEADING_FIRST, BELOW, CELL] = [1, 2, 4, 8]
 export const CUT = 250
 /** Opacity of glass. */
 export const PANE = 0xaa / 255
+/** In 2D-HD a flame is so bright, and each of its triangles throws so much light. */
+const [FLAME, FLAME_LAMP] = [2.1, 0.3]
 /** No model reaches farther than this from its middle, in camera units. */
 const LONGEST = 1100
 /** Nearer than this in camera units, models get darker with distance. */
@@ -627,9 +630,12 @@ export class Triangles {
     return true
   }
 
-  /** Adds the soft faces of the chosen record to the sorted list, or all of them. */
-  addTo(list: Sorted, all = false): void {
-    const { data, at, screen } = this
+  /**
+   * Adds the soft faces of the chosen record to the sorted list, or all of them. Those that shine throw
+   * light, if there are `lamps`.
+   */
+  addTo(list: Sorted, all = false, lamps?: Lamps): void {
+    const { data, at, screen, depths } = this
     const { triangles } = this.banks.models
     const first = data[at + 12]!
     const end = first + data[at + 13]!
@@ -643,6 +649,9 @@ export class Triangles {
       if (!isCut && (bits & HIDDEN || !(all || bits & SOFT))) continue
       if (!this.take(triangle)) continue
       list.begin(this.bucket, cell, this.step)
+      const shines = bits & BRIGHT && !this.cut
+      list.light(shines ? SHINES + FLAME : SIDE, depths[0]!, depths[1]!, depths[2]!)
+      if (shines && lamps) this.shineOn(lamps, triangle)
       let opacity = 1
       if (!this.cut) opacity = bits & GLASS ? PANE : bits & SOFT ? 1 : 0
       const entry = list.triangle(this.tile, this.light, opacity)
@@ -654,6 +663,15 @@ export class Triangles {
         list.corner(entry, i, screen[2 * i]!, screen[2 * i + 1]!, u, v)
       }
     }
+  }
+
+  /** The triangle that was worked out last is a flame. */
+  private shineOn(lamps: Lamps, triangle: number): void {
+    const { corners: c } = this
+    const x = (c[0]! + c[3]! + c[6]!) / 1.5
+    const y = (c[2]! + c[5]! + c[8]!) / 1.5
+    const height = (c[1]! + c[4]! + c[7]!) / 3
+    lamps.add(x, y, height, LAMP.flame, FLAME_LAMP, triangle >> 1)
   }
 
   /** Is the chosen record in the picture? */

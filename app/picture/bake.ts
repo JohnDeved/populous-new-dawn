@@ -10,13 +10,23 @@ export const [FINE, COARSE] = [32, 16]
 const DETAIL = 32
 const CELLS = MAP * MAP
 /** Bytes of a cell, and where its parts are. */
-const [CELL, HEIGHT, CLIFF, DARKNESS] = [16, 4, 10, 13]
+const CELL = 16
+export const [HEIGHT, CLIFF, DARKNESS] = [4, 10, 13]
 /** Bit of a cell's flags: the player's tribe has been here. */
 const SEEN = 8
 /** Rows of `bigf0` where flat ground and cliffs of height 0 begin, and the last one for cliffs. */
 const [GROUND_ROW, CLIFF_ROW, LAST_ROW] = [75, 150, 1022]
 /** Row of `fade0` that changes nothing. Row 0 is ground that nobody has seen. */
 export const SEEN_ROW = 32
+/** Rows of corners at the level of the sea, without and with a cliff. */
+const LEVEL_ROWS = [GROUND_ROW, CLIFF_ROW]
+/** Darkness of flat ground without a shadow. */
+const EVEN = 128
+/** The rows and darknesses of `bigf0` that show open water, with its waves. */
+const WET = { from: 45, to: 105, bright: 64, dark: 192 }
+/** Cliffs from here on are lava. */
+export const LAVA = 128
+const [WATER_BITS, LAVA_BITS] = [0x80ffffff, 0x00ffffff]
 /** Each footprint is so many rows brighter, up to the last. */
 const MARK = 3
 export const MOST_MARKS = 12
@@ -40,6 +50,11 @@ export class Painter {
   side = FINE
   /** How many cells have to be painted. */
   count = 0
+  /**
+   * Leaves out the light of the sun and the shadows of buildings: 2D-HD has its own. And the opacity of a
+   * pixel says what it is: 1 land, a half water, 0 lava.
+   */
+  isFlat = false
   /** Counts whenever a corner has changed. */
   version = 0
 
@@ -53,8 +68,9 @@ export class Painter {
   protected readonly seen = new Int32Array(CELLS)
   /** The newest footprint of each cell. */
   private readonly newest = new Int32Array(CELLS)
-  /** How many footprints are on each coarse pixel of a cell. */
-  private readonly marks = new Uint16Array(COARSE * COARSE)
+  private readonly marks = new Uint8Array(FINE * FINE)
+  /** Colours of the palette that are water at a coast. */
+  private readonly water = new Uint8Array(256)
   /** How strong the detail shows in each row. */
   protected readonly strength = Int32Array.from({ length: 1152 }, (_, row) =>
     Math.min(Math.max(3 * row - 64, 320), 1024)
@@ -79,6 +95,12 @@ export class Painter {
     const { buffer, byteOffset, length } = colours.file('disp0')
     this.detail = new Int8Array(buffer, byteOffset, length)
     this.pixels = colours.pixels
+    this.water.fill(0)
+    for (let row = WET.from; row < WET.to; row++) {
+      for (let dark = WET.bright; dark < WET.dark; dark++) {
+        this.water[this.slopes[this.heights[(row << 8) + dark]!]!] = 1
+      }
+    }
     this.addAll()
   }
 
@@ -102,7 +124,7 @@ export class Painter {
       const height = data.getInt16(cell + HEIGHT, true)
       const cliff = bytes[cell + CLIFF]!
       const row = cliff ? Math.min(height + CLIFF_ROW, LAST_ROW) : height + GROUND_ROW
-      const dark = bytes[cell + DARKNESS]!
+      const dark = this.isFlat ? EVEN : bytes[cell + DARKNESS]!
       const fade = fog && !(bytes[cell]! & SEEN) ? 0 : SEEN_ROW
       if (row === rows[i] && dark === darkness[i] && cliff === cliffs[i] && fade === seen[i]) {
         continue
@@ -147,13 +169,14 @@ export class Painter {
   /** Paint a cell into a picture that is `width` wide, from the pixel `at` on. */
   paint(cell: number, out: Uint32Array, at: number, width: number): void {
     const { rows, darkness, cliffs, seen, strength, heights, slopes, fades, detail, pixels } = this
-    const { side: texels } = this
-    const marks = this.marksOf(cell)
+    const { side: texels, marks, isFlat, water } = this
+    const marked = this.countMarks(cell)
     // The corners: this one, to the right, below, and both
     const a = cell
     const b = beside(cell, 1)
     const c = (cell + MAP) & (CELLS - 1)
     const d = beside(c, 1)
+    const isCoast = isFlat && [a, b, c, d].some(corner => LEVEL_ROWS.includes(rows[corner]!))
     const grain = DETAIL / texels
     const part = ONE / texels
     // Value at the left edge, y pixels down
@@ -186,12 +209,14 @@ export class Painter {
         const ground = heights[((flat + ((strength[flat]! * bump) >> 10)) << 8) + shade]!
         // The tables of cliffs have one row for four steps
         let colour = slopes[((cliff >> (FRACTION + 2)) << 7) + ground]!
+        const kind = isCoast && water[colour] ? WATER_BITS : 0xffffffff
         colour = fades[((fade >> FRACTION) << 8) + colour]!
         if (marks) {
           const brighter = Math.min(MARK * marks[y * texels + x]!, MOST_MARKS)
           colour = fades[((SEEN_ROW + brighter) << 8) + colour]!
         }
         out[at + x] = pixels[colour]!
+        if (isFlat) out[at + x]! &= cliff >> FRACTION >= LAVA ? LAVA_BITS : kind
         row += rowStep
         dark += darkStep
         cliff += cliffStep

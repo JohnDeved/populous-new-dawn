@@ -36,7 +36,7 @@ import type { Camera } from '../parts.ts'
 import { needed } from './colours.ts'
 import { crisp, Slope, withCopies } from './crisp.ts'
 import { type Pixels, readPng } from './png.ts'
-import { type Layer, PASS, type Stage } from './stage.ts'
+import { type Layer, ON_GROUND, PASS, type Stage } from './stage.ts'
 
 /** The original lays the sky out 640 wide with the horizon at 180. Its clouds end a bit lower. */
 const [WIDTH, HORIZON, END] = [640, 180, 192]
@@ -176,6 +176,9 @@ export function sky(stage: Stage): Layer {
     },
 
     async restyle() {
+      // 2D-HD has a sky of its own
+      if (stage.hd) mesh.layers.disableAll()
+      else mesh.layers.set(ON_GROUND)
       if (looks.skyPixels === shown) return
       shown = looks.skyPixels
       paint()

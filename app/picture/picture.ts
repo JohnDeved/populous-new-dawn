@@ -138,14 +138,12 @@ export async function createPicture(
   const prepared = new Set<number>()
   /** The card is gone, or the edges are to look different. */
   let stale = false
-  /** Pictures that could not be drawn, one after the other. A new beginning alone does not end them. */
-  let failures = 0
-  /** The next try to get the card back, and how long the one after it waits. */
-  let again: ReturnType<typeof setTimeout> | undefined
-  let wait = AGAIN
+  /** Some layers have light already and others not. The last picture stays for this moment. */
+  let halfDressed = false
 
   async function build() {
     built = wanted()
+    stale = halfDressed = false
     prepared.clear()
     style = styleOf(STANDARD)
     const renderer = new WebGPURenderer({
@@ -245,6 +243,8 @@ export async function createPicture(
   async function mission() {
     if (!stage) return
     const { colours, ground } = stage
+    // First, so that the land is painted once
+    await dressHd(stage)
     colours.mission()
     ground.mission(picture.wholeFeet && !exact)
     await Promise.all(layers.map(layer => layer.mission?.()))
@@ -264,14 +264,40 @@ export async function createPicture(
   }
 
   /** Every layer draws as the player wants it now. */
-  async function dress({ banks }: Stage) {
-    const newTiles = await banks.restyle(looks)
-    const now = styleOf(looks)
-    if (!newTiles && now === style) return
-    style = now
-    // One after the other: the globe takes what the land has made
-    for (const layer of layers) await layer.restyle?.()
-    if (newTiles) over?.restyle()
+  async function dress(on: Stage) {
+    try {
+      await dressHd(on)
+      const newTiles = await on.banks.restyle(looks)
+      const now = styleOf(looks)
+      if (!newTiles && now === style) return
+      style = now
+      // One after the other: the globe takes what the land has made
+      for (const layer of layers) await layer.restyle?.()
+      if (newTiles) over?.restyle()
+    } finally {
+      halfDressed = false
+    }
+  }
+
+  /** The look 2D-HD comes with a file of its own, and goes without a trace. */
+  async function dressHd(on: Stage) {
+    const level = exact ? 'off' : looks.hd
+    if (level === (on.hd?.level ?? 'off')) return
+    halfDressed = true
+    const before = on.hd
+    if (before) on.scene.remove(before.sky)
+    on.hd = undefined
+    if (level !== 'off') {
+      try {
+        const { Hd } = await import('./hd/hd.ts')
+        on.hd = new Hd(on, level)
+        on.scene.add(on.hd.sky)
+      } catch (error) {
+        game.complain(error, '2D-HD')
+      }
+    }
+    final!.hd = on.hd
+    before?.dispose()
   }
 
   const onScreen = () => {
@@ -435,16 +461,38 @@ export async function createPicture(
     },
     renew: () => void (stale && renew()),
     draw(moment) {
-      if (!stage || !final || stale) return
-      try {
-        show(moment, stage, final)
-        failures = 0
-        wait = AGAIN
-      } catch (error) {
-        // Perhaps a new beginning helps. If not, the next one comes later each time
-        if (++failures >= MANY_FAILURES) renewLater()
-        throw error
+      if (!stage || !final || stale || (halfDressed && !moment.loads)) return
+      const { renderer, view, ground } = stage
+      fit(renderer, moment.screen)
+      const factor = final.fit(canvas.width, canvas.height, isPlain())
+      const world = scaled(moment, factor)
+      const line = moment.screen.scale * moment.screen.seen
+      if (moment.loads || game.globals.interface_state !== PLAYING) {
+        renderer.setClearColor(empty.setRGB(0, 0, 0), 1)
+        const drawn = moment.loads ? [] : onScreen()
+        drawn.forEach(layer => layer.draw?.(world))
+        over?.look(moment, picture.over)
+        const shown = drawn.length ? game.globals.interface_state : undefined
+        final.draw(shown, ALONE, 0, line)
+        return
       }
+      clear(stage)
+      stage.mapAt = picture.mapAt ?? MAP_AT
+      view.look(moment, exact ? matrixOf(game) : undefined)
+      stage.hd?.look(moment, looks)
+      ground.part.value = moment.turnPart
+      const onGlobe = moment.camera.globe > 0
+      layers.forEach((layer, i) => {
+        if (onGlobe && !EVERYWHERE.includes(LAYERS[i])) return
+        // The round map belongs to the control panel
+        layer.draw?.(LAYERS[i] === map ? moment : world)
+      })
+      pointer?.look(moment)
+      over?.look(moment, picture.over)
+      // The control panel hides the world behind it. Only its round map is drawn there,
+      // together with the interface
+      const left = Math.floor(moment.screen.panel * moment.screen.scale)
+      final.draw(onGlobe ? ON_GLOBE : ON_GROUND, left ? WITH_PANEL : ALONE, left, line)
     },
     project: (x, y, height, found) => pointer?.project(x, y, height, found),
     pick: (x, y) => pointer?.pick(x, y) ?? { screen: { x, y } },

@@ -57,14 +57,14 @@ export class Tiles {
     })
   }
 
-  /** Colour of the ground. `cell`: column and row on the map, `place`: 0 to 1 inside the cell. */
-  colour(cell: Node<'vec2'>, place: Node<'vec2'>): Node<'vec3'> {
+  /** Colour of the ground, and what it is, see `Painter.isFlat`. `cell`: column and row on the map, `place`: 0 to 1 inside the cell. */
+  colour(cell: Node<'vec2'>, place: Node<'vec2'>): Node<'vec4'> {
     const { side } = this
     const map = texture(this.map.texture)
     if (this.pixels) {
       const at = cell.add(place).mul(side).toVar()
       const slope = new Slope(at.div(side * MAP))
-      return map.sample(crisp(at).div(side * MAP)).grad(slope.across, slope.down).rgb
+      return map.sample(crisp(at).div(side * MAP)).grad(slope.across, slope.down)
     }
     // A cell never shows the pixels of the next one
     const inside = place.mul(side).clamp(0.5, side - 0.5)
@@ -75,6 +75,6 @@ export class Tiles {
           .add(inside)
           .div(side * MAP)
       )
-      .level(float(0)).rgb
+      .level(float(0))
   }
 }

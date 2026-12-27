@@ -1,6 +1,7 @@
 import {
   attribute,
   ceil,
+  dFdx,
   float,
   floor,
   Fn,
@@ -39,9 +40,10 @@ import {
 } from 'three/webgpu'
 import { type Banks, EFFECTS, TILES } from './banks.ts'
 import { glow, shade } from './colours.ts'
+import type { Hd } from './hd/hd.ts'
 import { type Layer, PASS, type Stage } from './stage.ts'
 import { twice } from './twice.ts'
-import { paintOf } from './view.ts'
+import { EYE, paintOf, type View } from './view.ts'
 
 /**
  * Numbers per entry: 3 corners, 3 texture places, paint depth, opacity, tint, kind. Opacity 0
@@ -56,6 +58,16 @@ const BLENDED = 8
 export const TILE_KIND = 16
 /** Kinds behind the tiles and white: a strip of lightning, and an insect in the colour of its tint. */
 const [STRIP, INSECT] = [TILE_KIND + TILES + 1, TILE_KIND + TILES + 2]
+/** A soft dark spot, for 2D-HD. */
+const SPOT = TILE_KIND + TILES + 3
+/**
+ * How the light of 2D-HD falls on an entry: not at all, on something that stands upright and casts a
+ * shadow, on another picture, on the face of a model, it is a dark spot, or it shines itself: SHINES and
+ * how strong.
+ */
+export const [AS_IT_IS, STANDS, LIES, SIDE, DARK, SHINES] = [0, 1, 2, 3, 4, 5]
+/** Numbers for that per entry: place on the map or depths of three corners, and one of these. */
+const SPOTS = 4
 /** The light of a strip rises from its sides to its middle, the calculated texture of 004b7de0. */
 const STRIP_SIDE = 0.2
 const WHITE = -1
@@ -88,11 +100,47 @@ export class Sorted {
   private readonly paint = new Float64Array(1)
   private readonly banks: Banks
 
+  /** Where entries stand and how light falls on them. Only for 2D-HD, else it stays empty. */
+  private spots = new Float32Array()
+  private readonly spot = new Float64Array(SPOTS)
+  private isLit = false
+
   /** `room`: for so many entries at first. */
   constructor(banks: Banks, room = 256) {
     this.banks = banks
     this.entries = new Float32Array(room * STRIDE)
-    this.buffer = { count: 0, data: new Float32Array(room * STRIDE) }
+    this.buffer = {
+      count: 0,
+      data: new Float32Array(room * STRIDE),
+      spots: undefined as Float32Array | undefined,
+    }
+  }
+
+  /** From now on also takes down what the light needs. */
+  set lit(on: boolean) {
+    this.isLit = on
+    this.spots = new Float32Array(on ? (this.entries.length / STRIDE) * SPOTS : 0)
+    this.buffer.spots = on ? new Float32Array(this.spots.length) : undefined
+  }
+  get lit(): boolean {
+    return this.isLit
+  }
+
+  /**
+   * What is added from now on stands at this place of the map, and is lit as `kind`. Of a triangle these
+   * are the depths of its corners.
+   */
+  light(kind: number, x: number, y: number, z: number): void {
+    const { spot } = this
+    spot[0] = x
+    spot[1] = y
+    spot[2] = z
+    spot[3] = kind
+  }
+
+  /** Only another kind of light, at the same place. */
+  set kind(kind: number) {
+    this.spot[3] = kind
   }
 
   clear(): void {
@@ -112,6 +160,7 @@ export class Sorted {
       this.place = twice(this.place)
     }
     const thing = this.things++
+    this.spot[3] = AS_IT_IS
     this.start[thing] = this.used
     const place = (this.place[thing] = (cell * 16 + step) * ORDERS + order)
     this.paint[0] = paintOf(bucket, cell, step)
@@ -278,6 +327,24 @@ export class Sorted {
     this.corner(two, 2, right, bottom, 0, 0)
   }
 
+  /** A soft dark spot around the middle of this box, under somebody's feet. */
+  dark(x: number, y: number, width: number, height: number, opacity: number): void {
+    const { box } = this
+    box[0] = x
+    box[1] = y
+    box[2] = width
+    box[3] = height
+    this.fillDark(this.entry(opacity, WHITE, SPOT))
+  }
+  private fillDark(at: number): void {
+    const { box } = this
+    const x = box[0]!
+    const y = box[1]!
+    this.corner(at, 0, x, y, 0, 0)
+    this.corner(at, 1, x + box[2]!, y, 1, 0)
+    this.corner(at, 2, x, y + box[3]!, 0, 1)
+  }
+
   corner(entry: number, corner: number, x: number, y: number, u: number, v: number): void {
     const { entries } = this
     entries[entry + 2 * corner] = x
@@ -288,14 +355,21 @@ export class Sorted {
 
   /** Bring all into the order of painting. */
   finish(): void {
-    const { buffer, entries, head, next, start } = this
-    if (buffer.data.length < this.used) buffer.data = new Float32Array(entries.length)
-    const { data } = buffer
+    const { buffer, entries, head, next, start, spots } = this
+    if (buffer.data.length < this.used) {
+      buffer.data = new Float32Array(entries.length)
+      if (buffer.spots) buffer.spots = new Float32Array(spots.length)
+    }
+    const { data, spots: lit } = buffer
     start[this.things] = this.used
     let to = 0
     for (let bucket = BUCKETS - 1; bucket >= 0; bucket--) {
       for (let thing = head[bucket]!; thing >= 0; thing = next[thing]!) {
         const end = start[thing + 1]!
+        if (lit) {
+          let at = to / 4
+          for (let from = start[thing]! / 4; from < end / 4; from++) lit[at++] = spots[from]!
+        }
         for (let from = start[thing]!; from < end; from++) data[to++] = entries[from]!
       }
     }
@@ -305,8 +379,12 @@ export class Sorted {
   private entry(opacity: number, tint: number, kind: number): number {
     const at = this.used
     this.used += STRIDE
-    if (this.used > this.entries.length) this.entries = twice(this.entries)
-    const { entries } = this
+    if (this.used > this.entries.length) {
+      this.entries = twice(this.entries)
+      if (this.isLit) this.spots = twice(this.spots)
+    }
+    const { entries, spots, spot } = this
+    if (this.isLit) for (let i = 0; i < SPOTS; i++) spots[at / 4 + i] = spot[i]!
     entries[at + 12] = this.paint[0]!
     entries[at + 13] = opacity
     entries[at + 14] = tint
@@ -320,7 +398,11 @@ export function sorted(stage: Stage): Layer {
   const drawing = new SortedDrawing(stage.sorted, stage)
   stage.scene.add(drawing.mesh)
   const { looks } = stage
-  const restyle = () => drawing.restyle(!looks.spritePixels, looks.byDistance)
+  const restyle = () => {
+    const { hd } = stage
+    if (stage.sorted.lit !== Boolean(hd)) stage.sorted.lit = Boolean(hd)
+    drawing.restyle(!looks.spritePixels, looks.byDistance, hd && { hd, view: stage.view })
+  }
   restyle()
   return {
     restyle,
@@ -338,6 +420,7 @@ export class SortedDrawing {
   /** Half a pixel of it, in units. */
   private readonly margin = uniform(0)
   private instances?: InstancedInterleavedBuffer
+  private spots?: InstancedInterleavedBuffer | undefined
 
   constructor(list: Sorted, stage: Pick<Stage, 'banks' | 'exact'>) {
     this.list = list
@@ -350,9 +433,9 @@ export class SortedDrawing {
 
   /**
    * The tiles are other ones, or pictures are to be `smooth`: blended, with round outlines. Those of
-   * `anySize` can also be smaller than their texels, and at any place.
+   * `anySize` can also be smaller than their texels, and at any place. With `lit` the world has light.
    */
-  restyle(smooth = false, anySize = false): void {
+  restyle(smooth = false, anySize = false, lit?: Lit): void {
     const { banks, exact } = this.stage
     ;(this.mesh.material as NodeMaterial).dispose()
     this.mesh.material = createMaterial(
@@ -360,8 +443,12 @@ export class SortedDrawing {
       this.half,
       exact,
       smooth && !exact,
-      anySize && !exact ? this.margin : undefined
+      anySize && !exact ? this.margin : undefined,
+      lit
     )
+    const { data, spots } = this.list.buffer
+    if (this.spots?.array !== spots) this.allocate(data, spots)
+    if (lit) lit.hd.cast(this.mesh, createCaster(banks, this.half, lit))
   }
 
   /** Bring all into order for a picture of this size, in units with so many pixels. */
@@ -370,8 +457,8 @@ export class SortedDrawing {
     this.half.value.set(width / 2, height / 2)
     this.margin.value = 0.5 / scale
     list.finish()
-    const { data, count } = list.buffer
-    if (this.instances?.array !== data) this.allocate(data)
+    const { data, count, spots } = list.buffer
+    if (this.instances?.array !== data || this.spots?.array !== spots) this.allocate(data, spots)
     const geometry = mesh.geometry as InstancedBufferGeometry
     geometry.instanceCount = count
     mesh.visible = count > 0
@@ -379,10 +466,14 @@ export class SortedDrawing {
     instances.clearUpdateRanges()
     instances.addUpdateRange(0, count * STRIDE)
     instances.needsUpdate = true
+    if (!this.spots) return
+    this.spots.clearUpdateRanges()
+    this.spots.addUpdateRange(0, count * SPOTS)
+    this.spots.needsUpdate = true
   }
 
   /** The card's buffer grows with the list. */
-  private allocate(data: Float32Array): void {
+  private allocate(data: Float32Array, spots?: Float32Array): void {
     const geometry = new InstancedBufferGeometry()
     geometry.setAttribute('position', new BufferAttribute(new Float32Array(6 * 3), 3))
     this.instances = new InstancedInterleavedBuffer(data, STRIDE)
@@ -390,9 +481,63 @@ export class SortedDrawing {
     ;['places', 'middle', 'source', 'look'].forEach((name, i) =>
       geometry.setAttribute(name, new InterleavedBufferAttribute(this.instances!, 4, 4 * i))
     )
+    this.spots = spots && new InstancedInterleavedBuffer(spots, SPOTS)
+    if (this.spots) {
+      this.spots.setUsage(DynamicDrawUsage)
+      geometry.setAttribute('spot', new InterleavedBufferAttribute(this.spots, SPOTS, 0))
+    }
     this.mesh.geometry.dispose()
     this.mesh.geometry = geometry
   }
+}
+
+/** What an entry needs to be lit. */
+interface Lit {
+  hd: Hd
+  view: View
+}
+
+/** Which corner of an entry a vertex is: 0 1 2, 2 1 3. */
+const cornerNode = () => {
+  const i = int(vertexIndex)
+  return select(i.lessThan(3), i, select(i.equal(4), int(1), select(i.equal(3), int(2), int(3))))
+}
+
+/** The shadows of people: their pictures as upright cards that face the sun. */
+function createCaster(banks: Banks, half: Node<'vec2'>, { hd, view }: Lit): NodeMaterial {
+  const material = new NodeMaterial()
+  const uv = varying(vec2(0))
+  const file = varying(float(0))
+  material.vertexNode = Fn(() => {
+    const places = attribute<'vec4'>('places', 'vec4')
+    const middle = attribute<'vec4'>('middle', 'vec4')
+    const source = attribute<'vec4'>('source', 'vec4')
+    const spot = attribute<'vec4'>('spot', 'vec4')
+    const corner = cornerNode().toVar()
+    const right = corner.equal(1).or(corner.equal(3))
+    const low = corner.greaterThan(1)
+    const place = vec2(select(right, places.z, places.x), select(low, middle.y, places.y))
+    uv.assign(vec2(select(right, source.x, middle.z), select(low, source.w, middle.w)))
+    file.assign(floor(attribute<'vec4'>('look', 'vec4').w.div(2)))
+    const foot = view.worldPoint(spot.xy, spot.z).toVar()
+    const bent = view.bend(foot).toVar()
+    const size = view.zoom.x.mul(half.x).div(max(bent.z.add(EYE), 1))
+    const stands = vec2(view.middle.x.add(1), view.middle.y.oneMinus())
+      .mul(half)
+      .add(vec2(bent.x, bent.y.negate()).mul(size))
+    const way = place.sub(stands).div(size)
+    const point = foot.add(hd.shadow.card.mul(way.x)).sub(vec3(0, way.y, 0))
+    return select(spot.w.equal(STANDS), hd.shadow.clip(point), vec4(0, 0, 2, 1))
+  })()
+  material.fragmentNode = Fn(() => {
+    textureLoad(banks.store, ivec2(floor(uv)), int(0))
+      .depth(int(file))
+      .y.lessThan(0.5)
+      .discard()
+    return vec4(1)
+  })()
+  material.side = DoubleSide
+  return material
 }
 
 function createMaterial(
@@ -400,9 +545,12 @@ function createMaterial(
   half: Node<'vec2'>,
   exact: boolean,
   smooth: boolean,
-  margin?: Node<'float'>
+  margin?: Node<'float'>,
+  world?: Lit
 ): NodeMaterial {
   const [uv, look] = [varying(vec2(0)), varying(vec4(0))]
+  /** Place on the flat world, distance from the eye and kind of light. */
+  const [point, falls] = world ? [varying(vec3(0)), varying(vec2(0))] : []
   /** The texels of the picture, from the left top to the right bottom. */
   const bounds = margin && varying(vec4(0))
   const material = new NodeMaterial()
@@ -411,14 +559,10 @@ function createMaterial(
     const middle = attribute<'vec4'>('middle', 'vec4')
     const source = attribute<'vec4'>('source', 'vec4')
     const kind = attribute<'vec4'>('look', 'vec4').w
-    const isQuad = kind.lessThan(TILE_KIND).or(kind.equal(STRIP))
+    let isQuad = kind.lessThan(TILE_KIND).or(kind.equal(STRIP))
+    if (world) isQuad = isQuad.or(kind.equal(SPOT))
     // 0 1 2, 2 1 3. The fourth corner follows from the others, a triangle has none
-    const i = int(vertexIndex)
-    const corner = select(
-      i.lessThan(3),
-      i,
-      select(i.equal(4), int(1), select(i.equal(3), int(2), int(3)))
-    )
+    const corner = cornerNode()
     const of = (a: Node<'vec2'>, b: Node<'vec2'>, c: Node<'vec2'>) => {
       const fourth = select(isQuad, b.add(c).sub(a), c)
       return select(
@@ -450,12 +594,18 @@ function createMaterial(
       read.addAssign(more.mul(last.sub(first)).div(max(size, 0.0001)))
     }
     uv.assign(read)
-    return vec4(
-      place.x.div(half.x).sub(1),
-      float(1).sub(place.y.div(half.y)),
-      attribute<'vec4'>('look', 'vec4').x,
-      1
-    )
+    const [x, y] = [place.x.div(half.x).sub(1), float(1).sub(place.y.div(half.y))]
+    if (world && point && falls) {
+      const spot = attribute<'vec4'>('spot', 'vec4')
+      const own = select(corner.equal(0), spot.x, select(corner.equal(1), spot.y, spot.z))
+      const foot = world.view.worldPoint(spot.xy, spot.z).toVar()
+      const depth = select(isTile, own, world.view.bend(foot).z).toVar()
+      point.assign(select(isTile, world.view.unbend(vec2(x, y), depth), foot))
+      // What is no part of the world stays sharp, as if it were in the middle
+      const far = select(spot.w.equal(AS_IT_IS), 1, depth.div(EYE).add(1))
+      falls.assign(vec2(far, spot.w))
+    }
+    return vec4(x, y, attribute<'vec4'>('look', 'vec4').x, 1)
   })()
 
   const { store, colours } = banks
@@ -567,7 +717,7 @@ function createMaterial(
     const seen = mix(mix(at(0, 0), at(1, 0), part.x), mix(at(0, 1), at(1, 1), part.x), part.y)
     return vec4(textureLoad(colours, ivec2(int(look.z), int(0)), int(0)).rgb, 1).mul(seen)
   })
-  material.fragmentNode = Fn(() => {
+  const seen = Fn(() => {
     const kind = floor(look.w.add(0.5)).toVar()
     const own = select(kind.equal(STRIP), strip(), insect())
     return select(
@@ -575,7 +725,29 @@ function createMaterial(
       (margin ? resized : picture)(kind, look.z).mul(look.y),
       select(kind.lessThan(STRIP), tile(kind.sub(TILE_KIND), look.z), own)
     )
-  })()
+  })
+  /** The texel beside this one toward the sun is empty. */
+  const atEdge = (hd: Hd) => {
+    const mirrored = dFdx(uv.x).sign()
+    const { x, y } = hd.toSide
+    const beside = floor(uv).add(
+      vec2(x.mul(1.3).round().mul(mirrored), y.mul(1.3).round().negate())
+    )
+    return textureLoad(store, ivec2(beside), int(0))
+      .depth(int(look.w.div(2)))
+      .y.oneMinus()
+  }
+  if (world && point && falls) {
+    const kind = floor(falls.y.mul(100).add(0.5)).div(100)
+    const shown = Fn(() => {
+      const plain = seen().toVar()
+      const near = max(uv.sub(0.5).mul(2).length().oneMinus(), 0)
+      const dark = vec4(0, 0, 0, near.mul(float(3).sub(near)).mul(0.5).mul(look.y))
+      return select(kind.equal(DARK), dark, plain)
+    })()
+    const rim = select(kind.equal(STANDS), atEdge(world.hd), 0)
+    material.fragmentNode = world.hd.sorted(shown, kind, point, falls.x, rim)
+  } else material.fragmentNode = seen()
   Object.assign(material, {
     side: DoubleSide,
     // Or Three.js draws all backs first, and then all fronts

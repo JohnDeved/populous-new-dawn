@@ -6,6 +6,7 @@ import type { Colours } from './colours.ts'
 import type { Disc } from './disc.ts'
 import type { Footprints } from './footprints.ts'
 import type { Ground } from './ground.ts'
+import type { Hd } from './hd/hd.ts'
 import type { Things } from './objects.ts'
 import type { Records } from './records.ts'
 import type { Relief } from './relief.ts'
@@ -44,6 +45,8 @@ export interface Stage {
   records: Records
   /** Everything half transparent. Each layer adds to it in `draw`. */
   sorted: Sorted
+  /** The light of the look 2D-HD. Only there while it is chosen. */
+  hd?: Hd | undefined
 }
 
 /** A layer of the picture. */
@@ -70,6 +73,8 @@ export const PASS = {
   land: 2,
   /** Closed faces of models. Tests and writes depth. */
   models: 3,
+  /** The sky of 2D-HD: only where nothing else is. Tests depth. */
+  behind: 3.5,
   /** Marks on the land. From here on depth is only tested. */
   marks: 4,
   /** Everything half transparent, sorted by the processor. */

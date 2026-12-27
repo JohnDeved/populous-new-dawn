@@ -180,7 +180,18 @@ export interface Looks {
   /** So much smaller the world is than the interface: 1 shows as much as 640 x 480, 2 as 1280 x 960. */
   seen: number
   tube: Tube
+  /** Modern light on hard pixels, see app/docs/2d-hd.md. */
+  hd: 'off' | HdLevel
+  /** The time of the day: that of the landscape in the original, or one for all. */
+  hdHours: Hours
+  /** How soft the distance is, and how much bright things glow, from 0 to 2. 1 is usual. */
+  hdBlur: number
+  hdGlow: number
 }
+
+/** How much the look 2D-HD asks of the card. */
+export type HdLevel = 'low' | 'medium' | 'high'
+export type Hours = 'automatic' | 'day' | 'evening' | 'violet'
 
 /** The picture of a tube, as the screens of 1998 made it. All but `kind` from 0 to 1. */
 export interface Tube {

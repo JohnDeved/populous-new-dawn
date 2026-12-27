@@ -9,17 +9,20 @@ import {
   Fn,
   max,
   min,
+  mix,
   select,
   mod,
   texture,
   uniform,
   varyingProperty,
+  vec2,
   vec3,
   vec4,
 } from 'three/tsl'
 import {
   BufferAttribute,
   DataTexture,
+  DoubleSide,
   FrontSide,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
@@ -31,11 +34,13 @@ import {
   RepeatWrapping,
   Vector2,
 } from 'three/webgpu'
-import { COARSE, FINE, Painter, sideOf } from './bake.ts'
+import { CLIFF, COARSE, FINE, HEIGHT, LAVA, Painter, sideOf } from './bake.ts'
 import { type Colours, glow, shade } from './colours.ts'
 import { crisp, Slope, withCopies } from './crisp.ts'
 import { originalPart } from './exact.ts'
 import { BIT, has, MAP } from './ground.ts'
+import { LAMP, type Lamps } from './hd/lamps.ts'
+import { toLight } from './hd/light.ts'
 import { type Layer, PASS, type Stage } from './stage.ts'
 import { Tiles } from './tiles.ts'
 import { cellNode, STEP } from './view.ts'
@@ -50,6 +55,8 @@ const FOOTPRINT = 0x100
  * original paints 150 in each of its pictures (004be330).
  */
 const [PAINTED, FASTER] = [2400, 8]
+/** Sparks of the sun on water in 2D-HD, along each side of a cell, and how bright lava is. */
+const [SPARKS, LAVA_LIGHT] = [18, 5]
 /** Pixels along each side of the water. It covers 8 x 8 cells. */
 const WATER = 256
 
@@ -57,6 +64,9 @@ const WATER = 256
 export function land(stage: Stage): Layer {
   const { game, view, ground, colours, exact, looks, relief, renderer } = stage
   const painter = new Painter(stage.footprints)
+  /** For 2D-HD: the flat place and its normal, both with the weight. */
+  const point = varyingProperty('vec3', 'landPoint')
+  const normal = varyingProperty('vec3', 'landNormal')
   /** One of both: the painted ground on the card, or what makes it anew for each pixel. */
   let tiles: Tiles | undefined
   let water = emptyWater()
@@ -73,62 +83,100 @@ export function land(stage: Stage): Layer {
   const cell = varyingProperty('vec2', 'landCell')
   const sea = varyingProperty('float', 'landSea')
 
-  material.vertexNode = Fn(() => {
-    const offset = attribute<'vec2'>('cell', 'vec2')
-    const here = offset.add(view.cell).toVar()
-    const bits = ground.cell(here).x.toVar()
-    const crossed = has(bits, BIT.crossed).greaterThan(0.5)
-    const find = (name: string) => {
-      const both = attribute<'vec4'>(name, 'vec4')
-      const corner = select(crossed, both.zw, both.xy).toVar()
-      const at = here.add(corner).toVar()
-      const { x: height, y: light } = ground.corner(at).toVar()
-      const bent = view.bend(view.worldPoint(at.mul(512), height)).toVar()
-      return { corner, light, bent, footprint: has(ground.cell(at).x, BIT.footprint) }
-    }
-    const [a, b, c] = [find('first'), find('second'), find('third')]
-    const own = attribute<'vec3'>('position', 'vec3')
-    const bent = a.bent.mul(own.x).add(b.bent.mul(own.y)).add(c.bent.mul(own.z)).toVar()
-    const corner = a.corner.mul(own.x).add(b.corner.mul(own.y)).add(c.corner.mul(own.z))
-    const far = max(bent.z.sub(dimming.x), 0).div(256)
-    const lost = min(far.mul(far).mul(dimming.y), 32)
-    const light = a.light
-      .mul(own.x)
-      .add(b.light.mul(own.y))
-      .add(c.light.mul(own.z))
-      .sub(exact ? lost.floor() : lost)
-      .toVar()
+  /** `casts`: into the map of the sun. */
+  const placed = (casts: boolean) =>
+    Fn(() => {
+      const offset = attribute<'vec2'>('cell', 'vec2')
+      const here = offset.add(view.cell).toVar()
+      const bits = ground.cell(here).x.toVar()
+      const crossed = has(bits, BIT.crossed).greaterThan(0.5)
+      const find = (name: string) => {
+        const both = attribute<'vec4'>(name, 'vec4')
+        const corner = select(crossed, both.zw, both.xy).toVar()
+        const at = here.add(corner).toVar()
+        const { x: height, y: light } = ground.corner(at).toVar()
+        const flat = view.worldPoint(at.mul(512), height)
+        const bent = view.bend(flat).toVar()
+        return { corner, light, flat, bent, footprint: has(ground.cell(at).x, BIT.footprint) }
+      }
+      const [a, b, c] = [find('first'), find('second'), find('third')]
+      const own = attribute<'vec3'>('position', 'vec3')
+      const { hd } = stage
+      if (hd && casts) {
+        return hd.shadow.clip(a.flat.mul(own.x).add(b.flat.mul(own.y)).add(c.flat.mul(own.z)))
+      }
+      const bent = a.bent.mul(own.x).add(b.bent.mul(own.y)).add(c.bent.mul(own.z)).toVar()
+      const corner = a.corner.mul(own.x).add(b.corner.mul(own.y)).add(c.corner.mul(own.z))
+      const far = max(bent.z.sub(dimming.x), 0).div(256)
+      const lost = min(far.mul(far).mul(dimming.y), 32)
+      const light = a.light
+        .mul(own.x)
+        .add(b.light.mul(own.y))
+        .add(c.light.mul(own.z))
+        .sub(exact ? lost.floor() : lost)
+        .toVar()
 
-    const flat = view.weight(bent).toVar()
-    weight.assign(flat)
-    place.assign(corner.mul(flat))
-    lit.assign(shade(light).mul(flat))
-    warm.assign(glow(light).mul(flat))
-    cell.assign(mod(here, MAP))
-    sea.assign(has(bits, BIT.sea))
-    const isUnder = max(a.footprint, b.footprint, c.footprint, has(bits, BIT.under))
-    const bias = isUnder.mul(FOOTPRINT)
-    const depths = vec3(a.bent.z, b.bent.z, c.bent.z)
-    return view.clip(bent, view.paint(depths, bias, cellNode(offset), STEP.land))
-  })()
+      const flat = view.weight(bent).toVar()
+      weight.assign(flat)
+      place.assign(corner.mul(flat))
+      lit.assign(shade(light).mul(flat))
+      warm.assign(glow(light).mul(flat))
+      cell.assign(mod(here, MAP))
+      sea.assign(has(bits, BIT.sea))
+      if (hd) {
+        point.assign(a.flat.mul(own.x).add(b.flat.mul(own.y)).add(c.flat.mul(own.z)).mul(flat))
+        const high = (x: number, y: number) => ground.corner(here.add(corner).add(vec2(x, y))).x
+        const slope = vec2(high(-1, 0).sub(high(1, 0)), high(0, -1).sub(high(0, 1)))
+        normal.assign(vec3(slope.x, 512, slope.y).normalize().mul(flat))
+      }
+      const isUnder = max(a.footprint, b.footprint, c.footprint, has(bits, BIT.under))
+      const bias = isUnder.mul(FOOTPRINT)
+      const depths = vec3(a.bent.z, b.bent.z, c.bent.z)
+      return view.clip(bent, view.paint(depths, bias, cellNode(offset), STEP.land))
+    })
 
   /** The colour of a pixel, by what the player has chosen. */
   const paint = () => {
-    material.fragmentNode = Fn(() => {
+    const { hd } = stage
+    const seen = Fn(() => {
       const flat = place.div(weight).toVar()
       const inside = flat.clamp(0, 1).toVar()
       const whole = cell.round().toVar()
       const wet = sea.greaterThan(0.5).toVar()
       const { landPixels, waterPixels } = looks
-      const colour = tiles
-        ? select(wet, waterAt(whole, flat, inside), tiles.colour(whole, landPixels ? flat : inside))
+      const read = tiles?.colour(whole, landPixels ? flat : inside)
+      // Kept only if it is asked twice, or water would cost it as well
+      const painted = hd ? read?.toVar() : read
+      const colour = painted
+        ? select(wet, waterAt(whole, flat, inside), painted.rgb)
         : relief.colour(
             whole.add(flat),
             wet,
             landPixels === waterPixels ? landPixels : waterPixels ? wet : wet.not()
           )
+      if (hd) {
+        const own = toLight(colour).toVar()
+        const at = point.div(weight).toVar()
+        const up = normal.div(weight).normalize().toVar()
+        const light = hd.light(at, up).toVar()
+        const kind = select(wet, 0.5, painted ? painted.a : 1).toVar()
+        const isWater = kind.sub(0.5).abs().mul(4).oneMinus().max(0)
+        const lava = float(1).sub(kind.mul(5)).max(0).toVar()
+        const texel = whole.add(flat).mul(SPARKS)
+        const all = mix(own.mul(light), hd.water(own, light, at, up, texel), isWater)
+        return vec4(mix(all, own.mul(LAVA_LIGHT), lava), lava)
+      }
       return vec4(colour.mul(lit.div(weight)).add(warm.div(weight)), 1)
     })()
+    material.fragmentNode = hd ? hd.closed(seen.rgb, float(1).div(weight), seen.a) : seen
+    material.vertexNode = placed(false)()
+    if (hd) {
+      const caster = new NodeMaterial()
+      caster.side = DoubleSide
+      caster.vertexNode = placed(true)()
+      caster.fragmentNode = vec4(1)
+      hd.cast(mesh, caster)
+    }
     material.needsUpdate = true
   }
   const waterAt = (whole: Node<'vec2'>, flat: Node<'vec2'>, inside: Node<'vec2'>) => {
@@ -140,14 +188,17 @@ export function land(stage: Stage): Layer {
 
   const wantedSide = () => (exact ? sideOf(game) : looks.land === 'low' ? COARSE : FINE)
   let shown = ''
+  let shownFor: Stage['hd']
   /** Makes what the present choice needs, with all cells in it. */
   function show() {
     const side = wantedSide()
     const { landPixels, waterPixels } = looks
+    painter.isFlat = Boolean(stage.hd)
     painter.look(game, ground, side)
     const finest = relief.ready && looks.land === 'ultra'
     const style = `${finest} ${side} ${landPixels} ${waterPixels}`
-    const other = style !== shown
+    const other = style !== shown || shownFor !== stage.hd
+    shownFor = stage.hd
     shown = style
     if (other) {
       tiles?.dispose()
@@ -217,7 +268,26 @@ export function land(stage: Stage): Layer {
       else relief.update(painter, most)
       const { land_darkening_start: start, land_distance_darkening: strength } = game.globals
       dimming.value.set(start, strength / 256)
+      const { hd } = stage
+      if (hd && mesh.visible) shineOf(game, hd.lamps)
     },
+  }
+}
+
+/** Lava throws light: a lamp for each square of four cells that has some. */
+function shineOf({ rules, state }: Stage['game'], lamps: Lamps): void {
+  const { bytes, data } = rules
+  for (let i = 0; i < (MAP * MAP) / 4; i++) {
+    const column = (i % (MAP / 2)) * 2
+    const row = Math.floor(i / (MAP / 2)) * 2
+    const cell = state.cells + 16 * (row * MAP + column)
+    let count = 0
+    for (let k = 0; k < 4; k++) {
+      if (bytes[cell + 16 * ((k & 1) + (k >> 1) * MAP) + CLIFF]! >= LAVA) count++
+    }
+    if (!count) continue
+    const height = data.getInt16(cell + HEIGHT, true) + 60
+    lamps.add((column + 1) * 512, (row + 1) * 512, height, LAMP.lava, count / 4, i)
   }
 }
 

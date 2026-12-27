@@ -1,9 +1,11 @@
 import type { Game } from '../../game/game.ts'
 import type { Camera, Moment, Part } from '../parts.ts'
 import { type Banks, EFFECTS, offsets, PEOPLE } from './banks.ts'
+import { shineOf } from './hd/effects.ts'
+import { LAMP } from './hd/lamps.ts'
 import { TORNADO, EFFECT, PERSON, type Things } from './objects.ts'
 import { Size } from './size.ts'
-import type { Sorted } from './sorted.ts'
+import { AS_IT_IS, DARK, LIES, SHINES, type Sorted, STANDS } from './sorted.ts'
 import type { Stage } from './stage.ts'
 import { bucketOf, STEP, type View } from './view.ts'
 
@@ -36,17 +38,23 @@ const [MIRRORED, SHADOW] = [1, 4]
 /** Pictures over people. */
 const [ARROW, BLOODLUST_LIGHT, SHIMMER_LIGHT, HYPNOTISE_LIGHT] = [53, 1478, 1489, 1553]
 
+/** `object.class` of what flies toward an enemy: a shot, a ball of fire. */
+const SHOT = 8
+/** The dark spot under the feet: its size and height compared with the person's width. */
+const SPOT = { width: 1.05, height: 0.42, opacity: 0.75 }
+
 /** Group numbers: their middle, their height, and how far apart they stand. */
 const DIGIT = { middle: 4, height: 15, next: 11 }
 
 /** What is needed to list the sprites, without a graphics card. */
 export type Painted = Pick<
   Stage,
-  'game' | 'banks' | 'view' | 'exact' | 'looks' | 'things' | 'sorted'
+  'game' | 'banks' | 'view' | 'exact' | 'looks' | 'things' | 'sorted' | 'hd'
 >
 
 /** People and effects, as entries of the sorted list. */
 export class Sprites {
+  private readonly stage: Painted
   private readonly game: Game
   private readonly banks: Banks
   private readonly view: View
@@ -68,6 +76,7 @@ export class Sprites {
 
   constructor(stage: Painted) {
     const { game, banks, view, exact, things, sorted } = stage
+    this.stage = stage
     this.game = game
     this.banks = banks
     this.view = view
@@ -108,6 +117,7 @@ export class Sprites {
       this.place[0] = size.place(found.x, screen.panel)
       this.place[1] = size.place(found.y, 0)
       this.sorted.begin(this.bucket, things.cell[i]!, STEP.sprite, i)
+      this.sorted.light(kind === PERSON ? STANDS : LIES, things.shownX, things.shownY, height)
       this.number = i
       if (kind === PERSON) this.person(address, things.type[i]!)
       else this.effect(address, things.type[i]!, kind === TORNADO)
@@ -139,7 +149,20 @@ export class Sprites {
     const alpha = palette > NORMAL
     const opacity = !alpha && flags & SEE_THROUGH ? GHOST : 1
     const tint = alpha ? this.banks.tint(palette) : undefined
+    if (sorted.lit) this.shine(address, number)
     sorted.picture(EFFECTS, number, left, top, width, height, false, opacity, alpha, tint)
+  }
+
+  /** An effect that shines by itself also throws light. */
+  private shine(address: number, number: number): void {
+    const { sorted, stage, things, at } = this
+    const shine = shineOf(number)
+    if (!shine) return
+    sorted.kind = SHINES + shine.strength
+    const isShot = this.game.rules.bytes[address + at.class] === SHOT
+    const lamp = isShot ? LAMP.shot : shine.lamp
+    const id = things.id[this.number]!
+    if (lamp) stage.hd!.lamps.add(things.shownX, things.shownY, things.shownHeight, lamp, 1, id)
   }
 
   private person(address: number, type: number): void {
@@ -184,6 +207,7 @@ export class Sprites {
     if (game.globals.render_state_flags & LIVES && group === 1 && own === me) {
       if (!(flags3 & SHIMMER || flags4 & GONE)) this.life(address, height)
     }
+    if (this.sorted.lit) this.spot(size.of(animations.width[frame]!), flags)
     this.layers(frame, animations.mirrored[animation] !== 0, flags, coloured ? tribe : -1, type)
 
     // Lights around him, in the original's order
@@ -192,6 +216,8 @@ export class Sprites {
     const y = this.place[1]!
     this.painted(x - size.cut(width / 2), y - height, width, height)
     const clock = game.globals.frame_counter
+    // From here on lights and marks
+    this.sorted.kind = SHINES + 1.6
     if (flags3 & SHIMMER) this.light(SHIMMER_LIGHT + (clock % 10), (height * 40) / 36, 0)
     if (flags3 & SHIELD && !this.blinks(address, at.shield_time)) {
       this.shield(data.getUint16(address + at.id, true) + clock, height, tribe)
@@ -202,6 +228,7 @@ export class Sprites {
     if (flags4 & HYPNOTISED) {
       this.light(HYPNOTISE_LIGHT + (clock % 11), (height * 40) / 32, 0)
     }
+    this.sorted.kind = AS_IT_IS
     const shown = flags4 & DISGUISED ? own : tribe
     if (shown === me && group === 1 && bytes[address + at.selection_flags]! & 0x80) {
       this.light(ARROW, this.overArrow(height), undefined, true)
@@ -209,6 +236,18 @@ export class Sprites {
     if (tribe === me && group === 1) {
       this.groups(bytes[address + at.selection_flags]!, x, y, height, tribe)
     }
+  }
+
+  /** In 2D-HD a soft dark spot under the feet, so that he stands on the ground. */
+  private spot(wide: number, flags: number): void {
+    const { place, sorted } = this
+    // A soul that rises casts nothing, and who flies has no ground under him
+    if (flags & SEE_THROUGH) sorted.kind = LIES
+    if (flags & (SEE_THROUGH | IN_FLIGHT)) return
+    const [width, height] = [wide * SPOT.width, wide * SPOT.height]
+    sorted.kind = DARK
+    sorted.dark(place[0]! - width / 2, place[1]! - height * 0.62, width, height, SPOT.opacity)
+    sorted.kind = STANDS
   }
 
   /** The pointer finds it by this. */
@@ -267,6 +306,8 @@ export class Sprites {
     let element = animations.element[frame]!
     for (; element; element = animations.following[element]!) {
       const bits = animations.bits[element]!
+      // He casts a real one
+      if (bits & SHADOW && this.sorted.lit) continue
       const kind = (bits >> 4) & 31
       const which = bits >> 9
       if (kind === 0) {
