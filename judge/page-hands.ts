@@ -9,6 +9,7 @@
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 import type { Game } from '../game/game.ts'
+import { BOX_OPEN, BUILDING_IN_HAND, SELECTED, SPELL_IN_HAND } from '../game/situation.ts'
 import type { Picture } from '../app/parts.ts'
 
 /** What main.tsx puts into the page. */
@@ -36,7 +37,6 @@ const size = { width: width || 640, height: height || 480 }
 const FOLDER = 'work/hands'
 const [PERSON, BUILDING, PLAN, SPELL] = [1, 2, 9, 11]
 const [BRAVE, FIREWARRIOR, SHAMAN, FIREWARRIOR_CAMP] = [2, 6, 7, 8]
-const BOX_OPEN = 2
 /** Bit of `session_flags`: the building in hand cannot stand there. */
 const BLOCKED = 0x200000
 /** `set_tribe_command`: an order to all who are selected. */
@@ -418,7 +418,7 @@ const way = (from: State, to: State) => [to.x - from.x, to.y - from.y]
 /** Buttons of the control panel. */
 const [HUT, BUILDINGS_TAB, SPELLS_TAB, BLAST] = [2, 39, 38, 14]
 /** `pointer_tool` */
-const [NOTHING, HUT_IN_HAND, SELECTED, SPELL_IN_HAND] = [0, 7, 12, 13]
+const NOTHING = 0
 
 async function missionOne() {
   await open(1)
@@ -483,7 +483,7 @@ async function missionOne() {
   await click(await button(BUILDINGS_TAB))
   await until(() => false, 0.6)
   await click(await button(HUT))
-  await step('hut in hand', now => now.tool === HUT_IN_HAND)
+  await step('hut in hand', now => now.tool === BUILDING_IN_HAND)
   if (fingers) {
     // From the button straight to the land, and a second finger turns it
     await put(1, middle)

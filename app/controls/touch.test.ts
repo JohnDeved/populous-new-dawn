@@ -452,6 +452,9 @@ test('the page fills the screen if a finger has gone down on that button', conte
   down(620, 450)
   up(620, 450)
   assert.deepEqual(asked, ['in'])
+  // Another film, and a browser that gives fingers the same number again
+  up(620, 450)
+  assert.deepEqual(asked, ['in'])
   assert.deepEqual(listen(), [])
 })
 

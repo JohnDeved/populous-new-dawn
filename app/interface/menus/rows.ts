@@ -5,7 +5,7 @@
 import type { Game } from '../../../game/game.ts'
 import type { Pointed } from '../../../game/input.ts'
 import type { Records } from '../../../game/names.ts'
-import { PLAIN, widthOf } from '../fonts.ts'
+import { widthOf } from '../fonts.ts'
 import { type Box, TILE } from '../items.ts'
 import { pictureOf } from '../pictures.ts'
 
@@ -289,9 +289,18 @@ export function isButton(game: Game, row: number): boolean {
 
 /** Where the name stands that is typed now, in rows of the page. */
 export function typedAt(game: Game): number | undefined {
-  if (!game.globals.typed_text) return undefined
-  for (const part of partsOf(game, game.globals.menu, () => PLAIN))
-    if (part.kind === 'text' && part.entry !== undefined && part.state === 'lit') return part.y
+  const { typed_text: typed, menu } = game.globals
+  if (!typed) return undefined
+  const { rows, row_count: count } = game.list('menus', 'menu')[menu]!
+  for (let row = 0; row < count; row++) {
+    const { kind, item } = game.view('menu_row', rows + 8 * row)
+    if (kind !== LIST) continue
+    const list = game.view('menu_list', item)
+    const line = (typed - list.entries) / game.sizeOf('menu_entry') - list.first
+    if (line < 0 || line >= list.shown) continue
+    const { y, height } = place(list, list.columns * TILE, list.rows * TILE)
+    return y + EDGE + line * Math.trunc((height - 2 * EDGE) / list.shown)
+  }
   return undefined
 }
 
