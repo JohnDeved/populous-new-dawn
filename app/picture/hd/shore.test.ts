@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { DataUtils } from 'three/webgpu'
 import { CLIFF_ROW, GROUND_ROW } from '../bake.ts'
 import { MAP } from '../ground.ts'
 import { DRIES, RUNS_OFF } from './floods.ts'
@@ -84,12 +85,12 @@ test('water stands on land that comes out of the sea, runs off, and the land dri
   const rows = mapOf(x => x < 20)
   const shore = new Shore()
   shore.look(rows, LAND)
-  const at = 3 * (64 * MAP + 25)
+  const at = 4 * (64 * MAP + 25)
   const { numbers } = shore.floods
   assert.ok(numbers.every(value => value === 0))
   rows[64 * MAP + 25] = SAND
   shore.look(rows, LAND)
-  assert.deepEqual([...numbers.subarray(at, at + 3)], [1, 1, 0])
+  assert.deepEqual([...numbers.subarray(at, at + 3)], [1, 0, 0])
   for (let i = 0; i <= RUNS_OFF; i++) shore.look(rows, LAND)
   assert.equal(numbers[at], 0)
   assert.ok(numbers[at + 1]! > 0.5)
@@ -97,6 +98,36 @@ test('water stands on land that comes out of the sea, runs off, and the land dri
   shore.look(rows, LAND)
   assert.deepEqual([...numbers.subarray(at, at + 3)], [0, 0, 1])
   for (let i = 0; i <= DRIES; i++) shore.look(rows, LAND)
-  assert.equal(shore.floods.active, false)
+  assert.equal(shore.active, false)
   assert.ok(numbers.every(value => value === 0))
+})
+
+test('new land is never shown without the water on it, and its shore moves slowly', () => {
+  const [column, row] = [40, 64]
+  const rows = mapOf(x => x < 34)
+  const shore = new Shore()
+  shore.look(rows, LAND)
+  /** The numbers of a corner in the picture. */
+  const read = (part: number) => {
+    const at = 4 * ((part * (MAP + 2) + 1 + row) * MAP + column)
+    const data = shore.map.image.data as Uint16Array
+    return Array.from(data.subarray(at, at + 4), value => DataUtils.fromHalfFloat(value))
+  }
+  const [, far] = read(0)
+  const version = shore.map.version
+  rows[row * MAP + column] = SAND
+  shore.look(rows, LAND)
+  assert.ok(shore.map.version > version)
+  assert.equal(read(0)[0], SAND)
+  assert.equal(read(0)[1], far)
+  assert.deepEqual(read(1).slice(0, 3), [1, 0, 0])
+  let before = far!
+  for (let i = 0; i < RUNS_OFF + DRIES + 5; i++) {
+    shore.look(rows, LAND)
+    const now = read(0)[1]!
+    assert.ok(now <= before && before - now < 0.6)
+    before = now
+  }
+  assert.ok(Math.abs(before - shore.numbers[4 * (row * MAP + column) + 1]!) < 0.01)
+  assert.deepEqual(read(1).slice(0, 3), [0, 0, 0])
 })

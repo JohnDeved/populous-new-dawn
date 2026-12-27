@@ -232,7 +232,7 @@ export function land(stage: Stage): Layer {
       met?.xy,
       at,
       up,
-      kind.mul(2).min(1),
+      kind.mul(2).min(1).mul(hd.water.dry(cells)),
       texel => tiles!.light(texel, float(0)),
       printed(kind)
     )
@@ -267,7 +267,7 @@ export function land(stage: Stage): Layer {
     wakes.clear()
     if (stage.hd?.wakes) wakes.add(stage.hd.wakes.mesh)
     if (stage.hd) {
-      stage.hd.water.load(colours, painter.landRow, ground.fog)
+      stage.hd.water.load(colours, painter.landRow, ground.fog, painter.shore.sand)
       const { shore } = stage.hd.water
       painter.away = shore.numbers
       shore.moved = painter.refresh

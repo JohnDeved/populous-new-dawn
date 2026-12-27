@@ -31,6 +31,8 @@ const BORDER = REACH + 1 + CALMED
 const SIDE = MAP + 2 * BORDER
 /** The picture has two parts, one above the other. Each has a row more at both sides, that of the other side. */
 const ROWS = MAP + 2
+/** The shore moves to a new place slowly: so much of the way in each turn. */
+const EASED = 0.07
 /** Farther than anything. */
 const NOWHERE = 1e4
 
@@ -49,8 +51,11 @@ export class Shore {
   /** The first row that is land. */
   private land = 0
   private readonly rows = new Int32Array(CELLS).fill(-1)
-  /** The same four numbers as in `map`. */
+  /** The same four numbers, as they are now. Those in `map` follow them slowly, all but the row. */
   readonly numbers = new Float32Array(4 * CELLS)
+  readonly shown = new Float32Array(4 * CELLS)
+  /** The picture still changes. */
+  active = false
   /** The nearest place of the shore, seen from the first corner of the window, and if it is a beach. */
   private readonly nearX = new Float32Array(SIDE * SIDE)
   private readonly nearY = new Float32Array(SIDE * SIDE)
@@ -73,24 +78,38 @@ export class Shore {
     const isNew = this.rows[0]! < 0
     if (isNew) this.floods.clear()
     this.land = land
-    if (this.floods.turn()) this.showFloods()
+    const goesOn = this.active
+    if (goesOn) this.turn()
     let [left, right, top, bottom] = [MAP, -1, MAP, -1]
     for (let i = 0; i < CELLS; i++) {
       const before = this.rows[i]!
       if (before === rows[i]) continue
       this.rows[i] = rows[i]!
       if (!isNew && before < land !== rows[i]! < land) this.floods.change(i, rows[i]! >= land)
+      // In the same turn, so that no picture has the new land without the water on it
+      this.put(i)
       const [x, y] = [i & MASK, i >> 7]
       if (x < left) left = x
       if (x > right) right = x
       if (y < top) top = y
       if (y > bottom) bottom = y
     }
-    if (right < 0) return
+    if (right >= 0) this.measureAll(left, right, top, bottom)
+    if (isNew) {
+      this.shown.set(this.numbers)
+      for (let i = 0; i < CELLS; i++) this.put(i)
+    }
+    if (right < 0 && !goesOn) return
+    this.wrap(0)
+    this.wrap(1)
+    this.map.needsUpdate = true
+  }
+
+  private measureAll(left: number, right: number, top: number, bottom: number): void {
     const wide = Math.min(right - left + 1 + 2 * SEEN, MAP)
     const high = Math.min(bottom - top + 1 + 2 * SEEN, MAP)
     this.work(left - SEEN, top - SEEN, wide, high)
-    this.map.needsUpdate = true
+    this.active = true
   }
 
   /** These corners, around the world. */
@@ -103,7 +122,6 @@ export class Shore {
     this.measure(left - BORDER, top - BORDER, wide, high)
     this.calm(wide, high)
     this.countSea(wide, high)
-    const pixels = this.map.image.data as Uint16Array
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const corner = ((top + y) & MASK) * MAP + ((left + x) & MASK)
@@ -115,11 +133,8 @@ export class Shore {
         numbers[at + 1] = distance
         numbers[at + 2] = smooth(beach, i, wide)
         numbers[at + 3] = this.open(x + BORDER, y + BORDER, wide)
-        const to = 4 * (corner + MAP)
-        for (let k = 0; k < 4; k++) pixels[to + k] = DataUtils.toHalfFloat(numbers[at + k]!)
       }
     }
-    this.wrap(0)
     this.worked += width * height
   }
 
@@ -131,16 +146,34 @@ export class Shore {
     pixels.copyWithin(from + (MAP + 1) * line, from + line, from + 2 * line)
   }
 
-  private showFloods(): void {
-    const { numbers } = this.floods
-    const pixels = this.map.image.data as Uint16Array
-    const from = 4 * MAP * (ROWS + 1)
+  /** A turn of the game: what is shown comes nearer to what is. */
+  private turn(): void {
+    const { numbers, shown, floods } = this
+    this.active = false
     for (let i = 0; i < CELLS; i++) {
-      for (let k = 0; k < 3; k++)
-        pixels[from + 4 * i + k] = DataUtils.toHalfFloat(numbers[3 * i + k]!)
+      let changes = floods.turn(i)
+      for (let k = 4 * i + 1; k < 4 * i + 4; k++) {
+        const [now, to] = [shown[k]!, numbers[k]!]
+        if (now === to) continue
+        changes = true
+        shown[k] = Math.abs(to - now) < 0.01 ? to : now + (to - now) * EASED
+      }
+      if (!changes) continue
+      this.active = true
+      this.put(i)
     }
-    this.wrap(1)
-    this.map.needsUpdate = true
+  }
+
+  /** Writes a corner into the picture. */
+  private put(corner: number): void {
+    const { shown, floods } = this
+    const pixels = this.map.image.data as Uint16Array
+    const [at, to] = [4 * corner, 4 * (corner + MAP)]
+    shown[at] = this.rows[corner]!
+    for (let k = 0; k < 4; k++) {
+      pixels[to + k] = DataUtils.toHalfFloat(shown[at + k]!)
+      pixels[to + 4 * MAP * ROWS + k] = DataUtils.toHalfFloat(floods.numbers[at + k]!)
+    }
   }
 
   /** Where a place of the map, in cells, lies in the picture. `part`: 0, or 1 for the floods. */

@@ -241,6 +241,7 @@ export class Hd {
     if (level !== 'low') this.wakes = new Wakes(stage, this.water, this.air)
     this.lamps = new Lamps(renderer, own.lamps, this.clouds.sunlit)
     this.materials = new Materials(stage, this.air, own.deep && isDeep)
+    this.water.materials = this.materials
     this.materials.weather = this.weather
     if (own.grass) {
       this.trails = new Trails(stage)
