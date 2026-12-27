@@ -4,6 +4,7 @@
  * the page was loaded again.
  *
  *     node judge/settings.ts [sizes | values | keys | slow | front ...]      without words: all of it
+ *     node judge/settings.ts sizes phone                                     only this size
  *
  * `pnpm run dev` has to run, or PAGE is the address of the page. Pictures go to work/settings-*.png.
  */
@@ -183,8 +184,9 @@ const SIZES: [name: string, size: [number, number], fingers: boolean][] = [
   ['phone', [757, 248], true],
   ['upright', [390, 844], true],
 ]
+const some = SIZES.filter(([name]) => wanted.includes(name))
 if (runs('sizes'))
-  for (const [name, size, fingers] of SIZES) {
+  for (const [name, size, fingers] of some.length ? some : SIZES) {
     const page = await open(size, fingers)
     for (const mission of [undefined, 1]) {
       const where = `${name} ${mission ? 'mission' : 'front'}`

@@ -53,10 +53,8 @@ export async function readFiles(given: readonly File[]): Promise<Package> {
   return whole(files)
 }
 
-/** Files that were dropped on the page, those in folders too. */
-export async function dropped({ items }: DataTransfer): Promise<File[]> {
-  // Before the first wait: the list is empty after the event
-  const entries = [...items].flatMap(item => item.webkitGetAsEntry() ?? [])
+/** The files of what was dropped on the page, those in folders too. */
+export async function filesIn(all: readonly (FileSystemEntry | File)[]): Promise<File[]> {
   const found: File[] = []
   async function add(entry: FileSystemEntry): Promise<void> {
     if (entry.isFile) {
@@ -77,7 +75,10 @@ export async function dropped({ items }: DataTransfer): Promise<File[]> {
       for (const one of some) await add(one)
     }
   }
-  for (const entry of entries) await add(entry)
+  for (const one of all) {
+    if (one instanceof File) found.push(one)
+    else await add(one)
+  }
   return found
 }
 
