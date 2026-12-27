@@ -44,6 +44,8 @@ export const PLAIN = 0x2000
 export const FROM_BELOW = 0x4000
 /** The second half of a square: its corners are the 1st, 3rd and 4th. */
 export const SECOND = 0x8000
+/** Only the cut through an unfinished building shows it. */
+export const ONLY_CUT = 0x10000
 /** Steps of a model in a bucket, see STEP in view.ts. A few models have more changes. */
 const MOST_STEPS = STEP.mark - STEP.model - 1
 /** Modes of faces: original/docs/drawing.md, chapter 6. */
@@ -577,13 +579,13 @@ function readModels(game: Game): Models {
       const it = faces + (f % all) * faceSize
       const mode = bytes[it + face.mode]!
       if (f === all) count[i] = next - first[i]!
-      // First those with a mode, then those without
-      if (Boolean(mode) !== f < all) continue
-      const tile = u16(it + face.tile) & 255
       const stages = bytes[it + face.stages]!
+      // First those with a mode, or that a cut shows, then those that nobody sees
+      if (Boolean(mode || stages >> 4) !== f < all) continue
+      const tile = u16(it + face.tile) & 255
       const bits =
         tile +
-        (MODES[mode] ?? 0) +
+        (mode ? (MODES[mode] ?? 0) : SOFT + ONLY_CUT) +
         (bytes[tribes + tile]! & 1 ? TRIBE_TILE : 0) +
         (u16(it + face.flags) & 1 ? NORMAL : 0) +
         (stages & 1 || flags[i]! & 2 ? FROM_BELOW : 0)

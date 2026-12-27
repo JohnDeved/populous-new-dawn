@@ -5,7 +5,7 @@
  *     node judge/models.ts            all scenes in .tools/reference
  *     node judge/models.ts m1 train   scenes whose name starts so, with details
  *
- * Fails when a tile or an order is wrong, or a light by more than NEXT. Triangles that are not ours
+ * Fails when a tile, how often it is drawn, or an order is wrong, or a light by more than NEXT. Triangles that are not ours
  * do not count: marks on the ground.
  *
  * The original's list holds the corners only of triangles that stand alone between other things,
@@ -42,6 +42,8 @@ const KNOWN: Record<string, number> = {
   'spell-firestorm': 2,
   'spell-firestorm-late': 1,
 }
+/** Here a triangle is so thin that the original, which rounds more, sees its back and leaves it out. */
+const THIN = 'm4'
 
 const named = process.argv.slice(2)
 
@@ -245,8 +247,9 @@ for (const scene of scenes(named)) {
     }
   }
   for (const key of Object.keys(total) as (keyof typeof total)[]) total[key] += here[key]
-  if (here.wrong || here.tile || here.order > (KNOWN[name] ?? 0)) process.exitCode = 1
-  if (named.length || here.light || here.tile || here.order) {
+  const amiss = here.count > Number(name === THIN) || here.order > (KNOWN[name] ?? 0)
+  if (here.wrong || here.tile || amiss) process.exitCode = 1
+  if (named.length || here.light || here.tile || here.count || here.order) {
     console.log(
       `${name}: ${here.agree} triangles agree, ${here.unknown} are not ours, ${here.light} have ` +
         `another light (${here.wrong} wrong), ${here.tile} another tile, ${here.count} tiles more or less often, ${here.order} pairs of ${here.ordered} things out of order`
