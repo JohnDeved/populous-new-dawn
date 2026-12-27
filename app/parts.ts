@@ -65,6 +65,8 @@ export interface Camera {
   shake?: { x: number; y: number; angle: number }
   /** With the free zoom of 2D-HD: how far away the eye is, and the size of the world. In camera units. */
   back?: number
+  /** How far out the free zoom is: as `back`, but the same at the whole world however much a view shows. */
+  far?: number
   radius?: number
   /** It looks at a point so high over the map. */
   raise?: number

@@ -187,6 +187,9 @@ export class Materials {
   readonly snowy = uniform(0)
   /** 0 in a desert, whose pale ground is never snow. */
   private readonly frosty = uniform(1)
+  get isDesert(): boolean {
+    return !this.frosty.value
+  }
   /** Turns of the game, for what moves. */
   private readonly turn = uniform(-1)
   /** See DUNES. */

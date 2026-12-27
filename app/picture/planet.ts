@@ -21,7 +21,7 @@ const [ROOF, HALF] = [330, 8]
 
 /** Nobody is large enough to be seen without his mark. */
 export const areMarks = ({ hd, view }: Pick<Stage, 'hd' | 'view'>): boolean =>
-  hd !== undefined && ramp(PEOPLE, view.back.value) === 1
+  hd !== undefined && ramp(PEOPLE, view.out) === 1
 
 export function planet(stage: Stage): Layer {
   const { scene, banks, exact, view } = stage
@@ -35,8 +35,7 @@ export function planet(stage: Stage): Layer {
   return {
     mission: () => marks.mission(),
     draw(moment) {
-      const back = view.back.value
-      const [people, buildings] = [ramp(PEOPLE, back), ramp(BUILDINGS, back)]
+      const [people, buildings] = [ramp(PEOPLE, view.out), ramp(BUILDINGS, view.out)]
       flat.clear()
       if (stage.hd && (people || buildings)) {
         const screen = enlarged(moment.screen, moment.screen.seen)

@@ -302,7 +302,7 @@ export class Heaven {
   /** A new picture, `dt` seconds after the last. `sharpest`: texels in a radian are never more. */
   look(camera: Camera, dt: number, sharpest = Infinity): void {
     const { own, used, from, view, region } = this
-    this.out.value = ramp(OUT, view.back.value)
+    this.out.value = ramp(OUT, view.out)
     const { around, rise: high } = this.air
     const { x: east, y: south } = view.camera.value
     const [aside, rise] = swayed(east, south, around)

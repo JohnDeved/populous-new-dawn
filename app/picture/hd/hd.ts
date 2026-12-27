@@ -39,6 +39,7 @@ import { EYE, ramp } from '../view.ts'
 import { Depth, type Skin } from './depth.ts'
 import { Daytime } from './daytime.ts'
 import { Film } from './film.ts'
+import { warmth } from './heat.ts'
 import { Grass } from './grass.ts'
 import { Falls } from './falls.ts'
 import { Forces } from './forces.ts'
@@ -371,7 +372,7 @@ export class Hd {
     lamps.begin(x, y, tick)
     weather.look(seconds, hdWeather, air)
     // Seen from far above a closed layer would hide the land
-    air.overcast.value *= 1 - ramp(OPENS, view.back.value)
+    air.overcast.value *= 1 - ramp(OPENS, view.out)
     this.falls?.look(screen, seconds)
     this.wind.look(weather.blown, view.right.value, weather.wind)
     /** How large all is, beside the normal view. */
@@ -379,7 +380,7 @@ export class Hd {
     // How close the camera is: 0 in the normal view, 1 twice as close
     const close = Math.min(Math.max(size - 1, 0), 1)
     this.water.look(turns, view.right.value, close)
-    this.water.mirrors.value = 1 - ramp(MIRRORS, view.back.value)
+    this.water.mirrors.value = 1 - ramp(MIRRORS, view.out)
     this.clouds.look(view.camera.value, dt)
     heaven.look(camera, dt, (view.zoom.value.y * screen.height * screen.scale) / 5)
     this.rays?.look(region, view)
@@ -393,7 +394,7 @@ export class Hd {
     const back = view.back.value
     const horizon = region.horizon / back
     this.horizon.value = horizon
-    this.whole.value = ramp(WHOLE, back)
+    this.whole.value = ramp(WHOLE, view.out)
     if (!film) return
     const from = SHARP[0] + (SHARP[1] - SHARP[0]) * close
     film.sharp.value.set(0.3 * close, 0.8 * close, from, Math.max(horizon, from + 0.1))
@@ -403,8 +404,8 @@ export class Hd {
     const less = Math.max(1 - high, 0) ** 2
     film.soft.value = (FAR + (CLOSE - FAR) * close) * less * hdBlur
     film.glow.value = 0.75 * hdGlow
-    // The ground is hot while the sun stands high
-    film.heat.value = weather.now.heat * Math.min(Math.max(air.toSun.value.y * 3, 0), 1)
+    const { overcast, heat } = weather.now
+    film.heat.value = warmth(this.materials.isDesert, stage.sky.hour, overcast, heat)
     // All its waves fit into this time, so nothing jumps when it begins anew
     film.time.value = seconds % (200 * Math.PI)
     depth.steep.value = RELIEF[0] + (RELIEF[1] - RELIEF[0]) * close
