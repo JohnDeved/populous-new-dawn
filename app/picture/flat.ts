@@ -82,19 +82,22 @@ export class Flat {
   }
 
   /**
-   * Show the list in a window, where a rectangle of the same size starts at 0, 0 in the list. It is
-   * turned clockwise around the middle, and enlarged.
+   * Show the list in a window. In the list its rectangle starts at 0, 0 and has this width and
+   * height. It is turned clockwise around the middle, and enlarged.
    */
   turn(
     place: { x: number; y: number; width: number; height: number },
+    [width, height]: readonly [number, number],
     angle: number,
     size: number
   ) {
-    const { x, y, width, height } = place
+    const { x, y } = place
     this.from.value.set(width / 2, height / 2)
-    this.to.value.set(x + width / 2, y + height / 2)
-    this.turned.value.set(Math.cos(angle), Math.sin(angle)).multiplyScalar(size)
-    this.window.value.set(x, y, x + width, y + height)
+    this.to.value.set(x + place.width / 2, y + place.height / 2)
+    this.turned.value
+      .set(Math.cos(angle), Math.sin(angle))
+      .multiplyScalar((size * place.width) / width)
+    this.window.value.set(x, y, x + place.width, y + place.height)
   }
 
   clear(): void {
