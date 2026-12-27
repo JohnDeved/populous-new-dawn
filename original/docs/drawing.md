@@ -99,7 +99,7 @@ Everything becomes a command in one of 3585 buckets (0075d50c). Bucket 0xe00 is 
 
 Command types (byte 0): 0 land, 1 sprite, 4/5 old markers, 6 model triangle, 8 ground overlay, 0xd person, 0xf/0x10/0x19 shadow sprites HFX 22/71/70, 0x11 insect, 0x12 tornado sprite, 0x13 lightning, 0x15 model pick box, 0x17 pointer brackets, 0x18 halo, 0x1a large trail sprite (render flag 0x40), 0x1b/0x1c drag fill and border, 0x1e/0x1f swamp. Type 0x16 is queued for a hovered model but draws nothing.
 
-**Picking is part of drawing.** While commands run back to front, each one under the pointer overwrites the result. People use the header rectangle of the frame, not pixels. Models need both the pick box (type 0x15, only 3 remembered) and a triangle hit; faces with mode 0 are invisible but still hit.
+**Picking is part of drawing.** While commands run back to front, each one under the pointer overwrites the result. People use the header rectangle of the frame, not pixels. Models need both the pick box (type 0x15, only 3 remembered) and a triangle hit; faces with mode 0 are invisible but still hit, and the cut through an unfinished building shows them.
 
 ## 5. Land
 Vertices are cell corners; `cell.height` belongs to the corner (x, y). Cell flag 1 selects the diagonal: clear = (x,y)-(x+1,y+1), set = (x+1,y)-(x,y+1). `calc_point_height` uses the same split.

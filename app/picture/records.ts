@@ -10,6 +10,7 @@ import {
   offsets,
   PLAIN,
   SECOND,
+  ONLY_CUT,
   SOFT,
   TILES,
   TRIBE_TILE,
@@ -487,7 +488,7 @@ export class Triangles {
     let nearest = 0
     for (let i = 0; i < 3; i++) {
       points.take(triangles[t + i]! | 0)
-      if (!view.locate(points.x, points.y, points.height)) return false
+      if (!view.locateAt(points.now)) return false
       corners[3 * i] = points.x / 2
       corners[3 * i + 1] = points.height
       corners[3 * i + 2] = points.y / 2
@@ -533,7 +534,8 @@ export class Triangles {
     for (let triangle = first; triangle < end; triangle++) {
       const t = 16 * triangle
       const bits = triangles[t + 3]! | 0
-      if (!all && !(bits & SOFT) && !(triangles[t + 11]! & cuts)) continue
+      const cut = triangles[t + 11]! & cuts
+      if (!cut && (bits & ONLY_CUT || (!all && !(bits & SOFT)))) continue
       if (!this.take(triangle)) continue
       list.begin(this.bucket, cell, this.step)
       let opacity = 1
