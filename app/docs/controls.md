@@ -495,8 +495,8 @@ Add and Guard count for the next tap, and Turn works in between. Held by another
 - **Three fingers tap:** only the performance display.
 - **Typing:** names of saved games open the keyboard of the device. A first touch may need a second one on an iPhone, because Safari shows it only in the moment of a touch.
 - **The page** never scrolls, zooms, marks text or opens a menu. `manifest.webmanifest` lets it stand on the home screen, without the bars of the browser.
-- **The mouse** goes on working at any time. The device used last decides whether the buttons show and how large the panel is.
-- **A pen is a finger where the browser makes touches of it,** as on phones and tablets: a click only comes there when the pen leaves the glass, so as a mouse it could not drag or type. Elsewhere it is a mouse. `touch.ts` learns it from the pen's first touch. Until then a pen that hovers is a mouse, and one that comes down without hovering goes on with the page as it is: a finger if fingers were used last, or on a device made for them. So the page never changes its size between the pen's way down and its click.
+- **The mouse** goes on working at any time. The device used last decides whether the buttons show and how large the panel is. The page only changes once nothing is on the glass: the first tap after the mouse still counts on the page that the player has touched.
+- **A pen is a finger where the browser makes touches of it,** as on phones and tablets: a click only comes there when the pen leaves the glass, so as a mouse it could not drag or type. Elsewhere it is a mouse. `touch.ts` learns it from the pen's first touch. Until then a pen that hovers is a mouse, and one that comes down without hovering goes on as what was used last: a finger after fingers, or on a device made for them.
 
 ### 8.1 Small windows
 

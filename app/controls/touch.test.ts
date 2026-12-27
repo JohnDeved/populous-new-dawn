@@ -169,6 +169,8 @@ function pretend(context: TestContext) {
         controls.move(0.025)
         controls.aim()
         controls.deliver()
+        // As every picture does
+        void controls.fingers
       }
       return heard
     },
@@ -344,8 +346,8 @@ test('a button for Ctrl counts for the next tap, or as long as a finger holds it
 test('what the system takes away does nothing, and mouse and fingers take turns', context => {
   const { mouse, down, move, lost, listen, controls } = pretend(context)
   down(400, 250)
-  assert.equal(controls.fingers, true)
   lost()
+  assert.equal(controls.fingers, true)
   assert.deepEqual(listen(), [])
   down(400, 250)
   move(450, 250)
@@ -526,6 +528,42 @@ test('a pen is a finger where the browser makes touches of it, else a mouse', co
   tablet.move(440, 250)
   tablet.up()
   assert.deepEqual(words(listen()), ['action 9a', 'action 99', 'action 9a'])
+})
+
+for (const type of ['finger', 'pen'])
+  test(`the page stays one for the mouse until the first tap of a ${type} has counted`, context => {
+    const page = pretend(context)
+    const { controls, mouse, down, up, listen } = page
+    const pen = penOf(page, true)
+    // The browser has made touches of it before
+    pen.down(400, 250)
+    pen.up()
+    listen()
+    mouse('move', 300, 60)
+    assert.equal(controls.fingers, false)
+    if (type === 'pen') pen.down(400, 270)
+    else down(400, 270)
+    listen()
+    assert.equal(controls.fingers, false)
+    // Another one comes and goes meanwhile
+    down(500, 270, 2)
+    up(500, 270, 2)
+    assert.equal(controls.fingers, false)
+    if (type === 'pen') pen.up()
+    else up(400, 270)
+    assert.equal(controls.fingers, true)
+  })
+
+test('a finger that the system takes, or that is forgotten, does not hold the page', context => {
+  const { controls, mouse, down, lost, blur } = pretend(context)
+  for (const ends of [lost, blur]) {
+    mouse('move', 300, 60)
+    assert.equal(controls.fingers, false)
+    down(400, 270)
+    assert.equal(controls.fingers, false)
+    ends()
+    assert.equal(controls.fingers, true)
+  }
 })
 
 for (const touches of [false, true])
