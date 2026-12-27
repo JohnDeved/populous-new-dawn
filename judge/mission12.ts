@@ -2,6 +2,7 @@ import type { Records } from '../game/names.ts'
 import { LOST } from '../game/situation.ts'
 import { apart } from './eye.ts'
 import { cell, near, type Quick, type Someone } from './quick.ts'
+
 const [BLAST, LIGHTNING, LAND_BRIDGE, CONVERT] = [2, 3, 12, 17]
 const [WILD, BRAVE, PREACHER, SHAMAN] = [1, 2, 4, 7]
 const [PERSON, BUILDING, SCENERY, PLAN] = [1, 2, 5, 9]
@@ -230,11 +231,72 @@ export function winTwelve(p: Quick, show = false): void {
   if (!after(2310)) return
   look(24, 104)
   const green = () => enemies(MATAK).find(o => o.model === SHAMAN)
-  if (!after(2390)) return
-  if (green()) strike(LIGHTNING, green())
-  if (!after(2470)) return
-  look(24, 101)
+
+  // Blast the advancing Matak Preacher before he can convert the Braves.
+  if (!after(2360)) return
+  march(18, 103)
+  if (!after(2420)) return
+  look(19, 104)
+  const priest = () =>
+    near(
+      enemies(MATAK).filter(o => o.model === PREACHER),
+      p.shaman() ?? cell(18, 103)
+    )[0]
+  strike(BLAST, priest())
+  if (!after(2460)) return
+  p.charge(BLAST, true)
+  p.charge(LIGHTNING, false)
+  strike(BLAST, priest())
+  if (!after(2500)) return
+  send(PREACHERS, 24, 101)
+  send(BRAVE, 26, 99)
+  march(20, 101)
   if (!after(2580)) return
-  look(14, 101)
-  after(2750)
+  look(23, 99)
+  if (!after(2630)) return
+  p.charge(LAND_BRIDGE, true)
+  p.charge(BLAST, false)
+
+  // Keep the high ground. Use Lightning on the Shaman and charge a third crossing.
+  if (!after(2690)) return
+  look(24, 96)
+  if (!after(2790)) return
+  strike(LIGHTNING, green())
+  if (!after(2860)) return
+  p.charge(LIGHTNING, true)
+  p.charge(LAND_BRIDGE, false)
+  if (!after(2900)) return
+  send(PREACHERS, 14, 95)
+  if (!after(2980)) return
+  look(21, 97)
+  strike(BLAST, priest())
+  if (!after(3070)) return
+  look(15, 98)
+
+  // Draw the last defenders toward the sermons and catch the returning Shaman.
+  if (!after(3230)) return
+  send(BRAVE, 16, 101)
+  if (!after(3330)) return
+  look(22, 99)
+  strike(LIGHTNING, green())
+  if (!after(3400)) return
+  look(17, 98)
+  strike(LIGHTNING, green())
+  if (!after(3450)) return
+  look(13, 93)
+  strike(LIGHTNING, green())
+  p.charge(BLAST, true)
+  if (!after(3600)) return
+  send(BRAVE, 13, 94)
+  if (!after(3710)) return
+  look(18, 88)
+  if (!after(3780)) return
+  look(17, 98)
+  if (!after(3800)) return
+  strike(LIGHTNING, green())
+  p.charge(BLAST, false)
+  if (!after(3840)) return
+  look(17, 97)
+  if (!after(3970)) return
+  say('Regroup above the Matak coast')
 }
