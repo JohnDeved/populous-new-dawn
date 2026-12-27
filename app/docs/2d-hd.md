@@ -8,6 +8,7 @@ Pixel people in a small, lit world, as in the HD-2D games. **The pixels stay har
 - **Day and night:** a mission begins in the mood of its landscape in the original, such as the purple evening of Mission 2. Then the time moves on, about 20 minutes for a day. Nights are bright enough to play. A setting stops the time.
 - **Blur:** in the normal view only the far horizon is soft. Close up it gets stronger, for the look of a model world. A slider changes it.
 - **Weather:** snow in cold landscapes, mist over swamps, rain and passing clouds elsewhere. It comes and goes, each time a little different.
+- **A new sky with clouds of its own.** Clouds in the style of pixel pictures, lit by the sun, with bright edges and dark undersides, drifting in layers. Sun, moon and stars. The clouds that one sees are the ones whose shadows pass over the land.
 - **Speed comes first.**
 
 ## Rules
@@ -24,12 +25,12 @@ Pixel people in a small, lit world, as in the HD-2D games. **The pixels stay har
 
 | Step | What | Needs |
 | --- | --- | --- |
-| 0 | **One test scene:** a village in the evening, Firewarriors fight. Light, shadows, glow, haze and blur in a first form, with pictures before and after. The owner decides on the direction | |
+| 0 | **One test scene:** a village in the evening, Firewarriors fight, under the new sky. Light, shadows, glow, haze and blur in a first form, with pictures before and after. The owner decides on the direction | |
 | 1 | **Light:** the world in linear colours, distance and normal beside it; the sun; one shadow map; people cast their own shape; light at the edge of sprites; colour moods for each landscape | 0 |
 | 2 | **Glowing things:** a list of lights from the state of the game (shots, Lightning, Firestorm, lava, burning houses and trees, torches), glow | 1 |
-| 3 | **Depth:** haze, blur, rays of the sun | 1 |
+| 3 | **Sky and depth:** sky, clouds and their shadows, haze, blur, rays of the sun | 1 |
 | 4 | **Water and materials:** reflections, foam, lava, wet ground, stone, trees in the wind | 1 |
-| 5 | **Day and night:** the way of the sun and moon, the sky, lit windows, fireflies | 1, 2 |
-| 6 | **Weather:** rain, snow, mist, shadows of clouds, dust and embers | 1, 3 |
+| 5 | **Day and night:** the way of the sun and moon, colours of the sky, stars, lit windows, fireflies | 1, 2, 3 |
+| 6 | **Weather:** rain, snow, mist, dark clouds that gather, dust and embers | 1, 3 |
 
 After each step: pictures, the price, and the owner looks.
