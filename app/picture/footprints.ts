@@ -1,5 +1,6 @@
 import type { Game } from '../../game/game.ts'
 import { offsets } from './banks.ts'
+import { CELL_SIZE, FINE } from './bake.ts'
 import { MAP } from './ground.ts'
 
 /** Marks on the whole map, and in a cell. More push out the oldest. */
@@ -9,6 +10,8 @@ const [UNUSED, LAST] = [-1, -2]
 const CELLS = MAP * MAP
 /** A person leaves four marks side by side, in units of the map. */
 const MARK = 16
+/** Units of the map in a pixel of the finest picture of a cell. */
+const PIXEL = CELL_SIZE / FINE
 /** Bytes of a mark and of the list of a cell in the original's memory. */
 const [MARK_SIZE, LIST_SIZE] = [8, 10]
 
@@ -18,11 +21,16 @@ const [MARK_SIZE, LIST_SIZE] = [8, 10]
  */
 export class Footprints {
   /** The oldest and the newest mark of each cell. A new newest one means new marks. */
-  readonly first = new Int32Array(CELLS)
+  private readonly first = new Int32Array(CELLS)
   readonly last = new Int32Array(CELLS)
-  readonly next = new Int32Array(MARKS)
+  private readonly next = new Int32Array(MARKS)
   /** x and 65536 * y of each mark. */
-  readonly place = new Uint32Array(MARKS)
+  private readonly place = new Uint32Array(MARKS)
+  /**
+   * How many marks lie on each of the FINE * FINE pixels of a cell. Nothing for cells where nobody
+   * has walked. A list has up to 1,500 marks, too many to count them for each picture of the cell.
+   */
+  readonly onPixels: (Uint16Array | undefined)[] = Array.from({ length: CELLS }, () => undefined)
   private readonly count = new Uint16Array(CELLS)
   private cursor = 0
   private readonly game: Game
@@ -57,6 +65,8 @@ export class Footprints {
       this.count[i] = rules.data.getUint16(lists + i * LIST_SIZE + 8, true)
     }
     this.cursor = footprint_cursor
+    for (const first of this.first)
+      for (let mark = first; mark >= 0; mark = this.next[mark]!) this.lay(this.place[mark]!, 1)
   }
 
   clear(): void {
@@ -64,6 +74,7 @@ export class Footprints {
     this.last.fill(-1)
     this.next.fill(UNUSED)
     this.count.fill(0)
+    this.onPixels.fill(undefined)
     this.cursor = 0
   }
 
@@ -82,6 +93,7 @@ export class Footprints {
         first[old] = next[mark]!
       }
       count[old]!--
+      this.lay(place[mark]!, -1)
     }
     place[mark] = (x & 0xffff) | (y << 16)
     next[mark] = LAST
@@ -89,6 +101,15 @@ export class Footprints {
     else next[last[cell]!] = mark
     last[cell] = mark
     count[cell]!++
+    this.lay(place[mark]!, 1)
+  }
+
+  /** One mark more or less on its pixel. */
+  private lay(place: number, more: number): void {
+    const x = Math.floor((place & (CELL_SIZE - 1)) / PIXEL)
+    const y = Math.floor(((place >>> 16) & (CELL_SIZE - 1)) / PIXEL)
+    const pixels = (this.onPixels[cellOf(place, place >> 16)] ??= new Uint16Array(FINE * FINE))
+    pixels[y * FINE + x]! += more
   }
 }
 

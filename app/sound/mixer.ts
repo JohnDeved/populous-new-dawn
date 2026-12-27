@@ -323,9 +323,13 @@ export function toBuffer(file: Uint8Array): AudioBuffer {
 let behind = false
 export const playBehind = (wanted: boolean): void => void (behind = wanted)
 
+/** No other window is in front. Told by events, for `hasFocus` can be late, and wrong on a phone. */
+let front = true
+export const isInFront = (now: boolean): void => void (front = now)
+
 export function settle(context: AudioContext, wanted: boolean): void {
   // Without a click so far it refuses, and is asked again with the first one
-  const heard = !document.hidden && (behind || document.hasFocus())
+  const heard = !document.hidden && (behind || front)
   const change = wanted && heard ? context.resume() : context.suspend()
   change.catch(() => {})
 }

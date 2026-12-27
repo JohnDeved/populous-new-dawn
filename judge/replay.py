@@ -144,7 +144,8 @@ class Replay(Pair):
         self.end = None
         self._begin()
         self.mask, self.known, self.in_globe = watched(), set(), False
-        for name, length in CHANGED_BY_PICTURES:
+        # When a menu was touched last, by the clock of the original. The page has another one
+        for name, length in (*CHANGED_BY_PICTURES, ('menu_idle_since', 4)):
             self.mask[address(name) - DATA[0]:address(name) - DATA[0] + length] = False
         self.browser = Browser(file, o)
         # The original has done this before it loaded the mission. Ours will do it in the first tick

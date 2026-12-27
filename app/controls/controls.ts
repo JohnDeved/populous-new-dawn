@@ -35,6 +35,8 @@ const DRAG_STARTS = 6
  * swipe, and that is one step.
  */
 const [NOTCH, SWIPE] = [30, 100]
+/** A notch of nearly all mice is at least so far. A list moves by one entry with each. */
+const WHOLE_NOTCH = 90
 /** CSS pixels in a line. Some browsers count the wheel in lines. */
 const LINE = 33
 /** Numbers of actions of the original (process_cmd), and of a camera command. */
@@ -106,8 +108,11 @@ export function createControls(
   let pressed: { x: number; y: number } | undefined
   /** The right button drags. */
   let turns = false
-  /** The way of the wheel, the time of its last event, and whether it has made its step. */
-  const wheel = { way: 0, time: 0, done: false }
+  /**
+   * The way of the wheel, the time of its last event, whether it has made its step, and its way since
+   * the last whole notch.
+   */
+  const wheel = { way: 0, time: 0, done: false, notch: 0 }
   /** Another window is in front. */
   let away = false
   let scrolls: Controls['edge'] = 'on'
@@ -474,7 +479,11 @@ export function createControls(
     // With Ctrl, and for a pinch on a trackpad, the browser zooms the page
     if (!deltaY || ctrlKey || away) return
     const way = deltaMode ? deltaY * LINE : deltaY
-    if (interfaces.wheel(way * unit) || locked()) return
+    if (way * wheel.notch < 0) wheel.notch = 0
+    wheel.notch += way
+    const notches = Math.trunc(wheel.notch / WHOLE_NOTCH)
+    if (notches) wheel.notch = 0
+    if (interfaces.wheel(way * unit, notches) || locked()) return
     const rested = timeStamp - wheel.time > SWIPE
     wheel.time = timeStamp
     if (deltaY * wheel.way < 0 || (wheel.done && rested)) {
