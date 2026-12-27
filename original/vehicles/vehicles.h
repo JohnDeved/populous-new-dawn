@@ -49,7 +49,7 @@ extern "C" {
   /** Whether somebody within 6 cells is on his way to this vehicle. For a balloon, to any balloon. */
   u8 passenger_coming(const Object *vehicle);
 
-  // The next four take the first vehicle in a cell
+  // The next five look only at the first vehicle of a cell, or the first boat or balloon
   Object *vehicle_in_cell(const Cell *cell);
   Object *boat_in_cell(const Cell *cell);
   Object *balloon_in_cell(const Cell *cell);

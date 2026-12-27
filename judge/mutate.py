@@ -54,6 +54,8 @@ RULES = {
     'order': [(r'^( +)([^\n]*\([^\n]*\);)\n\1([^\n]*\);)$', r'\1\3\n\1\2')],
 }
 
+# Where the invented states begin: boats need water, tribes and scenery need buildings
+MISSIONS = dict(boats=15, tribes=3, scenery=3)
 
 def enums():
     """Values of the enums in records/: name -> their names."""
@@ -156,7 +158,7 @@ class Calls:
             situation = invented.Situation(options.game, mission, 60, options.seed, 30)
             if begin:
                 begin(situation)
-            end = time.time() + 15
+            end = time.time() + 30
             while time.time() < end and any(len(situation.calls.get(n, [])) < 60 for n in functions):
                 play_topic(situation)
             self.mission, self.memory, recorded = situation.mission, situation.memory, situation.calls
@@ -168,7 +170,7 @@ class Calls:
             recorded = calls.record(self.mission, self.memory, functions, sorted(functions), settings, growth=1.05)
         self.memory.look()
         self.name = f'{topic} in mission {mission}' if topic else f'calls in mission {mission}'
-        host.SECONDS = 1
+        host.SECONDS = 4
         self.tests, covered = {}, []
         for name in functions:
             tests, blocks = calls.expect(self.mission, self.memory, functions, name, recorded.get(name, []))
@@ -244,7 +246,7 @@ def main():
                 break
     kinds = [lambda m=m: Calls(options, names, mission=m) for m in options.calls]
     if options.topic:
-        kinds.append(lambda: Calls(options, names, mission=15 if options.topic == 'boats' else 5, topic=options.topic))
+        kinds.append(lambda: Calls(options, names, mission=MISSIONS.get(options.topic, 5), topic=options.topic))
     kinds += [lambda m=m: Games(options, names, m) for m in options.play]
     left, reached = made, set()
     for start in kinds:
