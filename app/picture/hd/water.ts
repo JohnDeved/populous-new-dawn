@@ -350,19 +350,20 @@ export class Water {
       const shore = texture(this.shore.map, at.add(0.5).div(MAP)).level(float(0)).toVar()
       const damp = float(0).toVar()
       const far = shore.y.mul(TEXELS)
-      If(far.greaterThan(-3 * RUNS).and(far.lessThan(RUNS)), () => {
-        const line = this.land.sub(shore.x).div(RISES).add(uneven.mul(4)).toVar()
-        damp.assign(smoothstep(-6, -1, line).mul(0.8))
+      If(far.greaterThan(-4 * RUNS).and(far.lessThan(RUNS)), () => {
+        // From the smooth shore, so that the strip is as wide everywhere
+        const line = far.add(uneven.mul(3)).toVar()
+        damp.assign(smoothstep(-12, -5, line).mul(0.8))
         if (!this.level.rolls) return
         const open = smoothstep(0.2, 0.46, shore.w).mul(shore.z)
         const { part, wave, strong } = this.wavesAt(at, open)
-        const upTo = (reach: Node<'float'>) => smoothstep(-4, 4, line.add(reach.mul(RUNS)))
+        const upTo = (reach: Node<'float'>) => smoothstep(-3, 3, line.add(reach.mul(2.2 * RUNS)))
         const up = part.div(0.24).oneMinus().max(0)
         const now = upTo(strong(wave.sub(1)).mul(up.mul(up).oneMinus()))
         const before = upTo(strong(wave.sub(2)))
           .mul(up)
           .mul(0.35)
-        const dries = smoothstep(0.35, 1, part).mul(0.65).oneMinus()
+        const dries = smoothstep(0.35, 1, part).mul(0.5).oneMinus()
         damp.assign(damp.max(now.mul(dries)).max(before))
       })
       return damp

@@ -523,11 +523,15 @@ export class Materials {
     seen.addAssign(mix(GOLDEN, vec3(1), cold).mul(air.light).mul(flash))
     shine.assign(flash.mul(0.03))
     If(strand.greaterThan(0.02), () => {
-      // Wet sand is dark and smooth: a wide sheen of the sun, and at a flat angle a hint of the sky
-      const flat = toEye.y.oneMinus().pow(3).mul(0.14)
-      const film = mix(seen.mul(0.46), air.middle, flat).add(
-        air.light.mul(facing.pow(26)).mul(sunny).mul(0.07)
-      )
+      // Wet sand is dark and smooth, and its colour is stronger. The sun is a wide soft sheen on it
+      const strong = own
+        .div(max(own.r, own.g, own.b).max(0.001))
+        .mul(0.5)
+        .add(0.5)
+      const film = seen
+        .mul(strong)
+        .mul(0.7)
+        .add(air.light.mul(facing.pow(26)).mul(sunny).mul(0.05))
       seen.assign(mix(seen, film, strand))
     })
     If(rock.greaterThan(0.02), () => {
