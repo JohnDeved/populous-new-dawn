@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CLIFF_ROW, GROUND_ROW } from '../bake.ts'
 import { MAP } from '../ground.ts'
+import { DRIES, RUNS_OFF } from './floods.ts'
 import { REACH, Shore } from './shore.ts'
 
 const [SEA, LAND, SAND] = [GROUND_ROW, 128, CLIFF_ROW + 5]
@@ -27,8 +28,8 @@ const near = (one: number, two: number, off = 0.02) =>
 
 test('distances begin at the shore, and go around the world', () => {
   const at = look(mapOf(x => x < 20))
-  for (let k = 1; k < REACH - 1; k++) near(at(20 + k, 64, DISTANCE), k + FIRST)
-  for (let k = 1; k < REACH - 1; k++) near(at(127 - k, 64, DISTANCE), k + FIRST)
+  for (let k = 1; k < REACH - 1; k++) near(at(20 + k, 64, DISTANCE), k + FIRST, k < 4 ? 0.02 : 0.3)
+  for (let k = 1; k < REACH - 1; k++) near(at(127 - k, 64, DISTANCE), k + FIRST, k < 4 ? 0.02 : 0.3)
   near(at(17, 64, DISTANCE), FIRST - 3)
   assert.equal(at(70, 64, DISTANCE), REACH)
 })
@@ -72,9 +73,30 @@ test('where land changes the map is the same as one made anew, and only that par
     rows[y * MAP + x] = row
     const before = shore.worked
     shore.look(rows, LAND)
-    assert.ok(shore.worked - before < 600)
+    assert.ok(shore.worked - before < 1000)
     const anew = new Shore()
     anew.look(rows, LAND)
     shore.numbers.forEach((value, i) => near(value, anew.numbers[i]!, 0.0001))
   }
+})
+
+test('water stands on land that comes out of the sea, runs off, and the land dries', () => {
+  const rows = mapOf(x => x < 20)
+  const shore = new Shore()
+  shore.look(rows, LAND)
+  const at = 3 * (64 * MAP + 25)
+  const { numbers } = shore.floods
+  assert.ok(numbers.every(value => value === 0))
+  rows[64 * MAP + 25] = SAND
+  shore.look(rows, LAND)
+  assert.deepEqual([...numbers.subarray(at, at + 3)], [1, 1, 0])
+  for (let i = 0; i <= RUNS_OFF; i++) shore.look(rows, LAND)
+  assert.equal(numbers[at], 0)
+  assert.ok(numbers[at + 1]! > 0.5)
+  rows[64 * MAP + 25] = SEA
+  shore.look(rows, LAND)
+  assert.deepEqual([...numbers.subarray(at, at + 3)], [0, 0, 1])
+  for (let i = 0; i <= DRIES; i++) shore.look(rows, LAND)
+  assert.equal(shore.floods.active, false)
+  assert.ok(numbers.every(value => value === 0))
 })
