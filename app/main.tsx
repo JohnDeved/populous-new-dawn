@@ -3,6 +3,7 @@ import { showsDemo } from '../game/demo.ts'
 import { Game, type Program } from '../game/game.ts'
 import { readImage } from '../game/image.ts'
 import { FINE_LAND, GLOBE, inMission, PLAYING, STAR_MAP } from '../game/situation.ts'
+import { careful, complainer } from './careful.ts'
 import { CameraMan } from './controls/camera.ts'
 import { createControls } from './controls/controls.ts'
 import { createNumbers } from './controls/numbers.ts'
@@ -14,10 +15,13 @@ import { SPEED_MISSION, SpeedTest } from './developer/speedtest.ts'
 import { createState } from './developer/state.ts'
 import { loadRecording, Watch } from './developer/watch.ts'
 import { createFiles } from './files/files.ts'
+import { createLine, readAll, readJson } from './files/line.ts'
 import { createFlow } from './flow.ts'
 import { offer } from './full-screen.ts'
-import { createFilms } from './interface/film/films.ts'
+import { createFilms, type Films } from './interface/film/films.ts'
 import { createInterface } from './interface/interface.ts'
+import { firstPicture } from './interface/result/loading.ts'
+import { createNotes, RESTARTS } from './notes.ts'
 import { addSettings, takeOver } from './own-settings.ts'
 import type { Moment, Part } from './parts.ts'
 import { createPicture } from './picture/picture.ts'
@@ -37,46 +41,35 @@ const CLICK = 0x6a
 const address = new URLSearchParams(location.search)
 if (address.has('speedtest')) address.set('mission', String(SPEED_MISSION))
 
-/** A file next to the page. Only names with a hash stay the same for good. */
-async function fetched(path: string): Promise<Response> {
-  const cache = path.endsWith('.pack') ? 'default' : 'no-cache'
-  let problem: unknown
-  try {
-    const response = await fetch(`${import.meta.env.BASE_URL}${path}`, { cache })
-    if (response.ok) return response
-    problem = response.status
-  } catch (error) {
-    problem = error
-  }
-  throw new Error(`${path} could not be loaded: ${problem}`)
-}
+/** So long the player looks at a picture that stands before he hears why, in milliseconds. */
+const PATIENCE = 2000
+/** A film of 7.5 seconds that needs this line: bytes per second. On a slower one it would only stand. */
+const [LOGO, LOGO_NEEDS] = ['blogo', 480_000]
+
+const complain = complainer()
+/** Set while a film loads, which needs the line more than what comes later. */
+let films: Films | undefined
+const line = createLine(import.meta.env.BASE_URL, () => films?.loads ?? false)
+const notes = createNotes(line, complain)
 
 async function loadProgram(): Promise<Program> {
   const [module, description] = await Promise.all([
     // Compiling while it comes would need a host that knows its type
-    fetched('rules/rules.wasm').then(async file => WebAssembly.compile(await file.arrayBuffer())),
-    fetched('rules/rules.json').then(file => file.json()),
+    line.fetched('rules/rules.wasm').then(readAll).then(WebAssembly.compile),
+    line.fetched('rules/rules.json').then(readJson),
   ])
   return { module, description }
 }
 
 /** A moment of the original, saved by judge/picture.py. For work on single things. */
 async function loadScene(name: string) {
-  const { body } = await fetched(`reference/${name}.memory`)
+  const { body } = await line.fetched(`reference/${name}.memory`)
   const unpacked = body!.pipeThrough(new DecompressionStream('gzip'))
   return readImage(new Uint8Array(await new Response(unpacked).arrayBuffer()))
 }
 
-const message = document.getElementById('message')!
-
-/** Says what does not work. Without an error all is well again. */
-function fail(error?: unknown): void {
-  message.textContent = error instanceof Error ? error.message : String(error ?? '')
-  if (error) console.error(error)
-}
-
 async function start() {
-  const files = createFiles(name => fetched(`packs/${name}`))
+  const files = createFiles((name, wish) => line.fetched(`packs/${name}`, wish))
   const scene = address.get('scene')
   const watched = address.get('watch')
   const recording = watched ? await loadRecording(watched) : undefined
@@ -84,12 +77,17 @@ async function start() {
   const first =
     recording?.mission ?? Number(address.get('mission') ?? (address.has('record') ? 1 : 0))
   // All at once. An error comes up where the files are needed
+  files.load('first').then(
+    () => notes.paint(firstPicture(files)),
+    () => {}
+  )
   if (!scene) files.load('core', first ? `mission ${first}` : 'menu').catch(() => {})
 
   const folder = new Folder()
-  const game = new Game(await loadProgram(), {
+  const game = new Game(await notes.lasting(loadProgram), {
     readFile: path => folder.files.get(path) ?? files.read(path),
     writeFile: folder.write,
+    complain,
   })
   // For comparing with the original, see app/docs/picture.md
   const look = { exact: address.has('exact'), webgl: address.has('webgl') }
@@ -107,17 +105,24 @@ async function start() {
   // Before the controls, which keep the key F to themselves: it can be the first one of a visit
   const sound = createSound(game, files, picture)
   const controls = test ?? player ?? createControls(game, picture, interfaces, camera)
-  const films = createFilms(game, async name => {
-    const packs = new URL(`${import.meta.env.BASE_URL}packs/`, document.baseURI)
-    return (await files.film(name)).map(file => new URL(file, packs).href)
-  })
-  const parts: Part[] = [picture, interfaces, controls, sound]
-  if (address.has('state')) parts.push(createState(game))
-  if (address.has('numbers')) parts.push(createNumbers())
+  const show = (films = createFilms(
+    game,
+    async name => {
+      const packs = new URL(`${import.meta.env.BASE_URL}packs/`, document.baseURI)
+      return (await files.film(name)).map(file => new URL(file, packs).href)
+    },
+    name => name === LOGO && line.speed < LOGO_NEEDS
+  ))
+  const needed = Object.entries({ picture, interface: interfaces, controls })
+  const parts = needed.map(([name, part]) => careful(part, name, complain, true))
+  const add = (name: string, part: Part) => void parts.push(careful(part, name, complain))
+  add('sound', sound)
+  if (address.has('state')) add('state', createState(game))
+  if (address.has('numbers')) add('numbers', createNumbers())
 
-  if (address.has('record') && !scene) parts.push(createRecorder(game))
+  if (address.has('record') && !scene) add('recorder', createRecorder(game))
   const watch = createPerformance(game, { picture, interface: interfaces, controls, sound })
-  parts.push(watch)
+  add('performance', watch)
   if (test) test.begin(watch)
 
   const windows = createWindows(game, interfaces.art, () => sound.play(CLICK))
@@ -135,7 +140,8 @@ async function start() {
   const measure = test ? () => {} : showPerformance(watch, on => settings.set('performance', on))
   /** What the player's fingers press, 1 for the usual size. */
   let finger = 1
-  parts.push(
+  add(
+    'settings',
     addSettings({
       game,
       settings,
@@ -144,9 +150,10 @@ async function start() {
       measure,
       size: of => void (finger = of),
       steady: Boolean(test ?? player),
-    }),
-    createSettingsWindow(game, windows, settings, PRESETS, controls.ownKeys)
+    })
   )
+  const page = createSettingsWindow(game, windows, settings, PRESETS, controls.ownKeys)
+  add('settings window', page)
   if (address.has('performance')) measure(true)
 
   function prepare() {
@@ -154,9 +161,21 @@ async function start() {
     test?.open()
     player?.begin()
   }
-  const flow = createFlow({ game, files, parts, controls, camera, prepare, fail })
-  const press = () => (flow.ready ? fail() : flow.retry())
-  for (const name of ['keydown', 'pointerdown']) addEventListener(name, press)
+  const flow = createFlow({
+    game,
+    files,
+    parts,
+    controls,
+    camera,
+    prepare,
+    fail: notes.fail,
+    rescue: () => void (saves.goBack() || flow.title()),
+  })
+  notes.press = () => {
+    if (!flow.ready) flow.retry()
+    else if (picture.works) notes.fail()
+    else picture.renew()
+  }
   if (address.has('missions')) createMissions(mission => void flow.play(mission))
   const saves = createSaves({
     game,
@@ -166,9 +185,10 @@ async function start() {
     // With ?missions a save can be the first thing
     change: setUp => flow.change(async () => (await flow.boot(), setUp())),
     ready: () => flow.ready,
-    tell: fail,
+    tell: notes.fail,
   })
-  if (!scene && !test && !player) parts.push(saveByItself(game, saves))
+  const isGame = !scene && !test && !player
+  if (isGame) add('automatic save', saveByItself(game, saves))
   if (address.has('missions') || address.has('saves')) createSaveList(saves)
 
   /** `&part=0.4` shows people that far on the way of the last turn, as in the original's picture. */
@@ -176,7 +196,7 @@ async function start() {
   /** A scene stands still, unless `&run` is in the address. */
   const standing = scene !== null && !address.has('run')
 
-  const show = (name: string) =>
+  const showScene = (name: string) =>
     flow.change(async () => {
       const { image, milliseconds } = await loadScene(name)
       game.restore(image)
@@ -194,14 +214,33 @@ async function start() {
   let last = performance.now()
   /** Of the game, in milliseconds. It stands still while another window is in front. */
   let time = 0
+  /** Since when nothing can be drawn, and whether the player knows. */
+  let [lost, told] = [0, false]
+  /** Without a picture nobody can play, so the game waits until there is one. */
+  function isSeen(now: number): boolean {
+    if (picture.works) {
+      if (told) notes.tell()
+      ;[lost, told] = [0, false]
+      return true
+    }
+    lost ||= now
+    if (now - lost < PATIENCE || told) return false
+    told = true
+    // The page may have to be loaded again
+    if (isGame) saves.auto()
+    notes.tell(
+      'The graphics card does not answer. The game waits for it, and tries again by itself.'
+    )
+    return false
+  }
   function draw(now: number) {
     if (watch.begin(now)) return
     // The original stands still while it shows one
-    if (films.playing) return
+    if (show.playing) return show.waits ? undefined : notes.begun()
     const dt = controls.away ? 0 : Math.min(Math.max(now - last, 0), LONGEST) / 1000
     last = now
     time += dt * 1000
-    if (flow.ready && !standing) {
+    if (flow.ready && isSeen(now) && !standing) {
       controls.move(dt)
       flow.run(time)
     }
@@ -225,9 +264,10 @@ async function start() {
     const shown = camera.at(tickPart, turnPart)
     const { loads } = flow
     const moment: Moment = { dt, tickPart, turnPart, camera: shown, screen, loads }
-    if (loads) return picture.draw!(moment)
+    if (loads) return parts[0]!.draw!(moment)
     player?.show(picture, interfaces, moment)
     for (const part of parts) part.draw?.(moment)
+    notes.begun()
     Reflect.set(globalThis, 'drawn', true)
   }
   function loop(now: number) {
@@ -235,9 +275,10 @@ async function start() {
     try {
       draw(now)
     } catch (error) {
-      flow.stop(error)
+      complain(error, 'page')
     }
   }
+  notes.waits = () => (show.playing ? show.waits : flow.loads)
 
   // For the console, and for the browser runs of the judge
   const { play, restart } = flow
@@ -248,7 +289,7 @@ async function start() {
     interfaces,
     camera,
     windows,
-    films,
+    films: show,
     settings,
     flow,
     play,
@@ -259,11 +300,14 @@ async function start() {
   requestAnimationFrame(loop)
   if (address.has('parts'))
     void import('./windows/parts/viewer.tsx').then(({ showParts }) => showParts(windows))
-  if (scene) await show(scene)
+  if (scene) await showScene(scene)
   else if (first) await play(first, recording?.start)
   // With the row of missions the first click there starts something
-  else if (!address.has('missions')) await flow.title(address.has('levels'))
+  else if (address.has('missions')) notes.begun()
+  else await flow.title(address.has('levels'))
 }
 
-if (address.has('viewer')) void import('./developer/scenes.tsx').then(viewer => viewer.showScenes())
-else start().catch(fail)
+if (address.has('viewer')) {
+  notes.begun()
+  void import('./developer/scenes.tsx').then(viewer => viewer.showScenes())
+} else start().catch((error: unknown) => notes.fail(error, RESTARTS))
