@@ -13,7 +13,7 @@ import { Ground } from '../app/picture/ground.ts'
 import { Pointer } from '../app/picture/pick.ts'
 import { Records } from '../app/picture/records.ts'
 import { Sprites } from '../app/picture/sprites.ts'
-import type { Game } from '../game/game.ts'
+import { type Game, GLOBE } from '../game/game.ts'
 import { files, scenes } from './scene.ts'
 
 const { positionals, values } = parseArgs({
@@ -28,8 +28,6 @@ type Row = [number, number, number, number, number, ...number[]]
 
 /** The points may differ by this, in units of the map: the original cuts more often. */
 const CLOSE = 1
-/** `draw_mode` in the world view. Only the cell counts there. */
-const GLOBE = 2
 /** Side of a cell, and how far from it the original's point lies when it has hit a line. */
 const [CELL, BESIDE] = [512, 64]
 
@@ -82,6 +80,7 @@ for (const { name, moment, stage } of scenes(positionals)) {
     picks++
     const found = [pointed.person ?? 0, pointed.thing ?? 0, pointed.ground ? 1 : 0]
     let same = found.every((one, i) => one === row[2 + i])
+    // Only the cell counts there
     if (globals.draw_mode === GLOBE) {
       const cell = pointed.ground && (pointed.ground.y & 0xff00) | (pointed.ground.x >> 8)
       if (row[4] && cell !== row[7]) same = false

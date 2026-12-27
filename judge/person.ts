@@ -7,7 +7,7 @@ import { CameraMan } from '../app/controls/camera.ts'
 import { BACK, type Drag, FORWARD, LEFT, RIGHT, TURN_RIGHT } from '../app/controls/hands.ts'
 import { TURN } from '../game/clock.ts'
 import type { Game, Pointed } from '../game/game.ts'
-import { MOUSE } from '../game/input.ts'
+import { LOCKED, MOUSE } from '../game/input.ts'
 import type { Records } from '../game/names.ts'
 
 export type Thing = Records['object']
@@ -40,8 +40,8 @@ const STEERING = [
   [RIGHT, 0xd1],
   [TURN_RIGHT, 0xcd],
 ] as const
-/** Bits of `level_flags_1` and `session_flags`, and `message_box_state`. */
-const [LOCKED, NO_GROUND, BOX_OPEN] = [0x10000000, 0x200000, 2]
+/** Bit of `session_flags`, and `message_box_state`. */
+const [NO_GROUND, BOX_OPEN] = [0x200000, 2]
 /** The world begins behind the control panel, on the original's screen. */
 const [LEFT_EDGE, WIDTH, HEIGHT] = [120, 640, 480]
 /** Units per pixel in the middle of the picture, about. */

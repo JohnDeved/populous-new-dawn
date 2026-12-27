@@ -1,6 +1,7 @@
 /** The part of the control panel that is always there. */
 import type { Game } from '../../../game/game.ts'
 import type { Records } from '../../../game/names.ts'
+import { TUTORIAL } from '../../../game/save.ts'
 import { area, type Box, frame, GLASS, HFX, inset, type Item, outline, sprite } from '../items.ts'
 import { kept } from '../kept.ts'
 import { line, onCircle } from '../lines.ts'
@@ -98,10 +99,8 @@ const help: ButtonLayout = (button, game) => [
   iconOf(boxOf(game, button), button.picture),
 ]
 
-/** Bit of `load_level_flags`: the tutorial, where tabs can be locked. */
-const TUTORIAL = 0x4000000
-
 const tab: ButtonLayout = (button, game) => {
+  // Only there tabs can be locked
   const enabled = game.globals.load_level_flags & TUTORIAL ? button.enabled : 1
   const picture = button.picture + Number(isHeld(button))
   return [switchFrame(game, button, TAB, enabled), iconOf(boxOf(game, button), picture)]

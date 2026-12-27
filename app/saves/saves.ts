@@ -5,6 +5,7 @@
  */
 import { type Game, PLAYING, STAR_MAP } from '../../game/game.ts'
 import { writeImage } from '../../game/image.ts'
+import { LOST, WON } from '../../game/input.ts'
 import {
   canSave,
   capture,
@@ -42,8 +43,6 @@ const [FAILED, QUICK_LOAD, QUICK_SAVE] = [228, 229, 230]
 const [NO_NAME, QUICK_NAME, AUTOMATIC_NAME] = [284, 1183, 264]
 /** Ticks that a note stays at the edge of the screen. */
 const NOTE = 16
-/** Bits of `session_flags`: won, lost. The rules forget them when they load. */
-const OUTCOME = 0x6000000
 /** First byte of a save that is not packed. */
 const OPEN = 0x7b
 
@@ -193,7 +192,8 @@ export function createSaves(needs: Needs): Saves {
         // What was on goes on. The rules have asked for the screen of the save by now
         rules.call('set_interface_state', screen, screen, 0, 0)
         rules.call('set_interface_state_3', phase)
-        globals.session_flags |= session_flags & OUTCOME
+        // The rules forget the outcome when they load
+        globals.session_flags |= session_flags & (WON | LOST)
         if (screen !== PLAYING) return tell(error)
         console.error(error)
         return say(QUICK_LOAD, FAILED)

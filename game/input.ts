@@ -49,8 +49,8 @@ export interface Pointed {
 /** `code` of a mouse button for `Input.key`. */
 export const MOUSE = { left: 0xf0, right: 0xf1, middle: 0xf2 }
 
-/** Bit of `level_flags_1`: the menu over the game is open. */
-export const MENU_OPEN = 0x80000000
+/** Bits of `level_flags_1`: the menu over the game is open, the statistics are. */
+export const [MENU_OPEN, STATISTICS_OPEN] = [0x80000000, 0x20]
 /**
  * Bits of `level_flags`, chosen by the player in the options: autocast, tooltips that scroll, flipped
  * rotation, no staying selected, rotation.
@@ -58,8 +58,13 @@ export const MENU_OPEN = 0x80000000
 export const GAME_OPTIONS = 0x20000 | 0x40000 | 0x80000 | 0x100000 | 0x200000
 /** Bit of `level_flags`: the good quality of the sound. */
 export const GOOD_SOUND = 0x4000000
-/** Bits of `session_flags`: the game is paused, and the control panel is hidden, as after the end of a level. */
-export const [PAUSED, NO_PANEL] = [2, 4]
+/** Bits of `level_flags_2`, chosen by the player too: sky, no footsteps, fine land. */
+export const [SKY, NO_FOOTSTEPS, FINE_LAND] = [0x8000, 0x10000, 0x80000000]
+/**
+ * Bits of `session_flags`: the game is paused, the control panel is hidden, as after the end of a
+ * level, the mission is won or lost, a question waits for yes or no.
+ */
+export const [PAUSED, NO_PANEL, WON, LOST, QUESTION] = [2, 4, 0x2000000, 0x4000000, 0x80000000]
 /** Bit of `star_map_flags`: a menu is open over it. */
 const STAR_MAP_MENU = 0x100
 /** Bytes of a row of a menu. */
@@ -67,7 +72,7 @@ const ROW = 8
 /** Bit of `render_state_flags`: there is ground under the pointer. */
 const GROUND = 4
 /** Bit of `level_flags_1`: the rules take no input, for example while a flight or a box shows. */
-const LOCKED = 0x10000000
+export const LOCKED = 0x10000000
 /** `message_box_state`: the box is open. */
 const BOX_OPEN = 2
 /** Kinds of rows. The others only show something. */

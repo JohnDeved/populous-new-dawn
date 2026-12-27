@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isBuilt, isPacked, readPack, readProgram } from '../game/built.ts'
 import { Clock, SHOW_TURN } from '../game/clock.ts'
-import { Game } from '../game/game.ts'
+import { Game, GLOBE } from '../game/game.ts'
 import { MOUSE } from '../game/input.ts'
 import { CameraMan } from '../app/controls/camera.ts'
 import { createFiles } from '../app/files/files.ts'
@@ -13,7 +13,6 @@ import { Disc, RADIUS } from '../app/picture/disc.ts'
 import { flatCell } from '../app/picture/globe.ts'
 
 const skip = !isBuilt() || !isPacked()
-const GLOBE = 2
 const ENTER = 28
 
 const momentOf = (camera: Partial<Camera>, width = 640, height = 480) =>

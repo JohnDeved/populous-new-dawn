@@ -1,5 +1,6 @@
 /** The tooltip: what is under the pointer, or for a while a note at a place of the map. */
 import { ENCYCLOPAEDIA, type Game } from '../../../game/game.ts'
+import { STATISTICS_OPEN } from '../../../game/input.ts'
 import type { Layout } from '../../parts.ts'
 import { WIDTH } from '../../screen.ts'
 import { lineHeight, SMALL, widthOf, wrap } from '../fonts.ts'
@@ -9,8 +10,6 @@ import { colour, frameRow, TOOLTIP } from '../looks.ts'
 
 /** Bit of `level_flags`: the option of one line that runs through. */
 const ONE_LINE = 0x40000
-/** Bit of `level_flags_1` */
-const STATISTICS_OPEN = 0x20
 const BACKGROUND = 0x98
 /** Letters that the original's buffer holds for a line. */
 const ROOM = 128
