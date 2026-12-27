@@ -7,6 +7,7 @@ import { isBuilt, isPacked } from '../game/built.ts'
 import type { Pointed } from '../game/game.ts'
 import { MOUSE } from '../game/input.ts'
 import { BOX_OPEN, GAME_OPTIONS, LETS_GO, NO_HINTS } from '../game/situation.ts'
+import { HEIGHT, WIDTH } from '../app/screen.ts'
 import { CameraMan } from '../app/controls/camera.ts'
 import { Keys } from '../app/controls/keys.ts'
 import { stepPanels } from '../app/interface/world/info-panels.ts'
@@ -45,16 +46,31 @@ test('Watch opens the speedruns with only keys, clicks and recorded settings', a
     assert.equal(recording.start, 'single')
     assert.equal(recording.campaign, undefined)
     assert.equal(recording.land, WITH_LAND.has(mission))
-    for (const { before = [], during = [] } of recording.moments) {
-      for (const step of [...before, ...during]) {
+    const held = new Set<number>()
+    for (const { tick, before = [], during = [] } of recording.moments) {
+      for (const step of before) {
         if (step[0] === 'set')
           assert.ok(TOLD.some(([key, count]) => key === step[1] && count === step.length - 2))
         else if (step[0] === 'bits') {
           assert.ok(TOLD_BITS.some(([key, mask]) => key === step[1] && mask === step[2]))
           assert.equal(step[3] & ~step[2], 0)
-        } else assert.ok(['point', 'key', 'mouse'].includes(step[0]), `${name} uses ${step[0]}`)
+        } else {
+          assert.equal(step[0], 'point', `${name} at tick ${tick}`)
+          const { x, y } = step[1].screen
+          assert.ok(Number.isInteger(x) && x >= 0 && x < WIDTH)
+          assert.ok(Number.isInteger(y) && y >= 0 && y < HEIGHT)
+        }
+      }
+      for (const [kind, code, down] of during) {
+        assert.ok(kind === 'mouse' || kind === 'key', `${name} at tick ${tick}`)
+        if (kind === 'mouse') assert.ok(code === MOUSE.left || code === MOUSE.right)
+        else assert.ok(Number.isInteger(code))
+        assert.equal(down, held.has(code) ? 0 : 1, `${name} at tick ${tick}`)
+        if (down) held.add(code)
+        else held.delete(code)
       }
     }
+    assert.equal(held.size, 0)
   }
   for (const name of ['constructor', ...SPEEDRUNS.map(mission => `win-${mission}`)])
     await assert.rejects(loadRecording(name), /No recorded game/)
@@ -107,27 +123,14 @@ test(
       const places = `Escape Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Enter ControlLeft ShiftLeft
         Period Space Numpad0 Home ArrowUp ArrowDown PageDown Insert Delete`.split(/\s+/)
       const allowed = new Set(places.map(place => keys.press(place, '')))
-      const held = new Set<number>()
       let point: Pointed | undefined
       for (const { tick, before = [], during = [] } of file.moments) {
-        if (file.land) {
-          for (const [kind] of before)
-            assert.ok(kind === 'point' || kind === 'set' || kind === 'bits')
-          for (const [kind, code, down] of during) {
-            assert.ok(kind === 'mouse' || kind === 'key')
-            if (kind === 'mouse') assert.ok(code === MOUSE.left || code === MOUSE.right)
-            else assert.ok(Number.isInteger(code) && allowed.has(code), `key ${code}`)
-            assert.equal(down, held.has(code) ? 0 : 1)
-            if (down) held.add(code)
-            else held.delete(code)
-          }
-        }
         for (const [kind, value] of [...before, ...during]) {
+          if (kind === 'key') assert.ok(allowed.has(value), `key ${value}`)
           if (kind === 'point') point = value
           if (kind !== 'mouse') continue
           assert.ok(point)
           const { x, y } = point.screen
-          assert.ok(x >= 0 && x < WORLD[2] && y >= 0 && y < WORLD[3])
           if (x < WORLD[0]) {
             assert.deepEqual(point, { screen: { x, y } })
             continue
@@ -137,7 +140,6 @@ test(
           assert.deepEqual(eye.under(x, y), point, `mission ${mission} at tick ${tick}`)
         }
       }
-      assert.equal(held.size, 0)
       if (file.land) reach(file.ticks)
     }
   }
