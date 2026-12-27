@@ -88,7 +88,7 @@ const NO_MISSION = 99
 const LETTERS = 31
 
 /** A saved game, unpacked. */
-export type SavedGame = Required<Memory>
+export type SavedGame = Required<Omit<Memory, 'mods'>> & Pick<Memory, 'mods'>
 
 const pathOf = (slot: number, end: string) => `save/savgam${String(slot).padStart(2, '0')}.${end}`
 /** The campaign record of a save. */
@@ -154,7 +154,9 @@ export function readSave(content: Uint8Array): SavedGame {
       ([address, length], i) => image[i]!.address === address && image[i]!.content.length === length
     )
   if (version === VERSION && fits) {
-    if (describe(image[1]!.content).level <= MISSIONS) return saved as SavedGame
+    const { content: record } = image[1]!
+    // A mod can bring single missions with numbers of their own
+    if (flagsOf(record) & SINGLE || describe(record).level <= MISSIONS) return saved as SavedGame
   }
   throw new Error('This saved game is damaged or too old')
 }

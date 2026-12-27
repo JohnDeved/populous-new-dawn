@@ -551,28 +551,14 @@ For weak devices: a lower resolution of the world, land detail Low, no smoothed 
 
 ## 13. Mods
 
-Not built. Mods will get `api.picture`, the same object our own code uses. Everything a mod adds is removed when it is switched off. [P]
+[mods.md](mods.md) says what mods can do and how. Their part of the picture is `own.ts`. It outlives a lost graphics card.
 
-```js
-api.picture.sprites.set('hfx', 1057, image, { scale: 4 })      // replace; or .add(image) gives a new number
-api.picture.tiles.set(92, image)                               // model tile, any square size
-api.picture.models.set(45, { points, faces })                  // the original's fields by name
-api.picture.models.add('zeppelin', await api.gltf('ship.glb')) // gives a number for object.sprite
-api.picture.land.detail(bank, bytes)                           // or replace disp0-X.dat as a file
-api.picture.shade('land.colour', (colour, at) => colour.mul(at.wetness))
-api.picture.effects.add('embers', { on: 'spell:firestorm', make(ctx) { ... } })
-api.picture.lights.add({ x, y, height, colour, radius, turns: 6 })
-api.picture.passes.add('grain', { after: 'world', node })
-```
-
-- **Shader hooks** are functions from node to node. Names: `land.height`, `land.colour`, `water.height`, `water.colour`, `model.point`, `model.colour`, `sprite.colour`, `sky.colour`, `distance`, `final`. They are chained in mod order and the material is built once, before the mission starts. `at` offers: cell, place on the map, height, distance, time, light, normal, tribe.
-- A hook that fails to compile is dropped, the material is built again without it, and the mod gets the message.
-- **Own objects:** `effects` gets a Three.js group plus `ctx.place(x, y, height)`, which applies bend and projection, and `ctx.paint(bias)` for the right order. Any mesh whose material uses these two sits correctly in the world.
-- **Replacing a file** (`files/data/hfx0-0.dat`) works without code, because all loaders read through `files.read`.
-- Models from glTF need one texture and triangles only. Up to 65,535 points per model.
-- More than 256 tiles: the array grows. WebGL2 promises only 256 layers, real devices have 2,048 as a rule. If one has fewer, the mod's tiles are refused with a message.
-- One larger tile makes all layers larger: 128 x 128 for 256 tiles is 16 MB, 256 x 256 is 64 MB.
-- New picture numbers start at 0x4000, so they cannot meet the original's.
+- **Files** (`hfx0-0`, `hspr0-0`, `bl320-X`, `disp0-X` and all others) come from `files.read`, mods first. They are read when a mission starts.
+- **Tiles** of the models in full colour lie over those of the landscape, before finer ones are made of them.
+- **Shades** are functions from node to node: `land`, `models`, `sorted`, `sky`, and `world` for the finished picture. They run in the order of the mods. Without one the shaders are the same as before, to the letter. With one for `world` the picture takes the way through a target of its own, as with a filter.
+- **Layers** draw things of their own in the world. `View.smooth` gives them a depth that fits between the buckets of the original.
+- **Models** are changed in the game's memory, after the rules have loaded them and before we read them.
+- Not there: more than 256 tiles, larger tiles for one model, pictures of people in full colour, lights, and hooks on places instead of colours.
 
 ## 14. File formats
 

@@ -3,6 +3,7 @@ import type { Windows } from '../../parts.ts'
 import {
   Button,
   Choice,
+  Field,
   Heading,
   KeyField,
   List,
@@ -27,6 +28,7 @@ function Viewer({ onClose }: { onClose(): void }) {
   const [size, setSize] = useState<'small' | 'large'>('small')
   const [part, setPart] = useState(0.4)
   const [key, setKey] = useState('P')
+  const [text, setText] = useState('Words')
   return (
     <Window place="left" title="Window" onClose={onClose}>
       <Tabs pages={PAGES} open={page} onOpen={setPage} />
@@ -61,6 +63,9 @@ function Viewer({ onClose }: { onClose(): void }) {
                   return true
                 }}
               />
+            </Row>
+            <Row label="Field">
+              <Field value={text} onChange={setText} />
             </Row>
             <Row label="Button">
               <Button onClick={() => setPart(0)}>Button</Button>

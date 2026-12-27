@@ -8,6 +8,7 @@
     "preview": "vite preview",
     "format": "oxfmt",
     "check": "node tools/types.ts && tsc && oxlint --deny-warnings && oxfmt --check && node --test && vite build",
+    "judge": "node judge/mission.ts",
     "types": "node tools/types.ts"
   },
   "dependencies": {

@@ -11,6 +11,7 @@ What the player can set stands on one page of our own. The original's options ar
 | `app/own-settings.ts` | the settings of the game, the controls and the sound, and what players had before |
 | `app/picture/settings.ts` | those of the picture, and the looks (`PRESETS`) |
 | `app/windows/settings/` | the page: it shows whatever the store has |
+| `app/windows/mods/` | the list of mods on its page Mods, and the question before a new one |
 | `app/windows/parts/` | the parts that windows are made of |
 
 **A setting is one record.** It says where it stands, what there is to choose, what a new player gets, and how it is carried out. The page needs no change for a new one. `choices` gives a choice, `range` a slider, neither of them a switch. `missing` makes it grey and says why. `shown` hides it while it is of no use.
@@ -62,6 +63,7 @@ New windows are made with React, which is loaded with the first one. The parts l
 | `Row` | a name on the left, one part on the right, a hint below. `missing` makes it grey |
 | `Button`, `Switch`, `Choice`, `Slider` | what they say. `disabled` for all |
 | `KeyField` | waits for a key after a click |
+| `Field` | a line to type into |
 
 **Sizes.** `--u` in CSS is a unit of the interface: a pixel of the original at 640 x 480. Write lengths as `calc(8 * var(--u))`. Where a unit would be smaller than 0.7 CSS pixels it is 1, as on the pages of the menus.
 
@@ -74,12 +76,10 @@ A window that is no `Window` works as well: beside it every click is the game's,
 ## 4. A mod with a setting and a window
 
 ```js
-// A setting: it stands on its own page, and the browser keeps it
+// A setting: it stands on the page Mods, and the browser keeps it
 let share = 1
 api.settings.add({
-  name: 'my mod mana',
-  page: 'My mod',
-  group: 'Mana',
+  name: 'mana',
   label: 'More mana',
   range: { from: 1, to: 5, step: 1, show: value => `${value} x` },
   standard: 1,
@@ -105,9 +105,7 @@ function Counter({ onClose }) {
 const close = api.windows.add('my mod', () => createElement(Counter, { onClose: () => close() }))
 ```
 
-Names of settings are for all mods together, so begin with the name of the mod. `settings.add` answers with a function that takes the setting away; its value stays in the store.
-
-Until mods can be loaded, the console has `settings`, `windows` and `game` for trying this.
+A name belongs to its mod: the store has it as `ID mana`. `page` puts the setting on another page, and `group` under another heading than the name of the mod. `settings.add` answers with a function that takes the setting away; its value stays in the store. [mods.md](mods.md) has the rest.
 
 ## 5. Checks
 

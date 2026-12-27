@@ -1,4 +1,5 @@
 import type { Game, Pointed } from '../../game/game.ts'
+import { showsDemo } from '../../game/demo.ts'
 import { MOUSE } from '../../game/input.ts'
 import {
   GLOBE,
@@ -13,6 +14,7 @@ import {
 } from '../../game/situation.ts'
 import { hideAdvice, isFull, mayFill, toggleFull } from '../full-screen.ts'
 import type { Controls, Interface, Moment, Picture } from '../parts.ts'
+import { OwnActions } from './actions.ts'
 import type { CameraMan } from './camera.ts'
 import { BACK, type Drag, FORWARD, LEFT, merge, NO_DRAG, RIGHT } from './hands.ts'
 import { FIND, Keys } from './keys.ts'
@@ -79,7 +81,10 @@ export function createControls(
 ): Controls {
   const { globals, rules } = game
   const keys = new Keys(game)
-  const ownKeys = createOwnKeys(game, keys)
+  const actions = new OwnActions(game.complain)
+  const ownKeys = createOwnKeys(game, keys, actions)
+  /** Actions of mods whose keys are down, by the place of the key. */
+  const acting = new Map<string, string>()
   /** The pointer in units, and its way in a drag that the camera has not made yet. */
   const pointer = { x: 0, y: 0, wayX: 0, wayY: 0, inside: false }
   /** The browser has told where the pointer is. */
@@ -206,6 +211,10 @@ export function createControls(
     waiting.push({ act: () => (!always && locked()) || act() })
   }
 
+  /** Ours and those of mods. What has gone down always comes up. */
+  const pushAction = (name: string, down = true) =>
+    pushExtra(() => actions.get(name)?.(game, down), !down || actions.isAlways(name))
+
   /** A click happens where the pointer was, on the picture that the player saw. */
   function click(button: number, down: boolean) {
     const { x, y } = pointer
@@ -298,6 +307,8 @@ export function createControls(
   function forget() {
     away = true
     keys.forget()
+    const stopped = [...acting.values()]
+    acting.clear()
     touch.forget()
     buttons.clear()
     pressed = undefined
@@ -311,6 +322,7 @@ export function createControls(
       },
       last: true,
     })
+    for (const name of stopped) pushAction(name, false)
   }
 
   /** Movement that the keys ask for, as the rules will find it in the next tick. */
@@ -360,6 +372,9 @@ export function createControls(
     }
   }
 
+  actions.add('find', find)
+  for (const spell of Object.values(SPELL_KEYS)) actions.add(`spell ${spell}`, () => take(spell))
+
   // Before all others, because a film ends with any key. The rules do not hear of it
   addEventListener(
     'keydown',
@@ -376,18 +391,29 @@ export function createControls(
     // On a Mac no key comes up again while Command is held
     if (metaKey && typed !== 'Meta') return keys.forget().forEach(code => pushKey(code, false))
     if (isOnPage(event)) return
+    const action = keys.types || showsDemo(game) ? undefined : actions.find(event)
+    if (action && (actions.isAlways(action) || !locked())) {
+      event.preventDefault()
+      if (!repeat && !acting.has(place)) {
+        acting.set(place, action)
+        pushAction(action)
+      }
+      return
+    }
     if (!repeat) {
       const code = keys.press(place, typed)
       if (code !== undefined) pushKey(code, true, typed)
       if (!ctrlKey && !altKey && !keys.types) {
         const spell = SPELL_KEYS[place]
-        if (spell) pushExtra(() => take(spell))
-        else if (code === FIND) pushExtra(find)
+        if (spell) pushAction(`spell ${spell}`)
+        else if (code === FIND) pushAction('find')
       }
     }
     if (keys.takes(event)) event.preventDefault()
   })
   addEventListener('keyup', event => {
+    const action = acting.get(event.code)
+    if (action && acting.delete(event.code)) return pushAction(action, false)
     const code = keys.release(event.code)
     if (code === undefined) return
     pushKey(code, false)
@@ -513,6 +539,7 @@ export function createControls(
       scrolls = wanted
     },
     ownKeys,
+    actions,
     get fingers() {
       return touch.page
     },

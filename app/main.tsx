@@ -18,8 +18,9 @@ import { createFlow } from './flow.ts'
 import { offer } from './full-screen.ts'
 import { createFilms } from './interface/film/films.ts'
 import { createInterface } from './interface/interface.ts'
+import { createMods, dropMods } from './mods/mods.ts'
 import { addSettings, takeOver } from './own-settings.ts'
-import type { Moment, Part } from './parts.ts'
+import type { Controls, Moment, Part } from './parts.ts'
 import { createPicture } from './picture/picture.ts'
 import { graphicsSettings, PRESETS } from './picture/settings.ts'
 import { readEdges, screenOf } from './screen.ts'
@@ -28,6 +29,7 @@ import { createSaves, Folder } from './saves/saves.ts'
 import { openStore } from './saves/store.ts'
 import { createSettings } from './settings.ts'
 import { createSound } from './sound/first.ts'
+import { askForMod } from './windows/mods/ask.ts'
 import { createSettingsWindow } from './windows/settings/settings.ts'
 import { createWindows } from './windows/windows.ts'
 
@@ -69,9 +71,11 @@ async function loadScene(name: string) {
 
 const message = document.getElementById('message')!
 
+const say = (text: string) => void (message.textContent = text)
 /** Says what does not work. Without an error all is well again. */
-function fail(error?: unknown): void {
-  message.textContent = error instanceof Error ? error.message : String(error ?? '')
+function fail(error?: unknown, mods: readonly string[] = []): void {
+  const text = error instanceof Error ? error.message : String(error ?? '')
+  say(mods.length && error ? `${text} (Mods: ${mods}. ?mods=off starts without them)` : text)
   if (error) console.error(error)
 }
 
@@ -106,7 +110,7 @@ async function start() {
   const player = recording && new Watch(game, camera, recording)
   // Before the controls, which keep the key F to themselves: it can be the first one of a visit
   const sound = createSound(game, files, picture)
-  const controls = test ?? player ?? createControls(game, picture, interfaces, camera)
+  const controls: Controls = test ?? player ?? createControls(game, picture, interfaces, camera)
   const films = createFilms(game, async name => {
     const packs = new URL(`${import.meta.env.BASE_URL}packs/`, document.baseURI)
     return (await files.film(name)).map(file => new URL(file, packs).href)
@@ -132,6 +136,26 @@ async function start() {
     const known = choices?.find(([choice]) => String(choice) === String(wanted[name]))
     set(known ? known[0] : range ? Number(wanted[name]) : wanted[name] === 'true')
   }
+  const forMods = address.get('mods')
+  const plain =
+    Boolean(scene ?? watched) || ['record', 'exact', 'speedtest'].some(one => address.has(one))
+  const mods = createMods({
+    game,
+    files,
+    picture,
+    interfaces,
+    controls,
+    sound,
+    windows,
+    settings,
+    fetched,
+    // What is compared or measured has none, unless the address asks for them
+    only: forMods === null ? (plain ? [] : undefined) : forMods.split(','),
+    play: mission => void flow.play(mission),
+    ask: (...given) => askForMod(windows, ...given),
+    tell: say,
+  })
+  parts.unshift(mods.part)
   const measure = test ? () => {} : showPerformance(watch, on => settings.set('performance', on))
   /** What the player's fingers press, 1 for the usual size. */
   let finger = 1
@@ -145,7 +169,7 @@ async function start() {
       size: of => void (finger = of),
       steady: Boolean(test ?? player),
     }),
-    createSettingsWindow(game, windows, settings, PRESETS, controls.ownKeys)
+    createSettingsWindow({ game, windows, settings, presets: PRESETS, controls, mods })
   )
   if (address.has('performance')) measure(true)
 
@@ -154,7 +178,16 @@ async function start() {
     test?.open()
     player?.begin()
   }
-  const flow = createFlow({ game, files, parts, controls, camera, prepare, fail })
+  const flow = createFlow({
+    game,
+    files,
+    parts,
+    controls,
+    camera,
+    prepare,
+    around: mods.around,
+    fail: error => fail(error, mods.running),
+  })
   const press = () => (flow.ready ? fail() : flow.retry())
   for (const name of ['keydown', 'pointerdown']) addEventListener(name, press)
   if (address.has('missions')) createMissions(mission => void flow.play(mission))
@@ -167,6 +200,7 @@ async function start() {
     change: setUp => flow.change(async () => (await flow.boot(), setUp())),
     ready: () => flow.ready,
     tell: fail,
+    mods,
   })
   if (!scene && !test && !player) parts.push(saveByItself(game, saves))
   if (address.has('missions') || address.has('saves')) createSaveList(saves)
@@ -179,8 +213,11 @@ async function start() {
   const show = (name: string) =>
     flow.change(async () => {
       const { image, milliseconds } = await loadScene(name)
+      if (mods.wanted) await files.load('core')
+      await mods.around.files()
       game.restore(image)
       game.milliseconds = milliseconds
+      await mods.around.run()
       const { interface_state: on } = game.globals
       if (on === STAR_MAP) game.rules.call('draw_star_map')
       if (on !== PLAYING) return
@@ -254,8 +291,10 @@ async function start() {
     play,
     restart,
     saves,
+    mods,
   }
   Object.assign(globalThis, forConsole)
+  dropMods(mods, fail)
   requestAnimationFrame(loop)
   if (address.has('parts'))
     void import('./windows/parts/viewer.tsx').then(({ showParts }) => showParts(windows))
