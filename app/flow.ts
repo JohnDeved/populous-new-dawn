@@ -25,6 +25,8 @@ const PACKS: Record<number, string[]> = {
   10: ['menu', 'star map', 'levels'],
   12: ['menu'],
 }
+/** Stay in memory while a mission runs, because the way back leads there. */
+const ALWAYS = ['menu', 'star map', 'levels']
 /** Loaded while the player reads the first menu. */
 const SOON = ['star map', 'mission 1']
 /**
@@ -161,6 +163,8 @@ export function createFlow(needs: Needs): Flow {
         await files.load(`mission ${globals.level_number}`)
         game.open()
       }
+      const { level_number: level } = globals
+      await files.keep('core', ...ALWAYS, `mission ${level}`, `sounds ${level}`)
       prepare?.()
       await Promise.all(parts.map(part => part.mission?.()))
       game.events.tell('mission')

@@ -47,6 +47,7 @@ const names = new Map(
 const contents = new Map<string, Uint8Array>()
 export const files = {
   load: async () => {},
+  keep: async () => {},
   set: () => () => {},
   read(path: string) {
     if (!contents.has(path)) contents.set(path, readFileSync(`${GAME}/${names.get(path)}`))
