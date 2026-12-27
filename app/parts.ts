@@ -147,6 +147,12 @@ export interface Picture extends Part {
    * pictures keep it. Another value counts from the next turn on.
    */
   wholeFeet: boolean
+  /**
+   * There is a card to draw with. If it is lost, the picture tries by itself to get it back, and `renew`
+   * tries it now. Nothing should happen meanwhile, because nobody sees it.
+   */
+  readonly works: boolean
+  renew(): void
   /** For measuring. Another one after the card was lost. */
   inside(): Inside | undefined
 }
@@ -372,6 +378,8 @@ export interface Sound extends Part {
 export interface Files {
   /** Fetch packs of game files, such as `core`, `mission 5`, `demo 1` or `sounds c`. */
   load(...packs: string[]): Promise<void>
+  /** The same, but in their order, and only while nobody waits for anything else. */
+  later(...packs: string[]): Promise<void>
   /**
    * Let go of all other packs, but not of those that somebody waits for. They go the next time. Who
    * loads one again gets it from the browser's cache as a rule.
@@ -439,7 +447,10 @@ export interface OwnKeys {
 
 /** What the lists of saved games show. */
 export interface Save {
-  /** 1 to 8 are the player's places, 9 the quick save, 10 and 11 the automatic ones. */
+  /**
+   * 1 to 8 are the player's places, 9 the quick save, 10 and 11 the automatic ones. Then come the same
+   * three for each other tab that is open.
+   */
   slot: number
   /** As the original's lists show it: places 9 to 11 have fixed ones. */
   name: string
@@ -460,6 +471,8 @@ export interface Saves {
   /** Load it, in place of what is on. False if there is no such save: then nothing happens. */
   load(slot: number): boolean
   remove(slot: number): void
+  /** Load what this page has saved or loaded last, after an error. False if there is nothing. */
+  goBack(): boolean
   /**
    * The automatic save. The game does not notice it. It never takes the place of a campaign that
    * has come further. `now`: the page may close at any moment.

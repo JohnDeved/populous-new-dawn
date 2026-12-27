@@ -21,6 +21,7 @@ Marks: **[T]** tested here with the running original (its real mixer `qmixer.dll
 
 | Pack | Files | Raw | Packed | Loaded |
 | --- | ---: | ---: | ---: | --- |
+| first | 2 | 46,772 | 8,307 | before all others: the loading picture. `core` has the same two |
 | core | 49 | 4,862,315 | 1,500,935 | at start |
 | menu | 28 | 1,394,560 | 565,125 | at start |
 | star map | 75 | 7,063,894 | 2,095,371 | when the menu stands |
@@ -125,9 +126,13 @@ files.read('data/pal0-c.dat')                              // Uint8Array, at onc
 ```
 
    Everything, the C loaders included, reads through `files.read`. Paths are lower case, as in the game folder. That is also where mods replace files.
-5. **Order** (`app/flow.ts`): program, `core` and `menu` with only black, then the title page. While the player reads the first menu the star map and mission 1 come. When the camera flies into a planet the mission there begins to load, so the flight hides most of it. Otherwise the original's loading picture shows. Sounds come behind a running mission.
+5. **Order** (`app/flow.ts`): program, `core` and `menu`, then the logo film and the title page. While the player reads the first menu the star map and mission 1 come. When the camera flies into a planet the mission there begins to load, so the flight hides most of it. Otherwise the original's loading picture shows. Sounds come behind a running mission.
+   - `files.load` is for what the player waits for. `files.later` gives way to it, and to a film that still loads: such packs come in their order, four at once. If somebody then waits for one, it goes on at once (`app/files/line.ts`).
+   - Each file of a pack is there as soon as it has come, not only when the pack is complete. So the first effects are heard long before the 17 MB are there.
+   - **At first** `index.html` itself shows "Loading..." and a line that moves. Then comes the original's loading picture, from the small pack `first`, over the line. The original shows only black there, but it had its files on the disk. A later wait of more than 1.5 seconds gets the line too (`app/notes.ts`).
+   - The logo film is left out if the line has been slower than the film needs, 480 KB in a second.
 6. **Letting go** (`Files.keep`): when a mission begins, land, models and sounds of all others leave the memory. 50 to 60 MB stay. What somebody still waits for, such as the drone of the music, comes all the same and goes the next time. Whoever goes back gets them from the browser's cache.
-7. **When files do not come,** the page says why. After a failed change of the screen a key or a click tries again. A saved game that cannot be loaded leaves on what was on: during a mission the line at the edge of the screen says so, elsewhere the page's message.
+7. **When files do not come,** the page says why. `line.ts` tries again by itself, twice as long after each time up to 3 seconds, and a pack goes on where it ended. A line that gives nothing for 12 seconds counts as broken. After 30 seconds without a line, whoever waits hears of it. After a failed change of the screen a key or a click tries again, and so does the page every 10 seconds, or when the browser says that the line is back. What nobody waits for tries on without an end. If the program itself does not come, a few lines in `index.html` load the page again. A saved game that cannot be loaded leaves on what was on: during a mission the line at the edge of the screen says so, elsewhere the page's message.
 8. **Films:** cut into files of at most 16 MB and played while they load, see below.
 
 ### Films
@@ -383,15 +388,34 @@ So after the state and the record come about 100 KB of other places, listed in `
 
 - One save is one gzip file of 53 to 135 KB: a line of JSON (version, date, clock, list of parts), then the parts. The list of parts must be exactly ours, and gzip has a checksum. So a damaged save, one of another version, or a strange file is refused before anything is changed. A damaged one counts as an empty place; F8 then says "Quick Load: Failed" as in the original. Only the save made when the page is hidden is first kept unpacked, without a checksum, because the page may close at any moment. If it stays, the packed one takes its place.
 - If the files of the saved mission cannot be fetched, the game that runs goes on, and the note is "Quick Load: Failed" too.
-- They are kept in IndexedDB, base `populous-new-dawn`, one record for each place. If the browser keeps nothing, saves last as long as the page, and the note says "Quick Save: Failed".
-- Places as in the original: 1 to 8 for saving, 9 the quick save (F9, F8, Save in a message box). **Places 10 and 11 are automatic saves:** every three minutes, when the page is hidden or closed, and on the star map after a mission. The game does not notice them. The original wrote automatic saves to 9 and 10 every 64 turns, which the campaign switches off.
-- An automatic save takes the place of the one that the game goes on from: every mission won there is won in this game too. If there is none, the one with fewer won missions goes, but never for a game without any. So a new campaign or a single mission does not cost a campaign that has come further.
-- The box of the original's list has room for its 9 places. If there are automatic saves, empty places are left out, so all can be seen; with more than 9 saves the list scrolls. An automatic save is called "Auto Quick Save" (text 264), with the number of the mission where the game goes on.
+- They are kept in IndexedDB, base `populous-new-dawn`, one record for each place. If the browser keeps nothing, saves last as long as the page, and the note says "Quick Save: Failed". If the browser has closed the base, for example while the device slept, it is opened again.
+- Places as in the original: 1 to 8 for saving, 9 the quick save (F9, F8, Save in a message box). **Places 10 and 11 are automatic saves:** every three minutes while the page is seen, when it is hidden or closed, and on the star map after a mission. The game does not notice them. The original wrote automatic saves to 9 and 10 every 64 turns, which the campaign switches off.
+- An automatic save takes the place of the one that the game goes on from: every mission won there is won in this game too. If there is none, it takes an empty place or one without won missions. So a new campaign or a single mission does not cost another campaign. If that does not help either, it takes three more places, as if it were another tab. Only when all 8 automatic places hold campaigns with won missions, the one with the fewest goes, if this game has more. If there is no place at all, the player hears of it.
+- **Several tabs** share the saves (`app/saves/store.ts`):
+  - Each has a number, and three places for itself: 9 to 11, 12 to 14, 15 to 17, 18 to 20. A lock of the browser (`navigator.locks`) holds the number until the page closes, also while it sleeps. So no tab writes over a quick save or an automatic save of another one. A fifth tab cannot save by itself, and says so.
+  - F8 brings back the quick save that this tab has made, or else the newest.
+  - The player's places 1 to 8 belong to all. Every write looks in the same transaction whether the place still holds what this tab knows. If not, that stays, and the save goes to an empty place. Deleting does the same.
+  - After each change a tab tells the others (`BroadcastChannel`), and they read again. So do pages that become visible. A list of saved games that is open shows it at once, unless a name is being typed.
+  - Without locks, that is without https, a tab that finds something of another one in its places leaves them and takes others.
+  - **A newer version** that an older page would not understand raises `FORM` in `store.ts`. Pages that are still open then save once more, let go of the base, and ask to be loaded again. Older ones cannot open it any more.
+- The box of the original's list has room for its 9 places. If there are automatic saves or those of other tabs, empty places are left out, so all can be seen; with more than 9 saves the list scrolls. An automatic save is called "Auto Quick Save" (text 264), with the number of the mission where the game goes on.
 - The original's list shows only names. We know the date too, for the list with `?saves`.
 - The original also collects the states of the current campaign as place 0, `savgam00.l00` to `.l29` and `.l99`, and a new campaign deletes them. Nothing ever reads them, so they are there only while the rules save or load. On the star map after a mission the level index is 99. The original writes that state only to place 0, so a save from there has just the record, and the map then proposes the first mission that is not won. Ours has the state too. The record of place 0 is written at each start of a mission, and nothing reads that either.
 - Safari deletes the storage of a page not visited for seven days, unless it was added to the home screen. With the first save of the player the page asks for `navigator.storage.persist()`. `?saves` and `?missions` in the address show all saves, with buttons to keep them as files and to open such files.
 - The Save button of a message box writes a file in the original that it never reads, `write_gam0_dat_ver`. Here it is a quick save. The tutorial cannot be saved, as in the original.
 - Settings go into `localStorage` as one JSON object, see `settings.md`.
+
+### When something breaks
+
+| What | Then |
+| --- | --- |
+| An error in one part of the picture, the interface or the sound | the others go on. The console gets the first 10 errors of each part, so one that comes in every picture does not fill it (`app/careful.ts`) |
+| The graphics card is lost | the game stands still, because nobody sees it. The picture tries to get the card back, after 1, 2, 4 seconds and so on up to 30; a key tries at once. After 2 seconds the game is saved, and the player hears why it waits |
+| 60 pictures one after the other cannot be drawn | the same as a lost card |
+| An error of the rules | what stands in memory may be broken, so it is not saved and does not go on. A key brings back what this page has saved or loaded last, or the title page |
+| The start of the page | a key loads it again |
+
+**Tests:** `node judge/tabs.ts` plays in several pages with one storage. `node judge/line.ts` has a slow line, one that breaks and comes back, and one that breaks before the program is there. `node judge/lost.ts` takes the card away.
 
 ### Campaign record, 0x1398 bytes at 0089a3a9
 

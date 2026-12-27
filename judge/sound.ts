@@ -131,6 +131,7 @@ export class Listener implements Output {
       read: () => water,
       set: () => () => {},
       load: async () => {},
+      later: async () => {},
       keep: async () => {},
     })
     const cues = allCues(game, this.lot.take)

@@ -696,7 +696,7 @@ From turn 11 on key S, here I; any key closes; after a result only Space.
 
 **Credits** 004a9380. [E] Background is the "dark" colour f5, `0b0f0b`, not black. The world view has the same one behind its stars; the star map and the loading picture are really black. Headings f9, names f3, all centred on the screen, 30 pixels extra above each heading. Moves up 1 pixel per 16 ms, in a picture after Space, and while it is held, 1 per 4 ms, and begins again at height + 1 when all has gone. A line vanishes as soon as its top is more than 20 pixels above the screen. Esc or a mouse button ends it, in the menus. `draw_credits` in C takes the steps.
 
-**Loading** 00522c00. [E] Black. `loadlog2.dat` 130 x 161 in the middle: 255,159 at 640 x 480. "Loading..." (text 515) above it, centred, at 279,133 in `838383` and at 280,134 in white, `feft20we` shape in one colour. It shows while the files of the next screen come. No bar, no percentage. Before the first menu, and before and after the credits, there is only black.
+**Loading** 00522c00. [E] Black. `loadlog2.dat` 130 x 161 in the middle: 255,159 at 640 x 480. "Loading..." (text 515) above it, centred, at 279,133 in `838383` and at 280,134 in white, `feft20we` shape in one colour. It shows while the files of the next screen come. No bar, no percentage. Before the first menu, and before and after the credits, there is only black. When the page itself begins, ours shows the picture there too, with a line that moves, see `platform.md` 1.
 
 **Films** stand on black over the whole window; any key or button skips. See platform.md.
 
