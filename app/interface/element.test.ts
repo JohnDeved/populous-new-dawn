@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type { Card } from '../parts.ts'
+import { screenOf } from '../screen.ts'
+import { Element, type View } from './element.ts'
+import { area, type Item } from './items.ts'
+
+const box = (x: number, y: number, width: number, height: number) => ({ x, y, width, height })
+const red = (x: number, width: number, more = {}): Item =>
+  area('#ff0000', box(x, 0, width, 9), more)
+
+const screen = screenOf({ width: 1440, height: 1080, ratio: 1 })
+const show = (element: Element, items: Item[]) => element.show(items, false, screen)
+
+const complaints: string[] = []
+const complain = (_: unknown, name: string) => complaints.push(name)
+
+/** Real pixels of the sheets in a picture, and what is to be painted of each. */
+function seen(element: Element, tickPart = 1) {
+  const view = { game: { complain }, screen, moment: { tickPart, turnPart: 1 } } as unknown as View
+  const found: { x: number; width: number; changed: unknown }[] = []
+  const sheet: Card['sheet'] = (one, x, _y, width) => {
+    found.push({ x, width, changed: one.changed })
+    one.changed = undefined
+  }
+  element.draw(view, { sheet } as Card)
+  return found
+}
+
+test('sheets that stand still meet at a whole pixel, and a moving one keeps its size', () => {
+  const element = new Element('test')
+  show(element, [red(0, 11), red(11, 10, { glide: 'one' }), red(21, 10)])
+  const [first, second, third] = seen(element)
+  assert.deepEqual([first!.x, first!.width], [0, 25])
+  assert.deepEqual([second!.x, second!.width], [25, 23])
+  assert.deepEqual([third!.x, third!.width], [47, 23])
+  show(element, [red(0, 11), red(12, 10, { glide: 'one' }), red(21, 10)])
+  assert.equal(seen(element, 0.5)[1]!.x, Math.round(11.5 * 2.25))
+  assert.equal(seen(element, 0.5)[1]!.width, 23)
+})
+
+test('only what looks different is painted again', () => {
+  const element = new Element('test')
+  const two = (right: string) => [red(0, 10), area(right, box(10, 0, 5, 9))]
+  show(element, two('#00ff00'))
+  assert.deepEqual(seen(element)[0]!.changed, box(0, 0, 15, 9))
+  show(element, two('#00ff00'))
+  assert.equal(seen(element)[0]!.changed, undefined)
+  show(element, two('#0000ff'))
+  assert.deepEqual(seen(element)[0]!.changed, box(10, 0, 5, 9))
+  assert.throws(() => show(element, [red(NaN, 5)]))
+})
+
+test('nothing far beside the window is painted', () => {
+  const element = new Element('test')
+  show(element, [red(-9000, 90_000)])
+  assert.deepEqual(seen(element)[0]!.changed, box(-640, 0, 3 * 640, 9))
+  show(element, [red(9000, 9)])
+  assert.equal(seen(element)[0]!.width, 0)
+})
+
+test('a part that cannot be drawn stops no other one', () => {
+  const element = new Element('test')
+  show(element, [{ kind: 'model', flies: 1 } as unknown as Item, red(0, 9)])
+  assert.equal(seen(element).length, 1)
+  assert.equal(seen(element).length, 1)
+  assert.deepEqual(complaints, ['test'])
+})

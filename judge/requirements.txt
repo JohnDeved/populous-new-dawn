@@ -1,2 +1,4 @@
 binary-refinery==0.10.11
 unicorn==2.1.4
+numpy==2.5.5
+pillow==11.3.0

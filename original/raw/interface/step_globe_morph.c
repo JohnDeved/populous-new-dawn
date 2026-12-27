@@ -1,0 +1,27 @@
+#include "../original.h"
+
+// 0041d680
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+/* Advance the globe morph by one frame; after the way back, switch to the ground view */
+
+void step_globe_morph(void)
+
+{
+  int iVar1;
+
+  iVar1 = DAT_005fe424 * DAT_005fe414;
+  DAT_005fe424 = DAT_005fe424 + 1;
+  DAT_0059bc0c = DAT_005fe410 + ((int)(iVar1 + (iVar1 >> 0x1f & 0xffU)) >> 8);
+  globe_flat = DAT_0059bc0c;
+  if (DAT_005fe428 - DAT_005fe424 == -1) {
+    globe_rolls = 0;
+    globe_flat = DAT_005fe404;
+    DAT_0059bc0c = DAT_005fe404;
+    if (_DAT_005fe430 != 0) {
+      set_draw_mode(0,player_tribe * 'e' - 0x38);
+      world_view_step = DAT_005fe430;
+      _DAT_005fe430 = 0;
+    }
+  }
+  return;
+}

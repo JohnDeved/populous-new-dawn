@@ -41,7 +41,7 @@ A change of picture does not restart the animation. `set_object_model` (004ee700
 
 1. `turn` + 1. Per-turn counters reset. The loss notice of each tribe (tribe+0xc24, set to 40 when one of its people is killed) counts down.
 2. `process_outcome`, then 004e4f40, which checks the level's objectives (not during land shaping, nor with flag 0x200 of `load_level_flags`, the level behind the front end). Both act every 16 turns, first on turn 32.
-3. 00436db0 cancels orders whose target is gone. Timber searches. Landing reservations expire.
+3. 00436db0 cancels orders whose target is gone. Wood searches. Landing reservations expire.
 4. Marching formations, tribe by tribe. Then all pre-fights, then all fights.
 5. Every active object whose `state` is not 0: `counter` + 1, then `step_object`. Newest object first.
 6. The "late" list (00890360): Vaults of Knowledge, effect 0x5a, shot 6 (Firewarrior), guard control (class 10 model 10). These run after all others. In step 5 their `counter` goes up but their real work is skipped. The Vault knows step 5 by flag 0x40 of `level_flags_1`.
@@ -128,7 +128,7 @@ A change of picture does not restart the animation. `set_object_model` (004ee700
 
 1. `queue_terrain_update` (0044ddf0) marks cells in a square. At 1024 marked cells it updates at once, in the middle of the queueing. A radius of 64 is the whole map and is done twice.
 2. `process_terrain_updates` (0044df40) makes four passes over all marked cells: split line, flags and `cliff`; category; coast repair and texture; globe texture.
-3. `notify_terrain_objects` (0044f2f0) sets `flags2` 4 (ground) or 8 (damage) on objects in the area and on buildings that touch a changed corner. It refreshes the walk maps (two maps of 256 x 256 bits, steepness limits 384 and 210) and drops timber routes.
+3. `notify_terrain_objects` (0044f2f0) sets `flags2` 4 (ground) or 8 (damage) on objects in the area and on buildings that touch a changed corner. It refreshes the walk maps (two maps of 256 x 256 bits, steepness limits 384 and 210) and drops wood routes.
 
 - The split line uses bit 1 when the own or the +x+y corner is furthest from the average. A tie sets the bit.
 - **Quirk:** a land cell of height 0 whose -x, -y and -x-y neighbours are land is raised to height 1 during the update.

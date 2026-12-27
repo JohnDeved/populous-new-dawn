@@ -1,0 +1,48 @@
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #000;
+  color: #ddd;
+  /* Fingers belong to the game: no scrolling, no zoom, no marked text, no menu */
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Safari types nothing into them otherwise */
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+body > canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#message {
+  position: fixed;
+  inset: 40% 0 auto;
+  text-align: center;
+  background: #000;
+}
+
+/* New windows. Beside them all belongs to the game */
+#windows {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+#windows > * {
+  pointer-events: auto;
+  cursor: default;
+}

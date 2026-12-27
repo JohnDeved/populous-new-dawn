@@ -1,0 +1,131 @@
+import { TURN } from '../../game/clock.ts'
+import type { Game } from '../../game/game.ts'
+import { MOUSE } from '../../game/input.ts'
+import { WON } from '../../game/situation.ts'
+import type { Controls, Interface, Moment, Picture } from '../parts.ts'
+import { PANEL, WIDTH } from '../screen.ts'
+import { addButton, addText, createBox } from './box.ts'
+import { Playback, type Recording, setUp, type Step, unpack } from './recording.ts'
+
+/** Recorded games, by the name in the address: `?watch=speedrun-1`. */
+const GAMES: Record<string, URL> = {
+  'speedrun-1': new URL('../../judge/recordings/speedrun-1.gz', import.meta.url),
+  'win-2': new URL('../../judge/recordings/win-2.gz', import.meta.url),
+}
+/** So many ticks before a click the shown pointer is on its way there. */
+const AHEAD = 10
+
+export async function loadRecording(name: string): Promise<Recording> {
+  const file = GAMES[name]
+  if (!file) throw new Error(`No recorded game has the name ${name}: ${Object.keys(GAMES)}`)
+  return unpack(await fetch(file))
+}
+
+type Pointer = Extract<Step, ['point', unknown]>[1]
+
+/** The camera, as far as the hands tell it something. */
+interface Moves {
+  mission(): void
+  turn(): void
+}
+
+/**
+ * A recorded game in place of the player's hands. It counts ticks and not time, so it is the same
+ * game on every machine. After its end the world goes on by itself.
+ */
+export class Watch implements Controls {
+  /** It goes on without a player. */
+  readonly away = false
+  readonly originalKeys = false
+  edge = 'off' as const
+  readonly ownKeys = { list: () => [], change: () => false, reset() {} }
+  readonly fingers = false
+  private readonly game: Game
+  private readonly camera: Moves
+  private readonly recording: Recording
+  private playback: Playback | undefined
+  private pointer: Pointer | undefined
+  /** Ticks in which a button goes down, and where. */
+  private readonly clicks: { tick: number; at: Pointer }[] = []
+  private readonly shown = { x: WIDTH / 2, y: 0 }
+  private readonly text: HTMLElement
+  private won = 0
+
+  constructor(game: Game, camera: Moves, recording: Recording) {
+    this.game = game
+    this.camera = camera
+    this.recording = recording
+    let at: Pointer | undefined
+    for (const { tick, before = [], during = [] } of recording.moments)
+      for (const step of [...before, ...during]) {
+        if (step[0] === 'point') at = step[1]
+        else if (step[0] === 'mouse' && step[1] === MOUSE.left && step[2] && at)
+          this.clicks.push({ tick, at })
+      }
+    const { point } = game
+    game.point = pointed => point.call(game, (this.pointer = pointed))
+
+    const box = createBox()
+    box.classList.add('less')
+    box.style.width = 'auto'
+    addButton(box, 'Again', () => location.reload())
+    addButton(box, 'Play yourself', () => (location.search = `?mission=${recording.mission}`))
+    this.text = addText(box)
+    document.body.append(box)
+  }
+
+  /** The mission has just been started: its random number and options are those of the recording. */
+  begin(): void {
+    setUp(this.game, this.recording)
+    this.playback = new Playback(this.game, this.recording)
+  }
+
+  mission(): void {
+    this.camera.mission()
+  }
+  move(): void {}
+  turn(): void {
+    this.camera.turn()
+  }
+
+  aim(): void {
+    const { playback, game } = this
+    if (playback && !playback.over) playback.before()
+    if (!this.won && game.globals.session_flags & WON) this.won = game.state.turn
+  }
+  deliver(): void {
+    const { playback, recording } = this
+    if (!playback || playback.ticks > recording.ticks) return
+    playback.during()
+  }
+  /** The pointer of the recorded player, and the time. */
+  show(picture: Picture, interfaces: Interface, { screen }: Moment): void {
+    const { game, playback, clicks, shown } = this
+    const time = ((this.won || game.state.turn) * TURN) / 1000
+    const words = `${this.won ? 'Won in' : 'Time'} ${time.toFixed(1)} seconds`
+    if (this.text.textContent !== words) this.text.textContent = words
+    if (!playback || playback.over || !this.pointer) return interfaces.guide(undefined)
+    while (clicks.length && clicks[0]!.tick < playback.ticks - 1) clicks.shift()
+    const [next] = clicks
+    const left = next ? Math.max(next.tick - playback.ticks, 0) : Infinity
+    const at = this.place(picture, left < AHEAD ? next!.at : this.pointer, screen.width)
+    const part = left < AHEAD ? 1 / (left + 1) : 0.3
+    shown.x += (at.x - shown.x) * part
+    shown.y += (at.y - shown.y) * part
+    interfaces.guide(shown)
+  }
+
+  /** The window can be wider than the recorded one: what counts is what lies under the pointer. */
+  private place(picture: Picture, { screen, person, thing, ground }: Pointer, width: number) {
+    const { game } = this
+    const object = game.object(person ?? thing ?? 0)
+    let found: { x: number; y: number } | undefined
+    if (object) found = picture.project(object.x, object.y, object.height)
+    else if (ground) {
+      const { x, y } = ground
+      found = picture.project(x, y, game.rules.call('calc_point_height', x & 0xffff, y & 0xffff))
+    }
+    if (found) return found
+    return screen.x < PANEL ? screen : { x: screen.x + (width - WIDTH) / 2, y: screen.y }
+  }
+}

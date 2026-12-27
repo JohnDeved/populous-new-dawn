@@ -1,0 +1,26 @@
+#include "../original.h"
+
+// 0044fd80
+/* Average height of a list of corners */
+
+short average_corner_height(int param_1,int param_2)
+
+{
+  ushort uVar1;
+  int iVar2;
+  int iVar3;
+  ushort *puVar4;
+
+  iVar2 = 0;
+  if (0 < param_2) {
+    puVar4 = (ushort *)(param_1 + 4);
+    iVar3 = param_2;
+    do {
+      uVar1 = *puVar4;
+      puVar4 = puVar4 + 4;
+      iVar2 = iVar2 + (&game_state.cells[0].height)[((uVar1 & 0xfe) * 2 | uVar1 & 0xfe00) * 2];
+      iVar3 = iVar3 + -1;
+    } while (iVar3 != 0);
+  }
+  return iVar2 / param_2;
+}
