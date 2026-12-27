@@ -7,7 +7,7 @@ import { Painter } from '../bake.ts'
 import type { Colours } from '../colours.ts'
 import type { Ground } from '../ground.ts'
 import { EYE, View } from '../view.ts'
-import { Clouds, paintHeaps, SPAN } from './clouds.ts'
+import { Clouds, LIFT, LOW, paintHeaps, RISES, SPAN } from './clouds.ts'
 import { LAMP, shineOf } from './effects.ts'
 import { CHANCE, paintDetails, PICTURES, SIDE } from './details.ts'
 import { madeOf, paintRelief } from './ground.ts'
@@ -235,6 +235,32 @@ test('the clouds go on where the map comes around', () => {
   clouds.look(camera.set(20, 65480), 0)
   const { x, z } = clouds.at.value.sub(before)
   assert.deepEqual([(x + SPAN) % SPAN, (z + SPAN) % SPAN], [28, SPAN - 78])
+})
+
+test('no cloud lies between the camera and the land in the normal view and in closer ones', () => {
+  for (const camera of [VIEWS[0]!, VIEWS[2]!]) {
+    const { view, region } = lookFrom(camera, 1100)
+    const { zoom, middle } = view
+    let seen = 0
+    for (let across = -60; across <= 60; across++) {
+      for (let down = -60; down <= 60; down++) {
+        const place = [9000 + across * 512, 60000 + down * 512] as const
+        if (!view.locate(...place, 0)) continue
+        const far = view.found.depth + EYE
+        const part = Math.min(Math.max((far - RISES[0]) / (RISES[1] - RISES[0]), 0), 1)
+        if (!view.locate(...place, LOW + LIFT * (1 - part * part * (3 - 2 * part)))) continue
+        const { x, y } = view.found
+        if (x < 0 || x > 1100 || y < 0 || far > 1.6 * region.horizon) continue
+        seen++
+        const side = (x / 550 - 1 - middle.value.x) / zoom.value.x
+        const edge = region.rise - region.fall * Math.sqrt(1 + side * side)
+        const row = (1 - (middle.value.y + edge * zoom.value.y)) * 240
+        // Farther than the horizon the land hides them
+        assert.ok(y < row || far > region.horizon, `${across}, ${down}: ${y} > ${row}`)
+      }
+    }
+    assert.ok(seen > 100)
+  }
 })
 
 test('clouds are the same each time, and much of the sky is free', () => {

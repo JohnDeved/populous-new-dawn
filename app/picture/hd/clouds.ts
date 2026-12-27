@@ -19,15 +19,19 @@ import {
 import type { Air } from './moods.ts'
 
 /**
- * How high the undersides are over the flat map, and how thick the largest clouds are. In the normal view
- * the eye is at 3960 and looks down: it sees the near ones below itself, and the far ones over the horizon.
+ * How high the undersides are over the flat map, and how thick the largest clouds are. Around the camera the
+ * layer is higher by `LIFT`: just above the eye of the normal view, which is at 3960. So clouds float low
+ * over the far land, rise as they come, and pass over our heads. None is ever before the land.
  */
-const [FOOT, THICK] = [1700, 640]
+export const LIFT = 3450
+const [FOOT, THICK] = [850, 640]
+/** The layer comes down between these distances from the eye. */
+export const RISES = [7200, 10_200] as const
 /** Clouds around the map in all, and their smallest and largest radius. A cell of the map is 256 wide. */
 const COUNT = 330
 const WIDE = [420, 1350] as const
-/** A shadow lies so far beside its cloud, for each unit of height: steeper than the sun, to be near it. */
-const ASIDE = 0.6
+/** A shadow lies so far beside its cloud, for each unit of height: much steeper than the sun, to be near it. */
+const ASIDE = 0.25
 /** Units that they drift in a second: east and south on the map. */
 const [EAST, SOUTH] = [70, 42]
 /** The billows repeat after so many units, which fit into the map: large ones, and those of the edges. */
@@ -36,6 +40,8 @@ const [BILLOW, FINE] = [2048, 512]
 const RISE = 10
 
 export const [LOW, HIGH] = [FOOT, FOOT + THICK]
+/** So much higher is the layer at a distance from the eye. */
+export const lift = (far: Node<'float'>) => smoothstep(RISES[0], RISES[1], far).oneMinus().mul(LIFT)
 /** Once around the map. A cloud that goes away on one side comes back on the other. */
 export const SPAN = 32768
 /** Texels along each side of both pictures. */
@@ -253,7 +259,7 @@ export class Clouds {
     const { toSun, cover } = this.air
     const way = toSun.xz.div(toSun.xz.length().max(0.001)).mul(ASIDE)
     const over = vec3(way.x, 1, way.y)
-      .mul(FOOT + THICK * 0.25)
+      .mul(FOOT + LIFT + THICK * 0.25)
       .add(vec3(place.x, 0, place.y))
       .toVar()
     // All that is above this place counts, so the shadow is as wide as the cloud
