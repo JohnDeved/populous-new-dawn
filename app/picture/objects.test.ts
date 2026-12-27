@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { isBuilt, readProgram } from '../../game/built.ts'
 import { Clock, SHOW_TURN } from '../../game/clock.ts'
 import { Game } from '../../game/game.ts'
-import { TORNADO, PERSON, Things } from './objects.ts'
+import { MODEL, PERSON, Things, TORNADO } from './objects.ts'
 
 const skip = !isBuilt()
 const [AT, ID] = [0xd20000, 7]
@@ -115,4 +115,73 @@ test('what the original does not blend goes on from where it was shown', { skip 
   things.turn()
   assert.equal(shown(things, 0), 65000)
   assert.equal(shown(things, 1), 65020)
+})
+
+/** A model of ours in the place of the walker, which the rules move without a velocity. */
+function stone(more: object = {}) {
+  const { game, things, person } = walker()
+  game.rules.bytes[game.rules.address('draw_types') + 13 * 11] = MODEL
+  Object.assign(person, { class: 5, model: 12, draw_type: 13, height: 0, ...more })
+  const { data } = game.rules
+  const body = (tilt: number, roll: number, scale: number) => {
+    data.setInt16(AT + 0x6c, tilt, true)
+    data.setInt16(AT + 0x6e, roll, true)
+    data.setUint32(AT + 0x68, scale, true)
+  }
+  const turn = () => {
+    game.state.turn++
+    things.turn()
+  }
+  return { game, things, person, body, turn }
+}
+
+test(
+  'stones that rise and trees that grow glide, though the rules give them no velocity',
+  {
+    skip,
+  },
+  () => {
+    const { things, person, body, turn } = stone({ render_flags: 0x200, angle: 2040 })
+    body(0, 2040, 256)
+    things.mission()
+    Object.assign(person, { height: 16, angle: 8 })
+    body(-32, 4, 288)
+    turn()
+    const { height, dheight, angle, dangle, tilt, dtilt, roll, droll, scale, dscale } = things
+    assert.deepEqual([height[ID], dheight[ID]], [16, 16])
+    // The short way round
+    assert.deepEqual([angle[ID], dangle[ID]], [8, 16])
+    assert.deepEqual([tilt[ID], dtilt[ID]], [-32, -32])
+    assert.deepEqual([roll[ID], droll[ID]], [4, 12])
+    assert.deepEqual([scale[ID], dscale[ID]], [1.125, 0.125])
+    // Then it stands
+    turn()
+    assert.deepEqual(
+      [dheight, dangle, dtilt, droll, dscale].map(way => way[ID]),
+      [0, 0, 0, 0, 0]
+    )
+  }
+)
+
+test('a new spark does not come from where the last one with its number went out', { skip }, () => {
+  const { things, person, turn } = stone({ class: 7, model: 3, counter: 5 })
+  things.mission()
+  Object.assign(person, { x: 65100, counter: 6 })
+  turn()
+  assert.equal(things.dx[ID], 100)
+  Object.assign(person, { x: 65400, velocity_x: 20, counter: 0 })
+  turn()
+  assert.equal(things.dx[ID], 20)
+})
+
+test('exact pictures move only what the original moves', { skip }, () => {
+  const { game, person, body } = stone()
+  const things = new Things(game, () => true)
+  things.mission()
+  person.height = 16
+  body(32, 0, 0)
+  game.state.turn++
+  things.turn()
+  assert.deepEqual([things.height[ID], things.dheight[ID]], [16, 0])
+  assert.deepEqual([things.tilt[ID], things.dtilt[ID]], [32, 0])
 })
