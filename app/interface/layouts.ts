@@ -34,6 +34,7 @@ const ORDER = [
   'tooltip',
   'reward',
   'resultLine',
+  'demo',
   'cursor',
   'encyclopaedia',
   'statistics',

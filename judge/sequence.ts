@@ -1,4 +1,4 @@
-// Compares our panel and the end of a mission with the original in each tick, for sequence.py
+// Compares our interface with the original in each tick, for sequence.py and demo.py
 import type { Game } from '../game/game.ts'
 import { compare, type Drawn, type Pointer } from './lists.ts'
 
@@ -9,10 +9,13 @@ const SPARKLES = /"picture",130[0-3]\]/
 export class Watch {
   /** What the original has drawn in this tick. */
   wanted?: { draws: Drawn[]; pointer: Pointer }
+  private readonly ours: RegExp
   /** What is not the same. */
   found: string[] = []
 
-  constructor(game: Game) {
+  /** `ours`: the elements to compare. */
+  constructor(game: Game, ours = OURS) {
+    this.ours = ours
     // The original draws before it takes the next pictures of the people
     game.hooks.add('step_animations', { before: () => this.look(game) })
   }
@@ -20,7 +23,7 @@ export class Watch {
   private look(game: Game): void {
     const { draws, pointer } = this.wanted!
     this.found = [...compare(game, draws, pointer)]
-      .filter(({ name }) => OURS.test(name))
+      .filter(({ name }) => this.ours.test(name))
       .flatMap(({ name, found }) => found.map(line => `${name} ${line}`))
       .filter(line => !SPARKLES.test(line))
   }

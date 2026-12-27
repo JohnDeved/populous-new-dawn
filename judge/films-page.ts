@@ -1,7 +1,7 @@
 /**
  * Plays the films in Chromium and measures how far pictures and sound are apart.
  *
- *     PAGE=http://localhost:5173/ node judge/films-page.ts [blogo] [p3intro1] [outro] [pop3mask]
+ *     PAGE=http://localhost:5173/ node judge/films-page.ts [blogo] [p3intro1] [outro] [pop3mask] [trailer]
  *
  * Each picture that is painted gets its number by its colours, which judge/films.py has compared with
  * the original. Its place in the sound comes from the starts of the sounds and the browser's own time of
@@ -16,7 +16,7 @@ import { openBrowser } from '../tools/browser.ts'
 
 const PICTURES = 25
 const chosen = process.argv.slice(2)
-const names = chosen.length ? chosen : ['blogo', 'p3intro1', 'outro', 'pop3mask']
+const names = chosen.length ? chosen : ['blogo', 'p3intro1', 'outro', 'pop3mask', 'trailer']
 const { films }: PackIndex = JSON.parse(readFileSync('packs/index.json', 'utf8'))
 
 /** The same in the page: a number for all the colours of a picture. */

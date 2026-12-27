@@ -45,7 +45,9 @@ export function openSound(game: Game, files: Files, picture: Picture, cues: Soun
     mixer.resume()
     band.resume()
     const plays = game.read('interface_state') === PLAYING
-    const packs = plays ? [`sounds ${game.read('level_number')}`] : ['effects', 'space']
+    const packs = plays
+      ? [`sounds ${game.state.landscape_bank.toString(36)}`]
+      : ['effects', 'space']
     // Nobody waits for the sounds: a voice without its sample is left out
     files.load(...packs).catch((error: unknown) => game.complain(error, 'sound'))
   }

@@ -298,3 +298,8 @@ cursor-spell-panel | spell-cursor | point 50 300; frames 3 | Blast in hand over 
 cursor-build-panel | guard-cursor | point 50 300; frames 3 | Guard post in hand over the control panel
 drag-moves | order-cursor | point 300 200; frames 2; press mouse_middle; frames 2; point 330 220 | The middle button moves the view
 drag-turns | order-cursor | point 300 430; frames 2; press mouse_middle; frames 2; point 330 440 | The middle button turns the view
+demo-1 | menu | demo 1; turns 250; frames 1 | Rolling Demo, the first one
+demo-5 | menu | demo 5; turns 300; frames 1 | Rolling Demo, another land
+demo-2 | menu | demo 2; turns 320; frames 1 | Rolling Demo, a spell
+demo-6 | menu | demo 6; turns 700; frames 1 | Rolling Demo, a large battle
+demo-3 | menu | demo 3; turns 480; frames 1 | Rolling Demo, after the end of its camera file

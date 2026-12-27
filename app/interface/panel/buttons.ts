@@ -19,8 +19,6 @@ const OPEN = 2
 /** Column of `panel_table` with the length of that. */
 const STEPS = 4
 
-/** Bit of `session_flags`: the panel is gone. */
-const NO_PANEL = 4
 /** `interface_state` */
 const IN_MISSION = 2
 
@@ -28,7 +26,7 @@ export const inMission = ({ globals }: Game) => globals.interface_state === IN_M
 
 /** Visits the panels from back to front, with their addresses. */
 export function eachPanel(game: Game, visit: (panel: number, glass: boolean) => void): void {
-  if (!inMission(game) || game.globals.session_flags & NO_PANEL) return
+  if (!inMission(game) || !game.showsPanel) return
   const { data } = game.rules
   for (let i = 1; i < data.getInt16(COUNT, true); i++) {
     const panel = PANELS + PANEL_SIZE * data.getInt16(ORDER + 6 * i, true)
