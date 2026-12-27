@@ -1,6 +1,7 @@
 /** The open panels and their live buttons, as the original keeps them in its memory. */
 import type { Game } from '../../../game/game.ts'
 import type { Records } from '../../../game/names.ts'
+import { inMission, NO_PANEL } from '../../../game/situation.ts'
 import type { Box } from '../items.ts'
 
 export type Button = Records['button']
@@ -18,13 +19,6 @@ const [NUMBER, ROW, FIRST_BUTTON] = [56, 58, 60]
 const OPEN = 2
 /** Column of `panel_table` with the length of that. */
 const STEPS = 4
-
-/** Bit of `session_flags`: the panel is gone. */
-const NO_PANEL = 4
-/** `interface_state` */
-const IN_MISSION = 2
-
-export const inMission = ({ globals }: Game) => globals.interface_state === IN_MISSION
 
 /** Visits the panels from back to front, with their addresses. */
 export function eachPanel(game: Game, visit: (panel: number, glass: boolean) => void): void {

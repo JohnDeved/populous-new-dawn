@@ -1,7 +1,20 @@
 /** The pointer, and what hangs beside it: an order, a building or a spell in hand (00524cf0). */
-import { type Game, MENUS, PLAYING, STAR_MAP } from '../../../game/game.ts'
+import type { Game } from '../../../game/game.ts'
 import type { Records } from '../../../game/names.ts'
-import { MENU_OPEN } from '../../../game/input.ts'
+import {
+  BUILDING_IN_HAND,
+  CLOSING_IN,
+  GLOBE,
+  isBookOpen,
+  LOCKED,
+  MENU_OPEN,
+  MENUS,
+  PLAYING,
+  SELECTED,
+  SPELL_IN_HAND,
+  STAR_MAP,
+  STAR_MAP_MENU,
+} from '../../../game/situation.ts'
 import type { Layout } from '../../parts.ts'
 import { NUMBERS, SMALL, widthOf } from '../fonts.ts'
 import { type Item, sprite, text } from '../items.ts'
@@ -14,8 +27,8 @@ const MIDDLE = [28, 29]
 /** The sign that something is not possible, a picture of HFX. */
 const NO = 589
 
-/** `pointer_tool` */
-const [BUILD, BOX, ORDER, SPELL, PLAN_ORDER] = [7, 9, 0xc, 0xd, 0x10]
+/** `pointer_tool`: drags a box, and goes on to plan an order. */
+const [BOX, PLAN_ORDER] = [9, 0x10]
 /** Orders. For the last two the sign also shows while the pointer is on the control panel. */
 const [WALK, GATHER, BOARD] = [3, 7, 0x16]
 const [DISGUISE, DISMANTLE] = [0x10, 0x22]
@@ -23,12 +36,8 @@ const [DISGUISE, DISMANTLE] = [0x10, 0x22]
 const [VEHICLE, SCENERY] = [4, 5]
 const [PILE, BOAT] = [0xb, 1]
 
-/** `star_map_flags`: the view flies to a planet, and the menu is open. */
-const [CLOSING_IN, STAR_MAP_MENU] = [4, 0x100]
-/** `draw_mode` of the world view. */
-const GLOBE = 2
-/** Bits of `level_flags_1`: the input is locked, and there is no pointer. */
-const [LOCKED, NO_POINTER] = [0x10080000, 0x80000]
+/** Bit of `level_flags_1` */
+const NO_POINTER = 0x80000
 /** Bit of `game_flags`: the player shapes land. */
 const SHAPING = 0x20
 /** Bit of `held_input_flags`. */
@@ -37,8 +46,6 @@ const SHAPES = 0x800
 const NO_PLACE = 0x200000
 /** Answers of `spell_ready_state` and `spell_target_allowed`. */
 const [READY, TOO_FAR] = [3, -2]
-/** Windows: encyclopaedia, and statistics. */
-const WINDOWS = [2, 4]
 
 /** The order that a click would give now, 0 for none. */
 const orderOf = ({ globals, rules }: Game) =>
@@ -72,12 +79,10 @@ function toBoat(game: Game): boolean {
   return false
 }
 
-const isOpen = ({ rules }: Game) => WINDOWS.some(window => rules.call('window_is_open', window))
-
 /** Is anything beside the pointer now? */
 function isShown(game: Game): boolean {
   const { interface_state: state, level_flags_1: flags, draw_mode: mode } = game.globals
-  return state === PLAYING && mode !== GLOBE && !(flags & MENU_OPEN) && !isOpen(game)
+  return state === PLAYING && mode !== GLOBE && !(flags & MENU_OPEN) && !isBookOpen(game)
 }
 
 const beside = (picture: number, x: number, y: number, file = POINTERS): Item =>
@@ -92,17 +97,17 @@ export const cursor: Layout = game => {
   const { pointer_tool: tool } = globals
   const onGround = rules.bytes[rules.address('ground_cell') + 2]! & 1
   const shapes = state.game_flags & SHAPING && globals.held_input_flags & SHAPES
-  if (shapes && onGround && (tool === 0 || tool === SPELL))
+  if (shapes && onGround && (tool === 0 || tool === SPELL_IN_HAND))
     return rules.call('cursor_in_shaping_range') & 255 ? [] : [no(0, 0)]
-  if (globals.level_flags_1 & LOCKED) return []
+  if (globals.level_flags_1 & (LOCKED | NO_POINTER)) return []
   switch (tool) {
-    case BUILD:
+    case BUILDING_IN_HAND:
       return building(game)
-    case SPELL:
+    case SPELL_IN_HAND:
       return shapes ? [] : spell(game)
     case BOX:
       return number(game).items
-    case ORDER:
+    case SELECTED:
     case PLAN_ORDER:
       return order(game)
   }
@@ -184,8 +189,8 @@ export function stepCursor(game: Game): void {
   const now = globals.frame_counter
   globals.order_picture_frame = Math.min(globals.order_picture_frame, now)
   const wanted = orderOf(game)
-  if (globals.level_flags_1 & LOCKED || !wanted) return
-  if (globals.pointer_tool !== ORDER && globals.pointer_tool !== PLAN_ORDER) return
+  if (globals.level_flags_1 & (LOCKED | NO_POINTER) || !wanted) return
+  if (globals.pointer_tool !== SELECTED && globals.pointer_tool !== PLAN_ORDER) return
   const { count, to_and_fro: returns } = picturesOf(game, wanted)
   if (globals.order_picture_step >= count) {
     globals.order_picture_step = 0

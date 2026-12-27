@@ -1,5 +1,5 @@
 import type { Game } from '../../game/game.ts'
-import { STAR_MAP } from '../../game/game.ts'
+import { STAR_MAP } from '../../game/situation.ts'
 import type { Part, Saves } from '../parts.ts'
 
 const EVERY = 3 * 60_000

@@ -4,6 +4,7 @@
  * pointer, bring it into the order of painting, and go through it in the same way.
  */
 import type { Pointed } from '../../game/game.ts'
+import { GLOBE } from '../../game/situation.ts'
 import type { Moment } from '../parts.ts'
 import { offsets } from './banks.ts'
 import { Facet, HALVES, side } from './facet.ts'
@@ -13,8 +14,6 @@ import { Points, STRIDE, Triangles } from './records.ts'
 import type { Stage } from './stage.ts'
 import { bucketOf, cellOf, EYE, REACH } from './view.ts'
 
-/** `draw_mode` in the world view. */
-const GLOBE = 2
 /** The disc of the world view: 40 % of the original's 480 rows, and cells from its middle to its edge. */
 const [RADIUS, EDGE] = [192, 40]
 /** `object.render_flags`: the pointer can be on it. */

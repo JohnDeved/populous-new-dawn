@@ -3,7 +3,7 @@
  * `save_game` and `load_game`, whoever calls them: a row of a menu, the message box, F8 and F9.
  * Their files are here in memory, and for good in the browser. game/save.ts says what is in a save.
  */
-import { type Game, STAR_MAP } from '../../game/game.ts'
+import type { Game } from '../../game/game.ts'
 import { writeImage } from '../../game/image.ts'
 import {
   canSave,
@@ -21,6 +21,7 @@ import {
   TUTORIAL,
   wonMissions,
 } from '../../game/save.ts'
+import { LOST, STAR_MAP, WON } from '../../game/situation.ts'
 import type { Files, Save, Saves } from '../parts.ts'
 import type { Store } from './store.ts'
 
@@ -43,7 +44,7 @@ const [NO_NAME, QUICK_NAME, AUTOMATIC_NAME] = [284, 1183, 264]
 /** Ticks that a note stays at the edge of the screen. */
 const NOTE = 16
 /** Bits of `session_flags`: won, lost. The rules forget them when they load. */
-const OUTCOME = 0x6000000
+const OUTCOME = WON | LOST
 /** First byte of a save that is not packed. */
 const OPEN = 0x7b
 

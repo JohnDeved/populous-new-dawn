@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Game, Pointed } from '../../game/game.ts'
-import { MENU_OPEN } from '../../game/input.ts'
+import { LOCKED, MENU_OPEN } from '../../game/situation.ts'
 import type { Interface, Moment, Picture } from '../parts.ts'
 import type { CameraMan } from './camera.ts'
 import { createControls } from './controls.ts'
@@ -11,7 +11,7 @@ import { Field, pretendPage } from './pretend.ts'
 const [START, END, INSPECTED, NEARER, HIGHER, HOME] = [0x99, 0x9a, 0x73, 0x2a, 0x2b, 0x96]
 const [LEFT, MIDDLE, RIGHT] = [0, 1, 2]
 const [UP, FORWARD, HELD] = [0xc8, 1, 1000]
-const [LOCKED, OFF_MAP] = [0x10000000, 300]
+const OFF_MAP = 300
 
 /** As they stand in the original's table. */
 const LETTERS = 'p-+ynmbdsg123456hlZXCV '
@@ -79,6 +79,8 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
     { pick: (x: number) => ({ person: x }) } as unknown as Picture,
     {
       at: (x: number) => (x < 100 ? 'panel' : undefined),
+      inPanel: () => undefined,
+      under: () => ({}),
       wheel: (by: number) => book.open && heard.push(`scroll ${by}`) > 0,
     } as unknown as Interface,
     {

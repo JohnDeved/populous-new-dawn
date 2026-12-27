@@ -3,31 +3,47 @@
  * and count in the original's 640 x 480 picture.
  */
 import type { Game } from '../../../game/game.ts'
+import type { GlobalName } from '../../../game/names.ts'
+import { PAUSED } from '../../../game/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
+import { HEIGHT, PANEL, WIDTH } from '../../screen.ts'
 import { landEnd } from '../horizon.ts'
-import { GLASS, HFX, sprite, type SpriteItem } from '../items.ts'
+import { between, GLASS, HFX, sprite, type SpriteItem } from '../items.ts'
 import { coveredPart, pictureOf } from '../pictures.ts'
 import { modelOf } from './model.ts'
 import { rowOf } from './parts.ts'
+import { movedBy } from './place.ts'
 
-/** The original's picture, and the control panel at its left. */
-const [WIDTH, HEIGHT, PANEL] = [640, 480, 100]
 /** From the panel to the middle of the world. */
 const TO_MIDDLE = (WIDTH - PANEL) / 2
 
-/** How far a place moves on a larger screen. Buttons stay, the middle goes to the middle. */
-export function shift(screen: Screen, x: number) {
+/** Rows of the panel with the bar of the mana, and with the buttons that other rewards fly to. */
+const [MANA, BUTTONS] = [195, 300]
+
+/**
+ * How far a place moves on another screen: the middle goes to the middle of the world, the panel
+ * where it stands. `row` is where on the panel the flight ends.
+ */
+export function shift(screen: Screen, x: number, row = BUTTONS) {
   const part = Math.max(0, (x - PANEL) / TO_MIDDLE)
+  const end = movedBy(screen, row)
+  const middle = middleOf(screen)
   return {
-    x: Math.round(((screen.width - WIDTH) / 2) * part),
-    y: Math.round(((screen.height - HEIGHT) / 2) * Math.min(1, part)),
+    x: Math.round(between(end.x, middle.x, part)),
+    y: Math.round(between(end.y, middle.y, Math.min(1, part))),
   }
 }
+const middleOf = ({ width, height, panel }: Screen) => ({
+  x: (width - WIDTH + panel - PANEL) / 2,
+  y: (height - HEIGHT) / 2,
+})
 
 /** The place in the original's picture for one on this screen. */
 export function inOriginal(screen: Screen, x: number, y: number) {
-  const wide = (screen.width - PANEL) / (WIDTH - PANEL)
-  const place = x > PANEL ? PANEL + (x - PANEL) / wide : x
+  const { x: end } = movedBy(screen, BUTTONS)
+  const wide = 1 + (middleOf(screen).x - end) / TO_MIDDLE
+  const from = x - end - PANEL
+  const place = PANEL + (from > 0 ? from / wide : from)
   return { x: Math.round(place), y: Math.round(y - shift(screen, place).y) }
 }
 
@@ -60,11 +76,13 @@ function spark(game: Game, picture: number, x: number, y: number, row: number): 
 }
 
 /** The pulse on the button where something arrives. */
-export const arrival: Layout = game => {
+export const arrival: Layout = (game, screen) => {
   const at = game.view('arrival_picture', game.rules.address('arrival_picture'))
   // What was on the screen, see `SHOWN` in flights.h
   const [picture, x, y] = [4, 6, 8].map(more => game.rules.data.getInt16(at.address + more, true))
-  return picture ? [spark(game, picture, x!, y!, at.tint)] : []
+  if (!picture) return []
+  const by = movedBy(screen, y!)
+  return [spark(game, picture, x! + by.x, y! + by.y, at.tint)]
 }
 
 /** First picture of the trails. They fade in four steps. */
@@ -79,9 +97,16 @@ const [BUILDING, ICON] = [201, 202]
 const flying = ({ step, frames }: { step: number; frames: number }, thing: number) =>
   step < 2 && frames < 2 ? -thing : thing
 
+const isFlying = (game: Game, name: 'spell_flight' | 'building_flight', at: GlobalName) =>
+  game.view(name, game.rules.address(at)).active !== 0
+
 /** Mana, and what sparkles around other rewards. */
 const sparkles: Layout = (game, screen) => {
   const { data } = game.rules
+  const others =
+    isFlying(game, 'spell_flight', 'spell_reward_flight') ||
+    isFlying(game, 'building_flight', 'building_reward_flight')
+  const row = others ? BUTTONS : MANA
   const flight = game.view('mana_flight', game.rules.address('reward_sparkles'))
   const items: SpriteItem[] = []
   if (!flight.active) return items
@@ -96,7 +121,7 @@ const sparkles: Layout = (game, screen) => {
     for (let k = 0; k < trail.count; k++) {
       const at = trail.points + POINT_SIZE * k
       const [x, y] = [data.getInt16(at, true), data.getInt16(at + 2, true)]
-      const more = shift(screen, x)
+      const more = shift(screen, x, row)
       items.push({ ...picture, x: x - right + more.x, y: y - down + more.y })
     }
   }
@@ -107,7 +132,7 @@ const sparkles: Layout = (game, screen) => {
     // The original counts on after it has drawn
     const picture = one.picture + ((one.frame || one.frames) - 1)
     const [x, y] = [data.getInt16(one.place, true), data.getInt16(one.place + 2, true)]
-    const more = shift(screen, x)
+    const more = shift(screen, x, row)
     items.push({
       ...spark(game, picture, x + more.x, y + more.y, one.colour),
       flies: flying(flight, i + 1),
@@ -146,8 +171,6 @@ const spellReward: Layout = (game, screen) => {
 const [TURNS, ARRIVES] = [5, 6]
 /** It is still whole in the first pictures of the second. */
 const STILL_WHOLE = 12
-/** Bit of `session_flags` */
-const PAUSED = 2
 
 /** The building breaks into its faces, joins, and leaves in pieces. */
 const buildingReward: Layout = (game, screen) => {
@@ -159,9 +182,10 @@ const buildingReward: Layout = (game, screen) => {
     !(game.globals.session_flags & PAUSED) &&
     (kind === TURNS || (kind === ARRIVES && flight.frames <= STILL_WHOLE))
   const more = shift(screen, flight.now_x)
+  const end = movedBy(screen, BUTTONS)
   const target = {
-    x: data.getInt16(flight.target, true),
-    y: data.getInt16(flight.target + 2, true),
+    x: data.getInt16(flight.target, true) + end.x,
+    y: data.getInt16(flight.target + 2, true) + end.y,
   }
   const model = modelOf(game, flight, whole, flight.now_x + more.x, flight.now_y + more.y, target)
   return [{ ...model, flies: flying(flight, BUILDING) }]

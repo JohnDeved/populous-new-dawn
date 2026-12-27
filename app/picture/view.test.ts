@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Moment } from '../parts.ts'
+import { screenOf } from '../screen.ts'
 import { bucketOf, View } from './view.ts'
 
 const moment: Moment = {
@@ -20,7 +21,7 @@ const moment: Moment = {
     preset: 0,
     globe: 0,
   },
-  screen: { width: 540, height: 480, scale: 1, ratio: 1, panel: 0 },
+  screen: { ...screenOf({ width: 640, height: 480, ratio: 1 }, { panel: 0 }), width: 540 },
 }
 
 /** What project_point (0046dbe0) of the original gives, see original/docs/drawing.md, chapter 2. */

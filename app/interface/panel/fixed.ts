@@ -343,10 +343,11 @@ export const fixedParts: Record<string, Part> = {
 }
 
 const BACKGROUND = 712
+export const background = (box: Box): Item => tiles(BACKGROUND, box)
 
 /** Background of the lower part, glass while it opens. */
 export function lowerPanel(game: Game, box: Box, glass: boolean): Item[] {
-  const items = [tiles(BACKGROUND, box), frame(frameRow(game, LOWER_PANEL), box)]
+  const items = [background(box), frame(frameRow(game, LOWER_PANEL), box)]
   return glass ? items.map(item => ({ ...item, opacity: GLASS })) : items
 }
 

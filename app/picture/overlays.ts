@@ -3,6 +3,7 @@
  * person. All are entries of the sorted list.
  */
 import type { Game } from '../../game/game.ts'
+import { SELECTED, SPELL_IN_HAND } from '../../game/situation.ts'
 import type { Moment, Part } from '../parts.ts'
 import { type Banks, offsets } from './banks.ts'
 import { Box, FULL, LAST_CELL } from './box.ts'
@@ -16,8 +17,6 @@ import { bucketOf, cellOf, NEAR, REACH, STEP, type View } from './view.ts'
 
 /** `draw_mode` on the ground. */
 const NEAR_GROUND = 0
-/** `pointer_tool` */
-const [PEOPLE, SPELL] = [12, 13]
 /**
  * Bits of a cell: marked for the building in hand, not allowed there, its entrance. And the plan
  * of a building, which only its owner sees.
@@ -296,7 +295,7 @@ export class Marks {
       if (rules.call('person_in_completed_tower', address)) return
     } else if (tribe === -1) {
       if (group !== SCENERY || model !== WOOD) return
-    } else if (globals.pointer_tool !== PEOPLE && globals.pointer_tool !== SPELL) return
+    } else if (globals.pointer_tool !== SELECTED && globals.pointer_tool !== SPELL_IN_HAND) return
 
     // It stands where the rules have him, not on his way there
     const height = data.getInt16(address + at.height, true)

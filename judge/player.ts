@@ -4,6 +4,7 @@
  */
 import type { Game } from '../game/game.ts'
 import type { Records } from '../game/names.ts'
+import { BOX_OPEN, isBookOpen, MENU_OPEN, PAUSED } from '../game/situation.ts'
 
 type Thing = Records['object']
 
@@ -35,9 +36,6 @@ const TABS = [38, 39, 40]
  */
 const KEYS = [13, 13, 12, 12, 28, 0xc7, 2, 3, 4, 0x1f, 0x3b, 0x19, 1, 0x30, 0x22]
 const [ESCAPE, PAUSE] = [1, 0x19]
-/** `level_flags_1`, `session_flags`, `message_box_state` */
-const [MENU_OPEN, PAUSED, BOX_OPEN] = [0x80000000, 2, 2]
-const ENCYCLOPAEDIA = 2
 /** People of each tribe in a battle, and `object.model` of who fights. */
 const EACH = 100
 const FIGHTERS = [3, 3, 6, 4]
@@ -102,7 +100,7 @@ export function createPlayer(game: Game, seed: number): () => void {
     // It rarely stays long where the game stands still
     if (random(3)) {
       if (globals.level_flags_1 & MENU_OPEN) return tap(ESCAPE)
-      if (game.rules.call('window_is_open', ENCYCLOPAEDIA)) return tap(ESCAPE)
+      if (isBookOpen(game)) return tap(ESCAPE)
       if (globals.session_flags & PAUSED) return tap(PAUSE)
     }
     const what = random(12)

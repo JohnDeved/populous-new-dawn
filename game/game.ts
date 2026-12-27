@@ -5,11 +5,21 @@
 import { boot } from './boot.ts'
 import { type EventName, Events, ignored, type Listener, shown } from './events.ts'
 import { Hooks, type RuleHook } from './hooks.ts'
-import { Input, MENU_OPEN, NO_PANEL, type Pointed } from './input.ts'
+import { Input, type Pointed } from './input.ts'
 import { library, type ReadFile, type WriteFile } from './library.ts'
 import type { FunctionName, GlobalName, Globals, RecordName, Records } from './names.ts'
 import { type Answer, type Description, Rules } from './rules.ts'
 import { type Views, views } from './views.ts'
+import {
+  BOX_CLOSES,
+  BOX_OPENS,
+  GLOBE,
+  isBookOpen,
+  MENU_OPEN,
+  NO_PANEL,
+  PLAYING,
+  showsBox,
+} from './situation.ts'
 
 export interface Program {
   /** rules.wasm */
@@ -56,8 +66,6 @@ const CAMERA = [
 
 /** Bit of `session_flags`: scripts and computer players rest. */
 const NO_SCRIPTS = 0x800000
-/** `message_box_state`. No turn runs while a box opens or is open. */
-const [BOX_OPEN, BOX_OPENS, BOX_CLOSES] = [2, 3, 4]
 /** `landscape_mode` with its own texture for each cell, the normal one. */
 const TILED_LAND = 3
 /** Bit of `load_level_flags`: the ground shakes in this tick. */
@@ -75,18 +83,12 @@ const NO_CAMPAIGN = 1
 const NEW_VIEW = 12
 /** Number of the text "Generating Level". */
 const GENERATING = 239
-/** `interface_state`: a mission, and the menus before one. */
-export const [PLAYING, MENUS, STAR_MAP, CREDITS] = [2, 7, 10, 12]
 /** `interface_state_3`: a screen is to be set up, runs, or is to be left. */
 const [SET_UP, RUNNING, LEFT] = [1, 3, 5]
 /** What takes a step of the other screens, by `interface_state`: menus, star map, credits. */
 const SCREENS: Record<number, string> = { 7: 'draw_fe', 10: 'draw_star_map', 12: 'draw_credits' }
 /** After so many errors a whole mod is switched off. */
 const TOO_MANY_ERRORS = 3
-/** `draw_mode`: the world view. */
-const GLOBE = 2
-/** `window_is_open`: the encyclopaedia. */
-const ENCYCLOPAEDIA = 2
 
 export class Game {
   readonly rules: Rules
@@ -385,7 +387,7 @@ export class Game {
     this.rules.call('step_reward_flights', 1)
     if (!(this.globals.session_flags & NO_PANEL)) this.run('draw_hud')
     this.rules.call('step_reward_flights', 0)
-    if (this.rules.call('window_is_open', ENCYCLOPAEDIA)) this.run('draw_encyclopaedia')
+    if (isBookOpen(this)) this.run('draw_encyclopaedia')
     this.run('draw_status_text')
   }
 
@@ -543,7 +545,7 @@ export class Game {
     this.run('process_tribes_cmd', 'take_interface_order')
     this.run('queue_order_packet', 'clear_staged_packets')
     for (let steps = this.read('extra_turns') + 1; steps > 0; steps--) {
-      if ([BOX_OPEN, BOX_OPENS].includes(this.read('message_box_state'))) {
+      if (showsBox(this)) {
         this.run('pause_for_message_box')
         continue
       }

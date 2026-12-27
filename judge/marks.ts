@@ -23,6 +23,7 @@ import { LAST, RED, TILE_KIND } from '../app/picture/sorted.ts'
 import { Sprites } from '../app/picture/sprites.ts'
 import { FIRST_BUCKET, paintOf } from '../app/picture/view.ts'
 import { files, scenes } from './scene.ts'
+import { GLOBE } from '../game/situation.ts'
 
 /** Tile, bucket, red or not, and x, y, u, v of three corners. */
 type Triangle = number[]
@@ -43,8 +44,6 @@ const OUT = [
   [8, 0],
 ] as const
 const CORNER = 31
-/** `draw_mode` in the world view. Nothing is marked there. */
-const GLOBE = 2
 /** What a bucket is in the order of painting. */
 const BUCKET = paintOf(FIRST_BUCKET + 1, 0, 0)
 

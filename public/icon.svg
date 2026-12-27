@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <radialGradient id="light" cx="0.36" cy="0.32" r="0.75">
+    <stop offset="0" stop-color="#fff" stop-opacity="0.35" />
+    <stop offset="0.45" stop-color="#fff" stop-opacity="0" />
+    <stop offset="1" stop-color="#000" stop-opacity="0.75" />
+  </radialGradient>
+  <clipPath id="disc"><circle cx="256" cy="256" r="176" /></clipPath>
+  <rect width="512" height="512" fill="#1c1208" />
+  <circle cx="256" cy="256" r="190" fill="#d9982c" />
+  <g clip-path="url(#disc)">
+    <rect width="512" height="512" fill="#1f5f86" />
+    <path d="M70 170 160 96l96 22 40 60-62 52-20 78-74 30-60-58z" fill="#5d8a34" />
+    <path d="m310 236 86-44 70 60-30 116-92 50-54-76z" fill="#7a9a3c" />
+    <path d="m170 392 70-20 44 40-50 40z" fill="#5d8a34" />
+  </g>
+  <circle cx="256" cy="256" r="176" fill="url(#light)" />
+</svg>

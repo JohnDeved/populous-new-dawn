@@ -1,5 +1,5 @@
-import { MENUS, PLAYING } from '../../game/game.ts'
 import { Places } from '../../game/places.ts'
+import { CREDITS, MENUS, PLAYING, STAR_MAP } from '../../game/situation.ts'
 import type { Layout } from '../parts.ts'
 import { encyclopaedia } from './encyclopaedia/encyclopaedia.ts'
 import { gameMenu } from './game-menu/game-menu.ts'
@@ -8,6 +8,7 @@ import { messages } from './messages/messages.ts'
 import { panel } from './panel/panel.ts'
 import { result } from './result/result.ts'
 import { starMap } from './star-map/star-map.ts'
+import { touch } from './touch/touch.ts'
 import { world } from './world/world.ts'
 
 /**
@@ -16,7 +17,17 @@ import { world } from './world/world.ts'
  */
 export function allLayouts(complain?: (error: unknown, name: string) => void): Places<Layout> {
   const layouts = new Places<Layout>(complain)
-  for (const group of [panel, messages, world, menus, gameMenu, starMap, result, encyclopaedia])
+  for (const group of [
+    panel,
+    messages,
+    world,
+    menus,
+    gameMenu,
+    starMap,
+    result,
+    encyclopaedia,
+    touch,
+  ])
     group(layouts)
   return layouts
 }
@@ -60,7 +71,7 @@ export function fromBackToFront(names: readonly string[]): string[] {
 }
 
 /** Groups of the screens without a world, by `interface_state`. The other groups are for missions. */
-const SCREEN_OF: Record<string, number> = { menu: MENUS, starMap: 10, credits: 12 }
+const SCREEN_OF: Record<string, number> = { menu: MENUS, starMap: STAR_MAP, credits: CREDITS }
 /** While files are on their way only this group is asked, and the memory may be empty. */
 const LOADING = 'loading'
 

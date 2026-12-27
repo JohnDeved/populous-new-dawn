@@ -1,5 +1,13 @@
 /** Where models stand and how they look now, for the shaders and for the processor. */
 import type { Game } from '../../game/game.ts'
+import {
+  isBookOpen,
+  LOCKED,
+  SELECTED,
+  showsBox,
+  SPELL_IN_HAND,
+  STATISTICS_OPEN,
+} from '../../game/situation.ts'
 import type { Screen } from '../parts.ts'
 import {
   type Banks,
@@ -256,7 +264,7 @@ export class Records {
     const [tribe, group] = [data.getInt8(address + at.tribe), bytes[address + at.class]!]
     const own = tribe === globals.player_tribe
     const angel = group === 6 && bytes[address + at.model] === 8
-    const busy = globals.pointer_tool === 12 || globals.pointer_tool === 13
+    const busy = globals.pointer_tool === SELECTED || globals.pointer_tool === SPELL_IN_HAND
     const attacked = group === BUILDING && !own && bytes[address + DISGUISE]! & 0x10
     if (angel && own) return -1
     if (!(busy || own || group === VEHICLE || tribe === -1 || angel || attacked)) return -1
@@ -266,15 +274,15 @@ export class Records {
 
 /** `object.class` */
 const [BUILDING, VEHICLE] = [2, 4]
-/** `level_flags_1`: a script has the camera, and models under the pointer do not light up. */
-const [SCRIPT, NO_LIGHT] = [0x10000020, 0x40000000]
+/** Bit of `level_flags_1`: models under the pointer do not light up. */
+const NO_LIGHT = 0x40000000
 
 /** Does the pointer mean something in the world now (0046e030)? */
-export function isPointing({ globals, rules, state }: Game): boolean {
-  const box = globals.message_box_state
-  if (box === 2 || box === 3 || globals.info_panel_pointed) return false
-  if (globals.level_flags_1 & SCRIPT || state.game_flags & 0x20) return false
-  return !rules.call('window_is_open', 2)
+export function isPointing(game: Game): boolean {
+  const { globals, state } = game
+  if (showsBox(game) || globals.info_panel_pointed) return false
+  if (globals.level_flags_1 & (LOCKED | STATISTICS_OPEN) || state.game_flags & 0x20) return false
+  return !isBookOpen(game)
 }
 
 /** Places of the points of models for the processor, as the vertex shader has them. */
