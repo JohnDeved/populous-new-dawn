@@ -60,6 +60,8 @@ const EVEN = Array.from({ length: 12 }, (_, i) => {
 })
 /** What shines by itself is so much brighter where it is soft, or its light would be lost in its disc. */
 const LAMPS = 2.5
+/** What stands close before the camera never has a larger disc than this part of the largest. */
+const MOST_NEAR = 0.35
 /** Passes of the soft distance. */
 const SOFT = 3
 
@@ -225,7 +227,7 @@ export class Film {
     const { x: before, y: from } = this.sharp
     const all = from.sub(before).max(0.001)
     const near = from.sub(distance).div(distance.max(0.001)).mul(before).div(all)
-    return near.clamp(0, 1).mul(distance.greaterThan(0.001).select(1, 0))
+    return near.clamp(0, MOST_NEAR).mul(distance.greaterThan(0.001).select(1, 0))
   }
 
   /**
