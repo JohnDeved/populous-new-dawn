@@ -723,13 +723,14 @@ export class Water {
     fold.assign(side(11, 11).sub(side(-12, 12)).mul(comes).mul(wet).mul(near.mul(0.8).oneMinus()))
     // Near the beach it rises: a dark hollow, the bright crest, and at last it breaks
     const passed = behind.add(0.5).clamp(0, 1).toVar()
-    const crest = passed.mul(near.mul(3).add(2.5).sub(behind).clamp(0, 1))
+    const crest = passed.mul(near.mul(2).add(4).sub(behind).clamp(0, 1))
     const hollow = passed.oneMinus().mul(smoothstep(-5, -1, behind))
-    const steep = crest.mul(0.55).sub(hollow.mul(0.22)).mul(near)
+    const steep = crest.mul(0.42).sub(hollow.mul(0.22)).mul(near)
     all.mulAssign(steep.mul(comes).mul(wet).add(fold.mul(0.36)).add(1))
     const breaks = smoothstep(0.5, 0.82, from.div(APART).oneMinus()).mul(comes).toVar()
-    // Where a wave is weak it has more holes
-    const gaps = smoothstep(0.05, 0.4, breaks).oneMinus().add(0.12)
+    // Where a wave is weak it has more holes, and at its ends it is only flecks
+    const weak = smoothstep(0.05, 0.5, breaks).oneMinus()
+    const gaps = weak.mul(second.z.mul(0.7).add(0.65)).add(0.12)
     const trail = lace.sub(behind.div(breaks.mul(27).add(4))).sub(gaps)
     const breaking = passed.mul(trail.mul(8).add(0.5).clamp(0, 1))
     foam.assign(foam.max(breaking.mul(wet).mul(0.9)))

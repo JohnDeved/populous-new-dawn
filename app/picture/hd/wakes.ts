@@ -116,7 +116,8 @@ export class Wakes {
     const ahead = varying(wake.zw)
     const own = varying(kind)
     const camera = view.camera.div(2 * CELL)
-    const alpha = Fn(() => {
+    /** How much foam is there, and how it leans to the right and down. */
+    const seen = Fn(() => {
       const cells = place.xy.div(place.z).div(CELL).add(camera)
       const at = floor(cells.mul(CELL / TEXEL))
         .add(0.5)
@@ -134,10 +135,20 @@ export class Wakes {
       const wakes = net.sub(arms.min(stirred)).sub(own.z.oneMinus().mul(0.5))
       const ring = from.length().sub(own.y.mul(11).add(3)).abs().mul(0.4)
       const rings = net.add(0.35).sub(ring).sub(own.y.mul(0.9))
-      return own.y.lessThan(0).select(wakes, rings).mul(8).add(0.5).clamp(0, 1).mul(shore)
+      // Arms and rings are low walls of water: one side of each looks to the sun
+      const right = from.x.mul(forward.y).sub(from.y.mul(forward.x)).sign()
+      const armSide = aside.sub(behind.mul(0.2)).sub(4).div(3).clamp(-1, 1).mul(right)
+      const ringSide = from.length().sub(own.y.mul(11).add(3)).div(2).clamp(-1, 1)
+      const leans = own.y
+        .lessThan(0)
+        .select(vec2(forward.y, forward.x.negate()).mul(armSide), from.normalize().mul(ringSide))
+      const alpha = own.y.lessThan(0).select(wakes, rings).mul(8).add(0.5).clamp(0, 1).mul(shore)
+      return vec3(alpha, leans)
     })().toVar()
+    const alpha = seen.x
+    const up = vec3(seen.y.mul(0.6), 1, seen.z.mul(0.6)).normalize()
     const light = air.light
-      .mul(air.toSun.y)
+      .mul(dot(up, air.toSun).max(0))
       .add(mix(air.below, air.above, 1))
       .mul(0.86)
     const distance = max(place.z, 0.0001).reciprocal()
