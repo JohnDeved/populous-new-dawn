@@ -55,6 +55,7 @@ const CORNERS = [
 export class Flock {
   private readonly renderer: WebGPURenderer
   private readonly view: View
+  private readonly sight: Sight
   private readonly own: Care & { by: number }
   private readonly target: RenderTarget
   private readonly quad: QuadMesh
@@ -72,6 +73,7 @@ export class Flock {
   ) {
     this.renderer = renderer
     this.view = view
+    this.sight = sight
     const own = (this.own = LEVELS[level])
     this.target = new RenderTarget(1, 1, {
       count: 2,
@@ -113,6 +115,7 @@ export class Flock {
   }
 
   draw(camera: OrthographicCamera): void {
+    this.sight.look()
     this.renderer.setRenderTarget(this.target)
     this.renderer.render(this.quad, camera)
   }
@@ -154,6 +157,8 @@ export class Flock {
  * sky it is a mixture of both, and the sky counts there as 1 far and -1 bright. See `isSky`.
  */
 function parts(second: Node<'vec2'>): { distance: Node<'float'>; sky: Node<'float'> } {
-  const sky = select(second.y.greaterThan(-1.5), second.y.negate().clamp(0, 1), 0).toVar()
+  const part = select(second.y.greaterThan(-1.5), second.y.negate().clamp(0, 1), 0)
+  // Nothing is drawn under the control panel. Clouds go on there, or they would end before its edge
+  const sky = select(second.x.lessThan(0.001), 1, part).toVar()
   return { sky, distance: second.x.sub(sky).div(sky.oneMinus().max(0.02)).mul(EYE).toVar() }
 }

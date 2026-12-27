@@ -7,7 +7,7 @@ import { Painter } from '../bake.ts'
 import type { Colours } from '../colours.ts'
 import type { Ground } from '../ground.ts'
 import { EYE, View } from '../view.ts'
-import { Clouds, LIFT, LOW, paintHeaps, RISES, SPAN } from './clouds.ts'
+import { Clouds, liftOf, LOW, paintHeaps, SPAN } from './clouds.ts'
 import { LAMP, shineOf } from './effects.ts'
 import { CHANCE, paintDetails, PICTURES, SIDE } from './details.ts'
 import { madeOf, paintRelief } from './ground.ts'
@@ -237,37 +237,53 @@ test('the clouds go on where the map comes around', () => {
   assert.deepEqual([(x + SPAN) % SPAN, (z + SPAN) % SPAN], [28, SPAN - 78])
 })
 
-test('no cloud lies between the camera and the land in the normal view and in closer ones', () => {
+test('no cloud lies between the camera and the land, up to the edges of a very wide window', () => {
   for (const camera of [VIEWS[0]!, VIEWS[2]!]) {
-    const { view, region } = lookFrom(camera, 1100)
-    const { zoom, middle } = view
-    let seen = 0
-    for (let across = -60; across <= 60; across++) {
-      for (let down = -60; down <= 60; down++) {
-        const place = [9000 + across * 512, 60000 + down * 512] as const
-        if (!view.locate(...place, 0)) continue
-        const far = view.found.depth + EYE
-        const part = Math.min(Math.max((far - RISES[0]) / (RISES[1] - RISES[0]), 0), 1)
-        if (!view.locate(...place, LOW + LIFT * (1 - part * part * (3 - 2 * part)))) continue
-        const { x, y } = view.found
-        if (x < 0 || x > 1100 || y < 0 || far > 1.6 * region.horizon) continue
-        seen++
-        const side = (x / 550 - 1 - middle.value.x) / zoom.value.x
-        const edge = region.rise - region.fall * Math.sqrt(1 + side * side)
-        const row = (1 - (middle.value.y + edge * zoom.value.y)) * 240
-        // Farther than the horizon the land hides them
-        assert.ok(y < row || far > region.horizon, `${across}, ${down}: ${y} > ${row}`)
+    for (const angle of [0, 300, 900, 1500]) {
+      const { view, region } = lookFrom(camera, 1140, angle)
+      const { zoom, middle, up, ahead, curvature } = view
+      const over = curvature.value * EYE * EYE
+      const eye = [up, ahead].map(({ value }, i) =>
+        [value.x, value.z].map(one => one * (i ? -EYE : over))
+      )
+      let seen = 0
+      for (let across = -64; across <= 64; across++) {
+        for (let down = -64; down <= 64; down++) {
+          const far = Math.hypot(
+            across * 256 - eye[0]![0]! - eye[1]![0]!,
+            down * 256 - eye[0]![1]! - eye[1]![1]!
+          )
+          if (!view.locate(9000 + across * 512, 60000 + down * 512, LOW + liftOf(far))) continue
+          const { x, y } = view.found
+          if (x < 0 || x > 1140 || y < 0) continue
+          const side = (x / 570 - 1 - middle.value.x) / zoom.value.x
+          const real = (view.found.depth + EYE) * Math.hypot(1, side)
+          seen++
+          const edge = region.rise - region.fall * Math.hypot(1, side)
+          const row = (1 - (middle.value.y + edge * zoom.value.y)) * 240
+          // Farther than the horizon the land hides them
+          assert.ok(y < row || real > region.horizon, `${across}, ${down}: ${y} > ${row}`)
+        }
       }
+      assert.ok(seen > 50)
     }
-    assert.ok(seen > 100)
   }
 })
 
-test('clouds are the same each time, and much of the sky is free', () => {
+test('clouds are the same each time, much of the sky is free, and each cloud has one middle', () => {
   const heaps = paintHeaps()
   assert.deepEqual(heaps, paintHeaps())
-  const covered = heaps.filter(high => high > 0).length / heaps.length
-  assert.ok(covered > 0.15 && covered < 0.4, String(covered))
+  const side = Math.sqrt(heaps.length / 4)
+  let covered = 0
+  for (let i = 0; i < heaps.length; i += 4) {
+    if (heaps[i]! < 0) continue
+    covered += 4
+    // The next texel to the right, if it is in a cloud, has the same middle
+    const next = i + 4
+    if (next % (4 * side) === 0 || heaps[next]! < 0) continue
+    assert.ok(Math.abs(heaps[i + 1]! - heaps[next + 1]! - SPAN / side) < 0.1)
+  }
+  assert.ok(covered / heaps.length > 0.15 && covered / heaps.length < 0.4)
 })
 
 test('fire shines, smoke does not', () => {
