@@ -54,11 +54,10 @@ CELLS = range(address('pointer_cell_x'), address('ground_cell') + 4)
 USED = [KEYS[name] for name in '''insert home pageup 1 2 3 4 5 6 b g d n l space esc backspace \\ - = enter s z x c v .
     h f1 p up down left right delete pagedown'''.split()]
 
-CLICKABLE = 4, 5, 8, 9, 10, 11, 12, 13  # kinds of rows in a menu; the others only show something
-# Rows of menus that do not leave the level: Continue, Options, Quit; No, Back; most options. Those for
-# music and the graphics card talk to devices that the judge does not have
-SAFE_ROWS = {16: (1, 4, 6, 7), 17: (2, 3), 18: (2, 3), 19: (2, 3),
-             13: (2, 3, 4, 5, 6, 7, 8, 10, 13, 14, 25, 27, 29, 31, 33)}
+CLICKABLE = 4, 5, 9, 10, 11, 12  # kinds of rows in a menu; the others only show something
+# Rows of menus that do not leave the level: Continue, Quit; No, Back. We have settings of our own in place
+# of the options, see judge/settings.ts
+SAFE_ROWS = {16: (1, 6, 7), 17: (2, 3), 18: (2, 3), 19: (2, 3)}
 
 # Only the picture runs these. What only they name is not compared
 PICTURE_ONLY = ('set_land_view', 'round_land_bounds', 'quad_land_bounds', 'reset_landscape_mesh_buffers', 'draw_land')
@@ -274,7 +273,7 @@ class Pair:
         o, at = self.o, address('menus') + size('menu') * number
         kind, item = struct.unpack('<2I', o.read(o.u32(at + offset('menu', 'rows')) + 8 * row, 8))
         return dict(kind=kind, **{name: o.u32(item + offset('menu_item', name)) for name in (
-            'flags', 'pointed', 'handle_pointed', 'y', 'slider_y')})
+            'flags', 'pointed', 'y')})
 
     def row(self):
         """The row of an open menu under the pointer, as the original has drawn it."""
@@ -285,9 +284,8 @@ class Pair:
             item = self.item(number, row)
             if item['kind'] not in CLICKABLE:
                 others.append(row)
-            handle = item['kind'] == 13 and item['handle_pointed'] != 0
-            if item['kind'] in CLICKABLE and not item['flags'] & 1 and (item['pointed'] or handle):
-                return dict(row=row, handle=handle)
+            if item['kind'] in CLICKABLE and not item['flags'] & 1 and item['pointed']:
+                return dict(row=row)
         # The original does not say which heading the pointer is on. For the rules all are the same
         return dict(row=others[0]) if self.get('menu_pointer_on_row') else {}
 
@@ -583,8 +581,7 @@ class Hands:
         if not rows or r.random() < .2:
             yield from self.escape()
         elif r.random() < .5:
-            item = pair.item(number, r.choice(rows))
-            y = (item['slider_y'] if item['kind'] == 13 else item['y']) * 480 >> 16
+            y = pair.item(number, r.choice(rows))['y'] * 480 >> 16
             pair.pointer = r.randrange(280, 440), y + r.randrange(4, 12)
             yield []
             yield []
@@ -598,7 +595,7 @@ class Hands:
                 yield from self.press(KEYS[r.choice(('up', 'down', 'down'))])
             chosen = pair.o.u32(address('menus') + size('menu') * number + offset('menu', 'chosen'))
             if chosen in rows:
-                yield from self.press(KEYS[r.choice(('enter', 'left', 'right') if number == 13 else ('enter',))])
+                yield from self.press(KEYS['enter'])
         yield from [[]] * 2
 
     def reward(self):

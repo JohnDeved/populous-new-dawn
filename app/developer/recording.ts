@@ -6,18 +6,23 @@
  * original program.
  */
 import type { Game, Pointed } from '../../game/game.ts'
+import { GAME_OPTIONS } from '../../game/input.ts'
 import type { FunctionName, GlobalName } from '../../game/names.ts'
 import { GLOBE } from '../../game/situation.ts'
 
 export type Start = 'campaign' | 'single'
 
-/** Something that reaches the rules, as a call of `Game`, of a function of the rules, or a value. */
+/**
+ * Something that reaches the rules, as a call of `Game`, of a function of the rules, or a value. `set` holds
+ * until the next one, `bits` is written once: these bits of `mask`.
+ */
 export type Step =
   | ['point', Pointed]
   | ['key' | 'mouse', code: number, down: number]
   | ['button', id: number]
   | ['call', name: string, ...given: number[]]
   | ['set', name: string, ...values: number[]]
+  | ['bits', name: string, mask: number, value: number]
 
 /** A tick in which something changed. In all others the pointer rests as in the last one. */
 export interface Moment {
@@ -55,15 +60,22 @@ export interface Recording {
   sums: [ticks: number, sum: number][]
 }
 
-/** What the interface, the settings and the player's own keys tell the rules by writing it, as i32. */
+/** What the interface and the player's own keys tell the rules by writing it, as i32. */
 export const TOLD = [
   ['default_key_bindings', 564],
   ['message_box_places', 12],
   ['help_scroll_end', 1],
   ['tooltip_scroll', 1],
   ['tooltip_scroll_wait', 1],
-  ['level_flags', 1],
-  ['session_flags_2', 1],
+] as const satisfies [GlobalName, number][]
+/**
+ * Settings of the player, by their bits. The rules change them too, for example with Shift+L, and all the
+ * others there, so only what has changed between two ticks is told.
+ */
+export const TOLD_BITS = [
+  ['level_flags', GAME_OPTIONS],
+  // No hints
+  ['session_flags_2', 8],
 ] as const satisfies [GlobalName, number][]
 
 /** `class` and `model` of a reward. The original's drawing notes there where it is on the screen. */
@@ -217,6 +229,12 @@ export class Playback {
     else if (step[0] === 'mouse') game.mouse(step[1], step[2] !== 0)
     else if (step[0] === 'button') game.pressButton(step[1])
     else if (step[0] === 'call') game.rules.call(step[1], ...step.slice(2).map(Number))
+    else if (step[0] === 'bits') {
+      const [, name, mask, value] = step
+      const { data } = game.rules
+      const at = game.rules.address(name)
+      data.setInt32(at, (data.getInt32(at, true) & ~mask) | value, true)
+    }
   }
 }
 

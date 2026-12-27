@@ -17,7 +17,7 @@ const TEXT = `input:not(${CHOICE}), textarea, [contenteditable]`
 /** A window over everything keeps the keys until it closes. Not the game, the parts say what they do. */
 const OVER = '.pop-over'
 /** Parts that make the sound of a button. */
-const PRESSED = '.pop-over button:not(:disabled), .pop-choice span'
+const PRESSED = '.pop-over button:not(:disabled), .pop-choice[tabindex] span'
 
 let game: Game
 let root: Root
@@ -54,7 +54,7 @@ export function open(given: Game, art: Art, click: () => void): void {
   })
   document.body.append(place)
   look = dress(place, art)
-  game.events.on('mission', look.renew)
+  game.events.on('mission', () => shown.size && look.renew())
   root = createRoot(place)
 }
 

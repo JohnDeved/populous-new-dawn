@@ -150,6 +150,10 @@
   cursor: inherit;
   padding: 0;
 }
+/* A press counts for the row. Browsers differ in what a grey part tells of it */
+.pop-window :disabled {
+  pointer-events: none;
+}
 
 .pop-button,
 .pop-key {
@@ -325,7 +329,7 @@
       position: absolute;
       box-sizing: border-box;
       width: 100%;
-      min-height: calc(24 * var(--u));
+      min-height: calc(36 * var(--u));
       border: 0 solid transparent;
       border-width: calc(10 * var(--u)) 0 calc(12 * var(--u));
       border-image: var(--handle) 41.667% 0 50% fill;

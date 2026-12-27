@@ -3,7 +3,7 @@
  * the keys, before a game and in a mission. Every setting must change what it is for, at once and after
  * the page was loaded again.
  *
- *     node judge/settings.ts [sizes | values | keys | front ...]      without words: all of it
+ *     node judge/settings.ts [sizes | values | keys | slow | front ...]      without words: all of it
  *
  * `pnpm run dev` has to run, or PAGE is the address of the page. Pictures go to work/settings-*.png.
  */
@@ -377,6 +377,12 @@ if (runs('keys')) {
   await page.waitForSelector('.pop-window')
   await page.waitForTimeout(300)
   const lit = () => page.evaluate(() => document.activeElement!.textContent)
+  /** Name of the row that has the keys. */
+  const row = () =>
+    page.evaluate(() => {
+      const at = document.activeElement!
+      return at.closest('.pop-row')?.firstElementChild!.textContent ?? at.textContent
+    })
   await page.keyboard.press('ArrowDown')
   say((await lit()) === 'Game', 'the first key goes to the tabs', await lit())
   await page.keyboard.press('ArrowRight')
@@ -402,8 +408,51 @@ if (runs('keys')) {
   await page.keyboard.press('f')
   await page.waitForFunction(() => !settings.get('full screen'))
 
-  // Own keys: Pause gets U, and keeps it
+  // The mouse and the keys together
   await press(page, '.pop-tabs button', 'Controls', false)
+  const edge = page.locator('.pop-row', { hasText: 'Edge scrolling' })
+  const scrolling = () => page.evaluate(() => settings.get('edge scrolling'))
+  await edge.locator('button').last().click()
+  await edge.locator('button').first().click()
+  await page.keyboard.press('Enter')
+  say((await scrolling()) === 'full', 'Enter goes forward after a click on an arrow')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowUp')
+  say((await row()) === 'Flip rotation', 'and up to the row before', await row())
+  await edge.locator('div').first().click()
+  await page.keyboard.press('Tab')
+  say((await row()) === 'Edge scrolling', 'after a click on a name to its part', await row())
+  await page.locator('.pop-row', { hasText: 'Size of buttons' }).locator('input').click({
+    force: true,
+  })
+  await page.keyboard.press('ArrowUp')
+  say((await row()) === 'Edge scrolling', 'from a grey one to the row before', await row())
+
+  // The scroll bar
+  const top = () => page.evaluate(() => document.querySelector('.pop-list > div')!.scrollTop)
+  const handle = (await page.locator('.pop-list aside > div').boundingBox())!
+  const middle = handle.x + handle.width / 2
+  const tops = [await top()]
+  await page.keyboard.press('PageDown')
+  tops.push(await top())
+  await page.keyboard.press('PageUp')
+  tops.push(await top())
+  await page.mouse.click(middle, handle.y + handle.height + 20)
+  tops.push(await top())
+  await page.keyboard.press('PageUp')
+  await page.mouse.move(middle, handle.y + handle.height - 6)
+  await page.mouse.down()
+  await page.waitForTimeout(200)
+  tops.push(await top())
+  await page.mouse.up()
+  await page.waitForTimeout(100)
+  const rests = await top()
+  await page.waitForTimeout(200)
+  const good = tops[1]! > 50 && !tops[2] && tops[3]! > 50 && tops[4]! > 20
+  say(good && rests === (await top()), 'pages, and an arrow scrolls while it is held', tops)
+  await page.keyboard.press('PageUp')
+
+  // Own keys: Pause gets U, and keeps it
   const field = (name: string) =>
     page.locator('.pop-row', { has: page.getByText(name, { exact: true }) }).locator('button')
   await field('Pause').click()
@@ -448,6 +497,35 @@ if (runs('keys')) {
   await page.context().close()
 }
 
+// Slowly loaded -------------------------------------------------------------------------------
+
+if (runs('slow')) {
+  const page = await open([1280, 720], false)
+  // The first time it is asked for there is no network
+  let asked = 0
+  await page.route(/(?:page|place)\.tsx/, async route => {
+    if (asked++ < 2) return route.abort()
+    await new Promise(done => setTimeout(done, 3000))
+    return route.continue()
+  })
+  page.removeAllListeners('console')
+  await load(page, 1)
+  await pause(page)
+  await page.evaluate(number => void game.rules.call('open_menu', number), OPTIONS)
+  await until(page, OPTIONS)
+  const flags = () => page.evaluate(() => [game.globals.level_flags, game.globals.level_flags_2])
+  const before = String(await flags())
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.press('ArrowDown', { delay: 40 })
+    await page.keyboard.press('Enter', { delay: 40 })
+  }
+  const early = await page.locator('.pop-window').count()
+  say(!early && String(await flags()) === before, 'until the page is there the keys change nothing')
+  await page.waitForSelector('.pop-window', { timeout: 30_000 })
+  say(asked > 2, 'and a page that did not come is asked for again', asked)
+  await page.context().close()
+}
+
 // Before a game -------------------------------------------------------------------------------
 
 if (runs('front')) {
@@ -465,10 +543,14 @@ if (runs('front')) {
     await page.mouse.click(640, at, { delay: 60 })
     await page.waitForTimeout(400)
   }
-  const [NEW_GAME, QUESTION] = [1, 2]
+  const [NEW_GAME, TUTORIAL, QUESTION] = [1, 2, 2]
   await choose(NEW_GAME)
   say((await state(page))[1] === QUESTION, 'New Game asks for the tutorial')
-  await page.evaluate(() => (game.globals.level_flags |= 0x400000))
+  await load(page)
+  await choose(TUTORIAL)
+  await page.waitForFunction(() => game.globals.interface_state === 2, undefined, {
+    timeout: 90_000,
+  })
   await page.waitForFunction(() => settings.get('tutorial seen'))
   await load(page)
   await choose(NEW_GAME)

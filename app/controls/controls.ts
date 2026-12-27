@@ -8,6 +8,7 @@ import {
   isMenuOpen,
   LOCKED,
   MENUS,
+  showsOptions,
 } from '../../game/situation.ts'
 import { hideAdvice, isFull, mayFill, toggleFull } from '../full-screen.ts'
 import type { Controls, Interface, Moment, Picture } from '../parts.ts'
@@ -38,6 +39,8 @@ const LINE = 33
 const [DRAG_START, DRAG_END, INSPECT_END] = [0x99, 0x9a, 0x73]
 const [NEARER, HIGHER, HOME] = [0x2a, 0x2b, 0x96]
 const FLIES = 0x16
+/** Code of the key. */
+const ESC = 1
 /** Bit of `selection_flags`. */
 const SELECTED = 0x80
 /** Spells that the original has no key for: Firestorm, Earthquake, Tornado, Magical Shield. */
@@ -195,7 +198,8 @@ export function createControls(
 
   function pushKey(code: number, down: boolean, typed?: string) {
     const held = Number(down)
-    const act = () => game.key(code, down, typed)
+    // Our settings lie over the options of the original, whose rows nobody sees
+    const act = () => (down && code !== ESC && showsOptions(game)) || game.key(code, down, typed)
     waiting.push({ code, down, state: [held, held, 1 - held], act })
   }
   /** What the original has no key for, so it does not look whether the input is locked. */

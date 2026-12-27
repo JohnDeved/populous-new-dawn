@@ -280,9 +280,8 @@ export function createTouch(
   function choose(finger: Finger) {
     doing = 'chooses'
     pointAtButton(finger)
-    const { button, handle } = interfaces.under(finger.x, finger.y)
-    // A slider goes with the finger, and an arrow moves a text for as long as it is held
-    if (handle || button !== undefined) return holdDown(LEFT)
+    // An arrow moves a text for as long as it is held
+    if (interfaces.under(finger.x, finger.y).button !== undefined) return holdDown(LEFT)
     if (!covered()) timer = setTimeout(rest, REST, finger)
   }
   function pointAtButton(finger: Finger): Place {

@@ -9,9 +9,6 @@ places. After every tick all data that our C code knows must agree, as in input.
 is told as turn, object and field. The state must also have the sums that the page wrote down.
 judge/replay.ts is the other half.
 
-The page has rows of its own on the page Direct3D Options, and the original has others. So the two part
-where a player has used that page.
-
 It takes about as long as the game did. --every 100 compares only after each so many ticks, and prints
 how far it is. The first difference then lies somewhere in between.
 """
@@ -211,6 +208,9 @@ class Replay(Pair):
             self.button = values[0]
         elif kind == 'call':
             o.call(FUNCTION[values[0]], *map(int, values[1:]))
+        elif kind == 'bits':
+            name, mask, bits = values
+            o.set_u32(address(name), o.u32(address(name)) & ~mask | bits)
         elif kind in ('key', 'mouse') and not self.dropped:
             code, down = values
             x, y = struct.unpack('<2i', o.read(POINTER, 8))
@@ -238,18 +238,16 @@ class Replay(Pair):
             if here:
                 o.write(text + 4, struct.pack('<4i', 0, 0, 0x7FFFFFFF, 0x7FFFFFFF))
         if self.menu_open:
-            self.point_at_row(point.get('row'), point.get('handle'))
+            self.point_at_row(point.get('row'))
         o.call(FUNCTION['resolve_pointer_target'])
 
-    def point_at_row(self, pointed, handle):
+    def point_at_row(self, pointed):
         o, menu = self.o, address('menus') + size('menu') * self.get('menu')
         o.set_u32(address('menu_pointer_on_row'), pointed is not None)
         for row in range(o.u32(menu + offset('menu', 'row_count'))):
             kind, item = struct.unpack('<2I', o.read(o.u32(menu + offset('menu', 'rows')) + 8 * row, 8))
             if kind in CLICKABLE:
                 o.set_u32(item + offset('menu_item', 'pointed'), row == pointed)
-            if kind == 13:
-                o.set_u32(item + offset('menu_item', 'handle_pointed'), bool(row == pointed and handle))
 
     @property
     def menu_open(self): return self.get('level_flags_1') >> 31

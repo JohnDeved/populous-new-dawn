@@ -186,15 +186,22 @@ export interface Wishes {
   size(of: number): void
   /** The performance display. */
   measure(on: boolean): void
+  /** The speed test plays the same game for everybody, so the speed of the game stays. */
+  steady?: boolean
 }
 
-export function addSettings({ game, settings, controls, sound, size, measure }: Wishes): Part {
+export function addSettings(wishes: Wishes): Part {
+  const { game, settings, controls, sound, size, measure, steady } = wishes
   const { globals, rules } = game
   /** The program has started here. A scene of the original keeps its own. */
   let started = false
   const read = (name: HeldName) => HELD[name].read(globals[HELD[name].at])
   /** What the memory had in the last tick. */
   const last = new Map<HeldName, Value>()
+  /** What the speed of the game shall be, until it is. */
+  let speed: number | undefined
+  /** Turns until our order must have come through. */
+  let waits = 0
 
   function put(name: HeldName) {
     const { at, write } = HELD[name]
@@ -223,10 +230,10 @@ export function addSettings({ game, settings, controls, sound, size, measure }: 
     page: 'Game',
     group: 'Time',
     label: 'Speed',
-    hint: 'Also Shift with + and -.',
+    hint: 'From the start of each mission. Shift with + and - only changes the one that runs.',
     range: { from: 1, to: FASTEST, step: 1, show: value => `${value} x` },
     standard: 1,
-    set() {},
+    set: value => void (speed = value),
   })
 
   settings.add({
@@ -297,8 +304,8 @@ export function addSettings({ game, settings, controls, sound, size, measure }: 
   settings.add({
     name: 'sound behind',
     page: 'Sound',
-    group: 'Music',
-    label: 'In the background',
+    group: 'In the background',
+    label: 'Keep playing',
     hint: 'Sounds and music go on while another window is in front.',
     standard: false,
     set: value => void (sound.behind = value),
@@ -314,29 +321,23 @@ export function addSettings({ game, settings, controls, sound, size, measure }: 
     },
   })
 
-  /** Of the rules, in the last tick. They set it back with each mission. */
-  let speed = 1
-  /** Turns until our command must have come through. */
-  let waits = 0
-  function followSpeed() {
-    const now = globals.extra_turns + 1
-    const wanted: number = settings.get('game speed')
+  function changeSpeed(wanted: number) {
+    const by = wanted - 1 - globals.extra_turns
     if (waits) waits--
-    // A key of the original
-    if (now !== speed && !waits && now !== wanted) settings.set('game speed', now)
-    else if (now === wanted) waits = 0
-    else if (!waits) {
-      game.order(CHANGE_SPEED, wanted - now)
+    else if (by) {
+      game.order(CHANGE_SPEED, by)
       waits = ANSWERS
-    }
-    speed = now
+    } else speed = undefined
   }
 
   return {
     mission() {
-      // A new level has set them back
-      if (started) heldNames.forEach(put)
-      speed = globals.extra_turns + 1
+      if (!started) return
+      // The start of the tutorial has just written this one
+      if (read('tutorial seen')) settings.set('tutorial seen', true)
+      // A new level has set back some of the others
+      heldNames.forEach(put)
+      speed = settings.get('game speed')
       waits = 0
     },
     tick({ turn }) {
@@ -349,7 +350,7 @@ export function addSettings({ game, settings, controls, sound, size, measure }: 
         last.set(name, now)
         settings.set(name, now)
       }
-      if (turn && inMission(game)) followSpeed()
+      if (turn && speed && !steady && inMission(game)) changeSpeed(speed)
     },
   }
 }

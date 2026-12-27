@@ -68,6 +68,37 @@ test('a recorded game plays again, and a missing key is noticed', { skip }, asyn
   assert.deepEqual(await pack(recorder.result!), before)
 })
 
+test('settings that change in a game are recorded, and nothing beside them', { skip }, async () => {
+  const { begin } = await import('./replay.ts')
+  const game = await begin({ mission: 9, start: 'campaign', land: false })
+  const recorder = new Recorder(game, false)
+  recorder.start()
+  const { globals } = game
+  const [CHARGES, NO_HINTS] = [0x800000, 8]
+  game.tick()
+  game.tick()
+  globals.level_flags ^= LETS_GO | CHARGES
+  globals.session_flags_2 |= NO_HINTS
+  game.tick()
+  game.tick()
+  const recording = recorder.result!
+  const bits = recording.moments
+    .slice(1)
+    .flatMap(({ tick, before = [] }) =>
+      before.filter(([kind]) => kind === 'bits').map(([, name]) => [tick, name])
+    )
+  assert.deepEqual(bits, [
+    [2, 'level_flags'],
+    [2, 'session_flags_2'],
+  ])
+  const again = await begin(recording)
+  const flags = again.globals.level_flags
+  const playback = new Playback(again, recording)
+  while (playback.step());
+  assert.equal(again.globals.level_flags, flags ^ LETS_GO)
+  assert.equal(again.globals.session_flags_2 & NO_HINTS, NO_HINTS)
+})
+
 test(
   'a button of the message box is pressed in the next tick, and recorded',
   { skip },
