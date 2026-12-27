@@ -27,19 +27,24 @@ function pretend() {
     extra_turns: 0,
     level_flags_2: 0x400,
     vconfig_index_start: 0,
+    view_change_left: 0,
+    world_view_step: 0,
+    camera_glides: 0,
   }
   const person = { x: 0, y: 0, velocity_x: 83, velocity_y: 0, flags2: 0 }
   const state = { portrait_person: 7, camera_follows: 0 }
   const records: Record<string, object> = {
     view_settings: {
       curvature: 46_000,
+      scale: 40_786,
+      pitch: 1932,
       centre_offset_x: 0,
       centre_offset_y: 16,
       horizon_row: 195,
     },
     tex_struct_1: { x: 0, y: 0 },
   }
-  const view = records.view_settings as { curvature: number }
+  const view = records.view_settings as { curvature: number; pitch: number }
   const game = {
     player,
     globals,
@@ -250,4 +255,57 @@ test('a jump is not blended', () => {
     assert.ok(x === 0 ? angle === 0 && curvature === 46_000 : x === 30_000 && angle === 900)
     assert.ok(x === 0 || curvature === 0)
   }
+})
+
+/** The free zoom needs the records of all views. Here the near one is twice as large, the high one looks down. */
+function pretendFree() {
+  const world = pretend()
+  const { camera } = world
+  camera.isFree = true
+  const record = { curvature: 46_000, pitch: 1932, centreY: 16, horizon: 195, seen: 1 }
+  const views = [
+    { ...record, scale: 81_572, pitch: 1988 },
+    { ...record, scale: 40_786 },
+    { ...record, scale: 39_250, pitch: 1732 },
+  ]
+  Object.assign(camera, { views: { all: () => views, forget() {} } })
+  const picture = (dt = 0.02) => {
+    const shown = camera.at(1, 1)
+    camera.free(dt, 1)
+    return shown
+  }
+  camera.mission()
+  picture()
+  return { ...world, picture }
+}
+
+test('the free zoom goes toward the place under the pointer, also over the edge of the map', () => {
+  const { camera, picture, player, tick } = pretendFree()
+  player.camera_x = 65_000
+  picture()
+  camera.turnWheel(-1e6, false, { x: 1000, y: 800 })
+  camera.turnWheel(-1e6, false, { x: 1000, y: 800 })
+  for (let i = 0; i < 200; i++) picture()
+  const { x, y, scale } = picture()
+  assert.ok(Math.abs(scale / 81_572 - 1) < 1e-3)
+  // Twice as large, so half of the way
+  assert.ok(Math.abs(near(x - 65_000) - 768) < 5 && Math.abs(near(y) - 400) < 5, `${x}, ${y}`)
+  tick(() => {})
+  assert.ok(Math.abs(near(player.camera_x - x)) < 1)
+})
+
+test('the rules lead the free zoom when they change the view, but not when they get one from us', () => {
+  const { camera, picture, view } = pretendFree()
+  view.pitch = 1988
+  for (let i = 0; i < 200; i++) picture()
+  assert.equal(camera.zoom.z, -1)
+  camera.zoom.go(0.8, 0)
+  Object.assign(camera, { game: { ...camera['game'], rules: { call: () => (view.pitch = 1732) } } })
+  camera.give(2)
+  picture()
+  assert.equal(camera.zoom.target, 0.8)
+  // On the way to the world view the rules show theirs
+  view.pitch = 1600
+  for (let i = 0; i < 100; i++) picture()
+  assert.ok(Math.abs(picture().pitch - 1932) < 1e-3)
 })

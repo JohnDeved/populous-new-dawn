@@ -302,9 +302,12 @@ async function start() {
     const playing = inMission(game)
     const { tickPart, turnPart } = standing ? still : flow.clock
     const shown = camera.at(tickPart, turnPart)
+    const { seen, hd } = picture.looks
+    camera.isFree = hd !== 'off' && !look.exact
+    const tall = innerHeight / innerWidth
     const screen = screenOf(window, {
       // The other screens are always as large as they can be, as in the original
-      ...(playing && { seen: camera.widen(picture.looks.seen, innerHeight / innerWidth) }),
+      ...(playing && { seen: camera.isFree ? camera.free(dt, seen) : camera.widen(seen, tall) }),
       ...((!playing || !game.showsPanel) && { panel: 0 }),
     })
     const { loads } = flow

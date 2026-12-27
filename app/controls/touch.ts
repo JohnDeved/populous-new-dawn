@@ -141,7 +141,7 @@ export function createTouch(
 ): Touch {
   const { globals } = game
   const hold = new Hold(game, picture, camera)
-  const pinch = new Pinch(game, hands.extra)
+  const pinch = new Pinch(game, camera, hands.extra)
   const typing = new Typing()
   /** The first finger, and a second one if both together do something. */
   let one: Finger | undefined

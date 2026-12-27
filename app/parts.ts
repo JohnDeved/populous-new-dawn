@@ -63,6 +63,9 @@ export interface Camera {
   /** 0 on the ground, 1 at the world view. */
   globe: number
   shake?: { x: number; y: number; angle: number }
+  /** With the free zoom of 2D-HD: how far away the eye is, and the size of the world. In camera units. */
+  back?: number
+  radius?: number
 }
 
 /**

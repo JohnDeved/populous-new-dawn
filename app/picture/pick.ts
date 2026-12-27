@@ -12,7 +12,7 @@ import { MAP } from './ground.ts'
 import { FRAME, FROM_BELOW } from './objects.ts'
 import { Points, STRIDE, Triangles } from './records.ts'
 import type { Stage } from './stage.ts'
-import { bucketOf, cellOf, EYE, REACH } from './view.ts'
+import { bucketOf, cellOf, REACH } from './view.ts'
 
 /** The disc of the world view: 40 % of the original's 480 rows, and cells from its middle to its edge. */
 const [RADIUS, EDGE] = [192, 40]
@@ -216,6 +216,7 @@ export class Pointer {
     const { records, things, game, banks, view } = stage
     const { data } = game.rules
     const { models } = banks
+    const back = view.back.value
     let last = -1
     for (let i = 0; i < records.count; i++) {
       // A large model has several records, one behind the other
@@ -229,7 +230,7 @@ export class Pointer {
       if (!view.locate(points.middleX, points.middleY, points.base)) continue
       const { found } = view
       const reach = this.reachOf(model) * records.data[record + 10]! + SLOPE
-      const near = (found.size * (found.depth + EYE)) / Math.max(found.depth + EYE - reach, 1)
+      const near = (found.size * (found.depth + back)) / Math.max(found.depth + back - reach, 1)
       if (Math.abs(this.onScreenX(found.x) - this.x) > reach * near) continue
       if (Math.abs(this.onScreenY(found.y) - this.y) > reach * near) continue
 
@@ -303,7 +304,9 @@ export class Pointer {
     const { view } = this.stage
     view.aim(this.x + this.moment!.screen.panel, this.y)
     this.visit++
-    for (let depth = STRIDES - EYE; depth < REACH * MAP * 2; depth += STRIDES) {
+    // Beside the ball there is nothing
+    const end = REACH * MAP * 2
+    for (let depth = view.enter(HIGHEST) + STRIDES; depth < end; depth += STRIDES) {
       view.reach(depth)
       const { 0: across, 1: down, 2: height } = view.reached as unknown as [number, number, number]
       if (height > HIGHEST) continue
