@@ -27,6 +27,8 @@ export class Shore {
    * 1 where that is a beach and 0 for a cliff, and how open the sea is, 0 to 1.
    */
   readonly map: DataTexture
+  /** Is told of a corner whose distance has changed, if that is near enough for sand. */
+  moved: ((corner: number) => void) | undefined
   /** Counts the corners that were worked out. */
   worked = 0
   /** The first row that is land. */
@@ -86,7 +88,9 @@ export class Shore {
         const i = (y + BORDER) * wide + x + BORDER
         const at = 4 * corner
         numbers[at] = this.rows[corner]!
-        numbers[at + 1] = smooth(away, i, wide)
+        const distance = smooth(away, i, wide)
+        if (Math.abs(distance - numbers[at + 1]!) > 0.05 && distance > -3) this.moved?.(corner)
+        numbers[at + 1] = distance
         numbers[at + 2] = smooth(beach, i, wide)
         numbers[at + 3] = this.open(x + BORDER, y + BORDER, wide)
         for (let k = at; k < at + 4; k++) pixels[k] = DataUtils.toHalfFloat(numbers[k]!)
