@@ -185,6 +185,7 @@ export class Hd {
   private readonly stage: Stage
   private readonly air = new Air()
   private readonly day = new Daytime()
+  private rested = false
   private readonly region = new Region()
   private readonly clouds: Clouds
   private readonly sight: Sight
@@ -261,7 +262,7 @@ export class Hd {
     const hues = await huesOf(files, colours)
     this.air.show(PLAIN)
     this.heaven.dye(hues)
-    this.day.mission(hues)
+    this.day.mission(hues, game.state.turn, this.stage.sky)
     const { level_number } = game.globals
     this.weather.mission(level_number, colours.bank, this.stage.looks.hdWeather, this.air)
   }
@@ -354,7 +355,11 @@ export class Hd {
     const { frame_counter: tick } = game.globals
     const seconds = (tick + moment.tickPart) / 40
     const { weather } = this
-    if (this.day.look(seconds, stage.sky, air, heaven)) weather.takes(air)
+    // A map of shadows that rests every second picture must meet the same sun in both
+    this.rested = LEVELS[this.level].rests && !this.rested
+    const isNew = !this.rested && this.day.look(seconds, game.state.turn, stage.sky, air, heaven)
+    if (isNew) weather.takes(air)
+    weather.strength = stage.sky.wind
     region.look(view)
     const turns = stage.things.shownTurn + turnPart
     this.mirror?.look(screen.panel / screen.width, screen.width * screen.scale, turns)
@@ -366,7 +371,7 @@ export class Hd {
     // Seen from far above a closed layer would hide the land
     air.overcast.value *= 1 - ramp(OPENS, view.back.value)
     this.falls?.look(screen, seconds)
-    this.wind.look(weather.blown, view.right.value, weather.now.wind)
+    this.wind.look(weather.blown, view.right.value, weather.wind)
     /** How large all is, beside the normal view. */
     const size = ((camera.scale / this.normal.scale) * EYE) / view.back.value
     // How close the camera is: 0 in the normal view, 1 twice as close

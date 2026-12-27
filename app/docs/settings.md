@@ -113,7 +113,7 @@ A name belongs to its mod: the store has it as `ID mana`. `page` puts the settin
 
 `app/windows/cheats/` stands at the right side while a mission runs, and the game goes on behind it. The title drags it, a click there folds it to a small tab and opens it again, and so does Shift with the key below Escape. The browser keeps its place. It is not there in menus, demos, recorded games, the speed test and games with others.
 
-- **Time of day and weather** are only for the eye, and only the look 2D-HD shows them. The window writes `Picture.sky` and the setting for the weather. The time is not kept: each visit begins as the mission has it. Neither the rules nor recordings hear of it.
+- **Time of day and weather** are only for the eye, and only the look 2D-HD shows them. The window writes `Picture.sky` and the settings "Weather" and "Day and night". The hour is not kept: each visit begins as the mission has it. Neither the rules nor recordings hear of it.
 - **Cheats of the original:** its buttons press the key below Escape with a digit (`controls.md`, chapter 5), so the game hears the same as from the keyboard, and a recorded game has them.
 
 ## 6. Checks

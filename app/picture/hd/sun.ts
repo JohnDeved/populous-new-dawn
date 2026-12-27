@@ -45,11 +45,15 @@ import {
   type WebGPURenderer,
 } from 'three/webgpu'
 import { compile, covering } from './light.ts'
-import type { Air } from './moods.ts'
+import { type Air, PLAIN } from './moods.ts'
 import type { Region } from './region.ts'
 
 /** No land and no building is higher, in camera units. */
 const HIGHEST = 1400
+/** Most land is about so high. */
+const USUAL = 250
+/** Where the sun of a mission stands, around and above the ground, in radians. The map lies along its light. */
+const [AROUND, SLANT] = PLAIN.sun.map(angle => (angle * Math.PI) / 180) as [number, number]
 /** Places are looked up so far above the ground, in texels of the map and in units. */
 const [OFF, LIFT] = [1.6, 5]
 /** Models look so far out of their own surface, in units. */
@@ -186,28 +190,34 @@ export class SunShadow {
     this.casters.push({ from, mesh })
   }
 
-  /** The camera is somewhere else. `x` and `y` are its place, in camera units. */
+  /**
+   * The camera is somewhere else, or the sun. `x` and `y` are the camera's place, in camera units. A place in
+   * the map is where the ray of light through a point meets the ground at height 0. So a texel is always the
+   * same piece of land, and while the sun moves only the shadows move, not the grid below them.
+   */
   look({ middleX, middleZ, reach }: Region, x: number, y: number, right: Vector3): void {
-    const { toSun } = this.air
-    const { value: sun } = toSun
+    const { value: sun } = this.air.toSun
     const flat = Math.hypot(sun.x, sun.z)
-    const across = this.across.value.set(sun.z / flat, 0, -sun.x / flat)
-    const up = this.up.value.crossVectors(sun, across)
-    this.card.value.copy(across).multiplyScalar(across.dot(right) < 0 ? -1 : 1)
+    this.card.value.set(sun.z / flat, 0, -sun.x / flat)
+    if (this.card.value.dot(right) < 0) this.card.value.negate()
+    const [across, up] = [this.across.value, this.up.value]
+    lie(sun, across, up)
     // Whole texels of the soft map, which are several of the sharp one
     const side = this.blurred[0]!.target.width
     const wide = reach
-    const high = reach * sun.y + (HIGHEST / 2) * flat
+    // Room for heights where the usual light needs it. The size may not change with the sun
+    const room = HIGHEST / 2 / Math.tan(SLANT)
+    const high = reach + room
     this.texel.value = (2 * wide) / this.target.width
-    this.step.value.set(stepOf(wide, side), stepOf(high, side))
+    this.step.value.set(stepOf(wide, side), stepOf(high * Math.sin(SLANT), side))
     this.middle.value.set(
       snapped(
-        middleX * across.x + middleZ * across.z,
+        middleX * across.x + middleZ * across.z + USUAL * across.y,
         x * across.x + y * across.z,
         (2 * wide) / side
       ),
       snapped(
-        middleX * up.x + middleZ * up.z + (HIGHEST / 2) * up.y,
+        middleX * up.x + middleZ * up.z + Math.min(Math.max((HIGHEST / 2) * up.y, -room), room),
         x * up.x + y * up.z,
         (2 * high) / side
       ),
@@ -342,7 +352,8 @@ export class SunShadow {
 
   draw(camera: OrthographicCamera): void {
     const { renderer, casters, target, scene } = this
-    if (this.rests && (this.rested = !this.rested) && !this.hasMoved()) return
+    const moved = this.hasMoved()
+    if (this.rests && (this.rested = !this.rested) && !moved) return
     for (const { from, mesh } of casters) {
       mesh.geometry = from.geometry
       mesh.visible = from.visible
@@ -354,6 +365,13 @@ export class SunShadow {
       renderer.render(quad, camera)
     }
   }
+}
+
+/** Two ways on the land for the sides of the map, and in their y how far a height moves a place along them. */
+export function lie(sun: Vector3, across: Vector3, up: Vector3): void {
+  const [sine, cosine] = [Math.sin(AROUND), Math.cos(AROUND)]
+  across.set(cosine, (sine * sun.z - cosine * sun.x) / sun.y, -sine)
+  up.set(-sine, (sine * sun.x + cosine * sun.z) / sun.y, -cosine)
 }
 
 /** What a level has: sides of both maps, reads of the sharp one, whether they rest every second picture. */

@@ -188,15 +188,15 @@ export class Falls {
   /** A new picture. `seconds`: of the game. */
   look({ width, height, scale }: Screen, seconds: number): void {
     const { weather, meshes, own, strong } = this
-    const { rain, dust, snow, ash, mist, slant, wind } = weather.now
+    const { rain, dust, snow, ash, mist, slant } = weather.now
     this.half.value.set(width, height).multiplyScalar(scale / 2)
     this.fallen.lines.value = weather.lines
     this.fallen.flakes.value = weather.flakes
     this.seconds.value = seconds % 3600
     this.slant.value = slant * weather.gust
-    this.between.value = Math.max(0.6 - 0.22 * wind, 0.1)
+    this.between.value = Math.max(0.6 - 0.22 * weather.wind, 0.1)
     this.drift.value = (weather.blown * DRIFTS) % SPAN
-    this.swings.value = 1 / (0.6 + wind)
+    this.swings.value = 1 / (0.6 + weather.wind)
     const isDust = dust > rain
     if (isDust) this.size.value.set(...DUST)
     else this.size.value.set(LONG * (0.7 + 0.6 * rain), WIDE * (0.8 + 0.4 * rain))
