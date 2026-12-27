@@ -13,8 +13,8 @@ constexpr u16 tower_alarm_cue = 0x23;
 static u16 heading_to_camera(TribeId tribe, const Position &place) {
   const Tribe &watcher = tribe_of(tribe);
   Position eye = {watcher.camera.x, watcher.camera.y, watcher.camera_height};
-  move_by_angle(&eye, (watcher.camera_angle + 1024) & 2047, behind_camera);
-  return calc_angle(i16(eye.x - place.x), -i16(eye.y - place.y)) & 2047;
+  move_by_angle(&eye, opposite_angle(watcher.camera_angle), behind_camera);
+  return direction_to(place.point(), eye.point());
 }
 
 // 004eebc0
@@ -32,7 +32,7 @@ GAME_FUNCTION void face_player_camera(Object *person) {
   }
   if (person->has(Flag2::turns_to_angle)) person->turn_to.x = heading;
   person->heading = heading;
-  person->angle = person->has(Flag2::walks_backwards) ? (heading + 1024) & 2047 : heading;
+  person->angle = angle_when_moving(*person, heading);
 }
 
 static void forget_alarm() {

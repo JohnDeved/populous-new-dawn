@@ -112,6 +112,11 @@ constexpr u16 turned(i16 from, i16 to, i32 most) {
 
 constexpr u16 opposite_angle(u16 angle) { return (angle + 1024) & 2047; }
 
+/** Where a body looks that moves in a direction. */
+inline u16 angle_when_moving(const Object &object, u16 heading) {
+  return object.has(Flag2::walks_backwards) ? opposite_angle(heading) : heading;
+}
+
 /** A push after friction. */
 constexpr i16 slowed(i32 push, i32 friction) {
   if (absolute(push) < friction) return 0;

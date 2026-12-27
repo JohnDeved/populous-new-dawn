@@ -23,7 +23,7 @@ static u16 model_by_place(const Object &scenery) {
   return ((x + y) & 3) + type_of_scenery(scenery).model;
 }
 
-static PackedCell cell_of(const Object &object) { return object.position.point().half_cell().corner().packed(); }
+static PackedCell cell_number_of(const Object &object) { return object.position.point().half_cell().corner().packed(); }
 
 /** The levels note when something new stands near a start: then its ground counts as changed. */
 static void note_change_at_starts(const Object &scenery) {
@@ -61,8 +61,7 @@ static void init_bridge(Object &bridge) {
   const SceneryType &type = type_of_scenery(bridge);
   bridge.tribe = TribeId::nobody;
   enter_state(bridge, type.first_state);
-  const MapPoint place = bridge.position.point();
-  insert_object_in_cell(&bridge, &place);
+  insert_in_own_cell(bridge);
   bridge.physics = type.physics;
   show_own_model(bridge);
 }
@@ -161,7 +160,7 @@ GAME_FUNCTION void init_standing_scenery(Object *scenery) {
   insert_object_in_cell(scenery, &place);
   scenery->physics = type.physics;
   show_own_model(*scenery);
-  refresh_scenery_flags(u32(cell_of(*scenery)));
+  refresh_scenery_flags(u32(cell_number_of(*scenery)));
   if (type.has_size()) {
     scenery->as_scenery.growth = type.growth;
     take_wood(scenery, type.wood, -1);
@@ -309,12 +308,12 @@ static i32 count_heads(const Cell &cell) {
 // 004a6e20
 GAME_FUNCTION void remove_scenery(Object *scenery) {
   if (scenery->scenery_model == SceneryModel::stone_head && scenery->scenery_state != SceneryState::sinks_away &&
-      count_heads(cell_at(scenery->position.point().half_cell())) < 2) {
+      count_heads(cell_of(*scenery)) < 2) {
     scenery->clear(Flag2::state_is_locked);
     return enter_state(*scenery, SceneryState::sinks_away);
   }
   remove_object(scenery);
-  refresh_scenery_flags(u32(cell_of(*scenery)));
+  refresh_scenery_flags(u32(cell_number_of(*scenery)));
   if (type_of_scenery(*scenery).has(SceneryTypeFlag::has_shadow)) refresh_scenery_shadow(scenery);
 }
 

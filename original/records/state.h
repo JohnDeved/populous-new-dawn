@@ -232,6 +232,7 @@ inline void clear(LevelFlag1 flag) { level_flags_1 &= ~u32(flag); }
 /** The cell that holds a place on the walking grid. */
 inline Cell &cell_at(HalfCell place) { return game_state.cells[cell_row(place)]; }
 inline Cell &cell_at(PackedCell place) { return cell_at(unpacked(place)); }
+inline Cell &cell_of(const Object &object) { return cell_at(object.position.point().half_cell()); }
 
 inline const TerrainCategory &terrain_of(const Cell &cell) { return terrain_categories[cell.category & 0xf]; }
 
