@@ -1,11 +1,11 @@
 // The page Define Keys with the real rules. Needs `python original/build.py wasm` and the packs.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isBuilt, isPacked, readPack, readProgram } from '../../game/built.ts'
-import { Game } from '../../game/game.ts'
-import { createFiles } from '../files/files.ts'
-import { Keys } from './keys.ts'
-import { ownKeys } from './own-keys.ts'
+import { isBuilt, isPacked, readPack, readProgram } from '../game/built.ts'
+import { Game } from '../game/game.ts'
+import { createFiles } from '../app/files/files.ts'
+import { Keys } from '../app/controls/keys.ts'
+import { ownKeys } from '../app/controls/own-keys.ts'
 
 const skip = !isBuilt() || !isPacked()
 

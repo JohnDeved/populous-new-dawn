@@ -1,12 +1,12 @@
 // Needs `python original/build.py wasm` and the packs of tools/pack.ts.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isBuilt, isPacked, readPack, readProgram } from '../../../game/built.ts'
-import { CREDITS, Game, MENUS } from '../../../game/game.ts'
-import { createFiles } from '../../files/files.ts'
-import type { Screen } from '../../parts.ts'
-import { readPicturesFrom } from '../pictures.ts'
-import { loading } from './loading.ts'
+import { isBuilt, isPacked, readPack, readProgram } from '../game/built.ts'
+import { CREDITS, Game, MENUS } from '../game/game.ts'
+import { createFiles } from '../app/files/files.ts'
+import type { Screen } from '../app/parts.ts'
+import { readPicturesFrom } from '../app/interface/pictures.ts'
+import { loading } from '../app/interface/result/loading.ts'
 
 const skip = !isBuilt() || !isPacked()
 const screen: Screen = { width: 640, height: 480, scale: 1, ratio: 1, panel: 0 }
