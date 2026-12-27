@@ -253,7 +253,7 @@ Each piece carries the numbers of its object, 96 bytes, written once per tick. T
 
 - **Following the ground:** points over cells with flag 0x20000 take the land's height there, with the same split of the cell. [T]
 - **Light:** from the game's own table for the four quarter turns. When face flag bit 0 is set, the shader calculates the direction, rounds it as the original does and looks it up. [T]
-- **Morphs:** two models of the bank and a mix value per object. [T] The original writes the result into the shared model; ours are independent, so two stone heads can move differently. The hoist beside some huts (model 53) names the morph of a Stone Head's model, 149, and so stands still itself.
+- **Morphs:** two models of the bank and a mix value per object. The rules change it once per turn; the shader glides on between two turns, but not in exact pictures. [T] The original writes the result into the shared model; ours are independent, so two stone heads can move differently. The hoist beside some huts (model 53) names the morph of a Stone Head's model, 149, and so stands still itself.
 - **Construction and damage:** the stage of the object chooses its faces. A cut face takes tile 250 and shows both sides. The doorway of a Large Hut is a face without a mode, which only the pointer finds; its cut is seen all the same (`HIDDEN` in `banks.ts`). [T]
 - **Hover:** light 25 or 32 instead of its own, no darkening. That is grey 0xc8 and white. [T]
 - **Moving tiles** (flames): a table of 256 numbers says which tile is shown for a tile. No texture changes.
@@ -403,7 +403,7 @@ The velocity is the way of the last turn, so this goes from the last place to th
 | x, y, height of objects with flags3 0x100 | objects without that flag, new objects (velocity 0), place more than 2 cells away |
 | angle of models (`angle_change`, short way around) | frame of an animation, direction of a person |
 | shadow: x, y; height from the ground there | palette, tribe, stage, model number |
-| blast wobble | morphs, which go on by whole steps; cell flags, diagonal, tile colours |
+| blast wobble, morphs | cell flags, diagonal, tile colours |
 | waves, land height, local light (from the two copies in `corners`), and the points of models that follow the ground | opacity and size steps of effects |
 | camera, sky, globe, reward flights | footprints |
 

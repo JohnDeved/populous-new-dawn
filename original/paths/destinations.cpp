@@ -3,7 +3,7 @@
 #include "vehicles/vehicles.h"
 
 // 004e9dd0
-GAME_FUNCTION void set_direct_person_destination(Object *person, const MapPoint *point) {
+HOOKABLE void set_direct_person_destination(Object *person, const MapPoint *point) {
   drop_route(*person);
   person->goal = *point;
   person->waypoint = *point;
@@ -11,7 +11,7 @@ GAME_FUNCTION void set_direct_person_destination(Object *person, const MapPoint 
 }
 
 // 004e9d80
-GAME_FUNCTION void set_planned_person_destination(Object *person, const MapPoint *point) {
+HOOKABLE void set_planned_person_destination(Object *person, const MapPoint *point) {
   MapPoint goal = *point;
   adjust_vehicle_destination(person, &goal);
   plan_person_destination(person, &goal);
@@ -19,7 +19,7 @@ GAME_FUNCTION void set_planned_person_destination(Object *person, const MapPoint
 }
 
 // 004e9e50
-GAME_FUNCTION void set_formation_destination(Object *person, const MapPoint *point) { turn_to(*person, *point); }
+HOOKABLE void set_formation_destination(Object *person, const MapPoint *point) { turn_to(*person, *point); }
 
 static bool has_searches_left(TribeId number) {
   const Tribe &tribe = tribe_of(number);
@@ -68,7 +68,7 @@ static bool plan_route(Object &person) {
 }
 
 // 004e9e80
-GAME_FUNCTION void plan_person_destination(Object *person, const MapPoint *goal) {
+HOOKABLE void plan_person_destination(Object *person, const MapPoint *goal) {
   person->goal = *goal;
   const bool plans = wants_route(*person);
   person->clear(Flag4::route_failed);
@@ -78,7 +78,7 @@ GAME_FUNCTION void plan_person_destination(Object *person, const MapPoint *goal)
 }
 
 // 004ea300
-GAME_FUNCTION void mark_orders_end_at_landing(Object *person) {
+HOOKABLE void mark_orders_end_at_landing(Object *person) {
   if (!person->has(Flag4::ordered_without_shift)) return;
   bool forgets = false;
   if (is_aboard(*person) && !person->has(Flag2::airborne) && person->route != 0) {
@@ -113,7 +113,7 @@ static void reserve_landing(PackedCell cell) {
 }
 
 // 004ec3f0
-GAME_FUNCTION void adjust_vehicle_destination(Object *person, MapPoint *destination) {
+HOOKABLE void adjust_vehicle_destination(Object *person, MapPoint *destination) {
   if (person->as_person.vehicle == ObjectId::none) return;
   const Object &vehicle = *find(person->as_person.vehicle);
   const HalfCell middle = destination->half_cell().corner();
@@ -133,12 +133,12 @@ GAME_FUNCTION void adjust_vehicle_destination(Object *person, MapPoint *destinat
 }
 
 // 004ec3b0
-GAME_FUNCTION void step_landing_reservations() {
+HOOKABLE void step_landing_reservations() {
   for (LandingReservation &reservation : game_state.landing_reservations)
     if (reservation.turns != 0 && --reservation.turns == 0) game_state.landing_reservation_count--;
 }
 
 // 004ec630
-GAME_FUNCTION void move_point_to_water(MapPoint *point, i16 distance) {
+HOOKABLE void move_point_to_water(MapPoint *point, i16 distance) {
   *point = moved_toward(*point, shore_direction(point) * 256, distance);
 }

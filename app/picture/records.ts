@@ -88,7 +88,8 @@ const [WHITE, GREY] = [32, 25]
  *     shape  first triangle, number of triangles, first point of two shapes
  *     look   bits and 8 * its cell, tribe, construction stage or -1, light instead of
  *            the sun's or -1
- *     blast  place of the blast that shakes it, and how much: 0 to 0.5
+ *     blast  place of the blast that shakes it, and how much: 0 to 0.5. Then the part of the way
+ *            between the two shapes that it made in that turn
  *
  * A model of more than 32 triangles is in several pieces with the same numbers.
  */
@@ -102,13 +103,22 @@ export class Records {
   private readonly things: Things
   private readonly at
   private readonly morphs: number
+  private readonly exact: boolean
+  /** By the number of the object. Few change their shape. */
+  private readonly shapes = new Map<number, Shape>()
 
-  constructor(game: Game, banks: Banks, things: Things) {
+  constructor(game: Game, banks: Banks, things: Things, exact = false) {
+    this.exact = exact
     this.game = game
     this.banks = banks
     this.things = things
     this.at = offsets(game, 'object')
     this.morphs = game.rules.address('morph0_mem')
+  }
+
+  /** A new mission. */
+  mission(): void {
+    this.shapes.clear()
   }
 
   /** Take the models from the list of objects. */
@@ -142,6 +152,8 @@ export class Records {
     if (!upright && flags3 & SINKING) bits |= HEADING_FIRST
     if (kind === FROM_BELOW) bits |= BELOW
     this.shape(address, model, flags)
+    this.step = 0
+    if (flags & MORPHS && !this.exact) this.goOn(id)
     this.shaken(address, flags)
     this.put(
       model,
@@ -188,7 +200,7 @@ export class Records {
       out[to + 12] = first + done; out[to + 13] = Math.min(PIECE, total - done)
       out[to + 14] = bank.firstPoint[this.from]!; out[to + 15] = bank.firstPoint[this.to]!
       out[to + 16] = bits; out[to + 17] = tribe; out[to + 18] = stage; out[to + 19] = light
-      out[to + 20] = this.blastX; out[to + 21] = this.blastY; out[to + 22] = this.push
+      out[to + 20] = this.blastX; out[to + 21] = this.blastY; out[to + 22] = this.push; out[to + 23] = this.step
     }
   }
 
@@ -211,10 +223,38 @@ export class Records {
     this.blastY = (((cell >> 8) & 0xfe) + 1) * 256
   }
 
-  /** Two models whose points are blended, and the way between them. */
+  /** Two models whose points are blended, the way between them, and how much of it is new. */
   from = 0
   to = 0
   mix = 0
+  step = 0
+
+  /**
+   * The rules change a shape once per turn, 12 times a second. Like the places it glides from one
+   * turn to the next. The memory can be a turn ahead already, so the shape of the shown turn is kept.
+   */
+  private goOn(id: number): void {
+    const { shownTurn } = this.things
+    let known = this.shapes.get(id)
+    if (known?.turn !== shownTurn) {
+      const { from, to, mix } = this
+      const now = { from, to, mix }
+      let shown = { ...now, step: 0 }
+      if (known?.turn === shownTurn - 1) {
+        const { now: before } = known
+        if (from === before.from && to === before.to) shown.step = Math.max(mix - before.mix, 0)
+        // The next two shapes begin where the last two end
+        else if (from === before.to) shown = { ...before, mix: 1, step: 1 - before.mix }
+      }
+      known = { turn: shownTurn, now, shown }
+      this.shapes.set(id, known)
+    }
+    const { from, to, mix, step } = known.shown
+    this.from = from
+    this.to = to
+    this.mix = mix
+    this.step = this.things.stands ? 0 : step
+  }
 
   /** Stone Heads, doors and the Angel change their shape (0040c9f0). */
   private shape(address: number, model: number, flags: number): void {
@@ -279,6 +319,13 @@ export class Records {
   }
 }
 
+/** The shape of an object in the memory, and how it is shown in that turn. */
+interface Shape {
+  turn: number
+  now: { from: number; to: number; mix: number }
+  shown: { from: number; to: number; mix: number; step: number }
+}
+
 /** `object.class` */
 const [BUILDING, VEHICLE] = [2, 4]
 /** Bit of `level_flags_1`: models under the pointer do not light up. */
@@ -297,9 +344,9 @@ export function isPointing(game: Game): boolean {
 export class Points {
   /**
    * The point, and of the model its middle, height and angle between the two turns, with sine and
-   * cosine. An array, because fractions in fields are garbage.
+   * cosine, and the way between its two shapes. An array, because fractions in fields are garbage.
    */
-  readonly now = new Float64Array(9)
+  readonly now = new Float64Array(10)
   /** Units of the map. */
   get x(): number {
     return this.now[0]!
@@ -349,6 +396,7 @@ export class Points {
     now[6] = angle
     now[7] = Math.sin(angle * ROUND)
     now[8] = Math.cos(angle * ROUND)
+    now[9] = data[at + 11]! + data[at + 23]! * (turnPart - 1)
   }
 
   /** Work out where a point of the chosen model is. */
@@ -359,7 +407,7 @@ export class Points {
     const c = now[8]!
     const one = 4 * (data[at + 14]! + number)
     const two = 4 * (data[at + 15]! + number)
-    const way = data[at + 11]!
+    const way = now[9]!
     const scale = data[at + 10]!
     const tilt = data[at + 8]! * ROUND
     const roll = data[at + 9]! * ROUND

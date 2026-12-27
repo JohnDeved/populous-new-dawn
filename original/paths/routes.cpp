@@ -4,22 +4,22 @@
 #include "vehicles/vehicles.h"
 
 // 004ea3b0
-GAME_FUNCTION void attach_route(Object *object, i16 route) {
+HOOKABLE void attach_route(Object *object, i16 route) {
   take_route(*object, route);
   game_state.routes[route].clear(RouteFlag::reserved);
 }
 
 // 004ea400
-GAME_FUNCTION void attach_reserved_route(Object *object, i16 route) {
+HOOKABLE void attach_reserved_route(Object *object, i16 route) {
   take_route(*object, route);
   game_state.routes[route].set(RouteFlag::reserved);
 }
 
 // 004ea460
-GAME_FUNCTION void release_route(Object *object) { drop_route(*object); }
+HOOKABLE void release_route(Object *object) { drop_route(*object); }
 
 // 004ea4c0
-GAME_FUNCTION void route_point_position(i32 number, i32 step, MapPoint *position) {
+HOOKABLE void route_point_position(i32 number, i32 step, MapPoint *position) {
   const Route &route = game_state.routes[number];
   const RoutePoint &point = step < route.point_count ? route.points[step] : route.from;
   *position = centre_of_cell(point.place());
@@ -34,7 +34,7 @@ static bool is_shareable(const Route &route, HalfCell from, HalfCell to, bool in
 }
 
 // 004ea550
-GAME_FUNCTION u16 reusable_person_route(const Object *person, const RoutePoint *from, const RoutePoint *to) {
+HOOKABLE u16 reusable_person_route(const Object *person, const RoutePoint *from, const RoutePoint *to) {
   const i32 own = person->route;
   if (own != 0 && game_state.routes[own].has(RouteFlag::reserved)) return own;
   const bool in_vehicle = person->as_person.vehicle != ObjectId::none;
@@ -50,13 +50,13 @@ GAME_FUNCTION u16 reusable_person_route(const Object *person, const RoutePoint *
 }
 
 // 004ec390
-GAME_FUNCTION void age_failed_routes() {
+HOOKABLE void age_failed_routes() {
   for (FailedRoute &failed : game_state.failed_routes)
     if (failed.turns != 0) failed.turns--;
 }
 
 // 004ec680
-GAME_FUNCTION void clear_failed_route(i32 number) {
+HOOKABLE void clear_failed_route(i32 number) {
   if (number == 0) return;
   const Route &route = game_state.routes[number];
   for (FailedRoute &failed : game_state.failed_routes)
@@ -116,7 +116,7 @@ RouteEnds correct_ends(Object &person, RouteEnds ends, HalfCell start_place, Hal
 }
 
 // 004ea6b0
-GAME_FUNCTION void correct_route_endpoints(Object *person, RoutePoint *from, RoutePoint *to) {
+HOOKABLE void correct_route_endpoints(Object *person, RoutePoint *from, RoutePoint *to) {
   const RouteEnds given{corner_of_cell(from->place()), corner_of_cell(to->place())};
   const RouteEnds ends = correct_ends(*person, given, from->place(), to->place());
   if (!ends.start_is_moved && !ends.goal_is_moved) return;
@@ -127,8 +127,7 @@ GAME_FUNCTION void correct_route_endpoints(Object *person, RoutePoint *from, Rou
 }
 
 // 004ea920
-GAME_FUNCTION u16 build_corrected_route(Object *person, const RoutePoint *from, const RoutePoint *to,
-                                        u32 turns_aboard) {
+HOOKABLE u16 build_corrected_route(Object *person, const RoutePoint *from, const RoutePoint *to, u32 turns_aboard) {
   RoutePoint start = *from, goal = *to;
   correct_route_endpoints(person, &start, &goal);
   return build_person_route(person, &start, &goal, turns_aboard);
@@ -197,7 +196,7 @@ static bool search_any_way(Object &person, RoutePoint &from, RoutePoint &to, u32
 }
 
 // 004ea970
-GAME_FUNCTION u16 build_person_route(Object *person, RoutePoint *from, RoutePoint *to, u32 turns_aboard) {
+HOOKABLE u16 build_person_route(Object *person, RoutePoint *from, RoutePoint *to, u32 turns_aboard) {
   person->clear(Flag4::route_failed);
   if (has_failed(from->place(), to->place())) {
     person->set(Flag4::route_failed);

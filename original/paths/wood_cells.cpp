@@ -5,17 +5,17 @@
 #include "scenery/scenery.h"
 
 // 00493f10
-GAME_FUNCTION Object *first_wood_in_cell(const Cell *cell, TribeId tribe) { return find_wood(*cell, tribe); }
+HOOKABLE Object *first_wood_in_cell(const Cell *cell, TribeId tribe) { return find_wood(*cell, tribe); }
 
 // 00493d50
-GAME_FUNCTION u32 block_has_wood(PackedCell block, TribeId tribe) {
+HOOKABLE u32 block_has_wood(PackedCell block, TribeId tribe) {
   for (int i = 0; i < 4; i++)
     if (find_wood(cell_at(cell_of_block(unpacked(block), i)), tribe)) return true;
   return false;
 }
 
 // 00494720
-GAME_FUNCTION void ordered_wood_cells(WoodCell *cells, PackedCell from, PackedCell block) {
+HOOKABLE void ordered_wood_cells(WoodCell *cells, PackedCell from, PackedCell block) {
   for (int i = 0; i < 4; i++) {
     const HalfCell cell = cell_of_block(unpacked(block), i);
     cells[i] = {i16(rough_distance(cell, unpacked(from))), cell.packed()};
@@ -31,8 +31,8 @@ GAME_FUNCTION void ordered_wood_cells(WoodCell *cells, PackedCell from, PackedCe
 }
 
 // 00494360
-GAME_FUNCTION Object *choose_wood_in_block(const WoodSearch *search, const WoodCandidate *candidate, u8 skip_entrance,
-                                           u8 skip_needed) {
+HOOKABLE Object *choose_wood_in_block(const WoodSearch *search, const WoodCandidate *candidate, u8 skip_entrance,
+                                      u8 skip_needed) {
   WoodCell cells[4];
   ordered_wood_cells(cells, search->cell, candidate->cell);
   for (const WoodCell &place : cells) {
@@ -57,7 +57,7 @@ static i32 wood_needed_at(const Object &building, PackedCell cell) {
 }
 
 // 00494490
-GAME_FUNCTION bool wood_needed_by_neighbors(PackedCell cell_number, TribeId tribe) {
+HOOKABLE bool wood_needed_by_neighbors(PackedCell cell_number, TribeId tribe) {
   const HalfCell place = unpacked(cell_number);
   const ObjectId buildings[4] = {cell_at(place.moved(2, 0)).building_id(), cell_at(place.moved(-2, 0)).building_id(),
                                  cell_at(place.moved(0, 2)).building_id(), cell_at(place.moved(0, -2)).building_id()};
@@ -75,8 +75,7 @@ GAME_FUNCTION bool wood_needed_by_neighbors(PackedCell cell_number, TribeId trib
 }
 
 // 00494d10
-GAME_FUNCTION WoodRoute measure_wood_route(PackedCell from, PackedCell block, Object *person, i16 *length,
-                                           TribeId tribe) {
+HOOKABLE WoodRoute measure_wood_route(PackedCell from, PackedCell block, Object *person, i16 *length, TribeId tribe) {
   WoodCell cells[4];
   ordered_wood_cells(cells, from, block);
   RouteMeasure &measure = game_state.route_measure;

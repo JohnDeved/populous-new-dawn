@@ -5,7 +5,7 @@
 static i32 slope(i32 difference, i32 share) { return difference * share >> 8; }
 
 // 0044e940
-GAME_FUNCTION i16 calc_point_height(u16 x, u16 y) {
+HOOKABLE i16 calc_point_height(u16 x, u16 y) {
   const HalfCell place{u8(x >> 8), u8(y >> 8)};
   const auto [own, plus_y, plus_xy, plus_x] = corner_heights(place);
   // Place inside the cell, in 256 parts of its side

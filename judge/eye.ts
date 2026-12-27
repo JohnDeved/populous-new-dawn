@@ -82,7 +82,7 @@ export class Eye {
     const view = (this.view = new View(exact))
     const things = (this.things = new Things(game, exact ? originalPart(game) : undefined))
     const ground = (this.ground = new Ground(game, given))
-    const records = (this.records = new Records(game, banks, things))
+    const records = (this.records = new Records(game, banks, things, exact))
     const sorted = (this.sorted = new Sorted(banks))
     const disc = (this.disc = new Disc(exact))
     const stage = {

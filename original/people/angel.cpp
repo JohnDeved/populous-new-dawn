@@ -16,7 +16,7 @@ static bool can_be_distracted(const Object &angel) {
 }
 
 // 004de570
-GAME_FUNCTION void angel_attacked_by_firewarrior(Object *angel, const Object *shooter) {
+HOOKABLE void angel_attacked_by_firewarrior(Object *angel, const Object *shooter) {
   if (angel->as_angel.anger < most_anger) angel->as_angel.anger++;
   // Indoors she can only reach the people on a tower
   if (shooter->has(Flag2::indoors) && !building_at_person(shooter, i8(BuildingModel::guard_tower))) return;

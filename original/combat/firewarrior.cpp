@@ -26,8 +26,8 @@ static bool sees_building(const Object &shooter, const Cell &cell) {
 }
 
 // 0051f470
-GAME_FUNCTION Seen detect_firewarrior_target(const Object *shooter, PackedCell centre, i32 across, i32 up,
-                                             i8 with_buildings, i8 only_preferred) {
+HOOKABLE Seen detect_firewarrior_target(const Object *shooter, PackedCell centre, i32 across, i32 up, i8 with_buildings,
+                                        i8 only_preferred) {
   const HalfCell first = unpacked(centre).moved(-across, -up);
   for (i32 row = 0; row != up + 1; row++) {
     for (i32 column = 0; column != across + 1; column++) {
