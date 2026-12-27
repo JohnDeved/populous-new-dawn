@@ -10,8 +10,8 @@ const CELLS = 128
 export const FRAME = 6
 /** Ids of objects are smaller than this. */
 const IDS = 2000
-/** Farther than this in a turn is a jump: two cells. */
-const JUMP = 1024
+/** Farther than this in a turn is a jump: three cells. The shots of spells fly 1400. */
+const JUMP = 1536
 
 /** `draw_type.kind` */
 export const [EFFECT, MODEL, STAGED, PERSON, DEBRIS, INSECTS, LINKED, FROM_BELOW] = [
@@ -21,7 +21,11 @@ export const [TORNADO, BOLT, SWAMP] = [17, 18, 19] as const
 /** The original draws these where they are, and all others one step behind, as bits. */
 const AT_PLACE = (1 << DEBRIS) | (1 << INSECTS) | (1 << FROM_BELOW) | (1 << TORNADO) | (1 << BOLT)
 /** `object.render_flags` */
-const HIDDEN = 0x10
+const [HIDDEN, UPRIGHT, OWN_SCALE] = [0x10, 0x20, 0x200]
+/** Fields of a model without a name in the record `object`. */
+const [SCALE, TILT, ROLL] = [0x68, 0x6c, 0x6e]
+/** `object.class` of sparks and the like. Their records are used again in the same turn. */
+const SPARK = 7
 /** `object.flags3`: moves smoothly between two turns. */
 const SMOOTH = 0x100
 /** `level_flags`: only cells with the flag are seen. */
@@ -55,6 +59,13 @@ export class Things {
   readonly dy = new Float32Array(IDS)
   readonly dheight = new Float32Array(IDS)
   readonly dangle = new Float32Array(IDS)
+  /** The same for models: tilt, roll, and their own scale, or 0 for that of the model. */
+  readonly tilt = new Float32Array(IDS)
+  readonly roll = new Float32Array(IDS)
+  readonly scale = new Float32Array(IDS)
+  readonly dtilt = new Float32Array(IDS)
+  readonly droll = new Float32Array(IDS)
+  readonly dscale = new Float32Array(IDS)
 
   /** The offsets of the fields of an object. */
   readonly at
@@ -63,6 +74,8 @@ export class Things {
   private readonly types: number
   /** Class, model and address of the object whose place is known. */
   private readonly known = new Int32Array(IDS)
+  /** How many turns it has seen, up to 255 and from 0 again. */
+  private readonly age = new Uint8Array(IDS)
   /** The turn whose places these are. */
   shownTurn = 0
   /** No turn has come since: everything stands, for example in a pause. */
@@ -74,7 +87,10 @@ export class Things {
   private cellY = 0
   private readonly around = circle(REACH)
 
-  /** `isDrawn` can leave out cells, counted from the camera's. */
+  /**
+   * `isDrawn` can leave out cells, counted from the camera's, for exact pictures. Those also move only
+   * what the original moves between two turns.
+   */
   constructor(game: Game, isDrawn?: (column: number, row: number) => boolean) {
     this.game = game
     this.isDrawn = isDrawn
@@ -116,7 +132,8 @@ export class Things {
   /** No turn was played, as in a pause: everything stays at the end of its way. */
   private stand(): void {
     this.stands = true
-    for (const way of [this.dx, this.dy, this.dheight, this.dangle]) way.fill(0)
+    const { dx, dy, dheight, dangle, dtilt, droll, dscale } = this
+    for (const way of [dx, dy, dheight, dangle, dtilt, droll, dscale]) way.fill(0)
     this.stale = true
   }
 
@@ -242,9 +259,9 @@ export class Things {
   }
 
   /**
-   * An object is drawn on its way from the place before its last turn to its place. Its
-   * velocity says how far that was. If several turns were played at once, or the original does
-   * not blend it, the way starts where we have shown it last.
+   * An object is drawn on its way from where we have shown it last to its place. The original goes by
+   * the velocity instead, so all that it moves without one jumps there: stones that rise, trees that
+   * grow, buildings that shake, shots, sparks. What is new comes by its velocity here too.
    */
   private take(id: number, address: number, several: boolean): void {
     const { at } = this
@@ -260,19 +277,26 @@ export class Things {
     let dy = data.getInt16(address + at.velocity_y, true)
     let dheight = data.getInt16(address + at.velocity_height, true)
     let dangle = data.getInt16(address + at.angle_change, true)
-    if (atPlace && this.known[id] !== key) dx = dy = dheight = dangle = 0
+    const age = bytes[address + at.counter]!
+    const isNew =
+      this.known[id] !== key ||
+      (bytes[address + at.class] === SPARK && age < this.age[id]! && this.age[id]! < 200)
+    if (atPlace && isNew) dx = dy = dheight = dangle = 0
     else if (!atPlace && !(data.getUint32(address + at.flags3, true) & SMOOTH)) {
       // The original leaves these one step behind
       ;[x, y, height, angle] = [x - dx, y - dy, height - dheight, angle - dangle]
       dx = dy = dheight = dangle = 0
-    } else if ((several || atPlace) && this.known[id] === key) {
+    }
+    if (!isNew && (several || atPlace || !this.isDrawn)) {
       dx = shortest(x - this.x[id]!)
       dy = shortest(y - this.y[id]!)
       dheight = height - this.height[id]!
-      dangle = ((angle - this.angle[id]! + 3072) & 2047) - 1024
+      dangle = turnOf(angle - this.angle[id]!)
       if (Math.abs(dx) > JUMP || Math.abs(dy) > JUMP) dx = dy = dheight = dangle = 0
     }
+    this.takeBody(id, address, kind, isNew)
     this.known[id] = key
+    this.age[id] = age
     this.x[id] = x
     this.y[id] = y
     this.height[id] = height
@@ -281,6 +305,24 @@ export class Things {
     this.dy[id] = dy
     this.dheight[id] = dheight
     this.dangle[id] = dangle
+  }
+
+  /** How a model stands, and how large it is. */
+  private takeBody(id: number, address: number, kind: number, isNew: boolean): void {
+    if (kind !== MODEL && kind !== STAGED && kind !== FROM_BELOW) return
+    const { data } = this.game.rules
+    const flags = data.getUint16(address + this.at.render_flags, true)
+    const tilt = flags & UPRIGHT ? 0 : data.getInt16(address + TILT, true)
+    const roll = flags & UPRIGHT ? 0 : data.getInt16(address + ROLL, true)
+    const own = kind === MODEL && flags & OWN_SCALE
+    const scale = own ? data.getUint32(address + SCALE, true) / 256 : 0
+    const goesOn = !isNew && !this.isDrawn
+    this.dtilt[id] = goesOn ? turnOf(tilt - this.tilt[id]!) : 0
+    this.droll[id] = goesOn ? turnOf(roll - this.roll[id]!) : 0
+    this.dscale[id] = goesOn && scale && this.scale[id] ? scale - this.scale[id]! : 0
+    this.tilt[id] = tilt
+    this.roll[id] = roll
+    this.scale[id] = scale
   }
 
   private grow(): void {
@@ -298,6 +340,9 @@ const [FIRST_OBJECT, DRAW_TYPE, LINK] = [6, 11, 0x68]
 
 /** Way that is left, a hair more than calculated because 40 * 0.3 may give 11.99999. */
 const cut = (way: number, part: number) => Math.trunc(way * part + Math.sign(way) * 1e-6) - way
+
+/** Shortest way from one angle to another. */
+const turnOf = (way: number) => ((way + 3072) & 2047) - 1024
 
 /** Shortest way on the round map. */
 export const shortest = (way: number) => ((Math.round(way) + 0x8000) & 0xffff) - 0x8000
