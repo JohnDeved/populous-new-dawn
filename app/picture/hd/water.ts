@@ -39,6 +39,8 @@ const LEVELS = {
 const TEXELS = 32
 /** The ground at the shore rises so many rows with each texel. */
 const RISES = 2.5
+/** The sky lies fully in water that is seen more flatly than this: 1 less the sine of the angle. */
+const STEEPEST = 0.86
 /** Waves follow so much of the painted edge, or each of its small islands would have foam. */
 const CALMER = 0.2
 /** How the detail moves the rows, as in `Painter`: per row, and the least and most of it. */
@@ -122,7 +124,7 @@ export class Water {
   private readonly air: Air
   private readonly level
   readonly waves = withCopies(new DataTexture(paintWaves(), WAVES, WAVES))
-  private readonly eye: Node<'vec3'>
+  private readonly toward: (point: Node<'vec3'>) => Node<'vec3'>
   private readonly horizon: Node<'float'>
   /** Counts the waves that have come, with the part of the next one. */
   private readonly tide = uniform(0)
@@ -153,11 +155,11 @@ export class Water {
   /** 1 in a mission that hides what nobody has seen. */
   private readonly foggy = uniform(0)
 
-  /** `eye`: from the eye to the point that the camera looks at. `horizon`: how far it is, in the same units. */
-  constructor(air: Air, level: HdLevel, eye: Node<'vec3'>, horizon: Node<'float'>) {
+  /** `toward`: from the eye to a place, as `View.toward`. `horizon`: how far it is, in the same units. */
+  constructor(air: Air, level: HdLevel, toward: Water['toward'], horizon: Node<'float'>) {
     this.air = air
     this.level = LEVELS[level]
-    this.eye = eye
+    this.toward = toward
     this.horizon = horizon
     this.waves.wrapS = this.waves.wrapT = RepeatWrapping
     this.waves.anisotropy = 2
@@ -184,6 +186,9 @@ export class Water {
     if (this.molten.value) this.foam.value.setRGB(...HOT)
     else this.foam.value.set('#f4f8fa').lerp(this.hue.value, 0.12)
   }
+
+  /** So much is mirrored: from high above less and less, or it would only be blocks. */
+  readonly mirrors = uniform(1)
 
   /** A new picture. `turns`: of the game, with the part of the next one. `close`: 0 in the normal view, up to 1. */
   look(turns: number, right: { x: number; z: number }, close: number): void {
@@ -291,11 +296,12 @@ export class Water {
       const shown = mix(all, white, foam.min(0.94))
       const glows = foam.max(wet.mul(0.5)).mul(molten).mul(0.5)
       // A clear mirror at a flat angle, less when looking down. It begins at the shore, not under foam
-      const look = point.add(this.eye).toVar()
+      const look = this.toward(point).toVar()
       const down = look.y.abs().div(look.length()).oneMinus()
-      const flat = down.div(this.eye.y.abs().div(this.horizon).oneMinus()).clamp(0, 1)
+      const flat = down.div(STEEPEST).clamp(0, 1)
       const share = mix(0.28, 0.58, flat.pow(4))
         .mul(wet)
+        .mul(this.mirrors)
         .mul(foam.oneMinus())
         .mul(fold.mul(0.55).add(1))
         .mul(
@@ -348,7 +354,7 @@ export class Water {
 
   /** Water without its foam. `picture`: the original's. */
   private surface(place: Place, picture: Node<'vec3'>): Node<'vec3'> {
-    const { air, eye, horizon, level, hue, shallow, molten } = this
+    const { air, horizon, level, hue, shallow, molten } = this
     const { light, point, at, away, far, deep, first, second } = place
     const darker = far.sub(90).div(140).clamp(0, 1).mul(-0.14).add(1)
     const water = mix(shallow, picture.mul(darker), deep.mul(0.75).add(0.25))
@@ -358,7 +364,7 @@ export class Water {
     const lit = water.mul(light).mul(steps.mul(0.075).add(0.92))
     const glows = picture.mul(steps.mul(0.14).add(1)).mul(SHINES)
     // The sky in it: a hint far away and on the crests, bright more than coloured
-    const seen = point.add(eye).toVar()
+    const seen = this.toward(point).toVar()
     const distance = seen.length().div(horizon).toVar()
     const flat = distance.sub(0.55).div(0.45).clamp(0, 1).toVar()
     const sky = mix(air.middle, air.low, flat.add(slope.mul(0.5)).clamp(0, 1)).toVar()

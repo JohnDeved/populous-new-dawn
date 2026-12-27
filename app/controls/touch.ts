@@ -316,6 +316,7 @@ export function createTouch(
       hands.key(SHIFT, false)
       return
     }
+    if (!on && camera.isFar) return
     if (!on) hands.point(personNear(finger), above(finger))
     holdDown(RIGHT)
   }
@@ -375,7 +376,7 @@ export function createTouch(
     switch (doing) {
       case 'waits':
         clearTimeout(timer)
-        if (globals.draw_mode !== GLOBE) return look()
+        if (globals.draw_mode !== GLOBE || camera.isFree) return look()
         // The left button turns the globe
         hands.point(finger.start)
         holdDown(LEFT)
@@ -437,7 +438,10 @@ export function createTouch(
     if (lost) return
     const isTap = was === 'waits' || (was === 'chooses' && covered())
     if (isTap && waitsForSpace()) return tapKey(SPACE)
-    if (was === 'waits') {
+    if (was === 'waits' && camera.isFar) {
+      const { ground } = picture.pick(finger.x, finger.y)
+      if (ground) camera.visit(ground)
+    } else if (was === 'waits') {
       hands.point(personNear(finger))
       press(LEFT)
     } else if (was === 'chooses') {

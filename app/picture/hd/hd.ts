@@ -29,13 +29,13 @@ import {
   RenderTarget,
   RGFormat,
   Vector2,
-  Vector3,
 } from 'three/webgpu'
 import type { HdLevel, Looks, Moment } from '../../parts.ts'
 import { AS_IT_IS, DARK, SHINES, SIDE, SOUL, STANDS } from '../sorted.ts'
 import type { Stage } from '../stage.ts'
 import type { Tiles } from '../tiles.ts'
-import { EYE } from '../view.ts'
+import { upAt } from '../ball.ts'
+import { EYE, ramp } from '../view.ts'
 import { Depth, type Skin } from './depth.ts'
 import { Daytime } from './daytime.ts'
 import { Film } from './film.ts'
@@ -110,8 +110,13 @@ const LEVELS = {
 const [FAR, CLOSE] = [0.006, 0.036]
 /** Higher up it gets less, and is gone where all is so many octaves smaller than in the normal view. */
 const GONE = 0.52
-/** So far behind what the camera looks at all is sharp, in EYE: in the normal view, and close up. */
+/** So far behind what the camera looks at all is sharp, as parts of the way from the eye: in the normal view, and close up. */
 const SHARP = [1.1, 1.05] as const
+/** On this way of the eye, in octaves, the ball gets its day and its night, and so dark is the night. */
+const WHOLE = [1, 2.2] as const
+const SHADY = 0.72
+/** On this way the water stops to mirror. */
+const MIRRORS = [0.5, 1.4] as const
 /** Haze begins so many cells behind the point that the camera looks at, and is full at the last. */
 const HAZE = [6, 13.5] as const
 /** The light of a soul that rises. */
@@ -154,7 +159,7 @@ interface Entry {
   stood: Node<'vec4'>
   /** Texels of its picture above the foot. */
   high: Node<'float'>
-  /** From the eye, in EYE. */
+  /** From the eye, 1 where the camera looks. */
   distance: Node<'float'>
   /** 1 at an edge on the side of the sun. */
   rim: Node<'float'>
@@ -192,8 +197,8 @@ export class Hd {
   /** No shader uses it. */
   private readonly camera = new OrthographicCamera()
   private readonly horizon = uniform(1)
-  /** From the eye to the point that the camera looks at. */
-  readonly eye = uniform(new Vector3())
+  /** The whole world is seen, 0 to 1. */
+  private readonly whole = uniform(0)
   /** How much the sun meets what faces the camera, and where it is on the screen: right and up. */
   private readonly front = uniform(0)
   private readonly side = uniform(new Vector2())
@@ -206,13 +211,18 @@ export class Hd {
     this.stage = stage
     this.level = level
     this.camera.matrixWorldAutoUpdate = false
-    this.depth = new Depth(own.relief, this.eye, this.air.toSun)
+    this.depth = new Depth(own.relief, point => view.toward(point), this.air.toSun)
     this.smoke = new Smoke(this.wind, this.side)
     this.shadow = new SunShadow(renderer, this.air, own)
-    this.water = new Water(this.air, level, this.eye, this.horizon.mul(EYE))
+    this.water = new Water(
+      this.air,
+      level,
+      point => view.toward(point),
+      this.horizon.mul(view.back)
+    )
     this.clouds = new Clouds(this.air)
-    this.sight = new Sight(this.air, view, this.clouds)
-    this.heaven = new Heaven(renderer, this.air, view, level, colour =>
+    this.sight = new Sight(this.air, view, this.region, this.clouds)
+    this.heaven = new Heaven(renderer, this.air, view, this.region, level, colour =>
       // As sharp as what the camera looks at, and see `isSky`
       both(vec4(colour, 1), vec4(1, -1, 0, 1))
     )
@@ -283,17 +293,17 @@ export class Hd {
     this.flock?.dispose()
     this.rays?.dispose()
     const { renderer, view } = this.stage
-    const { air, shadow, lamps, sight, heaven } = this
+    const { air, region, shadow, lamps, sight, heaven } = this
     const distances = world.textures[1]!
     const flock = new Flock(renderer, view, sight, heaven, distances, this.level)
     this.flock = flock
     const own = LEVELS[this.level]
     this.rays =
       own.rays && RAYS
-        ? new Rays(renderer, air, view, shadow, lamps, distances, own.rays)
+        ? new Rays(renderer, air, view, shadow, lamps, region, distances, own.rays)
         : undefined
     this.mirror = new Mirror(view, world, this.level, this.water.waves, slope => {
-      const up = heaven.mirrored(slope).toVar()
+      const up = region.mirrored(slope).toVar()
       return flock.before(heaven.colour(up), up)
     })
     this.film = new Film(renderer, air, world, own, this.mirror, flock, this.rays)
@@ -327,34 +337,37 @@ export class Hd {
     lamps.look(region, x / 2, y / 2)
     lamps.begin(x, y, tick)
     this.wind.look(seconds, view.right.value)
+    /** How large all is, beside the normal view. */
+    const size = ((camera.scale / this.normal.scale) * EYE) / view.back.value
     // How close the camera is: 0 in the normal view, 1 twice as close
-    const close = Math.min(Math.max(camera.scale / this.normal.scale - 1, 0), 1)
+    const close = Math.min(Math.max(size - 1, 0), 1)
     this.water.look(turns, view.right.value, close)
+    this.water.mirrors.value = 1 - ramp(MIRRORS, view.back.value)
     this.clouds.look(view.camera.value, dt)
-    heaven.look(camera, region, dt, (view.zoom.value.y * screen.height * screen.scale) / 5)
+    heaven.look(camera, dt, (view.zoom.value.y * screen.height * screen.scale) / 5)
     this.rays?.look(region, view)
     const { value: sun } = air.toSun
-    const [right, up, ahead] = [view.right.value, view.up.value, view.ahead.value]
-    const flat = Math.hypot(ahead.x, ahead.z) || 1
-    this.eye.value.copy(ahead).multiplyScalar(EYE)
-    this.front.value = -(sun.x * ahead.x + sun.z * ahead.z) / flat
+    const [right, up] = [view.right.value, view.up.value]
+    this.front.value = sun.x * right.z - sun.z * right.x
     this.side.value.set(sun.dot(right), Math.max(sun.dot(up), 0.3)).normalize()
 
-    this.grass?.look(moment, camera.scale / this.normal.scale)
+    this.grass?.look(moment, size)
 
-    const horizon = region.horizon / EYE
+    const back = view.back.value
+    const horizon = region.horizon / back
     this.horizon.value = horizon
+    this.whole.value = ramp(WHOLE, back)
     if (!film) return
     const from = SHARP[0] + (SHARP[1] - SHARP[0]) * close
     film.sharp.value.set(0.3 * close, 0.8 * close, from, Math.max(horizon, from + 0.1))
     // Nothing above this row of the picture is so far away
-    film.top = close ? 1 : region.rowOf(view, from * EYE)
-    const high = Math.max(Math.log2(this.normal.scale / camera.scale) / GONE, camera.globe, 0)
+    film.top = close ? 1 : region.rowOf(view, from * back)
+    const high = Math.max(-Math.log2(size) / GONE, 0)
     const less = Math.max(1 - high, 0) ** 2
     film.soft.value = (FAR + (CLOSE - FAR) * close) * less * hdBlur
     film.glow.value = 0.75 * hdGlow
     depth.steep.value = RELIEF[0] + (RELIEF[1] - RELIEF[0]) * close
-    const last = Math.max(HAZE[1], ((horizon - 1) * EYE) / 256)
+    const last = Math.max(HAZE[1], ((horizon - 1) * back) / 256)
     this.haze.value.set((HAZE[0] * last) / HAZE[1], last)
   }
 
@@ -387,6 +400,16 @@ export class Hd {
     this.film!.draw(this.camera)
   }
 
+  /** How light it is there: far out the world has a side toward the sun and one in the shade. */
+  private sided(point: Node<'vec3'>): Node<'float'> {
+    const up = upAt(point, this.stage.view.radius)
+    const lit = dot(up, this.air.toSun)
+      .smoothstep(-0.25, 0.5)
+      .mul(1 - SHADY)
+      .add(SHADY)
+    return mix(1, lit, this.whole)
+  }
+
   /** Between the sky above and the ground below. */
   private open(normal: Node<'vec3'>): Node<'vec3'> {
     return mix(this.air.below, this.air.above, normal.y.mul(0.5).add(0.5))
@@ -406,7 +429,7 @@ export class Hd {
     const sun = facing.mul(shadow.light(point, normal)).mul(near.a)
     // Under a cloud the sky gives less light as well
     const open = this.open(normal).mul(near.a.mul(0.4).add(0.6))
-    return air.light.mul(sun).add(open).add(this.tamed(near.rgb))
+    return air.light.mul(sun).add(open).mul(this.sided(point)).add(this.tamed(near.rgb))
   })
 
   /** Where the eye meets the texels of the land, that lie at different heights: see `Materials.meets`. */
@@ -416,7 +439,7 @@ export class Hd {
     point: Node<'vec3'>,
     up: Node<'vec3'>
   ): Node<'vec4'> | undefined {
-    return this.materials.meets(tiles, cells, up, point.add(this.eye))
+    return this.materials.meets(tiles, cells, up, this.stage.view.toward(point))
   }
 
   /** What the ground is at a flat place. `land` is 0 on water, `met` is what the eye sees there, in
@@ -453,7 +476,7 @@ export class Hd {
     distance: Node<'float'>
   ): Node<'vec4'> {
     const dense = this.grass?.density(distance) ?? float(0)
-    return this.materials.shown(own, light, ground, point.add(this.eye), dense)
+    return this.materials.shown(own, light, ground, this.stage.view.toward(point), dense)
   }
 
   /**
@@ -495,8 +518,8 @@ export class Hd {
       .mul(tilt.y.mul(UPWARD).add(1).max(0.3))
       .mul(ALL)
     const sun = mix(facing, THROUGH, thin).mul(reached).mul(rough).mul(GAIN)
-    const all = air.light.mul(sun).add(this.open(normal).mul(open)).add(this.tamed(near.rgb))
-    return all.mul(skin.shade)
+    const all = air.light.mul(sun).add(this.open(normal).mul(open)).mul(this.sided(point))
+    return all.add(this.tamed(near.rgb)).mul(skin.shade)
   }
 
   /**
@@ -514,10 +537,10 @@ export class Hd {
   /** Cells behind the middle where the haze begins, and where it is full. The same in all views. */
   private readonly haze = uniform(new Vector2(...HAZE))
 
-  /** Far things take the colour of the air, up to `most`. `distance` from the eye, in EYE. */
+  /** Far things take the colour of the air, up to `most`. `distance`: see `Entry`. */
   private hazed(colour: Node<'vec3'>, distance: Node<'float'>, most = 1): Node<'vec3'> {
     const { air, haze } = this
-    const cells = distance.sub(1).mul(EYE / 256)
+    const cells = distance.sub(1).mul(this.stage.view.back.div(256))
     const far = cells.sub(haze.x).div(haze.y.sub(haze.x)).clamp(0, 1).toVar()
     return mix(colour, air.haze, far.mul(far).mul(air.hazy).min(most))
   }
@@ -567,7 +590,7 @@ export class Hd {
         .ElseIf(kind.equal(SIDE), () => {
           const flat = cross(across, down).toVar()
           const side = flat.div(flat.length().max(0.000001)).toVar()
-          side.mulAssign(select(dot(side, point.add(this.eye)).greaterThan(0), -1, 1))
+          side.mulAssign(select(dot(side, this.stage.view.toward(point)).greaterThan(0), -1, 1))
           const free = float(1).toVar()
           If(dot(turned.xyz, turned.xyz).greaterThan(0.2), () => {
             // The back of a leaf or a fence is seen as well

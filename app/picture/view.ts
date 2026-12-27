@@ -21,8 +21,8 @@ import {
   vec4,
 } from 'three/tsl'
 import { type Node, Vector2, Vector3 } from 'three/webgpu'
-import type { Moment } from '../parts.ts'
-import { entry, wrap as laidOut, unwrap, unwrapped, wrapped } from './ball.ts'
+import type { Moment, Picture } from '../parts.ts'
+import { entry, flattened, wrap as laidOut, unwrap, unwrapped, wrapped } from './ball.ts'
 
 /** From the point the camera looks at back to the eye. The free zoom of 2D-HD has another in each picture. */
 export const EYE = 6500
@@ -108,6 +108,12 @@ export class Found {
   }
 }
 
+/** 0 to 1 on the way of the eye through a range, in octaves farther than in the normal view. */
+export const ramp = ([from, to]: readonly [number, number], back: number): number => {
+  const part = Math.min(Math.max((Math.log2(back / EYE) - from) / (to - from), 0), 1)
+  return part * part * (3 - 2 * part)
+}
+
 export class View {
   /** Point under the camera, in units of the map. */
   readonly camera = uniform(new Vector2())
@@ -124,6 +130,10 @@ export class View {
   /** The same for shaders that nobody builds anew, 0 or 1, and the size of the ball. */
   private readonly round = uniform(0)
   readonly radius = uniform(RADIUS)
+  /** The camera looks at a point so high over the map. */
+  readonly raise = uniform(0)
+  /** The middle of the ball from the eye: so far down in the picture, and ahead. */
+  readonly core = uniform(new Vector2())
   /** The same in units of the screen, for the processor. */
   private scale = 0
   private centre = { x: 0, y: 0 }
@@ -146,7 +156,10 @@ export class View {
    * Take over the camera and the size of the screen, once per picture. `matrix` is the original's
    * own, for exact pictures: it turns the camera in whole numbers, 1 is 16384.
    */
-  look({ camera, screen }: Moment, matrix?: Int32Array): void {
+  look(
+    { camera, screen }: Partial<Moment> & Pick<Moment, 'camera' | 'screen'>,
+    matrix?: Int32Array
+  ): void {
     const { exact, shift } = this
     const { x: shakeX, y: shakeY, angle: shakeAngle } = camera.shake ?? { x: 0, y: 0, angle: 0 }
     this.camera.value.set(wrap(camera.x + shakeX), wrap(camera.y + shakeY))
@@ -183,9 +196,12 @@ export class View {
     this.round.value = Number(this.isRound)
     this.radius.value = camera.radius ?? RADIUS
     this.back.value = EYE
+    this.raise.value = this.isRound ? (camera.raise ?? 0) : 0
     // Without the ball a smaller picture stands for an eye farther away
     if (this.isRound) this.back.value = camera.back ?? EYE
     else if (camera.back) this.scale *= EYE / camera.back
+    const over = this.radius.value + this.raise.value
+    this.core.value.set(over * level, this.back.value + over * down)
     const [halfWidth, halfHeight] = [screen.width / 2, screen.height / 2]
     this.zoom.value.set(this.scale / halfWidth, this.scale / halfHeight)
     this.middle.value.set(this.centre.x / halfWidth - 1, 1 - this.centre.y / halfHeight)
@@ -206,7 +222,9 @@ export class View {
     return this.isRound ? this.lay(point) : this.sink(point)
   }
   private lay(point: Node<'vec3'>): Node<'vec3'> {
-    const laid = laidOut(point, this.radius).toVar()
+    const laid = laidOut(point, this.radius)
+      .sub(vec3(0, this.raise, 0))
+      .toVar()
     return vec3(dot(laid, this.right), dot(laid, this.up), dot(laid, this.ahead))
   }
   private sink(point: Node<'vec3'>): Node<'vec3'> {
@@ -218,16 +236,31 @@ export class View {
     return vec3(x, turned.y.sub(this.exact ? floor(drop) : drop), z)
   }
 
+  /**
+   * For 2D-HD: the way from the eye to a place of worldPoint, as it is seen from the ground there. So all light can
+   * be worked out on the flat map.
+   */
+  toward(point: Node<'vec3'>): Node<'vec3'> {
+    const way = laidOut(point, this.radius)
+      .add(this.ahead.mul(this.back))
+      .sub(vec3(0, this.raise, 0))
+    return flattened(way.toVar(), point, this.radius)
+  }
+
   private get far(): Node<'float'> {
     return this.exact ? float(EYE) : this.back
   }
 
   /** The way back, from a place on the screen, -1 to 1, and its depth, to the flat world. */
   unbend(place: Node<'vec2'>, depth: Node<'float'>): Node<'vec3'> {
-    const { x, y } = place.sub(this.middle).mul(depth.add(this.far)).div(this.zoom)
+    return this.flatten(vec3(place.sub(this.middle).mul(depth.add(this.far)).div(this.zoom), depth))
+  }
+
+  /** The way back from `bend`. */
+  flatten({ x, y, z: depth }: Node<'vec3'>): Node<'vec3'> {
     if (this.isRound) {
       const laid = this.right.mul(x).add(this.up.mul(y)).add(this.ahead.mul(depth))
-      return unwrap(laid, this.radius)
+      return unwrap(laid.add(vec3(0, this.raise, 0)), this.radius)
     }
     const above = y.add(x.mul(x).add(depth.mul(depth)).mul(this.curvature))
     return this.right.mul(x).add(this.up.mul(above)).add(this.ahead.mul(depth))
@@ -352,7 +385,8 @@ export class View {
     const back = this.back.value
     const [wayX, wayY] = [way(map[0]! - camera.value.x) / 2, way(map[1]! - camera.value.y) / 2]
     wrapped(wayX, map[2]!, wayY, this.radius.value, laid)
-    const { 0: x, 1: y, 2: z } = laid as unknown as [number, number, number]
+    const { 0: x, 1: high, 2: z } = laid as unknown as [number, number, number]
+    const y = high - this.raise.value
     const across = x * right.value.x + z * right.value.z
     const above = x * up.value.x + y * up.value.y + z * up.value.z
     const depth = x * ahead.value.x + y * ahead.value.y + z * ahead.value.z
@@ -367,6 +401,20 @@ export class View {
       above
     )
     return true
+  }
+  /** After `locate`: whether the ball hides the place, though it may stand so high over the ground. */
+  isHidden(high: number): boolean {
+    if (!this.isRound) return false
+    const { across, above, depth } = this.found
+    const { back, radius, core } = this
+    // The place and the middle of the world from the eye
+    const far = depth + back.value
+    const { x: under, y: before } = core.value
+    const way = across * across + above * above + far * far
+    const share = (far * before - above * under) / way
+    if (share > 1) return false
+    const inside = Math.max(radius.value - high, 0)
+    return under * under + before * before - share * share * way < inside * inside
   }
   /** Garbage would come from a new one for each place. */
   private readonly laid = new Float64Array(3)
@@ -391,7 +439,7 @@ export class View {
       const above = aimed[1]! * unit
       unwrapped(
         across * right.value.x + above * up.value.x + depth * ahead.value.x,
-        above * up.value.y + depth * ahead.value.y,
+        above * up.value.y + depth * ahead.value.y + this.raise.value,
         across * right.value.z + above * up.value.z + depth * ahead.value.z,
         this.radius.value,
         laid
@@ -415,10 +463,10 @@ export class View {
    * land it is right before the eye.
    */
   enter(height: number): number {
-    const { aimed, scale, radius, up, ahead } = this
+    const { aimed, scale, radius, core } = this
     const back = this.back.value
     if (!this.isRound) return -back
-    const [under, before] = [radius.value * up.value.y, back - radius.value * ahead.value.y]
+    const { x: under, y: before } = core.value
     const [x, y] = [aimed[0]! / scale, aimed[1]! / scale]
     const far = entry(x, y, under, before, radius.value + height)
     return Math.max(far, 0) - back
@@ -438,3 +486,20 @@ const whole = (value: number, exact: boolean) => (exact ? Math.floor(value) : va
 const wrap = (place: number) => place - 65536 * Math.floor(place / 65536)
 /** The short way around the world. */
 export const way = (distance: number) => distance - 65536 * Math.floor(distance / 65536 + 0.5)
+
+/** `Picture.landAt`, on the ball of 2D-HD. */
+let other: View | undefined
+export const landAt: Picture['landAt'] = (camera, screen, x, y, height, found) => {
+  if (!other) {
+    other = new View(false)
+    other.isRound = true
+  }
+  other.look({ camera, screen })
+  other.aim(x, y)
+  const depth = other.enter(height)
+  if (Number.isNaN(depth)) return false
+  other.reach(depth)
+  found.x = other.reached[0]!
+  found.y = other.reached[1]!
+  return true
+}

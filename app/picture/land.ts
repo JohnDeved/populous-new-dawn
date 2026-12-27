@@ -48,10 +48,12 @@ import type { Lamps } from './hd/lamps.ts'
 import { toLight } from './hd/light.ts'
 import { type Layer, PASS, type Stage } from './stage.ts'
 import { printed, Tiles } from './tiles.ts'
-import { cellNode, STEP } from './view.ts'
+import { cellNode, EYE, REACH as LAST, STEP } from './view.ts'
 
 /** Cells from the camera to the edge. More than any view shows, also on very wide screens. */
 const REACH = 44
+/** The free zoom of 2D-HD shows up to half of the world, and hills behind its edge: more when the eye goes out. */
+const [FARTHEST, MORE] = [64, 9]
 /** Units of depth that ground under a building or a Stone Head is painted earlier. */
 const FOOTPRINT = 0x100
 /**
@@ -110,7 +112,9 @@ export function land(stage: Stage): Layer {
         const corner = select(crossed, both.zw, both.xy).toVar()
         const at = here.add(corner).toVar()
         const { x: height, y: light } = ground.corner(at).toVar()
-        const flat = view.worldPoint(at.mul(512), height)
+        // Half around the world the short way would not be the same for all corners of a triangle
+        const way = at.mul(512).sub(view.camera).div(2)
+        const flat = stage.hd ? vec3(way.x, height, way.y) : view.worldPoint(at.mul(512), height)
         const bent = view.bend(flat).toVar()
         const dim = stage.hd ? ground.shade(at) : float(0)
         return {
@@ -160,7 +164,10 @@ export function land(stage: Stage): Layer {
       const isUnder = max(a.footprint, b.footprint, c.footprint, has(bits, BIT.under))
       const bias = isUnder.mul(FOOTPRINT)
       const depths = vec3(a.bent.z, b.bent.z, c.bent.z)
-      return view.clip(bent, view.paint(depths, bias, cellNode(offset), STEP.land))
+      return view.clip(
+        bent,
+        view.paint(depths, bias, cellNode(offset.clamp(-LAST, LAST)), STEP.land)
+      )
     })
 
   /** The colour of a pixel, by what the player has chosen. */
@@ -316,10 +323,17 @@ export function land(stage: Stage): Layer {
   const isDrawn = originalPart(game)
   const cells = geometry.getAttribute('cell') as InstancedBufferAttribute
   const all = cells.array.slice()
+  /** So many cells are nearer than each distance. */
+  const within = [0]
+  for (let i = 0; i < all.length; i += 2) {
+    const far = Math.ceil(Math.hypot(all[i]!, all[i + 1]!))
+    for (let one = within.length; one <= far; one++) within[one] = i / 2
+    within[far] = i / 2 + 1
+  }
   /** Leave out what the original does not draw. */
   const leaveOut = () => {
     let count = 0
-    for (let i = 0; i < all.length; i += 2) {
+    for (let i = 0; i < 2 * within[REACH]!; i += 2) {
       if (isDrawn(all[i]!, all[i + 1]!)) cells.setXY(count++, all[i]!, all[i + 1]!)
     }
     cells.needsUpdate = true
@@ -349,6 +363,10 @@ export function land(stage: Stage): Layer {
     draw({ camera, dt, turnPart }) {
       mesh.visible = camera.globe === 0
       if (exact) leaveOut()
+      else {
+        const more = stage.hd ? 2 + MORE * Math.max(Math.log2(view.back.value / EYE), 0) : 0
+        geometry.instanceCount = within[Math.min(Math.round(REACH + more), FARTHEST)]!
+      }
       const most = Math.ceil(dt * Math.max(PAINTED, FASTER * painter.count)) || 1
       if (finest) relief.update(painter, most, tiles?.paint)
       else tiles!.update(most)
@@ -429,8 +447,8 @@ function disc(): InstancedBufferGeometry {
   add('third', [0, 1, 0, 0], [1, 0, 1, 1])
 
   const cells: [x: number, y: number][] = []
-  for (let y = -REACH; y <= REACH; y++) {
-    for (let x = -REACH; x <= REACH; x++) if (Math.hypot(x, y) <= REACH) cells.push([x, y])
+  for (let y = -FARTHEST; y <= FARTHEST; y++) {
+    for (let x = -FARTHEST; x <= FARTHEST; x++) if (Math.hypot(x, y) <= FARTHEST) cells.push([x, y])
   }
   // Near cells first, so the card can skip what they hide
   cells.sort(([ax, ay], [bx, by]) => Math.hypot(ax, ay) - Math.hypot(bx, by))

@@ -17,8 +17,9 @@ import { isInFront, onFront } from '../front.ts'
 import { hideAdvice, isFull, mayFill, toggleFull } from '../full-screen.ts'
 import type { Controls, Interface, Moment, Picture } from '../parts.ts'
 import { OwnActions } from './actions.ts'
-import type { CameraMan } from './camera.ts'
+import type { CameraMan, Held } from './camera.ts'
 import { BACK, type Drag, FORWARD, LEFT, merge, NO_DRAG, RIGHT } from './hands.ts'
+import { Hold } from './hold.ts'
 import { FIND, HIGHER, Keys, NEARER } from './keys.ts'
 import { createOwnKeys } from './own-keys.ts'
 import { isOnPage } from './page.ts'
@@ -115,15 +116,18 @@ export function createControls(
   let drags = false
   /** Where the right button went down, until it drags or comes up. */
   let pressed: { x: number; y: number } | undefined
-  /** The right button drags. */
-  let turns = false
+  /** The button that drags the view around: the right one, and with the free zoom the middle one. */
+  let turns: number | undefined
   /**
    * The way of the wheel, the time of its last event, whether it has made its step, and its way since
    * a list has moved.
    */
   const wheel = { way: 0, time: 0, done: false, small: 0 }
   /** Where the wheel has turned last, and the land that was there: it stays there. */
-  const aimed: { x: number; y: number; ground?: Pointed['ground'] } = { x: -1, y: -1 }
+  let aimed: { x: number; y: number; held?: Held | undefined } = { x: -1, y: -1 }
+  /** The mouse holds the whole world, since it went down there, and has moved it. */
+  let globe: { x: number; y: number; moved: boolean } | undefined
+  const hold = new Hold(game, picture, camera)
   /** The place of the key that zooms now. */
   let zooming: string | undefined
   let scrolls: Controls['edge'] = 'on'
@@ -207,7 +211,8 @@ export function createControls(
     const under = known || playing() ? interfaces.under(x, y) : {}
     if (!isMenuOpen(game)) still = { x, y, under }
     return {
-      ...(playing() && picture.pick(still.x, still.y)),
+      // On the whole world nothing gets orders
+      ...(playing() && !camera.isFar && picture.pick(still.x, still.y)),
       ...still.under,
       screen: onScreen(),
       ...under,
@@ -241,14 +246,15 @@ export function createControls(
     })
   }
 
-  /** The right button turns the view. */
-  function startTurning() {
+  /** The button turns the view, and tilts it with the free zoom. */
+  function startTurning(button = SECOND) {
     pressed = undefined
-    drags = turns = true
+    drags = true
+    turns = button
     pointer.wayX = pointer.wayY = 0
-    pushExtra(() => game.action(INSPECT_END))
+    if (button === SECOND) pushExtra(() => game.action(INSPECT_END))
     pushExtra(() => game.action(DRAG_START, NOWHERE.x, NOWHERE.y))
-    dropRight()
+    if (button === SECOND) dropRight()
   }
   /** The release of the right button must not let the selected people go. */
   function dropRight() {
@@ -327,8 +333,9 @@ export function createControls(
     acting.clear()
     touch.forget()
     buttons.clear()
-    pressed = undefined
-    drags = turns = false
+    pressed = globe = undefined
+    drags = false
+    turns = undefined
     shift.x = shift.y = waiting.length = 0
     betweenNames = false
     waiting.push({
@@ -419,11 +426,12 @@ export function createControls(
     }
     if (!repeat) {
       const code = keys.press(place, typed)
-      const zooms = code !== undefined && isFree() && !keys.types && !locked()
-      const way = zooms ? keys.zoomOf(code, heldWith(event)) : 0
-      if (way) {
+      const zooms = code !== undefined && camera.isFree && !keys.types && !locked()
+      const zoom = zooms ? keys.zoomOf(code, heldWith(event)) : undefined
+      if (zoom) {
         zooming = place
-        camera.hold(way)
+        if (zoom === 'leap') camera.leap()
+        else camera.holdKey(zoom === 'higher' ? 1 : -1)
       } else if (code !== undefined) pushKey(code, true, typed)
       if (!ctrlKey && !altKey && !keys.types && !keys.cheats) {
         const spell = SPELL_KEYS[place]
@@ -439,7 +447,7 @@ export function createControls(
     const code = keys.release(event.code)
     if (event.code === zooming) {
       zooming = undefined
-      return camera.hold(0)
+      return camera.holdKey(0)
     }
     if (code === undefined) return
     pushKey(code, false)
@@ -464,6 +472,7 @@ export function createControls(
     pointer.x = x
     pointer.y = y
     pointer.inside = known = true
+    if (globe && Math.hypot(x - globe.x, y - globe.y) > DRAG_STARTS * size.seen) globe.moved = true
     if (!pressed || Math.hypot(x - pressed.x, y - pressed.y) <= DRAG_STARTS * size.seen) return
     if (!locked()) startTurning()
   }
@@ -491,7 +500,16 @@ export function createControls(
     if (!(button in BUTTONS) || isOnPage(event) || fills?.onButton || touch.used) return
     // Else the middle button scrolls the page
     if (button === MIDDLE) event.preventDefault()
+    if (button !== MIDDLE && camera.isFar && !locked() && !interfaces.at(pointer.x, pointer.y)) {
+      globe = { x: pointer.x, y: pointer.y, moved: false }
+      hold.grab(pointer, pointer, size.height)
+      return
+    }
     buttons.add(button)
+    if (button === MIDDLE && camera.isFree && playing()) {
+      if (!locked() && !drags) startTurning(MIDDLE)
+      return
+    }
     click(button, true)
     if (button === MIDDLE && playing()) {
       drags = true
@@ -502,10 +520,17 @@ export function createControls(
     }
   })
   addEventListener('mouseup', ({ button }) => {
+    if (globe && button !== MIDDLE) {
+      const { ground } = globe.moved ? {} : picture.pick(globe.x, globe.y)
+      globe = undefined
+      if (ground) camera.visit(ground)
+      return
+    }
     // The window may have lost it since. Alone it would be an order
     if (!buttons.delete(button)) return
-    if (button === SECOND && turns) {
-      drags = turns = false
+    if (button === turns) {
+      drags = false
+      turns = undefined
       waiting.push({ act: () => game.action(DRAG_END) })
       return
     }
@@ -523,14 +548,14 @@ export function createControls(
   function turnWheel(event: WheelEvent) {
     const { deltaY, deltaMode, ctrlKey, timeStamp } = event
     // With Ctrl, and for a pinch on a trackpad, the browser zooms the page. With the free zoom we do
-    if (ctrlKey && isFree() && !isOnPage(event)) event.preventDefault()
+    if (ctrlKey && camera.isFree && !isOnPage(event)) event.preventDefault()
     else if (ctrlKey) return
     if (!deltaY || !isInFront()) return
     const way = deltaMode ? deltaY * LINE : deltaY
     const rested = timeStamp - wheel.time > SWIPE
     wheel.time = timeStamp
     if (interfaces.wheel(way * unit, notchesOf(way, rested)) || locked()) return
-    if (isFree()) return camera.turnWheel(way, ctrlKey, landUnder(rested))
+    if (camera.isFree) return camera.turnWheel(way, ctrlKey, landUnder(rested))
     if (deltaY * wheel.way < 0 || (wheel.done && rested)) {
       wheel.way = 0
       wheel.done = false
@@ -543,15 +568,19 @@ export function createControls(
     wheel.done = true
   }
 
-  /** The player zooms without steps. On the old globe the rules lead. */
-  const isFree = () => camera.isFree && globals.draw_mode !== GLOBE
   /** The land under the pointer. While the wheel turns there it stays the same. */
-  function landUnder(rested: boolean): Pointed['ground'] {
+  function landUnder(rested: boolean): Held | undefined {
     const { x, y } = pointer
     if (!known || interfaces.at(x, y)) return undefined
-    if (rested || x !== aimed.x || y !== aimed.y)
-      Object.assign(aimed, { x, y, ground: picture.pick(x, y).ground })
-    return aimed.ground
+    if (rested || x !== aimed.x || y !== aimed.y) {
+      const { ground } = picture.pick(x, y)
+      aimed = { x, y }
+      if (ground) {
+        const height = rules.call('calc_point_height', ground.x, ground.y)
+        aimed.held = { x, y, mapX: ground.x, mapY: ground.y, height }
+      }
+    }
+    return aimed.held
   }
 
   function notchesOf(way: number, rested: boolean): number {
@@ -579,8 +608,9 @@ export function createControls(
     touch.mission()
     camera.mission()
     buttons.clear()
-    pressed = undefined
-    drags = turns = false
+    pressed = globe = undefined
+    drags = false
+    turns = undefined
     shift.x = shift.y = waiting.length = 0
     betweenNames = false
   }
@@ -613,6 +643,7 @@ export function createControls(
     move(dt) {
       if (touch.move(dt)) return
       const free = !locked()
+      if (globe?.moved && free) return hold.move(dt, pointer)
       const bits = free ? merge(movement(), isBookOpen(game) ? 0 : edges()) : 0
       // The rules say in the next tick whether it is a drag, and which one
       const moves = free && (drags || pointer.wayX || pointer.wayY)
@@ -624,7 +655,7 @@ export function createControls(
     aim() {
       touch.tick()
       const { due } = camera
-      if (due !== undefined) pushExtra(() => camera.give(due))
+      if (due) pushExtra(due)
       const { pointed } = waiting.find(({ at }) => at)?.at ?? { pointed: look() }
       told = pointed.screen
       game.point(pointed)

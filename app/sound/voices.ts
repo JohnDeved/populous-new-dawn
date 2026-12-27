@@ -170,8 +170,12 @@ export class Voices {
     this.cosine = game.rules.address('cosine_table')
   }
 
+  /** So much weaker is all that comes from a place of the map, 0 to 1. */
+  quiet = 0
+
   /** In the world view, or on the way to it. */
   get inGlobe(): boolean {
+    if (this.quiet === 1) return true
     const { draw_mode, world_view_step } = this.game.globals
     return draw_mode === GLOBE || world_view_step !== 0
   }
@@ -416,7 +420,8 @@ export class Voices {
       voice.side = MIDDLE
       return false
     }
-    voice.volume = (voice.full * Math.floor((RANGE - distance) / STEP)) >> 16
+    const own = (voice.full * Math.floor((RANGE - distance) / STEP)) >> 16
+    voice.volume = Math.round(own * (1 - this.quiet))
     voice.near = nearness(distance)
     const [x, y] = [short(this.x - thing.x), short(thing.y - this.y)]
     const angle = (angleOf(x, y) - tribe.camera_angle - QUARTER) & (TURN - 1)

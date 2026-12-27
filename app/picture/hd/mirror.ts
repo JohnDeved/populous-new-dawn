@@ -27,7 +27,7 @@ import {
 } from 'three/tsl'
 import { type Node, type RenderTarget, type Texture, Vector4 } from 'three/webgpu'
 import type { HdLevel } from '../../parts.ts'
-import { EYE, type View } from '../view.ts'
+import type { View } from '../view.ts'
 
 /** A pixel of the people is so wide, in camera units. */
 const PIXEL = 5.1
@@ -170,21 +170,16 @@ export class Mirror {
     return Fn(() => {
       const { view, steps } = this
       const [along, camera] = [lying.xy, lying.zw]
-      const { up, ahead, right, curvature, middle, zoom } = view
+      const { back, radius, core, middle, zoom } = view
       const all = colour.toVar()
       If(second.y.lessThan(-1.02), () => {
         const isSand = second.y.greaterThan(-2).toVar()
         const said = second.y.negate()
         const share = select(isSand, said.sub(WET).min(SAND.most), said.sub(2)).clamp(0, 1).toVar()
         const slopeOf = at.mul(vec2(2, -2)).add(vec2(-1, 1)).sub(middle).div(zoom)
-        const far = second.x.mul(EYE).toVar()
-        const pixel = vec3(slopeOf.mul(far), far.sub(EYE)).toVar()
-        const drop = pixel.x.mul(pixel.x).add(pixel.z.mul(pixel.z)).mul(curvature)
-        const flat = right
-          .mul(pixel.x)
-          .add(up.mul(pixel.y.add(drop)))
-          .add(ahead.mul(pixel.z))
-          .toVar()
+        const far = second.x.mul(back).toVar()
+        const pixel = vec3(slopeOf.mul(far), far.sub(back)).toVar()
+        const flat = view.flatten(pixel).toVar()
 
         // The block. Far away it is 2, 4, 8 times as large, so that none is smaller than a pixel
         const size = this.pixel.mul(far).toVar()
@@ -215,23 +210,18 @@ export class Mirror {
         )
         const level = select(isSand, flat.y, LEVEL).toVar()
         const ground = vec3(map.x, level, map.y).toVar()
-        const from = vec3(dot(ground, right), dot(ground, up), dot(ground, ahead)).toVar()
-        from.y.subAssign(from.x.mul(from.x).add(from.z.mul(from.z)).mul(curvature))
+        const from = view.bend(ground).toVar()
+        /** The middle of the world. */
+        const middleOfAll = vec3(0, core.x.negate(), core.y.sub(back)).toVar()
 
         // On along the look, now under the water. The place as high over it is what is seen there: so things
-        // stand upright below themselves, though the land is a bowl upside down
-        const start = from.add(vec3(0, 0, EYE)).toVar()
+        // stand upright below themselves, though the land is a ball
+        const start = from.add(vec3(0, 0, back)).toVar()
         const look = normalize(start).toVar()
         const over = Fn(([way]: [Node<'float'>]) => {
-          const { x, y, z } = from.add(look.mul(way)).toVar()
-          const raised = y.add(x.mul(x).add(z.mul(z)).mul(curvature)).toVar()
-          const deep = level
-            .sub(up.y.mul(raised).add(ahead.y.mul(z)))
-            .mul(2)
-            .toVar()
-          const back = z.add(deep.mul(ahead.y)).toVar()
-          const high = raised.add(deep.mul(up.y)).sub(x.mul(x).add(back.mul(back)).mul(curvature))
-          return vec3(x, high, back.add(EYE))
+          const out = from.add(look.mul(way)).sub(middleOfAll).toVar()
+          const higher = radius.add(level).mul(2).div(out.length()).sub(1)
+          return middleOfAll.add(out.mul(higher)).add(vec3(0, 0, back))
         })
         const placeOf = (point: Node<'vec3'>) =>
           point.xy.div(point.z).mul(zoom).add(middle).mul(vec2(0.5, -0.5)).add(0.5)
@@ -239,9 +229,7 @@ export class Mirror {
         const shown = this.sky(ends).toVar()
         const weight = float(SKY).toVar()
         if (steps) {
-          const falls = up.y
-            .mul(look.y.add(from.x.mul(look.x).add(from.z.mul(look.z)).mul(curvature).mul(2)))
-            .add(ahead.y.mul(look.z))
+          const falls = dot(look, from.sub(middleOfAll).normalize())
           const most = float(HIGHEST).div(falls.negate().max(0.05)).min(LONG).toVar()
           const before = float(0).toVar()
           const part = float(0).toVar()
@@ -251,7 +239,7 @@ export class Mirror {
             const thing = this.second(placeOf(point)).toVar()
             // Water and sky are no things, and neither are the pixels at their edges
             const isThing = thing.y.greaterThan(-0.1).and(thing.x.greaterThan(0.01))
-            return select(isThing, point.z.sub(thing.x.mul(EYE)), 0)
+            return select(isThing, point.z.sub(thing.x.mul(back)), 0)
           }
           Loop({ start: int(0), end: int(steps), type: 'int' }, ({ i }) => {
             part.assign(float(i).add(1).div(steps).pow(SHORTER).mul(most))

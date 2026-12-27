@@ -45,7 +45,7 @@ import type { Skin } from './hd/depth.ts'
 import type { Hd } from './hd/hd.ts'
 import { type Layer, PASS, type Stage } from './stage.ts'
 import { twice } from './twice.ts'
-import { EYE, paintOf, type View } from './view.ts'
+import { paintOf, type View } from './view.ts'
 
 /**
  * Numbers per entry: 3 corners, 3 texture places, paint depth, opacity, tint, kind. Opacity 0
@@ -565,7 +565,7 @@ function createCaster(banks: Banks, half: Node<'vec2'>, { hd, view }: Lit): Node
     file.assign(floor(attribute<'vec4'>('look', 'vec4').w.div(2)))
     const foot = view.worldPoint(spot.xy, spot.z).toVar()
     const bent = view.bend(foot).toVar()
-    const size = view.zoom.x.mul(half.x).div(max(bent.z.add(EYE), 1))
+    const size = view.zoom.x.mul(half.x).div(max(bent.z.add(view.back), 1))
     const stands = vec2(view.middle.x.add(1), view.middle.y.oneMinus())
       .mul(half)
       .add(vec2(bent.x, bent.y.negate()).mul(size))
@@ -652,7 +652,7 @@ function createMaterial(
       const depth = select(isTile, own, world.view.bend(foot).z).toVar()
       point.assign(select(isTile, world.view.unbend(vec2(x, y), depth), foot))
       // What is no part of the world stays sharp, as if it were in the middle
-      const far = select(spot.w.equal(AS_IT_IS), 1, depth.div(EYE).add(1))
+      const far = select(spot.w.equal(AS_IT_IS), 1, depth.div(world.view.back).add(1))
       const isFace = spot.w.lessThan(0)
       const blows = float(0).toVar()
       const cells = world.view.camera.add(point.xz.mul(2)).div(512)
@@ -665,7 +665,7 @@ function createMaterial(
       stood.assign(vec4(0))
       If(needs, () => void stood.assign(hd.standing(foot)))
       const bent = view.bend(foot)
-      const row = view.middle.y.add(bent.y.mul(view.zoom.y).div(max(depth.add(EYE), 1)))
+      const row = view.middle.y.add(bent.y.mul(view.zoom.y).div(max(depth.add(view.back), 1)))
       const texels = source.w.sub(middle.w).div(max(middle.y.sub(places.y), 0.0001))
       above.assign(y.sub(row).mul(half.y).mul(texels.abs()))
     }

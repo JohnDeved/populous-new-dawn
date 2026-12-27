@@ -21,10 +21,10 @@ import {
   uniform,
 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
-import { unwrap, unwrapped } from '../ball.ts'
-import { EYE, type View } from '../view.ts'
+import { EYE, ramp, type View } from '../view.ts'
 import { BOUNDS, type Clouds, LARGE, type Level, LEVELS } from './clouds.ts'
 import type { Air } from './moods.ts'
+import type { Region } from './region.ts'
 
 /** How exactly to look. */
 export interface Care {
@@ -47,6 +47,8 @@ export const [NEAR, VEIL] = [[3200, 5500, 7200, 10_500], 0.08] as const
 const LARGER = 35
 /** Clouds are veils up to so much farther away when the eye goes up between these heights. */
 const FARTHER = [4000, 4200, 5300] as const
+/** On this way of the eye, in octaves, all clouds get so much lower and thinner, see `Clouds.size`. */
+const [OUT, SMALL] = [[1.2, 2.2], 0.17] as const
 /** Units to the next cloud where `Clouds.inside` is -1. */
 const ROOM = 400
 /** Units in a cloud after which a third of the light behind it is left, and the same for the sun's. */
@@ -55,13 +57,15 @@ const [THICK, SHADE] = [110, 420]
 export class Sight {
   private readonly air: Air
   private readonly view: View
+  private readonly region: Region
   private readonly clouds: Clouds
   /** After `clouded`, in the same shader: how far away what it has seen is, as much as there is of it. */
   readonly far = property('float')
 
-  constructor(air: Air, view: View, clouds: Clouds) {
+  constructor(air: Air, view: View, region: Region, clouds: Clouds) {
     this.air = air
     this.view = view
+    this.region = region
     this.clouds = clouds
   }
 
@@ -69,39 +73,36 @@ export class Sight {
   private readonly eye = uniform(0)
   /** See `FARTHER`. */
   private readonly farther = uniform(0)
-  private readonly under = new Float64Array(3)
+  /** Steps are so much longer when all is small. */
+  private readonly coarser = uniform(1)
 
   /** A new picture. */
   look(): void {
-    const { ahead, radius } = this.view
-    const { x, y, z } = ahead.value
-    unwrapped(-EYE * x, -EYE * y, -EYE * z, radius.value, this.under)
-    const eye = (this.eye.value = this.under[1]!)
+    const eye = (this.eye.value = this.region.above)
+    const out = ramp(OUT, this.view.back.value)
+    this.clouds.size.value = 1 + (SMALL - 1) * out
+    this.coarser.value = 1 + 2 * out
     const [by, from, to] = FARTHER
     this.farther.value = by * Math.min(Math.max((eye - from) / (to - from), 0), 1)
   }
 
-  /** The place on the flat map at this distance from the eye. */
+  /** The place on the flat map at this distance from the eye, with the heights of `Clouds.size` 1. */
   private placeAt(slope: Node<'vec2'>, far: Node<'float'>): Node<'vec3'> {
     const { view } = this
-    const { right, up, ahead, radius } = view
-    const place = right
-      .mul(slope.x)
-      .add(up.mul(slope.y))
-      .mul(far)
-      .add(ahead.mul(far.sub(EYE)))
-    return unwrap(place.toVar(), radius)
+    const place = view.flatten(vec3(slope.mul(far), far.sub(view.back))).toVar()
+    return vec3(place.x, place.y.div(this.clouds.size), place.z)
   }
 
   /** Where the line comes down to a height, and where it comes up to it again. Both are 0 if it never does. */
   private meets(
     slope: Node<'vec2'>
-  ): (level: number | Node<'float'>) => { down: Node<'float'>; up: Node<'float'> } {
-    const { up, ahead, radius } = this.view
+  ): (level: number) => { down: Node<'float'>; up: Node<'float'> } {
+    const { core, radius } = this.view
     // A line and a ball around the middle of the world: a * far * far - 2 * b * far + c = 0
     const a = dot(slope, slope).add(1).toVar()
-    const b = ahead.y.add(slope.y.mul(up.y)).mul(radius).negate().add(EYE).toVar()
-    return level => {
+    const b = core.y.sub(slope.y.mul(core.x)).toVar()
+    return height => {
+      const level = this.clouds.size.mul(height)
       const c = this.eye
         .sub(level)
         .mul(this.eye.add(radius.mul(2)).add(level))
@@ -159,7 +160,9 @@ export class Sight {
         const full = mix(smoothstep(NEAR[0], NEAR[1], real).mul(VEIL), 1, clear).toVar()
         const level = clouds.levelAt(place.y)
         const inside = clouds.inside(place, level, true).toVar()
-        const step = far.mul(finest).add(clear.oneMinus().mul(LARGER)).toVar()
+        // How far it would be from an eye as near as in the normal view
+        const near = real.sub(this.view.back).add(EYE).max(2000).toVar()
+        const step = near.mul(finest).mul(this.coarser).add(clear.oneMinus().mul(LARGER)).toVar()
         If(inside.greaterThan(0), () => {
           const seen = exp(inside.mul(20).min(1).mul(step).div(-THICK)).toVar()
           const share = left.mul(through).mul(seen.oneMinus()).mul(full).toVar()
@@ -169,7 +172,7 @@ export class Sight {
             bright,
             tone.x.mul(2).sub(1).max(0)
           ).add(light.mul(tone.y))
-          const thin = real.sub(AIR[0]).max(0).div(AIR[1]).toVar()
+          const thin = near.sub(AIR[0]).max(0).div(AIR[1]).toVar()
           const own = mix(light, painted, clear)
           sum.addAssign(mix(air.low, own, exp(thin.mul(thin).negate())).mul(share))
           this.far.addAssign(far.mul(share))
@@ -196,7 +199,14 @@ export class Sight {
     If(closed.greaterThan(0.5).and(layer.greaterThan(0)).and(layer.lessThan(land)), () => {
       const place = this.placeAt(slope, layer)
       const colour = mix(air.dark, air.bright, clouds.streaks(place.xz))
-      const thin = layer.mul(wide).sub(AIR[0]).max(0).div(AIR[1]).toVar()
+      const thin = layer
+        .mul(wide)
+        .sub(this.view.back)
+        .add(EYE)
+        .sub(AIR[0])
+        .max(0)
+        .div(AIR[1])
+        .toVar()
       const clear = exp(thin.mul(thin).negate()).mul(0.9).toVar()
       sum.assign(colour.mul(clear))
       hidden.assign(clear)
@@ -216,10 +226,12 @@ export class Sight {
     const up = clouds.high(place, level).clamp(0, 1).toVar()
     // A small cloud is as dark inside as a large one
     const size = level.thick.div(LARGE).toVar()
+    const { size: low } = clouds
+    const aside = air.toSun.mul(vec3(low, 1, low)).toVar()
     const depth = toSun
       .map((far, i) =>
         clouds
-          .inside(place.add(air.toSun.mul(size.mul(far))), level, false)
+          .inside(place.add(aside.mul(size.mul(far))), level, false)
           .mul(6)
           .clamp(0, 1)
           .mul(far - (toSun[i - 1] ?? 0))

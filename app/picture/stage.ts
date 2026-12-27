@@ -67,6 +67,8 @@ export interface Layer extends Part {
 export const [ON_GROUND, ON_GLOBE] = [0, 1]
 /** The round map, the only thing behind the control panel. */
 export const ON_PANEL = 2
+/** Marks over the world, below the interface. */
+export const ON_WORLD = 5
 /** The interface and what flies over it, in all views. */
 export const OVER = 4
 

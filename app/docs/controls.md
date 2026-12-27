@@ -115,6 +115,8 @@ What ends a flight: moving by key or edge, and the middle button, both pan and t
 | 3 near | 58,800 | 79,186 | 1988 | 126 | 343 | round, 50 cells |
 | 4 toward the globe | 0 | 17,746 | 1536 | -16 | 222 | round, 50 cells |
 
+**2D-HD has no steps.** There `zoom.ts` goes freely from the near view to the whole world on one number, see [2d-hd.md](2d-hd.md). The rules get the nearest preset once it rests.
+
 **More of the world** (`Screen.seen`). The original has such records for each resolution, five for each, and `get_vconfig_index` 004171f0 takes those with the same size:
 
 | Size, `seen` | Normal: curvature, scale, centre, horizon | High: scale, centre, horizon | Near: scale, centre, horizon |
@@ -501,8 +503,8 @@ Add and Guard count for the next tap, and Turn works in between. Held by another
 - **All people of a kind:** rest on their button. That is Shift with a click. After Add a tap takes five.
 - **Finger sized.** A button is hit from 14 pixels around, without changing its look; the nearest one counts, and land beside the panel stays land. A person is hit from 22 pixels around if the finger is on nothing but land: one's own while nobody is selected, enemies once somebody is. Otherwise an order beside one's own people would select one of them.
 - **The land sticks** to the finger as a point of the map with its height: `hold.ts` asks where that height is under the finger and moves the camera by the difference, whatever the slope. A finger in the sky holds the first land below it. Two fingers turn the view after 8 degrees, so that a pinch does not turn it by accident, and the land turns around the point between them.
-- **Zoom** goes smoothly from near over normal to high with the original's own blend for flights (0041c700). Twice the way between the fingers is one view. Let go it goes on to the nearest view in 8 ticks. Together beyond the high view opens the world view, apart closes it.
-- **World view:** one finger is the left mouse button.
+- **Zoom** goes smoothly from near over normal to high with the original's own blend for flights (0041c700). Twice the way between the fingers is one view. Let go it goes on to the nearest view in 8 ticks. Together beyond the high view opens the world view, apart closes it. In 2D-HD the same fingers go on to the whole world without a step.
+- **World view:** one finger is the left mouse button. In 2D-HD it holds the ball, and a tap flies there.
 - **Without a finger there is no pointer:** nothing blinks, no edge scrolls, no arrow shows. In menus the last row stays lit.
 - **When a script, a message box or the menu takes the camera,** the fingers let the land go, as with a held mouse button. Until they are up they do nothing more. A pinch still ends in one of the views, but gives way at once if the rules set one, as the Armageddon does.
 - **Three fingers tap:** only the performance display.

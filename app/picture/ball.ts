@@ -66,6 +66,14 @@ export function flattened(
   return vec3(ground.x, along.mul(sine).add(way.y.mul(square.mul(less).oneMinus())), ground.y)
 }
 
+/** The way up from the ground there, as the point that the camera looks at has it. */
+export function upAt(point: Node<'vec3'>, radius: Node<'float'>): Node<'vec3'> {
+  const square = dot(point.xz, point.xz).toVar()
+  const { sine, less } = around(square, radius)
+  const ground = point.xz.mul(sine)
+  return vec3(ground.x, square.mul(less).oneMinus(), ground.y)
+}
+
 /** The same in numbers. `out` gets three. */
 export function wrapped(x: number, y: number, z: number, radius: number, out: Float64Array): void {
   const far = Math.sqrt(x * x + z * z)

@@ -38,7 +38,7 @@ import {
 import type { Moment } from '../../parts.ts'
 import { BIT, has, MAP } from '../ground.ts'
 import { PASS, type Stage } from '../stage.ts'
-import { cellNode, EYE, STEP, ZOOM } from '../view.ts'
+import { cellNode, STEP, ZOOM } from '../view.ts'
 import type { Forces } from './forces.ts'
 import type { Materials } from './ground.ts'
 import type { Hd } from './hd.ts'
@@ -147,7 +147,7 @@ export class Grass {
     ;(this.mesh.material as NodeMaterial).dispose()
   }
 
-  /** So dense grass is at this distance from the eye, in EYE: 0 to 1. */
+  /** So dense grass is at this distance from the eye, 1 where the camera looks: 0 to 1. */
   density(distance: Node<'float'>): Node<'float'> {
     const { x, y, z } = this.size
     return x
@@ -165,7 +165,11 @@ export class Grass {
   look({ camera, screen, dt }: Moment, size: number): void {
     const { mesh } = this
     const { value } = this.size
-    value.set(size, ((TEXEL * camera.scale * ZOOM) / EYE) * screen.scale, value.z)
+    value.set(
+      size,
+      ((TEXEL * camera.scale * ZOOM) / this.stage.view.back.value) * screen.scale,
+      value.z
+    )
     mesh.visible = camera.globe === 0 && this.densityAt(0.75) > 0
     if (!mesh.visible) return
     this.list(screen, dt)
@@ -198,7 +202,8 @@ export class Grass {
       const edge = 300 * found.size
       if (found.x < screen.panel - edge || found.x > screen.width + edge) continue
       if (found.y < -edge || found.y > screen.height + edge) continue
-      const share = plants * this.densityAt(Math.max((found.depth - 180) / EYE + 1, 0.1))
+      const share =
+        plants * this.densityAt(Math.max((found.depth - 180) / view.back.value + 1, 0.1))
       for (let k = 0; k < Math.ceil(share * most) && count < room; k++) {
         const at = 4 * count++
         patches[at] = column
@@ -263,7 +268,7 @@ export class Grass {
       const height = select(crossed, other, plain)
       const foot = view.worldPoint(place.mul(512), height).toVar()
       const bent = view.bend(foot).toVar()
-      const distance = bent.z.div(EYE).add(1).toVar()
+      const distance = bent.z.div(view.back).add(1).toVar()
 
       const rank = number.add(0.5).div(most * TUFTS)
       const dense = made.y.mul(this.density(distance)).toVar()
@@ -330,7 +335,7 @@ export class Grass {
       const sky = mix(air.below.y, air.above.y, normal.y.mul(0.5).add(0.5))
       const sunny = light.y.sub(sky).div(air.light.y).clamp(0, 1)
       // Against the sun its light comes through the tips
-      const eye = foot.add(hd.eye)
+      const eye = view.toward(foot)
       const toward = dot(normalize(eye.xz), normalize(air.toSun.xz)).max(0).pow(3)
       const through = vec3(0.5, 0.55, 0.2).mul(air.light).mul(sunny.mul(toward))
       const own = toLight(ground8)
