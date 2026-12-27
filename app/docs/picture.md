@@ -325,6 +325,8 @@ Where a corner of the box or a crossing lies close to the border of a cell, the 
 
 - One mesh and one draw for backdrop, both layers and the flash. The shader mixes them.
 - The original stretches the sky over the whole screen, also behind the control panel. We place it the same way, but draw nothing of the world behind the panel. The round map there has its own pass.
+- **More of the world** (`screen.seen`): the sky grows with it, as the original stretches it over 1024 x 768. Its horizon keeps its distance from the middle of the picture. [T]
+- **It moves** like the original's: 110 ticks of turning and walking, compared step by step, end within 0.3 % of a cloud picture. [T]
 - **Wide screens:** eight more columns of 130 at each side, with the lens formula continued. For windows taller than 480 it goes on upward: `1/b(r)` is close to a straight line. These rows shrink with the horizon like all others, so they reach far up, or a gap shows above them while the view changes to the high one. The backdrop is mirrored at its sides, and its first row goes on above.
 - **Below the horizon** the cloud plane goes on for 48 units and its opacity falls to 0. Below that only the lowest row of the backdrop shows. At 32:9 the land's edge falls to row 349 at the sides [T].
 - `x`, `y` and angle of the sky are smooth values of ours: half the camera's turn, all of its way, wind 17 and 9 units per 512 of the sky clock. They start from what the memory holds.
