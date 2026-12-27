@@ -277,7 +277,10 @@ export interface Saves {
   add(file: Blob): Promise<number | undefined>
 }
 
-/** What an element of the interface shows now. It only reads, and gives the same for the same memory. */
+/**
+ * What an element of the interface shows now. It only reads, and gives the same for the same memory.
+ * It can be the very same items: who wants to change one copies it. Hooks get copies.
+ */
 export type Layout = (game: Game, screen: Screen) => Item[]
 /** What a named action does, with the key's or mouse button's state. */
 export type Action = (game: Game, down: boolean) => void
