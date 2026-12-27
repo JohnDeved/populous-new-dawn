@@ -238,19 +238,21 @@ test('F is the full screen on every keyboard, and nobody else hears of it', () =
 
 test('the button of the full screen takes the mouse, and the rules hear nothing', () => {
   const { fire, at, tick, page } = pretend()
-  const click = (from: number, to: number) => {
+  const click = (from: number, to: number, button = LEFT) => {
     at(from, 200)
-    fire('pointerdown', { pointerId: 1, clientX: from, clientY: 200 })
-    fire('mousedown', { button: LEFT })
+    fire('pointerdown', { pointerId: 1, button, clientX: from, clientY: 200 })
+    fire('mousedown', { button })
     at(to, 200)
-    fire('pointerup', { pointerId: 1, clientX: to, clientY: 200 })
-    fire('mouseup', { button: LEFT })
+    fire('pointerup', { pointerId: 1, button, clientX: to, clientY: 200 })
+    fire('mouseup', { button })
     return [...tick(), ...tick()].filter(one => typeof one === 'string')
   }
   assert.deepEqual([click(625, 625), page.asked], [[], ['in']])
   // It slides away, or on to it
   assert.deepEqual([click(625, 300), page.asked], [[], ['in']])
   assert.deepEqual([click(300, 625), page.asked], [['f0 down', 'f0 up'], ['in']])
+  for (const button of [MIDDLE, RIGHT]) click(625, 625, button)
+  assert.deepEqual(page.asked, ['in'])
 })
 
 test('the first tap on the title page of a phone fills the screen, once in a visit', () => {

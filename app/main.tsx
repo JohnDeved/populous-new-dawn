@@ -92,8 +92,9 @@ async function start() {
   if (address.has('world')) delete picture.over
   const camera = new CameraMan(game)
   const test = address.has('speedtest') ? new SpeedTest(game, camera) : undefined
-  const controls = test ?? createControls(game, picture, interfaces, camera)
+  // Before the controls, which keep the key F to themselves: it can be the first one of a visit
   const sound = createSound(game, files, picture)
+  const controls = test ?? createControls(game, picture, interfaces, camera)
   const films = createFilms(game, async name => {
     const packs = new URL(`${import.meta.env.BASE_URL}packs/`, document.baseURI)
     return (await files.film(name)).map(file => new URL(file, packs).href)

@@ -132,6 +132,7 @@ function pretend(context: TestContext) {
     browser.fire(`pointer${name}`, {
       pointerType: 'touch',
       pointerId: id,
+      button: 0,
       clientX: x,
       clientY: y,
       timeStamp: time,
