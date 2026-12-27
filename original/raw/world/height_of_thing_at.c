@@ -25,7 +25,7 @@ ushort height_of_thing_at(ushort param_1,undefined4 param_2)
     while ((poVar6 = (T_object *)0x0, poVar1 != (T_object *)0x0 &&
            ((poVar1->class != 5 ||
             (uVar4 = 0, poVar6 = poVar1,
-            (unit_type_array_scenery[poVar1->model].flags & 0x10000) != 0))))) {
+            (scenery_types[poVar1->model].flags & 0x10000) != 0))))) {
       uVar4 = (uint)poVar1->cell_next;
       poVar1 = object_by_id[uVar4];
     }

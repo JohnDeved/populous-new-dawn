@@ -23,7 +23,7 @@ void init_creature_flee(T_object *object)
   uVar5 = object->flags2;
   object->flags2 = uVar5 | 0x80;
   object->flags2 = uVar5 | 0x1080;
-  object->turn_x = (ushort)uVar4 & 0x7ff;
+  object->turn_to_x = (ushort)uVar4 & 0x7ff;
   if ((object->field_0x7f & 2) != 0) {
     for (object_00 = creatures_by_model[object->model]; object_00 != (T_object *)0x0;
         object_00 = object_00->next_in_list) {
@@ -37,13 +37,13 @@ void init_creature_flee(T_object *object)
              (short)((int)(iVar1 + (iVar1 >> 0x1f & 7U)) >> 3)) + (short)iVar1;
         uVar5 = game_state.random * 0x24a1 + 0x24df;
         game_state.random = uVar5 >> 0xd | uVar5 * 0x80000;
-        uVar2 = object->turn_x;
+        uVar2 = object->turn_to_x;
         uVar3 = (ulonglong)game_state.random;
         release_route(object_00);
         uVar5 = object_00->flags2;
         object_00->flags2 = uVar5 | 0x80;
         object_00->flags2 = uVar5 | 0x1080;
-        object_00->turn_x = uVar2 + (short)(uVar3 % 0x72);
+        object_00->turn_to_x = uVar2 + (short)(uVar3 % 0x72);
         object_00->state = 0xf;
       }
     }

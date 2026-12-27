@@ -21,12 +21,12 @@ uint calc_cell_shade(T_cell *cell)
       poVar4 = poVar1;
     }
     if (poVar4 != (T_object *)0x0) {
-      if ((poVar4->state == 1) && ((unit_type_array_building[poVar4->model].flags & 0x100) == 0)) {
-        iVar2 = ((int)unit_type_array_building[poVar4->model].shade * (int)(char)poVar4->draw_stage)
+      if ((poVar4->state == 1) && ((building_types[poVar4->model].flags & 0x100) == 0)) {
+        iVar2 = ((int)building_types[poVar4->model].shade * (int)(char)poVar4->draw_stage)
                 / 3;
       }
       else {
-        iVar2 = (int)unit_type_array_building[poVar4->model].shade;
+        iVar2 = (int)building_types[poVar4->model].shade;
       }
     }
   }
@@ -34,7 +34,7 @@ uint calc_cell_shade(T_cell *cell)
       poVar4 = object_by_id[poVar4->cell_next]) {
     if (0xf < iVar2) goto LAB_00450e1e;
     if (poVar4->class == 5) {
-      iVar2 = iVar2 + (char)unit_type_array_scenery[poVar4->model].shade;
+      iVar2 = iVar2 + (char)scenery_types[poVar4->model].shade;
     }
   }
   if (0xf < iVar2) {

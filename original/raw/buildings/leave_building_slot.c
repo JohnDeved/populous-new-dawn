@@ -57,14 +57,14 @@ T_object * leave_building_slot(T_object *object,int location)
         game_state.tower_coverage_dirty =
              game_state.tower_coverage_dirty | '\x01' << (object->tribe & 0x1fU);
       }
-      if ((unit_type_array_building[object->model].flags & 1) != 0) {
+      if ((building_types[object->model].flags & 1) != 0) {
         object->flags3 = object->flags3 & 0xffffefff;
         *(undefined2 *)&object->field_0x9a = 0;
         n = training_occupant_weight((T_building *)object);
         if (n == 0) {
           n = 0;
           *(ushort *)&object->field_0x9c = *(ushort *)&object->field_0x9c & 0xff7f;
-          if (unit_type_array_building[object->model].slots != 0) {
+          if (building_types[object->model].slots != 0) {
             do {
               trainee = (T_object *)0x0;
               if (((*puVar7 != 0) && (found = object_by_id[*puVar7], (found->flags2 & 1) == 0)) &&
@@ -76,14 +76,14 @@ T_object * leave_building_slot(T_object *object,int location)
               }
               puVar7 = puVar7 + 1;
               n = n + 1;
-            } while (n < (int)(uint)unit_type_array_building[object->model].slots);
+            } while (n < (int)(uint)building_types[object->model].slots);
           }
         }
         else {
           object->field_0x9c = object->field_0x9c | 0x80;
           reprice_training((T_building *)object);
           i = 0;
-          if (unit_type_array_building[object->model].slots != 0) {
+          if (building_types[object->model].slots != 0) {
             do {
               trainee = live_object(*puVar7);
               if ((trainee != (T_object *)0x0) && (trainee->tribe == object->tribe)) {
@@ -91,7 +91,7 @@ T_object * leave_building_slot(T_object *object,int location)
               }
               puVar7 = puVar7 + 1;
               i = i + 1;
-            } while (i < (int)(uint)unit_type_array_building[object->model].slots);
+            } while (i < (int)(uint)building_types[object->model].slots);
           }
         }
       }
@@ -124,7 +124,7 @@ T_object * leave_building_slot(T_object *object,int location)
       bearing = calc_angle(dx,-dy);
       bearing = bearing & 0x7ff;
       if ((person->flags2 & 0x80) != 0) {
-        person->turn_x = bearing;
+        person->turn_to_x = bearing;
       }
       person->heading = bearing;
       if ((person->flags2 & 0x8000) != 0) {
@@ -134,7 +134,7 @@ T_object * leave_building_slot(T_object *object,int location)
       person->flags2 = person->flags2 | 0x10;
       object->field_0xab = 0xc;
       *(ushort *)&object->field_0x9c = *(ushort *)&object->field_0x9c & 0xfbff;
-      if ((unit_type_array_building[object->model].flags & 0x20) != 0) {
+      if ((building_types[object->model].flags & 0x20) != 0) {
         *(uint *)&object->field_0x7e = game_state.turn;
         return (T_object *)person;
       }

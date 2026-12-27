@@ -18,7 +18,7 @@ void reserve_combat_target(T_object *object,T_object *object2)
         bVar2 = bVar1 < 3;
       }
       else {
-        bVar2 = bVar1 < unit_type_array_building[object->model].attackers_maximum;
+        bVar2 = bVar1 < building_types[object->model].attackers_maximum;
       }
       if (!bVar2) {
         object->flags4 = object->flags4 | 0x100000;

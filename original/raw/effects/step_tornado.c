@@ -144,7 +144,7 @@ void step_tornado(T_object *object)
             }
           }
           else if (bVar1 == 2) {
-            if (((unit_type_array_building[poVar7->model].flags & 0x8000) == 0) &&
+            if (((building_types[poVar7->model].flags & 0x8000) == 0) &&
                (uVar5 = game_state.random * 0x24a1 + 0x24df, uVar6 = uVar5 >> 0xd,
                game_state.random = uVar6 | uVar5 * 0x80000, ((byte)uVar6 & 7) < 2)) {
               bVar1 = poVar7->draw_stage;
@@ -181,7 +181,7 @@ void step_tornado(T_object *object)
                   *(ushort *)&poVar11->field_0x72 = object->id;
                   poVar11->flags4 = poVar11->flags4 | 0x400;
                 }
-                take_timber(poVar7,-100,-1);
+                take_wood(poVar7,-100,-1);
               }
             }
             else if (bVar1 < 9) {
@@ -287,8 +287,8 @@ void step_tornado(T_object *object)
         uVar6 = uVar5 >> 0xd;
         game_state.random = uVar6 | uVar5 * 0x80000;
         *(ushort *)&object->field_0x76 = (ushort)uVar6 & 0x1f;
-        uVar6 = (uint)(ushort)(object->x - object->turn_x);
-        uVar5 = (uint)(ushort)(object->y - object->turn_y);
+        uVar6 = (uint)(ushort)(object->x - object->turn_to_x);
+        uVar5 = (uint)(ushort)(object->y - object->turn_to_y);
         if (0x7fff < uVar6) {
           uVar6 = uVar6 - 0x10000;
         }

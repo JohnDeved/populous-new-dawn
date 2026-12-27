@@ -68,7 +68,7 @@ LAB_004e5d54:
         uVar6 = uVar6 + 1;
       } while (psVar7 < wanted + 4);
       iVar4 = count_available_people(tribe);
-      if ((int)(uint)unit_type_array_building[workshop_models[choice]].slots <= iVar4) {
+      if ((int)(uint)building_types[workshop_models[choice]].slots <= iVar4) {
         building_id = 0xffffffff;
         for (building = tribe->buildings; building != (T_building *)0x0;
             building = (T_building *)building->next_in_list) {

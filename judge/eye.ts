@@ -65,7 +65,7 @@ export class Eye {
   private readonly disc: Disc
   private readonly banks: Banks
   private readonly exact: boolean
-  private readonly preset: Names['vconfig_struct']
+  private readonly preset: Names['view_settings']
   private camera!: Camera
   /** As the page's clock counts, see game/clock.ts: milliseconds, and those of the last turn. */
   private time = 0
@@ -102,7 +102,7 @@ export class Eye {
     this.sprites = new Sprites(stage)
     this.pointer = new Pointer(stage)
     this.points = new Points(stage)
-    this.preset = game.view('vconfig_struct', game.rules.address('current_view'))
+    this.preset = game.view('view_settings', game.rules.address('current_view'))
     game.events.on('tick', turn => {
       this.time += game.tickLength
       if (turn) this.lastTurn = this.lastTurn === undefined ? this.time : this.lastTurn + TURN

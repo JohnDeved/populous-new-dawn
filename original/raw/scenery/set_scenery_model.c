@@ -27,26 +27,26 @@ void set_scenery_model(T_object *object,byte param_2,ushort param_3)
     param_3 = (ushort)(byte)object->field_0x8f;
   }
   set_object_model(&object->sprite,param_2,param_3);
-  if ((unit_type_array_scenery[bVar3].flags & 0x4000) != 0) {
+  if ((scenery_types[bVar3].flags & 0x4000) != 0) {
     object->palette = 0;
   }
   puVar1 = &object->render_flags;
-  if ((unit_type_array_scenery[bVar3].flags & 0x8000) == 0) {
+  if ((scenery_types[bVar3].flags & 0x8000) == 0) {
     *puVar1 = *puVar1 & 0xff7f;
   }
   else {
     *(byte *)puVar1 = (byte)*puVar1 | 0x80;
   }
-  if ((unit_type_array_scenery[bVar3].flags & 0x1000) != 0) {
+  if ((scenery_types[bVar3].flags & 0x1000) != 0) {
     pbVar2 = (byte *)((int)&object->render_flags + 1);
     *pbVar2 = *pbVar2 | 0x80;
   }
-  if ((unit_type_array_scenery[bVar3].flags & 0x2000) != 0) {
+  if ((scenery_types[bVar3].flags & 0x2000) != 0) {
     object->sprite =
          (((short)object->x >> 6) + ((short)object->y >> 6) & 3U) +
-         unit_type_array_scenery[object->model].model;
+         scenery_types[object->model].model;
   }
-  if ((unit_type_array_scenery[bVar3].flags & 5) != 0) {
+  if ((scenery_types[bVar3].flags & 5) != 0) {
     pbVar2 = (byte *)((int)&object->render_flags + 1);
     *pbVar2 = *pbVar2 | 2;
   }

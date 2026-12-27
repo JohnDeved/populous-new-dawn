@@ -60,7 +60,7 @@ undefined4 request_training(T_tribe *tribe,int task_index)
       } while (psVar4 < wanted + 4);
       iVar1 = count_available_people(tribe);
       iVar2 = count_people_building(tribe);
-      if (((int)(uint)unit_type_array_building[training_schools[choice]].slots <= iVar2 + iVar1) &&
+      if (((int)(uint)building_types[training_schools[choice]].slots <= iVar2 + iVar1) &&
          (choice = find_finished_building(tribe,(int)training_schools[choice]), choice != 0)) {
         set_task(tribe,task_index,6,choice,0,0,0);
         return 1;

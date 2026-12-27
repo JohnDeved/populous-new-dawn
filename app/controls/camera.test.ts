@@ -31,7 +31,7 @@ function pretend() {
   const person = { x: 0, y: 0, velocity_x: 83, velocity_y: 0, flags2: 0 }
   const state = { portrait_person: 7, camera_follows: 0 }
   const records: Record<string, object> = {
-    vconfig_struct: {
+    view_settings: {
       curvature: 46_000,
       centre_offset_x: 0,
       centre_offset_y: 16,
@@ -39,7 +39,7 @@ function pretend() {
     },
     tex_struct_1: { x: 0, y: 0 },
   }
-  const view = records.vconfig_struct as { curvature: number }
+  const view = records.view_settings as { curvature: number }
   const game = {
     player,
     globals,

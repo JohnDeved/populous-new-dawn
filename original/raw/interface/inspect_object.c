@@ -40,7 +40,7 @@ undefined1 inspect_object(T_object *object,uint param_2,char param_3)
     iVar4 = 0;
     if (object->field_0x9e != '\0') {
       bVar2 = false;
-      if (0 < unit_type_array_vehicle[object->model].seats) {
+      if (0 < vehicle_types[object->model].seats) {
         puVar6 = (ushort *)&object->field_0x7a;
         do {
           if (bVar2) goto LAB_0047b31c;
@@ -50,7 +50,7 @@ undefined1 inspect_object(T_object *object,uint param_2,char param_3)
           }
           puVar6 = puVar6 + 1;
           iVar4 = iVar4 + 1;
-        } while (iVar4 < unit_type_array_vehicle[object->model].seats);
+        } while (iVar4 < vehicle_types[object->model].seats);
       }
     }
     if (!bVar2) {
@@ -71,7 +71,7 @@ LAB_0047b31c:
       local_1 = open_info_panel((T_building *)object,(ushort *)param_2);
     }
     else {
-      if ((unit_type_array_scenery[object->model].flags & 4) == 0) {
+      if ((scenery_types[object->model].flags & 4) == 0) {
         return 0;
       }
       local_1 = open_info_panel((T_building *)object,(ushort *)param_2);

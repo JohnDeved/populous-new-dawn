@@ -29,11 +29,11 @@ byte birth_allowed(char param_1,char param_2)
             (int)(short)person_types[2].population_value + 1 + iVar4;
     if (param_2 == '\0') {
       iVar4 = (int)(short)game_state.tribes[iVar2].completed_buildings_by_model[3] *
-              (int)(short)unit_type_array_building[3].population;
+              (int)(short)building_types[3].population;
       iVar5 = (int)(short)game_state.tribes[iVar2].completed_buildings_by_model[1] *
-              (int)(short)unit_type_array_building[1].population +
+              (int)(short)building_types[1].population +
               (int)(short)game_state.tribes[iVar2].completed_buildings_by_model[2] *
-              (int)(short)unit_type_array_building[2].population + iVar4 +
+              (int)(short)building_types[2].population + iVar4 +
               game_state.tribes[iVar2].base_housing;
       if (200 < iVar5) {
         iVar5 = 200;

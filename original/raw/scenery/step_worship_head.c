@@ -27,7 +27,7 @@ void step_worship_head(T_object *param_1)
     iVar3 = calc_point_height(param_1->x,param_1->y);
     param_1->height = (short)iVar3;
     param_1->flags4 = param_1->flags4 & 0xfffffbff;
-    if ((unit_type_array_scenery[param_1->model].flags & 0x800000) == 0) {
+    if ((scenery_types[param_1->model].flags & 0x800000) == 0) {
       cVar1 = terrain_supports_person(&param_1->x);
       if ((cVar1 == '\0') && ((param_1->flags2 & 0x100000) == 0)) {
         empty_unit_function(param_1);

@@ -13,7 +13,7 @@ void age_vehicle(T_object *param_1)
 
   if (*(short *)&param_1->field_0x98 != 0) {
     sVar3 = *(short *)&param_1->field_0x98 + -1;
-    uVar1 = unit_type_array_vehicle[param_1->model].flags;
+    uVar1 = vehicle_types[param_1->model].flags;
     *(short *)&param_1->field_0x98 = sVar3;
     if (sVar3 < 1) {
       if (param_1->state == 8) {
@@ -36,7 +36,7 @@ void age_vehicle(T_object *param_1)
     }
     else {
       if ((param_1->speed != 0) || (param_1->field_0x9e != '\0')) {
-        *(short *)&param_1->field_0x98 = (short)unit_type_array_vehicle[param_1->model].life;
+        *(short *)&param_1->field_0x98 = (short)vehicle_types[param_1->model].life;
       }
       if ((*(uint *)&param_1->field_0x92 & 0x20000) == 0) {
         if (((param_1->counter & 0x3f) == 0) || ((param_1->flags2 & 0x2004) != 0)) {

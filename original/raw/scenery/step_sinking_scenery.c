@@ -17,7 +17,7 @@ void step_sinking_scenery(T_object *param_1)
   cVar2 = terrain_supports_person(&param_1->x);
   if (cVar2 == '\0') {
     bVar1 = param_1->model;
-    sVar4 = unit_type_array_scenery[bVar1].sink_step + param_1->height;
+    sVar4 = scenery_types[bVar1].sink_step + param_1->height;
     param_1->height = sVar4;
     if (bVar1 == 9) {
       switch(param_1->field_0x97) {
@@ -38,7 +38,7 @@ void step_sinking_scenery(T_object *param_1)
       }
     }
     else {
-      iVar5 = (int)unit_type_array_scenery[bVar1].sink_depth;
+      iVar5 = (int)scenery_types[bVar1].sink_depth;
     }
     iVar3 = calc_point_height(param_1->x,param_1->y);
     if ((int)sVar4 <= (short)iVar3 + iVar5) {

@@ -14,7 +14,7 @@ void init_workpiece(T_object *object)
   local_2 = CONCAT11((char)(object->y >> 8),(char)(object->x >> 8));
   uVar2 = (local_2 & 0xfe) * 2 | local_2 & 0xfe00;
   if ((*(byte *)((int)&game_state.cells[0].flags + uVar2 * 4 + 1) & 2) != 0) {
-    uVar1 = unit_type_array_building
+    uVar1 = building_types
             [object_by_id[(&game_state.cells[0].building)[uVar2 * 2] & 0x3ff]->model].
             platform_height;
     iVar3 = calc_point_height(object->x,object->y);

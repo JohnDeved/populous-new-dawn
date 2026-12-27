@@ -98,7 +98,7 @@ byte step_wild_wander(T_person *person)
           person->flags2 = uVar7 | 0x1080;
           uVar3 = uVar3 & 0xffff07ff;
           uVar8 = uVar3 | uVar8;
-          person->turn_x = (ushort)uVar3;
+          person->turn_to_x = (ushort)uVar3;
         }
         psVar2 = &person->timer;
         *psVar2 = *psVar2 + -1;
@@ -133,7 +133,7 @@ byte step_wild_wander(T_person *person)
           person->flags2 = uVar7 | 0x1080;
           uVar3 = uVar3 & 0xffff07ff;
           uVar8 = uVar3 | uVar8;
-          person->turn_x = (ushort)uVar3;
+          person->turn_to_x = (ushort)uVar3;
         }
         psVar2 = &person->timer;
         *psVar2 = *psVar2 + -1;
@@ -185,7 +185,7 @@ byte step_wild_wander(T_person *person)
           person->timer = 0x40;
           uVar6 = coast_heading(&person->x,0);
           release_route((T_object *)person);
-          person->turn_x = uVar6;
+          person->turn_to_x = uVar6;
           person->heading = uVar6;
           uVar7 = person->flags2;
           person->flags2 = uVar7 | 0x80;

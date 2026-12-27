@@ -21,7 +21,7 @@ void call_people_inside(T_building *building)
 
   wanted = false;
   if (((int)building->inside + (int)building->entering <
-       (int)(uint)unit_type_array_building[building->model].slots) &&
+       (int)(uint)building_types[building->model].slots) &&
      ((building->flags3 & 0x40) == 0)) {
     wanted = true;
   }

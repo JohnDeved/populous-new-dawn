@@ -17,7 +17,7 @@ byte step_drowning_person(T_person *person)
   frame_8.local_8.x = person->x;
   frame_8.local_8.y = person->y;
   frame_8.local_8.height = person->height;
-  sVar1 = coast_heading(&person->x,CONCAT22((short)((uint)&frame_8.local_8 >> 0x10),person->turn_x));
+  sVar1 = coast_heading(&person->x,CONCAT22((short)((uint)&frame_8.local_8 >> 0x10),person->turn_to_x));
   move_by_angle(&frame_8.local_8,sVar1 + 0x400U & 0x7ff,0x28);
   move_object((T_object *)person,&frame_8.local_8);
   uVar2 = sink_step((T_object *)person,person_types[person->model].sink_speed,

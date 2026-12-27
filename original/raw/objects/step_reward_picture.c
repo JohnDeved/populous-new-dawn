@@ -23,7 +23,7 @@ void step_reward_picture(T_object *object)
     object->substate = 1;
     kind = object->field_0x7a;
     if (kind == '\x02') {
-      uVar6 = (uint)*(ushort *)&unit_type_array_building[*(int *)&object->field_0x74].field_0xa;
+      uVar6 = (uint)*(ushort *)&building_types[*(int *)&object->field_0x74].field_0xa;
     }
     else if (kind == '\x06') {
       uVar6 = 0x420;

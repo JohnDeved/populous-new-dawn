@@ -34,27 +34,27 @@ void step_burning_tree(T_scenery *scenery)
         delete_object(scenery);
         return;
       }
-      bVar1 = unit_type_array_scenery[scenery->model].first_state;
+      bVar1 = scenery_types[scenery->model].first_state;
       if ((scenery->flags2 & 0x100000) == 0) {
         empty_unit_function(scenery);
         scenery->state = bVar1;
         init_object_state((T_object *)scenery);
       }
-      if ((unit_type_array_scenery[scenery->model].flags & 5) != 0) {
-        take_timber((T_object *)scenery,5 - scenery->wood,-1);
+      if ((scenery_types[scenery->model].flags & 5) != 0) {
+        take_wood((T_object *)scenery,5 - scenery->wood,-1);
         return;
       }
     }
     else {
-      if (((unit_type_array_scenery[scenery->model].flags & 5) != 0) && (7 < scenery->wood)) {
-        take_timber((T_object *)scenery,-4,-1);
+      if (((scenery_types[scenery->model].flags & 5) != 0) && (7 < scenery->wood)) {
+        take_wood((T_object *)scenery,-4,-1);
       }
       if ((scenery->flags2 & 4) != 0) {
         scenery->flags2 = scenery->flags2 & 0xfffffffb;
         iVar4 = calc_point_height(scenery->x,scenery->y);
         scenery->height = (short)iVar4;
         scenery->flags4 = scenery->flags4 & 0xfffffbff;
-        if ((unit_type_array_scenery[scenery->model].flags & 0x800000) == 0) {
+        if ((scenery_types[scenery->model].flags & 0x800000) == 0) {
           cVar2 = terrain_supports_person(&scenery->x);
           if ((cVar2 == '\0') && ((scenery->flags2 & 0x100000) == 0)) {
             empty_unit_function(scenery);

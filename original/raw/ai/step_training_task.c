@@ -69,7 +69,7 @@ void step_training_task(T_tribe *param_1,int param_2)
         }
       }
       local_8 = 0;
-      if (unit_type_array_building[poVar6->model].slots == 0) {
+      if (building_types[poVar6->model].slots == 0) {
         poVar8 = (T_object *)0x0;
       }
       else {
@@ -85,9 +85,9 @@ void step_training_task(T_tribe *param_1,int param_2)
           }
           puVar7 = puVar7 + 1;
           local_8 = local_8 + 1;
-        } while ((int)local_8 < (int)(uint)unit_type_array_building[poVar6->model].slots);
+        } while ((int)local_8 < (int)(uint)building_types[poVar6->model].slots);
       }
-      if ((uint)unit_type_array_building[poVar6->model].slots == (int)(char)poVar6->field_0xa6) {
+      if ((uint)building_types[poVar6->model].slots == (int)(char)poVar6->field_0xa6) {
         leave_building_slot(poVar6,(int)poVar8);
       }
       task->selected = 0;
@@ -170,7 +170,7 @@ void step_training_task(T_tribe *param_1,int param_2)
     case 7:
       iVar4 = count_active_tasks(param_1);
       task->elapsed = task->elapsed + iVar4;
-      if (((uint)unit_type_array_building[poVar6->model].slots == (int)(char)poVar6->field_0xa6) ||
+      if (((uint)building_types[poVar6->model].slots == (int)(char)poVar6->field_0xa6) ||
          (300 < task->elapsed)) {
         task->phase = 8;
         return;

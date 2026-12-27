@@ -13,7 +13,7 @@ void update_horizon(void)
     iVar1 = (int)(short)surface_mem_height;
   }
   else {
-    iVar1 = (int)vconfig_struct_0088f004.horizon_row;
+    iVar1 = (int)current_view.horizon_row;
     if (iVar1 < 0) {
       iVar1 = 0;
     }

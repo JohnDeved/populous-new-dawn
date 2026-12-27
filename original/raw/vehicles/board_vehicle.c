@@ -19,7 +19,7 @@ undefined1 board_vehicle(T_person *person,T_vehicle *vehicle)
   bVar1 = false;
   local_5 = 0;
   iVar7 = 0;
-  if (0 < unit_type_array_vehicle[vehicle->model].seats) {
+  if (0 < vehicle_types[vehicle->model].seats) {
     puVar5 = vehicle->seats;
     do {
       if (*puVar5 == 0) {
@@ -28,7 +28,7 @@ undefined1 board_vehicle(T_person *person,T_vehicle *vehicle)
       }
       puVar5 = puVar5 + 1;
       iVar7 = iVar7 + 1;
-    } while (iVar7 < unit_type_array_vehicle[vehicle->model].seats);
+    } while (iVar7 < vehicle_types[vehicle->model].seats);
   }
   if (bVar1) {
     local_5 = 1;
@@ -50,7 +50,7 @@ undefined1 board_vehicle(T_person *person,T_vehicle *vehicle)
     person->flags4 = person->flags4 | 0x400;
     person->vehicle = vehicle->id;
     person_vehicle_event(person,'\0');
-    if ((unit_type_array_vehicle[vehicle->model].flags & 1) == 0) {
+    if ((vehicle_types[vehicle->model].flags & 1) == 0) {
       person->flags4 = person->flags4 & 0xfdffffff;
     }
     else {

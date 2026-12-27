@@ -32,9 +32,9 @@ undefined1 resume_saved_vehicle(T_person *person)
         object = poVar3;
       }
       if (((((object != (T_object *)0x0) && (object->class == 4)) &&
-           (((unit_type_array_vehicle[object->model].flags & 1) != 0 &&
+           (((vehicle_types[object->model].flags & 1) != 0 &&
             ((object->tribe == person->tribe || (object->field_0x9e == '\0')))))) &&
-          ((char)object->field_0x9e < unit_type_array_vehicle[object->model].seats)) &&
+          ((char)object->field_0x9e < vehicle_types[object->model].seats)) &&
          (((cVar5 = balloon_can_board(object), cVar5 != '\0' &&
            (cVar5 = person_step_collision(person,(T_position *)&object->x), cVar5 == '\0')) &&
           (iVar6 = calc_distance_toroidal((short *)&person->x,(short *)&object->x), iVar6 < 0x3001))

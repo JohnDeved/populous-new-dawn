@@ -18,7 +18,7 @@ void join_first_building_plan(T_object *object)
     }
     if (((object_00->class == 9) && (object_00->tribe == object->tribe)) &&
        ((ushort)(byte)object_00->field_0x9a <
-        unit_type_array_building[(byte)object_00->field_0x9e].builders_maximum >> 2)) break;
+        building_types[(byte)object_00->field_0x9e].builders_maximum >> 2)) break;
     object_00 = object_00->next;
   }
   order_build((T_person *)object,object_00);

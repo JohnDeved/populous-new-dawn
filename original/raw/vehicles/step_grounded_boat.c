@@ -22,7 +22,7 @@ void step_grounded_boat(T_object *param_1)
   if ((terrain_categories
        [(&game_state.cells[0].category)[((local_2 & 0xfe) * 2 | local_2 & 0xfe00) * 4] & 0xf].kind &
       1) == 0) {
-    bVar1 = unit_type_array_vehicle[param_1->model].rest_state;
+    bVar1 = vehicle_types[param_1->model].rest_state;
     if ((param_1->flags2 & 0x100000) == 0) {
       empty_unit_function(param_1);
       param_1->state = bVar1;

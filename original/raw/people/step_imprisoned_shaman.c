@@ -130,7 +130,7 @@ byte step_imprisoned_shaman(T_person *person)
           frame_24.local_8.x = (ushort)frame_24.local_24;
           frame_24.local_8.y = PART(frame_24.local_24,2,2);
           move_by_angle(&frame_24.local_8,(ushort)uVar18 & 0x7ff,
-                        unit_type_array_building[0x13].workshop_radius);
+                        building_types[0x13].workshop_radius);
           frame_24.local_24 = CONCAT22(frame_24.local_8.y,frame_24.local_8.x);
           set_direct_person_destination(person,&frame_24.local_24);
           uVar19 = extraout_var;
@@ -187,7 +187,7 @@ byte step_imprisoned_shaman(T_person *person)
           game_state.random = uVar18 | uVar16 * 0x80000;
           frame_24.local_1c = game_state.random;
           move_by_angle(&frame_24.local_8,(ushort)((uVar18 & 3) << 9),
-                        unit_type_array_building[0x13].site_radius);
+                        building_types[0x13].site_radius);
           frame_24.local_24 = CONCAT22(frame_24.local_8.y,frame_24.local_8.x);
           set_direct_person_destination(person,&frame_24.local_24);
         }
@@ -218,7 +218,7 @@ byte step_imprisoned_shaman(T_person *person)
           }
           uVar13 = calc_angle(uVar18,-uVar16);
           release_route((T_object *)person);
-          person->turn_x = uVar13 & 0x7ff;
+          person->turn_to_x = uVar13 & 0x7ff;
           person->speed = 0;
           uVar18 = person->flags2;
           person->flags2 = uVar18 | 0x80;

@@ -18,11 +18,11 @@ T_building * find_tower_to_staff(T_tribe *tribe)
       return (T_building *)0x0;
     }
     if ((pbVar1->model == 4) && (pbVar1->state != 1)) {
-      if ((int)pbVar1->inside < (int)(uint)unit_type_array_building[4].slots) {
+      if ((int)pbVar1->inside < (int)(uint)building_types[4].slots) {
         return pbVar1;
       }
       if ((0 < (short)tribe->people_by_model[6]) &&
-         (iVar5 = 0, unit_type_array_building[4].slots != 0)) {
+         (iVar5 = 0, building_types[4].slots != 0)) {
         puVar3 = pbVar1->occupants;
         do {
           poVar4 = (T_object *)0x0;
@@ -35,7 +35,7 @@ T_building * find_tower_to_staff(T_tribe *tribe)
           }
           puVar3 = puVar3 + 1;
           iVar5 = iVar5 + 1;
-        } while (iVar5 < (int)(uint)unit_type_array_building[4].slots);
+        } while (iVar5 < (int)(uint)building_types[4].slots);
       }
     }
     pbVar1 = (T_building *)pbVar1->next_in_list;

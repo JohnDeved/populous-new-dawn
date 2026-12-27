@@ -56,7 +56,7 @@ export class CameraMan {
   private readonly game: Game
   /** Parts of the memory, always at the same place. */
   private readonly state: Records['game_state']
-  private readonly view: Records['vconfig_struct']
+  private readonly view: Records['view_settings']
   private readonly globe: Records['tex_struct_1']
   private readonly hands = new Hands()
   /** Before and after the last tick, and the way that the rules made in it. */
@@ -79,7 +79,7 @@ export class CameraMan {
   constructor(game: Game) {
     this.game = game
     this.state = game.state
-    this.view = game.view('vconfig_struct', game.rules.address('current_view'))
+    this.view = game.view('view_settings', game.rules.address('current_view'))
     this.globe = game.view('tex_struct_1', game.rules.address('globe_tex_struct'))
     const record = { x: 0, y: 0, angle: 0, globeX: 0, globeY: 0 }
     const mod = game.mod()

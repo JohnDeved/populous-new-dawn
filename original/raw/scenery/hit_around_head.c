@@ -42,7 +42,7 @@ LAB_004a92d4:
             tree = object_by_id[tree->cell_next]) {
           if (((tree->class == 5) && (model = tree->model, model != 0xb)) &&
               (((tree->field_0x90 & 4) == 0 &&
-               ((unit_type_array_scenery[model].flags & 0x20) != 0)))) {
+               ((scenery_types[model].flags & 0x20) != 0)))) {
             if (model == 10) {
               *(undefined2 *)&tree->field_0x7c = 0;
               tree->field_0x90 = tree->field_0x90 | 4;
@@ -64,7 +64,7 @@ LAB_004a92d4:
       }
       if (building == (T_building *)0x0) goto LAB_004a92d4;
       if ((cell->flags & 0x200) != 0) {
-        damage = unit_type_array_building[building->model].damage_per_log;
+        damage = building_types[building->model].damage_per_log;
         if (flying != '\0') {
           damage = damage >> 2;
         }

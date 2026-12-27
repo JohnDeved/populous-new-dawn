@@ -92,10 +92,10 @@ function found(game: Game, statistic: (number: number) => number): number[] {
   for (let kind = 0; kind < SPELL_KINDS; kind++)
     if (spells & (1 << kind))
       pictures.push(rowOf(game, globals.spell_table, 'spell_type', kind).reward_sprite)
-  const table = globals.unit_type_array_building
+  const table = globals.building_types
   for (let kind = 1; kind < BUILDING_KINDS; kind++)
     if (buildings & (1 << kind))
-      pictures.push(rowOf(game, table, 'unit_type_building', kind).reward_sprite)
+      pictures.push(rowOf(game, table, 'building_type', kind).reward_sprite)
   return pictures
 }
 

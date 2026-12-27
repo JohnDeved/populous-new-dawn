@@ -86,7 +86,7 @@ void init_reward(T_object *object)
   uVar5 = 0xffffffff;
   cVar1 = object->field_0x7c;
   if (cVar1 == '\x02') {
-    uVar5 = (uint)*(ushort *)&unit_type_array_building[*(int *)&object->field_0x74].field_0xa;
+    uVar5 = (uint)*(ushort *)&building_types[*(int *)&object->field_0x74].field_0xa;
   }
   else if (cVar1 == '\x06') {
     uVar5 = 0x420;

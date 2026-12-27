@@ -32,9 +32,9 @@ void step_spell_release(T_object *object)
       if ((unit_type != 0) &&
          (poVar7 = create_object(7,unit_type,object->tribe,(T_position *)&object->field_0x6c),
          poVar7 != (T_object *)0x0)) {
-        uVar4 = object->turn_y;
-        poVar7->turn_x = object->turn_x;
-        poVar7->turn_y = uVar4;
+        uVar4 = object->turn_to_y;
+        poVar7->turn_to_x = object->turn_to_x;
+        poVar7->turn_to_y = uVar4;
         *(undefined2 *)&poVar7->field_0x5b = *(undefined2 *)&object->field_0x5b;
       }
       iVar8 = iVar8 + 1;

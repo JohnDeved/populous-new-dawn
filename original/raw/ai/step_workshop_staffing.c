@@ -35,7 +35,7 @@ void step_workshop_staffing(T_tribe *tribe,int param_2)
       acquire_task_selection(tribe,(int)task,3);
       return;
     case 3:
-      iVar4 = ((uint)unit_type_array_building[local_8->model].slots - (int)(char)local_8->field_0xa6
+      iVar4 = ((uint)building_types[local_8->model].slots - (int)(char)local_8->field_0xa6
               ) - task->scratch;
       if (99 < iVar4) {
         iVar4 = 100;
@@ -75,7 +75,7 @@ void step_workshop_staffing(T_tribe *tribe,int param_2)
           local_4 = local_4 + -1;
         } while (local_4 != 0);
       }
-      iVar4 = (uint)unit_type_array_building[local_8->model].slots - (int)(char)local_8->field_0xa6;
+      iVar4 = (uint)building_types[local_8->model].slots - (int)(char)local_8->field_0xa6;
       if (iVar4 == task->scratch || iVar4 - task->scratch < 0) {
         task->phase = 4;
         tribe->command_delay = 0x14;

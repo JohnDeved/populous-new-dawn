@@ -32,7 +32,7 @@ T_object * find_creature_tree(T_object *object)
       if (((&game_state.cells[0].flags)[uVar3] & 2) != 0) {
         poVar1 = object_by_id[(short)(&game_state.cells[0].first_object)[uVar3 * 2]];
         while ((poVar4 = poVar5, poVar1 != (T_object *)0x0 &&
-               ((((poVar1->class != 5 || ((unit_type_array_scenery[poVar1->model].flags & 1) == 0))
+               ((((poVar1->class != 5 || ((scenery_types[poVar1->model].flags & 1) == 0))
                  || (*(short *)&poVar1->field_0x84 < 1)) ||
                 (poVar4 = poVar1,
                 (int)*(short *)&movement_types[object->physics].field_0x10 <

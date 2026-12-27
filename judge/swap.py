@@ -1,9 +1,11 @@
 """Plays a mission twice, side by side: in the original, and with our functions swapped in.
 
-python judge/swap.py GAME_FOLDER [NAME...] [--mission 1] [--turns 150] [--seed N] [--narrow]
+python judge/swap.py GAME_FOLDER [NAME...] [--mission 1] [--turns 150] [--seed N]
+                     [--vehicles N] [--narrow]
 
 Build first with original/build.py. Without names it swaps in every function. The
 two games must agree after every turn. With --seed a player gives random orders.
+With --vehicles too he has boats and balloons to use.
 With --narrow a difference is traced to the functions that cause it.
 """
 import argparse
@@ -17,7 +19,7 @@ from pathlib import Path
 from host import Halt
 from names import offset, place, size
 from original import STATE, Mission
-from player import Player
+from player import Player, launch_vehicles
 
 BUILD = Path(__file__).parents[1] / 'original/out/x86'
 CODE, CODE_SIZE = 0x04000000, 0x400000
@@ -143,6 +145,7 @@ def main():
     parser.add_argument('--mission', type=int, default=1)
     parser.add_argument('--turns', type=int, default=150)
     parser.add_argument('--seed', type=int)
+    parser.add_argument('--vehicles', type=int, default=0, metavar='N', help='add boats and balloons near the people')
     parser.add_argument('--narrow', action='store_true')
     parser.add_argument('--seconds', type=int, default=50, help='stop playing after this time')
     options = parser.parse_args()
@@ -153,12 +156,15 @@ def main():
     original, ours = (load(options.game, options.mission) for _ in range(2))
     for name in names:
         swap(ours, functions, name)
-    player = Player(original, options.seed) if options.seed is not None else None
+    for mission in (original, ours):
+        launch_vehicles(mission, options.vehicles, options.seed)
+    player = Player(original, options.seed, options.vehicles > 0) if options.seed is not None else None
     orders, found = play(original, ours, player, options.turns, time.time() + options.seconds)
     seed = f' seed {options.seed}' if player else ''
-    print(f'mission {options.mission}{seed}: {found or f"the same for {len(orders)} turns"}', flush=True)
+    print(f'mission {options.mission}{seed}: {found or f"the same for {len(orders)} turns"}{player.report() if player else ""}', flush=True)
     if found and options.narrow and not found.startswith('the original'):
-        print('  because of', *narrow(load(options.game, options.mission), functions, names, orders, original.state()))
+        launch_vehicles(fresh := load(options.game, options.mission), options.vehicles, options.seed)
+        print('  because of', *narrow(fresh, functions, names, orders, original.state()))
     sys.exit(bool(found))
 
 

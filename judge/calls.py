@@ -201,8 +201,9 @@ def first_change(expected, actual):
     return f'{where} {a} -> {b}, {len(changed)} bytes'
 
 
-def compare(mission, memory, functions, header, name, calls):
-    """Return (calls compared, covered blocks, first difference or None)."""
+def compare(mission, memory, functions, header, name, calls, chance=()):
+    """Return (calls compared, covered blocks, first difference or None). `chance`: addresses on the
+    stack where the original leaves a byte that it never set."""
     o, at, length = mission.o, functions[name][0], FUNCTIONS[functions[name][0]]['size']
     returns, kinds = signature(name, header)
     blocks = set()
@@ -225,8 +226,8 @@ def compare(mission, memory, functions, header, name, calls):
             found = f'ours stops, {actual[:90]}'
         elif found := first_change(pages, actual[1]):
             pass
-        elif stack[first:] != actual[2][first:]:
-            byte = next(i for i in range(first, len(stack)) if stack[i] != actual[2][i])
+        elif byte := stack[first:] != actual[2][first:] and next(
+                (i for i in range(first, len(stack)) if stack[i] != actual[2][i] and call.esp + i not in chance), 0):
             found = f'writes something else to {call.esp + byte:08x} through a pointer, {stack[byte]} -> {actual[2][byte]}'
         elif (eax ^ actual[0]) & mask:
             found = f'returns {eax & mask:#x} -> {actual[0] & mask:#x}'

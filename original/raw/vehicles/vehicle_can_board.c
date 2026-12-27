@@ -11,7 +11,7 @@ undefined1 vehicle_can_board(int param_1,T_object *object)
 
   uVar2 = 0;
   if (((*(byte *)(param_1 + 0x94) & 1) == 0) &&
-     (*(sbyte *)(param_1 + 0x9e) < unit_type_array_vehicle[*(byte *)(param_1 + 0x2b)].seats)) {
+     (*(sbyte *)(param_1 + 0x9e) < vehicle_types[*(byte *)(param_1 + 0x2b)].seats)) {
     cVar1 = vehicle_boardable((T_object *)param_1);
     if (cVar1 != '\0') {
       if (*(char *)(param_1 + 0x9e) == '\0') {

@@ -15,7 +15,7 @@ void step_resting_vehicle(T_vehicle *vehicle)
     if (vehicle->hold_timer == 0) {
       cVar2 = passenger_coming(vehicle);
       if (cVar2 == '\0') {
-        bVar1 = unit_type_array_vehicle[vehicle->model].moving_state;
+        bVar1 = vehicle_types[vehicle->model].moving_state;
         if ((vehicle->flags2 & 0x100000) == 0) {
           empty_unit_function(vehicle);
           vehicle->state = bVar1;

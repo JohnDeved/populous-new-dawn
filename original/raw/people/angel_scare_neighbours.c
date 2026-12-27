@@ -55,7 +55,7 @@ void angel_scare_neighbours(T_object *angel,T_object *target)
         }
         release_route(person);
         person->flags2 = person->flags2 | 0x1080;
-        person->turn_x = (short)(random % 0x38e) + -0x1c7 + (angle & 0x7ff) & 0x7ff;
+        person->turn_to_x = (short)(random % 0x38e) + -0x1c7 + (angle & 0x7ff) & 0x7ff;
       }
     }
     i = i + 1;

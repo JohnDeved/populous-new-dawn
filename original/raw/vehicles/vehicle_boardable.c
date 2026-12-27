@@ -18,7 +18,7 @@ undefined1 vehicle_boardable(T_object *object)
     uVar4 = (local_2 & 0xfe) * 2 | local_2 & 0xfe00;
     puVar1 = &game_state.cells[0].flags + uVar4;
     bVar2 = (&game_state.cells[0].category)[uVar4 * 4];
-    if ((unit_type_array_vehicle[object->model].flags & 1) == 0) {
+    if ((vehicle_types[object->model].flags & 1) == 0) {
       if ((((terrain_categories[bVar2 & 0xf].kind & 0x3c) != 0) && ((*puVar1 & 0x100004) == 0)) &&
          (uVar3 = 1, movement_types[object->physics].speed <= object->speed)) {
         return 0;

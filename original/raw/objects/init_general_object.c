@@ -80,7 +80,7 @@ void init_general_object(T_object *object)
       init_object_state(object);
     }
     insert_object_in_cell(object,&object->x);
-    set_object_model(&object->sprite,10,unit_type_array_vehicle[iVar3].mesh);
+    set_object_model(&object->sprite,10,vehicle_types[iVar3].mesh);
     object->render_flags = object->render_flags & 0xff7f;
     init_workpiece(object);
     return;

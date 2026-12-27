@@ -20,7 +20,7 @@ T_object * tree_in_cell(undefined2 *param_1)
      (poVar1 = object_by_id[(short)(&game_state.cells[0].first_object)[uVar4 * 2]],
      object_by_id[(short)(&game_state.cells[0].first_object)[uVar4 * 2]] != (T_object *)0x0)) {
     while ((poVar3 = poVar1, poVar3->class != 5 ||
-           ((unit_type_array_scenery[poVar3->model].flags & 0x10) == 0))) {
+           ((scenery_types[poVar3->model].flags & 0x10) == 0))) {
       poVar1 = object_by_id[poVar3->cell_next];
       if (object_by_id[poVar3->cell_next] == (T_object *)0x0) {
         return poVar2;

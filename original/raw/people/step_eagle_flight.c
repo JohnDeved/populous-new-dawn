@@ -34,8 +34,8 @@ void step_eagle_flight(T_object *object)
   if ((object->flags2 & 0x1000) != 0) {
     frame_1a.local_8 = 0;
     if ((object->flags2 & 0x80) == 0) {
-      uVar12 = (uint)(ushort)(object->turn_x - object->x);
-      uVar10 = (uint)(ushort)(object->turn_y - object->y);
+      uVar12 = (uint)(ushort)(object->turn_to_x - object->x);
+      uVar10 = (uint)(ushort)(object->turn_to_y - object->y);
       if (0x7fff < uVar12) {
         uVar12 = uVar12 - 0x10000;
       }
@@ -46,7 +46,7 @@ void step_eagle_flight(T_object *object)
       uVar7 = uVar7 & 0x7ff;
     }
     else {
-      uVar7 = object->turn_x;
+      uVar7 = object->turn_to_x;
     }
     if ((object->flags2 & 0x200000) == 0) {
       sVar8 = angle_distance(uVar7,object->angle);
@@ -145,9 +145,9 @@ LAB_0044896b:
       }
       if (0x10 < (byte)object->field_0x98) {
         if (frame_1a.local_8 == 0) {
-          uVar7 = object->turn_x;
+          uVar7 = object->turn_to_x;
           release_route(object);
-          object->turn_x = uVar7 + 0x400 & 0x7ff;
+          object->turn_to_x = uVar7 + 0x400 & 0x7ff;
           uVar11 = object->flags2;
           object->flags2 = uVar11 | 0x80;
           object->flags2 = uVar11 | 0x1080;

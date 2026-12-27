@@ -20,7 +20,7 @@ T_object * choose_vehicle_driver(int param_1)
   bool bVar11;
 
   iVar10 = -1;
-  iVar5 = (int)unit_type_array_vehicle[*(byte *)(param_1 + 0x2b)].seats;
+  iVar5 = (int)vehicle_types[*(byte *)(param_1 + 0x2b)].seats;
   if (*(char *)(param_1 + 0x9e) != '\0') {
     if (0 < iVar5) {
       puVar9 = (ushort *)(param_1 + 0x7a);

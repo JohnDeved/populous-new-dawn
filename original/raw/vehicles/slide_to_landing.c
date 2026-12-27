@@ -12,7 +12,7 @@ undefined1 slide_to_landing(T_vehicle *vehicle,int distance)
   uint dy;
   ushort angle;
 
-  if ((unit_type_array_vehicle[vehicle->model].flags & 1) == 0) {
+  if ((vehicle_types[vehicle->model].flags & 1) == 0) {
     find_boat_landing((T_object *)vehicle,(undefined4 *)&vehicle->x,(undefined4 *)&landing);
   }
   else {

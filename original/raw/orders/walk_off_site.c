@@ -24,7 +24,7 @@ byte walk_off_site(T_person *person)
   if ((uVar1 & 0x10) != 0) {
     person->assignment = uVar1 & 0xffef;
     plan = (T_building_plan *)object_by_id[person->work_target];
-    if ((unit_type_array_building[plan->building_model].flags & 0x200) == 0) {
+    if ((building_types[plan->building_model].flags & 0x200) == 0) {
       uVar5 = game_state.random * 0x24a1 + 0x24df;
       uVar5 = uVar5 >> 0xd | uVar5 * 0x80000;
       game_state.random = uVar5;
@@ -48,7 +48,7 @@ byte walk_off_site(T_person *person)
     }
     start_walking(person);
     release_route((T_object *)person);
-    person->turn_x = (ushort)uVar5 & 0x7ff;
+    person->turn_to_x = (ushort)uVar5 & 0x7ff;
     uVar5 = person->flags2;
     person->flags2 = uVar5 | 0x80;
     uVar5 = uVar5 | 0x1080;

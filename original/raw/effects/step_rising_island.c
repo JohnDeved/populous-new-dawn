@@ -160,8 +160,8 @@ void step_rising_island(T_object *object)
               plan = pbVar3;
             }
             if (plan != (T_building_plan *)0x0) {
-              change_plan_timber(plan,-(uint)*(ushort *)
-                                              &unit_type_array_building[building->model].field_0x1c)
+              change_plan_wood(plan,-(uint)*(ushort *)
+                                              &building_types[building->model].field_0x1c)
               ;
             }
             goto LAB_004792bf;
@@ -170,7 +170,7 @@ LAB_004792c3:
           if (local_10 == 0) goto LAB_0047932c;
         }
         else {
-          if ((*pbVar18 == 5) && ((unit_type_array_scenery[pbVar18[1]].flags & 0x400000) == 0)) {
+          if ((*pbVar18 == 5) && ((scenery_types[pbVar18[1]].flags & 0x400000) == 0)) {
             building = (T_building *)create_object(5,pbVar18[1],0xff,&frame_c.local_c);
             if (building == (T_building *)0x0) goto LAB_004792c3;
             building->angle = (ushort)((uint)bVar2 * 0x10);
@@ -243,7 +243,7 @@ LAB_00479478:
             }
             else if (poVar13->class == 5) {
               detach_linked_object(poVar13,&poVar13->field_0x95);
-              bVar2 = unit_type_array_scenery[poVar13->model].first_state;
+              bVar2 = scenery_types[poVar13->model].first_state;
               local_1c = (uint)CONCAT12(bVar2,(undefined2)local_1c);
               if ((poVar13->flags2 & 0x100000) == 0) {
                 empty_unit_function(poVar13);
@@ -267,7 +267,7 @@ LAB_00479534:
           }
           else if (poVar13->class == 5) {
             detach_linked_object(poVar13,&poVar13->field_0x95);
-            bVar2 = unit_type_array_scenery[poVar13->model].first_state;
+            bVar2 = scenery_types[poVar13->model].first_state;
             if ((poVar13->flags2 & 0x100000) == 0) {
               empty_unit_function(poVar13);
               poVar13->state = bVar2;

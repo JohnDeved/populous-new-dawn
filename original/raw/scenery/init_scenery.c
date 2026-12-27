@@ -18,7 +18,7 @@ void init_scenery(T_object *object)
   ushort local_a;
   ushort local_8;
 
-  if ((unit_type_array_scenery[object->model].flags & 0x400) == 0) {
+  if ((scenery_types[object->model].flags & 0x400) == 0) {
     iVar8 = 0x89d1c8;
     bVar1 = (byte)(object->x >> 8);
     local_a = CONCAT11((char)(object->y >> 8),bVar1) & 0xfefe;
@@ -70,7 +70,7 @@ void init_scenery(T_object *object)
     create_scenery_fire(object);
     break;
   case 0xb:
-    drop_loose_timber(object);
+    drop_loose_wood(object);
     break;
   case 0xc:
     init_reincarnation_stone((T_scenery *)object);
@@ -88,16 +88,16 @@ void init_scenery(T_object *object)
     break;
   case 0x10:
     object->tribe = -1;
-    bVar1 = unit_type_array_scenery[uVar2].first_state;
+    bVar1 = scenery_types[uVar2].first_state;
     if ((object->flags2 & 0x100000) == 0) {
       empty_unit_function(object);
       object->state = bVar1;
       init_object_state(object);
     }
     insert_object_in_cell(object,&object->x);
-    object->physics = unit_type_array_scenery[uVar2].physics;
-    set_scenery_model(object,(byte)unit_type_array_scenery[uVar2].draw_type,
-                      unit_type_array_scenery[uVar2].model);
+    object->physics = scenery_types[uVar2].physics;
+    set_scenery_model(object,(byte)scenery_types[uVar2].draw_type,
+                      scenery_types[uVar2].model);
     break;
   case 0x11:
     uVar4 = 0;
@@ -126,8 +126,8 @@ void init_scenery(T_object *object)
       init_object_state(object);
     }
   }
-  if ((unit_type_array_scenery[object->model].flags & 4) != 0) {
-    add_timber_to_searches(object);
+  if ((scenery_types[object->model].flags & 4) != 0) {
+    add_wood_to_searches(object);
   }
   return;
 }

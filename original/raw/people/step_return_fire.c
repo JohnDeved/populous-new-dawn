@@ -45,7 +45,7 @@ byte step_return_fire(T_person *person)
       uVar6 = uVar6 & 0x7ff;
       uVar9 = person->flags2;
       if ((uVar9 & 0x80) != 0) {
-        person->turn_x = uVar6;
+        person->turn_to_x = uVar6;
       }
       person->heading = uVar6;
       if ((uVar9 & 0x8000) != 0) {

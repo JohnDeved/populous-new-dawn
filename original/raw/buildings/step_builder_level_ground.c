@@ -188,7 +188,7 @@ LAB_00497198:
                            (int)&frame_4b4.local_480,(int *)&frame_4b4.local_4b4);
         uVar12 = plan_corner_height(poVar4,&frame_4b4.local_480 + (char)person->order_phase * 2);
         cVar7 = step_terrain_height((&frame_4b4.local_480)[(char)person->order_phase * 2],uVar12,
-                                    unit_type_array_building[(byte)poVar4->field_0x9e].hammer_step,1
+                                    building_types[(byte)poVar4->field_0x9e].hammer_step,1
                                    );
         if (cVar7 == '\0') {
           person->animation_mode = 0x15;

@@ -44,8 +44,8 @@ export class Size {
     const { rules } = stage.game
     this.stage = stage
     this.fine = whole ? 1 : FINE
-    this.now = stage.game.view('vconfig_struct', rules.address('current_view'))
-    this.normal = stage.game.view('vconfig_struct', rules.address('vconfig_dat_mem'))
+    this.now = stage.game.view('view_settings', rules.address('current_view'))
+    this.normal = stage.game.view('view_settings', rules.address('vconfig_dat_mem'))
   }
 
   /** Once per picture. */

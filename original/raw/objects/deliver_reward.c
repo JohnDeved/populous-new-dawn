@@ -36,7 +36,7 @@ void deliver_reward(T_object *object)
     object->substate = 1;
     kind = reward->kind;
     if (kind == '\x02') {
-      shown_sprite = (uint)*(ushort *)&unit_type_array_building[reward->model].field_0xa;
+      shown_sprite = (uint)*(ushort *)&building_types[reward->model].field_0xa;
     }
     else if (kind == '\x06') {
       shown_sprite = 0x420;

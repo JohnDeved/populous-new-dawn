@@ -106,7 +106,7 @@ LAB_00432e9e:
     break;
   case 7:
     if ((person->assignment & 0x8000) == 0) {
-      drop_carried_timber(person,'\0');
+      drop_carried_wood(person,'\0');
     }
     break;
   case 10:

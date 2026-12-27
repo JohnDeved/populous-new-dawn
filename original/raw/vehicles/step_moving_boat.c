@@ -27,7 +27,7 @@ void step_moving_boat(T_vehicle *vehicle)
   }
   if ((vehicle->navigation_flags & 0x8000) != 0) {
     vehicle->navigation_flags = vehicle->navigation_flags & 0xffff7fff;
-    if ((unit_type_array_vehicle[vehicle->model].flags & 1) == 0) {
+    if ((vehicle_types[vehicle->model].flags & 1) == 0) {
       step_boat_physics((T_object *)vehicle);
     }
     else {
@@ -54,7 +54,7 @@ void step_moving_boat(T_vehicle *vehicle)
     vehicle->velocity_y = 0;
     if (((*puVar10 & 0xfe00) - (uint)*puVar10 == -0x100) &&
        ((vehicle->y & 0xfe00) - (uint)vehicle->y == -0x100)) {
-      if ((unit_type_array_vehicle[vehicle->model].flags & 1) == 0) {
+      if ((vehicle_types[vehicle->model].flags & 1) == 0) {
         cVar5 = vehicle_can_float(vehicle,puVar10);
       }
       else {
@@ -79,7 +79,7 @@ void step_moving_boat(T_vehicle *vehicle)
     else {
       vehicle->speed = 0;
       stop_object_sound(0x4f,vehicle);
-      bVar4 = unit_type_array_vehicle[vehicle->model].rest_state;
+      bVar4 = vehicle_types[vehicle->model].rest_state;
       if ((vehicle->flags2 & 0x100000) == 0) {
         empty_unit_function(vehicle);
         vehicle->state = bVar4;
@@ -89,7 +89,7 @@ void step_moving_boat(T_vehicle *vehicle)
   }
   else {
     if ((local_4 == 0) &&
-       ((iVar11 = (int)unit_type_array_vehicle[vehicle->model].seats, vehicle->passenger_count != 0
+       ((iVar11 = (int)vehicle_types[vehicle->model].seats, vehicle->passenger_count != 0
         && (0 < iVar11)))) {
       puVar10 = vehicle->seats;
       do {

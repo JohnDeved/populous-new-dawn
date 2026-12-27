@@ -19,7 +19,7 @@ int count_people_in_huts(T_tribe *tribe)
                [(&game_state.cells[0].building)[((local_2 & 0xfe) * 2 | local_2 & 0xfe00) * 2] &
                 0x3ff];
       if ((((poVar2 != (T_object *)0x0) && (poVar2->class == 2)) &&
-          ((unit_type_array_building[poVar2->model].flags & 0x20) != 0)) && (poVar2->model != 4)) {
+          ((building_types[poVar2->model].flags & 0x20) != 0)) && (poVar2->model != 4)) {
         iVar3 = iVar3 + 1;
       }
     }

@@ -183,7 +183,7 @@ LAB_0043cf6f:
           person->substate = 4;
           person->flags2 = person->flags2 | 0x40000000;
           set_object_model(&building->sprite,
-                           (byte)*(undefined2 *)&unit_type_array_building[building->model].draw_type
+                           (byte)*(undefined2 *)&building_types[building->model].draw_type
                            ,0x99);
         }
         break;

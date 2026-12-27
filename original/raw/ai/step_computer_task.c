@@ -27,7 +27,7 @@ void step_computer_task(T_tribe *tribe)
       step_build_task(tribe,uVar3);
       break;
     case 1:
-      step_timber_task(tribe,uVar3);
+      step_wood_task(tribe,uVar3);
       break;
     case 2:
       step_computer_convert(tribe,uVar3);

@@ -116,7 +116,7 @@ void init_person_state(T_person *object)
     uVar12 = object->flags2;
     object->flags2 = uVar12 | 0x80;
     object->flags2 = uVar12 | 0x1080;
-    object->turn_x = (ushort)uVar11 & 0x7ff;
+    object->turn_to_x = (ushort)uVar11 & 0x7ff;
     break;
   case 5:
     cancel_obstacle_steering((T_object *)object);
@@ -179,7 +179,7 @@ void init_person_state(T_person *object)
     uVar6 = (ulonglong)game_state.random;
     object->speed = 0;
     object->timer = (short)(uVar6 % 0x32) + 0x32;
-    take_timber(object_by_id[(short)object->target],-1,-1);
+    take_wood(object_by_id[(short)object->target],-1,-1);
     break;
   case 0x10:
     init_wild_at_shore(object);
@@ -248,7 +248,7 @@ void init_person_state(T_person *object)
     uVar12 = object->flags2;
     object->flags2 = uVar12 | 0x80;
     object->flags2 = uVar12 | 0x1080;
-    object->turn_x = (ushort)uVar11 & 0x7ff;
+    object->turn_to_x = (ushort)uVar11 & 0x7ff;
     break;
   case 0x1b:
     init_deadly_water_state(object);

@@ -102,7 +102,7 @@ class Scene:
         rows = b''.join(struct.pack('<2h', *(MIDDLE - NEAR, MIDDLE + NEAR + 1) if abs(row - MIDDLE) <= NEAR else (0, 0))
                         for row in range(222))
         o.write(ROWS, rows)
-        places += [(self.tribe, 0x40), (VIEW, size('vconfig_struct')), (ROWS, len(rows)),
+        places += [(self.tribe, 0x40), (VIEW, size('view_settings')), (ROWS, len(rows)),
                    (address('vconfig_index_start'), 1)]
         changed = [[place, o.read(place, length).hex()] for place, length in places]
         o.call(FUNCTION['draw_land'])

@@ -22,7 +22,7 @@ void set_up_person(T_person *object)
   uVar2 = object->flags2;
   object->flags2 = uVar2 | 0x80;
   object->flags2 = uVar2 | 0x1080;
-  object->turn_x = (ushort)uVar3 & 0x7ff;
+  object->turn_to_x = (ushort)uVar3 & 0x7ff;
   bVar5 = object->model;
   object->physics = person_types[bVar5].physics;
   uVar2 = person_types[bVar5].life;

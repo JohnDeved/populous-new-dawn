@@ -25,7 +25,7 @@ void process_building_damage(T_building *building)
     if (((building->counter & 3) == 0) && (building->damage != 0)) {
       building->damage = building->damage + -1;
     }
-    if (unit_type_array_building[bVar1].damage_per_log <= (ushort)building->damage) {
+    if (building_types[bVar1].damage_per_log <= (ushort)building->damage) {
       sVar2 = building->stage;
       ensure_repair_plan(building);
       local_c = (T_building_plan *)0x0;
@@ -35,10 +35,10 @@ void process_building_damage(T_building *building)
         local_c = pbVar4;
       }
       if (local_c != (T_building_plan *)0x0) {
-        if ((unit_type_array_building[bVar1].flags & 0x80000) != 0) {
-          local_c->timber = 0;
+        if ((building_types[bVar1].flags & 0x80000) != 0) {
+          local_c->wood = 0;
         }
-        cVar6 = change_plan_timber(local_c,-100);
+        cVar6 = change_plan_wood(local_c,-100);
         if (cVar6 != '\0') {
           if (2 < sVar2) {
             sVar3 = building->inside;
@@ -77,8 +77,8 @@ void process_building_damage(T_building *building)
             iVar11 = iVar11 + 0xc65;
           } while (bVar10 < game_state.tribes_in_level);
         }
-        building->damage = building->damage - unit_type_array_building[bVar1].damage_per_log;
-        if (local_c->timber < 1) {
+        building->damage = building->damage - building_types[bVar1].damage_per_log;
+        if (local_c->wood < 1) {
           if (local_c != (T_building_plan *)0x0) {
             mark_ruined_ground(local_c);
             delete_object(local_c);

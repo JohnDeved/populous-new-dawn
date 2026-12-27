@@ -30,7 +30,7 @@ undefined1 approach_building_door(T_person *person,int distance)
     uVar1 = calc_angle(uVar4,-uVar2);
     uVar1 = uVar1 & 0x7ff;
     if ((person->flags2 & 0x80) != 0) {
-      person->turn_x = uVar1;
+      person->turn_to_x = uVar1;
     }
     person->heading = uVar1;
     if ((person->flags2 & 0x8000) != 0) {

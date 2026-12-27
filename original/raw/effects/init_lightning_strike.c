@@ -18,8 +18,8 @@ void init_lightning_strike(T_object *param_1)
   param_1->height = param_1->height + 0x400;
   sVar1 = param_1->height;
   uVar3 = param_1->y;
-  param_1->turn_x = param_1->x;
-  param_1->turn_y = uVar3;
+  param_1->turn_to_x = param_1->x;
+  param_1->turn_to_y = uVar3;
   *(short *)&param_1->field_0x5b = sVar1;
   if ((param_1->flags2 & 0x100000) == 0) {
     empty_unit_function(param_1);

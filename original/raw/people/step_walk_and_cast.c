@@ -141,7 +141,7 @@ LAB_004df855:
   set_direct_person_destination(person,(uint *)&person->x);
   uVar2 = person->heading;
   release_route((T_object *)person);
-  person->turn_x = uVar2;
+  person->turn_to_x = uVar2;
   uVar8 = person->flags2;
   person->flags2 = uVar8 | 0x80;
   person->flags2 = uVar8 | 0x1080;

@@ -118,7 +118,7 @@ LAB_004d75b9:
       uVar12 = person->heading;
       uVar8 = person->flags2;
       if ((uVar8 & 0x80) != 0) {
-        person->turn_x = uVar12;
+        person->turn_to_x = uVar12;
       }
       person->heading = uVar12;
       if ((uVar8 & 0x8000) != 0) {
@@ -164,7 +164,7 @@ LAB_004d75b9:
       set_direct_person_destination(person,(uint *)&frame_20.local_20);
       uVar12 = person->heading;
       if ((person->flags2 & 0x80) != 0) {
-        person->turn_x = uVar12;
+        person->turn_to_x = uVar12;
       }
       person->heading = uVar12;
       if ((person->flags2 & 0x8000) != 0) {
@@ -237,7 +237,7 @@ LAB_004d75b9:
     person->timer = uVar11;
     uVar12 = person->heading;
     release_route((T_object *)person);
-    person->turn_x = uVar12 + (-(ushort)((uVar11 & 1) == 0) & 64000) + 0x300 & 0x7ff;
+    person->turn_to_x = uVar12 + (-(ushort)((uVar11 & 1) == 0) & 64000) + 0x300 & 0x7ff;
     uVar8 = person->flags2;
     person->flags2 = uVar8 | 0x80;
     person->flags2 = uVar8 | 0x1080;
@@ -309,7 +309,7 @@ LAB_004d75b9:
       }
       uVar12 = calc_angle(uVar8,-uVar13);
       release_route((T_object *)person);
-      person->turn_x = uVar12 & 0x7ff;
+      person->turn_to_x = uVar12 & 0x7ff;
       uVar8 = person->flags2;
       person->flags2 = uVar8 | 0x80;
       person->flags2 = uVar8 | 0x1080;

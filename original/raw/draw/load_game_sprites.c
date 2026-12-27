@@ -48,7 +48,7 @@ char load_game_sprites(int set,int width,int height)
     horizon = (short)surface_mem_height;
   }
   else {
-    horizon = vconfig_struct_0088f004.horizon_row;
+    horizon = current_view.horizon_row;
     if (horizon < 0) {
       horizon = 0;
     }

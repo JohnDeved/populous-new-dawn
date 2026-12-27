@@ -41,7 +41,7 @@ undefined1 step_enter_building_order(T_person *person)
          (poVar3->class != 0)) {
         poVar13 = poVar3;
       }
-      if ((poVar13 != (T_object *)0x0) && ((unit_type_array_building[poVar13->model].flags & 1) == 0))
+      if ((poVar13 != (T_object *)0x0) && ((building_types[poVar13->model].flags & 1) == 0))
       {
         uVar16 = 0;
       }
@@ -59,7 +59,7 @@ undefined1 step_enter_building_order(T_person *person)
         poVar13 = poVar3;
       }
       if (((poVar13 != (T_object *)0x0) &&
-          ((unit_type_array_building[poVar13->model].flags & 0x40) != 0)) &&
+          ((building_types[poVar13->model].flags & 0x40) != 0)) &&
          ((order_types[6].people & 1 << (person->model & 0x1f)) == 0)) {
         uVar16 = 0;
       }
@@ -80,7 +80,7 @@ LAB_0043511f:
   }
   else {
     bVar8 = building->model;
-    no_queue = (unit_type_array_building[bVar8].flags & 0x800) == 0;
+    no_queue = (building_types[bVar8].flags & 0x800) == 0;
     if ((uVar9 & 0x2000) != 0) {
       bVar4 = true;
       building->building_flags = uVar9 & 0xdfff;
@@ -94,7 +94,7 @@ LAB_0043511f:
       bVar5 = false;
       person->timer = 0x100;
       person->substate = 1;
-      if ((unit_type_array_building[bVar8].flags & 1) != 0) {
+      if ((building_types[bVar8].flags & 1) != 0) {
         pbVar1 = (byte *)((int)&person->assignment + 1);
         *pbVar1 = *pbVar1 | 8;
       }
@@ -106,9 +106,9 @@ LAB_0043511f:
         if ((pbVar12 == building) &&
            ((no_queue ||
             (((building->queue_head == 0 &&
-              ((int)building->inside < (int)(uint)unit_type_array_building[building->model].slots))
+              ((int)building->inside < (int)(uint)building_types[building->model].slots))
              && ((int)building->entering <
-                 (int)(uint)unit_type_array_building[building->model].slots)))))) {
+                 (int)(uint)building_types[building->model].slots)))))) {
           bVar5 = true;
         }
         if (bVar5) {
@@ -181,8 +181,8 @@ LAB_0043511f:
             (uVar16 = (int)(short)person->goal_y - (int)(short)person->y,
             uVar15 = (int)uVar16 >> 0x1f, (int)((uVar16 ^ uVar15) - uVar15) < 0x538)) &&
            (((building->queue_head != 0 ||
-             ((int)(uint)unit_type_array_building[building->model].slots <= (int)building->inside))
-            || ((int)(uint)unit_type_array_building[building->model].slots <=
+             ((int)(uint)building_types[building->model].slots <= (int)building->inside))
+            || ((int)(uint)building_types[building->model].slots <=
                 (int)building->entering)))) {
           person->substate = 2;
           bVar4 = false;
@@ -198,7 +198,7 @@ LAB_0043511f:
           }
           if (bVar4) {
             person->substate = 4;
-            drop_carried_timber(person,'\0');
+            drop_carried_wood(person,'\0');
           }
         }
       }
@@ -218,7 +218,7 @@ LAB_0043511f:
     case 3:
       bVar4 = false;
       person->flags2 = person->flags2 | 0x200000;
-      if (((((int)building->inside < (int)(uint)unit_type_array_building[bVar8].slots) &&
+      if (((((int)building->inside < (int)(uint)building_types[bVar8].slots) &&
            (building->entry_delay == 0)) && ((uint)person->id == (int)(short)building->queue_head))
          && (person->speed == 0)) {
         bVar4 = true;
@@ -278,7 +278,7 @@ LAB_0043511f:
             uVar9 = calc_angle(uVar16,-uVar15);
             uVar9 = uVar9 & 0x7ff;
             if ((person->flags2 & 0x80) != 0) {
-              person->turn_x = uVar9;
+              person->turn_to_x = uVar9;
             }
             person->heading = uVar9;
             if ((person->flags2 & 0x8000) == 0) {
@@ -288,13 +288,13 @@ LAB_0043511f:
               person->angle = uVar9 + 0x400 & 0x7ff;
             }
             release_route((T_object *)person);
-            person->turn_x = uVar9;
+            person->turn_to_x = uVar9;
             uVar16 = person->flags2;
             person->flags2 = uVar16 | 0x80;
             person->flags2 = uVar16 | 0x1080;
           }
           if (((((person->counter & 0xf) == 0) && (person->order_aux == 0)) &&
-              (person->model == unit_type_array_building[building->model].product)) &&
+              (person->model == building_types[building->model].product)) &&
              (person->reservation_next != 0)) {
             ppVar14 = (T_person *)object_by_id[person->reservation_next];
             ppVar17 = (T_person *)0x0;
@@ -302,7 +302,7 @@ LAB_0043511f:
               ppVar17 = ppVar14;
             }
             if ((ppVar17 != (T_person *)0x0) &&
-               (ppVar17->model != unit_type_array_building[building->model].product)) {
+               (ppVar17->model != building_types[building->model].product)) {
               queued = building_queue_predecessor(person,building);
               if (queued == 0) {
                 building->queue_head = person->reservation_next;
@@ -344,7 +344,7 @@ LAB_0043511f:
       break;
     case 4:
     case 5:
-      if ((int)building->inside < (int)(uint)unit_type_array_building[bVar8].slots) {
+      if ((int)building->inside < (int)(uint)building_types[bVar8].slots) {
         if (bVar7 == 4) {
           person->substate = 5;
           start_walking(person);
@@ -360,7 +360,7 @@ LAB_0043511f:
           uVar9 = calc_angle(uVar16,-uVar15);
           uVar9 = uVar9 & 0x7ff;
           if ((person->flags2 & 0x80) != 0) {
-            person->turn_x = uVar9;
+            person->turn_to_x = uVar9;
           }
           person->heading = uVar9;
           if ((person->flags2 & 0x8000) != 0) {
@@ -371,13 +371,13 @@ LAB_0043511f:
           person->flags4 = uVar16;
           person->flags4 = uVar16 | 2;
           set_direct_person_destination(person,&point);
-          if ((int)building->entering < (int)(uint)unit_type_array_building[bVar8].slots) {
+          if ((int)building->entering < (int)(uint)building_types[bVar8].slots) {
             if ((building->flags3 & 0x40) == 0) {
               building->entry_timer = 0x10;
               if (building->entering < 0x78) {
                 building->entering = building->entering + 1;
               }
-              if ((int)(uint)unit_type_array_building[building->model].slots <
+              if ((int)(uint)building_types[building->model].slots <
                   (int)building->entering) {
                 building->flags3 = building->flags3 | 0x40;
               }
@@ -399,8 +399,8 @@ LAB_0043511f:
             }
             if (bVar4) {
               enter_building(person,building);
-              uVar16 = unit_type_array_building[bVar8].flags & 0x40;
-              if ((uVar16 == 0) && ((unit_type_array_building[bVar8].flags & 1) == 0)) {
+              uVar16 = building_types[bVar8].flags & 0x40;
+              if ((uVar16 == 0) && ((building_types[bVar8].flags & 1) == 0)) {
                 done = 1;
                 person->selection_flags = person->selection_flags & 0xfe;
               }
@@ -446,7 +446,7 @@ LAB_00434d6b:
         }
         if (bVar4) {
           person->substate = 4;
-          drop_carried_timber(person,'\0');
+          drop_carried_wood(person,'\0');
         }
       }
       break;

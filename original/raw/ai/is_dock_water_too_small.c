@@ -14,7 +14,7 @@ undefined4 is_dock_water_too_small(undefined2 param_1,int param_2,int param_3)
   char cStack_325;
   struct __attribute__((packed)) { undefined2 uStack_324; undefined2 uStack_322; undefined1 local_320[4]; undefined4 uStack_31c; char tail[792]; } frame_324;
 
-  iVar4 = (int)objs0_mem[unit_type_array_building[param_3].first_model].shapes[param_2];
+  iVar4 = (int)objs0_mem[building_types[param_3].first_model].shapes[param_2];
   local_326 = (char)param_1;
   cStack_325 = (char)((ushort)param_1 >> 8);
   shape_cells(iVar4,CONCAT22(frame_324.uStack_324,

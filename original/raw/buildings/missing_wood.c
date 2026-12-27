@@ -23,22 +23,22 @@ int missing_wood(T_building *building,uint *param_2,int *param_3,int *param_4,by
   if (building->class == 2) {
     if (building->state != 1) {
       bVar1 = building->model;
-      if (unit_type_array_building[bVar1].next_hut == 0) {
-        if (((unit_type_array_building[bVar1].flags & 0x40) != 0) &&
+      if (building_types[bVar1].next_hut == 0) {
+        if (((building_types[bVar1].flags & 0x40) != 0) &&
            ((building->workpiece != 0 || ((building->building_flags & 0x20) != 0)))) {
           iVar9 = (int)building->progress;
-          uVar8 = (uint)(short)unit_type_array_vehicle[unit_type_array_building[bVar1].product].wood
+          uVar8 = (uint)(short)vehicle_types[building_types[bVar1].product].wood
           ;
         }
       }
       else {
         bVar6 = 3;
-        uVar8 = (uint)unit_type_array_building[unit_type_array_building[bVar1].next_hut].wood_cost;
+        uVar8 = (uint)building_types[building_types[bVar1].next_hut].wood_cost;
       }
       goto LAB_0040b5ec;
     }
     poVar7 = (T_object *)0x0;
-    uVar8 = (uint)unit_type_array_building[building->model].wood_cost;
+    uVar8 = (uint)building_types[building->model].wood_cost;
     if (((building->plan != 0) && (poVar3 = object_by_id[building->plan], (poVar3->flags2 & 1) == 0)
         ) && (poVar3->class != 0)) {
       poVar7 = poVar3;
@@ -46,7 +46,7 @@ int missing_wood(T_building *building,uint *param_2,int *param_3,int *param_4,by
     if (poVar7 == (T_object *)0x0) goto LAB_0040b5ec;
   }
   else {
-    uVar8 = (uint)unit_type_array_building[(byte)building->damage].wood_cost;
+    uVar8 = (uint)building_types[(byte)building->damage].wood_cost;
   }
   iVar9 = (int)(short)building->training_cost;
 LAB_0040b5ec:
@@ -62,7 +62,7 @@ LAB_0040b5ec:
     place_4[1] = building->anchor_y + (ushort)shapes[sVar2].origin_y * -0x100 +
               shapes[sVar2].outside_y * 0x40;
   }
-  iVar4 = sum_timber_in_cell((T_position *)place_4);
+  iVar4 = sum_wood_in_cell((T_position *)place_4);
   iVar5 = (uVar8 - iVar9) - iVar4;
   if (iVar5 < 0) {
     iVar5 = 0;

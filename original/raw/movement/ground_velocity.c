@@ -19,8 +19,8 @@ void ground_velocity(short *velocity,T_position *position,int speed,uint heading
   if (speed != 0) {
     iVar3 = calc_point_height(position->x,position->y);
     uVar5 = heading & 0x7ff;
-    iVar4 = calc_point_height(uVar1 + (short)((uint)(*(int *)(maybe_sin + uVar5 * 4) << 5) >> 0x10),
-                              uVar2 + (short)((uint)(*(int *)(maybe_cos + uVar5 * 4) << 5) >> 0x10))
+    iVar4 = calc_point_height(uVar1 + (short)((uint)(*(int *)(sine_table + uVar5 * 4) << 5) >> 0x10),
+                              uVar2 + (short)((uint)(*(int *)(cosine_table + uVar5 * 4) << 5) >> 0x10))
     ;
     iVar4 = (int)(short)iVar3 - (int)(short)iVar4;
     iVar3 = iVar4;
@@ -41,8 +41,8 @@ void ground_velocity(short *velocity,T_position *position,int speed,uint heading
     if (iVar3 < 3) {
       iVar3 = 3;
     }
-    *velocity = *velocity + (short)((uint)(*(int *)(maybe_sin + uVar5 * 4) * iVar3) >> 0x10);
-    velocity[2] = velocity[2] + (short)((uint)(*(int *)(maybe_cos + uVar5 * 4) * iVar3) >> 0x10);
+    *velocity = *velocity + (short)((uint)(*(int *)(sine_table + uVar5 * 4) * iVar3) >> 0x10);
+    velocity[2] = velocity[2] + (short)((uint)(*(int *)(cosine_table + uVar5 * 4) * iVar3) >> 0x10);
   }
   return;
 }

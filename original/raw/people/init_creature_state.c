@@ -122,7 +122,7 @@ uint init_creature_state(T_object *object)
     object->flags2 = uVar5 | 0x1080;
     uVar2 = uVar2 & 0xffff07ff;
     uVar6 = uVar2 | uVar6;
-    object->turn_x = (ushort)uVar2;
+    object->turn_to_x = (ushort)uVar2;
     break;
   case 0x12:
     release_animation(object);

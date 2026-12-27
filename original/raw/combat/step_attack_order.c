@@ -149,7 +149,7 @@ undefined1 step_attack_order(T_person *person,char *param_2)
         }
       }
       if (person->model != 6) {
-        uVar17 = calc_distance_toroidal((short *)&person->turn_x,(short *)&person->x);
+        uVar17 = calc_distance_toroidal((short *)&person->turn_to_x,(short *)&person->x);
         iVar16 = 0;
         bVar18 = combat_march_count == 0;
         if (0 < combat_march_count) {
@@ -301,7 +301,7 @@ undefined1 step_attack_order(T_person *person,char *param_2)
         uVar10 = calc_angle(uVar17,-uVar12);
         uVar10 = uVar10 & 0x7ff;
         if ((person->flags2 & 0x80) != 0) {
-          person->turn_x = uVar10;
+          person->turn_to_x = uVar10;
         }
         person->heading = uVar10;
         if ((person->flags2 & 0x8000) != 0) {
@@ -458,7 +458,7 @@ LAB_0051ad17:
             uVar10 = uVar10 + 0x400 & 0x7ff;
           }
           if ((person->flags2 & 0x80) != 0) {
-            person->turn_x = uVar10;
+            person->turn_to_x = uVar10;
           }
           person->heading = uVar10;
           if ((person->flags2 & 0x8000) != 0) {
@@ -486,7 +486,7 @@ LAB_0051ad17:
           frame_77.local_3c = game_state.random;
 LAB_0051ac84:
           release_route((T_object *)person);
-          person->turn_x = uVar10;
+          person->turn_to_x = uVar10;
           uVar17 = person->flags2;
           person->flags2 = uVar17 | 0x80;
           person->flags2 = uVar17 | 0x1080;
@@ -673,11 +673,11 @@ LAB_0051b054:
           frame_77.local_40 = game_state.random;
           if (person->model != 7) {
             move_by_angle((T_position *)&frame_77.local_4c,uVar10,
-                          unit_type_array_building[person2->model].site_radius);
+                          building_types[person2->model].site_radius);
           }
           set_direct_person_destination(person,(uint *)&frame_77.local_4c);
           if ((person->flags2 & 0x80) != 0) {
-            person->turn_x = uVar10;
+            person->turn_to_x = uVar10;
           }
           person->heading = uVar10;
           if ((person->flags2 & 0x8000) != 0) {
@@ -801,7 +801,7 @@ LAB_0051b054:
           game_state.random = uVar17 | uVar12 * 0x80000;
           angle = (ushort)uVar17 & 0x7ff;
           PART(frame_77.local_4c,4,4) = game_state.random;
-          move_by_angle(&frame_77.local_2c,angle,unit_type_array_building[0x13].site_radius);
+          move_by_angle(&frame_77.local_2c,angle,building_types[0x13].site_radius);
           frame_77.local_64 = CONCAT11((char)(frame_77.local_2c.y >> 8),(char)(frame_77.local_2c.x >> 8));
           uVar10 = (&game_state.cells[0].building)[((frame_77.local_64 & 0xfe) * 2 | frame_77.local_64 & 0xfe00) * 2];
           PART(frame_77.local_4c,0,2) = frame_77.local_2c.x;
@@ -844,7 +844,7 @@ LAB_0051b054:
           }
           uVar10 = calc_angle(uVar17,-uVar12);
           release_route((T_object *)person);
-          person->turn_x = uVar10 & 0x7ff;
+          person->turn_to_x = uVar10 & 0x7ff;
           uVar17 = person->flags2;
           person->flags2 = uVar17 | 0x80;
           person->flags2 = uVar17 | 0x1080;
@@ -952,7 +952,7 @@ LAB_0051b85c:
             uVar10 = calc_angle(uVar17,-uVar12);
             uVar10 = uVar10 & 0x7ff;
             if ((person->flags2 & 0x80) != 0) {
-              person->turn_x = uVar10;
+              person->turn_to_x = uVar10;
             }
             person->heading = uVar10;
             if ((person->flags2 & 0x8000) != 0) {

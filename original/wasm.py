@@ -12,6 +12,10 @@ changed on the way, as text (LLVM IR):
 - A pointer to a function stays the original's address, in the game's own tables
   and in our code. `call_address` finds the function that belongs to it.
 
+A C++ file holds several game functions. A call between two of them goes through the
+slot too. As long as no mod has changed the slot, it runs a copy that the compiler may
+build into the caller. So hooks see every call, and the usual case costs almost nothing.
+
 Functions outside the rules stay imports: the browser part answers them.
 Next to rules.wasm, rules.json lists every function with its types, and the
 records and globals of names.json, for game/.
@@ -30,6 +34,8 @@ C = ('--target=wasm32 -O2 -ffreestanding -fno-builtin -fshort-wchar -fno-strict-
      '-fno-delete-null-pointer-checks -ftrivial-auto-var-init=zero -std=gnu11 -w -Wno-error=int-conversion '
      '-Wno-error=incompatible-pointer-types -Wno-error=incompatible-function-pointer-types '
      '-Wno-error=return-type').split()
+CPP = [f for f in C if f not in ('-std=gnu11', '-w') and not f.startswith('-Wno-error')] + (
+    '-std=c++20 -fno-exceptions -fno-rtti -Wall -Wextra -Wmissing-prototypes -Werror').split() + ['-I', HERE]
 IR = ['--target=wasm32', '-O2', '-Wno-override-module', '-c']
 # Our own data and stack lie below the original's first global
 LINK = ('--no-entry --export-table --growable-table --import-memory --allow-undefined --stack-first '
@@ -77,40 +83,97 @@ def signature(line):
     return name, [kind(p) for p in rest[:end - 1].split(', ') if p], kind(before)
 
 
+def part(source):
+    """Name for what the build makes of a source file. Two topics may have a file of the same name."""
+    return source.stem if source.suffix == '.c' else '.'.join(source.relative_to(HERE).with_suffix('').parts)
+
+
+def headers(source):
+    """The headers a source file can depend on."""
+    if source.suffix == '.c':
+        return [HEADER]
+    return [h for h in HERE.glob('*/*.h') if h.parent.name not in ('raw', 'out')]
+
+
+def is_ours(name):
+    """A helper in C++ has a mangled name. All others are functions of the game."""
+    return not name.startswith(('_Z', 'llvm.'))
+
+
 class Compiler:
-    def __init__(self, sources):
+    def __init__(self):
         self.address = known_addresses()
-        self.own = {s.stem for s in sources}
+        self.own = set()
         self.functions = {}  # name -> (parameters, result)
         self.valued = set()  # functions our code uses as values
 
-    def compile(self, source):
-        """Compile one file, or take over what the last build made of it."""
-        ir, target, notes = (PARTS / f'{source.stem}.{end}' for end in ('ll', 'o', 'json'))
-        needs = source, HEADER, Path(__file__), *source.parent.glob('*.h')
+    def compile(self, sources):
+        """Compile what changed, or take over what the last build made of it."""
+        with ThreadPoolExecutor(WORKERS) as pool:
+            made = list(pool.map(self.compile_file, sources))
+        for called, valued, defined in made:
+            self.functions |= {n: t for n, t in called.items() if n in defined or n not in self.functions}
+            self.valued.update(valued)
+            self.own.update(defined)
+        self.compare(sources, made)
+
+    def compile_file(self, source):
+        ir, target, notes = (PARTS / f'{part(source)}.{end}' for end in ('ll', 'o', 'json'))
+        needs = source, Path(__file__), *headers(source)
         if not notes.exists() or notes.stat().st_mtime < max(p.stat().st_mtime for p in needs):
             notes.write_text(json.dumps(self.translate(source, ir, target)))
-        called, valued = json.loads(notes.read_text())
-        self.functions |= {n: t for n, t in called.items() if n in self.own or n not in self.functions}
-        self.valued.update(valued)
+        return json.loads(notes.read_text())
+
+    def compare(self, sources, made):
+        """The linker does not notice a wrong sign or width. So compare C++ with raw/original.h."""
+        given = {}
+        for source, (called, *_) in zip(sources, made):
+            if source.suffix == '.cpp':
+                given |= {(name, part(source)): types for name, types in called.items()}
+        if not given:
+            return
+        names = sorted({name for name, _ in given})
+        (PARTS / 'signatures.c').write_text(f'void *all[] = {{{", ".join(names)}}};\n')
+        run('clang', *C, '-include-pch', PARTS / 'original.pch', '-S', '-emit-llvm', '-o', PARTS / 'signatures.ll',
+            PARTS / 'signatures.c')
+        lines = (PARTS / 'signatures.ll').read_text().split('\n')
+        known = {name: types for name, *types in map(signature, (l for l in lines if l.startswith('declare')))}
+        wrong = [f'{where}: {name} is {types}, but {known[name]} in raw/original.h'
+                 for (name, where), types in sorted(given.items()) if '...' not in known[name][0] and types != known[name]]
+        if wrong:
+            raise SystemExit('\n'.join(wrong))
 
     def translate(self, source, ir, target):
-        """Return the types of the functions in this file, and those it uses as values."""
-        run('clang', *C, '-include-pch', PARTS / 'original.pch', '-S', '-emit-llvm', '-o', ir, source)
+        """Return the types of the functions in this file, those it uses as values, and those it defines."""
+        if source.suffix == '.c':
+            run('clang', *C, '-include-pch', PARTS / 'original.pch', '-S', '-emit-llvm', '-o', ir, source)
+        else:
+            run('clang++', *CPP, '-S', '-emit-llvm', '-o', ir, source)
         lines = ir.read_text().split('\n')
-        outside = {m[1] for line in lines if (m := re.match(r'@(\w+) = external .*global', line))}
-        lines = [line for line in lines if not re.match(r'@\w+ = external .*global', line)]
+        is_global = re.compile(r'@(\w+) = external .*(?:global|constant)')
+        outside = {m[1] for line in lines if (m := is_global.match(line))}
+        lines = [line for line in lines if not is_global.match(line)]
         if missing := outside - self.address.keys():
             raise SystemExit(f'{source.stem}: no address for {" ".join(sorted(missing))}')
-        called, valued = {}, set()
-        for line in lines:
+        called, valued, defined, direct, helpers = {}, set(), [], {}, set()
+        for number, line in enumerate(lines):
             if line.startswith(('define', 'declare')) and '@llvm.' not in line:
                 name, *types = signature(line)
+                if not is_ours(name):
+                    helpers.add(name)
+                    continue
                 called[name] = types
+                if line.startswith('define'):
+                    defined.append(name)
+                    if source.suffix == '.cpp':
+                        lines[number] = line = line.replace('define weak ', 'define ', 1)
+                        direct[name] = self.direct(line)
         slots, out = set(), []
 
         def value(match):
             name = match[1]
+            if name in helpers:
+                raise SystemExit(f'{source}: a call through a pointer finds only functions of the game, not {name}')
             if name in called:
                 valued.add(name)
             elif name not in outside:
@@ -129,20 +192,43 @@ class Compiler:
                     out.append(f'{line[:call.start(3)]}{rest}')
                     continue
                 slots.add(name)
+                if name in direct:
+                    line = f'{line[:call.start(1)]}@call_{name}({rest}'
+                    out.append(re.sub(r'\b(must)?tail call', 'call', line))
+                    continue
                 out.append(f'  %slot{number} = load ptr, ptr @slot_{name}, align 4')
                 line = f'{line[:call.start(1)]}%slot{number}({rest}'
                 out.append(re.sub(r'\b(must)?tail call', 'call', line))
+            elif call and call[1] == '@' and call[2] in helpers:
+                out.append(line[:call.start(3)] + re.sub(r'@(\w+)\b', value, call[3]))
             elif call and call[1] == '%':
                 out += self.indirect(line, number, value)
             else:
                 out.append(re.sub(r'@(\w+)\b', value, line))
         out += [f'@slot_{name} = external global ptr' for name in sorted(slots)]
+        out += [direct[name] for name in sorted(slots & direct.keys())]
         if any('@call_address' in line for line in out):
             out.append(f'declare i32 @call_address(ptr, {", ".join(["i32"] * ARGUMENTS)})')
         ir.write_text('\n'.join(out) + '\n')
         run('clang', *IR, '-o', target, ir)
         ir.unlink()
-        return called, sorted(valued)
+        return called, sorted(valued), defined
+
+    @staticmethod
+    def direct(line):
+        """A call that stays in this file, unless a mod has changed the slot."""
+        before, name, rest = re.match(r'define (.*?)@(\w+)\((.*)$', line).groups()
+        given = rest[:re.search(r'\)(?= (?:local_)?unnamed_addr|\s*(?:#|\{))', rest).start()]
+        result = re.sub(r'\b(dso_local|hidden) ', '', before)
+        end = ('  ret void', '  ret void') if result.strip() == 'void' else (
+            f'  ret {result.split()[-1]} %direct', f'  ret {result.split()[-1]} %other')
+        take = ('', '') if result.strip() == 'void' else ('%direct = ', '%other = ')
+        return '\n'.join([
+            f'define internal {result}@call_{name}({given}) alwaysinline {{', 'entry:',
+            f'  %slot = load ptr, ptr @slot_{name}, align 4', f'  %same = icmp eq ptr %slot, @{name}',
+            '  br i1 %same, label %ours, label %changed',
+            f'ours:\n  {take[0]}call {result}@{name}({given})', end[0],
+            f'changed:\n  {take[1]}call {result}%slot({given})', end[1], '}'])
 
     @staticmethod
     def indirect(line, number, value):
@@ -233,14 +319,13 @@ def parameter(text, records):
 
 def build(sources):
     PARTS.mkdir(parents=True, exist_ok=True)
-    kept = {s.stem for s in sources}
+    kept = {part(s) for s in sources}
     for old in PARTS.glob('*.o'):
-        if old.stem not in kept:
+        if old.name.removesuffix('.o') not in kept:
             old.unlink()
     run('clang', *C, '-x', 'c-header', '-o', PARTS / 'original.pch', HEADER)
-    compiler = Compiler(sources)
-    with ThreadPoolExecutor(WORKERS) as pool:
-        list(pool.map(compiler.compile, sources))
+    compiler = Compiler()
+    compiler.compile(sources)
     run('clang', *C, '-c', '-o', PARTS / 'runtime.o', HERE / 'raw/runtime.c')
     compiler.connect()
     slots = [f'slot_{n}' for n, (parameters, _) in compiler.functions.items() if '...' not in parameters]
@@ -248,5 +333,5 @@ def build(sources):
     if warnings := run('wasm-ld', *LINK, f'@{PARTS / "exports.txt"}', '-o', OUT / 'rules.wasm', *PARTS.glob('*.o')):
         raise SystemExit(warnings[:3000])  # such as a function that a caller declares differently
     (OUT / 'rules.json').write_text(json.dumps(compiler.describe(), separators=(',', ':')))
-    print(f'{len(kept)} functions built, {len(compiler.functions.keys() - kept)} answered outside, '
+    print(f'{len(compiler.own)} functions built, {len(compiler.functions.keys() - compiler.own)} answered outside, '
           f'{(OUT / "rules.wasm").stat().st_size / 1024:.0f} KB')

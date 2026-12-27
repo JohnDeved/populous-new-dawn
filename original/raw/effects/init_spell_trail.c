@@ -26,7 +26,7 @@ void init_spell_trail(T_object *param_1)
   param_1->speed = 0x14;
   uVar2 = param_1->flags2;
   param_1->flags4 = param_1->flags4 | 0x100;
-  param_1->turn_y = 0;
+  param_1->turn_to_y = 0;
   param_1->flags2 = uVar2 | 0x80;
   param_1->flags2 = uVar2 | 0x40080;
   param_1->flags2 = uVar2 & 0xefffffff | 0x40080;

@@ -34,7 +34,7 @@ undefined1 begin_combat_pursuit(T_person *person,T_order *order,int target)
     uVar5 = calc_angle(uVar7,-uVar6);
     uVar5 = uVar5 & 0x7ff;
     if ((person->flags2 & 0x80) != 0) {
-      person->turn_x = uVar5;
+      person->turn_to_x = uVar5;
     }
     person->heading = uVar5;
     if ((person->flags2 & 0x8000) != 0) {

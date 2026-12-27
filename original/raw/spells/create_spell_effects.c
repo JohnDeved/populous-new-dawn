@@ -38,8 +38,8 @@ void create_spell_effects
       }
       poVar2 = create_object(7,frame_14.local_4->effects[iVar3],param_2,&frame_14.local_14);
       if (poVar2 != (T_object *)0x0) {
-        poVar2->turn_x = (undefined2)frame_14.local_c;
-        poVar2->turn_y = PART(frame_14.local_c,2,2);
+        poVar2->turn_to_x = (undefined2)frame_14.local_c;
+        poVar2->turn_to_y = PART(frame_14.local_c,2,2);
         *(undefined2 *)&poVar2->field_0x5b = frame_14.local_8;
       }
     }

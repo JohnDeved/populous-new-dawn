@@ -43,7 +43,7 @@ building_cell_valid(T_tribe *tribe,uint param_2,byte param_3,byte param_4,uint p
   if (((&game_state.cells[0].flags)[uVar13] & 2) != 0) {
     for (poVar2 = object_by_id[(short)(&game_state.cells[0].first_object)[uVar13 * 2]];
         poVar2 != (T_object *)0x0; poVar2 = object_by_id[poVar2->cell_next]) {
-      if ((poVar2->class == 5) && ((unit_type_array_scenery[poVar2->model].flags & 0x200000) != 0))
+      if ((poVar2->class == 5) && ((scenery_types[poVar2->model].flags & 0x200000) != 0))
       {
         bVar4 = true;
         break;
@@ -80,7 +80,7 @@ building_cell_valid(T_tribe *tribe,uint param_2,byte param_3,byte param_4,uint p
       cVar9 = cStack_7;
       if (param_6 == '\0') {
         iVar17 = terrain_cell_height_range(param_2);
-        if ((unit_type_array_building[param_4].flags & 0x200) == 0) {
+        if ((building_types[param_4].flags & 0x200) == 0) {
           iVar15 = build_alt_diff2 - iVar17;
           iVar16 = build_alt_diff2;
         }
@@ -106,7 +106,7 @@ building_cell_valid(T_tribe *tribe,uint param_2,byte param_3,byte param_4,uint p
             if (bVar4) break;
             iVar15 = terrain_cell_height_range
                                (CONCAT13(uStack_3,CONCAT12(uStack_4,CONCAT11(cStack_5,cStack_6))));
-            if ((unit_type_array_building[param_4].flags & 0x200) == 0) {
+            if ((building_types[param_4].flags & 0x200) == 0) {
               iVar6 = build_alt_diff2 - iVar15;
               iVar5 = build_alt_diff2;
             }

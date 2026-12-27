@@ -62,7 +62,7 @@ void step_building_burn(T_building *building)
           plan = pbVar2;
         }
         if (plan != (T_building_plan *)0x0) {
-          cVar5 = change_plan_timber(plan,-100);
+          cVar5 = change_plan_wood(plan,-100);
           if (cVar5 != '\0') {
             poVar8 = create_damage_smoke(building);
             if (poVar8 != (T_object *)0x0) {
@@ -74,7 +74,7 @@ void step_building_burn(T_building *building)
           }
           reset_repair_wait(plan);
           record_plan_attacker(plan,building->attacker);
-          if (plan->timber < 1) {
+          if (plan->wood < 1) {
             if (plan != (T_building_plan *)0x0) {
               mark_ruined_ground(plan);
               delete_object(plan);

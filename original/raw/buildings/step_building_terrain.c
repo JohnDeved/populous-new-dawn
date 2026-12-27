@@ -42,12 +42,12 @@ void step_building_terrain(T_building *building)
   if (building->state != 3) {
     bVar5 = false;
     bVar2 = building->model;
-    if (((building->counter & 3) == 0) || ((unit_type_array_building[bVar2].flags & 0x8000) != 0)) {
+    if (((building->counter & 3) == 0) || ((building_types[bVar2].flags & 0x8000) != 0)) {
       bVar5 = true;
     }
     if (bVar5) {
       if (((building->tribe == player_tribe) &&
-          ((unit_type_array_building[bVar2].flags & 0x1000) != 0)) && (building->smoke != 0)) {
+          ((building_types[bVar2].flags & 0x1000) != 0)) && (building->smoke != 0)) {
         other = object_by_id[building->smoke];
         found = (T_object *)0x0;
         if (((other->flags2 & 1) == 0) && (other->class != 0)) {
@@ -96,7 +96,7 @@ void step_building_terrain(T_building *building)
         }
         building->height = (short)iVar9;
       }
-      if ((unit_type_array_building[bVar2].flags & 0x8000) == 0) {
+      if ((building_types[bVar2].flags & 0x8000) == 0) {
         if (building->flooded_corners != local_330) {
           building->collapse_timer = 8;
           building->flooded_corners = (short)local_330;
@@ -139,7 +139,7 @@ void step_building_terrain(T_building *building)
                   if (iVar13 < iVar9) {
                     iVar11 = -iVar11;
                   }
-                  if (unit_type_array_building[bVar2].collapse_error < iVar11) {
+                  if (building_types[bVar2].collapse_error < iVar11) {
                     outcome = 1;
                   }
                   else {
@@ -150,7 +150,7 @@ void step_building_terrain(T_building *building)
                     }
                     if (bVar5) {
                       step_terrain_height(uVar10 * 4 + 0x8a03e4,iVar9,
-                                          unit_type_array_building[bVar2].settle_step,1);
+                                          building_types[bVar2].settle_step,1);
                     }
                   }
                 }
