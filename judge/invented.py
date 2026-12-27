@@ -1,12 +1,13 @@
 """Compares functions with the original in situations that no played mission reaches.
 
-python judge/invented.py GAME_FOLDER boats|wood|counts [--mission 5] [--turns 60] [--seed 1] [--rounds 40]
+python judge/invented.py GAME_FOLDER boats|wood|counts|objects|triggers|guards [--mission 5] [--turns 60] [--seed 1] [--rounds 40]
                            [--seconds 60]
 
 calls.py repeats calls from a game. Here the state itself is mixed up first: people sit in boats, routes
 lead over water, searches for wood are half done, objects belong to other tribes. Then every function of
 the topic gets arguments that fit, in the original and in ours. "covered" is the part of the original
-function that ran. A new system adds a topic of its own at the end of this file.
+function that ran. A new system adds a topic of its own at the end of this file, or in a file like
+invented_objects.py.
 """
 import argparse
 import json
@@ -21,6 +22,7 @@ from unicorn.x86_const import UC_X86_REG_ESP
 
 import calls
 import host
+import invented_objects
 from host import STOP
 from names import FORMATS, RECORDS, address, offset, size
 from original import OBJECTS, STATE
@@ -40,6 +42,7 @@ def field(record, name):
 
 class Situation:
     def __init__(self, game, mission, turns, seed, vehicles):
+        self.options = game, mission, turns, seed, vehicles
         self.mission = load(game, mission)
         self.o, self.random = self.mission.o, random.Random(seed)
         player = Player(self.mission, seed)
@@ -503,7 +506,8 @@ def counts(s):
     s.call('detect_firewarrior_target', shooter, s.near(s.cell(target), 2), around, around, s.below(2), s.below(2))
 
 
-TOPICS = dict(boats=(boats, None), wood=(wood, begin_wood), counts=(counts, None))
+TOPICS = dict(boats=(boats, None), wood=(wood, begin_wood), counts=(counts, None),
+              **{name: (play, invented_objects.calm) for name, play in invented_objects.TOPICS.items()})
 
 
 def main():
