@@ -15,6 +15,10 @@ export const STANDARD: Looks = {
   sharpness: 1,
   seen: 1,
   tube: { kind: 'off', lines: 0.7, mask: 0.5, glow: 0.5, curve: 0 },
+  hd: 'off',
+  hdHours: 'automatic',
+  hdBlur: 1,
+  hdGlow: 1,
 }
 
 export const percent = (value: number) => `${Math.round(value * 100)} %`
@@ -52,6 +56,12 @@ export function describe(looks: Looks, smooth: Exclude<Smooth, 'automatic'>): st
     `view ${percent(seen)}`,
     `people ${looks.byDistance ? 'by distance' : 'of one size'}`,
     `pixels: ${pixels.join(' ') || 'none'}`,
+    ...(looks.hd === 'off'
+      ? []
+      : [
+          `2D-HD ${looks.hd}, hours ${looks.hdHours}`,
+          `blur ${percent(looks.hdBlur)}, glow ${percent(looks.hdGlow)}`,
+        ]),
     kind === 'off' ? 'no CRT' : `CRT ${kind}, ${screen.join(', ')}`,
   ].join(', ')
 }
@@ -67,4 +77,5 @@ export const styleOf = (looks: Looks): string =>
     looks.spritePixels,
     looks.skyPixels,
     looks.byDistance,
+    looks.hd,
   ])

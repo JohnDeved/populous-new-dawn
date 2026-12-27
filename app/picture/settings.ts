@@ -2,7 +2,7 @@
 import type { Looks, Picture, Setting, Smooth } from '../parts.ts'
 import { EDGE_NAMES, percent, STANDARD } from './looks.ts'
 
-const [PAGE, WORLD, EDGES, TUBE] = ['Graphics', 'World', 'Sharpness', 'Screen of 1998']
+const [PAGE, WORLD, HD, EDGES, TUBE] = ['Graphics', 'World', '2D-HD', 'Sharpness', 'Screen of 1998']
 
 /** Clean squares or not, in words. */
 const STYLES = [
@@ -22,14 +22,28 @@ export const PRESETS: Record<string, Record<string, unknown>> = {
     'people size': false,
     'land detail': 'high',
     'model detail': 'high',
+    '2d-hd': 'off',
   },
   Ultra: {
     ...styles(false),
     'people style': true,
     'land detail': 'ultra',
     'model detail': 'ultra',
+    '2d-hd': 'off',
   },
-  'Pixel art': { ...styles(true), 'land detail': 'high', 'model detail': 'high' },
+  'Pixel art': {
+    ...styles(true),
+    'land detail': 'high',
+    'model detail': 'high',
+    '2d-hd': 'off',
+  },
+  '2D-HD': {
+    ...styles(true),
+    'people size': true,
+    'land detail': 'high',
+    'model detail': 'high',
+    '2d-hd': 'high',
+  },
 }
 
 export function graphicsSettings(picture: Picture): Setting[] {
@@ -55,6 +69,16 @@ export function graphicsSettings(picture: Picture): Setting[] {
     standard: STANDARD.tube[name],
     set: value => picture.change({ tube: { ...picture.looks.tube, [name]: value } }),
     shown: value => value('tube') !== 'off',
+  })
+  const strength = (name: string, look: 'hdBlur' | 'hdGlow', label: string): Setting<number> => ({
+    name,
+    page: PAGE,
+    group: HD,
+    label,
+    range: { from: 0, to: 2, step: 0.1, show: percent },
+    standard: STANDARD[look],
+    set: value => picture.change({ [look]: value } as Partial<Looks>),
+    shown: value => value('2d-hd') !== 'off',
   })
   const smooth = Object.keys(EDGE_NAMES).filter(name => picture.offers(name as Smooth)) as Exclude<
     Smooth,
@@ -131,6 +155,38 @@ export function graphicsSettings(picture: Picture): Setting[] {
       standard: true,
       set: whole => void (picture.wholeFeet = whole),
     },
+    {
+      name: '2d-hd',
+      page: PAGE,
+      group: HD,
+      label: 'Modern light',
+      hint: 'Sun, shadows, glowing fire, a new sky and soft distance. Medium has harder shadows and a coarser blur, Low has no blur.',
+      choices: [
+        ['off', 'Off'],
+        ['low', 'Low'],
+        ['medium', 'Medium'],
+        ['high', 'High'],
+      ],
+      standard: STANDARD.hd,
+      set: hd => picture.change({ hd }),
+    },
+    {
+      name: '2d-hd hours',
+      page: PAGE,
+      group: HD,
+      label: 'Time of the day',
+      choices: [
+        ['automatic', 'As the landscape'],
+        ['day', 'Day'],
+        ['evening', 'Evening'],
+        ['violet', 'Purple evening'],
+      ],
+      standard: STANDARD.hdHours,
+      set: hdHours => picture.change({ hdHours }),
+      shown: value => value('2d-hd') !== 'off',
+    },
+    strength('2d-hd blur', 'hdBlur', 'Soft distance'),
+    strength('2d-hd glow', 'hdGlow', 'Glow'),
     {
       name: 'smooth edges',
       page: PAGE,

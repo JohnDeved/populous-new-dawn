@@ -37,6 +37,7 @@ import {
 import {
   BRIGHT,
   DIRECTION,
+  GLASS,
   FROM_BELOW as LIT_FROM_BELOW,
   NORMAL,
   PLAIN,
@@ -46,6 +47,7 @@ import {
   TRIBE_TILE,
 } from './banks.ts'
 import { BIT, type Ground, has } from './ground.ts'
+import { toLight } from './hd/light.ts'
 import {
   BELOW,
   CELL,
@@ -62,7 +64,7 @@ import {
 } from './records.ts'
 import { litTile } from './sorted.ts'
 import { type Layer, PASS, type Stage } from './stage.ts'
-import { STEP } from './view.ts'
+import { EYE, STEP } from './view.ts'
 
 /**
  * Height of the ground at a place of the map, or `other` where models do not follow it. In exact
@@ -118,8 +120,11 @@ const turned = (p: Node<'vec3'>, angle: Node<'float'>) => {
   return vec3(p.x.mul(c).add(p.y.mul(s)), p.y.mul(c).sub(p.x.mul(s)), p.z)
 }
 
-/** Draws the closed faces. The others are in the sorted list. */
-function createMaterial({ banks, view, ground, exact }: Stage): NodeMaterial {
+/**
+ * Draws the closed faces. The others are in the sorted list. `casts`: draws all that throws a shadow
+ * into the map of the sun, see `hd`.
+ */
+function createMaterial({ banks, view, ground, exact, hd }: Stage, casts = false): NodeMaterial {
   const { triangles, points, shownTiles, lights: lightTable } = banks
   // Rounds down in exact pictures. The sum of floats may lie a hair too low
   const whole = (value: Node<'vec3'>) => (exact ? floor(value.add(0.002)) : value)
@@ -127,6 +132,8 @@ function createMaterial({ banks, view, ground, exact }: Stage): NodeMaterial {
   const uv = varying(vec3(0))
   /** Tile and light. */
   const paint = varying(vec2(0))
+  /** For 2D-HD: the flat place with the weight, and its normal and how much it shines. */
+  const [place, side] = hd && !casts ? [varying(vec3(0)), varying(vec4(0))] : []
 
   const body = field('body')
   const shape = field('shape')
@@ -201,7 +208,12 @@ function createMaterial({ banks, view, ground, exact }: Stage): NodeMaterial {
       const cut = inStage(stages, look.z.add(4))
       const built = staged.not().or(inStage(stages, look.z).and(cut.not()))
 
-      If(built.and(isSet(bits, SOFT).not()), () => {
+      const wanted = casts
+        ? isSet(bits, GLASS)
+            .or(isSet(bits, SOFT).and(isSet(bits, BRIGHT)))
+            .not()
+        : isSet(bits, SOFT).not()
+      If(built.and(wanted), () => {
         const now = field('place')
           .add(field('step').mul(ground.part.sub(1)))
           .toVar()
@@ -236,6 +248,15 @@ function createMaterial({ banks, view, ground, exact }: Stage): NodeMaterial {
           return p
         }
         const corners = [cornerOf(numbers.x), cornerOf(numbers.y), cornerOf(numbers.z)] as const
+        if (casts) {
+          const tribe = select(isSet(bits, TRIBE_TILE), look.y, float(0))
+          const tile = mod(mod(bits, 256).add(tribe), 256)
+          const shown = textureLoad(shownTiles, ivec2(int(tile), int(0)), int(0)).x
+          paint.assign(vec2(select(isSet(bits, PLAIN), float(TILES), shown), 32))
+          uv.assign(vec3(pick(sources.xy, sources.zw, more.xy), 1))
+          out.assign(hd!.shadow.clip(pick(...corners)))
+          return
+        }
         const bent = (p: Node<'vec3'>) => view.bend(p).toVar()
         const seen = [bent(corners[0]), bent(corners[1]), bent(corners[2])] as const
         const placeOf = (p: Node<'vec3'>) => view.clip(p, float(0)).xy
@@ -256,6 +277,16 @@ function createMaterial({ banks, view, ground, exact }: Stage): NodeMaterial {
           const mine = pick(...seen).toVar()
           const weight = view.weight(mine).toVar()
           uv.assign(vec3(pick(sources.xy, sources.zw, more.xy).mul(weight), weight))
+          if (place && side) {
+            place.assign(pick(...corners).mul(weight))
+            const flat = cross(corners[1].sub(corners[0]), corners[2].sub(corners[0])).toVar()
+            const normal = flat.div(max(flat.length(), 0.001)).toVar()
+            // Toward the eye, also for the backs of unfinished buildings
+            const away = dot(normal, corners[0].add(view.ahead.mul(EYE)))
+            const lit = select(look.w.lessThan(0), 0, look.w.div(80))
+            const own = select(isSet(bits, BRIGHT), 1.5, lit)
+            side.assign(vec4(normal.mul(select(away.greaterThan(0), -1, 1)), own))
+          }
           const depths = vec3(seen[0].z, seen[1].z, seen[2].z)
           const step = mod(more.w, 256).add(STEP.model)
           out.assign(
@@ -267,8 +298,25 @@ function createMaterial({ banks, view, ground, exact }: Stage): NodeMaterial {
     return out
   })()
 
-  material.fragmentNode = Fn(() => vec4(litTile(banks, paint.x, uv.xy.div(uv.z), paint.y).rgb, 1))()
   material.side = DoubleSide
+  if (casts) {
+    material.fragmentNode = Fn(() => {
+      litTile(banks, paint.x, uv.xy, paint.y).a.lessThan(0.5).discard()
+      return vec4(1)
+    })()
+    return material
+  }
+  if (hd && place && side) {
+    const seen = Fn(() => {
+      const colour = toLight(litTile(banks, paint.x, uv.xy.div(uv.z), float(32)).rgb)
+      return colour.mul(hd.light(place.div(uv.z), side.xyz).add(side.w))
+    })()
+    material.fragmentNode = hd.closed(seen, float(1).div(uv.z), side.w.sub(1).max(0))
+  } else {
+    material.fragmentNode = Fn(() =>
+      vec4(litTile(banks, paint.x, uv.xy.div(uv.z), paint.y).rgb, 1)
+    )()
+  }
   // At the same place in a bucket the first is on top
   material.depthFunc = LessDepth
   material.toneMapped = false
@@ -321,6 +369,7 @@ export function models(stage: Stage): Layer {
     restyle() {
       mesh.material.dispose()
       mesh.material = createMaterial(stage)
+      stage.hd?.cast(mesh, createMaterial(stage, true))
     },
     draw({ turnPart, screen }) {
       if (things.version !== version) {
@@ -330,7 +379,7 @@ export function models(stage: Stage): Layer {
       }
       for (let at = 0; at < records.count * STRIDE; at += STRIDE) {
         faces.of(records.data, at, turnPart)
-        if (faces.inPicture(screen)) faces.addTo(sorted)
+        if (faces.inPicture(screen)) faces.addTo(sorted, false, stage.hd?.lamps)
       }
     },
   }

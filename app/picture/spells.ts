@@ -1,8 +1,10 @@
 import type { Moment, Part } from '../parts.ts'
 import { BRIGHT, GLASS, MODES, offsets, PLAIN, SOFT, TILES } from './banks.ts'
+import { LAMP } from './hd/lamps.ts'
 import { BOLT, DEBRIS, INSECTS } from './objects.ts'
 import { CUT, DARKER, PANE, ROUND } from './records.ts'
 import { Size } from './size.ts'
+import { LIES, SHINES, SIDE } from './sorted.ts'
 import type { Painted } from './sprites.ts'
 import type { Stage } from './stage.ts'
 import { twice } from './twice.ts'
@@ -109,6 +111,7 @@ export class Spells {
     bolts[to + 2] = size.place(found.x, panel)
     bolts[to + 3] = size.place(found.y, 0)
     bolts[to + 6] = size.unit
+    this.stage.hd?.lamps.add(x, y, height, LAMP.bolt, 0.5, things.id[i]!)
     const endX = x + data.getInt16(address + at.push_x, true)
     const endY = y + data.getInt16(address + at.push_y, true)
     view.locate(endX, endY, height + data.getInt16(address + at.push_height, true))
@@ -136,6 +139,7 @@ export class Spells {
       const thing = bolts[at + 1]!
       const unit = bolts[at + 6]!
       sorted.begin(bolts[at]!, things.cell[thing]!, STEP.sprite, thing)
+      sorted.kind = SHINES + 4
       sorted.strip(x, y, bolts[at + 4]!, bolts[at + 5]!, WIDE * unit, BRIGHTNESS)
       this.branch(x, y, unit, 0, 0, BRANCH)
       bolts[at] = -1
@@ -193,6 +197,7 @@ export class Spells {
       if (this.outside(moment, bucket)) continue
       const { unit } = size
       sorted.begin(bucket, things.cell[i]!, STEP.sprite, i)
+      sorted.light(LIES, x, y, things.shownHeight)
       sorted.insect(
         size.place(found.x, moment.screen.panel) - LEFT * unit,
         size.place(found.y, 0) - ABOVE * unit,
@@ -241,6 +246,8 @@ export class Spells {
       const { sorted } = this.stage
       // They came last, so they are on top of the models of their cell
       sorted.begin(bucketOf(depth, 0), things.cell[i]!, STEP.model, i - things.count)
+      const kind = bits & BRIGHT ? SHINES + 2 : SIDE
+      sorted.light(kind, screen[2]!, screen[two + 2]!, screen[three + 2]!)
       const entry = sorted.triangle(
         bits & PLAIN ? TILES : shown,
         bits & BRIGHT ? Math.max(light, 32) : light,

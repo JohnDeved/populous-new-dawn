@@ -20,6 +20,8 @@ import {
 } from 'three/webgpu'
 import type { Game } from '../../game/game.ts'
 import type { Looks, Smooth } from '../parts.ts'
+import type { Hd } from './hd/hd.ts'
+import { ON_GROUND } from './stage.ts'
 import { TubePicture } from './tube.ts'
 
 /** How often a card looks at each pixel for edges. */
@@ -46,10 +48,15 @@ export class Final {
   private smoothed: RenderTarget | undefined
   private whole: RenderTarget | undefined
   private tube: TubePicture | undefined
+  /** The world of 2D-HD has light, which this turns into colours. */
+  hd: Hd | undefined
+  private developed: RenderTarget | undefined
+  private developing: QuadMesh | undefined
   /** The method that is there: another than the chosen one if that could not be loaded. */
   smooth: Exclude<Smooth, 'automatic'> = 'off'
   /** What the targets were made for: the method, and whether the world is enlarged or shrunk. */
   private made: Smooth = 'off'
+  private madeFor: Hd | undefined
   private way: number | undefined
   private readonly largest: number
   private readonly from = uniform(new Vector2())
@@ -67,8 +74,13 @@ export class Final {
   }
 
   /** The world goes to the window as it is, and only the card's own four samples smooth it. */
-  static isPlain({ sharpness, tube }: Looks, smooth: Smooth): boolean {
-    return sharpness === 1 && tube.kind === 'off' && (smooth === 'off' || smooth === 'msaa4')
+  static isPlain({ sharpness, tube, hd }: Looks, smooth: Smooth): boolean {
+    return (
+      hd === 'off' &&
+      sharpness === 1 &&
+      tube.kind === 'off' &&
+      (smooth === 'off' || smooth === 'msaa4')
+    )
   }
 
   /** Another way to smooth edges. Without its file the card does it. */
@@ -84,18 +96,25 @@ export class Final {
 
   /** Pixels of the world for one of the window. `plain`: see `isPlain`. */
   fit(width: number, height: number, plain: boolean): number {
-    const { looks, smooth } = this
+    const { looks, smooth, hd } = this
+    this.fitted = [width, height, plain]
     const isTube = !plain && looks.tube.kind !== 'off'
     const wanted = looks.sharpness * (smooth === 'ssaa' ? 2 : 1)
     const factor = plain ? 1 : Math.min(wanted, this.largest / Math.max(width, height))
-    const own = !plain && (factor !== 1 || smooth === 'fxaa' || smooth === 'smaa' || !isTube)
+    const own =
+      Boolean(hd) || (!plain && (factor !== 1 || smooth === 'fxaa' || smooth === 'smaa' || !isTube))
     const way = own ? Math.sign(factor - 1) : undefined
-    if (smooth !== this.made || way !== this.way || isTube !== Boolean(this.tube)) {
+    const isSame = smooth === this.made && way === this.way && hd === this.madeFor
+    if (!isSame || isTube !== Boolean(this.tube)) {
       this.drop()
       this.made = smooth
+      this.madeFor = hd
       this.way = way
       const samples = SAMPLES[smooth] ?? 0
-      if (way !== undefined) this.build((this.world = target(samples)), way)
+      if (way !== undefined) {
+        this.world = hd ? hd.target(samples) : target(samples)
+        this.build(this.world, way)
+      }
       if (isTube) {
         this.whole = target(own ? 0 : samples)
         this.tube = new TubePicture(this.renderer)
@@ -105,14 +124,21 @@ export class Final {
     const high = Math.round(height * factor)
     this.world?.setSize(wide, high)
     this.smoothed?.setSize(wide, high)
+    this.developed?.setSize(wide, high)
+    hd?.setSize(wide, high)
     this.whole?.setSize(width, height)
     this.from.value.set(wide, high)
     this.to.value.set(width, height)
     return factor
   }
 
+  private fitted: Parameters<Final['fit']> = [1, 1, true]
+
   private drop(): void {
     this.world?.dispose()
+    this.developed?.dispose()
+    ;(this.developing?.material as Material)?.dispose()
+    this.developed = this.developing = undefined
     this.smoothed?.dispose()
     this.whole?.dispose()
     this.tube?.dispose()
@@ -129,9 +155,16 @@ export class Final {
 
   /** `way`: the world has fewer pixels than the window (-1), as many (0) or more (1). */
   private build(world: RenderTarget, way: number): void {
-    const { smooth, smaa } = this
+    const { smooth, smaa, hd } = this
     let source = texture(world.texture)
-    if (smooth === 'fxaa' || (smooth === 'smaa' && smaa)) {
+    const filters = smooth === 'fxaa' || (smooth === 'smaa' && smaa)
+    if (hd && (way || filters)) {
+      // What follows works with colours of the screen
+      this.developed = target(0, false)
+      this.developing = new QuadMesh(covering(hd.shown))
+      source = texture(this.developed.texture)
+    }
+    if (filters) {
       const smoothed = smooth === 'fxaa' ? fxaa(source) : smaa!.smaa(source)
       if ('setSize' in smoothed) {
         // It would take the size of the window
@@ -147,7 +180,7 @@ export class Final {
     // Drawn together with what lies over it: a pass of its own would miss the samples of the window
     const material = covering(
       Fn(() => {
-        if (!way) return vec4(read(here()), 1)
+        if (!way) return hd && !this.developed ? hd.shown : vec4(read(here()), 1)
         return vec4(way < 0 ? enlarged(read, this.from) : shrunk(read, this.to), 1)
       })()
     )
@@ -164,7 +197,9 @@ export class Final {
    * lie over it. Nothing of the world is seen in the first pixels, up to `left`.
    */
   draw(layer: number | undefined, over: readonly number[], left: number, scale: number): void {
-    const { renderer, scene, camera, world, whole, smoothed, looks } = this
+    const { renderer, scene, camera, whole, smoothed, looks, hd } = this
+    // Only the ground has light. The world view and other screens are drawn as ever
+    const world = hd && layer !== ON_GROUND ? undefined : this.world
     const out = world ?? whole
     if (layer === undefined || (!world && !left)) {
       // All of it at once
@@ -176,18 +211,25 @@ export class Final {
     } else {
       // The first pixels of the world are also mixed with those beside them
       const from = world ? Math.floor((left * world.width) / this.to.value.x) - BESIDE : left
+      if (world) hd?.before()
       this.cut(out, Math.max(from, 0))
       camera.layers.set(layer)
       renderer.setRenderTarget(out ?? null)
       renderer.render(scene, camera)
       this.cut(out, 0)
-      if (smoothed) {
+      if (world) hd?.after()
+      if (world && this.developed) {
+        renderer.setRenderTarget(this.developed)
+        this.developing!.render(renderer)
+      }
+      if (world && smoothed) {
         renderer.setRenderTarget(smoothed)
         this.smoothing!.render(renderer)
       }
       // Without a picture of its own the world is there already
       renderer.autoClear = Boolean(world)
       camera.layers.set(SHOWN)
+      if (!world) camera.layers.disable(SHOWN)
       for (const one of over) camera.layers.enable(one)
       renderer.setRenderTarget(whole ?? null)
       renderer.render(scene, camera)
@@ -199,7 +241,20 @@ export class Final {
 
   /** Builds the shaders of these layers. Else the first picture that needs one would wait for it. */
   async prepare(layers: readonly number[], over: readonly number[]): Promise<void> {
+    const { hd } = this
+    // It may have come just now
+    if (hd !== this.madeFor) this.fit(...this.fitted)
     const { world, whole } = this
+    if (hd && world) {
+      const ground = layers.filter(layer => layer === ON_GROUND)
+      if (ground.length) {
+        await this.compile(ground, world)
+        await hd.prepare()
+      }
+      await this.compile([...layers.filter(layer => layer !== ON_GROUND), ...over], whole)
+      await this.compile([SHOWN, ...over], whole)
+      return
+    }
     await this.compile([...layers, ...(world ? [] : over)], world ?? whole)
     if (world) await this.compile([SHOWN, ...over], whole)
   }
