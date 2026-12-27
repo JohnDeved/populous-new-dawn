@@ -2,8 +2,8 @@
 
 python judge/replay.py GAME_FOLDER FILE [--ticks N] [--every 1] [--confirm FOLDER]
 
-Build first with original/build.py wasm; needs node 24. The page writes such files with ?record in its
-address, judge/games.ts makes some without a page. The original starts the mission and runs its own main
+Build first with original/build.py wasm; needs node 24. FILE is a recording, or the report of a player as it
+is, see judge/README.md. judge/games.ts makes some without a page. The original starts the mission and runs its own main
 loop, with a pretend graphics card (picture.py), and gets what the page gave to its rules, at the same
 places. After every tick all data that our C code knows must agree, as in input.py; the first difference
 is told as turn, object and field. The state must also have the sums that the page wrote down.
@@ -18,11 +18,13 @@ reach its sums, and judge/replay.ts sees that in seconds. Sums of the page that 
 has made wrong are replaced too: the orders of the player are the recording, and both games must agree.
 """
 import argparse
+import base64
 import gzip
 import json
 import struct
 import sys
 import time
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -52,6 +54,10 @@ ATTACK = 0x1C  # the order "attack an object"
 NEW_ROUTE = 0xB8654  # the route that is being built
 REWARD = 6, 2  # class and model. The drawing notes there where it is on the screen (0046f080)
 REWARD_PLACE = range(0x68, 0x6C)
+# Addresses of what the original has loaded itself: pictures of tiles that move, of the globe and of the
+# control panel, and room for letters. Ours has none
+LOADED = *((address('tile_animations') + at, 4) for at in range(0, 500, 20)), (address('globe_tex_struct') + 0x24, 8), \
+    (address('semaphore') + 0x54, 4), (address('screen_sprite_mem') + 0x54, 4), (address('font_temp_mem_ptr'), 4)
 FREE = 0  # class of a free record, which keeps the rest until a new object clears it
 SLOW = (2, 14), (4, 20), (1, 24)  # pictures per second by the bits of frame_limiters; the first one counts
 # What the pointer is on. In the world view the original finds it itself as it draws, and also if it draws
@@ -67,6 +73,24 @@ CHANGED_BY_PICTURES = ('bl320_sprite_bank_1', 1024), ('bl320_sprite_bank_2', 102
 # These only draw. Without them the original plays several times as fast
 DRAWS = '''draw_glyph_d3d draw_sprite draw_sprite_scaled draw_line draw_wide_line draw_vertical_line fill_rect
     draw_window_frame draw_button_frame'''.split()
+
+
+def read(file):
+    """The recording in a file, or in the report of a player."""
+    if zipfile.is_zipfile(file):
+        with zipfile.ZipFile(file) as report:
+            packed = report.read('recording.gz')
+    else:
+        packed = Path(file).read_bytes()
+    return json.loads(gzip.decompress(packed))
+
+
+def copied(memory):
+    """The parts of the memory in a recording that did not begin with the mission: address and content."""
+    head, content = gzip.decompress(base64.b64decode(memory)).split(b'\n', 1)
+    for start, length in json.loads(head)['parts']:
+        yield start, content[:length]
+        content = content[length:]
 
 
 def checksum(state):
@@ -137,7 +161,7 @@ class Replay(Pair):
 
     def __init__(self, game, file):
         self.file = file
-        self.recording = recording = json.loads(gzip.decompress(Path(file).read_bytes()))
+        self.recording = recording = read(file)
         self.picture = picture = Picture(game)
         self.o = o = picture.o
         picture.turning = not recording['land']  # do not draw the land
@@ -186,7 +210,10 @@ class Replay(Pair):
             o.set_u32(address(name), 40)
         o.set_u32(address('frame_counter'), recording['frames'])  # the new objects remember it
         o.milliseconds = recording['milliseconds']
-        if recording['start'] == 'campaign':
+        memory = recording.get('memory')
+        if recording['start'] == 'tutorial':
+            o.call(FUNCTION['start_tutorial_from_menu'])
+        elif recording['start'] == 'campaign' and not memory:
             o.call(FUNCTION['start_campaign'])
             o.write(address('campaign_record'), bytes.fromhex(recording['campaign']))
             o.call(FUNCTION['start_campaign_level'], recording['mission'])
@@ -203,8 +230,15 @@ class Replay(Pair):
         if (screen := [o.u16(address(name)) for name in ('screen_width', 'screen_height')]) != [640, 480]:
             raise Halt(f'the original plays at {screen}')
         o.milliseconds = recording['milliseconds']
-        o.set_u32(STATE + offset('game_state', 'random'), recording['random'])
-        o.set_u32(STATE + offset('game_state', 'level_clock'), recording['milliseconds'])
+        if memory:
+            loaded = [(at, o.read(at, length)) for at, length in LOADED]
+            for start, content in copied(memory):
+                o.write(start, content)
+            for at, content in loaded:
+                o.write(at, content)
+        else:
+            o.set_u32(STATE + offset('game_state', 'random'), recording['random'])
+            o.set_u32(STATE + offset('game_state', 'level_clock'), recording['milliseconds'])
         if 'options' in recording:
             flags = address('level_flags')
             o.set_u32(flags, o.u32(flags) & ~OPTIONS | recording['options'])

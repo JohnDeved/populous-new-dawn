@@ -286,11 +286,12 @@ await page.evaluate(() => {
     throw new Error('unreachable')
   }
 })
-await page.waitForFunction(() => !flow.ready)
+await page.waitForSelector('.pop-window h1')
+const stopped = await page.textContent('.pop-window')
 report(
-  /These mods run: good\. .*A key or a click/.test((await message())!),
-  'if the rules break the page names the mods',
-  await message()
+  /has stopped.*Mods are on.*: good .*mods=off/.test(stopped!),
+  'if the rules break the window for a report names the mods',
+  stopped
 )
 
 await load('?mission=1&mods=slow,number,good')

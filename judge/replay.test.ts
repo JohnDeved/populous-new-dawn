@@ -18,6 +18,7 @@ import {
   type Recording,
   TOLD,
   TOLD_BITS,
+  unpackMemory,
 } from '../app/developer/recording.ts'
 import { loadRecording } from '../app/developer/watch.ts'
 
@@ -67,7 +68,7 @@ test('Watch opens the speedruns with only keys, clicks and recorded settings', a
 test('each speedrun wins from the usual start on the page clock', { skip }, async () => {
   const { begin, readRecording, replay } = await import('./replay.ts')
   for (const mission of SPEEDRUNS) {
-    const file = readRecording(new URL(`recordings/speedrun-${mission}.gz`, import.meta.url))
+    const file = await readRecording(new URL(`recordings/speedrun-${mission}.gz`, import.meta.url))
     const start = await begin({ mission, start: 'single', land: file.land })
     assert.equal(file.random, start.state.random)
     assert.equal(file.milliseconds, start.milliseconds)
@@ -88,7 +89,9 @@ test(
     const { begin, readRecording } = await import('./replay.ts')
     const { Eye, openFiles, WORLD } = await import('./eye.ts')
     for (const mission of SPEEDRUNS) {
-      const file = readRecording(new URL(`recordings/speedrun-${mission}.gz`, import.meta.url))
+      const file = await readRecording(
+        new URL(`recordings/speedrun-${mission}.gz`, import.meta.url)
+      )
       const game = await begin(file)
       const eye = new Eye(game, await openFiles(mission))
       const playback = new Playback(game, file)
@@ -188,7 +191,7 @@ test('a speedrun can use mana while Blast is full', { skip }, async () => {
 
 test('the speedrun check rejects a missed win, wrong timing or a gap', { skip }, async () => {
   const { readRecording, replay } = await import('./replay.ts')
-  const file = readRecording(new URL('recordings/speedrun-1.gz', import.meta.url))
+  const file = await readRecording(new URL('recordings/speedrun-1.gz', import.meta.url))
   const start = { ...file, ticks: 0, turns: [], moments: [], sums: file.sums.slice(0, 1) }
   assert.equal((await replay(start, true)).difference, 'no victory')
   const rejects = async (change: Partial<Recording>, reason: RegExp) => {
@@ -308,3 +311,97 @@ test(
     assert.equal(await play(recording), recording.sums.at(-1)![1])
   }
 )
+
+test(
+  'the recorder of the page begins anywhere, and its last tick is the one that fails',
+  { skip },
+  async () => {
+    const { begin, replay } = await import('./replay.ts')
+    const { Person } = await import('./person.ts')
+    const game = await begin({ mission: 3, start: 'single', land: true })
+    const camera = new CameraMan(game)
+    const person = new Person(game, camera)
+    const recorder = new Recorder(game, true, { always: true })
+    person.begin()
+    person.select(person.own(1).slice(0, 3))
+    // The page starts it with every mission and every save, whatever was before
+    recorder.start()
+    const { x, y } = person.own(1)[0]!
+    // Enough for some that are packed on the way
+    for (let i = 0; i < 900; i++) {
+      person.aim({ x: x + 10 * i, y })
+      person.wait()
+      if (i % 100 === 0) person.send({ x: x + 3000, y: y + 3 * i })
+    }
+    recorder.mark()
+    person.wait(60)
+    const wanted = recorder.whole(['a mod'])
+    const sum = checksum(game)
+    // The game goes on meanwhile
+    recorder.mark()
+    person.wait(30)
+    const [recording, more] = await wanted
+    assert.equal(more, undefined)
+    assert.deepEqual(recording!.changed, ['a mod'])
+    assert.ok(recording!.moments.length > 400)
+    assert.ok(recording!.sums.length > 1)
+    assert.ok((await pack(recording!)).length < 150_000)
+    const { difference, game: again } = await replay(recording!)
+    assert.equal(difference, undefined)
+    assert.equal(checksum(again), sum)
+
+    const stop = game.hooks.add('main_loop_inner', {
+      replace() {
+        throw new Error('broken')
+      },
+    })
+    assert.throws(() => person.wait(20), /broken/)
+    recorder.fail('Error: broken')
+    stop()
+    const [failed] = await recorder.whole()
+    assert.equal(failed!.error, 'Error: broken')
+    // Without the error the last tick is played to its end
+    assert.match((await replay(failed!)).difference ?? '', /does not stop/)
+    assert.ok(failed!.ticks > recording!.ticks)
+    assert.equal(recorder.result!.ticks, failed!.ticks)
+    person.wait(5)
+    assert.equal(recorder.result!.ticks, failed!.ticks)
+  }
+)
+
+test('after many hours the last of them are there, in two recordings', { skip }, async () => {
+  const { begin, replay } = await import('./replay.ts')
+  const { Person } = await import('./person.ts')
+  const game = await begin({ mission: 2, start: 'single', land: true })
+  const person = new Person(game, new CameraMan(game))
+  const recorder = new Recorder(game, true, { always: true, longest: 200 })
+  recorder.start()
+  person.begin()
+  const { x, y } = person.own(1)[0]!
+  // Keys are held when the next one begins
+  for (let i = 0; i < 6; i++) person.go({ x: x + 12_000 * (i & 1), y })
+  recorder.mark()
+  person.wait(50)
+  const all = await recorder.whole()
+  assert.equal(all.length, 2)
+  assert.ok(all[1]!.ticks >= 200)
+  for (const recording of all) assert.equal((await replay(recording)).difference, undefined)
+})
+
+test('the name of a save is in no recording', { skip }, async () => {
+  const { begin } = await import('./replay.ts')
+  const game = await begin({ mission: 9, start: 'campaign', land: false })
+  const name = Buffer.from('My secret')
+  const at = game.rules.address('campaign_record') + 0x38
+  game.rules.bytes.set(name, at)
+  const plain = new Recorder(game, false)
+  plain.start()
+  assert.ok(!plain.result!.campaign!.includes(name.toString('hex')))
+  const always = new Recorder(game, false, { always: true })
+  always.start()
+  const [recording] = await always.whole()
+  for (const { content } of await unpackMemory(recording!.memory!))
+    assert.equal(Buffer.from(content).indexOf(name), -1)
+  // The game keeps it
+  assert.deepEqual(Buffer.from(game.rules.bytes.slice(at, at + name.length)), name)
+})

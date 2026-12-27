@@ -367,6 +367,8 @@ export interface Setting<T extends number | string | boolean = any> {
   set(value: T): void
   /** Not here, for example on this device: then it is grey, with this reason. */
   missing?(): string | undefined
+  /** It changes the rules, so a recorded game says when it is not the standard. */
+  rules?: boolean
   /** Only of use while this holds, such as the strength of a filter that is on. */
   shown?(value: (name: string) => unknown): boolean
 }
@@ -446,6 +448,22 @@ export interface Interface extends Part {
   readonly layouts: Places<Layout>
   /** Short ways to write what an element shows. */
   readonly items: typeof Items
+  readonly ownRow: OwnRow
+  /** A press here is on it, so it is carried out. The rules must not hear of the press then. */
+  pressOwnRow(x: number, y: number): boolean
+}
+
+/**
+ * A row of our own in the menu over a game: "Report a Bug". The rules do not know it, so a recorded game
+ * plays the same without it.
+ */
+export interface OwnRow {
+  /** What it does. Until then there is no such row. */
+  act?: (() => void) | undefined
+  /** A window of ours lies over the menu, so nothing of it is drawn. */
+  covered: boolean
+  /** A key goes down, by its scan code. True: it was for this row, and the rules must not hear of it. */
+  takesKey(code: number): boolean
 }
 
 export interface Controls extends Part {
@@ -460,8 +478,11 @@ export interface Controls extends Part {
   readonly fingers: boolean
   /** The player's hands on the camera, once per picture. */
   move(dt: number): void
-  /** Before each tick: tell the rules what is under the pointer, or under a waiting click. */
-  aim(): void
+  /**
+   * Before each tick: tell the rules what is under the pointer, or under a waiting click. A recorded game
+   * answers whether a turn belongs to it.
+   */
+  aim(): boolean | void
   /** Waiting clicks and keys. The rules call it where the original reads its input. */
   deliver(): void
   /** What keys do that the original has nothing on: ours, and those of mods. Missing: no hands. */
@@ -568,6 +589,36 @@ export interface OwnKeys {
   /** False: this key cannot be had. Who had it gets the one that is free now. */
   change(action: number | string, event: KeyboardEvent): boolean
   reset(): void
+}
+
+/** What a player says about something that is wrong. */
+export interface Complaint {
+  kind: string
+  /** It can be seen right now. */
+  visible: boolean
+  words: string
+}
+/** What the window for reports shows and does. app/developer/report.ts makes it. */
+export interface Report {
+  /** What kinds there are, with their words. */
+  readonly kinds: readonly (readonly [kind: string, label: string])[]
+  /** What was chosen and typed so far. It stays when the window closes, until it is saved. */
+  readonly complaint: Complaint
+  /** The game has stopped with this error, and there are these ways to go on. */
+  readonly stopped?: {
+    readonly error: string
+    readonly ways: readonly (readonly [label: string, go: () => void])[]
+  }
+  /** What is in the file, in a sentence. */
+  readonly content: string
+  /** That mods have run, in a sentence. */
+  readonly mods?: string
+  /** Makes the file and hands it to the browser. The answer is its name. */
+  save(): Promise<string>
+  /** Who gets the file: opens him in Discord, or copies his number there. */
+  readonly address: string
+  copyId(): Promise<void>
+  close(): void
 }
 
 /** What the lists of saved games show. */

@@ -54,6 +54,7 @@ function play(game: Game) {
     through: (x: number, y: number) => ({ x, y }),
   }
   const interfaces = {
+    ownRow: { takesKey: () => false },
     at: (x: number) => (x < 100 ? 'panel.map' : undefined),
     inPanel: () => undefined,
     under: () => ({}),

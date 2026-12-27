@@ -22,6 +22,7 @@
 | `game/` | the connection to the rules. No browser, no React, no Three.js | nothing outside |
 | `app/parts.ts` | types: what the parts offer each other | types only |
 | `app/screen.ts` | size of the window, the one scale | `parts.ts` |
+| `app/zip.ts` | reads and writes zip files, for mods and reports | |
 | `app/main.tsx` | starts everything and draws each picture. The only file that knows all parts | everything |
 | `app/flow.ts` | which screen is on, from the title page to the credits; runs the ticks and loads files | `game/`, `parts.ts` |
 | `app/settings.ts`, `app/own-settings.ts` | what the player has set, and what the browser keeps of it; our own settings besides those of the picture. See `settings.md` | `game/`, `parts.ts`, `full-screen.ts` |
@@ -37,17 +38,18 @@
 | `app/mods/` | finds, loads, orders and removes mods, and makes the `Api` that each gets. See `mods.md` | |
 | `app/windows/` | new windows, made with React, such as the settings | also `react` |
 | `mods/` | a folder for each mod that comes with the page | [types](../../mods/types.ts) only |
-| `app/developer/` | missions, performance display, speed test, recordings, viewer of scenes | `scenes.tsx` also `react` |
+| `app/developer/` | missions, performance display, speed test, recordings, reports of players, viewer of scenes | `scenes.tsx` also `react` |
 | `tools/` | `pack.ts` (game files), `types.ts` (types from `names.json`), `page.ts` (a picture of the page), `speed.ts` | |
 
-A part imports from `game/`, `parts.ts`, `screen.ts` and itself. **The parts never import each other.** They meet through `parts.ts`, and `main.tsx` hands them over. `app/imports.test.ts` fails on a breach. The interface is `.ts` files; only React components are `.tsx`, because Node runs the tests without a build.
+A part imports from `game/`, `parts.ts`, `screen.ts`, `zip.ts` and itself. **The parts never import each other.** They meet through `parts.ts`, and `main.tsx` hands them over. `app/imports.test.ts` fails on a breach. The interface is `.ts` files; only React components are `.tsx`, because Node runs the tests without a build.
 
 `pnpm run dev` serves the packs, the built rules and the reference scenes. The address chooses what the page shows:
 
 | Address | Shows |
 | --- | --- |
 | nothing | the title page, as in the original |
-| `?mission=5` | a mission. `&record` adds a button that saves a recording |
+| `?mission=5` | a mission |
+| `?watch=speedrun-1`, `?watch=/work/report.zip` | a recorded game, also from the report of a player |
 | `?missions`, `?levels` | a row with all missions; the original's own list of them |
 | `?scene=box` | a saved moment of the original. `&run` lets it go on, `&part=0.4` shows it between two turns |
 | `&exact`, `&webgl`, `&world` | the look of the original's card, the second backend, the world without the interface |
@@ -140,7 +142,7 @@ view   = everything right of the panel (100 units)
 | `judge/paint.ts`, `judge/look.ts`, `judge/flight.ts` | pixels: of the painter, of the world, of what flies | yes |
 | `judge/turning.ts` | the camera turns around every kind of model | yes |
 | `judge/models.ts`, `people.ts`, `marks.ts`, `camera.ts`, `globe.ts`, `sound.py` | triangles, people, marks, camera, world view, voices | yes |
-| `judge/round.ts`, `campaign.ts`, `end.ts`, `settings.ts`, `saves.ts --page`, `page-hands.ts`, `fingers-page.ts`, `full-screen.ts`, `buttons.ts`, `windows.ts`, `lost.ts`, `tabs.ts`, `line.ts`, `rolling.ts`, `mods.ts` | the running page, with the real mouse, keyboard and fingers | yes |
+| `judge/round.ts`, `campaign.ts`, `end.ts`, `settings.ts`, `saves.ts --page`, `page-hands.ts`, `fingers-page.ts`, `report.ts`, `full-screen.ts`, `buttons.ts`, `windows.ts`, `lost.ts`, `tabs.ts`, `line.ts`, `rolling.ts`, `mods.ts` | the running page, with the real mouse, keyboard and fingers | yes |
 
 - **Same memory.** `judge/picture.py` saves the memory together with the original's picture, and our drawing starts from it. So a difference is always our drawing, never the game. `judge/scenes.txt` lists the scenes.
 - The judge runs without mods and extras. [judge/README.md](../../judge/README.md) has all commands.

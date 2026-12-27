@@ -20,10 +20,12 @@ interface Needs {
   mods: Mods
   /** Shows the player an error. */
   tell(error: Error): void
+  /** Opens the window for a report. */
+  onReport(): void
 }
 
 export function createSettingsWindow(needs: Needs): Part {
-  const { game, windows, settings, presets, controls, mods, tell } = needs
+  const { game, windows, settings, presets, controls, mods, tell, onReport } = needs
   const { ownKeys } = controls
   let close: (() => void) | undefined
   /** A menu is open that may lead to the options. */
@@ -37,7 +39,15 @@ export function createSettingsWindow(needs: Needs): Part {
     const [{ createElement }, { SettingsPage }] = await load()
     if (gone) return
     close = windows.add('settings', () =>
-      createElement(SettingsPage, { settings, presets, ownKeys, mods, beside, onClose: back })
+      createElement(SettingsPage, {
+        settings,
+        presets,
+        ownKeys,
+        mods,
+        beside,
+        onClose: back,
+        onReport,
+      })
     )
   }
   return {

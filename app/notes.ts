@@ -2,13 +2,8 @@
 import { type Line, NotLoaded } from './files/line.ts'
 
 /** What a key or a click does after an error. */
-export const [TRIES, GOES_BACK, GIVES_UP, RESTARTS] = [
-  'tries again',
-  'brings back the last save',
-  'leads to the title page. An older saved game may work',
-  'loads the page again',
-] as const
-export type Key = typeof TRIES | typeof GOES_BACK | typeof GIVES_UP | typeof RESTARTS
+export const [TRIES, RESTARTS] = ['tries again', 'loads the page again'] as const
+export type Key = typeof TRIES | typeof RESTARTS
 
 const NO_LINE = 'The connection is gone. The game tries again by itself.'
 const MISSING =
@@ -59,10 +54,8 @@ export function createNotes(line: Line, complain: (error: unknown, name: string)
     if (error === undefined) return tell()
     complain(error, 'page')
     const words = wordsOf(error)
-    const isRules = does === GOES_BACK || does === GIVES_UP
-    const what = isRules ? `The game has stopped because of an error (${words})` : words
     tell(
-      `${what}.${does && !isLine(error) ? hint() : ''}${does ? ` A key or a click ${does}.` : ''}`
+      `${words}.${does && !isLine(error) ? hint() : ''}${does ? ` A key or a click ${does}.` : ''}`
     )
     // Nobody has to sit beside it
     if (isLine(error)) timer = setTimeout(press, AGAIN)
