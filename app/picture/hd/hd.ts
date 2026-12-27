@@ -104,7 +104,9 @@ const LEVELS = {
   },
 } satisfies Record<HdLevel, object>
 /** Radius of soft distance as a part of the height: in the normal view, and close up. */
-const [FAR, CLOSE] = [0.01, 0.036]
+const [FAR, CLOSE] = [0.006, 0.036]
+/** Higher up it gets less, and is gone where all is so many octaves smaller than in the normal view. */
+const GONE = 0.52
 /** So far behind what the camera looks at all is sharp, in EYE: in the normal view, and close up. */
 const SHARP = [1.1, 1.05] as const
 /** Haze begins so many cells behind the point that the camera looks at, and is full at the last. */
@@ -331,7 +333,9 @@ export class Hd {
     film.sharp.value.set(0.3 * close, 0.8 * close, from, Math.max(horizon, from + 0.1))
     // Nothing above this row of the picture is so far away
     film.top = close ? 1 : region.rowOf(view, from * EYE)
-    film.soft.value = (FAR + (CLOSE - FAR) * close) * hdBlur
+    const high = Math.max(Math.log2(this.normal.scale / camera.scale) / GONE, camera.globe, 0)
+    const less = Math.max(1 - high, 0) ** 2
+    film.soft.value = (FAR + (CLOSE - FAR) * close) * less * hdBlur
     film.glow.value = 0.75 * hdGlow
     depth.steep.value = RELIEF[0] + (RELIEF[1] - RELIEF[0]) * close
     const last = Math.max(HAZE[1], ((horizon - 1) * EYE) / 256)
