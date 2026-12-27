@@ -1,5 +1,6 @@
 #pragma once
-#include "records/objects.h"
+#include "objects/objects.h"
+#include "records/state.h"
 
 extern "C" {
   /** Whether he may not walk into this cell with a building. */
@@ -39,8 +40,23 @@ extern "C" {
   /** The tribe that a Spy looks like. */
   u32 copied_tribe(const Object *spy);
   void drop_spy_disguise(Object *spy);
+  void draw_walk_speed(Object *person);
 
   /** What stops a vehicle on the way to a place, or none. */
   u8 balloon_step_blocked(const Object *balloon, const Position *place);
   i8 boat_step_blocked(const Object *boat, const Position *place);
+}
+
+/** enter_state for a person: he remembers the state he had. */
+inline void change_state(Object &person, PersonState state) {
+  if (person.has(Flag2::state_is_locked)) return;
+  person.as_person.previous_state = person.state;
+  enter_state(person, state);
+}
+
+/** What he does after an interruption. In the final battle the Shaman has a state of her own. */
+inline PersonState state_after_interruption(const Object &person) {
+  if (game_state.has(GameFlag::final_battle) && person.person_model == PersonModel::shaman)
+    return PersonState::final_battle;
+  return type_of_person(person).default_state;
 }
