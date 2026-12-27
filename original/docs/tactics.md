@@ -6,7 +6,7 @@ What a good player does with the rules. Found with scripts that play the convert
 
 ## Recorded wins
 
-Run `node judge/wins.ts --show` to play and save all seven, or give it a mission number. `node judge/replay.ts --wins` checks the saved games against the page clock and every checksum. Both need the built rules and the mission packs.
+Run `node judge/wins.ts --show` to play and save all ten, or give it a mission number. `node judge/replay.ts --wins` checks the saved games against the page clock and every checksum. Both need the built rules and the mission packs.
 
 Count 83 ms per turn up to the first win flag. The recordings keep going for the cheering. These runs start each mission on its own in the converted rules. Campaign unlocks are untested. [R]
 
@@ -19,8 +19,32 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 5 | `?watch=speedrun-5` | 3255116671 | 1435 | 119.105 | 6 and 2 |
 | 6 | `?watch=speedrun-6` | 2489962030 | 2768 | 229.744 | 0 and 0 |
 | 7 | `?watch=speedrun-7` | 101393254 | 1600 | 132.800 | 6 and 6 |
+| 8 | `?watch=speedrun-8` | 660087295 | 1968 | 163.344 | 6 and 6 |
+| 9 | `?watch=speedrun-9` | 3116829810 | 2304 | 191.232 | 4 and 6 |
+| 10 | `?watch=speedrun-10` | 1533632940 | 1776 | 147.408 | 2 and 4 |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
+
+Missions 8 to 10 keep the page's terrain effects. A splash can take an object number that a later click needs. Run `node --test --test-concurrency=1 judge/replay.test.ts` with the packs and built rules to check the timing, panel, keys and clicks. These three routes have been tried in Watch and the converted rules only. [R]
+
+### 8. Continental Divide
+
+- **Cut wood while the Shaman recruits.** Aim Convert at (95.5,93.5). Place a Temple near (104.5,94.5). Shift-click the Brave portrait as the recruits arrive. Ctrl-click the tree at (104.5,97.5), then click the plan by turn 49. Pause Blast. Aim Convert near (122,80) on the way across the inlet and (120,102) on the way back. Six Braves become sixteen by the time the Temple opens on 553. [R, M]
+- **Let the Dakini train the Warriors.** Queue the Temple and then (120,11) across the map edge. Send the first Preacher ahead on 733. When the third emerges on 1045, send all the Braves and Preachers to the pass. Two Warriors near (108,4) change sides on 1224 and 1225. Shift-click the Warrior portrait again when the third joins on 1348. In an earlier rush eleven Braves reached the village by 540 and all died by 676. [R, M]
+- **Leave room for the fourth Blast.** Pause it on 750 while Swarm charges. Resume on 1124. Swarm the hut by (118.5,17.5) on 1286 and Blast the builders as they bunch up on 1355. The next shot charges one turn later. Resuming four turns earlier filled Blast for three turns and that run took 2160 turns. Cross the map edge again for the hut at (1.5,18.5). One Preacher took such a long detour that he was still near (64,38) at the win. [R, M]
+
+### 9. Fire in the Mist
+
+- **Keep the recruits moving.** Pause Blast and march the six Braves to (63,18). Convert at (84.8,49.5), (76.4,22.5) and (49.5,112.5) brings the party to fourteen. Recruits left alone can turn for home. Pick four near the first Stone Head, adding each after the first with Ctrl-click. Press Shift+1 and worship at (62.5,15.5). Leave them there for both Tornadoes. Meanwhile send four more as group 2 to (52.5,115.5) for Earthquake. Press 1 to recall the first group. The second Tornado arrives on 919 and Earthquake on 1263. [R, M]
+- **Let the Chumara open the crossing.** Gather at (55,85) and watch their worshipper at (60.5,68.5). Cross at once. Post group 2 near (56.5,80.5) while the others go west to (33,46). Without that guard a builder slipped past to (55,92) and put a tower on the crossing. [R, M]
+- **Scout with ground orders.** Click the slope to march into the mist. Wait for a person to appear before aiming at them. From the ridge, cast Earthquake at (36,36) on 1993 and Tornado at (37,36) and (34,42) on 2093 and 2145. Send the Braves in from the trees. Pause Blast with three shots saved and resume after the first goes off. Save Lightning for the Shaman or defenders away from your party. Lightning on 2252 and Blasts on 2265 and 2283 finished the fight. [R, M]
+
+### 10. From the Depths
+
+- **Split the Preachers on the way to the boat.** Send all four to the waiting boat. With the Braves selected, Ctrl-click the tree near (15.5,6.5), then click the Boat House. Send the Shaman aboard. Pick the two leading Preachers, save them with Shift+2 and turn them back to join the Warriors at (21,0). Use the Shaman's portrait to select the first crew and click the Totem at (18.5,29.5). This leaves the boat inspection panel closed. Opening it can change a flag when the page checks whether the boat can unload. [R, M]
+- **Bring the driver back.** The new boat comes with a Brave. Let it glide out, steer back to (21,124.5) and board group 2 before the Warriors. All five seats fill by 410. Use group 2 to steer past (14,14) and then (4,8). One order straight to the shore can send them the long way around the world. Order the Warriors inland to (1,114) on 540, then the driver and the Preachers on 572 and 584. [R, M]
+- **Let the converts pray.** Four Warriors alone died on this landing. The two Preachers can turn the Firewarriors. The second Totem at (1.5,113.5) starts rising on 742. It needs two worshippers. Watch the follower row for new Firewarriors and Shift-click the Totem with them while the Preachers finish their sermons. If the second Totem never rises, check the first. On seed 7605666 the Shaman was still aboard. Selecting her portrait and clicking the first Totem again got her ashore. [R, M]
+- **Check the shelf.** Pause Convert early. With three Blasts saved, start charging Invisibility and pause Blast. Sail the Shaman back before the village sinks. The second Totem fires on 1554. Send a converted Firewarrior up to (1,108) and click the runner on the pass. This run needed no cast. A slower trial left a Brave on the eastern shelf. A Blast just east of him at (10,99.5) dislodged him. [R, M]
 
 ## Time
 
