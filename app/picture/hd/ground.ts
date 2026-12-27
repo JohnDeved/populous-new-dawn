@@ -1,0 +1,584 @@
+/**
+ * What the ground of 2D-HD is made of: grains of sand or snow, plants, rock, wet ground. The colours of
+ * the landscape say it, so it works for each of them. Two small pictures of the map hold it, painted
+ * anew where the land changes. The wide relief comes from the detail that the land is painted with, the fine
+ * one from the pictures of `details.ts`. All of them have the texels of the painted land, so each of those has
+ * one light of its own. Only the light that falls on them is soft.
+ */
+import {
+  dot,
+  float,
+  If,
+  int,
+  max,
+  mix,
+  normalize,
+  select,
+  smoothstep,
+  texture,
+  vec2,
+  vec3,
+  vec4,
+} from 'three/tsl'
+import {
+  DataArrayTexture,
+  DataTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  type Node,
+  RepeatWrapping,
+} from 'three/webgpu'
+import {
+  CLIFF_ROW,
+  EVEN,
+  FINE,
+  GROUND_ROW,
+  LAVA,
+  type Painter,
+  ROWS,
+  sandOf,
+  STEPS,
+} from '../bake.ts'
+import { CellTexture } from '../cells.ts'
+import type { Colours } from '../colours.ts'
+import { crisp, Slope } from '../crisp.ts'
+import { MAP } from '../ground.ts'
+import type { Stage } from '../stage.ts'
+import { byteOf, CHANCE, CRUST, PICTURES, ROCK, SAND, SIDE, SOIL, STEEPEST } from './details.ts'
+import type { Air } from './moods.ts'
+
+const CELLS = MAP * MAP
+/** Texels along each side of a cell in both pictures. */
+export const PARTS = 8
+/** Texels along each side of the relief. It covers 8 x 8 cells, as the detail of the land does. */
+const RELIEF = 256
+/** So uneven the relief is on average, as a slope, and how the slopes are kept in a byte. */
+const [UNEVEN, SLOPES] = [0.24, 0.8]
+/** Steps of cliffs from which ground turns to rock, and at which it is nothing else. */
+const CLIFFS = [20, 64] as const
+/** The same for the slope of the land. */
+const STEEP = [0.75, 1.3] as const
+/** Cells along each side of the pictures of details and of the relief. */
+const TILE = SIDE / FINE
+/** A texel of sand flashes if it lies so near to the right way, as a slope. */
+const NARROW = 0.05
+/** Texels that a pixel covers when they no longer flash one by one. */
+const TINY = [0.45, 0.9] as const
+/** The colour of sand that flashes. That of snow is white. */
+const GOLDEN = vec3(1, 0.85, 0.6)
+/** Light of lava, so that its red just stays red, and how much of it glows. */
+const [LAVA_LIGHT, LAVA_GLOW] = [0.9, 0.03]
+/** From the mean brightness of footprints to how much they tread down. */
+const TREADS = 1 / 45
+/** The class of effects, and which of them is a swamp. It lies on 3 x 3 cells. */
+const [EFFECTS, SWAMP] = [7, 18]
+
+/** The ground at a pixel. */
+export interface Ground {
+  /** What it shows to the light. */
+  normal: Node<'vec3'>
+  /** Grains, plants, rock and water in it. Lava is all rock and all water. */
+  made: Node<'vec4'>
+  /** So much brighter its colour is here. */
+  tone: Node<'float'>
+  /** 1 for snow: grains without a warm colour. */
+  cold: Node<'float'>
+  /** 1 where waves have made the sand wet. */
+  strand: Node<'float'>
+  /** 1 where water stands in a swamp. */
+  pool: Node<'float'>
+  /** The middle of its texel, in cells, and how large that is on the screen: 1 if it can flash. */
+  place: Node<'vec2'>
+  large: Node<'float'>
+  /** From -1 in the cracks of lava to 1 in the middle of a plate of its crust. */
+  plate: Node<'float'>
+}
+
+const ramp = (from: number, to: number, value: number) => {
+  const part = Math.min(Math.max((value - from) / (to - from), 0), 1)
+  return part * part * (3 - 2 * part)
+}
+
+/**
+ * What ground of this colour is made of, 0 to 1: grains and plants. Its red, green and blue go from 0 to
+ * 255. Bright and pale ground is sand or snow, green has grass, and strong brown some dry tufts.
+ */
+export function madeOf(red: number, green: number, blue: number): [grains: number, plants: number] {
+  const bright = Math.max(red, green, blue, 1)
+  const strong = 1 - Math.min(red, green, blue) / bright
+  const isGreen =
+    ramp(-0.17, -0.02, (green - red) / bright) *
+    ramp(-0.05, 0.1, (green - blue) / bright) *
+    Math.max(ramp(0.28, 0.5, strong), ramp(0.04, 0.2, (green - red) / bright)) *
+    ramp(190, 140, bright)
+  const isDry =
+    ramp(0.4, 0.6, strong) * ramp(0.1, 0.3, (green - blue) / bright) * ramp(170, 120, bright)
+  const isPale = ramp(95, 150, bright) * ramp(0.62, 0.4, strong)
+  return [isPale * (1 - isGreen), Math.max(isGreen, 0.35 * isDry)]
+}
+
+export class Materials {
+  /** The mean colour of the ground, and what it is made of, see `Ground.made`. */
+  readonly colour: CellTexture
+  readonly made: CellTexture
+  /** The most plants in each cell, 0 to 255. */
+  readonly plants = new Uint8Array(CELLS)
+  private readonly stage: Stage
+  private readonly air: Air
+  /** Slope to the right and down, and height. */
+  private readonly relief = new DataTexture(new Uint8Array(4 * RELIEF * RELIEF), RELIEF, RELIEF)
+  /** The pictures of `details.ts`, flat until they are there. */
+  private readonly details = new DataArrayTexture(
+    new Uint8Array(4 * SIDE * SIDE * PICTURES).fill(128),
+    SIDE,
+    SIDE,
+    PICTURES
+  )
+  /** The details are painted. */
+  readonly ready: Promise<void>
+  private bank = ''
+  /** For each row and step of cliffs: grains and plants, 0 to 255. */
+  private readonly table = new Uint8Array(2 * ROWS * STEPS)
+  private detail: Uint8Array = new Uint8Array()
+  /** Cells to paint: a ring that begins at `oldest`. */
+  private readonly changed = new Uint16Array(CELLS)
+  private oldest = 0
+  private count = 0
+  private readonly waiting = new Uint8Array(CELLS)
+  /** The swamp cells of the last turn, and of this one. */
+  private swamps = new Uint8Array(CELLS)
+  private marked = new Uint8Array(CELLS)
+  private turn = -1
+  /** The footprints of a cell. */
+  private readonly marks = new Uint8Array(FINE * FINE)
+  private readonly bytes = [
+    new Uint8Array(4 * PARTS * PARTS * MAP),
+    new Uint8Array(4 * PARTS * PARTS * MAP),
+  ] as const
+
+  constructor(stage: Stage, air: Air) {
+    this.stage = stage
+    this.air = air
+    this.colour = new CellTexture(stage.renderer, PARTS, 4, true)
+    this.made = new CellTexture(stage.renderer, PARTS, 4, true)
+    const { relief, details } = this
+    for (const one of [relief, details]) {
+      one.magFilter = LinearFilter
+      one.minFilter = LinearMipmapLinearFilter
+      one.generateMipmaps = true
+      one.anisotropy = 4
+      one.wrapS = one.wrapT = RepeatWrapping
+    }
+    this.ready = pictures().then(
+      bytes => {
+        details.image.data = bytes
+        details.needsUpdate = true
+      },
+      (error: unknown) => stage.game.complain(error, '2D-HD')
+    )
+  }
+
+  dispose(): void {
+    this.colour.dispose()
+    this.made.dispose()
+    this.relief.dispose()
+    this.details.dispose()
+  }
+
+  /** The land has changed here. */
+  readonly add = (cell: number): void => {
+    if (this.waiting[cell]) return
+    this.waiting[cell] = 1
+    this.changed[(this.oldest + this.count++) & (CELLS - 1)] = cell
+  }
+
+  /** Paints what has changed. After the painter of the land. */
+  update(painter: Painter): void {
+    const { colours } = this.stage
+    if (colours.bank !== this.bank) this.load(painter, colours)
+    this.findSwamps()
+    const [colour, made] = this.bytes
+    while (this.count) {
+      const cell = this.take()
+      let run = 1
+      while (this.count && (cell % MAP) + run < MAP && this.changed[this.oldest] === cell + run) {
+        this.take()
+        run++
+      }
+      const width = run * PARTS
+      for (let i = 0; i < run; i++) this.paint(painter, cell + i, i * PARTS, width)
+      const [x, y] = [(cell % MAP) * PARTS, Math.floor(cell / MAP) * PARTS]
+      this.colour.write(x, y, width, PARTS, colour)
+      this.made.write(x, y, width, PARTS, made)
+    }
+  }
+
+  private take(): number {
+    const cell = this.changed[this.oldest]!
+    this.oldest = (this.oldest + 1) & (CELLS - 1)
+    this.count--
+    this.waiting[cell] = 0
+    return cell
+  }
+
+  /** The tables of another landscape. */
+  private load(painter: Painter, colours: Colours): void {
+    this.bank = colours.bank
+    this.table.fill(0)
+    for (let step = 0; step < STEPS; step++) {
+      const calm = painter.calmOf(step, EVEN)
+      for (let row = 0; row < ROWS; row++) {
+        const at = 4 * row
+        if (calm[at + 3]) continue
+        const [grains, plants] = madeOf(calm[at]!, calm[at + 1]!, calm[at + 2]!)
+        this.table[2 * (step * ROWS + row)] = 255 * grains
+        this.table[2 * (step * ROWS + row) + 1] = 255 * plants
+      }
+    }
+    this.detail = colours.file('disp0')
+    paintRelief(this.detail, this.relief.image.data as Uint8Array)
+    this.relief.needsUpdate = true
+    for (let cell = 0; cell < CELLS; cell++) this.add(cell)
+  }
+
+  /** Swamps come and go without a change of the land. */
+  private findSwamps(): void {
+    const { game } = this.stage
+    if (game.state.turn === this.turn) return
+    this.turn = game.state.turn
+    const { marked, swamps } = this
+    marked.fill(0)
+    game.each(({ model, x, y }) => {
+      if (model !== SWAMP) return
+      for (let i = 0; i < 9; i++)
+        marked[placeOf((x >> 9) + (i % 3) - 1, (y >> 9) + Math.floor(i / 3) - 1)] = 1
+    }, EFFECTS)
+    for (let cell = 0; cell < CELLS; cell++) {
+      if (marked[cell] === swamps[cell]) continue
+      // Its border runs through the cells around it
+      for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) this.add(beside(cell, x, y))
+    }
+    this.swamps = marked
+    this.marked = swamps
+  }
+
+  /** A cell into both pictures, from the texel `at` of a row that is `width` wide. */
+  private paint(painter: Painter, cell: number, at: number, width: number): void {
+    const { rows, cliffs, darkness } = painter
+    const { table, detail } = this
+    const [colour, made] = this.bytes
+    const [b, c, d] = [beside(cell, 1, 0), beside(cell, 0, 1), beside(cell, 1, 1)]
+    const high = (corner: number) => rows[corner]! - (cliffs[corner] ? CLIFF_ROW : GROUND_ROW)
+    const [across, down] = [high(b) + high(d), high(cell) + high(c)]
+    const steep = Math.hypot(across - down, high(c) + high(d) - high(cell) - high(b)) / 512
+    const slope = ramp(STEEP[0], STEEP[1], steep)
+    const corners = [high(cell), high(b), high(c), high(d)]
+    const isCoast = !(cliffs[cell]! | cliffs[b]! | cliffs[c]! | cliffs[d]!)
+    const sandy = sandOf(Math.max(...corners) - Math.min(...corners))
+    // The shore is known once there are colours
+    painter.calmOf(0, EVEN)
+    const { shore } = painter
+    const isTrodden = this.stage.footprints.first[cell]! >= 0
+    if (isTrodden) painter.paintMarks(cell, this.marks, 0, painter.side)
+    const isWet = this.swampsNear(cell)
+    const step = FINE / PARTS
+    let most = 0
+    for (let i = 0; i < PARTS * PARTS; i++) {
+      const [x, y] = [i % PARTS, Math.floor(i / PARTS)]
+      const [u, v] = [(x + 0.5) / PARTS, (y + 0.5) / PARTS]
+      // Shares of the four corners
+      const [ka, kb, kc, kd] = [(1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v]
+      const row = rows[cell]! * ka + rows[b]! * kb + rows[c]! * kc + rows[d]! * kd
+      const cliff = cliffs[cell]! * ka + cliffs[b]! * kb + cliffs[c]! * kc + cliffs[d]! * kd
+      const dark = darkness[cell]! * ka + darkness[b]! * kb + darkness[c]! * kc + darkness[d]! * kd
+      const isLava = cliff >= LAVA
+      const calm = painter.calmOf(cliff >> 2, isLava ? EVEN : dark)
+      const strength = Math.min(Math.max(3 * row - 64, 320), 1024)
+      let [red, green, blue, grains, plants] = [0, 0, 0, 0, 0]
+      for (let k = 0; k < 4; k++) {
+        const left = ((cell & 7) * FINE + x * step + 2 * (k & 1) + 1) & 255
+        const top = (((cell >> 7) & 7) * FINE + y * step + 2 * (k >> 1) + 1) & 255
+        const bump = (detail[(top << 8) + left]! << 24) >> 24
+        const rough = Math.min(Math.max(Math.round(row + (strength * bump) / 1024), 0), ROWS - 1)
+        red += calm[4 * rough]!
+        green += calm[4 * rough + 1]!
+        blue += calm[4 * rough + 2]!
+        const from = 2 * ((cliff >> 2) * ROWS + rough)
+        grains += table[from]!
+        plants += table[from + 1]!
+      }
+      const rock = Math.max(ramp(CLIFFS[0], CLIFFS[1], cliff), slope)
+      const bare = isLava ? 0 : 1 - rock
+      const wet = isLava ? 1 : isWet ? this.wetAt(cell, u, v) : 0
+      const trodden = isTrodden ? this.troddenAt(x, y, painter.side) : 0
+      const beach = isCoast ? ramp(sandy + 14, sandy - 14, row - shore.row) : 0
+      const grown = Math.max(plants / 4, 160 * wet) * bare * (1 - trodden) * (1 - beach)
+      const to = 4 * (y * width + at + x)
+      colour[to] = (red / 4) * (1 - beach) + shore.sand[0]! * beach
+      colour[to + 1] = (green / 4) * (1 - beach) + shore.sand[1]! * beach
+      colour[to + 2] = (blue / 4) * (1 - beach) + shore.sand[2]! * beach
+      colour[to + 3] = 255
+      made[to] = Math.max(grains / 4, 255 * beach) * bare * (1 - wet)
+      made[to + 1] = grown
+      made[to + 2] = 255 * rock
+      made[to + 3] = 255 * wet
+      most = Math.max(most, grown)
+    }
+    this.plants[cell] = most
+  }
+
+  /** So much people have trodden down what grows in this part of the cell, 0 to 1. */
+  private troddenAt(x: number, y: number, side: number): number {
+    const { marks } = this
+    const step = side / PARTS
+    let sum = 0
+    for (let i = 0; i < step * step; i++) {
+      sum += marks[(y * step + Math.floor(i / step)) * side + x * step + (i % step)]!
+    }
+    return Math.min((sum / (step * step)) * TREADS, 0.85)
+  }
+
+  private swampsNear(cell: number): boolean {
+    for (let i = 0; i < 9; i++) {
+      if (this.swamps[beside(cell, (i % 3) - 1, Math.floor(i / 3) - 1)]) return true
+    }
+    return false
+  }
+
+  /** Swamps end softly half a cell around their cells. */
+  private wetAt(cell: number, u: number, v: number): number {
+    const [x, y] = [Math.floor(u - 0.5), Math.floor(v - 0.5)]
+    const [right, low] = [u - 0.5 - x, v - 0.5 - y]
+    const has = (more: number, below: number) => this.swamps[beside(cell, x + more, y + below)]!
+    const sum =
+      (has(0, 0) * (1 - right) + has(1, 0) * right) * (1 - low) +
+      (has(0, 1) * (1 - right) + has(1, 1) * right) * low
+    return ramp(0.2, 0.8, sum)
+  }
+
+  /** One of the pictures of details. */
+  private look(picture: number, at: Node<'vec2'>, slope: Slope): Node<'vec4'> {
+    return signed(
+      texture(this.details, at.div(TILE))
+        .depth(int(picture))
+        .grad(slope.across.div(TILE), slope.down.div(TILE))
+    ).toVar()
+  }
+
+  /**
+   * What the ground is at a place of the map, in cells. `own` is its colour, `point` its place from the
+   * camera, `up` its normal, `land` 0 on water, and `strand` says how wet a texel at some height is.
+   */
+  read(
+    cells: Node<'vec2'>,
+    own: Node<'vec3'>,
+    point: Node<'vec3'>,
+    up: Node<'vec3'>,
+    land: Node<'float'>,
+    wetAt: (place: Node<'vec2'>, height: Node<'float'>, uneven: Node<'float'>) => Node<'float'>
+  ): Ground {
+    const slope = new Slope(cells)
+    // Everything is read in the middle of a texel. Only at its border two of them mix, within a pixel
+    const place = crisp(cells.mul(FINE)).div(FINE).toVar()
+    const relief = signed(
+      texture(this.relief, place.div(TILE)).grad(slope.across.div(TILE), slope.down.div(TILE))
+    ).toVar()
+    const made = texture(this.made.texture, place.div(MAP))
+      .grad(slope.across.div(MAP), slope.down.div(MAP))
+      .toVar()
+    const { x: grains, z: rock, w: wet } = made
+    // The height there, along the slope of the land
+    const height = point.y.sub(dot(up.xz.div(up.y), place.sub(cells)).mul(256)).toVar()
+    const strand = wetAt(place, height, relief.z).mul(grains).toVar()
+    /** The slopes of all bumps, and what they do to the colour. */
+    const bump = vec3(0).toVar()
+    const tone = relief.z.mul(0.08).toVar()
+    const pool = float(0).toVar()
+    const plate = float(0).toVar()
+    const cold = smoothstep(-0.02, 0.06, own.b.sub(own.r)).toVar()
+
+    // The wide bumps, weaker on steep land where they are drawn out
+    const strong = grains.mul(-0.3).sub(wet.mul(0.5)).add(0.8).mul(up.y.mul(up.y))
+    const wide = relief.xy.mul(SLOPES).mul(strong)
+    bump.assign(vec3(wide.x, 0, wide.y))
+
+    If(grains.greaterThan(0.02), () => {
+      // Ripples only lie on flat dry sand. Snow has hardly any
+      const flat = up.y.smoothstep(0.93, 0.985).mul(grains).mul(cold.mul(-0.8).add(1))
+      const ripples = this.look(SAND, place, slope)
+      const all = ripples.xy.mul(STEEPEST * 0.55).mul(flat)
+      bump.addAssign(vec3(all.x, 0, all.y))
+      tone.addAssign(ripples.z.mul(flat).mul(0.04).add(ripples.w.mul(grains).mul(0.035)))
+    })
+    const soil = grains.add(rock).oneMinus().clamp(0, 1).toVar()
+    If(soil.greaterThan(0.02), () => {
+      const clods = this.look(SOIL, place, slope)
+      const all = clods.xy
+        .mul(STEEPEST * 0.6)
+        .mul(soil)
+        .mul(wet.mul(0.6).oneMinus())
+      bump.addAssign(vec3(all.x, 0, all.y))
+      tone.addAssign(clods.w.mul(soil).mul(0.16))
+      pool.assign(clods.z.add(relief.z.mul(0.5)).smoothstep(-0.03, 0.03).oneMinus().mul(wet))
+    })
+    const lava = rock.mul(wet).toVar()
+    If(lava.greaterThan(0.02), () => {
+      const crust = this.look(CRUST, place, slope)
+      const all = crust.xy.mul(STEEPEST * 0.5).mul(lava)
+      bump.addAssign(vec3(all.x, 0, all.y))
+      plate.assign(crust.w)
+    })
+    const stone = rock.sub(lava).toVar()
+    If(stone.greaterThan(0.02), () => {
+      // Layers lie level around a mountain, so the picture is seen from the side. Dark rock is calmer
+      const steep = up.y.smoothstep(0.82, 0.95).oneMinus()
+      const plain = own.g.smoothstep(0.02, 0.16).mul(0.7).add(0.3)
+      const strength = stone.mul(steep).mul(plain).toVar()
+      const alongX = up.x.abs().greaterThan(up.z.abs())
+      const side = vec2(select(alongX, place.y, place.x), height.div(-256))
+      const layers = this.look(ROCK, side, slope)
+      const { x: aside, y: below } = layers.xy.mul(STEEPEST * 0.8).mul(strength)
+      bump.addAssign(vec3(select(alongX, 0, aside), below.negate(), select(alongX, aside, 0)))
+      tone.addAssign(layers.w.mul(strength).mul(0.4))
+    })
+
+    // A slope has some of its light painted on it, so there the sun changes less
+    const painted = up.x.add(up.z).div(up.y).abs().min(1).mul(0.6)
+    const side = up.mul(vec3(painted.oneMinus(), 1, painted.oneMinus()))
+    const soft = pool.mul(0.95).max(strand.mul(0.85)).oneMinus()
+    const normal = normalize(side.sub(bump.mul(land).mul(soft))).toVar()
+    const size = slope.across.length().max(slope.down.length()).mul(FINE)
+    const large = size
+      .smoothstep(...TINY)
+      .oneMinus()
+      .toVar()
+    return { normal, made, tone, cold, strand, pool, place, large, plate }
+  }
+
+  /**
+   * Light that comes back from this ground, and how much of it shines. `light` is all that falls on it,
+   * `own` its colour, and `eye` the way from the eye to it.
+   */
+  shown(
+    own: Node<'vec3'>,
+    light: Node<'vec3'>,
+    ground: Ground,
+    eye: Node<'vec3'>,
+    dense: Node<'float'>
+  ): Node<'vec4'> {
+    const { air } = this
+    const { normal, made, tone, cold, strand, pool, plate, place, large } = ground
+    const { x: grains, y: plants, z: rock, w: wet } = made
+    // What of the light is the sun: nothing glitters in the shadow
+    const sky = mix(air.below.y, air.above.y, normal.y.mul(0.5).add(0.5))
+    const sunny = light.y.sub(sky).div(air.light.y).clamp(0, 1).toVar()
+    const toEye = normalize(eye).negate().toVar()
+    const half = normalize(air.toSun.add(toEye)).toVar()
+    // It is darker under grass
+    const deep = tone.add(1).sub(plants.mul(dense).mul(0.2))
+    const seen = own.mul(light).mul(deep).toVar()
+    const facing = dot(normal, half).max(0).toVar()
+    const shine = float(0).toVar()
+
+    // Single texels of sand and snow that send the sun into the eye. In groups, where the ground itself looks
+    // toward the sun, on its dry part and none in the shade
+    const side = half.xz.div(half.y.max(0.1)).sub(normal.xz.div(normal.y)).toVar()
+    const lies = dot(side, side).smoothstep(0.02, 0.16).oneMinus().mul(sunny)
+    const glitters = lies.mul(grains).mul(strand.oneMinus()).mul(large).toVar()
+    If(glitters.greaterThan(0.02), () => {
+      const luck = signed(
+        texture(this.details, place.div(TILE)).depth(int(CHANCE)).level(float(0))
+      ).toVar()
+      const off = side.sub(luck.xy)
+      const flash = dot(off, off)
+        .div(NARROW * NARROW)
+        .oneMinus()
+        .max(0)
+      const bright = flash.mul(luck.z.mul(0.5).add(0.5)).mul(glitters).toVar()
+      seen.addAssign(mix(GOLDEN, vec3(1), cold).mul(air.light).mul(bright))
+      shine.assign(bright.mul(0.03))
+    })
+    If(strand.greaterThan(0.02), () => {
+      // Wet sand is dark and smooth: a wide sheen of the sun, and at a flat angle a hint of the sky
+      const flat = toEye.y.oneMinus().pow(3).mul(0.3)
+      const film = mix(seen.mul(0.58), air.middle, flat).add(
+        air.light.mul(facing.pow(26)).mul(sunny).mul(0.16)
+      )
+      seen.assign(mix(seen, film, strand))
+    })
+    If(rock.greaterThan(0.02), () => {
+      const dull = own.mul(facing.pow(18)).mul(rock.mul(wet.oneMinus())).mul(0.9)
+      seen.addAssign(dull.mul(air.light).mul(sunny))
+    })
+    If(wet.greaterThan(0.02), () => {
+      // Swamp: mud that gleams, and still water between it
+      const mirror = toEye.y.oneMinus().pow(3).mul(0.4).add(0.06).mul(pool)
+      const gleam = mix(facing.pow(40).mul(0.12), facing.pow(400).mul(2), pool).mul(sunny)
+      const mud = mix(seen.mul(0.62), seen.mul(0.3), pool)
+      const swamp = mix(mud, air.middle.add(own).mul(0.6), mirror).add(air.light.mul(gleam))
+      // Lava: a crust that is dark and rough, more of it where it is cooler, and light from the cracks
+      const heat = own.r.mul(0.6).add(own.g.mul(0.7)).toVar()
+      const from = mix(-0.5, 1, heat.smoothstep(0.02, 0.7))
+      const covered = smoothstep(from, from.add(0.35), plate).mul(0.88).toVar()
+      const glows = vec3(0.85, 0.13, 0.01)
+        .mul(plate.smoothstep(-1, -0.5).oneMinus())
+        .mul(heat.smoothstep(0.015, 0.1))
+      const molten = max(own.mul(LAVA_LIGHT), glows).toVar()
+      const crust = own.mul(0.16).add(0.012).mul(light)
+      const lava = mix(molten, crust, covered)
+      seen.assign(mix(seen, mix(swamp, lava, rock), wet))
+      const hot = heat.mul(covered.oneMinus()).mul(rock).mul(wet)
+      shine.addAssign(hot.mul(LAVA_GLOW))
+    })
+    return vec4(seen, shine)
+  }
+}
+
+/** A read of bytes around 128, as -1 to 1. */
+const signed = (read: Node<'vec4'>): Node<'vec4'> => read.mul(255).sub(128).div(127)
+
+/** The pictures of `details.ts`, painted once for all missions. */
+let details: Promise<Uint8Array<ArrayBuffer>> | undefined
+function pictures(): Promise<Uint8Array<ArrayBuffer>> {
+  details ??= new Promise((resolve, reject) => {
+    const worker = new Worker(new URL('./details-worker.ts', import.meta.url), { type: 'module' })
+    worker.addEventListener('message', ({ data }: MessageEvent<Uint8Array<ArrayBuffer>>) => {
+      resolve(data)
+      worker.terminate()
+    })
+    worker.addEventListener('error', ({ message }) => reject(new Error(message)))
+  })
+  return details
+}
+
+/**
+ * The relief of a landscape from its detail (`disp0`), as bytes around 128: the slope to the right and
+ * down, and the height compared with its surroundings.
+ */
+export function paintRelief(detail: Uint8Array, out: Uint8Array): void {
+  const at = (x: number, y: number) =>
+    (detail[((y & (RELIEF - 1)) << 8) + (x & (RELIEF - 1))]! << 24) >> 24
+  const slopes = new Float32Array(2 * RELIEF * RELIEF)
+  let sum = 0
+  for (let i = 0; i < RELIEF * RELIEF; i++) {
+    const [x, y] = [i & (RELIEF - 1), i >> 8]
+    // The fine change from texel to texel, and the wide one
+    const right = (at(x + 1, y) - at(x - 1, y)) / 4 + (at(x + 4, y) - at(x - 4, y)) / 8
+    const below = (at(x, y + 1) - at(x, y - 1)) / 4 + (at(x, y + 4) - at(x, y - 4)) / 8
+    slopes[2 * i] = right
+    slopes[2 * i + 1] = below
+    sum += right * right + below * below
+    let around = 0
+    for (const far of [-6, 6]) around += at(x + far, y) + at(x, y + far)
+    out[4 * i + 2] = byteOf((at(x, y) - around / 4) / 128)
+  }
+  const usual = Math.sqrt(sum / (2 * RELIEF * RELIEF)) || 1
+  for (let i = 0; i < RELIEF * RELIEF; i++) {
+    out[4 * i] = byteOf((slopes[2 * i]! / usual) * (UNEVEN / SLOPES))
+    out[4 * i + 1] = byteOf((slopes[2 * i + 1]! / usual) * (UNEVEN / SLOPES))
+  }
+}
+
+const placeOf = (column: number, row: number) => (row & (MAP - 1)) * MAP + (column & (MAP - 1))
+const beside = (cell: number, x: number, y: number) =>
+  placeOf((cell & (MAP - 1)) + x, (cell >> 7) + y)

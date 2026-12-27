@@ -160,7 +160,7 @@ export class Banks {
    */
   readonly colours = new DataTexture(new Uint8Array(256 * 2 * 4), 256, 2)
   /** Colour and opacity of the model tiles, one behind the other. */
-  private readonly texels = new Uint8Array(TILES * TILE * TILE * 4)
+  readonly texels = new Uint8Array(TILES * TILE * TILE * 4)
   /** The same for the card, as the player wants them. `scale` 1 is the original's size. */
   tiles = { texture: tileTexture(this.texels), scale: 1, pixels: false }
   /** Which tile is shown for a tile now: flames move. */

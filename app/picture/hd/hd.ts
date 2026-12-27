@@ -14,10 +14,8 @@ import {
   If,
   max,
   mix,
-  normalize,
   select,
   uniform,
-  vec2,
   vec3,
   vec4,
 } from 'three/tsl'
@@ -37,23 +35,70 @@ import type { HdLevel, Looks, Moment } from '../../parts.ts'
 import { AS_IT_IS, DARK, SHINES, SIDE, STANDS } from '../sorted.ts'
 import type { Stage } from '../stage.ts'
 import { EYE } from '../view.ts'
+import { Depth, type Skin } from './depth.ts'
 import { Film } from './film.ts'
+import { Grass } from './grass.ts'
+import { type Ground, Materials } from './ground.ts'
+import { Clouds } from './clouds.ts'
+import { Flock } from './flock.ts'
 import { Heaven } from './heaven.ts'
 import { Lamps } from './lamps.ts'
 import { both, lightFormat, toLight } from './light.ts'
+import { huesOf } from './hues.ts'
+import { Mirror } from './mirror.ts'
 import { Air, PLAIN } from './moods.ts'
+import { Rays, RAYS } from './rays.ts'
 import { Region } from './region.ts'
+import { Sight } from './sight.ts'
 import { SunShadow } from './sun.ts'
+import { Wakes } from './wakes.ts'
+import { Water } from './water.ts'
 
 /** What each level leaves out. */
 const LEVELS = {
   /**
-   * Side of the map of shadows, soft edges of them, whether it rests every second picture, lamps, how
-   * many sizes the glow has, and if there is soft distance.
+   * The shadows, see `Shadows`, relief on the tiles of models, lamps, how many sizes the glow has, if there
+   * is soft distance, groups of tufts in a cell full of grass, cracks with depth, and steps of the rays.
    */
-  high: { shadow: 2048, soft: true, rests: false, lamps: 48, glow: 4, blur: true },
-  medium: { shadow: 2048, soft: false, rests: true, lamps: 32, glow: 3, blur: true },
-  low: { shadow: 1024, soft: false, rests: true, lamps: 16, glow: 2, blur: false },
+  high: {
+    shadow: 1536,
+    soft: 768,
+    sharp: 3,
+    rests: false,
+    relief: true,
+    lamps: 48,
+    glow: 4,
+    blur: true,
+    grass: 9,
+    deep: true,
+    rays: 7,
+  },
+  medium: {
+    shadow: 1024,
+    soft: 512,
+    sharp: 1,
+    rests: true,
+    relief: false,
+    lamps: 32,
+    glow: 3,
+    blur: true,
+    grass: 4,
+    deep: false,
+    rays: 5,
+  },
+  low: {
+    shadow: 512,
+    soft: 256,
+    sharp: 0,
+    rests: true,
+    relief: false,
+    lamps: 16,
+    glow: 2,
+    blur: false,
+    grass: 0,
+    deep: false,
+    rays: 0,
+  },
 } satisfies Record<HdLevel, object>
 /** Radius of soft distance as a part of the height: in the normal view, and close up. */
 const [FAR, CLOSE] = [0.003, 0.011]
@@ -63,11 +108,31 @@ const SHARP = 0.86
 const HAZE = [6, 13.5] as const
 /** No building or tree fades more than this in the haze. */
 const SOLID = 0.6
-/** Squares of a spark on the water along each side of a cell, and how much wider than high it is. */
-const [SPARKS, FLAT] = [30, 5]
+/**
+ * Light on models: so far the sun reaches around them, how strong it is on them, and so much of the light
+ * from all sides they get.
+ */
+const [AROUND, GAIN, ALL] = [0.15, 1.5, 0.8]
+/** How much the relief changes the sun on it, and in the shade the light from above. */
+const [ROUGH, UPWARD] = [0.8, 0.45]
+/**
+ * Where a side of a model turns away from the sun the smooth light alone makes its shade, or the map of
+ * shadows would show the few faces that it has: from this cosine on the map counts, and fully from the
+ * second. It always counts below things that are higher than this, up to the second height.
+ */
+const [TURNED, STRAIGHT, OWN, OTHER] = [0.12, 0.5, 60, 160]
+/** How steep the relief of the tiles is: in the normal view, and close up. */
+const RELIEF = [6, 4] as const
+/** The sky is so much darker where parts of a model meet, and in the cracks of its relief. */
+const [HIDDEN, CRACKS] = [0.65, 0.6]
+/** Leaves: so much of the light on them does not ask for their side, and so bright this is. */
+const [THIN, THROUGH] = [0.5, 0.7]
 
 /** What the light has to know of an entry of the sorted list. */
 interface Entry {
+  /** A face of a model: its normal, rounded, and how open it lies there. All 0 if it has none. */
+  turned: Node<'vec4'>
+  skin: () => Skin
   /** Its flat place. */
   point: Node<'vec3'>
   /** `Hd.standing` for people and effects. */
@@ -85,16 +150,28 @@ export class Hd {
   readonly level: HdLevel
   readonly lamps: Lamps
   readonly shadow: SunShadow
+  readonly water: Water
+  /** Foam behind boats. Not in Low. */
+  readonly wakes: Wakes | undefined
+  readonly depth: Depth
   private readonly stage: Stage
   private readonly air = new Air()
   private readonly region = new Region()
+  private readonly clouds: Clouds
+  private readonly sight: Sight
   private readonly heaven: Heaven
+  /** What the ground is made of, and what grows on it. */
+  readonly materials: Materials
+  private readonly grass: Grass | undefined
   private film: Film | undefined
+  private flock: Flock | undefined
+  private rays: Rays | undefined
+  private mirror: Mirror | undefined
   /** No shader uses it. */
   private readonly camera = new OrthographicCamera()
   private readonly horizon = uniform(1)
   /** From the eye to the point that the camera looks at. */
-  private readonly eye = uniform(new Vector3())
+  readonly eye = uniform(new Vector3())
   /** How much the sun meets what faces the camera, and where it is on the screen: right and up. */
   private readonly front = uniform(0)
   private readonly side = uniform(new Vector2())
@@ -107,23 +184,29 @@ export class Hd {
     this.stage = stage
     this.level = level
     this.camera.matrixWorldAutoUpdate = false
+    this.depth = new Depth(own.relief)
     this.shadow = new SunShadow(renderer, this.air, own)
-    this.heaven = new Heaven(renderer, this.air, view, colour =>
-      both(vec4(colour, 1), vec4(this.skyAt, 0, 0, 1))
+    this.water = new Water(this.air, level, this.eye, this.horizon.mul(EYE))
+    this.clouds = new Clouds(this.air)
+    this.sight = new Sight(this.air, view, this.clouds)
+    this.heaven = new Heaven(renderer, this.air, view, this.sight, level, colour =>
+      // As sharp as what the camera looks at, and see `isSky`
+      both(vec4(colour, 1), vec4(1, -1, 0, 1))
     )
-    this.lamps = new Lamps(renderer, own.lamps, this.heaven.sunlit)
+    if (level !== 'low') this.wakes = new Wakes(stage, this.water, this.air)
+    this.lamps = new Lamps(renderer, own.lamps, this.clouds.sunlit)
+    this.materials = new Materials(stage, this.air)
+    if (own.grass) this.grass = new Grass(stage, this, this.air, this.materials, own.grass)
     this.normal = game.view('view_settings', game.rules.address('vconfig_dat_mem'))
     this.air.show(PLAIN)
-    this.mission()
   }
 
-  /** Another mission begins. */
-  mission(): void {
-    this.heaven.mission(this.stage.game.globals.level_number + 1)
+  /** Another mission begins, or this look is new in one. The landscape is known. */
+  async mission(): Promise<void> {
+    const { game, files, colours } = this.stage
+    this.clouds.mission(game.globals.level_number + 1)
+    this.heaven.dye(await huesOf(files, colours))
   }
-
-  /** The sky counts as just behind the sharp land, so that its texels stay hard in the normal view. */
-  private readonly skyAt = uniform(1)
 
   /** The mesh of the sky, for the scene of the world. */
   get sky(): Mesh {
@@ -132,9 +215,17 @@ export class Hd {
 
   dispose(): void {
     this.shadow.dispose()
+    this.depth.dispose()
     this.lamps.dispose()
     this.heaven.dispose()
+    this.water.dispose()
+    this.wakes?.dispose()
+    this.materials.dispose()
+    this.grass?.dispose()
+    this.clouds.dispose()
+    this.flock?.dispose()
     this.film?.dispose()
+    this.rays?.dispose()
   }
 
   /** The light of the world, and beside it the distance and what shines. */
@@ -152,7 +243,21 @@ export class Hd {
     Object.assign(world.textures[0]!, lightFormat(this.stage.renderer))
     world.textures[1]!.format = RGFormat
     this.film?.dispose()
-    this.film = new Film(this.stage.renderer, this.air, world, LEVELS[this.level])
+    this.flock?.dispose()
+    this.rays?.dispose()
+    const { renderer, view } = this.stage
+    const { air, shadow, lamps, sight, heaven } = this
+    const distances = world.textures[1]!
+    this.flock = new Flock(renderer, view, sight, heaven, this.level)
+    const own = LEVELS[this.level]
+    this.rays =
+      own.rays && RAYS
+        ? new Rays(renderer, air, view, shadow, lamps, distances, own.rays)
+        : undefined
+    this.mirror = new Mirror(view, world, this.level, this.water.waves, slope =>
+      heaven.colour(slope, true)
+    )
+    this.film = new Film(renderer, air, world, own, this.mirror, this.flock, this.rays)
     return world
   }
 
@@ -163,50 +268,61 @@ export class Hd {
 
   setSize(width: number, height: number): void {
     this.film?.setSize(width, height)
+    this.flock?.setSize(width, height)
+    this.rays?.setSize(width, height)
   }
 
   /** A new picture begins, after `View.look` and before the layers. */
-  look({ camera, dt }: Moment, { hdBlur, hdGlow }: Looks): void {
-    const { stage, air, region, shadow, lamps, heaven, film } = this
+  look(moment: Moment, { hdBlur, hdGlow }: Looks): void {
+    const { camera, screen, dt, turnPart } = moment
+    const { stage, air, region, shadow, lamps, heaven, film, depth } = this
     const { view, game } = stage
     region.look(view)
+    const turns = stage.things.shownTurn + turnPart
+    this.mirror?.look(screen.panel / screen.width, screen.width * screen.scale, turns)
     const { x, y } = view.camera.value
     shadow.look(region, x / 2, y / 2, view.right.value)
     lamps.look(region, x / 2, y / 2)
     const { frame_counter: tick } = game.globals
     lamps.begin(x, y, tick)
-    this.beat.value = tick / 6
-    heaven.look(camera, region, dt)
+    // How close the camera is: 0 in the normal view, 1 twice as close
+    const close = Math.min(Math.max(camera.scale / this.normal.scale - 1, 0), 1)
+    this.water.look(turns)
+    this.clouds.look(view.camera.value, dt)
+    this.flock?.look()
+    heaven.look(camera, region, view, (view.zoom.value.y * screen.height * screen.scale) / 5)
+    this.rays?.look(region, view)
     const { value: sun } = air.toSun
     const [right, up, ahead] = [view.right.value, view.up.value, view.ahead.value]
     const flat = Math.hypot(ahead.x, ahead.z) || 1
     this.eye.value.copy(ahead).multiplyScalar(EYE)
     this.front.value = -(sun.x * ahead.x + sun.z * ahead.z) / flat
-    this.across.value.set(right.x, right.z)
     this.side.value.set(sun.dot(right), Math.max(sun.dot(up), 0.3)).normalize()
+
+    this.grass?.look(moment, camera.scale / this.normal.scale)
 
     const horizon = region.horizon / EYE
     this.horizon.value = horizon
     if (!film) return
-    // How close the camera is: 0 in the normal view, 1 twice as close
-    const close = Math.min(Math.max(camera.scale / this.normal.scale - 1, 0), 1)
     const from = (1 + (horizon - 1) * SHARP) * (1 - close) + 1.14 * close
     film.sharp.value.set(0.64 * close, 0.86 * close, from, horizon + 0.03)
     // Nothing above this row of the picture is so far away
     film.top = close ? 1 : region.rowOf(view, from * EYE)
     film.soft.value = (FAR + (CLOSE - FAR) * close) * hdBlur
     film.glow.value = 0.75 * hdGlow
-    this.skyAt.value = close > 0 ? horizon * (0.9 + 0.4 * close) : 0.5
-    heaven.soft.value = close
+    depth.steep.value = RELIEF[0] + (RELIEF[1] - RELIEF[0]) * close
     const last = Math.max(HAZE[1], ((horizon - 1) * EYE) / 256)
     this.haze.value.set((HAZE[0] * last) / HAZE[1], last)
   }
 
   /** Builds the shaders of all but the world, which the scene of the world does. */
   async prepare(): Promise<void> {
+    await this.materials.ready
     await this.shadow.prepare(this.camera)
     await this.lamps.prepare(this.camera)
     await this.heaven.prepare(this.camera)
+    await this.flock?.prepare(this.camera)
+    await this.rays?.prepare(this.camera)
     await this.film?.prepare(this.camera)
   }
 
@@ -219,6 +335,9 @@ export class Hd {
 
   /** What is worked out from the world. */
   after(): void {
+    // While the camera stands, sky and clouds take turns
+    if (!this.heaven.rests) this.flock?.draw(this.camera)
+    this.rays?.draw(this.camera)
     this.film!.draw(this.camera)
   }
 
@@ -239,8 +358,72 @@ export class Hd {
     const near = lamps.light(point, normal).toVar()
     const facing = dot(normal, air.toSun).max(0).toVar()
     const sun = facing.mul(shadow.light(point, normal)).mul(near.a)
-    return air.light.mul(sun).add(this.open(normal)).add(this.tamed(near.rgb))
+    // Under a cloud the sky gives less light as well
+    const open = this.open(normal).mul(near.a.mul(0.4).add(0.6))
+    return air.light.mul(sun).add(open).add(this.tamed(near.rgb))
   })
+
+  /** What the ground is at a flat place. `land` is 0 on water. */
+  onLand(
+    own: Node<'vec3'>,
+    cells: Node<'vec2'>,
+    point: Node<'vec3'>,
+    up: Node<'vec3'>,
+    land: Node<'float'>
+  ): Ground {
+    return this.materials.read(cells, own, point, up, land, (place, _height, uneven) =>
+      this.water.wetness(place, uneven)
+    )
+  }
+
+  /** The light that comes back from it, and how much of it shines. */
+  fromLand(
+    own: Node<'vec3'>,
+    light: Node<'vec3'>,
+    ground: Ground,
+    point: Node<'vec3'>,
+    distance: Node<'float'>
+  ): Node<'vec4'> {
+    const dense = this.grass?.density(distance) ?? float(0)
+    return this.materials.shown(own, light, ground, point.add(this.eye), dense)
+  }
+
+  /**
+   * All light on a model. `normal` is rounded toward its neighbours, `skin` and `relief` are what is painted
+   * on it, and `free` is how much of the sky it sees past the other parts of its model.
+   */
+  readonly onModel = (
+    point: Node<'vec3'>,
+    normal: Node<'vec3'>,
+    free: Node<'float'>,
+    skin: Skin
+  ): Node<'vec3'> => {
+    const { air, shadow, lamps } = this
+    const relief = skin.relief().toVar()
+    const bent = skin.bent(normal, relief).toVar()
+    const near = lamps.light(point, bent).toVar()
+    const toSun = dot(normal, air.toSun).toVar()
+    const cast = shadow.softLight(point, normal).toVar()
+    const counts = max(toSun.smoothstep(TURNED, STRAIGHT), cast.y.smoothstep(OWN, OTHER))
+    // Leaves are thin: light from behind comes through
+    const thin = relief.w.mul(THIN).toVar()
+    const reached = mix(1, cast.x, counts).max(thin).mul(near.a)
+    // It fades without a step where the shade begins
+    const facing = toSun
+      .add(AROUND)
+      .max(0)
+      .div(1 + AROUND)
+      .pow(1.5)
+    // The relief makes a side lighter and darker in places, but not as a whole: the form comes first
+    const tilt = bent.sub(normal.mul(dot(bent, normal))).toVar()
+    const rough = dot(tilt, air.toSun).mul(ROUGH).add(1).clamp(0.3, 1.7)
+    const open = mix(1 - HIDDEN, 1, free)
+      .mul(mix(1 - CRACKS, 1, relief.z))
+      .mul(tilt.y.mul(UPWARD).add(1).max(0.3))
+      .mul(ALL)
+    const sun = mix(facing, THROUGH, thin).mul(reached).mul(rough).mul(GAIN)
+    return air.light.mul(sun).add(this.open(normal).mul(open)).add(this.tamed(near.rgb))
+  }
 
   /**
    * For people and effects: light of the lamps where they stand, and how much sun there is. For the
@@ -277,82 +460,38 @@ export class Hd {
     return both(hazed, vec4(distance, shine, 0, 1))
   }
 
-  /**
-   * Water in this light: the sky in it, more so far away, and sparks of the sun. `colour` is that of the
-   * ground, `cells` a place on the map in cells, and `wide` is 1 on the open sea, 0 at the shore.
-   */
-  readonly water = Fn(
-    ([colour, light, point, normal, cells, wide]: [
-      Node<'vec3'>,
-      Node<'vec3'>,
-      Node<'vec3'>,
-      Node<'vec3'>,
-      Node<'vec2'>,
-      Node<'float'>,
-    ]) => {
-      const { air, eye, horizon } = this
-      const seen = point.add(eye).toVar()
-      const far = seen.length().div(horizon.mul(EYE)).toVar()
-      const slope = normal.x.add(normal.z).mul(3).add(0.4).clamp(0, 1)
-      const sky = mix(air.high, air.middle, slope)
-      // Pools and the shore stay dark
-      const share = mix(0.1, far.mul(far).mul(0.6).clamp(0.25, 0.6), wide)
-      // The way of light on the water, from the eye toward the sun
-      const flat = normalize(vec3(air.toSun.x, 0, air.toSun.z))
-      const toward = dot(normalize(vec3(seen.x, 0, seen.z)), flat)
-        .max(0)
-        .toVar()
-      const path = toward.pow(220).mul(far).mul(far).mul(wide).toVar()
-      const sparks = path.mul(0.12).add(this.sparks(cells, path)).mul(air.light)
-      return mix(colour.mul(light).mul(0.75), sky, share).add(sparks)
-    }
-  )
-
-  /** Short flat dashes that lie across the view. */
-  private sparks(cells: Node<'vec2'>, path: Node<'float'>): Node<'float'> {
-    const { across } = this
-    const right = dot(cells, across).mul(SPARKS / FLAT)
-    const away = cells.x.mul(across.y).sub(cells.y.mul(across.x)).mul(SPARKS)
-    const at = vec2(right, away).floor().toVar()
-    const change = this.beat.add(at.x.mul(0.37)).add(at.y.mul(0.73)).floor()
-    const seed = at.x
-      .mul(12.9898)
-      .add(at.y.mul(78.233))
-      .add(change.mul(3.7))
-      .sin()
-      .mul(43758.5453)
-      .fract()
-    // The more there are, the more of them are weak
-    const share = path.mul(0.34).add(0.0001)
-    return seed.sub(share.oneMinus()).div(share).max(0).mul(path.mul(1.1).add(0.1))
-  }
-  /** Sparks change with it. */
-  private readonly beat = uniform(0)
-  /** To the right on the map. */
-  private readonly across = uniform(new Vector2())
-
   /** People, effects and all else in the sorted list. `seen` is its colour multiplied by its opacity. */
   readonly sorted = (seen: Node<'vec4'>, kind: Node<'float'>, entry: Entry): Node<'vec4'> => {
     const { air, front } = this
-    const { point, stood, high, distance, rim, isSmoke } = entry
+    const { point, stood, high, distance, rim, isSmoke, turned, skin } = entry
     const strength = kind.sub(SHINES)
-    // Faces of models are flat, so their places say which way they look
-    const across = vec3(dFdx(point)).toVar()
-    const down = vec3(dFdy(point)).toVar()
+    const blinds = strength.smoothstep(2.4, 4)
     const all = Fn(() => {
+      // Faces of models are flat, so their places say which way they look
+      const across = vec3(dFdx(point)).toVar()
+      const down = vec3(dFdy(point)).toVar()
+      const face = skin()
       const plain = seen.toVar()
       const colour = toLight(plain.rgb.div(plain.a.max(0.001))).toVar()
       const shown = colour.toVar()
       If(kind.greaterThanEqual(SHINES), () => {
-        // Stronger colours, or all fire would be white
-        shown.assign(colour.mul(mix(colour, vec3(1), 0.3)).mul(strength))
+        // Fire keeps its own colours, only the glow around it is strong. A bolt is brighter than all else
+        const strong = colour.mul(mix(colour, vec3(1), 0.3)).mul(strength)
+        shown.assign(mix(colour, strong, blinds))
       })
         .ElseIf(kind.equal(DARK), () => void shown.assign(vec3(0)))
         .ElseIf(kind.equal(SIDE), () => {
           const flat = cross(across, down).toVar()
           const side = flat.div(flat.length().max(0.000001)).toVar()
-          const away = dot(side, point.add(this.eye)).greaterThan(0)
-          shown.assign(colour.mul(this.light(point, side.mul(select(away, -1, 1)))))
+          side.mulAssign(select(dot(side, point.add(this.eye)).greaterThan(0), -1, 1))
+          const free = float(1).toVar()
+          If(dot(turned.xyz, turned.xyz).greaterThan(0.2), () => {
+            // The back of a leaf or a fence is seen as well
+            const own = turned.xyz.normalize().toVar()
+            side.assign(own.mul(select(dot(own, side).lessThan(0), -1, 1)))
+            free.assign(turned.w)
+          })
+          shown.assign(colour.mul(this.onModel(point, side, free, face)))
         })
         .ElseIf(kind.greaterThan(AS_IT_IS), () => {
           const sun = air.light.mul(stood.a).toVar()

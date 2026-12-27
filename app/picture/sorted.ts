@@ -67,6 +67,12 @@ const SPOT = TILE_KIND + TILES + 3
  * how strong.
  */
 export const [AS_IT_IS, STANDS, LIES, SIDE, DARK, SHINES] = [0, 1, 2, 3, 4, 5]
+/**
+ * For `light`: the face of a model with this number, which is turned by `angle` of 2048. The light finds
+ * its normals by the number. Both in one: a number below 0 is such a face.
+ */
+export const faceOf = (triangle: number, angle: number): number =>
+  -1 - triangle - ((angle >> 3) & 255) / 256
 /** People throw their shadow from so far below their feet, or it would begin beside them. */
 const SUNK = 9
 /** Numbers for that per entry: place on the map or depths of three corners, and one of these. */
@@ -512,6 +518,7 @@ function createCaster(banks: Banks, half: Node<'vec2'>, { hd, view }: Lit): Node
   const material = new NodeMaterial()
   const uv = varying(vec2(0))
   const file = varying(float(0))
+  const high = varying(vec4(0))
   material.vertexNode = Fn(() => {
     const places = attribute<'vec4'>('places', 'vec4')
     const middle = attribute<'vec4'>('middle', 'vec4')
@@ -531,6 +538,7 @@ function createCaster(banks: Banks, half: Node<'vec2'>, { hd, view }: Lit): Node
       .add(vec2(bent.x, bent.y.negate()).mul(size))
     const way = place.sub(stands).div(size)
     const point = foot.add(hd.shadow.card.mul(way.x)).sub(vec3(0, way.y.add(SUNK), 0))
+    high.assign(hd.shadow.height(point))
     return select(spot.w.equal(STANDS), hd.shadow.clip(point), vec4(0, 0, 2, 1))
   })()
   material.fragmentNode = Fn(() => {
@@ -538,7 +546,7 @@ function createCaster(banks: Banks, half: Node<'vec2'>, { hd, view }: Lit): Node
       .depth(int(file))
       .y.lessThan(0.5)
       .discard()
-    return vec4(1)
+    return high
   })()
   material.side = DoubleSide
   return material
@@ -557,6 +565,8 @@ function createMaterial(
   const [point, falls] = world ? [varying(vec3(0)), varying(vec2(0))] : []
   /** Light at the foot of what is no face of a model, and how many texels this is above the foot. */
   const [stood, above] = world ? [varying(vec4(0)), varying(float(0))] : []
+  /** The normal of a face of a model, and how open it lies there. */
+  const face = world && varying(vec4(0))
   /** The texels of the picture, from the left top to the right bottom. */
   const bounds = margin && varying(vec4(0))
   const material = new NodeMaterial()
@@ -601,7 +611,7 @@ function createMaterial(
     }
     uv.assign(read)
     const [x, y] = [place.x.div(half.x).sub(1), float(1).sub(place.y.div(half.y))]
-    if (world && point && falls && stood && above) {
+    if (world && point && falls && stood && above && face) {
       const spot = attribute<'vec4'>('spot', 'vec4')
       const own = select(corner.equal(0), spot.x, select(corner.equal(1), spot.y, spot.z))
       const foot = world.view.worldPoint(spot.xy, spot.z).toVar()
@@ -609,8 +619,11 @@ function createMaterial(
       point.assign(select(isTile, world.view.unbend(vec2(x, y), depth), foot))
       // What is no part of the world stays sharp, as if it were in the middle
       const far = select(spot.w.equal(AS_IT_IS), 1, depth.div(EYE).add(1))
-      falls.assign(vec2(far, spot.w))
+      const isFace = spot.w.lessThan(0)
+      falls.assign(vec2(far, select(isFace, SIDE, spot.w)))
       const { hd, view } = world
+      face.assign(vec4(0))
+      If(isFace, () => void face.assign(hd.depth.face(spot.w, corner)))
       const needs = spot.w.equal(STANDS).or(spot.w.equal(LIES))
       stood.assign(vec4(0))
       If(needs, () => void stood.assign(hd.standing(foot)))
@@ -753,7 +766,7 @@ function createMaterial(
       empty(select(x.lessThan(0), -1, 1), float(0)).mul(0.6)
     )
   }
-  if (world && point && falls && stood && above) {
+  if (world && point && falls && stood && above && face) {
     const kind = floor(falls.y.mul(100).add(0.5)).div(100)
     const shown = Fn(() => {
       const plain = seen().toVar()
@@ -768,6 +781,8 @@ function createMaterial(
       high: above,
       distance: falls.x,
       rim,
+      turned: face,
+      skin: () => world.hd.depth.skin(point, uv, look.w.sub(TILE_KIND)),
       // Pictures with opacity that do not shine are smoke
       isSmoke: kind.equal(LIES).and(look.w.lessThan(TILE_KIND)).and(look.w.mod(2).greaterThan(0.5)),
     })

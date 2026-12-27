@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { type WebGPURenderer } from 'three/webgpu'
+import { Vector2, type WebGPURenderer } from 'three/webgpu'
 import type { Moment } from '../../parts.ts'
+import type { Game } from '../../../game/game.ts'
 import { Painter } from '../bake.ts'
 import type { Colours } from '../colours.ts'
+import type { Ground } from '../ground.ts'
 import { EYE, View } from '../view.ts'
-import { HEAPS, paintHeaps, paintHigh } from './clouds.ts'
+import { Clouds, FOOT, paintHeaps, SPAN } from './clouds.ts'
 import { LAMP, shineOf } from './effects.ts'
+import { CHANCE, paintDetails, PICTURES, SIDE } from './details.ts'
+import { madeOf, paintRelief } from './ground.ts'
+import { eyeOf } from './flock.ts'
 import { Lamps } from './lamps.ts'
 import { Air, PLAIN } from './moods.ts'
 import { Region } from './region.ts'
@@ -165,13 +170,82 @@ test('the ground of 2D-HD is calm, and says what is water, land and lava', () =>
   assert.equal(painted(400, 128)[3], 128)
 })
 
-test('clouds are the same each time, and half the sky is half of it', () => {
-  const heaps = paintHeaps(7)
-  assert.deepEqual(heaps, paintHeaps(7))
-  assert.equal(heaps.length, HEAPS.width * (HEAPS.near + HEAPS.far) * 4)
-  const high = paintHigh()
-  const covered = high.filter(value => value >= 128).length / high.length
-  assert.ok(Math.abs(covered - 0.5) < 0.01)
+test('slopes keep their painted light in 2D-HD, and shadows of buildings do not count', () => {
+  const bytes = new Uint8Array(16 * 128 * 128)
+  const data = new DataView(bytes.buffer)
+  const game = { rules: { bytes, data }, state: { cells: 0 }, globals: { level_flags_2: 0 } }
+  const painter = new Painter()
+  painter.isFlat = true
+  const darknessOf = (corner: number) => {
+    painter.look(game as unknown as Game, { fog: false } as Ground, 32)
+    return painter.darkness[corner]!
+  }
+  bytes[16 * 300 + 13] = 220
+  assert.equal(darknessOf(300), 128)
+  // The ground rises to the right of one corner, and falls to the right of the next
+  data.setInt16(16 * 301 + 4, 200, true)
+  assert.ok(darknessOf(300) > 200)
+  assert.ok(painter.darkness[301]! < 60)
+})
+
+test('sand has grains, green ground has grass, and grey or violet ground neither', () => {
+  const [sand, grass] = [madeOf(205, 185, 150), madeOf(75, 95, 25)]
+  assert.ok(sand[0] > 0.8 && sand[1] < 0.1, String(sand))
+  assert.ok(grass[0] < 0.1 && grass[1] > 0.8, String(grass))
+  for (const other of [madeOf(70, 68, 66), madeOf(60, 48, 110)]) {
+    assert.ok(Math.max(...other) < 0.1, String(other))
+  }
+})
+
+test('the relief of the ground is flat on average, or far land would lean', () => {
+  const detail = Uint8Array.from({ length: 65536 }, (_, i) => (i * i * 7 + (i >> 8) * 31) & 255)
+  const relief = new Uint8Array(4 * 65536)
+  paintRelief(detail, relief)
+  for (const part of [0, 1, 3]) {
+    let sum = 0
+    for (let i = part; i < relief.length; i += 4) sum += relief[i]!
+    assert.ok(Math.abs(sum / 65536 - 128) < 1, `${part}: ${sum / 65536}`)
+  }
+})
+
+test('the pictures of the ground are flat on average, and fit to themselves at their edges', () => {
+  const bytes = paintDetails()
+  assert.equal(bytes.length, 4 * SIDE * SIDE * PICTURES)
+  for (let picture = 0; picture < CHANCE; picture++) {
+    const at = (x: number, y: number, part: number) =>
+      bytes[4 * (SIDE * (SIDE * picture + y) + x) + part]!
+    const slope = [0, 0]
+    /** How much the height changes between two columns, and between the last and the first. */
+    let [inside, across] = [0, 0]
+    for (let y = 0; y < SIDE; y++) {
+      for (let x = 0; x < SIDE; x++) for (const part of [0, 1]) slope[part]! += at(x, y, part) - 128
+      inside += Math.abs(at(100, y, 2) - at(101, y, 2))
+      across += Math.abs(at(SIDE - 1, y, 2) - at(0, y, 2))
+    }
+    for (const sum of slope)
+      assert.ok(Math.abs(sum / SIDE ** 2) < 1.5, `${picture}: ${sum / SIDE ** 2}`)
+    assert.ok(across < 3 * inside + SIDE, `${picture}: ${across}, ${inside}`)
+  }
+})
+
+test('the clouds go on where the map comes around, and are over the camera in every view', () => {
+  const clouds = new Clouds(new Air())
+  const camera = new Vector2(65500, 100)
+  clouds.look(camera, 0)
+  const before = clouds.at.value.clone()
+  clouds.look(camera.set(20, 65480), 0)
+  const { x, z } = clouds.at.value.sub(before)
+  assert.deepEqual([(x + SPAN) % SPAN, (z + SPAN) % SPAN], [28, SPAN - 78])
+  for (const view of [...VIEWS, { scale: 17746, pitch: 1536, curvature: 0, centreY: -16 }]) {
+    assert.ok(eyeOf(lookFrom(view, 640).view) < FOOT - 200)
+  }
+})
+
+test('clouds are the same each time, and a third of the sky is a third of it', () => {
+  const heaps = paintHeaps()
+  assert.deepEqual(heaps, paintHeaps())
+  const covered = heaps.filter(value => value >= 171).length / heaps.length
+  assert.ok(Math.abs(covered - 1 / 3) < 0.01)
 })
 
 test('fire shines, smoke does not', () => {
