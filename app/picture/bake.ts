@@ -59,10 +59,15 @@ const BESIDE = [
 const RIM = { wide: 0.045, dark: 0.84, bright: 1.05 }
 /** So near to the sea, in cells, ground never has the colour of water. */
 const BY_SEA = 4
-/** A cell that rises so much has less sand, and from the second one on none. */
-const SHEER = [140, 330] as const
-/** The same for the steepest cliff of a cell. */
-const ROCKY = [70, 128] as const
+/**
+ * A shore has all of its sand up to this slope, and none from the second one on, where rock goes straight into
+ * the sea: about 37 and 44 degrees. Between them the sand runs out in a tongue, so much below nothing.
+ */
+const [STEEP, BARE] = [[0.75, 0.98], 2.4] as const
+/** Nor does sand climb higher than this above the sea. */
+const TALL = [180, 280] as const
+/** Units of height along each side of a cell. */
+const WIDE = 256
 /** The hue of sand at the shore, and how bright it is at the least. */
 const [WARM, PALE] = [[1, 0.9, 0.7], 200] as const
 /** So much of the original's own speckled colours sand has, beside their mean, 0 to 1. */
@@ -81,8 +86,10 @@ const GRAINS = 128
 export const WATERY = 255
 /** What the colours lose in contrast the detail gets back, as a power of its light. */
 const GRAIN = 0.55
-/** Opacity of a pixel that is land, and of sand at the shore and the hottest lava, see `Painter.isFlat`. Water is 0. */
-const [LAND, BEACH] = [128, 255]
+/** Opacity of a pixel that is land, see `kindOf`, and of the hottest lava. Water is 0. */
+const [LAND, HOTTEST] = [128, 255]
+/** Steps of brightness that a footprint can give or take, the one that changes nothing, and how much a step is. */
+export const PRINTS = { most: 63, none: 24, step: 0.0125 }
 /** Rows and steps of cliffs that the tables have. */
 export const [ROWS, STEPS] = [1152, 64]
 /** Each footprint is so many rows brighter, up to the last. */
@@ -110,7 +117,7 @@ export class Painter {
   count = 0
   /**
    * For 2D-HD: leaves out the shadows of buildings, and has calmer colours. The
-   * opacity of a pixel says what it is: 0 water, a half land, and up to 1 sand at the shore and hot lava.
+   * opacity of a pixel says what it is: 0 water, a half and more land, see `kindOf`.
    */
   isFlat = false
   /** Is told of each cell that is painted. */
@@ -266,7 +273,8 @@ export class Painter {
     const b = beside(cell, 1)
     const c = (cell + MAP) & (CELLS - 1)
     const d = beside(c, 1)
-    const lowest = Math.min(...[a, b, c, d].map(corner => this.above(corner)))
+    const [highA, highB, highC, highD] = [a, b, c, d].map(corner => this.above(corner))
+    const lowest = Math.min(highA!, highB!, highC!, highD!)
     const steepest = Math.max(cliffs[a]!, cliffs[b]!, cliffs[c]!, cliffs[d]!)
     const isCoast = isFlat && lowest < COASTAL && steepest < LAVA
     const [sandA, sandB, sandC, sandD] = [a, b, c, d].map(corner =>
@@ -300,6 +308,9 @@ export class Painter {
       // The detail repeats every 8 cells. Its slope is measured across, down and to the right
       const here = (detailY + y * grain) << 8
       const next = ((detailY + (y + 1) * grain) & 255) << 8
+      // How much the face rises to the right here, and down at its left and right edge
+      const across = highB! - highA! + ((highD! - highC! - highB! + highA!) * y) / texels
+      const [down, turns] = [highC! - highA!, (highD! - highB! - highC! + highA!) / texels]
       const grains = (((cell >> 7) * texels + y) & (GRAINS - 1)) * GRAINS
       for (let x = 0; x < texels; x++) {
         const bump = detail[here + detailX + x * grain]!
@@ -315,6 +326,7 @@ export class Painter {
           const bright = fade >> FRACTION
           const steep = cliff >> FRACTION
           const one = 2 * (grains + ((cell * texels + x) & (GRAINS - 1)))
+          const isSheer = isCoast && Math.hypot(across, down + turns * x) > STEEP[1] * WIDE
           out[at + x] = isCoast
             ? this.shored(
                 flat,
@@ -325,7 +337,7 @@ export class Painter {
                 bright,
                 brighter,
                 one,
-                sand + wanders![here + detailX + x * grain]! * WANDER,
+                isSheer ? -BARE : sand + wanders![here + detailX + x * grain]! * WANDER,
                 isBySea
               )
             : this.calmed(rough, steep, shade, sloped, bright, brighter, one)
@@ -384,18 +396,27 @@ export class Painter {
       const ground = this.calmed(row, cliff, shade, sloped, fade, trodden, one, isBySea)
       const step = BESIDE.find(([far]) => left > -far - (chance - 0.5) * 0.02)
       if (!step || cliff >= LAVA) return ground
-      const [own, more] = [left > -RIM.wide ? RIM.dark : 1, step[1] * this.gains[fade]! * 0.85]
-      const [red, green, blue] = [0, 1, 2].map(
-        part => (((ground >>> (8 * part)) & 255) * (1 - step[1]) + sand[part]! * more) * own
-      )
-      return pixelOf(red!, green!, blue!, LAND)
+      // Sandy earth: on a path its sand gets darker as the beach does
+      const damp = 1 - (DAMPED[1] * trodden) / MOST_MARKS
+      const share = step[1] * this.gains[fade]! * 0.85
+      const parts = [0, 1, 2].map(part => ((ground >>> (8 * part)) & 255) * (1 - step[1]))
+      const both = parts.map((part, i) => part + sand[i]! * share * damp)
+      let kind = ground >>> 24
+      if (trodden) {
+        const clean = lightOf(parts[0]!, parts[1]!, parts[2]!) / printsOf(kind)
+        const beach = lightOf(sand[0]!, sand[1]!, sand[2]!) * share
+        kind = kindOf(lightOf(both[0]!, both[1]!, both[2]!) / (clean + beach))
+      }
+      const rim = left > -RIM.wide ? RIM.dark : 1
+      return pixelOf(both[0]! * rim, both[1]! * rim, both[2]! * rim, kind)
     }
     const light =
       this.grains[Math.min(Math.max(EVEN + shade - sloped, 0), 255)]! * this.gains[fade]!
     const rim = left < RIM.wide ? RIM.bright : 1
     const tone = light * (1 + Math.min(Math.max(rise, -90), 90) / 900) * this.sands[one]! * rim
     const [red, green, blue] = DAMPED.map(part => tone * (1 - (part * trodden) / MOST_MARKS))
-    return pixelOf(sand[0]! * red!, sand[1]! * green!, sand[2]! * blue!, BEACH)
+    const kind = kindOf(1 - (DAMPED[1] * trodden) / MOST_MARKS, true)
+    return pixelOf(sand[0]! * red!, sand[1]! * green!, sand[2]! * blue!, kind)
   }
 
   /**
@@ -422,7 +443,7 @@ export class Painter {
       const bright = Math.min(Math.max((red - 90) / 150, 0), 1)
       const warm = Math.min(Math.max((red - green) / 50, 0), 1)
       const hot = warm * bright * Math.min((cliff - LAVA) / 64, 1)
-      return ((seen & 0xffffff) | ((LAND + (BEACH - LAND) * hot) << 24)) >>> 0
+      return ((seen & 0xffffff) | ((LAND + (HOTTEST - LAND) * hot) << 24)) >>> 0
     }
     const step = cliff >> 2
     // Chance chooses between two levels of light, so none of them ends in a line
@@ -437,7 +458,9 @@ export class Painter {
     const pale = trodden && sand * ramp(...DAZZLING, calm[at]!)
     if (pale) gain += (gains[fade]! * (1 - (DAMPED[1] * trodden) / MOST_MARKS) - gain) * pale
     const light = grains[Math.min(Math.max(EVEN + shade - sloped, 0), 255)]! * gain
-    if (!sand) return pixelOf(calm[at]! * light, calm[at + 1]! * light, calm[at + 2]! * light, LAND)
+    const prints = kindOf(gain / (gains[fade]! || 1))
+    if (!sand)
+      return pixelOf(calm[at]! * light, calm[at + 1]! * light, calm[at + 2]! * light, prints)
     const colour = slopes[(step << 7) + heights[(row << 8) + shade]!]!
     const speckles = isDry && this.water[colour] ? 0 : SPECKLED * sand
     const seen = pixels[colour]!
@@ -451,7 +474,7 @@ export class Painter {
       calm[at]! * own + (seen & 255) * more * COLOURED,
       calm[at + 1]! * own + ((seen >> 8) & 255) * more * COLOURED,
       calm[at + 2]! * own + ((seen >> 16) & 255) * more * COLOURED,
-      LAND
+      prints
     )
   }
 
@@ -567,23 +590,18 @@ export class Painter {
 
   /**
    * For 2D-HD: how much sand of the shore a corner has, in cells to the end of it. More than 0 is sand. There
-   * is less on a slope, and none on cliffs and beside a sea of lava.
+   * is none on steep land and beside a sea of lava.
    */
   sandAt(corner: number): number {
     const away = this.away[4 * corner + 1] ?? -2 * SANDY
     if (away < -SANDY - 1) return -1
-    // The mean of the four cells around it
-    if (this.shore.isLava) return -1
-    let wide = 0
-    for (let i = 0; i < 4; i++) {
-      const cell = beside((corner - (i >> 1) * MAP) & (CELLS - 1), -(i & 1))
-      const below = (cell + MAP) & (CELLS - 1)
-      const four = [cell, beside(cell, 1), below, beside(below, 1)]
-      const heights = four.map(one => this.above(one))
-      const cliff = Math.max(...four.map(one => this.cliffs[one]!))
-      const rises = Math.max(...heights) - Math.min(...heights)
-      wide += (SANDY / 4) * (1 - ramp(...SHEER, rises)) * (1 - ramp(...ROCKY, cliff))
-    }
+    // The steepest of the four faces that meet here
+    const own = this.above(corner)
+    const rise = (way: number) => (this.above((corner + way) & (CELLS - 1)) - own) / WIDE
+    const across = Math.max(Math.abs(rise(1)), Math.abs(rise(-1)))
+    const steep = Math.hypot(across, Math.max(Math.abs(rise(MAP)), Math.abs(rise(-MAP))))
+    const bare = Math.max(ramp(...STEEP, steep), ramp(...TALL, own))
+    const wide = SANDY - (SANDY + BARE) * bare
     return wide + away
   }
 
@@ -662,6 +680,18 @@ const pixelOf = (red: number, green: number, blue: number, kind: number) =>
     (Math.min(blue, 255) << 16) |
     (kind << 24)) >>>
   0
+
+/**
+ * The opacity of land: how much brighter footprints make it here, so that its relief can do without them, and if
+ * it is sand of the shore.
+ */
+export const kindOf = (brighter: number, isBeach = false) =>
+  LAND +
+  2 * Math.min(Math.max(PRINTS.none + Math.round((brighter - 1) / PRINTS.step), 0), PRINTS.most) +
+  Number(isBeach)
+
+/** How much brighter footprints make a pixel with this opacity. */
+export const printsOf = (kind: number) => 1 + (((kind - LAND) >> 1) - PRINTS.none) * PRINTS.step
 
 const lightOf = (red: number, green: number, blue: number) => 2 * red + 5 * green + blue
 

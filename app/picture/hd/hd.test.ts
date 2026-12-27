@@ -3,8 +3,9 @@ import { test } from 'node:test'
 import { Vector2, type WebGPURenderer } from 'three/webgpu'
 import type { Moment } from '../../parts.ts'
 import type { Game } from '../../../game/game.ts'
-import { madeOf, Painter, sandOf } from '../bake.ts'
+import { kindOf, madeOf, Painter, PRINTS, sandOf } from '../bake.ts'
 import type { Colours } from '../colours.ts'
+import type { Footprints } from '../footprints.ts'
 import type { Ground } from '../ground.ts'
 import { EYE, View } from '../view.ts'
 import { BOUNDS, Clouds, LEVELS, paintHeaps, SPAN, VARIES } from './clouds.ts'
@@ -166,7 +167,7 @@ test('the ground of 2D-HD is calm, and says what is water, land and lava', () =>
   assert.deepEqual(painted(75, 0), [0, 0, 255, 0])
   const [red, green, , land] = painted(400, 0)
   assert.ok(Math.abs(red! - green!) < 30 && red! > 70)
-  assert.equal(land, 128)
+  assert.equal(land, kindOf(1))
   assert.deepEqual(painted(400, 224), [255, 128, 0, 255])
   assert.equal(painted(400, 128)[3], 128)
 })
@@ -203,7 +204,7 @@ test('beaches of 2D-HD keep their width, and no ground beside the sea has the co
     for (let cell = 0; cell < 64; cell++) {
       painter.paint((cell % 8) + 128 * (cell >> 3), out, 0, 32)
       for (const one of out) {
-        if (one >>> 24 === 255) sand++
+        if ((one >>> 24) % 2) sand++
         if (((one >> 16) & 255) > (one & 255)) blue++
       }
     }
@@ -213,7 +214,56 @@ test('beaches of 2D-HD keep their width, and no ground beside the sea has the co
   assert.ok(at(-1.8).sand > 0.45, `${at(-1.8).sand}`)
   assert.ok(at(-0.8).sand > 0.95)
   assert.equal(at(-3).blue, 0)
+  // Rock goes straight into the sea, with no strip of sand on it
+  const flat = painter.rows.slice()
+  painter.rows.forEach((_, i) => (painter.rows[i] = 140 + 280 * (i % 8)))
+  assert.equal(at(-0.8).sand, 0)
+  painter.rows.set(flat)
   assert.ok(at(-6).blue > 0, 'far from the sea low ground is as in the original')
+})
+
+test('paths change the colour of the ground, and its relief can do without them', () => {
+  const { most, none, step } = PRINTS
+  /** All the rows of the ground are brighter from the first row of `fade0` that a footprint asks for. */
+  const files: Record<string, Uint8Array> = {
+    bigf0: Uint8Array.from({ length: 1152 * 256 }, (_, i) => (i >> 8 < 110 ? 1 : 2 + (i % 5))),
+    cliff0: Uint8Array.from({ length: 64 * 128 }, (_, i) => i & 127),
+    fade0: Uint8Array.from({ length: 64 * 256 }, (_, i) => (i >> 8 > 32 ? 10 : 0) + (i & 255)),
+    disp0: Uint8Array.from({ length: 256 * 256 }, (_, i) => (i * 7) % 90),
+  }
+  for (const [name, colours] of Object.entries({
+    earth: [70, 60, 40],
+    rock: [80, 80, 80],
+    sand: [190, 170, 120],
+  })) {
+    const pixels = new Uint32Array(256).fill(0xff400000)
+    for (let i = 2; i < 20; i++) {
+      const bright = (i > 9 ? 1.25 : 1) * (0.9 + (i % 10) / 40)
+      pixels[i] = colours.reduce((all, part, k) => all | ((part * bright) << (8 * k)), 0) >>> 0
+    }
+    const onPixels: (Uint16Array | undefined)[] = []
+    const painter = new Painter({ onPixels } as unknown as Footprints)
+    painter.isFlat = true
+    painter.load({ file: (file: string) => files[file]!, pixels, bank: 'l' } as unknown as Colours)
+    painter.rows.fill(400)
+    painter.darkness.fill(128)
+    painter['seen'].fill(32)
+    const paint = () => {
+      const out = new Uint32Array(1024)
+      painter.paint(0, out, 0, 32)
+      return out
+    }
+    const before = paint()
+    onPixels[0] = Uint16Array.from({ length: 1024 }, (_, i) => i % 3)
+    const after = paint()
+    assert.notDeepEqual(before, after)
+    before.forEach((one, i) => {
+      const brighter = 1 + ((after[i]! >>> 25) - 64 - none) * step
+      assert.ok((after[i]! >>> 25) - 64 <= most)
+      const [own, clean] = [(one >> 8) & 255, ((after[i]! >> 8) & 255) / brighter]
+      assert.ok(Math.abs(own - clean) < 3, `${name}: ${own}, ${clean}`)
+    })
+  }
 })
 
 test('slopes keep their painted light in 2D-HD, and shadows of buildings do not count', () => {

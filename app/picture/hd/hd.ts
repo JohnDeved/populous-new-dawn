@@ -419,7 +419,8 @@ export class Hd {
     return this.materials.meets(tiles, cells, up, point.add(this.eye))
   }
 
-  /** What the ground is at a flat place. `land` is 0 on water, and `met` is what the eye sees there, in texels. */
+  /** What the ground is at a flat place. `land` is 0 on water, `met` is what the eye sees there, in
+   * texels, `height` how high a texel is painted, and `prints` how much brighter footprints make it. */
   onLand(
     own: Node<'vec3'>,
     cells: Node<'vec2'>,
@@ -427,7 +428,8 @@ export class Hd {
     point: Node<'vec3'>,
     up: Node<'vec3'>,
     land: Node<'float'>,
-    painted?: (place: Node<'vec2'>) => Node<'vec3'>
+    height: (place: Node<'vec2'>) => Node<'float'>,
+    prints: Node<'float'>
   ): Ground {
     return this.materials.read(
       cells,
@@ -437,7 +439,8 @@ export class Hd {
       up,
       land,
       (place, _height, uneven) => this.water.wetness(place, uneven),
-      painted
+      height,
+      prints
     )
   }
 
