@@ -308,7 +308,7 @@ export class Hd {
     this.horizon.value = horizon
     if (!film) return
     const from = SHARP[0] + (SHARP[1] - SHARP[0]) * close
-    film.sharp.value.set(0.45 * close, 0.93 * close, from, Math.max(horizon, from + 0.1))
+    film.sharp.value.set(0.3 * close, 0.8 * close, from, Math.max(horizon, from + 0.1))
     // Nothing above this row of the picture is so far away
     film.top = close ? 1 : region.rowOf(view, from * EYE)
     film.soft.value = (FAR + (CLOSE - FAR) * close) * hdBlur
