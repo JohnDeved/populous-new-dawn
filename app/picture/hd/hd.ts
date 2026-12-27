@@ -467,13 +467,14 @@ export class Hd {
     tiles: Tiles,
     cells: Node<'vec2'>,
     point: Node<'vec3'>,
-    up: Node<'vec3'>
+    up: Node<'vec3'>,
+    squares: number
   ): Node<'vec4'> | undefined {
-    return this.materials.meets(tiles, cells, up, this.stage.view.toward(point))
+    return this.materials.meets(tiles, cells, point.y, up, this.stage.view.toward(point), squares)
   }
 
-  /** What the ground is at a flat place. `land` is 0 on water, `met` is what the eye sees there, in
-   * texels, `height` how high a texel is painted, and `prints` how much brighter footprints make it. */
+  /** What the ground is at a flat place. `land` is 0 on water, `met` is what the eye sees there,
+   * `height` how high a texel is painted, and `prints` how much brighter footprints make it. */
   onLand(
     own: Node<'vec3'>,
     cells: Node<'vec2'>,

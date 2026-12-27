@@ -41,22 +41,22 @@ const [LEVEL, LEVELS] = [4, 16]
  * The shore of 2D-HD lies so many rows below the first one with the colour of land. Its line follows this much
  * of the detail, or it would be a ragged border full of holes.
  */
-const [LOWER, CALMER] = [8, 0.2]
+export const [LOWER, CALMER] = [8, 0.2]
 /** Red, green and blue that sand of a shore loses on a path with the most footprints: it is damp there. */
-const DAMPED = [0.19, 0.22, 0.28] as const
+export const DAMPED = [0.19, 0.22, 0.28] as const
 /** Sand so bright has such paths, and from the second one on no others. */
-const DAZZLING = [150, 185] as const
+export const DAZZLING = [150, 185] as const
 /** Cells from it that are sand on flat land, and how much the detail moves their border, in cells. */
-const [SANDY, RAGGED] = [1.85, 0.005]
+export const [SANDY, RAGGED] = [1.85, 0.005]
 /** So far, in cells, the border wanders in bays, tongues and islands, and so wide loose grains lie on it. */
 export const [WANDER, LOOSE] = [1.8, 0.06]
 /** Ground beside sand has some of it, in steps: so near to it, in cells, and how much. Then a rim, that is so dark. */
-const BESIDE = [
+export const BESIDE = [
   [0.22, 0.6],
   [0.5, 0.36],
   [0.9, 0.18],
 ] as const
-const RIM = { wide: 0.045, dark: 0.84, bright: 1.05 }
+export const RIM = { wide: 0.045, dark: 0.84, bright: 1.05 }
 /** So near to the sea, in cells, ground never has the colour of water. */
 const BY_SEA = 4
 /**
@@ -240,6 +240,7 @@ export class Painter {
 
   /** A corner looks different for another reason than its own numbers. */
   readonly refresh = (corner: number): void => {
+    this.version++
     const left = beside(corner, -1)
     for (const cell of [corner, left, corner - MAP, left - MAP]) this.add(cell & (CELLS - 1))
   }

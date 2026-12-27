@@ -8,6 +8,7 @@ import {
   float,
   floor,
   int,
+  max,
   ivec2,
   mix,
   mod,
@@ -28,10 +29,26 @@ import {
   type Node,
   RepeatWrapping,
   RGBAFormat,
+  Vector2,
   Vector3,
   type WebGPURenderer,
 } from 'three/webgpu'
-import { FINE, MARKED, MOST_MARKS, type Painter, SEA, SEEN_ROW } from './bake.ts'
+import {
+  BESIDE,
+  CALMER,
+  DAMPED,
+  DAZZLING,
+  FINE,
+  LOOSE,
+  MARKED,
+  MOST_MARKS,
+  type Painter,
+  RAGGED,
+  RIM,
+  SEA,
+  SEEN_ROW,
+  WANDER,
+} from './bake.ts'
 import { CellTexture } from './cells.ts'
 import type { Colours } from './colours.ts'
 import { crisp, Slope, withCopies } from './crisp.ts'
@@ -41,7 +58,7 @@ import { MAP } from './ground.ts'
 import { eachRun } from './tiles.ts'
 
 /** Clean squares are so many along each side of a cell. */
-const SQUARES = 64
+export const SQUARES = 64
 /** Texels of the detail along each side of a cell, and where its first value lies among them. */
 const [TEXELS, FIRST] = [FINE * FINER, FINER / 2 - 0.5]
 /** Steps of darkness and rows of height that the grain makes. Heights near the sea have less. */
@@ -50,6 +67,10 @@ const GRAIN = { dark: 10, row: 16, from: 60, to: 210 }
 const UNEVEN = 60
 /** Footprints are so much brighter than the original's, or they would be lost in the finer detail. */
 const CLEARER = 1.25
+/** Each corner has its fog and its sand in one number: fog up to this, and sand in such steps from the least on. */
+const PACK = { fog: 64, step: 1000, least: -10 }
+/** For 2D-HD: how much brighter sand gets for each step of darkness, and that much its grains differ. */
+const [LIT, UNLIKE] = [-0.0036, 0.05]
 /** The grain's own steps in its texture, see GRAIN in finer.ts. */
 const STEP = 50 / 255
 
@@ -63,7 +84,7 @@ export class Relief {
     TABLE.height,
     TABLE.cliff
   )
-  /** Row, darkness, cliff and fog of each corner. */
+  /** Row, darkness and cliff of each corner, and its fog with its sand, see PACK. */
   private readonly corners = new DataTexture(
     new Float32Array(4 * MAP * MAP),
     MAP,
@@ -75,6 +96,10 @@ export class Relief {
   /** What is left of a colour in the fog, and what a footprint adds. */
   private readonly fog = uniform(new Vector3())
   private readonly trodden = uniform(new Vector3())
+  /** For 2D-HD, see `Painter.shore`: the row of the shore, the first row that is land, and its sand. */
+  private readonly shore = uniform(new Vector2())
+  private readonly sand = uniform(new Vector3())
+  private readonly desert = uniform(0)
   private version = -1
   private bank = ''
   private readonly renderer: WebGPURenderer
@@ -122,7 +147,17 @@ export class Relief {
     }
     if (painter.version !== this.version) {
       this.version = painter.version
-      painter.corners(this.corners.image.data as Float32Array)
+      const corners = this.corners.image.data as Float32Array
+      painter.corners(corners)
+      const { shore, isFlat, isDesert } = painter
+      for (let i = 0; i < corners.length / 4; i++) {
+        const sand = isFlat ? painter.sandAt(i) : PACK.least
+        const steps = Math.round((sand - PACK.least) * PACK.step)
+        corners[4 * i + 3] = steps + corners[4 * i + 3]! / PACK.fog
+      }
+      this.shore.value.set(shore.row, shore.land)
+      this.sand.value.fromArray(shore.sand).divideScalar(255)
+      this.desert.value = Number(isDesert)
       this.corners.needsUpdate = true
     }
     const { bytes, marks } = this
@@ -146,23 +181,47 @@ export class Relief {
    * shadows. `pixels`: in clean squares.
    */
   colour(given: Node<'vec2'>, sea: Node<'bool'>, pixels: Node<'bool'> | boolean): Node<'vec3'> {
-    const { corners, colours, fog, trodden } = this
+    return this.look(given, sea, pixels).rgb
+  }
+
+  /**
+   * For 2D-HD, with a calm line of water and a beach as `Painter.shored` has them. The opacity is 0 for water and
+   * 1 for land. `wander` moves the border of the sand, see patches.ts. `met`: the place that is seen there.
+   */
+  coast(
+    given: Node<'vec2'>,
+    sea: Node<'bool'>,
+    pixels: boolean,
+    wander: (place: Node<'vec2'>) => Node<'float'>,
+    met?: Node<'vec2'>
+  ): Node<'vec4'> {
+    return this.look(given, sea, pixels, wander, met)
+  }
+
+  private look(
+    given: Node<'vec2'>,
+    sea: Node<'bool'>,
+    pixels: Node<'bool'> | boolean,
+    wander?: (place: Node<'vec2'>) => Node<'float'>,
+    met?: Node<'vec2'>
+  ): Node<'vec4'> {
+    const { corners, colours, fog, trodden, shore } = this
     const slope = new Slope(given)
     const squares = crisp(given.mul(SQUARES)).div(SQUARES)
     const at = (
-      typeof pixels === 'boolean' ? (pixels ? squares : given) : select(pixels, squares, given)
+      met ??
+      (typeof pixels === 'boolean' ? (pixels ? squares : given) : select(pixels, squares, given))
     ).toVar()
     const cell = floor(at).toVar()
     const part = at.sub(cell).toVar()
     const corner = (x: number, y: number) => {
       const { x: column, y: row } = mod(cell.add(vec2(x, y)), MAP)
-      return textureLoad(corners, ivec2(int(column.add(0.5)), int(row.add(0.5))))
+      const read = textureLoad(corners, ivec2(int(column.add(0.5)), int(row.add(0.5)))).toVar()
+      const land = vec4(read.xyz, read.w.fract().mul(PACK.fog))
+      return { land, sand: read.w.floor().div(PACK.step).add(PACK.least) }
     }
-    const land = mix(
-      mix(corner(0, 0), corner(1, 0), part.x),
-      mix(corner(0, 1), corner(1, 1), part.x),
-      part.y
-    )
+    const [a, b, c, d] = [corner(0, 0), corner(1, 0), corner(0, 1), corner(1, 1)]
+    const land = mix(mix(a.land, b.land, part.x), mix(c.land, d.land, part.x), part.y)
     const {
       x: height,
       y: dark,
@@ -178,9 +237,17 @@ export class Relief {
     // As in `Painter`
     const strength = select(sea, SEA.strength, clamp(height.mul(3).sub(64), 320, 1024))
     const uneven = clamp(height.sub(GRAIN.from).div(GRAIN.to - GRAIN.from), 0, 1)
+    const rise = strength
+      .mul(255 / 1024)
+      .mul(found.x)
+      .toVar()
     const row = height
-      .add(strength.mul(255 / 1024).mul(found.x))
+      .add(rise)
       .add(found.w.mul(GRAIN.row / STEP).mul(uneven))
+      .toVar()
+    const line = height.add(rise.mul(CALMER)).toVar()
+    const isWater = line.lessThan(shore.x)
+    if (wander) row.assign(select(isWater, line.min(shore.y.sub(1)), row.max(shore.y)))
     const shade = dark
       .add(select(sea, 0, found.y.mul(255)))
       .add(found.z.mul(GRAIN.dark / STEP))
@@ -196,15 +263,49 @@ export class Relief {
           .add(0.5)
           .div(TABLE.cliff)
       )
-    ).level(float(0)).rgb
+    )
+      .level(float(0))
+      .rgb.toVar()
     const marks = texture(this.marks!.texture, at.div(MAP)).grad(
       slope.across.div(MAP),
       slope.down.div(MAP)
     ).x
-    return colour
-      .mul(mix(fog, vec3(1), seen.div(SEEN_ROW)))
-      .mul(trodden.mul(marks.mul(255 / MARKED / MOST_MARKS)).add(1))
-      .min(1)
+    const walked = marks.mul(255 / MARKED / MOST_MARKS).toVar()
+    const path = trodden.mul(walked).add(1)
+    const clear = mix(fog, vec3(1), seen.div(SEEN_ROW))
+    if (!wander) return vec4(colour.mul(clear).mul(path).min(1), 1)
+
+    // Bays, tongues and islands of sand. The finest grain gives the loose ones
+    const sandy = mix(mix(a.sand, b.sand, part.x), mix(c.sand, d.sand, part.x), part.y).toVar()
+    const loose = found.z
+      .div(STEP)
+      .clamp(-1, 1)
+      .mul(LOOSE / 2)
+    const left = sandy.add(wander(at).mul(WANDER)).sub(rise.mul(RAGGED)).add(loose).toVar()
+    // Ground beside the sea has no colour of water: dark slopes have that high up
+    const isBlue = colour.b
+      .greaterThan(max(colour.r, colour.g).mul(1.12))
+      .and(sandy.greaterThan(-2.2))
+    colour.assign(select(isBlue, this.sand.mul(0.35), colour))
+    const damp = vec3(...DAMPED)
+      .mul(walked)
+      .oneMinus()
+    // On pale sand of a desert a path is damp as well
+    const pale = colour.r.smoothstep(DAZZLING[0] / 255, DAZZLING[1] / 255).mul(this.desert)
+    colour.mulAssign(mix(path, damp, pale))
+    const sandier = BESIDE.reduceRight<Node<'float'>>(
+      (all, [far, much]) => select(left.greaterThan(-far), much, all),
+      float(0)
+    )
+    const rim = select(left.greaterThan(-RIM.wide), RIM.dark, 1)
+    const beside = mix(colour, this.sand.mul(damp).mul(0.85), sandier).mul(rim)
+    const tone = found.y
+      .mul(255 * LIT)
+      .add(rise.clamp(-90, 90).div(900))
+      .add(found.w.div(STEP).mul(UNLIKE))
+    const beach = this.sand.mul(tone.add(1)).mul(damp)
+    const ground = select(left.greaterThan(0), beach, beside)
+    return vec4(select(isWater, colour, ground).mul(clear).min(1), select(isWater, 0, 1))
   }
 }
 
