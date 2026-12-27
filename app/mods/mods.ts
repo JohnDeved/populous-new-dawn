@@ -327,9 +327,13 @@ export function dropMods(mods: Mods, tell: (error: unknown) => void): void {
   addEventListener('drop', event => {
     event.preventDefault()
     const { dataTransfer } = event
-    if (!dataTransfer?.types.includes('Files')) return
+    // At once: the list is empty after the event
+    const found = [...(dataTransfer?.items ?? [])].flatMap(
+      item => item.webkitGetAsEntry() ?? item.getAsFile() ?? []
+    )
+    if (!found.length) return
     void import('./source.ts')
-      .then(({ dropped }) => dropped(dataTransfer))
+      .then(({ filesIn }) => filesIn(found))
       .then(files => mods.add(files))
       .catch(tell)
   })

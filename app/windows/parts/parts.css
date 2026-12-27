@@ -374,10 +374,19 @@
   }
 }
 
-/* On a phone the last row stands beside the tabs */
+/* On a phone the tabs are narrow, so that all of them have room */
+@media (max-height: 320px), (max-width: 480px) {
+  .pop-tabs {
+    font-size: calc(13 * var(--u));
+    button {
+      border-width: calc(4 * var(--u)) calc(4 * var(--u)) calc(2 * var(--u));
+    }
+  }
+}
+/* On one that lies on its side the last row stands beside them */
 @media (max-height: 320px) {
   .pop-left {
-    --width: calc(400 * var(--u));
+    --width: calc(420 * var(--u));
   }
   .pop-window:has(> .pop-tabs) {
     display: grid;

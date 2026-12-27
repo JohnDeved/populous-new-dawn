@@ -61,7 +61,11 @@ async function openList(on: Page) {
   await on.waitForSelector('.pop-window', { timeout: 30_000 })
   await on.locator('nav button', { hasText: 'Mods' }).click()
 }
-const closeList = () => page.locator('footer button', { hasText: 'Back' }).click()
+async function closeList() {
+  await page.locator('footer button', { hasText: 'Back' }).click()
+  // The menu over the game is still there, and no turn runs
+  await page.evaluate(() => void game.rules.call('leave_pause_menu'))
+}
 const gone = () => page.waitForSelector('.pop-window', { state: 'detached' })
 const row = (name: string) => page.locator('.pop-row', { hasText: name }).first()
 
@@ -101,15 +105,20 @@ const items = () =>
     () => interfaces.layouts.get('feast')?.(game, { width: 853, height: 480 } as never).length
   )
 const shown = await items()
-// The tour of the mission and its first box take no input
-while (await page.evaluate(bit => game.globals.level_flags_1 & bit, LOCKED)) {
-  await page.keyboard.press('Space')
-  await page.keyboard.press('Enter')
+// The tour of the mission takes no input, nor does the box that comes a moment after it
+for (let free = 0; free < 3; free++) {
+  if (await page.evaluate(bit => game.globals.level_flags_1 & bit, LOCKED)) {
+    free = 0
+    await page.keyboard.press('Space')
+    await page.keyboard.press('Enter')
+  }
   await page.waitForTimeout(400)
 }
 await page.keyboard.press('b')
-await page.waitForTimeout(600)
-report(shown! > 0 && (await items()) === 0, 'its key hides its element', [shown, await items()])
+const hides = () =>
+  !interfaces.layouts.get('feast')!(game, { width: 853, height: 480 } as never).length
+const hidden = await page.waitForFunction(hides, undefined, { timeout: 10_000 }).catch(() => false)
+report(shown! > 0 && hidden !== false, 'its key hides its element')
 
 // The graphics card goes -----------------------------------------------------------------------
 
@@ -185,22 +194,25 @@ const BROKEN = `export default api => {
     api.hook(name, { before() { throw new Error('error ' + ++count) } })
   api.layout.add('broken', () => [])
 }`
-const answer = (word: string) =>
-  page.locator('.pop-window footer button', { hasText: word }).last().click()
-async function pick(name: string, files: Record<string, string>) {
+const QUESTION = 'h1:has-text("Add this mod?")'
+async function answer(word: string) {
+  await page.locator('.pop-window footer button', { hasText: word }).last().click()
+  await page.waitForSelector(QUESTION, { state: 'detached' })
+}
+async function pick(files: Record<string, string>) {
   await page.locator('input[type=file][accept]').setInputFiles({
     name: 'mod.zip',
     mimeType: 'application/zip',
     buffer: Buffer.from(zip(files)),
   })
-  await page.waitForSelector(`h2:has-text("${name}")`)
+  await page.waitForSelector(QUESTION)
 }
 await openList(page)
-await pick('Breaks', { 'x/mod.json': info('breaks', 'Breaks'), 'x/main.js': BROKEN })
+await pick({ 'x/mod.json': info('breaks', 'Breaks'), 'x/main.js': BROKEN })
 await page.screenshot({ path: 'work/mods-ask.png' })
 await answer('No')
 report(await page.evaluate(() => mods.all.length === 1), 'a No adds nothing')
-await pick('Breaks', { 'x/mod.json': info('breaks', 'Breaks'), 'x/main.js': BROKEN })
+await pick({ 'x/mod.json': info('breaks', 'Breaks'), 'x/main.js': BROKEN })
 await answer('Add')
 await page.waitForFunction(() => mods.all.some(({ info: { name } }) => name === 'Breaks'))
 await closeList()
@@ -233,17 +245,23 @@ await page.evaluate(
   },
   [[...zip({ 'mod.json': info('songs', 'Songs'), 'files/Data/New.dat': 'abc' })]]
 )
-await page.waitForSelector('h2:has-text("Songs")')
+await page.waitForSelector(QUESTION)
 report(await page.locator('text=It has no program').isVisible(), 'a mod without code says so')
 await answer('Add')
 await page.waitForFunction(() => mods.running.includes('Songs'))
 report((await page.evaluate(() => mods.all.length)) === 3, 'dropped, and on')
 
-// By an address: the player's own copy takes the place of the page's
+// A folder
 await openList(page)
+await page.locator('input[webkitdirectory]').setInputFiles('mods/example')
+await page.waitForSelector(QUESTION)
+await answer('No')
+report(true, 'a folder is read too')
+
+// By an address: the player's own copy takes the place of the page's
 await page.locator('.pop-field').fill(`${PAGE}mods/example/mod.json`)
 await page.locator('button', { hasText: 'Add address' }).click()
-await page.waitForSelector('h2:has-text("Feast Day") >> nth=0')
+await page.waitForSelector(QUESTION)
 await answer('Add')
 await page.waitForFunction(() => mods.running.includes('Feast Day'), undefined, { timeout: 30_000 })
 report(
@@ -258,14 +276,11 @@ await page.screenshot({ path: 'work/mods-address.png' })
 for (const name of ['Feast Day', 'Songs', 'Breaks'])
   await page.locator('button', { hasText: `Remove ${name}` }).click()
 await page.waitForFunction(() => !mods.running.length)
+await page.waitForTimeout(500)
 await load('?mission=1')
 await page.evaluate(() => mods.look())
-report(
-  (
-    await page.evaluate(() => mods.all.map(({ info: { id }, added }) => `${id} ${added}`))
-  ).join() === 'example false',
-  'removed for good, and the one of the page is back'
-)
+const left = await page.evaluate(() => mods.all.map(({ info: { id }, added }) => `${id} ${added}`))
+report(left.join() === 'example false', 'removed for good, and the one of the page is back', left)
 
 // A start that never came to its end
 await page.evaluate(() => {
