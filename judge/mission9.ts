@@ -130,6 +130,8 @@ export function winNine(p: Quick, show = false): void {
   if (!reach(1200)) return
   look(52, 115)
   if (!reach(1270)) return
+  // On slower starts wait a little longer for group 2 before calling everyone.
+  if (shore) p.until(() => p.shots(EARTHQUAKE), 200)
   all(55, 85)
   if (!reach(1400)) return
   p.charge(BLAST, true)
@@ -195,8 +197,9 @@ export function winNine(p: Quick, show = false): void {
     const visible = near(foes(), she)
     const enemy = visible.find(one => one.model === SHAMAN)
     const first = visible[0]
-    if (p.shots(LIGHTNING) && (enemy || (first && turn >= 2220 && visible.length > 2)))
-      strike(LIGHTNING, enemy ?? first)
+    // Avoid spending Lightning in the melee at her feet. It kills friends too.
+    const crowd = first && turn >= 2220 && visible.length > 2 && apart(first, she) > 2 * 512
+    if (p.shots(LIGHTNING) && (enemy || crowd)) strike(LIGHTNING, enemy ?? first)
     else if (first && apart(first, she) <= 8 * 512) strike(BLAST, first)
   }
 
@@ -214,6 +217,7 @@ export function winNine(p: Quick, show = false): void {
   let next = 0
   let lastAttack = 0
   let lastMarch = 0
+  let lastFight = 0
   while (playing() && p.turn < 4600) {
     const she = p.shaman()
     const seen = near(foes(), she ?? cell(37, 38))
@@ -225,7 +229,12 @@ export function winNine(p: Quick, show = false): void {
         one =>
           p.visible(one) && one.model >= HUT && one.model <= LARGE_HUT && one.state === FINISHED
       )
-    if (p.shots(BLAST) >= 3 || !p.shots(LIGHTNING)) p.charge(LIGHTNING, true)
+    // With few Braves left, focus the remaining mana on Blast.
+    const few = p.braves().length < 8
+    if (few) {
+      p.charge(BLAST, true)
+      p.charge(LIGHTNING, p.shots(BLAST) >= 3)
+    } else if (p.shots(BLAST) >= 3 || !p.shots(LIGHTNING)) p.charge(LIGHTNING, true)
     if (she && target) {
       if (p.shots(LIGHTNING)) strike(LIGHTNING, target)
       else if (p.shots(BLAST) && apart(target, she) < 9 * 512) strike(BLAST, target)
@@ -236,6 +245,20 @@ export function winNine(p: Quick, show = false): void {
       if (target && exposed(target)) p.order(p.on(target), 5)
       else if (hut && p.visible(hut)) p.order(p.on(hut), 5)
       lastAttack = p.turn
+    }
+    if (
+      few &&
+      she &&
+      target &&
+      exposed(target) &&
+      p.turn - lastFight > 100 &&
+      !p.shots(LIGHTNING) &&
+      (!p.shots(BLAST) || apart(she, target) >= 9 * 512)
+    ) {
+      p.drop()
+      p.her()
+      if (exposed(target)) p.order(p.on(target), 5)
+      lastFight = p.turn
     }
     if (!target && p.turn - lastMarch >= 145) {
       const [x, y] = places[next++ % places.length]!
