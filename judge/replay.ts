@@ -238,10 +238,15 @@ async function main(names: string[], wins = false) {
         .map(name => new URL(name, FOLDER))
   if (!wanted.length) throw new Error('No recordings found')
   for (const name of wanted) {
-    const report = filesOf(name).get('report.json')
+    const contents = filesOf(name)
+    const report = contents.get('report.json')
     if (report) {
       const { kind, words, version, picture } = JSON.parse(Buffer.from(report).toString())
       console.log(`${kind}: ${words || 'no words'}\n(version ${version}. ${picture})`)
+    }
+    if (!contents.has(IN_REPORT)) {
+      console.log(`    ${String(name).replace(/.*\//, '')}: no recorded game`)
+      continue
     }
     const before = performance.now()
     const recording = readRecording(name)
