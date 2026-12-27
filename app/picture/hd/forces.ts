@@ -43,7 +43,7 @@ import { way } from '../view.ts'
 import { compile, covering } from './light.ts'
 
 /** `object.class` */
-const [PERSON, VEHICLE, SCENERY, EFFECT, SHOT] = [1, 4, 5, 7, 8]
+const [PERSON, BUILDING, VEHICLE, SCENERY, EFFECT, SHOT] = [1, 2, 4, 5, 7, 8]
 /** Kinds of forces: a ring that runs outward, the wake of a shot, a whirl, trembling, and wind from above. */
 const [RING, WAKE, WHIRL, SHAKES, WASH] = [0, 1, 2, 3, 4]
 
@@ -85,6 +85,10 @@ export const forceOf = (group: number, model: number, flies = false): Force | un
 /** Does an object on the ground tread down what grows? Boulders and vehicles only while they move. */
 export const treads = (group: number, moves: boolean): boolean =>
   group === PERSON || (moves && (group === VEHICLE || group === SCENERY))
+
+/** Snow lies up against buildings and what grows or stands, so many cells around their middle, or not at all. */
+export const stands = (group: number): number =>
+  group === BUILDING ? 1.3 : group === SCENERY ? 0.45 : 0
 
 /** Most at once, and numbers of each for the shader. */
 const [MOST, STRIDE] = [32, 8]
@@ -172,6 +176,53 @@ export class Forces {
       .sub(MAP / 2)
     const lean = texture(this.target.texture, from.div(2 * HALF).add(0.5)).level(float(0)).xy
     return select(from.x.abs().max(from.y.abs()).lessThan(HALF), lean, vec2(0))
+  }
+
+  /** The same in numbers, into `out`: as `material` has it, of the picture before this one. */
+  leanAt(x: number, y: number, out: Float64Array): void {
+    out[0] = out[1] = 0
+    const { data, middle } = this
+    const seconds = this.seconds.value
+    for (let at = 0; at < this.used * STRIDE; at += STRIDE) {
+      const kind = data[at + 4]!
+      const reach = data[at + 6]!
+      const age = data[at + 7]!
+      const placeX = way((x - middle.value.x) * 512) / 512
+      const placeY = way((y - middle.value.y) * 512) / 512
+      const [fromX, fromY] = [placeX - data[at]!, placeY - data[at + 1]!]
+      const far = Math.hypot(fromX, fromY)
+      const [outX, outY] = [fromX / Math.max(far, 0.01), fromY / Math.max(far, 0.01)]
+      const near = Math.max(1 - far / reach, 0)
+      const power = data[at + 5]! * (kind === RING || kind === WAKE ? 1 : Math.exp(-4 * age))
+      if (kind === WAKE) {
+        const [alongX, alongY] = [data[at]! - data[at + 2]!, data[at + 1]! - data[at + 3]!]
+        const long = Math.max(Math.hypot(alongX, alongY), 0.01)
+        const behind = -(fromX * alongX + fromY * alongY) / long
+        if (behind <= 0 || behind >= long) continue
+        const asideX = (fromX + (alongX / long) * behind) / reach
+        const asideY = (fromY + (alongY / long) * behind) / reach
+        const aside = asideX * asideX + asideY * asideY
+        const by = power * 3 * Math.exp(-3 * aside) * springsAt(age + behind / FLIES)
+        out[0] += asideX * by
+        out[1] += asideY * by
+      } else if (!near) continue
+      else if (kind === RING) {
+        const by = power * springsAt(age - far / RUNS) * Math.sqrt(near)
+        out[0] += outX * by
+        out[1] += outY * by
+      } else if (kind === WHIRL) {
+        const by = power * Math.min(near * 1.6, 1) * (0.9 + 0.2 * Math.sin(seconds * 11 + far * 4))
+        out[0] += (-outY - 0.6 * outX) * by
+        out[1] += (outX - 0.6 * outY) * by
+      } else if (kind === SHAKES) {
+        out[0] += power * near * Math.sin(seconds * 17 + placeX * 5 + placeY * 3)
+        out[1] += power * near * Math.cos(seconds * 14 - placeX * 3 + placeY * 4)
+      } else {
+        const by = power * near * (0.9 + 0.25 * Math.sin(seconds * 9 - far * 6))
+        out[0] += outX * by
+        out[1] += outY * by
+      }
+    }
   }
 
   private material(): NodeMaterial {
@@ -386,3 +437,5 @@ const springs = (time: Node<'float'>) =>
     .exp()
     .mul(cos(time.mul(6.2)))
     .mul(time.mul(11).clamp(0, 1))
+const springsAt = (time: number) =>
+  time <= 0 ? 0 : Math.exp(-2 * time) * Math.cos(6.2 * time) * Math.min(time * 11, 1)

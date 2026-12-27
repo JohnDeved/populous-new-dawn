@@ -66,7 +66,9 @@ const BEFORE = -40
 /** Grass begins and is full at such a size, compared with the point that the camera looks at. */
 const NEAR = [0.66, 1.02] as const
 /** The same in pixels of the screen for a texel. */
-const PIXELS = [1.1, 2.4] as const
+const PIXELS = [0.7, 1.4] as const
+/** On the way out all of it stays until things are so large, beside the normal view, and it is gone at the first. */
+const LEAVES = [0.42, 0.72] as const
 /** Room for groups of tufts. With more of them than MANY full cells have, all grass gets thinner. */
 const [ROOM, MANY] = [3072, 150]
 /** Bits of a cell with a building, a plan, or the place of the building in hand. */
@@ -99,6 +101,8 @@ export class Grass {
   private readonly grown = new Float32Array(MAP * MAP).fill(1)
   /** At the point that the camera looks at: how large all is, and pixels of a texel. How dense all grass is. */
   private readonly size = uniform(new Vector3(0, 0, 1))
+  /** This part of all grass is drawn, less where a picture has too much of it. */
+  private spare = 1
 
   constructor(
     stage: Stage,
@@ -158,7 +162,7 @@ export class Grass {
   }
   private densityAt(distance: number): number {
     const { x, y, z } = this.size.value
-    return ramp(NEAR, x / distance) * ramp(PIXELS, y / distance) * z
+    return densityOf(x, y, distance) * z
   }
 
   /** A new picture. `size`: how large all is compared with the normal view. */
@@ -166,9 +170,9 @@ export class Grass {
     const { mesh } = this
     const { value } = this.size
     value.set(
-      size,
+      Math.max(size, 1),
       ((TEXEL * camera.scale * ZOOM) / this.stage.view.back.value) * screen.scale,
-      value.z
+      this.spare * leavesAt(size)
     )
     mesh.visible = camera.globe === 0 && this.densityAt(0.75) > 0
     if (!mesh.visible) return
@@ -214,9 +218,8 @@ export class Grass {
     }
     geometry.instanceCount = count
     // A meadow without end must not cost more
-    const { value } = this.size
-    const wanted = Math.min((value.z * MANY * most) / Math.max(count, 1), 1)
-    value.z += (wanted - value.z) * Math.min(3 * dt, 1)
+    const wanted = Math.min((this.spare * MANY * most) / Math.max(count, 1), 1)
+    this.spare += (wanted - this.spare) * Math.min(3 * dt, 1)
     this.mesh.visible = count > 0
     this.patches.clearUpdateRanges()
     this.patches.addUpdateRange(0, 4 * count)
@@ -384,6 +387,15 @@ export class Grass {
     return material
   }
 }
+
+/**
+ * `Grass.density` in numbers. `size`: how large all is beside the normal view, `texel` in pixels of the screen, both
+ * where the camera looks, and there the distance is 1.
+ */
+export const densityOf = (size: number, texel: number, distance: number): number =>
+  ramp(NEAR, size / distance) * ramp(PIXELS, texel / distance)
+/** What is left of it on the way out. */
+export const leavesAt = (size: number): number => ramp(LEAVES, size)
 
 /** Three chance numbers from 0 to 1 for a place. */
 const chance = (place: Node<'vec2'>): Node<'vec3'> => {
