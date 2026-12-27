@@ -16,8 +16,8 @@ import {
 
 /** The order of our pages. Those of mods come behind them. */
 const PAGES = ['Game', 'Controls', 'Graphics', 'Sound']
-/** The page with the player's own keys at its end, and the one with the looks at its top. */
-const [, CONTROLS, GRAPHICS] = PAGES as [string, string, string]
+/** Pages with something at their end, such as the player's own keys, and the one with the looks at its top. */
+const [GAME, CONTROLS, GRAPHICS] = PAGES as [string, string, string]
 
 interface Given {
   settings: Settings
@@ -82,6 +82,14 @@ export function SettingsPage(given: Given) {
           </section>
         ))}
         {page === CONTROLS && <Keys {...{ ownKeys }} />}
+        {page === GAME && onReport && (
+          <section>
+            <Heading>Help</Heading>
+            <Row label="Something is wrong">
+              <Button onClick={onReport}>Report a Bug</Button>
+            </Row>
+          </section>
+        )}
         <div className="pop-buttons">
           <Button
             onClick={() =>
@@ -98,7 +106,6 @@ export function SettingsPage(given: Given) {
       </List>
       <footer>
         <Button onClick={onClose}>Back</Button>
-        {onReport && <Button onClick={onReport}>Report a Bug</Button>}
       </footer>
     </Window>
   )
