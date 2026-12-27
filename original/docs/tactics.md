@@ -6,7 +6,7 @@ What a good player does with the rules. Found with scripts that play the convert
 
 ## Recorded wins
 
-Run `node judge/wins.ts --show` to play and save all six, or give it a mission number. `node judge/replay.ts --wins` checks the saved games against the page clock and every checksum. Both need the built rules and the mission packs.
+Run `node judge/wins.ts --show` to play and save all seven, or give it a mission number. `node judge/replay.ts --wins` checks the saved games against the page clock and every checksum. Both need the built rules and the mission packs.
 
 Count 83 ms per turn up to the first win flag. The recordings keep going for the cheering. These runs start each mission on its own in the converted rules. Campaign unlocks are untested. [R]
 
@@ -18,6 +18,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 | 4 | `?watch=speedrun-4` | 3284084999 | 944 | 78.352 | 6 and 4 |
 | 5 | `?watch=speedrun-5` | 3255116671 | 1435 | 119.105 | 6 and 2 |
 | 6 | `?watch=speedrun-6` | 2489962030 | 2768 | 229.744 | 0 and 0 |
+| 7 | `?watch=speedrun-7` | 101393254 | 1600 | 132.800 | 6 and 6 |
 
 `node judge/wins.ts --starts` tries the first six positive multiples of `0x1234567`, then of `0x13579b`. It replays every win and leaves the saved files alone. A miss means the script stopped without a win. A missed crossing, a failed prayer or a long chase can end an attempt.
 
@@ -55,6 +56,7 @@ Count 83 ms per turn up to the first win flag. The recordings keep going for the
 
 - **Walk before it is finished.** It grows for 63 turns, and people cross after about 47. An order given too early is dropped, so give it again until they walk. [O]
 - **Cast on the way.** The Shaman stops for the cast by herself as soon as she is in range, about 8 cells at sea level. She need not reach the shore first. [O]
+- **Rally on the march.** An active Brave earns 15 base mana per payout, an idle one 4 (`person_mana`, 0041af80). In Mission 7 pause Blast at the start. With two shots of Convert ready, switch charging to Land Bridge on turn 172. Cast Convert at (79.5,80.5) and (63.5,79.5) to bring the six starting Braves up to twenty. Shift-click their row, Ctrl-click (74,94) and click (41.5,66.5). Land Bridge was ready on turn 1096. Turning back at (64,84) left the rear group closer but delayed the spell to 1268. [R, M]
 
 ## Boat
 
@@ -73,10 +75,12 @@ Both versions won on turn 1435. The first difference in the original was on turn
 - **Share mana on the march.** In Mission 4 pause Swarm on turn 59. Resume on 467 and pause again on 574. The fourth Blast finishes charging one turn after the first shot. Keeping Swarm paused filled Blast for 51 turns. Sharing mana cut that to zero without delaying any shot. [R, M]
 - **Count the mana that goes unused.** In Mission 5 the Shaman starts with four Blasts and three Swarms. Pause Lightning on turn 34. Blast stays full until the win, but Swarm keeps charging. Of 56,557 mana only 8 went unused. Firing the third Swarm on turn 911, 912, 913 or 914 gave wins on 1450, 1435, 1449 and 1446. [R, M]
 - **Leave a turn for training.** When no spell can charge, `distribute_mana` offers the training buildings a second share. In Mission 6 pause Convert after the second Blast at the island, then resume Lightning. Training took 218 of the 266 available on turn 1072. The remaining 48 went unused. Reversing those two clicks left both enemies alive on 3600. After the Lightning on 1833 do the opposite. Resume Blast before pausing Lightning. This cut the win from 2976 to 2784. [R, M]
+- **Save a Convert for the far bank.** In Mission 7 switch charging from Land Bridge to Blast. Cast the bridge to (40.5,58.5) on turn 1103 and resume Convert. Aim at (46.5,49.5) on 1323 to recruit three more Braves, then pause Convert. Before splitting the pursuit, charging Blast alone left it full for 130 turns and won on 1696. Charging Convert and keeping the shots took 1808 turns. Using one on the far bank won on 1632 with no full Blast turns and all 24 Blue people alive. [R, M]
 
 ## Blast
 
 - **Click the stationary Brave himself.** In Mission 6 Blast the guard off the island with shots at (58.10,59.65) and (58.10,59.44). Send the runner for Firestorm. When the remaining Brave settles at (61.5,66.5), click Blast on him. A direct hit makes `calc_angle(0,0)` return 0. `step_blast_wave` adds half a rotation, so `ground_velocity` pushes him towards lower y regardless of where the Shaman stands. The shot on turn 1210 sent him five cells to (61.5,61.5). He took the order to pray on 1249. Aiming at (61.58,66.84) left him in the water. [R, M]
+- **Split the pursuit.** In Mission 7 Blast the builders by the pond on turns 1437 and 1473. Hit their Shaman near (57,39) on 1513 and move to (60,40) to intercept her. The fourth Blast went off on 1563. Send the Braves after the defender nearest (61,39) to keep them by the tower. The last enemy fell on 1598, in time to win on 1600. [O, M]
 - **Catch a woodcutter on the way out.** In Mission 4 send the Braves south of the lake and the Shaman north. Blast the Matak crossing her path on turn 583. Then order a Blast at the tower on 612. She walks into range and fires on 638. Letting the woodcutter past cost 336 turns in a repeat of the same route. [R, M]
 - **Throw a Brave across a channel.** Blast [pushes friends on its last wave](combat.md#blast-wave) without hurting them. Water can still kill them. In Mission 1 send one Brave alone to (4.5,115.5). Aim just behind his heels at (4.5,115.35). He lands four cells ahead, clear of the Vault guard. In the 448-turn run he began praying for Lightning on turn 200, seven turns before the first Land Bridge was ready. [R, M]
 - **Give the first worshipper a push too.** Order one Brave to the Land Bridge head, then aim behind where he will be when Blast reaches him. The shot on turn 30 brought both bridge casts forward 13 turns, to 198 and 310. The other Brave now starts praying for Lightning on 226. [R, M]
