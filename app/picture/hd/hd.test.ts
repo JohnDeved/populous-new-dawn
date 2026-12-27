@@ -7,11 +7,10 @@ import { Painter } from '../bake.ts'
 import type { Colours } from '../colours.ts'
 import type { Ground } from '../ground.ts'
 import { EYE, View } from '../view.ts'
-import { Clouds, FOOT, paintHeaps, SPAN } from './clouds.ts'
+import { Clouds, paintHeaps, SPAN } from './clouds.ts'
 import { LAMP, shineOf } from './effects.ts'
 import { CHANCE, paintDetails, PICTURES, SIDE } from './details.ts'
 import { madeOf, paintRelief } from './ground.ts'
-import { eyeOf } from './flock.ts'
 import { Lamps } from './lamps.ts'
 import { Air, PLAIN } from './moods.ts'
 import { Region } from './region.ts'
@@ -228,7 +227,7 @@ test('the pictures of the ground are flat on average, and fit to themselves at t
   }
 })
 
-test('the clouds go on where the map comes around, and are over the camera in every view', () => {
+test('the clouds go on where the map comes around', () => {
   const clouds = new Clouds(new Air())
   const camera = new Vector2(65500, 100)
   clouds.look(camera, 0)
@@ -236,16 +235,13 @@ test('the clouds go on where the map comes around, and are over the camera in ev
   clouds.look(camera.set(20, 65480), 0)
   const { x, z } = clouds.at.value.sub(before)
   assert.deepEqual([(x + SPAN) % SPAN, (z + SPAN) % SPAN], [28, SPAN - 78])
-  for (const view of [...VIEWS, { scale: 17746, pitch: 1536, curvature: 0, centreY: -16 }]) {
-    assert.ok(eyeOf(lookFrom(view, 640).view) < FOOT - 200)
-  }
 })
 
-test('clouds are the same each time, and a third of the sky is a third of it', () => {
+test('clouds are the same each time, and much of the sky is free', () => {
   const heaps = paintHeaps()
   assert.deepEqual(heaps, paintHeaps())
-  const covered = heaps.filter(value => value >= 171).length / heaps.length
-  assert.ok(Math.abs(covered - 1 / 3) < 0.01)
+  const covered = heaps.filter(high => high > 0).length / heaps.length
+  assert.ok(covered > 0.15 && covered < 0.4, String(covered))
 })
 
 test('fire shines, smoke does not', () => {

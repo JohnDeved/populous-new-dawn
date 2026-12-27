@@ -47,34 +47,25 @@ import { type Hues, ROWS } from './hues.ts'
 import { compile, covering } from './light.ts'
 import { type Air, PLAIN } from './moods.ts'
 import type { Region } from './region.ts'
-import type { Care, Sight } from './sight.ts'
 
 /**
- * Size of the picture, and how exactly it looks through the clouds. A new one comes with every so many
+ * Size of the picture. A new one comes with every so many
  * pictures of the world: while the camera moves, and while it stands.
  */
 const LEVELS = {
   high: {
     wide: 1024,
     tall: 288,
-    steps: 40,
-    finest: 0.0035,
-    toSun: [170, 480, 1100],
-    fine: true,
     rests: [1, 2],
   },
   medium: {
     wide: 768,
     tall: 216,
-    steps: 24,
-    finest: 0.006,
-    toSun: [280, 900],
-    fine: true,
     rests: [1, 3],
   },
-  low: { wide: 512, tall: 144, steps: 14, finest: 0.011, toSun: [600], fine: false, rests: [2, 4] },
+  low: { wide: 512, tall: 144, rests: [2, 4] },
 } satisfies Record<HdLevel, Level>
-interface Level extends Care {
+interface Level {
   wide: number
   tall: number
   rests: [moving: number, standing: number]
@@ -83,18 +74,15 @@ interface Level extends Care {
 const [BELOW, BESIDE] = [4, 16]
 /** Radians from the horizon to the top of the original's picture. */
 const HIGH = 0.13
-/** The sun stands lower in the sky than its light comes from, or nobody would ever see it. */
-const LOWER = 0.12
 /** A sky is that of a night if the brightest of its colours at the horizon is darker, in linear light. */
 const NIGHT = 0.15
 /** `Mood.cover` where the original has one closed layer. Its land is as bright as any other. */
-const CLOSED = [1.5, 0.15]
+const CLOSED = [260, 0.15]
 /** Radius of the sun and of the moon, and room of a star, in radians. */
 const [SUN, MOON, STAR] = [0.009, 0.008, 0.009]
 
 export class Heaven {
   readonly mesh: Mesh
-  private readonly sight: Sight
   private readonly renderer: WebGPURenderer
   private readonly air: Air
   private readonly own: Level
@@ -108,8 +96,6 @@ export class Heaven {
   private readonly shown = uniform(new Vector2())
   /** Rows that were painted in it. */
   private readonly painted = uniform(1)
-  /** The sun in the picture that is shown, in texels. */
-  private readonly sunAt = uniform(new Vector2())
   /** Where the camera looks: around, in radians. */
   private readonly ahead = uniform(0)
   /** The sun in the sky: around, above the horizon. */
@@ -126,14 +112,12 @@ export class Heaven {
     renderer: WebGPURenderer,
     air: Air,
     view: View,
-    sight: Sight,
     level: HdLevel,
     output: (colour: Node<'vec3'>) => Node<'vec4'>
   ) {
     this.renderer = renderer
     this.air = air
     this.own = LEVELS[level]
-    this.sight = sight
     this.rows = new DataTexture(new Uint16Array(ROWS * 8), 2, ROWS, undefined, HalfFloatType)
     this.rows.magFilter = this.rows.minFilter = LinearFilter
     const { wide, tall } = this.own
@@ -167,23 +151,22 @@ export class Heaven {
     return rise.sub(fall.mul(sqrt(side.mul(side).add(1))))
   }
 
-  /** From a direction of the view to the sun, in radians. */
+  /** How far a direction of the view is around from that of the sun, in radians. */
   toSun(slope: Node<'vec2'>): Node<'float'> {
-    const { own, sunAt, shown } = this
-    const at = this.placeOf(slope, -9 * own.tall).mul(vec2(own.wide, own.tall))
-    return sunAt.sub(at).length().div(shown.y)
+    return aside(atan(slope.x).add(this.ahead), this.sun.x).abs()
   }
 
-  /**
-   * The colour of the sky with its clouds in a direction of the view, right and up from ahead. One read.
-   * `isWater`: as it is seen in the water, as far below the horizon as it is above it.
-   */
-  colour({ x, y }: Node<'vec2'>, isWater = false): Node<'vec3'> {
+  /** The colour of the sky in a direction of the view, right and up from ahead. One read. */
+  colour(slope: Node<'vec2'>): Node<'vec3'> {
     const { own, painted } = this
-    const slope = vec2(x, isWater ? this.edgeAt(x).mul(2).sub(y) : y)
-    const { x: right, y: up } = this.placeOf(slope)
-    const place = vec2(right, up.min(painted.sub(0.5).div(own.tall)))
+    const { x, y } = this.placeOf(slope)
+    const place = vec2(x, y.min(painted.sub(0.5).div(own.tall)))
     return texture(this.target.texture, place).level(float(0)).rgb
+  }
+
+  /** Where the water sees the sky: as far above the horizon as it is below it. */
+  mirrored({ x, y }: Node<'vec2'>): Node<'vec2'> {
+    return vec2(x, this.edgeAt(x).mul(2).sub(y))
   }
 
   /** Where a direction of the view lies in the picture, 0 to 1. `slope`: right and up from ahead. */
@@ -232,7 +215,7 @@ export class Heaven {
   look(camera: Camera, { rise, fall }: Region, view: View, sharpest = Infinity): void {
     const { own, used, from } = this
     const { around, toSun } = this.air
-    this.sun.value.set(around, Math.asin(toSun.value.y) * LOWER)
+    this.sun.value.set(around, Math.asin(toSun.value.y))
     this.horizon.value.set(rise, fall)
     const { middle, zoom } = view
     const left = Math.atan((-1 - middle.value.x) / zoom.value.x)
@@ -268,8 +251,6 @@ export class Heaven {
     seen[4] = top
   }
   private stands = false
-  /** It has just been painted, and nothing moves: something else can wait until the next picture. */
-  rests = false
   private turned = 0
 
   prepare(camera: OrthographicCamera): Promise<void> {
@@ -279,7 +260,6 @@ export class Heaven {
   draw(camera: OrthographicCamera): void {
     const { renderer, target, used, from, shown } = this
     const isDue = ++this.age >= this.own.rests[this.stands ? 1 : 0]
-    this.rests = isDue && this.stands
     if (isDue) {
       this.age = 0
       target.scissorTest = true
@@ -291,34 +271,21 @@ export class Heaven {
       this.painted.value = used.w
     }
     shown.value.x = this.first - this.turned
-    const { x: around, y: high } = this.sun.value
-    const aside = around - this.turned
-    const near = aside - 2 * Math.PI * Math.round(aside / (2 * Math.PI))
-    this.sunAt.value.set((near - shown.value.x) * shown.value.y, high * shown.value.y + BELOW)
   }
   private first = 0
 
-  /** The picture, texel by texel. In its opacity: how much of the sky behind the clouds is seen. */
+  /** The picture, texel by texel. */
   private paint(): Node<'vec4'> {
-    const { air, from, sun, ahead, own } = this
+    const { air, from, sun } = this
     return Fn(() => {
       const pixel = screenCoordinate.xy.toVar()
       const around = pixel.x.div(from.y).add(from.x).toVar()
       const height = pixel.y.sub(BELOW).div(from.y).toVar()
-      const turn = around.sub(sun.x).add(Math.PI)
-      const aside = turn
-        .sub(
-          turn
-            .div(2 * Math.PI)
-            .floor()
-            .mul(2 * Math.PI)
-        )
-        .sub(Math.PI)
-        .toVar()
-      const away = vec2(aside, height.sub(sun.y)).length().toVar()
+      const beside = aside(around, sun.x).toVar()
+      const away = vec2(beside, height.sub(sun.y)).length().toVar()
 
-      // The glow at the foot of the original's sky stands under the sun
-      const under = smoothstep(0, 0.75, aside.abs()).oneMinus().toVar()
+      // The glow at the foot of the original's sky stands under the sun, so wide that nobody sees it turn
+      const under = smoothstep(0, 1.6, beside.abs()).oneMinus().toVar()
       const row = height
         .div(HIGH)
         .clamp(0, 1)
@@ -359,16 +326,18 @@ export class Heaven {
       )
       colour.assign(mix(colour, mix(light, vec3(1), 0.6).mul(mix(5, 1.6, night)), disc))
 
-      const right = around.sub(ahead).tan().toVar()
-      const slope = vec2(right, this.edgeAt(right).add(height.tan())).toVar()
-      const clouds = this.sight.over(slope, away, behind, own).toVar()
-      colour.assign(colour.mul(clouds.a).add(clouds.rgb))
       // The air over the edge of the land
       const low = height.div(0.03).oneMinus().clamp(0, 1)
       colour.assign(mix(colour, mix(air.haze, behind, 0.5), low.mul(low).mul(air.hazy)))
-      return vec4(colour, clouds.a)
+      return vec4(colour, 1)
     })()
   }
+}
+
+/** The short way around from one direction to another, in radians. */
+const aside = (to: Node<'float'>, from: Node<'float'>): Node<'float'> => {
+  const turns = to.sub(from).div(2 * Math.PI)
+  return turns.sub(turns.add(0.5).floor()).mul(2 * Math.PI)
 }
 
 const brightness = ({ r, g, b }: Color) => 0.3 * r + 0.6 * g + 0.1 * b

@@ -1,9 +1,22 @@
 /**
- * The clouds between the land and an eye that is higher than they are. Nothing on the land reaches them,
- * so they simply lie over the picture. They are worked out on a smaller one, and only while the eye is up
- * there. In all other views the clouds are over the camera, and belong to the sky.
+ * The clouds in the world. They are worked out on a small picture, each pixel with the distance of what it
+ * shows. On the large one that is compared with the world, so whatever stands before a cloud hides it with a
+ * sharp edge, and a cloud hides what is behind it.
  */
-import { float, Fn, If, screenUV, texture, uniform, vec2 } from 'three/tsl'
+import {
+  float,
+  Fn,
+  If,
+  max,
+  mix,
+  screenUV,
+  select,
+  smoothstep,
+  texture,
+  uniform,
+  vec2,
+  vec4,
+} from 'three/tsl'
 import {
   HalfFloatType,
   LinearFilter,
@@ -11,22 +24,35 @@ import {
   type NodeMaterial,
   type OrthographicCamera,
   type QuadMesh,
+  RedFormat,
   RenderTarget,
+  type Texture,
+  Vector2,
   type WebGPURenderer,
 } from 'three/webgpu'
 import type { HdLevel } from '../../parts.ts'
 import { EYE, type View } from '../view.ts'
-import { FOOT } from './clouds.ts'
 import type { Heaven } from './heaven.ts'
-import { compile, covering } from './light.ts'
+import { both, compile, covering } from './light.ts'
 import type { Care, Sight } from './sight.ts'
 
 /** So much smaller than the world is the picture, each way, and how exactly it looks. */
 const LEVELS = {
-  high: { by: 4, steps: 60, finest: 0.0045, toSun: [170, 480, 1100], fine: true },
-  medium: { by: 5, steps: 40, finest: 0.007, toSun: [280, 900], fine: true },
-  low: { by: 6, steps: 24, finest: 0.012, toSun: [600], fine: false },
+  high: { by: 3, steps: 90, finest: 0.0032, toSun: [45, 130, 300] },
+  medium: { by: 4, steps: 60, finest: 0.005, toSun: [60, 240] },
+  low: { by: 6, steps: 36, finest: 0.009, toSun: [130] },
 } satisfies Record<HdLevel, Care & { by: number }>
+/** The clouds are being made anew. */
+const IS_ON: boolean = false
+/** Something so much nearer than a cloud hides it. */
+const DEPTH = 120
+/** Places in a small pixel where the world is looked up. */
+const CORNERS = [
+  [-0.35, -0.35],
+  [0.35, -0.35],
+  [-0.35, 0.35],
+  [0.35, 0.35],
+] as const
 
 export class Flock {
   private readonly renderer: WebGPURenderer
@@ -34,25 +60,41 @@ export class Flock {
   private readonly own: Care & { by: number }
   private readonly target: RenderTarget
   private readonly quad: QuadMesh
-  /** 1 while the eye is higher than the feet of the clouds. */
-  private readonly isAbove = uniform(0)
+  /** One pixel of the small picture, as a part of it. */
+  private readonly pixel = uniform(new Vector2())
 
-  constructor(renderer: WebGPURenderer, view: View, sight: Sight, heaven: Heaven, level: HdLevel) {
+  /** `distances`: from the eye in EYE, and beside it the number for `isSky`. */
+  constructor(
+    renderer: WebGPURenderer,
+    view: View,
+    sight: Sight,
+    heaven: Heaven,
+    distances: RenderTarget['texture'],
+    level: HdLevel
+  ) {
     this.renderer = renderer
     this.view = view
     const own = (this.own = LEVELS[level])
     this.target = new RenderTarget(1, 1, {
+      count: 2,
       type: HalfFloatType,
       depthBuffer: false,
       magFilter: LinearFilter,
       minFilter: LinearFilter,
     })
-    const slope = screenUV.mul(vec2(2, -2)).add(vec2(-1, 1)).sub(view.middle).div(view.zoom)
+    this.target.textures[1]!.format = RedFormat
     const seen = Fn(() => {
-      const at = slope.toVar()
-      return sight.below(at, heaven.toSun(at), own)
+      const slope = this.slopeAt(screenUV).toVar()
+      const land = float(0).toVar()
+      for (const [x, y] of CORNERS) {
+        const at = screenUV.add(vec2(x, y).mul(this.pixel))
+        const { distance, sky } = parts(texture(distances, at).level(float(0)).xy.toVar())
+        land.assign(max(land, select(sky.greaterThan(0), 1e5, distance)))
+      }
+      return sight.clouded(slope, land.add(DEPTH), heaven.toSun(slope), own)
     })()
-    this.quad = covering(seen)
+    // In this order: the second is worked out in the first
+    this.quad = covering(both(seen, vec4(sight.far, 0, 0, 1)))
   }
 
   dispose(): void {
@@ -61,13 +103,11 @@ export class Flock {
   }
 
   setSize(width: number, height: number): void {
-    const { target, own } = this
+    const { target, own, pixel } = this
     const [wide, high] = [Math.ceil(width / own.by), Math.ceil(height / own.by)]
-    if (wide !== target.width || high !== target.height) target.setSize(wide, high)
-  }
-
-  look(): void {
-    this.isAbove.value = eyeOf(this.view) > FOOT ? 1 : 0
+    if (wide === target.width && high === target.height) return
+    target.setSize(wide, high)
+    pixel.value.set(1 / wide, 1 / high)
   }
 
   prepare(camera: OrthographicCamera): Promise<void> {
@@ -75,22 +115,50 @@ export class Flock {
   }
 
   draw(camera: OrthographicCamera): void {
-    if (!this.isAbove.value) return
+    if (!IS_ON) return
     this.renderer.setRenderTarget(this.target)
     this.renderer.render(this.quad, camera)
   }
 
-  /** The world with these clouds over it. */
-  readonly over = (colour: Node<'vec3'>, place: Node<'vec2'>): Node<'vec3'> => {
+  /** The direction of a place of the picture, right and up from ahead. */
+  private slopeAt(place: Node<'vec2'>): Node<'vec2'> {
+    const { middle, zoom } = this.view
+    return place.mul(vec2(2, -2)).add(vec2(-1, 1)).sub(middle).div(zoom)
+  }
+
+  /** The world with its clouds. `second`: as `distances`. */
+  over(colour: Node<'vec3'>, place: Node<'vec2'>, second: Node<'vec2'>): Node<'vec3'> {
+    const [light, reach] = this.target.textures as [Texture, Texture]
+    const seen = texture(light, place).level(float(0)).toVar()
+    if (!IS_ON) return colour
     const all = colour.toVar()
-    If(this.isAbove.greaterThan(0), () => {
-      const seen = texture(this.target.texture, place).level(float(0)).toVar()
-      all.assign(colour.mul(seen.a).add(seen.rgb))
+    const there = seen.a.oneMinus().toVar()
+    If(there.greaterThan(0.004), () => {
+      const far = texture(reach, place).level(float(0)).r.div(there)
+      const { distance, sky } = parts(second)
+      const share = mix(smoothstep(-DEPTH, DEPTH, distance.sub(far)), 1, sky).toVar()
+      all.assign(colour.mul(there.mul(share).oneMinus()).add(seen.rgb.mul(share)))
     })
     return all
   }
+
+  /** The sky as the water mirrors it, with the clouds that stand in the picture in this direction. */
+  before(sky: Node<'vec3'>, slope: Node<'vec2'>): Node<'vec3'> {
+    if (!IS_ON) return sky
+    const { middle, zoom } = this.view
+    const place = slope.mul(zoom).add(middle).sub(vec2(-1, 1)).div(vec2(2, -2)).toVar()
+    const seen = texture(this.target.textures[0]!, place).level(float(0)).toVar()
+    // Above the picture nothing is known
+    const known = smoothstep(0, 0.05, place.y).toVar()
+    return sky.mul(mix(1, seen.a, known)).add(seen.rgb.mul(known))
+  }
 }
 
-/** How high the eye is over the flat map, on which the clouds have their height too. */
-export const eyeOf = ({ up, ahead, curvature }: Pick<View, 'up' | 'ahead' | 'curvature'>): number =>
-  up.value.y * curvature.value * EYE * EYE - ahead.value.y * EYE
+/**
+ * How far the land of a pixel is, in camera units, and how much of it is sky, 0 to 1. At an edge before the
+ * sky it is a mixture of both, and the sky counts there as 1 far and -1 bright. See `isSky`.
+ */
+function parts(second: Node<'vec2'>): { distance: Node<'float'>; sky: Node<'float'> } {
+  const sky = select(second.y.greaterThan(-1.5), second.y.negate().clamp(0, 1), 0).toVar()
+  return { sky, distance: second.x.sub(sky).div(sky.oneMinus().max(0.02)).mul(EYE).toVar() }
+}

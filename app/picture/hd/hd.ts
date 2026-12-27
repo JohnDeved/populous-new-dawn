@@ -191,7 +191,7 @@ export class Hd {
     this.water = new Water(this.air, level, this.eye, this.horizon.mul(EYE))
     this.clouds = new Clouds(this.air)
     this.sight = new Sight(this.air, view, this.clouds)
-    this.heaven = new Heaven(renderer, this.air, view, this.sight, level, colour =>
+    this.heaven = new Heaven(renderer, this.air, view, level, colour =>
       // As sharp as what the camera looks at, and see `isSky`
       both(vec4(colour, 1), vec4(1, -1, 0, 1))
     )
@@ -250,16 +250,18 @@ export class Hd {
     const { renderer, view } = this.stage
     const { air, shadow, lamps, sight, heaven } = this
     const distances = world.textures[1]!
-    this.flock = new Flock(renderer, view, sight, heaven, this.level)
+    const flock = new Flock(renderer, view, sight, heaven, distances, this.level)
+    this.flock = flock
     const own = LEVELS[this.level]
     this.rays =
       own.rays && RAYS
         ? new Rays(renderer, air, view, shadow, lamps, distances, own.rays)
         : undefined
-    this.mirror = new Mirror(view, world, this.level, this.water.waves, slope =>
-      heaven.colour(slope, true)
-    )
-    this.film = new Film(renderer, air, world, own, this.mirror, this.flock, this.rays)
+    this.mirror = new Mirror(view, world, this.level, this.water.waves, slope => {
+      const up = heaven.mirrored(slope).toVar()
+      return flock.before(heaven.colour(up), up)
+    })
+    this.film = new Film(renderer, air, world, own, this.mirror, flock, this.rays)
     return world
   }
 
@@ -291,7 +293,6 @@ export class Hd {
     const close = Math.min(Math.max(camera.scale / this.normal.scale - 1, 0), 1)
     this.water.look(turns)
     this.clouds.look(view.camera.value, dt)
-    this.flock?.look()
     heaven.look(camera, region, view, (view.zoom.value.y * screen.height * screen.scale) / 5)
     this.rays?.look(region, view)
     const { value: sun } = air.toSun
@@ -337,8 +338,7 @@ export class Hd {
 
   /** What is worked out from the world. */
   after(): void {
-    // While the camera stands, sky and clouds take turns
-    if (!this.heaven.rests) this.flock?.draw(this.camera)
+    this.flock?.draw(this.camera)
     this.rays?.draw(this.camera)
     this.film!.draw(this.camera)
   }
