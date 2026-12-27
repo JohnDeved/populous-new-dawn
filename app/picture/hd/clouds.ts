@@ -3,7 +3,7 @@
  * Two pictures made by code hold it: how high the heaps rise at each place, and the billows of their sides.
  * The sky has none of its own. A place counts in camera units.
  */
-import { float, Fn, If, texture, texture3D, uniform, vec3 } from 'three/tsl'
+import { float, Fn, If, smoothstep, texture, texture3D, uniform, vec3 } from 'three/tsl'
 import {
   Data3DTexture,
   DataTexture,
@@ -219,6 +219,11 @@ export class Clouds {
       .r.add(this.air.cover.x)
   }
 
+  /** What the billows take away at a place in their picture, 0 to 1. */
+  private billow(place: Node<'vec3'>): Node<'float'> {
+    return texture3D(this.billows, place).level(float(0)).r.oneMinus()
+  }
+
   /**
    * How far inside of a cloud a place is, given from the camera: above 0 inside, below outside, in parts of
    * the thickness. `isFine`: with the small billows of the edge.
@@ -234,10 +239,9 @@ export class Clouds {
     // Billows only take away. So outside they are not looked up
     If(all.greaterThan(0), () => {
       const billow = place.add(vec3(at.x, at.y.negate(), at.z)).toVar()
-      const read = (one: Node<'vec3'>) => texture3D(this.billows, one).level(float(0)).r.oneMinus()
-      all.subAssign(read(billow.div(BILLOW)).mul(0.42))
+      all.subAssign(this.billow(billow.div(BILLOW)).mul(0.42))
       if (!isFine) return
-      If(all.greaterThan(0), () => void all.subAssign(read(billow.zxy.div(FINE)).mul(0.16)))
+      If(all.greaterThan(0), () => void all.subAssign(this.billow(billow.zxy.div(FINE)).mul(0.16)))
     })
     return all
   }
@@ -245,10 +249,13 @@ export class Clouds {
   /** So much of the sun comes through the clouds to a place on the land, given from the camera. */
   readonly sunlit = Fn(([place]: [Node<'vec2'>]) => {
     const { toSun, cover } = this.air
-    const way = toSun.div(toSun.y)
-    const over = vec3(place.x, 0, place.y).add(way.mul(FOOT + THICK * 0.2))
-    const shade = this.inside(over, false).mul(5).add(0.2).clamp(0, 1).toVar()
-    return shade.mul(shade).mul(shade.mul(-2).add(3)).mul(cover.y).oneMinus()
+    const over = vec3(place.x, 0, place.y)
+      .add(toSun.div(toSun.y).mul(FOOT + THICK * 0.25))
+      .toVar()
+    // All that is above this place counts, so the shadow is as wide as the cloud
+    const billow = this.billow(over.add(vec3(this.at.x, this.at.y.negate(), this.at.z)).div(BILLOW))
+    const thick = this.heap(over.xz).sub(billow.mul(0.3))
+    return smoothstep(-0.02, 0.2, thick).mul(cover.y).oneMinus()
   })
 }
 
