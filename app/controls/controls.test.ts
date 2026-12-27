@@ -32,6 +32,7 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
     interface_state: 2,
     interface_state_3: 3,
     typed_text: 0,
+    demo_flags: 0,
   }
   const hooks: Record<string, (call: object) => void> = {}
   const told: Record<string, (...given: number[]) => void> = {}
@@ -135,7 +136,7 @@ test('clicks keep their order and their places, one place in a tick', () => {
 })
 
 test('keys go by letter, those that move by place', () => {
-  const { key, tick, controls } = pretend()
+  const { key, tick, controls, globals } = pretend()
   const heard = (...given: Parameters<typeof key>) => {
     key(...given)
     const down = tick()[1] as string | undefined
@@ -178,6 +179,10 @@ test('keys go by letter, those that move by place', () => {
   assert.deepEqual(actions(tick()), [HOME])
   tick()
   assert.equal(heard('Tab', 'Tab'), undefined)
+  // Any key ends the Rolling Demo
+  globals.demo_flags = 4
+  assert.equal(heard('Tab', 'Tab'), 'f')
+  globals.demo_flags = 0
 
   controls.originalKeys = true
   assert.equal(heard('KeyS', 's'), '1f')

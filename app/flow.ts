@@ -17,7 +17,7 @@
  */
 import { Clock, SHOW_TURN, type Tick } from '../game/clock.ts'
 import { type Game, MENUS, PLAYING } from '../game/game.ts'
-import { demoEnds, FIRST_DEMO, nextDemo } from '../game/demo.ts'
+import { demoEnds, endList, FIRST_DEMO, nextDemo } from '../game/demo.ts'
 import type { Controls, Files, Part } from './parts.ts'
 
 /** Packs that the screens besides a mission need, by `interface_state`. */
@@ -106,6 +106,8 @@ export function createFlow(needs: Needs): Flow {
   let wanted: (() => void) | undefined
   /** The state of another demo has come into memory. */
   let another = false
+  /** The files of the first demo come because nobody has touched the menu, and they are there. */
+  let [firstComes, firstThere] = [false, false]
   /** The files of the demo after this one are there. */
   let ahead = true
 
@@ -133,7 +135,18 @@ export function createFlow(needs: Needs): Flow {
   game.hooks.add('start_demo', {
     replace(original, item) {
       if (starts) original(item!)
-      else wanted = () => void demo()
+      else if (item || firstThere) wanted = () => void demo()
+      // By itself. The menu goes on and asks again in each tick, or later if they do not come
+      else if (!firstComes) {
+        firstComes = true
+        files.load(`demo ${FIRST_DEMO}`).then(
+          () => (firstThere = true),
+          () => {
+            firstComes = false
+            globals.menu_idle_since = game.milliseconds
+          }
+        )
+      }
       return 0
     },
     priority: -1,
@@ -284,8 +297,11 @@ export function createFlow(needs: Needs): Flow {
       for (const due of clock.advance(time, () => game.tickLength)) {
         const inMission = globals.interface_state === PLAYING
         if (!ahead && demoEnds(game)) {
-          // They have not come in time
-          void change(() => files.load(`demo ${nextDemo(game)}`).then(() => void (ahead = true)))
+          // They have not come in time. If they never do, the menu comes
+          void change(async () => {
+            await files.load(`demo ${nextDemo(game)}`).catch(() => endList(game))
+            ahead = true
+          })
           return
         }
         if (due === SHOW_TURN) {
