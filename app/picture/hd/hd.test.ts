@@ -177,6 +177,45 @@ test('the beach of mission 14 keeps the colour that the owner likes', () => {
   sand.forEach((part, i) => assert.ok(Math.abs(part - [82, 93, 74][i]!) < 3, `${sand}`))
 })
 
+test('beaches of 2D-HD keep their width, and no ground beside the sea has the colour of water', () => {
+  /** Red land and blue water, that reaches higher where a slope is dark. */
+  const heights = Uint8Array.from({ length: 1152 * 256 }, (_, i) =>
+    i >> 8 < ((i & 255) > 170 ? 170 : 110) ? 1 : 2
+  )
+  const files: Record<string, Uint8Array> = {
+    bigf0: heights,
+    cliff0: Uint8Array.from({ length: 64 * 128 }, (_, i) => i & 127),
+    fade0: Uint8Array.from({ length: 64 * 256 }, (_, i) => i & 255),
+    disp0: new Uint8Array(256 * 256),
+  }
+  const pixels = new Uint32Array(256).fill(0xff000000)
+  pixels.set([0xffff0000, 0xff4080c0], 1)
+  const painter = new Painter()
+  painter.isFlat = true
+  painter.load({ file: (name: string) => files[name]!, pixels, bank: 'c' } as unknown as Colours)
+  painter.rows.fill(140)
+  painter.darkness.fill(220)
+  /** The share of sand, and if there is blue, so far from the sea. */
+  const at = (away: number) => {
+    painter.away = Float32Array.from({ length: 4 * 128 * 128 }, (_, i) => (i % 4 === 1 ? away : 0))
+    const out = new Uint32Array(1024)
+    let [sand, blue] = [0, 0]
+    for (let cell = 0; cell < 64; cell++) {
+      painter.paint((cell % 8) + 128 * (cell >> 3), out, 0, 32)
+      for (const one of out) {
+        if (one >>> 24 === 255) sand++
+        if (((one >> 16) & 255) > (one & 255)) blue++
+      }
+    }
+    return { sand: sand / 64 / 1024, blue }
+  }
+  // The owner does not want them any narrower
+  assert.ok(at(-1.8).sand > 0.45, `${at(-1.8).sand}`)
+  assert.ok(at(-0.8).sand > 0.95)
+  assert.equal(at(-3).blue, 0)
+  assert.ok(at(-6).blue > 0, 'far from the sea low ground is as in the original')
+})
+
 test('slopes keep their painted light in 2D-HD, and shadows of buildings do not count', () => {
   const bytes = new Uint8Array(16 * 128 * 128)
   const data = new DataView(bytes.buffer)
